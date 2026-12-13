@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Figtree, Inter } from "next/font/google";
+import { ErrorCapture } from "@/components/ErrorCapture";
 import { ServiceWorker } from "@/components/ServiceWorker";
 import { BRAND } from "@/lib/brand";
 import "./globals.css";
@@ -45,6 +46,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body>
         {children}
         <ServiceWorker />
+        <ErrorCapture />
       </body>
     </html>
   );

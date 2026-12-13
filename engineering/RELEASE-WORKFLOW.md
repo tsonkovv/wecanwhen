@@ -1,33 +1,113 @@
-# GitHub → Hostinger release workflow
+# GitHub → Hostinger release workflow (continuous delivery)
 
 ```
-feat/* ──PR──▶ main ──(Release action, founder approves)──▶ release ──(Hostinger Git auto-deploy)──▶ wecanwhen.app
-          CI on every PR            static export + guard                public files only
+feat/* ──PR──▶ main ──(Release, founder starts)──▶ release ──(Hostinger pulls)──▶ wecanwhen.app
+       CI + e2e + preview     full gate, version, notes       public files only        live check + monitor
 ```
+
+The architecture is unchanged (ADR-005): `main` holds everything, `release` holds only the generated public site, and only the founder can write to `release`. This runbook makes each release one button press plus a phone check.
 
 ## Pieces
-- **CI** (`.github/workflows/ci.yml`): every PR and push to `main` runs lint, unit tests, static build, release guard, typecheck.
-- **Release** (`.github/workflows/release.yml`): manual *Run workflow* on `main` with a version. Uses the `production` environment, so it **waits for the founder's approval**, then builds, re-runs the guard and commits `out/` to the `release` branch with a `vX.Y.Z` tag. `release` has its own history (no source, no docs).
-- **Hostinger**: the website `wecanwhen.app` is set to deploy the `release` branch (static) on every push to it.
+| Workflow | When | What |
+|---|---|---|
+| `ci.yml` | every PR, every push to `main` | lint · unit tests · stamped static build · release guard · typecheck · migration guard · **e2e** (core journey, offline, installed launch, PWA update and rollback) · smoke + browser check against the build · **preview artifact** + screenshots |
+| `release.yml` | founder: *Run workflow* | next version from tags → the same gate again → publish the exact tested build to `release`, tag `vX.Y.Z` → private **GitHub Release** with notes and the site archive → wait until wecanwhen.app serves it → HTTP smoke test and real-browser check |
+| `rollback.yml` | founder: *Run workflow* | restores an earlier tag's exact files on `release` as a new commit → live check |
+| `production-monitor.yml` | every 6 h, or on demand | smoke-tests wecanwhen.app; opens a `production-alert` issue on failure, closes it when healthy |
 
-## One-time setup (founder)
-1. **GitHub → Settings → General → Danger zone → Change visibility → Private.**
-2. **Hostinger hPanel → Websites → wecanwhen.app → Advanced → GIT** (or *Deploy from GitHub*) → **Connect GitHub** and allow access to `tsonkovv/wecanwhen`. A private repository can only be pulled once this is connected.
-3. Then the agent connects `wecanwhen.app` to the `release` branch as a **static** auto-deploy. This replaces the current site (the v0.0.4 demo and the leftover `demo/` and `wecanwhen-hostinger-demo/` folders). The founder approved this on 2026-12-13; the old files are kept in `history/legacy-v0.0.4/`.
+Scripts (`npm run …` where listed): `build:release` (next build → `stamp-release.mjs` → `check-release.mjs`), `verify` (everything CI's first job runs), `e2e`, `smoke`, `check:migrations`, `serve:out`, plus `scripts/release-meta.mjs` (versions, notes) and `scripts/smoke-browser.cjs`.
 
-Approval gate: the Release workflow refuses to run unless the repository owner starts it (`github.actor == github.repository_owner`). GitHub Free does not offer environment reviewers or branch protection on private repositories; `CLAUDE.md` rules (PRs only, no direct pushes to `main` or `release`) apply instead. Upgrading to GitHub Pro (about $4/month) enables both; it is optional.
+## Releasing (routine)
+1. Merge approved PRs to `main` (CI green, including e2e).
+2. Founder: **Actions → Release to release branch → Run workflow** on `main`. Leave *bump* on `patch` (or pick `minor`/`major`, or type an exact version). The optional one-line note is **public** (it goes into `RELEASE.txt`); the full notes are generated privately.
+3. The run tests everything again, publishes, tags, and writes the GitHub Release (notes + `wecanwhen-site-vX.Y.Z.zip`).
+4. The *live* job waits up to 15 minutes for https://wecanwhen.app/version.json to report the new version, then runs the smoke test and the browser check. Green = done.
+5. Founder phone check when the release touched install, icons or offline behaviour: open the installed app → “A new version of WeCanWhen is ready” → **Update** → data still there.
 
-## Releasing
-1. Merge approved PRs to `main` (CI green).
-2. Founder: Actions → *Release to release branch* → Run workflow → version + note.
-3. (Founder starts the run; nobody else can.)
-4. Hostinger pulls `release`; check https://wecanwhen.app, `/app`, `/manifest.webmanifest`, install on iPhone and Android, offline launch.
+Until Hostinger is connected to GitHub (below), add between 3 and 4: deploy the archive manually (*Manual deploy*), then re-run the failed *live* job.
 
-## Deploy without the Hostinger–GitHub connection (current method)
-The agent zips the exact `release` tree (`git archive origin/release`), runs the guard on it, uploads it with Hostinger's upload URL (TUS) and runs *Deploy static site archive*. That replaces the whole site, and Hostinger removes the uploaded archive. This needs the agent environment to allow the account's file server host.
+### Versioning
+- Git tags `vX.Y.Z` are the source of truth. The workflow refuses an existing or older version, so a release is never overwritten.
+- `patch`: fixes and small changes · `minor`: new features · `major`: breaking change for users (e.g. accounts replacing on-device-only data).
+- The version is built into the app (You → About this version), into `/version.json` and into the service worker.
+- `package.json` `version` is informational; it is not used for releases.
+
+### Release notes
+Generated by `scripts/release-meta.mjs notes` from `main`'s history since the previous release (PR titles), grouped into changes, fixes and internal. Each note also states whether the service worker logic changed, whether the on-device data schema changed, and which database migrations are new. They live only in the private GitHub Release, never on the website.
+
+## Preview deployments
+Every CI run uploads the built site as **site-preview-&lt;sha&gt;** (14 days, private to the repository) and the e2e screenshots as **e2e-screenshots**. To look at a PR: download, unzip into `out/`, `node scripts/serve-static.mjs out 3000`, open http://localhost:3000 (same clean URLs and headers as Hostinger).
+Hosted previews would need a second public site (for example a Hostinger subdomain such as `preview.wecanwhen.app` with password protection and `noindex`). That is a founder decision (WCW-D38); no other provider is used.
+
+## Hostinger: automatic deployment
+Checked through the Hostinger API on 2026-12-13 for `wecanwhen.app` (account `u102914934`, static site, document root `public_html`):
+- SSL active (Hostinger lifetime certificate), HTTPS redirect on, CDN off, server cache off.
+- **No Git auto-deployment is configured, no Git repository is linked, and no Git SSH key exists.** Every deploy so far was an archive upload.
+
+Hostinger supports three ways to get approved releases onto the site. No other host is needed.
+
+| Option | How it works | Founder steps | Trade-offs |
+|---|---|---|---|
+| **A. GitHub auto-deploy (recommended)** | Hostinger's GitHub integration deploys branch `release` as a static site on every push to it. The Release and Rollback workflows push `release`, so deploys become automatic. | hPanel → Websites → wecanwhen.app → **Git / Deploy from GitHub** → Connect GitHub, and in GitHub's app settings grant it **only `tsonkovv/wecanwhen`**. Then the agent (or founder) sets the site to static, branch `release` (Hostinger API `hosting_deploy`). | Hostinger's GitHub app can read the private repository (including `main`), not only `release`. The release guard still controls what is served. |
+| B. SSH deploy key | Hostinger clones `release` over SSH with a read-only deploy key and pulls on request. | Generate the Hostinger Git SSH key, add it as a read-only deploy key on the repository. | Not triggered by pushes without extra webhooks. Clones into `public_html`, so a `.git` folder sits in the web root. `.htaccess` now refuses every dot-directory and the smoke test checks `/.git/config`, but option A is cleaner. |
+| C. Archive upload (current fallback) | The exact `release` tree is uploaded and deployed with *Deploy static site archive*, which replaces the site. | none; an agent or the founder does it per release. | Manual step each release. |
+
+Whichever option deploys, the *live* job only goes green when the site serves the new `version.json`, so a silent deploy failure cannot be missed.
+
+### Manual deploy (option C)
+1. Download `wecanwhen-site-vX.Y.Z.zip` from the GitHub Release (it is the exact published tree, already guarded).
+2. Hostinger: upload the zip to the site root and run *Deploy static site archive* (hPanel File Manager, the Hostinger API, or `hostinger up` on an unzipped copy). It replaces the whole site.
+3. Re-run the *live* job of the Release run (or run *Production monitor*).
+
+## Users get updates without reinstalling
+- `scripts/stamp-release.mjs` writes `VERSION` in `sw.js` as `<version>-<content hash>`. Any change to any shipped file produces a new service worker; an identical rebuild does not. Nobody has to remember to bump it.
+- `.htaccess` serves `sw.js` with `no-store` and HTML, the manifest and `version.json` with `no-cache`, so phones see new releases at once; hashed `/_next/static/*` files are immutable.
+- The app checks for a new release when it returns to the foreground (at most hourly) and shows “A new version of WeCanWhen is ready. Your plans stay on this device.” with **Update**. Nothing swaps mid-session.
+- The new worker precaches every app page and its scripts, so the app works offline straight after an update, then deletes only its own older `wcw-*` caches.
+- The service worker never touches on-device data, and the guard fails a build whose `sw.js` mentions `localStorage` or deletes IndexedDB.
+- The manifest `id` (`/app`) and `scope` (`/`) must never change: changing them makes phones treat it as a different app (reinstall, data left behind). The guard and the smoke test enforce both.
+- `e2e/update.cjs` proves the whole path in CI on every PR: install, create data, publish a new worker, update, data byte-identical, old caches gone, an unvisited page works offline; then the same for a rollback.
+
+## Data safety
+### On-device data (today)
+- The schema version is `CURRENT_SCHEMA` in `src/lib/domain/schema.ts`. To change the shape: bump it, add `migrations[n]` (n → n+1), add a unit test.
+- Migrations are **additive** (new fields with defaults). Removing or renaming user data needs two releases: stop using it, then remove it later.
+- Before saving migrated data the store keeps the original under `wcw-data-v1-backup-schema<n>`. Unreadable data is moved to `wcw-data-v1-unreadable-<time>` instead of being overwritten.
+- Data from a newer release (after a rollback) is used as-is and never downgraded; unknown fields are kept when saving. Backups from a newer version are refused with a clear message.
+
+### Database (Supabase, from WCW-018)
+`scripts/check-migrations.mjs` runs in CI against the PR base and in Release against the previous release. It enforces:
+1. names `YYYYMMDDHHMMSS_snake_case.sql`, unique, and new ones sort last;
+2. **append-only**: a migration already on `main` is never edited, renamed or deleted (fix forward);
+3. destructive SQL (`DROP …`, `TRUNCATE`, `DELETE`/`UPDATE` without `WHERE`, column type changes, renames) needs `-- destructive-approved: WCW-Dnn` naming a founder decision in `operations/DECISIONS.md`;
+4. every new `public` table enables row level security in the same migration;
+5. no service-role keys, JWTs or passwords.
+
+Release order for schema changes (expand/contract): 1) apply the additive migration to production (founder-approved; dry-run on a Supabase branch first and take a backup), 2) release the app that uses it, 3) only in a later release, after a founder decision, drop what is no longer used. Because each app release works with the previous and the next schema, a site rollback never needs a database rollback. Applying production migrations is not automated yet; it gets its own founder-started workflow with WCW-018.
 
 ## Rollback
-Run nothing new; on GitHub revert the last commit on `release` (`git revert` via PR or Actions re-run on an older tag: check out tag `vX.Y.Z` content into `release`). Hostinger redeploys the previous files. The service worker version in `public/sw.js` must increase on each release that changes it so phones pick up the change.
+1. Founder: **Actions → Rollback release branch → Run workflow** on `main`, with the tag to restore (e.g. `v0.3.1`) and a reason.
+2. It puts that tag's exact files on `release` as a new commit (nothing rebuilt, history kept), re-checks them with the guard, and waits for wecanwhen.app to serve that version.
+3. Installed apps update to the restored version the normal way; data stays.
+4. Fix forward on `main`, then release a new version. The next Release continues from the highest tag, so it is always newer than anything served before.
+Without Hostinger auto-deploy, deploy the restored tag's archive from its GitHub Release (releases before 0.3.2 have none: `git archive vX.Y.Z` gives the same tree).
+Database migrations are not reverted; see expand/contract above.
+
+## Monitoring and errors
+- **Availability:** *Production monitor* every 6 hours: pages, `version.json`, stamped `sw.js`, manifest identity, security headers, 404s, and that `.htaccess`, `.git`, `.env`, source and internal docs are not public. A failure opens one `production-alert` issue (GitHub also emails the owner about the failed run). Note: GitHub pauses scheduled workflows in repositories without activity for 60 days.
+- **After each deploy:** the HTTP smoke test and a Chromium check (no JavaScript errors, no broken scripts or styles, service worker at the new version, offline shell).
+- **In the app:** uncaught errors are kept on the device only (last 20). Users can copy a report from You → About this version to send to support. No third-party error reporter: WeCanWhen promises data stays on the device; adding one is a founder decision (WCW-D39).
+
+### When production is unhealthy
+1. Open the `production-alert` issue or the failed run and read which check failed.
+2. Site down or pages failing: check Hostinger status and hPanel; if the last release caused it, run **Rollback** to the previous tag.
+3. Internal file public: treat as an incident; remove it from the server, find how it got there, fix the guard.
+4. Record what happened in the issue; close it (the monitor also closes it when healthy).
+
+## One-time setup (founder)
+1. Done: repository private (WCW-D16).
+2. Optional but recommended: Hostinger option A above (WCW-D38).
+3. Optional: GitHub Pro (about $4/month) adds required reviewers on the `production` environment and branch protection on private repositories. Without it, the owner-only check in the workflows is the gate.
 
 ## What the website can never contain
-Enforced by `scripts/check-release.mjs`: no `docs/`, `operations/`, `product/`, `engineering/`, `history/`, source, `.md`, maps, env/key files, or secret-looking strings; required PWA files must exist.
+Enforced by `scripts/check-release.mjs` on every CI run, again on the exact publish tree, and on every rollback: no `docs/`, `operations/`, `product/`, `engineering/`, `history/`, `supabase/`, source, `.git`, `.md`, `.sql`, maps, env/key files, or secret-looking strings; required PWA files present; `sw.js` stamped and not touching on-device data; manifest `id` and `scope` unchanged.

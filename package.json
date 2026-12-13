@@ -1,6 +1,6 @@
 {
   "name": "wecanwhen",
-  "version": "0.2.0",
+  "version": "0.3.1",
   "private": true,
   "scripts": {
     "dev": "next dev",
@@ -9,9 +9,13 @@
     "lint": "eslint",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "e2e": "node e2e/flow.cjs",
-    "build:release": "next build && node scripts/check-release.mjs out",
+    "build:release": "next build && node scripts/stamp-release.mjs out && node scripts/check-release.mjs out",
     "check:release": "node scripts/check-release.mjs out",
+    "check:migrations": "node scripts/check-migrations.mjs",
+    "serve:out": "node scripts/serve-static.mjs out 3000",
+    "e2e": "node scripts/e2e.mjs",
+    "smoke": "node scripts/smoke.mjs",
+    "verify": "npm run lint && npm test && npm run build:release && npm run typecheck && npm run check:migrations",
     "test:db": "bash -c 'eval \"$(scripts/pg-local.sh start)\" && WCW_REQUIRE_DB_TESTS=1 vitest run supabase/tests; s=$?; scripts/pg-local.sh stop; exit $s'",
     "stripe:setup-test": "node scripts/stripe-setup-test.mjs"
   },
@@ -30,6 +34,7 @@
     "eslint-config-next": "16.5.1",
     "pg": "^8.23.1",
     "stripe": "^23.3.0",
+    "playwright": "1.63.0",
     "typescript": "^5",
     "vitest": "^5.1.2"
   }

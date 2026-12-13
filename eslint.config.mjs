@@ -15,6 +15,7 @@ const eslintConfig = defineConfig([
     // Preserved legacy workspace and Node CommonJS test scripts:
     "history/**",
     "e2e/**",
+    "scripts/**/*.cjs",
   ]),
 ]);
 

@@ -16,12 +16,12 @@ The founder approves production deploys, billing activation, spending/purchases,
 ## Branches
 - `main`: complete development workspace (code + internal docs). Protected; changes arrive by pull request.
 - `feat/<wcw-id>-<topic>`, `fix/…`, `docs/…`: implementation branches → PR to `main`.
-- `release`: **generated, public website files only** (static export of `main`). Never edit or merge into it by hand; it is written only by the *Release* GitHub Action, which only the founder (repository owner) can start. Hostinger serves `release` at https://wecanwhen.app.
+- `release`: **generated, public website files only** (static export of `main`). Never edit or merge into it by hand; it is written only by the *Release* and *Rollback* GitHub Actions, which only the founder (repository owner) can start. Hostinger serves `release` at https://wecanwhen.app. Runbook: `engineering/RELEASE-WORKFLOW.md`.
 
 ## Workflow for every task
 1. Pick or open a GitHub issue tied to a backlog ID; say in it who is working on it (Claude / ChatGPT) to avoid collisions.
 2. Branch from latest `main`. Keep PRs small and single-purpose.
-3. Run before proposing: `npm run lint && npm test && npm run build:release` (and the e2e flow if UI changed, see README).
+3. Run before proposing: `npm run verify` (lint, tests, release build, typecheck, migration guard) and `npm run e2e` if UI, service worker or data code changed (see README). Changing the stored data shape needs a migration in `src/lib/domain/schema.ts`.
 4. Update `RELEASE-STATUS.md`, `operations/BACKLOG.md` and, if a choice was made, `operations/DECISIONS.md` in the same PR.
 5. In the PR, separate *built and tested* / *mocked* / *blocked* and list founder decisions needed. Never claim results you did not observe.
 6. Review the other agent's PRs when asked; comment, don't force-push others' branches.

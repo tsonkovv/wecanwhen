@@ -4,18 +4,35 @@ name: Release to release branch
 # `release` branch. Hostinger deploys wecanwhen.app from `release`.
 #
 # Founder approval gate (works on GitHub Free with a private repository):
-# the job only runs when the repository owner starts it, from `main`.
+# every job only runs when the repository owner starts it, from `main`.
 # Agents (Claude, ChatGPT) and other collaborators cannot publish.
 # On a paid plan, also add required reviewers to the `production` environment.
+#
+#   1. prepare   next version from tags (never overwrites or goes backwards)
+#   2. verify    lint, unit tests, stamped release build + guard, typecheck,
+#                migration guard, Chromium e2e incl. PWA update/rollback
+#   3. publish   commit the exact verified build to `release`, tag vX.Y.Z,
+#                create a private GitHub Release with notes + site archive
+#   4. live      wait for wecanwhen.app to serve the new version, then smoke
+#                test it (HTTP + real browser)
 on:
   workflow_dispatch:
     inputs:
+      bump:
+        description: "Version bump from the latest release tag"
+        type: choice
+        options: [patch, minor, major]
+        default: patch
       version:
-        description: "Version label, e.g. 0.2.0"
-        required: true
-      notes:
-        description: "Short release note"
+        description: "Exact version instead of a bump (optional, e.g. 1.0.0)"
         required: false
+      notes:
+        description: "One-line note, PUBLIC in RELEASE.txt on the website (optional; full notes are generated privately)"
+        required: false
+      wait_for_live:
+        description: "Wait for wecanwhen.app to serve this version and smoke test it"
+        type: boolean
+        default: true
 
 permissions:
   contents: write
@@ -24,12 +41,47 @@ concurrency:
   group: release
   cancel-in-progress: false
 
+env:
+  SITE_URL: https://wecanwhen.app
+
 jobs:
-  publish:
+  prepare:
     if: github.ref == 'refs/heads/main' && github.actor == github.repository_owner
     runs-on: ubuntu-latest
-    timeout-minutes: 20
-    environment: production
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      previous: ${{ steps.v.outputs.previous }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: v
+        env:
+          BUMP: ${{ inputs.bump }}
+          EXPLICIT: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          git fetch --tags --force origin
+          VERSION=$(node scripts/release-meta.mjs version "$BUMP" "$EXPLICIT")
+          PREVIOUS=$(git tag -l 'v*' --sort=-v:refname | head -1)
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "previous=$PREVIOUS" >> "$GITHUB_OUTPUT"
+          echo "### Releasing WeCanWhen $VERSION (previous: ${PREVIOUS:-none}) from main@$(git rev-parse --short HEAD)" >> "$GITHUB_STEP_SUMMARY"
+
+  verify:
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      APP_VERSION: ${{ needs.prepare.outputs.version }}
+      NEXT_PUBLIC_SITE_URL: https://wecanwhen.app
+      # Early-access accounts switch on only when the founder sets these
+      # GitHub repository *variables* (public values, not secrets):
+      # Settings → Secrets and variables → Actions → Variables.
+      # Empty = local-only app, exactly as before.
+      NEXT_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -41,25 +93,68 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm test
-      - name: Build static site and run release guard
+      - name: Build static site, stamp version, run release guard
         run: npm run build:release
+      - run: npm run typecheck
+      - name: Database migrations are safe relative to the last release
         env:
-          NEXT_PUBLIC_SITE_URL: https://wecanwhen.app
-          # Early-access accounts switch on only when the founder sets these
-          # GitHub repository *variables* (public values, not secrets):
-          # Settings → Secrets and variables → Actions → Variables.
-          # Empty = local-only app, exactly as before.
-          NEXT_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
-          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
-      - name: Publish out/ to the release branch
+          PREVIOUS: ${{ needs.prepare.outputs.previous }}
+        run: |
+          git fetch --tags --force origin
+          BASE=$( [ -n "$PREVIOUS" ] && node scripts/release-meta.mjs source "$PREVIOUS" || true )
+          node scripts/check-migrations.mjs "${BASE:-HEAD}"
+      - name: Cache Playwright browsers
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+      - run: npx playwright install --with-deps chromium
+      - name: End-to-end (core flow, offline, PWA update and rollback)
+        run: npm run e2e
         env:
-          VERSION: ${{ inputs.version }}
+          SCREENSHOT_DIR: ${{ runner.temp }}/screenshots
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-site
+          path: out/
+          include-hidden-files: true
+          retention-days: 7
+
+  publish:
+    needs: [prepare, verify]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-site
+          path: out/
+      - name: Publish out/ to the release branch and tag it
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
           NOTES: ${{ inputs.notes }}
         run: |
           set -euo pipefail
           git config user.name "wecanwhen-release"
           git config user.email "release@users.noreply.github.com"
-          SRC_SHA=$(git rev-parse --short HEAD)
+          git fetch --tags --force origin
+          if git rev-parse -q --verify "refs/tags/v${VERSION}" >/dev/null; then echo "v${VERSION} already exists"; exit 1; fi
+          SRC_SHA=$(git rev-parse HEAD)
+          SHORT=$(git rev-parse --short HEAD)
+
+          # Assemble and guard the exact public tree before it touches the branch.
+          STAGE=$(mktemp -d)
+          cp -a out/. "$STAGE"/
+          printf 'WeCanWhen %s\nBuilt from main@%s\n%s\n' "$VERSION" "$SHORT" "$NOTES" > "$STAGE/RELEASE.txt"
+          node scripts/check-release.mjs "$STAGE" || { echo "release guard failed on publish tree"; exit 1; }
+
           WORK=$(mktemp -d)
           if git ls-remote --exit-code --heads origin release >/dev/null; then
             git fetch origin release
@@ -70,17 +165,56 @@ jobs:
             (cd "$WORK" && git checkout --orphan release && git rm -rf . >/dev/null)
           fi
           find "$WORK" -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
-          cp -a out/. "$WORK"/
-          cat > "$WORK/RELEASE.txt" <<TXT
-          WeCanWhen ${VERSION}
-          Built from main@${SRC_SHA}
-          ${NOTES}
-          TXT
-          node scripts/check-release.mjs "$WORK" || { echo "release guard failed on publish tree"; exit 1; }
+          cp -a "$STAGE"/. "$WORK"/
+
+          # Private release notes and the exact deployable archive (for manual upload or rollback).
+          node scripts/release-meta.mjs notes "$VERSION" "$RUNNER_TEMP/notes.md"
+          (cd "$STAGE" && zip -qr "$RUNNER_TEMP/wecanwhen-site-v${VERSION}.zip" .)
+
           cd "$WORK"
           git add -A
           if git diff --cached --quiet; then echo "No changes to publish"; exit 0; fi
-          git commit -m "Release ${VERSION} from main@${SRC_SHA}"
-          git tag -a "v${VERSION}" -m "WeCanWhen ${VERSION} (main@${SRC_SHA})"
+          git commit -m "Release ${VERSION} from main@${SHORT}"
+          git tag -a "v${VERSION}" -m "WeCanWhen ${VERSION} (main@${SHORT})" -m "source: ${SRC_SHA}"
           git push origin release
           git push origin "v${VERSION}"
+          echo "PUBLISHED=1" >> "$GITHUB_ENV"
+      - name: Create GitHub Release (private repository) with notes and site archive
+        if: env.PUBLISHED == '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          gh release create "v${VERSION}" "$RUNNER_TEMP/wecanwhen-site-v${VERSION}.zip" \
+            --title "WeCanWhen ${VERSION}" --notes-file "$RUNNER_TEMP/notes.md" --verify-tag
+          cat "$RUNNER_TEMP/notes.md" >> "$GITHUB_STEP_SUMMARY"
+
+  live:
+    needs: [prepare, publish]
+    if: inputs.wait_for_live
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      VERSION: ${{ needs.prepare.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Wait for Hostinger to serve the new version, then smoke test
+        id: smoke
+        run: node scripts/smoke.mjs "$SITE_URL" --expect-version "$VERSION" --wait 900
+      - name: Browser check (JavaScript errors, service worker version, offline shell)
+        run: |
+          npx playwright install --with-deps chromium
+          node scripts/smoke-browser.cjs "$SITE_URL" "$VERSION"
+      - name: If the new version never appeared
+        if: failure() && steps.smoke.outcome == 'failure'
+        run: |
+          {
+            echo "### wecanwhen.app did not pass the live check for ${VERSION}"
+            echo "- If Hostinger is not yet connected to GitHub, deploy the archive **wecanwhen-site-v${VERSION}.zip** from the GitHub Release (engineering/RELEASE-WORKFLOW.md, *Manual deploy*), then re-run this job."
+            echo "- If the new version is live but a check failed, run the **Rollback** workflow with the previous tag."
+          } >> "$GITHUB_STEP_SUMMARY"

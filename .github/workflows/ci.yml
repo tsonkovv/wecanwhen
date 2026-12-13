@@ -1,9 +1,14 @@
 name: CI
 
-# Every pull request and every push to main: typecheck, lint, unit tests,
-# static build and the public-release guard; billing tests against a local
-# Postgres with all Supabase migrations; Deno type check of Edge Functions.
-# Nothing is deployed and no Stripe or Supabase credentials are used.
+# Every pull request and every push to main. Nothing is deployed and no Stripe
+# or Supabase credentials are used.
+#  verify:   lint, unit + billing tests (local Postgres with all migrations),
+#            Deno check of Edge Functions, static release build + stamp +
+#            release guard, typecheck, database-migration guard; uploads the
+#            built site as a private preview artifact.
+#  database: migrations + RLS/account SQL tests on a throwaway Postgres.
+#  e2e:      core user journey and PWA update/rollback in Chromium against that
+#            exact build, plus the smoke test; uploads screenshots.
 on:
   pull_request:
   push:
@@ -22,6 +27,8 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -40,10 +47,71 @@ jobs:
       - name: Type-check Edge Functions
         working-directory: supabase/functions
         run: deno check billing-checkout/index.ts billing-portal/index.ts stripe-webhook/index.ts
-      - name: Build static release and check it contains no internal files
+      - name: Build static release, stamp version, run release guard
         run: npm run build:release
+        env:
+          APP_VERSION: 0.0.0-ci.${{ github.run_number }}
       - name: Typecheck (after build generates route types)
         run: npm run typecheck
+      - name: Database migrations are append-only, RLS-enabled and founder-approved if destructive
+        env:
+          BASE_REF: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || github.event.before }}
+        run: node scripts/check-migrations.mjs "$BASE_REF"
+      - name: Upload site preview (private to the repository)
+        uses: actions/upload-artifact@v4
+        with:
+          name: site-preview-${{ github.sha }}
+          path: out/
+          include-hidden-files: true
+          retention-days: 14
+      - name: Preview instructions
+        run: |
+          {
+            echo "### Site preview"
+            echo "Download **site-preview-${{ github.sha }}** from this run's artifacts, unzip it into \`out/\` and run:"
+            echo '```'
+            echo 'node scripts/serve-static.mjs out 3000   # then open http://localhost:3000'
+            echo '```'
+            echo "Screenshots of the core journey are in the **e2e-screenshots** artifact."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  e2e:
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          name: site-preview-${{ github.sha }}
+          path: out/
+      - name: Cache Playwright browsers
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+      - run: npx playwright install --with-deps chromium
+      - name: End-to-end (core flow, offline, PWA update and rollback)
+        run: npm run e2e
+        env:
+          SCREENSHOT_DIR: ${{ runner.temp }}/screenshots
+      - name: Smoke test and browser check against the build
+        run: |
+          node scripts/serve-static.mjs out 3000 &
+          sleep 1
+          node scripts/smoke.mjs http://127.0.0.1:3000 --local --expect-version "0.0.0-ci.${{ github.run_number }}"
+          node scripts/smoke-browser.cjs http://127.0.0.1:3000 "0.0.0-ci.${{ github.run_number }}"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: e2e-screenshots
+          path: ${{ runner.temp }}/screenshots
+          retention-days: 14
 
   database:
     # Migrations + RLS/account SQL tests on a throwaway Postgres (fictional data).

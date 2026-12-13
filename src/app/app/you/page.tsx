@@ -4,6 +4,8 @@ import { Icon } from "@/components/Icon";
 import { useRef, useState } from "react";
 import { ThemeControl } from "@/components/ThemeControl";
 import { AccountSection } from "@/components/app/AccountSection";
+import { Diagnostics } from "@/components/app/Diagnostics";
+import { clearErrors } from "@/lib/diagnostics";
 import type { Currency } from "@/lib/domain/money";
 import { ActionError, actions, useAppState } from "@/lib/store";
 
@@ -71,11 +73,13 @@ export default function YouPage() {
           } catch (x) { setMsg(x instanceof ActionError ? x.message : "That file couldn’t be read."); }
           e.target.value = "";
         }} />
-        <button className="btn danger" onClick={() => confirm("Delete all WeCanWhen data from this device? Export a backup first if you might want it.") && actions.resetAll()}>
+        <button className="btn danger" onClick={() => { if (confirm("Delete all WeCanWhen data from this device? Export a backup first if you might want it.")) { actions.resetAll(); clearErrors(); } }}>
           Delete all data on this device
         </button>
         {msg && <p role="status" className="caption">{msg}</p>}
       </section>
+
+      <Diagnostics />
     </>
   );
 }

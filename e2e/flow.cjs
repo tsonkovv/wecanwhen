@@ -1,6 +1,7 @@
 const { chromium, devices } = require('playwright');
 const B = process.env.BASE_URL || 'http://localhost:3100';
-const out = require('path').join(__dirname, '../docs/screenshots');
+const out = process.env.SCREENSHOT_DIR || require('path').join(__dirname, '../docs/screenshots');
+require('fs').mkdirSync(out, { recursive: true });
 const visIn = (pg) => async (sel) => (await pg.locator(sel).filter({ visible: true }).count()) > 0;
 const cspWatch = (pg, errors) => pg.on('console', (m) => { if (/Content Security Policy/i.test(m.text())) errors.push('CSP: ' + m.text()); });
 const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓', m); };

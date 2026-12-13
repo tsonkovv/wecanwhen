@@ -1,37 +1,67 @@
 "use client";
 import { useEffect, useState } from "react";
 
+const UPDATE_CHECK_MS = 60 * 60 * 1000;
+let updateRequested = false;
+
 /**
  * Registers /sw.js in production and offers an explicit reload when a new
  * version is waiting (no silent swap mid-session).
+ *
+ * Installed apps can stay open for days, so besides the browser's own checks
+ * we look for a new release whenever the app comes back to the foreground
+ * (at most hourly). Updating swaps cached files only; data on the device is
+ * untouched and the app does not need to be reinstalled.
  */
 export function ServiceWorker() {
   const [waiting, setWaiting] = useState<ServiceWorker | null>(null);
 
   useEffect(() => {
     if (process.env.NODE_ENV !== "production" || !("serviceWorker" in navigator)) return;
+    // Only an update (not the very first install) should reload the page.
+    const hadController = !!navigator.serviceWorker.controller;
     let reloading = false;
-    navigator.serviceWorker.addEventListener("controllerchange", () => {
-      if (reloading) return;
+    const onControllerChange = () => {
+      if ((!hadController && !updateRequested) || reloading) return;
       reloading = true;
       window.location.reload();
-    });
-    navigator.serviceWorker.register("/sw.js", { scope: "/", updateViaCache: "none" }).then((reg) => {
-      if (reg.waiting && navigator.serviceWorker.controller) setWaiting(reg.waiting);
-      reg.addEventListener("updatefound", () => {
-        const sw = reg.installing;
-        sw?.addEventListener("statechange", () => {
-          if (sw.state === "installed" && navigator.serviceWorker.controller) setWaiting(sw);
+    };
+    navigator.serviceWorker.addEventListener("controllerchange", onControllerChange);
+
+    let reg: ServiceWorkerRegistration | undefined;
+    let lastCheck = Date.now();
+    const checkForUpdate = () => {
+      if (!reg || document.visibilityState !== "visible" || Date.now() - lastCheck < UPDATE_CHECK_MS) return;
+      lastCheck = Date.now();
+      reg.update().catch(() => {});
+    };
+    document.addEventListener("visibilitychange", checkForUpdate);
+
+    navigator.serviceWorker
+      .register("/sw.js", { scope: "/", updateViaCache: "none" })
+      .then((r) => {
+        reg = r;
+        if (r.waiting && navigator.serviceWorker.controller) setWaiting(r.waiting);
+        r.addEventListener("updatefound", () => {
+          const sw = r.installing;
+          sw?.addEventListener("statechange", () => {
+            if (sw.state === "installed" && navigator.serviceWorker.controller) setWaiting(sw);
+          });
         });
-      });
-    });
+      })
+      .catch(() => {});
+
+    return () => {
+      navigator.serviceWorker.removeEventListener("controllerchange", onControllerChange);
+      document.removeEventListener("visibilitychange", checkForUpdate);
+    };
   }, []);
 
   if (!waiting) return null;
   return (
     <div role="status" className="card" style={{ position: "fixed", left: 16, right: 16, bottom: "calc(var(--nav-h) + 24px)", zIndex: 20, display: "flex", gap: 12, alignItems: "center", justifyContent: "space-between" }}>
-      <span>A new version of WeCanWhen is ready.</span>
-      <button className="btn" onClick={() => waiting.postMessage({ type: "SKIP_WAITING" })}>Reload</button>
+      <span>A new version of WeCanWhen is ready. Your plans stay on this device.</span>
+      <button className="btn" onClick={() => { updateRequested = true; waiting.postMessage({ type: "SKIP_WAITING" }); }}>Update</button>
     </div>
   );
 }
