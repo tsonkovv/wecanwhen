@@ -24,6 +24,9 @@ export function Onboarding() {
   return (
     <div className="onboard">
       <img src="/brand/mark.svg" alt="" width={72} height={60} className="onboard-logo" />
+      <div className="progress" role="progressbar" aria-label="Setup progress" aria-valuemin={1} aria-valuemax={3} aria-valuenow={step + 1} aria-valuetext={`Step ${step + 1} of 3`}>
+        {[0, 1, 2].map((i) => <i key={i} className={i <= step ? "on" : undefined} />)}
+      </div>
       {step === 0 && (
         <form
           className="stack"

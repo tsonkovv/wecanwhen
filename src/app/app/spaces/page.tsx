@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Modal } from "@/components/app/Modal";
-import { accentFor } from "@/components/app/SpaceSwitcher";
+import { SpaceBadge } from "@/components/app/SpaceBadge";
 import { canCreateSharedSpace, memberCap, PLAN_LIMITS, type SpaceKind } from "@/lib/domain/entitlements";
 import { ActionError, actions, ownedSharedCount, useAppState } from "@/lib/store";
 
@@ -35,7 +35,7 @@ export default function SpacesPage() {
           return (
             <li key={sp.id}>
               <Link href={`/app/space?id=${sp.id}`} className="card item">
-                <span className={`dot ${accentFor(sp.kind)}`} aria-hidden>{sp.name[0]?.toUpperCase()}</span>
+                <SpaceBadge space={sp} />
                 <div className="body">
                   <p>{sp.name}</p>
                   <p className="caption">

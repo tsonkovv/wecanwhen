@@ -27,6 +27,7 @@ export function Nav() {
         {items.map(({ href, label, Icon, match, add }) => (
           <li key={href} className={add ? "add-item" : undefined}>
             <Link href={href} className={add ? "add" : undefined} aria-current={match(pathname) ? "page" : undefined} aria-label={add ? "Add" : undefined}>
+              {!add && match(pathname) && <span className="nav-pill" aria-hidden />}
               <Icon />
               <span className={add ? "label" : undefined}>{label}</span>
             </Link>

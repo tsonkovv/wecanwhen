@@ -3,7 +3,8 @@ import Link from "next/link";
 import { Icon } from "@/components/Icon";
 import { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { accentFor } from "@/components/app/SpaceSwitcher";
+import { SpaceBadge } from "@/components/app/SpaceBadge";
+import { celebrate } from "@/lib/celebrate";
 import { atLocal, fmtDayShort, fmtTime, todayISO } from "@/lib/dates";
 import { balances, formatMoney, suggestSettlements, type Currency } from "@/lib/domain/money";
 import { memberCap } from "@/lib/domain/entitlements";
@@ -52,7 +53,7 @@ function SpaceInner({ id, requested }: { id: string | null; requested: Tab | nul
         <Link href="/app/spaces" className="back">‹ Spaces</Link>
         <div className="row">
           <h1>{sp.name}</h1>
-          <span className={`dot lg ${accentFor(sp.kind)}`} aria-hidden>{sp.name[0]?.toUpperCase()}</span>
+          <SpaceBadge space={sp} large />
         </div>
         <p className="caption">{sp.kind === "personal" ? "Only you" : sp.members.map((m) => (m.id === ME ? "You" : m.name)).join(", ")} · Private space</p>
       </header>
@@ -196,7 +197,7 @@ function Polls({ s, sp }: { s: State; sp: Space }) {
                     {o.votes.length > 0 && <span className="caption-inherit voters">{o.votes.map((v) => (v === ME ? "you" : memberName(s, v))).join(", ")}</span>}
                   </button>
                   {!p.confirmedOptionId && o.votes.length === max && max > 0 && (
-                    <button type="button" className="btn small" onClick={() => actions.confirmPoll(p.id, o.id)}>
+                    <button type="button" className="btn small" onClick={(e) => { const at = e.currentTarget.getBoundingClientRect(); actions.confirmPoll(p.id, o.id); celebrate(at); }}>
                       {o.start ? "Confirm & add to calendar" : "Confirm"}
                     </button>
                   )}

@@ -10,6 +10,7 @@ import {
 } from "@/lib/dates";
 import { memberDay, weekPlan } from "@/lib/plan";
 import { actions, memberName, useAppState, ME, type State } from "@/lib/store";
+import { celebrate } from "@/lib/celebrate";
 
 const cellClass = { confirmed: "bg-shared", free: "bg-peri", busy: "bg-social", mixed: "bg-mixed", unknown: "bg-unknown" } as const;
 const cellText = { confirmed: "✓", free: "free", busy: "busy", mixed: "part", unknown: "?" } as const;
@@ -151,6 +152,7 @@ export default function FindTimePage() {
             w={planning}
             onSubmit={(title, start, end) => {
               actions.addEvent({ spaceId: space.id, title, start, end, allDay: false });
+              celebrate();
               setPlanning(null);
               router.push("/app/calendar");
             }}

@@ -372,3 +372,129 @@ h1 { letter-spacing: -0.03em; }
 .add-tab { gap: 6px; }
 .icon-btn svg { display: block; }
 .check svg { display: block; }
+
+/* ---------- motion & UX system (WCW-025) ----------
+   Timing: everything a tap causes answers within 100-320 ms (Doherty threshold).
+   Easing: ease-out for arrivals (slow out), spring for things that settle (follow-through).
+   State changes use transitions, not keyframes, so a second tap can interrupt them. */
+:root {
+  --dur-tap: 110ms;
+  --dur-quick: 180ms;
+  --dur-move: 280ms;
+  --ease-out: cubic-bezier(.2, .8, .2, 1);
+  --ease-in-out: cubic-bezier(.65, 0, .35, 1);
+  --ease-spring: cubic-bezier(.34, 1.56, .64, 1); /* small overshoot, then settles */
+}
+
+/* Typography: numbers line up, headings don't leave widows, prose keeps a readable measure. */
+h1, h2, h3 { text-wrap: balance; }
+p, .caption, .lead { text-wrap: pretty; }
+.lead, .note p, .empty, .notice, .onboard p { max-width: 65ch; }
+.trail, .week .cell, .week .dh, .day strong, .bar + *, .pos, .neg, .badge,
+.money, .amount, [data-numeric] { font-variant-numeric: tabular-nums; }
+
+/* Bigger hit areas (Fitts): small visual controls get an invisible 44 px+ target. */
+.icon-btn { width: 44px; height: 44px; }
+.check, .chip, .btn.small, .inline-select { position: relative; }
+.check::after, .chip::after, .btn.small::after {
+  content: ""; position: absolute; inset: -8px; border-radius: inherit;
+}
+.chip { min-height: 40px; }
+
+/* Safe area also in landscape (notch on the side). */
+.main { padding-left: max(20px, env(safe-area-inset-left)); padding-right: max(20px, env(safe-area-inset-right)); }
+
+/* Perceptually even tints (OKLCH) for selected states. */
+.poll-vote[aria-pressed="true"] { background: color-mix(in oklch, var(--periwinkle) 35%, transparent); }
+.kind-card[aria-pressed="true"] { background: color-mix(in oklch, var(--periwinkle) 30%, var(--surface)); }
+.nav { background: color-mix(in oklch, var(--surface) 92%, transparent); }
+
+/* Onboarding progress (goal-gradient: show how close you are). */
+.progress { display: grid; grid-template-columns: repeat(var(--steps, 3), 1fr); gap: 6px; }
+.progress i { height: 6px; border-radius: 99px; background: var(--unknown); overflow: hidden; position: relative; }
+.progress i::after { content: ""; position: absolute; inset: 0; background: var(--primary); transform: scaleX(0); transform-origin: left; }
+.progress i.on::after { transform: scaleX(1); }
+
+/* Page wrapper used for transitions keeps the same vertical rhythm as .main. */
+.page-flow { display: flex; flex-direction: column; gap: 20px; }
+
+/* Active tab highlight is its own element so it can travel between tabs (shared element). */
+.nav a { position: relative; isolation: isolate; }
+.nav a[aria-current="page"]:not(.add) { background: transparent; }
+.nav-pill { position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: var(--primary); view-transition-name: nav-pill; }
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Press feedback: squash on press, spring back on release (exaggerated, interruptible). */
+  .btn, .chip, .card, .check, .icon-btn, .day, .preset, .kind-card, .add-tab, .poll-vote, .nav a, .week button.cell, .hero-link {
+    transition: transform var(--dur-quick) var(--ease-spring), background-color var(--dur-quick) var(--ease-out),
+      border-color var(--dur-quick) var(--ease-out), color var(--dur-quick) var(--ease-out), box-shadow var(--dur-quick) var(--ease-out);
+  }
+  .btn:active, .chip:active, .add-tab:active, .preset:active, .kind-card:active, .poll-vote:active:not(:disabled) { transform: scale(.96); transition-duration: var(--dur-tap); transition-timing-function: var(--ease-out); }
+  a.card:active, .hero-link:active, .day:active { transform: scale(.98); transition-duration: var(--dur-tap); transition-timing-function: var(--ease-out); }
+  .check:active, .icon-btn:active, .week button.cell:active { transform: scale(.88); transition-duration: var(--dur-tap); transition-timing-function: var(--ease-out); }
+  /* Anticipation: the Add button winds up (dips) before it springs. */
+  .nav a.add:active { transform: scale(.86) rotate(-8deg); transition-duration: var(--dur-tap); transition-timing-function: var(--ease-out); }
+  .nav a.add svg { transition: transform var(--dur-move) var(--ease-spring); }
+  .nav a.add:hover svg, .nav a.add[aria-current="page"] svg { transform: rotate(90deg); }
+
+  /* Secondary action: the arrow nudges toward where you're going. */
+  .trail svg, .cta svg { transition: transform var(--dur-quick) var(--ease-spring); }
+  a.card:hover .trail svg, a.card:active .trail svg, .hero-link:hover .cta svg { transform: translateX(3px); }
+
+  /* Depth on pointer devices: cards lift toward you (solid drawing). */
+  @media (hover: hover) {
+    a.card:hover, .hero-link:hover { transform: translateY(-2px); box-shadow: 0 2px 4px rgba(46, 22, 73, .05), 0 14px 30px -14px rgba(46, 22, 73, .28); }
+  }
+
+  /* Ticked: the check pops a little past full size and settles (follow-through). */
+  .check.on svg { animation: pop-in var(--dur-move) var(--ease-spring); }
+  .progress i::after { transition: transform var(--dur-move) var(--ease-out); }
+  /* Each onboarding step arrives from below, like the next card in a deck. */
+  .onboard > .stack { animation: rise var(--dur-move) var(--ease-out) both; }
+
+  /* Stagger: list items arrive one after another, never more than ~240 ms in total. */
+  .list > li, .stack > .card, .section > .card { animation: rise var(--dur-move) var(--ease-out) both; }
+  .list > li:nth-child(2), .stack > .card:nth-child(2), .section > .card:nth-child(2) { animation-delay: 30ms; }
+  .list > li:nth-child(3), .stack > .card:nth-child(3), .section > .card:nth-child(3) { animation-delay: 60ms; }
+  .list > li:nth-child(4), .stack > .card:nth-child(4), .section > .card:nth-child(4) { animation-delay: 90ms; }
+  .list > li:nth-child(5), .stack > .card:nth-child(5), .section > .card:nth-child(5) { animation-delay: 120ms; }
+  .list > li:nth-child(6), .stack > .card:nth-child(6), .section > .card:nth-child(6) { animation-delay: 150ms; }
+  .list > li:nth-child(n+7), .stack > .card:nth-child(n+7), .section > .card:nth-child(n+7) { animation-delay: 180ms; }
+
+  /* Origin-aware sheets: on phones they rise from the bottom edge (where the thumb is);
+     centred dialogs on wider screens grow from their centre. The backdrop dims to stage the focus. */
+  .sheet[open] .sheet-inner { animation: sheet-up var(--dur-move) var(--ease-out); transform-origin: 50% 100%; }
+  .sheet[open]::backdrop { animation: fade-in var(--dur-quick) var(--ease-out); }
+  @media (min-width: 640px) { .sheet[open] .sheet-inner { animation: dialog-in var(--dur-move) var(--ease-spring); transform-origin: 50% 50%; } }
+
+  /* Page changes: content crossfades and rises slightly; the tab pill and shared items morph. */
+  ::view-transition-old(.page) { animation: var(--dur-quick) var(--ease-out) both fade-out; }
+  ::view-transition-new(.page) { animation: var(--dur-move) var(--ease-out) var(--dur-tap) both rise; }
+  ::view-transition-group(nav-pill) { animation-duration: var(--dur-move); animation-timing-function: var(--ease-spring); }
+  ::view-transition-group(.morph) { animation-duration: 360ms; animation-timing-function: var(--ease-in-out); }
+  ::view-transition-image-pair(.morph) { animation-name: via-blur; }
+}
+@keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes fade-in { from { opacity: 0; } }
+@keyframes fade-out { to { opacity: 0; } }
+@keyframes pop-in { 0% { transform: scale(.4); } 100% { transform: scale(1); } }
+@keyframes sheet-up { from { transform: translateY(100%); } to { transform: none; } }
+@keyframes dialog-in { from { opacity: 0; transform: scale(.94); } to { opacity: 1; transform: none; } }
+@keyframes via-blur { 30% { filter: blur(2px); } }
+
+/* Peak-end: a short celebration when a plan is confirmed. Pieces fly out from the
+   button that was tapped (origin-aware) along arcs: x eases out, y eases in (gravity). */
+/* Taps during a page transition reach the live page instead of being swallowed. */
+::view-transition { pointer-events: none; }
+
+.burst { position: fixed; left: 0; top: 0; width: 0; height: 0; pointer-events: none; z-index: 100; }
+.burst i { position: absolute; width: 8px; height: 8px; border-radius: 2px; animation: burst-x 700ms var(--ease-out) forwards; }
+.burst i b { display: block; width: 100%; height: 100%; border-radius: inherit; background: inherit; animation: burst-y 700ms cubic-bezier(.5, 0, .9, .5) forwards; }
+@keyframes burst-x { to { transform: translateX(var(--dx)) rotate(var(--rot)); opacity: 0; } }
+@keyframes burst-y { 0% { transform: translateY(0); } 35% { transform: translateY(var(--up)); } 100% { transform: translateY(calc(var(--up) * -1.2)); } }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 1ms !important; animation-delay: 0ms !important; transition-duration: 1ms !important; }
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
+  .burst { display: none; }
+}
