@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useRef, useState } from "react";
 import { ThemeControl } from "@/components/ThemeControl";
+import { AccountSection } from "@/components/app/AccountSection";
 import type { Currency } from "@/lib/domain/money";
 import { ActionError, actions, useAppState } from "@/lib/store";
 
@@ -26,6 +27,8 @@ export default function YouPage() {
         <div className="row"><h1>{s.profile.name}</h1><span className="dot lg bg-peri" aria-hidden>{s.profile.name[0]?.toUpperCase()}</span></div>
         <p className="caption">Saved on this device</p>
       </header>
+
+      <AccountSection />
 
       <section className="section">
         <h2>Profile</h2>

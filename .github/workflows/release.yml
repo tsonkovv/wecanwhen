@@ -45,6 +45,12 @@ jobs:
         run: npm run build:release
         env:
           NEXT_PUBLIC_SITE_URL: https://wecanwhen.app
+          # Early-access accounts switch on only when the founder sets these
+          # GitHub repository *variables* (public values, not secrets):
+          # Settings → Secrets and variables → Actions → Variables.
+          # Empty = local-only app, exactly as before.
+          NEXT_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
       - name: Publish out/ to the release branch
         env:
           VERSION: ${{ inputs.version }}

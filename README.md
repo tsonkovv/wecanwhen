@@ -16,6 +16,8 @@ npm run lint
 npm run build:release       # static export to out/ + public-release guard
 npm run typecheck           # after a build (uses generated route types)
 ```
+Cloud accounts (optional, off by default): set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (publishable key only, never a secret key) in `.env.local` or the build environment. Without them the app is local-only. Account e2e: build with `NEXT_PUBLIC_SUPABASE_URL=https://e2e-test.supabase.co` and any key, serve `out/`, then `BASE_URL=… node e2e/account.cjs`.
+
 End-to-end flow (Chromium/Playwright): serve `out/` with clean URLs (e.g. `npx serve out`), then `BASE_URL=http://localhost:3000 npm run e2e`.
 
 ## Layout

@@ -38,6 +38,12 @@
 
 **Not verified:** `.htaccess` behaviour on Hostinger, and real-device install, until the release is live.
 
+## In review: WCW-018 slice 2, account sign-in (branch `feat/wcw-018-auth-client`)
+**Built and tested:** Supabase client (`src/lib/cloud/`) that is **off unless** `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` are set at build time; refuses secret and service keys; the library is lazy-loaded only when on. "Account (early access)" on the You page: sign in or sign up with a one-time **email code** (no password; codes instead of links because links open outside the installed PWA on iOS); sign out on this device. Signing in does not upload or change on-device data. Evidence: 6 new unit tests (22 total pass); new 9-step browser e2e `e2e/account.cjs` against a cloud-configured build with Supabase Auth intercepted (code request, wrong code, sign-in, reload, sign-out); existing 21-step e2e passes with cloud off; release guard passes; read-only check on the live project: `anon` has no privileges on any public table and RLS is on for all 15 tables.
+**Not tested:** real email delivery and a real sign-in against the live project (this container cannot reach supabase.co over HTTPS).
+**Blocked on founder:** Supabase email template must include the code (`{{ .Token }}`); custom SMTP for production sending volume; build variables for the Release action.
+**Schema:** core schema v1 (`core_schema`) was applied to the Supabase project from a parallel session (WCW-018 slice 1); its migration file and RLS tests are expected in that session's PR, not this one.
+
 ## Internal tooling (not part of the public site)
 - WCW-020: draft-only marketing, SEO, support and product agents added in `.claude/agents/`. Not yet tried in a session.
 
