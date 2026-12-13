@@ -1,8 +1,13 @@
-# Release status — WeCanWhen 0.2.0 (main) — 2026-12-13
+# Release status — WeCanWhen 0.2.0 — 2026-12-13
 
 ## Live
 - **https://wecanwhen.app** (Hostinger): still the **v0.0.4 plain-JS demo**, uploaded manually. Not yet connected to GitHub. Leftover folders `demo/` and `wecanwhen-hostinger-demo/` are also public there.
 - Vercel preview `wecanwhen.vercel.app`: earlier Next.js build, login-protected, not production.
+
+## GitHub
+- Repository is **private** (WCW-D16). `main` pushed; **CI passed on GitHub** (run 49131291675).
+- **Release 0.2.0 published** to the `release` branch, tag `v0.2.0` (run 49131463280, started on the founder's instruction). The published tree holds only the built site, 98 files, 1.4 MB; the release guard passed on it.
+- **Not yet live:** Hostinger is not connected to GitHub (no Git installation on the account), so wecanwhen.app still serves v0.0.4. The archive-upload fallback is blocked from the agent container (Hostinger file server not reachable).
 
 ## On main (this version)
 **Built and tested**
@@ -17,11 +22,10 @@
 
 **Blocked**
 - Original household repository (WCW-001).
-- GitHub settings for the founder: `production` environment approval, branch protection, Actions write permission.
-- Hostinger connection to `release`, which replaces the live demo (founder approval).
+- Founder: connect GitHub in Hostinger hPanel (one time). Then the agent connects wecanwhen.app to `release` (replacement of the v0.0.4 demo approved, WCW-D20).
 - Real iPhone/Android verification.
 
-**Not verified:** GitHub Actions has not run on GitHub yet (first push pending). `.htaccess` behaviour on Hostinger is untested until the first release.
+**Not verified:** `.htaccess` behaviour on Hostinger, and real-device install, until the release is live.
 
 ## Next
 WCW-016 founder setup → first approved release → device checks (WCW-011/015) → WCW-018 Supabase foundation (auth, schema, RLS) → WCW-005 Czech UI.

@@ -4,7 +4,7 @@ Status: ✅ done · 🟡 partial · ⬜ not started · ⛔ blocked · 🔒 needs
 | ID | P | Item | Acceptance | Status | Owner | Depends |
 |---|---|---|---|---|---|---|
 | WCW-001 | P0 | Original repository and contract audit | Stack, schema, auth, legacy feature map, migration plan | ⛔ original repo not provided; contract ✅ in `docs/founder-kit` | Founder → Claude | Repo access |
-| WCW-002 | P0 | Reproducible build and CI | `npm ci`, lint, tests, static build and release guard in GitHub Actions on every PR | ✅ workflows written · ⬜ first green run on GitHub | Claude | — |
+| WCW-002 | P0 | Reproducible build and CI | `npm ci`, lint, tests, static build and release guard in GitHub Actions on every PR | ✅ CI green on GitHub | Claude | — |
 | WCW-003 | P0 | Non-destructive migration dry run | Counts reconciled, rollback | ⛔ | Claude | 001 |
 | WCW-004 | P0 | Auth, spaces, memberships, RLS, invites, caps | Supabase schema v1 with RLS on every tenant table; negative cross-space tests; invite claim in one transaction | ⬜ Supabase project ready (EU) | Claude | 015-D |
 | WCW-005 | P1 | Brand, bilingual UI, themes | Canonical mark and tokens ✅, light/dark/system ✅, **Czech UI** ⬜ | 🟡 | ChatGPT or Claude | — |
@@ -18,7 +18,7 @@ Status: ✅ done · 🟡 partial · ⬜ not started · ⛔ blocked · 🔒 needs
 | WCW-013 | P2 | Launch gates | Privacy, security, accessibility, backup/restore | ⬜ | All | — |
 | WCW-014 | P1 | Privacy-safe metrics | Aggregate activation/retention per METRICS.md | ⬜ | ChatGPT (CEO) + Claude | 004 |
 | WCW-015 | P1 | Browser and device verification | Screens at 320/390/480/768/1280, light/dark | 🟡 automated Chromium e2e (21 checks) + screenshots ✅ · real devices ⬜ | Claude + Founder | — |
-| WCW-016 | P0 | GitHub → Hostinger release workflow | CI, founder-approved Release action, `release` branch, release guard, `.htaccess`, runbook | ✅ prepared and tested locally · 🔒 GitHub settings, first release, Hostinger connect | Claude → Founder | D16 |
+| WCW-016 | P0 | GitHub → Hostinger release workflow | CI, founder-approved Release action, `release` branch, release guard, `.htaccess`, runbook | ✅ repo private, CI green, v0.2.0 on `release` · ⛔ Hostinger ↔ GitHub connection (founder, hPanel) | Claude → Founder | D16 |
 | WCW-017 | P1 | Landing page | Public marketing page with interactive demo, install guidance, honest pricing | ✅ | Claude | — |
 | WCW-018 | P1 | Supabase backend foundation | Migrations in repo, RLS policies, typed client, auth UI, local→cloud import of on-device data | ⬜ next | Claude | D15 |
 | WCW-019 | P2 | Tie handling in polls | Explicit organiser choice when options tie (from v0.0.4); zero votes cannot confirm | ✅ each tied leader gets its own Confirm; 0 votes cannot confirm | Claude | — |
