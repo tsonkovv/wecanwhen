@@ -22,8 +22,8 @@
 **Not verified from here:** wecanwhen.app itself. The agent container cannot resolve the domain through its network proxy, so the live smoke test runs only on GitHub's runners. 0.3.1 has no `version.json`, so the production monitor will report that one check failing until the first release from this pipeline (0.3.2) is deployed.
 
 **Blocked / founder**
-- Hostinger GitHub auto-deploy (WCW-D25): connect GitHub in hPanel, restricted to this repository. Until then each release needs the archive upload (now attached to every GitHub Release).
-- Decisions WCW-D24–D27 proposed.
+- Hostinger GitHub auto-deploy (WCW-D38): connect GitHub in hPanel, restricted to this repository. Until then each release needs the archive upload (now attached to every GitHub Release).
+- Decisions WCW-D37–D40 proposed.
 
 ## On main (this version)
 **Built and tested**
@@ -38,7 +38,7 @@
 
 **Blocked**
 - Original household repository (WCW-001).
-- Hostinger↔GitHub connection for automatic deploys (WCW-D25, see above).
+- Hostinger↔GitHub connection for automatic deploys (WCW-D38, see above).
 - Real iPhone/Android verification, including the update prompt on an installed app.
 
 **Not verified:** the new `.htaccess` rules (dot-directories refused, `version.json` not cached) on Hostinger until 0.3.2 is live; real-device install and update.
@@ -47,4 +47,4 @@
 - WCW-020: draft-only marketing, SEO, support and product agents added in `.claude/agents/`. Not yet tried in a session.
 
 ## Next
-Merge WCW-021 → founder connects Hostinger to GitHub (D25) → release 0.3.2 through the new pipeline → device checks (WCW-011/015) → WCW-018 Supabase foundation (auth, schema, RLS) → WCW-005 Czech UI.
+Merge WCW-021 → founder connects Hostinger to GitHub (D38) → release 0.3.2 through the new pipeline → device checks (WCW-011/015) → WCW-018 Supabase foundation (auth, schema, RLS) → WCW-005 Czech UI.
