@@ -1,0 +1,75 @@
+"use client";
+/** Account session for the cloud backend. Local data is never touched here. */
+import { useSyncExternalStore } from "react";
+import type { Session } from "@supabase/supabase-js";
+import { cloud } from "./client";
+import { normalizeCode, normalizeEmail } from "./config";
+
+type AuthState = { ready: boolean; session: Session | null };
+let snapshot: AuthState = { ready: false, session: null };
+const listeners = new Set<() => void>();
+let started = false;
+
+function emit(next: AuthState) {
+  snapshot = next;
+  listeners.forEach((l) => l());
+}
+
+function start() {
+  if (started) return;
+  started = true;
+  const pending = cloud();
+  if (!pending) return emit({ ready: true, session: null });
+  pending
+    .then(async (c) => {
+      c.auth.onAuthStateChange((_event, session) => emit({ ready: true, session }));
+      const { data } = await c.auth.getSession();
+      emit({ ready: true, session: data.session });
+    })
+    .catch(() => emit({ ready: true, session: null }));
+}
+
+function subscribe(cb: () => void) {
+  listeners.add(cb);
+  start();
+  return () => listeners.delete(cb);
+}
+
+const SERVER: AuthState = { ready: false, session: null };
+
+export function useAccount(): AuthState {
+  return useSyncExternalStore(subscribe, () => snapshot, () => SERVER);
+}
+
+export class AuthError extends Error {}
+
+function friendly(message: string): string {
+  if (/rate limit|too many|security purposes/i.test(message)) return "Too many attempts. Please wait a minute and try again.";
+  if (/expired|invalid/i.test(message)) return "That code is wrong or has expired. Request a new one.";
+  return "Something went wrong. Check your connection and try again.";
+}
+
+export async function sendCode(rawEmail: string): Promise<string> {
+  const c = await cloud()?.catch(() => null);
+  if (!c) throw new AuthError("Accounts are not available right now. Check your connection.");
+  const email = normalizeEmail(rawEmail);
+  if (!email) throw new AuthError("Enter a valid email address.");
+  const { error } = await c.auth.signInWithOtp({ email, options: { shouldCreateUser: true } });
+  if (error) throw new AuthError(friendly(error.message));
+  return email;
+}
+
+export async function verifyCode(email: string, rawCode: string): Promise<void> {
+  const c = await cloud()?.catch(() => null);
+  if (!c) throw new AuthError("Accounts are not available right now. Check your connection.");
+  const token = normalizeCode(rawCode);
+  if (!token) throw new AuthError("Enter the 6-digit code from the email.");
+  const { error } = await c.auth.verifyOtp({ email, token, type: "email" });
+  if (error) throw new AuthError(friendly(error.message));
+}
+
+/** Signs out on this device only; data saved on the device stays. */
+export async function signOut(): Promise<void> {
+  const c = await cloud();
+  await c?.auth.signOut({ scope: "local" });
+}
