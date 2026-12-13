@@ -9,6 +9,10 @@
 - The site did not load at first because Hostinger's CDN had no certificate yet for the new domain. The CDN was turned off (DNS now points straight at the server, which has a valid certificate). Turn it back on in hPanel later, once its certificate is issued.
 - 0.3.1 bumps the service-worker cache (v4) so phones that opened 0.2.0 pick up the new icons.
 
+## Backend (in progress, not released)
+- Supabase project `wecanwhen` (EU) has the core schema with row-level security; 26/26 isolation tests pass (`supabase/tests/rls_test.sql`). No real users yet.
+- Sign-in client: PR #10 (`src/lib/cloud/`). A full sign-in needs the founder's email-template change, and SMTP for non-team addresses: see `engineering/SUPABASE.md`.
+
 ## GitHub
 - Repository is **private** (WCW-D16). `main` pushed; **CI passed on GitHub** (run 49131291675).
 - **Release 0.2.0 published** to the `release` branch, tag `v0.2.0` (run 49131463280, started on the founder's instruction). The published tree holds only the built site, 98 files, 1.4 MB; the release guard passed on it.
