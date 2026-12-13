@@ -1,0 +1,64 @@
+/**
+ * WeCanWhen line icons: 24 px grid, 1.75 px stroke, round caps and joins,
+ * currentColor. Decorative by default (aria-hidden); pair with visible text.
+ * Use these instead of emoji (emoji render differently on every device).
+ */
+import type { SVGProps } from "react";
+
+const paths = {
+  calendar: <><rect x="3.5" y="5" width="17" height="15.5" rx="3.5" /><path d="M3.5 10h17M8 3v4M16 3v4" /></>,
+  calendarCheck: <><rect x="3.5" y="5" width="17" height="15.5" rx="3.5" /><path d="M3.5 10h17M8 3v4M16 3v4M9 15l2 2 4-4" /></>,
+  check: <path d="M5 12.5l4.5 4.5L19 7.5" />,
+  checkCircle: <><circle cx="12" cy="12" r="8.5" /><path d="M8.5 12.2l2.4 2.4 4.8-4.8" /></>,
+  users: <><circle cx="9" cy="8.5" r="3.25" /><path d="M3.5 19c.8-3.1 3-4.75 5.5-4.75S13.7 15.9 14.5 19" /><circle cx="16.75" cy="9.5" r="2.5" /><path d="M15.5 14.4c2.2-.3 4.2 1 5 3.6" /></>,
+  heart: <path d="M12 19.5s-7.5-4.4-7.5-10A4.3 4.3 0 0 1 12 7a4.3 4.3 0 0 1 7.5 2.5c0 5.6-7.5 10-7.5 10z" />,
+  home: <><path d="M4 11l8-6.5 8 6.5" /><path d="M6 9.5V19a1 1 0 0 0 1 1h3.5v-5.5h3V20H17a1 1 0 0 0 1-1V9.5" /></>,
+  cart: <><path d="M3.5 4.5h2l2 10.5h10l2-7.5H7" /><circle cx="9.5" cy="19" r="1.25" /><circle cx="16.5" cy="19" r="1.25" /></>,
+  wallet: <><rect x="3.5" y="6" width="17" height="13" rx="3" /><path d="M3.5 10h17M15.5 14.5h2" /></>,
+  coins: <><ellipse cx="9" cy="7.5" rx="5" ry="2.5" /><path d="M4 7.5v4c0 1.4 2.2 2.5 5 2.5s5-1.1 5-2.5v-4" /><path d="M10 16.4c.6 1.2 2.6 2.1 5 2.1 2.8 0 5-1.1 5-2.5v-4c0-1.2-1.6-2.2-3.8-2.4" /></>,
+  plane: <path d="M10.5 13.5L4 11l1.5-1.5 7 .5 4-4.2c.9-.9 2.4-1 3 0 .6.6.5 2-.4 2.9L15 12.8l.5 7-1.5 1.5-2.5-6.5-3 2.7v2.2L7 21l-1.2-3.3L2.5 16.5 4 15h2.2z" />,
+  utensils: <><path d="M7 3.5v17M4.5 3.5v5a2.5 2.5 0 0 0 5 0v-5" /><path d="M17 20.5v-17c-2 1-3.5 3.5-3.5 7 0 1.4.6 2 1.5 2.5h2" /></>,
+  poll: <><rect x="3.5" y="4" width="17" height="16" rx="3.5" /><path d="M8 15.5v-3M12 15.5V8.5M16 15.5v-5" /></>,
+  lock: <><rect x="5" y="10.5" width="14" height="10" rx="3" /><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5M12 14.5v2" /></>,
+  shield: <><path d="M12 3.5l7 2.75v5.25c0 4.4-3 7.7-7 9-4-1.3-7-4.6-7-9V6.25z" /><path d="M9 12l2.2 2.2L15.5 10" /></>,
+  bolt: <path d="M13 3.5L5.5 13.5h6l-1 7 7.5-10h-6z" />,
+  sparkles: <><path d="M12 4l1.6 4.4L18 10l-4.4 1.6L12 16l-1.6-4.4L6 10l4.4-1.6z" /><path d="M18.5 15.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z" /></>,
+  layers: <><path d="M12 4l8.5 4.5L12 13 3.5 8.5z" /><path d="M3.5 12.5L12 17l8.5-4.5M3.5 16.5L12 21l8.5-4.5" /></>,
+  clock: <><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5V12l3 2" /></>,
+  note: <><path d="M6 3.5h8.5L19 8v11.5a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-15a1 1 0 0 1 1-1z" /><path d="M14 3.5V8.5h5M8.5 13h7M8.5 16.5h4.5" /></>,
+  list: <><path d="M9 7h11M9 12h11M9 17h11" /><circle cx="4.75" cy="7" r=".9" /><circle cx="4.75" cy="12" r=".9" /><circle cx="4.75" cy="17" r=".9" /></>,
+  star: <path d="M12 3.8l2.5 5.1 5.6.8-4 4 .9 5.6L12 16.6l-5 2.7.9-5.6-4-4 5.6-.8z" />,
+  arrowRight: <path d="M5 12h14M13 6l6 6-6 6" />,
+  plus: <path d="M12 5v14M5 12h14" />,
+  phone: <><rect x="7" y="2.5" width="10" height="19" rx="3" /><path d="M11 18.5h2" /></>,
+  wifiOff: <><path d="M3.5 3.5l17 17" /><path d="M8.5 13.5a5 5 0 0 1 5.5-.8M5 10a10 10 0 0 1 4-2.3M15 7.9A10 10 0 0 1 19 10" /><circle cx="12" cy="17.5" r=".9" /></>,
+  ban: <><circle cx="12" cy="12" r="8.5" /><path d="M6 6l12 12" /></>,
+  x: <path d="M6 6l12 12M18 6L6 18" />,
+  trash: <><path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 12.5a1 1 0 0 0 1 .9h7a1 1 0 0 0 1-.9l1-12.5" /><path d="M10 11v5.5M14 11v5.5" /></>,
+  download: <><path d="M12 4v11M7.5 10.5L12 15l4.5-4.5" /><path d="M5 19.5h14" /></>,
+  info: <><circle cx="12" cy="12" r="8.5" /><path d="M12 11v5M12 8h.01" /></>,
+  sun: <><circle cx="12" cy="12" r="3.5" /><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6L7 7M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4" /></>,
+} as const;
+
+export type IconName = keyof typeof paths;
+
+export function Icon({ name, size = 22, title, ...rest }: { name: IconName; size?: number; title?: string } & SVGProps<SVGSVGElement>) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.75}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden={title ? undefined : true}
+      role={title ? "img" : undefined}
+      {...rest}
+    >
+      {title && <title>{title}</title>}
+      {paths[name]}
+    </svg>
+  );
+}

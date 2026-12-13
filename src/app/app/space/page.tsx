@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { Icon } from "@/components/Icon";
 import { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { accentFor } from "@/components/app/SpaceSwitcher";
@@ -57,9 +58,9 @@ function SpaceInner({ id, requested }: { id: string | null; requested: Tab | nul
       </header>
       {isShared && sp.members.length > 1 && (
         <Link href="/app/find-time" className="card item bg-shared" onClick={() => actions.setActiveSpace(sp.id)}>
-          <span aria-hidden className="dot bg-peri">✓</span>
+          <span className="dot soft-lilac"><Icon name="calendarCheck" size={20} /></span>
           <div className="body"><p>Find time together</p><p className="caption-inherit">See when everyone is free</p></div>
-          <span className="trail" aria-hidden>→</span>
+          <span className="trail"><Icon name="arrowRight" size={18} /></span>
         </Link>
       )}
       <div className="chips scroll-x" role="tablist" aria-label="Sections">
@@ -99,7 +100,7 @@ function Shopping({ s, sp }: { s: State; sp: Space }) {
   return (
     <div className="stack">
       <QuickAdd placeholder="2 milk, bread…" label="Add shopping items" onAdd={(v) => actions.addShopping(sp.id, v.split(","))} />
-      {open.length === 0 && <p className="empty">Nothing to buy. 🎉</p>}
+      {open.length === 0 && <p className="empty">Nothing to buy right now.</p>}
       <ul className="list">
         {open.map((x) => (
           <li key={x.id} className="card item tight">
@@ -115,7 +116,7 @@ function Shopping({ s, sp }: { s: State; sp: Space }) {
           <ul className="list">
             {bought.map((x) => (
               <li key={x.id} className="card item tight done">
-                <button type="button" className="check on" aria-label={`Put back ${x.title}`} onClick={() => actions.toggleShopping(x.id)}>✓</button>
+                <button type="button" className="check on" aria-label={`Put back ${x.title}`} onClick={() => actions.toggleShopping(x.id)}><Icon name="check" size={16} strokeWidth={2.5} /></button>
                 <div className="body"><p>{x.title}</p></div>
               </li>
             ))}
@@ -136,7 +137,7 @@ function Tasks({ s, sp }: { s: State; sp: Space }) {
       <ul className="list">
         {tasks.map((t) => (
           <li key={t.id} className={`card item tight ${t.done ? "done" : ""}`}>
-            <button type="button" className={`check ${t.done ? "on" : ""}`} aria-label={t.done ? `Reopen ${t.title}` : `Complete ${t.title}`} onClick={() => actions.toggleTask(t.id)}>{t.done ? "✓" : ""}</button>
+            <button type="button" className={`check ${t.done ? "on" : ""}`} aria-label={t.done ? `Reopen ${t.title}` : `Complete ${t.title}`} onClick={() => actions.toggleTask(t.id)}>{t.done && <Icon name="check" size={16} strokeWidth={2.5} />}</button>
             <div className="body">
               <p>{t.title}</p>
               {(t.due || t.assignee) && (
@@ -146,7 +147,7 @@ function Tasks({ s, sp }: { s: State; sp: Space }) {
                 </p>
               )}
             </div>
-            <button type="button" className="icon-btn" aria-label={`Delete ${t.title}`} onClick={() => actions.deleteTask(t.id)}>✕</button>
+            <button type="button" className="icon-btn" aria-label={`Delete ${t.title}`} onClick={() => actions.deleteTask(t.id)}><Icon name="x" size={18} /></button>
           </li>
         ))}
       </ul>
@@ -176,7 +177,7 @@ function Polls({ s, sp }: { s: State; sp: Space }) {
           <section key={p.id} className="card stack">
             <div className="row-between">
               <h3>{p.question}</h3>
-              <button type="button" className="icon-btn" aria-label="Delete poll" onClick={() => confirm("Delete this poll?") && actions.deletePoll(p.id)}>✕</button>
+              <button type="button" className="icon-btn" aria-label="Delete poll" onClick={() => confirm("Delete this poll?") && actions.deletePoll(p.id)}><Icon name="x" size={18} /></button>
             </div>
             <p className="caption">
               {p.confirmedOptionId ? "Decided" : `${total} vote${total === 1 ? "" : "s"}${p.deadline ? ` · closes ${fmtDayShort(atLocal(p.deadline, "12:00"))}` : ""}`}
@@ -188,7 +189,7 @@ function Polls({ s, sp }: { s: State; sp: Space }) {
                 <div key={o.id} className={`poll-opt ${win ? "bg-shared" : ""}`}>
                   <button type="button" className="poll-vote" aria-pressed={mine} disabled={!!p.confirmedOptionId} onClick={() => actions.toggleVote(p.id, o.id, voter)}>
                     <span className="row-between">
-                      <strong>{win ? "✓ " : ""}{o.label}</strong>
+                      <strong className="row-gap">{win && <Icon name="checkCircle" size={18} />}{o.label}</strong>
                       <span className="caption-inherit">{o.votes.length}{mine ? " · your vote" : ""}</span>
                     </span>
                     <span className="bar"><i style={{ width: `${total ? (o.votes.length / total) * 100 : 0}%` }} /></span>
@@ -202,7 +203,7 @@ function Polls({ s, sp }: { s: State; sp: Space }) {
                 </div>
               );
             })}
-            {p.eventId && <Link href="/app/calendar" className="caption">Added to the calendar →</Link>}
+            {p.eventId && <Link href="/app/calendar" className="caption">Added to the calendar</Link>}
           </section>
         );
       })}
@@ -233,11 +234,11 @@ function Money({ s, sp }: { s: State; sp: Space }) {
                   <strong className={v > 0 ? "pos" : "neg"}>{v > 0 ? `gets back ${fmt(v, c)}` : `owes ${fmt(-v, c)}`}</strong>
                 </li>
               ))}
-              {[...bal].every(([, v]) => v === 0) && <li>All settled up ✓</li>}
+              {[...bal].every(([, v]) => v === 0) && <li className="row-gap"><Icon name="checkCircle" size={18} /> All settled up</li>}
             </ul>
             {sugg.map((x, i) => (
               <div key={i} className="card item tight">
-                <div className="body"><p>{memberName(s, x.from)} → {memberName(s, x.to)}</p><p className="caption">{fmt(x.amountMinor, c)}</p></div>
+                <div className="body"><p className="row-gap">{memberName(s, x.from)} <Icon name="arrowRight" size={16} /> {memberName(s, x.to)}</p><p className="caption">{fmt(x.amountMinor, c)}</p></div>
                 <button className="btn small secondary" onClick={() => actions.addSettlement({ ...x, spaceId: sp.id, date: todayISO() })}>Mark paid</button>
               </div>
             ))}
@@ -253,7 +254,7 @@ function Money({ s, sp }: { s: State; sp: Space }) {
               <p className="caption">{memberName(s, e.paidBy)} paid · split {e.shares.length} ways · {fmtDayShort(atLocal(e.date, "12:00"))}</p>
             </div>
             <strong>{fmt(e.totalMinor, e.currency)}</strong>
-            <button type="button" className="icon-btn" aria-label={`Delete ${e.title}`} onClick={() => confirm(`Delete “${e.title}”?`) && actions.deleteExpense(e.id)}>✕</button>
+            <button type="button" className="icon-btn" aria-label={`Delete ${e.title}`} onClick={() => confirm(`Delete “${e.title}”?`) && actions.deleteExpense(e.id)}><Icon name="x" size={18} /></button>
           </li>
         ))}
       </ul>
@@ -275,7 +276,7 @@ function Notes({ s, sp }: { s: State; sp: Space }) {
           <p>{n.text}</p>
           <div className="row-between">
             <span className="caption">{fmtDayShort(n.createdAt)} · {fmtTime(n.createdAt)}</span>
-            <button type="button" className="icon-btn" aria-label="Delete note" onClick={() => actions.deleteNote(n.id)}>✕</button>
+            <button type="button" className="icon-btn" aria-label="Delete note" onClick={() => actions.deleteNote(n.id)}><Icon name="x" size={18} /></button>
           </div>
         </div>
       ))}
@@ -312,7 +313,7 @@ function People({ sp }: { sp: Space }) {
               <button type="button" className="btn small secondary" onClick={() => invite(m.id, m.name)}>Invite</button>
             )}
             {m.id !== ME && (
-              <button type="button" className="icon-btn" aria-label={`Remove ${m.name}`} onClick={() => confirm(`Remove ${m.name}? Their shared availability in this space is removed too.`) && actions.removeMember(sp.id, m.id)}>✕</button>
+              <button type="button" className="icon-btn" aria-label={`Remove ${m.name}`} onClick={() => confirm(`Remove ${m.name}? Their shared availability in this space is removed too.`) && actions.removeMember(sp.id, m.id)}><Icon name="x" size={18} /></button>
             )}
           </li>
         ))}

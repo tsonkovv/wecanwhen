@@ -1,5 +1,5 @@
 /* WeCanWhen brand v2 tokens (design board 2026-12-13): deep plum, lilac, coral,
-   cream, lime, sky on warm off-white. Headings: Plus Jakarta Sans (stand-in for
+   cream, lime, sky on warm off-white. Headings: Figtree (stand-in for
    Satoshi until its font files are supplied); UI: Inter. Test contrast for every state. */
 :root {
   --canvas: #FFF7F3;
@@ -29,7 +29,7 @@
   --radius-sm: 14px;
   --space: 8px;
   --nav-h: 64px;
-  --font-display: var(--font-jakarta), "Satoshi", system-ui, sans-serif;
+  --font-display: var(--font-display-face), "Satoshi", system-ui, sans-serif;
   --font-ui: var(--font-inter), Inter, system-ui, sans-serif;
   color-scheme: light;
 }
@@ -362,3 +362,13 @@ button.chip { cursor: pointer; font-family: inherit; }
 h1 { letter-spacing: -0.03em; }
 .poll-opt.bg-shared { background: var(--lime-soft); border-color: transparent; }
 .poll-opt.bg-shared .poll-vote[aria-pressed="true"] { background: transparent; }
+
+/* polish pass: icon chips, onboarding kinds, add tabs */
+.dot.soft-lilac, .dot.soft-lime, .dot.soft-coral, .dot.soft-sky { color: var(--ink); }
+.cta svg, .trail svg { vertical-align: middle; }
+.trail { display: inline-flex; color: var(--muted); }
+.kind-icon { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; color: var(--ink); margin-bottom: 6px; }
+.add-tab svg { color: inherit; }
+.add-tab { gap: 6px; }
+.icon-btn svg { display: block; }
+.check svg { display: block; }

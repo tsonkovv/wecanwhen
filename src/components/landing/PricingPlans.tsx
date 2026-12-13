@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import { Icon } from "@/components/Icon";
 import { OpenAppLink } from "./OpenAppLink";
 import { billingEnv } from "@/lib/billing";
 
@@ -34,7 +35,7 @@ export function PricingPlans() {
           <OpenAppLink className="lp-btn" fresh="Start free" />
         </article>
         <article className="lp-plan lp-plan-pro">
-          <h3><span aria-hidden>👑</span> Pro {!onSale && <span className="lp-soon">Coming later</span>}</h3>
+          <h3><span className="lp-plan-mark"><Icon name="star" size={16} /></span> Pro {!onSale && <span className="lp-soon">Coming later</span>}</h3>
           <p className="lp-price">
             {annual ? "€39.99" : "€4.99"}
             <small>{annual ? "/ year" : "/ month"}</small>
