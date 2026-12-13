@@ -1,8 +1,13 @@
-# Release status — WeCanWhen 0.2.0 — 2026-12-13
+# Release status — WeCanWhen 0.3.1 — 2026-12-13
 
 ## Live
 - **https://wecanwhen.app** (Hostinger): still the **v0.0.4 plain-JS demo**, uploaded manually. Not yet connected to GitHub. Leftover folders `demo/` and `wecanwhen-hostinger-demo/` are also public there.
 - Vercel preview `wecanwhen.vercel.app`: earlier Next.js build, login-protected, not production.
+
+## Live now
+- **https://wecanwhen.app serves the GitHub `release` build** (0.3.x, brand v2). Checked from the agent container: `/`, `/app`, `/app/find-time`, manifest, brand files and icons return 200; unknown paths 404; `.htaccess` 403; title "WeCanWhen · Find time. Make plans. Do life together."
+- The site did not load at first because Hostinger's CDN had no certificate yet for the new domain. The CDN was turned off (DNS now points straight at the server, which has a valid certificate). Turn it back on in hPanel later, once its certificate is issued.
+- 0.3.1 bumps the service-worker cache (v4) so phones that opened 0.2.0 pick up the new icons.
 
 ## GitHub
 - Repository is **private** (WCW-D16). `main` pushed; **CI passed on GitHub** (run 49131291675).

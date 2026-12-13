@@ -7,7 +7,7 @@
  *  - Anything else (future API/auth responses): never cached.
  * Bump VERSION on every release that changes this file.
  */
-const VERSION = "v3";
+const VERSION = "v4";
 const SHELL = `wcw-shell-${VERSION}`;
 const STATIC = `wcw-static-${VERSION}`;
 const APP_PAGES = ["/app", "/app/calendar", "/app/find-time", "/app/add", "/app/spaces", "/app/space", "/app/you", "/app/install", "/app/pro", "/", "/offline"];
