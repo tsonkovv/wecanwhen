@@ -1,0 +1,391 @@
+"use client";
+/**
+ * Local-first store. Everything is saved on this device (localStorage) and
+ * works offline. Cross-device sync and real invitations come with the
+ * backend (T07/T08); the shapes below mirror the planned tables so data can
+ * be uploaded later.
+ */
+import { useSyncExternalStore } from "react";
+import type { AvailabilityStatus } from "./domain/availability";
+import { splitEqually, type Currency, type Share } from "./domain/money";
+import { canCreateSharedSpace, canInvite, memberCap, type SpaceKind } from "./domain/entitlements";
+import { addDays, atLocal, intervalFrom, todayISO } from "./dates";
+
+export const ME = "me";
+
+export interface Member { id: string; name: string }
+export interface Space { id: string; name: string; kind: SpaceKind; members: Member[]; createdAt: number; owner: string }
+export interface CalEvent { id: string; spaceId: string; title: string; start: number; end: number; allDay: boolean; note?: string; fromPollId?: string }
+export interface AvailabilityEntry { id: string; spaceId: string; memberId: string; start: number; end: number; status: AvailabilityStatus }
+export interface Task { id: string; spaceId: string; title: string; due?: string; assignee?: string; done: boolean; createdAt: number }
+export interface ShopItem { id: string; spaceId: string; title: string; qty?: string; done: boolean; createdAt: number }
+export interface Note { id: string; spaceId: string; text: string; createdAt: number }
+export interface PollOption { id: string; label: string; start?: number; end?: number; votes: string[] }
+export interface Poll { id: string; spaceId: string; question: string; options: PollOption[]; deadline?: string; confirmedOptionId?: string; eventId?: string; createdAt: number }
+export interface Expense { id: string; spaceId: string; title: string; paidBy: string; currency: Currency; totalMinor: number; shares: Share[]; date: string }
+export interface Settlement { id: string; spaceId: string; from: string; to: string; currency: Currency; amountMinor: number; date: string }
+
+export interface State {
+  v: 1;
+  profile: { name: string; onboarded: boolean; currency: Currency };
+  spaces: Space[];
+  events: CalEvent[];
+  availability: AvailabilityEntry[];
+  tasks: Task[];
+  shopping: ShopItem[];
+  notes: Note[];
+  polls: Poll[];
+  expenses: Expense[];
+  settlements: Settlement[];
+  activeSpaceId: string | null; // null = all spaces
+}
+
+const KEY = "wcw-data-v1";
+
+export const emptyState = (): State => ({
+  v: 1,
+  profile: { name: "", onboarded: false, currency: "EUR" },
+  spaces: [],
+  events: [],
+  availability: [],
+  tasks: [],
+  shopping: [],
+  notes: [],
+  polls: [],
+  expenses: [],
+  settlements: [],
+  activeSpaceId: null,
+});
+
+let state: State | null = null;
+const listeners = new Set<() => void>();
+
+function load(): State {
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (raw) return { ...emptyState(), ...JSON.parse(raw) } as State;
+  } catch {}
+  return emptyState();
+}
+
+function get(): State {
+  if (!state) state = load();
+  return state;
+}
+
+function set(next: State) {
+  state = next;
+  try {
+    localStorage.setItem(KEY, JSON.stringify(next));
+  } catch {}
+  listeners.forEach((l) => l());
+}
+
+function update(fn: (s: State) => Partial<State>) {
+  const s = get();
+  set({ ...s, ...fn(s) });
+}
+
+function subscribe(cb: () => void) {
+  listeners.add(cb);
+  const onStorage = (e: StorageEvent) => {
+    if (e.key === KEY) {
+      state = load();
+      cb();
+    }
+  };
+  window.addEventListener("storage", onStorage);
+  return () => {
+    listeners.delete(cb);
+    window.removeEventListener("storage", onStorage);
+  };
+}
+
+/** Returns null during server render / before hydration. */
+export function useAppState(): State | null {
+  return useSyncExternalStore(subscribe, get, () => null);
+}
+
+export const uid = () =>
+  typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : Math.random().toString(36).slice(2);
+
+/* ---------------- selectors ---------------- */
+
+export const ownedSharedCount = (s: State) => s.spaces.filter((x) => x.owner === ME && x.kind !== "personal").length;
+export const spaceById = (s: State, id: string | null | undefined) => s.spaces.find((x) => x.id === id);
+export const memberName = (s: State, id: string) =>
+  id === ME ? s.profile.name || "You" : s.spaces.flatMap((x) => x.members).find((m) => m.id === id)?.name ?? "Someone";
+export const inScope = <T extends { spaceId: string }>(s: State, items: T[]) =>
+  s.activeSpaceId ? items.filter((i) => i.spaceId === s.activeSpaceId) : items;
+
+/** "2 oat milk" → qty "2"; "500 g flour" → "500 g"; "1,5l juice" → "1,5l". Units: en + cs basics. */
+export function parseQty(raw: string): { title: string; qty?: string } {
+  const m = raw.trim().match(/^(\d+(?:[.,]\d+)?\s*(?:x|×|kg|g|dkg|l|ml|dl|ks|pcs|pc|pack|packs|bal|balení|lb|oz)?)\s+(.+)$/i);
+  return m ? { qty: m[1].replace(/\s+/g, " ").trim(), title: m[2].trim() } : { title: raw.trim() };
+}
+
+/* ---------------- actions ---------------- */
+
+export class ActionError extends Error {}
+
+export const actions = {
+  completeOnboarding(name: string, first: { name: string; kind: SpaceKind; people: string[] } | null) {
+    const personal: Space = { id: uid(), name: "Personal", kind: "personal", members: [{ id: ME, name }], createdAt: Date.now(), owner: ME };
+    const spaces = [personal];
+    if (first) {
+      spaces.push({
+        id: uid(),
+        name: first.name,
+        kind: first.kind,
+        owner: ME,
+        createdAt: Date.now(),
+        members: [{ id: ME, name }, ...first.people.filter(Boolean).map((p) => ({ id: uid(), name: p.trim() }))],
+      });
+    }
+    update(() => ({ profile: { ...get().profile, name, onboarded: true }, spaces, activeSpaceId: null }));
+    return spaces[spaces.length - 1].id;
+  },
+
+  setName(name: string) {
+    update((s) => ({
+      profile: { ...s.profile, name },
+      spaces: s.spaces.map((sp) => ({ ...sp, members: sp.members.map((m) => (m.id === ME ? { ...m, name } : m)) })),
+    }));
+  },
+  setCurrency(currency: Currency) {
+    update((s) => ({ profile: { ...s.profile, currency } }));
+  },
+  setActiveSpace(id: string | null) {
+    update(() => ({ activeSpaceId: id }));
+  },
+
+  createSpace(name: string, kind: SpaceKind, people: string[]) {
+    const s = get();
+    if (kind === "personal") throw new ActionError("You already have a personal space.");
+    const gate = canCreateSharedSpace(ownedSharedCount(s));
+    if (!gate.allowed) throw new ActionError("Free includes 2 shared spaces you own. Archive one or join others’ spaces instead.");
+    const sp: Space = {
+      id: uid(),
+      name: name.trim(),
+      kind,
+      owner: ME,
+      createdAt: Date.now(),
+      members: [{ id: ME, name: s.profile.name }, ...people.filter((p) => p.trim()).map((p) => ({ id: uid(), name: p.trim() }))],
+    };
+    if (sp.members.length > memberCap(false)) throw new ActionError(`Free spaces hold up to ${memberCap(false)} people.`);
+    update((st) => ({ spaces: [...st.spaces, sp] }));
+    return sp.id;
+  },
+  renameSpace(id: string, name: string) {
+    update((s) => ({ spaces: s.spaces.map((x) => (x.id === id ? { ...x, name } : x)) }));
+  },
+  deleteSpace(id: string) {
+    update((s) => ({
+      spaces: s.spaces.filter((x) => x.id !== id),
+      events: s.events.filter((x) => x.spaceId !== id),
+      availability: s.availability.filter((x) => x.spaceId !== id),
+      tasks: s.tasks.filter((x) => x.spaceId !== id),
+      shopping: s.shopping.filter((x) => x.spaceId !== id),
+      notes: s.notes.filter((x) => x.spaceId !== id),
+      polls: s.polls.filter((x) => x.spaceId !== id),
+      expenses: s.expenses.filter((x) => x.spaceId !== id),
+      settlements: s.settlements.filter((x) => x.spaceId !== id),
+      activeSpaceId: s.activeSpaceId === id ? null : s.activeSpaceId,
+    }));
+  },
+  addMember(spaceId: string, name: string) {
+    const s = get();
+    const sp = spaceById(s, spaceId);
+    if (!sp) return;
+    const gate = canInvite({ kind: sp.kind, activeMembers: sp.members.length, pendingInvites: 0, pro: false });
+    if (!gate.allowed) throw new ActionError(sp.kind === "personal" ? "Your personal space is just for you." : `Free spaces hold up to ${memberCap(false)} people.`);
+    update((st) => ({ spaces: st.spaces.map((x) => (x.id === spaceId ? { ...x, members: [...x.members, { id: uid(), name: name.trim() }] } : x)) }));
+  },
+  removeMember(spaceId: string, memberId: string) {
+    if (memberId === ME) return;
+    update((s) => ({
+      spaces: s.spaces.map((x) => (x.id === spaceId ? { ...x, members: x.members.filter((m) => m.id !== memberId) } : x)),
+      availability: s.availability.filter((a) => !(a.spaceId === spaceId && a.memberId === memberId)),
+    }));
+  },
+
+  addEvent(e: Omit<CalEvent, "id">) {
+    const ev = { ...e, id: uid() };
+    update((s) => ({ events: [...s.events, ev] }));
+    return ev.id;
+  },
+  deleteEvent(id: string) {
+    update((s) => ({ events: s.events.filter((x) => x.id !== id) }));
+  },
+
+  addAvailability(a: Omit<AvailabilityEntry, "id">) {
+    update((s) => ({ availability: [...s.availability, { ...a, id: uid() }] }));
+  },
+  deleteAvailability(id: string) {
+    update((s) => ({ availability: s.availability.filter((x) => x.id !== id) }));
+  },
+
+  addTask(spaceId: string, title: string, due?: string, assignee?: string) {
+    update((s) => ({ tasks: [...s.tasks, { id: uid(), spaceId, title: title.trim(), due, assignee, done: false, createdAt: Date.now() }] }));
+  },
+  toggleTask(id: string) {
+    update((s) => ({ tasks: s.tasks.map((t) => (t.id === id ? { ...t, done: !t.done } : t)) }));
+  },
+  deleteTask(id: string) {
+    update((s) => ({ tasks: s.tasks.filter((t) => t.id !== id) }));
+  },
+
+  addShopping(spaceId: string, titles: string[]) {
+    const items = titles
+      .map((t) => t.trim())
+      .filter(Boolean)
+      .map((t) => {
+        const { title, qty } = parseQty(t);
+        return { id: uid(), spaceId, title, qty, done: false, createdAt: Date.now() };
+      });
+    update((s) => ({ shopping: [...s.shopping, ...items] }));
+  },
+  toggleShopping(id: string) {
+    update((s) => ({ shopping: s.shopping.map((t) => (t.id === id ? { ...t, done: !t.done } : t)) }));
+  },
+  clearBought(spaceId: string) {
+    update((s) => ({ shopping: s.shopping.filter((t) => !(t.spaceId === spaceId && t.done)) }));
+  },
+
+  addNote(spaceId: string, text: string) {
+    update((s) => ({ notes: [{ id: uid(), spaceId, text: text.trim(), createdAt: Date.now() }, ...s.notes] }));
+  },
+  deleteNote(id: string) {
+    update((s) => ({ notes: s.notes.filter((n) => n.id !== id) }));
+  },
+
+  addPoll(spaceId: string, question: string, options: Omit<PollOption, "id" | "votes">[], deadline?: string) {
+    const p: Poll = {
+      id: uid(),
+      spaceId,
+      question: question.trim(),
+      deadline,
+      createdAt: Date.now(),
+      options: options.filter((o) => o.label.trim()).map((o) => ({ ...o, id: uid(), votes: [] })),
+    };
+    if (p.options.length < 2) throw new ActionError("Add at least two options.");
+    update((s) => ({ polls: [p, ...s.polls] }));
+    return p.id;
+  },
+  toggleVote(pollId: string, optionId: string, memberId: string) {
+    update((s) => ({
+      polls: s.polls.map((p) =>
+        p.id !== pollId || p.confirmedOptionId
+          ? p
+          : {
+              ...p,
+              options: p.options.map((o) =>
+                o.id !== optionId ? o : { ...o, votes: o.votes.includes(memberId) ? o.votes.filter((v) => v !== memberId) : [...o.votes, memberId] },
+              ),
+            },
+      ),
+    }));
+  },
+  /** Confirm once: creates exactly one event and locks the poll. */
+  confirmPoll(pollId: string, optionId: string) {
+    const s = get();
+    const p = s.polls.find((x) => x.id === pollId);
+    const o = p?.options.find((x) => x.id === optionId);
+    if (!p || !o || p.confirmedOptionId) return;
+    let eventId: string | undefined;
+    if (o.start && o.end) {
+      eventId = uid();
+      const ev: CalEvent = { id: eventId, spaceId: p.spaceId, title: p.question.replace(/\?$/, ""), start: o.start, end: o.end, allDay: false, fromPollId: p.id };
+      update((st) => ({ events: [...st.events, ev] }));
+    }
+    update((st) => ({ polls: st.polls.map((x) => (x.id === pollId ? { ...x, confirmedOptionId: optionId, eventId } : x)) }));
+  },
+  deletePoll(id: string) {
+    update((s) => ({ polls: s.polls.filter((p) => p.id !== id) }));
+  },
+
+  addExpense(e: Omit<Expense, "id">) {
+    update((s) => ({ expenses: [{ ...e, id: uid() }, ...s.expenses] }));
+  },
+  deleteExpense(id: string) {
+    update((s) => ({ expenses: s.expenses.filter((x) => x.id !== id) }));
+  },
+  addSettlement(x: Omit<Settlement, "id">) {
+    update((s) => ({ settlements: [{ ...x, id: uid() }, ...s.settlements] }));
+  },
+
+  exportJSON(): string {
+    return JSON.stringify(get(), null, 2);
+  },
+  importJSON(raw: string) {
+    const parsed = JSON.parse(raw);
+    if (parsed?.v !== 1 || !Array.isArray(parsed.spaces)) throw new ActionError("That file isn’t a WeCanWhen export.");
+    set({ ...emptyState(), ...parsed });
+  },
+  resetAll() {
+    set(emptyState());
+  },
+
+  /** Clearly labelled demo data: fictional people, current week. */
+  loadDemo(name: string) {
+    const me = name || "Alex";
+    const today = todayISO();
+    const d = (n: number) => addDays(today, n); // rolling from today so the demo is never in the past
+    const dayLabel = (n: number, hhmm: string) =>
+      `${new Intl.DateTimeFormat(undefined, { weekday: "short" }).format(atLocal(d(n), "12:00"))} ${hhmm}`;
+    const home: Space = { id: uid(), name: "Home", kind: "household", owner: ME, createdAt: Date.now(), members: [{ id: ME, name: me }, { id: "demo-jamie", name: "Jamie" }] };
+    const crew: Space = {
+      id: uid(), name: "Thursday crew", kind: "friends", owner: ME, createdAt: Date.now(),
+      members: [{ id: ME, name: me }, ...["Sam", "Noor", "Eli", "Mira"].map((n) => ({ id: `demo-${n.toLowerCase()}`, name: n }))],
+    };
+    const personal: Space = { id: uid(), name: "Personal", kind: "personal", owner: ME, createdAt: Date.now(), members: [{ id: ME, name: me }] };
+    const av = (memberId: string, day: string, from: string, to: string, status: AvailabilityStatus): AvailabilityEntry => ({
+      id: uid(), spaceId: home.id, memberId, status, ...intervalFrom(day, from, to),
+    });
+    const availability = [
+      av(ME, d(0), "08:00", "17:00", "busy"), av("demo-jamie", d(0), "22:00", "06:00", "busy"),
+      av(ME, d(1), "17:00", "22:00", "free"), av("demo-jamie", d(1), "14:00", "21:00", "free"),
+      av(ME, d(2), "09:00", "21:00", "free"), av("demo-jamie", d(2), "10:00", "16:00", "free"),
+      av(ME, d(3), "08:00", "17:00", "busy"), av("demo-jamie", d(3), "18:00", "06:00", "busy"),
+      av(ME, d(4), "16:00", "23:00", "free"), av("demo-jamie", d(4), "14:00", "18:00", "free"),
+      av(ME, d(5), "09:00", "23:00", "free"), av("demo-jamie", d(5), "18:00", "06:00", "busy"),
+      av("demo-jamie", d(6), "12:00", "20:00", "free"),
+    ];
+    const cents = (n: number) => n * 100;
+    const split = splitEqually;
+    set({
+      ...emptyState(),
+      profile: { name: me, onboarded: true, currency: "EUR" },
+      spaces: [personal, home, crew],
+      availability,
+      events: [
+        { id: uid(), spaceId: crew.id, title: "Board games at Noor’s", start: atLocal(d(3), "19:00"), end: atLocal(d(3), "22:00"), allDay: false },
+        { id: uid(), spaceId: home.id, title: "Vet check-up", start: atLocal(d(4), "09:30"), end: atLocal(d(4), "10:00"), allDay: false },
+      ],
+      tasks: [
+        { id: uid(), spaceId: home.id, title: "Clean kitchen", due: today, assignee: ME, done: false, createdAt: Date.now() },
+        { id: uid(), spaceId: home.id, title: "Return parcel", due: d(5), assignee: "demo-jamie", done: false, createdAt: Date.now() },
+        { id: uid(), spaceId: personal.id, title: "Book dentist", done: false, createdAt: Date.now() },
+      ],
+      shopping: ["2 oat milk", "Bread", "Tomatoes", "Coffee beans"].map((t) => {
+        const m = t.match(/^(\d+)\s+(.+)$/);
+        return { id: uid(), spaceId: home.id, title: m ? m[2] : t, qty: m ? m[1] : undefined, done: false, createdAt: Date.now() };
+      }),
+      notes: [{ id: uid(), spaceId: home.id, text: "Wi-Fi password is on the fridge 🙂", createdAt: Date.now() }],
+      polls: [
+        {
+          id: uid(), spaceId: crew.id, question: "Weekend dinner?", createdAt: Date.now(), deadline: d(3),
+          options: [
+            { id: uid(), label: dayLabel(4, "19:00"), start: atLocal(d(4), "19:00"), end: atLocal(d(4), "22:00"), votes: ["demo-sam", "demo-mira"] },
+            { id: uid(), label: dayLabel(5, "19:00"), start: atLocal(d(5), "19:00"), end: atLocal(d(5), "22:00"), votes: ["demo-sam", "demo-noor", "demo-eli", "demo-mira"] },
+            { id: uid(), label: dayLabel(6, "13:00"), start: atLocal(d(6), "13:00"), end: atLocal(d(6), "15:00"), votes: ["demo-eli"] },
+          ],
+        },
+      ],
+      expenses: [
+        { id: uid(), spaceId: crew.id, title: "Board game café", paidBy: "demo-noor", currency: "EUR", totalMinor: cents(84), shares: split(cents(84), [ME, "demo-sam", "demo-noor", "demo-eli"]), date: d(0) },
+        { id: uid(), spaceId: crew.id, title: "Pizza night", paidBy: ME, currency: "EUR", totalMinor: cents(36) + 50, shares: split(cents(36) + 50, [ME, "demo-sam", "demo-mira"]), date: d(1) },
+      ],
+    });
+  },
+};

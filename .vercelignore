@@ -1,0 +1,5 @@
+docs
+e2e
+*.test.ts
+.next
+node_modules

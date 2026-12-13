@@ -1,0 +1,80 @@
+name: Release to release branch
+
+# Builds main and publishes ONLY the public website files (out/) to the
+# `release` branch. Hostinger deploys wecanwhen.app from `release`.
+#
+# Founder approval gate: this job uses the `production` environment.
+# In GitHub → Settings → Environments → production, add the founder as a
+# required reviewer and restrict it to the `main` branch. The workflow then
+# waits for approval before anything is published.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version label, e.g. 0.2.0"
+        required: true
+      notes:
+        description: "Short release note"
+        required: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - name: Build static site and run release guard
+        run: npm run build:release
+        env:
+          NEXT_PUBLIC_SITE_URL: https://wecanwhen.app
+      - name: Publish out/ to the release branch
+        env:
+          VERSION: ${{ inputs.version }}
+          NOTES: ${{ inputs.notes }}
+        run: |
+          set -euo pipefail
+          git config user.name "wecanwhen-release"
+          git config user.email "release@users.noreply.github.com"
+          SRC_SHA=$(git rev-parse --short HEAD)
+          WORK=$(mktemp -d)
+          if git ls-remote --exit-code --heads origin release >/dev/null; then
+            git fetch origin release
+            git worktree add "$WORK" origin/release
+            (cd "$WORK" && git checkout -B release)
+          else
+            git worktree add --detach "$WORK"
+            (cd "$WORK" && git checkout --orphan release && git rm -rf . >/dev/null)
+          fi
+          find "$WORK" -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+          cp -a out/. "$WORK"/
+          cat > "$WORK/RELEASE.txt" <<TXT
+          WeCanWhen ${VERSION}
+          Built from main@${SRC_SHA}
+          ${NOTES}
+          TXT
+          node scripts/check-release.mjs "$WORK" || { echo "release guard failed on publish tree"; exit 1; }
+          cd "$WORK"
+          git add -A
+          if git diff --cached --quiet; then echo "No changes to publish"; exit 0; fi
+          git commit -m "Release ${VERSION} from main@${SRC_SHA}"
+          git tag -a "v${VERSION}" -m "WeCanWhen ${VERSION} (main@${SRC_SHA})"
+          git push origin release
+          git push origin "v${VERSION}"

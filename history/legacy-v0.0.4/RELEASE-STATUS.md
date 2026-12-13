@@ -1,0 +1,8 @@
+# RELEASE STATUS — WeCanWhen 0.0.4 — 2026-12-13
+Phase 0 partial. Source is a local fictional scaffold, not original household repository. No remote changes, migrations, production/staging deployment or billing. Original repository, product contract, brand guide and CEO brief unavailable. No matching repository found in accessible GitHub searches; may have a different name.
+
+Implemented: rebrand, manifest/icons/install guidance/static-shell cache, Home and Friends sample, local lists/events/polls, partial Czech/English, themes, Find time with date range/participants and unknown/empty/confirmed states. This update adds timed candidate polls with deterministic local IDs, multiple scoped polls, preservation of previous sample poll, selected time/participants on conversion, explicit leader selection and cache version v4. No real user voting, auth or sharing. Production IANA timezone, per-user permissions, real sync, push, backend and Stripe pending. Historical designs included as references only.
+
+Verification: 16 domain tests passed; static syntax, manifest/assets and ZIP checks (see TEST-RESULTS.txt). Browser automation could not navigate localhost (ERR_BLOCKED_BY_ADMINISTRATOR); no browser screenshots, accessibility or actual install claims. Browser smoke script updated but unexecuted beyond navigation. Legacy sample storage migration and UI interactions require browser validation. No real data migrated.
+
+Next: WCW-001 original repository + governing contract/brand guide; WCW-015 real browser/device verification; WCW-016 host demo only after target authorization. Hostinger static upload prepared, not deployed. No approved price/cap/trial changes. Wear the Save archive is separate, unchanged.

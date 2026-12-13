@@ -1,0 +1,23 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';import {scoped,equalSplit,pollLeaders,sharedFree,confirmPoll} from './domain.mjs';
+test('space filtering does not mix fixture rows',()=>assert.deepEqual(scoped([{spaceId:'a'},{spaceId:'b'}],'b'),[{spaceId:'b'}]));
+test('integer split preserves remainder',()=>assert.deepEqual(equalSplit(100,3),[34,33,33]));
+test('invalid money rejected',()=>assert.throws(()=>equalSplit(1.5,2)));
+test('tied options preserved',()=>assert.deepEqual(pollLeaders([{id:'a',votes:2},{id:'b',votes:2}]),['a','b']));
+test('no votes gives no leader',()=>assert.deepEqual(pollLeaders([{id:'a',votes:0}]),[]));
+test('unknown is not free',()=>assert.deepEqual(sharedFree([[[1,8]],null]),[]));
+test('free intersection and merge',()=>assert.deepEqual(sharedFree([[[1,5],[5,8]],[[3,6]]]),[[3,6]]));
+test('touching intervals do not overlap',()=>assert.deepEqual(sharedFree([[[1,3]],[[3,5]]]),[]));
+const p={id:'p',spaceId:'f',title:'Meet',options:[{id:'a',votes:2,date:'2026-12-18'},{id:'b',votes:2,date:'2026-12-19'},{id:'c',votes:0,date:'2026-12-20'}]};
+test('tie requires explicit selection and conversion idempotent',()=>{assert.throws(()=>confirmPoll(p,'c',[]));const x=confirmPoll(p,'b',[]);assert.equal(x.events[0].spaceId,'f');assert.equal(x.events[0].date,'2026-12-19');assert.equal(confirmPoll(x.poll,'b',x.events).events.length,1);});
+import {findCandidates} from './domain.mjs';
+const d=Date.parse('2026-12-18');
+test('find time returns clipped verified overlap',()=>assert.deepEqual(findCandidates([[[d-100,d+200]],[[d-50,d+100]]],'2026-12-18','2026-12-18'),{status:'confirmed',windows:[[d,d+100]]}));
+test('find time marks unknown separately',()=>assert.equal(findCandidates([[[d,d+200]],null],'2026-12-18','2026-12-18').status,'unknown'));
+test('known but empty has no shared window',()=>assert.equal(findCandidates([[[d,d+200]],[]],'2026-12-18','2026-12-18').status,'empty'));
+test('invalid calendar dates, reversed range or one member rejected',()=>{for(const r of [findCandidates([[]],'2026-12-18','2026-12-19'),findCandidates([[],[]],'2026-02-30','2026-03-02'),findCandidates([[],[]],'2026-12-19','2026-12-18')])assert.equal(r.status,'invalid')});
+
+import {candidatePoll} from './domain.mjs';
+const windows=[[d+100,d+200],[d+300,d+400]];
+test('candidate poll preserves times and scope and begins without votes',()=>{const p=candidatePoll({spaceId:'home',participantIds:['a','b'],windows,title:'Meet'});assert.equal(p.spaceId,'home');assert.deepEqual(p.participantIds,['a','b']);assert.equal(p.options[0].start,d+100);assert.deepEqual(pollLeaders(p.options),[]);p.options[1].votes=1;const r=confirmPoll(p,'o1',[]);assert.equal(r.events[0].start,d+300);assert.equal(r.events[0].end,d+400);assert.deepEqual(r.events[0].participantIds,['a','b']);assert.equal(confirmPoll(r.poll,'o1',r.events).events.length,1)});
+test('candidate poll id deterministic and tenant-specific',()=>{const a={spaceId:'home',participantIds:['a','b'],windows,title:'Meet'};assert.equal(candidatePoll(a).id,candidatePoll({...a,participantIds:['b','a'],windows:[...windows].reverse()}).id);assert.notEqual(candidatePoll(a).id,candidatePoll({...a,spaceId:'friends'}).id)});
+test('candidate poll rejects duplicate and invalid windows',()=>{const a={spaceId:'home',participantIds:['a','b'],title:'Meet'};assert.throws(()=>candidatePoll({...a,windows:[windows[0],windows[0]]}));assert.throws(()=>candidatePoll({...a,windows:[[d,d],windows[0]]}));});

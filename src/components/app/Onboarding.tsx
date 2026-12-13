@@ -1,0 +1,104 @@
+"use client";
+import { useState } from "react";
+import { actions } from "@/lib/store";
+import type { SpaceKind } from "@/lib/domain/entitlements";
+
+const kinds: { kind: SpaceKind; label: string; hint: string; emoji: string }[] = [
+  { kind: "couple", label: "Couple", hint: "Two schedules, one life", emoji: "💛" },
+  { kind: "household", label: "Home", hint: "Groceries, chores, shifts", emoji: "🏠" },
+  { kind: "friends", label: "Friends", hint: "Polls, plans, split costs", emoji: "🎉" },
+  { kind: "family", label: "Family", hint: "Everyone in the loop", emoji: "👨‍👩‍👧" },
+];
+
+export function Onboarding() {
+  const [step, setStep] = useState(0);
+  const [name, setName] = useState("");
+  const [kind, setKind] = useState<SpaceKind>("couple");
+  const [spaceName, setSpaceName] = useState("");
+  const [people, setPeople] = useState<string[]>([""]);
+
+  return (
+    <div className="onboard">
+      <img src="/icons/icon.svg" alt="" width={64} height={64} className="onboard-logo" />
+      {step === 0 && (
+        <form
+          className="stack"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (name.trim()) setStep(1);
+          }}
+        >
+          <h1>Welcome to WeCanWhen</h1>
+          <p className="lead">Make time for your people. Let’s set you up in under a minute.</p>
+          <label className="field">
+            <span>What should we call you?</span>
+            <input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="Your first name" autoComplete="given-name" maxLength={40} required />
+          </label>
+          <button className="btn block" disabled={!name.trim()}>Continue</button>
+          <button type="button" className="btn ghost block" onClick={() => actions.loadDemo(name.trim())}>
+            Just exploring? Try it with demo data
+          </button>
+        </form>
+      )}
+      {step === 1 && (
+        <div className="stack">
+          <h1>Who do you make time for, {name.trim()}?</h1>
+          <p className="lead">Create your first shared space. You’ll also get a private personal space.</p>
+          <div className="grid-2">
+            {kinds.map((k) => (
+              <button
+                key={k.kind}
+                type="button"
+                className="kind-card"
+                aria-pressed={kind === k.kind}
+                onClick={() => {
+                  setKind(k.kind);
+                  setSpaceName((n) => (n && !kinds.some((x) => x.label === n) ? n : k.label));
+                }}
+              >
+                <span className="kind-emoji" aria-hidden>{k.emoji}</span>
+                <strong>{k.label}</strong>
+                <span className="caption">{k.hint}</span>
+              </button>
+            ))}
+          </div>
+          <button className="btn block" onClick={() => { if (!spaceName) setSpaceName(kinds.find((k) => k.kind === kind)!.label); setStep(2); }}>Continue</button>
+          <button type="button" className="btn ghost block" onClick={() => actions.completeOnboarding(name.trim(), null)}>Skip — just me for now</button>
+        </div>
+      )}
+      {step === 2 && (
+        <form
+          className="stack"
+          onSubmit={(e) => {
+            e.preventDefault();
+            actions.completeOnboarding(name.trim(), { name: spaceName.trim() || "Home", kind, people });
+          }}
+        >
+          <h1>Who’s in it?</h1>
+          <p className="lead">Add people by name so you can plan around them. Sending real invite links arrives with accounts.</p>
+          <label className="field">
+            <span>Space name</span>
+            <input value={spaceName} onChange={(e) => setSpaceName(e.target.value)} maxLength={40} required />
+          </label>
+          {people.map((p, i) => (
+            <label key={i} className="field">
+              <span>Person {i + 1}</span>
+              <input
+                value={p}
+                placeholder={i === 0 ? (kind === "couple" ? "Partner’s name" : "Name") : "Name"}
+                onChange={(e) => setPeople((ps) => ps.map((x, j) => (j === i ? e.target.value : x)))}
+                maxLength={40}
+              />
+            </label>
+          ))}
+          {people.length < 7 && (
+            <button type="button" className="btn secondary" onClick={() => setPeople((p) => [...p, ""])}>+ Add another person</button>
+          )}
+          <button className="btn block">Create {spaceName.trim() || "space"}</button>
+          <button type="button" className="btn ghost" onClick={() => setStep(1)}>Back</button>
+        </form>
+      )}
+      <p className="caption center">Your data stays on this device. No account, no tracking.</p>
+    </div>
+  );
+}

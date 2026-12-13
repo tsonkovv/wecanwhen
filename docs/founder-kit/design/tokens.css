@@ -1,0 +1,3 @@
+/* Canonical WeCanWhen UI tokens; apply semantic roles and test contrast. */
+:root {--canvas:#F7F8FC;--surface:#FFFFFF;--ink:#252A62;--text:#22263B;--muted:#59617F;--border:#E0E4EF;--primary:#252A62;--on-primary:#FFFFFF;--periwinkle:#AEBBFF;--shared:#D6F68C;--social:#FFC2AD;--travel:#C6E5F8;--radius:18px;--space:8px;--font-display:Manrope,system-ui,sans-serif;--font-ui:Inter,system-ui,sans-serif;}
+[data-theme=dark]{--canvas:#15182A;--surface:#22263E;--ink:#F7F8FC;--text:#F7F8FC;--muted:#C1C7DD;--border:#424960;--primary:#AEBBFF;--on-primary:#252A62;}

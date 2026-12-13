@@ -1,0 +1,6 @@
+# Scope summary (non-authoritative)
+Source: founder's WeCanWhen master prompt and strategic PWA update. PRODUCT-CONTRACT.md and BRAND-GUIDE.md were not supplied. Do not substitute this summary for them.
+
+Private personal/couple/household/family/friends/travel/custom spaces, account identity and per-space membership/modules/entitlements. Preserve original household features/data. Today, calendar and verified Find time are core; coarse availability opt-in only, unknown never free. Candidate windows → event or poll → organizer confirmation → event, RSVP and optional lists/expense ledger. Basic household shopping/tasks/notes/orders/pets/budget and paid advanced tools, friend polls and group planning, phased travel, account settings, privacy, Czech and English. Exact feature boundaries and caps depend on contract. PWA installable via HTTPS; Stripe Checkout/Billing and server verified provider-neutral space entitlements; native later. Public sample isolated. No public social feed, contact scraping, forced install, money transfers or sensitive details in notifications/analytics.
+
+Design board includes illustrative prices and limits; not approved policy. Use written tagline and provisional overlapping tile mark pending brand guide. Canonical navigation: Today / Calendar / Add / Spaces / You.

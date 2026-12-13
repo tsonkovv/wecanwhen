@@ -1,0 +1,14 @@
+"use client";
+import Link from "next/link";
+import { useAppState } from "@/lib/store";
+
+/** "Start planning" for new visitors, "Open your planner" for returning ones. */
+export function OpenAppLink({ className, fresh = "Start planning — it’s free" }: { className?: string; fresh?: string }) {
+  const s = useAppState();
+  const returning = !!s?.profile.onboarded;
+  return (
+    <Link href="/app" className={className}>
+      {returning ? `Open your planner${s?.profile.name ? `, ${s.profile.name}` : ""}` : fresh} <span aria-hidden>→</span>
+    </Link>
+  );
+}

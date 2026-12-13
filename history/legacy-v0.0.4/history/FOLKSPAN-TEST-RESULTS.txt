@@ -1,0 +1,67 @@
+TAP version 13
+# Subtest: space filtering does not mix fixture rows
+ok 1 - space filtering does not mix fixture rows
+  ---
+  duration_ms: 1.48003
+  type: 'test'
+  ...
+# Subtest: integer split preserves remainder
+ok 2 - integer split preserves remainder
+  ---
+  duration_ms: 1.544266
+  type: 'test'
+  ...
+# Subtest: invalid money rejected
+ok 3 - invalid money rejected
+  ---
+  duration_ms: 0.456267
+  type: 'test'
+  ...
+# Subtest: tied options preserved
+ok 4 - tied options preserved
+  ---
+  duration_ms: 0.222065
+  type: 'test'
+  ...
+# Subtest: no votes gives no leader
+ok 5 - no votes gives no leader
+  ---
+  duration_ms: 0.191739
+  type: 'test'
+  ...
+# Subtest: unknown is not free
+ok 6 - unknown is not free
+  ---
+  duration_ms: 0.236367
+  type: 'test'
+  ...
+# Subtest: free intersection and merge
+ok 7 - free intersection and merge
+  ---
+  duration_ms: 0.411259
+  type: 'test'
+  ...
+# Subtest: touching intervals do not overlap
+ok 8 - touching intervals do not overlap
+  ---
+  duration_ms: 0.241704
+  type: 'test'
+  ...
+# Subtest: tie requires explicit selection and conversion idempotent
+ok 9 - tie requires explicit selection and conversion idempotent
+  ---
+  duration_ms: 1.044063
+  type: 'test'
+  ...
+1..9
+# tests 9
+# suites 0
+# pass 9
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 102.298097
+
+Syntax: node --check app.mjs PASS
+Browser smoke: BLOCKED — Chromium reported ERR_BLOCKED_BY_ADMINISTRATOR for both localhost and file URL. No browser assertions executed; no screenshots generated.

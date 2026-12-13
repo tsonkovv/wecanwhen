@@ -1,0 +1,24 @@
+# Decision log (single source)
+Founder approves anything marked Proposed. Historical kit IDs (D0xx) are kept in brackets.
+
+| ID | Decision | Status | Owner |
+|---|---|---|---|
+| WCW-D01 | Preserve original household stack and data pending audit | Founder directive | Founder |
+| WCW-D02 | PWA first; Stripe Checkout/Billing; native later [D006] | Founder approved | Founder |
+| WCW-D03 | WeCanWhen name, "Make time for your people", availability-first; trademark clearance still required [D001] | Founder directive | Founder |
+| WCW-D04 | Canonical overlapping-tile check mark from `docs/founder-kit/design/` [D007]. Supersedes the provisional mark: the brand guide is now available. | Proposed → kit-aligned | Founder |
+| WCW-D05 | Hostinger hosts wecanwhen.app | Founder directive | Founder |
+| WCW-D06 | Local-first on-device data until the backend lands | Engineering | Claude |
+| WCW-D07 | Reuse organisational structure from Wear the Save; no product content imported | Engineering | — |
+| WCW-D08 | Price, caps, trial, grace, refund: use PRODUCT-CONTRACT hypotheses [D003]; final values unapproved | Proposed | Founder |
+| WCW-D09 | Private multi-space product, friends as first adjacent audience [D002] | Proposed | Founder |
+| WCW-D10 | Indigo/periwinkle/lime design system, system theme, en/cs [D004] | Proposed | Founder |
+| WCW-D11 | Founder legacy entitlement applies to the original household only [D005] | Proposed | Founder |
+| WCW-D12 | Head of Social & Community agent [D008] | Proposed | Founder |
+| WCW-D13 | Past-due grace 7 days; one annual trial per Stripe customer [D009] | Proposed | CEO → Founder |
+| WCW-D14 | Find time "possible" = nobody busy, ≥1 confirmed free, unknown people named; unknown never counts as free [D011] | Proposed | Founder |
+| WCW-D15 | Stack: Next.js static export on Hostinger + Supabase EU + Edge Functions (ADR-004) [D010 revised] | Proposed | Founder |
+| WCW-D16 | GitHub repository visibility: currently public, so internal docs are readable. Recommend **private**. | **Needs founder decision** | Founder |
+| WCW-D17 | Branch model main / feature / generated release, founder-approved Release action, release guard (ADR-005) | Accepted | Founder directive |
+| WCW-D18 | The v0.0.4 plain-JS demo is superseded by the Next.js app (all its demo features exist there); preserved in `history/legacy-v0.0.4/` | Proposed | Founder |
+| WCW-D19 | Original household screenshots (real names) are kept out of the repository | Engineering (privacy) | Claude |

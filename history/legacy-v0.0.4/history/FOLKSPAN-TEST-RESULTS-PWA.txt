@@ -1,0 +1,66 @@
+TAP version 13
+# Subtest: space filtering does not mix fixture rows
+ok 1 - space filtering does not mix fixture rows
+  ---
+  duration_ms: 1.098534
+  type: 'test'
+  ...
+# Subtest: integer split preserves remainder
+ok 2 - integer split preserves remainder
+  ---
+  duration_ms: 0.977653
+  type: 'test'
+  ...
+# Subtest: invalid money rejected
+ok 3 - invalid money rejected
+  ---
+  duration_ms: 0.269256
+  type: 'test'
+  ...
+# Subtest: tied options preserved
+ok 4 - tied options preserved
+  ---
+  duration_ms: 0.143536
+  type: 'test'
+  ...
+# Subtest: no votes gives no leader
+ok 5 - no votes gives no leader
+  ---
+  duration_ms: 0.096986
+  type: 'test'
+  ...
+# Subtest: unknown is not free
+ok 6 - unknown is not free
+  ---
+  duration_ms: 0.159731
+  type: 'test'
+  ...
+# Subtest: free intersection and merge
+ok 7 - free intersection and merge
+  ---
+  duration_ms: 0.291959
+  type: 'test'
+  ...
+# Subtest: touching intervals do not overlap
+ok 8 - touching intervals do not overlap
+  ---
+  duration_ms: 0.235295
+  type: 'test'
+  ...
+# Subtest: tie requires explicit selection and conversion idempotent
+ok 9 - tie requires explicit selection and conversion idempotent
+  ---
+  duration_ms: 0.453122
+  type: 'test'
+  ...
+1..9
+# tests 9
+# suites 0
+# pass 9
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 63.634814
+PASS: manifest, icon sizes, shell file references, manifest link
+PASS: JS syntax checks. Browser/real-device/service-worker runtime not verified.
