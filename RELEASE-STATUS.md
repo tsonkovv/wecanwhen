@@ -1,10 +1,7 @@
 # Release status — WeCanWhen 0.3.1 — 2026-12-13
 
 ## Live
-- **https://wecanwhen.app** (Hostinger): still the **v0.0.4 plain-JS demo**, uploaded manually. Not yet connected to GitHub. Leftover folders `demo/` and `wecanwhen-hostinger-demo/` are also public there.
-- Vercel preview `wecanwhen.vercel.app`: earlier Next.js build, login-protected, not production.
-
-## Live now
+- **Verified 2026-12-13 18:20 UTC (Hostinger file read):** `public_html/RELEASE.txt` on wecanwhen.app reads "WeCanWhen 0.3.1, Built from main@56e07d0", matching the `release` branch.
 - **https://wecanwhen.app serves the GitHub `release` build** (0.3.x, brand v2). Checked from the agent container: `/`, `/app`, `/app/find-time`, manifest, brand files and icons return 200; unknown paths 404; `.htaccess` 403; title "WeCanWhen · Find time. Make plans. Do life together."
 - The site did not load at first because Hostinger's CDN had no certificate yet for the new domain. The CDN was turned off (DNS now points straight at the server, which has a valid certificate). Turn it back on in hPanel later, once its certificate is issued.
 - 0.3.1 bumps the service-worker cache (v4) so phones that opened 0.2.0 pick up the new icons.
@@ -13,7 +10,6 @@
 - Repository is **private** (WCW-D16). `main` pushed; **CI passed on GitHub** (run 49131291675).
 - **Release 0.2.0 published** to the `release` branch, tag `v0.2.0` (run 49131463280, started on the founder's instruction). The published tree holds only the built site, 98 files, 1.4 MB; the release guard passed on it.
 - **Deployed to wecanwhen.app (2026-12-13 16:06 UTC):** the exact `release` v0.2.0 tree was zipped, uploaded to Hostinger and deployed with *Deploy static site archive* (job succeeded). Server listing afterwards: only release files (including `.htaccess`, `sw.js`, `RELEASE.txt`). The v0.0.4 files, `demo/` and `wecanwhen-hostinger-demo/` are gone; their source is preserved in `history/legacy-v0.0.4/`.
-- **Live check pending:** the agent container could not complete a TLS handshake to wecanwhen.app through its network proxy, so pages, headers and `.htaccess` rules are not yet verified from here. Founder phone check requested.
 - Hostinger is still not connected to GitHub, so deploys are agent uploads of the `release` tree, not auto-deploy.
 
 ## On main (this version)
@@ -32,7 +28,7 @@
 - Optional: connect GitHub in Hostinger hPanel for automatic deploys from `release`. Until then the agent uploads each approved release.
 - Real iPhone/Android verification.
 
-**Not verified:** `.htaccess` behaviour on Hostinger, and real-device install, until the release is live.
+**Not verified:** real-device install on iPhone and Android (WCW-011/015).
 
 ## Internal tooling (not part of the public site)
 - WCW-020: draft-only marketing, SEO, support and product agents added in `.claude/agents/`. Not yet tried in a session.
