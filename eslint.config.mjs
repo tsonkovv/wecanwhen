@@ -16,6 +16,8 @@ const eslintConfig = defineConfig([
     "history/**",
     "e2e/**",
     "scripts/**/*.cjs",
+    // Marketing asset renderers (Node CommonJS, not app code):
+    "docs/**",
   ]),
 ]);
 

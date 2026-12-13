@@ -73,6 +73,7 @@
 
 ## Internal tooling (not part of the public site)
 - WCW-020: draft-only marketing, SEO, support and product agents added in `.claude/agents/`. Not yet tried in a session.
+- WCW-024: pre-launch social campaign approval pack in `docs/drafts/marketing/prelaunch-campaign/` (drafts and rendered carousel PNGs, not published). Docs only; not part of the release build.
 
 ## Next
 Merge WCW-021 → founder connects Hostinger to GitHub (D38) → release 0.3.2 through the new pipeline → device checks (WCW-011/015) → WCW-018 Supabase foundation (auth, schema, RLS) → WCW-005 Czech UI.
