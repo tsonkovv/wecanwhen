@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Nav } from "@/components/Nav";
 import { AppGate } from "@/components/app/AppGate";
+import { CloudSync } from "@/components/app/CloudSync";
 
 export const metadata: Metadata = {
   title: { default: "Today", template: "%s · WeCanWhen" },
@@ -12,6 +13,7 @@ export default function AppLayout({ children }: LayoutProps<"/app">) {
     <div className="shell">
       <a href="#main" className="sr-only">Skip to content</a>
       <Nav />
+      <CloudSync />
       <main id="main" className="main">
         <AppGate>{children}</AppGate>
       </main>

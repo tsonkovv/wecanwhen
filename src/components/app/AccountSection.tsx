@@ -7,9 +7,11 @@
 import { useState } from "react";
 import { cloudEnabled } from "@/lib/cloud/client";
 import { AuthError, sendCode, signOut, useAccount, verifyCode } from "@/lib/cloud/auth";
+import { useSyncStatus, syncNow } from "@/lib/cloud/sync";
 
 export function AccountSection() {
   const { ready, session } = useAccount();
+  const sync = useSyncStatus();
   const [email, setEmail] = useState("");
   const [sentTo, setSentTo] = useState<string | null>(null);
   const [code, setCode] = useState("");
@@ -38,8 +40,13 @@ export function AccountSection() {
       ) : session ? (
         <>
           <p>Signed in as <strong>{session.user.email}</strong></p>
-          <p className="caption">Sharing and sync across devices are being switched on step by step. Your data on this device is unchanged.</p>
-          <button className="btn secondary" disabled={busy} onClick={() => run(async () => { await signOut(); setSentTo(null); setCode(""); })}>
+          <p className="caption" role="status">{syncLabel(sync)}</p>
+          {(sync.phase === "error" || sync.phase === "offline") && <button className="btn small secondary" onClick={() => void syncNow()}>Sync now</button>}
+          <p className="caption">Your spaces sync to your account (stored in the EU) and to everyone you invite into a shared space. Signing out removes them from this device; they stay in your account.</p>
+          <button className="btn secondary" disabled={busy} onClick={() => run(async () => {
+            if (sync.pending > 0 && !confirm(`${sync.pending} change(s) haven’t uploaded yet and stay on this device until you sign in again. Sign out anyway?`)) return;
+            await signOut(); setSentTo(null); setCode("");
+          })}>
             Sign out on this device
           </button>
         </>
@@ -62,4 +69,15 @@ export function AccountSection() {
       {msg && <p role="alert" className="caption">{msg}</p>}
     </section>
   );
+}
+
+function syncLabel(s: ReturnType<typeof useSyncStatus>): string {
+  const waiting = s.pending ? ` · ${s.pending} change${s.pending === 1 ? "" : "s"} waiting` : "";
+  switch (s.phase) {
+    case "syncing": return "Syncing…";
+    case "synced": return `Synced${s.lastSync ? ` at ${new Date(s.lastSync).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}` : ""}${waiting}`;
+    case "offline": return `Offline: changes are saved here and upload when you’re back online${waiting}`;
+    case "error": return `Some changes couldn’t be saved: ${s.error ?? "unknown error"}. The shared copy was kept.`;
+    default: return "Connecting…";
+  }
 }

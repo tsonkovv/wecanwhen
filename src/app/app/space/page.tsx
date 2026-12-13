@@ -7,6 +7,8 @@ import { atLocal, fmtDayShort, fmtTime, todayISO } from "@/lib/dates";
 import { balances, formatMoney, suggestSettlements, type Currency } from "@/lib/domain/money";
 import { memberCap } from "@/lib/domain/entitlements";
 import { ActionError, actions, memberName, spaceById, useAppState, ME, type Space, type State } from "@/lib/store";
+import { createInviteLink, InviteError } from "@/lib/cloud/sync";
+import { cloudEnabled } from "@/lib/cloud/client";
 
 type Tab = "shopping" | "tasks" | "polls" | "money" | "notes" | "people";
 
@@ -283,7 +285,21 @@ function Notes({ s, sp }: { s: State; sp: Space }) {
 
 function People({ sp }: { sp: Space }) {
   const router = useRouter();
+  const s = useAppState()!;
+  const linked = !!s.cloud;
   const [err, setErr] = useState("");
+  const [link, setLink] = useState("");
+  const invite = async (memberId?: string, who?: string) => {
+    setErr("");
+    setLink("");
+    try {
+      const url = await createInviteLink(sp.id, memberId);
+      setLink(url);
+      await share(url, who);
+    } catch (x) {
+      setErr(x instanceof InviteError ? x.message : "Couldn’t create an invite link. Check your connection.");
+    }
+  };
   const [name, setName] = useState(sp.name);
   return (
     <div className="stack">
@@ -291,7 +307,10 @@ function People({ sp }: { sp: Space }) {
         {sp.members.map((m) => (
           <li key={m.id} className="card item tight">
             <span className="dot bg-peri" aria-hidden>{m.name[0]?.toUpperCase()}</span>
-            <div className="body"><p>{m.id === ME ? `${m.name} (you)` : m.name}</p><p className="caption">{m.id === sp.owner ? "Owner" : "Member"}</p></div>
+            <div className="body"><p>{m.id === ME ? `${m.name} (you)` : m.name}</p><p className="caption">{m.id === sp.owner ? "Owner" : m.account ? "Member" : linked ? "Not joined yet" : "Member"}</p></div>
+            {linked && m.id !== ME && !m.account && sp.owner === ME && (
+              <button type="button" className="btn small secondary" onClick={() => invite(m.id, m.name)}>Invite</button>
+            )}
             {m.id !== ME && (
               <button type="button" className="icon-btn" aria-label={`Remove ${m.name}`} onClick={() => confirm(`Remove ${m.name}? Their shared availability in this space is removed too.`) && actions.removeMember(sp.id, m.id)}>✕</button>
             )}
@@ -300,15 +319,43 @@ function People({ sp }: { sp: Space }) {
       </ul>
       <QuickAdd placeholder="Add a person by name" label="Add person" onAdd={(v) => { try { actions.addMember(sp.id, v); setErr(""); } catch (x) { setErr(x instanceof ActionError ? x.message : "Couldn’t add."); } }} />
       {err && <p className="error" role="alert">{err}</p>}
-      <p className="caption">{sp.members.length}/{memberCap(false)} people on Free. Invite links that let people join from their own phones come with accounts.</p>
+      <p className="caption">{sp.members.length}/{memberCap(false)} people on Free.</p>
+      {linked ? (
+        sp.owner === ME && <button type="button" className="btn secondary" onClick={() => invite()}>Invite someone new</button>
+      ) : cloudEnabled ? (
+        <p className="caption"><Link href="/app/you">Sign in</Link> to send invite links, so people can join from their own phones.</p>
+      ) : null}
+      {link && (
+        <div className="card stack" role="status">
+          <p className="caption">One-time link, valid for 7 days. Send it privately:</p>
+          <input readOnly value={link} aria-label="Invite link" onFocus={(e) => e.currentTarget.select()} />
+          <button type="button" className="btn small" onClick={() => share(link)}>Share link</button>
+        </div>
+      )}
       <h3>Settings</h3>
       <form className="quick-add" onSubmit={(e) => { e.preventDefault(); if (name.trim()) actions.renameSpace(sp.id, name.trim()); }}>
         <input value={name} onChange={(e) => setName(e.target.value)} aria-label="Space name" maxLength={40} />
         <button className="btn small secondary">Rename</button>
       </form>
       <button className="btn danger" onClick={() => {
-        if (confirm(`Delete “${sp.name}” and everything in it from this device? This can’t be undone.`)) { actions.deleteSpace(sp.id); router.push("/app/spaces"); }
-      }}>Delete space</button>
+        const leaving = linked && sp.owner !== ME;
+        const q = leaving
+          ? `Leave “${sp.name}”? You’ll need a new invite to come back.`
+          : linked
+            ? `Delete “${sp.name}” and everything in it for everyone in it? This can’t be undone.`
+            : `Delete “${sp.name}” and everything in it from this device? This can’t be undone.`;
+        if (confirm(q)) { actions.deleteSpace(sp.id); router.push("/app/spaces"); }
+      }}>{linked && sp.owner !== ME ? "Leave space" : "Delete space"}</button>
     </div>
   );
+}
+
+async function share(url: string, who?: string) {
+  const text = who ? `${who}, join our shared space on WeCanWhen` : "Join our shared space on WeCanWhen";
+  try {
+    if (navigator.share) return await navigator.share({ title: "WeCanWhen invite", text, url });
+    await navigator.clipboard.writeText(url);
+  } catch {
+    /* cancelled or not allowed: the link stays visible to copy */
+  }
 }

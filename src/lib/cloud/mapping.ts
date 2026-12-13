@@ -1,0 +1,181 @@
+/**
+ * Local model <-> Supabase rows (schema v1: supabase/migrations). Pure, no
+ * framework imports; unit-tested in mapping.test.ts.
+ *
+ * Locally the signed-in person is always the member id "me" (ME). In the
+ * database each person has one space_members row per space, so "me" is
+ * translated per space using the `me` map (spaceId -> my member row id).
+ */
+import type { AvailabilityStatus } from "../domain/availability";
+import type { Currency } from "../domain/money";
+import type { SpaceKind } from "../domain/entitlements";
+import type { CalEvent, AvailabilityEntry, Expense, Note, Poll, Settlement, ShopItem, Space, State, Task } from "../store";
+
+export const LOCAL_ME = "me";
+
+export type MeMap = Record<string, string>;
+
+/* ---------------- row shapes (subset of columns we read/write) ---------------- */
+
+export interface SpaceRow { id: string; name: string; kind: SpaceKind; owner_id: string; created_at: string }
+export interface MemberRow { id: string; space_id: string; user_id: string | null; display_name: string; role: "owner" | "admin" | "member" }
+export interface ProfileRow { id: string; display_name: string; currency: string }
+export interface EventRow { id: string; space_id: string; title: string; starts_at: string; ends_at: string; all_day: boolean; note: string | null; from_poll_id: string | null }
+export interface AvailabilityRow { id: string; space_id: string; member_id: string; starts_at: string; ends_at: string; status: AvailabilityStatus }
+export interface TaskRow { id: string; space_id: string; title: string; due_on: string | null; assignee_id: string | null; done: boolean; created_at?: string }
+export interface ShopRow { id: string; space_id: string; title: string; qty: string | null; done: boolean; created_at?: string }
+export interface NoteRow { id: string; space_id: string; body: string; created_at?: string }
+export interface PollRow { id: string; space_id: string; question: string; closes_on: string | null; confirmed_option_id: string | null; event_id: string | null; created_at?: string }
+export interface PollOptionRow { id: string; space_id: string; poll_id: string; label: string; starts_at: string | null; ends_at: string | null; position: number }
+export interface PollVoteRow { space_id: string; option_id: string; member_id: string }
+export interface ExpenseRow { id: string; space_id: string; title: string; paid_by: string; currency: string; total_minor: number; spent_on: string }
+export interface ShareRow { space_id: string; expense_id: string; member_id: string; amount_minor: number }
+export interface SettlementRow { id: string; space_id: string; from_member: string; to_member: string; currency: string; amount_minor: number; settled_on: string }
+
+export interface CloudRows {
+  profile: ProfileRow | null;
+  spaces: SpaceRow[];
+  members: MemberRow[];
+  events: EventRow[];
+  availability: AvailabilityRow[];
+  tasks: TaskRow[];
+  shopping: ShopRow[];
+  notes: NoteRow[];
+  polls: PollRow[];
+  pollOptions: PollOptionRow[];
+  pollVotes: PollVoteRow[];
+  expenses: ExpenseRow[];
+  shares: ShareRow[];
+  settlements: SettlementRow[];
+}
+
+export const iso = (ms: number) => new Date(ms).toISOString();
+export const ms = (t: string | null | undefined) => (t ? Date.parse(t) : 0);
+const orUndef = <T>(v: T | null | undefined): T | undefined => (v === null || v === undefined ? undefined : v);
+
+/** "me" -> my member row in that space; everything else unchanged. */
+export const outId = (me: MeMap, spaceId: string, id: string) => (id === LOCAL_ME ? me[spaceId] ?? id : id);
+/** my member row -> "me". */
+export const inId = (me: MeMap, spaceId: string, id: string) => (me[spaceId] && id === me[spaceId] ? LOCAL_ME : id);
+
+/* ---------------- rows -> local ---------------- */
+
+export type CloudData = Pick<State, "spaces" | "events" | "availability" | "tasks" | "shopping" | "notes" | "polls" | "expenses" | "settlements">;
+
+export function rowsToLocal(r: CloudRows, userId: string): { data: CloudData; me: MeMap; profile: { name: string; currency: Currency } | null } {
+  const me: MeMap = {};
+  for (const m of r.members) if (m.user_id === userId) me[m.space_id] = m.id;
+  const i = (spaceId: string, id: string) => inId(me, spaceId, id);
+
+  const membersBySpace = new Map<string, MemberRow[]>();
+  for (const m of r.members) membersBySpace.set(m.space_id, [...(membersBySpace.get(m.space_id) ?? []), m]);
+
+  const spaces: Space[] = r.spaces
+    .filter((s) => me[s.id]) // only spaces I am a member of
+    .map((s) => {
+      const rows = membersBySpace.get(s.id) ?? [];
+      const ownerRow = rows.find((m) => m.role === "owner");
+      // keep me first, then others in a stable order
+      const ordered = [...rows].sort((a, b) => (a.user_id === userId ? -1 : b.user_id === userId ? 1 : a.display_name.localeCompare(b.display_name)));
+      return {
+        id: s.id,
+        name: s.name,
+        kind: s.kind,
+        createdAt: ms(s.created_at),
+        owner: s.owner_id === userId ? LOCAL_ME : ownerRow?.id ?? s.owner_id,
+        members: ordered.map((m) => ({ id: i(s.id, m.id), name: m.display_name, ...(m.user_id ? { account: true } : {}) })),
+      };
+    });
+
+  const events: CalEvent[] = r.events.map((e) => ({
+    id: e.id, spaceId: e.space_id, title: e.title, start: ms(e.starts_at), end: ms(e.ends_at), allDay: e.all_day,
+    ...(e.note ? { note: e.note } : {}), ...(e.from_poll_id ? { fromPollId: e.from_poll_id } : {}),
+  }));
+
+  const availability: AvailabilityEntry[] = r.availability.map((a) => ({
+    id: a.id, spaceId: a.space_id, memberId: i(a.space_id, a.member_id), start: ms(a.starts_at), end: ms(a.ends_at), status: a.status,
+  }));
+
+  const tasks: Task[] = r.tasks.map((t) => ({
+    id: t.id, spaceId: t.space_id, title: t.title, due: orUndef(t.due_on), assignee: t.assignee_id ? i(t.space_id, t.assignee_id) : undefined,
+    done: t.done, createdAt: ms(t.created_at),
+  }));
+
+  const shopping: ShopItem[] = r.shopping.map((x) => ({ id: x.id, spaceId: x.space_id, title: x.title, qty: orUndef(x.qty), done: x.done, createdAt: ms(x.created_at) }));
+  const notes: Note[] = r.notes.map((n) => ({ id: n.id, spaceId: n.space_id, text: n.body, createdAt: ms(n.created_at) })).sort((a, b) => b.createdAt - a.createdAt);
+
+  const votesByOption = new Map<string, string[]>();
+  for (const v of r.pollVotes) votesByOption.set(v.option_id, [...(votesByOption.get(v.option_id) ?? []), i(v.space_id, v.member_id)]);
+  const optionsByPoll = new Map<string, PollOptionRow[]>();
+  for (const o of r.pollOptions) optionsByPoll.set(o.poll_id, [...(optionsByPoll.get(o.poll_id) ?? []), o]);
+  const polls: Poll[] = r.polls
+    .map((p) => ({
+      id: p.id, spaceId: p.space_id, question: p.question, deadline: orUndef(p.closes_on), createdAt: ms(p.created_at),
+      ...(p.confirmed_option_id ? { confirmedOptionId: p.confirmed_option_id } : {}), ...(p.event_id ? { eventId: p.event_id } : {}),
+      options: (optionsByPoll.get(p.id) ?? [])
+        .sort((a, b) => a.position - b.position)
+        .map((o) => ({ id: o.id, label: o.label, ...(o.starts_at ? { start: ms(o.starts_at), end: ms(o.ends_at) } : {}), votes: votesByOption.get(o.id) ?? [] })),
+    }))
+    .sort((a, b) => b.createdAt - a.createdAt);
+
+  const sharesByExpense = new Map<string, ShareRow[]>();
+  for (const s of r.shares) sharesByExpense.set(s.expense_id, [...(sharesByExpense.get(s.expense_id) ?? []), s]);
+  const expenses: Expense[] = r.expenses
+    .map((e) => ({
+      id: e.id, spaceId: e.space_id, title: e.title, paidBy: i(e.space_id, e.paid_by), currency: e.currency.trim() as Currency,
+      totalMinor: Number(e.total_minor), date: e.spent_on,
+      shares: (sharesByExpense.get(e.id) ?? []).map((s) => ({ memberId: i(e.space_id, s.member_id), amountMinor: Number(s.amount_minor) })),
+    }))
+    .sort((a, b) => b.date.localeCompare(a.date));
+
+  const settlements: Settlement[] = r.settlements.map((s) => ({
+    id: s.id, spaceId: s.space_id, from: i(s.space_id, s.from_member), to: i(s.space_id, s.to_member), currency: s.currency.trim() as Currency,
+    amountMinor: Number(s.amount_minor), date: s.settled_on,
+  }));
+
+  const profile = r.profile ? { name: r.profile.display_name, currency: (r.profile.currency?.trim() || "EUR") as Currency } : null;
+  return { data: { spaces, events, availability, tasks, shopping, notes, polls, expenses, settlements }, me, profile };
+}
+
+/* ---------------- local -> rows ---------------- */
+
+export const eventRow = (e: CalEvent): EventRow => ({
+  id: e.id, space_id: e.spaceId, title: e.title.slice(0, 120), starts_at: iso(e.start), ends_at: iso(e.end), all_day: e.allDay,
+  note: e.note ?? null, from_poll_id: e.fromPollId ?? null,
+});
+
+export const availabilityRow = (a: AvailabilityEntry, me: MeMap): AvailabilityRow => ({
+  id: a.id, space_id: a.spaceId, member_id: outId(me, a.spaceId, a.memberId), starts_at: iso(a.start), ends_at: iso(a.end), status: a.status,
+});
+
+export const taskRow = (t: Task, me: MeMap): TaskRow => ({
+  id: t.id, space_id: t.spaceId, title: t.title.slice(0, 120), due_on: t.due ?? null, assignee_id: t.assignee ? outId(me, t.spaceId, t.assignee) : null, done: t.done,
+});
+
+export const shopRow = (x: ShopItem): ShopRow => ({ id: x.id, space_id: x.spaceId, title: x.title.slice(0, 120), qty: x.qty?.slice(0, 20) ?? null, done: x.done });
+export const noteRow = (n: Note): NoteRow => ({ id: n.id, space_id: n.spaceId, body: n.text.slice(0, 4000) });
+
+export function pollRows(p: Poll, me: MeMap): { poll: PollRow; options: PollOptionRow[]; votes: PollVoteRow[] } {
+  return {
+    poll: { id: p.id, space_id: p.spaceId, question: p.question.slice(0, 120), closes_on: p.deadline ?? null, confirmed_option_id: p.confirmedOptionId ?? null, event_id: p.eventId ?? null },
+    options: p.options.map((o, position) => ({
+      id: o.id, space_id: p.spaceId, poll_id: p.id, label: o.label.slice(0, 80), starts_at: o.start ? iso(o.start) : null, ends_at: o.start && o.end ? iso(o.end) : null, position,
+    })),
+    votes: p.options.flatMap((o) => o.votes.map((v) => ({ space_id: p.spaceId, option_id: o.id, member_id: outId(me, p.spaceId, v) }))),
+  };
+}
+
+/** Arguments for the save_expense RPC (expense + shares in one transaction). */
+export const expenseArgs = (e: Expense, me: MeMap) => ({
+  p_id: e.id, p_space: e.spaceId, p_title: e.title.slice(0, 80), p_paid_by: outId(me, e.spaceId, e.paidBy), p_currency: e.currency,
+  p_total: e.totalMinor, p_spent_on: e.date, p_shares: e.shares.map((s) => ({ member_id: outId(me, e.spaceId, s.memberId), amount_minor: s.amountMinor })),
+});
+
+export const settlementRow = (s: Settlement, me: MeMap): SettlementRow => ({
+  id: s.id, space_id: s.spaceId, from_member: outId(me, s.spaceId, s.from), to_member: outId(me, s.spaceId, s.to), currency: s.currency, amount_minor: s.amountMinor, settled_on: s.date,
+});
+
+/* ---------------- ids ---------------- */
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export const isUuid = (s: string) => UUID.test(s);

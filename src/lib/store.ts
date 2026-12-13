@@ -13,7 +13,7 @@ import { addDays, atLocal, intervalFrom, todayISO } from "./dates";
 
 export const ME = "me";
 
-export interface Member { id: string; name: string }
+export interface Member { id: string; name: string; /** has joined with an account (cloud spaces) */ account?: boolean }
 export interface Space { id: string; name: string; kind: SpaceKind; members: Member[]; createdAt: number; owner: string }
 export interface CalEvent { id: string; spaceId: string; title: string; start: number; end: number; allDay: boolean; note?: string; fromPollId?: string }
 export interface AvailabilityEntry { id: string; spaceId: string; memberId: string; start: number; end: number; status: AvailabilityStatus }
@@ -38,7 +38,12 @@ export interface State {
   expenses: Expense[];
   settlements: Settlement[];
   activeSpaceId: string | null; // null = all spaces
+  /** Set when this device is linked to a cloud account (WCW-009). Never uploaded. */
+  cloud?: CloudLink;
 }
+
+/** userId: the signed-in account. me: this account's member row id in each cloud space. */
+export interface CloudLink { userId: string; me: Record<string, string> }
 
 const KEY = "wcw-data-v1";
 
@@ -73,12 +78,36 @@ function get(): State {
   return state;
 }
 
-function set(next: State) {
+type ChangeListener = (prev: State, next: State) => void;
+const changeListeners = new Set<ChangeListener>();
+
+/** Called after every user action (not for remote or bulk replacements). The sync engine listens here. */
+export function onLocalChange(fn: ChangeListener) {
+  changeListeners.add(fn);
+  return () => changeListeners.delete(fn);
+}
+
+function write(next: State) {
   state = next;
   try {
     localStorage.setItem(KEY, JSON.stringify(next));
   } catch {}
   listeners.forEach((l) => l());
+}
+
+function set(next: State) {
+  const prev = get();
+  write(next);
+  changeListeners.forEach((l) => l(prev, next));
+}
+
+/** Replace state without notifying change listeners (cloud pull, sign-out, restore, demo). */
+export function replaceState(next: State) {
+  write(next);
+}
+
+export function getState(): State {
+  return get();
 }
 
 function update(fn: (s: State) => Partial<State>) {
@@ -315,15 +344,21 @@ export const actions = {
   },
 
   exportJSON(): string {
-    return JSON.stringify(get(), null, 2);
+    const { cloud: _link, ...data } = get();
+    void _link;
+    return JSON.stringify(data, null, 2);
   },
   importJSON(raw: string) {
+    if (get().cloud) throw new ActionError("Sign out first to restore a backup: your synced spaces are kept in your account.");
     const parsed = JSON.parse(raw);
     if (parsed?.v !== 1 || !Array.isArray(parsed.spaces)) throw new ActionError("That file isn’t a WeCanWhen export.");
-    set({ ...emptyState(), ...parsed });
+    const { cloud: _ignored, ...rest } = parsed;
+    void _ignored;
+    replaceState({ ...emptyState(), ...rest });
   },
+  /** Clears this device only. Data already synced to an account stays in the account. */
   resetAll() {
-    set(emptyState());
+    replaceState(emptyState());
   },
 
   /** Clearly labelled demo data: fictional people, current week. */
@@ -353,7 +388,7 @@ export const actions = {
     ];
     const cents = (n: number) => n * 100;
     const split = splitEqually;
-    set({
+    replaceState({
       ...emptyState(),
       profile: { name: me, onboarded: true, currency: "EUR" },
       spaces: [personal, home, crew],
