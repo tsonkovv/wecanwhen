@@ -43,8 +43,10 @@ export function useAccount(): AuthState {
 
 export class AuthError extends Error {}
 
-function friendly(message: string): string {
-  if (/rate limit|too many|security purposes/i.test(message)) return "Too many attempts. Please wait a minute and try again.";
+/** Maps Supabase Auth errors to plain messages. Exported for tests. */
+export function friendly(message: string, code?: string): string {
+  if (code === "email_address_invalid" || /email address .*invalid|invalid email/i.test(message)) return "Check the email address and try again.";
+  if (code === "over_email_send_rate_limit" || /rate limit|too many|security purposes/i.test(message)) return "Too many attempts. Please wait a minute and try again.";
   if (/expired|invalid/i.test(message)) return "That code is wrong or has expired. Request a new one.";
   return "Something went wrong. Check your connection and try again.";
 }
@@ -55,7 +57,7 @@ export async function sendCode(rawEmail: string): Promise<string> {
   const email = normalizeEmail(rawEmail);
   if (!email) throw new AuthError("Enter a valid email address.");
   const { error } = await c.auth.signInWithOtp({ email, options: { shouldCreateUser: true } });
-  if (error) throw new AuthError(friendly(error.message));
+  if (error) throw new AuthError(friendly(error.message, error.code));
   return email;
 }
 
@@ -65,7 +67,7 @@ export async function verifyCode(email: string, rawCode: string): Promise<void> 
   const token = normalizeCode(rawCode);
   if (!token) throw new AuthError("Enter the 6-digit code from the email.");
   const { error } = await c.auth.verifyOtp({ email, token, type: "email" });
-  if (error) throw new AuthError(friendly(error.message));
+  if (error) throw new AuthError(friendly(error.message, error.code));
 }
 
 /** Signs out on this device only; data saved on the device stays. */
