@@ -29,5 +29,8 @@
 
 **Not verified:** `.htaccess` behaviour on Hostinger, and real-device install, until the release is live.
 
+## Internal tooling (not part of the public site)
+- WCW-020: draft-only marketing, SEO, support and product agents added in `.claude/agents/`. Not yet tried in a session.
+
 ## Next
 WCW-016 founder setup → first approved release → device checks (WCW-011/015) → WCW-018 Supabase foundation (auth, schema, RLS) → WCW-005 Czech UI.
