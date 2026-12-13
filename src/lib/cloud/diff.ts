@@ -1,0 +1,160 @@
+/**
+ * Turns a local state change into sync operations and merges a cloud pull with
+ * changes that have not been uploaded yet. Pure; unit-tested in sync.test.ts.
+ */
+import type { State } from "../store";
+import { LOCAL_ME, type CloudData } from "./mapping";
+
+export type ItemKind = "event" | "availability" | "task" | "shopping" | "note" | "poll" | "expense" | "settlement";
+export type OpKind = "space" | "member" | "profile" | ItemKind;
+
+export interface Op {
+  kind: OpKind;
+  id: string;
+  op: "put" | "del";
+  /** members only: the space they belong to */
+  spaceId?: string;
+}
+
+export const COLLECTIONS: Record<ItemKind, keyof CloudData> = {
+  event: "events",
+  availability: "availability",
+  task: "tasks",
+  shopping: "shopping",
+  note: "notes",
+  poll: "polls",
+  expense: "expenses",
+  settlement: "settlements",
+};
+
+/** Upload order: parents before children. Deletes run in reverse. */
+export const ORDER: OpKind[] = ["profile", "space", "member", "event", "poll", "availability", "task", "shopping", "note", "expense", "settlement"];
+
+export const opKey = (o: Pick<Op, "kind" | "id">) => `${o.kind}:${o.id}`;
+
+export function diffState(prev: State, next: State): Op[] {
+  const ops: Op[] = [];
+  if (prev.profile.name !== next.profile.name || prev.profile.currency !== next.profile.currency) ops.push({ kind: "profile", id: "me", op: "put" });
+
+  const prevSpaces = new Map(prev.spaces.map((s) => [s.id, s]));
+  const nextSpaces = new Map(next.spaces.map((s) => [s.id, s]));
+  for (const [id, s] of nextSpaces) {
+    const p = prevSpaces.get(id);
+    if (!p || p.name !== s.name) ops.push({ kind: "space", id, op: "put" });
+    const before = new Map((p?.members ?? []).map((m) => [m.id, m]));
+    for (const m of s.members) {
+      if (m.id === LOCAL_ME) continue; // my own row is created by the server
+      const b = before.get(m.id);
+      if (!b || b.name !== m.name) ops.push({ kind: "member", id: m.id, op: "put", spaceId: id });
+    }
+    if (p) for (const m of p.members) if (m.id !== LOCAL_ME && !s.members.some((x) => x.id === m.id)) ops.push({ kind: "member", id: m.id, op: "del", spaceId: id });
+  }
+  for (const id of prevSpaces.keys()) if (!nextSpaces.has(id)) ops.push({ kind: "space", id, op: "del" });
+
+  for (const kind of Object.keys(COLLECTIONS) as ItemKind[]) {
+    const key = COLLECTIONS[kind];
+    const before = prev[key] as { id: string }[];
+    const after = next[key] as { id: string }[];
+    if (before === after) continue;
+    const prevById = new Map(before.map((x) => [x.id, x]));
+    const nextIds = new Set<string>();
+    for (const x of after) {
+      nextIds.add(x.id);
+      if (prevById.get(x.id) !== x) ops.push({ kind, id: x.id, op: "put" });
+    }
+    for (const x of before) if (!nextIds.has(x.id) && spaceStillExists(x, nextSpaces)) ops.push({ kind, id: x.id, op: "del" });
+  }
+  return ops;
+}
+
+/** Items removed because their whole space was deleted are removed by the database cascade. */
+function spaceStillExists(x: { id: string }, spaces: Map<string, unknown>) {
+  const spaceId = (x as { spaceId?: string }).spaceId;
+  return !spaceId || spaces.has(spaceId);
+}
+
+/** Adds ops to the queue; a later op on the same row replaces the earlier one. */
+export function enqueue(queue: Op[], ops: Op[]): Op[] {
+  const byKey = new Map(queue.map((o) => [opKey(o), o]));
+  for (const o of ops) {
+    const k = opKey(o);
+    byKey.delete(k); // re-insert at the end to keep causal order
+    byKey.set(k, o);
+  }
+  return [...byKey.values()];
+}
+
+export function sortForFlush(queue: Op[]): Op[] {
+  const rank = (o: Op) => (o.op === "put" ? ORDER.indexOf(o.kind) : 100 + (ORDER.length - ORDER.indexOf(o.kind)));
+  return [...queue].sort((a, b) => rank(a) - rank(b));
+}
+
+/**
+ * Cloud data wins, except rows with an un-uploaded local change: those keep
+ * their local version (put) or stay removed (del). Spaces created on this
+ * device and not yet uploaded are kept with everything in them.
+ */
+export function mergePending(cloud: CloudData, local: State, queue: Op[]): CloudData {
+  const pending = new Map(queue.map((o) => [opKey(o), o]));
+  const out = { ...cloud } as CloudData;
+
+  const cloudSpaceIds = new Set(cloud.spaces.map((s) => s.id));
+  const localOnlySpaces = local.spaces.filter((s) => !cloudSpaceIds.has(s.id) && pending.get(opKey({ kind: "space", id: s.id }))?.op === "put");
+  const keepLocalSpace = new Set(localOnlySpaces.map((s) => s.id));
+
+  out.spaces = [
+    ...cloud.spaces
+      .filter((s) => pending.get(opKey({ kind: "space", id: s.id }))?.op !== "del")
+      .map((s) => {
+        const loc = local.spaces.find((x) => x.id === s.id);
+        if (!loc) return s;
+        const name = pending.has(opKey({ kind: "space", id: s.id })) ? loc.name : s.name;
+        const members = s.members.filter((m) => pending.get(opKey({ kind: "member", id: m.id }))?.op !== "del");
+        for (const m of loc.members) {
+          const p = pending.get(opKey({ kind: "member", id: m.id }));
+          if (p?.op === "put") {
+            const i = members.findIndex((x) => x.id === m.id);
+            if (i >= 0) members[i] = m;
+            else members.push(m);
+          }
+        }
+        return { ...s, name, members };
+      }),
+    ...localOnlySpaces,
+  ];
+
+  for (const kind of Object.keys(COLLECTIONS) as ItemKind[]) {
+    const key = COLLECTIONS[kind];
+    const cloudItems = cloud[key] as { id: string; spaceId: string }[];
+    const localItems = local[key] as { id: string; spaceId: string }[];
+    const merged = cloudItems.filter((x) => pending.get(opKey({ kind, id: x.id }))?.op !== "del");
+    const index = new Map(merged.map((x, i) => [x.id, i]));
+    for (const x of localItems) {
+      const p = pending.get(opKey({ kind, id: x.id }));
+      if (p?.op === "put" || keepLocalSpace.has(x.spaceId)) {
+        const i = index.get(x.id);
+        if (i !== undefined) merged[i] = x;
+        else merged.push(x);
+      }
+    }
+    (out as unknown as Record<string, unknown>)[key] = merged;
+  }
+  return out;
+}
+
+/** Rewrites one space id everywhere (after the server assigned the real id). */
+export function remapSpace<T extends Pick<State, keyof CloudData>>(s: T, from: string, to: string): T {
+  const fix = <X extends { spaceId: string }>(xs: X[]) => xs.map((x) => (x.spaceId === from ? { ...x, spaceId: to } : x));
+  return {
+    ...s,
+    spaces: s.spaces.map((x) => (x.id === from ? { ...x, id: to } : x)),
+    events: fix(s.events),
+    availability: fix(s.availability),
+    tasks: fix(s.tasks),
+    shopping: fix(s.shopping),
+    notes: fix(s.notes),
+    polls: fix(s.polls),
+    expenses: fix(s.expenses),
+    settlements: fix(s.settlements),
+  };
+}

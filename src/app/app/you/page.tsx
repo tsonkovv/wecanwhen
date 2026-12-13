@@ -25,7 +25,7 @@ export default function YouPage() {
     <>
       <header className="page-head">
         <div className="row"><h1>{s.profile.name}</h1><span className="dot lg bg-peri" aria-hidden>{s.profile.name[0]?.toUpperCase()}</span></div>
-        <p className="caption">Saved on this device</p>
+        <p className="caption">{s.cloud ? "Synced with your account" : "Saved on this device"}</p>
       </header>
 
       <AccountSection />
@@ -57,7 +57,7 @@ export default function YouPage() {
 
       <section className="section">
         <h2>Your data</h2>
-        <p className="caption">Everything is stored only on this device, in this browser. Nothing is sent anywhere. Export regularly if you want a backup.</p>
+        <p className="caption">{s.cloud ? "Your spaces are kept in your account and on this device. Export a copy any time." : "Everything is stored only on this device, in this browser. Nothing is sent anywhere. Export regularly if you want a backup."}</p>
         <div className="grid-2">
           <button className="btn secondary" onClick={download}>Export backup</button>
           <button className="btn secondary" onClick={() => file.current?.click()}>Restore backup</button>

@@ -1,6 +1,8 @@
 "use client";
 import { useState } from "react";
 import { actions } from "@/lib/store";
+import { cloudEnabled } from "@/lib/cloud/client";
+import { AccountSection } from "./AccountSection";
 import type { SpaceKind } from "@/lib/domain/entitlements";
 
 const kinds: { kind: SpaceKind; label: string; hint: string; emoji: string }[] = [
@@ -12,6 +14,7 @@ const kinds: { kind: SpaceKind; label: string; hint: string; emoji: string }[] =
 
 export function Onboarding() {
   const [step, setStep] = useState(0);
+  const [signIn, setSignIn] = useState(false);
   const [name, setName] = useState("");
   const [kind, setKind] = useState<SpaceKind>("couple");
   const [spaceName, setSpaceName] = useState("");
@@ -38,8 +41,12 @@ export function Onboarding() {
           <button type="button" className="btn ghost block" onClick={() => actions.loadDemo(name.trim())}>
             Just exploring? Try it with demo data
           </button>
+          {cloudEnabled && !signIn && (
+            <button type="button" className="btn ghost block" onClick={() => setSignIn(true)}>Already have an account? Sign in</button>
+          )}
         </form>
       )}
+      {step === 0 && signIn && <AccountSection />}
       {step === 1 && (
         <div className="stack">
           <h1>Who do you make time for, {name.trim()}?</h1>
