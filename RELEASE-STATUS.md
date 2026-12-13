@@ -76,3 +76,7 @@
 
 ## Next
 Merge WCW-021 → founder connects Hostinger to GitHub (D38) → release 0.3.2 through the new pipeline → device checks (WCW-011/015) → WCW-018 Supabase foundation (auth, schema, RLS) → WCW-005 Czech UI.
+WCW-016 founder setup → first approved release → device checks (WCW-011/015) → WCW-018 Supabase foundation (auth, schema, RLS) → WCW-005 Czech UI.
+
+## Proposed (not yet approved)
+- WCW-023 MVP scope review: `operations/MVP-SCOPE-REVIEW.md`. If approved, the next step becomes WCW-018/004 (accounts, shared spaces, invites) instead of the legacy audit, and the backlog is reprioritised.
