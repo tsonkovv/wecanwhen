@@ -7,7 +7,9 @@
 ## GitHub
 - Repository is **private** (WCW-D16). `main` pushed; **CI passed on GitHub** (run 49131291675).
 - **Release 0.2.0 published** to the `release` branch, tag `v0.2.0` (run 49131463280, started on the founder's instruction). The published tree holds only the built site, 98 files, 1.4 MB; the release guard passed on it.
-- **Not yet live:** Hostinger is not connected to GitHub (no Git installation on the account), so wecanwhen.app still serves v0.0.4. The archive-upload fallback is blocked from the agent container (Hostinger file server not reachable).
+- **Deployed to wecanwhen.app (2026-12-13 16:06 UTC):** the exact `release` v0.2.0 tree was zipped, uploaded to Hostinger and deployed with *Deploy static site archive* (job succeeded). Server listing afterwards: only release files (including `.htaccess`, `sw.js`, `RELEASE.txt`). The v0.0.4 files, `demo/` and `wecanwhen-hostinger-demo/` are gone; their source is preserved in `history/legacy-v0.0.4/`.
+- **Live check pending:** the agent container could not complete a TLS handshake to wecanwhen.app through its network proxy, so pages, headers and `.htaccess` rules are not yet verified from here. Founder phone check requested.
+- Hostinger is still not connected to GitHub, so deploys are agent uploads of the `release` tree, not auto-deploy.
 
 ## On main (this version)
 **Built and tested**
@@ -22,7 +24,7 @@
 
 **Blocked**
 - Original household repository (WCW-001).
-- Founder: connect GitHub in Hostinger hPanel (one time). Then the agent connects wecanwhen.app to `release` (replacement of the v0.0.4 demo approved, WCW-D20).
+- Optional: connect GitHub in Hostinger hPanel for automatic deploys from `release`. Until then the agent uploads each approved release.
 - Real iPhone/Android verification.
 
 **Not verified:** `.htaccess` behaviour on Hostinger, and real-device install, until the release is live.
