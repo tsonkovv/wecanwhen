@@ -1,7 +1,11 @@
 name: CI
 
-# Every pull request and every push to main: typecheck, lint, unit tests,
-# static build and the public-release guard. Nothing is deployed.
+# Every pull request and every push to main. Nothing is deployed.
+#  verify: lint, unit tests, static release build + stamp + release guard,
+#          typecheck, database-migration guard; uploads the built site as a
+#          private preview artifact.
+#  e2e:    core user journey and PWA update/rollback in Chromium against that
+#          exact build, plus the smoke test; uploads screenshots.
 on:
   pull_request:
   push:
@@ -20,6 +24,8 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -27,7 +33,68 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm test
-      - name: Build static release and check it contains no internal files
+      - name: Build static release, stamp version, run release guard
         run: npm run build:release
+        env:
+          APP_VERSION: 0.0.0-ci.${{ github.run_number }}
       - name: Typecheck (after build generates route types)
         run: npm run typecheck
+      - name: Database migrations are append-only, RLS-enabled and founder-approved if destructive
+        env:
+          BASE_REF: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || github.event.before }}
+        run: node scripts/check-migrations.mjs "$BASE_REF"
+      - name: Upload site preview (private to the repository)
+        uses: actions/upload-artifact@v4
+        with:
+          name: site-preview-${{ github.sha }}
+          path: out/
+          include-hidden-files: true
+          retention-days: 14
+      - name: Preview instructions
+        run: |
+          {
+            echo "### Site preview"
+            echo "Download **site-preview-${{ github.sha }}** from this run's artifacts, unzip it into \`out/\` and run:"
+            echo '```'
+            echo 'node scripts/serve-static.mjs out 3000   # then open http://localhost:3000'
+            echo '```'
+            echo "Screenshots of the core journey are in the **e2e-screenshots** artifact."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  e2e:
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          name: site-preview-${{ github.sha }}
+          path: out/
+      - name: Cache Playwright browsers
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+      - run: npx playwright install --with-deps chromium
+      - name: End-to-end (core flow, offline, PWA update and rollback)
+        run: npm run e2e
+        env:
+          SCREENSHOT_DIR: ${{ runner.temp }}/screenshots
+      - name: Smoke test and browser check against the build
+        run: |
+          node scripts/serve-static.mjs out 3000 &
+          sleep 1
+          node scripts/smoke.mjs http://127.0.0.1:3000 --local --expect-version "0.0.0-ci.${{ github.run_number }}"
+          node scripts/smoke-browser.cjs http://127.0.0.1:3000 "0.0.0-ci.${{ github.run_number }}"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: e2e-screenshots
+          path: ${{ runner.temp }}/screenshots
+          retention-days: 14

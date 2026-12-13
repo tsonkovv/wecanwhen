@@ -7,10 +7,10 @@
 - Blocked:
 
 ## Checks
-- [ ] `npm run lint`
-- [ ] `npm test`
-- [ ] `npm run build:release` (static export + release guard)
-- [ ] e2e flow (`npm run e2e` against a local server) if UI changed
+- [ ] `npm run verify` (lint, unit tests, stamped release build + guard, typecheck, migration guard)
+- [ ] `npm run e2e` if UI, service worker or stored data changed (CI runs it too)
+- [ ] Stored data shape changed? Migration + test in `src/lib/domain/schema.ts`
+- [ ] Database migration? Additive (expand/contract); destructive SQL references a founder decision
 - [ ] RELEASE-STATUS.md, operations/BACKLOG.md and operations/DECISIONS.md updated
 
 ## Founder decisions needed

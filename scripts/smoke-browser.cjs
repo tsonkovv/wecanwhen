@@ -1,0 +1,56 @@
+/**
+ * Post-deployment browser check (Chromium, iPhone 13 emulation): loads the
+ * live site like a phone, fails on JavaScript errors, and checks the service
+ * worker installs with the deployed version and the app shell opens offline.
+ * Creates no data on the server (WeCanWhen has none; this is a fresh browser).
+ *   node scripts/smoke-browser.cjs https://wecanwhen.app [expectedVersion]
+ */
+const { chromium, devices } = require('playwright');
+
+const base = (process.argv[2] || 'https://wecanwhen.app').replace(/\/$/, '');
+const expected = process.argv[3];
+let failed = 0;
+const ok = (c, m) => { console.log(`${c ? '✓' : '✗'} ${m}`); if (!c) failed++; };
+
+(async () => {
+  const b = await chromium.launch();
+  const ctx = await b.newContext({ ...devices['iPhone 13'] });
+  const p = await ctx.newPage();
+  const errors = [];
+  p.on('pageerror', (e) => errors.push(e.message));
+  // Resource failures are judged by type below; the matching console line is not counted twice.
+  p.on('console', (m) => { if (m.type() === 'error' && !m.text().startsWith('Failed to load resource')) errors.push(m.text()); });
+  const broken = [];
+  const missingImages = [];
+  p.on('response', (r) => {
+    if (r.status() < 400) return;
+    const type = r.request().resourceType();
+    (type === 'image' ? missingImages : broken).push(`${r.status()} ${type} ${new URL(r.url()).pathname}`);
+  });
+
+  await p.goto(base + '/', { waitUntil: 'networkidle' });
+  ok(await p.locator('h1').first().isVisible(), 'landing renders');
+  await p.goto(base + '/app', { waitUntil: 'networkidle' });
+  ok(await p.locator('text=Try it with demo data').isVisible(), 'app opens to onboarding');
+
+  await p.waitForFunction(() => navigator.serviceWorker && navigator.serviceWorker.controller, null, { timeout: 30000 }).catch(() => {});
+  const sw = await p.evaluate(() => new Promise((res) => {
+    const c = navigator.serviceWorker.controller; if (!c) return res(null);
+    const ch = new MessageChannel(); ch.port1.onmessage = (e) => res(e.data); c.postMessage({ type: 'GET_VERSION' }, [ch.port2]);
+    setTimeout(() => res(null), 3000);
+  }));
+  ok(!!sw, `service worker active (${sw})`);
+  if (expected) ok(typeof sw === 'string' && sw.startsWith(expected + '-'), `service worker is release ${expected}`);
+
+  await ctx.setOffline(true);
+  await p.goto(base + '/app/calendar').catch(() => {});
+  ok(await p.locator('h1').first().isVisible().catch(() => false), 'app shell opens offline');
+  await ctx.setOffline(false);
+
+  ok(broken.length === 0, `no broken scripts, styles or pages${broken.length ? ': ' + broken.join(', ') : ''}`);
+  if (missingImages.length) console.log(`  note: ${missingImages.length} optional images missing (${missingImages.join(', ')})`);
+  ok(errors.length === 0, `no JavaScript errors${errors.length ? ': ' + JSON.stringify(errors.slice(0, 5)) : ''}`);
+  await b.close();
+  console.log(failed ? `\n✗ ${failed} browser checks failed` : '\n✓ browser checks passed');
+  process.exit(failed ? 1 : 0);
+})().catch((e) => { console.error('✗ browser check could not run: ' + e.message); process.exit(2); });

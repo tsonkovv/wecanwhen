@@ -10,6 +10,7 @@ import type { AvailabilityStatus } from "./domain/availability";
 import { splitEqually, type Currency, type Share } from "./domain/money";
 import { canCreateSharedSpace, canInvite, memberCap, type SpaceKind } from "./domain/entitlements";
 import { addDays, atLocal, intervalFrom, todayISO } from "./dates";
+import { CURRENT_SCHEMA, migrate } from "./domain/schema";
 
 export const ME = "me";
 
@@ -26,7 +27,8 @@ export interface Expense { id: string; spaceId: string; title: string; paidBy: s
 export interface Settlement { id: string; spaceId: string; from: string; to: string; currency: Currency; amountMinor: number; date: string }
 
 export interface State {
-  v: 1;
+  /** Schema version, see ./domain/schema.ts. May be newer than CURRENT_SCHEMA after a rollback. */
+  v: number;
   profile: { name: string; onboarded: boolean; currency: Currency };
   spaces: Space[];
   events: CalEvent[];
@@ -43,7 +45,7 @@ export interface State {
 const KEY = "wcw-data-v1";
 
 export const emptyState = (): State => ({
-  v: 1,
+  v: CURRENT_SCHEMA,
   profile: { name: "", onboarded: false, currency: "EUR" },
   spaces: [],
   events: [],
@@ -60,12 +62,41 @@ export const emptyState = (): State => ({
 let state: State | null = null;
 const listeners = new Set<() => void>();
 
+/**
+ * Reads on-device data, upgrading older schemas. Data is never silently lost:
+ *  - before saving a migrated copy, the original is kept under a backup key;
+ *  - data from a newer release (after a rollback) is used as-is, unknown fields kept;
+ *  - unreadable data is moved aside instead of being overwritten.
+ */
 function load(): State {
+  let raw: string | null = null;
   try {
-    const raw = localStorage.getItem(KEY);
-    if (raw) return { ...emptyState(), ...JSON.parse(raw) } as State;
+    raw = localStorage.getItem(KEY);
   } catch {}
-  return emptyState();
+  if (!raw) return emptyState();
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    parsed = null;
+  }
+  try {
+    const r = migrate(parsed);
+    if (r.status === "invalid") {
+      localStorage.setItem(`${KEY}-unreadable-${Date.now()}`, raw);
+      return emptyState();
+    }
+    const next = { ...emptyState(), ...r.data } as State;
+    if (r.status === "migrated") {
+      const backupKey = `${KEY}-backup-schema${r.from}`;
+      if (localStorage.getItem(backupKey) === null) localStorage.setItem(backupKey, raw);
+      localStorage.setItem(KEY, JSON.stringify(next));
+    }
+    return next;
+  } catch {
+    // A failed migration must not destroy data: keep the stored copy untouched and run read-only on defaults.
+    return { ...emptyState(), ...(parsed as object) } as State;
+  }
 }
 
 function get(): State {
@@ -318,9 +349,16 @@ export const actions = {
     return JSON.stringify(get(), null, 2);
   },
   importJSON(raw: string) {
-    const parsed = JSON.parse(raw);
-    if (parsed?.v !== 1 || !Array.isArray(parsed.spaces)) throw new ActionError("That file isn’t a WeCanWhen export.");
-    set({ ...emptyState(), ...parsed });
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(raw);
+    } catch {
+      throw new ActionError("That file isn’t a WeCanWhen export.");
+    }
+    const r = migrate(parsed);
+    if (r.status === "newer") throw new ActionError("This backup is from a newer version of WeCanWhen. Update the app, then try again.");
+    if (r.status === "invalid" || !Array.isArray(r.data.spaces)) throw new ActionError("That file isn’t a WeCanWhen export.");
+    set({ ...emptyState(), ...r.data } as State);
   },
   resetAll() {
     set(emptyState());

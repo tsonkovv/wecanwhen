@@ -10,6 +10,8 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   output: "export",
   images: { unoptimized: true },
+  // Release version shown in You → About this version; set by the Release workflow.
+  env: { NEXT_PUBLIC_APP_VERSION: process.env.APP_VERSION || "dev" },
 };
 
 export default nextConfig;
