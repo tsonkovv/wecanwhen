@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useRef, useState } from "react";
 import { ThemeControl } from "@/components/ThemeControl";
+import { AccountCard } from "@/components/app/AccountCard";
 import type { Currency } from "@/lib/domain/money";
 import { ActionError, actions, useAppState } from "@/lib/store";
 
@@ -24,8 +25,13 @@ export default function YouPage() {
     <>
       <header className="page-head">
         <div className="row"><h1>{s.profile.name}</h1><span className="dot lg bg-peri" aria-hidden>{s.profile.name[0]?.toUpperCase()}</span></div>
-        <p className="caption">Saved on this device</p>
+        <p className="caption">Your plans are saved on this device</p>
       </header>
+
+      <section className="section" aria-labelledby="acct-h">
+        <h2 id="acct-h">Account</h2>
+        <AccountCard />
+      </section>
 
       <section className="section">
         <h2>Profile</h2>
@@ -54,7 +60,7 @@ export default function YouPage() {
 
       <section className="section">
         <h2>Your data</h2>
-        <p className="caption">Everything is stored only on this device, in this browser. Nothing is sent anywhere. Export regularly if you want a backup.</p>
+        <p className="caption">Your spaces and plans are stored only on this device, in this browser. If you sign in, only your email and name are stored in your account (EU). Export regularly if you want a backup.</p>
         <div className="grid-2">
           <button className="btn secondary" onClick={download}>Export backup</button>
           <button className="btn secondary" onClick={() => file.current?.click()}>Restore backup</button>

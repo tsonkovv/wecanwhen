@@ -26,3 +26,5 @@ Founder approves anything marked Proposed. Historical kit IDs (D0xx) are kept in
 | WCW-D18 | The v0.0.4 plain-JS demo is superseded by the Next.js app (all its demo features exist there); preserved in `history/legacy-v0.0.4/` | Proposed | Founder |
 | WCW-D19 | Original household screenshots (real names) are kept out of the repository | Engineering (privacy) | Claude |
 | WCW-D23 | Add draft-only marketing, SEO, support and product agents as Claude Code subagents; the marketing agent follows the Social & Community prompt (D12) | Proposed | Founder |
+| WCW-D24 | Sign-in by emailed 6-digit code (not magic link), so it works inside the installed iPhone app; accounts optional, local-only use stays available | Engineering | Claude |
+| WCW-D25 | Named people without accounts are first-class space members; an invite link attaches an account to that person only when they accept | Engineering (privacy) | Claude |

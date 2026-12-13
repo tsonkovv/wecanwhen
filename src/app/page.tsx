@@ -66,7 +66,7 @@ const roadmap = [
 const faqs = [
   { q: "Is it really free?", a: "Yes. Everything in the app today is free: shared spaces, Find time, polls, shopping, tasks and cost splitting. A Pro upgrade for power features may come later. It will be priced per space, never per person, and the basics will stay free." },
   { q: "Do I need to download it from an app store?", a: "No. WeCanWhen runs in your browser. Add it to your home screen in two taps and it opens full screen, like any other app, even offline." },
-  { q: "Where is my data stored?", a: "In this early version, everything stays on your device. Nothing is uploaded and there’s no account. You can export a backup any time. Syncing between people’s phones is next on our list." },
+  { q: "Where is my data stored?", a: "Your spaces and plans stay on your device, and you can export a backup any time. An account is optional: if you create one, only your email and name are stored, in the EU. Syncing spaces between people’s phones is next on our list." },
   { q: "What do other people see about my schedule?", a: "Only “free” or “busy” for the times you choose to share. Never what you’re doing. And if you haven’t shared a time, it shows as unknown. It is never treated as free." },
   { q: "Who is it for?", a: "Couples with mismatched shifts, busy households, families, and friend groups tired of “we should catch up sometime”." },
 ];
