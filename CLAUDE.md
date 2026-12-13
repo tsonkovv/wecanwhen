@@ -10,6 +10,21 @@
 5. `docs/architecture/`: ADR-001…ADR-005.
 6. `product/ACCEPTANCE.md`: release gates.
 
+## Company-wide execution rule (founder directive 2026-12-13)
+We are a launch-focused startup. Execution over discussion, working software over documentation, customer value over feature count, measured results over speculative planning.
+- Every task must help launch, acquire customers, earn revenue, retain users or reduce operational risk. Otherwise don't do it.
+- Reuse what works. Make reversible decisions quickly. No unnecessary features, redesigns or infrastructure changes.
+- Never trade security, privacy, data integrity or payment accuracy for speed.
+- When blocked, pick up another independent task instead of waiting.
+- Keep this repository current and respect founder approvals (below).
+- Ship. Measure. Learn. Improve.
+
+## Coordination between sessions
+Several agent sessions work in parallel. Before starting:
+- list open PRs and issues, and don't start an item another open PR or issue already covers;
+- before editing a shared doc (`RELEASE-STATUS.md`, `BACKLOG.md`, `DECISIONS.md`) that an open PR also changes, rebase onto that PR or wait;
+- take decision IDs only after checking `origin/main` and every open PR branch.
+
 ## Founder authority (never bypass)
 The founder approves production deploys, billing activation, spending/purchases, destructive or data migrations, public messaging, and any change to pricing, plan caps, privacy or scope (record a decision first). No secrets in the repo, issues or PRs. No real customer or household data anywhere in this repo: fictional data only.
 
