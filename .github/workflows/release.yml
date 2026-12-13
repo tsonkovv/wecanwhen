@@ -3,10 +3,10 @@ name: Release to release branch
 # Builds main and publishes ONLY the public website files (out/) to the
 # `release` branch. Hostinger deploys wecanwhen.app from `release`.
 #
-# Founder approval gate: this job uses the `production` environment.
-# In GitHub → Settings → Environments → production, add the founder as a
-# required reviewer and restrict it to the `main` branch. The workflow then
-# waits for approval before anything is published.
+# Founder approval gate (works on GitHub Free with a private repository):
+# the job only runs when the repository owner starts it, from `main`.
+# Agents (Claude, ChatGPT) and other collaborators cannot publish.
+# On a paid plan, also add required reviewers to the `production` environment.
 on:
   workflow_dispatch:
     inputs:
@@ -26,7 +26,7 @@ concurrency:
 
 jobs:
   publish:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && github.actor == github.repository_owner
     runs-on: ubuntu-latest
     timeout-minutes: 20
     environment: production

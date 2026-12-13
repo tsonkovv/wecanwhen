@@ -16,7 +16,7 @@ The founder approves production deploys, billing activation, spending/purchases,
 ## Branches
 - `main`: complete development workspace (code + internal docs). Protected; changes arrive by pull request.
 - `feat/<wcw-id>-<topic>`, `fix/…`, `docs/…`: implementation branches → PR to `main`.
-- `release`: **generated, public website files only** (static export of `main`). Never edit or merge into it by hand; it is written only by the *Release* GitHub Action after founder approval. Hostinger serves `release` at https://wecanwhen.app.
+- `release`: **generated, public website files only** (static export of `main`). Never edit or merge into it by hand; it is written only by the *Release* GitHub Action, which only the founder (repository owner) can start. Hostinger serves `release` at https://wecanwhen.app.
 
 ## Workflow for every task
 1. Pick or open a GitHub issue tied to a backlog ID; say in it who is working on it (Claude / ChatGPT) to avoid collisions.

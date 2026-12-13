@@ -11,16 +11,16 @@ feat/* ──PR──▶ main ──(Release action, founder approves)──▶ 
 - **Hostinger**: the website `wecanwhen.app` is set to deploy the `release` branch (static) on every push to it.
 
 ## One-time setup (founder)
-1. GitHub → Settings → Environments → **New environment `production`** → *Required reviewers*: yourself; *Deployment branches*: `main` only.
-2. GitHub → Settings → Branches → protect `main`: require PR, require status check **CI / verify**, no force pushes. Protect `release`: allow only GitHub Actions to push (or restrict pushers to admins).
-3. GitHub → Settings → Actions → General → *Workflow permissions*: **Read and write** (the Release job pushes to `release`).
-4. Hostinger hPanel → connect GitHub once (Git section) so it can watch the repository.
-5. After the first approved release exists, connect `wecanwhen.app` to branch `release` as a **static** Git deployment. ⚠ This replaces the current site contents (the v0.0.4 demo, plus the leftover `demo/` and `wecanwhen-hostinger-demo/` folders). Do it only with founder approval; the v0.0.4 files remain in `history/legacy-v0.0.4/`.
+1. **GitHub → Settings → General → Danger zone → Change visibility → Private.**
+2. **Hostinger hPanel → Websites → wecanwhen.app → Advanced → GIT** (or *Deploy from GitHub*) → **Connect GitHub** and allow access to `tsonkovv/wecanwhen`. A private repository can only be pulled once this is connected.
+3. Then the agent connects `wecanwhen.app` to the `release` branch as a **static** auto-deploy. This replaces the current site (the v0.0.4 demo and the leftover `demo/` and `wecanwhen-hostinger-demo/` folders). The founder approved this on 2026-12-13; the old files are kept in `history/legacy-v0.0.4/`.
+
+Approval gate: the Release workflow refuses to run unless the repository owner starts it (`github.actor == github.repository_owner`). GitHub Free does not offer environment reviewers or branch protection on private repositories; `CLAUDE.md` rules (PRs only, no direct pushes to `main` or `release`) apply instead. Upgrading to GitHub Pro (about $4/month) enables both; it is optional.
 
 ## Releasing
 1. Merge approved PRs to `main` (CI green).
-2. Actions → *Release to release branch* → Run workflow → version + note.
-3. Founder approves the pending `production` deployment.
+2. Founder: Actions → *Release to release branch* → Run workflow → version + note.
+3. (Founder starts the run; nobody else can.)
 4. Hostinger pulls `release`; check https://wecanwhen.app, `/app`, `/manifest.webmanifest`, install on iPhone and Android, offline launch.
 
 ## Rollback
