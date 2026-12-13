@@ -1,0 +1,104 @@
+/**
+ * Client side of WCW-010. The browser never decides who has Pro: it only asks
+ * the Edge Functions for a Stripe-hosted page and reads status the server
+ * computed. Off unless NEXT_PUBLIC_BILLING_ENABLED=true at build time, so the
+ * free app can launch without billing.
+ */
+
+export type Plan = "monthly" | "annual";
+export type BillingCurrency = "EUR" | "CZK";
+
+/** Display copy of the approved prices. Stripe Checkout shows the authoritative amount before payment. */
+export const PRO_PRICE_LABELS: Record<BillingCurrency, Record<Plan, string>> = {
+  EUR: { monthly: "€4.99", annual: "€39.99" },
+  CZK: { monthly: "99 Kč", annual: "799 Kč" },
+};
+export const PRO_MEMBER_CAP = 25;
+
+export interface BillingEnv {
+  enabled: boolean;
+  supabaseUrl: string;
+  anonKey: string;
+}
+
+export function billingEnv(): BillingEnv {
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
+  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? "";
+  return { enabled: process.env.NEXT_PUBLIC_BILLING_ENABLED === "true" && !!supabaseUrl && !!anonKey, supabaseUrl, anonKey };
+}
+
+export class BillingRequestError extends Error {
+  constructor(public status: number, message: string) {
+    super(message);
+  }
+}
+
+async function call(env: BillingEnv, accessToken: string, path: string, body?: unknown): Promise<unknown> {
+  const res = await fetch(`${env.supabaseUrl}${path}`, {
+    method: "POST",
+    headers: { "content-type": "application/json", authorization: `Bearer ${accessToken}`, apikey: env.anonKey },
+    body: JSON.stringify(body ?? {}),
+  });
+  const data = (await res.json().catch(() => ({}))) as { message?: string };
+  if (!res.ok) throw new BillingRequestError(res.status, data.message ?? "Billing is temporarily unavailable. Please try again.");
+  return data;
+}
+
+/** Only https URLs on Stripe's own domains are followed. */
+export function isStripeHostedUrl(url: unknown): url is string {
+  if (typeof url !== "string") return false;
+  try {
+    const u = new URL(url);
+    return u.protocol === "https:" && (u.hostname === "checkout.stripe.com" || u.hostname === "billing.stripe.com");
+  } catch {
+    return false;
+  }
+}
+
+/** Returns the Stripe Checkout URL for this space; the caller redirects to it. */
+export async function createCheckout(env: BillingEnv, accessToken: string, spaceId: string, plan: Plan, currency: BillingCurrency): Promise<string> {
+  const r = (await call(env, accessToken, "/functions/v1/billing-checkout", { space_id: spaceId, plan, currency })) as { url?: string };
+  if (!isStripeHostedUrl(r.url)) throw new BillingRequestError(502, "Checkout could not be opened. Please try again.");
+  return r.url;
+}
+
+/** Returns the Stripe Customer Portal URL for the signed-in sponsor. */
+export async function createPortal(env: BillingEnv, accessToken: string): Promise<string> {
+  const r = (await call(env, accessToken, "/functions/v1/billing-portal")) as { url?: string };
+  if (!isStripeHostedUrl(r.url)) throw new BillingRequestError(502, "Billing could not be opened. Please try again.");
+  return r.url;
+}
+
+export interface SpaceBillingStatus {
+  space_id: string;
+  pro: boolean;
+  member_cap: number;
+  seats_used: number;
+  is_sponsor: boolean;
+  subscription: null | {
+    status: string;
+    interval: "month" | "year";
+    currency: BillingCurrency;
+    unit_amount_minor: number;
+    cancel_at_period_end: boolean;
+    current_period_end: string | null;
+    past_due_since: string | null;
+    revoked: boolean;
+  };
+}
+
+/** Server-computed status (members see Pro on/off; only the sponsor sees billing details). */
+export async function getSpaceBilling(env: BillingEnv, accessToken: string, spaceId: string): Promise<SpaceBillingStatus> {
+  return (await call(env, accessToken, "/rest/v1/rpc/space_billing_status", { p_space: spaceId })) as SpaceBillingStatus;
+}
+
+/** One plain sentence for the sponsor about renewal or a problem. */
+export function renewalSentence(s: SpaceBillingStatus["subscription"], locale = "en-GB"): string | null {
+  if (!s) return null;
+  const date = s.current_period_end ? new Date(s.current_period_end).toLocaleDateString(locale, { day: "numeric", month: "long", year: "numeric" }) : null;
+  const price = PRO_PRICE_LABELS[s.currency]?.[s.interval === "year" ? "annual" : "monthly"];
+  if (s.status === "past_due") return "Your last payment failed. Update your card in Manage billing within 7 days to keep Pro.";
+  if (s.cancel_at_period_end) return date ? `Pro ends on ${date}. You will not be charged again.` : "Pro ends at the end of this period.";
+  if (s.status === "active" && date) return `Renews on ${date} for ${price}. Cancel any time before then.`;
+  return null;
+}

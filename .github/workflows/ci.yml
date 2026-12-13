@@ -1,7 +1,9 @@
 name: CI
 
 # Every pull request and every push to main: typecheck, lint, unit tests,
-# static build and the public-release guard. Nothing is deployed.
+# static build and the public-release guard; billing tests against a local
+# Postgres with all Supabase migrations; Deno type check of Edge Functions.
+# Nothing is deployed and no Stripe or Supabase credentials are used.
 on:
   pull_request:
   push:
@@ -26,7 +28,18 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run lint
-      - run: npm test
+      - name: Start local Postgres with all migrations (billing tests need it)
+        run: scripts/pg-local.sh start | sed 's/^export //' >> "$GITHUB_ENV"
+      - name: Unit + billing tests
+        run: npm test
+        env:
+          WCW_REQUIRE_DB_TESTS: "1"
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Type-check Edge Functions
+        working-directory: supabase/functions
+        run: deno check billing-checkout/index.ts billing-portal/index.ts stripe-webhook/index.ts
       - name: Build static release and check it contains no internal files
         run: npm run build:release
       - name: Typecheck (after build generates route types)

@@ -51,7 +51,7 @@ export default function YouPage() {
       <section className="section">
         <h2>App</h2>
         <Link href="/app/install" className="card item"><span className="dot bg-shared" aria-hidden>⤓</span><div className="body"><p>Install on your phone</p><p className="caption">Home screen, full screen, works offline</p></div><span className="trail" aria-hidden>→</span></Link>
-        <Link href="/app/pro" className="card item"><span className="dot bg-peri" aria-hidden>★</span><div className="body"><p>WeCanWhen Pro</p><p className="caption">Coming later, for one shared space you choose</p></div><span className="trail" aria-hidden>→</span></Link>
+        <Link href="/app/pro" className="card item"><span className="dot bg-peri" aria-hidden>★</span><div className="body"><p>WeCanWhen Pro</p><p className="caption">Up to 25 people in one shared space you choose</p></div><span className="trail" aria-hidden>→</span></Link>
         <Link href="/" className="card item"><span className="dot bg-social" aria-hidden>i</span><div className="body"><p>About WeCanWhen</p></div><span className="trail" aria-hidden>→</span></Link>
       </section>
 

@@ -1,0 +1,12 @@
+# Supabase CLI settings for this repository (local development and function deploys).
+project_id = "wecanwhen"
+
+[functions.billing-checkout]
+verify_jwt = true
+
+[functions.billing-portal]
+verify_jwt = true
+
+# Stripe cannot send a Supabase JWT; the function verifies the Stripe signature instead.
+[functions.stripe-webhook]
+verify_jwt = false

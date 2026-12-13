@@ -162,10 +162,10 @@ describe("entitlements", () => {
     const end = t("2026-12-20T00:00Z");
     expect(isProActive({ status: "trialing" }, now)).toBe(true);
     expect(isProActive({ status: "active", revoked: true }, now)).toBe(false);
-    expect(isProActive({ status: "canceled", currentPeriodEnd: end }, now)).toBe(true);
-    expect(isProActive({ status: "canceled", currentPeriodEnd: end }, end + 1)).toBe(false);
-    expect(isProActive({ status: "past_due", currentPeriodEnd: end }, end + PAST_DUE_GRACE_MS - 1)).toBe(true);
-    expect(isProActive({ status: "past_due", currentPeriodEnd: end }, end + PAST_DUE_GRACE_MS)).toBe(false);
+    expect(isProActive({ status: "canceled" }, now)).toBe(false); // canceled = ended at Stripe
+    expect(isProActive({ status: "incomplete_expired" }, now)).toBe(false);
+    expect(isProActive({ status: "past_due", pastDueSince: end }, end + PAST_DUE_GRACE_MS - 1)).toBe(true);
+    expect(isProActive({ status: "past_due", pastDueSince: end }, end + PAST_DUE_GRACE_MS)).toBe(false);
     expect(isProActive({ status: "unpaid" }, now)).toBe(false);
     expect(isProActive({ status: "none", legacyGrant: true }, now)).toBe(true);
   });

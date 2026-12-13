@@ -11,7 +11,9 @@
     "typecheck": "tsc --noEmit",
     "e2e": "node e2e/flow.cjs",
     "build:release": "next build && node scripts/check-release.mjs out",
-    "check:release": "node scripts/check-release.mjs out"
+    "check:release": "node scripts/check-release.mjs out",
+    "test:db": "bash -c 'eval \"$(scripts/pg-local.sh start)\" && WCW_REQUIRE_DB_TESTS=1 vitest run supabase/tests; s=$?; scripts/pg-local.sh stop; exit $s'",
+    "stripe:setup-test": "node scripts/stripe-setup-test.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.0",
@@ -21,10 +23,13 @@
   },
   "devDependencies": {
     "@types/node": "^22.20.8",
+    "@types/pg": "^8.23.1",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^10",
     "eslint-config-next": "16.5.1",
+    "pg": "^8.23.1",
+    "stripe": "^23.3.0",
     "typescript": "^5",
     "vitest": "^5.1.2"
   }

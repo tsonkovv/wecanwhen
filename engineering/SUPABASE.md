@@ -16,6 +16,8 @@ Applied to the project on 2026-12-13 through the Supabase MCP tools. **Apply new
 
 ## Tests
 Local and CI: `scripts/test-db.sh` creates a throwaway database on any Postgres (env `PGHOST`/`PGPORT`/`PGUSER`), loads `supabase/tests/local/supabase_shim.sql` (minimal auth schema and roles, never for the real project), applies every migration in order and runs every `supabase/tests/*.sql`. CI job `database` runs it on Postgres 17 for every PR.
+
+Billing lifecycle tests (Vitest, `supabase/tests/*.test.ts`) need a running database: `npm run test:db` starts one with `scripts/pg-local.sh`, applies the shim and all migrations, runs them, and stops it.
 `supabase/tests/account_test.sql`: 19 checks for export, ownership transfer and account deletion.
 
 `supabase/tests/rls_test.sql`: 26 isolation and integrity checks with three fictional users (owner, invited member, outsider). They cover reads, writes, invites, roles, ownership, expenses, polls and anonymous access. Run it as the database owner (SQL editor or MCP `execute_sql`). It always rolls back and ends with `ALL PASSED (n checks)` or `FAILED: <check>`. Last run 2026-12-13: **26/26 passed**.
