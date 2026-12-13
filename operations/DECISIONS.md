@@ -20,6 +20,6 @@ Founder approves anything marked Proposed. Historical kit IDs (D0xx) are kept in
 | WCW-D15 | Stack: Next.js static export on Hostinger + Supabase EU + Edge Functions (ADR-004) [D010 revised] | Proposed | Founder |
 | WCW-D16 | GitHub repository is private (internal docs stay internal) | Founder approved 2026-12-13 | Founder |
 | WCW-D17 | Branch model main / feature / generated release; Release action runs only when started by the founder; release guard (ADR-005) | Accepted | Founder directive |
-| WCW-D20 | Replace the v0.0.4 demo on wecanwhen.app with the `release` branch via Hostinger Git auto-deploy | Founder approved 2026-12-13 | Founder |
+| WCW-D20 | Replace the v0.0.4 demo on wecanwhen.app with the `release` build; deployed by archive upload until Hostinger is connected to GitHub | Founder approved and done 2026-12-13 | Founder |
 | WCW-D18 | The v0.0.4 plain-JS demo is superseded by the Next.js app (all its demo features exist there); preserved in `history/legacy-v0.0.4/` | Proposed | Founder |
 | WCW-D19 | Original household screenshots (real names) are kept out of the repository | Engineering (privacy) | Claude |

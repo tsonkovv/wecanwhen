@@ -23,6 +23,9 @@ Approval gate: the Release workflow refuses to run unless the repository owner s
 3. (Founder starts the run; nobody else can.)
 4. Hostinger pulls `release`; check https://wecanwhen.app, `/app`, `/manifest.webmanifest`, install on iPhone and Android, offline launch.
 
+## Deploy without the Hostinger–GitHub connection (current method)
+The agent zips the exact `release` tree (`git archive origin/release`), runs the guard on it, uploads it with Hostinger's upload URL (TUS) and runs *Deploy static site archive*. That replaces the whole site, and Hostinger removes the uploaded archive. This needs the agent environment to allow the account's file server host.
+
 ## Rollback
 Run nothing new; on GitHub revert the last commit on `release` (`git revert` via PR or Actions re-run on an older tag: check out tag `vX.Y.Z` content into `release`). Hostinger redeploys the previous files. The service worker version in `public/sw.js` must increase on each release that changes it so phones pick up the change.
 

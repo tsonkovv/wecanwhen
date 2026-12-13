@@ -1,8 +1,15 @@
-# Release status — WeCanWhen 0.2.0 (main) — 2026-12-13
+# Release status — WeCanWhen 0.2.0 — 2026-12-13
 
 ## Live
 - **https://wecanwhen.app** (Hostinger): still the **v0.0.4 plain-JS demo**, uploaded manually. Not yet connected to GitHub. Leftover folders `demo/` and `wecanwhen-hostinger-demo/` are also public there.
 - Vercel preview `wecanwhen.vercel.app`: earlier Next.js build, login-protected, not production.
+
+## GitHub
+- Repository is **private** (WCW-D16). `main` pushed; **CI passed on GitHub** (run 49131291675).
+- **Release 0.2.0 published** to the `release` branch, tag `v0.2.0` (run 49131463280, started on the founder's instruction). The published tree holds only the built site, 98 files, 1.4 MB; the release guard passed on it.
+- **Deployed to wecanwhen.app (2026-12-13 16:06 UTC):** the exact `release` v0.2.0 tree was zipped, uploaded to Hostinger and deployed with *Deploy static site archive* (job succeeded). Server listing afterwards: only release files (including `.htaccess`, `sw.js`, `RELEASE.txt`). The v0.0.4 files, `demo/` and `wecanwhen-hostinger-demo/` are gone; their source is preserved in `history/legacy-v0.0.4/`.
+- **Live check pending:** the agent container could not complete a TLS handshake to wecanwhen.app through its network proxy, so pages, headers and `.htaccess` rules are not yet verified from here. Founder phone check requested.
+- Hostinger is still not connected to GitHub, so deploys are agent uploads of the `release` tree, not auto-deploy.
 
 ## On main (this version)
 **Built and tested**
@@ -17,11 +24,10 @@
 
 **Blocked**
 - Original household repository (WCW-001).
-- GitHub settings for the founder: `production` environment approval, branch protection, Actions write permission.
-- Hostinger connection to `release`, which replaces the live demo (founder approval).
+- Optional: connect GitHub in Hostinger hPanel for automatic deploys from `release`. Until then the agent uploads each approved release.
 - Real iPhone/Android verification.
 
-**Not verified:** GitHub Actions has not run on GitHub yet (first push pending). `.htaccess` behaviour on Hostinger is untested until the first release.
+**Not verified:** `.htaccess` behaviour on Hostinger, and real-device install, until the release is live.
 
 ## Next
 WCW-016 founder setup → first approved release → device checks (WCW-011/015) → WCW-018 Supabase foundation (auth, schema, RLS) → WCW-005 Czech UI.
