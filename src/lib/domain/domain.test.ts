@@ -187,15 +187,3 @@ describe("shopping quantity parsing", () => {
     expect(parseQty("7up")).toEqual({ title: "7up" });
   });
 });
-
-import { authErrorMessage } from "../supabase";
-describe("sign-in error messages", () => {
-  it("maps each Supabase error to the right step-specific message", () => {
-    expect(authErrorMessage({ code: "email_address_invalid", status: 400 })).toBe("Please check the email address.");
-    expect(authErrorMessage({ code: "email_address_not_authorized", status: 400 })).toMatch(/can't be sent/);
-    expect(authErrorMessage({ code: "over_email_send_rate_limit", status: 429 })).toMatch(/Too many/);
-    expect(authErrorMessage({ code: "otp_expired", status: 403 }, "code")).toMatch(/code didn't work/);
-    expect(authErrorMessage({ code: "otp_expired", status: 403 }, "email")).not.toMatch(/code didn't work/);
-    expect(authErrorMessage({ code: "weird", status: 500 })).toMatch(/went wrong/);
-  });
-});

@@ -11,7 +11,7 @@
 
 ## Backend (in progress, not released)
 - Supabase project `wecanwhen` (EU) has the core schema with row-level security; 26/26 isolation tests pass (`supabase/tests/rls_test.sql`). No real users yet.
-- Branch `feat/wcw-018-supabase-foundation` adds optional sign-in by emailed code under You. Verified against the real project: the request reaches Supabase and errors show friendly messages (invalid address, rate limit). A full sign-in needs the founder's email-template change (and SMTP for non-team addresses): see `engineering/SUPABASE.md`.
+- Sign-in client: PR #10 (`src/lib/cloud/`). A full sign-in needs the founder's email-template change, and SMTP for non-team addresses: see `engineering/SUPABASE.md`.
 
 ## GitHub
 - Repository is **private** (WCW-D16). `main` pushed; **CI passed on GitHub** (run 49131291675).
