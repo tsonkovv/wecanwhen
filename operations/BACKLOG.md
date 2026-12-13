@@ -23,3 +23,4 @@ Status: ✅ done · 🟡 partial · ⬜ not started · ⛔ blocked · 🔒 needs
 | WCW-018 | P1 | Supabase backend foundation | Migrations in repo, RLS policies, typed client, auth UI, local→cloud import of on-device data | ⬜ next | Claude | D15 |
 | WCW-019 | P2 | Tie handling in polls | Explicit organiser choice when options tie (from v0.0.4); zero votes cannot confirm | ✅ each tied leader gets its own Confirm; 0 votes cannot confirm | Claude | — |
 | WCW-020 | P2 | Draft-only helper agents: marketing, SEO, support, product | Four definitions in `.claude/agents/`; no publish or send tools; founder review and a first trial | 🟡 written, not yet tried | Claude | D21 |
+| WCW-021 | P0 | MVP scope review | Every remaining requirement classified P0–P4 with the simplest acceptable implementation, critical path and parallel tracks; proposals WCW-D24…D31 | 🔒 proposed, awaiting founder approval (`operations/MVP-SCOPE-REVIEW.md`) | Claude → Founder | — |
