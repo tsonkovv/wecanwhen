@@ -1,4 +1,4 @@
-# MVP scope review — 2026-12-13 (WCW-021)
+# MVP scope review — 2026-12-13 (WCW-023)
 
 **Status: Proposed. Nothing here changes scope until the founder approves it** (CLAUDE.md, *Founder authority*). Decisions WCW-D26…D32 in `operations/DECISIONS.md` record the proposals. After approval, `operations/BACKLOG.md` is reprioritised and one GitHub issue is opened per item on the critical path.
 
