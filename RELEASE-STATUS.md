@@ -34,6 +34,11 @@
 
 **Not verified:** `.htaccess` behaviour on Hostinger, and real-device install, until the release is live.
 
+## On main, not yet released
+- Content-Security-Policy in `public/.htaccess` (same-origin only; `'unsafe-inline'` scripts because the static export inlines its bootstrap). The e2e flow passes under it and fails on any CSP violation (checked by tightening the policy on purpose). Reaches wecanwhen.app only with the next founder-started release.
+- DST and overnight tests for Find time (Europe/Prague, spring and autumn 2027): 9 new tests, 25 in total, all passing. No bugs found.
+- `e2e/serve.cjs`: local server that mirrors Hostinger's clean URLs and `.htaccess` headers.
+
 ## Internal tooling (not part of the public site)
 - WCW-020: draft-only marketing, SEO, support and product agents added in `.claude/agents/`. Not yet tried in a session.
 

@@ -30,6 +30,9 @@ DirectoryIndex index.html
   Header always set X-Frame-Options "DENY"
   Header always set Permissions-Policy "camera=(), microphone=(), geolocation=()"
   Header always set Strict-Transport-Security "max-age=31536000"
+  # Static export inlines its bootstrap scripts (no nonces possible), hence 'unsafe-inline'.
+  # Everything else is same-origin only. Add the Supabase project URL to connect-src when sync lands.
+  Header always set Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
 
   # Service worker and HTML must revalidate so updates reach users.
   <FilesMatch "^sw\.js$">

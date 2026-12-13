@@ -16,7 +16,7 @@ npm run lint
 npm run build:release       # static export to out/ + public-release guard
 npm run typecheck           # after a build (uses generated route types)
 ```
-End-to-end flow (Chromium/Playwright): serve `out/` with clean URLs (e.g. `npx serve out`), then `BASE_URL=http://localhost:3000 npm run e2e`.
+End-to-end flow (Chromium/Playwright): `npm run build:release`, then `node e2e/serve.cjs 3100` (serves `out/` with clean URLs and the `.htaccess` headers, including CSP) and `npm run e2e`. The flow fails on any page error or CSP violation.
 
 ## Layout
 | Path | Contents |

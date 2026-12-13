@@ -2,6 +2,7 @@ const { chromium, devices } = require('playwright');
 const B = process.env.BASE_URL || 'http://localhost:3100';
 const out = require('path').join(__dirname, '../docs/screenshots');
 const visIn = (pg) => async (sel) => (await pg.locator(sel).filter({ visible: true }).count()) > 0;
+const cspWatch = (pg, errors) => pg.on('console', (m) => { if (/Content Security Policy/i.test(m.text())) errors.push('CSP: ' + m.text()); });
 const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓', m); };
 (async () => {
   const b = await chromium.launch();
@@ -9,6 +10,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
   const ctx = await b.newContext({ ...devices['iPhone 13'] });
   const p = await ctx.newPage();
   p.on('pageerror', e => errors.push(e.message));
+  cspWatch(p, errors);
   const vis = visIn(p);
 
   // Landing
@@ -123,7 +125,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
 
   // Desktop + dark screenshots, demo data
   const d = await b.newContext({ viewport: { width: 1360, height: 900 }, deviceScaleFactor: 2 });
-  const dp = await d.newPage(); dp.on('pageerror', e => errors.push(e.message));
+  const dp = await d.newPage(); dp.on('pageerror', e => errors.push(e.message)); cspWatch(dp, errors);
   await dp.goto(B + '/', { waitUntil: 'networkidle' }); await dp.waitForTimeout(1600);
   await dp.screenshot({ path: `${out}/landing-desktop-hero.png` });
   await dp.screenshot({ path: `${out}/landing-desktop-full.png`, fullPage: true });
@@ -131,7 +133,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
   await dp.waitForSelector('h1:has-text("Alex")');
   await dp.screenshot({ path: `${out}/app-desktop-demo.png` });
   const dk = await b.newContext({ ...devices['iPhone 13'], colorScheme: 'dark' });
-  const kp = await dk.newPage(); kp.on('pageerror', e => errors.push(e.message));
+  const kp = await dk.newPage(); kp.on('pageerror', e => errors.push(e.message)); cspWatch(kp, errors);
   await kp.goto(B + '/', { waitUntil: 'networkidle' }); await kp.waitForTimeout(1600);
   await kp.screenshot({ path: `${out}/landing-mobile-dark-hero.png` });
   await kp.goto(B + '/app'); await kp.click('text=Try it with demo data');
