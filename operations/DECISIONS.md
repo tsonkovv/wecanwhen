@@ -26,3 +26,4 @@ Founder approves anything marked Proposed. Historical kit IDs (D0xx) are kept in
 | WCW-D18 | The v0.0.4 plain-JS demo is superseded by the Next.js app (all its demo features exist there); preserved in `history/legacy-v0.0.4/` | Proposed | Founder |
 | WCW-D19 | Original household screenshots (real names) are kept out of the repository | Engineering (privacy) | Claude |
 | WCW-D23 | Add draft-only marketing, SEO, support and product agents as Claude Code subagents; the marketing agent follows the Social & Community prompt (D12) | Proposed | Founder |
+| WCW-D26 | Headings use Figtree (OFL) as the Satoshi stand-in instead of Plus Jakarta Sans (visible gap before periods); UI uses one in-house line-icon set and no emoji | Engineering (design) | Claude |

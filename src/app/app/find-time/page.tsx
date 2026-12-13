@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { Icon } from "@/components/Icon";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Modal } from "@/components/app/Modal";
@@ -36,7 +37,7 @@ export default function FindTimePage() {
         <div className="hero bg-peri">
           <h2>You need a shared space first</h2>
           <p>Find time compares when people in a space are free.</p>
-          <Link className="cta" href="/app/spaces">Create a space →</Link>
+          <Link className="cta" href="/app/spaces">Create a space <Icon name="arrowRight" size={18} /></Link>
         </div>
       </>
     );
@@ -103,7 +104,7 @@ export default function FindTimePage() {
           </div>
         )}
         <div className="legend" aria-hidden>
-          <span><i className="bg-shared" />✓ everyone free</span>
+          <span><i className="bg-shared" />everyone free</span>
           <span><i className="bg-peri" />free</span>
           <span><i className="bg-social" />busy</span>
           <span><i className="bg-unknown" />? unknown</span>
@@ -274,7 +275,7 @@ function AvailabilityEditor({ s, spaceId, memberId, date }: { s: State; spaceId:
           {entries.map((a) => (
             <li key={a.id} className="row-between card tight">
               <span><span className={`badge ${a.status}`}>{a.status === "free" ? "Free" : "Busy"}</span> {fmtTime(a.start)}–{fmtTime(a.end)}</span>
-              <button type="button" className="icon-btn" aria-label="Remove" onClick={() => actions.deleteAvailability(a.id)}>✕</button>
+              <button type="button" className="icon-btn" aria-label="Remove" onClick={() => actions.deleteAvailability(a.id)}><Icon name="x" size={18} /></button>
             </li>
           ))}
         </ul>

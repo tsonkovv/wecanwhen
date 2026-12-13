@@ -1,5 +1,6 @@
 "use client";
 import { Suspense, useState } from "react";
+import { Icon, type IconName } from "@/components/Icon";
 import { useRouter, useSearchParams } from "next/navigation";
 import { SpaceSelect, defaultSpaceId } from "@/components/app/SpaceSwitcher";
 import { intervalFrom, todayISO } from "@/lib/dates";
@@ -7,13 +8,13 @@ import { splitEqually, type Currency } from "@/lib/domain/money";
 import { ActionError, actions, spaceById, useAppState, ME, type State } from "@/lib/store";
 
 type Kind = "event" | "task" | "shopping" | "note" | "poll" | "expense";
-const tabs: { k: Kind; label: string; emoji: string }[] = [
-  { k: "event", label: "Plan", emoji: "📅" },
-  { k: "task", label: "Task", emoji: "✓" },
-  { k: "shopping", label: "Shopping", emoji: "🛒" },
-  { k: "poll", label: "Poll", emoji: "🗳" },
-  { k: "expense", label: "Expense", emoji: "💶" },
-  { k: "note", label: "Note", emoji: "📝" },
+const tabs: { k: Kind; label: string; icon: IconName }[] = [
+  { k: "event", label: "Plan", icon: "calendar" },
+  { k: "task", label: "Task", icon: "checkCircle" },
+  { k: "shopping", label: "Shopping", icon: "cart" },
+  { k: "poll", label: "Poll", icon: "poll" },
+  { k: "expense", label: "Expense", icon: "coins" },
+  { k: "note", label: "Note", icon: "note" },
 ];
 
 export default function AddPage() {
@@ -48,7 +49,7 @@ function AddInner({ initial, date }: { initial: Kind; date: string }) {
       <div className="add-tabs" role="tablist" aria-label="What to add">
         {tabs.map((t) => (
           <button key={t.k} type="button" role="tab" aria-selected={kind === t.k} className="add-tab" onClick={() => setKind(t.k)}>
-            <span aria-hidden>{t.emoji}</span>{t.label}
+            <Icon name={t.icon} size={22} />{t.label}
           </button>
         ))}
       </div>

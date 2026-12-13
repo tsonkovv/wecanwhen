@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { Icon } from "@/components/Icon";
 import { useState } from "react";
 import { SpaceSwitcher, accentFor } from "@/components/app/SpaceSwitcher";
 import { addDays, atLocal, fmtDateLong, fmtDayShort, fmtHours, fmtTime, greeting, todayISO } from "@/lib/dates";
@@ -33,21 +34,21 @@ export default function TodayPage() {
           <p>
             {next.space.members.map((m) => m.id === ME ? s.profile.name : m.name).join(" & ")} · {fmtTime(next.window.start)}–{fmtTime(next.window.end)} · {fmtHours(next.window.end - next.window.start)}
           </p>
-          <span className="cta">Plan something <span aria-hidden>→</span></span>
+          <span className="cta">Plan something <Icon name="arrowRight" size={18} /></span>
         </Link>
       ) : sharedSpaces.length ? (
         <Link href="/app/find-time" className="hero bg-unknown hero-link">
           <p className="eyebrow">No confirmed shared time yet</p>
           <h2>When are you free?</h2>
           <p>Add free and busy times for everyone, and we’ll find the overlap. Unknown never counts as free.</p>
-          <span className="cta">Find time <span aria-hidden>→</span></span>
+          <span className="cta">Find time <Icon name="arrowRight" size={18} /></span>
         </Link>
       ) : (
         <Link href="/app/spaces" className="hero bg-peri hero-link">
           <p className="eyebrow">Get started</p>
           <h2>Create a shared space</h2>
           <p>For your partner, your home or your friends.</p>
-          <span className="cta">Create space <span aria-hidden>→</span></span>
+          <span className="cta">Create space <Icon name="arrowRight" size={18} /></span>
         </Link>
       )}
 
@@ -82,9 +83,9 @@ export default function TodayPage() {
               return (
                 <li key={p.id}>
                   <Link href={`/app/space?id=${p.spaceId}&tab=polls`} className="card item">
-                    <span className="dot bg-social" aria-hidden>?</span>
+                    <span className="dot soft-coral"><Icon name="poll" size={20} /></span>
                     <div className="body"><p>{p.question}</p><p className="caption">{spaceById(s, p.spaceId)?.name} · {votes} votes</p></div>
-                    <span className="trail" aria-hidden>→</span>
+                    <span className="trail"><Icon name="arrowRight" size={18} /></span>
                   </Link>
                 </li>
               );
@@ -122,12 +123,12 @@ export default function TodayPage() {
           <p className="empty">The list is empty. <Link href="/app/add?type=shopping">Add items</Link></p>
         ) : (
           <Link href={`/app/space?id=${shopping[0].spaceId}&tab=shopping`} className="card item">
-            <span className="dot bg-peri" aria-hidden>🛒</span>
+            <span className="dot soft-lilac"><Icon name="cart" size={20} /></span>
             <div className="body">
               <p>{shopping.length} item{shopping.length === 1 ? "" : "s"} to buy</p>
               <p className="caption ellipsis">{shopping.slice(0, 4).map((x) => x.title).join(", ")}{shopping.length > 4 ? "…" : ""}</p>
             </div>
-            <span className="trail" aria-hidden>→</span>
+            <span className="trail"><Icon name="arrowRight" size={18} /></span>
           </Link>
         )}
       </section>

@@ -254,3 +254,105 @@ button.lp-cell:active { transform: scale(.95); }
   .lp-strip-track { flex-wrap: wrap; width: auto; }
   .lp-strip-set[aria-hidden="true"] { display: none; }
 }
+
+/* =====================================================================
+   Polish pass (WCW-022): refined spacing, icons, illustrations, mobile
+   ===================================================================== */
+.lp { --hero-glow: radial-gradient(60% 55% at 28% 30%, rgba(169, 139, 247, .55), transparent 70%), radial-gradient(55% 50% at 78% 72%, rgba(255, 179, 140, .5), transparent 70%), radial-gradient(40% 40% at 70% 20%, rgba(229, 155, 224, .35), transparent 70%); }
+.lp h2 { text-wrap: balance; }
+.lp h1 { text-wrap: balance; letter-spacing: -0.035em; }
+.lp-lead, .lp-section-head p { text-wrap: pretty; }
+
+/* section rhythm */
+.lp-section { padding: 56px 20px; }
+@media (min-width: 860px) { .lp-section { padding: 88px 20px; } }
+.lp-section-head { margin-bottom: 28px; }
+.lp-section-head h2, .lp-section h2 { font-size: clamp(28px, 4.4vw, 48px); line-height: 1.08; margin: 10px 0 12px; }
+.lp-kicker { font-size: 12px; letter-spacing: .14em; }
+
+/* hero */
+.lp-hero h1 { font-size: clamp(40px, 7vw, 74px); }
+.lp-photo-hero { box-shadow: none; background-color: transparent; }
+.lp-photo-hero::after { display: none; }
+.lp-phone { --tilt: 0deg; transform: rotate(var(--tilt)); animation-name: lp-float-v2; }
+@keyframes lp-float-v2 { 0%,100% { transform: rotate(var(--tilt)) translateY(0); } 50% { transform: rotate(var(--tilt)) translateY(-10px); } }
+@media (min-width: 980px) { .lp-phone { --tilt: -3deg; } }
+.lp-btn svg { flex: none; }
+.lp-float { display: flex; align-items: center; gap: 10px; padding: 10px 14px 10px 10px; font-size: 13px; }
+.lp-float-icon { width: 28px; height: 28px; border-radius: 9px; display: grid; place-items: center; color: #2E1649; flex: none; }
+.lp-float-icon.soft-lime { background: #E6F29A; } .lp-float-icon.soft-lilac { background: #C9A7F2; }
+.lp-feat-icon { color: var(--ink); }
+.lp-hl { display: block; }
+@media (max-width: 699px) {
+  .lp-feat-list { display: none; }
+  .lp-cta-row { flex-direction: column; align-items: stretch; }
+  .lp-cta-row .lp-btn { width: 100%; }
+  .lp-hero-art { min-height: 640px; padding-top: 56px; }
+  .lp-float-1 { right: 4px; top: 0; }
+  .lp-float-2 { left: 4px; bottom: 4%; }
+}
+.lp-trust { margin-top: 4px; }
+
+/* marquee icon */
+.lp-strip-set i { display: inline-flex; color: var(--shared); }
+:root[data-theme="dark"] .lp-strip-set i { color: #7C5CEB; }
+
+/* why */
+.lp-why-icon { width: 52px; height: 52px; border-radius: 16px; }
+.lp-why-grid { gap: 26px; }
+
+/* steps: compact, horizontal on phones */
+.lp-steps li { padding: 24px; }
+@media (max-width: 819px) {
+  .lp-steps li { display: grid; grid-template-columns: 44px 1fr; column-gap: 16px; padding: 20px; }
+  .lp-steps li .lp-step-n { grid-row: span 2; width: 44px; height: 44px; font-size: 19px; border-radius: 14px; }
+  .lp-steps h3 { margin: 2px 0 4px; font-size: 19px; }
+}
+
+/* people with product illustrations */
+.lp-people { gap: 14px; }
+.lp-person { grid-template-columns: 148px 1fr; gap: 18px; padding: 14px; align-items: center; }
+.lp-person h3 { display: flex; align-items: center; gap: 8px; font-size: 20px; }
+.lp-person-icon { width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; background: var(--lilac-soft); color: var(--ink); flex: none; }
+.lp-person h3 span[aria-hidden] { display: none; }
+@media (max-width: 420px) { .lp-person { grid-template-columns: 1fr; } }
+.pa { border-radius: 16px; padding: 14px 12px; min-height: 116px; display: flex; flex-direction: column; justify-content: center; gap: 8px; color: #2E1649; font-size: 11px; font-weight: 700; }
+.pa-lilac { background: #F1E8FC; } .pa-lime { background: #F2F8C9; } .pa-coral { background: #FFE6DC; } .pa-sky { background: #E1F3FC; }
+.pa-row { display: grid; grid-template-columns: 36px 1fr; align-items: center; gap: 6px; }
+.pa-bar { position: relative; height: 10px; border-radius: 6px; background: rgba(255,255,255,.7); overflow: hidden; display: block; }
+.pa-bar b { position: absolute; top: 0; bottom: 0; background: #C9A7F2; }
+.pa-bar b.busy { background: #FF9F7F; }
+.pa-chip { display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; padding: 5px 9px; border-radius: 999px; background: #fff; color: #2E1649; box-shadow: 0 4px 12px -6px rgba(46,22,73,.35); }
+.pa-chip.pa-lime { background: #E6F29A; }
+.pa-item { display: flex; align-items: center; gap: 8px; background: rgba(255,255,255,.75); border-radius: 9px; padding: 6px 8px; }
+.pa-item.done { opacity: .6; text-decoration: line-through; }
+.pa-box { width: 15px; height: 15px; border-radius: 5px; border: 1.5px solid #2E1649; display: grid; place-items: center; flex: none; }
+.pa-item.done .pa-box { background: #E6F29A; border-color: #E6F29A; }
+.pa-vote { display: grid; grid-template-columns: 26px 1fr; align-items: center; gap: 6px; }
+.pa-vote i { height: 9px; border-radius: 6px; background: rgba(255,255,255,.7); overflow: hidden; display: block; }
+.pa-vote b { display: block; height: 100%; background: #FFB38C; border-radius: 6px; }
+.pa-vote b.lead { background: #3F2766; }
+.pa-dates { display: flex; gap: 6px; }
+.pa-dates span { width: 30px; height: 30px; border-radius: 9px; background: #fff; display: grid; place-items: center; font-size: 12px; color: #2E1649; }
+.pa-dates span:nth-child(2) { background: #3F2766; color: #fff; }
+
+/* features: compact rows on phones */
+.lp-feature { padding: 24px; }
+.lp-feature-icon { width: 48px; height: 48px; border-radius: 14px; color: var(--ink); }
+.lp-feature h3 { margin: 16px 0 6px; font-size: 20px; }
+@media (max-width: 639px) {
+  .lp-feature { display: grid; grid-template-columns: 44px 1fr; column-gap: 14px; padding: 18px; }
+  .lp-feature .lp-feature-icon { grid-row: span 2; width: 44px; height: 44px; }
+  .lp-feature h3 { margin: 0 0 4px; font-size: 18px; }
+  .lp-feature p { font-size: 15px; }
+}
+.lp-feature:hover { transform: none; }
+@media (hover: hover) { .lp-feature:hover { transform: translateY(-3px); } }
+
+/* pricing + install + roadmap details */
+.lp-plan-mark { width: 28px; height: 28px; border-radius: 9px; display: inline-grid; place-items: center; background: var(--cream); color: #5A4100; }
+.lp-install-card h3 { display: flex; align-items: center; gap: 8px; }
+.lp-road-dot { color: #fff; }
+.lp-ph-box { width: 14px; height: 14px; border-radius: 4px; border: 1.5px solid #C2B6D6; margin-left: auto; flex: none; }
+.lp-check { display: grid; place-items: center; width: 16px; height: 16px; top: 2px; }
+.lp-demo-msg { line-height: 1.5; }

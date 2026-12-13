@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { Icon } from "@/components/Icon";
 import { useState } from "react";
 import { SpaceSwitcher, accentFor } from "@/components/app/SpaceSwitcher";
 import { addDays, dayBounds, fmtDateLong, fmtRange, fmtTime, fmtWeekdayNarrow, startOfWeek, todayISO, weekDays } from "@/lib/dates";
@@ -70,7 +71,7 @@ export default function CalendarPage() {
                   <p>{e.title}</p>
                   <p className="caption">{e.allDay ? "All day" : `${fmtTime(e.start)}–${fmtTime(e.end)}`} · {sp?.name}{e.fromPollId ? " · from poll" : ""}</p>
                 </div>
-                <button type="button" className="icon-btn" aria-label={`Delete ${e.title}`} onClick={() => confirm(`Delete “${e.title}”?`) && actions.deleteEvent(e.id)}>🗑</button>
+                <button type="button" className="icon-btn" aria-label={`Delete ${e.title}`} onClick={() => confirm(`Delete “${e.title}”?`) && actions.deleteEvent(e.id)}><Icon name="trash" size={18} /></button>
               </li>
             );
           })}

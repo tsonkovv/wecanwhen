@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import { Icon } from "@/components/Icon";
 
 type St = "free" | "busy" | "unknown";
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
@@ -40,7 +41,7 @@ export function OverlapDemo() {
         <span className="lp-demo-who">Together</span>
         {overlap.map((o, i) => (
           <span key={i} className={`lp-cell ${o ? "is-overlap" : maybe[i] ? "is-maybe" : "is-none"}`} aria-label={`${DAYS[i]}: ${o ? "confirmed" : maybe[i] ? "maybe" : "no"}`}>
-            {o ? "✓" : maybe[i] ? "?" : "–"}
+            {o ? <Icon name="check" size={20} strokeWidth={2.5} /> : maybe[i] ? "?" : "–"}
           </span>
         ))}
       </div>

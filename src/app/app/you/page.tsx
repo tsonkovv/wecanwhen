@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { Icon } from "@/components/Icon";
 import { useRef, useState } from "react";
 import { ThemeControl } from "@/components/ThemeControl";
 import type { Currency } from "@/lib/domain/money";
@@ -47,9 +48,9 @@ export default function YouPage() {
 
       <section className="section">
         <h2>App</h2>
-        <Link href="/app/install" className="card item"><span className="dot bg-shared" aria-hidden>⤓</span><div className="body"><p>Install on your phone</p><p className="caption">Home screen, full screen, works offline</p></div><span className="trail" aria-hidden>→</span></Link>
-        <Link href="/app/pro" className="card item"><span className="dot bg-peri" aria-hidden>★</span><div className="body"><p>WeCanWhen Pro</p><p className="caption">Coming later, for one shared space you choose</p></div><span className="trail" aria-hidden>→</span></Link>
-        <Link href="/" className="card item"><span className="dot bg-social" aria-hidden>i</span><div className="body"><p>About WeCanWhen</p></div><span className="trail" aria-hidden>→</span></Link>
+        <Link href="/app/install" className="card item"><span className="dot soft-lime"><Icon name="download" size={20} /></span><div className="body"><p>Install on your phone</p><p className="caption">Home screen, full screen, works offline</p></div><span className="trail"><Icon name="arrowRight" size={18} /></span></Link>
+        <Link href="/app/pro" className="card item"><span className="dot soft-lilac"><Icon name="star" size={20} /></span><div className="body"><p>WeCanWhen Pro</p><p className="caption">Coming later, for one shared space you choose</p></div><span className="trail"><Icon name="arrowRight" size={18} /></span></Link>
+        <Link href="/" className="card item"><span className="dot soft-coral"><Icon name="info" size={20} /></span><div className="body"><p>About WeCanWhen</p></div><span className="trail"><Icon name="arrowRight" size={18} /></span></Link>
       </section>
 
       <section className="section">
