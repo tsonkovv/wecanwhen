@@ -28,6 +28,16 @@
 **Blocked / founder**
 - Hostinger GitHub auto-deploy (WCW-D38): connect GitHub in hPanel, restricted to this repository. Until then each release needs the archive upload (now attached to every GitHub Release).
 - Decisions WCW-D37–D40 proposed.
+- **Verified 2026-12-13 18:20 UTC (Hostinger file read):** `public_html/RELEASE.txt` on wecanwhen.app reads "WeCanWhen 0.3.1, Built from main@56e07d0", matching the `release` branch.
+- **https://wecanwhen.app serves the GitHub `release` build** (0.3.x, brand v2). Checked from the agent container: `/`, `/app`, `/app/find-time`, manifest, brand files and icons return 200; unknown paths 404; `.htaccess` 403; title "WeCanWhen · Find time. Make plans. Do life together."
+- The site did not load at first because Hostinger's CDN had no certificate yet for the new domain. The CDN was turned off (DNS now points straight at the server, which has a valid certificate). Turn it back on in hPanel later, once its certificate is issued.
+- 0.3.1 bumps the service-worker cache (v4) so phones that opened 0.2.0 pick up the new icons.
+
+## GitHub
+- Repository is **private** (WCW-D16). `main` pushed; **CI passed on GitHub** (run 49131291675).
+- **Release 0.2.0 published** to the `release` branch, tag `v0.2.0` (run 49131463280, started on the founder's instruction). The published tree holds only the built site, 98 files, 1.4 MB; the release guard passed on it.
+- **Deployed to wecanwhen.app (2026-12-13 16:06 UTC):** the exact `release` v0.2.0 tree was zipped, uploaded to Hostinger and deployed with *Deploy static site archive* (job succeeded). Server listing afterwards: only release files (including `.htaccess`, `sw.js`, `RELEASE.txt`). The v0.0.4 files, `demo/` and `wecanwhen-hostinger-demo/` are gone; their source is preserved in `history/legacy-v0.0.4/`.
+- Hostinger is still not connected to GitHub, so deploys are agent uploads of the `release` tree, not auto-deploy.
 
 ## On main (this version)
 **Built and tested**
@@ -59,6 +69,7 @@
 ## In review: WCW-013 account export and deletion (branch `feat/wcw-013-account-export-delete`, stacked on #11)
 **Built and tested (local Postgres 16 + CI Postgres 17, not the live project):** migration `20261213190000_account_privacy.sql` with `export_my_data`, `transfer_ownership` and `delete_my_account` (rule WCW-D33), plus fixes for two bugs in the applied schema: any account in a shared space could not be deleted, and spaces with expenses could not be deleted. 19 new SQL checks plus the 26 existing ones pass; the new tests fail without the migration.
 **Blocked on founder:** applying the migration to the live project; approving WCW-D33. **Next:** Export and Delete account buttons on /app/you (after #10 merges).
+**Not verified:** real-device install on iPhone and Android (WCW-011/015).
 
 ## Internal tooling (not part of the public site)
 - WCW-020: draft-only marketing, SEO, support and product agents added in `.claude/agents/`. Not yet tried in a session.
