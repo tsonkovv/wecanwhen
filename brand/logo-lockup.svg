@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 120" role="img" aria-label="WeCanWhen">
+  <g transform="translate(0 6) scale(1.08)">
+  <defs>
+    <linearGradient id="wcw-g" x1="0" y1="0" x2="1" y2="0.35">
+      <stop offset="0" stop-color="#A98BF7"/>
+      <stop offset="0.5" stop-color="#E59BE0"/>
+      <stop offset="1" stop-color="#FFB38C"/>
+    </linearGradient>
+  </defs>
+  <path d="M18 46 C20 72 30 84 42 82 C52 80 56 70 60 58 C64 70 68 80 78 82 C90 84 100 72 102 46" fill="none" stroke="url(#wcw-g)" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="38" cy="20" r="13.5" fill="#B48FF4"/>
+  <circle cx="82" cy="20" r="13.5" fill="#F9A3A8"/>
+</g>
+  <text x="150" y="80" font-family="'Plus Jakarta Sans','Satoshi',Inter,Arial,sans-serif" font-size="64" font-weight="800" letter-spacing="-1.5" fill="#2E1649">WeCanWhen</text>
+</svg>

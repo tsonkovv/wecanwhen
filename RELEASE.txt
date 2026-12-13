@@ -1,3 +1,3 @@
-WeCanWhen 0.2.0
-Built from main@243aa66
-First release from GitHub: landing page and local-first planner
+WeCanWhen 0.3.0
+Built from main@0ab34c3
+Brand v2: new logo, app icon, palette and landing redesign
