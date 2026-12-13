@@ -20,7 +20,7 @@ export function Nav() {
   return (
     <nav className="nav" aria-label="Main">
       <Link href="/app" className="brand">
-        <img src="/icons/icon.svg" alt="" width={32} height={32} />
+        <img src="/brand/mark.svg" alt="" width={36} height={30} />
         {BRAND.wordmark}
       </Link>
       <ul>

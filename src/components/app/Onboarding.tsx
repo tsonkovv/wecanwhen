@@ -19,7 +19,7 @@ export function Onboarding() {
 
   return (
     <div className="onboard">
-      <img src="/icons/icon.svg" alt="" width={64} height={64} className="onboard-logo" />
+      <img src="/brand/icon.svg" alt="" width={64} height={64} className="onboard-logo" />
       {step === 0 && (
         <form
           className="stack"
@@ -29,7 +29,7 @@ export function Onboarding() {
           }}
         >
           <h1>Welcome to WeCanWhen</h1>
-          <p className="lead">Make time for your people. Let’s set you up in under a minute.</p>
+          <p className="lead">Find time. Make plans. Do life together. Let’s set you up in under a minute.</p>
           <label className="field">
             <span>What should we call you?</span>
             <input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="Your first name" autoComplete="given-name" maxLength={40} required />

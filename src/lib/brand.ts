@@ -5,10 +5,10 @@
  */
 export const BRAND = {
   name: "WeCanWhen",
-  wordmark: "wecanwhen.",
-  tagline: "Make time for your people.",
-  description: "Make time for your people. A private shared planner for couples, households and friends.",
-  themeColor: "#252A62",
-  canvasLight: "#F7F8FC",
-  canvasDark: "#15182A",
+  wordmark: "WeCanWhen",
+  tagline: "Find time. Make plans. Do life together.",
+  description: "Find time. Make plans. Do life together. A shared-life planner for couples, households, friends, families and trips.",
+  themeColor: "#3F2766",
+  canvasLight: "#FFF7F3",
+  canvasDark: "#1A1225",
 } as const;

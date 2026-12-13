@@ -1,52 +1,76 @@
-/* WeCanWhen tokens — from founder kit assets/tokens.css, extended with dark
-   system default and semantic roles. Test contrast for every state. */
+/* WeCanWhen brand v2 tokens (design board 2026-12-13): deep plum, lilac, coral,
+   cream, lime, sky on warm off-white. Headings: Plus Jakarta Sans (stand-in for
+   Satoshi until its font files are supplied); UI: Inter. Test contrast for every state. */
 :root {
-  --canvas: #f7f8fc;
-  --surface: #ffffff;
-  --ink: #252a62;
-  --text: #22263b;
-  --muted: #59617f;
-  --border: #e0e4ef;
-  --primary: #252a62;
-  --on-primary: #ffffff;
-  --periwinkle: #aebbff;
-  --shared: #d6f68c;
-  --social: #ffc2ad;
-  --travel: #c6e5f8;
-  --on-pastel: #252a62;
-  --unknown: #e9ecf5;
-  --radius: 18px;
-  --radius-sm: 12px;
+  --canvas: #FFF7F3;
+  --surface: #FFFFFF;
+  --ink: #2E1649;
+  --text: #2B2238;
+  --muted: #6D6380;
+  --border: #EFE6EA;
+  --primary: #3F2766;
+  --on-primary: #FFFFFF;
+  --violet: #7C5CEB;
+  --on-violet: #FFFFFF;
+  --periwinkle: #C9A7F2;   /* lilac */
+  --shared: #E6F29A;       /* lime: confirmed shared time */
+  --social: #FF9F7F;       /* coral */
+  --travel: #ADE4FB;       /* sky */
+  --cream: #FDEDC5;
+  --lilac-soft: #F1E8FC;
+  --lime-soft: #F2F8C9;
+  --coral-soft: #FFE6DC;
+  --sky-soft: #E1F3FC;
+  --on-pastel: #2E1649;
+  --unknown: #F1EAF0;
+  --brand-gradient: linear-gradient(100deg, #A98BF7 0%, #E59BE0 50%, #FFB38C 100%);
+  --shadow: 0 1px 2px rgba(46, 22, 73, .04), 0 8px 24px -12px rgba(46, 22, 73, .18);
+  --radius: 20px;
+  --radius-sm: 14px;
   --space: 8px;
   --nav-h: 64px;
-  --font-display: var(--font-manrope), Manrope, system-ui, sans-serif;
+  --font-display: var(--font-jakarta), "Satoshi", system-ui, sans-serif;
   --font-ui: var(--font-inter), Inter, system-ui, sans-serif;
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --canvas: #15182a;
-    --surface: #22263e;
-    --ink: #f7f8fc;
-    --text: #f7f8fc;
-    --muted: #c1c7dd;
-    --border: #424960;
-    --primary: #aebbff;
-    --on-primary: #252a62;
-    --unknown: #33384f;
+    --canvas: #1A1225;
+    --surface: #261B36;
+    --ink: #FBF7FF;
+    --text: #F3EEF9;
+    --muted: #C2B6D6;
+    --border: #3D2F52;
+    --primary: #C9A7F2;
+    --on-primary: #2E1649;
+    --violet: #A98BF7;
+    --on-violet: #1A1225;
+    --lilac-soft: #352752;
+    --lime-soft: #3A4224;
+    --coral-soft: #4A2D2A;
+    --sky-soft: #213A4A;
+    --unknown: #33274A;
+    --shadow: none;
     color-scheme: dark;
   }
 }
 :root[data-theme="dark"] {
-  --canvas: #15182a;
-  --surface: #22263e;
-  --ink: #f7f8fc;
-  --text: #f7f8fc;
-  --muted: #c1c7dd;
-  --border: #424960;
-  --primary: #aebbff;
-  --on-primary: #252a62;
-  --unknown: #33384f;
+  --canvas: #1A1225;
+  --surface: #261B36;
+  --ink: #FBF7FF;
+  --text: #F3EEF9;
+  --muted: #C2B6D6;
+  --border: #3D2F52;
+  --primary: #C9A7F2;
+  --on-primary: #2E1649;
+  --violet: #A98BF7;
+  --on-violet: #1A1225;
+  --lilac-soft: #352752;
+  --lime-soft: #3A4224;
+  --coral-soft: #4A2D2A;
+  --sky-soft: #213A4A;
+  --unknown: #33274A;
+  --shadow: none;
   color-scheme: dark;
 }
 
@@ -96,9 +120,9 @@ p { margin: 0; }
   min-height: 48px; border-radius: 14px; text-decoration: none; font-size: 12px; font-weight: 600; color: var(--muted);
 }
 .nav a svg { width: 22px; height: 22px; }
-.nav a[aria-current="page"] { background: var(--periwinkle); color: var(--on-pastel); }
-.nav a.add { width: 52px; height: 52px; min-height: 52px; margin: 0 auto; border-radius: 50%; background: var(--primary); color: var(--on-primary); }
-.nav a.add[aria-current="page"] { outline: 3px solid var(--periwinkle); }
+.nav a[aria-current="page"] { background: var(--primary); color: var(--on-primary); }
+.nav a.add { width: 52px; height: 52px; min-height: 52px; margin: 0 auto; border-radius: 50%; background: var(--violet); color: var(--on-violet); box-shadow: 0 8px 20px -8px rgba(124, 92, 235, .7); }
+.nav a.add[aria-current="page"] { outline: 3px solid var(--periwinkle); background: var(--violet); color: var(--on-violet); }
 .nav .brand { display: none; }
 
 @media (min-width: 900px) {
@@ -107,8 +131,8 @@ p { margin: 0; }
     position: sticky; top: 0; height: 100dvh; inset: auto; border-top: 0; border-right: 1px solid var(--border);
     padding: 24px 16px; background: var(--surface); backdrop-filter: none;
   }
-  .nav .brand { display: flex; align-items: center; gap: 10px; margin: 0 8px 24px; text-decoration: none; font-family: var(--font-display); font-weight: 800; font-size: 22px; color: var(--ink); letter-spacing: -0.04em; }
-  .nav .brand img { width: 32px; height: 32px; }
+  .nav .brand { display: flex; align-items: center; gap: 10px; margin: 0 8px 24px; text-decoration: none; font-family: var(--font-display); font-weight: 800; font-size: 22px; color: var(--ink); letter-spacing: -0.03em; }
+  .nav .brand img { width: 36px; height: 30px; }
   .nav ul { grid-template-columns: 1fr; gap: 4px; }
   .nav a { flex-direction: row; justify-content: flex-start; gap: 12px; padding: 0 14px; font-size: 15px; }
   .nav li.add-item { order: -1; margin-bottom: 12px; }
@@ -121,8 +145,14 @@ p { margin: 0; }
 /* ---------- components ---------- */
 .card {
   background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
-  padding: 16px;
+  padding: 16px; box-shadow: var(--shadow);
 }
+.soft-lilac { background: var(--lilac-soft); border-color: transparent; }
+.soft-lime { background: var(--lime-soft); border-color: transparent; }
+.soft-coral { background: var(--coral-soft); border-color: transparent; }
+.soft-sky { background: var(--sky-soft); border-color: transparent; }
+.btn.violet { background: var(--violet); color: var(--on-violet); }
+.brand-text { background: var(--brand-gradient); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .stack { display: flex; flex-direction: column; gap: 10px; }
 .section { display: flex; flex-direction: column; gap: 10px; }
 .section > header { display: flex; align-items: baseline; justify-content: space-between; }
@@ -151,7 +181,7 @@ p { margin: 0; }
   display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 14px; border-radius: 999px;
   background: var(--surface); border: 1px solid var(--border); font-size: 14px; font-weight: 700; color: var(--ink); text-decoration: none;
 }
-.chip[aria-current="true"], .chip[aria-pressed="true"] { background: var(--periwinkle); border-color: transparent; color: var(--on-pastel); }
+.chip[aria-current="true"], .chip[aria-pressed="true"] { background: var(--primary); border-color: transparent; color: var(--on-primary); }
 
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;
@@ -248,7 +278,7 @@ input[type="checkbox"] { width: 22px; height: 22px; min-height: 0; accent-color:
 .scroll-x::-webkit-scrollbar { display: none; }
 .scroll-x .chip { flex: none; }
 button.chip { cursor: pointer; font-family: inherit; }
-.chip[aria-selected="true"] { background: var(--periwinkle); border-color: transparent; color: var(--on-pastel); }
+.chip[aria-selected="true"] { background: var(--primary); border-color: transparent; color: var(--on-primary); }
 .badge.free { background: var(--periwinkle); color: var(--on-pastel); }
 .badge.busy { background: var(--social); color: var(--on-pastel); }
 .bg-mixed { background: linear-gradient(135deg, var(--periwinkle) 50%, var(--social) 50%); color: var(--on-pastel); }
@@ -319,3 +349,16 @@ button.chip { cursor: pointer; font-family: inherit; }
 /* generic avatar/dot outside list items */
 .dot { flex: none; width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; color: var(--on-pastel); font-weight: 800; }
 .week .cell.bg-unknown, .week .cell.bg-unknown { color: var(--text); }
+
+/* brand v2: large cards use soft pastel tints (board), small dots keep full colour */
+.hero.bg-shared { background: var(--lime-soft); }
+.hero.bg-peri { background: var(--lilac-soft); }
+.hero.bg-social { background: var(--coral-soft); }
+.hero.bg-travel { background: var(--sky-soft); }
+.hero { box-shadow: var(--shadow); }
+.window.bg-shared { background: var(--lime-soft); }
+.window.bg-shared .btn { background: var(--primary); color: var(--on-primary); }
+.card.item.bg-shared { background: var(--lime-soft); }
+h1 { letter-spacing: -0.03em; }
+.poll-opt.bg-shared { background: var(--lime-soft); border-color: transparent; }
+.poll-opt.bg-shared .poll-vote[aria-pressed="true"] { background: transparent; }

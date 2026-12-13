@@ -13,7 +13,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
 
   // Landing
   await p.goto(B + '/', { waitUntil: 'networkidle' });
-  ok(await vis('text=Make time for'), 'landing hero renders');
+  ok(await vis('h1:has-text("Find time. Make plans.")'), 'landing hero renders');
   await p.screenshot({ path: `${out}/landing-mobile.png`, fullPage: true });
   const before = await p.textContent('.lp-demo-msg');
   await p.click('.lp-demo-row:nth-child(3) .lp-cell >> nth=4'); // Jamie Fri unknown -> free

@@ -1,6 +1,6 @@
 # WeCanWhen — agent operating guide (Claude, ChatGPT and any coding agent)
 
-**Make time for your people.** Private shared planner for couples, households and friends. PWA-first.
+**Find time. Make plans. Do life together.** Private shared-life planner for couples, households, friends, families and trips. PWA-first. Brand v2: `docs/brand/BRAND-V2.md`.
 
 ## Read first, in this order
 1. `RELEASE-STATUS.md`: what is actually built, tested, mocked and blocked.
