@@ -106,7 +106,12 @@ describe("database migration guard", () => {
     expect(checkSql("x.sql", "truncate public.spaces;").join()).toMatch(/destructive/);
   });
   it("blocks secrets", () => {
-    expect(checkSql("x.sql", "-- service_role key here").join()).toMatch(/secret/);
+    expect(checkSql("x.sql", "-- key sb_secret_abcdefghijklmnop").join()).toMatch(/secret/);
+    expect(checkSql("x.sql", "-- eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoic2VydmljZV9yb2xlIn0.x").join()).toMatch(/secret/);
+    expect(checkSql("x.sql", "alter role x password = 'hunter2';").join()).toMatch(/secret/);
+  });
+  it("allows granting to the service_role role (a role name, not a key)", () => {
+    expect(checkSql("x.sql", "grant execute on function public.f() to service_role;").join()).not.toMatch(/secret/);
   });
   it("keeps released migrations append-only", () => {
     const base = new Map([["20270101000000_a.sql", "a"], ["20270102000000_b.sql", "b"]]);

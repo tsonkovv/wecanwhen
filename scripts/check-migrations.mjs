@@ -16,7 +16,9 @@
  *     naming a founder decision in operations/DECISIONS.md (CLAUDE.md: the
  *     founder approves destructive or data migrations). Prefer expand/contract.
  *  5. Every CREATE TABLE in the public schema enables row level security in the same file.
- *  6. No service_role keys, JWTs or passwords in migration files.
+ *  6. No API keys (legacy JWT keys such as service_role, or sb_secret_ keys), JWTs
+ *     or passwords in migration files. The role name service_role itself is fine:
+ *     migrations grant to it.
  */
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
@@ -32,7 +34,7 @@ const DESTRUCTIVE = [
   /\bdelete\s+from\b(?![^;]*\bwhere\b)[^;]*;/i,
   /\bupdate\s+\S+\s+set\b(?![^;]*\bwhere\b)[^;]*;/i,
 ];
-const SECRET = [/service_role/i, /eyJ[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{20,}/, /password\s*=\s*'[^']+'/i];
+const SECRET = [/sb_secret_[A-Za-z0-9_-]{10,}/, /eyJ[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{20,}/, /password\s*=\s*'[^']+'/i];
 
 const stripComments = (sql) => sql.replace(/--[^\n]*/g, "").replace(/\/\*[\s\S]*?\*\//g, "");
 
