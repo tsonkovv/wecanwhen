@@ -17,6 +17,8 @@ const secretLike = [
   /rk_(live|test)_[0-9a-zA-Z]{10,}/, // Stripe restricted key
   /whsec_[0-9a-zA-Z]{10,}/, // Stripe webhook secret
   /service_role/i, // Supabase service role mention
+  /sb_secret_[0-9A-Za-z_-]{10,}/, // Supabase secret API key
+  /c2VydmljZV9yb2xl/, // base64 "service_role" inside a legacy Supabase JWT
   /-----BEGIN [A-Z ]*PRIVATE KEY-----/,
   /ghp_[0-9A-Za-z]{30,}|github_pat_[0-9A-Za-z_]{30,}/,
 ];

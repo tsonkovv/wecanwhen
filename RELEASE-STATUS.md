@@ -9,6 +9,10 @@
 - The site did not load at first because Hostinger's CDN had no certificate yet for the new domain. The CDN was turned off (DNS now points straight at the server, which has a valid certificate). Turn it back on in hPanel later, once its certificate is issued.
 - 0.3.1 bumps the service-worker cache (v4) so phones that opened 0.2.0 pick up the new icons.
 
+## Backend (in progress, not released)
+- Supabase project `wecanwhen` (EU) has the core schema with row-level security; 26/26 isolation tests pass (`supabase/tests/rls_test.sql`). No real users yet.
+- Sign-in client: PR #10 (`src/lib/cloud/`). A full sign-in needs the founder's email-template change, and SMTP for non-team addresses: see `engineering/SUPABASE.md`.
+
 ## GitHub
 - Repository is **private** (WCW-D16). `main` pushed; **CI passed on GitHub** (run 49131291675).
 - **Release 0.2.0 published** to the `release` branch, tag `v0.2.0` (run 49131463280, started on the founder's instruction). The published tree holds only the built site, 98 files, 1.4 MB; the release guard passed on it.
@@ -38,6 +42,9 @@
 **Built and tested (locally and in CI):** billing migration on top of the live core schema; Edge Functions `billing-checkout`, `billing-portal`, `stripe-webhook` (Deno type-checked); 21 lifecycle tests against Postgres with real Stripe signature verification: payment, failed payment + 7-day grace + recovery, cancel at period end, expiry keeps all people and data, full/partial refund, unauthorized users and spaces, duplicate and out-of-order webhooks, bad signatures, live-mode refusal. Pro page and landing show approved EUR/CZK prices and renewal terms; Pro stays "not on sale" until `NEXT_PUBLIC_BILLING_ENABLED`.
 **Fake in tests:** the Stripe HTTP API (no Stripe account or network from the agent container).
 **Blocked / founder:** Stripe test account + key; applying the migration to Supabase; deploying functions; sign-in UI (WCW-018) for the purchase form; live billing, tax and legal review. See `engineering/BILLING.md`.
+## In review: WCW-013 account export and deletion (branch `feat/wcw-013-account-export-delete`, stacked on #11)
+**Built and tested (local Postgres 16 + CI Postgres 17, not the live project):** migration `20261213190000_account_privacy.sql` with `export_my_data`, `transfer_ownership` and `delete_my_account` (rule WCW-D33), plus fixes for two bugs in the applied schema: any account in a shared space could not be deleted, and spaces with expenses could not be deleted. 19 new SQL checks plus the 26 existing ones pass; the new tests fail without the migration.
+**Blocked on founder:** applying the migration to the live project; approving WCW-D33. **Next:** Export and Delete account buttons on /app/you (after #10 merges).
 
 ## Internal tooling (not part of the public site)
 - WCW-020: draft-only marketing, SEO, support and product agents added in `.claude/agents/`. Not yet tried in a session.

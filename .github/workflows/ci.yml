@@ -29,7 +29,7 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - name: Start local Postgres with all migrations (billing tests need it)
-        run: scripts/test-db.sh start | sed 's/^export //' >> "$GITHUB_ENV"
+        run: scripts/pg-local.sh start | sed 's/^export //' >> "$GITHUB_ENV"
       - name: Unit + billing tests
         run: npm test
         env:
@@ -44,3 +44,24 @@ jobs:
         run: npm run build:release
       - name: Typecheck (after build generates route types)
         run: npm run typecheck
+
+  database:
+    # Migrations + RLS/account SQL tests on a throwaway Postgres (fictional data).
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      PGHOST: localhost
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+    steps:
+      - uses: actions/checkout@v4
+      - run: scripts/test-db.sh

@@ -1,27 +1,19 @@
 #!/usr/bin/env bash
-# Starts a throwaway local Postgres, applies supabase/tests/supabase-stubs.sql
-# and every migration in supabase/migrations, and prints a connection URL.
-# Usage: eval "$(scripts/test-db.sh start)"; npm run test:db; scripts/test-db.sh stop
+# Runs all migrations and SQL tests on a throwaway local Postgres database.
+# Usage: PGHOST=… PGPORT=… PGUSER=postgres scripts/test-db.sh
 set -euo pipefail
-ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-DIR="${WCW_TEST_PGDATA:-${TMPDIR:-/tmp}/wcw-test-pg}"
-PORT="${WCW_TEST_PGPORT:-54329}"
-BIN="$(ls -d /usr/lib/postgresql/*/bin 2>/dev/null | sort -V | tail -1)"
-[ -n "$BIN" ] || BIN="$(dirname "$(command -v initdb)")"
-case "${1:-start}" in
-  start)
-    "$0" stop 2>/dev/null || true
-    rm -rf "$DIR"; mkdir -p "$DIR"
-    if [ "$(id -u)" = 0 ]; then RUN=(runuser -u postgres --); chown -R postgres "$DIR"; else RUN=(); fi
-    "${RUN[@]}" "$BIN/initdb" -D "$DIR/data" -U postgres -A trust >/dev/null
-    "${RUN[@]}" "$BIN/pg_ctl" -D "$DIR/data" -o "-p $PORT -k $DIR -c listen_addresses=127.0.0.1" -l "$DIR/log" -w start >/dev/null
-    URL="postgresql://postgres@127.0.0.1:$PORT/postgres"
-    psql -q -v ON_ERROR_STOP=1 "$URL" -f "$ROOT/supabase/tests/supabase-stubs.sql" >/dev/null
-    for f in "$ROOT"/supabase/migrations/*.sql; do psql -q -v ON_ERROR_STOP=1 "$URL" -f "$f" >/dev/null; done
-    echo "export WCW_TEST_DATABASE_URL=$URL"
-    ;;
-  stop)
-    if [ "$(id -u)" = 0 ]; then RUN=(runuser -u postgres --); else RUN=(); fi
-    "${RUN[@]}" "$BIN/pg_ctl" -D "$DIR/data" -m fast stop >/dev/null || true
-    ;;
-esac
+cd "$(dirname "$0")/.."
+DB=wcw_test_$$
+psql -q -v ON_ERROR_STOP=1 -d postgres -c "create database $DB" >/dev/null
+trap 'psql -q -d postgres -c "drop database if exists $DB" >/dev/null' EXIT
+run() { psql -q -X -v ON_ERROR_STOP=1 -d "$DB" -f "$1" 2>&1; }
+run supabase/tests/local/supabase_shim.sql >/dev/null
+for m in supabase/migrations/*.sql; do run "$m" >/dev/null || { echo "✗ migration failed: $m"; run "$m" | tail -5; exit 1; }; done
+echo "✓ migrations applied: $(ls supabase/migrations/*.sql | wc -l)"
+status=0
+for t in supabase/tests/*.sql; do
+  out=$(psql -q -X -d "$DB" -f "$t" 2>&1 || true)
+  if grep -q "ALL PASSED" <<<"$out"; then echo "✓ $(basename "$t"): $(grep -o 'ALL PASSED[^"]*' <<<"$out" | head -1 | cut -c1-80)"
+  else echo "✗ $(basename "$t")"; grep -E "ERROR|FAILED" <<<"$out" | head -5; status=1; fi
+done
+exit $status

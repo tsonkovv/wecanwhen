@@ -12,7 +12,7 @@
     "e2e": "node e2e/flow.cjs",
     "build:release": "next build && node scripts/check-release.mjs out",
     "check:release": "node scripts/check-release.mjs out",
-    "test:db": "bash -c 'eval \"$(scripts/test-db.sh start)\" && WCW_REQUIRE_DB_TESTS=1 vitest run supabase/tests; s=$?; scripts/test-db.sh stop; exit $s'",
+    "test:db": "bash -c 'eval \"$(scripts/pg-local.sh start)\" && WCW_REQUIRE_DB_TESTS=1 vitest run supabase/tests; s=$?; scripts/pg-local.sh stop; exit $s'",
     "stripe:setup-test": "node scripts/stripe-setup-test.mjs"
   },
   "dependencies": {

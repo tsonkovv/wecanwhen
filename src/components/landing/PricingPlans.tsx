@@ -4,7 +4,7 @@ import { OpenAppLink } from "./OpenAppLink";
 import { billingEnv } from "@/lib/billing";
 
 /**
- * Approved Pro prices (WCW-D24): €4.99 / 99 Kč monthly, €39.99 / 799 Kč yearly,
+ * Approved Pro prices (WCW-D34): €4.99 / 99 Kč monthly, €39.99 / 799 Kč yearly,
  * per shared space the sponsor chooses (WCW-D22). Only the 25-person space is
  * built; other Pro items are labelled as planned. "Coming later" until billing
  * is switched on (NEXT_PUBLIC_BILLING_ENABLED).

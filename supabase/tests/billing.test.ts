@@ -1,6 +1,6 @@
 /**
  * Billing lifecycle tests (WCW-010) against a real Postgres with all migrations
- * applied (scripts/test-db.sh) and the real Stripe SDK for webhook signatures.
+ * applied (scripts/pg-local.sh) and the real Stripe SDK for webhook signatures.
  * Only the Stripe HTTP API is faked (in memory). Runs the same request handlers
  * the Edge Functions serve.
  */
@@ -26,7 +26,7 @@ import {
 } from "../functions/_shared/billing";
 
 const DB = process.env.WCW_TEST_DATABASE_URL;
-if (process.env.WCW_REQUIRE_DB_TESTS && !DB) throw new Error("WCW_TEST_DATABASE_URL is required (scripts/test-db.sh start)");
+if (process.env.WCW_REQUIRE_DB_TESTS && !DB) throw new Error("WCW_TEST_DATABASE_URL is required (scripts/pg-local.sh start)");
 const WHSEC = "whsec_test_local_only_not_a_real_secret";
 const config: BillingConfig = { appOrigin: "https://wecanwhen.test", liveMode: false };
 const sdk = new Stripe("sk_test_dummy_for_signature_helpers_only");
