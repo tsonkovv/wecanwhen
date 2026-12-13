@@ -7,7 +7,7 @@ Status: ✅ done · 🟡 partial · ⬜ not started · ⛔ blocked · 🔒 needs
 | WCW-002 | P0 | Reproducible build and CI | `npm ci`, lint, tests, static build and release guard in GitHub Actions on every PR | ✅ CI green on GitHub | Claude | — |
 | WCW-003 | P0 | Non-destructive migration dry run | Counts reconciled, rollback | ⛔ | Claude | 001 |
 | WCW-004 | P0 | Auth, spaces, memberships, RLS, invites, caps | Supabase schema v1 with RLS on every tenant table; negative cross-space tests; invite claim in one transaction | ⬜ Supabase project ready (EU) | Claude | 015-D |
-| WCW-005 | P1 | Brand, bilingual UI, themes | Canonical mark and tokens ✅, light/dark/system ✅, **Czech UI** ⬜ | 🟡 | ChatGPT or Claude | — |
+| WCW-005 | P1 | Brand, bilingual UI, themes | Brand v2 (mark, icons, palette, fonts, landing redesign) ✅, light/dark/system ✅, founder photos ⬜, Satoshi font files ⬜, **Czech UI** ⬜ | 🟡 | Claude | Photos, fonts |
 | WCW-006 | P1 | Preserve legacy household modules | Feature parity list from WCW-001 | ⛔ | Claude | 001 |
 | WCW-007 | P1 | Find time → plan / poll | Opt-in free/busy, unknown ≠ free, overnight, min duration, plan or poll from windows | ✅ local · ⬜ server-side and DST fixtures | Claude | 004 |
 | WCW-008 | P1 | Expense ledger | Integer minor units, exact splits, balances, recorded settlements | ✅ local · ⬜ authorization | Claude | 004 |

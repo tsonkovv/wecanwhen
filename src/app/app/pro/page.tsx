@@ -11,7 +11,7 @@ export default function ProPage() {
   return (
     <>
       <header className="page-head center">
-        <img src="/icons/icon.svg" alt="" width={56} height={56} style={{ margin: "0 auto" }} />
+        <img src="/brand/icon.svg" alt="" width={56} height={56} style={{ margin: "0 auto" }} />
         <h1>WeCanWhen Pro</h1>
         <p className="caption">More time. Less planning.</p>
       </header>

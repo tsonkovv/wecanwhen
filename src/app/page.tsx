@@ -4,18 +4,41 @@ import { BRAND } from "@/lib/brand";
 import { OpenAppLink } from "@/components/landing/OpenAppLink";
 import { OverlapDemo } from "@/components/landing/OverlapDemo";
 import { PhoneMock } from "@/components/landing/PhoneMock";
+import { PricingPlans } from "@/components/landing/PricingPlans";
 import { StandaloneRedirect } from "@/components/landing/StandaloneRedirect";
 import "./landing.css";
 
 export const metadata: Metadata = {
-  title: `${BRAND.name} · Make time for your people`,
-  description: "Find the hours you’re all actually free, across shifts, kids and friends, and turn them into plans. Private, free, no app store needed.",
+  title: `${BRAND.name} · ${BRAND.tagline}`,
+  description: "A shared-life planner for couples, households, friends, families and trips. Find the time you’re all actually free and turn it into plans. Free, private, no app store needed.",
   openGraph: {
-    title: `${BRAND.name} · Make time for your people`,
-    description: "Finally out of the group chat. Find shared free time and make plans with the people who matter.",
-    images: [{ url: "/icons/icon-512.png", width: 512, height: 512 }],
+    title: `${BRAND.name} · ${BRAND.tagline}`,
+    description: "Finally out of the group chat. Share schedules, plan together, split costs.",
+    images: [{ url: "/brand/icon-1024.png", width: 1024, height: 1024 }],
   },
 };
+
+/*
+ * Photos: drop your own images into public/images/ with these names and they
+ * appear automatically; until then a brand gradient is shown.
+ *   hero.jpg, couples.jpg, households.jpg, friends.jpg, travel.jpg
+ * Use photos you have rights to; avoid identifiable private people.
+ */
+
+const heroFeatures = [
+  { icon: "📅", tone: "soft-lilac", label: "Share schedules" },
+  { icon: "✓", tone: "soft-lime", label: "Plan together" },
+  { icon: "👥", tone: "soft-coral", label: "Coordinate with anyone" },
+  { icon: "💶", tone: "soft-sky", label: "Track expenses" },
+  { icon: "✈️", tone: "soft-sky", label: "Organize trips", soon: true },
+  { icon: "🍝", tone: "soft-lime", label: "Plan meals", soon: true },
+];
+
+const why = [
+  { icon: "⚡", title: "Transparency", body: "See everyone’s time, plans and responsibilities, without anyone sharing more than free or busy.", tone: "lp-why-lilac" },
+  { icon: "♥", title: "Connection", body: "Turn “we should catch up sometime” into real moments together.", tone: "lp-why-coral" },
+  { icon: "✦", title: "Flexibility", body: "Works for couples, households, friends, families and any group you make.", tone: "lp-why-lime" },
+];
 
 const features = [
   { emoji: "✓", tone: "bg-shared", title: "Find time", body: "Everyone shares only “free” or “busy”. We show the hours you overlap, including night shifts and rotas." },
@@ -26,12 +49,26 @@ const features = [
   { emoji: "🔒", tone: "bg-shared", title: "Private by design", body: "No feed, no ads, no contact scraping. Each space is its own private room." },
 ];
 
+const people = [
+  { img: "couples", icon: "♡", title: "Couples", body: "Sync your lives and make time for each other, even on opposite shifts." },
+  { img: "households", icon: "⌂", title: "Households", body: "Share tasks, groceries and home plans without the nagging." },
+  { img: "friends", icon: "👥", title: "Friends", body: "Plan hangouts and events, vote on dates and split costs easily." },
+  { img: "travel", icon: "✈", title: "Travel groups", body: "Find the dates that work and share the costs. Itineraries are coming soon." },
+];
+
+const roadmap = [
+  { title: "Now", body: "Spaces, Find time, shared calendar, polls, shopping, tasks, notes and cost splitting, on your device.", done: true },
+  { title: "Next", body: "Accounts and sync between phones, invite links, Czech language, guest voting without an app." },
+  { title: "Then", body: "Pro: advanced shift patterns, meal planning and pantry, trip itineraries, detailed reports." },
+  { title: "Later", body: "Calendar integrations, reminders and widgets. Native iOS and Android apps if you want them." },
+];
+
 const faqs = [
   { q: "Is it really free?", a: "Yes. Everything in the app today is free: shared spaces, Find time, polls, shopping, tasks and cost splitting. A Pro upgrade for power features may come later. It will be priced per space, never per person, and the basics will stay free." },
   { q: "Do I need to download it from an app store?", a: "No. WeCanWhen runs in your browser. Add it to your home screen in two taps and it opens full screen, like any other app, even offline." },
   { q: "Where is my data stored?", a: "In this early version, everything stays on your device. Nothing is uploaded and there’s no account. You can export a backup any time. Syncing between people’s phones is next on our list." },
   { q: "What do other people see about my schedule?", a: "Only “free” or “busy” for the times you choose to share. Never what you’re doing. And if you haven’t shared a time, it shows as unknown. It is never treated as free." },
-  { q: "Who is it for?", a: "Couples with mismatched shifts, busy households, and friend groups tired of “we should catch up sometime”." },
+  { q: "Who is it for?", a: "Couples with mismatched shifts, busy households, families, and friend groups tired of “we should catch up sometime”." },
 ];
 
 export default function Landing() {
@@ -40,12 +77,13 @@ export default function Landing() {
       <StandaloneRedirect />
       <header className="lp-top">
         <Link href="/" className="lp-logo" aria-label={`${BRAND.name} home`}>
-          <img src="/icons/icon.svg" alt="" width={36} height={36} />
+          <img src="/brand/mark.svg" alt="" width={44} height={37} />
           <span>{BRAND.wordmark}</span>
         </Link>
         <nav className="lp-top-nav" aria-label="Page">
+          <a href="#why">Why</a>
           <a href="#how">How it works</a>
-          <a href="#features">Features</a>
+          <a href="#pricing">Pricing</a>
           <a href="#faq">FAQ</a>
         </nav>
         <Link href="/app" className="lp-btn lp-btn-sm">Open app</Link>
@@ -56,30 +94,40 @@ export default function Landing() {
           <div className="lp-hero-copy">
             <p className="lp-pill"><span className="lp-dot" /> Finally out of the group chat</p>
             <h1>
-              Make time for <span className="lp-hl">your people.</span>
+              Find time. Make plans. <span className="lp-hl">Do life together.</span>
             </h1>
             <p className="lp-lead">
-              WeCanWhen finds the hours you’re <em>all</em> actually free, across night shifts, school runs and busy friends, then turns them into real plans.
+              A shared-life planning app for couples, households, friends, families and trips. WeCanWhen finds the hours you’re <em>all</em> actually free, then turns them into real plans.
             </p>
             <div className="lp-cta-row">
               <OpenAppLink className="lp-btn lp-btn-lg" />
               <a href="#try" className="lp-btn lp-btn-ghost lp-btn-lg">Try the demo</a>
             </div>
-            <ul className="lp-trust">
-              <li>No sign-up</li>
-              <li>No ads, ever</li>
-              <li>Works offline</li>
-              <li>No app store needed</li>
+            <ul className="lp-feat-list">
+              {heroFeatures.map((f) => (
+                <li key={f.label}>
+                  <span className={`lp-feat-icon ${f.tone}`} aria-hidden>{f.icon}</span>
+                  {f.label}
+                  {f.soon && <span className="lp-soon-sm">Soon</span>}
+                </li>
+              ))}
             </ul>
           </div>
           <div className="lp-hero-art">
-            <div className="lp-blob lp-blob-1" />
-            <div className="lp-blob lp-blob-2" />
+            <div className="lp-photo lp-photo-hero" style={{ backgroundImage: "url(/images/hero.jpg), var(--brand-gradient)" }} />
             <PhoneMock />
             <div className="lp-float lp-float-1"><b>Sat 19:00</b> confirmed 🎉</div>
-            <div className="lp-float lp-float-2">Jamie: night shift → free from 14:00</div>
+            <div className="lp-float lp-float-2">Alex: night shift → free from 14:00</div>
           </div>
         </section>
+
+        <ul className="lp-trust" aria-label="Promises">
+          <li>No sign-up</li>
+          <li>No ads, ever</li>
+          <li>Works offline</li>
+          <li>No app store needed</li>
+          <li>Free forever plan</li>
+        </ul>
 
         <section className="lp-strip" aria-label="Moments">
           <div className="lp-strip-track">
@@ -91,6 +139,23 @@ export default function Landing() {
                 <span>Home, friends, weekends. One place.</span><i>✦</i>
               </div>
             ))}
+          </div>
+        </section>
+
+        <section id="why" className="lp-section">
+          <div className="lp-why">
+            <h2>Why WeCanWhen?</h2>
+            <div className="lp-why-grid">
+              {why.map((w) => (
+                <article key={w.title}>
+                  <span className={`lp-why-icon ${w.tone}`} aria-hidden>{w.icon}</span>
+                  <div>
+                    <h3>{w.title}</h3>
+                    <p>{w.body}</p>
+                  </div>
+                </article>
+              ))}
+            </div>
           </div>
         </section>
 
@@ -127,6 +192,24 @@ export default function Landing() {
           </ol>
         </section>
 
+        <section className="lp-section">
+          <div className="lp-section-head">
+            <p className="lp-kicker">For different people</p>
+            <h2>One app for every “us”</h2>
+          </div>
+          <div className="lp-people">
+            {people.map((p) => (
+              <article key={p.title} className="lp-person">
+                <div className="lp-photo" style={{ backgroundImage: `url(/images/${p.img}.jpg), var(--brand-gradient)` }} role="presentation" />
+                <div>
+                  <h3><span aria-hidden>{p.icon}</span> {p.title}</h3>
+                  <p>{p.body}</p>
+                </div>
+              </article>
+            ))}
+          </div>
+        </section>
+
         <section id="features" className="lp-section">
           <div className="lp-section-head">
             <p className="lp-kicker">Everything in one calm place</p>
@@ -143,21 +226,6 @@ export default function Landing() {
           </div>
         </section>
 
-        <section className="lp-section lp-for">
-          <article className="lp-for-card bg-shared">
-            <h3>Couples on different shifts</h3>
-            <p>Nurse nights against office days? See the overlap at a glance, and stop missing each other.</p>
-          </article>
-          <article className="lp-for-card bg-peri">
-            <h3>Households</h3>
-            <p>One shopping list, chores that don’t fall through the cracks, and notes for the Wi-Fi password.</p>
-          </article>
-          <article className="lp-for-card bg-social">
-            <h3>Friend groups</h3>
-            <p>Poll the date, lock it in, split the bill. No more 140-message threads.</p>
-          </article>
-        </section>
-
         <section className="lp-section lp-privacy">
           <div>
             <p className="lp-kicker lp-kicker-light">Private by default</p>
@@ -172,36 +240,30 @@ export default function Landing() {
           </ul>
         </section>
 
-        <section className="lp-section">
+        <section id="pricing" className="lp-section">
           <div className="lp-section-head">
-            <p className="lp-kicker">Simple pricing</p>
+            <p className="lp-kicker">Pricing</p>
             <h2>Free for the things that matter</h2>
           </div>
-          <div className="lp-pricing">
-            <article className="lp-plan lp-plan-main">
-              <h3>Free</h3>
-              <p className="lp-price">€0</p>
-              <ul>
-                <li>Your personal space and 2 shared spaces</li>
-                <li>Up to 8 people per space</li>
-                <li>Find time, polls and calendar</li>
-                <li>Shopping, tasks and notes</li>
-                <li>Cost splitting and settle-up</li>
-              </ul>
-              <OpenAppLink className="lp-btn" fresh="Start free" />
-            </article>
-            <article className="lp-plan">
-              <h3>Pro <span className="lp-soon">Coming later</span></h3>
-              <p className="lp-price">€4.99<small>/month per space</small></p>
-              <ul>
-                <li>Pay for one space, and everyone in it benefits</li>
-                <li>Advanced shift patterns</li>
-                <li>Meal plans and pantry</li>
-                <li>Up to 25 people</li>
-              </ul>
-              <p className="lp-muted">Not on sale yet. Planned pricing, subject to change.</p>
-            </article>
+          <PricingPlans />
+        </section>
+
+        <section className="lp-section">
+          <div className="lp-section-head">
+            <p className="lp-kicker">What’s coming</p>
+            <h2>Built in the open, step by step</h2>
           </div>
+          <ol className="lp-roadmap">
+            {roadmap.map((r) => (
+              <li key={r.title} className={r.done ? "is-done" : undefined}>
+                <span className="lp-road-dot" aria-hidden>{r.done ? "✓" : ""}</span>
+                <div>
+                  <h3>{r.title}</h3>
+                  <p>{r.body}</p>
+                </div>
+              </li>
+            ))}
+          </ol>
         </section>
 
         <section className="lp-section lp-install">
@@ -233,15 +295,15 @@ export default function Landing() {
         </section>
 
         <section className="lp-final">
-          <img src="/icons/icon.svg" alt="" width={64} height={64} />
+          <img src="/brand/icon.svg" alt="" width={72} height={72} />
           <h2>Who are you making time for this week?</h2>
           <OpenAppLink className="lp-btn lp-btn-lg lp-btn-light" />
         </section>
       </main>
 
       <footer className="lp-foot">
-        <span>{BRAND.wordmark}</span>
-        <span>Make time for your people.</span>
+        <span className="lp-foot-brand"><img src="/brand/mark.svg" alt="" width={28} height={23} /> {BRAND.wordmark}</span>
+        <span>{BRAND.tagline}</span>
         <span className="lp-muted">Early preview · © {BRAND.name}</span>
       </footer>
     </div>

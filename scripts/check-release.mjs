@@ -10,7 +10,7 @@ import { join, relative, extname } from "node:path";
 
 const dir = process.argv[2] ?? "out";
 const required = ["index.html", "app.html", "404.html", "offline.html", "manifest.webmanifest", "sw.js", ".htaccess", "icons/icon-192.png", "icons/icon-512.png", "icons/icon-maskable-512.png", "icons/apple-touch-icon.png"];
-const allowedExt = new Set([".html", ".txt", ".js", ".css", ".png", ".svg", ".ico", ".webmanifest", ".woff2", ".woff", ".json", ""]);
+const allowedExt = new Set([".html", ".txt", ".js", ".css", ".png", ".jpg", ".jpeg", ".webp", ".avif", ".svg", ".ico", ".webmanifest", ".woff2", ".woff", ".json", ""]);
 const forbiddenName = /(^|\/)(docs|operations|product|engineering|history|scripts|src|e2e|\.github|\.claude|node_modules)(\/|$)|\.(md|mdx|ts|tsx|map|env|pem|key|lock|ya?ml|zip)$|(^|\/)\.env|(^|\/)(CLAUDE|AGENTS|README|RELEASE-STATUS)\b/i;
 const secretLike = [
   /sk_(live|test)_[0-9a-zA-Z]{10,}/, // Stripe secret key

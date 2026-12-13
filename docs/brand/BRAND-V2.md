@@ -1,0 +1,36 @@
+# WeCanWhen brand v2 (2026-12-13, founder design board)
+Source board: `design-board-v2.webp`. Decision WCW-D21. It supersedes the overlapping-tile mark and indigo palette in `docs/founder-kit/BRAND-GUIDE.md`. Layout, accessibility and voice rules in that guide still apply. Trademark and logo clearance are still pending.
+
+## Mark and icons (`public/brand/`)
+- `mark.svg`: a lowercase "w" drawn as one rounded stroke with the brand gradient, and two dots above it (two people). Use on light backgrounds.
+- `icon.svg` / `icon-1024.png`: the app icon, mark on deep plum `#3F2766`. `icon-maskable.svg` is full bleed with a safe zone, for Android and iOS.
+- Variants: `icon-white.svg` (lilac mark), `icon-coral.svg` (white mark), `icon-lime.svg` (plum mark).
+- `logo-lockup.svg`: mark + "WeCanWhen" wordmark.
+- PNGs in `public/icons/` are rendered from these SVGs. Re-render after any change to the mark.
+- Clear space: at least the dot diameter on all sides. Below 24 px use the icon, not the lockup.
+
+## Colour
+| Role | Light | Dark |
+|---|---|---|
+| Canvas | #FFF7F3 | #1A1225 |
+| Surface | #FFFFFF | #261B36 |
+| Ink / headings | #2E1649 | #FBF7FF |
+| Primary button | #3F2766 (plum) | #C9A7F2 |
+| Action (vote, add) | #7C5CEB (violet) | #A98BF7 |
+| Lilac | #C9A7F2 (soft #F1E8FC) | |
+| Coral | #FF9F7F (soft #FFE6DC) | |
+| Cream | #FDEDC5 | |
+| Lime: confirmed shared time | #E6F29A (soft #F2F8C9) | |
+| Sky: travel | #ADE4FB (soft #E1F3FC) | |
+| Gradient | #A98BF7 → #E59BE0 → #FFB38C | |
+Status is never shown by colour alone; always add a label or icon.
+
+## Type
+- Headings: Satoshi per the board. Until the Satoshi font files are added, the site uses **Plus Jakarta Sans** (OFL), which is close in shape.
+- UI text: Inter.
+
+## Voice
+Tagline: "Find time. Make plans. Do life together." Campaign line: "Finally out of the group chat."
+
+## Photos
+Put licensed photos in `public/images/`: `hero.jpg`, `couples.jpg`, `households.jpg`, `friends.jpg`, `travel.jpg`. Landscape, at least 1600 px wide for the hero and 600 px for the cards, under 400 KB each. Until a photo is added, the brand gradient shows. No identifiable private people without consent.
