@@ -1,14 +1,17 @@
 "use client";
 import { useState } from "react";
 import { OpenAppLink } from "./OpenAppLink";
+import { billingEnv } from "@/lib/billing";
 
 /**
- * EU price hypothesis from PRODUCT-CONTRACT.md (WCW-D08, not final).
- * Pro is not on sale: shown as "coming later". Pro applies to one shared space
- * the sponsor chooses (contract), so copy says "per space", not "unlimited spaces".
+ * Approved Pro prices (WCW-D24): €4.99 / 99 Kč monthly, €39.99 / 799 Kč yearly,
+ * per shared space the sponsor chooses (WCW-D22). Only the 25-person space is
+ * built; other Pro items are labelled as planned. "Coming later" until billing
+ * is switched on (NEXT_PUBLIC_BILLING_ENABLED).
  */
 export function PricingPlans() {
   const [annual, setAnnual] = useState(true);
+  const onSale = billingEnv().enabled;
   return (
     <>
       <div className="lp-toggle" role="group" aria-label="Billing period">
@@ -31,21 +34,18 @@ export function PricingPlans() {
           <OpenAppLink className="lp-btn" fresh="Start free" />
         </article>
         <article className="lp-plan lp-plan-pro">
-          <h3><span aria-hidden>👑</span> Pro <span className="lp-soon">Coming later</span></h3>
+          <h3><span aria-hidden>👑</span> Pro {!onSale && <span className="lp-soon">Coming later</span>}</h3>
           <p className="lp-price">
             {annual ? "€39.99" : "€4.99"}
             <small>{annual ? "/ year" : "/ month"}</small>
           </p>
-          <p className="lp-muted lp-price-note">{annual ? "≈ €3.33 / month · 7-day trial if eligible" : "or €39.99 / year"} · per shared space</p>
+          <p className="lp-muted lp-price-note">{annual ? "799 Kč / year · ≈ €3.33 / month" : "99 Kč / month · or €39.99 / year"} · per shared space</p>
           <ul>
             <li>Up to 25 people in the space</li>
-            <li>Advanced shift patterns & availability</li>
-            <li>Meal planning & recipes</li>
-            <li>Detailed expense reports</li>
-            <li>Trip planning & packing lists</li>
             <li>Everyone in the space benefits</li>
           </ul>
-          <p className="lp-muted">Not on sale yet. Planned pricing, may change.</p>
+          <p className="lp-muted">Planned for Pro: advanced shift patterns, meal planning, detailed expense reports, trip planning.</p>
+          <p className="lp-muted">{onSale ? "Renews automatically until you cancel. Cancel any time; Pro stays on until the period ends." : "Not on sale yet."}</p>
         </article>
       </div>
     </>

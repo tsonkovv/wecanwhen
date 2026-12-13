@@ -12,7 +12,7 @@ Status: ✅ done · 🟡 partial · ⬜ not started · ⛔ blocked · 🔒 needs
 | WCW-007 | P1 | Find time → plan / poll | Opt-in free/busy, unknown ≠ free, overnight, min duration, plan or poll from windows | ✅ local · ⬜ server-side and DST fixtures | Claude | 004 |
 | WCW-008 | P1 | Expense ledger | Integer minor units, exact splits, balances, recorded settlements | ✅ local · ⬜ authorization | Claude | 004 |
 | WCW-009 | P1 | Sync, offline queue, guest links | Per-account IndexedDB, idempotent mutation queue, scoped expiring guest RSVP/vote links | ⬜ | Claude | 004 |
-| WCW-010 | P2 | Stripe test mode | Edge Functions: checkout, signed webhooks, reconciliation, portal, lifecycle tests | 🔒 | Claude | 004, contract |
+| WCW-010 | P2 | Stripe test mode | Edge Functions: checkout, signed webhooks, reconciliation, portal, lifecycle tests | 🟡 built + tested locally (21 lifecycle tests on Postgres) · 🔒 Stripe test account, applying migration, deploying functions · ⬜ purchase UI needs sign-in (018) | Claude | 004, 018, founder |
 | WCW-011 | P1 | PWA install and offline | Manifest ✅, icons ✅, shell offline ✅ (emulated) · real iPhone/Android ⬜ | 🟡 | Founder (devices) + QA | First release |
 | WCW-012 | P1 | Web Push | Opt-in, generic payloads, revoke | ⬜ | — | 004 |
 | WCW-013 | P2 | Launch gates | Privacy, security, accessibility, backup/restore | ⬜ | All | — |

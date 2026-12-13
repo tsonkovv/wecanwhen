@@ -34,6 +34,11 @@
 
 **Not verified:** `.htaccess` behaviour on Hostinger, and real-device install, until the release is live.
 
+## Billing (WCW-010, branch `feat/wcw-010-stripe-billing`)
+**Built and tested (locally and in CI):** billing migration on top of the live core schema; Edge Functions `billing-checkout`, `billing-portal`, `stripe-webhook` (Deno type-checked); 21 lifecycle tests against Postgres with real Stripe signature verification: payment, failed payment + 7-day grace + recovery, cancel at period end, expiry keeps all people and data, full/partial refund, unauthorized users and spaces, duplicate and out-of-order webhooks, bad signatures, live-mode refusal. Pro page and landing show approved EUR/CZK prices and renewal terms; Pro stays "not on sale" until `NEXT_PUBLIC_BILLING_ENABLED`.
+**Fake in tests:** the Stripe HTTP API (no Stripe account or network from the agent container).
+**Blocked / founder:** Stripe test account + key; applying the migration to Supabase; deploying functions; sign-in UI (WCW-018) for the purchase form; live billing, tax and legal review. See `engineering/BILLING.md`.
+
 ## Internal tooling (not part of the public site)
 - WCW-020: draft-only marketing, SEO, support and product agents added in `.claude/agents/`. Not yet tried in a session.
 
