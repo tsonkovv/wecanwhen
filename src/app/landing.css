@@ -513,3 +513,27 @@ button.lp-cell:focus-visible { outline: 3px solid var(--ink); outline-offset: 2p
 .lp-midcta { margin-top: 32px; display: flex; flex-wrap: wrap; gap: 16px 24px; align-items: center; justify-content: space-between; padding: 24px; border-radius: 24px; background: var(--lilac-soft); }
 .lp-midcta p { margin: 0; color: var(--ink); font-size: 17px; max-width: 560px; }
 @media (max-width: 699px) { .lp-midcta .lp-btn { width: 100%; } }
+
+/* Motion (CSS only, no JS): sections rise in as they scroll into view, the mock
+   bars fill as you reach them, and slow drifting colour in the dark panels.
+   Browsers without scroll timelines just show everything; reduced motion turns
+   all of it off (rule above). */
+@supports (animation-timeline: view()) {
+  .lp-show-row, .lp-extra, .lp-person, .lp-steps li, .lp-hook-chat .lp-bubble, .fm-result, .fm-settle {
+    animation: lp-rise linear both; animation-timeline: view(); animation-range: entry 0% entry 60%;
+  }
+  .fm-opt-fill, .fm-track b {
+    transform-origin: left center;
+    animation: lp-fill ease-out both; animation-timeline: view(); animation-range: entry 40% cover 45%;
+  }
+}
+@keyframes lp-rise { from { opacity: 0; transform: translateY(32px) scale(.98); } to { opacity: 1; transform: none; } }
+@keyframes lp-fill { from { opacity: 0; transform: scaleX(.2); } to { opacity: 1; transform: none; } }
+
+.lp-hook, .lp-final { position: relative; isolation: isolate; overflow: hidden; }
+.lp-hook::before, .lp-final::before {
+  content: ""; position: absolute; inset: -30%; z-index: -1; pointer-events: none;
+  background: radial-gradient(35% 35% at 25% 30%, rgba(169, 139, 247, .45), transparent 70%), radial-gradient(30% 30% at 75% 70%, rgba(255, 159, 127, .35), transparent 70%), radial-gradient(25% 25% at 70% 20%, rgba(230, 242, 154, .18), transparent 70%);
+  animation: lp-drift 22s ease-in-out infinite alternate;
+}
+@keyframes lp-drift { from { transform: translate3d(-4%, -3%, 0) rotate(0deg); } to { transform: translate3d(4%, 3%, 0) rotate(8deg); } }
