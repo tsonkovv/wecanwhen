@@ -1,5 +1,5 @@
 // Text contrast guard (QA-01, issue #15): every visible text on the landing
-// page and every planner screen (demo data) must meet WCAG AA, 4.5:1, or 3:1
+// page, privacy and terms, and every planner screen (demo data) must meet WCAG AA, 4.5:1, or 3:1
 // for large text, in light, system dark and the in-app Dark setting.
 // Disabled controls are exempt (WCAG 1.4.3); text over images or gradients
 // can't be measured here and is skipped.
@@ -7,7 +7,7 @@
 const { chromium, devices } = require('playwright');
 const B = process.env.BASE_URL || 'http://localhost:3000';
 const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓', m); };
-const PAGES = ['/', '/app', '/app/calendar', '/app/find-time', '/app/add', '/app/spaces', '/app/you', '/app/pro', '/app/install', '/app/join'];
+const PAGES = ['/', '/privacy', '/terms', '/app', '/app/calendar', '/app/find-time', '/app/add', '/app/spaces', '/app/you', '/app/pro', '/app/install', '/app/join'];
 
 // Runs in the page: lists text below AA contrast.
 function lowContrast() {
