@@ -9,6 +9,7 @@
 4. `docs/founder-kit/PRODUCT-CONTRACT.md` and `docs/founder-kit/BRAND-GUIDE.md`: these govern product, pricing hypotheses, privacy and design. They win over everything else, including design boards.
 5. `docs/architecture/`: ADR-001…ADR-005.
 6. `product/ACCEPTANCE.md`: release gates.
+7. `docs/vault/`: company brain for the Executive Orchestrator operating model (roles, Board, approval rule, lessons).
 
 ## Company-wide execution rule (founder directive 2026-12-13)
 We are a launch-focused startup. Execution over discussion, working software over documentation, customer value over feature count, measured results over speculative planning.
