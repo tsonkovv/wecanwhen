@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { findCandidateWindows } from "./availability";
-import { balances, splitByWeights, splitEqually, suggestSettlements, validateCustomSplit } from "./money";
+import { balances, moneyInvolvement, parseAmountMinor, splitByWeights, splitEqually, suggestSettlements, validateCustomSplit } from "./money";
 import { canCreateSharedSpace, canInvite, can, isProActive, PAST_DUE_GRACE_MS } from "./entitlements";
 
 const H = 3_600_000;
@@ -186,4 +186,45 @@ describe("shopping quantity parsing", () => {
     expect(parseQty("bread")).toEqual({ title: "bread" });
     expect(parseQty("7up")).toEqual({ title: "7up" });
   });
+});
+
+describe("moneyInvolvement (QA-08)", () => {
+  const groceries = { id: "e1", currency: "EUR" as const, paidBy: "pat", totalMinor: 3000, shares: [{ memberId: "pat", amountMinor: 1500 }, { memberId: "robin", amountMinor: 1500 }] };
+
+  it("flags an open balance for someone who still owes", () => {
+    expect(moneyInvolvement("robin", [groceries])).toEqual({ open: true, history: true });
+    expect(moneyInvolvement("pat", [groceries])).toEqual({ open: true, history: true });
+  });
+
+  it("keeps history but no open balance once settled", () => {
+    const paid = [{ from: "robin", to: "pat", currency: "EUR" as const, amountMinor: 1500 }];
+    expect(moneyInvolvement("robin", [groceries], paid)).toEqual({ open: false, history: true });
+  });
+
+  it("checks every currency, not just the first", () => {
+    const czk = { id: "e2", currency: "CZK" as const, paidBy: "pat", totalMinor: 10000, shares: [{ memberId: "pat", amountMinor: 5000 }, { memberId: "robin", amountMinor: 5000 }] };
+    const paidEur = [{ from: "robin", to: "pat", currency: "EUR" as const, amountMinor: 1500 }];
+    expect(moneyInvolvement("robin", [groceries, czk], paidEur).open).toBe(true);
+  });
+
+  it("counts a payment alone as history", () => {
+    expect(moneyInvolvement("sam", [], [{ from: "sam", to: "pat", currency: "EUR", amountMinor: 0 }]).history).toBe(true);
+  });
+
+  it("is clear for someone with no money records", () => {
+    expect(moneyInvolvement("sam", [groceries])).toEqual({ open: false, history: false });
+  });
+});
+
+describe("parseAmountMinor (WCW-027: forgiving amounts)", () => {
+  it.each([
+    ["12", 1200], ["12,5", 1250], ["12.50", 1250], ["0,99", 99], ["€ 12,50", 1250], ["12 €", 1200],
+    ["120 Kč", 12000], ["120,-", 12000], ["1 234,50", 123450], ["1,234.50", 123450], ["1.234,50", 123450],
+    ["1.500", 150000], ["1,500", 150000], ["1'500", 150000], ["1.234.567", 123456700], ["EUR 8", 800], [" 7.1 ", 710],
+  ])("%s → %d", (raw, minor) => expect(parseAmountMinor(raw)).toBe(minor));
+
+  it.each(["", "abc", "-5", "12.345,6.7", "1,2,3", "0.125", "12.", "1234.567,89", "1,23.45", "5 apples", "1e3"])(
+    "refuses %j instead of guessing",
+    (raw) => expect(parseAmountMinor(raw)).toBeNull(),
+  );
 });

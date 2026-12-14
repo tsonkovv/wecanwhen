@@ -7,10 +7,12 @@
  */
 import { useSyncExternalStore } from "react";
 import type { AvailabilityStatus } from "./domain/availability";
-import { splitEqually, type Currency, type Share } from "./domain/money";
+import { moneyInvolvement, splitEqually, type Currency, type Share } from "./domain/money";
 import { canCreateSharedSpace, canInvite, memberCap, type SpaceKind } from "./domain/entitlements";
 import { addDays, atLocal, intervalFrom, todayISO } from "./dates";
 import { CURRENT_SCHEMA, migrate } from "./domain/schema";
+import { checkData } from "./domain/validate";
+import { recordError } from "./diagnostics";
 
 export const ME = "me";
 
@@ -71,7 +73,8 @@ const listeners = new Set<() => void>();
  * Reads on-device data, upgrading older schemas. Data is never silently lost:
  *  - before saving a migrated copy, the original is kept under a backup key;
  *  - data from a newer release (after a rollback) is used as-is, unknown fields kept;
- *  - unreadable data is moved aside instead of being overwritten.
+ *  - unreadable data is moved aside instead of being overwritten;
+ *  - damaged lists or items are repaired (see ./domain/validate.ts) after the original is moved aside.
  */
 function load(): State {
   let raw: string | null = null;
@@ -91,7 +94,17 @@ function load(): State {
       localStorage.setItem(`${KEY}-unreadable-${Date.now()}`, raw);
       return emptyState();
     }
-    const next = { ...emptyState(), ...r.data } as State;
+    const checked = checkData(r.data);
+    const next = { ...emptyState(), ...checked.data } as State;
+    if (checked.issues.length) {
+      // Damaged lists or items would crash every screen (QA-06): keep the original aside, then save
+      // the repaired copy. If the copy can't be kept, run on the repaired data without saving it.
+      try {
+        localStorage.setItem(`${KEY}-unreadable-${Date.now()}`, raw);
+        localStorage.setItem(KEY, JSON.stringify(next));
+      } catch {}
+      return next;
+    }
     if (r.status === "migrated") {
       const backupKey = `${KEY}-backup-schema${r.from}`;
       if (localStorage.getItem(backupKey) === null) localStorage.setItem(backupKey, raw);
@@ -100,7 +113,8 @@ function load(): State {
     return next;
   } catch {
     // A failed migration must not destroy data: keep the stored copy untouched and run read-only on defaults.
-    return { ...emptyState(), ...(parsed as object) } as State;
+    const data = parsed && typeof parsed === "object" && !Array.isArray(parsed) ? (parsed as Record<string, unknown>) : {};
+    return { ...emptyState(), ...checkData(data).data } as State;
   }
 }
 
@@ -118,11 +132,72 @@ export function onLocalChange(fn: ChangeListener) {
   return () => changeListeners.delete(fn);
 }
 
-function write(next: State) {
-  state = next;
+/**
+ * Whether the last save to this device failed (storage full, blocked or in a
+ * private window). The app keeps working from memory, so the user must be told
+ * before they close the tab and lose the changes (QA-07).
+ */
+let saveFailed = false;
+const saveListeners = new Set<() => void>();
+
+function setSaveFailed(failed: boolean) {
+  if (failed === saveFailed) return;
+  saveFailed = failed;
+  saveListeners.forEach((l) => l());
+}
+
+/** Tries to save the current state again. Returns true when it is now stored. */
+function persist(next: State): boolean {
   try {
     localStorage.setItem(KEY, JSON.stringify(next));
-  } catch {}
+    setSaveFailed(false);
+    return true;
+  } catch (err) {
+    if (!saveFailed) recordError("error", new Error(`Could not save on this device: ${(err as Error)?.name ?? "unknown"}`));
+    setSaveFailed(true);
+    return false;
+  }
+}
+
+export function saveFailedNow(): boolean {
+  return saveFailed;
+}
+
+/** True while changes exist only in memory and will be lost on reload. */
+export function useSaveFailed(): boolean {
+  return useSyncExternalStore(
+    (cb) => {
+      saveListeners.add(cb);
+      return () => saveListeners.delete(cb);
+    },
+    () => saveFailed,
+    () => false,
+  );
+}
+
+/** Retries the save, e.g. after the user freed space. */
+export function retrySave(): boolean {
+  return persist(get());
+}
+
+/**
+ * Asks the browser not to evict this site's storage (Safari can clear it after
+ * 7 days without a visit). Best effort: browsers may decide silently.
+ */
+export async function requestPersistentStorage(): Promise<boolean> {
+  try {
+    const sm = typeof navigator !== "undefined" ? navigator.storage : undefined;
+    if (!sm?.persist) return false;
+    if (sm.persisted && (await sm.persisted())) return true;
+    return await sm.persist();
+  } catch {
+    return false;
+  }
+}
+
+function write(next: State) {
+  state = next;
+  persist(next);
   listeners.forEach((l) => l());
 }
 
@@ -174,7 +249,22 @@ export const uid = () =>
 export const ownedSharedCount = (s: State) => s.spaces.filter((x) => x.owner === ME && x.kind !== "personal").length;
 export const spaceById = (s: State, id: string | null | undefined) => s.spaces.find((x) => x.id === id);
 export const memberName = (s: State, id: string) =>
-  id === ME ? s.profile.name || "You" : s.spaces.flatMap((x) => x.members).find((m) => m.id === id)?.name ?? "Someone";
+  id === ME ? s.profile.name || "You" : s.spaces.flatMap((x) => x.members).find((m) => m.id === id)?.name ?? FORMER_MEMBER;
+/** Shown for an id whose member was removed before removal was blocked (QA-08). */
+export const FORMER_MEMBER = "Former member";
+
+/** Why a member can't be removed from a space yet, or null when they can. */
+export function memberRemovalBlock(s: State, spaceId: string, memberId: string): string | null {
+  const who = spaceById(s, spaceId)?.members.find((m) => m.id === memberId)?.name ?? "This person";
+  const { open, history } = moneyInvolvement(
+    memberId,
+    s.expenses.filter((e) => e.spaceId === spaceId),
+    s.settlements.filter((x) => x.spaceId === spaceId),
+  );
+  if (open) return `${who} still owes or is owed money here. Settle up first, then remove them.`;
+  if (history) return `${who} is part of shared costs here. Delete those costs and payments first to remove them.`;
+  return null;
+}
 export const inScope = <T extends { spaceId: string }>(s: State, items: T[]) =>
   s.activeSpaceId ? items.filter((i) => i.spaceId === s.activeSpaceId) : items;
 
@@ -188,7 +278,7 @@ export function parseQty(raw: string): { title: string; qty?: string } {
 
 export class ActionError extends Error {}
 
-export type RestorableKey = "tasks" | "shopping" | "notes" | "events" | "expenses" | "polls";
+export type RestorableKey = "tasks" | "shopping" | "notes" | "events" | "expenses" | "polls" | "settlements";
 
 export const actions = {
   completeOnboarding(name: string, first: { name: string; kind: SpaceKind; people: string[] } | null) {
@@ -265,6 +355,8 @@ export const actions = {
   },
   removeMember(spaceId: string, memberId: string) {
     if (memberId === ME) return;
+    const block = memberRemovalBlock(get(), spaceId, memberId);
+    if (block) throw new ActionError(block);
     update((s) => ({
       spaces: s.spaces.map((x) => (x.id === spaceId ? { ...x, members: x.members.filter((m) => m.id !== memberId) } : x)),
       availability: s.availability.filter((a) => !(a.spaceId === spaceId && a.memberId === memberId)),
@@ -281,6 +373,8 @@ export const actions = {
   },
 
   addAvailability(a: Omit<AvailabilityEntry, "id">) {
+    // e.g. 02:00–03:00 on spring-forward night: those times don't happen that day (QA-05).
+    if (!(a.end > a.start)) throw new ActionError("Those times don’t exist on this day because the clocks go forward. Pick another time.");
     update((s) => ({ availability: [...s.availability, { ...a, id: uid() }] }));
   },
   deleteAvailability(id: string) {
@@ -383,7 +477,12 @@ export const actions = {
     update((s) => ({ expenses: s.expenses.filter((x) => x.id !== id) }));
   },
   addSettlement(x: Omit<Settlement, "id">) {
-    update((s) => ({ settlements: [{ ...x, id: uid() }, ...s.settlements] }));
+    const id = uid();
+    update((s) => ({ settlements: [{ ...x, id }, ...s.settlements] }));
+    return id;
+  },
+  deleteSettlement(id: string) {
+    update((s) => ({ settlements: s.settlements.filter((x) => x.id !== id) }));
   },
 
   /** Undo for a delete: puts the exact item back (same id), unless it is already there. */
@@ -410,7 +509,11 @@ export const actions = {
     const r = migrate(parsed);
     if (r.status === "newer") throw new ActionError("This backup is from a newer version of WeCanWhen. Update the app, then try again.");
     if (r.status === "invalid" || !Array.isArray(r.data.spaces)) throw new ActionError("That file isn’t a WeCanWhen export.");
-    const { cloud: _ignored, ...rest } = r.data;
+    const checked = checkData(r.data);
+    if (checked.issues.length) {
+      throw new ActionError(`This backup is damaged (${checked.issues[0]}), so nothing was restored. Your data on this device is unchanged.`);
+    }
+    const { cloud: _ignored, ...rest } = checked.data;
     void _ignored;
     replaceState({ ...emptyState(), ...rest } as State);
   },

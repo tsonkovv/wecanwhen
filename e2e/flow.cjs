@@ -105,12 +105,25 @@ const tick = async (loc) => { await loc.evaluate((e) => e.scrollIntoView({ block
   // Expense
   await p.goto(B + '/app/add?type=expense');
   await p.getByLabel('What for').fill('Groceries');
-  await p.getByLabel('Amount').fill('45.50');
+  await p.getByLabel('Amount').fill('€ 45,50');
+  ok(await vis('text== €45.50'), 'messy amount "€ 45,50" understood and shown back before saving');
   await p.getByRole('button', { name: 'Add expense' }).click();
   await p.waitForURL('**tab=money');
   ok(await vis('text=owes €22.75') , 'expense split into balances (Robin owes €22.75)');
+  const money = p.url();
+  await p.goto(money.replace('tab=money', 'tab=people'));
+  await p.getByRole('button', { name: 'Remove Robin' }).click();
+  ok(await vis('text=Robin still owes or is owed money here'), 'QA-08: cannot remove someone with an open balance');
+  ok(!(await p.getByRole('alertdialog').isVisible()), 'QA-08: no remove dialog while a balance is open');
+  await p.goto(money);
   await p.getByRole('button', { name: 'Mark paid' }).click();
-  ok(await vis('text=All settled up'), 'settlement recorded');
+  await p.getByRole('alertdialog').getByRole('button', { name: 'Record payment' }).click();
+  ok(await vis('text=All settled up'), 'settlement recorded after confirming');
+  ok(await vis('text=Robin paid you €22.75'), 'recorded payment is listed');
+  await p.getByRole('button', { name: /^Delete payment:/ }).click();
+  ok(await vis('text=owes €22.75'), 'QA-08: deleting a payment reopens the balance');
+  await p.getByRole('button', { name: 'Undo' }).click();
+  ok(await vis('text=All settled up'), 'undo puts the payment back');
 
   // Persistence
   await p.goto(B + '/app'); await p.reload();
@@ -140,6 +153,41 @@ const tick = async (loc) => { await loc.evaluate((e) => e.scrollIntoView({ block
   await sp.goto(B + '/'); await sp.waitForURL('**/app', { timeout: 5000 });
   ok(sp.url().endsWith('/app'), 'installed launch on / redirects to the app');
   await sctx.close();
+
+  {
+  // QA-06: damaged on-device data opens the planner; a damaged backup is refused, data unchanged
+  const qctx = await b.newContext({ ...devices['iPhone 13'] });
+  await qctx.addInitScript(() => {
+    if (!sessionStorage.getItem('seeded')) {
+      sessionStorage.setItem('seeded', '1');
+      localStorage.setItem('wcw-data-v1', JSON.stringify({ v: 1, profile: { name: 'Quinn', onboarded: true, currency: 'EUR' }, spaces: [], events: null }));
+    }
+  });
+  const qp = await qctx.newPage(); qp.on('pageerror', e => errors.push('QA-06: ' + e.message)); cspWatch(qp, errors);
+  await qp.goto(B + '/app/calendar'); await qp.waitForLoadState('networkidle');
+  ok(!(await qp.getByText('couldn’t').count()), 'damaged stored data: calendar opens instead of crashing');
+  const aside = await qp.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('wcw-data-v1-unreadable-')).length);
+  ok(aside === 1, 'damaged stored data: original kept aside');
+  await qp.goto(B + '/app/you'); await qp.waitForSelector('h1:has-text("Quinn")');
+  await qp.setInputFiles('input[type=file]', { name: 'bad.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ v: 1, profile: { name: 'X', onboarded: true, currency: 'EUR' }, spaces: [], events: null })) });
+  await qp.getByRole('button', { name: 'Restore', exact: true }).click();
+  await qp.getByText('This backup is damaged').first().waitFor({ timeout: 5000 });
+  ok(await qp.locator('h1:has-text("Quinn")').count() === 1, 'damaged backup refused, current data unchanged');
+  await qctx.close();
+  }
+  // QA-07: when this device can't save (storage full or blocked), the user is told and offered a backup
+  const qctx = await b.newContext({ ...devices['iPhone 13'], acceptDownloads: true });
+  await qctx.addInitScript(() => {
+    const real = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (k, v) { if (k === 'wcw-data-v1') throw new DOMException('full', 'QuotaExceededError'); return real.call(this, k, v); };
+  });
+  const qp = await qctx.newPage(); qp.on('pageerror', e => errors.push(e.message));
+  await qp.goto(B + '/app'); await qp.click('text=Try it with demo data');
+  await qp.waitForSelector('h1:has-text("Alex")');
+  ok(await visIn(qp)('text=Your changes aren’t being saved'), 'failed save shows a warning instead of losing data silently');
+  const [dl] = await Promise.all([qp.waitForEvent('download'), qp.getByRole('button', { name: 'Download backup' }).click()]);
+  ok(/wecanwhen-export-.*\.json$/.test(dl.suggestedFilename()), 'warning offers a backup download');
+  await qctx.close();
 
   // Manifest
   const m = await (await fetch(B + '/manifest.webmanifest')).json();

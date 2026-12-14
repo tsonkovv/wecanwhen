@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Badge } from "@astryxdesign/core/Badge";
+import { Banner } from "@astryxdesign/core/Banner";
 import { BottomSheet } from "@astryxdesign/core/BottomSheet";
 import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
@@ -26,7 +27,7 @@ import { PageHeader, SectionHeader } from "@/components/ui/kit";
 import type { CandidateWindow } from "@/lib/domain/availability";
 import { addDays, atLocal, dayBounds, fmtDateLong, fmtDayShort, fmtHours, fmtRange, fmtTime, fmtWeekdayNarrow, hhmmFromMs, intervalFrom, isoFromMs, todayISO, weekDays } from "@/lib/dates";
 import { memberDay, weekPlan } from "@/lib/plan";
-import { actions, memberName, useAppState, ME, type State } from "@/lib/store";
+import { ActionError, actions, memberName, useAppState, ME, type State } from "@/lib/store";
 import { celebrate } from "@/lib/celebrate";
 
 type CellState = "confirmed" | "free" | "busy" | "mixed" | "unknown";
@@ -310,11 +311,19 @@ function AvailabilityEditor({ s, spaceId, memberId, date }: { s: State; spaceId:
   const [from, setFrom] = useState("09:00");
   const [to, setTo] = useState("17:00");
   const [status, setStatus] = useState<"free" | "busy">("free");
+  const [err, setErr] = useState("");
   const { rangeStart, rangeEnd } = dayBounds(date);
   const entries = s.availability
     .filter((a) => a.spaceId === spaceId && a.memberId === memberId && a.end > rangeStart && a.start < rangeEnd)
     .sort((a, b) => a.start - b.start);
-  const add = (f: string, t: string, st: "free" | "busy") => actions.addAvailability({ spaceId, memberId, status: st, ...intervalFrom(date, f, t) });
+  const add = (f: string, t: string, st: "free" | "busy") => {
+    try {
+      actions.addAvailability({ spaceId, memberId, status: st, ...intervalFrom(date, f, t) });
+      setErr("");
+    } catch (x) {
+      setErr(x instanceof ActionError ? x.message : "Couldn’t add that time.");
+    }
+  };
 
   return (
     <VStack gap={4}>
@@ -336,6 +345,7 @@ function AvailabilityEditor({ s, spaceId, memberId, date }: { s: State; spaceId:
           <TimeInput label="To" value={asTime(to)} onChange={(v) => v && setTo(v)} width="100%" hourFormat="24h" />
           <span className="no-shrink"><Button variant="primary" label="Add" onClick={() => add(from, to, status)} /></span>
         </HStack>
+        {err && <div role="alert"><Banner status="error" title={err} /></div>}
         <Text type="supporting" color="secondary">An end before the start runs past midnight. Only “free” or “busy” is shared, never what you’re doing.</Text>
       </VStack>
       {entries.length > 0 ? (
