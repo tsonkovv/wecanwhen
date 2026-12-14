@@ -8,7 +8,7 @@ import { Text } from "@astryxdesign/core/Text";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import { VStack } from "@astryxdesign/core/VStack";
 import { PageHeader } from "@/components/ui/kit";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AccountSection } from "@/components/app/AccountSection";
 import { useAccount } from "@/lib/cloud/auth";
@@ -27,6 +27,10 @@ export default function JoinPage() {
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
+  const [nameErr, setNameErr] = useState("");
+  // Set when the name was typed with the email on this page: then signing in
+  // joins straight away. Someone already signed in still confirms with one tap.
+  const autoJoin = useRef(false);
 
   useEffect(() => {
     const fromHash = new URLSearchParams(window.location.hash.slice(1)).get("t");
@@ -44,14 +48,23 @@ export default function JoinPage() {
     if (linked && !name && s?.profile.name) setName(s.profile.name);
   }, [linked, name, s?.profile.name]);
 
+  // Signed in with the name already given: join without another tap (WCW-042).
+  // Only once, so an error leaves the form below to retry.
+  useEffect(() => {
+    if (!linked || !token || !autoJoin.current || !name.trim()) return;
+    autoJoin.current = false;
+    void join();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs when the account is ready, not on every keystroke
+  }, [linked, token, name === ""]);
+
   if (!s) return <Skeleton height={160} />;
 
-  const join = async () => {
+  async function join() {
     if (!token || busy || !name.trim()) return;
     setBusy(true);
     setMsg("");
     try {
-      if (name.trim() && name.trim() !== s.profile.name) actions.setName(name.trim());
+      if (name.trim() !== s?.profile.name) actions.setName(name.trim());
       const spaceId = await claimInvite(token);
       sessionStorage.removeItem(KEY);
       router.push(`/app/space?id=${spaceId}`);
@@ -59,10 +72,23 @@ export default function JoinPage() {
       setMsg(e instanceof InviteError ? e.message : "Couldn’t join. Check your connection and try again.");
       setBusy(false);
     }
-  };
+  }
 
   // Goal-gradient: show how close the person is to being in the space.
   const step = !session ? 1 : 2;
+  const nameField = (
+    <TextInput
+      label="Your name"
+      value={name}
+      onChange={(v) => { setName(v.slice(0, 40)); if (nameErr) setNameErr(""); }}
+      placeholder="What should they call you?"
+      autoComplete="given-name"
+      enterKeyHint="next"
+      width="100%"
+      size="lg"
+      status={nameErr ? { type: "error", message: nameErr } : undefined}
+    />
+  );
 
   return (
     <VStack gap={5}>
@@ -80,13 +106,15 @@ export default function JoinPage() {
       ) : (
         <>
           <VStack gap={1}>
-            <Text type="supporting" color="secondary" className="tnum">Step {step} of 2 · {step === 1 ? "Sign in" : "Your name"}</Text>
+            <Text type="supporting" color="secondary" className="tnum">Step {step} of 2 · {step === 1 ? "Your name and email" : "Joining"}</Text>
             <ProgressBar label="Joining progress" isLabelHidden value={step === 1 ? 33 : 75} />
           </VStack>
           {!session ? (
-            <AccountSection embedded />
+            <AccountSection embedded lead={nameField} beforeSend={() => (autoJoin.current = !!name.trim()) || (setNameErr("Add your name so they know it’s you."), false)} />
           ) : !linked ? (
             <Card><Text color="secondary" aria-busy="true">Getting your account ready…</Text></Card>
+          ) : busy && !msg ? (
+            <Card><Text color="secondary" aria-busy="true" role="status">Joining the space…</Text></Card>
           ) : (
             <Card>
               <form noValidate onSubmit={(e) => { e.preventDefault(); void join(); }}>

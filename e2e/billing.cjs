@@ -80,8 +80,7 @@ const json = (route, body, status = 200) => route.fulfill({ status, contentType:
   await p.click('button:has-text("Sign in with email")');
   await p.getByRole('textbox', { name: 'Email', exact: true }).fill('pat@example.com');
   await p.click('button:has-text("Email me a code")');
-  await p.fill('input[aria-label="Sign-in code"]', '123456');
-  await p.click('button:has-text("Sign in")');
+  await p.fill('input[aria-label="Sign-in code"]', '123456'); // a full code signs in by itself
   await p.waitForSelector('text=Signed in as');
 
   // Signed in: only the space Pat runs is offered.
