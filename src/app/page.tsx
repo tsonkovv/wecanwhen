@@ -8,6 +8,8 @@ import { OverlapDemo } from "@/components/landing/OverlapDemo";
 import { PhoneMock } from "@/components/landing/PhoneMock";
 import { PricingPlans } from "@/components/landing/PricingPlans";
 import { StandaloneRedirect } from "@/components/landing/StandaloneRedirect";
+import { MobileMenu } from "@/components/landing/MobileMenu";
+import { StickyCta } from "@/components/landing/StickyCta";
 import "./landing.css";
 
 export const metadata: Metadata = {
@@ -87,6 +89,7 @@ export default function Landing() {
           <a href="#faq">FAQ</a>
         </nav>
         <Link href="/app" className="lp-btn lp-btn-sm">Open app</Link>
+        <MobileMenu />
       </header>
 
       <main>
@@ -287,7 +290,7 @@ export default function Landing() {
         <section id="faq" className="lp-section lp-faq">
           <div className="lp-section-head"><h2>Questions</h2></div>
           {faqs.map((f) => (
-            <details key={f.q}>
+            <details key={f.q} name="faq">
               <summary>{f.q}</summary>
               <p>{f.a}</p>
             </details>
@@ -301,6 +304,7 @@ export default function Landing() {
         </section>
       </main>
 
+      <StickyCta />
       <footer className="lp-foot">
         <span className="lp-foot-brand"><img src="/brand/mark.svg" alt="" width={28} height={23} /> {BRAND.wordmark}</span>
         <span>{BRAND.tagline}</span>

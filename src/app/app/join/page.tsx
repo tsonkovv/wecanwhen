@@ -1,5 +1,13 @@
 "use client";
-import Link from "next/link";
+import { Button } from "@astryxdesign/core/Button";
+import { Card } from "@astryxdesign/core/Card";
+import { EmptyState } from "@astryxdesign/core/EmptyState";
+import { ProgressBar } from "@astryxdesign/core/ProgressBar";
+import { Skeleton } from "@astryxdesign/core/Skeleton";
+import { Text } from "@astryxdesign/core/Text";
+import { TextInput } from "@astryxdesign/core/TextInput";
+import { VStack } from "@astryxdesign/core/VStack";
+import { PageHeader } from "@/components/ui/kit";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AccountSection } from "@/components/app/AccountSection";
@@ -36,10 +44,10 @@ export default function JoinPage() {
     if (linked && !name && s?.profile.name) setName(s.profile.name);
   }, [linked, name, s?.profile.name]);
 
-  if (!s) return <div className="skeleton" aria-busy="true" />;
+  if (!s) return <Skeleton height={160} />;
 
   const join = async () => {
-    if (!token) return;
+    if (!token || busy || !name.trim()) return;
     setBusy(true);
     setMsg("");
     try {
@@ -53,36 +61,56 @@ export default function JoinPage() {
     }
   };
 
+  // Goal-gradient: show how close the person is to being in the space.
+  const step = !session ? 1 : 2;
+
   return (
-    <>
-      <header className="page-head">
-        <h1>Join a shared space</h1>
-        <p className="caption">Someone invited you to plan together on WeCanWhen.</p>
-      </header>
+    <VStack gap={5}>
+      <PageHeader title="Join a shared space" subtitle="Someone invited you to plan together on WeCanWhen." />
       {!token ? (
-        <p className="empty">This invite link is incomplete. Ask for a new link. <Link href="/app">Open the app</Link></p>
+        <Card variant="muted">
+          <EmptyState isCompact title="This invite link is incomplete" description="Ask the person who invited you for a new link." actions={<Button variant="secondary" label="Open the app" href="/app" />} />
+        </Card>
       ) : !cloudEnabled ? (
-        <p className="empty">Joining needs an account, which isn’t switched on in this version yet.</p>
+        <Card variant="muted">
+          <EmptyState isCompact title="Joining isn’t switched on yet" description="Joining needs an account, which isn’t available in this version yet." />
+        </Card>
       ) : !ready ? (
-        <div className="skeleton" aria-busy="true" />
-      ) : !session ? (
-        <>
-          <p>Sign in or create a free account with your email. We send you a code; no password.</p>
-          <AccountSection />
-        </>
-      ) : !linked ? (
-        <p className="caption" aria-busy="true">Getting your account ready…</p>
+        <Skeleton height={160} />
       ) : (
-        <section className="section stack">
-          <label className="field">
-            <span>Your name in this space</span>
-            <input value={name} onChange={(e) => setName(e.target.value)} maxLength={40} autoComplete="given-name" required />
-          </label>
-          <button className="btn block" disabled={busy || !name.trim()} onClick={join}>{busy ? "Joining…" : "Join space"}</button>
-          <p className="caption">Members of a space see its calendar, lists, polls and expenses. Your personal space stays private.</p>
-        </section>
+        <>
+          <VStack gap={1}>
+            <Text type="supporting" color="secondary" className="tnum">Step {step} of 2 · {step === 1 ? "Sign in" : "Your name"}</Text>
+            <ProgressBar label="Joining progress" isLabelHidden value={step === 1 ? 33 : 75} />
+          </VStack>
+          {!session ? (
+            <AccountSection embedded />
+          ) : !linked ? (
+            <Card><Text color="secondary" aria-busy="true">Getting your account ready…</Text></Card>
+          ) : (
+            <Card>
+              <form noValidate onSubmit={(e) => { e.preventDefault(); void join(); }}>
+                <VStack gap={3}>
+                  <TextInput
+                    label="Your name in this space"
+                    value={name}
+                    onChange={(v) => { setName(v.slice(0, 40)); if (msg) setMsg(""); }}
+                    autoComplete="given-name"
+                    enterKeyHint="go"
+                    isRequired
+                    width="100%"
+                    size="lg"
+                    status={msg ? { type: "error", message: msg } : undefined}
+                  />
+                  <Button type="submit" variant="primary" size="lg" width="100%" label="Join space" isLoading={busy} isDisabled={!name.trim()} />
+                  <Text type="supporting" color="secondary" textWrap="pretty">Members of a space see its calendar, lists, polls and expenses. Your personal space stays private.</Text>
+                </VStack>
+              </form>
+            </Card>
+          )}
+        </>
       )}
-      {msg && <p role="alert" className="error">{msg}</p>}
-    </>
+      {msg && (!session || !linked) && <Text role="alert" color="secondary">{msg}</Text>}
+    </VStack>
   );
 }

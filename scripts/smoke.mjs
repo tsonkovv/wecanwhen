@@ -32,7 +32,7 @@ async function get(path, init = {}) {
   let last;
   for (let i = 0; i < 3; i++) {
     try {
-      return await fetch(base + path, { redirect: "manual", cache: "no-store", headers: { "user-agent": "wecanwhen-smoke/1" }, ...init });
+      return await fetch(base + path, { redirect: "manual", cache: "no-store", headers: { "user-agent": "wecanwhen-smoke/1" }, signal: AbortSignal.timeout(30_000), ...init });
     } catch (e) {
       last = e;
       await new Promise((r) => setTimeout(r, 2000 * (i + 1)));
@@ -47,18 +47,30 @@ async function liveVersion() {
   return { status: res.status, info: await res.json() };
 }
 
+// While waiting for a deploy, a timeout or refused connection means "not live yet",
+// not "give up": keep polling until --wait runs out, then report the last error.
+async function liveVersionOrError() {
+  try {
+    return await liveVersion();
+  } catch (e) {
+    return { status: 0, error: e.message };
+  }
+}
+
 async function main() {
   console.log(`Smoke test ${base}${expectVersion ? ` (expecting ${expectVersion})` : ""}`);
 
   // 1. The expected release is live (wait for the host to pick it up).
-  let v = await liveVersion();
-  if (expectVersion && waitSeconds > 0) {
+  const waiting = expectVersion && waitSeconds > 0;
+  let v = waiting ? await liveVersionOrError() : await liveVersion();
+  if (waiting) {
     const until = Date.now() + waitSeconds * 1000;
     while (v.info?.version !== expectVersion && Date.now() < until) {
-      console.log(`  … live version is ${v.info?.version ?? `HTTP ${v.status}`}, waiting for ${expectVersion}`);
+      console.log(`  … live version is ${v.info?.version ?? v.error ?? `HTTP ${v.status}`}, waiting for ${expectVersion}`);
       await new Promise((r) => setTimeout(r, 20_000));
-      v = await liveVersion();
+      v = await liveVersionOrError();
     }
+    if (v.error) throw new Error(`${v.error} (still unreachable after waiting ${waitSeconds}s)`);
   }
   check(v.status === 200 && !!v.info?.version, "version.json is served", v.info ? `${v.info.version} (${v.info.commit})` : `HTTP ${v.status}`);
   if (expectVersion) check(v.info?.version === expectVersion, `live version is ${expectVersion}`, `found ${v.info?.version ?? "none"}`);
