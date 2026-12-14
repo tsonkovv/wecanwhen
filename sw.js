@@ -5,9 +5,14 @@
  *  - App shell pages: network-first, cached copy when offline.
  *  - Hashed static assets (/_next/static, /icons): cache-first.
  *  - Anything else (future API/auth responses): never cached.
- * Bump VERSION on every release that changes this file.
+ *
+ * Updates: VERSION is stamped at build time by scripts/stamp-release.mjs with
+ * "<release version>-<content hash>", so every release that changes any shipped
+ * file produces a new worker and installed apps update in place (no reinstall).
+ * The worker only manages its own caches (wcw-*); it never touches on-device
+ * data (the app's on-device store), so updates and rollbacks keep users' data.
  */
-const VERSION = "v4";
+const VERSION = "0.3.2-1dee538674f8058c";
 const SHELL = `wcw-shell-${VERSION}`;
 const STATIC = `wcw-static-${VERSION}`;
 const APP_PAGES = ["/app", "/app/calendar", "/app/find-time", "/app/add", "/app/spaces", "/app/space", "/app/you", "/app/install", "/app/pro", "/", "/offline"];
@@ -17,8 +22,21 @@ self.addEventListener("install", (event) => {
   event.waitUntil(
     (async () => {
       const shell = await caches.open(SHELL);
-      await Promise.all(APP_PAGES.map((u) => shell.add(new Request(u, { cache: "reload" })).catch(() => {})));
-      await (await caches.open(STATIC)).addAll(["/icons/icon.svg", "/icons/icon-192.png", "/manifest.webmanifest"]);
+      const assets = new Set(["/icons/icon.svg", "/icons/icon-192.png", "/manifest.webmanifest"]);
+      await Promise.all(
+        APP_PAGES.map(async (u) => {
+          try {
+            const res = await fetch(new Request(u, { cache: "reload" }));
+            if (!res.ok) return;
+            await shell.put(u, res.clone());
+            // Precache this release's scripts and styles so every page still works
+            // offline right after an update, not only the pages visited since.
+            for (const m of (await res.text()).matchAll(/\/_next\/static\/[^"'\s)\\]+/g)) assets.add(m[0]);
+          } catch {}
+        }),
+      );
+      const statics = await caches.open(STATIC);
+      await Promise.all([...assets].map((a) => statics.add(new Request(a, { cache: "reload" })).catch(() => {})));
       // First install: activate immediately so the app works offline right away.
       if (!(await self.registration.active)) await self.skipWaiting();
     })(),
@@ -44,6 +62,7 @@ self.addEventListener("activate", (event) => {
 
 self.addEventListener("message", (event) => {
   if (event.data?.type === "SKIP_WAITING") self.skipWaiting();
+  if (event.data?.type === "GET_VERSION") event.ports[0]?.postMessage(VERSION);
 });
 
 const isStatic = (url) => url.pathname.startsWith("/_next/static/") || url.pathname.startsWith("/icons/");

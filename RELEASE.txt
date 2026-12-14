@@ -1,3 +1,3 @@
-WeCanWhen 0.3.1
-Built from main@56e07d0
-Service-worker cache v4 so installed apps pick up the new brand icons
+WeCanWhen 0.3.2
+Built from main@e0aaea8
+New design: smoother navigation, add from anywhere, swipe lists
