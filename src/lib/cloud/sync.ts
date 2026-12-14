@@ -7,9 +7,9 @@
  * Row-level security in the database decides what each account may see/do.
  */
 import { useSyncExternalStore } from "react";
-import type { Session, SupabaseClient } from "@supabase/supabase-js";
+import type { RealtimeChannel, Session, SupabaseClient } from "@supabase/supabase-js";
 import { cloud } from "./client";
-import { emptyState, getState, onLocalChange, replaceState, type State } from "../store";
+import { emptyState, getState, onLocalChange, onRetrySave, replaceState, reportOutboxSaved, type State } from "../store";
 import { COLLECTIONS, diffState, enqueue, mergePending, opKey, remapSpace, sortForFlush, type ItemKind, type Op } from "./diff";
 import {
   availabilityRow, eventRow, expenseArgs, isUuid, LOCAL_ME, noteRow, othersWithAccount, pollRows, rowsToLocal, settlementRow, shopRow, taskRow,
@@ -21,13 +21,15 @@ import {
 export interface SyncStatus {
   phase: "off" | "syncing" | "synced" | "offline" | "error";
   pending: number;
+  /** Changes the server kept refusing for an unknown reason: kept on this device, not uploaded (WCW-036). */
+  held: number;
   lastSync?: number;
   error?: string;
 }
-let status: SyncStatus = { phase: "off", pending: 0 };
+let status: SyncStatus = { phase: "off", pending: 0, held: 0 };
 const statusListeners = new Set<() => void>();
 function setStatus(p: Partial<SyncStatus>) {
-  status = { ...status, ...p, pending: queue.length };
+  status = { ...status, ...p, pending: queue.length, held: held.length };
   statusListeners.forEach((l) => l());
 }
 export function useSyncStatus(): SyncStatus {
@@ -41,43 +43,86 @@ export function useSyncStatus(): SyncStatus {
 /* ---------------- outbox ---------------- */
 
 const QKEY = "wcw-outbox-v1";
+/** Dead letters: ops given up on after repeated unexplained failures. Their local rows are kept. */
+const HKEY = "wcw-outbox-held-v1";
 let queue: Op[] = [];
-function loadQueue(): Op[] {
-  try { return JSON.parse(localStorage.getItem(QKEY) ?? "[]") as Op[]; } catch { return []; }
+let held: Op[] = [];
+/** False while the outbox exists only in memory (storage full or blocked). */
+let outboxSaved = true;
+function loadOps(key: string): Op[] {
+  try {
+    const v = JSON.parse(localStorage.getItem(key) ?? "[]") as unknown;
+    return Array.isArray(v) ? (v as Op[]) : [];
+  } catch { return []; }
 }
-function saveQueue() {
-  try { localStorage.setItem(QKEY, JSON.stringify(queue)); } catch {}
+/** Persists the outbox. Returns false (and raises the QA-07 warning) when it could not be stored. */
+function saveQueue(): boolean {
+  let ok = true;
+  try {
+    localStorage.setItem(QKEY, JSON.stringify(queue));
+    if (held.length) localStorage.setItem(HKEY, JSON.stringify(held));
+    else localStorage.removeItem(HKEY);
+  } catch { ok = false; }
+  outboxSaved = ok;
+  reportOutboxSaved(ok);
   setStatus({});
+  return ok;
 }
 
+/** Signed-in account (from the session). */
+let sessionUid: string | null = null;
+/** Account this device's data is linked to: set only after link() succeeded for sessionUid. */
 let userId: string | null = null;
 let timer: ReturnType<typeof setTimeout> | null = null;
 let running: Promise<void> | null = null;
 let rerun = false;
 let wired = false;
-let channel: { unsubscribe: () => unknown } | null = null;
+let channel: RealtimeChannel | null = null;
+/** No uploads before this time after a failure that may pass (server busy, session refresh). */
+let backoffUntil = 0;
+let retryNote: string | undefined;
+let linkAttempts = 0;
 
-class NetworkError extends Error {}
+/**
+ * How an upload failure is handled (WCW-036):
+ * network: offline, keep everything; auth: session expired, keep and retry after refresh;
+ * retry: the server may accept it later; permanent: the server refuses this change, drop it
+ * (the shared copy wins); unknown: retry a few times, then hold it on this device.
+ */
+export type FailureKind = "network" | "auth" | "retry" | "permanent" | "unknown";
+export class SyncError extends Error {
+  constructor(readonly kind: FailureKind, message: string) { super(message); }
+}
+/** Attempts before an op is moved to the held list. */
+export const RETRY_CAP = 10;
+export const UNKNOWN_CAP = 5;
+const MAX_BACKOFF = 5 * 60_000;
+const backoffDelay = (attempts: number) => Math.min(1000 * 2 ** Math.max(attempts, 1), MAX_BACKOFF);
 
 function wire() {
   if (wired || typeof window === "undefined") return;
   wired = true;
-  queue = loadQueue();
+  queue = loadOps(QKEY);
+  held = loadOps(HKEY);
   onLocalChange((prev, next) => {
     if (!next.cloud) return;
     const ops = diffState(prev, next);
     if (!ops.length) return;
     queue = enqueue(queue, ops);
+    // a newer change to a held row replaces the held one
+    const keys = new Set(ops.map(opKey));
+    held = held.filter((h) => !keys.has(opKey(h)));
     saveQueue();
     schedule(300);
   });
+  onRetrySave(() => { if (!outboxSaved && saveQueue()) schedule(0); });
   window.addEventListener("online", () => schedule(0));
   document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && schedule(0));
   setInterval(() => schedule(0), 60_000);
 }
 
 export function schedule(delay = 0) {
-  if (!userId) return;
+  if (!sessionUid) return;
   if (timer) clearTimeout(timer);
   timer = setTimeout(() => { timer = null; void syncNow(); }, delay);
 }
@@ -94,52 +139,110 @@ export async function syncNow(): Promise<void> {
   return running;
 }
 
+function heldNote(): string | undefined {
+  return held.length ? `${held.length} change${held.length === 1 ? "" : "s"} could not be uploaded and stay on this device only` : undefined;
+}
+
 async function cycle() {
   const c = await cloud()?.catch(() => null);
-  if (!c || !userId) return;
+  const uid = sessionUid;
+  if (!c || !uid) return;
   if (typeof navigator !== "undefined" && navigator.onLine === false) return setStatus({ phase: "offline" });
   setStatus({ phase: "syncing" });
   try {
-    const err = await flush(c);
+    if (userId !== uid && !(await ensureLinked(c, uid))) return;
+    const err = Date.now() < backoffUntil ? retryNote : await flush(c);
+    if (!outboxSaved) {
+      // Pending changes exist only in memory: don't overwrite this device's data until they are stored.
+      return setStatus({ phase: "error", error: "Changes waiting to upload could not be saved on this device" });
+    }
     await pull(c);
-    setStatus({ phase: err ? "error" : "synced", lastSync: Date.now(), error: err });
+    const note = err ?? heldNote();
+    setStatus({ phase: note ? "error" : "synced", lastSync: Date.now(), error: note });
   } catch (e) {
-    if (e instanceof NetworkError) setStatus({ phase: "offline" });
-    else setStatus({ phase: "error", error: e instanceof Error ? e.message : "Sync failed" });
+    reportFailure(e);
   }
+}
+
+function reportFailure(e: unknown) {
+  const err = asSyncError(e);
+  if (err.kind === "network") setStatus({ phase: "offline" });
+  else setStatus({ phase: "error", error: err.kind === "retry" || err.kind === "unknown" || err.kind === "auth" ? `${err.message}. Retrying shortly` : err.message });
+}
+
+function backoff(attempts: number) {
+  const delay = backoffDelay(attempts);
+  backoffUntil = Date.now() + delay;
+  schedule(delay);
 }
 
 /* ---------------- session lifecycle ---------------- */
 
-/** Called whenever the account session changes (see CloudSync). */
-export async function onSession(session: Session | null) {
+let sessionChain: Promise<void> = Promise.resolve();
+
+/** Called whenever the account session changes (see CloudSync). Calls run one after another. */
+export function onSession(session: Session | null): Promise<void> {
+  const run = sessionChain.then(() => handleSession(session));
+  sessionChain = run.catch(() => {});
+  return run;
+}
+
+async function handleSession(session: Session | null) {
   wire();
   if (!session) {
-    if (userId) await stop();
+    if (sessionUid) await stop();
     return;
   }
-  if (userId === session.user.id) return;
-  userId = session.user.id;
-  const c = await cloud()?.catch(() => null);
-  if (!c) return;
-  try {
-    await link(c, session.user.id);
-  } catch (e) {
-    setStatus({ phase: e instanceof NetworkError ? "offline" : "error", error: e instanceof Error ? e.message : undefined });
-  }
-  channel?.unsubscribe();
-  channel = c.channel(`wcw-sync-${session.user.id}`)
-    .on("postgres_changes", { event: "*", schema: "public" }, () => schedule(800))
-    .subscribe();
+  const uid = session.user.id;
+  if (sessionUid === uid) return;
+  if (sessionUid) await detach(); // another account without a sign-out in between: link() handles the data
+  sessionUid = uid;
+  linkAttempts = 0;
+  backoffUntil = 0;
   await syncNow();
 }
 
-async function stop() {
+/** Links this device to the account; only then are uploads and downloads allowed. Retried on the next cycle. */
+async function ensureLinked(c: SupabaseClient, uid: string): Promise<boolean> {
+  try {
+    await link(c, uid);
+  } catch (e) {
+    reportFailure(e);
+    linkAttempts += 1;
+    if (asSyncError(e).kind !== "network") schedule(backoffDelay(linkAttempts));
+    return false;
+  }
+  if (sessionUid !== uid) return false; // signed out or switched meanwhile
+  userId = uid;
+  linkAttempts = 0;
+  if (!channel) {
+    channel = c.channel(`wcw-sync-${uid}`)
+      .on("postgres_changes", { event: "*", schema: "public" }, () => schedule(800))
+      .subscribe();
+  }
+  return true;
+}
+
+async function detach() {
+  sessionUid = null;
   userId = null;
-  channel?.unsubscribe();
+  backoffUntil = 0;
+  retryNote = undefined;
+  if (timer) { clearTimeout(timer); timer = null; }
+  const ch = channel;
   channel = null;
+  if (!ch) return;
+  const c = await cloud()?.catch(() => null);
+  try {
+    if (c) await c.removeChannel(ch);
+    else await ch.unsubscribe();
+  } catch {}
+}
+
+async function stop() {
+  await detach();
   // Signed out: remove the account's data from this device unless changes are still waiting to upload.
-  if (queue.length === 0 && getState().cloud) replaceState(emptyState());
+  if (queue.length === 0 && held.length === 0 && getState().cloud) replaceState(emptyState());
   setStatus({ phase: "off" });
 }
 
@@ -149,6 +252,7 @@ async function link(c: SupabaseClient, uid: string) {
   if (s.cloud && s.cloud.userId !== uid) {
     // Another account was used on this device: its data lives in that account.
     queue = [];
+    held = [];
     saveQueue();
     replaceState({ ...emptyState(), cloud: { userId: uid, me: {} } });
     return;
@@ -158,8 +262,9 @@ async function link(c: SupabaseClient, uid: string) {
     return;
   }
   // First sign-in with data made on this device: upload it into the account.
-  const { data, error } = await c.from("spaces").select("id").eq("kind", "personal").eq("owner_id", uid).maybeSingle();
-  if (error) throw toError(error);
+  const r = await c.from("spaces").select("id").eq("kind", "personal").eq("owner_id", uid).maybeSingle();
+  if (r.error) throw toError(r.error, r.status);
+  const data = r.data as { id: string } | null;
   let local = normalizeIds(s);
   const localPersonal = local.spaces.find((x) => x.kind === "personal");
   if (data?.id && localPersonal) local = { ...local, ...remapSpace(local, localPersonal.id, data.id) };
@@ -183,10 +288,28 @@ export function normalizeIds(s: State): State {
 
 /* ---------------- upload ---------------- */
 
-function toError(e: { message?: string; code?: string } | null): Error {
-  const msg = e?.message ?? "Request failed";
-  if (!e?.code && /fetch|network|load failed/i.test(msg)) return new NetworkError(msg);
-  return new Error(msg);
+const RETRY_CODES = new Set(["40001", "40P01", "57014", "57P01", "55P03"]);
+const PERMANENT_CODES = new Set(["42501", "P0001"]);
+
+/** Sorts a failed request into a FailureKind (see SyncError). */
+export function classify(e: { message?: string; code?: string } | null, status?: number): FailureKind {
+  const msg = e?.message ?? "";
+  const code = e?.code ?? "";
+  if (!code && (status === 0 || /fetch|network|load failed/i.test(msg))) return "network";
+  if (status === 401 || /^PGRST3/.test(code) || /jwt expired/i.test(msg)) return "auth";
+  if (/^2[23]/.test(code) || PERMANENT_CODES.has(code)) return "permanent";
+  if (RETRY_CODES.has(code) || /^(08|53)/.test(code)) return "retry";
+  if (status !== undefined && (status >= 500 || status === 429)) return "retry";
+  return "unknown";
+}
+
+function toError(e: { message?: string; code?: string } | null, status?: number): SyncError {
+  return new SyncError(classify(e, status), e?.message || "Request failed");
+}
+
+function asSyncError(e: unknown): SyncError {
+  if (e instanceof SyncError) return e;
+  return new SyncError("unknown", e instanceof Error ? e.message : "A change could not be saved");
 }
 
 const TABLE: Record<ItemKind, string> = {
@@ -194,7 +317,12 @@ const TABLE: Record<ItemKind, string> = {
   poll: "polls", expense: "expenses", settlement: "settlements",
 };
 
-/** Uploads the outbox. Returns a message if some changes were refused (they are dropped and the cloud copy wins). */
+/**
+ * Uploads the outbox in order. Returns a message if some changes were refused:
+ * refused for good (dropped, the cloud copy wins) or held after repeated failures
+ * (kept on this device). A failure that may pass stops the upload, keeps the
+ * change and retries after a backoff, so later changes never overtake it.
+ */
 async function flush(c: SupabaseClient): Promise<string | undefined> {
   let refused: string | undefined;
   const tried = new Set<Op>();
@@ -206,18 +334,40 @@ async function flush(c: SupabaseClient): Promise<string | undefined> {
     try {
       await apply(c, op);
     } catch (e) {
-      if (e instanceof NetworkError) throw e;
-      refused = e instanceof Error ? e.message : "A change could not be saved";
+      const err = asSyncError(e);
+      if (err.kind === "network") throw err;
+      if (err.kind === "auth") {
+        retryNote = `${err.message}. Retrying shortly`;
+        backoff(1);
+        throw err;
+      }
+      if (err.kind === "permanent") {
+        refused = err.message;
+      } else {
+        const attempts = (op.attempts ?? 0) + 1;
+        if (attempts < (err.kind === "retry" ? RETRY_CAP : UNKNOWN_CAP)) {
+          queue = queue.map((q) => (q === op ? { ...op, attempts } : q));
+          saveQueue();
+          retryNote = `${err.message}. Retrying shortly`;
+          backoff(attempts);
+          throw err;
+        }
+        // give up uploading it, but keep the local row (unless a newer change to it is already queued)
+        if (!queue.some((q) => q !== op && opKey(q) === opKey(op))) held = enqueue(held, [{ ...op, attempts }]);
+        refused = `${err.message}. The change stays on this device only`;
+      }
     }
-    // drop it unless a newer change to the same row arrived meanwhile
-    queue = queue.filter((q) => !(opKey(q) === opKey(op) && q.op === op.op));
+    // remove exactly this op: a newer change to the same row queued meanwhile stays
+    queue = queue.filter((q) => q !== op);
     saveQueue();
   }
+  backoffUntil = 0;
+  retryNote = undefined;
   return refused;
 }
 
-const check = <T extends { error: { message?: string; code?: string } | null }>(r: T): T => {
-  if (r.error) throw toError(r.error);
+const check = <T extends { error: { message?: string; code?: string } | null; status?: number }>(r: T): T => {
+  if (r.error) throw toError(r.error, r.status);
   return r;
 };
 
@@ -265,7 +415,15 @@ async function apply(c: SupabaseClient, op: Op) {
   const item = (s[COLLECTIONS[op.kind]] as { id: string }[]).find((x) => x.id === op.id);
   if (!item) return;
   switch (op.kind) {
-    case "event": check(await c.from(table).upsert(eventRow(item as never))); break;
+    case "event": {
+      const row = eventRow(item as never);
+      check(await c.from(table).upsert(row));
+      // made from a poll: link the poll back now that the event exists (the poll was uploaded first)
+      if (row.from_poll_id && s.polls.find((p) => p.id === row.from_poll_id)?.eventId === row.id) {
+        check(await c.from("polls").update({ event_id: row.id }).eq("id", row.from_poll_id).is("event_id", null));
+      }
+      break;
+    }
     case "availability": check(await c.from(table).upsert(availabilityRow(item as never, me))); break;
     case "task": {
       const row = taskRow(item as never, me);
@@ -289,7 +447,12 @@ async function apply(c: SupabaseClient, op: Op) {
       const votes = allVotes.filter((v) => !theirs.has(v.member_id));
       check(await c.from("polls").upsert({ ...poll, confirmed_option_id: null, event_id: null }, { ignoreDuplicates: true }));
       if (options.length) check(await c.from("poll_options").upsert(options));
-      check(await c.from("polls").update({ question: poll.question, closes_on: poll.closes_on, confirmed_option_id: poll.confirmed_option_id, event_id: poll.event_id }).eq("id", poll.id));
+      // an event still waiting to upload can't be pointed at yet: the event's upload sets the link
+      const eventPending = poll.event_id !== null && queue.some((q) => q.kind === "event" && q.id === poll.event_id && q.op === "put");
+      check(await c.from("polls").update({
+        question: poll.question, closes_on: poll.closes_on, confirmed_option_id: poll.confirmed_option_id,
+        ...(eventPending ? {} : { event_id: poll.event_id }),
+      }).eq("id", poll.id));
       const ids = options.map((o) => o.id);
       if (!ids.length) break;
       const existing = check(await c.from("poll_votes").select("option_id, member_id").in("option_id", ids)).data as { option_id: string; member_id: string }[];
@@ -310,8 +473,8 @@ async function all<T>(c: SupabaseClient, table: string, cols = "*", since?: { co
   for (let from = 0; ; from += 1000) {
     let q = c.from(table).select(cols).order(orderBy).range(from, from + 999);
     if (since) q = q.gt(since.col, since.iso);
-    const { data, error } = await q;
-    if (error) throw toError(error);
+    const { data, error, status } = await q;
+    if (error) throw toError(error, status);
     out.push(...((data ?? []) as T[]));
     if (!data || data.length < 1000) return out;
   }
@@ -322,7 +485,7 @@ async function pull(c: SupabaseClient) {
   if (!uid) return;
   const recent = { col: "ends_at", iso: new Date(Date.now() - 90 * 86_400_000).toISOString() };
   const [profile, spaces, members, events, availability, tasks, shopping, notes, polls, pollOptions, pollVotes, expenses, shares, settlements] = await Promise.all([
-    c.from("profiles").select("id, display_name, currency").eq("id", uid).maybeSingle().then((r) => { if (r.error) throw toError(r.error); return r.data; }),
+    c.from("profiles").select("id, display_name, currency").eq("id", uid).maybeSingle().then((r) => { if (r.error) throw toError(r.error, r.status); return r.data; }),
     all(c, "spaces", "id, name, kind, owner_id, created_at"),
     all(c, "space_members", "id, space_id, user_id, display_name, role"),
     all(c, "events"),
@@ -338,11 +501,13 @@ async function pull(c: SupabaseClient) {
     all(c, "settlements"),
   ]);
   if (uid !== userId) return; // signed out meanwhile
+  if (!outboxSaved) return; // pending changes only in memory: keep this device's data as it is
   const rows = { profile, spaces, members, events, availability, tasks, shopping, notes, polls, pollOptions, pollVotes, expenses, shares, settlements } as CloudRows;
   const { data, me, profile: p } = rowsToLocal(rows, uid);
   const cur = getState();
-  const merged = mergePending(data, cur, queue);
-  const profilePending = queue.some((q) => q.kind === "profile");
+  // held changes keep their local rows like pending ones (queued ops last: they are newer)
+  const merged = mergePending(data, cur, [...held, ...queue]);
+  const profilePending = queue.some((q) => q.kind === "profile") || held.some((q) => q.kind === "profile");
   replaceState({
     ...cur,
     ...merged,
@@ -364,9 +529,9 @@ export class InviteError extends Error {}
 /** Creates a one-time invite link (7 days). For a named person, they take over that name and history. */
 export async function createInviteLink(spaceId: string, memberId?: string): Promise<string> {
   const c = await cloud()?.catch(() => null);
-  if (!c || !userId) throw new InviteError("Sign in to invite people.");
+  if (!c || !sessionUid) throw new InviteError("Sign in to invite people.");
   await syncNow();
-  if (queue.some((q) => q.spaceId === spaceId || (q.kind === "space" && q.id === spaceId))) throw new InviteError("This space is still syncing. Try again when you’re online.");
+  if (!userId || [...queue, ...held].some((q) => q.spaceId === spaceId || (q.kind === "space" && q.id === spaceId))) throw new InviteError("This space is still syncing. Try again when you’re online.");
   const sp = getState().spaces.find((x) => x.id === spaceId);
   if (!sp) throw new InviteError("This space is no longer available.");
   const { data, error } = await c.rpc("create_invitation", { p_space: sp.id, p_member: memberId && memberId !== LOCAL_ME ? memberId : null });
@@ -377,8 +542,9 @@ export async function createInviteLink(spaceId: string, memberId?: string): Prom
 /** Joins the space for an invite token. Returns the space id. */
 export async function claimInvite(token: string): Promise<string> {
   const c = await cloud()?.catch(() => null);
-  if (!c || !userId) throw new InviteError("Sign in first.");
+  if (!c || !sessionUid) throw new InviteError("Sign in first.");
   await syncNow(); // uploads the name you just entered
+  if (!userId) throw new InviteError("Your account isn’t connected yet. Try again when you’re online.");
   const { data, error } = await c.rpc("claim_invitation", { p_token: token });
   if (error) throw new InviteError(error.message);
   await syncNow();

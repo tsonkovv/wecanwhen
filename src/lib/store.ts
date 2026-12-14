@@ -142,12 +142,36 @@ export function onLocalChange(fn: ChangeListener) {
  * before they close the tab and lose the changes (QA-07).
  */
 let saveFailed = false;
+/** The app data itself could not be saved. */
+let stateSaveFailed = false;
+/** Changes waiting to upload (cloud sync outbox) could not be saved (WCW-036). */
+let outboxSaveFailed = false;
 const saveListeners = new Set<() => void>();
+const retryHooks = new Set<() => void>();
 
-function setSaveFailed(failed: boolean) {
+function refreshSaveFailed() {
+  const failed = stateSaveFailed || outboxSaveFailed;
   if (failed === saveFailed) return;
   saveFailed = failed;
   saveListeners.forEach((l) => l());
+}
+
+function setSaveFailed(failed: boolean) {
+  stateSaveFailed = failed;
+  refreshSaveFailed();
+}
+
+/** The sync engine reports whether its outbox is stored on this device; a failure raises the same warning (QA-07). */
+export function reportOutboxSaved(ok: boolean) {
+  if (!ok && !outboxSaveFailed) recordError("error", new Error("Could not save pending sync changes on this device"));
+  outboxSaveFailed = !ok;
+  refreshSaveFailed();
+}
+
+/** Runs when the user retries saving, so the sync outbox is retried too. */
+export function onRetrySave(fn: () => void) {
+  retryHooks.add(fn);
+  return () => retryHooks.delete(fn);
 }
 
 /** Tries to save the current state again. Returns true when it is now stored. */
@@ -157,7 +181,7 @@ function persist(next: State): boolean {
     setSaveFailed(false);
     return true;
   } catch (err) {
-    if (!saveFailed) recordError("error", new Error(`Could not save on this device: ${(err as Error)?.name ?? "unknown"}`));
+    if (!stateSaveFailed) recordError("error", new Error(`Could not save on this device: ${(err as Error)?.name ?? "unknown"}`));
     setSaveFailed(true);
     return false;
   }
@@ -181,7 +205,9 @@ export function useSaveFailed(): boolean {
 
 /** Retries the save, e.g. after the user freed space. */
 export function retrySave(): boolean {
-  return persist(get());
+  persist(get());
+  retryHooks.forEach((fn) => fn());
+  return !saveFailed;
 }
 
 /**

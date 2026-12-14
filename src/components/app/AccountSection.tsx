@@ -88,7 +88,7 @@ export function AccountSection({ embedded = false }: { embedded?: boolean }) {
               width="100%"
               label="Sign out on this device"
               isLoading={busy}
-              onClick={() => (sync.pending > 0 ? setConfirmOut(true) : doSignOut())}
+              onClick={() => (sync.pending + sync.held > 0 ? setConfirmOut(true) : doSignOut())}
             />
           </VStack>
         ) : !sentTo ? (
@@ -144,7 +144,7 @@ export function AccountSection({ embedded = false }: { embedded?: boolean }) {
         isOpen={confirmOut}
         onOpenChange={setConfirmOut}
         title="Sign out with changes waiting?"
-        description={`${sync.pending} change${sync.pending === 1 ? "" : "s"} haven’t uploaded yet. They stay on this device until you sign in again.`}
+        description={`${sync.pending + sync.held} change${sync.pending + sync.held === 1 ? "" : "s"} haven’t uploaded yet. They stay on this device until you sign in again.`}
         actionLabel="Sign out anyway"
         actionVariant="destructive"
         onAction={() => { setConfirmOut(false); void doSignOut(); }}
@@ -173,7 +173,11 @@ function syncLabel(s: ReturnType<typeof useSyncStatus>): string {
     case "syncing": return "Syncing…";
     case "synced": return `Synced${s.lastSync ? ` at ${new Date(s.lastSync).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}` : ""}${waiting}`;
     case "offline": return `Offline: changes are saved here and upload when you’re back online${waiting}`;
-    case "error": return `Some changes couldn’t be saved: ${s.error ?? "unknown error"}. The shared copy was kept.`;
+    case "error":
+      // Retried or held changes are still on this device (WCW-036): only a refused change means the shared copy won.
+      if (s.error?.endsWith("Retrying shortly")) return `Couldn’t sync yet: ${s.error}.${waiting}`;
+      if (s.held) return `${s.error ?? "Some changes couldn’t be uploaded"}.${waiting}`;
+      return `Some changes couldn’t be saved: ${s.error ?? "unknown error"}. The shared copy was kept.`;
     default: return "Connecting…";
   }
 }
