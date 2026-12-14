@@ -3,15 +3,19 @@ import type { Metadata } from "next";
 import { BRAND } from "@/lib/brand";
 import { Icon, type IconName } from "@/components/Icon";
 import { OpenAppLink } from "@/components/landing/OpenAppLink";
-import { PersonaArt } from "@/components/landing/PersonaArt";
 import { OverlapDemo } from "@/components/landing/OverlapDemo";
-import { PhoneMock } from "@/components/landing/PhoneMock";
+import { AppScreen } from "@/components/landing/AppScreen";
+import { TogetherHook } from "@/components/landing/TogetherHook";
+import { Audiences } from "@/components/landing/Audiences";
+import { WhyUs } from "@/components/landing/WhyUs";
 import { FeatureShowcase } from "@/components/landing/FeatureShowcase";
 import { PricingPlans } from "@/components/landing/PricingPlans";
 import { StandaloneRedirect } from "@/components/landing/StandaloneRedirect";
 import { MobileMenu } from "@/components/landing/MobileMenu";
 import { StickyCta } from "@/components/landing/StickyCta";
 import { SiteFooter } from "@/components/landing/SiteFooter";
+import "@astryxdesign/core/reset.css";
+import "@astryxdesign/core/astryx.css";
 import "./landing.css";
 
 export const metadata: Metadata = {
@@ -42,11 +46,6 @@ const structuredData = {
   offers: { "@type": "Offer", price: "0", priceCurrency: "EUR" },
 };
 
-/*
- * Hero photo: drop public/images/hero.jpg (licensed, landscape, at least 1600 px wide)
- * and it appears behind the phone; until then a soft brand glow is shown.
- */
-
 const heroFeatures: { icon: IconName; tone: string; label: string; soon?: boolean }[] = [
   { icon: "calendar", tone: "soft-lilac", label: "Share schedules" },
   { icon: "checkCircle", tone: "soft-lime", label: "Plan together" },
@@ -67,13 +66,6 @@ const extras: { icon: IconName; tone: string; title: string; body: string }[] = 
   { icon: "layers", tone: "soft-lilac", title: "Every circle, one calendar", body: "Partner, flatmates, the football lot: every space in one view, each labelled, or focus on just one." },
   { icon: "shield", tone: "soft-lime", title: "Private rooms, not a feed", body: "No ads, no feed, no contact scraping. Each space is its own private room." },
   { icon: "phone", tone: "soft-coral", title: "On your home screen in seconds", body: "No app store and no sign-up. Add it to your home screen and it works offline too." },
-];
-
-const people: { kind: "couples" | "households" | "friends" | "travel"; icon: IconName; title: string; body: string }[] = [
-  { kind: "couples", icon: "heart", title: "Couples", body: "Opposite shifts? See the evenings you’re both actually off, and stop missing each other." },
-  { kind: "households", icon: "home", title: "Households", body: "One shopping list, chores with a name and a due date, and nobody has to nag." },
-  { kind: "friends", icon: "users", title: "Friends", body: "Put three dates to a vote. The poll closes, the winner is booked, the bill is split." },
-  { kind: "travel", icon: "plane", title: "Travel groups", body: "Find the dates everyone can make, then split the cabin and the fuel to the cent. Itineraries soon." },
 ];
 
 const roadmap = [
@@ -103,6 +95,7 @@ export default function Landing() {
         </Link>
         <nav className="lp-top-nav" aria-label="Page">
           <a href="#features">Features</a>
+          <a href="#why-us">Why us</a>
           <a href="#how">How it works</a>
           <a href="#pricing">Pricing</a>
           <a href="#faq">FAQ</a>
@@ -141,8 +134,9 @@ export default function Landing() {
             </ul>
           </div>
           <div className="lp-hero-art">
-            <div className="lp-photo lp-photo-hero" style={{ backgroundImage: "url(/images/hero.jpg), var(--hero-glow)" }} />
-            <PhoneMock />
+            <div className="lp-hero-glow" />
+            <AppScreen name="together-result" alt="" className="lp-screen-hero-back" />
+            <AppScreen name="today" alt="WeCanWhen Today screen: the next time Emma and Jamie are both free, confirmed, and what’s coming up" className="lp-screen-hero" eager />
             <div className="lp-float lp-float-1"><span className="lp-float-icon soft-lime"><Icon name="check" size={14} /></span><span><b>Sat 19:00</b> confirmed</span></div>
             <div className="lp-float lp-float-2"><span className="lp-float-icon soft-lilac"><Icon name="clock" size={14} /></span><span>Alex is free from 14:00</span></div>
           </div>
@@ -169,7 +163,7 @@ export default function Landing() {
           </div>
         </section>
 
-        <section id="why" className="lp-section">
+        <section id="problem" className="lp-section">
           <div className="lp-hook">
             <div className="lp-hook-chat" aria-label="A typical group chat">
               <p className="lp-hook-top"><span className="lp-hook-avs" aria-hidden><i>M</i><i>A</i><i>S</i></span> Weekend plans <small>4 people</small></p>
@@ -186,6 +180,8 @@ export default function Landing() {
             </div>
           </div>
         </section>
+
+        <TogetherHook />
 
         <section id="try" className="lp-section lp-try">
           <div className="lp-section-head">
@@ -220,22 +216,13 @@ export default function Landing() {
           </ol>
         </section>
 
-        <section className="lp-section">
+        <section id="who" className="lp-section">
           <div className="lp-section-head">
-            <p className="lp-kicker">For different people</p>
-            <h2>One app for every “us”</h2>
+            <p className="lp-kicker">Made for every “us”</p>
+            <h2>Couples, flatmates, friends, trips. Same app.</h2>
+            <p>Pick yours and see what a week with WeCanWhen looks like.</p>
           </div>
-          <div className="lp-people">
-            {people.map((p) => (
-              <article key={p.title} className="lp-person">
-                <PersonaArt kind={p.kind} />
-                <div>
-                  <h3><span className="lp-person-icon"><Icon name={p.icon} size={18} /></span>{p.title}</h3>
-                  <p>{p.body}</p>
-                </div>
-              </article>
-            ))}
-          </div>
+          <Audiences />
         </section>
 
         <section id="features" className="lp-section">
@@ -259,6 +246,19 @@ export default function Landing() {
           <div className="lp-midcta">
             <p><b>Free, no sign-up, ready in 30 seconds.</b> Make a space, add your people, find your first free evening.</p>
             <OpenAppLink className="lp-btn lp-btn-lg" />
+          </div>
+        </section>
+
+        <section id="why-us" className="lp-section">
+          <div className="lp-section-head">
+            <p className="lp-kicker">Why WeCanWhen</p>
+            <h2>One app instead of a group chat, a Doodle and a Splitwise.</h2>
+            <p>The tools you use now each do one slice. WeCanWhen starts where they stop: with when you’re actually free.</p>
+          </div>
+          <WhyUs />
+          <div className="lp-midcta">
+            <p><b>Try the fastest part first.</b> Send one link and see when you’re both free this week. No app, no sign-up.</p>
+            <Link href="/t" className="lp-btn lp-btn-lg">Make my free-time link <Icon name="arrowRight" size={18} /></Link>
           </div>
         </section>
 
@@ -334,7 +334,10 @@ export default function Landing() {
         <section className="lp-final">
           <img src="/brand/icon.svg" alt="" width={72} height={72} />
           <h2>Who are you making time for this week?</h2>
-          <OpenAppLink className="lp-btn lp-btn-lg lp-btn-light" />
+          <div className="lp-final-ctas">
+            <OpenAppLink className="lp-btn lp-btn-lg lp-btn-light" />
+            <Link href="/t" className="lp-btn lp-btn-lg lp-btn-outline">Or send a free-time link</Link>
+          </div>
         </section>
       </main>
 
