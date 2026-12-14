@@ -25,7 +25,7 @@ import { glyph } from "@/components/ui/glyph";
 import { asTime } from "@/components/ui/dateTypes";
 import { PageHeader, SectionHeader } from "@/components/ui/kit";
 import type { CandidateWindow } from "@/lib/domain/availability";
-import { addDays, dayBounds, fmtDateLong, fmtDayShort, fmtHours, fmtRange, fmtTime, fmtWeekdayNarrow, hhmmFromMs, intervalFrom, isoFromMs, todayISO, weekDays } from "@/lib/dates";
+import { addDays, atLocal, dayBounds, fmtDateLong, fmtDayShort, fmtHours, fmtRange, fmtTime, fmtWeekdayNarrow, hhmmFromMs, intervalFrom, isoFromMs, todayISO, weekDays } from "@/lib/dates";
 import { memberDay, weekPlan } from "@/lib/plan";
 import { ActionError, actions, memberName, useAppState, ME, type State } from "@/lib/store";
 import { celebrate } from "@/lib/celebrate";
@@ -75,6 +75,16 @@ export default function FindTimePage() {
   const setPick = (k: string, on: boolean) => setPicked((p) => (on ? (p.includes(k) ? p : [...p, k]) : p.filter((x) => x !== k)));
   const allWindows = [...confirmed, ...possible];
   const who = (id: string) => (id === ME ? "You" : memberName(s, id));
+  // The square after the one being edited: same person's next day, then the next person's first day.
+  const nextCell = (() => {
+    if (!editing) return null;
+    const di = days.indexOf(editing.date);
+    const mi = space.members.findIndex((m) => m.id === editing.memberId);
+    if (di < 0 || mi < 0) return null;
+    if (di < days.length - 1) return { memberId: editing.memberId, date: days[di + 1] };
+    if (mi < space.members.length - 1) return { memberId: space.members[mi + 1].id, date: days[0] };
+    return null;
+  })();
 
   // A window: tick it to put it in a poll (label and box are one big target), or plan it now.
   const windowCard = (w: CandidateWindow) => (
@@ -153,6 +163,9 @@ export default function FindTimePage() {
 
       <VStack gap={3} as="section" aria-labelledby="conf-h">
         <SectionHeader id="conf-h" title="Everyone’s free" action={confirmed.length ? <Badge variant="success" label={String(confirmed.length)} /> : undefined} />
+        {allWindows.length > 1 && picked.length === 0 && (
+          <Text type="supporting" color="secondary">Tap Plan to put one in the calendar, or tick two or more to let everyone vote.</Text>
+        )}
         {confirmed.length === 0 ? (
           <Card variant="muted"><EmptyState isCompact title={`No ${minHours} h overlap yet`} description="Fill in the question-mark squares above. Unknown never counts as free." /></Card>
         ) : (
@@ -188,7 +201,14 @@ export default function FindTimePage() {
               <Heading level={2}>{who(editing.memberId)}</Heading>
               <Text color="secondary">{fmtDateLong(editing.date)}</Text>
             </VStack>
-            <AvailabilityEditor s={s} spaceId={space.id} memberId={editing.memberId} date={editing.date} />
+            <AvailabilityEditor key={`${editing.memberId}-${editing.date}`} s={s} spaceId={space.id} memberId={editing.memberId} date={editing.date} />
+            {/* Filling a week is 14 taps, not 14 open-and-close trips: step to the next square from here. */}
+            <HStack gap={2}>
+              {nextCell && (
+                <Button variant="primary" size="lg" width="100%" label={nextCell.memberId === editing.memberId ? "Next day" : `Next: ${who(nextCell.memberId)}`} endContent={<Icon icon="chevronRight" />} onClick={() => setEditing(nextCell)} />
+              )}
+              <Button variant={nextCell ? "secondary" : "primary"} size="lg" width="100%" label="Done" onClick={() => setEditing(null)} />
+            </HStack>
           </VStack>
         )}
       </BottomSheet>
@@ -311,7 +331,7 @@ function AvailabilityEditor({ s, spaceId, memberId, date }: { s: State; spaceId:
         {presets.map((p) => (
           <button key={p.label} type="button" className={`preset-tile is-${p.status}`} onClick={() => add(p.from, p.to, p.status)}>
             <strong>{p.label}</strong>
-            <span>{p.from}–{p.to}</span>
+            <span>{fmtTime(atLocal(date, p.from))}–{fmtTime(atLocal(date, p.to))}</span>
           </button>
         ))}
       </Grid>
