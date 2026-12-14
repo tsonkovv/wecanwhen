@@ -34,7 +34,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
   ok(await vis('text=No confirmed shared time yet'), 'Today shows unknown-availability hero');
 
   // Find time: next week, Wednesday, both free all day
-  await p.click('nav >> text=Calendar'); await p.waitForURL('**/calendar'); await p.click('a.btn:has-text("Find time")');
+  await p.click('nav >> text=Calendar'); await p.waitForURL('**/calendar'); await p.getByRole('link', { name: 'Find time', exact: true }).filter({ visible: true }).first().click();
   await p.waitForURL('**/find-time');
   for (const who of ['You', 'Robin']) {
     await p.click(`button[aria-label^="${who}, Wednesday"]`);
@@ -56,7 +56,8 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
   await p.waitForURL('**/space?**');
   ok(await vis('text=When works for everyone?'), 'poll created from Find time');
   await p.locator('.poll-vote').first().click();
-  await p.selectOption('.inline-select', { label: 'Robin' });
+  await p.getByRole('combobox', { name: /Voting as/ }).filter({ visible: true }).click();
+  await p.getByRole('option', { name: 'Robin' }).click();
   await p.locator('.poll-vote').first().click();
   await p.click('text=Confirm & add to calendar');
   ok(await vis('text=Added to the calendar'), 'poll confirmed into an event');

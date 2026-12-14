@@ -1,7 +1,10 @@
 import type { Metadata, Viewport } from "next";
 import { Figtree, Inter } from "next/font/google";
 import { ServiceWorker } from "@/components/ServiceWorker";
+import { Providers } from "@/components/Providers";
 import { BRAND } from "@/lib/brand";
+import "@astryxdesign/core/reset.css";
+import "@astryxdesign/core/astryx.css";
 import "./globals.css";
 
 // Both fonts are SIL Open Font License; self-hosted at build by next/font.
@@ -43,7 +46,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <script dangerouslySetInnerHTML={{ __html: themeBoot }} />
       </head>
       <body>
-        {children}
+        <Providers>{children}</Providers>
         <ServiceWorker />
       </body>
     </html>

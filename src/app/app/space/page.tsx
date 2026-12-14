@@ -1,4 +1,9 @@
 "use client";
+import { Banner } from "@astryxdesign/core/Banner";
+import { Selector } from "@astryxdesign/core/Selector";
+import { TextInput } from "@astryxdesign/core/TextInput";
+import { Button } from "@astryxdesign/core/Button";
+import { IconButton } from "@astryxdesign/core/IconButton";
 import Link from "next/link";
 import { Icon } from "@/components/Icon";
 import { Suspense, useState } from "react";
@@ -85,8 +90,8 @@ function QuickAdd({ placeholder, onAdd, label }: { placeholder: string; onAdd: (
   const [v, setV] = useState("");
   return (
     <form className="quick-add" onSubmit={(e) => { e.preventDefault(); if (v.trim()) { onAdd(v); setV(""); } }}>
-      <input value={v} onChange={(e) => setV(e.target.value)} placeholder={placeholder} aria-label={label} maxLength={100} />
-      <button className="btn small" aria-label={label}>Add</button>
+      <TextInput label={label} isLabelHidden value={v} onChange={setV} placeholder={placeholder} width="100%" />
+      <Button label="Add" variant="primary" type="submit" />
     </form>
   );
 }
@@ -110,7 +115,7 @@ function Shopping({ s, sp }: { s: State; sp: Space }) {
       </ul>
       {bought.length > 0 && (
         <>
-          <div className="row-between"><h3>In the basket ({bought.length})</h3><button className="btn ghost small" onClick={() => actions.clearBought(sp.id)}>Clear</button></div>
+          <div className="row-between"><h3>In the basket ({bought.length})</h3><Button label="Clear" variant="ghost" size="sm" onClick={() => actions.clearBought(sp.id)} /></div>
           <ul className="list">
             {bought.map((x) => (
               <li key={x.id} className="card item tight done">
@@ -145,7 +150,7 @@ function Tasks({ s, sp }: { s: State; sp: Space }) {
                 </p>
               )}
             </div>
-            <button type="button" className="icon-btn" aria-label={`Delete ${t.title}`} onClick={() => actions.deleteTask(t.id)}><Icon name="x" size={18} /></button>
+            <IconButton label={`Delete ${t.title}`} variant="ghost" size="sm" icon={<Icon name="x" size={18} />} onClick={() => actions.deleteTask(t.id)} />
           </li>
         ))}
       </ul>
@@ -159,13 +164,9 @@ function Polls({ s, sp }: { s: State; sp: Space }) {
   return (
     <div className="stack">
       <div className="row-between">
-        <label className="row-gap">
-          <span className="caption">Voting as</span>
-          <select value={voter} onChange={(e) => setVoter(e.target.value)} className="inline-select">
-            {sp.members.map((m) => <option key={m.id} value={m.id}>{m.id === ME ? "Me" : m.name}</option>)}
-          </select>
-        </label>
-        <Link href="/app/add?type=poll" className="btn small">+ Poll</Link>
+        <Selector label="Voting as" size="sm" variant="secondary" value={voter} onChange={(v) => v && setVoter(v)}
+          options={sp.members.map((m) => ({ value: m.id, label: m.id === ME ? "Me" : m.name }))} />
+        <Button href="/app/add?type=poll" label="Poll" variant="primary" size="sm" icon={<Icon name="plus" size={16} />} />
       </div>
       {polls.length === 0 && <p className="empty">No polls yet. Pick times in Find time, or ask any question.</p>}
       {polls.map((p) => {
@@ -175,7 +176,7 @@ function Polls({ s, sp }: { s: State; sp: Space }) {
           <section key={p.id} className="card stack">
             <div className="row-between">
               <h3>{p.question}</h3>
-              <button type="button" className="icon-btn" aria-label="Delete poll" onClick={() => confirm("Delete this poll?") && actions.deletePoll(p.id)}><Icon name="x" size={18} /></button>
+              <IconButton label="Delete poll" variant="ghost" size="sm" icon={<Icon name="x" size={18} />} onClick={() => confirm("Delete this poll?") && actions.deletePoll(p.id)} />
             </div>
             <p className="caption">
               {p.confirmedOptionId ? "Decided" : `${total} vote${total === 1 ? "" : "s"}${p.deadline ? ` · closes ${fmtDayShort(atLocal(p.deadline, "12:00"))}` : ""}`}
@@ -194,9 +195,7 @@ function Polls({ s, sp }: { s: State; sp: Space }) {
                     {o.votes.length > 0 && <span className="caption-inherit voters">{o.votes.map((v) => (v === ME ? "you" : memberName(s, v))).join(", ")}</span>}
                   </button>
                   {!p.confirmedOptionId && o.votes.length === max && max > 0 && (
-                    <button type="button" className="btn small" onClick={() => actions.confirmPoll(p.id, o.id)}>
-                      {o.start ? "Confirm & add to calendar" : "Confirm"}
-                    </button>
+                    <Button variant="primary" size="sm" label={o.start ? "Confirm & add to calendar" : "Confirm"} onClick={() => actions.confirmPoll(p.id, o.id)} />
                   )}
                 </div>
               );
@@ -217,7 +216,7 @@ function Money({ s, sp }: { s: State; sp: Space }) {
   const fmt = (n: number, c: Currency) => formatMoney({ amountMinor: n, currency: c }, loc);
   return (
     <div className="stack">
-      <Link href="/app/add?type=expense" className="btn block">+ Add expense</Link>
+      <Button href="/app/add?type=expense" label="Add expense" variant="primary" size="lg" width="100%" icon={<Icon name="plus" size={18} />} />
       {expenses.length === 0 && <p className="empty">No shared costs yet. WeCanWhen keeps track of who owes whom. It never moves money.</p>}
       {currencies.map((c) => {
         const bal = balances(c, expenses, settlements);
@@ -237,7 +236,7 @@ function Money({ s, sp }: { s: State; sp: Space }) {
             {sugg.map((x, i) => (
               <div key={i} className="card item tight">
                 <div className="body"><p className="row-gap">{memberName(s, x.from)} <Icon name="arrowRight" size={16} /> {memberName(s, x.to)}</p><p className="caption">{fmt(x.amountMinor, c)}</p></div>
-                <button className="btn small secondary" onClick={() => actions.addSettlement({ ...x, spaceId: sp.id, date: todayISO() })}>Mark paid</button>
+                <Button label="Mark paid" variant="secondary" size="sm" onClick={() => actions.addSettlement({ ...x, spaceId: sp.id, date: todayISO() })} />
               </div>
             ))}
           </section>
@@ -252,7 +251,7 @@ function Money({ s, sp }: { s: State; sp: Space }) {
               <p className="caption">{memberName(s, e.paidBy)} paid · split {e.shares.length} ways · {fmtDayShort(atLocal(e.date, "12:00"))}</p>
             </div>
             <strong>{fmt(e.totalMinor, e.currency)}</strong>
-            <button type="button" className="icon-btn" aria-label={`Delete ${e.title}`} onClick={() => confirm(`Delete “${e.title}”?`) && actions.deleteExpense(e.id)}><Icon name="x" size={18} /></button>
+            <IconButton label={`Delete ${e.title}`} variant="ghost" size="sm" icon={<Icon name="x" size={18} />} onClick={() => confirm(`Delete “${e.title}”?`) && actions.deleteExpense(e.id)} />
           </li>
         ))}
       </ul>
@@ -274,7 +273,7 @@ function Notes({ s, sp }: { s: State; sp: Space }) {
           <p>{n.text}</p>
           <div className="row-between">
             <span className="caption">{fmtDayShort(n.createdAt)} · {fmtTime(n.createdAt)}</span>
-            <button type="button" className="icon-btn" aria-label="Delete note" onClick={() => actions.deleteNote(n.id)}><Icon name="x" size={18} /></button>
+            <IconButton label="Delete note" variant="ghost" size="sm" icon={<Icon name="x" size={18} />} onClick={() => actions.deleteNote(n.id)} />
           </div>
         </div>
       ))}
@@ -294,22 +293,22 @@ function People({ sp }: { sp: Space }) {
             <span className="dot bg-peri" aria-hidden>{m.name[0]?.toUpperCase()}</span>
             <div className="body"><p>{m.id === ME ? `${m.name} (you)` : m.name}</p><p className="caption">{m.id === sp.owner ? "Owner" : "Member"}</p></div>
             {m.id !== ME && (
-              <button type="button" className="icon-btn" aria-label={`Remove ${m.name}`} onClick={() => confirm(`Remove ${m.name}? Their shared availability in this space is removed too.`) && actions.removeMember(sp.id, m.id)}><Icon name="x" size={18} /></button>
+              <IconButton label={`Remove ${m.name}`} variant="ghost" size="sm" icon={<Icon name="x" size={18} />} onClick={() => confirm(`Remove ${m.name}? Their shared availability in this space is removed too.`) && actions.removeMember(sp.id, m.id)} />
             )}
           </li>
         ))}
       </ul>
       <QuickAdd placeholder="Add a person by name" label="Add person" onAdd={(v) => { try { actions.addMember(sp.id, v); setErr(""); } catch (x) { setErr(x instanceof ActionError ? x.message : "Couldn’t add."); } }} />
-      {err && <p className="error" role="alert">{err}</p>}
+      {err && <Banner status="error" title={err} />}
       <p className="caption">{sp.members.length}/{memberCap(false)} people on Free. Invite links that let people join from their own phones come with accounts.</p>
       <h3>Settings</h3>
       <form className="quick-add" onSubmit={(e) => { e.preventDefault(); if (name.trim()) actions.renameSpace(sp.id, name.trim()); }}>
-        <input value={name} onChange={(e) => setName(e.target.value)} aria-label="Space name" maxLength={40} />
-        <button className="btn small secondary">Rename</button>
+        <TextInput label="Space name" isLabelHidden value={name} onChange={setName} width="100%" />
+        <Button label="Rename" variant="secondary" size="sm" type="submit" />
       </form>
-      <button className="btn danger" onClick={() => {
+      <Button label="Delete space" variant="destructive" size="md" onClick={() => {
         if (confirm(`Delete “${sp.name}” and everything in it from this device? This can’t be undone.`)) { actions.deleteSpace(sp.id); router.push("/app/spaces"); }
-      }}>Delete space</button>
+      }} />
     </div>
   );
 }

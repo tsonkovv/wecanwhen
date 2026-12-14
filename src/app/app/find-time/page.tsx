@@ -3,6 +3,12 @@ import Link from "next/link";
 import { Icon } from "@/components/Icon";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { Button } from "@astryxdesign/core/Button";
+import { CheckboxInput } from "@astryxdesign/core/CheckboxInput";
+import { IconButton } from "@astryxdesign/core/IconButton";
+import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
+import { Selector } from "@astryxdesign/core/Selector";
+import { TextInput } from "@astryxdesign/core/TextInput";
 import { Modal } from "@/components/app/Modal";
 import type { CandidateWindow } from "@/lib/domain/availability";
 import {
@@ -26,6 +32,7 @@ export default function FindTimePage() {
   const [planning, setPlanning] = useState<CandidateWindow | null>(null);
   const [picked, setPicked] = useState<string[]>([]);
   const [polling, setPolling] = useState(false);
+  const [pollQ, setPollQ] = useState("When works for everyone?");
 
   const space = shared.find((x) => x.id === spaceId);
   const plan = space ? weekPlan(s, space, week, minHours) : [];
@@ -67,9 +74,9 @@ export default function FindTimePage() {
 
       <section className="card stack" aria-label="Week availability">
         <div className="row-between">
-          <button type="button" className="icon-btn" aria-label="Previous week" disabled={week <= todayISO()} onClick={() => { setWeek(addDays(week, -7)); setPicked([]); }}>‹</button>
+          <IconButton label="Previous week" variant="ghost" icon={<Icon name="chevronLeft" size={20} />} isDisabled={week <= todayISO()} onClick={() => { setWeek(addDays(week, -7)); setPicked([]); }} />
           <strong>{week === todayISO() ? "Next 7 days" : fmtRange(days[0], days[6])}</strong>
-          <button type="button" className="icon-btn" aria-label="Next week" onClick={() => { setWeek(addDays(week, 7)); setPicked([]); }}>›</button>
+          <IconButton label="Next week" variant="ghost" icon={<Icon name="chevronRight" size={20} />} onClick={() => { setWeek(addDays(week, 7)); setPicked([]); }} />
         </div>
         {space.members.length < 2 ? (
           <p className="empty">Add at least one more person to {space.name} to compare times. <Link href={`/app/space?id=${space.id}&tab=people`}>Add people</Link></p>
@@ -113,9 +120,9 @@ export default function FindTimePage() {
 
       <div className="row-gap wrap">
         <span className="caption">At least</span>
-        {[1, 2, 3, 4].map((h) => (
-          <button key={h} type="button" className="chip" aria-pressed={minHours === h} onClick={() => setMinHours(h)}>{h} h</button>
-        ))}
+        <SegmentedControl label="Minimum length" value={String(minHours)} onChange={(v) => setMinHours(Number(v))} size="sm">
+          {[1, 2, 3, 4].map((h) => <SegmentedControlItem key={h} value={String(h)} label={`${h} h`} />)}
+        </SegmentedControl>
       </div>
 
       <section className="section" aria-labelledby="conf-h">
@@ -137,7 +144,7 @@ export default function FindTimePage() {
 
       {picked.length >= 2 && (
         <div className="floating">
-          <button className="btn block" onClick={() => setPolling(true)}>Create poll with {picked.length} options</button>
+          <Button variant="primary" size="lg" width="100%" elevation="med" label={`Create poll with ${picked.length} options`} onClick={() => setPolling(true)} />
         </div>
       )}
 
@@ -163,7 +170,7 @@ export default function FindTimePage() {
           className="stack"
           onSubmit={(e) => {
             e.preventDefault();
-            const q = String(new FormData(e.currentTarget).get("q") || "When works for everyone?");
+            const q = pollQ.trim() || "When works for everyone?";
             const opts = allWindows
               .filter((w) => picked.includes(keyOf(w)))
               .sort((a, b) => a.start - b.start)
@@ -174,9 +181,9 @@ export default function FindTimePage() {
             router.push(`/app/space?id=${space.id}&tab=polls`);
           }}
         >
-          <label className="field"><span>Question</span><input name="q" defaultValue="When works for everyone?" required maxLength={80} /></label>
+          <TextInput label="Question" value={pollQ} onChange={setPollQ} width="100%" />
           <p className="caption">{picked.length} time options from Find time.</p>
-          <button className="btn block">Create poll</button>
+          <Button type="submit" variant="primary" size="lg" width="100%" label="Create poll" />
         </form>
       </Modal>
     </>
@@ -186,9 +193,7 @@ export default function FindTimePage() {
 function WindowCard({ w, s, picked, onPick, onPlan }: { w: CandidateWindow; s: State; picked: boolean; onPick: () => void; onPlan: () => void }) {
   return (
     <div className={`card window ${w.kind === "confirmed" ? "bg-shared" : ""}`}>
-      <label className="pick">
-        <input type="checkbox" checked={picked} onChange={onPick} aria-label="Add to poll" />
-      </label>
+      <span className="pick"><CheckboxInput label="Add to poll" isLabelHidden value={picked} onChange={onPick} /></span>
       <div className="body">
         <p className="strong">{fmtDayShort(w.start)} · {fmtTime(w.start)}–{fmtTime(w.end)}</p>
         <p className="caption-inherit">
@@ -196,7 +201,7 @@ function WindowCard({ w, s, picked, onPick, onPlan }: { w: CandidateWindow; s: S
           {w.unknownParticipants.length > 0 && ` · ${w.unknownParticipants.map((id) => (id === ME ? "you" : memberName(s, id))).join(" and ")} unknown`}
         </p>
       </div>
-      <button type="button" className="btn small" onClick={onPlan}>Plan</button>
+      <Button variant="primary" size="sm" label="Plan" onClick={onPlan} />
     </div>
   );
 }
@@ -217,12 +222,12 @@ function PlanForm({ w, onSubmit }: { w: CandidateWindow; onSubmit: (title: strin
       }}
     >
       <p className="caption">{fmtDayShort(w.start)} · window {fmtTime(w.start)}–{fmtTime(w.end)}</p>
-      <label className="field"><span>What’s the plan?</span><input autoFocus value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Dinner, walk, movie night…" maxLength={80} /></label>
+      <TextInput label="What’s the plan?" value={title} onChange={setTitle} hasAutoFocus placeholder="Dinner, walk, movie night…" width="100%" />
       <div className="grid-2">
         <label className="field"><span>From</span><input type="time" value={from} onChange={(e) => setFrom(e.target.value)} required /></label>
         <label className="field"><span>To</span><input type="time" value={to} onChange={(e) => setTo(e.target.value)} required /></label>
       </div>
-      <button className="btn block">Add to calendar</button>
+      <Button type="submit" variant="primary" size="lg" width="100%" label="Add to calendar" />
     </form>
   );
 }
@@ -261,13 +266,10 @@ function AvailabilityEditor({ s, spaceId, memberId, date }: { s: State; spaceId:
           add(from, to, status);
         }}
       >
-        <select value={status} onChange={(e) => setStatus(e.target.value as "free" | "busy")} aria-label="Status">
-          <option value="free">Free</option>
-          <option value="busy">Busy</option>
-        </select>
+        <Selector label="Status" isLabelHidden size="sm" value={status} onChange={(v) => v && setStatus(v as "free" | "busy")} options={[{ value: "free", label: "Free" }, { value: "busy", label: "Busy" }]} />
         <input type="time" value={from} onChange={(e) => setFrom(e.target.value)} aria-label="From" required />
         <input type="time" value={to} onChange={(e) => setTo(e.target.value)} aria-label="To" required />
-        <button className="btn small">Add</button>
+        <Button type="submit" variant="primary" size="sm" label="Add" />
       </form>
       <p className="caption">An end time earlier than the start runs past midnight. Only “free” or “busy” is shared, never what you’re doing.</p>
       {entries.length > 0 ? (
@@ -275,7 +277,7 @@ function AvailabilityEditor({ s, spaceId, memberId, date }: { s: State; spaceId:
           {entries.map((a) => (
             <li key={a.id} className="row-between card tight">
               <span><span className={`badge ${a.status}`}>{a.status === "free" ? "Free" : "Busy"}</span> {fmtTime(a.start)}–{fmtTime(a.end)}</span>
-              <button type="button" className="icon-btn" aria-label="Remove" onClick={() => actions.deleteAvailability(a.id)}><Icon name="x" size={18} /></button>
+              <IconButton label="Remove" variant="ghost" size="sm" icon={<Icon name="x" size={18} />} onClick={() => actions.deleteAvailability(a.id)} />
             </li>
           ))}
         </ul>

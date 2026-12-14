@@ -1,8 +1,9 @@
 "use client";
 import { useSyncExternalStore } from "react";
+import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
 
 type Theme = "system" | "light" | "dark";
-const KEY = "wcw-theme"; // keep in sync with the boot script in app/layout.tsx
+const KEY = "wcw-theme"; // keep in sync with the boot script in app/layout.tsx and Providers
 const EVT = "wcw-theme-change";
 
 const read = (): Theme => {
@@ -21,7 +22,7 @@ const subscribe = (cb: () => void) => {
 /** Device-level preference until account settings exist (then sync per account). */
 export function ThemeControl() {
   const theme = useSyncExternalStore(subscribe, read, () => "system" as Theme);
-  const choose = (t: Theme) => {
+  const choose = (t: string) => {
     if (t === "system") {
       localStorage.removeItem(KEY);
       document.documentElement.removeAttribute("data-theme");
@@ -32,12 +33,10 @@ export function ThemeControl() {
     window.dispatchEvent(new Event(EVT));
   };
   return (
-    <div className="chips" role="group" aria-label="Theme">
-      {(["system", "light", "dark"] as const).map((t) => (
-        <button key={t} type="button" className="chip" aria-pressed={theme === t} onClick={() => choose(t)}>
-          {t === "system" ? "Follow system" : t[0].toUpperCase() + t.slice(1)}
-        </button>
-      ))}
-    </div>
+    <SegmentedControl label="Theme" value={theme} onChange={choose} layout="fill">
+      <SegmentedControlItem value="system" label="System" />
+      <SegmentedControlItem value="light" label="Light" />
+      <SegmentedControlItem value="dark" label="Dark" />
+    </SegmentedControl>
   );
 }

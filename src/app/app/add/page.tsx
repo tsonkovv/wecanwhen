@@ -1,5 +1,11 @@
 "use client";
 import { Suspense, useState } from "react";
+import { Banner } from "@astryxdesign/core/Banner";
+import { Button } from "@astryxdesign/core/Button";
+import { Selector } from "@astryxdesign/core/Selector";
+import { Switch } from "@astryxdesign/core/Switch";
+import { TextArea } from "@astryxdesign/core/TextArea";
+import { TextInput } from "@astryxdesign/core/TextInput";
 import { Icon, type IconName } from "@/components/Icon";
 import { useRouter, useSearchParams } from "next/navigation";
 import { SpaceSelect, defaultSpaceId } from "@/components/app/SpaceSwitcher";
@@ -81,17 +87,17 @@ function EventForm({ s, date, done }: { s: State; date: string; done: Done }) {
       actions.addEvent({ spaceId, title: title.trim(), allDay, ...iv });
       done("/app/calendar");
     }}>
-      <label className="field"><span>What</span><input autoFocus value={title} onChange={(e) => setTitle(e.target.value)} required maxLength={80} placeholder="Dinner at ours" /></label>
+      <TextInput label="What" value={title} onChange={setTitle} hasAutoFocus isRequired placeholder="Dinner at ours" width="100%" />
       <SpaceSelect s={s} value={spaceId} onChange={setSpaceId} />
       <label className="field"><span>Date</span><input type="date" value={d} onChange={(e) => setD(e.target.value)} required /></label>
-      <label className="toggle"><input type="checkbox" checked={allDay} onChange={(e) => setAllDay(e.target.checked)} /> All day</label>
+      <Switch label="All day" value={allDay} onChange={setAllDay} />
       {!allDay && (
         <div className="grid-2">
           <label className="field"><span>From</span><input type="time" value={from} onChange={(e) => setFrom(e.target.value)} required /></label>
           <label className="field"><span>To</span><input type="time" value={to} onChange={(e) => setTo(e.target.value)} required /></label>
         </div>
       )}
-      <button className="btn block">Add plan</button>
+      <Button type="submit" variant="primary" size="lg" width="100%" label="Add plan" isDisabled={!title.trim() || !d} />
     </form>
   );
 }
@@ -105,18 +111,14 @@ function TaskForm({ s, done }: { s: State; done: Done }) {
   const sp = spaceById(s, spaceId);
   return (
     <form className="stack" onSubmit={(e) => { e.preventDefault(); actions.addTask(spaceId, title, due || undefined, assignee || undefined); go(spaceId); }}>
-      <label className="field"><span>Task</span><input autoFocus value={title} onChange={(e) => setTitle(e.target.value)} required maxLength={100} placeholder="Take out recycling" /></label>
+      <TextInput label="Task" value={title} onChange={setTitle} hasAutoFocus isRequired placeholder="Take out recycling" width="100%" />
       <SpaceSelect s={s} value={spaceId} onChange={(id) => { setSpaceId(id); setAssignee(""); }} />
       <div className="grid-2">
         <label className="field"><span>Due (optional)</span><input type="date" value={due} onChange={(e) => setDue(e.target.value)} /></label>
-        <label className="field"><span>Who</span>
-          <select value={assignee} onChange={(e) => setAssignee(e.target.value)}>
-            <option value="">Anyone</option>
-            {sp?.members.map((m) => <option key={m.id} value={m.id}>{m.id === ME ? "Me" : m.name}</option>)}
-          </select>
-        </label>
+        <Selector label="Who" width="100%" value={assignee || "anyone"} onChange={(v) => setAssignee(!v || v === "anyone" ? "" : v)}
+          options={[{ value: "anyone", label: "Anyone" }, ...(sp?.members ?? []).map((m) => ({ value: m.id, label: m.id === ME ? "Me" : m.name }))]} />
       </div>
-      <button className="btn block">Add task</button>
+      <Button type="submit" variant="primary" size="lg" width="100%" label="Add task" isDisabled={!title.trim()} />
     </form>
   );
 }
@@ -127,11 +129,9 @@ function ShoppingForm({ s, done }: { s: State; done: Done }) {
   const go = (id: string) => done(`/app/space?id=${id}&tab=shopping`);
   return (
     <form className="stack" onSubmit={(e) => { e.preventDefault(); actions.addShopping(spaceId, text.split(/\n|,/)); go(spaceId); }}>
-      <label className="field"><span>Items (one per line, or comma-separated)</span>
-        <textarea autoFocus rows={4} value={text} onChange={(e) => setText(e.target.value)} required placeholder={"2 oat milk\nbread, eggs"} />
-      </label>
+      <TextArea label="Items" description="One per line, or separated by commas" rows={4} value={text} onChange={setText} isRequired placeholder={"2 oat milk\nbread, eggs"} />
       <SpaceSelect s={s} value={spaceId} onChange={setSpaceId} />
-      <button className="btn block">Add to list</button>
+      <Button type="submit" variant="primary" size="lg" width="100%" label="Add to list" isDisabled={!text.trim()} />
     </form>
   );
 }
@@ -142,9 +142,9 @@ function NoteForm({ s, done }: { s: State; done: Done }) {
   const go = (id: string) => done(`/app/space?id=${id}&tab=notes`);
   return (
     <form className="stack" onSubmit={(e) => { e.preventDefault(); actions.addNote(spaceId, text); go(spaceId); }}>
-      <label className="field"><span>Note</span><textarea autoFocus rows={5} value={text} onChange={(e) => setText(e.target.value)} required maxLength={2000} /></label>
+      <TextArea label="Note" rows={5} value={text} onChange={setText} isRequired maxLength={2000} />
       <SpaceSelect s={s} value={spaceId} onChange={setSpaceId} />
-      <button className="btn block">Save note</button>
+      <Button type="submit" variant="primary" size="lg" width="100%" label="Save note" isDisabled={!text.trim()} />
     </form>
   );
 }
@@ -162,18 +162,16 @@ function PollForm({ s, done }: { s: State; done: Done }) {
       try { actions.addPoll(spaceId, q, opts.map((label) => ({ label })), deadline || undefined); go(spaceId); }
       catch (x) { setErr(x instanceof ActionError ? x.message : "Couldn’t create poll."); }
     }}>
-      <label className="field"><span>Question</span><input autoFocus value={q} onChange={(e) => setQ(e.target.value)} required maxLength={80} placeholder="Where should we eat?" /></label>
+      <TextInput label="Question" value={q} onChange={setQ} hasAutoFocus isRequired placeholder="Where should we eat?" width="100%" />
       <SpaceSelect s={s} value={spaceId} onChange={setSpaceId} excludePersonal />
       {opts.map((o, i) => (
-        <label key={i} className="field"><span>Option {i + 1}</span>
-          <input value={o} onChange={(e) => setOpts((p) => p.map((x, j) => (j === i ? e.target.value : x)))} maxLength={60} />
-        </label>
+        <TextInput key={i} label={`Option ${i + 1}`} value={o} onChange={(v) => setOpts((p) => p.map((x, j) => (j === i ? v : x)))} width="100%" />
       ))}
-      {opts.length < 8 && <button type="button" className="btn secondary" onClick={() => setOpts((p) => [...p, ""])}>+ Add option</button>}
+      {opts.length < 8 && <Button variant="secondary" width="100%" label="Add option" icon={<Icon name="plus" size={18} />} onClick={() => setOpts((p) => [...p, ""])} />}
       <label className="field"><span>Closes (optional)</span><input type="date" value={deadline} onChange={(e) => setDeadline(e.target.value)} /></label>
       <p className="caption">Tip: for dates, use Find time. Its options become calendar plans automatically.</p>
-      {err && <p className="error" role="alert">{err}</p>}
-      <button className="btn block">Create poll</button>
+      {err && <Banner status="error" title={err} />}
+      <Button type="submit" variant="primary" size="lg" width="100%" label="Create poll" isDisabled={!q.trim()} />
     </form>
   );
 }
@@ -199,25 +197,14 @@ function ExpenseForm({ s, done }: { s: State; done: Done }) {
       actions.addExpense({ spaceId, title: title.trim(), paidBy, currency, totalMinor: minor, shares: splitEqually(minor, among), date: todayISO() });
       go(spaceId);
     }}>
-      <label className="field"><span>What for</span><input autoFocus value={title} onChange={(e) => setTitle(e.target.value)} required maxLength={60} placeholder="Pizza night" /></label>
-      <label className="field"><span>Space</span>
-        <select value={spaceId} onChange={(e) => { setSpaceId(e.target.value); setAmong(spaceById(s, e.target.value)?.members.map((m) => m.id) ?? []); setPaidBy(ME); }}>
-          {shared.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
-        </select>
-      </label>
+      <TextInput label="What for" value={title} onChange={setTitle} hasAutoFocus isRequired placeholder="Pizza night" width="100%" />
+      <Selector label="Space" width="100%" value={spaceId} options={shared.map((x) => ({ value: x.id, label: x.name }))}
+        onChange={(v) => { if (!v) return; setSpaceId(v); setAmong(spaceById(s, v)?.members.map((m) => m.id) ?? []); setPaidBy(ME); }} />
       <div className="grid-2">
-        <label className="field"><span>Amount</span><input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} required placeholder="0.00" pattern="[0-9]+([.,][0-9]{1,2})?" /></label>
-        <label className="field"><span>Currency</span>
-          <select value={currency} onChange={(e) => setCurrency(e.target.value as Currency)}>
-            {(["EUR", "CZK", "GBP", "USD"] as const).map((c) => <option key={c}>{c}</option>)}
-          </select>
-        </label>
+        <TextInput label="Amount" inputMode="decimal" value={amount} onChange={setAmount} isRequired placeholder="0.00" width="100%" />
+        <Selector label="Currency" width="100%" value={currency} onChange={(v) => v && setCurrency(v as Currency)} options={["EUR", "CZK", "GBP", "USD"]} />
       </div>
-      <label className="field"><span>Paid by</span>
-        <select value={paidBy} onChange={(e) => setPaidBy(e.target.value)}>
-          {sp.members.map((m) => <option key={m.id} value={m.id}>{m.id === ME ? "Me" : m.name}</option>)}
-        </select>
-      </label>
+      <Selector label="Paid by" width="100%" value={paidBy} onChange={(v) => v && setPaidBy(v)} options={sp.members.map((m) => ({ value: m.id, label: m.id === ME ? "Me" : m.name }))} />
       <fieldset className="field">
         <legend>Split equally between</legend>
         <div className="chips">
@@ -229,8 +216,8 @@ function ExpenseForm({ s, done }: { s: State; done: Done }) {
           ))}
         </div>
       </fieldset>
-      {err && <p className="error" role="alert">{err}</p>}
-      <button className="btn block">Add expense</button>
+      {err && <Banner status="error" title={err} />}
+      <Button type="submit" variant="primary" size="lg" width="100%" label="Add expense" isDisabled={!title.trim() || !amount.trim()} />
     </form>
   );
 }

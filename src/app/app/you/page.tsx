@@ -1,4 +1,8 @@
 "use client";
+import { Avatar } from "@astryxdesign/core/Avatar";
+import { Selector } from "@astryxdesign/core/Selector";
+import { TextInput } from "@astryxdesign/core/TextInput";
+import { Button } from "@astryxdesign/core/Button";
 import Link from "next/link";
 import { Icon } from "@/components/Icon";
 import { useRef, useState } from "react";
@@ -24,21 +28,17 @@ export default function YouPage() {
   return (
     <>
       <header className="page-head">
-        <div className="row"><h1>{s.profile.name}</h1><span className="dot lg bg-peri" aria-hidden>{s.profile.name[0]?.toUpperCase()}</span></div>
+        <div className="row"><h1>{s.profile.name}</h1><Avatar name={s.profile.name} size="lg" tooltip={false} /></div>
         <p className="caption">Saved on this device</p>
       </header>
 
       <section className="section">
         <h2>Profile</h2>
         <form className="quick-add" onSubmit={(e) => { e.preventDefault(); if (name.trim()) { actions.setName(name.trim()); setMsg("Name saved."); } }}>
-          <input value={name} onChange={(e) => setName(e.target.value)} aria-label="Your name" maxLength={40} />
-          <button className="btn small secondary">Save</button>
+          <TextInput label="Your name" isLabelHidden value={name} onChange={setName} width="100%" />
+          <Button label="Save" variant="secondary" size="sm" type="submit" />
         </form>
-        <label className="field"><span>Default currency for expenses</span>
-          <select value={s.profile.currency} onChange={(e) => actions.setCurrency(e.target.value as Currency)}>
-            {(["EUR", "CZK", "GBP", "USD"] as const).map((c) => <option key={c}>{c}</option>)}
-          </select>
-        </label>
+        <Selector label="Default currency for expenses" width="100%" value={s.profile.currency} onChange={(v) => v && actions.setCurrency(v as Currency)} options={["EUR", "CZK", "GBP", "USD"]} />
       </section>
 
       <section className="section">
@@ -57,8 +57,8 @@ export default function YouPage() {
         <h2>Your data</h2>
         <p className="caption">Everything is stored only on this device, in this browser. Nothing is sent anywhere. Export regularly if you want a backup.</p>
         <div className="grid-2">
-          <button className="btn secondary" onClick={download}>Export backup</button>
-          <button className="btn secondary" onClick={() => file.current?.click()}>Restore backup</button>
+          <Button label="Export backup" variant="secondary" size="md" onClick={download} />
+          <Button label="Restore backup" variant="secondary" size="md" onClick={() => file.current?.click()} />
         </div>
         <input ref={file} type="file" accept="application/json" hidden onChange={async (e) => {
           const f = e.target.files?.[0];
@@ -68,9 +68,7 @@ export default function YouPage() {
           } catch (x) { setMsg(x instanceof ActionError ? x.message : "That file couldn’t be read."); }
           e.target.value = "";
         }} />
-        <button className="btn danger" onClick={() => confirm("Delete all WeCanWhen data from this device? Export a backup first if you might want it.") && actions.resetAll()}>
-          Delete all data on this device
-        </button>
+        <Button label="Delete all data on this device" variant="destructive" size="md" onClick={() => confirm("Delete all WeCanWhen data from this device? Export a backup first if you might want it.") && actions.resetAll()} />
         {msg && <p role="status" className="caption">{msg}</p>}
       </section>
     </>

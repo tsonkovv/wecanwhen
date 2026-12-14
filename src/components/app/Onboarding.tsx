@@ -1,5 +1,7 @@
 "use client";
 import { useState } from "react";
+import { Button } from "@astryxdesign/core/Button";
+import { TextInput } from "@astryxdesign/core/TextInput";
 import { Icon, type IconName } from "@/components/Icon";
 import { actions } from "@/lib/store";
 import type { SpaceKind } from "@/lib/domain/entitlements";
@@ -31,14 +33,9 @@ export function Onboarding() {
         >
           <h1>Welcome to WeCanWhen</h1>
           <p className="lead">Find time. Make plans. Do life together. Let’s set you up in under a minute.</p>
-          <label className="field">
-            <span>What should we call you?</span>
-            <input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="Your first name" autoComplete="given-name" maxLength={40} required />
-          </label>
-          <button className="btn block" disabled={!name.trim()}>Continue</button>
-          <button type="button" className="btn ghost block" onClick={() => actions.loadDemo(name.trim())}>
-            Just exploring? Try it with demo data
-          </button>
+          <TextInput label="What should we call you?" value={name} onChange={setName} placeholder="Your first name" autoComplete="given-name" hasAutoFocus size="lg" width="100%" />
+          <Button type="submit" variant="primary" size="lg" width="100%" label="Continue" isDisabled={!name.trim()} />
+          <Button variant="ghost" size="lg" width="100%" label="Just exploring? Try it with demo data" onClick={() => actions.loadDemo(name.trim())} />
         </form>
       )}
       {step === 1 && (
@@ -63,8 +60,8 @@ export function Onboarding() {
               </button>
             ))}
           </div>
-          <button className="btn block" onClick={() => { if (!spaceName) setSpaceName(kinds.find((k) => k.kind === kind)!.label); setStep(2); }}>Continue</button>
-          <button type="button" className="btn ghost block" onClick={() => actions.completeOnboarding(name.trim(), null)}>Skip — just me for now</button>
+          <Button variant="primary" size="lg" width="100%" label="Continue" onClick={() => { if (!spaceName) setSpaceName(kinds.find((k) => k.kind === kind)!.label); setStep(2); }} />
+          <Button variant="ghost" size="lg" width="100%" label="Skip — just me for now" onClick={() => actions.completeOnboarding(name.trim(), null)} />
         </div>
       )}
       {step === 2 && (
@@ -77,26 +74,23 @@ export function Onboarding() {
         >
           <h1>Who’s in it?</h1>
           <p className="lead">Add people by name so you can plan around them. Sending real invite links arrives with accounts.</p>
-          <label className="field">
-            <span>Space name</span>
-            <input value={spaceName} onChange={(e) => setSpaceName(e.target.value)} maxLength={40} required />
-          </label>
+          <TextInput label="Space name" value={spaceName} onChange={setSpaceName} size="lg" width="100%" />
           {people.map((p, i) => (
-            <label key={i} className="field">
-              <span>Person {i + 1}</span>
-              <input
-                value={p}
-                placeholder={i === 0 ? (kind === "couple" ? "Partner’s name" : "Name") : "Name"}
-                onChange={(e) => setPeople((ps) => ps.map((x, j) => (j === i ? e.target.value : x)))}
-                maxLength={40}
-              />
-            </label>
+            <TextInput
+              key={i}
+              label={`Person ${i + 1}`}
+              value={p}
+              placeholder={i === 0 ? (kind === "couple" ? "Partner’s name" : "Name") : "Name"}
+              onChange={(v) => setPeople((ps) => ps.map((x, j) => (j === i ? v : x)))}
+              size="lg"
+              width="100%"
+            />
           ))}
           {people.length < 7 && (
-            <button type="button" className="btn secondary" onClick={() => setPeople((p) => [...p, ""])}>+ Add another person</button>
+            <Button variant="secondary" width="100%" label="Add another person" icon={<Icon name="plus" size={18} />} onClick={() => setPeople((p) => [...p, ""])} />
           )}
-          <button className="btn block">Create {spaceName.trim() || "space"}</button>
-          <button type="button" className="btn ghost" onClick={() => setStep(1)}>Back</button>
+          <Button type="submit" variant="primary" size="lg" width="100%" label={`Create ${spaceName.trim() || "space"}`} />
+          <Button variant="ghost" width="100%" label="Back" onClick={() => setStep(1)} />
         </form>
       )}
       <p className="caption center">Your data stays on this device. No account, no tracking.</p>

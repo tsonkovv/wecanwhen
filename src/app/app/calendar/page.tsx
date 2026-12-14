@@ -1,4 +1,6 @@
 "use client";
+import { Button } from "@astryxdesign/core/Button";
+import { IconButton } from "@astryxdesign/core/IconButton";
 import Link from "next/link";
 import { Icon } from "@/components/Icon";
 import { useState } from "react";
@@ -27,16 +29,16 @@ export default function CalendarPage() {
       <header className="page-head">
         <div className="row">
           <h1>Calendar</h1>
-          <Link href="/app/find-time" className="btn secondary small">Find time</Link>
+          <Button href="/app/find-time" label="Find time" variant="secondary" size="sm" />
         </div>
       </header>
       <SpaceSwitcher s={s} />
 
       <div className="card stack">
         <div className="row-between">
-          <button type="button" className="icon-btn" aria-label="Previous week" onClick={() => setWeek(addDays(week, -7))}>‹</button>
+          <IconButton label="Previous week" variant="ghost" icon={<Icon name="chevronLeft" size={20} />} onClick={() => setWeek(addDays(week, -7))} />
           <strong>{fmtRange(days[0], days[6])}</strong>
-          <button type="button" className="icon-btn" aria-label="Next week" onClick={() => setWeek(addDays(week, 7))}>›</button>
+          <IconButton label="Next week" variant="ghost" icon={<Icon name="chevronRight" size={20} />} onClick={() => setWeek(addDays(week, 7))} />
         </div>
         <div className="daystrip" role="group" aria-label="Days">
           {days.map((d) => {
@@ -51,7 +53,7 @@ export default function CalendarPage() {
           })}
         </div>
         {week !== startOfWeek(today) && (
-          <button type="button" className="btn ghost small" onClick={() => { setWeek(startOfWeek(today)); setSelected(today); }}>Back to today</button>
+          <Button label="Back to today" variant="ghost" size="sm" type="button" onClick={() => { setWeek(startOfWeek(today)); setSelected(today); }} />
         )}
       </div>
 
@@ -71,7 +73,7 @@ export default function CalendarPage() {
                   <p>{e.title}</p>
                   <p className="caption">{e.allDay ? "All day" : `${fmtTime(e.start)}–${fmtTime(e.end)}`} · {sp?.name}{e.fromPollId ? " · from poll" : ""}</p>
                 </div>
-                <button type="button" className="icon-btn" aria-label={`Delete ${e.title}`} onClick={() => confirm(`Delete “${e.title}”?`) && actions.deleteEvent(e.id)}><Icon name="trash" size={18} /></button>
+                <IconButton label={`Delete ${e.title}`} variant="ghost" size="sm" icon={<Icon name="trash" size={18} />} onClick={() => confirm(`Delete “${e.title}”?`) && actions.deleteEvent(e.id)} />
               </li>
             );
           })}

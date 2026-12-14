@@ -1,4 +1,5 @@
 "use client";
+import { Selector } from "@astryxdesign/core/Selector";
 import { actions, type State } from "@/lib/store";
 
 export function SpaceSwitcher({ s, includeAll = true }: { s: State; includeAll?: boolean }) {
@@ -26,16 +27,10 @@ export function accentFor(kind: string) {
 export function SpaceSelect({ s, value, onChange, label = "Space", excludePersonal = false }: {
   s: State; value: string; onChange: (id: string) => void; label?: string; excludePersonal?: boolean;
 }) {
-  return (
-    <label className="field">
-      <span>{label}</span>
-      <select value={value} onChange={(e) => onChange(e.target.value)} required>
-        {s.spaces.filter((x) => !excludePersonal || x.kind !== "personal").map((sp) => (
-          <option key={sp.id} value={sp.id}>{sp.name}</option>
-        ))}
-      </select>
-    </label>
-  );
+  const options = s.spaces
+    .filter((x) => !excludePersonal || x.kind !== "personal")
+    .map((sp) => ({ value: sp.id, label: sp.name }));
+  return <Selector label={label} options={options} value={value} onChange={(v) => v && onChange(v)} width="100%" />;
 }
 
 /** Default space for new items: active space, else first shared space, else personal. */

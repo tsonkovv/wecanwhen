@@ -1,4 +1,7 @@
 "use client";
+import { Banner } from "@astryxdesign/core/Banner";
+import { TextInput } from "@astryxdesign/core/TextInput";
+import { Button } from "@astryxdesign/core/Button";
 import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
@@ -25,7 +28,7 @@ export default function SpacesPage() {
       <header className="page-head">
         <div className="row">
           <h1>Spaces</h1>
-          <button className="btn small" onClick={() => setOpen(true)} disabled={!gate.allowed}>+ New</button>
+          <Button label="+ New" variant="primary" size="sm" onClick={() => setOpen(true)} isDisabled={!gate.allowed} />
         </div>
         <p className="caption">Each space is private. Nothing moves between spaces.</p>
       </header>
@@ -70,10 +73,10 @@ export default function SpacesPage() {
               <button key={k} type="button" className="chip" aria-pressed={kind === k} onClick={() => setKind(k)}>{kindLabel[k]}</button>
             ))}
           </div>
-          <label className="field"><span>Name</span><input autoFocus value={name} onChange={(e) => setName(e.target.value)} required maxLength={40} placeholder="Thursday crew" /></label>
-          <label className="field"><span>People (comma-separated, optional)</span><input value={people} onChange={(e) => setPeople(e.target.value)} placeholder="Sam, Noor, Eli" /></label>
-          {err && <p className="error" role="alert">{err}</p>}
-          <button className="btn block">Create space</button>
+          <TextInput label="Name" value={name} onChange={setName} hasAutoFocus isRequired placeholder="Thursday crew" width="100%" />
+          <TextInput label="People" description="Separate names with commas" isOptional value={people} onChange={setPeople} placeholder="Sam, Noor, Eli" width="100%" />
+          {err && <Banner status="error" title={err} />}
+          <Button label="Create space" variant="primary" size="lg" width="100%" type="submit" isDisabled={!name.trim()} />
         </form>
       </Modal>
     </>
