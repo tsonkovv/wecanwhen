@@ -35,11 +35,26 @@ export function weekDays(startIso: string): string[] {
   return Array.from({ length: 7 }, (_, i) => addDays(startIso, i));
 }
 
-/** Local date + "HH:MM" → epoch ms (DST-correct via the platform's zone rules). */
+/**
+ * Local date + "HH:MM" → epoch ms (DST-correct via the platform's zone rules).
+ * A wall-clock time the clocks skip (e.g. 02:30 on spring-forward night) resolves to the
+ * first real instant after the jump, so a skipped time never lands later than it should.
+ */
 export function atLocal(iso: string, hhmm: string): number {
   const [y, m, d] = iso.split("-").map(Number);
   const [hh, mm] = hhmm.split(":").map(Number);
-  return new Date(y, m - 1, d, hh, mm).getTime();
+  const t = new Date(y, m - 1, d, hh, mm).getTime();
+  const shown = new Date(t);
+  const skippedMin = (shown.getHours() * 60 + shown.getMinutes()) - (hh * 60 + mm);
+  if (shown.getDate() !== d || skippedMin <= 0) return t;
+  // The platform pushed the time forward by the gap: walk back to where the gap ends.
+  const offset = shown.getTimezoneOffset();
+  let gapEnd = t;
+  for (let probe = t - 60_000; probe >= t - skippedMin * 60_000; probe -= 60_000) {
+    if (new Date(probe).getTimezoneOffset() !== offset) break;
+    gapEnd = probe;
+  }
+  return gapEnd;
 }
 
 /** Local day bounds as instants (23 or 25 h on DST days). */
@@ -47,11 +62,20 @@ export function dayBounds(iso: string) {
   return { rangeStart: atLocal(iso, "00:00"), rangeEnd: atLocal(addDays(iso, 1), "00:00") };
 }
 
-/** End time ≤ start time means the interval runs past midnight (overnight shift). */
+const minutesOf = (hhmm: string) => {
+  const [hh, mm] = hhmm.split(":").map(Number);
+  return hh * 60 + mm;
+};
+
+/**
+ * End time ≤ start time on the wall clock means the interval runs past midnight (overnight shift).
+ * Decided on the wall clock, not on instants: on spring-forward night "02:00–03:00" has no real time
+ * and comes back empty (start === end), instead of being read as overnight and growing to 24 h.
+ */
 export function intervalFrom(iso: string, from: string, to: string) {
   const start = atLocal(iso, from);
-  let end = atLocal(iso, to);
-  if (end <= start) end = atLocal(addDays(iso, 1), to);
+  const overnight = minutesOf(to) <= minutesOf(from);
+  const end = atLocal(overnight ? addDays(iso, 1) : iso, to);
   return { start, end };
 }
 

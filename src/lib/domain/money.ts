@@ -146,6 +146,48 @@ export function formatMoney(m: Money, locale: string): string {
 }
 
 /**
+ * Reads an amount the way people type it (Postel's law) into integer minor units,
+ * or null when it can't be read without guessing. Accepts "12,50", "12.5",
+ * "€ 1 234,50", "1,234.50", "1.234,50", "1'500", "120 Kč", "120,-".
+ * A single separator followed by exactly three digits ("1.500", "1,500") is
+ * grouping: 1500. More than two decimals, signs or stray letters give null.
+ * Callers show the parsed amount back, so the person sees what was understood.
+ */
+export function parseAmountMinor(raw: string): number | null {
+  let t = raw.normalize("NFKC").replace(/[\s\u00a0\u202f]/g, "");
+  t = t.replace(/^(€|\$|£|eur|czk|usd|gbp|kč|kc)/i, "").replace(/(€|\$|£|eur|czk|usd|gbp|kč|kc)$/i, "");
+  t = t.replace(/[.,]-$/, ""); // "120,-"
+  if (!/^\d[\d.,']*$/.test(t) || /[.,']$/.test(t)) return null;
+  t = t.replace(/'/g, "");
+  const lastDot = t.lastIndexOf("."), lastComma = t.lastIndexOf(",");
+  let whole = t, frac = "";
+  if (lastDot >= 0 && lastComma >= 0) {
+    const dec = lastDot > lastComma ? "." : ",";
+    const group = dec === "." ? "," : ".";
+    const i = t.lastIndexOf(dec);
+    whole = t.slice(0, i);
+    frac = t.slice(i + 1);
+    if (whole.includes(dec) || !/^\d{1,3}([.,]\d{3})*$/.test(whole)) return null;
+    whole = whole.split(group).join("");
+  } else if (lastDot >= 0 || lastComma >= 0) {
+    const sep = lastDot >= 0 ? "." : ",";
+    const parts = t.split(sep);
+    const groupsOk = /^\d{1,3}$/.test(parts[0]) && parts.slice(1).every((g) => g.length === 3);
+    if (parts.length > 2) {
+      if (!groupsOk) return null;
+      whole = parts.join("");
+    } else if (groupsOk && parts[0] !== "0") {
+      whole = parts.join(""); // "1.500" = 1500
+    } else {
+      [whole, frac] = parts;
+    }
+  }
+  if (frac.length > 2 || !/^\d+$/.test(whole) || !/^\d*$/.test(frac)) return null;
+  const minor = Number(whole) * 100 + Number(frac.padEnd(2, "0"));
+  return Number.isSafeInteger(minor) ? minor : null;
+}
+
+/**
  * How a member figures in a space's money records, across every currency.
  * `open`: they still owe or are owed something. `history`: they appear in at
  * least one cost or recorded payment. Removing such a member would leave

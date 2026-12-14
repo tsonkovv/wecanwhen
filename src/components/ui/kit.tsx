@@ -18,6 +18,7 @@ import { useToast } from "@/components/ui/toast";
 import { glyph } from "./glyph";
 import { hueFor, type Hue } from "./spaceHue";
 import { atLocal, fmtDayShort, todayISO } from "@/lib/dates";
+import { isRepeat, repeatShort } from "@/lib/domain/repeat";
 import { actions, getState, memberName, spaceById, type ShopItem, type State, type Task } from "@/lib/store";
 
 export function PageHeader({ title, subtitle, end, eyebrow }: { title: ReactNode; subtitle?: ReactNode; end?: ReactNode; eyebrow?: ReactNode }) {
@@ -109,9 +110,13 @@ export function useTaskRows(s: State, showSpace: boolean) {
   );
   // Swipe handlers are created once: always read the live store, never a stale render.
   function finish(id: string) {
-    const t = getState().tasks.find((x) => x.id === id);
-    actions.toggleTask(id);
-    if (t && !t.done) undoToast(`Done: ${t.title}`, () => actions.toggleTask(id));
+    const r = actions.finishTask(id);
+    if (!r || r.before.done) return;
+    const { before, after } = r;
+    if (after.done) return undoToast(`Done: ${before.title}`, () => actions.putTask(before));
+    // repeating: it stays on the list, moved to the next turn
+    const next = [dueText(after.due), after.assignee && after.assignee !== before.assignee ? `${memberName(getState(), after.assignee)}’s turn` : ""].filter(Boolean).join(", ");
+    undoToast(`Done: ${before.title}. Next: ${next}`, () => actions.putTask(before));
   }
   function remove(id: string) {
     const t = getState().tasks.find((x) => x.id === id);
@@ -120,7 +125,8 @@ export function useTaskRows(s: State, showSpace: boolean) {
     undoToast(`Deleted “${t.title}”`, () => actions.restore("tasks", t));
   }
   return function taskRow(t: Task) {
-    const meta = [showSpace ? spaceById(s, t.spaceId)?.name : "", dueText(t.due), t.assignee ? memberName(s, t.assignee) : ""].filter(Boolean).join(" · ");
+    const repeat = isRepeat(t.repeat) ? repeatShort(t.repeat) + (t.repeat.rotate?.length ? ", in turns" : "") : "";
+    const meta = [showSpace ? spaceById(s, t.spaceId)?.name : "", dueText(t.due), t.assignee ? memberName(s, t.assignee) : "", repeat].filter(Boolean).join(" · ");
     return (
       <ListItem
         key={t.id}

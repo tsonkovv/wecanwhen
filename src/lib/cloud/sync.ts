@@ -12,7 +12,7 @@ import { cloud } from "./client";
 import { emptyState, getState, onLocalChange, replaceState, type State } from "../store";
 import { COLLECTIONS, diffState, enqueue, mergePending, opKey, remapSpace, sortForFlush, type ItemKind, type Op } from "./diff";
 import {
-  availabilityRow, eventRow, expenseArgs, isUuid, LOCAL_ME, noteRow, pollRows, rowsToLocal, settlementRow, shopRow, taskRow,
+  availabilityRow, eventRow, expenseArgs, isUuid, LOCAL_ME, noteRow, othersWithAccount, pollRows, rowsToLocal, settlementRow, shopRow, taskRow,
   type CloudRows, type MeMap,
 } from "./mapping";
 
@@ -267,13 +267,26 @@ async function apply(c: SupabaseClient, op: Op) {
   switch (op.kind) {
     case "event": check(await c.from(table).upsert(eventRow(item as never))); break;
     case "availability": check(await c.from(table).upsert(availabilityRow(item as never, me))); break;
-    case "task": check(await c.from(table).upsert(taskRow(item as never, me))); break;
+    case "task": {
+      const row = taskRow(item as never, me);
+      const r = await c.from(table).upsert(row);
+      // Database without the repeat column yet (migration not applied): keep the task, upload it as a plain one.
+      if (r.error && row.repeat && /repeat/.test(r.error.message ?? "")) {
+        const { repeat: _r, ...plain } = row;
+        void _r;
+        check(await c.from(table).upsert(plain));
+      } else check(r);
+      break;
+    }
     case "shopping": check(await c.from(table).upsert(shopRow(item as never))); break;
     case "note": check(await c.from(table).upsert(noteRow(item as never))); break;
     case "settlement": check(await c.from(table).upsert(settlementRow(item as never, me))); break;
     case "expense": check(await c.rpc("save_expense", expenseArgs(item as never, me))); break;
     case "poll": {
-      const { poll, options, votes } = pollRows(item as never, me);
+      const { poll, options, votes: allVotes } = pollRows(item as never, me);
+      // other account-holders' votes are theirs to change (QA-03): never send or remove them
+      const theirs = othersWithAccount(s.spaces.find((x) => x.id === poll.space_id));
+      const votes = allVotes.filter((v) => !theirs.has(v.member_id));
       check(await c.from("polls").upsert({ ...poll, confirmed_option_id: null, event_id: null }, { ignoreDuplicates: true }));
       if (options.length) check(await c.from("poll_options").upsert(options));
       check(await c.from("polls").update({ question: poll.question, closes_on: poll.closes_on, confirmed_option_id: poll.confirmed_option_id, event_id: poll.event_id }).eq("id", poll.id));
@@ -282,7 +295,7 @@ async function apply(c: SupabaseClient, op: Op) {
       const existing = check(await c.from("poll_votes").select("option_id, member_id").in("option_id", ids)).data as { option_id: string; member_id: string }[];
       const want = new Set(votes.map((v) => `${v.option_id}|${v.member_id}`));
       for (const v of existing ?? []) {
-        if (!want.has(`${v.option_id}|${v.member_id}`)) check(await c.from("poll_votes").delete().eq("option_id", v.option_id).eq("member_id", v.member_id));
+        if (!theirs.has(v.member_id) && !want.has(`${v.option_id}|${v.member_id}`)) check(await c.from("poll_votes").delete().eq("option_id", v.option_id).eq("member_id", v.member_id));
       }
       if (votes.length) check(await c.from("poll_votes").upsert(votes, { ignoreDuplicates: true }));
       break;
