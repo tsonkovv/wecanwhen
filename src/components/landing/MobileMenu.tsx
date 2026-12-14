@@ -8,6 +8,7 @@ import { useEffect, useId, useRef, useState } from "react";
 
 const links = [
   ["#why", "Why WeCanWhen"],
+  ["#features", "Features"],
   ["#try", "Try the demo"],
   ["#how", "How it works"],
   ["#pricing", "Pricing"],
