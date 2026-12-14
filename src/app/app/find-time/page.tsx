@@ -103,8 +103,8 @@ export default function FindTimePage() {
 
   return (
     <VStack gap={5}>
-      <PageHeader title="Find time" subtitle="Tap a square to say when someone is free or busy." end={<span data-tour="free-together"><Button variant="secondary" size="sm" label="Send a link" href="/t" /></span>} />
-      <Text type="supporting" color="secondary">Someone not in WeCanWhen yet? <a href="/t">Send them a Free Together link</a>: they tap their week in the browser, no app needed.</Text>
+      <PageHeader title="Find time" subtitle="Tap a square to say when someone is free or busy." end={<span data-tour="free-together"><Button variant="secondary" label="Send a link" href="/t" /></span>} />
+      <Text type="supporting" color="secondary">Someone not in WeCanWhen yet? Send them a Free Together link: they tap their week in the browser, no app needed.</Text>
 
       {shared.length > 1 && (
         <HStack gap={2} className="scroll-row" role="group" aria-label="Space">

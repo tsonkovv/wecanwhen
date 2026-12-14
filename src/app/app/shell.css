@@ -202,6 +202,13 @@
      keep its natural height so the flex row centres the value in the taller box. */
   .astryx-time-input input[type="time"],
   .astryx-date-input input[type="date"] { height: auto; align-self: center; }
+
+  /* Fitts's law (WCW-044): every control gets a 44 px hit area, even where the
+     drawing stays smaller. Only the invisible hit area grows; nothing moves. */
+  .astryx-date-input button, .astryx-time-input button, .astryx-segmented-control-item { position: relative; }
+  .astryx-date-input button::after, .astryx-time-input button::after { content: ""; position: absolute; inset: -14px; }
+  .astryx-segmented-control-item::after { content: ""; position: absolute; inset: -4px 0; }
+  .astryx-switch-field input[role="switch"] { inset: -10px -4px; width: auto; height: auto; }
 }
 
 /* QA-07: shown above every page while saves to this device fail. */

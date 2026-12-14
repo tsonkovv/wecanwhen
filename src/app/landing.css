@@ -12,7 +12,7 @@
 }
 .lp-logo { display: flex; align-items: center; gap: 8px; text-decoration: none; font-family: var(--font-display); font-weight: 800; font-size: 24px; color: var(--ink); letter-spacing: -0.03em; }
 .lp-top-nav { display: none; gap: 28px; margin-left: auto; }
-.lp-top-nav a { text-decoration: none; font-weight: 600; color: var(--muted); }
+.lp-top-nav a { text-decoration: none; font-weight: 600; color: var(--muted); display: inline-flex; align-items: center; min-height: 44px; }
 .lp-top-nav a:hover { color: var(--ink); }
 .lp-top > .lp-btn { margin-left: auto; }
 @media (min-width: 860px) { .lp-top-nav { display: flex; } .lp-top > .lp-btn { margin-left: 0; } }
@@ -374,7 +374,7 @@
 .lp-foot-links { display: flex; flex-wrap: wrap; gap: 4px 20px; }
 .lp-foot-links a { color: var(--ink); text-decoration: none; display: inline-flex; align-items: center; min-height: 44px; }
 .lp-foot-links a:hover { text-decoration: underline; }
-.lp-legal { max-width: 72ch; margin: 0 auto; padding: 24px 20px 48px; line-height: 1.6; color: var(--ink); }
+.lp-legal { max-width: 64ch; margin: 0 auto; padding: 24px 20px 48px; line-height: 1.6; color: var(--ink); }
 .lp-legal h1 { font-size: clamp(32px, 5vw, 44px); line-height: 1.1; margin: 16px 0 8px; }
 .lp-legal h2 { font-size: 22px; margin: 32px 0 8px; }
 .lp-legal p, .lp-legal li { margin: 0 0 12px; }
