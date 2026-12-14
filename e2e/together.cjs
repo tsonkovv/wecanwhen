@@ -16,9 +16,17 @@ async function phone(b, opts = {}) {
   const p = await ctx.newPage();
   const errors = [];
   const requests = [];
+  const counts = [];
   p.on('pageerror', (e) => errors.push(e.message));
   p.on('request', (r) => requests.push(r.url()));
-  return { ctx, p, errors, requests };
+  // A cloud-configured build (Release) also sends the aggregate step counter
+  // (WCW-033) to Supabase. Answer it here so tests never add to the live
+  // numbers, and record each body so the privacy check below can inspect it.
+  await ctx.route('**/rest/v1/rpc/count_together_step', (route) => {
+    counts.push(route.request().postData() || '');
+    route.fulfill({ status: 204, body: '' });
+  });
+  return { ctx, p, errors, requests, counts };
 }
 
 const tap = (p, label) => p.getByRole('button', { name: label, exact: true }).click();
@@ -78,8 +86,11 @@ const tap = (p, label) => p.getByRole('button', { name: label, exact: true }).cl
   await G.p.screenshot({ path: path.join(SHOTS, 'together-3-result.png'), fullPage: true });
 
   // nothing about the week or names left the phone
-  const leaked = [...A.requests, ...G.requests].filter((u) => /Alex|Sam|#1/.test(decodeURIComponent(u)) || !u.startsWith(B));
-  ok(leaked.length === 0, 'no request carries names or the week, and nothing goes to another host');
+  // The only other host allowed is the step counter, and its body is just {"p_step": "<step>"}.
+  const isCounter = (u) => new URL(u).pathname === '/rest/v1/rpc/count_together_step';
+  const leaked = [...A.requests, ...G.requests].filter((u) => /Alex|Sam|#1/.test(decodeURIComponent(u)) || (!u.startsWith(B) && !isCounter(u)));
+  const badCounts = [...A.counts, ...G.counts].filter((b) => !/^\{"p_step":"[a-z_]+"\}$/.test(b));
+  ok(leaked.length === 0 && badCounts.length === 0, 'no request carries names or the week, and nothing goes to another host except the step counter (step name only)');
 
   // card: falls back to download in desktop-less headless (no file sharing)
   const [dl] = await Promise.all([G.p.waitForEvent('download'), G.p.getByRole('button', { name: /save for story/i }).click()]);
