@@ -97,22 +97,24 @@ const M_ME_P = '00000000-0000-4000-8000-0000000000b3';
   ok(true, 'account data section is shown when signed in');
 
   // 1. Download account data
-  const [dl] = await Promise.all([p.waitForEvent('download'), p.click('button:has-text("Download account data")')]);
+  const [dl] = await Promise.all([p.waitForEvent('download'), p.getByRole('button', { name: /Download account data/ }).click()]);
   ok(/^wecanwhen-account-\d{4}-\d{2}-\d{2}\.json$/.test(dl.suggestedFilename()), 'export downloads a dated JSON file');
   const exported = JSON.parse(require('fs').readFileSync(await dl.path(), 'utf8'));
   ok(exported.format === 'wecanwhen-export' && rpc.includes('export_my_data'), 'export comes from export_my_data()');
 
   // 2. Delete is blocked until the shared space is handed over
-  await until(async () => (await p.locator('[data-testid=handover-list]').count()) > 0, 'hand-over list for Home');
-  ok(await p.isDisabled('button:has-text("Delete my account")'), 'delete is disabled while owning a space someone else uses');
-  await p.click('button:has-text("Hand over to Jamie")');
+  const handover = p.getByRole('button', { name: /Hand over Home to Jamie/ });
+  const del = p.getByRole('button', { name: /Delete my account/ });
+  await until(async () => (await handover.count()) === 1, 'hand-over row for Home');
+  ok(await del.isDisabled(), 'delete is disabled while owning a space someone else uses');
+  await handover.click();
   await p.click('[role=alertdialog] button:has-text("Hand over")');
-  await until(async () => (await p.locator('[data-testid=handover-list]').count()) === 0, 'hand-over list gone after pull');
+  await until(async () => (await handover.count()) === 0, 'hand-over row gone after pull');
   ok(rpc.includes('transfer_ownership'), 'hand-over calls transfer_ownership() for Jamie');
-  ok(await p.isEnabled('button:has-text("Delete my account")'), 'delete is enabled after the hand-over');
+  ok(await del.isEnabled(), 'delete is enabled after the hand-over');
 
   // 3. Delete the account: device cleared, session ended, onboarding again
-  await p.click('button:has-text("Delete my account")');
+  await del.click();
   await p.click('[role=alertdialog] button:has-text("Delete account")');
   await until(async () => rpc.includes('delete_my_account'), 'delete_my_account() called');
   await until(async () => p.evaluate(() => localStorage.getItem('wcw-auth') === null), 'session removed');

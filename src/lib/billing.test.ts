@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createCheckout, createPortal, isStripeHostedUrl, renewalSentence, type BillingEnv } from "./billing";
+import { billingEnv, createCheckout, createPortal, isStripeHostedUrl, renewalSentence, upgradableSpaces, type BillingEnv, type SpaceBillingStatus } from "./billing";
 
 const env: BillingEnv = { enabled: true, supabaseUrl: "https://ref.supabase.co", anonKey: "anon" };
 
@@ -39,5 +39,43 @@ describe("billing client", () => {
     expect(renewalSentence({ ...base, status: "active", cancel_at_period_end: true })).toBe("Pro ends on 13 January 2027. You will not be charged again.");
     expect(renewalSentence({ ...base, status: "past_due", cancel_at_period_end: false })).toMatch(/payment failed/);
     expect(renewalSentence(null)).toBeNull();
+  });
+});
+
+describe("billing setup", () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("uses the same publishable key as sign-in and stays off without the flag", () => {
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://ref.supabase.co");
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", "sb_publishable_x");
+    vi.stubEnv("NEXT_PUBLIC_BILLING_ENABLED", "");
+    expect(billingEnv().enabled).toBe(false);
+    vi.stubEnv("NEXT_PUBLIC_BILLING_ENABLED", "true");
+    expect(billingEnv()).toEqual({ enabled: true, supabaseUrl: "https://ref.supabase.co", anonKey: "sb_publishable_x" });
+  });
+
+  it("never turns on with a secret key or without cloud", () => {
+    vi.stubEnv("NEXT_PUBLIC_BILLING_ENABLED", "true");
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://ref.supabase.co");
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", "sb_secret_nope");
+    expect(billingEnv().enabled).toBe(false);
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "");
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", "sb_publishable_x");
+    expect(billingEnv().enabled).toBe(false);
+  });
+
+  it("offers only active shared spaces the person runs that are not Pro yet", () => {
+    const pro = { pro: true } as SpaceBillingStatus;
+    const free = { pro: false } as SpaceBillingStatus;
+    const rows = [
+      { id: "h", name: "Home", kind: "household", archived: false, role: "owner" },
+      { id: "a", name: "Alps trip", kind: "travel", archived: false, role: "admin" },
+      { id: "m", name: "Book club", kind: "friends", archived: false, role: "member" },
+      { id: "p", name: "Me", kind: "personal", archived: false, role: "owner" },
+      { id: "x", name: "Old flat", kind: "household", archived: true, role: "owner" },
+      { id: "q", name: "Family", kind: "family", archived: false, role: "owner" },
+    ];
+    const status = new Map([["h", free], ["q", pro]]);
+    expect(upgradableSpaces(rows, status)).toEqual([{ id: "a", name: "Alps trip" }, { id: "h", name: "Home" }]);
   });
 });

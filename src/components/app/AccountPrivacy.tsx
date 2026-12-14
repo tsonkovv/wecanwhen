@@ -7,15 +7,14 @@
  */
 import { useState } from "react";
 import { AlertDialog } from "@astryxdesign/core/AlertDialog";
-import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
 import { FieldStatus } from "@astryxdesign/core/FieldStatus";
-import { HStack } from "@astryxdesign/core/HStack";
 import { Icon } from "@astryxdesign/core/Icon";
+import { List, ListItem } from "@astryxdesign/core/List";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
 import { glyph } from "@/components/ui/glyph";
-import { SectionHeader, useUndoToast } from "@/components/ui/kit";
+import { Tile, useUndoToast } from "@/components/ui/kit";
 import { cloudEnabled } from "@/lib/cloud/client";
 import { signOut, useAccount } from "@/lib/cloud/auth";
 import { deleteAccount, downloadAccountData, handOverSpace, PrivacyError, spacesToHandOver } from "@/lib/cloud/privacy";
@@ -67,56 +66,47 @@ export function AccountPrivacy() {
       toast("Your account was deleted");
     });
 
+  const chevron = <Icon icon="chevronRight" color="secondary" />;
+  const blocked = handovers.length > 0;
   return (
-    <VStack gap={3} as="section" aria-labelledby="privacy-h">
-      <SectionHeader id="privacy-h" title="Account data" />
-      <Card>
-        <VStack gap={4}>
-          <VStack gap={2}>
-            <Text weight="semibold">Download your account data</Text>
-            <Text color="secondary" type="supporting" textWrap="pretty">
-              Everything stored in your account, including shared spaces you’re in, as one JSON file. Invite links are never included.
-            </Text>
-            <HStack>
-              <Button variant="secondary" label="Download account data" icon={<Icon icon={glyph("download")} />} isLoading={busy === "export"} isDisabled={!!busy && busy !== "export"} onClick={doExport} />
-            </HStack>
-          </VStack>
-
-          <VStack gap={2}>
-            <Text weight="semibold">Delete your account</Text>
-            <Text color="secondary" type="supporting" textWrap="pretty">
-              Spaces only you use are deleted. In spaces you share, you stay in past plans and costs as “Former member”, without your name or email, so everyone’s balances stay right. This can’t be undone.
-            </Text>
-            {handovers.length > 0 && (
-              <VStack gap={2} data-testid="handover-list">
-                <Text type="supporting" textWrap="pretty">
-                  First hand over the shared {handovers.length === 1 ? "space" : "spaces"} you own. You stay in as an admin.
-                </Text>
-                {handovers.map((h) => (
-                  <HStack key={h.spaceId} gap={2} vAlign="center" wrap="wrap">
-                    <Text weight="semibold">{h.spaceName}</Text>
-                    {h.candidates.map((m) => (
-                      <Button
-                        key={m.id}
-                        variant="secondary"
-                        size="sm"
-                        label={`Hand over to ${m.name}`}
-                        isLoading={busy === `handover-${h.spaceId}`}
-                        isDisabled={!!busy}
-                        onClick={() => setPending({ kind: "handover", spaceId: h.spaceId, spaceName: h.spaceName, memberId: m.id, memberName: m.name })}
-                      />
-                    ))}
-                  </HStack>
-                ))}
-              </VStack>
-            )}
-            <HStack>
-              <Button variant="destructive" label="Delete my account" isLoading={busy === "delete"} isDisabled={!!busy || handovers.length > 0} onClick={() => setPending({ kind: "delete" })} />
-            </HStack>
-          </VStack>
-          {msg && <div role="alert"><FieldStatus type="error" variant="detached" message={msg} /></div>}
-        </VStack>
+    <VStack gap={2} as="section" aria-labelledby="privacy-h">
+      <h2 id="privacy-h" className="you-group-label">Account data</h2>
+      <Card padding={0}>
+        <List hasDividers>
+          <ListItem
+            onClick={doExport}
+            isDisabled={!!busy}
+            startContent={<Tile hue="purple"><Icon icon={glyph("download")} /></Tile>}
+            label={<Text weight="semibold">{busy === "export" ? "Preparing your file…" : "Download account data"}</Text>}
+            description="All of it, as one file"
+            endContent={chevron}
+          />
+          {handovers.flatMap((h) =>
+            h.candidates.map((m) => (
+              <ListItem
+                key={`${h.spaceId}-${m.id}`}
+                onClick={() => setPending({ kind: "handover", spaceId: h.spaceId, spaceName: h.spaceName, memberId: m.id, memberName: m.name })}
+                isDisabled={!!busy}
+                startContent={<Tile hue="blue"><Icon icon={glyph("users")} /></Tile>}
+                label={<Text weight="semibold">{`Hand over ${h.spaceName} to ${m.name}`}</Text>}
+                description="You stay in as an admin"
+                endContent={chevron}
+              />
+            )),
+          )}
+          <ListItem
+            onClick={() => setPending({ kind: "delete" })}
+            isDisabled={!!busy || blocked}
+            startContent={<span className="tile tile-md you-danger-tile" aria-hidden="true"><Icon icon={glyph("trash")} /></span>}
+            label={<span className="you-danger">{busy === "delete" ? "Deleting…" : "Delete my account"}</span>}
+            description={blocked ? `Hand over the shared ${handovers.length === 1 ? "space" : "spaces"} you own first` : "For good, on every device"}
+          />
+        </List>
       </Card>
+      <Text type="supporting" color="secondary" textWrap="pretty" className="you-footnote">
+        Deleting removes spaces only you use. In shared spaces you stay in past plans and costs as “Former member”, without your name or email, so everyone’s balances stay right.
+      </Text>
+      {msg && <div role="alert"><FieldStatus type="error" variant="detached" message={msg} /></div>}
       <AlertDialog
         isOpen={pending?.kind === "handover"}
         onOpenChange={(o) => !o && setPending(null)}

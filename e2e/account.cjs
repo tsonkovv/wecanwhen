@@ -38,6 +38,8 @@ const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
   await p.click('button:has-text("Skip for now, just me")');
   await p.waitForSelector('h1:has-text("Pat")');
   await p.goto(B + '/app/you', { waitUntil: 'networkidle' });
+  ok(await p.getByRole('textbox', { name: 'Email', exact: true }).count() === 0, 'You shows a sign-in invitation, not the form');
+  await p.click('button:has-text("Sign in with email")');
   if (!(await p.locator('#account-h').count())) { // onboarding not finished by the shortcut above
     throw new Error('FAIL: account section not shown on /app/you (onboarding state?)');
   }
