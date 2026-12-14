@@ -6,6 +6,7 @@ import { OpenAppLink } from "@/components/landing/OpenAppLink";
 import { PersonaArt } from "@/components/landing/PersonaArt";
 import { OverlapDemo } from "@/components/landing/OverlapDemo";
 import { PhoneMock } from "@/components/landing/PhoneMock";
+import { FeatureShowcase } from "@/components/landing/FeatureShowcase";
 import { PricingPlans } from "@/components/landing/PricingPlans";
 import { StandaloneRedirect } from "@/components/landing/StandaloneRedirect";
 import { MobileMenu } from "@/components/landing/MobileMenu";
@@ -36,26 +37,24 @@ const heroFeatures: { icon: IconName; tone: string; label: string; soon?: boolea
   { icon: "utensils", tone: "soft-lime", label: "Plan meals", soon: true },
 ];
 
-const why: { icon: IconName; title: string; body: string; tone: string }[] = [
-  { icon: "bolt", title: "Transparency", body: "See everyone’s time, plans and responsibilities, without anyone sharing more than free or busy.", tone: "lp-why-lilac" },
-  { icon: "heart", title: "Connection", body: "Turn “we should catch up sometime” into real moments together.", tone: "lp-why-coral" },
-  { icon: "sparkles", title: "Flexibility", body: "Works for couples, households, friends, families and any group you make.", tone: "lp-why-lime" },
+const chat: { who: string; text: string; me?: boolean }[] = [
+  { who: "Mia", text: "We need to catch up!! When are you all free?" },
+  { who: "Alex", text: "Next week maybe? I’m on nights till Thursday" },
+  { who: "Sam", text: "Weekend works. Wait, not Saturday" },
+  { who: "You", text: "Sunday?", me: true },
+  { who: "Mia", text: "Ahh Sunday’s my mum’s. Let’s just do sometime soon 😅" },
 ];
-
-const features: { icon: IconName; tone: string; title: string; body: string }[] = [
-  { icon: "calendarCheck", tone: "soft-lime", title: "Find time", body: "Everyone shares only “free” or “busy”. We show the hours you overlap, including night shifts and rotas." },
-  { icon: "poll", tone: "soft-coral", title: "Polls that end", body: "Pick a few good times and let people vote. Confirm the winner and it lands in the calendar." },
-  { icon: "cart", tone: "soft-lilac", title: "Home, sorted", body: "A shared shopping list, chores with owners and due dates, and notes for everything else." },
-  { icon: "coins", tone: "soft-sky", title: "Split costs fairly", body: "Log who paid. Splits add up to the cent, and we suggest the fewest payments to settle up." },
-  { icon: "layers", tone: "soft-lilac", title: "One calendar", body: "See every space in one view, each labelled, or focus on just one." },
-  { icon: "shield", tone: "soft-lime", title: "Private by design", body: "No feed, no ads, no contact scraping. Each space is its own private room." },
+const extras: { icon: IconName; tone: string; title: string; body: string }[] = [
+  { icon: "layers", tone: "soft-lilac", title: "Every circle, one calendar", body: "Partner, flatmates, the football lot: every space in one view, each labelled, or focus on just one." },
+  { icon: "shield", tone: "soft-lime", title: "Private rooms, not a feed", body: "No ads, no feed, no contact scraping. Each space is its own private room." },
+  { icon: "phone", tone: "soft-coral", title: "On your home screen in seconds", body: "No app store and no sign-up. Add it to your home screen and it works offline too." },
 ];
 
 const people: { kind: "couples" | "households" | "friends" | "travel"; icon: IconName; title: string; body: string }[] = [
-  { kind: "couples", icon: "heart", title: "Couples", body: "Sync your lives and make time for each other, even on opposite shifts." },
-  { kind: "households", icon: "home", title: "Households", body: "Share tasks, groceries and home plans without the nagging." },
-  { kind: "friends", icon: "users", title: "Friends", body: "Plan hangouts and events, vote on dates and split costs easily." },
-  { kind: "travel", icon: "plane", title: "Travel groups", body: "Find the dates that work and share the costs. Itineraries are coming soon." },
+  { kind: "couples", icon: "heart", title: "Couples", body: "Opposite shifts? See the evenings you’re both actually off, and stop missing each other." },
+  { kind: "households", icon: "home", title: "Households", body: "One shopping list, chores with a name and a due date, and nobody has to nag." },
+  { kind: "friends", icon: "users", title: "Friends", body: "Put three dates to a vote. The poll closes, the winner is booked, the bill is split." },
+  { kind: "travel", icon: "plane", title: "Travel groups", body: "Find the dates everyone can make, then split the cabin and the fuel to the cent. Itineraries soon." },
 ];
 
 const roadmap = [
@@ -83,7 +82,7 @@ export default function Landing() {
           <span>{BRAND.wordmark}</span>
         </Link>
         <nav className="lp-top-nav" aria-label="Page">
-          <a href="#why">Why</a>
+          <a href="#features">Features</a>
           <a href="#how">How it works</a>
           <a href="#pricing">Pricing</a>
           <a href="#faq">FAQ</a>
@@ -100,7 +99,7 @@ export default function Landing() {
               Find time. Make plans. <span className="lp-hl">Do life together.</span>
             </h1>
             <p className="lp-lead">
-              A shared-life planning app for couples, households, friends, families and trips. WeCanWhen finds the hours you’re <em>all</em> actually free, then turns them into real plans.
+              Stop asking “when are you free?” in the group chat. WeCanWhen lines up everyone’s free time, night shifts and rotas included, and turns it into a real plan in three taps. For couples, households, friends and trips.
             </p>
             <div className="lp-cta-row">
               <OpenAppLink className="lp-btn lp-btn-lg" />
@@ -146,18 +145,19 @@ export default function Landing() {
         </section>
 
         <section id="why" className="lp-section">
-          <div className="lp-why">
-            <h2>Why WeCanWhen?</h2>
-            <div className="lp-why-grid">
-              {why.map((w) => (
-                <article key={w.title}>
-                  <span className={`lp-why-icon ${w.tone}`}><Icon name={w.icon} size={24} /></span>
-                  <div>
-                    <h3>{w.title}</h3>
-                    <p>{w.body}</p>
-                  </div>
-                </article>
+          <div className="lp-hook">
+            <div className="lp-hook-chat" aria-label="A typical group chat">
+              <p className="lp-hook-top"><span className="lp-hook-avs" aria-hidden><i>M</i><i>A</i><i>S</i></span> Weekend plans <small>4 people</small></p>
+              {chat.map((m, i) => (
+                <p key={i} className={`lp-bubble ${m.me ? "is-me" : ""}`}>{!m.me && <b>{m.who}</b>}{m.text}</p>
               ))}
+              <p className="lp-hook-count">… 47 messages later, nothing is booked.</p>
+            </div>
+            <div className="lp-hook-copy">
+              <p className="lp-kicker lp-kicker-light">Sound familiar?</p>
+              <h2>“Sometime soon” is not a plan.</h2>
+              <p>Shifts, kids, flatmates and five different calendars. Finding one evening that works shouldn’t take a week of messages.</p>
+              <p className="lp-hook-answer"><Icon name="sparkles" size={20} /> <span>WeCanWhen shows the answer on one screen: the hours you’re <em>all</em> free. Then one tap to book it, or a quick vote that actually ends.</span></p>
             </div>
           </div>
         </section>
@@ -215,17 +215,25 @@ export default function Landing() {
 
         <section id="features" className="lp-section">
           <div className="lp-section-head">
-            <p className="lp-kicker">Everything in one calm place</p>
-            <h2>For the life you share, not the feed you scroll</h2>
+            <p className="lp-kicker">Everything you share, in one calm place</p>
+            <h2>Less “who’s doing what?”. More doing it together.</h2>
+            <p>Calendar, votes, shopping, chores and money for the people you live and plan with. No more five apps and a group chat.</p>
           </div>
-          <div className="lp-features">
-            {features.map((f) => (
-              <article key={f.title} className="lp-feature">
-                <span className={`lp-feature-icon ${f.tone}`}><Icon name={f.icon} size={24} /></span>
-                <h3>{f.title}</h3>
-                <p>{f.body}</p>
+          <FeatureShowcase />
+          <div className="lp-extras">
+            {extras.map((f) => (
+              <article key={f.title} className="lp-extra">
+                <span className={`lp-feature-icon ${f.tone}`}><Icon name={f.icon} size={22} /></span>
+                <div>
+                  <h3>{f.title}</h3>
+                  <p>{f.body}</p>
+                </div>
               </article>
             ))}
+          </div>
+          <div className="lp-midcta">
+            <p><b>Free, no sign-up, ready in 30 seconds.</b> Make a space, add your people, find your first free evening.</p>
+            <OpenAppLink className="lp-btn lp-btn-lg" />
           </div>
         </section>
 
