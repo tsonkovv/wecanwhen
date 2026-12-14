@@ -25,6 +25,7 @@ import { asDate, asTime } from "@/components/ui/dateTypes";
 import { defaultSpaceId } from "@/components/app/SpaceSwitcher";
 import { intervalFrom, todayISO } from "@/lib/dates";
 import { formatMoney, parseAmountMinor, splitEqually, type Currency } from "@/lib/domain/money";
+import { repeatLabel, type RepeatUnit } from "@/lib/domain/repeat";
 import { ActionError, actions, FORMER_MEMBER, spaceById, ME, type State } from "@/lib/store";
 
 export type AddKind = "event" | "task" | "shopping" | "poll" | "expense" | "note";
@@ -105,15 +106,23 @@ function TaskForm({ s, opts, onDone }: FormProps) {
   const [title, setTitle] = useState("");
   const [due, setDue] = useState<string | undefined>(opts.date);
   const [who, setWho] = useState("");
+  const [repeat, setRepeat] = useState("never");
+  const [turns, setTurns] = useState(false);
   const [err, setErr] = useState("");
   const sp = spaceById(s, spaceId);
+  const members = sp?.members ?? [];
+  const canTakeTurns = repeat !== "never" && members.length > 1;
   return (
     <Form
       submit="Add task"
       onSubmit={() => {
         if (!title.trim()) return setErr("What needs doing?");
-        const id = actions.addTask(spaceId, title, due || undefined, who || undefined);
-        onDone({ message: `Added “${title.trim()}”`, href: `/app/space?id=${spaceId}&tab=tasks`, undo: () => actions.deleteTask(id) });
+        const rule = REPEATS.find((r) => r.value === repeat)?.rule;
+        // taking turns: everyone in the space, in order, starting with Who (or the first person)
+        const rotate = rule && canTakeTurns && turns ? members.map((m) => m.id) : undefined;
+        const owner = who || (rotate ? rotate[0] : undefined);
+        const id = actions.addTask(spaceId, title, due || undefined, owner, rule ? { ...rule, ...(rotate ? { rotate } : {}) } : undefined);
+        onDone({ message: `Added “${title.trim()}”${rule ? `, ${repeatLabel(rule).toLowerCase()}` : ""}`, href: `/app/space?id=${spaceId}&tab=tasks`, undo: () => actions.deleteTask(id) });
       }}
     >
       <TextInput label="Task" value={title} onChange={(v) => { setTitle(v); setErr(""); }} placeholder="Take out recycling" hasAutoFocus status={err ? { type: "error", message: err } : undefined} />
@@ -126,9 +135,28 @@ function TaskForm({ s, opts, onDone }: FormProps) {
           onChange={(v) => setWho(!v || v === "anyone" ? "" : v)}
           options={[{ value: "anyone", label: "Anyone" }, ...(sp?.members ?? []).map((m) => ({ value: m.id, label: nameOf(s, m.id) }))]}
         />
+      <Selector
+        label="Repeats"
+        presentation="adaptive"
+        value={repeat}
+        onChange={(v) => setRepeat(v || "never")}
+        options={REPEATS.map(({ value, label }) => ({ value, label }))}
+      />
+      {repeat !== "never" && !due && <Text type="supporting" color="secondary">Starts today. Pick a due day to start on another day.</Text>}
+      {canTakeTurns && (
+        <Switch label="Take turns" description={`Passes to the next person each time it’s done: ${members.map((m) => nameOf(s, m.id)).join(", ")}`} value={turns} onChange={setTurns} labelSpacing="spread" labelPosition="start" />
+      )}
     </Form>
   );
 }
+
+const REPEATS: { value: string; label: string; rule?: { every: RepeatUnit; interval: number } }[] = [
+  { value: "never", label: "Doesn’t repeat" },
+  { value: "day", label: "Every day", rule: { every: "day", interval: 1 } },
+  { value: "week", label: "Every week", rule: { every: "week", interval: 1 } },
+  { value: "2week", label: "Every 2 weeks", rule: { every: "week", interval: 2 } },
+  { value: "month", label: "Every month", rule: { every: "month", interval: 1 } },
+];
 
 function ShoppingForm({ s, opts, onDone }: FormProps) {
   const [spaceId, setSpaceId] = useState(opts.spaceId ?? defaultSpaceId(s));

@@ -267,7 +267,17 @@ async function apply(c: SupabaseClient, op: Op) {
   switch (op.kind) {
     case "event": check(await c.from(table).upsert(eventRow(item as never))); break;
     case "availability": check(await c.from(table).upsert(availabilityRow(item as never, me))); break;
-    case "task": check(await c.from(table).upsert(taskRow(item as never, me))); break;
+    case "task": {
+      const row = taskRow(item as never, me);
+      const r = await c.from(table).upsert(row);
+      // Database without the repeat column yet (migration not applied): keep the task, upload it as a plain one.
+      if (r.error && row.repeat && /repeat/.test(r.error.message ?? "")) {
+        const { repeat: _r, ...plain } = row;
+        void _r;
+        check(await c.from(table).upsert(plain));
+      } else check(r);
+      break;
+    }
     case "shopping": check(await c.from(table).upsert(shopRow(item as never))); break;
     case "note": check(await c.from(table).upsert(noteRow(item as never))); break;
     case "settlement": check(await c.from(table).upsert(settlementRow(item as never, me))); break;
