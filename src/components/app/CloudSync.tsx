@@ -1,6 +1,8 @@
 "use client";
 import { useEffect } from "react";
 import { useAccount } from "@/lib/cloud/auth";
+import { billingEnv } from "@/lib/billing";
+import { setProSpaces } from "@/lib/proSpaces";
 
 // Sync code loads beside the first paint, not in it. The download starts at
 // mount, well before the account session is known, so it is ready in time.
@@ -16,5 +18,13 @@ export function CloudSync() {
   useEffect(() => {
     if (ready) void loadSync().then((m) => m.onSession(session)).catch(() => { syncModule = null; });
   }, [ready, session]);
+  // Which spaces have Pro, so adding people follows the paid limit (WCW-010).
+  const uid = session?.user.id ?? null;
+  const token = session?.access_token ?? null;
+  useEffect(() => {
+    if (!ready) return;
+    if (!uid || !token || !billingEnv().enabled) return setProSpaces([]);
+    void import("@/lib/cloud/billingSession").then((m) => m.loadBilling(uid, token)).catch(() => {});
+  }, [ready, uid, token]);
   return null;
 }

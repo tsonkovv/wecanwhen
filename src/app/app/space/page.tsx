@@ -32,6 +32,8 @@ import { downloadPlanIcs } from "@/lib/calendarFile";
 import { atLocal, fmtDayShort, fmtTime, todayISO } from "@/lib/dates";
 import { balances, formatMoney, suggestSettlements, type Currency } from "@/lib/domain/money";
 import { memberCap } from "@/lib/domain/entitlements";
+import { billingEnv } from "@/lib/billing";
+import { useProSpaces } from "@/lib/proSpaces";
 import { ActionError, actions, memberName, memberRemovalBlock, spaceById, useAppState, ME, type Space, type State } from "@/lib/store";
 import { createInviteLink, InviteError } from "@/lib/cloud/sync";
 import { cloudEnabled } from "@/lib/cloud/client";
@@ -417,6 +419,10 @@ function People({ sp }: { sp: Space }) {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [removing, setRemoving] = useState<{ id: string; name: string } | null>(null);
   const leaving = linked && sp.owner !== ME;
+  const pro = useProSpaces().has(sp.id);
+  const cap = memberCap(pro);
+  // Offer Pro to the owner once the Free limit is reached (only when Pro is on sale).
+  const showUpgrade = billingEnv().enabled && !pro && sp.kind !== "personal" && sp.owner === ME && sp.members.length >= memberCap(false);
   const invite = async (memberId?: string, who?: string) => {
     setErr("");
     setLink("");
@@ -451,10 +457,19 @@ function People({ sp }: { sp: Space }) {
       <QuickAdd
         label="Add a person"
         placeholder="Add a person by name"
-        description={`${sp.members.length} of ${memberCap(false)} people on Free`}
+        description={`${sp.members.length} of ${cap} people on ${pro ? "Pro" : "Free"}`}
         onAdd={(v) => { try { actions.addMember(sp.id, v); setErr(""); } catch (x) { setErr(x instanceof ActionError ? x.message : "Couldn’t add."); } }}
       />
       {err && <Banner status="error" title={err} />}
+      {showUpgrade && (
+        <Card padding={4}>
+          <VStack gap={2}>
+            <Text weight="semibold">This space is full on Free</Text>
+            <Text type="supporting" color="secondary" textWrap="pretty">Pro makes room for up to {memberCap(true)} people, for everyone in {sp.name}. Cancel any time.</Text>
+            <HStack><Button variant="primary" size="md" label="See Pro" href={`/app/pro?space=${encodeURIComponent(sp.id)}`} /></HStack>
+          </VStack>
+        </Card>
+      )}
       {linked ? (
         sp.owner === ME && <Button variant="secondary" label="Invite someone new" onClick={() => invite()} />
       ) : cloudEnabled ? (

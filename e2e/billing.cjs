@@ -61,8 +61,23 @@ const json = (route, body, status = 200) => route.fulfill({ status, contentType:
   await p.goto(B + '/app/pro', { waitUntil: 'networkidle' });
   ok(await p.getByRole('link', { name: 'Sign in to upgrade a shared space' }).count() === 1, 'signed out: Pro offers sign-in, not a purchase');
 
+  // A full Free space the person owns offers Pro; the same space with Pro takes more people.
+  const FULL = '10000000-0000-4000-8000-0000000000f1';
+  await p.evaluate((id) => {
+    const d = JSON.parse(localStorage.getItem('wcw-data-v1'));
+    const members = [{ id: 'me', name: 'Pat' }, ...['A', 'B', 'C', 'D', 'E', 'F', 'G'].map((n, i) => ({ id: `20000000-0000-4000-8000-00000000000${i}`, name: n }))];
+    d.spaces.push({ id, name: 'Big family', kind: 'family', owner: 'me', createdAt: Date.now(), members });
+    localStorage.setItem('wcw-data-v1', JSON.stringify(d));
+  }, FULL);
+  await p.goto(B + `/app/space?id=${FULL}&tab=people`, { waitUntil: 'networkidle' });
+  const seePro = p.getByRole('link', { name: 'See Pro' });
+  await seePro.waitFor({ timeout: 10000 });
+  ok((await seePro.getAttribute('href')) === `/app/pro?space=${FULL}`, 'full Free space shows "See Pro" for that space');
+  ok(await p.getByText('8 of 8 people on Free').count() === 1, 'people count says 8 of 8 on Free');
+
   // Sign in with the email code.
   await p.goto(B + '/app/you', { waitUntil: 'networkidle' });
+  await p.click('button:has-text("Sign in with email")');
   await p.getByRole('textbox', { name: 'Email', exact: true }).fill('pat@example.com');
   await p.click('button:has-text("Email me a code")');
   await p.fill('input[aria-label="Sign-in code"]', '123456');

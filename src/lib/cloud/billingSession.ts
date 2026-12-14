@@ -7,6 +7,7 @@
 import { useEffect, useState } from "react";
 import type { CloudBillingSession } from "@/components/app/ProOffer";
 import { billingEnv, upgradableSpaces, type SpaceBillingStatus, type SpaceRow } from "@/lib/billing";
+import { setProSpaces } from "@/lib/proSpaces";
 import { useAccount } from "./auth";
 import { cloud } from "./client";
 
@@ -22,7 +23,7 @@ export interface BillingSessionState {
 
 type MemberRow = { role: string; spaces: { id: string; name: string; kind: string; archived_at: string | null } | null };
 
-async function load(uid: string, accessToken: string): Promise<Omit<BillingSessionState, "ready" | "signedIn">> {
+export async function loadBilling(uid: string, accessToken: string): Promise<Omit<BillingSessionState, "ready" | "signedIn">> {
   const c = await cloud();
   if (!c) return { session: null, proSpaces: [], error: null };
   const { data, error } = await c.from("space_members").select("role, spaces!inner(id, name, kind, archived_at)").eq("user_id", uid);
@@ -38,6 +39,7 @@ async function load(uid: string, accessToken: string): Promise<Omit<BillingSessi
     }),
   );
   const isSponsor = [...status.values()].some((s) => s.is_sponsor);
+  setProSpaces(rows.filter((r) => status.get(r.id)?.pro).map((r) => r.id));
   return {
     session: { accessToken, upgradableSpaces: upgradableSpaces(rows, status), isSponsor },
     proSpaces: rows.filter((r) => status.get(r.id)?.pro).map((r) => ({ id: r.id, name: r.name })),
@@ -63,7 +65,7 @@ export function useBillingSession(refreshKey = 0): BillingSessionState {
       return;
     }
     let live = true;
-    load(uid, token)
+    loadBilling(uid, token)
       .then((r) => live && setState({ ready: true, signedIn: true, ...r }))
       .catch(() => live && setState({ ready: true, signedIn: true, session: null, proSpaces: [], error: "Your spaces could not be loaded. Check your connection and try again." }));
     return () => {
