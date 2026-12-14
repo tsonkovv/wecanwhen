@@ -3,11 +3,12 @@
  * Early-access account: sign in with a one-time email code.
  * Renders nothing unless the cloud backend is configured at build time.
  *
- * Flow (goal-gradient): 1 email → 2 code → signed in. One primary action per
+ * Flow (goal-gradient): 1 email → 2 code → signed in (the 6th digit or a paste
+ * signs in, no extra tap). One primary action per
  * step, loading state on the button itself, errors next to the field, and the
  * code accepts a paste with spaces (Postel).
  */
-import { useId, useState } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { AlertDialog } from "@astryxdesign/core/AlertDialog";
 import { Avatar } from "@astryxdesign/core/Avatar";
 import { Badge } from "@astryxdesign/core/Badge";
@@ -26,8 +27,12 @@ import { cloudEnabled } from "@/lib/cloud/client";
 import { AuthError, sendCode, signOut, useAccount, verifyCode } from "@/lib/cloud/auth";
 import { useSyncStatus, syncNow } from "@/lib/cloud/sync";
 
-/** `embedded`: shown inside another flow (Join) that has its own heading and progress. */
-export function AccountSection({ embedded = false }: { embedded?: boolean }) {
+/**
+ * `embedded`: shown inside another flow (Join) that has its own heading and progress.
+ * `lead`: extra fields shown above the email (Join asks your name on the same
+ * screen); `beforeSend` returning false stops the code request (it shows its own error).
+ */
+export function AccountSection({ embedded = false, lead, beforeSend }: { embedded?: boolean; lead?: ReactNode; beforeSend?: () => boolean }) {
   const { ready, session } = useAccount();
   const sync = useSyncStatus();
   const [email, setEmail] = useState("");
@@ -53,7 +58,11 @@ export function AccountSection({ embedded = false }: { embedded?: boolean }) {
     }
   };
 
-  const requestCode = () => run(async () => { setSentTo(await sendCode(email)); setCode(""); });
+  const requestCode = () => run(async () => {
+    if (beforeSend && !beforeSend()) return;
+    setSentTo(await sendCode(email));
+    setCode("");
+  });
   const submitCode = (c = code) => sentTo && run(() => verifyCode(sentTo, c));
   // FieldStatus announces itself through Astryx's live region; a role="alert" wrapper made screen readers read it twice.
   const doSignOut = () => run(async () => { await signOut(); setSentTo(null); setCode(""); });
@@ -95,11 +104,12 @@ export function AccountSection({ embedded = false }: { embedded?: boolean }) {
         ) : !sentTo ? (
           <form noValidate onSubmit={(e) => { e.preventDefault(); requestCode(); }}>
             <VStack gap={3}>
-              <StepLabel step={1} text="Your email" showCount={!embedded} />
+              {!lead && <StepLabel step={1} text="Your email" showCount={!embedded} />}
+              {lead}
               <TextInput
                 type="email"
                 label="Email"
-                isLabelHidden
+                isLabelHidden={!lead}
                 value={email}
                 onChange={(v) => { setEmail(v); if (msg) setMsg(""); }}
                 placeholder="you@example.com"
@@ -132,6 +142,7 @@ export function AccountSection({ embedded = false }: { embedded?: boolean }) {
                 isInvalid={!!msg}
                 isDisabled={busy}
                 describedBy={msg ? errId : undefined}
+                onComplete={(c) => void submitCode(c)}
                 autoFocus
               />
               {error}

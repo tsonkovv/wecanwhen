@@ -1,0 +1,86 @@
+// Invite join in few taps (WCW-042): a fresh phone opens an invite link, types
+// name and email on ONE screen, pastes the code (no Sign in tap) and lands in
+// the shared space with no further tap. Run against a build made with
+// NEXT_PUBLIC_SUPABASE_URL=https://e2e-test.supabase.co and any publishable key
+// (like e2e/account.cjs). Supabase is intercepted with fictional data.
+const { chromium, devices } = require('playwright');
+const { quiet } = require('./quiet-guide.cjs');
+const B = process.env.BASE_URL || 'http://localhost:3100';
+const SB = 'https://e2e-test.supabase.co';
+const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓', m); };
+const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
+
+const U = '00000000-0000-4000-8000-000000000001'; // Robin (the invitee)
+const A = '00000000-0000-4000-8000-000000000002'; // Alex (who invited)
+const HOME = '00000000-0000-4000-8000-0000000000a1';
+
+(async () => {
+  const b = await chromium.launch();
+  const ctx = await quiet(b, { ...devices['iPhone 13'] });
+  const exp = Math.floor(Date.now() / 1000) + 3600;
+  const user = { id: U, aud: 'authenticated', role: 'authenticated', email: 'robin@example.com', app_metadata: {}, user_metadata: {}, created_at: '2026-12-01T10:00:00Z' };
+  const jwt = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: U, role: 'authenticated', exp, email: user.email })}.sig`;
+
+  let claimed = null;
+  const calls = [];
+  const rows = () => ({
+    profiles: { id: U, display_name: 'Robin', currency: 'EUR' },
+    spaces: claimed ? [{ id: HOME, name: 'Couple', kind: 'couple', owner_id: A, created_at: '2026-12-01T10:00:00Z' }] : [],
+    space_members: claimed ? [
+      { id: '00000000-0000-4000-8000-0000000000b1', space_id: HOME, user_id: A, display_name: 'Alex', role: 'owner' },
+      { id: '00000000-0000-4000-8000-0000000000b2', space_id: HOME, user_id: U, display_name: 'Robin', role: 'member' },
+    ] : [],
+  });
+  const cors = { 'access-control-allow-origin': '*' };
+  const json = (route, body, status = 200) => route.fulfill({ status, contentType: 'application/json', headers: cors, body: JSON.stringify(body) });
+
+  await ctx.route(`${SB}/**`, async (route) => {
+    const r = route.request();
+    if (r.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: { ...cors, 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' } });
+    const path = new URL(r.url()).pathname;
+    calls.push(`${r.method()} ${path}`);
+    if (path === '/auth/v1/otp') return json(route, {});
+    if (path === '/auth/v1/verify') {
+      const body = JSON.parse(r.postData());
+      if (body.token !== '123456') return json(route, { code: 403, error_code: 'otp_expired', msg: 'Token has expired or is invalid' }, 403);
+      return json(route, { access_token: jwt, token_type: 'bearer', expires_in: 3600, expires_at: exp, refresh_token: 'r1', user });
+    }
+    if (path === '/auth/v1/user') return json(route, user);
+    if (path.startsWith('/auth/v1/')) return json(route, {}, 404);
+    if (path === '/rest/v1/rpc/claim_invitation') {
+      claimed = JSON.parse(r.postData()).p_token;
+      return json(route, HOME);
+    }
+    if (path.startsWith('/rest/v1/rpc/')) return json(route, null);
+    if (path.startsWith('/rest/v1/')) {
+      const table = path.split('/').pop();
+      if (r.method() !== 'GET') return json(route, []);
+      const data = rows()[table];
+      if (table === 'profiles') return json(route, (r.headers()['accept'] || '').includes('vnd.pgrst.object') ? data : [data]);
+      return json(route, data ?? []);
+    }
+    return json(route, {}, 404);
+  });
+
+  const p = await ctx.newPage();
+  const errors = [];
+  p.on('pageerror', (e) => errors.push(e.message));
+  await p.goto(B + '/app/join#t=tok-e2e', { waitUntil: 'networkidle' });
+  ok(await p.getByRole('textbox', { name: /Your name/ }).isVisible() && await p.getByRole('textbox', { name: 'Email', exact: true }).isVisible(), 'name and email on one screen, no onboarding first');
+
+  await p.getByRole('textbox', { name: 'Email', exact: true }).fill('robin@example.com');
+  await p.click('button:has-text("Email me a code")');
+  ok(await p.locator('form').getByText('Add your name so they know it’s you.').isVisible() && !calls.some((c) => c.includes('/otp')), 'a missing name is asked for before any email is sent');
+
+  await p.getByRole('textbox', { name: /Your name/ }).fill('Robin');
+  await p.click('button:has-text("Email me a code")');
+  await p.waitForSelector('text=We sent a sign-in code');
+  await p.fill('input[aria-label="Sign-in code"]', '123 456');
+  await p.waitForURL('**/app/space?id=*', { timeout: 20000 });
+  ok(claimed === 'tok-e2e', 'pasting the code signs in and claims the invite with no further tap');
+  ok(new URL(p.url()).searchParams.get('id') === HOME, 'lands in the shared space');
+  const profile = await p.evaluate(() => JSON.parse(localStorage.getItem('wcw-data-v1')).profile);
+  ok(profile.name === 'Robin', 'the name typed with the email is kept');
+  ok(errors.length === 0, 'no page errors: ' + JSON.stringify(errors));
+  await b.close();
+})().catch((e) => { console.error(e); process.exit(1); });

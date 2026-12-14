@@ -20,7 +20,7 @@ async function demo(p) {
 
   await p.goto(B + '/app');
   const prog = p.getByRole('progressbar', { name: 'Setup progress' });
-  ok(Math.round(Number(await prog.getAttribute('aria-valuenow'))) === 33, 'onboarding progress shows step 1 of 3');
+  ok(Math.round(Number(await prog.getAttribute('aria-valuenow'))) === 50, 'onboarding progress shows step 1 of 2');
   await demo(p);
 
   const pillOn = () => p.locator('.nav .tab:has(.nav-pill)').innerText();
