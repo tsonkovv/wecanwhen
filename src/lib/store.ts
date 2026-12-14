@@ -14,6 +14,8 @@ import { CURRENT_SCHEMA, migrate } from "./domain/schema";
 import { checkData } from "./domain/validate";
 import { isRepeat, nextAssignee, nextDue, type Repeat } from "./domain/repeat";
 import { recordError } from "./diagnostics";
+import type { Together } from "./domain/together";
+import { personIntervals } from "./together";
 
 export const ME = "me";
 
@@ -328,6 +330,33 @@ export const actions = {
     if (sp.members.length > memberCap(false)) throw new ActionError(`Free spaces hold up to ${memberCap(false)} people.`);
     update((st) => ({ spaces: [...st.spaces, sp] }));
     return sp.id;
+  },
+  /**
+   * Keeps a Free Together result (WCW-032) as a shared space: everyone in the link
+   * becomes a person in it and their week becomes their availability. `meIndex` is
+   * the person who is using this device. Finishes onboarding if it hasn't happened.
+   */
+  importTogether(t: Together, meIndex: number): string {
+    const me = t.people[meIndex];
+    if (!me) throw new ActionError("Pick which one is you.");
+    const others = t.people.filter((_, i) => i !== meIndex).map((p) => p.name);
+    const kind: SpaceKind = t.people.length === 2 ? "couple" : "friends";
+    const name = others.length === 1 ? `${me.name} & ${others[0]}` : "Free Together";
+    let spaceId: string;
+    if (!get().profile.onboarded) {
+      spaceId = actions.completeOnboarding(me.name, { name, kind, people: others });
+    } else {
+      spaceId = actions.createSpace(name, kind, others);
+    }
+    const sp = spaceById(get(), spaceId)!;
+    // completeOnboarding/createSpace keep the order: me first, then the others as given
+    const ids = [ME, ...sp.members.filter((m) => m.id !== ME).map((m) => m.id)];
+    const order = [meIndex, ...t.people.map((_, i) => i).filter((i) => i !== meIndex)];
+    const entries: AvailabilityEntry[] = order.flatMap((pi, k) =>
+      personIntervals(t.week, t.people[pi]).map((iv) => ({ ...iv, id: uid(), spaceId, memberId: ids[k] })),
+    );
+    update((st) => ({ availability: [...st.availability, ...entries], activeSpaceId: spaceId }));
+    return spaceId;
   },
   renameSpace(id: string, name: string) {
     update((s) => ({ spaces: s.spaces.map((x) => (x.id === id ? { ...x, name } : x)) }));

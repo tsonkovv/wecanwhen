@@ -15,7 +15,7 @@
 const VERSION = "unstamped";
 const SHELL = `wcw-shell-${VERSION}`;
 const STATIC = `wcw-static-${VERSION}`;
-const APP_PAGES = ["/app", "/app/calendar", "/app/find-time", "/app/add", "/app/spaces", "/app/space", "/app/you", "/app/install", "/app/pro", "/", "/offline"];
+const APP_PAGES = ["/app", "/app/calendar", "/app/find-time", "/app/add", "/app/spaces", "/app/space", "/app/you", "/app/install", "/app/pro", "/", "/t", "/offline"];
 const PAGE_PATHS = new Set(APP_PAGES);
 
 self.addEventListener("install", (event) => {

@@ -1,0 +1,137 @@
+// Free Together (WCW-032): the no-signup loop between two phones.
+// Sender marks a week and gets a link; a fresh phone answers in the browser,
+// sees the overlap, saves the card, adds a plan, keeps it as a space.
+// Also: nothing about the week reaches the server, damaged links, tap targets, timing.
+//   BASE_URL=http://localhost:3000 node e2e/together.cjs
+const { chromium, devices } = require('playwright');
+const fs = require('node:fs');
+const path = require('node:path');
+const B = process.env.BASE_URL || 'http://localhost:3000';
+const SHOTS = process.env.SCREENSHOT_DIR || 'docs/screenshots';
+const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓', m); };
+
+async function phone(b, opts = {}) {
+  const ctx = await b.newContext({ ...devices['iPhone 13'], ...opts });
+  const p = await ctx.newPage();
+  const errors = [];
+  const requests = [];
+  p.on('pageerror', (e) => errors.push(e.message));
+  p.on('request', (r) => requests.push(r.url()));
+  return { ctx, p, errors, requests };
+}
+
+const tap = (p, label) => p.getByRole('button', { name: label, exact: true }).click();
+
+(async () => {
+  fs.mkdirSync(SHOTS, { recursive: true });
+  const b = await chromium.launch();
+
+  // ---------- sender ----------
+  const A = await phone(b);
+  await A.p.goto(B + '/');
+  await A.p.getByRole('link', { name: /one link, no app/i }).click();
+  await A.p.waitForURL(/\/t$/);
+  ok(await A.p.getByRole('heading', { level: 1, name: /when are we both free/i }).isVisible(), 'landing links to Free Together');
+
+  await A.p.getByRole('button', { name: /get my link/i }).click();
+  ok(await A.p.getByRole('alert').filter({ hasText: /your name/i }).isVisible(), 'asks for a name first');
+  await A.p.getByLabel('Your name').fill('Alex');
+  await A.p.getByRole('button', { name: /get my link/i }).click();
+  ok(await A.p.getByRole('alert').filter({ hasText: /at least one/i }).isVisible(), 'asks for at least one free time');
+
+  // Evenings all week, plus one Saturday-ish morning (day 5)
+  await A.p.getByRole('button', { name: 'Evening every day' }).click();
+  const cells = A.p.locator('button.ft-cell');
+  ok(await cells.count() === 28, '7 days × 4 parts to tap');
+  await cells.nth(5 * 4 + 0).click();
+  ok(await A.p.getByText('8 of 28 times marked free.').isVisible(), 'counts what is marked');
+  await A.p.getByRole('button', { name: /get my link/i }).click();
+  await A.p.getByRole('heading', { name: /now send it to your person/i }).waitFor();
+  const link = await A.p.getByRole('textbox', { name: 'Link' }).inputValue();
+  ok(/\/t#1[A-Za-z0-9_-]+$/.test(link) && link.length < 300, `link carries the week in the #fragment (${link.length} chars)`);
+  await A.p.screenshot({ path: path.join(SHOTS, 'together-1-link.png') });
+
+  // ---------- guest on a fresh phone ----------
+  const G = await phone(b);
+  const t0 = Date.now();
+  await G.p.goto(link);
+  await G.p.getByRole('heading', { name: /alex wants to know when you’re both free/i }).waitFor();
+  ok(await G.p.getByText(/times stay hidden until you answer/).isVisible(), 'guest sees who asked, not their times');
+  await G.p.screenshot({ path: path.join(SHOTS, 'together-2-guest.png') });
+  await G.p.getByLabel('Your name').fill('alex');
+  await G.p.locator('button.ft-cell').nth(2).click();
+  await G.p.getByRole('button', { name: /show our overlap/i }).click();
+  ok(await G.p.getByRole('alert').filter({ hasText: /already called/i }).isVisible(), 'a name already in the link is refused');
+  await G.p.getByLabel('Your name').fill('Sam');
+  // Sam: evenings of day 1 and 3 + late night after day 3, and day 5 morning
+  const gc = G.p.locator('button.ft-cell');
+  await gc.nth(2).click(); // un-tap day 0 evening again
+  for (const i of [1 * 4 + 2, 3 * 4 + 2, 3 * 4 + 3, 5 * 4 + 0]) await gc.nth(i).click();
+  await G.p.getByRole('button', { name: /show our overlap/i }).click();
+  await G.p.getByRole('heading', { level: 1, name: '2 evenings together this week' }).waitFor();
+  const secs = (Date.now() - t0) / 1000;
+  ok(secs < 45, `guest flow done in ${secs.toFixed(1)} s (scripted)`);
+  ok(await G.p.locator('span.ft-cell.is-shared').count() === 3, 'three shared blocks light up');
+  ok(await G.p.getByText(/Best bet:/).isVisible(), 'names the best window');
+  await G.p.waitForTimeout(1200);
+  await G.p.screenshot({ path: path.join(SHOTS, 'together-3-result.png'), fullPage: true });
+
+  // nothing about the week or names left the phone
+  const leaked = [...A.requests, ...G.requests].filter((u) => /Alex|Sam|#1/.test(decodeURIComponent(u)) || !u.startsWith(B));
+  ok(leaked.length === 0, 'no request carries names or the week, and nothing goes to another host');
+
+  // card: falls back to download in desktop-less headless (no file sharing)
+  const [dl] = await Promise.all([G.p.waitForEvent('download'), G.p.getByRole('button', { name: /save for story/i }).click()]);
+  const png = path.join(SHOTS, 'together-card-story.png');
+  await dl.saveAs(png);
+  const size = fs.statSync(png).size;
+  const dims = await G.p.evaluate(async (u) => { const i = new Image(); i.src = u; await i.decode(); return [i.naturalWidth, i.naturalHeight]; }, 'data:image/png;base64,' + fs.readFileSync(png).toString('base64'));
+  ok(dims[0] === 1080 && dims[1] === 1920 && size > 20_000, `story card is 1080×1920 (${Math.round(size / 1024)} KB)`);
+  const [dl2] = await Promise.all([G.p.waitForEvent('download'), G.p.getByRole('button', { name: /save square/i }).click()]);
+  await dl2.saveAs(path.join(SHOTS, 'together-card-square.png'));
+  ok(true, 'square card saves too');
+
+  const [ics] = await Promise.all([G.p.waitForEvent('download'), G.p.getByRole('button', { name: /add to calendar/i }).first().click()]);
+  const icsText = fs.readFileSync(await ics.path(), 'utf8');
+  ok(/BEGIN:VEVENT/.test(icsText) && /Together: Alex & Sam/.test(icsText), 'best window saves as a calendar event');
+
+  const tooSmall = await G.p.evaluate(() => [...document.querySelectorAll('main button, main a[href], main input')]
+    .filter((e) => e.offsetParent && e.getBoundingClientRect().height < 44 && e.type !== 'checkbox').map((e) => e.textContent.trim() || e.getAttribute('aria-label')));
+  ok(tooSmall.length === 0, `result controls are at least 44 px tall${tooSmall.length ? ': ' + tooSmall.join(', ') : ''}`);
+
+  // ---------- sender opens the link sent back ----------
+  const back = await G.p.getByRole('textbox', { name: 'Link' }).inputValue();
+  await A.p.goto(back);
+  await A.p.getByRole('heading', { level: 1, name: '2 evenings together this week' }).waitFor();
+  ok(true, 'sender opens the link sent back and goes straight to the result');
+
+  // ---------- guest keeps it as a space ----------
+  ok(await G.p.getByRole('button', { name: 'Sam', exact: true }).getAttribute('aria-pressed') === 'true', 'knows which one is this phone');
+  await G.p.getByRole('button', { name: /keep it in wecanwhen/i }).click();
+  await G.p.waitForURL(/\/app\/find-time/);
+  await G.p.getByRole('heading', { name: 'Find time' }).waitFor();
+  const data = await G.p.evaluate(() => JSON.parse(localStorage.getItem('wcw-data-v1')));
+  const sp = data.spaces.find((s) => s.kind === 'couple');
+  ok(data.profile.name === 'Sam' && sp && sp.name === 'Sam & Alex', 'fresh phone is set up with a couple space "Sam & Alex"');
+  ok(data.availability.filter((a) => a.spaceId === sp.id).length > 0, 'both weeks are in Find time');
+  await G.p.waitForTimeout(500);
+  await G.p.screenshot({ path: path.join(SHOTS, 'together-4-kept.png') });
+
+  // ---------- zero overlap + damaged link ----------
+  const Z = await phone(b, { colorScheme: 'dark' });
+  await Z.p.goto(link);
+  await Z.p.getByLabel('Your name').fill('Robin');
+  await Z.p.locator('button.ft-cell').nth(0).click();
+  await Z.p.getByRole('button', { name: /show our overlap/i }).click();
+  await Z.p.getByRole('heading', { level: 1, name: 'Zero overlap. Send help.' }).waitFor();
+  ok(true, 'zero overlap gets its own verdict');
+  await Z.p.waitForTimeout(800);
+  await Z.p.screenshot({ path: path.join(SHOTS, 'together-5-zero-dark.png') });
+
+  await Z.p.goto(link.slice(0, -6) + '!!!');
+  ok(await Z.p.getByRole('heading', { name: /link looks damaged/i }).isVisible(), 'a damaged link explains itself');
+
+  const errs = [...A.errors, ...G.errors, ...Z.errors];
+  ok(errs.length === 0, `no page errors${errs.length ? ': ' + errs.join(' | ') : ''}`);
+  await b.close();
+})().catch((e) => { console.error(e); process.exit(1); });

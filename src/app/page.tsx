@@ -106,6 +106,11 @@ export default function Landing() {
               <OpenAppLink className="lp-btn lp-btn-lg" />
               <a href="#try" className="lp-btn lp-btn-ghost lp-btn-lg">Try the demo</a>
             </div>
+            <Link href="/t" className="lp-together">
+              <span className="lp-feat-icon soft-lime"><Icon name="sparkles" size={18} /></span>
+              <span><b>New: one link, no app.</b> Send it to your person and see when you’re both free this week.</span>
+              <Icon name="arrowRight" size={18} />
+            </Link>
             <ul className="lp-feat-list">
               {heroFeatures.map((f) => (
                 <li key={f.label}>
