@@ -14,6 +14,7 @@
 ## On main
 **Built and tested:** landing page with interactive overlap demo, pricing and install guide; planner (`/app`) with onboarding or demo data, spaces with Free caps, Find time (confirmed vs possible windows, unknown never free), plans, date polls with tie handling, calendar, tasks, shopping, notes, expenses with exact splits and settle-up (payments confirmed before recording, listed, deletable with undo; people in a space's costs can't be removed, QA-08 #22), theme, backup export/restore, delete all; installable PWA with offline shell; static export for Hostinger with `.htaccess`; CI and founder-approved Release action with release guard.
 **Local only:** all data stays on the device; people in a space are names, not accounts.
+**Find time across midnight (QA-04, issue #18, WCW-007), in PR:** shared windows are now worked out over the whole week (plus the night after it) and listed under the day they start, so two people free 22:00–02:00 get one 4 h window instead of nothing (it was cut into 2 h + 2 h). *Tested:* `src/lib/plan.test.ts` in Prague, New York and UTC (15 of its checks fail on the old code); verify and e2e pass. A window already running at the first midnight of a week belongs to the previous week.
 
 ## Integration of the open PRs (branch `integration`, not yet on main)
 All open branches were merged together in dependency order and checked as one codebase in the agent container (Node 22, PostgreSQL 16, Chromium):
