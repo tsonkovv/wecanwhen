@@ -83,3 +83,29 @@ describe.each(["Europe/Prague", "America/New_York", "UTC"])("Find time across mi
     expect(plan[4].confirmed).toMatchObject({ start: atLocal("2027-05-14", "12:00"), end: atLocal("2027-05-14", "17:00") });
   }));
 });
+
+// QA-04 × QA-05: an overnight shift on the night the clocks change keeps its real length in Find time.
+// Prague 2027: forward 28 March, back 31 October. New York 2027: forward 14 March, back 7 November.
+describe.each([
+  ["Europe/Prague", "2027-03-27", "2027-03-22", 5],
+  ["Europe/Prague", "2027-10-30", "2027-10-25", 7],
+  ["America/New_York", "2027-03-13", "2027-03-08", 5],
+  ["America/New_York", "2027-11-06", "2027-11-01", 7],
+])("Find time on a clock-change night (%s, %s)", (tz, night, week, realHours) => {
+  const run = <T>(fn: () => T) => { process.env.TZ = tz; return fn(); };
+  const now = atLocal("2027-01-04", "12:00");
+
+  it(`keeps a shared 22:00–04:00 shift as one ${realHours} h window on its start day`, () => run(() => {
+    const s = state([["a", night, "22:00", "04:00"], ["b", night, "22:00", "04:00"]]);
+    const ws = windows(s, 1, week, now);
+    expect(ws).toHaveLength(1);
+    expect(ws[0]).toMatchObject({ day: night, kind: "confirmed", start: atLocal(night, "22:00"), end: atLocal(addDays(night, 1), "04:00") });
+    expect(ws[0].end - ws[0].start).toBe(realHours * H);
+  }));
+
+  it("a 1 h busy entry inside the change hour still splits the window, not the whole day", () => run(() => {
+    const s = state([["a", night, "22:00", "04:00"], ["b", night, "22:00", "04:00"], ["b", addDays(night, 1), "00:00", "01:00", "busy"]]);
+    const ws = windows(s, 1, week, now);
+    expect(ws.map((w) => [w.day, (w.end - w.start) / H])).toEqual([[night, 2], [addDays(night, 1), realHours - 3]]);
+  }));
+});

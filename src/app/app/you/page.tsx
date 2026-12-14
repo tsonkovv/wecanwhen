@@ -17,6 +17,7 @@ import { AccountSection } from "@/components/app/AccountSection";
 import { Diagnostics } from "@/components/app/Diagnostics";
 import { glyph } from "@/components/ui/glyph";
 import { SectionHeader, Tile, useUndoToast } from "@/components/ui/kit";
+import { downloadBackup } from "@/lib/backup";
 import { clearErrors } from "@/lib/diagnostics";
 import type { Currency } from "@/lib/domain/money";
 import { ActionError, actions, useAppState } from "@/lib/store";
@@ -35,12 +36,7 @@ export default function YouPage() {
   const file = useRef<HTMLInputElement>(null);
 
   const download = () => {
-    const blob = new Blob([actions.exportJSON()], { type: "application/json" });
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = `wecanwhen-export-${new Date().toISOString().slice(0, 10)}.json`;
-    a.click();
-    URL.revokeObjectURL(a.href);
+    downloadBackup();
     toast("Backup downloaded");
   };
   const saveName = () => {

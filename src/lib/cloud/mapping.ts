@@ -9,6 +9,7 @@
 import type { AvailabilityStatus } from "../domain/availability";
 import type { Currency } from "../domain/money";
 import type { SpaceKind } from "../domain/entitlements";
+import { isRepeat, type Repeat } from "../domain/repeat";
 import type { CalEvent, AvailabilityEntry, Expense, Note, Poll, Settlement, ShopItem, Space, State, Task } from "../store";
 
 export const LOCAL_ME = "me";
@@ -22,7 +23,7 @@ export interface MemberRow { id: string; space_id: string; user_id: string | nul
 export interface ProfileRow { id: string; display_name: string; currency: string }
 export interface EventRow { id: string; space_id: string; title: string; starts_at: string; ends_at: string; all_day: boolean; note: string | null; from_poll_id: string | null }
 export interface AvailabilityRow { id: string; space_id: string; member_id: string; starts_at: string; ends_at: string; status: AvailabilityStatus }
-export interface TaskRow { id: string; space_id: string; title: string; due_on: string | null; assignee_id: string | null; done: boolean; created_at?: string }
+export interface TaskRow { id: string; space_id: string; title: string; due_on: string | null; assignee_id: string | null; done: boolean; created_at?: string; /** Needs migration 20261214060000_task_repeat.sql. */ repeat?: Repeat | null }
 export interface ShopRow { id: string; space_id: string; title: string; qty: string | null; done: boolean; created_at?: string }
 export interface NoteRow { id: string; space_id: string; body: string; created_at?: string }
 export interface PollRow { id: string; space_id: string; question: string; closes_on: string | null; confirmed_option_id: string | null; event_id: string | null; created_at?: string }
@@ -99,6 +100,7 @@ export function rowsToLocal(r: CloudRows, userId: string): { data: CloudData; me
   const tasks: Task[] = r.tasks.map((t) => ({
     id: t.id, spaceId: t.space_id, title: t.title, due: orUndef(t.due_on), assignee: t.assignee_id ? i(t.space_id, t.assignee_id) : undefined,
     done: t.done, createdAt: ms(t.created_at),
+    ...(isRepeat(t.repeat) ? { repeat: { ...t.repeat, rotate: t.repeat.rotate?.map((id) => i(t.space_id, id)) ?? undefined } } : {}),
   }));
 
   const shopping: ShopItem[] = r.shopping.map((x) => ({ id: x.id, spaceId: x.space_id, title: x.title, qty: orUndef(x.qty), done: x.done, createdAt: ms(x.created_at) }));
@@ -150,6 +152,8 @@ export const availabilityRow = (a: AvailabilityEntry, me: MeMap): AvailabilityRo
 
 export const taskRow = (t: Task, me: MeMap): TaskRow => ({
   id: t.id, space_id: t.spaceId, title: t.title.slice(0, 120), due_on: t.due ?? null, assignee_id: t.assignee ? outId(me, t.spaceId, t.assignee) : null, done: t.done,
+  // only sent for repeating tasks, so plain tasks keep syncing before the repeat column exists
+  ...(t.repeat ? { repeat: { ...t.repeat, ...(t.repeat.rotate ? { rotate: t.repeat.rotate.map((id) => outId(me, t.spaceId, id)) } : {}) } } : {}),
 });
 
 export const shopRow = (x: ShopItem): ShopRow => ({ id: x.id, space_id: x.spaceId, title: x.title.slice(0, 120), qty: x.qty?.slice(0, 20) ?? null, done: x.done });
@@ -164,6 +168,14 @@ export function pollRows(p: Poll, me: MeMap): { poll: PollRow; options: PollOpti
     votes: p.options.flatMap((o) => o.votes.map((v) => ({ space_id: p.spaceId, option_id: o.id, member_id: outId(me, p.spaceId, v) }))),
   };
 }
+
+/**
+ * Member rows in a space that belong to someone else's account. The database
+ * (QA-03) only lets you write availability and votes for yourself and for
+ * named people without an account, so sync must leave these rows alone.
+ */
+export const othersWithAccount = (space: Pick<Space, "members"> | undefined): Set<string> =>
+  new Set((space?.members ?? []).filter((m) => m.account && m.id !== LOCAL_ME).map((m) => m.id));
 
 /** Arguments for the save_expense RPC (expense + shares in one transaction). */
 export const expenseArgs = (e: Expense, me: MeMap) => ({

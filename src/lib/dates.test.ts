@@ -53,6 +53,63 @@ describe("overnight intervals", () => {
   });
 });
 
+describe("times that do not exist on the spring-forward day (QA-05)", () => {
+  it("a 1-hour entry inside the skipped hour is empty, never 24 hours", () => {
+    for (const [from, to] of [["02:00", "03:00"], ["02:30", "03:30"], ["02:15", "02:45"]]) {
+      const { start, end } = intervalFrom(SPRING, from, to);
+      expect(end).toBeGreaterThanOrEqual(start);
+      expect(end - start).toBeLessThanOrEqual(H);
+      expect(isoFromMs(end)).toBe(SPRING);
+    }
+  });
+
+  it("02:30–03:30 keeps the real half hour after the jump (03:00–03:30)", () => {
+    const { start, end } = intervalFrom(SPRING, "02:30", "03:30");
+    expect(hhmmFromMs(start)).toBe("03:00");
+    expect(hhmmFromMs(end)).toBe("03:30");
+    expect(end - start).toBe(H / 2);
+  });
+
+  it("02:00–03:00 has no real time at all on that day", () => {
+    const { start, end } = intervalFrom(SPRING, "02:00", "03:00");
+    expect(end - start).toBe(0);
+  });
+
+  it("an entry ending inside the skipped hour stops at the jump", () => {
+    const { start, end } = intervalFrom(SPRING, "01:00", "02:30");
+    expect(hhmmFromMs(start)).toBe("01:00");
+    expect(hhmmFromMs(end)).toBe("03:00");
+    expect(end - start).toBe(H);
+  });
+
+  it("a skipped wall-clock time resolves to the first real instant after the jump", () => {
+    expect(hhmmFromMs(atLocal(SPRING, "02:30"))).toBe("03:00");
+    expect(atLocal(SPRING, "02:00")).toBe(atLocal(SPRING, "03:00"));
+    // Existing times are unchanged.
+    expect(hhmmFromMs(atLocal(SPRING, "01:59"))).toBe("01:59");
+    expect(hhmmFromMs(atLocal(SPRING, "03:01"))).toBe("03:01");
+  });
+
+  it("overnight is decided by the wall clock: 23:00–02:30 still runs into the next day", () => {
+    const { start, end } = intervalFrom("2027-03-27", "23:00", "02:30");
+    expect(isoFromMs(end)).toBe(SPRING);
+    expect(hhmmFromMs(end)).toBe("03:00");
+    expect(end - start).toBe(3 * H);
+  });
+
+  it("free in the skipped hour is refused, never saved as a whole day", async () => {
+    const { actions, ActionError } = await import("./store");
+    const iv = intervalFrom(SPRING, "02:00", "03:00");
+    expect(() => actions.addAvailability({ spaceId: "s", memberId: "m", status: "free", ...iv })).toThrow(ActionError);
+  });
+
+  it("autumn: 01:00–02:30 on fall-back day is not treated as overnight", () => {
+    const { start, end } = intervalFrom(AUTUMN, "01:00", "02:30");
+    expect(isoFromMs(end)).toBe(AUTUMN);
+    expect(end - start).toBe(1.5 * H);
+  });
+});
+
 describe("Find time across DST and midnight", () => {
   it("two people free all of the spring-forward day overlap for exactly 23 hours", () => {
     const day = dayBounds(SPRING);
