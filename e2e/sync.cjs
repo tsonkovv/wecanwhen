@@ -50,7 +50,6 @@ async function device(b, session, errors) {
   await A.p.fill('input[autocomplete="given-name"]', 'Alex');
   await A.p.getByRole('button', { name: 'Continue' }).click();
   await A.p.getByRole('radio', { name: 'Couple' }).check({ force: true });
-  await A.p.getByRole('button', { name: 'Continue' }).click();
   await A.p.fill('input[placeholder="Partner’s name"]', 'Robin');
   await A.p.getByRole('button', { name: /^Create/ }).click();
   await A.p.getByRole('navigation', { name: 'Main' }).waitFor();
