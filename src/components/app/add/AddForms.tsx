@@ -4,7 +4,8 @@
  * on-device store (optimistic: it is there the moment you tap) and reports what
  * it added so the sheet can confirm it with a toast that offers View and Undo.
  * Inputs are forgiving (Postel's law): "2 oat milk, bread" becomes two items with
- * a quantity, amounts accept a comma or a dot.
+ * a quantity, amounts accept "12,50", "€ 1 234,50" or "1,234.50" and show what
+ * was understood before saving.
  */
 import { useState, type FormEvent, type ReactNode } from "react";
 import { Button } from "@astryxdesign/core/Button";
@@ -23,7 +24,7 @@ import { glyph } from "@/components/ui/glyph";
 import { asDate, asTime } from "@/components/ui/dateTypes";
 import { defaultSpaceId } from "@/components/app/SpaceSwitcher";
 import { intervalFrom, todayISO } from "@/lib/dates";
-import { splitEqually, type Currency } from "@/lib/domain/money";
+import { formatMoney, parseAmountMinor, splitEqually, type Currency } from "@/lib/domain/money";
 import { ActionError, actions, FORMER_MEMBER, spaceById, ME, type State } from "@/lib/store";
 
 export type AddKind = "event" | "task" | "shopping" | "poll" | "expense" | "note";
@@ -224,17 +225,19 @@ function ExpenseForm({ s, opts, onDone }: FormProps) {
   const [paidBy, setPaidBy] = useState(ME);
   const [among, setAmong] = useState<string[]>(sp?.members.map((m) => m.id) ?? []);
   const [err, setErr] = useState<{ field: "title" | "amount" | "split"; msg: string } | null>(null);
+  const minor = parseAmountMinor(amount);
+  const fmt = (n: number) => formatMoney({ amountMinor: n, currency }, typeof navigator !== "undefined" ? navigator.language : "en");
   if (!sp) return <Text color="secondary">Costs are split inside a shared space. Create one in Spaces first.</Text>;
   return (
     <Form
       submit="Add expense"
       onSubmit={() => {
         if (!title.trim()) return setErr({ field: "title", msg: "What was it for?" });
-        const minor = Math.round(Number(amount.replace(/\s/g, "").replace(",", ".")) * 100);
-        if (!Number.isFinite(minor) || minor <= 0) return setErr({ field: "amount", msg: "Enter an amount above zero." });
+        if (minor === null) return setErr({ field: "amount", msg: "Enter an amount like 12,50 or 12.50." });
+        if (minor <= 0) return setErr({ field: "amount", msg: "Enter an amount above zero." });
         if (among.length === 0) return setErr({ field: "split", msg: "Pick at least one person." });
         const id = actions.addExpense({ spaceId, title: title.trim(), paidBy, currency, totalMinor: minor, shares: splitEqually(minor, among), date: todayISO() });
-        onDone({ message: `“${title.trim()}” split between ${among.length}`, href: `/app/space?id=${spaceId}&tab=money`, undo: () => actions.deleteExpense(id) });
+        onDone({ message: `“${title.trim()}”, ${fmt(minor)}, split between ${among.length}`, href: `/app/space?id=${spaceId}&tab=money`, undo: () => actions.deleteExpense(id) });
       }}
     >
       <TextInput label="What for" value={title} onChange={(v) => { setTitle(v); setErr(null); }} placeholder="Pizza night" hasAutoFocus status={err?.field === "title" ? { type: "error", message: err.msg } : undefined} />
@@ -245,7 +248,7 @@ function ExpenseForm({ s, opts, onDone }: FormProps) {
         onChange={(id) => { setSpaceId(id); setAmong(spaceById(s, id)?.members.map((m) => m.id) ?? []); setPaidBy(ME); }}
       />
       <HStack gap={3}>
-        <TextInput label="Amount" value={amount} onChange={(v) => { setAmount(v); setErr(null); }} inputMode="decimal" placeholder="0.00" width="100%" status={err?.field === "amount" ? { type: "error", message: err.msg } : undefined} />
+        <TextInput label="Amount" value={amount} onChange={(v) => { setAmount(v); setErr(null); }} inputMode="decimal" placeholder="0.00" width="100%" description={minor ? `= ${fmt(minor)}` : "Like 12,50 or 12.50"} status={err?.field === "amount" ? { type: "error", message: err.msg } : undefined} />
         <Selector label="Currency" value={currency} onChange={(v) => v && setCurrency(v as Currency)} options={CURRENCIES} presentation="adaptive" />
       </HStack>
       <Selector label="Paid by" value={paidBy} onChange={(v) => v && setPaidBy(v)} options={sp.members.map((m) => ({ value: m.id, label: nameOf(s, m.id) }))} presentation="adaptive" />
