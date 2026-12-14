@@ -23,11 +23,18 @@ const rows: { id: string; icon: IconName; tone: string; kicker: string; title: s
     screen: "poll", alt: "WeCanWhen poll “Weekend dinner?” with Saturday 19:00 leading on 4 votes",
   },
   {
-    id: "home", icon: "home", tone: "soft-lime", kicker: "Home, sorted",
-    title: "The shopping list and the chores, finally in one place.",
-    body: "One shared list everyone can tick off from the shop, chores with an owner and a due date, and notes for the door code and everything else.",
-    points: ["Tick items off in the shop, everyone sees it", "Every chore has a name on it, so nobody has to nag", "Notes for Wi-Fi codes, plans and lists"],
-    screen: "home", alt: "WeCanWhen Home space with the shared shopping list",
+    id: "groceries", icon: "cart", tone: "soft-lime", kicker: "Grocery list",
+    title: "One grocery list. Whoever’s at the shop ticks it off.",
+    body: "Type “2 milk, bread, eggs” and it becomes three items with amounts. Everyone in the space sees the same list, so nobody buys the milk twice.",
+    points: ["Add several items in one go, with amounts", "Tick off in the shop, everyone sees it", "One list per space: home, flat, trip"],
+    screen: "home", alt: "WeCanWhen grocery list in the Home space: oat milk ×2, bread, tomatoes, coffee beans",
+  },
+  {
+    id: "chores", icon: "list", tone: "soft-lilac", kicker: "Chores that rotate",
+    title: "Every chore has a name and a day. Nobody has to nag.",
+    body: "Give each job an owner and a due date, or let it repeat and take turns. When it’s done, the next one moves to the next person.",
+    points: ["Repeats daily, weekly or monthly", "Takes turns between people", "Today’s jobs show on everyone’s home screen"],
+    screen: "chores", alt: "WeCanWhen tasks: clean kitchen today, take the bins out weekly in turns, return parcel",
   },
   {
     id: "split", icon: "coins", tone: "soft-sky", kicker: "Split costs fairly",

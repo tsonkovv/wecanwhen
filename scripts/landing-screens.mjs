@@ -60,10 +60,17 @@ for (const [scheme, suffix] of [["light", ""], ["dark", "-dark"]]) {
   await p.getByRole("heading", { level: 1, name: "Find time" }).waitFor();
   await save(p, "find-time", suffix);
 
-  for (const [id, tab, name] of [[crew, "polls", "poll"], [crew, "money", "split"], [home, "shopping", "home"]]) {
+  for (const [id, tab, name] of [[crew, "polls", "poll"], [crew, "money", "split"], [home, "shopping", "home"], [home, "tasks", "chores"]]) {
     await p.goto(`${B}/app/space?id=${id}&tab=${tab}`, { waitUntil: "networkidle" });
     await p.getByRole("tabpanel").waitFor();
-    await save(p, name, suffix);
+    // Start the picture at the tabs, so the list itself fills the phone.
+    await p.setViewportSize({ width: VIEW.width, height: 1400 });
+    const top = await p.getByRole("tabpanel").evaluate((el) => Math.max(0, el.getBoundingClientRect().top - 92));
+    await p.waitForTimeout(600);
+    const png = await p.screenshot({ clip: { x: 0, y: top, width: VIEW.width, height: VIEW.height } });
+    await sharp(png).webp({ quality: 78 }).toFile(`${OUT}/${name}${suffix}.webp`);
+    console.log("✓", name + suffix);
+    await p.setViewportSize(VIEW);
   }
 
   // ---------- Free Together: Alex sends, Sam answers ----------
@@ -76,6 +83,9 @@ for (const [scheme, suffix] of [["light", ""], ["dark", "-dark"]]) {
   await a.getByRole("button", { name: /get my link/i }).click();
   await a.getByRole("heading", { name: /now send it to your person/i }).waitFor();
   const link = await a.getByRole("textbox", { name: "Link" }).inputValue();
+  // Show the public address in the picture, not the local test server.
+  await a.getByRole("textbox", { name: "Link" }).evaluate((el, v) => { el.value = v; }, link.replace(/^https?:\/\/[^/]+/, "https://wecanwhen.app"));
+  await save(a, "together-link", suffix);
 
   const g = await phone(scheme);
   await g.goto(link.replace(/^https?:\/\/[^/]+/, B), { waitUntil: "networkidle" });
@@ -85,6 +95,19 @@ for (const [scheme, suffix] of [["light", ""], ["dark", "-dark"]]) {
   await g.getByRole("button", { name: /show our overlap/i }).click();
   await g.getByRole("heading", { level: 1, name: /together this week/ }).waitFor();
   await save(g, "together-result", suffix);
+
+  // The story picture the guest can post or send (made on the phone).
+  if (!suffix) {
+    const [dl] = await Promise.all([g.waitForEvent("download"), g.getByRole("button", { name: /save for story/i }).click()]);
+    await sharp(await dl.path()).resize(540).webp({ quality: 80 }).toFile(`${OUT}/together-card.webp`);
+    console.log("✓ together-card");
+  }
+
+  // Keeping it turns the link into a shared space on the guest's phone.
+  await g.getByRole("button", { name: /keep it in wecanwhen/i }).click();
+  await g.waitForURL(/\/app\/find-time/);
+  await g.getByRole("heading", { name: "Find time" }).waitFor();
+  await save(g, "together-kept", suffix);
 
 }
 
