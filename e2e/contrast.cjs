@@ -7,7 +7,7 @@
 const { chromium, devices } = require('playwright');
 const B = process.env.BASE_URL || 'http://localhost:3000';
 const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓', m); };
-const PAGES = ['/', '/privacy', '/terms', '/app', '/app/calendar', '/app/find-time', '/app/add', '/app/spaces', '/app/you', '/app/pro', '/app/install', '/app/join'];
+const PAGES = ['/', '/privacy', '/terms', '/t', '/app', '/app/calendar', '/app/find-time', '/app/add', '/app/spaces', '/app/you', '/app/pro', '/app/install', '/app/join'];
 
 // Runs in the page: lists text below AA contrast.
 function lowContrast() {

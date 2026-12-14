@@ -1,0 +1,179 @@
+/**
+ * Free Together (WCW-032): a week of coarse free time that travels inside a link.
+ *
+ * Each person marks blocks of the next 7 days as free. A day has 4 blocks in
+ * time order: morning 06–12, afternoon 12–18, evening 18–24 and late night
+ * 00–06 (the night after that day). Block i is day ⌊i/4⌋, part i mod 4, so the
+ * 28 blocks of a week run back to back: an evening and the late night after it
+ * form one window, as do a late night and the next morning.
+ *
+ * The link carries names and free blocks only, encoded in the URL fragment so
+ * it never reaches a server. Anyone holding the link can read it; the UI says so.
+ * No framework imports: wall-clock conversion lives in ../together.ts.
+ */
+
+export const DAYS = 7;
+export const PARTS = ["morning", "afternoon", "evening", "late night"] as const;
+export type Part = (typeof PARTS)[number];
+export const BLOCKS = DAYS * PARTS.length; // 28
+/** Wall-clock start and end of each part, relative to its day ("24:00" = the next midnight). */
+export const PART_HOURS: Record<Part, [string, string]> = {
+  morning: ["06:00", "12:00"],
+  afternoon: ["12:00", "18:00"],
+  evening: ["18:00", "24:00"],
+  "late night": ["24:00", "30:00"],
+};
+export const MAX_PEOPLE = 8; // the Free plan's people per space
+export const MAX_NAME = 24;
+
+export interface Person { name: string; /** BLOCKS booleans, true = free */ free: boolean[] }
+export interface Together { v: 1; /** first day, "YYYY-MM-DD" in the sender's calendar */ week: string; people: Person[] }
+
+const ISO = /^\d{4}-\d{2}-\d{2}$/;
+
+export const dayOf = (block: number) => Math.floor(block / PARTS.length);
+export const partOf = (block: number): Part => PARTS[block % PARTS.length];
+
+export const emptyWeek = () => Array.from({ length: BLOCKS }, () => false);
+
+export function cleanName(raw: string): string {
+  return raw.replace(/[\u0000-\u001f\u007f]/g, "").replace(/\s+/g, " ").trim().slice(0, MAX_NAME).trim();
+}
+
+// ---------- link encoding ----------
+
+const toBits = (free: boolean[]) => {
+  let n = 0;
+  for (let i = 0; i < BLOCKS; i++) if (free[i]) n += 2 ** i;
+  return n.toString(36);
+};
+const fromBits = (s: string): boolean[] | null => {
+  if (!/^[0-9a-z]{1,6}$/.test(s)) return null;
+  const n = parseInt(s, 36);
+  if (!Number.isSafeInteger(n) || n >= 2 ** BLOCKS) return null;
+  return Array.from({ length: BLOCKS }, (_, i) => Math.floor(n / 2 ** i) % 2 === 1);
+};
+
+function b64urlEncode(text: string): string {
+  const bytes = new TextEncoder().encode(text);
+  let bin = "";
+  bytes.forEach((b) => (bin += String.fromCharCode(b)));
+  return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+function b64urlDecode(s: string): string | null {
+  if (!/^[A-Za-z0-9_-]*$/.test(s)) return null;
+  try {
+    const bin = atob(s.replace(/-/g, "+").replace(/_/g, "/"));
+    return new TextDecoder("utf-8", { fatal: true }).decode(Uint8Array.from(bin, (c) => c.charCodeAt(0)));
+  } catch {
+    return null;
+  }
+}
+
+/** Fragment payload (without "#"). Version prefix so later formats can be told apart. */
+export function encodeTogether(t: Together): string {
+  const body = JSON.stringify([t.week, t.people.map((p) => [cleanName(p.name), toBits(p.free)])]);
+  return `1${b64urlEncode(body)}`;
+}
+
+/** Returns null for anything that isn't a well-formed v1 link (damaged, edited, too many people). */
+export function decodeTogether(fragment: string): Together | null {
+  const raw = fragment.replace(/^#/, "").trim();
+  if (!raw.startsWith("1") || raw.length > 2000) return null;
+  const json = b64urlDecode(raw.slice(1));
+  if (json === null) return null;
+  let data: unknown;
+  try {
+    data = JSON.parse(json);
+  } catch {
+    return null;
+  }
+  if (!Array.isArray(data) || data.length !== 2) return null;
+  const [week, list] = data as [unknown, unknown];
+  if (typeof week !== "string" || !ISO.test(week) || Number.isNaN(Date.parse(week))) return null;
+  if (!Array.isArray(list) || list.length < 1 || list.length > MAX_PEOPLE) return null;
+  const people: Person[] = [];
+  for (const item of list) {
+    if (!Array.isArray(item) || item.length !== 2 || typeof item[0] !== "string" || typeof item[1] !== "string") return null;
+    const name = cleanName(item[0]);
+    const free = fromBits(item[1]);
+    if (!name || !free) return null;
+    people.push({ name, free });
+  }
+  return { v: 1, week, people };
+}
+
+/**
+ * Adds (or replaces, matched by name ignoring case) one person's week.
+ * Throws when the link is already full.
+ */
+export function withPerson(t: Together, person: Person): Together {
+  const name = cleanName(person.name);
+  const i = t.people.findIndex((p) => p.name.toLowerCase() === name.toLowerCase());
+  if (i < 0 && t.people.length >= MAX_PEOPLE) throw new RangeError(`A link holds up to ${MAX_PEOPLE} people.`);
+  const next = { name, free: person.free.slice(0, BLOCKS) };
+  const people = i < 0 ? [...t.people, next] : t.people.map((p, k) => (k === i ? next : p));
+  return { ...t, people };
+}
+
+// ---------- overlap ----------
+
+/** Blocks where everyone in the link is free. */
+export function sharedBlocks(people: Person[]): boolean[] {
+  if (people.length === 0) return emptyWeek();
+  return Array.from({ length: BLOCKS }, (_, i) => people.every((p) => p.free[i]));
+}
+
+export interface Window { first: number; last: number; blocks: number }
+
+/** Runs of back-to-back shared blocks, in time order. */
+export function windows(shared: boolean[]): Window[] {
+  const out: Window[] = [];
+  for (let i = 0; i < BLOCKS; i++) {
+    if (!shared[i]) continue;
+    if (i > 0 && shared[i - 1]) out[out.length - 1] = { ...out[out.length - 1], last: i, blocks: out[out.length - 1].blocks + 1 };
+    else out.push({ first: i, last: i, blocks: 1 });
+  }
+  return out;
+}
+
+export type VerdictKind = "none" | "solo" | "all-week" | "nights-only" | "evenings" | "some";
+export interface Verdict {
+  kind: VerdictKind;
+  /** headline for the result screen and the card */
+  headline: string;
+  /** count used in the headline (evenings or windows), 0 when not used */
+  count: number;
+  /** longest window, earliest first on ties */
+  best?: Window;
+}
+
+/**
+ * The card's one-line verdict. Pure: day names are added by the caller.
+ * Zero overlap is a result too, and the most shareable one.
+ */
+export function verdict(people: Person[]): Verdict {
+  if (people.length < 2) return { kind: "solo", headline: "Waiting for the others", count: 0 };
+  const shared = sharedBlocks(people);
+  const ws = windows(shared);
+  const total = shared.filter(Boolean).length;
+  if (total === 0) return { kind: "none", headline: "Zero overlap. Send help.", count: 0 };
+  const best = [...ws].sort((a, b) => b.blocks - a.blocks || a.first - b.first)[0];
+  if (total >= 24) return { kind: "all-week", headline: "Free all week. Suspicious.", count: total, best };
+  const late = shared.filter((f, i) => f && partOf(i) === "late night").length;
+  if (late === total) {
+    return { kind: "nights-only", headline: late === 1 ? "One night together. Night owls only." : `${late} nights together. Night owls only.`, count: late, best };
+  }
+  const evenings = shared.filter((f, i) => f && partOf(i) === "evening").length;
+  if (evenings > 0) {
+    return { kind: "evenings", headline: evenings === 1 ? "One evening together this week" : `${evenings} evenings together this week`, count: evenings, best };
+  }
+  return { kind: "some", headline: ws.length === 1 ? "One time slot together this week" : `${ws.length} time slots together this week`, count: ws.length, best };
+}
+
+/** True once every day of the link's week is over (today is "YYYY-MM-DD" in the viewer's calendar). */
+export function isOver(t: Together, today: string): boolean {
+  const [y, m, d] = t.week.split("-").map(Number);
+  const last = new Date(Date.UTC(y, m - 1, d + DAYS - 1)).toISOString().slice(0, 10);
+  return today > last;
+}

@@ -110,3 +110,39 @@ describe("repeating tasks (WCW-031)", () => {
     vi.useRealTimers();
   });
 });
+
+describe("keep a Free Together result as a space (WCW-032)", () => {
+  const week = (blocks: number[]) => Array.from({ length: 28 }, (_, i) => blocks.includes(i));
+  const t = { v: 1 as const, week: "2027-05-10", people: [{ name: "Alex", free: week([2, 3]) }, { name: "Sam", free: week([2, 6]) }] };
+
+  it("onboards a new device as the person picked and fills both weeks", async () => {
+    const { actions, getState, ME } = await import("./store");
+    const { weekPlan } = await import("./plan");
+    const id = actions.importTogether(t, 1);
+    const s = getState();
+    expect(s.profile).toMatchObject({ name: "Sam", onboarded: true });
+    const sp = s.spaces.find((x) => x.id === id)!;
+    expect(sp).toMatchObject({ name: "Sam & Alex", kind: "couple" });
+    expect(sp.members.map((m) => m.name)).toEqual(["Sam", "Alex"]);
+    expect(s.activeSpaceId).toBe(id);
+    // Sam's availability is stored under ME, Alex's under the other member
+    const alex = sp.members.find((m) => m.id !== ME)!.id;
+    expect(s.availability.filter((a) => a.memberId === ME && a.status === "free")).toHaveLength(2);
+    expect(s.availability.filter((a) => a.memberId === alex && a.status === "free")).toHaveLength(1);
+    // Find time sees Monday evening as the confirmed shared window, nothing "possible"
+    const ws = weekPlan(s, sp, "2027-05-10", 1, undefined, 0).flatMap((d) => d.windows);
+    expect(ws).toHaveLength(1);
+    expect(ws[0].kind).toBe("confirmed");
+    expect((ws[0].end - ws[0].start) / 3_600_000).toBe(6);
+  });
+
+  it("adds a space for someone already set up, keeping their name", async () => {
+    const { actions, getState } = await import("./store");
+    actions.completeOnboarding("Me Myself", null);
+    const id = actions.importTogether(t, 0);
+    const s = getState();
+    expect(s.profile.name).toBe("Me Myself");
+    expect(s.spaces).toHaveLength(2);
+    expect(s.spaces.find((x) => x.id === id)!.members.map((m) => m.name)).toEqual(["Me Myself", "Sam"]);
+  });
+});

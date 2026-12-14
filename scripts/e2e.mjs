@@ -6,6 +6,7 @@
  *   2. e2e/motion.cjs  transitions, tap targets, celebration, reduced motion
  *   3. e2e/update.cjs  PWA update + rollback keep on-device data
  *   4. e2e/contrast.cjs text contrast (WCAG AA) in light, system dark and Dark setting
+ *   5. e2e/together.cjs Free Together link: sender, guest, card, plan, keep as a space
  * Set BASE_URL to run flow.cjs against an already running server instead.
  * Set SCREENSHOT_DIR to keep screenshots out of docs/ (CI does).
  */
@@ -33,6 +34,8 @@ console.log("\n▶ PWA update and rollback");
 failed += (await run("e2e/update.cjs", ["out"])) ? 1 : 0;
 console.log("\n▶ text contrast, light and dark");
 failed += (await run("e2e/contrast.cjs")) ? 1 : 0;
+console.log("\n▶ Free Together link");
+failed += (await run("e2e/together.cjs")) ? 1 : 0;
 server?.close();
 console.log(failed ? `\n✗ ${failed} e2e suite(s) failed` : "\n✓ e2e suites passed");
 process.exit(failed ? 1 : 0);

@@ -1,0 +1,378 @@
+"use client";
+/**
+ * Free Together (WCW-032): one link to find when you're free together this week.
+ * The sender marks their week and shares the link; whoever opens it marks theirs
+ * in the browser (no app, no account) and sees the overlap, which they can save
+ * as a picture, add to a calendar, send back, or keep as a space in the planner.
+ * The week lives only in the link's #fragment, so it never reaches a server.
+ */
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { Icon } from "@/components/Icon";
+import { BRAND } from "@/lib/brand";
+import { celebrate } from "@/lib/celebrate";
+import { downloadPlanIcs } from "@/lib/calendarFile";
+import { todayISO } from "@/lib/dates";
+import {
+  MAX_PEOPLE, cleanName, decodeTogether, emptyWeek, encodeTogether, isOver, sharedBlocks, verdict, withPerson, type Together,
+} from "@/lib/domain/together";
+import { blockRange, namesLine, topWindows, windowLabel } from "@/lib/together";
+import { cardFile, shareOrSave, type CardShape } from "@/lib/togetherCard";
+import { ActionError, actions } from "@/lib/store";
+import { WeekGrid } from "./WeekGrid";
+
+const NAME_KEY = "wcw-together-name";
+
+const subscribeHash = (cb: () => void) => {
+  window.addEventListener("hashchange", cb);
+  return () => window.removeEventListener("hashchange", cb);
+};
+const useHash = () => useSyncExternalStore(subscribeHash, () => window.location.hash.slice(1), () => null as string | null);
+
+function setHash(code: string) {
+  history.replaceState(null, "", code ? `#${code}` : window.location.pathname);
+  window.dispatchEvent(new HashChangeEvent("hashchange"));
+}
+function savedName(): string {
+  try {
+    return localStorage.getItem(NAME_KEY) ?? "";
+  } catch {
+    return "";
+  }
+}
+function saveName(name: string) {
+  try {
+    localStorage.setItem(NAME_KEY, name);
+  } catch {}
+}
+const sameName = (a: string, b: string) => !!a && a.toLowerCase() === b.toLowerCase();
+const linkFor = (code: string) => `${window.location.origin}/t#${code}`;
+
+async function shareLink(text: string, url: string): Promise<string> {
+  if (navigator.share) {
+    try {
+      await navigator.share({ text, url });
+      return "";
+    } catch (e) {
+      if ((e as DOMException)?.name === "AbortError") return "";
+    }
+  }
+  try {
+    await navigator.clipboard.writeText(`${text} ${url}`);
+    return "Link copied. Paste it into your chat.";
+  } catch {
+    return "Couldn’t open sharing. Copy the link below instead.";
+  }
+}
+
+export function FreeTogether() {
+  const hash = useHash();
+  if (hash === null) return <Shell><p className="ft-muted">Loading…</p></Shell>;
+  if (!hash) return <Create />;
+  const t = decodeTogether(hash);
+  if (!t) return <Problem title="This link looks damaged" body="Part of it may have been cut off when it was copied. Ask for the link again, or start your own." />;
+  if (isOver(t, todayISO())) return <Problem title="This week is over" body="Free time changes every week, so these links do too. Start a fresh one for the week ahead." />;
+  return <Linked t={t} code={hash} />;
+}
+
+function Shell({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="ft">
+      <header className="ft-top">
+        <Link href="/" className="ft-logo" aria-label={`${BRAND.name} home`}>
+          <img src="/brand/mark.svg" alt="" width={34} height={29} />
+          <span>{BRAND.wordmark}</span>
+        </Link>
+        <Link href="/app" className="chip">Open app</Link>
+      </header>
+      <main className="ft-main" id="main">{children}</main>
+      <footer className="ft-foot">
+        Your week stays inside the link. {BRAND.name} stores nothing about it. <Link href="/privacy">Privacy</Link>
+      </footer>
+    </div>
+  );
+}
+
+function Problem({ title, body }: { title: string; body: string }) {
+  return (
+    <Shell>
+      <h1>{title}</h1>
+      <p className="ft-lead">{body}</p>
+      <button type="button" className="btn block" onClick={() => setHash("")}>Start a new link</button>
+    </Shell>
+  );
+}
+
+function Create() {
+  const [week] = useState(todayISO);
+  const [name, setName] = useState(savedName);
+  const [free, setFree] = useState(emptyWeek);
+  const [error, setError] = useState("");
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const n = cleanName(name);
+    if (!n) return setError("Add your name (or a nickname) so they know who it’s from.");
+    if (!free.some(Boolean)) return setError("Tap at least one time you’re free.");
+    saveName(n);
+    setHash(encodeTogether({ v: 1, week, people: [{ name: n, free }] }));
+  };
+  return (
+    <Shell>
+      <p className="ft-kicker">Free Together</p>
+      <h1>When are we both free this week?</h1>
+      <p className="ft-lead">Tap the times you’re free, send the link to your person, and see your overlap the moment they answer. No app, no sign-up.</p>
+      <form className="ft-form" onSubmit={submit} noValidate>
+        <label className="ft-field">
+          <span>Your name</span>
+          <input value={name} onChange={(e) => setName(e.target.value)} maxLength={24} autoComplete="given-name" placeholder="e.g. Alex" />
+        </label>
+        <WeekPicker week={week} free={free} onChange={setFree} />
+        {error && <p className="error" role="alert">{error}</p>}
+        <button type="submit" className="btn block ft-go">Get my link <Icon name="arrowRight" size={18} /></button>
+      </form>
+    </Shell>
+  );
+}
+
+function WeekPicker({ week, free, onChange }: { week: string; free: boolean[]; onChange: (f: boolean[]) => void }) {
+  const marked = free.filter(Boolean).length;
+  return (
+    <fieldset className="ft-pick">
+      <legend>When are you free? <span className="ft-muted">Tap a day or a column to fill it.</span></legend>
+      <WeekGrid week={week} free={free} onChange={onChange} />
+      <p className="ft-muted" aria-live="polite">{marked === 0 ? "Nothing marked yet." : `${marked} of 28 times marked free.`}</p>
+    </fieldset>
+  );
+}
+
+function Linked({ t, code }: { t: Together; code: string }) {
+  const [me] = useState(savedName);
+  const inLink = t.people.some((p) => sameName(p.name, me));
+  const [view, setView] = useState<"answer" | "result">(inLink ? "result" : "answer");
+  const [reveal, setReveal] = useState(false);
+  if (view === "answer") {
+    return (
+      <Answer
+        t={t}
+        initialName={inLink ? "" : me}
+        onDone={(next) => {
+          setHash(encodeTogether(next));
+          setReveal(true);
+          setView("result");
+        }}
+        onSkip={t.people.length >= 2 ? () => setView("result") : undefined}
+      />
+    );
+  }
+  return <Result t={t} code={code} reveal={reveal} onAdd={t.people.length < MAX_PEOPLE ? () => { setReveal(false); setView("answer"); } : undefined} />;
+}
+
+function Answer({ t, initialName, onDone, onSkip }: { t: Together; initialName: string; onDone: (t: Together) => void; onSkip?: () => void }) {
+  const [name, setName] = useState(initialName);
+  const [free, setFree] = useState(emptyWeek);
+  const [error, setError] = useState("");
+  const who = namesLine(t);
+  const one = t.people.length === 1;
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const n = cleanName(name);
+    if (!n) return setError("Add your name (or a nickname) so the others know who answered.");
+    const mine = savedName();
+    if (t.people.some((p) => sameName(p.name, n)) && !sameName(n, mine)) return setError(`Someone in this link is already called ${n}. Add an initial, like “${n} B.”`);
+    if (!t.people.some((p) => sameName(p.name, n)) && t.people.length >= MAX_PEOPLE) return setError(`This link already has ${MAX_PEOPLE} people, the most it can hold.`);
+    saveName(n);
+    onDone(withPerson(t, { name: n, free }));
+  };
+  return (
+    <Shell>
+      <p className="ft-kicker">Free Together</p>
+      <h1>{one ? `${who} wants to know when you’re both free` : `${who} want to find time this week`}</h1>
+      <p className="ft-lead">
+        Tap the times you’re free. You’ll see the overlap straight after. {one ? `${who}’s times stay hidden until you answer.` : "Their times stay hidden until you answer."} No app, no sign-up.
+      </p>
+      <form className="ft-form" onSubmit={submit} noValidate>
+        <label className="ft-field">
+          <span>Your name</span>
+          <input value={name} onChange={(e) => setName(e.target.value)} maxLength={24} autoComplete="given-name" placeholder="e.g. Sam" />
+        </label>
+        <WeekPicker week={t.week} free={free} onChange={setFree} />
+        {error && <p className="error" role="alert">{error}</p>}
+        <button type="submit" className="btn block ft-go">Show our overlap <Icon name="sparkles" size={18} /></button>
+        {onSkip && <button type="button" className="ft-linkbtn" onClick={onSkip}>Already answered? See the result</button>}
+      </form>
+    </Shell>
+  );
+}
+
+function Result({ t, code, reveal, onAdd }: { t: Together; code: string; reveal: boolean; onAdd?: () => void }) {
+  const [status, setStatus] = useState("");
+  const headRef = useRef<HTMLHeadingElement>(null);
+  const solo = t.people.length < 2;
+  const v = verdict(t.people);
+  const shared = sharedBlocks(t.people);
+  const counts = shared.map((_, i) => t.people.filter((p) => p.free[i]).length);
+  const best = topWindows(shared, 3);
+
+  useEffect(() => {
+    if (!reveal) return;
+    headRef.current?.focus();
+    if (v.kind !== "none" && v.kind !== "solo") setTimeout(() => celebrate(headRef.current), 450);
+  }, [reveal, v.kind]);
+
+  if (solo) {
+    const text = `When are we both free this week? Tap yours, it takes 30 seconds, no app:`;
+    return (
+      <Shell>
+        <p className="ft-kicker">Your link is ready</p>
+        <h1 ref={headRef} tabIndex={-1}>Now send it to your person</h1>
+        <p className="ft-lead">When they tap their times, you’ll both see when you’re free together. Open the link again any time to check.</p>
+        <ShareBox code={code} text={text} label="Send the link" setStatus={setStatus} />
+        <p className="ft-status" aria-live="polite">{status}</p>
+        <button type="button" className="ft-linkbtn" onClick={() => setHash("")}>Start over</button>
+      </Shell>
+    );
+  }
+
+  return (
+    <Shell>
+      <p className="ft-kicker">{namesLine(t)}</p>
+      <h1 ref={headRef} tabIndex={-1} className={reveal ? "ft-pop" : undefined}>{v.headline}</h1>
+      {best.length > 0 && v.kind !== "all-week" && <p className="ft-lead">Best bet: <b>{windowLabel(t.week, best[0])}</b></p>}
+      {v.kind === "none" && <p className="ft-lead">Not one shared block this week. Compare next week, or send this to prove a point.</p>}
+
+      <WeekGrid week={t.week} counts={counts} total={t.people.length} reveal={reveal} />
+
+      {best.length > 0 && (
+        <section className="ft-section" aria-labelledby="ft-plan">
+          <h2 id="ft-plan">Make it a plan</h2>
+          <ul className="ft-windows">
+            {best.map((w) => {
+              const start = blockRange(t.week, w.first).start;
+              const end = blockRange(t.week, w.last).end;
+              return (
+                <li key={w.first}>
+                  <span>{windowLabel(t.week, w)}</span>
+                  <button
+                    type="button"
+                    className="chip"
+                    onClick={() => downloadPlanIcs({ id: `together-${t.week}-${w.first}`, spaceId: "", title: `Together: ${namesLine(t)}`, start, end, allDay: false, note: `Found with ${BRAND.name} Free Together` })}
+                  >
+                    <Icon name="calendar" size={16} /> Add to calendar
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
+
+      <CardMaker t={t} setStatus={setStatus} />
+
+      <section className="ft-section" aria-labelledby="ft-send">
+        <h2 id="ft-send">Send it back</h2>
+        <ShareBox code={code} text={t.people.length === 2 ? "Here’s when we’re free together this week:" : "Here’s when we’re all free this week. Not in yet? Add your times:"} label="Share the result" setStatus={setStatus} />
+        {onAdd && <button type="button" className="btn secondary block" onClick={onAdd}>Add someone else on this phone</button>}
+      </section>
+      <p className="ft-status" aria-live="polite">{status}</p>
+
+      <KeepIt t={t} />
+    </Shell>
+  );
+}
+
+function ShareBox({ code, text, label, setStatus }: { code: string; text: string; label: string; setStatus: (s: string) => void }) {
+  const url = linkFor(code);
+  return (
+    <div className="ft-share">
+      <button type="button" className="btn block" onClick={async () => setStatus(await shareLink(text, url))}>
+        <Icon name="share" size={18} /> {label}
+      </button>
+      <div className="ft-copy">
+        <input readOnly value={url} aria-label="Link" onFocus={(e) => e.currentTarget.select()} />
+        <button
+          type="button"
+          className="chip"
+          onClick={async () => {
+            try {
+              await navigator.clipboard.writeText(url);
+              setStatus("Link copied.");
+            } catch {
+              setStatus("Select the link and copy it.");
+            }
+          }}
+        >
+          <Icon name="link" size={16} /> Copy
+        </button>
+      </div>
+      <p className="ft-muted">Anyone with this link can see the names and free times in it, nothing else.</p>
+    </div>
+  );
+}
+
+function CardMaker({ t, setStatus }: { t: Together; setStatus: (s: string) => void }) {
+  const [initials, setInitials] = useState(false);
+  const [busy, setBusy] = useState<CardShape | null>(null);
+  const make = async (shape: CardShape) => {
+    setBusy(shape);
+    try {
+      const root = document.documentElement;
+      const dark = root.dataset.theme === "dark" || (root.dataset.theme !== "light" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+      const file = await cardFile(t, { shape, dark, initialsOnly: initials });
+      const how = await shareOrSave(file, `${verdict(t.people).headline} #WhenAreWeFree wecanwhen.app/t`);
+      setStatus(how === "saved" ? "Picture saved. Post it to your story or send it to your person." : "");
+    } catch {
+      setStatus("Couldn’t make the picture on this device. A screenshot works too.");
+    } finally {
+      setBusy(null);
+    }
+  };
+  return (
+    <section className="ft-section" aria-labelledby="ft-card">
+      <h2 id="ft-card">Post your result</h2>
+      <p className="ft-muted">A picture of your week together, for your story or the group chat. Made on this phone.</p>
+      <div className="ft-cardbtns">
+        <button type="button" className="btn" onClick={() => make("story")} disabled={!!busy} aria-busy={busy === "story"}>
+          <Icon name="download" size={18} /> Save for story
+        </button>
+        <button type="button" className="btn secondary" onClick={() => make("square")} disabled={!!busy} aria-busy={busy === "square"}>
+          <Icon name="download" size={18} /> Save square
+        </button>
+      </div>
+      <label className="ft-check">
+        <input type="checkbox" checked={initials} onChange={(e) => setInitials(e.target.checked)} /> Show initials instead of names
+      </label>
+    </section>
+  );
+}
+
+function KeepIt({ t }: { t: Together }) {
+  const router = useRouter();
+  const [me, setMe] = useState(() => t.people.findIndex((p) => sameName(p.name, savedName())));
+  const [error, setError] = useState("");
+  const keep = () => {
+    if (me < 0) return setError("Pick which one is you.");
+    try {
+      actions.importTogether(t, me);
+      router.push("/app/find-time");
+    } catch (e) {
+      setError(e instanceof ActionError ? e.message : "Couldn’t save it on this device.");
+    }
+  };
+  return (
+    <section className="ft-section ft-keep" aria-labelledby="ft-keep">
+      <h2 id="ft-keep">Do this every week</h2>
+      <p>Keep your times in {BRAND.name}: a private shared space with Find time, plans, lists and costs. Free, works offline, nothing to install.</p>
+      <div className="chips" role="group" aria-label="Which one is you?">
+        <span className="ft-muted">I’m</span>
+        {t.people.map((p, i) => (
+          <button key={p.name} type="button" aria-pressed={me === i} className="chip" onClick={() => { setMe(i); setError(""); }}>
+            {p.name}
+          </button>
+        ))}
+      </div>
+      {error && <p className="error" role="alert">{error}</p>}
+      <button type="button" className="btn block" onClick={keep}>Keep it in {BRAND.name} <Icon name="arrowRight" size={18} /></button>
+    </section>
+  );
+}
