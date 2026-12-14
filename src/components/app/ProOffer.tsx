@@ -74,7 +74,7 @@ export function ProOffer({ session = null }: { session?: CloudBillingSession | n
 
       <HStack gap={3} vAlign="center" justify="between">
         <Text type="label">Choose a plan</Text>
-        <SegmentedControl label="Currency" size="sm" value={currency} onChange={(v) => setCurrency(v as BillingCurrency)}>
+        <SegmentedControl label="Currency" value={currency} onChange={(v) => setCurrency(v as BillingCurrency)}>
           <SegmentedControlItem value="EUR" label="€ EUR" />
           <SegmentedControlItem value="CZK" label="Kč CZK" />
         </SegmentedControl>
