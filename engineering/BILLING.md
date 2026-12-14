@@ -14,8 +14,11 @@ No card data touches WeCanWhen. **Live billing, production deploys and spending 
 Pro today = **25 people per space**. Nothing else is paywalled because nothing else is built (WCW-D35).
 On expiry nobody is removed and nothing is deleted; only adding people beyond 8 stops. A space with a live subscription cannot be deleted.
 
+## Client (`/app/pro`)
+`src/lib/cloud/billingSession.ts` reads the signed-in person's memberships and `space_billing_status` for each shared space (only what RLS already shows them), offers the spaces they own or admin that are not archived and not Pro yet, and shows *Manage billing* to sponsors. After Stripe returns to `/app/pro?checkout=success&space=…` the page re-reads status every 5 s for up to a minute and shows "Pro is on in …" once the webhook has applied the subscription. Signed out, the button links to sign-in on You.
+
 ## Tests
-`npm run test:db` (local Postgres, all migrations, real Stripe signature code, fake Stripe API). CI runs it on every PR plus `deno check` of the functions.
+Browser: build with `NEXT_PUBLIC_SUPABASE_URL=https://e2e-test.supabase.co NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_e2e NEXT_PUBLIC_BILLING_ENABLED=true npm run build:release`, serve `out/`, then `BASE_URL=… node e2e/billing.cjs` (Supabase and Stripe intercepted). Server: `npm run test:db` (local Postgres, all migrations, real Stripe signature code, fake Stripe API). CI runs it on every PR plus `deno check` of the functions.
 
 ## Turn on test mode (founder/agent, after approval of the migration)
 1. Apply the migration to the Supabase project (`supabase db push` or the dashboard; it is additive).
@@ -23,7 +26,7 @@ On expiry nobody is removed and nothing is deleted; only adding people beyond 8 
    (creates product, 4 prices by lookup key, portal settings, webhook; prints the webhook secret once).
 3. Supabase secrets (never in the repo): `supabase secrets set STRIPE_SECRET_KEY=sk_test_… STRIPE_WEBHOOK_SECRET=whsec_… APP_ORIGIN=https://wecanwhen.app`
 4. `supabase functions deploy billing-checkout billing-portal stripe-webhook` (webhook uses `verify_jwt = false`, see `supabase/config.toml`).
-5. Build the site with `NEXT_PUBLIC_BILLING_ENABLED=true NEXT_PUBLIC_SUPABASE_URL=… NEXT_PUBLIC_SUPABASE_ANON_KEY=…` on a preview first. The purchase form also needs the signed-in session from WCW-018 (`<ProOffer session=…>`).
+5. GitHub → Settings → Secrets and variables → Actions → **Variables**: set `NEXT_PUBLIC_BILLING_ENABLED` = `true` (needs `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, the same values sign-in uses). The next Release build then shows the purchase form on `/app/pro` to signed-in owners/admins of a shared space. Empty = "Coming soon", exactly as before.
 6. Stripe Billing settings (dashboard): Smart Retries on; after all retries fail → cancel the subscription; send failed-payment and receipt emails.
 
 Test cards: `4242 4242 4242 4242` (succeeds), `4000 0000 0000 0341` (attaches, then renewal fails), `4000 0000 0000 9995` (declined). Use a Stripe test clock to move through renewal, past_due and cancellation.
