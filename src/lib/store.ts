@@ -7,7 +7,7 @@
  */
 import { useSyncExternalStore } from "react";
 import type { AvailabilityStatus } from "./domain/availability";
-import { splitEqually, type Currency, type Share } from "./domain/money";
+import { moneyInvolvement, splitEqually, type Currency, type Share } from "./domain/money";
 import { canCreateSharedSpace, canInvite, memberCap, type SpaceKind } from "./domain/entitlements";
 import { addDays, atLocal, intervalFrom, todayISO } from "./dates";
 import { CURRENT_SCHEMA, migrate } from "./domain/schema";
@@ -174,7 +174,22 @@ export const uid = () =>
 export const ownedSharedCount = (s: State) => s.spaces.filter((x) => x.owner === ME && x.kind !== "personal").length;
 export const spaceById = (s: State, id: string | null | undefined) => s.spaces.find((x) => x.id === id);
 export const memberName = (s: State, id: string) =>
-  id === ME ? s.profile.name || "You" : s.spaces.flatMap((x) => x.members).find((m) => m.id === id)?.name ?? "Someone";
+  id === ME ? s.profile.name || "You" : s.spaces.flatMap((x) => x.members).find((m) => m.id === id)?.name ?? FORMER_MEMBER;
+/** Shown for an id whose member was removed before removal was blocked (QA-08). */
+export const FORMER_MEMBER = "Former member";
+
+/** Why a member can't be removed from a space yet, or null when they can. */
+export function memberRemovalBlock(s: State, spaceId: string, memberId: string): string | null {
+  const who = spaceById(s, spaceId)?.members.find((m) => m.id === memberId)?.name ?? "This person";
+  const { open, history } = moneyInvolvement(
+    memberId,
+    s.expenses.filter((e) => e.spaceId === spaceId),
+    s.settlements.filter((x) => x.spaceId === spaceId),
+  );
+  if (open) return `${who} still owes or is owed money here. Settle up first, then remove them.`;
+  if (history) return `${who} is part of shared costs here. Delete those costs and payments first to remove them.`;
+  return null;
+}
 export const inScope = <T extends { spaceId: string }>(s: State, items: T[]) =>
   s.activeSpaceId ? items.filter((i) => i.spaceId === s.activeSpaceId) : items;
 
@@ -188,7 +203,7 @@ export function parseQty(raw: string): { title: string; qty?: string } {
 
 export class ActionError extends Error {}
 
-export type RestorableKey = "tasks" | "shopping" | "notes" | "events" | "expenses" | "polls";
+export type RestorableKey = "tasks" | "shopping" | "notes" | "events" | "expenses" | "polls" | "settlements";
 
 export const actions = {
   completeOnboarding(name: string, first: { name: string; kind: SpaceKind; people: string[] } | null) {
@@ -265,6 +280,8 @@ export const actions = {
   },
   removeMember(spaceId: string, memberId: string) {
     if (memberId === ME) return;
+    const block = memberRemovalBlock(get(), spaceId, memberId);
+    if (block) throw new ActionError(block);
     update((s) => ({
       spaces: s.spaces.map((x) => (x.id === spaceId ? { ...x, members: x.members.filter((m) => m.id !== memberId) } : x)),
       availability: s.availability.filter((a) => !(a.spaceId === spaceId && a.memberId === memberId)),
@@ -385,7 +402,12 @@ export const actions = {
     update((s) => ({ expenses: s.expenses.filter((x) => x.id !== id) }));
   },
   addSettlement(x: Omit<Settlement, "id">) {
-    update((s) => ({ settlements: [{ ...x, id: uid() }, ...s.settlements] }));
+    const id = uid();
+    update((s) => ({ settlements: [{ ...x, id }, ...s.settlements] }));
+    return id;
+  },
+  deleteSettlement(id: string) {
+    update((s) => ({ settlements: s.settlements.filter((x) => x.id !== id) }));
   },
 
   /** Undo for a delete: puts the exact item back (same id), unless it is already there. */

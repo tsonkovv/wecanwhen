@@ -24,7 +24,7 @@ import { asDate, asTime } from "@/components/ui/dateTypes";
 import { defaultSpaceId } from "@/components/app/SpaceSwitcher";
 import { intervalFrom, todayISO } from "@/lib/dates";
 import { splitEqually, type Currency } from "@/lib/domain/money";
-import { ActionError, actions, spaceById, ME, type State } from "@/lib/store";
+import { ActionError, actions, FORMER_MEMBER, spaceById, ME, type State } from "@/lib/store";
 
 export type AddKind = "event" | "task" | "shopping" | "poll" | "expense" | "note";
 export type Added = { message: string; href: string; undo?: () => void; celebrate?: boolean };
@@ -64,7 +64,7 @@ function SpaceField({ s, value, onChange, sharedOnly = false }: { s: State; valu
   return <Selector label="Space" options={options} value={value} onChange={(v) => v && onChange(v)} presentation="adaptive" />;
 }
 
-const nameOf = (s: State, id: string) => (id === ME ? "Me" : s.spaces.flatMap((x) => x.members).find((m) => m.id === id)?.name ?? "Someone");
+const nameOf = (s: State, id: string) => (id === ME ? "Me" : s.spaces.flatMap((x) => x.members).find((m) => m.id === id)?.name ?? FORMER_MEMBER);
 
 function EventForm({ s, opts, onDone }: FormProps) {
   const [spaceId, setSpaceId] = useState(opts.spaceId ?? defaultSpaceId(s));
