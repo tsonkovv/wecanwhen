@@ -1,0 +1,1 @@
+(globalThis.TURBOPACK||(globalThis.TURBOPACK=[])).push(["object"==typeof document?document.currentScript:void 0,54584,a=>{"use strict";var b=a.i(69478),c=a.i(43476);a.s(["default",0,function({content:a,children:d}){return(0,c.jsx)(b.Tooltip,{content:a,placement:"above",focusTrigger:"always",children:d})}])}]);
