@@ -7,14 +7,14 @@ import { Collapsible } from "@astryxdesign/core/Collapsible";
 import { HStack } from "@astryxdesign/core/HStack";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
-import { SectionHeader, useUndoToast } from "@/components/ui/kit";
+import { useUndoToast } from "@/components/ui/kit";
 import { APP_VERSION, clearErrors, diagnosticsReport, readErrors, serviceWorkerVersion } from "@/lib/diagnostics";
 import "@/components/ui/refine.css";
 
 /**
- * You → About this version: version, recent on-device errors, copyable report for support.
- * Progressive disclosure (Hick's law): the version is always visible, the tools sit behind
- * "Troubleshooting" and open by themselves when there are errors to report.
+ * You → footer: recent on-device errors, copyable report for support, then the
+ * version as a quiet footer line. Progressive disclosure (Hick's law): the tools
+ * sit behind "Troubleshooting" and open by themselves when there are errors to report.
  */
 export function Diagnostics() {
   const say = useUndoToast();
@@ -36,30 +36,33 @@ export function Diagnostics() {
   };
 
   return (
-    <VStack gap={3} as="section" aria-labelledby="diag-h">
-      <SectionHeader id="diag-h" title="About this version" />
+    <VStack gap={3} as="section" aria-label="About this version">
       <Card>
-        <VStack gap={3}>
-          <HStack gap={2} vAlign="center" justify="between">
-            <Text className="tnum" data-testid="app-version">
-              Version {APP_VERSION}
-              {count ? ` · ${count} recent ${count === 1 ? "error" : "errors"} logged on this device` : ""}
+        <Collapsible
+          key={count ? "open" : "closed"}
+          defaultIsOpen={!!count}
+          trigger={
+            <HStack gap={2} vAlign="center">
+              <Text weight="semibold">Troubleshooting</Text>
+              {count ? <Badge variant="warning" label={`${count} ${count === 1 ? "error" : "errors"}`} /> : null}
+            </HStack>
+          }
+        >
+          <VStack gap={3}>
+            <Text type="supporting" color="secondary" textWrap="pretty">
+              {count ? `${count} recent ${count === 1 ? "error was" : "errors were"} logged on this device. ` : ""}
+              If something goes wrong, the app notes the error here, on this device only. Nothing is sent unless you copy the report and send it yourself.
             </Text>
-            {count ? <Badge variant="warning" label={String(count)} /> : null}
-          </HStack>
-          <Collapsible key={count ? "open" : "closed"} defaultIsOpen={!!count} trigger={<Text weight="semibold">Troubleshooting</Text>}>
-            <VStack gap={3}>
-              <Text type="supporting" color="secondary" textWrap="pretty">
-                If something goes wrong, the app notes the error here, on this device only. Nothing is sent unless you copy the report and send it yourself.
-              </Text>
-              <HStack gap={2}>
-                <Button variant="secondary" width="100%" label="Copy diagnostics" onClick={copy} />
-                <Button variant="secondary" width="100%" label="Clear log" isDisabled={!count} onClick={() => { clearErrors(); setCount(0); say("Error log cleared."); }} />
-              </HStack>
-            </VStack>
-          </Collapsible>
-        </VStack>
+            <HStack gap={2}>
+              <Button variant="secondary" width="100%" label="Copy diagnostics" onClick={copy} />
+              <Button variant="secondary" width="100%" label="Clear log" isDisabled={!count} onClick={() => { clearErrors(); setCount(0); say("Error log cleared."); }} />
+            </HStack>
+          </VStack>
+        </Collapsible>
       </Card>
+      <Text type="supporting" color="secondary" className="tnum you-version" data-testid="app-version">
+        WeCanWhen · Version {APP_VERSION}
+      </Text>
     </VStack>
   );
 }
