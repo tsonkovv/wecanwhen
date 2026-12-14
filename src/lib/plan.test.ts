@@ -1,0 +1,85 @@
+// QA-04 (WCW-007): shared windows that cross local midnight must survive Find time.
+import { afterEach, describe, expect, it } from "vitest";
+import { addDays, atLocal, intervalFrom, isoFromMs } from "./dates";
+import { weekPlan } from "./plan";
+import type { AvailabilityEntry, Space, State } from "./store";
+
+const H = 3_600_000;
+const WEEK = "2027-05-10"; // a Monday, no DST change in this week in any zone used below
+const BEFORE = atLocal("2027-05-01", "12:00"); // "now", well before the week
+
+const space: Space = { id: "s1", name: "Home", kind: "couple", members: [{ id: "a", name: "A" }, { id: "b", name: "B" }], createdAt: 0, owner: "a" };
+
+function state(entries: Array<[member: string, day: string, from: string, to: string, status?: "free" | "busy"]>): State {
+  const availability: AvailabilityEntry[] = entries.map(([memberId, day, from, to, status = "free"], i) => ({
+    id: `e${i}`, spaceId: space.id, memberId, status, ...intervalFrom(day, from, to),
+  }));
+  return { spaces: [space], availability } as unknown as State;
+}
+
+const windows = (s: State, minHours: number, week = WEEK, now = BEFORE) =>
+  weekPlan(s, space, week, minHours, undefined, now).flatMap((d) => d.windows.map((w) => ({ day: d.date, ...w })));
+
+const ORIGINAL_TZ = process.env.TZ;
+afterEach(() => { process.env.TZ = ORIGINAL_TZ; });
+
+describe.each(["Europe/Prague", "America/New_York", "UTC"])("Find time across midnight (%s)", (tz) => {
+  // Vitest reads TZ per Date call, so setting it per suite is enough.
+  const run = <T>(fn: () => T) => { process.env.TZ = tz; return fn(); };
+  const offsetMin = { "Europe/Prague": -120, "America/New_York": 240, UTC: 0 }[tz];
+
+  it("guards the fixture: the zone really changed", () => run(() => {
+    expect(new Date(atLocal("2027-05-12", "12:00")).getTimezoneOffset()).toBe(offsetMin);
+  }));
+
+  it("keeps a 22:00–02:00 overlap as one 4 h window on its start day (issue repro, min 3 h)", () => run(() => {
+    const s = state([["a", "2027-05-12", "22:00", "02:00"], ["b", "2027-05-12", "22:00", "02:00"]]);
+    const ws = windows(s, 3);
+    expect(ws).toHaveLength(1);
+    expect(ws[0]).toMatchObject({ day: "2027-05-12", kind: "confirmed", start: atLocal("2027-05-12", "22:00"), end: atLocal("2027-05-13", "02:00") });
+    expect(ws[0].end - ws[0].start).toBe(4 * H);
+    expect(weekPlan(s, space, WEEK, 3, undefined, BEFORE).find((d) => d.date === "2027-05-12")?.confirmed).toBeDefined();
+  }));
+
+  it("finds the overlap of two different overnight shifts", () => run(() => {
+    const s = state([["a", "2027-05-11", "21:00", "03:00"], ["b", "2027-05-11", "23:00", "05:00"]]);
+    const ws = windows(s, 3);
+    // Confirmed where both are free; the wider 21:00–05:00 stretch is "possible" (one side unknown).
+    expect(ws.map((w) => [w.day, w.kind, isoFromMs(w.end), w.end - w.start])).toEqual([
+      ["2027-05-11", "confirmed", "2027-05-12", 4 * H],
+      ["2027-05-11", "possible", "2027-05-12", 8 * H],
+    ]);
+  }));
+
+  it("a window starting on the week's last night is not cut at the end of the week", () => run(() => {
+    const sunday = addDays(WEEK, 6);
+    const s = state([["a", sunday, "22:00", "02:00"], ["b", sunday, "22:00", "02:00"]]);
+    const ws = windows(s, 3);
+    expect(ws).toHaveLength(1);
+    expect(ws[0]).toMatchObject({ day: sunday, end: atLocal(addDays(sunday, 1), "02:00") });
+    // ...and it is not listed again the following week.
+    expect(windows(s, 1, addDays(WEEK, 7))).toEqual([]);
+  }));
+
+  it("a busy entry after midnight still splits the window", () => run(() => {
+    const s = state([["a", "2027-05-12", "22:00", "02:00"], ["b", "2027-05-12", "22:00", "02:00"], ["b", "2027-05-13", "00:30", "01:00", "busy"]]);
+    expect(windows(s, 3)).toEqual([]);
+    expect(windows(s, 2).map((w) => w.end - w.start)).toEqual([2.5 * H]);
+  }));
+
+  it("an overnight window already under way is offered from now, on today", () => run(() => {
+    const s = state([["a", "2027-05-12", "22:00", "02:00"], ["b", "2027-05-12", "22:00", "02:00"]]);
+    const now = atLocal("2027-05-12", "23:00");
+    const ws = windows(s, 1, WEEK, now);
+    expect(ws).toHaveLength(1);
+    expect(ws[0]).toMatchObject({ day: "2027-05-12", start: now, end: atLocal("2027-05-13", "02:00") });
+  }));
+
+  it("same-day windows are unchanged", () => run(() => {
+    const s = state([["a", "2027-05-14", "09:00", "17:00"], ["b", "2027-05-14", "12:00", "20:00"]]);
+    const plan = weekPlan(s, space, WEEK, 3, undefined, BEFORE);
+    expect(plan).toHaveLength(7);
+    expect(plan.map((d) => d.windows.filter((w) => w.kind === "confirmed").length)).toEqual([0, 0, 0, 0, 1, 0, 0]);
+    expect(plan[4].confirmed).toMatchObject({ start: atLocal("2027-05-14", "12:00"), end: atLocal("2027-05-14", "17:00") });
+  }));
+});

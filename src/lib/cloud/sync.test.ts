@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { emptyState, type State } from "../store";
 import { diffState, enqueue, mergePending, remapSpace, sortForFlush } from "./diff";
-import { availabilityRow, expenseArgs, pollRows, rowsToLocal, type CloudRows } from "./mapping";
+import { availabilityRow, expenseArgs, othersWithAccount, pollRows, rowsToLocal, type CloudRows } from "./mapping";
 
 const U = "00000000-0000-0000-0000-0000000000a1"; // me (account)
 const S = "00000000-0000-0000-0000-00000000000s"; // space
@@ -65,6 +65,13 @@ describe("local -> rows", () => {
     const { votes, options } = pollRows({ id: "p", spaceId: S, question: "?", createdAt: 0, options: [{ id: "o", label: "Fri", votes: ["me", JAMIE] }, { id: "o2", label: "Sat", votes: [] }] }, me);
     expect(votes.map((v) => v.member_id)).toEqual([MY, JAMIE]);
     expect(options.map((o) => o.position)).toEqual([0, 1]);
+  });
+
+  it("marks other account-holders so sync leaves their votes alone (QA-03)", () => {
+    const BEN = "00000000-0000-0000-0000-0000000000m3";
+    const { data } = rowsToLocal(rows({ members: [...rows().members, { id: BEN, space_id: S, user_id: "00000000-0000-0000-0000-0000000000b1", display_name: "Ben", role: "member" }] }), U);
+    expect([...othersWithAccount(data.spaces[0])]).toEqual([BEN]); // not me, not Jamie (no account)
+    expect(othersWithAccount(undefined).size).toBe(0);
   });
 
   it("round-trips through rows", () => {

@@ -1,5 +1,5 @@
 import { findCandidateWindows, type CandidateWindow, type ParticipantAvailability } from "./domain/availability";
-import { addDays, dayBounds, todayISO, weekDays } from "./dates";
+import { addDays, dayBounds, isoFromMs, todayISO, weekDays } from "./dates";
 import type { Space, State } from "./store";
 
 export function participantsFor(s: State, space: Space, memberIds?: string[]): ParticipantAvailability[] {
@@ -18,15 +18,29 @@ export interface DayPlan {
   confirmed?: CandidateWindow;
 }
 
-export function weekPlan(s: State, space: Space, weekStart: string, minHours: number, memberIds?: string[]): DayPlan[] {
+/**
+ * Windows for each day of a week. The intersection runs once over the whole
+ * week (plus the night after its last day), so a shared window that crosses
+ * midnight, like an overnight shift, stays one window instead of being cut
+ * in two at 00:00. Each window is listed under the local day it starts on,
+ * so one that began the night before the week belongs to the previous week.
+ */
+export function weekPlan(s: State, space: Space, weekStart: string, minHours: number, memberIds?: string[], now = Date.now()): DayPlan[] {
   const ps = participantsFor(s, space, memberIds);
-  const now = Date.now();
-  return weekDays(weekStart).map((date) => {
-    const b = dayBounds(date);
-    const rangeStart = Math.max(b.rangeStart, Math.min(now, b.rangeEnd)); // never suggest the past
-    const windows = ps.length < 2 && space.kind !== "personal"
-      ? []
-      : findCandidateWindows(ps, { rangeStart, rangeEnd: b.rangeEnd, minDurationMs: minHours * 3_600_000 });
+  const days = weekDays(weekStart);
+  const weekStart0 = dayBounds(days[0]).rangeStart;
+  const weekEnd = dayBounds(days[days.length - 1]).rangeEnd;
+  // One day either side: the last night's windows may run past the week, and a
+  // window already running at the week's first midnight is seen whole (then dropped below).
+  const rangeEnd = dayBounds(isoFromMs(weekEnd)).rangeEnd;
+  const lookBack = dayBounds(addDays(days[0], -1)).rangeStart;
+  const rangeStart = Math.max(lookBack, Math.min(now, weekEnd)); // never suggest the past
+  const all = ps.length < 2 && space.kind !== "personal"
+    ? []
+    : findCandidateWindows(ps, { rangeStart, rangeEnd, minDurationMs: minHours * 3_600_000 })
+        .filter((w) => w.start < weekEnd && w.start >= weekStart0);
+  return days.map((date) => {
+    const windows = all.filter((w) => isoFromMs(w.start) === date);
     return { date, windows, confirmed: windows.find((w) => w.kind === "confirmed") };
   });
 }

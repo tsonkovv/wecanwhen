@@ -165,6 +165,14 @@ export function pollRows(p: Poll, me: MeMap): { poll: PollRow; options: PollOpti
   };
 }
 
+/**
+ * Member rows in a space that belong to someone else's account. The database
+ * (QA-03) only lets you write availability and votes for yourself and for
+ * named people without an account, so sync must leave these rows alone.
+ */
+export const othersWithAccount = (space: Pick<Space, "members"> | undefined): Set<string> =>
+  new Set((space?.members ?? []).filter((m) => m.account && m.id !== LOCAL_ME).map((m) => m.id));
+
 /** Arguments for the save_expense RPC (expense + shares in one transaction). */
 export const expenseArgs = (e: Expense, me: MeMap) => ({
   p_id: e.id, p_space: e.spaceId, p_title: e.title.slice(0, 80), p_paid_by: outId(me, e.spaceId, e.paidBy), p_currency: e.currency,
