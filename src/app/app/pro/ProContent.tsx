@@ -7,14 +7,39 @@ import { Icon } from "@astryxdesign/core/Icon";
 import { List, ListItem } from "@astryxdesign/core/List";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
+import { useEffect, useState } from "react";
 import { ProOffer } from "@/components/app/ProOffer";
+import { useBillingSession } from "@/lib/cloud/billingSession";
 import { glyph } from "@/components/ui/glyph";
 
 // Only what is built and enforced on the server is listed as included (WCW-010).
 const included = ["Up to 25 people in the space (Free: 8)", "Everyone in the space benefits, not just you"];
 const planned = ["Advanced shift patterns and availability rules", "Meal plans and pantry", "Detailed budgets and exports"];
 
+/** After Stripe Checkout, re-read status every 5 s for up to a minute until the webhook has switched Pro on. */
+function useConfirmPoll(): { key: number; waitingFor: string | null } {
+  const [key, setKey] = useState(0);
+  const [waitingFor, setWaitingFor] = useState<string | null>(null);
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search);
+    if (q.get("checkout") !== "success") return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- read once after hydration (static export has no request)
+    setWaitingFor(q.get("space") ?? "");
+    let n = 0;
+    const t = window.setInterval(() => {
+      n += 1;
+      setKey((k) => k + 1);
+      if (n >= 12) window.clearInterval(t);
+    }, 5000);
+    return () => window.clearInterval(t);
+  }, []);
+  return { key, waitingFor };
+}
+
 export function ProContent() {
+  const poll = useConfirmPoll();
+  const billing = useBillingSession(poll.key);
+  const confirmed = poll.waitingFor !== null && billing.proSpaces.some((s) => !poll.waitingFor || s.id === poll.waitingFor);
   return (
     <VStack gap={5}>
       <VStack gap={2} hAlign="center">
@@ -30,7 +55,15 @@ export function ProContent() {
         </List>
       </Card>
       <Text type="supporting" color="secondary">Planned for Pro later: {planned.join(" · ")}.</Text>
-      <ProOffer />
+      {billing.proSpaces.length > 0 && (
+        <Banner
+          status="success"
+          title={confirmed ? "Pro is on" : "You have Pro"}
+          description={`Pro is on in ${billing.proSpaces.map((s) => s.name).join(", ")}. Everyone in ${billing.proSpaces.length > 1 ? "these spaces" : "it"} can now add up to 25 people.`}
+        />
+      )}
+      {billing.error && <Banner status="error" title={billing.error} />}
+      <ProOffer session={billing.session} signedIn={billing.signedIn} />
       <Button variant="secondary" width="100%" label="Back to Today" href="/app" />
     </VStack>
   );
