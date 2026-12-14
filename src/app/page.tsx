@@ -3,15 +3,19 @@ import type { Metadata } from "next";
 import { BRAND } from "@/lib/brand";
 import { Icon, type IconName } from "@/components/Icon";
 import { OpenAppLink } from "@/components/landing/OpenAppLink";
-import { PersonaArt } from "@/components/landing/PersonaArt";
 import { OverlapDemo } from "@/components/landing/OverlapDemo";
-import { PhoneMock } from "@/components/landing/PhoneMock";
+import { AppScreen } from "@/components/landing/AppScreen";
+import { TogetherHook } from "@/components/landing/TogetherHook";
+import { Audiences } from "@/components/landing/Audiences";
+import { WhyUs } from "@/components/landing/WhyUs";
 import { FeatureShowcase } from "@/components/landing/FeatureShowcase";
 import { PricingPlans } from "@/components/landing/PricingPlans";
 import { StandaloneRedirect } from "@/components/landing/StandaloneRedirect";
 import { MobileMenu } from "@/components/landing/MobileMenu";
 import { StickyCta } from "@/components/landing/StickyCta";
 import { SiteFooter } from "@/components/landing/SiteFooter";
+import "@astryxdesign/core/reset.css";
+import "@astryxdesign/core/astryx.css";
 import "./landing.css";
 
 export const metadata: Metadata = {
@@ -42,11 +46,6 @@ const structuredData = {
   offers: { "@type": "Offer", price: "0", priceCurrency: "EUR" },
 };
 
-/*
- * Hero photo: drop public/images/hero.jpg (licensed, landscape, at least 1600 px wide)
- * and it appears behind the phone; until then a soft brand glow is shown.
- */
-
 const heroFeatures: { icon: IconName; tone: string; label: string; soon?: boolean }[] = [
   { icon: "calendar", tone: "soft-lilac", label: "Share schedules" },
   { icon: "checkCircle", tone: "soft-lime", label: "Plan together" },
@@ -54,6 +53,13 @@ const heroFeatures: { icon: IconName; tone: string; label: string; soon?: boolea
   { icon: "wallet", tone: "soft-sky", label: "Track expenses" },
   { icon: "plane", tone: "soft-sky", label: "Organize trips", soon: true },
   { icon: "utensils", tone: "soft-lime", label: "Plan meals", soon: true },
+];
+
+const facts = [
+  { big: "30 s", small: "to answer a Free Together link. No app, no sign-up." },
+  { big: "€0", small: "Free forever plan. No ads, ever." },
+  { big: "1 app", small: "Calendar, polls, lists, chores and costs together." },
+  { big: "Offline", small: "Installs in two taps, works without a connection." },
 ];
 
 const chat: { who: string; text: string; me?: boolean }[] = [
@@ -69,13 +75,6 @@ const extras: { icon: IconName; tone: string; title: string; body: string }[] = 
   { icon: "phone", tone: "soft-coral", title: "On your home screen in seconds", body: "No app store and no sign-up. Add it to your home screen and it works offline too." },
 ];
 
-const people: { kind: "couples" | "households" | "friends" | "travel"; icon: IconName; title: string; body: string }[] = [
-  { kind: "couples", icon: "heart", title: "Couples", body: "Opposite shifts? See the evenings you’re both actually off, and stop missing each other." },
-  { kind: "households", icon: "home", title: "Households", body: "One shopping list, chores with a name and a due date, and nobody has to nag." },
-  { kind: "friends", icon: "users", title: "Friends", body: "Put three dates to a vote. The poll closes, the winner is booked, the bill is split." },
-  { kind: "travel", icon: "plane", title: "Travel groups", body: "Find the dates everyone can make, then split the cabin and the fuel to the cent. Itineraries soon." },
-];
-
 const roadmap = [
   { title: "Now", body: "Spaces, Find time, shared calendar, polls, shopping, tasks, notes and cost splitting, on your device.", done: true },
   { title: "Next", body: "Accounts and sync between phones, invite links, Czech language, guest voting without an app." },
@@ -86,6 +85,7 @@ const roadmap = [
 const faqs = [
   { q: "Is it really free?", a: "Yes. Everything in the app today is free: shared spaces, Find time, polls, shopping, tasks and cost splitting. A Pro upgrade for power features may come later. It will be priced per space, never per person, and the basics will stay free." },
   { q: "Do I need to download it from an app store?", a: "No. WeCanWhen runs in your browser. Add it to your home screen in two taps and it opens full screen, like any other app, even offline." },
+  { q: "How do my friends join?", a: "Send them a Free Together link: they answer in their browser, with no app and no account. To share a whole space and keep it in sync, sign in with your email and a 6-digit code (no password) and send an invite link from the space. Each invite works once and expires after 7 days." },
   { q: "Where is my data stored?", a: "Without an account, everything stays on your device and nothing is uploaded. You can export a backup any time. When accounts and sync between phones arrive, the spaces you choose to sync are stored in the EU (Frankfurt) and only the members of each space can see them. Our privacy policy has the details." },
   { q: "What do other people see about my schedule?", a: "Only “free” or “busy” for the times you choose to share. Never what you’re doing. And if you haven’t shared a time, it shows as unknown. It is never treated as free." },
   { q: "Who is it for?", a: "Couples with mismatched shifts, busy households, families, and friend groups tired of “we should catch up sometime”." },
@@ -103,6 +103,7 @@ export default function Landing() {
         </Link>
         <nav className="lp-top-nav" aria-label="Page">
           <a href="#features">Features</a>
+          <a href="#why-us">Why us</a>
           <a href="#how">How it works</a>
           <a href="#pricing">Pricing</a>
           <a href="#faq">FAQ</a>
@@ -141,19 +142,20 @@ export default function Landing() {
             </ul>
           </div>
           <div className="lp-hero-art">
-            <div className="lp-photo lp-photo-hero" style={{ backgroundImage: "url(/images/hero.jpg), var(--hero-glow)" }} />
-            <PhoneMock />
+            <div className="lp-hero-glow" />
+            <AppScreen name="today" alt="WeCanWhen Today screen: the next time Emma and Jamie are both free, confirmed, and what’s coming up" className="lp-screen-hero" eager />
             <div className="lp-float lp-float-1"><span className="lp-float-icon soft-lime"><Icon name="check" size={14} /></span><span><b>Sat 19:00</b> confirmed</span></div>
             <div className="lp-float lp-float-2"><span className="lp-float-icon soft-lilac"><Icon name="clock" size={14} /></span><span>Alex is free from 14:00</span></div>
           </div>
         </section>
 
-        <ul className="lp-trust" aria-label="Promises">
-          <li>No sign-up</li>
-          <li>No ads, ever</li>
-          <li>Works offline</li>
-          <li>No app store needed</li>
-          <li>Free forever plan</li>
+        <ul className="lp-facts" aria-label="Why it’s easy to start">
+          {facts.map((f) => (
+            <li key={f.big}>
+              <b>{f.big}</b>
+              <span>{f.small}</span>
+            </li>
+          ))}
         </ul>
 
         <section className="lp-strip" aria-label="Moments">
@@ -169,7 +171,7 @@ export default function Landing() {
           </div>
         </section>
 
-        <section id="why" className="lp-section">
+        <section id="problem" className="lp-section">
           <div className="lp-hook">
             <div className="lp-hook-chat" aria-label="A typical group chat">
               <p className="lp-hook-top"><span className="lp-hook-avs" aria-hidden><i>M</i><i>A</i><i>S</i></span> Weekend plans <small>4 people</small></p>
@@ -186,6 +188,8 @@ export default function Landing() {
             </div>
           </div>
         </section>
+
+        <TogetherHook />
 
         <section id="try" className="lp-section lp-try">
           <div className="lp-section-head">
@@ -220,22 +224,13 @@ export default function Landing() {
           </ol>
         </section>
 
-        <section className="lp-section">
+        <section id="who" className="lp-section">
           <div className="lp-section-head">
-            <p className="lp-kicker">For different people</p>
-            <h2>One app for every “us”</h2>
+            <p className="lp-kicker">Made for every “us”</p>
+            <h2>Couples, flatmates, friends, trips. Same app.</h2>
+            <p>Pick yours and see what a week with WeCanWhen looks like.</p>
           </div>
-          <div className="lp-people">
-            {people.map((p) => (
-              <article key={p.title} className="lp-person">
-                <PersonaArt kind={p.kind} />
-                <div>
-                  <h3><span className="lp-person-icon"><Icon name={p.icon} size={18} /></span>{p.title}</h3>
-                  <p>{p.body}</p>
-                </div>
-              </article>
-            ))}
-          </div>
+          <Audiences />
         </section>
 
         <section id="features" className="lp-section">
@@ -259,6 +254,19 @@ export default function Landing() {
           <div className="lp-midcta">
             <p><b>Free, no sign-up, ready in 30 seconds.</b> Make a space, add your people, find your first free evening.</p>
             <OpenAppLink className="lp-btn lp-btn-lg" />
+          </div>
+        </section>
+
+        <section id="why-us" className="lp-section">
+          <div className="lp-section-head">
+            <p className="lp-kicker">Why WeCanWhen</p>
+            <h2>One app instead of a group chat, a Doodle and a Splitwise.</h2>
+            <p>The tools you use now each do one slice. WeCanWhen starts where they stop: with when you’re actually free.</p>
+          </div>
+          <WhyUs />
+          <div className="lp-midcta">
+            <p><b>Try the fastest part first.</b> Send one link and see when you’re both free this week. No app, no sign-up.</p>
+            <Link href="/t" className="lp-btn lp-btn-lg">Make my free-time link <Icon name="arrowRight" size={18} /></Link>
           </div>
         </section>
 
@@ -334,7 +342,10 @@ export default function Landing() {
         <section className="lp-final">
           <img src="/brand/icon.svg" alt="" width={72} height={72} />
           <h2>Who are you making time for this week?</h2>
-          <OpenAppLink className="lp-btn lp-btn-lg lp-btn-light" />
+          <div className="lp-final-ctas">
+            <OpenAppLink className="lp-btn lp-btn-lg lp-btn-light" />
+            <Link href="/t" className="lp-btn lp-btn-lg lp-btn-outline">Or send a free-time link</Link>
+          </div>
         </section>
       </main>
 
