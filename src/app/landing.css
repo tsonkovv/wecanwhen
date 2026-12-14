@@ -419,8 +419,8 @@ button.lp-cell:focus-visible { outline: 3px solid var(--ink); outline-offset: 2p
 /* hero: Today in front, a Free Together result behind it */
 .lp-hero-glow { position: absolute; inset: 4% 0 6% 6%; border-radius: 36px; background: var(--hero-glow); }
 .lp-screen-hero { position: relative; z-index: 2; --w: 290px; transform: rotate(-3deg); animation: lp-bob 7s ease-in-out infinite; }
-.lp-screen-hero-back { position: absolute; z-index: 1; --w: 240px; transform: translate(58%, 6%) rotate(7deg); opacity: .96; }
-@media (max-width: 699px) { .lp-screen-hero { --w: 260px; transform: none; } .lp-screen-hero-back { display: none; } }
+@media (min-width: 980px) { .lp-screen-hero { --w: 310px; } }
+@media (max-width: 699px) { .lp-screen-hero { --w: 260px; transform: none; } }
 
 /* feature rows: the top of each screen peeks out of a pastel panel */
 .lp-show-art { display: flex; justify-content: center; align-items: flex-start; height: clamp(360px, 42vw, 460px); padding: 32px 16px 0; border-radius: 24px; overflow: hidden; }
@@ -448,3 +448,20 @@ button.lp-cell:focus-visible { outline: 3px solid var(--ink); outline-offset: 2p
 /* why us: the matrix on wide screens, one block per row on phones */
 .lp-why-narrow { display: none; }
 @media (max-width: 699px) { .lp-why-wide { display: none; } .lp-why-narrow { display: block; } }
+
+/* light or dark capture, following the page theme */
+.lp-screen .is-dark { display: none; }
+:root[data-theme="dark"] .lp-screen .is-light { display: none; }
+:root[data-theme="dark"] .lp-screen .is-dark { display: block; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .lp-screen .is-light { display: none; }
+  :root:not([data-theme="light"]) .lp-screen .is-dark { display: block; }
+}
+.lp-screen { background: #0E0915; }
+
+/* facts band under the hero */
+.lp-facts { list-style: none; max-width: var(--lp-max); margin: 0 auto; padding: 8px 20px 40px; display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+@media (min-width: 860px) { .lp-facts { grid-template-columns: repeat(4, 1fr); gap: 16px; } }
+.lp-facts li { display: grid; gap: 4px; align-content: start; padding: 20px; border-radius: 22px; background: var(--surface); border: 1px solid var(--border); }
+.lp-facts b { font-family: var(--font-display); font-weight: 800; font-size: clamp(30px, 4vw, 42px); line-height: 1; letter-spacing: -0.03em; background: var(--brand-gradient); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.lp-facts span { color: var(--muted); font-size: 15px; line-height: 1.4; text-wrap: pretty; }

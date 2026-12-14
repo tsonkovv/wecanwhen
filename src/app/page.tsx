@@ -55,6 +55,13 @@ const heroFeatures: { icon: IconName; tone: string; label: string; soon?: boolea
   { icon: "utensils", tone: "soft-lime", label: "Plan meals", soon: true },
 ];
 
+const facts = [
+  { big: "30 s", small: "to answer a Free Together link. No app, no sign-up." },
+  { big: "€0", small: "Free forever plan. No ads, ever." },
+  { big: "1 app", small: "Calendar, polls, lists, chores and costs together." },
+  { big: "Offline", small: "Installs in two taps, works without a connection." },
+];
+
 const chat: { who: string; text: string; me?: boolean }[] = [
   { who: "Mia", text: "We need to catch up!! When are you all free?" },
   { who: "Alex", text: "Next week maybe? I’m on nights till Thursday" },
@@ -135,19 +142,19 @@ export default function Landing() {
           </div>
           <div className="lp-hero-art">
             <div className="lp-hero-glow" />
-            <AppScreen name="together-result" alt="" className="lp-screen-hero-back" />
             <AppScreen name="today" alt="WeCanWhen Today screen: the next time Emma and Jamie are both free, confirmed, and what’s coming up" className="lp-screen-hero" eager />
             <div className="lp-float lp-float-1"><span className="lp-float-icon soft-lime"><Icon name="check" size={14} /></span><span><b>Sat 19:00</b> confirmed</span></div>
             <div className="lp-float lp-float-2"><span className="lp-float-icon soft-lilac"><Icon name="clock" size={14} /></span><span>Alex is free from 14:00</span></div>
           </div>
         </section>
 
-        <ul className="lp-trust" aria-label="Promises">
-          <li>No sign-up</li>
-          <li>No ads, ever</li>
-          <li>Works offline</li>
-          <li>No app store needed</li>
-          <li>Free forever plan</li>
+        <ul className="lp-facts" aria-label="Why it’s easy to start">
+          {facts.map((f) => (
+            <li key={f.big}>
+              <b>{f.big}</b>
+              <span>{f.small}</span>
+            </li>
+          ))}
         </ul>
 
         <section className="lp-strip" aria-label="Moments">

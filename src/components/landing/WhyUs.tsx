@@ -61,7 +61,7 @@ function Mark({ has }: { has: Has }) {
 
 const columns: TableColumn<Row>[] = [
   { key: "what", header: "", width: proportional(2.4, { minWidth: 120 }), renderCell: (r) => <Text weight="semibold" textWrap="pretty">{r.what}</Text> },
-  { key: "us", header: "WeCanWhen", align: "center", renderCell: (r) => <Mark has={r.us} /> },
+  { key: "us", header: <HStack justify="center"><Token label="WeCanWhen" color="purple" size="lg" /></HStack>, align: "center", renderCell: (r) => <Mark has={r.us} /> },
   { key: "chat", header: "Group chat", align: "center", renderCell: (r) => <Mark has={r.chat} /> },
   { key: "doodle", header: "Doodle", align: "center", renderCell: (r) => <Mark has={r.doodle} /> },
   { key: "split", header: "Splitwise", align: "center", renderCell: (r) => <Mark has={r.split} /> },
@@ -108,7 +108,7 @@ export function WhyUs() {
                   <Icon icon={glyph(icons[i])} color={tones[i]} size="lg" />
                   <Heading level={3}>{s.instead}</Heading>
                 </HStack>
-                <Text color="secondary" textWrap="pretty">{s.pain}</Text>
+                <Text color="secondary" textWrap="pretty" hasStrikethrough>{s.pain}</Text>
                 <HStack gap={2} vAlign="start">
                   <Icon icon={glyph("sparkles")} color="accent" size="md" />
                   <Text weight="semibold" textWrap="pretty">{s.gain}</Text>
