@@ -12,6 +12,7 @@ import { Selector } from "@astryxdesign/core/Selector";
 import { Text } from "@astryxdesign/core/Text";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import { VStack } from "@astryxdesign/core/VStack";
+import { AccountPrivacy } from "@/components/app/AccountPrivacy";
 import { AccountSection } from "@/components/app/AccountSection";
 import { Diagnostics } from "@/components/app/Diagnostics";
 import { glyph } from "@/components/ui/glyph";
@@ -101,6 +102,8 @@ export default function YouPage() {
         <input ref={file} type="file" accept="application/json" hidden onChange={(e) => { setRestoreFile(e.target.files?.[0] ?? null); e.target.value = ""; }} />
         <HStack><Button variant="destructive" label="Delete all data on this device" onClick={() => setConfirmWipe(true)} /></HStack>
       </VStack>
+
+      <AccountPrivacy />
 
       <Diagnostics />
 
