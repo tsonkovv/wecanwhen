@@ -66,7 +66,9 @@ export default function Privacy() {
       </ul>
       <p>
         We use no analytics, advertising or tracking tools. Errors in the app are recorded only on your device, and
-        nothing is sent unless you copy a report and send it to us yourself.
+        nothing is sent unless you copy a report and send it to us yourself. On the Free Together page we count how
+        often each step is used (for example “a link was made” or “a result was saved”), as one number per step per
+        day. The count holds no names, free times, links, cookies or IDs, and is not linked to you or your device.
       </p>
 
       <h2>How long we keep it</h2>

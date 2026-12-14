@@ -1,0 +1,52 @@
+-- WCW-033: the Free Together counter only adds 1 to known steps, stores
+-- nothing but a day, a step and a number, and nobody can read or edit it
+-- through the API. Same conventions as rls_test.sql: one transaction that
+-- always aborts, ends with "ALL PASSED (n checks)" or "FAILED: <name>".
+begin;
+create temp table results (n serial, test text, ok boolean) on commit drop;
+grant all on results to authenticated, anon;
+grant usage, select on sequence results_n_seq to authenticated, anon;
+
+create or replace function pg_temp.check(name text, cond boolean) returns void language plpgsql as $$
+begin
+  insert into results (test, ok) values (name, cond);
+  if not cond then raise exception 'FAILED: %', name; end if;
+end $$;
+create or replace function pg_temp.fails(name text, stmt text) returns void language plpgsql as $$
+declare ok boolean := false;
+begin
+  begin execute stmt; exception when others then ok := true; end;
+  perform pg_temp.check(name, ok);
+end $$;
+
+set local role anon;
+select public.count_together_step('link_made');
+select public.count_together_step('link_made');
+select public.count_together_step('answered');
+select pg_temp.fails('anon cannot count an unknown step', $q$select public.count_together_step('evil')$q$);
+select pg_temp.fails('anon cannot count a null step', $q$select public.count_together_step(null)$q$);
+select pg_temp.fails('anon cannot read the counts', $q$select * from public.together_counts$q$);
+select pg_temp.fails('anon cannot write the counts directly', $q$insert into public.together_counts (step, n) values ('kept', 999)$q$);
+select pg_temp.fails('anon cannot read the funnel view', $q$select * from private.together_funnel$q$);
+reset role;
+
+set local role authenticated;
+select public.count_together_step('kept');
+select pg_temp.fails('a signed-in user cannot read the counts', $q$select * from public.together_counts$q$);
+select pg_temp.fails('a signed-in user cannot change the counts', $q$update public.together_counts set n = 0 where step = 'kept'$q$);
+reset role;
+
+select pg_temp.check('repeated steps add up in one row per day',
+  (select n from public.together_counts where step = 'link_made' and day = (now() at time zone 'utc')::date) = 2);
+select pg_temp.check('each step has its own row',
+  (select count(*) from public.together_counts) = 3);
+select pg_temp.check('the table holds only day, step and number',
+  (select array_agg(column_name::text order by ordinal_position) from information_schema.columns
+    where table_schema = 'public' and table_name = 'together_counts') = array['day', 'step', 'n']);
+select pg_temp.check('the funnel view sums per day',
+  (select link_made = 2 and answered = 1 and kept = 1 and card_saved is null from private.together_funnel) );
+
+do $$ begin
+  raise exception 'ALL PASSED (% checks): %', (select count(*) from results),
+    (select string_agg(n || '. ' || test, ' | ' order by n) from results);
+end $$;

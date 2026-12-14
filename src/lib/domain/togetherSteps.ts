@@ -1,0 +1,23 @@
+/**
+ * Free Together funnel steps (WCW-033, WCW-D49). The browser reports only the
+ * step name to the aggregate counter: never a name, the week, the link, an ID
+ * or anything else. Keep this list in step with
+ * supabase/migrations/20261214070000_together_counter.sql.
+ * No framework imports.
+ */
+export const TOGETHER_STEPS = ["link_made", "link_sent", "link_opened", "answered", "result_shared", "card_saved", "kept"] as const;
+export type TogetherStep = (typeof TOGETHER_STEPS)[number];
+
+export const isTogetherStep = (s: unknown): s is TogetherStep => typeof s === "string" && (TOGETHER_STEPS as readonly string[]).includes(s);
+
+/** The one request the counter sends. Pure, so it can be tested without a network. */
+export function counterRequest(cfg: { url: string; key: string }, step: TogetherStep): { url: string; init: RequestInit } {
+  if (!isTogetherStep(step)) throw new Error("unknown step");
+  const headers: Record<string, string> = { "Content-Type": "application/json", apikey: cfg.key };
+  // Legacy anon keys are JWTs and also go in Authorization; new publishable keys must not.
+  if (cfg.key.startsWith("eyJ")) headers.Authorization = `Bearer ${cfg.key}`;
+  return {
+    url: `${cfg.url}/rest/v1/rpc/count_together_step`,
+    init: { method: "POST", headers, body: JSON.stringify({ p_step: step }), keepalive: true, credentials: "omit", referrerPolicy: "no-referrer", cache: "no-store" },
+  };
+}
