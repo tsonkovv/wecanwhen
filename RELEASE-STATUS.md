@@ -43,5 +43,11 @@
 ## Internal tooling (not part of the public site)
 - WCW-020: draft-only marketing, SEO, support and product agents added in `.claude/agents/`. Not yet tried in a session.
 
+## In review: multi-device sync and invites (WCW-009, branch feat/wcw-009-sync, stacked on #10)
+- **Built:** signed-in devices keep working offline; every change goes into a saved outbox and uploads in order when online; devices then pull every space they belong to; realtime changes from other members trigger a refresh. First sign-in uploads what was made on the device (personal space merged). Owners create one-time 7-day invite links (whole space, or to take over a named person and their history); `/app/join#t=…` signs in and joins on a fresh phone. Sign-out removes synced data from the device unless uploads are pending.
+- **Database (applied to the EU project):** `supabase/migrations/20261213200000_sync_support.sql`: realtime publication for content tables; `save_expense` RPC (expense + shares in one transaction, idempotent).
+- **Tested:** 21 new unit tests (mapping, diff, outbox, merge); migration + RLS checks in a rolled-back transaction on the live project (outsider sees/writes nothing, bad split rejected, invite single-use). Real-project two-device e2e (`e2e/sync.cjs`): first run passed offline-first use, sign-in sync, import of spaces and items; it found a bug (named people skipped on import), now fixed; full re-run pending.
+- **Needs before release:** founder sets `NEXT_PUBLIC_SUPABASE_URL` / `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` for the release build; Supabase Auth site URL + email code template; CSP in #14 must allow https/wss to the project host.
+
 ## Next
 WCW-016 founder setup → first approved release → device checks (WCW-011/015) → WCW-018 Supabase foundation (auth, schema, RLS) → WCW-005 Czech UI.
