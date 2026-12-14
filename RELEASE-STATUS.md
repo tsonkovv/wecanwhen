@@ -8,6 +8,7 @@
 
 ## GitHub
 - Releases so far: v0.2.0, v0.3.0, v0.3.1 on `release`, each started by the founder.
+- **Release 0.3.2 (2026-12-14 00:34 UTC):** first run of the new Release action. Gate, guard, publish to `release`, tag `v0.3.2` and GitHub Release with the site zip all passed. The *live* job failed: the GitHub runner got `ETIMEDOUT` on `https://wecanwhen.app/version.json` and the smoke script gave up after 13 s instead of waiting. Hostinger has no Git auto-deploy yet, so the server most likely still serves 0.3.1 (not checked from the agent container, which cannot reach the site). Fix: the smoke script now treats network errors as "not live yet" while `--wait` runs, with a 30 s timeout per request.
 - **Repository visibility:** WCW-D16 says private. On 2026-12-13 it was made **public** so an agent session could read it; everything in `main` and the open branches (internal docs, decision log, founder kit) is then publicly readable. Switch back to private once agent access is set up through the Claude GitHub App on the owning account.
 
 ## On main
