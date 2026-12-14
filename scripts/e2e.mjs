@@ -8,6 +8,7 @@
  *   4. e2e/contrast.cjs text contrast (WCAG AA) in light, system dark and Dark setting
  *   5. e2e/together.cjs Free Together link: sender, guest, card, plan, keep as a space
  *   6. e2e/guide.cjs   first-run tour and What's new: spotlight, skip, replay, updates
+ *   7. e2e/settings.cjs Settings: accent, text size, motion, clock, week start, features, start screen
  * Set BASE_URL to run flow.cjs against an already running server instead.
  * Set SCREENSHOT_DIR to keep screenshots out of docs/ (CI does).
  */
@@ -39,6 +40,8 @@ console.log("\n▶ Free Together link");
 failed += (await run("e2e/together.cjs")) ? 1 : 0;
 console.log("\n▶ tour and What’s new");
 failed += (await run("e2e/guide.cjs")) ? 1 : 0;
+console.log("\n▶ Settings and personalisation");
+failed += (await run("e2e/settings.cjs")) ? 1 : 0;
 server?.close();
 console.log(failed ? `\n✗ ${failed} e2e suite(s) failed` : "\n✓ e2e suites passed");
 process.exit(failed ? 1 : 0);

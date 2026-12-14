@@ -1,0 +1,177 @@
+import { useSyncExternalStore } from "react";
+
+/**
+ * Device-level personalisation (WCW-035). Kept apart from planner data: these are
+ * how this person likes this phone to look and behave, not shared content, so
+ * they never enter backups, sync or the on-device schema. Every choice applies
+ * instantly; "auto" follows the phone (locale, OS motion setting).
+ *
+ * The boot script in app/layout.tsx reads the same key to set accent, text size
+ * and motion before the first paint; keep the attribute names in step.
+ */
+export const PREFS_KEY = "wcw-prefs";
+const EVT = "wcw-prefs-change";
+
+export const ACCENTS = [
+  { id: "plum", label: "Plum" },
+  { id: "ocean", label: "Ocean" },
+  { id: "forest", label: "Forest" },
+  { id: "coral", label: "Coral" },
+  { id: "rose", label: "Rose" },
+  { id: "graphite", label: "Graphite" },
+] as const;
+export type Accent = (typeof ACCENTS)[number]["id"];
+export type TextSize = "s" | "m" | "l" | "xl";
+export type Motion = "auto" | "reduced";
+export type WeekStart = "auto" | "mon" | "sun" | "sat";
+export type Clock = "auto" | "12" | "24";
+export type StartScreen = "today" | "calendar" | "find-time" | "spaces";
+/** Optional modules. Plans and tasks are the core and are always on. */
+export type Feature = "shopping" | "polls" | "expenses" | "notes";
+export type TodayCard = "next" | "upcoming" | "tasks";
+
+export interface Prefs {
+  accent: Accent;
+  textSize: TextSize;
+  motion: Motion;
+  haptics: boolean;
+  weekStart: WeekStart;
+  clock: Clock;
+  startScreen: StartScreen;
+  /** Modules switched off on this device: hidden from Today, Add and space tabs. Data is kept. */
+  hidden: Feature[];
+  /** Today cards switched off. */
+  todayHidden: TodayCard[];
+}
+
+export const DEFAULT_PREFS: Prefs = {
+  accent: "plum",
+  textSize: "m",
+  motion: "auto",
+  haptics: true,
+  weekStart: "auto",
+  clock: "auto",
+  startScreen: "today",
+  hidden: [],
+  todayHidden: [],
+};
+
+const pick = <T extends string>(v: unknown, allowed: readonly T[], d: T): T => (allowed.includes(v as T) ? (v as T) : d);
+const list = <T extends string>(v: unknown, allowed: readonly T[]): T[] =>
+  Array.isArray(v) ? [...new Set(v.filter((x): x is T => allowed.includes(x as T)))] : [];
+
+/** Anything unknown or damaged falls back to the default, field by field. */
+export function parsePrefs(raw: string | null): Prefs {
+  let o: Record<string, unknown> = {};
+  try {
+    const p = raw ? JSON.parse(raw) : {};
+    if (p && typeof p === "object" && !Array.isArray(p)) o = p;
+  } catch { /* damaged: defaults */ }
+  const d = DEFAULT_PREFS;
+  return {
+    accent: pick(o.accent, ACCENTS.map((a) => a.id), d.accent),
+    textSize: pick(o.textSize, ["s", "m", "l", "xl"] as const, d.textSize),
+    motion: pick(o.motion, ["auto", "reduced"] as const, d.motion),
+    haptics: typeof o.haptics === "boolean" ? o.haptics : d.haptics,
+    weekStart: pick(o.weekStart, ["auto", "mon", "sun", "sat"] as const, d.weekStart),
+    clock: pick(o.clock, ["auto", "12", "24"] as const, d.clock),
+    startScreen: pick(o.startScreen, ["today", "calendar", "find-time", "spaces"] as const, d.startScreen),
+    hidden: list(o.hidden, ["shopping", "polls", "expenses", "notes"] as const),
+    todayHidden: list(o.todayHidden, ["next", "upcoming", "tasks"] as const),
+  };
+}
+
+let cacheRaw: string | null | undefined;
+let cache: Prefs = DEFAULT_PREFS;
+/** Set only when storage refuses a write: the choice still applies for this visit. */
+let memory: Prefs | null = null;
+
+/** Current preferences (defaults on the server and when storage is blocked). */
+export function getPrefs(): Prefs {
+  if (typeof window === "undefined") return DEFAULT_PREFS;
+  if (memory) return memory;
+  let raw: string | null = null;
+  try { raw = localStorage.getItem(PREFS_KEY); } catch { /* blocked storage: defaults */ }
+  if (raw !== cacheRaw) { cacheRaw = raw; cache = parsePrefs(raw); }
+  return cache;
+}
+
+/** Mirror the visual choices onto <html> (same attributes as the boot script). */
+export function applyPrefs(p: Prefs, root: HTMLElement = document.documentElement) {
+  const set = (name: string, v: string | null) => (v === null ? root.removeAttribute(name) : root.setAttribute(name, v));
+  set("data-accent", p.accent === "plum" ? null : p.accent);
+  set("data-text", p.textSize === "m" ? null : p.textSize);
+  set("data-motion", p.motion === "reduced" ? "reduced" : null);
+}
+
+export function setPrefs(patch: Partial<Prefs>) {
+  const next = { ...getPrefs(), ...patch };
+  try {
+    localStorage.setItem(PREFS_KEY, JSON.stringify(next));
+    memory = null;
+  } catch {
+    memory = next;
+  }
+  applyPrefs(next);
+  window.dispatchEvent(new Event(EVT));
+}
+
+export function resetPrefs() {
+  try { localStorage.removeItem(PREFS_KEY); } catch { /* ignore */ }
+  memory = null;
+  applyPrefs(DEFAULT_PREFS);
+  window.dispatchEvent(new Event(EVT));
+}
+
+const subscribe = (cb: () => void) => {
+  const onStorage = (e: StorageEvent) => { if (e.key === PREFS_KEY || e.key === null) { applyPrefs(getPrefs()); cb(); } };
+  window.addEventListener(EVT, cb);
+  window.addEventListener("storage", onStorage);
+  return () => { window.removeEventListener(EVT, cb); window.removeEventListener("storage", onStorage); };
+};
+
+/** Live preferences, updated across components and tabs. */
+export function usePrefs(): Prefs {
+  return useSyncExternalStore(subscribe, getPrefs, () => DEFAULT_PREFS);
+}
+
+export const isOn = (p: Prefs, f: Feature) => !p.hidden.includes(f);
+
+/* ---------- Calendar and time ---------- */
+
+const locale = () => (typeof navigator !== "undefined" ? navigator.language : "en-GB");
+
+/** First day of the week from the locale: Intl.Locale#getWeekInfo (or the older weekInfo getter), else Monday. */
+export function localeWeekStart(tag = locale()): 0 | 1 | 6 {
+  try {
+    const l = new Intl.Locale(tag) as Intl.Locale & { getWeekInfo?: () => { firstDay: number }; weekInfo?: { firstDay: number } };
+    const first = l.getWeekInfo?.().firstDay ?? l.weekInfo?.firstDay;
+    if (first === 7) return 0;
+    if (first === 6) return 6;
+    return 1;
+  } catch {
+    return 1;
+  }
+}
+
+/** 0 = Sunday, 1 = Monday, 6 = Saturday. */
+export function weekStartDay(p: Prefs = getPrefs()): 0 | 1 | 6 {
+  return p.weekStart === "mon" ? 1 : p.weekStart === "sun" ? 0 : p.weekStart === "sat" ? 6 : localeWeekStart();
+}
+
+/** undefined = follow the locale's clock. */
+export function hour12(p: Prefs = getPrefs()): boolean | undefined {
+  return p.clock === "12" ? true : p.clock === "24" ? false : undefined;
+}
+
+/** A tiny haptic tick on phones that support it (Android), unless switched off. */
+export function haptic(ms = 12) {
+  if (typeof navigator === "undefined" || !getPrefs().haptics) return;
+  navigator.vibrate?.(ms);
+}
+
+/** Reduced motion: the person's choice here, or the OS setting. */
+export function prefersReducedMotion(): boolean {
+  if (typeof window === "undefined") return false;
+  return getPrefs().motion === "reduced" || !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+}

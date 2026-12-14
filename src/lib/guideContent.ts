@@ -33,6 +33,7 @@ export const RELEASE_NOTES: ReleaseNote[] = [
       { route: "/app/find-time", target: "free-together", title: "Free Together links", body: "Send a link to someone without the app. They tap their free times in the browser and you both see the overlap." },
       { target: "add", title: "Tasks that repeat", body: "“Bins every Tuesday”: a task can repeat and pass to the next person in the space when it’s done." },
       { target: "nav-calendar", title: "Add plans to your calendar", body: "In Calendar, tap the download button next to a plan to save it to Apple, Google or Outlook Calendar." },
+      { target: "nav-you", title: "Make it yours", body: "In You → Settings: accent colour, text size, motion, week start and which screen opens first." },
       { target: "nav-you", title: "A quick tour", body: "New here, or curious? Replay the tour and these highlights from You." },
     ],
   },

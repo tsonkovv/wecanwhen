@@ -1,3 +1,5 @@
+import { hour12 } from "./prefs";
+
 /** Local-calendar helpers. Dates as "YYYY-MM-DD" in the device's time zone; instants as epoch ms. */
 
 export const DAY_MS = 86_400_000;
@@ -23,10 +25,10 @@ export function addDays(iso: string, n: number): string {
   return toISODate(d);
 }
 
-/** Monday-based week start. */
-export function startOfWeek(iso: string): string {
+/** Start of the week containing `iso`; `first` is 0 = Sunday, 1 = Monday (default), 6 = Saturday. */
+export function startOfWeek(iso: string, first = 1): string {
   const d = parseISODate(iso);
-  const dow = (d.getDay() + 6) % 7;
+  const dow = (d.getDay() - first + 7) % 7;
   d.setDate(d.getDate() - dow);
   return toISODate(d);
 }
@@ -81,8 +83,9 @@ export function intervalFrom(iso: string, from: string, to: string) {
 
 const L = () => (typeof navigator !== "undefined" ? navigator.language : "en-GB");
 
+/** Clock follows the locale unless the person picked 12 h or 24 h in Settings. */
 export const fmtTime = (ms: number) =>
-  new Intl.DateTimeFormat(L(), { hour: "numeric", minute: "2-digit" }).format(ms);
+  new Intl.DateTimeFormat(L(), { hour: "numeric", minute: "2-digit", hour12: hour12() }).format(ms);
 export const fmtDayShort = (ms: number) =>
   new Intl.DateTimeFormat(L(), { weekday: "short", day: "numeric", month: "short" }).format(ms);
 export const fmtDateLong = (iso: string) =>

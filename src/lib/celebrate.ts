@@ -3,13 +3,14 @@
  * (a poll is confirmed, a free window is turned into a plan). Pieces start at the
  * element that was tapped (origin-aware) and fly along arcs (see .burst in
  * globals.css). Lives on <body>, so it keeps playing across a client navigation.
- * Skipped entirely when the person prefers reduced motion. Never blocks input.
+ * Skipped entirely when the person prefers reduced motion (phone or app setting). Never blocks input.
  */
+import { haptic, prefersReducedMotion } from "./prefs";
 const COLOURS = ["var(--shared)", "var(--periwinkle)", "var(--social)", "var(--travel)", "var(--violet)"];
 
 export function celebrate(from?: Element | DOMRect | null) {
   if (typeof window === "undefined") return;
-  if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+  if (prefersReducedMotion()) return;
   const r = from instanceof Element ? from.getBoundingClientRect() : from;
   const x = r ? r.left + r.width / 2 : window.innerWidth / 2;
   const y = r ? r.top + r.height / 2 : window.innerHeight * 0.6;
@@ -30,5 +31,5 @@ export function celebrate(from?: Element | DOMRect | null) {
   document.body.appendChild(burst);
   setTimeout(() => burst.remove(), 900);
   // A tiny haptic tick where the platform supports it (Android); iOS ignores it.
-  navigator.vibrate?.(12);
+  haptic(12);
 }
