@@ -109,8 +109,20 @@ const tick = async (loc) => { await loc.evaluate((e) => e.scrollIntoView({ block
   await p.getByRole('button', { name: 'Add expense' }).click();
   await p.waitForURL('**tab=money');
   ok(await vis('text=owes €22.75') , 'expense split into balances (Robin owes €22.75)');
+  const money = p.url();
+  await p.goto(money.replace('tab=money', 'tab=people'));
+  await p.getByRole('button', { name: 'Remove Robin' }).click();
+  ok(await vis('text=Robin still owes or is owed money here'), 'QA-08: cannot remove someone with an open balance');
+  ok(!(await p.getByRole('alertdialog').isVisible()), 'QA-08: no remove dialog while a balance is open');
+  await p.goto(money);
   await p.getByRole('button', { name: 'Mark paid' }).click();
-  ok(await vis('text=All settled up'), 'settlement recorded');
+  await p.getByRole('alertdialog').getByRole('button', { name: 'Record payment' }).click();
+  ok(await vis('text=All settled up'), 'settlement recorded after confirming');
+  ok(await vis('text=Robin paid you €22.75'), 'recorded payment is listed');
+  await p.getByRole('button', { name: /^Delete payment:/ }).click();
+  ok(await vis('text=owes €22.75'), 'QA-08: deleting a payment reopens the balance');
+  await p.getByRole('button', { name: 'Undo' }).click();
+  ok(await vis('text=All settled up'), 'undo puts the payment back');
 
   // Persistence
   await p.goto(B + '/app'); await p.reload();

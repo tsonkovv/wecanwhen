@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { findCandidateWindows } from "./availability";
-import { balances, splitByWeights, splitEqually, suggestSettlements, validateCustomSplit } from "./money";
+import { balances, moneyInvolvement, splitByWeights, splitEqually, suggestSettlements, validateCustomSplit } from "./money";
 import { canCreateSharedSpace, canInvite, can, isProActive, PAST_DUE_GRACE_MS } from "./entitlements";
 
 const H = 3_600_000;
@@ -185,5 +185,33 @@ describe("shopping quantity parsing", () => {
     expect(parseQty("3x yoghurt")).toEqual({ qty: "3x", title: "yoghurt" });
     expect(parseQty("bread")).toEqual({ title: "bread" });
     expect(parseQty("7up")).toEqual({ title: "7up" });
+  });
+});
+
+describe("moneyInvolvement (QA-08)", () => {
+  const groceries = { id: "e1", currency: "EUR" as const, paidBy: "pat", totalMinor: 3000, shares: [{ memberId: "pat", amountMinor: 1500 }, { memberId: "robin", amountMinor: 1500 }] };
+
+  it("flags an open balance for someone who still owes", () => {
+    expect(moneyInvolvement("robin", [groceries])).toEqual({ open: true, history: true });
+    expect(moneyInvolvement("pat", [groceries])).toEqual({ open: true, history: true });
+  });
+
+  it("keeps history but no open balance once settled", () => {
+    const paid = [{ from: "robin", to: "pat", currency: "EUR" as const, amountMinor: 1500 }];
+    expect(moneyInvolvement("robin", [groceries], paid)).toEqual({ open: false, history: true });
+  });
+
+  it("checks every currency, not just the first", () => {
+    const czk = { id: "e2", currency: "CZK" as const, paidBy: "pat", totalMinor: 10000, shares: [{ memberId: "pat", amountMinor: 5000 }, { memberId: "robin", amountMinor: 5000 }] };
+    const paidEur = [{ from: "robin", to: "pat", currency: "EUR" as const, amountMinor: 1500 }];
+    expect(moneyInvolvement("robin", [groceries, czk], paidEur).open).toBe(true);
+  });
+
+  it("counts a payment alone as history", () => {
+    expect(moneyInvolvement("sam", [], [{ from: "sam", to: "pat", currency: "EUR", amountMinor: 0 }]).history).toBe(true);
+  });
+
+  it("is clear for someone with no money records", () => {
+    expect(moneyInvolvement("sam", [groceries])).toEqual({ open: false, history: false });
   });
 });
