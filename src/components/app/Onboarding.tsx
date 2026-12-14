@@ -19,6 +19,7 @@ import { glyph } from "@/components/ui/glyph";
 import { Tile } from "@/components/ui/kit";
 import { actions, ActionError, useAppState } from "@/lib/store";
 import { cloudEnabled } from "@/lib/cloud/client";
+import { AuthAside, AuthPeek } from "./AuthVisual";
 import { AuthError, sendCode, useAccount, verifyCode } from "@/lib/cloud/auth";
 import { CodeInput } from "@/components/ui/CodeInput";
 import "@/components/ui/refine.css";
@@ -54,6 +55,7 @@ const initialMode = (): Mode => {
  */
 export function Onboarding({ setupOnly = false, onDone }: { setupOnly?: boolean; onDone?: () => void }) {
   const [mode, setMode] = useState<Mode>(initialMode);
+  const [codeSent, setCodeSent] = useState(false);
   const [step, setStep] = useState(0);
   const [name, setName] = useState("");
   const { session } = useAccount();
@@ -108,16 +110,22 @@ export function Onboarding({ setupOnly = false, onDone }: { setupOnly?: boolean;
   }
 
   return (
-    <Shell>
-      <AuthCard key={mode} mode={mode} onMode={setMode} />
-      <VStack gap={2} hAlign="center" width="100%">
-        <Text type="supporting" color="secondary" justify="center" textWrap="pretty">
-          Free, no card needed. No ads. See our <Link href="/terms" type="supporting">Terms</Link> and <Link href="/privacy" type="supporting">Privacy Policy</Link>.
-        </Text>
-        <Text type="supporting" color="secondary" justify="center">
-          <button type="button" className="inline-link quiet-link" onClick={() => setMode("local")}>Use it on this device without an account</button>
-        </Text>
-      </VStack>
+    <Shell wide>
+      <div className="auth-layout">
+        <AuthAside />
+        <VStack gap={5} hAlign="stretch">
+          {mode === "signup" && !codeSent && <AuthPeek />}
+          <AuthCard key={mode} mode={mode} onMode={(m) => { setCodeSent(false); setMode(m); }} onSent={setCodeSent} />
+          <VStack gap={2} hAlign="center" width="100%">
+            <Text type="supporting" color="secondary" justify="center" textWrap="pretty">
+              Free, no card needed. No ads. See our <Link href="/terms" type="supporting">Terms</Link> and <Link href="/privacy" type="supporting">Privacy Policy</Link>.
+            </Text>
+            <Text type="supporting" color="secondary" justify="center">
+              <button type="button" className="inline-link quiet-link" onClick={() => setMode("local")}>Use it on this device without an account</button>
+            </Text>
+          </VStack>
+        </VStack>
+      </div>
     </Shell>
   );
 }
@@ -129,7 +137,7 @@ export function Onboarding({ setupOnly = false, onDone }: { setupOnly?: boolean;
  * Step 1 asks name + email; step 2 the 6-digit code, which confirms the email
  * and signs in on its last digit; step 3 (first space) follows in AppGate.
  */
-function AuthCard({ mode, onMode }: { mode: "signup" | "signin"; onMode: (m: Mode) => void }) {
+function AuthCard({ mode, onMode, onSent }: { mode: "signup" | "signin"; onMode: (m: Mode) => void; onSent: (sent: boolean) => void }) {
   const signup = mode === "signup";
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -159,6 +167,7 @@ function AuthCard({ mode, onMode }: { mode: "signup" | "signin"; onMode: (m: Mod
       if (signup) { actions.setName(name.trim()); markSetupPending(); }
       setSentTo(to);
       setCode("");
+      onSent(true);
     });
   };
   const verify = (c = code) => { if (sentTo) void run(() => verifyCode(sentTo, c)); };
@@ -238,7 +247,7 @@ function AuthCard({ mode, onMode }: { mode: "signup" | "signin"; onMode: (m: Mod
                   Nothing yet? Check spam, or <button type="button" className="inline-link" disabled={busy} onClick={send}>send a new code</button>
                 </Text>
                 <Text type="supporting" color="secondary" justify="center">
-                  Wrong address? <button type="button" className="inline-link" disabled={busy} onClick={() => { setSentTo(null); setCode(""); setMsg(""); }}>Change email</button>
+                  Wrong address? <button type="button" className="inline-link" disabled={busy} onClick={() => { setSentTo(null); setCode(""); setMsg(""); onSent(false); }}>Change email</button>
                 </Text>
               </VStack>
             </VStack>
@@ -261,9 +270,9 @@ function AuthCard({ mode, onMode }: { mode: "signup" | "signin"; onMode: (m: Mod
 }
 
 /** Brand centred above the content; local setup and the space step keep their progress bar. */
-function Shell({ step, of, footer, children }: { step?: number; of?: number; footer?: string; children: ReactNode }) {
+function Shell({ step, of, footer, wide = false, children }: { step?: number; of?: number; footer?: string; wide?: boolean; children: ReactNode }) {
   return (
-    <VStack gap={6} maxWidth={420} hAlign="stretch" className="onboard">
+    <VStack gap={6} maxWidth={wide ? 980 : 420} hAlign="stretch" className="onboard">
       <HStack gap={2} vAlign="center" justify="center">
         <img src="/brand/mark.svg" alt="" width={40} height={33} />
         <Text weight="bold" size="lg">WeCanWhen</Text>
