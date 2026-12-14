@@ -19,7 +19,7 @@ import { TextInput } from "@astryxdesign/core/TextInput";
 import { TimeInput } from "@astryxdesign/core/TimeInput";
 import { ToggleButton } from "@astryxdesign/core/ToggleButton";
 import { VStack } from "@astryxdesign/core/VStack";
-import { useToast } from "@astryxdesign/core/Toast";
+import { useToast } from "@/components/ui/toast";
 import { glyph } from "@/components/ui/glyph";
 import { asTime } from "@/components/ui/dateTypes";
 import { PageHeader, SectionHeader } from "@/components/ui/kit";

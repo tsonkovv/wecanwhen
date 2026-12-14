@@ -8,7 +8,7 @@ import { Icon } from "@astryxdesign/core/Icon";
 import { Skeleton } from "@astryxdesign/core/Skeleton";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
-import { useToast } from "@astryxdesign/core/Toast";
+import { useToast } from "@/components/ui/toast";
 import { AddForm, type AddKind } from "@/components/app/add/AddForms";
 import { ADD_KINDS } from "@/components/app/add/AddSheet";
 import { glyph } from "@/components/ui/glyph";

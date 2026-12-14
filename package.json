@@ -9,7 +9,7 @@
     "lint": "eslint",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "build:release": "next build && node scripts/stamp-release.mjs out && node scripts/check-release.mjs out",
+    "build:release": "next build && node scripts/prune-css.mjs out && node scripts/stamp-release.mjs out && node scripts/check-release.mjs out",
     "check:release": "node scripts/check-release.mjs out",
     "check:migrations": "node scripts/check-migrations.mjs",
     "serve:out": "node scripts/serve-static.mjs out 3000",
@@ -38,6 +38,7 @@
     "eslint-config-next": "16.5.1",
     "pg": "^8.23.1",
     "playwright": "1.63.0",
+    "postcss": "8.5.23",
     "stripe": "^23.3.0",
     "typescript": "^5",
     "vitest": "^5.1.2"
