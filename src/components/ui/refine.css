@@ -1,0 +1,55 @@
+/* Small shared helpers for WCW-027 (kept out of shell.css while other PRs change it). */
+@layer app-overrides {
+  .tnum { font-variant-numeric: tabular-nums; }
+  .step-dot {
+    inline-size: 24px;
+    block-size: 24px;
+    flex: none;
+    display: inline-grid;
+    place-items: center;
+    border-radius: 50%;
+    background: var(--color-accent);
+    color: var(--color-on-accent);
+    font: 700 13px/1 var(--font-family-heading, inherit);
+  }
+  /* Numbered steps (Install, Join): goal-gradient without a heavy stepper. */
+  .steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; counter-reset: step; }
+  .steps > li { display: grid; grid-template-columns: 28px 1fr; gap: 12px; align-items: start; counter-increment: step; line-height: 1.5; }
+  .steps > li::before {
+    content: counter(step);
+    inline-size: 28px; block-size: 28px;
+    display: grid; place-items: center;
+    border-radius: 50%;
+    background: var(--color-background-purple);
+    color: var(--color-text-primary);
+    font: 700 14px/1 var(--font-family-heading, inherit);
+    font-variant-numeric: tabular-nums;
+  }
+  /* Success moment (peak-end): soft scale-in of the check. */
+  .success-pop { animation: success-pop 320ms var(--ease-spring, cubic-bezier(.2,.9,.3,1.2)); }
+  @keyframes success-pop { from { transform: scale(0.6); opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { .success-pop { animation: none; } }
+}
+@layer app-overrides {
+  /* Text-style button inside a sentence; the padding gives it a 44 px hit area without moving the text. */
+  .inline-link {
+    font: inherit;
+    font-weight: 600;
+    color: var(--color-accent);
+    background: none;
+    border: 0;
+    padding: 12px 4px;
+    margin: -12px -4px;
+    cursor: pointer;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    border-radius: 6px;
+  }
+  .inline-link:hover { text-decoration-thickness: 2px; }
+  .inline-link:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+  .inline-link:disabled { opacity: 0.5; cursor: default; }
+}
+@layer app-overrides {
+  /* Disclosure triggers (Troubleshooting, Billing): 44 px tap height without changing the text position. */
+  .astryx-collapsible-trigger { min-block-size: 44px; }
+}
