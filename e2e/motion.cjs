@@ -19,7 +19,7 @@ async function demo(p) {
   p.on('pageerror', (e) => errors.push(e.message));
 
   await p.goto(B + '/app');
-  const prog = p.getByRole('progressbar', { name: 'Setup progress' });
+  const prog = p.getByRole('progressbar', { name: 'Step 1 of 2' });
   ok(Math.round(Number(await prog.getAttribute('aria-valuenow'))) === 50, 'onboarding progress shows step 1 of 2');
   await demo(p);
 

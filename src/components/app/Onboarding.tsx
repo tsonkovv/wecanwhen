@@ -1,8 +1,10 @@
 "use client";
-import { useState, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
 import { Divider } from "@astryxdesign/core/Divider";
+import { FieldStatus } from "@astryxdesign/core/FieldStatus";
+import { Link } from "@astryxdesign/core/Link";
 import { Heading } from "@astryxdesign/core/Heading";
 import { HStack } from "@astryxdesign/core/HStack";
 import { Icon } from "@astryxdesign/core/Icon";
@@ -17,9 +19,10 @@ import { glyph } from "@/components/ui/glyph";
 import { Tile } from "@/components/ui/kit";
 import { actions, ActionError, useAppState } from "@/lib/store";
 import { cloudEnabled } from "@/lib/cloud/client";
-import { useAccount } from "@/lib/cloud/auth";
+import { AuthError, sendCode, useAccount, verifyCode } from "@/lib/cloud/auth";
+import { CodeInput } from "@/components/ui/CodeInput";
+import "@/components/ui/refine.css";
 import { friendLinkTarget } from "@/lib/friendLink";
-import { AccountSection } from "./AccountSection";
 import { markSetupPending } from "./setupFlag";
 import type { SpaceKind } from "@/lib/domain/entitlements";
 
@@ -52,9 +55,7 @@ const initialMode = (): Mode => {
 export function Onboarding({ setupOnly = false, onDone }: { setupOnly?: boolean; onDone?: () => void }) {
   const [mode, setMode] = useState<Mode>(initialMode);
   const [step, setStep] = useState(0);
-  const [stage, setStage] = useState<"email" | "code">("email");
   const [name, setName] = useState("");
-  const [nameErr, setNameErr] = useState("");
   const { session } = useAccount();
   const profileName = useAppState()?.profile.name ?? "";
 
@@ -98,86 +99,176 @@ export function Onboarding({ setupOnly = false, onDone }: { setupOnly?: boolean;
   // Signed in: the account's spaces are loading; AppGate moves on when they arrive.
   if (session) {
     return (
-      <Shell step={mode === "signup" ? 2 : 1} of={mode === "signup" ? 3 : 1}>
-        <Card><Text color="secondary" aria-busy="true" role="status">Setting up your account…</Text></Card>
+      <Shell>
+        <Card padding={6} elevation="med" width="100%">
+          <Text color="secondary" aria-busy="true" role="status" justify="center">Setting up your account…</Text>
+        </Card>
       </Shell>
     );
   }
 
-  const signup = mode === "signup";
-  const nameField = (
-    <TextInput
-      label="Your first name"
-      value={name}
-      onChange={(v) => { setName(v.slice(0, 40)); if (nameErr) setNameErr(""); }}
-      placeholder="What should we call you?"
-      autoComplete="given-name"
-      enterKeyHint="next"
-      hasAutoFocus
-      width="100%"
-      size="lg"
-      status={nameErr ? { type: "error", message: nameErr } : undefined}
-    />
-  );
-
   return (
-    <Shell
-      step={signup ? (stage === "email" ? 1 : 2) : stage === "email" ? 1 : 2}
-      of={signup ? 3 : 2}
-      footer={signup ? "Free, no card needed. No ads, no tracking. Your account is stored in the EU." : undefined}
-    >
-      <VStack key={mode} gap={4} className="onboard-step">
-        <Heading level={1} type="display-2" textWrap="balance">
-          {signup ? (stage === "email" ? "Create your free account" : "Confirm your email") : "Welcome back"}
-        </Heading>
-        <Text size="lg" color="secondary" textWrap="pretty">
-          {signup
-            ? stage === "email"
-              ? "Find time. Make plans. Do life together. Your plans stay in sync on every phone, and with everyone you invite."
-              : "One last check that the email is yours. Then you’re in."
-            : "Enter your email and we’ll send you a sign-in code. No password."}
+    <Shell>
+      <AuthCard key={mode} mode={mode} onMode={setMode} />
+      <VStack gap={2} hAlign="center" width="100%">
+        <Text type="supporting" color="secondary" justify="center" textWrap="pretty">
+          Free, no card needed. No ads. See our <Link href="/terms" type="supporting">Terms</Link> and <Link href="/privacy" type="supporting">Privacy Policy</Link>.
         </Text>
-        {signup ? (
-          <AccountSection
-            embedded
-            lead={nameField}
-            displayName={name}
-            submitLabel="Create my account"
-            codeLabel="Enter the 6-digit code"
-            onStage={setStage}
-            beforeSend={() => {
-              if (!name.trim()) { setNameErr("Add your first name so your people know it’s you."); return false; }
-              actions.setName(name.trim());
-              markSetupPending();
-              return true;
-            }}
-          />
-        ) : (
-          <AccountSection embedded submitLabel="Email me a sign-in code" codeLabel="Enter the 6-digit code" onStage={setStage} />
-        )}
-        {stage === "email" && (
-          <Button variant="ghost" width="100%" label={signup ? "Already have an account? Sign in" : "New here? Create a free account"} onClick={() => setMode(signup ? "signin" : "signup")} />
-        )}
+        <Text type="supporting" color="secondary" justify="center">
+          <button type="button" className="inline-link quiet-link" onClick={() => setMode("local")}>Use it on this device without an account</button>
+        </Text>
       </VStack>
-      {stage === "email" && (
-        <>
-          <Divider label="or" />
-          <FriendLink />
-          <Button variant="ghost" size="sm" label="Use it on this device without an account" onClick={() => setMode("local")} />
-        </>
-      )}
     </Shell>
   );
 }
 
-function Shell({ step, of, footer, children }: { step: number; of: number; footer?: string; children: ReactNode }) {
+/**
+ * Sign-up / sign-in card (Astryx Login Card pattern): brand above, one raised
+ * card with a centred header, large fields, one primary button, an "or"
+ * divider, the guest path and the switch to the other mode at the bottom.
+ * Step 1 asks name + email; step 2 the 6-digit code, which confirms the email
+ * and signs in on its last digit; step 3 (first space) follows in AppGate.
+ */
+function AuthCard({ mode, onMode }: { mode: "signup" | "signin"; onMode: (m: Mode) => void }) {
+  const signup = mode === "signup";
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [sentTo, setSentTo] = useState<string | null>(null);
+  const [code, setCode] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [nameErr, setNameErr] = useState("");
+  const [msg, setMsg] = useState("");
+  const errId = useId();
+
+  const run = async (fn: () => Promise<void>) => {
+    if (busy) return;
+    setBusy(true);
+    setMsg("");
+    try {
+      await fn();
+    } catch (e) {
+      setMsg(e instanceof AuthError ? e.message : "Something went wrong. Try again.");
+    } finally {
+      setBusy(false);
+    }
+  };
+  const send = () => {
+    if (signup && !name.trim()) { setNameErr("Add your first name so your people know it’s you."); return; }
+    void run(async () => {
+      const to = await sendCode(email, signup ? name.trim() : undefined);
+      if (signup) { actions.setName(name.trim()); markSetupPending(); }
+      setSentTo(to);
+      setCode("");
+    });
+  };
+  const verify = (c = code) => { if (sentTo) void run(() => verifyCode(sentTo, c)); };
+  const step = !sentTo ? 1 : 2;
+
   return (
-    <VStack gap={6} maxWidth={460} className="onboard">
-      <HStack justify="between" vAlign="center">
-        <img src="/brand/mark.svg" alt="WeCanWhen" width={56} height={46} />
-        {of > 1 && <Text type="supporting" color="secondary" hasTabularNumbers>Step {step} of {of}</Text>}
+    <Card padding={6} elevation="med" width="100%">
+      <VStack gap={5} hAlign="stretch">
+        {signup && <ProgressBar label={`Step ${step} of 3`} isLabelHidden value={(step / 3) * 100} />}
+        <VStack gap={1.5} hAlign="center">
+          <Heading level={1} type="display-3" textWrap="balance" justify="center">
+            {sentTo ? "Check your email" : signup ? "Create your free account" : "Welcome back"}
+          </Heading>
+          <Text color="secondary" justify="center" textWrap="pretty">
+            {sentTo
+              ? <>Enter the 6-digit code we sent to <strong>{sentTo}</strong>.</>
+              : signup ? "Find time, make plans, do life together. In sync on every phone." : "Sign in with a code we email you. No password."}
+          </Text>
+        </VStack>
+
+        {!sentTo ? (
+          <form noValidate onSubmit={(e) => { e.preventDefault(); send(); }}>
+            <VStack gap={3}>
+              {signup && (
+                <TextInput
+                  label="First name"
+                  isLabelHidden
+                  placeholder="First name"
+                  value={name}
+                  onChange={(v) => { setName(v.slice(0, 40)); if (nameErr) setNameErr(""); }}
+                  autoComplete="given-name"
+                  enterKeyHint="next"
+                  hasAutoFocus
+                  width="100%"
+                  size="lg"
+                  status={nameErr ? { type: "error", message: nameErr } : undefined}
+                />
+              )}
+              <TextInput
+                type="email"
+                label="Email"
+                isLabelHidden
+                placeholder="Email address"
+                value={email}
+                onChange={(v) => { setEmail(v); if (msg) setMsg(""); }}
+                autoComplete="email"
+                inputMode="email"
+                autoCapitalize="off"
+                hasAutoCorrect={false}
+                hasSpellCheck={false}
+                enterKeyHint="send"
+                hasAutoFocus={!signup}
+                width="100%"
+                size="lg"
+                status={msg ? { type: "error", message: msg } : undefined}
+              />
+              <Button type="submit" variant="primary" size="lg" width="100%" label={signup ? "Create account" : "Email me a code"} isLoading={busy} />
+            </VStack>
+          </form>
+        ) : (
+          <form noValidate onSubmit={(e) => { e.preventDefault(); verify(); }}>
+            <VStack gap={4} hAlign="center">
+              <CodeInput
+                label="Sign-in code"
+                value={code}
+                onChange={(c) => { setCode(c); if (msg) setMsg(""); }}
+                isInvalid={!!msg}
+                isDisabled={busy}
+                describedBy={msg ? errId : undefined}
+                onComplete={(c) => verify(c)}
+                autoFocus
+              />
+              {msg && <FieldStatus type="error" variant="detached" id={errId} message={msg} />}
+              <Button type="submit" variant="primary" size="lg" width="100%" label={signup ? "Verify email" : "Sign in"} isLoading={busy} isDisabled={code.length < 6} />
+              <VStack gap={2} hAlign="center">
+                <Text type="supporting" color="secondary" justify="center">
+                  Nothing yet? Check spam, or <button type="button" className="inline-link" disabled={busy} onClick={send}>send a new code</button>
+                </Text>
+                <Text type="supporting" color="secondary" justify="center">
+                  Wrong address? <button type="button" className="inline-link" disabled={busy} onClick={() => { setSentTo(null); setCode(""); setMsg(""); }}>Change email</button>
+                </Text>
+              </VStack>
+            </VStack>
+          </form>
+        )}
+
+        {!sentTo && (
+          <>
+            <Divider label="or" />
+            <FriendLink />
+            <Text type="supporting" color="secondary" justify="center">
+              {signup ? "Already have an account? " : "New here? "}
+              <button type="button" className="inline-link" onClick={() => onMode(signup ? "signin" : "signup")}>{signup ? "Sign in" : "Create a free account"}</button>
+            </Text>
+          </>
+        )}
+      </VStack>
+    </Card>
+  );
+}
+
+/** Brand centred above the content; local setup and the space step keep their progress bar. */
+function Shell({ step, of, footer, children }: { step?: number; of?: number; footer?: string; children: ReactNode }) {
+  return (
+    <VStack gap={6} maxWidth={420} hAlign="stretch" className="onboard">
+      <HStack gap={2} vAlign="center" justify="center">
+        <img src="/brand/mark.svg" alt="" width={40} height={33} />
+        <Text weight="bold" size="lg">WeCanWhen</Text>
       </HStack>
-      {of > 1 && <ProgressBar label="Setup progress" isLabelHidden value={(step / of) * 100} />}
+      {step && of ? <ProgressBar label={`Step ${step} of ${of}`} isLabelHidden value={(step / of) * 100} /> : null}
       {children}
       {footer && <Text type="supporting" color="secondary" justify="center">{footer}</Text>}
     </VStack>
@@ -246,36 +337,35 @@ function FriendLink() {
     if (!to) { setErr("That isn’t a WeCanWhen link. Copy the whole link from the message."); return; }
     window.location.assign(to);
   };
+  if (!open) {
+    return (
+      <VStack gap={2}>
+        <Button variant="secondary" size="lg" width="100%" label="Open a friend’s link" icon={<Icon icon={glyph("link")} />} onClick={() => setOpen(true)} />
+        <Text type="supporting" color="secondary" justify="center">Got a free-time link? Answer as a guest, no account.</Text>
+      </VStack>
+    );
+  }
   return (
-    <Card variant="muted">
-      {!open ? (
-        <VStack gap={2}>
-          <Text weight="semibold">Got a link from a friend?</Text>
-          <Text type="supporting" color="secondary" textWrap="pretty">Answer their free-time link as a guest. No account needed.</Text>
-          <HStack><Button variant="secondary" label="Open a friend’s link" onClick={() => setOpen(true)} /></HStack>
-        </VStack>
-      ) : (
-        <form noValidate onSubmit={(e) => { e.preventDefault(); go(); }}>
-          <VStack gap={3}>
-            <TextInput
-              label="Paste the link they sent you"
-              value={link}
-              onChange={(v) => { setLink(v); if (err) setErr(""); }}
-              placeholder="wecanwhen.app/t#…"
-              inputMode="url"
-              autoCapitalize="off"
-              hasAutoCorrect={false}
-              hasSpellCheck={false}
-              enterKeyHint="go"
-              hasAutoFocus
-              width="100%"
-              status={err ? { type: "error", message: err } : undefined}
-            />
-            <Button type="submit" variant="secondary" width="100%" label="Open link" isDisabled={!link.trim()} />
-            <Text type="supporting" color="secondary" textWrap="pretty">Free-time links open as a guest. An invite to a shared space asks for your email so it stays in sync.</Text>
-          </VStack>
-        </form>
-      )}
-    </Card>
+    <form noValidate onSubmit={(e) => { e.preventDefault(); go(); }}>
+      <VStack gap={3}>
+        <TextInput
+          label="Paste the link they sent you"
+          value={link}
+          onChange={(v) => { setLink(v); if (err) setErr(""); }}
+          placeholder="wecanwhen.app/t#…"
+          inputMode="url"
+          autoCapitalize="off"
+          hasAutoCorrect={false}
+          hasSpellCheck={false}
+          enterKeyHint="go"
+          hasAutoFocus
+          width="100%"
+          size="lg"
+          status={err ? { type: "error", message: err } : undefined}
+        />
+        <Button type="submit" variant="secondary" size="lg" width="100%" label="Open link" isDisabled={!link.trim()} />
+        <Text type="supporting" color="secondary" justify="center" textWrap="pretty">Free-time links open as a guest. An invite to a shared space asks for your email.</Text>
+      </VStack>
+    </form>
   );
 }

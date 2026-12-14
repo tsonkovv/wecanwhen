@@ -84,22 +84,22 @@ const COUPLE = '00000000-0000-4000-8000-0000000000c2';
   await cta.click();
   await p.waitForURL('**/app');
   await p.getByRole('heading', { name: 'Create your free account' }).waitFor();
-  ok(await p.getByRole('textbox', { name: /Your first name/ }).isVisible() && await p.getByRole('textbox', { name: 'Email', exact: true }).isVisible(), 'name and email on the first screen');
+  ok(await p.getByRole('textbox', { name: 'First name', exact: true }).isVisible() && await p.getByRole('textbox', { name: 'Email', exact: true }).isVisible(), 'name and email on the first screen');
   ok(await p.getByText(/demo data/i).count() === 0, 'no demo button on first run');
 
   await p.getByRole('textbox', { name: 'Email', exact: true }).fill('pat@example.com');
-  await p.click('button:has-text("Create my account")');
+  await p.click('button:has-text("Create account")');
   ok(await p.getByText('Add your first name so your people know it’s you.').first().isVisible() && !otpBody, 'a missing name is asked for before any email is sent');
 
-  await p.getByRole('textbox', { name: /Your first name/ }).fill('Pat');
-  await p.click('button:has-text("Create my account")');
-  await p.getByRole('heading', { name: 'Confirm your email' }).waitFor();
+  await p.getByRole('textbox', { name: 'First name', exact: true }).fill('Pat');
+  await p.click('button:has-text("Create account")');
+  await p.getByRole('heading', { name: 'Check your email' }).waitFor();
   ok(otpBody?.email === 'pat@example.com' && otpBody?.data?.display_name === 'Pat', 'code requested with the name for the new account');
-  ok(await p.getByText('Step 2 of 3').isVisible(), 'progress shows step 2 of 3');
+  ok(await p.getByRole('progressbar', { name: 'Step 2 of 3' }).count() === 1, 'progress shows step 2 of 3');
 
   await p.fill('input[aria-label="Sign-in code"]', '123 456');
   await p.getByRole('heading', { name: 'Who do you make time for, Pat?' }).waitFor({ timeout: 20000 });
-  ok(await p.getByText('Step 3 of 3').isVisible(), 'after the code: first shared space, step 3 of 3');
+  ok(await p.getByRole('progressbar', { name: 'Step 3 of 3' }).count() === 1, 'after the code: first shared space, step 3 of 3');
 
   await p.getByRole('radio', { name: 'Couple' }).check({ force: true });
   await p.getByLabel('Your partner').fill('Robin');

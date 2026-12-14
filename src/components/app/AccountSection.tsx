@@ -32,19 +32,7 @@ import { useSyncStatus, syncNow } from "@/lib/cloud/sync";
  * `lead`: extra fields shown above the email (Join asks your name on the same
  * screen); `beforeSend` returning false stops the code request (it shows its own error).
  */
-/**
- * Sign-up (first run, WCW-043): `displayName` names a new account, `submitLabel`
- * and `codeLabel` reword the two steps, `onStage` tells the host which step shows.
- */
-export function AccountSection({ embedded = false, lead, beforeSend, displayName, submitLabel = "Email me a code", codeLabel = "Enter the code", onStage }: {
-  embedded?: boolean;
-  lead?: ReactNode;
-  beforeSend?: () => boolean;
-  displayName?: string;
-  submitLabel?: string;
-  codeLabel?: string;
-  onStage?: (stage: "email" | "code") => void;
-}) {
+export function AccountSection({ embedded = false, lead, beforeSend }: { embedded?: boolean; lead?: ReactNode; beforeSend?: () => boolean }) {
   const { ready, session } = useAccount();
   const sync = useSyncStatus();
   const [email, setEmail] = useState("");
@@ -72,9 +60,8 @@ export function AccountSection({ embedded = false, lead, beforeSend, displayName
 
   const requestCode = () => run(async () => {
     if (beforeSend && !beforeSend()) return;
-    setSentTo(await sendCode(email, displayName));
+    setSentTo(await sendCode(email));
     setCode("");
-    onStage?.("code");
   });
   const submitCode = (c = code) => sentTo && run(() => verifyCode(sentTo, c));
   // FieldStatus announces itself through Astryx's live region; a role="alert" wrapper made screen readers read it twice.
@@ -136,17 +123,17 @@ export function AccountSection({ embedded = false, lead, beforeSend, displayName
                 size="lg"
                 status={msg ? { type: "error", message: msg } : undefined}
               />
-              <Button type="submit" variant="primary" size="lg" width="100%" label={submitLabel} isLoading={busy} />
+              <Button type="submit" variant="primary" size="lg" width="100%" label="Email me a code" isLoading={busy} />
               <Text color="secondary" type="supporting">No password. New here? The same code creates your account.</Text>
             </VStack>
           </form>
         ) : (
           <form noValidate onSubmit={(e) => { e.preventDefault(); submitCode(); }}>
             <VStack gap={3}>
-              <StepLabel step={2} text={codeLabel} showCount={!embedded} />
+              <StepLabel step={2} text="Enter the code" showCount={!embedded} />
               <Text type="supporting" textWrap="pretty">
                 We sent a sign-in code to <strong>{sentTo}</strong>. It expires in about an hour.{" "}
-                <button type="button" className="inline-link" disabled={busy} onClick={() => { setSentTo(null); setCode(""); setMsg(""); onStage?.("email"); }}>Change email</button>
+                <button type="button" className="inline-link" disabled={busy} onClick={() => { setSentTo(null); setCode(""); setMsg(""); }}>Change email</button>
               </Text>
               <CodeInput
                 label="Sign-in code"
