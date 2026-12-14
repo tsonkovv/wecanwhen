@@ -28,6 +28,7 @@ import { SpaceBadge } from "@/components/app/SpaceBadge";
 import { glyph } from "@/components/ui/glyph";
 import { SectionHeader, Tile, useShopRows, useTaskRows, useUndoToast } from "@/components/ui/kit";
 import { celebrate } from "@/lib/celebrate";
+import { downloadPlanIcs } from "@/lib/calendarFile";
 import { atLocal, fmtDayShort, fmtTime, todayISO } from "@/lib/dates";
 import { balances, formatMoney, suggestSettlements, type Currency } from "@/lib/domain/money";
 import { memberCap } from "@/lib/domain/entitlements";
@@ -252,7 +253,15 @@ function Polls({ s, sp }: { s: State; sp: Space }) {
                   </VStack>
                 );
               })}
-              {p.eventId && <Button variant="ghost" label="See it in the calendar" href="/app/calendar" />}
+              {p.eventId && (() => {
+                const ev = s.events.find((x) => x.id === p.eventId);
+                return (
+                  <HStack gap={2} wrap="wrap">
+                    <Button variant="ghost" label="See it in the calendar" href="/app/calendar" />
+                    {ev && <Button variant="secondary" label="Save to your calendar app" icon={<Icon icon={glyph("download")} />} onClick={() => downloadPlanIcs(ev)} />}
+                  </HStack>
+                );
+              })()}
             </VStack>
           </Card>
         );
