@@ -61,7 +61,7 @@ async function device(b, session, errors) {
   ok(await A.p.locator('text=oat milk').count() > 0, 'device A works offline-first before sign-in');
   await A.ctx.addInitScript((s) => { if (!localStorage.getItem('wcw-auth')) localStorage.setItem('wcw-auth', s); }, JSON.stringify(alex.session));
   await A.p.goto(B + '/app/you', { waitUntil: 'networkidle' });
-  await until(async () => (await A.p.textContent('[role=status]'))?.startsWith('Synced'), 'device A reports Synced');
+  await until(async () => (await A.p.getByRole('status').allTextContents()).some((t) => t.trim().startsWith('Synced')), 'device A reports Synced');
   ok(true, 'device A signed in and synced');
 
   const { data: spaces } = await alex.c.from('spaces').select('id, name, kind');
