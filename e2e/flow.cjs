@@ -1,4 +1,5 @@
 const { chromium, devices } = require('playwright');
+const { quiet } = require('./quiet-guide.cjs');
 const B = process.env.BASE_URL || 'http://localhost:3100';
 const out = process.env.SCREENSHOT_DIR || require('path').join(__dirname, '../docs/screenshots');
 require('fs').mkdirSync(out, { recursive: true });
@@ -13,7 +14,7 @@ const tick = async (loc) => { await loc.evaluate((e) => e.scrollIntoView({ block
 (async () => {
   const b = await chromium.launch();
   const errors = [];
-  const ctx = await b.newContext({ ...devices['iPhone 13'] });
+  const ctx = await quiet(b, { ...devices['iPhone 13'] });
   const p = await ctx.newPage();
   p.on('pageerror', e => errors.push(e.message));
   cspWatch(p, errors);
@@ -174,7 +175,7 @@ const tick = async (loc) => { await loc.evaluate((e) => e.scrollIntoView({ block
   await ctx.close();
 
   // Home-screen launch on "/" (iOS may open the page it was added from) -> must open app
-  const sctx = await b.newContext({ ...devices['iPhone 13'] });
+  const sctx = await quiet(b, { ...devices['iPhone 13'] });
   await sctx.addInitScript(() => { const mm = window.matchMedia.bind(window); window.matchMedia = (q) => q.includes('display-mode: standalone') ? { matches: true, media: q, addEventListener() {}, removeEventListener() {} } : mm(q); });
   const sp = await sctx.newPage();
   await sp.goto(B + '/'); await sp.waitForURL('**/app', { timeout: 5000 });
@@ -183,7 +184,7 @@ const tick = async (loc) => { await loc.evaluate((e) => e.scrollIntoView({ block
 
   {
   // QA-06: damaged on-device data opens the planner; a damaged backup is refused, data unchanged
-  const qctx = await b.newContext({ ...devices['iPhone 13'] });
+  const qctx = await quiet(b, { ...devices['iPhone 13'] });
   await qctx.addInitScript(() => {
     if (!sessionStorage.getItem('seeded')) {
       sessionStorage.setItem('seeded', '1');
@@ -203,7 +204,7 @@ const tick = async (loc) => { await loc.evaluate((e) => e.scrollIntoView({ block
   await qctx.close();
   }
   // QA-07: when this device can't save (storage full or blocked), the user is told and offered a backup
-  const qctx = await b.newContext({ ...devices['iPhone 13'], acceptDownloads: true });
+  const qctx = await quiet(b, { ...devices['iPhone 13'], acceptDownloads: true });
   await qctx.addInitScript(() => {
     const real = Storage.prototype.setItem;
     Storage.prototype.setItem = function (k, v) { if (k === 'wcw-data-v1') throw new DOMException('full', 'QuotaExceededError'); return real.call(this, k, v); };
@@ -221,7 +222,7 @@ const tick = async (loc) => { await loc.evaluate((e) => e.scrollIntoView({ block
   ok(m.start_url.startsWith('/app') && m.display === 'standalone', 'manifest start_url=/app, standalone');
 
   // Desktop + dark screenshots, demo data
-  const d = await b.newContext({ viewport: { width: 1360, height: 900 }, deviceScaleFactor: 2 });
+  const d = await quiet(b, { viewport: { width: 1360, height: 900 }, deviceScaleFactor: 2 });
   const dp = await d.newPage(); dp.on('pageerror', e => errors.push(e.message)); cspWatch(dp, errors);
   await dp.goto(B + '/', { waitUntil: 'networkidle' }); await dp.waitForTimeout(1600);
   await dp.screenshot({ path: `${out}/landing-desktop-hero.png` });
@@ -229,7 +230,7 @@ const tick = async (loc) => { await loc.evaluate((e) => e.scrollIntoView({ block
   await dp.goto(B + '/app'); await dp.click('text=Try it with demo data');
   await dp.waitForSelector('h1:has-text("Alex")');
   await dp.screenshot({ path: `${out}/app-desktop-demo.png` });
-  const dk = await b.newContext({ ...devices['iPhone 13'], colorScheme: 'dark' });
+  const dk = await quiet(b, { ...devices['iPhone 13'], colorScheme: 'dark' });
   const kp = await dk.newPage(); kp.on('pageerror', e => errors.push(e.message)); cspWatch(kp, errors);
   await kp.goto(B + '/', { waitUntil: 'networkidle' }); await kp.waitForTimeout(1600);
   await kp.screenshot({ path: `${out}/landing-mobile-dark-hero.png` });

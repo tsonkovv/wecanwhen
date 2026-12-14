@@ -1,0 +1,72 @@
+import { describe, expect, it } from "vitest";
+import { afterGuide, compareVersions, newestVersion, parseGuideState, planGuide, unseenNotes, whatsNewSteps, type ReleaseNote } from "./guide";
+import { RELEASE_NOTES, TOUR } from "../guideContent";
+
+const h = (title: string) => ({ title, body: "…" });
+const notes: ReleaseNote[] = [
+  { version: "0.4.0", highlights: [h("a"), h("b")] },
+  { version: "0.10.0", highlights: [h("c")] },
+  { version: "0.3.6", highlights: [h("d")] },
+];
+
+describe("versions", () => {
+  it("compares numerically, not as text", () => {
+    expect(compareVersions("0.10.0", "0.9.9")).toBeGreaterThan(0);
+    expect(compareVersions("v1.2.3", "1.2.3")).toBe(0);
+    expect(compareVersions("dev", "0.1.0")).toBeLessThan(0);
+  });
+  it("lists unseen notes newest first", () => {
+    expect(unseenNotes(notes, "0.3.6").map((n) => n.version)).toEqual(["0.10.0", "0.4.0"]);
+    expect(unseenNotes(notes, "0.10.0")).toEqual([]);
+    expect(newestVersion(notes)).toBe("0.10.0");
+  });
+});
+
+describe("planGuide", () => {
+  it("gives a person who just finished setup the tour", () => {
+    expect(planGuide({ state: null, freshUser: true, notes })).toEqual({ kind: "tour" });
+  });
+  it("doesn't repeat the tour for someone who already took it on this device", () => {
+    expect(planGuide({ state: { tourDone: true, seen: "0.10.0" }, freshUser: true, notes })).toBeNull();
+  });
+  it("shows existing users only the newest highlights the first time", () => {
+    const p = planGuide({ state: null, freshUser: false, notes });
+    expect(p?.kind === "whatsNew" && p.notes.map((n) => n.version)).toEqual(["0.10.0"]);
+  });
+  it("shows every release since the last one seen, then nothing", () => {
+    const p = planGuide({ state: { tourDone: true, seen: "0.3.6" }, freshUser: false, notes });
+    expect(p?.kind === "whatsNew" && p.notes.map((n) => n.version)).toEqual(["0.10.0", "0.4.0"]);
+    const after = afterGuide({ tourDone: true, seen: "0.3.6" }, "whatsNew", notes);
+    expect(planGuide({ state: after, freshUser: false, notes })).toBeNull();
+  });
+  it("finishing or skipping the tour also counts the current highlights as seen", () => {
+    expect(afterGuide(null, "tour", notes)).toEqual({ tourDone: true, seen: "0.10.0" });
+  });
+  it("never moves the seen version backwards (after a rollback)", () => {
+    expect(afterGuide({ tourDone: true, seen: "1.0.0" }, "whatsNew", notes).seen).toBe("1.0.0");
+  });
+});
+
+describe("stored state and steps", () => {
+  it("reads garbage as no state", () => {
+    expect(parseGuideState(null)).toBeNull();
+    expect(parseGuideState("{oops")).toBeNull();
+    expect(parseGuideState('{"tourDone":true,"seen":"0.4.0"}')).toEqual({ tourDone: true, seen: "0.4.0" });
+  });
+  it("caps a long absence at a short walkthrough", () => {
+    expect(whatsNewSteps(unseenNotes(notes, null), 2).map((s) => s.title)).toEqual(["c", "a"]);
+  });
+});
+
+describe("content", () => {
+  it("has release notes with real versions, newest first, and short cards", () => {
+    const vs = RELEASE_NOTES.map((n) => n.version);
+    vs.forEach((v) => expect(v).toMatch(/^\d+\.\d+\.\d+$/));
+    expect([...vs].sort((a, b) => compareVersions(b, a))).toEqual(vs);
+    expect(new Set(vs).size).toBe(vs.length);
+    for (const s of [...TOUR, ...RELEASE_NOTES.flatMap((n) => n.highlights)]) {
+      expect(s.title.length).toBeLessThanOrEqual(40);
+      expect(s.body.length).toBeLessThanOrEqual(140);
+    }
+  });
+});

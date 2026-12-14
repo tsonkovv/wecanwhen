@@ -2,13 +2,14 @@
 // a reload without a flash (boot script), and changes what the planner shows.
 //   BASE_URL=http://localhost:3000 node e2e/settings.cjs
 const { chromium, devices } = require('playwright');
+const { quiet } = require('./quiet-guide.cjs');
 const B = process.env.BASE_URL || 'http://localhost:3000';
 const SHOTS = process.env.SCREENSHOT_DIR;
 const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓', m); };
 
 (async () => {
   const b = await chromium.launch();
-  const ctx = await b.newContext({ ...devices['iPhone 13'], locale: 'en-GB' });
+  const ctx = await quiet(b, { ...devices['iPhone 13'], locale: 'en-GB' });
   const p = await ctx.newPage();
   const errors = [];
   p.on('pageerror', (e) => errors.push(e.message));

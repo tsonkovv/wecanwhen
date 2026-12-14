@@ -10,6 +10,7 @@
  * Usage: node e2e/update.cjs [outDir]
  */
 const { chromium, devices } = require('playwright');
+const { quiet } = require('./quiet-guide.cjs');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -27,7 +28,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
   const v1 = original.match(/const VERSION = "([^"]+)";/)[1];
 
   const b = await chromium.launch();
-  const ctx = await b.newContext({ ...devices['iPhone 13'] });
+  const ctx = await quiet(b, { ...devices['iPhone 13'] });
   const p = await ctx.newPage();
   const errors = [];
   p.on('pageerror', (e) => errors.push(e.message));

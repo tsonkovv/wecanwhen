@@ -17,7 +17,8 @@ import { Diagnostics } from "@/components/app/Diagnostics";
 import { glyph } from "@/components/ui/glyph";
 import { SectionHeader, Tile, useUndoToast } from "@/components/ui/kit";
 import { downloadBackup } from "@/lib/backup";
-import { clearErrors } from "@/lib/diagnostics";
+import { APP_VERSION, clearErrors } from "@/lib/diagnostics";
+import { requestGuide } from "@/lib/guide";
 import type { Currency } from "@/lib/domain/money";
 import { ActionError, actions, useAppState } from "@/lib/store";
 
@@ -79,6 +80,8 @@ export default function YouPage() {
             <ListItem href="/app/settings" startContent={<Tile hue="blue"><Icon icon={glyph("sliders")} /></Tile>} label={<Text weight="semibold">Settings</Text>} description="Look, week start, clock, start screen, features you use" endContent={<Icon icon="chevronRight" color="secondary" />} />
             <ListItem href="/app/install" startContent={<Tile hue="green"><Icon icon={glyph("download")} /></Tile>} label={<Text weight="semibold">Install on your phone</Text>} description="Home screen, full screen, works offline" endContent={<Icon icon="chevronRight" color="secondary" />} />
             <ListItem href="/app/pro" startContent={<Tile hue="purple"><Icon icon={glyph("star")} /></Tile>} label={<Text weight="semibold">WeCanWhen Pro</Text>} description="Up to 25 people in one shared space you choose" endContent={<Icon icon="chevronRight" color="secondary" />} />
+            <ListItem onClick={() => requestGuide("tour")} startContent={<Tile hue="pink"><Icon icon={glyph("sparkles")} /></Tile>} label={<Text weight="semibold">Take the tour</Text>} description="A 20-second look at where everything lives" endContent={<Icon icon="chevronRight" color="secondary" />} />
+            <ListItem onClick={() => requestGuide("whatsNew")} startContent={<Tile hue="yellow"><Icon icon={glyph("bolt")} /></Tile>} label={<Text weight="semibold">What’s new</Text>} description={/^\d/.test(APP_VERSION) ? `Highlights of version ${APP_VERSION}` : "Highlights of this version"} endContent={<Icon icon="chevronRight" color="secondary" />} />
             <ListItem href="/" startContent={<Tile hue="orange"><Icon icon={glyph("info")} /></Tile>} label={<Text weight="semibold">About WeCanWhen</Text>} endContent={<Icon icon="chevronRight" color="secondary" />} />
           </List>
         </Card>

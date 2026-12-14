@@ -1,0 +1,97 @@
+/**
+ * Highlight tour and "What's new" (WCW-034): which guide to show, and when.
+ * Pure logic, no framework imports. Content lives in ../guideContent.ts, the
+ * device-local "seen" record in ../guide.ts, the spotlight UI in
+ * components/app/Spotlight.tsx.
+ */
+
+/** One spotlight card. Without a target (or when the target isn't on screen) the card is centred. */
+export interface GuideStep {
+  /** Matches a `data-tour="…"` attribute in the UI. */
+  target?: string;
+  /** Page to open first, e.g. "/app/find-time". */
+  route?: string;
+  title: string;
+  body: string;
+}
+
+/** The highlights of one release, shown once after the update lands on a device. */
+export interface ReleaseNote {
+  /** The release version these highlights ship in, e.g. "0.4.0". */
+  version: string;
+  highlights: GuideStep[];
+}
+
+/** Stored per device (not per account): it is about what this screen has already shown. */
+export interface GuideState {
+  tourDone: boolean;
+  /** Newest release-note version already shown on this device. */
+  seen: string | null;
+}
+
+export type GuidePlan = { kind: "tour" } | { kind: "whatsNew"; notes: ReleaseNote[] } | null;
+
+const SEMVER = /^v?(\d+)\.(\d+)\.(\d+)/;
+
+/** Orders "x.y.z" versions; anything that isn't one sorts first. */
+export function compareVersions(a: string, b: string): number {
+  const x = a.match(SEMVER);
+  const y = b.match(SEMVER);
+  if (!x || !y) return (x ? 1 : 0) - (y ? 1 : 0);
+  for (let i = 1; i <= 3; i++) {
+    const d = Number(x[i]) - Number(y[i]);
+    if (d) return d;
+  }
+  return 0;
+}
+
+/** Release notes newer than `seen`, newest first. */
+export function unseenNotes(notes: readonly ReleaseNote[], seen: string | null): ReleaseNote[] {
+  return notes
+    .filter((n) => n.highlights.length && (seen === null || compareVersions(n.version, seen) > 0))
+    .sort((a, b) => compareVersions(b.version, a.version));
+}
+
+export function newestVersion(notes: readonly ReleaseNote[]): string | null {
+  return notes.reduce<string | null>((v, n) => (v === null || compareVersions(n.version, v) > 0 ? n.version : v), null);
+}
+
+export function parseGuideState(raw: string | null): GuideState | null {
+  if (!raw) return null;
+  try {
+    const v = JSON.parse(raw);
+    if (!v || typeof v !== "object") return null;
+    return { tourDone: v.tourDone === true, seen: typeof v.seen === "string" ? v.seen : null };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * What to show when the planner opens.
+ *  - Someone who just finished first-run setup on this device gets the tour.
+ *  - Someone who used the app before guides existed gets the newest highlights only
+ *    (one of which points at the tour), never a backlog of every release.
+ *  - Everyone else gets the highlights of releases they haven't seen yet.
+ */
+export function planGuide({ state, freshUser, notes }: { state: GuideState | null; freshUser: boolean; notes: readonly ReleaseNote[] }): GuidePlan {
+  if (freshUser && !state?.tourDone) return { kind: "tour" };
+  if (!state) {
+    const newest = unseenNotes(notes, null)[0];
+    return newest ? { kind: "whatsNew", notes: [newest] } : null;
+  }
+  const unseen = unseenNotes(notes, state.seen);
+  return unseen.length ? { kind: "whatsNew", notes: unseen } : null;
+}
+
+/** The state to store once a guide closes (finished or skipped: both count as seen). */
+export function afterGuide(state: GuideState | null, kind: "tour" | "whatsNew", notes: readonly ReleaseNote[]): GuideState {
+  const newest = newestVersion(notes);
+  const seen = state?.seen && newest && compareVersions(state.seen, newest) > 0 ? state.seen : newest ?? state?.seen ?? null;
+  return { tourDone: kind === "tour" || (state?.tourDone ?? true), seen };
+}
+
+/** Highlights to walk through, newest release first, capped so a long absence stays a short tour. */
+export function whatsNewSteps(notes: readonly ReleaseNote[], max = 5): GuideStep[] {
+  return notes.flatMap((n) => n.highlights).slice(0, max);
+}

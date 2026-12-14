@@ -9,6 +9,7 @@ import { PageTransition } from "@/components/app/PageTransition";
 import { AstryxRoot } from "@/components/app/AstryxRoot";
 import { AddProvider } from "@/components/app/add/AddSheet";
 import { SaveWarning } from "@/components/app/SaveWarning";
+import { Guide } from "@/components/app/Guide";
 import { StartScreen } from "@/components/app/StartScreen";
 
 export const metadata: Metadata = {
@@ -29,6 +30,7 @@ export default function AppLayout({ children }: LayoutProps<"/app">) {
             <SaveWarning />
             <AppGate><PageTransition>{children}</PageTransition></AppGate>
           </main>
+          <Guide />
         </div>
       </AddProvider>
     </AstryxRoot>

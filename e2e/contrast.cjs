@@ -6,6 +6,7 @@
 // can't be measured here and is skipped.
 //   BASE_URL=http://localhost:3000 node e2e/contrast.cjs
 const { chromium, devices } = require('playwright');
+const { quiet } = require('./quiet-guide.cjs');
 const B = process.env.BASE_URL || 'http://localhost:3000';
 const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓', m); };
 const PAGES = ['/', '/privacy', '/terms', '/t', '/app', '/app/calendar', '/app/find-time', '/app/add', '/app/spaces', '/app/you', '/app/settings', '/app/pro', '/app/install', '/app/join'];
@@ -44,7 +45,7 @@ function lowContrast() {
 }
 
 async function check(b, label, colorScheme, setting, accent, only) {
-  const p = await (await b.newContext({ ...devices['iPhone 13'], colorScheme, reducedMotion: 'reduce' })).newPage();
+  const p = await (await quiet(b, { ...devices['iPhone 13'], colorScheme, reducedMotion: 'reduce' })).newPage();
   await p.goto(B + '/app');
   if (setting) await p.evaluate((t) => localStorage.setItem('wcw-theme', t), setting);
   if (accent) await p.evaluate((a) => localStorage.setItem('wcw-prefs', JSON.stringify({ accent: a })), accent);

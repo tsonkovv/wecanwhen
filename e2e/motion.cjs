@@ -2,6 +2,7 @@
 // transitions, tap-target sizes, the plan-confirmed celebration, reduced motion.
 //   BASE_URL=http://localhost:3000 node e2e/motion.cjs
 const { chromium, devices } = require('playwright');
+const { quiet } = require('./quiet-guide.cjs');
 const B = process.env.BASE_URL || 'http://localhost:3000';
 const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓', m); };
 
@@ -14,7 +15,7 @@ async function demo(p) {
 (async () => {
   const b = await chromium.launch();
   const errors = [];
-  const p = await (await b.newContext({ ...devices['iPhone 13'] })).newPage();
+  const p = await (await quiet(b, { ...devices['iPhone 13'] })).newPage();
   p.on('pageerror', (e) => errors.push(e.message));
 
   await p.goto(B + '/app');
@@ -68,7 +69,7 @@ async function demo(p) {
   ok(errors.length === 0, 'no page errors: ' + JSON.stringify(errors));
 
   // Reduced motion: transitions effectively off, no celebration.
-  const r = await (await b.newContext({ ...devices['iPhone 13'], reducedMotion: 'reduce' })).newPage();
+  const r = await (await quiet(b, { ...devices['iPhone 13'], reducedMotion: 'reduce' })).newPage();
   await demo(r);
   const dur = await r.locator('.nav a').first().evaluate((e) => parseFloat(getComputedStyle(e).transitionDuration));
   ok(dur <= 0.001, `reduced motion: transitions off (${dur}s)`);
