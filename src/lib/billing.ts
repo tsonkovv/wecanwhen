@@ -5,6 +5,8 @@
  * free app can launch without billing.
  */
 
+import { parseCloudConfig } from "./cloud/config";
+
 export type Plan = "monthly" | "annual";
 export type BillingCurrency = "EUR" | "CZK";
 
@@ -21,10 +23,15 @@ export interface BillingEnv {
   anonKey: string;
 }
 
+/**
+ * Uses the same public cloud settings as sign-in and sync
+ * (NEXT_PUBLIC_SUPABASE_URL + NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY), so a
+ * release that has accounts only needs NEXT_PUBLIC_BILLING_ENABLED=true on top.
+ */
 export function billingEnv(): BillingEnv {
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
-  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? "";
-  return { enabled: process.env.NEXT_PUBLIC_BILLING_ENABLED === "true" && !!supabaseUrl && !!anonKey, supabaseUrl, anonKey };
+  // Static property access is required for Next.js to inline NEXT_PUBLIC_ values.
+  const cfg = parseCloudConfig(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY);
+  return { enabled: process.env.NEXT_PUBLIC_BILLING_ENABLED === "true" && !!cfg, supabaseUrl: cfg?.url ?? "", anonKey: cfg?.key ?? "" };
 }
 
 export class BillingRequestError extends Error {
@@ -101,4 +108,24 @@ export function renewalSentence(s: SpaceBillingStatus["subscription"], locale = 
   if (s.cancel_at_period_end) return date ? `Pro ends on ${date}. You will not be charged again.` : "Pro ends at the end of this period.";
   if (s.status === "active" && date) return `Renews on ${date} for ${price}. Cancel any time before then.`;
   return null;
+}
+
+export interface SpaceRow {
+  id: string;
+  name: string;
+  kind: string;
+  archived: boolean;
+  role: string;
+}
+
+/**
+ * Which shared spaces the purchase form offers: owner/admin, not personal,
+ * not archived, not already Pro. The server checks all of this again at
+ * checkout; this only keeps the list honest. No framework imports: tested.
+ */
+export function upgradableSpaces(rows: SpaceRow[], status: Map<string, SpaceBillingStatus>): { id: string; name: string }[] {
+  return rows
+    .filter((r) => r.kind !== "personal" && !r.archived && (r.role === "owner" || r.role === "admin") && !status.get(r.id)?.pro)
+    .sort((a, b) => a.name.localeCompare(b.name))
+    .map((r) => ({ id: r.id, name: r.name }));
 }

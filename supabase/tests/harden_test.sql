@@ -1,4 +1,4 @@
--- WCW-036 backend hardening regression tests (20261214080000_harden_rls.sql).
+-- WCW-036 backend hardening regression tests (20261214100000_harden_rls.sql).
 -- Same conventions as rls_test.sql: one transaction that always aborts, ends
 -- with "ALL PASSED (n checks)" or "FAILED: <name>". Fictional users only.
 -- Concurrency (seat race, deletion vs. join) is covered in harden.test.ts.

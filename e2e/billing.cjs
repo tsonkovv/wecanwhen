@@ -1,0 +1,96 @@
+// Pro purchase form (WCW-010). Run against a build made with
+// NEXT_PUBLIC_SUPABASE_URL=https://e2e-test.supabase.co, any publishable key and
+// NEXT_PUBLIC_BILLING_ENABLED=true. Supabase and Stripe are intercepted here:
+// no real project, account or payment is used.
+const { chromium, devices } = require('playwright');
+const { quiet } = require('./quiet-guide.cjs');
+const B = process.env.BASE_URL || 'http://localhost:3100';
+const SB = 'https://e2e-test.supabase.co';
+const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓', m); };
+const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
+const json = (route, body, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
+(async () => {
+  const b = await chromium.launch();
+  const ctx = await quiet(b, { ...devices['iPhone 13'] });
+  const p = await ctx.newPage();
+  const errors = [];
+  p.on('pageerror', (e) => errors.push(e.message));
+  const exp = Math.floor(Date.now() / 1000) + 3600;
+  const user = { id: '00000000-0000-4000-8000-000000000001', aud: 'authenticated', role: 'authenticated', email: 'pat@example.com', app_metadata: {}, user_metadata: {}, created_at: new Date().toISOString() };
+  const jwt = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: user.id, role: 'authenticated', exp, email: user.email })}.sig`;
+  const HOME = '10000000-0000-4000-8000-000000000001';
+  const CLUB = '10000000-0000-4000-8000-000000000002';
+  let homePro = false;
+  const checkoutBodies = [];
+
+  await ctx.route(`${SB}/auth/v1/**`, (route) => {
+    const path = new URL(route.request().url()).pathname.replace('/auth/v1', '');
+    if (path === '/otp') return json(route, {});
+    if (path === '/verify') return json(route, { access_token: jwt, token_type: 'bearer', expires_in: 3600, expires_at: exp, refresh_token: 'r1', user });
+    if (path === '/user') return json(route, user);
+    return json(route, {}, 404);
+  });
+  await ctx.route(`${SB}/rest/v1/**`, (route) => {
+    const u = new URL(route.request().url());
+    if (u.pathname.endsWith('/space_members') && u.searchParams.get('select')?.includes('spaces!inner')) {
+      return json(route, [
+        { role: 'owner', spaces: { id: HOME, name: 'Home', kind: 'household', archived_at: null } },
+        { role: 'member', spaces: { id: CLUB, name: 'Book club', kind: 'friends', archived_at: null } },
+      ]);
+    }
+    if (u.pathname.endsWith('/rpc/space_billing_status')) {
+      const id = JSON.parse(route.request().postData()).p_space;
+      const pro = id === HOME && homePro;
+      return json(route, { space_id: id, pro, member_cap: pro ? 25 : 8, seats_used: 2, is_sponsor: pro, subscription: null });
+    }
+    return json(route, route.request().method() === 'GET' ? [] : null);
+  });
+  await ctx.route(`${SB}/functions/v1/billing-checkout`, (route) => {
+    checkoutBodies.push({ body: JSON.parse(route.request().postData()), auth: route.request().headers().authorization });
+    return json(route, { url: 'https://checkout.stripe.com/c/pay/cs_test_e2e' });
+  });
+  let stripeOpened = false;
+  await ctx.route('https://checkout.stripe.com/**', (route) => { stripeOpened = true; return route.fulfill({ status: 200, contentType: 'text/html', body: '<h1>Stripe test checkout</h1>' }); });
+
+  // Not signed in: the form points to sign-in instead of a dead button.
+  await p.goto(B + '/app', { waitUntil: 'networkidle' });
+  await p.fill('input[autocomplete="given-name"]', 'Pat');
+  await p.click('button:has-text("Continue")');
+  await p.click('button:has-text("Skip for now, just me")');
+  await p.waitForSelector('h1:has-text("Pat")');
+  await p.goto(B + '/app/pro', { waitUntil: 'networkidle' });
+  ok(await p.getByRole('link', { name: 'Sign in to upgrade a shared space' }).count() === 1, 'signed out: Pro offers sign-in, not a purchase');
+
+  // Sign in with the email code.
+  await p.goto(B + '/app/you', { waitUntil: 'networkidle' });
+  await p.getByRole('textbox', { name: 'Email', exact: true }).fill('pat@example.com');
+  await p.click('button:has-text("Email me a code")');
+  await p.fill('input[aria-label="Sign-in code"]', '123456');
+  await p.click('button:has-text("Sign in")');
+  await p.waitForSelector('text=Signed in as');
+
+  // Signed in: only the space Pat runs is offered.
+  await p.goto(B + '/app/pro', { waitUntil: 'networkidle' });
+  const buy = p.getByRole('button', { name: /Continue to payment/ });
+  await buy.waitFor({ timeout: 10000 });
+  ok(await buy.isEnabled(), 'signed in: purchase button is enabled');
+  ok(await p.getByText('Space to upgrade').count() === 0, 'one eligible space (member-only space is not offered), no picker');
+  await buy.click();
+  await p.waitForURL('https://checkout.stripe.com/**', { timeout: 10000 });
+  ok(stripeOpened, 'opens Stripe hosted Checkout');
+  ok(checkoutBodies.length === 1 && checkoutBodies[0].body.space_id === HOME && checkoutBodies[0].body.plan === 'annual'
+    && checkoutBodies[0].auth === `Bearer ${jwt}`, 'checkout request carries only space, plan, currency and the user token');
+
+  // Back from Stripe: the page waits for the webhook and then shows Pro on.
+  await p.goto(B + `/app/pro?checkout=success&space=${HOME}`, { waitUntil: 'networkidle' });
+  ok(await p.getByText('Stripe has your payment').count() === 1, 'success return shows the payment banner');
+  homePro = true; // the webhook has now switched Pro on
+  await p.getByText('Pro is on in Home').waitFor({ timeout: 15000 });
+  ok(true, 'Pro status appears once the server confirms it');
+
+  await p.goto(B + '/app/pro?checkout=cancelled', { waitUntil: 'networkidle' });
+  ok(await p.getByText('You have not been charged').count() === 1, 'cancel return says nothing was charged');
+
+  ok(errors.length === 0, 'no JavaScript errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
+  await b.close();
+})().catch((e) => { console.error(e.message); process.exit(1); });

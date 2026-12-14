@@ -10,3 +10,8 @@ verify_jwt = true
 # Stripe cannot send a Supabase JWT; the function verifies the Stripe signature instead.
 [functions.stripe-webhook]
 verify_jwt = false
+
+# Founder HQ API: authenticates with its own founder/agent tokens and GitHub
+# webhook signatures (no Supabase user sessions), see supabase/functions/_shared/hq.ts.
+[functions.hq-api]
+verify_jwt = false
