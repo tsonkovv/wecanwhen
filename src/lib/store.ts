@@ -281,6 +281,8 @@ export const actions = {
   },
 
   addAvailability(a: Omit<AvailabilityEntry, "id">) {
+    // e.g. 02:00–03:00 on spring-forward night: those times don't happen that day (QA-05).
+    if (!(a.end > a.start)) throw new ActionError("Those times don’t exist on this day because the clocks go forward. Pick another time.");
     update((s) => ({ availability: [...s.availability, { ...a, id: uid() }] }));
   },
   deleteAvailability(id: string) {
