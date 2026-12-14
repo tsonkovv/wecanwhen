@@ -10,10 +10,11 @@ import type { AvailabilityStatus } from "./domain/availability";
 import { splitEqually, type Currency, type Share } from "./domain/money";
 import { canCreateSharedSpace, canInvite, memberCap, type SpaceKind } from "./domain/entitlements";
 import { addDays, atLocal, intervalFrom, todayISO } from "./dates";
+import { CURRENT_SCHEMA, migrate } from "./domain/schema";
 
 export const ME = "me";
 
-export interface Member { id: string; name: string }
+export interface Member { id: string; name: string; /** has joined with an account (cloud spaces) */ account?: boolean }
 export interface Space { id: string; name: string; kind: SpaceKind; members: Member[]; createdAt: number; owner: string }
 export interface CalEvent { id: string; spaceId: string; title: string; start: number; end: number; allDay: boolean; note?: string; fromPollId?: string }
 export interface AvailabilityEntry { id: string; spaceId: string; memberId: string; start: number; end: number; status: AvailabilityStatus }
@@ -26,7 +27,8 @@ export interface Expense { id: string; spaceId: string; title: string; paidBy: s
 export interface Settlement { id: string; spaceId: string; from: string; to: string; currency: Currency; amountMinor: number; date: string }
 
 export interface State {
-  v: 1;
+  /** Schema version, see ./domain/schema.ts. May be newer than CURRENT_SCHEMA after a rollback. */
+  v: number;
   profile: { name: string; onboarded: boolean; currency: Currency };
   spaces: Space[];
   events: CalEvent[];
@@ -38,12 +40,17 @@ export interface State {
   expenses: Expense[];
   settlements: Settlement[];
   activeSpaceId: string | null; // null = all spaces
+  /** Set when this device is linked to a cloud account (WCW-009). Never uploaded. */
+  cloud?: CloudLink;
 }
+
+/** userId: the signed-in account. me: this account's member row id in each cloud space. */
+export interface CloudLink { userId: string; me: Record<string, string> }
 
 const KEY = "wcw-data-v1";
 
 export const emptyState = (): State => ({
-  v: 1,
+  v: CURRENT_SCHEMA,
   profile: { name: "", onboarded: false, currency: "EUR" },
   spaces: [],
   events: [],
@@ -60,12 +67,41 @@ export const emptyState = (): State => ({
 let state: State | null = null;
 const listeners = new Set<() => void>();
 
+/**
+ * Reads on-device data, upgrading older schemas. Data is never silently lost:
+ *  - before saving a migrated copy, the original is kept under a backup key;
+ *  - data from a newer release (after a rollback) is used as-is, unknown fields kept;
+ *  - unreadable data is moved aside instead of being overwritten.
+ */
 function load(): State {
+  let raw: string | null = null;
   try {
-    const raw = localStorage.getItem(KEY);
-    if (raw) return { ...emptyState(), ...JSON.parse(raw) } as State;
+    raw = localStorage.getItem(KEY);
   } catch {}
-  return emptyState();
+  if (!raw) return emptyState();
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    parsed = null;
+  }
+  try {
+    const r = migrate(parsed);
+    if (r.status === "invalid") {
+      localStorage.setItem(`${KEY}-unreadable-${Date.now()}`, raw);
+      return emptyState();
+    }
+    const next = { ...emptyState(), ...r.data } as State;
+    if (r.status === "migrated") {
+      const backupKey = `${KEY}-backup-schema${r.from}`;
+      if (localStorage.getItem(backupKey) === null) localStorage.setItem(backupKey, raw);
+      localStorage.setItem(KEY, JSON.stringify(next));
+    }
+    return next;
+  } catch {
+    // A failed migration must not destroy data: keep the stored copy untouched and run read-only on defaults.
+    return { ...emptyState(), ...(parsed as object) } as State;
+  }
 }
 
 function get(): State {
@@ -73,12 +109,36 @@ function get(): State {
   return state;
 }
 
-function set(next: State) {
+type ChangeListener = (prev: State, next: State) => void;
+const changeListeners = new Set<ChangeListener>();
+
+/** Called after every user action (not for remote or bulk replacements). The sync engine listens here. */
+export function onLocalChange(fn: ChangeListener) {
+  changeListeners.add(fn);
+  return () => changeListeners.delete(fn);
+}
+
+function write(next: State) {
   state = next;
   try {
     localStorage.setItem(KEY, JSON.stringify(next));
   } catch {}
   listeners.forEach((l) => l());
+}
+
+function set(next: State) {
+  const prev = get();
+  write(next);
+  changeListeners.forEach((l) => l(prev, next));
+}
+
+/** Replace state without notifying change listeners (cloud pull, sign-out, restore, demo). */
+export function replaceState(next: State) {
+  write(next);
+}
+
+export function getState(): State {
+  return get();
 }
 
 function update(fn: (s: State) => Partial<State>) {
@@ -127,6 +187,8 @@ export function parseQty(raw: string): { title: string; qty?: string } {
 /* ---------------- actions ---------------- */
 
 export class ActionError extends Error {}
+
+export type RestorableKey = "tasks" | "shopping" | "notes" | "events" | "expenses" | "polls";
 
 export const actions = {
   completeOnboarding(name: string, first: { name: string; kind: SpaceKind; people: string[] } | null) {
@@ -226,7 +288,9 @@ export const actions = {
   },
 
   addTask(spaceId: string, title: string, due?: string, assignee?: string) {
-    update((s) => ({ tasks: [...s.tasks, { id: uid(), spaceId, title: title.trim(), due, assignee, done: false, createdAt: Date.now() }] }));
+    const id = uid();
+    update((s) => ({ tasks: [...s.tasks, { id, spaceId, title: title.trim(), due, assignee, done: false, createdAt: Date.now() }] }));
+    return id;
   },
   toggleTask(id: string) {
     update((s) => ({ tasks: s.tasks.map((t) => (t.id === id ? { ...t, done: !t.done } : t)) }));
@@ -244,16 +308,22 @@ export const actions = {
         return { id: uid(), spaceId, title, qty, done: false, createdAt: Date.now() };
       });
     update((s) => ({ shopping: [...s.shopping, ...items] }));
+    return items.map((x) => x.id);
   },
   toggleShopping(id: string) {
     update((s) => ({ shopping: s.shopping.map((t) => (t.id === id ? { ...t, done: !t.done } : t)) }));
+  },
+  deleteShopping(id: string) {
+    update((s) => ({ shopping: s.shopping.filter((t) => t.id !== id) }));
   },
   clearBought(spaceId: string) {
     update((s) => ({ shopping: s.shopping.filter((t) => !(t.spaceId === spaceId && t.done)) }));
   },
 
   addNote(spaceId: string, text: string) {
-    update((s) => ({ notes: [{ id: uid(), spaceId, text: text.trim(), createdAt: Date.now() }, ...s.notes] }));
+    const id = uid();
+    update((s) => ({ notes: [{ id, spaceId, text: text.trim(), createdAt: Date.now() }, ...s.notes] }));
+    return id;
   },
   deleteNote(id: string) {
     update((s) => ({ notes: s.notes.filter((n) => n.id !== id) }));
@@ -305,7 +375,9 @@ export const actions = {
   },
 
   addExpense(e: Omit<Expense, "id">) {
-    update((s) => ({ expenses: [{ ...e, id: uid() }, ...s.expenses] }));
+    const id = uid();
+    update((s) => ({ expenses: [{ ...e, id }, ...s.expenses] }));
+    return id;
   },
   deleteExpense(id: string) {
     update((s) => ({ expenses: s.expenses.filter((x) => x.id !== id) }));
@@ -314,16 +386,37 @@ export const actions = {
     update((s) => ({ settlements: [{ ...x, id: uid() }, ...s.settlements] }));
   },
 
+  /** Undo for a delete: puts the exact item back (same id), unless it is already there. */
+  restore<K extends RestorableKey>(key: K, item: State[K][number]) {
+    update((s) => {
+      const list = s[key] as { id: string }[];
+      return list.some((x) => x.id === (item as { id: string }).id) ? {} : ({ [key]: [...list, item] } as Partial<State>);
+    });
+  },
+
   exportJSON(): string {
-    return JSON.stringify(get(), null, 2);
+    const { cloud: _link, ...data } = get();
+    void _link;
+    return JSON.stringify(data, null, 2);
   },
   importJSON(raw: string) {
-    const parsed = JSON.parse(raw);
-    if (parsed?.v !== 1 || !Array.isArray(parsed.spaces)) throw new ActionError("That file isn’t a WeCanWhen export.");
-    set({ ...emptyState(), ...parsed });
+    if (get().cloud) throw new ActionError("Sign out first to restore a backup: your synced spaces are kept in your account.");
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(raw);
+    } catch {
+      throw new ActionError("That file isn’t a WeCanWhen export.");
+    }
+    const r = migrate(parsed);
+    if (r.status === "newer") throw new ActionError("This backup is from a newer version of WeCanWhen. Update the app, then try again.");
+    if (r.status === "invalid" || !Array.isArray(r.data.spaces)) throw new ActionError("That file isn’t a WeCanWhen export.");
+    const { cloud: _ignored, ...rest } = r.data;
+    void _ignored;
+    replaceState({ ...emptyState(), ...rest } as State);
   },
+  /** Clears this device only. Data already synced to an account stays in the account. */
   resetAll() {
-    set(emptyState());
+    replaceState(emptyState());
   },
 
   /** Clearly labelled demo data: fictional people, current week. */
@@ -353,7 +446,7 @@ export const actions = {
     ];
     const cents = (n: number) => n * 100;
     const split = splitEqually;
-    set({
+    replaceState({
       ...emptyState(),
       profile: { name: me, onboarded: true, currency: "EUR" },
       spaces: [personal, home, crew],

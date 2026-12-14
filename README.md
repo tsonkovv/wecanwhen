@@ -13,10 +13,19 @@ npm ci
 npm run dev                 # http://localhost:3000  (/ = landing, /app = planner)
 npm test                    # unit tests (Vitest)
 npm run lint
-npm run build:release       # static export to out/ + public-release guard
+npm run build:release       # static export to out/ + version stamp + public-release guard
 npm run typecheck           # after a build (uses generated route types)
+npm run verify              # all of the above + migration guard (what CI runs first)
+npx playwright install chromium   # once
+npm run e2e                 # core journey + PWA update/rollback against out/
+npm run serve:out           # serve out/ like Hostinger at http://localhost:3000
+npm run smoke -- https://wecanwhen.app   # post-deploy smoke test
 ```
-End-to-end flow (Chromium/Playwright): serve `out/` with clean URLs (e.g. `npx serve out`), then `BASE_URL=http://localhost:3000 npm run e2e`.
+Cloud accounts (optional, off by default): set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (publishable key only, never a secret key) in `.env.local` or the build environment. Without them the app is local-only. Account e2e: build with `NEXT_PUBLIC_SUPABASE_URL=https://e2e-test.supabase.co` and any key, serve `out/`, then `BASE_URL=… node e2e/account.cjs`.
+
+Database tests: `npm run test:db` (needs PostgreSQL installed locally).
+
+Releases, rollbacks and monitoring: [engineering/RELEASE-WORKFLOW.md](engineering/RELEASE-WORKFLOW.md).
 
 ## Layout
 | Path | Contents |
@@ -26,8 +35,8 @@ End-to-end flow (Chromium/Playwright): serve `out/` with clean URLs (e.g. `npx s
 | `src/lib/domain/` | Availability intersection, money splits, entitlements (tested) |
 | `src/lib/store.ts` | On-device data store (localStorage) |
 | `public/sw.js`, `public/.htaccess` | Service worker; Apache headers and clean URLs |
-| `scripts/check-release.mjs` | Blocks internal files/secrets from the public build |
-| `.github/workflows/` | `ci.yml` (every PR), `release.yml` (founder-approved publish to `release`) |
+| `scripts/` | Release guard, version stamp, versions/notes, migration guard, smoke tests, static server |
+| `.github/workflows/` | `ci.yml` (every PR), `release.yml` and `rollback.yml` (founder-only), `production-monitor.yml` (every 6 h) |
 | `docs/founder-kit/` | Product contract, brand guide, agent briefs, design boards |
 | `docs/architecture/` | ADRs and the Phase 0 audit |
 | `operations/` | Backlog and decision log |

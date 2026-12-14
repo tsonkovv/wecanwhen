@@ -1,18 +1,45 @@
 "use client";
-import Link from "next/link";
 import { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { accentFor } from "@/components/app/SpaceSwitcher";
+import { AlertDialog } from "@astryxdesign/core/AlertDialog";
+import { Avatar } from "@astryxdesign/core/Avatar";
+import { AvatarGroup } from "@astryxdesign/core/AvatarGroup";
+import { Badge } from "@astryxdesign/core/Badge";
+import { Banner } from "@astryxdesign/core/Banner";
+import { Button } from "@astryxdesign/core/Button";
+import { Card } from "@astryxdesign/core/Card";
+import { CheckboxInput } from "@astryxdesign/core/CheckboxInput";
+import { ClickableCard } from "@astryxdesign/core/ClickableCard";
+import { EmptyState } from "@astryxdesign/core/EmptyState";
+import { Heading } from "@astryxdesign/core/Heading";
+import { HStack } from "@astryxdesign/core/HStack";
+import { Icon } from "@astryxdesign/core/Icon";
+import { IconButton } from "@astryxdesign/core/IconButton";
+import { List, ListItem } from "@astryxdesign/core/List";
+import { ProgressBar } from "@astryxdesign/core/ProgressBar";
+import { Selector } from "@astryxdesign/core/Selector";
+import { Skeleton } from "@astryxdesign/core/Skeleton";
+import { Tab, TabList } from "@astryxdesign/core/TabList";
+import { Text } from "@astryxdesign/core/Text";
+import { TextInput } from "@astryxdesign/core/TextInput";
+import { VStack } from "@astryxdesign/core/VStack";
+import { useAdd } from "@/components/app/add/AddSheet";
+import { SpaceBadge } from "@/components/app/SpaceBadge";
+import { glyph } from "@/components/ui/glyph";
+import { SectionHeader, Tile, useShopRows, useTaskRows, useUndoToast } from "@/components/ui/kit";
+import { celebrate } from "@/lib/celebrate";
 import { atLocal, fmtDayShort, fmtTime, todayISO } from "@/lib/dates";
 import { balances, formatMoney, suggestSettlements, type Currency } from "@/lib/domain/money";
 import { memberCap } from "@/lib/domain/entitlements";
 import { ActionError, actions, memberName, spaceById, useAppState, ME, type Space, type State } from "@/lib/store";
+import { createInviteLink, InviteError } from "@/lib/cloud/sync";
+import { cloudEnabled } from "@/lib/cloud/client";
 
-type Tab = "shopping" | "tasks" | "polls" | "money" | "notes" | "people";
+type TabKey = "shopping" | "tasks" | "polls" | "money" | "notes" | "people";
 
 export default function SpacePage() {
   return (
-    <Suspense fallback={<div className="skeleton" />}>
+    <Suspense fallback={<Skeleton height={320} />}>
       <SpaceRouter />
     </Suspense>
   );
@@ -23,292 +50,419 @@ function SpaceRouter() {
   const id = params.get("id");
   const tab = params.get("tab");
   // Pages stay alive between visits: remount when a link targets another space or tab.
-  return <SpaceInner key={`${id}|${tab}`} id={id} requested={tab as Tab | null} />;
+  return <SpaceInner key={`${id}|${tab}`} id={id} requested={tab as TabKey | null} />;
 }
 
-function SpaceInner({ id, requested }: { id: string | null; requested: Tab | null }) {
+const nameOf = (s: State, id: string) => (id === ME ? "You" : memberName(s, id));
+
+function SpaceInner({ id, requested }: { id: string | null; requested: TabKey | null }) {
   const s = useAppState()!;
   const sp = spaceById(s, id);
-  const isShared = sp && sp.kind !== "personal";
-  const tabs: { k: Tab; label: string }[] = [
-    { k: "shopping", label: "Shopping" },
-    { k: "tasks", label: "Tasks" },
-    ...(isShared ? [{ k: "polls" as Tab, label: "Polls" }, { k: "money" as Tab, label: "Expenses" }] : []),
-    { k: "notes", label: "Notes" },
-    ...(isShared ? [{ k: "people" as Tab, label: "People" }] : []),
-  ];
-  const fallback: Tab = sp?.kind === "friends" ? "polls" : "shopping";
-  const [tab, setTab] = useState<Tab>(requested && tabs.some((t) => t.k === requested) ? requested : fallback);
+  const isShared = !!sp && sp.kind !== "personal";
+  const count = (n: number) => (n ? <Badge label={String(n)} /> : undefined);
+  const tabs: { k: TabKey; label: string; end?: React.ReactNode }[] = sp
+    ? [
+        { k: "shopping", label: "Shopping", end: count(s.shopping.filter((x) => x.spaceId === sp.id && !x.done).length) },
+        { k: "tasks", label: "Tasks", end: count(s.tasks.filter((x) => x.spaceId === sp.id && !x.done).length) },
+        ...(isShared ? [{ k: "polls" as TabKey, label: "Polls", end: count(s.polls.filter((p) => p.spaceId === sp.id && !p.confirmedOptionId).length) }, { k: "money" as TabKey, label: "Expenses" }] : []),
+        { k: "notes", label: "Notes" },
+        ...(isShared ? [{ k: "people" as TabKey, label: "People" }] : []),
+      ]
+    : [];
+  const fallback: TabKey = sp?.kind === "friends" ? "polls" : "shopping";
+  const [tab, setTab] = useState<TabKey>(requested && tabs.some((t) => t.k === requested) ? requested : fallback);
 
   if (!sp) {
-    return <p className="empty">This space doesn’t exist on this device. <Link href="/app/spaces">All spaces</Link></p>;
+    return (
+      <Card variant="muted">
+        <EmptyState title="This space isn’t on this device" description="It may have been deleted, or it lives on another phone." actions={<Button label="All spaces" href="/app/spaces" variant="primary" />} />
+      </Card>
+    );
   }
   return (
-    <>
-      <header className="page-head">
-        <Link href="/app/spaces" className="back">‹ Spaces</Link>
-        <div className="row">
-          <h1>{sp.name}</h1>
-          <span className={`dot lg ${accentFor(sp.kind)}`} aria-hidden>{sp.name[0]?.toUpperCase()}</span>
-        </div>
-        <p className="caption">{sp.kind === "personal" ? "Only you" : sp.members.map((m) => (m.id === ME ? "You" : m.name)).join(", ")} · Private space</p>
-      </header>
+    <VStack gap={5}>
+      <VStack gap={3}>
+        <HStack><Button variant="ghost" label="Spaces" href="/app/spaces" icon={<Icon icon="chevronLeft" />} /></HStack>
+        <HStack gap={3} vAlign="center" justify="between">
+          <VStack gap={1}>
+            <Heading level={1} type="display-3">{sp.name}</Heading>
+            <Text color="secondary">{sp.kind === "personal" ? "Only you" : `${sp.members.length} people`} · Private space</Text>
+          </VStack>
+          <SpaceBadge space={sp} large />
+        </HStack>
+        {isShared && (
+          <AvatarGroup size="sm">
+            {sp.members.map((m) => <Avatar key={m.id} name={m.id === ME ? s.profile.name : m.name} />)}
+          </AvatarGroup>
+        )}
+      </VStack>
+
       {isShared && sp.members.length > 1 && (
-        <Link href="/app/find-time" className="card item bg-shared" onClick={() => actions.setActiveSpace(sp.id)}>
-          <span aria-hidden className="dot bg-peri">✓</span>
-          <div className="body"><p>Find time together</p><p className="caption-inherit">See when everyone is free</p></div>
-          <span className="trail" aria-hidden>→</span>
-        </Link>
+        <ClickableCard label="Find time together" href="/app/find-time" variant="green" padding={4} onClick={() => actions.setActiveSpace(sp.id)}>
+          <HStack gap={3} vAlign="center">
+            <Tile hue="purple"><Icon icon={glyph("calendarCheck")} /></Tile>
+            <VStack gap={0.5}>
+              <Text weight="semibold">Find time together</Text>
+              <Text type="supporting" color="secondary">See when everyone is free</Text>
+            </VStack>
+          </HStack>
+        </ClickableCard>
       )}
-      <div className="chips scroll-x" role="tablist" aria-label="Sections">
-        {tabs.map((t) => (
-          <button key={t.k} type="button" role="tab" className="chip" aria-selected={tab === t.k}
-            onClick={() => { setTab(t.k); window.history.replaceState(null, "", `/app/space?id=${sp.id}&tab=${t.k}`); }}>
-            {t.label}
-          </button>
-        ))}
-      </div>
-      <div role="tabpanel">
+
+      <TabList size="lg" value={tab} onChange={(v) => { setTab(v as TabKey); window.history.replaceState(null, "", `/app/space?id=${sp.id}&tab=${v}`); }} overflow="scroll" hasDivider edge="outset">
+        {tabs.map((t) => <Tab key={t.k} value={t.k} label={t.label} endContent={t.end} />)}
+      </TabList>
+
+      <VStack gap={4} role="tabpanel" aria-label={tabs.find((t) => t.k === tab)?.label}>
         {tab === "shopping" && <Shopping s={s} sp={sp} />}
         {tab === "tasks" && <Tasks s={s} sp={sp} />}
         {tab === "polls" && <Polls s={s} sp={sp} />}
         {tab === "money" && <Money s={s} sp={sp} />}
         {tab === "notes" && <Notes s={s} sp={sp} />}
         {tab === "people" && <People sp={sp} />}
-      </div>
-    </>
+      </VStack>
+    </VStack>
   );
 }
 
-function QuickAdd({ placeholder, onAdd, label }: { placeholder: string; onAdd: (v: string) => void; label: string }) {
+/** Type and press Enter (or +): stays focused, so you can add several in a row. */
+function QuickAdd({ label, placeholder, onAdd, description }: { label: string; placeholder: string; onAdd: (v: string) => void; description?: string }) {
   const [v, setV] = useState("");
+  const submit = () => { if (v.trim()) { onAdd(v); setV(""); } };
   return (
-    <form className="quick-add" onSubmit={(e) => { e.preventDefault(); if (v.trim()) { onAdd(v); setV(""); } }}>
-      <input value={v} onChange={(e) => setV(e.target.value)} placeholder={placeholder} aria-label={label} maxLength={100} />
-      <button className="btn small" aria-label={label}>Add</button>
-    </form>
+    <HStack gap={2} vAlign="end">
+      <TextInput label={label} isLabelHidden placeholder={placeholder} value={v} onChange={setV} onEnter={submit} enterKeyHint="done" width="100%" description={description} />
+      <span className="no-shrink"><IconButton size="lg" label={label} variant="primary" icon={<Icon icon={glyph("plus")} />} onClick={submit} /></span>
+    </HStack>
   );
 }
 
 function Shopping({ s, sp }: { s: State; sp: Space }) {
+  const row = useShopRows(s);
+  const undo = useUndoToast();
   const items = s.shopping.filter((x) => x.spaceId === sp.id);
   const open = items.filter((x) => !x.done);
   const bought = items.filter((x) => x.done);
   return (
-    <div className="stack">
-      <QuickAdd placeholder="2 milk, bread…" label="Add shopping items" onAdd={(v) => actions.addShopping(sp.id, v.split(","))} />
-      {open.length === 0 && <p className="empty">Nothing to buy. 🎉</p>}
-      <ul className="list">
-        {open.map((x) => (
-          <li key={x.id} className="card item tight">
-            <button type="button" className="check" aria-label={`Bought ${x.title}`} onClick={() => actions.toggleShopping(x.id)} />
-            <div className="body"><p>{x.title}</p></div>
-            {x.qty && <span className="badge">{x.qty}</span>}
-          </li>
-        ))}
-      </ul>
+    <>
+      <QuickAdd label="Add shopping items" placeholder="2 milk, bread, eggs…" onAdd={(v) => actions.addShopping(sp.id, v.split(","))} />
+      {open.length === 0 ? (
+        <Card variant="muted"><EmptyState isCompact title="Nothing to buy" description="Add items above. Commas add several at once." /></Card>
+      ) : (
+        <Card padding={0}><List hasDividers>{open.map(row)}</List></Card>
+      )}
       {bought.length > 0 && (
         <>
-          <div className="row-between"><h3>In the basket ({bought.length})</h3><button className="btn ghost small" onClick={() => actions.clearBought(sp.id)}>Clear</button></div>
-          <ul className="list">
-            {bought.map((x) => (
-              <li key={x.id} className="card item tight done">
-                <button type="button" className="check on" aria-label={`Put back ${x.title}`} onClick={() => actions.toggleShopping(x.id)}>✓</button>
-                <div className="body"><p>{x.title}</p></div>
-              </li>
-            ))}
-          </ul>
+          <SectionHeader
+            title={`In the basket · ${bought.length}`}
+            action={<Button variant="ghost" label="Clear" onClick={() => { actions.clearBought(sp.id); undo(`Cleared ${bought.length} bought item${bought.length === 1 ? "" : "s"}`, () => bought.forEach((x) => actions.restore("shopping", x))); }} />}
+          />
+          <Card padding={0} variant="muted"><List hasDividers>{bought.map(row)}</List></Card>
         </>
       )}
-    </div>
+    </>
   );
 }
 
 function Tasks({ s, sp }: { s: State; sp: Space }) {
-  const today = todayISO();
-  const tasks = s.tasks.filter((t) => t.spaceId === sp.id).sort((a, b) => Number(a.done) - Number(b.done) || (a.due ?? "9").localeCompare(b.due ?? "9"));
+  const row = useTaskRows(s, false);
+  const all = s.tasks.filter((t) => t.spaceId === sp.id).sort((a, b) => (a.due ?? "9").localeCompare(b.due ?? "9"));
+  const open = all.filter((t) => !t.done);
+  const done = all.filter((t) => t.done);
   return (
-    <div className="stack">
-      <QuickAdd placeholder="New task" label="Add task" onAdd={(v) => actions.addTask(sp.id, v)} />
-      {tasks.length === 0 && <p className="empty">No tasks yet.</p>}
-      <ul className="list">
-        {tasks.map((t) => (
-          <li key={t.id} className={`card item tight ${t.done ? "done" : ""}`}>
-            <button type="button" className={`check ${t.done ? "on" : ""}`} aria-label={t.done ? `Reopen ${t.title}` : `Complete ${t.title}`} onClick={() => actions.toggleTask(t.id)}>{t.done ? "✓" : ""}</button>
-            <div className="body">
-              <p>{t.title}</p>
-              {(t.due || t.assignee) && (
-                <p className="caption">
-                  {t.due ? (t.due < today && !t.done ? "Overdue" : t.due === today ? "Today" : fmtDayShort(atLocal(t.due, "12:00"))) : ""}
-                  {t.due && t.assignee ? " · " : ""}{t.assignee ? memberName(s, t.assignee) : ""}
-                </p>
-              )}
-            </div>
-            <button type="button" className="icon-btn" aria-label={`Delete ${t.title}`} onClick={() => actions.deleteTask(t.id)}>✕</button>
-          </li>
-        ))}
-      </ul>
-    </div>
+    <>
+      <QuickAdd label="Add task" placeholder="New task" onAdd={(v) => actions.addTask(sp.id, v)} />
+      {open.length === 0 ? (
+        <Card variant="muted"><EmptyState isCompact title="All clear" description="Swipe a task right to finish it, left to delete it." /></Card>
+      ) : (
+        <Card padding={0}><List hasDividers>{open.map(row)}</List></Card>
+      )}
+      {done.length > 0 && (
+        <>
+          <SectionHeader title={`Done · ${done.length}`} />
+          <Card padding={0} variant="muted"><List hasDividers>{done.map(row)}</List></Card>
+        </>
+      )}
+    </>
   );
 }
 
 function Polls({ s, sp }: { s: State; sp: Space }) {
+  const add = useAdd();
+  const undo = useUndoToast();
   const polls = s.polls.filter((p) => p.spaceId === sp.id);
   const [voter, setVoter] = useState(ME);
   return (
-    <div className="stack">
-      <div className="row-between">
-        <label className="row-gap">
-          <span className="caption">Voting as</span>
-          <select value={voter} onChange={(e) => setVoter(e.target.value)} className="inline-select">
-            {sp.members.map((m) => <option key={m.id} value={m.id}>{m.id === ME ? "Me" : m.name}</option>)}
-          </select>
-        </label>
-        <Link href="/app/add?type=poll" className="btn small">+ Poll</Link>
-      </div>
-      {polls.length === 0 && <p className="empty">No polls yet. Pick times in Find time, or ask any question.</p>}
+    <>
+      <HStack gap={2} justify="between" vAlign="end">
+        {sp.members.length > 1 ? (
+          <Selector label="Voting as" value={voter} onChange={(v) => v && setVoter(v)} options={sp.members.map((m) => ({ value: m.id, label: nameOf(s, m.id) }))} presentation="adaptive" variant="secondary" />
+        ) : <span />}
+        <span className="no-shrink"><Button variant="primary" label="New poll" icon={<Icon icon={glyph("plus")} />} onClick={() => add("poll", { spaceId: sp.id })} /></span>
+      </HStack>
+      {polls.length === 0 && (
+        <Card variant="muted"><EmptyState isCompact title="No polls yet" description="Ask anything, or pick dates from Find time: date polls turn into plans." /></Card>
+      )}
       {polls.map((p) => {
         const total = p.options.reduce((n, o) => n + o.votes.length, 0);
         const max = Math.max(...p.options.map((o) => o.votes.length));
+        const decided = !!p.confirmedOptionId;
         return (
-          <section key={p.id} className="card stack">
-            <div className="row-between">
-              <h3>{p.question}</h3>
-              <button type="button" className="icon-btn" aria-label="Delete poll" onClick={() => confirm("Delete this poll?") && actions.deletePoll(p.id)}>✕</button>
-            </div>
-            <p className="caption">
-              {p.confirmedOptionId ? "Decided" : `${total} vote${total === 1 ? "" : "s"}${p.deadline ? ` · closes ${fmtDayShort(atLocal(p.deadline, "12:00"))}` : ""}`}
-            </p>
-            {p.options.map((o) => {
-              const mine = o.votes.includes(voter);
-              const win = p.confirmedOptionId === o.id;
-              return (
-                <div key={o.id} className={`poll-opt ${win ? "bg-shared" : ""}`}>
-                  <button type="button" className="poll-vote" aria-pressed={mine} disabled={!!p.confirmedOptionId} onClick={() => actions.toggleVote(p.id, o.id, voter)}>
-                    <span className="row-between">
-                      <strong>{win ? "✓ " : ""}{o.label}</strong>
-                      <span className="caption-inherit">{o.votes.length}{mine ? " · your vote" : ""}</span>
-                    </span>
-                    <span className="bar"><i style={{ width: `${total ? (o.votes.length / total) * 100 : 0}%` }} /></span>
-                    {o.votes.length > 0 && <span className="caption-inherit voters">{o.votes.map((v) => (v === ME ? "you" : memberName(s, v))).join(", ")}</span>}
-                  </button>
-                  {!p.confirmedOptionId && o.votes.length === max && max > 0 && (
-                    <button type="button" className="btn small" onClick={() => actions.confirmPoll(p.id, o.id)}>
-                      {o.start ? "Confirm & add to calendar" : "Confirm"}
-                    </button>
-                  )}
-                </div>
-              );
-            })}
-            {p.eventId && <Link href="/app/calendar" className="caption">Added to the calendar →</Link>}
-          </section>
+          <Card key={p.id} padding={4}>
+            <VStack gap={3}>
+              <HStack justify="between" vAlign="start" gap={2}>
+                <VStack gap={0.5}>
+                  <Heading level={3}>{p.question}</Heading>
+                  <Text type="supporting" color="secondary" hasTabularNumbers>
+                    {decided ? "Decided" : `${total} vote${total === 1 ? "" : "s"}${p.deadline ? ` · closes ${fmtDayShort(atLocal(p.deadline, "12:00"))}` : ""}`}
+                  </Text>
+                </VStack>
+                <IconButton label="Delete poll" variant="ghost" size="lg" icon={<Icon icon={glyph("trash")} />} onClick={() => { actions.deletePoll(p.id); undo("Poll deleted", () => actions.restore("polls", p)); }} />
+              </HStack>
+              {p.options.map((o) => {
+                const mine = o.votes.includes(voter);
+                const win = p.confirmedOptionId === o.id;
+                const leading = !decided && max > 0 && o.votes.length === max;
+                return (
+                  <VStack key={o.id} gap={2}>
+                    <Card variant={win ? "green" : mine ? "purple" : "muted"} padding={3}>
+                      <VStack gap={2}>
+                        <HStack justify="between" vAlign="center" gap={2}>
+                          <CheckboxInput
+                            label={o.label}
+                            description={o.votes.length > 0 ? o.votes.map((v) => (v === ME ? "you" : memberName(s, v))).join(", ") : undefined}
+                            labelIcon={win ? <Icon icon={glyph("checkCircle")} color="success" /> : undefined}
+                            value={mine}
+                            isDisabled={decided}
+                            onChange={(on) => { if (on !== o.votes.includes(voter)) actions.toggleVote(p.id, o.id, voter); }}
+                          />
+                          <Text weight="semibold" hasTabularNumbers>{o.votes.length}</Text>
+                        </HStack>
+                        <ProgressBar label={`${o.label} votes`} isLabelHidden value={total ? (o.votes.length / total) * 100 : 0} variant={win ? "success" : "accent"} />
+                      </VStack>
+                    </Card>
+                    {leading && (
+                      <Button
+                        variant="primary"
+                        size="md"
+                        label={o.start ? "Confirm and add to calendar" : "Confirm"}
+                        onClick={(e) => { const at = e.currentTarget.getBoundingClientRect(); actions.confirmPoll(p.id, o.id); celebrate(at); }}
+                      />
+                    )}
+                  </VStack>
+                );
+              })}
+              {p.eventId && <Button variant="ghost" label="See it in the calendar" href="/app/calendar" />}
+            </VStack>
+          </Card>
         );
       })}
-    </div>
+    </>
   );
 }
 
 function Money({ s, sp }: { s: State; sp: Space }) {
+  const add = useAdd();
+  const undo = useUndoToast();
   const expenses = s.expenses.filter((e) => e.spaceId === sp.id);
   const settlements = s.settlements.filter((e) => e.spaceId === sp.id);
   const currencies = [...new Set([...expenses.map((e) => e.currency), ...settlements.map((x) => x.currency)])] as Currency[];
   const loc = typeof navigator !== "undefined" ? navigator.language : "en";
   const fmt = (n: number, c: Currency) => formatMoney({ amountMinor: n, currency: c }, loc);
   return (
-    <div className="stack">
-      <Link href="/app/add?type=expense" className="btn block">+ Add expense</Link>
-      {expenses.length === 0 && <p className="empty">No shared costs yet. WeCanWhen keeps track of who owes whom. It never moves money.</p>}
+    <>
+      <Button variant="primary" size="lg" width="100%" label="Split a cost" icon={<Icon icon={glyph("plus")} />} onClick={() => add("expense", { spaceId: sp.id })} />
+      {expenses.length === 0 && (
+        <Card variant="muted"><EmptyState isCompact title="No shared costs yet" description="WeCanWhen keeps track of who owes whom. It never moves money." /></Card>
+      )}
       {currencies.map((c) => {
         const bal = balances(c, expenses, settlements);
         const sugg = suggestSettlements(c, bal);
+        const settled = [...bal].every(([, v]) => v === 0);
         return (
-          <section key={c} className="stack">
-            <h3>Balances · {c}</h3>
-            <ul className="card stack plain">
-              {[...bal].filter(([, v]) => v !== 0).sort((a, b) => b[1] - a[1]).map(([id, v]) => (
-                <li key={id} className="row-between">
-                  <span>{id === ME ? "You" : memberName(s, id)}</span>
-                  <strong className={v > 0 ? "pos" : "neg"}>{v > 0 ? `gets back ${fmt(v, c)}` : `owes ${fmt(-v, c)}`}</strong>
-                </li>
-              ))}
-              {[...bal].every(([, v]) => v === 0) && <li>All settled up ✓</li>}
-            </ul>
-            {sugg.map((x, i) => (
-              <div key={i} className="card item tight">
-                <div className="body"><p>{memberName(s, x.from)} → {memberName(s, x.to)}</p><p className="caption">{fmt(x.amountMinor, c)}</p></div>
-                <button className="btn small secondary" onClick={() => actions.addSettlement({ ...x, spaceId: sp.id, date: todayISO() })}>Mark paid</button>
-              </div>
-            ))}
-          </section>
+          <VStack key={c} gap={3}>
+            <SectionHeader title={`Balances · ${c}`} />
+            {settled ? (
+              <Banner status="success" title="All settled up" />
+            ) : (
+              <Card padding={0}>
+                <List hasDividers>
+                  {[...bal].filter(([, v]) => v !== 0).sort((a, b) => b[1] - a[1]).map(([id, v]) => (
+                    <ListItem
+                      key={id}
+                      startContent={<Avatar name={id === ME ? s.profile.name : memberName(s, id)} size="md" tooltip={false} />}
+                      label={nameOf(s, id)}
+                      endContent={<Text weight="semibold" hasTabularNumbers className={v > 0 ? "money-pos" : "money-neg"}>{v > 0 ? `gets back ${fmt(v, c)}` : `owes ${fmt(-v, c)}`}</Text>}
+                    />
+                  ))}
+                </List>
+              </Card>
+            )}
+            {sugg.length > 0 && (
+              <>
+              <Text type="label" color="secondary">To settle up</Text>
+              <Card padding={0}>
+                <List hasDividers>
+                  {sugg.map((x, i) => (
+                    <ListItem
+                      key={i}
+                      label={<HStack gap={1} vAlign="center"><Text weight="semibold">{nameOf(s, x.from)}</Text><Icon icon={glyph("arrowRight")} size="sm" color="secondary" /><Text weight="semibold">{nameOf(s, x.to)}</Text></HStack>}
+                      description={<Text type="supporting" color="secondary" hasTabularNumbers>{fmt(x.amountMinor, c)}</Text>}
+                      endContent={<Button variant="secondary" size="md" label="Mark paid" onClick={() => actions.addSettlement({ ...x, spaceId: sp.id, date: todayISO() })} />}
+                    />
+                  ))}
+                </List>
+              </Card>
+              </>
+            )}
+          </VStack>
         );
       })}
-      {expenses.length > 0 && <h3>Expenses</h3>}
-      <ul className="list">
-        {expenses.map((e) => (
-          <li key={e.id} className="card item tight">
-            <div className="body">
-              <p>{e.title}</p>
-              <p className="caption">{memberName(s, e.paidBy)} paid · split {e.shares.length} ways · {fmtDayShort(atLocal(e.date, "12:00"))}</p>
-            </div>
-            <strong>{fmt(e.totalMinor, e.currency)}</strong>
-            <button type="button" className="icon-btn" aria-label={`Delete ${e.title}`} onClick={() => confirm(`Delete “${e.title}”?`) && actions.deleteExpense(e.id)}>✕</button>
-          </li>
-        ))}
-      </ul>
-      {settlements.length > 0 && (
-        <p className="caption">{settlements.length} settlement{settlements.length === 1 ? "" : "s"} recorded.</p>
+      {expenses.length > 0 && (
+        <VStack gap={3}>
+          <SectionHeader title="Expenses" />
+          <Card padding={0}>
+            <List hasDividers>
+              {expenses.map((e) => (
+                <ListItem
+                  key={e.id}
+                  label={<Text weight="semibold">{e.title}</Text>}
+                  description={`${nameOf(s, e.paidBy)} paid · split ${e.shares.length} ways · ${fmtDayShort(atLocal(e.date, "12:00"))}`}
+                  endContent={
+                    <HStack gap={1} vAlign="center">
+                      <Text weight="semibold" hasTabularNumbers>{fmt(e.totalMinor, e.currency)}</Text>
+                      <IconButton label={`Delete ${e.title}`} variant="ghost" size="lg" icon={<Icon icon={glyph("trash")} />} onClick={() => { actions.deleteExpense(e.id); undo(`Deleted “${e.title}”`, () => actions.restore("expenses", e)); }} />
+                    </HStack>
+                  }
+                />
+              ))}
+            </List>
+          </Card>
+          {settlements.length > 0 && <Text type="supporting" color="secondary">{settlements.length} payment{settlements.length === 1 ? "" : "s"} recorded.</Text>}
+        </VStack>
       )}
-    </div>
+    </>
   );
 }
 
 function Notes({ s, sp }: { s: State; sp: Space }) {
+  const undo = useUndoToast();
   const notes = s.notes.filter((n) => n.spaceId === sp.id);
   return (
-    <div className="stack">
-      <QuickAdd placeholder="Write a note" label="Add note" onAdd={(v) => actions.addNote(sp.id, v)} />
-      {notes.length === 0 && <p className="empty">No notes yet.</p>}
+    <>
+      <QuickAdd label="Add note" placeholder="Write a note" onAdd={(v) => actions.addNote(sp.id, v)} />
+      {notes.length === 0 && <Card variant="muted"><EmptyState isCompact title="No notes yet" description="Door codes, Wi-Fi, gift ideas: keep them here." /></Card>}
       {notes.map((n) => (
-        <div key={n.id} className="card note">
-          <p>{n.text}</p>
-          <div className="row-between">
-            <span className="caption">{fmtDayShort(n.createdAt)} · {fmtTime(n.createdAt)}</span>
-            <button type="button" className="icon-btn" aria-label="Delete note" onClick={() => actions.deleteNote(n.id)}>✕</button>
-          </div>
-        </div>
+        <Card key={n.id} padding={4} variant="yellow">
+          <VStack gap={2}>
+            <Text textWrap="pretty" className="pre-wrap">{n.text}</Text>
+            <HStack justify="between" vAlign="center">
+              <Text type="supporting" color="secondary">{fmtDayShort(n.createdAt)} · {fmtTime(n.createdAt)}</Text>
+              <IconButton label="Delete note" variant="ghost" size="lg" icon={<Icon icon={glyph("trash")} />} onClick={() => { actions.deleteNote(n.id); undo("Note deleted", () => actions.restore("notes", n)); }} />
+            </HStack>
+          </VStack>
+        </Card>
       ))}
-    </div>
+    </>
   );
 }
 
 function People({ sp }: { sp: Space }) {
   const router = useRouter();
+  const s = useAppState()!;
+  const linked = !!s.cloud;
   const [err, setErr] = useState("");
+  const [link, setLink] = useState("");
   const [name, setName] = useState(sp.name);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [removing, setRemoving] = useState<{ id: string; name: string } | null>(null);
+  const leaving = linked && sp.owner !== ME;
+  const invite = async (memberId?: string, who?: string) => {
+    setErr("");
+    setLink("");
+    try {
+      const url = await createInviteLink(sp.id, memberId);
+      setLink(url);
+      await share(url, who);
+    } catch (x) {
+      setErr(x instanceof InviteError ? x.message : "Couldn’t create an invite link. Check your connection.");
+    }
+  };
   return (
-    <div className="stack">
-      <ul className="list">
-        {sp.members.map((m) => (
-          <li key={m.id} className="card item tight">
-            <span className="dot bg-peri" aria-hidden>{m.name[0]?.toUpperCase()}</span>
-            <div className="body"><p>{m.id === ME ? `${m.name} (you)` : m.name}</p><p className="caption">{m.id === sp.owner ? "Owner" : "Member"}</p></div>
-            {m.id !== ME && (
-              <button type="button" className="icon-btn" aria-label={`Remove ${m.name}`} onClick={() => confirm(`Remove ${m.name}? Their shared availability in this space is removed too.`) && actions.removeMember(sp.id, m.id)}>✕</button>
-            )}
-          </li>
-        ))}
-      </ul>
-      <QuickAdd placeholder="Add a person by name" label="Add person" onAdd={(v) => { try { actions.addMember(sp.id, v); setErr(""); } catch (x) { setErr(x instanceof ActionError ? x.message : "Couldn’t add."); } }} />
-      {err && <p className="error" role="alert">{err}</p>}
-      <p className="caption">{sp.members.length}/{memberCap(false)} people on Free. Invite links that let people join from their own phones come with accounts.</p>
-      <h3>Settings</h3>
-      <form className="quick-add" onSubmit={(e) => { e.preventDefault(); if (name.trim()) actions.renameSpace(sp.id, name.trim()); }}>
-        <input value={name} onChange={(e) => setName(e.target.value)} aria-label="Space name" maxLength={40} />
-        <button className="btn small secondary">Rename</button>
-      </form>
-      <button className="btn danger" onClick={() => {
-        if (confirm(`Delete “${sp.name}” and everything in it from this device? This can’t be undone.`)) { actions.deleteSpace(sp.id); router.push("/app/spaces"); }
-      }}>Delete space</button>
-    </div>
+    <>
+      <Card padding={0}>
+        <List hasDividers>
+          {sp.members.map((m) => (
+            <ListItem
+              key={m.id}
+              startContent={<Avatar name={m.id === ME ? s.profile.name : m.name} tooltip={false} />}
+              label={<Text weight="semibold">{m.id === ME ? `${s.profile.name} (you)` : m.name}</Text>}
+              description={m.id === sp.owner ? "Owner" : m.account ? "Member" : linked ? "Not joined yet" : "Member"}
+              endContent={
+                <HStack gap={1}>
+                  {linked && m.id !== ME && !m.account && sp.owner === ME && <Button variant="secondary" label="Invite" onClick={() => invite(m.id, m.name)} />}
+                  {m.id !== ME && <IconButton size="lg" variant="ghost" label={`Remove ${m.name}`} icon={<Icon icon={glyph("x")} />} onClick={() => setRemoving({ id: m.id, name: m.name })} />}
+                </HStack>
+              }
+            />
+          ))}
+        </List>
+      </Card>
+      <QuickAdd
+        label="Add a person"
+        placeholder="Add a person by name"
+        description={`${sp.members.length} of ${memberCap(false)} people on Free`}
+        onAdd={(v) => { try { actions.addMember(sp.id, v); setErr(""); } catch (x) { setErr(x instanceof ActionError ? x.message : "Couldn’t add."); } }}
+      />
+      {err && <Banner status="error" title={err} />}
+      {linked ? (
+        sp.owner === ME && <Button variant="secondary" label="Invite someone new" onClick={() => invite()} />
+      ) : cloudEnabled ? (
+        <Text type="supporting" color="secondary">Sign in on the You tab to send invite links, so people can join from their own phones.</Text>
+      ) : null}
+      {link && (
+        <Card variant="green" padding={4}>
+          <VStack gap={2} role="status">
+            <Text type="supporting">One-time link, valid for 7 days. Send it privately.</Text>
+            <TextInput label="Invite link" isLabelHidden value={link} isReadOnly />
+            <HStack><Button variant="primary" size="md" label="Share link" onClick={() => share(link)} /></HStack>
+          </VStack>
+        </Card>
+      )}
+
+      <SectionHeader title="Settings" />
+      <HStack gap={2} vAlign="end">
+        <TextInput label="Space name" value={name} onChange={setName} width="100%" onEnter={() => name.trim() && actions.renameSpace(sp.id, name.trim())} />
+        <span className="no-shrink"><Button variant="secondary" label="Rename" isDisabled={!name.trim() || name.trim() === sp.name} onClick={() => actions.renameSpace(sp.id, name.trim())} /></span>
+      </HStack>
+      <HStack><Button variant="destructive" label={leaving ? "Leave space" : "Delete space"} onClick={() => setConfirmDelete(true)} /></HStack>
+
+      <AlertDialog
+        isOpen={confirmDelete}
+        onOpenChange={setConfirmDelete}
+        title={leaving ? `Leave “${sp.name}”?` : `Delete “${sp.name}”?`}
+        description={leaving ? "You’ll need a new invite to come back." : linked ? "Everything in it is deleted for everyone in it. This can’t be undone." : "Everything in it is deleted from this device. This can’t be undone."}
+        actionLabel={leaving ? "Leave" : "Delete space"}
+        onAction={() => { actions.deleteSpace(sp.id); router.push("/app/spaces"); }}
+      />
+      <AlertDialog
+        isOpen={!!removing}
+        onOpenChange={(o) => !o && setRemoving(null)}
+        title={`Remove ${removing?.name ?? ""}?`}
+        description="Their free and busy times in this space are removed too."
+        actionLabel="Remove"
+        onAction={() => { if (removing) actions.removeMember(sp.id, removing.id); setRemoving(null); }}
+      />
+    </>
   );
+}
+
+async function share(url: string, who?: string) {
+  const text = who ? `${who}, join our shared space on WeCanWhen` : "Join our shared space on WeCanWhen";
+  try {
+    if (navigator.share) return await navigator.share({ title: "WeCanWhen invite", text, url });
+    await navigator.clipboard.writeText(url);
+  } catch {
+    /* cancelled or not allowed: the link stays visible to copy */
+  }
 }

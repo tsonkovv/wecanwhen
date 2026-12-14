@@ -1,12 +1,13 @@
 import type { Metadata, Viewport } from "next";
-import { Inter, Plus_Jakarta_Sans } from "next/font/google";
+import { Figtree, Inter } from "next/font/google";
+import { ErrorCapture } from "@/components/ErrorCapture";
 import { ServiceWorker } from "@/components/ServiceWorker";
 import { BRAND } from "@/lib/brand";
 import "./globals.css";
 
 // Both fonts are SIL Open Font License; self-hosted at build by next/font.
-// Plus Jakarta Sans stands in for Satoshi (board heading font) until Satoshi files are supplied.
-const jakarta = Plus_Jakarta_Sans({ variable: "--font-jakarta", subsets: ["latin", "latin-ext"], weight: ["600", "700", "800"] });
+// Figtree stands in for Satoshi (board heading font): same geometric feel, clean punctuation.
+const display = Figtree({ variable: "--font-display-face", subsets: ["latin", "latin-ext"], weight: ["600", "700", "800"] });
 const inter = Inter({ variable: "--font-inter", subsets: ["latin", "latin-ext"] });
 
 // Must match ThemeControl's storage key. Applies a saved theme before first paint.
@@ -38,13 +39,14 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`${jakarta.variable} ${inter.variable}`} suppressHydrationWarning>
+    <html lang="en" className={`${display.variable} ${inter.variable}`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeBoot }} />
       </head>
       <body>
         {children}
         <ServiceWorker />
+        <ErrorCapture />
       </body>
     </html>
   );

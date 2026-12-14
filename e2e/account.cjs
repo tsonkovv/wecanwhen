@@ -1,0 +1,70 @@
+// Early-access account sign-in (email code). Run against a build made with
+// NEXT_PUBLIC_SUPABASE_URL=https://e2e-test.supabase.co and any publishable key;
+// Supabase Auth is intercepted here, so no real email or project is used.
+const { chromium, devices } = require('playwright');
+const B = process.env.BASE_URL || 'http://localhost:3100';
+const AUTH = 'https://e2e-test.supabase.co/auth/v1';
+const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓', m); };
+const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
+(async () => {
+  const b = await chromium.launch();
+  const ctx = await b.newContext({ ...devices['iPhone 13'] });
+  const p = await ctx.newPage();
+  const errors = [];
+  p.on('pageerror', (e) => errors.push(e.message));
+  const calls = [];
+  const exp = Math.floor(Date.now() / 1000) + 3600;
+  const user = { id: '00000000-0000-4000-8000-000000000001', aud: 'authenticated', role: 'authenticated', email: 'pat@example.com', app_metadata: {}, user_metadata: {}, created_at: new Date().toISOString() };
+  const jwt = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: user.id, role: 'authenticated', exp, email: user.email })}.sig`;
+  await ctx.route(`${AUTH}/**`, async (route) => {
+    const r = route.request();
+    const path = new URL(r.url()).pathname.replace('/auth/v1', '');
+    calls.push(`${r.method()} ${path} ${r.postData() || ''}`);
+    if (path === '/otp') return route.fulfill({ status: 200, contentType: 'application/json', body: '{}' });
+    if (path === '/verify') {
+      const body = JSON.parse(r.postData());
+      if (body.token !== '123456') return route.fulfill({ status: 403, contentType: 'application/json', body: JSON.stringify({ code: 403, error_code: 'otp_expired', msg: 'Token has expired or is invalid' }) });
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ access_token: jwt, token_type: 'bearer', expires_in: 3600, expires_at: exp, refresh_token: 'r1', user }) });
+    }
+    if (path === '/logout') return route.fulfill({ status: 204, body: '' });
+    if (path === '/user') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(user) });
+    return route.fulfill({ status: 404, body: '{}' });
+  });
+
+  await p.goto(B + '/app', { waitUntil: 'networkidle' });
+  await p.fill('input[autocomplete="given-name"]', 'Pat');
+  await p.click('button:has-text("Continue")');
+  await p.click('button:has-text("Skip for now, just me")');
+  await p.waitForSelector('h1:has-text("Pat")');
+  await p.goto(B + '/app/you', { waitUntil: 'networkidle' });
+  if (!(await p.locator('#account-h').count())) { // onboarding not finished by the shortcut above
+    throw new Error('FAIL: account section not shown on /app/you (onboarding state?)');
+  }
+  ok(true, 'account section is shown when cloud is configured');
+  await p.fill('input[aria-label="Email"]', 'not-an-email');
+  await p.click('button:has-text("Email me a code")');
+  ok(calls.length === 0, 'invalid email is rejected before any network call');
+  await p.fill('input[aria-label="Email"]', '  Pat@Example.com ');
+  await p.click('button:has-text("Email me a code")');
+  await p.waitForSelector('text=We sent a sign-in code');
+  ok(calls.some((c) => c.startsWith('POST /otp') && c.includes('"email":"pat@example.com"')), 'code requested for the normalised email');
+  await p.fill('input[aria-label="Sign-in code"]', '000000');
+  await p.click('button:has-text("Sign in")');
+  const alert = p.locator('[role=alert]').filter({ hasText: /wrong or has expired/ });
+  await alert.waitFor({ timeout: 10000 }).catch(() => {});
+  ok(await alert.count() === 1, 'wrong code shows a friendly error');
+  await p.fill('input[aria-label="Sign-in code"]', '123 456');
+  await p.click('button:has-text("Sign in")');
+  await p.waitForSelector('text=Signed in as');
+  ok(await p.isVisible('text=pat@example.com'), 'correct code signs in');
+  const local = await p.evaluate(() => JSON.parse(localStorage.getItem('wcw-data-v1')).profile.name);
+  ok(local === 'Pat', 'on-device data untouched by sign-in');
+  await p.reload({ waitUntil: 'networkidle' });
+  await p.waitForSelector('text=Signed in as');
+  ok(true, 'session survives a reload');
+  await p.click('button:has-text("Sign out on this device")');
+  await p.waitForSelector('button:has-text("Email me a code")');
+  ok(await p.evaluate(() => localStorage.getItem('wcw-auth') === null && !!localStorage.getItem('wcw-data-v1')), 'sign-out clears the session and keeps device data');
+  ok(errors.length === 0, 'no page errors: ' + JSON.stringify(errors));
+  await b.close();
+})().catch((e) => { console.error(e); process.exit(1); });

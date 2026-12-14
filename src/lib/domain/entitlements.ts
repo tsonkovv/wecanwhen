@@ -24,19 +24,24 @@ export type SubscriptionStatus =
   | "paused";
 
 export interface SpaceEntitlementInput {
-  /** Reconciled status for this space's sponsor subscription. */
+  /** Reconciled status for this space's sponsor subscription (Stripe is the source). */
   status: SubscriptionStatus;
-  /** End of the paid/trial period (epoch ms). */
-  currentPeriodEnd?: number;
+  /** When the failed renewal was first seen (epoch ms); grace runs from here. */
+  pastDueSince?: number;
   /** Founder legacy grant, original private household only (D005). */
   legacyGrant?: boolean;
-  /** Refunded or revoked by provider — overrides everything except legacy. */
+  /** Fully refunded: overrides everything except legacy. */
   revoked?: boolean;
 }
 
-/** Grace window for past_due before premium writes stop (proposal; needs CEO/founder sign-off). */
+/** Grace after a failed renewal (WCW-D13 proposal) while Stripe retries the card. */
 export const PAST_DUE_GRACE_MS = 7 * 24 * 60 * 60 * 1000;
 
+/**
+ * Mirrors private.subscription_entitles() in supabase/migrations/*_billing.sql,
+ * which is what the server enforces. Cancel-at-period-end stays "active" at
+ * Stripe until the period ends, so "canceled" always means ended.
+ */
 export function isProActive(e: SpaceEntitlementInput, now: number): boolean {
   if (e.legacyGrant) return true;
   if (e.revoked) return false;
@@ -45,10 +50,7 @@ export function isProActive(e: SpaceEntitlementInput, now: number): boolean {
     case "active":
       return true;
     case "past_due":
-      return e.currentPeriodEnd !== undefined && now < e.currentPeriodEnd + PAST_DUE_GRACE_MS;
-    case "canceled":
-      // cancel-at-period-end keeps access until the period ends
-      return e.currentPeriodEnd !== undefined && now < e.currentPeriodEnd;
+      return now < (e.pastDueSince ?? now) + PAST_DUE_GRACE_MS;
     default:
       return false;
   }

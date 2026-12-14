@@ -10,18 +10,33 @@
 5. `docs/architecture/`: ADR-001…ADR-005.
 6. `product/ACCEPTANCE.md`: release gates.
 
+## Company-wide execution rule (founder directive 2026-12-13)
+We are a launch-focused startup. Execution over discussion, working software over documentation, customer value over feature count, measured results over speculative planning.
+- Every task must help launch, acquire customers, earn revenue, retain users or reduce operational risk. Otherwise don't do it.
+- Reuse what works. Make reversible decisions quickly. No unnecessary features, redesigns or infrastructure changes.
+- Never trade security, privacy, data integrity or payment accuracy for speed.
+- When blocked, pick up another independent task instead of waiting.
+- Keep this repository current and respect founder approvals (below).
+- Ship. Measure. Learn. Improve.
+
+## Coordination between sessions
+Several agent sessions work in parallel. Before starting:
+- list open PRs and issues, and don't start an item another open PR or issue already covers;
+- before editing a shared doc (`RELEASE-STATUS.md`, `BACKLOG.md`, `DECISIONS.md`) that an open PR also changes, rebase onto that PR or wait;
+- take decision IDs only after checking `origin/main` and every open PR branch.
+
 ## Founder authority (never bypass)
 The founder approves production deploys, billing activation, spending/purchases, destructive or data migrations, public messaging, and any change to pricing, plan caps, privacy or scope (record a decision first). No secrets in the repo, issues or PRs. No real customer or household data anywhere in this repo: fictional data only.
 
 ## Branches
 - `main`: complete development workspace (code + internal docs). Protected; changes arrive by pull request.
 - `feat/<wcw-id>-<topic>`, `fix/…`, `docs/…`: implementation branches → PR to `main`.
-- `release`: **generated, public website files only** (static export of `main`). Never edit or merge into it by hand; it is written only by the *Release* GitHub Action, which only the founder (repository owner) can start. Hostinger serves `release` at https://wecanwhen.app.
+- `release`: **generated, public website files only** (static export of `main`). Never edit or merge into it by hand; it is written only by the *Release* and *Rollback* GitHub Actions, which only the founder (repository owner) can start. Hostinger serves `release` at https://wecanwhen.app. Runbook: `engineering/RELEASE-WORKFLOW.md`.
 
 ## Workflow for every task
 1. Pick or open a GitHub issue tied to a backlog ID; say in it who is working on it (Claude / ChatGPT) to avoid collisions.
 2. Branch from latest `main`. Keep PRs small and single-purpose.
-3. Run before proposing: `npm run lint && npm test && npm run build:release` (and the e2e flow if UI changed, see README).
+3. Run before proposing: `npm run verify` (lint, tests, release build, typecheck, migration guard) and `npm run e2e` if UI, service worker or data code changed (see README). Changing the stored data shape needs a migration in `src/lib/domain/schema.ts`.
 4. Update `RELEASE-STATUS.md`, `operations/BACKLOG.md` and, if a choice was made, `operations/DECISIONS.md` in the same PR.
 5. In the PR, separate *built and tested* / *mocked* / *blocked* and list founder decisions needed. Never claim results you did not observe.
 6. Review the other agent's PRs when asked; comment, don't force-push others' branches.

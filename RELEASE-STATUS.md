@@ -1,41 +1,49 @@
-# Release status — WeCanWhen 0.3.1 — 2026-12-13
+# Release status — WeCanWhen 0.3.1 live · integration of all open PRs — 2026-12-13
 
 ## Live
-- **https://wecanwhen.app** (Hostinger): still the **v0.0.4 plain-JS demo**, uploaded manually. Not yet connected to GitHub. Leftover folders `demo/` and `wecanwhen-hostinger-demo/` are also public there.
-- Vercel preview `wecanwhen.vercel.app`: earlier Next.js build, login-protected, not production.
-
-## Live now
-- **https://wecanwhen.app serves the GitHub `release` build** (0.3.x, brand v2). Checked from the agent container: `/`, `/app`, `/app/find-time`, manifest, brand files and icons return 200; unknown paths 404; `.htaccess` 403; title "WeCanWhen · Find time. Make plans. Do life together."
-- The site did not load at first because Hostinger's CDN had no certificate yet for the new domain. The CDN was turned off (DNS now points straight at the server, which has a valid certificate). Turn it back on in hPanel later, once its certificate is issued.
-- 0.3.1 bumps the service-worker cache (v4) so phones that opened 0.2.0 pick up the new icons.
+- **https://wecanwhen.app serves the GitHub `release` build 0.3.1** (brand v2, service-worker cache v4). Verified 2026-12-13 18:20 UTC by reading `public_html/RELEASE.txt` on Hostinger ("WeCanWhen 0.3.1, Built from main@56e07d0"). Earlier checks: `/`, `/app`, `/app/find-time`, manifest, brand files and icons return 200; unknown paths 404; `.htaccess` 403.
+- Hostinger: SSL active, HTTPS redirect on, CDN off (turn back on in hPanel once its certificate is issued), server cache off. **No Git auto-deployment**: every deploy so far was an archive upload of the `release` tree.
+- The old v0.0.4 demo is gone from the server; its source is in `history/legacy-v0.0.4/`.
+- Vercel: not used.
 
 ## GitHub
-- Repository is **private** (WCW-D16). `main` pushed; **CI passed on GitHub** (run 49131291675).
-- **Release 0.2.0 published** to the `release` branch, tag `v0.2.0` (run 49131463280, started on the founder's instruction). The published tree holds only the built site, 98 files, 1.4 MB; the release guard passed on it.
-- **Deployed to wecanwhen.app (2026-12-13 16:06 UTC):** the exact `release` v0.2.0 tree was zipped, uploaded to Hostinger and deployed with *Deploy static site archive* (job succeeded). Server listing afterwards: only release files (including `.htaccess`, `sw.js`, `RELEASE.txt`). The v0.0.4 files, `demo/` and `wecanwhen-hostinger-demo/` are gone; their source is preserved in `history/legacy-v0.0.4/`.
-- **Live check pending:** the agent container could not complete a TLS handshake to wecanwhen.app through its network proxy, so pages, headers and `.htaccess` rules are not yet verified from here. Founder phone check requested.
-- Hostinger is still not connected to GitHub, so deploys are agent uploads of the `release` tree, not auto-deploy.
+- Releases so far: v0.2.0, v0.3.0, v0.3.1 on `release`, each started by the founder.
+- **Repository visibility:** WCW-D16 says private. On 2026-12-13 it was made **public** so an agent session could read it; everything in `main` and the open branches (internal docs, decision log, founder kit) is then publicly readable. Switch back to private once agent access is set up through the Claude GitHub App on the owning account.
 
-## On main (this version)
-**Built and tested**
-- Landing page (`/`) with interactive overlap demo, how it works, features, privacy, pricing (Pro "coming later", not purchasable), install guide, FAQ.
-- Planner (`/app`): onboarding or demo data; spaces with Free caps (2 owned shared spaces, 8 people); Find time (rolling 7 days, tap free/busy with presets incl. night shifts, confirmed vs possible windows, unknown never free); plan from a window; date polls with voting and confirm-to-event (ties need an explicit choice); calendar; tasks; shopping (bulk, quantities); notes; expenses with exact splits, balances, settle-up; theme; backup export/restore; delete all.
-- Installed PWA opens `/app`; the app shell works offline; the service worker removes the v0.0.4 demo caches.
-- Static export for Hostinger with `.htaccess` (headers, clean URLs, 404).
-- Release workflow: CI, founder-approved Release action → `release` branch, release guard.
-- Evidence: 16 unit tests pass; lint 0 errors; static build passes; release guard passes on the build and catches planted leaks; 21-step Chromium e2e (iPhone 13 emulation) passes against the static export served with clean URLs, including offline launch and simulated home-screen launch. Publish step tested against a local Git remote (first release, follow-up release, tags).
+## On main
+**Built and tested:** landing page with interactive overlap demo, pricing and install guide; planner (`/app`) with onboarding or demo data, spaces with Free caps, Find time (confirmed vs possible windows, unknown never free), plans, date polls with tie handling, calendar, tasks, shopping, notes, expenses with exact splits and settle-up, theme, backup export/restore, delete all; installable PWA with offline shell; static export for Hostinger with `.htaccess`; CI and founder-approved Release action with release guard.
+**Local only:** all data stays on the device; people in a space are names, not accounts.
 
-**Sample or local only:** all data stays on the device. People in a space are names, not accounts. No sync, invites, guest links, Czech UI, push, or billing.
+## Integration of the open PRs (branch `integration`, not yet on main)
+All open branches were merged together in dependency order and checked as one codebase in the agent container (Node 22, PostgreSQL 16, Chromium):
+- lint 0 errors (7 warnings); Vitest 69/69 (unit, schema migration, release/migration guard); billing lifecycle 21/21 against Postgres (`npm run test:db`); SQL `rls_test` 26/26 and `account_test` 19/19 with all 5 migrations applied (`scripts/test-db.sh`); release build + stamp + release guard; typecheck; migration guard.
+- Browser e2e: core journey 21/21, PWA update/rollback 14/14, account sign-in 9/9 (cloud-configured build, Supabase Auth intercepted).
 
-**Blocked**
-- Original household repository (WCW-001).
-- Optional: connect GitHub in Hostinger hPanel for automatic deploys from `release`. Until then the agent uploads each approved release.
-- Real iPhone/Android verification.
+Collisions found and fixed while integrating:
+- **Billing (WCW-010)** carried its own copy of the core schema migrations under other names, so the schema would have been applied twice; its billing migration also reused version `20261213190000` (taken by account privacy). Billing now sits on the shared schema and is `20261213191000_billing.sql`.
+- **Two different `scripts/test-db.sh`.** The SQL test runner keeps the name; the Postgres start/stop helper is now `scripts/pg-local.sh`, and both use `supabase/tests/local/supabase_shim.sql`.
+- **Sync migration** needs the `supabase_realtime` publication, which the local shim lacked; added.
+- **Migration guard** (WCW-021) treated the role name `service_role` as a secret and blocked billing; it now looks for real keys (`sb_secret_…`, JWTs) and passwords, with tests both ways.
+- **Duplicate IDs.** Decisions: sign-in keeps D24/D25, scope review D26–D32, account deletion D33; billing → D34/D35, visual polish → D36, continuous delivery → D37–D40, pre-launch campaign → D41. Backlog: the MVP scope review is WCW-023 (WCW-021 is continuous delivery).
 
-**Not verified:** `.htaccess` behaviour on Hostinger, and real-device install, until the release is live.
+### Per feature
+- **Account sign-in (WCW-018 slice 2):** Supabase client off unless `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` are set at build time (Release reads them from repository variables; empty = local-only). Email-code sign-in on You. *Not tested:* real email delivery and sign-in against the live project. *Founder:* email template with `{{ .Token }}`, custom SMTP.
+- **Database (WCW-018 slice 1, WCW-013):** core schema with RLS on every table (applied to the live project); account export, ownership transfer and deletion (`20261213190000_account_privacy.sql`, **not applied**). *Founder:* apply the migration, approve WCW-D33.
+- **Multi-device sync and invites (WCW-009):** sync engine, outbox, realtime, invite links, `/app/join`, migration `20261213200000_sync_support.sql` (**not applied**). Unit tests pass and the migration applies locally. *Not tested:* `e2e/sync.cjs` needs the real Supabase project and two test users; the branch is marked WIP.
+- **Billing (WCW-010):** Stripe Checkout/Portal/webhook Edge Functions, approved EUR/CZK prices (WCW-D34), Pro "not on sale" until `NEXT_PUBLIC_BILLING_ENABLED`. *Fake in tests:* the Stripe HTTP API. *Founder:* Stripe test account, applying the migration, deploying functions, tax/legal review. *Open question:* deleting an account does not cancel that person's Stripe subscription (the database row is unlinked, Stripe keeps billing).
+- **Continuous delivery (WCW-021):** versioned releases, rollback workflow, stamped service-worker updates, CI e2e + site preview, production monitor, migration guard. *Not yet run on GitHub.* *Founder:* connect Hostinger to GitHub (WCW-D38), decisions D37–D40.
+- **Visual polish (WCW-022):** line-icon set instead of emoji, Figtree headings (WCW-D36), product illustrations.
+- **Motion and UX polish (WCW-025, branch `feat/wcw-025-motion`, on top of the integration):** shared timing/easing tokens, press feedback with spring release, staggered list entry, page transitions and shared-element morphs (active tab pill, space badge) via React `<ViewTransition>`, sheets that rise from the bottom edge, onboarding progress bar, a short celebration when a poll or free window becomes a plan, tabular numbers, balanced headings, larger hit areas, OKLCH tints, landscape safe areas; everything off under reduced motion. *Tested:* new `e2e/motion.cjs` 11/11 plus all existing suites. *Not tested:* Safari/iOS rendering of view transitions (browsers without support just swap pages) and the haptic tick (Android only).
+- **Astryx redesign (WCW-026, branch `feat/wcw-026-astryx-redesign`, on top of WCW-025):** the planner rebuilt on Meta's Astryx design system with a WeCanWhen theme (WCW-D42). Floating tab bar with a raised Add button; Add is a bottom sheet from any screen and confirms with a toast offering View and Undo, without leaving the page. Swipe rows (tasks, shopping, plans), Undo instead of confirm pop-ups, real dialogs only for irreversible actions, swipeable weeks in Calendar, onboarding with a progress bar, 44–48 px controls. Fixed on the way: unreadable "next shared time" card in dark mode; selections that flipped twice on a mouse click; old global input styles leaking into new fields. *Tested:* verify; e2e core flow 23/23 (incl. Add offline), motion 11/11, update/rollback 14/14, sign-in 9/9; database 45 SQL + 21 billing. *Not yet:* Join, Install, account, Pro offer and diagnostics panels use the older components (themed to match); real iPhone/Android check; first load is larger (519 KB gzip vs 210 KB).
+- **Pre-launch campaign (WCW-024):** draft approval pack in `docs/drafts/marketing/prelaunch-campaign/`; not published, not part of the release build.
+
+**Not verified anywhere:** real iPhone/Android install and update (WCW-011/015); new `.htaccess` rules on Hostinger until the next release.
 
 ## Internal tooling (not part of the public site)
-- WCW-020: draft-only marketing, SEO, support and product agents added in `.claude/agents/`. Not yet tried in a session.
+- WCW-020: draft-only marketing, SEO, support and product agents in `.claude/agents/`. Not yet tried in a session.
+
+## Proposed (not yet approved)
+- WCW-023 MVP scope review: `operations/MVP-SCOPE-REVIEW.md` (decisions D26–D32).
 
 ## Next
-WCW-016 founder setup → first approved release → device checks (WCW-011/015) → WCW-018 Supabase foundation (auth, schema, RLS) → WCW-005 Czech UI.
+Merge the open PRs → founder connects Hostinger to GitHub (D38) → release 0.3.2 through the new pipeline → device checks (WCW-011/015) → apply account-privacy and sync migrations → sync e2e against the real project.
