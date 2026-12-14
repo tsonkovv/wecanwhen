@@ -55,8 +55,9 @@ export function AccountSection({ embedded = false }: { embedded?: boolean }) {
 
   const requestCode = () => run(async () => { setSentTo(await sendCode(email)); setCode(""); });
   const submitCode = (c = code) => sentTo && run(() => verifyCode(sentTo, c));
+  // FieldStatus announces itself through Astryx's live region; a role="alert" wrapper made screen readers read it twice.
   const doSignOut = () => run(async () => { await signOut(); setSentTo(null); setCode(""); });
-  const error = msg ? <div role="alert"><FieldStatus type="error" variant="detached" id={errId} message={msg} /></div> : null;
+  const error = msg ? <FieldStatus type="error" variant="detached" id={errId} message={msg} /> : null;
 
   return (
     <VStack gap={3} as="section" aria-labelledby="account-h">
