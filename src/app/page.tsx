@@ -17,11 +17,29 @@ import "./landing.css";
 export const metadata: Metadata = {
   title: `${BRAND.name} · ${BRAND.tagline}`,
   description: "A shared-life planner for couples, households, friends, families and trips. Find the time you’re all actually free and turn it into plans. Free, private, no app store needed.",
+  alternates: { canonical: "/" },
   openGraph: {
+    type: "website",
+    url: "/",
+    siteName: BRAND.name,
+    locale: "en_GB",
     title: `${BRAND.name} · ${BRAND.tagline}`,
     description: "Finally out of the group chat. Share schedules, plan together, split costs.",
-    images: [{ url: "/brand/icon-1024.png", width: 1024, height: 1024 }],
+    images: [{ url: "/og/landing.png", width: 1200, height: 630, alt: `${BRAND.name}: ${BRAND.tagline}` }],
   },
+  twitter: { card: "summary_large_image", images: ["/og/landing.png"] },
+};
+
+/** Search engines: what the product is and that it's free (schema.org WebApplication). */
+const structuredData = {
+  "@context": "https://schema.org",
+  "@type": "WebApplication",
+  name: BRAND.name,
+  url: new URL("/", process.env.NEXT_PUBLIC_SITE_URL ?? "https://wecanwhen.app").href,
+  description: "A shared-life planner for couples, households, friends, families and trips: shared calendar, find a time everyone is free, polls, lists and cost splitting.",
+  applicationCategory: "LifestyleApplication",
+  operatingSystem: "Any (web app, installs to the home screen)",
+  offers: { "@type": "Offer", price: "0", priceCurrency: "EUR" },
 };
 
 /*
@@ -77,6 +95,7 @@ export default function Landing() {
   return (
     <div className="lp">
       <StandaloneRedirect />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData).replace(/</g, "\\u003c") }} />
       <header className="lp-top">
         <Link href="/" className="lp-logo" aria-label={`${BRAND.name} home`}>
           <img src="/brand/mark.svg" alt="" width={44} height={37} />

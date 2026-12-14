@@ -1,0 +1,78 @@
+#!/usr/bin/env node
+/**
+ * Renders the 1200x630 link-preview pictures (Open Graph / X cards) into
+ * public/og/. They are what WhatsApp, iMessage, Messenger, Slack and X show
+ * when someone pastes wecanwhen.app or a Free Together link, so they carry
+ * the offer in words, not just the logo.
+ *
+ * Uses the built site for the brand fonts: run `npm run build:release`, then
+ *   node scripts/og-images.mjs
+ * and commit the PNGs. Fictional content only.
+ */
+import { mkdirSync, readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { startServer } from "./serve-static.mjs";
+
+const require = createRequire(import.meta.url);
+const { chromium } = require("playwright");
+const mark = readFileSync("public/brand/mark.svg", "utf8").replace(/<\?xml[^>]*>/, "");
+
+const css = `
+  html, body { margin: 0; width: 1200px; height: 630px; overflow: hidden; }
+  body { background: #FFF7F3; color: #2E1649; font-family: var(--font-display-face), system-ui, sans-serif; }
+  .og { position: relative; box-sizing: border-box; width: 1200px; height: 630px; padding: 72px 80px; display: flex; flex-direction: column; justify-content: space-between; }
+  .glow { position: absolute; inset: 0; background: radial-gradient(600px 420px at 100% 0%, #F1E8FC 0%, transparent 70%), radial-gradient(520px 380px at 0% 100%, #FFE6DC 0%, transparent 70%); }
+  .brand { position: relative; display: flex; align-items: center; gap: 16px; font-weight: 800; font-size: 38px; letter-spacing: -0.01em; }
+  .brand svg { width: 64px; height: 54px; }
+  h1 { position: relative; margin: 0; font-size: 84px; line-height: 1.02; font-weight: 800; letter-spacing: -0.03em; max-width: 900px; }
+  p { position: relative; margin: 0; font-family: var(--font-inter), system-ui, sans-serif; font-size: 32px; line-height: 1.3; color: #5B4A70; max-width: 860px; }
+  .chips { position: relative; display: flex; gap: 14px; flex-wrap: wrap; }
+  .chip { font-family: var(--font-inter), system-ui, sans-serif; font-weight: 600; font-size: 26px; padding: 12px 22px; border-radius: 999px; }
+  .lilac { background: #F1E8FC; } .lime { background: #F2F8C9; } .coral { background: #FFE6DC; } .sky { background: #E1F3FC; }
+  .grid { position: absolute; right: 80px; top: 200px; display: grid; grid-template-columns: repeat(7, 44px); gap: 10px; }
+  .grid i { display: block; width: 44px; height: 44px; border-radius: 12px; background: #EFE6F7; }
+  .grid i.a { background: #C9A7F2; } .grid i.b { background: #FFB38C; } .grid i.both { background: linear-gradient(135deg, #A98BF7, #FFB38C); box-shadow: 0 0 0 3px #2E1649 inset; }
+`;
+
+// 7 days x 4 blocks: a = only you, b = only them, both = overlap (fictional week).
+const week = [
+  "a.both..", ".a.b.", "b..a.", "..both.both", "a.b..", ".both.a", "b.a.both",
+].map((d) => d.split(".").concat(["", "", "", ""]).slice(0, 4));
+const grid = `<div class="grid" aria-hidden="true">${[0, 1, 2, 3].map((r) => week.map((d) => `<i class="${d[r]}"></i>`).join("")).join("")}</div>`;
+
+const cards = {
+  landing: `<div class="og"><div class="glow"></div>
+    <div class="brand">${mark}WeCanWhen</div>
+    <h1>Find time. Make plans. Do life together.</h1>
+    <div class="chips"><span class="chip lilac">Shared calendar</span><span class="chip lime">Find a free evening</span><span class="chip coral">Split costs</span><span class="chip sky">Free · no app store</span></div>
+  </div>`,
+  together: `<div class="og"><div class="glow"></div>
+    <div class="brand">${mark}Free Together</div>
+    ${grid}
+    <div style="position:relative;display:flex;flex-direction:column;gap:22px">
+      <h1 style="max-width:600px;font-size:76px">When are we both free this week?</h1>
+      <p style="max-width:660px">Tap yours. 30 seconds, no app, no sign-up.</p>
+    </div>
+  </div>`,
+};
+
+mkdirSync("public/og", { recursive: true });
+const { server, url } = await startServer("out");
+const browser = await chromium.launch();
+const page = await browser.newPage({ viewport: { width: 1200, height: 630 }, deviceScaleFactor: 1 });
+for (const [name, html] of Object.entries(cards)) {
+  await page.goto(url + "/", { waitUntil: "networkidle" });
+  await page.evaluate(({ html, css }) => {
+    document.body.className = document.body.className; // keep next/font variables on <html>/<body>
+    document.body.innerHTML = html;
+    const s = document.createElement("style");
+    s.textContent = css;
+    document.head.append(s);
+    document.documentElement.removeAttribute("data-theme");
+  }, { html, css });
+  await page.evaluate(() => document.fonts.ready);
+  await page.screenshot({ path: `public/og/${name}.png`, clip: { x: 0, y: 0, width: 1200, height: 630 } });
+  console.log(`✓ public/og/${name}.png`);
+}
+await browser.close();
+server.close();
