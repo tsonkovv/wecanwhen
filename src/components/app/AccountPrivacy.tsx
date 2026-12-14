@@ -106,7 +106,7 @@ export function AccountPrivacy() {
       <Text type="supporting" color="secondary" textWrap="pretty" className="you-footnote">
         Deleting removes spaces only you use. In shared spaces you stay in past plans and costs as “Former member”, without your name or email, so everyone’s balances stay right.
       </Text>
-      {msg && <div role="alert"><FieldStatus type="error" variant="detached" message={msg} /></div>}
+      {msg && <FieldStatus type="error" variant="detached" message={msg} />}
       <AlertDialog
         isOpen={pending?.kind === "handover"}
         onOpenChange={(o) => !o && setPending(null)}

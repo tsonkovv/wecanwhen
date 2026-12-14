@@ -14,6 +14,8 @@ export interface Op {
   op: "put" | "del";
   /** members only: the space they belong to */
   spaceId?: string;
+  /** Failed upload attempts that may succeed later (WCW-036). A newer change to the row starts again at 0. */
+  attempts?: number;
 }
 
 export const COLLECTIONS: Record<ItemKind, keyof CloudData> = {
@@ -27,8 +29,12 @@ export const COLLECTIONS: Record<ItemKind, keyof CloudData> = {
   settlement: "settlements",
 };
 
-/** Upload order: parents before children. Deletes run in reverse. */
-export const ORDER: OpKind[] = ["profile", "space", "member", "event", "poll", "availability", "task", "shopping", "note", "expense", "settlement"];
+/**
+ * Upload order: parents before children. Deletes run in reverse.
+ * Polls go before events: an event made from a poll points at it (events.from_poll_id), and the
+ * poll's link back to the event (polls.event_id) is set once the event exists (see sync.ts apply).
+ */
+export const ORDER: OpKind[] = ["profile", "space", "member", "poll", "event", "availability", "task", "shopping", "note", "expense", "settlement"];
 
 export const opKey = (o: Pick<Op, "kind" | "id">) => `${o.kind}:${o.id}`;
 

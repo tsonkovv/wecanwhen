@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { emptyState, type State } from "../store";
 import { diffState, enqueue, mergePending, remapSpace, sortForFlush } from "./diff";
 import { availabilityRow, expenseArgs, othersWithAccount, pollRows, rowsToLocal, taskRow, type CloudRows } from "./mapping";
@@ -153,5 +153,265 @@ describe("merging a pull with unsent changes", () => {
     const out = remapSpace(local, "tmp", S);
     expect(out.spaces[0].id).toBe(S);
     expect(out.notes[0].spaceId).toBe(S);
+  });
+});
+
+/* ---------------- sync engine against an in-memory database (WCW-036) ---------------- */
+
+type Row = Record<string, unknown>;
+type Res = { data?: unknown; error?: { message: string; code?: string } | null; status?: number };
+interface Call { table: string; action: string; payload?: unknown; filters: [string, string, unknown][] }
+
+/** Just enough of supabase-js for sync.ts: tables in memory, the two poll/event foreign keys enforced. */
+class FakeDb {
+  tables: Record<string, Row[]> = {};
+  calls: Call[] = [];
+  /** Return a result to override the default behaviour of one request. */
+  hook: ((call: Call) => Res | void) | null = null;
+  channels: { name: string }[] = [];
+  removed: unknown[] = [];
+
+  from(table: string) { return new Query(this, table); }
+  rpc(name: string, args: unknown) { return new Query(this, name, "rpc", args); }
+  channel(name: string) {
+    const ch = { name, on: () => ch, subscribe: () => ch, unsubscribe: async () => "ok" };
+    this.channels.push(ch);
+    return ch;
+  }
+  async removeChannel(ch: unknown) { this.removed.push(ch); return "ok"; }
+
+  rows(table: string) { return (this.tables[table] ??= []); }
+  fkError(table: string, row: Row): Res | null {
+    const fail = { error: { code: "23503", message: `insert or update on table "${table}" violates foreign key constraint` }, status: 409 };
+    if (table === "events" && row.from_poll_id && !this.rows("polls").some((p) => p.id === row.from_poll_id)) return fail;
+    if (table === "polls" && row.event_id && !this.rows("events").some((e) => e.id === row.event_id)) return fail;
+    return null;
+  }
+  run(q: Query): Res {
+    const call: Call = { table: q.table, action: q.action, payload: q.payload, filters: q.filters };
+    this.calls.push(call);
+    const over = this.hook?.(call);
+    if (over) return { data: null, error: null, status: 200, ...over };
+    const match = (r: Row) => q.filters.every(([op, col, v]) => (op === "eq" ? r[col] === v : op === "is" ? (r[col] ?? null) === v : op === "in" ? (v as unknown[]).includes(r[col]) : true));
+    const key = (r: Row) => (r.id as string) ?? `${r.option_id}|${r.member_id}`;
+    const t = this.rows(q.table);
+    switch (q.action) {
+      case "rpc": return { data: null, error: null, status: 200 };
+      case "select": {
+        const found = t.filter(match);
+        return { data: q.single ? found[0] ?? null : found, error: null, status: 200 };
+      }
+      case "upsert": case "insert": {
+        for (const row of [q.payload].flat() as Row[]) {
+          const fk = this.fkError(q.table, row);
+          if (fk) return fk;
+          const i = t.findIndex((x) => key(x) === key(row));
+          if (i < 0) t.push({ ...row });
+          else if (!q.ignoreDuplicates) t[i] = { ...t[i], ...row };
+        }
+        return { data: null, error: null, status: 201 };
+      }
+      case "update": {
+        const found = t.filter(match);
+        for (const r of found) {
+          const fk = this.fkError(q.table, { ...r, ...(q.payload as Row) });
+          if (fk) return fk;
+          Object.assign(r, q.payload);
+        }
+        return { data: found, error: null, status: 200 };
+      }
+      case "delete": {
+        const found = t.filter(match);
+        this.tables[q.table] = t.filter((r) => !found.includes(r));
+        return { data: found, error: null, status: 200 };
+      }
+    }
+    return { data: null, error: null, status: 200 };
+  }
+}
+
+class Query {
+  filters: [string, string, unknown][] = [];
+  single = false;
+  ignoreDuplicates = false;
+  constructor(private db: FakeDb, public table: string, public action = "", public payload?: unknown) {}
+  select() { if (!this.action) this.action = "select"; return this; }
+  insert(p: unknown) { this.action = "insert"; this.payload = p; return this; }
+  upsert(p: unknown, o?: { ignoreDuplicates?: boolean }) { this.action = "upsert"; this.payload = p; this.ignoreDuplicates = !!o?.ignoreDuplicates; return this; }
+  update(p: unknown) { this.action = "update"; this.payload = p; return this; }
+  delete() { this.action = "delete"; return this; }
+  eq(col: string, v: unknown) { this.filters.push(["eq", col, v]); return this; }
+  is(col: string, v: unknown) { this.filters.push(["is", col, v]); return this; }
+  in(col: string, v: unknown) { this.filters.push(["in", col, v]); return this; }
+  gt() { return this; }
+  order() { return this; }
+  range() { return this; }
+  maybeSingle() { this.single = true; return this; }
+  then<A, B>(ok: (r: Res) => A, bad?: (e: unknown) => B) { return Promise.resolve().then(() => this.db.run(this)).then(ok, bad); }
+}
+
+const h = vi.hoisted(() => ({ db: null as unknown }));
+vi.mock("./client", () => ({ cloudEnabled: true, cloud: () => Promise.resolve(h.db) }));
+
+describe("sync engine (WCW-036)", () => {
+  const T1 = "00000000-0000-0000-0000-0000000000f1";
+  const N1 = "00000000-0000-0000-0000-0000000000e1";
+  const session = { user: { id: U } } as never;
+  let db: FakeDb;
+  let storage: Map<string, string>;
+  let blocked: Set<string>;
+  let store: typeof import("../store");
+  let sync: typeof import("./sync");
+
+  const space = { id: S, name: "Home", kind: "personal" as const, owner: "me", createdAt: 0, members: [{ id: "me", name: "Alex" }] };
+  const linked = (patch: Partial<State> = {}): State =>
+    withData({ spaces: [space], tasks: [{ id: T1, spaceId: S, title: "Bins", done: false, createdAt: 0 }], cloud: { userId: U, me: { [S]: MY } }, ...patch });
+  const outbox = () => JSON.parse(storage.get("wcw-outbox-v1") ?? "[]") as { kind: string; id: string; op: string }[];
+  const heldOps = () => JSON.parse(storage.get("wcw-outbox-held-v1") ?? "[]") as { kind: string; id: string }[];
+
+  async function boot(local: State, queued: unknown[] = []) {
+    storage.set("wcw-data-v1", JSON.stringify(local));
+    storage.set("wcw-outbox-v1", JSON.stringify(queued));
+    store = await import("../store");
+    sync = await import("./sync");
+    await sync.onSession(session);
+  }
+
+  beforeEach(() => {
+    vi.resetModules();
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "Date"] });
+    vi.setSystemTime(new Date("2026-12-14T10:00:00Z"));
+    storage = new Map();
+    blocked = new Set();
+    vi.stubGlobal("localStorage", {
+      getItem: (k: string) => storage.get(k) ?? null,
+      setItem: (k: string, v: string) => { if (blocked.has(k)) throw new DOMException("full", "QuotaExceededError"); storage.set(k, v); },
+      removeItem: (k: string) => { if (blocked.has(k)) throw new DOMException("full", "QuotaExceededError"); storage.delete(k); },
+    });
+    vi.stubGlobal("window", { addEventListener() {}, removeEventListener() {}, location: { origin: "https://example.test" } });
+    vi.stubGlobal("document", { addEventListener() {}, visibilityState: "visible" });
+    vi.stubGlobal("navigator", { onLine: true });
+    vi.stubGlobal("location", { pathname: "/app" });
+    db = new FakeDb();
+    db.tables.spaces = [{ id: S, name: "Home", kind: "personal", owner_id: U, created_at: "2026-12-01T10:00:00Z" }];
+    db.tables.space_members = [{ id: MY, space_id: S, user_id: U, display_name: "Alex", role: "owner" }];
+    db.tables.profiles = [{ id: U, display_name: "Alex", currency: "EUR" }];
+    h.db = db;
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it("keeps a newer edit made while the older one was uploading (fix 1)", async () => {
+    let edited = false;
+    db.hook = (c) => {
+      if (c.table === "tasks" && c.action === "upsert" && !edited) { edited = true; store.actions.toggleTask(T1); }
+    };
+    await boot(linked(), [{ kind: "task", id: T1, op: "put" }]);
+    expect(edited).toBe(true);
+    expect(db.rows("tasks").find((t) => t.id === T1)?.done).toBe(true);
+    expect(store.getState().tasks.find((t) => t.id === T1)?.done).toBe(true);
+    expect(outbox()).toEqual([]);
+  });
+
+  it("keeps a change the server may accept later and retries it after a backoff (fix 2)", async () => {
+    let fail = true;
+    db.hook = (c) => (c.table === "tasks" && c.action === "upsert" && fail ? { error: { code: "57014", message: "canceling statement due to statement timeout" }, status: 500 } : undefined);
+    await boot(linked(), [{ kind: "task", id: T1, op: "put" }]);
+    expect(outbox()).toMatchObject([{ kind: "task", id: T1, op: "put", attempts: 1 }]);
+    expect(store.getState().tasks.map((t) => t.id)).toEqual([T1]); // not replaced by the cloud copy
+    fail = false;
+    vi.setSystemTime(Date.now() + 60_000);
+    await sync.syncNow();
+    expect(outbox()).toEqual([]);
+    expect(db.rows("tasks").map((t) => t.id)).toEqual([T1]);
+  });
+
+  it("drops a change the server refuses for good (fix 2)", async () => {
+    db.hook = (c) => (c.table === "tasks" && c.action === "upsert" ? { error: { code: "23514", message: "violates check constraint" }, status: 400 } : undefined);
+    await boot(linked(), [{ kind: "task", id: T1, op: "put" }]);
+    expect(outbox()).toEqual([]);
+    expect(heldOps()).toEqual([]);
+  });
+
+  it("holds an unexplained failure after a few attempts without blocking the queue, keeping the local row (fix 2)", async () => {
+    db.hook = (c) => (c.table === "tasks" && c.action === "upsert" ? { error: { code: "XX000", message: "internal error" }, status: 400 } : undefined);
+    await boot(linked({ notes: [{ id: N1, spaceId: S, text: "Passports", createdAt: 0 }] }), [{ kind: "task", id: T1, op: "put" }, { kind: "note", id: N1, op: "put" }]);
+    for (let i = 1; i < sync.UNKNOWN_CAP; i++) {
+      expect(db.rows("notes")).toEqual([]); // later changes wait behind it, in order
+      vi.setSystemTime(Date.now() + 10 * 60_000);
+      await sync.syncNow();
+    }
+    expect(outbox()).toEqual([]);
+    expect(heldOps()).toMatchObject([{ kind: "task", id: T1 }]);
+    expect(db.rows("notes").map((n) => n.id)).toEqual([N1]);
+    expect(store.getState().tasks.map((t) => t.id)).toEqual([T1]);
+    expect(sync.classify({ code: "40P01", message: "deadlock" })).toBe("retry");
+    expect(sync.classify({ code: "PGRST301", message: "JWT expired" })).toBe("auth");
+    expect(sync.classify({ message: "TypeError: Failed to fetch" })).toBe("network");
+    expect(sync.classify({ code: "42501", message: "rls" })).toBe("permanent");
+    expect(sync.classify({ message: "Bad gateway" }, 502)).toBe("retry");
+    expect(sync.classify({ message: "Too many" }, 429)).toBe("retry");
+  });
+
+  it("raises the save warning when the outbox can't be stored, and doesn't overwrite local data until it is (fix 3)", async () => {
+    db.tables.tasks = [{ id: T1, space_id: S, title: "Bins (cloud)", due_on: null, assignee_id: null, done: false }];
+    await boot(linked({ tasks: [{ id: T1, spaceId: S, title: "Bins", done: false, createdAt: 0 }] }));
+    // pulled once: cloud wins (nothing pending)
+    expect(store.getState().tasks[0].title).toBe("Bins (cloud)");
+    db.tables.notes = [{ id: N1, space_id: S, body: "From the other phone" }];
+    blocked.add("wcw-outbox-v1");
+    db.hook = (c) => (c.table === "tasks" && c.action === "upsert" ? { error: { message: "TypeError: Failed to fetch" }, status: 0 } : undefined);
+    store.actions.toggleTask(T1);
+    expect(store.saveFailedNow()).toBe(true);
+    db.hook = null;
+    await sync.syncNow();
+    expect(store.getState().notes).toEqual([]); // pull did not replace this device's data
+    blocked.clear();
+    expect(store.retrySave()).toBe(true);
+    expect(store.saveFailedNow()).toBe(false);
+    await sync.syncNow();
+    expect(store.getState().notes.map((n) => n.id)).toEqual([N1]);
+  });
+
+  it("does not pull before the device is linked, and retries the link (fix 4)", async () => {
+    let failLink = true;
+    db.hook = (c) => (c.table === "spaces" && c.action === "select" && c.filters.some(([, col]) => col === "kind") && failLink ? { error: { code: "XX000", message: "boom" }, status: 500 } : undefined);
+    const local = withData({ spaces: [space], tasks: [{ id: T1, spaceId: S, title: "Bins", done: false, createdAt: 0 }] }); // made before signing in
+    await boot(local);
+    expect(store.getState().spaces.map((s) => s.id)).toEqual([S]);
+    expect(store.getState().tasks.map((t) => t.id)).toEqual([T1]);
+    expect(db.calls.some((c) => c.table === "events")).toBe(false); // no pull
+    failLink = false;
+    await sync.syncNow();
+    expect(db.rows("tasks").map((t) => t.id)).toEqual([T1]);
+    expect(store.getState().cloud?.userId).toBe(U);
+    expect(store.getState().tasks.map((t) => t.id)).toEqual([T1]);
+  });
+
+  it("uploads a poll confirmed offline together with its event (fix 5)", async () => {
+    await boot(linked());
+    const start = Date.parse("2026-12-19T18:00:00Z");
+    const pollId = store.actions.addPoll(S, "Dinner?", [{ label: "Fri", start, end: start + 3_600_000 }, { label: "Sat" }]);
+    const optionId = store.getState().polls[0].options[0].id;
+    store.actions.confirmPoll(pollId, optionId);
+    const eventId = store.getState().polls[0].eventId;
+    expect(eventId).toBeTruthy();
+    await sync.syncNow();
+    expect(outbox()).toEqual([]);
+    expect(db.rows("events")).toMatchObject([{ id: eventId, from_poll_id: pollId }]);
+    expect(db.rows("polls")).toMatchObject([{ id: pollId, event_id: eventId, confirmed_option_id: optionId }]);
+    expect(store.getState().events.map((e) => e.id)).toEqual([eventId]);
+  });
+
+  it("removes the realtime channel when sign-out races sign-in (fix 6)", async () => {
+    storage.set("wcw-data-v1", JSON.stringify(linked()));
+    store = await import("../store");
+    sync = await import("./sync");
+    const a = sync.onSession(session);
+    const b = sync.onSession(null);
+    await Promise.all([a, b]);
+    expect(db.channels.length).toBe(db.removed.length);
   });
 });
