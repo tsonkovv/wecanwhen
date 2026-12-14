@@ -8,7 +8,7 @@ const TARGET = { calendar: "/app/calendar", "find-time": "/app/find-time", space
 const LAUNCHED = "wcw-launched";
 
 /**
- * Settings → Home → "Open the app on" (WCW-034). Only the first visit to /app in
+ * Settings → Home → "Open the app on" (WCW-035). Only the first visit to /app in
  * a browsing session moves on; tapping Today afterwards stays on Today.
  */
 export function StartScreen() {

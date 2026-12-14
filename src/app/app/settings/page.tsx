@@ -33,7 +33,7 @@ const TODAY: { c: TodayCard; label: string }[] = [
 ];
 
 /**
- * Settings (WCW-034): make the app fit how you use it. Grouped like phone
+ * Settings (WCW-035): make the app fit how you use it. Grouped like phone
  * settings, every change applies at once with a live preview, nothing needs a
  * Save button. These choices belong to this device and never leave it; they are
  * not part of backups or sync.

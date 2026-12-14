@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 
 /**
- * Device-level personalisation (WCW-034). Kept apart from planner data: these are
+ * Device-level personalisation (WCW-035). Kept apart from planner data: these are
  * how this person likes this phone to look and behave, not shared content, so
  * they never enter backups, sync or the on-device schema. Every choice applies
  * instantly; "auto" follows the phone (locale, OS motion setting).

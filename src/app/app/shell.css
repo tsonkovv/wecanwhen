@@ -207,7 +207,7 @@
 /* QA-07: shown above every page while saves to this device fail. */
 .save-warning { margin-block-end: 16px; }
 
-/* Settings (WCW-034): accent swatches, 48 px targets, a ring on the chosen one. */
+/* Settings (WCW-035): accent swatches, 48 px targets, a ring on the chosen one. */
 @layer app {
   .shell .grow { flex: 1 1 auto; }
   .shell .accent-row { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }

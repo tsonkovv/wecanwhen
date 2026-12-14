@@ -66,7 +66,7 @@ async function check(b, label, colorScheme, setting, accent, only) {
   await check(b, 'light', 'light');
   await check(b, 'system dark', 'dark');
   await check(b, 'Dark setting', 'light', 'dark');
-  // Accent colours from Settings (WCW-034): the screens that use the accent most.
+  // Accent colours from Settings (WCW-035): the screens that use the accent most.
   for (const a of ['ocean', 'forest', 'coral', 'rose', 'graphite']) {
     for (const mode of ['light', 'dark']) await check(b, `${a} ${mode}`, mode, null, a, ['/app', '/app/settings', '/app/calendar', '/app/spaces']);
   }

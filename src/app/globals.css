@@ -508,7 +508,7 @@ p, .caption, .lead { text-wrap: pretty; }
 }
 } /* @layer app */
 
-/* ---------- Personalisation (WCW-034, src/lib/prefs.ts) ----------
+/* ---------- Personalisation (WCW-035, src/lib/prefs.ts) ----------
    Unlayered on purpose: beats the theme's layered tokens. Attributes are set on
    <html> by the boot script in app/layout.tsx before first paint. Each accent
    keeps its fill at 4.5:1 or more against its on-accent text, light and dark. */

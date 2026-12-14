@@ -1,4 +1,4 @@
-// Settings and personalisation (WCW-034): every choice applies at once, survives
+// Settings and personalisation (WCW-035): every choice applies at once, survives
 // a reload without a flash (boot script), and changes what the planner shows.
 //   BASE_URL=http://localhost:3000 node e2e/settings.cjs
 const { chromium, devices } = require('playwright');
