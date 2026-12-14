@@ -17,7 +17,7 @@ npm run build:release       # static export to out/ + version stamp + public-rel
 npm run typecheck           # after a build (uses generated route types)
 npm run verify              # all of the above + migration guard (what CI runs first)
 npx playwright install chromium   # once
-npm run e2e                 # core journey + PWA update/rollback against out/
+npm run e2e                 # core journey + PWA update/rollback + light/dark contrast against out/
 npm run serve:out           # serve out/ like Hostinger at http://localhost:3000
 npm run smoke -- https://wecanwhen.app   # post-deploy smoke test
 ```
