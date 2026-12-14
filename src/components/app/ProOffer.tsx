@@ -33,11 +33,19 @@ export interface CloudBillingSession {
 
 const PER_MONTH: Record<BillingCurrency, string> = { EUR: "≈ €3.33", CZK: "≈ 67 Kč" };
 
-export function ProOffer({ session = null }: { session?: CloudBillingSession | null }) {
+function disabledLabel(enabled: boolean, signedIn: boolean): string {
+  if (!enabled) return "Coming soon";
+  if (!signedIn) return "Sign in to upgrade a shared space";
+  return "No shared space to upgrade";
+}
+
+export function ProOffer({ session = null, signedIn = !!session }: { session?: CloudBillingSession | null; signedIn?: boolean }) {
   const env = billingEnv();
   const [currency, setCurrency] = useState<BillingCurrency>("EUR");
   const [plan, setPlan] = useState<Plan>("annual");
-  const [spaceId, setSpaceId] = useState(session?.upgradableSpaces[0]?.id ?? "");
+  const [picked, setSpaceId] = useState("");
+  // The session arrives after the first render; default to its first space until one is picked.
+  const spaceId = session?.upgradableSpaces.some((s) => s.id === picked) ? picked : (session?.upgradableSpaces[0]?.id ?? "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [returned, setReturned] = useState<"success" | "cancelled" | null>(null);
@@ -120,14 +128,21 @@ export function ProOffer({ session = null }: { session?: CloudBillingSession | n
           isLoading={busy}
           onClick={() => go(() => createCheckout(env, session.accessToken, spaceId, plan, currency))}
         />
+      ) : env.enabled && !signedIn ? (
+        <Button variant="primary" size="lg" width="100%" label="Sign in to upgrade a shared space" href="/app/you" />
       ) : (
-        <Button variant="primary" size="lg" width="100%" isDisabled label={env.enabled ? "Sign in to upgrade a shared space" : "Coming soon"} />
+        <Button variant="primary" size="lg" width="100%" isDisabled label={disabledLabel(env.enabled, signedIn)} />
       )}
       {env.enabled && session?.isSponsor && (
         <Button variant="secondary" width="100%" label="Manage billing" isDisabled={busy} onClick={() => go(() => createPortal(env, session.accessToken))} />
       )}
       {error && <div role="alert"><Banner status="error" title={error} /></div>}
 
+      {env.enabled && signedIn && session && session.upgradableSpaces.length === 0 && (
+        <Text type="supporting" color="secondary" textWrap="pretty">
+          Pro is bought for a shared space you own or help run. Create one in Spaces, or ask its owner to make you an admin.
+        </Text>
+      )}
       {!env.enabled && (
         <Text type="supporting" color="secondary" textWrap="pretty" id="billing-note">
           Pro isn’t on sale yet. Everything you use today is free and stays free: shared spaces, Find time, polls, shopping, tasks and splitting costs.

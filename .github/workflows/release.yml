@@ -82,6 +82,9 @@ jobs:
       # Empty = local-only app, exactly as before.
       NEXT_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
       NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
+      # Pro purchase form (WCW-010): "true" only after the founder has set up
+      # Stripe and deployed the billing functions (engineering/BILLING.md).
+      NEXT_PUBLIC_BILLING_ENABLED: ${{ vars.NEXT_PUBLIC_BILLING_ENABLED }}
     steps:
       - uses: actions/checkout@v4
         with:
