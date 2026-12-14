@@ -11,7 +11,7 @@ import { Icon } from "@astryxdesign/core/Icon";
 import { IconButton } from "@astryxdesign/core/IconButton";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
-import { useToast } from "@astryxdesign/core/Toast";
+import { useToast } from "@/components/ui/toast";
 import { glyph } from "@/components/ui/glyph";
 import { celebrate } from "@/lib/celebrate";
 import { useAppState } from "@/lib/store";

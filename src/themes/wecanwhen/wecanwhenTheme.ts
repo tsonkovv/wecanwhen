@@ -6,7 +6,7 @@
  * Every pair below keeps text at 4.5:1 or more on its fill.
  */
 import { defineTheme } from "@astryxdesign/core/theme";
-import { neutralTheme } from "@astryxdesign/theme-neutral";
+import { neutralTheme } from "@astryxdesign/theme-neutral/built";
 
 export const colorModes = ["light", "dark"];
 

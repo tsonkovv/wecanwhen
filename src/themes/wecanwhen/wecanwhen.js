@@ -6,7 +6,7 @@
  * Core: @astryxdesign/core@0.7.24
  */
 
-import { neutralTheme } from '@astryxdesign/theme-neutral';
+import { neutralTheme } from '@astryxdesign/theme-neutral/built';
 const themeIcons = neutralTheme["icons"];
 /**
  * wecanwhen theme — built by `astryx theme build`

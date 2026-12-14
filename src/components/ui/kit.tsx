@@ -14,7 +14,7 @@ import { Text } from "@astryxdesign/core/Text";
 import { ToggleButton } from "@astryxdesign/core/ToggleButton";
 import { VStack } from "@astryxdesign/core/VStack";
 import { createSwipe } from "@astryxdesign/core/Swipe";
-import { useToast } from "@astryxdesign/core/Toast";
+import { useToast } from "@/components/ui/toast";
 import { glyph } from "./glyph";
 import { hueFor, type Hue } from "./spaceHue";
 import { atLocal, fmtDayShort, todayISO } from "@/lib/dates";

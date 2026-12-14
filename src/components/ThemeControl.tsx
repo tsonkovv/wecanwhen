@@ -1,29 +1,9 @@
 "use client";
-import { useSyncExternalStore } from "react";
 import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
+import { THEME_EVENT as EVT, THEME_KEY as KEY, useThemePreference, type ThemePreference } from "./themePreference";
 
-export type ThemePreference = "system" | "light" | "dark";
+export { useThemePreference, type ThemePreference } from "./themePreference";
 type Theme = ThemePreference;
-const KEY = "wcw-theme"; // keep in sync with the boot script in app/layout.tsx
-const EVT = "wcw-theme-change";
-
-const read = (): Theme => {
-  const t = localStorage.getItem(KEY);
-  return t === "light" || t === "dark" ? t : "system";
-};
-const subscribe = (cb: () => void) => {
-  window.addEventListener(EVT, cb);
-  window.addEventListener("storage", cb);
-  return () => {
-    window.removeEventListener(EVT, cb);
-    window.removeEventListener("storage", cb);
-  };
-};
-
-/** The saved Light / Dark / Follow system choice, live across tabs. */
-export function useThemePreference(): ThemePreference {
-  return useSyncExternalStore(subscribe, read, () => "system" as Theme);
-}
 
 /** Device-level preference until account settings exist (then sync per account). */
 export function ThemeControl() {

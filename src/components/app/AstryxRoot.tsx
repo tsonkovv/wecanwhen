@@ -5,7 +5,8 @@ import { Theme } from "@astryxdesign/core/theme";
 import { LinkProvider } from "@astryxdesign/core/Link";
 import { SizeProvider } from "@astryxdesign/core/SizeContext";
 import { themes, defaultThemeSlug } from "@/astryx-themes";
-import { useThemePreference } from "@/components/ThemeControl";
+import { useThemePreference } from "@/components/themePreference";
+import { ToastMount } from "@/components/ui/toast";
 
 /** Astryx design system for the planner: WeCanWhen theme, the user's light/dark choice, Next.js links. */
 export function AstryxRoot({ children }: { children: ReactNode }) {
@@ -15,6 +16,7 @@ export function AstryxRoot({ children }: { children: ReactNode }) {
       {/* Touch-first: large controls everywhere, so every target is comfortably thumb-sized. */}
       <SizeProvider value="lg">
         <LinkProvider component={Link}>{children}</LinkProvider>
+        <ToastMount />
       </SizeProvider>
     </Theme>
   );
