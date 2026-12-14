@@ -76,6 +76,15 @@ const tick = async (loc) => { await loc.evaluate((e) => e.scrollIntoView({ block
   await tick(option());
   await p.getByRole('button', { name: 'Confirm and add to calendar' }).click();
   ok(await vis('text=See it in the calendar'), 'poll confirmed into an event');
+  // Confirmed plan saved as an .ics file for Apple/Google/Outlook, made on the device (WCW-030)
+  const icsReqs = [];
+  const onReq = (r) => { if (!r.url().startsWith('blob:') && !r.url().startsWith('data:')) icsReqs.push(r.url()); };
+  p.on('request', onReq);
+  const [icsDl] = await Promise.all([p.waitForEvent('download'), p.getByRole('button', { name: 'Save to your calendar app' }).click()]);
+  p.off('request', onReq);
+  const ics = require('fs').readFileSync(await icsDl.path(), 'utf8');
+  ok(/\.ics$/.test(icsDl.suggestedFilename()) && ics.startsWith('BEGIN:VCALENDAR\r\n') && /\r\nBEGIN:VEVENT\r\n/.test(ics) && /\r\nDTSTART:\d{8}T\d{6}Z\r\n/.test(ics), `confirmed plan downloads as ${icsDl.suggestedFilename()}`);
+  ok(icsReqs.length === 0, 'calendar file is made on the device (no network request)');
   await p.screenshot({ path: `${out}/app-poll.png`, fullPage: true });
 
   // Plan directly from find time
@@ -86,6 +95,7 @@ const tick = async (loc) => { await loc.evaluate((e) => e.scrollIntoView({ block
   await p.getByRole('button', { name: 'View' }).click();
   await p.waitForURL('**/calendar**');
   ok(await vis('text=Picnic in the park'), 'planned event appears in calendar');
+  ok(await p.getByRole('button', { name: 'Save Picnic in the park to your calendar app' }).isVisible(), 'calendar offers each plan as an .ics file');
   await p.screenshot({ path: `${out}/app-calendar.png`, fullPage: true });
 
   // Shopping, added from the Add sheet without leaving the page

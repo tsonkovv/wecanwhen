@@ -17,6 +17,7 @@ import { useAdd } from "@/components/app/add/AddSheet";
 import { glyph } from "@/components/ui/glyph";
 import { PageHeader, SectionHeader, SpaceFilter, useUndoToast } from "@/components/ui/kit";
 import { hueFor } from "@/components/ui/spaceHue";
+import { downloadPlanIcs } from "@/lib/calendarFile";
 import { addDays, dayBounds, fmtDateLong, fmtRange, fmtTime, fmtWeekdayNarrow, startOfWeek, todayISO, weekDays } from "@/lib/dates";
 import { actions, getState, inScope, memberName, spaceById, useAppState } from "@/lib/store";
 
@@ -139,6 +140,7 @@ function CalendarInner({ initial }: { initial: string }) {
                     endContent={
                       <HStack gap={1} vAlign="center">
                         {e.fromPollId && <Badge label="From poll" variant="purple" />}
+                        <IconButton label={`Save ${e.title} to your calendar app`} variant="ghost" size="lg" icon={<Icon icon={glyph("download")} />} onClick={() => downloadPlanIcs(e)} />
                         <IconButton label={`Delete ${e.title}`} variant="ghost" size="lg" icon={<Icon icon={glyph("trash")} />} onClick={() => { actions.deleteEvent(e.id); undo(`Deleted “${e.title}”`, () => actions.restore("events", e)); }} />
                       </HStack>
                     }
