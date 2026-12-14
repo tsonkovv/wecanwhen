@@ -10,8 +10,9 @@ import "./globals.css";
 const display = Figtree({ variable: "--font-display-face", subsets: ["latin", "latin-ext"], weight: ["600", "700", "800"] });
 const inter = Inter({ variable: "--font-inter", subsets: ["latin", "latin-ext"] });
 
-// Must match ThemeControl's storage key. Applies a saved theme before first paint.
-const themeBoot = `try{var t=localStorage.getItem("wcw-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}`;
+// Must match ThemeControl's storage key and src/lib/prefs.ts. Applies a saved theme,
+// accent colour, text size and motion choice before first paint (no flash).
+const themeBoot = `try{var d=document.documentElement,t=localStorage.getItem("wcw-theme");if(t==="light"||t==="dark")d.setAttribute("data-theme",t);var p=JSON.parse(localStorage.getItem("wcw-prefs")||"{}")||{};if(/^(ocean|forest|coral|rose|graphite)$/.test(p.accent))d.setAttribute("data-accent",p.accent);if(/^(s|l|xl)$/.test(p.textSize))d.setAttribute("data-text",p.textSize);if(p.motion==="reduced")d.setAttribute("data-motion","reduced")}catch(e){}`;
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000"),

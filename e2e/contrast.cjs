@@ -1,13 +1,14 @@
 // Text contrast guard (QA-01, issue #15): every visible text on the landing
 // page, privacy and terms, and every planner screen (demo data) must meet WCAG AA, 4.5:1, or 3:1
-// for large text, in light, system dark and the in-app Dark setting.
+// for large text, in light, system dark and the in-app Dark setting, and with
+// every accent colour from Settings in light and dark.
 // Disabled controls are exempt (WCAG 1.4.3); text over images or gradients
 // can't be measured here and is skipped.
 //   BASE_URL=http://localhost:3000 node e2e/contrast.cjs
 const { chromium, devices } = require('playwright');
 const B = process.env.BASE_URL || 'http://localhost:3000';
 const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓', m); };
-const PAGES = ['/', '/privacy', '/terms', '/t', '/app', '/app/calendar', '/app/find-time', '/app/add', '/app/spaces', '/app/you', '/app/pro', '/app/install', '/app/join'];
+const PAGES = ['/', '/privacy', '/terms', '/t', '/app', '/app/calendar', '/app/find-time', '/app/add', '/app/spaces', '/app/you', '/app/settings', '/app/pro', '/app/install', '/app/join'];
 
 // Runs in the page: lists text below AA contrast.
 function lowContrast() {
@@ -42,13 +43,14 @@ function lowContrast() {
   return bad;
 }
 
-async function check(b, label, colorScheme, setting) {
+async function check(b, label, colorScheme, setting, accent, only) {
   const p = await (await b.newContext({ ...devices['iPhone 13'], colorScheme, reducedMotion: 'reduce' })).newPage();
   await p.goto(B + '/app');
   if (setting) await p.evaluate((t) => localStorage.setItem('wcw-theme', t), setting);
+  if (accent) await p.evaluate((a) => localStorage.setItem('wcw-prefs', JSON.stringify({ accent: a })), accent);
   await p.getByRole('button', { name: /demo data/i }).click();
   await p.waitForSelector('.nav');
-  const pages = [...PAGES];
+  const pages = [...(only || PAGES)];
   for (let i = 0; i < pages.length; i++) {
     await p.goto(B + pages[i], { waitUntil: 'networkidle' });
     await p.waitForTimeout(600);
@@ -64,5 +66,9 @@ async function check(b, label, colorScheme, setting) {
   await check(b, 'light', 'light');
   await check(b, 'system dark', 'dark');
   await check(b, 'Dark setting', 'light', 'dark');
+  // Accent colours from Settings (WCW-035): the screens that use the accent most.
+  for (const a of ['ocean', 'forest', 'coral', 'rose', 'graphite']) {
+    for (const mode of ['light', 'dark']) await check(b, `${a} ${mode}`, mode, null, a, ['/app', '/app/settings', '/app/calendar', '/app/spaces']);
+  }
   await b.close();
 })().catch((e) => { console.error(e.message); process.exit(1); });

@@ -10,7 +10,7 @@ const items = [
   { href: "/app", label: "Today", Icon: IconToday, match: (p: string) => p === "/app" },
   { href: "/app/calendar", label: "Calendar", Icon: IconCalendar, match: (p: string) => p.startsWith("/app/calendar") || p.startsWith("/app/find-time") },
   { href: "/app/spaces", label: "Spaces", Icon: IconSpaces, match: (p: string) => p.startsWith("/app/spaces") || p.startsWith("/app/space") },
-  { href: "/app/you", label: "You", Icon: IconYou, match: (p: string) => ["/app/you", "/app/install", "/app/pro"].some((x) => p.startsWith(x)) },
+  { href: "/app/you", label: "You", Icon: IconYou, match: (p: string) => ["/app/you", "/app/settings", "/app/install", "/app/pro"].some((x) => p.startsWith(x)) },
 ];
 
 /**

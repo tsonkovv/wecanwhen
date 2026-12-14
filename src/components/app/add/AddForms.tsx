@@ -27,6 +27,7 @@ import { intervalFrom, todayISO } from "@/lib/dates";
 import { formatMoney, parseAmountMinor, splitEqually, type Currency } from "@/lib/domain/money";
 import { repeatLabel, type RepeatUnit } from "@/lib/domain/repeat";
 import { ActionError, actions, FORMER_MEMBER, spaceById, ME, type State } from "@/lib/store";
+import { weekStartDay } from "@/lib/prefs";
 
 export type AddKind = "event" | "task" | "shopping" | "poll" | "expense" | "note";
 export type Added = { message: string; href: string; undo?: () => void; celebrate?: boolean };
@@ -89,7 +90,7 @@ function EventForm({ s, opts, onDone }: FormProps) {
     >
       <TextInput label="What" value={title} onChange={(v) => { setTitle(v); setErr(""); }} placeholder="Dinner at ours" hasAutoFocus enterKeyHint="next" status={err ? { type: "error", message: err } : undefined} />
       <SpaceField s={s} value={spaceId} onChange={setSpaceId} />
-      <DateInput label="Day" value={asDate(date)} onChange={(v) => v && setDate(v)} format="date_weekday" weekStartsOn="mon" />
+      <DateInput label="Day" value={asDate(date)} onChange={(v) => v && setDate(v)} format="date_weekday" weekStartsOn={weekStartDay()} />
       <Switch label="All day" value={allDay} onChange={setAllDay} labelSpacing="spread" labelPosition="start" />
       {!allDay && (
         <HStack gap={3}>
@@ -127,7 +128,7 @@ function TaskForm({ s, opts, onDone }: FormProps) {
     >
       <TextInput label="Task" value={title} onChange={(v) => { setTitle(v); setErr(""); }} placeholder="Take out recycling" hasAutoFocus status={err ? { type: "error", message: err } : undefined} />
       <SpaceField s={s} value={spaceId} onChange={(id) => { setSpaceId(id); setWho(""); }} />
-      <DateInput label="Due" isOptional value={due ? asDate(due) : undefined} onChange={(v) => setDue(v)} hasClear format="date_weekday" weekStartsOn="mon" />
+      <DateInput label="Due" isOptional value={due ? asDate(due) : undefined} onChange={(v) => setDue(v)} hasClear format="date_weekday" weekStartsOn={weekStartDay()} />
       <Selector
           label="Who"
           presentation="adaptive"
@@ -235,7 +236,7 @@ function PollForm({ s, opts, onDone }: FormProps) {
         <TextInput key={i} label={`Option ${i + 1}`} value={o} onChange={(v) => setOptions((p) => p.map((x, j) => (j === i ? v : x)))} placeholder={i === 0 ? "Pizza" : i === 1 ? "Ramen" : "Another idea"} />
       ))}
       {options.length < 8 && <Button label="Add option" variant="ghost" icon={<Icon icon={glyph("plus")} />} onClick={() => setOptions((p) => [...p, ""])} />}
-      <DateInput label="Voting closes" isOptional value={deadline ? asDate(deadline) : undefined} onChange={setDeadline} hasClear format="date" weekStartsOn="mon" />
+      <DateInput label="Voting closes" isOptional value={deadline ? asDate(deadline) : undefined} onChange={setDeadline} hasClear format="date" weekStartsOn={weekStartDay()} />
       <Text type="supporting" color="secondary">Choosing between dates? Use Find time: its options turn into calendar plans.</Text>
     </Form>
   );
