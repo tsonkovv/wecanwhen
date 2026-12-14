@@ -507,3 +507,45 @@ p, .caption, .lead { text-wrap: pretty; }
   .burst { display: none; }
 }
 } /* @layer app */
+
+/* ---------- Personalisation (WCW-034, src/lib/prefs.ts) ----------
+   Unlayered on purpose: beats the theme's layered tokens. Attributes are set on
+   <html> by the boot script in app/layout.tsx before first paint. Each accent
+   keeps its fill at 4.5:1 or more against its on-accent text, light and dark. */
+html[data-accent] [data-astryx-theme] {
+  --color-accent-muted: color-mix(in oklch, var(--color-accent) 22%, transparent);
+}
+html[data-accent="ocean"] [data-astryx-theme] {
+  --color-accent: light-dark(#0B4F8A, #8EC5FF); --color-on-accent: light-dark(#FFFFFF, #062A4D);
+  --color-text-accent: light-dark(#0B5FA5, #A9D3FF); --color-icon-accent: light-dark(#0B5FA5, #A9D3FF);
+}
+html[data-accent="forest"] [data-astryx-theme] {
+  --color-accent: light-dark(#1E5B3A, #8FD9A8); --color-on-accent: light-dark(#FFFFFF, #0B2E1A);
+  --color-text-accent: light-dark(#1F6B43, #A6E5BC); --color-icon-accent: light-dark(#1F6B43, #A6E5BC);
+}
+html[data-accent="coral"] [data-astryx-theme] {
+  --color-accent: light-dark(#9A3412, #FFB59A); --color-on-accent: light-dark(#FFFFFF, #4A1505);
+  --color-text-accent: light-dark(#A63D17, #FFC2AA); --color-icon-accent: light-dark(#A63D17, #FFC2AA);
+}
+html[data-accent="rose"] [data-astryx-theme] {
+  --color-accent: light-dark(#9D174D, #F9A8D4); --color-on-accent: light-dark(#FFFFFF, #4A0B26);
+  --color-text-accent: light-dark(#A61B55, #FBB9DD); --color-icon-accent: light-dark(#A61B55, #FBB9DD);
+}
+html[data-accent="graphite"] [data-astryx-theme] {
+  --color-accent: light-dark(#27272A, #E4E4E7); --color-on-accent: light-dark(#FFFFFF, #18181B);
+  --color-text-accent: light-dark(#3F3F46, #E4E4E7); --color-icon-accent: light-dark(#3F3F46, #E4E4E7);
+}
+
+/* Text size: the theme's type scale is in rem, so the root size scales every screen. */
+html[data-text="s"] { font-size: 93.75%; }
+html[data-text="l"] { font-size: 112.5%; }
+html[data-text="xl"] { font-size: 125%; }
+
+/* Reduce motion chosen in the app, even when the phone's own setting is off. */
+html[data-motion="reduced"] *, html[data-motion="reduced"] *::before, html[data-motion="reduced"] *::after {
+  animation-duration: 0.01ms !important; animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important; scroll-behavior: auto !important;
+}
+html[data-motion="reduced"]::view-transition-group(*),
+html[data-motion="reduced"]::view-transition-old(*),
+html[data-motion="reduced"]::view-transition-new(*) { animation: none !important; }

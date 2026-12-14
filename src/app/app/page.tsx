@@ -20,6 +20,7 @@ import { hueFor } from "@/components/ui/spaceHue";
 import { addDays, atLocal, fmtDateLong, fmtDayShort, fmtHours, fmtTime, greeting, isoFromMs, todayISO } from "@/lib/dates";
 import { nextSharedTime } from "@/lib/plan";
 import { inScope, spaceById, useAppState, ME } from "@/lib/store";
+import { isOn, usePrefs, type TodayCard } from "@/lib/prefs";
 
 /**
  * Today: what matters now, in the order you act on it. The next confirmed
@@ -40,6 +41,9 @@ export default function TodayPage() {
   const sharedSpaces = s.spaces.filter((x) => x.kind !== "personal");
   const taskRow = useTaskRows(s, true);
   const shopRow = useShopRows(s);
+  // Settings → Today and Features decide which cards show here.
+  const prefs = usePrefs();
+  const show = (c: TodayCard) => !prefs.todayHidden.includes(c);
 
   return (
     <VStack gap={6}>
@@ -50,7 +54,7 @@ export default function TodayPage() {
       />
       <SpaceFilter s={s} />
 
-      {next ? (
+      {!show("next") ? null : next ? (
         <Card variant="green" padding={5} elevation="low">
           <VStack gap={3}>
             <HStack justify="between" vAlign="center">
@@ -94,7 +98,7 @@ export default function TodayPage() {
         </Card>
       )}
 
-      <VStack gap={3} as="section" aria-labelledby="up-h">
+      {show("upcoming") && <VStack gap={3} as="section" aria-labelledby="up-h">
         <SectionHeader id="up-h" title="Coming up" action={<Button variant="ghost" label="Calendar" href="/app/calendar" />} />
         {events.length === 0 ? (
           <Card variant="muted">
@@ -118,9 +122,9 @@ export default function TodayPage() {
             </List>
           </Card>
         )}
-      </VStack>
+      </VStack>}
 
-      {polls.length > 0 && (
+      {polls.length > 0 && isOn(prefs, "polls") && (
         <VStack gap={3} as="section" aria-labelledby="poll-h">
           <SectionHeader id="poll-h" title="Waiting for your vote" />
           <Card padding={0}>
@@ -144,7 +148,7 @@ export default function TodayPage() {
         </VStack>
       )}
 
-      <VStack gap={3} as="section" aria-labelledby="task-h">
+      {show("tasks") && <VStack gap={3} as="section" aria-labelledby="task-h">
         <SectionHeader id="task-h" title="To do" action={<Button variant="ghost" label="Add task" icon={<Icon icon={glyph("plus")} />} onClick={() => add("task")} />} />
         {tasks.length === 0 ? (
           <Card variant="muted"><EmptyState isCompact title="All clear" description="Nothing to do. Enjoy it." /></Card>
@@ -153,9 +157,9 @@ export default function TodayPage() {
             <List hasDividers>{tasks.map(taskRow)}</List>
           </Card>
         )}
-      </VStack>
+      </VStack>}
 
-      <VStack gap={3} as="section" aria-labelledby="shop-h">
+      {isOn(prefs, "shopping") && <VStack gap={3} as="section" aria-labelledby="shop-h">
         <SectionHeader id="shop-h" title="Shopping" action={<Button variant="ghost" label="Add items" icon={<Icon icon={glyph("plus")} />} onClick={() => add("shopping")} />} />
         {shopping.length === 0 ? (
           <Card variant="muted"><EmptyState isCompact title="The list is empty" /></Card>
@@ -172,7 +176,7 @@ export default function TodayPage() {
             </HStack>
           </ClickableCard>
         )}
-      </VStack>
+      </VStack>}
     </VStack>
   );
 }

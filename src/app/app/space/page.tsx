@@ -35,6 +35,7 @@ import { memberCap } from "@/lib/domain/entitlements";
 import { ActionError, actions, memberName, memberRemovalBlock, spaceById, useAppState, ME, type Space, type State } from "@/lib/store";
 import { createInviteLink, InviteError } from "@/lib/cloud/sync";
 import { cloudEnabled } from "@/lib/cloud/client";
+import { isOn, usePrefs, type Feature } from "@/lib/prefs";
 
 type TabKey = "shopping" | "tasks" | "polls" | "money" | "notes" | "people";
 
@@ -61,16 +62,20 @@ function SpaceInner({ id, requested }: { id: string | null; requested: TabKey | 
   const sp = spaceById(s, id);
   const isShared = !!sp && sp.kind !== "personal";
   const count = (n: number) => (n ? <Badge label={String(n)} /> : undefined);
-  const tabs: { k: TabKey; label: string; end?: React.ReactNode }[] = sp
+  const prefs = usePrefs();
+  const all: { k: TabKey; label: string; end?: React.ReactNode; feature?: Feature }[] = sp
     ? [
-        { k: "shopping", label: "Shopping", end: count(s.shopping.filter((x) => x.spaceId === sp.id && !x.done).length) },
+        { k: "shopping", label: "Shopping", feature: "shopping", end: count(s.shopping.filter((x) => x.spaceId === sp.id && !x.done).length) },
         { k: "tasks", label: "Tasks", end: count(s.tasks.filter((x) => x.spaceId === sp.id && !x.done).length) },
-        ...(isShared ? [{ k: "polls" as TabKey, label: "Polls", end: count(s.polls.filter((p) => p.spaceId === sp.id && !p.confirmedOptionId).length) }, { k: "money" as TabKey, label: "Expenses" }] : []),
-        { k: "notes", label: "Notes" },
+        ...(isShared ? [{ k: "polls" as TabKey, label: "Polls", feature: "polls" as Feature, end: count(s.polls.filter((p) => p.spaceId === sp.id && !p.confirmedOptionId).length) }, { k: "money" as TabKey, label: "Expenses", feature: "expenses" as Feature }] : []),
+        { k: "notes", label: "Notes", feature: "notes" },
         ...(isShared ? [{ k: "people" as TabKey, label: "People" }] : []),
       ]
     : [];
-  const fallback: TabKey = sp?.kind === "friends" ? "polls" : "shopping";
+  // Settings → Features hides modules this person doesn't use; their data stays.
+  const tabs = all.filter((t) => !t.feature || isOn(prefs, t.feature));
+  const preferred: TabKey = sp?.kind === "friends" ? "polls" : "shopping";
+  const fallback: TabKey = tabs.some((t) => t.k === preferred) ? preferred : "tasks";
   const [tab, setTab] = useState<TabKey>(requested && tabs.some((t) => t.k === requested) ? requested : fallback);
 
   if (!sp) {

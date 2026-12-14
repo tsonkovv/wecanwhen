@@ -1,0 +1,217 @@
+"use client";
+import { Button } from "@astryxdesign/core/Button";
+import { Card } from "@astryxdesign/core/Card";
+import { HStack } from "@astryxdesign/core/HStack";
+import { Icon } from "@astryxdesign/core/Icon";
+import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
+import { Selector } from "@astryxdesign/core/Selector";
+import { Switch } from "@astryxdesign/core/Switch";
+import { Text } from "@astryxdesign/core/Text";
+import { VStack } from "@astryxdesign/core/VStack";
+import { ThemeControl } from "@/components/ThemeControl";
+import { glyph } from "@/components/ui/glyph";
+import { PageHeader, SectionHeader, Tile, useUndoToast } from "@/components/ui/kit";
+import { addDays, fmtDateShort, fmtTime, startOfWeek, todayISO, atLocal } from "@/lib/dates";
+import {
+  ACCENTS, DEFAULT_PREFS, getPrefs, haptic, localeWeekStart, resetPrefs, setPrefs, usePrefs, weekStartDay,
+  type Clock, type Feature, type Prefs, type StartScreen, type TextSize, type TodayCard, type WeekStart,
+} from "@/lib/prefs";
+
+const DAY_NAME = { 0: "Sunday", 1: "Monday", 6: "Saturday" } as const;
+
+const FEATURES: { f: Feature; label: string; description: string }[] = [
+  { f: "shopping", label: "Shopping list", description: "Things to buy, ticked off in the shop" },
+  { f: "polls", label: "Polls", description: "Vote on dates and ideas in shared spaces" },
+  { f: "expenses", label: "Expenses", description: "Split costs and settle up" },
+  { f: "notes", label: "Notes", description: "Door codes, ideas, gift lists" },
+];
+
+const TODAY: { c: TodayCard; label: string }[] = [
+  { c: "next", label: "Next shared time" },
+  { c: "upcoming", label: "Coming up this week" },
+  { c: "tasks", label: "To do" },
+];
+
+/**
+ * Settings (WCW-034): make the app fit how you use it. Grouped like phone
+ * settings, every change applies at once with a live preview, nothing needs a
+ * Save button. These choices belong to this device and never leave it; they are
+ * not part of backups or sync.
+ */
+export default function SettingsPage() {
+  const p = usePrefs();
+  const toast = useUndoToast();
+  const today = todayISO();
+  const first = weekStartDay(p);
+  const weekFrom = startOfWeek(addDays(today, 7), first);
+  const sample = atLocal(today, "18:30");
+
+  /** Apply a change now and offer Undo for the ones that change the whole app. */
+  const change = (patch: Partial<Prefs>, message?: string) => {
+    const before = getPrefs();
+    setPrefs(patch);
+    haptic(8);
+    if (message) toast(message, () => setPrefs(before));
+  };
+  const flip = <T extends string>(arr: T[], v: T) => (arr.includes(v) ? arr.filter((x) => x !== v) : [...arr, v]);
+  const changed = JSON.stringify(p) !== JSON.stringify(DEFAULT_PREFS);
+
+  return (
+    <VStack gap={6}>
+      <PageHeader eyebrow="You" title="Settings" />
+      <Text color="secondary" textWrap="pretty">Make WeCanWhen work the way you do. Changes apply straight away and stay on this phone.</Text>
+
+      {/* ---------- Appearance ---------- */}
+      <VStack gap={3} as="section" aria-labelledby="look-h">
+        <SectionHeader id="look-h" title="Appearance" />
+        <Text weight="semibold">Theme</Text>
+        <ThemeControl />
+        <VStack gap={2}>
+          <Text weight="semibold" id="accent-l">Accent colour</Text>
+          <div className="accent-row" role="radiogroup" aria-labelledby="accent-l">
+            {ACCENTS.map((a) => (
+              <button
+                key={a.id}
+                type="button"
+                role="radio"
+                aria-checked={p.accent === a.id}
+                aria-label={a.label}
+                className="accent-swatch"
+                data-swatch={a.id}
+                onClick={() => p.accent !== a.id && change({ accent: a.id }, `${a.label} accent`)}
+              >
+                <span aria-hidden />
+                <small>{a.label}</small>
+              </button>
+            ))}
+          </div>
+        </VStack>
+        <Text weight="semibold">Text size</Text>
+        <SegmentedControl label="Text size" value={p.textSize} onChange={(v) => change({ textSize: v as TextSize })} layout="fill">
+          <SegmentedControlItem value="s" label="Small" />
+          <SegmentedControlItem value="m" label="Default" />
+          <SegmentedControlItem value="l" label="Large" />
+          <SegmentedControlItem value="xl" label="Larger" />
+        </SegmentedControl>
+        <Card padding={4} variant="muted" aria-label="Preview">
+          <HStack gap={3} vAlign="center">
+            <Tile hue="purple">{new Date(sample).getDate()}</Tile>
+            <VStack gap={0.5}>
+              <Text weight="semibold">Dinner at Lina’s</Text>
+              <Text type="supporting" color="secondary" hasTabularNumbers>{fmtDateShort(today)} · {fmtTime(sample)}</Text>
+            </VStack>
+            <span className="grow" />
+            <Button variant="primary" label="Going" size="md" />
+          </HStack>
+        </Card>
+        <Switch
+          label="Reduce motion"
+          description="Calmer screens: no page slides, bounces or celebrations. If your phone already asks for less motion, the app always follows it."
+          value={p.motion === "reduced"}
+          onChange={(on) => change({ motion: on ? "reduced" : "auto" })}
+          labelPosition="start" labelSpacing="spread"
+          width="100%"
+        />
+        <Switch
+          label="Vibration"
+          description="A small tick when a plan is made. Android phones only."
+          value={p.haptics}
+          onChange={(on) => change({ haptics: on })}
+          labelPosition="start" labelSpacing="spread"
+          width="100%"
+        />
+      </VStack>
+
+      {/* ---------- Calendar and time ---------- */}
+      <VStack gap={3} as="section" aria-labelledby="time-h">
+        <SectionHeader id="time-h" title="Calendar and time" />
+        <Selector
+          label="Week starts on"
+          value={p.weekStart}
+          onChange={(v) => v && change({ weekStart: v as WeekStart })}
+          options={[
+            { value: "auto", label: `Automatic (${DAY_NAME[localeWeekStart()]})` },
+            { value: "mon", label: "Monday" },
+            { value: "sun", label: "Sunday" },
+            { value: "sat", label: "Saturday" },
+          ]}
+          presentation="adaptive"
+        />
+        <Text weight="semibold">Clock</Text>
+        <SegmentedControl label="Clock" value={p.clock} onChange={(v) => change({ clock: v as Clock })} layout="fill">
+          <SegmentedControlItem value="auto" label="Automatic" />
+          <SegmentedControlItem value="12" label="12-hour" />
+          <SegmentedControlItem value="24" label="24-hour" />
+        </SegmentedControl>
+        <Text type="supporting" color="secondary" hasTabularNumbers>
+          Next week starts {fmtDateShort(weekFrom)}. Times look like {fmtTime(sample)}.
+        </Text>
+      </VStack>
+
+      {/* ---------- Home ---------- */}
+      <VStack gap={3} as="section" aria-labelledby="home-h">
+        <SectionHeader id="home-h" title="Home" />
+        <Selector
+          label="Open the app on"
+          value={p.startScreen}
+          onChange={(v) => v && change({ startScreen: v as StartScreen })}
+          options={[
+            { value: "today", label: "Today" },
+            { value: "calendar", label: "Calendar" },
+            { value: "find-time", label: "Find time" },
+            { value: "spaces", label: "Spaces" },
+          ]}
+          presentation="adaptive"
+        />
+        <Card padding={4}>
+          <VStack gap={3}>
+            <Text weight="semibold">Show on Today</Text>
+            {TODAY.map(({ c, label }) => {
+              const on = !p.todayHidden.includes(c);
+              return <Switch key={c} label={label} value={on} onChange={() => change({ todayHidden: flip(p.todayHidden, c) })} labelPosition="start" labelSpacing="spread" width="100%" />;
+            })}
+          </VStack>
+        </Card>
+      </VStack>
+
+      {/* ---------- Features ---------- */}
+      <VStack gap={3} as="section" aria-labelledby="feat-h">
+        <SectionHeader id="feat-h" title="Features you use" />
+        <Text color="secondary" textWrap="pretty">Switch off what you don’t need. It disappears from Today, Add and your spaces. Nothing is deleted, and other people in your spaces still see it.</Text>
+        <Card padding={4}>
+          <VStack gap={3}>
+            {FEATURES.map(({ f, label, description }) => {
+              const on = !p.hidden.includes(f);
+              return (
+                <Switch
+                  key={f}
+                  label={label}
+                  description={description}
+                  value={on}
+                  onChange={() => change({ hidden: flip(p.hidden, f) }, on ? `${label} hidden` : undefined)}
+                  labelPosition="start" labelSpacing="spread"
+                  width="100%"
+                />
+              );
+            })}
+          </VStack>
+        </Card>
+      </VStack>
+
+      {changed && (
+        <HStack>
+          <Button
+            variant="secondary"
+            label="Reset all settings"
+            icon={<Icon icon={glyph("undo")} />}
+            onClick={() => {
+              const before = getPrefs();
+              resetPrefs();
+              toast("Settings reset", () => setPrefs(before));
+            }}
+          />
+        </HStack>
+      )}
+    </VStack>
+  );
+}

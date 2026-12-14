@@ -206,3 +206,29 @@
 
 /* QA-07: shown above every page while saves to this device fail. */
 .save-warning { margin-block-end: 16px; }
+
+/* Settings (WCW-034): accent swatches, 48 px targets, a ring on the chosen one. */
+@layer app {
+  .shell .grow { flex: 1 1 auto; }
+  .shell .accent-row { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
+  .shell .accent-swatch {
+    display: grid; justify-items: center; gap: 6px; min-height: 48px; padding: 4px 0; border: 0; background: none;
+    color: var(--color-text-secondary); font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent;
+  }
+  .shell .accent-swatch small { font-size: 0.75rem; }
+  .shell .accent-swatch span {
+    width: 40px; height: 40px; border-radius: 999px; background: var(--sw);
+    box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--color-text-primary) 12%, transparent);
+    transition: transform var(--dur-quick, 180ms) cubic-bezier(.34,1.56,.64,1), box-shadow 160ms;
+  }
+  .shell .accent-swatch:active span { transform: scale(.9); }
+  .shell .accent-swatch[aria-checked="true"] { color: var(--color-text-primary); font-weight: 650; }
+  .shell .accent-swatch[aria-checked="true"] span { box-shadow: 0 0 0 3px var(--color-background-body), 0 0 0 5px var(--sw); }
+  .shell .accent-swatch:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; border-radius: 12px; }
+  .shell [data-swatch="plum"] { --sw: light-dark(#3F2766, #C9A7F2); }
+  .shell [data-swatch="ocean"] { --sw: light-dark(#0B4F8A, #8EC5FF); }
+  .shell [data-swatch="forest"] { --sw: light-dark(#1E5B3A, #8FD9A8); }
+  .shell [data-swatch="coral"] { --sw: light-dark(#9A3412, #FFB59A); }
+  .shell [data-swatch="rose"] { --sw: light-dark(#9D174D, #F9A8D4); }
+  .shell [data-swatch="graphite"] { --sw: light-dark(#27272A, #E4E4E7); }
+}

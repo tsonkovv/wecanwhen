@@ -11,6 +11,8 @@ import { VStack } from "@astryxdesign/core/VStack";
 import { useToast } from "@/components/ui/toast";
 import { AddForm, type AddKind } from "@/components/app/add/AddForms";
 import { ADD_KINDS } from "@/components/app/add/AddSheet";
+import { visibleKinds } from "@/components/app/add/kinds";
+import { usePrefs } from "@/lib/prefs";
 import { glyph } from "@/components/ui/glyph";
 import { PageHeader } from "@/components/ui/kit";
 import { celebrate } from "@/lib/celebrate";
@@ -40,13 +42,14 @@ function AddInner({ initial, date }: { initial: AddKind; date: string }) {
   const s = useAppState()!;
   const router = useRouter();
   const showToast = useToast();
+  const prefs = usePrefs();
   const [kind, setKind] = useState<AddKind>(initial);
   const [nonce, setNonce] = useState(0);
   return (
     <VStack gap={5}>
       <PageHeader title="Add" />
       <Grid columns={3} gap={2} role="tablist" aria-label="What to add">
-        {ADD_KINDS.map((k) => (
+        {visibleKinds(prefs).map((k) => (
           <ClickableCard key={k.k} label={k.label} variant={kind === k.k ? k.hue : "default"} elevation={kind === k.k ? "low" : "none"} padding={3} onClick={() => setKind(k.k)}>
             <VStack gap={1.5} hAlign="center">
               <Icon icon={glyph(k.icon)} size="lg" color={k.hue} />
