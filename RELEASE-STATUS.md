@@ -61,6 +61,7 @@ Collisions found and fixed while integrating:
 
 ## Internal tooling (not part of the public site)
 - WCW-020: draft-only marketing, SEO, support and product agents in `.claude/agents/`. Not yet tried in a session.
+- WCW-037 Founder HQ backend (`engineering/FOUNDER-HQ-BACKEND.md`): private `hq` schema + `hq-api` Edge Function + GitHub sync. *Built and tested:* 43 SQL checks and 11 API tests on local Postgres. *Not done:* migration not applied, function not deployed, secrets not set (D54 proposed); mapping to Founder HQ's own data shape waits for an HQ export.
 
 ## Proposed (not yet approved)
 - WCW-023 MVP scope review: `operations/MVP-SCOPE-REVIEW.md` (decisions D26–D32).
