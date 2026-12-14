@@ -386,3 +386,12 @@ export async function claimInvite(token: string): Promise<string> {
 }
 
 export const _test = { normalizeIds };
+
+/**
+ * Forgets every change waiting to upload. Only for after the account itself
+ * was deleted (WCW-013): those changes have nowhere to go.
+ */
+export function discardOutbox() {
+  queue = [];
+  saveQueue();
+}
