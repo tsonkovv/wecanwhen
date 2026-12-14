@@ -13,6 +13,8 @@ import { Icon } from "@/components/Icon";
 import { BRAND } from "@/lib/brand";
 import { celebrate } from "@/lib/celebrate";
 import { downloadPlanIcs } from "@/lib/calendarFile";
+import { countStep } from "@/lib/togetherCount";
+import type { TogetherStep } from "@/lib/domain/togetherSteps";
 import { todayISO } from "@/lib/dates";
 import {
   MAX_PEOPLE, cleanName, decodeTogether, emptyWeek, encodeTogether, isOver, sharedBlocks, verdict, withPerson, type Together,
@@ -115,6 +117,7 @@ function Create() {
     if (!n) return setError("Add your name (or a nickname) so they know who it’s from.");
     if (!free.some(Boolean)) return setError("Tap at least one time you’re free.");
     saveName(n);
+    countStep("link_made");
     setHash(encodeTogether({ v: 1, week, people: [{ name: n, free }] }));
   };
   return (
@@ -151,12 +154,16 @@ function Linked({ t, code }: { t: Together; code: string }) {
   const inLink = t.people.some((p) => sameName(p.name, me));
   const [view, setView] = useState<"answer" | "result">(inLink ? "result" : "answer");
   const [reveal, setReveal] = useState(false);
+  useEffect(() => {
+    if (!inLink) countStep("link_opened");
+  }, [inLink]);
   if (view === "answer") {
     return (
       <Answer
         t={t}
         initialName={inLink ? "" : me}
         onDone={(next) => {
+          countStep("answered");
           setHash(encodeTogether(next));
           setReveal(true);
           setView("result");
@@ -227,7 +234,7 @@ function Result({ t, code, reveal, onAdd }: { t: Together; code: string; reveal:
         <p className="ft-kicker">Your link is ready</p>
         <h1 ref={headRef} tabIndex={-1}>Now send it to your person</h1>
         <p className="ft-lead">When they tap their times, you’ll both see when you’re free together. Open the link again any time to check.</p>
-        <ShareBox code={code} text={text} label="Send the link" setStatus={setStatus} />
+        <ShareBox code={code} text={text} label="Send the link" step="link_sent" setStatus={setStatus} />
         <p className="ft-status" aria-live="polite">{status}</p>
         <button type="button" className="ft-linkbtn" onClick={() => setHash("")}>Start over</button>
       </Shell>
@@ -271,7 +278,7 @@ function Result({ t, code, reveal, onAdd }: { t: Together; code: string; reveal:
 
       <section className="ft-section" aria-labelledby="ft-send">
         <h2 id="ft-send">Send it back</h2>
-        <ShareBox code={code} text={t.people.length === 2 ? "Here’s when we’re free together this week:" : "Here’s when we’re all free this week. Not in yet? Add your times:"} label="Share the result" setStatus={setStatus} />
+        <ShareBox code={code} text={t.people.length === 2 ? "Here’s when we’re free together this week:" : "Here’s when we’re all free this week. Not in yet? Add your times:"} label="Share the result" step="result_shared" setStatus={setStatus} />
         {onAdd && <button type="button" className="btn secondary block" onClick={onAdd}>Add someone else on this phone</button>}
       </section>
       <p className="ft-status" aria-live="polite">{status}</p>
@@ -281,11 +288,11 @@ function Result({ t, code, reveal, onAdd }: { t: Together; code: string; reveal:
   );
 }
 
-function ShareBox({ code, text, label, setStatus }: { code: string; text: string; label: string; setStatus: (s: string) => void }) {
+function ShareBox({ code, text, label, step, setStatus }: { code: string; text: string; label: string; step: TogetherStep; setStatus: (s: string) => void }) {
   const url = linkFor(code);
   return (
     <div className="ft-share">
-      <button type="button" className="btn block" onClick={async () => setStatus(await shareLink(text, url))}>
+      <button type="button" className="btn block" onClick={async () => { countStep(step); setStatus(await shareLink(text, url)); }}>
         <Icon name="share" size={18} /> {label}
       </button>
       <div className="ft-copy">
@@ -294,6 +301,7 @@ function ShareBox({ code, text, label, setStatus }: { code: string; text: string
           type="button"
           className="chip"
           onClick={async () => {
+            countStep(step);
             try {
               await navigator.clipboard.writeText(url);
               setStatus("Link copied.");
@@ -320,6 +328,7 @@ function CardMaker({ t, setStatus }: { t: Together; setStatus: (s: string) => vo
       const dark = root.dataset.theme === "dark" || (root.dataset.theme !== "light" && window.matchMedia("(prefers-color-scheme: dark)").matches);
       const file = await cardFile(t, { shape, dark, initialsOnly: initials });
       const how = await shareOrSave(file, `${verdict(t.people).headline} #WhenAreWeFree wecanwhen.app/t`);
+      countStep("card_saved");
       setStatus(how === "saved" ? "Picture saved. Post it to your story or send it to your person." : "");
     } catch {
       setStatus("Couldn’t make the picture on this device. A screenshot works too.");
@@ -354,6 +363,7 @@ function KeepIt({ t }: { t: Together }) {
     if (me < 0) return setError("Pick which one is you.");
     try {
       actions.importTogether(t, me);
+      countStep("kept");
       router.push("/app/find-time");
     } catch (e) {
       setError(e instanceof ActionError ? e.message : "Couldn’t save it on this device.");
