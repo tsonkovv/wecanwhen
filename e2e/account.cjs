@@ -51,16 +51,14 @@ const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
   await p.click('button:has-text("Email me a code")');
   await p.waitForSelector('text=We sent a sign-in code');
   ok(calls.some((c) => c.startsWith('POST /otp') && c.includes('"email":"pat@example.com"')), 'code requested for the normalised email');
-  await p.fill('input[aria-label="Sign-in code"]', '000000');
-  await p.click('button:has-text("Sign in")');
+  await p.fill('input[aria-label="Sign-in code"]', '000000'); // the 6th digit submits: no Sign in tap
   const alert = p.locator('[role=alert]').filter({ hasText: /wrong or has expired/ });
   await alert.waitFor({ timeout: 10000 }).catch(() => {});
   ok(await p.locator('form').getByText(/wrong or has expired/).isVisible(), 'wrong code shows a friendly error next to the code');
   ok(await alert.count() === 1, 'the error is announced once, not twice');
   await p.fill('input[aria-label="Sign-in code"]', '123 456');
-  await p.click('button:has-text("Sign in")');
   await p.waitForSelector('text=Signed in as');
-  ok(await p.isVisible('text=pat@example.com'), 'correct code signs in');
+  ok(await p.isVisible('text=pat@example.com'), 'pasting the right code over a wrong one signs in without a tap');
   const local = await p.evaluate(() => JSON.parse(localStorage.getItem('wcw-data-v1')).profile.name);
   ok(local === 'Pat', 'on-device data untouched by sign-in');
   await p.reload({ waitUntil: 'networkidle' });

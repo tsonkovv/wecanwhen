@@ -35,8 +35,7 @@ const tick = async (loc) => { await loc.evaluate((e) => e.scrollIntoView({ block
   await p.getByLabel('What should we call you?').fill('Pat');
   await p.getByRole('button', { name: 'Continue' }).click();
   await p.getByRole('radio', { name: 'Couple' }).check({ force: true });
-  await p.getByRole('button', { name: 'Continue' }).click();
-  await p.getByLabel('Person 1').fill('Robin');
+  await p.getByLabel('Your partner').fill('Robin');
   await p.screenshot({ path: `${out}/app-onboarding.png` });
   await p.getByRole('button', { name: /^Create/ }).click();
   ok(await vis('h1:has-text("Pat")'), 'onboarding completes into Today');
