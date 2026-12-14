@@ -14,6 +14,7 @@
 ## On main
 **Built and tested:** landing page with interactive overlap demo, pricing and install guide; planner (`/app`) with onboarding or demo data, spaces with Free caps, Find time (confirmed vs possible windows, unknown never free), plans, date polls with tie handling, calendar, tasks, shopping, notes, expenses with exact splits and settle-up, theme, backup export/restore, delete all; installable PWA with offline shell; static export for Hostinger with `.htaccess`; CI and founder-approved Release action with release guard.
 **Local only:** all data stays on the device; people in a space are names, not accounts.
+**Dark mode (QA-01, issue #15), rechecked 2026-12-14 on main @ a693710:** fixed by the WCW-026/027 redesign. A new e2e check (`e2e/contrast.cjs`, part of `npm run e2e`) measures every visible text on the landing page and all planner screens with demo data in light, system dark and the Dark setting: all pass WCAG AA (4.5:1, 3:1 large). Disabled buttons and text over images or gradients are not measured. *Not yet:* sheets and dialogs, real-phone check.
 
 ## Integration of the open PRs (branch `integration`, not yet on main)
 All open branches were merged together in dependency order and checked as one codebase in the agent container (Node 22, PostgreSQL 16, Chromium):
