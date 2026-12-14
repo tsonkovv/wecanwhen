@@ -203,3 +203,6 @@
   .astryx-time-input input[type="time"],
   .astryx-date-input input[type="date"] { height: auto; align-self: center; }
 }
+
+/* QA-07: shown above every page while saves to this device fail. */
+.save-warning { margin-block-end: 16px; }
