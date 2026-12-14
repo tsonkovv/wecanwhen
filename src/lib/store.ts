@@ -12,6 +12,7 @@ import { canCreateSharedSpace, canInvite, memberCap, type SpaceKind } from "./do
 import { addDays, atLocal, intervalFrom, todayISO } from "./dates";
 import { CURRENT_SCHEMA, migrate } from "./domain/schema";
 import { checkData } from "./domain/validate";
+import { recordError } from "./diagnostics";
 
 export const ME = "me";
 
@@ -131,11 +132,72 @@ export function onLocalChange(fn: ChangeListener) {
   return () => changeListeners.delete(fn);
 }
 
-function write(next: State) {
-  state = next;
+/**
+ * Whether the last save to this device failed (storage full, blocked or in a
+ * private window). The app keeps working from memory, so the user must be told
+ * before they close the tab and lose the changes (QA-07).
+ */
+let saveFailed = false;
+const saveListeners = new Set<() => void>();
+
+function setSaveFailed(failed: boolean) {
+  if (failed === saveFailed) return;
+  saveFailed = failed;
+  saveListeners.forEach((l) => l());
+}
+
+/** Tries to save the current state again. Returns true when it is now stored. */
+function persist(next: State): boolean {
   try {
     localStorage.setItem(KEY, JSON.stringify(next));
-  } catch {}
+    setSaveFailed(false);
+    return true;
+  } catch (err) {
+    if (!saveFailed) recordError("error", new Error(`Could not save on this device: ${(err as Error)?.name ?? "unknown"}`));
+    setSaveFailed(true);
+    return false;
+  }
+}
+
+export function saveFailedNow(): boolean {
+  return saveFailed;
+}
+
+/** True while changes exist only in memory and will be lost on reload. */
+export function useSaveFailed(): boolean {
+  return useSyncExternalStore(
+    (cb) => {
+      saveListeners.add(cb);
+      return () => saveListeners.delete(cb);
+    },
+    () => saveFailed,
+    () => false,
+  );
+}
+
+/** Retries the save, e.g. after the user freed space. */
+export function retrySave(): boolean {
+  return persist(get());
+}
+
+/**
+ * Asks the browser not to evict this site's storage (Safari can clear it after
+ * 7 days without a visit). Best effort: browsers may decide silently.
+ */
+export async function requestPersistentStorage(): Promise<boolean> {
+  try {
+    const sm = typeof navigator !== "undefined" ? navigator.storage : undefined;
+    if (!sm?.persist) return false;
+    if (sm.persisted && (await sm.persisted())) return true;
+    return await sm.persist();
+  } catch {
+    return false;
+  }
+}
+
+function write(next: State) {
+  state = next;
+  persist(next);
   listeners.forEach((l) => l());
 }
 

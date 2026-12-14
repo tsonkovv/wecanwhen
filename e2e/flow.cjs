@@ -141,6 +141,7 @@ const tick = async (loc) => { await loc.evaluate((e) => e.scrollIntoView({ block
   ok(sp.url().endsWith('/app'), 'installed launch on / redirects to the app');
   await sctx.close();
 
+  {
   // QA-06: damaged on-device data opens the planner; a damaged backup is refused, data unchanged
   const qctx = await b.newContext({ ...devices['iPhone 13'] });
   await qctx.addInitScript(() => {
@@ -159,6 +160,20 @@ const tick = async (loc) => { await loc.evaluate((e) => e.scrollIntoView({ block
   await qp.getByRole('button', { name: 'Restore', exact: true }).click();
   await qp.getByText('This backup is damaged').first().waitFor({ timeout: 5000 });
   ok(await qp.locator('h1:has-text("Quinn")').count() === 1, 'damaged backup refused, current data unchanged');
+  await qctx.close();
+  }
+  // QA-07: when this device can't save (storage full or blocked), the user is told and offered a backup
+  const qctx = await b.newContext({ ...devices['iPhone 13'], acceptDownloads: true });
+  await qctx.addInitScript(() => {
+    const real = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (k, v) { if (k === 'wcw-data-v1') throw new DOMException('full', 'QuotaExceededError'); return real.call(this, k, v); };
+  });
+  const qp = await qctx.newPage(); qp.on('pageerror', e => errors.push(e.message));
+  await qp.goto(B + '/app'); await qp.click('text=Try it with demo data');
+  await qp.waitForSelector('h1:has-text("Alex")');
+  ok(await visIn(qp)('text=Your changes aren’t being saved'), 'failed save shows a warning instead of losing data silently');
+  const [dl] = await Promise.all([qp.waitForEvent('download'), qp.getByRole('button', { name: 'Download backup' }).click()]);
+  ok(/wecanwhen-export-.*\.json$/.test(dl.suggestedFilename()), 'warning offers a backup download');
   await qctx.close();
 
   // Manifest
