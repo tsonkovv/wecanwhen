@@ -112,7 +112,7 @@ export function Onboarding() {
           </VStack>
         </form>
       )}
-      <Text type="supporting" color="secondary" justify="center">Your data stays on this device. No account, no tracking.</Text>
+      <Text type="supporting" color="secondary" justify="center">No account needed: without one, your data stays on this device. No tracking.</Text>
     </VStack>
   );
 }
