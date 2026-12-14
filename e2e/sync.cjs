@@ -3,6 +3,7 @@
 // served with clean URLs, and two fictional password test users:
 //   BASE_URL=… SB_URL=… SB_KEY=… E2E_A=… E2E_B=… E2E_PASSWORD=… node e2e/sync.cjs
 // Sessions are injected (no email codes in CI). Delete the test users afterwards.
+// Without a live project: `npm run e2e:sync:local` runs it against a local Supabase stack (Docker).
 const { chromium, devices } = require('playwright');
 const { quiet } = require('./quiet-guide.cjs');
 const { createClient } = require('@supabase/supabase-js');
@@ -25,10 +26,12 @@ async function login(email) {
   return { c, session: data.session };
 }
 
+const pages = [];
 async function device(b, session, errors) {
   const ctx = await quiet(b, { ...devices['iPhone 13'], ignoreHTTPSErrors: !!(process.env.HTTPS_PROXY || process.env.https_proxy) });
   if (session) await ctx.addInitScript((s) => { if (!localStorage.getItem('wcw-auth')) localStorage.setItem('wcw-auth', s); }, JSON.stringify(session));
   const p = await ctx.newPage();
+  pages.push(p);
   p.on('pageerror', (e) => errors.push(e.message));
   return { ctx, p };
 }
@@ -45,20 +48,20 @@ async function device(b, session, errors) {
   const A = await device(b, null, errors);
   await A.p.goto(B + '/app', { waitUntil: 'networkidle' });
   await A.p.fill('input[autocomplete="given-name"]', 'Alex');
-  await A.p.click('button:has-text("Continue")');
-  await A.p.click('button:has-text("Couple")');
-  await A.p.click('button:has-text("Continue")');
+  await A.p.getByRole('button', { name: 'Continue' }).click();
+  await A.p.getByRole('radio', { name: 'Couple' }).check({ force: true });
+  await A.p.getByRole('button', { name: 'Continue' }).click();
   await A.p.fill('input[placeholder="Partner’s name"]', 'Robin');
-  await A.p.click('button:has-text("Create")');
-  await A.p.waitForSelector('h1:has-text("Alex")');
-  await A.p.click('nav >> text=Spaces');
-  await A.p.click('a:has-text("Couple")');
-  await A.p.fill('input[aria-label="Add shopping items"]', '2 oat milk, bread');
-  await A.p.press('input[aria-label="Add shopping items"]', 'Enter');
+  await A.p.getByRole('button', { name: /^Create/ }).click();
+  await A.p.getByRole('navigation', { name: 'Main' }).waitFor();
+  await A.p.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Spaces' }).click();
+  await A.p.getByRole('link', { name: /Couple/ }).first().click();
+  await A.p.getByRole('textbox', { name: 'Add shopping items', exact: true }).fill('2 oat milk, bread');
+  await A.p.getByRole('textbox', { name: 'Add shopping items', exact: true }).press('Enter');
   ok(await A.p.locator('text=oat milk').count() > 0, 'device A works offline-first before sign-in');
   await A.ctx.addInitScript((s) => { if (!localStorage.getItem('wcw-auth')) localStorage.setItem('wcw-auth', s); }, JSON.stringify(alex.session));
   await A.p.goto(B + '/app/you', { waitUntil: 'networkidle' });
-  await until(async () => (await A.p.textContent('[role=status]'))?.startsWith('Synced'), 'device A reports Synced');
+  await until(async () => (await A.p.getByRole('status').allTextContents()).some((t) => t.trim().startsWith('Synced')), 'device A reports Synced');
   ok(true, 'device A signed in and synced');
 
   const { data: spaces } = await alex.c.from('spaces').select('id, name, kind');
@@ -78,17 +81,17 @@ async function device(b, session, errors) {
   ok(true, 'second device of the same account sees the data without onboarding');
 
   // Change on B shows up on A without reload (realtime) or on focus.
-  await A2.p.fill('input[aria-label="Add shopping items"]', 'coffee beans');
-  await A2.p.press('input[aria-label="Add shopping items"]', 'Enter');
+  await A2.p.getByRole('textbox', { name: 'Add shopping items', exact: true }).fill('coffee beans');
+  await A2.p.getByRole('textbox', { name: 'Add shopping items', exact: true }).press('Enter');
   await A.p.goto(B + `/app/space?id=${couple.id}`, { waitUntil: 'networkidle' });
   await until(async () => (await A.p.locator('text=coffee beans').count()) > 0, 'device A receives device B change');
   ok(true, 'change on one device reaches the other');
 
   // Invite: Alex invites Robin's placeholder; Sam opens the link and takes it over.
-  await A.p.click('button[role=tab]:has-text("People"), button:has-text("People")');
+  await A.p.getByRole('button', { name: /^People/ }).click();
   await A.p.click('li:has-text("Robin") button:has-text("Invite")');
-  await until(async () => (await A.p.inputValue('input[aria-label="Invite link"]')).includes('/app/join#t='), 'invite link created');
-  const link = await A.p.inputValue('input[aria-label="Invite link"]');
+  await until(async () => (await A.p.getByRole('textbox', { name: 'Invite link', exact: true }).inputValue()).includes('/app/join#t='), 'invite link created');
+  const link = await A.p.getByRole('textbox', { name: 'Invite link', exact: true }).inputValue();
   ok(true, 'owner created a one-time invite link (token in URL fragment)');
   const S = await device(b, sam.session, errors);
   await S.p.goto(link.replace(/^https?:\/\/[^/]+/, B), { waitUntil: 'networkidle' });
@@ -106,17 +109,17 @@ async function device(b, session, errors) {
   ok(!!reuse.error, 'invite link is single-use');
 
   // Invitee adds a task; owner sees it.
-  await S.p.click('button:has-text("Tasks")');
-  await S.p.fill('input[aria-label="Add task"]', 'Book train');
-  await S.p.press('input[aria-label="Add task"]', 'Enter');
-  await A.p.click('button:has-text("Tasks")');
+  await S.p.getByRole('button', { name: /^Tasks/ }).click();
+  await S.p.getByRole('textbox', { name: 'Add task', exact: true }).fill('Book train');
+  await S.p.getByRole('textbox', { name: 'Add task', exact: true }).press('Enter');
+  await A.p.getByRole('button', { name: /^Tasks/ }).click();
   await until(async () => (await A.p.locator('text=Book train').count()) > 0, 'owner sees invitee task');
   ok(true, "invitee's change reaches the owner");
 
   // Offline queue: A goes offline, edits, comes back.
   await A.ctx.setOffline(true);
-  await A.p.fill('input[aria-label="Add task"]', 'Water plants');
-  await A.p.press('input[aria-label="Add task"]', 'Enter');
+  await A.p.getByRole('textbox', { name: 'Add task', exact: true }).fill('Water plants');
+  await A.p.getByRole('textbox', { name: 'Add task', exact: true }).press('Enter');
   await new Promise((r) => setTimeout(r, 1500));
   const before = await alex.c.from('tasks').select('id').eq('title', 'Water plants');
   ok(before.data.length === 0, 'offline change stays queued on the device');
@@ -132,10 +135,15 @@ async function device(b, session, errors) {
     p_shares: [{ member_id: members[0].id, amount_minor: 501 }, { member_id: members[1].id, amount_minor: 500 }],
   });
   ok(!expErr, 'expense + shares saved atomically');
-  await S.p.click('button:has-text("Expenses")');
+  await S.p.getByRole('button', { name: /^Expenses/ }).click();
   await until(async () => (await S.p.locator('text=Groceries').count()) > 0, 'invitee sees expense');
   ok(true, 'expense reaches the other member');
 
   ok(errors.length === 0, `no page errors (${errors.join(' | ')})`);
   await b.close();
-})().catch((e) => { console.error(e); process.exit(1); });
+})().catch(async (e) => {
+  console.error(e);
+  // Keep what each phone showed when it failed, for debugging.
+  if (process.env.E2E_SHOTS) await Promise.all(pages.map((p, i) => p.screenshot({ path: `${process.env.E2E_SHOTS}/sync-fail-${i}.png` }).catch(() => {})));
+  process.exit(1);
+});

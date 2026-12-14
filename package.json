@@ -14,6 +14,7 @@
     "check:migrations": "node scripts/check-migrations.mjs",
     "serve:out": "node scripts/serve-static.mjs out 3000",
     "e2e": "node scripts/e2e.mjs",
+    "e2e:sync:local": "bash scripts/e2e-sync-local.sh",
     "smoke": "node scripts/smoke.mjs",
     "verify": "npm run lint && npm test && npm run build:release && npm run typecheck && npm run check:migrations",
     "test:db": "bash -c 'eval \"$(scripts/pg-local.sh start)\" && WCW_REQUIRE_DB_TESTS=1 vitest run supabase/tests; s=$?; scripts/pg-local.sh stop; exit $s'",
