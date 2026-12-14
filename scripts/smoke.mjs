@@ -30,12 +30,14 @@ const check = (ok, label, detail = "") => {
 
 async function get(path, init = {}) {
   let last;
-  for (let i = 0; i < 3; i++) {
+  // Hostinger sometimes drops a connection from GitHub runners (ETIMEDOUT);
+  // retry with growing pauses (~35 s in all) before calling it a failure.
+  for (let i = 0; i < 4; i++) {
     try {
       return await fetch(base + path, { redirect: "manual", cache: "no-store", headers: { "user-agent": "wecanwhen-smoke/1" }, signal: AbortSignal.timeout(30_000), ...init });
     } catch (e) {
       last = e;
-      await new Promise((r) => setTimeout(r, 2000 * (i + 1)));
+      if (i < 3) await new Promise((r) => setTimeout(r, 5000 * 2 ** i));
     }
   }
   throw new Error(`${path}: ${last?.cause?.code ?? last?.message}`);

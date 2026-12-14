@@ -22,7 +22,7 @@ concurrency:
 jobs:
   smoke:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
         with:
@@ -33,7 +33,12 @@ jobs:
       - name: Smoke test wecanwhen.app
         id: smoke
         continue-on-error: true
-        run: node scripts/smoke.mjs https://wecanwhen.app 2>&1 | tee "$RUNNER_TEMP/smoke.txt"; exit ${PIPESTATUS[0]}
+        # One retry after 2 minutes, so a single dropped connection is not an alert.
+        run: |
+          node scripts/smoke.mjs https://wecanwhen.app 2>&1 | tee "$RUNNER_TEMP/smoke.txt" && exit 0
+          echo "First attempt failed; retrying in 2 minutes."
+          sleep 120
+          node scripts/smoke.mjs https://wecanwhen.app 2>&1 | tee "$RUNNER_TEMP/smoke.txt"; exit ${PIPESTATUS[0]}
       - name: Open or update the production alert
         if: steps.smoke.outcome == 'failure'
         env:
