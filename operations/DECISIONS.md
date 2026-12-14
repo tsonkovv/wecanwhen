@@ -30,7 +30,7 @@ Founder approves anything marked Proposed. Historical kit IDs (D0xx) are kept in
 | WCW-D25 | Named people without accounts are first-class space members; an invite link attaches an account to that person only when they accept | Engineering (privacy) | Claude |
 | WCW-D26 | Take the legacy household audit, migration and parity (WCW-001/003/006) off the launch path → P3; the founder's household keeps its current app until the new one is proven. Revises WCW-D01. See `operations/MVP-SCOPE-REVIEW.md` | Proposed 2026-12-13 | Founder |
 | WCW-D27 | Sync at launch keeps the persisted offline outbox built in WCW-009 (edits made offline wait on the device and upload when back online, last write wins per row) plus refetch on focus, realtime and an offline/pending status. No IndexedDB layer (localStorage stays). Amends the original online-only proposal | Approved 2026-12-14 | Founder |
-| WCW-D28 | Guest RSVP/vote links without an account → P3; invitees join by signing in with an emailed code (WCW-D24) | Proposed 2026-12-13 | Founder |
+| WCW-D28 | Guest RSVP/vote links without an account → P3; invitees join by signing in with an emailed code (WCW-D24) | Approved by founder 2026-12-14 | Founder |
 | WCW-D29 | Czech UI → P3, unless the first beta cohort needs it (founder to answer) | Proposed 2026-12-13 | Founder |
 | WCW-D30 | Spend for launch safety: database backups (Supabase paid plan or nightly pg_dump) and a Hostinger mailbox as Supabase Auth SMTP | Proposed 2026-12-13 | Founder |
 | WCW-D31 | Payment scope: EUR + CZK only; Stripe Payment Links + hosted Customer Portal; one webhook Edge Function; no trial at launch; one Pro benefit (25 members + recurring shift patterns). Amends WCW-D08/D13 | Proposed 2026-12-13 | Founder |
