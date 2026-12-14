@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Badge } from "@astryxdesign/core/Badge";
 import { Banner } from "@astryxdesign/core/Banner";
@@ -29,6 +29,12 @@ import { addDays, atLocal, dayBounds, fmtDateLong, fmtDayShort, fmtHours, fmtRan
 import { memberDay, weekPlan } from "@/lib/plan";
 import { ActionError, actions, memberName, useAppState, ME, type State } from "@/lib/store";
 import { celebrate } from "@/lib/celebrate";
+import { busyEntries, copyDayForward, freeAround, repeatLastWeek, type NewEntry } from "@/lib/fill";
+import { IcsImportError, parseIcsBusy } from "@/lib/domain/icsImport";
+
+/** How far ahead a calendar import reads (WCW-041). */
+const IMPORT_DAYS = 28;
+const MAX_ICS_BYTES = 5_000_000;
 
 type CellState = "confirmed" | "free" | "busy" | "mixed" | "unknown";
 const cellLabel: Record<CellState, string> = { confirmed: "everyone free", free: "free", busy: "busy", mixed: "partly free", unknown: "unknown" };
@@ -52,6 +58,7 @@ export default function FindTimePage() {
   const [picked, setPicked] = useState<string[]>([]);
   const [polling, setPolling] = useState(false);
   const [question, setQuestion] = useState("When works for everyone?");
+  const [importing, setImporting] = useState(false);
 
   const space = shared.find((x) => x.id === spaceId);
   const plan = space ? weekPlan(s, space, week, minHours) : [];
@@ -75,6 +82,7 @@ export default function FindTimePage() {
   const setPick = (k: string, on: boolean) => setPicked((p) => (on ? (p.includes(k) ? p : [...p, k]) : p.filter((x) => x !== k)));
   const allWindows = [...confirmed, ...possible];
   const who = (id: string) => (id === ME ? "You" : memberName(s, id));
+  const fill = (list: NewEntry[], body: string, empty: string) => fillWithUndo(showToast, list, body, empty);
   // The square after the one being edited: same person's next day, then the next person's first day.
   const nextCell = (() => {
     if (!editing) return null;
@@ -152,6 +160,23 @@ export default function FindTimePage() {
             <span><i className="is-busy" />busy</span>
             <span><i className="is-unknown" />unknown</span>
           </HStack>
+          {space.members.length >= 2 && (
+            <HStack gap={2} wrap="wrap" role="group" aria-label="Fill in faster">
+              <Button
+                variant="secondary"
+                size="sm"
+                label="Repeat last week"
+                onClick={() => {
+                  const list = repeatLastWeek(s.availability, space.id, space.members.map((m) => m.id), days);
+                  const people = new Set(list.map((e) => e.memberId)).size;
+                  fill(list, `Copied last week into ${new Set(list.map((e) => `${e.memberId}-${isoFromMs(e.start)}`)).size} empty days${people > 1 ? ` for ${people} people` : ""}`, "Nothing to repeat: last week is empty, or these days are already filled in.");
+                }}
+              />
+              {space.members.some((m) => m.id === ME) && (
+                <Button variant="secondary" size="sm" label="Import my calendar" onClick={() => setImporting(true)} />
+              )}
+            </HStack>
+          )}
         </VStack>
       </Card>
 
@@ -203,6 +228,19 @@ export default function FindTimePage() {
               <Text color="secondary">{fmtDateLong(editing.date)}</Text>
             </VStack>
             <AvailabilityEditor key={`${editing.memberId}-${editing.date}`} s={s} spaceId={space.id} memberId={editing.memberId} date={editing.date} />
+            {editing.date < days[days.length - 1] && (
+              <Button
+                variant="ghost"
+                size="md"
+                label="Copy this day to the rest of the week"
+                onClick={() => {
+                  const list = copyDayForward(s.availability, space.id, editing.memberId, editing.date, days);
+                  // Done with this person's week: close so the toast (and its Undo) isn't over the sheet.
+                  if (list.length) setEditing(null);
+                  fill(list, `Copied to ${new Set(list.map((e) => isoFromMs(e.start))).size} more days`, "Nothing to copy: add a time to this day first, or the later days are already filled in.");
+                }}
+              />
+            )}
             {/* Filling a week is 14 taps, not 14 open-and-close trips: step to the next square from here. */}
             <HStack gap={2}>
               {nextCell && (
@@ -211,6 +249,27 @@ export default function FindTimePage() {
               <Button variant={nextCell ? "secondary" : "primary"} size="lg" width="100%" label="Done" onClick={() => setEditing(null)} />
             </HStack>
           </VStack>
+        )}
+      </BottomSheet>
+
+      <BottomSheet isOpen={importing} onOpenChange={setImporting} label="Import my calendar" height="hug" padding={4}>
+        {importing && (
+          <ImportCalendar
+            onDone={(text, markFree) => {
+              const from = todayISO();
+              const range = { start: dayBounds(from).rangeStart, end: dayBounds(addDays(from, IMPORT_DAYS - 1)).rangeEnd };
+              const r = parseIcsBusy(text, range.start, range.end);
+              const busy = busyEntries(s.availability, space.id, ME, r.busy);
+              const free = markFree ? freeAround([...s.availability, ...busy], space.id, ME, Array.from({ length: IMPORT_DAYS }, (_, i) => addDays(from, i))) : [];
+              setImporting(false);
+              const skipped = [r.skippedAllDay && `${r.skippedAllDay} all-day`, r.skippedFree && `${r.skippedFree} marked free`].filter(Boolean).join(", ");
+              fill(
+                [...busy, ...free],
+                `Added ${busy.length} busy time${busy.length === 1 ? "" : "s"} for the next 4 weeks${skipped ? ` (skipped ${skipped})` : ""}. Only “busy” was saved.`,
+                "No timed events in the next 4 weeks were found in that file.",
+              );
+            }}
+          />
         )}
       </BottomSheet>
 
@@ -267,6 +326,48 @@ export default function FindTimePage() {
           </VStack>
         </form>
       </BottomSheet>
+    </VStack>
+  );
+}
+
+/** Adds filled-in times in one change and offers Undo (WCW-041). */
+function fillWithUndo(showToast: ReturnType<typeof useToast>, list: NewEntry[], body: string, empty: string) {
+  const ids = actions.addAvailabilityMany(list);
+  if (ids.length === 0) {
+    showToast({ body: empty });
+    return;
+  }
+  const dismiss = showToast({ body, endContent: <Button label="Undo" variant="ghost" size="md" onClick={() => { actions.deleteAvailabilityMany(ids); dismiss(); }} /> });
+}
+
+/**
+ * Pick an .ics file exported from Apple, Google or Outlook calendar. It is read on this
+ * device; only busy start and end times are kept, never what the events are (WCW-041).
+ */
+function ImportCalendar({ onDone }: { onDone: (text: string, markFree: boolean) => void }) {
+  const input = useRef<HTMLInputElement>(null);
+  const [markFree, setMarkFree] = useState(true);
+  const [err, setErr] = useState("");
+  const read = async (file: File | undefined) => {
+    if (!file) return;
+    if (file.size > MAX_ICS_BYTES) return setErr("That file is over 5 MB. Export a shorter date range and try again.");
+    try {
+      onDone(await file.text(), markFree);
+    } catch (x) {
+      setErr(x instanceof IcsImportError ? x.message : "Couldn’t read that file. Export an .ics file from your calendar app and try again.");
+    }
+  };
+  return (
+    <VStack gap={4}>
+      <VStack gap={0.5}>
+        <Heading level={2}>Import my calendar</Heading>
+        <Text color="secondary">Pick an .ics file from Apple, Google or Outlook calendar. It’s read on this phone: only when you’re busy is saved for the next 4 weeks, never what the events are.</Text>
+      </VStack>
+      <CheckboxInput label="Count the rest of 08:00–22:00 as free" description="Skips days where you already said when you’re free." value={markFree} onChange={setMarkFree} />
+      <input ref={input} type="file" accept=".ics,text/calendar" hidden data-testid="ics-file" onChange={(e) => { void read(e.target.files?.[0]); e.target.value = ""; }} />
+      {err && <div role="alert"><Banner status="error" title={err} /></div>}
+      <Button variant="primary" size="lg" width="100%" label="Choose calendar file" onClick={() => input.current?.click()} />
+      <Text type="supporting" color="secondary">Google: Settings → Import &amp; export → Export. Apple: Calendar on a Mac → File → Export. Outlook: Save calendar.</Text>
     </VStack>
   );
 }

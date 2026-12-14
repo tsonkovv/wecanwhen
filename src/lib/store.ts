@@ -441,6 +441,16 @@ export const actions = {
   deleteAvailability(id: string) {
     update((s) => ({ availability: s.availability.filter((x) => x.id !== id) }));
   },
+  /** Adds many free/busy entries in one change (repeat week, calendar import). Returns their ids, for Undo. */
+  addAvailabilityMany(list: Omit<AvailabilityEntry, "id">[]): string[] {
+    const added = list.filter((a) => a.end > a.start).map((a) => ({ ...a, id: uid() }));
+    if (added.length) update((s) => ({ availability: [...s.availability, ...added] }));
+    return added.map((a) => a.id);
+  },
+  deleteAvailabilityMany(ids: string[]) {
+    const gone = new Set(ids);
+    update((s) => ({ availability: s.availability.filter((x) => !gone.has(x.id)) }));
+  },
 
   addTask(spaceId: string, title: string, due?: string, assignee?: string, repeat?: Omit<Repeat, "start">) {
     const id = uid();
