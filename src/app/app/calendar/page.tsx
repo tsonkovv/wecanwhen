@@ -18,6 +18,7 @@ import { glyph } from "@/components/ui/glyph";
 import { PageHeader, SectionHeader, SpaceFilter, useUndoToast } from "@/components/ui/kit";
 import { hueFor } from "@/components/ui/spaceHue";
 import { downloadPlanIcs } from "@/lib/calendarFile";
+import { usePrefs, weekStartDay } from "@/lib/prefs";
 import { addDays, dayBounds, fmtDateLong, fmtRange, fmtTime, fmtWeekdayNarrow, startOfWeek, todayISO, weekDays } from "@/lib/dates";
 import { actions, getState, inScope, memberName, spaceById, useAppState } from "@/lib/store";
 
@@ -39,7 +40,8 @@ function CalendarInner({ initial }: { initial: string }) {
   const add = useAdd();
   const undo = useUndoToast();
   const today = todayISO();
-  const [week, setWeek] = useState(startOfWeek(initial));
+  const first = weekStartDay(usePrefs());
+  const [week, setWeek] = useState(startOfWeek(initial, first));
   const [selected, setSelected] = useState(initial);
   const [dir, setDir] = useState<"next" | "prev" | null>(null);
   const days = weekDays(week);
@@ -112,8 +114,8 @@ function CalendarInner({ initial }: { initial: string }) {
               );
             })}
           </div>
-          {week !== startOfWeek(today) && (
-            <HStack justify="center"><Button variant="ghost" label="Back to today" onClick={() => { setDir(week > startOfWeek(today) ? "prev" : "next"); setWeek(startOfWeek(today)); setSelected(today); }} /></HStack>
+          {week !== startOfWeek(today, first) && (
+            <HStack justify="center"><Button variant="ghost" label="Back to today" onClick={() => { setDir(week > startOfWeek(today, first) ? "prev" : "next"); setWeek(startOfWeek(today, first)); setSelected(today); }} /></HStack>
           )}
         </VStack>
       </Card>

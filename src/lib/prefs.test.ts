@@ -1,0 +1,50 @@
+import { describe, expect, it } from "vitest";
+import { DEFAULT_PREFS, hour12, localeWeekStart, parsePrefs, weekStartDay } from "./prefs";
+import { startOfWeek } from "./dates";
+
+describe("parsePrefs", () => {
+  it("gives defaults for nothing, junk and arrays", () => {
+    expect(parsePrefs(null)).toEqual(DEFAULT_PREFS);
+    expect(parsePrefs("{oops")).toEqual(DEFAULT_PREFS);
+    expect(parsePrefs("[1,2]")).toEqual(DEFAULT_PREFS);
+  });
+  it("keeps valid fields and drops invalid ones one by one", () => {
+    const p = parsePrefs(JSON.stringify({ accent: "ocean", textSize: "huge", clock: "24", hidden: ["polls", "nope", "polls"], haptics: "yes", todayHidden: ["tasks"] }));
+    expect(p.accent).toBe("ocean");
+    expect(p.textSize).toBe("m");
+    expect(p.clock).toBe("24");
+    expect(p.hidden).toEqual(["polls"]);
+    expect(p.haptics).toBe(true);
+    expect(p.todayHidden).toEqual(["tasks"]);
+  });
+});
+
+describe("week start", () => {
+  it("follows the locale on auto", () => {
+    expect(localeWeekStart("en-US")).toBe(0);
+    expect(localeWeekStart("cs-CZ")).toBe(1);
+    expect(localeWeekStart("en-GB")).toBe(1);
+  });
+  it("uses the chosen day", () => {
+    expect(weekStartDay({ ...DEFAULT_PREFS, weekStart: "sun" })).toBe(0);
+    expect(weekStartDay({ ...DEFAULT_PREFS, weekStart: "sat" })).toBe(6);
+    expect(weekStartDay({ ...DEFAULT_PREFS, weekStart: "mon" })).toBe(1);
+  });
+  it("startOfWeek moves back to the chosen first day", () => {
+    // 2026-12-16 is a Wednesday.
+    expect(startOfWeek("2026-12-16")).toBe("2026-12-14");
+    expect(startOfWeek("2026-12-16", 0)).toBe("2026-12-13");
+    expect(startOfWeek("2026-12-16", 6)).toBe("2026-12-12");
+    expect(startOfWeek("2026-12-13", 0)).toBe("2026-12-13");
+    expect(startOfWeek("2026-12-12", 6)).toBe("2026-12-12");
+    expect(startOfWeek("2026-12-13", 1)).toBe("2026-12-07");
+  });
+});
+
+describe("clock", () => {
+  it("maps the setting to hour12", () => {
+    expect(hour12({ ...DEFAULT_PREFS, clock: "auto" })).toBeUndefined();
+    expect(hour12({ ...DEFAULT_PREFS, clock: "12" })).toBe(true);
+    expect(hour12({ ...DEFAULT_PREFS, clock: "24" })).toBe(false);
+  });
+});

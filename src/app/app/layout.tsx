@@ -9,6 +9,7 @@ import { PageTransition } from "@/components/app/PageTransition";
 import { AstryxRoot } from "@/components/app/AstryxRoot";
 import { AddProvider } from "@/components/app/add/AddSheet";
 import { SaveWarning } from "@/components/app/SaveWarning";
+import { StartScreen } from "@/components/app/StartScreen";
 
 export const metadata: Metadata = {
   title: { default: "Today", template: "%s · WeCanWhen" },
@@ -23,6 +24,7 @@ export default function AppLayout({ children }: LayoutProps<"/app">) {
           <a href="#main" className="sr-only">Skip to content</a>
           <Nav />
           <CloudSync />
+          <StartScreen />
           <main id="main" className="main">
             <SaveWarning />
             <AppGate><PageTransition>{children}</PageTransition></AppGate>

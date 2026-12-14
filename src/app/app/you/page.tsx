@@ -12,7 +12,6 @@ import { Selector } from "@astryxdesign/core/Selector";
 import { Text } from "@astryxdesign/core/Text";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import { VStack } from "@astryxdesign/core/VStack";
-import { ThemeControl } from "@/components/ThemeControl";
 import { AccountSection } from "@/components/app/AccountSection";
 import { Diagnostics } from "@/components/app/Diagnostics";
 import { glyph } from "@/components/ui/glyph";
@@ -24,7 +23,7 @@ import { ActionError, actions, useAppState } from "@/lib/store";
 
 /**
  * You: settings grouped by how often people need them (frequency of use):
- * profile and look first, app links next, data tools last. Risky actions ask
+ * profile first, then Settings (look, time, home, features) and app links, data tools last. Risky actions ask
  * once in a dialog; everything else applies immediately.
  */
 export default function YouPage() {
@@ -74,14 +73,10 @@ export default function YouPage() {
       </VStack>
 
       <VStack gap={3} as="section">
-        <SectionHeader title="Appearance" />
-        <ThemeControl />
-      </VStack>
-
-      <VStack gap={3} as="section">
         <SectionHeader title="App" />
         <Card padding={0}>
           <List hasDividers>
+            <ListItem href="/app/settings" startContent={<Tile hue="blue"><Icon icon={glyph("sliders")} /></Tile>} label={<Text weight="semibold">Settings</Text>} description="Look, week start, clock, start screen, features you use" endContent={<Icon icon="chevronRight" color="secondary" />} />
             <ListItem href="/app/install" startContent={<Tile hue="green"><Icon icon={glyph("download")} /></Tile>} label={<Text weight="semibold">Install on your phone</Text>} description="Home screen, full screen, works offline" endContent={<Icon icon="chevronRight" color="secondary" />} />
             <ListItem href="/app/pro" startContent={<Tile hue="purple"><Icon icon={glyph("star")} /></Tile>} label={<Text weight="semibold">WeCanWhen Pro</Text>} description="Up to 25 people in one shared space you choose" endContent={<Icon icon="chevronRight" color="secondary" />} />
             <ListItem href="/" startContent={<Tile hue="orange"><Icon icon={glyph("info")} /></Tile>} label={<Text weight="semibold">About WeCanWhen</Text>} endContent={<Icon icon="chevronRight" color="secondary" />} />

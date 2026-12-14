@@ -16,12 +16,14 @@ import { glyph } from "@/components/ui/glyph";
 import { celebrate } from "@/lib/celebrate";
 import { useAppState } from "@/lib/store";
 import { AddForm, type AddKind, type AddOptions, type Added } from "./AddForms";
-import { ADD_KINDS } from "./kinds";
+import { ADD_KINDS, visibleKinds } from "./kinds";
+import { usePrefs } from "@/lib/prefs";
 
 export default function AddSheets({ step, setStep, opts, nonce }: { step: "pick" | AddKind | null; setStep: (s: "pick" | AddKind | null) => void; opts: AddOptions; nonce: number }) {
   const s = useAppState();
   const router = useRouter();
   const showToast = useToast();
+  const prefs = usePrefs();
   if (!s) return null;
 
   const done = (a: Added) => {
@@ -46,7 +48,7 @@ export default function AddSheets({ step, setStep, opts, nonce }: { step: "pick"
         <VStack gap={4}>
           <Heading level={2}>Add something</Heading>
           <Grid columns={3} gap={2}>
-            {ADD_KINDS.map((k) => (
+            {visibleKinds(prefs).map((k) => (
               <ClickableCard key={k.k} label={`${k.label}: ${k.hint}`} variant={k.hue} padding={3} onClick={() => setStep(k.k)}>
                 <VStack gap={1.5} hAlign="center">
                   <Icon icon={glyph(k.icon)} size="lg" color={k.hue} />
