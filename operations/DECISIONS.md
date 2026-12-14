@@ -29,7 +29,7 @@ Founder approves anything marked Proposed. Historical kit IDs (D0xx) are kept in
 | WCW-D24 | Sign-in by emailed 6-digit code (not magic link), so it works inside the installed iPhone app; accounts optional, local-only use stays available | Engineering | Claude |
 | WCW-D25 | Named people without accounts are first-class space members; an invite link attaches an account to that person only when they accept | Engineering (privacy) | Claude |
 | WCW-D26 | Take the legacy household audit, migration and parity (WCW-001/003/006) off the launch path → P3; the founder's household keeps its current app until the new one is proven. Revises WCW-D01. See `operations/MVP-SCOPE-REVIEW.md` | Proposed 2026-12-13 | Founder |
-| WCW-D27 | Online-first sync at launch: read/write through Supabase, refetch on focus, offline banner; no offline write queue or IndexedDB layer (→ P3) | Proposed 2026-12-13 | Founder |
+| WCW-D27 | Sync at launch keeps the persisted offline outbox built in WCW-009 (edits made offline wait on the device and upload when back online, last write wins per row) plus refetch on focus, realtime and an offline/pending status. No IndexedDB layer (localStorage stays). Amends the original online-only proposal | Approved 2026-12-14 | Founder |
 | WCW-D28 | Guest RSVP/vote links without an account → P3; invitees join by signing in with an emailed code (WCW-D24) | Proposed 2026-12-13 | Founder |
 | WCW-D29 | Czech UI → P3, unless the first beta cohort needs it (founder to answer) | Proposed 2026-12-13 | Founder |
 | WCW-D30 | Spend for launch safety: database backups (Supabase paid plan or nightly pg_dump) and a Hostinger mailbox as Supabase Auth SMTP | Proposed 2026-12-13 | Founder |
