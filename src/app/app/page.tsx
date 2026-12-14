@@ -1,137 +1,178 @@
 "use client";
-import Link from "next/link";
-import { Icon } from "@/components/Icon";
 import { useState } from "react";
-import { SpaceSwitcher, accentFor } from "@/components/app/SpaceSwitcher";
-import { addDays, atLocal, fmtDateLong, fmtDayShort, fmtHours, fmtTime, greeting, todayISO } from "@/lib/dates";
+import { Avatar } from "@astryxdesign/core/Avatar";
+import { AvatarGroup } from "@astryxdesign/core/AvatarGroup";
+import { Badge } from "@astryxdesign/core/Badge";
+import { Button } from "@astryxdesign/core/Button";
+import { Card } from "@astryxdesign/core/Card";
+import { ClickableCard } from "@astryxdesign/core/ClickableCard";
+import { EmptyState } from "@astryxdesign/core/EmptyState";
+import { Heading } from "@astryxdesign/core/Heading";
+import { HStack } from "@astryxdesign/core/HStack";
+import { Icon } from "@astryxdesign/core/Icon";
+import { List, ListItem } from "@astryxdesign/core/List";
+import { Text } from "@astryxdesign/core/Text";
+import { VStack } from "@astryxdesign/core/VStack";
+import { useAdd } from "@/components/app/add/AddSheet";
+import { glyph } from "@/components/ui/glyph";
+import { PageHeader, SectionHeader, SpaceFilter, Tile, useShopRows, useTaskRows } from "@/components/ui/kit";
+import { hueFor } from "@/components/ui/spaceHue";
+import { addDays, atLocal, fmtDateLong, fmtDayShort, fmtHours, fmtTime, greeting, isoFromMs, todayISO } from "@/lib/dates";
 import { nextSharedTime } from "@/lib/plan";
-import { actions, inScope, memberName, spaceById, useAppState, ME } from "@/lib/store";
+import { inScope, spaceById, useAppState, ME } from "@/lib/store";
 
+/**
+ * Today: what matters now, in the order you act on it. The next confirmed
+ * shared time is the one hero (staging), then plans, open polls, to-dos and the
+ * shopping list. Every list row acts in place: tick, swipe, tap.
+ */
 export default function TodayPage() {
   const s = useAppState()!;
+  const add = useAdd();
   const today = todayISO();
   const [now] = useState(() => Date.now());
   const horizon = atLocal(addDays(today, 7), "00:00");
   const next = nextSharedTime(s);
   const events = inScope(s, s.events).filter((e) => e.end > now && e.start < horizon).sort((a, b) => a.start - b.start).slice(0, 5);
-  const tasks = inScope(s, s.tasks).filter((t) => !t.done).sort((a, b) => (a.due ?? "9") .localeCompare(b.due ?? "9")).slice(0, 5);
+  const tasks = inScope(s, s.tasks).filter((t) => !t.done).sort((a, b) => (a.due ?? "9").localeCompare(b.due ?? "9")).slice(0, 5);
   const shopping = inScope(s, s.shopping).filter((x) => !x.done);
   const polls = inScope(s, s.polls).filter((p) => !p.confirmedOptionId);
   const sharedSpaces = s.spaces.filter((x) => x.kind !== "personal");
+  const taskRow = useTaskRows(s, true);
+  const shopRow = useShopRows(s);
 
   return (
-    <>
-      <header className="page-head">
-        <h1>{greeting()}, {s.profile.name}.</h1>
-        <p className="caption">{fmtDateLong(today)}</p>
-      </header>
-      <SpaceSwitcher s={s} />
+    <VStack gap={6}>
+      <PageHeader
+        eyebrow={fmtDateLong(today)}
+        title={`${greeting()}, ${s.profile.name}.`}
+        end={<Avatar name={s.profile.name} size="lg" href="/app/you" tooltip={false} />}
+      />
+      <SpaceFilter s={s} />
 
       {next ? (
-        <Link href="/app/find-time" className="hero bg-shared hero-link">
-          <p className="eyebrow">Next shared time · confirmed</p>
-          <h2>{fmtDayShort(next.window.start)}</h2>
-          <p>
-            {next.space.members.map((m) => m.id === ME ? s.profile.name : m.name).join(" & ")} · {fmtTime(next.window.start)}–{fmtTime(next.window.end)} · {fmtHours(next.window.end - next.window.start)}
-          </p>
-          <span className="cta">Plan something <Icon name="arrowRight" size={18} /></span>
-        </Link>
+        <Card variant="green" padding={5} elevation="low">
+          <VStack gap={3}>
+            <HStack justify="between" vAlign="center">
+              <Text type="label" color="secondary">Next shared time</Text>
+              <Badge variant="success" label="Confirmed" icon={<Icon icon={glyph("check")} />} />
+            </HStack>
+            <VStack gap={1}>
+              <Heading level={2} type="display-3">{fmtDayShort(next.window.start)}</Heading>
+              <Text size="lg" hasTabularNumbers>
+                {fmtTime(next.window.start)}–{fmtTime(next.window.end)} · {fmtHours(next.window.end - next.window.start)}
+              </Text>
+            </VStack>
+            <HStack gap={2} vAlign="center">
+              <AvatarGroup size="sm">
+                {next.space.members.map((m) => <Avatar key={m.id} name={m.id === ME ? s.profile.name : m.name} />)}
+              </AvatarGroup>
+              <Text color="secondary">{next.space.name}</Text>
+            </HStack>
+            <HStack gap={2} wrap="wrap">
+              <Button variant="primary" label="Plan something" icon={<Icon icon={glyph("plus")} />} onClick={() => add("event", { date: isoFromMs(next.window.start), spaceId: next.space.id })} />
+              <Button variant="ghost" label="See all free times" href="/app/find-time" />
+            </HStack>
+          </VStack>
+        </Card>
       ) : sharedSpaces.length ? (
-        <Link href="/app/find-time" className="hero bg-unknown hero-link">
-          <p className="eyebrow">No confirmed shared time yet</p>
-          <h2>When are you free?</h2>
-          <p>Add free and busy times for everyone, and we’ll find the overlap. Unknown never counts as free.</p>
-          <span className="cta">Find time <Icon name="arrowRight" size={18} /></span>
-        </Link>
+        <Card variant="purple" padding={5}>
+          <VStack gap={3}>
+            <Text type="label" color="secondary">No confirmed shared time yet</Text>
+            <Heading level={2}>When are you all free?</Heading>
+            <Text color="secondary">Add free and busy times and we’ll find the overlap. Unknown never counts as free.</Text>
+            <HStack><Button variant="primary" label="Find time" href="/app/find-time" /></HStack>
+          </VStack>
+        </Card>
       ) : (
-        <Link href="/app/spaces" className="hero bg-peri hero-link">
-          <p className="eyebrow">Get started</p>
-          <h2>Create a shared space</h2>
-          <p>For your partner, your home or your friends.</p>
-          <span className="cta">Create space <Icon name="arrowRight" size={18} /></span>
-        </Link>
+        <Card variant="purple" padding={5}>
+          <VStack gap={3}>
+            <Heading level={2}>Make time for your people</Heading>
+            <Text color="secondary">Create a shared space for your partner, your home or your friends.</Text>
+            <HStack><Button variant="primary" label="Create a space" href="/app/spaces" /></HStack>
+          </VStack>
+        </Card>
       )}
 
-      <section className="section" aria-labelledby="up-h">
-        <header><h2 id="up-h">Coming up</h2><Link href="/app/calendar">Calendar</Link></header>
+      <VStack gap={3} as="section" aria-labelledby="up-h">
+        <SectionHeader id="up-h" title="Coming up" action={<Button variant="ghost" label="Calendar" href="/app/calendar" />} />
         {events.length === 0 ? (
-          <p className="empty">Nothing planned this week. <Link href="/app/add?type=event">Add a plan</Link></p>
+          <Card variant="muted">
+            <EmptyState isCompact title="Nothing planned this week" description="Pick a free evening and make it count." actions={<Button label="Add a plan" variant="secondary" onClick={() => add("event")} />} />
+          </Card>
         ) : (
-          <ul className="list">
-            {events.map((e) => {
-              const sp = spaceById(s, e.spaceId);
-              return (
-                <li key={e.id} className="card item">
-                  <span className={`dot ${accentFor(sp?.kind ?? "")}`} aria-hidden>{new Date(e.start).getDate()}</span>
-                  <div className="body">
-                    <p>{e.title}</p>
-                    <p className="caption">{fmtDayShort(e.start)} · {e.allDay ? "All day" : fmtTime(e.start)} · {sp?.name}</p>
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
+          <Card padding={0}>
+            <List hasDividers>
+              {events.map((e) => {
+                const sp = spaceById(s, e.spaceId);
+                return (
+                  <ListItem
+                    key={e.id}
+                    href={`/app/calendar?date=${isoFromMs(e.start)}`}
+                    startContent={<Tile hue={hueFor(sp?.kind)}>{new Date(e.start).getDate()}</Tile>}
+                    label={<Text weight="semibold">{e.title}</Text>}
+                    description={`${fmtDayShort(e.start)} · ${e.allDay ? "All day" : fmtTime(e.start)} · ${sp?.name ?? ""}`}
+                  />
+                );
+              })}
+            </List>
+          </Card>
         )}
-      </section>
+      </VStack>
 
       {polls.length > 0 && (
-        <section className="section" aria-labelledby="poll-h">
-          <header><h2 id="poll-h">Open polls</h2></header>
-          <ul className="list">
-            {polls.map((p) => {
-              const votes = p.options.reduce((n, o) => n + o.votes.length, 0);
-              return (
-                <li key={p.id}>
-                  <Link href={`/app/space?id=${p.spaceId}&tab=polls`} className="card item">
-                    <span className="dot soft-coral"><Icon name="poll" size={20} /></span>
-                    <div className="body"><p>{p.question}</p><p className="caption">{spaceById(s, p.spaceId)?.name} · {votes} votes</p></div>
-                    <span className="trail"><Icon name="arrowRight" size={18} /></span>
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-        </section>
+        <VStack gap={3} as="section" aria-labelledby="poll-h">
+          <SectionHeader id="poll-h" title="Waiting for your vote" />
+          <Card padding={0}>
+            <List hasDividers>
+              {polls.map((p) => {
+                const votes = p.options.reduce((n, o) => n + o.votes.length, 0);
+                const mine = p.options.some((o) => o.votes.includes(ME));
+                return (
+                  <ListItem
+                    key={p.id}
+                    href={`/app/space?id=${p.spaceId}&tab=polls`}
+                    startContent={<Tile hue="orange"><Icon icon={glyph("poll")} /></Tile>}
+                    label={<Text weight="semibold">{p.question}</Text>}
+                    description={`${spaceById(s, p.spaceId)?.name ?? ""} · ${votes} vote${votes === 1 ? "" : "s"}`}
+                    endContent={mine ? <Badge variant="success" label="Voted" /> : <Badge variant="warning" label="Vote" />}
+                  />
+                );
+              })}
+            </List>
+          </Card>
+        </VStack>
       )}
 
-      <section className="section" aria-labelledby="task-h">
-        <header><h2 id="task-h">To do</h2></header>
+      <VStack gap={3} as="section" aria-labelledby="task-h">
+        <SectionHeader id="task-h" title="To do" action={<Button variant="ghost" label="Add task" icon={<Icon icon={glyph("plus")} />} onClick={() => add("task")} />} />
         {tasks.length === 0 ? (
-          <p className="empty">All clear. <Link href="/app/add?type=task">Add a task</Link></p>
+          <Card variant="muted"><EmptyState isCompact title="All clear" description="Nothing to do. Enjoy it." /></Card>
         ) : (
-          <ul className="list">
-            {tasks.map((t) => (
-              <li key={t.id} className="card item">
-                <button type="button" className="check" aria-label={`Mark “${t.title}” done`} onClick={() => actions.toggleTask(t.id)} />
-                <div className="body">
-                  <p>{t.title}</p>
-                  <p className="caption">
-                    {spaceById(s, t.spaceId)?.name}
-                    {t.due ? ` · ${t.due < today ? "overdue" : t.due === today ? "today" : fmtDayShort(atLocal(t.due, "12:00"))}` : ""}
-                    {t.assignee ? ` · ${memberName(s, t.assignee)}` : ""}
-                  </p>
-                </div>
-              </li>
-            ))}
-          </ul>
+          <Card padding={0}>
+            <List hasDividers>{tasks.map(taskRow)}</List>
+          </Card>
         )}
-      </section>
+      </VStack>
 
-      <section className="section" aria-labelledby="shop-h">
-        <header><h2 id="shop-h">Shopping</h2></header>
+      <VStack gap={3} as="section" aria-labelledby="shop-h">
+        <SectionHeader id="shop-h" title="Shopping" action={<Button variant="ghost" label="Add items" icon={<Icon icon={glyph("plus")} />} onClick={() => add("shopping")} />} />
         {shopping.length === 0 ? (
-          <p className="empty">The list is empty. <Link href="/app/add?type=shopping">Add items</Link></p>
+          <Card variant="muted"><EmptyState isCompact title="The list is empty" /></Card>
+        ) : shopping.length <= 4 ? (
+          <Card padding={0}><List hasDividers>{shopping.map(shopRow)}</List></Card>
         ) : (
-          <Link href={`/app/space?id=${shopping[0].spaceId}&tab=shopping`} className="card item">
-            <span className="dot soft-lilac"><Icon name="cart" size={20} /></span>
-            <div className="body">
-              <p>{shopping.length} item{shopping.length === 1 ? "" : "s"} to buy</p>
-              <p className="caption ellipsis">{shopping.slice(0, 4).map((x) => x.title).join(", ")}{shopping.length > 4 ? "…" : ""}</p>
-            </div>
-            <span className="trail"><Icon name="arrowRight" size={18} /></span>
-          </Link>
+          <ClickableCard label={`${shopping.length} items to buy`} href={`/app/space?id=${shopping[0].spaceId}&tab=shopping`} padding={4}>
+            <HStack gap={3} vAlign="center">
+              <Tile hue="blue"><Icon icon={glyph("cart")} /></Tile>
+              <VStack gap={0.5}>
+                <Text weight="semibold">{shopping.length} items to buy</Text>
+                <Text color="secondary" maxLines={1}>{shopping.slice(0, 5).map((x) => x.title).join(", ")}…</Text>
+              </VStack>
+            </HStack>
+          </ClickableCard>
         )}
-      </section>
-    </>
+      </VStack>
+    </VStack>
   );
 }

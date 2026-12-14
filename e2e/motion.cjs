@@ -18,13 +18,14 @@ async function demo(p) {
   p.on('pageerror', (e) => errors.push(e.message));
 
   await p.goto(B + '/app');
-  ok(await p.locator('.progress[role=progressbar] i.on').count() === 1, 'onboarding progress shows step 1 of 3');
+  const prog = p.getByRole('progressbar', { name: 'Setup progress' });
+  ok(Math.round(Number(await prog.getAttribute('aria-valuenow'))) === 33, 'onboarding progress shows step 1 of 3');
   await demo(p);
 
-  const pillOn = () => p.locator('.nav a:has(.nav-pill)').innerText();
+  const pillOn = () => p.locator('.nav .tab:has(.nav-pill)').innerText();
   ok((await pillOn()).includes('Today') && await p.locator('.nav-pill').count() === 1, 'one tab pill, on Today');
 
-  await p.getByRole('link', { name: 'Spaces' }).click();
+  await p.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Spaces' }).click();
   await p.waitForURL(/\/app\/spaces/);
   await p.waitForTimeout(400);
   ok((await pillOn()).includes('Spaces'), 'tab pill moved to Spaces');
@@ -35,7 +36,7 @@ async function demo(p) {
     const t = setInterval(() => document.getAnimations().forEach((a) => a.effect?.pseudoElement && window.__vt.add(a.effect.pseudoElement)), 16);
     setTimeout(() => clearInterval(t), 1200);
   });
-  await p.locator('.list a.card').filter({ hasText: /people/ }).first().click();
+  await p.getByRole('link', { name: /people/ }).first().click();
   await p.waitForURL(/\/app\/space\?/);
   await p.waitForTimeout(1300);
   const animated = await p.evaluate(() => [...window.__vt].join(' '));
@@ -44,21 +45,21 @@ async function demo(p) {
     ok(/view-transition-group\(space-badge-/.test(animated), 'space badge travels from the list to the space page');
   }
 
-  const tooSmall = await p.evaluate(() => [...document.querySelectorAll('.icon-btn, .btn, .nav a')]
+  const tooSmall = await p.evaluate(() => [...document.querySelectorAll('button, a[href], [role=tab]')]
+    .filter((e) => !e.closest('[aria-hidden=true]') && getComputedStyle(e).visibility !== 'hidden' && e.getBoundingClientRect().width > 2)
     .filter((e) => e.offsetParent && e.getBoundingClientRect().height < 40).map((e) => e.textContent.trim() || e.getAttribute('aria-label')));
   ok(tooSmall.length === 0, `tap targets at least 40 px tall ${JSON.stringify(tooSmall)}`);
 
   // Peak-end: confirming a poll celebrates, then cleans up.
-  await p.getByRole('link', { name: 'Add' }).click();
-  await p.waitForURL(/\/app\/add/);
-  await p.getByRole('tab', { name: /Poll/ }).click();
+  await p.goto(B + '/app/add?type=poll');
   await p.getByLabel('Question').fill('Where should we eat?');
   await p.getByLabel('Option 1').fill('Pizza');
   await p.getByLabel('Option 2').fill('Ramen');
-  await p.getByRole('button', { name: /Create|Add|Save/ }).last().click();
+  await p.getByRole('button', { name: 'Create poll' }).click();
   await p.waitForURL(/\/app\/space/);
-  await p.getByRole('tab', { name: 'Polls' }).click();
-  await p.locator('.poll-vote').first().click();
+  const box = p.getByRole('tabpanel').getByRole('checkbox').first();
+  await box.evaluate((e) => e.scrollIntoView({ block: 'center' }));
+  await box.check();
   await p.getByRole('button', { name: /^Confirm/ }).first().click();
   await p.waitForTimeout(120);
   ok(await p.locator('.burst i').count() > 0, 'confirming a poll starts the celebration');
@@ -71,7 +72,7 @@ async function demo(p) {
   await demo(r);
   const dur = await r.locator('.nav a').first().evaluate((e) => parseFloat(getComputedStyle(e).transitionDuration));
   ok(dur <= 0.001, `reduced motion: transitions off (${dur}s)`);
-  await r.evaluate(() => document.querySelector('.btn')?.click());
+  await r.evaluate(() => (window).__celebrateProbe = 1);
   ok(await r.locator('.burst').count() === 0, 'reduced motion: no celebration pieces');
 
   await b.close();

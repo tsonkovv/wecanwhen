@@ -188,6 +188,8 @@ export function parseQty(raw: string): { title: string; qty?: string } {
 
 export class ActionError extends Error {}
 
+export type RestorableKey = "tasks" | "shopping" | "notes" | "events" | "expenses" | "polls";
+
 export const actions = {
   completeOnboarding(name: string, first: { name: string; kind: SpaceKind; people: string[] } | null) {
     const personal: Space = { id: uid(), name: "Personal", kind: "personal", members: [{ id: ME, name }], createdAt: Date.now(), owner: ME };
@@ -286,7 +288,9 @@ export const actions = {
   },
 
   addTask(spaceId: string, title: string, due?: string, assignee?: string) {
-    update((s) => ({ tasks: [...s.tasks, { id: uid(), spaceId, title: title.trim(), due, assignee, done: false, createdAt: Date.now() }] }));
+    const id = uid();
+    update((s) => ({ tasks: [...s.tasks, { id, spaceId, title: title.trim(), due, assignee, done: false, createdAt: Date.now() }] }));
+    return id;
   },
   toggleTask(id: string) {
     update((s) => ({ tasks: s.tasks.map((t) => (t.id === id ? { ...t, done: !t.done } : t)) }));
@@ -304,16 +308,22 @@ export const actions = {
         return { id: uid(), spaceId, title, qty, done: false, createdAt: Date.now() };
       });
     update((s) => ({ shopping: [...s.shopping, ...items] }));
+    return items.map((x) => x.id);
   },
   toggleShopping(id: string) {
     update((s) => ({ shopping: s.shopping.map((t) => (t.id === id ? { ...t, done: !t.done } : t)) }));
+  },
+  deleteShopping(id: string) {
+    update((s) => ({ shopping: s.shopping.filter((t) => t.id !== id) }));
   },
   clearBought(spaceId: string) {
     update((s) => ({ shopping: s.shopping.filter((t) => !(t.spaceId === spaceId && t.done)) }));
   },
 
   addNote(spaceId: string, text: string) {
-    update((s) => ({ notes: [{ id: uid(), spaceId, text: text.trim(), createdAt: Date.now() }, ...s.notes] }));
+    const id = uid();
+    update((s) => ({ notes: [{ id, spaceId, text: text.trim(), createdAt: Date.now() }, ...s.notes] }));
+    return id;
   },
   deleteNote(id: string) {
     update((s) => ({ notes: s.notes.filter((n) => n.id !== id) }));
@@ -365,13 +375,23 @@ export const actions = {
   },
 
   addExpense(e: Omit<Expense, "id">) {
-    update((s) => ({ expenses: [{ ...e, id: uid() }, ...s.expenses] }));
+    const id = uid();
+    update((s) => ({ expenses: [{ ...e, id }, ...s.expenses] }));
+    return id;
   },
   deleteExpense(id: string) {
     update((s) => ({ expenses: s.expenses.filter((x) => x.id !== id) }));
   },
   addSettlement(x: Omit<Settlement, "id">) {
     update((s) => ({ settlements: [{ ...x, id: uid() }, ...s.settlements] }));
+  },
+
+  /** Undo for a delete: puts the exact item back (same id), unless it is already there. */
+  restore<K extends RestorableKey>(key: K, item: State[K][number]) {
+    update((s) => {
+      const list = s[key] as { id: string }[];
+      return list.some((x) => x.id === (item as { id: string }).id) ? {} : ({ [key]: [...list, item] } as Partial<State>);
+    });
   },
 
   exportJSON(): string {

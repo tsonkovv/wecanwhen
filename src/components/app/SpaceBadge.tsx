@@ -1,6 +1,7 @@
 "use client";
 import { ViewTransition } from "react";
-import { accentFor } from "@/components/app/SpaceSwitcher";
+import { Tile } from "@/components/ui/kit";
+import { hueFor } from "@/components/ui/spaceHue";
 import type { Space } from "@/lib/store";
 
 /**
@@ -11,7 +12,7 @@ import type { Space } from "@/lib/store";
 export function SpaceBadge({ space, large = false }: { space: Pick<Space, "id" | "name" | "kind">; large?: boolean }) {
   return (
     <ViewTransition name={`space-badge-${space.id}`} share="morph" default="none">
-      <span className={`dot${large ? " lg" : ""} ${accentFor(space.kind)}`} aria-hidden>{space.name[0]?.toUpperCase()}</span>
+      <Tile hue={hueFor(space.kind)} size={large ? "lg" : "md"}>{space.name[0]?.toUpperCase()}</Tile>
     </ViewTransition>
   );
 }

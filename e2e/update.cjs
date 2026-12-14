@@ -65,7 +65,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
     ok(names.every((n) => !n.startsWith('wcw-') || n.endsWith(expected)), `${label}: previous caches removed (${names.join(', ')})`);
     await ctx.setOffline(true);
     await p.goto(B + '/app/find-time');
-    await p.waitForSelector('.week', { timeout: 10000 });
+    await p.waitForSelector('.avail', { timeout: 10000 });
     ok(true, `${label}: offline, a page not opened since the update still works`);
     await p.goto(B + '/app');
     await p.waitForSelector('h1:has-text("Alex")');

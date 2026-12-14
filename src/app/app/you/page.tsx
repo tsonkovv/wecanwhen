@@ -1,18 +1,37 @@
 "use client";
-import Link from "next/link";
-import { Icon } from "@/components/Icon";
 import { useRef, useState } from "react";
+import { AlertDialog } from "@astryxdesign/core/AlertDialog";
+import { Avatar } from "@astryxdesign/core/Avatar";
+import { Button } from "@astryxdesign/core/Button";
+import { Card } from "@astryxdesign/core/Card";
+import { Heading } from "@astryxdesign/core/Heading";
+import { HStack } from "@astryxdesign/core/HStack";
+import { Icon } from "@astryxdesign/core/Icon";
+import { List, ListItem } from "@astryxdesign/core/List";
+import { Selector } from "@astryxdesign/core/Selector";
+import { Text } from "@astryxdesign/core/Text";
+import { TextInput } from "@astryxdesign/core/TextInput";
+import { VStack } from "@astryxdesign/core/VStack";
 import { ThemeControl } from "@/components/ThemeControl";
 import { AccountSection } from "@/components/app/AccountSection";
 import { Diagnostics } from "@/components/app/Diagnostics";
+import { glyph } from "@/components/ui/glyph";
+import { SectionHeader, Tile, useUndoToast } from "@/components/ui/kit";
 import { clearErrors } from "@/lib/diagnostics";
 import type { Currency } from "@/lib/domain/money";
 import { ActionError, actions, useAppState } from "@/lib/store";
 
+/**
+ * You: settings grouped by how often people need them (frequency of use):
+ * profile and look first, app links next, data tools last. Risky actions ask
+ * once in a dialog; everything else applies immediately.
+ */
 export default function YouPage() {
   const s = useAppState()!;
+  const toast = useUndoToast();
   const [name, setName] = useState(s.profile.name);
-  const [msg, setMsg] = useState("");
+  const [restoreFile, setRestoreFile] = useState<File | null>(null);
+  const [confirmWipe, setConfirmWipe] = useState(false);
   const file = useRef<HTMLInputElement>(null);
 
   const download = () => {
@@ -22,64 +41,102 @@ export default function YouPage() {
     a.download = `wecanwhen-export-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(a.href);
+    toast("Backup downloaded");
+  };
+  const saveName = () => {
+    if (!name.trim() || name.trim() === s.profile.name) return;
+    const before = s.profile.name;
+    actions.setName(name.trim());
+    toast("Name saved", () => { actions.setName(before); setName(before); });
   };
 
   return (
-    <>
-      <header className="page-head">
-        <div className="row"><h1>{s.profile.name}</h1><span className="dot lg bg-peri" aria-hidden>{s.profile.name[0]?.toUpperCase()}</span></div>
-        <p className="caption">{s.cloud ? "Synced with your account" : "Saved on this device"}</p>
-      </header>
+    <VStack gap={6}>
+      <HStack gap={4} vAlign="center">
+        <Avatar name={s.profile.name} size={72} tooltip={false} />
+        <VStack gap={1}>
+          <Heading level={1} type="display-3">{s.profile.name}</Heading>
+          <Text color="secondary">{s.cloud ? "Synced with your account" : "Saved on this device"}</Text>
+        </VStack>
+      </HStack>
 
       <AccountSection />
 
-      <section className="section">
-        <h2>Profile</h2>
-        <form className="quick-add" onSubmit={(e) => { e.preventDefault(); if (name.trim()) { actions.setName(name.trim()); setMsg("Name saved."); } }}>
-          <input value={name} onChange={(e) => setName(e.target.value)} aria-label="Your name" maxLength={40} />
-          <button className="btn small secondary">Save</button>
-        </form>
-        <label className="field"><span>Default currency for expenses</span>
-          <select value={s.profile.currency} onChange={(e) => actions.setCurrency(e.target.value as Currency)}>
-            {(["EUR", "CZK", "GBP", "USD"] as const).map((c) => <option key={c}>{c}</option>)}
-          </select>
-        </label>
-      </section>
+      <VStack gap={3} as="section">
+        <SectionHeader title="Profile" />
+        <HStack gap={2} vAlign="end">
+          <TextInput label="Your name" value={name} onChange={setName} onEnter={saveName} width="100%" autoComplete="given-name" />
+          <span className="no-shrink"><Button variant="secondary" label="Save" isDisabled={!name.trim() || name.trim() === s.profile.name} onClick={saveName} /></span>
+        </HStack>
+        <Selector
+          label="Currency for new expenses"
+          value={s.profile.currency}
+          onChange={(v) => v && actions.setCurrency(v as Currency)}
+          options={["EUR", "CZK", "GBP", "USD"]}
+          presentation="adaptive"
+        />
+      </VStack>
 
-      <section className="section">
-        <h2>Appearance</h2>
+      <VStack gap={3} as="section">
+        <SectionHeader title="Appearance" />
         <ThemeControl />
-      </section>
+      </VStack>
 
-      <section className="section">
-        <h2>App</h2>
-        <Link href="/app/install" className="card item"><span className="dot soft-lime"><Icon name="download" size={20} /></span><div className="body"><p>Install on your phone</p><p className="caption">Home screen, full screen, works offline</p></div><span className="trail"><Icon name="arrowRight" size={18} /></span></Link>
-        <Link href="/app/pro" className="card item"><span className="dot soft-lilac"><Icon name="star" size={20} /></span><div className="body"><p>WeCanWhen Pro</p><p className="caption">Up to 25 people in one shared space you choose</p></div><span className="trail"><Icon name="arrowRight" size={18} /></span></Link>
-        <Link href="/" className="card item"><span className="dot soft-coral"><Icon name="info" size={20} /></span><div className="body"><p>About WeCanWhen</p></div><span className="trail"><Icon name="arrowRight" size={18} /></span></Link>
-      </section>
+      <VStack gap={3} as="section">
+        <SectionHeader title="App" />
+        <Card padding={0}>
+          <List hasDividers>
+            <ListItem href="/app/install" startContent={<Tile hue="green"><Icon icon={glyph("download")} /></Tile>} label={<Text weight="semibold">Install on your phone</Text>} description="Home screen, full screen, works offline" endContent={<Icon icon="chevronRight" color="secondary" />} />
+            <ListItem href="/app/pro" startContent={<Tile hue="purple"><Icon icon={glyph("star")} /></Tile>} label={<Text weight="semibold">WeCanWhen Pro</Text>} description="Up to 25 people in one shared space you choose" endContent={<Icon icon="chevronRight" color="secondary" />} />
+            <ListItem href="/" startContent={<Tile hue="orange"><Icon icon={glyph("info")} /></Tile>} label={<Text weight="semibold">About WeCanWhen</Text>} endContent={<Icon icon="chevronRight" color="secondary" />} />
+          </List>
+        </Card>
+      </VStack>
 
-      <section className="section">
-        <h2>Your data</h2>
-        <p className="caption">{s.cloud ? "Your spaces are kept in your account and on this device. Export a copy any time." : "Everything is stored only on this device, in this browser. Nothing is sent anywhere. Export regularly if you want a backup."}</p>
-        <div className="grid-2">
-          <button className="btn secondary" onClick={download}>Export backup</button>
-          <button className="btn secondary" onClick={() => file.current?.click()}>Restore backup</button>
-        </div>
-        <input ref={file} type="file" accept="application/json" hidden onChange={async (e) => {
-          const f = e.target.files?.[0];
-          if (!f) return;
-          try {
-            if (confirm("Replace everything on this device with this backup?")) { actions.importJSON(await f.text()); setMsg("Backup restored."); }
-          } catch (x) { setMsg(x instanceof ActionError ? x.message : "That file couldn’t be read."); }
-          e.target.value = "";
-        }} />
-        <button className="btn danger" onClick={() => { if (confirm("Delete all WeCanWhen data from this device? Export a backup first if you might want it.")) { actions.resetAll(); clearErrors(); } }}>
-          Delete all data on this device
-        </button>
-        {msg && <p role="status" className="caption">{msg}</p>}
-      </section>
+      <VStack gap={3} as="section">
+        <SectionHeader title="Your data" />
+        <Text color="secondary" textWrap="pretty">
+          {s.cloud
+            ? "Your spaces are kept in your account and on this device. Export a copy any time."
+            : "Everything is stored only on this device, in this browser. Nothing is sent anywhere. Export now and then if you want a backup."}
+        </Text>
+        <HStack gap={2}>
+          <Button variant="secondary" label="Export backup" width="100%" icon={<Icon icon={glyph("download")} />} onClick={download} />
+          <Button variant="secondary" label="Restore backup" width="100%" onClick={() => file.current?.click()} />
+        </HStack>
+        <input ref={file} type="file" accept="application/json" hidden onChange={(e) => { setRestoreFile(e.target.files?.[0] ?? null); e.target.value = ""; }} />
+        <HStack><Button variant="destructive" label="Delete all data on this device" onClick={() => setConfirmWipe(true)} /></HStack>
+      </VStack>
 
       <Diagnostics />
-    </>
+
+      <AlertDialog
+        isOpen={!!restoreFile}
+        onOpenChange={(o) => !o && setRestoreFile(null)}
+        title="Restore this backup?"
+        description="Everything on this device is replaced with the backup."
+        actionLabel="Restore"
+        actionVariant="primary"
+        onAction={async () => {
+          const f = restoreFile;
+          setRestoreFile(null);
+          if (!f) return;
+          try {
+            actions.importJSON(await f.text());
+            toast("Backup restored");
+          } catch (x) {
+            toast(x instanceof ActionError ? x.message : "That file couldn’t be read.");
+          }
+        }}
+      />
+      <AlertDialog
+        isOpen={confirmWipe}
+        onOpenChange={setConfirmWipe}
+        title="Delete all data on this device?"
+        description="Spaces, plans, lists and notes on this device are deleted. Export a backup first if you might want it."
+        actionLabel="Delete everything"
+        onAction={() => { setConfirmWipe(false); actions.resetAll(); clearErrors(); }}
+      />
+    </VStack>
   );
 }

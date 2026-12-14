@@ -1,16 +1,46 @@
 "use client";
-import Link from "next/link";
-import { Icon } from "@/components/Icon";
-import { useState } from "react";
-import { SpaceSwitcher, accentFor } from "@/components/app/SpaceSwitcher";
+import { Suspense, useMemo, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { Badge } from "@astryxdesign/core/Badge";
+import { Button } from "@astryxdesign/core/Button";
+import { Card } from "@astryxdesign/core/Card";
+import { EmptyState } from "@astryxdesign/core/EmptyState";
+import { HStack } from "@astryxdesign/core/HStack";
+import { Icon } from "@astryxdesign/core/Icon";
+import { IconButton } from "@astryxdesign/core/IconButton";
+import { List, ListItem } from "@astryxdesign/core/List";
+import { Skeleton } from "@astryxdesign/core/Skeleton";
+import { Text } from "@astryxdesign/core/Text";
+import { VStack } from "@astryxdesign/core/VStack";
+import { createSwipe } from "@astryxdesign/core/Swipe";
+import { useAdd } from "@/components/app/add/AddSheet";
+import { glyph } from "@/components/ui/glyph";
+import { PageHeader, SectionHeader, SpaceFilter, useUndoToast } from "@/components/ui/kit";
+import { hueFor } from "@/components/ui/spaceHue";
 import { addDays, dayBounds, fmtDateLong, fmtRange, fmtTime, fmtWeekdayNarrow, startOfWeek, todayISO, weekDays } from "@/lib/dates";
-import { actions, inScope, memberName, spaceById, useAppState } from "@/lib/store";
+import { actions, getState, inScope, memberName, spaceById, useAppState } from "@/lib/store";
 
 export default function CalendarPage() {
+  return (
+    <Suspense fallback={<Skeleton height={320} />}>
+      <CalendarRouter />
+    </Suspense>
+  );
+}
+
+function CalendarRouter() {
+  const date = useSearchParams().get("date");
+  return <CalendarInner key={date ?? "today"} initial={date && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : todayISO()} />;
+}
+
+function CalendarInner({ initial }: { initial: string }) {
   const s = useAppState()!;
+  const add = useAdd();
+  const undo = useUndoToast();
   const today = todayISO();
-  const [week, setWeek] = useState(startOfWeek(today));
-  const [selected, setSelected] = useState(today);
+  const [week, setWeek] = useState(startOfWeek(initial));
+  const [selected, setSelected] = useState(initial);
+  const [dir, setDir] = useState<"next" | "prev" | null>(null);
   const days = weekDays(week);
   const events = inScope(s, s.events);
   const avail = inScope(s, s.availability);
@@ -22,75 +52,120 @@ export default function CalendarPage() {
   const dayAvail = avail.filter((a) => a.end > rangeStart && a.start < rangeEnd).sort((a, b) => a.start - b.start);
   const dayEvents = evOn(selected);
 
+  const go = (n: number) => {
+    setDir(n > 0 ? "next" : "prev");
+    const w = addDays(week, 7 * n);
+    setWeek(w);
+    setSelected(w <= today && today <= addDays(w, 6) ? today : w);
+  };
+  // Swipe the week strip sideways to change week (the arrows do the same).
+  const startX = useRef<number | null>(null);
+  const swipeHandlers = {
+    onPointerDown: (e: React.PointerEvent) => { if (e.pointerType !== "mouse") startX.current = e.clientX; },
+    onPointerUp: (e: React.PointerEvent) => {
+      if (startX.current === null) return;
+      const dx = e.clientX - startX.current;
+      startX.current = null;
+      if (Math.abs(dx) > 50) go(dx < 0 ? 1 : -1);
+    },
+    onPointerCancel: () => { startX.current = null; },
+  };
+
+  const swipe = useMemo(
+    () =>
+      createSwipe({
+        trailing: [{
+          id: "delete", label: "Delete", icon: <Icon icon={glyph("trash")} />, variant: "destructive", hasRemoval: true,
+          onActivate: ({ itemKey }) => {
+            const e = getState().events.find((x) => x.id === itemKey);
+            if (!e) return;
+            actions.deleteEvent(e.id);
+            undo(`Deleted “${e.title}”`, () => actions.restore("events", e));
+          },
+        }],
+      }),
+    [undo],
+  );
+
   return (
-    <>
-      <header className="page-head">
-        <div className="row">
-          <h1>Calendar</h1>
-          <Link href="/app/find-time" className="btn secondary small">Find time</Link>
-        </div>
-      </header>
-      <SpaceSwitcher s={s} />
+    <VStack gap={5}>
+      <PageHeader title="Calendar" end={<Button variant="secondary" label="Find time" href="/app/find-time" icon={<Icon icon={glyph("calendarCheck")} />} />} />
+      <SpaceFilter s={s} />
 
-      <div className="card stack">
-        <div className="row-between">
-          <button type="button" className="icon-btn" aria-label="Previous week" onClick={() => setWeek(addDays(week, -7))}>‹</button>
-          <strong>{fmtRange(days[0], days[6])}</strong>
-          <button type="button" className="icon-btn" aria-label="Next week" onClick={() => setWeek(addDays(week, 7))}>›</button>
-        </div>
-        <div className="daystrip" role="group" aria-label="Days">
-          {days.map((d) => {
-            const n = evOn(d).length;
-            return (
-              <button key={d} type="button" className="day" aria-pressed={d === selected} aria-label={`${fmtDateLong(d)}, ${n} plans`} onClick={() => setSelected(d)}>
-                <span className="caption">{fmtWeekdayNarrow(d)}</span>
-                <strong className={d === today ? "is-today" : undefined}>{Number(d.slice(8))}</strong>
-                <span className="pips" aria-hidden>{Array.from({ length: Math.min(n, 3) }, (_, i) => <i key={i} />)}</span>
-              </button>
-            );
-          })}
-        </div>
-        {week !== startOfWeek(today) && (
-          <button type="button" className="btn ghost small" onClick={() => { setWeek(startOfWeek(today)); setSelected(today); }}>Back to today</button>
+      <Card padding={3}>
+        <VStack gap={2}>
+          <HStack justify="between" vAlign="center">
+            <IconButton size="lg" label="Previous week" variant="ghost" icon={<Icon icon="chevronLeft" />} onClick={() => go(-1)} />
+            <Text weight="semibold" hasTabularNumbers>{fmtRange(days[0], days[6])}</Text>
+            <IconButton size="lg" label="Next week" variant="ghost" icon={<Icon icon="chevronRight" />} onClick={() => go(1)} />
+          </HStack>
+          <div key={week} className={`weekstrip ${dir ? `slide-${dir}` : ""}`} role="group" aria-label="Days" {...swipeHandlers}>
+            {days.map((d) => {
+              const n = evOn(d).length;
+              return (
+                <button key={d} type="button" className="weekday" aria-pressed={d === selected} aria-label={`${fmtDateLong(d)}, ${n} plan${n === 1 ? "" : "s"}`} onClick={() => setSelected(d)}>
+                  <span className="weekday-name">{fmtWeekdayNarrow(d)}</span>
+                  <span className={`weekday-num${d === today ? " is-today" : ""}`}>{Number(d.slice(8))}</span>
+                  <span className="weekday-pips" aria-hidden>{Array.from({ length: Math.min(n, 3) }, (_, i) => <i key={i} />)}</span>
+                </button>
+              );
+            })}
+          </div>
+          {week !== startOfWeek(today) && (
+            <HStack justify="center"><Button variant="ghost" label="Back to today" onClick={() => { setDir(week > startOfWeek(today) ? "prev" : "next"); setWeek(startOfWeek(today)); setSelected(today); }} /></HStack>
+          )}
+        </VStack>
+      </Card>
+
+      <VStack gap={3} as="section" aria-labelledby="day-h">
+        <SectionHeader id="day-h" title={fmtDateLong(selected)} action={<Button variant="ghost" label="Add plan" icon={<Icon icon={glyph("plus")} />} onClick={() => add("event", { date: selected })} />} />
+        {dayEvents.length === 0 ? (
+          <Card variant="muted">
+            <EmptyState isCompact title="No plans" actions={<Button variant="secondary" label="Plan something" onClick={() => add("event", { date: selected })} />} />
+          </Card>
+        ) : (
+          <Card padding={0}>
+            <List hasDividers>
+              {dayEvents.map((e) => {
+                const sp = spaceById(s, e.spaceId);
+                return (
+                  <ListItem
+                    key={e.id}
+                    itemKey={e.id}
+                    swipe={swipe}
+                    startContent={<span className={`event-bar hue-${hueFor(sp?.kind)}`} aria-hidden />}
+                    label={<Text weight="semibold">{e.title}</Text>}
+                    description={`${e.allDay ? "All day" : `${fmtTime(e.start)}–${fmtTime(e.end)}`} · ${sp?.name ?? ""}`}
+                    endContent={
+                      <HStack gap={1} vAlign="center">
+                        {e.fromPollId && <Badge label="From poll" variant="purple" />}
+                        <IconButton label={`Delete ${e.title}`} variant="ghost" size="lg" icon={<Icon icon={glyph("trash")} />} onClick={() => { actions.deleteEvent(e.id); undo(`Deleted “${e.title}”`, () => actions.restore("events", e)); }} />
+                      </HStack>
+                    }
+                  />
+                );
+              })}
+            </List>
+          </Card>
         )}
-      </div>
-
-      <section className="section" aria-labelledby="day-h">
-        <header>
-          <h2 id="day-h">{fmtDateLong(selected)}</h2>
-          <Link href={`/app/add?type=event&date=${selected}`}>+ Add</Link>
-        </header>
-        {dayEvents.length === 0 && <p className="empty">No plans.</p>}
-        <ul className="list">
-          {dayEvents.map((e) => {
-            const sp = spaceById(s, e.spaceId);
-            return (
-              <li key={e.id} className="card item">
-                <span className={`bar-v ${accentFor(sp?.kind ?? "")}`} aria-hidden />
-                <div className="body">
-                  <p>{e.title}</p>
-                  <p className="caption">{e.allDay ? "All day" : `${fmtTime(e.start)}–${fmtTime(e.end)}`} · {sp?.name}{e.fromPollId ? " · from poll" : ""}</p>
-                </div>
-                <button type="button" className="icon-btn" aria-label={`Delete ${e.title}`} onClick={() => confirm(`Delete “${e.title}”?`) && actions.deleteEvent(e.id)}><Icon name="trash" size={18} /></button>
-              </li>
-            );
-          })}
-        </ul>
         {dayAvail.length > 0 && (
           <>
-            <h3>Shared free / busy</h3>
-            <ul className="card stack plain">
-              {dayAvail.map((a) => (
-                <li key={a.id} className="row-gap">
-                  <span className={`badge ${a.status === "free" ? "free" : "busy"}`}>{a.status === "free" ? "Free" : "Busy"}</span>
-                  <strong>{memberName(s, a.memberId)}</strong>
-                  <span className="caption">{fmtTime(a.start)}–{fmtTime(a.end)}{a.end > rangeEnd || a.start < rangeStart ? " (overnight)" : ""}</span>
-                </li>
-              ))}
-            </ul>
+            <SectionHeader title="Free and busy" />
+            <Card padding={0}>
+              <List hasDividers density="compact">
+                {dayAvail.map((a) => (
+                  <ListItem
+                    key={a.id}
+                    startContent={<Badge variant={a.status === "free" ? "success" : "warning"} label={a.status === "free" ? "Free" : "Busy"} />}
+                    label={memberName(s, a.memberId)}
+                    endContent={<Text type="supporting" color="secondary" hasTabularNumbers>{fmtTime(a.start)}–{fmtTime(a.end)}{a.end > rangeEnd || a.start < rangeStart ? " · overnight" : ""}</Text>}
+                  />
+                ))}
+              </List>
+            </Card>
           </>
         )}
-      </section>
-    </>
+      </VStack>
+    </VStack>
   );
 }

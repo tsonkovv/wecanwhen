@@ -20,12 +20,16 @@
     "stripe:setup-test": "node scripts/stripe-setup-test.mjs"
   },
   "dependencies": {
+    "@astryxdesign/core": "0.7.24",
+    "@astryxdesign/theme-neutral": "0.7.24",
+    "@stylexjs/stylex": "0.19.0",
     "@supabase/supabase-js": "^2.120.0",
     "next": "16.5.1",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
   "devDependencies": {
+    "@astryxdesign/cli": "0.7.24",
     "@types/node": "^22.20.8",
     "@types/pg": "^8.23.1",
     "@types/react": "^19",
@@ -33,8 +37,8 @@
     "eslint": "^10",
     "eslint-config-next": "16.5.1",
     "pg": "^8.23.1",
-    "stripe": "^23.3.0",
     "playwright": "1.63.0",
+    "stripe": "^23.3.0",
     "typescript": "^5",
     "vitest": "^5.1.2"
   }

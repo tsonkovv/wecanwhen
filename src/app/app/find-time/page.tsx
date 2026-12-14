@@ -1,23 +1,46 @@
 "use client";
-import Link from "next/link";
-import { Icon } from "@/components/Icon";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Modal } from "@/components/app/Modal";
+import { Badge } from "@astryxdesign/core/Badge";
+import { BottomSheet } from "@astryxdesign/core/BottomSheet";
+import { Button } from "@astryxdesign/core/Button";
+import { Card } from "@astryxdesign/core/Card";
+import { CheckboxInput } from "@astryxdesign/core/CheckboxInput";
+import { EmptyState } from "@astryxdesign/core/EmptyState";
+import { Grid } from "@astryxdesign/core/Grid";
+import { Heading } from "@astryxdesign/core/Heading";
+import { HStack } from "@astryxdesign/core/HStack";
+import { Icon } from "@astryxdesign/core/Icon";
+import { IconButton } from "@astryxdesign/core/IconButton";
+import { List, ListItem } from "@astryxdesign/core/List";
+import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
+import { Text } from "@astryxdesign/core/Text";
+import { TextInput } from "@astryxdesign/core/TextInput";
+import { TimeInput } from "@astryxdesign/core/TimeInput";
+import { ToggleButton } from "@astryxdesign/core/ToggleButton";
+import { VStack } from "@astryxdesign/core/VStack";
+import { useToast } from "@astryxdesign/core/Toast";
+import { glyph } from "@/components/ui/glyph";
+import { asTime } from "@/components/ui/dateTypes";
+import { PageHeader, SectionHeader } from "@/components/ui/kit";
 import type { CandidateWindow } from "@/lib/domain/availability";
-import {
-  addDays, dayBounds, fmtDateLong, fmtDayShort, fmtHours, fmtRange, fmtTime, fmtWeekdayNarrow, hhmmFromMs, intervalFrom, todayISO, weekDays,
-} from "@/lib/dates";
+import { addDays, dayBounds, fmtDateLong, fmtDayShort, fmtHours, fmtRange, fmtTime, fmtWeekdayNarrow, hhmmFromMs, intervalFrom, isoFromMs, todayISO, weekDays } from "@/lib/dates";
 import { memberDay, weekPlan } from "@/lib/plan";
 import { actions, memberName, useAppState, ME, type State } from "@/lib/store";
 import { celebrate } from "@/lib/celebrate";
 
-const cellClass = { confirmed: "bg-shared", free: "bg-peri", busy: "bg-social", mixed: "bg-mixed", unknown: "bg-unknown" } as const;
-const cellText = { confirmed: "✓", free: "free", busy: "busy", mixed: "part", unknown: "?" } as const;
+type CellState = "confirmed" | "free" | "busy" | "mixed" | "unknown";
+const cellLabel: Record<CellState, string> = { confirmed: "everyone free", free: "free", busy: "busy", mixed: "partly free", unknown: "unknown" };
 
+/**
+ * Find time: one grid (people × next 7 days), tap a square to say free or busy,
+ * and the overlap appears below as windows you can plan or put to a vote.
+ * Unknown never counts as free.
+ */
 export default function FindTimePage() {
   const s = useAppState()!;
   const router = useRouter();
+  const showToast = useToast();
   const shared = s.spaces.filter((x) => x.kind !== "personal");
   const initial = shared.find((x) => x.id === s.activeSpaceId) ?? shared.find((x) => x.members.length > 1) ?? shared[0];
   const [spaceId, setSpaceId] = useState(initial?.id ?? "");
@@ -27,20 +50,19 @@ export default function FindTimePage() {
   const [planning, setPlanning] = useState<CandidateWindow | null>(null);
   const [picked, setPicked] = useState<string[]>([]);
   const [polling, setPolling] = useState(false);
+  const [question, setQuestion] = useState("When works for everyone?");
 
   const space = shared.find((x) => x.id === spaceId);
   const plan = space ? weekPlan(s, space, week, minHours) : [];
 
   if (!space) {
     return (
-      <>
-        <header className="page-head"><h1>Find time</h1></header>
-        <div className="hero bg-peri">
-          <h2>You need a shared space first</h2>
-          <p>Find time compares when people in a space are free.</p>
-          <Link className="cta" href="/app/spaces">Create a space <Icon name="arrowRight" size={18} /></Link>
-        </div>
-      </>
+      <VStack gap={5}>
+        <PageHeader title="Find time" />
+        <Card variant="purple">
+          <EmptyState title="You need a shared space first" description="Find time compares when people in a space are free." actions={<Button variant="primary" label="Create a space" href="/app/spaces" />} />
+        </Card>
+      </VStack>
     );
   }
 
@@ -48,158 +70,182 @@ export default function FindTimePage() {
   const possible = plan.flatMap((d) => d.windows.filter((w) => w.kind === "possible"));
   const days = weekDays(week);
   const keyOf = (w: CandidateWindow) => `${w.kind}-${w.start}`;
-  const togglePick = (k: string) => setPicked((p) => (p.includes(k) ? p.filter((x) => x !== k) : [...p, k]));
+  // Set, never flip: a card may report the same change more than once.
+  const setPick = (k: string, on: boolean) => setPicked((p) => (on ? (p.includes(k) ? p : [...p, k]) : p.filter((x) => x !== k)));
   const allWindows = [...confirmed, ...possible];
+  const who = (id: string) => (id === ME ? "You" : memberName(s, id));
+
+  // A window: tick it to put it in a poll (label and box are one big target), or plan it now.
+  const windowCard = (w: CandidateWindow) => (
+    <Card key={keyOf(w)} variant={w.kind === "confirmed" ? "green" : "default"} padding={3}>
+      <HStack justify="between" vAlign="center" gap={2}>
+        <CheckboxInput
+          label={`${fmtDayShort(w.start)} · ${fmtTime(w.start)}–${fmtTime(w.end)}`}
+          description={`${fmtHours(w.end - w.start)}${w.unknownParticipants.length > 0 ? ` · ${w.unknownParticipants.map((id) => (id === ME ? "you" : memberName(s, id))).join(" and ")} unknown` : ""}`}
+          value={picked.includes(keyOf(w))}
+          onChange={(on) => setPick(keyOf(w), on)}
+        />
+        <span className="no-shrink"><Button variant={w.kind === "confirmed" ? "primary" : "secondary"} size="md" label="Plan" onClick={() => setPlanning(w)} /></span>
+      </HStack>
+    </Card>
+  );
 
   return (
-    <>
-      <header className="page-head">
-        <h1>Find time</h1>
-        <p className="caption">Tap a square to share when someone is free or busy.</p>
-      </header>
+    <VStack gap={5}>
+      <PageHeader title="Find time" subtitle="Tap a square to say when someone is free or busy." />
 
       {shared.length > 1 && (
-        <div className="chips scroll-x" role="group" aria-label="Space">
+        <HStack gap={2} className="scroll-row" role="group" aria-label="Space">
           {shared.map((sp) => (
-            <button key={sp.id} type="button" className="chip" aria-pressed={sp.id === spaceId} onClick={() => { setSpaceId(sp.id); setPicked([]); }}>{sp.name}</button>
+            <ToggleButton key={sp.id} label={sp.name} isPressed={sp.id === spaceId} onPressedChange={() => { setSpaceId(sp.id); setPicked([]); }}>{sp.name}</ToggleButton>
           ))}
-        </div>
+        </HStack>
       )}
 
-      <section className="card stack" aria-label="Week availability">
-        <div className="row-between">
-          <button type="button" className="icon-btn" aria-label="Previous week" disabled={week <= todayISO()} onClick={() => { setWeek(addDays(week, -7)); setPicked([]); }}>‹</button>
-          <strong>{week === todayISO() ? "Next 7 days" : fmtRange(days[0], days[6])}</strong>
-          <button type="button" className="icon-btn" aria-label="Next week" onClick={() => { setWeek(addDays(week, 7)); setPicked([]); }}>›</button>
-        </div>
-        {space.members.length < 2 ? (
-          <p className="empty">Add at least one more person to {space.name} to compare times. <Link href={`/app/space?id=${space.id}&tab=people`}>Add people</Link></p>
-        ) : (
-          <div className="week" role="table" aria-label={`${space.name} availability`}>
-            <div role="row" style={{ display: "contents" }}>
-              <span role="columnheader" />
-              {days.map((d) => (
-                <span key={d} role="columnheader" className="dh">{fmtWeekdayNarrow(d)}<br />{Number(d.slice(8))}</span>
+      <Card padding={3}>
+        <VStack gap={3} aria-label="Week availability">
+          <HStack justify="between" vAlign="center">
+            <IconButton size="lg" label="Previous week" variant="ghost" icon={<Icon icon="chevronLeft" />} isDisabled={week <= todayISO()} onClick={() => { setWeek(addDays(week, -7)); setPicked([]); }} />
+            <Text weight="semibold" hasTabularNumbers>{week === todayISO() ? "Next 7 days" : fmtRange(days[0], days[6])}</Text>
+            <IconButton size="lg" label="Next week" variant="ghost" icon={<Icon icon="chevronRight" />} onClick={() => { setWeek(addDays(week, 7)); setPicked([]); }} />
+          </HStack>
+          {space.members.length < 2 ? (
+            <EmptyState isCompact title="Add one more person" description={`Find time compares at least two people in ${space.name}.`} actions={<Button variant="secondary" label="Add people" href={`/app/space?id=${space.id}&tab=people`} />} />
+          ) : (
+            <div className="avail" role="table" aria-label={`${space.name} availability`}>
+              <div role="row" className="avail-row">
+                <span role="columnheader" />
+                {days.map((d) => (
+                  <span key={d} role="columnheader" className="avail-dh"><span>{fmtWeekdayNarrow(d)}</span><strong>{Number(d.slice(8))}</strong></span>
+                ))}
+              </div>
+              {space.members.map((m) => (
+                <div key={m.id} role="row" className="avail-row">
+                  <span role="rowheader" className="avail-who">{who(m.id)}</span>
+                  {days.map((d, i) => {
+                    const st: CellState = plan[i]?.confirmed ? "confirmed" : memberDay(s, space.id, m.id, d);
+                    return (
+                      <button key={d} type="button" role="cell" className={`avail-cell is-${st}`} aria-label={`${who(m.id)}, ${fmtDateLong(d)}: ${cellLabel[st]}. Edit`} onClick={() => setEditing({ memberId: m.id, date: d })}>
+                        {st === "confirmed" ? <Icon icon={glyph("check")} size="sm" /> : st === "unknown" ? "?" : null}
+                      </button>
+                    );
+                  })}
+                </div>
               ))}
             </div>
-            {space.members.map((m) => (
-              <div key={m.id} role="row" style={{ display: "contents" }}>
-                <span role="rowheader" className="who">{m.id === ME ? "You" : m.name}</span>
-                {days.map((d, i) => {
-                  const st = plan[i]?.confirmed ? "confirmed" : memberDay(s, space.id, m.id, d);
-                  return (
-                    <button
-                      key={d}
-                      type="button"
-                      role="cell"
-                      className={`cell ${cellClass[st]}`}
-                      aria-label={`${m.id === ME ? "You" : m.name}, ${fmtDateLong(d)}: ${st}. Edit`}
-                      onClick={() => setEditing({ memberId: m.id, date: d })}
-                    >
-                      {cellText[st]}
-                    </button>
-                  );
-                })}
-              </div>
-            ))}
-          </div>
+          )}
+          <HStack gap={3} wrap="wrap" aria-hidden className="avail-legend">
+            <span><i className="is-confirmed" />everyone free</span>
+            <span><i className="is-free" />free</span>
+            <span><i className="is-busy" />busy</span>
+            <span><i className="is-unknown" />unknown</span>
+          </HStack>
+        </VStack>
+      </Card>
+
+      <HStack gap={3} vAlign="center" justify="between">
+        <Text type="label">At least</Text>
+        <SegmentedControl label="Minimum length" value={String(minHours)} onChange={(v) => setMinHours(Number(v))}>
+          {[1, 2, 3, 4].map((h) => <SegmentedControlItem key={h} value={String(h)} label={`${h} h`} />)}
+        </SegmentedControl>
+      </HStack>
+
+      <VStack gap={3} as="section" aria-labelledby="conf-h">
+        <SectionHeader id="conf-h" title="Everyone’s free" action={confirmed.length ? <Badge variant="success" label={String(confirmed.length)} /> : undefined} />
+        {confirmed.length === 0 ? (
+          <Card variant="muted"><EmptyState isCompact title={`No ${minHours} h overlap yet`} description="Fill in the question-mark squares above. Unknown never counts as free." /></Card>
+        ) : (
+          <VStack gap={2}>{confirmed.map(windowCard)}</VStack>
         )}
-        <div className="legend" aria-hidden>
-          <span><i className="bg-shared" />everyone free</span>
-          <span><i className="bg-peri" />free</span>
-          <span><i className="bg-social" />busy</span>
-          <span><i className="bg-unknown" />? unknown</span>
-        </div>
-      </section>
-
-      <div className="row-gap wrap">
-        <span className="caption">At least</span>
-        {[1, 2, 3, 4].map((h) => (
-          <button key={h} type="button" className="chip" aria-pressed={minHours === h} onClick={() => setMinHours(h)}>{h} h</button>
-        ))}
-      </div>
-
-      <section className="section" aria-labelledby="conf-h">
-        <header><h2 id="conf-h">Everyone’s free</h2></header>
-        {confirmed.length === 0 && <p className="empty">No confirmed overlap of {minHours} h this week yet. Fill in the unknown squares above.</p>}
-        {confirmed.map((w) => (
-          <WindowCard key={w.start} w={w} s={s} picked={picked.includes(keyOf(w))} onPick={() => togglePick(keyOf(w))} onPlan={() => setPlanning(w)} />
-        ))}
-      </section>
+      </VStack>
 
       {possible.length > 0 && (
-        <section className="section" aria-labelledby="poss-h">
-          <header><h2 id="poss-h">Possible, not confirmed</h2></header>
-          {possible.map((w) => (
-            <WindowCard key={`p${w.start}`} w={w} s={s} picked={picked.includes(keyOf(w))} onPick={() => togglePick(keyOf(w))} onPlan={() => setPlanning(w)} />
-          ))}
-        </section>
+        <VStack gap={3} as="section" aria-labelledby="poss-h">
+          <SectionHeader id="poss-h" title="Possible, not confirmed" />
+          <VStack gap={2}>{possible.map(windowCard)}</VStack>
+        </VStack>
       )}
 
-      {picked.length >= 2 && (
+      {picked.length > 0 && (
         <div className="floating">
-          <button className="btn block" onClick={() => setPolling(true)}>Create poll with {picked.length} options</button>
+          <Button
+            variant="primary"
+            size="lg"
+            width="100%"
+            elevation="high"
+            isDisabled={picked.length < 2}
+            label={picked.length < 2 ? "Pick one more time for a poll" : `Create a poll with ${picked.length} times`}
+            onClick={() => setPolling(true)}
+          />
         </div>
       )}
 
-      <Modal open={!!editing} onClose={() => setEditing(null)} title={editing ? `${editing.memberId === ME ? "You" : memberName(s, editing.memberId)} · ${fmtDateLong(editing.date)}` : ""}>
-        {editing && <AvailabilityEditor s={s} spaceId={space.id} memberId={editing.memberId} date={editing.date} />}
-      </Modal>
+      <BottomSheet isOpen={!!editing} onOpenChange={(o) => !o && setEditing(null)} label="Free or busy" height="hug" padding={4}>
+        {editing && (
+          <VStack gap={4}>
+            <VStack gap={0.5}>
+              <Heading level={2}>{who(editing.memberId)}</Heading>
+              <Text color="secondary">{fmtDateLong(editing.date)}</Text>
+            </VStack>
+            <AvailabilityEditor s={s} spaceId={space.id} memberId={editing.memberId} date={editing.date} />
+          </VStack>
+        )}
+      </BottomSheet>
 
-      <Modal open={!!planning} onClose={() => setPlanning(null)} title="Plan it">
+      <BottomSheet isOpen={!!planning} onOpenChange={(o) => !o && setPlanning(null)} label="Plan it" purpose="form" height="hug" padding={4}>
         {planning && (
           <PlanForm
             w={planning}
             onSubmit={(title, start, end) => {
-              actions.addEvent({ spaceId: space.id, title, start, end, allDay: false });
-              celebrate();
+              const id = actions.addEvent({ spaceId: space.id, title, start, end, allDay: false });
               setPlanning(null);
-              router.push("/app/calendar");
+              celebrate();
+              const dismiss = showToast({
+                body: `“${title}” is in the calendar`,
+                endContent: (
+                  <HStack gap={1}>
+                    <Button label="Undo" variant="ghost" size="md" onClick={() => { actions.deleteEvent(id); dismiss(); }} />
+                    <Button label="View" variant="ghost" size="md" onClick={() => { dismiss(); router.push(`/app/calendar?date=${isoFromMs(start)}`); }} />
+                  </HStack>
+                ),
+              });
             }}
           />
         )}
-      </Modal>
+      </BottomSheet>
 
-      <Modal open={polling} onClose={() => setPolling(false)} title="New date poll">
+      <BottomSheet isOpen={polling} onOpenChange={setPolling} label="New date poll" purpose="form" height="hug" padding={4}>
         <form
-          className="stack"
+          noValidate
           onSubmit={(e) => {
             e.preventDefault();
-            const q = String(new FormData(e.currentTarget).get("q") || "When works for everyone?");
             const opts = allWindows
               .filter((w) => picked.includes(keyOf(w)))
               .sort((a, b) => a.start - b.start)
               .map((w) => ({ label: `${fmtDayShort(w.start)} ${fmtTime(w.start)}–${fmtTime(w.end)}`, start: w.start, end: w.end }));
-            actions.addPoll(space.id, q, opts);
+            const id = actions.addPoll(space.id, question.trim() || "When works for everyone?", opts);
             setPolling(false);
             setPicked([]);
-            router.push(`/app/space?id=${space.id}&tab=polls`);
+            const dismiss = showToast({
+              body: "Poll created. Everyone can vote now.",
+              endContent: (
+                <HStack gap={1}>
+                  <Button label="Undo" variant="ghost" size="md" onClick={() => { actions.deletePoll(id); dismiss(); }} />
+                  <Button label="View" variant="ghost" size="md" onClick={() => { dismiss(); router.push(`/app/space?id=${space.id}&tab=polls`); }} />
+                </HStack>
+              ),
+            });
           }}
         >
-          <label className="field"><span>Question</span><input name="q" defaultValue="When works for everyone?" required maxLength={80} /></label>
-          <p className="caption">{picked.length} time options from Find time.</p>
-          <button className="btn block">Create poll</button>
+          <VStack gap={4}>
+            <Heading level={2}>New date poll</Heading>
+            <TextInput label="Question" value={question} onChange={setQuestion} />
+            <Text type="supporting" color="secondary">{picked.length} times from Find time. The winner goes straight into the calendar.</Text>
+            <Button type="submit" variant="primary" size="lg" width="100%" label="Create poll" />
+          </VStack>
         </form>
-      </Modal>
-    </>
-  );
-}
-
-function WindowCard({ w, s, picked, onPick, onPlan }: { w: CandidateWindow; s: State; picked: boolean; onPick: () => void; onPlan: () => void }) {
-  return (
-    <div className={`card window ${w.kind === "confirmed" ? "bg-shared" : ""}`}>
-      <label className="pick">
-        <input type="checkbox" checked={picked} onChange={onPick} aria-label="Add to poll" />
-      </label>
-      <div className="body">
-        <p className="strong">{fmtDayShort(w.start)} · {fmtTime(w.start)}–{fmtTime(w.end)}</p>
-        <p className="caption-inherit">
-          {fmtHours(w.end - w.start)}
-          {w.unknownParticipants.length > 0 && ` · ${w.unknownParticipants.map((id) => (id === ME ? "you" : memberName(s, id))).join(" and ")} unknown`}
-        </p>
-      </div>
-      <button type="button" className="btn small" onClick={onPlan}>Plan</button>
-    </div>
+      </BottomSheet>
+    </VStack>
   );
 }
 
@@ -207,24 +253,28 @@ function PlanForm({ w, onSubmit }: { w: CandidateWindow; onSubmit: (title: strin
   const [title, setTitle] = useState("");
   const [from, setFrom] = useState(hhmmFromMs(w.start));
   const [to, setTo] = useState(hhmmFromMs(Math.min(w.end, w.start + 2 * 3_600_000)));
-  const date = new Date(w.start);
-  const iso = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+  const iso = isoFromMs(w.start);
   return (
     <form
-      className="stack"
+      noValidate
       onSubmit={(e) => {
         e.preventDefault();
         const { start, end } = intervalFrom(iso, from, to);
         onSubmit(title.trim() || "Time together", start, end);
       }}
     >
-      <p className="caption">{fmtDayShort(w.start)} · window {fmtTime(w.start)}–{fmtTime(w.end)}</p>
-      <label className="field"><span>What’s the plan?</span><input autoFocus value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Dinner, walk, movie night…" maxLength={80} /></label>
-      <div className="grid-2">
-        <label className="field"><span>From</span><input type="time" value={from} onChange={(e) => setFrom(e.target.value)} required /></label>
-        <label className="field"><span>To</span><input type="time" value={to} onChange={(e) => setTo(e.target.value)} required /></label>
-      </div>
-      <button className="btn block">Add to calendar</button>
+      <VStack gap={4}>
+        <VStack gap={0.5}>
+          <Heading level={2}>Plan it</Heading>
+          <Text color="secondary" hasTabularNumbers>{fmtDayShort(w.start)} · free {fmtTime(w.start)}–{fmtTime(w.end)}</Text>
+        </VStack>
+        <TextInput label="What’s the plan?" value={title} onChange={setTitle} placeholder="Dinner, walk, movie night…" hasAutoFocus />
+        <HStack gap={3}>
+          <TimeInput label="From" value={asTime(from)} onChange={(v) => v && setFrom(v)} width="100%" hourFormat="24h" />
+          <TimeInput label="To" value={asTime(to)} onChange={(v) => v && setTo(v)} width="100%" hourFormat="24h" />
+        </HStack>
+        <Button type="submit" variant="primary" size="lg" width="100%" label="Add to calendar" />
+      </VStack>
     </form>
   );
 }
@@ -247,43 +297,43 @@ function AvailabilityEditor({ s, spaceId, memberId, date }: { s: State; spaceId:
   const add = (f: string, t: string, st: "free" | "busy") => actions.addAvailability({ spaceId, memberId, status: st, ...intervalFrom(date, f, t) });
 
   return (
-    <div className="stack">
-      <div className="grid-2">
+    <VStack gap={4}>
+      <Grid columns={2} gap={2}>
         {presets.map((p) => (
-          <button key={p.label} type="button" className={`preset ${p.status === "free" ? "bg-peri" : "bg-social"}`} onClick={() => add(p.from, p.to, p.status)}>
+          <button key={p.label} type="button" className={`preset-tile is-${p.status}`} onClick={() => add(p.from, p.to, p.status)}>
             <strong>{p.label}</strong>
             <span>{p.from}–{p.to}</span>
           </button>
         ))}
-      </div>
-      <form
-        className="custom-range"
-        onSubmit={(e) => {
-          e.preventDefault();
-          add(from, to, status);
-        }}
-      >
-        <select value={status} onChange={(e) => setStatus(e.target.value as "free" | "busy")} aria-label="Status">
-          <option value="free">Free</option>
-          <option value="busy">Busy</option>
-        </select>
-        <input type="time" value={from} onChange={(e) => setFrom(e.target.value)} aria-label="From" required />
-        <input type="time" value={to} onChange={(e) => setTo(e.target.value)} aria-label="To" required />
-        <button className="btn small">Add</button>
-      </form>
-      <p className="caption">An end time earlier than the start runs past midnight. Only “free” or “busy” is shared, never what you’re doing.</p>
+      </Grid>
+      <VStack gap={2}>
+        <SegmentedControl label="Status" value={status} onChange={(v) => setStatus(v as "free" | "busy")} layout="fill">
+          <SegmentedControlItem value="free" label="Free" />
+          <SegmentedControlItem value="busy" label="Busy" />
+        </SegmentedControl>
+        <HStack gap={2} vAlign="end">
+          <TimeInput label="From" value={asTime(from)} onChange={(v) => v && setFrom(v)} width="100%" hourFormat="24h" />
+          <TimeInput label="To" value={asTime(to)} onChange={(v) => v && setTo(v)} width="100%" hourFormat="24h" />
+          <span className="no-shrink"><Button variant="primary" label="Add" onClick={() => add(from, to, status)} /></span>
+        </HStack>
+        <Text type="supporting" color="secondary">An end before the start runs past midnight. Only “free” or “busy” is shared, never what you’re doing.</Text>
+      </VStack>
       {entries.length > 0 ? (
-        <ul className="stack plain">
-          {entries.map((a) => (
-            <li key={a.id} className="row-between card tight">
-              <span><span className={`badge ${a.status}`}>{a.status === "free" ? "Free" : "Busy"}</span> {fmtTime(a.start)}–{fmtTime(a.end)}</span>
-              <button type="button" className="icon-btn" aria-label="Remove" onClick={() => actions.deleteAvailability(a.id)}><Icon name="x" size={18} /></button>
-            </li>
-          ))}
-        </ul>
+        <Card padding={0}>
+          <List hasDividers density="compact">
+            {entries.map((a) => (
+              <ListItem
+                key={a.id}
+                startContent={<Badge variant={a.status === "free" ? "success" : "warning"} label={a.status === "free" ? "Free" : "Busy"} />}
+                label={<Text hasTabularNumbers>{fmtTime(a.start)}–{fmtTime(a.end)}</Text>}
+                endContent={<IconButton label="Remove" variant="ghost" size="lg" icon={<Icon icon={glyph("x")} />} onClick={() => actions.deleteAvailability(a.id)} />}
+              />
+            ))}
+          </List>
+        </Card>
       ) : (
-        <p className="empty">Nothing shared for this day, so it counts as unknown.</p>
+        <Text color="secondary">Nothing shared for this day yet, so it counts as unknown.</Text>
       )}
-    </div>
+    </VStack>
   );
 }

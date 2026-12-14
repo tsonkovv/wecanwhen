@@ -1,0 +1,73 @@
+"use client";
+/** The Add sheets themselves, loaded on the first tap of + (see AddSheet.tsx). */
+import { useRouter } from "next/navigation";
+import { BottomSheet } from "@astryxdesign/core/BottomSheet";
+import { Button } from "@astryxdesign/core/Button";
+import { ClickableCard } from "@astryxdesign/core/ClickableCard";
+import { Grid } from "@astryxdesign/core/Grid";
+import { Heading } from "@astryxdesign/core/Heading";
+import { HStack } from "@astryxdesign/core/HStack";
+import { Icon } from "@astryxdesign/core/Icon";
+import { IconButton } from "@astryxdesign/core/IconButton";
+import { Text } from "@astryxdesign/core/Text";
+import { VStack } from "@astryxdesign/core/VStack";
+import { useToast } from "@astryxdesign/core/Toast";
+import { glyph } from "@/components/ui/glyph";
+import { celebrate } from "@/lib/celebrate";
+import { useAppState } from "@/lib/store";
+import { AddForm, type AddKind, type AddOptions, type Added } from "./AddForms";
+import { ADD_KINDS } from "./kinds";
+
+export default function AddSheets({ step, setStep, opts, nonce }: { step: "pick" | AddKind | null; setStep: (s: "pick" | AddKind | null) => void; opts: AddOptions; nonce: number }) {
+  const s = useAppState();
+  const router = useRouter();
+  const showToast = useToast();
+  if (!s) return null;
+
+  const done = (a: Added) => {
+    setStep(null);
+    if (a.celebrate) celebrate();
+    const dismiss = showToast({
+      body: a.message,
+      uniqueID: "added",
+      endContent: (
+        <HStack gap={1}>
+          {a.undo && <Button label="Undo" variant="ghost" size="md" onClick={() => { a.undo?.(); dismiss(); }} />}
+          <Button label="View" variant="ghost" size="md" onClick={() => { dismiss(); router.push(a.href); }} />
+        </HStack>
+      ),
+    });
+  };
+  const close = (isOpen: boolean) => { if (!isOpen) setStep(null); };
+
+  return (
+    <>
+      <BottomSheet isOpen={step === "pick"} onOpenChange={close} label="Add" height="hug" padding={4}>
+        <VStack gap={4}>
+          <Heading level={2}>Add something</Heading>
+          <Grid columns={3} gap={2}>
+            {ADD_KINDS.map((k) => (
+              <ClickableCard key={k.k} label={`${k.label}: ${k.hint}`} variant={k.hue} padding={3} onClick={() => setStep(k.k)}>
+                <VStack gap={1.5} hAlign="center">
+                  <Icon icon={glyph(k.icon)} size="lg" color={k.hue} />
+                  <Text weight="semibold">{k.label}</Text>
+                </VStack>
+              </ClickableCard>
+            ))}
+          </Grid>
+        </VStack>
+      </BottomSheet>
+      {ADD_KINDS.map((k) => (
+        <BottomSheet key={k.k} isOpen={step === k.k} onOpenChange={close} label={k.title} purpose="form" height="hug" padding={4}>
+          <VStack gap={4}>
+            <HStack gap={2} vAlign="center">
+              <IconButton size="lg" label="Back to all choices" variant="ghost" icon={<Icon icon="chevronLeft" />} onClick={() => setStep("pick")} />
+              <Heading level={2}>{k.title}</Heading>
+            </HStack>
+            {step === k.k && <AddForm key={nonce} kind={k.k} s={s} opts={opts} onDone={done} />}
+          </VStack>
+        </BottomSheet>
+      ))}
+    </>
+  );
+}

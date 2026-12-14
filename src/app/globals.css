@@ -1,3 +1,9 @@
+/* Cascade order: Astryx reset < the app's own rules < Astryx components < the
+   WeCanWhen theme. The app's legacy rules sit in `app` so they never override an
+   Astryx component (they still style the parts not yet moved to Astryx). */
+@layer reset, app, astryx-base, astryx-theme, app-overrides;
+
+@layer app {
 /* WeCanWhen brand v2 tokens (design board 2026-12-13): deep plum, lilac, coral,
    cream, lime, sky on warm off-white. Headings: Figtree (stand-in for
    Satoshi until its font files are supplied); UI: Inter. Test contrast for every state. */
@@ -241,13 +247,15 @@ a.card { text-decoration: none; color: inherit; }
 
 .field { display: flex; flex-direction: column; gap: 6px; border: 0; padding: 0; margin: 0; min-width: 0; }
 .field > span, .field > legend { font-size: 13px; font-weight: 700; color: var(--muted); padding: 0; margin-bottom: 6px; }
-input, select, textarea {
+
+/* Plain form controls on the few screens not yet on Astryx. Never inside an Astryx field. */
+:is(input, select, textarea):not([class*="astryx"] *) {
   font: inherit; font-size: 16px; color: var(--text); background: var(--surface);
   border: 1px solid var(--border); border-radius: 12px; padding: 0 14px; min-height: 48px; width: 100%; min-width: 0;
 }
-textarea { padding: 12px 14px; resize: vertical; }
-input:focus, select:focus, textarea:focus { outline: 2px solid var(--periwinkle); outline-offset: 0; border-color: transparent; }
-input[type="checkbox"] { width: 22px; height: 22px; min-height: 0; accent-color: var(--primary); }
+textarea:not([class*="astryx"] *) { padding: 12px 14px; resize: vertical; }
+:is(input, select, textarea):not([class*="astryx"] *):focus { outline: 2px solid var(--periwinkle); outline-offset: 0; border-color: transparent; }
+input[type="checkbox"]:not([class*="astryx"] *) { width: 22px; height: 22px; min-height: 0; accent-color: var(--primary); }
 .toggle { display: flex; align-items: center; gap: 10px; font-weight: 600; min-height: 44px; }
 .inline-select { min-height: 40px; width: auto; }
 .quick-add { display: flex; gap: 8px; }
@@ -498,3 +506,4 @@ p, .caption, .lead { text-wrap: pretty; }
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
   .burst { display: none; }
 }
+} /* @layer app */
