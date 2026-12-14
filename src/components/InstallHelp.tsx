@@ -1,5 +1,14 @@
 "use client";
 import { useEffect, useState, useSyncExternalStore } from "react";
+import { Button } from "@astryxdesign/core/Button";
+import { Card } from "@astryxdesign/core/Card";
+import { HStack } from "@astryxdesign/core/HStack";
+import { Icon } from "@astryxdesign/core/Icon";
+import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
+import { Text } from "@astryxdesign/core/Text";
+import { VStack } from "@astryxdesign/core/VStack";
+import { glyph } from "@/components/ui/glyph";
+import "@/components/ui/refine.css";
 
 type BIPEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: "accepted" | "dismissed" }> };
 type Platform = "ios" | "android" | "desktop";
@@ -7,6 +16,8 @@ type Platform = "ios" | "android" | "desktop";
 /**
  * iOS has no install prompt: show the real Safari steps. Elsewhere use the
  * browser's beforeinstallprompt only when it actually fires. No fake prompt.
+ * The detected platform is preselected (Hick's law: one set of steps at a time),
+ * and the others are one tap away for someone helping a friend.
  */
 const noop = () => () => {};
 function detectPlatform(): Platform {
@@ -21,11 +32,32 @@ function detectStandalone() {
   );
 }
 
+const steps: Record<Platform, React.ReactNode[]> = {
+  ios: [
+    <>Open this page in <strong>Safari</strong>.</>,
+    <>Tap <strong>Share</strong> (the square with an arrow).</>,
+    <>Choose <strong>Add to Home Screen</strong>.</>,
+    <>Keep <strong>Open as Web App</strong> on, then tap <strong>Add</strong>.</>,
+  ],
+  android: [
+    <>Open this page in <strong>Chrome</strong>.</>,
+    <>Tap the <strong>⋮</strong> menu.</>,
+    <>Choose <strong>Install app</strong> (or <strong>Add to Home screen</strong>).</>,
+  ],
+  desktop: [
+    <>Open this page in <strong>Chrome</strong> or <strong>Edge</strong>.</>,
+    <>Click the <strong>install icon</strong> at the right of the address bar.</>,
+    <>Choose <strong>Install</strong>. Other browsers: keep using it in a tab.</>,
+  ],
+};
+
 export function InstallHelp() {
-  const platform = useSyncExternalStore(noop, detectPlatform, () => "desktop" as Platform);
+  const detected = useSyncExternalStore(noop, detectPlatform, () => "desktop" as Platform);
   const standalone = useSyncExternalStore(noop, detectStandalone, () => false);
+  const [picked, setPicked] = useState<Platform | null>(null);
   const [bip, setBip] = useState<BIPEvent | null>(null);
-  const [outcome, setOutcome] = useState<string | null>(null);
+  const [installed, setInstalled] = useState<boolean | null>(null);
+  const platform = picked ?? detected;
 
   useEffect(() => {
     const onBip = (e: Event) => {
@@ -36,38 +68,50 @@ export function InstallHelp() {
     return () => window.removeEventListener("beforeinstallprompt", onBip);
   }, []);
 
-  if (standalone) return <p className="card">WeCanWhen is installed and running as an app on this device.</p>;
+  if (standalone || installed) {
+    return (
+      <Card>
+        <HStack gap={3} vAlign="center">
+          <span className="success-pop"><Icon icon={glyph("checkCircle")} color="success" size="lg" /></span>
+          <Text role="status" weight="semibold" textWrap="pretty">
+            {standalone ? "WeCanWhen is installed and running as an app on this device." : "Installed. Open WeCanWhen from your home screen."}
+          </Text>
+        </HStack>
+      </Card>
+    );
+  }
 
   return (
-    <div className="stack">
-      {platform === "ios" ? (
-        <ol className="card stack" style={{ margin: 0, paddingLeft: 36 }}>
-          <li>Open this page in <strong>Safari</strong>.</li>
-          <li>Tap <strong>Share</strong> (square with an arrow).</li>
-          <li>Choose <strong>Add to Home Screen</strong>.</li>
-          <li>Keep <strong>Open as Web App</strong> on, then tap <strong>Add</strong>.</li>
-        </ol>
-      ) : bip ? (
-        <button
-          className="btn block"
-          onClick={async () => {
+    <VStack gap={4}>
+      {bip && platform === detected && (
+        <Button
+          variant="primary"
+          size="lg"
+          width="100%"
+          label="Install WeCanWhen"
+          icon={<Icon icon={glyph("download")} />}
+          clickAction={async () => {
             await bip.prompt();
             const c = await bip.userChoice;
-            setOutcome(c.outcome === "accepted" ? "Installed. Open WeCanWhen from your home screen." : "No problem, it works in the browser too.");
             setBip(null);
+            setInstalled(c.outcome === "accepted" ? true : false);
           }}
-        >
-          Install WeCanWhen
-        </button>
-      ) : (
-        <p className="card">
-          {platform === "android"
-            ? "In Chrome, open the ⋮ menu and choose Install app (or Add to Home screen)."
-            : "In Chrome or Edge, use the install icon in the address bar. Other browsers: keep using it in a tab."}
-        </p>
+        />
       )}
-      {outcome && <p role="status">{outcome}</p>}
-      <p className="caption">Installing is optional. Invites, polls and RSVPs work in any browser.</p>
-    </div>
+      {installed === false && <Text role="status" color="secondary">No problem, it works in the browser too.</Text>}
+
+      <SegmentedControl label="Device" value={platform} onChange={(v) => setPicked(v as Platform)} layout="fill">
+        <SegmentedControlItem value="ios" label="iPhone" />
+        <SegmentedControlItem value="android" label="Android" />
+        <SegmentedControlItem value="desktop" label="Computer" />
+      </SegmentedControl>
+
+      <Card>
+        <ol className="steps" aria-label={`Install steps for ${platform === "ios" ? "iPhone" : platform === "android" ? "Android" : "a computer"}`}>
+          {steps[platform].map((s, i) => <li key={i}><Text>{s}</Text></li>)}
+        </ol>
+      </Card>
+      <Text type="supporting" color="secondary">Installing is optional. Invites, polls and RSVPs work in any browser.</Text>
+    </VStack>
   );
 }
