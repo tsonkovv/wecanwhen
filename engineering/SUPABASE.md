@@ -12,7 +12,7 @@ The browser app uses the **publishable** key, through the cloud client in `src/l
 
 Rules enforced in the database: membership is the only way to read or write a space's content. Free caps: 2 owned shared spaces and 8 people per space, with pending invites counted. Only admins change roles. Nobody becomes owner by update. Accounts attach to a named person only by accepting an invite. Expense shares must add up to the total. A poll confirms once and needs a vote. Cross-space references are blocked by composite foreign keys.
 
-Applied to the project on 2026-12-13 through the Supabase MCP tools. `account_privacy` through `together_counter` (6 migrations) applied 2026-12-14; live `rls_test` 26/26 afterwards. **Apply new migrations in filename order and commit them here first.**
+Applied to the project on 2026-12-13 through the Supabase MCP tools. `account_privacy` through `together_counter` (6 migrations) applied 2026-12-14; live `rls_test` 26/26 afterwards. `harden_rls` applied 2026-12-14 (founder, SQL editor). `founder_hq` is **not** applied. **Apply new migrations in filename order and commit them here first.**
 
 ## Tests
 Local and CI: `scripts/test-db.sh` creates a throwaway database on any Postgres (env `PGHOST`/`PGPORT`/`PGUSER`), loads `supabase/tests/local/supabase_shim.sql` (minimal auth schema and roles, never for the real project), applies every migration in order and runs every `supabase/tests/*.sql`. CI job `database` runs it on Postgres 17 for every PR.
