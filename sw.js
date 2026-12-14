@@ -12,7 +12,7 @@
  * The worker only manages its own caches (wcw-*); it never touches on-device
  * data (the app's on-device store), so updates and rollbacks keep users' data.
  */
-const VERSION = "0.3.4-a724e123b4f8058c";
+const VERSION = "0.3.5-a6da9a8d23e99eaa";
 const SHELL = `wcw-shell-${VERSION}`;
 const STATIC = `wcw-static-${VERSION}`;
 const APP_PAGES = ["/app", "/app/calendar", "/app/find-time", "/app/add", "/app/spaces", "/app/space", "/app/you", "/app/install", "/app/pro", "/", "/offline"];
@@ -36,7 +36,29 @@ self.addEventListener("install", (event) => {
         }),
       );
       const statics = await caches.open(STATIC);
-      await Promise.all([...assets].map((a) => statics.add(new Request(a, { cache: "reload" })).catch(() => {})));
+      // Scripts load parts of the app on demand (first-run setup, toasts, sync,
+      // the Add sheet). Follow those references too, so they work offline as well.
+      const done = new Set();
+      let batch = [...assets];
+      while (batch.length) {
+        const found = [];
+        await Promise.all(
+          batch.map(async (a) => {
+            done.add(a);
+            try {
+              const res = await fetch(new Request(a, { cache: "reload" }));
+              if (!res.ok) return;
+              await statics.put(a, res.clone());
+              if (!a.endsWith(".js")) return;
+              for (const m of (await res.text()).matchAll(/["'](?:\/_next\/)?(static\/chunks\/[\w.-]+\.(?:js|css))["']/g)) {
+                const u = `/_next/${m[1]}`;
+                if (!done.has(u)) { done.add(u); found.push(u); }
+              }
+            } catch {}
+          }),
+        );
+        batch = found;
+      }
       // First install: activate immediately so the app works offline right away.
       if (!(await self.registration.active)) await self.skipWaiting();
     })(),
