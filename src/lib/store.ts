@@ -11,6 +11,9 @@ import { moneyInvolvement, splitEqually, type Currency, type Share } from "./dom
 import { canCreateSharedSpace, canInvite, memberCap, type SpaceKind } from "./domain/entitlements";
 import { addDays, atLocal, intervalFrom, todayISO } from "./dates";
 import { CURRENT_SCHEMA, migrate } from "./domain/schema";
+import { checkData } from "./domain/validate";
+import { isRepeat, nextAssignee, nextDue, type Repeat } from "./domain/repeat";
+import { recordError } from "./diagnostics";
 
 export const ME = "me";
 
@@ -18,7 +21,7 @@ export interface Member { id: string; name: string; /** has joined with an accou
 export interface Space { id: string; name: string; kind: SpaceKind; members: Member[]; createdAt: number; owner: string }
 export interface CalEvent { id: string; spaceId: string; title: string; start: number; end: number; allDay: boolean; note?: string; fromPollId?: string }
 export interface AvailabilityEntry { id: string; spaceId: string; memberId: string; start: number; end: number; status: AvailabilityStatus }
-export interface Task { id: string; spaceId: string; title: string; due?: string; assignee?: string; done: boolean; createdAt: number }
+export interface Task { id: string; spaceId: string; title: string; due?: string; assignee?: string; done: boolean; createdAt: number; /** Repeating chore: ticking it off moves it to the next turn (./domain/repeat.ts). */ repeat?: Repeat }
 export interface ShopItem { id: string; spaceId: string; title: string; qty?: string; done: boolean; createdAt: number }
 export interface Note { id: string; spaceId: string; text: string; createdAt: number }
 export interface PollOption { id: string; label: string; start?: number; end?: number; votes: string[] }
@@ -71,7 +74,8 @@ const listeners = new Set<() => void>();
  * Reads on-device data, upgrading older schemas. Data is never silently lost:
  *  - before saving a migrated copy, the original is kept under a backup key;
  *  - data from a newer release (after a rollback) is used as-is, unknown fields kept;
- *  - unreadable data is moved aside instead of being overwritten.
+ *  - unreadable data is moved aside instead of being overwritten;
+ *  - damaged lists or items are repaired (see ./domain/validate.ts) after the original is moved aside.
  */
 function load(): State {
   let raw: string | null = null;
@@ -91,7 +95,17 @@ function load(): State {
       localStorage.setItem(`${KEY}-unreadable-${Date.now()}`, raw);
       return emptyState();
     }
-    const next = { ...emptyState(), ...r.data } as State;
+    const checked = checkData(r.data);
+    const next = { ...emptyState(), ...checked.data } as State;
+    if (checked.issues.length) {
+      // Damaged lists or items would crash every screen (QA-06): keep the original aside, then save
+      // the repaired copy. If the copy can't be kept, run on the repaired data without saving it.
+      try {
+        localStorage.setItem(`${KEY}-unreadable-${Date.now()}`, raw);
+        localStorage.setItem(KEY, JSON.stringify(next));
+      } catch {}
+      return next;
+    }
     if (r.status === "migrated") {
       const backupKey = `${KEY}-backup-schema${r.from}`;
       if (localStorage.getItem(backupKey) === null) localStorage.setItem(backupKey, raw);
@@ -100,7 +114,8 @@ function load(): State {
     return next;
   } catch {
     // A failed migration must not destroy data: keep the stored copy untouched and run read-only on defaults.
-    return { ...emptyState(), ...(parsed as object) } as State;
+    const data = parsed && typeof parsed === "object" && !Array.isArray(parsed) ? (parsed as Record<string, unknown>) : {};
+    return { ...emptyState(), ...checkData(data).data } as State;
   }
 }
 
@@ -118,11 +133,72 @@ export function onLocalChange(fn: ChangeListener) {
   return () => changeListeners.delete(fn);
 }
 
-function write(next: State) {
-  state = next;
+/**
+ * Whether the last save to this device failed (storage full, blocked or in a
+ * private window). The app keeps working from memory, so the user must be told
+ * before they close the tab and lose the changes (QA-07).
+ */
+let saveFailed = false;
+const saveListeners = new Set<() => void>();
+
+function setSaveFailed(failed: boolean) {
+  if (failed === saveFailed) return;
+  saveFailed = failed;
+  saveListeners.forEach((l) => l());
+}
+
+/** Tries to save the current state again. Returns true when it is now stored. */
+function persist(next: State): boolean {
   try {
     localStorage.setItem(KEY, JSON.stringify(next));
-  } catch {}
+    setSaveFailed(false);
+    return true;
+  } catch (err) {
+    if (!saveFailed) recordError("error", new Error(`Could not save on this device: ${(err as Error)?.name ?? "unknown"}`));
+    setSaveFailed(true);
+    return false;
+  }
+}
+
+export function saveFailedNow(): boolean {
+  return saveFailed;
+}
+
+/** True while changes exist only in memory and will be lost on reload. */
+export function useSaveFailed(): boolean {
+  return useSyncExternalStore(
+    (cb) => {
+      saveListeners.add(cb);
+      return () => saveListeners.delete(cb);
+    },
+    () => saveFailed,
+    () => false,
+  );
+}
+
+/** Retries the save, e.g. after the user freed space. */
+export function retrySave(): boolean {
+  return persist(get());
+}
+
+/**
+ * Asks the browser not to evict this site's storage (Safari can clear it after
+ * 7 days without a visit). Best effort: browsers may decide silently.
+ */
+export async function requestPersistentStorage(): Promise<boolean> {
+  try {
+    const sm = typeof navigator !== "undefined" ? navigator.storage : undefined;
+    if (!sm?.persist) return false;
+    if (sm.persisted && (await sm.persisted())) return true;
+    return await sm.persist();
+  } catch {
+    return false;
+  }
+}
+
+function write(next: State) {
+  state = next;
+  persist(next);
   listeners.forEach((l) => l());
 }
 
@@ -298,19 +374,47 @@ export const actions = {
   },
 
   addAvailability(a: Omit<AvailabilityEntry, "id">) {
+    // e.g. 02:00–03:00 on spring-forward night: those times don't happen that day (QA-05).
+    if (!(a.end > a.start)) throw new ActionError("Those times don’t exist on this day because the clocks go forward. Pick another time.");
     update((s) => ({ availability: [...s.availability, { ...a, id: uid() }] }));
   },
   deleteAvailability(id: string) {
     update((s) => ({ availability: s.availability.filter((x) => x.id !== id) }));
   },
 
-  addTask(spaceId: string, title: string, due?: string, assignee?: string) {
+  addTask(spaceId: string, title: string, due?: string, assignee?: string, repeat?: Omit<Repeat, "start">) {
     const id = uid();
-    update((s) => ({ tasks: [...s.tasks, { id, spaceId, title: title.trim(), due, assignee, done: false, createdAt: Date.now() }] }));
+    // a repeating task always has a due date: its first turn is today unless one was picked
+    const first = repeat ? due ?? todayISO() : due;
+    const rep: Repeat | undefined = repeat ? { ...repeat, start: first! } : undefined;
+    update((s) => ({ tasks: [...s.tasks, { id, spaceId, title: title.trim(), due: first, assignee, done: false, createdAt: Date.now(), ...(rep ? { repeat: rep } : {}) }] }));
     return id;
   },
   toggleTask(id: string) {
     update((s) => ({ tasks: s.tasks.map((t) => (t.id === id ? { ...t, done: !t.done } : t)) }));
+  },
+  /**
+   * Ticks a task off. A repeating task stays open and moves to its next turn
+   * (next due date, next person if they take turns). Returns the task as it was,
+   * for Undo via putTask(), and as it is now.
+   */
+  finishTask(id: string): { before: Task; after: Task } | undefined {
+    const s = get();
+    const t = s.tasks.find((x) => x.id === id);
+    if (!t) return undefined;
+    // checkData() doesn't vet `repeat` (a newer release may extend it; the task must survive a rollback), so check it here
+    if (!isRepeat(t.repeat) || t.done) {
+      actions.toggleTask(id);
+      return { before: t, after: { ...t, done: !t.done } };
+    }
+    const members = s.spaces.find((x) => x.id === t.spaceId)?.members.map((m) => m.id) ?? [];
+    const after: Task = { ...t, due: nextDue(t.repeat, t.due, todayISO()), assignee: nextAssignee(t.repeat, t.assignee, members) };
+    actions.putTask(after);
+    return { before: t, after };
+  },
+  /** Puts a task back exactly as given (Undo of finishTask). */
+  putTask(task: Task) {
+    update((s) => ({ tasks: s.tasks.some((x) => x.id === task.id) ? s.tasks.map((x) => (x.id === task.id ? task : x)) : [...s.tasks, task] }));
   },
   deleteTask(id: string) {
     update((s) => ({ tasks: s.tasks.filter((t) => t.id !== id) }));
@@ -432,7 +536,11 @@ export const actions = {
     const r = migrate(parsed);
     if (r.status === "newer") throw new ActionError("This backup is from a newer version of WeCanWhen. Update the app, then try again.");
     if (r.status === "invalid" || !Array.isArray(r.data.spaces)) throw new ActionError("That file isn’t a WeCanWhen export.");
-    const { cloud: _ignored, ...rest } = r.data;
+    const checked = checkData(r.data);
+    if (checked.issues.length) {
+      throw new ActionError(`This backup is damaged (${checked.issues[0]}), so nothing was restored. Your data on this device is unchanged.`);
+    }
+    const { cloud: _ignored, ...rest } = checked.data;
     void _ignored;
     replaceState({ ...emptyState(), ...rest } as State);
   },
@@ -479,6 +587,7 @@ export const actions = {
       ],
       tasks: [
         { id: uid(), spaceId: home.id, title: "Clean kitchen", due: today, assignee: ME, done: false, createdAt: Date.now() },
+        { id: uid(), spaceId: home.id, title: "Take the bins out", due: d(1), assignee: "demo-jamie", done: false, createdAt: Date.now(), repeat: { every: "week", interval: 1, start: d(1), rotate: [ME, "demo-jamie"] } },
         { id: uid(), spaceId: home.id, title: "Return parcel", due: d(5), assignee: "demo-jamie", done: false, createdAt: Date.now() },
         { id: uid(), spaceId: personal.id, title: "Book dentist", done: false, createdAt: Date.now() },
       ],

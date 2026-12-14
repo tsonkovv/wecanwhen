@@ -76,6 +76,15 @@ const tick = async (loc) => { await loc.evaluate((e) => e.scrollIntoView({ block
   await tick(option());
   await p.getByRole('button', { name: 'Confirm and add to calendar' }).click();
   ok(await vis('text=See it in the calendar'), 'poll confirmed into an event');
+  // Confirmed plan saved as an .ics file for Apple/Google/Outlook, made on the device (WCW-030)
+  const icsReqs = [];
+  const onReq = (r) => { if (!r.url().startsWith('blob:') && !r.url().startsWith('data:')) icsReqs.push(r.url()); };
+  p.on('request', onReq);
+  const [icsDl] = await Promise.all([p.waitForEvent('download'), p.getByRole('button', { name: 'Save to your calendar app' }).click()]);
+  p.off('request', onReq);
+  const ics = require('fs').readFileSync(await icsDl.path(), 'utf8');
+  ok(/\.ics$/.test(icsDl.suggestedFilename()) && ics.startsWith('BEGIN:VCALENDAR\r\n') && /\r\nBEGIN:VEVENT\r\n/.test(ics) && /\r\nDTSTART:\d{8}T\d{6}Z\r\n/.test(ics), `confirmed plan downloads as ${icsDl.suggestedFilename()}`);
+  ok(icsReqs.length === 0, 'calendar file is made on the device (no network request)');
   await p.screenshot({ path: `${out}/app-poll.png`, fullPage: true });
 
   // Plan directly from find time
@@ -86,6 +95,7 @@ const tick = async (loc) => { await loc.evaluate((e) => e.scrollIntoView({ block
   await p.getByRole('button', { name: 'View' }).click();
   await p.waitForURL('**/calendar**');
   ok(await vis('text=Picnic in the park'), 'planned event appears in calendar');
+  ok(await p.getByRole('button', { name: 'Save Picnic in the park to your calendar app' }).isVisible(), 'calendar offers each plan as an .ics file');
   await p.screenshot({ path: `${out}/app-calendar.png`, fullPage: true });
 
   // Shopping, added from the Add sheet without leaving the page
@@ -102,10 +112,28 @@ const tick = async (loc) => { await loc.evaluate((e) => e.scrollIntoView({ block
   await tick(p.getByRole('checkbox', { name: 'In the basket: bread' }));
   ok(await vis('text=In the basket · 1'), 'item checked off');
 
+  // Repeating chore that takes turns (WCW-031): ticking it moves it to next week and to Robin
+  await p.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Add' }).click();
+  await p.waitForTimeout(500); await tap(p, sheet().getByRole('button', { name: /^Task/ }));
+  await sheet().getByLabel('Task', { exact: true }).fill('Bins');
+  await sheet().getByRole('combobox', { name: 'Repeats' }).click();
+  await p.getByRole('option', { name: 'Every week' }).click();
+  await sheet().getByRole('switch', { name: /Take turns/ }).click();
+  await sheet().getByRole('button', { name: 'Add task' }).click();
+  ok(await vis('text=Added “Bins”, every week'), 'repeating task added from the sheet');
+  await p.getByRole('button', { name: 'View' }).click();
+  await p.waitForURL('**tab=tasks');
+  ok(await vis('text=Weekly, in turns'), 'task row says it repeats and takes turns');
+  const bins = p.getByRole('checkbox', { name: 'Done: Bins' });
+  await bins.evaluate((e) => e.scrollIntoView({ block: 'center' })); await bins.click(); // stays unticked: check() would fail
+  ok(await vis('text=/Done: Bins\\. Next: .*Robin’s turn/'), 'ticking it passes the turn to Robin, shown in the toast');
+  ok(!(await p.getByRole('checkbox', { name: 'Done: Bins' }).isChecked()), 'the chore stays open for the next turn');
+
   // Expense
   await p.goto(B + '/app/add?type=expense');
   await p.getByLabel('What for').fill('Groceries');
-  await p.getByLabel('Amount').fill('45.50');
+  await p.getByLabel('Amount').fill('€ 45,50');
+  ok(await vis('text== €45.50'), 'messy amount "€ 45,50" understood and shown back before saving');
   await p.getByRole('button', { name: 'Add expense' }).click();
   await p.waitForURL('**tab=money');
   ok(await vis('text=owes €22.75') , 'expense split into balances (Robin owes €22.75)');
@@ -152,6 +180,41 @@ const tick = async (loc) => { await loc.evaluate((e) => e.scrollIntoView({ block
   await sp.goto(B + '/'); await sp.waitForURL('**/app', { timeout: 5000 });
   ok(sp.url().endsWith('/app'), 'installed launch on / redirects to the app');
   await sctx.close();
+
+  {
+  // QA-06: damaged on-device data opens the planner; a damaged backup is refused, data unchanged
+  const qctx = await b.newContext({ ...devices['iPhone 13'] });
+  await qctx.addInitScript(() => {
+    if (!sessionStorage.getItem('seeded')) {
+      sessionStorage.setItem('seeded', '1');
+      localStorage.setItem('wcw-data-v1', JSON.stringify({ v: 1, profile: { name: 'Quinn', onboarded: true, currency: 'EUR' }, spaces: [], events: null }));
+    }
+  });
+  const qp = await qctx.newPage(); qp.on('pageerror', e => errors.push('QA-06: ' + e.message)); cspWatch(qp, errors);
+  await qp.goto(B + '/app/calendar'); await qp.waitForLoadState('networkidle');
+  ok(!(await qp.getByText('couldn’t').count()), 'damaged stored data: calendar opens instead of crashing');
+  const aside = await qp.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('wcw-data-v1-unreadable-')).length);
+  ok(aside === 1, 'damaged stored data: original kept aside');
+  await qp.goto(B + '/app/you'); await qp.waitForSelector('h1:has-text("Quinn")');
+  await qp.setInputFiles('input[type=file]', { name: 'bad.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ v: 1, profile: { name: 'X', onboarded: true, currency: 'EUR' }, spaces: [], events: null })) });
+  await qp.getByRole('button', { name: 'Restore', exact: true }).click();
+  await qp.getByText('This backup is damaged').first().waitFor({ timeout: 5000 });
+  ok(await qp.locator('h1:has-text("Quinn")').count() === 1, 'damaged backup refused, current data unchanged');
+  await qctx.close();
+  }
+  // QA-07: when this device can't save (storage full or blocked), the user is told and offered a backup
+  const qctx = await b.newContext({ ...devices['iPhone 13'], acceptDownloads: true });
+  await qctx.addInitScript(() => {
+    const real = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (k, v) { if (k === 'wcw-data-v1') throw new DOMException('full', 'QuotaExceededError'); return real.call(this, k, v); };
+  });
+  const qp = await qctx.newPage(); qp.on('pageerror', e => errors.push(e.message));
+  await qp.goto(B + '/app'); await qp.click('text=Try it with demo data');
+  await qp.waitForSelector('h1:has-text("Alex")');
+  ok(await visIn(qp)('text=Your changes aren’t being saved'), 'failed save shows a warning instead of losing data silently');
+  const [dl] = await Promise.all([qp.waitForEvent('download'), qp.getByRole('button', { name: 'Download backup' }).click()]);
+  ok(/wecanwhen-export-.*\.json$/.test(dl.suggestedFilename()), 'warning offers a backup download');
+  await qctx.close();
 
   // Manifest
   const m = await (await fetch(B + '/manifest.webmanifest')).json();
