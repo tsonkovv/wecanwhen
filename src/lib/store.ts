@@ -16,6 +16,7 @@ import { isRepeat, nextAssignee, nextDue, type Repeat } from "./domain/repeat";
 import { recordError } from "./diagnostics";
 import type { Together } from "./domain/together";
 import { personIntervals } from "./together";
+import { isProSpace } from "./proSpaces";
 
 export const ME = "me";
 
@@ -379,8 +380,12 @@ export const actions = {
     const s = get();
     const sp = spaceById(s, spaceId);
     if (!sp) return;
-    const gate = canInvite({ kind: sp.kind, activeMembers: sp.members.length, pendingInvites: 0, pro: false });
-    if (!gate.allowed) throw new ActionError(sp.kind === "personal" ? "Your personal space is just for you." : `Free spaces hold up to ${memberCap(false)} people.`);
+    const pro = isProSpace(spaceId);
+    const gate = canInvite({ kind: sp.kind, activeMembers: sp.members.length, pendingInvites: 0, pro });
+    if (!gate.allowed) {
+      if (sp.kind === "personal") throw new ActionError("Your personal space is just for you.");
+      throw new ActionError(pro ? `This space is full (${memberCap(true)} people).` : `Free spaces hold up to ${memberCap(false)} people. Pro makes room for ${memberCap(true)}.`);
+    }
     update((st) => ({ spaces: st.spaces.map((x) => (x.id === spaceId ? { ...x, members: [...x.members, { id: uid(), name: name.trim() }] } : x)) }));
   },
   removeMember(spaceId: string, memberId: string) {

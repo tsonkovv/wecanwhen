@@ -54,6 +54,9 @@ export function ProOffer({ session = null, signedIn = !!session }: { session?: C
     const c = new URLSearchParams(window.location.search).get("checkout");
     // eslint-disable-next-line react-hooks/set-state-in-effect -- read once after hydration (static export has no request)
     if (c === "success" || c === "cancelled") setReturned(c);
+    const wanted = new URLSearchParams(window.location.search).get("space");
+    if (wanted && c !== "success") setSpaceId(wanted); // "See Pro" from a full space
+
     if (navigator.language?.toLowerCase().startsWith("cs")) setCurrency("CZK");
   }, []);
 
