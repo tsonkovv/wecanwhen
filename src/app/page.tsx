@@ -10,6 +10,7 @@ import { PricingPlans } from "@/components/landing/PricingPlans";
 import { StandaloneRedirect } from "@/components/landing/StandaloneRedirect";
 import { MobileMenu } from "@/components/landing/MobileMenu";
 import { StickyCta } from "@/components/landing/StickyCta";
+import { SiteFooter } from "@/components/landing/SiteFooter";
 import "./landing.css";
 
 export const metadata: Metadata = {
@@ -68,7 +69,7 @@ const roadmap = [
 const faqs = [
   { q: "Is it really free?", a: "Yes. Everything in the app today is free: shared spaces, Find time, polls, shopping, tasks and cost splitting. A Pro upgrade for power features may come later. It will be priced per space, never per person, and the basics will stay free." },
   { q: "Do I need to download it from an app store?", a: "No. WeCanWhen runs in your browser. Add it to your home screen in two taps and it opens full screen, like any other app, even offline." },
-  { q: "Where is my data stored?", a: "In this early version, everything stays on your device. Nothing is uploaded and there’s no account. You can export a backup any time. Syncing between people’s phones is next on our list." },
+  { q: "Where is my data stored?", a: "Without an account, everything stays on your device and nothing is uploaded. You can export a backup any time. When accounts and sync between phones arrive, the spaces you choose to sync are stored in the EU (Frankfurt) and only the members of each space can see them. Our privacy policy has the details." },
   { q: "What do other people see about my schedule?", a: "Only “free” or “busy” for the times you choose to share. Never what you’re doing. And if you haven’t shared a time, it shows as unknown. It is never treated as free." },
   { q: "Who is it for?", a: "Couples with mismatched shifts, busy households, families, and friend groups tired of “we should catch up sometime”." },
 ];
@@ -239,7 +240,8 @@ export default function Landing() {
             <li>Only “free” or “busy” is shared, never event details</li>
             <li>Unknown is never treated as free</li>
             <li>No ads, no tracking, no contact scraping</li>
-            <li>Your data stays on your device, and you can export or delete it any time</li>
+            <li>No account needed: without one, nothing leaves your device</li>
+            <li>Export or delete your data any time</li>
           </ul>
         </section>
 
@@ -305,11 +307,7 @@ export default function Landing() {
       </main>
 
       <StickyCta />
-      <footer className="lp-foot">
-        <span className="lp-foot-brand"><img src="/brand/mark.svg" alt="" width={28} height={23} /> {BRAND.wordmark}</span>
-        <span>{BRAND.tagline}</span>
-        <span className="lp-muted">Early preview · © {BRAND.name}</span>
-      </footer>
+      <SiteFooter />
     </div>
   );
 }

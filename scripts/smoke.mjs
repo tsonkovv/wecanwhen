@@ -76,7 +76,7 @@ async function main() {
   if (expectVersion) check(v.info?.version === expectVersion, `live version is ${expectVersion}`, `found ${v.info?.version ?? "none"}`);
 
   // 2. Pages.
-  for (const [path, marker] of [["/", "WeCanWhen"], ["/app", "WeCanWhen"], ["/app/calendar", "WeCanWhen"], ["/app/find-time", "WeCanWhen"], ["/offline", "offline"]]) {
+  for (const [path, marker] of [["/", "WeCanWhen"], ["/app", "WeCanWhen"], ["/app/calendar", "WeCanWhen"], ["/app/find-time", "WeCanWhen"], ["/offline", "offline"], ["/privacy", "Privacy policy"], ["/terms", "Terms of use"]]) {
     const res = await get(path);
     const body = res.ok ? await res.text() : "";
     check(res.status === 200 && /text\/html/.test(res.headers.get("content-type") ?? "") && body.includes(marker), `page ${path} renders`, `HTTP ${res.status}`);

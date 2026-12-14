@@ -11,4 +11,12 @@ export const BRAND = {
   themeColor: "#3F2766",
   canvasLight: "#FFF7F3",
   canvasDark: "#1A1225",
+  /**
+   * Public contact for feedback, privacy requests and support. PLACEHOLDER: the
+   * mailbox does not exist yet (WCW-D30 / WCW-D44); the founder confirms it before release.
+   */
+  contactEmail: "hello@wecanwhen.app",
 } as const;
+
+/** mailto: link for the "Send feedback" links (landing footer, legal pages). */
+export const feedbackHref = `mailto:${BRAND.contactEmail}?subject=${encodeURIComponent(`${BRAND.name} feedback`)}`;
