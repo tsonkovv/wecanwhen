@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+# Two-phone sync + invite e2e (e2e/sync.cjs) against a LOCAL Supabase stack (WCW-009).
+# Never touches the live project. Needs Docker. Applies every migration in supabase/migrations,
+# makes two fictional password users, builds the site against the local stack, serves it and
+# runs the test. Leaves the stack running for re-runs; stop it with `npx supabase stop`.
+#   bash scripts/e2e-sync-local.sh
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+SB="npx --yes supabase@3.6.0"
+EXCLUDE="studio,storage-api,imgproxy,edge-runtime,logflare,vector,supavisor,postgres-meta"
+if ! $SB status >/dev/null 2>&1; then
+  $SB start -x "$EXCLUDE"
+else
+  $SB db reset # fresh schema from the migrations on this branch
+fi
+eval "$($SB status -o env | sed 's/^/export SB_/')"
+API="$SB_API_URL"; PUB="$SB_PUBLISHABLE_KEY"; SECRET="$SB_SERVICE_ROLE_KEY"
+
+# Fresh fictional test users each run (no real people or data).
+PGOPTIONS="-c client_min_messages=warning" PGPASSWORD=postgres psql -q -h 127.0.0.1 -p 54322 -U postgres postgres -c "
+  do \$\$ declare r record; begin
+    for r in select tablename from pg_tables where schemaname = 'public' loop
+      execute format('truncate public.%I cascade', r.tablename);
+    end loop;
+  end \$\$;
+  delete from auth.users where email like 'e2e-%@example.test';" >/dev/null
+PASS="local-only-$RANDOM$RANDOM"
+for u in alex sam; do
+  curl -sf -o /dev/null -X POST "$API/auth/v1/admin/users" -H "apikey: $SECRET" -H "Authorization: Bearer $SECRET" \
+    -H 'content-type: application/json' -d "{\"email\":\"e2e-$u@example.test\",\"password\":\"$PASS\",\"email_confirm\":true}"
+done
+
+NEXT_PUBLIC_SUPABASE_URL="$API" NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY="$PUB" npm run build:release >/dev/null
+node scripts/serve-static.mjs out 3100 >/dev/null 2>&1 &
+SERVER=$!
+trap 'kill $SERVER 2>/dev/null' EXIT
+sleep 1
+
+# Local stack and site are on localhost: keep any HTTPS proxy out of the way.
+env -u HTTPS_PROXY -u https_proxy -u HTTP_PROXY -u http_proxy \
+  BASE_URL=http://localhost:3100 SB_URL="$API" SB_KEY="$PUB" \
+  E2E_A=e2e-alex@example.test E2E_B=e2e-sam@example.test E2E_PASSWORD="$PASS" \
+  node e2e/sync.cjs
