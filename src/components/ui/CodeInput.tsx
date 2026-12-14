@@ -60,7 +60,8 @@ export function CodeInput({
         onChange={(e) => {
           const digits = e.target.value.replace(/\D/g, "").slice(0, maxLength);
           onChange(digits);
-          if (digits.length === length && value.length < length) onComplete?.(digits);
+          // Fires on every new full code, including a re-paste over a wrong one.
+          if (digits.length === length && digits !== value) onComplete?.(digits);
         }}
       />
       <div className="code-input-boxes" aria-hidden="true">
