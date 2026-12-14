@@ -12,7 +12,7 @@
 - **Repository visibility:** WCW-D16 says private. On 2026-12-13 it was made **public** so an agent session could read it; everything in `main` and the open branches (internal docs, decision log, founder kit) is then publicly readable. Switch back to private once agent access is set up through the Claude GitHub App on the owning account.
 
 ## On main
-**Built and tested:** landing page with interactive overlap demo, pricing and install guide; planner (`/app`) with onboarding or demo data, spaces with Free caps, Find time (confirmed vs possible windows, unknown never free), plans, date polls with tie handling, calendar, tasks, shopping, notes, expenses with exact splits and settle-up, theme, backup export/restore, delete all; installable PWA with offline shell; static export for Hostinger with `.htaccess`; CI and founder-approved Release action with release guard.
+**Built and tested:** landing page with interactive overlap demo, pricing and install guide; planner (`/app`) with onboarding or demo data, spaces with Free caps, Find time (confirmed vs possible windows, unknown never free), plans, date polls with tie handling, calendar, tasks, shopping, notes, expenses with exact splits and settle-up (payments confirmed before recording, listed, deletable with undo; people in a space's costs can't be removed, QA-08 #22), theme, backup export/restore, delete all; installable PWA with offline shell; static export for Hostinger with `.htaccess`; CI and founder-approved Release action with release guard.
 **Local only:** all data stays on the device; people in a space are names, not accounts.
 
 ## Integration of the open PRs (branch `integration`, not yet on main)

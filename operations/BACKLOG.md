@@ -10,7 +10,7 @@ Status: ✅ done · 🟡 partial · ⬜ not started · ⛔ blocked · 🔒 needs
 | WCW-005 | P1 | Brand, bilingual UI, themes | Brand v2 (mark, icons, palette, fonts, landing redesign) ✅, light/dark/system ✅, founder photos ⬜, Satoshi font files ⬜, **Czech UI** ⬜ | 🟡 | Claude | Photos, fonts |
 | WCW-006 | P1 | Preserve legacy household modules | Feature parity list from WCW-001 | ⛔ | Claude | 001 |
 | WCW-007 | P1 | Find time → plan / poll | Opt-in free/busy, unknown ≠ free, overnight, min duration, plan or poll from windows | ✅ local · ⬜ server-side and DST fixtures | Claude | 004 |
-| WCW-008 | P1 | Expense ledger | Integer minor units, exact splits, balances, recorded settlements | ✅ local · ⬜ authorization | Claude | 004 |
+| WCW-008 | P1 | Expense ledger | Integer minor units, exact splits, balances, recorded settlements (QA-08: confirm/delete payments, removal blocked for people in costs, WCW-D45) | ✅ local · ⬜ authorization | Claude | 004 |
 | WCW-009 | P1 | Sync, offline queue, guest links | Per-account IndexedDB, idempotent mutation queue, scoped expiring guest RSVP/vote links | ⬜ | Claude | 004 |
 | WCW-010 | P2 | Stripe test mode | Edge Functions: checkout, signed webhooks, reconciliation, portal, lifecycle tests | 🟡 built + tested locally (21 lifecycle tests on Postgres) · 🔒 Stripe test account, applying migration, deploying functions · ⬜ purchase UI needs sign-in (018) | Claude | 004, 018, founder |
 | WCW-011 | P1 | PWA install and offline | Manifest ✅, icons ✅, shell offline ✅ (emulated) · real iPhone/Android ⬜ | 🟡 | Founder (devices) + QA | First release |
