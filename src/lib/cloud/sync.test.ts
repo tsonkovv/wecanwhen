@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { emptyState, type State } from "../store";
 import { diffState, enqueue, mergePending, remapSpace, sortForFlush } from "./diff";
-import { availabilityRow, expenseArgs, othersWithAccount, pollRows, rowsToLocal, type CloudRows } from "./mapping";
+import { availabilityRow, expenseArgs, othersWithAccount, pollRows, rowsToLocal, taskRow, type CloudRows } from "./mapping";
 
 const U = "00000000-0000-0000-0000-0000000000a1"; // me (account)
 const S = "00000000-0000-0000-0000-00000000000s"; // space
@@ -77,6 +77,19 @@ describe("local -> rows", () => {
   it("round-trips through rows", () => {
     const { data } = rowsToLocal(rows({ tasks: [{ id: "t", space_id: S, title: "Bins", due_on: "2026-12-15", assignee_id: MY, done: false, created_at: "2026-12-01T00:00:00Z" }] }), U);
     expect(data.tasks[0]).toMatchObject({ assignee: "me", due: "2026-12-15" });
+  });
+
+  it("repeating tasks carry their rule, with 'me' in the rotation mapped both ways (WCW-031)", () => {
+    const repeat = { every: "week" as const, interval: 1, start: "2026-12-15", rotate: [MY, JAMIE] };
+    const { data } = rowsToLocal(rows({ tasks: [{ id: "t", space_id: S, title: "Bins", due_on: "2026-12-15", assignee_id: MY, done: false, repeat }] }), U);
+    expect(data.tasks[0].repeat).toEqual({ ...repeat, rotate: ["me", JAMIE] });
+    expect(taskRow(data.tasks[0], me).repeat).toEqual(repeat);
+  });
+
+  it("plain tasks send no repeat field, so they sync before the repeat column exists", () => {
+    expect("repeat" in taskRow({ id: "t", spaceId: S, title: "Bins", done: false, createdAt: 0 }, me)).toBe(false);
+    const { data } = rowsToLocal(rows({ tasks: [{ id: "t", space_id: S, title: "Bins", due_on: null, assignee_id: null, done: false, repeat: { every: "fortnight" } as never }] }), U);
+    expect(data.tasks[0].repeat).toBeUndefined();
   });
 });
 

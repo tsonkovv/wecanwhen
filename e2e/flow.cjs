@@ -112,6 +112,23 @@ const tick = async (loc) => { await loc.evaluate((e) => e.scrollIntoView({ block
   await tick(p.getByRole('checkbox', { name: 'In the basket: bread' }));
   ok(await vis('text=In the basket · 1'), 'item checked off');
 
+  // Repeating chore that takes turns (WCW-031): ticking it moves it to next week and to Robin
+  await p.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Add' }).click();
+  await p.waitForTimeout(500); await tap(p, sheet().getByRole('button', { name: /^Task/ }));
+  await sheet().getByLabel('Task', { exact: true }).fill('Bins');
+  await sheet().getByRole('combobox', { name: 'Repeats' }).click();
+  await p.getByRole('option', { name: 'Every week' }).click();
+  await sheet().getByRole('switch', { name: /Take turns/ }).click();
+  await sheet().getByRole('button', { name: 'Add task' }).click();
+  ok(await vis('text=Added “Bins”, every week'), 'repeating task added from the sheet');
+  await p.getByRole('button', { name: 'View' }).click();
+  await p.waitForURL('**tab=tasks');
+  ok(await vis('text=Weekly, in turns'), 'task row says it repeats and takes turns');
+  const bins = p.getByRole('checkbox', { name: 'Done: Bins' });
+  await bins.evaluate((e) => e.scrollIntoView({ block: 'center' })); await bins.click(); // stays unticked: check() would fail
+  ok(await vis('text=/Done: Bins\\. Next: .*Robin’s turn/'), 'ticking it passes the turn to Robin, shown in the toast');
+  ok(!(await p.getByRole('checkbox', { name: 'Done: Bins' }).isChecked()), 'the chore stays open for the next turn');
+
   // Expense
   await p.goto(B + '/app/add?type=expense');
   await p.getByLabel('What for').fill('Groceries');

@@ -64,3 +64,49 @@ describe("load damaged on-device data (QA-06)", () => {
     expect(storage.keys()).toEqual([KEY]);
   });
 });
+
+describe("repeating tasks (WCW-031)", () => {
+  async function setup() {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 11, 15, 9)); // Tuesday 15 Dec 2026, local
+    const store = await import("./store");
+    const sp = store.actions.createSpace("Home", "household", ["Jamie"]);
+    return { ...store, sp, jamie: store.getState().spaces.find((x) => x.id === sp)!.members[1].id };
+  }
+
+  it("ticking a weekly chore moves it to next week and passes the turn; Undo puts it back", async () => {
+    const { actions, getState, sp, jamie, ME } = await setup();
+    const id = actions.addTask(sp, "Bins", "2026-12-15", ME, { every: "week", interval: 1, rotate: [ME, jamie] });
+    const r = actions.finishTask(id)!;
+    const t = getState().tasks.find((x) => x.id === id)!;
+    expect(t).toMatchObject({ done: false, due: "2026-12-22", assignee: jamie });
+    expect(getState().tasks).toHaveLength(1);
+    actions.putTask(r.before);
+    expect(getState().tasks.find((x) => x.id === id)).toMatchObject({ due: "2026-12-15", assignee: ME, done: false });
+    vi.useRealTimers();
+  });
+
+  it("a repeating task without a due day starts today", async () => {
+    const { actions, getState, sp } = await setup();
+    const id = actions.addTask(sp, "Water plants", undefined, undefined, { every: "day", interval: 1 });
+    expect(getState().tasks.find((x) => x.id === id)).toMatchObject({ due: "2026-12-15", repeat: { start: "2026-12-15" } });
+    vi.useRealTimers();
+  });
+
+  it("plain tasks still just tick off", async () => {
+    const { actions, getState, sp } = await setup();
+    const id = actions.addTask(sp, "Return parcel");
+    actions.finishTask(id);
+    expect(getState().tasks.find((x) => x.id === id)?.done).toBe(true);
+    vi.useRealTimers();
+  });
+
+  it("a damaged repeat rule (e.g. from a newer release) is treated as a plain task, not dropped", async () => {
+    const { actions, getState, sp } = await setup();
+    const id = actions.addTask(sp, "Odd", "2026-12-15");
+    actions.putTask({ ...getState().tasks.find((x) => x.id === id)!, repeat: { every: "year" } as never });
+    actions.finishTask(id);
+    expect(getState().tasks.find((x) => x.id === id)?.done).toBe(true);
+    vi.useRealTimers();
+  });
+});

@@ -12,6 +12,7 @@ import { canCreateSharedSpace, canInvite, memberCap, type SpaceKind } from "./do
 import { addDays, atLocal, intervalFrom, todayISO } from "./dates";
 import { CURRENT_SCHEMA, migrate } from "./domain/schema";
 import { checkData } from "./domain/validate";
+import { isRepeat, nextAssignee, nextDue, type Repeat } from "./domain/repeat";
 import { recordError } from "./diagnostics";
 
 export const ME = "me";
@@ -20,7 +21,7 @@ export interface Member { id: string; name: string; /** has joined with an accou
 export interface Space { id: string; name: string; kind: SpaceKind; members: Member[]; createdAt: number; owner: string }
 export interface CalEvent { id: string; spaceId: string; title: string; start: number; end: number; allDay: boolean; note?: string; fromPollId?: string }
 export interface AvailabilityEntry { id: string; spaceId: string; memberId: string; start: number; end: number; status: AvailabilityStatus }
-export interface Task { id: string; spaceId: string; title: string; due?: string; assignee?: string; done: boolean; createdAt: number }
+export interface Task { id: string; spaceId: string; title: string; due?: string; assignee?: string; done: boolean; createdAt: number; /** Repeating chore: ticking it off moves it to the next turn (./domain/repeat.ts). */ repeat?: Repeat }
 export interface ShopItem { id: string; spaceId: string; title: string; qty?: string; done: boolean; createdAt: number }
 export interface Note { id: string; spaceId: string; text: string; createdAt: number }
 export interface PollOption { id: string; label: string; start?: number; end?: number; votes: string[] }
@@ -381,13 +382,39 @@ export const actions = {
     update((s) => ({ availability: s.availability.filter((x) => x.id !== id) }));
   },
 
-  addTask(spaceId: string, title: string, due?: string, assignee?: string) {
+  addTask(spaceId: string, title: string, due?: string, assignee?: string, repeat?: Omit<Repeat, "start">) {
     const id = uid();
-    update((s) => ({ tasks: [...s.tasks, { id, spaceId, title: title.trim(), due, assignee, done: false, createdAt: Date.now() }] }));
+    // a repeating task always has a due date: its first turn is today unless one was picked
+    const first = repeat ? due ?? todayISO() : due;
+    const rep: Repeat | undefined = repeat ? { ...repeat, start: first! } : undefined;
+    update((s) => ({ tasks: [...s.tasks, { id, spaceId, title: title.trim(), due: first, assignee, done: false, createdAt: Date.now(), ...(rep ? { repeat: rep } : {}) }] }));
     return id;
   },
   toggleTask(id: string) {
     update((s) => ({ tasks: s.tasks.map((t) => (t.id === id ? { ...t, done: !t.done } : t)) }));
+  },
+  /**
+   * Ticks a task off. A repeating task stays open and moves to its next turn
+   * (next due date, next person if they take turns). Returns the task as it was,
+   * for Undo via putTask(), and as it is now.
+   */
+  finishTask(id: string): { before: Task; after: Task } | undefined {
+    const s = get();
+    const t = s.tasks.find((x) => x.id === id);
+    if (!t) return undefined;
+    // checkData() doesn't vet `repeat` (a newer release may extend it; the task must survive a rollback), so check it here
+    if (!isRepeat(t.repeat) || t.done) {
+      actions.toggleTask(id);
+      return { before: t, after: { ...t, done: !t.done } };
+    }
+    const members = s.spaces.find((x) => x.id === t.spaceId)?.members.map((m) => m.id) ?? [];
+    const after: Task = { ...t, due: nextDue(t.repeat, t.due, todayISO()), assignee: nextAssignee(t.repeat, t.assignee, members) };
+    actions.putTask(after);
+    return { before: t, after };
+  },
+  /** Puts a task back exactly as given (Undo of finishTask). */
+  putTask(task: Task) {
+    update((s) => ({ tasks: s.tasks.some((x) => x.id === task.id) ? s.tasks.map((x) => (x.id === task.id ? task : x)) : [...s.tasks, task] }));
   },
   deleteTask(id: string) {
     update((s) => ({ tasks: s.tasks.filter((t) => t.id !== id) }));
@@ -560,6 +587,7 @@ export const actions = {
       ],
       tasks: [
         { id: uid(), spaceId: home.id, title: "Clean kitchen", due: today, assignee: ME, done: false, createdAt: Date.now() },
+        { id: uid(), spaceId: home.id, title: "Take the bins out", due: d(1), assignee: "demo-jamie", done: false, createdAt: Date.now(), repeat: { every: "week", interval: 1, start: d(1), rotate: [ME, "demo-jamie"] } },
         { id: uid(), spaceId: home.id, title: "Return parcel", due: d(5), assignee: "demo-jamie", done: false, createdAt: Date.now() },
         { id: uid(), spaceId: personal.id, title: "Book dentist", done: false, createdAt: Date.now() },
       ],
