@@ -11,7 +11,7 @@ Status: ✅ done · 🟡 partial · ⬜ not started · ⛔ blocked · 🔒 needs
 | WCW-006 | P1 | Preserve legacy household modules | Feature parity list from WCW-001 | ⛔ | Claude | 001 |
 | WCW-007 | P1 | Find time → plan / poll | Opt-in free/busy, unknown ≠ free, overnight, min duration, plan or poll from windows | ✅ local · ⬜ server-side and DST fixtures | Claude | 004 |
 | WCW-008 | P1 | Expense ledger | Integer minor units, exact splits, balances, recorded settlements | ✅ local · ⬜ authorization | Claude | 004 |
-| WCW-009 | P1 | Sync, offline queue, guest links | Persisted outbox (localStorage), ordered idempotent upload, pull + merge, realtime refresh, invite links + /app/join · guest RSVP links ⬜ | 🟡 PR feat/wcw-009-sync: unit-tested; real two-device e2e partly run | Claude | 004 |
+| WCW-009 | P1 | Sync, offline queue, guest links | Persisted outbox (localStorage), ordered idempotent upload, pull + merge, realtime refresh, invite links + /app/join · guest RSVP links ⬜ | 🟡 PR open: unit + browser tests pass, migration applied, offline outbox approved (D27) · ⬜ full two-device e2e (deferred) | Claude | 004 |
 | WCW-010 | P2 | Stripe test mode | Edge Functions: checkout, signed webhooks, reconciliation, portal, lifecycle tests | 🟡 built + tested locally (21 lifecycle tests on Postgres) · 🔒 Stripe test account, applying migration, deploying functions · ⬜ purchase UI needs sign-in (018) | Claude | 004, 018, founder |
 | WCW-011 | P1 | PWA install and offline | Manifest ✅, icons ✅, shell offline ✅ (emulated) · real iPhone/Android ⬜ | 🟡 | Founder (devices) + QA | First release |
 | WCW-012 | P1 | Web Push | Opt-in, generic payloads, revoke | ⬜ | — | 004 |
