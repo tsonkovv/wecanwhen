@@ -1,5 +1,17 @@
 "use client";
 import { useEffect, useState } from "react";
+import { Badge } from "@astryxdesign/core/Badge";
+import { Banner } from "@astryxdesign/core/Banner";
+import { Button } from "@astryxdesign/core/Button";
+import { Collapsible } from "@astryxdesign/core/Collapsible";
+import { HStack } from "@astryxdesign/core/HStack";
+import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
+import { SelectableCard } from "@astryxdesign/core/SelectableCard";
+import { SelectableCardGroup } from "@astryxdesign/core/SelectableCardGroup";
+import { Selector } from "@astryxdesign/core/Selector";
+import { Text } from "@astryxdesign/core/Text";
+import { VStack } from "@astryxdesign/core/VStack";
+import "@/components/ui/refine.css";
 import {
   billingEnv,
   createCheckout,
@@ -51,59 +63,83 @@ export function ProOffer({ session = null }: { session?: CloudBillingSession | n
     }
   }
 
+  const price = plan === "annual" ? p.annual : p.monthly;
+
   return (
-    <div className="stack">
+    <VStack gap={4}>
       {returned === "success" && (
-        <div className="notice" role="status">
-          Thanks! Stripe has your payment. Pro switches on as soon as Stripe confirms it, usually within a minute. You will get a receipt by email.
-        </div>
+        <Banner status="success" title="Thanks! Stripe has your payment." description="Pro switches on as soon as Stripe confirms it, usually within a minute. You will get a receipt by email." />
       )}
-      {returned === "cancelled" && <div className="notice" role="status">Checkout was cancelled. You have not been charged.</div>}
+      {returned === "cancelled" && <Banner status="info" title="Checkout was cancelled" description="You have not been charged." />}
 
-      <div className="chips" role="group" aria-label="Currency">
-        {(["EUR", "CZK"] as const).map((c) => (
-          <button key={c} type="button" className="chip" aria-pressed={currency === c} onClick={() => setCurrency(c)}>{c === "EUR" ? "€ EUR" : "Kč CZK"}</button>
-        ))}
-      </div>
+      <HStack gap={3} vAlign="center" justify="between">
+        <Text type="label">Choose a plan</Text>
+        <SegmentedControl label="Currency" size="sm" value={currency} onChange={(v) => setCurrency(v as BillingCurrency)}>
+          <SegmentedControlItem value="EUR" label="€ EUR" />
+          <SegmentedControlItem value="CZK" label="Kč CZK" />
+        </SegmentedControl>
+      </HStack>
 
-      <div className="stack" role="radiogroup" aria-label="Billing period">
-        <button type="button" role="radio" aria-checked={plan === "annual"} className={`card stack ${plan === "annual" ? "bg-shared" : ""}`} onClick={() => setPlan("annual")} style={{ textAlign: "left" }}>
-          <span className="row-between"><strong>Annual</strong><strong>{p.annual} / year</strong></span>
-          <span className="caption">{PER_MONTH[currency]} a month. Charged once a year until you cancel. Save 33% vs monthly.</span>
-        </button>
-        <button type="button" role="radio" aria-checked={plan === "monthly"} className={`card stack ${plan === "monthly" ? "bg-shared" : ""}`} onClick={() => setPlan("monthly")} style={{ textAlign: "left" }}>
-          <span className="row-between"><strong>Monthly</strong><strong>{p.monthly} / month</strong></span>
-          <span className="caption">Charged every month until you cancel.</span>
-        </button>
-      </div>
+      <SelectableCardGroup label="Billing period" isLabelHidden orientation="vertical" value={plan} onChange={(v: string) => setPlan(v as Plan)}>
+        <SelectableCard value="annual" label="Annual" padding={3}>
+          <VStack gap={0.5}>
+            <HStack gap={2} vAlign="center" justify="between">
+              <HStack gap={2} vAlign="center"><Text weight="semibold">Annual</Text><Badge variant="success" label="Save 33%" /></HStack>
+              <Text weight="semibold" className="tnum">{p.annual} / year</Text>
+            </HStack>
+            <Text type="supporting" color="secondary"><span className="tnum">{PER_MONTH[currency]}</span> a month. Charged once a year until you cancel.</Text>
+          </VStack>
+        </SelectableCard>
+        <SelectableCard value="monthly" label="Monthly" padding={3}>
+          <VStack gap={0.5}>
+            <HStack gap={2} vAlign="center" justify="between">
+              <Text weight="semibold">Monthly</Text>
+              <Text weight="semibold" className="tnum">{p.monthly} / month</Text>
+            </HStack>
+            <Text type="supporting" color="secondary">Charged every month until you cancel.</Text>
+          </VStack>
+        </SelectableCard>
+      </SelectableCardGroup>
 
       {canBuy && session.upgradableSpaces.length > 1 && (
-        <label className="field">
-          <span>Space to upgrade</span>
-          <select value={spaceId} onChange={(e) => setSpaceId(e.target.value)}>
-            {session.upgradableSpaces.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-          </select>
-        </label>
+        <Selector
+          label="Space to upgrade"
+          value={spaceId}
+          onChange={(v) => v && setSpaceId(v)}
+          options={session.upgradableSpaces.map((s) => ({ value: s.id, label: s.name }))}
+          presentation="adaptive"
+        />
       )}
 
       {canBuy ? (
-        <button className="btn block" disabled={busy} onClick={() => go(() => createCheckout(env, session.accessToken, spaceId, plan, currency))}>
-          {busy ? "Opening secure checkout…" : `Continue to payment · ${plan === "annual" ? p.annual : p.monthly}`}
-        </button>
+        <Button
+          variant="primary"
+          size="lg"
+          width="100%"
+          label={busy ? "Opening secure checkout…" : `Continue to payment · ${price}`}
+          isLoading={busy}
+          onClick={() => go(() => createCheckout(env, session.accessToken, spaceId, plan, currency))}
+        />
       ) : (
-        <button className="btn block" disabled aria-describedby="billing-note">{env.enabled ? "Sign in to upgrade a shared space" : "Coming soon"}</button>
+        <Button variant="primary" size="lg" width="100%" isDisabled label={env.enabled ? "Sign in to upgrade a shared space" : "Coming soon"} />
       )}
       {env.enabled && session?.isSponsor && (
-        <button className="btn secondary block" disabled={busy} onClick={() => go(() => createPortal(env, session.accessToken))}>Manage billing</button>
+        <Button variant="secondary" width="100%" label="Manage billing" isDisabled={busy} onClick={() => go(() => createPortal(env, session.accessToken))} />
       )}
-      {error && <p className="error" role="alert">{error}</p>}
+      {error && <div role="alert"><Banner status="error" title={error} /></div>}
 
-      <div className="caption stack" id="billing-note">
-        {!env.enabled && <p>Pro isn’t on sale yet. Everything you use today is free and stays free: shared spaces, Find time, polls, shopping, tasks and splitting costs.</p>}
-        <p>Payment is handled by Stripe. The final price, including any VAT, is shown before you pay. Renews automatically until you cancel.</p>
-        <p>Cancel any time in Manage billing. Pro stays on until the end of the period you paid for, then the space returns to Free. Nobody is removed and nothing is deleted; you just can’t add people beyond {PLAN_LIMITS.free.membersPerSharedSpace} until you renew.</p>
-        <p>Pro covers one shared space you choose. Your personal space is always free.</p>
-      </div>
-    </div>
+      {!env.enabled && (
+        <Text type="supporting" color="secondary" textWrap="pretty" id="billing-note">
+          Pro isn’t on sale yet. Everything you use today is free and stays free: shared spaces, Find time, polls, shopping, tasks and splitting costs.
+        </Text>
+      )}
+      <Text type="supporting" color="secondary" textWrap="pretty">Payment is handled by Stripe. The final price, including any VAT, is shown before you pay. Renews automatically until you cancel; cancel any time.</Text>
+      <Collapsible defaultIsOpen={false} trigger={<Text weight="semibold">Billing and cancelling</Text>}>
+        <VStack gap={2}>
+          <Text type="supporting" color="secondary" textWrap="pretty">Cancel any time in Manage billing. Pro stays on until the end of the period you paid for, then the space returns to Free. Nobody is removed and nothing is deleted; you just can’t add people beyond {PLAN_LIMITS.free.membersPerSharedSpace} until you renew.</Text>
+          <Text type="supporting" color="secondary" textWrap="pretty">Pro covers one shared space you choose. Your personal space is always free.</Text>
+        </VStack>
+      </Collapsible>
+    </VStack>
   );
 }

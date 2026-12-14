@@ -1,0 +1,91 @@
+@layer app-overrides {
+  .code-input {
+    position: relative;
+    inline-size: 100%;
+    max-inline-size: 400px;
+  }
+  /* The real input covers the boxes: taps, long-press paste and autofill land on it. */
+  .code-input-real {
+    position: absolute;
+    inset: 0;
+    inline-size: 100%;
+    block-size: 100%;
+    opacity: 0;
+    border: 0;
+    padding: 0;
+    margin: 0;
+    font-size: 16px; /* no iOS zoom on focus */
+    color: transparent;
+    caret-color: transparent;
+    background: transparent;
+    cursor: text;
+  }
+  .code-input-boxes {
+    display: flex;
+    gap: 8px;
+  }
+  .code-input-box {
+    flex: 1 1 0;
+    min-inline-size: 0;
+    block-size: 56px;
+    display: grid;
+    place-items: center;
+    border: 1px solid var(--color-border-control);
+    border-radius: var(--radius-element);
+    background: var(--color-background-surface);
+    color: var(--color-text-primary);
+    font: 600 1.5rem/1 var(--font-family-heading, inherit);
+    font-variant-numeric: tabular-nums;
+    transition:
+      border-color var(--dur-quick, 150ms) var(--ease-out, ease-out),
+      box-shadow var(--dur-quick, 150ms) var(--ease-out, ease-out),
+      transform var(--dur-quick, 150ms) var(--ease-spring, ease-out);
+  }
+  /* Group the code in threes (123 456) once it is six long. */
+  .code-input-box:nth-child(3):not(:last-child) {
+    margin-inline-end: 8px;
+  }
+  .code-input-box[data-filled] {
+    border-color: var(--color-border-emphasized);
+    animation: code-pop var(--dur-quick, 150ms) var(--ease-spring, ease-out);
+  }
+  .code-input-box[data-active] {
+    border-color: var(--color-accent);
+    box-shadow: 0 0 0 3px color-mix(in oklch, var(--color-accent) 25%, transparent);
+  }
+  .code-input-box[data-active]:empty::after {
+    content: "";
+    inline-size: 2px;
+    block-size: 1.4rem;
+    background: var(--color-accent);
+    animation: code-caret 1s steps(1) infinite;
+  }
+  .code-input[data-invalid] .code-input-box {
+    border-color: var(--color-border-error);
+  }
+  .code-input[data-invalid] .code-input-boxes {
+    animation: code-shake 320ms var(--ease-out, ease-out);
+  }
+  .code-input[data-disabled] .code-input-box {
+    opacity: 0.6;
+  }
+  @keyframes code-pop {
+    from { transform: scale(0.92); }
+  }
+  @keyframes code-caret {
+    50% { opacity: 0; }
+  }
+  @keyframes code-shake {
+    20%, 60% { transform: translateX(-6px); }
+    40%, 80% { transform: translateX(6px); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .code-input-box,
+    .code-input-box[data-filled],
+    .code-input[data-invalid] .code-input-boxes,
+    .code-input-box[data-active]:empty::after {
+      animation: none;
+      transition: none;
+    }
+  }
+}

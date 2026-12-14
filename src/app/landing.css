@@ -356,3 +356,57 @@ button.lp-cell:active { transform: scale(.95); }
 .lp-ph-box { width: 14px; height: 14px; border-radius: 4px; border: 1.5px solid #C2B6D6; margin-left: auto; flex: none; }
 .lp-check { display: grid; place-items: center; width: 16px; height: 16px; top: 2px; }
 .lp-demo-msg { line-height: 1.5; }
+
+/* =====================================================================
+   WCW-027: UX laws pass (menu, sticky CTA, demo targets, FAQ, numbers)
+   ===================================================================== */
+/* Mobile section menu (hidden where the top nav shows) */
+.lp-menu { position: relative; }
+.lp-menu-btn { inline-size: 44px; block-size: 44px; display: grid; place-items: center; border-radius: 14px; border: 1px solid var(--border); background: var(--surface); color: var(--ink); cursor: pointer; transition: transform 120ms var(--ease-out, ease-out), background-color 150ms ease; }
+.lp-menu-btn:active { transform: scale(.94); }
+.lp-menu-icon { inline-size: 18px; block-size: 12px; display: grid; align-content: space-between; }
+.lp-menu-icon i { display: block; block-size: 2px; border-radius: 2px; background: currentColor; transition: transform 200ms var(--ease-out, ease-out); }
+.lp-menu-btn[aria-expanded="true"] .lp-menu-icon i:first-child { transform: translateY(5px) rotate(45deg); }
+.lp-menu-btn[aria-expanded="true"] .lp-menu-icon i:last-child { transform: translateY(-5px) rotate(-45deg); }
+.lp-menu-panel { position: absolute; inset-inline-end: 0; inset-block-start: calc(100% + 8px); min-inline-size: 220px; padding: 8px; border-radius: 20px; background: var(--surface); border: 1px solid var(--border); box-shadow: 0 18px 48px rgba(46, 22, 73, .18); transform-origin: top right; z-index: 30; }
+.lp-menu-panel[data-open] { animation: lp-menu-in 180ms var(--ease-out, cubic-bezier(.2,.8,.2,1)); }
+.lp-menu-panel nav { display: grid; }
+.lp-menu-panel a { display: flex; align-items: center; min-block-size: 48px; padding: 0 14px; border-radius: 12px; text-decoration: none; font-weight: 700; color: var(--ink); }
+.lp-menu-panel a:hover, .lp-menu-panel a:focus-visible { background: color-mix(in oklch, var(--periwinkle) 22%, transparent); }
+@keyframes lp-menu-in { from { opacity: 0; transform: scale(.92) translateY(-4px); } }
+@media (min-width: 860px) { .lp-menu { display: none; } }
+@media (max-width: 859px) { .lp-top > .lp-btn { margin-left: auto; } .lp-top { gap: 10px; } }
+
+/* Sticky primary action on phones */
+.lp-sticky-cta { position: fixed; inset-inline: 0; inset-block-end: 0; z-index: 25; padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); background: linear-gradient(to top, var(--canvas) 55%, transparent); transform: translateY(110%); opacity: 0; pointer-events: none; transition: transform 240ms var(--ease-out, cubic-bezier(.2,.8,.2,1)), opacity 200ms ease; }
+.lp-sticky-cta[data-show] { transform: none; opacity: 1; pointer-events: auto; }
+.lp-sticky-cta .lp-btn { inline-size: 100%; }
+@media (min-width: 860px) { .lp-sticky-cta { display: none; } }
+
+/* Buttons: visible press and focus states */
+.lp-btn { transition: transform 120ms var(--ease-out, ease-out), box-shadow 150ms ease, background-color 150ms ease; }
+.lp-btn:active { transform: scale(.97); }
+.lp-btn:focus-visible { outline: 3px solid var(--periwinkle); outline-offset: 3px; }
+.lp-btn-sm { min-height: 44px; }
+
+/* Overlap demo: readable labels and real focus on phones */
+button.lp-cell:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+.lp-demo-msg { font-variant-numeric: tabular-nums; }
+@media (max-width: 520px) { .lp-cell { font-size: 11px; letter-spacing: -.01em; } }
+
+/* Numbers that change or compare: equal-width digits */
+.lp-price, .lp-plan, .lp-demo, .lp-float { font-variant-numeric: tabular-nums; }
+
+/* FAQ: bigger tap target, smooth open where the browser supports it */
+.lp-faq summary { min-height: 44px; align-items: center; border-radius: 10px; }
+.lp-faq summary::-webkit-details-marker { display: none; }
+.lp-faq summary:focus-visible { outline: 3px solid var(--periwinkle); outline-offset: 4px; }
+@supports (interpolate-size: allow-keywords) {
+  .lp-faq { interpolate-size: allow-keywords; }
+  .lp-faq details::details-content { block-size: 0; overflow: hidden; transition: block-size 220ms var(--ease-out, ease-out), content-visibility 220ms allow-discrete; }
+  .lp-faq details[open]::details-content { block-size: auto; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lp-sticky-cta, .lp-menu-btn, .lp-menu-icon i, .lp-btn { transition: none; }
+  .lp-menu-panel[data-open] { animation: none; }
+}

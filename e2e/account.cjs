@@ -41,10 +41,10 @@ const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
     throw new Error('FAIL: account section not shown on /app/you (onboarding state?)');
   }
   ok(true, 'account section is shown when cloud is configured');
-  await p.fill('input[aria-label="Email"]', 'not-an-email');
+  await p.getByRole('textbox', { name: 'Email', exact: true }).fill('not-an-email');
   await p.click('button:has-text("Email me a code")');
   ok(calls.length === 0, 'invalid email is rejected before any network call');
-  await p.fill('input[aria-label="Email"]', '  Pat@Example.com ');
+  await p.getByRole('textbox', { name: 'Email', exact: true }).fill('  Pat@Example.com ');
   await p.click('button:has-text("Email me a code")');
   await p.waitForSelector('text=We sent a sign-in code');
   ok(calls.some((c) => c.startsWith('POST /otp') && c.includes('"email":"pat@example.com"')), 'code requested for the normalised email');
