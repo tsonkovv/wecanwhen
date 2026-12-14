@@ -11,6 +11,7 @@ import { splitEqually, type Currency, type Share } from "./domain/money";
 import { canCreateSharedSpace, canInvite, memberCap, type SpaceKind } from "./domain/entitlements";
 import { addDays, atLocal, intervalFrom, todayISO } from "./dates";
 import { CURRENT_SCHEMA, migrate } from "./domain/schema";
+import { checkData } from "./domain/validate";
 
 export const ME = "me";
 
@@ -71,7 +72,8 @@ const listeners = new Set<() => void>();
  * Reads on-device data, upgrading older schemas. Data is never silently lost:
  *  - before saving a migrated copy, the original is kept under a backup key;
  *  - data from a newer release (after a rollback) is used as-is, unknown fields kept;
- *  - unreadable data is moved aside instead of being overwritten.
+ *  - unreadable data is moved aside instead of being overwritten;
+ *  - damaged lists or items are repaired (see ./domain/validate.ts) after the original is moved aside.
  */
 function load(): State {
   let raw: string | null = null;
@@ -91,7 +93,17 @@ function load(): State {
       localStorage.setItem(`${KEY}-unreadable-${Date.now()}`, raw);
       return emptyState();
     }
-    const next = { ...emptyState(), ...r.data } as State;
+    const checked = checkData(r.data);
+    const next = { ...emptyState(), ...checked.data } as State;
+    if (checked.issues.length) {
+      // Damaged lists or items would crash every screen (QA-06): keep the original aside, then save
+      // the repaired copy. If the copy can't be kept, run on the repaired data without saving it.
+      try {
+        localStorage.setItem(`${KEY}-unreadable-${Date.now()}`, raw);
+        localStorage.setItem(KEY, JSON.stringify(next));
+      } catch {}
+      return next;
+    }
     if (r.status === "migrated") {
       const backupKey = `${KEY}-backup-schema${r.from}`;
       if (localStorage.getItem(backupKey) === null) localStorage.setItem(backupKey, raw);
@@ -100,7 +112,8 @@ function load(): State {
     return next;
   } catch {
     // A failed migration must not destroy data: keep the stored copy untouched and run read-only on defaults.
-    return { ...emptyState(), ...(parsed as object) } as State;
+    const data = parsed && typeof parsed === "object" && !Array.isArray(parsed) ? (parsed as Record<string, unknown>) : {};
+    return { ...emptyState(), ...checkData(data).data } as State;
   }
 }
 
@@ -410,7 +423,11 @@ export const actions = {
     const r = migrate(parsed);
     if (r.status === "newer") throw new ActionError("This backup is from a newer version of WeCanWhen. Update the app, then try again.");
     if (r.status === "invalid" || !Array.isArray(r.data.spaces)) throw new ActionError("That file isn’t a WeCanWhen export.");
-    const { cloud: _ignored, ...rest } = r.data;
+    const checked = checkData(r.data);
+    if (checked.issues.length) {
+      throw new ActionError(`This backup is damaged (${checked.issues[0]}), so nothing was restored. Your data on this device is unchanged.`);
+    }
+    const { cloud: _ignored, ...rest } = checked.data;
     void _ignored;
     replaceState({ ...emptyState(), ...rest } as State);
   },

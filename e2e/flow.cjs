@@ -141,6 +141,26 @@ const tick = async (loc) => { await loc.evaluate((e) => e.scrollIntoView({ block
   ok(sp.url().endsWith('/app'), 'installed launch on / redirects to the app');
   await sctx.close();
 
+  // QA-06: damaged on-device data opens the planner; a damaged backup is refused, data unchanged
+  const qctx = await b.newContext({ ...devices['iPhone 13'] });
+  await qctx.addInitScript(() => {
+    if (!sessionStorage.getItem('seeded')) {
+      sessionStorage.setItem('seeded', '1');
+      localStorage.setItem('wcw-data-v1', JSON.stringify({ v: 1, profile: { name: 'Quinn', onboarded: true, currency: 'EUR' }, spaces: [], events: null }));
+    }
+  });
+  const qp = await qctx.newPage(); qp.on('pageerror', e => errors.push('QA-06: ' + e.message)); cspWatch(qp, errors);
+  await qp.goto(B + '/app/calendar'); await qp.waitForLoadState('networkidle');
+  ok(!(await qp.getByText('couldn’t').count()), 'damaged stored data: calendar opens instead of crashing');
+  const aside = await qp.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('wcw-data-v1-unreadable-')).length);
+  ok(aside === 1, 'damaged stored data: original kept aside');
+  await qp.goto(B + '/app/you'); await qp.waitForSelector('h1:has-text("Quinn")');
+  await qp.setInputFiles('input[type=file]', { name: 'bad.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ v: 1, profile: { name: 'X', onboarded: true, currency: 'EUR' }, spaces: [], events: null })) });
+  await qp.getByRole('button', { name: 'Restore', exact: true }).click();
+  await qp.getByText('This backup is damaged').first().waitFor({ timeout: 5000 });
+  ok(await qp.locator('h1:has-text("Quinn")').count() === 1, 'damaged backup refused, current data unchanged');
+  await qctx.close();
+
   // Manifest
   const m = await (await fetch(B + '/manifest.webmanifest')).json();
   ok(m.start_url.startsWith('/app') && m.display === 'standalone', 'manifest start_url=/app, standalone');
