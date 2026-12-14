@@ -34,7 +34,9 @@ jobs:
         id: smoke
         continue-on-error: true
         # One retry after 2 minutes, so a single dropped connection is not an alert.
+        # pipefail: without it the pipeline returns tee's status, so a failed smoke test looked healthy.
         run: |
+          set -o pipefail
           node scripts/smoke.mjs https://wecanwhen.app 2>&1 | tee "$RUNNER_TEMP/smoke.txt" && exit 0
           echo "First attempt failed; retrying in 2 minutes."
           sleep 120
