@@ -1,0 +1,55 @@
+/* Spotlight tour and What's new (WCW-034). Uses the motion system in globals.css:
+   arrivals ease out, things that settle use the spring, all under 450 ms. */
+@layer app {
+  .guide { position: fixed; inset: 0; z-index: 90; }
+  .guide-hole {
+    position: fixed; top: 0; left: 0;
+    border-radius: 22px;
+    box-shadow: 0 0 0 200vmax color-mix(in oklch, #140b22 58%, transparent);
+    pointer-events: none;
+  }
+  .guide-hole[data-on]::after {
+    content: ""; position: absolute; inset: -2px; border-radius: inherit;
+    box-shadow: 0 0 0 2px var(--color-accent);
+  }
+  .guide-card {
+    position: fixed; top: 50%; left: 50%; translate: -50% -50%;
+    width: min(360px, calc(100vw - 24px));
+    display: flex; flex-direction: column; gap: 10px;
+    padding: 18px 18px 14px;
+    border-radius: var(--radius-container, 20px);
+    background: var(--color-background-surface);
+    color: var(--color-text-primary);
+    box-shadow: 0 24px 48px -20px rgba(20, 11, 34, .45), 0 2px 6px rgba(20, 11, 34, .12);
+    outline: none;
+    visibility: hidden;
+  }
+  .guide-card[data-anchored] { translate: none; }
+  .guide-card[data-ready] { visibility: visible; }
+  .guide-card:focus-visible { box-shadow: 0 0 0 2px var(--color-accent), 0 24px 48px -20px rgba(20, 11, 34, .45); }
+  .guide-caret {
+    position: absolute; width: 14px; height: 14px; margin-left: -7px;
+    background: inherit; rotate: 45deg; border-radius: 3px;
+  }
+  .guide-caret.is-up { top: -6px; }
+  .guide-caret.is-down { bottom: -6px; }
+  .guide-dots { display: inline-flex; gap: 5px; align-items: center; }
+  .guide-dots i { width: 6px; height: 6px; border-radius: 99px; background: var(--color-background-muted); }
+  .guide-dots i[data-done] { background: color-mix(in oklch, var(--color-accent) 45%, transparent); }
+  .guide-dots i[data-on] { width: 18px; background: var(--color-accent); }
+
+  @media (prefers-reduced-motion: no-preference) {
+    /* The scrim fades in once; the window then glides from target to target with
+       the tab pill's spring, and opens like an iris from the centre. */
+    .guide-hole {
+      animation: fade-in var(--dur-move) var(--ease-out);
+      transition: transform 420ms var(--ease-spring), width 420ms var(--ease-spring), height 420ms var(--ease-spring);
+    }
+    .guide-hole[data-on]::after { animation: guide-ring 1.8s var(--ease-out) 450ms infinite; }
+    /* Each card arrives like the next card in a deck. */
+    .guide-card[data-ready] { animation: guide-in var(--dur-move) var(--ease-spring) both; }
+    .guide-dots i { transition: width var(--dur-move) var(--ease-spring), background-color var(--dur-quick) var(--ease-out); }
+  }
+}
+@keyframes guide-in { from { opacity: 0; transform: translateY(10px) scale(.96); } }
+@keyframes guide-ring { 0% { opacity: 1; transform: scale(1); } 70%, 100% { opacity: 0; transform: scale(1.12); } }

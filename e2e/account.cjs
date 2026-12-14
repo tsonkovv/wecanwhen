@@ -2,13 +2,14 @@
 // NEXT_PUBLIC_SUPABASE_URL=https://e2e-test.supabase.co and any publishable key;
 // Supabase Auth is intercepted here, so no real email or project is used.
 const { chromium, devices } = require('playwright');
+const { quiet } = require('./quiet-guide.cjs');
 const B = process.env.BASE_URL || 'http://localhost:3100';
 const AUTH = 'https://e2e-test.supabase.co/auth/v1';
 const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓', m); };
 const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
 (async () => {
   const b = await chromium.launch();
-  const ctx = await b.newContext({ ...devices['iPhone 13'] });
+  const ctx = await quiet(b, { ...devices['iPhone 13'] });
   const p = await ctx.newPage();
   const errors = [];
   p.on('pageerror', (e) => errors.push(e.message));

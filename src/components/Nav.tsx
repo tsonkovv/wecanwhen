@@ -28,7 +28,7 @@ export function Nav() {
     const on = match(pathname);
     return (
       <li key={href}>
-        <Link href={href} className="tab" aria-current={on ? "page" : undefined}>
+        <Link href={href} className="tab" aria-current={on ? "page" : undefined} data-tour={`nav-${label.toLowerCase()}`}>
           {on && <span className="nav-pill" aria-hidden />}
           <Icon />
           <span>{label}</span>
@@ -45,7 +45,7 @@ export function Nav() {
       <ul>
         {items.slice(0, 2).map(tab)}
         <li className="add-item">
-          <button type="button" className="add" onClick={() => add()} aria-label="Add" aria-haspopup="dialog">
+          <button type="button" className="add" data-tour="add" onClick={() => add()} aria-label="Add" aria-haspopup="dialog">
             <IconAdd />
             <span className="label">Add</span>
           </button>

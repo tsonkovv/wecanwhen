@@ -4,6 +4,7 @@
 //   BASE_URL=… SB_URL=… SB_KEY=… E2E_A=… E2E_B=… E2E_PASSWORD=… node e2e/sync.cjs
 // Sessions are injected (no email codes in CI). Delete the test users afterwards.
 const { chromium, devices } = require('playwright');
+const { quiet } = require('./quiet-guide.cjs');
 const { createClient } = require('@supabase/supabase-js');
 const B = process.env.BASE_URL || 'http://localhost:3100';
 const { SB_URL, SB_KEY, E2E_A, E2E_B, E2E_PASSWORD } = process.env;
@@ -25,7 +26,7 @@ async function login(email) {
 }
 
 async function device(b, session, errors) {
-  const ctx = await b.newContext({ ...devices['iPhone 13'], ignoreHTTPSErrors: !!(process.env.HTTPS_PROXY || process.env.https_proxy) });
+  const ctx = await quiet(b, { ...devices['iPhone 13'], ignoreHTTPSErrors: !!(process.env.HTTPS_PROXY || process.env.https_proxy) });
   if (session) await ctx.addInitScript((s) => { if (!localStorage.getItem('wcw-auth')) localStorage.setItem('wcw-auth', s); }, JSON.stringify(session));
   const p = await ctx.newPage();
   p.on('pageerror', (e) => errors.push(e.message));

@@ -4,6 +4,7 @@
 // Also: nothing about the week reaches the server, damaged links, tap targets, timing.
 //   BASE_URL=http://localhost:3000 node e2e/together.cjs
 const { chromium, devices } = require('playwright');
+const { quiet } = require('./quiet-guide.cjs');
 const fs = require('node:fs');
 const path = require('node:path');
 const B = process.env.BASE_URL || 'http://localhost:3000';
@@ -11,7 +12,7 @@ const SHOTS = process.env.SCREENSHOT_DIR || 'docs/screenshots';
 const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓', m); };
 
 async function phone(b, opts = {}) {
-  const ctx = await b.newContext({ ...devices['iPhone 13'], ...opts });
+  const ctx = await quiet(b, { ...devices['iPhone 13'], ...opts });
   const p = await ctx.newPage();
   const errors = [];
   const requests = [];
