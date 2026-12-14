@@ -1,14 +1,22 @@
 const { chromium, devices } = require('playwright');
 const B = process.env.BASE_URL || 'http://localhost:3100';
-const out = require('path').join(__dirname, '../docs/screenshots');
-const visIn = (pg) => async (sel) => (await pg.locator(sel).filter({ visible: true }).count()) > 0;
+const out = process.env.SCREENSHOT_DIR || require('path').join(__dirname, '../docs/screenshots');
+require('fs').mkdirSync(out, { recursive: true });
+// Visible now, or within a few seconds (pages read on-device data right after they load).
+const visIn = (pg) => async (sel) => pg.locator(sel).filter({ visible: true }).first().waitFor({ timeout: 5000 }).then(() => true, () => false);
+const cspWatch = (pg, errors) => pg.on('console', (m) => { if (/Content Security Policy/i.test(m.text())) errors.push('CSP: ' + m.text()); });
 const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓', m); };
+// Scroll a control to the middle of the screen (clear of the floating tab bar), then tick it.
+// A real finger tap at the centre of an element (how people use the Add tiles).
+const tap = async (pg, loc) => { const b = await loc.boundingBox(); await pg.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2); };
+const tick = async (loc) => { await loc.evaluate((e) => e.scrollIntoView({ block: 'center' })); await loc.check(); };
 (async () => {
   const b = await chromium.launch();
   const errors = [];
   const ctx = await b.newContext({ ...devices['iPhone 13'] });
   const p = await ctx.newPage();
   p.on('pageerror', e => errors.push(e.message));
+  cspWatch(p, errors);
   const vis = visIn(p);
 
   // Landing
@@ -23,72 +31,85 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
   // Onboarding
   await p.click('text=Start planning');
   await p.waitForURL('**/app');
-  await p.fill('input[autocomplete="given-name"]', 'Pat');
-  await p.click('button:has-text("Continue")');
-  await p.click('button:has-text("Couple")');
-  await p.click('button:has-text("Continue")');
-  await p.fill('input[placeholder="Partner’s name"]', 'Robin');
+  await p.getByLabel('What should we call you?').fill('Pat');
+  await p.getByRole('button', { name: 'Continue' }).click();
+  await p.getByRole('radio', { name: 'Couple' }).check({ force: true });
+  await p.getByRole('button', { name: 'Continue' }).click();
+  await p.getByLabel('Person 1').fill('Robin');
   await p.screenshot({ path: `${out}/app-onboarding.png` });
-  await p.click('button:has-text("Create")');
+  await p.getByRole('button', { name: /^Create/ }).click();
   ok(await vis('h1:has-text("Pat")'), 'onboarding completes into Today');
   ok(await vis('text=No confirmed shared time yet'), 'Today shows unknown-availability hero');
 
   // Find time: next week, Wednesday, both free all day
-  await p.click('nav >> text=Calendar'); await p.waitForURL('**/calendar'); await p.click('a.btn:has-text("Find time")');
+  const sheet = () => p.getByRole('dialog').filter({ visible: true }).last();
+  await p.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Calendar' }).click(); await p.waitForURL('**/calendar');
+  await p.getByRole('link', { name: 'Find time' }).click();
   await p.waitForURL('**/find-time');
-  for (const who of ['You', 'Robin']) {
-    await p.click(`button[aria-label^="${who}, Wednesday"]`);
-    await p.click('dialog[open] button:has-text("Free all day")');
-    await p.click('dialog[open] button[aria-label="Close"]');
-  }
-  await p.click(`button[aria-label^="You, Friday"]`);
-  await p.click('dialog[open] button:has-text("Free evening")');
-  await p.click('dialog[open] button[aria-label="Close"]');
-  ok(await vis('text=Everyone’s free') && (await p.locator('.window.bg-shared').filter({ visible: true }).count()) === 1, 'confirmed window found for Wednesday');
-  ok((await p.locator('.window:not(.bg-shared)').filter({ visible: true }).count()) >= 1, 'Friday shown as possible (Robin unknown)');
+  const setDay = async (who, day, preset) => {
+    await p.click(`button[aria-label^="${who}, ${day}"]`);
+    await sheet().getByRole('button', { name: new RegExp(preset) }).click();
+    await p.keyboard.press('Escape');
+    await sheet().waitFor({ state: 'hidden' }).catch(() => {});
+  };
+  await setDay('You', 'Wednesday', 'Free all day');
+  await setDay('Robin', 'Wednesday', 'Free all day');
+  await setDay('You', 'Friday', 'Free evening');
+  const conf = p.locator('section[aria-labelledby="conf-h"]');
+  const poss = p.locator('section[aria-labelledby="poss-h"]');
+  ok(await vis('text=Everyone’s free') && (await conf.getByRole('checkbox').count()) === 1, 'confirmed window found for Wednesday');
+  ok((await poss.getByRole('checkbox').count()) >= 1, 'Friday shown as possible (Robin unknown)');
   await p.screenshot({ path: `${out}/app-find-time.png`, fullPage: true });
 
   // Poll from two windows
-  const boxes = p.locator('.window input[type=checkbox]');
-  await boxes.nth(0).check(); await boxes.nth(1).check();
-  await p.click('text=Create poll with 2 options');
-  await p.click('dialog[open] button:has-text("Create poll")');
+  await tick(conf.getByRole('checkbox').first());
+  await tick(poss.getByRole('checkbox').first());
+  await p.getByRole('button', { name: 'Create a poll with 2 times' }).click();
+  await sheet().getByRole('button', { name: 'Create poll' }).click();
+  await p.getByRole('button', { name: 'View' }).click();
   await p.waitForURL('**/space?**');
   ok(await vis('text=When works for everyone?'), 'poll created from Find time');
-  await p.locator('.poll-vote').first().click();
-  await p.selectOption('.inline-select', { label: 'Robin' });
-  await p.locator('.poll-vote').first().click();
-  await p.click('text=Confirm & add to calendar');
-  ok(await vis('text=Added to the calendar'), 'poll confirmed into an event');
+  const option = () => p.getByRole('tabpanel').getByRole('checkbox').first();
+  await tick(option());
+  await p.getByRole('combobox', { name: 'Voting as' }).click();
+  await p.getByRole('option', { name: 'Robin' }).click();
+  await tick(option());
+  await p.getByRole('button', { name: 'Confirm and add to calendar' }).click();
+  ok(await vis('text=See it in the calendar'), 'poll confirmed into an event');
   await p.screenshot({ path: `${out}/app-poll.png`, fullPage: true });
 
   // Plan directly from find time
   await p.goto(B + '/app/find-time');
-  await p.locator('.window.bg-shared button:has-text("Plan")').click();
-  await p.fill('dialog[open] input[placeholder^="Dinner"]', 'Picnic in the park');
-  await p.click('dialog[open] button:has-text("Add to calendar")');
-  await p.waitForURL('**/calendar');
-  await p.click('button[aria-label="Next week"]');
-  await p.locator('.day').nth(2).click();
+  await p.locator('section[aria-labelledby="conf-h"]').getByRole('button', { name: 'Plan' }).first().click();
+  await sheet().getByLabel('What’s the plan?').fill('Picnic in the park');
+  await sheet().getByRole('button', { name: 'Add to calendar' }).click();
+  await p.getByRole('button', { name: 'View' }).click();
+  await p.waitForURL('**/calendar**');
   ok(await vis('text=Picnic in the park'), 'planned event appears in calendar');
   await p.screenshot({ path: `${out}/app-calendar.png`, fullPage: true });
 
-  // Shopping
-  await p.click('nav a[aria-label="Add"]'); await p.click('[role=tab]:has-text("Shopping")');
-  await p.fill('textarea', '2 oat milk\nbread, eggs');
-  await p.click('button:has-text("Add to list")'); await p.waitForURL('**tab=shopping'); await p.locator('li:has-text("oat milk")').filter({ visible: true }).waitFor(); ok(await vis('li:has-text("oat milk") .badge:has-text("2")'), 'quantity parsed: 2 × oat milk');
-  ok((await p.locator('.list .card.item').filter({ visible: true }).count()) === 3, 'three shopping items added');
-  await p.click('button[aria-label="Bought bread"]');
-  ok(await vis('text=In the basket (1)'), 'item checked off');
+  // Shopping, added from the Add sheet without leaving the page
+  await p.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Add' }).click();
+  await p.waitForTimeout(500); await tap(p, sheet().getByRole('button', { name: /^Shopping/ }));
+  await sheet().getByLabel('Items').fill('2 oat milk\nbread, eggs');
+  await sheet().getByRole('button', { name: 'Add to list' }).click();
+  ok(await vis('text=3 items added'), 'added from the sheet, confirmed by a toast');
+  await p.getByRole('button', { name: 'View' }).click();
+  await p.waitForURL('**tab=shopping');
+  await p.getByRole('checkbox', { name: 'In the basket: oat milk' }).waitFor();
+  ok(await vis('text=× 2'), 'quantity parsed: 2 × oat milk');
+  ok((await p.getByRole('checkbox', { name: /^In the basket:/ }).count()) === 3, 'three shopping items added');
+  await tick(p.getByRole('checkbox', { name: 'In the basket: bread' }));
+  ok(await vis('text=In the basket · 1'), 'item checked off');
 
   // Expense
   await p.goto(B + '/app/add?type=expense');
-  await p.fill('input[placeholder="Pizza night"]', 'Groceries');
-  await p.fill('input[placeholder="0.00"]', '45.50');
-  await p.click('button:has-text("Add expense")');
+  await p.getByLabel('What for').fill('Groceries');
+  await p.getByLabel('Amount').fill('45.50');
+  await p.getByRole('button', { name: 'Add expense' }).click();
   await p.waitForURL('**tab=money');
   ok(await vis('text=owes €22.75') , 'expense split into balances (Robin owes €22.75)');
-  await p.click('text=Mark paid');
+  await p.getByRole('button', { name: 'Mark paid' }).click();
   ok(await vis('text=All settled up'), 'settlement recorded');
 
   // Persistence
@@ -103,9 +124,12 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
   await p.goto(B + '/app/calendar');
   ok(await vis('h1:has-text("Calendar")'), 'offline: calendar opens from cache');
   await p.goto(B + '/app/space?id=x');
-  ok(await vis('text=doesn’t exist'), 'offline: space route served');
+  ok(await vis('text=isn’t on this device'), 'offline: space route served');
   await p.goto(B + '/app');
   ok(await vis('h1:has-text("Pat")'), 'offline: Today works with local data');
+  await p.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Add' }).click();
+  ok(await vis('text=Add something'), 'offline: the Add sheet opens');
+  await p.keyboard.press('Escape');
   await ctx.setOffline(false);
   await ctx.close();
 
@@ -123,7 +147,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
 
   // Desktop + dark screenshots, demo data
   const d = await b.newContext({ viewport: { width: 1360, height: 900 }, deviceScaleFactor: 2 });
-  const dp = await d.newPage(); dp.on('pageerror', e => errors.push(e.message));
+  const dp = await d.newPage(); dp.on('pageerror', e => errors.push(e.message)); cspWatch(dp, errors);
   await dp.goto(B + '/', { waitUntil: 'networkidle' }); await dp.waitForTimeout(1600);
   await dp.screenshot({ path: `${out}/landing-desktop-hero.png` });
   await dp.screenshot({ path: `${out}/landing-desktop-full.png`, fullPage: true });
@@ -131,11 +155,11 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
   await dp.waitForSelector('h1:has-text("Alex")');
   await dp.screenshot({ path: `${out}/app-desktop-demo.png` });
   const dk = await b.newContext({ ...devices['iPhone 13'], colorScheme: 'dark' });
-  const kp = await dk.newPage(); kp.on('pageerror', e => errors.push(e.message));
+  const kp = await dk.newPage(); kp.on('pageerror', e => errors.push(e.message)); cspWatch(kp, errors);
   await kp.goto(B + '/', { waitUntil: 'networkidle' }); await kp.waitForTimeout(1600);
   await kp.screenshot({ path: `${out}/landing-mobile-dark-hero.png` });
   await kp.goto(B + '/app'); await kp.click('text=Try it with demo data');
-  await kp.goto(B + '/app/find-time'); await kp.waitForSelector('.week');
+  await kp.goto(B + '/app/find-time'); await kp.waitForSelector('.avail');
   await kp.screenshot({ path: `${out}/app-dark-find-time.png`, fullPage: true });
   ok(errors.length === 0, 'no page errors: ' + JSON.stringify(errors));
   await b.close();

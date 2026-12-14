@@ -11,6 +11,8 @@ DirectoryIndex index.html
   RewriteCond %{HTTPS} !=on
   RewriteCond %{HTTP:X-Forwarded-Proto} !https
   RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+  # Never serve dot-directories or dotfiles (.git if a Git deploy ever leaves one, .htaccess, …)
+  RewriteRule (^|/)\.(?!well-known/) - [F,L]
   # Clean URLs: /app/calendar -> app/calendar.html
   RewriteCond %{REQUEST_FILENAME} !-f
   RewriteCond %{REQUEST_FILENAME}.html -f
@@ -30,13 +32,16 @@ DirectoryIndex index.html
   Header always set X-Frame-Options "DENY"
   Header always set Permissions-Policy "camera=(), microphone=(), geolocation=()"
   Header always set Strict-Transport-Security "max-age=31536000"
+  # Static export inlines its bootstrap scripts (no nonces possible), hence 'unsafe-inline'.
+  # Everything else is same-origin, plus the wecanwhen Supabase project (EU) for sign-in and data. Change it if the project changes.
+  Header always set Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://edfmfuavmqmrdsjeqjsu.supabase.co; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
 
   # Service worker and HTML must revalidate so updates reach users.
   <FilesMatch "^sw\.js$">
     Header set Cache-Control "no-cache, no-store, must-revalidate"
     Header set Service-Worker-Allowed "/"
   </FilesMatch>
-  <FilesMatch "\.(html|webmanifest)$">
+  <FilesMatch "(\.(html|webmanifest)|^version\.json|^RELEASE\.txt)$">
     Header set Cache-Control "no-cache"
   </FilesMatch>
 </IfModule>

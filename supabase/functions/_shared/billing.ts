@@ -1,0 +1,373 @@
+/**
+ * WeCanWhen billing core (WCW-010): Stripe hosted Checkout, Billing, Customer Portal.
+ *
+ * Runtime-neutral: no Deno, Node or SDK imports. The Edge Functions wire real
+ * Stripe + Supabase clients in `deps.ts`; tests wire a local Postgres and a fake
+ * Stripe API. Both run exactly these request handlers.
+ *
+ * Rules (PRODUCT-CONTRACT):
+ *  - The browser only names a space, a plan and a currency. The server checks
+ *    the caller's role in that space and maps the plan to an allowlisted price.
+ *  - Pro is granted only from verified webhooks, and every webhook re-reads the
+ *    subscription from the Stripe API, so duplicate, late or out-of-order events
+ *    converge on Stripe's current state.
+ *  - A full refund ends Pro immediately and stops future renewals.
+ */
+
+/* ------------------------------------------------------------------ catalogue */
+
+export const PRO_PRICES = {
+  wcw_pro_monthly_eur: { plan: "monthly", interval: "month", currency: "EUR", amountMinor: 499 },
+  wcw_pro_annual_eur: { plan: "annual", interval: "year", currency: "EUR", amountMinor: 3999 },
+  wcw_pro_monthly_czk: { plan: "monthly", interval: "month", currency: "CZK", amountMinor: 9900 },
+  wcw_pro_annual_czk: { plan: "annual", interval: "year", currency: "CZK", amountMinor: 79900 },
+} as const;
+export type ProLookupKey = keyof typeof PRO_PRICES;
+export type Plan = "monthly" | "annual";
+export type BillingCurrency = "EUR" | "CZK";
+
+export const lookupKeyFor = (plan: Plan, currency: BillingCurrency) =>
+  `wcw_pro_${plan}_${currency.toLowerCase()}` as ProLookupKey;
+
+const isProLookupKey = (k: unknown): k is ProLookupKey => typeof k === "string" && k in PRO_PRICES;
+
+/* ------------------------------------------------------------------ Stripe shapes (subset) */
+
+export interface StripePriceLike {
+  id: string;
+  lookup_key: string | null;
+  currency: string;
+  unit_amount: number | null;
+  recurring: { interval: string } | null;
+}
+export interface StripeSubscriptionLike {
+  id: string;
+  customer: string | { id: string };
+  status: string;
+  cancel_at_period_end: boolean;
+  ended_at: number | null;
+  trial_end: number | null;
+  created: number;
+  metadata: Record<string, string>;
+  items: { data: Array<{ current_period_end: number; price: StripePriceLike }> };
+}
+export interface StripeEventLike {
+  id: string;
+  type: string;
+  created: number;
+  livemode?: boolean;
+  data: { object: Record<string, unknown> };
+}
+
+/* ------------------------------------------------------------------ dependencies */
+
+export interface BillingStore {
+  beginEvent(id: string, type: string, createdIso: string): Promise<"process" | "duplicate">;
+  finishEvent(id: string, outcome: string, error?: string): Promise<void>;
+  applySubscription(snapshot: SubscriptionSnapshot): Promise<string>;
+  revokeForRefund(customerId: string, chargeCreatedIso: string, reason: string): Promise<string | null>;
+  getCustomer(userId: string): Promise<string | null>;
+  linkCustomer(userId: string, customerId: string): Promise<string>;
+}
+
+/** Database calls made AS the signed-in caller (their JWT), so auth.uid() is them. */
+export interface UserScope {
+  userId: string;
+  checkoutEligibility(spaceId: string): Promise<{ user_id: string; space_id: string; space_name: string }>;
+}
+
+export interface CheckoutSessionParams {
+  customer: string;
+  priceId: string;
+  spaceId: string;
+  sponsorId: string;
+  successUrl: string;
+  cancelUrl: string;
+  expiresAt: number;
+}
+
+export interface StripeGateway {
+  retrieveSubscription(id: string): Promise<StripeSubscriptionLike>;
+  cancelSubscriptionNow(id: string): Promise<void>;
+  priceIdForLookupKey(key: ProLookupKey): Promise<string | null>;
+  createCustomer(userId: string, idempotencyKey: string): Promise<string>;
+  createCheckoutSession(p: CheckoutSessionParams, idempotencyKey: string): Promise<{ url: string }>;
+  createPortalSession(customerId: string, returnUrl: string): Promise<{ url: string }>;
+}
+
+export interface BillingConfig {
+  /** e.g. https://wecanwhen.app — success/cancel/return URLs are built from this, never from the request. */
+  appOrigin: string;
+  /** Extra origins allowed to call checkout/portal (local dev). */
+  allowedOrigins?: string[];
+  /** Refuse live-mode events unless the founder has switched billing to live. */
+  liveMode: boolean;
+}
+
+export class BillingError extends Error {
+  constructor(public status: number, message: string, public code = "billing_error") {
+    super(message);
+  }
+}
+
+/** Database errors carry Postgres SQLSTATE codes; map ours to HTTP. */
+export function fromDbError(e: { code?: string; message?: string }): BillingError {
+  const msg = e.message ?? "Request failed";
+  switch (e.code) {
+    case "28000": return new BillingError(401, "Sign in first", "unauthenticated");
+    case "42501": return new BillingError(403, msg, "forbidden");
+    case "P0001": return new BillingError(409, msg, "not_eligible");
+    default: return new BillingError(500, "Billing is temporarily unavailable", "internal");
+  }
+}
+
+/* ------------------------------------------------------------------ subscription → snapshot */
+
+export interface SubscriptionSnapshot {
+  id: string;
+  customer_id: string;
+  space_id: string | null;
+  sponsor_id: string | null;
+  price_lookup_key: ProLookupKey;
+  interval: string;
+  currency: string;
+  unit_amount_minor: number;
+  status: string;
+  cancel_at_period_end: boolean;
+  current_period_end: string | null;
+  trial_end: string | null;
+  ended_at: string | null;
+  created_at: string;
+  synced_at: string;
+}
+
+const iso = (sec: number | null | undefined) => (sec == null ? null : new Date(sec * 1000).toISOString());
+
+/** null = not a WeCanWhen Pro subscription (ignored, never grants anything). */
+export function snapshotFromSubscription(sub: StripeSubscriptionLike, syncedAt: Date): SubscriptionSnapshot | null {
+  if (sub.items.data.length !== 1) return null;
+  const item = sub.items.data[0];
+  const key = item.price.lookup_key;
+  if (!isProLookupKey(key) || !item.price.recurring || item.price.unit_amount == null) return null;
+  return {
+    id: sub.id,
+    customer_id: typeof sub.customer === "string" ? sub.customer : sub.customer.id,
+    space_id: sub.metadata?.wcw_space_id ?? null,
+    sponsor_id: sub.metadata?.wcw_sponsor_id ?? null,
+    price_lookup_key: key,
+    interval: item.price.recurring.interval,
+    currency: item.price.currency.toUpperCase(),
+    unit_amount_minor: item.price.unit_amount,
+    status: sub.status,
+    cancel_at_period_end: sub.cancel_at_period_end,
+    current_period_end: iso(item.current_period_end),
+    trial_end: iso(sub.trial_end),
+    ended_at: iso(sub.ended_at),
+    created_at: iso(sub.created)!,
+    synced_at: syncedAt.toISOString(),
+  };
+}
+
+/* ------------------------------------------------------------------ webhook processing */
+
+export interface WebhookDeps {
+  store: BillingStore;
+  stripe: StripeGateway;
+  config: BillingConfig;
+  now?: () => Date;
+}
+
+async function reconcile(subId: string, d: WebhookDeps): Promise<string> {
+  const syncedAt = (d.now ?? (() => new Date()))(); // taken BEFORE the read: older reads lose
+  const sub = await d.stripe.retrieveSubscription(subId);
+  const snap = snapshotFromSubscription(sub, syncedAt);
+  if (!snap) return "ignored:not_pro_price";
+  return d.store.applySubscription(snap);
+}
+
+function subscriptionIdOfInvoice(inv: Record<string, unknown>): string | null {
+  // API 2025-03+ moved it under parent.subscription_details; older versions had invoice.subscription
+  const parent = inv.parent as { subscription_details?: { subscription?: string | { id: string } } } | null | undefined;
+  const s = parent?.subscription_details?.subscription ?? (inv.subscription as string | { id: string } | null | undefined);
+  return s == null ? null : typeof s === "string" ? s : s.id;
+}
+
+/** Process one verified event. Returns the outcome stored with the event. Throws → caller answers 500 → Stripe retries. */
+export async function processEvent(event: StripeEventLike, d: WebhookDeps): Promise<string> {
+  const obj = event.data.object;
+  switch (event.type) {
+    case "checkout.session.completed":
+    case "checkout.session.async_payment_succeeded": {
+      if (obj.mode !== "subscription" || !obj.subscription) return "ignored:not_subscription";
+      const id = typeof obj.subscription === "string" ? obj.subscription : (obj.subscription as { id: string }).id;
+      return reconcile(id, d);
+    }
+    case "customer.subscription.created":
+    case "customer.subscription.updated":
+    case "customer.subscription.deleted":
+    case "customer.subscription.paused":
+    case "customer.subscription.resumed":
+      return reconcile(obj.id as string, d);
+    case "invoice.paid":
+    case "invoice.payment_succeeded":
+    case "invoice.payment_failed":
+    case "invoice.payment_action_required": {
+      const id = subscriptionIdOfInvoice(obj);
+      return id ? reconcile(id, d) : "ignored:no_subscription";
+    }
+    case "charge.refunded": {
+      // Only a FULL refund ends Pro. Partial refunds (goodwill) change nothing.
+      if (obj.refunded !== true || !obj.customer) return "ignored:partial_refund";
+      const customer = typeof obj.customer === "string" ? obj.customer : (obj.customer as { id: string }).id;
+      const subId = await d.store.revokeForRefund(customer, iso(obj.created as number)!, `refund:${obj.id as string}`);
+      if (!subId) return "ignored:no_subscription";
+      const sub = await d.stripe.retrieveSubscription(subId);
+      if (!["canceled", "incomplete_expired"].includes(sub.status)) await d.stripe.cancelSubscriptionNow(subId);
+      await reconcile(subId, d);
+      return "revoked";
+    }
+    default:
+      return "ignored:type";
+  }
+}
+
+export async function handleWebhookEvent(event: StripeEventLike, d: WebhookDeps): Promise<{ status: number; outcome: string }> {
+  if (event.livemode && !d.config.liveMode) return { status: 200, outcome: "ignored:livemode_disabled" };
+  const created = new Date(event.created * 1000).toISOString();
+  if ((await d.store.beginEvent(event.id, event.type, created)) === "duplicate") return { status: 200, outcome: "duplicate" };
+  try {
+    const outcome = await processEvent(event, d);
+    await d.store.finishEvent(event.id, outcome);
+    if (outcome.startsWith("rejected:")) console.error(`stripe event ${event.id} rejected: ${outcome}`);
+    return { status: 200, outcome };
+  } catch (e) {
+    const message = e instanceof Error ? e.message : String(e);
+    await d.store.finishEvent(event.id, "error", message.slice(0, 500)).catch(() => {});
+    return { status: 500, outcome: "error" };
+  }
+}
+
+/* ------------------------------------------------------------------ HTTP handlers */
+
+const json = (status: number, body: unknown, headers: HeadersInit = {}) =>
+  new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", ...headers } });
+
+function cors(req: Request, config: BillingConfig): Record<string, string> {
+  const origin = req.headers.get("origin");
+  const ok = origin && (origin === config.appOrigin || config.allowedOrigins?.includes(origin));
+  return ok
+    ? {
+        "access-control-allow-origin": origin!,
+        "access-control-allow-headers": "authorization, content-type, apikey, x-client-info",
+        "access-control-allow-methods": "POST, OPTIONS",
+        vary: "Origin",
+      }
+    : { vary: "Origin" };
+}
+
+function bearer(req: Request): string {
+  const h = req.headers.get("authorization") ?? "";
+  const m = /^Bearer\s+(\S+)$/i.exec(h);
+  if (!m) throw new BillingError(401, "Sign in first", "unauthenticated");
+  return m[1];
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export function parseCheckoutBody(body: unknown): { spaceId: string; plan: Plan; currency: BillingCurrency } {
+  const b = (body ?? {}) as Record<string, unknown>;
+  if (typeof b.space_id !== "string" || !UUID.test(b.space_id)) throw new BillingError(400, "Choose a space", "bad_request");
+  if (b.plan !== "monthly" && b.plan !== "annual") throw new BillingError(400, "Choose monthly or annual", "bad_request");
+  if (b.currency !== "EUR" && b.currency !== "CZK") throw new BillingError(400, "Choose EUR or CZK", "bad_request");
+  return { spaceId: b.space_id.toLowerCase(), plan: b.plan, currency: b.currency };
+}
+
+export interface UserDeps {
+  store: BillingStore;
+  stripe: StripeGateway;
+  config: BillingConfig;
+  /** Verifies the access token with Supabase Auth; throws BillingError(401) if invalid. */
+  userScope(accessToken: string): Promise<UserScope>;
+  now?: () => Date;
+}
+
+async function withErrors(req: Request, config: BillingConfig, fn: () => Promise<Response>): Promise<Response> {
+  const h = cors(req, config);
+  if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: h });
+  if (req.method !== "POST") return json(405, { error: "method_not_allowed" }, h);
+  try {
+    const res = await fn();
+    for (const [k, v] of Object.entries(h)) res.headers.set(k, v);
+    return res;
+  } catch (e) {
+    const err = e instanceof BillingError ? e : new BillingError(500, "Billing is temporarily unavailable", "internal");
+    if (!(e instanceof BillingError)) console.error("billing error", e);
+    return json(err.status, { error: err.code, message: err.message }, h);
+  }
+}
+
+/** POST {space_id, plan, currency} with the user's access token → {url} of Stripe hosted Checkout. */
+export function checkoutHandler(d: UserDeps) {
+  return (req: Request) =>
+    withErrors(req, d.config, async () => {
+      const token = bearer(req);
+      const input = parseCheckoutBody(await req.json().catch(() => null));
+      const user = await d.userScope(token);
+      const ok = await user.checkoutEligibility(input.spaceId); // role, space kind, already-Pro, one-space rule
+      const key = lookupKeyFor(input.plan, input.currency);
+      const priceId = await d.stripe.priceIdForLookupKey(key);
+      if (!priceId) throw new BillingError(503, "Pro is not on sale yet", "not_configured");
+
+      let customer = await d.store.getCustomer(ok.user_id);
+      if (!customer) {
+        const created = await d.stripe.createCustomer(ok.user_id, `wcw-customer-${ok.user_id}`);
+        customer = await d.store.linkCustomer(ok.user_id, created);
+      }
+      // Double taps within the same minute reuse one Checkout Session.
+      const minute = Math.floor((d.now ?? (() => new Date()))().getTime() / 60_000);
+      const space = encodeURIComponent(ok.space_id);
+      const session = await d.stripe.createCheckoutSession(
+        {
+          customer,
+          priceId,
+          spaceId: ok.space_id,
+          sponsorId: ok.user_id,
+          successUrl: `${d.config.appOrigin}/app/pro?checkout=success&space=${space}`,
+          cancelUrl: `${d.config.appOrigin}/app/pro?checkout=cancelled&space=${space}`,
+          expiresAt: (minute + 31) * 60, // Stripe minimum is 30 minutes
+        },
+        `wcw-checkout-${ok.user_id}-${ok.space_id}-${key}-${minute}`,
+      );
+      return json(200, { url: session.url });
+    });
+}
+
+/** POST with the user's access token → {url} of the Stripe Customer Portal for their own billing account. */
+export function portalHandler(d: UserDeps) {
+  return (req: Request) =>
+    withErrors(req, d.config, async () => {
+      const user = await d.userScope(bearer(req));
+      const customer = await d.store.getCustomer(user.userId);
+      if (!customer) throw new BillingError(404, "You have no Pro subscription to manage", "no_customer");
+      const session = await d.stripe.createPortalSession(customer, `${d.config.appOrigin}/app/pro`);
+      return json(200, { url: session.url });
+    });
+}
+
+/** Stripe → us. `verify` must check the Stripe-Signature header against the raw body. */
+export function webhookHandler(d: WebhookDeps & { verify(rawBody: string, signature: string): Promise<StripeEventLike> }) {
+  return async (req: Request) => {
+    if (req.method !== "POST") return json(405, { error: "method_not_allowed" });
+    const sig = req.headers.get("stripe-signature");
+    if (!sig) return json(400, { error: "missing_signature" });
+    const raw = await req.text();
+    let event: StripeEventLike;
+    try {
+      event = await d.verify(raw, sig);
+    } catch {
+      return json(400, { error: "invalid_signature" });
+    }
+    const r = await handleWebhookEvent(event, d);
+    return json(r.status, { received: true, outcome: r.outcome });
+  };
+}

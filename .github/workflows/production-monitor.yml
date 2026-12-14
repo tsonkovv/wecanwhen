@@ -1,0 +1,54 @@
+name: Production monitor
+
+# Smoke-tests https://wecanwhen.app every 6 hours (and on demand): pages,
+# version, service worker, security headers, and that no internal file is
+# public. On failure it opens (or updates) one GitHub issue labelled
+# `production-alert`; GitHub also emails the owner about the failed run.
+# When the site is healthy again the issue is closed automatically.
+# Read-only towards the site: it sends GET requests and changes nothing there.
+on:
+  schedule:
+    - cron: "17 */6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: production-monitor
+  cancel-in-progress: false
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Smoke test wecanwhen.app
+        id: smoke
+        continue-on-error: true
+        run: node scripts/smoke.mjs https://wecanwhen.app 2>&1 | tee "$RUNNER_TEMP/smoke.txt"; exit ${PIPESTATUS[0]}
+      - name: Open or update the production alert
+        if: steps.smoke.outcome == 'failure'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh label create production-alert --color B60205 --description "wecanwhen.app failed its smoke test" --force >/dev/null
+          BODY="$(printf 'Smoke test failed at %s (run %s/%s/actions/runs/%s).\n\n```\n%s\n```\n\nRunbook: engineering/RELEASE-WORKFLOW.md → *When production is unhealthy*.' "$(date -u +%FT%TZ)" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" "$(tail -40 "$RUNNER_TEMP/smoke.txt")")"
+          ISSUE=$(gh issue list --label production-alert --state open --json number --jq '.[0].number' || true)
+          if [ -n "$ISSUE" ]; then gh issue comment "$ISSUE" --body "$BODY"; else gh issue create --title "wecanwhen.app is failing its smoke test" --label production-alert --body "$BODY"; fi
+          exit 1
+      - name: Close the alert when healthy again
+        if: steps.smoke.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for n in $(gh issue list --label production-alert --state open --json number --jq '.[].number' 2>/dev/null || true); do
+            gh issue close "$n" --comment "Healthy again at $(date -u +%FT%TZ) (run $GITHUB_RUN_ID)."
+          done

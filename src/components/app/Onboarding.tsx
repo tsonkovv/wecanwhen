@@ -1,17 +1,35 @@
 "use client";
 import { useState } from "react";
+import { Button } from "@astryxdesign/core/Button";
+import { Heading } from "@astryxdesign/core/Heading";
+import { HStack } from "@astryxdesign/core/HStack";
+import { Icon } from "@astryxdesign/core/Icon";
+import { ProgressBar } from "@astryxdesign/core/ProgressBar";
+import { SelectableCard } from "@astryxdesign/core/SelectableCard";
+import { SelectableCardGroup } from "@astryxdesign/core/SelectableCardGroup";
+import { Text } from "@astryxdesign/core/Text";
+import { TextInput } from "@astryxdesign/core/TextInput";
+import { VStack } from "@astryxdesign/core/VStack";
+import type { IconName } from "@/components/Icon";
+import { glyph } from "@/components/ui/glyph";
+import { Tile } from "@/components/ui/kit";
 import { actions } from "@/lib/store";
 import { cloudEnabled } from "@/lib/cloud/client";
 import { AccountSection } from "./AccountSection";
 import type { SpaceKind } from "@/lib/domain/entitlements";
 
-const kinds: { kind: SpaceKind; label: string; hint: string; emoji: string }[] = [
-  { kind: "couple", label: "Couple", hint: "Two schedules, one life", emoji: "💛" },
-  { kind: "household", label: "Home", hint: "Groceries, chores, shifts", emoji: "🏠" },
-  { kind: "friends", label: "Friends", hint: "Polls, plans, split costs", emoji: "🎉" },
-  { kind: "family", label: "Family", hint: "Everyone in the loop", emoji: "👨‍👩‍👧" },
+const kinds: { kind: SpaceKind; label: string; hint: string; icon: IconName; hue: "orange" | "green" | "purple" | "blue" }[] = [
+  { kind: "couple", label: "Couple", hint: "Two schedules, one life", icon: "heart", hue: "orange" },
+  { kind: "household", label: "Home", hint: "Groceries, chores, shifts", icon: "home", hue: "green" },
+  { kind: "friends", label: "Friends", hint: "Polls, plans, split costs", icon: "users", hue: "purple" },
+  { kind: "family", label: "Family", hint: "Everyone in the loop", icon: "layers", hue: "blue" },
 ];
 
+/**
+ * Three short steps with a progress bar that fills as you go (goal-gradient):
+ * your name, who the space is for, who's in it. A demo is one tap away for
+ * people who just want to look around.
+ */
 export function Onboarding() {
   const [step, setStep] = useState(0);
   const [signIn, setSignIn] = useState(false);
@@ -21,91 +39,80 @@ export function Onboarding() {
   const [people, setPeople] = useState<string[]>([""]);
 
   return (
-    <div className="onboard">
-      <img src="/brand/icon.svg" alt="" width={64} height={64} className="onboard-logo" />
+    <VStack gap={6} maxWidth={460} className="onboard">
+      <HStack justify="between" vAlign="center">
+        <img src="/brand/mark.svg" alt="WeCanWhen" width={56} height={46} />
+        <Text type="supporting" color="secondary" hasTabularNumbers>Step {step + 1} of 3</Text>
+      </HStack>
+      <ProgressBar label="Setup progress" isLabelHidden value={((step + 1) / 3) * 100} />
+
       {step === 0 && (
-        <form
-          className="stack"
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (name.trim()) setStep(1);
-          }}
-        >
-          <h1>Welcome to WeCanWhen</h1>
-          <p className="lead">Find time. Make plans. Do life together. Let’s set you up in under a minute.</p>
-          <label className="field">
-            <span>What should we call you?</span>
-            <input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="Your first name" autoComplete="given-name" maxLength={40} required />
-          </label>
-          <button className="btn block" disabled={!name.trim()}>Continue</button>
-          <button type="button" className="btn ghost block" onClick={() => actions.loadDemo(name.trim())}>
-            Just exploring? Try it with demo data
-          </button>
-          {cloudEnabled && !signIn && (
-            <button type="button" className="btn ghost block" onClick={() => setSignIn(true)}>Already have an account? Sign in</button>
-          )}
+        <form key="s0" className="onboard-step" noValidate onSubmit={(e) => { e.preventDefault(); if (name.trim()) setStep(1); }}>
+          <VStack gap={4}>
+            <Heading level={1} type="display-2" textWrap="balance">Welcome to WeCanWhen</Heading>
+            <Text size="lg" color="secondary" textWrap="pretty">Find time. Make plans. Do life together. Let’s set you up in under a minute.</Text>
+            <TextInput label="What should we call you?" value={name} onChange={setName} placeholder="Your first name" autoComplete="given-name" hasAutoFocus enterKeyHint="next" />
+            <Button type="submit" variant="primary" size="lg" width="100%" label="Continue" isDisabled={!name.trim()} />
+            <Button variant="ghost" width="100%" label="Just exploring? Try it with demo data" onClick={() => actions.loadDemo(name.trim())} />
+            {cloudEnabled && !signIn && <Button variant="ghost" width="100%" label="Already have an account? Sign in" onClick={() => setSignIn(true)} />}
+          </VStack>
         </form>
       )}
       {step === 0 && signIn && <AccountSection />}
+
       {step === 1 && (
-        <div className="stack">
-          <h1>Who do you make time for, {name.trim()}?</h1>
-          <p className="lead">Create your first shared space. You’ll also get a private personal space.</p>
-          <div className="grid-2">
+        <VStack key="s1" gap={4} className="onboard-step">
+          <Heading level={1} type="display-3" textWrap="balance">Who do you make time for, {name.trim()}?</Heading>
+          <Text color="secondary" textWrap="pretty">Create your first shared space. You’ll also get a private personal space.</Text>
+          <SelectableCardGroup
+            label="Space type"
+            isLabelHidden
+            value={kind}
+            onChange={(v: string) => {
+              const k = kinds.find((x) => x.kind === v)!;
+              setKind(k.kind);
+              setSpaceName((n) => (n && !kinds.some((x) => x.label === n) ? n : k.label));
+            }}
+          >
             {kinds.map((k) => (
-              <button
-                key={k.kind}
-                type="button"
-                className="kind-card"
-                aria-pressed={kind === k.kind}
-                onClick={() => {
-                  setKind(k.kind);
-                  setSpaceName((n) => (n && !kinds.some((x) => x.label === n) ? n : k.label));
-                }}
-              >
-                <span className="kind-emoji" aria-hidden>{k.emoji}</span>
-                <strong>{k.label}</strong>
-                <span className="caption">{k.hint}</span>
-              </button>
+              <SelectableCard key={k.kind} value={k.kind} label={k.label} padding={3} width="calc(50% - 6px)">
+                <VStack gap={1.5}>
+                  <Tile hue={k.hue}><Icon icon={glyph(k.icon)} /></Tile>
+                  <Text weight="semibold">{k.label}</Text>
+                  <Text type="supporting" color="secondary">{k.hint}</Text>
+                </VStack>
+              </SelectableCard>
             ))}
-          </div>
-          <button className="btn block" onClick={() => { if (!spaceName) setSpaceName(kinds.find((k) => k.kind === kind)!.label); setStep(2); }}>Continue</button>
-          <button type="button" className="btn ghost block" onClick={() => actions.completeOnboarding(name.trim(), null)}>Skip — just me for now</button>
-        </div>
+          </SelectableCardGroup>
+          <Button variant="primary" size="lg" width="100%" label="Continue" onClick={() => { if (!spaceName) setSpaceName(kinds.find((k) => k.kind === kind)!.label); setStep(2); }} />
+          <Button variant="ghost" width="100%" label="Skip for now, just me" onClick={() => actions.completeOnboarding(name.trim(), null)} />
+        </VStack>
       )}
+
       {step === 2 && (
-        <form
-          className="stack"
-          onSubmit={(e) => {
-            e.preventDefault();
-            actions.completeOnboarding(name.trim(), { name: spaceName.trim() || "Home", kind, people });
-          }}
-        >
-          <h1>Who’s in it?</h1>
-          <p className="lead">Add people by name so you can plan around them. Sending real invite links arrives with accounts.</p>
-          <label className="field">
-            <span>Space name</span>
-            <input value={spaceName} onChange={(e) => setSpaceName(e.target.value)} maxLength={40} required />
-          </label>
-          {people.map((p, i) => (
-            <label key={i} className="field">
-              <span>Person {i + 1}</span>
-              <input
+        <form key="s2" className="onboard-step" noValidate onSubmit={(e) => { e.preventDefault(); actions.completeOnboarding(name.trim(), { name: spaceName.trim() || "Home", kind, people }); }}>
+          <VStack gap={4}>
+            <Heading level={1} type="display-3">Who’s in it?</Heading>
+            <Text color="secondary" textWrap="pretty">Add people by name so you can plan around them. They can join from their own phones later.</Text>
+            <TextInput label="Space name" value={spaceName} onChange={setSpaceName} />
+            {people.map((p, i) => (
+              <TextInput
+                key={i}
+                label={`Person ${i + 1}`}
+                isOptional={i > 0}
                 value={p}
                 placeholder={i === 0 ? (kind === "couple" ? "Partner’s name" : "Name") : "Name"}
-                onChange={(e) => setPeople((ps) => ps.map((x, j) => (j === i ? e.target.value : x)))}
-                maxLength={40}
+                onChange={(v) => setPeople((ps) => ps.map((x, j) => (j === i ? v : x)))}
+                hasAutoFocus={i === people.length - 1 && i > 0}
               />
-            </label>
-          ))}
-          {people.length < 7 && (
-            <button type="button" className="btn secondary" onClick={() => setPeople((p) => [...p, ""])}>+ Add another person</button>
-          )}
-          <button className="btn block">Create {spaceName.trim() || "space"}</button>
-          <button type="button" className="btn ghost" onClick={() => setStep(1)}>Back</button>
+            ))}
+            {people.length < 7 && <Button variant="ghost" label="Add another person" icon={<Icon icon={glyph("plus")} />} onClick={() => setPeople((p) => [...p, ""])} />}
+            <Button type="submit" variant="primary" size="lg" width="100%" label={`Create ${spaceName.trim() || "space"}`} />
+            <Button variant="ghost" width="100%" label="Back" onClick={() => setStep(1)} />
+          </VStack>
         </form>
       )}
-      <p className="caption center">Your data stays on this device. No account, no tracking.</p>
-    </div>
+      <Text type="supporting" color="secondary" justify="center">Your data stays on this device. No account, no tracking.</Text>
+    </VStack>
   );
 }

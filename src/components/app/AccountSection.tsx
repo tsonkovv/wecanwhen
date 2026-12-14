@@ -2,14 +2,32 @@
 /**
  * Early-access account: sign in with a one-time email code.
  * Renders nothing unless the cloud backend is configured at build time.
- * Signing in does not upload anything yet; on-device data stays on the device.
+ *
+ * Flow (goal-gradient): 1 email → 2 code → signed in. One primary action per
+ * step, loading state on the button itself, errors next to the field, and the
+ * code accepts a paste with spaces (Postel).
  */
-import { useState } from "react";
+import { useId, useState } from "react";
+import { AlertDialog } from "@astryxdesign/core/AlertDialog";
+import { Avatar } from "@astryxdesign/core/Avatar";
+import { Badge } from "@astryxdesign/core/Badge";
+import { Button } from "@astryxdesign/core/Button";
+import { Card } from "@astryxdesign/core/Card";
+import { FieldStatus } from "@astryxdesign/core/FieldStatus";
+import { HStack } from "@astryxdesign/core/HStack";
+import { StatusDot } from "@astryxdesign/core/StatusDot";
+import { Text } from "@astryxdesign/core/Text";
+import { TextInput } from "@astryxdesign/core/TextInput";
+import { VStack } from "@astryxdesign/core/VStack";
+import { CodeInput } from "@/components/ui/CodeInput";
+import "@/components/ui/refine.css";
+import { SectionHeader } from "@/components/ui/kit";
 import { cloudEnabled } from "@/lib/cloud/client";
 import { AuthError, sendCode, signOut, useAccount, verifyCode } from "@/lib/cloud/auth";
 import { useSyncStatus, syncNow } from "@/lib/cloud/sync";
 
-export function AccountSection() {
+/** `embedded`: shown inside another flow (Join) that has its own heading and progress. */
+export function AccountSection({ embedded = false }: { embedded?: boolean }) {
   const { ready, session } = useAccount();
   const sync = useSyncStatus();
   const [email, setEmail] = useState("");
@@ -17,10 +35,13 @@ export function AccountSection() {
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
+  const [confirmOut, setConfirmOut] = useState(false);
+  const errId = useId();
 
   if (!cloudEnabled) return null;
 
   const run = async (fn: () => Promise<void>) => {
+    if (busy) return;
     setBusy(true);
     setMsg("");
     try {
@@ -32,43 +53,118 @@ export function AccountSection() {
     }
   };
 
+  const requestCode = () => run(async () => { setSentTo(await sendCode(email)); setCode(""); });
+  const submitCode = (c = code) => sentTo && run(() => verifyCode(sentTo, c));
+  const doSignOut = () => run(async () => { await signOut(); setSentTo(null); setCode(""); });
+  const error = msg ? <div role="alert"><FieldStatus type="error" variant="detached" id={errId} message={msg} /></div> : null;
+
   return (
-    <section className="section" aria-labelledby="account-h">
-      <h2 id="account-h">Account <span className="caption">early access</span></h2>
-      {!ready ? (
-        <p className="caption" aria-busy="true">Checking…</p>
-      ) : session ? (
-        <>
-          <p>Signed in as <strong>{session.user.email}</strong></p>
-          <p className="caption" role="status">{syncLabel(sync)}</p>
-          {(sync.phase === "error" || sync.phase === "offline") && <button className="btn small secondary" onClick={() => void syncNow()}>Sync now</button>}
-          <p className="caption">Your spaces sync to your account (stored in the EU) and to everyone you invite into a shared space. Signing out removes them from this device; they stay in your account.</p>
-          <button className="btn secondary" disabled={busy} onClick={() => run(async () => {
-            if (sync.pending > 0 && !confirm(`${sync.pending} change(s) haven’t uploaded yet and stay on this device until you sign in again. Sign out anyway?`)) return;
-            await signOut(); setSentTo(null); setCode("");
-          })}>
-            Sign out on this device
-          </button>
-        </>
-      ) : !sentTo ? (
-        <form className="quick-add" onSubmit={(e) => { e.preventDefault(); run(async () => { setSentTo(await sendCode(email)); }); }}>
-          <input type="email" inputMode="email" autoComplete="email" required placeholder="you@example.com" aria-label="Email" value={email} onChange={(e) => setEmail(e.target.value)} />
-          <button className="btn small" disabled={busy}>Email me a code</button>
-        </form>
-      ) : (
-        <>
-          <p className="caption">We sent a sign-in code to <strong>{sentTo}</strong>. It expires in about an hour.</p>
-          <form className="quick-add" onSubmit={(e) => { e.preventDefault(); run(() => verifyCode(sentTo, code)); }}>
-            <input inputMode="numeric" autoComplete="one-time-code" required placeholder="123456" aria-label="Sign-in code" value={code} onChange={(e) => setCode(e.target.value)} maxLength={12} />
-            <button className="btn small" disabled={busy}>Sign in</button>
+    <VStack gap={3} as="section" aria-labelledby="account-h">
+      {embedded ? <h2 id="account-h" className="sr-only">Account</h2> : <SectionHeader id="account-h" title="Account" action={<Badge variant="neutral" label="Early access" />} />}
+      <Card>
+        {!ready ? (
+          <Text color="secondary" aria-busy="true">Checking…</Text>
+        ) : session ? (
+          <VStack gap={4}>
+            <HStack gap={3} vAlign="center">
+              <Avatar name={session.user.email ?? "You"} size="lg" tooltip={false} />
+              <VStack gap={0.5}>
+                <Text color="secondary" type="supporting">Signed in as</Text>
+                <Text weight="semibold">{session.user.email}</Text>
+              </VStack>
+            </HStack>
+            <HStack gap={2} vAlign="center">
+              <StatusDot variant={syncVariant(sync.phase)} label={sync.phase} isPulsing={sync.phase === "syncing"} />
+              <Text type="supporting" role="status" className="tnum">{syncLabel(sync)}</Text>
+            </HStack>
+            {(sync.phase === "error" || sync.phase === "offline") && (
+              <HStack><Button variant="secondary" size="sm" label="Sync now" onClick={() => void syncNow()} /></HStack>
+            )}
+            <Text color="secondary" type="supporting" textWrap="pretty">
+              Your spaces sync to your account (stored in the EU) and to everyone you invite into a shared space. Signing out removes them from this device; they stay in your account.
+            </Text>
+            <Button
+              variant="secondary"
+              width="100%"
+              label="Sign out on this device"
+              isLoading={busy}
+              onClick={() => (sync.pending > 0 ? setConfirmOut(true) : doSignOut())}
+            />
+          </VStack>
+        ) : !sentTo ? (
+          <form noValidate onSubmit={(e) => { e.preventDefault(); requestCode(); }}>
+            <VStack gap={3}>
+              <StepLabel step={1} text="Your email" showCount={!embedded} />
+              <TextInput
+                type="email"
+                label="Email"
+                isLabelHidden
+                value={email}
+                onChange={(v) => { setEmail(v); if (msg) setMsg(""); }}
+                placeholder="you@example.com"
+                autoComplete="email"
+                inputMode="email"
+                autoCapitalize="off"
+                hasAutoCorrect={false}
+                hasSpellCheck={false}
+                enterKeyHint="send"
+                width="100%"
+                size="lg"
+                status={msg ? { type: "error", message: msg } : undefined}
+              />
+              <Button type="submit" variant="primary" size="lg" width="100%" label="Email me a code" isLoading={busy} />
+              <Text color="secondary" type="supporting">No password. New here? The same code creates your account.</Text>
+            </VStack>
           </form>
-          <button className="btn secondary small" disabled={busy} onClick={() => { setSentTo(null); setCode(""); setMsg(""); }}>Use a different email</button>
-        </>
-      )}
-      {!session && ready && <p className="caption">No password. New here? The same code creates your account.</p>}
-      {msg && <p role="alert" className="caption">{msg}</p>}
-    </section>
+        ) : (
+          <form noValidate onSubmit={(e) => { e.preventDefault(); submitCode(); }}>
+            <VStack gap={3}>
+              <StepLabel step={2} text="Enter the code" showCount={!embedded} />
+              <Text type="supporting" textWrap="pretty">
+                We sent a sign-in code to <strong>{sentTo}</strong>. It expires in about an hour.{" "}
+                <button type="button" className="inline-link" disabled={busy} onClick={() => { setSentTo(null); setCode(""); setMsg(""); }}>Change email</button>
+              </Text>
+              <CodeInput
+                label="Sign-in code"
+                value={code}
+                onChange={(c) => { setCode(c); if (msg) setMsg(""); }}
+                isInvalid={!!msg}
+                isDisabled={busy}
+                describedBy={msg ? errId : undefined}
+                autoFocus
+              />
+              {error}
+              <Button type="submit" variant="primary" size="lg" width="100%" label="Sign in" isLoading={busy} isDisabled={code.length < 6} />
+              <Button variant="ghost" size="sm" label="Send a new code" isDisabled={busy} onClick={requestCode} />
+            </VStack>
+          </form>
+        )}
+      </Card>
+      <AlertDialog
+        isOpen={confirmOut}
+        onOpenChange={setConfirmOut}
+        title="Sign out with changes waiting?"
+        description={`${sync.pending} change${sync.pending === 1 ? "" : "s"} haven’t uploaded yet. They stay on this device until you sign in again.`}
+        actionLabel="Sign out anyway"
+        actionVariant="destructive"
+        onAction={() => { setConfirmOut(false); void doSignOut(); }}
+      />
+    </VStack>
   );
+}
+
+function StepLabel({ step, text, showCount }: { step: number; text: string; showCount: boolean }) {
+  return (
+    <HStack gap={2} vAlign="center">
+      <span className="step-dot tnum" aria-hidden="true">{step}</span>
+      <Text type="label">{text}</Text>
+      {showCount && <Text type="supporting" color="secondary" className="tnum">Step {step} of 2</Text>}
+    </HStack>
+  );
+}
+
+function syncVariant(phase: ReturnType<typeof useSyncStatus>["phase"]) {
+  return phase === "synced" ? "success" : phase === "error" ? "error" : phase === "offline" ? "warning" : "accent";
 }
 
 function syncLabel(s: ReturnType<typeof useSyncStatus>): string {

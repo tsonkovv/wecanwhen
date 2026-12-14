@@ -1,11 +1,15 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import { BRAND } from "@/lib/brand";
+import { Icon, type IconName } from "@/components/Icon";
 import { OpenAppLink } from "@/components/landing/OpenAppLink";
+import { PersonaArt } from "@/components/landing/PersonaArt";
 import { OverlapDemo } from "@/components/landing/OverlapDemo";
 import { PhoneMock } from "@/components/landing/PhoneMock";
 import { PricingPlans } from "@/components/landing/PricingPlans";
 import { StandaloneRedirect } from "@/components/landing/StandaloneRedirect";
+import { MobileMenu } from "@/components/landing/MobileMenu";
+import { StickyCta } from "@/components/landing/StickyCta";
 import "./landing.css";
 
 export const metadata: Metadata = {
@@ -19,41 +23,39 @@ export const metadata: Metadata = {
 };
 
 /*
- * Photos: drop your own images into public/images/ with these names and they
- * appear automatically; until then a brand gradient is shown.
- *   hero.jpg, couples.jpg, households.jpg, friends.jpg, travel.jpg
- * Use photos you have rights to; avoid identifiable private people.
+ * Hero photo: drop public/images/hero.jpg (licensed, landscape, at least 1600 px wide)
+ * and it appears behind the phone; until then a soft brand glow is shown.
  */
 
-const heroFeatures = [
-  { icon: "📅", tone: "soft-lilac", label: "Share schedules" },
-  { icon: "✓", tone: "soft-lime", label: "Plan together" },
-  { icon: "👥", tone: "soft-coral", label: "Coordinate with anyone" },
-  { icon: "💶", tone: "soft-sky", label: "Track expenses" },
-  { icon: "✈️", tone: "soft-sky", label: "Organize trips", soon: true },
-  { icon: "🍝", tone: "soft-lime", label: "Plan meals", soon: true },
+const heroFeatures: { icon: IconName; tone: string; label: string; soon?: boolean }[] = [
+  { icon: "calendar", tone: "soft-lilac", label: "Share schedules" },
+  { icon: "checkCircle", tone: "soft-lime", label: "Plan together" },
+  { icon: "users", tone: "soft-coral", label: "Coordinate with anyone" },
+  { icon: "wallet", tone: "soft-sky", label: "Track expenses" },
+  { icon: "plane", tone: "soft-sky", label: "Organize trips", soon: true },
+  { icon: "utensils", tone: "soft-lime", label: "Plan meals", soon: true },
 ];
 
-const why = [
-  { icon: "⚡", title: "Transparency", body: "See everyone’s time, plans and responsibilities, without anyone sharing more than free or busy.", tone: "lp-why-lilac" },
-  { icon: "♥", title: "Connection", body: "Turn “we should catch up sometime” into real moments together.", tone: "lp-why-coral" },
-  { icon: "✦", title: "Flexibility", body: "Works for couples, households, friends, families and any group you make.", tone: "lp-why-lime" },
+const why: { icon: IconName; title: string; body: string; tone: string }[] = [
+  { icon: "bolt", title: "Transparency", body: "See everyone’s time, plans and responsibilities, without anyone sharing more than free or busy.", tone: "lp-why-lilac" },
+  { icon: "heart", title: "Connection", body: "Turn “we should catch up sometime” into real moments together.", tone: "lp-why-coral" },
+  { icon: "sparkles", title: "Flexibility", body: "Works for couples, households, friends, families and any group you make.", tone: "lp-why-lime" },
 ];
 
-const features = [
-  { emoji: "✓", tone: "bg-shared", title: "Find time", body: "Everyone shares only “free” or “busy”. We show the hours you overlap, including night shifts and rotas." },
-  { emoji: "🗳", tone: "bg-social", title: "Polls that end", body: "Pick a few good times and let people vote. Confirm the winner and it lands in the calendar." },
-  { emoji: "🛒", tone: "bg-peri", title: "Home, sorted", body: "A shared shopping list, chores with owners and due dates, and notes for everything else." },
-  { emoji: "💶", tone: "bg-travel", title: "Split costs fairly", body: "Log who paid. Splits add up to the cent, and we suggest the fewest payments to settle up." },
-  { emoji: "📅", tone: "bg-peri", title: "One calendar", body: "See every space in one view, each labelled, or focus on just one." },
-  { emoji: "🔒", tone: "bg-shared", title: "Private by design", body: "No feed, no ads, no contact scraping. Each space is its own private room." },
+const features: { icon: IconName; tone: string; title: string; body: string }[] = [
+  { icon: "calendarCheck", tone: "soft-lime", title: "Find time", body: "Everyone shares only “free” or “busy”. We show the hours you overlap, including night shifts and rotas." },
+  { icon: "poll", tone: "soft-coral", title: "Polls that end", body: "Pick a few good times and let people vote. Confirm the winner and it lands in the calendar." },
+  { icon: "cart", tone: "soft-lilac", title: "Home, sorted", body: "A shared shopping list, chores with owners and due dates, and notes for everything else." },
+  { icon: "coins", tone: "soft-sky", title: "Split costs fairly", body: "Log who paid. Splits add up to the cent, and we suggest the fewest payments to settle up." },
+  { icon: "layers", tone: "soft-lilac", title: "One calendar", body: "See every space in one view, each labelled, or focus on just one." },
+  { icon: "shield", tone: "soft-lime", title: "Private by design", body: "No feed, no ads, no contact scraping. Each space is its own private room." },
 ];
 
-const people = [
-  { img: "couples", icon: "♡", title: "Couples", body: "Sync your lives and make time for each other, even on opposite shifts." },
-  { img: "households", icon: "⌂", title: "Households", body: "Share tasks, groceries and home plans without the nagging." },
-  { img: "friends", icon: "👥", title: "Friends", body: "Plan hangouts and events, vote on dates and split costs easily." },
-  { img: "travel", icon: "✈", title: "Travel groups", body: "Find the dates that work and share the costs. Itineraries are coming soon." },
+const people: { kind: "couples" | "households" | "friends" | "travel"; icon: IconName; title: string; body: string }[] = [
+  { kind: "couples", icon: "heart", title: "Couples", body: "Sync your lives and make time for each other, even on opposite shifts." },
+  { kind: "households", icon: "home", title: "Households", body: "Share tasks, groceries and home plans without the nagging." },
+  { kind: "friends", icon: "users", title: "Friends", body: "Plan hangouts and events, vote on dates and split costs easily." },
+  { kind: "travel", icon: "plane", title: "Travel groups", body: "Find the dates that work and share the costs. Itineraries are coming soon." },
 ];
 
 const roadmap = [
@@ -87,6 +89,7 @@ export default function Landing() {
           <a href="#faq">FAQ</a>
         </nav>
         <Link href="/app" className="lp-btn lp-btn-sm">Open app</Link>
+        <MobileMenu />
       </header>
 
       <main>
@@ -106,7 +109,7 @@ export default function Landing() {
             <ul className="lp-feat-list">
               {heroFeatures.map((f) => (
                 <li key={f.label}>
-                  <span className={`lp-feat-icon ${f.tone}`} aria-hidden>{f.icon}</span>
+                  <span className={`lp-feat-icon ${f.tone}`}><Icon name={f.icon} size={18} /></span>
                   {f.label}
                   {f.soon && <span className="lp-soon-sm">Soon</span>}
                 </li>
@@ -114,10 +117,10 @@ export default function Landing() {
             </ul>
           </div>
           <div className="lp-hero-art">
-            <div className="lp-photo lp-photo-hero" style={{ backgroundImage: "url(/images/hero.jpg), var(--brand-gradient)" }} />
+            <div className="lp-photo lp-photo-hero" style={{ backgroundImage: "url(/images/hero.jpg), var(--hero-glow)" }} />
             <PhoneMock />
-            <div className="lp-float lp-float-1"><b>Sat 19:00</b> confirmed 🎉</div>
-            <div className="lp-float lp-float-2">Alex: night shift → free from 14:00</div>
+            <div className="lp-float lp-float-1"><span className="lp-float-icon soft-lime"><Icon name="check" size={14} /></span><span><b>Sat 19:00</b> confirmed</span></div>
+            <div className="lp-float lp-float-2"><span className="lp-float-icon soft-lilac"><Icon name="clock" size={14} /></span><span>Alex is free from 14:00</span></div>
           </div>
         </section>
 
@@ -133,10 +136,10 @@ export default function Landing() {
           <div className="lp-strip-track">
             {[0, 1].map((k) => (
               <div key={k} className="lp-strip-set" aria-hidden={k === 1}>
-                <span>“We can when?” Saturday. Finally.</span><i>✦</i>
-                <span>The group chat said “sometime.” We found a date.</span><i>✦</i>
-                <span>Same day off. Actual plans.</span><i>✦</i>
-                <span>Home, friends, weekends. One place.</span><i>✦</i>
+                <span>“We can when?” Saturday. Finally.</span><i aria-hidden><Icon name="sparkles" size={18} /></i>
+                <span>The group chat said “sometime.” We found a date.</span><i aria-hidden><Icon name="sparkles" size={18} /></i>
+                <span>Same day off. Actual plans.</span><i aria-hidden><Icon name="sparkles" size={18} /></i>
+                <span>Home, friends, weekends. One place.</span><i aria-hidden><Icon name="sparkles" size={18} /></i>
               </div>
             ))}
           </div>
@@ -148,7 +151,7 @@ export default function Landing() {
             <div className="lp-why-grid">
               {why.map((w) => (
                 <article key={w.title}>
-                  <span className={`lp-why-icon ${w.tone}`} aria-hidden>{w.icon}</span>
+                  <span className={`lp-why-icon ${w.tone}`}><Icon name={w.icon} size={24} /></span>
                   <div>
                     <h3>{w.title}</h3>
                     <p>{w.body}</p>
@@ -163,7 +166,7 @@ export default function Landing() {
           <div className="lp-section-head">
             <p className="lp-kicker">Try it right here</p>
             <h2>Tap the days. Watch the overlap appear.</h2>
-            <p>Each square cycles through free, busy and “?”. WeCanWhen only marks a day ✓ when you’re both really free.</p>
+            <p>Each square cycles through free, busy and “?”. WeCanWhen only marks a day as shared when you’re both really free.</p>
           </div>
           <OverlapDemo />
         </section>
@@ -200,9 +203,9 @@ export default function Landing() {
           <div className="lp-people">
             {people.map((p) => (
               <article key={p.title} className="lp-person">
-                <div className="lp-photo" style={{ backgroundImage: `url(/images/${p.img}.jpg), var(--brand-gradient)` }} role="presentation" />
+                <PersonaArt kind={p.kind} />
                 <div>
-                  <h3><span aria-hidden>{p.icon}</span> {p.title}</h3>
+                  <h3><span className="lp-person-icon"><Icon name={p.icon} size={18} /></span>{p.title}</h3>
                   <p>{p.body}</p>
                 </div>
               </article>
@@ -218,7 +221,7 @@ export default function Landing() {
           <div className="lp-features">
             {features.map((f) => (
               <article key={f.title} className="lp-feature">
-                <span className={`lp-feature-icon ${f.tone}`} aria-hidden>{f.emoji}</span>
+                <span className={`lp-feature-icon ${f.tone}`}><Icon name={f.icon} size={24} /></span>
                 <h3>{f.title}</h3>
                 <p>{f.body}</p>
               </article>
@@ -256,7 +259,7 @@ export default function Landing() {
           <ol className="lp-roadmap">
             {roadmap.map((r) => (
               <li key={r.title} className={r.done ? "is-done" : undefined}>
-                <span className="lp-road-dot" aria-hidden>{r.done ? "✓" : ""}</span>
+                <span className="lp-road-dot" aria-hidden>{r.done && <Icon name="check" size={14} strokeWidth={2.5} />}</span>
                 <div>
                   <h3>{r.title}</h3>
                   <p>{r.body}</p>
@@ -274,11 +277,11 @@ export default function Landing() {
           </div>
           <div className="lp-install-grid">
             <div className="lp-install-card">
-              <h3>iPhone</h3>
+              <h3><Icon name="phone" size={18} /> iPhone</h3>
               <ol><li>Open in Safari</li><li>Tap <b>Share</b></li><li><b>Add to Home Screen</b></li></ol>
             </div>
             <div className="lp-install-card">
-              <h3>Android</h3>
+              <h3><Icon name="phone" size={18} /> Android</h3>
               <ol><li>Open in Chrome</li><li>Tap <b>⋮</b> menu</li><li><b>Install app</b></li></ol>
             </div>
           </div>
@@ -287,7 +290,7 @@ export default function Landing() {
         <section id="faq" className="lp-section lp-faq">
           <div className="lp-section-head"><h2>Questions</h2></div>
           {faqs.map((f) => (
-            <details key={f.q}>
+            <details key={f.q} name="faq">
               <summary>{f.q}</summary>
               <p>{f.a}</p>
             </details>
@@ -301,6 +304,7 @@ export default function Landing() {
         </section>
       </main>
 
+      <StickyCta />
       <footer className="lp-foot">
         <span className="lp-foot-brand"><img src="/brand/mark.svg" alt="" width={28} height={23} /> {BRAND.wordmark}</span>
         <span>{BRAND.tagline}</span>

@@ -1,0 +1,35 @@
+#!/usr/bin/env node
+/**
+ * Runs the end-to-end suite against the static build in out/, served with the
+ * same clean-URL rules as Hostinger (scripts/serve-static.mjs):
+ *   1. e2e/flow.cjs    core user journey, offline launch, installed launch
+ *   2. e2e/motion.cjs  transitions, tap targets, celebration, reduced motion
+ *   3. e2e/update.cjs  PWA update + rollback keep on-device data
+ * Set BASE_URL to run flow.cjs against an already running server instead.
+ * Set SCREENSHOT_DIR to keep screenshots out of docs/ (CI does).
+ */
+import { spawn } from "node:child_process";
+import { existsSync } from "node:fs";
+import { startServer } from "./serve-static.mjs";
+
+if (!existsSync("out/index.html")) {
+  console.error("✗ out/ not found: run `npm run build:release` first");
+  process.exit(1);
+}
+let server;
+let base = process.env.BASE_URL;
+if (!base) ({ server, url: base } = await startServer("out"));
+
+// Async spawn: the server above runs in this process and must keep serving.
+const run = (file, args = []) =>
+  new Promise((ok) => spawn(process.execPath, [file, ...args], { stdio: "inherit", env: { ...process.env, BASE_URL: base } }).on("exit", (code) => ok(code ?? 1)));
+let failed = 0;
+console.log(`\n▶ core flow against ${base}`);
+failed += (await run("e2e/flow.cjs")) ? 1 : 0;
+console.log("\n▶ motion and UX");
+failed += (await run("e2e/motion.cjs")) ? 1 : 0;
+console.log("\n▶ PWA update and rollback");
+failed += (await run("e2e/update.cjs", ["out"])) ? 1 : 0;
+server?.close();
+console.log(failed ? `\n✗ ${failed} e2e suite(s) failed` : "\n✓ e2e suites passed");
+process.exit(failed ? 1 : 0);

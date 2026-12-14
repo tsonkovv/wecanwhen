@@ -1,0 +1,21 @@
+"use client";
+import type { ReactNode } from "react";
+import Link from "next/link";
+import { Theme } from "@astryxdesign/core/theme";
+import { LinkProvider } from "@astryxdesign/core/Link";
+import { SizeProvider } from "@astryxdesign/core/SizeContext";
+import { themes, defaultThemeSlug } from "@/astryx-themes";
+import { useThemePreference } from "@/components/ThemeControl";
+
+/** Astryx design system for the planner: WeCanWhen theme, the user's light/dark choice, Next.js links. */
+export function AstryxRoot({ children }: { children: ReactNode }) {
+  const mode = useThemePreference();
+  return (
+    <Theme theme={themes[defaultThemeSlug]} mode={mode}>
+      {/* Touch-first: large controls everywhere, so every target is comfortably thumb-sized. */}
+      <SizeProvider value="lg">
+        <LinkProvider component={Link}>{children}</LinkProvider>
+      </SizeProvider>
+    </Theme>
+  );
+}

@@ -26,8 +26,11 @@ Source board: `design-board-v2.webp`. Decision WCW-D21. It supersedes the overla
 Status is never shown by colour alone; always add a label or icon.
 
 ## Type
-- Headings: Satoshi per the board. Until the Satoshi font files are added, the site uses **Plus Jakarta Sans** (OFL), which is close in shape.
+- Headings: Satoshi per the board. Until the Satoshi font files are added, the site uses **Figtree** (OFL). It has the same geometric feel and cleaner punctuation than Plus Jakarta Sans, which put a visible gap before the periods in "Find time. Make plans.".
 - UI text: Inter.
+
+## Icons
+One line-icon set, `src/components/Icon.tsx`: a 24 px grid, 1.75 px stroke, round caps, `currentColor`. **No emoji in the interface**: they render differently on every device. Icons sit in 40–52 px tinted squares (lilac/lime/coral/sky soft) with plum strokes.
 
 ## Voice
 Tagline: "Find time. Make plans. Do life together." Campaign line: "Finally out of the group chat."

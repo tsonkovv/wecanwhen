@@ -1,13 +1,27 @@
 "use client";
-import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Modal } from "@/components/app/Modal";
-import { accentFor } from "@/components/app/SpaceSwitcher";
+import { AvatarGroup } from "@astryxdesign/core/AvatarGroup";
+import { Avatar } from "@astryxdesign/core/Avatar";
+import { BottomSheet } from "@astryxdesign/core/BottomSheet";
+import { Button } from "@astryxdesign/core/Button";
+import { Card } from "@astryxdesign/core/Card";
+import { Heading } from "@astryxdesign/core/Heading";
+import { Icon } from "@astryxdesign/core/Icon";
+import { List, ListItem } from "@astryxdesign/core/List";
+import { SelectableCard } from "@astryxdesign/core/SelectableCard";
+import { SelectableCardGroup } from "@astryxdesign/core/SelectableCardGroup";
+import { Text } from "@astryxdesign/core/Text";
+import { TextInput } from "@astryxdesign/core/TextInput";
+import { VStack } from "@astryxdesign/core/VStack";
+import { SpaceBadge } from "@/components/app/SpaceBadge";
+import { glyph } from "@/components/ui/glyph";
+import { PageHeader } from "@/components/ui/kit";
 import { canCreateSharedSpace, memberCap, PLAN_LIMITS, type SpaceKind } from "@/lib/domain/entitlements";
-import { ActionError, actions, ownedSharedCount, useAppState } from "@/lib/store";
+import { ActionError, actions, ownedSharedCount, useAppState, ME } from "@/lib/store";
 
 const kindLabel: Record<SpaceKind, string> = { personal: "Personal", couple: "Couple", household: "Home", family: "Family", friends: "Friends", travel: "Trip", custom: "Custom" };
+const kindHint: Partial<Record<SpaceKind, string>> = { couple: "You and your partner", household: "Flatmates, family home", family: "Parents, kids, grandparents", friends: "Your crew", travel: "One trip, everyone going", custom: "Anything else" };
 
 export default function SpacesPage() {
   const s = useAppState()!;
@@ -20,62 +34,72 @@ export default function SpacesPage() {
   const owned = ownedSharedCount(s);
   const gate = canCreateSharedSpace(owned);
 
+  const create = () => {
+    try {
+      const id = actions.createSpace(name.trim() || kindLabel[kind], kind, people.split(/\n|,/));
+      setOpen(false);
+      setName("");
+      setPeople("");
+      setErr("");
+      router.push(`/app/space?id=${id}`);
+    } catch (x) {
+      setErr(x instanceof ActionError ? x.message : "Couldn’t create the space.");
+    }
+  };
+
   return (
-    <>
-      <header className="page-head">
-        <div className="row">
-          <h1>Spaces</h1>
-          <button className="btn small" onClick={() => setOpen(true)} disabled={!gate.allowed}>+ New</button>
-        </div>
-        <p className="caption">Each space is private. Nothing moves between spaces.</p>
-      </header>
-      <ul className="list">
-        {s.spaces.map((sp) => {
-          const openItems = s.tasks.filter((t) => t.spaceId === sp.id && !t.done).length + s.shopping.filter((t) => t.spaceId === sp.id && !t.done).length;
-          return (
-            <li key={sp.id}>
-              <Link href={`/app/space?id=${sp.id}`} className="card item">
-                <span className={`dot ${accentFor(sp.kind)}`} aria-hidden>{sp.name[0]?.toUpperCase()}</span>
-                <div className="body">
-                  <p>{sp.name}</p>
-                  <p className="caption">
-                    {kindLabel[sp.kind]} · {sp.kind === "personal" ? "only you" : `${sp.members.length} people`}
-                    {openItems ? ` · ${openItems} open` : ""}
-                  </p>
-                </div>
-                <span className="avatars" aria-hidden>
-                  {sp.members.slice(0, 4).map((m) => <i key={m.id}>{m.name[0]?.toUpperCase()}</i>)}
-                </span>
-              </Link>
-            </li>
-          );
-        })}
-      </ul>
-      <p className="caption">
+    <VStack gap={5}>
+      <PageHeader
+        title="Spaces"
+        subtitle="Each space is private. Nothing moves between spaces."
+        end={<Button variant="primary" label="New" icon={<Icon icon={glyph("plus")} />} isDisabled={!gate.allowed} onClick={() => setOpen(true)} />}
+      />
+      <Card padding={0}>
+        <List hasDividers>
+          {s.spaces.map((sp) => {
+            const openItems = s.tasks.filter((t) => t.spaceId === sp.id && !t.done).length + s.shopping.filter((t) => t.spaceId === sp.id && !t.done).length;
+            return (
+              <ListItem
+                key={sp.id}
+                href={`/app/space?id=${sp.id}`}
+                startContent={<SpaceBadge space={sp} />}
+                label={<Text weight="semibold">{sp.name}</Text>}
+                description={`${kindLabel[sp.kind]} · ${sp.kind === "personal" ? "only you" : `${sp.members.length} people`}${openItems ? ` · ${openItems} open` : ""}`}
+                endContent={
+                  sp.kind !== "personal" ? (
+                    <AvatarGroup size="sm">{sp.members.slice(0, 4).map((m) => <Avatar key={m.id} name={m.id === ME ? s.profile.name : m.name} tooltip={false} />)}</AvatarGroup>
+                  ) : undefined
+                }
+              />
+            );
+          })}
+        </List>
+      </Card>
+      <Text type="supporting" color="secondary">
         You own {owned} of {PLAN_LIMITS.free.ownedSharedSpaces} shared spaces included in Free, with up to {memberCap(false)} people each.
         {!gate.allowed && " Delete one to create another."}
-      </p>
+      </Text>
 
-      <Modal open={open} onClose={() => setOpen(false)} title="New shared space">
-        <form className="stack" onSubmit={(e) => {
-          e.preventDefault();
-          try {
-            const id = actions.createSpace(name, kind, people.split(/\n|,/));
-            setOpen(false); setName(""); setPeople(""); setErr("");
-            router.push(`/app/space?id=${id}`);
-          } catch (x) { setErr(x instanceof ActionError ? x.message : "Couldn’t create the space."); }
-        }}>
-          <div className="chips">
-            {(["couple", "household", "family", "friends", "travel", "custom"] as SpaceKind[]).map((k) => (
-              <button key={k} type="button" className="chip" aria-pressed={kind === k} onClick={() => setKind(k)}>{kindLabel[k]}</button>
-            ))}
-          </div>
-          <label className="field"><span>Name</span><input autoFocus value={name} onChange={(e) => setName(e.target.value)} required maxLength={40} placeholder="Thursday crew" /></label>
-          <label className="field"><span>People (comma-separated, optional)</span><input value={people} onChange={(e) => setPeople(e.target.value)} placeholder="Sam, Noor, Eli" /></label>
-          {err && <p className="error" role="alert">{err}</p>}
-          <button className="btn block">Create space</button>
+      <BottomSheet isOpen={open} onOpenChange={setOpen} label="New shared space" purpose="form" height="hug" padding={4}>
+        <form noValidate onSubmit={(e) => { e.preventDefault(); create(); }}>
+          <VStack gap={4}>
+            <Heading level={2}>New shared space</Heading>
+            <SelectableCardGroup label="Who is it for?" value={kind} onChange={(v: string) => setKind(v as SpaceKind)}>
+              {(["couple", "household", "family", "friends", "travel", "custom"] as SpaceKind[]).map((k) => (
+                <SelectableCard key={k} value={k} label={kindLabel[k]} padding={3}>
+                  <VStack gap={0.5}>
+                    <Text weight="semibold">{kindLabel[k]}</Text>
+                    <Text type="supporting" color="secondary">{kindHint[k]}</Text>
+                  </VStack>
+                </SelectableCard>
+              ))}
+            </SelectableCardGroup>
+            <TextInput label="Name" value={name} onChange={(v) => { setName(v); setErr(""); }} placeholder={kind === "friends" ? "Thursday crew" : kindLabel[kind]} status={err ? { type: "error", message: err } : undefined} />
+            <TextInput label="People" isOptional description="Separate names with commas. You can add more later." value={people} onChange={setPeople} placeholder="Sam, Noor, Eli" />
+            <Button type="submit" variant="primary" size="lg" width="100%" label="Create space" />
+          </VStack>
         </form>
-      </Modal>
-    </>
+      </BottomSheet>
+    </VStack>
   );
 }
