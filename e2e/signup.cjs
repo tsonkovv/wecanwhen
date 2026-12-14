@@ -1,0 +1,144 @@
+// Sign-up first (WCW-043): the landing leads to "Create your free account",
+// first run asks name + email, the 6-digit code confirms the email, then the
+// first shared space; a friend's link opens as a guest; on-device use is still
+// one tap away. Run against a build made with
+// NEXT_PUBLIC_SUPABASE_URL=https://e2e-test.supabase.co and any publishable key
+// (like e2e/account.cjs). Supabase is intercepted with fictional data.
+const { chromium, devices } = require('playwright');
+const { quiet } = require('./quiet-guide.cjs');
+const B = process.env.BASE_URL || 'http://localhost:3100';
+const SB = 'https://e2e-test.supabase.co';
+const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓', m); };
+const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
+
+const U = '00000000-0000-4000-8000-000000000001'; // Pat, new account
+const PERSONAL = '00000000-0000-4000-8000-0000000000c1';
+const COUPLE = '00000000-0000-4000-8000-0000000000c2';
+
+(async () => {
+  const b = await chromium.launch();
+  const ctx = await quiet(b, { ...devices['iPhone 13'] });
+  const exp = Math.floor(Date.now() / 1000) + 3600;
+  const user = { id: U, aud: 'authenticated', role: 'authenticated', email: 'pat@example.com', app_metadata: {}, user_metadata: { display_name: 'Pat' }, created_at: '2026-12-14T10:00:00Z' };
+  const jwt = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: U, role: 'authenticated', exp, email: user.email })}.sig`;
+
+  let otpBody = null;
+  let created = null;
+  const calls = [];
+  const rows = () => ({
+    profiles: { id: U, display_name: 'Pat', currency: 'EUR' },
+    spaces: [
+      { id: PERSONAL, name: 'Personal', kind: 'personal', owner_id: U, created_at: '2026-12-14T10:00:00Z' },
+      ...(created ? [{ id: COUPLE, name: created.p_name, kind: created.p_kind, owner_id: U, created_at: '2026-12-14T10:01:00Z' }] : []),
+    ],
+    space_members: [
+      { id: '00000000-0000-4000-8000-0000000000d1', space_id: PERSONAL, user_id: U, display_name: 'Pat', role: 'owner' },
+      ...(created ? [{ id: '00000000-0000-4000-8000-0000000000d2', space_id: COUPLE, user_id: U, display_name: 'Pat', role: 'owner' }] : []),
+    ],
+  });
+  const cors = { 'access-control-allow-origin': '*' };
+  const json = (route, body, status = 200) => route.fulfill({ status, contentType: 'application/json', headers: cors, body: JSON.stringify(body) });
+
+  await ctx.route(`${SB}/**`, async (route) => {
+    const r = route.request();
+    if (r.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: { ...cors, 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' } });
+    const path = new URL(r.url()).pathname;
+    calls.push(`${r.method()} ${path}`);
+    if (path === '/auth/v1/otp') { otpBody = JSON.parse(r.postData()); return json(route, {}); }
+    if (path === '/auth/v1/verify') {
+      const body = JSON.parse(r.postData());
+      if (body.token !== '123456') return json(route, { code: 403, error_code: 'otp_expired', msg: 'Token has expired or is invalid' }, 403);
+      return json(route, { access_token: jwt, token_type: 'bearer', expires_in: 3600, expires_at: exp, refresh_token: 'r1', user });
+    }
+    if (path === '/auth/v1/user') return json(route, user);
+    if (path.startsWith('/auth/v1/')) return json(route, {}, 404);
+    if (path === '/rest/v1/rpc/create_space') { created = JSON.parse(r.postData()); return json(route, COUPLE); }
+    if (path.startsWith('/rest/v1/rpc/')) return json(route, null);
+    if (path.startsWith('/rest/v1/')) {
+      const table = path.split('/').pop();
+      if (r.method() !== 'GET') return json(route, []);
+      const data = rows()[table];
+      const one = (r.headers()['accept'] || '').includes('vnd.pgrst.object');
+      if (table === 'profiles') return json(route, one ? data : [data]);
+      if (one && table === 'space_members') {
+        const sid = new URL(r.url()).searchParams.get('space_id')?.replace(/^eq\./, '');
+        return json(route, data.find((m) => m.space_id === sid && m.user_id === U) ?? null);
+      }
+      return json(route, data ?? []);
+    }
+    return json(route, {}, 404);
+  });
+
+  const p = await ctx.newPage();
+  const errors = [];
+  p.on('pageerror', (e) => errors.push(e.message));
+
+  // Landing: the primary action is the account, not a demo.
+  await p.goto(B + '/', { waitUntil: 'networkidle' });
+  const cta = p.locator('.lp-cta-row a').first();
+  ok((await cta.textContent()).includes('Create your free account') && (await cta.getAttribute('href')) === '/app', 'hero leads with "Create your free account"');
+  ok(await p.getByText('Try the demo').count() === 0, 'no "Try the demo" on the landing');
+  ok((await p.locator('.lp-cta-row').getByRole('link', { name: 'I already have an account' }).getAttribute('href')) === '/app?mode=signin', 'sign-in is the second choice');
+
+  // First run: sign-up is the focus.
+  await cta.click();
+  await p.waitForURL('**/app');
+  await p.getByRole('heading', { name: 'Create your free account' }).waitFor();
+  ok(await p.getByRole('textbox', { name: /Your first name/ }).isVisible() && await p.getByRole('textbox', { name: 'Email', exact: true }).isVisible(), 'name and email on the first screen');
+  ok(await p.getByText(/demo data/i).count() === 0, 'no demo button on first run');
+
+  await p.getByRole('textbox', { name: 'Email', exact: true }).fill('pat@example.com');
+  await p.click('button:has-text("Create my account")');
+  ok(await p.getByText('Add your first name so your people know it’s you.').first().isVisible() && !otpBody, 'a missing name is asked for before any email is sent');
+
+  await p.getByRole('textbox', { name: /Your first name/ }).fill('Pat');
+  await p.click('button:has-text("Create my account")');
+  await p.getByRole('heading', { name: 'Confirm your email' }).waitFor();
+  ok(otpBody?.email === 'pat@example.com' && otpBody?.data?.display_name === 'Pat', 'code requested with the name for the new account');
+  ok(await p.getByText('Step 2 of 3').isVisible(), 'progress shows step 2 of 3');
+
+  await p.fill('input[aria-label="Sign-in code"]', '123 456');
+  await p.getByRole('heading', { name: 'Who do you make time for, Pat?' }).waitFor({ timeout: 20000 });
+  ok(await p.getByText('Step 3 of 3').isVisible(), 'after the code: first shared space, step 3 of 3');
+
+  await p.getByRole('radio', { name: 'Couple' }).check({ force: true });
+  await p.getByLabel('Your partner').fill('Robin');
+  await p.getByRole('button', { name: /^Create/ }).click();
+  await p.getByRole('navigation', { name: 'Main' }).waitFor({ timeout: 20000 });
+  for (let i = 0; i < 40 && !created; i++) await p.waitForTimeout(250);
+  ok(created?.p_kind === 'couple', 'the couple space is created in the account');
+  const st = await p.evaluate(() => JSON.parse(localStorage.getItem('wcw-data-v1')));
+  ok(st.profile.onboarded && st.profile.name === 'Pat' && st.spaces.some((s) => s.kind === 'couple'), 'signed up, named, in the planner with the new space');
+  await p.reload({ waitUntil: 'networkidle' });
+  ok(await p.getByRole('navigation', { name: 'Main' }).isVisible(), 'the space step is not shown again');
+
+  // A friend's link, as a guest, on a fresh phone.
+  const g = await (await quiet(b, { ...devices['iPhone 13'] })).newPage();
+  g.on('pageerror', (e) => errors.push(e.message));
+  await g.goto(B + '/app', { waitUntil: 'networkidle' });
+  await g.click('button:has-text("Open a friend’s link")');
+  await g.getByRole('textbox', { name: 'Paste the link they sent you' }).fill('https://evil.example/t#abc');
+  await g.click('button:has-text("Open link")');
+  ok(await g.getByText('That isn’t a WeCanWhen link.').isVisible() && g.url().endsWith('/app'), 'other sites are refused');
+  await g.getByRole('textbox', { name: 'Paste the link they sent you' }).fill('Are you free? https://wecanwhen.app/t#e2e-code');
+  await g.click('button:has-text("Open link")');
+  await g.waitForURL((u) => u.pathname === '/t' && u.hash === '#e2e-code');
+  ok(true, 'a Free Together link opens on this site as a guest');
+
+  // On-device use is still there, one quiet tap away.
+  const l = await (await quiet(b, { ...devices['iPhone 13'] })).newPage();
+  await l.goto(B + '/app', { waitUntil: 'networkidle' });
+  await l.click('button:has-text("Use it on this device without an account")');
+  await l.getByLabel('What should we call you?').fill('Sam');
+  await l.getByRole('button', { name: 'Continue' }).click();
+  await l.click('button:has-text("Skip for now, just me")');
+  await l.waitForSelector('h1:has-text("Sam")');
+  ok(true, 'on-device setup still works without an account');
+
+  // Sign in link opens the sign-in form.
+  await g.goto(B + '/app?mode=signin', { waitUntil: 'networkidle' });
+  ok(await g.getByRole('heading', { name: 'Welcome back' }).isVisible(), '"I already have an account" opens sign-in');
+
+  ok(errors.length === 0, 'no page errors: ' + JSON.stringify(errors));
+  await b.close();
+})().catch((e) => { console.error(e); process.exit(1); });

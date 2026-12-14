@@ -1,0 +1,30 @@
+import { describe, expect, it } from "vitest";
+import { friendLinkTarget } from "./friendLink";
+
+const O = "https://wecanwhen.app";
+
+describe("friendLinkTarget", () => {
+  it("opens Free Together links as a guest", () => {
+    expect(friendLinkTarget("https://wecanwhen.app/t#abc123", O)).toBe("/t#abc123");
+    expect(friendLinkTarget("  wecanwhen.app/t/#abc123  ", O)).toBe("/t#abc123");
+  });
+  it("opens invite links on the join page", () => {
+    expect(friendLinkTarget("https://www.wecanwhen.app/app/join#t=tok%2Fx", O)).toBe("/app/join#t=tok%2Fx");
+  });
+  it("takes the link out of a pasted message", () => {
+    expect(friendLinkTarget("https://wecanwhen.app/t#zz when are you free?", O)).toBe("/t#zz");
+    expect(friendLinkTarget("When are you free? wecanwhen.app/t#zz", O)).toBe("/t#zz");
+  });
+  it("accepts the current site (local or preview builds)", () => {
+    expect(friendLinkTarget("http://localhost:3100/t#q", "http://localhost:3100")).toBe("/t#q");
+  });
+  it("refuses other sites, other pages and empty links", () => {
+    expect(friendLinkTarget("https://evil.example/t#abc", O)).toBeNull();
+    expect(friendLinkTarget("https://wecanwhen.app.evil.example/t#abc", O)).toBeNull();
+    expect(friendLinkTarget("javascript:alert(1)", O)).toBeNull();
+    expect(friendLinkTarget("https://wecanwhen.app/app", O)).toBeNull();
+    expect(friendLinkTarget("https://wecanwhen.app/t", O)).toBeNull();
+    expect(friendLinkTarget("https://wecanwhen.app/app/join#x=1", O)).toBeNull();
+    expect(friendLinkTarget("", O)).toBeNull();
+  });
+});

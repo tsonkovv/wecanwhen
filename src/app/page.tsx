@@ -2,8 +2,7 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { BRAND } from "@/lib/brand";
 import { Icon, type IconName } from "@/components/Icon";
-import { OpenAppLink } from "@/components/landing/OpenAppLink";
-import { OverlapDemo } from "@/components/landing/OverlapDemo";
+import { OpenAppLink, SignInLink } from "@/components/landing/OpenAppLink";
 import { AppScreen } from "@/components/landing/AppScreen";
 import { TogetherHook } from "@/components/landing/TogetherHook";
 import { Audiences } from "@/components/landing/Audiences";
@@ -57,7 +56,7 @@ const heroFeatures: { icon: IconName; tone: string; label: string; soon?: boolea
 
 const facts = [
   { big: "30 s", small: "to answer a Free Together link. No app, no sign-up." },
-  { big: "€0", small: "Free forever plan. No ads, ever." },
+  { big: "€0", small: "Free account, free forever plan. No ads, ever." },
   { big: "1 app", small: "Calendar, polls, lists, chores and costs together." },
   { big: "Offline", small: "Installs in two taps, works without a connection." },
 ];
@@ -72,12 +71,12 @@ const chat: { who: string; text: string; me?: boolean }[] = [
 const extras: { icon: IconName; tone: string; title: string; body: string }[] = [
   { icon: "layers", tone: "soft-lilac", title: "Every circle, one calendar", body: "Partner, flatmates, the football lot: every space in one view, each labelled, or focus on just one." },
   { icon: "shield", tone: "soft-lime", title: "Private rooms, not a feed", body: "No ads, no feed, no contact scraping. Each space is its own private room." },
-  { icon: "phone", tone: "soft-coral", title: "On your home screen in seconds", body: "No app store and no sign-up. Add it to your home screen and it works offline too." },
+  { icon: "phone", tone: "soft-coral", title: "On your home screen in seconds", body: "No app store. Add it to your home screen and it works offline too." },
 ];
 
 const roadmap = [
-  { title: "Now", body: "Spaces, Find time, shared calendar, polls, shopping, tasks, notes and cost splitting, on your device.", done: true },
-  { title: "Next", body: "Accounts and sync between phones, invite links, Czech language, guest voting without an app." },
+  { title: "Now", body: "Free accounts with sync between phones and invite links. Spaces, Find time, shared calendar, polls, shopping, tasks, notes and cost splitting.", done: true },
+  { title: "Next", body: "Czech language, guest voting without an app." },
   { title: "Then", body: "Pro: advanced shift patterns, meal planning and pantry, trip itineraries, detailed reports." },
   { title: "Later", body: "Calendar integrations, reminders and widgets. Native iOS and Android apps if you want them." },
 ];
@@ -86,7 +85,7 @@ const faqs = [
   { q: "Is it really free?", a: "Yes. Everything in the app today is free: shared spaces, Find time, polls, shopping, tasks and cost splitting. A Pro upgrade for power features may come later. It will be priced per space, never per person, and the basics will stay free." },
   { q: "Do I need to download it from an app store?", a: "No. WeCanWhen runs in your browser. Add it to your home screen in two taps and it opens full screen, like any other app, even offline." },
   { q: "How do my friends join?", a: "Send them a Free Together link: they answer in their browser, with no app and no account. To share a whole space and keep it in sync, sign in with your email and a 6-digit code (no password) and send an invite link from the space. Each invite works once and expires after 7 days." },
-  { q: "Where is my data stored?", a: "Without an account, everything stays on your device and nothing is uploaded. You can export a backup any time. When accounts and sync between phones arrive, the spaces you choose to sync are stored in the EU (Frankfurt) and only the members of each space can see them. Our privacy policy has the details." },
+  { q: "Where is my data stored?", a: "With a free account, your spaces are stored in the EU (Frankfurt) and only the members of each space can see them. You can also use WeCanWhen on one device without an account: then nothing is uploaded. You can export a backup any time. Our privacy policy has the details." },
   { q: "What do other people see about my schedule?", a: "Only “free” or “busy” for the times you choose to share. Never what you’re doing. And if you haven’t shared a time, it shows as unknown. It is never treated as free." },
   { q: "Who is it for?", a: "Couples with mismatched shifts, busy households, families, and friend groups tired of “we should catch up sometime”." },
 ];
@@ -108,7 +107,8 @@ export default function Landing() {
           <a href="#pricing">Pricing</a>
           <a href="#faq">FAQ</a>
         </nav>
-        <Link href="/app" className="lp-btn lp-btn-sm">Open app</Link>
+        <SignInLink className="lp-top-signin" />
+        <OpenAppLink className="lp-btn lp-btn-sm" short />
         <MobileMenu />
       </header>
 
@@ -124,7 +124,7 @@ export default function Landing() {
             </p>
             <div className="lp-cta-row">
               <OpenAppLink className="lp-btn lp-btn-lg" />
-              <a href="#try" className="lp-btn lp-btn-ghost lp-btn-lg">Try the demo</a>
+              <SignInLink className="lp-btn lp-btn-ghost lp-btn-lg" label="I already have an account" />
             </div>
             <Link href="/t" className="lp-together">
               <span className="lp-feat-icon soft-lime"><Icon name="sparkles" size={18} /></span>
@@ -191,15 +191,6 @@ export default function Landing() {
 
         <TogetherHook />
 
-        <section id="try" className="lp-section lp-try">
-          <div className="lp-section-head">
-            <p className="lp-kicker">Try it right here</p>
-            <h2>Tap the days. Watch the overlap appear.</h2>
-            <p>Each square cycles through free, busy and “?”. WeCanWhen only marks a day as shared when you’re both really free.</p>
-          </div>
-          <OverlapDemo />
-        </section>
-
         <section id="how" className="lp-section">
           <div className="lp-section-head">
             <p className="lp-kicker">How it works</p>
@@ -252,7 +243,7 @@ export default function Landing() {
             ))}
           </div>
           <div className="lp-midcta">
-            <p><b>Free, no sign-up, ready in 30 seconds.</b> Make a space, add your people, find your first free evening.</p>
+            <p><b>Free account, ready in 30 seconds.</b> Your name, your email, a 6-digit code. Then make a space and find your first free evening.</p>
             <OpenAppLink className="lp-btn lp-btn-lg" />
           </div>
         </section>
@@ -265,8 +256,8 @@ export default function Landing() {
           </div>
           <WhyUs />
           <div className="lp-midcta">
-            <p><b>Try the fastest part first.</b> Send one link and see when you’re both free this week. No app, no sign-up.</p>
-            <Link href="/t" className="lp-btn lp-btn-lg">Make my free-time link <Icon name="arrowRight" size={18} /></Link>
+            <p><b>All of it, free, in one account.</b> Calendar, Find time, polls, lists and costs, in sync on every phone.</p>
+            <OpenAppLink className="lp-btn lp-btn-lg" />
           </div>
         </section>
 
@@ -280,7 +271,7 @@ export default function Landing() {
             <li>Only “free” or “busy” is shared, never event details</li>
             <li>Unknown is never treated as free</li>
             <li>No ads, no tracking, no contact scraping</li>
-            <li>No account needed: without one, nothing leaves your device</li>
+            <li>Stored in the EU, visible only to the members of each space</li>
             <li>Export or delete your data any time</li>
           </ul>
         </section>
