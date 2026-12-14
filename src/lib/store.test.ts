@@ -146,3 +146,19 @@ describe("keep a Free Together result as a space (WCW-032)", () => {
     expect(s.spaces.find((x) => x.id === id)!.members.map((m) => m.name)).toEqual(["Me Myself", "Sam"]);
   });
 });
+
+describe("people per space follow Pro (WCW-010)", () => {
+  it("a Free space stops at 8 and points to Pro; a Pro space takes up to 25", async () => {
+    const store = await import("./store");
+    const { setProSpaces } = await import("./proSpaces");
+    const sp = store.actions.createSpace("Home", "household", ["A", "B", "C", "D", "E", "F", "G"]);
+    expect(() => store.actions.addMember(sp, "Nine")).toThrow(/Free spaces hold up to 8 people\. Pro makes room for 25/);
+    setProSpaces([sp]);
+    for (let i = 9; i <= 25; i++) store.actions.addMember(sp, `P${i}`);
+    expect(store.getState().spaces.find((x) => x.id === sp)!.members).toHaveLength(25);
+    expect(() => store.actions.addMember(sp, "Extra")).toThrow(/full \(25 people\)/);
+    setProSpaces([]); // Pro ended: nobody is removed, only adding stops
+    expect(store.getState().spaces.find((x) => x.id === sp)!.members).toHaveLength(25);
+    expect(() => store.actions.addMember(sp, "Extra")).toThrow(/Free spaces hold up to 8/);
+  });
+});
