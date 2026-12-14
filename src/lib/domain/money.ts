@@ -144,3 +144,23 @@ export function formatMoney(m: Money, locale: string): string {
     minimumFractionDigits: m.amountMinor % 10 ** digits === 0 ? 0 : digits,
   }).format(m.amountMinor / 10 ** digits);
 }
+
+/**
+ * How a member figures in a space's money records, across every currency.
+ * `open`: they still owe or are owed something. `history`: they appear in at
+ * least one cost or recorded payment. Removing such a member would leave
+ * balances that point at nobody, and the cloud database refuses it.
+ */
+export function moneyInvolvement(
+  memberId: string,
+  expenses: ExpenseEntry[],
+  settlements: SettlementRecord[] = [],
+): { open: boolean; history: boolean } {
+  const history =
+    expenses.some((e) => e.paidBy === memberId || e.shares.some((s) => s.memberId === memberId)) ||
+    settlements.some((s) => s.from === memberId || s.to === memberId);
+  if (!history) return { open: false, history };
+  const currencies = new Set([...expenses.map((e) => e.currency), ...settlements.map((s) => s.currency)]);
+  const open = [...currencies].some((c) => (balances(c, expenses, settlements).get(memberId) ?? 0) !== 0);
+  return { open, history };
+}

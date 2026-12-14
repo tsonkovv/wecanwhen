@@ -31,7 +31,7 @@ import { celebrate } from "@/lib/celebrate";
 import { atLocal, fmtDayShort, fmtTime, todayISO } from "@/lib/dates";
 import { balances, formatMoney, suggestSettlements, type Currency } from "@/lib/domain/money";
 import { memberCap } from "@/lib/domain/entitlements";
-import { ActionError, actions, memberName, spaceById, useAppState, ME, type Space, type State } from "@/lib/store";
+import { ActionError, actions, memberName, memberRemovalBlock, spaceById, useAppState, ME, type Space, type State } from "@/lib/store";
 import { createInviteLink, InviteError } from "@/lib/cloud/sync";
 import { cloudEnabled } from "@/lib/cloud/client";
 
@@ -269,6 +269,8 @@ function Money({ s, sp }: { s: State; sp: Space }) {
   const currencies = [...new Set([...expenses.map((e) => e.currency), ...settlements.map((x) => x.currency)])] as Currency[];
   const loc = typeof navigator !== "undefined" ? navigator.language : "en";
   const fmt = (n: number, c: Currency) => formatMoney({ amountMinor: n, currency: c }, loc);
+  const [paying, setPaying] = useState<{ from: string; to: string; currency: Currency; amountMinor: number } | null>(null);
+  const payLabel = (x: { from: string; to: string; currency: Currency; amountMinor: number }) => `${nameOf(s, x.from)} paid ${x.to === ME ? "you" : nameOf(s, x.to)} ${fmt(x.amountMinor, x.currency)}`;
   return (
     <>
       <Button variant="primary" size="lg" width="100%" label="Split a cost" icon={<Icon icon={glyph("plus")} />} onClick={() => add("expense", { spaceId: sp.id })} />
@@ -308,7 +310,7 @@ function Money({ s, sp }: { s: State; sp: Space }) {
                       key={i}
                       label={<HStack gap={1} vAlign="center"><Text weight="semibold">{nameOf(s, x.from)}</Text><Icon icon={glyph("arrowRight")} size="sm" color="secondary" /><Text weight="semibold">{nameOf(s, x.to)}</Text></HStack>}
                       description={<Text type="supporting" color="secondary" hasTabularNumbers>{fmt(x.amountMinor, c)}</Text>}
-                      endContent={<Button variant="secondary" size="md" label="Mark paid" onClick={() => actions.addSettlement({ ...x, spaceId: sp.id, date: todayISO() })} />}
+                      endContent={<Button variant="secondary" size="md" label="Mark paid" onClick={() => setPaying(x)} />}
                     />
                   ))}
                 </List>
@@ -338,9 +340,33 @@ function Money({ s, sp }: { s: State; sp: Space }) {
               ))}
             </List>
           </Card>
-          {settlements.length > 0 && <Text type="supporting" color="secondary">{settlements.length} payment{settlements.length === 1 ? "" : "s"} recorded.</Text>}
         </VStack>
       )}
+      {settlements.length > 0 && (
+        <VStack gap={3}>
+          <SectionHeader title="Payments recorded" />
+          <Card padding={0}>
+            <List hasDividers>
+              {settlements.map((x) => (
+                <ListItem
+                  key={x.id}
+                  label={<Text weight="semibold">{payLabel(x)}</Text>}
+                  description={fmtDayShort(atLocal(x.date, "12:00"))}
+                  endContent={<IconButton label={`Delete payment: ${payLabel(x)}`} variant="ghost" size="lg" icon={<Icon icon={glyph("trash")} />} onClick={() => { actions.deleteSettlement(x.id); undo("Payment deleted", () => actions.restore("settlements", x)); }} />}
+                />
+              ))}
+            </List>
+          </Card>
+        </VStack>
+      )}
+      <AlertDialog
+        isOpen={!!paying}
+        onOpenChange={(o) => !o && setPaying(null)}
+        title={paying ? `Record that ${payLabel(paying)}?` : ""}
+        description="WeCanWhen never moves money. This only records a payment made outside the app. You can delete it later."
+        actionLabel="Record payment"
+        onAction={() => { if (paying) { const id = actions.addSettlement({ ...paying, spaceId: sp.id, date: todayISO() }); undo("Payment recorded", () => actions.deleteSettlement(id)); } setPaying(null); }}
+      />
     </>
   );
 }
@@ -401,7 +427,7 @@ function People({ sp }: { sp: Space }) {
               endContent={
                 <HStack gap={1}>
                   {linked && m.id !== ME && !m.account && sp.owner === ME && <Button variant="secondary" label="Invite" onClick={() => invite(m.id, m.name)} />}
-                  {m.id !== ME && <IconButton size="lg" variant="ghost" label={`Remove ${m.name}`} icon={<Icon icon={glyph("x")} />} onClick={() => setRemoving({ id: m.id, name: m.name })} />}
+                  {m.id !== ME && <IconButton size="lg" variant="ghost" label={`Remove ${m.name}`} icon={<Icon icon={glyph("x")} />} onClick={() => { const why = memberRemovalBlock(s, sp.id, m.id); setErr(why ?? ""); if (!why) setRemoving({ id: m.id, name: m.name }); }} />}
                 </HStack>
               }
             />
@@ -451,7 +477,7 @@ function People({ sp }: { sp: Space }) {
         title={`Remove ${removing?.name ?? ""}?`}
         description="Their free and busy times in this space are removed too."
         actionLabel="Remove"
-        onAction={() => { if (removing) actions.removeMember(sp.id, removing.id); setRemoving(null); }}
+        onAction={() => { if (removing) { try { actions.removeMember(sp.id, removing.id); } catch (x) { setErr(x instanceof ActionError ? x.message : "Couldn’t remove."); } } setRemoving(null); }}
       />
     </>
   );
