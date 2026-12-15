@@ -26,6 +26,7 @@ import { SectionHeader } from "@/components/ui/kit";
 import { cloudEnabled } from "@/lib/cloud/client";
 import { AuthError, sendCode, signOut, useAccount, verifyCode } from "@/lib/cloud/auth";
 import { useSyncStatus, syncNow } from "@/lib/cloud/sync";
+import { formatLocale, tr, trn, useI18n } from "@/lib/i18n";
 
 /**
  * `embedded`: shown inside another flow (Join) that has its own heading and progress.
@@ -42,6 +43,7 @@ export function AccountSection({ embedded = false, lead, beforeSend }: { embedde
   const [msg, setMsg] = useState("");
   const [confirmOut, setConfirmOut] = useState(false);
   const errId = useId();
+  const { tr, trn, trNode } = useI18n();
 
   if (!cloudEnabled) return null;
 
@@ -52,7 +54,7 @@ export function AccountSection({ embedded = false, lead, beforeSend }: { embedde
     try {
       await fn();
     } catch (e) {
-      setMsg(e instanceof AuthError ? e.message : "Something went wrong. Try again.");
+      setMsg(e instanceof AuthError ? e.message : tr("Something went wrong. Try again."));
     } finally {
       setBusy(false);
     }
@@ -70,16 +72,16 @@ export function AccountSection({ embedded = false, lead, beforeSend }: { embedde
 
   return (
     <VStack gap={3} as="section" aria-labelledby="account-h">
-      {embedded ? <h2 id="account-h" className="sr-only">Account</h2> : <SectionHeader id="account-h" title="Account" action={<Badge variant="neutral" label="Early access" />} />}
+      {embedded ? <h2 id="account-h" className="sr-only">{tr("Account")}</h2> : <SectionHeader id="account-h" title={tr("Account")} action={<Badge variant="neutral" label={tr("Early access")} />} />}
       <Card>
         {!ready ? (
-          <Text color="secondary" aria-busy="true">Checking…</Text>
+          <Text color="secondary" aria-busy="true">{tr("Checking…")}</Text>
         ) : session ? (
           <VStack gap={4}>
             <HStack gap={3} vAlign="center">
               <Avatar name={session.user.email ?? "You"} size="lg" tooltip={false} />
               <VStack gap={0.5}>
-                <Text color="secondary" type="supporting">Signed in as</Text>
+                <Text color="secondary" type="supporting">{tr("Signed in as")}</Text>
                 <Text weight="semibold">{session.user.email}</Text>
               </VStack>
             </HStack>
@@ -88,15 +90,15 @@ export function AccountSection({ embedded = false, lead, beforeSend }: { embedde
               <Text type="supporting" role="status" className="tnum">{syncLabel(sync)}</Text>
             </HStack>
             {(sync.phase === "error" || sync.phase === "offline") && (
-              <HStack><Button variant="secondary" size="sm" label="Sync now" onClick={() => void syncNow()} /></HStack>
+              <HStack><Button variant="secondary" size="sm" label={tr("Sync now")} onClick={() => void syncNow()} /></HStack>
             )}
             <Text color="secondary" type="supporting" textWrap="pretty">
-              Your spaces sync to your account (stored in the EU) and to everyone you invite into a shared space. Signing out removes them from this device; they stay in your account.
+              {tr("Your spaces sync to your account (stored in the EU) and to everyone you invite into a shared space. Signing out removes them from this device; they stay in your account.")}
             </Text>
             <Button
               variant="secondary"
               width="100%"
-              label="Sign out on this device"
+              label={tr("Sign out on this device")}
               isLoading={busy}
               onClick={() => (sync.pending + sync.held > 0 ? setConfirmOut(true) : doSignOut())}
             />
@@ -104,11 +106,11 @@ export function AccountSection({ embedded = false, lead, beforeSend }: { embedde
         ) : !sentTo ? (
           <form noValidate onSubmit={(e) => { e.preventDefault(); requestCode(); }}>
             <VStack gap={3}>
-              {!lead && <StepLabel step={1} text="Your email" showCount={!embedded} />}
+              {!lead && <StepLabel step={1} text={tr("Your email")} showCount={!embedded} />}
               {lead}
               <TextInput
                 type="email"
-                label="Email"
+                label={tr("Email")}
                 isLabelHidden={!lead}
                 value={email}
                 onChange={(v) => { setEmail(v); if (msg) setMsg(""); }}
@@ -123,20 +125,20 @@ export function AccountSection({ embedded = false, lead, beforeSend }: { embedde
                 size="lg"
                 status={msg ? { type: "error", message: msg } : undefined}
               />
-              <Button type="submit" variant="primary" size="lg" width="100%" label="Email me a code" isLoading={busy} />
-              <Text color="secondary" type="supporting">No password. New here? The same code creates your account.</Text>
+              <Button type="submit" variant="primary" size="lg" width="100%" label={tr("Email me a code")} isLoading={busy} />
+              <Text color="secondary" type="supporting">{tr("No password. New here? The same code creates your account.")}</Text>
             </VStack>
           </form>
         ) : (
           <form noValidate onSubmit={(e) => { e.preventDefault(); submitCode(); }}>
             <VStack gap={3}>
-              <StepLabel step={2} text="Enter the code" showCount={!embedded} />
+              <StepLabel step={2} text={tr("Enter the code")} showCount={!embedded} />
               <Text type="supporting" textWrap="pretty">
-                We sent a sign-in code to <strong>{sentTo}</strong>. It expires in about an hour.{" "}
-                <button type="button" className="inline-link" disabled={busy} onClick={() => { setSentTo(null); setCode(""); setMsg(""); }}>Change email</button>
+                {trNode("We sent a sign-in code to {email}. It expires in about an hour.", { email: <strong>{sentTo}</strong> })}{" "}
+                <button type="button" className="inline-link" disabled={busy} onClick={() => { setSentTo(null); setCode(""); setMsg(""); }}>{tr("Change email")}</button>
               </Text>
               <CodeInput
-                label="Sign-in code"
+                label={tr("Sign-in code")}
                 value={code}
                 onChange={(c) => { setCode(c); if (msg) setMsg(""); }}
                 isInvalid={!!msg}
@@ -146,8 +148,8 @@ export function AccountSection({ embedded = false, lead, beforeSend }: { embedde
                 autoFocus
               />
               {error}
-              <Button type="submit" variant="primary" size="lg" width="100%" label="Sign in" isLoading={busy} isDisabled={code.length < 6} />
-              <Button variant="ghost" size="sm" label="Send a new code" isDisabled={busy} onClick={requestCode} />
+              <Button type="submit" variant="primary" size="lg" width="100%" label={tr("Sign in")} isLoading={busy} isDisabled={code.length < 6} />
+              <Button variant="ghost" size="sm" label={tr("Send a new code")} isDisabled={busy} onClick={requestCode} />
             </VStack>
           </form>
         )}
@@ -155,9 +157,9 @@ export function AccountSection({ embedded = false, lead, beforeSend }: { embedde
       <AlertDialog
         isOpen={confirmOut}
         onOpenChange={setConfirmOut}
-        title="Sign out with changes waiting?"
-        description={`${sync.pending + sync.held} change${sync.pending + sync.held === 1 ? "" : "s"} haven’t uploaded yet. They stay on this device until you sign in again.`}
-        actionLabel="Sign out anyway"
+        title={tr("Sign out with changes waiting?")}
+        description={trn(sync.pending + sync.held, "{n} change hasn’t uploaded yet. It stays on this device until you sign in again.", "{n} changes haven’t uploaded yet. They stay on this device until you sign in again.")}
+        actionLabel={tr("Sign out anyway")}
         actionVariant="destructive"
         onAction={() => { setConfirmOut(false); void doSignOut(); }}
       />
@@ -166,11 +168,12 @@ export function AccountSection({ embedded = false, lead, beforeSend }: { embedde
 }
 
 function StepLabel({ step, text, showCount }: { step: number; text: string; showCount: boolean }) {
+  const { tr } = useI18n();
   return (
     <HStack gap={2} vAlign="center">
       <span className="step-dot tnum" aria-hidden="true">{step}</span>
       <Text type="label">{text}</Text>
-      {showCount && <Text type="supporting" color="secondary" className="tnum">Step {step} of 2</Text>}
+      {showCount && <Text type="supporting" color="secondary" className="tnum">{tr("Step {step} of {total}", { step, total: 2 })}</Text>}
     </HStack>
   );
 }
@@ -180,16 +183,17 @@ export function syncVariant(phase: ReturnType<typeof useSyncStatus>["phase"]) {
 }
 
 export function syncLabel(s: ReturnType<typeof useSyncStatus>): string {
-  const waiting = s.pending ? ` · ${s.pending} change${s.pending === 1 ? "" : "s"} waiting` : "";
+  // Outside React: plain tr/trn read the active language (WCW-099).
+  const waiting = s.pending ? ` · ${trn(s.pending, "{n} change waiting", "{n} changes waiting")}` : "";
   switch (s.phase) {
-    case "syncing": return "Syncing…";
-    case "synced": return `Synced${s.lastSync ? ` at ${new Date(s.lastSync).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}` : ""}${waiting}`;
-    case "offline": return `Offline: changes are saved here and upload when you’re back online${waiting}`;
+    case "syncing": return tr("Syncing…");
+    case "synced": return `${s.lastSync ? tr("Synced at {time}", { time: new Date(s.lastSync).toLocaleTimeString(formatLocale(), { hour: "2-digit", minute: "2-digit" }) }) : tr("Synced")}${waiting}`;
+    case "offline": return `${tr("Offline: changes are saved here and upload when you’re back online")}${waiting}`;
     case "error":
       // Retried or held changes are still on this device (WCW-036): only a refused change means the shared copy won.
-      if (s.error?.endsWith("Retrying shortly")) return `Couldn’t sync yet: ${s.error}.${waiting}`;
-      if (s.held) return `${s.error ?? "Some changes couldn’t be uploaded"}.${waiting}`;
-      return `Some changes couldn’t be saved: ${s.error ?? "unknown error"}. The shared copy was kept.`;
-    default: return "Connecting…";
+      if (s.error?.endsWith("Retrying shortly")) return `${tr("Couldn’t sync yet: {error}.", { error: s.error })}${waiting}`;
+      if (s.held) return `${s.error ?? tr("Some changes couldn’t be uploaded")}.${waiting}`;
+      return tr("Some changes couldn’t be saved: {error}. The shared copy was kept.", { error: s.error ?? tr("unknown error") });
+    default: return tr("Connecting…");
   }
 }
