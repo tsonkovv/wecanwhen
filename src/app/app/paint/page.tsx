@@ -25,7 +25,9 @@ import { rotationEntries } from "@/lib/fill";
 import { VStack } from "@astryxdesign/core/VStack";
 import { asTime } from "@/components/ui/dateTypes";
 import { glyph } from "@/components/ui/glyph";
-import { PageHeader } from "@/components/ui/kit";
+import { PageHeader, SectionHeader } from "@/components/ui/kit";
+import { TimelineCard } from "@/components/today/Timeline";
+import "@/components/today/today.css";
 import { addDays, atLocal, fmtDateLong, fmtTime, fmtTimeShort, parseISODate, todayISO } from "@/lib/dates";
 import { addMonths, repeatPattern, MAX_STAMP_NAME, MAX_STAMPS, monthGrid, overnight, paintDay, STAMP_HUES, stampOn, type Stamp, type StampHue, type Target } from "@/lib/paint";
 import { haptic, usePrefs, weekStartDay } from "@/lib/prefs";
@@ -72,6 +74,7 @@ function PaintInner({ spaceId, memberId }: { spaceId: string | null; memberId: s
   const stamps = useStamps();
   const ws = weekStartDay(prefs);
   const today = todayISO();
+  const [now] = useState(() => Date.now());
   const [month, setMonth] = useState(today.slice(0, 7));
   const [tool, setTool] = useState<Tool>({ kind: "stamp", id: stamps[0]?.id ?? "" });
   const [editing, setEditing] = useState<Stamp | null>(null);
@@ -252,6 +255,14 @@ function PaintInner({ spaceId, memberId }: { spaceId: string | null; memberId: s
         </div>
         <IconButton size="lg" variant="secondary" label="Undo" isDisabled={!undoStack.length} icon={<Icon icon={glyph("undo")} />} onClick={undo} />
       </div>
+
+      {/* Timeline (WCW-066): what today looks like hour by hour, so painting and checking the day happen in one place. */}
+      {!forOther && (
+        <VStack gap={3} as="section" aria-labelledby="paint-tl-h">
+          <SectionHeader id="paint-tl-h" title="Timeline" />
+          <TimelineCard s={s} now={now} today={today} />
+        </VStack>
+      )}
 
       <FormSheet isOpen={sheet === "repeat"} onOpenChange={(o) => !o && setSheet(null)} label="Repeat a rota" height="hug" padding={4}>
         {sheet === "repeat" && shownFor && (

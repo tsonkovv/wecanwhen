@@ -84,7 +84,7 @@ export default function TodayPage() {
     <VStack gap={6}>
       <PageHeader
         eyebrow={fmtDateLong(today)}
-        title={`${greeting()}, ${s.profile.name}.`}
+        title={s.profile.name.trim() ? `${greeting()}, ${s.profile.name.trim()}.` : `${greeting()}.`}
         subtitle={line ?? undefined}
         end={<Avatar name={s.profile.name} size="lg" href="/app/you" tooltip={false} />}
       />
