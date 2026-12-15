@@ -11,7 +11,7 @@ Follow docs/founder-kit/SOCIAL-MEDIA-MASTER-PROMPT.md (your full role), BRAND-GU
 Audience: couples with mismatched work shifts first, then friend groups. Households are also supported.
 Main call to action: Free Together at wecanwhen.app/t (tap your week, send one link, the other person answers in the browser with no app or sign-up). Campaign hashtag #WhenAreWeFree.
 
-Rules that come from the ad plan (WCW-045):
+Rules that come from the ad plan (WCW-046):
 - Meta policy: never assert the viewer's personal attributes ("Are you a nurse?", "broke?", "exhausted?"). Use third person or "we".
 - Never "Download", "App Store", "Sign up" or "Create your free account" until RELEASE-STATUS lists sign-up as released.
 - Don't name competitors (Doodle, Splitwise, Cozi) until decision WCW-D55 is approved.

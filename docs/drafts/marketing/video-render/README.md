@@ -1,4 +1,4 @@
-# Video and still renderer (WCW-045)
+# Video and still renderer (WCW-046)
 
 Turns the real app screens (fictional demo data) into 9:16 video ads, 4:5 carousel slides and 9:16 story cards in brand v2 (Figtree, plum/lilac/lime, gradient glow). Deterministic: every frame is drawn from a timeline, so a re-render is identical.
 
