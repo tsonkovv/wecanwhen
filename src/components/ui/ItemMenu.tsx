@@ -26,6 +26,7 @@ import type { DropdownMenuOption } from "@astryxdesign/core/DropdownMenu";
 import { glyph } from "./glyph";
 import type { IconName as GlyphName } from "@/components/Icon";
 import { haptic } from "@/lib/prefs";
+import { tipDone } from "@/lib/tips";
 import "./item-menu.css";
 
 export type ItemAction = {
@@ -159,7 +160,9 @@ export function swipeFor(id: string, actions: ItemAction[]): Swipe<string> | und
   if (edit) leading.push({ id: "edit", label: edit.short ?? "Edit", icon: swipeIcon(edit), variant: "accent", onActivate: () => edit.onSelect() });
   const trailing: Entry[] = loud ? [{ id: loud.id, label: loud.short ?? firstWord(loud.label), icon: swipeIcon(loud), variant: "destructive", hasRemoval: !loud.confirms, onActivate: () => loud.onSelect() }] : [];
   if (!leading.length && !trailing.length) return undefined;
-  return createSwipe({ leading, trailing });
+  // A swipe that reaches a verb is the "Swipe a row" tip done (WCW-106).
+  const tried = (e: Entry): Entry => ({ ...e, onActivate: (ev) => { tipDone("swipe"); e.onActivate(ev); } });
+  return createSwipe({ leading: leading.map(tried), trailing: trailing.map(tried) });
 }
 
 /** The item a three-dot button belongs to: its row, note or card. */
@@ -337,7 +340,7 @@ export function HoldMenu({ children, actionsFor, label, noteFor }: {
     window.clearTimeout(sink.current);
     window.clearTimeout(hold.current);
     sink.current = window.setTimeout(() => { el.setAttribute("data-holding", ""); press(el, true); }, SINK_AFTER_MS);
-    hold.current = window.setTimeout(() => { start.current = null; holding.current = true; openFor(el, true); }, HOLD_MS);
+    hold.current = window.setTimeout(() => { start.current = null; holding.current = true; openFor(el, true); tipDone("hold"); }, HOLD_MS);
   };
   const onPointerMove = (e: React.PointerEvent) => {
     if (!start.current) return;
@@ -356,6 +359,7 @@ export function HoldMenu({ children, actionsFor, label, noteFor }: {
     start.current = null;
     // A right-click or a long press is a pointer: no keyboard ring on the first row.
     openFor(el, e.nativeEvent instanceof PointerEvent ? e.nativeEvent.pointerType === "touch" : false, true);
+    tipDone("hold");
   };
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (e.key !== "ContextMenu" && !(e.shiftKey && e.key === "F10")) return;
