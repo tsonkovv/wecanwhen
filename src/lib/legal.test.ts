@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { LEGAL, legal, legalDraft, missingLegalFacts } from "./legal";
+import { LEGAL, fact, legalNoIndex, missingLegalFacts } from "./legal";
 
 describe("legal facts", () => {
-  it("shows a visible blank for a missing fact instead of inventing one", () => {
-    if (LEGAL.companyName === null) expect(legal("companyName")).toBe("[company legal name]");
-    else expect(legal("companyName")).toBe(LEGAL.companyName);
+  it("returns null for a missing fact so the page can leave it out", () => {
+    expect(fact("companyName")).toBe(LEGAL.companyName === null ? null : LEGAL.companyName);
+    for (const label of missingLegalFacts()) expect(label).not.toMatch(/\[/);
   });
-  it("keeps the pages in draft while anything is missing or unreviewed", () => {
-    if (missingLegalFacts().length > 0 || !LEGAL.lawyerReviewed) expect(legalDraft).toBe(true);
+  it("keeps the pages out of search until a lawyer has read them", () => {
+    expect(legalNoIndex).toBe(!LEGAL.lawyerReviewed);
   });
 });

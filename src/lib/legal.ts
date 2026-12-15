@@ -1,8 +1,8 @@
 /**
  * Facts the privacy policy and terms need that only the founder can give (T-015).
- * Fill a value here once and both pages pick it up. While any value is null, or
- * `lawyerReviewed` is false, the pages show the "Draft" note and stay out of search.
- * Never invent these: an empty value renders as a visible [blank].
+ * Fill a value here once and both pages pick it up. A null value is left out of the
+ * pages cleanly (no placeholder); filling it brings the sentence back. Never invent these.
+ * Until `lawyerReviewed` is true the pages stay out of search engines.
  */
 export const LEGAL = {
   /** Legal name of the operating company, e.g. "Example s.r.o.". */
@@ -57,16 +57,16 @@ const LABELS: Record<Key, string> = {
   effectiveDate: "effective date",
 };
 
-/** The value, or "[label]" so a missing fact is visible on the page. */
-export function legal(key: Key): string {
+/** The value, or null when not given yet: pages then leave that sentence out (Plamen, 2026-12-15). */
+export function fact(key: Key): string | null {
   const v = LEGAL[key];
-  return v === null || v === "" ? `[${LABELS[key]}]` : String(v);
+  return v === null || v === "" ? null : String(v);
 }
 
-/** Labels of the facts still missing, in page order. */
+/** Labels of the facts still missing, in page order (for the PR and T-015 checklists). */
 export function missingLegalFacts(): string[] {
-  return (Object.keys(LABELS) as Key[]).filter((k) => LEGAL[k] === null || LEGAL[k] === "").map((k) => LABELS[k]);
+  return (Object.keys(LABELS) as Key[]).filter((k) => fact(k) === null).map((k) => LABELS[k]);
 }
 
-/** True while the pages must keep the Draft note and stay out of search engines. */
-export const legalDraft = missingLegalFacts().length > 0 || !LEGAL.lawyerReviewed;
+/** Pages stay out of search engines until a lawyer has read them. No banner is shown. */
+export const legalNoIndex = !LEGAL.lawyerReviewed;

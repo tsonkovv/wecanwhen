@@ -1,26 +1,36 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { BRAND, feedbackHref } from "@/lib/brand";
-import { legal, legalDraft } from "@/lib/legal";
+import { fact, legalNoIndex } from "@/lib/legal";
 import { LegalPage } from "@/components/landing/LegalPage";
 
 // T-004 / T-015: EU consumer basics (Consumer Rights Directive, Digital Content Directive 2019/770).
-// Founder facts live in src/lib/legal.ts; a missing one shows as [blank]. Template, not legal advice.
+// Founder facts live in src/lib/legal.ts; a missing one is left out cleanly. Template, not legal advice.
 // The withdrawal section is marked not yet applicable until Pro goes on sale.
 export const metadata: Metadata = {
   title: "Terms of use",
   description: `The terms for using ${BRAND.name}.`,
-  robots: { index: !legalDraft, follow: true },
+  robots: { index: !legalNoIndex, follow: true },
 };
 
 export default function Terms() {
+  const company = fact("companyName");
+  const address = fact("address");
+  const registration = fact("registration");
+  const vat = fact("vat");
+  const effective = fact("effectiveDate");
+  const minimumAge = fact("minimumAge");
+  const adr = fact("adrBody");
+  const law = fact("governingLaw");
   const mail = <a href={`mailto:${BRAND.contactEmail}`}>{BRAND.contactEmail}</a>;
   return (
-    <LegalPage title="Terms of use" updated="15 December 2026" draft={legalDraft}>
+    <LegalPage title="Terms of use" updated="15 December 2026" draft={false}>
       <p>
-        These terms are the agreement between you and {legal("companyName")}, {legal("address")}, registered under{" "}
-        {legal("registration")}, VAT {legal("vat")} (“we”, “us”), about using {BRAND.name}. They apply from{" "}
-        {legal("effectiveDate")}. By creating an account or using the app you accept them. Questions: {mail}.
+        These terms are the agreement between you and {company ?? `the operator of ${BRAND.name}`}
+        {address && `, ${address}`}
+        {registration && `, registered under ${registration}`}
+        {vat && `, VAT ${vat}`} (“we”, “us”), about using {BRAND.name}.
+        {effective && ` They apply from ${effective}.`} By creating an account or using the app you accept them. Questions: {mail}.
       </p>
       <p>
         If you use {BRAND.name} as a consumer, you keep every right that the law of your country gives you. Nothing in
@@ -43,7 +53,11 @@ export default function Terms() {
 
       <h2>Your account</h2>
       <ul>
-        <li>You must be at least {legal("minimumAge")} to create an account.</li>
+        <li>
+          {minimumAge
+            ? `You must be at least ${minimumAge} to create an account.`
+            : "You must be old enough to agree to online services on your own in your country (between 13 and 16 in the EU, depending on the country)."}
+        </li>
         <li>Give an email address you control and keep access to it safe: it is how you sign in.</li>
         <li>Tell us at {mail} if you think someone else has used your account.</li>
       </ul>
@@ -138,13 +152,13 @@ export default function Terms() {
       <h2>Complaints and disputes</h2>
       <p>
         Write to {mail} first. We answer within 14 days and aim to resolve complaints within 30 days. If we cannot
-        agree, consumers can turn to an out-of-court dispute body: {legal("adrBody")}. You can also go to court.
+        agree, consumers can turn to {adr ?? "an out-of-court consumer dispute body in their country"}. You can also go to court.
       </p>
 
       <h2>Law and courts</h2>
       <p>
-        These terms are governed by the law of {legal("governingLaw")}. If you are a consumer living in another EU
-        country, you also keep the protection of the mandatory consumer law of your country, and you can bring a claim
+        {law && `These terms are governed by the law of ${law}. `}If you are a consumer living in the EU, you
+        also keep the protection of the mandatory consumer law of your country, and you can bring a claim
         in the courts where you live.
       </p>
 

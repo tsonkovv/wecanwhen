@@ -1,27 +1,37 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { BRAND, feedbackHref } from "@/lib/brand";
-import { legal, legalDraft } from "@/lib/legal";
+import { fact, legalNoIndex } from "@/lib/legal";
 import { LegalPage } from "@/components/landing/LegalPage";
 
 // T-004 / T-015: written against what the code does on main (Supabase EU, email-code sign-in,
 // device-only storage without an account, Free Together in the URL fragment, local .ics import,
 // cookieless step counter, export and delete on You). Founder facts live in src/lib/legal.ts;
-// a missing one shows as [blank]. Template, not legal advice: a lawyer should read it.
+// a missing one is left out cleanly (Plamen, 2026-12-15). Template, not legal advice: a lawyer should read it.
 export const metadata: Metadata = {
   title: "Privacy policy",
   description: `How ${BRAND.name} handles your data.`,
-  robots: { index: !legalDraft, follow: true },
+  robots: { index: !legalNoIndex, follow: true },
 };
 
 export default function Privacy() {
+  const company = fact("companyName");
+  const address = fact("address");
+  const registration = fact("registration");
+  const effective = fact("effectiveDate");
+  const authority = fact("authority");
+  const minimumAge = fact("minimumAge");
+  const logs = fact("hostingLogRetention");
+  const backups = fact("backupRetention");
+  const support = fact("supportRetention");
+  const sender = fact("emailSender");
   const mail = <a href={`mailto:${BRAND.contactEmail}`}>{BRAND.contactEmail}</a>;
   return (
-    <LegalPage title="Privacy policy" updated="15 December 2026" draft={legalDraft}>
+    <LegalPage title="Privacy policy" updated="15 December 2026" draft={false}>
       <p>
         {BRAND.name} is a private planner for the people you share life with. We collect as little as we can, we
         never sell your data, and we show no ads. This page explains what we keep, where, why, and what you can do
-        about it. It applies from {legal("effectiveDate")}.
+        about it.{effective && ` It applies from ${effective}.`}
       </p>
 
       <h2>The short version</h2>
@@ -34,8 +44,9 @@ export default function Privacy() {
 
       <h2>Who is responsible for your data</h2>
       <p>
-        The controller of your personal data is {legal("companyName")}, {legal("address")}, registered under{" "}
-        {legal("registration")}. For anything about privacy, write to {mail}. We have not appointed a data protection
+        The controller of your personal data is {company ?? `the operator of ${BRAND.name}`}
+        {address && `, ${address}`}
+        {registration && `, registered under ${registration}`}. For anything about privacy, write to {mail}. We have not appointed a data protection
         officer; the same address reaches the people who run {BRAND.name}.
       </p>
 
@@ -106,8 +117,8 @@ export default function Privacy() {
 
       <h2>Emails you send us</h2>
       <p>
-        If you write to {mail}, we use your email and message to answer you, and keep them for{" "}
-        {legal("supportRetention")} after the matter is closed, unless we need them longer to deal with a legal claim.
+        If you write to {mail}, we use your email and message to answer you, and keep them
+        {support ? ` for ${support}` : " only as long as needed"} after the matter is closed, unless we need them longer to deal with a legal claim.
       </p>
 
       <h2>Paying for Pro</h2>
@@ -137,10 +148,10 @@ export default function Privacy() {
           in its EU region (Frankfurt, Germany).
         </li>
         <li>
-          <strong>Hostinger</strong>: hosts this website. Its servers keep standard access logs, such as IP addresses,
-          for {legal("hostingLogRetention")}.
+          <strong>Hostinger</strong>: hosts this website. Its servers keep standard access logs, such as IP addresses
+          {logs ? `, for ${logs}` : ""}.
         </li>
-        <li><strong>Sign-in emails</strong>: sent by {legal("emailSender")}.</li>
+        {sender && <li><strong>Sign-in emails</strong>: sent by {sender}.</li>}
         <li><strong>Stripe</strong>: payments, only once Pro is on sale.</li>
       </ul>
       <p>We will update this list before we add a provider that handles your personal data.</p>
@@ -165,8 +176,8 @@ export default function Privacy() {
           In spaces shared with others, your past entries stay as “Former member”, without your name or account, so
           shared plans and balances stay correct.
         </li>
-        <li>Database backups: {legal("backupRetention")}.</li>
-        <li>Website access logs: {legal("hostingLogRetention")}.</li>
+        {backups && <li>Database backups: {backups}.</li>}
+        {logs && <li>Website access logs: {logs}.</li>}
         <li>Invoices and tax records, once Pro is on sale: as long as tax and accounting law requires.</li>
       </ul>
 
@@ -192,7 +203,7 @@ export default function Privacy() {
       <p>
         Please tell us first at {mail}, so we can try to put it right. You also have the right to complain to a data
         protection supervisory authority, in particular in the EU country where you live, work, or where you think the
-        problem happened. Our lead authority is {legal("authority")}.
+        problem happened.{authority && ` Our lead authority is ${authority}.`}
       </p>
 
       <h2>Security</h2>
@@ -203,7 +214,9 @@ export default function Privacy() {
 
       <h2>Children</h2>
       <p>
-        You must be at least {legal("minimumAge")} to create an account on your own. A parent can add a child to a
+        {minimumAge
+          ? `You must be at least ${minimumAge} to create an account on your own.`
+          : "To create an account on your own, you must be old enough to agree to online services in your country (between 13 and 16 in the EU, depending on the country)."} A parent can add a child to a
         family space by name, without the child having an account. If you think a child under that age has created an
         account, write to {mail} and we will delete it.
       </p>
