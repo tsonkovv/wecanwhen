@@ -42,6 +42,8 @@ export function CodeInput({
   const [focused, setFocused] = useState(false);
   const boxes = Math.max(length, Math.min(value.length + (value.length >= length ? 1 : 0), maxLength));
   const caret = Math.min(value.length, boxes - 1);
+  // Group the code in two halves: 123 456 for six digits, 1234 5678 for the live eight.
+  const split = length >= 6 && length % 2 === 0 ? length / 2 - 1 : -1;
   const checking = isDisabled && value.length >= length && !isInvalid;
 
   return (
@@ -71,7 +73,7 @@ export function CodeInput({
       />
       <div className="code-input-boxes" aria-hidden="true">
         {Array.from({ length: boxes }, (_, i) => (
-          <span key={i} className="code-input-box" style={{ "--i": i } as CSSProperties} data-filled={i < value.length || undefined} data-active={(focused && i === caret) || undefined}>
+          <span key={i} className="code-input-box" style={{ "--i": i } as CSSProperties} data-split={(i === split && i < boxes - 1) || undefined} data-filled={i < value.length || undefined} data-active={(focused && i === caret) || undefined}>
             {value[i] ?? ""}
           </span>
         ))}

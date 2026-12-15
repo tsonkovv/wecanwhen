@@ -42,8 +42,8 @@
       box-shadow var(--dur-quick, 150ms) var(--ease-out, ease-out),
       transform var(--dur-quick, 150ms) var(--ease-spring, ease-out);
   }
-  /* Group the code in threes (123 456) once it is six long. */
-  .code-input-box:nth-child(3):not(:last-child) {
+  /* Gap between the two halves of the code (123 456, 1234 5678): see `split` in CodeInput. */
+  .code-input-box[data-split] {
     margin-inline-end: 8px;
     transition: margin var(--dur-quick, 200ms) var(--ease-out, ease-out);
   }
@@ -69,7 +69,7 @@
   .code-input[data-checking] .code-input-boxes {
     gap: 2px;
   }
-  .code-input[data-checking] .code-input-box:nth-child(3):not(:last-child) {
+  .code-input[data-checking] .code-input-box[data-split] {
     margin-inline-end: 0;
   }
   .code-input[data-checking] .code-input-box {
@@ -100,7 +100,7 @@
     .code-input-box[data-filled],
     .code-input[data-invalid] .code-input-box,
     .code-input-boxes,
-    .code-input-box:nth-child(3):not(:last-child),
+    .code-input-box[data-split],
     .code-input-box[data-active]:empty::after {
       animation: none;
       transition: none;
