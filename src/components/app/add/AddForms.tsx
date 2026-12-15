@@ -12,6 +12,7 @@ import { Fragment, useMemo, useState, type FormEvent, type ReactNode } from "rea
 import { Badge } from "@astryxdesign/core/Badge";
 import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
+import { Collapsible } from "@astryxdesign/core/Collapsible";
 import { DateInput } from "@astryxdesign/core/DateInput";
 import { HStack } from "@astryxdesign/core/HStack";
 import { Icon } from "@astryxdesign/core/Icon";
@@ -242,6 +243,9 @@ function TaskForm({ s, opts, onDone }: FormProps) {
   const [place, setPlace] = useState(d.place ?? "");
   const [note, setNote] = useState(d.note ?? "");
   const [onlyMe, setOnlyMe] = useState(!!d.private);
+  // Rarely used fields wait behind one row; an edit that already has them opens it.
+  const [more, setMore] = useState(!!(d.kind || d.time || d.place || d.note || d.private));
+  const [picking, setPicking] = useState(false);
   const [err, setErr] = useState("");
   const [{ today, now }] = useState(() => ({ today: todayISO(), now: hhmmFromMs(Date.now()) }));
   const sp = spaceById(s, spaceId);
@@ -265,13 +269,16 @@ function TaskForm({ s, opts, onDone }: FormProps) {
     if (next.due !== q?.due) setDue(next.due ?? opts.date);
     if (next.repeat !== q?.repeat) setRepeat(next.repeat ?? "never");
     if (next.who !== q?.who) setWho(next.who ?? "");
-    if (next.time !== q?.time && next.time) { setTimed(true); setTime(next.time); }
+    if (next.time !== q?.time && next.time) { setTimed(true); setTime(next.time); setMore(true); }
   };
   const name = (q?.title || title).trim();
   const spanLabel = (k: QuickTaskSpan["kind"]) =>
     k === "day" ? (due ? fmtDateShort(due) : "") : k === "time" ? time : k === "repeat" ? (repeat === "week" && due ? `Every ${fmtWeekdayShort(due)}` : REPEATS.find((r) => r.value === repeat)?.label ?? "") : k === "who" ? (who ? nameOf(s, who) : "") : "";
-  const nextWeek = (() => { const d = nextWeekday(today, weekStartDay()); return d === today ? addDays(d, 7) : d; })();
-  const dueChips: [string, string][] = [[today, "Today"], [addDays(today, 1), "Tomorrow"], [nextWeekday(today, 6), "Sat"], [nextWeek, "Next week"]];
+  // Three days that fit one row on a phone; any other day is one tap away behind the calendar.
+  const dueChips: [string, string][] = [[today, "Today"], [addDays(today, 1), "Tomorrow"], [nextWeekday(today, 6), "Sat"]];
+  // A day none of the chips name (typed "every Thu", picked, or an edit) shows in the last chip.
+  const offChip = !!due && !dueChips.some(([x]) => x === due);
+  const moreSummary = [kind && KIND_LABEL[kind], due && timed && time, place.trim(), note.trim() && "Note", canHide && onlyMe && "Only me"].filter(Boolean).join(" · ");
   const details = pro
     ? { kind, ...(due && timed ? { time, mins } : {}), place, note, private: canHide && onlyMe }
     : editing ? { kind: d.kind, time: d.time, mins: d.mins, place: d.place, note: d.note, private: d.private } : {};
@@ -315,43 +322,29 @@ function TaskForm({ s, opts, onDone }: FormProps) {
         )}
       </VStack>
       {!editing && <SpaceChoice s={s} value={spaceId} onChange={(id) => { setSpaceId(id); setWho(""); setOnlyMe(false); }} />}
-      {pro && (
-        <VStack gap={2}>
-          <Text type="label" id="task-kind">Type</Text>
-          <ChipStrip>
-            <HStack gap={2} role="group" aria-labelledby="task-kind">
-            {TASK_KINDS.map((k) => (
-              <ToggleButton key={k} label={KIND_LABEL[k]} icon={<Icon icon={glyph(KIND_ICON[k])} />} pressedIcon={<Icon icon={glyph("check")} />} isPressed={kind === k} onPressedChange={(on) => setKind(on ? k : undefined)} />
-            ))}
-            </HStack>
-          </ChipStrip>
-        </VStack>
-      )}
       <VStack gap={2}>
-        <DateInput label={pro ? "Day" : "Due"} isOptional value={due ? asDate(due) : undefined} onChange={(v) => setDue(v)} hasClear format="date_weekday" weekStartsOn={weekStartDay()} />
-        <ChipStrip>
-          <HStack gap={2} role="group" aria-label="Quick days">
+        <Text type="label">{pro ? "Day" : "Due"}</Text>
+        <HStack gap={2} wrap="wrap" role="group" aria-label="Quick days">
           {dueChips.filter(([d], i, a) => a.findIndex(([x]) => x === d) === i).map(([d, label]) => (
-            <ToggleButton key={label} label={label} isPressed={due === d} onPressedChange={(on) => { haptic("tap"); setDue(on ? d : undefined); }} />
+            <ToggleButton key={label} label={label} isPressed={due === d && !picking} onPressedChange={(on) => { haptic("tap"); setPicking(false); setDue(on ? d : undefined); }} />
           ))}
-          </HStack>
-        </ChipStrip>
+          <ToggleButton label="Pick a day" isIconOnly icon={<Icon icon={glyph("calendar")} />} isPressed={picking || offChip} onPressedChange={(on) => { haptic("tap"); setPicking(on); if (!on && offChip) setDue(undefined); }} />
+        </HStack>
+        {(picking || (offChip && !q?.spans.some((x) => x.kind === "day"))) && <DateInput label={pro ? "Day" : "Due"} isLabelHidden value={due ? asDate(due) : undefined} onChange={(v) => setDue(v)} hasClear format="date_weekday" weekStartsOn={weekStartDay()} />}
       </VStack>
-      {pro && due && (
-        <>
-          <Switch label="At a set time" value={timed} onChange={setTimed} labelSpacing="spread" labelPosition="start" />
-          {timed && (
-            <HStack gap={3}>
-              <TimeInput label="Starts" value={asTime(time)} onChange={(v) => v && setTime(v)} width="100%" hourFormat="24h" />
-              <Selector label="Takes" presentation="adaptive" width="100%" value={String(mins)} onChange={(v) => v && setMins(Number(v))} options={LENGTHS.map((m) => ({ value: String(m), label: lengthLabel(m) }))} />
-            </HStack>
+      {!editing && (
+        <VStack gap={2}>
+          <Text type="label" id="task-repeat">Repeats</Text>
+          <HStack gap={2} wrap="wrap" role="group" aria-labelledby="task-repeat">
+            {REPEATS.filter((r) => r.chip).map((r) => (
+              <ToggleButton key={r.value} label={r.chip!} isPressed={repeat === r.value || (r.value === "week" && repeat === "2week")} onPressedChange={(on) => { haptic("tap"); setRepeat(on ? r.value : "never"); }} />
+            ))}
+          </HStack>
+          {(repeat === "week" || repeat === "2week") && (
+            <Switch label="Every other week" value={repeat === "2week"} onChange={(on) => setRepeat(on ? "2week" : "week")} labelSpacing="spread" labelPosition="start" />
           )}
-        </>
-      )}
-      {pro && <TextInput label="Where" isOptional value={place} onChange={(v) => setPlace(v.slice(0, LIMITS.place))} placeholder="Clinic, school, garage…" />}
-      {pro && <TextArea label="Notes" isOptional rows={3} value={note} onChange={setNote} maxLength={LIMITS.note} placeholder="Bring the vaccine card" />}
-      {pro && canHide && (
-        <Switch label="Only me" description={onlyMe ? `Nobody else in ${sp?.name} can see it.` : "Everyone in the space can see it."} value={onlyMe} onChange={setOnlyMe} labelSpacing="spread" labelPosition="start" />
+          {repeat !== "never" && <Text type="supporting" color="secondary">{due ? `Starts ${fmtDateShort(due)}${repeat === "week" ? `, then every ${fmtWeekdayShort(due)}` : repeat === "2week" ? `, then every other ${fmtWeekdayShort(due)}` : ""}.` : "Starts today. Pick a day to start on another day."}</Text>}
+        </VStack>
       )}
       {!(pro && onlyMe) && members.length > 1 && (members.length <= 6 ? (
         <VStack gap={2}>
@@ -375,21 +368,49 @@ function TaskForm({ s, opts, onDone }: FormProps) {
           options={[{ value: "anyone", label: "Anyone" }, ...members.map((m) => ({ value: m.id, label: nameOf(s, m.id) }))]}
         />
       ))}
-      {!editing && (
-        <VStack gap={2}>
-          <Text type="label" id="task-repeat">Repeats</Text>
-          <ChipStrip>
-            <HStack gap={2} role="group" aria-labelledby="task-repeat">
-            {REPEATS.map((r) => (
-              <ToggleButton key={r.value} label={r.chip} isPressed={repeat === r.value} onPressedChange={() => { haptic("tap"); setRepeat(r.value); }} />
-            ))}
-            </HStack>
-          </ChipStrip>
-        </VStack>
-      )}
-      {!editing && repeat !== "never" && !due && <Text type="supporting" color="secondary">Starts today. Pick a due day to start on another day.</Text>}
       {canTakeTurns && (
         <Switch label="Take turns" description={`Passes to the next person each time it’s done: ${members.map((m) => nameOf(s, m.id)).join(", ")}`} value={turns} onChange={setTurns} labelSpacing="spread" labelPosition="start" />
+      )}
+      {pro && (
+        <Collapsible
+          isOpen={more}
+          onOpenChange={setMore}
+          trigger={
+            <VStack gap={0.5}>
+              <Text weight="semibold">More details</Text>
+              <Text type="supporting" color="secondary">{moreSummary || (canHide ? "Type, time, place, notes, only me" : "Type, time, place, notes")}</Text>
+            </VStack>
+          }
+        >
+          <VStack gap={4} paddingBlockStart={3}>
+            <VStack gap={2}>
+              <Text type="label" id="task-kind">Type</Text>
+              <HStack gap={2} wrap="wrap" role="group" aria-labelledby="task-kind">
+                {TASK_KINDS.map((k) => (
+                  <ToggleButton key={k} label={KIND_LABEL[k]} icon={<Icon icon={glyph(KIND_ICON[k])} />} pressedIcon={<Icon icon={glyph("check")} />} isPressed={kind === k} onPressedChange={(on) => { haptic("tap"); setKind(on ? k : undefined); }} />
+                ))}
+              </HStack>
+            </VStack>
+            {due ? (
+              <>
+                <Switch label="At a set time" value={timed} onChange={setTimed} labelSpacing="spread" labelPosition="start" />
+                {timed && (
+                  <HStack gap={3}>
+                    <TimeInput label="Starts" value={asTime(time)} onChange={(v) => v && setTime(v)} width="100%" hourFormat="24h" />
+                    <Selector label="Takes" presentation="adaptive" width="100%" value={String(mins)} onChange={(v) => v && setMins(Number(v))} options={LENGTHS.map((m) => ({ value: String(m), label: lengthLabel(m) }))} />
+                  </HStack>
+                )}
+              </>
+            ) : (
+              <Text type="supporting" color="secondary">Pick a day above to give it a time.</Text>
+            )}
+            <TextInput label="Where" isOptional value={place} onChange={(v) => setPlace(v.slice(0, LIMITS.place))} placeholder="Clinic, school, garage…" />
+            <TextArea label="Notes" isOptional rows={2} value={note} onChange={setNote} maxLength={LIMITS.note} placeholder="Bring the vaccine card" />
+            {canHide && (
+              <Switch label="Only me" description={onlyMe ? `Nobody else in ${sp?.name} can see it.` : "Everyone in the space can see it."} value={onlyMe} onChange={setOnlyMe} labelSpacing="spread" labelPosition="start" />
+            )}
+          </VStack>
+        </Collapsible>
       )}
       {!pro && editing && (d.kind || d.time || d.place || d.note) && (
         <Card variant="muted" padding={3}><VStack gap={1} aria-label="Details">
@@ -425,11 +446,11 @@ function TaskForm({ s, opts, onDone }: FormProps) {
   );
 }
 
-const REPEATS: { value: string; label: string; chip: string; rule?: { every: RepeatUnit; interval: number } }[] = [
-  { value: "never", label: "Doesn’t repeat", chip: "Once" },
+const REPEATS: { value: string; label: string; chip?: string; rule?: { every: RepeatUnit; interval: number } }[] = [
+  { value: "never", label: "Doesn’t repeat" },
   { value: "day", label: "Every day", chip: "Daily", rule: { every: "day", interval: 1 } },
   { value: "week", label: "Every week", chip: "Weekly", rule: { every: "week", interval: 1 } },
-  { value: "2week", label: "Every 2 weeks", chip: "Every 2 weeks", rule: { every: "week", interval: 2 } },
+  { value: "2week", label: "Every 2 weeks", rule: { every: "week", interval: 2 } },
   { value: "month", label: "Every month", chip: "Monthly", rule: { every: "month", interval: 1 } },
 ];
 
