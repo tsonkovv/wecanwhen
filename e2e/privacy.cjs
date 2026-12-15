@@ -66,6 +66,8 @@ const M_ME_P = '00000000-0000-4000-8000-0000000000b3';
     if (path.startsWith('/rest/v1/rpc/')) {
       const fn = path.split('/').pop();
       rpc.push(fn);
+      // Photo of the day (WCW-064): the export adds your photos; none here.
+      if (fn === 'export_my_photos') return json(route, { day_photos: [], day_photo_hearts: [], day_photo_reports: [] });
       if (fn === 'export_my_data') return json(route, { format: 'wecanwhen-export', version: 1, account: { id: U, email: user.email }, spaces: rows().spaces });
       if (fn === 'transfer_ownership') {
         const body = JSON.parse(r.postData() || '{}');
@@ -101,6 +103,7 @@ const M_ME_P = '00000000-0000-4000-8000-0000000000b3';
   ok(/^wecanwhen-account-\d{4}-\d{2}-\d{2}\.json$/.test(dl.suggestedFilename()), 'export downloads a dated JSON file');
   const exported = JSON.parse(require('fs').readFileSync(await dl.path(), 'utf8'));
   ok(exported.format === 'wecanwhen-export' && rpc.includes('export_my_data'), 'export comes from export_my_data()');
+  ok(rpc.includes('export_my_photos') && Array.isArray(exported.day_photos) && Array.isArray(exported.day_photo_files), 'export includes your photos (export_my_photos)');
 
   // 2. Delete is blocked until the shared space is handed over
   const handover = p.getByRole('button', { name: /Hand over Home to Jamie/ });
