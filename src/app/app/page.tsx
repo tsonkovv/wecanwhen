@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { Avatar } from "@astryxdesign/core/Avatar";
 import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
@@ -10,12 +10,16 @@ import { VStack } from "@astryxdesign/core/VStack";
 import { glyph } from "@/components/ui/glyph";
 import { PageHeader, SpaceFilter } from "@/components/ui/kit";
 import { TodayEditor } from "@/components/today/TodayEditor";
+import { TodayProPrompt } from "@/components/today/ProPrompt";
+import { budgetSpace } from "@/components/app/Budget";
 import { TodayWidget, type WidgetCtx } from "@/components/today/Widgets";
 import "@/components/today/today.css";
 import { fmtDateLong, greeting, todayISO } from "@/lib/dates";
 import { nextSharedTime } from "@/lib/plan";
 import { haptic, isOn, setPrefs, usePrefs } from "@/lib/prefs";
-import { useTodayPro } from "@/lib/todayPro";
+import { useSpacePro, useTodayPro } from "@/lib/todayPro";
+import { useEntitledSpaces } from "@/lib/proTrial";
+import { timelineUnlocked, todayHours } from "@/lib/timeline";
 import { cloudEnabled } from "@/lib/cloud/client";
 import { useAppState, ME } from "@/lib/store";
 import { togetherLine } from "@/lib/togetherLine";
@@ -56,6 +60,16 @@ export default function TodayPage() {
     ...(!cloudEnabled ? ["photos" as const] : []),
   ];
   const shown = visibleWidgets(layout, unavailable);
+  // Cards Pro would unlock, in Today's order: they stay quiet, one prompt above the first carries the ask.
+  const entitled = useEntitledSpaces();
+  const tlSpace = todayHours(s, today, now).space;
+  const bSpace = budgetSpace(s);
+  const budgetPro = useSpacePro(bSpace?.id);
+  const locked = shown.flatMap((w): { w: Widget; sp: { id: string; name: string }; what: string }[] =>
+    w === "shifts" && tlSpace && !timelineUnlocked(tlSpace.id, (id) => entitled.has(id)) ? [{ w, sp: tlSpace, what: "everyone on one timeline" }]
+    : w === "budget" && bSpace && !budgetPro ? [{ w, sp: bSpace, what: "a shared monthly budget" }]
+    : []);
+  const promptBefore = locked[0]?.w;
   const ctx: WidgetCtx = { s, now, today, choresShown: shown.includes("chores") };
 
   // "You and Mia are both free tonight": only from a confirmed window, never a guess.
@@ -90,7 +104,12 @@ export default function TodayPage() {
       />
       <SpaceFilter s={s} />
 
-      {shown.map((w) => <TodayWidget key={w} w={w} ctx={ctx} />)}
+      {shown.map((w) => (
+        <Fragment key={w}>
+          {w === promptBefore && <TodayProPrompt spaceId={locked[0].sp.id} spaceName={locked[0].sp.name} what={locked.filter((l) => l.sp.id === locked[0].sp.id).map((l) => l.what)} />}
+          <TodayWidget w={w} ctx={ctx} />
+        </Fragment>
+      ))}
 
       <VStack gap={3} className="today-arrange">
         <HStack justify="center">

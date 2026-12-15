@@ -22,6 +22,7 @@ import { VStack } from "@astryxdesign/core/VStack";
 import { useAdd } from "@/components/app/add/AddSheet";
 import { glyph } from "@/components/ui/glyph";
 import { Tile } from "@/components/ui/kit";
+import { ProLock } from "@/components/today/ProPrompt";
 import { todayISO } from "@/lib/dates";
 import { daysInMonth, monthOf, monthScore, type MonthScore } from "@/lib/domain/budget";
 import { formatMoney, parseAmountMinor, type Currency } from "@/lib/domain/money";
@@ -85,9 +86,10 @@ export function BudgetBoard({ s, sp, place }: { s: State; sp: Space; place: "tod
           <VStack gap={2}>
             <VStack gap={0.5}>
               <Text weight="semibold">One budget for the month</Text>
-              <Text color="secondary" textWrap="pretty">Set what you share each month and see, as costs come in, who paid what and what ran over the usual. Part of Pro.</Text>
+              <Text color="secondary" textWrap="pretty">Set what you share each month and see, as costs come in, who paid what and what ran over the usual.{place === "today" ? "" : " Part of Pro."}</Text>
             </VStack>
-            <HStack><Button variant="secondary" label="See Pro" href="/app/pro" /></HStack>
+            {/* Today has one Pro prompt for all its locked cards (ProPrompt.tsx); here only a quiet lock. */}
+            {place === "today" ? <ProLock /> : <HStack><Button variant="secondary" label="See Pro" href={`/app/pro?space=${encodeURIComponent(sp.id)}`} /></HStack>}
           </VStack>
         </HStack>
       </Card>

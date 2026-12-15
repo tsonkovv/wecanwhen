@@ -31,6 +31,7 @@ import { useEntitledSpaces } from "@/lib/proTrial";
 import { ME } from "@/lib/store";
 import { gapsTogether, timelineUnlocked, todayHours, type Gap } from "@/lib/timeline";
 import type { WidgetCtx } from "./Widgets";
+import { ProLock } from "./ProPrompt";
 
 /** One hour on the strip, in px: about four hours fit beside the faces on a phone. */
 const HOUR_PX = 72;
@@ -94,7 +95,7 @@ export function TimelineCard({ s, now, today, top }: Pick<WidgetCtx, "s" | "now"
   ) : space && !unlocked ? (
     <HStack justify="between" vAlign="center" gap={3}>
       <Text type="supporting" color="secondary" textWrap="pretty">See everyone in {space.name} on the timeline, and when you’re all free.</Text>
-      <span className="no-shrink"><Button variant="secondary" size="md" label="See Pro" href={`/app/pro?space=${encodeURIComponent(space.id)}`} /></span>
+      <span className="no-shrink"><ProLock /></span>
     </HStack>
   ) : null;
 
