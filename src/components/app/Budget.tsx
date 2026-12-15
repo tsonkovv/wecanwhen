@@ -11,6 +11,7 @@
  */
 import { useState } from "react";
 import { Avatar } from "@astryxdesign/core/Avatar";
+import { avatarSrc } from "@/lib/avatars";
 import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
 import { Heading } from "@astryxdesign/core/Heading";
@@ -26,7 +27,7 @@ import { todayISO } from "@/lib/dates";
 import { categoryOf, categoryScores, daysInMonth, monthOf, monthScore, OTHER_ID, type BudgetCategory, type CategoryScore, type MonthScore } from "@/lib/domain/budget";
 import { formatMoney, type Currency } from "@/lib/domain/money";
 import { haptic } from "@/lib/prefs";
-import { actions, memberName, ME, type Space, type State } from "@/lib/store";
+import { actions, memberAvatar, memberName, ME, type Space, type State } from "@/lib/store";
 import { useSpacePro } from "@/lib/todayPro";
 import { BudgetFields, draftFrom, readDraft, type BudgetDraft } from "@/components/app/BudgetFields";
 import { hues, Swatch, type Hue } from "@/components/app/BudgetChart";
@@ -289,12 +290,12 @@ export function BudgetBoard({ s, sp, place }: { s: State; sp: Space; place: "tod
             <VStack gap={2}>
               <HStack justify="between" vAlign="center" gap={2}>
                 <HStack gap={2} vAlign="center">
-                  <Avatar name={fullName(a.memberId)} size="sm" tooltip={false} />
+                  <Avatar name={fullName(a.memberId)} src={avatarSrc(memberAvatar(s, a.memberId))} size="sm" tooltip={false} />
                   <Text weight="semibold" hasTabularNumbers><span key={a.paidMinor} className="budget-tick">{fmt(a.paidMinor)}</span></Text>
                 </HStack>
                 <HStack gap={2} vAlign="center">
                   <Text weight="semibold" hasTabularNumbers><span key={b.paidMinor} className="budget-tick">{fmt(b.paidMinor)}</span></Text>
-                  <Avatar name={fullName(b.memberId)} size="sm" tooltip={false} />
+                  <Avatar name={fullName(b.memberId)} src={avatarSrc(memberAvatar(s, b.memberId))} size="sm" tooltip={false} />
                 </HStack>
               </HStack>
               <span className="budget-tug" role="img" aria-label={`Paid this month: ${nameOf(a.memberId)} ${fmt(a.paidMinor)}, ${nameOf(b.memberId)} ${fmt(b.paidMinor)}`}>

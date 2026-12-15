@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { AvatarGroup } from "@astryxdesign/core/AvatarGroup";
 import { Avatar } from "@astryxdesign/core/Avatar";
+import { avatarSrc } from "@/lib/avatars";
 import { FormSheet } from "@/components/ui/FormSheet";
 import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
@@ -20,7 +21,7 @@ import { SpaceBadge } from "@/components/app/SpaceBadge";
 import { glyph } from "@/components/ui/glyph";
 import { PageHeader } from "@/components/ui/kit";
 import { canCreateSharedSpace, PLAN_LIMITS, type SpaceKind } from "@/lib/domain/entitlements";
-import { ActionError, actions, ownedSharedCount, spaceMemberCap, useAppState, ME } from "@/lib/store";
+import { ActionError, actions, memberAvatar, ownedSharedCount, spaceMemberCap, useAppState, ME } from "@/lib/store";
 
 const kindLabel: Record<SpaceKind, string> = { personal: "Personal", couple: "Couple", household: "Home", family: "Family", friends: "Friends", travel: "Trip", custom: "Custom" };
 const kindHint: Partial<Record<SpaceKind, string>> = { couple: "You and your partner", household: "Flatmates, family home", family: "Parents, kids, grandparents", friends: "Your crew", travel: "One trip, everyone going", custom: "Anything else" };
@@ -72,7 +73,7 @@ export default function SpacesPage() {
                 description={`${kindLabel[sp.kind]} · ${sp.kind === "personal" ? "only you" : peopleCount(sp.members.length)}${openItems ? ` · ${openItems} open` : ""}`}
                 endContent={
                   sp.kind !== "personal" ? (
-                    <AvatarGroup size="sm">{sp.members.slice(0, 4).map((m) => <Avatar key={m.id} name={m.id === ME ? s.profile.name : m.name} tooltip={false} />)}</AvatarGroup>
+                    <AvatarGroup size="sm">{sp.members.slice(0, 4).map((m) => <Avatar key={m.id} name={m.id === ME ? s.profile.name : m.name} src={avatarSrc(memberAvatar(s, m.id))} tooltip={false} />)}</AvatarGroup>
                   ) : undefined
                 }
               />

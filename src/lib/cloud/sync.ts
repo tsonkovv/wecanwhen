@@ -391,7 +391,8 @@ async function apply(c: SupabaseClient, op: Op) {
   const s = getState();
   const me: MeMap = s.cloud?.me ?? {};
   if (op.kind === "profile") {
-    check(await c.from("profiles").update({ display_name: s.profile.name.slice(0, 60), currency: s.profile.currency }).eq("id", userId!));
+    // avatar: the database copies it to my rows in every space (20261215201000_profile_avatar).
+    check(await c.from("profiles").update({ display_name: s.profile.name.slice(0, 60), currency: s.profile.currency, avatar: s.profile.avatar ?? null }).eq("id", userId!));
     check(await c.from("space_members").update({ display_name: s.profile.name.slice(0, 60) }).eq("user_id", userId!));
     return;
   }
@@ -642,9 +643,9 @@ async function pull(c: SupabaseClient) {
   const ids = [...new Set(mine.map((m) => m.space_id))];
   const here: Scope = { col: "space_id", ids };
   const [profile, spaces, members, events, availability, tasks, shopping, notes, polls, pollOptions, pollVotes, expenses, shares, settlements, responses, budgets, activity] = await Promise.all([
-    c.from("profiles").select("id, display_name, currency").eq("id", uid).maybeSingle().then((r) => { if (r.error) throw toError(r.error, r.status); return r.data; }),
+    c.from("profiles").select("id, display_name, currency, avatar").eq("id", uid).maybeSingle().then((r) => { if (r.error) throw toError(r.error, r.status); return r.data; }),
     all(c, "spaces", "id, name, kind, owner_id, created_at", undefined, "id", { col: "id", ids }),
-    all(c, "space_members", "id, space_id, user_id, display_name, role", undefined, "id", here),
+    all(c, "space_members", "id, space_id, user_id, display_name, role, avatar", undefined, "id", here),
     all(c, "events", "*", undefined, "id", here),
     all(c, "availability", "*", recent, "id", here),
     all(c, "tasks", "*", undefined, "id", here),
@@ -689,6 +690,7 @@ async function pull(c: SupabaseClient) {
       onboarded: true,
       name: chosen.name,
       currency: profilePending || !p ? cur.profile.currency : p.currency,
+      avatar: profilePending || !p ? cur.profile.avatar : p.avatar,
     },
     activeSpaceId: cur.activeSpaceId && merged.spaces.some((x) => x.id === cur.activeSpaceId) ? cur.activeSpaceId : null,
     cloud: { userId: uid, me: { ...(cur.cloud?.me ?? {}), ...me } },

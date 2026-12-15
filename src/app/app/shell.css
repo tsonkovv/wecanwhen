@@ -244,6 +244,20 @@
 /* Settings (WCW-035): accent swatches, 48 px targets, a ring on the chosen one. */
 @layer app {
   .shell .grow { flex: 1 1 auto; }
+  /* Picture picker (WCW-107): a grid of drawn portraits, the chosen one ringed in the accent. */
+  .shell .avatar-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 12px 8px; }
+  .shell .avatar-option { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 0; border: 0; background: none; color: var(--color-text-secondary); font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  .shell .avatar-option small { font-size: 0.75rem; line-height: 1.2; text-align: center; overflow-wrap: anywhere; }
+  .shell .avatar-option-face { display: inline-flex; border-radius: 50%; transition: transform 160ms cubic-bezier(.2, .8, .2, 1), box-shadow 160ms ease; }
+  .shell .avatar-option:active .avatar-option-face { transform: scale(.92); }
+  .shell .avatar-option[aria-checked="true"] { color: var(--color-text-primary); font-weight: 650; }
+  .shell .avatar-option[aria-checked="true"] .avatar-option-face { box-shadow: 0 0 0 3px var(--color-background-body), 0 0 0 5px var(--color-accent); }
+  .shell .avatar-option:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; border-radius: 12px; }
+  .shell .avatar-preview { display: inline-flex; border-radius: 50%; flex-shrink: 0; }
+  @media (prefers-reduced-motion: no-preference) {
+    .shell .avatar-preview.is-picked { animation: avatar-settle 420ms cubic-bezier(.3, 1.4, .5, 1) both; }
+  }
+  @keyframes avatar-settle { 0% { transform: scale(.82) rotate(-6deg); } 60% { transform: scale(1.06) rotate(2deg); } 100% { transform: none; } }
   .shell .accent-row { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
   .shell .accent-swatch {
     display: grid; justify-items: center; gap: 6px; min-height: 48px; padding: 4px 0; border: 0; background: none;

@@ -28,7 +28,7 @@ import { applyPollEdit, type OptionDraft } from "./domain/pollEdit";
 
 export const ME = "me";
 
-export interface Member { id: string; name: string; /** has joined with an account (cloud spaces) */ account?: boolean }
+export interface Member { id: string; name: string; /** has joined with an account (cloud spaces) */ account?: boolean; /** Their drawn character (WCW-107), a key from ./avatars. */ avatar?: string }
 export interface Space { id: string; name: string; kind: SpaceKind; members: Member[]; createdAt: number; owner: string }
 export interface CalEvent { id: string; spaceId: string; title: string; start: number; end: number; allDay: boolean; note?: string; fromPollId?: string; /** Who's in (WCW-052): member id -> going, maybe or can't. */ rsvp?: Record<string, Answer> }
 export interface AvailabilityEntry { id: string; spaceId: string; memberId: string; start: number; end: number; status: AvailabilityStatus; /** What it is ("Gym", "Night"), written only in Pro spaces, where the group sees it (WCW-056). */ label?: string }
@@ -51,7 +51,7 @@ export interface Budget { id: string; spaceId: string; currency: Currency; month
 export interface State {
   /** Schema version, see ./domain/schema.ts. May be newer than CURRENT_SCHEMA after a rollback. */
   v: number;
-  profile: { name: string; onboarded: boolean; currency: Currency };
+  profile: { name: string; onboarded: boolean; currency: Currency; /** Your drawn character (WCW-107), a key from ./avatars; none = initials. */ avatar?: string };
   spaces: Space[];
   events: CalEvent[];
   availability: AvailabilityEntry[];
@@ -317,6 +317,9 @@ const fullOnFree = (cap: number) =>
     ? `Free includes one space of up to ${PLAN_LIMITS.free.membersPerSharedSpace} people and one of up to ${cap}, and this is the smaller one. Pro makes room for ${memberCap(true)}.`
     : `Free spaces hold up to ${cap} people. Pro makes room for ${memberCap(true)}.`;
 export const spaceById = (s: State, id: string | null | undefined) => s.spaces.find((x) => x.id === id);
+/** Someone's drawn character key, or undefined for initials (WCW-107). */
+export const memberAvatar = (s: State, id: string): string | undefined =>
+  id === ME ? s.profile.avatar : s.spaces.flatMap((x) => x.members).find((m) => m.id === id)?.avatar;
 export const memberName = (s: State, id: string) =>
   id === ME ? s.profile.name || "You" : s.spaces.flatMap((x) => x.members).find((m) => m.id === id)?.name ?? FORMER_MEMBER;
 /** Shown for an id whose member was removed before removal was blocked (QA-08). */
@@ -392,6 +395,10 @@ export const actions = {
       profile: { ...s.profile, name },
       spaces: s.spaces.map((sp) => ({ ...sp, members: sp.members.map((m) => (m.id === ME ? { ...m, name } : m)) })),
     }));
+  },
+  /** Pick a drawn character as your picture, or undefined for initials (WCW-107). */
+  setAvatar(avatar: string | undefined) {
+    update((s) => ({ profile: { ...s.profile, avatar } }));
   },
   setCurrency(currency: Currency) {
     update((s) => ({ profile: { ...s.profile, currency } }));

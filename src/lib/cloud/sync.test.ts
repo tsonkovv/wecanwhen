@@ -22,6 +22,21 @@ const rows = (over: Partial<CloudRows> = {}): CloudRows => ({
 const withData = (patch: Partial<State>): State => ({ ...emptyState(), profile: { name: "Alex", onboarded: true, currency: "EUR" }, ...patch });
 
 describe("rows -> local", () => {
+  it("brings each member's drawn picture and mine, dropping keys this app doesn't know (WCW-107)", () => {
+    const r = rowsToLocal(rows({
+      profile: { id: U, display_name: "Alex", currency: "CZK", avatar: "otter" },
+      members: [
+        { id: JAMIE, space_id: S, user_id: "u2", display_name: "Jamie", role: "member", avatar: "fox" },
+        { id: MY, space_id: S, user_id: U, display_name: "Alex", role: "owner", avatar: "otter" },
+        { id: "m3", space_id: S, user_id: null, display_name: "Kai", role: "member", avatar: "<script>" },
+      ],
+    }), U);
+    expect(r.profile?.avatar).toBe("otter");
+    const people = r.data.spaces[0].members;
+    expect(people.find((m) => m.name === "Jamie")?.avatar).toBe("fox");
+    expect(people.find((m) => m.name === "Kai")?.avatar).toBeUndefined();
+  });
+
   it("attaches who's in answers to plans, with my row as 'me' (WCW-052)", () => {
     const E = "00000000-0000-0000-0000-0000000000e9";
     const ev = { id: E, space_id: S, title: "Dinner", starts_at: "2026-12-19T18:00:00Z", ends_at: "2026-12-19T20:00:00Z", all_day: false, note: null, from_poll_id: null };
@@ -139,6 +154,10 @@ describe("diff and outbox", () => {
     const renamed = { ...base, profile: { ...base.profile, name: "Al" }, spaces: base.spaces.map((s) => ({ ...s, members: s.members.map((m) => (m.id === "me" ? { ...m, name: "Al" } : m)) })) };
     expect(diffState(base, renamed)).toEqual([{ kind: "profile", id: "me", op: "put" }]);
     expect(diffState(base, { ...base, spaces: [], tasks: [] })).toEqual([{ kind: "space", id: S, op: "del" }]);
+  });
+
+  it("uploads the profile when the picture changes (WCW-107)", () => {
+    expect(diffState(base, { ...base, profile: { ...base.profile, avatar: "owl" } })).toEqual([{ kind: "profile", id: "me", op: "put" }]);
   });
 
   it("coalesces repeated changes and uploads parents first", () => {
