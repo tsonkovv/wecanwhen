@@ -74,8 +74,8 @@ const iso = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate(
   await p.goto(`${B}/app/find-time`);
   await p.getByRole('button', { name: 'Plan' }).first().waitFor();
   const labels = await p.locator('label').allTextContents();
-  const before = labels.some((t) => /9:00\s?AM–5:30\s?PM|09:00–17:30/.test(t));
-  const after = labels.some((t) => /6:30\s?PM–9:00\s?PM|18:30–21:00/.test(t));
+  const before = labels.some((t) => /9(:00)?\s?AM–5:30\s?PM|09:00–17:30/.test(t));
+  const after = labels.some((t) => /6:30\s?PM–9(:00)?\s?PM|18:30–21:00/.test(t));
   ok(before && after, `everyone is free until 17:30 and again from 18:30, around the to-do (${labels.filter((t) => /–/.test(t)).slice(0, 4).join(' | ')})`);
   ok(!(await p.getByText('Parents’ evening').isVisible()), 'Find time never shows what the to-do is');
 

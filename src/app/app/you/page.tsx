@@ -27,6 +27,7 @@ import { APP_VERSION, clearErrors } from "@/lib/diagnostics";
 import { requestGuide } from "@/lib/guide";
 import type { Currency } from "@/lib/domain/money";
 import { ActionError, ME, actions, useAppState } from "@/lib/store";
+import { clearAboutYou } from "@/lib/prefs";
 
 const noop = () => () => {};
 const isStandalone = () =>
@@ -220,9 +221,9 @@ export default function YouPage() {
         isOpen={confirmWipe}
         onOpenChange={setConfirmWipe}
         title="Delete all data on this device?"
-        description="Spaces, plans, lists and notes on this device are deleted. Export a backup first if you might want it."
+        description="Spaces, plans, lists, notes and your setup answers on this device are deleted. Export a backup first if you might want it."
         actionLabel="Delete everything"
-        onAction={() => { setConfirmWipe(false); actions.resetAll(); clearErrors(); }}
+        onAction={() => { setConfirmWipe(false); actions.resetAll(); clearAboutYou(); clearErrors(); }}
       />
     </VStack>
   );

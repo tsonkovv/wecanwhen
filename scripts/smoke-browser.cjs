@@ -20,6 +20,14 @@ const ok = (c, m) => { console.log(`${c ? '✓' : '✗'} ${m}`); if (!c) failed+
   p.on('pageerror', (e) => errors.push(e.message));
   // Resource failures are judged by type below; the matching console line is not counted twice.
   p.on('console', (m) => { if (m.type() === 'error' && !m.text().startsWith('Failed to load resource')) errors.push(m.text()); });
+  // Requests the service worker makes while installing (it precaches every page and script).
+  const swPending = new Set();
+  const swFailed = [];
+  let swDone = 0;
+  const swPath = (r) => new URL(r.url()).pathname;
+  ctx.on('request', (r) => { if (r.serviceWorker()) swPending.add(swPath(r)); });
+  ctx.on('requestfinished', (r) => { if (r.serviceWorker()) { swPending.delete(swPath(r)); swDone++; } });
+  ctx.on('requestfailed', (r) => { if (r.serviceWorker()) { swPending.delete(swPath(r)); swFailed.push(`${swPath(r)} (${r.failure()?.errorText})`); } });
   const broken = [];
   const missingImages = [];
   p.on('response', (r) => {
@@ -34,12 +42,28 @@ const ok = (c, m) => { console.log(`${c ? '✓' : '✗'} ${m}`); if (!c) failed+
   ok(await p.locator('text=Try it with demo data').isVisible(), 'app opens to onboarding');
 
   await p.waitForFunction(() => navigator.serviceWorker && navigator.serviceWorker.controller, null, { timeout: 30000 }).catch(() => {});
-  const sw = await p.evaluate(() => new Promise((res) => {
-    const c = navigator.serviceWorker.controller; if (!c) return res(null);
+  // Ask the active worker itself: on a slow runner it can be activated before it has
+  // claimed this page (controller still null), which is not a failure of the release.
+  const sw = await p.evaluate(() => new Promise(async (res) => {
+    setTimeout(() => res(null), 10000);
+    const reg = await navigator.serviceWorker.ready;
+    const c = navigator.serviceWorker.controller || reg.active; if (!c) return res(null);
     const ch = new MessageChannel(); ch.port1.onmessage = (e) => res(e.data); c.postMessage({ type: 'GET_VERSION' }, [ch.port2]);
-    setTimeout(() => res(null), 3000);
   }));
   ok(!!sw, `service worker active (${sw})`);
+  if (!sw) {
+    // Say why, so a CI failure can be traced without reproducing it.
+    const state = await p.evaluate(async () => {
+      const r = await navigator.serviceWorker.getRegistration();
+      if (!r) return 'no registration';
+      const s = (w) => (w ? w.state : '-');
+      return `installing=${s(r.installing)} waiting=${s(r.waiting)} active=${s(r.active)} controller=${!!navigator.serviceWorker.controller}`;
+    }).catch((e) => 'could not read: ' + e.message);
+    console.log(`  service worker registration: ${state}`);
+    console.log(`  service worker requests: ${swDone} finished, ${swFailed.length} failed, ${swPending.size} still open`);
+    for (const f of swFailed.slice(0, 10)) console.log(`    failed: ${f}`);
+    for (const u of [...swPending].slice(0, 10)) console.log(`    open: ${u}`);
+  }
   if (expected) ok(typeof sw === 'string' && sw.startsWith(expected + '-'), `service worker is release ${expected}`);
 
   await ctx.setOffline(true);

@@ -67,6 +67,10 @@ export default function Privacy() {
           shopping lists, notes, polls and votes, costs, shares and payments between members;
         </li>
         <li>
+          photos you share as the photo of the day in a shared space, with an optional caption, and who hearted or
+          reported a photo (see Photos below);
+        </li>
+        <li>
           names of people you add to a space who have no account (for example a child or a flatmate), as you typed them;
         </li>
         <li>
@@ -92,10 +96,33 @@ export default function Privacy() {
         again.
       </p>
 
+      <h2>Photos</h2>
+      <p>
+        With an account, each member can share one photo a day in a shared space. Before a photo leaves your phone, it
+        is resized and saved again on your device, which removes its location and camera details (EXIF). It is stored
+        in a private storage area in the EU and only members of that space can see it, through links that expire
+        after an hour. Photos are deleted automatically 30 days after they are shared; use Save to phone to keep one.
+        You can delete your own photo at any time, and the owner of the space can remove any photo in it. If you
+        report a photo, it is hidden for you at once; if two members report it, it is hidden for everyone and we
+        review it, and we delete it if it breaks our <Link href="/terms">terms</Link> or the law. Only share photos
+        of other people if they are happy with it.
+      </p>
+
       <h2>Calendar files</h2>
       <p>
         When you import a calendar file (.ics), it is read on your device. Only the busy times you choose to keep are
         added to your plans, and they are synced only if you use an account.
+      </p>
+
+      <h2>Your age range, when you work and your area</h2>
+      <p>
+        When you first set up {BRAND.name} we ask for an age range (or “Prefer not to say”), when you usually work
+        (for example daytime, shifts or nights) and, if you want, your town or area. We ask for a range, never your
+        birth date, and a town is enough: we never need a street address. These answers are kept only
+        in your browser on your device: they are not sent to us, not synced to your account and not shown to the people
+        in your spaces. We use them only to set the app up for you, for example to put shift tools first or to
+        work out your time zone and places to meet. You can change or clear them in Settings. They are included when
+        you export a copy on the You tab and deleted when you delete all data on this device or delete your account.
       </p>
 
       <h2>What we count, and what we don’t</h2>
@@ -117,7 +144,7 @@ export default function Privacy() {
       <h2>Cookies and storage on your device</h2>
       <p>
         {BRAND.name} sets no cookies. It uses your browser’s own storage only for what you asked it to do: your plans
-        when you have no account, your sign-in session, changes waiting to sync while you are offline, your settings,
+        when you have no account, your sign-in session, changes waiting to sync while you are offline, your settings and setup answers (age range, working time, town or area),
         a pending invite while you sign in, and the name you use on Free Together. This is strictly necessary to provide
         the service, so it needs no consent banner. Nothing in it is read by anyone else. Clearing your browser data
         removes all of it.
@@ -153,7 +180,7 @@ export default function Privacy() {
       <p>These providers process data for us, only on our instructions and under data processing agreements:</p>
       <ul>
         <li>
-          <strong>Supabase</strong>: database, sign-in and server functions. Your account and synced spaces are stored
+          <strong>Supabase</strong>: database, sign-in, photo storage and server functions. Your account and synced spaces are stored
           in its EU region (Frankfurt, Germany).
         </li>
         <li>
@@ -185,6 +212,11 @@ export default function Privacy() {
           In spaces shared with others, your past entries stay as “Former member”, without your name or account, so
           shared plans and balances stay correct.
         </li>
+        <li>
+          Photos of the day: 30 days after they are shared, or sooner if you delete them, the space owner removes them,
+          or you delete your account; your photos and hearts go with your account. Removed photo files are cleared
+          from storage within a day.
+        </li>
         {backups && <li>Database backups: {backups}.</li>}
         {logs && <li>Website access logs: {logs}.</li>}
         <li>Invoices and tax records, once Pro is on sale: as long as tax and accounting law requires.</li>
@@ -202,7 +234,7 @@ export default function Privacy() {
         <li>withdraw consent at any time, where we ever ask for it.</li>
       </ul>
       <p>
-        When signed in, you can download all your account data (as a JSON file) or delete your account yourself on the
+        When signed in, you can download all your account data (as a JSON file, with the photos you shared) or delete your account yourself on the
         You tab. For anything else, write to {mail} from the email address of your account, so we can check it is you.
         We reply within one month. If a request is complex we may need two more months, and we will tell you why within
         the first month. Using your rights is free.

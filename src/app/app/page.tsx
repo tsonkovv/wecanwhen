@@ -1,53 +1,84 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Avatar } from "@astryxdesign/core/Avatar";
-import { AvatarGroup } from "@astryxdesign/core/AvatarGroup";
-import { Badge } from "@astryxdesign/core/Badge";
 import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
-import { ClickableCard } from "@astryxdesign/core/ClickableCard";
-import { EmptyState } from "@astryxdesign/core/EmptyState";
-import { Heading } from "@astryxdesign/core/Heading";
 import { HStack } from "@astryxdesign/core/HStack";
 import { Icon } from "@astryxdesign/core/Icon";
-import { List, ListItem } from "@astryxdesign/core/List";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
-import { useAdd } from "@/components/app/add/AddSheet";
 import { glyph } from "@/components/ui/glyph";
-import { PageHeader, SectionHeader, SpaceFilter, Tile, useShopRows, useTaskRows } from "@/components/ui/kit";
-import { hueFor } from "@/components/ui/spaceHue";
-import { addDays, atLocal, fmtDateLong, fmtDayShort, fmtHours, fmtTime, greeting, isoFromMs, todayISO } from "@/lib/dates";
-import { needsDecision } from "@/lib/domain/pollLoop";
+import { PageHeader, SpaceFilter } from "@/components/ui/kit";
+import { TodayEditor } from "@/components/today/TodayEditor";
+import { TodayWidget, type WidgetCtx } from "@/components/today/Widgets";
+import "@/components/today/today.css";
+import { fmtDateLong, greeting, todayISO } from "@/lib/dates";
 import { nextSharedTime } from "@/lib/plan";
+import { haptic, isOn, setPrefs, usePrefs } from "@/lib/prefs";
+import { useTodayPro } from "@/lib/todayPro";
+import { cloudEnabled } from "@/lib/cloud/client";
+import { useAppState, ME } from "@/lib/store";
 import { togetherLine } from "@/lib/togetherLine";
-import { inScope, spaceById, useAppState, ME } from "@/lib/store";
-import { isOn, usePrefs, type TodayCard } from "@/lib/prefs";
+import { dominantKind, effectiveLayout, visibleWidgets, type Widget } from "@/lib/todayLayout";
+
+export const ARRANGE_FLAG = "wcw-arrange";
+function readArrangeFlag(): boolean {
+  try { return typeof window !== "undefined" && sessionStorage.getItem(ARRANGE_FLAG) === "1"; } catch { return false; }
+}
 
 /**
- * Today: what matters now, in the order you act on it. The next confirmed
- * shared time is the one hero (staging), then plans, open polls, to-dos and the
- * shopping list. Every list row acts in place: tick, swipe, tap.
+ * Today: what matters now, as cards in the order each person checks them
+ * (WCW-057). Everyone gets a sensible order for their kind of space; Pro lets
+ * you arrange it yourself (WCW-D64). Every list row acts in place.
  */
 export default function TodayPage() {
   const s = useAppState()!;
-  const add = useAdd();
   const today = todayISO();
   const [now] = useState(() => Date.now());
-  const horizon = atLocal(addDays(today, 7), "00:00");
-  const next = nextSharedTime(s);
-  const events = inScope(s, s.events).filter((e) => e.end > now && e.start < horizon).sort((a, b) => a.start - b.start).slice(0, 5);
-  const tasks = inScope(s, s.tasks).filter((t) => !t.done).sort((a, b) => (a.due ?? "9").localeCompare(b.due ?? "9")).slice(0, 5);
-  const shopping = inScope(s, s.shopping).filter((x) => !x.done);
-  const polls = inScope(s, s.polls).filter((p) => !p.confirmedOptionId);
-  const sharedSpaces = s.spaces.filter((x) => x.kind !== "personal");
-  const taskRow = useTaskRows(s, true);
-  const shopRow = useShopRows(s);
-  // Settings → Today and Features decide which cards show here.
   const prefs = usePrefs();
-  const show = (c: TodayCard) => !prefs.todayHidden.includes(c);
+  const pro = useTodayPro();
+  // Settings → "Arrange Today" leaves a one-visit flag: null = open once Pro is known.
+  const [editState, setEditing] = useState<boolean | null>(() => (readArrangeFlag() ? null : false));
+  const editing = (editState ?? false) || (editState === null && pro);
+  const [hint, setHint] = useState(false);
+  useEffect(() => { try { sessionStorage.removeItem(ARRANGE_FLAG); } catch { /* blocked storage */ } }, []);
+
+  const kind = dominantKind(s.spaces, s.activeSpaceId);
+  const work = prefs.work;
+  // A saved arrangement counts only with Pro; without it Today keeps the suggested order.
+  const saved = pro ? prefs.todayLayout : null;
+  const layout = effectiveLayout(saved, kind, prefs.todayHidden, work);
+  const unavailable: Widget[] = [
+    ...(!isOn(prefs, "polls") ? ["polls" as const] : []),
+    ...(!isOn(prefs, "shopping") ? ["shopping" as const] : []),
+    ...(!isOn(prefs, "expenses") ? ["balances" as const] : []),
+    // Photos are shared through an account; builds without one have nothing to show.
+    ...(!cloudEnabled ? ["photos" as const] : []),
+  ];
+  const shown = visibleWidgets(layout, unavailable);
+  const ctx: WidgetCtx = { s, now, today, choresShown: shown.includes("chores") };
+
   // "You and Mia are both free tonight": only from a confirmed window, never a guess.
+  const next = nextSharedTime(s);
   const line = next ? togetherLine(next.space.members.filter((m) => m.id !== ME).map((m) => m.name), next.window, now) : null;
+
+  const arrange = () => {
+    haptic("tap");
+    if (pro) { setEditing(true); window.scrollTo({ top: 0 }); } else setHint((h) => !h);
+  };
+
+  if (editing) {
+    return (
+      <TodayEditor
+        layout={layout}
+        unavailable={unavailable}
+        isDefault={!prefs.todayLayout}
+        onChange={(l) => setPrefs({ todayLayout: l })}
+        onReset={() => setPrefs({ todayLayout: null, todayHidden: [] })}
+        onDone={() => { setEditing(false); window.scrollTo({ top: 0 }); }}
+      />
+    );
+  }
 
   return (
     <VStack gap={6}>
@@ -59,129 +90,22 @@ export default function TodayPage() {
       />
       <SpaceFilter s={s} />
 
-      {!show("next") ? null : next ? (
-        <Card variant="green" padding={5} elevation="low">
-          <VStack gap={3}>
-            <HStack justify="between" vAlign="center">
-              <Text type="label" color="secondary">Next shared time</Text>
-              <Badge variant="success" label="Confirmed" icon={<Icon icon={glyph("check")} />} />
-            </HStack>
-            <VStack gap={1}>
-              <Heading level={2} type="display-3">{fmtDayShort(next.window.start)}</Heading>
-              <Text size="lg" hasTabularNumbers>
-                {fmtTime(next.window.start)}–{fmtTime(next.window.end)} · {fmtHours(next.window.end - next.window.start)}
-              </Text>
+      {shown.map((w) => <TodayWidget key={w} w={w} ctx={ctx} />)}
+
+      <VStack gap={3} className="today-arrange">
+        <HStack justify="center">
+          <Button variant="ghost" label="Arrange Today" icon={<Icon icon={glyph("sliders")} />} onClick={arrange} aria-expanded={pro ? undefined : hint} />
+        </HStack>
+        {hint && !pro && (
+          <Card variant="muted" padding={4}>
+            <VStack gap={2}>
+              <Text weight="semibold">Arranging Today comes with Pro</Text>
+              <Text color="secondary" textWrap="pretty">Put the cards you use most on top, add chores, balances or your week, and take off the rest. Until then, Today follows the kind of space you use.</Text>
+              <HStack><Button variant="secondary" label="About Pro" href="/app/pro" /></HStack>
             </VStack>
-            <HStack gap={2} vAlign="center">
-              <AvatarGroup size="sm">
-                {next.space.members.map((m) => <Avatar key={m.id} name={m.id === ME ? s.profile.name : m.name} />)}
-              </AvatarGroup>
-              <Text color="secondary">{next.space.name}</Text>
-            </HStack>
-            <HStack gap={2} wrap="wrap">
-              <Button variant="primary" label="Plan something" icon={<Icon icon={glyph("plus")} />} onClick={() => add("event", { date: isoFromMs(next.window.start), spaceId: next.space.id })} />
-              <Button variant="ghost" label="See all free times" href="/app/find-time" />
-            </HStack>
-          </VStack>
-        </Card>
-      ) : sharedSpaces.length ? (
-        <Card variant="purple" padding={5}>
-          <VStack gap={3}>
-            <Text type="label" color="secondary">No confirmed shared time yet</Text>
-            <Heading level={2}>When are you all free?</Heading>
-            <Text color="secondary">Add free and busy times and we’ll find the overlap. Unknown never counts as free.</Text>
-            <HStack><Button variant="primary" label="Find time" href="/app/find-time" /></HStack>
-          </VStack>
-        </Card>
-      ) : (
-        <Card variant="purple" padding={5}>
-          <VStack gap={3}>
-            <Heading level={2}>Make time for your people</Heading>
-            <Text color="secondary">Create a shared space for your partner, your home or your friends.</Text>
-            <HStack><Button variant="primary" label="Create a space" href="/app/spaces" /></HStack>
-          </VStack>
-        </Card>
-      )}
-
-      {show("upcoming") && <VStack gap={3} as="section" aria-labelledby="up-h">
-        <SectionHeader id="up-h" title="Coming up" action={<Button variant="ghost" label="Calendar" href="/app/calendar" />} />
-        {events.length === 0 ? (
-          <Card variant="muted">
-            <EmptyState isCompact title="Your week is wide open" description="Claim an evening before work does." actions={<Button label="Add a plan" variant="secondary" onClick={() => add("event")} />} />
-          </Card>
-        ) : (
-          <Card padding={0}>
-            <List hasDividers>
-              {events.map((e) => {
-                const sp = spaceById(s, e.spaceId);
-                return (
-                  <ListItem
-                    key={e.id}
-                    href={`/app/calendar?date=${isoFromMs(e.start)}`}
-                    startContent={<Tile hue={hueFor(sp?.kind)}>{new Date(e.start).getDate()}</Tile>}
-                    label={<Text weight="semibold">{e.title}</Text>}
-                    description={`${fmtDayShort(e.start)} · ${e.allDay ? "All day" : fmtTime(e.start)} · ${sp?.name ?? ""}`}
-                  />
-                );
-              })}
-            </List>
           </Card>
         )}
-      </VStack>}
-
-      {polls.length > 0 && isOn(prefs, "polls") && (
-        <VStack gap={3} as="section" aria-labelledby="poll-h">
-          <SectionHeader id="poll-h" title="Waiting for your vote" />
-          <Card padding={0}>
-            <List hasDividers>
-              {polls.map((p) => {
-                const votes = p.options.reduce((n, o) => n + o.votes.length, 0);
-                const mine = p.options.some((o) => o.votes.includes(ME));
-                return (
-                  <ListItem
-                    key={p.id}
-                    href={`/app/space?id=${p.spaceId}&tab=polls`}
-                    startContent={<Tile hue="orange"><Icon icon={glyph("poll")} /></Tile>}
-                    label={<Text weight="semibold">{p.question}</Text>}
-                    description={`${spaceById(s, p.spaceId)?.name ?? ""} · ${votes} vote${votes === 1 ? "" : "s"}`}
-                    endContent={needsDecision(p, today) ? <Badge variant="info" label="Decide" /> : mine ? <Badge variant="success" label="Voted" /> : <Badge variant="warning" label="Vote" />}
-                  />
-                );
-              })}
-            </List>
-          </Card>
-        </VStack>
-      )}
-
-      {show("tasks") && <VStack gap={3} as="section" aria-labelledby="task-h">
-        <SectionHeader id="task-h" title="To do" action={<Button variant="ghost" label="Add task" icon={<Icon icon={glyph("plus")} />} onClick={() => add("task")} />} />
-        {tasks.length === 0 ? (
-          <Card variant="muted"><EmptyState isCompact title="Nothing on anyone’s plate" description="Enjoy it while it lasts." /></Card>
-        ) : (
-          <Card padding={0}>
-            <List hasDividers>{tasks.map(taskRow)}</List>
-          </Card>
-        )}
-      </VStack>}
-
-      {isOn(prefs, "shopping") && <VStack gap={3} as="section" aria-labelledby="shop-h">
-        <SectionHeader id="shop-h" title="Shopping" action={<Button variant="ghost" label="Add items" icon={<Icon icon={glyph("plus")} />} onClick={() => add("shopping")} />} />
-        {shopping.length === 0 ? (
-          <Card variant="muted"><EmptyState isCompact title="Nothing to buy" description="Someone will remember the milk. Add it here when they do." /></Card>
-        ) : shopping.length <= 4 ? (
-          <Card padding={0}><List hasDividers>{shopping.map(shopRow)}</List></Card>
-        ) : (
-          <ClickableCard label={`${shopping.length} items to buy`} href={`/app/space?id=${shopping[0].spaceId}&tab=shopping`} padding={4}>
-            <HStack gap={3} vAlign="center">
-              <Tile hue="blue"><Icon icon={glyph("cart")} /></Tile>
-              <VStack gap={0.5}>
-                <Text weight="semibold">{shopping.length} items to buy</Text>
-                <Text color="secondary" maxLines={1}>{shopping.slice(0, 5).map((x) => x.title).join(", ")}…</Text>
-              </VStack>
-            </HStack>
-          </ClickableCard>
-        )}
-      </VStack>}
+      </VStack>
     </VStack>
   );
 }

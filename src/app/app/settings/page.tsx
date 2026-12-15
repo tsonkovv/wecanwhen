@@ -10,6 +10,7 @@ import { Switch } from "@astryxdesign/core/Switch";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
 import { ThemeControl } from "@/components/ThemeControl";
+import { useTodayPro } from "@/lib/todayPro";
 import { glyph } from "@/components/ui/glyph";
 import { PageHeader, SectionHeader, Tile, useUndoToast } from "@/components/ui/kit";
 import { addDays, fmtDateShort, fmtTime, startOfWeek, todayISO, atLocal } from "@/lib/dates";
@@ -17,6 +18,9 @@ import {
   ACCENTS, DEFAULT_PREFS, getPrefs, haptic, localeWeekStart, resetPrefs, setPrefs, usePrefs, weekStartDay,
   type Clock, type Feature, type Prefs, type StartScreen, type TextSize, type TodayCard, type WeekStart,
 } from "@/lib/prefs";
+import { AGE_RANGES, AREA_MAX, WORK, cleanArea, type AgeRange, type Work } from "@/lib/aboutYou";
+import { TextInput } from "@astryxdesign/core/TextInput";
+import { useState } from "react";
 
 const DAY_NAME = { 0: "Sunday", 1: "Monday", 6: "Saturday" } as const;
 
@@ -55,7 +59,11 @@ export default function SettingsPage() {
     if (message) toast(message, () => setPrefs(before));
   };
   const flip = <T extends string>(arr: T[], v: T) => (arr.includes(v) ? arr.filter((x) => x !== v) : [...arr, v]);
-  const changed = JSON.stringify(p) !== JSON.stringify(DEFAULT_PREFS);
+  // Setup answers aren't settings: they don't count as changes and survive a reset.
+  const changed = JSON.stringify({ ...p, work: null, ageRange: null }) !== JSON.stringify(DEFAULT_PREFS);
+  const pro = useTodayPro();
+  const arranged = pro && !!p.todayLayout;
+  const openArrange = () => { try { sessionStorage.setItem("wcw-arrange", "1"); } catch { /* blocked storage */ } };
 
   return (
     <VStack gap={6}>
@@ -177,15 +185,49 @@ export default function SettingsPage() {
           ]}
           presentation="adaptive"
         />
-        <Card padding={4}>
-          <VStack gap={3}>
-            <Text weight="semibold">Show on Today</Text>
-            {TODAY.map(({ c, label }) => {
-              const on = !p.todayHidden.includes(c);
-              return <Switch key={c} label={label} value={on} onChange={() => change({ todayHidden: flip(p.todayHidden, c) })} labelPosition="start" labelSpacing="spread" width="100%" />;
-            })}
-          </VStack>
-        </Card>
+        {arranged ? (
+          <Card padding={4}>
+            <HStack gap={3} vAlign="center" justify="between">
+              <VStack gap={0.5}>
+                <Text weight="semibold">Today, your way</Text>
+                <Text type="supporting" color="secondary">You chose which cards show and their order.</Text>
+              </VStack>
+              <Button variant="secondary" label="Arrange Today" href="/app" onClick={openArrange} />
+            </HStack>
+          </Card>
+        ) : (
+          <Card padding={4}>
+            <VStack gap={3}>
+              <Text weight="semibold">Show on Today</Text>
+              {TODAY.map(({ c, label }) => {
+                const on = !p.todayHidden.includes(c);
+                return <Switch key={c} label={label} value={on} onChange={() => change({ todayHidden: flip(p.todayHidden, c) })} labelPosition="start" labelSpacing="spread" width="100%" />;
+              })}
+              {pro && <HStack><Button variant="ghost" label="Arrange every card" icon={<Icon icon={glyph("sliders")} />} href="/app" onClick={openArrange} /></HStack>}
+            </VStack>
+          </Card>
+        )}
+      </VStack>
+
+      {/* ---------- About you (WCW-061) ---------- */}
+      <VStack gap={3} as="section" aria-labelledby="about-h">
+        <SectionHeader id="about-h" title="About you" />
+        <Selector
+          label="When you work"
+          value={p.work ?? "unset"}
+          onChange={(v) => v && change({ work: v === "unset" ? null : (v as Work) })}
+          options={[{ value: "unset", label: "Not set" }, ...WORK.map((w) => ({ value: w.id, label: w.label }))]}
+          presentation="adaptive"
+        />
+        <Selector
+          label="Age range"
+          value={p.ageRange ?? "unset"}
+          onChange={(v) => v && change({ ageRange: v === "unset" ? null : (v as AgeRange) })}
+          options={[{ value: "unset", label: "Not set" }, ...AGE_RANGES.map((a) => ({ value: a.id, label: a.label }))]}
+          presentation="adaptive"
+        />
+        <AreaField value={p.area} onSave={(area) => change({ area })} />
+        <Text type="supporting" color="secondary" textWrap="pretty">Only on this phone. Never uploaded or shown to people in your spaces.</Text>
       </VStack>
 
       {/* ---------- Features ---------- */}
@@ -227,5 +269,25 @@ export default function SettingsPage() {
         </HStack>
       )}
     </VStack>
+  );
+}
+
+/** Town or area: saved when you leave the field or press Enter, empty clears it. */
+function AreaField({ value, onSave }: { value: string | null; onSave: (area: string | null) => void }) {
+  const [draft, setDraft] = useState(value ?? "");
+  const save = () => { const next = cleanArea(draft); if (next !== value) onSave(next); };
+  return (
+    <TextInput
+      label="Town or area"
+      isOptional
+      description="For your time zone and places to meet. No street address needed."
+      value={draft}
+      onChange={(v) => setDraft(v.slice(0, AREA_MAX))}
+      onBlur={save}
+      onEnter={save}
+      placeholder="Town or neighbourhood"
+      autoComplete="address-level2"
+      width="100%"
+    />
   );
 }

@@ -1,0 +1,157 @@
+import { addDays, hhmmFromMs, intervalFrom, isoFromMs } from "./dates";
+import type { AvailabilityEntry } from "./store";
+import type { NewEntry } from "./fill";
+
+/**
+ * Paint shifts (WCW-056): a person makes their own shift buttons ("stamps"), picks one
+ * and taps or drags across a month to paint it on. A painted day is nothing new in the
+ * data: it is the ordinary free/busy entry the stamp's times give on that day, so Find
+ * time, sync and everyone else's view work unchanged. A day shows a stamp when its
+ * entries are exactly what that stamp would paint. Wall-clock times: a night that ends
+ * before it starts runs into the next morning, and a clock change keeps 22:00–06:00
+ * as 22:00–06:00 (one hour shorter or longer).
+ */
+
+export type StampHue = "orange" | "blue" | "purple" | "green" | "yellow" | "pink";
+export const STAMP_HUES: StampHue[] = ["orange", "blue", "purple", "green", "yellow", "pink"];
+
+export interface Stamp {
+  id: string;
+  name: string;
+  /** Busy for a shift, free for a day off you're happy to be asked out on. */
+  status: "busy" | "free";
+  /** "HH:MM"; a `to` at or before `from` ends the next day. */
+  from: string;
+  to: string;
+  hue: StampHue;
+}
+
+export const MAX_STAMPS = 8;
+export const MAX_STAMP_NAME = 12;
+
+/** A starting set a person edits to match their own rota. */
+export const STARTER_STAMPS: Stamp[] = [
+  { id: "early", name: "Early", status: "busy", from: "06:00", to: "14:00", hue: "yellow" },
+  { id: "late", name: "Late", status: "busy", from: "14:00", to: "22:00", hue: "orange" },
+  { id: "night", name: "Night", status: "busy", from: "22:00", to: "06:00", hue: "blue" },
+  { id: "off", name: "Off", status: "free", from: "08:00", to: "22:00", hue: "green" },
+];
+
+const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+/** Keeps only well-formed stamps (storage can hold anything), at most MAX_STAMPS. */
+export function cleanStamps(raw: unknown): Stamp[] | null {
+  if (!Array.isArray(raw)) return null;
+  const out: Stamp[] = [];
+  const seen = new Set<string>();
+  for (const x of raw) {
+    if (!x || typeof x !== "object") continue;
+    const s = x as Record<string, unknown>;
+    if (typeof s.id !== "string" || !s.id || seen.has(s.id)) continue;
+    if (typeof s.name !== "string" || !s.name.trim()) continue;
+    if (s.status !== "busy" && s.status !== "free") continue;
+    if (typeof s.from !== "string" || !HHMM.test(s.from) || typeof s.to !== "string" || !HHMM.test(s.to)) continue;
+    const hue = STAMP_HUES.includes(s.hue as StampHue) ? (s.hue as StampHue) : "orange";
+    seen.add(s.id);
+    out.push({ id: s.id, name: s.name.trim().slice(0, MAX_STAMP_NAME).trim(), status: s.status, from: s.from, to: s.to, hue });
+    if (out.length === MAX_STAMPS) break;
+  }
+  return out;
+}
+
+/** True when the stamp runs past midnight into the next day. */
+export const overnight = (s: Pick<Stamp, "from" | "to">) => s.to <= s.from;
+
+/** Hours a stamp covers on an ordinary day (24 when from === to). */
+export function stampHours(s: Pick<Stamp, "from" | "to">): number {
+  const m = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3));
+  const d = m(s.to) - m(s.from);
+  return (d <= 0 ? d + 1440 : d) / 60;
+}
+
+export interface Target { spaceId: string; memberId: string }
+
+/** One person's entries in one space that start on a local day: what painting that day replaces. */
+export function startingOn(entries: AvailabilityEntry[], t: Target, day: string): AvailabilityEntry[] {
+  return entries.filter((a) => a.spaceId === t.spaceId && a.memberId === t.memberId && isoFromMs(a.start) === day);
+}
+
+/** The entry a stamp paints on a day, or none on a night the clocks skip those exact times. */
+export function stampEntry(stamp: Stamp, t: Target, day: string): NewEntry | null {
+  const iv = intervalFrom(day, stamp.from, stamp.to);
+  return iv.end > iv.start ? { spaceId: t.spaceId, memberId: t.memberId, status: stamp.status, ...iv } : null;
+}
+
+/** What a day shows: the stamp it matches, "other" for times entered another way, or null when empty. */
+export function stampOn(entries: AvailabilityEntry[], stamps: Stamp[], t: Target, day: string): Stamp | "other" | null {
+  const mine = startingOn(entries, t, day);
+  if (mine.length === 0) return null;
+  if (mine.length > 1) return "other";
+  const a = mine[0];
+  return stamps.find((s) => s.status === a.status && hhmmFromMs(a.start) === s.from && hhmmFromMs(a.end) === s.to) ?? "other";
+}
+
+export interface PaintStep {
+  /** Entries to take away (kept whole, so Undo can put them back with their ids). */
+  remove: AvailabilityEntry[];
+  add: NewEntry[];
+}
+
+/**
+ * Paint `stamp` on `day` for every target (null = erase). Returns null when nothing would
+ * change, so dragging back over a painted day does nothing and costs nothing.
+ */
+export function paintDay(entries: AvailabilityEntry[], targets: Target[], day: string, stamp: Stamp | null): PaintStep | null {
+  const remove: AvailabilityEntry[] = [];
+  const add: NewEntry[] = [];
+  for (const t of targets) {
+    const have = startingOn(entries, t, day);
+    if (stamp) {
+      const want = stampEntry(stamp, t, day);
+      const same = have.length === (want ? 1 : 0) && (!want || (have[0].status === want.status && have[0].start === want.start && have[0].end === want.end));
+      if (same) continue;
+      remove.push(...have);
+      if (want) add.push(want);
+    } else {
+      remove.push(...have);
+    }
+  }
+  return remove.length || add.length ? { remove, add } : null;
+}
+
+/** Days of the month grid: leading blanks (null) so the first day sits under its weekday. */
+export function monthGrid(month: string, weekStart: 0 | 1 | 6): (string | null)[] {
+  const [y, m] = month.split("-").map(Number);
+  const first = new Date(y, m - 1, 1);
+  const lead = (first.getDay() - weekStart + 7) % 7;
+  const count = new Date(y, m, 0).getDate();
+  const days = Array.from({ length: count }, (_, i) => `${month}-${String(i + 1).padStart(2, "0")}`);
+  return [...Array<null>(lead).fill(null), ...days];
+}
+
+/** "YYYY-MM" n months away. */
+export function addMonths(month: string, n: number): string {
+  const [y, m] = month.split("-").map(Number);
+  const d = new Date(y, m - 1 + n, 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+}
+
+/**
+ * Repeat a rota: the painted days of one cycle (`cycle` days from `start`) are painted
+ * again cycle after cycle until `days` days from `start` are covered. Only painted days
+ * are copied; a day left empty in the cycle leaves its copies as they are. One step, so
+ * a single Undo takes the whole repeat back.
+ */
+export function repeatPattern(entries: AvailabilityEntry[], stamps: Stamp[], targets: Target[], start: string, cycle: number, days: number): PaintStep | null {
+  if (targets.length === 0 || cycle < 1 || days <= cycle) return null;
+  const remove: AvailabilityEntry[] = [];
+  const add: NewEntry[] = [];
+  const pattern = Array.from({ length: cycle }, (_, i) => stampOn(entries, stamps, targets[0], addDays(start, i)));
+  for (let i = cycle; i < days; i++) {
+    const src = pattern[i % cycle];
+    if (!src || src === "other") continue;
+    const step = paintDay(entries, targets, addDays(start, i), src);
+    if (step) { remove.push(...step.remove); add.push(...step.add); }
+  }
+  return remove.length || add.length ? { remove, add } : null;
+}
