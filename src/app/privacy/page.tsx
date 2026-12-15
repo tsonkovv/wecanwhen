@@ -1,97 +1,235 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { BRAND, feedbackHref } from "@/lib/brand";
+import { fact, legalNoIndex } from "@/lib/legal";
 import { LegalPage } from "@/components/landing/LegalPage";
 
-// DRAFT (WCW-028): placeholder text for founder and legal review. Items in [brackets] need the founder.
-// Kept out of search engines until approved.
+// T-004 / T-015: written against what the code does on main (Supabase EU, email-code sign-in,
+// device-only storage without an account, Free Together in the URL fragment, local .ics import,
+// cookieless step counter, export and delete on You). Founder facts live in src/lib/legal.ts;
+// a missing one is left out cleanly (Plamen, 2026-12-15). Template, not legal advice: a lawyer should read it.
 export const metadata: Metadata = {
   title: "Privacy policy",
   description: `How ${BRAND.name} handles your data.`,
-  robots: { index: false, follow: true },
+  robots: { index: !legalNoIndex, follow: true },
 };
 
 export default function Privacy() {
+  const company = fact("companyName");
+  const address = fact("address");
+  const registration = fact("registration");
+  const effective = fact("effectiveDate");
+  const authority = fact("authority");
+  const minimumAge = fact("minimumAge");
+  const logs = fact("hostingLogRetention");
+  const backups = fact("backupRetention");
+  const support = fact("supportRetention");
+  const sender = fact("emailSender");
   const mail = <a href={`mailto:${BRAND.contactEmail}`}>{BRAND.contactEmail}</a>;
   return (
-    <LegalPage title="Privacy policy" updated="14 December 2026">
+    <LegalPage title="Privacy policy" updated="15 December 2026" draft={false}>
       <p>
-        {BRAND.name} is a private planner for the people you share life with. We collect as little as we can,
-        we never sell your data, and we show no ads. This page explains what we keep, where, and why.
+        {BRAND.name} is a private planner for the people you share life with. We collect as little as we can, we
+        never sell your data, and we show no ads. This page explains what we keep, where, why, and what you can do
+        about it.{effective && ` It applies from ${effective}.`}
       </p>
 
-      <h2>Who is responsible</h2>
+      <h2>The short version</h2>
+      <ul>
+        <li>Without an account, your plans stay in your browser on your device. We never receive them.</li>
+        <li>With an account, your spaces are stored in the EU (Frankfurt, Germany) and only their members see them.</li>
+        <li>No cookies, no analytics, no ad trackers. We count Free Together steps as plain daily totals, with nothing that identifies you.</li>
+        <li>You can download your data or delete your account yourself, on the You tab.</li>
+      </ul>
+
+      <h2>Who is responsible for your data</h2>
       <p>
-        The controller of your data is [legal name and registered address of the operating company, to be confirmed].
-        For anything about privacy, write to {mail}.
+        The controller of your personal data is {company ?? `the operator of ${BRAND.name}`}
+        {address && `, ${address}`}
+        {registration && `, registered under ${registration}`}. For anything about privacy, write to {mail}. We have not appointed a data protection
+        officer; the same address reaches the people who run {BRAND.name}.
       </p>
 
       <h2>Using {BRAND.name} without an account</h2>
       <p>
-        Without an account, everything you add (spaces, plans, availability, lists, notes and costs) is saved only
-        in your browser on your device. It is not sent to us. You can export a copy or delete it all from the You tab
-        at any time. Clearing your browser data also deletes it.
+        Without an account, everything you add (spaces, plans, availability, tasks, lists, notes, polls and costs) is
+        saved only in your browser on your device. It is not sent to us. You can export a copy or delete it all on the
+        You tab at any time. Clearing your browser data also deletes it, and we cannot get it back.
       </p>
 
-      <h2>When you sign in and sync</h2>
-      <p>Accounts and sync between phones are being rolled out. When you sign in, we store:</p>
+      <h2>When you create an account</h2>
+      <p>We store:</p>
       <ul>
-        <li>your email address, to send you sign-in codes;</li>
-        <li>the spaces you sync and what you add to them, so the members of each space can see it;</li>
-        <li>technical records needed to run the service securely, such as sign-in times.</li>
+        <li>your email address, to send you sign-in codes and, rarely, messages about your account or these terms;</li>
+        <li>the name you give and your currency choice, so people in your spaces know who you are;</li>
+        <li>
+          the spaces you sync and what you and other members add to them: plans and who is going, availability, tasks,
+          shopping lists, notes, polls and votes, costs, shares and payments between members;
+        </li>
+        <li>
+          names of people you add to a space who have no account (for example a child or a flatmate), as you typed them;
+        </li>
+        <li>
+          technical records our sign-in provider keeps to run the service securely, such as sign-in times, the IP
+          address used and the browser type.
+        </li>
       </ul>
       <p>
-        Only the members of a space can see what is in it. For calendars we share only “free” or “busy” with other
-        members, never what you are doing. We do not read your contacts.
+        Only the members of a space can see what is in it. Availability is shared as free or busy, never what you are
+        doing. We do not read your contacts or your calendars.
+      </p>
+      <p>
+        If you add someone else’s name or details to a space, please make sure they are happy with that. They can
+        write to us at {mail} to ask about it.
+      </p>
+
+      <h2>Free Together links</h2>
+      <p>
+        On <Link href="/t">Free Together</Link> you tap the times you are free and share a link. Your name and your
+        free times are written into the part of the link after the “#”, which browsers never send to a server. We do
+        not receive or store them. Anyone you send the link to can read what is in it, so share it only with the
+        people you mean. Your browser remembers the name you typed, on your device only, so you do not have to type it
+        again.
+      </p>
+
+      <h2>Calendar files</h2>
+      <p>
+        When you import a calendar file (.ics), it is read on your device. Only the busy times you choose to keep are
+        added to your plans, and they are synced only if you use an account.
+      </p>
+
+      <h2>What we count, and what we don’t</h2>
+      <p>
+        We use no analytics, advertising or tracking tools. On Free Together we count how often each step is used (for
+        example “a link was made” or “a result was saved”), as one number per step per day. The count holds no names,
+        free times, links, cookies or IDs, and is not linked to you or your device. Errors in the app are recorded only
+        on your device and are sent to us only if you copy a report and email it to us yourself.
+      </p>
+
+      <h2>Cookies and storage on your device</h2>
+      <p>
+        {BRAND.name} sets no cookies. It uses your browser’s own storage only for what you asked it to do: your plans
+        when you have no account, your sign-in session, changes waiting to sync while you are offline, your settings,
+        a pending invite while you sign in, and the name you use on Free Together. This is strictly necessary to provide
+        the service, so it needs no consent banner. Nothing in it is read by anyone else. Clearing your browser data
+        removes all of it.
+      </p>
+
+      <h2>Emails you send us</h2>
+      <p>
+        If you write to {mail}, we use your email and message to answer you, and keep them
+        {support ? ` for ${support}` : " only as long as needed"} after the matter is closed, unless we need them longer to deal with a legal claim.
       </p>
 
       <h2>Paying for Pro</h2>
       <p>
-        Pro is not on sale yet. When it is, payments will be handled by Stripe. We will receive whether a
-        subscription is active, never your full card details.
+        Pro is not on sale yet. When it is, payments will be handled by Stripe. We will receive whether a subscription
+        is active and the details we need for invoices and tax, never your full card number. This section will be
+        updated before Pro goes on sale.
       </p>
 
-      <h2>Why we use your data (legal basis)</h2>
+      <h2>Why we may use your data (legal bases)</h2>
       <ul>
-        <li>To provide the service you asked for: performance of our contract with you.</li>
-        <li>To keep the service secure and fix problems: our legitimate interest.</li>
-        <li>To meet tax and accounting rules for payments: legal obligation.</li>
-      </ul>
-
-      <h2>Where your data is stored and who helps us</h2>
-      <ul>
-        <li>Supabase: database and sign-in, hosted in the EU (Frankfurt, Germany).</li>
-        <li>Hostinger: hosts this website. Its servers may keep standard access logs, such as IP addresses. [Confirm retention with Hostinger.]</li>
-        <li>Stripe: payments, once Pro is on sale.</li>
-        <li>[Email provider used to send sign-in codes, to be confirmed.]</li>
+        <li>To run your account and the spaces you use, and to send sign-in codes: to perform our contract with you (GDPR art. 6(1)(b)).</li>
+        <li>To keep the service secure, prevent abuse and fix problems, including sign-in records and server logs: our legitimate interest in a safe, working service (art. 6(1)(f)).</li>
+        <li>To answer your emails: to perform our contract with you, or our legitimate interest in helping people who contact us.</li>
+        <li>To keep invoices and tax records once Pro is on sale: legal obligation (art. 6(1)(c)).</li>
       </ul>
       <p>
-        We use no analytics, advertising or tracking tools. Errors in the app are recorded only on your device, and
-        nothing is sent unless you copy a report and send it to us yourself. On the Free Together page we count how
-        often each step is used (for example “a link was made” or “a result was saved”), as one number per step per
-        day. The count holds no names, free times, links, cookies or IDs, and is not linked to you or your device.
+        We do not use your data for advertising, sell it, or make automated decisions about you that have legal or
+        similarly significant effects. Where we rely on legitimate interest, you can object (see Your rights).
+      </p>
+
+      <h2>Who helps us run {BRAND.name}</h2>
+      <p>These providers process data for us, only on our instructions and under data processing agreements:</p>
+      <ul>
+        <li>
+          <strong>Supabase</strong>: database, sign-in and server functions. Your account and synced spaces are stored
+          in its EU region (Frankfurt, Germany).
+        </li>
+        <li>
+          <strong>Hostinger</strong>: hosts this website. Its servers keep standard access logs, such as IP addresses
+          {logs ? `, for ${logs}` : ""}.
+        </li>
+        {sender && <li><strong>Sign-in emails</strong>: sent by {sender}.</li>}
+        <li><strong>Stripe</strong>: payments, only once Pro is on sale.</li>
+      </ul>
+      <p>We will update this list before we add a provider that handles your personal data.</p>
+
+      <h2>Transfers outside the EU</h2>
+      <p>
+        We store your data in the EU. Supabase, Inc. is based in the United States, so its staff or sub-processors
+        may in limited cases access data from outside the EU, for example to keep the service running. Such transfers
+        are covered by Supabase’s data processing agreement, which includes the European Commission’s Standard
+        Contractual Clauses. Stripe will be covered the same way once used. Write to {mail} for a copy of the relevant
+        safeguards.
       </p>
 
       <h2>How long we keep it</h2>
-      <p>
-        We keep account data while you have an account. When you delete your account, we delete your data within
-        [30] days, except records we must keep by law, such as invoices. In spaces shared with others, your past
-        entries stay as “Former member”, without your name or account, so shared balances stay correct.
-      </p>
+      <ul>
+        <li>
+          Account data: while you have an account. When you delete your account (You tab, Delete my account), your
+          account and the spaces only you use are deleted straight away. If you own a shared space that others still
+          use, or sponsor a Pro subscription, you are asked to hand the space over, delete it or cancel first.
+        </li>
+        <li>
+          In spaces shared with others, your past entries stay as “Former member”, without your name or account, so
+          shared plans and balances stay correct.
+        </li>
+        {backups && <li>Database backups: {backups}.</li>}
+        {logs && <li>Website access logs: {logs}.</li>}
+        <li>Invoices and tax records, once Pro is on sale: as long as tax and accounting law requires.</li>
+      </ul>
 
       <h2>Your rights</h2>
+      <p>Under the GDPR you have the right to:</p>
+      <ul>
+        <li>get a copy of your data and information about how we use it (access);</li>
+        <li>have wrong data corrected;</li>
+        <li>have your data deleted;</li>
+        <li>restrict how we use it while a question is open;</li>
+        <li>receive your data in a portable format and have it passed to someone else;</li>
+        <li>object to use based on our legitimate interest;</li>
+        <li>withdraw consent at any time, where we ever ask for it.</li>
+      </ul>
       <p>
-        You can ask to access, correct, export or delete your data, object to or restrict how we use it, and complain
-        to your data protection authority. In the Czech Republic that is the Office for Personal Data Protection
-        (ÚOOÚ). To use your rights, write to {mail}. We reply within one month.
+        When signed in, you can download all your account data (as a JSON file) or delete your account yourself on the
+        You tab. For anything else, write to {mail} from the email address of your account, so we can check it is you.
+        We reply within one month. If a request is complex we may need two more months, and we will tell you why within
+        the first month. Using your rights is free.
+      </p>
+
+      <h2>Complaints</h2>
+      <p>
+        Please tell us first at {mail}, so we can try to put it right. You also have the right to complain to a data
+        protection supervisory authority, in particular in the EU country where you live, work, or where you think the
+        problem happened.{authority && ` Our lead authority is ${authority}.`}
+      </p>
+
+      <h2>Security</h2>
+      <p>
+        Data travels over encrypted connections (HTTPS). In our database, access rules let each person read only the
+        spaces they are a member of. Sign-in uses one-time codes sent to your email, so we hold no passwords.
       </p>
 
       <h2>Children</h2>
-      <p>{BRAND.name} is not meant for children under [16] to sign up on their own.</p>
+      <p>
+        {minimumAge
+          ? `You must be at least ${minimumAge} to create an account on your own.`
+          : "To create an account on your own, you must be old enough to agree to online services in your country (between 13 and 16 in the EU, depending on the country)."} A parent can add a child to a
+        family space by name, without the child having an account. If you think a child under that age has created an
+        account, write to {mail} and we will delete it.
+      </p>
 
       <h2>Changes</h2>
-      <p>If we change this policy in a way that matters, we will say so in the app before the change applies.</p>
+      <p>
+        If we change this policy in a way that matters, we will tell you in the app, and by email if you have an
+        account, before the change applies. The date at the top shows the latest version.
+      </p>
 
-      <p><a href={feedbackHref}>Send us feedback</a></p>
+      <p>
+        See also our <Link href="/terms">terms of use</Link>. <a href={feedbackHref}>Send us feedback</a>.
+      </p>
     </LegalPage>
   );
 }
