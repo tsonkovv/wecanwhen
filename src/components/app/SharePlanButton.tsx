@@ -12,9 +12,10 @@ import { fmtTime } from "@/lib/dates";
 import { cardPeople, shareText } from "@/lib/planCardText";
 import { haptic } from "@/lib/prefs";
 import { ME, memberName, spaceById, type CalEvent, type State } from "@/lib/store";
+import { formatLocale } from "@/lib/i18n";
 
 function when(ev: CalEvent) {
-  const lang = typeof navigator !== "undefined" ? navigator.language : "en-GB";
+  const lang = formatLocale();
   const day = new Intl.DateTimeFormat(lang, { weekday: "long" }).format(ev.start);
   const date = new Intl.DateTimeFormat(lang, { day: "numeric", month: "long" }).format(ev.start);
   const time = ev.allDay ? "All day" : `${fmtTime(ev.start)}–${fmtTime(ev.end)}`;

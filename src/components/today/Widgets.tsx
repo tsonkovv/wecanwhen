@@ -35,6 +35,7 @@ import dynamic from "next/dynamic";
 import { QuickAdd, QuickIdeas } from "./QuickAdd";
 import { TimelineStart } from "./TimelineStart";
 import { TimelineCard } from "./Timeline";
+import { formatLocale } from "@/lib/i18n";
 // Photo of the day pulls in the gallery and carousel; load it only when its card is on Today.
 const DayPhotos = dynamic(() => import("@/components/app/DayPhotos").then((m) => m.DayPhotos), { ssr: false });
 
@@ -283,7 +284,7 @@ function Balances({ s }: WidgetCtx) {
   const anyCosts = s.expenses.some((e) => s.spaces.some((x) => x.id === e.spaceId && x.kind !== "personal" && (!s.activeSpaceId || x.id === s.activeSpaceId)));
   if (!anyCosts) return null;
   const rows = myBalances(s);
-  const loc = typeof navigator !== "undefined" ? navigator.language : "en";
+  const loc = formatLocale();
   const money = (n: number, c: Currency) => formatMoney({ amountMinor: Math.abs(n), currency: c }, loc);
   return (
     <Section id="bal" title="Balances">
