@@ -6,6 +6,7 @@
  * be uploaded later.
  */
 import { forgetBuys, recordBuys } from "./buys";
+import { forgetSeen } from "./seenLists";
 import { useSyncExternalStore } from "react";
 import type { AvailabilityStatus } from "./domain/availability";
 import { moneyInvolvement, splitEqually, type Currency, type Share } from "./domain/money";
@@ -423,6 +424,7 @@ export const actions = {
   },
   deleteSpace(id: string) {
     forgetBuys(id);
+    forgetSeen(id);
     update((s) => ({
       spaces: s.spaces.filter((x) => x.id !== id),
       events: s.events.filter((x) => x.spaceId !== id),
@@ -699,6 +701,7 @@ export const actions = {
   resetAll() {
     replaceState(emptyState());
     forgetBuys();
+    forgetSeen();
   },
 
   /** Clearly labelled demo data: fictional people, current week. */
@@ -787,6 +790,7 @@ export const actions = {
     }
     // A few weeks of shopping, so "Often on your list" has something to offer in the demo.
     forgetBuys();
+    forgetSeen();
     for (const week of [["Bananas", "Eggs", "Pasta"], ["Bananas", "Eggs", "Yoghurt"], ["Bananas", "Pasta", "Dish soap"]]) recordBuys(home.id, week);
   },
 };

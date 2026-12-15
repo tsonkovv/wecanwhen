@@ -210,8 +210,13 @@ export function hour12(p: Prefs = getPrefs()): boolean | undefined {
   return p.clock === "12" ? true : p.clock === "24" ? false : undefined;
 }
 
-/** Named feels: a light tick for a tap, a double pulse when something gets done. */
-export const HAPTICS = { tap: 8, success: [10, 60, 16] } as const;
+/**
+ * Named feels (WCW-075: fuller haptics, founder 2026-12-15). Each kind means one
+ * thing, so the feel teaches: `tap` a choice lands, `select` a lighter tick while
+ * scrubbing or opening, `soft` a sheet let go, `success` something got done (double
+ * pulse), `error` it didn't (three short knocks). iPhone plays one system tick per pulse.
+ */
+export const HAPTICS = { tap: 8, select: 5, soft: 6, success: [10, 60, 16], error: [18, 45, 18, 45, 18] } as const;
 export type HapticKind = keyof typeof HAPTICS;
 
 /**
@@ -228,7 +233,7 @@ export function haptic(kind: HapticKind | number = "tap") {
     try { navigator.vibrate(pattern as number | number[]); } catch { /* not allowed here */ }
     return;
   }
-  iosTick(typeof pattern === "number" ? 1 : 2);
+  iosTick(typeof pattern === "number" ? 1 : Math.ceil(pattern.length / 2));
 }
 
 function iosTick(times: number) {
@@ -243,8 +248,9 @@ function iosTick(times: number) {
     label.appendChild(input);
     document.head.appendChild(label);
     label.click();
-    if (times > 1) setTimeout(() => { label.click(); label.remove(); }, 70);
-    else label.remove();
+    let left = times - 1;
+    if (left <= 0) { label.remove(); return; }
+    const id = setInterval(() => { label.click(); if (--left <= 0) { clearInterval(id); label.remove(); } }, 70);
   } catch { /* nothing to feel */ }
 }
 
