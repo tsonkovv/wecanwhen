@@ -363,5 +363,6 @@
   "You finished {things}": "Hotovo: {things} (ty)",
   "{who} finished {things}": "Hotovo: {things} ({who})",
   "tab|Spaces": "Prostory",
+  "Alerts on": "Upozornění zapnutá",
   "space|Home": "Domov"
 }

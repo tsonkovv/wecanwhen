@@ -363,5 +363,6 @@
   "You finished {things}": "Зроблено: {things} (ти)",
   "{who} finished {things}": "Зроблено: {things} ({who})",
   "tab|Spaces": "Простори",
+  "Alerts on": "Сповіщення ввімкнено",
   "space|Home": "Дім"
 }

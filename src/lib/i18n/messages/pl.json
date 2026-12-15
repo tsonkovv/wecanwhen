@@ -363,5 +363,6 @@
   "You finished {things}": "Zrobione: {things} (ty)",
   "{who} finished {things}": "Zrobione: {things} ({who})",
   "tab|Spaces": "Grupy",
+  "Alerts on": "Powiadomienia włączone",
   "space|Home": "Dom"
 }
