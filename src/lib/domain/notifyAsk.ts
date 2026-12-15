@@ -4,7 +4,8 @@
  * at most three times, a week apart, and never again after a yes, a "No thanks"
  * or a browser-level block. No framework imports: unit-tested.
  */
-export type Moment = "plan" | "poll" | "answer" | "task";
+/** "install": the first launch from the Home Screen, where iPhones can show alerts at all. */
+export type Moment = "plan" | "poll" | "answer" | "task" | "install";
 
 export interface AskState {
   asks: number;
@@ -30,12 +31,17 @@ export interface AskInput {
   permission: NotificationPermission | "unsupported";
   /** Alerts need the shared copy of plans on the server. */
   signedIn: boolean;
+  /** What just happened. Right after installing, people who can sign in may say yes first; the device is saved when they do. */
+  moment?: Moment;
+  /** This build can sync (sign-in exists). */
+  canSync?: boolean;
   /** The first-run tour or another guide is on screen. */
   busy: boolean;
 }
 
 export function shouldAsk(i: AskInput): boolean {
-  if (!i.signedIn || i.busy || i.support === "unsupported") return false;
+  const mayAsk = i.signedIn || (i.moment === "install" && i.canSync === true);
+  if (!mayAsk || i.busy || i.support === "unsupported") return false;
   if (i.permission === "granted" || i.permission === "denied") return false;
   const s = i.state;
   if (!s) return true;

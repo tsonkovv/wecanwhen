@@ -28,7 +28,10 @@
     color: var(--color-text-primary);
     font-family: var(--font-family-body);
     min-height: 100dvh;
+    isolation: isolate;
   }
+  /* Style pattern (WCW-076): a fixed layer under everything; none on Paper. */
+  .shell::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; background-image: var(--look-pattern, none); background-size: var(--look-size, auto); }
   .shell h1, .shell h2, .shell h3 { font-family: var(--font-family-heading); }
 
   /* ---------- tab bar (phone): floating glass bar in the thumb zone ---------- */
@@ -38,12 +41,14 @@
     padding: 6px;
     border: 1px solid var(--color-border);
     border-radius: 28px;
-    background: color-mix(in oklch, var(--color-background-surface) 82%, transparent);
-    backdrop-filter: saturate(1.4) blur(18px);
-    -webkit-backdrop-filter: saturate(1.4) blur(18px);
-    box-shadow: var(--shadow-med);
+    /* Liquid glass (WCW-076): tokens in the theme, fallbacks in globals.css. */
+    background: var(--glass-fill);
+    backdrop-filter: var(--glass-filter);
+    -webkit-backdrop-filter: var(--glass-filter);
+    box-shadow: var(--shadow-med), var(--glass-edge);
   }
-  .shell .nav ul { list-style: none; margin: 0 auto; padding: 0; max-width: 520px; display: grid; grid-template-columns: repeat(5, 1fr); align-items: center; gap: 2px; }
+  .shell .nav::before { content: ""; position: absolute; inset: 0; border-radius: inherit; background: var(--glass-sheen); pointer-events: none; }
+  .shell .nav ul { position: relative; list-style: none; margin: 0 auto; padding: 0; max-width: 520px; display: grid; grid-template-columns: repeat(5, 1fr); align-items: center; gap: 2px; }
   .shell .nav .tab {
     position: relative; isolation: isolate;
     display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
@@ -52,7 +57,9 @@
   }
   .shell .nav .tab svg { width: 24px; height: 24px; }
   .shell .nav .tab[aria-current="page"] { color: var(--color-text-accent); background: transparent; }
-  .shell .nav-pill { position: absolute; inset: 4px 2px; z-index: -1; border-radius: 18px; background: var(--color-accent-muted); view-transition-name: nav-pill; }
+  .shell .nav-pill { position: absolute; inset: 4px 2px; z-index: -1; border-radius: 18px; background: var(--color-accent-muted); view-transition-name: nav-pill;
+    /* A lens on the glass: lit along the top, resting just above the bar. */
+    box-shadow: inset 0 1px 0 light-dark(rgba(255, 255, 255, .7), rgba(255, 255, 255, .14)), 0 1px 2px light-dark(rgba(46, 22, 73, .08), rgba(8, 4, 14, .4)); }
   .shell .nav .add {
     width: 56px; height: 56px; margin: -22px auto 0; border: 0; border-radius: 20px; cursor: pointer;
     display: grid; place-items: center; color: var(--color-on-accent); background: var(--color-accent);
@@ -218,6 +225,9 @@
   /* Depth (WCW-070): Astryx disables buttons with aria-disabled, which the theme
      can't key on. A button you can't press sits flat on the page. */
   .astryx-button[aria-disabled="true"] { box-shadow: none; transform: none; }
+  /* Liquid glass (WCW-076): the sheet's own pane is the glass (theme); its inner
+     body paints an opaque fill that no theme key reaches, so let the glass show. */
+  .astryx-bottom-sheet > :not(.astryx-bottom-sheet-handle) { background-color: transparent; }
 }
 
 /* QA-07: shown above every page while saves to this device fail. */
@@ -241,6 +251,13 @@
   .shell .accent-swatch[aria-checked="true"] { color: var(--color-text-primary); font-weight: 650; }
   .shell .accent-swatch[aria-checked="true"] span { box-shadow: 0 0 0 3px var(--color-background-body), 0 0 0 5px var(--sw); }
   .shell .accent-swatch:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; border-radius: 12px; }
+  /* Style swatches (WCW-076): the page tint and its pattern, from globals.css. */
+  .shell .look-row { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .shell .look-row .accent-swatch span {
+    border-radius: 14px; background-color: var(--color-background-body); background-image: var(--look-pattern, none); background-size: var(--look-size, auto);
+    box-shadow: var(--shadow-bevel), inset 0 0 0 1px color-mix(in oklch, var(--color-text-primary) 14%, transparent);
+  }
+  .shell .look-row .accent-swatch[aria-checked="true"] span { box-shadow: 0 0 0 3px var(--color-background-body), 0 0 0 5px var(--color-accent); }
   .shell [data-swatch="plum"] { --sw: light-dark(#3F2766, #C9A7F2); }
   .shell [data-swatch="ocean"] { --sw: light-dark(#0B4F8A, #8EC5FF); }
   .shell [data-swatch="forest"] { --sw: light-dark(#1E5B3A, #8FD9A8); }
@@ -273,3 +290,37 @@
 
 /* To-do details (WCW-058): the type glyph before a title keeps its size. */
 .task-kind { display: inline-flex; flex-shrink: 0; }
+
+/* WCW-069 choice chips. One row that scrolls sideways (no ragged wrapping); the end fades
+   only to hint there is more. Padding leaves room for the chips' shadow and focus ring. */
+.chip-strip {
+  display: block;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  margin: -6px -6px;
+  padding: 6px 6px;
+  scroll-padding-inline: 6px;
+  scroll-snap-type: x proximity;
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 20px), transparent);
+  mask-image: linear-gradient(to right, #000 calc(100% - 20px), transparent);
+}
+.chip-strip::-webkit-scrollbar { display: none; }
+.chip-strip > * { flex-wrap: nowrap; inline-size: max-content; padding-inline-end: 20px; }
+.chip-strip button { flex-shrink: 0; scroll-snap-align: start; }
+
+/* Astryx 0.7.24 renders ToggleButton as .astryx-button, so the theme's toggle-button rule
+   (outline chip, accent fill when chosen) never matched and a chosen chip only went bold.
+   Same look, matched on what it renders. Colours and depth are theme tokens. */
+.astryx-button[data-variant="ghost"][aria-pressed] {
+  border: 1px solid var(--color-border-emphasized);
+  background-color: var(--color-background-surface);
+  border-radius: 999px;
+  transition: background-color var(--dur-quick, 150ms) cubic-bezier(.23, 1, .32, 1), color var(--dur-quick, 150ms) cubic-bezier(.23, 1, .32, 1), box-shadow var(--dur-quick, 150ms) cubic-bezier(.23, 1, .32, 1);
+}
+.astryx-button[data-variant="ghost"][aria-pressed="true"] {
+  border-color: transparent;
+  background-color: var(--color-accent);
+  color: var(--color-on-accent);
+  box-shadow: var(--shadow-low);
+}

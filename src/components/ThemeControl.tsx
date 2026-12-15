@@ -1,5 +1,6 @@
 "use client";
 import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
+import { haptic } from "@/lib/prefs";
 import { THEME_EVENT as EVT, THEME_KEY as KEY, useThemePreference, type ThemePreference } from "./themePreference";
 
 export { useThemePreference, type ThemePreference } from "./themePreference";
@@ -17,6 +18,7 @@ export function ThemeControl() {
       document.documentElement.setAttribute("data-theme", t);
     }
     window.dispatchEvent(new Event(EVT));
+    haptic("tap");
   };
   return (
     <SegmentedControl label="Theme" value={theme} onChange={(v) => choose(v as Theme)} layout="fill">

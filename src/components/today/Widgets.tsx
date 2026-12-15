@@ -31,7 +31,7 @@ import { inScope, spaceById, ME, type State } from "@/lib/store";
 import { tonight, type Evening } from "@/lib/tonight";
 import type { Widget } from "@/lib/todayLayout";
 import dynamic from "next/dynamic";
-import { TodayHours } from "./TodayHours";
+import { TimelineCard } from "./Timeline";
 // Photo of the day pulls in the gallery and carousel; load it only when its card is on Today.
 const DayPhotos = dynamic(() => import("@/components/app/DayPhotos").then((m) => m.DayPhotos), { ssr: false });
 
@@ -340,24 +340,33 @@ export function myWeek(s: Pick<State, "availability">, from: string, days = 7): 
 
 const MARK_LABEL: Record<DayMark, string> = { free: "free", busy: "busy", mixed: "partly free", unknown: "not marked" };
 
-function Shifts({ s, today }: WidgetCtx) {
+/**
+ * Timeline (WCW-066): your week on top, today hour by hour under it, one card.
+ * Its action is Paint my shifts, the one place to change anything about time.
+ */
+function Timeline({ s, now, today }: WidgetCtx) {
   const week = myWeek(s, today);
   const marked = week.some((d) => d.mark !== "unknown");
   return (
-    <Section id="week" title="Your week" action={<Button variant="ghost" label={marked ? "Edit" : "Paint my shifts"} href="/app/paint" />}>
-      <Card padding={4}>
-        <VStack gap={3}>
-          <ol className="week-strip" aria-label="Your next seven days">
-            {week.map(({ day, mark }) => (
-              <li key={day} className={`week-day week-${mark}`} aria-label={`${fmtDayShort(parseISODate(day).getTime())}: ${MARK_LABEL[mark]}`}>
-                <span className="week-letter" aria-hidden>{fmtWeekdayNarrow(day)}</span>
-                <span className="week-cell" aria-hidden>{parseISODate(day).getDate()}</span>
-              </li>
-            ))}
-          </ol>
-          {!marked && <Text color="secondary" textWrap="pretty">Nothing marked yet. Pick your rota once and the next weeks fill in.</Text>}
-        </VStack>
-      </Card>
+    <Section id="week" title="Timeline" action={<Button variant="ghost" label="Paint my shifts" href="/app/paint" />}>
+      <TimelineCard
+        s={s}
+        now={now}
+        today={today}
+        top={
+          <VStack gap={3}>
+            <ol className="week-strip" aria-label="Your next seven days">
+              {week.map(({ day, mark }) => (
+                <li key={day} className={`week-day week-${mark}`} aria-label={`${fmtDayShort(parseISODate(day).getTime())}: ${MARK_LABEL[mark]}`}>
+                  <span className="week-letter" aria-hidden>{fmtWeekdayNarrow(day)}</span>
+                  <span className="week-cell" aria-hidden>{parseISODate(day).getDate()}</span>
+                </li>
+              ))}
+            </ol>
+            {!marked && <Text color="secondary" textWrap="pretty">Nothing marked yet. Pick your rota once and the next weeks fill in.</Text>}
+          </VStack>
+        }
+      />
     </Section>
   );
 }
@@ -372,9 +381,8 @@ const DRAW: Record<Widget, (c: WidgetCtx) => ReactNode> = {
   shopping: (c) => <Shopping {...c} />,
   balances: (c) => <Balances {...c} />,
   together: () => <Together />,
-  shifts: (c) => <Shifts {...c} />,
+  shifts: (c) => <Timeline {...c} />,
   photos: (c) => <DayPhotos s={c.s} />,
-  hours: (c) => <TodayHours {...c} />,
 };
 
 export function TodayWidget({ w, ctx }: { w: Widget; ctx: WidgetCtx }) {
