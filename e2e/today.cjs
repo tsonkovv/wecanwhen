@@ -10,7 +10,7 @@ const SHOTS = process.env.SCREENSHOT_DIR;
 const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓', m); };
 
 const cards = (p) => p.$$eval('main .today-widget', (els) => els.map((e) => e.getAttribute('data-widget')));
-const LABEL = { next: 'Next shared time', tonight: 'Who’s free tonight', upcoming: 'Coming up this week', polls: 'Polls to decide', tasks: 'To do', chores: 'Chores', shopping: 'Shopping', balances: 'Balances', together: 'Free Together link', shifts: 'Your week' };
+const LABEL = { next: 'Next shared time', tonight: 'Who’s free tonight', upcoming: 'Coming up this week', polls: 'Polls to decide', tasks: 'To do', chores: 'Chores', shopping: 'Shopping', balances: 'Balances', together: 'Free Together link', shifts: 'Your week', photos: 'Photo of the day', hours: 'Today by hour' };
 const rows = (p) => p.$$eval('ul[aria-label="On Today, in order"] > li[data-astryx-item-key]', (els) => els.map((e) => e.getAttribute('data-astryx-item-key'))).then((k) => k.map((x) => LABEL[x]));
 
 (async () => {
@@ -29,6 +29,16 @@ const rows = (p) => p.$$eval('ul[aria-label="On Today, in order"] > li[data-astr
   ok(first[0] === 'next' && first.includes('chores') && first.includes('shopping'), `household order by default (${first.join(', ')})`);
   ok(await p.getByRole('heading', { name: 'Chores' }).isVisible(), 'Chores card shows repeating jobs');
   if (SHOTS) await p.screenshot({ path: `${SHOTS}/today-default.png`, fullPage: true });
+
+  // Today by hour (WCW-066): second card, a strip that swipes sideways and opens near now.
+  ok(first[1] === 'hours', 'Today by hour sits under the next shared time');
+  const strip = p.getByRole('region', { name: /Today, hour by hour/ });
+  ok(await strip.isVisible(), 'Today by hour shows a strip');
+  const sw = await strip.evaluate((el) => ({ sw: el.scrollWidth, cw: el.clientWidth }));
+  ok(sw.sw > sw.cw * 2, `the strip scrolls sideways (${sw.sw} > ${sw.cw})`);
+  ok(await strip.getByText('You', { exact: true }).isVisible(), 'your own row is on the strip');
+  const go = await strip.evaluate((el) => { const a = el.scrollLeft; el.scrollLeft = a + 300; return el.scrollLeft !== a; });
+  ok(go, 'the strip moves when swiped');
 
   // Looking at the friends space switches to the friends order.
   await p.getByRole('button', { name: 'Thursday crew' }).click();

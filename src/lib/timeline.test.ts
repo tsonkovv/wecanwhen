@@ -3,7 +3,7 @@ process.env.TZ = "Europe/Prague";
 
 import { describe, expect, it } from "vitest";
 import { hhmmFromMs, intervalFrom } from "./dates";
-import { dayTimeline, gapsTogether, timelineUnlocked, trackBounds } from "./timeline";
+import { dayTimeline, gapsTogether, timelineUnlocked, todayHours, trackBounds } from "./timeline";
 import { emptyState, type AvailabilityEntry, type Space, type State } from "./store";
 
 const space: Space = { id: "s", name: "Gym buddies", kind: "friends", members: [{ id: "me", name: "You" }, { id: "b", name: "B" }], createdAt: 0, owner: "me" };
@@ -48,5 +48,26 @@ describe("day timeline", () => {
     expect(timelineUnlocked("s", () => false, false)).toBe(false);
     expect(timelineUnlocked("s", (id) => id === "s", false)).toBe(true);
     expect(timelineUnlocked("s", () => false, true)).toBe(true);
+  });
+});
+
+describe("today by hour (WCW-066)", () => {
+  const ev = (id: string, from: string, to: string, allDay = false) => ({ id, spaceId: "s", title: id, allDay, ...intervalFrom("2027-05-17", from, to) });
+  it("stacks overlapping plans, lists all-day ones apart, and puts you first", () => {
+    const s: State = { ...state([e("b", "2027-05-17", "09:00", "17:00", "busy")]), events: [ev("Gym", "07:00", "08:30"), ev("Coffee", "08:00", "09:00"), ev("Dinner", "19:00", "21:00"), ev("Holiday", "00:00", "00:00", true)] };
+    const h = todayHours(s, "2027-05-17", PAST);
+    expect(h.plans.map((p) => `${p.id}@${p.lane}`)).toEqual(["Gym@0", "Coffee@1", "Dinner@0"]);
+    expect(h.lanes).toBe(2);
+    expect(h.allDay).toEqual(["Holiday"]);
+    expect(h.space?.id).toBe("s");
+    expect(h.rows.map((r) => r.memberId)).toEqual(["me", "b"]);
+    expect(h.rows[1].segs.find((g) => g.state === "busy")).toBeTruthy();
+  });
+  it("with no shared space it is just your own marked time", () => {
+    const solo: State = { ...emptyState(), availability: [e("me", "2027-05-17", "10:00", "12:00", "free")] };
+    const h = todayHours(solo, "2027-05-17", PAST);
+    expect(h.space).toBeNull();
+    expect(h.rows).toHaveLength(1);
+    expect(h.rows[0].segs.some((g) => g.state === "free")).toBe(true);
   });
 });
