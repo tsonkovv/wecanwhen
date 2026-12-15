@@ -7,10 +7,18 @@
  */
 type SpaceLike = { id: string; name: string; kind: string; owner: string; members: unknown[]; createdAt: number };
 
-/** The shared space Today should ask you to fill, or null. Follows the space filter when one is picked. */
-export function spaceToFill<S extends SpaceLike>(spaces: readonly S[], me: string, activeId: string | null): S | null {
+/**
+ * The shared space Today should ask you to fill, or null. Follows the space filter when one is picked.
+ * Spaces in `hidden` were closed with the card's X (WCW-090) and are skipped.
+ */
+export function spaceToFill<S extends SpaceLike>(
+  spaces: readonly S[],
+  me: string,
+  activeId: string | null,
+  hidden: readonly string[] = [],
+): S | null {
   const lone = spaces
-    .filter((x) => x.kind !== "personal" && x.owner === me && x.members.length < 2)
+    .filter((x) => x.kind !== "personal" && x.owner === me && x.members.length < 2 && !hidden.includes(x.id))
     .sort((a, b) => a.createdAt - b.createdAt);
   if (activeId) return lone.find((x) => x.id === activeId) ?? null;
   return lone[0] ?? null;
@@ -18,3 +26,8 @@ export function spaceToFill<S extends SpaceLike>(spaces: readonly S[], me: strin
 
 /** True when a space has someone besides you, so a Pro ask for it makes sense. */
 export const hasCompany = (members: readonly unknown[]) => members.length >= 2;
+
+/** Hidden list after closing the card for a space. */
+export const withHidden = (hidden: readonly string[], id: string) => (hidden.includes(id) ? [...hidden] : [...hidden, id]);
+/** Hidden list after Undo. */
+export const withoutHidden = (hidden: readonly string[], id: string) => hidden.filter((x) => x !== id);

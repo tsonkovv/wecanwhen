@@ -29,6 +29,9 @@ describe("parsePrefs", () => {
     expect(parsePrefs(JSON.stringify({ area: "  Old   Town  " })).area).toBe("Old Town");
     expect(parsePrefs(JSON.stringify({ area: "x".repeat(200) })).area).toHaveLength(60);
     expect(parsePrefs(JSON.stringify({ area: "   " })).area).toBeNull();
+    // Closed "Bring your people" cards (WCW-090): string ids only, no repeats.
+    expect(parsePrefs(JSON.stringify({ inviteHidden: ["s1", "s1", 4, "", null, "s2"] })).inviteHidden).toEqual(["s1", "s2"]);
+    expect(parsePrefs(JSON.stringify({ inviteHidden: "s1" })).inviteHidden).toEqual([]);
   });
 });
 

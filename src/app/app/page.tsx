@@ -68,7 +68,7 @@ export default function TodayPage() {
   const bSpace = budgetSpace(s);
   const budgetPro = useSpacePro(bSpace?.id);
   // A space with only you in it asks for its people first; Pro for it waits until there is someone to share it with.
-  const toFill = spaceToFill(s.spaces, ME, s.activeSpaceId);
+  const toFill = spaceToFill(s.spaces, ME, s.activeSpaceId, prefs.inviteHidden);
   const withCompany = (id: string) => hasCompany(s.spaces.find((x) => x.id === id)?.members ?? []);
   const locked = shown.flatMap((w): { w: Widget; sp: { id: string; name: string }; what: string }[] =>
     w === "shifts" && tlSpace && withCompany(tlSpace.id) && !timelineUnlocked(tlSpace.id, (id) => entitled.has(id)) ? [{ w, sp: tlSpace, what: "everyone on one timeline" }]

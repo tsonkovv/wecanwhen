@@ -130,6 +130,21 @@ const rows = (p) => p.$$eval('ul[aria-label="On Today, in order"] > li[data-astr
     ok(await card.getByText('Bring your people into Friends').isVisible(), 'a space with only you asks for its people first');
     ok(await q.locator('[data-testid="today-pro"]').count() === 0, 'no Pro ask for a space nobody else is in yet');
     if (SHOTS) await q.screenshot({ path: `${SHOTS}/today-invite-first.png` });
+    // WCW-090: the X closes it for this space, Undo brings it back, and closed stays closed after reload.
+    await q.getByTestId('invite-first-hide').click();
+    await q.waitForSelector('[data-testid="invite-first"]', { state: 'detached' });
+    ok(true, 'the X folds the card away');
+    await q.getByRole('button', { name: 'Undo' }).click();
+    await q.waitForSelector('[data-testid="invite-first"]');
+    ok(true, 'Undo brings it back');
+    await q.getByTestId('invite-first-hide').click();
+    await q.waitForSelector('[data-testid="invite-first"]', { state: 'detached' });
+    await q.reload();
+    await q.waitForSelector('main .today-widget');
+    ok(await q.locator('[data-testid="invite-first"]').count() === 0, 'a closed card stays closed after reload');
+    await q.evaluate(() => { const p = JSON.parse(localStorage.getItem('wcw-prefs') || '{}'); p.inviteHidden = []; localStorage.setItem('wcw-prefs', JSON.stringify(p)); });
+    await q.reload();
+    await q.waitForSelector('[data-testid="invite-first"]');
     await card.getByRole('link').click();
     await q.waitForURL(/tab=people/);
     await q.getByPlaceholder('Add a person by name').fill('Alex');
