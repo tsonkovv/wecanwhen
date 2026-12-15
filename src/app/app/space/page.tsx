@@ -359,7 +359,7 @@ function Money({ s, sp }: { s: State; sp: Space }) {
   // A nudge through their own chat (WCW-077). Never a payment: WeCanWhen doesn't move money.
   const remind = async (x: { from: string; currency: Currency; amountMinor: number }) => {
     const lastCost = expenses.find((e) => e.paidBy === ME && e.currency === x.currency && e.shares.some((sh) => sh.memberId === x.from));
-    const text = payBackText({ what: lastCost?.title ?? sp.name, amount: fmt(x.amountMinor, x.currency) });
+    const text = payBackText({ space: sp.name, amount: fmt(x.amountMinor, x.currency), latest: lastCost?.title });
     haptic("tap");
     if (navigator.share) {
       try { await navigator.share({ text }); return; } catch (e) { if ((e as DOMException)?.name === "AbortError") return; }

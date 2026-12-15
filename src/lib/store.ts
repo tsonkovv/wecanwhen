@@ -764,8 +764,27 @@ export const actions = {
       expenses: [
         { id: uid(), spaceId: crew.id, title: "Board game café", paidBy: "demo-noor", currency: "EUR", totalMinor: cents(84), shares: split(cents(84), [ME, "demo-sam", "demo-noor", "demo-eli"]), date: d(0) },
         { id: uid(), spaceId: crew.id, title: "Pizza night", paidBy: ME, currency: "EUR", totalMinor: cents(36) + 50, shares: split(cents(36) + 50, [ME, "demo-sam", "demo-mira"]), date: d(1) },
+        ...homeMonths(),
       ],
+      // Monthly budget for Home (WCW-077), so the scoreboard has something to show.
+      budgets: [{ id: home.id, spaceId: home.id, currency: "EUR", monthlyMinor: cents(1900), updatedAt: Date.now() }],
     });
+    // Two earlier months of Home costs and this month so far: rent, energy that ran over, the shop.
+    function homeMonths(): Expense[] {
+      const pair = [ME, "demo-jamie"];
+      const out: Expense[] = [];
+      const month = today.slice(0, 7);
+      const back = (m: string, n: number) => { const [y, mo] = m.split("-").map(Number); const t = new Date(Date.UTC(y, mo - 1 - n, 1)); return t.toISOString().slice(0, 7); };
+      const day = Number(today.slice(8, 10));
+      const on = (m: string, dd: number) => `${m}-${String(m === month ? Math.min(dd, day) : dd).padStart(2, "0")}`;
+      const cost = (title: string, paidBy: string, amount: number, date: string): Expense => ({ id: uid(), spaceId: home.id, title, paidBy, currency: "EUR", totalMinor: amount, shares: split(amount, pair), date });
+      for (const n of [2, 1]) {
+        const m = back(month, n);
+        out.push(cost("Rent", ME, cents(1200), on(m, 1)), cost("Energy", "demo-jamie", cents(150), on(m, 4)), cost("Groceries", "demo-jamie", cents(320), on(m, 20)));
+      }
+      out.push(cost("Rent", ME, cents(1200), on(month, 1)), cost("Energy", "demo-jamie", cents(195), on(month, 4)), cost("Groceries", "demo-jamie", cents(140), on(month, 9)));
+      return out.sort((a, b) => b.date.localeCompare(a.date));
+    }
     // A few weeks of shopping, so "Often on your list" has something to offer in the demo.
     forgetBuys();
     for (const week of [["Bananas", "Eggs", "Pasta"], ["Bananas", "Eggs", "Yoghurt"], ["Bananas", "Pasta", "Dish soap"]]) recordBuys(home.id, week);

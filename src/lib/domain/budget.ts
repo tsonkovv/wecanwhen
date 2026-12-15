@@ -164,6 +164,6 @@ export function splitByItems(items: Share[], extraMinor = 0): { totalMinor: numb
  * share sheet. No payment links here: how people pay is Emilov's area (payments),
  * waiting on his call.
  */
-export function payBackText(o: { what: string; amount: string }): string {
-  return `${o.what}: your part is ${o.amount}. Mark it paid in WeCanWhen once you've sent it.`;
+export function payBackText(o: { space: string; amount: string; latest?: string }): string {
+  return `${o.space}: your part comes to ${o.amount}${o.latest ? ` (latest: ${o.latest})` : ""}. Mark it paid in WeCanWhen once you've sent it.`;
 }

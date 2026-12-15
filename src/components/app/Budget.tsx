@@ -108,7 +108,7 @@ export function BudgetBoard({ s, sp, place }: { s: State; sp: Space; place: "tod
       onSubmit={(e) => { e.preventDefault(); commit(); }}
       onKeyDown={(e) => { if (e.key === "Escape") setDraft(null); }}
     >
-      <HStack gap={2} vAlign="end">
+      <VStack gap={2}>
         <TextInput
           label={`Monthly budget (${currency})`}
           value={draft ?? ""}
@@ -121,8 +121,11 @@ export function BudgetBoard({ s, sp, place }: { s: State; sp: Space; place: "tod
           autoComplete="off"
           status={draft && draftMinor === null ? { type: "error", message: "Enter an amount like 9500 or 9 500,00." } : undefined}
         />
-        <Button variant="primary" size="lg" type="submit" label="Save" isDisabled={draftMinor === null} />
-      </HStack>
+        <HStack gap={2}>
+          <Button variant="primary" type="submit" label="Save budget" isDisabled={draftMinor === null} />
+          <Button variant="ghost" label="Cancel" onClick={() => setDraft(null)} />
+        </HStack>
+      </VStack>
     </form>
   );
 
@@ -201,12 +204,13 @@ export function BudgetBoard({ s, sp, place }: { s: State; sp: Space; place: "tod
                 key={p.memberId}
                 align="first-line"
                 startContent={<Avatar name={p.memberId === ME ? s.profile.name : memberName(s, p.memberId)} size="md" tooltip={false} />}
-                label={<HStack gap={2} vAlign="center" wrap="wrap"><Text weight="semibold">{name(p.memberId)}</Text><Text hasTabularNumbers><span key={p.paidMinor} className="budget-tick">paid {fmt(p.paidMinor)}</span></Text></HStack>}
+                label={<Text weight="semibold">{name(p.memberId)}</Text>}
                 description={
                   <VStack gap={1}>
-                    <ProgressBar label={`${name(p.memberId)}: share of this month's costs`} isLabelHidden value={p.paidMinor} max={sc.spentMinor || 1} variant="neutral" />
-                    <Text type="supporting" color="secondary" hasTabularNumbers>
-                      {`fair share ${fmt(p.partMinor)}`}
+                    <Text hasTabularNumbers><span key={p.paidMinor} className="budget-tick">Paid {fmt(p.paidMinor)}</span></Text>
+                    <ProgressBar label={`${name(p.memberId)}: part of this month's costs paid`} isLabelHidden value={p.paidMinor} max={sc.spentMinor || 1} variant="neutral" />
+                    <Text type="supporting" color="secondary" hasTabularNumbers textWrap="pretty">
+                      {`Fair share ${fmt(p.partMinor)}`}
                       {p.vsUsualMinor ? ` · ${fmt(Math.abs(p.vsUsualMinor))} ${p.vsUsualMinor > 0 ? "more" : "less"} than usual` : p.vsUsualMinor === 0 ? " · about usual" : ""}
                     </Text>
                   </VStack>
