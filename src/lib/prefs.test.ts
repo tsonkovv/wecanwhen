@@ -17,6 +17,13 @@ describe("parsePrefs", () => {
     expect(p.haptics).toBe(true);
     expect(p.todayHidden).toEqual(["tasks"]);
   });
+  it("keeps setup answers only when they are known values (WCW-061)", () => {
+    expect(parsePrefs(JSON.stringify({ work: "nights", ageRange: "35-44" }))).toMatchObject({ work: "nights", ageRange: "35-44" });
+    expect(parsePrefs(JSON.stringify({ work: "astronaut", ageRange: 41 }))).toMatchObject({ work: null, ageRange: null });
+    expect(parsePrefs(JSON.stringify({ area: "  Old   Town  " })).area).toBe("Old Town");
+    expect(parsePrefs(JSON.stringify({ area: "x".repeat(200) })).area).toHaveLength(60);
+    expect(parsePrefs(JSON.stringify({ area: "   " })).area).toBeNull();
+  });
 });
 
 describe("week start", () => {

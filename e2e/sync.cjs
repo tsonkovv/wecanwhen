@@ -49,7 +49,9 @@ async function device(b, session, errors) {
   await A.p.goto(B + '/app', { waitUntil: 'networkidle' });
   await A.p.click('button:has-text("Use it on this device without an account")'); // on-device first run (WCW-043: sign-up is the default)
   await A.p.fill('input[autocomplete="given-name"]', 'Alex');
+  await A.p.getByRole('button', { name: 'Prefer not to say' }).click();
   await A.p.getByRole('button', { name: 'Continue' }).click();
+  await A.p.getByRole('button', { name: 'Skip this one' }).click();
   await A.p.getByRole('radio', { name: 'Couple' }).check({ force: true });
   await A.p.fill('input[placeholder="Partner’s name"]', 'Robin');
   await A.p.getByRole('button', { name: /^Create/ }).click();

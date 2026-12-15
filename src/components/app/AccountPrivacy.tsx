@@ -21,6 +21,7 @@ import { deleteAccount, downloadAccountData, handOverSpace, PrivacyError, spaces
 import { discardOutbox, syncNow } from "@/lib/cloud/sync";
 import { clearErrors } from "@/lib/diagnostics";
 import { actions, useAppState } from "@/lib/store";
+import { clearAboutYou } from "@/lib/prefs";
 
 type Pending = { kind: "handover"; spaceId: string; spaceName: string; memberId: string; memberName: string } | { kind: "delete" };
 
@@ -61,6 +62,7 @@ export function AccountPrivacy() {
       // The account is gone: drop waiting uploads and this device's copy, then end the session.
       discardOutbox();
       actions.resetAll();
+      clearAboutYou();
       clearErrors();
       await signOut().catch(() => {});
       toast("Your account was deleted");

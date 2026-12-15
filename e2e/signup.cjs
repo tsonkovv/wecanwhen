@@ -98,9 +98,13 @@ const COUPLE = '00000000-0000-4000-8000-0000000000c2';
   ok(await p.getByRole('progressbar', { name: 'Step 2 of 3' }).count() === 1, 'progress shows step 2 of 3');
 
   await p.fill('input[aria-label="Sign-in code"]', '123 456');
-  await p.getByRole('heading', { name: 'Who do you make time for, Pat?' }).waitFor({ timeout: 20000 });
-  ok(await p.getByRole('progressbar', { name: 'Step 3 of 3' }).count() === 1, 'after the code: first shared space, step 3 of 3');
-
+  // After the code: the first-run questions (WCW-061) without the name, which the account already has.
+  await p.getByRole('heading', { name: 'Welcome, Pat' }).waitFor({ timeout: 20000 });
+  ok(await p.locator('ol[aria-label="Setup progress"] > li').count() === 3 && await p.getByLabel('What should we call you?').count() === 0, 'after the code: setup questions, name not asked again');
+  await p.getByRole('button', { name: 'Prefer not to say' }).click();
+  await p.click('button:has-text("Continue")');
+  await p.click('button:has-text("Skip this one")');
+  await p.getByRole('heading', { name: 'Who is it for?' }).waitFor();
   await p.getByRole('radio', { name: 'Couple' }).check({ force: true });
   await p.getByLabel('Your partner').fill('Robin');
   await p.getByRole('button', { name: /^Create/ }).click();
@@ -130,8 +134,11 @@ const COUPLE = '00000000-0000-4000-8000-0000000000c2';
   await l.goto(B + '/app', { waitUntil: 'networkidle' });
   await l.click('button:has-text("Use it on this device without an account")');
   await l.getByLabel('What should we call you?').fill('Sam');
+  await l.getByRole('button', { name: 'Prefer not to say' }).click();
   await l.getByRole('button', { name: 'Continue' }).click();
-  await l.click('button:has-text("Skip for now, just me")');
+  await l.click('button:has-text("Skip this one")');
+  await l.getByRole('radio', { name: 'Just me' }).check({ force: true });
+  await l.click('button:has-text("Start planning")');
   await l.waitForSelector('h1:has-text("Sam")');
   ok(true, 'on-device setup still works without an account');
 
