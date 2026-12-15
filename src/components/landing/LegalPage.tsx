@@ -8,7 +8,7 @@ import "@/app/landing.css";
 export function LegalPage({
   title,
   updated,
-  draft = true,
+  draft = false,
   children,
 }: {
   title: string;
