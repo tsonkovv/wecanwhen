@@ -2,7 +2,7 @@
 --
 -- Free (founder, 2026-12-15): 6 people across 2 shared spaces you own. One of
 -- them can hold up to 4 people (a family), the other up to 2 (a couple or a
--- friend). Pro (founder, 2026-12-15): up to 8 people in the sponsored
+-- friend). Pro (proposal, founder to confirm): up to 8 people in the sponsored
 -- space, and that space no longer counts toward the 2 Free spaces you own.
 --
 -- Rules:
