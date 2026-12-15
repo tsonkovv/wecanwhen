@@ -175,11 +175,11 @@ function StepLabel({ step, text, showCount }: { step: number; text: string; show
   );
 }
 
-function syncVariant(phase: ReturnType<typeof useSyncStatus>["phase"]) {
+export function syncVariant(phase: ReturnType<typeof useSyncStatus>["phase"]) {
   return phase === "synced" ? "success" : phase === "error" ? "error" : phase === "offline" ? "warning" : "accent";
 }
 
-function syncLabel(s: ReturnType<typeof useSyncStatus>): string {
+export function syncLabel(s: ReturnType<typeof useSyncStatus>): string {
   const waiting = s.pending ? ` · ${s.pending} change${s.pending === 1 ? "" : "s"} waiting` : "";
   switch (s.phase) {
     case "syncing": return "Syncing…";
