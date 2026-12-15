@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { CHANNEL_COUNT_ON } from "@/lib/domain/channels";
+import { SIGNUP_COUNT_ON } from "@/lib/domain/signupSteps";
 import Link from "next/link";
 import { BRAND, feedbackHref } from "@/lib/brand";
 import { fact, legalNoIndex } from "@/lib/legal";
@@ -141,6 +142,13 @@ export default function Privacy() {
         free times, links, cookies or IDs, and is not linked to you or your device. Errors in the app are recorded only
         on your device and are sent to us only if you copy a report and email it to us yourself.
       </p>
+      {SIGNUP_COUNT_ON && (
+        <p>
+          We also count, the same way, four steps of creating an account: tapping “Create your free account”, asking for
+          a sign-in code, finishing the account and starting a first shared space. Each is one number per day; we never
+          receive who took the step, their email or anything about their device.
+        </p>
+      )}
       {CHANNEL_COUNT_ON && (
         <p>
           We also count, the same way, where visits come from and how many of them go on to create an account. Your

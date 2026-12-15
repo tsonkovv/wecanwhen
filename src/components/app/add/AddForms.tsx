@@ -59,6 +59,7 @@ export type AddOptions = {
   expenseId?: string;
   shopId?: string;
   pollId?: string;
+  noteId?: string;
   /** Opened from inside a space (its tab): the space is given, so the form doesn't ask. */
   inSpace?: boolean;
   /** Plan in a free stretch (Today by hour, WCW-066): start and end as HH:MM on `date`. */
@@ -559,20 +560,26 @@ function ShoppingForm({ s, opts, onDone }: FormProps) {
 }
 
 function NoteForm({ s, opts, onDone }: FormProps) {
-  const [spaceId, setSpaceId] = useState(opts.spaceId ?? defaultSpaceId(s));
-  const [text, setText] = useState("");
+  // Changing a note (WCW-101): its words come back, saved in place with Undo.
+  const editing = opts.noteId ? s.notes.find((n) => n.id === opts.noteId) : undefined;
+  const [spaceId, setSpaceId] = useState(editing?.spaceId ?? opts.spaceId ?? defaultSpaceId(s));
+  const [text, setText] = useState(editing?.text ?? "");
   const [err, setErr] = useState("");
   return (
     <Form
-      submit="Add note"
+      submit={editing ? "Save note" : "Add note"}
       onSubmit={() => {
         if (!text.trim()) return setErr("The note is empty.");
+        if (editing) {
+          const before = actions.editNote(editing.id, text);
+          return onDone({ message: "Note saved", href: `/app/space?id=${editing.spaceId}&tab=notes`, undo: () => { if (before) actions.editNote(before.id, before.text); } });
+        }
         const id = actions.addNote(spaceId, text);
         onDone({ message: "Note added", href: `/app/space?id=${spaceId}&tab=notes`, undo: () => actions.deleteNote(id) });
       }}
     >
       <TextArea label="Note" rows={5} value={text} onChange={(v) => { setText(v); setErr(""); }} maxLength={2000} placeholder="Wi-Fi password, door code, gift ideas…" status={err ? { type: "error", message: err } : undefined} />
-      {!opts.inSpace && <SpaceChoice s={s} value={spaceId} onChange={setSpaceId} />}
+      {!opts.inSpace && !editing && <SpaceChoice s={s} value={spaceId} onChange={setSpaceId} />}
     </Form>
   );
 }

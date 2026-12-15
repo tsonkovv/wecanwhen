@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Icon } from "@/components/Icon";
 import { cloudEnabled } from "@/lib/cloud/client";
 import { useAppState } from "@/lib/store";
+import { noteSignupStep } from "@/lib/signupCount";
 
 /**
  * The landing's one primary action. New visitors: create a free account
@@ -17,7 +18,7 @@ export function OpenAppLink({ className, fresh, short = false }: { className?: s
     ? short ? "Open app" : "Open your planner"
     : fresh ?? (cloudEnabled ? (short ? "Sign up" : "Create your free account") : short ? "Open app" : "Start planning — it’s free");
   return (
-    <Link href="/app" className={className}>
+    <Link href="/app" className={className} onClick={returning || !cloudEnabled ? undefined : () => noteSignupStep("signup_cta")}>
       {label}{!short && <> <Icon name="arrowRight" size={18} /></>}
     </Link>
   );

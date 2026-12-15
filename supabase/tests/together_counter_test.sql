@@ -54,6 +54,15 @@ select pg_temp.check('the page view counts intent pages',
 select pg_temp.check('the table holds only day, step and number',
   (select array_agg(column_name::text order by ordinal_position) from information_schema.columns
     where table_schema = 'public' and table_name = 'together_counts') = array['day', 'step', 'n']);
+set local role anon;
+select public.count_together_step('signup_cta');
+select public.count_together_step('signup_cta');
+select public.count_together_step('signup_done');
+select pg_temp.fails('anon cannot count an unknown sign-up step', $q$select public.count_together_step('signup_email')$q$);
+select pg_temp.fails('anon cannot read the sign-up view', $q$select * from private.signup_funnel$q$);
+reset role;
+select pg_temp.check('the sign-up view sums per day (WCW-105)',
+  (select tapped = 2 and accounts = 1 and code_sent is null from private.signup_funnel));
 select pg_temp.check('the funnel view sums per day',
   (select link_made = 2 and answered = 1 and kept = 1 and card_saved is null from private.together_funnel) );
 
