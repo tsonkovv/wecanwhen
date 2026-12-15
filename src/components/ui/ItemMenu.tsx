@@ -354,7 +354,8 @@ export function HoldMenu({ children, actionsFor, label, noteFor }: {
     e.preventDefault();
     if (isOpen && row.current === el) return;
     start.current = null;
-    openFor(el, e.nativeEvent instanceof PointerEvent ? e.nativeEvent.pointerType === "touch" : false);
+    // A right-click or a long press is a pointer: no keyboard ring on the first row.
+    openFor(el, e.nativeEvent instanceof PointerEvent ? e.nativeEvent.pointerType === "touch" : false, true);
   };
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (e.key !== "ContextMenu" && !(e.shiftKey && e.key === "F10")) return;
