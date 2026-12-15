@@ -257,6 +257,11 @@
     border-radius: 14px; background-color: var(--color-background-body); background-image: var(--look-pattern, none); background-size: var(--look-size, auto);
     box-shadow: var(--shadow-bevel), inset 0 0 0 1px color-mix(in oklch, var(--color-text-primary) 14%, transparent);
   }
+  /* The style's own accent, as a dot: a style is a palette, not just a page. */
+  .shell .look-row .accent-swatch span { position: relative; }
+  .shell .look-row .accent-swatch span::after { content: ""; position: absolute; inset-inline-end: 6px; inset-block-end: 6px; width: 12px; height: 12px; border-radius: 50%; background: var(--look-accent); box-shadow: 0 0 0 2px var(--color-background-surface, #fff); }
+  /* With a style chosen, the first accent swatch follows it. */
+  html[data-look] .shell [data-swatch="plum"] { --sw: var(--look-accent); }
   .shell .look-row .accent-swatch[aria-checked="true"] span { box-shadow: 0 0 0 3px var(--color-background-body), 0 0 0 5px var(--color-accent); }
   .shell [data-swatch="plum"] { --sw: light-dark(#3F2766, #C9A7F2); }
   .shell [data-swatch="ocean"] { --sw: light-dark(#0B4F8A, #8EC5FF); }
