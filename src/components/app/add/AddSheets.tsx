@@ -1,5 +1,6 @@
 "use client";
 /** The Add sheets themselves, loaded on the first tap of + (see AddSheet.tsx). */
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { BottomSheet } from "@astryxdesign/core/BottomSheet";
 import { FormSheet } from "@/components/ui/FormSheet";
@@ -18,13 +19,19 @@ import { celebrate } from "@/lib/celebrate";
 import { useAppState } from "@/lib/store";
 import { AddForm, type AddKind, type AddOptions, type Added } from "./AddForms";
 import { ADD_KINDS, visibleKinds } from "./kinds";
-import { usePrefs } from "@/lib/prefs";
+import { haptic, usePrefs } from "@/lib/prefs";
 
 export default function AddSheets({ step, setStep, opts, nonce }: { step: "pick" | AddKind | null; setStep: (s: "pick" | AddKind | null) => void; opts: AddOptions; nonce: number }) {
   const s = useAppState();
   const router = useRouter();
   const showToast = useToast();
   const prefs = usePrefs();
+  // A form picked from "Add something" opens OVER it, like a pushed iOS sheet:
+  // the chooser recedes behind, and Back or a swipe pops the form off to reveal
+  // it again (one clean slide down, nothing lingering). A form opened straight
+  // from elsewhere has nothing beneath it. Keyed to the opening (nonce).
+  const [stackedFor, setStackedFor] = useState<number | null>(null);
+  const stacked = stackedFor === nonce && step !== null && step !== "pick";
   if (!s) return null;
 
   const done = (a: Added) => {
@@ -41,16 +48,17 @@ export default function AddSheets({ step, setStep, opts, nonce }: { step: "pick"
       ),
     });
   };
-  const close = (isOpen: boolean) => { if (!isOpen) setStep(null); };
+  const close = (isOpen: boolean) => { if (!isOpen) { haptic("soft"); setStep(null); } };
+  const closeForm = (isOpen: boolean) => { if (!isOpen) setStep(stacked ? "pick" : null); };
 
   return (
     <>
-      <BottomSheet isOpen={step === "pick"} onOpenChange={close} label="Add" height="hug" padding={4}>
+      <BottomSheet isOpen={step === "pick" || stacked} onOpenChange={close} label="Add" height="hug" padding={4}>
         <VStack gap={4}>
           <Heading level={2}>Add something</Heading>
           <Grid columns={3} gap={2}>
             {visibleKinds(prefs).map((k) => (
-              <ClickableCard key={k.k} label={`${k.label}: ${k.hint}`} variant={k.hue} padding={3} onClick={() => setStep(k.k)}>
+              <ClickableCard key={k.k} label={`${k.label}: ${k.hint}`} variant={k.hue} padding={3} onClick={() => { haptic("select"); setStackedFor(nonce); setStep(k.k); }}>
                 <VStack gap={1.5} hAlign="center">
                   <Icon icon={glyph(k.icon)} size="lg" color={k.hue} />
                   <Text weight="semibold">{k.label}</Text>
@@ -61,7 +69,7 @@ export default function AddSheets({ step, setStep, opts, nonce }: { step: "pick"
         </VStack>
       </BottomSheet>
       {ADD_KINDS.map((k) => (
-        <FormSheet key={k.k} isOpen={step === k.k} onOpenChange={close} label={k.title} height="hug" padding={4}>
+        <FormSheet key={k.k} isOpen={step === k.k} onOpenChange={closeForm} label={k.title} height="hug" padding={4}>
           <VStack gap={4}>
             <HStack gap={2} vAlign="center">
               {opts.taskId && k.k === "task"

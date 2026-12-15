@@ -32,9 +32,10 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
     await p.waitForTimeout(700);
   };
   const pollHeading = p.getByRole('heading', { name: 'New poll' });
+  const chooser = p.getByRole('heading', { name: 'Add something' });
   const openPoll = async () => {
-    await p.getByRole('button', { name: /^Add/ }).first().click();
-    await p.getByRole('dialog').getByText('Poll', { exact: true }).click();
+    if (!(await chooser.isVisible())) { await p.getByRole('button', { name: /^Add/ }).first().click(); await chooser.waitFor(); await p.waitForTimeout(500); }
+    await p.getByRole('dialog').filter({ has: chooser }).getByText('Poll', { exact: true }).click();
     await pollHeading.waitFor();
     await p.waitForTimeout(600);
   };
@@ -54,6 +55,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
   await drag(200, [y, y + 120]);
   await pollHeading.waitFor({ state: 'hidden', timeout: 2000 });
   ok(true, 'a short flick down dismisses an untouched form');
+  ok(await chooser.isVisible(), 'a form picked from Add something pops back to it, like a pushed iOS sheet');
 
   await openPoll();
   await drag(200, [y, y + 400, y + 410]);
@@ -65,13 +67,17 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
   await drag(200, [y, y + 260]);
   ok(await pollHeading.isVisible(), 'after typing, a swipe no longer throws the entry away');
   await p.getByRole('button', { name: 'Back to all choices' }).click();
-  await p.getByRole('dialog').getByText('Poll', { exact: true }).click();
-  await pollHeading.waitFor();
-  await p.waitForTimeout(600);
+  await pollHeading.waitFor({ state: 'hidden' });
+  ok(await chooser.isVisible(), 'Back slides the form away and shows the choices again');
+  await openPoll();
   ok((await p.getByRole('textbox').first().inputValue()) === '', 'a reopened form starts empty');
   await drag(200, [y, y + 260]);
   await pollHeading.waitFor({ state: 'hidden', timeout: 2000 });
   ok(true, 'and swipes away again until something is typed');
+  const cy = (await chooser.boundingBox()).y;
+  await drag(200, [cy, cy + 120]);
+  await chooser.waitFor({ state: 'hidden', timeout: 2000 });
+  ok(true, 'a second flick closes Add something too');
 
   ok(errors.length === 0, `no page errors (${errors.join('; ')})`);
   await b.close();

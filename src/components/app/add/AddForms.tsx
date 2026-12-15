@@ -69,9 +69,12 @@ function Form({ onSubmit, children, submit }: { onSubmit: () => void; children: 
   return (
     <form
       noValidate
-      onSubmit={(e: FormEvent) => {
+      onSubmit={(e: FormEvent<HTMLFormElement>) => {
         e.preventDefault();
+        const form = e.currentTarget;
         onSubmit();
+        // Refused (a field now says what's missing): three short knocks, felt before it's read.
+        requestAnimationFrame(() => { if (form.isConnected && form.querySelector('[aria-invalid="true"]')) haptic("error"); });
       }}
     >
       <VStack gap={4}>
