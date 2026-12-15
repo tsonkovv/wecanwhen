@@ -39,7 +39,6 @@ const WIDGET_LOOK: Record<Widget, { icon: IconName; hue: "green" | "purple" | "o
   together: { icon: "link", hue: "pink" },
   shifts: { icon: "clock", hue: "orange" },
   photos: { icon: "camera", hue: "pink" },
-  hours: { icon: "clock", hue: "blue" },
   budget: { icon: "coins", hue: "yellow" },
 };
 

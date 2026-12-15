@@ -82,7 +82,7 @@ export function NotificationSettings() {
     setBusy(true);
     const r = await enablePush();
     setBusy(false);
-    if (r === "on") { recordAsk("yes"); setDevice("on"); setNote(null); }
+    if (r === "on") { recordAsk("yes"); haptic("success"); setDevice("on"); setNote(null); }
     else if (r === "denied") { setDevice("blocked"); }
     else if (r === "dismissed") setNote(null);
     else setNote("Alerts couldn’t be turned on here. Try again in a moment.");

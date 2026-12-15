@@ -209,7 +209,7 @@ export const wecanwhenTheme = {
     "--radius-page": "67px",
     "--radius-chat": "28px",
     "--radius-full": "9999px",
-    "--shadow-low": "0 1px 1px light-dark(rgba(46, 22, 73, 0.06), rgba(8, 4, 14, 0.5)), 0 3px 8px -2px light-dark(rgba(46, 22, 73, 0.09), rgba(8, 4, 14, 0.45)), 0 16px 30px -14px light-dark(rgba(46, 22, 73, 0.26), rgba(8, 4, 14, 0.75)), inset 0 1px 0 light-dark(rgba(255, 255, 255, 0.6), rgba(255, 255, 255, 0.09))",
+    "--shadow-low": "0 1px 1px light-dark(rgba(46, 22, 73, 0.06), rgba(8, 4, 14, 0.5)), 0 3px 8px -2px light-dark(rgba(46, 22, 73, 0.09), rgba(8, 4, 14, 0.45)), 0 16px 32px -14px light-dark(rgba(46, 22, 73, 0.3), rgba(8, 4, 14, 0.75)), inset 0 1px 0 light-dark(rgba(255, 255, 255, 0.6), rgba(255, 255, 255, 0.09))",
     "--shadow-med": "0 1px 2px light-dark(rgba(46, 22, 73, 0.08), rgba(8, 4, 14, 0.5)), 0 8px 18px -6px light-dark(rgba(46, 22, 73, 0.12), rgba(8, 4, 14, 0.5)), 0 24px 48px -18px light-dark(rgba(46, 22, 73, 0.34), rgba(8, 4, 14, 0.8)), inset 0 1px 0 light-dark(rgba(255, 255, 255, 0.75), rgba(255, 255, 255, 0.11))",
     "--shadow-high": "0 2px 4px light-dark(rgba(46, 22, 73, 0.06), rgba(8, 4, 14, 0.4)), 0 12px 28px -8px light-dark(rgba(46, 22, 73, 0.14), rgba(8, 4, 14, 0.5)), 0 36px 72px -20px light-dark(rgba(46, 22, 73, 0.34), rgba(8, 4, 14, 0.75)), inset 0 1px 0 light-dark(rgba(255, 255, 255, 0.85), rgba(255, 255, 255, 0.1))",
     "--shadow-inset-hover": "inset 0px 0px 0px 2px #0074e24D",
@@ -232,7 +232,12 @@ export const wecanwhenTheme = {
     "--shadow-accent": "0 1px 1px light-dark(rgba(46, 22, 73, 0.18), rgba(8, 4, 14, 0.5)), 0 6px 14px -6px light-dark(color-mix(in oklch, var(--color-accent) 70%, transparent), rgba(8, 4, 14, 0.6)), inset 0 1px 0 light-dark(rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0.5)), inset 0 -2px 0 light-dark(rgba(8, 4, 14, 0.18), rgba(46, 22, 73, 0.16))",
     "--shadow-accent-pressed": "0 0 1px light-dark(rgba(46, 22, 73, 0.2), rgba(8, 4, 14, 0.5)), 0 2px 4px -3px light-dark(color-mix(in oklch, var(--color-accent) 50%, transparent), rgba(8, 4, 14, 0.4)), inset 0 1px 2px light-dark(rgba(8, 4, 14, 0.2), rgba(46, 22, 73, 0.2)), inset 0 -1px 0 light-dark(rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.2))",
     "--shadow-bevel": "inset 0 1px 0 light-dark(rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0.08)), inset 0 -1px 0 light-dark(rgba(46, 22, 73, 0.07), rgba(8, 4, 14, 0.3))",
-    "--shadow-recessed": "inset 0 1px 2px light-dark(rgba(46, 22, 73, 0.07), rgba(8, 4, 14, 0.35)), inset 0 -1px 0 light-dark(rgba(255, 255, 255, 0.6), rgba(255, 255, 255, 0.04))"
+    "--shadow-recessed": "inset 0 1px 2px light-dark(rgba(46, 22, 73, 0.07), rgba(8, 4, 14, 0.35)), inset 0 -1px 0 light-dark(rgba(255, 255, 255, 0.6), rgba(255, 255, 255, 0.04))",
+    "--glass-fill": "color-mix(in oklch, var(--color-background-surface) 74%, transparent)",
+    "--glass-fill-thick": "color-mix(in oklch, var(--color-background-surface) 86%, transparent)",
+    "--glass-filter": "blur(24px) saturate(1.8)",
+    "--glass-edge": "inset 0 0 0 1px light-dark(rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0.1)), inset 0 1px 0 light-dark(rgba(255, 255, 255, 0.95), rgba(255, 255, 255, 0.18))",
+    "--glass-sheen": "linear-gradient(180deg, light-dark(rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0.07)), light-dark(rgba(255, 255, 255, 0), rgba(255, 255, 255, 0)) 55%)"
   },
   __localTokenOwners: {
     "--astryx-theme-neutral-color-status-fill-accent": "neutral",
@@ -240,7 +245,12 @@ export const wecanwhenTheme = {
     "--shadow-accent": "wecanwhen",
     "--shadow-accent-pressed": "wecanwhen",
     "--shadow-bevel": "wecanwhen",
-    "--shadow-recessed": "wecanwhen"
+    "--shadow-recessed": "wecanwhen",
+    "--glass-fill": "wecanwhen",
+    "--glass-fill-thick": "wecanwhen",
+    "--glass-filter": "wecanwhen",
+    "--glass-edge": "wecanwhen",
+    "--glass-sheen": "wecanwhen"
   },
   __localTokenLineage: ["neutral","wecanwhen"],
   components: {
@@ -544,12 +554,16 @@ export const wecanwhenTheme = {
     },
     "bottom-sheet": {
       "base": {
-        "boxShadow": "var(--shadow-high)"
+        "boxShadow": "var(--shadow-high)",
+        "backgroundColor": "var(--glass-fill-thick)",
+        "backdropFilter": "var(--glass-filter)"
       }
     },
     "popover": {
       "base": {
-        "boxShadow": "var(--shadow-med)"
+        "boxShadow": "var(--shadow-med)",
+        "backgroundColor": "var(--glass-fill-thick)",
+        "backdropFilter": "var(--glass-filter)"
       }
     },
     "toggle-button": {

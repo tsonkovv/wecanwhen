@@ -3,6 +3,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { BRAND } from "@/lib/brand";
 import { useAppState } from "@/lib/store";
+import { haptic } from "@/lib/prefs";
 import { useAdd } from "@/components/app/add/AddSheet";
 import { IconAdd, IconCalendar, IconSpaces, IconToday, IconYou } from "./icons";
 
@@ -28,7 +29,7 @@ export function Nav() {
     const on = match(pathname);
     return (
       <li key={href}>
-        <Link href={href} className="tab" aria-current={on ? "page" : undefined} data-tour={`nav-${label.toLowerCase()}`}>
+        <Link href={href} className="tab" aria-current={on ? "page" : undefined} data-tour={`nav-${label.toLowerCase()}`} onClick={() => { if (!on) haptic("tap"); }}>
           {on && <span className="nav-pill" aria-hidden />}
           <Icon />
           <span>{label}</span>
@@ -45,7 +46,7 @@ export function Nav() {
       <ul>
         {items.slice(0, 2).map(tab)}
         <li className="add-item">
-          <button type="button" className="add" data-tour="add" onClick={() => add()} aria-label="Add" aria-haspopup="dialog">
+          <button type="button" className="add" data-tour="add" onClick={() => { haptic("tap"); add(); }} aria-label="Add" aria-haspopup="dialog">
             <IconAdd />
             <span className="label">Add</span>
           </button>

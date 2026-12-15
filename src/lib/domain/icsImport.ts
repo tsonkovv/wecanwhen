@@ -183,20 +183,20 @@ function offsetAt(tz: string, ms: number): number {
   return asUtc - Math.floor(ms / 1000) * 1000;
 }
 
-/** Wall-clock time in a zone → instant. A time the clocks skip moves forward past the gap. */
+/**
+ * Wall-clock time in a zone → instant. A time repeated when clocks go back maps to the
+ * earlier instant (RFC 5545 3.3.5); a time the clocks skip moves forward past the gap.
+ */
 function toInstant(t: CivilTime, zone: Zone): number {
   const naive = Date.UTC(t.y, t.m - 1, t.d, t.hh, t.mm, t.ss);
   if (zone.kind === "utc") return naive;
   if (zone.kind === "local") return new Date(t.y, t.m - 1, t.d, t.hh, t.mm, t.ss).getTime();
-  const o1 = offsetAt(zone.tz, naive);
-  let ms = naive - o1;
-  const o2 = offsetAt(zone.tz, ms);
-  if (o2 !== o1) {
-    const alt = naive - o2;
-    // Ambiguous (fall back) → the earlier instant; skipped (spring forward) → after the gap.
-    ms = offsetAt(zone.tz, alt) === o2 ? Math.min(ms, alt) : Math.max(ms, alt);
-  }
-  return ms;
+  // Offsets a day either side cover any transition near this wall time.
+  const before = offsetAt(zone.tz, naive - DAY);
+  const after = offsetAt(zone.tz, naive + DAY);
+  const fits = [naive - before, naive - after].filter((ms) => ms + offsetAt(zone.tz, ms) === naive);
+  if (fits.length) return Math.min(...fits);
+  return naive - before; // skipped: read with the offset in force before the gap, which lands after it
 }
 
 function parseDuration(v: string): number | null {
@@ -227,6 +227,7 @@ interface Rule {
   until?: number; // instant
   byDay?: { n: number; wd: number }[]; // n = 0 means every such weekday
   byMonthDay?: number[];
+  wkst?: number; // week start, 0 = Monday (default) … 6 = Sunday
 }
 
 function parseRule(v: string, zone: Zone): Rule | "unsupported" {
@@ -257,6 +258,11 @@ function parseRule(v: string, zone: Zone): Rule | "unsupported" {
     if (freq !== "MONTHLY" && days.some((x) => x.n !== 0)) return "unsupported";
     if (freq === "YEARLY") return "unsupported";
     rule.byDay = days;
+  }
+  if (parts.WKST) {
+    const w = WEEKDAYS.indexOf(parts.WKST);
+    if (w < 0) return "unsupported";
+    rule.wkst = w;
   }
   if (parts.BYMONTHDAY) {
     if (freq !== "MONTHLY") return "unsupported";
@@ -308,11 +314,14 @@ function eachDay(rule: Rule, start: CivilTime, emit: (dayNum: number) => boolean
       if (!go(day)) return;
     }
   } else if (rule.freq === "WEEKLY") {
-    const monday = d0 - weekdayOf(d0);
-    const wds = rule.byDay ? [...new Set(rule.byDay.map((x) => x.wd))].sort((a, b) => a - b) : [weekdayOf(d0)];
+    // Weeks begin on WKST (default Monday); with INTERVAL > 1 that decides which weeks count.
+    const ws = rule.wkst ?? 0;
+    const sinceStart = (wd: number) => (wd - ws + 7) % 7;
+    const weekStart = d0 - sinceStart(weekdayOf(d0));
+    const offs = [...new Set((rule.byDay ? rule.byDay.map((x) => x.wd) : [weekdayOf(d0)]).map(sinceStart))].sort((a, b) => a - b);
     const period = 7 * rule.interval;
-    for (let wk = monday + Math.floor(jump / period) * period; steps < MAX_STEPS; wk += 7 * rule.interval, steps++) {
-      for (const wd of wds) if (!go(wk + wd)) return;
+    for (let wk = weekStart + Math.floor(jump / period) * period; steps < MAX_STEPS; wk += period, steps++) {
+      for (const off of offs) if (!go(wk + off)) return;
     }
   } else if (rule.freq === "MONTHLY") {
     const months = Math.floor(jump / 31 / rule.interval) * rule.interval;

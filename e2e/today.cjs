@@ -10,7 +10,7 @@ const SHOTS = process.env.SCREENSHOT_DIR;
 const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓', m); };
 
 const cards = (p) => p.$$eval('main .today-widget', (els) => els.map((e) => e.getAttribute('data-widget')));
-const LABEL = { next: 'Next shared time', tonight: 'Who’s free tonight', upcoming: 'Coming up this week', polls: 'Polls to decide', tasks: 'To do', chores: 'Chores', shopping: 'Shopping', balances: 'Balances', together: 'Free Together link', shifts: 'Your week', photos: 'Photo of the day', hours: 'Today by hour' };
+const LABEL = { next: 'Next shared time', tonight: 'Who’s free tonight', upcoming: 'Coming up this week', polls: 'Polls to decide', tasks: 'To do', chores: 'Chores', shopping: 'Shopping', balances: 'Balances', together: 'Free Together link', shifts: 'Timeline', photos: 'Photo of the day', budget: 'Monthly budget' };
 const rows = (p) => p.$$eval('ul[aria-label="On Today, in order"] > li[data-astryx-item-key]', (els) => els.map((e) => e.getAttribute('data-astryx-item-key'))).then((k) => k.map((x) => LABEL[x]));
 
 (async () => {
@@ -30,10 +30,13 @@ const rows = (p) => p.$$eval('ul[aria-label="On Today, in order"] > li[data-astr
   ok(await p.getByRole('heading', { name: 'Chores' }).isVisible(), 'Chores card shows repeating jobs');
   if (SHOTS) await p.screenshot({ path: `${SHOTS}/today-default.png`, fullPage: true });
 
-  // Today by hour (WCW-066): second card, a strip that swipes sideways and opens near now.
-  ok(first[1] === 'hours', 'Today by hour sits under the next shared time');
-  const strip = p.getByRole('region', { name: /Today, hour by hour/ });
-  ok(await strip.isVisible(), 'Today by hour shows a strip');
+  // Timeline (WCW-066): second card, your week over a strip that swipes sideways and opens near now.
+  ok(first[1] === 'shifts', 'the Timeline sits under the next shared time');
+  ok(await p.getByRole('heading', { name: 'Timeline' }).isVisible(), 'the card is called Timeline');
+  ok(await p.locator('.today-widget[data-widget="shifts"]').getByRole('link', { name: 'Paint my shifts' }).isVisible(), 'its action is Paint my shifts');
+  ok(await p.locator('.today-widget[data-widget="shifts"] .week-strip').isVisible(), 'your week sits on top of the Timeline');
+  const strip = p.getByRole('region', { name: /Timeline: today, hour by hour/ });
+  ok(await strip.isVisible(), 'the Timeline shows the hour strip');
   const sw = await strip.evaluate((el) => ({ sw: el.scrollWidth, cw: el.clientWidth }));
   ok(sw.sw > sw.cw * 2, `the strip scrolls sideways (${sw.sw} > ${sw.cw})`);
   ok(await strip.locator('[data-who="you"]').count() === 1, 'your own row is on the strip');
@@ -89,14 +92,14 @@ const rows = (p) => p.$$eval('ul[aria-label="On Today, in order"] > li[data-astr
     await p.getByRole('button', { name: `Remove ${keyed[0]}` }).click();
     await p.waitForTimeout(700); // the row collapses on Astryx's layout motion
     ok(!(await rows(p)).includes(keyed[0]), 'remove takes a card off Today');
-    await p.getByRole('button', { name: 'Add Your week' }).click();
+    await p.getByRole('button', { name: 'Add Who’s free tonight' }).click();
     await p.waitForTimeout(700);
-    ok((await rows(p)).at(-1) === 'Your week', 'add puts a card at the bottom');
+    ok((await rows(p)).at(-1) === 'Who’s free tonight', 'add puts a card at the bottom');
     if (SHOTS) await p.screenshot({ path: `${SHOTS}/today-arrange.png`, fullPage: true });
 
     await p.getByRole('button', { name: 'Done', exact: true }).click();
     const after = await cards(p);
-    ok(after.at(-1) === 'shifts', 'Today shows the new order');
+    ok(after.at(-1) === 'tonight', 'Today shows the new order');
     await p.reload();
     await p.waitForSelector('main .today-widget');
     ok(JSON.stringify(await cards(p)) === JSON.stringify(after), 'arrangement survives a reload');
