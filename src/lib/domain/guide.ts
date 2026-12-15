@@ -13,6 +13,20 @@ export interface GuideStep {
   route?: string;
   title: string;
   body: string;
+  /** The Home Screen install card (WCW-048): its steps depend on the device. */
+  install?: boolean;
+}
+
+/** Where the person is, for the install steps. "ios-inapp" is a browser inside another app (Instagram, Gmail…). */
+export type InstallPlatform = "ios" | "ios-inapp" | "android" | "desktop";
+
+/**
+ * The tour ends with the install card, unless the app is already installed, or
+ * on a computer whose browser can't install it (nothing useful to show there).
+ */
+export function withInstallStep(steps: GuideStep[], install: GuideStep, { standalone, platform, canPrompt }: { standalone: boolean; platform: InstallPlatform; canPrompt: boolean }): GuideStep[] {
+  if (standalone || (platform === "desktop" && !canPrompt)) return steps;
+  return [...steps, install];
 }
 
 /** The highlights of one release, shown once after the update lands on a device. */

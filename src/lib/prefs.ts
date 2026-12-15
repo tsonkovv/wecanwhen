@@ -164,10 +164,42 @@ export function hour12(p: Prefs = getPrefs()): boolean | undefined {
   return p.clock === "12" ? true : p.clock === "24" ? false : undefined;
 }
 
-/** A tiny haptic tick on phones that support it (Android), unless switched off. */
-export function haptic(ms = 12) {
+/** Named feels: a light tick for a tap, a double pulse when something gets done. */
+export const HAPTICS = { tap: 8, success: [10, 60, 16] } as const;
+export type HapticKind = keyof typeof HAPTICS;
+
+/**
+ * A tiny haptic on phones that support it, unless switched off in Settings.
+ * Android: the Vibration API. iPhone (Safari 18+, also Home Screen apps): Safari
+ * has no Vibration API but plays the system tick when a native switch is toggled,
+ * so a hidden `<input switch>` is toggled through its label. Elsewhere nothing happens.
+ * Call it from a tap handler: browsers ignore haptics outside a user gesture.
+ */
+export function haptic(kind: HapticKind | number = "tap") {
   if (typeof navigator === "undefined" || !getPrefs().haptics) return;
-  navigator.vibrate?.(ms);
+  const pattern = typeof kind === "number" ? kind : HAPTICS[kind];
+  if (typeof navigator.vibrate === "function") {
+    try { navigator.vibrate(pattern as number | number[]); } catch { /* not allowed here */ }
+    return;
+  }
+  iosTick(typeof pattern === "number" ? 1 : 2);
+}
+
+function iosTick(times: number) {
+  if (typeof document === "undefined" || !/iP(hone|ad|od)/.test(navigator.userAgent)) return;
+  try {
+    const label = document.createElement("label");
+    label.ariaHidden = "true";
+    label.style.display = "none";
+    const input = document.createElement("input");
+    input.type = "checkbox";
+    input.setAttribute("switch", "");
+    label.appendChild(input);
+    document.head.appendChild(label);
+    label.click();
+    if (times > 1) setTimeout(() => { label.click(); label.remove(); }, 70);
+    else label.remove();
+  } catch { /* nothing to feel */ }
 }
 
 /** Reduced motion: the person's choice here, or the OS setting. */

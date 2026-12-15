@@ -31,6 +31,21 @@ describe("planToIcs", () => {
     expect(l.at(-2)).toBe("END:VCALENDAR");
   });
 
+  it("reminds an hour before a timed plan, inside the event (WCW-047)", () => {
+    const { start, end } = intervalFrom("2027-10-28", "19:30", "21:00");
+    const l = lines(planToIcs({ id: "ev1", title: "Dinner", start, end, allDay: false }, NOW));
+    const a = l.indexOf("BEGIN:VALARM");
+    expect(a).toBeGreaterThan(l.indexOf("BEGIN:VEVENT"));
+    expect(l.indexOf("END:VALARM")).toBeLessThan(l.indexOf("END:VEVENT"));
+    expect(l.slice(a, l.indexOf("END:VALARM"))).toEqual(["BEGIN:VALARM", "ACTION:DISPLAY", "DESCRIPTION:Dinner", "TRIGGER:-PT1H"]);
+  });
+
+  it("reminds at 09:00 the day before an all-day plan", () => {
+    const { start } = intervalFrom("2027-10-28", "00:00", "00:00");
+    const l = lines(planToIcs({ id: "ev2", title: "Trip", start, end: start + 86_400_000, allDay: true }, NOW));
+    expect(l).toContain("TRIGGER:-PT15H");
+  });
+
   it("keeps overnight plans as one entry across midnight", () => {
     const { start, end } = intervalFrom("2027-07-02", "22:00", "02:00");
     const l = lines(planToIcs({ id: "n", title: "Night out", start, end, allDay: false }, NOW));
@@ -70,7 +85,9 @@ describe("planToIcs", () => {
   it("leaves out an empty note and names an untitled plan", () => {
     const l = lines(planToIcs({ id: "u", title: "  ", start: NOW, end: NOW, allDay: false, note: " " }, NOW));
     expect(l).toContain("SUMMARY:Plan");
-    expect(l.some((x) => x.startsWith("DESCRIPTION"))).toBe(false);
+    // The reminder's own DESCRIPTION (required by RFC 5545 for DISPLAY alarms) is not a note.
+    const event = l.slice(0, l.indexOf("BEGIN:VALARM"));
+    expect(event.some((x) => x.startsWith("DESCRIPTION"))).toBe(false);
   });
 });
 

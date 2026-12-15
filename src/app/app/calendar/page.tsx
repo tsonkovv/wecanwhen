@@ -13,7 +13,11 @@ import { Skeleton } from "@astryxdesign/core/Skeleton";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
 import { createSwipe } from "@astryxdesign/core/Swipe";
+import { BottomSheet } from "@astryxdesign/core/BottomSheet";
 import { useAdd } from "@/components/app/add/AddSheet";
+import { WhosIn } from "@/components/app/WhosIn";
+import { isOn } from "@/lib/prefs";
+import { summary } from "@/lib/domain/whosIn";
 import { glyph } from "@/components/ui/glyph";
 import { PageHeader, SectionHeader, SpaceFilter, useUndoToast } from "@/components/ui/kit";
 import { hueFor } from "@/components/ui/spaceHue";
@@ -44,6 +48,9 @@ function CalendarInner({ initial }: { initial: string }) {
   const [week, setWeek] = useState(startOfWeek(initial, first));
   const [selected, setSelected] = useState(initial);
   const [dir, setDir] = useState<"next" | "prev" | null>(null);
+  const [whos, setWhos] = useState<string | null>(null);
+  const prefs = usePrefs();
+  const whosEvent = whos ? s.events.find((e) => e.id === whos) : undefined;
   const days = weekDays(week);
   const events = inScope(s, s.events);
   const avail = inScope(s, s.availability);
@@ -124,21 +131,24 @@ function CalendarInner({ initial }: { initial: string }) {
         <SectionHeader id="day-h" title={fmtDateLong(selected)} action={<Button variant="ghost" label="Add plan" icon={<Icon icon={glyph("plus")} />} onClick={() => add("event", { date: selected })} />} />
         {dayEvents.length === 0 ? (
           <Card variant="muted">
-            <EmptyState isCompact title="No plans" actions={<Button variant="secondary" label="Plan something" onClick={() => add("event", { date: selected })} />} />
+            <EmptyState isCompact title="A free day" description="Nothing booked. Keep it that way, or don’t." actions={<Button variant="secondary" label="Plan something" onClick={() => add("event", { date: selected })} />} />
           </Card>
         ) : (
           <Card padding={0}>
             <List hasDividers>
               {dayEvents.map((e) => {
                 const sp = spaceById(s, e.spaceId);
+                const shared = !!sp && sp.kind !== "personal";
+                const answers = shared ? summary(e.rsvp, sp.members.map((m) => m.id)) : "";
                 return (
                   <ListItem
                     key={e.id}
                     itemKey={e.id}
                     swipe={swipe}
+                    onClick={shared ? () => setWhos(e.id) : undefined}
                     startContent={<span className={`event-bar hue-${hueFor(sp?.kind)}`} aria-hidden />}
                     label={<Text weight="semibold">{e.title}</Text>}
-                    description={`${e.allDay ? "All day" : `${fmtTime(e.start)}–${fmtTime(e.end)}`} · ${sp?.name ?? ""}`}
+                    description={`${e.allDay ? "All day" : `${fmtTime(e.start)}–${fmtTime(e.end)}`} · ${sp?.name ?? ""}${shared ? ` · ${answers || "Who’s in?"}` : ""}`}
                     endContent={
                       <HStack gap={1} vAlign="center">
                         {e.fromPollId && <Badge label="From poll" variant="purple" />}
@@ -170,6 +180,16 @@ function CalendarInner({ initial }: { initial: string }) {
           </>
         )}
       </VStack>
+      <BottomSheet isOpen={!!whosEvent} onOpenChange={(o) => !o && setWhos(null)} label="Who’s in" purpose="form" height="hug" padding={4}>
+        {whosEvent && (
+          <WhosIn
+            s={s}
+            event={whosEvent}
+            canSplit={isOn(prefs, "expenses")}
+            onSplit={(among) => { setWhos(null); add("expense", { spaceId: whosEvent.spaceId, title: whosEvent.title, ...(among.length ? { among } : {}) }); }}
+          />
+        )}
+      </BottomSheet>
     </VStack>
   );
 }

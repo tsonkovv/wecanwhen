@@ -1,4 +1,4 @@
-import type { GuideStep, ReleaseNote } from "./domain/guide";
+import type { GuideStep, InstallPlatform, ReleaseNote } from "./domain/guide";
 
 /**
  * Words for the highlight tour and the "What's new" cards (WCW-034).
@@ -24,6 +24,32 @@ export const TOUR: GuideStep[] = [
   { target: "nav-spaces", title: "Your spaces", body: "One for your partner, your home, your friends or a trip. Each keeps its own plans, lists and costs." },
   { target: "nav-you", title: "You", body: "Settings, backups, and this tour whenever you want it again." },
 ];
+
+/** Last tour card (WCW-048): put the app on the Home Screen. Skipped when already installed. */
+export const INSTALL_STEP: GuideStep = {
+  install: true,
+  title: "Put it on your Home Screen",
+  body: "Then it opens like any app, straight into your planner. No app store needed.",
+};
+
+/** The real steps for each device. The Install button replaces them where the browser offers its own prompt. */
+export const INSTALL_HOW: Record<InstallPlatform, string[]> = {
+  ios: [
+    "In Safari, tap ⋯ or Share (the square with an arrow).",
+    "Tap Share if needed, then Add to Home Screen.",
+    "Keep Open as Web App on and tap Add.",
+  ],
+  "ios-inapp": [
+    "Open wecanwhen.app in Safari (this app’s browser can’t install it).",
+    "Tap ⋯ or Share, then Add to Home Screen.",
+    "Tap Add.",
+  ],
+  android: [
+    "In Chrome, tap the ⋮ menu.",
+    "Tap Install app or Add to Home screen.",
+  ],
+  desktop: ["Click the install icon at the right of the address bar."],
+};
 
 /** Newest first. One entry per release with visible changes. */
 export const RELEASE_NOTES: ReleaseNote[] = [
