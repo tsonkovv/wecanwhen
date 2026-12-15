@@ -69,7 +69,8 @@ export function stampHours(s: Pick<Stamp, "from" | "to">): number {
   return (d <= 0 ? d + 1440 : d) / 60;
 }
 
-export interface Target { spaceId: string; memberId: string }
+/** Who a stroke paints for; `label` when the space is Pro, so the group sees what it is (WCW-056). */
+export interface Target { spaceId: string; memberId: string; label?: boolean }
 
 /** One person's entries in one space that start on a local day: what painting that day replaces. */
 export function startingOn(entries: AvailabilityEntry[], t: Target, day: string): AvailabilityEntry[] {
@@ -79,7 +80,7 @@ export function startingOn(entries: AvailabilityEntry[], t: Target, day: string)
 /** The entry a stamp paints on a day, or none on a night the clocks skip those exact times. */
 export function stampEntry(stamp: Stamp, t: Target, day: string): NewEntry | null {
   const iv = intervalFrom(day, stamp.from, stamp.to);
-  return iv.end > iv.start ? { spaceId: t.spaceId, memberId: t.memberId, status: stamp.status, ...iv } : null;
+  return iv.end > iv.start ? { spaceId: t.spaceId, memberId: t.memberId, status: stamp.status, ...iv, ...(t.label ? { label: stamp.name } : {}) } : null;
 }
 
 /** The stamp an entry is exactly what of (same free/busy, same wall-clock times), if any. */
@@ -91,16 +92,18 @@ export function stampFor(a: Pick<AvailabilityEntry, "status" | "start" | "end">,
  * Everything painted on a day (WCW-056 stacking): the stamps whose entries start that
  * day, earliest first, and whether anything else (entered another way) starts there too.
  */
-export function stampsOn(entries: AvailabilityEntry[], stamps: Stamp[], t: Target, day: string): { stamps: Stamp[]; other: boolean } {
+export function stampsOn(entries: AvailabilityEntry[], stamps: Stamp[], t: Target, day: string): { stamps: Stamp[]; other: boolean; labels: string[] } {
   const mine = startingOn(entries, t, day).sort((a, b) => a.start - b.start);
   const out: Stamp[] = [];
+  const labels: string[] = [];
   let other = false;
   for (const a of mine) {
     const st = stampFor(a, stamps);
     if (st && !out.includes(st)) out.push(st);
-    else if (!st) other = true;
+    else if (!st) { other = true; if (a.label && !labels.includes(a.label)) labels.push(a.label); }
   }
-  return { stamps: out, other };
+  // labels: names someone else gave things on their day (Pro spaces only carry them).
+  return { stamps: out, other, labels };
 }
 
 /**

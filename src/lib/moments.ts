@@ -7,8 +7,9 @@
  * develops; a finished to-do or chore gets a green seal that ticks and glows
  * outward (the last one cleared in a space gets the full burst). ~0.9 s each, ease-out, no bounce (overshoot is kept for payoffs).
  *
- * Drawn on a small paper disc at the element that caused it (or low centre, where
- * the eye lands as a sheet leaves), on <body> so it survives
+ * Drawn on a small paper disc: in the toast that says what landed (its leading
+ * slot, <MomentMark>), or at the thing itself (a to-do's tick box, a painted day),
+ * on <body> so it survives
  * a navigation and never blocks input. Reduced motion: haptic only.
  * Styles: src/app/app/moments.css.
  */
@@ -37,18 +38,32 @@ const FEEL: Record<Exclude<MomentKind, "event">, HapticKind> = {
 /** Long enough for the whole drawing plus its exit (moments.css). */
 const LIFE_MS = 1000;
 
-export function moment(kind: MomentKind, from?: Element | DOMRect | null) {
+/** The vibration that goes with a kind (a plan's is in celebrate()). */
+export function momentFeel(kind: MomentKind) {
+  if (kind === "event") celebrate();
+  else haptic(FEEL[kind]);
+}
+
+/** The drawing for a toast's leading slot (<MomentMark>): plays once and stays. */
+export const markSvg = (kind: Exclude<MomentKind, "event">) =>
+  `<svg viewBox="-4 -4 56 56" width="40" height="40" aria-hidden="true"><circle class="m-disc" cx="24" cy="24" r="27"/>${ART[kind]}</svg>`;
+
+/**
+ * A moment drawn at the thing it is about (the tick box, the painted day). With no
+ * such element on screen it is felt, not drawn: a mark floating over some other
+ * card would point the eye at the wrong thing (design gate on PR 178).
+ */
+export function moment(kind: MomentKind, from: Element | null) {
   if (typeof window === "undefined") return;
   if (kind === "event") return celebrate(from);
   haptic(FEEL[kind]);
-  if (prefersReducedMotion()) return;
-  const r = from instanceof Element ? (from.isConnected ? from.getBoundingClientRect() : null) : from;
-  const x = r && r.width ? r.left + r.width / 2 : window.innerWidth / 2;
-  const y = r && r.height ? r.top + r.height / 2 : window.innerHeight * 0.6;
+  if (prefersReducedMotion() || !from || !from.isConnected) return;
+  const r = from.getBoundingClientRect();
+  if (!r.width || r.bottom < 0 || r.top > window.innerHeight) return;
   const el = document.createElement("div");
   el.className = `moment moment-${kind}`;
   el.setAttribute("aria-hidden", "true");
-  el.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
+  el.style.transform = `translate(${Math.round(r.left + r.width / 2)}px, ${Math.round(r.top + r.height / 2)}px)`;
   el.innerHTML = `<svg viewBox="-4 -4 56 56" width="72" height="72"><circle class="m-disc" cx="24" cy="24" r="27"/>${ART[kind]}</svg>`;
   document.body.appendChild(el);
   setTimeout(() => el.remove(), LIFE_MS);

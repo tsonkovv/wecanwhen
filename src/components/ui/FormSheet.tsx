@@ -11,9 +11,10 @@
  * entered data is never lost to a stray swipe; Back, Close, Escape and saving
  * still close it. Every opening starts unguarded again.
  */
-import { useState, type ComponentProps, type ReactNode } from "react";
+import { useEffect, useState, type ComponentProps, type ReactNode } from "react";
 import { BottomSheet } from "@astryxdesign/core/BottomSheet";
 import { haptic } from "@/lib/prefs";
+import { dismissToasts } from "./toast";
 
 type Props = Omit<ComponentProps<typeof BottomSheet>, "purpose" | "children" | "sheetId" | "isOpen" | "onOpenChange"> & {
   isOpen: boolean;
@@ -29,6 +30,8 @@ export function FormSheet({ children, isOpen, onOpenChange, ...rest }: Props) {
     setWasOpen(isOpen);
     if (isOpen) setEdited(false);
   }
+  // A toast from before (say, "Poll added") would sit over this form's last fields (WCW-069).
+  useEffect(() => { if (isOpen) dismissToasts(); }, [isOpen]);
   const mark = () => { if (!edited) setEdited(true); };
   // A soft tick when the sheet is let go (swipe, scrim, Escape), as the sheet leaves (WCW-075).
   const onChange = (open: boolean) => { if (!open) haptic("soft"); onOpenChange(open); };

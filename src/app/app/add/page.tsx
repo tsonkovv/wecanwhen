@@ -15,7 +15,8 @@ import { visibleKinds } from "@/components/app/add/kinds";
 import { usePrefs } from "@/lib/prefs";
 import { glyph } from "@/components/ui/glyph";
 import { PageHeader } from "@/components/ui/kit";
-import { moment } from "@/lib/moments";
+import { momentFeel } from "@/lib/moments";
+import { withMark } from "@/components/ui/MomentMark";
 import { todayISO } from "@/lib/dates";
 import { useAppState } from "@/lib/store";
 
@@ -67,8 +68,8 @@ function AddInner({ initial, date, title }: { initial: AddKind; date: string; ti
           opts={{ date, title: nonce ? undefined : title }}
           onDone={(a) => {
             setNonce((n) => n + 1);
-            moment(kind);
-            showToast({ body: a.message });
+            momentFeel(kind);
+            showToast({ body: withMark(kind, a.message) });
             router.push(a.href);
           }}
         />
