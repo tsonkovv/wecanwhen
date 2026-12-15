@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
-import { afterGuide, planGuide, unseenNotes, whatsNewSteps, withInstallStep, type GuideStep, type ReleaseNote } from "@/lib/domain/guide";
+import { afterGuide, planGuide, tourStarted, unseenNotes, whatsNewSteps, withInstallStep, type GuideStep, type ReleaseNote } from "@/lib/domain/guide";
 import { loadGuideState, onGuideRequest, saveGuideState } from "@/lib/guide";
 import { INSTALL_STEP, RELEASE_NOTES, TOUR } from "@/lib/guideContent";
 import { canPromptInstall, installPlatform, isStandalone } from "@/lib/installPrompt";
@@ -68,8 +68,12 @@ export function Guide() {
     if (!onboarded || run || autoDone || path?.startsWith("/app/join")) return;
     const t = setTimeout(() => {
       autoDone = true;
-      const plan = planGuide({ state: loadGuideState(), freshUser: sawSetup, notes: RELEASE_NOTES });
-      if (plan?.kind === "tour") open(tourRun());
+      const state = loadGuideState();
+      const plan = planGuide({ state, freshUser: sawSetup, notes: RELEASE_NOTES });
+      if (plan?.kind === "tour") {
+        if (!state || !state.tourDone) saveGuideState(tourStarted(state, RELEASE_NOTES));
+        open(tourRun());
+      }
       else if (plan) open(newsRun(plan.notes));
     }, sawSetup ? 700 : 1200);
     return () => clearTimeout(t);
