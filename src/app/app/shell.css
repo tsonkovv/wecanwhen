@@ -273,3 +273,37 @@
 
 /* To-do details (WCW-058): the type glyph before a title keeps its size. */
 .task-kind { display: inline-flex; flex-shrink: 0; }
+
+/* WCW-069 choice chips. One row that scrolls sideways (no ragged wrapping); the end fades
+   only to hint there is more. Padding leaves room for the chips' shadow and focus ring. */
+.chip-strip {
+  display: block;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  margin: -6px -6px;
+  padding: 6px 6px;
+  scroll-padding-inline: 6px;
+  scroll-snap-type: x proximity;
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 20px), transparent);
+  mask-image: linear-gradient(to right, #000 calc(100% - 20px), transparent);
+}
+.chip-strip::-webkit-scrollbar { display: none; }
+.chip-strip > * { flex-wrap: nowrap; inline-size: max-content; padding-inline-end: 20px; }
+.chip-strip button { flex-shrink: 0; scroll-snap-align: start; }
+
+/* Astryx 0.7.24 renders ToggleButton as .astryx-button, so the theme's toggle-button rule
+   (outline chip, accent fill when chosen) never matched and a chosen chip only went bold.
+   Same look, matched on what it renders. Colours and depth are theme tokens. */
+.astryx-button[data-variant="ghost"][aria-pressed] {
+  border: 1px solid var(--color-border-emphasized);
+  background-color: var(--color-background-surface);
+  border-radius: 999px;
+  transition: background-color var(--dur-quick, 150ms) cubic-bezier(.23, 1, .32, 1), color var(--dur-quick, 150ms) cubic-bezier(.23, 1, .32, 1), box-shadow var(--dur-quick, 150ms) cubic-bezier(.23, 1, .32, 1);
+}
+.astryx-button[data-variant="ghost"][aria-pressed="true"] {
+  border-color: transparent;
+  background-color: var(--color-accent);
+  color: var(--color-on-accent);
+  box-shadow: var(--shadow-low);
+}
