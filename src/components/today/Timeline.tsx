@@ -27,7 +27,7 @@ import { glyph } from "@/components/ui/glyph";
 import { Tile } from "@/components/ui/kit";
 import { fmtTime, fmtTimeShort, hhmmFromMs, isoFromMs } from "@/lib/dates";
 import { haptic } from "@/lib/prefs";
-import { useEntitledSpaces } from "@/lib/proTrial";
+import { useEntitledSpaces } from "@/lib/pro";
 import { ME } from "@/lib/store";
 import { gapsTogether, timelineUnlocked, todayHours, type Gap } from "@/lib/timeline";
 import type { WidgetCtx } from "./Widgets";

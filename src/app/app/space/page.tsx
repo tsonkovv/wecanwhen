@@ -53,7 +53,7 @@ import { memberCap } from "@/lib/domain/entitlements";
 import { nudgeText, pollState } from "@/lib/domain/pollLoop";
 import { votesHidden } from "@/lib/domain/pollEdit";
 import { billingEnv } from "@/lib/billing";
-import { useProSpaces } from "@/lib/proSpaces";
+import { useHasPro } from "@/lib/pro";
 import { TrialLine } from "@/components/app/ProExperiment";
 import { ActionError, actions, getState, memberName, memberRemovalBlock, spaceById, spaceMemberCap, useAppState, ME, type Poll, type ShopItem, type Space, type State, type Task } from "@/lib/store";
 import { createInviteLink, InviteError } from "@/lib/cloud/sync";
@@ -579,7 +579,7 @@ function People({ sp }: { sp: Space }) {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [removing, setRemoving] = useState<{ id: string; name: string } | null>(null);
   const leaving = linked && sp.owner !== ME;
-  const pro = useProSpaces().has(sp.id);
+  const pro = useHasPro(sp.id); // paid or free trial: matches the cap above (spaceMemberCap)
   const cap = spaceMemberCap(s, sp.id);
   // Offer Pro to the owner once the Free limit is reached (only when Pro is on sale).
   const showUpgrade = billingEnv().enabled && !pro && sp.kind !== "personal" && sp.owner === ME && sp.members.length >= cap;
