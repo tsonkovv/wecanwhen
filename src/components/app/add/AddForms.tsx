@@ -46,6 +46,9 @@ export type AddOptions = {
   among?: string[];
   /** Open an existing to-do to see and change its details (WCW-058). */
   taskId?: string;
+  /** Plan in a free stretch (Today by hour, WCW-066): start and end as HH:MM on `date`. */
+  from?: string;
+  to?: string;
 };
 type FormProps = { s: State; opts: AddOptions; onDone: (a: Added) => void };
 
@@ -86,11 +89,11 @@ const nameOf = (s: State, id: string) => (id === ME ? "Me" : s.spaces.flatMap((x
 
 function EventForm({ s, opts, onDone }: FormProps) {
   const [spaceId, setSpaceId] = useState(opts.spaceId ?? defaultSpaceId(s));
-  const [title, setTitle] = useState("");
+  const [title, setTitle] = useState(opts.title ?? "");
   const [date, setDate] = useState(opts.date ?? todayISO());
   const [allDay, setAllDay] = useState(false);
-  const [from, setFrom] = useState("18:00");
-  const [to, setTo] = useState("20:00");
+  const [from, setFrom] = useState(opts.from ?? "18:00");
+  const [to, setTo] = useState(opts.to ?? "20:00");
   const [err, setErr] = useState("");
   return (
     <Form
