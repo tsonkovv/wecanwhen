@@ -132,7 +132,7 @@ export default function FindTimePage() {
       )}
 
       {/* Said "shifts" or "nights" at setup and nothing filled in yet: lead with painting the rota. */}
-      {(prefs.work === "shifts" || prefs.work === "nights") && !s.availability.some((a) => a.memberId === ME && a.end > Date.now()) && (
+      {(prefs.work === "shifts" || prefs.work === "nights") && !s.availability.some((a) => a.memberId === ME && a.end > dayBounds(week).rangeStart) && (
         <Card variant="muted" padding={3}>
           <HStack justify="between" vAlign="center" gap={3}>
             <VStack gap={0.5}>
