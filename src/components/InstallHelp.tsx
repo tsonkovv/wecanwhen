@@ -35,8 +35,8 @@ function detectStandalone() {
 const steps: Record<Platform, React.ReactNode[]> = {
   ios: [
     <>Open this page in <strong>Safari</strong>.</>,
-    <>Tap <strong>Share</strong> (the square with an arrow).</>,
-    <>Choose <strong>Add to Home Screen</strong>.</>,
+    <>Tap <strong>⋯</strong> or <strong>Share</strong> (the square with an arrow).</>,
+    <>Tap <strong>Share</strong> if needed, then <strong>Add to Home Screen</strong>.</>,
     <>Keep <strong>Open as Web App</strong> on, then tap <strong>Add</strong>.</>,
   ],
   android: [

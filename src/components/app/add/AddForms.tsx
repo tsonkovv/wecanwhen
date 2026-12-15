@@ -31,7 +31,13 @@ import { weekStartDay } from "@/lib/prefs";
 
 export type AddKind = "event" | "task" | "shopping" | "poll" | "expense" | "note";
 export type Added = { message: string; href: string; undo?: () => void; celebrate?: boolean };
-export type AddOptions = { date?: string; spaceId?: string };
+export type AddOptions = {
+  date?: string;
+  spaceId?: string;
+  /** Expense from a plan (WCW-052): what it was for, and who to split it between (the people going). */
+  title?: string;
+  among?: string[];
+};
 type FormProps = { s: State; opts: AddOptions; onDone: (a: Added) => void };
 
 export function AddForm({ kind, ...p }: FormProps & { kind: AddKind }) {
@@ -248,11 +254,12 @@ function ExpenseForm({ s, opts, onDone }: FormProps) {
   const shared = s.spaces.filter((x) => x.kind !== "personal");
   const [spaceId, setSpaceId] = useState(shared.find((x) => x.id === (opts.spaceId ?? s.activeSpaceId))?.id ?? shared[0]?.id ?? "");
   const sp = spaceById(s, spaceId);
-  const [title, setTitle] = useState("");
+  const [title, setTitle] = useState(opts.title ?? "");
   const [amount, setAmount] = useState("");
   const [currency, setCurrency] = useState<Currency>(s.profile.currency);
   const [paidBy, setPaidBy] = useState(ME);
-  const [among, setAmong] = useState<string[]>(sp?.members.map((m) => m.id) ?? []);
+  const fromPlan = opts.among?.filter((id) => sp?.members.some((m) => m.id === id));
+  const [among, setAmong] = useState<string[]>(fromPlan?.length ? fromPlan : sp?.members.map((m) => m.id) ?? []);
   const [err, setErr] = useState<{ field: "title" | "amount" | "split"; msg: string } | null>(null);
   const minor = parseAmountMinor(amount);
   const fmt = (n: number) => formatMoney({ amountMinor: n, currency }, typeof navigator !== "undefined" ? navigator.language : "en");
@@ -269,7 +276,7 @@ function ExpenseForm({ s, opts, onDone }: FormProps) {
         onDone({ message: `“${title.trim()}”, ${fmt(minor)}, split between ${among.length}`, href: `/app/space?id=${spaceId}&tab=money`, undo: () => actions.deleteExpense(id) });
       }}
     >
-      <TextInput label="What for" value={title} onChange={(v) => { setTitle(v); setErr(null); }} placeholder="Pizza night" hasAutoFocus status={err?.field === "title" ? { type: "error", message: err.msg } : undefined} />
+      <TextInput label="What for" value={title} onChange={(v) => { setTitle(v); setErr(null); }} placeholder="Pizza night" hasAutoFocus={!opts.title} status={err?.field === "title" ? { type: "error", message: err.msg } : undefined} />
       <SpaceField
         s={s}
         sharedOnly
@@ -283,6 +290,7 @@ function ExpenseForm({ s, opts, onDone }: FormProps) {
       <Selector label="Paid by" value={paidBy} onChange={(v) => v && setPaidBy(v)} options={sp.members.map((m) => ({ value: m.id, label: nameOf(s, m.id) }))} presentation="adaptive" />
       <VStack gap={2}>
         <Text type="label">Split equally between</Text>
+        {fromPlan?.length ? <Text type="supporting" color="secondary">The people going to “{opts.title}”. Tap to change.</Text> : null}
         <HStack gap={2} wrap="wrap">
           {sp.members.map((m) => (
             <ToggleButton

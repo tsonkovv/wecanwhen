@@ -1,0 +1,76 @@
+"use client";
+/**
+ * Who's in (WCW-052): everyone in the space answers a plan with going, maybe or can't,
+ * and a cost from the plan is split between the people going, without typing the list again.
+ */
+import { Button } from "@astryxdesign/core/Button";
+import { Heading } from "@astryxdesign/core/Heading";
+import { Icon } from "@astryxdesign/core/Icon";
+import { HStack } from "@astryxdesign/core/HStack";
+import { Text } from "@astryxdesign/core/Text";
+import { ToggleButton } from "@astryxdesign/core/ToggleButton";
+import { VStack } from "@astryxdesign/core/VStack";
+import { glyph } from "@/components/ui/glyph";
+import { celebrate } from "@/lib/celebrate";
+import { haptic } from "@/lib/prefs";
+import { fmtDateLong, fmtTime, isoFromMs } from "@/lib/dates";
+import { ANSWER_LABEL, ANSWERS, goingIds, tally } from "@/lib/domain/whosIn";
+import { actions, memberName, spaceById, type CalEvent, type State } from "@/lib/store";
+
+export function WhosIn({ s, event, canSplit, onSplit }: { s: State; event: CalEvent; canSplit: boolean; onSplit: (among: string[]) => void }) {
+  const sp = spaceById(s, event.spaceId);
+  const ids = sp?.members.map((m) => m.id) ?? [];
+  const t = tally(event.rsvp, ids);
+  const going = goingIds(event.rsvp, ids);
+  const when = event.allDay ? fmtDateLong(isoFromMs(event.start)) : `${fmtDateLong(isoFromMs(event.start))} · ${fmtTime(event.start)}–${fmtTime(event.end)}`;
+  return (
+    <VStack gap={4}>
+      <VStack gap={0.5}>
+        <Heading level={2}>{event.title}</Heading>
+        <Text color="secondary" hasTabularNumbers>{when} · {sp?.name}</Text>
+      </VStack>
+      <Text key={`${t.going}-${t.maybe}-${t.no}`} weight="semibold" role="status" className="whosin-tally">
+        {t.going} going · {t.maybe} maybe · {t.no} can’t{t.waiting ? ` · ${t.waiting} not answered` : ""}
+      </Text>
+      <VStack gap={3} role="list" aria-label="Who’s in">
+        {ids.map((id) => {
+          const name = memberName(s, id);
+          return (
+            <HStack key={id} gap={2} vAlign="center" wrap="wrap" role="listitem" className="whosin-row">
+              <Text weight="semibold" className="whosin-name">{name}</Text>
+              <HStack gap={1}>
+                {ANSWERS.map((a) => (
+                  <ToggleButton
+                    key={a}
+                    size="md"
+                    label={`${name}: ${ANSWER_LABEL[a]}`}
+                    isPressed={event.rsvp?.[id] === a}
+                    pressedIcon={<Icon icon={glyph("check")} />}
+                    onPressedChange={(on) => {
+                      // The moment everyone says yes is the peak: a small burst from the button just tapped.
+                      const allIn = on && a === "going" && ids.length > 1 && ids.every((m) => m === id || event.rsvp?.[m] === "going");
+                      actions.answerEvent(event.id, id, on ? a : null);
+                      if (allIn) celebrate(document.activeElement);
+                      else if (on) haptic(a === "going" ? "success" : "tap");
+                    }}
+                  >
+                    {ANSWER_LABEL[a]}
+                  </ToggleButton>
+                ))}
+              </HStack>
+            </HStack>
+          );
+        })}
+      </VStack>
+      {canSplit && (
+        <Button
+          variant={going.length ? "primary" : "secondary"}
+          size="lg"
+          width="100%"
+          label={going.length ? `Split a cost between the ${going.length} going` : "Split a cost"}
+          onClick={() => onSplit(going)}
+        />
+      )}
+    </VStack>
+  );
+}

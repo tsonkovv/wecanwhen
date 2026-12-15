@@ -18,7 +18,9 @@ import { glyph } from "@/components/ui/glyph";
 import { PageHeader, SectionHeader, SpaceFilter, Tile, useShopRows, useTaskRows } from "@/components/ui/kit";
 import { hueFor } from "@/components/ui/spaceHue";
 import { addDays, atLocal, fmtDateLong, fmtDayShort, fmtHours, fmtTime, greeting, isoFromMs, todayISO } from "@/lib/dates";
+import { needsDecision } from "@/lib/domain/pollLoop";
 import { nextSharedTime } from "@/lib/plan";
+import { togetherLine } from "@/lib/togetherLine";
 import { inScope, spaceById, useAppState, ME } from "@/lib/store";
 import { isOn, usePrefs, type TodayCard } from "@/lib/prefs";
 
@@ -44,12 +46,15 @@ export default function TodayPage() {
   // Settings → Today and Features decide which cards show here.
   const prefs = usePrefs();
   const show = (c: TodayCard) => !prefs.todayHidden.includes(c);
+  // "You and Mia are both free tonight": only from a confirmed window, never a guess.
+  const line = next ? togetherLine(next.space.members.filter((m) => m.id !== ME).map((m) => m.name), next.window, now) : null;
 
   return (
     <VStack gap={6}>
       <PageHeader
         eyebrow={fmtDateLong(today)}
         title={`${greeting()}, ${s.profile.name}.`}
+        subtitle={line ?? undefined}
         end={<Avatar name={s.profile.name} size="lg" href="/app/you" tooltip={false} />}
       />
       <SpaceFilter s={s} />
@@ -102,7 +107,7 @@ export default function TodayPage() {
         <SectionHeader id="up-h" title="Coming up" action={<Button variant="ghost" label="Calendar" href="/app/calendar" />} />
         {events.length === 0 ? (
           <Card variant="muted">
-            <EmptyState isCompact title="Nothing planned this week" description="Pick a free evening and make it count." actions={<Button label="Add a plan" variant="secondary" onClick={() => add("event")} />} />
+            <EmptyState isCompact title="Your week is wide open" description="Claim an evening before work does." actions={<Button label="Add a plan" variant="secondary" onClick={() => add("event")} />} />
           </Card>
         ) : (
           <Card padding={0}>
@@ -139,7 +144,7 @@ export default function TodayPage() {
                     startContent={<Tile hue="orange"><Icon icon={glyph("poll")} /></Tile>}
                     label={<Text weight="semibold">{p.question}</Text>}
                     description={`${spaceById(s, p.spaceId)?.name ?? ""} · ${votes} vote${votes === 1 ? "" : "s"}`}
-                    endContent={mine ? <Badge variant="success" label="Voted" /> : <Badge variant="warning" label="Vote" />}
+                    endContent={needsDecision(p, today) ? <Badge variant="info" label="Decide" /> : mine ? <Badge variant="success" label="Voted" /> : <Badge variant="warning" label="Vote" />}
                   />
                 );
               })}
@@ -151,7 +156,7 @@ export default function TodayPage() {
       {show("tasks") && <VStack gap={3} as="section" aria-labelledby="task-h">
         <SectionHeader id="task-h" title="To do" action={<Button variant="ghost" label="Add task" icon={<Icon icon={glyph("plus")} />} onClick={() => add("task")} />} />
         {tasks.length === 0 ? (
-          <Card variant="muted"><EmptyState isCompact title="All clear" description="Nothing to do. Enjoy it." /></Card>
+          <Card variant="muted"><EmptyState isCompact title="Nothing on anyone’s plate" description="Enjoy it while it lasts." /></Card>
         ) : (
           <Card padding={0}>
             <List hasDividers>{tasks.map(taskRow)}</List>
@@ -162,7 +167,7 @@ export default function TodayPage() {
       {isOn(prefs, "shopping") && <VStack gap={3} as="section" aria-labelledby="shop-h">
         <SectionHeader id="shop-h" title="Shopping" action={<Button variant="ghost" label="Add items" icon={<Icon icon={glyph("plus")} />} onClick={() => add("shopping")} />} />
         {shopping.length === 0 ? (
-          <Card variant="muted"><EmptyState isCompact title="The list is empty" /></Card>
+          <Card variant="muted"><EmptyState isCompact title="Nothing to buy" description="Someone will remember the milk. Add it here when they do." /></Card>
         ) : shopping.length <= 4 ? (
           <Card padding={0}><List hasDividers>{shopping.map(shopRow)}</List></Card>
         ) : (

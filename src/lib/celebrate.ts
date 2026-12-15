@@ -10,6 +10,8 @@ const COLOURS = ["var(--shared)", "var(--periwinkle)", "var(--social)", "var(--t
 
 export function celebrate(from?: Element | DOMRect | null) {
   if (typeof window === "undefined") return;
+  // The feel comes first and stays with reduced motion: a haptic is not motion on screen.
+  haptic("success");
   if (prefersReducedMotion()) return;
   const r = from instanceof Element ? from.getBoundingClientRect() : from;
   const x = r ? r.left + r.width / 2 : window.innerWidth / 2;
@@ -30,6 +32,4 @@ export function celebrate(from?: Element | DOMRect | null) {
   }
   document.body.appendChild(burst);
   setTimeout(() => burst.remove(), 900);
-  // A tiny haptic tick where the platform supports it (Android); iOS ignores it.
-  haptic(12);
 }

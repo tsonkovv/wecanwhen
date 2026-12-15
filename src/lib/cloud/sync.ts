@@ -9,11 +9,11 @@
 import { useSyncExternalStore } from "react";
 import type { RealtimeChannel, Session, SupabaseClient } from "@supabase/supabase-js";
 import { cloud } from "./client";
-import { emptyState, getState, onLocalChange, onRetrySave, replaceState, reportOutboxSaved, type State } from "../store";
+import { emptyState, getState, onLocalChange, onRetrySave, replaceState, reportOutboxSaved, type CalEvent, type State } from "../store";
 import { COLLECTIONS, diffState, enqueue, mergePending, opKey, remapSpace, sortForFlush, type ItemKind, type Op } from "./diff";
 import {
-  availabilityRow, eventRow, expenseArgs, isUuid, LOCAL_ME, noteRow, othersWithAccount, pollRows, rowsToLocal, settlementRow, shopRow, taskRow,
-  type CloudRows, type MeMap,
+  availabilityRow, eventRow, expenseArgs, isUuid, LOCAL_ME, noteRow, othersWithAccount, pollRows, responseRows, rowsToLocal, settlementRow, shopRow, taskRow,
+  type CloudRows, type MeMap, type ResponseRow,
 } from "./mapping";
 
 /* ---------------- status ---------------- */
@@ -366,6 +366,10 @@ async function flush(c: SupabaseClient): Promise<string | undefined> {
   return refused;
 }
 
+/** The database has no such table yet (a migration not applied): PostgREST PGRST205, Postgres 42P01. */
+const missingTable = (e: { message?: string; code?: string } | null, table: string) =>
+  !!e && (e.code === "PGRST205" || e.code === "42P01" || (e.message ?? "").includes(table));
+
 const check = <T extends { error: { message?: string; code?: string } | null; status?: number }>(r: T): T => {
   if (r.error) throw toError(r.error, r.status);
   return r;
@@ -418,6 +422,7 @@ async function apply(c: SupabaseClient, op: Op) {
     case "event": {
       const row = eventRow(item as never);
       check(await c.from(table).upsert(row));
+      await syncResponses(c, item as CalEvent, me, s);
       // made from a poll: link the poll back now that the event exists (the poll was uploaded first)
       if (row.from_poll_id && s.polls.find((p) => p.id === row.from_poll_id)?.eventId === row.id) {
         check(await c.from("polls").update({ event_id: row.id }).eq("id", row.from_poll_id).is("event_id", null));
@@ -466,6 +471,34 @@ async function apply(c: SupabaseClient, op: Op) {
   }
 }
 
+/**
+ * Who's in answers for one plan (WCW-052): send mine and those of people without an
+ * account, remove the ones taken back; other account-holders' answers are theirs (QA-03).
+ * Skipped while the database doesn't have the table yet, so plans keep syncing.
+ */
+async function syncResponses(c: SupabaseClient, e: CalEvent, me: MeMap, s: ReturnType<typeof getState>) {
+  const theirs = othersWithAccount(s.spaces.find((x) => x.id === e.spaceId));
+  const rows = responseRows(e, me).filter((r) => !theirs.has(r.member_id));
+  const existing = await c.from("event_responses").select("member_id").eq("event_id", e.id);
+  if (existing.error && missingTable(existing.error, "event_responses")) return;
+  check(existing);
+  const want = new Set(rows.map((r) => r.member_id));
+  for (const x of (existing.data ?? []) as { member_id: string }[]) {
+    if (!theirs.has(x.member_id) && !want.has(x.member_id)) check(await c.from("event_responses").delete().eq("event_id", e.id).eq("member_id", x.member_id));
+  }
+  if (rows.length) check(await c.from("event_responses").upsert(rows));
+}
+
+/** Who's in answers, or null while the table doesn't exist yet. */
+async function responsesOrNull(c: SupabaseClient): Promise<ResponseRow[] | null> {
+  try {
+    return await all<ResponseRow>(c, "event_responses", "space_id, event_id, member_id, answer", undefined, "event_id");
+  } catch (e) {
+    if (e instanceof SyncError && /event_responses|PGRST205|42P01|schema cache|does not exist/i.test(e.message)) return null;
+    throw e;
+  }
+}
+
 /* ---------------- download ---------------- */
 
 async function all<T>(c: SupabaseClient, table: string, cols = "*", since?: { col: string; iso: string }, orderBy = "id"): Promise<T[]> {
@@ -484,7 +517,7 @@ async function pull(c: SupabaseClient) {
   const uid = userId;
   if (!uid) return;
   const recent = { col: "ends_at", iso: new Date(Date.now() - 90 * 86_400_000).toISOString() };
-  const [profile, spaces, members, events, availability, tasks, shopping, notes, polls, pollOptions, pollVotes, expenses, shares, settlements] = await Promise.all([
+  const [profile, spaces, members, events, availability, tasks, shopping, notes, polls, pollOptions, pollVotes, expenses, shares, settlements, responses] = await Promise.all([
     c.from("profiles").select("id, display_name, currency").eq("id", uid).maybeSingle().then((r) => { if (r.error) throw toError(r.error, r.status); return r.data; }),
     all(c, "spaces", "id, name, kind, owner_id, created_at"),
     all(c, "space_members", "id, space_id, user_id, display_name, role"),
@@ -499,12 +532,18 @@ async function pull(c: SupabaseClient) {
     all(c, "expenses"),
     all(c, "expense_shares", "space_id, expense_id, member_id, amount_minor", undefined, "expense_id"),
     all(c, "settlements"),
+    responsesOrNull(c),
   ]);
   if (uid !== userId) return; // signed out meanwhile
   if (!outboxSaved) return; // pending changes only in memory: keep this device's data as it is
-  const rows = { profile, spaces, members, events, availability, tasks, shopping, notes, polls, pollOptions, pollVotes, expenses, shares, settlements } as CloudRows;
+  const rows = { profile, spaces, members, events, availability, tasks, shopping, notes, polls, pollOptions, pollVotes, expenses, shares, settlements, responses } as CloudRows;
   const { data, me, profile: p } = rowsToLocal(rows, uid);
   const cur = getState();
+  // Database without the who's-in table yet: keep this device's answers instead of dropping them.
+  if (responses === null) {
+    const local = new Map(cur.events.map((e) => [e.id, e.rsvp]));
+    data.events = data.events.map((e) => (local.get(e.id) ? { ...e, rsvp: local.get(e.id) } : e));
+  }
   // held changes keep their local rows like pending ones (queued ops last: they are newer)
   const merged = mergePending(data, cur, [...held, ...queue]);
   const profilePending = queue.some((q) => q.kind === "profile") || held.some((q) => q.kind === "profile");

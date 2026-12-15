@@ -20,6 +20,7 @@ import { hueFor, type Hue } from "./spaceHue";
 import { atLocal, fmtDayShort, todayISO } from "@/lib/dates";
 import { isRepeat, repeatShort } from "@/lib/domain/repeat";
 import { actions, getState, memberName, spaceById, type ShopItem, type State, type Task } from "@/lib/store";
+import { haptic } from "@/lib/prefs";
 
 export function PageHeader({ title, subtitle, end, eyebrow }: { title: ReactNode; subtitle?: ReactNode; end?: ReactNode; eyebrow?: ReactNode }) {
   return (
@@ -112,6 +113,7 @@ export function useTaskRows(s: State, showSpace: boolean) {
   function finish(id: string) {
     const r = actions.finishTask(id);
     if (!r || r.before.done) return;
+    haptic("success");
     const { before, after } = r;
     if (after.done) return undoToast(`Done: ${before.title}`, () => actions.putTask(before));
     // repeating: it stays on the list, moved to the next turn
@@ -147,12 +149,17 @@ export function useShopRows(s: State) {
   const swipe = useMemo(
     () =>
       createSwipe({
-        leading: [{ id: "got", label: "Got it", icon: <AIcon icon={glyph("check")} />, variant: "accent", onActivate: ({ itemKey }) => actions.toggleShopping(String(itemKey)) }],
+        leading: [{ id: "got", label: "Got it", icon: <AIcon icon={glyph("check")} />, variant: "accent", onActivate: ({ itemKey }) => tick(String(itemKey)) }],
         trailing: [{ id: "delete", label: "Remove", icon: <AIcon icon={glyph("trash")} />, variant: "destructive", hasRemoval: true, onActivate: ({ itemKey }) => remove(String(itemKey)) }],
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [],
   );
+  // In the basket gets a tick you can feel; taking it out again stays quiet.
+  function tick(id: string) {
+    if (getState().shopping.find((i) => i.id === id)?.done === false) haptic("tap");
+    actions.toggleShopping(id);
+  }
   function remove(id: string) {
     const x = getState().shopping.find((i) => i.id === id);
     if (!x) return;
@@ -166,7 +173,7 @@ export function useShopRows(s: State) {
       itemKey={x.id}
       swipe={swipe}
       label={<Text hasStrikethrough={x.done} color={x.done ? "secondary" : "primary"} weight="medium">{x.title}</Text>}
-      startContent={<CheckboxInput label={`In the basket: ${x.title}`} isLabelHidden value={x.done} onChange={(on) => { if (on !== x.done) actions.toggleShopping(x.id); }} />}
+      startContent={<CheckboxInput label={`In the basket: ${x.title}`} isLabelHidden value={x.done} onChange={(on) => { if (on !== x.done) tick(x.id); }} />}
       endContent={x.qty ? <Text type="supporting" color="secondary" hasTabularNumbers>× {x.qty}</Text> : undefined}
     />
     );
