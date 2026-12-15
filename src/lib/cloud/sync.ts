@@ -9,6 +9,7 @@
 import { useSyncExternalStore } from "react";
 import type { RealtimeChannel, Session, SupabaseClient } from "@supabase/supabase-js";
 import { cloud } from "./client";
+import { forgetBuys } from "../buys";
 import { emptyState, getState, onLocalChange, onRetrySave, replaceState, reportOutboxSaved, type CalEvent, type State } from "../store";
 import { COLLECTIONS, diffState, enqueue, mergePending, opKey, remapSpace, sortForFlush, type ItemKind, type Op } from "./diff";
 import {
@@ -242,7 +243,10 @@ async function detach() {
 async function stop() {
   await detach();
   // Signed out: remove the account's data from this device unless changes are still waiting to upload.
-  if (queue.length === 0 && held.length === 0 && getState().cloud) replaceState(emptyState());
+  if (queue.length === 0 && held.length === 0 && getState().cloud) {
+    replaceState(emptyState());
+    forgetBuys();
+  }
   setStatus({ phase: "off" });
 }
 

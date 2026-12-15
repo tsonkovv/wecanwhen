@@ -5,6 +5,7 @@
  * backend (T07/T08); the shapes below mirror the planned tables so data can
  * be uploaded later.
  */
+import { forgetBuys, recordBuys } from "./buys";
 import { useSyncExternalStore } from "react";
 import type { AvailabilityStatus } from "./domain/availability";
 import { moneyInvolvement, splitEqually, type Currency, type Share } from "./domain/money";
@@ -417,6 +418,7 @@ export const actions = {
     update((s) => ({ spaces: s.spaces.map((x) => (x.id === id ? { ...x, name } : x)) }));
   },
   deleteSpace(id: string) {
+    forgetBuys(id);
     update((s) => ({
       spaces: s.spaces.filter((x) => x.id !== id),
       events: s.events.filter((x) => x.spaceId !== id),
@@ -563,6 +565,7 @@ export const actions = {
         return { id: uid(), spaceId, title, qty, done: false, createdAt: Date.now() };
       });
     update((s) => ({ shopping: [...s.shopping, ...items] }));
+    recordBuys(spaceId, items.map((x) => x.title));
     return items.map((x) => x.id);
   },
   toggleShopping(id: string) {
@@ -683,6 +686,7 @@ export const actions = {
   /** Clears this device only. Data already synced to an account stays in the account. */
   resetAll() {
     replaceState(emptyState());
+    forgetBuys();
   },
 
   /** Clearly labelled demo data: fictional people, current week. */
@@ -750,5 +754,8 @@ export const actions = {
         { id: uid(), spaceId: crew.id, title: "Pizza night", paidBy: ME, currency: "EUR", totalMinor: cents(36) + 50, shares: split(cents(36) + 50, [ME, "demo-sam", "demo-mira"]), date: d(1) },
       ],
     });
+    // A few weeks of shopping, so "Often on your list" has something to offer in the demo.
+    forgetBuys();
+    for (const week of [["Bananas", "Eggs", "Pasta"], ["Bananas", "Eggs", "Yoghurt"], ["Bananas", "Pasta", "Dish soap"]]) recordBuys(home.id, week);
   },
 };

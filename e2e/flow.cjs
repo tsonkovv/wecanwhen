@@ -85,6 +85,7 @@ const tick = async (loc) => { await loc.evaluate((e) => e.scrollIntoView({ block
   await tick(option());
   await p.getByRole('button', { name: 'Confirm and add to calendar' }).click();
   ok(await vis('text=See it in the calendar'), 'poll confirmed into an event');
+  ok((await p.getByRole('tabpanel').getByRole('checkbox').count()) === 0, 'a decided poll shows its result, not greyed-out checkboxes');
   // Confirmed plan saved as an .ics file for Apple/Google/Outlook, made on the device (WCW-030)
   const icsReqs = [];
   const onReq = (r) => { if (!r.url().startsWith('blob:') && !r.url().startsWith('data:')) icsReqs.push(r.url()); };
@@ -121,7 +122,7 @@ const tick = async (loc) => { await loc.evaluate((e) => e.scrollIntoView({ block
   await p.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Add' }).click();
   await p.waitForTimeout(500); await tap(p, sheet().getByRole('button', { name: /^Shopping/ }));
   await sheet().getByLabel('Items').fill('2 oat milk\nbread, eggs');
-  await sheet().getByRole('button', { name: 'Add to list' }).click();
+  await sheet().getByRole('button', { name: 'Add 3 items' }).click();
   ok(await vis('text=3 items added'), 'added from the sheet, confirmed by a toast');
   await p.getByRole('button', { name: 'View' }).click();
   await p.waitForURL('**tab=shopping');
@@ -134,9 +135,9 @@ const tick = async (loc) => { await loc.evaluate((e) => e.scrollIntoView({ block
   // Repeating chore that takes turns (WCW-031): ticking it moves it to next week and to Robin
   await p.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Add' }).click();
   await p.waitForTimeout(500); await tap(p, sheet().getByRole('button', { name: /^Task/ }));
-  await sheet().getByLabel('Task', { exact: true }).fill('Bins');
-  await sheet().getByRole('combobox', { name: 'Repeats' }).click();
-  await p.getByRole('option', { name: 'Every week' }).click();
+  // Typed as one line (WCW-069): "weekly" sets Repeats and leaves "Bins" as the name.
+  await sheet().getByLabel('Task', { exact: true }).fill('Bins weekly');
+  ok(await sheet().getByRole('group', { name: 'Repeats' }).getByRole('button', { name: 'Weekly', pressed: true }).count() === 1, '"Bins weekly" sets Repeats to Weekly');
   await sheet().getByRole('switch', { name: /Take turns/ }).click();
   await sheet().getByRole('button', { name: 'Add task' }).click();
   ok(await vis('text=Added “Bins”, every week'), 'repeating task added from the sheet');
@@ -153,7 +154,7 @@ const tick = async (loc) => { await loc.evaluate((e) => e.scrollIntoView({ block
   await p.getByLabel('What for').fill('Groceries');
   await p.getByLabel('Amount').fill('€ 45,50');
   ok(await vis('text== €45.50'), 'messy amount "€ 45,50" understood and shown back before saving');
-  await p.getByRole('button', { name: 'Add expense' }).click();
+  await p.getByRole('button', { name: 'Add €45.50' }).click();
   await p.waitForURL('**tab=money');
   ok(await vis('text=owes €22.75') , 'expense split into balances (Robin owes €22.75)');
   const money = p.url();

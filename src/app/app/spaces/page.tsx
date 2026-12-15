@@ -7,6 +7,7 @@ import { FormSheet } from "@/components/ui/FormSheet";
 import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
 import { Heading } from "@astryxdesign/core/Heading";
+import { HStack } from "@astryxdesign/core/HStack";
 import { Icon } from "@astryxdesign/core/Icon";
 import { List, ListItem } from "@astryxdesign/core/List";
 import { SelectableCard } from "@astryxdesign/core/SelectableCard";
@@ -18,7 +19,7 @@ import { SpaceBadge } from "@/components/app/SpaceBadge";
 import { glyph } from "@/components/ui/glyph";
 import { PageHeader } from "@/components/ui/kit";
 import { canCreateSharedSpace, PLAN_LIMITS, type SpaceKind } from "@/lib/domain/entitlements";
-import { ActionError, actions, ownedSharedCount, useAppState, ME } from "@/lib/store";
+import { ActionError, actions, ownedSharedCount, spaceMemberCap, useAppState, ME } from "@/lib/store";
 
 const kindLabel: Record<SpaceKind, string> = { personal: "Personal", couple: "Couple", household: "Home", family: "Family", friends: "Friends", travel: "Trip", custom: "Custom" };
 const kindHint: Partial<Record<SpaceKind, string>> = { couple: "You and your partner", household: "Flatmates, family home", family: "Parents, kids, grandparents", friends: "Your crew", travel: "One trip, everyone going", custom: "Anything else" };
@@ -32,6 +33,9 @@ export default function SpacesPage() {
   const [people, setPeople] = useState("");
   const [err, setErr] = useState("");
   const owned = ownedSharedCount(s);
+  const names = people.split(/\n|,/).map((x) => x.trim()).filter(Boolean);
+  const cap = spaceMemberCap(s, null);
+  const overCap = names.length + 1 > cap;
   const gate = canCreateSharedSpace(owned);
 
   const create = () => {
@@ -94,9 +98,27 @@ export default function SpacesPage() {
                 </SelectableCard>
               ))}
             </SelectableCardGroup>
-            <TextInput label="Name" value={name} onChange={(v) => { setName(v); setErr(""); }} placeholder={kind === "friends" ? "Thursday crew" : kindLabel[kind]} status={err ? { type: "error", message: err } : undefined} />
-            <TextInput label="People" isOptional description="Separate names with commas. You can add more later." value={people} onChange={setPeople} placeholder="Sam, Noor, Eli" />
-            <Button type="submit" variant="primary" size="lg" width="100%" label="Create space" />
+            {/* The placeholder is the name it gets when left empty (WCW-069). */}
+            <TextInput label="Name" value={name} onChange={(v) => { setName(v); setErr(""); }} placeholder={kindLabel[kind]} autoComplete="off" status={err ? { type: "error", message: err } : undefined} />
+            <VStack gap={2}>
+              <TextInput
+                label="People"
+                isOptional
+                description="Separate names with commas. You can add more later."
+                value={people}
+                onChange={(v) => { setPeople(v); setErr(""); }}
+                placeholder="Sam, Noor, Eli"
+                autoComplete="off"
+                status={overCap ? { type: "error", message: `Free spaces hold up to ${cap} people, you included. Pro makes room for more.` } : undefined}
+              />
+              {names.length > 0 && (
+                <HStack gap={2} vAlign="center" aria-live="polite">
+                  <AvatarGroup size="sm">{[s.profile.name, ...names].slice(0, 6).map((n, i) => <Avatar key={`${i}-${n}`} name={n} tooltip={false} />)}</AvatarGroup>
+                  <Text type="supporting" color="secondary">You and {names.length === 1 ? names[0] : `${names.length} others`}</Text>
+                </HStack>
+              )}
+            </VStack>
+            <Button type="submit" variant="primary" size="lg" width="100%" label={`Create “${name.trim() || kindLabel[kind]}”`} />
           </VStack>
         </form>
       </FormSheet>
