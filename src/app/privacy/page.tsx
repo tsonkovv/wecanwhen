@@ -125,6 +125,14 @@ export default function Privacy() {
         you export a copy on the You tab and deleted when you delete all data on this device or delete your account.
       </p>
 
+      <h2>Shopping suggestions</h2>
+      <p>
+        To suggest what you often buy, your browser keeps a short list of the items added to each space’s shopping
+        list, with how often and when. This list stays on your device: it is not sent to us, not synced to your
+        account and not shown to anyone else. It is deleted when you delete that space, delete all data on this
+        device or sign out.
+      </p>
+
       <h2>What we count, and what we don’t</h2>
       <p>
         We use no analytics, advertising or tracking tools. On Free Together we count how often each step is used (for
