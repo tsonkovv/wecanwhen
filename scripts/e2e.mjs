@@ -19,6 +19,7 @@
  *  15. e2e/replay.cjs   While you were away: others' list changes replay on open; own edits don't; tap skips; reduced motion
  *  14. e2e/sheets.cjs   Form sheets swipe away like iOS: flick, pull, change of mind; guarded once typed in
  *  15. e2e/quick.cjs    Smarter Add forms: plan and to-do typed as one line, chips read from it, day/time chips
+ *      e2e/edit.cjs     Edit from a plan's, cost's or grocery item's menu: form comes back filled in, saves in place, Undo
  *  16. e2e/budget.cjs   Shared money: monthly budget card (Pro), order split by what each had, pay-back reminder
  *  17. e2e/hold-menu.cjs Press and hold for an item's menu, three-dot button; tap, swipe and scroll unchanged
  * Set BASE_URL to run flow.cjs against an already running server instead.
@@ -74,6 +75,8 @@ console.log("\n▶ While you were away: list replay");
 failed += (await run("e2e/replay.cjs")) ? 1 : 0;
 console.log("\n▶ Smarter Add forms");
 failed += (await run("e2e/quick.cjs")) ? 1 : 0;
+console.log("\n▶ Change a saved plan, cost or grocery item");
+failed += (await run("e2e/edit.cjs")) ? 1 : 0;
 console.log("\n▶ Shared money: monthly budget, order split, reminder");
 failed += (await run("e2e/budget.cjs")) ? 1 : 0;
 console.log("\n▶ Press and hold for an item's menu");
