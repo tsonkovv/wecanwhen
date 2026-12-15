@@ -34,6 +34,12 @@
   .shell::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; background-image: var(--look-pattern, none); background-size: var(--look-size, auto); }
   .shell h1, .shell h2, .shell h3 { font-family: var(--font-family-heading); }
 
+  /* Menus and popovers keep clear of the floating tab bar: Astryx's layer gutter
+     adds this to the bottom safe area, so a menu near the bottom flips above its
+     item instead of landing on the bar (WCW-093). 0 on wide screens (side bar). */
+  :root:has(.shell > .nav) { --astryx-layer-inset-block-end: 84px; }
+  @media (min-width: 900px) { :root:has(.shell > .nav) { --astryx-layer-inset-block-end: 0px; } }
+
   /* ---------- tab bar (phone): floating glass bar in the thumb zone ---------- */
   .shell .nav {
     position: fixed; z-index: 20;
