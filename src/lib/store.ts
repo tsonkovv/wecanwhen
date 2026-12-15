@@ -18,6 +18,7 @@ import { recordError } from "./diagnostics";
 import type { Together } from "./domain/together";
 import { personIntervals } from "./together";
 import { isProSpace } from "./proSpaces";
+import { isTrialSpace } from "./proTrial";
 import { answer as answerRsvp, type Answer } from "./domain/whosIn";
 
 export const ME = "me";
@@ -287,7 +288,8 @@ export const ownedSharedCount = (s: State) => ownedFree(s).length;
  */
 export function spaceMemberCap(s: State, spaceId: string | null): number {
   const sp = spaceId ? spaceById(s, spaceId) : undefined;
-  if (sp && isProSpace(sp.id)) return memberCap(true);
+  // A running free trial gives the Pro size too (WCW-065, private.space_entitled); counting owned spaces stays paid-only.
+  if (sp && (isProSpace(sp.id) || isTrialSpace(sp.id))) return memberCap(true);
   if (sp && sp.owner !== ME) return memberCap(false);
   return memberCap(false, ownedFree(s, spaceId ?? undefined).map((x) => x.members.length));
 }

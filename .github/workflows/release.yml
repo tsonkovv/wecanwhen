@@ -85,6 +85,9 @@ jobs:
       # Pro purchase form (WCW-010): "true" only after the founder has set up
       # Stripe and deployed the billing functions (engineering/BILLING.md).
       NEXT_PUBLIC_BILLING_ENABLED: ${{ vars.NEXT_PUBLIC_BILLING_ENABLED }}
+      # Free 7-day Pro trial for every shared space at launch (WCW-065 / WCW-D73).
+      # The server switch is private.pro_experiment.enabled; this only lets the app ask.
+      NEXT_PUBLIC_PRO_EXPERIMENT: "true"
     steps:
       - uses: actions/checkout@v4
         with:
