@@ -1,6 +1,6 @@
 "use client";
 /**
- * Shared monthly budget (WCW-077, WCW-082, redo WCW-085). The card answers three
+ * Shared monthly budget (WCW-077, WCW-082, redo WCW-087). The card answers three
  * questions at a glance: how much of the month is gone (a ring split by
  * category, the plan faint until something is spent), are we on pace (a named
  * badge, not an unlabelled tick), and who has paid their part (each person

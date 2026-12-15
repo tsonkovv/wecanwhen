@@ -1,4 +1,4 @@
-/* Monthly budget charts (WCW-082, redo WCW-085). Hues follow the dataviz reference
+/* Monthly budget charts (WCW-082, redo WCW-087). Hues follow the dataviz reference
    order and stay with the category (rent is always blue), never with its rank.
    Light and dark steps are chosen separately. Arcs and meters glide while you
    type; the app's reduced-motion setting and the OS setting both stop that. */

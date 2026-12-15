@@ -1,6 +1,6 @@
 "use client";
 /**
- * Charts for the monthly budget (WCW-082, redo WCW-085): a ring that shows the
+ * Charts for the monthly budget (WCW-082, redo WCW-087): a ring that shows the
  * month's budget split by category, and the colour each category keeps.
  * The ring is part-to-whole of one month with at most 8 parts, each named in
  * the rows beside it (never colour alone). Spent arcs fill the ring; before

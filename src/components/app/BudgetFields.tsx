@@ -1,6 +1,6 @@
 "use client";
 /**
- * The monthly budget as lines (WCW-082, redo WCW-085): rent, bills, groceries…
+ * The monthly budget as lines (WCW-082, redo WCW-087): rent, bills, groceries…
  * each with its own amount, adding up to the month. A ring at the top redraws
  * as you type, with the total and your part in its middle. Used by the budget
  * sheet and by space setup. Controlled: the parent holds the draft.
