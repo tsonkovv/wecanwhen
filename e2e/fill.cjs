@@ -90,8 +90,10 @@ const icsDate = (d, hh) => `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.ge
   // A file that isn't a calendar is refused with a clear message.
   await p.getByRole('button', { name: 'Import my calendar' }).click();
   await p.locator('[data-testid="ics-file"]').setInputFiles({ name: 'notes.ics', mimeType: 'text/calendar', buffer: Buffer.from('hello') });
-  // The file is read asynchronously: wait for the alert instead of checking once (flaked on CI).
-  ok(await p.getByRole('alert').filter({ hasText: /isn’t a calendar file/ }).waitFor({ timeout: 5000 }).then(() => true, () => false), 'a non-calendar file is refused');
+  // The file is read asynchronously, so wait for the message instead of checking once.
+  const refused = await p.getByRole('alert').filter({ hasText: /isn’t a calendar file/ })
+    .waitFor({ state: 'visible', timeout: 5000 }).then(() => true, () => false);
+  ok(refused, 'a non-calendar file is refused');
 
   // ---------- shift pattern (WCW-049) ----------
   // Fresh demo data: the import above already counted the next 4 weeks as free.
