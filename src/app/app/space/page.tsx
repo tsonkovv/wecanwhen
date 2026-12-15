@@ -38,6 +38,7 @@ import { markTasksSeen, useTasksSeenAt } from "@/lib/seenTasks";
 import { listKey } from "@/lib/seenLists";
 import type { ReplayItem } from "@/lib/domain/replay";
 import { useListReplay } from "@/components/app/useListReplay";
+import { formatLocale } from "@/lib/i18n";
 import { byWhen } from "@/lib/plan";
 import { SharePlanButton } from "@/components/app/SharePlanButton";
 import { downloadPlanIcs } from "@/lib/calendarFile";
@@ -375,7 +376,7 @@ function Money({ s, sp }: { s: State; sp: Space }) {
   const expenses = s.expenses.filter((e) => e.spaceId === sp.id);
   const settlements = s.settlements.filter((e) => e.spaceId === sp.id);
   const currencies = [...new Set([...expenses.map((e) => e.currency), ...settlements.map((x) => x.currency)])] as Currency[];
-  const loc = typeof navigator !== "undefined" ? navigator.language : "en";
+  const loc = formatLocale();
   const fmt = (n: number, c: Currency) => formatMoney({ amountMinor: n, currency: c }, loc);
   const [paying, setPaying] = useState<{ from: string; to: string; currency: Currency; amountMinor: number } | null>(null);
   const toast = useToast();
