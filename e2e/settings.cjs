@@ -42,9 +42,15 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
   ok(await p.evaluate(() => document.documentElement.dataset.motion) === 'reduced', 'Reduce motion applies at once');
 
   // Clock and week start
-  await p.getByRole('radio', { name: '24-hour' }).click();
+  // Large text can turn a segmented control into a Selector when its words don't fit (FitSegmented).
+  const pickClock = async (name) => {
+    if (await p.getByRole('radio', { name }).count()) return p.getByRole('radio', { name }).click();
+    await p.getByRole('combobox', { name: 'Clock' }).click();
+    await p.getByRole('option', { name }).click();
+  };
+  await pickClock('24-hour');
   ok(await p.getByText(/Times look like 18:30/).isVisible(), '24-hour clock in the preview');
-  await p.getByRole('radio', { name: '12-hour' }).click();
+  await pickClock('12-hour');
   ok(await p.getByText(/Times look like 6:30\s?pm/i).isVisible(), '12-hour clock in the preview');
   await p.getByRole('combobox', { name: /Week starts on/ }).click();
   await p.getByRole('option', { name: 'Sunday' }).click();
