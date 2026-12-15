@@ -22,6 +22,7 @@
  *      e2e/edit.cjs     Edit from a plan's, cost's or grocery item's menu: form comes back filled in, saves in place, Undo
  *  16. e2e/budget.cjs   Shared money: monthly budget card (Pro), order split by what each had, pay-back reminder
  *  17. e2e/hold-menu.cjs Press and hold for an item's menu, three-dot button; tap, swipe and scroll unchanged
+ *  18. e2e/swipe-rule.cjs One swipe rule on every list: right to left deletes, left to right Edit and More
  * Set BASE_URL to run flow.cjs against an already running server instead.
  * Set SCREENSHOT_DIR to keep screenshots out of docs/ (CI does).
  */
@@ -81,6 +82,8 @@ console.log("\n▶ Shared money: monthly budget, order split, reminder");
 failed += (await run("e2e/budget.cjs")) ? 1 : 0;
 console.log("\n▶ Press and hold for an item's menu");
 failed += (await run("e2e/hold-menu.cjs")) ? 1 : 0;
+console.log("\n▶ One swipe rule on every list");
+failed += (await run("e2e/swipe-rule.cjs")) ? 1 : 0;
 server?.close();
 console.log(failed ? `\n✗ ${failed} e2e suite(s) failed` : "\n✓ e2e suites passed");
 process.exit(failed ? 1 : 0);

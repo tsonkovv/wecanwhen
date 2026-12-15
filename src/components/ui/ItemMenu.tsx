@@ -12,7 +12,10 @@
  * - While a menu is open the rest of the screen dims and the item stays bright.
  * - `MoreButton` is the three-dot button for the same actions.
  * - Build both from one `ItemAction[]`, so a hold and a tap offer the same things.
+ * - `swipeFor` turns the same actions into the row's swipe (WCW-101), one rule
+ *   on every list: right to left deletes (with Undo), left to right edits.
  */
+import { createSwipe, type Swipe, type SwipeAction } from "@astryxdesign/core/Swipe";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { DropdownMenu } from "@astryxdesign/core/DropdownMenu";
@@ -32,6 +35,10 @@ export type ItemAction = {
   onSelect: () => void;
   /** Deletes or removes: shown last, in the destructive colour, after a divider. */
   isDestructive?: boolean;
+  /** The word on its swipe button, when the menu label is too long for one ("Delete cost" → "Delete"). */
+  short?: string;
+  /** It asks first (a confirm dialog), so a swipe must not slide the row away. */
+  confirms?: boolean;
 };
 
 const KEY = "data-hold-key";
@@ -72,6 +79,17 @@ function useSpotlight() {
   return [shown ? <Spotlight key="spot" target={shown} closing={closing} /> : null, light] as const;
 }
 
+/**
+ * An item's box where it rests: a row opened from its swipe is still sliding
+ * home, so take its slide (translate) back out of the measured box.
+ */
+function restBox(el: HTMLElement) {
+  const r = el.getBoundingClientRect();
+  const t = getComputedStyle(el).transform;
+  const dx = t && t !== "none" ? new DOMMatrixReadOnly(t).m41 : 0;
+  return dx ? new DOMRect(r.left - dx, r.top, r.width, r.height) : r;
+}
+
 function Spotlight({ target, closing }: { target: HTMLElement; closing: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -79,7 +97,7 @@ function Spotlight({ target, closing }: { target: HTMLElement; closing: boolean 
     const cut = () => {
       const el = ref.current;
       if (!el) return;
-      const r = target.getBoundingClientRect();
+      const r = restBox(target);
       const w = window.innerWidth, h = window.innerHeight;
       // Round the hole like what you see: the item's own corners, or the
       // corners of the card it sits flush against (first or last row).
@@ -107,6 +125,41 @@ function Spotlight({ target, closing }: { target: HTMLElement; closing: boolean 
   }, [target]);
   if (typeof document === "undefined") return null;
   return createPortal(<div ref={ref} className="item-spotlight" data-closing={closing ? "" : undefined} aria-hidden />, document.body);
+}
+
+const OPEN = "item-menu-open";
+/**
+ * Opens an item's hold menu from code (its swipe's More). The row's own box
+ * never moves in a swipe (only its content slides), so the menu can hang off it
+ * at once while the content springs home.
+ */
+function openItemMenu(id: string) {
+  document.querySelector<HTMLElement>(`[${KEY}="${CSS.escape(id)}"]`)?.dispatchEvent(new CustomEvent(OPEN, { bubbles: true }));
+}
+
+const swipeIcon = (a: ItemAction) => (a.icon ? <Icon icon={glyph(a.icon)} /> : undefined);
+const firstWord = (label: string) => label.split(" ")[0];
+
+/**
+ * One swipe rule for every row (Plamen, 2026-12-15), built from the row's menu:
+ * - right to left: its delete, with Undo (a row that asks first springs back);
+ * - left to right: Edit, and More for the rest of the menu. With Edit alone a
+ *   long swipe opens it; with nothing to edit the one other verb shows instead.
+ * Every verb keeps its other homes: the hold menu and the three-dot button.
+ */
+export function swipeFor(id: string, actions: ItemAction[]): Swipe<string> | undefined {
+  const edit = actions.find((a) => a.id === "edit");
+  const loud = actions.find((a) => a.isDestructive);
+  const rest = actions.filter((a) => a !== edit && !a.isDestructive);
+  type Entry = SwipeAction<string>;
+  const leading: Entry[] = [];
+  if (rest.length > 1 || (edit && rest.length === 1)) leading.push({ id: "more", label: "More", icon: <Icon icon="moreHorizontal" />, variant: "neutral", onActivate: () => openItemMenu(id) });
+  else if (rest.length === 1) leading.push({ id: rest[0].id, label: rest[0].short ?? rest[0].label, icon: swipeIcon(rest[0]), variant: "neutral", onActivate: () => rest[0].onSelect() });
+  // Outermost last: Edit sits at the edge the finger pulls from.
+  if (edit) leading.push({ id: "edit", label: edit.short ?? "Edit", icon: swipeIcon(edit), variant: "accent", onActivate: () => edit.onSelect() });
+  const trailing: Entry[] = loud ? [{ id: loud.id, label: loud.short ?? firstWord(loud.label), icon: swipeIcon(loud), variant: "destructive", hasRemoval: !loud.confirms, onActivate: () => loud.onSelect() }] : [];
+  if (!leading.length && !trailing.length) return undefined;
+  return createSwipe({ leading, trailing });
 }
 
 /** The item a three-dot button belongs to: its row, note or card. */
@@ -223,7 +276,7 @@ export function HoldMenu({ children, actionsFor, label }: { children: ReactNode;
     const id = el.getAttribute(KEY);
     const base = area.current?.getBoundingClientRect();
     if (!id || !base || actionsFor(id).length === 0) return;
-    const r = el.getBoundingClientRect();
+    const r = restBox(el);
     row.current = el;
     setBox({ top: r.top - base.top, left: r.left - base.left, width: r.width, height: r.height });
     setCurrent(id);
@@ -257,6 +310,16 @@ export function HoldMenu({ children, actionsFor, label }: { children: ReactNode;
     const el = (t as Element | null)?.closest?.<HTMLElement>(`[${KEY}]`);
     return el && area.current?.contains(el) ? el : null;
   };
+
+  // A swipe's More: the same menu, hung off the row. Re-subscribed each render
+  // so it always calls the current openFor.
+  useEffect(() => {
+    const a = area.current;
+    if (!a) return;
+    const on = (e: Event) => { const el = itemAt(e.target); if (el) { e.stopPropagation(); openFor(el, false, true); } };
+    a.addEventListener(OPEN, on);
+    return () => a.removeEventListener(OPEN, on);
+  });
 
   // A finger that stays put: the item sinks a touch so the hold reads as
   // deliberate, then the menu opens. Any movement (scroll, swipe) or lifting
