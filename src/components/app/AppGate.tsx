@@ -2,6 +2,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { getState, useAppState } from "@/lib/store";
+import { clearSetupPending, setupPending } from "./setupFlag";
 
 type OnboardingType = typeof import("./Onboarding").Onboarding;
 
@@ -24,7 +25,7 @@ if (typeof window !== "undefined") {
   } catch {}
 }
 
-function OnboardingGate() {
+function OnboardingGate({ setupOnly, onDone }: { setupOnly?: boolean; onDone?: () => void }) {
   const [Comp, setComp] = useState<OnboardingType | null>(() => loaded);
   useEffect(() => {
     if (Comp) return;
@@ -33,14 +34,24 @@ function OnboardingGate() {
     attempt();
     return () => { live = false; };
   }, [Comp]);
-  return Comp ? <Comp /> : skeleton;
+  return Comp ? <Comp setupOnly={setupOnly} onDone={onDone} /> : skeleton;
 }
 
 export function AppGate({ children }: { children: ReactNode }) {
   const s = useAppState();
   const path = usePathname();
+  const [, rerender] = useState(0);
+  const joining = !!path?.startsWith("/app/join");
+  // Sign-up (WCW-043): a new account has only its personal space, so the
+  // first shared space comes next. An account that already has one skips it.
+  const pending = !!s?.profile.onboarded && !!s.cloud && setupPending();
+  const needsSpace = pending && !s!.spaces.some((x) => x.kind !== "personal");
+  useEffect(() => {
+    if (pending && !needsSpace) clearSetupPending();
+  }, [pending, needsSpace]);
   if (!s) return skeleton;
   // Invite links work on a fresh phone: joining replaces onboarding.
-  if (!s.profile.onboarded && !path?.startsWith("/app/join")) return <OnboardingGate />;
+  if (!s.profile.onboarded && !joining) return <OnboardingGate />;
+  if (needsSpace && !joining) return <OnboardingGate key="space" setupOnly onDone={() => { clearSetupPending(); rerender((n) => n + 1); }} />;
   return <>{children}</>;
 }

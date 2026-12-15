@@ -1,6 +1,6 @@
 "use client";
 /**
- * Prepares a photo on the device before it is shared (WCW-061): turned upright,
+ * Prepares a photo on the device before it is shared (WCW-064): turned upright,
  * resized to fit 1280 px and re-encoded as JPEG. Drawing to a canvas and
  * encoding again keeps only the pixels, so EXIF data (camera, time, GPS
  * location) never leaves the phone.

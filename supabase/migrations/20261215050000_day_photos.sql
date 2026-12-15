@@ -1,4 +1,4 @@
--- WCW-061 / WCW-D69: photo of the day. One photo per person per shared space per
+-- WCW-064 / WCW-D69: photo of the day. One photo per person per shared space per
 -- day, one-tap hearts, no comments. Files live in the private Storage bucket
 -- `day-photos` at `<space_id>/<photo_id>.jpg`; only members of that space can
 -- read them, and only while the photo row is visible to them.

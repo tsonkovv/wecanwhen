@@ -1,6 +1,6 @@
 "use client";
 /**
- * Photo of the day (WCW-061, WCW-D69), the network side. Photos are not part of
+ * Photo of the day (WCW-064, WCW-D69), the network side. Photos are not part of
  * the on-device planner data: they live only in Supabase (rows in day_photos,
  * files in the private `day-photos` bucket) and are fetched for the shared
  * spaces this account is in. Rules are enforced by the database; see

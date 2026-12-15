@@ -62,7 +62,7 @@ export const exportFileName = (d = new Date()) => `wecanwhen-account-${d.toISOSt
 /** Downloads everything this account can see, as JSON (GDPR access and portability). */
 export async function downloadAccountData(): Promise<void> {
   const data = await call<Record<string, unknown>>("export_my_data");
-  // Photo of the day (WCW-061): rows plus the files themselves, so the export is complete.
+  // Photo of the day (WCW-064): rows plus the files themselves, so the export is complete.
   try {
     Object.assign(data, await exportMyPhotos(await client()));
   } catch (e) {

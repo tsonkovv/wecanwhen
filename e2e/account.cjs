@@ -33,9 +33,13 @@ const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
   });
 
   await p.goto(B + '/app', { waitUntil: 'networkidle' });
+  await p.click('button:has-text("Use it on this device without an account")'); // on-device first run (WCW-043: sign-up is the default)
   await p.fill('input[autocomplete="given-name"]', 'Pat');
+  await p.getByRole('button', { name: 'Prefer not to say' }).click();
   await p.click('button:has-text("Continue")');
-  await p.click('button:has-text("Skip for now, just me")');
+  await p.click('button:has-text("Skip this one")');
+  await p.getByRole('radio', { name: 'Just me' }).check({ force: true });
+  await p.click('button:has-text("Start planning")');
   await p.waitForSelector('h1:has-text("Pat")');
   await p.goto(B + '/app/you', { waitUntil: 'networkidle' });
   ok(await p.getByRole('textbox', { name: 'Email', exact: true }).count() === 0, 'You shows a sign-in invitation, not the form');

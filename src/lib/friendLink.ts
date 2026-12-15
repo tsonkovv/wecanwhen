@@ -1,0 +1,35 @@
+/**
+ * First run (WCW-043): someone pastes a link a friend sent them. Only our own
+ * links are opened, and always on the current site (no open redirect):
+ *   /t#CODE            Free Together: answer as a guest, no account
+ *   /app/join#t=TOKEN  invite to a shared space (joining asks for an email)
+ * Returns the path to open, or null when the text is not one of those links.
+ */
+const HOSTS = new Set(["wecanwhen.app", "www.wecanwhen.app"]);
+
+export function friendLinkTarget(raw: string, origin: string): string | null {
+  // A pasted message may hold words around the link: try each word.
+  for (const word of raw.split(/\s+/)) {
+    const to = word && targetOf(word, origin);
+    if (to) return to;
+  }
+  return null;
+}
+
+function targetOf(text: string, origin: string): string | null {
+  let u: URL;
+  try {
+    u = new URL(/^[a-z][a-z0-9+.-]*:/i.test(text) ? text : `https://${text}`);
+  } catch {
+    return null;
+  }
+  if (!HOSTS.has(u.hostname) && u.origin !== origin) return null;
+  const path = u.pathname.replace(/\/+$/, "") || "/";
+  const hash = u.hash.slice(1);
+  if (path === "/t" && hash) return `/t#${hash}`;
+  if (path === "/app/join") {
+    const t = new URLSearchParams(hash).get("t");
+    if (t) return `/app/join#t=${encodeURIComponent(t)}`;
+  }
+  return null;
+}

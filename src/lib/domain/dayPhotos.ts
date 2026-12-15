@@ -1,5 +1,5 @@
 /**
- * Photo of the day (WCW-061, WCW-D69): pure rules, no framework or network.
+ * Photo of the day (WCW-064, WCW-D69): pure rules, no framework or network.
  * One photo per person per shared space per day; hearts; 30-day memory roll.
  */
 

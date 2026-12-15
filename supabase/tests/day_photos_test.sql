@@ -1,4 +1,4 @@
--- WCW-061: photo of the day (day_photos, hearts, reports, Storage policies).
+-- WCW-064: photo of the day (day_photos, hearts, reports, Storage policies).
 -- Same conventions as rls_test.sql: one transaction that always aborts, ends with
 -- "ALL PASSED (n checks)" or "FAILED: <name>". Fictional users only.
 begin;

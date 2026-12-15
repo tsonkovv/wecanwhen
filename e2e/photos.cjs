@@ -1,4 +1,4 @@
-// Photo of the day (WCW-061) on Today: share a photo (resized, EXIF/GPS gone),
+// Photo of the day (WCW-064) on Today: share a photo (resized, EXIF/GPS gone),
 // heart someone else's, report one, delete your own, see earlier days, and the
 // account export carries your photo files. Run against a build made with
 // NEXT_PUBLIC_SUPABASE_URL=https://e2e-test.supabase.co and any publishable key

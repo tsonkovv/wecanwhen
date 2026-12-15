@@ -1,7 +1,7 @@
 "use client";
 /* eslint-disable @next/next/no-img-element -- signed, short-lived Storage URLs; next/image needs a server to optimise */
 /**
- * Photo of the day (WCW-061, WCW-D69). Group chats fill up with pet photos; this
+ * Photo of the day (WCW-064, WCW-D69). Group chats fill up with pet photos; this
  * gives them one calm place per shared space: one photo each per day, a heart,
  * no comments, no notifications. Earlier days stay for 30 days, then go.
  */

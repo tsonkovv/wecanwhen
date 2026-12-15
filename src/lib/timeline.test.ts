@@ -1,0 +1,52 @@
+// WCW-062: day timeline. Runs in a zone with DST.
+process.env.TZ = "Europe/Prague";
+
+import { describe, expect, it } from "vitest";
+import { hhmmFromMs, intervalFrom } from "./dates";
+import { dayTimeline, gapsTogether, timelineUnlocked, trackBounds } from "./timeline";
+import { emptyState, type AvailabilityEntry, type Space, type State } from "./store";
+
+const space: Space = { id: "s", name: "Gym buddies", kind: "friends", members: [{ id: "me", name: "You" }, { id: "b", name: "B" }], createdAt: 0, owner: "me" };
+let n = 0;
+const e = (memberId: string, day: string, from: string, to: string, status: "free" | "busy"): AvailabilityEntry => ({ id: `e${++n}`, spaceId: "s", memberId, status, ...intervalFrom(day, from, to) });
+const state = (availability: AvailabilityEntry[]): State => ({ ...emptyState(), spaces: [space], availability });
+const hm = (g: { start: number; end: number }) => `${hhmmFromMs(g.start)}-${hhmmFromMs(g.end)}`;
+const PAST = 0;
+
+describe("day timeline", () => {
+  it("finds the hour both are free between a night shift and an evening plan", () => {
+    const s = state([
+      e("me", "2027-05-16", "22:00", "06:00", "busy"), // night ends Monday morning
+      e("me", "2027-05-17", "14:00", "22:00", "free"),
+      e("b", "2027-05-17", "09:00", "17:00", "busy"),
+      e("b", "2027-05-17", "17:00", "23:00", "free"),
+    ]);
+    expect(gapsTogether(s, space, "2027-05-17", 60 * 60_000, PAST).map(hm)).toEqual(["17:00-22:00"]);
+    expect(gapsTogether(s, space, "2027-05-17", 6 * 60 * 60_000, PAST)).toEqual([]);
+  });
+
+  it("rows show busy over free, unknown where nothing was said, and a night shift whole", () => {
+    const s = state([e("me", "2027-05-17", "22:00", "06:00", "busy"), e("me", "2027-05-17", "08:00", "22:00", "free"), e("me", "2027-05-17", "12:00", "13:00", "busy")]);
+    const row = dayTimeline(s, space, "2027-05-17").rows[0].segs.map((g) => `${g.state} ${hm(g)}`);
+    expect(row).toEqual(["unknown 06:00-08:00", "free 08:00-12:00", "busy 12:00-13:00", "free 13:00-22:00", "busy 22:00-06:00"]);
+  });
+
+  it("a clock-change day is 23 or 25 hours long on the track", () => {
+    const spring = trackBounds("2027-03-27");
+    expect((spring.end - spring.start) / 3_600_000).toBe(23);
+    const autumn = trackBounds("2027-10-30");
+    expect((autumn.end - autumn.start) / 3_600_000).toBe(25);
+  });
+
+  it("never suggests time already gone", () => {
+    const s = state([e("me", "2027-05-17", "08:00", "22:00", "free"), e("b", "2027-05-17", "08:00", "22:00", "free")]);
+    const now = intervalFrom("2027-05-17", "20:30", "20:31").start;
+    expect(gapsTogether(s, space, "2027-05-17", 60 * 60_000, now).map(hm)).toEqual(["20:30-22:00"]);
+  });
+
+  it("is Pro-only unless the space has Pro or it's a preview build", () => {
+    expect(timelineUnlocked("s", () => false, false)).toBe(false);
+    expect(timelineUnlocked("s", (id) => id === "s", false)).toBe(true);
+    expect(timelineUnlocked("s", () => false, true)).toBe(true);
+  });
+});

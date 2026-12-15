@@ -16,6 +16,10 @@
 .lp-top-nav a:hover { color: var(--ink); }
 .lp-top > .lp-btn { margin-left: auto; }
 @media (min-width: 860px) { .lp-top-nav { display: flex; } .lp-top > .lp-btn { margin-left: 0; } }
+/* Sign in (WCW-043): desktop top bar only; phones get "I already have an account" in the hero */
+.lp-top-signin { display: none; text-decoration: none; font-weight: 700; color: var(--ink); }
+.lp-top-signin:hover { text-decoration: underline; }
+@media (min-width: 860px) { .lp-top-signin { display: inline; } }
 
 /* buttons */
 .lp-btn {
@@ -81,23 +85,6 @@
 
 
 /* demo */
-.lp-demo { background: var(--surface); border: 1px solid var(--border); border-radius: 28px; padding: clamp(16px, 3vw, 32px); box-shadow: var(--shadow); max-width: 860px; }
-.lp-demo-row { display: grid; grid-template-columns: 72px repeat(7, minmax(0, 1fr)); gap: 8px; align-items: center; margin-bottom: 8px; }
-.lp-demo-head span { text-align: center; font-size: 13px; font-weight: 700; color: var(--muted); }
-.lp-demo-who { font-weight: 800; color: var(--ink); font-size: 14px; }
-.lp-cell { height: 52px; border-radius: 14px; border: 0; font: inherit; font-size: 13px; font-weight: 800; color: #2E1649; display: grid; place-items: center; cursor: pointer; transition: transform 120ms ease, background-color 200ms ease; }
-button.lp-cell:hover { transform: translateY(-2px); }
-button.lp-cell:active { transform: scale(.95); }
-.lp-cell.is-free { background: var(--periwinkle); }
-.lp-cell.is-busy { background: var(--social); }
-.lp-cell.is-unknown { background: var(--unknown); color: var(--text); }
-.lp-demo-result { margin-top: 8px; padding-top: 12px; border-top: 1px dashed var(--border); }
-.lp-cell.is-overlap { background: var(--shared); font-size: 20px; animation: lp-pop-in 300ms ease; }
-.lp-cell.is-maybe { background: transparent; border: 2px dashed var(--border); color: var(--muted); cursor: default; }
-.lp-cell.is-none { background: transparent; color: var(--muted); cursor: default; }
-.lp-demo-msg { margin-top: 16px; font-weight: 700; color: var(--ink); }
-.lp-demo-msg .lp-muted { font-weight: 500; }
-@media (max-width: 520px) { .lp-demo-row { grid-template-columns: 48px repeat(7, minmax(0, 1fr)); gap: 4px; } .lp-cell { height: 48px; font-size: 10px; border-radius: 10px; } .lp-demo-head span { font-size: 11px; } }
 
 /* steps */
 .lp-steps { list-style: none; padding: 0; margin: 0; display: grid; gap: 16px; }
@@ -192,8 +179,7 @@ button.lp-cell:active { transform: scale(.95); }
   .lp-strip-set[aria-hidden="true"] { display: none; }
 }
 
-/* ==============================================================}
-
+/* =====================================================================
    Polish pass (WCW-022): refined spacing, icons, illustrations, mobile
    ===================================================================== */
 .lp { --hero-glow: radial-gradient(60% 55% at 28% 30%, rgba(169, 139, 247, .55), transparent 70%), radial-gradient(55% 50% at 78% 72%, rgba(255, 179, 140, .5), transparent 70%), radial-gradient(40% 40% at 70% 20%, rgba(229, 155, 224, .35), transparent 70%); }
@@ -257,10 +243,10 @@ button.lp-cell:active { transform: scale(.95); }
 /* pricing + install + roadmap details */
 .lp-plan-mark { width: 28px; height: 28px; border-radius: 9px; display: inline-grid; place-items: center; background: var(--cream); color: #5A4100; }
 .lp-install-card h3 { display: flex; align-items: center; gap: 8px; }
+.lp-road-dot { color: #fff; }
 .lp-demo-msg { line-height: 1.5; }
 
-/* ==============================================================}
-
+/* =====================================================================
    WCW-027: UX laws pass (menu, sticky CTA, demo targets, FAQ, numbers)
    ===================================================================== */
 /* Mobile section menu (hidden where the top nav shows) */
@@ -293,12 +279,9 @@ button.lp-cell:active { transform: scale(.95); }
 .lp-btn-sm { min-height: 44px; }
 
 /* Overlap demo: readable labels and real focus on phones */
-button.lp-cell:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
-.lp-demo-msg { font-variant-numeric: tabular-nums; }
-@media (max-width: 520px) { .lp-cell { font-size: 11px; letter-spacing: -.01em; } }
 
 /* Numbers that change or compare: equal-width digits */
-.lp-price, .lp-plan, .lp-demo, .lp-float { font-variant-numeric: tabular-nums; }
+.lp-price, .lp-plan, .lp-float { font-variant-numeric: tabular-nums; }
 
 /* FAQ: bigger tap target, smooth open where the browser supports it */
 .lp-faq summary { min-height: 44px; align-items: center; border-radius: 10px; }
@@ -314,11 +297,9 @@ button.lp-cell:focus-visible { outline: 3px solid var(--ink); outline-offset: 2p
   .lp-menu-panel[data-open] { animation: none; }
 }
 /* WCW-027 spacing pass: no stray UA padding, 44 px logo link */
-.lp-cell, .lp-menu-btn { padding: 0; }
 .lp-logo { min-height: 44px; }
 
-/* ==============================================================}
-
+/* =====================================================================
    Sell pass (WCW-027): pain hook, feature showcase with product mocks
    ===================================================================== */
 /* anchor jumps land below the sticky header */

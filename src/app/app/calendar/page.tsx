@@ -23,8 +23,10 @@ import { PageHeader, SectionHeader, SpaceFilter, useUndoToast } from "@/componen
 import { hueFor } from "@/components/ui/spaceHue";
 import { downloadPlanIcs } from "@/lib/calendarFile";
 import { usePrefs, weekStartDay } from "@/lib/prefs";
-import { addDays, dayBounds, fmtDateLong, fmtRange, fmtTime, fmtWeekdayNarrow, startOfWeek, todayISO, weekDays } from "@/lib/dates";
-import { actions, getState, inScope, memberName, spaceById, useAppState } from "@/lib/store";
+import { addDays, atLocal, dayBounds, fmtDateLong, fmtRange, fmtTime, fmtWeekdayNarrow, startOfWeek, todayISO, weekDays } from "@/lib/dates";
+import { actions, getState, inScope, memberName, ME, spaceById, useAppState } from "@/lib/store";
+import { stampOn } from "@/lib/paint";
+import { useStamps } from "@/lib/stamps";
 
 export default function CalendarPage() {
   return (
@@ -61,6 +63,11 @@ function CalendarInner({ initial }: { initial: string }) {
   const { rangeStart, rangeEnd } = dayBounds(selected);
   const dayAvail = avail.filter((a) => a.end > rangeStart && a.start < rangeEnd).sort((a, b) => a.start - b.start);
   const dayEvents = evOn(selected);
+  // Your painted shift on a day (WCW-056), so the week reads like a rota at a glance.
+  const stamps = useStamps();
+  const mine = s.spaces.find((x) => x.members.some((m) => m.id === ME));
+  const shiftOn = (d: string) => { const on = mine ? stampOn(s.availability, stamps, { spaceId: mine.id, memberId: ME }, d) : null; return on && on !== "other" ? on : null; };
+  const selShift = shiftOn(selected);
 
   const go = (n: number) => {
     setDir(n > 0 ? "next" : "prev");
@@ -112,18 +119,23 @@ function CalendarInner({ initial }: { initial: string }) {
           <div key={week} className={`weekstrip ${dir ? `slide-${dir}` : ""}`} role="group" aria-label="Days" {...swipeHandlers}>
             {days.map((d) => {
               const n = evOn(d).length;
+              const sh = shiftOn(d);
               return (
-                <button key={d} type="button" className="weekday" aria-pressed={d === selected} aria-label={`${fmtDateLong(d)}, ${n} plan${n === 1 ? "" : "s"}`} onClick={() => setSelected(d)}>
+                <button key={d} type="button" className="weekday" aria-pressed={d === selected} aria-label={`${fmtDateLong(d)}, ${n} plan${n === 1 ? "" : "s"}${sh ? `, ${sh.name}` : ""}`} onClick={() => setSelected(d)}>
                   <span className="weekday-name">{fmtWeekdayNarrow(d)}</span>
                   <span className={`weekday-num${d === today ? " is-today" : ""}`}>{Number(d.slice(8))}</span>
                   <span className="weekday-pips" aria-hidden>{Array.from({ length: Math.min(n, 3) }, (_, i) => <i key={i} />)}</span>
+                  {sh && <span className={`weekday-shift hue-${sh.hue}`} aria-hidden>{sh.name}</span>}
                 </button>
               );
             })}
           </div>
-          {week !== startOfWeek(today, first) && (
-            <HStack justify="center"><Button variant="ghost" label="Back to today" onClick={() => { setDir(week > startOfWeek(today, first) ? "prev" : "next"); setWeek(startOfWeek(today, first)); setSelected(today); }} /></HStack>
-          )}
+          <HStack justify="center" gap={2} wrap="wrap">
+            {week !== startOfWeek(today, first) && (
+              <Button variant="ghost" label="Back to today" onClick={() => { setDir(week > startOfWeek(today, first) ? "prev" : "next"); setWeek(startOfWeek(today, first)); setSelected(today); }} />
+            )}
+            <Button variant="ghost" label="Paint my shifts" href="/app/paint" icon={<Icon icon={glyph("pencil")} />} />
+          </HStack>
         </VStack>
       </Card>
 
@@ -131,7 +143,7 @@ function CalendarInner({ initial }: { initial: string }) {
         <SectionHeader id="day-h" title={fmtDateLong(selected)} action={<Button variant="ghost" label="Add plan" icon={<Icon icon={glyph("plus")} />} onClick={() => add("event", { date: selected })} />} />
         {dayEvents.length === 0 ? (
           <Card variant="muted">
-            <EmptyState isCompact title="A free day" description="Nothing booked. Keep it that way, or don’t." actions={<Button variant="secondary" label="Plan something" onClick={() => add("event", { date: selected })} />} />
+            <EmptyState isCompact title={selShift ? selShift.name : "A free day"} description={selShift ? `${fmtTime(atLocal(selected, selShift.from))}–${fmtTime(atLocal(selected, selShift.to))}. Nothing else booked.` : "Nothing booked. Keep it that way, or don’t."} actions={<Button variant="secondary" label="Plan something" onClick={() => add("event", { date: selected })} />} />
           </Card>
         ) : (
           <Card padding={0}>

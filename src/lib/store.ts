@@ -482,6 +482,16 @@ export const actions = {
     if (added.length) update((s) => ({ availability: [...s.availability, ...added] }));
     return added.map((a) => a.id);
   },
+  /**
+   * Takes some entries away and adds others in one change (paint and its Undo, WCW-056).
+   * Entries that carry an id keep it, so Undo puts back exactly what was there.
+   */
+  swapAvailability(removeIds: string[], add: (Omit<AvailabilityEntry, "id"> & { id?: string })[]): string[] {
+    const gone = new Set(removeIds);
+    const added = add.filter((a) => a.end > a.start).map((a) => ({ ...a, id: a.id ?? uid() }));
+    if (gone.size || added.length) update((s) => ({ availability: [...s.availability.filter((x) => !gone.has(x.id)), ...added] }));
+    return added.map((a) => a.id);
+  },
   deleteAvailabilityMany(ids: string[]) {
     const gone = new Set(ids);
     update((s) => ({ availability: s.availability.filter((x) => !gone.has(x.id)) }));
@@ -638,6 +648,8 @@ export const actions = {
     } catch {
       throw new ActionError("That file isn’t a WeCanWhen export.");
     }
+    // A device export may carry your setup answers (WCW-061); they belong to device prefs, not planner data.
+    if (parsed && typeof parsed === "object") delete (parsed as { aboutYou?: unknown }).aboutYou;
     const r = migrate(parsed);
     if (r.status === "newer") throw new ActionError("This backup is from a newer version of WeCanWhen. Update the app, then try again.");
     if (r.status === "invalid" || !Array.isArray(r.data.spaces)) throw new ActionError("That file isn’t a WeCanWhen export.");

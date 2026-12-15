@@ -1,4 +1,4 @@
-// Photo of the day purge (WCW-061). Run daily by pg_cron (migration
+// Photo of the day purge (WCW-064). Run daily by pg_cron (migration
 // 20261215050000_day_photos.sql). Drops expired photo rows and deletes files
 // that no longer have a row (expired, removed, account or space deleted)
 // through the Storage API, which SQL is not allowed to do.
