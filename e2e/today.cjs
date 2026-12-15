@@ -33,7 +33,7 @@ const rows = (p) => p.$$eval('ul[aria-label="On Today, in order"] > li[data-astr
   // Timeline (WCW-066): second card, your week over a strip that swipes sideways and opens near now.
   ok(first[1] === 'shifts', 'the Timeline sits under the next shared time');
   ok(await p.getByRole('heading', { name: 'Timeline' }).isVisible(), 'the card is called Timeline');
-  ok(await p.locator('.today-widget[data-widget="shifts"]').getByRole('link', { name: 'Paint my shifts' }).isVisible(), 'its action is Paint my shifts');
+  ok(await p.locator('.today-widget[data-widget="shifts"]').getByRole('link', { name: 'Paint my days' }).isVisible(), 'its action is Paint my days');
   ok(await p.locator('.today-widget[data-widget="shifts"] .week-strip').isVisible(), 'your week sits on top of the Timeline');
   const strip = p.getByRole('region', { name: /Timeline: today, hour by hour/ });
   ok(await strip.isVisible(), 'the Timeline shows the hour strip');

@@ -456,7 +456,17 @@ async function apply(c: SupabaseClient, op: Op) {
       }
       break;
     }
-    case "availability": check(await c.from(table).upsert(availabilityRow(item as never, me))); break;
+    case "availability": {
+      const row = availabilityRow(item as never, me);
+      const r = await c.from(table).upsert(row);
+      // Database without the label column yet: the free/busy still goes, the name stays here.
+      if (r.error && row.label && /label/.test(r.error.message ?? "")) {
+        const { label: _l, ...plain } = row;
+        void _l;
+        check(await c.from(table).upsert(plain));
+      } else check(r);
+      break;
+    }
     case "task": {
       let row: Partial<TaskRow> = taskRow(item as never, me);
       let r = await c.from(table).upsert(row);
