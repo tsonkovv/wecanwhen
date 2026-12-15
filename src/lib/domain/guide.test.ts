@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { afterGuide, compareVersions, newestVersion, parseGuideState, planGuide, unseenNotes, whatsNewSteps, withInstallStep, type ReleaseNote } from "./guide";
+import { afterGuide, compareVersions, newestVersion, parseGuideState, planGuide, tourStarted, unseenNotes, whatsNewSteps, withInstallStep, type ReleaseNote } from "./guide";
 import { INSTALL_HOW, INSTALL_STEP, RELEASE_NOTES, TOUR } from "../guideContent";
 
 const h = (title: string) => ({ title, body: "…" });
@@ -42,6 +42,15 @@ describe("planGuide", () => {
   it("finishing or skipping the tour also counts the current highlights as seen", () => {
     expect(afterGuide(null, "tour", notes)).toEqual({ tourDone: true, seen: "0.10.0" });
   });
+  it("a new user who closes the app mid-tour gets the tour again, not a list of old releases", () => {
+    const started = tourStarted(null, notes);
+    expect(started).toEqual({ tourDone: false, seen: "0.10.0" });
+    expect(planGuide({ state: started, freshUser: false, notes })).toEqual({ kind: "tour" });
+    expect(planGuide({ state: afterGuide(started, "tour", notes), freshUser: false, notes })).toBeNull();
+  });
+  it("starting a replayed tour never forgets that the tour was done", () => {
+    expect(tourStarted({ tourDone: true, seen: "0.3.6" }, notes)).toEqual({ tourDone: true, seen: "0.10.0" });
+  });
   it("never moves the seen version backwards (after a rollback)", () => {
     expect(afterGuide({ tourDone: true, seen: "1.0.0" }, "whatsNew", notes).seen).toBe("1.0.0");
   });
@@ -52,6 +61,8 @@ describe("stored state and steps", () => {
     expect(parseGuideState(null)).toBeNull();
     expect(parseGuideState("{oops")).toBeNull();
     expect(parseGuideState('{"tourDone":true,"seen":"0.4.0"}')).toEqual({ tourDone: true, seen: "0.4.0" });
+    // Only an explicit false means "tour still open"; older stored shapes count as done.
+    expect(parseGuideState('{"seen":"0.4.0"}')).toEqual({ tourDone: true, seen: "0.4.0" });
   });
   it("caps a long absence at a short walkthrough", () => {
     expect(whatsNewSteps(unseenNotes(notes, null), 2).map((s) => s.title)).toEqual(["c", "a"]);

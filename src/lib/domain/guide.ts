@@ -77,7 +77,7 @@ export function parseGuideState(raw: string | null): GuideState | null {
   try {
     const v = JSON.parse(raw);
     if (!v || typeof v !== "object") return null;
-    return { tourDone: v.tourDone === true, seen: typeof v.seen === "string" ? v.seen : null };
+    return { tourDone: v.tourDone !== false, seen: typeof v.seen === "string" ? v.seen : null };
   } catch {
     return null;
   }
@@ -92,12 +92,20 @@ export function parseGuideState(raw: string | null): GuideState | null {
  */
 export function planGuide({ state, freshUser, notes }: { state: GuideState | null; freshUser: boolean; notes: readonly ReleaseNote[] }): GuidePlan {
   if (freshUser && !state?.tourDone) return { kind: "tour" };
+  // A tour that opened but was never finished or skipped (the app was closed mid-way):
+  // offer the tour again, never a "What's new" list of releases older than this user.
+  if (state && !state.tourDone) return { kind: "tour" };
   if (!state) {
     const newest = unseenNotes(notes, null)[0];
     return newest ? { kind: "whatsNew", notes: [newest] } : null;
   }
   const unseen = unseenNotes(notes, state.seen);
   return unseen.length ? { kind: "whatsNew", notes: unseen } : null;
+}
+
+/** The state to store as soon as the first-run tour opens: everything released so far is already "seen" by a new user. */
+export function tourStarted(state: GuideState | null, notes: readonly ReleaseNote[]): GuideState {
+  return { tourDone: state?.tourDone ?? false, seen: newestVersion(notes) ?? state?.seen ?? null };
 }
 
 /** The state to store once a guide closes (finished or skipped: both count as seen). */
