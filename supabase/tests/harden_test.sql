@@ -47,11 +47,17 @@ create or replace function pg_temp.member(s uuid, nm text) returns uuid language
   select id from public.space_members where space_id = s and display_name = nm;
 $$;
 
--- Ana owns Home (Sam, Noor, Lee are named people without accounts) and Trip.
+-- Ana owns Home (Sam, Noor, Lee are named people without accounts; Pro) and Trip.
 select pg_temp.act_as('00000000-0000-0000-0000-0000000000a6');
 create temp table ids as select public.create_space('Home', 'household', array['Sam', 'Noor', 'Lee']) as home,
   public.create_space('Trip', 'travel') as trip, null::uuid as ana_m, null::uuid as ben_m, null::text as tok;
 grant all on ids to authenticated, anon;
+-- Home has 5 people with Ben, more than a Free space holds (WCW-D64), so it is Pro here.
+reset role;
+insert into private.space_subscriptions (stripe_subscription_id, space_id, sponsor_id, stripe_customer_id, price_lookup_key,
+  billing_interval, currency, unit_amount_minor, status, stripe_created_at, synced_at)
+select 'sub_hardenhome', home, '00000000-0000-0000-0000-0000000000a6', 'cus_hardenhome', 'wcw_pro_monthly_eur', 'month', 'EUR', 499, 'active', now(), now() from ids;
+select pg_temp.act_as('00000000-0000-0000-0000-0000000000a6');
 update ids set tok = public.create_invitation(home);
 reset role;
 select pg_temp.act_as('00000000-0000-0000-0000-0000000000b6');

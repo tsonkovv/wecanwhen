@@ -23,7 +23,7 @@ export const PART_HOURS: Record<Part, [string, string]> = {
   evening: ["18:00", "24:00"],
   "late night": ["24:00", "30:00"],
 };
-export const MAX_PEOPLE = 8; // the Free plan's people per space
+export const MAX_PEOPLE = 8; // guests on a link; they never count toward a plan's people (WCW-D64)
 export const MAX_NAME = 24;
 
 export interface Person { name: string; /** BLOCKS booleans, true = free */ free: boolean[] }

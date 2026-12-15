@@ -11,9 +11,10 @@ import { useEffect, useState } from "react";
 import { ProOffer } from "@/components/app/ProOffer";
 import { useBillingSession } from "@/lib/cloud/billingSession";
 import { glyph } from "@/components/ui/glyph";
+import { PLAN_LIMITS } from "@/lib/domain/entitlements";
 
 // Only what is built and enforced on the server is listed as included (WCW-010).
-const included = ["Up to 25 people in the space (Free: 8)", "Everyone in the space benefits, not just you"];
+const included = [`Up to ${PLAN_LIMITS.pro.membersPerSharedSpace} people in the space (Free: up to ${PLAN_LIMITS.free.membersPerSharedSpace})`, "Doesn’t count toward your 2 free shared spaces", "Everyone in the space benefits, not just you"];
 const planned = ["Advanced shift patterns and availability rules", "Meal plans and pantry", "Detailed budgets and exports"];
 
 /** After Stripe Checkout, re-read status every 5 s for up to a minute until the webhook has switched Pro on. */
@@ -59,7 +60,7 @@ export function ProContent() {
         <Banner
           status="success"
           title={confirmed ? "Pro is on" : "You have Pro"}
-          description={`Pro is on in ${billing.proSpaces.map((s) => s.name).join(", ")}. Everyone in ${billing.proSpaces.length > 1 ? "these spaces" : "it"} can now add up to 25 people.`}
+          description={`Pro is on in ${billing.proSpaces.map((s) => s.name).join(", ")}. Everyone in ${billing.proSpaces.length > 1 ? "these spaces" : "it"} can now add up to ${PLAN_LIMITS.pro.membersPerSharedSpace} people.`}
         />
       )}
       {billing.error && <Banner status="error" title={billing.error} />}

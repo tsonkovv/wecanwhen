@@ -6,9 +6,15 @@
  * gated write must be re-checked on the server against reconciled billing state.
  */
 
+/**
+ * WCW-D64 (founder, 2026-12-15): Free = 6 people across 2 owned shared spaces,
+ * one of up to 4 (a family) and one of up to 2 (a couple or a friend).
+ * WCW-D65 (proposal): a Pro space holds up to 8 and doesn't count toward the 2.
+ * Mirrors private.member_cap() in supabase/migrations/*_free_group_limits.sql.
+ */
 export const PLAN_LIMITS = {
-  free: { ownedSharedSpaces: 2, membersPerSharedSpace: 8 },
-  pro: { membersPerSharedSpace: 25 },
+  free: { ownedSharedSpaces: 2, membersPerSharedSpace: 4, smallSpaceMembers: 2 },
+  pro: { membersPerSharedSpace: 8 },
 } as const;
 
 /** Stripe subscription statuses we reconcile from webhooks + provider reads. */
@@ -63,7 +69,7 @@ export interface GateResult {
   reason?: "owned_space_cap" | "member_cap" | "pro_required" | "personal_space_not_shareable";
 }
 
-/** Free ownership cap blocks creating, never joining. Personal space doesn't count. */
+/** Free ownership cap blocks creating, never joining. Personal and Pro spaces don't count. */
 export function canCreateSharedSpace(ownedSharedSpaceCount: number): GateResult {
   return ownedSharedSpaceCount < PLAN_LIMITS.free.ownedSharedSpaces
     ? { allowed: true }
@@ -76,16 +82,24 @@ export interface SeatInput {
   /** Unexpired pending invitations reserve seats. */
   pendingInvites: number;
   pro: boolean;
+  /** People in the owner's other active Free shared spaces (not Pro, not archived). */
+  otherOwnedFreeSizes?: number[];
 }
 
-export function memberCap(pro: boolean): number {
-  return pro ? PLAN_LIMITS.pro.membersPerSharedSpace : PLAN_LIMITS.free.membersPerSharedSpace;
+/**
+ * People a space may hold. A Free space holds 4, or 2 when its owner already
+ * has another active Free space with more than 2 people (6 in total).
+ */
+export function memberCap(pro: boolean, otherOwnedFreeSizes: readonly number[] = []): number {
+  if (pro) return PLAN_LIMITS.pro.membersPerSharedSpace;
+  const { membersPerSharedSpace: large, smallSpaceMembers: small } = PLAN_LIMITS.free;
+  return otherOwnedFreeSizes.some((n) => n > small) ? small : large;
 }
 
 /** New invites only. Existing members are never removed when a space drops over cap. */
 export function canInvite(s: SeatInput): GateResult {
   if (s.kind === "personal") return { allowed: false, reason: "personal_space_not_shareable" };
-  return s.activeMembers + s.pendingInvites < memberCap(s.pro)
+  return s.activeMembers + s.pendingInvites < memberCap(s.pro, s.otherOwnedFreeSizes)
     ? { allowed: true }
     : { allowed: false, reason: "member_cap" };
 }

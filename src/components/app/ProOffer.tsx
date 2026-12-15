@@ -154,7 +154,7 @@ export function ProOffer({ session = null, signedIn = !!session }: { session?: C
       <Text type="supporting" color="secondary" textWrap="pretty">Payment is handled by Stripe. The final price, including any VAT, is shown before you pay. Renews automatically until you cancel; cancel any time.</Text>
       <Collapsible defaultIsOpen={false} trigger={<Text weight="semibold">Billing and cancelling</Text>}>
         <VStack gap={2}>
-          <Text type="supporting" color="secondary" textWrap="pretty">Cancel any time in Manage billing. Pro stays on until the end of the period you paid for, then the space returns to Free. Nobody is removed and nothing is deleted; you just can’t add people beyond {PLAN_LIMITS.free.membersPerSharedSpace} until you renew.</Text>
+          <Text type="supporting" color="secondary" textWrap="pretty">Cancel any time in Manage billing. Pro stays on until the end of the period you paid for, then the space returns to Free. Nobody is removed and nothing is deleted; you just can’t add new people while the space has more than Free allows (up to {PLAN_LIMITS.free.membersPerSharedSpace} in one space, up to {PLAN_LIMITS.free.smallSpaceMembers} in the other).</Text>
           <Text type="supporting" color="secondary" textWrap="pretty">Pro covers one shared space you choose. Your personal space is always free.</Text>
         </VStack>
       </Collapsible>
