@@ -103,6 +103,21 @@ describe("local -> rows", () => {
     const { data } = rowsToLocal(rows({ tasks: [{ id: "t", space_id: S, title: "Bins", due_on: null, assignee_id: null, done: false, repeat: { every: "fortnight" } as never }] }), U);
     expect(data.tasks[0].repeat).toBeUndefined();
   });
+
+  it("to-do details round-trip; who added it maps to a member, 'me' for this account (WCW-058)", () => {
+    const row = { id: "t", space_id: S, title: "Vet", due_on: "2026-12-19", assignee_id: JAMIE, done: false,
+      kind: "vet", due_time: "14:30:00", minutes: 45, place: "Clinic", note: "Card", is_private: false, created_by: U };
+    const { data } = rowsToLocal(rows({ tasks: [row] }), U);
+    expect(data.tasks[0]).toMatchObject({ kind: "vet", time: "14:30", mins: 45, place: "Clinic", note: "Card", by: "me", assignee: JAMIE });
+    expect(data.tasks[0].private).toBeUndefined();
+    expect(taskRow(data.tasks[0], me)).toMatchObject({ kind: "vet", due_time: "14:30", minutes: 45, place: "Clinic", note: "Card", is_private: false });
+    expect("created_by" in taskRow(data.tasks[0], me)).toBe(false); // stamped by the server
+  });
+
+  it("a cleared detail is sent as null so other devices clear it too", () => {
+    expect(taskRow({ id: "t", spaceId: S, title: "Bins", done: false, createdAt: 0 }, me))
+      .toMatchObject({ kind: null, due_time: null, minutes: null, place: null, note: null, is_private: false });
+  });
 });
 
 describe("diff and outbox", () => {

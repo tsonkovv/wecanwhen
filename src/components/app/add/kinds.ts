@@ -1,6 +1,7 @@
 import type { IconName } from "@/components/Icon";
 import type { AddKind } from "./AddForms";
 import { isOn, type Feature, type Prefs } from "@/lib/prefs";
+import type { TaskKind } from "@/lib/domain/taskDetails";
 
 type Hue = "purple" | "green" | "orange" | "blue" | "yellow" | "pink";
 export const ADD_KINDS: { k: AddKind; label: string; title: string; hint: string; icon: IconName; hue: Hue; feature?: Feature }[] = [
@@ -15,3 +16,6 @@ export const ADD_KINDS: { k: AddKind; label: string; title: string; hint: string
 
 /** The kinds this person uses (Settings → Features). */
 export const visibleKinds = (p: Prefs) => ADD_KINDS.filter((k) => !k.feature || isOn(p, k.feature));
+
+/** Line icons per to-do type, drawn for WeCanWhen (no emoji). */
+export const KIND_ICON: Record<TaskKind, IconName> = { vet: "paw", doctor: "health", school: "book", car: "car", home: "home", bills: "wallet", errand: "cart" };

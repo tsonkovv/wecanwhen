@@ -9,7 +9,9 @@
  */
 import { notifyMoment } from "@/lib/push";
 import { useState, type FormEvent, type ReactNode } from "react";
+import { Badge } from "@astryxdesign/core/Badge";
 import { Button } from "@astryxdesign/core/Button";
+import { Card } from "@astryxdesign/core/Card";
 import { DateInput } from "@astryxdesign/core/DateInput";
 import { HStack } from "@astryxdesign/core/HStack";
 import { Icon } from "@astryxdesign/core/Icon";
@@ -24,9 +26,13 @@ import { VStack } from "@astryxdesign/core/VStack";
 import { glyph } from "@/components/ui/glyph";
 import { asDate, asTime } from "@/components/ui/dateTypes";
 import { defaultSpaceId } from "@/components/app/SpaceSwitcher";
-import { intervalFrom, todayISO } from "@/lib/dates";
+import { atLocal, fmtTime, intervalFrom, todayISO } from "@/lib/dates";
 import { formatMoney, parseAmountMinor, splitEqually, type Currency } from "@/lib/domain/money";
 import { repeatLabel, type RepeatUnit } from "@/lib/domain/repeat";
+import { clean, DEFAULT_MINS, KIND_LABEL, LENGTHS, LIMITS, lengthLabel, TASK_KINDS, type TaskKind } from "@/lib/domain/taskDetails";
+import { useCanAddDetails } from "@/lib/taskPro";
+import { downloadPlanIcs } from "@/lib/calendarFile";
+import { KIND_ICON } from "./kinds";
 import { ActionError, actions, FORMER_MEMBER, spaceById, ME, type State } from "@/lib/store";
 import { weekStartDay } from "@/lib/prefs";
 
@@ -38,6 +44,8 @@ export type AddOptions = {
   /** Expense from a plan (WCW-052): what it was for, and who to split it between (the people going). */
   title?: string;
   among?: string[];
+  /** Open an existing to-do to see and change its details (WCW-058). */
+  taskId?: string;
 };
 type FormProps = { s: State; opts: AddOptions; onDone: (a: Added) => void };
 
@@ -111,49 +119,131 @@ function EventForm({ s, opts, onDone }: FormProps) {
 }
 
 function TaskForm({ s, opts, onDone }: FormProps) {
-  const [spaceId, setSpaceId] = useState(opts.spaceId ?? defaultSpaceId(s));
-  const [title, setTitle] = useState("");
-  const [due, setDue] = useState<string | undefined>(opts.date);
-  const [who, setWho] = useState("");
+  const editing = opts.taskId ? s.tasks.find((t) => t.id === opts.taskId) : undefined;
+  const d = editing ? clean(editing as unknown as Record<string, unknown> & { due?: string }) : {};
+  const [spaceId, setSpaceId] = useState(editing?.spaceId ?? opts.spaceId ?? defaultSpaceId(s));
+  const [title, setTitle] = useState(editing?.title ?? "");
+  const [due, setDue] = useState<string | undefined>(editing ? editing.due : opts.date);
+  const [who, setWho] = useState(editing?.assignee ?? "");
   const [repeat, setRepeat] = useState("never");
   const [turns, setTurns] = useState(false);
+  const [kind, setKind] = useState<TaskKind | undefined>(d.kind);
+  const [timed, setTimed] = useState(!!d.time);
+  const [time, setTime] = useState(d.time ?? "09:00");
+  const [mins, setMins] = useState(d.mins ?? DEFAULT_MINS);
+  const [place, setPlace] = useState(d.place ?? "");
+  const [note, setNote] = useState(d.note ?? "");
+  const [onlyMe, setOnlyMe] = useState(!!d.private);
   const [err, setErr] = useState("");
   const sp = spaceById(s, spaceId);
   const members = sp?.members ?? [];
-  const canTakeTurns = repeat !== "never" && members.length > 1;
+  const shared = !!sp && sp.kind !== "personal";
+  const mine = s.spaces.filter((x) => x.members.some((m) => m.id === ME)).map((x) => x.id);
+  const pro = useCanAddDetails(spaceId, mine);
+  // Only the person who added a to-do can make it theirs alone (the database checks too).
+  const canHide = shared && (!editing || !editing.by || editing.by === ME);
+  const canTakeTurns = !editing && repeat !== "never" && members.length > 1;
+  const details = pro
+    ? { kind, ...(due && timed ? { time, mins } : {}), place, note, private: canHide && onlyMe }
+    : editing ? { kind: d.kind, time: d.time, mins: d.mins, place: d.place, note: d.note, private: d.private } : {};
   return (
     <Form
-      submit="Add task"
+      submit={editing ? "Save" : "Add task"}
       onSubmit={() => {
         if (!title.trim()) return setErr("What needs doing?");
+        if (editing) {
+          actions.editTask(editing.id, { title, due: due || undefined, assignee: who || undefined, ...details });
+          return onDone({ message: `Saved “${title.trim()}”`, href: `/app/space?id=${spaceId}&tab=tasks`, undo: () => actions.putTask(editing) });
+        }
         const rule = REPEATS.find((r) => r.value === repeat)?.rule;
         // taking turns: everyone in the space, in order, starting with Who (or the first person)
         const rotate = rule && canTakeTurns && turns ? members.map((m) => m.id) : undefined;
         const owner = who || (rotate ? rotate[0] : undefined);
-        const id = actions.addTask(spaceId, title, due || undefined, owner, rule ? { ...rule, ...(rotate ? { rotate } : {}) } : undefined);
+        const id = actions.addTask(spaceId, title, due || undefined, owner, rule ? { ...rule, ...(rotate ? { rotate } : {}) } : undefined, details);
         onDone({ message: `Added “${title.trim()}”${rule ? `, ${repeatLabel(rule).toLowerCase()}` : ""}`, href: `/app/space?id=${spaceId}&tab=tasks`, undo: () => actions.deleteTask(id) });
       }}
     >
-      <TextInput label="Task" value={title} onChange={(v) => { setTitle(v); setErr(""); }} placeholder="Take out recycling" hasAutoFocus status={err ? { type: "error", message: err } : undefined} />
-      <SpaceField s={s} value={spaceId} onChange={(id) => { setSpaceId(id); setWho(""); }} />
-      <DateInput label="Due" isOptional value={due ? asDate(due) : undefined} onChange={(v) => setDue(v)} hasClear format="date_weekday" weekStartsOn={weekStartDay()} />
-      <Selector
+      <TextInput label="Task" value={title} onChange={(v) => { setTitle(v); setErr(""); }} placeholder="Take out recycling" hasAutoFocus={!editing} status={err ? { type: "error", message: err } : undefined} />
+      {!editing && <SpaceField s={s} value={spaceId} onChange={(id) => { setSpaceId(id); setWho(""); setOnlyMe(false); }} />}
+      {pro && (
+        <VStack gap={2}>
+          <Text type="label" id="task-kind">Type</Text>
+          <HStack gap={2} wrap="wrap" role="group" aria-labelledby="task-kind">
+            {TASK_KINDS.map((k) => (
+              <ToggleButton key={k} label={KIND_LABEL[k]} icon={<Icon icon={glyph(KIND_ICON[k])} />} pressedIcon={<Icon icon={glyph("check")} />} isPressed={kind === k} onPressedChange={(on) => setKind(on ? k : undefined)} />
+            ))}
+          </HStack>
+        </VStack>
+      )}
+      <DateInput label={pro ? "Day" : "Due"} isOptional value={due ? asDate(due) : undefined} onChange={(v) => setDue(v)} hasClear format="date_weekday" weekStartsOn={weekStartDay()} />
+      {pro && due && (
+        <>
+          <Switch label="At a set time" value={timed} onChange={setTimed} labelSpacing="spread" labelPosition="start" />
+          {timed && (
+            <HStack gap={3}>
+              <TimeInput label="Starts" value={asTime(time)} onChange={(v) => v && setTime(v)} width="100%" hourFormat="24h" />
+              <Selector label="Takes" presentation="adaptive" width="100%" value={String(mins)} onChange={(v) => v && setMins(Number(v))} options={LENGTHS.map((m) => ({ value: String(m), label: lengthLabel(m) }))} />
+            </HStack>
+          )}
+        </>
+      )}
+      {pro && <TextInput label="Where" isOptional value={place} onChange={(v) => setPlace(v.slice(0, LIMITS.place))} placeholder="Clinic, school, garage…" />}
+      {pro && <TextArea label="Notes" isOptional rows={3} value={note} onChange={setNote} maxLength={LIMITS.note} placeholder="Bring the vaccine card" />}
+      {pro && canHide && (
+        <Switch label="Only me" description={onlyMe ? `Nobody else in ${sp?.name} can see it.` : "Everyone in the space can see it."} value={onlyMe} onChange={setOnlyMe} labelSpacing="spread" labelPosition="start" />
+      )}
+      {!(pro && onlyMe) && (
+        <Selector
           label="Who"
           presentation="adaptive"
           value={who || "anyone"}
           onChange={(v) => setWho(!v || v === "anyone" ? "" : v)}
-          options={[{ value: "anyone", label: "Anyone" }, ...(sp?.members ?? []).map((m) => ({ value: m.id, label: nameOf(s, m.id) }))]}
+          description={shared ? "No alerts go out. It shows as new on their list until they look." : undefined}
+          options={[{ value: "anyone", label: "Anyone" }, ...members.map((m) => ({ value: m.id, label: nameOf(s, m.id) }))]}
         />
-      <Selector
-        label="Repeats"
-        presentation="adaptive"
-        value={repeat}
-        onChange={(v) => setRepeat(v || "never")}
-        options={REPEATS.map(({ value, label }) => ({ value, label }))}
-      />
-      {repeat !== "never" && !due && <Text type="supporting" color="secondary">Starts today. Pick a due day to start on another day.</Text>}
+      )}
+      {!editing && (
+        <Selector
+          label="Repeats"
+          presentation="adaptive"
+          value={repeat}
+          onChange={(v) => setRepeat(v || "never")}
+          options={REPEATS.map(({ value, label }) => ({ value, label }))}
+        />
+      )}
+      {!editing && repeat !== "never" && !due && <Text type="supporting" color="secondary">Starts today. Pick a due day to start on another day.</Text>}
       {canTakeTurns && (
         <Switch label="Take turns" description={`Passes to the next person each time it’s done: ${members.map((m) => nameOf(s, m.id)).join(", ")}`} value={turns} onChange={setTurns} labelSpacing="spread" labelPosition="start" />
+      )}
+      {!pro && editing && (d.kind || d.time || d.place || d.note) && (
+        <Card variant="muted" padding={3}><VStack gap={1} aria-label="Details">
+          {d.kind && <HStack gap={2} vAlign="center"><Icon icon={glyph(KIND_ICON[d.kind])} color="secondary" /><Text>{KIND_LABEL[d.kind]}</Text></HStack>}
+          {d.time && <HStack gap={2} vAlign="center"><Icon icon={glyph("clock")} color="secondary" /><Text>{editing.due ? fmtTime(atLocal(editing.due, d.time)) : d.time}{d.mins ? ` · ${lengthLabel(d.mins)}` : ""}</Text></HStack>}
+          {d.place && <HStack gap={2} vAlign="center"><Icon icon={glyph("pin")} color="secondary" /><Text>{d.place}</Text></HStack>}
+          {d.note && <HStack gap={2} vAlign="start"><Icon icon={glyph("note")} color="secondary" /><Text>{d.note}</Text></HStack>}
+        </VStack></Card>
+      )}
+      {!pro && (
+        <Card variant="muted" padding={3}>
+          <HStack gap={2} vAlign="start">
+            <Icon icon={glyph("lock")} color="secondary" />
+            <VStack gap={0.5}>
+              <HStack gap={2} vAlign="center"><Text type="supporting" weight="medium">Vet, doctor and school visits</Text><Badge label="Pro" variant="purple" /></HStack>
+              <Text type="supporting" color="secondary">Add a time, place, notes and to-dos only you can see. Pro opens soon. Tasks and chores stay free.</Text>
+            </VStack>
+          </HStack>
+        </Card>
+      )}
+      {editing && pro && due && timed && (
+        <Button
+          variant="secondary"
+          label="Save to your calendar app"
+          icon={<Icon icon={glyph("download")} />}
+          onClick={() => {
+            const start = atLocal(due, time);
+            downloadPlanIcs({ id: editing.id, title: title.trim() || editing.title, start, end: start + mins * 60_000, allDay: false, note: note.trim() || undefined, location: place.trim() || undefined });
+          }}
+        />
       )}
     </Form>
   );

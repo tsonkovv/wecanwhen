@@ -1,7 +1,7 @@
 // QA-04 (WCW-007): shared windows that cross local midnight must survive Find time.
 import { afterEach, describe, expect, it } from "vitest";
 import { addDays, atLocal, intervalFrom, isoFromMs } from "./dates";
-import { weekPlan } from "./plan";
+import { taskBusy, weekPlan } from "./plan";
 import type { AvailabilityEntry, Space, State } from "./store";
 
 const H = 3_600_000;
@@ -108,4 +108,25 @@ describe.each([
     const ws = windows(s, 1, week, now);
     expect(ws.map((w) => [w.day, (w.end - w.start) / H])).toEqual([[night, 2], [addDays(night, 1), realHours - 3]]);
   }));
+});
+
+// WCW-058: a timed to-do makes the person on it busy in Find time, without its title.
+describe("timed to-dos in Find time", () => {
+  it("blocks the assignee for its length, and nobody else", () => {
+    const s = {
+      ...state([["a", "2027-05-12", "09:00", "18:00"], ["b", "2027-05-12", "09:00", "18:00"]]),
+      tasks: [
+        { id: "t1", spaceId: space.id, title: "Vet", due: "2027-05-12", time: "12:00", mins: 90, assignee: "b", done: false, createdAt: 0 },
+        { id: "t2", spaceId: space.id, title: "No one", due: "2027-05-12", time: "10:00", done: false, createdAt: 0 },
+        { id: "t3", spaceId: space.id, title: "Done", due: "2027-05-12", time: "15:00", assignee: "a", done: true, createdAt: 0 },
+      ],
+    } as unknown as State;
+    const ws = windows(s, 1).filter((w) => w.kind === "confirmed");
+    expect(ws.map((w) => [w.start, w.end])).toEqual([
+      [atLocal("2027-05-12", "13:30"), atLocal("2027-05-12", "18:00")],
+      [atLocal("2027-05-12", "09:00"), atLocal("2027-05-12", "12:00")],
+    ]);
+    expect(taskBusy(s, space.id, "a")).toEqual([]);
+    expect(taskBusy(s, space.id, "b")[0]).not.toHaveProperty("title");
+  });
 });

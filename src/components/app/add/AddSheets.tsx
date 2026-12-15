@@ -63,8 +63,10 @@ export default function AddSheets({ step, setStep, opts, nonce }: { step: "pick"
         <BottomSheet key={k.k} isOpen={step === k.k} onOpenChange={close} label={k.title} purpose="form" height="hug" padding={4}>
           <VStack gap={4}>
             <HStack gap={2} vAlign="center">
-              <IconButton size="lg" label="Back to all choices" variant="ghost" icon={<Icon icon="chevronLeft" />} onClick={() => setStep("pick")} />
-              <Heading level={2}>{k.title}</Heading>
+              {opts.taskId && k.k === "task"
+                ? <IconButton size="lg" label="Close" variant="ghost" icon={<Icon icon="chevronLeft" />} onClick={() => setStep(null)} />
+                : <IconButton size="lg" label="Back to all choices" variant="ghost" icon={<Icon icon="chevronLeft" />} onClick={() => setStep("pick")} />}
+              <Heading level={2}>{opts.taskId && k.k === "task" ? "To-do" : k.title}</Heading>
             </HStack>
             {step === k.k && <AddForm key={nonce} kind={k.k} s={s} opts={opts} onDone={done} />}
           </VStack>
