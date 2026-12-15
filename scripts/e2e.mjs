@@ -20,6 +20,7 @@
  *  14. e2e/sheets.cjs   Form sheets swipe away like iOS: flick, pull, change of mind; guarded once typed in
  *  15. e2e/quick.cjs    Smarter Add forms: plan and to-do typed as one line, chips read from it, day/time chips
  *  16. e2e/budget.cjs   Shared money: monthly budget card (Pro), order split by what each had, pay-back reminder
+ *  17. e2e/hold-menu.cjs Press and hold for an item's menu, three-dot button; tap, swipe and scroll unchanged
  * Set BASE_URL to run flow.cjs against an already running server instead.
  * Set SCREENSHOT_DIR to keep screenshots out of docs/ (CI does).
  */
@@ -75,6 +76,8 @@ console.log("\n▶ Smarter Add forms");
 failed += (await run("e2e/quick.cjs")) ? 1 : 0;
 console.log("\n▶ Shared money: monthly budget, order split, reminder");
 failed += (await run("e2e/budget.cjs")) ? 1 : 0;
+console.log("\n▶ Press and hold for an item's menu");
+failed += (await run("e2e/hold-menu.cjs")) ? 1 : 0;
 server?.close();
 console.log(failed ? `\n✗ ${failed} e2e suite(s) failed` : "\n✓ e2e suites passed");
 process.exit(failed ? 1 : 0);

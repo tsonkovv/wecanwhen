@@ -17,6 +17,7 @@ import { HStack } from "@astryxdesign/core/HStack";
 import { Icon } from "@astryxdesign/core/Icon";
 import { IconButton } from "@astryxdesign/core/IconButton";
 import { List, ListItem } from "@astryxdesign/core/List";
+import { createSwipe } from "@astryxdesign/core/Swipe";
 import { ProgressBar } from "@astryxdesign/core/ProgressBar";
 import { Selector } from "@astryxdesign/core/Selector";
 import { Skeleton } from "@astryxdesign/core/Skeleton";
@@ -28,7 +29,8 @@ import { useAdd } from "@/components/app/add/AddSheet";
 import { SpaceBadge } from "@/components/app/SpaceBadge";
 import { BuyAgain } from "@/components/app/add/BuyAgain";
 import { glyph } from "@/components/ui/glyph";
-import { SectionHeader, Tile, useShopRows, useTaskRows, useUndoToast } from "@/components/ui/kit";
+import { SectionHeader, Tile, useShopMenu, useShopRows, useTaskMenu, useTaskRows, useUndoToast } from "@/components/ui/kit";
+import { HoldMenu, MoreButton, holdKey, type ItemAction } from "@/components/ui/ItemMenu";
 import { celebrate } from "@/lib/celebrate";
 import { isNewFor } from "@/lib/domain/taskDetails";
 import { markTasksSeen, useTasksSeenAt } from "@/lib/seenTasks";
@@ -49,7 +51,7 @@ import { nudgeText, pollState } from "@/lib/domain/pollLoop";
 import { billingEnv } from "@/lib/billing";
 import { useProSpaces } from "@/lib/proSpaces";
 import { TrialLine } from "@/components/app/ProExperiment";
-import { ActionError, actions, memberName, memberRemovalBlock, spaceById, spaceMemberCap, useAppState, ME, type Poll, type ShopItem, type Space, type State, type Task } from "@/lib/store";
+import { ActionError, actions, getState, memberName, memberRemovalBlock, spaceById, spaceMemberCap, useAppState, ME, type Poll, type ShopItem, type Space, type State, type Task } from "@/lib/store";
 import { createInviteLink, InviteError } from "@/lib/cloud/sync";
 import { cloudEnabled } from "@/lib/cloud/client";
 import { haptic, isOn, usePrefs, type Feature } from "@/lib/prefs";
@@ -167,6 +169,7 @@ const TASK_VERBS = { done: "done", added: "added", undone: "reopened", removed: 
 
 function Shopping({ s, sp }: { s: State; sp: Space }) {
   const row = useShopRows(s);
+  const menu = useShopMenu();
   const undo = useUndoToast();
   const items = useMemo(() => s.shopping.filter((x) => x.spaceId === sp.id), [s.shopping, sp.id]);
   const ghost = useCallback((g: ReplayItem): ShopItem => ({ ...g, spaceId: sp.id, createdAt: 0 }), [sp.id]);
@@ -180,7 +183,7 @@ function Shopping({ s, sp }: { s: State; sp: Space }) {
       {open.length === 0 ? (
         <Card variant="muted"><EmptyState isCompact title="Nothing to buy yet" description="Type it above. “Milk, eggs, limes” adds all three." /></Card>
       ) : (
-        <Card padding={0}><List hasDividers animatedLayout={animatedLayout}>{open.map(row)}</List></Card>
+        <Card padding={0}><HoldMenu {...menu}><List hasDividers animatedLayout={animatedLayout}>{open.map(row)}</List></HoldMenu></Card>
       )}
       {bought.length > 0 && (
         <>
@@ -188,7 +191,7 @@ function Shopping({ s, sp }: { s: State; sp: Space }) {
             title={`In the basket · ${bought.length}`}
             action={<Button variant="ghost" label="Clear" onClick={() => { actions.clearBought(sp.id); undo(`Cleared ${bought.length} bought item${bought.length === 1 ? "" : "s"}`, () => bought.forEach((x) => actions.restore("shopping", x))); }} />}
           />
-          <Card padding={0} variant="muted"><List hasDividers animatedLayout={animatedLayout}>{bought.map(row)}</List></Card>
+          <Card padding={0} variant="muted"><HoldMenu {...menu}><List hasDividers animatedLayout={animatedLayout}>{bought.map(row)}</List></HoldMenu></Card>
         </>
       )}
     </>
@@ -197,6 +200,7 @@ function Shopping({ s, sp }: { s: State; sp: Space }) {
 
 function Tasks({ s, sp }: { s: State; sp: Space }) {
   const row = useTaskRows(s, false);
+  const menu = useTaskMenu();
   const seenAt = useTasksSeenAt();
   // Seen once you leave the list: the "New for you" marks stay while you read them.
   useEffect(() => {
@@ -217,14 +221,14 @@ function Tasks({ s, sp }: { s: State; sp: Space }) {
       {line && <Text ref={lineRef} type="supporting" color="secondary" role="status">Since you last looked: {line}</Text>}
       {fresh > 0 && <Text type="supporting" color="secondary">{fresh === 1 ? "One to-do was added for you" : `${fresh} to-dos were added for you`} since you last looked. Tap one for the details.</Text>}
       {open.length === 0 ? (
-        <Card variant="muted"><EmptyState isCompact title="Nothing on anyone’s plate" description="Swipe a task right when it’s done, left to drop it." /></Card>
+        <Card variant="muted"><EmptyState isCompact title="Nothing on anyone’s plate" description="Swipe one right when it’s done, left to drop it. Hold it for more." /></Card>
       ) : (
-        <Card padding={0}><List hasDividers animatedLayout={animatedLayout}>{open.map(row)}</List></Card>
+        <Card padding={0}><HoldMenu {...menu}><List hasDividers animatedLayout={animatedLayout}>{open.map(row)}</List></HoldMenu></Card>
       )}
       {done.length > 0 && (
         <>
           <SectionHeader title={`Done · ${done.length}`} />
-          <Card padding={0} variant="muted"><List hasDividers animatedLayout={animatedLayout}>{done.map(row)}</List></Card>
+          <Card padding={0} variant="muted"><HoldMenu {...menu}><List hasDividers animatedLayout={animatedLayout}>{done.map(row)}</List></HoldMenu></Card>
         </>
       )}
     </>
@@ -238,6 +242,9 @@ function Polls({ s, sp }: { s: State; sp: Space }) {
   const [voter, setVoter] = useState(ME);
   // Only the poll confirmed in this visit gets the "it's decided" moment, not every decided poll on load.
   const [justWon, setJustWon] = useState<string | null>(null);
+  const pollActions = (p: Poll): ItemAction[] => [
+    { id: "delete", label: "Delete poll", icon: "trash", isDestructive: true, onSelect: () => { actions.deletePoll(p.id); undo("Poll deleted", () => actions.restore("polls", p)); } },
+  ];
   return (
     <>
       <HStack gap={2} justify="between" vAlign="end">
@@ -330,7 +337,7 @@ function Polls({ s, sp }: { s: State; sp: Space }) {
                     }}
                   />
                 ) : <span />}
-                <IconButton label="Delete poll" variant="ghost" size="lg" icon={<Icon icon={glyph("trash")} />} onClick={() => { actions.deletePoll(p.id); undo("Poll deleted", () => actions.restore("polls", p)); }} />
+                <MoreButton label={`More for “${p.question}”`} actions={pollActions(p)} />
               </HStack>
               {p.eventId && (() => {
                 const ev = s.events.find((x) => x.id === p.eventId);
@@ -379,6 +386,17 @@ function Money({ s, sp }: { s: State; sp: Space }) {
     catch { toast({ body: "Couldn’t open sharing on this device." }); }
   };
   const payLabel = (x: { from: string; to: string; currency: Currency; amountMinor: number }) => `${nameOf(s, x.from)} paid ${x.to === ME ? "you" : nameOf(s, x.to)} ${fmt(x.amountMinor, x.currency)}`;
+  // One set of verbs per cost or payment: the hold menu, the three-dot button and the swipe (WCW-093).
+  const dropExpense = (id: string) => { const e = getState().expenses.find((x) => x.id === id); if (!e) return; actions.deleteExpense(e.id); undo(`Deleted “${e.title}”`, () => actions.restore("expenses", e)); };
+  const dropPayment = (id: string) => { const x = getState().settlements.find((y) => y.id === id); if (!x) return; actions.deleteSettlement(x.id); undo("Payment deleted", () => actions.restore("settlements", x)); };
+  const expenseActions = (id: string): ItemAction[] => [{ id: "delete", label: "Delete cost", icon: "trash", isDestructive: true, onSelect: () => dropExpense(id) }];
+  const paymentActions = (id: string): ItemAction[] => [{ id: "delete", label: "Delete payment", icon: "trash", isDestructive: true, onSelect: () => dropPayment(id) }];
+  const swipes = useMemo(() => ({
+    expense: createSwipe({ trailing: [{ id: "delete", label: "Delete", icon: <Icon icon={glyph("trash")} />, variant: "destructive", hasRemoval: true, onActivate: ({ itemKey }) => dropExpense(String(itemKey)) }] }),
+    payment: createSwipe({ trailing: [{ id: "delete", label: "Delete", icon: <Icon icon={glyph("trash")} />, variant: "destructive", hasRemoval: true, onActivate: ({ itemKey }) => dropPayment(String(itemKey)) }] }),
+  // Swipe handlers are made once and read the live store.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }), []);
   return (
     <>
       <Button variant="primary" size="lg" width="100%" label="Split a cost" icon={<Icon icon={glyph("plus")} />} onClick={() => add("expense", { spaceId: sp.id })} />
@@ -438,21 +456,26 @@ function Money({ s, sp }: { s: State; sp: Space }) {
         <VStack gap={3}>
           <SectionHeader title="Expenses" />
           <Card padding={0}>
+            <HoldMenu actionsFor={expenseActions} label={(id) => `Actions for ${expenses.find((e) => e.id === id)?.title ?? "cost"}`}>
             <List hasDividers>
               {expenses.map((e) => (
                 <ListItem
                   key={e.id}
+                  itemKey={e.id}
+                  {...holdKey(e.id)}
+                  swipe={swipes.expense}
                   label={<Text weight="semibold">{e.title}</Text>}
                   description={`${nameOf(s, e.paidBy)} paid · ${splitWays(e.shares.length)} · ${fmtDayShort(atLocal(e.date, "12:00"))}`}
                   endContent={
                     <HStack gap={1} vAlign="center">
                       <Text weight="semibold" hasTabularNumbers>{fmt(e.totalMinor, e.currency)}</Text>
-                      <IconButton label={`Delete ${e.title}`} variant="ghost" size="lg" icon={<Icon icon={glyph("trash")} />} onClick={() => { actions.deleteExpense(e.id); undo(`Deleted “${e.title}”`, () => actions.restore("expenses", e)); }} />
+                      <MoreButton label={`More for ${e.title}`} actions={expenseActions(e.id)} />
                     </HStack>
                   }
                 />
               ))}
             </List>
+            </HoldMenu>
           </Card>
         </VStack>
       )}
@@ -460,16 +483,21 @@ function Money({ s, sp }: { s: State; sp: Space }) {
         <VStack gap={3}>
           <SectionHeader title="Payments recorded" />
           <Card padding={0}>
+            <HoldMenu actionsFor={paymentActions} label={() => "Actions for this payment"}>
             <List hasDividers>
               {settlements.map((x) => (
                 <ListItem
                   key={x.id}
+                  itemKey={x.id}
+                  {...holdKey(x.id)}
+                  swipe={swipes.payment}
                   label={<Text weight="semibold">{payLabel(x)}</Text>}
                   description={fmtDayShort(atLocal(x.date, "12:00"))}
-                  endContent={<IconButton label={`Delete payment: ${payLabel(x)}`} variant="ghost" size="lg" icon={<Icon icon={glyph("trash")} />} onClick={() => { actions.deleteSettlement(x.id); undo("Payment deleted", () => actions.restore("settlements", x)); }} />}
+                  endContent={<MoreButton label={`More for payment: ${payLabel(x)}`} actions={paymentActions(x.id)} />}
                 />
               ))}
             </List>
+            </HoldMenu>
           </Card>
         </VStack>
       )}
@@ -488,21 +516,33 @@ function Money({ s, sp }: { s: State; sp: Space }) {
 function Notes({ s, sp }: { s: State; sp: Space }) {
   const undo = useUndoToast();
   const notes = s.notes.filter((n) => n.spaceId === sp.id);
+  const toast = useToast();
+  const noteActions = (id: string): ItemAction[] => {
+    const n = getState().notes.find((x) => x.id === id);
+    if (!n) return [];
+    return [
+      { id: "copy", label: "Copy text", icon: "note", onSelect: async () => {
+        try { await navigator.clipboard.writeText(n.text); haptic("tap"); toast({ body: "Note copied" }); }
+        catch { toast({ body: "Couldn’t copy on this device." }); }
+      } },
+      { id: "delete", label: "Delete note", icon: "trash", isDestructive: true, onSelect: () => { actions.deleteNote(n.id); undo("Note deleted", () => actions.restore("notes", n)); } },
+    ];
+  };
   return (
     <>
       <QuickAdd label="Add note" placeholder="Write a note" onAdd={(v) => actions.addNote(sp.id, v)} />
       {notes.length === 0 && <Card variant="muted"><EmptyState isCompact title="No notes yet" description="Door codes, Wi-Fi, gift ideas: keep them here." /></Card>}
-      {notes.map((n) => (
-        <Card key={n.id} padding={4} variant="yellow">
+      {notes.length > 0 && <HoldMenu actionsFor={noteActions} label={() => "Actions for this note"}><VStack gap={4}>{notes.map((n) => (
+        <Card key={n.id} padding={4} variant="yellow" {...holdKey(n.id)}>
           <VStack gap={2}>
             <Text textWrap="pretty" className="pre-wrap">{n.text}</Text>
             <HStack justify="between" vAlign="center">
               <Text type="supporting" color="secondary">{fmtDayShort(n.createdAt)} · {fmtTime(n.createdAt)}</Text>
-              <IconButton label="Delete note" variant="ghost" size="lg" icon={<Icon icon={glyph("trash")} />} onClick={() => { actions.deleteNote(n.id); undo("Note deleted", () => actions.restore("notes", n)); }} />
+              <MoreButton label="More for this note" actions={noteActions(n.id)} />
             </HStack>
           </VStack>
         </Card>
-      ))}
+      ))}</VStack></HoldMenu>}
     </>
   );
 }
