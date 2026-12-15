@@ -361,5 +361,6 @@
   "You renamed “{was}” to “{things}”": "Přejmenováno: „{was}“ → „{things}“ (ty)",
   "{who} renamed “{was}” to “{things}”": "Přejmenováno: „{was}“ → „{things}“ ({who})",
   "You finished {things}": "Hotovo: {things} (ty)",
-  "{who} finished {things}": "Hotovo: {things} ({who})"
+  "{who} finished {things}": "Hotovo: {things} ({who})",
+  "tab|Spaces": "Prostory"
 }
