@@ -1,0 +1,92 @@
+/* Paint shifts (WCW-056). A month of paper squares; a shift button is a pot of ink.
+   The name is always written on the day, so colour never carries meaning alone. */
+@layer app {
+  .paint-week, .paint-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; }
+  .paint-week span { text-align: center; font-size: 11px; font-weight: 700; color: var(--color-text-secondary); }
+  /* No page scroll while a finger paints across the month. */
+  .paint-grid { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  .paint-day {
+    position: relative; aspect-ratio: 1 / 0.98; min-height: 44px; padding: 4px 3px 5px;
+    border: 0; border-radius: 10px; cursor: pointer; font: inherit; color: var(--color-text-primary);
+    background: var(--color-background-muted);
+    display: flex; flex-direction: column; justify-content: space-between; align-items: stretch;
+    overflow: hidden;
+  }
+  .paint-num { font-size: 12px; font-weight: 700; line-height: 1; text-align: start; padding-inline-start: 2px; font-variant-numeric: tabular-nums; }
+  .paint-name { font-size: 11px; font-weight: 800; line-height: 1.1; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: clip; letter-spacing: -.01em; }
+  .paint-day.is-today .paint-num { color: var(--color-accent); text-decoration: underline 2px; text-underline-offset: 3px; }
+  /* A painted day: tinted paper with a hand-drawn ink line along the bottom. */
+  .paint-day.is-painted { box-shadow: inset 0 -4px 0 var(--ink-line, var(--color-border)); }
+  .paint-day.is-painted.hue-orange { --ink-line: var(--color-border-orange); background: var(--color-background-orange); }
+  .paint-day.is-painted.hue-blue { --ink-line: var(--color-border-blue); background: var(--color-background-blue); }
+  .paint-day.is-painted.hue-purple { --ink-line: var(--color-border-purple); background: var(--color-background-purple); }
+  .paint-day.is-painted.hue-green { --ink-line: var(--color-border-green); background: var(--color-background-green); }
+  .paint-day.is-painted.hue-yellow { --ink-line: var(--color-border-yellow); background: var(--color-background-yellow); }
+  .paint-day.is-painted.hue-pink { --ink-line: var(--color-border-pink); background: var(--color-background-pink); }
+  /* A night carries on into the next morning: a small tab on the trailing edge says so. */
+  .paint-day.is-night::after {
+    content: "›"; position: absolute; inset-inline-end: 4px; top: 2px;
+    font-size: 15px; font-weight: 800; line-height: 1; color: var(--color-text-secondary);
+  }
+  [dir="rtl"] .paint-day.is-night::after { content: "‹"; }
+  .paint-day.is-other { background: transparent; box-shadow: inset 0 0 0 1.5px var(--color-border); }
+  .paint-day.is-other .paint-num::after { content: " ·"; color: var(--color-text-secondary); }
+
+  /* The dock with the shift buttons sits in the thumb zone, just above the tab bar. */
+  .paint-dock {
+    position: sticky; z-index: 5;
+    bottom: calc(var(--nav-h, 72px) + 18px + env(safe-area-inset-bottom));
+    display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 8px;
+    border-radius: 22px; border: 1px solid var(--color-border);
+    background: color-mix(in oklch, var(--color-background-surface) 92%, transparent);
+    backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+    box-shadow: 0 8px 24px -14px var(--color-shadow);
+  }
+  .paint-tools { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; padding: 3px 2px 4px; scroll-snap-type: x proximity; }
+  .paint-tools::-webkit-scrollbar { display: none; }
+  .paint-pot {
+    flex: none; scroll-snap-align: start; min-width: 76px; min-height: 48px; padding: 5px 12px 5px 26px; position: relative;
+    border: 1.5px solid transparent; border-radius: 16px; cursor: pointer; font: inherit; text-align: start;
+    color: var(--color-text-primary); display: flex; flex-direction: column; justify-content: center; gap: 1px;
+  }
+  .paint-pot strong { font-size: 14px; line-height: 1.15; }
+  .paint-pot span { font-size: 11.5px; color: var(--color-text-secondary); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  /* The ink drop: grows when its pot is picked up. */
+  .paint-pot::before {
+    content: ""; position: absolute; inset-inline-start: 10px; top: 50%; width: 9px; height: 9px; margin-top: -4.5px;
+    border-radius: 50% 50% 50% 12%; background: var(--ink-line, var(--color-text-secondary)); transform: rotate(-45deg);
+  }
+  .paint-pot.hue-orange { --ink-line: var(--color-border-orange); }
+  .paint-pot.hue-blue { --ink-line: var(--color-border-blue); }
+  .paint-pot.hue-purple { --ink-line: var(--color-border-purple); }
+  .paint-pot.hue-green { --ink-line: var(--color-border-green); }
+  .paint-pot.hue-yellow { --ink-line: var(--color-border-yellow); }
+  .paint-pot.hue-pink { --ink-line: var(--color-border-pink); }
+  .paint-pot[aria-checked="true"] { border-color: var(--ink-line, var(--color-text-primary)); box-shadow: 0 6px 14px -10px var(--color-shadow); }
+  .paint-pot[aria-checked="true"]::before { width: 12px; height: 12px; margin-top: -6px; }
+  .paint-pot.is-eraser, .paint-pot.is-new { background: var(--color-background-muted); }
+  .paint-pot.is-eraser { --ink-line: var(--color-text-secondary); }
+  .paint-pot.is-eraser::before { border-radius: 2px; transform: rotate(-20deg); width: 11px; height: 7px; margin-top: -3.5px; }
+  .paint-pot.is-new { padding-inline-start: 12px; border-style: dashed; border-color: var(--color-border); }
+  .paint-pot.is-new::before { content: none; }
+
+  .paint-swatches { display: flex; gap: 10px; flex-wrap: wrap; }
+  .paint-swatch { width: 40px; height: 40px; border-radius: 12px; border: 0; cursor: pointer; box-shadow: inset 0 -5px 0 var(--ink-line, var(--color-border)); }
+  .paint-swatch.hue-orange { --ink-line: var(--color-border-orange); }
+  .paint-swatch.hue-blue { --ink-line: var(--color-border-blue); }
+  .paint-swatch.hue-purple { --ink-line: var(--color-border-purple); }
+  .paint-swatch.hue-green { --ink-line: var(--color-border-green); }
+  .paint-swatch.hue-yellow { --ink-line: var(--color-border-yellow); }
+  .paint-swatch.hue-pink { --ink-line: var(--color-border-pink); }
+  .paint-swatch[aria-checked="true"] { outline: 2.5px solid var(--color-text-primary); outline-offset: 2px; }
+
+  @media (prefers-reduced-motion: no-preference) {
+    /* A day takes the ink with a small press, like a rubber stamp. */
+    .paint-day { transition: background-color 120ms var(--ease-standard), box-shadow 120ms var(--ease-standard); }
+    .paint-day.is-painted { animation: paint-stamp 180ms var(--ease-entrance) both; }
+    .paint-pot { transition: border-color 120ms var(--ease-standard), transform 120ms var(--ease-standard); }
+    .paint-pot:active { transform: scale(.96); }
+    .paint-pot::before { transition: width 140ms var(--ease-standard), height 140ms var(--ease-standard), margin 140ms var(--ease-standard); }
+  }
+  @keyframes paint-stamp { from { transform: scale(.9); } to { transform: none; } }
+}

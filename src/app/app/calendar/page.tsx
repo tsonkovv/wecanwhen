@@ -99,7 +99,7 @@ function CalendarInner({ initial }: { initial: string }) {
 
   return (
     <VStack gap={5}>
-      <PageHeader title="Calendar" end={<Button variant="secondary" label="Find time" href="/app/find-time" icon={<Icon icon={glyph("calendarCheck")} />} />} />
+      <PageHeader title="Calendar" end={<HStack gap={2}><Button variant="secondary" label="Shifts" href="/app/paint" icon={<Icon icon={glyph("pencil")} />} /><Button variant="secondary" label="Find time" href="/app/find-time" icon={<Icon icon={glyph("calendarCheck")} />} /></HStack>} />
       <SpaceFilter s={s} />
 
       <Card padding={3}>

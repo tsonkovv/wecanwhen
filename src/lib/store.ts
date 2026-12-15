@@ -460,6 +460,16 @@ export const actions = {
     if (added.length) update((s) => ({ availability: [...s.availability, ...added] }));
     return added.map((a) => a.id);
   },
+  /**
+   * Takes some entries away and adds others in one change (paint and its Undo, WCW-056).
+   * Entries that carry an id keep it, so Undo puts back exactly what was there.
+   */
+  swapAvailability(removeIds: string[], add: (Omit<AvailabilityEntry, "id"> & { id?: string })[]): string[] {
+    const gone = new Set(removeIds);
+    const added = add.filter((a) => a.end > a.start).map((a) => ({ ...a, id: a.id ?? uid() }));
+    if (gone.size || added.length) update((s) => ({ availability: [...s.availability.filter((x) => !gone.has(x.id)), ...added] }));
+    return added.map((a) => a.id);
+  },
   deleteAvailabilityMany(ids: string[]) {
     const gone = new Set(ids);
     update((s) => ({ availability: s.availability.filter((x) => !gone.has(x.id)) }));

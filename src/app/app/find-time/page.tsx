@@ -181,6 +181,7 @@ export default function FindTimePage() {
               {space.members.some((m) => m.id === ME) && (
                 <Button variant="secondary" size="sm" label="Import my calendar" onClick={() => setImporting(true)} />
               )}
+              <Button variant="primary" size="sm" label="Paint shifts" href={`/app/paint?space=${space.id}`} />
               <Button variant="secondary" size="sm" label="Shift pattern" onClick={() => setRota(true)} />
             </HStack>
           )}
