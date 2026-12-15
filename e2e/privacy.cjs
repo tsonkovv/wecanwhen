@@ -95,7 +95,7 @@ const M_ME_P = '00000000-0000-4000-8000-0000000000b3';
   const errors = [];
   p.on('pageerror', (e) => errors.push(e.message));
   await p.goto(B + '/app/you', { waitUntil: 'networkidle' });
-  await until(async () => (await p.locator('#privacy-h').count()) > 0, 'account data section shown when signed in');
+  await until(async () => (await p.getByRole('button', { name: /Download account data/ }).count()) > 0, 'account data section shown when signed in');
   ok(true, 'account data section is shown when signed in');
 
   // 1. Download account data
