@@ -638,6 +638,8 @@ export const actions = {
     } catch {
       throw new ActionError("That file isn’t a WeCanWhen export.");
     }
+    // A device export may carry your setup answers (WCW-061); they belong to device prefs, not planner data.
+    if (parsed && typeof parsed === "object") delete (parsed as { aboutYou?: unknown }).aboutYou;
     const r = migrate(parsed);
     if (r.status === "newer") throw new ActionError("This backup is from a newer version of WeCanWhen. Update the app, then try again.");
     if (r.status === "invalid" || !Array.isArray(r.data.spaces)) throw new ActionError("That file isn’t a WeCanWhen export.");

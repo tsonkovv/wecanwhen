@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { AGE_IDS, WORK_IDS, cleanArea, type AgeRange, type Work } from "./aboutYou";
 
 /**
  * Device-level personalisation (WCW-035). Kept apart from planner data: these are
@@ -42,6 +43,11 @@ export interface Prefs {
   hidden: Feature[];
   /** Today cards switched off. */
   todayHidden: TodayCard[];
+  /** About you, from first-run setup (WCW-061). On this device only; null = not answered. */
+  work: Work | null;
+  ageRange: AgeRange | null;
+  /** Town or area, typed by you (optional). */
+  area: string | null;
 }
 
 export const DEFAULT_PREFS: Prefs = {
@@ -54,6 +60,9 @@ export const DEFAULT_PREFS: Prefs = {
   startScreen: "today",
   hidden: [],
   todayHidden: [],
+  work: null,
+  ageRange: null,
+  area: null,
 };
 
 const pick = <T extends string>(v: unknown, allowed: readonly T[], d: T): T => (allowed.includes(v as T) ? (v as T) : d);
@@ -78,6 +87,9 @@ export function parsePrefs(raw: string | null): Prefs {
     startScreen: pick(o.startScreen, ["today", "calendar", "find-time", "spaces"] as const, d.startScreen),
     hidden: list(o.hidden, ["shopping", "polls", "expenses", "notes"] as const),
     todayHidden: list(o.todayHidden, ["next", "upcoming", "tasks"] as const),
+    work: WORK_IDS.includes(o.work as Work) ? (o.work as Work) : null,
+    ageRange: AGE_IDS.includes(o.ageRange as AgeRange) ? (o.ageRange as AgeRange) : null,
+    area: cleanArea(o.area),
   };
 }
 
@@ -116,12 +128,22 @@ export function setPrefs(patch: Partial<Prefs>) {
   window.dispatchEvent(new Event(EVT));
 }
 
+/** Resets how the app looks and behaves; your setup answers (about you) stay. */
 export function resetPrefs() {
-  try { localStorage.removeItem(PREFS_KEY); } catch { /* ignore */ }
+  const { work, ageRange, area } = getPrefs();
+  try {
+    if (work || ageRange || area) localStorage.setItem(PREFS_KEY, JSON.stringify({ work, ageRange, area }));
+    else localStorage.removeItem(PREFS_KEY);
+  } catch { /* ignore */ }
   memory = null;
   applyPrefs(DEFAULT_PREFS);
   window.dispatchEvent(new Event(EVT));
 }
+
+/** Your setup answers, for the device export. */
+export const aboutYou = () => { const { work, ageRange, area } = getPrefs(); return { work, ageRange, area }; };
+/** Forgets your setup answers (device wipe, account deletion). */
+export const clearAboutYou = () => setPrefs({ work: null, ageRange: null, area: null });
 
 const subscribe = (cb: () => void) => {
   const onStorage = (e: StorageEvent) => { if (e.key === PREFS_KEY || e.key === null) { applyPrefs(getPrefs()); cb(); } };
