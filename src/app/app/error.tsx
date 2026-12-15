@@ -17,6 +17,8 @@ const KEY = "wcw-data-v1";
  */
 export default function AppError({ error, retry }: { error: unknown; retry: () => void }) {
   useEffect(() => recordError("error", error), [error]);
+  // Never leave the launch curtain over an error screen.
+  useEffect(() => document.documentElement.setAttribute("data-app-ready", ""), []);
 
   // Saves the stored data exactly as it is, so nothing depends on the screen that just failed.
   const saveCopy = () => {

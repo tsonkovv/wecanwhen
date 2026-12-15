@@ -2,6 +2,7 @@ import "@astryxdesign/core/reset.css";
 import "@astryxdesign/core/astryx.css";
 import "./shell.css";
 import "./moments.css";
+import "./launch.css";
 import type { Metadata } from "next";
 import { Nav } from "@/components/Nav";
 import { AppGate } from "@/components/app/AppGate";
@@ -13,6 +14,7 @@ import { SaveWarning } from "@/components/app/SaveWarning";
 import { Guide } from "@/components/app/Guide";
 import { NotifyAsk } from "@/components/app/NotifyAsk";
 import { StartScreen } from "@/components/app/StartScreen";
+import { LaunchCurtain } from "@/components/app/LaunchCurtain";
 
 export const metadata: Metadata = {
   title: { default: "Today", template: "%s · WeCanWhen" },
@@ -22,6 +24,7 @@ export const metadata: Metadata = {
 export default function AppLayout({ children }: LayoutProps<"/app">) {
   return (
     <AstryxRoot>
+      <LaunchCurtain />
       <AddProvider>
         <div className="shell">
           <a href="#main" className="sr-only">Skip to content</a>

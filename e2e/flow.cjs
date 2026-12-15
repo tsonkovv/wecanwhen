@@ -46,6 +46,12 @@ const tick = async (loc) => { await loc.evaluate((e) => e.scrollIntoView({ block
   ok(about.work === 'shifts' && about.ageRange === '25-34' && about.area === 'Riverside', 'age range, working time and area kept in device prefs');
   ok(!JSON.stringify(await p.evaluate(() => localStorage.getItem('wcw-data-v1'))).includes('25-34'), 'setup answers stay out of planner data (no sync, no backup)');
   ok(await vis('text=No confirmed shared time yet'), 'Today shows unknown-availability hero');
+  // Launch curtain (WCW-108): in the page's own HTML, lifted once the first real screen is drawn.
+  await p.reload();
+  await p.waitForSelector('main h1');
+  await p.waitForTimeout(600);
+  const curtain = await p.evaluate(() => { const c = document.querySelector('.launch'); return { inHtml: !!c, ready: document.documentElement.hasAttribute('data-app-ready'), hidden: !!c && getComputedStyle(c).visibility === 'hidden', blocks: !!c && getComputedStyle(c).pointerEvents !== 'none' }; });
+  ok(curtain.inHtml && curtain.ready && curtain.hidden && !curtain.blocks, 'launch curtain shows on load, lifts when Today is drawn, never takes taps ' + JSON.stringify(curtain));
 
   // Find time: next week, Wednesday, both free all day
   const sheet = () => p.getByRole('dialog').filter({ visible: true }).last();
