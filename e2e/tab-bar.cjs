@@ -19,7 +19,7 @@ async function open(b, lang, viewport) {
   await ctx.addInitScript((lang) => { if (!localStorage.getItem('wcw-prefs')) localStorage.setItem('wcw-prefs', JSON.stringify({ language: lang })); }, lang);
   const p = await ctx.newPage();
   await p.goto(B + '/app');
-  await p.getByRole('button', { name: /demo/i }).click();
+  await p.getByRole('button', { name: /demo|демо|ukázkov|примерни/i }).click();
   await p.waitForSelector('.nav');
   return { ctx, p };
 }

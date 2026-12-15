@@ -4,6 +4,7 @@ import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
 import { HStack } from "@astryxdesign/core/HStack";
 import { downloadBackup } from "@/lib/backup";
+import { tr, useI18n } from "@/lib/i18n";
 import { requestPersistentStorage, retrySave, useAppState, useSaveFailed } from "@/lib/store";
 
 /**
@@ -15,6 +16,7 @@ export function SaveWarning() {
   const failed = useSaveFailed();
   const onboarded = useAppState()?.profile.onboarded ?? false;
   const [retried, setRetried] = useState(false);
+  useI18n();
 
   useEffect(() => {
     if (onboarded) void requestPersistentStorage();
@@ -25,16 +27,16 @@ export function SaveWarning() {
     <div className="save-warning">
       <Banner
         status="error"
-        title="Your changes aren’t being saved"
+        title={tr("Your changes aren’t being saved")}
         description={
           retried
-            ? "Still can’t save. Download a backup now, then free up storage or leave private browsing and restore it from You."
-            : "This device’s storage is full or blocked, so anything you change will be lost when you close the app. Download a backup to keep it."
+            ? tr("Still can’t save. Download a backup now, then free up storage or leave private browsing and restore it from You.")
+            : tr("This device’s storage is full or blocked, so anything you change will be lost when you close the app. Download a backup to keep it.")
         }
         endContent={
           <HStack gap={2}>
-            <Button variant="secondary" label="Download backup" onClick={downloadBackup} />
-            <Button variant="ghost" label="Try again" onClick={() => setRetried(!retrySave())} />
+            <Button variant="secondary" label={tr("Download backup")} onClick={downloadBackup} />
+            <Button variant="ghost" label={tr("Try again")} onClick={() => setRetried(!retrySave())} />
           </HStack>
         }
       />

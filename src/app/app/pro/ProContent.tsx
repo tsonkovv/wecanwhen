@@ -14,19 +14,20 @@ import { useBillingSession } from "@/lib/cloud/billingSession";
 import { glyph } from "@/components/ui/glyph";
 import { ME, useAppState } from "@/lib/store";
 import { PLAN_LIMITS } from "@/lib/domain/entitlements";
+import { list, tr, useI18n } from "@/lib/i18n";
 
 // Only what is built and enforced on the server is listed as included (WCW-010).
-const included = [
-  `Up to ${PLAN_LIMITS.pro.membersPerSharedSpace} people in the space (Free: up to ${PLAN_LIMITS.free.membersPerSharedSpace})`,
-  "Doesn’t count toward your 2 free shared spaces",
-  "Day by day: the hour you’re all free, nights included",
-  "To-dos with a time, place, notes or just for you",
-  "A shared monthly budget that updates live",
-  "Arrange Today your way",
-  "More alerts: to-dos, free together, shopping, your own quiet hours",
-  "Everyone in the space benefits, not just you",
+const included = () => [
+  tr("Up to {pro} people in the space (Free: up to {free})", { pro: PLAN_LIMITS.pro.membersPerSharedSpace, free: PLAN_LIMITS.free.membersPerSharedSpace }),
+  tr("Doesn’t count toward your 2 free shared spaces"),
+  tr("Day by day: the hour you’re all free, nights included"),
+  tr("To-dos with a time, place, notes or just for you"),
+  tr("A shared monthly budget that updates live"),
+  tr("Arrange Today your way"),
+  tr("More alerts: to-dos, free together, shopping, your own quiet hours"),
+  tr("Everyone in the space benefits, not just you"),
 ];
-const planned = ["Advanced shift patterns and availability rules", "Meal plans and pantry", "Detailed budgets and exports"];
+const planned = () => [tr("Advanced shift patterns and availability rules"), tr("Meal plans and pantry"), tr("Detailed budgets and exports")];
 
 /** After Stripe Checkout, re-read status every 5 s for up to a minute until the webhook has switched Pro on. */
 function useConfirmPoll(): { key: number; waitingFor: string | null } {
@@ -59,6 +60,7 @@ function useTrialCandidate(spaces: { id: string; name: string }[] | undefined) {
 }
 
 export function ProContent() {
+  useI18n();
   const poll = useConfirmPoll();
   const billing = useBillingSession(poll.key);
   // While checkout is off there is no billing session: offer the trial for shared spaces this person owns (the server re-checks).
@@ -71,27 +73,29 @@ export function ProContent() {
       <VStack gap={2} hAlign="center">
         <img src="/brand/icon.svg" alt="" width={64} height={64} />
         <Heading level={1} type="display-3" justify="center">WeCanWhen Pro</Heading>
-        <Text color="secondary" justify="center">More room for your people.</Text>
+        <Text color="secondary" justify="center">{tr("More room for your people.")}</Text>
       </VStack>
-      <Banner status="info" title="Pay for one space, not per person" description="Pro applies to one shared space you choose, and everyone in it benefits." />
-      <Text type="label">Included</Text>
+      <Banner status="info" title={tr("Pay for one space, not per person")} description={tr("Pro applies to one shared space you choose, and everyone in it benefits.")} />
+      <Text type="label">{tr("Included")}</Text>
       <Card padding={0}>
         <List hasDividers>
-          {included.map((b) => <ListItem key={b} startContent={<Icon icon={glyph("checkCircle")} color="success" />} label={<Text textWrap="pretty">{b}</Text>} />)}
+          {included().map((b) => <ListItem key={b} startContent={<Icon icon={glyph("checkCircle")} color="success" />} label={<Text textWrap="pretty">{b}</Text>} />)}
         </List>
       </Card>
-      <Text type="supporting" color="secondary">Planned for Pro later: {planned.join(" · ")}.</Text>
+      <Text type="supporting" color="secondary">{tr("Planned for Pro later: {list}.", { list: planned().join(" · ") })}</Text>
       {billing.proSpaces.length > 0 && (
         <Banner
           status="success"
-          title={confirmed ? "Pro is on" : "You have Pro"}
-          description={`Pro is on in ${billing.proSpaces.map((s) => s.name).join(", ")}. Everyone in ${billing.proSpaces.length > 1 ? "these spaces" : "it"} can now add up to ${PLAN_LIMITS.pro.membersPerSharedSpace} people.`}
+          title={confirmed ? tr("Pro is on") : tr("You have Pro")}
+          description={billing.proSpaces.length > 1
+            ? tr("Pro is on in {spaces}. Everyone in these spaces can now add up to {n} people.", { spaces: list(billing.proSpaces.map((s) => s.name)), n: PLAN_LIMITS.pro.membersPerSharedSpace })
+            : tr("Pro is on in {spaces}. Everyone in it can now add up to {n} people.", { spaces: billing.proSpaces[0].name, n: PLAN_LIMITS.pro.membersPerSharedSpace })}
         />
       )}
       {billing.error && <Banner status="error" title={billing.error} />}
       {trialSpace && <ProTrialCard spaceId={trialSpace.id} spaceName={trialSpace.name} />}
       <ProOffer session={billing.session} signedIn={billing.signedIn} />
-      <Button variant="secondary" width="100%" label="Back to Today" href="/app" />
+      <Button variant="secondary" width="100%" label={tr("Back to Today")} href="/app" />
     </VStack>
   );
 }

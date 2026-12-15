@@ -5,6 +5,7 @@ import { Button } from "@astryxdesign/core/Button";
 import { HStack } from "@astryxdesign/core/HStack";
 import { VStack } from "@astryxdesign/core/VStack";
 import { inAppBrowser, openInBrowserHref, type InApp } from "@/lib/inAppBrowser";
+import { tr, useI18n } from "@/lib/i18n";
 
 const noop = () => () => {};
 // useSyncExternalStore needs the same object back while nothing changed.
@@ -24,14 +25,19 @@ function read(): InApp | null {
 export function InAppBrowserNotice({ reason }: { reason: "signin" | "install" }) {
   const hit = useSyncExternalStore(noop, read, () => null);
   const [copied, setCopied] = useState<"no" | "yes" | "failed">("no");
+  useI18n();
   if (!hit) return null;
 
-  const browser = hit.os === "ios" ? "Safari" : "your browser";
-  const how = hit.os === "ios" ? "Tap ••• and choose Open in browser" : "Open it there";
+  const ios = hit.os === "ios";
+  const app = { app: hit.app };
   const description =
     reason === "signin"
-      ? `This is ${hit.app}’s built-in browser. If you sign in here, you’ll need to sign in again in ${browser}. ${how}, or copy the link.`
-      : `${hit.app}’s built-in browser can’t add apps to your Home Screen. Open this page in ${browser}, then install from there.`;
+      ? ios
+        ? tr("This is {app}’s built-in browser. If you sign in here, you’ll need to sign in again in Safari. Tap ••• and choose Open in browser, or copy the link.", app)
+        : tr("This is {app}’s built-in browser. If you sign in here, you’ll need to sign in again in your browser. Open it there, or copy the link.", app)
+      : ios
+        ? tr("{app}’s built-in browser can’t add apps to your Home Screen. Open this page in Safari, then install from there.", app)
+        : tr("{app}’s built-in browser can’t add apps to your Home Screen. Open this page in your browser, then install from there.", app);
 
   const copy = async () => {
     try {
@@ -52,12 +58,12 @@ export function InAppBrowserNotice({ reason }: { reason: "signin" | "install" })
       <VStack gap={2} hAlign="stretch">
         <Banner
           status="warning"
-          title={`Open this in ${browser} first`}
-          description={copied === "failed" ? `${description} Copying is blocked here: use the ••• menu or the address bar.` : description}
+          title={ios ? tr("Open this in Safari first") : tr("Open this in your browser first")}
+          description={copied === "failed" ? `${description} ${tr("Copying is blocked here: use the ••• menu or the address bar.")}` : description}
         />
         <HStack gap={2}>
-          {hasOpen && <Button variant="secondary" width="100%" label="Open in browser" onClick={open} />}
-          <Button variant={hasOpen ? "ghost" : "secondary"} width="100%" label={copied === "yes" ? "Link copied" : "Copy link"} onClick={copy} />
+          {hasOpen && <Button variant="secondary" width="100%" label={tr("Open in browser")} onClick={open} />}
+          <Button variant={hasOpen ? "ghost" : "secondary"} width="100%" label={copied === "yes" ? tr("Link copied") : tr("Copy link")} onClick={copy} />
         </HStack>
       </VStack>
     </div>
