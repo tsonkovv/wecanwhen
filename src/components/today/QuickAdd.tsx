@@ -98,7 +98,7 @@ export function QuickAdd({ kind }: { kind: QuickKind }) {
             />
           </span>
           <span className="no-shrink">
-            <Button variant={line.trim() ? "primary" : "secondary"} label={kind === "plan" ? "Next" : "Add"} icon={<Icon icon={glyph(kind === "plan" ? "arrowRight" : "plus")} />} onClick={submit} />
+            <Button variant={line.trim() ? "primary" : "secondary"} label={kind === "plan" ? "Plan it" : "Add"} icon={<Icon icon={glyph(kind === "plan" ? "arrowRight" : "plus")} />} onClick={submit} />
           </span>
         </HStack>
   );
