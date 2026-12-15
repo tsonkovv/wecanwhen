@@ -17,7 +17,7 @@ describe("defaults by kind of space", () => {
     for (const l of Object.values(DEFAULT_LAYOUTS)) expect([...l.order].sort()).toEqual([...WIDGETS].sort());
   });
   it("puts what each kind of space checks first", () => {
-    expect(visibleWidgets(DEFAULT_LAYOUTS.couple).slice(0, 2)).toEqual(["next", "tonight"]);
+    expect(visibleWidgets(DEFAULT_LAYOUTS.couple).slice(0, 3)).toEqual(["next", "hours", "tonight"]);
     expect(visibleWidgets(DEFAULT_LAYOUTS.household)).toContain("chores");
     expect(visibleWidgets(DEFAULT_LAYOUTS.friends)).toContain("together");
   });
@@ -53,9 +53,18 @@ describe("parseLayout", () => {
   });
   it("drops unknown and repeated ids and appends new widgets hidden", () => {
     const l = parseLayout({ order: ["tasks", "nope", "tasks", "next"], hidden: ["next", "zzz"] })!;
-    expect(l.order.slice(0, 2)).toEqual(["tasks", "next"]);
+    expect(l.order.slice(0, 3)).toEqual(["tasks", "next", "hours"]);
     expect(l.order).toHaveLength(WIDGETS.length);
-    expect(visibleWidgets(l)).toEqual(["tasks"]);
+    expect(visibleWidgets(l)).toEqual(["tasks", "hours"]);
+  });
+  it("Today by hour joins an arranged Today shown, right under the next shared time", () => {
+    const l = parseLayout({ order: ["polls", "next", "tasks"], hidden: [] })!;
+    expect(visibleWidgets(l)).toEqual(["polls", "next", "hours", "tasks"]);
+    const kept = parseLayout({ order: [...WIDGETS], hidden: ["hours"] })!;
+    expect(visibleWidgets(kept)).not.toContain("hours");
+  });
+  it("every default shows Today by hour second", () => {
+    for (const l of Object.values(DEFAULT_LAYOUTS)) expect(visibleWidgets(l)[1]).toBe("hours");
   });
 });
 

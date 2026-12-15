@@ -2,7 +2,7 @@ import { findCandidateWindows } from "./domain/availability";
 import { addDays, atLocal } from "./dates";
 import { participantsFor } from "./plan";
 import { isProSpace } from "./proSpaces";
-import type { Space, State } from "./store";
+import { inScope, ME, type Space, type State } from "./store";
 
 /**
  * Day timeline (WCW-062): one day of a space laid out on a time-of-day track, one row
@@ -24,7 +24,12 @@ export function trackBounds(day: string, from = "06:00") {
 
 /** One person's day as free / busy / unknown stretches; busy wins where entries overlap. */
 export function rowFor(s: State, space: Space, memberId: string, start: number, end: number): Seg[] {
-  const mine = s.availability.filter((a) => a.spaceId === space.id && a.memberId === memberId && a.end > start && a.start < end);
+  return segsOf(s.availability.filter((a) => a.spaceId === space.id && a.memberId === memberId), start, end);
+}
+
+/** Free / busy / unknown stretches from a list of entries, cut to [start, end). */
+export function segsOf(entries: { start: number; end: number; status: string }[], start: number, end: number): Seg[] {
+  const mine = entries.filter((a) => a.end > start && a.start < end);
   const cuts = new Set([start, end]);
   for (const a of mine) {
     if (a.start > start) cuts.add(a.start);
@@ -73,4 +78,34 @@ const PREVIEW = process.env.NEXT_PUBLIC_PRO_PREVIEW === "1";
 
 export function timelineUnlocked(spaceId: string, isPro: (id: string) => boolean = isProSpace, preview = PREVIEW): boolean {
   return !TIMELINE_NEEDS_PRO || preview || isPro(spaceId);
+}
+
+/** A timed plan on the Today by hour strip; `lane` stacks plans that overlap. */
+export interface HourPlan { id: string; title: string; start: number; end: number; lane: number }
+
+/**
+ * Today by hour (WCW-066): today's timed plans on one lane, then one row per person of
+ * the shared space Today is about (the space on show, else the one with the next plan
+ * today, else the oldest shared space). You come first. With no shared space it is
+ * just your plans and your own marked times, across every space.
+ */
+export function todayHours(s: State, day: string, now = Date.now()) {
+  const { start, end } = trackBounds(day);
+  const events = inScope(s, s.events).filter((e) => !e.allDay && e.end > start && e.start < end).sort((a, b) => a.start - b.start || b.end - a.end);
+  const laneEnds: number[] = [];
+  const plans: HourPlan[] = events.map((e) => {
+    let lane = laneEnds.findIndex((t) => t <= e.start);
+    if (lane < 0) lane = laneEnds.length;
+    laneEnds[lane] = e.end;
+    return { id: e.id, title: e.title, start: e.start, end: e.end, lane };
+  });
+  const allDay = inScope(s, s.events).filter((e) => e.allDay && e.end > start && e.start < end).map((e) => e.title);
+  const shared = s.spaces.filter((x) => x.kind !== "personal").sort((a, b) => a.createdAt - b.createdAt);
+  const active = shared.find((x) => x.id === s.activeSpaceId);
+  const soonest = events.find((e) => e.end > now && shared.some((x) => x.id === e.spaceId));
+  const space = active ?? shared.find((x) => x.id === soonest?.spaceId) ?? shared[0] ?? null;
+  const rows: Row[] = space
+    ? [...space.members].sort((a, b) => Number(b.id === ME) - Number(a.id === ME)).map((m) => ({ memberId: m.id, segs: rowFor(s, space, m.id, start, end) }))
+    : [{ memberId: ME, segs: segsOf(s.availability.filter((a) => a.memberId === ME), start, end) }];
+  return { start, end, plans, lanes: Math.max(1, laneEnds.length), allDay, space, rows };
 }
