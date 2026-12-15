@@ -3,7 +3,7 @@
  * ../avatars.ts; the database stores only one of these keys (or nothing).
  * Order is the picker's order. Never rename a key: it is stored data.
  */
-export const AVATAR_IDS = ["fox", "bear", "owl", "raccoon", "hedgehog", "otter", "sheep", "badger", "frog", "cat"] as const;
+export const AVATAR_IDS = ["fox", "bear", "owl", "hare", "cat", "frog", "hedgehog", "sheep", "otter", "badger"] as const;
 export type AvatarId = (typeof AVATAR_IDS)[number];
 
 /** Keep only a key this app knows; anything else (newer app, tampered, junk) means no avatar. */
