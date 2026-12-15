@@ -81,6 +81,8 @@ create policy "members add" on public.list_activity for insert to authenticated 
 create policy "archived spaces: no new content" on public.list_activity as restrictive for insert to authenticated
   with check (private.space_writable(space_id));
 -- No update or delete policy: a history line is never rewritten by a client.
+create trigger list_activity_pin_space before update of space_id on public.list_activity
+  for each row execute function private.pin_space_id();
 
 create or replace function private.stamp_activity() returns trigger
 language plpgsql set search_path = '' as $$
