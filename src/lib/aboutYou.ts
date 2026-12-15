@@ -5,10 +5,12 @@
  * Kept in device prefs only (`wcw-prefs`): never uploaded, synced or shared
  * with people in your spaces. Working time sets sensible defaults (shift tools,
  * the Today layout); the age range is only a range, never a birth date, and
- * "Prefer not to say" is always allowed.
+ * "Prefer not to say" is always allowed. There is no "Under 18" range: the
+ * service isn't aimed at children, so setup doesn't ask for or record that
+ * (Plamen, 2026-12-15; no age gate either). A stored "u18" from an older
+ * build reads as not set and is removed from the device.
  */
 export const AGE_RANGES = [
-  { id: "u18", label: "Under 18" },
   { id: "18-24", label: "18–24" },
   { id: "25-34", label: "25–34" },
   { id: "35-44", label: "35–44" },
