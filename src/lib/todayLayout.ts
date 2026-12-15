@@ -15,16 +15,16 @@ export const WIDGETS = [
 export type Widget = (typeof WIDGETS)[number];
 
 export const WIDGET_META: Record<Widget, { label: string; hint: string }> = {
-  next: { label: "Next shared time", hint: "The next time you’re all free, confirmed" },
+  next: { label: "Next shared time", hint: "Your next confirmed time together" },
   tonight: { label: "Who’s free tonight", hint: "Who has marked this evening free" },
   upcoming: { label: "Coming up this week", hint: "Plans for the next seven days" },
   polls: { label: "Polls to decide", hint: "Votes waiting for you or a final pick" },
   tasks: { label: "To do", hint: "One-off tasks, soonest first" },
   chores: { label: "Chores", hint: "Repeating jobs and whose turn it is" },
   shopping: { label: "Shopping", hint: "What’s left to buy" },
-  balances: { label: "Balances", hint: "Who owes whom across your spaces" },
-  together: { label: "Free Together link", hint: "Ask anyone when they’re free, no app needed" },
-  shifts: { label: "Your week", hint: "Your own free and busy days at a glance" },
+  balances: { label: "Balances", hint: "Who owes whom" },
+  together: { label: "Free Together link", hint: "Ask anyone, no app needed" },
+  shifts: { label: "Your week", hint: "Your free and busy days" },
 };
 
 export interface TodayLayout { order: Widget[]; hidden: Widget[] }

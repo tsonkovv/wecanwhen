@@ -96,6 +96,7 @@ function NextTime({ s }: WidgetCtx) {
 }
 
 const EVENING_LABEL: Record<Evening, string> = { free: "Free", busy: "Busy", unknown: "Not marked" };
+const EVENING_BADGE: Record<Evening, "success" | "neutral"> = { free: "success", busy: "neutral", unknown: "neutral" };
 
 function Tonight({ s, now }: WidgetCtx) {
   const add = useAdd();
@@ -108,25 +109,24 @@ function Tonight({ s, now }: WidgetCtx) {
     : free === t.people.length ? `Everyone is free ${when}.` : `${free} of ${t.people.length} free ${when}.`;
   return (
     <Section id="tonight" title={t.tomorrow ? "Tomorrow evening" : "Tonight"}>
-      <Card padding={4} className="today-tonight">
-        <VStack gap={3}>
-          <Text weight="semibold">{summary}</Text>
-          <ul className="tonight-people" aria-label={`Who’s free ${when}`}>
-            {t.people.slice(0, 8).map((p) => (
-              <li key={p.key} className={`tonight-${p.status}`}>
-                <Avatar name={p.name} size="sm" tooltip={false} />
-                <span className="tonight-name">{p.name}</span>
-                <span className="tonight-chip">{EVENING_LABEL[p.status]}</span>
-              </li>
-            ))}
-          </ul>
-          <HStack gap={2} wrap="wrap">
-            {free > 0 && t.spaceId
-              ? <Button variant="primary" label={t.tomorrow ? "Plan tomorrow" : "Plan tonight"} icon={<Icon icon={glyph("plus")} />} onClick={() => add("event", { date: t.day, spaceId: t.spaceId! })} />
-              : <Button variant="secondary" label="Mark free times" href="/app/find-time" />}
-          </HStack>
-        </VStack>
+      <Text color="secondary">{summary}</Text>
+      <Card padding={0}>
+        <List hasDividers aria-label={`Who’s free ${when}`}>
+          {t.people.slice(0, 6).map((p) => (
+            <ListItem
+              key={p.key}
+              startContent={<Avatar name={p.name} size="md" tooltip={false} />}
+              label={<Text weight="semibold">{p.name}</Text>}
+              endContent={<Badge variant={EVENING_BADGE[p.status]} label={EVENING_LABEL[p.status]} />}
+            />
+          ))}
+        </List>
       </Card>
+      <HStack gap={2} wrap="wrap">
+        {free > 0 && t.spaceId
+          ? <Button variant="primary" label={t.tomorrow ? "Plan tomorrow" : "Plan tonight"} icon={<Icon icon={glyph("plus")} />} onClick={() => add("event", { date: t.day, spaceId: t.spaceId! })} />
+          : <Button variant="secondary" label="Mark free times" href="/app/find-time" />}
+      </HStack>
     </Section>
   );
 }

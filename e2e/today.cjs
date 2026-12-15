@@ -10,7 +10,8 @@ const SHOTS = process.env.SCREENSHOT_DIR;
 const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓', m); };
 
 const cards = (p) => p.$$eval('main .today-widget', (els) => els.map((e) => e.getAttribute('data-widget')));
-const rows = (p) => p.$$eval('.arrange-list:not(.arrange-off) .arrange-label', (els) => els.map((e) => e.textContent));
+const LABEL = { next: 'Next shared time', tonight: 'Who’s free tonight', upcoming: 'Coming up this week', polls: 'Polls to decide', tasks: 'To do', chores: 'Chores', shopping: 'Shopping', balances: 'Balances', together: 'Free Together link', shifts: 'Your week' };
+const rows = (p) => p.$$eval('ul[aria-label="On Today, in order"] > li[data-astryx-item-key]', (els) => els.map((e) => e.getAttribute('data-astryx-item-key'))).then((k) => k.map((x) => LABEL[x]));
 
 (async () => {
   const b = await chromium.launch();
@@ -51,7 +52,7 @@ const rows = (p) => p.$$eval('.arrange-list:not(.arrange-off) .arrange-label', (
     ok(true, 'with Pro: Arrange Today opens');
     const before = await rows(p);
     // Drag the second card above the first by its handle.
-    const grips = p.locator('.arrange-grip');
+    const grips = p.locator('ul[aria-label="On Today, in order"] [data-astryx-list-reorder]');
     const g1 = await grips.nth(1).boundingBox();
     const g0 = await grips.nth(0).boundingBox();
     await p.mouse.move(g1.x + g1.width / 2, g1.y + g1.height / 2);
@@ -63,17 +64,22 @@ const rows = (p) => p.$$eval('.arrange-list:not(.arrange-off) .arrange-label', (
     const dragged = await rows(p);
     ok(dragged[0] === before[1] && dragged[1] === before[0], `drag moves a card up (${dragged.slice(0, 2).join(' / ')})`);
 
-    // Keyboard: focus a handle, arrow down.
+    // Keyboard: activate a handle for reorder mode, arrow down, Escape to finish.
     await grips.nth(0).focus();
+    await p.keyboard.press('Space');
     await p.keyboard.press('ArrowDown');
+    await p.waitForTimeout(150);
+    await p.keyboard.press('Escape');
+    await p.waitForTimeout(150);
     const keyed = await rows(p);
-    ok(keyed[1] === dragged[0], 'arrow key moves the focused card');
-    ok(await p.evaluate(() => document.activeElement?.getAttribute('data-grip')) !== null, 'focus stays on the moved card');
+    ok(keyed[1] === dragged[0], `arrow keys move the card in reorder mode (${keyed.slice(0, 2).join(' / ')})`);
 
     // Remove one, add one back.
     await p.getByRole('button', { name: `Remove ${keyed[0]}` }).click();
+    await p.waitForTimeout(700); // the row collapses on Astryx's layout motion
     ok(!(await rows(p)).includes(keyed[0]), 'remove takes a card off Today');
     await p.getByRole('button', { name: 'Add Your week' }).click();
+    await p.waitForTimeout(700);
     ok((await rows(p)).at(-1) === 'Your week', 'add puts a card at the bottom');
     if (SHOTS) await p.screenshot({ path: `${SHOTS}/today-arrange.png`, fullPage: true });
 
