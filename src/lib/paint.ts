@@ -82,13 +82,57 @@ export function stampEntry(stamp: Stamp, t: Target, day: string): NewEntry | nul
   return iv.end > iv.start ? { spaceId: t.spaceId, memberId: t.memberId, status: stamp.status, ...iv } : null;
 }
 
-/** What a day shows: the stamp it matches, "other" for times entered another way, or null when empty. */
+/** The stamp an entry is exactly what of (same free/busy, same wall-clock times), if any. */
+export function stampFor(a: Pick<AvailabilityEntry, "status" | "start" | "end">, stamps: Stamp[]): Stamp | null {
+  return stamps.find((s) => s.status === a.status && hhmmFromMs(a.start) === s.from && hhmmFromMs(a.end) === s.to) ?? null;
+}
+
+/**
+ * Everything painted on a day (WCW-056 stacking): the stamps whose entries start that
+ * day, earliest first, and whether anything else (entered another way) starts there too.
+ */
+export function stampsOn(entries: AvailabilityEntry[], stamps: Stamp[], t: Target, day: string): { stamps: Stamp[]; other: boolean } {
+  const mine = startingOn(entries, t, day).sort((a, b) => a.start - b.start);
+  const out: Stamp[] = [];
+  let other = false;
+  for (const a of mine) {
+    const st = stampFor(a, stamps);
+    if (st && !out.includes(st)) out.push(st);
+    else if (!st) other = true;
+  }
+  return { stamps: out, other };
+}
+
+/**
+ * What a day shows in one word: its stamp when exactly one is painted and nothing else,
+ * "other" when it holds anything else (several things, or times entered another way),
+ * null when empty. The Calendar week strip uses this for its one tag.
+ */
 export function stampOn(entries: AvailabilityEntry[], stamps: Stamp[], t: Target, day: string): Stamp | "other" | null {
-  const mine = startingOn(entries, t, day);
-  if (mine.length === 0) return null;
-  if (mine.length > 1) return "other";
-  const a = mine[0];
-  return stamps.find((s) => s.status === a.status && hhmmFromMs(a.start) === s.from && hhmmFromMs(a.end) === s.to) ?? "other";
+  if (startingOn(entries, t, day).length === 0) return null;
+  const on = stampsOn(entries, stamps, t, day);
+  return on.stamps.length === 1 && !on.other ? on.stamps[0] : on.stamps[0] ?? "other";
+}
+
+export interface Band { top: number; height: number; hue: StampHue | null; status: "busy" | "free" }
+
+/**
+ * Where a day's things sit in its calendar cell (WCW-056): the cell is the day from
+ * 06:00 to 06:00 next morning (like the Timeline), top to bottom, so a 20:00–22:00 gym
+ * fills a slice low down and a night shift the bottom third. Fractions 0..1, free first
+ * so busy draws over it; anything not painted with a stamp has no hue.
+ */
+export function bandsOn(entries: AvailabilityEntry[], stamps: Stamp[], t: Target, day: string): Band[] {
+  const start = intervalFrom(day, "06:00", "06:00").start;
+  const end = intervalFrom(day, "06:00", "06:00").end;
+  const span = end - start;
+  return entries
+    .filter((a) => a.spaceId === t.spaceId && a.memberId === t.memberId && a.end > start && a.start < end && (a.status === "busy" || a.status === "free"))
+    .sort((a, b) => (a.status === b.status ? a.start - b.start : a.status === "free" ? -1 : 1))
+    .map((a) => {
+      const from = Math.max(a.start, start), to = Math.min(a.end, end);
+      return { top: (from - start) / span, height: (to - from) / span, hue: stampFor(a, stamps)?.hue ?? null, status: a.status as "busy" | "free" };
+    });
 }
 
 export interface PaintStep {
@@ -98,25 +142,36 @@ export interface PaintStep {
 }
 
 /**
- * Paint `stamp` on `day` for every target (null = erase). Returns null when nothing would
- * change, so dragging back over a painted day does nothing and costs nothing.
+ * Paint `stamp` on `day` for every target (null = erase the whole day). Things stack:
+ * painting adds the stamp beside what the day already holds, and only takes away what
+ * it clashes with in time. A busy stamp inside a free stretch stacks too (a day off
+ * with the gym at 20:00); anything else it overlaps is replaced (Early over Late's
+ * hours, Off over a shift). Returns null when nothing would change, so dragging back
+ * over a painted day does nothing and costs nothing.
  */
 export function paintDay(entries: AvailabilityEntry[], targets: Target[], day: string, stamp: Stamp | null): PaintStep | null {
   const remove: AvailabilityEntry[] = [];
   const add: NewEntry[] = [];
   for (const t of targets) {
     const have = startingOn(entries, t, day);
-    if (stamp) {
-      const want = stampEntry(stamp, t, day);
-      const same = have.length === (want ? 1 : 0) && (!want || (have[0].status === want.status && have[0].start === want.start && have[0].end === want.end));
-      if (same) continue;
-      remove.push(...have);
-      if (want) add.push(want);
-    } else {
-      remove.push(...have);
-    }
+    if (!stamp) { remove.push(...have); continue; }
+    const want = stampEntry(stamp, t, day);
+    if (!want) continue;
+    if (have.some((a) => a.status === want.status && a.start === want.start && a.end === want.end)) continue;
+    remove.push(...have.filter((a) => a.start < want.end && a.end > want.start && !(a.status === "free" && want.status === "busy")));
+    add.push(want);
   }
   return remove.length || add.length ? { remove, add } : null;
+}
+
+/** Takes just one stamp off a day (tap it again), leaving the rest of what's painted there. */
+export function liftStamp(entries: AvailabilityEntry[], targets: Target[], day: string, stamp: Stamp): PaintStep | null {
+  const remove: AvailabilityEntry[] = [];
+  for (const t of targets) {
+    const want = stampEntry(stamp, t, day);
+    if (want) remove.push(...startingOn(entries, t, day).filter((a) => a.status === want.status && a.start === want.start && a.end === want.end));
+  }
+  return remove.length ? { remove, add: [] } : null;
 }
 
 /** Days of the month grid: leading blanks (null) so the first day sits under its weekday. */
@@ -146,12 +201,18 @@ export function repeatPattern(entries: AvailabilityEntry[], stamps: Stamp[], tar
   if (targets.length === 0 || cycle < 1 || days <= cycle) return null;
   const remove: AvailabilityEntry[] = [];
   const add: NewEntry[] = [];
-  const pattern = Array.from({ length: cycle }, (_, i) => stampOn(entries, stamps, targets[0], addDays(start, i)));
+  const pattern = Array.from({ length: cycle }, (_, i) => stampsOn(entries, stamps, targets[0], addDays(start, i)).stamps);
   for (let i = cycle; i < days; i++) {
     const src = pattern[i % cycle];
-    if (!src || src === "other") continue;
-    const step = paintDay(entries, targets, addDays(start, i), src);
-    if (step) { remove.push(...step.remove); add.push(...step.add); }
+    if (src.length === 0) continue;
+    // The copy matches the cycle's day exactly: what was there goes, the day's stamps go on.
+    const day = addDays(start, i);
+    const have = targets.flatMap((t) => startingOn(entries, t, day));
+    const want = targets.flatMap((t) => src.map((st) => stampEntry(st, t, day)).filter((x): x is NewEntry => !!x));
+    const same = have.length === want.length && want.every((w) => have.some((a) => a.spaceId === w.spaceId && a.status === w.status && a.start === w.start && a.end === w.end));
+    if (same) continue;
+    remove.push(...have);
+    add.push(...want);
   }
   return remove.length || add.length ? { remove, add } : null;
 }
