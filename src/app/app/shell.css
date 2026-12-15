@@ -158,7 +158,13 @@
 @keyframes week-in-prev { from { opacity: 0; transform: translateX(-24px); } }
 
 @layer app {
-  .shell .onboard { margin: 0 auto; padding-top: 3vh; }
+  .shell .onboard { margin: 0 auto; padding-top: 3vh; width: 100%; max-width: 480px; }
+  .shell .onboard[data-wide] { max-width: 1080px; }
+  /* First run has no nav: give the form and its live preview the whole window. */
+  @media (min-width: 900px) {
+    .shell:has(.onboard[data-wide]) { display: block; }
+    .shell .main:has(.onboard[data-wide]) { max-width: none; }
+  }
   @media (prefers-reduced-motion: no-preference) {
     /* Each onboarding step arrives like the next card in a deck. */
     .onboard-step { animation: rise var(--duration-medium-min) var(--ease-entrance) both; }

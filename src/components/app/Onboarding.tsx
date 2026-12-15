@@ -3,103 +3,126 @@ import { useState } from "react";
 import { Button } from "@astryxdesign/core/Button";
 import { Heading } from "@astryxdesign/core/Heading";
 import { HStack } from "@astryxdesign/core/HStack";
-import { Icon } from "@astryxdesign/core/Icon";
-import { ProgressBar } from "@astryxdesign/core/ProgressBar";
-import { SelectableCard } from "@astryxdesign/core/SelectableCard";
-import { SelectableCardGroup } from "@astryxdesign/core/SelectableCardGroup";
+import { Card } from "@astryxdesign/core/Card";
+import { Grid } from "@astryxdesign/core/Grid";
+import { Step, Stepper } from "@astryxdesign/core/Stepper";
+import { useMediaQuery } from "@astryxdesign/core/hooks";
 import { Text } from "@astryxdesign/core/Text";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import { VStack } from "@astryxdesign/core/VStack";
-import type { IconName } from "@/components/Icon";
-import { glyph } from "@/components/ui/glyph";
-import { Tile } from "@/components/ui/kit";
 import { actions } from "@/lib/store";
+import { setPrefs } from "@/lib/prefs";
+import { AREA_MAX, cleanArea, type AgeRange, type Work } from "@/lib/aboutYou";
 import { cloudEnabled } from "@/lib/cloud/client";
 import { AccountSection } from "./AccountSection";
-import { PLAN_LIMITS, type SpaceKind } from "@/lib/domain/entitlements";
-
-const kinds: { kind: SpaceKind; label: string; hint: string; icon: IconName; hue: "orange" | "green" | "purple" | "blue" }[] = [
-  { kind: "couple", label: "Couple", hint: "Two schedules, one life", icon: "heart", hue: "orange" },
-  { kind: "household", label: "Home", hint: "Groceries, chores, shifts", icon: "home", hue: "green" },
-  { kind: "friends", label: "Friends", hint: "Polls, plans, split costs", icon: "users", hue: "purple" },
-  { kind: "family", label: "Family", hint: "Everyone in the loop", icon: "layers", hue: "blue" },
-];
+import { BRAND } from "@/lib/brand";
+import type { SpaceKind } from "@/lib/domain/entitlements";
+import { AgePicker, SetupPreview, WhoForStep, WorkStep } from "./SetupSteps";
 
 /**
- * Two short steps with a progress bar that fills as you go (goal-gradient):
- * your name, then who the space is for and who's in it, on one screen (WCW-042:
- * every extra tap before value costs sign-ups). A demo is one tap away for
+ * Three short steps on a named Stepper (goal-gradient: you see how close you are),
+ * in one raised card like the app's own cards; on wide screens a live preview of
+ * Today fills in beside it as you answer, the way the landing shows the app.
+ * 1 your name and age range, 2 when you work (one tap moves on), 3 who it's
+ * for: just you, or a couple, home, friends or family with the people in it
+ * (WCW-061, founder ask 2026-12-15). Age and working time stay on this device
+ * (prefs) and set defaults; nothing else is asked. A demo is one tap away for
  * people who just want to look around.
  */
 export function Onboarding() {
   const [step, setStep] = useState(0);
   const [signIn, setSignIn] = useState(false);
   const [name, setName] = useState("");
-  const [kind, setKind] = useState<SpaceKind>("couple");
-  const [people, setPeople] = useState<string[]>([""]);
-  const spaceLabel = kinds.find((k) => k.kind === kind)!.label;
-  // The space is named after its type; renaming lives in the space's settings,
-  // so first run asks one question less (WCW-042).
-  const create = () => actions.completeOnboarding(name.trim(), { name: spaceLabel, kind, people: kind === "couple" ? people.slice(0, 1) : people });
+  const [age, setAge] = useState<AgeRange | null>(null);
+  const [work, setWork] = useState<Work | null>(null);
+  const [area, setArea] = useState("");
+  const [kind, setKind] = useState<SpaceKind | "solo" | null>(null);
+  const [nameErr, setNameErr] = useState("");
+  // Two columns (form + live preview) only where there is room; phones get the form alone.
+  const wide = useMediaQuery("(min-width: 960px)");
+  const next = () => {
+    if (!name.trim()) return setNameErr("Add your first name.");
+    if (!age) return setNameErr("");
+    setStep(1);
+  };
 
-  return (
-    <VStack gap={6} maxWidth={460} className="onboard">
-      <HStack justify="between" vAlign="center">
-        <img src="/brand/mark.svg" alt="WeCanWhen" width={56} height={46} />
-        <Text type="supporting" color="secondary" hasTabularNumbers>Step {step + 1} of 2</Text>
+  const form = (
+    <VStack gap={5} width="100%">
+      <HStack gap={2} vAlign="center">
+        <img src="/brand/mark.svg" alt="" width={36} height={30} />
+        <Text weight="semibold" size="lg">{BRAND.wordmark}</Text>
       </HStack>
-      <ProgressBar label="Setup progress" isLabelHidden value={((step + 1) / 2) * 100} />
-
-      {step === 0 && (
-        <form key="s0" className="onboard-step" noValidate onSubmit={(e) => { e.preventDefault(); if (name.trim()) setStep(1); }}>
-          <VStack gap={4}>
-            <Heading level={1} type="display-2" textWrap="balance">Welcome to WeCanWhen</Heading>
-            <Text size="lg" color="secondary" textWrap="pretty">Find time. Make plans. Do life together. Let’s set you up in under a minute.</Text>
-            <TextInput label="What should we call you?" value={name} onChange={setName} placeholder="Your first name" autoComplete="given-name" hasAutoFocus enterKeyHint="next" />
-            <Button type="submit" variant="primary" size="lg" width="100%" label="Continue" isDisabled={!name.trim()} />
-            <Button variant="ghost" width="100%" label="Just exploring? Try it with demo data" onClick={() => actions.loadDemo(name.trim())} />
-            {cloudEnabled && !signIn && <Button variant="ghost" width="100%" label="Already have an account? Sign in" onClick={() => setSignIn(true)} />}
-          </VStack>
-        </form>
-      )}
-      {step === 0 && signIn && <AccountSection />}
-
-      {step === 1 && (
-        <form key="s1" className="onboard-step" noValidate onSubmit={(e) => { e.preventDefault(); create(); }}>
-          <VStack gap={4}>
-            <Heading level={1} type="display-3" textWrap="balance">Who do you make time for, {name.trim()}?</Heading>
-            <Text color="secondary" textWrap="pretty">Create your first shared space. You’ll also get a private personal space.</Text>
-            <SelectableCardGroup label="Space type" isLabelHidden value={kind} onChange={(v: string) => setKind(kinds.find((x) => x.kind === v)!.kind)}>
-              {kinds.map((k) => (
-                <SelectableCard key={k.kind} value={k.kind} label={k.label} padding={3} width="calc(50% - 6px)">
-                  <VStack gap={1.5}>
-                    <Tile hue={k.hue}><Icon icon={glyph(k.icon)} /></Tile>
-                    <Text weight="semibold">{k.label}</Text>
-                    <Text type="supporting" color="secondary">{k.hint}</Text>
-                  </VStack>
-                </SelectableCard>
-              ))}
-            </SelectableCardGroup>
-            {people.map((p, i) => (
+      <Stepper activeStep={step} label="Setup progress" density="compact" onStepClick={(i) => { if (i < step) setStep(i); }}>
+        <Step step={0} label="You" />
+        <Step step={1} label="Work" />
+        <Step step={2} label="People" />
+      </Stepper>
+      <Card padding={6} elevation="med">
+        {step === 0 && (
+          <form key="s0" className="onboard-step" noValidate onSubmit={(e) => { e.preventDefault(); next(); }}>
+            <VStack gap={5}>
+              <VStack gap={2}>
+                <Heading level={1} type="display-2" textWrap="balance">Welcome to WeCanWhen</Heading>
+                <Text size="lg" color="secondary" textWrap="pretty">Find time. Make plans. Do life together. A few quick questions and you’re in.</Text>
+              </VStack>
               <TextInput
-                key={i}
-                label={i === 0 ? (kind === "couple" ? "Your partner" : "Who else is in it?") : `Person ${i + 1}`}
-                isOptional
-                value={p}
-                placeholder={i === 0 && kind === "couple" ? "Partner’s name" : "Name"}
-                onChange={(v) => setPeople((ps) => ps.map((x, j) => (j === i ? v : x)))}
-                hasAutoFocus={i === people.length - 1 && i > 0}
-                enterKeyHint="go"
+                label="What should we call you?"
+                value={name}
+                onChange={(v) => { setName(v); if (nameErr) setNameErr(""); }}
+                placeholder="Your first name"
+                autoComplete="given-name"
+                hasAutoFocus
+                enterKeyHint="next"
+                size="lg"
+                status={nameErr ? { type: "error", message: nameErr } : undefined}
               />
-            ))}
-            {kind !== "couple" && people.length < PLAN_LIMITS.free.membersPerSharedSpace - 1 && <Button variant="ghost" label="Add another person" icon={<Icon icon={glyph("plus")} />} onClick={() => setPeople((p) => [...p, ""])} />}
-            <Button type="submit" variant="primary" size="lg" width="100%" label={`Create ${spaceLabel}`} />
-            <Text type="supporting" color="secondary" textWrap="pretty">They can join from their own phones later. You can rename the space any time.</Text>
-            <Button variant="ghost" width="100%" label="Skip for now, just me" onClick={() => actions.completeOnboarding(name.trim(), null)} />
-          </VStack>
-        </form>
-      )}
+              <AgePicker value={age} onChange={setAge} />
+              <TextInput
+                label="Your town or area"
+                isOptional
+                description="For your time zone and places to meet. A town is enough, no street address."
+                value={area}
+                onChange={(v) => setArea(v.slice(0, AREA_MAX))}
+                placeholder="Town or neighbourhood"
+                autoComplete="address-level2"
+                enterKeyHint="next"
+                size="lg"
+              />
+              <Button type="submit" variant="primary" size="lg" width="100%" label="Continue" isDisabled={!name.trim() || !age} />
+              <VStack gap={1}>
+                <Button variant="ghost" width="100%" label="Just exploring? Try it with demo data" onClick={() => actions.loadDemo(name.trim())} />
+                {cloudEnabled && !signIn && <Button variant="ghost" width="100%" label="Already have an account? Sign in" onClick={() => setSignIn(true)} />}
+              </VStack>
+            </VStack>
+          </form>
+        )}
+
+        {step === 1 && <WorkStep name={name.trim()} value={work} onPick={(w) => { setWork(w); setStep(2); }} />}
+
+        {step === 2 && (
+          <WhoForStep
+            onKind={setKind}
+            onBack={() => setStep(1)}
+            onCreate={(choice) => {
+              setPrefs({ ageRange: age, work, area: cleanArea(area) });
+              actions.completeOnboarding(name.trim(), choice);
+            }}
+          />
+        )}
+      </Card>
+      {step === 0 && signIn && <AccountSection />}
       <Text type="supporting" color="secondary" justify="center">No account needed: without one, your data stays on this device. No tracking.</Text>
     </VStack>
+  );
+
+  return (
+    <div className="onboard" data-wide={wide || undefined}>
+      {wide ? (
+        <Grid columns={2} gap={10} align="center" maxWidth={1040}>
+          {form}
+          <SetupPreview name={name} work={work} kind={step === 2 ? (kind ?? "couple") : null} area={area} />
+        </Grid>
+      ) : form}
+    </div>
   );
 }

@@ -33,12 +33,21 @@ const tick = async (loc) => { await loc.evaluate((e) => e.scrollIntoView({ block
   await p.click('text=Start planning');
   await p.waitForURL('**/app');
   await p.getByLabel('What should we call you?').fill('Pat');
+  ok(await p.getByRole('button', { name: 'Continue' }).isDisabled(), 'setup step 1 needs an age range as well as a name');
+  await p.getByRole('button', { name: '25–34' }).click();
+  await p.getByLabel('Your town or area').fill('  Riverside ');
   await p.getByRole('button', { name: 'Continue' }).click();
+  await p.getByRole('radio', { name: 'Shifts' }).click({ force: true }); // one tap moves on
+  await p.getByRole('heading', { name: 'Who is it for?' }).waitFor();
+  ok(true, 'working time is one tap and moves on by itself');
   await p.getByRole('radio', { name: 'Couple' }).check({ force: true });
   await p.getByLabel('Your partner').fill('Robin');
   await p.screenshot({ path: `${out}/app-onboarding.png` });
   await p.getByRole('button', { name: /^Create/ }).click();
   ok(await vis('h1:has-text("Pat")'), 'onboarding completes into Today');
+  const about = await p.evaluate(() => JSON.parse(localStorage.getItem('wcw-prefs') || '{}'));
+  ok(about.work === 'shifts' && about.ageRange === '25-34' && about.area === 'Riverside', 'age range, working time and area kept in device prefs');
+  ok(!JSON.stringify(await p.evaluate(() => localStorage.getItem('wcw-data-v1'))).includes('25-34'), 'setup answers stay out of planner data (no sync, no backup)');
   ok(await vis('text=No confirmed shared time yet'), 'Today shows unknown-availability hero');
 
   // Find time: next week, Wednesday, both free all day
