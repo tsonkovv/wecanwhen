@@ -18,6 +18,7 @@ import { Text } from "@astryxdesign/core/Text";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import { ToggleButton } from "@astryxdesign/core/ToggleButton";
 import { VStack } from "@astryxdesign/core/VStack";
+import { useAccount } from "@/lib/cloud/auth";
 import type { IconName } from "@/components/Icon";
 import { glyph } from "@/components/ui/glyph";
 import { Tile } from "@/components/ui/kit";
@@ -102,6 +103,7 @@ export function WorkStep({ name, value, onPick }: { name: string; value: Work | 
  * time, WCW-042) and ask for the people in it, all on this one screen.
  */
 export function WhoForStep({ onCreate, onBack, onKind, currency }: { onCreate: (first: FirstSpace) => void; onBack?: () => void; onKind?: (k: SpaceKind | "solo") => void; currency: Currency }) {
+  const { session } = useAccount();
   const [kind, setKindState] = useState<SpaceKind | "solo">("couple");
   const setKind = (k: SpaceKind | "solo") => { setKindState(k); onKind?.(k); };
   const [people, setPeople] = useState<string[]>([""]);
@@ -173,7 +175,7 @@ export function WhoForStep({ onCreate, onBack, onKind, currency }: { onCreate: (
           <Button variant="ghost" width="100%" label="Add what you share each month (optional)" icon={<Icon icon={glyph("coins")} />} onClick={() => setBudget(startingDraft(kind))} />
         ))}
         <Button type="submit" variant="primary" size="lg" width="100%" label={solo ? "Start planning" : `Create ${label}`} isDisabled={!!read && !read.ok} />
-        {!solo && <Text type="supporting" color="secondary" textWrap="pretty">They can join from their own phones later. You can rename the space any time.</Text>}
+        {!solo && <Text type="supporting" color="secondary" textWrap="pretty">{session ? "They can join from their own phones later." : "To invite them from their own phones, sign in later on the You tab."} You can rename the space any time.</Text>}
         {onBack && <Button variant="ghost" width="100%" label="Back" onClick={onBack} />}
       </VStack>
     </form>
