@@ -74,12 +74,12 @@ describe.skipIf(!DB)("hardening under concurrency (Postgres)", () => {
 
   it("fills the last seat once when two invites race for it", async () => {
     const ben = await newUser("Ben");
-    // 1 owner + 6 named people = 7 of 8 Free seats
-    const space = await createSpace(ben, "Last seat", ["P1", "P2", "P3", "P4", "P5", "P6"]);
+    // 1 owner + 2 named people = 3 of 4 Free seats
+    const space = await createSpace(ben, "Last seat", ["P1", "P2"]);
     const results = await Promise.allSettled([invite(ben, space), invite(ben, space), invite(ben, space)]);
     expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
     const used = (await pool.query("select private.seats_used($1) as n", [space])).rows[0].n;
-    expect(used).toBe(8);
+    expect(used).toBe(4);
   });
 
   it("does not delete a space someone is joining while the owner deletes their account", async () => {

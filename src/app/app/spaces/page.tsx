@@ -17,7 +17,7 @@ import { VStack } from "@astryxdesign/core/VStack";
 import { SpaceBadge } from "@/components/app/SpaceBadge";
 import { glyph } from "@/components/ui/glyph";
 import { PageHeader } from "@/components/ui/kit";
-import { canCreateSharedSpace, memberCap, PLAN_LIMITS, type SpaceKind } from "@/lib/domain/entitlements";
+import { canCreateSharedSpace, PLAN_LIMITS, type SpaceKind } from "@/lib/domain/entitlements";
 import { ActionError, actions, ownedSharedCount, useAppState, ME } from "@/lib/store";
 
 const kindLabel: Record<SpaceKind, string> = { personal: "Personal", couple: "Couple", household: "Home", family: "Family", friends: "Friends", travel: "Trip", custom: "Custom" };
@@ -76,7 +76,7 @@ export default function SpacesPage() {
         </List>
       </Card>
       <Text type="supporting" color="secondary">
-        You own {owned} of {PLAN_LIMITS.free.ownedSharedSpaces} shared spaces included in Free, with up to {memberCap(false)} people each.
+        You own {owned} of {PLAN_LIMITS.free.ownedSharedSpaces} shared spaces included in Free: one of up to {PLAN_LIMITS.free.membersPerSharedSpace} people and one of up to {PLAN_LIMITS.free.smallSpaceMembers}.
         {!gate.allowed && " Delete one to create another."}
       </Text>
 

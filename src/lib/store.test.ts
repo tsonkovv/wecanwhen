@@ -147,19 +147,43 @@ describe("keep a Free Together result as a space (WCW-032)", () => {
   });
 });
 
-describe("people per space follow Pro (WCW-010)", () => {
-  it("a Free space stops at 8 and points to Pro; a Pro space takes up to 25", async () => {
+describe("people per space follow Pro (WCW-010, WCW-D71)", () => {
+  it("a Free space stops at 4 and points to Pro; a Pro space takes up to 8", async () => {
     const store = await import("./store");
     const { setProSpaces } = await import("./proSpaces");
-    const sp = store.actions.createSpace("Home", "household", ["A", "B", "C", "D", "E", "F", "G"]);
-    expect(() => store.actions.addMember(sp, "Nine")).toThrow(/Free spaces hold up to 8 people\. Pro makes room for 25/);
+    const sp = store.actions.createSpace("Home", "family", ["A", "B", "C"]);
+    expect(() => store.actions.addMember(sp, "Five")).toThrow(/Free spaces hold up to 4 people\. Pro makes room for 8/);
     setProSpaces([sp]);
-    for (let i = 9; i <= 25; i++) store.actions.addMember(sp, `P${i}`);
-    expect(store.getState().spaces.find((x) => x.id === sp)!.members).toHaveLength(25);
-    expect(() => store.actions.addMember(sp, "Extra")).toThrow(/full \(25 people\)/);
+    for (let i = 5; i <= 8; i++) store.actions.addMember(sp, `P${i}`);
+    expect(store.getState().spaces.find((x) => x.id === sp)!.members).toHaveLength(8);
+    expect(() => store.actions.addMember(sp, "Extra")).toThrow(/full \(8 people on Pro\)/);
     setProSpaces([]); // Pro ended: nobody is removed, only adding stops
-    expect(store.getState().spaces.find((x) => x.id === sp)!.members).toHaveLength(25);
-    expect(() => store.actions.addMember(sp, "Extra")).toThrow(/Free spaces hold up to 8/);
+    expect(store.getState().spaces.find((x) => x.id === sp)!.members).toHaveLength(8);
+    expect(() => store.actions.addMember(sp, "Extra")).toThrow(/Free spaces hold up to 4/);
+  });
+
+  it("Free is one space of up to 4 and one of up to 2; a Pro space doesn't count", async () => {
+    const store = await import("./store");
+    const { setProSpaces } = await import("./proSpaces");
+    store.actions.completeOnboarding("Me", null);
+    const family = store.actions.createSpace("Family", "family", ["A", "B", "C"]);
+    expect(() => store.actions.createSpace("Crew", "friends", ["X", "Y"])).toThrow(/one of up to 2/);
+    const pair = store.actions.createSpace("Us", "couple", ["X"]);
+    expect(store.spaceMemberCap(store.getState(), pair)).toBe(2);
+    expect(() => store.actions.addMember(pair, "Y")).toThrow(/this is the smaller one/);
+    expect(() => store.actions.createSpace("Third", "friends", [])).toThrow(/Free includes 2 shared spaces/);
+    setProSpaces([family]); // Pro space: up to 8 and frees a Free slot
+    expect(store.spaceMemberCap(store.getState(), family)).toBe(8);
+    store.actions.addMember(pair, "Y");
+    expect(store.ownedSharedCount(store.getState())).toBe(1);
+    setProSpaces([]);
+  });
+
+  it("onboarding and a kept Free Together week follow the Free size", async () => {
+    const store = await import("./store");
+    expect(() => store.actions.completeOnboarding("Me", { name: "Big", kind: "family", people: ["A", "B", "C", "D"] })).toThrow(/up to 4/);
+    const t = { v: 1 as const, week: "2027-05-10", people: ["Me", "A", "B", "C", "D"].map((name) => ({ name, free: Array.from({ length: 28 }, () => false) })) };
+    expect(() => store.actions.importTogether(t, 0)).toThrow(/holds up to 4 people and this week has 5/);
   });
 });
 

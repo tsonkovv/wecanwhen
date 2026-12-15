@@ -6,6 +6,7 @@
  */
 
 import { parseCloudConfig } from "./cloud/config";
+import { PLAN_LIMITS } from "./domain/entitlements";
 
 export type Plan = "monthly" | "annual";
 export type BillingCurrency = "EUR" | "CZK";
@@ -15,7 +16,7 @@ export const PRO_PRICE_LABELS: Record<BillingCurrency, Record<Plan, string>> = {
   EUR: { monthly: "€4.99", annual: "€39.99" },
   CZK: { monthly: "99 Kč", annual: "799 Kč" },
 };
-export const PRO_MEMBER_CAP = 25;
+export const PRO_MEMBER_CAP = PLAN_LIMITS.pro.membersPerSharedSpace;
 
 export interface BillingEnv {
   enabled: boolean;
