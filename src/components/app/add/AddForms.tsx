@@ -35,6 +35,7 @@ import { useCanAddDetails } from "@/lib/taskPro";
 import { downloadPlanIcs } from "@/lib/calendarFile";
 import { KIND_ICON } from "./kinds";
 import { BuyAgain } from "./BuyAgain";
+import { ChipStrip, SpaceChoice } from "./Chips";
 import { ActionError, actions, FORMER_MEMBER, spaceById, ME, type State } from "@/lib/store";
 import { haptic, weekStartDay } from "@/lib/prefs";
 
@@ -85,10 +86,6 @@ function Form({ onSubmit, children, submit }: { onSubmit: () => void; children: 
   );
 }
 
-function SpaceField({ s, value, onChange, sharedOnly = false }: { s: State; value: string; onChange: (id: string) => void; sharedOnly?: boolean }) {
-  const options = s.spaces.filter((x) => !sharedOnly || x.kind !== "personal").map((x) => ({ value: x.id, label: x.name }));
-  return <Selector label="Space" options={options} value={value} onChange={(v) => v && onChange(v)} presentation="adaptive" />;
-}
 
 const nameOf = (s: State, id: string) => (id === ME ? "Me" : s.spaces.flatMap((x) => x.members).find((m) => m.id === id)?.name ?? FORMER_MEMBER);
 
@@ -151,6 +148,11 @@ function EventForm({ s, opts, onDone }: FormProps) {
     setErr("");
   };
   const unread = (span: QuickSpan) => type(removeSpans(line, [span]).trim());
+  // Today, slots that are already over drop out; a household habit gets its own chip.
+  const slotChips = [
+    ...(usual.from !== "18:00" && !SLOT_CHIPS.some((c) => c.from === usual.from && c.to === usual.to) ? [{ label: `Usual ${usual.from}`, ...usual }] : []),
+    ...SLOT_CHIPS,
+  ].filter((c) => date !== today || c.to > now || (from === c.from && to === c.to));
   const dayChips = [today, addDays(today, 1), ...[6, 0].map((wd) => nextWeekday(today, wd))].filter((d, i, a) => a.indexOf(d) === i);
   const dayChipLabel = (d: string) => (d === today ? "Today" : d === addDays(today, 1) ? "Tomorrow" : fmtWeekdayShort(d));
 
@@ -192,22 +194,26 @@ function EventForm({ s, opts, onDone }: FormProps) {
           </HStack>
         )}
       </VStack>
-      <SpaceField s={s} value={spaceId} onChange={setSpaceId} />
+      <SpaceChoice s={s} value={spaceId} onChange={setSpaceId} />
       <VStack gap={2}>
         <DateInput label="Day" value={asDate(date)} onChange={(v) => v && setPick((p) => ({ ...p, date: v }))} format="date_weekday" weekStartsOn={weekStartDay()} />
-        <HStack gap={2} wrap="wrap" role="group" aria-label="Quick days">
+        <ChipStrip>
+          <HStack gap={2} role="group" aria-label="Quick days">
           {dayChips.map((d) => (
             <ToggleButton key={d} label={dayChipLabel(d)} isPressed={date === d} onPressedChange={() => { haptic("tap"); setPick((p) => ({ ...p, date: d })); }} />
           ))}
-        </HStack>
+          </HStack>
+        </ChipStrip>
       </VStack>
       <VStack gap={2}>
-        <HStack gap={2} wrap="wrap" role="group" aria-label="Quick times">
-          {SLOT_CHIPS.map((c) => (
+        <ChipStrip>
+          <HStack gap={2} role="group" aria-label="Quick times">
+          {slotChips.map((c) => (
             <ToggleButton key={c.label} label={c.label} isPressed={!allDay && from === c.from && to === c.to} onPressedChange={() => { haptic("tap"); setPick((p) => ({ ...p, from: c.from, to: c.to, allDay: false })); }} />
           ))}
           <ToggleButton label="All day" isPressed={allDay} onPressedChange={(on) => { haptic("tap"); setPick((p) => ({ ...p, allDay: on })); }} />
-        </HStack>
+          </HStack>
+        </ChipStrip>
         {!allDay && (
           <HStack gap={3}>
             <TimeInput label="From" value={asTime(from)} onChange={(v) => v && setPick((p) => ({ ...p, from: v, to: p.to ?? to, allDay: false }))} width="100%" hourFormat="24h" />
@@ -307,24 +313,28 @@ function TaskForm({ s, opts, onDone }: FormProps) {
           </HStack>
         )}
       </VStack>
-      {!editing && <SpaceField s={s} value={spaceId} onChange={(id) => { setSpaceId(id); setWho(""); setOnlyMe(false); }} />}
+      {!editing && <SpaceChoice s={s} value={spaceId} onChange={(id) => { setSpaceId(id); setWho(""); setOnlyMe(false); }} />}
       {pro && (
         <VStack gap={2}>
           <Text type="label" id="task-kind">Type</Text>
-          <HStack gap={2} wrap="wrap" role="group" aria-labelledby="task-kind">
+          <ChipStrip>
+            <HStack gap={2} role="group" aria-labelledby="task-kind">
             {TASK_KINDS.map((k) => (
               <ToggleButton key={k} label={KIND_LABEL[k]} icon={<Icon icon={glyph(KIND_ICON[k])} />} pressedIcon={<Icon icon={glyph("check")} />} isPressed={kind === k} onPressedChange={(on) => setKind(on ? k : undefined)} />
             ))}
-          </HStack>
+            </HStack>
+          </ChipStrip>
         </VStack>
       )}
       <VStack gap={2}>
         <DateInput label={pro ? "Day" : "Due"} isOptional value={due ? asDate(due) : undefined} onChange={(v) => setDue(v)} hasClear format="date_weekday" weekStartsOn={weekStartDay()} />
-        <HStack gap={2} wrap="wrap" role="group" aria-label="Quick days">
+        <ChipStrip>
+          <HStack gap={2} role="group" aria-label="Quick days">
           {dueChips.filter(([d], i, a) => a.findIndex(([x]) => x === d) === i).map(([d, label]) => (
             <ToggleButton key={label} label={label} isPressed={due === d} onPressedChange={(on) => { haptic("tap"); setDue(on ? d : undefined); }} />
           ))}
-        </HStack>
+          </HStack>
+        </ChipStrip>
       </VStack>
       {pro && due && (
         <>
@@ -342,14 +352,16 @@ function TaskForm({ s, opts, onDone }: FormProps) {
       {pro && canHide && (
         <Switch label="Only me" description={onlyMe ? `Nobody else in ${sp?.name} can see it.` : "Everyone in the space can see it."} value={onlyMe} onChange={setOnlyMe} labelSpacing="spread" labelPosition="start" />
       )}
-      {!(pro && onlyMe) && (members.length <= 6 ? (
+      {!(pro && onlyMe) && members.length > 1 && (members.length <= 6 ? (
         <VStack gap={2}>
           <Text type="label" id="task-who">Who</Text>
-          <HStack gap={2} wrap="wrap" role="group" aria-labelledby="task-who">
+          <ChipStrip>
+            <HStack gap={2} role="group" aria-labelledby="task-who">
             {[{ id: "", label: "Anyone" }, ...members.map((m) => ({ id: m.id, label: nameOf(s, m.id) }))].map((o) => (
               <ToggleButton key={o.id || "anyone"} label={o.label} isPressed={who === o.id} onPressedChange={() => { haptic("tap"); setWho(o.id); }} />
             ))}
-          </HStack>
+            </HStack>
+          </ChipStrip>
           {shared && <Text type="supporting" color="secondary">No alerts go out. It shows as new on their list until they look.</Text>}
         </VStack>
       ) : (
@@ -365,11 +377,13 @@ function TaskForm({ s, opts, onDone }: FormProps) {
       {!editing && (
         <VStack gap={2}>
           <Text type="label" id="task-repeat">Repeats</Text>
-          <HStack gap={2} wrap="wrap" role="group" aria-labelledby="task-repeat">
+          <ChipStrip>
+            <HStack gap={2} role="group" aria-labelledby="task-repeat">
             {REPEATS.map((r) => (
               <ToggleButton key={r.value} label={r.chip} isPressed={repeat === r.value} onPressedChange={() => { haptic("tap"); setRepeat(r.value); }} />
             ))}
-          </HStack>
+            </HStack>
+          </ChipStrip>
         </VStack>
       )}
       {!editing && repeat !== "never" && !due && <Text type="supporting" color="secondary">Starts today. Pick a due day to start on another day.</Text>}
@@ -447,7 +461,7 @@ function ShoppingForm({ s, opts, onDone }: FormProps) {
         status={err ? { type: "error", message: err } : undefined}
       />
       <BuyAgain spaceId={spaceId} onList={onList} onPick={(t) => { setText((v) => (v.trim() ? `${v.replace(/[\s,]+$/, "")}, ${t}` : t)); setErr(""); }} />
-      <SpaceField s={s} value={spaceId} onChange={setSpaceId} />
+      <SpaceChoice s={s} value={spaceId} onChange={setSpaceId} />
     </Form>
   );
 }
@@ -466,7 +480,7 @@ function NoteForm({ s, opts, onDone }: FormProps) {
       }}
     >
       <TextArea label="Note" rows={5} value={text} onChange={(v) => { setText(v); setErr(""); }} maxLength={2000} placeholder="Wi-Fi password, door code, gift ideas…" status={err ? { type: "error", message: err } : undefined} />
-      <SpaceField s={s} value={spaceId} onChange={setSpaceId} />
+      <SpaceChoice s={s} value={spaceId} onChange={setSpaceId} />
     </Form>
   );
 }
@@ -506,7 +520,7 @@ function PollForm({ s, opts, onDone }: FormProps) {
       }}
     >
       <TextInput label="Question" value={q} onChange={(v) => { setQ(v); setErr(""); }} placeholder="Where should we eat?" hasAutoFocus status={err ? { type: "error", message: err } : undefined} />
-      <SpaceField s={s} value={spaceId} onChange={setSpaceId} sharedOnly />
+      <SpaceChoice s={s} value={spaceId} onChange={setSpaceId} sharedOnly />
       {options.map((o, i) => (
         <span key={i} className={i > 1 ? "quick-chip" : undefined}>
           <TextInput label={`Option ${i + 1}`} isOptional={i > 1} value={o} onChange={(v) => setOption(i, v)} placeholder={i === 0 ? "Pizza" : i === 1 ? "Ramen" : "Another idea"} autoComplete="off" />
@@ -514,18 +528,25 @@ function PollForm({ s, opts, onDone }: FormProps) {
       ))}
       <VStack gap={2}>
         <DateInput label="Voting closes" isOptional value={deadline ? asDate(deadline) : undefined} onChange={setDeadline} hasClear format="date" weekStartsOn={weekStartDay()} />
-        <HStack gap={2} wrap="wrap" role="group" aria-label="Quick closing days">
+        <ChipStrip>
+          <HStack gap={2} role="group" aria-label="Quick closing days">
           {closeChips.filter(([d], i, a) => a.findIndex(([x]) => x === d) === i).map(([d, label]) => (
             <ToggleButton key={label} label={label} isPressed={deadline === d} onPressedChange={(on) => { haptic("tap"); setDeadline(on ? d : undefined); }} />
           ))}
-        </HStack>
+          </HStack>
+        </ChipStrip>
       </VStack>
       <Text type="supporting" color="secondary">Choosing between dates? Use Find time: its options turn into calendar plans.</Text>
     </Form>
   );
 }
 
-const CURRENCIES: Currency[] = ["EUR", "CZK", "GBP", "USD"];
+const CURRENCY_OPTIONS: { value: Currency; label: string; description: string }[] = [
+  { value: "EUR", label: "€ EUR", description: "Euro" },
+  { value: "CZK", label: "Kč CZK", description: "Czech koruna" },
+  { value: "GBP", label: "£ GBP", description: "Pound sterling" },
+  { value: "USD", label: "$ USD", description: "US dollar" },
+];
 
 function ExpenseForm({ s, opts, onDone }: FormProps) {
   const shared = s.spaces.filter((x) => x.kind !== "personal");
@@ -539,6 +560,7 @@ function ExpenseForm({ s, opts, onDone }: FormProps) {
   const [among, setAmong] = useState<string[]>(fromPlan?.length ? fromPlan : sp?.members.map((m) => m.id) ?? []);
   const [err, setErr] = useState<{ field: "title" | "amount" | "split"; msg: string } | null>(null);
   const minor = parseAmountMinor(amount);
+  const alone = (sp?.members.length ?? 0) < 2;
   const fmt = (n: number) => formatMoney({ amountMinor: n, currency }, typeof navigator !== "undefined" ? navigator.language : "en");
   // "Pizza 24,50" in What for fills Amount (WCW-069); typing in Amount afterwards wins.
   const q = parseQuickExpense(title, parseAmountMinor);
@@ -576,46 +598,60 @@ function ExpenseForm({ s, opts, onDone }: FormProps) {
           </HStack>
         ) : null}
       </VStack>
-      <SpaceField
+      <SpaceChoice
         s={s}
         sharedOnly
         value={spaceId}
         onChange={(id) => { setSpaceId(id); setAmong(spaceById(s, id)?.members.map((m) => m.id) ?? []); setPaidBy(ME); }}
       />
       <HStack gap={3}>
-        <TextInput label="Amount" value={amount} onChange={(v) => { setAmount(v); setErr(null); }} inputMode="decimal" placeholder="0.00" width="100%" description={minor ? `= ${fmt(minor)}` : "Like 12,50 or 12.50"} status={err?.field === "amount" ? { type: "error", message: err.msg } : undefined} />
-        <Selector label="Currency" value={currency} onChange={(v) => v && setCurrency(v as Currency)} options={CURRENCIES} presentation="adaptive" />
+        <TextInput label="Amount" value={amount} onChange={(v) => { setAmount(v); setErr(null); }} inputMode="decimal" placeholder="0.00" width="100%" status={err?.field === "amount" ? { type: "error", message: err.msg } : undefined} />
+        <span className="no-shrink">
+          <Selector label="Currency" value={currency} onChange={(v) => v && setCurrency(v as Currency)} options={CURRENCY_OPTIONS} renderValue={(o) => o.label} presentation="adaptive" width={112} />
+        </span>
       </HStack>
-      {sp.members.length <= 6 ? (
+      {alone ? (
+        <Card variant="muted" padding={3}>
+          <HStack gap={2} vAlign="start">
+            <Icon icon={glyph("users")} color="secondary" />
+            <Text type="supporting" color="secondary">Only you are in {sp.name} so far, so this is noted as yours. Once others join, you can split it with them.</Text>
+          </HStack>
+        </Card>
+      ) : sp.members.length <= 6 ? (
         <VStack gap={2}>
           <Text type="label" id="paid-by">Paid by</Text>
-          <HStack gap={2} wrap="wrap" role="group" aria-labelledby="paid-by">
+          <ChipStrip>
+            <HStack gap={2} role="group" aria-labelledby="paid-by">
             {sp.members.map((m) => (
               <ToggleButton key={m.id} label={nameOf(s, m.id)} isPressed={paidBy === m.id} onPressedChange={() => { haptic("tap"); setPaidBy(m.id); }} />
             ))}
-          </HStack>
+            </HStack>
+          </ChipStrip>
         </VStack>
       ) : (
         <Selector label="Paid by" value={paidBy} onChange={(v) => v && setPaidBy(v)} options={sp.members.map((m) => ({ value: m.id, label: nameOf(s, m.id) }))} presentation="adaptive" />
       )}
-      <VStack gap={2}>
+      {!alone && <VStack gap={2}>
         <Text type="label" id="split-between">Split equally between</Text>
         {fromPlan?.length ? <Text type="supporting" color="secondary">The people going to “{opts.title}”. Tap to change.</Text> : null}
-        <HStack gap={2} wrap="wrap" role="group" aria-labelledby="split-between">
+        <ChipStrip>
+          <HStack gap={2} role="group" aria-labelledby="split-between">
           {sp.members.map((m) => (
             <ToggleButton
               key={m.id}
               label={nameOf(s, m.id)}
+              pressedIcon={<Icon icon={glyph("check")} />}
               isPressed={among.includes(m.id)}
-              onPressedChange={(on) => { setAmong((a) => (on ? [...a, m.id] : a.filter((x) => x !== m.id))); setErr(null); }}
+              onPressedChange={(on) => { haptic("tap"); setAmong((a) => (on ? [...a, m.id] : a.filter((x) => x !== m.id))); setErr(null); }}
             >
               {nameOf(s, m.id)}
             </ToggleButton>
           ))}
-        </HStack>
+          </HStack>
+        </ChipStrip>
         {eachText && <Text type="supporting" color="secondary" hasTabularNumbers aria-live="polite"><span key={eachText} className="quick-chip">{eachText}</span></Text>}
         {err?.field === "split" && <Text color="inherit" type="supporting" role="alert">{err.msg}</Text>}
-      </VStack>
+      </VStack>}
     </Form>
   );
 }
