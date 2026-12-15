@@ -8,6 +8,7 @@ import { Text } from "@astryxdesign/core/Text";
 import type { GuideStep } from "@/lib/domain/guide";
 import { INSTALL_HOW } from "@/lib/guideContent";
 import { canPromptInstall, installPlatform, promptInstall } from "@/lib/installPrompt";
+import { useI18n } from "@/lib/i18n";
 import "./guide.css";
 
 type Box = { x: number; y: number; w: number; h: number };
@@ -33,6 +34,7 @@ const same = (a: Box | null, b: Box | null) =>
  * where it was afterwards. Reduced motion: everything just appears.
  */
 export function Spotlight({ steps, label, onClose, onNotify }: { steps: GuideStep[]; label: string; onClose: (finished: boolean) => void; onNotify?: () => Promise<boolean> }) {
+  const { tr } = useI18n();
   const [i, setI] = useState(0);
   const [box, setBox] = useState<Box | null>(null);
   const [readyAt, setReadyAt] = useState(-1);
@@ -158,24 +160,24 @@ export function Spotlight({ steps, label, onClose, onNotify }: { steps: GuideSte
           <span className="guide-dots" aria-hidden>
             {steps.map((_, n) => <i key={n} data-on={n === i ? "" : undefined} data-done={n < i ? "" : undefined} />)}
           </span>
-          <Text type="supporting" color="secondary" hasTabularNumbers>{i + 1} of {steps.length}</Text>
+          <Text type="supporting" color="secondary" hasTabularNumbers>{tr("{n} of {total}", { n: i + 1, total: steps.length })}</Text>
         </HStack>
-        <Heading level={2} id={`${ids}-t`}>{step.title}</Heading>
-        <Text color="secondary" textWrap="pretty" id={`${ids}-b`}>{step.body}</Text>
+        <Heading level={2} id={`${ids}-t`}>{tr(step.title)}</Heading>
+        <Text color="secondary" textWrap="pretty" id={`${ids}-b`}>{tr(step.body)}</Text>
         {step.install && !canPrompt && (
-          <ol className="guide-how" aria-label="How to add it">
-            {INSTALL_HOW[platform].map((l) => <li key={l}><Text>{l}</Text></li>)}
+          <ol className="guide-how" aria-label={tr("How to add it")}>
+            {INSTALL_HOW[platform].map((l) => <li key={l}><Text>{tr(l)}</Text></li>)}
           </ol>
         )}
         <HStack gap={2} justify="between" vAlign="center">
-          {last && !step.install && !step.notify ? <span /> : <Button variant="ghost" label={step.install || step.notify ? "Not now" : "Skip"} onClick={() => onClose(step.install === true)} />}
+          {last && !step.install && !step.notify ? <span /> : <Button variant="ghost" label={step.install || step.notify ? tr("Not now") : tr("Skip")} onClick={() => onClose(step.install === true)} />}
           <HStack gap={2}>
-            {i > 0 && !step.notify && !steps[i - 1]?.notify && <Button variant="secondary" label="Back" onClick={back} />}
+            {i > 0 && !step.notify && !steps[i - 1]?.notify && <Button variant="secondary" label={tr("Back")} onClick={back} />}
             {step.notify
-              ? <Button variant="primary" label="Turn on" onClick={notify} isLoading={asking} />
+              ? <Button variant="primary" label={tr("Turn on")} onClick={notify} isLoading={asking} />
               : step.install && canPrompt
-              ? <Button variant="primary" label="Install" onClick={install} />
-              : <Button variant="primary" label={step.install ? "Got it" : last ? "Done" : i === 0 ? "Show me" : "Next"} onClick={next} />}
+              ? <Button variant="primary" label={tr("Install")} onClick={install} />
+              : <Button variant="primary" label={step.install ? tr("Got it") : last ? tr("Done") : i === 0 ? tr("Show me") : tr("Next")} onClick={next} />}
           </HStack>
         </HStack>
       </div>
