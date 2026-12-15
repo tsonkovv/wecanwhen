@@ -5,9 +5,9 @@
  * Everyone in a link is assumed to share one time zone (v0).
  */
 import { addDays, atLocal, parseISODate } from "./dates";
-import { BLOCKS, PART_HOURS, dayOf, partOf, windows, type Person, type Together, type Window } from "./domain/together";
+import { BLOCKS, PART_HOURS, dayOf, partOf, windows, type Person, type Together, type Verdict, type Window } from "./domain/together";
 import type { AvailabilityStatus } from "./domain/availability";
-import { formatLocale } from "./i18n";
+import { formatLocale, tr, trn } from "./i18n";
 
 /** Dates follow the app language (./i18n), in the phone's regional style when it matches. */
 const L = () => formatLocale();
@@ -48,7 +48,23 @@ export const weekdayShort = (iso: string) => new Intl.DateTimeFormat(L(), { week
 export const weekdayLong = (iso: string) => new Intl.DateTimeFormat(L(), { weekday: "long" }).format(parseISODate(iso));
 export const dayMonth = (iso: string) => new Intl.DateTimeFormat(L(), { day: "numeric", month: "short" }).format(parseISODate(iso));
 
-const partLabel = (block: number) => (partOf(block) === "late night" ? "night" : partOf(block));
+/** Part of a day in the app's language, lower case as it sits after a day name. */
+const partLabel = (block: number) => {
+  const p = partOf(block);
+  return p === "morning" ? tr("morning") : p === "afternoon" ? tr("afternoon") : p === "evening" ? tr("evening") : tr("night");
+};
+
+/** The verdict's headline in the app's language (the domain keeps the English one for tests). */
+export function verdictText(v: Verdict): string {
+  switch (v.kind) {
+    case "solo": return tr("Waiting for the others");
+    case "none": return tr("Zero overlap. Send help.");
+    case "all-week": return tr("Free all week. Suspicious.");
+    case "nights-only": return v.count === 1 ? tr("One night together. Night owls only.") : trn(v.count, "{n} night together. Night owls only.", "{n} nights together. Night owls only.");
+    case "evenings": return v.count === 1 ? tr("One evening together this week") : trn(v.count, "{n} evening together this week", "{n} evenings together this week");
+    default: return v.count === 1 ? tr("One time slot together this week") : trn(v.count, "{n} time slot together this week", "{n} time slots together this week");
+  }
+}
 
 /** "Thu evening", "Fri evening → night", "Sat morning → evening". A late night is named after the evening before it. */
 export function windowLabel(week: string, w: Window): string {

@@ -67,6 +67,11 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
   ok(await p.getByText(/Najbliższe 7 dni|Dodaj osoby|Najpierw/).first().isVisible(), 'Find time is in Polish');
   ok(await p.getByText(/Find time|Next 7 days|Add people/).count() === 0, 'no English left on Find time');
   if (SHOTS) await p.screenshot({ path: `${SHOTS}/language-pl-find-time.png`, fullPage: true });
+  await p.goto(B + '/t');
+  await p.getByRole('heading', { name: 'Kiedy w tym tygodniu oboje mamy czas?', level: 1 }).waitFor({ timeout: 5000 });
+  ok(await p.getByRole('button', { name: /Pobierz mój link/ }).isVisible(), 'the Free Together link page is in Polish');
+  await p.getByRole('button', { name: /Pobierz mój link/ }).click();
+  ok(await p.getByText(/Dodaj imię/).isVisible(), 'its errors are in Polish too');
   await p.goto(B + '/app');
   await p.getByRole('heading', { name: /^(Dzień dobry|Dobry wieczór)/, level: 1 }).waitFor({ timeout: 5000 });
   ok(true, 'Today greets in Polish');
