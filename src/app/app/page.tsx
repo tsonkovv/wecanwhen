@@ -11,6 +11,8 @@ import { glyph } from "@/components/ui/glyph";
 import { PageHeader, SpaceFilter } from "@/components/ui/kit";
 import { TodayEditor } from "@/components/today/TodayEditor";
 import { TodayProPrompt } from "@/components/today/ProPrompt";
+import { InviteFirst } from "@/components/today/InviteFirst";
+import { hasCompany, spaceToFill } from "@/lib/inviteFirst";
 import { budgetSpace } from "@/components/app/Budget";
 import { TodayWidget, type WidgetCtx } from "@/components/today/Widgets";
 import "@/components/today/today.css";
@@ -65,9 +67,12 @@ export default function TodayPage() {
   const tlSpace = todayHours(s, today, now).space;
   const bSpace = budgetSpace(s);
   const budgetPro = useSpacePro(bSpace?.id);
+  // A space with only you in it asks for its people first; Pro for it waits until there is someone to share it with.
+  const toFill = spaceToFill(s.spaces, ME, s.activeSpaceId);
+  const withCompany = (id: string) => hasCompany(s.spaces.find((x) => x.id === id)?.members ?? []);
   const locked = shown.flatMap((w): { w: Widget; sp: { id: string; name: string }; what: string }[] =>
-    w === "shifts" && tlSpace && !timelineUnlocked(tlSpace.id, (id) => entitled.has(id)) ? [{ w, sp: tlSpace, what: "everyone on one timeline" }]
-    : w === "budget" && bSpace && !budgetPro ? [{ w, sp: bSpace, what: "a shared monthly budget" }]
+    w === "shifts" && tlSpace && withCompany(tlSpace.id) && !timelineUnlocked(tlSpace.id, (id) => entitled.has(id)) ? [{ w, sp: tlSpace, what: "everyone on one timeline" }]
+    : w === "budget" && bSpace && withCompany(bSpace.id) && !budgetPro ? [{ w, sp: bSpace, what: "a shared monthly budget" }]
     : []);
   const promptBefore = locked[0]?.w;
   const ctx: WidgetCtx = { s, now, today, choresShown: shown.includes("chores") };
@@ -103,6 +108,7 @@ export default function TodayPage() {
         end={<Avatar name={s.profile.name} size="lg" href="/app/you" tooltip={false} />}
       />
       <SpaceFilter s={s} />
+      {toFill && <InviteFirst spaceId={toFill.id} spaceName={toFill.name} kind={toFill.kind} />}
 
       {shown.map((w) => (
         <Fragment key={w}>
