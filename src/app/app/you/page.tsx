@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { AlertDialog } from "@astryxdesign/core/AlertDialog";
 import { Avatar } from "@astryxdesign/core/Avatar";
 import { Button } from "@astryxdesign/core/Button";
@@ -9,25 +9,29 @@ import { Heading } from "@astryxdesign/core/Heading";
 import { HStack } from "@astryxdesign/core/HStack";
 import { Icon } from "@astryxdesign/core/Icon";
 import { IconButton } from "@astryxdesign/core/IconButton";
+import { InfoTip } from "@astryxdesign/core/InfoTip";
 import { List, ListItem } from "@astryxdesign/core/List";
 import { Selector } from "@astryxdesign/core/Selector";
+import { StatusDot } from "@astryxdesign/core/StatusDot";
 import { Text } from "@astryxdesign/core/Text";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import { VStack } from "@astryxdesign/core/VStack";
-import { AccountPrivacy } from "@/components/app/AccountPrivacy";
-import { AccountSection } from "@/components/app/AccountSection";
+import { RowIcon, useAccountPrivacy } from "@/components/app/AccountPrivacy";
+import { AccountSection, syncLabel, syncVariant } from "@/components/app/AccountSection";
 import { Diagnostics } from "@/components/app/Diagnostics";
 import { glyph } from "@/components/ui/glyph";
 import { Tile, useUndoToast } from "@/components/ui/kit";
 import "@/components/ui/you.css";
 import { downloadBackup } from "@/lib/backup";
-import { useAccount } from "@/lib/cloud/auth";
+import { signOut, useAccount } from "@/lib/cloud/auth";
+import { syncNow, useSyncStatus } from "@/lib/cloud/sync";
 import { cloudEnabled } from "@/lib/cloud/client";
-import { APP_VERSION, clearErrors } from "@/lib/diagnostics";
+import { clearErrors } from "@/lib/diagnostics";
 import { requestGuide } from "@/lib/guide";
 import type { Currency } from "@/lib/domain/money";
 import { ActionError, ME, actions, useAppState } from "@/lib/store";
 import { clearAboutYou } from "@/lib/prefs";
+import { pushIsOn } from "@/lib/push";
 
 const noop = () => () => {};
 const isStandalone = () =>
@@ -35,8 +39,12 @@ const isStandalone = () =>
 const chevron = <Icon icon="chevronRight" color="secondary" />;
 
 /**
- * You (WCW-038): one calm, scannable screen in the shape people already know
- * from phone settings, TimeTree, Cozi and banking apps.
+ * You (WCW-038, tidied in T-041): one calm, scannable screen in the shape people
+ * already know from phone settings, TimeTree, Cozi and banking apps.
+ *  - One top card: who you are, account and sync state, who you plan with. No
+ *    second Account card; the sync explanation sits behind a small info tip.
+ *  - Sentence-case group labels, quiet row icons; colour only on Pro and danger rows.
+ *  - Sign out, hand-over and delete rows share one card at the bottom.
  *  - Identity card on top: who you are, where your data lives, who you plan with.
  *    The name is edited in place (pencil), not in a separate form.
  *  - Sign-in is a single invitation until you choose it; the email form opens on tap.
@@ -50,16 +58,24 @@ export default function YouPage() {
   const s = useAppState()!;
   const toast = useUndoToast();
   const { ready, session } = useAccount();
+  const sync = useSyncStatus();
+  const privacy = useAccountPrivacy();
   const standalone = useSyncExternalStore(noop, isStandalone, () => false);
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(s.profile.name);
   const [signingIn, setSigningIn] = useState(false);
   const [restoreFile, setRestoreFile] = useState<File | null>(null);
   const [confirmWipe, setConfirmWipe] = useState(false);
+  const [confirmOut, setConfirmOut] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
+  const [alerts, setAlerts] = useState<boolean | null>(null);
   const file = useRef<HTMLInputElement>(null);
+
+  useEffect(() => { void pushIsOn().then(setAlerts).catch(() => setAlerts(false)); }, []);
 
   const people = [...new Set(s.spaces.flatMap((sp) => sp.members).filter((m) => m.id !== ME).map((m) => m.name))];
   const spaces = s.spaces.length;
+  const waiting = sync.pending + sync.held;
 
   const download = () => {
     downloadBackup();
@@ -75,10 +91,22 @@ export default function YouPage() {
     toast("Name saved", () => { actions.setName(before); setName(before); });
   };
   const cancelEdit = () => { setName(s.profile.name); setEditing(false); };
+  const doSignOut = async () => {
+    if (signingOut) return;
+    setSigningOut(true);
+    try {
+      await signOut();
+      setSigningIn(false);
+    } catch {
+      toast("Couldn’t sign out. Try again.");
+    } finally {
+      setSigningOut(false);
+    }
+  };
 
   return (
     <VStack gap={6}>
-      {/* ---------- Identity ---------- */}
+      {/* ---------- One top card: identity, account, sync, people ---------- */}
       <Card>
         {editing ? (
           <form noValidate onSubmit={(e) => { e.preventDefault(); saveName(); }}>
@@ -95,13 +123,31 @@ export default function YouPage() {
             <Avatar name={s.profile.name} size={64} tooltip={false} />
             <VStack gap={1} className="you-id">
               <Heading level={1} type="display-3" className="you-name">{s.profile.name}</Heading>
-              <HStack gap={1.5} vAlign="center">
-                <Icon icon={glyph(s.cloud ? "cloud" : "lock")} size="sm" color="secondary" />
-                <Text color="secondary" type="supporting">{s.cloud ? "Synced with your account" : "Saved on this device"}</Text>
-              </HStack>
+              {session ? (
+                <>
+                  <Text color="secondary" type="supporting" className="you-email">Signed in as {session.user.email}</Text>
+                  <HStack gap={1.5} vAlign="center">
+                    <StatusDot variant={syncVariant(sync.phase)} label={sync.phase} isPulsing={sync.phase === "syncing"} />
+                    <Text type="supporting" role="status" className="tnum">{syncLabel(sync)}</Text>
+                    <InfoTip
+                      label="How syncing works"
+                      size="sm"
+                      content="Your spaces sync to your account, stored in the EU, and to the people in each shared space. Signing out removes them from this device; they stay in your account."
+                    />
+                  </HStack>
+                </>
+              ) : (
+                <HStack gap={1.5} vAlign="center">
+                  <Icon icon={glyph(s.cloud ? "cloud" : "lock")} size="sm" color="secondary" />
+                  <Text color="secondary" type="supporting">{s.cloud ? "Synced with your account" : "Saved on this device"}</Text>
+                </HStack>
+              )}
             </VStack>
             <IconButton label="Edit your name" variant="ghost" icon={<Icon icon={glyph("pencil")} />} onClick={() => { setName(s.profile.name); setEditing(true); }} />
           </HStack>
+        )}
+        {!editing && session && (sync.phase === "error" || sync.phase === "offline") && (
+          <HStack className="you-sync-now"><Button variant="secondary" size="sm" label="Sync now" onClick={() => void syncNow()} /></HStack>
         )}
         {!editing && spaces > 0 && (
           <Link href="/app/spaces" className="you-stats">
@@ -110,25 +156,16 @@ export default function YouPage() {
             <span className="you-stats-people">{people.length ? `with ${listNames(people)}` : "just you so far"}</span>
           </Link>
         )}
+        {!editing && cloudEnabled && ready && !session && !signingIn && (
+          <div className="you-signin">
+            <Text type="supporting" color="secondary" textWrap="pretty">Use it on all your devices. Sign in with your email, no password needed.</Text>
+            <Button variant="primary" width="100%" label="Sign in with email" onClick={() => setSigningIn(true)} />
+          </div>
+        )}
       </Card>
 
-      {/* ---------- Account: an invitation first, the form only when chosen ---------- */}
-      {cloudEnabled && ready && !session && !signingIn ? (
-        <Card>
-          <VStack gap={3}>
-            <HStack gap={3} vAlign="center">
-              <Tile hue="blue"><Icon icon={glyph("cloud")} /></Tile>
-              <VStack gap={0.5}>
-                <Text weight="semibold">Use it on all your devices</Text>
-                <Text type="supporting" color="secondary" textWrap="pretty">Sign in with your email to sync your spaces. No password needed.</Text>
-              </VStack>
-            </HStack>
-            <Button variant="primary" width="100%" label="Sign in with email" onClick={() => setSigningIn(true)} />
-          </VStack>
-        </Card>
-      ) : (
-        <AccountSection />
-      )}
+      {/* ---------- Sign-in form, only once chosen ---------- */}
+      {cloudEnabled && ready && !session && signingIn && <AccountSection />}
 
       {/* ---------- Pro: one featured card ---------- */}
       <Link href="/app/pro" className="you-pro">
@@ -142,11 +179,16 @@ export default function YouPage() {
 
       {/* ---------- Preferences ---------- */}
       <Group title="Preferences">
-        <ListItem href="/app/settings" startContent={<Tile hue="blue"><Icon icon={glyph("sliders")} /></Tile>} label={<Text weight="semibold">Settings</Text>} description="Look, week start, clock, start screen, features" endContent={chevron} />
+        <ListItem href="/app/settings" startContent={<RowIcon name="sliders" />} label={<Text weight="semibold">Settings</Text>} description="Look and styles, week start, clock, start screen" endContent={chevron} />
         <ListItem
-          startContent={<Tile hue="green"><Icon icon={glyph("coins")} /></Tile>}
+          href="/app/notifications"
+          startContent={<RowIcon name="bell" />}
+          label={<Text weight="semibold">Notifications</Text>}
+          endContent={<HStack gap={2} vAlign="center">{alerts !== null && <Text color="secondary">{alerts ? "On" : "Off"}</Text>}{chevron}</HStack>}
+        />
+        <ListItem
+          startContent={<RowIcon name="coins" />}
           label={<Text weight="semibold">Currency</Text>}
-          description="For new expenses"
           endContent={
             <Selector
               label="Currency for new expenses"
@@ -162,42 +204,74 @@ export default function YouPage() {
         />
       </Group>
 
+      {/* ---------- Invite and share ---------- */}
+      <Group title="Invite and share">
+        <ListItem href="/app/spaces" startContent={<RowIcon name="users" />} label={<Text weight="semibold">Invite someone to a space</Text>} endContent={chevron} />
+        <ListItem href="/t" startContent={<RowIcon name="share" />} label={<Text weight="semibold">Ask a friend when you’re both free</Text>} description="One link, no app needed" endContent={chevron} />
+      </Group>
+
       {/* ---------- Help ---------- */}
       <Group title="Help">
         {!standalone && (
-          <ListItem href="/app/install" startContent={<Tile hue="green"><Icon icon={glyph("download")} /></Tile>} label={<Text weight="semibold">Install on your phone</Text>} description="Home screen, full screen, works offline" endContent={chevron} />
+          <ListItem href="/app/install" startContent={<RowIcon name="download" />} label={<Text weight="semibold">Install on your phone</Text>} endContent={chevron} />
         )}
-        <ListItem onClick={() => requestGuide("tour")} startContent={<Tile hue="pink"><Icon icon={glyph("sparkles")} /></Tile>} label={<Text weight="semibold">Take the tour</Text>} description="A 20-second look around" endContent={chevron} />
-        <ListItem onClick={() => requestGuide("whatsNew")} startContent={<Tile hue="yellow"><Icon icon={glyph("bolt")} /></Tile>} label={<Text weight="semibold">What’s new</Text>} description={/^\d/.test(APP_VERSION) ? `In version ${APP_VERSION}` : "In this version"} endContent={chevron} />
-        <ListItem href="/" startContent={<Tile hue="orange"><Icon icon={glyph("info")} /></Tile>} label={<Text weight="semibold">About WeCanWhen</Text>} endContent={chevron} />
+        <ListItem onClick={() => requestGuide("tour")} startContent={<RowIcon name="sparkles" />} label={<Text weight="semibold">Take the tour</Text>} endContent={chevron} />
+        <ListItem onClick={() => requestGuide("whatsNew")} startContent={<RowIcon name="bolt" />} label={<Text weight="semibold">What’s new</Text>} endContent={chevron} />
+        <ListItem href="mailto:support@wecanwhen.app" startContent={<RowIcon name="mail" />} label={<Text weight="semibold">Contact us</Text>} description="support@wecanwhen.app" endContent={chevron} />
+        <ListItem href="/" startContent={<RowIcon name="info" />} label={<Text weight="semibold">About WeCanWhen</Text>} endContent={chevron} />
       </Group>
 
       {/* ---------- Your data ---------- */}
       <Group
         title="Your data"
-        footnote={s.cloud
-          ? "Your spaces are kept in your account and on this device. Export a copy any time."
-          : "Everything stays on this device, in this browser. Nothing is sent anywhere. Export now and then to keep a backup."}
+        footnote={s.cloud ? "Kept in your account and on this device." : "Everything stays on this device. Export now and then to keep a backup."}
       >
-        <ListItem onClick={download} startContent={<Tile hue="purple"><Icon icon={glyph("download")} /></Tile>} label={<Text weight="semibold">Export backup</Text>} description="Save a file with all your spaces" endContent={chevron} />
-        <ListItem onClick={() => file.current?.click()} startContent={<Tile hue="blue"><Icon icon={glyph("upload")} /></Tile>} label={<Text weight="semibold">Restore backup</Text>} description="Replace this device’s data with a file" endContent={chevron} />
+        <ListItem onClick={download} startContent={<RowIcon name="download" />} label={<Text weight="semibold">Export backup</Text>} endContent={chevron} />
+        <ListItem onClick={() => file.current?.click()} startContent={<RowIcon name="upload" />} label={<Text weight="semibold">Restore backup</Text>} endContent={chevron} />
+        {privacy?.dataRow}
       </Group>
       <input ref={file} type="file" accept="application/json" hidden onChange={(e) => { setRestoreFile(e.target.files?.[0] ?? null); e.target.value = ""; }} />
 
-      <AccountPrivacy />
+      {/* ---------- Legal ---------- */}
+      <Group title="Legal">
+        <ListItem href="/privacy" startContent={<RowIcon name="shield" />} label={<Text weight="semibold">Privacy</Text>} endContent={chevron} />
+        <ListItem href="/terms" startContent={<RowIcon name="note" />} label={<Text weight="semibold">Terms</Text>} endContent={chevron} />
+      </Group>
 
-      <Card padding={0}>
-        <List>
-          <ListItem
-            onClick={() => setConfirmWipe(true)}
-            startContent={<span className="tile tile-md you-danger-tile" aria-hidden="true"><Icon icon={glyph("trash")} /></span>}
-            label={<span className="you-danger">Delete all data on this device</span>}
-          />
-        </List>
-      </Card>
+      {/* ---------- Danger rows, together at the bottom ---------- */}
+      <VStack gap={2} as="section" aria-label="Sign out and delete">
+        <Card padding={0}>
+          <List hasDividers>
+            {session && (
+              <ListItem
+                onClick={() => (waiting > 0 ? setConfirmOut(true) : void doSignOut())}
+                isDisabled={signingOut}
+                startContent={<RowIcon name="logout" />}
+                label={<Text weight="semibold">{signingOut ? "Signing out…" : "Sign out on this device"}</Text>}
+              />
+            )}
+            {privacy?.dangerRows}
+            <ListItem
+              onClick={() => setConfirmWipe(true)}
+              startContent={<span className="tile tile-md you-danger-tile" aria-hidden="true"><Icon icon={glyph("trash")} /></span>}
+              label={<span className="you-danger">Delete all data on this device</span>}
+            />
+          </List>
+        </Card>
+        {privacy?.extras}
+      </VStack>
 
       <Diagnostics />
 
+      <AlertDialog
+        isOpen={confirmOut}
+        onOpenChange={setConfirmOut}
+        title="Sign out with changes waiting?"
+        description={`${waiting} change${waiting === 1 ? "" : "s"} haven’t uploaded yet. They stay on this device until you sign in again.`}
+        actionLabel="Sign out anyway"
+        actionVariant="destructive"
+        onAction={() => { setConfirmOut(false); void doSignOut(); }}
+      />
       <AlertDialog
         isOpen={!!restoreFile}
         onOpenChange={(o) => !o && setRestoreFile(null)}
