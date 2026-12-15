@@ -117,11 +117,12 @@ function useTaskVerbs() {
     const today = todayISO();
     const clear = !getState().tasks.some((t) => t.spaceId === before.spaceId && !t.done && (!t.repeat || !t.due || t.due <= today));
     if (clear) celebrate(at); else moment("done", at);
-    const cheer = clear ? "All done for now. " : "";
-    if (after.done) return undoToast(`${cheer}Done: ${before.title}`, () => actions.unfinishTask(before));
+    // Say "done" once: the last one reads "Done: Call the vet. You're all caught up."
+    const cheer = clear ? " You’re all caught up." : "";
+    if (after.done) return undoToast(`Done: ${before.title}.${cheer}`, () => actions.unfinishTask(before));
     // repeating: it stays on the list, moved to the next turn
     const next = [dueText(after.due), after.assignee && after.assignee !== before.assignee ? `${memberName(getState(), after.assignee)}’s turn` : ""].filter(Boolean).join(", ");
-    undoToast(`${cheer}Done: ${before.title}. Next: ${next}`, () => actions.unfinishTask(before));
+    undoToast(`Done: ${before.title}. Next: ${next}${clear ? "." : ""}${cheer}`, () => actions.unfinishTask(before));
   }
   function remove(id: string) {
     const t = getState().tasks.find((x) => x.id === id);
