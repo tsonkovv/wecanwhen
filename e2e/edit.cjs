@@ -103,8 +103,42 @@ const data = (p) => p.evaluate(() => JSON.parse(localStorage.getItem('wcw-data-v
   await poll.getByRole('group', { name: 'Option ideas' }).getByRole('button').first().click();
   await poll.getByRole('button', { name: /^Add poll with 2 options/ }).click();
   await p.waitForTimeout(700);
-  const card = p.locator('[data-hold-key]').filter({ hasText: 'Where should we eat?' }).first();
+  const card = p.locator('.ic').filter({ hasText: 'Where should we eat?' }).first();
   ok((await p.getByRole('progressbar').count()) === 0 || !(await card.getByRole('progressbar').count()), 'a poll with no votes shows plain rows, no bars');
+
+  // Changing a poll: untouched options keep their votes; a reworded one is cleared, and the sheet says so first.
+  await card.getByRole('checkbox').first().check();
+  await p.waitForTimeout(300);
+  await p.getByRole('button', { name: 'More for “Where should we eat?”' }).click();
+  await p.getByRole('menuitem', { name: 'Edit' }).click();
+  const change = sheet('Change poll');
+  await change.waitFor();
+  const first = await change.getByRole('textbox', { name: 'Option 1' }).inputValue();
+  await change.getByRole('textbox', { name: 'Option 2' }).fill('Somewhere new');
+  ok(!(await change.getByText(/Saving clears/).count()), 'rewording an option nobody voted for clears nothing');
+  await change.getByRole('textbox', { name: 'Option 1' }).fill(first + ' place');
+  ok(await change.getByText('Saving clears 1 vote on the options you changed or removed.').isVisible(), 'the sheet says which votes a change clears before saving');
+  await change.getByRole('textbox', { name: 'Option 1' }).fill(first);
+  await change.getByRole('button', { name: 'Save poll' }).click();
+  await p.waitForTimeout(700);
+  ok(await card.getByText('Somewhere new', { exact: true }).isVisible(), 'the changed option shows on the poll');
+  ok(await card.getByRole('checkbox', { name: first }).isChecked(), 'an unchanged option keeps its vote');
+
+  // Hidden poll: no counts until I vote.
+  await p.getByRole('textbox', { name: 'Ask a question' }).fill('Film tonight?');
+  await p.getByRole('textbox', { name: 'Ask a question' }).press('Enter');
+  const hp = sheet('New poll');
+  await hp.waitFor();
+  await hp.getByRole('textbox', { name: 'Option 1' }).fill('Dune');
+  await hp.getByRole('textbox', { name: 'Option 2' }).fill('Heat');
+  await hp.getByRole('switch', { name: /Hide votes until you vote/ }).click();
+  await hp.getByRole('button', { name: /^Add poll with 2 options/ }).click();
+  await p.waitForTimeout(700);
+  const hidden = p.locator('.ic').filter({ hasText: 'Film tonight?' }).first();
+  ok(await hidden.getByText(/Votes hidden until you vote/).isVisible(), 'a hidden poll says votes are hidden until you vote');
+  await hidden.getByRole('checkbox', { name: 'Heat' }).check();
+  await p.waitForTimeout(400);
+  ok(await hidden.getByText(/^1 vote/).isVisible(), 'after voting, the count shows');
 
   ok(errors.length === 0, `no page errors: ${errors.join(' | ')}`);
   await b.close();
