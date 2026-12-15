@@ -112,7 +112,7 @@ export function BudgetFields({ value, onChange, currency, people, kind, autoFocu
                 onChange={(v) => setLine(l.id, { amount: v })}
                 inputMode="decimal"
                 enterKeyHint="next"
-                placeholder="0"
+                placeholder="Amount"
                 autoComplete="off"
                 width={104}
                 hasAutoFocus={autoFocus && i === 0}

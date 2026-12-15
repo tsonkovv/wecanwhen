@@ -203,7 +203,6 @@ export function BudgetBoard({ s, sp, place }: { s: State; sp: Space; place: "tod
   const members = sp.members.length ? sp.members : [{ id: ME, name: s.profile.name }];
   const shareMinor = Math.round(budgetMinor / members.length);
   const paidBy = new Map(sc.people.map((p) => [p.memberId, p]));
-  const unusual = sc.lines.filter((l) => l.vsUsualMinor).slice(0, 2);
 
   return (
     <Card padding={4} elevation="low" className="budget-board">
@@ -277,31 +276,16 @@ export function BudgetBoard({ s, sp, place }: { s: State; sp: Space; place: "tod
                     </Text>
                   </HStack>
                   <span className="budget-meter is-person" aria-hidden><span style={{ inlineSize: `${pct}%` }} /></span>
-                  {!planning && p && members.length > 1 && (
-                    <HStack gap={2} vAlign="center" wrap="wrap">
-                      {p.aheadMinor === 0 ? <Badge variant="neutral" label="Even" /> : p.aheadMinor > 0 ? <Badge variant="success" label={`${fmt(p.aheadMinor)} ahead`} /> : <Badge variant="warning" label={`${fmt(-p.aheadMinor)} to even`} />}
-                      {p.vsUsualMinor ? <Text type="supporting" color="secondary" hasTabularNumbers>{`${fmt(Math.abs(p.vsUsualMinor))} ${p.vsUsualMinor > 0 ? "more" : "less"} than usual`}</Text> : null}
-                    </HStack>
-                  )}
+                  {paid > shareMinor ? (
+                    <HStack><Badge variant="neutral" label={`${fmt(paid - shareMinor)} more than ${m.id === ME ? "your" : "their"} part`} /></HStack>
+                  ) : paid > 0 ? (
+                    <Text type="supporting" color="secondary" hasTabularNumbers>{`${fmt(shareMinor - paid)} to go`}{p?.vsUsualMinor ? ` · ${fmt(Math.abs(p.vsUsualMinor))} ${p.vsUsualMinor > 0 ? "more" : "less"} than usual` : ""}</Text>
+                  ) : null}
                 </VStack>
               </HStack>
             );
           })}
         </VStack>
-
-        {unusual.length > 0 && (
-          <VStack gap={1}>
-            <Text type="label" color="secondary">Not the usual</Text>
-            {unusual.map((l) => (
-              <HStack key={l.title} justify="between" gap={2}>
-                <Text>{l.title}</Text>
-                <Text hasTabularNumbers className={`budget-num ${l.vsUsualMinor! > 0 ? "money-neg" : "money-pos"}`}>
-                  {fmt(l.totalMinor)} · {l.vsUsualMinor! > 0 ? "+" : "−"}{fmt(Math.abs(l.vsUsualMinor!))}
-                </Text>
-              </HStack>
-            ))}
-          </VStack>
-        )}
 
         <HStack gap={2} wrap="wrap">
           <Button variant="secondary" label="Add a cost" icon={<Icon icon={glyph("plus")} />} onClick={() => add("expense", { spaceId: sp.id })} />

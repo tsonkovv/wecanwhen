@@ -34,7 +34,8 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
     ok(await card.getByText(/€1,535/).count() >= 1, 'spent this month shows in the ring (€1,535)');
     ok(await card.getByText(/€365 left/).count() === 1, 'what is left shows');
     ok(await card.getByText(/under pace|over pace|On pace/).count() === 1, 'pace is a named badge, not an unlabelled tick');
-    ok(await card.getByText(/€195 · \+€45/).count() === 1, 'energy above the usual is called out');
+    ok(await card.getByText('Usually €150 by month end').count() === 1, 'bills above the usual month show in their own row, said once');
+    ok(await card.getByText('Not the usual').count() === 0, 'no second list repeating the categories');
     const ring = card.locator('.budget-ring svg[aria-label^="Spent"]');
     ok(await ring.count() === 1 && /Rent €1,200/.test(await ring.getAttribute('aria-label')), 'the ring names each category for screen readers');
     ok(await ring.locator('.budget-ring-arc').count() === 3, 'three categories have spend this month (rent, bills, groceries)');
@@ -42,13 +43,16 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
     ok(await where.getByText('Bills', { exact: true }).count() === 1 && await where.getByText(/\/ €200/).count() >= 1, 'energy counts under Bills, against its €200');
     const parts = card.getByRole('list', { name: "Each person's part" });
     ok(await parts.getByRole('listitem').count() === 2 && await parts.getByText(/\/ €950/).count() >= 2, 'each person sees their part of the budget (€950 each)');
-    ok(await parts.getByText(/€432\.50 to even/).count() === 1, 'and who is behind their fair share of costs so far');
+    ok(await parts.getByText('€250 more than your part').count() === 1 && await parts.getByText(/^€615 to go/).count() === 1, 'one basis: what each paid against their part of the budget (1,200 − 950, 950 − 335)');
     if (SHOTS) await card.screenshot({ path: `${SHOTS}/wcw-085-card-filled.png` });
     await card.getByRole('button', { name: 'Edit', exact: true }).click();
     const sheet = p.getByRole('dialog', { name: 'Monthly budget' });
     await sheet.waitFor();
     const amounts = sheet.getByRole('textbox', { name: /Amount/ });
     ok(await amounts.count() === 4, 'the sheet lists the four lines with their amounts');
+    await sheet.getByRole('button', { name: 'Kids' }).click();
+    ok(await amounts.last().inputValue() === '' && await amounts.last().getAttribute('inputmode') === 'decimal', 'a new line starts empty, with the number keypad');
+    await sheet.getByRole('button', { name: 'Remove Kids' }).click();
     await amounts.first().fill('1100');
     ok(await sheet.getByText('€1,800').count() >= 1 && await sheet.getByText(/Your part €900/).count() === 1, 'the total and your part follow the typing');
     await sheet.getByRole('button', { name: 'Fun' }).click();
