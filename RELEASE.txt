@@ -1,3 +1,3 @@
-WeCanWhen 0.4.1
-Built from main@382e6a8
+WeCanWhen 0.4.2
+Built from main@99dc3ca
 
