@@ -33,6 +33,9 @@
   }
   .guide-caret.is-up { top: -6px; }
   .guide-caret.is-down { bottom: -6px; }
+  .guide-how { list-style: decimal; margin: 0; padding-left: 1.3em; display: flex; flex-direction: column; gap: 6px; }
+  .guide-how li { display: list-item; }
+  .guide-how li::marker { color: var(--color-accent); font-weight: 600; }
   .guide-dots { display: inline-flex; gap: 5px; align-items: center; }
   .guide-dots i { width: 6px; height: 6px; border-radius: 99px; background: var(--color-background-muted); }
   .guide-dots i[data-done] { background: color-mix(in oklch, var(--color-accent) 45%, transparent); }

@@ -6,6 +6,8 @@ import { Heading } from "@astryxdesign/core/Heading";
 import { HStack } from "@astryxdesign/core/HStack";
 import { Text } from "@astryxdesign/core/Text";
 import type { GuideStep } from "@/lib/domain/guide";
+import { INSTALL_HOW } from "@/lib/guideContent";
+import { canPromptInstall, installPlatform, promptInstall } from "@/lib/installPrompt";
 import "./guide.css";
 
 type Box = { x: number; y: number; w: number; h: number };
@@ -45,6 +47,13 @@ export function Spotlight({ steps, label, onClose }: { steps: GuideStep[]; label
   const last = i === steps.length - 1;
 
   const next = useCallback(() => (last ? onClose(true) : setI((n) => n + 1)), [last, onClose]);
+  // Install card (WCW-048): the browser's own prompt where there is one, the real steps elsewhere.
+  const [canPrompt] = useState(canPromptInstall);
+  const [platform] = useState(installPlatform);
+  const install = useCallback(async () => {
+    await promptInstall().catch(() => false);
+    onClose(true);
+  }, [onClose]);
   const back = useCallback(() => setI((n) => Math.max(0, n - 1)), []);
 
   // Open the step's page if it lives elsewhere.
@@ -144,11 +153,18 @@ export function Spotlight({ steps, label, onClose }: { steps: GuideStep[]; label
         </HStack>
         <Heading level={2} id={`${ids}-t`}>{step.title}</Heading>
         <Text color="secondary" textWrap="pretty" id={`${ids}-b`}>{step.body}</Text>
+        {step.install && !canPrompt && (
+          <ol className="guide-how" aria-label="How to add it">
+            {INSTALL_HOW[platform].map((l) => <li key={l}><Text>{l}</Text></li>)}
+          </ol>
+        )}
         <HStack gap={2} justify="between" vAlign="center">
-          {last ? <span /> : <Button variant="ghost" label="Skip" onClick={() => onClose(false)} />}
+          {last && !step.install ? <span /> : <Button variant="ghost" label={step.install ? "Not now" : "Skip"} onClick={() => onClose(step.install === true)} />}
           <HStack gap={2}>
             {i > 0 && <Button variant="secondary" label="Back" onClick={back} />}
-            <Button variant="primary" label={last ? "Done" : i === 0 ? "Show me" : "Next"} onClick={next} />
+            {step.install && canPrompt
+              ? <Button variant="primary" label="Install" onClick={install} />
+              : <Button variant="primary" label={step.install ? "Got it" : last ? "Done" : i === 0 ? "Show me" : "Next"} onClick={next} />}
           </HStack>
         </HStack>
       </div>
