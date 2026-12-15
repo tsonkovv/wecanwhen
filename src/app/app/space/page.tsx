@@ -38,7 +38,7 @@ import { useProSpaces } from "@/lib/proSpaces";
 import { ActionError, actions, memberName, memberRemovalBlock, spaceById, useAppState, ME, type Space, type State } from "@/lib/store";
 import { createInviteLink, InviteError } from "@/lib/cloud/sync";
 import { cloudEnabled } from "@/lib/cloud/client";
-import { isOn, usePrefs, type Feature } from "@/lib/prefs";
+import { haptic, isOn, usePrefs, type Feature } from "@/lib/prefs";
 
 type TabKey = "shopping" | "tasks" | "polls" | "money" | "notes" | "people";
 
@@ -156,7 +156,7 @@ function Shopping({ s, sp }: { s: State; sp: Space }) {
     <>
       <QuickAdd label="Add shopping items" placeholder="2 milk, bread, eggs…" onAdd={(v) => actions.addShopping(sp.id, v.split(","))} />
       {open.length === 0 ? (
-        <Card variant="muted"><EmptyState isCompact title="Nothing to buy" description="Add items above. Commas add several at once." /></Card>
+        <Card variant="muted"><EmptyState isCompact title="Nothing to buy yet" description="Type it above. “Milk, eggs, limes” adds all three." /></Card>
       ) : (
         <Card padding={0}><List hasDividers>{open.map(row)}</List></Card>
       )}
@@ -182,7 +182,7 @@ function Tasks({ s, sp }: { s: State; sp: Space }) {
     <>
       <QuickAdd label="Add task" placeholder="New task" onAdd={(v) => actions.addTask(sp.id, v)} />
       {open.length === 0 ? (
-        <Card variant="muted"><EmptyState isCompact title="All clear" description="Swipe a task right to finish it, left to delete it." /></Card>
+        <Card variant="muted"><EmptyState isCompact title="Nothing on anyone’s plate" description="Swipe a task right when it’s done, left to drop it." /></Card>
       ) : (
         <Card padding={0}><List hasDividers>{open.map(row)}</List></Card>
       )}
@@ -255,7 +255,7 @@ function Polls({ s, sp }: { s: State; sp: Space }) {
                             labelIcon={win ? <Icon icon={glyph("checkCircle")} color="success" /> : undefined}
                             value={mine}
                             isDisabled={decided}
-                            onChange={(on) => { if (on !== o.votes.includes(voter)) actions.toggleVote(p.id, o.id, voter); }}
+                            onChange={(on) => { if (on !== o.votes.includes(voter)) { if (on) haptic("tap"); actions.toggleVote(p.id, o.id, voter); } }}
                           />
                           <Text key={o.votes.length} weight="semibold" hasTabularNumbers className="vote-count">{o.votes.length}</Text>
                         </HStack>

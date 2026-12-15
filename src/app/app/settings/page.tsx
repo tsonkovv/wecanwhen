@@ -50,7 +50,7 @@ export default function SettingsPage() {
   const change = (patch: Partial<Prefs>, message?: string) => {
     const before = getPrefs();
     setPrefs(patch);
-    haptic(8);
+    haptic("tap");
     if (message) toast(message, () => setPrefs(before));
   };
   const flip = <T extends string>(arr: T[], v: T) => (arr.includes(v) ? arr.filter((x) => x !== v) : [...arr, v]);
