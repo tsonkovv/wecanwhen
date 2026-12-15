@@ -15,6 +15,7 @@
  *  11. e2e/paint.cjs    Paint shifts: drag and finger-drag paint, tap off, eraser, Undo, own buttons
  *  12. e2e/today.cjs    Today cards: order by kind of space; Arrange Today (Pro, or NEXT_PUBLIC_PRO_PREVIEW=1)
  *  13. e2e/todos.cjs    Detailed to-dos: details on the list, New for you, Calendar, Find time busy, Pro hint
+ *  15. e2e/replay.cjs   While you were away: others' list changes replay on open; own edits don't; tap skips; reduced motion
  *  14. e2e/sheets.cjs   Form sheets swipe away like iOS: flick, pull, change of mind; guarded once typed in
  *  15. e2e/quick.cjs    Smarter Add forms: plan and to-do typed as one line, chips read from it, day/time chips
  * Set BASE_URL to run flow.cjs against an already running server instead.
@@ -64,6 +65,8 @@ console.log("\n▶ Detailed shared to-dos");
 failed += (await run("e2e/todos.cjs")) ? 1 : 0;
 console.log("\n▶ Sheets swipe away like iOS");
 failed += (await run("e2e/sheets.cjs")) ? 1 : 0;
+console.log("\n▶ While you were away: list replay");
+failed += (await run("e2e/replay.cjs")) ? 1 : 0;
 console.log("\n▶ Smarter Add forms");
 failed += (await run("e2e/quick.cjs")) ? 1 : 0;
 server?.close();

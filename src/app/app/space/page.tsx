@@ -1,5 +1,5 @@
 "use client";
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AlertDialog } from "@astryxdesign/core/AlertDialog";
 import { Avatar } from "@astryxdesign/core/Avatar";
@@ -31,6 +31,9 @@ import { SectionHeader, Tile, useShopRows, useTaskRows, useUndoToast } from "@/c
 import { celebrate } from "@/lib/celebrate";
 import { isNewFor } from "@/lib/domain/taskDetails";
 import { markTasksSeen, useTasksSeenAt } from "@/lib/seenTasks";
+import { listKey } from "@/lib/seenLists";
+import type { ReplayItem } from "@/lib/domain/replay";
+import { useListReplay } from "@/components/app/useListReplay";
 import { byWhen } from "@/lib/plan";
 import { SharePlanButton } from "@/components/app/SharePlanButton";
 import { downloadPlanIcs } from "@/lib/calendarFile";
@@ -43,7 +46,7 @@ import { nudgeText, pollState } from "@/lib/domain/pollLoop";
 import { billingEnv } from "@/lib/billing";
 import { useProSpaces } from "@/lib/proSpaces";
 import { TrialLine } from "@/components/app/ProExperiment";
-import { ActionError, actions, memberName, memberRemovalBlock, spaceById, spaceMemberCap, useAppState, ME, type Poll, type Space, type State } from "@/lib/store";
+import { ActionError, actions, memberName, memberRemovalBlock, spaceById, spaceMemberCap, useAppState, ME, type Poll, type ShopItem, type Space, type State, type Task } from "@/lib/store";
 import { createInviteLink, InviteError } from "@/lib/cloud/sync";
 import { cloudEnabled } from "@/lib/cloud/client";
 import { haptic, isOn, usePrefs, type Feature } from "@/lib/prefs";
@@ -155,20 +158,25 @@ function QuickAdd({ label, placeholder, onAdd, description }: { label: string; p
   );
 }
 
+const SHOP_VERBS = { done: "bought", added: "added", undone: "back on the list", removed: "removed" };
+const TASK_VERBS = { done: "done", added: "added", undone: "reopened", removed: "removed" };
+
 function Shopping({ s, sp }: { s: State; sp: Space }) {
   const row = useShopRows(s);
   const undo = useUndoToast();
-  const items = s.shopping.filter((x) => x.spaceId === sp.id);
-  const open = items.filter((x) => !x.done);
-  const bought = items.filter((x) => x.done);
+  const items = useMemo(() => s.shopping.filter((x) => x.spaceId === sp.id), [s.shopping, sp.id]);
+  const ghost = useCallback((g: ReplayItem): ShopItem => ({ ...g, spaceId: sp.id, createdAt: 0 }), [sp.id]);
+  // What someone else bought or added since you last looked plays first (WCW-078).
+  const { open, done: bought, line, lineRef, animatedLayout } = useListReplay(listKey(sp.id, "shopping"), items, ghost, SHOP_VERBS);
   return (
     <>
       <QuickAdd label="Add shopping items" placeholder="2 milk, bread, eggs…" onAdd={(v) => actions.addShopping(sp.id, v.split(","))} />
       <BuyAgain spaceId={sp.id} onList={items.map((x) => x.title)} onPick={(t) => actions.addShopping(sp.id, [t])} />
+      {line && <Text ref={lineRef} type="supporting" color="secondary" role="status">Since you last looked: {line}</Text>}
       {open.length === 0 ? (
         <Card variant="muted"><EmptyState isCompact title="Nothing to buy yet" description="Type it above. “Milk, eggs, limes” adds all three." /></Card>
       ) : (
-        <Card padding={0}><List hasDividers>{open.map(row)}</List></Card>
+        <Card padding={0}><List hasDividers animatedLayout={animatedLayout}>{open.map(row)}</List></Card>
       )}
       {bought.length > 0 && (
         <>
@@ -176,7 +184,7 @@ function Shopping({ s, sp }: { s: State; sp: Space }) {
             title={`In the basket · ${bought.length}`}
             action={<Button variant="ghost" label="Clear" onClick={() => { actions.clearBought(sp.id); undo(`Cleared ${bought.length} bought item${bought.length === 1 ? "" : "s"}`, () => bought.forEach((x) => actions.restore("shopping", x))); }} />}
           />
-          <Card padding={0} variant="muted"><List hasDividers>{bought.map(row)}</List></Card>
+          <Card padding={0} variant="muted"><List hasDividers animatedLayout={animatedLayout}>{bought.map(row)}</List></Card>
         </>
       )}
     </>
@@ -194,23 +202,25 @@ function Tasks({ s, sp }: { s: State; sp: Space }) {
     window.addEventListener("pagehide", leave);
     return () => { document.removeEventListener("visibilitychange", away); window.removeEventListener("pagehide", leave); markTasksSeen(); };
   }, []);
-  const all = s.tasks.filter((t) => t.spaceId === sp.id).sort(byWhen);
-  const open = all.filter((t) => !t.done);
-  const done = all.filter((t) => t.done);
+  const all = useMemo(() => s.tasks.filter((t) => t.spaceId === sp.id).sort(byWhen), [s.tasks, sp.id]);
+  const ghost = useCallback((g: ReplayItem): Task => ({ ...g, spaceId: sp.id, createdAt: 0 }), [sp.id]);
+  // What someone else finished or added since you last looked plays first (WCW-078).
+  const { open, done, line, lineRef, animatedLayout } = useListReplay(listKey(sp.id, "tasks"), all, ghost, TASK_VERBS);
   const fresh = open.filter((t) => isNewFor(t, ME, seenAt)).length;
   return (
     <>
       <QuickAdd label="Add task" placeholder="New task" onAdd={(v) => actions.addTask(sp.id, v)} />
+      {line && <Text ref={lineRef} type="supporting" color="secondary" role="status">Since you last looked: {line}</Text>}
       {fresh > 0 && <Text type="supporting" color="secondary">{fresh === 1 ? "One to-do was added for you" : `${fresh} to-dos were added for you`} since you last looked. Tap one for the details.</Text>}
       {open.length === 0 ? (
         <Card variant="muted"><EmptyState isCompact title="Nothing on anyone’s plate" description="Swipe a task right when it’s done, left to drop it." /></Card>
       ) : (
-        <Card padding={0}><List hasDividers>{open.map(row)}</List></Card>
+        <Card padding={0}><List hasDividers animatedLayout={animatedLayout}>{open.map(row)}</List></Card>
       )}
       {done.length > 0 && (
         <>
           <SectionHeader title={`Done · ${done.length}`} />
-          <Card padding={0} variant="muted"><List hasDividers>{done.map(row)}</List></Card>
+          <Card padding={0} variant="muted"><List hasDividers animatedLayout={animatedLayout}>{done.map(row)}</List></Card>
         </>
       )}
     </>

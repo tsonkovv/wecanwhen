@@ -10,6 +10,7 @@ import { useSyncExternalStore } from "react";
 import type { RealtimeChannel, Session, SupabaseClient } from "@supabase/supabase-js";
 import { cloud } from "./client";
 import { forgetBuys } from "../buys";
+import { forgetSeen } from "../seenLists";
 import { emptyState, getState, onLocalChange, onRetrySave, replaceState, reportOutboxSaved, type CalEvent, type State } from "../store";
 import { pickProfileName } from "./displayName";
 import { COLLECTIONS, diffState, enqueue, mergePending, opKey, remapSpace, sortForFlush, type ItemKind, type Op } from "./diff";
@@ -251,6 +252,7 @@ async function stop() {
   if (queue.length === 0 && held.length === 0 && getState().cloud) {
     replaceState(emptyState());
     forgetBuys();
+    forgetSeen();
   }
   setStatus({ phase: "off" });
 }
