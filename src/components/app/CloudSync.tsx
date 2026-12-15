@@ -1,7 +1,6 @@
 "use client";
 import { useEffect } from "react";
 import { useAccount } from "@/lib/cloud/auth";
-import { billingEnv } from "@/lib/billing";
 import { setProSpaces } from "@/lib/proSpaces";
 import { useAppState } from "@/lib/store";
 
@@ -20,11 +19,13 @@ export function CloudSync() {
     if (ready) void loadSync().then((m) => m.onSession(session)).catch(() => { syncModule = null; });
   }, [ready, session]);
   // Which spaces have Pro, so adding people follows the paid limit (WCW-010).
+  // Read even while checkout is off: the server can grant Pro without Stripe
+  // (founder access, WCW-081), and asking is a plain member-only RPC.
   const uid = session?.user.id ?? null;
   const token = session?.access_token ?? null;
   useEffect(() => {
     if (!ready) return;
-    if (!uid || !token || !billingEnv().enabled) return setProSpaces([]);
+    if (!uid || !token) return setProSpaces([]);
     void import("@/lib/cloud/billingSession").then((m) => m.loadBilling(uid, token)).catch(() => {});
   }, [ready, uid, token]);
   // Free Pro trials (WCW-065): read each shared space's trial once per sign-in,
