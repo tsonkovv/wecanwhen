@@ -27,6 +27,7 @@ import { useAdd } from "@/components/app/add/AddSheet";
 import { KIND_ICON } from "@/components/app/add/kinds";
 import { haptic } from "@/lib/prefs";
 import { holdKey, type ItemAction } from "./ItemMenu";
+import { tr } from "@/lib/i18n";
 
 export function PageHeader({ title, subtitle, end, eyebrow }: { title: ReactNode; subtitle?: ReactNode; end?: ReactNode; eyebrow?: ReactNode }) {
   return (
@@ -86,7 +87,7 @@ export function useUndoToast() {
       const dismiss = showToast({
         body: message,
         uniqueID: "undo",
-        endContent: undo ? <Button label="Undo" variant="ghost" size="md" onClick={() => { undo(); dismiss(); }} /> : undefined,
+        endContent: undo ? <Button label={tr("Undo")} variant="ghost" size="md" onClick={() => { undo(); dismiss(); }} /> : undefined,
       });
     },
     [showToast],

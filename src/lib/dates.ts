@@ -1,4 +1,5 @@
 import { hour12 } from "./prefs";
+import { formatLocale } from "./i18n";
 
 /** Local-calendar helpers. Dates as "YYYY-MM-DD" in the device's time zone; instants as epoch ms. */
 
@@ -81,7 +82,8 @@ export function intervalFrom(iso: string, from: string, to: string) {
   return { start, end };
 }
 
-const L = () => (typeof navigator !== "undefined" ? navigator.language : "en-GB");
+/** Dates follow the app language (./i18n), in the phone's regional style when it matches. */
+const L = () => formatLocale();
 
 /** Clock follows the locale unless the person picked 12 h or 24 h in Settings. */
 export const fmtTime = (ms: number) =>

@@ -148,7 +148,7 @@ export function ProOffer({ session = null, signedIn = !!session }: { session?: C
       )}
       {!env.enabled && (
         <Text type="supporting" color="secondary" textWrap="pretty" id="billing-note">
-          Pro isn’t on sale yet. Everything you use today is free and stays free: shared spaces, Find time, polls, shopping, tasks and splitting costs.
+          Buying Pro opens soon. Until then, every shared space can try it free for 7 days, no card. The basics stay free: shared spaces, Find time, polls, shopping, to-dos and splitting costs.
         </Text>
       )}
       <Text type="supporting" color="secondary" textWrap="pretty">Payment is handled by Stripe. The final price, including any VAT, is shown before you pay. Renews automatically until you cancel; cancel any time.</Text>
