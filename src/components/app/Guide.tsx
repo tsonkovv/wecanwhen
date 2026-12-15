@@ -1,9 +1,10 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
-import { afterGuide, planGuide, unseenNotes, whatsNewSteps, type GuideStep, type ReleaseNote } from "@/lib/domain/guide";
+import { afterGuide, planGuide, unseenNotes, whatsNewSteps, withInstallStep, type GuideStep, type ReleaseNote } from "@/lib/domain/guide";
 import { loadGuideState, onGuideRequest, saveGuideState } from "@/lib/guide";
-import { RELEASE_NOTES, TOUR } from "@/lib/guideContent";
+import { INSTALL_STEP, RELEASE_NOTES, TOUR } from "@/lib/guideContent";
+import { canPromptInstall, installPlatform, isStandalone } from "@/lib/installPrompt";
 import { APP_VERSION } from "@/lib/diagnostics";
 import { getState, useAppState } from "@/lib/store";
 
@@ -17,7 +18,10 @@ let autoDone = false;
 
 const tourRun = (): Run => {
   const name = getState().profile.name || "there";
-  return { kind: "tour", label: "Tour of WeCanWhen", notes: RELEASE_NOTES, steps: TOUR.map((s) => ({ ...s, title: s.title.replace("{name}", name) })) };
+  const steps = TOUR.map((s) => ({ ...s, title: s.title.replace("{name}", name) }));
+  // Last card: put it on the Home Screen (WCW-048), unless it's already there.
+  const all = withInstallStep(steps, INSTALL_STEP, { standalone: isStandalone(), platform: installPlatform(), canPrompt: canPromptInstall() });
+  return { kind: "tour", label: "Tour of WeCanWhen", notes: RELEASE_NOTES, steps: all };
 };
 const newsRun = (notes: ReleaseNote[]): Run => ({
   kind: "whatsNew",

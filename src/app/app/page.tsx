@@ -18,6 +18,7 @@ import { glyph } from "@/components/ui/glyph";
 import { PageHeader, SectionHeader, SpaceFilter, Tile, useShopRows, useTaskRows } from "@/components/ui/kit";
 import { hueFor } from "@/components/ui/spaceHue";
 import { addDays, atLocal, fmtDateLong, fmtDayShort, fmtHours, fmtTime, greeting, isoFromMs, todayISO } from "@/lib/dates";
+import { needsDecision } from "@/lib/domain/pollLoop";
 import { nextSharedTime } from "@/lib/plan";
 import { inScope, spaceById, useAppState, ME } from "@/lib/store";
 import { isOn, usePrefs, type TodayCard } from "@/lib/prefs";
@@ -139,7 +140,7 @@ export default function TodayPage() {
                     startContent={<Tile hue="orange"><Icon icon={glyph("poll")} /></Tile>}
                     label={<Text weight="semibold">{p.question}</Text>}
                     description={`${spaceById(s, p.spaceId)?.name ?? ""} · ${votes} vote${votes === 1 ? "" : "s"}`}
-                    endContent={mine ? <Badge variant="success" label="Voted" /> : <Badge variant="warning" label="Vote" />}
+                    endContent={needsDecision(p, today) ? <Badge variant="info" label="Decide" /> : mine ? <Badge variant="success" label="Voted" /> : <Badge variant="warning" label="Vote" />}
                   />
                 );
               })}

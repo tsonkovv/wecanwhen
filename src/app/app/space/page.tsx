@@ -32,6 +32,7 @@ import { downloadPlanIcs } from "@/lib/calendarFile";
 import { atLocal, fmtDayShort, fmtTime, todayISO } from "@/lib/dates";
 import { balances, formatMoney, suggestSettlements, type Currency } from "@/lib/domain/money";
 import { memberCap } from "@/lib/domain/entitlements";
+import { nudgeText, pollState } from "@/lib/domain/pollLoop";
 import { billingEnv } from "@/lib/billing";
 import { useProSpaces } from "@/lib/proSpaces";
 import { ActionError, actions, memberName, memberRemovalBlock, spaceById, useAppState, ME, type Space, type State } from "@/lib/store";
@@ -212,9 +213,12 @@ function Polls({ s, sp }: { s: State; sp: Space }) {
         <Card variant="muted"><EmptyState isCompact title="No polls yet" description="Ask anything, or pick dates from Find time: date polls turn into plans." /></Card>
       )}
       {polls.map((p) => {
-        const total = p.options.reduce((n, o) => n + o.votes.length, 0);
-        const max = Math.max(...p.options.map((o) => o.votes.length));
+        const st = pollState(p, sp.members.map((m) => m.id), todayISO());
+        const total = st.total;
         const decided = !!p.confirmedOptionId;
+        const closesOn = p.deadline ? fmtDayShort(atLocal(p.deadline, "12:00")) : undefined;
+        const toNudge = st.notVoted.filter((id) => id !== ME);
+        const winnerLabel = p.options.find((o) => o.id === st.winner)?.label;
         return (
           <Card key={p.id} padding={4}>
             <VStack gap={3}>
@@ -222,15 +226,22 @@ function Polls({ s, sp }: { s: State; sp: Space }) {
                 <VStack gap={0.5}>
                   <Heading level={3}>{p.question}</Heading>
                   <Text type="supporting" color="secondary" hasTabularNumbers>
-                    {decided ? "Decided" : `${total} vote${total === 1 ? "" : "s"}${p.deadline ? ` · closes ${fmtDayShort(atLocal(p.deadline, "12:00"))}` : ""}`}
+                    {decided ? "Decided" : `${total} vote${total === 1 ? "" : "s"}${closesOn ? ` · ${st.closed ? "closed" : "closes"} ${closesOn}` : ""}`}
                   </Text>
                 </VStack>
                 <IconButton label="Delete poll" variant="ghost" size="lg" icon={<Icon icon={glyph("trash")} />} onClick={() => { actions.deletePoll(p.id); undo("Poll deleted", () => actions.restore("polls", p)); }} />
               </HStack>
+              {!decided && st.closed && (
+                <Banner
+                  status={st.winner ? "success" : "warning"}
+                  title={st.winner ? `Time to decide: “${winnerLabel}” has the most votes` : st.leaders.length > 1 ? "Time to decide: it’s a tie" : "Voting has closed with no votes"}
+                  description={st.winner ? "Confirm it below to book it for everyone." : st.leaders.length > 1 ? "Pick one of the tied options below." : "Nudge people below, or delete the poll."}
+                />
+              )}
               {p.options.map((o) => {
                 const mine = o.votes.includes(voter);
                 const win = p.confirmedOptionId === o.id;
-                const leading = !decided && max > 0 && o.votes.length === max;
+                const leading = !decided && st.leaders.includes(o.id);
                 return (
                   <VStack key={o.id} gap={2}>
                     <Card variant={win ? "green" : mine ? "purple" : "muted"} padding={3}>
@@ -260,6 +271,19 @@ function Polls({ s, sp }: { s: State; sp: Space }) {
                   </VStack>
                 );
               })}
+              {!decided && toNudge.length > 0 && (
+                <HStack gap={2} wrap="wrap">
+                  <Button
+                    variant="secondary"
+                    label={`Nudge ${toNudge.length === 1 ? nameOf(s, toNudge[0]) : `${toNudge.length} who haven’t voted`}`}
+                    icon={<Icon icon={glyph("share")} />}
+                    onClick={async () => {
+                      const text = nudgeText(p.question, toNudge.map((id) => nameOf(s, id)), closesOn, st.closed);
+                      undo(await sendNudge(text));
+                    }}
+                  />
+                </HStack>
+              )}
               {p.eventId && (() => {
                 const ev = s.events.find((x) => x.id === p.eventId);
                 return (
@@ -510,6 +534,25 @@ function People({ sp }: { sp: Space }) {
       />
     </>
   );
+}
+
+/** Hands the nudge to the phone's share sheet, or copies it. We never send it ourselves. */
+async function sendNudge(text: string): Promise<string> {
+  const url = `${window.location.origin}/app`;
+  if (navigator.share) {
+    try {
+      await navigator.share({ text, url });
+      return "Nudge ready to send";
+    } catch (e) {
+      if ((e as DOMException)?.name === "AbortError") return "Nudge not sent";
+    }
+  }
+  try {
+    await navigator.clipboard.writeText(`${text} ${url}`);
+    return "Nudge copied. Paste it into your chat.";
+  } catch {
+    return "Couldn’t open sharing on this device.";
+  }
 }
 
 async function share(url: string, who?: string) {
