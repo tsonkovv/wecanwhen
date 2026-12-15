@@ -25,7 +25,7 @@ const promises: { title: string; body: string }[] = [
 
 export default function OurPromise() {
   return (
-    <LegalPage title="Our promise" updated="15 December 2026">
+    <LegalPage title="Our promise" updated="15 December 2026" draft>
       <p>
         Planner apps keep doing the same thing: you build your family’s life into them, then the free version gets
         a daily limit, a paywall or ads. We think that’s the fastest way to lose trust, so here is what {BRAND.name}{" "}
