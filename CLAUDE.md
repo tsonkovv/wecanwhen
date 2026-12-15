@@ -38,9 +38,10 @@ The founder approves production deploys, billing activation, spending/purchases,
 1. Pick or open a GitHub issue tied to a backlog ID; say in it who is working on it (Claude / ChatGPT) to avoid collisions.
 2. Branch from latest `main`. Keep PRs small and single-purpose.
 3. Run before proposing: `npm run verify` (lint, tests, release build, typecheck, migration guard) and `npm run e2e` if UI, service worker or data code changed (see README). Changing the stored data shape needs a migration in `src/lib/domain/schema.ts`.
-4. Update `RELEASE-STATUS.md`, `operations/BACKLOG.md` and, if a choice was made, `operations/DECISIONS.md` in the same PR.
-5. In the PR, separate *built and tested* / *mocked* / *blocked* and list founder decisions needed. Never claim results you did not observe.
-6. Review the other agent's PRs when asked; comment, don't force-push others' branches.
+4. A hidden feature (gesture, hold, drag, typed shortcut) ships with its tip in the same PR: `engineering/TIPS.md`.
+5. Update `RELEASE-STATUS.md`, `operations/BACKLOG.md` and, if a choice was made, `operations/DECISIONS.md` in the same PR.
+6. In the PR, separate *built and tested* / *mocked* / *blocked* and list founder decisions needed. Never claim results you did not observe.
+7. Review the other agent's PRs when asked; comment, don't force-push others' branches.
 
 ## Never on the public website
 `release` must contain only the built site. `scripts/check-release.mjs` blocks docs, source, maps, env files and secret-looking strings; CI runs it on every PR. Don't weaken it without a decision record.

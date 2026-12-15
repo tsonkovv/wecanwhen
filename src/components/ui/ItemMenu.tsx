@@ -26,6 +26,7 @@ import type { DropdownMenuOption } from "@astryxdesign/core/DropdownMenu";
 import { glyph } from "./glyph";
 import type { IconName as GlyphName } from "@/components/Icon";
 import { haptic } from "@/lib/prefs";
+import { tipDone } from "@/lib/tips";
 import "./item-menu.css";
 
 export type ItemAction = {
@@ -153,13 +154,15 @@ export function swipeFor(id: string, actions: ItemAction[]): Swipe<string> | und
   const rest = actions.filter((a) => a !== edit && !a.isDestructive);
   type Entry = SwipeAction<string>;
   const leading: Entry[] = [];
-  if (rest.length > 1 || (edit && rest.length === 1)) leading.push({ id: "more", label: "More", icon: <Icon icon="moreHorizontal" />, variant: "neutral", onActivate: () => openItemMenu(id) });
-  else if (rest.length === 1) leading.push({ id: rest[0].id, label: rest[0].short ?? rest[0].label, icon: swipeIcon(rest[0]), variant: "neutral", onActivate: () => rest[0].onSelect() });
+  if (rest.length > 1 || (edit && rest.length === 1)) leading.push({ id: "more", label: "More", icon: <Icon icon="moreHorizontal" />, variant: "neutral", onActivate: () => { haptic("select"); openItemMenu(id); } });
+  else if (rest.length === 1) leading.push({ id: rest[0].id, label: rest[0].short ?? rest[0].label, icon: swipeIcon(rest[0]), variant: "neutral", onActivate: () => { haptic("select"); rest[0].onSelect(); } });
   // Outermost last: Edit sits at the edge the finger pulls from.
-  if (edit) leading.push({ id: "edit", label: edit.short ?? "Edit", icon: swipeIcon(edit), variant: "accent", onActivate: () => edit.onSelect() });
-  const trailing: Entry[] = loud ? [{ id: loud.id, label: loud.short ?? firstWord(loud.label), icon: swipeIcon(loud), variant: "destructive", hasRemoval: !loud.confirms, onActivate: () => loud.onSelect() }] : [];
+  if (edit) leading.push({ id: "edit", label: edit.short ?? "Edit", icon: swipeIcon(edit), variant: "accent", onActivate: () => { haptic("select"); edit.onSelect(); } });
+  const trailing: Entry[] = loud ? [{ id: loud.id, label: loud.short ?? firstWord(loud.label), icon: swipeIcon(loud), variant: "destructive", hasRemoval: !loud.confirms, onActivate: () => { haptic("tap"); loud.onSelect(); } }] : [];
   if (!leading.length && !trailing.length) return undefined;
-  return createSwipe({ leading, trailing });
+  // A swipe that reaches a verb is the "Swipe a row" tip done (WCW-106).
+  const tried = (e: Entry): Entry => ({ ...e, onActivate: (ev) => { tipDone("swipe"); e.onActivate(ev); } });
+  return createSwipe({ leading: leading.map(tried), trailing: trailing.map(tried) });
 }
 
 /** The item a three-dot button belongs to: its row, note or card. */
@@ -185,7 +188,7 @@ export function MoreButton({ actions, label }: { actions: ItemAction[]; label: s
           label={label}
           variant="ghost"
           size="lg"
-          icon={<Icon icon="moreHorizontal" />}
+          icon={<Icon icon="moreHorizontal" color="secondary" />}
           onClick={(e) => { const owner = at.current?.closest<HTMLElement>(`[${KEY}]`); if (owner) { haptic("select"); openInGroup(owner, e.detail > 0); } }}
         />
       </span>
@@ -197,6 +200,7 @@ export function MoreButton({ actions, label }: { actions: ItemAction[]; label: s
         label={label}
         size="lg"
         variant="ghost"
+        icon={<Icon icon="moreHorizontal" color="secondary" />}
         alignment="end"
         items={toOptions(actions)}
         onOpenChange={(open) => {
@@ -337,7 +341,7 @@ export function HoldMenu({ children, actionsFor, label, noteFor }: {
     window.clearTimeout(sink.current);
     window.clearTimeout(hold.current);
     sink.current = window.setTimeout(() => { el.setAttribute("data-holding", ""); press(el, true); }, SINK_AFTER_MS);
-    hold.current = window.setTimeout(() => { start.current = null; holding.current = true; openFor(el, true); }, HOLD_MS);
+    hold.current = window.setTimeout(() => { start.current = null; holding.current = true; openFor(el, true); tipDone("hold"); }, HOLD_MS);
   };
   const onPointerMove = (e: React.PointerEvent) => {
     if (!start.current) return;
@@ -356,6 +360,7 @@ export function HoldMenu({ children, actionsFor, label, noteFor }: {
     start.current = null;
     // A right-click or a long press is a pointer: no keyboard ring on the first row.
     openFor(el, e.nativeEvent instanceof PointerEvent ? e.nativeEvent.pointerType === "touch" : false, true);
+    tipDone("hold");
   };
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (e.key !== "ContextMenu" && !(e.shiftKey && e.key === "F10")) return;

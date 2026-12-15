@@ -79,12 +79,20 @@ export default function SettingsPage() {
 
       {/* ---------- Notifications (WCW-059): account-wide, so they have their own page ---------- */}
       <Card padding={0}>
-        <List aria-label={tr("Notifications")}>
+        <List aria-label={tr("Notifications and tips")}>
         <ListItem
           href="/app/notifications"
           startContent={<Tile hue="purple"><Icon icon={glyph("bell")} /></Tile>}
           label={<Text weight="semibold">{tr("Notifications")}</Text>}
           description={tr("Plans, polls, Who’s in and quiet hours")}
+          endContent={<Icon icon="chevronRight" color="secondary" />}
+        />
+        {/* Tips for hidden features (WCW-106): replay and practice */}
+        <ListItem
+          href="/app/tips"
+          startContent={<Tile hue="purple"><Icon icon={glyph("info")} /></Tile>}
+          label={<Text weight="semibold">{tr("Tips")}</Text>}
+          description={tr("Hold, swipe, paint and other things worth knowing")}
           endContent={<Icon icon="chevronRight" color="secondary" />}
         />
         </List>

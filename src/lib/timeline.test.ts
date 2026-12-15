@@ -44,6 +44,16 @@ describe("day timeline", () => {
     expect(gapsTogether(s, space, "2027-05-17", 60 * 60_000, now).map(hm)).toEqual(["20:30-22:00"]);
   });
 
+  it("carries what a stretch is, where it was named, and splits where the name changes", () => {
+    const s = state([
+      { ...e("me", "2027-05-17", "09:00", "17:00", "busy"), label: "Early" },
+      { ...e("me", "2027-05-17", "17:00", "19:00", "busy"), label: "Gym" },
+      e("me", "2027-05-17", "19:00", "21:00", "busy"),
+    ]);
+    const segs = dayTimeline(s, space, "2027-05-17").rows[0].segs.filter((g) => g.state === "busy");
+    expect(segs.map((g) => [hm(g), g.label])).toEqual([["09:00-17:00", "Early"], ["17:00-19:00", "Gym"], ["19:00-21:00", undefined]]);
+  });
+
   it("is Pro-only unless the space has Pro or it's a preview build", () => {
     expect(timelineUnlocked("s", () => false, false)).toBe(false);
     expect(timelineUnlocked("s", (id) => id === "s", false)).toBe(true);
