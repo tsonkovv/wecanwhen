@@ -46,12 +46,12 @@
        the tab pill's spring, and opens like an iris from the centre. */
     .guide-hole {
       animation: fade-in var(--dur-move) var(--ease-out);
-      transition: transform 420ms var(--ease-spring), width 420ms var(--ease-spring), height 420ms var(--ease-spring);
+      transition: transform var(--dur-move) var(--ease-move, var(--ease-out)), width var(--dur-move) var(--ease-move, var(--ease-out)), height var(--dur-move) var(--ease-move, var(--ease-out));
     }
     .guide-hole[data-on]::after { animation: guide-ring 1.8s var(--ease-out) 450ms infinite; }
     /* Each card arrives like the next card in a deck. */
-    .guide-card[data-ready] { animation: guide-in var(--dur-move) var(--ease-spring) both; }
-    .guide-dots i { transition: width var(--dur-move) var(--ease-spring), background-color var(--dur-quick) var(--ease-out); }
+    .guide-card[data-ready] { animation: guide-in var(--dur-move) var(--ease-out) both; }
+    .guide-dots i { transition: width var(--dur-move) var(--ease-out), background-color var(--dur-quick) var(--ease-out); }
   }
 }
 @keyframes guide-in { from { opacity: 0; transform: translateY(10px) scale(.96); } }
