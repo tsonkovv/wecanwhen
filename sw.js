@@ -12,7 +12,7 @@
  * The worker only manages its own caches (wcw-*); it never touches on-device
  * data (the app's on-device store), so updates and rollbacks keep users' data.
  */
-const VERSION = "0.5.10-c8ed5735176369aa";
+const VERSION = "0.5.11-a9485d39cf7cc6ed";
 const SHELL = `wcw-shell-${VERSION}`;
 const STATIC = `wcw-static-${VERSION}`;
 const APP_PAGES = ["/app", "/app/calendar", "/app/find-time", "/app/add", "/app/spaces", "/app/space", "/app/you", "/app/settings", "/app/install", "/app/pro", "/app/notifications", "/", "/t", "/offline"];
@@ -145,6 +145,8 @@ self.addEventListener("push", (event) => {
       body: typeof d.body === "string" ? d.body : "",
       tag: typeof d.tag === "string" ? d.tag : "wcw",
       renotify: true,
+      // A short double buzz on phones that can (Android); iPhone uses its own alert feel.
+      vibrate: [60, 40, 60],
       icon: "/icons/icon-192.png",
       badge: "/icons/badge-96.png",
       data: { url },
