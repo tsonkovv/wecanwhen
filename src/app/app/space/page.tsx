@@ -269,14 +269,23 @@ function Polls({ s, sp }: { s: State; sp: Space }) {
                     <Card variant={win ? "green" : mine ? "purple" : "muted"} padding={3} className={win && justWon === p.id ? "poll-won" : undefined}>
                       <VStack gap={2}>
                         <HStack justify="between" vAlign="center" gap={2}>
-                          <CheckboxInput
-                            label={o.label}
-                            description={o.votes.length > 0 ? o.votes.map((v) => (v === ME ? "you" : memberName(s, v))).join(", ") : undefined}
-                            labelIcon={win ? <Icon icon={glyph("checkCircle")} color="success" /> : undefined}
-                            value={mine}
-                            isDisabled={decided}
-                            onChange={(on) => { if (on !== o.votes.includes(voter)) { if (on) haptic("tap"); actions.toggleVote(p.id, o.id, voter); } }}
-                          />
+                          {decided ? (
+                            // A decided poll is a result, not a form: no greyed-out checkboxes, the pick reads at full strength.
+                            <HStack gap={2} vAlign="center">
+                              {win && <Icon icon={glyph("checkCircle")} color="success" />}
+                              <VStack gap={0}>
+                                <Text weight={win ? "semibold" : undefined} type={win ? undefined : "supporting"}>{o.label}</Text>
+                                {o.votes.length > 0 && <Text type="supporting">{o.votes.map((v) => (v === ME ? "you" : memberName(s, v))).join(", ")}</Text>}
+                              </VStack>
+                            </HStack>
+                          ) : (
+                            <CheckboxInput
+                              label={o.label}
+                              description={o.votes.length > 0 ? o.votes.map((v) => (v === ME ? "you" : memberName(s, v))).join(", ") : undefined}
+                              value={mine}
+                              onChange={(on) => { if (on !== o.votes.includes(voter)) { if (on) haptic("tap"); actions.toggleVote(p.id, o.id, voter); } }}
+                            />
+                          )}
                           <Text key={o.votes.length} weight="semibold" hasTabularNumbers className="vote-count">{o.votes.length}</Text>
                         </HStack>
                         <ProgressBar label={`${o.label} votes`} isLabelHidden value={total ? (o.votes.length / total) * 100 : 0} variant={win ? "success" : "accent"} />
