@@ -86,7 +86,7 @@ const tick = async (loc) => { await loc.evaluate((e) => e.scrollIntoView({ block
   const [icsDl] = await Promise.all([p.waitForEvent('download'), p.getByRole('button', { name: 'Save to your calendar app' }).click()]);
   p.off('request', onReq);
   const ics = require('fs').readFileSync(await icsDl.path(), 'utf8');
-  ok(/\.ics$/.test(icsDl.suggestedFilename()) && ics.startsWith('BEGIN:VCALENDAR\r\n') && /\r\nBEGIN:VEVENT\r\n/.test(ics) && /\r\nDTSTART:\d{8}T\d{6}Z\r\n/.test(ics), `confirmed plan downloads as ${icsDl.suggestedFilename()}`);
+  ok(/\.ics$/.test(icsDl.suggestedFilename()) && ics.startsWith('BEGIN:VCALENDAR\r\n') && /\r\nBEGIN:VEVENT\r\n/.test(ics) && /\r\nDTSTART:\d{8}T\d{6}Z\r\n/.test(ics) && /\r\nTRIGGER:-PT1H\r\n/.test(ics), `confirmed plan downloads as ${icsDl.suggestedFilename()}`);
   ok(icsReqs.length === 0, 'calendar file is made on the device (no network request)');
   await p.screenshot({ path: `${out}/app-poll.png`, fullPage: true });
 
