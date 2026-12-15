@@ -17,6 +17,7 @@ _Header updated 2026-12-15 by the audit. The "Live" section below is the 2026-12
 
 ## On main
 
+- **Fewer merge conflicts on shared logs (T-031, 2026-12-15):** `.gitattributes` sets `merge=union` for BACKLOG, DECISIONS and RELEASE-STATUS, so a local `git merge main` keeps both sides' new rows. `scripts/check-ids.mjs` (in `npm run verify` and CI) fails on a WCW- or WCW-D ID used twice. Removed a duplicated WCW-063 backlog row and a stale "Proposed" WCW-D72 row left by an earlier merge.
 - **Privacy: shopping suggestions (2026-12-15, founder OK):** /privacy now says the WCW-069 grocery history (`wcw-buys-v1`) stays on the device, is never sent or synced, and is deleted with the space, with all device data and on sign-out.
 - **Decided polls read as a result (audit 2026-12-15):** once a poll is decided its options were still disabled checkboxes, so the winning time was greyed out. Now the pick shows at full strength with a check, the others muted, no checkboxes. *Tested:* `e2e/flow.cjs` asserts no checkboxes after deciding; contrast suite passes.
 - **Natural motion (WCW-072, 2026-12-15):** the theme had Astryx motion about 27% short and bouncing on every entrance; now full-length sheets and panels (410 ms medium), no overshoot on everyday motion, quick presses without a spring-back, iOS-style tab cross-fade, no card cascade, and a bigger 1.2 s celebration when a plan is confirmed. Reduced motion unchanged. Built + verify + e2e; clip in project files motion/wcw-072-natural-motion.mp4; real iPhone ⬜.
