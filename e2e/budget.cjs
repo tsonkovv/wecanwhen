@@ -31,30 +31,40 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
     ok(await prompt.count() === 1, 'Today has one combined Pro prompt');
     ok(/\/app\/pro\?space=/.test(await prompt.getByRole('link').first().getAttribute('href')), 'and it links to Pro for that space');
   } else {
-    ok(await card.getByText(/€1,535/).count() >= 1, 'spent this month shows (€1,535)');
-    ok(await card.getByText(/€365 left/).count() === 1, 'what is left shows');
-    ok(await card.getByText(/€195 · \+€45/).count() === 1, 'energy above the usual is called out');
-    ok(await card.getByText(/€432\.50 to even/).count() === 1, 'scoreboard: who is behind their fair share');
-    // WCW-082: the month split by category, a bar and a meter per line.
-    const bar = card.locator('.budget-split[role="img"]');
-    ok(await bar.count() === 1 && /Rent €1,200/.test(await bar.getAttribute('aria-label')), 'one split bar names each category for screen readers');
-    ok(await bar.locator('.budget-seg').count() === 3, 'three categories have spend this month (rent, bills, groceries)');
-    const where = card.getByRole('list', { name: 'Where it went this month' });
-    ok(await where.getByText('Bills', { exact: true }).count() === 1 && await where.getByText(/of €200/).count() >= 1, 'energy counts under Bills, against its €200');
-    if (SHOTS) await card.screenshot({ path: `${SHOTS}/wcw-082-budget-categories.png` });
+    // WCW-089: one figure up top, the month as days, who paid what, the lines.
+    ok(await card.getByRole('heading', { name: /€\d+ a day/ }).count() === 1, 'the headline is what you can still spend a day');
+    ok(await card.getByText(/rent and bills aside\. €365 of the €1,900 month left overall\./).count() === 1, 'it says what the day figure leaves out, and what is open in all');
+    const strip = card.locator('.budget-days[role="img"]');
+    ok(await strip.count() === 1 && await strip.locator('.budget-day').count() >= 28, 'the month shows as a strip with a column per day');
+    ok(await strip.getByText(/a day$/).count() === 1 && await strip.locator('.budget-days-line').count() === 1, 'the days ahead carry the daily figure as a labelled line');
+    ok(await strip.getByText('€140', { exact: true }).count() === 1, 'the biggest day so far is labelled (the shop, €140; rent and bills stay off the strip)');
+    ok(await card.getByRole('button', { name: 'Add cost' }).count() === 1, 'header actions say what they do');
+    ok(await strip.locator('.budget-day.is-today').count() === 1 && await card.getByText('Today', { exact: true }).count() === 1, 'today is marked and named');
+    const tug = card.locator('.budget-tug[role="img"]');
+    ok(await tug.count() === 1 && /You €1,200, Jamie €335/.test(await tug.getAttribute('aria-label')), 'two people: who paid what, as one bar between them');
+    ok(await card.getByText(/Jamie is €432\.50 behind on this month’s costs\. Jamie paid €135 less than usual\./).count() === 1, 'one basis: fair share of what was spent, plus the usual month');
+    const where = card.getByRole('list', { name: 'Where it goes this month' });
+    ok(await where.getByRole('listitem').count() === 4 && await where.getByText(/\/ €200/).count() >= 1, 'each line shows spent of planned (energy under Bills)');
+    if (SHOTS) await card.screenshot({ path: `${SHOTS}/wcw-089-card-filled.png` });
     await card.getByRole('button', { name: 'Edit budget' }).click();
-    const amounts = card.getByRole('textbox', { name: /Amount/ });
-    ok(await amounts.count() === 4, 'the editor lists the four lines with their amounts');
+    const sheet = p.getByRole('dialog', { name: 'Monthly budget' });
+    await sheet.waitFor();
+    const amounts = sheet.getByRole('textbox', { name: /Amount/ });
+    ok(await amounts.count() === 4, 'the sheet lists the four lines with their amounts');
+    await sheet.getByRole('button', { name: 'Kids' }).click();
+    ok(await amounts.last().inputValue() === '' && await amounts.last().getAttribute('inputmode') === 'decimal', 'a new line starts empty, with the number keypad');
+    await sheet.getByRole('button', { name: 'Remove Kids' }).click();
     await amounts.first().fill('1100');
-    ok(await card.getByText(/€265 left/).count() === 1, 'changing a line updates the card live, before saving');
-    ok(await card.getByText(/€1,800 a month · your part about €900/).count() === 1, 'the total and your part follow the lines');
-    await card.getByRole('button', { name: 'Fun' }).click();
+    ok(await sheet.getByText('€1,800').count() >= 1 && await sheet.getByText(/Your part €900/).count() === 1, 'the total and your part follow the typing');
+    await sheet.getByRole('button', { name: 'Fun' }).click();
+    ok(await amounts.count() === 5, 'an Add chip adds a line');
     await amounts.last().fill('50');
-    ok(await amounts.count() === 5, 'a preset chip adds a line');
-    await card.getByRole('button', { name: 'Remove Eating out' }).click();
-    ok(await card.getByText(/€1,750 a month/).count() === 1, 'removing a line takes it out of the total');
-    if (SHOTS) await card.screenshot({ path: `${SHOTS}/wcw-082-budget-editing.png` });
-    await card.getByRole('button', { name: 'Save budget' }).click();
+    await sheet.getByRole('button', { name: 'Remove Eating out' }).click();
+    ok(await sheet.getByText('€1,750').count() >= 1, 'removing a line takes it out of the total');
+    if (SHOTS) await p.screenshot({ path: `${SHOTS}/wcw-089-sheet.png` });
+    await sheet.getByRole('button', { name: 'Save budget' }).click();
+    await sheet.waitFor({ state: 'hidden' });
+    ok(await card.getByText(/€215 of the €1,750 month left overall/).count() === 1, 'the card shows the saved budget');
     const saved = await p.evaluate(() => JSON.parse(localStorage.getItem('wcw-data-v1')).budgets[0]);
     ok(saved.monthlyMinor === 175000 && saved.categories.map((c) => c.name).join() === 'Rent,Bills,Groceries,Fun', `saved budget is the sum of its lines (${JSON.stringify(saved.categories.map((c) => [c.name, c.plannedMinor]))})`);
     if (SHOTS) await card.screenshot({ path: `${SHOTS}/wcw-077-budget-today.png` });
@@ -72,18 +82,25 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
     await q.getByRole('radio', { name: 'Weekdays, daytime' }).click({ force: true });
     await q.getByRole('heading', { name: 'Who is it for?' }).waitFor();
     await q.getByRole('radio', { name: 'Couple' }).check({ force: true });
+    await q.getByLabel('Your partner').fill('Robin');
     await q.getByRole('button', { name: /share each month \(optional\)/ }).click();
     const amounts = q.getByRole('textbox', { name: /Amount/ });
     ok(await amounts.count() === 4, 'a couple starts with rent, bills, groceries and eating out');
     await amounts.nth(0).fill('9 500');
     await amounts.nth(2).fill('4000');
-    ok(await q.getByText(/13,500(\.00)? a month · your part about .*6,750/).count() === 1, 'the total and your half show as you type');
+    ok(await q.getByText(/13,500/).count() >= 1 && await q.getByText(/Your part .*6,750/).count() === 1, 'the total and your half show as you type');
     if (SHOTS) await q.screenshot({ path: `${SHOTS}/wcw-082-setup.png`, fullPage: true });
     await q.getByRole('button', { name: /^Create/ }).click();
     await q.waitForSelector('main .today-widget');
     const st = await q.evaluate(() => JSON.parse(localStorage.getItem('wcw-data-v1')));
     const couple = st.spaces.find((x) => x.kind === 'couple');
     const bud = st.budgets.find((x) => x.spaceId === couple.id);
+    const fresh = q.locator('.today-widget[data-widget="budget"]');
+    if (await fresh.getByRole('button', { name: 'Edit budget' }).count()) {
+      ok(await fresh.getByText(/days left of a .*13,500 month, rent aside\./).count() === 1, 'empty month: the day figure and the month, no repeated zeros');
+      ok(await fresh.locator('.budget-tug').count() === 0, 'nothing spent yet: no scoreboard to show');
+      if (SHOTS) await fresh.screenshot({ path: `${SHOTS}/wcw-089-card-empty.png` });
+    }
     ok(bud && bud.monthlyMinor === 1350000 && bud.categories.length === 2, `the answer is saved as the couple's budget, empty lines dropped (${JSON.stringify(bud)})`);
     await c2.close();
   }

@@ -27,6 +27,13 @@ select pg_temp.fails('anon cannot count an unknown step', $q$select public.count
 select pg_temp.fails('anon cannot count a null step', $q$select public.count_together_step(null)$q$);
 select pg_temp.fails('anon cannot read the counts', $q$select * from public.together_counts$q$);
 select pg_temp.fails('anon cannot write the counts directly', $q$insert into public.together_counts (step, n) values ('kept', 999)$q$);
+select public.count_together_step('from_tiktok');
+select public.count_together_step('from_tiktok');
+select public.count_together_step('join_tiktok');
+select public.count_together_step('page_groups');
+select pg_temp.fails('anon cannot count an unknown channel', $q$select public.count_together_step('from_evil')$q$);
+select pg_temp.fails('anon cannot read the channel view', $q$select * from private.channel_funnel$q$);
+select pg_temp.fails('anon cannot read the page view', $q$select * from private.page_views$q$);
 select pg_temp.fails('anon cannot read the funnel view', $q$select * from private.together_funnel$q$);
 reset role;
 
@@ -39,7 +46,11 @@ reset role;
 select pg_temp.check('repeated steps add up in one row per day',
   (select n from public.together_counts where step = 'link_made' and day = (now() at time zone 'utc')::date) = 2);
 select pg_temp.check('each step has its own row',
-  (select count(*) from public.together_counts) = 3);
+  (select count(*) from public.together_counts) = 6);
+select pg_temp.check('the channel view pairs visits with sign-ups',
+  (select visits = 2 and signups = 1 from private.channel_funnel where channel = 'tiktok'));
+select pg_temp.check('the page view counts intent pages',
+  (select n = 1 from private.page_views where page = 'groups'));
 select pg_temp.check('the table holds only day, step and number',
   (select array_agg(column_name::text order by ordinal_position) from information_schema.columns
     where table_schema = 'public' and table_name = 'together_counts') = array['day', 'step', 'n']);

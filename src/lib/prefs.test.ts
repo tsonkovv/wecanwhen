@@ -24,9 +24,14 @@ describe("parsePrefs", () => {
   it("keeps setup answers only when they are known values (WCW-061)", () => {
     expect(parsePrefs(JSON.stringify({ work: "nights", ageRange: "35-44" }))).toMatchObject({ work: "nights", ageRange: "35-44" });
     expect(parsePrefs(JSON.stringify({ work: "astronaut", ageRange: 41 }))).toMatchObject({ work: null, ageRange: null });
+    // "Under 18" was removed (2026-12-15): an older stored value reads as not set.
+    expect(parsePrefs(JSON.stringify({ work: "days", ageRange: "u18" }))).toMatchObject({ work: "days", ageRange: null });
     expect(parsePrefs(JSON.stringify({ area: "  Old   Town  " })).area).toBe("Old Town");
     expect(parsePrefs(JSON.stringify({ area: "x".repeat(200) })).area).toHaveLength(60);
     expect(parsePrefs(JSON.stringify({ area: "   " })).area).toBeNull();
+    // Closed "Bring your people" cards (WCW-090): string ids only, no repeats.
+    expect(parsePrefs(JSON.stringify({ inviteHidden: ["s1", "s1", 4, "", null, "s2"] })).inviteHidden).toEqual(["s1", "s2"]);
+    expect(parsePrefs(JSON.stringify({ inviteHidden: "s1" })).inviteHidden).toEqual([]);
   });
 });
 

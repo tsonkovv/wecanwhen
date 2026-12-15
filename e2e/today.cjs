@@ -114,6 +114,48 @@ const rows = (p) => p.$$eval('ul[aria-label="On Today, in order"] > li[data-astr
     ok(JSON.stringify(await cards(p)) === JSON.stringify(first), 'reset restores the suggested order');
   }
 
+  // Invite first (WCW-084): a shared space with only you asks for its people before any Pro ask.
+  {
+    const c2 = await quiet(b, { ...devices['iPhone 13'], locale: 'en-GB' });
+    const q = await c2.newPage();
+    await q.goto(B + '/app');
+    await q.getByLabel('What should we call you?').fill('Sam');
+    await q.getByRole('button', { name: '25–34' }).click();
+    await q.getByRole('button', { name: 'Continue' }).click();
+    await q.getByRole('button', { name: 'Skip this one' }).click();
+    await q.getByRole('radio', { name: 'Friends' }).check({ force: true });
+    await q.getByRole('button', { name: /^Create/ }).click();
+    await q.waitForSelector('main .today-widget');
+    ok(await q.evaluate(() => window.scrollY) === 0, 'Today opens at the top after setup, not where the long setup step was scrolled');
+    const card = q.locator('[data-testid="invite-first"]');
+    ok(await card.getByText('Bring your people into Friends').isVisible(), 'a space with only you asks for its people first');
+    ok(await q.locator('[data-testid="today-pro"]').count() === 0, 'no Pro ask for a space nobody else is in yet');
+    if (SHOTS) await q.screenshot({ path: `${SHOTS}/today-invite-first.png` });
+    // WCW-090: the X closes it for this space, Undo brings it back, and closed stays closed after reload.
+    await q.getByTestId('invite-first-hide').click();
+    await q.waitForSelector('[data-testid="invite-first"]', { state: 'detached' });
+    ok(true, 'the X folds the card away');
+    await q.getByRole('button', { name: 'Undo' }).click();
+    await q.waitForSelector('[data-testid="invite-first"]');
+    ok(true, 'Undo brings it back');
+    await q.getByTestId('invite-first-hide').click();
+    await q.waitForSelector('[data-testid="invite-first"]', { state: 'detached' });
+    await q.reload();
+    await q.waitForSelector('main .today-widget');
+    ok(await q.locator('[data-testid="invite-first"]').count() === 0, 'a closed card stays closed after reload');
+    await q.evaluate(() => { const p = JSON.parse(localStorage.getItem('wcw-prefs') || '{}'); p.inviteHidden = []; localStorage.setItem('wcw-prefs', JSON.stringify(p)); });
+    await q.reload();
+    await q.waitForSelector('[data-testid="invite-first"]');
+    await card.getByRole('link').click();
+    await q.waitForURL(/tab=people/);
+    await q.getByPlaceholder('Add a person by name').fill('Alex');
+    await q.keyboard.press('Enter');
+    await q.goto(B + '/app');
+    await q.waitForSelector('main .today-widget');
+    ok(await q.locator('[data-testid="invite-first"]').count() === 0, 'the ask goes away once someone is in');
+    await c2.close();
+  }
+
   ok(errors.length === 0, `no page errors ${errors.join(' | ')}`);
   await b.close();
 })().catch((e) => { console.error(e); process.exit(1); });

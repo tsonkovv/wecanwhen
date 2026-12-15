@@ -329,7 +329,7 @@ function CardMaker({ t, setStatus }: { t: Together; setStatus: (s: string) => vo
       const root = document.documentElement;
       const dark = root.dataset.theme === "dark" || (root.dataset.theme !== "light" && window.matchMedia("(prefers-color-scheme: dark)").matches);
       const file = await cardFile(t, { shape, dark, initialsOnly: initials });
-      const how = await shareOrSave(file, `${verdict(t.people).headline} #WhenAreWeFree wecanwhen.app/t`);
+      const how = await shareOrSave(file, `${verdict(t.people).headline} #WhenAreWeFree wecanwhen.app/t?s=card`);
       countStep("card_saved");
       setStatus(how === "saved" ? "Picture saved. Post it to your story or send it to your person." : "");
     } catch {

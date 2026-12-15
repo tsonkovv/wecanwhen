@@ -11,7 +11,6 @@ import { Badge } from "@astryxdesign/core/Badge";
 import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
 import { ClickableCard } from "@astryxdesign/core/ClickableCard";
-import { EmptyState } from "@astryxdesign/core/EmptyState";
 import { Heading } from "@astryxdesign/core/Heading";
 import { HStack } from "@astryxdesign/core/HStack";
 import { Icon } from "@astryxdesign/core/Icon";
@@ -32,6 +31,7 @@ import { inScope, spaceById, ME, type State } from "@/lib/store";
 import { tonight, type Evening } from "@/lib/tonight";
 import type { Widget } from "@/lib/todayLayout";
 import dynamic from "next/dynamic";
+import { QuickAdd } from "./QuickAdd";
 import { TimelineCard } from "./Timeline";
 // Photo of the day pulls in the gallery and carousel; load it only when its card is on Today.
 const DayPhotos = dynamic(() => import("@/components/app/DayPhotos").then((m) => m.DayPhotos), { ssr: false });
@@ -140,15 +140,12 @@ function Tonight({ s, now }: WidgetCtx) {
 }
 
 function Upcoming({ s, now, today }: WidgetCtx) {
-  const add = useAdd();
   const horizon = atLocal(addDays(today, 7), "00:00");
   const events = inScope(s, s.events).filter((e) => e.end > now && e.start < horizon).sort((a, b) => a.start - b.start).slice(0, 5);
   return (
-    <Section id="up" title="Coming up" action={<Button variant="ghost" label="Calendar" href="/app/calendar" />}>
+    <Section id="up" title="Coming up" action={events.length ? <Button variant="ghost" label="Calendar" href="/app/calendar" /> : undefined}>
       {events.length === 0 ? (
-        <Card variant="muted">
-          <EmptyState isCompact title="Your week is wide open" description="Claim an evening before work does." actions={<Button label="Add a plan" variant="secondary" onClick={() => add("event")} />} />
-        </Card>
+        <QuickAdd kind="plan" />
       ) : (
         <Card padding={0}>
           <List hasDividers>
@@ -206,9 +203,9 @@ function Tasks({ s, choresShown }: WidgetCtx) {
   // With Chores on Today too, repeating jobs live there and To do keeps the one-offs.
   const tasks = inScope(s, s.tasks).filter((t) => !t.done && !(choresShown && isRepeat(t.repeat))).sort(bySoonest).slice(0, 5);
   return (
-    <Section id="task" title="To do" action={<Button variant="ghost" label="Add task" icon={<Icon icon={glyph("plus")} />} onClick={() => add("task")} />}>
+    <Section id="task" title="To do" action={tasks.length ? <Button variant="ghost" label="Add task" icon={<Icon icon={glyph("plus")} />} onClick={() => add("task")} /> : undefined}>
       {tasks.length === 0 ? (
-        <Card variant="muted"><EmptyState isCompact title="Nothing on anyone’s plate" description="Enjoy it while it lasts." /></Card>
+        <QuickAdd kind="task" />
       ) : (
         <Card padding={0}><List hasDividers>{tasks.map(row)}</List></Card>
       )}
@@ -221,9 +218,9 @@ function Chores({ s }: WidgetCtx) {
   const row = useTaskRows(s, true);
   const chores = inScope(s, s.tasks).filter((t) => !t.done && isRepeat(t.repeat)).sort(bySoonest).slice(0, 6);
   return (
-    <Section id="chore" title="Chores" action={<Button variant="ghost" label="Add chore" icon={<Icon icon={glyph("plus")} />} onClick={() => add("task")} />}>
+    <Section id="chore" title="Chores" action={chores.length ? <Button variant="ghost" label="Add chore" icon={<Icon icon={glyph("plus")} />} onClick={() => add("task")} /> : undefined}>
       {chores.length === 0 ? (
-        <Card variant="muted"><EmptyState isCompact title="No repeating chores yet" description="Bins, plants, bathroom: set them once, take turns." /></Card>
+        <QuickAdd kind="chore" />
       ) : (
         <Card padding={0}><List hasDividers>{chores.map(row)}</List></Card>
       )}
@@ -236,9 +233,9 @@ function Shopping({ s }: WidgetCtx) {
   const row = useShopRows(s);
   const shopping = inScope(s, s.shopping).filter((x) => !x.done);
   return (
-    <Section id="shop" title="Shopping" action={<Button variant="ghost" label="Add items" icon={<Icon icon={glyph("plus")} />} onClick={() => add("shopping")} />}>
+    <Section id="shop" title="Shopping" action={shopping.length ? <Button variant="ghost" label="Add items" icon={<Icon icon={glyph("plus")} />} onClick={() => add("shopping")} /> : undefined}>
       {shopping.length === 0 ? (
-        <Card variant="muted"><EmptyState isCompact title="Nothing to buy" description="Someone will remember the milk. Add it here when they do." /></Card>
+        <QuickAdd kind="shopping" />
       ) : shopping.length <= 4 ? (
         <Card padding={0}><List hasDividers>{shopping.map(row)}</List></Card>
       ) : (
@@ -319,7 +316,7 @@ function Together() {
   return (
     <Card padding={4} className="today-together">
       <HStack gap={3} vAlign="start">
-        <Tile hue="pink"><Icon icon={glyph("link")} /></Tile>
+        <Tile hue="purple"><Icon icon={glyph("link")} /></Tile>
         <VStack gap={2}>
           <VStack gap={0.5}>
             <Text weight="semibold">Someone not on the app yet?</Text>

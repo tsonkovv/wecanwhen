@@ -25,16 +25,17 @@ export const ACCENTS = [
 export type Accent = (typeof ACCENTS)[number]["id"];
 
 /**
- * Style (WCW-076): the page behind the cards, a tint and a quiet pattern, in
- * light and dark. Cards keep their own fills, so text contrast is unchanged.
- * CSS: `html[data-look]` in globals.css; the pattern is drawn by `.shell::before`.
+ * Style (WCW-076, WCW-086): a whole palette (page, cards, sheets, glass, lines,
+ * text, accent) and a quiet pattern, in light and dark. CSS: `html[data-look]`
+ * in globals.css; the pattern is drawn by `.shell::before`. `canvas` (light,
+ * dark) is the page colour, also used for the phone's status bar.
  */
 export const LOOKS = [
-  { id: "paper", label: "Paper" },
-  { id: "dusk", label: "Dusk" },
-  { id: "meadow", label: "Meadow" },
-  { id: "sky", label: "Sky" },
-  { id: "sand", label: "Sand" },
+  { id: "paper", label: "Paper", canvas: ["#FFF7F3", "#1A1225"] },
+  { id: "dusk", label: "Dusk", canvas: ["#F3EEFB", "#15122A"] },
+  { id: "meadow", label: "Meadow", canvas: ["#EEF3E4", "#121A14"] },
+  { id: "sky", label: "Sky", canvas: ["#E9F1FA", "#0E1621"] },
+  { id: "sand", label: "Sand", canvas: ["#F7EFE2", "#1C1712"] },
 ] as const;
 export type Look = (typeof LOOKS)[number]["id"];
 export type TextSize = "s" | "m" | "l" | "xl";
@@ -67,6 +68,8 @@ export interface Prefs {
   ageRange: AgeRange | null;
   /** Town or area, typed by you (optional). */
   area: string | null;
+  /** Spaces whose "Bring your people" card on Today was closed (WCW-090). On this device only. */
+  inviteHidden: string[];
 }
 
 export const DEFAULT_PREFS: Prefs = {
@@ -84,11 +87,16 @@ export const DEFAULT_PREFS: Prefs = {
   work: null,
   ageRange: null,
   area: null,
+  inviteHidden: [],
 };
 
 const pick = <T extends string>(v: unknown, allowed: readonly T[], d: T): T => (allowed.includes(v as T) ? (v as T) : d);
 const list = <T extends string>(v: unknown, allowed: readonly T[]): T[] =>
   Array.isArray(v) ? [...new Set(v.filter((x): x is T => allowed.includes(x as T)))] : [];
+
+/** Space ids: strings only, no repeats, capped so a damaged value can't grow without end. */
+const idList = (v: unknown): string[] =>
+  Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === "string" && x.length > 0 && x.length <= 80))].slice(-50) : [];
 
 /** Anything unknown or damaged falls back to the default, field by field. */
 export function parsePrefs(raw: string | null): Prefs {
@@ -113,6 +121,7 @@ export function parsePrefs(raw: string | null): Prefs {
     work: WORK_IDS.includes(o.work as Work) ? (o.work as Work) : null,
     ageRange: AGE_IDS.includes(o.ageRange as AgeRange) ? (o.ageRange as AgeRange) : null,
     area: cleanArea(o.area),
+    inviteHidden: idList(o.inviteHidden),
   };
 }
 
@@ -127,7 +136,14 @@ export function getPrefs(): Prefs {
   if (memory) return memory;
   let raw: string | null = null;
   try { raw = localStorage.getItem(PREFS_KEY); } catch { /* blocked storage: defaults */ }
-  if (raw !== cacheRaw) { cacheRaw = raw; cache = parsePrefs(raw); }
+  if (raw !== cacheRaw) {
+    cacheRaw = raw;
+    cache = parsePrefs(raw);
+    // Retired age range (no "Under 18" since 2026-12-15): don't keep it on the device.
+    if (raw && /"ageRange"\s*:\s*"u18"/.test(raw)) {
+      try { localStorage.setItem(PREFS_KEY, (cacheRaw = JSON.stringify(cache))); } catch { /* blocked storage: it already reads as not set */ }
+    }
+  }
   return cache;
 }
 
@@ -136,6 +152,11 @@ export function applyPrefs(p: Prefs, root: HTMLElement = document.documentElemen
   const set = (name: string, v: string | null) => (v === null ? root.removeAttribute(name) : root.setAttribute(name, v));
   set("data-accent", p.accent === "plum" ? null : p.accent);
   set("data-look", p.look === "paper" ? null : p.look);
+  // The phone's status bar matches the style's page (theme-color metas, one per scheme).
+  const canvas = (LOOKS.find((l) => l.id === p.look) ?? LOOKS[0]).canvas;
+  document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]').forEach((m) => {
+    m.content = (m.media || "").includes("dark") ? canvas[1] : canvas[0];
+  });
   set("data-text", p.textSize === "m" ? null : p.textSize);
   set("data-motion", p.motion === "reduced" ? "reduced" : null);
 }

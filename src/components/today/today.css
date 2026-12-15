@@ -1,6 +1,10 @@
 /* Today cards (WCW-057): the one custom piece is the Your week strip; everything
    else is Astryx. Arrange Today uses Astryx's reorderable List and its motion. */
 @layer app {
+  /* A card with nothing to show (no polls, no costs…) renders nothing; drop its wrapper so the
+     page's gap isn't counted twice. */
+  .today-widget:empty { display: none; }
+
   /* ---------- Your week: seven ticket stubs ---------- */
   .week-strip { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
   .week-day { display: grid; justify-items: center; gap: 6px; }

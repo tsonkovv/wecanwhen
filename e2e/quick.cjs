@@ -69,6 +69,13 @@ const small = (p) => p.evaluate(() => [...document.querySelectorAll('main [role=
   ok(await p.getByRole('group', { name: 'Quick days' }).getByRole('button', { pressed: true }).count() <= 1, 'due day set from the line');
   await p.screenshot({ path: `${SHOTS}/wcw-069-quick-task.png` });
   ok((await small(p)).length === 0, `to-do form tap targets ≥ 40 px ${JSON.stringify(await small(p))}`);
+  // Round 3: one row of days plus a calendar chip; the date field only opens when asked.
+  ok(await p.getByRole('group', { name: 'Quick days' }).getByRole('button').count() <= 3, 'day chips: Today, Tomorrow, Pick day');
+  await p.getByRole('group', { name: 'Quick days' }).getByRole('button').last().click(); // "Pick day", or the day the line named
+  ok(await p.getByLabel('Day', { exact: true }).or(p.getByLabel('Due', { exact: true })).count() >= 1, 'calendar chip opens the date field');
+  // Weekly is already on from "every tue".
+  await p.getByRole('switch', { name: 'Every other week' }).click();
+  ok(await p.getByText(/then every other /).count() === 1, 'every other week says when it comes back');
   await p.getByRole('group', { name: 'Repeats' }).getByRole('button', { name: 'Monthly' }).click();
   await p.getByRole('button', { name: 'Add task' }).click();
   await p.waitForTimeout(600);

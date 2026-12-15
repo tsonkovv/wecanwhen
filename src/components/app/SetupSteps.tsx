@@ -168,7 +168,7 @@ export function WhoForStep({ onCreate, onBack, onKind, currency }: { onCreate: (
                 </VStack>
                 <span className="no-shrink"><Button variant="ghost" label="Skip" onClick={() => setBudget(null)} /></span>
               </HStack>
-              <BudgetFields value={budget} onChange={setBudget} currency={currency} people={Math.max(kind === "couple" ? 2 : 1, 1 + who.filter((p) => p.trim()).length)} kind={kind} hasBar />
+              <BudgetFields value={budget} onChange={setBudget} currency={currency} people={Math.max(kind === "couple" ? 2 : 1, 1 + who.filter((p) => p.trim()).length)} kind={kind} ringSize={96} />
             </VStack>
           </Card>
         ) : (
