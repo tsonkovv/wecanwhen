@@ -649,10 +649,10 @@ export const actions = {
    */
   editPoll(id: string, question: string, drafts: OptionDraft[], deadline?: string) {
     const p = get().polls.find((x) => x.id === id);
-    if (!p || p.confirmedOptionId) throw new ActionError("A decided poll can’t be changed.");
-    if (!question.trim()) throw new ActionError("Ask a question.");
+    if (!p || p.confirmedOptionId) throw new ActionError(tr("A decided poll can’t be changed."));
+    if (!question.trim()) throw new ActionError(tr("Ask a question."));
     const { poll, cleared } = applyPollEdit(p, question, drafts, deadline, uid);
-    if (poll.options.length < 2) throw new ActionError("Add at least two options.");
+    if (poll.options.length < 2) throw new ActionError(tr("Add at least two options."));
     update((s) => ({ polls: s.polls.map((x) => (x.id === id ? poll : x)) }));
     return cleared;
   },

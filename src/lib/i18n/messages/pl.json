@@ -305,5 +305,7 @@
     "few": "podział na {n}",
     "many": "podział na {n}",
     "other": "podział na {n}"
-  }
+  },
+  "A decided poll can’t be changed.": "Rozstrzygniętej ankiety nie można już zmienić.",
+  "Ask a question.": "Wpisz pytanie."
 }

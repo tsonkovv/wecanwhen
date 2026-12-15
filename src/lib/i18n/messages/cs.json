@@ -305,5 +305,7 @@
     "few": "rozděleno na {n} díly",
     "many": "rozděleno na {n} dílu",
     "other": "rozděleno na {n} dílů"
-  }
+  },
+  "A decided poll can’t be changed.": "Rozhodnutou anketu už nejde změnit.",
+  "Ask a question.": "Napiš otázku."
 }
