@@ -13,6 +13,7 @@
  *   9. e2e/whosin.cjs   Who's in on a plan: going/maybe/can't, cost split between the people going
  *  10. e2e/notify.cjs   Notifications: never asked on load or signed out; Notifications page
  *  11. e2e/paint.cjs    Paint shifts: drag and finger-drag paint, tap off, eraser, Undo, own buttons
+ *  12. e2e/today.cjs    Today cards: order by kind of space; Arrange Today (Pro, or NEXT_PUBLIC_PRO_PREVIEW=1)
  * Set BASE_URL to run flow.cjs against an already running server instead.
  * Set SCREENSHOT_DIR to keep screenshots out of docs/ (CI does).
  */
@@ -54,6 +55,8 @@ console.log("\n▶ Notifications");
 failed += (await run("e2e/notify.cjs")) ? 1 : 0;
 console.log("\n▶ Paint shifts");
 failed += (await run("e2e/paint.cjs")) ? 1 : 0;
+console.log("\n▶ Today cards");
+failed += (await run("e2e/today.cjs")) ? 1 : 0;
 server?.close();
 console.log(failed ? `\n✗ ${failed} e2e suite(s) failed` : "\n✓ e2e suites passed");
 process.exit(failed ? 1 : 0);

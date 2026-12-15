@@ -1,0 +1,24 @@
+/* Today cards (WCW-057): the one custom piece is the Your week strip; everything
+   else is Astryx. Arrange Today uses Astryx's reorderable List and its motion. */
+@layer app {
+  /* ---------- Your week: seven ticket stubs ---------- */
+  .week-strip { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+  .week-day { display: grid; justify-items: center; gap: 6px; }
+  .week-letter { font-size: 12px; font-weight: 700; color: var(--color-text-secondary); }
+  .week-cell {
+    width: 100%; max-width: 44px; aspect-ratio: 3 / 4; display: grid; place-items: center; border-radius: 10px;
+    font-family: var(--font-family-heading); font-weight: 800; font-variant-numeric: tabular-nums; font-size: 15px;
+    border: 1.5px dashed var(--color-border); color: var(--color-text-secondary);
+  }
+  .week-free .week-cell { border: 1.5px solid var(--color-border-green); background: var(--color-background-green); color: var(--color-text-green); }
+  .week-busy .week-cell {
+    border: 1.5px solid var(--color-border); color: var(--color-text-primary);
+    background: repeating-linear-gradient(135deg, var(--color-background-surface) 0 5px, var(--color-border) 5px 6px);
+  }
+  .week-mixed .week-cell {
+    border: 1.5px solid var(--color-border-green); color: var(--color-text-primary);
+    background: linear-gradient(to bottom, var(--color-background-green) 50%, var(--color-background-surface) 50%);
+  }
+  .week-day:first-child .week-letter { color: var(--color-accent); }
+
+}
