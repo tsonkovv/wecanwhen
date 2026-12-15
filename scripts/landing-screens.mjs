@@ -51,6 +51,12 @@ for (const [scheme, suffix] of [["light", ""], ["dark", "-dark"]]) {
   await p.getByLabel("What should we call you?").fill("Emma");
   await p.getByRole("button", { name: /demo data/i }).click();
   await p.getByRole("heading", { level: 1, name: /Emma/ }).waitFor();
+  // Drop the date line above the greeting: the sign-up peek shows this top
+  // slice, and a capture date ("Tuesday 15 December") looks stale a day later.
+  await p.evaluate(() => {
+    const eyebrow = document.querySelector("h1")?.previousElementSibling;
+    if (eyebrow instanceof HTMLElement) eyebrow.style.display = "none";
+  });
   await save(p, "today", suffix);
 
   const spaceId = (name) => p.evaluate((n) => JSON.parse(localStorage.getItem("wcw-data-v1")).spaces.find((s) => s.name === n).id, name);
