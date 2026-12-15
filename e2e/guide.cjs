@@ -33,6 +33,10 @@ const guideState = (p) => p.evaluate(() => JSON.parse(localStorage.getItem('wcw-
   await tour.waitFor({ timeout: 5000 });
   ok(await tour.getByRole('heading', { name: /^Welcome, / }).isVisible(), 'tour opens after setup with a welcome card');
   ok(await p.evaluate(() => document.activeElement?.classList.contains('guide-card')), 'focus moves into the card');
+  // Closing the app mid-tour: the next start offers the tour again, never "What's new".
+  await p.reload();
+  await tour.waitFor({ timeout: 5000 });
+  ok(await p.getByRole('dialog', { name: 'What’s new' }).count() === 0, 'an unfinished tour comes back, not What’s new');
   await tour.getByRole('button', { name: 'Show me' }).click();
   ok(await holeOn(p, '[data-tour="nav-today"]'), 'step 2 spotlights the Today tab');
   if (SHOTS) await p.screenshot({ path: `${SHOTS}/guide-tour-today.png` });
