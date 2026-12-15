@@ -429,7 +429,13 @@ async function apply(c: SupabaseClient, op: Op) {
     // one row per space; never deleted on its own (0 = no budget), goes with its space
     const b = s.budgets.find((x) => x.id === op.id);
     if (op.op === "del" || !b) return;
-    const r = await c.from("space_budgets").upsert(budgetRow(b));
+    let r = await c.from("space_budgets").upsert(budgetRow(b));
+    // Database without the categories column yet (WCW-082 migration not applied): keep the total in sync.
+    if (r.error && /categories/.test(r.error.message ?? "")) {
+      const { categories: _c, ...plain } = budgetRow(b);
+      void _c;
+      r = await c.from("space_budgets").upsert(plain);
+    }
     if (r.error && missingTable(r.error, "space_budgets")) throw new Error("Budgets wait until the database supports them");
     check(r);
     return;
@@ -529,7 +535,7 @@ async function responsesOrNull(c: SupabaseClient): Promise<ResponseRow[] | null>
 /** Monthly budgets (WCW-077), or null while the table doesn't exist yet. */
 async function budgetsOrNull(c: SupabaseClient): Promise<BudgetRow[] | null> {
   try {
-    return await all<BudgetRow>(c, "space_budgets", "space_id, currency, monthly_minor, updated_at", undefined, "space_id");
+    return await all<BudgetRow>(c, "space_budgets", "*", undefined, "space_id");
   } catch (e) {
     if (e instanceof SyncError && /space_budgets|PGRST205|42P01|schema cache|does not exist/i.test(e.message)) return null;
     throw e;

@@ -466,10 +466,26 @@ describe("sync engine (WCW-036)", () => {
     await boot(linked());
     store.actions.setBudget(S, "CZK", 950000);
     await sync.syncNow();
-    expect(db.rows("space_budgets")).toEqual([{ space_id: S, currency: "CZK", monthly_minor: 950000 }]);
+    expect(db.rows("space_budgets")).toEqual([{ space_id: S, currency: "CZK", monthly_minor: 950000, categories: [] }]);
     db.rows("space_budgets")[0].monthly_minor = 1000000; // the partner changed it
     await sync.syncNow();
     expect(store.getState().budgets).toMatchObject([{ id: S, spaceId: S, currency: "CZK", monthlyMinor: 1000000 }]);
+    expect(outbox()).toEqual([]);
+  });
+
+  it("uploads budget categories and keeps the total in sync before the column exists (WCW-082)", async () => {
+    await boot(linked());
+    const cats = [{ id: "r", name: "Rent", plannedMinor: 600000, preset: "rent" as const }, { id: "g", name: "Groceries", plannedMinor: 250000 }];
+    store.actions.setBudget(S, "CZK", 0, cats);
+    expect(store.getState().budgets[0].monthlyMinor).toBe(850000);
+    await sync.syncNow();
+    expect(db.rows("space_budgets")).toEqual([{ space_id: S, currency: "CZK", monthly_minor: 850000, categories: cats }]);
+    await sync.syncNow();
+    expect(store.getState().budgets[0].categories).toEqual(cats);
+    db.hook = (c) => (c.table === "space_budgets" && c.action === "upsert" && JSON.stringify(c.payload).includes("categories") ? { error: { code: "PGRST204", message: "Could not find the 'categories' column of 'space_budgets'" }, status: 400 } : undefined);
+    store.actions.setBudget(S, "CZK", 0, [{ id: "r", name: "Rent", plannedMinor: 700000 }]);
+    await sync.syncNow();
+    expect(db.rows("space_budgets")[0].monthly_minor).toBe(700000);
     expect(outbox()).toEqual([]);
   });
 

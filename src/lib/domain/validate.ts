@@ -34,6 +34,7 @@ const rec = (fields: Record<string, (x: unknown) => boolean>): Check => (x) =>
 const member = (x: unknown) => isRec(x) && rec({ id: str, name: str, account: opt(bool) })(x);
 /** Who's in answers (WCW-052): member id -> going | maybe | no. */
 const rsvpMap = (x: unknown) => isRec(x) && Object.values(x).every(oneOf(["going", "maybe", "no"]));
+const budgetCategory = (x: unknown) => isRec(x) && rec({ id: str, name: str, plannedMinor: int, preset: opt(str) })(x);
 const share = (x: unknown) => isRec(x) && rec({ memberId: str, amountMinor: int })(x);
 const pollOption = (x: unknown) =>
   isRec(x) && rec({ id: str, label: str, start: opt(num), end: opt(num), votes: listOf(str) })(x);
@@ -52,7 +53,7 @@ export const ITEM_CHECKS: Record<string, Check> = {
   }),
   expenses: rec({ id: str, spaceId: str, title: str, paidBy: str, currency: oneOf(CURRENCIES), totalMinor: int, shares: listOf(share), date: str }),
   settlements: rec({ id: str, spaceId: str, from: str, to: str, currency: oneOf(CURRENCIES), amountMinor: int, date: str }),
-  budgets: rec({ id: str, spaceId: str, currency: oneOf(CURRENCIES), monthlyMinor: int, updatedAt: num }),
+  budgets: rec({ id: str, spaceId: str, currency: oneOf(CURRENCIES), monthlyMinor: int, updatedAt: num, categories: opt(listOf(budgetCategory)) }),
 };
 
 const PROFILE_DEFAULT = { name: "", onboarded: false, currency: "EUR" };

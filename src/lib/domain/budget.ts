@@ -167,3 +167,101 @@ export function splitByItems(items: Share[], extraMinor = 0): { totalMinor: numb
 export function payBackText(o: { space: string; amount: string; latest?: string }): string {
   return `${o.space}: your part comes to ${o.amount}${o.latest ? ` (latest: ${o.latest})` : ""}. Mark it paid in WeCanWhen once you've sent it.`;
 }
+
+/* ---------------- categories (WCW-082) ---------------- */
+
+/** A line of the monthly budget: rent, bills, groceries… `preset` keeps the built-in words after a rename. */
+export interface BudgetCategory { id: string; name: string; plannedMinor: number; preset?: PresetId }
+
+export const PRESETS = ["rent", "bills", "groceries", "eating", "transport", "kids", "fun"] as const;
+export type PresetId = (typeof PRESETS)[number];
+
+export const PRESET_NAME: Record<PresetId, string> = {
+  rent: "Rent", bills: "Bills", groceries: "Groceries", eating: "Eating out", transport: "Transport", kids: "Kids", fun: "Fun",
+};
+
+/** Words that put a cost under a built-in category (English and Czech, lower case, no accents). */
+const PRESET_WORDS: Record<PresetId, string[]> = {
+  rent: ["rent", "mortgage", "najem", "hypoteka", "landlord"],
+  bills: ["bill", "bills", "energy", "electricity", "power", "gas", "water", "internet", "wifi", "broadband", "phone", "mobile", "insurance", "netflix", "spotify", "subscription", "tv", "council tax", "elektrina", "plyn", "voda", "pojisteni", "inkaso", "fees", "poplatky"],
+  groceries: ["grocery", "groceries", "shop", "shopping", "supermarket", "food", "lidl", "tesco", "albert", "billa", "kaufland", "penny", "rohlik", "aldi", "market", "nakup", "potraviny"],
+  eating: ["pizza", "restaurant", "dinner", "lunch", "breakfast", "takeaway", "take away", "delivery", "wolt", "foodora", "coffee", "cafe", "bar", "drinks", "sushi", "burger", "kebab", "restaurace"],
+  transport: ["fuel", "petrol", "diesel", "taxi", "uber", "bolt", "train", "bus", "tram", "metro", "parking", "ticket", "car", "benzin", "jizdenka"],
+  kids: ["kids", "school", "daycare", "nursery", "nappies", "diapers", "toys", "skolka", "skola"],
+  fun: ["cinema", "movie", "concert", "games", "gym", "trip", "holiday", "tickets", "kino", "dovolena"],
+};
+
+const fold = (t: string) => t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
+const hasWord = (text: string, w: string) => new RegExp(`(^|[^a-z0-9])${w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}([^a-z0-9]|$)`).test(text);
+
+/**
+ * Which category a cost belongs to, read from its title: the category's own
+ * name first ("Rent" → Rent, "Kids' football" → Kids), then a built-in
+ * category's words ("Electricity" → Bills), else null (shown as Other).
+ */
+export function categoryOf(title: string, cats: readonly BudgetCategory[]): string | null {
+  const t = fold(title);
+  if (!t) return null;
+  for (const c of cats) {
+    const n = fold(c.name);
+    if (n && (hasWord(t, n) || hasWord(t, n.replace(/s$/, "")))) return c.id;
+  }
+  for (const c of cats) {
+    if (c.preset && PRESET_WORDS[c.preset].some((w) => hasWord(t, w))) return c.id;
+  }
+  return null;
+}
+
+export interface CategoryScore { id: string; name: string; plannedMinor: number; spentMinor: number; usualMinor: number | null }
+export const OTHER_ID = "other";
+
+/**
+ * This month's spend per category, in category order, with "Other" last when
+ * something didn't match. usual = average of the history months that had costs.
+ */
+export function categoryScores(input: {
+  expenses: BudgetExpense[];
+  currency: Currency;
+  month: string;
+  categories: readonly BudgetCategory[];
+  history?: number;
+}): CategoryScore[] {
+  const mine = input.expenses.filter((e) => e.currency === input.currency);
+  const byMonth = new Map<string, BudgetExpense[]>();
+  for (const e of mine) byMonth.set(monthOf(e.date), [...(byMonth.get(monthOf(e.date)) ?? []), e]);
+  const past: BudgetExpense[][] = [];
+  let m = input.month;
+  for (let guard = 0; past.length < (input.history ?? 3) && guard < 24; guard++) {
+    m = prevMonth(m);
+    const xs = byMonth.get(m);
+    if (xs?.length) past.push(xs);
+  }
+  const sum = (xs: BudgetExpense[], id: string) => xs.reduce((s, e) => s + ((categoryOf(e.title, input.categories) ?? OTHER_ID) === id ? e.totalMinor : 0), 0);
+  const now = byMonth.get(input.month) ?? [];
+  const rows = [...input.categories.map((c) => ({ id: c.id, name: c.name, plannedMinor: c.plannedMinor })), { id: OTHER_ID, name: "Other", plannedMinor: 0 }];
+  return rows
+    .map((r) => ({ ...r, spentMinor: sum(now, r.id), usualMinor: past.length ? Math.round(past.reduce((s, xs) => s + sum(xs, r.id), 0) / past.length) : null }))
+    .filter((r) => r.id !== OTHER_ID || r.spentMinor > 0);
+}
+
+/** Checks and cleans categories typed by a person: names trimmed and unique, amounts whole minor units, at most 8 (the chart's colours). */
+export function cleanCategories(cats: readonly BudgetCategory[]): BudgetCategory[] {
+  const seen = new Set<string>();
+  const out: BudgetCategory[] = [];
+  for (const c of cats) {
+    const name = c.name.trim().replace(/\s+/g, " ").slice(0, 40);
+    if (!name || seen.has(fold(name))) continue;
+    if (!Number.isSafeInteger(c.plannedMinor) || c.plannedMinor < 0) throw new RangeError("amounts must be non-negative integers");
+    seen.add(fold(name));
+    out.push({ id: c.id, name, plannedMinor: c.plannedMinor, ...(c.preset && PRESETS.includes(c.preset) ? { preset: c.preset } : {}) });
+  }
+  return out.slice(0, 8);
+}
+
+/** Starting categories by kind of space, amounts left for the person to fill. */
+export function suggestedPresets(kind: string): PresetId[] {
+  if (kind === "couple") return ["rent", "bills", "groceries", "eating"];
+  if (kind === "family") return ["rent", "bills", "groceries", "kids"];
+  if (kind === "household") return ["rent", "bills", "groceries"];
+  return ["groceries", "eating", "transport", "fun"];
+}
