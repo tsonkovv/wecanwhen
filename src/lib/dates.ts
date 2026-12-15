@@ -86,6 +86,8 @@ const L = () => (typeof navigator !== "undefined" ? navigator.language : "en-GB"
 /** Clock follows the locale unless the person picked 12 h or 24 h in Settings. */
 export const fmtTime = (ms: number) =>
   new Intl.DateTimeFormat(L(), { hour: "numeric", minute: "2-digit", hour12: hour12() }).format(ms);
+/** fmtTime for tight rows: "6 PM" instead of "6:00 PM"; a 24-hour clock keeps "18:00". */
+export const fmtTimeShort = (ms: number) => fmtTime(ms).replace(/:00(?=\s)/, "");
 export const fmtDayShort = (ms: number) =>
   new Intl.DateTimeFormat(L(), { weekday: "short", day: "numeric", month: "short" }).format(ms);
 export const fmtDateLong = (iso: string) =>

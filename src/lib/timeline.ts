@@ -1,0 +1,76 @@
+import { findCandidateWindows } from "./domain/availability";
+import { addDays, atLocal } from "./dates";
+import { participantsFor } from "./plan";
+import { isProSpace } from "./proSpaces";
+import type { Space, State } from "./store";
+
+/**
+ * Day timeline (WCW-062): one day of a space laid out on a time-of-day track, one row
+ * per person, so a group sees where their shifts and busy time leave a gap: a free
+ * hour for coffee, an hour and a half for the gym. The track runs 06:00 to 06:00 the
+ * next morning so night shifts show whole. Positions are real instants, so a clock
+ * change day is simply 23 or 25 hours long. Unknown is never free (PRODUCT-CONTRACT).
+ */
+
+export type SegState = "free" | "busy" | "unknown";
+export interface Seg { start: number; end: number; state: SegState }
+export interface Row { memberId: string; segs: Seg[] }
+export interface Gap { start: number; end: number }
+
+/** Where the track starts and ends for a day. */
+export function trackBounds(day: string, from = "06:00") {
+  return { start: atLocal(day, from), end: atLocal(addDays(day, 1), from) };
+}
+
+/** One person's day as free / busy / unknown stretches; busy wins where entries overlap. */
+export function rowFor(s: State, space: Space, memberId: string, start: number, end: number): Seg[] {
+  const mine = s.availability.filter((a) => a.spaceId === space.id && a.memberId === memberId && a.end > start && a.start < end);
+  const cuts = new Set([start, end]);
+  for (const a of mine) {
+    if (a.start > start) cuts.add(a.start);
+    if (a.end < end) cuts.add(a.end);
+  }
+  const pts = [...cuts].sort((x, y) => x - y);
+  const out: Seg[] = [];
+  for (let i = 0; i < pts.length - 1; i++) {
+    const a = pts[i], b = pts[i + 1];
+    const over = mine.filter((e) => e.start < b && e.end > a);
+    const state: SegState = over.some((e) => e.status === "busy") ? "busy" : over.some((e) => e.status === "free") ? "free" : "unknown";
+    const last = out[out.length - 1];
+    if (last && last.state === state && last.end === a) last.end = b;
+    else out.push({ start: a, end: b, state });
+  }
+  return out;
+}
+
+/**
+ * Stretches where every person has said free for at least `minMs`, on the track of `day`.
+ * Past time is left out: a gap that already started begins now.
+ */
+export function gapsTogether(s: State, space: Space, day: string, minMs: number, now = Date.now()): Gap[] {
+  const { start, end } = trackBounds(day);
+  const rangeStart = Math.max(start, now);
+  if (space.members.length < 2 || rangeStart >= end) return [];
+  return findCandidateWindows(participantsFor(s, space), { rangeStart, rangeEnd: end, minDurationMs: minMs, includePossible: false })
+    .filter((w) => w.kind === "confirmed")
+    .map(({ start: a, end: b }) => ({ start: a, end: b }))
+    .sort((a, b) => a.start - b.start);
+}
+
+export function dayTimeline(s: State, space: Space, day: string): { start: number; end: number; rows: Row[] } {
+  const { start, end } = trackBounds(day);
+  return { start, end, rows: space.members.map((m) => ({ memberId: m.id, segs: rowFor(s, space, m.id, start, end) })) };
+}
+
+/**
+ * Pro gate for the timeline (WCW-D70): true = only
+ * spaces with Pro see it. Reads the existing per-space Pro status (src/lib/proSpaces.ts);
+ * the single Pro check for every feature is brain task T-039 and will replace this read.
+ * NEXT_PUBLIC_PRO_PREVIEW=1 at build time opens it for previews and tests.
+ */
+export const TIMELINE_NEEDS_PRO = true;
+const PREVIEW = process.env.NEXT_PUBLIC_PRO_PREVIEW === "1";
+
+export function timelineUnlocked(spaceId: string, isPro: (id: string) => boolean = isProSpace, preview = PREVIEW): boolean {
+  return !TIMELINE_NEEDS_PRO || preview || isPro(spaceId);
+}
