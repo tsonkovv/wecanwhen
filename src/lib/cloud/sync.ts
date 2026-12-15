@@ -13,9 +13,10 @@ import { forgetBuys } from "../buys";
 import { forgetSeen } from "../seenLists";
 import { emptyState, getState, onLocalChange, onRetrySave, replaceState, reportOutboxSaved, saveFailedNow, type CalEvent, type State } from "../store";
 import { pickProfileName } from "./displayName";
+import { KEEP_DAYS, trimActivity } from "../domain/activity";
 import { COLLECTIONS, diffState, enqueue, mergePending, opKey, remapSpace, sortForFlush, type ItemKind, type Op } from "./diff";
 import {
-  availabilityRow, budgetRow, eventRow, expenseArgs, isUuid, LOCAL_ME, noteRow, othersWithAccount, pollRows, responseRows, rowsToLocal, settlementRow, shopRow, taskRow, DETAIL_COLUMNS, type BudgetRow, type TaskRow,
+  activityRow, availabilityRow, budgetRow, eventRow, expenseArgs, isUuid, LOCAL_ME, noteRow, othersWithAccount, pollRows, responseRows, rowsToLocal, settlementRow, shopRow, taskRow, DETAIL_COLUMNS, SHOP_WHO_COLUMNS, type ActivityRow, type BudgetRow, type ShopRow, type TaskRow,
   type CloudRows, type MeMap, type ResponseRow,
 } from "./mapping";
 
@@ -325,7 +326,7 @@ function asSyncError(e: unknown): SyncError {
 
 const TABLE: Record<ItemKind, string> = {
   event: "events", availability: "availability", task: "tasks", shopping: "shopping_items", note: "notes",
-  poll: "polls", expense: "expenses", settlement: "settlements", budget: "space_budgets",
+  poll: "polls", expense: "expenses", settlement: "settlements", budget: "space_budgets", activity: "list_activity",
 };
 
 /**
@@ -474,7 +475,25 @@ async function apply(c: SupabaseClient, op: Op) {
       } else check(r);
       break;
     }
-    case "shopping": check(await c.from(table).upsert(shopRow(item as never))); break;
+    case "shopping": {
+      let row: Partial<ShopRow> = shopRow(item as never);
+      let r = await c.from(table).upsert(row);
+      // Database without the who-did-what columns yet (WCW-102 migration not applied): the item still goes up.
+      if (r.error && SHOP_WHO_COLUMNS.some((k) => (r.error?.message ?? "").includes(k))) {
+        row = Object.fromEntries(Object.entries(row).filter(([k]) => !(SHOP_WHO_COLUMNS as readonly string[]).includes(k)));
+        r = await c.from(table).upsert(row);
+      }
+      check(r);
+      break;
+    }
+    case "activity": {
+      // Only my own lines go up (the database names me on them); a history line is never changed once written.
+      if ((item as unknown as { by: string }).by !== LOCAL_ME) return;
+      const r = await c.from(table).upsert(activityRow(item as never), { ignoreDuplicates: true });
+      if (r.error && missingTable(r.error, "list_activity")) return; // database without the history yet: it stays on this device
+      check(r);
+      break;
+    }
     case "note": check(await c.from(table).upsert(noteRow(item as never))); break;
     case "settlement": check(await c.from(table).upsert(settlementRow(item as never, me))); break;
     case "expense": check(await c.rpc("save_expense", expenseArgs(item as never, me))); break;
@@ -550,6 +569,16 @@ async function budgetsOrNull(c: SupabaseClient, scope: Scope): Promise<BudgetRow
   }
 }
 
+/** The last two weeks of list history (WCW-102); null while the database doesn't have it. */
+async function activityOrNull(c: SupabaseClient, scope: Scope): Promise<ActivityRow[] | null> {
+  try {
+    return await all<ActivityRow>(c, "list_activity", "*", { col: "at", iso: new Date(Date.now() - KEEP_DAYS * 86_400_000).toISOString() }, "id", scope);
+  } catch (e) {
+    if (e instanceof SyncError && /list_activity|PGRST205|42P01|schema cache|does not exist/i.test(e.message)) return null;
+    throw e;
+  }
+}
+
 /* ---------------- download ---------------- */
 
 /**
@@ -589,7 +618,7 @@ async function pull(c: SupabaseClient) {
   const mine = await all<{ space_id: string }>(c, "space_members", "space_id", undefined, "space_id", { col: "user_id", ids: [uid] });
   const ids = [...new Set(mine.map((m) => m.space_id))];
   const here: Scope = { col: "space_id", ids };
-  const [profile, spaces, members, events, availability, tasks, shopping, notes, polls, pollOptions, pollVotes, expenses, shares, settlements, responses, budgets] = await Promise.all([
+  const [profile, spaces, members, events, availability, tasks, shopping, notes, polls, pollOptions, pollVotes, expenses, shares, settlements, responses, budgets, activity] = await Promise.all([
     c.from("profiles").select("id, display_name, currency").eq("id", uid).maybeSingle().then((r) => { if (r.error) throw toError(r.error, r.status); return r.data; }),
     all(c, "spaces", "id, name, kind, owner_id, created_at", undefined, "id", { col: "id", ids }),
     all(c, "space_members", "id, space_id, user_id, display_name, role", undefined, "id", here),
@@ -606,10 +635,11 @@ async function pull(c: SupabaseClient) {
     all(c, "settlements", "*", undefined, "id", here),
     responsesOrNull(c, here),
     budgetsOrNull(c, here),
+    activityOrNull(c, here),
   ]);
   if (uid !== userId) return; // signed out meanwhile
   if (!outboxSaved) return; // pending changes only in memory: keep this device's data as it is
-  const rows = { profile, spaces, members, events, availability, tasks, shopping, notes, polls, pollOptions, pollVotes, expenses, shares, settlements, responses, budgets } as CloudRows;
+  const rows = { profile, spaces, members, events, availability, tasks, shopping, notes, polls, pollOptions, pollVotes, expenses, shares, settlements, responses, budgets, activity } as CloudRows;
   const { data, me, profile: p } = rowsToLocal(rows, uid);
   const cur = getState();
   // Database without the who's-in table yet: keep this device's answers instead of dropping them.
@@ -619,8 +649,11 @@ async function pull(c: SupabaseClient) {
   }
   // Database without the budgets table yet: keep this device's budgets.
   if (budgets === null) data.budgets = cur.budgets;
+  // Database without the list history yet: keep this device's.
+  if (activity === null) data.activity = cur.activity;
   // held changes keep their local rows like pending ones (queued ops last: they are newer)
   const merged = mergePending(data, cur, [...held, ...queue]);
+  merged.activity = trimActivity(merged.activity, Date.now());
   const profilePending = queue.some((q) => q.kind === "profile") || held.some((q) => q.kind === "profile");
   const chosen = profilePending || !p
     ? { name: pickProfileName(null, cur.profile.name || p?.name || "", sessionEmail).name, push: false }
