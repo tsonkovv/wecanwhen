@@ -93,6 +93,31 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
   const hours = mineBusy.map((x) => (x.end - x.start) / 3600000);
   ok(hours.filter((h) => h === 8).length >= 4 * store.spaces.filter((s) => s.members.some((m) => m.id === 'me')).length, 'painted nights are saved as 8 h busy in each of your spaces');
 
+  // ---------- Day timeline (WCW-062): Pro-only, open in a preview build ----------
+  await p.goto(B + '/app/find-time');
+  await p.waitForSelector('.avail');
+  const locked = p.getByText('See everyone’s day on one line');
+  if (process.env.PRO_PREVIEW === '1') {
+    ok(await locked.count() === 0 && await p.locator('.tl-row').count() >= 3, 'preview build shows the day timeline with a row per person');
+    // Find a day in the demo week with a free hour for everyone, then plan coffee there.
+    const days = p.getByRole('radiogroup', { name: 'Day' }).getByRole('radio');
+    let found = false;
+    for (let i = 0; i < await days.count() && !found; i++) {
+      await days.nth(i).click();
+      found = await p.getByRole('button', { name: 'Plan coffee' }).count() > 0;
+    }
+    ok(found && await p.locator('.tl-seg.is-together').count() > 0, 'a free hour together shows on the Together line');
+    await p.locator('#tl-h').scrollIntoViewIfNeeded();
+    await p.screenshot({ path: `${SHOTS}/day-timeline.png` });
+    await p.getByRole('button', { name: 'Plan coffee' }).first().click();
+    ok(await p.getByLabel('What’s the plan?').inputValue() === 'Coffee', 'planning that gap starts a plan called Coffee');
+    await p.getByRole('button', { name: 'Add to calendar' }).click();
+    await p.getByRole('region', { name: 'Notifications' }).getByText(/“Coffee” is in the calendar/).waitFor();
+    ok(true, 'the coffee plan is in the calendar');
+  } else {
+    ok(await locked.count() === 1 && await p.getByRole('link', { name: 'See Pro' }).count() >= 1, 'without Pro the day timeline shows what it does and links to Pro');
+  }
+
   ok(errors.length === 0, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
   await b.close();
 })().catch((e) => { console.error(e); process.exit(1); });

@@ -36,6 +36,7 @@ import { Selector } from "@astryxdesign/core/Selector";
 import { asDate } from "@/components/ui/dateTypes";
 import { weekStartDay } from "@/lib/prefs";
 import { IcsImportError, parseIcsBusy } from "@/lib/domain/icsImport";
+import { DayTimeline } from "@/components/app/DayTimeline";
 
 /** How far ahead a calendar import reads (WCW-041). */
 const IMPORT_DAYS = 28;
@@ -60,6 +61,7 @@ export default function FindTimePage() {
   const [minHours, setMinHours] = useState(2);
   const [editing, setEditing] = useState<{ memberId: string; date: string } | null>(null);
   const [planning, setPlanning] = useState<CandidateWindow | null>(null);
+  const [planTitle, setPlanTitle] = useState("");
   const [picked, setPicked] = useState<string[]>([]);
   const [polling, setPolling] = useState(false);
   const [question, setQuestion] = useState("When works for everyone?");
@@ -214,6 +216,21 @@ export default function FindTimePage() {
         </VStack>
       )}
 
+      {space.members.length >= 2 && (
+        <VStack gap={3} as="section" aria-labelledby="tl-h">
+          <SectionHeader id="tl-h" title="Day by day" />
+          <Card padding={3}>
+            <DayTimeline
+              s={s}
+              space={space}
+              days={days.filter((d) => d >= todayISO())}
+              who={who}
+              onPlan={(title, start, end) => { setPlanTitle(title); setPlanning({ start, end, kind: "confirmed", unknownParticipants: [] }); }}
+            />
+          </Card>
+        </VStack>
+      )}
+
       {picked.length > 0 && (
         <div className="floating">
           <Button
@@ -296,13 +313,16 @@ export default function FindTimePage() {
         )}
       </BottomSheet>
 
-      <BottomSheet isOpen={!!planning} onOpenChange={(o) => !o && setPlanning(null)} label="Plan it" purpose="form" height="hug" padding={4}>
+      <BottomSheet isOpen={!!planning} onOpenChange={(o) => { if (!o) { setPlanning(null); setPlanTitle(""); } }} label="Plan it" purpose="form" height="hug" padding={4}>
         {planning && (
           <PlanForm
+            key={`${planning.start}-${planTitle}`}
             w={planning}
+            initialTitle={planTitle}
             onSubmit={(title, start, end) => {
               const id = actions.addEvent({ spaceId: space.id, title, start, end, allDay: false });
               setPlanning(null);
+              setPlanTitle("");
               celebrate();
               const dismiss = showToast({
                 body: `“${title}” is in the calendar`,
@@ -432,8 +452,8 @@ function ImportCalendar({ onDone }: { onDone: (text: string, markFree: boolean) 
   );
 }
 
-function PlanForm({ w, onSubmit }: { w: CandidateWindow; onSubmit: (title: string, start: number, end: number) => void }) {
-  const [title, setTitle] = useState("");
+function PlanForm({ w, initialTitle = "", onSubmit }: { w: CandidateWindow; initialTitle?: string; onSubmit: (title: string, start: number, end: number) => void }) {
+  const [title, setTitle] = useState(initialTitle);
   const [from, setFrom] = useState(hhmmFromMs(w.start));
   const [to, setTo] = useState(hhmmFromMs(Math.min(w.end, w.start + 2 * 3_600_000)));
   const iso = isoFromMs(w.start);

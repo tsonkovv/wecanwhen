@@ -1,0 +1,31 @@
+/* Day timeline (WCW-062): one track per person, 06:00 to 06:00. Free and busy carry
+   the same colours as the Find time grid; "Together" is the green of a confirmed square. */
+@layer app {
+  .tl { display: grid; gap: 6px; }
+  .tl-row { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 8px; align-items: center; }
+  .tl-who { font-size: 13px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tl-track { position: relative; height: 22px; border-radius: 7px; background: var(--color-background-muted); overflow: hidden; }
+  .tl-row.is-together .tl-track { height: 28px; background: transparent; box-shadow: inset 0 0 0 1.5px var(--color-border); }
+  .tl-row.is-together .tl-who { color: var(--color-text-green); }
+  .tl-row.is-ticks .tl-track { height: 16px; background: none; overflow: visible; }
+  .tl-seg { position: absolute; top: 0; bottom: 0; }
+  .tl-seg.is-free { background: var(--color-background-purple); box-shadow: inset 0 0 0 1.5px var(--color-border-purple); border-radius: 6px; }
+  .tl-seg.is-busy { background: repeating-linear-gradient(-45deg, var(--color-background-orange) 0 6px, color-mix(in oklch, var(--color-border-orange) 55%, var(--color-background-orange)) 6px 8px); border-radius: 6px; }
+  .tl-seg.is-unknown { background: none; }
+  .tl-seg.is-together { background: var(--color-border-green); border-radius: 6px; }
+  .tl-tick { position: absolute; top: 0; font-size: 11px; color: var(--color-text-secondary); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .tl-tick::before { content: ""; position: absolute; inset-inline-start: 0; top: -4px; width: 1px; height: 4px; background: var(--color-border); }
+
+  .tl-days, .tl-acts { display: flex; gap: 6px; }
+  .tl-day { flex: 1 0 40px; min-height: 48px; border: 0; border-radius: 12px; cursor: pointer; font: inherit; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; background: var(--color-background-muted); color: var(--color-text-secondary); font-size: 11px; font-weight: 600; }
+  .tl-day strong { font-size: 15px; color: var(--color-text-primary); font-variant-numeric: tabular-nums; }
+  .tl-day[aria-checked="true"] { background: var(--color-accent); color: var(--color-on-accent); }
+  .tl-day[aria-checked="true"] strong { color: var(--color-on-accent); }
+  .tl-act { flex: none; min-height: 44px; padding: 0 14px; border-radius: 22px; border: 1.5px solid var(--color-border); background: none; cursor: pointer; font: inherit; font-weight: 700; color: var(--color-text-primary); }
+  .tl-act span { font-weight: 500; color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
+  .tl-act[aria-checked="true"] { border-color: var(--color-border-green); background: var(--color-background-green); }
+
+  .tl-locked { display: grid; gap: 12px; }
+  .tl-sample { opacity: .55; filter: saturate(.7); }
+  .tl-sample .tl-who { height: 10px; border-radius: 5px; background: var(--color-background-muted); }
+}
