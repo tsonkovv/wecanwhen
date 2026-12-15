@@ -27,7 +27,7 @@ import { TextInput } from "@astryxdesign/core/TextInput";
 import { VStack } from "@astryxdesign/core/VStack";
 import { useAdd } from "@/components/app/add/AddSheet";
 import { SpaceBadge } from "@/components/app/SpaceBadge";
-import { ShopHistorySheet } from "@/components/app/ListWho";
+import { ListHistory } from "@/components/app/ListWho";
 import { BuyAgain } from "@/components/app/add/BuyAgain";
 import { glyph } from "@/components/ui/glyph";
 import { SectionHeader, Tile, useShopMenu, useShopRows, useTaskMenu, useTaskRows, useUndoToast } from "@/components/ui/kit";
@@ -179,9 +179,6 @@ function Shopping({ s, sp }: { s: State; sp: Space }) {
   const ghost = useCallback((g: ReplayItem): ShopItem => ({ ...g, spaceId: sp.id, createdAt: 0 }), [sp.id]);
   // What someone else bought or added since you last looked plays first (WCW-078).
   const { open, done: bought, line, lineRef, animatedLayout } = useListReplay(listKey(sp.id, "shopping"), items, ghost, SHOP_VERBS);
-  // Who did what (WCW-102): the list's short history, for spaces with more than one person.
-  const [history, setHistory] = useState(false);
-  const shared = sp.members.length > 1;
   return (
     <>
       <QuickAdd label="Add shopping items" placeholder="2 milk, bread, eggs…" onAdd={(v) => actions.addShopping(sp.id, v.split(","))} />
@@ -201,14 +198,7 @@ function Shopping({ s, sp }: { s: State; sp: Space }) {
           <Card padding={0} variant="muted"><HoldMenu {...menu}><List hasDividers animatedLayout={animatedLayout}>{bought.map(row)}</List></HoldMenu></Card>
         </>
       )}
-      {shared && (
-        <>
-          <HStack hAlign="center">
-            <Button variant="ghost" size="md" label={tr("History")} icon={<Icon icon={glyph("clock")} />} onClick={() => { haptic("select"); setHistory(true); }} />
-          </HStack>
-          <ShopHistorySheet s={s} spaceId={sp.id} isOpen={history} onOpenChange={setHistory} />
-        </>
-      )}
+      <ListHistory s={s} spaceId={sp.id} list="shopping" />
     </>
   );
 }
@@ -246,6 +236,7 @@ function Tasks({ s, sp }: { s: State; sp: Space }) {
           <Card padding={0} variant="muted"><HoldMenu {...menu}><List hasDividers animatedLayout={animatedLayout}>{done.map(row)}</List></HoldMenu></Card>
         </>
       )}
+      <ListHistory s={s} spaceId={sp.id} list="tasks" />
     </>
   );
 }
@@ -279,6 +270,8 @@ function Polls({ s, sp }: { s: State; sp: Space }) {
         const decided = !!p.confirmedOptionId;
         const closesOn = p.deadline ? fmtDayShort(atLocal(p.deadline, "12:00")) : undefined;
         const toNudge = st.notVoted.filter((id) => id !== ME);
+        const nudging = !decided && !veiled && toNudge.length > 0;
+        const leaders = decided || veiled ? [] : p.options.filter((o) => st.leaders.includes(o.id));
         const winnerLabel = p.options.find((o) => o.id === st.winner)?.label;
         return (
           <InviteCard
@@ -290,7 +283,9 @@ function Polls({ s, sp }: { s: State; sp: Space }) {
             title={p.question}
             when={decided ? winnerLabel : undefined}
             isDecided={decided}
-            note={`${veiled ? "Votes hidden until you vote" : `${total} vote${total === 1 ? "" : "s"}`}${!decided && closesOn ? ` · ${st.closed ? "closed" : "closes"} ${closesOn}` : ""}`}
+            aside={<MoreButton label={`More for “${p.question}”`} actions={pollActions(p)} />}
+            // The stamp already says when voting closes; the line keeps to the votes, with the menu at its end.
+            note={veiled ? "Votes hidden until you vote" : `${total} vote${total === 1 ? "" : "s"}${!decided && st.closed ? " · voting closed" : ""}`}
           >
             <VStack gap={3}>
               {!decided && st.closed && (
@@ -303,7 +298,6 @@ function Polls({ s, sp }: { s: State; sp: Space }) {
               {p.options.map((o) => {
                 const mine = o.votes.includes(voter);
                 const win = p.confirmedOptionId === o.id;
-                const leading = !decided && !veiled && st.leaders.includes(o.id);
                 return (
                   <VStack key={o.id} gap={2}>
                     <Card variant={win ? "green" : mine ? "purple" : "muted"} padding={3} className={win && justWon === p.id ? "poll-won" : undefined}>
@@ -332,19 +326,22 @@ function Polls({ s, sp }: { s: State; sp: Space }) {
                         {total > 0 && <ProgressBar label={`${o.label} votes`} isLabelHidden value={(o.votes.length / total) * 100} variant={win ? "success" : "accent"} />}
                       </VStack>
                     </Card>
-                    {leading && (
-                      <Button
-                        variant="primary"
-                        size="md"
-                        label={o.start ? "Confirm and add to calendar" : "Confirm"}
-                        onClick={(e) => { const at = e.currentTarget.getBoundingClientRect(); actions.confirmPoll(p.id, o.id); setJustWon(p.id); celebrate(at); }}
-                      />
-                    )}
                   </VStack>
                 );
               })}
-              <HStack gap={2} justify="between" vAlign="center">
-                {!decided && !veiled && toNudge.length > 0 ? (
+              {/* One action row under the whole list (WCW-069): Confirm, then Nudge. Nothing to do, no row. */}
+              {(leaders.length > 0 || nudging) && (
+              <HStack gap={2} vAlign="center" wrap="wrap">
+                {leaders.map((o) => (
+                  <Button
+                    key={o.id}
+                    variant="primary"
+                    size="md"
+                    label={leaders.length > 1 ? `Confirm “${o.label}”` : o.start ? "Confirm and add to calendar" : "Confirm"}
+                    onClick={(e) => { const at = e.currentTarget.getBoundingClientRect(); actions.confirmPoll(p.id, o.id); setJustWon(p.id); celebrate(at); }}
+                  />
+                ))}
+                {nudging && (
                   <Button
                     variant="secondary"
                     label={`Nudge ${toNudge.length === 1 ? nameOf(s, toNudge[0]) : `${toNudge.length} who haven’t voted`}`}
@@ -354,9 +351,9 @@ function Polls({ s, sp }: { s: State; sp: Space }) {
                       undo(await sendNudge(text));
                     }}
                   />
-                ) : <span />}
-                <MoreButton label={`More for “${p.question}”`} actions={pollActions(p)} />
+                )}
               </HStack>
+              )}
               {p.eventId && (() => {
                 const ev = s.events.find((x) => x.id === p.eventId);
                 return (
@@ -530,12 +527,14 @@ function Money({ s, sp }: { s: State; sp: Space }) {
 
 function Notes({ s, sp }: { s: State; sp: Space }) {
   const undo = useUndoToast();
+  const add = useAdd();
   const notes = s.notes.filter((n) => n.spaceId === sp.id);
   const toast = useToast();
   const noteActions = (id: string): ItemAction[] => {
     const n = getState().notes.find((x) => x.id === id);
     if (!n) return [];
     return [
+      { id: "edit", label: "Edit", icon: "pencil", onSelect: () => add("note", { noteId: n.id, spaceId: n.spaceId, inSpace: true }) },
       { id: "copy", label: "Copy text", short: "Copy", icon: "note", onSelect: async () => {
         try { await navigator.clipboard.writeText(n.text); haptic("tap"); toast({ body: "Note copied" }); }
         catch { toast({ body: "Couldn’t copy on this device." }); }

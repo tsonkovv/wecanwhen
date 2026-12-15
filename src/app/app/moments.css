@@ -1,4 +1,5 @@
-/* Small moments (WCW-100, src/lib/moments.ts): one drawn sign per kind of thing.
+/* Small moments (WCW-100, src/lib/moments.ts): one drawn sign per kind of thing,
+   in the toast's leading slot (.moment-mark) or floating at the thing (.moment).
    transform / opacity / stroke-dashoffset only; ease-out, no bounce; the whole
    mark rises and fades at the end. Reduced motion never draws them (moments.ts). */
 @layer app {
@@ -8,9 +9,9 @@
     filter: drop-shadow(0 6px 14px rgb(0 0 0 / .14)) drop-shadow(0 1px 2px rgb(0 0 0 / .08));
     animation: m-in 160ms cubic-bezier(.23, 1, .32, 1) both, m-out 240ms cubic-bezier(.4, 0, 1, 1) 700ms forwards;
   }
-  .moment .m-draw { fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 1; animation: m-draw 240ms cubic-bezier(.23, 1, .32, 1) forwards; }
-  .moment [class*="m-"] { transform-box: fill-box; }
-  .moment .m-disc { fill: var(--color-background-card, #fff); }
+  :is(.moment, .moment-mark) .m-draw { fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 1; animation: m-draw 240ms cubic-bezier(.23, 1, .32, 1) forwards; }
+  :is(.moment, .moment-mark) [class*="m-"] { transform-box: fill-box; }
+  :is(.moment, .moment-mark) .m-disc { fill: var(--color-background-card, #fff); }
 
   /* To-do: the box draws itself, then the tick. */
   .moment-task { color: var(--color-icon-green); }
@@ -69,6 +70,11 @@
   .moment-photo .m-frame { fill: var(--color-background-card, #fff); stroke: var(--color-border, #ddd); stroke-width: 1.5; }
   .moment-photo .m-image { fill: currentColor; opacity: .08; animation: m-develop 480ms ease-out 180ms forwards; }
 }
+
+/* In a toast: the mark sits in the leading slot, plays once and stays. */
+.moment-mark { display: inline-flex; flex-shrink: 0; margin-inline-start: -4px; }
+.moment-mark svg { display: block; overflow: visible; }
+.toast-with-mark { display: inline-flex; align-items: center; gap: 10px; }
 
 @media (prefers-reduced-motion: reduce) { .moment { display: none; } }
 html[data-motion="reduced"] .moment { display: none; }

@@ -68,7 +68,9 @@ const ok = (c, m) => { console.log(`${c ? '✓' : '✗'} ${m}`); if (!c) failed+
 
   await ctx.setOffline(true);
   await p.goto(base + '/app/calendar').catch(() => {});
-  ok(await p.locator('h1').first().isVisible().catch(() => false), 'app shell opens offline');
+  // Wait for the heading instead of reading it at once: the cached page still has to start
+  // its scripts, and on a slow runner an instant read failed although the page was fine (WCW-095).
+  ok(await p.locator('h1').first().waitFor({ state: 'visible', timeout: 10000 }).then(() => true, () => false), 'app shell opens offline');
   await ctx.setOffline(false);
 
   ok(broken.length === 0, `no broken scripts, styles or pages${broken.length ? ': ' + broken.join(', ') : ''}`);

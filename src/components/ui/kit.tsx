@@ -19,7 +19,7 @@ import { glyph } from "./glyph";
 import { hueFor, type Hue } from "./spaceHue";
 import { atLocal, fmtDayShort, fmtTime, todayISO } from "@/lib/dates";
 import { isRepeat, repeatShort } from "@/lib/domain/repeat";
-import { shopTouchLine, shopWhoDetail } from "@/components/app/ListWho";
+import { shopTouchLine, shopWhoDetail, taskTouchLine, taskWhoDetail } from "@/components/app/ListWho";
 import { actions, getState, ME, memberName, spaceById, type ShopItem, type State, type Task } from "@/lib/store";
 import { clean, isNewFor, KIND_LABEL } from "@/lib/domain/taskDetails";
 import { useTasksSeenAt } from "@/lib/seenTasks";
@@ -28,7 +28,7 @@ import { KIND_ICON } from "@/components/app/add/kinds";
 import { haptic } from "@/lib/prefs";
 import { celebrate } from "@/lib/celebrate";
 import { moment } from "@/lib/moments";
-import { holdKey, swipeFor, type ItemAction } from "./ItemMenu";
+import { MoreButton, holdKey, swipeFor, type ItemAction } from "./ItemMenu";
 import { tr } from "@/lib/i18n";
 
 export function PageHeader({ title, subtitle, end, eyebrow }: { title: ReactNode; subtitle?: ReactNode; end?: ReactNode; eyebrow?: ReactNode }) {
@@ -117,11 +117,12 @@ function useTaskVerbs() {
     const today = todayISO();
     const clear = !getState().tasks.some((t) => t.spaceId === before.spaceId && !t.done && (!t.repeat || !t.due || t.due <= today));
     if (clear) celebrate(at); else moment("done", at);
-    const cheer = clear ? "All done for now. " : "";
-    if (after.done) return undoToast(`${cheer}Done: ${before.title}`, () => actions.putTask(before));
+    // Say "done" once: the last one reads "Done: Call the vet. You're all caught up."
+    const cheer = clear ? " You’re all caught up." : "";
+    if (after.done) return undoToast(`Done: ${before.title}.${cheer}`, () => actions.unfinishTask(before));
     // repeating: it stays on the list, moved to the next turn
     const next = [dueText(after.due), after.assignee && after.assignee !== before.assignee ? `${memberName(getState(), after.assignee)}’s turn` : ""].filter(Boolean).join(", ");
-    undoToast(`${cheer}Done: ${before.title}. Next: ${next}`, () => actions.putTask(before));
+    undoToast(`Done: ${before.title}. Next: ${next}${clear ? "." : ""}${cheer}`, () => actions.unfinishTask(before));
   }
   function remove(id: string) {
     const t = getState().tasks.find((x) => x.id === id);
@@ -162,7 +163,13 @@ export function useTaskMenu() {
     ];
   };
   const label = (id: string) => `Actions for ${getState().tasks.find((x) => x.id === id)?.title ?? "to-do"}`;
-  return { actionsFor, label };
+  // Who added it (the author), changed it and did it, above the menu's rows (WCW-103).
+  const noteFor = (id: string) => {
+    const s = getState();
+    const t = s.tasks.find((x) => x.id === id);
+    return t ? taskWhoDetail(s, t) : undefined;
+  };
+  return { actionsFor, label, noteFor };
 }
 
 /**
@@ -185,6 +192,7 @@ export function useTaskRows(s: State, showSpace: boolean) {
       d.place ?? "",
       d.private ? "Only you" : t.assignee === ME ? "You" : t.assignee ? memberName(s, t.assignee) : "",
       repeat,
+      taskTouchLine(s, t), // what someone else last did to it (WCW-103)
     ].filter(Boolean).join(" · ");
     const isNew = isNewFor(t, ME, seenAt);
     return (
@@ -201,17 +209,24 @@ export function useTaskRows(s: State, showSpace: boolean) {
             <Text hasStrikethrough={t.done} color={t.done ? "secondary" : "primary"} weight="medium">{t.title}</Text>
           </HStack>
         }
-        description={meta || undefined}
+        description={wrapped(meta)}
         startContent={<CheckboxInput label={`Done: ${t.title}`} isLabelHidden value={t.done} onChange={(on) => { if (on !== t.done) finish(t.id); }} />}
         endContent={
-          t.due && t.due < todayISO() && !t.done ? <Text type="supporting" color="inherit" className="text-attention">Overdue</Text>
-          : isNew ? <Badge label="New for you" variant="purple" />
-          : undefined
+          // The quiet three-dot sits on every row that has actions (WCW-101), same menu as a hold.
+          <HStack gap={1} vAlign="center">
+            {t.due && t.due < todayISO() && !t.done ? <Text type="supporting" color="inherit" className="text-attention">Overdue</Text>
+            : isNew ? <Badge label="New for you" variant="purple" />
+            : null}
+            <MoreButton label={`More for ${t.title}`} actions={actionsFor(t.id)} />
+          </HStack>
         }
       />
     );
   };
 }
+
+/** A row's quiet line as a node, so a long one wraps to a second line instead of ending in "…". */
+const wrapped = (line?: string) => (line ? <Text type="supporting" color="secondary">{line}</Text> : undefined);
 
 /** Hold a shopping item for its menu (WCW-093): wrap its rows in `<HoldMenu {...shopMenu}>`. */
 export function useShopMenu() {
@@ -229,7 +244,7 @@ export function useShopMenu() {
     ];
   };
   const label = (id: string) => `Actions for ${getState().shopping.find((i) => i.id === id)?.title ?? "item"}`;
-  // Who added, changed and bought it, above the menu's rows (WCW-102).
+  // Who added, changed and bought it, above the menu's rows (WCW-103).
   const noteFor = (id: string) => {
     const s = getState();
     const x = s.shopping.find((i) => i.id === id);
@@ -266,9 +281,14 @@ export function useShopRows(s: State) {
       {...holdKey(x.id)}
       swipe={swipeFor(x.id, actionsFor(x.id))}
       label={<Text hasStrikethrough={x.done} color={x.done ? "secondary" : "primary"} weight="medium">{x.title}</Text>}
-      description={shopTouchLine(s, x)}
+      description={wrapped(shopTouchLine(s, x))}
       startContent={<CheckboxInput label={`In the basket: ${x.title}`} isLabelHidden value={x.done} onChange={(on) => { if (on !== x.done) tick(x.id); }} />}
-      endContent={x.qty ? <Text type="supporting" color="secondary" hasTabularNumbers>× {x.qty}</Text> : undefined}
+      endContent={
+        <HStack gap={1} vAlign="center">
+          {x.qty ? <Text type="supporting" color="secondary" hasTabularNumbers>× {x.qty}</Text> : null}
+          <MoreButton label={`More for ${x.title}`} actions={actionsFor(x.id)} />
+        </HStack>
+      }
     />
     );
   };

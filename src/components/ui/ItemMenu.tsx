@@ -250,7 +250,7 @@ const SLOP_PX = 8;
  */
 export function HoldMenu({ children, actionsFor, label, noteFor }: {
   children: ReactNode; actionsFor: (id: string) => ItemAction[]; label: (id: string) => string;
-  /** A quiet line above the menu's rows, about the item (WCW-102: "Added by Ana · Bought by you"). */
+  /** A quiet line above the menu's rows, about the item (WCW-103: "Added by Ana · Bought by you"). */
   noteFor?: (id: string) => string | undefined;
 }) {
   const [current, setCurrent] = useState<string | null>(null);

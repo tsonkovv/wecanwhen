@@ -217,7 +217,7 @@ describe("detailed to-dos (WCW-058)", () => {
   });
 });
 
-describe("who did what on groceries (WCW-102)", () => {
+describe("who did what on groceries (WCW-103)", () => {
   async function home() {
     const store = await import("./store");
     store.actions.completeOnboarding("Alex", { name: "Home", kind: "household", people: ["Ana"] });
@@ -264,6 +264,49 @@ describe("who did what on groceries (WCW-102)", () => {
     actions.clearBought(sp.id);
     expect(getState().activity.filter((a) => a.action === "cleared").map((a) => a.title)).toEqual(["Bread", "Eggs"]);
     actions.deleteSpace(sp.id);
+    expect(getState().activity).toEqual([]);
+  });
+});
+
+describe("who did what on to-dos and chores (WCW-103)", () => {
+  async function home() {
+    const store = await import("./store");
+    store.actions.completeOnboarding("Alex", { name: "Home", kind: "household", people: ["Ana"] });
+    const sp = store.getState().spaces.find((x) => x.name === "Home")!;
+    return { ...store, sp };
+  }
+
+  it("a chore's turn remembers who did it; Undo takes the line away", async () => {
+    const { actions, getState, sp } = await home();
+    const id = actions.addTask(sp.id, "Bins", undefined, undefined, { every: "week", interval: 1 });
+    const r = actions.finishTask(id)!;
+    expect(getState().tasks[0]).toMatchObject({ done: false, doneBy: "me" });
+    expect(getState().activity.map((a) => a.action)).toEqual(["added", "done"]);
+    actions.unfinishTask(r.before);
+    expect(getState().tasks[0].doneBy).toBeUndefined();
+    expect(getState().activity.map((a) => a.action)).toEqual(["added"]);
+  });
+
+  it("a rename keeps the old name for the history; Undo puts both back", async () => {
+    const { actions, getState, sp } = await home();
+    const id = actions.addTask(sp.id, "Bins");
+    const undo = actions.editTask(id, { title: "Bins and recycling" });
+    expect(getState().tasks[0]).toMatchObject({ title: "Bins and recycling", editedBy: "me" });
+    expect(getState().activity.at(-1)).toMatchObject({ action: "edited", was: "Bins", title: "Bins and recycling" });
+    undo();
+    expect(getState().tasks[0].title).toBe("Bins");
+    expect(getState().activity.map((a) => a.action)).toEqual(["added"]);
+  });
+
+  it("an only-me to-do leaves no line; Undo of an add leaves nothing", async () => {
+    const { actions, getState, sp } = await home();
+    const secret = actions.addTask(sp.id, "Gift for Ana", undefined, undefined, undefined, { private: true });
+    actions.finishTask(secret);
+    actions.deleteTask(secret);
+    expect(getState().activity).toEqual([]);
+    const id = actions.addTask(sp.id, "Dishes");
+    actions.unadd("tasks", [id]);
+    expect(getState().tasks).toEqual([]);
     expect(getState().activity).toEqual([]);
   });
 });

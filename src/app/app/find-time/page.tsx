@@ -135,7 +135,7 @@ export default function FindTimePage() {
               <Text weight="semibold">Working {prefs.work === "nights" ? "nights" : "shifts"}?</Text>
               <Text type="supporting" color="secondary">Paint your rota on a month in a few taps. Only free or busy is shared.</Text>
             </VStack>
-            <span className="no-shrink"><Button variant="primary" size="md" label="Paint shifts" href={`/app/paint?space=${space.id}`} /></span>
+            <span className="no-shrink"><Button variant="primary" size="md" label="Paint my days" href={`/app/paint?space=${space.id}`} /></span>
           </HStack>
         </Card>
       )}
@@ -193,7 +193,7 @@ export default function FindTimePage() {
               {space.members.some((m) => m.id === ME) && (
                 <Button variant="secondary" size="sm" label="Import my calendar" onClick={() => setImporting(true)} />
               )}
-              <Button variant="primary" size="sm" label="Paint shifts" href={`/app/paint?space=${space.id}`} />
+              <Button variant="primary" size="sm" label="Paint my days" href={`/app/paint?space=${space.id}`} />
             </HStack>
           )}
         </VStack>
@@ -262,7 +262,7 @@ export default function FindTimePage() {
               <Text color="secondary">{fmtDateLong(editing.date)}</Text>
             </VStack>
             {editing.memberId !== ME && (
-              <Button variant="secondary" size="md" label={`Paint ${who(editing.memberId)}’s shifts`} icon={<Icon icon={glyph("pencil")} />} href={`/app/paint?space=${space.id}&member=${encodeURIComponent(editing.memberId)}`} />
+              <Button variant="secondary" size="md" label={`Paint ${who(editing.memberId)}’s days`} icon={<Icon icon={glyph("pencil")} />} href={`/app/paint?space=${space.id}&member=${encodeURIComponent(editing.memberId)}`} />
             )}
             <AvailabilityEditor key={`${editing.memberId}-${editing.date}`} s={s} spaceId={space.id} memberId={editing.memberId} date={editing.date} />
             {editing.date < days[days.length - 1] && (
