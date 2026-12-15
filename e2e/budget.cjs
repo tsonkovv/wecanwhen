@@ -26,7 +26,10 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
   const pro = await card.getByRole('button', { name: 'Edit budget' }).count() === 1;
   if (!pro) {
     ok(await card.getByText('One budget for the month').isVisible(), 'without Pro the card says what the budget does');
-    ok(await card.getByRole('link', { name: 'See Pro' }).count() === 1, 'and links to Pro');
+    ok(await card.getByRole('link').count() === 0 && await card.getByText('Part of Pro').count() === 1, 'the locked card stays quiet: a lock hint, no Pro button of its own');
+    const prompt = p.locator('[data-testid="today-pro"]');
+    ok(await prompt.count() === 1, 'Today has one combined Pro prompt');
+    ok(/\/app\/pro\?space=/.test(await prompt.getByRole('link').first().getAttribute('href')), 'and it links to Pro for that space');
   } else {
     ok(await card.getByText(/€1,535/).count() >= 1, 'spent this month shows (€1,535)');
     ok(await card.getByText(/€365 left/).count() === 1, 'what is left shows');
