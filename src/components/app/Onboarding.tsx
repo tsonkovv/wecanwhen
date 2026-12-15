@@ -16,7 +16,7 @@ import { Tile } from "@/components/ui/kit";
 import { actions } from "@/lib/store";
 import { cloudEnabled } from "@/lib/cloud/client";
 import { AccountSection } from "./AccountSection";
-import type { SpaceKind } from "@/lib/domain/entitlements";
+import { PLAN_LIMITS, type SpaceKind } from "@/lib/domain/entitlements";
 
 const kinds: { kind: SpaceKind; label: string; hint: string; icon: IconName; hue: "orange" | "green" | "purple" | "blue" }[] = [
   { kind: "couple", label: "Couple", hint: "Two schedules, one life", icon: "heart", hue: "orange" },
@@ -92,7 +92,7 @@ export function Onboarding() {
                 enterKeyHint="go"
               />
             ))}
-            {kind !== "couple" && people.length < 7 && <Button variant="ghost" label="Add another person" icon={<Icon icon={glyph("plus")} />} onClick={() => setPeople((p) => [...p, ""])} />}
+            {kind !== "couple" && people.length < PLAN_LIMITS.free.membersPerSharedSpace - 1 && <Button variant="ghost" label="Add another person" icon={<Icon icon={glyph("plus")} />} onClick={() => setPeople((p) => [...p, ""])} />}
             <Button type="submit" variant="primary" size="lg" width="100%" label={`Create ${spaceLabel}`} />
             <Text type="supporting" color="secondary" textWrap="pretty">They can join from their own phones later. You can rename the space any time.</Text>
             <Button variant="ghost" width="100%" label="Skip for now, just me" onClick={() => actions.completeOnboarding(name.trim(), null)} />

@@ -8,7 +8,7 @@
 import { useSyncExternalStore } from "react";
 import type { AvailabilityStatus } from "./domain/availability";
 import { moneyInvolvement, splitEqually, type Currency, type Share } from "./domain/money";
-import { canCreateSharedSpace, canInvite, memberCap, type SpaceKind } from "./domain/entitlements";
+import { canCreateSharedSpace, memberCap, PLAN_LIMITS, type SpaceKind } from "./domain/entitlements";
 import { addDays, atLocal, intervalFrom, todayISO } from "./dates";
 import { CURRENT_SCHEMA, migrate } from "./domain/schema";
 import { checkData } from "./domain/validate";
@@ -277,7 +277,24 @@ export const uid = () =>
 
 /* ---------------- selectors ---------------- */
 
-export const ownedSharedCount = (s: State) => s.spaces.filter((x) => x.owner === ME && x.kind !== "personal").length;
+/** Shared spaces I own that count toward the Free limit of 2 (Pro spaces don't). */
+const ownedFree = (s: State, except?: string) => s.spaces.filter((x) => x.owner === ME && x.kind !== "personal" && x.id !== except && !isProSpace(x.id));
+export const ownedSharedCount = (s: State) => ownedFree(s).length;
+/**
+ * People this space may hold (WCW-D71). For a space someone else owns we can't
+ * see their other spaces, so it shows the larger Free size; the server decides.
+ */
+export function spaceMemberCap(s: State, spaceId: string | null): number {
+  const sp = spaceId ? spaceById(s, spaceId) : undefined;
+  if (sp && isProSpace(sp.id)) return memberCap(true);
+  if (sp && sp.owner !== ME) return memberCap(false);
+  return memberCap(false, ownedFree(s, spaceId ?? undefined).map((x) => x.members.length));
+}
+/** The ask when a Free space is full, naming the Pro size. */
+const fullOnFree = (cap: number) =>
+  cap < PLAN_LIMITS.free.membersPerSharedSpace
+    ? `Free includes one space of up to ${PLAN_LIMITS.free.membersPerSharedSpace} people and one of up to ${cap}, and this is the smaller one. Pro makes room for ${memberCap(true)}.`
+    : `Free spaces hold up to ${cap} people. Pro makes room for ${memberCap(true)}.`;
 export const spaceById = (s: State, id: string | null | undefined) => s.spaces.find((x) => x.id === id);
 export const memberName = (s: State, id: string) =>
   id === ME ? s.profile.name || "You" : s.spaces.flatMap((x) => x.members).find((m) => m.id === id)?.name ?? FORMER_MEMBER;
@@ -324,6 +341,8 @@ export const actions = {
         createdAt: Date.now(),
         members: [{ id: ME, name }, ...first.people.filter(Boolean).map((p) => ({ id: uid(), name: p.trim() }))],
       });
+      const cap = memberCap(false);
+      if (spaces[1].members.length > cap) throw new ActionError(fullOnFree(cap));
     }
     update(() => ({ profile: { ...get().profile, name, onboarded: true }, spaces, activeSpaceId: null }));
     return spaces[spaces.length - 1].id;
@@ -346,7 +365,7 @@ export const actions = {
     const s = get();
     if (kind === "personal") throw new ActionError("You already have a personal space.");
     const gate = canCreateSharedSpace(ownedSharedCount(s));
-    if (!gate.allowed) throw new ActionError("Free includes 2 shared spaces you own. Archive one or join others’ spaces instead.");
+    if (!gate.allowed) throw new ActionError(`Free includes ${PLAN_LIMITS.free.ownedSharedSpaces} shared spaces you own. Delete one or join others’ spaces instead.`);
     const sp: Space = {
       id: uid(),
       name: name.trim(),
@@ -355,7 +374,8 @@ export const actions = {
       createdAt: Date.now(),
       members: [{ id: ME, name: s.profile.name }, ...people.filter((p) => p.trim()).map((p) => ({ id: uid(), name: p.trim() }))],
     };
-    if (sp.members.length > memberCap(false)) throw new ActionError(`Free spaces hold up to ${memberCap(false)} people.`);
+    const cap = spaceMemberCap(s, null);
+    if (sp.members.length > cap) throw new ActionError(fullOnFree(cap));
     update((st) => ({ spaces: [...st.spaces, sp] }));
     return sp.id;
   },
@@ -367,6 +387,10 @@ export const actions = {
   importTogether(t: Together, meIndex: number): string {
     const me = t.people[meIndex];
     if (!me) throw new ActionError("Pick which one is you.");
+    // The link itself takes up to 8 guests, who never count; a space you keep follows the Free sizes.
+    const cap = spaceMemberCap(get(), null);
+    if (t.people.length > cap)
+      throw new ActionError(`A Free space holds up to ${cap} people and this week has ${t.people.length}. Keep using the link with everyone, or start a space with fewer people.`);
     const others = t.people.filter((_, i) => i !== meIndex).map((p) => p.name);
     const kind: SpaceKind = t.people.length === 2 ? "couple" : "friends";
     const name = others.length === 1 ? `${me.name} & ${others[0]}` : "Free Together";
@@ -407,12 +431,10 @@ export const actions = {
     const s = get();
     const sp = spaceById(s, spaceId);
     if (!sp) return;
-    const pro = isProSpace(spaceId);
-    const gate = canInvite({ kind: sp.kind, activeMembers: sp.members.length, pendingInvites: 0, pro });
-    if (!gate.allowed) {
-      if (sp.kind === "personal") throw new ActionError("Your personal space is just for you.");
-      throw new ActionError(pro ? `This space is full (${memberCap(true)} people).` : `Free spaces hold up to ${memberCap(false)} people. Pro makes room for ${memberCap(true)}.`);
-    }
+    if (sp.kind === "personal") throw new ActionError("Your personal space is just for you.");
+    // Spaces already over the limit keep everyone; only new people are refused.
+    const cap = spaceMemberCap(s, spaceId);
+    if (sp.members.length >= cap) throw new ActionError(isProSpace(spaceId) ? `This space is full (${cap} people on Pro).` : fullOnFree(cap));
     update((st) => ({ spaces: st.spaces.map((x) => (x.id === spaceId ? { ...x, members: [...x.members, { id: uid(), name: name.trim() }] } : x)) }));
   },
   removeMember(spaceId: string, memberId: string) {
