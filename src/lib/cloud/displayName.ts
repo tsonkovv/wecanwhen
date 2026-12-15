@@ -5,8 +5,10 @@
  * otherwise there is no name ("Good morning." rather than "Good morning, tsonkov.").
  */
 export function isEmailName(name: string | null | undefined, email: string | null | undefined): boolean {
-  const local = email?.split("@")[0]?.trim().toLowerCase();
-  return !!local && !!name && name.trim().toLowerCase() === local;
+  // Exact match only: the fallback is the local part as stored (lower case), while
+  // someone who types their name usually capitalises it ("Robin" for robin@…).
+  const local = email?.split("@")[0]?.trim();
+  return !!local && !!name && name.trim() === local;
 }
 
 /** The profile name to keep after a download: the server's, unless it is only the email's local part. */
