@@ -274,8 +274,8 @@ function TaskForm({ s, opts, onDone }: FormProps) {
   const name = (q?.title || title).trim();
   const spanLabel = (k: QuickTaskSpan["kind"]) =>
     k === "day" ? (due ? fmtDateShort(due) : "") : k === "time" ? time : k === "repeat" ? (repeat === "week" && due ? `Every ${fmtWeekdayShort(due)}` : REPEATS.find((r) => r.value === repeat)?.label ?? "") : k === "who" ? (who ? nameOf(s, who) : "") : "";
-  // Three days that fit one row on a phone; any other day is one tap away behind the calendar.
-  const dueChips: [string, string][] = [[today, "Today"], [addDays(today, 1), "Tomorrow"], [nextWeekday(today, 6), "Sat"]];
+  // Two days and "Pick day" fit one row on a phone; any other day is one tap away.
+  const dueChips: [string, string][] = [[today, "Today"], [addDays(today, 1), "Tomorrow"]];
   // A day none of the chips name (typed "every Thu", picked, or an edit) shows in the last chip.
   const offChip = !!due && !dueChips.some(([x]) => x === due);
   const moreSummary = [kind && KIND_LABEL[kind], due && timed && time, place.trim(), note.trim() && "Note", canHide && onlyMe && "Only me"].filter(Boolean).join(" · ");
@@ -324,12 +324,14 @@ function TaskForm({ s, opts, onDone }: FormProps) {
       {!editing && <SpaceChoice s={s} value={spaceId} onChange={(id) => { setSpaceId(id); setWho(""); setOnlyMe(false); }} />}
       <VStack gap={2}>
         <Text type="label">{pro ? "Day" : "Due"}</Text>
-        <HStack gap={2} wrap="wrap" role="group" aria-label="Quick days">
+        <ChipStrip>
+          <HStack gap={2} role="group" aria-label="Quick days">
           {dueChips.filter(([d], i, a) => a.findIndex(([x]) => x === d) === i).map(([d, label]) => (
             <ToggleButton key={label} label={label} isPressed={due === d && !picking} onPressedChange={(on) => { haptic("tap"); setPicking(false); setDue(on ? d : undefined); }} />
           ))}
-          <ToggleButton label="Pick a day" isIconOnly icon={<Icon icon={glyph("calendar")} />} isPressed={picking || offChip} onPressedChange={(on) => { haptic("tap"); setPicking(on); if (!on && offChip) setDue(undefined); }} />
-        </HStack>
+          <ToggleButton label={(picking || offChip) && due && !dueChips.some(([x]) => x === due) ? `${fmtWeekdayShort(due)} ${Number(due.slice(8))}` : "Pick day"} icon={<Icon icon={glyph("calendar")} />} isPressed={picking || offChip} onPressedChange={(on) => { haptic("tap"); if (offChip && !picking) return setPicking(true); setPicking(on); if (!on && offChip) setDue(undefined); }} />
+          </HStack>
+        </ChipStrip>
         {(picking || (offChip && !q?.spans.some((x) => x.kind === "day"))) && <DateInput label={pro ? "Day" : "Due"} isLabelHidden value={due ? asDate(due) : undefined} onChange={(v) => setDue(v)} hasClear format="date_weekday" weekStartsOn={weekStartDay()} />}
       </VStack>
       {!editing && (
@@ -356,7 +358,7 @@ function TaskForm({ s, opts, onDone }: FormProps) {
             ))}
             </HStack>
           </ChipStrip>
-          {shared && <Text type="supporting" color="secondary">No alerts go out. It shows as new on their list until they look.</Text>}
+          {shared && who && who !== ME && <Text type="supporting" color="secondary">No alerts go out. It shows as new on their list until they look.</Text>}
         </VStack>
       ) : (
         <Selector
@@ -364,7 +366,7 @@ function TaskForm({ s, opts, onDone }: FormProps) {
           presentation="adaptive"
           value={who || "anyone"}
           onChange={(v) => setWho(!v || v === "anyone" ? "" : v)}
-          description={shared ? "No alerts go out. It shows as new on their list until they look." : undefined}
+          description={shared && who && who !== ME ? "No alerts go out. It shows as new on their list until they look." : undefined}
           options={[{ value: "anyone", label: "Anyone" }, ...members.map((m) => ({ value: m.id, label: nameOf(s, m.id) }))]}
         />
       ))}
@@ -385,11 +387,13 @@ function TaskForm({ s, opts, onDone }: FormProps) {
           <VStack gap={4} paddingBlockStart={3}>
             <VStack gap={2}>
               <Text type="label" id="task-kind">Type</Text>
-              <HStack gap={2} wrap="wrap" role="group" aria-labelledby="task-kind">
+              <ChipStrip>
+                <HStack gap={2} role="group" aria-labelledby="task-kind">
                 {TASK_KINDS.map((k) => (
                   <ToggleButton key={k} label={KIND_LABEL[k]} icon={<Icon icon={glyph(KIND_ICON[k])} />} pressedIcon={<Icon icon={glyph("check")} />} isPressed={kind === k} onPressedChange={(on) => { haptic("tap"); setKind(on ? k : undefined); }} />
                 ))}
-              </HStack>
+                </HStack>
+              </ChipStrip>
             </VStack>
             {due ? (
               <>
