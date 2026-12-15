@@ -3,7 +3,7 @@
  * Small shared pieces for every planner screen, so headers, tiles, rows and
  * feedback look and behave the same everywhere (Jakob's law inside the app).
  */
-import { useCallback, useMemo, type ReactNode } from "react";
+import { useCallback, type ReactNode } from "react";
 import { Badge } from "@astryxdesign/core/Badge";
 import { Button } from "@astryxdesign/core/Button";
 import { CheckboxInput } from "@astryxdesign/core/CheckboxInput";
@@ -14,13 +14,12 @@ import { ListItem } from "@astryxdesign/core/List";
 import { Text } from "@astryxdesign/core/Text";
 import { ToggleButton } from "@astryxdesign/core/ToggleButton";
 import { VStack } from "@astryxdesign/core/VStack";
-import { createSwipe } from "@astryxdesign/core/Swipe";
 import { useToast } from "@/components/ui/toast";
 import { glyph } from "./glyph";
 import { hueFor, type Hue } from "./spaceHue";
 import { atLocal, fmtDayShort, fmtTime, todayISO } from "@/lib/dates";
 import { isRepeat, repeatShort } from "@/lib/domain/repeat";
-import { shopTouchLine, shopWhoDetail } from "@/components/app/ListWho";
+import { shopTouchLine, shopWhoDetail, taskTouchLine, taskWhoDetail } from "@/components/app/ListWho";
 import { actions, getState, ME, memberName, spaceById, type ShopItem, type State, type Task } from "@/lib/store";
 import { clean, isNewFor, KIND_LABEL } from "@/lib/domain/taskDetails";
 import { useTasksSeenAt } from "@/lib/seenTasks";
@@ -29,7 +28,7 @@ import { KIND_ICON } from "@/components/app/add/kinds";
 import { haptic } from "@/lib/prefs";
 import { celebrate } from "@/lib/celebrate";
 import { moment } from "@/lib/moments";
-import { holdKey, type ItemAction } from "./ItemMenu";
+import { holdKey, swipeFor, type ItemAction } from "./ItemMenu";
 import { tr } from "@/lib/i18n";
 
 export function PageHeader({ title, subtitle, end, eyebrow }: { title: ReactNode; subtitle?: ReactNode; end?: ReactNode; eyebrow?: ReactNode }) {
@@ -119,10 +118,10 @@ function useTaskVerbs() {
     const clear = !getState().tasks.some((t) => t.spaceId === before.spaceId && !t.done && (!t.repeat || !t.due || t.due <= today));
     if (clear) celebrate(at); else moment("done", at);
     const cheer = clear ? "All done for now. " : "";
-    if (after.done) return undoToast(`${cheer}Done: ${before.title}`, () => actions.putTask(before));
+    if (after.done) return undoToast(`${cheer}Done: ${before.title}`, () => actions.unfinishTask(before));
     // repeating: it stays on the list, moved to the next turn
     const next = [dueText(after.due), after.assignee && after.assignee !== before.assignee ? `${memberName(getState(), after.assignee)}’s turn` : ""].filter(Boolean).join(", ");
-    undoToast(`${cheer}Done: ${before.title}. Next: ${next}`, () => actions.putTask(before));
+    undoToast(`${cheer}Done: ${before.title}. Next: ${next}`, () => actions.unfinishTask(before));
   }
   function remove(id: string) {
     const t = getState().tasks.find((x) => x.id === id);
@@ -163,27 +162,25 @@ export function useTaskMenu() {
     ];
   };
   const label = (id: string) => `Actions for ${getState().tasks.find((x) => x.id === id)?.title ?? "to-do"}`;
-  return { actionsFor, label };
+  // Who added it (the author), changed it and did it, above the menu's rows (WCW-103).
+  const noteFor = (id: string) => {
+    const s = getState();
+    const t = s.tasks.find((x) => x.id === id);
+    return t ? taskWhoDetail(s, t) : undefined;
+  };
+  return { actionsFor, label, noteFor };
 }
 
 /**
- * A task row: tick the box, swipe right to finish and left to delete (with
- * Undo), tap for details, hold for the menu (inside a HoldMenu from useTaskMenu).
- * Every swipe verb also has a visible home: the checkbox, and Delete in the menu.
+ * A task row: tick the box, tap for details, hold for the menu (inside a
+ * HoldMenu from useTaskMenu). Swipe right to left deletes (with Undo), left to
+ * right shows Edit and More, the one rule on every list (WCW-101).
  */
 export function useTaskRows(s: State, showSpace: boolean) {
   const add = useAdd();
   const seenAt = useTasksSeenAt();
-  const { finish, remove } = useTaskVerbs();
-  const swipe = useMemo(
-    () =>
-      createSwipe({
-        leading: [{ id: "done", label: "Done", icon: <AIcon icon={glyph("check")} />, variant: "accent", onActivate: ({ itemKey }) => finish(String(itemKey)) }],
-        trailing: [{ id: "delete", label: "Delete", icon: <AIcon icon={glyph("trash")} />, variant: "destructive", hasRemoval: true, onActivate: ({ itemKey }) => remove(String(itemKey)) }],
-      }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [],
-  );
+  const { finish } = useTaskVerbs();
+  const { actionsFor } = useTaskMenu();
   return function taskRow(t: Task) {
     const repeat = isRepeat(t.repeat) ? repeatShort(t.repeat) + (t.repeat.rotate?.length ? ", in turns" : "") : "";
     const d = clean(t as unknown as Record<string, unknown> & { due?: string });
@@ -194,6 +191,7 @@ export function useTaskRows(s: State, showSpace: boolean) {
       d.place ?? "",
       d.private ? "Only you" : t.assignee === ME ? "You" : t.assignee ? memberName(s, t.assignee) : "",
       repeat,
+      taskTouchLine(s, t), // what someone else last did to it (WCW-103)
     ].filter(Boolean).join(" · ");
     const isNew = isNewFor(t, ME, seenAt);
     return (
@@ -201,7 +199,7 @@ export function useTaskRows(s: State, showSpace: boolean) {
         key={t.id}
         itemKey={t.id}
         {...holdKey(t.id)}
-        swipe={swipe}
+        swipe={swipeFor(t.id, actionsFor(t.id))}
         onClick={() => add("task", { taskId: t.id })}
         label={
           <HStack gap={1.5} vAlign="center">
@@ -238,7 +236,7 @@ export function useShopMenu() {
     ];
   };
   const label = (id: string) => `Actions for ${getState().shopping.find((i) => i.id === id)?.title ?? "item"}`;
-  // Who added, changed and bought it, above the menu's rows (WCW-102).
+  // Who added, changed and bought it, above the menu's rows (WCW-103).
   const noteFor = (id: string) => {
     const s = getState();
     const x = s.shopping.find((i) => i.id === id);
@@ -263,25 +261,17 @@ function useShopVerbs() {
   return { tick, remove };
 }
 
-/** A shopping row: tick when it's in the basket; swipe left to remove (with Undo); hold for the menu. */
+/** A shopping row: tick when it's in the basket; swipe left to remove (with Undo), right for Edit and More; hold for the menu. */
 export function useShopRows(s: State) {
-  const { tick, remove } = useShopVerbs();
-  const swipe = useMemo(
-    () =>
-      createSwipe({
-        leading: [{ id: "got", label: "Got it", icon: <AIcon icon={glyph("check")} />, variant: "accent", onActivate: ({ itemKey }) => tick(String(itemKey)) }],
-        trailing: [{ id: "delete", label: "Remove", icon: <AIcon icon={glyph("trash")} />, variant: "destructive", hasRemoval: true, onActivate: ({ itemKey }) => remove(String(itemKey)) }],
-      }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [],
-  );
+  const { tick } = useShopVerbs();
+  const { actionsFor } = useShopMenu();
   return function shopRow(x: ShopItem) {
     return (
     <ListItem
       key={x.id}
       itemKey={x.id}
       {...holdKey(x.id)}
-      swipe={swipe}
+      swipe={swipeFor(x.id, actionsFor(x.id))}
       label={<Text hasStrikethrough={x.done} color={x.done ? "secondary" : "primary"} weight="medium">{x.title}</Text>}
       description={shopTouchLine(s, x)}
       startContent={<CheckboxInput label={`In the basket: ${x.title}`} isLabelHidden value={x.done} onChange={(on) => { if (on !== x.done) tick(x.id); }} />}
