@@ -113,10 +113,11 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
   const hitHeight = (sel) => p.$eval(sel, (e) => {
     e.scrollIntoView({ block: 'center' }); const r = e.getBoundingClientRect(); const cx = r.left + r.width / 2;
     const own = (y) => { const h = document.elementFromPoint(cx, y); return !!h && (h === e || e.contains(h)); };
-    // Outermost points above and below the drawing that still reach the control.
-    let top = r.top, bottom = r.bottom;
-    for (let d = 1; d <= 16; d++) { if (own(r.top - d)) top = r.top - d; if (own(r.bottom + d - 1)) bottom = r.bottom + d; }
-    return Math.round(bottom - top);
+    // Contiguous band of whole pixels through the centre that reaches the control (no dead seams).
+    const cy = Math.floor(r.top + r.height / 2);
+    let top = cy; while (top > 0 && own(top - 1)) top -= 1;
+    let bottom = cy; while (own(bottom + 1)) bottom += 1;
+    return bottom - top + 1;
   });
   await p.goto(B + '/app/settings');
   ok((await hitHeight('.astryx-segmented-control-item')) >= 44, 'segmented choices have a 44 px hit area');

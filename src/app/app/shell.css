@@ -205,9 +205,17 @@
 
   /* Fitts's law (WCW-044): every control gets a 44 px hit area, even where the
      drawing stays smaller. Only the invisible hit area grows; nothing moves. */
-  .astryx-date-input button, .astryx-time-input button, .astryx-segmented-control-item { position: relative; }
+  .astryx-date-input button, .astryx-time-input button { position: relative; }
   .astryx-date-input button::after, .astryx-time-input button::after { content: ""; position: absolute; inset: -14px; }
-  .astryx-segmented-control-item::after { content: ""; position: absolute; inset: -4px 0; }
+  /* Segmented choices: a transparent 4 px border reaches over the control's padding
+     (a pseudo-element left a 1 px dead seam on touch screens); the fill stays inside it. */
+  .astryx-segmented-control-item {
+    border-block: 4px solid transparent; margin-block: -4px; background-clip: padding-box; outline-offset: -4px;
+    border-radius: 19px; /* the drawn pill keeps its 15 px corners inside the border */
+  }
+  .astryx-segmented-control-item[data-size="sm"] { height: calc(max(calc(var(--size-element-sm) - 8px), 1lh) + 8px); }
+  .astryx-segmented-control-item[data-size="md"] { height: calc(max(calc(var(--size-element-md) - 8px), 1lh) + 8px); }
+  .astryx-segmented-control-item[data-size="lg"] { height: calc(max(calc(var(--size-element-lg) - 8px), 1lh) + 8px); }
   .astryx-switch-field input[role="switch"] { inset: -10px -4px; width: auto; height: auto; }
 }
 
