@@ -87,6 +87,24 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
   await p.waitForSelector('.paint-grid');
   ok(await p.getByRole('button', { name: /^Gym/ }).count() === 1, 'buttons stay after a reload');
 
+  // ---------- Repeat a rota (WCW-056): copy one painted week forward ----------
+  await p.getByRole('button', { name: 'Next month' }).click();
+  await p.getByRole('button', { name: 'Repeat a rota' }).click();
+  await p.getByRole('heading', { name: 'Repeat a rota' }).waitFor();
+  ok(await p.locator('.paint-cycle-day').count() === 7, 'the sheet previews one 7-day cycle');
+  await p.screenshot({ path: `${SHOTS}/paint-repeat.png` });
+  await p.getByRole('button', { name: /^Repeat \d+ shifts?$/ }).click();
+  await p.getByRole('heading', { name: 'Repeat a rota' }).waitFor({ state: 'hidden' });
+  ok((await names(at(week3[0]), at(week3[0]) + 4)).every((t) => t === 'Night'), 'the nights repeat the next week');
+  ok((await names(at(week4[0]), at(week4[0]) + 4)).every((t) => t === 'Night'), 'and the week after');
+  await p.getByRole('button', { name: /^Undo/ }).click();
+  ok((await names(at(week3[0]), at(week3[0]) + 1))[0] === '' && (await names(at(week4[2]), at(week4[2]) + 1))[0] === 'Gym', 'one Undo takes the whole repeat back');
+
+  // ---------- Common rotas lives here now (moved from Find time) ----------
+  await p.getByRole('button', { name: 'Common rotas' }).click();
+  ok(await p.getByRole('button', { name: 'Fill 4 weeks' }).isVisible(), 'Common rotas opens the shift pattern sheet');
+  await p.keyboard.press('Escape');
+
   // ---------- Find time sees painted shifts as busy ----------
   const store = await p.evaluate(() => JSON.parse(localStorage.getItem('wcw-data-v1')));
   const mineBusy = store.availability.filter((x) => x.memberId === 'me' && x.status === 'busy');
@@ -117,6 +135,34 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
   } else {
     ok(await locked.count() === 1 && await p.getByRole('link', { name: 'See Pro' }).count() >= 1, 'without Pro the day timeline shows what it does and links to Pro');
   }
+
+  // ---------- paint a partner's shifts from their row in Find time ----------
+  await p.goto(B + '/app/find-time');
+  await p.waitForSelector('.avail');
+  await p.locator('.avail-cell:not([aria-label^="You,"])').first().click();
+  const partner = p.getByRole('link', { name: /^Paint .+’s shifts$/ });
+  const partnerName = (await partner.textContent()).trim().match(/^Paint (.+)’s shifts$/)[1];
+  await partner.click();
+  await p.waitForSelector('.paint-grid');
+  ok(p.url().includes('member=') && await p.getByText(`For ${partnerName}.`, { exact: false }).count() === 1, `the paint screen opens for ${partnerName}`);
+  await p.getByRole('button', { name: /^Night/ }).click();
+  await p.getByRole('button', { name: 'Next month' }).click();
+  const theirs = () => p.evaluate(() => JSON.parse(localStorage.getItem('wcw-data-v1')).availability.filter((x) => x.memberId !== 'me' && x.end - x.start === 8 * 3600000).length);
+  const before = await theirs();
+  await day(at(week2[5])).click();
+  ok(await theirs() === before + 1, 'a night painted for them is saved under their name, once');
+
+  // ---------- shift workers are pointed at painting ----------
+  await p.evaluate(() => {
+    const d = JSON.parse(localStorage.getItem('wcw-data-v1'));
+    d.availability = d.availability.filter((a) => a.memberId !== 'me');
+    localStorage.setItem('wcw-data-v1', JSON.stringify(d));
+    const pr = JSON.parse(localStorage.getItem('wcw-prefs') || '{}');
+    localStorage.setItem('wcw-prefs', JSON.stringify({ ...pr, work: 'shifts' }));
+  });
+  await p.goto(B + '/app/find-time');
+  await p.waitForSelector('.avail');
+  ok(await p.getByText('Working shifts?').count() === 1, 'someone who works shifts and has nothing filled in is offered Paint shifts first');
 
   ok(errors.length === 0, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
   await b.close();

@@ -1,4 +1,4 @@
-import { hhmmFromMs, intervalFrom, isoFromMs } from "./dates";
+import { addDays, hhmmFromMs, intervalFrom, isoFromMs } from "./dates";
 import type { AvailabilityEntry } from "./store";
 import type { NewEntry } from "./fill";
 
@@ -134,4 +134,24 @@ export function addMonths(month: string, n: number): string {
   const [y, m] = month.split("-").map(Number);
   const d = new Date(y, m - 1 + n, 1);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+}
+
+/**
+ * Repeat a rota: the painted days of one cycle (`cycle` days from `start`) are painted
+ * again cycle after cycle until `days` days from `start` are covered. Only painted days
+ * are copied; a day left empty in the cycle leaves its copies as they are. One step, so
+ * a single Undo takes the whole repeat back.
+ */
+export function repeatPattern(entries: AvailabilityEntry[], stamps: Stamp[], targets: Target[], start: string, cycle: number, days: number): PaintStep | null {
+  if (targets.length === 0 || cycle < 1 || days <= cycle) return null;
+  const remove: AvailabilityEntry[] = [];
+  const add: NewEntry[] = [];
+  const pattern = Array.from({ length: cycle }, (_, i) => stampOn(entries, stamps, targets[0], addDays(start, i)));
+  for (let i = cycle; i < days; i++) {
+    const src = pattern[i % cycle];
+    if (!src || src === "other") continue;
+    const step = paintDay(entries, targets, addDays(start, i), src);
+    if (step) { remove.push(...step.remove); add.push(...step.add); }
+  }
+  return remove.length || add.length ? { remove, add } : null;
 }

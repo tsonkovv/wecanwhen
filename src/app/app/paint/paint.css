@@ -17,12 +17,12 @@
   .paint-day.is-today .paint-num { color: var(--color-accent); text-decoration: underline 2px; text-underline-offset: 3px; }
   /* A painted day: tinted paper with a hand-drawn ink line along the bottom. */
   .paint-day.is-painted { box-shadow: inset 0 -4px 0 var(--ink-line, var(--color-border)); }
-  .paint-day.is-painted.hue-orange { --ink-line: var(--color-border-orange); background: var(--color-background-orange); }
-  .paint-day.is-painted.hue-blue { --ink-line: var(--color-border-blue); background: var(--color-background-blue); }
-  .paint-day.is-painted.hue-purple { --ink-line: var(--color-border-purple); background: var(--color-background-purple); }
-  .paint-day.is-painted.hue-green { --ink-line: var(--color-border-green); background: var(--color-background-green); }
-  .paint-day.is-painted.hue-yellow { --ink-line: var(--color-border-yellow); background: var(--color-background-yellow); }
-  .paint-day.is-painted.hue-pink { --ink-line: var(--color-border-pink); background: var(--color-background-pink); }
+  .paint-day.is-painted.hue-orange, .paint-cycle-day.hue-orange { --ink-line: var(--color-border-orange); background: var(--color-background-orange); }
+  .paint-day.is-painted.hue-blue, .paint-cycle-day.hue-blue { --ink-line: var(--color-border-blue); background: var(--color-background-blue); }
+  .paint-day.is-painted.hue-purple, .paint-cycle-day.hue-purple { --ink-line: var(--color-border-purple); background: var(--color-background-purple); }
+  .paint-day.is-painted.hue-green, .paint-cycle-day.hue-green { --ink-line: var(--color-border-green); background: var(--color-background-green); }
+  .paint-day.is-painted.hue-yellow, .paint-cycle-day.hue-yellow { --ink-line: var(--color-border-yellow); background: var(--color-background-yellow); }
+  .paint-day.is-painted.hue-pink, .paint-cycle-day.hue-pink { --ink-line: var(--color-border-pink); background: var(--color-background-pink); }
   /* A night carries on into the next morning: a small tab on the trailing edge says so. */
   .paint-day.is-night::after {
     content: "›"; position: absolute; inset-inline-end: 4px; top: 2px;
@@ -57,6 +57,10 @@
   .paint-drop[class*="hue-"] { background: var(--ink-line); }
   .paint-drop.is-eraser { border-radius: 2px; width: 12px; height: 8px; transform: rotate(-20deg); background: currentColor; opacity: .6; }
 
+  /* Repeat a rota: the cycle being copied, in order. */
+  .paint-cycle { display: flex; flex-wrap: wrap; gap: 4px; }
+  .paint-cycle-day { min-width: 40px; padding: 6px 4px; border-radius: 10px; text-align: center; font-size: 11px; font-weight: 800; background: var(--color-background-muted); color: var(--color-text-secondary); white-space: nowrap; overflow: hidden; }
+  .paint-cycle-day[class*="hue-"] { color: var(--color-text-primary); box-shadow: inset 0 -3px 0 var(--ink-line, var(--color-border)); }
   .paint-swatches { display: flex; gap: 10px; flex-wrap: wrap; }
   .paint-swatch { width: 40px; height: 40px; border-radius: 12px; border: 0; cursor: pointer; box-shadow: inset 0 -5px 0 var(--ink-line, var(--color-border)); }
   .paint-swatch.hue-orange { --ink-line: var(--color-border-orange); }
