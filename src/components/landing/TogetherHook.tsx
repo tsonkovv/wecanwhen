@@ -19,7 +19,7 @@ const steps: { t: string; d: string; screen?: ScreenName; alt: string }[] = [
   { t: "Tap when you’re free", d: "Mornings, afternoons, evenings, nights. About 30 seconds.", screen: "together-pick", alt: "Free Together: tap the times you’re free this week" },
   { t: "Send one link", d: "WhatsApp, iMessage, anywhere. They answer in the browser: no app, no sign-up.", screen: "together-link", alt: "Your link is ready: send it to your person" },
   { t: "Get your card", d: "The evenings you’re both free light up. Save the picture for your story or the group.", alt: "The shareable Free Together picture: Alex and Sam, 2 evenings together this week, with the week grid" },
-  { t: "Keep it together", d: "One tap makes it a shared space. Add your email and a 6-digit code to sync it, invite the others with a link, and plans, votes and lists stay up to date on everyone’s phone.", screen: "together-kept", alt: "Kept in WeCanWhen: both weeks in Find time, with the evenings you share" },
+  { t: "Keep it together", d: "One tap makes it a shared space. Add your email and a code we send you to sync it, invite the others with a link, and plans, votes and lists stay up to date on everyone’s phone.", screen: "together-kept", alt: "Kept in WeCanWhen: both weeks in Find time, with the evenings you share" },
 ];
 
 export function TogetherHook() {
@@ -35,7 +35,7 @@ export function TogetherHook() {
               Make a card. Send a link. You’re planning together.
             </Heading>
             <Text type="large" color="secondary" textWrap="pretty">
-              Free Together is the fastest way to answer “when are you free?”. Friends answer without the app or an account, and when you want more, joining takes an email and a 6-digit code. No passwords.
+              Free Together is the fastest way to answer “when are you free?”. Friends answer without the app or an account, and when you want more, joining takes an email and a one-time code. No passwords.
             </Text>
             <HStack gap={3} wrap="wrap">
               <Button label="Make my free-time link" href="/t" variant="primary" size="lg" endContent={<Icon icon={glyph("arrowRight")} />} />

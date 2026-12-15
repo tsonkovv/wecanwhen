@@ -80,7 +80,7 @@ const extras: { icon: IconName; tone: string; title: string; body: string }[] = 
 const faqs = [
   { q: "Is it really free?", a: "Yes. Everything in the app today is free: shared spaces, Find time, polls, shopping, tasks and cost splitting. A Pro upgrade for power features may come later. It will be priced per space, never per person, and the basics will stay free." },
   { q: "Do I need to download it from an app store?", a: "No. WeCanWhen runs in your browser. Add it to your home screen in a few taps and it opens full screen, like any other app, even offline." },
-  { q: "How do my friends join?", a: "Send them a Free Together link: they answer in their browser, with no app and no account. To share a whole space and keep it in sync, sign in with your email and a 6-digit code (no password) and send an invite link from the space. Each invite works once and expires after 7 days." },
+  { q: "How do my friends join?", a: "Send them a Free Together link: they answer in their browser, with no app and no account. To share a whole space and keep it in sync, sign in with your email and a one-time code (no password) and send an invite link from the space. Each invite works once and expires after 7 days." },
   { q: "Where is my data stored?", a: "With a free account, your spaces are stored in the EU (Frankfurt) and only the members of each space can see them. You can also use WeCanWhen on one device without an account: then nothing is uploaded. You can export a backup any time. Our privacy policy has the details." },
   { q: "What do other people see about my schedule?", a: "Only “free” or “busy” for the times you choose to share. Never what you’re doing. And if you haven’t shared a time, it shows as unknown. It is never treated as free." },
   { q: "Who is it for?", a: "Couples with mismatched shifts, busy households, families, and friend groups tired of “we should catch up sometime”." },
@@ -235,7 +235,7 @@ export default function Landing() {
             ))}
           </div>
           <div className="lp-midcta">
-            <p><b>Free account, ready in 30 seconds.</b> Your name, your email, a 6-digit code. Then make a space and find your first free evening.</p>
+            <p><b>Free account, ready in 30 seconds.</b> Your name, your email, a code from your inbox. Then make a space and find your first free evening.</p>
             <OpenAppLink className="lp-btn lp-btn-lg" />
           </div>
         </section>

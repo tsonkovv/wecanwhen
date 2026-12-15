@@ -24,7 +24,7 @@ const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
     if (path === '/otp') return route.fulfill({ status: 200, contentType: 'application/json', body: '{}' });
     if (path === '/verify') {
       const body = JSON.parse(r.postData());
-      if (body.token !== '123456') return route.fulfill({ status: 403, contentType: 'application/json', body: JSON.stringify({ code: 403, error_code: 'otp_expired', msg: 'Token has expired or is invalid' }) });
+      if (body.token !== '12345678') return route.fulfill({ status: 403, contentType: 'application/json', body: JSON.stringify({ code: 403, error_code: 'otp_expired', msg: 'Token has expired or is invalid' }) });
       return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ access_token: jwt, token_type: 'bearer', expires_in: 3600, expires_at: exp, refresh_token: 'r1', user }) });
     }
     if (path === '/logout') return route.fulfill({ status: 204, body: '' });
@@ -55,12 +55,12 @@ const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
   await p.click('button:has-text("Email me a code")');
   await p.waitForSelector('text=We sent a sign-in code');
   ok(calls.some((c) => c.startsWith('POST /otp') && c.includes('"email":"pat@example.com"')), 'code requested for the normalised email');
-  await p.fill('input[aria-label="Sign-in code"]', '000000'); // the 6th digit submits: no Sign in tap
+  await p.fill('input[aria-label="Sign-in code"]', '00000000'); // the 8th digit submits: no Sign in tap
   const alert = p.locator('[role=alert]').filter({ hasText: /wrong or has expired/ });
   await alert.waitFor({ timeout: 10000 }).catch(() => {});
   ok(await p.locator('form').getByText(/wrong or has expired/).isVisible(), 'wrong code shows a friendly error next to the code');
   ok(await alert.count() === 1, 'the error is announced once, not twice');
-  await p.fill('input[aria-label="Sign-in code"]', '123 456');
+  await p.fill('input[aria-label="Sign-in code"]', '1234 5678');
   await p.waitForSelector('text=Signed in as');
   ok(await p.isVisible('text=pat@example.com'), 'pasting the right code over a wrong one signs in without a tap');
   const local = await p.evaluate(() => JSON.parse(localStorage.getItem('wcw-data-v1')).profile.name);

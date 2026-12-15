@@ -42,7 +42,7 @@ const HOME = '00000000-0000-4000-8000-0000000000a1';
     if (path === '/auth/v1/otp') return json(route, {});
     if (path === '/auth/v1/verify') {
       const body = JSON.parse(r.postData());
-      if (body.token !== '123456') return json(route, { code: 403, error_code: 'otp_expired', msg: 'Token has expired or is invalid' }, 403);
+      if (body.token !== '12345678') return json(route, { code: 403, error_code: 'otp_expired', msg: 'Token has expired or is invalid' }, 403);
       return json(route, { access_token: jwt, token_type: 'bearer', expires_in: 3600, expires_at: exp, refresh_token: 'r1', user });
     }
     if (path === '/auth/v1/user') return json(route, user);
@@ -75,7 +75,7 @@ const HOME = '00000000-0000-4000-8000-0000000000a1';
   await p.getByRole('textbox', { name: /Your name/ }).fill('Robin');
   await p.click('button:has-text("Email me a code")');
   await p.waitForSelector('text=We sent a sign-in code');
-  await p.fill('input[aria-label="Sign-in code"]', '123 456');
+  await p.fill('input[aria-label="Sign-in code"]', '1234 5678');
   await p.waitForURL('**/app/space?id=*', { timeout: 20000 });
   ok(claimed === 'tok-e2e', 'pasting the code signs in and claims the invite with no further tap');
   ok(new URL(p.url()).searchParams.get('id') === HOME, 'lands in the shared space');
