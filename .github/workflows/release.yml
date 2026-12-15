@@ -72,7 +72,7 @@ jobs:
   verify:
     needs: prepare
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 40
     env:
       APP_VERSION: ${{ needs.prepare.outputs.version }}
       NEXT_PUBLIC_SITE_URL: https://wecanwhen.app
@@ -96,9 +96,6 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm test
-      - name: Build static site, stamp version, run release guard
-        run: npm run build:release
-      - run: npm run typecheck
       - name: Database migrations are safe relative to the last release
         env:
           PREVIOUS: ${{ needs.prepare.outputs.previous }}
@@ -112,10 +109,26 @@ jobs:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
       - run: npx playwright install --with-deps chromium
-      - name: End-to-end (core flow, offline, PWA update and rollback)
-        run: npm run e2e
+      # The suites need fictional demo data (on-device build) or an intercepted Supabase
+      # (accounts build), so each runs on its own build of this commit; the shipped build
+      # with the real project comes last and is what gets published.
+      - name: End-to-end, on-device build (core flow, offline, PWA update and rollback)
+        run: npm run build:release && npm run e2e
         env:
           SCREENSHOT_DIR: ${{ runner.temp }}/screenshots
+          NEXT_PUBLIC_SUPABASE_URL: ""
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ""
+          NEXT_PUBLIC_BILLING_ENABLED: ""
+      - name: End-to-end, accounts build (sign-up, sign-in, join, account data, Pro; Supabase and Stripe intercepted)
+        run: npm run build:release && npm run e2e:cloud
+        env:
+          SCREENSHOT_DIR: ${{ runner.temp }}/screenshots
+          NEXT_PUBLIC_SUPABASE_URL: https://e2e-test.supabase.co
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_test
+          NEXT_PUBLIC_BILLING_ENABLED: "true"
+      - name: Build the shipped site, stamp version, run release guard
+        run: npm run build:release
+      - run: npm run typecheck
       - uses: actions/upload-artifact@v4
         with:
           name: release-site

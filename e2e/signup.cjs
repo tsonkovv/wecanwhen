@@ -123,7 +123,7 @@ const COUPLE = '00000000-0000-4000-8000-0000000000c2';
   await g.click('button:has-text("Open a friend’s link")');
   await g.getByRole('textbox', { name: 'Paste the link they sent you' }).fill('https://evil.example/t#abc');
   await g.click('button:has-text("Open link")');
-  ok(await g.getByText('That isn’t a WeCanWhen link.').isVisible() && g.url().endsWith('/app'), 'other sites are refused');
+  ok(await g.getByText('That isn’t a WeCanWhen link.').first().isVisible() && g.url().endsWith('/app'), 'other sites are refused');
   await g.getByRole('textbox', { name: 'Paste the link they sent you' }).fill('Are you free? https://wecanwhen.app/t#e2e-code');
   await g.click('button:has-text("Open link")');
   await g.waitForURL((u) => u.pathname === '/t' && u.hash === '#e2e-code');
