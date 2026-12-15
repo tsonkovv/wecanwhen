@@ -391,7 +391,7 @@ async function apply(c: SupabaseClient, op: Op) {
   const s = getState();
   const me: MeMap = s.cloud?.me ?? {};
   if (op.kind === "profile") {
-    // avatar: the database copies it to my rows in every space (20261215201000_profile_avatar).
+    // avatar: the database copies it to my rows in every space (20261215230100_profile_avatar).
     check(await c.from("profiles").update({ display_name: s.profile.name.slice(0, 60), currency: s.profile.currency, avatar: s.profile.avatar ?? null }).eq("id", userId!));
     check(await c.from("space_members").update({ display_name: s.profile.name.slice(0, 60) }).eq("user_id", userId!));
     return;
