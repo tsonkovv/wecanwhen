@@ -35,13 +35,57 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
     ok(await card.getByText(/€365 left/).count() === 1, 'what is left shows');
     ok(await card.getByText(/€195 · \+€45/).count() === 1, 'energy above the usual is called out');
     ok(await card.getByText(/€432\.50 to even/).count() === 1, 'scoreboard: who is behind their fair share');
+    // WCW-082: the month split by category, a bar and a meter per line.
+    const bar = card.locator('.budget-split[role="img"]');
+    ok(await bar.count() === 1 && /Rent €1,200/.test(await bar.getAttribute('aria-label')), 'one split bar names each category for screen readers');
+    ok(await bar.locator('.budget-seg').count() === 3, 'three categories have spend this month (rent, bills, groceries)');
+    const where = card.getByRole('list', { name: 'Where it went this month' });
+    ok(await where.getByText('Bills', { exact: true }).count() === 1 && await where.getByText(/of €200/).count() >= 1, 'energy counts under Bills, against its €200');
+    if (SHOTS) await card.screenshot({ path: `${SHOTS}/wcw-082-budget-categories.png` });
     await card.getByRole('button', { name: 'Edit budget' }).click();
-    await card.getByRole('textbox', { name: /Monthly budget/ }).fill('1500');
-    ok(await card.getByText(/€35 over budget/).count() === 1, 'typing a new budget updates the card live, before saving');
+    const amounts = card.getByRole('textbox', { name: /Amount/ });
+    ok(await amounts.count() === 4, 'the editor lists the four lines with their amounts');
+    await amounts.first().fill('1100');
+    ok(await card.getByText(/€265 left/).count() === 1, 'changing a line updates the card live, before saving');
+    ok(await card.getByText(/€1,800 a month · your part about €900/).count() === 1, 'the total and your part follow the lines');
+    await card.getByRole('button', { name: 'Fun' }).click();
+    await amounts.last().fill('50');
+    ok(await amounts.count() === 5, 'a preset chip adds a line');
+    await card.getByRole('button', { name: 'Remove Eating out' }).click();
+    ok(await card.getByText(/€1,750 a month/).count() === 1, 'removing a line takes it out of the total');
+    if (SHOTS) await card.screenshot({ path: `${SHOTS}/wcw-082-budget-editing.png` });
     await card.getByRole('button', { name: 'Save budget' }).click();
-    const saved = await p.evaluate(() => JSON.parse(localStorage.getItem('wcw-data-v1')).budgets[0].monthlyMinor);
-    ok(saved === 150000, 'saved budget is €1,500 in minor units');
+    const saved = await p.evaluate(() => JSON.parse(localStorage.getItem('wcw-data-v1')).budgets[0]);
+    ok(saved.monthlyMinor === 175000 && saved.categories.map((c) => c.name).join() === 'Rent,Bills,Groceries,Fun', `saved budget is the sum of its lines (${JSON.stringify(saved.categories.map((c) => [c.name, c.plannedMinor]))})`);
     if (SHOTS) await card.screenshot({ path: `${SHOTS}/wcw-077-budget-today.png` });
+  }
+
+  // Setup (WCW-082): a new couple can say what they share each month, or skip it.
+  {
+    const c2 = await quiet(b, { ...devices['iPhone 13'], locale: 'en-GB' });
+    const q = await c2.newPage();
+    q.on('pageerror', (e) => errors.push(e.message));
+    await q.goto(B + '/app');
+    await q.getByLabel('What should we call you?').fill('Pat');
+    await q.getByRole('button', { name: '25–34' }).click();
+    await q.getByRole('button', { name: 'Continue' }).click();
+    await q.getByRole('radio', { name: 'Weekdays, daytime' }).click({ force: true });
+    await q.getByRole('heading', { name: 'Who is it for?' }).waitFor();
+    await q.getByRole('radio', { name: 'Couple' }).check({ force: true });
+    await q.getByRole('button', { name: /share each month \(optional\)/ }).click();
+    const amounts = q.getByRole('textbox', { name: /Amount/ });
+    ok(await amounts.count() === 4, 'a couple starts with rent, bills, groceries and eating out');
+    await amounts.nth(0).fill('9 500');
+    await amounts.nth(2).fill('4000');
+    ok(await q.getByText(/13,500(\.00)? a month · your part about .*6,750/).count() === 1, 'the total and your half show as you type');
+    if (SHOTS) await q.screenshot({ path: `${SHOTS}/wcw-082-setup.png`, fullPage: true });
+    await q.getByRole('button', { name: /^Create/ }).click();
+    await q.waitForSelector('main .today-widget');
+    const st = await q.evaluate(() => JSON.parse(localStorage.getItem('wcw-data-v1')));
+    const couple = st.spaces.find((x) => x.kind === 'couple');
+    const bud = st.budgets.find((x) => x.spaceId === couple.id);
+    ok(bud && bud.monthlyMinor === 1350000 && bud.categories.length === 2, `the answer is saved as the couple's budget, empty lines dropped (${JSON.stringify(bud)})`);
+    await c2.close();
   }
 
   // Group order: by what each had, delivery shared by the people who ordered.

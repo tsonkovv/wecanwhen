@@ -4,6 +4,7 @@
  * wrapping into ragged lines, a clear filled state for the chosen one, a tap haptic.
  * Spaces show as chips with their colour while there are few; past that, a searchable menu.
  */
+import { peopleCount } from "@/lib/counts";
 import { useEffect, useRef, type ReactNode } from "react";
 import { HStack } from "@astryxdesign/core/HStack";
 import { Icon } from "@astryxdesign/core/Icon";
@@ -97,7 +98,7 @@ export function SpaceChoice({ s, value, onChange, sharedOnly = false }: { s: Sta
       presentation="adaptive"
       value={value}
       onChange={(v) => v && onChange(v)}
-      options={spaces.map((x) => ({ value: x.id, label: x.name, description: x.kind === "personal" ? "Only you" : `${x.members.length} people` }))}
+      options={spaces.map((x) => ({ value: x.id, label: x.name, description: x.kind === "personal" ? "Only you" : peopleCount(x.members.length) }))}
     />
   );
 }

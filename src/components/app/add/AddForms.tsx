@@ -167,7 +167,7 @@ function EventForm({ s, opts, onDone }: FormProps) {
         const t = title.charAt(0).toUpperCase() + title.slice(1);
         const id = actions.addEvent({ spaceId, title: t, allDay, ...iv });
         notifyMoment("plan");
-        onDone({ message: `“${t}” is in the calendar`, href: "/app/calendar", undo: () => actions.deleteEvent(id), celebrate: true });
+        onDone({ message: `“${t}” is in the calendar`, href: `/app/calendar?date=${date}`, undo: () => actions.deleteEvent(id), celebrate: true });
       }}
     >
       <VStack gap={2}>
@@ -609,7 +609,7 @@ function ExpenseForm({ s, opts, onDone }: FormProps) {
         }
         if (among.length === 0) return setErr({ field: "split", msg: "Pick at least one person." });
         const id = actions.addExpense({ spaceId, title: t, paidBy, currency, totalMinor: minor, shares: splitEqually(minor, among), date: todayISO() });
-        onDone({ message: `“${t}”, ${fmt(minor)}, split between ${among.length}`, href: `/app/space?id=${spaceId}&tab=money`, undo: () => actions.deleteExpense(id) });
+        onDone({ message: among.length === 1 ? `“${t}”, ${fmt(minor)}, not split` : `“${t}”, ${fmt(minor)}, split between ${among.length}`, href: `/app/space?id=${spaceId}&tab=money`, undo: () => actions.deleteExpense(id) });
       }}
     >
       <VStack gap={2}>
