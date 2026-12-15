@@ -61,7 +61,7 @@ const facts = [
   { big: "30 s", small: "to answer a Free Together link. No app, no sign-up." },
   { big: "€0", small: "Free forever plan. No ads, ever." },
   { big: "1 app", small: "Calendar, polls, lists, chores and costs together." },
-  { big: "Offline", small: "Installs in two taps, works without a connection." },
+  { big: "Offline", small: "On your home screen in seconds, works without a connection." },
 ];
 
 const chat: { who: string; text: string; me?: boolean }[] = [
@@ -80,7 +80,7 @@ const extras: { icon: IconName; tone: string; title: string; body: string }[] = 
 
 const faqs = [
   { q: "Is it really free?", a: "Yes. Everything in the app today is free: shared spaces, Find time, polls, shopping, tasks and cost splitting. A Pro upgrade for power features may come later. It will be priced per space, never per person, and the basics will stay free." },
-  { q: "Do I need to download it from an app store?", a: "No. WeCanWhen runs in your browser. Add it to your home screen in two taps and it opens full screen, like any other app, even offline." },
+  { q: "Do I need to download it from an app store?", a: "No. WeCanWhen runs in your browser. Add it to your home screen in a few taps and it opens full screen, like any other app, even offline." },
   { q: "How do my friends join?", a: "Send them a Free Together link: they answer in their browser, with no app and no account. To share a whole space and keep it in sync, sign in with your email and a 6-digit code (no password) and send an invite link from the space. Each invite works once and expires after 7 days." },
   { q: "Where is my data stored?", a: "Without an account, everything stays on your device and nothing is uploaded. You can export a backup any time. When accounts and sync between phones arrive, the spaces you choose to sync are stored in the EU (Frankfurt) and only the members of each space can see them. Our privacy policy has the details." },
   { q: "What do other people see about my schedule?", a: "Only “free” or “busy” for the times you choose to share. Never what you’re doing. And if you haven’t shared a time, it shows as unknown. It is never treated as free." },
@@ -284,7 +284,7 @@ export default function Landing() {
 
         <section className="lp-section lp-install">
           <div>
-            <h2>On your home screen in two taps</h2>
+            <h2>On your home screen in seconds</h2>
             <p>It opens straight into your planner, full screen, and works without a connection.</p>
           </div>
           <div className="lp-install-grid">

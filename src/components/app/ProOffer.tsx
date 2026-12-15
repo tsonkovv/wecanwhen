@@ -34,7 +34,7 @@ export interface CloudBillingSession {
 const PER_MONTH: Record<BillingCurrency, string> = { EUR: "≈ €3.33", CZK: "≈ 67 Kč" };
 
 function disabledLabel(enabled: boolean, signedIn: boolean): string {
-  if (!enabled) return "Coming soon";
+  if (!enabled) return "Coming later";
   if (!signedIn) return "Sign in to upgrade a shared space";
   return "No shared space to upgrade";
 }
