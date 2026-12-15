@@ -89,6 +89,16 @@ export function planToIcs(plan: IcsPlan, now: number = Date.now()): string {
     ...when,
     `SUMMARY:${icsEscape(plan.title.trim() || "Plan")}`,
     ...(plan.note?.trim() ? [`DESCRIPTION:${icsEscape(plan.note.trim())}`] : []),
+    // Free reminder baseline (WCW-047, WCW-D60): the phone's own calendar
+    // reminds, so it works with no account, no server and no push permission.
+    // Timed plans: 1 hour before. All-day plans: 09:00 the day before
+    // (15 h before the local midnight start). Apple and Outlook honour this;
+    // Google Calendar applies its own default notifications instead.
+    "BEGIN:VALARM",
+    "ACTION:DISPLAY",
+    `DESCRIPTION:${icsEscape(plan.title.trim() || "Plan")}`,
+    `TRIGGER:${plan.allDay ? "-PT15H" : "-PT1H"}`,
+    "END:VALARM",
     "END:VEVENT",
     "END:VCALENDAR",
   ];

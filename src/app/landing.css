@@ -195,7 +195,8 @@ button.lp-cell:active { transform: scale(.95); }
   .lp-strip-set[aria-hidden="true"] { display: none; }
 }
 
-/* =====================================================================
+/* ==============================================================}
+
    Polish pass (WCW-022): refined spacing, icons, illustrations, mobile
    ===================================================================== */
 .lp { --hero-glow: radial-gradient(60% 55% at 28% 30%, rgba(169, 139, 247, .55), transparent 70%), radial-gradient(55% 50% at 78% 72%, rgba(255, 179, 140, .5), transparent 70%), radial-gradient(40% 40% at 70% 20%, rgba(229, 155, 224, .35), transparent 70%); }
@@ -262,7 +263,8 @@ button.lp-cell:active { transform: scale(.95); }
 .lp-road-dot { color: #fff; }
 .lp-demo-msg { line-height: 1.5; }
 
-/* =====================================================================
+/* ==============================================================}
+
    WCW-027: UX laws pass (menu, sticky CTA, demo targets, FAQ, numbers)
    ===================================================================== */
 /* Mobile section menu (hidden where the top nav shows) */
@@ -319,7 +321,8 @@ button.lp-cell:focus-visible { outline: 3px solid var(--ink); outline-offset: 2p
 .lp-cell, .lp-menu-btn { padding: 0; }
 .lp-logo { min-height: 44px; }
 
-/* =====================================================================
+/* ==============================================================}
+
    Sell pass (WCW-027): pain hook, feature showcase with product mocks
    ===================================================================== */
 /* anchor jumps land below the sticky header */
@@ -470,4 +473,32 @@ button.lp-cell:focus-visible { outline: 3px solid var(--ink); outline-offset: 2p
   .lp-walk { grid-auto-flow: column; grid-template-columns: none; grid-auto-columns: 220px; overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: 8px; margin-inline: calc(clamp(24px, 5vw, 56px) * -1); padding-inline: clamp(24px, 5vw, 56px); scroll-padding-inline: clamp(24px, 5vw, 56px); }
   .lp-walk li { scroll-snap-align: start; }
   .lp-walk .lp-screen, .lp-walk-card { --w: 210px; width: 210px; }
+}
+
+/* WCW-050: /shifts rota overlap example */
+.lp-rota { margin: 24px 0; padding: 16px; border-radius: 24px; background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow); overflow-x: auto; }
+.lp-rota-grid { display: grid; gap: 6px; min-width: 640px; }
+.lp-rota-row { display: grid; grid-template-columns: 120px repeat(14, minmax(0, 1fr)); gap: 4px; align-items: stretch; }
+.lp-rota-who { font-weight: 700; font-size: 14px; display: flex; flex-direction: column; justify-content: center; }
+.lp-rota-who small { font-weight: 500; font-size: 11px; }
+.lp-rota-wd { text-align: center; font-size: 12px; font-weight: 700; opacity: .7; }
+.lp-rota-cell { display: grid; place-items: center; min-height: 36px; border-radius: 10px; font-size: 11px; font-weight: 600; text-align: center; line-height: 1.1; padding: 2px; }
+.lp-rota-cell.is-off { background: var(--lilac-soft); }
+.lp-rota-cell.is-day, .lp-rota-cell.is-night, .lp-rota-cell.is-long { background: var(--coral-soft); }
+.lp-rota-cell.is-both { background: var(--shared); color: #2E1649; font-weight: 800; }
+.lp-rota-cell.is-none { font-weight: 400; }
+.lp-rota figcaption { margin-top: 12px; font-size: 13px; }
+.lp-legal .lp-cta-row { display: flex; flex-wrap: wrap; gap: 12px; margin: 16px 0 8px; }
+.lp-legal .lp-btn { text-decoration: none; }
+.lp-legal .lp-btn:not(.lp-btn-ghost) { color: var(--on-primary); }
+/* WCW-051: /promise list */
+.lp-promise { padding-left: 24px; }
+.lp-promise li::marker { font-weight: 800; }
+.lp-promise h2 { font-size: 19px; margin: 24px 0 4px; }
+@media (max-width: 640px) {
+  /* Phones: one week of the example, no sideways scrolling. */
+  .lp-rota-grid { min-width: 0; }
+  .lp-rota-row { grid-template-columns: 76px repeat(7, minmax(0, 1fr)); gap: 3px; }
+  .lp-rota-row > :nth-child(n + 9) { display: none; }
+  .lp-rota-cell { font-size: 10px; min-height: 34px; }
 }
