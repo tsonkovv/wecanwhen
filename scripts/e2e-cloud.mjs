@@ -6,7 +6,7 @@
  *   NEXT_PUBLIC_BILLING_ENABLED=true npm run build:release
  * Each suite intercepts Supabase and Stripe: no real project, account or payment is used.
  * `npm run e2e` covers the on-device build; this covers what only exists with accounts on
- * (sign-up first run, sign-in, joining, account data, Pro purchase).
+ * (sign-up first run, sign-in, joining, account data, Pro purchase, photo of the day).
  */
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
@@ -26,6 +26,7 @@ for (const [name, file] of [
   ["joining by invite", "e2e/join.cjs"],
   ["account data", "e2e/privacy.cjs"],
   ["Pro purchase", "e2e/billing.cjs"],
+  ["photo of the day", "e2e/photos.cjs"],
 ]) {
   console.log(`\n▶ ${name}`);
   failed += (await run(file)) ? 1 : 0;

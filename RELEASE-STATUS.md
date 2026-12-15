@@ -1,4 +1,6 @@
-# Release status — WeCanWhen 0.3.2 live · integration of all open PRs — 2026-12-14
+# Release status — WeCanWhen 0.5.3 live (2026-12-15 08:20 UTC) · main adds WCW-065 trial for all
+
+_Header updated 2026-12-15 by the audit. The "Live" section below is the 2026-12-14 history; the current deploy path (Hostinger Git pull of `release`) is in `engineering/RELEASE-WORKFLOW.md`._
 
 ## Live
 - **https://wecanwhen.app serves the GitHub `release` build 0.3.2** (main@e0aaea8, sw `0.3.2-1dee538674f8058c`). Verified 2026-12-14 03:35 UTC: `public_html/version.json` on Hostinger reads 0.3.2, and the re-run *live* job of the Release action passed all 28 HTTP smoke checks and the browser check (service worker at 0.3.2, offline shell, no JavaScript errors).
