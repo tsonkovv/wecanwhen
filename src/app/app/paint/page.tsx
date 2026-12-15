@@ -15,11 +15,12 @@ import { Skeleton } from "@astryxdesign/core/Skeleton";
 import { Text } from "@astryxdesign/core/Text";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import { TimeInput } from "@astryxdesign/core/TimeInput";
+import { ToggleButton } from "@astryxdesign/core/ToggleButton";
 import { VStack } from "@astryxdesign/core/VStack";
 import { asTime } from "@/components/ui/dateTypes";
 import { glyph } from "@/components/ui/glyph";
 import { PageHeader } from "@/components/ui/kit";
-import { atLocal, fmtDateLong, fmtTime, parseISODate, todayISO } from "@/lib/dates";
+import { atLocal, fmtDateLong, fmtTime, fmtTimeShort, parseISODate, todayISO } from "@/lib/dates";
 import { addMonths, MAX_STAMP_NAME, MAX_STAMPS, monthGrid, overnight, paintDay, STAMP_HUES, stampOn, type Stamp, type StampHue, type Target } from "@/lib/paint";
 import { haptic, usePrefs, weekStartDay } from "@/lib/prefs";
 import { deleteStamp, saveStamp, useStamps } from "@/lib/stamps";
@@ -55,6 +56,9 @@ interface Stroke { removed: AvailabilityEntry[]; added: string[]; days: number }
 
 const monthTitle = (month: string) => new Intl.DateTimeFormat(typeof navigator !== "undefined" ? navigator.language : "en-GB", { month: "long", year: "numeric" }).format(parseISODate(`${month}-01`));
 const timeRange = (st: Stamp) => `${fmtTime(atLocal("2026-01-05", st.from))}–${fmtTime(atLocal("2026-01-05", st.to))}`;
+/** Short form for the buttons: "22–6" or "10 PM–6 AM", minutes only when they aren't :00. */
+const shortTime = (hhmm: string) => fmtTimeShort(atLocal("2026-01-05", hhmm));
+const shortRange = (st: Stamp) => `${shortTime(st.from)}–${shortTime(st.to)}`;
 
 function PaintInner({ spaceId, memberId }: { spaceId: string | null; memberId: string | null }) {
   const s = useAppState()!;
@@ -198,32 +202,31 @@ function PaintInner({ spaceId, memberId }: { spaceId: string | null; memberId: s
       )}
 
       <div className="paint-dock">
-        <div className="paint-tools" role="radiogroup" aria-label="Shift to paint">
+        <div className="paint-tools" role="group" aria-label="Shift to paint">
           {stamps.map((st) => {
             const on = tool.kind === "stamp" && tool.id === st.id;
             return (
-              <button
+              <ToggleButton
                 key={st.id}
-                type="button"
-                role="radio"
-                aria-checked={on}
-                className={`paint-pot hue-${st.hue}`}
-                onClick={() => { if (on) setEditing(st); else { setTool({ kind: "stamp", id: st.id }); haptic("tap"); } }}
+                size="lg"
+                label={`${st.name}, ${st.status === "free" ? "free " : ""}${timeRange(st)}${on ? ". Tap again to edit" : ""}`}
+                isPressed={on}
+                icon={<i className={`paint-drop hue-${st.hue}`} aria-hidden />}
+                onPressedChange={() => { if (on) setEditing(st); else { setTool({ kind: "stamp", id: st.id }); haptic("tap"); } }}
               >
-                <strong>{st.name}</strong>
-                <span>{st.status === "free" ? "free " : ""}{timeRange(st)}</span>
-              </button>
+                <span className="paint-pot-text"><strong>{st.name}</strong> <span>{shortRange(st)}</span></span>
+              </ToggleButton>
             );
           })}
-          <button type="button" role="radio" aria-checked={tool.kind === "erase"} className="paint-pot is-eraser" onClick={() => { setTool({ kind: "erase" }); haptic("tap"); }}>
-            <strong>Eraser</strong>
-            <span>clear a day</span>
-          </button>
+          <ToggleButton size="lg" label="Eraser" isPressed={tool.kind === "erase"} icon={<i className="paint-drop is-eraser" aria-hidden />} onPressedChange={() => { setTool({ kind: "erase" }); haptic("tap"); }}>Eraser</ToggleButton>
           {stamps.length < MAX_STAMPS && (
-            <button type="button" className="paint-pot is-new" onClick={() => setEditing({ id: "", name: "", status: "busy", from: "09:00", to: "17:00", hue: STAMP_HUES.find((h) => !stamps.some((x) => x.hue === h)) ?? "orange" })}>
-              <strong>+ New</strong>
-              <span>your own shift</span>
-            </button>
+            <Button
+              variant="ghost"
+              size="lg"
+              label="New shift"
+              icon={<Icon icon={glyph("plus")} />}
+              onClick={() => setEditing({ id: "", name: "", status: "busy", from: "09:00", to: "17:00", hue: STAMP_HUES.find((h) => !stamps.some((x) => x.hue === h)) ?? "orange" })}
+            />
           )}
         </div>
         <IconButton size="lg" variant="secondary" label="Undo" isDisabled={!undoStack.length} icon={<Icon icon={glyph("undo")} />} onClick={undo} />

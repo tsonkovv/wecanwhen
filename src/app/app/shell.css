@@ -138,6 +138,8 @@
   .weekday[aria-pressed="true"] .weekday-name { color: inherit; opacity: .85; }
   .weekday[aria-pressed="true"] .weekday-num.is-today { outline-color: var(--color-on-accent); }
   .weekday-pips { display: flex; gap: 3px; height: 6px; }
+  /* Your painted shift under the date (WCW-056): a tiny ink label, name always written. */
+  .weekday-shift { max-width: 44px; padding: 1px 5px; border-radius: 6px; font-size: 10px; font-weight: 800; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: clip; }
   .weekday-pips i { width: 5px; height: 5px; border-radius: 50%; background: currentColor; opacity: .55; }
   .event-bar { width: 6px; align-self: stretch; min-height: 36px; border-radius: 3px; }
   .event-bar.hue-green { background: var(--color-border-green); }

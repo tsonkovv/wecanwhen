@@ -38,37 +38,24 @@
     bottom: calc(var(--nav-h, 72px) + 18px + env(safe-area-inset-bottom));
     display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 8px;
     border-radius: 22px; border: 1px solid var(--color-border);
-    background: color-mix(in oklch, var(--color-background-surface) 92%, transparent);
-    backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+    background: var(--color-background-surface);
     box-shadow: 0 8px 24px -14px var(--color-shadow);
   }
-  .paint-tools { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; padding: 3px 2px 4px; scroll-snap-type: x proximity; }
+  .paint-tools { display: flex; align-items: center; gap: 8px; overflow-x: auto; scrollbar-width: none; padding: 2px; scroll-snap-type: x proximity; }
   .paint-tools::-webkit-scrollbar { display: none; }
-  .paint-pot {
-    flex: none; scroll-snap-align: start; min-width: 76px; min-height: 48px; padding: 5px 12px 5px 26px; position: relative;
-    border: 1.5px solid transparent; border-radius: 16px; cursor: pointer; font: inherit; text-align: start;
-    color: var(--color-text-primary); display: flex; flex-direction: column; justify-content: center; gap: 1px;
-  }
-  .paint-pot strong { font-size: 14px; line-height: 1.15; }
-  .paint-pot span { font-size: 11.5px; color: var(--color-text-secondary); font-variant-numeric: tabular-nums; white-space: nowrap; }
-  /* The ink drop: grows when its pot is picked up. */
-  .paint-pot::before {
-    content: ""; position: absolute; inset-inline-start: 10px; top: 50%; width: 9px; height: 9px; margin-top: -4.5px;
-    border-radius: 50% 50% 50% 12%; background: var(--ink-line, var(--color-text-secondary)); transform: rotate(-45deg);
-  }
-  .paint-pot.hue-orange { --ink-line: var(--color-border-orange); }
-  .paint-pot.hue-blue { --ink-line: var(--color-border-blue); }
-  .paint-pot.hue-purple { --ink-line: var(--color-border-purple); }
-  .paint-pot.hue-green { --ink-line: var(--color-border-green); }
-  .paint-pot.hue-yellow { --ink-line: var(--color-border-yellow); }
-  .paint-pot.hue-pink { --ink-line: var(--color-border-pink); }
-  .paint-pot[aria-checked="true"] { border-color: var(--ink-line, var(--color-text-primary)); box-shadow: 0 6px 14px -10px var(--color-shadow); }
-  .paint-pot[aria-checked="true"]::before { width: 12px; height: 12px; margin-top: -6px; }
-  .paint-pot.is-eraser, .paint-pot.is-new { background: var(--color-background-muted); }
-  .paint-pot.is-eraser { --ink-line: var(--color-text-secondary); }
-  .paint-pot.is-eraser::before { border-radius: 2px; transform: rotate(-20deg); width: 11px; height: 7px; margin-top: -3.5px; }
-  .paint-pot.is-new { padding-inline-start: 12px; border-style: dashed; border-color: var(--color-border); }
-  .paint-pot.is-new::before { content: none; }
+  .paint-tools > * { flex: none; scroll-snap-align: start; }
+  .paint-pot-text strong { font-weight: 700; }
+  .paint-pot-text span { font-weight: 500; opacity: .75; font-variant-numeric: tabular-nums; }
+  /* The ink drop on each shift button: its colour on the calendar. */
+  .paint-drop { display: inline-block; width: 11px; height: 11px; border-radius: 50% 50% 50% 12%; transform: rotate(-45deg); background: var(--ink-line, currentColor); }
+  .paint-drop.hue-orange { --ink-line: var(--color-border-orange); }
+  .paint-drop.hue-blue { --ink-line: var(--color-border-blue); }
+  .paint-drop.hue-purple { --ink-line: var(--color-border-purple); }
+  .paint-drop.hue-green { --ink-line: var(--color-border-green); }
+  .paint-drop.hue-yellow { --ink-line: var(--color-border-yellow); }
+  .paint-drop.hue-pink { --ink-line: var(--color-border-pink); }
+  .paint-drop[class*="hue-"] { background: var(--ink-line); }
+  .paint-drop.is-eraser { border-radius: 2px; width: 12px; height: 8px; transform: rotate(-20deg); background: currentColor; opacity: .6; }
 
   .paint-swatches { display: flex; gap: 10px; flex-wrap: wrap; }
   .paint-swatch { width: 40px; height: 40px; border-radius: 12px; border: 0; cursor: pointer; box-shadow: inset 0 -5px 0 var(--ink-line, var(--color-border)); }
@@ -84,9 +71,6 @@
     /* A day takes the ink with a small press, like a rubber stamp. */
     .paint-day { transition: background-color 120ms var(--ease-standard), box-shadow 120ms var(--ease-standard); }
     .paint-day.is-painted { animation: paint-stamp 180ms var(--ease-entrance) both; }
-    .paint-pot { transition: border-color 120ms var(--ease-standard), transform 120ms var(--ease-standard); }
-    .paint-pot:active { transform: scale(.96); }
-    .paint-pot::before { transition: width 140ms var(--ease-standard), height 140ms var(--ease-standard), margin 140ms var(--ease-standard); }
   }
   @keyframes paint-stamp { from { transform: scale(.9); } to { transform: none; } }
 }

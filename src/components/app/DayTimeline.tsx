@@ -3,9 +3,10 @@ import "./timeline.css";
 import { useState } from "react";
 import { Button } from "@astryxdesign/core/Button";
 import { HStack } from "@astryxdesign/core/HStack";
+import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
-import { fmtDateLong, fmtTime, fmtWeekdayNarrow } from "@/lib/dates";
+import { fmtDateLong, fmtTimeShort, fmtWeekdayNarrow } from "@/lib/dates";
 import { useProSpaces } from "@/lib/proSpaces";
 import { dayTimeline, gapsTogether, timelineUnlocked, type Gap } from "@/lib/timeline";
 import type { Space, State } from "@/lib/store";
@@ -15,7 +16,7 @@ const ACTIVITIES = [
   { title: "Coffee", minutes: 60 },
   { title: "Gym", minutes: 90 },
   { title: "Dinner", minutes: 120 },
-  { title: "Day out", minutes: 360 },
+  { title: "Trip", minutes: 360 },
 ];
 
 /**
@@ -41,20 +42,18 @@ export function DayTimeline({ s, space, days, who, onPlan }: { s: State; space: 
 
   return (
     <VStack gap={3}>
-      <div className="tl-days scroll-row" role="radiogroup" aria-label="Day">
+      <div className="weekstrip tl-days" role="group" aria-label="Day">
         {days.map((d) => (
-          <button key={d} type="button" role="radio" aria-checked={d === shownDay} aria-label={fmtDateLong(d)} className="tl-day" onClick={() => setDay(d)}>
-            <span>{fmtWeekdayNarrow(d)}</span><strong>{Number(d.slice(8))}</strong>
+          <button key={d} type="button" className="weekday" aria-pressed={d === shownDay} aria-label={fmtDateLong(d)} onClick={() => setDay(d)}>
+            <span className="weekday-name">{fmtWeekdayNarrow(d)}</span>
+            <span className="weekday-num">{Number(d.slice(8))}</span>
           </button>
         ))}
       </div>
-      <div className="tl-acts scroll-row" role="radiogroup" aria-label="What for">
-        {ACTIVITIES.map((a) => (
-          <button key={a.title} type="button" role="radio" aria-checked={a.title === act.title} className="tl-act" onClick={() => setAct(a)}>
-            {a.title} <span>{a.minutes % 60 ? `${Math.floor(a.minutes / 60)}½ h` : `${a.minutes / 60} h`}</span>
-          </button>
-        ))}
-      </div>
+      <SegmentedControl label="What for" value={act.title} onChange={(v) => setAct(ACTIVITIES.find((a) => a.title === v) ?? ACTIVITIES[0])} layout="fill">
+        {ACTIVITIES.map((a) => <SegmentedControlItem key={a.title} value={a.title} label={a.title} />)}
+      </SegmentedControl>
+      <Text type="supporting" color="secondary">{act.title} needs {act.minutes % 60 ? `${Math.floor(act.minutes / 60)}½ hours` : act.minutes === 60 ? "an hour" : `${act.minutes / 60} hours`} when everyone’s free.</Text>
 
       <div className="tl" aria-hidden>
         <div className="tl-row is-together">
@@ -74,7 +73,7 @@ export function DayTimeline({ s, space, days, who, onPlan }: { s: State; space: 
         <div className="tl-row is-ticks">
           <span className="tl-who" />
           <div className="tl-track">
-            {ticks.map((t) => <span key={t} className="tl-tick" style={{ insetInlineStart: pos(t) }}>{fmtTime(t)}</span>)}
+            {ticks.map((t) => <span key={t} className="tl-tick" style={{ insetInlineStart: pos(t) }}>{fmtTimeShort(t)}</span>)}
           </div>
         </div>
       </div>
@@ -85,7 +84,7 @@ export function DayTimeline({ s, space, days, who, onPlan }: { s: State; space: 
         <VStack gap={2}>
           {gaps.map((g) => (
             <HStack key={g.start} justify="between" vAlign="center" gap={2}>
-              <Text hasTabularNumbers><strong>{fmtTime(g.start)}–{fmtTime(g.end)}</strong> everyone’s free</Text>
+              <Text hasTabularNumbers><strong>{fmtTimeShort(g.start)}–{fmtTimeShort(g.end)}</strong> everyone’s free</Text>
               <span className="no-shrink"><Button variant="primary" size="md" label={`Plan ${act.title.toLowerCase()}`} onClick={() => plan(g)} /></span>
             </HStack>
           ))}

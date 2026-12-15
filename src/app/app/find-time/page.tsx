@@ -25,7 +25,7 @@ import { glyph } from "@/components/ui/glyph";
 import { asTime } from "@/components/ui/dateTypes";
 import { PageHeader, SectionHeader } from "@/components/ui/kit";
 import type { CandidateWindow } from "@/lib/domain/availability";
-import { addDays, atLocal, dayBounds, fmtDateLong, fmtDayShort, fmtHours, fmtRange, fmtTime, fmtWeekdayNarrow, hhmmFromMs, intervalFrom, isoFromMs, todayISO, weekDays } from "@/lib/dates";
+import { addDays, atLocal, dayBounds, fmtDateLong, fmtDayShort, fmtTimeShort, fmtHours, fmtRange, fmtTime, fmtWeekdayNarrow, hhmmFromMs, intervalFrom, isoFromMs, todayISO, weekDays } from "@/lib/dates";
 import { memberDay, weekPlan } from "@/lib/plan";
 import { ActionError, actions, memberName, useAppState, ME, type State } from "@/lib/store";
 import { celebrate } from "@/lib/celebrate";
@@ -107,7 +107,7 @@ export default function FindTimePage() {
     <Card key={keyOf(w)} variant={w.kind === "confirmed" ? "green" : "default"} padding={3}>
       <HStack justify="between" vAlign="center" gap={2}>
         <CheckboxInput
-          label={`${fmtDayShort(w.start)} · ${fmtTime(w.start)}–${fmtTime(w.end)}`}
+          label={`${fmtDayShort(w.start)} · ${fmtTimeShort(w.start)}–${fmtTimeShort(w.end)}`}
           description={`${fmtHours(w.end - w.start)}${w.unknownParticipants.length > 0 ? ` · ${w.unknownParticipants.map((id) => (id === ME ? "you" : memberName(s, id))).join(" and ")} unknown` : ""}`}
           value={picked.includes(keyOf(w))}
           onChange={(on) => setPick(keyOf(w), on)}

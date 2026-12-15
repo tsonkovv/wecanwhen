@@ -40,7 +40,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
   const at = (iso) => all.indexOf(iso);
 
   // ---------- drag with Night across 5 days ----------
-  await p.getByRole('radio', { name: /^Night/ }).click();
+  await p.getByRole('button', { name: /^Night/ }).click();
   const box = async (n) => { const r = await day(n).boundingBox(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; };
   const a = await box(at(week2[0])), z = await box(at(week2[4]));
   await p.mouse.move(a.x, a.y);
@@ -51,7 +51,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
   ok(await day(at(week2[0])).evaluate((el) => el.classList.contains('is-night')), 'a night shows it runs into the next morning');
 
   // ---------- touch drag paints and does not scroll ----------
-  await p.getByRole('radio', { name: /^Off/ }).click();
+  await p.getByRole('button', { name: /^Off/ }).click();
   const c = await box(at(week3[1])), d = await box(at(week3[3]));
   const cdp = await ctx.newCDPSession(p);
   const scrollBefore = await p.evaluate(() => scrollY);
@@ -69,23 +69,23 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
   ok((await names(at(week3[2]), at(week3[2]) + 1))[0] === 'Off', 'Undo puts it back');
 
   // ---------- eraser ----------
-  await p.getByRole('radio', { name: /^Eraser/ }).click();
+  await p.getByRole('button', { name: /^Eraser/ }).click();
   await day(at(week2[4])).click();
   ok((await names(at(week2[4]), at(week2[4]) + 1))[0] === '', 'the eraser clears a day');
 
   await p.screenshot({ path: `${SHOTS}/paint-shifts.png` });
 
   // ---------- your own button ----------
-  await p.getByRole('button', { name: /^\+ New/ }).click();
+  await p.getByRole('button', { name: 'New shift' }).click();
   await p.getByLabel('Name').fill('Gym');
   await p.getByRole('radio', { name: 'Pink' }).click();
   await p.getByRole('button', { name: 'Save shift' }).click();
-  ok(await p.getByRole('radio', { name: /^Gym/ }).getAttribute('aria-checked') === 'true', 'a new button is saved and picked');
+  ok(await p.getByRole('button', { name: /^Gym/ }).getAttribute('aria-pressed') === 'true', 'a new button is saved and picked');
   await day(at(week4[2])).click();
   ok((await names(at(week4[2]), at(week4[2]) + 1))[0] === 'Gym', 'the new button paints');
   await p.reload();
   await p.waitForSelector('.paint-grid');
-  ok(await p.getByRole('radio', { name: /^Gym/ }).count() === 1, 'buttons stay after a reload');
+  ok(await p.getByRole('button', { name: /^Gym/ }).count() === 1, 'buttons stay after a reload');
 
   // ---------- Find time sees painted shifts as busy ----------
   const store = await p.evaluate(() => JSON.parse(localStorage.getItem('wcw-data-v1')));
@@ -100,7 +100,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
   if (process.env.PRO_PREVIEW === '1') {
     ok(await locked.count() === 0 && await p.locator('.tl-row').count() >= 3, 'preview build shows the day timeline with a row per person');
     // Find a day in the demo week with a free hour for everyone, then plan coffee there.
-    const days = p.getByRole('radiogroup', { name: 'Day' }).getByRole('radio');
+    const days = p.getByRole('group', { name: 'Day' }).getByRole('button');
     let found = false;
     for (let i = 0; i < await days.count() && !found; i++) {
       await days.nth(i).click();
