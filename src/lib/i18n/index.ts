@@ -193,8 +193,13 @@ export function translator(lang: Lang): Translator {
 /** Outside React: the active language. */
 export const tr: Translator["tr"] = (text, vars) => translator(active).tr(text, vars);
 export const trn: Translator["trn"] = (count, one, other, vars) => translator(active).trn(count, one, other, vars);
+export const trNode: Translator["trNode"] = (text, parts) => translator(active).trNode(text, parts);
 export const trc: Translator["trc"] = (context, text, vars) => translator(active).trc(context, text, vars);
 export { msg } from "./msg";
+
+/** "Sam, Noor and Eli" in the active language's way of listing. */
+export const list = (items: string[]): string =>
+  typeof Intl.ListFormat === "function" ? new Intl.ListFormat(formatLocale(), { type: "conjunction" }).format(items) : items.join(", ");
 
 /** Translator for components: English while hydrating, then the active language. */
 export function useI18n(): Translator {
