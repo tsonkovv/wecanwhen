@@ -1,8 +1,11 @@
 /**
  * WeCanWhen brand v2 as an Astryx theme (docs/brand/BRAND-V2.md): deep plum ink,
  * lilac, lime for confirmed shared time, coral, sky, on a warm off-white page.
- * Figtree headings (from Neutral), Inter body. Rounder shapes and a slightly
- * expressive motion character: things arrive with a small overshoot and settle.
+ * Figtree headings (from Neutral), Inter body. Rounder shapes. Motion (WCW-071,
+ * founder 2026-12-15: canned bounce and clipped timings felt "forced"): Astryx's
+ * own standard character, which decelerates without overshoot (bounce is kept
+ * for moments with momentum or a payoff, in app CSS), and full-length panel and
+ * sheet timings (Astryx core's medium/slow bands); presses stay quick.
  * Every pair below keeps text at 4.5:1 or more on its fill.
  */
 import { defineTheme } from "@astryxdesign/core/theme";
@@ -18,7 +21,7 @@ export const wecanwhenTheme = defineTheme({
     heading: { family: "var(--font-display-face)", fallbacks: "Figtree, system-ui, sans-serif" },
   },
   radius: { base: 6, multiplier: 1.6 },
-  motion: { tempo: 0.9, character: "expressive" },
+  motion: { tempo: 1, character: "standard", fast: 150, medium: 410, slow: 975, ratio: 0.75 },
   components: {
     // Unpressed toggles read as chips (an outline says "tap me": affordance); pressed fills with the accent.
     "toggle-button": {

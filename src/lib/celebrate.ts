@@ -6,6 +6,8 @@
  * Skipped entirely when the person prefers reduced motion (phone or app setting). Never blocks input.
  */
 import { haptic, prefersReducedMotion } from "./prefs";
+/** The payoff gets its full length (WCW-071): 24 pieces, a higher arc and a 1.2 s fall. */
+const PIECES = 24;
 const COLOURS = ["var(--shared)", "var(--periwinkle)", "var(--social)", "var(--travel)", "var(--violet)"];
 
 export function celebrate(from?: Element | DOMRect | null) {
@@ -20,16 +22,16 @@ export function celebrate(from?: Element | DOMRect | null) {
   burst.className = "burst";
   burst.setAttribute("aria-hidden", "true");
   burst.style.transform = `translate(${x}px, ${y}px)`;
-  for (let i = 0; i < 18; i++) {
+  for (let i = 0; i < PIECES; i++) {
     const piece = document.createElement("i");
-    const angle = (i / 18) * Math.PI * 2;
+    const angle = (i / PIECES) * Math.PI * 2 + Math.random() * 0.3;
     piece.style.background = COLOURS[i % COLOURS.length];
-    piece.style.setProperty("--dx", `${Math.round(Math.cos(angle) * (50 + Math.random() * 60))}px`);
-    piece.style.setProperty("--up", `${Math.round(-40 - Math.random() * 50)}px`);
-    piece.style.setProperty("--rot", `${Math.round(Math.random() * 540 - 270)}deg`);
+    piece.style.setProperty("--dx", `${Math.round(Math.cos(angle) * (70 + Math.random() * 90))}px`);
+    piece.style.setProperty("--up", `${Math.round(-70 - Math.random() * 80)}px`);
+    piece.style.setProperty("--rot", `${Math.round(Math.random() * 720 - 360)}deg`);
     piece.appendChild(document.createElement("b"));
     burst.appendChild(piece);
   }
   document.body.appendChild(burst);
-  setTimeout(() => burst.remove(), 900);
+  setTimeout(() => burst.remove(), 1400);
 }

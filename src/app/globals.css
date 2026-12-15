@@ -381,17 +381,19 @@ h1 { letter-spacing: -0.03em; }
 .icon-btn svg { display: block; }
 .check svg { display: block; }
 
-/* ---------- motion & UX system (WCW-025) ----------
-   Timing: everything a tap causes answers within 100-320 ms (Doherty threshold).
-   Easing: ease-out for arrivals (slow out), spring for things that settle (follow-through).
+/* ---------- motion & UX system (WCW-025, retuned WCW-071) ----------
+   Cut where it helps, not everywhere (founder 2026-12-15): a press answers at once
+   (--dur-tap), things that arrive or move take their full time on the theme's
+   tokens, and only a payoff (a plan confirmed, a poll won, a tick) overshoots.
+   Everyday motion decelerates without bounce, like iOS (critically damped).
    State changes use transitions, not keyframes, so a second tap can interrupt them. */
 :root {
   --dur-tap: 110ms;
-  --dur-quick: 180ms;
-  --dur-move: 280ms;
-  --ease-out: cubic-bezier(.2, .8, .2, 1);
+  --dur-quick: var(--duration-fast-max, 200ms);
+  --dur-move: var(--duration-medium, 410ms);
+  --ease-out: var(--ease-standard, cubic-bezier(.24, 1, .4, 1));
   --ease-in-out: cubic-bezier(.65, 0, .35, 1);
-  --ease-spring: cubic-bezier(.34, 1.56, .64, 1); /* small overshoot, then settles */
+  --ease-spring: cubic-bezier(.34, 1.56, .64, 1); /* payoff only: small overshoot, then settles */
 }
 
 /* Typography: numbers line up, headings don't leave widows, prose keeps a readable measure. */
@@ -432,21 +434,20 @@ p, .caption, .lead { text-wrap: pretty; }
 .nav-pill { position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: var(--primary); view-transition-name: nav-pill; }
 
 @media (prefers-reduced-motion: no-preference) {
-  /* Press feedback: squash on press, spring back on release (exaggerated, interruptible). */
+  /* Press feedback: dips at once on press, eases back on release without a bounce (interruptible). */
   .btn, .chip, .card, .check, .icon-btn, .day, .preset, .kind-card, .add-tab, .poll-vote, .nav a, .week button.cell, .hero-link {
-    transition: transform var(--dur-quick) var(--ease-spring), background-color var(--dur-quick) var(--ease-out),
+    transition: transform var(--dur-quick) var(--ease-out), background-color var(--dur-quick) var(--ease-out),
       border-color var(--dur-quick) var(--ease-out), color var(--dur-quick) var(--ease-out), box-shadow var(--dur-quick) var(--ease-out);
   }
   .btn:active, .chip:active, .add-tab:active, .preset:active, .kind-card:active, .poll-vote:active:not(:disabled) { transform: scale(.96); transition-duration: var(--dur-tap); transition-timing-function: var(--ease-out); }
   a.card:active, .hero-link:active, .day:active { transform: scale(.98); transition-duration: var(--dur-tap); transition-timing-function: var(--ease-out); }
   .check:active, .icon-btn:active, .week button.cell:active { transform: scale(.88); transition-duration: var(--dur-tap); transition-timing-function: var(--ease-out); }
-  /* Anticipation: the Add button winds up (dips) before it springs. */
-  .nav a.add:active { transform: scale(.86) rotate(-8deg); transition-duration: var(--dur-tap); transition-timing-function: var(--ease-out); }
-  .nav a.add svg { transition: transform var(--dur-move) var(--ease-spring); }
+  .nav a.add:active { transform: scale(.9); transition-duration: var(--dur-tap); transition-timing-function: var(--ease-out); }
+  .nav a.add svg { transition: transform var(--dur-move) var(--ease-out); }
   .nav a.add:hover svg, .nav a.add[aria-current="page"] svg { transform: rotate(90deg); }
 
   /* Secondary action: the arrow nudges toward where you're going. */
-  .trail svg, .cta svg { transition: transform var(--dur-quick) var(--ease-spring); }
+  .trail svg, .cta svg { transition: transform var(--dur-quick) var(--ease-out); }
   a.card:hover .trail svg, a.card:active .trail svg, .hero-link:hover .cta svg { transform: translateX(3px); }
 
   /* Depth on pointer devices: cards lift toward you (solid drawing). */
@@ -460,25 +461,19 @@ p, .caption, .lead { text-wrap: pretty; }
   /* Each onboarding step arrives from below, like the next card in a deck. */
   .onboard > .stack { animation: rise var(--dur-move) var(--ease-out) both; }
 
-  /* Stagger: list items arrive one after another, never more than ~240 ms in total. */
-  .list > li, .stack > .card, .section > .card { animation: rise var(--dur-move) var(--ease-out) both; }
-  .list > li:nth-child(2), .stack > .card:nth-child(2), .section > .card:nth-child(2) { animation-delay: 30ms; }
-  .list > li:nth-child(3), .stack > .card:nth-child(3), .section > .card:nth-child(3) { animation-delay: 60ms; }
-  .list > li:nth-child(4), .stack > .card:nth-child(4), .section > .card:nth-child(4) { animation-delay: 90ms; }
-  .list > li:nth-child(5), .stack > .card:nth-child(5), .section > .card:nth-child(5) { animation-delay: 120ms; }
-  .list > li:nth-child(6), .stack > .card:nth-child(6), .section > .card:nth-child(6) { animation-delay: 150ms; }
-  .list > li:nth-child(n+7), .stack > .card:nth-child(n+7), .section > .card:nth-child(n+7) { animation-delay: 180ms; }
+  /* No cascade of cards on every visit: content you return to is already there (WCW-071). */
 
   /* Origin-aware sheets: on phones they rise from the bottom edge (where the thumb is);
      centred dialogs on wider screens grow from their centre. The backdrop dims to stage the focus. */
   .sheet[open] .sheet-inner { animation: sheet-up var(--dur-move) var(--ease-out); transform-origin: 50% 100%; }
   .sheet[open]::backdrop { animation: fade-in var(--dur-quick) var(--ease-out); }
-  @media (min-width: 640px) { .sheet[open] .sheet-inner { animation: dialog-in var(--dur-move) var(--ease-spring); transform-origin: 50% 50%; } }
+  @media (min-width: 640px) { .sheet[open] .sheet-inner { animation: dialog-in var(--dur-move) var(--ease-out); transform-origin: 50% 50%; } }
 
-  /* Page changes: content crossfades and rises slightly; the tab pill and shared items morph. */
-  ::view-transition-old(.page) { animation: var(--dur-quick) var(--ease-out) both fade-out; }
-  ::view-transition-new(.page) { animation: var(--dur-move) var(--ease-out) var(--dur-tap) both rise; }
-  ::view-transition-group(nav-pill) { animation-duration: var(--dur-move); animation-timing-function: var(--ease-spring); }
+  /* Page changes: like switching tabs on iOS, the screens simply cross-fade in place,
+     both at once (no wait, no rise); the tab pill glides to the new tab and settles. */
+  ::view-transition-old(.page) { animation: var(--duration-exit, 150ms) var(--ease-exit, ease-in) both fade-out; }
+  ::view-transition-new(.page) { animation: var(--duration-medium-min, 310ms) var(--ease-out) both fade-in; }
+  ::view-transition-group(nav-pill) { animation-duration: var(--dur-move); animation-timing-function: var(--ease-move, var(--ease-out)); }
   ::view-transition-group(.morph) { animation-duration: 360ms; animation-timing-function: var(--ease-in-out); }
   ::view-transition-image-pair(.morph) { animation-name: via-blur; }
 }
@@ -496,10 +491,10 @@ p, .caption, .lead { text-wrap: pretty; }
 ::view-transition { pointer-events: none; }
 
 .burst { position: fixed; left: 0; top: 0; width: 0; height: 0; pointer-events: none; z-index: 100; }
-.burst i { position: absolute; width: 8px; height: 8px; border-radius: 2px; animation: burst-x 700ms var(--ease-out) forwards; }
-.burst i b { display: block; width: 100%; height: 100%; border-radius: inherit; background: inherit; animation: burst-y 700ms cubic-bezier(.5, 0, .9, .5) forwards; }
-@keyframes burst-x { to { transform: translateX(var(--dx)) rotate(var(--rot)); opacity: 0; } }
-@keyframes burst-y { 0% { transform: translateY(0); } 35% { transform: translateY(var(--up)); } 100% { transform: translateY(calc(var(--up) * -1.2)); } }
+.burst i { position: absolute; width: 8px; height: 8px; border-radius: 2px; animation: burst-x 1200ms cubic-bezier(.2, .8, .2, 1) forwards; }
+.burst i b { display: block; width: 100%; height: 100%; border-radius: inherit; background: inherit; animation: burst-y 1200ms cubic-bezier(.33, 0, .67, 1) forwards; }
+@keyframes burst-x { 70% { opacity: 1; } to { transform: translateX(var(--dx)) rotate(var(--rot)); opacity: 0; } }
+@keyframes burst-y { 0% { transform: translateY(0); animation-timing-function: cubic-bezier(.2, .7, .3, 1); } 30% { transform: translateY(var(--up)); animation-timing-function: cubic-bezier(.5, 0, .9, .6); } 100% { transform: translateY(calc(var(--up) * -2)); } }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 1ms !important; animation-delay: 0ms !important; transition-duration: 1ms !important; }

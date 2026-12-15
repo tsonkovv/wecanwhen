@@ -65,7 +65,7 @@ async function demo(p) {
   await p.getByRole('button', { name: /^Confirm/ }).first().click();
   await p.waitForTimeout(120);
   ok(await p.locator('.burst i').count() > 0, 'confirming a poll starts the celebration');
-  await p.waitForTimeout(1000);
+  await p.waitForTimeout(1500); // the payoff plays its full 1.2 s (WCW-071)
   ok(await p.locator('.burst').count() === 0, 'celebration removes itself');
   ok(errors.length === 0, 'no page errors: ' + JSON.stringify(errors));
 
