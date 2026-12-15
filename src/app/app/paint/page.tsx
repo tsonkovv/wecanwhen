@@ -3,7 +3,7 @@ import "./paint.css";
 import { Suspense, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { Banner } from "@astryxdesign/core/Banner";
-import { BottomSheet } from "@astryxdesign/core/BottomSheet";
+import { FormSheet } from "@/components/ui/FormSheet";
 import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
 import { Heading } from "@astryxdesign/core/Heading";
@@ -253,7 +253,7 @@ function PaintInner({ spaceId, memberId }: { spaceId: string | null; memberId: s
         <IconButton size="lg" variant="secondary" label="Undo" isDisabled={!undoStack.length} icon={<Icon icon={glyph("undo")} />} onClick={undo} />
       </div>
 
-      <BottomSheet isOpen={sheet === "repeat"} onOpenChange={(o) => !o && setSheet(null)} label="Repeat a rota" purpose="form" height="hug" padding={4}>
+      <FormSheet isOpen={sheet === "repeat"} onOpenChange={(o) => !o && setSheet(null)} label="Repeat a rota" height="hug" padding={4}>
         {sheet === "repeat" && shownFor && (
           <RepeatRota
             firstPainted={grid.find((d) => { const on = d ? showOn(d) : null; return !!on && on !== "other"; }) ?? `${month}-01`}
@@ -265,9 +265,9 @@ function PaintInner({ spaceId, memberId }: { spaceId: string | null; memberId: s
             }}
           />
         )}
-      </BottomSheet>
+      </FormSheet>
 
-      <BottomSheet isOpen={sheet === "rota"} onOpenChange={(o) => !o && setSheet(null)} label="Shift pattern" purpose="form" height="hug" padding={4}>
+      <FormSheet isOpen={sheet === "rota"} onOpenChange={(o) => !o && setSheet(null)} label="Shift pattern" height="hug" padding={4}>
         {sheet === "rota" && shownFor && (
           <ShiftPattern
             members={[{ id: shownFor.memberId, name: memberName(s, shownFor.memberId) }]}
@@ -280,9 +280,9 @@ function PaintInner({ spaceId, memberId }: { spaceId: string | null; memberId: s
             }}
           />
         )}
-      </BottomSheet>
+      </FormSheet>
 
-      <BottomSheet isOpen={!!editing} onOpenChange={(o) => !o && setEditing(null)} label={editing?.id ? "Edit shift" : "New shift"} purpose="form" height="hug" padding={4}>
+      <FormSheet isOpen={!!editing} onOpenChange={(o) => !o && setEditing(null)} label={editing?.id ? "Edit shift" : "New shift"} height="hug" padding={4}>
         {editing && (
           <StampEditor
             key={editing.id || "new"}
@@ -302,7 +302,7 @@ function PaintInner({ spaceId, memberId }: { spaceId: string | null; memberId: s
             }}
           />
         )}
-      </BottomSheet>
+      </FormSheet>
     </VStack>
   );
 }

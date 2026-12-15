@@ -33,14 +33,16 @@ import { markTasksSeen, useTasksSeenAt } from "@/lib/seenTasks";
 import { byWhen } from "@/lib/plan";
 import { SharePlanButton } from "@/components/app/SharePlanButton";
 import { downloadPlanIcs } from "@/lib/calendarFile";
-import { atLocal, fmtDayShort, fmtTime, todayISO } from "@/lib/dates";
+import { atLocal, fmtDayShort, fmtTime, stampParts, todayISO } from "@/lib/dates";
+import { InviteCard } from "@/components/app/InviteCard";
+import { hueFor } from "@/components/ui/spaceHue";
 import { balances, formatMoney, suggestSettlements, type Currency } from "@/lib/domain/money";
 import { memberCap } from "@/lib/domain/entitlements";
 import { nudgeText, pollState } from "@/lib/domain/pollLoop";
 import { billingEnv } from "@/lib/billing";
 import { useProSpaces } from "@/lib/proSpaces";
 import { TrialLine } from "@/components/app/ProExperiment";
-import { ActionError, actions, memberName, memberRemovalBlock, spaceById, spaceMemberCap, useAppState, ME, type Space, type State } from "@/lib/store";
+import { ActionError, actions, memberName, memberRemovalBlock, spaceById, spaceMemberCap, useAppState, ME, type Poll, type Space, type State } from "@/lib/store";
 import { createInviteLink, InviteError } from "@/lib/cloud/sync";
 import { cloudEnabled } from "@/lib/cloud/client";
 import { haptic, isOn, usePrefs, type Feature } from "@/lib/prefs";
@@ -239,17 +241,18 @@ function Polls({ s, sp }: { s: State; sp: Space }) {
         const toNudge = st.notVoted.filter((id) => id !== ME);
         const winnerLabel = p.options.find((o) => o.id === st.winner)?.label;
         return (
-          <Card key={p.id} padding={4}>
+          <InviteCard
+            key={p.id}
+            seed={p.id}
+            from={sp.name}
+            hue={hueFor(sp.kind)}
+            stamp={pollStamp(p)}
+            title={p.question}
+            when={decided ? winnerLabel : undefined}
+            isDecided={decided}
+            note={`${total} vote${total === 1 ? "" : "s"}${!decided && closesOn ? ` · ${st.closed ? "closed" : "closes"} ${closesOn}` : ""}`}
+          >
             <VStack gap={3}>
-              <HStack justify="between" vAlign="start" gap={2}>
-                <VStack gap={0.5}>
-                  <Heading level={3}>{p.question}</Heading>
-                  <Text type="supporting" color="secondary" hasTabularNumbers>
-                    {decided ? "Decided" : `${total} vote${total === 1 ? "" : "s"}${closesOn ? ` · ${st.closed ? "closed" : "closes"} ${closesOn}` : ""}`}
-                  </Text>
-                </VStack>
-                <IconButton label="Delete poll" variant="ghost" size="lg" icon={<Icon icon={glyph("trash")} />} onClick={() => { actions.deletePoll(p.id); undo("Poll deleted", () => actions.restore("polls", p)); }} />
-              </HStack>
               {!decided && st.closed && (
                 <Banner
                   status={st.winner ? "success" : "warning"}
@@ -290,8 +293,8 @@ function Polls({ s, sp }: { s: State; sp: Space }) {
                   </VStack>
                 );
               })}
-              {!decided && toNudge.length > 0 && (
-                <HStack gap={2} wrap="wrap">
+              <HStack gap={2} justify="between" vAlign="center">
+                {!decided && toNudge.length > 0 ? (
                   <Button
                     variant="secondary"
                     label={`Nudge ${toNudge.length === 1 ? nameOf(s, toNudge[0]) : `${toNudge.length} who haven’t voted`}`}
@@ -301,8 +304,9 @@ function Polls({ s, sp }: { s: State; sp: Space }) {
                       undo(await sendNudge(text));
                     }}
                   />
-                </HStack>
-              )}
+                ) : <span />}
+                <IconButton label="Delete poll" variant="ghost" size="lg" icon={<Icon icon={glyph("trash")} />} onClick={() => { actions.deletePoll(p.id); undo("Poll deleted", () => actions.restore("polls", p)); }} />
+              </HStack>
               {p.eventId && (() => {
                 const ev = s.events.find((x) => x.id === p.eventId);
                 return (
@@ -314,11 +318,18 @@ function Polls({ s, sp }: { s: State; sp: Space }) {
                 );
               })()}
             </VStack>
-          </Card>
+          </InviteCard>
         );
       })}
     </>
   );
+}
+
+/** A poll's stamp: the day voting closes, or the day it was sent. */
+function pollStamp(p: Poll) {
+  const ms = p.deadline ? atLocal(p.deadline, "12:00") : p.createdAt;
+  const d = stampParts(ms);
+  return { top: p.deadline ? "Closes" : "Sent", big: d.day, bottom: d.month };
 }
 
 function Money({ s, sp }: { s: State; sp: Space }) {

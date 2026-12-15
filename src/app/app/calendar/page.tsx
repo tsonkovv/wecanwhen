@@ -202,7 +202,7 @@ function CalendarInner({ initial }: { initial: string }) {
           </>
         )}
       </VStack>
-      <BottomSheet isOpen={!!whosEvent} onOpenChange={(o) => !o && setWhos(null)} label="Who’s in" purpose="form" height="hug" padding={4}>
+      <BottomSheet isOpen={!!whosEvent} onOpenChange={(o) => !o && setWhos(null)} label="Who’s in" height="hug" padding={4}>
         {whosEvent && (
           <WhosIn
             s={s}
