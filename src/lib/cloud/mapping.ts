@@ -6,6 +6,7 @@
  * database each person has one space_members row per space, so "me" is
  * translated per space using the `me` map (spaceId -> my member row id).
  */
+import { cleanAvatar } from "../domain/avatars";
 import { cleanCategories, type BudgetCategory } from "../domain/budget";
 import type { AvailabilityStatus } from "../domain/availability";
 import type { Currency } from "../domain/money";
@@ -23,8 +24,8 @@ export type MeMap = Record<string, string>;
 /* ---------------- row shapes (subset of columns we read/write) ---------------- */
 
 export interface SpaceRow { id: string; name: string; kind: SpaceKind; owner_id: string; created_at: string }
-export interface MemberRow { id: string; space_id: string; user_id: string | null; display_name: string; role: "owner" | "admin" | "member" }
-export interface ProfileRow { id: string; display_name: string; currency: string }
+export interface MemberRow { id: string; space_id: string; user_id: string | null; display_name: string; role: "owner" | "admin" | "member"; avatar?: string | null }
+export interface ProfileRow { id: string; display_name: string; currency: string; avatar?: string | null }
 export interface EventRow { id: string; space_id: string; title: string; starts_at: string; ends_at: string; all_day: boolean; note: string | null; from_poll_id: string | null }
 export interface AvailabilityRow { id: string; space_id: string; member_id: string; starts_at: string; ends_at: string; status: AvailabilityStatus; label?: string | null }
 export interface TaskRow { id: string; space_id: string; title: string; due_on: string | null; assignee_id: string | null; done: boolean; created_at?: string; /** Needs migration 20261214060000_task_repeat.sql. */ repeat?: Repeat | null; /** Detail columns (WCW-058), need migration 20261215054500_task_details.sql. */ kind?: string | null; due_time?: string | null; minutes?: number | null; place?: string | null; note?: string | null; is_private?: boolean; created_by?: string | null;
@@ -85,7 +86,7 @@ export const inId = (me: MeMap, spaceId: string, id: string) => (me[spaceId] && 
 
 export type CloudData = Pick<State, "spaces" | "events" | "availability" | "tasks" | "shopping" | "notes" | "polls" | "expenses" | "settlements" | "budgets" | "activity">;
 
-export function rowsToLocal(r: CloudRows, userId: string): { data: CloudData; me: MeMap; profile: { name: string; currency: Currency } | null } {
+export function rowsToLocal(r: CloudRows, userId: string): { data: CloudData; me: MeMap; profile: { name: string; currency: Currency; avatar?: string } | null } {
   const me: MeMap = {};
   for (const m of r.members) if (m.user_id === userId) me[m.space_id] = m.id;
   const i = (spaceId: string, id: string) => inId(me, spaceId, id);
@@ -111,7 +112,7 @@ export function rowsToLocal(r: CloudRows, userId: string): { data: CloudData; me
         kind: s.kind,
         createdAt: ms(s.created_at),
         owner: s.owner_id === userId ? LOCAL_ME : ownerRow?.id ?? s.owner_id,
-        members: ordered.map((m) => ({ id: i(s.id, m.id), name: m.display_name, ...(m.user_id ? { account: true } : {}) })),
+        members: ordered.map((m) => { const avatar = cleanAvatar(m.avatar); return { id: i(s.id, m.id), name: m.display_name, ...(m.user_id ? { account: true } : {}), ...(avatar ? { avatar } : {}) }; }),
       };
     });
 
@@ -197,7 +198,7 @@ export function rowsToLocal(r: CloudRows, userId: string): { data: CloudData; me
       by: a.member_id ? i(a.space_id, a.member_id) : "", at: ms(a.at), ...(a.was ? { was: a.was } : {}),
     }));
 
-  const profile = r.profile ? { name: r.profile.display_name, currency: (r.profile.currency?.trim() || "EUR") as Currency } : null;
+  const profile = r.profile ? { name: r.profile.display_name, currency: (r.profile.currency?.trim() || "EUR") as Currency, avatar: cleanAvatar(r.profile.avatar) } : null;
   return { data: { spaces, events, availability, tasks, shopping, notes, polls, expenses, settlements, budgets, activity }, me, profile };
 }
 
