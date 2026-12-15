@@ -34,7 +34,7 @@ import { ROTATIONS, rotationById, shiftOn } from "@/lib/domain/rotation";
 import { DateInput } from "@astryxdesign/core/DateInput";
 import { Selector } from "@astryxdesign/core/Selector";
 import { asDate } from "@/components/ui/dateTypes";
-import { weekStartDay } from "@/lib/prefs";
+import { usePrefs, weekStartDay } from "@/lib/prefs";
 import { IcsImportError, parseIcsBusy } from "@/lib/domain/icsImport";
 import { DayTimeline } from "@/components/app/DayTimeline";
 
@@ -68,6 +68,7 @@ export default function FindTimePage() {
   const [importing, setImporting] = useState(false);
   const [rota, setRota] = useState(false);
 
+  const prefs = usePrefs();
   const space = shared.find((x) => x.id === spaceId);
   const plan = space ? weekPlan(s, space, week, minHours) : [];
 
@@ -128,6 +129,19 @@ export default function FindTimePage() {
             <ToggleButton key={sp.id} label={sp.name} isPressed={sp.id === spaceId} onPressedChange={() => { setSpaceId(sp.id); setPicked([]); }}>{sp.name}</ToggleButton>
           ))}
         </HStack>
+      )}
+
+      {/* Said "shifts" or "nights" at setup and nothing filled in yet: lead with painting the rota. */}
+      {(prefs.work === "shifts" || prefs.work === "nights") && !s.availability.some((a) => a.memberId === ME && a.end > Date.now()) && (
+        <Card variant="muted" padding={3}>
+          <HStack justify="between" vAlign="center" gap={3}>
+            <VStack gap={0.5}>
+              <Text weight="semibold">Working {prefs.work === "nights" ? "nights" : "shifts"}?</Text>
+              <Text type="supporting" color="secondary">Paint your rota on a month in a few taps. Only free or busy is shared.</Text>
+            </VStack>
+            <span className="no-shrink"><Button variant="primary" size="md" label="Paint shifts" href={`/app/paint?space=${space.id}`} /></span>
+          </HStack>
+        </Card>
       )}
 
       <Card padding={3}>

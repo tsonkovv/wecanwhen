@@ -118,6 +118,18 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
     ok(await locked.count() === 1 && await p.getByRole('link', { name: 'See Pro' }).count() >= 1, 'without Pro the day timeline shows what it does and links to Pro');
   }
 
+  // ---------- shift workers are pointed at painting ----------
+  await p.evaluate(() => {
+    const d = JSON.parse(localStorage.getItem('wcw-data-v1'));
+    d.availability = d.availability.filter((a) => a.memberId !== 'me');
+    localStorage.setItem('wcw-data-v1', JSON.stringify(d));
+    const pr = JSON.parse(localStorage.getItem('wcw-prefs') || '{}');
+    localStorage.setItem('wcw-prefs', JSON.stringify({ ...pr, work: 'shifts' }));
+  });
+  await p.goto(B + '/app/find-time');
+  await p.waitForSelector('.avail');
+  ok(await p.getByText('Working shifts?').count() === 1, 'someone who works shifts and has nothing filled in is offered Paint shifts first');
+
   ok(errors.length === 0, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
   await b.close();
 })().catch((e) => { console.error(e); process.exit(1); });
