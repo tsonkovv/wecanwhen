@@ -30,7 +30,7 @@ export interface AvailabilityRow { id: string; space_id: string; member_id: stri
 export interface TaskRow { id: string; space_id: string; title: string; due_on: string | null; assignee_id: string | null; done: boolean; created_at?: string; /** Needs migration 20261214060000_task_repeat.sql. */ repeat?: Repeat | null; /** Detail columns (WCW-058), need migration 20261215054500_task_details.sql. */ kind?: string | null; due_time?: string | null; minutes?: number | null; place?: string | null; note?: string | null; is_private?: boolean; created_by?: string | null }
 export interface ShopRow {
   id: string; space_id: string; title: string; qty: string | null; done: boolean; created_at?: string; created_by?: string | null;
-  /** Who-did-what (WCW-102), migration 20261215190000_list_activity.sql. The database stamps the *_by columns; clients send only the times. */
+  /** Who-did-what (WCW-102), migration 20261215191500_list_activity.sql. The database stamps the *_by columns; clients send only the times. */
   done_by?: string | null; done_at?: string | null; edited_by?: string | null; edited_at?: string | null;
 }
 /** One line of a list's history (WCW-102). member_id is stamped by the database. */
