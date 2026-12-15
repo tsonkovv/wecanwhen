@@ -58,6 +58,19 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
   const items = await menu.getByRole('menuitem').allInnerTexts();
   ok(items.join('|').includes('Edit') && items.join('|').includes('Done') && items.join('|').includes('Delete'), `holding a to-do opens its menu (${items.join(', ')})`);
   ok(!(await sheet.isVisible()), 'the lift that ends the hold does not also open the to-do');
+  // QA gate: the menu hangs off the item, never over it, and clears the tab bar;
+  // the rest of the screen dims while it's open.
+  const clear = async (itemBox) => {
+    const m = await menu.boundingBox();
+    const nav = await p.locator('.shell .nav').boundingBox();
+    const overlaps = m.y < itemBox.y + itemBox.height - 1 && m.y + m.height > itemBox.y + 1;
+    return { overlaps, onNav: m.y + m.height > nav.y };
+  };
+  const held = await p.locator('[data-menu-open]').boundingBox();
+  const c1 = await clear(held);
+  ok(!c1.overlaps, 'the menu does not cover the item it is about');
+  ok(!c1.onNav, 'the menu clears the tab bar');
+  ok(await p.locator('.item-spotlight').isVisible(), 'the rest of the screen dims while the menu is open');
   const doneAfter = await p.evaluate(() => JSON.parse(localStorage.getItem('wcw-data-v1')).tasks.find((t) => t.title === 'Car service').done);
   ok(doneAfter === doneBefore, 'the hold does not tick the to-do');
   await p.screenshot({ path: `${SHOTS}/app-hold-menu-task.png` });
@@ -119,6 +132,22 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
   ok(evItems.includes('Save to your calendar app') && evItems.includes('Delete plan'), `the three-dot button opens the plan's menu (${evItems.join(', ')})`);
   await p.screenshot({ path: `${SHOTS}/app-hold-menu-plan.png` });
   await p.keyboard.press('Escape');
+
+  // Notes near the bottom: the menu flips above, clear of the tab bar.
+  const hid = await p.evaluate(() => JSON.parse(localStorage.getItem('wcw-data-v1')).spaces.find((s) => s.name === 'Home').id);
+  await p.goto(`${B}/app/space?id=${hid}&tab=notes`);
+  const noteMore = p.getByRole('button', { name: 'More for this note' }).first();
+  if (await noteMore.count()) {
+    await noteMore.evaluate((e) => { const r = e.getBoundingClientRect(); window.scrollBy(0, r.bottom - (innerHeight - 110)); });
+    await p.waitForTimeout(200);
+    await noteMore.click();
+    await menu.waitFor();
+    const nb = await p.locator('[data-menu-open]').boundingBox();
+    const c2 = await clear(nb);
+    ok(!c2.onNav, 'a menu near the bottom flips above, clear of the tab bar');
+    ok(await p.locator('.item-spotlight').isVisible(), 'the three-dot menu dims the rest of the screen too');
+    await p.keyboard.press('Escape');
+  }
 
   // Costs: three-dot replaces the trash icon; delete keeps Undo.
   await p.goto(`${B}/app/space?id=${home}&tab=money`);
