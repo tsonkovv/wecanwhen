@@ -216,3 +216,54 @@ describe("detailed to-dos (WCW-058)", () => {
     expect(t.place).toBeUndefined();
   });
 });
+
+describe("who did what on groceries (WCW-102)", () => {
+  async function home() {
+    const store = await import("./store");
+    store.actions.completeOnboarding("Alex", { name: "Home", kind: "household", people: ["Ana"] });
+    const sp = store.getState().spaces.find((x) => x.name === "Home")!;
+    return { ...store, sp };
+  }
+
+  it("adding, ticking, changing and removing each leave a line and stamp the item", async () => {
+    const { actions, getState, sp } = await home();
+    const [id] = actions.addShopping(sp.id, ["2 milk"]);
+    expect(getState().shopping[0]).toMatchObject({ addedBy: "me", title: "milk", qty: "2" });
+    actions.toggleShopping(id);
+    expect(getState().shopping[0]).toMatchObject({ done: true, doneBy: "me" });
+    const undoEdit = actions.editShopping({ ...getState().shopping[0], title: "oat milk" });
+    expect(getState().shopping[0]).toMatchObject({ title: "oat milk", editedBy: "me" });
+    expect(getState().activity.map((a) => a.action)).toEqual(["added", "bought", "edited"]);
+    undoEdit();
+    expect(getState().shopping[0].title).toBe("milk");
+    expect(getState().shopping[0].editedBy).toBeUndefined();
+    expect(getState().activity.map((a) => a.action)).toEqual(["added", "bought"]);
+    const before = getState().shopping[0];
+    actions.deleteShopping(id);
+    expect(getState().activity.at(-1)).toMatchObject({ action: "removed", title: "milk" });
+    actions.restore("shopping", before);
+    expect(getState().activity.map((a) => a.action)).toEqual(["added", "bought"]);
+  });
+
+  it("an un-tick clears who bought it; Undo of an add leaves nothing behind", async () => {
+    const { actions, getState, sp } = await home();
+    const ids = actions.addShopping(sp.id, ["Bread", "Eggs"]);
+    actions.toggleShopping(ids[0]);
+    actions.toggleShopping(ids[0]); // a slip: tick and un-tick at once
+    expect(getState().shopping[0].doneBy).toBeUndefined();
+    expect(getState().activity.map((a) => a.action)).toEqual(["added", "added"]);
+    actions.unaddShopping(ids);
+    expect(getState().shopping).toEqual([]);
+    expect(getState().activity).toEqual([]);
+  });
+
+  it("Clear logs each bought item; deleting the space forgets its history", async () => {
+    const { actions, getState, sp } = await home();
+    const ids = actions.addShopping(sp.id, ["Bread", "Eggs"]);
+    ids.forEach((id) => actions.toggleShopping(id));
+    actions.clearBought(sp.id);
+    expect(getState().activity.filter((a) => a.action === "cleared").map((a) => a.title)).toEqual(["Bread", "Eggs"]);
+    actions.deleteSpace(sp.id);
+    expect(getState().activity).toEqual([]);
+  });
+});

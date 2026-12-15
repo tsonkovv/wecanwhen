@@ -36,6 +36,7 @@ import {
   myMemberId, photoSpaces, postPhoto, refreshPhotos, removePhoto, reportPhoto, saveName, toggleHeartOn, useDayPhotos,
 } from "@/lib/cloud/dayPhotos";
 import { haptic } from "@/lib/prefs";
+import { moment } from "@/lib/moments";
 import { ME, memberName, spaceById, type State } from "@/lib/store";
 import "./day-photos.css";
 
@@ -348,7 +349,7 @@ function ShareSheet({ s, draft, spaceIds, onClose }: { s: State; draft: { file: 
             setErr("");
             try {
               await postPhoto(s, spaceId, draft.file, caption);
-              haptic("success");
+              moment("photo"); // the print develops (WCW-100)
               toast({ body: `Shared with ${sp?.name ?? "your space"}.` });
               onClose();
             } catch (e) {
