@@ -1,7 +1,7 @@
 /**
  * WeCanWhen brand v2 as an Astryx theme (docs/brand/BRAND-V2.md): deep plum ink,
  * lilac, lime for confirmed shared time, coral, sky, on a warm off-white page.
- * Figtree headings (from Neutral), Inter body. Rounder shapes. Motion (WCW-071,
+ * Figtree headings (from Neutral), Inter body. Rounder shapes. Motion (WCW-072,
  * founder 2026-12-15: canned bounce and clipped timings felt "forced"): Astryx's
  * own standard character, which decelerates without overshoot (bounce is kept
  * for moments with momentum or a payoff, in app CSS), and full-length panel and

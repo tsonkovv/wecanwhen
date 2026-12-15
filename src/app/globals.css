@@ -381,7 +381,7 @@ h1 { letter-spacing: -0.03em; }
 .icon-btn svg { display: block; }
 .check svg { display: block; }
 
-/* ---------- motion & UX system (WCW-025, retuned WCW-071) ----------
+/* ---------- motion & UX system (WCW-025, retuned WCW-072) ----------
    Cut where it helps, not everywhere (founder 2026-12-15): a press answers at once
    (--dur-tap), things that arrive or move take their full time on the theme's
    tokens, and only a payoff (a plan confirmed, a poll won, a tick) overshoots.
@@ -461,7 +461,7 @@ p, .caption, .lead { text-wrap: pretty; }
   /* Each onboarding step arrives from below, like the next card in a deck. */
   .onboard > .stack { animation: rise var(--dur-move) var(--ease-out) both; }
 
-  /* No cascade of cards on every visit: content you return to is already there (WCW-071). */
+  /* No cascade of cards on every visit: content you return to is already there (WCW-072). */
 
   /* Origin-aware sheets: on phones they rise from the bottom edge (where the thumb is);
      centred dialogs on wider screens grow from their centre. The backdrop dims to stage the focus. */

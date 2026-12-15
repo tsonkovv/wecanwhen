@@ -6,7 +6,7 @@
  * Skipped entirely when the person prefers reduced motion (phone or app setting). Never blocks input.
  */
 import { haptic, prefersReducedMotion } from "./prefs";
-/** The payoff gets its full length (WCW-071): 24 pieces, a higher arc and a 1.2 s fall. */
+/** The payoff gets its full length (WCW-072): 24 pieces, a higher arc and a 1.2 s fall. */
 const PIECES = 24;
 const COLOURS = ["var(--shared)", "var(--periwinkle)", "var(--social)", "var(--travel)", "var(--violet)"];
 
