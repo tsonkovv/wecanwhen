@@ -77,7 +77,7 @@ export function ProContent() {
       <Text type="label">Included</Text>
       <Card padding={0}>
         <List hasDividers>
-          {included.map((b) => <ListItem key={b} startContent={<Icon icon={glyph("checkCircle")} color="success" />} label={b} />)}
+          {included.map((b) => <ListItem key={b} startContent={<Icon icon={glyph("checkCircle")} color="success" />} label={<Text textWrap="pretty">{b}</Text>} />)}
         </List>
       </Card>
       <Text type="supporting" color="secondary">Planned for Pro later: {planned.join(" · ")}.</Text>
