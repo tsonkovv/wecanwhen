@@ -171,7 +171,7 @@ function CalendarInner({ initial }: { initial: string }) {
                     itemKey={e.id}
                     {...holdKey(e.id)}
                     swipe={swipeFor(e.id, eventActions(e.id))}
-                    onClick={shared ? () => setWhos(e.id) : undefined}
+                    onClick={shared ? () => setWhos(e.id) : () => add("event", { eventId: e.id })}
                     startContent={<span className={`event-bar hue-${hueFor(sp?.kind)}`} aria-hidden />}
                     label={<Text weight="semibold">{e.title}</Text>}
                     description={[e.allDay ? tr("All day") : `${fmtTime(e.start)}–${fmtTime(e.end)}`, sp?.name ?? "", shared ? answers || tr("Who’s in?") : ""].filter(Boolean).join(" · ")}
