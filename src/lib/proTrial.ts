@@ -5,8 +5,7 @@
  * Filled by src/lib/cloud/proExperiment.ts; empty without an account or while
  * the experiment is off.
  */
-import { useMemo, useSyncExternalStore } from "react";
-import { useProSpaces } from "./proSpaces";
+import { useSyncExternalStore } from "react";
 import { trialActive, type ProExperimentState } from "./domain/proExperiment";
 
 let states: ReadonlyMap<string, ProExperimentState> = new Map();
@@ -29,7 +28,7 @@ export function experimentState(spaceId: string): ProExperimentState | undefined
   return states.get(spaceId);
 }
 
-/** True while a free trial runs for this space. The shared Pro check ORs this with isProSpace (T-039). */
+/** True while a free trial runs for this space. The one Pro check (src/lib/pro.ts) ORs this with isProSpace. */
 export function isTrialSpace(id: string): boolean {
   return trialActive(states.get(id), Date.now());
 }
@@ -54,15 +53,4 @@ export function useExperimentStates(): ReadonlyMap<string, ProExperimentState> {
 export function resetProTrial() {
   states = new Map();
   trialIds = new Set();
-}
-
-/**
- * Spaces that have Pro right now: paid (proSpaces.ts) or a running free trial.
- * The client half of private.space_entitled() (WCW-065). Display only; the
- * server re-checks every Pro write.
- */
-export function useEntitledSpaces(): ReadonlySet<string> {
-  const pro = useProSpaces();
-  const trial = useTrialSpaces();
-  return useMemo(() => (trial.size ? new Set([...pro, ...trial]) : pro), [pro, trial]);
 }
