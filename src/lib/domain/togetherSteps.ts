@@ -3,7 +3,7 @@
  * step name to the aggregate counter: never a name, the week, the link, an ID
  * or anything else. Keep this list in step with
  * supabase/migrations/20261214070000_together_counter.sql, 20261215010000_together_shift_steps.sql
- * and 20261215130000_channel_counts.sql.
+ * 20261215130000_channel_counts.sql and 20261215210000_signup_counts.sql.
  * No framework imports.
  */
 export const TOGETHER_STEPS = ["link_made", "link_sent", "link_opened", "answered", "result_shared", "card_saved", "kept", "shifts_viewed", "shifts_link_made",
@@ -11,7 +11,9 @@ export const TOGETHER_STEPS = ["link_made", "link_sent", "link_opened", "answere
   "from_tiktok", "from_instagram", "from_facebook", "from_reddit", "from_youtube", "from_search", "from_plan", "from_card",
   "join_tiktok", "join_instagram", "join_facebook", "join_reddit", "join_youtube", "join_search", "join_plan", "join_card",
   // WCW-080 search intent pages: the page was opened.
-  "page_groups", "page_trips", "page_groceries", "page_couples"] as const;
+  "page_groups", "page_trips", "page_groceries", "page_couples",
+  // WCW-105 sign-up funnel (T-030): "Create your free account" tapped, code emailed, account made, first shared space.
+  "signup_cta", "signup_code_sent", "signup_done", "signup_space"] as const;
 export type TogetherStep = (typeof TOGETHER_STEPS)[number];
 
 export const isTogetherStep = (s: unknown): s is TogetherStep => typeof s === "string" && (TOGETHER_STEPS as readonly string[]).includes(s);
