@@ -68,6 +68,8 @@ export interface Prefs {
   ageRange: AgeRange | null;
   /** Town or area, typed by you (optional). */
   area: string | null;
+  /** Spaces whose "Bring your people" card on Today was closed (WCW-090). On this device only. */
+  inviteHidden: string[];
 }
 
 export const DEFAULT_PREFS: Prefs = {
@@ -85,11 +87,16 @@ export const DEFAULT_PREFS: Prefs = {
   work: null,
   ageRange: null,
   area: null,
+  inviteHidden: [],
 };
 
 const pick = <T extends string>(v: unknown, allowed: readonly T[], d: T): T => (allowed.includes(v as T) ? (v as T) : d);
 const list = <T extends string>(v: unknown, allowed: readonly T[]): T[] =>
   Array.isArray(v) ? [...new Set(v.filter((x): x is T => allowed.includes(x as T)))] : [];
+
+/** Space ids: strings only, no repeats, capped so a damaged value can't grow without end. */
+const idList = (v: unknown): string[] =>
+  Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === "string" && x.length > 0 && x.length <= 80))].slice(-50) : [];
 
 /** Anything unknown or damaged falls back to the default, field by field. */
 export function parsePrefs(raw: string | null): Prefs {
@@ -114,6 +121,7 @@ export function parsePrefs(raw: string | null): Prefs {
     work: WORK_IDS.includes(o.work as Work) ? (o.work as Work) : null,
     ageRange: AGE_IDS.includes(o.ageRange as AgeRange) ? (o.ageRange as AgeRange) : null,
     area: cleanArea(o.area),
+    inviteHidden: idList(o.inviteHidden),
   };
 }
 
