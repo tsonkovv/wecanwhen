@@ -26,9 +26,16 @@ describe("Free Together counter request", () => {
     expect(() => counterRequest(cfg, "evil" as never)).toThrow();
   });
   it("matches the steps the database accepts", () => {
-    const sql = readFileSync("supabase/migrations/20261214070000_together_counter.sql", "utf8");
-    const lists = [...sql.matchAll(/in \(('link_made'[^)]*)\)/g)].map((m) => m[1].replace(/'/g, "").split(/,\s*/));
-    expect(lists.length).toBe(2);
-    for (const l of lists) expect(l).toEqual([...TOGETHER_STEPS]);
+    const parse = (f: string) =>
+      [...readFileSync(`supabase/migrations/${f}`, "utf8").matchAll(/in \(('link_made'[^)]*)\)/g)].map((m) =>
+        m[1].replace(/'/g, "").split(/,\s*/),
+      );
+    // The first migration accepted the original loop steps; the newest one accepts every step.
+    const first = parse("20261214070000_together_counter.sql");
+    expect(first.length).toBe(2);
+    for (const l of first) expect(TOGETHER_STEPS.slice(0, l.length)).toEqual(l);
+    const latest = parse("20261215010000_together_shift_steps.sql");
+    expect(latest.length).toBe(2);
+    for (const l of latest) expect(l).toEqual([...TOGETHER_STEPS]);
   });
 });

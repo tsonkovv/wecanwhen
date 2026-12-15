@@ -1,6 +1,7 @@
 import { addDays, atLocal, hhmmFromMs, intervalFrom, isoFromMs, parseISODate } from "./dates";
 import type { BusyInterval } from "./domain/icsImport";
 import type { AvailabilityEntry } from "./store";
+import { shiftOn, type Rotation } from "./domain/rotation";
 
 /**
  * Faster ways to fill in free/busy (WCW-041): repeat last week, copy a day to the
@@ -84,6 +85,25 @@ export function freeAround(entries: Pick<AvailabilityEntry, "spaceId" | "memberI
     const { start, end } = intervalFrom(day, from, to);
     const window: NewEntry = { spaceId, memberId, status: "free", start, end };
     out.push(...busyEntries(mine.filter((a) => a.status === "busy") as AvailabilityEntry[], spaceId, memberId, [window]).map((e) => ({ ...e, status: "free" as const })));
+  }
+  return out;
+}
+
+/**
+ * A shift rotation (./domain/rotation.ts) → busy entries for its working days and,
+ * if `offFree`, free 08:00–22:00 on days off. Only days the person left empty.
+ */
+export function rotationEntries(entries: AvailabilityEntry[], spaceId: string, memberId: string, rotation: Rotation, start: string, days: string[], offFree = true): NewEntry[] {
+  const out: NewEntry[] = [];
+  for (const day of days) {
+    if (startingOn(entries, spaceId, memberId, day).length > 0) continue;
+    const sh = shiftOn(rotation, start, day);
+    if (sh.kind === "off") {
+      if (offFree) out.push({ spaceId, memberId, status: "free", ...intervalFrom(day, "08:00", "22:00") });
+      continue;
+    }
+    const iv = intervalFrom(day, sh.from, sh.to);
+    if (iv.end > iv.start) out.push({ spaceId, memberId, status: "busy", ...iv });
   }
   return out;
 }

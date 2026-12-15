@@ -118,6 +118,8 @@ function Create() {
     if (!free.some(Boolean)) return setError("Tap at least one time you’re free.");
     saveName(n);
     countStep("link_made");
+    // WCW-050: links made after arriving from the /shifts landing test.
+    if (new URLSearchParams(window.location.search).get("from") === "shifts") countStep("shifts_link_made");
     setHash(encodeTogether({ v: 1, week, people: [{ name: n, free }] }));
   };
   return (

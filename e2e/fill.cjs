@@ -1,6 +1,7 @@
 // Fast availability entry (WCW-041): copy a day to the rest of the week, repeat
 // last week, import busy times from an .ics file read on the device.
 // Also: the calendar file's event titles never leave the device, Undo works.
+// Shift pattern (WCW-049) fills 4 weeks from a rota; /shifts and /promise render (WCW-050/051).
 //   BASE_URL=http://localhost:3000 node e2e/fill.cjs
 const { chromium, devices } = require('playwright');
 const { quiet } = require('./quiet-guide.cjs');
@@ -90,6 +91,37 @@ const icsDate = (d, hh) => `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.ge
   await p.getByRole('button', { name: 'Import my calendar' }).click();
   await p.locator('[data-testid="ics-file"]').setInputFiles({ name: 'notes.ics', mimeType: 'text/calendar', buffer: Buffer.from('hello') });
   ok(await p.getByRole('alert').filter({ hasText: /isn’t a calendar file/ }).isVisible(), 'a non-calendar file is refused');
+
+  // ---------- shift pattern (WCW-049) ----------
+  // Fresh demo data: the import above already counted the next 4 weeks as free.
+  await p.evaluate(() => localStorage.clear());
+  await p.goto(B + '/app');
+  await p.click('text=Try it with demo data');
+  await p.goto(B + '/app/find-time');
+  await p.waitForSelector('.avail');
+  await p.getByRole('button', { name: 'Shift pattern' }).click();
+  ok(await p.getByRole('heading', { name: 'Shift pattern' }).isVisible(), 'Shift pattern sheet opens');
+  ok(await p.locator('.rota-day').count() === 7, 'a one-week preview of the rota is shown');
+  await p.screenshot({ path: `${SHOTS}/app-find-time-shifts.png` });
+  await p.getByRole('button', { name: 'Fill 4 weeks' }).click();
+  await toast(/filled \d+ empty days for You \(next 4 weeks\)/);
+  for (let i = 0; i < 3; i++) await p.getByRole('button', { name: 'Next week' }).click();
+  const rota = await states();
+  ok(rota.every((s) => s !== 'unknown'), `three weeks ahead is filled from the rota (${rota.join(' ')})`);
+  ok(rota.includes('busy') && rota.includes('free'), 'shifts are busy and days off are free');
+  await p.getByRole('button', { name: 'Undo' }).click();
+  const unrota = await states();
+  ok(unrota.every((s) => s === 'unknown'), 'Undo takes the whole rota back');
+
+  // ---------- shift-worker landing test page (WCW-050) ----------
+  await p.goto(B + '/shifts');
+  ok(await p.getByRole('heading', { level: 1, name: /Opposite shifts/ }).isVisible(), '/shifts page renders');
+  ok(await p.getByRole('cell', { name: 'Both off' }).count() >= 1, 'the rota example shows shared days off');
+  ok(await p.locator('a[href="/t?from=shifts"]').count() === 1, '/shifts hands over to Free Together with from=shifts');
+  ok((await p.locator('meta[name="robots"]').getAttribute('content')).includes('noindex'), '/shifts is kept out of search for now');
+  await p.goto(B + '/promise');
+  ok(await p.getByRole('heading', { level: 1, name: 'Our promise' }).isVisible(), '/promise page renders');
+  ok(await p.getByRole('note').filter({ hasText: /not been checked by a lawyer/ }).isVisible(), '/promise still says it is a draft');
 
   ok(errors.length === 0, `no page errors (${errors.join('; ')})`);
   await b.close();

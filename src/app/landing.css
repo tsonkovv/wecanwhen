@@ -559,3 +559,31 @@ button.lp-cell:focus-visible { outline: 3px solid var(--ink); outline-offset: 2p
 .lp-together .lp-feat-icon { flex: none; }
 .lp-together:hover { border-color: var(--violet); }
 .lp-together:focus-visible { outline: 2px solid var(--violet); outline-offset: 2px; }
+
+/* WCW-050: /shifts rota overlap example */
+.lp-rota { margin: 24px 0; padding: 16px; border-radius: 24px; background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow); overflow-x: auto; }
+.lp-rota-grid { display: grid; gap: 6px; min-width: 640px; }
+.lp-rota-row { display: grid; grid-template-columns: 120px repeat(14, minmax(0, 1fr)); gap: 4px; align-items: stretch; }
+.lp-rota-who { font-weight: 700; font-size: 14px; display: flex; flex-direction: column; justify-content: center; }
+.lp-rota-who small { font-weight: 500; font-size: 11px; }
+.lp-rota-wd { text-align: center; font-size: 12px; font-weight: 700; opacity: .7; }
+.lp-rota-cell { display: grid; place-items: center; min-height: 36px; border-radius: 10px; font-size: 11px; font-weight: 600; text-align: center; line-height: 1.1; padding: 2px; }
+.lp-rota-cell.is-off { background: var(--lilac-soft); }
+.lp-rota-cell.is-day, .lp-rota-cell.is-night, .lp-rota-cell.is-long { background: var(--coral-soft); }
+.lp-rota-cell.is-both { background: var(--shared); color: #2E1649; font-weight: 800; }
+.lp-rota-cell.is-none { font-weight: 400; }
+.lp-rota figcaption { margin-top: 12px; font-size: 13px; }
+.lp-legal .lp-cta-row { display: flex; flex-wrap: wrap; gap: 12px; margin: 16px 0 8px; }
+.lp-legal .lp-btn { text-decoration: none; }
+.lp-legal .lp-btn:not(.lp-btn-ghost) { color: var(--on-primary); }
+/* WCW-051: /promise list */
+.lp-promise { padding-left: 24px; }
+.lp-promise li::marker { font-weight: 800; }
+.lp-promise h2 { font-size: 19px; margin: 24px 0 4px; }
+@media (max-width: 640px) {
+  /* Phones: one week of the example, no sideways scrolling. */
+  .lp-rota-grid { min-width: 0; }
+  .lp-rota-row { grid-template-columns: 76px repeat(7, minmax(0, 1fr)); gap: 3px; }
+  .lp-rota-row > :nth-child(n + 9) { display: none; }
+  .lp-rota-cell { font-size: 10px; min-height: 34px; }
+}

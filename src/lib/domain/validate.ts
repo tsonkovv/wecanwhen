@@ -32,6 +32,8 @@ const rec = (fields: Record<string, (x: unknown) => boolean>): Check => (x) =>
   Object.entries(fields).every(([k, test]) => test(x[k]));
 
 const member = (x: unknown) => isRec(x) && rec({ id: str, name: str, account: opt(bool) })(x);
+/** Who's in answers (WCW-052): member id -> going | maybe | no. */
+const rsvpMap = (x: unknown) => isRec(x) && Object.values(x).every(oneOf(["going", "maybe", "no"]));
 const share = (x: unknown) => isRec(x) && rec({ memberId: str, amountMinor: int })(x);
 const pollOption = (x: unknown) =>
   isRec(x) && rec({ id: str, label: str, start: opt(num), end: opt(num), votes: listOf(str) })(x);
@@ -39,7 +41,7 @@ const pollOption = (x: unknown) =>
 /** Required fields per list, mirroring the interfaces in ../store.ts. */
 export const ITEM_CHECKS: Record<string, Check> = {
   spaces: rec({ id: str, name: str, kind: oneOf(SPACE_KINDS), members: listOf(member), createdAt: num, owner: str }),
-  events: rec({ id: str, spaceId: str, title: str, start: num, end: num, allDay: bool, note: opt(str), fromPollId: opt(str) }),
+  events: rec({ id: str, spaceId: str, title: str, start: num, end: num, allDay: bool, note: opt(str), fromPollId: opt(str), rsvp: opt(rsvpMap) }),
   availability: rec({ id: str, spaceId: str, memberId: str, start: num, end: num, status: oneOf(STATUSES) }),
   tasks: rec({ id: str, spaceId: str, title: str, due: opt(str), assignee: opt(str), done: bool, createdAt: num }),
   shopping: rec({ id: str, spaceId: str, title: str, qty: opt(str), done: bool, createdAt: num }),
