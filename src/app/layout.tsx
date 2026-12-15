@@ -3,6 +3,7 @@ import { Figtree, Inter } from "next/font/google";
 import { ErrorCapture } from "@/components/ErrorCapture";
 import { ServiceWorker } from "@/components/ServiceWorker";
 import { BRAND } from "@/lib/brand";
+import { splashLinks } from "@/lib/splash";
 import "./globals.css";
 
 // Both fonts are SIL Open Font License; self-hosted at build by next/font.
@@ -12,6 +13,10 @@ const inter = Inter({ variable: "--font-inter", subsets: ["latin", "latin-ext"] 
 
 // Must match ThemeControl's storage key and src/lib/prefs.ts. Applies a saved theme,
 // accent colour, text size and motion choice before first paint (no flash).
+// Paint the canvas colour before any stylesheet arrives: no white flash on launch,
+// in light, system dark or the app's own Dark setting (data-theme is set by themeBoot).
+const canvasBoot = `html{background:${BRAND.canvasLight}}@media (prefers-color-scheme:dark){html:not([data-theme=light]){background:${BRAND.canvasDark}}}html[data-theme=dark]{background:${BRAND.canvasDark}}`;
+
 const themeBoot = `try{var d=document.documentElement,t=localStorage.getItem("wcw-theme");if(t==="light"||t==="dark")d.setAttribute("data-theme",t);var p=JSON.parse(localStorage.getItem("wcw-prefs")||"{}")||{};if(/^(ocean|forest|coral|rose|graphite)$/.test(p.accent))d.setAttribute("data-accent",p.accent);if(/^(s|l|xl)$/.test(p.textSize))d.setAttribute("data-text",p.textSize);if(p.motion==="reduced")d.setAttribute("data-motion","reduced")}catch(e){}`;
 
 export const metadata: Metadata = {
@@ -19,7 +24,8 @@ export const metadata: Metadata = {
   title: { default: BRAND.name, template: `%s · ${BRAND.name}` },
   description: BRAND.description,
   applicationName: BRAND.name,
-  appleWebApp: { capable: true, title: BRAND.name, statusBarStyle: "default" },
+  // startupImage: iPhone launch screens, so a Home Screen launch never opens on blank white.
+  appleWebApp: { capable: true, title: BRAND.name, statusBarStyle: "default", startupImage: splashLinks.map((l) => ({ url: l.href, media: l.media })) },
   icons: {
     icon: [{ url: "/icons/icon.svg", type: "image/svg+xml" }, { url: "/icons/icon-192.png", sizes: "192x192" }],
     apple: [{ url: "/icons/apple-touch-icon.png", sizes: "180x180" }],
@@ -42,6 +48,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={`${display.variable} ${inter.variable}`} suppressHydrationWarning>
       <head>
+        <style dangerouslySetInnerHTML={{ __html: canvasBoot }} />
         <script dangerouslySetInnerHTML={{ __html: themeBoot }} />
       </head>
       <body>

@@ -12,6 +12,7 @@ import { ToggleButton } from "@astryxdesign/core/ToggleButton";
 import { VStack } from "@astryxdesign/core/VStack";
 import { glyph } from "@/components/ui/glyph";
 import { celebrate } from "@/lib/celebrate";
+import { haptic } from "@/lib/prefs";
 import { fmtDateLong, fmtTime, isoFromMs } from "@/lib/dates";
 import { ANSWER_LABEL, ANSWERS, goingIds, tally } from "@/lib/domain/whosIn";
 import { actions, memberName, spaceById, type CalEvent, type State } from "@/lib/store";
@@ -50,6 +51,7 @@ export function WhosIn({ s, event, canSplit, onSplit }: { s: State; event: CalEv
                       const allIn = on && a === "going" && ids.length > 1 && ids.every((m) => m === id || event.rsvp?.[m] === "going");
                       actions.answerEvent(event.id, id, on ? a : null);
                       if (allIn) celebrate(document.activeElement);
+                      else if (on) haptic(a === "going" ? "success" : "tap");
                     }}
                   >
                     {ANSWER_LABEL[a]}
