@@ -36,6 +36,8 @@ import {
   myMemberId, photoSpaces, postPhoto, refreshPhotos, removePhoto, reportPhoto, saveName, toggleHeartOn, useDayPhotos,
 } from "@/lib/cloud/dayPhotos";
 import { haptic } from "@/lib/prefs";
+import { momentFeel } from "@/lib/moments";
+import { withMark } from "@/components/ui/MomentMark";
 import { ME, memberName, spaceById, type State } from "@/lib/store";
 import "./day-photos.css";
 
@@ -348,8 +350,8 @@ function ShareSheet({ s, draft, spaceIds, onClose }: { s: State; draft: { file: 
             setErr("");
             try {
               await postPhoto(s, spaceId, draft.file, caption);
-              haptic("success");
-              toast({ body: `Shared with ${sp?.name ?? "your space"}.` });
+              momentFeel("photo"); // the print develops in the toast (WCW-100)
+              toast({ body: withMark("photo", `Shared with ${sp?.name ?? "your space"}.`) });
               onClose();
             } catch (e) {
               setErr(errText(e));

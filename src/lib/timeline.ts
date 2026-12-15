@@ -1,7 +1,7 @@
 import { findCandidateWindows } from "./domain/availability";
 import { addDays, atLocal } from "./dates";
 import { participantsFor } from "./plan";
-import { isProSpace } from "./proSpaces";
+import { hasPro, PRO_PREVIEW } from "./pro";
 import { inScope, ME, type Space, type State } from "./store";
 
 /**
@@ -13,7 +13,8 @@ import { inScope, ME, type Space, type State } from "./store";
  */
 
 export type SegState = "free" | "busy" | "unknown";
-export interface Seg { start: number; end: number; state: SegState }
+/** `label` is what the stretch is ("Gym", "Night"), present only where it was painted in a Pro space (WCW-D82). */
+export interface Seg { start: number; end: number; state: SegState; label?: string }
 export interface Row { memberId: string; segs: Seg[] }
 export interface Gap { start: number; end: number }
 
@@ -28,7 +29,7 @@ export function rowFor(s: State, space: Space, memberId: string, start: number, 
 }
 
 /** Free / busy / unknown stretches from a list of entries, cut to [start, end). */
-export function segsOf(entries: { start: number; end: number; status: string }[], start: number, end: number): Seg[] {
+export function segsOf(entries: { start: number; end: number; status: string; label?: string }[], start: number, end: number): Seg[] {
   const mine = entries.filter((a) => a.end > start && a.start < end);
   const cuts = new Set([start, end]);
   for (const a of mine) {
@@ -41,9 +42,10 @@ export function segsOf(entries: { start: number; end: number; status: string }[]
     const a = pts[i], b = pts[i + 1];
     const over = mine.filter((e) => e.start < b && e.end > a);
     const state: SegState = over.some((e) => e.status === "busy") ? "busy" : over.some((e) => e.status === "free") ? "free" : "unknown";
+    const label = over.filter((e) => e.status === state && e.label).sort((x, y) => x.start - y.start)[0]?.label;
     const last = out[out.length - 1];
-    if (last && last.state === state && last.end === a) last.end = b;
-    else out.push({ start: a, end: b, state });
+    if (last && last.state === state && last.label === label && last.end === a) last.end = b;
+    else out.push({ start: a, end: b, state, ...(label ? { label } : {}) });
   }
   return out;
 }
@@ -74,9 +76,8 @@ export function dayTimeline(s: State, space: Space, day: string): { start: numbe
  * NEXT_PUBLIC_PRO_PREVIEW=1 at build time opens it for previews and tests.
  */
 export const TIMELINE_NEEDS_PRO = true;
-const PREVIEW = process.env.NEXT_PUBLIC_PRO_PREVIEW === "1";
 
-export function timelineUnlocked(spaceId: string, isPro: (id: string) => boolean = isProSpace, preview = PREVIEW): boolean {
+export function timelineUnlocked(spaceId: string, isPro: (id: string) => boolean = hasPro, preview = PRO_PREVIEW): boolean {
   return !TIMELINE_NEEDS_PRO || preview || isPro(spaceId);
 }
 

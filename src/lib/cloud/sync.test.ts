@@ -71,6 +71,9 @@ describe("local -> rows", () => {
   const me = { [S]: MY };
   it("translates 'me' back to my member row in that space", () => {
     expect(availabilityRow({ id: "a", spaceId: S, memberId: "me", start: 0, end: 3_600_000, status: "free" }, me).member_id).toBe(MY);
+    // A painted name (Pro spaces) goes along; without one the column is not sent at all.
+    expect(availabilityRow({ id: "a", spaceId: S, memberId: "me", start: 0, end: 3_600_000, status: "busy", label: "Gym" }, me).label).toBe("Gym");
+    expect("label" in availabilityRow({ id: "a", spaceId: S, memberId: "me", start: 0, end: 3_600_000, status: "busy" }, me)).toBe(false);
     const args = expenseArgs({ id: "e", spaceId: S, title: "x", paidBy: "me", currency: "EUR", totalMinor: 3, date: "2026-12-10", shares: [{ memberId: "me", amountMinor: 2 }, { memberId: JAMIE, amountMinor: 1 }] }, me);
     expect(args.p_paid_by).toBe(MY);
     expect(args.p_shares).toEqual([{ member_id: MY, amount_minor: 2 }, { member_id: JAMIE, amount_minor: 1 }]);
@@ -594,5 +597,43 @@ describe("sync engine (WCW-036)", () => {
     const b = sync.onSession(null);
     await Promise.all([a, b]);
     expect(db.channels.length).toBe(db.removed.length);
+  });
+});
+
+describe("who did what on groceries (WCW-103)", () => {
+  it("maps who added, bought and changed an item to members, me as \"me\"", () => {
+    const { data } = rowsToLocal(rows({
+      shopping: [{ id: "i1", space_id: S, title: "Bread", qty: null, done: true, created_by: U, done_by: JAMIE, done_at: "2026-12-15T10:00:00Z", edited_by: MY, edited_at: "2026-12-15T09:00:00Z" }],
+      activity: [
+        { id: "a1", space_id: S, list: "shopping", item_id: "i1", title: "Bread", action: "bought", member_id: JAMIE, at: "2026-12-15T10:00:00Z" },
+        { id: "a2", space_id: S, list: "notes", item_id: "t1", title: "Bins", action: "added", member_id: MY, at: "2026-12-15T10:00:00Z" },
+        { id: "a4", space_id: S, list: "tasks", item_id: "t1", title: "Bins", action: "edited", was: "Bin", member_id: MY, at: "2026-12-15T10:00:00Z" },
+        { id: "a3", space_id: S, list: "shopping", item_id: "i1", title: "Bread", action: "teleported", member_id: MY, at: "2026-12-15T10:00:00Z" },
+      ],
+    }), U);
+    expect(data.shopping[0]).toMatchObject({ addedBy: "me", doneBy: JAMIE, doneAt: Date.parse("2026-12-15T10:00:00Z"), editedBy: "me" });
+    // kinds this release doesn't know are left out, not shown wrongly
+    expect(data.activity.map((x) => [x.id, x.by, x.was])).toEqual([["a1", JAMIE, undefined], ["a4", "me", "Bin"]]);
+  });
+
+  it("history lines go up, but leaving the device's window is not a delete", () => {
+    const base = withData({ spaces: [{ id: S, name: "Home", kind: "household", owner: "me", createdAt: 0, members: [{ id: "me", name: "Alex" }] }] });
+    const line = { id: "a1", spaceId: S, list: "shopping" as const, itemId: "i1", title: "Bread", action: "added" as const, by: "me", at: 1 };
+    const next = { ...base, activity: [line] };
+    expect(diffState(base, next)).toEqual([{ kind: "activity", id: "a1", op: "put" }]);
+    expect(diffState(next, base)).toEqual([]);
+    expect(remapSpace(next, S, "new").activity[0].spaceId).toBe("new");
+  });
+});
+
+describe("who did what on to-dos (WCW-103)", () => {
+  it("maps a chore's last turn and its last change, and sends only the times", () => {
+    const { data } = rowsToLocal(rows({
+      tasks: [{ id: "t1", space_id: S, title: "Bins", due_on: "2026-12-22", assignee_id: null, done: false, created_by: U, done_by: JAMIE, done_at: "2026-12-15T10:00:00Z", edited_by: MY, edited_at: "2026-12-14T10:00:00Z" }],
+    }), U);
+    expect(data.tasks[0]).toMatchObject({ by: "me", doneBy: JAMIE, editedBy: "me", editedAt: Date.parse("2026-12-14T10:00:00Z") });
+    const row = taskRow({ ...data.tasks[0] }, { [S]: MY });
+    expect(row).toMatchObject({ done_at: "2026-12-15T10:00:00.000Z", edited_at: "2026-12-14T10:00:00.000Z" });
+    expect(row).not.toHaveProperty("done_by");
   });
 });

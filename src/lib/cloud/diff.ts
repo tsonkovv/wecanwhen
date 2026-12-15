@@ -5,7 +5,7 @@
 import type { State } from "../store";
 import { LOCAL_ME, type CloudData } from "./mapping";
 
-export type ItemKind = "event" | "availability" | "task" | "shopping" | "note" | "poll" | "expense" | "settlement" | "budget";
+export type ItemKind = "event" | "availability" | "task" | "shopping" | "note" | "poll" | "expense" | "settlement" | "budget" | "activity";
 export type OpKind = "space" | "member" | "profile" | ItemKind;
 
 export interface Op {
@@ -28,6 +28,7 @@ export const COLLECTIONS: Record<ItemKind, keyof CloudData> = {
   expense: "expenses",
   settlement: "settlements",
   budget: "budgets",
+  activity: "activity",
 };
 
 /**
@@ -35,7 +36,7 @@ export const COLLECTIONS: Record<ItemKind, keyof CloudData> = {
  * Polls go before events: an event made from a poll points at it (events.from_poll_id), and the
  * poll's link back to the event (polls.event_id) is set once the event exists (see sync.ts apply).
  */
-export const ORDER: OpKind[] = ["profile", "space", "member", "poll", "event", "availability", "task", "shopping", "note", "expense", "settlement", "budget"];
+export const ORDER: OpKind[] = ["profile", "space", "member", "poll", "event", "availability", "task", "shopping", "note", "expense", "settlement", "budget", "activity"];
 
 export const opKey = (o: Pick<Op, "kind" | "id">) => `${o.kind}:${o.id}`;
 
@@ -69,6 +70,8 @@ export function diffState(prev: State, next: State): Op[] {
       nextIds.add(x.id);
       if (prevById.get(x.id) !== x) ops.push({ kind, id: x.id, op: "put" });
     }
+    // History lines leave a device when they age out of its short window; that is not a delete for everyone.
+    if (kind === "activity") continue;
     for (const x of before) if (!nextIds.has(x.id) && spaceStillExists(x, nextSpaces)) ops.push({ kind, id: x.id, op: "del" });
   }
   return ops;
@@ -165,5 +168,6 @@ export function remapSpace<T extends Pick<State, keyof CloudData>>(s: T, from: s
     settlements: fix(s.settlements),
     // a budget's id is its space's id
     budgets: fix(s.budgets ?? []).map((x) => (x.id === from ? { ...x, id: to } : x)),
+    activity: fix(s.activity ?? []),
   };
 }

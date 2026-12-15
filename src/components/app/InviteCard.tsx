@@ -10,6 +10,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Card } from "@astryxdesign/core/Card";
 import { Heading } from "@astryxdesign/core/Heading";
+import { HStack } from "@astryxdesign/core/HStack";
 import { useAnimator } from "@astryxdesign/core/hooks";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
@@ -50,7 +51,7 @@ export function InviteCard({
   when?: string;
   /** One quiet line under the time. */
   note?: ReactNode;
-  /** A small control at the end of the note row, such as delete. */
+  /** A small control at the end of the note line, such as the item menu. */
   aside?: ReactNode;
   /** A decided poll gets a "Decided" postmark across the stamp. */
   isDecided?: boolean;
@@ -96,9 +97,15 @@ export function InviteCard({
                   <span className="ic-when-text">{when}</span>
                 </Text>
               )}
-              {note && <Text type="supporting" color="secondary" hasTabularNumbers>{note}</Text>}
+              {aside ? (
+                // The control ends the note line (WCW-069), never a row of its own.
+                <HStack justify="between" vAlign="center" gap={2}>
+                  <Text type="supporting" color="secondary" hasTabularNumbers>{note}</Text>
+                  {aside}
+                </HStack>
+              ) : note && <Text type="supporting" color="secondary" hasTabularNumbers>{note}</Text>}
             </VStack>
-            {(stamp || aside) && (
+            {stamp && (
               <div className="ic-side">
                 {stamp && (
                   <span className="ic-stamp-wrap" style={{ ["--ic-tilt" as string]: `${tilt}deg` }} aria-hidden>
@@ -112,7 +119,6 @@ export function InviteCard({
                     {isDecided && <span className="ic-postmark">Decided</span>}
                   </span>
                 )}
-                {aside}
               </div>
             )}
           </div>

@@ -28,6 +28,8 @@ import { quickIdeas, type Idea } from "@/lib/domain/quickIdeas";
 import { useBuySuggestions } from "@/lib/buys";
 import { repeatLabel, type RepeatUnit } from "@/lib/domain/repeat";
 import { haptic } from "@/lib/prefs";
+import { momentFeel } from "@/lib/moments";
+import { withMark } from "@/components/ui/MomentMark";
 import { actions, memberName, ME, spaceById, useAppState, type State } from "@/lib/store";
 
 export type QuickKind = "task" | "chore" | "shopping" | "plan";
@@ -74,8 +76,10 @@ function useCommit(kind: QuickKind) {
   const spaceId = defaultSpaceId(s);
   const space = spaceById(s, spaceId);
   const said = (message: string, undo: () => void) => {
-    haptic("success");
-    const dismiss = showToast({ body: message, endContent: <Button label="Undo" variant="ghost" size="md" onClick={() => { undo(); dismiss(); }} /> });
+    // Its own small moment, drawn in the toast that says what landed (WCW-100).
+    const mk = kind === "shopping" ? "shopping" : "task";
+    momentFeel(mk);
+    const dismiss = showToast({ body: withMark(mk, message), endContent: <Button label="Undo" variant="ghost" size="md" onClick={() => { undo(); dismiss(); }} /> });
   };
   const commit = (text: string) => {
     if (!spaceId) return add(kind === "plan" ? "event" : kind === "shopping" ? "shopping" : "task");
@@ -84,7 +88,7 @@ function useCommit(kind: QuickKind) {
     if (kind === "shopping") {
       const ids = actions.addShopping(spaceId, text.split(/,|\n/).map((x) => cap(x.trim())).filter(Boolean));
       const n = ids.length;
-      return said(n === 1 ? `Added “${cap(text.trim())}”` : `Added ${n} things to buy`, () => ids.forEach((id) => actions.deleteShopping(id)));
+      return said(n === 1 ? `Added “${cap(text.trim())}”` : `Added ${n} things to buy`, () => actions.unaddShopping(ids));
     }
     const people = (space?.members ?? []).filter((m) => m.id !== ME).map((m) => ({ id: m.id, name: memberName(s, m.id) }));
     const q = parseQuickTask(text, todayISO(), hhmmFromMs(Date.now()), people);
@@ -94,7 +98,7 @@ function useCommit(kind: QuickKind) {
     const rule = pick ? RULE[pick] : undefined;
     const id = actions.addTask(spaceId, title, q.due ?? (rule ? todayISO() : undefined), q.who, rule);
     const when = [rule ? repeatLabel(rule).toLowerCase() : q.due ? fmtDateShort(q.due) : "", q.who ? memberName(s, q.who) : ""].filter(Boolean).join(", ");
-    said(`Added “${title}”${when ? `, ${when}` : ""}`, () => actions.deleteTask(id));
+    said(`Added “${title}”${when ? `, ${when}` : ""}`, () => actions.unadd("tasks", [id]));
   };
   return { s, spaceId, commit };
 }
@@ -108,7 +112,7 @@ export function QuickIdeas({ kind, max }: { kind: QuickKind; max?: number }) {
     <ChipStrip>
       <HStack gap={2} role="group" aria-label={kind === "plan" ? "Ideas for a plan" : kind === "shopping" ? "Often bought" : "Ideas"} className="quick-ideas">
         {ideas.map((i) => (
-          <Button key={i.line} variant="ghost" label={i.label} onClick={() => { haptic("tap"); commit(i.line); }} />
+          <Button key={i.line} variant="ghost" label={i.label} onClick={() => { if (kind === "plan") haptic("tap"); commit(i.line); }} />
         ))}
       </HStack>
     </ChipStrip>

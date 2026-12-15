@@ -17,12 +17,15 @@
  *      e2e/today-empty.cjs  Empty Today sections: one row to type into, Return adds, Undo
  *  13. e2e/todos.cjs    Detailed to-dos: details on the list, New for you, Calendar, Find time busy, Pro hint
  *  15. e2e/replay.cjs   While you were away: others' list changes replay on open; own edits don't; tap skips; reduced motion
+ *      e2e/moments.cjs  Small moments: each Add kind lands with its own drawn sign (plan keeps the burst); reduced motion draws none
  *  14. e2e/sheets.cjs   Form sheets swipe away like iOS: flick, pull, change of mind; guarded once typed in
  *  15. e2e/quick.cjs    Smarter Add forms: plan and to-do typed as one line, chips read from it, day/time chips
  *      e2e/edit.cjs     Edit from a plan's, cost's or grocery item's menu: form comes back filled in, saves in place, Undo
  *  16. e2e/budget.cjs   Shared money: monthly budget card (Pro), order split by what each had, pay-back reminder
  *  17. e2e/hold-menu.cjs Press and hold for an item's menu, three-dot button; tap, swipe and scroll unchanged
- *  18. e2e/language.cjs  App languages: Settings → Language, no English flash on reload, Cyrillic font
+ *  18. e2e/swipe-rule.cjs One swipe rule on every list: right to left deletes, left to right Edit and More
+ *  19. e2e/language.cjs  App languages: Settings → Language, no English flash on reload, Cyrillic font
+ *  20. e2e/tab-bar.cjs   Tab bar: the tab you are on opens to show its name, fits at 320 px in every language
  * Set BASE_URL to run flow.cjs against an already running server instead.
  * Set SCREENSHOT_DIR to keep screenshots out of docs/ (CI does).
  */
@@ -74,6 +77,7 @@ console.log("\n▶ Sheets swipe away like iOS");
 failed += (await run("e2e/sheets.cjs")) ? 1 : 0;
 console.log("\n▶ While you were away: list replay");
 failed += (await run("e2e/replay.cjs")) ? 1 : 0;
+failed += (await run("e2e/moments.cjs")) ? 1 : 0;
 console.log("\n▶ Smarter Add forms");
 failed += (await run("e2e/quick.cjs")) ? 1 : 0;
 console.log("\n▶ Change a saved plan, cost or grocery item");
@@ -82,8 +86,12 @@ console.log("\n▶ Shared money: monthly budget, order split, reminder");
 failed += (await run("e2e/budget.cjs")) ? 1 : 0;
 console.log("\n▶ Press and hold for an item's menu");
 failed += (await run("e2e/hold-menu.cjs")) ? 1 : 0;
+console.log("\n▶ One swipe rule on every list");
+failed += (await run("e2e/swipe-rule.cjs")) ? 1 : 0;
 console.log("\n▶ App languages");
 failed += (await run("e2e/language.cjs")) ? 1 : 0;
+console.log("\n▶ Tab bar with expanding labels");
+failed += (await run("e2e/tab-bar.cjs")) ? 1 : 0;
 server?.close();
 console.log(failed ? `\n✗ ${failed} e2e suite(s) failed` : "\n✓ e2e suites passed");
 process.exit(failed ? 1 : 0);

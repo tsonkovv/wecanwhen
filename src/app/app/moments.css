@@ -1,0 +1,98 @@
+/* Small moments (WCW-100, src/lib/moments.ts): one drawn sign per kind of thing,
+   in the toast's leading slot (.moment-mark) or floating at the thing (.moment).
+   transform / opacity / stroke-dashoffset only; ease-out, no bounce; the whole
+   mark rises and fades at the end. Reduced motion never draws them (moments.ts). */
+@layer app {
+  .moment { position: fixed; left: 0; top: 0; width: 0; height: 0; pointer-events: none; z-index: 100; }
+  .moment svg {
+    display: block; margin: -36px 0 0 -36px; overflow: visible;
+    filter: drop-shadow(0 6px 14px rgb(0 0 0 / .14)) drop-shadow(0 1px 2px rgb(0 0 0 / .08));
+    animation: m-in 160ms cubic-bezier(.23, 1, .32, 1) both, m-out 240ms cubic-bezier(.4, 0, 1, 1) 700ms forwards;
+  }
+  :is(.moment, .moment-mark) .m-draw { fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 1; animation: m-draw 240ms cubic-bezier(.23, 1, .32, 1) forwards; }
+  :is(.moment, .moment-mark) [class*="m-"] { transform-box: fill-box; }
+  :is(.moment, .moment-mark) .m-disc { fill: var(--color-background-card, #fff); }
+
+  /* To-do: the box draws itself, then the tick. */
+  .moment-task { color: var(--color-icon-green); }
+  .moment-task .m-box { animation-duration: 260ms; }
+  .moment-task .m-tick { stroke-width: 3.5; animation-duration: 200ms; animation-delay: 220ms; }
+
+  /* Groceries: the basket, then three things drop in one after another, and it takes the weight. */
+  .moment-shopping { color: var(--color-icon-blue); }
+  .moment-shopping .m-basket { animation: m-dip 200ms ease-out 600ms; transform-origin: 50% 100%; }
+  .moment-shopping .m-basket .m-draw { animation-duration: 220ms; }
+  .moment-shopping .m-drop { fill: currentColor; opacity: 0; animation: m-fall 300ms cubic-bezier(.55, 0, 1, .45) forwards; }
+  .moment-shopping .m-drop:nth-child(1) { animation-delay: 140ms; fill: var(--color-icon-green); }
+  .moment-shopping .m-drop:nth-child(2) { animation-delay: 220ms; }
+  .moment-shopping .m-drop:nth-child(3) { animation-delay: 300ms; fill: var(--color-icon-orange); }
+
+  /* Poll: a baseline, then the bars rise; the middle one leads. */
+  .moment-poll { color: var(--color-icon-orange); }
+  .moment-poll .m-base { animation-duration: 180ms; }
+  .moment-poll .m-bar { fill: currentColor; opacity: .55; transform: scaleY(0); transform-origin: 50% 100%; animation: m-rise 300ms cubic-bezier(.23, 1, .32, 1) forwards; }
+  .moment-poll .m-bar:nth-of-type(1) { animation-delay: 120ms; }
+  .moment-poll .m-bar:nth-of-type(2) { animation-delay: 190ms; opacity: 1; }
+  .moment-poll .m-bar:nth-of-type(3) { animation-delay: 260ms; }
+
+  /* Cost: a coin arrives, a line cuts it, the halves part. */
+  .moment-expense { color: var(--color-icon-yellow); }
+  .moment-expense .m-half { fill: currentColor; animation: m-pop 200ms cubic-bezier(.23, 1, .32, 1) both; transform-origin: 100% 50%; }
+  .moment-expense .m-right { transform-origin: 0 50%; }
+  .moment-expense .m-left { animation: m-pop 200ms cubic-bezier(.23, 1, .32, 1) both, m-part-l 260ms cubic-bezier(.23, 1, .32, 1) 400ms forwards; }
+  .moment-expense .m-right { animation: m-pop 200ms cubic-bezier(.23, 1, .32, 1) both, m-part-r 260ms cubic-bezier(.23, 1, .32, 1) 400ms forwards; }
+  .moment-expense .m-cut { stroke: var(--color-text-secondary); stroke-width: 2; animation-duration: 160ms; animation-delay: 260ms; }
+
+  /* Note: a sheet of paper, its lines written in, then it settles at a slight angle. */
+  .moment-note { color: var(--color-icon-pink); }
+  .moment-note .m-paper { transform-origin: 50% 100%; animation: m-lift 200ms cubic-bezier(.23, 1, .32, 1) both, m-settle 180ms ease-out 640ms forwards; }
+  .moment-note .m-sheet { fill: var(--color-background-card, #fff); stroke: currentColor; stroke-width: 2.5; stroke-linejoin: round; }
+  .moment-note .m-line { stroke-width: 2.5; animation-duration: 180ms; }
+  .moment-note .m-line:nth-of-type(1) { animation-delay: 220ms; }
+  .moment-note .m-line:nth-of-type(2) { animation-delay: 340ms; }
+  .moment-note .m-line:nth-of-type(3) { animation-delay: 460ms; }
+
+  /* Shifts: a stamp presses down and leaves its ink. */
+  .moment-shift { color: var(--color-icon-purple); }
+  .moment-shift .m-ring { fill: none; stroke: currentColor; stroke-width: 3; transform-origin: 50% 50%; animation: m-press 220ms cubic-bezier(.55, 0, 1, .45) both; }
+  .moment-shift .m-ink { fill: currentColor; opacity: 0; transform-origin: 50% 50%; animation: m-ink 260ms cubic-bezier(.23, 1, .32, 1) 220ms forwards; }
+
+  /* Done: an encouraging seal. It fills with a small give (a payoff), the tick draws in
+     white, and short rays go out once. */
+  .moment-done { color: var(--color-icon-green); }
+  .moment-done .m-seal { fill: currentColor; transform-origin: 50% 50%; animation: m-seal 320ms cubic-bezier(.34, 1.45, .64, 1) both; }
+  .moment-done .m-tick { stroke: var(--color-background-card, #fff); stroke-width: 3.5; animation-duration: 220ms; animation-delay: 200ms; }
+  .moment-done .m-ray { fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; opacity: 0; animation: m-ray 420ms cubic-bezier(.23, 1, .32, 1) 260ms; }
+
+  /* Photo: a print drops in at an angle and develops. */
+  .moment-photo { color: var(--color-icon-purple); }
+  .moment-photo .m-print { transform-origin: 50% 50%; animation: m-print 300ms cubic-bezier(.23, 1, .32, 1) both; }
+  .moment-photo .m-frame { fill: var(--color-background-card, #fff); stroke: var(--color-border, #ddd); stroke-width: 1.5; }
+  .moment-photo .m-image { fill: currentColor; opacity: .08; animation: m-develop 480ms ease-out 180ms forwards; }
+}
+
+/* In a toast: the mark sits in the leading slot, plays once and stays. */
+.moment-mark { display: inline-flex; flex-shrink: 0; margin-inline-start: -4px; }
+.moment-mark svg { display: block; overflow: visible; }
+.toast-with-mark { display: inline-flex; align-items: center; gap: 10px; }
+
+@media (prefers-reduced-motion: reduce) { .moment { display: none; } }
+html[data-motion="reduced"] .moment { display: none; }
+
+@keyframes m-in { from { opacity: 0; transform: scale(.9); } }
+@keyframes m-out { to { opacity: 0; transform: translateY(-10px); } }
+@keyframes m-draw { to { stroke-dashoffset: 0; } }
+@keyframes m-fall { from { opacity: 1; transform: translateY(-24px); } to { opacity: 1; transform: none; } }
+@keyframes m-dip { 50% { transform: translateY(2px) scaleY(.97); } }
+@keyframes m-rise { to { transform: none; } }
+@keyframes m-pop { from { opacity: 0; transform: scale(.7); } }
+@keyframes m-part-l { to { transform: translateX(-5px); } }
+@keyframes m-part-r { to { transform: translateX(5px); } }
+@keyframes m-lift { from { opacity: 0; transform: translateY(6px); } }
+@keyframes m-settle { to { transform: rotate(-3deg); } }
+@keyframes m-press { from { opacity: 0; transform: scale(1.35); } }
+@keyframes m-ink { from { opacity: 0; transform: scale(.6); } to { opacity: .3; transform: none; } }
+@keyframes m-print { from { opacity: 0; transform: translateY(-10px) rotate(-9deg); } to { transform: rotate(-3deg); } }
+@keyframes m-seal { from { transform: scale(.4); opacity: 0; } }
+@keyframes m-ray { 0% { opacity: 1; transform: translate(0, 0); } 100% { opacity: 0; transform: translate(0, -5px); } }
+@keyframes m-develop { to { opacity: 1; } }

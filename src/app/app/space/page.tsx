@@ -18,7 +18,6 @@ import { HStack } from "@astryxdesign/core/HStack";
 import { Icon } from "@astryxdesign/core/Icon";
 import { IconButton } from "@astryxdesign/core/IconButton";
 import { List, ListItem } from "@astryxdesign/core/List";
-import { createSwipe } from "@astryxdesign/core/Swipe";
 import { ProgressBar } from "@astryxdesign/core/ProgressBar";
 import { Selector } from "@astryxdesign/core/Selector";
 import { Skeleton } from "@astryxdesign/core/Skeleton";
@@ -28,17 +27,18 @@ import { TextInput } from "@astryxdesign/core/TextInput";
 import { VStack } from "@astryxdesign/core/VStack";
 import { useAdd } from "@/components/app/add/AddSheet";
 import { SpaceBadge } from "@/components/app/SpaceBadge";
+import { ListHistory } from "@/components/app/ListWho";
 import { BuyAgain } from "@/components/app/add/BuyAgain";
 import { glyph } from "@/components/ui/glyph";
 import { SectionHeader, Tile, useShopMenu, useShopRows, useTaskMenu, useTaskRows, useUndoToast } from "@/components/ui/kit";
-import { HoldMenu, MoreButton, holdKey, type ItemAction } from "@/components/ui/ItemMenu";
+import { HoldMenu, MoreButton, holdKey, swipeFor, type ItemAction } from "@/components/ui/ItemMenu";
 import { celebrate } from "@/lib/celebrate";
 import { isNewFor } from "@/lib/domain/taskDetails";
 import { markTasksSeen, useTasksSeenAt } from "@/lib/seenTasks";
 import { listKey } from "@/lib/seenLists";
 import type { ReplayItem } from "@/lib/domain/replay";
 import { useListReplay } from "@/components/app/useListReplay";
-import { formatLocale } from "@/lib/i18n";
+import { formatLocale, tr } from "@/lib/i18n";
 import { byWhen } from "@/lib/plan";
 import { SharePlanButton } from "@/components/app/SharePlanButton";
 import { downloadPlanIcs } from "@/lib/calendarFile";
@@ -52,10 +52,12 @@ import { memberCap } from "@/lib/domain/entitlements";
 import { nudgeText, pollState } from "@/lib/domain/pollLoop";
 import { votesHidden } from "@/lib/domain/pollEdit";
 import { billingEnv } from "@/lib/billing";
-import { useProSpaces } from "@/lib/proSpaces";
+import { useHasPro } from "@/lib/pro";
 import { TrialLine } from "@/components/app/ProExperiment";
 import { ActionError, actions, getState, memberName, memberRemovalBlock, spaceById, spaceMemberCap, useAppState, ME, type Poll, type ShopItem, type Space, type State, type Task } from "@/lib/store";
 import { createInviteLink, InviteError } from "@/lib/cloud/sync";
+import { withInviteNames } from "@/lib/domain/inviteLink";
+import { inviteMessage } from "@/lib/inviteText";
 import { cloudEnabled } from "@/lib/cloud/client";
 import { haptic, isOn, usePrefs, type Feature } from "@/lib/prefs";
 import { useToast } from "@/components/ui/toast";
@@ -197,6 +199,7 @@ function Shopping({ s, sp }: { s: State; sp: Space }) {
           <Card padding={0} variant="muted"><HoldMenu {...menu}><List hasDividers animatedLayout={animatedLayout}>{bought.map(row)}</List></HoldMenu></Card>
         </>
       )}
+      <ListHistory s={s} spaceId={sp.id} list="shopping" />
     </>
   );
 }
@@ -224,7 +227,7 @@ function Tasks({ s, sp }: { s: State; sp: Space }) {
       {line && <Text ref={lineRef} type="supporting" color="secondary" role="status">Since you last looked: {line}</Text>}
       {fresh > 0 && <Text type="supporting" color="secondary">{fresh === 1 ? "One to-do was added for you" : `${fresh} to-dos were added for you`} since you last looked. Tap one for the details.</Text>}
       {open.length === 0 ? (
-        <Card variant="muted"><EmptyState isCompact title="Nothing on anyone’s plate" description="Swipe one right when it’s done, left to drop it. Hold it for more." /></Card>
+        <Card variant="muted"><EmptyState isCompact title="Nothing on anyone’s plate" description="Tick one when it’s done. Swipe left to delete, right to edit." /></Card>
       ) : (
         <Card padding={0}><HoldMenu {...menu}><List hasDividers animatedLayout={animatedLayout}>{open.map(row)}</List></HoldMenu></Card>
       )}
@@ -234,6 +237,7 @@ function Tasks({ s, sp }: { s: State; sp: Space }) {
           <Card padding={0} variant="muted"><HoldMenu {...menu}><List hasDividers animatedLayout={animatedLayout}>{done.map(row)}</List></HoldMenu></Card>
         </>
       )}
+      <ListHistory s={s} spaceId={sp.id} list="tasks" />
     </>
   );
 }
@@ -267,6 +271,8 @@ function Polls({ s, sp }: { s: State; sp: Space }) {
         const decided = !!p.confirmedOptionId;
         const closesOn = p.deadline ? fmtDayShort(atLocal(p.deadline, "12:00")) : undefined;
         const toNudge = st.notVoted.filter((id) => id !== ME);
+        const nudging = !decided && !veiled && toNudge.length > 0;
+        const leaders = decided || veiled ? [] : p.options.filter((o) => st.leaders.includes(o.id));
         const winnerLabel = p.options.find((o) => o.id === st.winner)?.label;
         return (
           <InviteCard
@@ -278,7 +284,9 @@ function Polls({ s, sp }: { s: State; sp: Space }) {
             title={p.question}
             when={decided ? winnerLabel : undefined}
             isDecided={decided}
-            note={`${veiled ? "Votes hidden until you vote" : `${total} vote${total === 1 ? "" : "s"}`}${!decided && closesOn ? ` · ${st.closed ? "closed" : "closes"} ${closesOn}` : ""}`}
+            aside={<MoreButton label={`More for “${p.question}”`} actions={pollActions(p)} />}
+            // The stamp already says when voting closes; the line keeps to the votes, with the menu at its end.
+            note={veiled ? "Votes hidden until you vote" : `${total} vote${total === 1 ? "" : "s"}${!decided && st.closed ? " · voting closed" : ""}`}
           >
             <VStack gap={3}>
               {!decided && st.closed && (
@@ -291,7 +299,6 @@ function Polls({ s, sp }: { s: State; sp: Space }) {
               {p.options.map((o) => {
                 const mine = o.votes.includes(voter);
                 const win = p.confirmedOptionId === o.id;
-                const leading = !decided && !veiled && st.leaders.includes(o.id);
                 return (
                   <VStack key={o.id} gap={2}>
                     <Card variant={win ? "green" : mine ? "purple" : "muted"} padding={3} className={win && justWon === p.id ? "poll-won" : undefined}>
@@ -320,19 +327,22 @@ function Polls({ s, sp }: { s: State; sp: Space }) {
                         {total > 0 && <ProgressBar label={`${o.label} votes`} isLabelHidden value={(o.votes.length / total) * 100} variant={win ? "success" : "accent"} />}
                       </VStack>
                     </Card>
-                    {leading && (
-                      <Button
-                        variant="primary"
-                        size="md"
-                        label={o.start ? "Confirm and add to calendar" : "Confirm"}
-                        onClick={(e) => { const at = e.currentTarget.getBoundingClientRect(); actions.confirmPoll(p.id, o.id); setJustWon(p.id); celebrate(at); }}
-                      />
-                    )}
                   </VStack>
                 );
               })}
-              <HStack gap={2} justify="between" vAlign="center">
-                {!decided && !veiled && toNudge.length > 0 ? (
+              {/* One action row under the whole list (WCW-069): Confirm, then Nudge. Nothing to do, no row. */}
+              {(leaders.length > 0 || nudging) && (
+              <HStack gap={2} vAlign="center" wrap="wrap">
+                {leaders.map((o) => (
+                  <Button
+                    key={o.id}
+                    variant="primary"
+                    size="md"
+                    label={leaders.length > 1 ? `Confirm “${o.label}”` : o.start ? "Confirm and add to calendar" : "Confirm"}
+                    onClick={(e) => { const at = e.currentTarget.getBoundingClientRect(); actions.confirmPoll(p.id, o.id); setJustWon(p.id); celebrate(at); }}
+                  />
+                ))}
+                {nudging && (
                   <Button
                     variant="secondary"
                     label={`Nudge ${toNudge.length === 1 ? nameOf(s, toNudge[0]) : `${toNudge.length} who haven’t voted`}`}
@@ -342,9 +352,9 @@ function Polls({ s, sp }: { s: State; sp: Space }) {
                       undo(await sendNudge(text));
                     }}
                   />
-                ) : <span />}
-                <MoreButton label={`More for “${p.question}”`} actions={pollActions(p)} />
+                )}
               </HStack>
+              )}
               {p.eventId && (() => {
                 const ev = s.events.find((x) => x.id === p.eventId);
                 return (
@@ -392,20 +402,14 @@ function Money({ s, sp }: { s: State; sp: Space }) {
     catch { toast({ body: "Couldn’t open sharing on this device." }); }
   };
   const payLabel = (x: { from: string; to: string; currency: Currency; amountMinor: number }) => `${nameOf(s, x.from)} paid ${x.to === ME ? "you" : nameOf(s, x.to)} ${fmt(x.amountMinor, x.currency)}`;
-  // One set of verbs per cost or payment: the hold menu, the three-dot button and the swipe (WCW-093).
+  // One set of verbs per cost or payment: the hold menu, the three-dot button and the swipe (WCW-093, WCW-101).
   const dropExpense = (id: string) => { const e = getState().expenses.find((x) => x.id === id); if (!e) return; actions.deleteExpense(e.id); undo(`Deleted “${e.title}”`, () => actions.restore("expenses", e)); };
   const dropPayment = (id: string) => { const x = getState().settlements.find((y) => y.id === id); if (!x) return; actions.deleteSettlement(x.id); undo("Payment deleted", () => actions.restore("settlements", x)); };
   const expenseActions = (id: string): ItemAction[] => [
     { id: "edit", label: "Edit", icon: "pencil", onSelect: () => add("expense", { expenseId: id }) },
-    { id: "delete", label: "Delete cost", icon: "trash", isDestructive: true, onSelect: () => dropExpense(id) },
+    { id: "delete", label: "Delete cost", short: "Delete", icon: "trash", isDestructive: true, onSelect: () => dropExpense(id) },
   ];
   const paymentActions = (id: string): ItemAction[] => [{ id: "delete", label: "Delete payment", icon: "trash", isDestructive: true, onSelect: () => dropPayment(id) }];
-  const swipes = useMemo(() => ({
-    expense: createSwipe({ trailing: [{ id: "delete", label: "Delete", icon: <Icon icon={glyph("trash")} />, variant: "destructive", hasRemoval: true, onActivate: ({ itemKey }) => dropExpense(String(itemKey)) }] }),
-    payment: createSwipe({ trailing: [{ id: "delete", label: "Delete", icon: <Icon icon={glyph("trash")} />, variant: "destructive", hasRemoval: true, onActivate: ({ itemKey }) => dropPayment(String(itemKey)) }] }),
-  // Swipe handlers are made once and read the live store.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), []);
   return (
     <>
       <Button variant="primary" size="lg" width="100%" label="Split a cost" icon={<Icon icon={glyph("plus")} />} onClick={() => add("expense", { spaceId: sp.id, inSpace: true })} />
@@ -472,7 +476,7 @@ function Money({ s, sp }: { s: State; sp: Space }) {
                   key={e.id}
                   itemKey={e.id}
                   {...holdKey(e.id)}
-                  swipe={swipes.expense}
+                  swipe={swipeFor(e.id, expenseActions(e.id))}
                   label={<Text weight="semibold">{e.title}</Text>}
                   description={`${nameOf(s, e.paidBy)} paid · ${splitWays(e.shares.length)} · ${fmtDayShort(atLocal(e.date, "12:00"))}`}
                   endContent={
@@ -499,7 +503,7 @@ function Money({ s, sp }: { s: State; sp: Space }) {
                   key={x.id}
                   itemKey={x.id}
                   {...holdKey(x.id)}
-                  swipe={swipes.payment}
+                  swipe={swipeFor(x.id, paymentActions(x.id))}
                   label={<Text weight="semibold">{payLabel(x)}</Text>}
                   description={fmtDayShort(atLocal(x.date, "12:00"))}
                   endContent={<MoreButton label={`More for payment: ${payLabel(x)}`} actions={paymentActions(x.id)} />}
@@ -524,17 +528,19 @@ function Money({ s, sp }: { s: State; sp: Space }) {
 
 function Notes({ s, sp }: { s: State; sp: Space }) {
   const undo = useUndoToast();
+  const add = useAdd();
   const notes = s.notes.filter((n) => n.spaceId === sp.id);
   const toast = useToast();
   const noteActions = (id: string): ItemAction[] => {
     const n = getState().notes.find((x) => x.id === id);
     if (!n) return [];
     return [
-      { id: "copy", label: "Copy text", icon: "note", onSelect: async () => {
+      { id: "edit", label: "Edit", icon: "pencil", onSelect: () => add("note", { noteId: n.id, spaceId: n.spaceId, inSpace: true }) },
+      { id: "copy", label: "Copy text", short: "Copy", icon: "note", onSelect: async () => {
         try { await navigator.clipboard.writeText(n.text); haptic("tap"); toast({ body: "Note copied" }); }
         catch { toast({ body: "Couldn’t copy on this device." }); }
       } },
-      { id: "delete", label: "Delete note", icon: "trash", isDestructive: true, onSelect: () => { actions.deleteNote(n.id); undo("Note deleted", () => actions.restore("notes", n)); } },
+      { id: "delete", label: "Delete note", short: "Delete", icon: "trash", isDestructive: true, onSelect: () => { actions.deleteNote(n.id); undo("Note deleted", () => actions.restore("notes", n)); } },
     ];
   };
   return (
@@ -542,14 +548,18 @@ function Notes({ s, sp }: { s: State; sp: Space }) {
       <QuickAdd label="Add note" placeholder="Write a note" onAdd={(v) => actions.addNote(sp.id, v)} />
       {notes.length === 0 && <Card variant="muted"><EmptyState isCompact title="No notes yet" description="Door codes, Wi-Fi, gift ideas: keep them here." /></Card>}
       {notes.length > 0 && <HoldMenu actionsFor={noteActions} label={() => "Actions for this note"}><VStack gap={4}>{notes.map((n) => (
-        <Card key={n.id} padding={4} variant="yellow" {...holdKey(n.id)}>
-          <VStack gap={2}>
-            <Text textWrap="pretty" className="pre-wrap">{n.text}</Text>
-            <HStack justify="between" vAlign="center">
-              <Text type="supporting" color="secondary">{fmtDayShort(n.createdAt)} · {fmtTime(n.createdAt)}</Text>
-              <MoreButton label="More for this note" actions={noteActions(n.id)} />
-            </HStack>
-          </VStack>
+        // A one-row list inside the note, so it swipes like every other row (WCW-101).
+        <Card key={n.id} padding={0} variant="yellow">
+          <List>
+            <ListItem
+              itemKey={n.id}
+              {...holdKey(n.id)}
+              swipe={swipeFor(n.id, noteActions(n.id))}
+              label={<Text textWrap="pretty" className="pre-wrap">{n.text}</Text>}
+              description={`${fmtDayShort(n.createdAt)} · ${fmtTime(n.createdAt)}`}
+              endContent={<MoreButton label="More for this note" actions={noteActions(n.id)} />}
+            />
+          </List>
         </Card>
       ))}</VStack></HoldMenu>}
     </>
@@ -566,7 +576,7 @@ function People({ sp }: { sp: Space }) {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [removing, setRemoving] = useState<{ id: string; name: string } | null>(null);
   const leaving = linked && sp.owner !== ME;
-  const pro = useProSpaces().has(sp.id);
+  const pro = useHasPro(sp.id); // paid or free trial: matches the cap above (spaceMemberCap)
   const cap = spaceMemberCap(s, sp.id);
   // Offer Pro to the owner once the Free limit is reached (only when Pro is on sale).
   const showUpgrade = billingEnv().enabled && !pro && sp.kind !== "personal" && sp.owner === ME && sp.members.length >= cap;
@@ -578,9 +588,10 @@ function People({ sp }: { sp: Space }) {
     setErr("");
     setLink("");
     try {
-      const url = await createInviteLink(sp.id, memberId);
+      // The link says which space and who invited (WCW-102), in the fragment only.
+      const url = withInviteNames(await createInviteLink(sp.id, memberId), { space: sp.name, by: s.profile.name });
       setLink(url);
-      await share(url, who);
+      await share(url, inviteMessage({ who, space: sp.name, by: s.profile.name }));
     } catch (x) {
       setErr(x instanceof InviteError ? x.message : "Couldn’t create an invite link. Check your connection.");
     }
@@ -589,7 +600,7 @@ function People({ sp }: { sp: Space }) {
   const memberActions = (id: string): ItemAction[] => {
     const m = sp.members.find((x) => x.id === id);
     if (!m || m.id === ME) return [];
-    return [{ id: "remove", label: "Remove from space", icon: "x", isDestructive: true, onSelect: () => { const why = memberRemovalBlock(s, sp.id, m.id); setErr(why ?? ""); if (!why) setRemoving({ id: m.id, name: m.name }); } }];
+    return [{ id: "remove", label: "Remove from space", short: "Remove", confirms: true, icon: "x", isDestructive: true, onSelect: () => { const why = memberRemovalBlock(s, sp.id, m.id); setErr(why ?? ""); if (!why) setRemoving({ id: m.id, name: m.name }); } }];
   };
   return (
     <>
@@ -599,7 +610,9 @@ function People({ sp }: { sp: Space }) {
           {sp.members.map((m) => (
             <ListItem
               key={m.id}
+              itemKey={m.id}
               {...(m.id !== ME ? holdKey(m.id) : {})}
+              swipe={m.id !== ME ? swipeFor(m.id, memberActions(m.id)) : undefined}
               startContent={<Avatar name={m.id === ME ? s.profile.name : m.name} tooltip={false} />}
               label={<Text weight="semibold">{m.id === ME ? (s.profile.name.trim() ? `${s.profile.name.trim()} (you)` : "You") : m.name}</Text>}
               description={m.id === sp.owner ? "Owner" : m.account ? "Member" : linked ? "Not joined yet" : "Member"}
@@ -640,7 +653,7 @@ function People({ sp }: { sp: Space }) {
           <VStack gap={2} role="status">
             <Text type="supporting">One-time link, valid for 7 days. Send it privately.</Text>
             <TextInput label="Invite link" isLabelHidden value={link} isReadOnly />
-            <HStack><Button variant="primary" size="md" label="Share link" onClick={() => share(link)} /></HStack>
+            <HStack><Button variant="primary" size="md" label="Share link" onClick={() => share(link, inviteMessage({ space: sp.name, by: s.profile.name }))} /></HStack>
           </VStack>
         </Card>
       )}
@@ -697,11 +710,10 @@ async function sendNudge(text: string): Promise<string> {
   }
 }
 
-async function share(url: string, who?: string) {
-  const text = who ? `${who}, join our shared space on WeCanWhen` : "Join our shared space on WeCanWhen";
+async function share(url: string, text: string) {
   try {
     if (navigator.share) return await navigator.share({ title: "WeCanWhen invite", text, url });
-    await navigator.clipboard.writeText(url);
+    await navigator.clipboard.writeText(`${text} ${url}`);
   } catch {
     /* cancelled or not allowed: the link stays visible to copy */
   }
