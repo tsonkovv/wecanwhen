@@ -131,7 +131,7 @@ function CalendarInner({ initial }: { initial: string }) {
         <SectionHeader id="day-h" title={fmtDateLong(selected)} action={<Button variant="ghost" label="Add plan" icon={<Icon icon={glyph("plus")} />} onClick={() => add("event", { date: selected })} />} />
         {dayEvents.length === 0 ? (
           <Card variant="muted">
-            <EmptyState isCompact title="No plans" actions={<Button variant="secondary" label="Plan something" onClick={() => add("event", { date: selected })} />} />
+            <EmptyState isCompact title="A free day" description="Nothing booked. Keep it that way, or don’t." actions={<Button variant="secondary" label="Plan something" onClick={() => add("event", { date: selected })} />} />
           </Card>
         ) : (
           <Card padding={0}>

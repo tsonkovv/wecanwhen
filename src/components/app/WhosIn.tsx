@@ -11,6 +11,8 @@ import { Text } from "@astryxdesign/core/Text";
 import { ToggleButton } from "@astryxdesign/core/ToggleButton";
 import { VStack } from "@astryxdesign/core/VStack";
 import { glyph } from "@/components/ui/glyph";
+import { celebrate } from "@/lib/celebrate";
+import { haptic } from "@/lib/prefs";
 import { fmtDateLong, fmtTime, isoFromMs } from "@/lib/dates";
 import { ANSWER_LABEL, ANSWERS, goingIds, tally } from "@/lib/domain/whosIn";
 import { actions, memberName, spaceById, type CalEvent, type State } from "@/lib/store";
@@ -27,7 +29,7 @@ export function WhosIn({ s, event, canSplit, onSplit }: { s: State; event: CalEv
         <Heading level={2}>{event.title}</Heading>
         <Text color="secondary" hasTabularNumbers>{when} · {sp?.name}</Text>
       </VStack>
-      <Text weight="semibold" role="status">
+      <Text key={`${t.going}-${t.maybe}-${t.no}`} weight="semibold" role="status" className="whosin-tally">
         {t.going} going · {t.maybe} maybe · {t.no} can’t{t.waiting ? ` · ${t.waiting} not answered` : ""}
       </Text>
       <VStack gap={3} role="list" aria-label="Who’s in">
@@ -44,7 +46,13 @@ export function WhosIn({ s, event, canSplit, onSplit }: { s: State; event: CalEv
                     label={`${name}: ${ANSWER_LABEL[a]}`}
                     isPressed={event.rsvp?.[id] === a}
                     pressedIcon={<Icon icon={glyph("check")} />}
-                    onPressedChange={(on) => actions.answerEvent(event.id, id, on ? a : null)}
+                    onPressedChange={(on) => {
+                      // The moment everyone says yes is the peak: a small burst from the button just tapped.
+                      const allIn = on && a === "going" && ids.length > 1 && ids.every((m) => m === id || event.rsvp?.[m] === "going");
+                      actions.answerEvent(event.id, id, on ? a : null);
+                      if (allIn) celebrate(document.activeElement);
+                      else if (on) haptic(a === "going" ? "success" : "tap");
+                    }}
                   >
                     {ANSWER_LABEL[a]}
                   </ToggleButton>

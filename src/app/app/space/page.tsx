@@ -38,7 +38,7 @@ import { useProSpaces } from "@/lib/proSpaces";
 import { ActionError, actions, memberName, memberRemovalBlock, spaceById, useAppState, ME, type Space, type State } from "@/lib/store";
 import { createInviteLink, InviteError } from "@/lib/cloud/sync";
 import { cloudEnabled } from "@/lib/cloud/client";
-import { isOn, usePrefs, type Feature } from "@/lib/prefs";
+import { haptic, isOn, usePrefs, type Feature } from "@/lib/prefs";
 
 type TabKey = "shopping" | "tasks" | "polls" | "money" | "notes" | "people";
 
@@ -156,7 +156,7 @@ function Shopping({ s, sp }: { s: State; sp: Space }) {
     <>
       <QuickAdd label="Add shopping items" placeholder="2 milk, bread, eggs…" onAdd={(v) => actions.addShopping(sp.id, v.split(","))} />
       {open.length === 0 ? (
-        <Card variant="muted"><EmptyState isCompact title="Nothing to buy" description="Add items above. Commas add several at once." /></Card>
+        <Card variant="muted"><EmptyState isCompact title="Nothing to buy yet" description="Type it above. “Milk, eggs, limes” adds all three." /></Card>
       ) : (
         <Card padding={0}><List hasDividers>{open.map(row)}</List></Card>
       )}
@@ -182,7 +182,7 @@ function Tasks({ s, sp }: { s: State; sp: Space }) {
     <>
       <QuickAdd label="Add task" placeholder="New task" onAdd={(v) => actions.addTask(sp.id, v)} />
       {open.length === 0 ? (
-        <Card variant="muted"><EmptyState isCompact title="All clear" description="Swipe a task right to finish it, left to delete it." /></Card>
+        <Card variant="muted"><EmptyState isCompact title="Nothing on anyone’s plate" description="Swipe a task right when it’s done, left to drop it." /></Card>
       ) : (
         <Card padding={0}><List hasDividers>{open.map(row)}</List></Card>
       )}
@@ -201,6 +201,8 @@ function Polls({ s, sp }: { s: State; sp: Space }) {
   const undo = useUndoToast();
   const polls = s.polls.filter((p) => p.spaceId === sp.id);
   const [voter, setVoter] = useState(ME);
+  // Only the poll confirmed in this visit gets the "it's decided" moment, not every decided poll on load.
+  const [justWon, setJustWon] = useState<string | null>(null);
   return (
     <>
       <HStack gap={2} justify="between" vAlign="end">
@@ -244,7 +246,7 @@ function Polls({ s, sp }: { s: State; sp: Space }) {
                 const leading = !decided && st.leaders.includes(o.id);
                 return (
                   <VStack key={o.id} gap={2}>
-                    <Card variant={win ? "green" : mine ? "purple" : "muted"} padding={3}>
+                    <Card variant={win ? "green" : mine ? "purple" : "muted"} padding={3} className={win && justWon === p.id ? "poll-won" : undefined}>
                       <VStack gap={2}>
                         <HStack justify="between" vAlign="center" gap={2}>
                           <CheckboxInput
@@ -253,9 +255,9 @@ function Polls({ s, sp }: { s: State; sp: Space }) {
                             labelIcon={win ? <Icon icon={glyph("checkCircle")} color="success" /> : undefined}
                             value={mine}
                             isDisabled={decided}
-                            onChange={(on) => { if (on !== o.votes.includes(voter)) actions.toggleVote(p.id, o.id, voter); }}
+                            onChange={(on) => { if (on !== o.votes.includes(voter)) { if (on) haptic("tap"); actions.toggleVote(p.id, o.id, voter); } }}
                           />
-                          <Text weight="semibold" hasTabularNumbers>{o.votes.length}</Text>
+                          <Text key={o.votes.length} weight="semibold" hasTabularNumbers className="vote-count">{o.votes.length}</Text>
                         </HStack>
                         <ProgressBar label={`${o.label} votes`} isLabelHidden value={total ? (o.votes.length / total) * 100 : 0} variant={win ? "success" : "accent"} />
                       </VStack>
@@ -265,7 +267,7 @@ function Polls({ s, sp }: { s: State; sp: Space }) {
                         variant="primary"
                         size="md"
                         label={o.start ? "Confirm and add to calendar" : "Confirm"}
-                        onClick={(e) => { const at = e.currentTarget.getBoundingClientRect(); actions.confirmPoll(p.id, o.id); celebrate(at); }}
+                        onClick={(e) => { const at = e.currentTarget.getBoundingClientRect(); actions.confirmPoll(p.id, o.id); setJustWon(p.id); celebrate(at); }}
                       />
                     )}
                   </VStack>
