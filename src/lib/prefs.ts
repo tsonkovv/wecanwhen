@@ -127,7 +127,14 @@ export function getPrefs(): Prefs {
   if (memory) return memory;
   let raw: string | null = null;
   try { raw = localStorage.getItem(PREFS_KEY); } catch { /* blocked storage: defaults */ }
-  if (raw !== cacheRaw) { cacheRaw = raw; cache = parsePrefs(raw); }
+  if (raw !== cacheRaw) {
+    cacheRaw = raw;
+    cache = parsePrefs(raw);
+    // Retired age range (no "Under 18" since 2026-12-15): don't keep it on the device.
+    if (raw && /"ageRange"\s*:\s*"u18"/.test(raw)) {
+      try { localStorage.setItem(PREFS_KEY, (cacheRaw = JSON.stringify(cache))); } catch { /* blocked storage: it already reads as not set */ }
+    }
+  }
   return cache;
 }
 
