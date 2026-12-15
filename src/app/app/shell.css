@@ -216,7 +216,7 @@
      keep its natural height so the flex row centres the value in the taller box. */
   .astryx-time-input input[type="time"],
   .astryx-date-input input[type="date"] { height: auto; align-self: center; }
-  /* Depth (WCW-069): Astryx disables buttons with aria-disabled, which the theme
+  /* Depth (WCW-070): Astryx disables buttons with aria-disabled, which the theme
      can't key on. A button you can't press sits flat on the page. */
   .astryx-button[aria-disabled="true"] { box-shadow: none; transform: none; }
 }

@@ -11,7 +11,7 @@ import { neutralTheme } from "@astryxdesign/theme-neutral/built";
 export const colorModes = ["light", "dark"];
 
 /*
- * Depth (WCW-069). One elevation scale, lit from above like paper on a desk:
+ * Depth (WCW-070). One elevation scale, lit from above like paper on a desk:
  * a tight contact shadow, a soft key shadow and a wide ambient one, all tinted
  * with the plum ink in light (never grey) and near-black in dark, plus a 1 px
  * rim light along the top edge so a surface reads as a material, not a flat
@@ -89,7 +89,7 @@ export const wecanwhenTheme = defineTheme({
   radius: { base: 6, multiplier: 1.6 },
   motion: { tempo: 0.9, character: "expressive" },
   components: {
-    // Depth (WCW-069): cards sit just above the page; overlays float higher.
+    // Depth (WCW-070): cards sit just above the page; overlays float higher.
     card: {
       base: { boxShadow: "var(--shadow-low)" },
       "elevation:med": { boxShadow: "var(--shadow-med)" },
