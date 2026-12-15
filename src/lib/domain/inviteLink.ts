@@ -29,22 +29,3 @@ export function readInviteHash(hash: string): InviteHash {
   const p = new URLSearchParams(hash.replace(/^#/, ""));
   return { token: p.get("t"), space: clean(p.get("n")), by: clean(p.get("by")) };
 }
-
-/** The message that goes with the link in the share sheet or a pasted chat. */
-export function inviteMessage(o: { who?: string; space?: string; by?: string }): string {
-  const who = clean(o.who);
-  const space = clean(o.space);
-  const by = clean(o.by);
-  const where = space ? `“${space}”` : "our shared space";
-  const lead = by ? `${by} invited you to ${where} on WeCanWhen` : `Join ${where} on WeCanWhen`;
-  return `${who ? `${who}, ` : ""}${who && !by ? lead.charAt(0).toLowerCase() + lead.slice(1) : lead}.`;
-}
-
-/** The join page's heading and line, from the names in the link. */
-export function joinGreeting(h: Pick<InviteHash, "space" | "by">): { title: string; subtitle: string } {
-  const title = h.space ? `Join “${h.space}”` : "Join a shared space";
-  const subtitle = h.by
-    ? `${h.by} invited you to plan together on WeCanWhen.`
-    : "Someone invited you to plan together on WeCanWhen.";
-  return { title, subtitle };
-}
