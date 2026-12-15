@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { afterGuide, compareVersions, newestVersion, parseGuideState, planGuide, unseenNotes, whatsNewSteps, type ReleaseNote } from "./guide";
-import { RELEASE_NOTES, TOUR } from "../guideContent";
+import { afterGuide, compareVersions, newestVersion, parseGuideState, planGuide, unseenNotes, whatsNewSteps, withInstallStep, type ReleaseNote } from "./guide";
+import { INSTALL_HOW, INSTALL_STEP, RELEASE_NOTES, TOUR } from "../guideContent";
 
 const h = (title: string) => ({ title, body: "…" });
 const notes: ReleaseNote[] = [
@@ -64,9 +64,33 @@ describe("content", () => {
     vs.forEach((v) => expect(v).toMatch(/^\d+\.\d+\.\d+$/));
     expect([...vs].sort((a, b) => compareVersions(b, a))).toEqual(vs);
     expect(new Set(vs).size).toBe(vs.length);
-    for (const s of [...TOUR, ...RELEASE_NOTES.flatMap((n) => n.highlights)]) {
+    for (const s of [...TOUR, INSTALL_STEP, ...RELEASE_NOTES.flatMap((n) => n.highlights)]) {
       expect(s.title.length).toBeLessThanOrEqual(40);
       expect(s.body.length).toBeLessThanOrEqual(140);
+    }
+  });
+});
+
+describe("install step (WCW-048)", () => {
+  const steps = [h("a"), h("b")];
+  const install = { ...h("install"), install: true };
+  it("ends the tour with the install card on phones", () => {
+    for (const platform of ["ios", "ios-inapp", "android"] as const) {
+      expect(withInstallStep(steps, install, { standalone: false, platform, canPrompt: false }).at(-1)).toBe(install);
+    }
+  });
+  it("leaves it out once installed", () => {
+    expect(withInstallStep(steps, install, { standalone: true, platform: "android", canPrompt: true })).toEqual(steps);
+  });
+  it("shows it on a computer only when the browser can install", () => {
+    expect(withInstallStep(steps, install, { standalone: false, platform: "desktop", canPrompt: false })).toEqual(steps);
+    expect(withInstallStep(steps, install, { standalone: false, platform: "desktop", canPrompt: true })).toHaveLength(3);
+  });
+  it("keeps the steps short", () => {
+    for (const how of Object.values(INSTALL_HOW)) {
+      expect(how.length).toBeGreaterThan(0);
+      expect(how.length).toBeLessThanOrEqual(3);
+      how.forEach((l) => expect(l.length).toBeLessThanOrEqual(80));
     }
   });
 });
