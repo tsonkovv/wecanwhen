@@ -16,6 +16,7 @@ import { fmtDateLong, greeting, todayISO } from "@/lib/dates";
 import { nextSharedTime } from "@/lib/plan";
 import { haptic, isOn, setPrefs, usePrefs } from "@/lib/prefs";
 import { useTodayPro } from "@/lib/todayPro";
+import { cloudEnabled } from "@/lib/cloud/client";
 import { useAppState, ME } from "@/lib/store";
 import { togetherLine } from "@/lib/togetherLine";
 import { dominantKind, effectiveLayout, visibleWidgets, type Widget } from "@/lib/todayLayout";
@@ -51,6 +52,8 @@ export default function TodayPage() {
     ...(!isOn(prefs, "polls") ? ["polls" as const] : []),
     ...(!isOn(prefs, "shopping") ? ["shopping" as const] : []),
     ...(!isOn(prefs, "expenses") ? ["balances" as const] : []),
+    // Photos are shared through an account; builds without one have nothing to show.
+    ...(!cloudEnabled ? ["photos" as const] : []),
   ];
   const shown = visibleWidgets(layout, unavailable);
   const ctx: WidgetCtx = { s, now, today, choresShown: shown.includes("chores") };
