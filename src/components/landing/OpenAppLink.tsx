@@ -7,13 +7,14 @@ import { useAppState } from "@/lib/store";
 /**
  * The landing's one primary action. New visitors: create a free account
  * (WCW-043; "Start planning" where accounts are off). Returning visitors:
- * open their planner. `short` is the top-bar size.
+ * open their planner. `short` is the top-bar size. Never shows personal
+ * data: the landing is a public page.
  */
 export function OpenAppLink({ className, fresh, short = false }: { className?: string; fresh?: string; short?: boolean }) {
   const s = useAppState();
   const returning = !!s?.profile.onboarded;
   const label = returning
-    ? short ? "Open app" : `Open your planner${s?.profile.name ? `, ${s.profile.name}` : ""}`
+    ? short ? "Open app" : "Open your planner"
     : fresh ?? (cloudEnabled ? (short ? "Sign up" : "Create your free account") : short ? "Open app" : "Start planning — it’s free");
   return (
     <Link href="/app" className={className}>
