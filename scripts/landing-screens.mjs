@@ -36,6 +36,7 @@ async function phone(colorScheme) {
 }
 
 async function save(p, name, suffix) {
+  await p.evaluate(() => window.scrollTo(0, 0));
   await p.waitForTimeout(600);
   const png = await p.screenshot();
   await sharp(png).webp({ quality: 78 }).toFile(`${OUT}/${name}${suffix}.webp`);
@@ -59,6 +60,24 @@ for (const [scheme, suffix] of [["light", ""], ["dark", "-dark"]]) {
   await p.goto(`${B}/app/find-time?space=${home}`, { waitUntil: "networkidle" });
   await p.getByRole("heading", { level: 1, name: "Find time" }).waitFor();
   await save(p, "find-time", suffix);
+
+  // Paint shifts (WCW-056): next month painted as a 2 early, 2 late, 2 night, 2 off rota.
+  await p.goto(`${B}/app/paint`, { waitUntil: "networkidle" });
+  await p.locator(".paint-grid").waitFor();
+  await p.getByRole("button", { name: "Next month" }).click();
+  const days = await p.locator(".paint-day").evaluateAll((els) => els.map((el) => el.dataset.day));
+  const rota = ["Early", "Early", "Late", "Late", "Night", "Night", "Off", "Off"];
+  let picked = "";
+  for (const n of new Set(rota)) if ((await p.getByRole("button", { name: new RegExp(`^${n}`) }).getAttribute("aria-pressed")) === "true") picked = n;
+  for (let i = 0; i < Math.min(days.length, 28); i++) {
+    // Tapping the button already picked opens its editor, so only switch when the shift changes.
+    if (picked !== rota[i % rota.length]) {
+      picked = rota[i % rota.length];
+      await p.getByRole("button", { name: new RegExp(`^${picked}`) }).click();
+    }
+    await p.locator(`.paint-day[data-day="${days[i]}"]`).click();
+  }
+  await save(p, "paint", suffix);
 
   for (const [id, tab, name] of [[crew, "polls", "poll"], [crew, "money", "split"], [home, "shopping", "home"], [home, "tasks", "chores"]]) {
     await p.goto(`${B}/app/space?id=${id}&tab=${tab}`, { waitUntil: "networkidle" });

@@ -16,7 +16,16 @@ import { ME, useAppState } from "@/lib/store";
 import { PLAN_LIMITS } from "@/lib/domain/entitlements";
 
 // Only what is built and enforced on the server is listed as included (WCW-010).
-const included = [`Up to ${PLAN_LIMITS.pro.membersPerSharedSpace} people in the space (Free: up to ${PLAN_LIMITS.free.membersPerSharedSpace})`, "Doesn’t count toward your 2 free shared spaces", "Everyone in the space benefits, not just you"];
+const included = [
+  `Up to ${PLAN_LIMITS.pro.membersPerSharedSpace} people in the space (Free: up to ${PLAN_LIMITS.free.membersPerSharedSpace})`,
+  "Doesn’t count toward your 2 free shared spaces",
+  "Day by day: the hour you’re all free, nights included",
+  "To-dos with a time, place, notes or just for you",
+  "A shared monthly budget that updates live",
+  "Arrange Today your way",
+  "More alerts: to-dos, free together, shopping, your own quiet hours",
+  "Everyone in the space benefits, not just you",
+];
 const planned = ["Advanced shift patterns and availability rules", "Meal plans and pantry", "Detailed budgets and exports"];
 
 /** After Stripe Checkout, re-read status every 5 s for up to a minute until the webhook has switched Pro on. */
