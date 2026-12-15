@@ -1,6 +1,7 @@
 import "@astryxdesign/core/reset.css";
 import "@astryxdesign/core/astryx.css";
 import "./shell.css";
+import "./moments.css";
 import type { Metadata } from "next";
 import { Nav } from "@/components/Nav";
 import { AppGate } from "@/components/app/AppGate";

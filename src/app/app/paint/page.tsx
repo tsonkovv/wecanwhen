@@ -31,6 +31,7 @@ import "@/components/today/today.css";
 import { addDays, atLocal, fmtDateLong, fmtTime, fmtTimeShort, parseISODate, todayISO } from "@/lib/dates";
 import { addMonths, repeatPattern, MAX_STAMP_NAME, MAX_STAMPS, monthGrid, overnight, paintDay, STAMP_HUES, stampOn, type Stamp, type StampHue, type Target } from "@/lib/paint";
 import { haptic, usePrefs, weekStartDay } from "@/lib/prefs";
+import { moment } from "@/lib/moments";
 import { deleteStamp, saveStamp, useStamps } from "@/lib/stamps";
 import { actions, getState, memberName, ME, uid, useAppState, type AvailabilityEntry, type State } from "@/lib/store";
 
@@ -140,7 +141,7 @@ function PaintInner({ spaceId, memberId }: { spaceId: string | null; memberId: s
     const added = actions.swapAvailability(removed.map((a) => a.id), add);
     if (removed.length || added.length) {
       setUndoStack((u) => [...u.slice(-29), { removed, added, days: 1 }]);
-      haptic("success");
+      moment("shift"); // a stamp presses down (WCW-100)
     }
     return added.length + removed.length;
   };

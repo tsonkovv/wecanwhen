@@ -28,6 +28,7 @@ import { quickIdeas, type Idea } from "@/lib/domain/quickIdeas";
 import { useBuySuggestions } from "@/lib/buys";
 import { repeatLabel, type RepeatUnit } from "@/lib/domain/repeat";
 import { haptic } from "@/lib/prefs";
+import { moment } from "@/lib/moments";
 import { actions, memberName, ME, spaceById, useAppState, type State } from "@/lib/store";
 
 export type QuickKind = "task" | "chore" | "shopping" | "plan";
@@ -74,7 +75,8 @@ function useCommit(kind: QuickKind) {
   const spaceId = defaultSpaceId(s);
   const space = spaceById(s, spaceId);
   const said = (message: string, undo: () => void) => {
-    haptic("success");
+    // Its own small moment, from the chip or field it came from (WCW-100).
+    moment(kind === "shopping" ? "shopping" : "task", document.activeElement);
     const dismiss = showToast({ body: message, endContent: <Button label="Undo" variant="ghost" size="md" onClick={() => { undo(); dismiss(); }} /> });
   };
   const commit = (text: string) => {
@@ -108,7 +110,7 @@ export function QuickIdeas({ kind, max }: { kind: QuickKind; max?: number }) {
     <ChipStrip>
       <HStack gap={2} role="group" aria-label={kind === "plan" ? "Ideas for a plan" : kind === "shopping" ? "Often bought" : "Ideas"} className="quick-ideas">
         {ideas.map((i) => (
-          <Button key={i.line} variant="ghost" label={i.label} onClick={() => { haptic("tap"); commit(i.line); }} />
+          <Button key={i.line} variant="ghost" label={i.label} onClick={() => { if (kind === "plan") haptic("tap"); commit(i.line); }} />
         ))}
       </HStack>
     </ChipStrip>

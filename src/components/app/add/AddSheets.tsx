@@ -15,7 +15,7 @@ import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
 import { useToast } from "@/components/ui/toast";
 import { glyph } from "@/components/ui/glyph";
-import { celebrate } from "@/lib/celebrate";
+import { moment } from "@/lib/moments";
 import { useAppState } from "@/lib/store";
 import { AddForm, type AddKind, type AddOptions, type Added } from "./AddForms";
 import { ADD_KINDS, visibleKinds } from "./kinds";
@@ -35,8 +35,11 @@ export default function AddSheets({ step, setStep, opts, nonce }: { step: "pick"
   if (!s) return null;
 
   const done = (a: Added) => {
+    // Each kind lands with its own small moment where the eye goes as the sheet leaves,
+    // just above the toast (WCW-100). A plan keeps the big burst; an edit stays quiet.
+    const kind = step !== "pick" ? step : null;
+    if (kind && editingKind(opts) !== kind) moment(kind);
     setStep(null);
-    if (a.celebrate) celebrate();
     const dismiss = showToast({
       body: a.message,
       uniqueID: "added",
