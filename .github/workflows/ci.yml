@@ -51,6 +51,8 @@ jobs:
         run: npm run build:release
         env:
           APP_VERSION: 0.0.0-ci.${{ github.run_number }}
+      - name: Public pages stay within their weight budget (WCW-098)
+        run: npm run check:weight
       - name: Typecheck (after build generates route types)
         run: npm run typecheck
       - name: Database migrations are append-only, RLS-enabled and founder-approved if destructive
