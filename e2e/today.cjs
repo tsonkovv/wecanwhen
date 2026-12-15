@@ -126,6 +126,7 @@ const rows = (p) => p.$$eval('ul[aria-label="On Today, in order"] > li[data-astr
     await q.getByRole('radio', { name: 'Friends' }).check({ force: true });
     await q.getByRole('button', { name: /^Create/ }).click();
     await q.waitForSelector('main .today-widget');
+    ok(await q.evaluate(() => window.scrollY) === 0, 'Today opens at the top after setup, not where the long setup step was scrolled');
     const card = q.locator('[data-testid="invite-first"]');
     ok(await card.getByText('Bring your people into Friends').isVisible(), 'a space with only you asks for its people first');
     ok(await q.locator('[data-testid="today-pro"]').count() === 0, 'no Pro ask for a space nobody else is in yet');

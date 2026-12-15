@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useState, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { getState, useAppState } from "@/lib/store";
 import { clearSetupPending, setupPending } from "./setupFlag";
@@ -34,6 +34,9 @@ function OnboardingGate({ setupOnly, onDone }: { setupOnly?: boolean; onDone?: (
     attempt();
     return () => { live = false; };
   }, [Comp]);
+  // Setup's long steps leave the page scrolled; whatever comes next (Today) starts at
+  // the top, before it paints, so its first card is the first thing seen.
+  useLayoutEffect(() => () => window.scrollTo(0, 0), []);
   return Comp ? <Comp setupOnly={setupOnly} onDone={onDone} /> : skeleton;
 }
 
