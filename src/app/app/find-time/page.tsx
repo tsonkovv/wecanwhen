@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { Badge } from "@astryxdesign/core/Badge";
 import { Banner } from "@astryxdesign/core/Banner";
 import { BottomSheet } from "@astryxdesign/core/BottomSheet";
+import { FormSheet } from "@/components/ui/FormSheet";
 import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
 import { CheckboxInput } from "@astryxdesign/core/CheckboxInput";
@@ -309,7 +310,7 @@ export default function FindTimePage() {
         )}
       </BottomSheet>
 
-      <BottomSheet isOpen={!!planning} onOpenChange={(o) => { if (!o) { setPlanning(null); setPlanTitle(""); } }} label="Plan it" purpose="form" height="hug" padding={4}>
+      <FormSheet isOpen={!!planning} onOpenChange={(o) => { if (!o) { setPlanning(null); setPlanTitle(""); } }} label="Plan it" height="hug" padding={4}>
         {planning && (
           <PlanForm
             key={`${planning.start}-${planTitle}`}
@@ -332,9 +333,9 @@ export default function FindTimePage() {
             }}
           />
         )}
-      </BottomSheet>
+      </FormSheet>
 
-      <BottomSheet isOpen={polling} onOpenChange={setPolling} label="New date poll" purpose="form" height="hug" padding={4}>
+      <FormSheet isOpen={polling} onOpenChange={setPolling} label="New date poll" height="hug" padding={4}>
         <form
           noValidate
           onSubmit={(e) => {
@@ -364,7 +365,7 @@ export default function FindTimePage() {
             <Button type="submit" variant="primary" size="lg" width="100%" label="Create poll" />
           </VStack>
         </form>
-      </BottomSheet>
+      </FormSheet>
     </VStack>
   );
 }
