@@ -95,7 +95,13 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run lint
+      # Unit tests run exactly as in CI: without the build-time project settings,
+      # which only the shipped build below needs (a test must not see the live project).
       - run: npm test
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ""
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ""
+          NEXT_PUBLIC_BILLING_ENABLED: ""
       - name: Database migrations are safe relative to the last release
         env:
           PREVIOUS: ${{ needs.prepare.outputs.previous }}

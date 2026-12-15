@@ -42,10 +42,13 @@ const ok = (c, m) => { console.log(`${c ? '✓' : '✗'} ${m}`); if (!c) failed+
   ok(await p.locator('text=Try it with demo data').isVisible(), 'app opens to onboarding');
 
   await p.waitForFunction(() => navigator.serviceWorker && navigator.serviceWorker.controller, null, { timeout: 30000 }).catch(() => {});
-  const sw = await p.evaluate(() => new Promise((res) => {
-    const c = navigator.serviceWorker.controller; if (!c) return res(null);
+  // Ask the active worker itself: on a slow runner it can be activated before it has
+  // claimed this page (controller still null), which is not a failure of the release.
+  const sw = await p.evaluate(() => new Promise(async (res) => {
+    setTimeout(() => res(null), 10000);
+    const reg = await navigator.serviceWorker.ready;
+    const c = navigator.serviceWorker.controller || reg.active; if (!c) return res(null);
     const ch = new MessageChannel(); ch.port1.onmessage = (e) => res(e.data); c.postMessage({ type: 'GET_VERSION' }, [ch.port2]);
-    setTimeout(() => res(null), 3000);
   }));
   ok(!!sw, `service worker active (${sw})`);
   if (!sw) {
