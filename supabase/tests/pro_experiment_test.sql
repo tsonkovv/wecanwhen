@@ -42,9 +42,11 @@ select pg_temp.act_as('00000000-0000-0000-0000-0000000000b6');
 select public.claim_invitation((select tok from ids));
 reset role;
 
--- ---------------------------------------------------------------- off by default
-select pg_temp.check('experiment is off by default with a 7-day trial',
-  (select not enabled and trial_days = 7 and trial_share_pct = 50 from private.pro_experiment));
+-- ---------------------------------------------------------------- launch default, then off
+-- WCW-D73: at launch every shared space gets the trial arm (was off, 50/50).
+select pg_temp.check('launch default: on, 100 % trial, 7-day trial',
+  (select enabled and trial_days = 7 and trial_share_pct = 100 from private.pro_experiment));
+update private.pro_experiment set enabled = false, trial_share_pct = 50;
 select pg_temp.act_as('00000000-0000-0000-0000-0000000000a6');
 select pg_temp.check('while off, state says disabled and assigns nothing',
   (select (s->>'enabled')::boolean = false and s->>'variant' is null and (s->>'can_start_trial')::boolean = false
@@ -99,6 +101,11 @@ select pg_temp.check('trial is active on the server and counted once',
   and (select n from public.pro_counts where variant = 'trial' and step = 'trial_started') = 1
   and (select n from public.pro_counts where variant = 'trial' and step = 'trial_offer_shown') = 2);
 select pg_temp.check('paid Pro check is untouched by the trial', not private.space_is_pro((select home from ids)));
+select pg_temp.check('a running trial counts as Pro: entitled, room for 8, Pro notifications (WCW-065)',
+  private.space_entitled((select home from ids)) and private.member_cap((select home from ids)) = 8
+  and private.user_has_pro('00000000-0000-0000-0000-0000000000b6'));
+select pg_temp.check('a trial does not stop the space counting toward the 2 Free spaces',
+  private.active_owned_count('00000000-0000-0000-0000-0000000000a6') = 1);
 
 -- ---------------------------------------------------------------- sticky + paywall
 update private.pro_experiment set trial_share_pct = 0;
@@ -117,6 +124,8 @@ update private.pro_experiment set enabled = false;
 select pg_temp.check('switching off does not cut a running trial', private.space_trial_active((select home from ids)));
 update private.space_trials set started_at = now() - interval '8 days', ends_at = now() - interval '1 day';
 select pg_temp.check('ended trial is no longer active', not private.space_trial_active((select home from ids)));
+select pg_temp.check('after the trial the Free size is back (people already in stay)',
+  not private.space_entitled((select home from ids)) and private.member_cap((select home from ids)) = 4);
 select pg_temp.act_as('00000000-0000-0000-0000-0000000000a6');
 select pg_temp.check('ended trial: state shows it ended, data made during it stays',
   (select not (s->'trial'->>'active')::boolean from (select public.pro_experiment_state(home) s from ids) x)
