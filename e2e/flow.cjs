@@ -85,6 +85,16 @@ const tick = async (loc) => { await loc.evaluate((e) => e.scrollIntoView({ block
   const ics = require('fs').readFileSync(await icsDl.path(), 'utf8');
   ok(/\.ics$/.test(icsDl.suggestedFilename()) && ics.startsWith('BEGIN:VCALENDAR\r\n') && /\r\nBEGIN:VEVENT\r\n/.test(ics) && /\r\nDTSTART:\d{8}T\d{6}Z\r\n/.test(ics) && /\r\nTRIGGER:-PT1H\r\n/.test(ics), `confirmed plan downloads as ${icsDl.suggestedFilename()}`);
   ok(icsReqs.length === 0, 'calendar file is made on the device (no network request)');
+  // One tap shares the plan as a picture (WCW-055); without a share sheet it downloads, made on the device.
+  const cardReqs = [];
+  const onCardReq = (r) => { if (!r.url().startsWith('blob:') && !r.url().startsWith('data:') && !r.url().includes('/_next/')) cardReqs.push(r.url()); };
+  p.on('request', onCardReq);
+  const [cardDl] = await Promise.all([p.waitForEvent('download'), p.getByRole('button', { name: 'Share the plan' }).first().click()]);
+  p.off('request', onCardReq);
+  const png = require('fs').readFileSync(await cardDl.path());
+  ok(cardDl.suggestedFilename() === 'wecanwhen-plan.png' && png.slice(1, 4).toString() === 'PNG' && png.readUInt32BE(16) === 1080 && png.readUInt32BE(20) === 1350, 'confirmed plan shares as a 1080x1350 picture');
+  ok(cardReqs.length === 0, 'plan picture is made on the device (no network request) ' + JSON.stringify(cardReqs));
+  if (process.env.WCW_CARD_OUT) require('fs').writeFileSync(process.env.WCW_CARD_OUT, png);
   await p.screenshot({ path: `${out}/app-poll.png`, fullPage: true });
 
   // Plan directly from find time

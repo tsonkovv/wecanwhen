@@ -28,6 +28,7 @@ import { SpaceBadge } from "@/components/app/SpaceBadge";
 import { glyph } from "@/components/ui/glyph";
 import { SectionHeader, Tile, useShopRows, useTaskRows, useUndoToast } from "@/components/ui/kit";
 import { celebrate } from "@/lib/celebrate";
+import { SharePlanButton } from "@/components/app/SharePlanButton";
 import { downloadPlanIcs } from "@/lib/calendarFile";
 import { atLocal, fmtDayShort, fmtTime, todayISO } from "@/lib/dates";
 import { balances, formatMoney, suggestSettlements, type Currency } from "@/lib/domain/money";
@@ -35,7 +36,8 @@ import { memberCap } from "@/lib/domain/entitlements";
 import { nudgeText, pollState } from "@/lib/domain/pollLoop";
 import { billingEnv } from "@/lib/billing";
 import { useProSpaces } from "@/lib/proSpaces";
-import { ActionError, actions, memberName, memberRemovalBlock, spaceById, useAppState, ME, type Space, type State } from "@/lib/store";
+import { TrialLine } from "@/components/app/ProExperiment";
+import { ActionError, actions, memberName, memberRemovalBlock, spaceById, spaceMemberCap, useAppState, ME, type Space, type State } from "@/lib/store";
 import { createInviteLink, InviteError } from "@/lib/cloud/sync";
 import { cloudEnabled } from "@/lib/cloud/client";
 import { haptic, isOn, usePrefs, type Feature } from "@/lib/prefs";
@@ -99,6 +101,7 @@ function SpaceInner({ id, requested }: { id: string | null; requested: TabKey | 
           </VStack>
           <SpaceBadge space={sp} large />
         </HStack>
+        {isShared && <TrialLine spaceId={sp.id} />}
         {isShared && (
           <AvatarGroup size="sm">
             {sp.members.map((m) => <Avatar key={m.id} name={m.id === ME ? s.profile.name : m.name} />)}
@@ -290,8 +293,9 @@ function Polls({ s, sp }: { s: State; sp: Space }) {
                 const ev = s.events.find((x) => x.id === p.eventId);
                 return (
                   <HStack gap={2} wrap="wrap">
-                    <Button variant="ghost" label="See it in the calendar" href="/app/calendar" />
+                    {ev && <SharePlanButton s={s} event={ev} variant="primary" />}
                     {ev && <Button variant="secondary" label="Save to your calendar app" icon={<Icon icon={glyph("download")} />} onClick={() => downloadPlanIcs(ev)} />}
+                    <Button variant="ghost" label="See it in the calendar" href="/app/calendar" />
                   </HStack>
                 );
               })()}
@@ -446,9 +450,13 @@ function People({ sp }: { sp: Space }) {
   const [removing, setRemoving] = useState<{ id: string; name: string } | null>(null);
   const leaving = linked && sp.owner !== ME;
   const pro = useProSpaces().has(sp.id);
-  const cap = memberCap(pro);
+  const cap = spaceMemberCap(s, sp.id);
   // Offer Pro to the owner once the Free limit is reached (only when Pro is on sale).
-  const showUpgrade = billingEnv().enabled && !pro && sp.kind !== "personal" && sp.owner === ME && sp.members.length >= memberCap(false);
+  const showUpgrade = billingEnv().enabled && !pro && sp.kind !== "personal" && sp.owner === ME && sp.members.length >= cap;
+  // Spaces made before the smaller limits (WCW-D71) keep everyone; nobody new can be added.
+  const peopleLine = sp.members.length > cap
+    ? `${sp.members.length} people. On ${pro ? "Pro" : "Free"} this space holds up to ${cap}, so nobody new can be added.`
+    : `${sp.members.length} of ${cap} people on ${pro ? "Pro" : "Free"}`;
   const invite = async (memberId?: string, who?: string) => {
     setErr("");
     setLink("");
@@ -483,7 +491,7 @@ function People({ sp }: { sp: Space }) {
       <QuickAdd
         label="Add a person"
         placeholder="Add a person by name"
-        description={`${sp.members.length} of ${cap} people on ${pro ? "Pro" : "Free"}`}
+        description={peopleLine}
         onAdd={(v) => { try { actions.addMember(sp.id, v); setErr(""); } catch (x) { setErr(x instanceof ActionError ? x.message : "Couldn’t add."); } }}
       />
       {err && <Banner status="error" title={err} />}
@@ -491,7 +499,7 @@ function People({ sp }: { sp: Space }) {
         <Card padding={4}>
           <VStack gap={2}>
             <Text weight="semibold">This space is full on Free</Text>
-            <Text type="supporting" color="secondary" textWrap="pretty">Pro makes room for up to {memberCap(true)} people, for everyone in {sp.name}. Cancel any time.</Text>
+            <Text type="supporting" color="secondary" textWrap="pretty">Pro makes room for up to {memberCap(true)} people, for everyone in {sp.name}, and it no longer counts toward your 2 free spaces. Cancel any time.</Text>
             <HStack><Button variant="primary" size="md" label="See Pro" href={`/app/pro?space=${encodeURIComponent(sp.id)}`} /></HStack>
           </VStack>
         </Card>

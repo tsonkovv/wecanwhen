@@ -3,6 +3,7 @@
  * Who's in (WCW-052): everyone in the space answers a plan with going, maybe or can't,
  * and a cost from the plan is split between the people going, without typing the list again.
  */
+import { notifyMoment } from "@/lib/push";
 import { Button } from "@astryxdesign/core/Button";
 import { Heading } from "@astryxdesign/core/Heading";
 import { Icon } from "@astryxdesign/core/Icon";
@@ -12,6 +13,7 @@ import { ToggleButton } from "@astryxdesign/core/ToggleButton";
 import { VStack } from "@astryxdesign/core/VStack";
 import { glyph } from "@/components/ui/glyph";
 import { celebrate } from "@/lib/celebrate";
+import { SharePlanButton } from "./SharePlanButton";
 import { haptic } from "@/lib/prefs";
 import { fmtDateLong, fmtTime, isoFromMs } from "@/lib/dates";
 import { ANSWER_LABEL, ANSWERS, goingIds, tally } from "@/lib/domain/whosIn";
@@ -50,6 +52,7 @@ export function WhosIn({ s, event, canSplit, onSplit }: { s: State; event: CalEv
                       // The moment everyone says yes is the peak: a small burst from the button just tapped.
                       const allIn = on && a === "going" && ids.length > 1 && ids.every((m) => m === id || event.rsvp?.[m] === "going");
                       actions.answerEvent(event.id, id, on ? a : null);
+                      if (on) notifyMoment("answer");
                       if (allIn) celebrate(document.activeElement);
                       else if (on) haptic(a === "going" ? "success" : "tap");
                     }}
@@ -62,6 +65,7 @@ export function WhosIn({ s, event, canSplit, onSplit }: { s: State; event: CalEv
           );
         })}
       </VStack>
+      <SharePlanButton s={s} event={event} width="100%" />
       {canSplit && (
         <Button
           variant={going.length ? "primary" : "secondary"}

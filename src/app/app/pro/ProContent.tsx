@@ -9,11 +9,13 @@ import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
 import { useEffect, useState } from "react";
 import { ProOffer } from "@/components/app/ProOffer";
+import { ProTrialCard } from "@/components/app/ProExperiment";
 import { useBillingSession } from "@/lib/cloud/billingSession";
 import { glyph } from "@/components/ui/glyph";
+import { PLAN_LIMITS } from "@/lib/domain/entitlements";
 
 // Only what is built and enforced on the server is listed as included (WCW-010).
-const included = ["Up to 25 people in the space (Free: 8)", "Everyone in the space benefits, not just you"];
+const included = [`Up to ${PLAN_LIMITS.pro.membersPerSharedSpace} people in the space (Free: up to ${PLAN_LIMITS.free.membersPerSharedSpace})`, "Doesn’t count toward your 2 free shared spaces", "Everyone in the space benefits, not just you"];
 const planned = ["Advanced shift patterns and availability rules", "Meal plans and pantry", "Detailed budgets and exports"];
 
 /** After Stripe Checkout, re-read status every 5 s for up to a minute until the webhook has switched Pro on. */
@@ -36,9 +38,20 @@ function useConfirmPoll(): { key: number; waitingFor: string | null } {
   return { key, waitingFor };
 }
 
+/** The space the trial card offers: the one "See Pro" came from, else the first the person can upgrade. */
+function useTrialCandidate(spaces: { id: string; name: string }[] | undefined) {
+  const [wanted, setWanted] = useState<string | null>(null);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- read once after hydration (static export has no request)
+    setWanted(new URLSearchParams(window.location.search).get("space"));
+  }, []);
+  return spaces?.find((s) => s.id === wanted) ?? spaces?.[0] ?? null;
+}
+
 export function ProContent() {
   const poll = useConfirmPoll();
   const billing = useBillingSession(poll.key);
+  const trialSpace = useTrialCandidate(billing.session?.upgradableSpaces);
   const confirmed = poll.waitingFor !== null && billing.proSpaces.some((s) => !poll.waitingFor || s.id === poll.waitingFor);
   return (
     <VStack gap={5}>
@@ -59,10 +72,11 @@ export function ProContent() {
         <Banner
           status="success"
           title={confirmed ? "Pro is on" : "You have Pro"}
-          description={`Pro is on in ${billing.proSpaces.map((s) => s.name).join(", ")}. Everyone in ${billing.proSpaces.length > 1 ? "these spaces" : "it"} can now add up to 25 people.`}
+          description={`Pro is on in ${billing.proSpaces.map((s) => s.name).join(", ")}. Everyone in ${billing.proSpaces.length > 1 ? "these spaces" : "it"} can now add up to ${PLAN_LIMITS.pro.membersPerSharedSpace} people.`}
         />
       )}
       {billing.error && <Banner status="error" title={billing.error} />}
+      {trialSpace && <ProTrialCard spaceId={trialSpace.id} spaceName={trialSpace.name} />}
       <ProOffer session={billing.session} signedIn={billing.signedIn} />
       <Button variant="secondary" width="100%" label="Back to Today" href="/app" />
     </VStack>

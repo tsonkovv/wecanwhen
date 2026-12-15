@@ -41,7 +41,7 @@ const json = (route, body, status = 200) => route.fulfill({ status, contentType:
     if (u.pathname.endsWith('/rpc/space_billing_status')) {
       const id = JSON.parse(route.request().postData()).p_space;
       const pro = id === HOME && homePro;
-      return json(route, { space_id: id, pro, member_cap: pro ? 25 : 8, seats_used: 2, is_sponsor: pro, subscription: null });
+      return json(route, { space_id: id, pro, member_cap: pro ? 8 : 4, seats_used: 2, is_sponsor: pro, subscription: null });
     }
     return json(route, route.request().method() === 'GET' ? [] : null);
   });
@@ -66,7 +66,7 @@ const json = (route, body, status = 200) => route.fulfill({ status, contentType:
   const FULL = '10000000-0000-4000-8000-0000000000f1';
   await p.evaluate((id) => {
     const d = JSON.parse(localStorage.getItem('wcw-data-v1'));
-    const members = [{ id: 'me', name: 'Pat' }, ...['A', 'B', 'C', 'D', 'E', 'F', 'G'].map((n, i) => ({ id: `20000000-0000-4000-8000-00000000000${i}`, name: n }))];
+    const members = [{ id: 'me', name: 'Pat' }, ...['A', 'B', 'C'].map((n, i) => ({ id: `20000000-0000-4000-8000-00000000000${i}`, name: n }))];
     d.spaces.push({ id, name: 'Big family', kind: 'family', owner: 'me', createdAt: Date.now(), members });
     localStorage.setItem('wcw-data-v1', JSON.stringify(d));
   }, FULL);
@@ -74,7 +74,7 @@ const json = (route, body, status = 200) => route.fulfill({ status, contentType:
   const seePro = p.getByRole('link', { name: 'See Pro' });
   await seePro.waitFor({ timeout: 10000 });
   ok((await seePro.getAttribute('href')) === `/app/pro?space=${FULL}`, 'full Free space shows "See Pro" for that space');
-  ok(await p.getByText('8 of 8 people on Free').count() === 1, 'people count says 8 of 8 on Free');
+  ok(await p.getByText('4 of 4 people on Free').count() === 1, 'people count says 4 of 4 on Free');
 
   // Sign in with the email code.
   await p.goto(B + '/app/you', { waitUntil: 'networkidle' });

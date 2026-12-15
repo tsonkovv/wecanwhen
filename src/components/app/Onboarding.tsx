@@ -25,7 +25,7 @@ import { CodeInput } from "@/components/ui/CodeInput";
 import "@/components/ui/refine.css";
 import { friendLinkTarget } from "@/lib/friendLink";
 import { markSetupPending } from "./setupFlag";
-import type { SpaceKind } from "@/lib/domain/entitlements";
+import { PLAN_LIMITS, type SpaceKind } from "@/lib/domain/entitlements";
 
 const kinds: { kind: SpaceKind; label: string; hint: string; icon: IconName; hue: "orange" | "green" | "purple" | "blue" }[] = [
   { kind: "couple", label: "Couple", hint: "Two schedules, one life", icon: "heart", hue: "orange" },
@@ -326,7 +326,7 @@ function SpaceStep({ name, onCreate, onSkip }: { name: string; onCreate: (label:
             enterKeyHint="go"
           />
         ))}
-        {kind !== "couple" && people.length < 7 && <Button variant="ghost" label="Add another person" icon={<Icon icon={glyph("plus")} />} onClick={() => setPeople((p) => [...p, ""])} />}
+        {kind !== "couple" && people.length < PLAN_LIMITS.free.membersPerSharedSpace - 1 && <Button variant="ghost" label="Add another person" icon={<Icon icon={glyph("plus")} />} onClick={() => setPeople((p) => [...p, ""])} />}
         {err && <Text role="alert" color="secondary">{err}</Text>}
         <Button type="submit" variant="primary" size="lg" width="100%" label={`Create ${spaceLabel}`} />
         <Text type="supporting" color="secondary" textWrap="pretty">They can join from their own phones later. You can rename the space any time.</Text>

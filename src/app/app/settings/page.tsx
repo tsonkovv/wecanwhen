@@ -2,6 +2,7 @@
 import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
 import { HStack } from "@astryxdesign/core/HStack";
+import { List, ListItem } from "@astryxdesign/core/List";
 import { Icon } from "@astryxdesign/core/Icon";
 import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
 import { Selector } from "@astryxdesign/core/Selector";
@@ -61,6 +62,19 @@ export default function SettingsPage() {
       <PageHeader eyebrow="You" title="Settings" />
       <Text color="secondary" textWrap="pretty">Make WeCanWhen work the way you do. Changes apply straight away and stay on this phone.</Text>
 
+      {/* ---------- Notifications (WCW-059): account-wide, so they have their own page ---------- */}
+      <Card padding={0}>
+        <List aria-label="Notifications">
+        <ListItem
+          href="/app/notifications"
+          startContent={<Tile hue="purple"><Icon icon={glyph("bell")} /></Tile>}
+          label={<Text weight="semibold">Notifications</Text>}
+          description="Plans, polls, Who’s in and quiet hours"
+          endContent={<Icon icon="chevronRight" color="secondary" />}
+        />
+        </List>
+      </Card>
+
       {/* ---------- Appearance ---------- */}
       <VStack gap={3} as="section" aria-labelledby="look-h">
         <SectionHeader id="look-h" title="Appearance" />
@@ -114,7 +128,7 @@ export default function SettingsPage() {
         />
         <Switch
           label="Vibration"
-          description="A small tick when a plan is made. Android phones only."
+          description="A small tick when you tick something off, vote or make a plan. On iPhone it needs iOS 18 or later."
           value={p.haptics}
           onChange={(on) => change({ haptics: on })}
           labelPosition="start" labelSpacing="spread"

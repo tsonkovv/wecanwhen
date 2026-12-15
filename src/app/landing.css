@@ -42,7 +42,10 @@
 }
 .lp-dot { width: 8px; height: 8px; border-radius: 50%; background: #9CC23A; box-shadow: 0 0 0 4px color-mix(in srgb, var(--shared) 70%, transparent); }
 .lp-hero h1 { position: relative; z-index: 0; font-size: clamp(42px, 7.4vw, 76px); line-height: 1.02; font-weight: 800; margin: 16px 0 16px; }
-.lp-hl { background: var(--brand-gradient); -webkit-background-clip: text; background-clip: text; color: transparent; }
+/* "Do life together.": solid ink with a pen-drawn underline, not gradient text */
+.lp-hl { color: #6D45C4; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 14' preserveAspectRatio='none'%3E%3Cpath d='M3 9.5c38-4.6 84-6.4 131-5.2 47 1.1 93 3.4 125 2.4 14-.5 25-1.6 38-3.3' fill='none' stroke='%23C9A7F2' stroke-width='5' stroke-linecap='round'/%3E%3C/svg%3E") left 100% / 100% .3em no-repeat; padding-bottom: .22em; }
+:root[data-theme="dark"] .lp-hl { color: var(--periwinkle); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .lp-hl { color: var(--periwinkle); } }
 .lp-lead { font-size: clamp(17px, 2vw, 20px); line-height: 1.55; color: var(--muted); max-width: 40ch; }
 .lp-lead em { color: var(--ink); font-style: normal; font-weight: 700; }
 .lp-cta-row { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 24px; }
@@ -69,8 +72,8 @@
 .lp-strip { background: var(--primary); color: var(--on-primary); padding: 16px 0; overflow: hidden; transform: rotate(-1.2deg); margin: 0 -8px; }
 .lp-strip-track { display: flex; width: max-content; animation: lp-marquee 38s linear infinite; }
 .lp-strip-set { display: flex; align-items: center; gap: 28px; padding-right: 28px; font-family: var(--font-display); font-weight: 800; font-size: clamp(18px, 2.4vw, 24px); white-space: nowrap; }
-.lp-strip-set i { color: var(--shared); font-style: normal; }
-:root[data-theme="dark"] .lp-strip-set i { color: #7C5CEB; }
+.lp-strip-set i { color: var(--muted); font-style: normal; font-weight: 400; }
+
 
 /* sections */
 .lp-section { max-width: var(--lp-max); margin: 0 auto; padding: 64px 20px; }
@@ -113,9 +116,11 @@
 .lp-privacy h2 { color: #fff; }
 .lp-privacy p { color: #D7CDE6; font-size: 18px; }
 .lp-kicker-light, :root[data-theme="dark"] .lp-kicker-light { color: var(--periwinkle); }
-.lp-checks { list-style: none; padding: 0; margin: 0; display: grid; gap: 12px; }
-.lp-checks li { background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.12); border-radius: 16px; padding: 16px 16px 16px 48px; position: relative; font-weight: 600; }
-.lp-checks li::before { content: "✓"; position: absolute; left: 14px; top: 12px; width: 24px; height: 24px; border-radius: 8px; background: var(--shared); color: #2E1649; display: grid; place-items: center; font-weight: 800; font-size: 13px; }
+/* privacy promises: a short written list, counted, no check badges */
+.lp-checks { list-style: none; padding: 0; margin: 0; counter-reset: promise; }
+.lp-checks li { counter-increment: promise; position: relative; padding: 14px 0 14px 40px; border-top: 1px solid rgba(255,255,255,.14); font-weight: 500; font-size: 17px; color: #fff; }
+.lp-checks li:last-child { border-bottom: 1px solid rgba(255,255,255,.14); }
+.lp-checks li::before { content: counter(promise); position: absolute; left: 4px; top: 14px; font-family: var(--font-display); font-weight: 800; color: var(--periwinkle); }
 
 /* pricing */
 .lp-toggle { display: inline-flex; align-items: center; gap: 4px; padding: 4px; border-radius: 999px; background: var(--surface); border: 1px solid var(--border); margin-bottom: 24px; }
@@ -132,18 +137,10 @@
 .lp-price small { font-size: 15px; font-weight: 600; color: var(--muted); letter-spacing: 0; margin-left: 8px; }
 .lp-price-note { margin-top: -8px; font-size: 14px; }
 .lp-plan ul { list-style: none; padding: 0; margin: 0 0 8px; display: grid; gap: 8px; }
-.lp-plan li::before { content: "✓  "; font-weight: 800; color: #8A62D6; }
+.lp-plan li::before { content: "–  "; font-weight: 700; color: var(--muted); }
 .lp-plan .lp-btn { margin-top: auto; }
 
 /* roadmap */
-.lp-roadmap { list-style: none; padding: 0; margin: 0; display: grid; gap: 0; max-width: 760px; }
-.lp-roadmap li { display: grid; grid-template-columns: 36px 1fr; gap: 16px; position: relative; padding-bottom: 24px; }
-.lp-roadmap li::before { content: ""; position: absolute; left: 13px; top: 30px; bottom: 0; width: 2px; background: var(--border); }
-.lp-roadmap li:last-child::before { display: none; }
-.lp-road-dot { width: 28px; height: 28px; border-radius: 50%; border: 3px solid var(--violet); background: var(--surface); display: grid; place-items: center; font-size: 13px; font-weight: 800; color: #fff; }
-.lp-roadmap li.is-done .lp-road-dot { background: var(--violet); }
-.lp-roadmap h3 { font-size: 20px; }
-.lp-roadmap p { color: var(--muted); }
 
 /* install */
 .lp-install { display: grid; gap: 28px; align-items: center; }
@@ -204,7 +201,7 @@
 .lp-float-icon { width: 28px; height: 28px; border-radius: 9px; display: grid; place-items: center; color: #2E1649; flex: none; }
 .lp-float-icon.soft-lime { background: #E6F29A; } .lp-float-icon.soft-lilac { background: #C9A7F2; }
 .lp-feat-icon { color: var(--ink); }
-.lp-hl { display: block; }
+.lp-hl { display: block; width: fit-content; }
 @media (max-width: 699px) {
   .lp-feat-list { display: none; }
   .lp-cta-row { flex-direction: column; align-items: stretch; }
@@ -216,8 +213,8 @@
 .lp-trust { margin-top: 4px; }
 
 /* marquee icon */
-.lp-strip-set i { display: inline-flex; color: var(--shared); }
-:root[data-theme="dark"] .lp-strip-set i { color: #7C5CEB; }
+.lp-strip-set i { display: inline-flex; color: var(--muted); }
+
 
 
 /* steps: compact, horizontal on phones */
@@ -247,6 +244,7 @@
 .lp-plan-mark { width: 28px; height: 28px; border-radius: 9px; display: inline-grid; place-items: center; background: var(--cream); color: #5A4100; }
 .lp-install-card h3 { display: flex; align-items: center; gap: 8px; }
 .lp-road-dot { color: #fff; }
+.lp-demo-msg { line-height: 1.5; }
 
 /* =====================================================================
    WCW-027: UX laws pass (menu, sticky CTA, demo targets, FAQ, numbers)
@@ -313,7 +311,6 @@
 .lp-hook h2 { color: #fff; margin-top: 8px; }
 .lp-hook-copy > p { color: #D7CDE6; font-size: 18px; }
 .lp-hook-answer { display: flex; gap: 12px; align-items: flex-start; margin-top: 20px; padding: 16px; border-radius: 16px; background: rgba(230, 242, 154, .12); border: 1px solid rgba(230, 242, 154, .3); color: #fff !important; font-weight: 600; }
-.lp-hook-answer svg { flex: none; color: var(--shared); margin-top: 2px; }
 .lp-hook-chat { background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.12); border-radius: 24px; padding: 16px; display: flex; flex-direction: column; gap: 8px; }
 .lp-hook-top { display: flex; align-items: center; gap: 8px; font-weight: 800; color: #fff; margin: 0 0 8px; padding-bottom: 12px; border-bottom: 1px solid rgba(255,255,255,.1); }
 .lp-hook-top small { margin-left: auto; white-space: nowrap; font-weight: 600; color: #B9AACE; font-size: 12px; }
@@ -333,13 +330,15 @@
   .lp-show-row { grid-template-columns: 1fr 1.05fr; gap: 48px; }
   .lp-show-row.is-flip .lp-show-copy { order: 2; }
 }
-.lp-show-kicker { display: flex; align-items: center; gap: 8px; margin: 0; font-weight: 800; font-size: 14px; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+.lp-show-kicker { margin: 0; font-weight: 700; font-size: 16px; color: #6D45C4; }
+:root[data-theme="dark"] .lp-show-kicker { color: var(--periwinkle); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .lp-show-kicker { color: var(--periwinkle); } }
 .lp-show-icon { width: 34px; height: 34px; border-radius: 11px; display: grid; place-items: center; color: var(--ink); flex: none; }
 .lp-show-row h3 { font-size: clamp(24px, 3.2vw, 34px); line-height: 1.1; font-weight: 800; margin: 12px 0; text-wrap: balance; }
 .lp-show-body { color: var(--muted); font-size: 17px; margin: 0 0 16px; text-wrap: pretty; }
 .lp-show-points { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
-.lp-show-points li { display: flex; gap: 8px; align-items: flex-start; font-weight: 600; color: var(--ink); font-size: 15px; }
-.lp-show-points svg { flex: none; width: 20px; height: 20px; padding: 3px; border-radius: 7px; background: var(--shared); color: #2E1649; margin-top: 1px; }
+.lp-show-points li { position: relative; padding-left: 20px; font-weight: 500; color: var(--ink); font-size: 15px; line-height: 1.45; }
+.lp-show-points li::before { content: "–"; position: absolute; left: 2px; color: var(--muted); }
 
 /* compact extras + mid-page call to action */
 .lp-extras { display: grid; gap: 16px; margin-top: 24px; }
@@ -438,7 +437,7 @@
 .lp-facts { list-style: none; max-width: var(--lp-max); margin: 0 auto; padding: 8px 20px 40px; display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
 @media (min-width: 860px) { .lp-facts { grid-template-columns: repeat(4, 1fr); gap: 16px; } }
 .lp-facts li { display: grid; gap: 4px; align-content: start; padding: 20px; border-radius: 22px; background: var(--surface); border: 1px solid var(--border); }
-.lp-facts b { font-family: var(--font-display); font-weight: 800; font-size: clamp(30px, 4vw, 42px); line-height: 1; letter-spacing: -0.03em; background: var(--brand-gradient); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.lp-facts b { font-family: var(--font-display); font-weight: 800; font-size: clamp(30px, 4vw, 42px); line-height: 1; letter-spacing: -0.03em; color: var(--ink); }
 .lp-facts span { color: var(--muted); font-size: 15px; line-height: 1.4; text-wrap: pretty; }
 
 /* Free Together walkthrough: four real steps in a row (swipe on phones) */
@@ -453,6 +452,7 @@
   .lp-walk li { scroll-snap-align: start; }
   .lp-walk .lp-screen, .lp-walk-card { --w: 210px; width: 210px; }
 }
+
 /* WCW-050: /shifts rota overlap example */
 .lp-rota { margin: 24px 0; padding: 16px; border-radius: 24px; background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow); overflow-x: auto; }
 .lp-rota-grid { display: grid; gap: 6px; min-width: 640px; }
