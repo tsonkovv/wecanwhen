@@ -22,6 +22,18 @@ const rows = (over: Partial<CloudRows> = {}): CloudRows => ({
 const withData = (patch: Partial<State>): State => ({ ...emptyState(), profile: { name: "Alex", onboarded: true, currency: "EUR" }, ...patch });
 
 describe("rows -> local", () => {
+  it("attaches who's in answers to plans, with my row as 'me' (WCW-052)", () => {
+    const E = "00000000-0000-0000-0000-0000000000e9";
+    const ev = { id: E, space_id: S, title: "Dinner", starts_at: "2026-12-19T18:00:00Z", ends_at: "2026-12-19T20:00:00Z", all_day: false, note: null, from_poll_id: null };
+    const { data } = rowsToLocal(rows({ events: [ev], responses: [
+      { space_id: S, event_id: E, member_id: MY, answer: "going" },
+      { space_id: S, event_id: E, member_id: JAMIE, answer: "maybe" },
+      { space_id: S, event_id: E, member_id: JAMIE, answer: "nonsense" as never },
+    ] }), U);
+    expect(data.events[0].rsvp).toEqual({ me: "going", [JAMIE]: "maybe" });
+    expect(rowsToLocal(rows({ events: [ev] }), U).data.events[0].rsvp).toBeUndefined();
+  });
+
   it("translates my member row to 'me' and keeps me first", () => {
     const { data, me, profile } = rowsToLocal(rows(), U);
     expect(me).toEqual({ [S]: MY });
@@ -193,7 +205,7 @@ class FakeDb {
     const over = this.hook?.(call);
     if (over) return { data: null, error: null, status: 200, ...over };
     const match = (r: Row) => q.filters.every(([op, col, v]) => (op === "eq" ? r[col] === v : op === "is" ? (r[col] ?? null) === v : op === "in" ? (v as unknown[]).includes(r[col]) : true));
-    const key = (r: Row) => (r.id as string) ?? `${r.option_id}|${r.member_id}`;
+    const key = (r: Row) => (r.id as string) ?? `${r.option_id ?? r.event_id}|${r.member_id}`;
     const t = this.rows(q.table);
     switch (q.action) {
       case "rpc": return { data: null, error: null, status: 200 };
@@ -403,6 +415,36 @@ describe("sync engine (WCW-036)", () => {
     expect(db.rows("events")).toMatchObject([{ id: eventId, from_poll_id: pollId }]);
     expect(db.rows("polls")).toMatchObject([{ id: pollId, event_id: eventId, confirmed_option_id: optionId }]);
     expect(store.getState().events.map((e) => e.id)).toEqual([eventId]);
+  });
+
+  it("uploads who's in answers and takes back removed ones (WCW-052)", async () => {
+    const start = Date.parse("2026-12-19T18:00:00Z");
+    await boot(linked());
+    const E = store.actions.addEvent({ spaceId: S, title: "Dinner", start, end: start + 7_200_000, allDay: false });
+    store.actions.answerEvent(E, "me", "going");
+    await sync.syncNow();
+    expect(db.rows("event_responses")).toEqual([{ space_id: S, event_id: E, member_id: MY, answer: "going" }]);
+    store.actions.answerEvent(E, "me", "no");
+    await sync.syncNow();
+    expect(db.rows("event_responses")).toMatchObject([{ member_id: MY, answer: "no" }]);
+    store.actions.answerEvent(E, "me", null);
+    await sync.syncNow();
+    expect(db.rows("event_responses")).toEqual([]);
+    expect(outbox()).toEqual([]);
+  });
+
+  it("keeps plans syncing and answers on this device before the who's-in table exists", async () => {
+    const start = Date.parse("2026-12-19T18:00:00Z");
+    const missing = { error: { code: "PGRST205", message: "Could not find the table 'public.event_responses' in the schema cache" }, status: 404 };
+    db.hook = (c) => (c.table === "event_responses" ? missing : undefined);
+    await boot(linked());
+    const E = store.actions.addEvent({ spaceId: S, title: "Dinner", start, end: start + 7_200_000, allDay: false });
+    store.actions.answerEvent(E, "me", "going");
+    await sync.syncNow();
+    expect(outbox()).toEqual([]);
+    expect(db.rows("events").map((e) => e.id)).toEqual([E]);
+    await sync.syncNow(); // pulls again
+    expect(store.getState().events[0].rsvp).toEqual({ me: "going" });
   });
 
   it("removes the realtime channel when sign-out races sign-in (fix 6)", async () => {
