@@ -35,10 +35,12 @@ function AddRouter() {
   const params = useSearchParams();
   const type = (params.get("type") as AddKind) || "event";
   const date = params.get("date") ?? "";
-  return <AddInner key={`${type}|${date}`} initial={ADD_KINDS.some((k) => k.k === type) ? type : "event"} date={date || todayISO()} />;
+  // ?title= hands a line to the form (a suggestion, a shared link); forms read it like typing.
+  const title = (params.get("title") ?? "").slice(0, 200);
+  return <AddInner key={`${type}|${date}|${title}`} initial={ADD_KINDS.some((k) => k.k === type) ? type : "event"} date={date || todayISO()} title={title || undefined} />;
 }
 
-function AddInner({ initial, date }: { initial: AddKind; date: string }) {
+function AddInner({ initial, date, title }: { initial: AddKind; date: string; title?: string }) {
   const s = useAppState()!;
   const router = useRouter();
   const showToast = useToast();
@@ -62,7 +64,7 @@ function AddInner({ initial, date }: { initial: AddKind; date: string }) {
         <AddForm
           kind={kind}
           s={s}
-          opts={{ date }}
+          opts={{ date, title: nonce ? undefined : title }}
           onDone={(a) => {
             setNonce((n) => n + 1);
             if (a.celebrate) celebrate();
