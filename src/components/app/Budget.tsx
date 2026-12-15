@@ -31,7 +31,7 @@ import { useSpacePro } from "@/lib/todayPro";
 import { BudgetFields, draftFrom, readDraft, type BudgetDraft } from "@/components/app/BudgetFields";
 import { hues, Swatch, type Hue } from "@/components/app/BudgetChart";
 import { FormSheet } from "@/components/ui/FormSheet";
-import { formatLocale } from "@/lib/i18n";
+import { formatLocale, list, tr, trc, trn } from "@/lib/i18n";
 
 /** Kinds of space a monthly budget is offered for unprompted. Others can still set one from Expenses. */
 const BUDGET_KINDS = new Set(["couple", "household", "family"]);
@@ -97,19 +97,37 @@ function BudgetSheet({ sp, currency, saved, isOpen, onClose }: { sp: Space; curr
     onClose();
   };
   return (
-    <FormSheet isOpen={isOpen} onOpenChange={(o) => !o && onClose()} label="Monthly budget" height="capped" padding={4}>
+    <FormSheet isOpen={isOpen} onOpenChange={(o) => !o && onClose()} label={tr("Monthly budget")} height="capped" padding={4}>
       <form noValidate onSubmit={(e) => { e.preventDefault(); save(); }}>
         <VStack gap={5}>
           <VStack gap={0.5}>
-            <Heading level={2}>Monthly budget</Heading>
-            <Text color="secondary" textWrap="pretty">{sp.name}{people > 1 ? `, shared by ${people}` : ""}. Put in what each thing costs in a month; the total adds itself up.</Text>
+            <Heading level={2}>{tr("Monthly budget")}</Heading>
+            <Text color="secondary" textWrap="pretty">{people > 1 ? tr("{space}, shared by {n}. Put in what each thing costs in a month; the total adds itself up.", { space: sp.name, n: people }) : tr("{space}. Put in what each thing costs in a month; the total adds itself up.", { space: sp.name })}</Text>
           </VStack>
           <BudgetFields value={draft} onChange={setDraft} currency={currency} people={people} kind={sp.kind} />
-          <Button type="submit" variant="primary" size="lg" width="100%" label={read.ok && read.monthlyMinor === 0 && saved?.monthlyMinor ? "Remove budget" : "Save budget"} isDisabled={!read.ok || (read.monthlyMinor === 0 && !saved?.monthlyMinor)} />
+          <Button type="submit" variant="primary" size="lg" width="100%" label={read.ok && read.monthlyMinor === 0 && saved?.monthlyMinor ? tr("Remove budget") : tr("Save budget")} isDisabled={!read.ok || (read.monthlyMinor === 0 && !saved?.monthlyMinor)} />
         </VStack>
       </form>
     </FormSheet>
   );
+}
+
+/** The line under "€40 a day": the days left, the fixed costs set aside, and what is left overall once anything is spent. */
+function daysText(n: number, budget: string, left: string | null, aside: string): string {
+  if (left === null) {
+    return aside
+      ? trn(n, "for the {n} day left of a {budget} month, {fixed} aside.", "for the {n} days left of a {budget} month, {fixed} aside.", { budget, fixed: aside })
+      : trn(n, "for the {n} day left of a {budget} month.", "for the {n} days left of a {budget} month.", { budget });
+  }
+  return aside
+    ? trn(n, "for the {n} day left, {fixed} aside. {left} of the {budget} month left overall.", "for the {n} days left, {fixed} aside. {left} of the {budget} month left overall.", { budget, left, fixed: aside })
+    : trn(n, "for the {n} day left. {left} of the {budget} month left overall.", "for the {n} days left. {left} of the {budget} month left overall.", { budget, left });
+}
+
+/** "Mia paid €5 more than usual." (null name = you) */
+function usualText(name: string | null, amount: string, more: boolean): string {
+  if (name === null) return more ? tr("You paid {amount} more than usual.", { amount }) : tr("You paid {amount} less than usual.", { amount });
+  return more ? tr("{name} paid {amount} more than usual.", { name, amount }) : tr("{name} paid {amount} less than usual.", { name, amount });
 }
 
 const monthName = (month: string) => new Date(`${month}-15T12:00:00Z`).toLocaleDateString(loc(), { month: "long", timeZone: "UTC" });
@@ -135,11 +153,11 @@ export function BudgetBoard({ s, sp, place }: { s: State; sp: Space; place: "tod
           <Tile hue="green"><Icon icon={glyph("coins")} /></Tile>
           <VStack gap={2}>
             <VStack gap={0.5}>
-              <Text weight="semibold">One budget for the month</Text>
-              <Text color="secondary" textWrap="pretty">Rent, bills, groceries and the rest, each with its amount. See where the month goes and who has paid their part.{place === "today" ? "" : " Part of Pro."}</Text>
+              <Text weight="semibold">{tr("One budget for the month")}</Text>
+              <Text color="secondary" textWrap="pretty">{place === "today" ? tr("Rent, bills, groceries and the rest, each with its amount. See where the month goes and who has paid their part.") : tr("Rent, bills, groceries and the rest, each with its amount. See where the month goes and who has paid their part. Part of Pro.")}</Text>
             </VStack>
             {/* Today has one Pro prompt for all its locked cards (ProPrompt.tsx); here only a quiet lock. */}
-            {place === "today" ? <ProLock /> : <HStack><Button variant="secondary" label="See Pro" href={`/app/pro?space=${encodeURIComponent(sp.id)}`} /></HStack>}
+            {place === "today" ? <ProLock /> : <HStack><Button variant="secondary" label={tr("See Pro")} href={`/app/pro?space=${encodeURIComponent(sp.id)}`} /></HStack>}
           </VStack>
         </HStack>
       </Card>
@@ -148,7 +166,7 @@ export function BudgetBoard({ s, sp, place }: { s: State; sp: Space; place: "tod
 
   if (!budgetMinor) {
     if (place === "space" && !BUDGET_KINDS.has(sp.kind)) {
-      return <>{sheet}<HStack><Button variant="ghost" label="Set a monthly budget" icon={<Icon icon={glyph("coins")} />} onClick={open} /></HStack></>;
+      return <>{sheet}<HStack><Button variant="ghost" label={tr("Set a monthly budget")} icon={<Icon icon={glyph("coins")} />} onClick={open} /></HStack></>;
     }
     return (
       <Card padding={4}>
@@ -157,15 +175,15 @@ export function BudgetBoard({ s, sp, place }: { s: State; sp: Space; place: "tod
           <HStack gap={3} vAlign="center">
             <Tile hue="green"><Icon icon={glyph("coins")} /></Tile>
             <VStack gap={0.5}>
-              <Text weight="semibold">What do you share each month?</Text>
-              <Text color="secondary" textWrap="pretty">{sp.name}: rent, bills, groceries. Put in what each costs and watch the month fill up.</Text>
+              <Text weight="semibold">{tr("What do you share each month?")}</Text>
+              <Text color="secondary" textWrap="pretty">{tr("{space}: rent, bills, groceries. Put in what each costs and watch the month fill up.", { space: sp.name })}</Text>
             </VStack>
           </HStack>
           <HStack gap={2} wrap="wrap">
             {sc?.usualSpentMinor ? (
-              <Button variant="secondary" label={`Use your usual ${fmt(sc.usualSpentMinor)}`} onClick={() => { actions.setBudget(sp.id, currency, sc.usualSpentMinor!); haptic("success"); }} />
+              <Button variant="secondary" label={tr("Use your usual {amount}", { amount: fmt(sc.usualSpentMinor) })} onClick={() => { actions.setBudget(sp.id, currency, sc.usualSpentMinor!); haptic("success"); }} />
             ) : null}
-            <Button variant="primary" label="Set a budget" onClick={open} />
+            <Button variant="primary" label={tr("Set a budget")} onClick={open} />
           </HStack>
         </VStack>
       </Card>
@@ -190,7 +208,7 @@ export function BudgetBoard({ s, sp, place }: { s: State; sp: Space; place: "tod
   const hasFlex = budgetMinor - fixedPlanned > 0;
   const perDay = hasFlex ? Math.max(0, Math.floor(flexLeft / daysLeft)) : 0;
   const whole = (n: number) => fmt(Math.round(n / 100) * 100);
-  const aside = fixed.size ? `, ${categories.filter((c) => fixed.has(c.id)).map((c) => c.name.toLowerCase()).join(" and ")} aside` : "";
+  const aside = fixed.size ? list(categories.filter((c) => fixed.has(c.id)).map((c) => c.name.toLocaleLowerCase())) : "";
   // Each day's spend, for the strip. Fixed costs are left out so one rent day doesn't flatten the month.
   const daily = Array.from({ length: days }, () => 0);
   for (const e of s.expenses) {
@@ -208,17 +226,17 @@ export function BudgetBoard({ s, sp, place }: { s: State; sp: Space; place: "tod
   const scale = Math.max(planDay * 2.5, perDay * 2, 1); // the daily figure sits about halfway up, so a big day stands out
   const members = sp.members.length ? sp.members : [{ id: ME, name: s.profile.name }];
   const shared = members.length > 1;
-  const nameOf = (id: string) => (id === ME ? "You" : memberName(s, id));
+  const nameOf = (id: string) => (id === ME ? trc("person", "You") : memberName(s, id));
   const fullName = (id: string) => (id === ME ? s.profile.name : memberName(s, id));
   const people = sc.people.filter((p) => members.some((m) => m.id === p.memberId));
   const month = monthName(sc.month);
 
   // The headline: one figure that tells you what you can still do.
   const headline = over
-    ? { big: `${fmt(-sc.leftMinor)} over`, small: `${month}’s budget is ${fmt(budgetMinor)}`, tone: "over" as const }
+    ? { big: tr("{amount} over", { amount: fmt(-sc.leftMinor) }), small: tr("{month}’s budget is {amount}", { month, amount: fmt(budgetMinor) }), tone: "over" as const }
     : hasFlex && daysLeft > 1
-      ? { big: `${whole(perDay)} a day`, small: spent === 0 ? `for the ${daysLeft} days left of a ${fmt(budgetMinor)} month${aside}.` : `for the ${daysLeft} days left${aside}. ${fmt(sc.leftMinor)} of the ${fmt(budgetMinor)} month left overall.`, tone: "ok" as const }
-      : { big: `${fmt(sc.leftMinor)} left`, small: daysLeft === 1 ? `last day of ${month}` : `of ${fmt(budgetMinor)} for ${month}`, tone: "ok" as const };
+      ? { big: tr("{amount} a day", { amount: whole(perDay) }), small: daysText(daysLeft, fmt(budgetMinor), spent === 0 ? null : fmt(sc.leftMinor), aside), tone: "ok" as const }
+      : { big: tr("{amount} left", { amount: fmt(sc.leftMinor) }), small: daysLeft === 1 ? tr("last day of {month}", { month }) : tr("of {budget} for {month}", { budget: fmt(budgetMinor), month }), tone: "ok" as const };
 
   return (
     <Card padding={4} elevation="low" className="budget-board">
@@ -227,8 +245,8 @@ export function BudgetBoard({ s, sp, place }: { s: State; sp: Space; place: "tod
         <HStack justify="between" vAlign="center" gap={2}>
           <Text type="label" color="secondary">{place === "today" ? `${sp.name}, ${month}` : month}</Text>
           <HStack gap={1}>
-            <Button label="Add cost" variant="ghost" icon={<Icon icon={glyph("plus")} />} onClick={() => add("expense", { spaceId: sp.id })} />
-            <Button label="Edit" aria-label="Edit budget" variant="ghost" icon={<Icon icon={glyph("pencil")} />} onClick={open} />
+            <Button label={tr("Add cost")} variant="ghost" icon={<Icon icon={glyph("plus")} />} onClick={() => add("expense", { spaceId: sp.id })} />
+            <Button label={tr("Edit")} aria-label={tr("Edit budget")} variant="ghost" icon={<Icon icon={glyph("pencil")} />} onClick={open} />
           </HStack>
         </HStack>
 
@@ -244,7 +262,7 @@ export function BudgetBoard({ s, sp, place }: { s: State; sp: Space; place: "tod
           <span
             className="budget-days"
             role="img"
-            aria-label={`${month}: spent ${fmt(spent)} so far${hasFlex && !over ? `, about ${whole(perDay)} a day left for day-to-day` : ""}`}
+            aria-label={hasFlex && !over ? tr("{month}: spent {spent} so far, about {amount} a day left for day-to-day", { month, spent: fmt(spent), amount: whole(perDay) }) : tr("{month}: spent {spent} so far", { month, spent: fmt(spent) })}
           >
             {daily.map((v, i) => {
               const d = i + 1;
@@ -268,14 +286,14 @@ export function BudgetBoard({ s, sp, place }: { s: State; sp: Space; place: "tod
               <>
                 <span className="budget-days-line" style={{ insetInlineStart: `calc(${col(day)} - 1px)`, insetBlockEnd: lift(perDay / scale) }} aria-hidden />
                 <span className="budget-days-note is-ahead" style={{ insetInlineEnd: "8px", insetBlockEnd: `calc(${lift(perDay / scale)} + 2px)` }} aria-hidden>
-                  <Text type="supporting" weight="semibold" hasTabularNumbers>{whole(perDay)} a day</Text>
+                  <Text type="supporting" weight="semibold" hasTabularNumbers>{tr("{amount} a day", { amount: whole(perDay) })}</Text>
                 </span>
               </>
             )}
           </span>
           <span className="budget-axis" aria-hidden>
             {day > 3 && <Text type="supporting" color="secondary">1</Text>}
-            <span className="budget-axis-today" style={{ insetInlineStart: `${(100 * (day - 0.5)) / days}%` }}><Text type="supporting" weight="semibold">Today</Text></span>
+            <span className="budget-axis-today" style={{ insetInlineStart: `${(100 * (day - 0.5)) / days}%` }}><Text type="supporting" weight="semibold">{tr("Today")}</Text></span>
             {day < days - 3 && <Text type="supporting" color="secondary">{days}</Text>}
           </span>
         </VStack>
@@ -297,32 +315,32 @@ export function BudgetBoard({ s, sp, place }: { s: State; sp: Space; place: "tod
                   <Avatar name={fullName(b.memberId)} size="sm" tooltip={false} />
                 </HStack>
               </HStack>
-              <span className="budget-tug" role="img" aria-label={`Paid this month: ${nameOf(a.memberId)} ${fmt(a.paidMinor)}, ${nameOf(b.memberId)} ${fmt(b.paidMinor)}`}>
+              <span className="budget-tug" role="img" aria-label={tr("Paid this month: {a} {aPaid}, {b} {bPaid}", { a: nameOf(a.memberId), aPaid: fmt(a.paidMinor), b: nameOf(b.memberId), bPaid: fmt(b.paidMinor) })}>
                 <span className="budget-tug-a" style={{ inlineSize: `${(100 * a.paidMinor) / paidTotal}%` }} />
                 <span className="budget-tug-b" />
               </span>
               <Text color="secondary" hasTabularNumbers textWrap="pretty">
                 {behind
-                  ? `${behind.memberId === ME ? "You are" : `${nameOf(behind.memberId)} is`} ${fmt(-behind.aheadMinor)} behind on this month’s costs`
-                  : "Even on this month’s costs"}
-                {(() => { const u = people.find((p) => p.vsUsualMinor); return u ? `. ${nameOf(u.memberId)} paid ${fmt(Math.abs(u.vsUsualMinor!))} ${u.vsUsualMinor! > 0 ? "more" : "less"} than usual.` : "."; })()}
+                  ? behind.memberId === ME ? tr("You are {amount} behind on this month’s costs.", { amount: fmt(-behind.aheadMinor) }) : tr("{name} is {amount} behind on this month’s costs.", { name: nameOf(behind.memberId), amount: fmt(-behind.aheadMinor) })
+                  : tr("Even on this month’s costs.")}
+                {(() => { const u = people.find((p) => p.vsUsualMinor); return u ? ` ${usualText(u.memberId === ME ? null : nameOf(u.memberId), fmt(Math.abs(u.vsUsualMinor!)), u.vsUsualMinor! > 0)}` : ""; })()}
               </Text>
             </VStack>
           );
         })()}
         {shared && spent > 0 && people.length > 2 && (
-          <HStack gap={2} wrap="wrap" role="list" aria-label="Who paid what">
+          <HStack gap={2} wrap="wrap" role="list" aria-label={tr("Who paid what")}>
             {people.map((p) => (
               <span key={p.memberId} className="budget-pill" role="listitem">
                 <Text weight="semibold">{nameOf(p.memberId)}</Text>
-                <Text hasTabularNumbers className={p.aheadMinor < 0 ? "money-neg" : undefined}>{p.aheadMinor === 0 ? "even" : p.aheadMinor > 0 ? `+${fmt(p.aheadMinor)}` : `−${fmt(-p.aheadMinor)}`}</Text>
+                <Text hasTabularNumbers className={p.aheadMinor < 0 ? "money-neg" : undefined}>{p.aheadMinor === 0 ? tr("even") : p.aheadMinor > 0 ? `+${fmt(p.aheadMinor)}` : `−${fmt(-p.aheadMinor)}`}</Text>
               </span>
             ))}
           </HStack>
         )}
 
         {categories.length > 0 && (
-          <span className="budget-cats" role="list" aria-label="Where it goes this month">
+          <span className="budget-cats" role="list" aria-label={tr("Where it goes this month")}>
             {(catRows.length ? catRows : categories.map((c) => ({ ...c, spentMinor: 0, usualMinor: null }))).map((c) => {
               const out = c.plannedMinor > 0 && c.spentMinor > c.plannedMinor;
               const pct = c.plannedMinor ? Math.min(100, (100 * c.spentMinor) / c.plannedMinor) : c.spentMinor ? 100 : 0;
@@ -341,8 +359,8 @@ export function BudgetBoard({ s, sp, place }: { s: State; sp: Space; place: "tod
         )}
 
         <HStack gap={2} wrap="wrap">
-          {categories.length === 0 && <Button variant="secondary" label="Split into rent, bills, groceries" onClick={open} />}
-          {place === "today" && <Button variant="ghost" label="All costs" href={`/app/space?id=${sp.id}&tab=money`} />}
+          {categories.length === 0 && <Button variant="secondary" label={tr("Split into rent, bills, groceries")} onClick={open} />}
+          {place === "today" && <Button variant="ghost" label={tr("All costs")} href={`/app/space?id=${sp.id}&tab=money`} />}
         </HStack>
       </VStack>
     </Card>
