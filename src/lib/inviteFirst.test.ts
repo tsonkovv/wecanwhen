@@ -1,0 +1,23 @@
+import { describe, expect, it } from "vitest";
+import { hasCompany, spaceToFill } from "./inviteFirst";
+
+const sp = (id: string, kind: string, members: number, owner = "me", createdAt = 1) => ({ id, name: id, kind, owner, members: Array.from({ length: members }, (_, i) => ({ id: `m${i}` })), createdAt });
+
+describe("spaceToFill", () => {
+  it("asks for people in a shared space you made alone", () => {
+    expect(spaceToFill([sp("p", "personal", 1), sp("f", "friends", 1)], "me", null)?.id).toBe("f");
+  });
+  it("never for the personal space, a space with company, or one someone else owns", () => {
+    expect(spaceToFill([sp("p", "personal", 1), sp("c", "couple", 2), sp("o", "friends", 1, "them")], "me", null)).toBeNull();
+  });
+  it("picks the oldest lone space, or the one the filter is on", () => {
+    const list = [sp("b", "friends", 1, "me", 2), sp("a", "household", 1, "me", 1), sp("c", "couple", 2)];
+    expect(spaceToFill(list, "me", null)?.id).toBe("a");
+    expect(spaceToFill(list, "me", "b")?.id).toBe("b");
+    expect(spaceToFill(list, "me", "c")).toBeNull();
+  });
+  it("company means at least two people", () => {
+    expect(hasCompany([1])).toBe(false);
+    expect(hasCompany([1, 2])).toBe(true);
+  });
+});
