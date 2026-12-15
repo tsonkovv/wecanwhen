@@ -63,6 +63,7 @@ import { haptic, isOn, usePrefs, type Feature } from "@/lib/prefs";
 import { useToast } from "@/components/ui/toast";
 
 type TabKey = "shopping" | "tasks" | "polls" | "money" | "notes" | "people";
+const TAB_ICON = { shopping: "cart", tasks: "checkCircle", polls: "poll", money: "wallet", notes: "note", people: "users" } as const;
 
 export default function SpacePage() {
   return (
@@ -141,9 +142,12 @@ function SpaceInner({ id, requested }: { id: string | null; requested: TabKey | 
         </ClickableCard>
       )}
 
-      <TabList size="lg" value={tab} onChange={(v) => { setTab(v as TabKey); window.history.replaceState(null, "", `/app/space?id=${sp.id}&tab=${v}`); }} overflow="scroll" hasDivider edge="outset">
-        {tabs.map((t) => <Tab key={t.k} value={t.k} label={t.label} endContent={t.end} />)}
-      </TabList>
+      {/* Same move as the tab bar (WCW-109): icons, and the open tab shows its name in a pill (shell.css). */}
+      <div className="space-tabs">
+        <TabList size="lg" value={tab} onChange={(v) => { if (v !== tab) haptic("tap"); setTab(v as TabKey); window.history.replaceState(null, "", `/app/space?id=${sp.id}&tab=${v}`); }} overflow="scroll" edge="outset">
+          {tabs.map((t) => <Tab key={t.k} value={t.k} label={t.label} icon={<Icon icon={glyph(TAB_ICON[t.k])} />} endContent={t.end} />)}
+        </TabList>
+      </div>
 
       <VStack gap={4} role="tabpanel" aria-label={tabs.find((t) => t.k === tab)?.label}>
         {tab === "shopping" && <Shopping s={s} sp={sp} />}

@@ -66,6 +66,31 @@ const measure = (p) => p.evaluate(() => {
     await ctx.close();
   }
 
+  // Space page tabs (WCW-109): the same move. Icons (and counts); the open tab shows its name.
+  for (const width of [390, 320]) {
+    const { ctx, p } = await open(b, 'en', { width, height: 760 });
+    await p.goto(B + '/app/spaces');
+    await p.getByRole('link', { name: /people/ }).first().click();
+    await p.waitForURL(/\/app\/space\?/);
+    const tabs = p.locator('main .space-tabs .astryx-tab');
+    const n = await tabs.count();
+    ok(n === 6, `${width} px: a shared space has six tabs`);
+    for (let i = 0; i < n; i++) {
+      await tabs.nth(i).click();
+      await p.waitForTimeout(500);
+      const m = await p.evaluate(() => {
+        const all = [...document.querySelectorAll('main .space-tabs .astryx-tab')];
+        const label = (t) => t.querySelector(':scope > span:has(> span[aria-hidden="true"]) > span:not([aria-hidden])');
+        const on = all.find((t) => t.hasAttribute('data-selected'));
+        const l = label(on);
+        return { name: l.textContent, whole: l.scrollWidth <= l.clientWidth + 1 && l.getBoundingClientRect().width > 1, shown: all.filter((t) => label(t).getBoundingClientRect().width > 1).length, smallest: Math.min(...all.map((t) => t.getBoundingClientRect().height)) };
+      });
+      ok(m.whole && m.shown === 1 && m.smallest >= 40, `${width} px space tab "${m.name}" opens with its name, the others icons`);
+    }
+    ok(await p.getByRole('button', { name: /^Tasks/ }).count() === 1, 'folded space tabs keep their names');
+    await ctx.close();
+  }
+
   // Reduced motion: the bar switches at once.
   {
     const { ctx, p } = await open(b, 'en', { width: 390, height: 760 });
