@@ -254,7 +254,7 @@ for name, bg, fg in [('j', (236, 214, 190), (120, 80, 50)), ('r', (190, 214, 226
 
   // 5. Account export carries the photo files
   await page.goto(B + '/app/you', { waitUntil: 'networkidle' });
-  await until(async () => (await page.locator('#privacy-h').count()) > 0, 'account data section');
+  await until(async () => (await page.getByRole('button', { name: /Download account data/ }).count()) > 0, 'account data section');
   const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: /Download account data/ }).click()]);
   const exported = JSON.parse(fs.readFileSync(await dl.path(), 'utf8'));
   ok(exported.day_photos?.length === 1 && exported.day_photo_files?.[0]?.data_url?.startsWith('data:image/jpeg;base64,'), 'export includes own photo rows and files');
