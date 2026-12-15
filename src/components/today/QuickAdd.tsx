@@ -86,7 +86,7 @@ function useCommit(kind: QuickKind) {
     if (kind === "shopping") {
       const ids = actions.addShopping(spaceId, text.split(/,|\n/).map((x) => cap(x.trim())).filter(Boolean));
       const n = ids.length;
-      return said(n === 1 ? `Added “${cap(text.trim())}”` : `Added ${n} things to buy`, () => ids.forEach((id) => actions.deleteShopping(id)));
+      return said(n === 1 ? `Added “${cap(text.trim())}”` : `Added ${n} things to buy`, () => actions.unaddShopping(ids));
     }
     const people = (space?.members ?? []).filter((m) => m.id !== ME).map((m) => ({ id: m.id, name: memberName(s, m.id) }));
     const q = parseQuickTask(text, todayISO(), hhmmFromMs(Date.now()), people);
