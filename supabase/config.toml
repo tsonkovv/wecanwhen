@@ -15,3 +15,7 @@ verify_jwt = false
 # webhook signatures (no Supabase user sessions), see supabase/functions/_shared/hq.ts.
 [functions.hq-api]
 verify_jwt = false
+
+# Push sender (WCW-059): pg_cron calls it with a Vault secret as Bearer token.
+[functions.push-send]
+verify_jwt = false
