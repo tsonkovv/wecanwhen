@@ -1,0 +1,105 @@
+// Today as arrangeable cards (WCW-057): a suggested order for the kind of space,
+// and, with Pro (WCW-D64; any build with NEXT_PUBLIC_PRO_PREVIEW=1), Arrange
+// Today: drag, arrow keys, remove, add back, kept after a reload, reset.
+// Without Pro the same button explains the Pro extra and changes nothing.
+//   BASE_URL=http://localhost:3000 node e2e/today.cjs
+const { chromium, devices } = require('playwright');
+const { quiet } = require('./quiet-guide.cjs');
+const B = process.env.BASE_URL || 'http://localhost:3000';
+const SHOTS = process.env.SCREENSHOT_DIR;
+const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓', m); };
+
+const cards = (p) => p.$$eval('main .today-widget', (els) => els.map((e) => e.getAttribute('data-widget')));
+const LABEL = { next: 'Next shared time', tonight: 'Who’s free tonight', upcoming: 'Coming up this week', polls: 'Polls to decide', tasks: 'To do', chores: 'Chores', shopping: 'Shopping', balances: 'Balances', together: 'Free Together link', shifts: 'Your week' };
+const rows = (p) => p.$$eval('ul[aria-label="On Today, in order"] > li[data-astryx-item-key]', (els) => els.map((e) => e.getAttribute('data-astryx-item-key'))).then((k) => k.map((x) => LABEL[x]));
+
+(async () => {
+  const b = await chromium.launch();
+  const ctx = await quiet(b, { ...devices['iPhone 13'], locale: 'en-GB' });
+  const p = await ctx.newPage();
+  const errors = [];
+  p.on('pageerror', (e) => errors.push(e.message));
+  await p.goto(B + '/app');
+  await p.getByRole('button', { name: /demo data/i }).click();
+  await p.waitForSelector('.nav');
+  await p.waitForSelector('main .today-widget');
+
+  // Demo data has a household and a friends space: the household order leads.
+  const first = await cards(p);
+  ok(first[0] === 'next' && first.includes('chores') && first.includes('shopping'), `household order by default (${first.join(', ')})`);
+  ok(await p.getByRole('heading', { name: 'Chores' }).isVisible(), 'Chores card shows repeating jobs');
+  if (SHOTS) await p.screenshot({ path: `${SHOTS}/today-default.png`, fullPage: true });
+
+  // Looking at the friends space switches to the friends order.
+  await p.getByRole('button', { name: 'Thursday crew' }).click();
+  await p.waitForTimeout(200);
+  const friends = await cards(p);
+  ok(friends.includes('polls') || friends.includes('together'), `friends order for a friends space (${friends.join(', ')})`);
+  await p.getByRole('button', { name: 'All spaces' }).click();
+
+  await p.getByRole('button', { name: 'Arrange Today' }).click();
+  const editor = await p.getByRole('heading', { name: 'Arrange Today' }).isVisible().catch(() => false);
+
+  if (!editor) {
+    ok(await p.getByText('Arranging Today comes with Pro').isVisible(), 'without Pro: a short Pro note, Today unchanged');
+    ok(JSON.stringify(await cards(p)) === JSON.stringify(first), 'without Pro the cards stay as suggested');
+    // A stored arrangement does nothing without Pro.
+    await p.evaluate(() => { const v = JSON.parse(localStorage.getItem('wcw-prefs') || '{}'); v.todayLayout = { order: ['tasks'], hidden: [] }; localStorage.setItem('wcw-prefs', JSON.stringify(v)); });
+    await p.reload();
+    await p.waitForSelector('main .today-widget');
+    ok((await cards(p))[0] === 'next', 'a stored arrangement is ignored without Pro');
+  } else {
+    ok(true, 'with Pro: Arrange Today opens');
+    const before = await rows(p);
+    // Drag the second card above the first by its handle.
+    const grips = p.locator('ul[aria-label="On Today, in order"] [data-astryx-list-reorder]');
+    const g1 = await grips.nth(1).boundingBox();
+    const g0 = await grips.nth(0).boundingBox();
+    await p.mouse.move(g1.x + g1.width / 2, g1.y + g1.height / 2);
+    await p.mouse.down();
+    for (let i = 1; i <= 8; i++) await p.mouse.move(g1.x + g1.width / 2, g1.y + g1.height / 2 - ((g1.y - g0.y + 20) * i) / 8);
+    if (SHOTS) await p.screenshot({ path: `${SHOTS}/today-arrange-drag.png` });
+    await p.mouse.up();
+    await p.waitForTimeout(100);
+    const dragged = await rows(p);
+    ok(dragged[0] === before[1] && dragged[1] === before[0], `drag moves a card up (${dragged.slice(0, 2).join(' / ')})`);
+
+    // Keyboard: activate a handle for reorder mode, arrow down, Escape to finish.
+    await grips.nth(0).focus();
+    await p.keyboard.press('Space');
+    await p.keyboard.press('ArrowDown');
+    await p.waitForTimeout(150);
+    await p.keyboard.press('Escape');
+    await p.waitForTimeout(150);
+    const keyed = await rows(p);
+    ok(keyed[1] === dragged[0], `arrow keys move the card in reorder mode (${keyed.slice(0, 2).join(' / ')})`);
+
+    // Remove one, add one back.
+    await p.getByRole('button', { name: `Remove ${keyed[0]}` }).click();
+    await p.waitForTimeout(700); // the row collapses on Astryx's layout motion
+    ok(!(await rows(p)).includes(keyed[0]), 'remove takes a card off Today');
+    await p.getByRole('button', { name: 'Add Your week' }).click();
+    await p.waitForTimeout(700);
+    ok((await rows(p)).at(-1) === 'Your week', 'add puts a card at the bottom');
+    if (SHOTS) await p.screenshot({ path: `${SHOTS}/today-arrange.png`, fullPage: true });
+
+    await p.getByRole('button', { name: 'Done', exact: true }).click();
+    const after = await cards(p);
+    ok(after.at(-1) === 'shifts', 'Today shows the new order');
+    await p.reload();
+    await p.waitForSelector('main .today-widget');
+    ok(JSON.stringify(await cards(p)) === JSON.stringify(after), 'arrangement survives a reload');
+    if (SHOTS) await p.screenshot({ path: `${SHOTS}/today-arranged.png`, fullPage: true });
+
+    // Settings links back here; reset brings the suggested order back.
+    await p.goto(B + '/app/settings');
+    await p.getByRole('link', { name: 'Arrange Today' }).click();
+    await p.getByRole('heading', { name: 'Arrange Today' }).waitFor();
+    await p.getByRole('button', { name: 'Use the suggested order' }).click();
+    await p.getByRole('button', { name: 'Done', exact: true }).click();
+    ok(JSON.stringify(await cards(p)) === JSON.stringify(first), 'reset restores the suggested order');
+  }
+
+  ok(errors.length === 0, `no page errors ${errors.join(' | ')}`);
+  await b.close();
+})().catch((e) => { console.error(e); process.exit(1); });

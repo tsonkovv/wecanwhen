@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { parseLayout, WIDGETS, type TodayLayout, type Widget } from "./todayLayout";
 import { AGE_IDS, WORK_IDS, cleanArea, type AgeRange, type Work } from "./aboutYou";
 
 /**
@@ -29,7 +30,8 @@ export type Clock = "auto" | "12" | "24";
 export type StartScreen = "today" | "calendar" | "find-time" | "spaces";
 /** Optional modules. Plans and tasks are the core and are always on. */
 export type Feature = "shopping" | "polls" | "expenses" | "notes";
-export type TodayCard = "next" | "upcoming" | "tasks";
+/** A card on Today (./todayLayout.ts). */
+export type TodayCard = Widget;
 
 export interface Prefs {
   accent: Accent;
@@ -41,8 +43,10 @@ export interface Prefs {
   startScreen: StartScreen;
   /** Modules switched off on this device: hidden from Today, Add and space tabs. Data is kept. */
   hidden: Feature[];
-  /** Today cards switched off. */
+  /** Today cards switched off before Today could be arranged (kept for older choices). */
   todayHidden: TodayCard[];
+  /** Today as this person arranged it; null = the default for their kind of space. */
+  todayLayout: TodayLayout | null;
   /** About you, from first-run setup (WCW-061). On this device only; null = not answered. */
   work: Work | null;
   ageRange: AgeRange | null;
@@ -60,6 +64,7 @@ export const DEFAULT_PREFS: Prefs = {
   startScreen: "today",
   hidden: [],
   todayHidden: [],
+  todayLayout: null,
   work: null,
   ageRange: null,
   area: null,
@@ -86,7 +91,8 @@ export function parsePrefs(raw: string | null): Prefs {
     clock: pick(o.clock, ["auto", "12", "24"] as const, d.clock),
     startScreen: pick(o.startScreen, ["today", "calendar", "find-time", "spaces"] as const, d.startScreen),
     hidden: list(o.hidden, ["shopping", "polls", "expenses", "notes"] as const),
-    todayHidden: list(o.todayHidden, ["next", "upcoming", "tasks"] as const),
+    todayHidden: list(o.todayHidden, WIDGETS),
+    todayLayout: parseLayout(o.todayLayout),
     work: WORK_IDS.includes(o.work as Work) ? (o.work as Work) : null,
     ageRange: AGE_IDS.includes(o.ageRange as AgeRange) ? (o.ageRange as AgeRange) : null,
     area: cleanArea(o.area),
