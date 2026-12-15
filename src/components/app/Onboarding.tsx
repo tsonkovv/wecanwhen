@@ -16,7 +16,7 @@ import { Text } from "@astryxdesign/core/Text";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import { VStack } from "@astryxdesign/core/VStack";
 import { glyph } from "@/components/ui/glyph";
-import { actions, ActionError, useAppState } from "@/lib/store";
+import { actions, ActionError, getState, useAppState } from "@/lib/store";
 import { cloudEnabled } from "@/lib/cloud/client";
 import { AuthAside, AuthPeek } from "./AuthVisual";
 import { AuthError, sendCode, useAccount, verifyCode } from "@/lib/cloud/auth";
@@ -30,6 +30,16 @@ import { setPrefs } from "@/lib/prefs";
 import { AREA_MAX, cleanArea, type AgeRange, type Work } from "@/lib/aboutYou";
 import { BRAND } from "@/lib/brand";
 import { AgePicker, SetupPreview, WhoForStep, WorkStep, type FirstSpace } from "./SetupSteps";
+
+/** Saves the monthly budget answered at setup (WCW-082) on the space just made. Never blocks setup. */
+function withBudget(spaceId: string, first: FirstSpace) {
+  if (!first?.budget) return;
+  try {
+    actions.setBudget(spaceId, getState().profile.currency, first.budget.monthlyMinor, first.budget.categories);
+  } catch {
+    /* the space is made; the budget can be set from its Money tab */
+  }
+}
 
 type Mode = "signup" | "signin" | "local";
 
@@ -60,7 +70,7 @@ export function Onboarding({ setupOnly = false, onDone }: { setupOnly?: boolean;
     return (
       <SetupFlow
         knownName={profileName}
-        onFinish={(first) => { if (first) actions.createSpace(first.name, first.kind, first.people); onDone?.(); }}
+        onFinish={(first) => { if (first) withBudget(actions.createSpace(first.name, first.kind, first.people), first); onDone?.(); }}
       />
     );
   }
@@ -68,7 +78,7 @@ export function Onboarding({ setupOnly = false, onDone }: { setupOnly?: boolean;
   if (mode === "local") {
     return (
       <SetupFlow
-        onFinish={(first, name) => actions.completeOnboarding(name, first)}
+        onFinish={(first, name) => withBudget(actions.completeOnboarding(name, first), first)}
         onAccount={cloudEnabled ? () => setMode("signup") : undefined}
         footer={cloudEnabled ? "Everything stays on this device. You can create an account later in You." : "No account needed: without one, your data stays on this device. No tracking."}
       />
@@ -271,6 +281,7 @@ function Shell({ step, of, footer, wide = false, children }: { step?: number; of
  * device (prefs).
  */
 function SetupFlow({ knownName, onFinish, onAccount, footer }: { knownName?: string; onFinish: (first: FirstSpace, name: string) => void; onAccount?: () => void; footer?: string }) {
+  const currency = useAppState()?.profile.currency ?? "EUR";
   const [step, setStep] = useState(0);
   const [name, setName] = useState(knownName ?? "");
   const [age, setAge] = useState<AgeRange | null>(null);
@@ -351,7 +362,7 @@ function SetupFlow({ knownName, onFinish, onAccount, footer }: { knownName?: str
           </form>
         )}
         {step === 1 && <WorkStep name={name.trim()} value={work} onPick={(w) => { setWork(w); setStep(2); }} />}
-        {step === 2 && <WhoForStep onKind={setKind} onBack={() => setStep(1)} onCreate={finish} />}
+        {step === 2 && <WhoForStep currency={currency} onKind={setKind} onBack={() => setStep(1)} onCreate={finish} />}
         {err && <Text role="alert" color="secondary">{err}</Text>}
       </Card>
       {footer && <Text type="supporting" color="secondary" justify="center">{footer}</Text>}

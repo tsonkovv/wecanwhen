@@ -1,4 +1,4 @@
--- WCW-077: shared monthly budget (space_budgets). Anyone in the space sets it,
+-- WCW-077 / WCW-082: shared monthly budget (space_budgets) and its categories. Anyone in the space sets it,
 -- strangers see nothing, archived spaces take no edits, the server stamps who
 -- changed it, the export includes it, the space's deletion removes it. Same
 -- conventions as rls_test.sql. Fictional users only.
@@ -65,6 +65,11 @@ select pg_temp.check('another member can change it',
   pg_temp.rows(format($q$update public.space_budgets set monthly_minor = 1000000, updated_by = null where space_id = %L$q$, (select home from ids))) = 1);
 select pg_temp.check('server stamps the changer, whatever is sent', (select updated_by from public.space_budgets) = '00000000-0000-0000-0000-0000000000b4');
 select pg_temp.check('the export includes budgets', jsonb_array_length(public.export_my_data() -> 'space_budgets') = 1);
+select pg_temp.check('categories default to an empty list', (select categories from public.space_budgets) = '[]'::jsonb);
+select pg_temp.check('a member saves categories',
+  pg_temp.rows(format($q$update public.space_budgets set categories = '[{"id":"r","name":"Rent","plannedMinor":600000,"preset":"rent"}]' where space_id = %L$q$, (select home from ids))) = 1);
+select pg_temp.fails('categories must be a list', format($q$update public.space_budgets set categories = '{"a":1}' where space_id = %L$q$, (select home from ids)));
+select pg_temp.fails('at most 12 categories', format($q$update public.space_budgets set categories = (select jsonb_agg(jsonb_build_object('id', g::text, 'name', 'x' || g, 'plannedMinor', 1)) from generate_series(1, 13) g) where space_id = %L$q$, (select home from ids)));
 reset role;
 
 -- A stranger sees and changes nothing
