@@ -48,9 +48,14 @@ const guideState = (p) => p.evaluate(() => JSON.parse(localStorage.getItem('wcw-
   ok(box.x >= 0 && box.y >= 0 && box.x + box.width <= vp.width && box.y + box.height <= vp.height, 'card stays on screen');
   await tour.getByRole('button', { name: 'Next' }).click();
   await tour.getByRole('button', { name: 'Next' }).click();
-  ok(await holeOn(p, '[data-tour="nav-you"]'), 'last step spotlights You');
-  await tour.getByRole('button', { name: 'Done' }).click();
-  ok(await tour.count() === 0, 'Done closes the tour');
+  ok(await holeOn(p, '[data-tour="nav-you"]'), 'step 6 spotlights You');
+  await tour.getByRole('button', { name: 'Next' }).click();
+  ok(await tour.getByRole('heading', { name: 'Put it on your Home Screen' }).isVisible(), 'last step: put it on the Home Screen (WCW-048)');
+  ok(await tour.getByRole('list', { name: 'How to add it' }).getByText(/Add to Home Screen/).isVisible(), 'iPhone: Safari’s Add to Home Screen steps');
+  ok(await tour.getByRole('button', { name: 'Not now' }).isVisible(), 'install step can be skipped');
+  if (SHOTS) { await p.waitForTimeout(500); await p.screenshot({ path: `${SHOTS}/guide-install.png` }); }
+  await tour.getByRole('button', { name: 'Got it' }).click();
+  ok(await tour.count() === 0, 'Got it closes the tour');
   const st = await guideState(p);
   ok(st?.tourDone === true && /^\d+\.\d+\.\d+$/.test(st.seen), 'finishing records the tour and current highlights as seen');
   await p.reload();
@@ -108,6 +113,23 @@ const guideState = (p) => p.evaluate(() => JSON.parse(localStorage.getItem('wcw-
   const moving = await r.evaluate(() => document.getAnimations().filter((a) => a.effect?.target?.closest?.('.guide')).length);
   ok(moving === 0, 'reduced motion: the guide does not animate');
   await rt.getByRole('button', { name: 'Skip' }).click();
+
+  await r.context().close();
+
+  // 6. Opened from the Home Screen: the landing page goes straight to the planner, and the tour has no install card.
+  const hs = await b.newContext({ ...devices['iPhone 13'] });
+  await hs.addInitScript(() => Object.defineProperty(Navigator.prototype, 'standalone', { get: () => true }));
+  const h = await hs.newPage();
+  h.on('pageerror', (e) => errors.push(e.message));
+  await h.goto(B + '/');
+  await h.waitForURL(/\/app(\?|$)/, { timeout: 5000 });
+  ok(true, 'Home Screen launch of / opens /app');
+  await h.getByRole('button', { name: /demo data/i }).click();
+  const ht = h.getByRole('dialog', { name: 'Tour of WeCanWhen' });
+  await ht.waitFor({ timeout: 5000 });
+  ok(await ht.getByText(/^1 of 6$/).isVisible(), 'installed: the tour skips the install card');
+  await ht.getByRole('button', { name: 'Skip' }).click();
+  await hs.close();
 
   ok(errors.length === 0, `no page errors ${JSON.stringify(errors)}`);
   await b.close();
