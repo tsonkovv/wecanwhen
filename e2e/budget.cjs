@@ -13,6 +13,9 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
   const b = await chromium.launch();
   const ctx = await quiet(b, { ...devices['iPhone 13'], locale: 'en-GB' });
   await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: B });
+  // WCW-113: count digit rolls (transitions on the rolling strips) from the first paint.
+  const countRolls = () => { window.__rolls = 0; document.addEventListener('transitionrun', (e) => { if (e.target.classList?.contains('roll-col')) window.__rolls++; }); };
+  await ctx.addInitScript(countRolls);
   const p = await ctx.newPage();
   const errors = [];
   p.on('pageerror', (e) => errors.push(e.message));
@@ -62,9 +65,31 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
     await sheet.getByRole('button', { name: 'Remove Eating out' }).click();
     ok(await sheet.getByText('€1,750').count() >= 1, 'removing a line takes it out of the total');
     if (SHOTS) await p.screenshot({ path: `${SHOTS}/wcw-089-sheet.png` });
+    ok(await p.evaluate(() => window.__rolls) === 0, 'money figures do not roll on first paint');
+    const dayBefore = await card.locator('h3').textContent();
     await sheet.getByRole('button', { name: 'Save budget' }).click();
     await sheet.waitFor({ state: 'hidden' });
     ok(await card.getByText(/€215 of the €1,750 month left overall/).count() === 1, 'the card shows the saved budget');
+    const dayAfter = await card.locator('h3').textContent();
+    ok(dayBefore !== dayAfter && /^€\d+ a day$/.test(dayAfter), `the headline reads as plain text, once (${dayBefore} → ${dayAfter})`);
+    ok(await p.evaluate(() => window.__rolls) > 0, 'a changed figure rolls its digits');
+    // Reduced motion: the same change just swaps the number.
+    {
+      const rc = await quiet(b, { ...devices['iPhone 13'], locale: 'en-GB', reducedMotion: 'reduce' });
+      await rc.addInitScript(countRolls);
+      const r = await rc.newPage();
+      await r.goto(B + '/app');
+      await r.getByRole('button', { name: /demo data/i }).click();
+      const rcard = r.locator('.today-widget[data-widget="budget"]');
+      await rcard.getByRole('button', { name: 'Edit budget' }).click();
+      const rs = r.getByRole('dialog', { name: 'Monthly budget' });
+      await rs.getByRole('textbox', { name: /Amount/ }).first().fill('1100');
+      await rs.getByRole('button', { name: 'Save budget' }).click();
+      await rs.waitFor({ state: 'hidden' });
+      ok(await rcard.getByText(/€1,800 month left overall/).count() === 1, 'reduced motion: the figure changed');
+      ok(await r.evaluate(() => window.__rolls) === 0, 'reduced motion: digits swap, nothing rolls');
+      await rc.close();
+    }
     const saved = await p.evaluate(() => JSON.parse(localStorage.getItem('wcw-data-v1')).budgets[0]);
     ok(saved.monthlyMinor === 175000 && saved.categories.map((c) => c.name).join() === 'Rent,Bills,Groceries,Fun', `saved budget is the sum of its lines (${JSON.stringify(saved.categories.map((c) => [c.name, c.plannedMinor]))})`);
     if (SHOTS) await card.screenshot({ path: `${SHOTS}/wcw-077-budget-today.png` });

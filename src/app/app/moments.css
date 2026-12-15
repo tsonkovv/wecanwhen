@@ -96,3 +96,9 @@ html[data-motion="reduced"] .moment { display: none; }
 @keyframes m-seal { from { transform: scale(.4); opacity: 0; } }
 @keyframes m-ray { 0% { opacity: 1; transform: translate(0, 0); } 100% { opacity: 0; transform: translate(0, -5px); } }
 @keyframes m-develop { to { opacity: 1; } }
+
+/* Done button (T-060 item B, src/components/ui/DoneButton.tsx): the label cross-fades
+   to its past tense and the check draws in; nothing moves the button itself. */
+.done-morph { display: inline-flex; align-items: center; gap: 6px; animation: done-in 160ms ease-out both; }
+@keyframes done-in { from { opacity: 0; } }
+.done-morph path { fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 1; animation: m-draw 300ms cubic-bezier(.23, 1, .32, 1) 80ms forwards; }
