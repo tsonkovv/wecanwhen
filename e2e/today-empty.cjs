@@ -58,6 +58,18 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
   await chores.getByText('Bins', { exact: true }).waitFor({ timeout: 3000 });
   ok(true, 'a chore typed as one line is added');
 
+  // An empty Timeline: tap the pattern you work and the weeks fill in (WCW-092).
+  await p.evaluate(() => { const k = 'wcw-data-v1'; const s = JSON.parse(localStorage.getItem(k)); s.availability = s.availability.filter((a) => a.memberId !== 'me'); localStorage.setItem(k, JSON.stringify(s)); });
+  await p.reload(); await p.waitForSelector('main .today-widget');
+  const tl = p.locator('.today-widget[data-widget="shifts"]');
+  await tl.getByRole('group', { name: 'Your work pattern' }).getByRole('button', { name: /Office hours/ }).click();
+  await tl.locator('.week-day.week-busy').first().waitFor({ timeout: 3000 });
+  ok(await tl.locator('.week-day.week-unknown').count() === 0, 'one tap on Office hours fills the whole week');
+  ok(!(await tl.getByRole('group', { name: 'Your work pattern' }).count()), 'and the pattern chips step aside');
+  await p.getByRole('button', { name: 'Undo' }).last().click();
+  await tl.getByRole('group', { name: 'Your work pattern' }).waitFor({ timeout: 3000 });
+  ok(true, 'Undo empties the week again');
+
   const up = p.locator('.today-widget[data-widget="upcoming"]');
   const plan = up.getByRole('group', { name: 'Ideas for a plan' }).getByRole('button').first();
   const idea = (await plan.textContent()).trim();
