@@ -62,7 +62,7 @@
 @layer app {
   .budget-days {
     display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 3px; align-items: end;
-    block-size: 56px; padding: 6px; border-radius: 12px;
+    position: relative; block-size: 78px; padding: 6px; border-radius: 12px;
     background: var(--color-track, var(--color-background-muted)); box-shadow: var(--shadow-recessed);
   }
   .budget-day { display: block; block-size: calc(4px + var(--h, 0) * 40px); border-radius: 3px; background: var(--color-accent); }
@@ -72,6 +72,9 @@
   .budget-day.is-today { box-shadow: 0 0 0 2px var(--color-track, var(--color-background-muted)), 0 0 0 3.5px var(--color-accent); }
   .budget-day.is-today.is-zero { opacity: 1; background: var(--color-accent); }
 
+  .budget-days-note { position: absolute; transform: translate(-50%, -2px); white-space: nowrap; line-height: 1; pointer-events: none; }
+  .budget-days-note.is-ahead { transform: none; color: var(--color-text-accent, var(--color-accent)); }
+  .budget-days-line { position: absolute; inset-inline-end: 6px; border-block-start: 1.5px dashed var(--color-accent); opacity: .7; pointer-events: none; }
   .budget-axis { position: relative; display: flex; justify-content: space-between; block-size: 18px; padding-inline: 6px; }
   .budget-axis-today { position: absolute; inset-block-start: 0; transform: translateX(-50%); white-space: nowrap; }
   .budget-axis > :last-child:not(.budget-axis-today) { margin-inline-start: auto; }

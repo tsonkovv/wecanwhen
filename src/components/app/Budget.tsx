@@ -16,7 +16,6 @@ import { Card } from "@astryxdesign/core/Card";
 import { Heading } from "@astryxdesign/core/Heading";
 import { HStack } from "@astryxdesign/core/HStack";
 import { Icon } from "@astryxdesign/core/Icon";
-import { IconButton } from "@astryxdesign/core/IconButton";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
 import { useAdd } from "@/components/app/add/AddSheet";
@@ -200,6 +199,11 @@ export function BudgetBoard({ s, sp, place }: { s: State; sp: Space; place: "tod
     daily[Number(e.date.slice(8, 10)) - 1] += e.totalMinor;
   }
   const planDay = hasFlex ? (budgetMinor - fixedPlanned) / days : 0;
+  const peakI = daily.slice(0, day).reduce((m, v, i, xs) => (v > xs[m] ? i : m), 0);
+  const peak = daily[peakI] > 0 ? { i: peakI, v: daily[peakI] } : null;
+  // Where a column's centre and a bar's top sit inside the strip (6px padding, 40px of bar height, 4px floor).
+  const col = (i: number) => `calc(6px + (100% - 12px) * ${((i + 0.5) / days).toFixed(4)})`;
+  const lift = (h: number) => `${(6 + 4 + Math.min(1, h) * 40).toFixed(1)}px`;
   const scale = Math.max(planDay * 2.5, perDay * 2, 1); // the daily figure sits about halfway up, so a big day stands out
   const members = sp.members.length ? sp.members : [{ id: ME, name: s.profile.name }];
   const shared = members.length > 1;
@@ -212,7 +216,7 @@ export function BudgetBoard({ s, sp, place }: { s: State; sp: Space; place: "tod
   const headline = over
     ? { big: `${fmt(-sc.leftMinor)} over`, small: `${month}’s budget is ${fmt(budgetMinor)}`, tone: "over" as const }
     : hasFlex && daysLeft > 1
-      ? { big: `${whole(perDay)} a day`, small: spent === 0 ? `for the ${daysLeft} days left of a ${fmt(budgetMinor)} month${aside}.` : `for the ${daysLeft} days left${aside}. ${fmt(sc.leftMinor)} of ${fmt(budgetMinor)} still open.`, tone: "ok" as const }
+      ? { big: `${whole(perDay)} a day`, small: spent === 0 ? `for the ${daysLeft} days left of a ${fmt(budgetMinor)} month${aside}.` : `for the ${daysLeft} days left${aside}. ${fmt(sc.leftMinor)} of the ${fmt(budgetMinor)} month left overall.`, tone: "ok" as const }
       : { big: `${fmt(sc.leftMinor)} left`, small: daysLeft === 1 ? `last day of ${month}` : `of ${fmt(budgetMinor)} for ${month}`, tone: "ok" as const };
 
   return (
@@ -222,8 +226,8 @@ export function BudgetBoard({ s, sp, place }: { s: State; sp: Space; place: "tod
         <HStack justify="between" vAlign="center" gap={2}>
           <Text type="label" color="secondary">{place === "today" ? `${sp.name}, ${month}` : month}</Text>
           <HStack gap={1}>
-            <IconButton label="Add a cost" variant="ghost" icon={<Icon icon={glyph("plus")} />} onClick={() => add("expense", { spaceId: sp.id })} />
-            <IconButton label="Edit budget" variant="ghost" icon={<Icon icon={glyph("pencil")} />} onClick={open} />
+            <Button label="Add cost" variant="ghost" icon={<Icon icon={glyph("plus")} />} onClick={() => add("expense", { spaceId: sp.id })} />
+            <Button label="Edit" aria-label="Edit budget" variant="ghost" icon={<Icon icon={glyph("pencil")} />} onClick={open} />
           </HStack>
         </HStack>
 
@@ -253,6 +257,20 @@ export function BudgetBoard({ s, sp, place }: { s: State; sp: Space; place: "tod
                 />
               );
             })}
+            {/* What the bars mean, said on the strip: the biggest day so far, and the daily figure over the days ahead. */}
+            {peak && (
+              <span className="budget-days-note" style={{ insetInlineStart: col(peak.i), insetBlockEnd: lift(peak.v / scale) }} aria-hidden>
+                <Text type="supporting" weight="semibold" hasTabularNumbers>{whole(peak.v)}</Text>
+              </span>
+            )}
+            {hasFlex && !over && day < days && (
+              <>
+                <span className="budget-days-line" style={{ insetInlineStart: `calc(${col(day)} - 1px)`, insetBlockEnd: lift(perDay / scale) }} aria-hidden />
+                <span className="budget-days-note is-ahead" style={{ insetInlineEnd: "8px", insetBlockEnd: `calc(${lift(perDay / scale)} + 2px)` }} aria-hidden>
+                  <Text type="supporting" weight="semibold" hasTabularNumbers>{whole(perDay)} a day</Text>
+                </span>
+              </>
+            )}
           </span>
           <span className="budget-axis" aria-hidden>
             {day > 3 && <Text type="supporting" color="secondary">1</Text>}

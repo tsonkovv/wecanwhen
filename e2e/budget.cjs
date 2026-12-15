@@ -33,9 +33,12 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
   } else {
     // WCW-089: one figure up top, the month as days, who paid what, the lines.
     ok(await card.getByRole('heading', { name: /€\d+ a day/ }).count() === 1, 'the headline is what you can still spend a day');
-    ok(await card.getByText(/rent and bills aside\. €365 of €1,900 still open\./).count() === 1, 'it says what the day figure leaves out, and what is open in all');
+    ok(await card.getByText(/rent and bills aside\. €365 of the €1,900 month left overall\./).count() === 1, 'it says what the day figure leaves out, and what is open in all');
     const strip = card.locator('.budget-days[role="img"]');
     ok(await strip.count() === 1 && await strip.locator('.budget-day').count() >= 28, 'the month shows as a strip with a column per day');
+    ok(await strip.getByText(/a day$/).count() === 1 && await strip.locator('.budget-days-line').count() === 1, 'the days ahead carry the daily figure as a labelled line');
+    ok(await strip.getByText('€140', { exact: true }).count() === 1, 'the biggest day so far is labelled (the shop, €140; rent and bills stay off the strip)');
+    ok(await card.getByRole('button', { name: 'Add cost' }).count() === 1, 'header actions say what they do');
     ok(await strip.locator('.budget-day.is-today').count() === 1 && await card.getByText('Today', { exact: true }).count() === 1, 'today is marked and named');
     const tug = card.locator('.budget-tug[role="img"]');
     ok(await tug.count() === 1 && /You €1,200, Jamie €335/.test(await tug.getAttribute('aria-label')), 'two people: who paid what, as one bar between them');
@@ -61,7 +64,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
     if (SHOTS) await p.screenshot({ path: `${SHOTS}/wcw-089-sheet.png` });
     await sheet.getByRole('button', { name: 'Save budget' }).click();
     await sheet.waitFor({ state: 'hidden' });
-    ok(await card.getByText(/€215 of €1,750 still open/).count() === 1, 'the card shows the saved budget');
+    ok(await card.getByText(/€215 of the €1,750 month left overall/).count() === 1, 'the card shows the saved budget');
     const saved = await p.evaluate(() => JSON.parse(localStorage.getItem('wcw-data-v1')).budgets[0]);
     ok(saved.monthlyMinor === 175000 && saved.categories.map((c) => c.name).join() === 'Rent,Bills,Groceries,Fun', `saved budget is the sum of its lines (${JSON.stringify(saved.categories.map((c) => [c.name, c.plannedMinor]))})`);
     if (SHOTS) await card.screenshot({ path: `${SHOTS}/wcw-077-budget-today.png` });
