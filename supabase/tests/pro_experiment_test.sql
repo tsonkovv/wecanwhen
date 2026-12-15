@@ -43,8 +43,8 @@ select public.claim_invitation((select tok from ids));
 reset role;
 
 -- ---------------------------------------------------------------- off by default
-select pg_temp.check('experiment is off by default with a 14-day trial',
-  (select not enabled and trial_days = 14 and trial_share_pct = 50 from private.pro_experiment));
+select pg_temp.check('experiment is off by default with a 7-day trial',
+  (select not enabled and trial_days = 7 and trial_share_pct = 50 from private.pro_experiment));
 select pg_temp.act_as('00000000-0000-0000-0000-0000000000a6');
 select pg_temp.check('while off, state says disabled and assigns nothing',
   (select (s->>'enabled')::boolean = false and s->>'variant' is null and (s->>'can_start_trial')::boolean = false
@@ -81,9 +81,9 @@ select pg_temp.fails('a member cannot write trials directly',
 reset role;
 
 select pg_temp.act_as('00000000-0000-0000-0000-0000000000a6');
-select pg_temp.check('owner starts the trial: 14 days, active',
+select pg_temp.check('owner starts the trial: 7 days, active',
   (select (s->'trial'->>'active')::boolean and not (s->>'can_start_trial')::boolean
-     and (s->'trial'->>'ends_at')::timestamptz - (s->'trial'->>'started_at')::timestamptz = interval '14 days'
+     and (s->'trial'->>'ends_at')::timestamptz - (s->'trial'->>'started_at')::timestamptz = interval '7 days'
    from (select public.start_space_trial(home) s from ids) x));
 select pg_temp.fails('a second trial for the same space is refused', $q$select public.start_space_trial((select home from ids))$q$);
 select pg_temp.fails('a client cannot count trial_started itself', $q$select public.count_pro_step('trial', 'trial_started')$q$);
@@ -115,7 +115,7 @@ reset role;
 -- ---------------------------------------------------------------- trial ends, switch off
 update private.pro_experiment set enabled = false;
 select pg_temp.check('switching off does not cut a running trial', private.space_trial_active((select home from ids)));
-update private.space_trials set started_at = now() - interval '15 days', ends_at = now() - interval '1 day';
+update private.space_trials set started_at = now() - interval '8 days', ends_at = now() - interval '1 day';
 select pg_temp.check('ended trial is no longer active', not private.space_trial_active((select home from ids)));
 select pg_temp.act_as('00000000-0000-0000-0000-0000000000a6');
 select pg_temp.check('ended trial: state shows it ended, data made during it stays',

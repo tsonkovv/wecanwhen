@@ -32,7 +32,7 @@ export interface ProExperimentState {
 
 const DAY = 24 * 60 * 60 * 1000;
 /** The days-left line appears from this many days before the end. */
-export const TRIAL_ENDING_DAYS = 4;
+export const TRIAL_ENDING_DAYS = 3;
 
 export type TrialPhase =
   | { phase: "none" }
@@ -102,7 +102,7 @@ export function parseExperimentState(x: unknown): ProExperimentState | null {
     space_id: o.space_id,
     enabled: o.enabled,
     variant,
-    trial_days: typeof o.trial_days === "number" ? o.trial_days : 14,
+    trial_days: typeof o.trial_days === "number" ? o.trial_days : 7,
     paid_pro: o.paid_pro === true,
     can_start_trial: o.can_start_trial === true,
     trial,

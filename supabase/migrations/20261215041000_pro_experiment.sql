@@ -1,4 +1,5 @@
--- WCW-060 / WCW-D68: paywall (A) vs 14-day free Pro trial (B), OFF by default.
+-- WCW-060 / WCW-D68: paywall (A) vs 7-day free Pro trial (B), OFF by default
+-- (founder chose 7 days, 2026-12-15).
 --
 -- Unit is the shared space (Pro is bought per space, WCW-D22). A space gets a
 -- variant the first time an owner or admin opens a Pro screen while the
@@ -18,7 +19,7 @@
 create table private.pro_experiment (
   id boolean primary key default true check (id),
   enabled boolean not null default false,
-  trial_days int not null default 14 check (trial_days between 1 and 30),
+  trial_days int not null default 7 check (trial_days between 1 and 30),
   trial_share_pct int not null default 50 check (trial_share_pct between 0 and 100),
   switched_on_at timestamptz,
   updated_at timestamptz not null default now()

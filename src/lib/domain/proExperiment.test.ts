@@ -3,17 +3,17 @@ import { lockedFeatureView, parseExperimentState, trialActive, trialLine, trialP
 
 const DAY = 86_400_000;
 const T0 = Date.parse("2026-12-15T10:00:00Z");
-const trialFrom = (start: number, days = 14) => ({ started_at: new Date(start).toISOString(), ends_at: new Date(start + days * DAY).toISOString(), active: true });
+const trialFrom = (start: number, days = 7) => ({ started_at: new Date(start).toISOString(), ends_at: new Date(start + days * DAY).toISOString(), active: true });
 const state = (over: Partial<ProExperimentState> = {}): ProExperimentState => ({
-  space_id: "s1", enabled: true, variant: "trial", trial_days: 14, paid_pro: false, can_start_trial: true, trial: null, ...over,
+  space_id: "s1", enabled: true, variant: "trial", trial_days: 7, paid_pro: false, can_start_trial: true, trial: null, ...over,
 });
 
 describe("trialPhase", () => {
   it("none without a trial", () => expect(trialPhase(null, T0)).toEqual({ phase: "none" }));
-  it("active with 14 days left on day one", () => expect(trialPhase(trialFrom(T0), T0)).toMatchObject({ phase: "active", daysLeft: 14 }));
-  it("rounds part days up", () => expect(trialPhase(trialFrom(T0), T0 + 10 * DAY + 3600_000)).toMatchObject({ phase: "ending", daysLeft: 4 }));
-  it("ending in the last 4 days", () => expect(trialPhase(trialFrom(T0), T0 + 13 * DAY)).toMatchObject({ phase: "ending", daysLeft: 1 }));
-  it("ended exactly at ends_at", () => expect(trialPhase(trialFrom(T0), T0 + 14 * DAY).phase).toBe("ended"));
+  it("active with 7 days left on day one", () => expect(trialPhase(trialFrom(T0), T0)).toMatchObject({ phase: "active", daysLeft: 7 }));
+  it("rounds part days up", () => expect(trialPhase(trialFrom(T0), T0 + 4 * DAY + 3600_000)).toMatchObject({ phase: "ending", daysLeft: 3 }));
+  it("ending in the last 3 days", () => expect(trialPhase(trialFrom(T0), T0 + 6 * DAY)).toMatchObject({ phase: "ending", daysLeft: 1 }));
+  it("ended exactly at ends_at", () => expect(trialPhase(trialFrom(T0), T0 + 7 * DAY).phase).toBe("ended"));
   it("bad dates read as none", () => expect(trialPhase({ started_at: "x", ends_at: "y", active: true }, T0).phase).toBe("none"));
 });
 
@@ -30,8 +30,8 @@ describe("lockedFeatureView", () => {
     const s = state({ can_start_trial: false, trial: trialFrom(T0) });
     expect(lockedFeatureView(s, false, T0 + DAY)).toBe("open");
     expect(trialActive(s, T0 + DAY)).toBe(true);
-    expect(lockedFeatureView(s, false, T0 + 15 * DAY)).toBe("paywall");
-    expect(trialActive(s, T0 + 15 * DAY)).toBe(false);
+    expect(lockedFeatureView(s, false, T0 + 8 * DAY)).toBe("paywall");
+    expect(trialActive(s, T0 + 8 * DAY)).toBe(false);
   });
   it("trial still counts after the experiment is switched off", () =>
     expect(lockedFeatureView(state({ enabled: false, can_start_trial: false, trial: trialFrom(T0) }), false, T0 + DAY)).toBe("open"));
@@ -40,18 +40,18 @@ describe("lockedFeatureView", () => {
 describe("trialLine", () => {
   const s = state({ can_start_trial: false, trial: trialFrom(T0) });
   it("quiet while plenty of days are left", () => expect(trialLine(s, false, T0 + DAY)).toBeNull());
-  it("counts down near the end", () => expect(trialLine(s, false, T0 + 11 * DAY)?.text).toBe("3 days of Pro left."));
-  it("says last day", () => expect(trialLine(s, false, T0 + 13.5 * DAY)?.text).toBe("Last day of Pro."));
+  it("counts down near the end", () => expect(trialLine(s, false, T0 + 5 * DAY)?.text).toBe("2 days of Pro left."));
+  it("says last day", () => expect(trialLine(s, false, T0 + 6.5 * DAY)?.text).toBe("Last day of Pro."));
   it("reassures after it ends, for a week", () => {
-    expect(trialLine(s, false, T0 + 15 * DAY)?.text).toBe("Your Pro trial ended. Everything you made is still here.");
-    expect(trialLine(s, false, T0 + 22 * DAY)).toBeNull();
+    expect(trialLine(s, false, T0 + 8 * DAY)?.text).toBe("Your Pro trial ended. Everything you made is still here.");
+    expect(trialLine(s, false, T0 + 15 * DAY)).toBeNull();
   });
-  it("silent once they pay", () => expect(trialLine(s, true, T0 + 11 * DAY)).toBeNull());
+  it("silent once they pay", () => expect(trialLine(s, true, T0 + 5 * DAY)).toBeNull());
 });
 
 describe("parseExperimentState", () => {
   it("accepts the server shape", () => {
-    const p = parseExperimentState({ space_id: "s1", enabled: true, variant: "trial", trial_days: 14, paid_pro: false, can_start_trial: true, trial: null });
+    const p = parseExperimentState({ space_id: "s1", enabled: true, variant: "trial", trial_days: 7, paid_pro: false, can_start_trial: true, trial: null });
     expect(p).toEqual(state());
   });
   it("rejects junk and unknown variants", () => {
