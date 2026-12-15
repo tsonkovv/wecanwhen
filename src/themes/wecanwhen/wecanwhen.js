@@ -209,9 +209,9 @@ export const wecanwhenTheme = {
     "--radius-page": "67px",
     "--radius-chat": "28px",
     "--radius-full": "9999px",
-    "--shadow-low": "0 2px 4px light-dark(oklch(0 0 0 / 5%), oklch(0 0 0 / 25%)), 0 4px 8px light-dark(oklch(0 0 0 / 10%), oklch(0 0 0 / 40%)), inset 0 0 0 1px light-dark(transparent, oklch(1 0 0 / 8%))",
-    "--shadow-med": "0 2px 4px light-dark(oklch(0 0 0 / 5%), oklch(0 0 0 / 35%)), 0 4px 12px light-dark(oklch(0 0 0 / 10%), oklch(0 0 0 / 50%)), inset 0 0 0 1px light-dark(transparent, oklch(1 0 0 / 12%))",
-    "--shadow-high": "0 4px 6px light-dark(oklch(0 0 0 / 10%), oklch(0 0 0 / 50%)), 0 12px 24px light-dark(oklch(0 0 0 / 15%), oklch(0 0 0 / 70%)), inset 0 0 0 1px light-dark(transparent, oklch(1 0 0 / 15%))",
+    "--shadow-low": "0 1px 1px light-dark(rgba(46, 22, 73, 0.06), rgba(8, 4, 14, 0.5)), 0 3px 8px -2px light-dark(rgba(46, 22, 73, 0.09), rgba(8, 4, 14, 0.45)), 0 16px 30px -14px light-dark(rgba(46, 22, 73, 0.26), rgba(8, 4, 14, 0.75)), inset 0 1px 0 light-dark(rgba(255, 255, 255, 0.6), rgba(255, 255, 255, 0.09))",
+    "--shadow-med": "0 1px 2px light-dark(rgba(46, 22, 73, 0.08), rgba(8, 4, 14, 0.5)), 0 8px 18px -6px light-dark(rgba(46, 22, 73, 0.12), rgba(8, 4, 14, 0.5)), 0 24px 48px -18px light-dark(rgba(46, 22, 73, 0.34), rgba(8, 4, 14, 0.8)), inset 0 1px 0 light-dark(rgba(255, 255, 255, 0.75), rgba(255, 255, 255, 0.11))",
+    "--shadow-high": "0 2px 4px light-dark(rgba(46, 22, 73, 0.06), rgba(8, 4, 14, 0.4)), 0 12px 28px -8px light-dark(rgba(46, 22, 73, 0.14), rgba(8, 4, 14, 0.5)), 0 36px 72px -20px light-dark(rgba(46, 22, 73, 0.34), rgba(8, 4, 14, 0.75)), inset 0 1px 0 light-dark(rgba(255, 255, 255, 0.85), rgba(255, 255, 255, 0.1))",
     "--shadow-inset-hover": "inset 0px 0px 0px 2px #0074e24D",
     "--shadow-inset-selected": "inset 0px 0px 0px 2px #0074e280",
     "--shadow-inset-success": "inset 0px 0px 0px 2px #2f7d334D",
@@ -227,10 +227,20 @@ export const wecanwhenTheme = {
     "--focus-outline-color": "light-dark(#7C5CEB, #C9A7F2)"
   },
   localTokens: {
-    "--astryx-theme-neutral-color-status-fill-accent": "light-dark(#0074e2, #6d9cfe)"
+    "--astryx-theme-neutral-color-status-fill-accent": "light-dark(#0074e2, #6d9cfe)",
+    "--shadow-pressed": "0 0 1px light-dark(rgba(46, 22, 73, 0.08), rgba(8, 4, 14, 0.45)), 0 1px 2px -1px light-dark(rgba(46, 22, 73, 0.06), rgba(8, 4, 14, 0.3)), 0 2px 4px -4px light-dark(rgba(46, 22, 73, 0), rgba(8, 4, 14, 0)), inset 0 1px 2px light-dark(rgba(46, 22, 73, 0.08), rgba(8, 4, 14, 0.35))",
+    "--shadow-accent": "0 1px 1px light-dark(rgba(46, 22, 73, 0.18), rgba(8, 4, 14, 0.5)), 0 6px 14px -6px light-dark(color-mix(in oklch, var(--color-accent) 70%, transparent), rgba(8, 4, 14, 0.6)), inset 0 1px 0 light-dark(rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0.5)), inset 0 -2px 0 light-dark(rgba(8, 4, 14, 0.18), rgba(46, 22, 73, 0.16))",
+    "--shadow-accent-pressed": "0 0 1px light-dark(rgba(46, 22, 73, 0.2), rgba(8, 4, 14, 0.5)), 0 2px 4px -3px light-dark(color-mix(in oklch, var(--color-accent) 50%, transparent), rgba(8, 4, 14, 0.4)), inset 0 1px 2px light-dark(rgba(8, 4, 14, 0.2), rgba(46, 22, 73, 0.2)), inset 0 -1px 0 light-dark(rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.2))",
+    "--shadow-bevel": "inset 0 1px 0 light-dark(rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0.08)), inset 0 -1px 0 light-dark(rgba(46, 22, 73, 0.07), rgba(8, 4, 14, 0.3))",
+    "--shadow-recessed": "inset 0 1px 2px light-dark(rgba(46, 22, 73, 0.07), rgba(8, 4, 14, 0.35)), inset 0 -1px 0 light-dark(rgba(255, 255, 255, 0.6), rgba(255, 255, 255, 0.04))"
   },
   __localTokenOwners: {
-    "--astryx-theme-neutral-color-status-fill-accent": "neutral"
+    "--astryx-theme-neutral-color-status-fill-accent": "neutral",
+    "--shadow-pressed": "wecanwhen",
+    "--shadow-accent": "wecanwhen",
+    "--shadow-accent-pressed": "wecanwhen",
+    "--shadow-bevel": "wecanwhen",
+    "--shadow-recessed": "wecanwhen"
   },
   __localTokenLineage: ["neutral","wecanwhen"],
   components: {
@@ -353,6 +363,30 @@ export const wecanwhenTheme = {
       "variant:destructive": {
         "backgroundColor": "var(--color-error-muted)",
         "color": "var(--color-on-error-muted)"
+      },
+      "variant:primary": {
+        "boxShadow": "var(--shadow-accent)",
+        "transition": "transform var(--duration-fast, 150ms) var(--ease-standard, ease), box-shadow var(--duration-fast, 150ms) var(--ease-standard, ease)",
+        ":active": {
+          "boxShadow": "var(--shadow-accent-pressed)",
+          "transform": "translateY(1px)"
+        },
+        ":disabled": {
+          "boxShadow": "none",
+          "transform": "none"
+        }
+      },
+      "variant:secondary": {
+        "boxShadow": "var(--shadow-low)",
+        "transition": "transform var(--duration-fast, 150ms) var(--ease-standard, ease), box-shadow var(--duration-fast, 150ms) var(--ease-standard, ease)",
+        ":active": {
+          "boxShadow": "var(--shadow-pressed)",
+          "transform": "translateY(1px)"
+        },
+        ":disabled": {
+          "boxShadow": "none",
+          "transform": "none"
+        }
       }
     },
     "badge": {
@@ -403,7 +437,8 @@ export const wecanwhenTheme = {
     },
     "segmented-control": {
       "base": {
-        "padding": "var(--spacing-1)"
+        "padding": "var(--spacing-1)",
+        "boxShadow": "var(--shadow-recessed)"
       }
     },
     "segmented-control-item": {
@@ -420,7 +455,7 @@ export const wecanwhenTheme = {
         "height": "max(calc(var(--size-element-lg) - 8px), 1lh)"
       },
       "selected": {
-        "boxShadow": "none"
+        "boxShadow": "var(--shadow-low)"
       }
     },
     "switch": {
@@ -443,7 +478,8 @@ export const wecanwhenTheme = {
     },
     "card": {
       "base": {
-        "padding": "var(--spacing-3)"
+        "padding": "var(--spacing-3)",
+        "boxShadow": "var(--shadow-low)"
       },
       "variant:blue": {
         "--color-text-secondary": "light-dark(#474747, #b9b9b9)"
@@ -471,11 +507,49 @@ export const wecanwhenTheme = {
       },
       "variant:yellow": {
         "--color-text-secondary": "light-dark(#474747, #b9b9b9)"
+      },
+      "elevation:med": {
+        "boxShadow": "var(--shadow-med)"
+      },
+      "elevation:high": {
+        "boxShadow": "var(--shadow-high)"
+      },
+      "variant:muted": {
+        "boxShadow": "var(--shadow-recessed)"
+      },
+      "variant:transparent": {
+        "boxShadow": "none"
       }
     },
     "section": {
       "base": {
         "padding": "var(--spacing-3)"
+      }
+    },
+    "clickable-card": {
+      "base": {
+        "boxShadow": "var(--shadow-low)",
+        "transition": "transform var(--duration-fast, 150ms) var(--ease-standard, ease), box-shadow var(--duration-fast, 150ms) var(--ease-standard, ease)",
+        ":active": {
+          "boxShadow": "var(--shadow-pressed)",
+          "transform": "translateY(1px) scale(0.99)"
+        }
+      },
+      "variant:muted": {
+        "boxShadow": "var(--shadow-recessed)"
+      },
+      "variant:transparent": {
+        "boxShadow": "none"
+      }
+    },
+    "bottom-sheet": {
+      "base": {
+        "boxShadow": "var(--shadow-high)"
+      }
+    },
+    "popover": {
+      "base": {
+        "boxShadow": "var(--shadow-med)"
       }
     },
     "toggle-button": {
