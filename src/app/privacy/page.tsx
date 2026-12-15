@@ -67,6 +67,10 @@ export default function Privacy() {
           shopping lists, notes, polls and votes, costs, shares and payments between members;
         </li>
         <li>
+          photos you share as the photo of the day in a shared space, with an optional caption, and who hearted or
+          reported a photo (see Photos below);
+        </li>
+        <li>
           names of people you add to a space who have no account (for example a child or a flatmate), as you typed them;
         </li>
         <li>
@@ -90,6 +94,18 @@ export default function Privacy() {
         not receive or store them. Anyone you send the link to can read what is in it, so share it only with the
         people you mean. Your browser remembers the name you typed, on your device only, so you do not have to type it
         again.
+      </p>
+
+      <h2>Photos</h2>
+      <p>
+        With an account, each member can share one photo a day in a shared space. Before a photo leaves your phone, it
+        is resized and saved again on your device, which removes its location and camera details (EXIF). It is stored
+        in a private storage area in the EU and only members of that space can see it, through links that expire
+        after an hour. Photos are deleted automatically 30 days after they are shared; use Save to phone to keep one.
+        You can delete your own photo at any time, and the owner of the space can remove any photo in it. If you
+        report a photo, it is hidden for you at once; if two members report it, it is hidden for everyone and we
+        review it, and we delete it if it breaks our <Link href="/terms">terms</Link> or the law. Only share photos
+        of other people if they are happy with it.
       </p>
 
       <h2>Calendar files</h2>
@@ -144,7 +160,7 @@ export default function Privacy() {
       <p>These providers process data for us, only on our instructions and under data processing agreements:</p>
       <ul>
         <li>
-          <strong>Supabase</strong>: database, sign-in and server functions. Your account and synced spaces are stored
+          <strong>Supabase</strong>: database, sign-in, photo storage and server functions. Your account and synced spaces are stored
           in its EU region (Frankfurt, Germany).
         </li>
         <li>
@@ -176,6 +192,11 @@ export default function Privacy() {
           In spaces shared with others, your past entries stay as “Former member”, without your name or account, so
           shared plans and balances stay correct.
         </li>
+        <li>
+          Photos of the day: 30 days after they are shared, or sooner if you delete them, the space owner removes them,
+          or you delete your account; your photos and hearts go with your account. Removed photo files are cleared
+          from storage within a day.
+        </li>
         {backups && <li>Database backups: {backups}.</li>}
         {logs && <li>Website access logs: {logs}.</li>}
         <li>Invoices and tax records, once Pro is on sale: as long as tax and accounting law requires.</li>
@@ -193,7 +214,7 @@ export default function Privacy() {
         <li>withdraw consent at any time, where we ever ask for it.</li>
       </ul>
       <p>
-        When signed in, you can download all your account data (as a JSON file) or delete your account yourself on the
+        When signed in, you can download all your account data (as a JSON file, with the photos you shared) or delete your account yourself on the
         You tab. For anything else, write to {mail} from the email address of your account, so we can check it is you.
         We reply within one month. If a request is complex we may need two more months, and we will tell you why within
         the first month. Using your rights is free.

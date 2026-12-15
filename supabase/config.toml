@@ -15,3 +15,7 @@ verify_jwt = false
 # webhook signatures (no Supabase user sessions), see supabase/functions/_shared/hq.ts.
 [functions.hq-api]
 verify_jwt = false
+
+# Photo of the day purge (WCW-061): called by pg_cron with its own token, no user session.
+[functions.photo-sweep]
+verify_jwt = false

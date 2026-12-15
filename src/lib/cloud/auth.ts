@@ -4,6 +4,7 @@ import { useSyncExternalStore } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { cloud } from "./client";
 import { normalizeCode, normalizeEmail } from "./config";
+import { forgetPhotos } from "./dayPhotos";
 
 type AuthState = { ready: boolean; session: Session | null };
 let snapshot: AuthState = { ready: false, session: null };
@@ -74,4 +75,5 @@ export async function verifyCode(email: string, rawCode: string): Promise<void> 
 export async function signOut(): Promise<void> {
   const c = await cloud();
   await c?.auth.signOut({ scope: "local" });
+  forgetPhotos(); // shared photos are never kept on a signed-out device
 }

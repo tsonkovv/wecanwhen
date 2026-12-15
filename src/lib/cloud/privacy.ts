@@ -6,6 +6,7 @@
  */
 import { ME, type State } from "../store";
 import { cloud } from "./client";
+import { deleteMyPhotoFiles, exportMyPhotos, forgetPhotos } from "./dayPhotos";
 
 export class PrivacyError extends Error {}
 
@@ -60,7 +61,13 @@ export const exportFileName = (d = new Date()) => `wecanwhen-account-${d.toISOSt
 
 /** Downloads everything this account can see, as JSON (GDPR access and portability). */
 export async function downloadAccountData(): Promise<void> {
-  const data = await call<unknown>("export_my_data");
+  const data = await call<Record<string, unknown>>("export_my_data");
+  // Photo of the day (WCW-061): rows plus the files themselves, so the export is complete.
+  try {
+    Object.assign(data, await exportMyPhotos(await client()));
+  } catch (e) {
+    throw new PrivacyError(privacyMessage(e instanceof Error ? { message: e.message } : (e as { message?: string; code?: string })));
+  }
   const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
@@ -79,5 +86,9 @@ export async function handOverSpace(spaceId: string, memberId: string): Promise<
  * (see AccountPrivacy): the account no longer exists, so nothing can upload.
  */
 export async function deleteAccount(): Promise<void> {
+  // Photo files first, while this account may still delete them; rows go with the account,
+  // and the daily sweep removes any file left behind.
+  try { await deleteMyPhotoFiles(await client()); } catch { /* the sweep covers it */ }
   await call<void>("delete_my_account");
+  forgetPhotos();
 }
