@@ -82,6 +82,10 @@ const small = (p) => p.evaluate(() => [...document.querySelectorAll('main [role=
   ok(await p.getByText(/Added “Recycling”, every month/).count() >= 1, 'chip tapped after typing wins; saved as “Recycling”');
   const saved2 = await p.evaluate(() => (JSON.parse(localStorage.getItem('wcw-data-v1') || '{}').tasks || []).find((t) => t.title === 'Recycling'));
   ok(saved2 && (!first || first === 'Me' || saved2.assignee !== undefined), `the name in the line (${first}) became Who`);
+  // A line handed in (?title=, Today's suggestion chips) fills the to-do like typing.
+  await p.goto(B + '/app/add?type=task&title=' + encodeURIComponent('Bins every tue'));
+  await p.getByRole('textbox', { name: 'Task' }).first().waitFor();
+  ok(await p.getByRole('group', { name: 'Repeats' }).getByRole('button', { name: 'Weekly', pressed: true }).count() === 1, 'a handed-in line sets Repeats like typing');
   // Grocery suggestions (WCW-069 step 3): the demo's Home has a few weeks of shopping behind it.
   await p.goto(B + '/app/spaces');
   await p.getByText('Home', { exact: true }).first().click();
@@ -113,7 +117,7 @@ const small = (p) => p.evaluate(() => [...document.querySelectorAll('main [role=
   await p.waitForTimeout(300);
   await p.screenshot({ path: `${SHOTS}/wcw-069-quick-poll.png` });
   ok((await small(p)).length === 0, `poll form tap targets ≥ 40 px ${JSON.stringify(await small(p))}`);
-  await p.getByRole('button', { name: 'Create poll with 3 options' }).click();
+  await p.getByRole('button', { name: 'Add poll with 3 options' }).click();
   await p.waitForURL(/\/app\/space/);
   ok(await p.getByText('Tacos').count() >= 1, 'poll saved with the pasted options');
   ok(errors.length === 0, 'no page errors: ' + errors.join(' | '));

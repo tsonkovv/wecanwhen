@@ -71,11 +71,14 @@ export default function AddSheets({ step, setStep, opts, nonce }: { step: "pick"
       {ADD_KINDS.map((k) => (
         <FormSheet key={k.k} isOpen={step === k.k} onOpenChange={closeForm} label={k.title} height="hug" padding={4}>
           <VStack gap={4}>
-            <HStack gap={2} vAlign="center">
-              {opts.taskId && k.k === "task"
-                ? <IconButton size="lg" label="Close" variant="ghost" icon={<Icon icon="chevronLeft" />} onClick={() => setStep(null)} />
-                : <IconButton size="lg" label="Back to all choices" variant="ghost" icon={<Icon icon="chevronLeft" />} onClick={() => setStep("pick")} />}
-              <Heading level={2}>{opts.taskId && k.k === "task" ? "To-do" : k.title}</Heading>
+            {/* One header everywhere: title, X at the end. A form pushed over "Add something" also
+                gets a back chevron to it; a form opened straight from a screen has nothing behind it. */}
+            <HStack gap={2} vAlign="center" hAlign="between">
+              <HStack gap={1} vAlign="center">
+                {stacked && step === k.k && <IconButton size="lg" label="Back to all choices" variant="ghost" icon={<Icon icon="chevronLeft" />} onClick={() => setStep("pick")} />}
+                <Heading level={2}>{editingKind(opts) === k.k ? EDIT_TITLE[k.k] : k.title}</Heading>
+              </HStack>
+              <IconButton size="lg" label="Close" variant="ghost" icon={<Icon icon={glyph("x")} />} onClick={() => { haptic("soft"); setStep(null); }} />
             </HStack>
             {step === k.k && <AddForm key={nonce} kind={k.k} s={s} opts={opts} onDone={done} />}
           </VStack>
@@ -84,3 +87,8 @@ export default function AddSheets({ step, setStep, opts, nonce }: { step: "pick"
     </>
   );
 }
+
+/** Which form an existing item opens in: there is no "all choices" to go back to then. */
+const editingKind = (o: AddOptions): AddKind | null =>
+  o.taskId ? "task" : o.eventId ? "event" : o.expenseId ? "expense" : o.shopId ? "shopping" : null;
+const EDIT_TITLE: Record<AddKind, string> = { task: "To-do", event: "Change plan", expense: "Change cost", shopping: "Change item", poll: "Poll", note: "Note" };

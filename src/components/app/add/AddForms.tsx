@@ -27,7 +27,8 @@ import { VStack } from "@astryxdesign/core/VStack";
 import { glyph } from "@/components/ui/glyph";
 import { asDate, asTime } from "@/components/ui/dateTypes";
 import { defaultSpaceId } from "@/components/app/SpaceSwitcher";
-import { addDays, atLocal, fmtDateShort, fmtWeekdayShort, fmtTime, hhmmFromMs, intervalFrom, todayISO } from "@/lib/dates";
+import { addDays, atLocal, fmtDateShort, fmtWeekdayShort, fmtTime, hhmmFromMs, intervalFrom, isoFromMs, todayISO } from "@/lib/dates";
+import { asksForDate, optionIdeas, questionIdeas } from "@/lib/domain/pollIdeas";
 import { nextWeekday, parseQuickExpense, parseQuickPlan, parseQuickTask, removeSpans, stillAhead, usualSlot, type QuickPlan, type QuickSpan, type QuickTaskSpan } from "@/lib/domain/quickEntry";
 import { formatMoney, parseAmountMinor, splitEqually, type Currency } from "@/lib/domain/money";
 import { splitByItems } from "@/lib/domain/budget";
@@ -38,7 +39,7 @@ import { downloadPlanIcs } from "@/lib/calendarFile";
 import { KIND_ICON } from "./kinds";
 import { BuyAgain } from "./BuyAgain";
 import { ChipRow, ChipStrip, SpaceChoice } from "./Chips";
-import { ActionError, actions, FORMER_MEMBER, spaceById, ME, type State } from "@/lib/store";
+import { ActionError, actions, FORMER_MEMBER, spaceById, ME, parseQty, type Expense, type State } from "@/lib/store";
 import { haptic, weekStartDay } from "@/lib/prefs";
 
 export type AddKind = "event" | "task" | "shopping" | "poll" | "expense" | "note";
@@ -51,6 +52,12 @@ export type AddOptions = {
   among?: string[];
   /** Open an existing to-do to see and change its details (WCW-058). */
   taskId?: string;
+  /** Open an existing plan, cost or shopping item to change it (WCW-069). */
+  eventId?: string;
+  expenseId?: string;
+  shopId?: string;
+  /** Opened from inside a space (its tab): the space is given, so the form doesn't ask. */
+  inSpace?: boolean;
   /** Plan in a free stretch (Today by hour, WCW-066): start and end as HH:MM on `date`. */
   from?: string;
   to?: string;
@@ -61,7 +68,7 @@ export function AddForm({ kind, ...p }: FormProps & { kind: AddKind }) {
   switch (kind) {
     case "event": return <EventForm {...p} />;
     case "task": return <TaskForm {...p} />;
-    case "shopping": return <ShoppingForm {...p} />;
+    case "shopping": return p.opts.shopId ? <ShopItemForm {...p} /> : <ShoppingForm {...p} />;
     case "poll": return <PollForm {...p} />;
     case "expense": return <ExpenseForm {...p} />;
     case "note": return <NoteForm {...p} />;
@@ -120,12 +127,17 @@ const SLOT_CHIPS: { label: string; from: string; to: string }[] = [
 function EventForm({ s, opts, onDone }: FormProps) {
   // The clock when the sheet opened: enough for "later today", and keeps render pure.
   const [{ today, now }] = useState(() => ({ today: todayISO(), now: hhmmFromMs(Date.now()) }));
-  const [spaceId, setSpaceId] = useState(opts.spaceId ?? defaultSpaceId(s));
+  // Changing a saved plan: its name is not read for days and times, its day and time are picks.
+  const editing = opts.eventId ? s.events.find((e) => e.id === opts.eventId) : undefined;
+  const [spaceId, setSpaceId] = useState(editing?.spaceId ?? opts.spaceId ?? defaultSpaceId(s));
   // A free stretch picked on Today (WCW-066) arrives as a day, a from and a to: kept as picks.
-  const [line, setLine] = useState(opts.title ?? "");
-  const [pick, setPick] = useState<Pick>({ date: opts.date, ...(opts.from && opts.to ? { from: opts.from, to: opts.to } : {}) });
+  const [line, setLine] = useState(editing?.title ?? opts.title ?? "");
+  const [pick, setPick] = useState<Pick>(() => editing
+    ? { date: isoFromMs(editing.start), ...(editing.allDay ? { allDay: true } : { from: hhmmFromMs(editing.start), to: hhmmFromMs(editing.end), allDay: false }) }
+    : { date: opts.date, ...(opts.from && opts.to ? { from: opts.from, to: opts.to } : {}) });
   const [err, setErr] = useState("");
-  const q = useMemo(() => parseQuickPlan(line, today, now), [line, today, now]);
+  const parsed = useMemo(() => parseQuickPlan(line, today, now), [line, today, now]);
+  const q: QuickPlan = editing ? { title: line, spans: [] } : parsed;
   const usual = useMemo(
     () => usualSlot([...s.events].filter((e) => !e.allDay).sort((a, b) => b.start - a.start).map((e) => ({ from: hhmmFromMs(e.start), to: hhmmFromMs(e.end) }))),
     [s.events],
@@ -138,7 +150,7 @@ function EventForm({ s, opts, onDone }: FormProps) {
   const title = (q.title || line).trim();
 
   const type = (v: string) => {
-    const next = parseQuickPlan(v, today, now);
+    const next = editing ? q : parseQuickPlan(v, today, now);
     // Typing a new day or time takes over from an earlier pick; the pickers win otherwise.
     setPick((p) => ({
       ...p,
@@ -160,12 +172,17 @@ function EventForm({ s, opts, onDone }: FormProps) {
 
   return (
     <Form
-      submit="Add plan"
+      submit={editing ? "Save" : "Add plan"}
       onSubmit={() => {
         if (!title) return setErr(line.trim() ? "Add what the plan is, like “Dinner”." : "Give the plan a name.");
         if (!allDay && to <= from && !(to < "06:00")) return setErr("End after it starts (or before 06:00 for overnight).");
         const iv = allDay ? intervalFrom(date, "00:00", "00:00") : intervalFrom(date, from, to);
         const t = title.charAt(0).toUpperCase() + title.slice(1);
+        if (editing) {
+          // Same plan, same id: who's in and where it came from stay with it.
+          actions.put("events", { ...editing, title: t, allDay, ...iv });
+          return onDone({ message: `Saved “${t}”`, href: `/app/calendar?date=${date}`, undo: () => actions.put("events", editing) });
+        }
         const id = actions.addEvent({ spaceId, title: t, allDay, ...iv });
         notifyMoment("plan");
         onDone({ message: `“${t}” is in the calendar`, href: `/app/calendar?date=${date}`, undo: () => actions.deleteEvent(id), celebrate: true });
@@ -177,8 +194,8 @@ function EventForm({ s, opts, onDone }: FormProps) {
           value={line}
           onChange={type}
           placeholder="Dinner Fri 7pm"
-          description={q.spans.length || q.timeGuessed ? undefined : "Add a day or time to the name and it fills in below."}
-          hasAutoFocus
+          description={editing || q.spans.length || q.timeGuessed ? undefined : "Add a day or time to the name and it fills in below."}
+          hasAutoFocus={!editing}
           enterKeyHint="done"
           autoComplete="off"
           status={err ? { type: "error", message: err } : undefined}
@@ -196,7 +213,7 @@ function EventForm({ s, opts, onDone }: FormProps) {
           </HStack>
         )}
       </VStack>
-      <SpaceChoice s={s} value={spaceId} onChange={setSpaceId} />
+      {!editing && !opts.inSpace && <SpaceChoice s={s} value={spaceId} onChange={setSpaceId} />}
       <VStack gap={2}>
         <DateInput label="Day" value={asDate(date)} onChange={(v) => v && setPick((p) => ({ ...p, date: v }))} format="date_weekday" weekStartsOn={weekStartDay()} />
         <ChipStrip>
@@ -231,23 +248,29 @@ function TaskForm({ s, opts, onDone }: FormProps) {
   const editing = opts.taskId ? s.tasks.find((t) => t.id === opts.taskId) : undefined;
   const d = editing ? clean(editing as unknown as Record<string, unknown> & { due?: string }) : {};
   const [spaceId, setSpaceId] = useState(editing?.spaceId ?? opts.spaceId ?? defaultSpaceId(s));
-  const [title, setTitle] = useState(editing?.title ?? "");
-  const [due, setDue] = useState<string | undefined>(editing ? editing.due : opts.date);
-  const [who, setWho] = useState(editing?.assignee ?? "");
-  const [repeat, setRepeat] = useState("never");
+  const [{ today, now }] = useState(() => ({ today: todayISO(), now: hhmmFromMs(Date.now()) }));
+  // A line handed in (a suggestion chip, "Bins every Tue Sam") fills in like a typed one.
+  const [given] = useState(() => {
+    if (editing || !opts.title) return undefined;
+    const ppl = (spaceById(s, spaceId)?.members ?? []).filter((m) => m.id !== ME).map((m) => ({ id: m.id, name: nameOf(s, m.id) }));
+    return parseQuickTask(opts.title, today, now, ppl, true);
+  });
+  const [title, setTitle] = useState(editing?.title ?? opts.title ?? "");
+  const [due, setDue] = useState<string | undefined>(editing ? editing.due : given?.due ?? opts.date);
+  const [who, setWho] = useState(editing?.assignee ?? given?.who ?? "");
+  const [repeat, setRepeat] = useState(given?.repeat ?? "never");
   const [turns, setTurns] = useState(false);
   const [kind, setKind] = useState<TaskKind | undefined>(d.kind);
-  const [timed, setTimed] = useState(!!d.time);
-  const [time, setTime] = useState(d.time ?? "09:00");
+  const [timed, setTimed] = useState(!!d.time || !!given?.time);
+  const [time, setTime] = useState(d.time ?? given?.time ?? "09:00");
   const [mins, setMins] = useState(d.mins ?? DEFAULT_MINS);
   const [place, setPlace] = useState(d.place ?? "");
   const [note, setNote] = useState(d.note ?? "");
   const [onlyMe, setOnlyMe] = useState(!!d.private);
   // Rarely used fields wait behind one row; an edit that already has them opens it.
-  const [more, setMore] = useState(!!(d.kind || d.time || d.place || d.note || d.private));
+  const [more, setMore] = useState(!!(d.kind || d.time || d.place || d.note || d.private || given?.time));
   const [picking, setPicking] = useState(false);
   const [err, setErr] = useState("");
-  const [{ today, now }] = useState(() => ({ today: todayISO(), now: hhmmFromMs(Date.now()) }));
   const sp = spaceById(s, spaceId);
   const members = sp?.members ?? [];
   const shared = !!sp && sp.kind !== "personal";
@@ -321,7 +344,7 @@ function TaskForm({ s, opts, onDone }: FormProps) {
           </HStack>
         )}
       </VStack>
-      {!editing && <SpaceChoice s={s} value={spaceId} onChange={(id) => { setSpaceId(id); setWho(""); setOnlyMe(false); }} />}
+      {!editing && !opts.inSpace && <SpaceChoice s={s} value={spaceId} onChange={(id) => { setSpaceId(id); setWho(""); setOnlyMe(false); }} />}
       <VStack gap={2}>
         <Text type="label">{pro ? "Day" : "Due"}</Text>
         <ChipStrip>
@@ -458,6 +481,40 @@ const REPEATS: { value: string; label: string; chip?: string; rule?: { every: Re
   { value: "month", label: "Every month", chip: "Monthly", rule: { every: "month", interval: 1 } },
 ];
 
+/** One item on the list, changed (WCW-069): name and amount in one line, as it was typed. */
+function ShopItemForm({ s, opts, onDone }: FormProps) {
+  const item = s.shopping.find((x) => x.id === opts.shopId);
+  const [text, setText] = useState(item ? (item.qty ? `${item.qty} ${item.title}` : item.title) : "");
+  const [err, setErr] = useState("");
+  if (!item) return <Text color="secondary">This item is no longer on the list.</Text>;
+  const { title, qty } = parseQty(text);
+  return (
+    <Form
+      submit="Save"
+      onSubmit={() => {
+        if (!title) return setErr("What should it say?");
+        const next = { ...item, title, qty };
+        if (!qty) delete next.qty;
+        actions.put("shopping", next);
+        onDone({ message: `Saved ${qty ? `${qty} ${title}` : title}`, href: `/app/space?id=${item.spaceId}&tab=shopping`, undo: () => actions.put("shopping", item) });
+      }}
+    >
+      <TextInput
+        label="Item"
+        description="Put the amount first: “2 oat milk”, “500 g flour”."
+        value={text}
+        onChange={(v) => { setText(v); setErr(""); }}
+        autoComplete="off"
+        enterKeyHint="done"
+        status={err ? { type: "error", message: err } : undefined}
+      />
+      {qty && title && (
+        <Text type="supporting" color="secondary" hasTabularNumbers aria-live="polite"><span key={qty} className="quick-chip">{title}, × {qty}</span></Text>
+      )}
+    </Form>
+  );
+}
+
 function ShoppingForm({ s, opts, onDone }: FormProps) {
   const [spaceId, setSpaceId] = useState(opts.spaceId ?? defaultSpaceId(s));
   const [text, setText] = useState("");
@@ -487,7 +544,7 @@ function ShoppingForm({ s, opts, onDone }: FormProps) {
         status={err ? { type: "error", message: err } : undefined}
       />
       <BuyAgain spaceId={spaceId} onList={onList} onPick={(t) => { setText((v) => (v.trim() ? `${v.replace(/[\s,]+$/, "")}, ${t}` : t)); setErr(""); }} />
-      <SpaceChoice s={s} value={spaceId} onChange={setSpaceId} />
+      {!opts.inSpace && <SpaceChoice s={s} value={spaceId} onChange={setSpaceId} />}
     </Form>
   );
 }
@@ -498,25 +555,26 @@ function NoteForm({ s, opts, onDone }: FormProps) {
   const [err, setErr] = useState("");
   return (
     <Form
-      submit="Save note"
+      submit="Add note"
       onSubmit={() => {
         if (!text.trim()) return setErr("The note is empty.");
         const id = actions.addNote(spaceId, text);
-        onDone({ message: "Note saved", href: `/app/space?id=${spaceId}&tab=notes`, undo: () => actions.deleteNote(id) });
+        onDone({ message: "Note added", href: `/app/space?id=${spaceId}&tab=notes`, undo: () => actions.deleteNote(id) });
       }}
     >
       <TextArea label="Note" rows={5} value={text} onChange={(v) => { setText(v); setErr(""); }} maxLength={2000} placeholder="Wi-Fi password, door code, gift ideas…" status={err ? { type: "error", message: err } : undefined} />
-      <SpaceChoice s={s} value={spaceId} onChange={setSpaceId} />
+      {!opts.inSpace && <SpaceChoice s={s} value={spaceId} onChange={setSpaceId} />}
     </Form>
   );
 }
 
 function PollForm({ s, opts, onDone }: FormProps) {
   const shared = s.spaces.filter((x) => x.kind !== "personal");
-  const [spaceId, setSpaceId] = useState(opts.spaceId && shared.some((x) => x.id === opts.spaceId) ? opts.spaceId : defaultSpaceId(s));
-  const [q, setQ] = useState("");
+  const [spaceId, setSpaceId] = useState(opts.spaceId && shared.some((x) => x.id === opts.spaceId) ? opts.spaceId : shared.find((x) => x.id === defaultSpaceId(s))?.id ?? shared[0]?.id ?? "");
+  const [q, setQ] = useState(opts.title ?? "");
   const [options, setOptions] = useState(["", ""]);
   const [deadline, setDeadline] = useState<string | undefined>();
+  const [picking, setPicking] = useState(false);
   const [err, setErr] = useState("");
   const [today] = useState(todayISO);
   // Options grow by themselves (WCW-069): filling the last one opens the next, up to 8;
@@ -528,41 +586,71 @@ function PollForm({ s, opts, onDone }: FormProps) {
       if (next.length < 8 && next[next.length - 1].trim()) next.push("");
       return next;
     });
-  const closeChips: [string, string][] = [[addDays(today, 1), "Tomorrow"], [nextWeekday(addDays(today, 1), 5), "Friday"], [addDays(today, 7), "In a week"]];
+  // An idea fills the first empty option (and the list grows behind it, as when typing).
+  const takeIdea = (label: string) => { haptic("tap"); const i = options.findIndex((o) => !o.trim()); setOption(i < 0 ? options.length - 1 : i, label); setErr(""); };
+  // What this space asked before, and what those polls offered (WCW-069).
+  const past = useMemo(() => s.polls.filter((p) => p.spaceId === spaceId).map((p) => ({ question: p.question, options: p.options.map((o) => o.label), createdAt: p.createdAt })), [s.polls, spaceId]);
+  const asks = q.trim() ? [] : questionIdeas(past);
+  const ideas = optionIdeas(q, past, options).slice(0, options.length >= 8 ? 0 : 5);
+  // Two closing days and "Pick day" fit one row on a phone.
+  const fri = nextWeekday(addDays(today, 1), 5);
+  const closeChips: [string, string][] = [[fri, fri === addDays(today, 1) ? "Tomorrow" : fmtWeekdayShort(fri)], [addDays(today, 7), "In a week"]];
+  const offChip = !!deadline && !closeChips.some(([d]) => d === deadline);
   const filled = options.filter((o) => o.trim()).length;
   if (!shared.length) return <Text color="secondary">Polls are for shared spaces. Create one in Spaces first.</Text>;
   return (
     <Form
-      submit={filled >= 2 ? `Create poll with ${filled} options` : "Create poll"}
+      submit={filled >= 2 ? `Add poll with ${filled} options` : "Add poll"}
       onSubmit={() => {
         if (!q.trim()) return setErr("Ask a question.");
         try {
           const id = actions.addPoll(spaceId, q, options.map((label) => ({ label })), deadline);
           notifyMoment("poll");
-          onDone({ message: "Poll created. Everyone can vote now.", href: `/app/space?id=${spaceId}&tab=polls`, undo: () => actions.deletePoll(id) });
+          onDone({ message: "Poll added. Everyone can vote now.", href: `/app/space?id=${spaceId}&tab=polls`, undo: () => actions.deletePoll(id) });
         } catch (x) {
-          setErr(x instanceof ActionError ? x.message : "Couldn’t create the poll.");
+          setErr(x instanceof ActionError ? x.message : "Couldn’t add the poll.");
         }
       }}
     >
-      <TextInput label="Question" value={q} onChange={(v) => { setQ(v); setErr(""); }} placeholder="Where should we eat?" hasAutoFocus status={err ? { type: "error", message: err } : undefined} />
-      <SpaceChoice s={s} value={spaceId} onChange={setSpaceId} sharedOnly />
-      {options.map((o, i) => (
-        <span key={i} className={i > 1 ? "quick-chip" : undefined}>
-          <TextInput label={`Option ${i + 1}`} isOptional={i > 1} value={o} onChange={(v) => setOption(i, v)} placeholder={i === 0 ? "Pizza" : i === 1 ? "Ramen" : "Another idea"} autoComplete="off" />
-        </span>
-      ))}
       <VStack gap={2}>
-        <DateInput label="Voting closes" isOptional value={deadline ? asDate(deadline) : undefined} onChange={setDeadline} hasClear format="date" weekStartsOn={weekStartDay()} />
+        <TextInput label="Question" value={q} onChange={(v) => { setQ(v); setErr(""); }} placeholder="Where should we eat?" hasAutoFocus={!opts.title} autoComplete="off" status={err ? { type: "error", message: err } : undefined} />
+        {asks.length > 0 && (
+          <ChipStrip>
+            <HStack gap={2} role="group" aria-label="Things people often ask">
+              {asks.map((a) => <span key={a} className="quick-chip"><Button variant="secondary" label={a} onClick={() => { haptic("tap"); setQ(a); setErr(""); }} /></span>)}
+            </HStack>
+          </ChipStrip>
+        )}
+        {asksForDate(q) && <Text type="supporting" color="secondary">Picking a date? Find time compares everyone’s free days and turns the winner into a plan.</Text>}
+      </VStack>
+      {!opts.inSpace && <SpaceChoice s={s} value={spaceId} onChange={setSpaceId} sharedOnly />}
+      <VStack gap={2}>
+        <Text type="label">Options</Text>
+        {options.map((o, i) => (
+          <span key={i} className={i > 1 ? "quick-chip" : undefined}>
+            <TextInput label={`Option ${i + 1}`} isLabelHidden value={o} onChange={(v) => { setOption(i, v); setErr(""); }} placeholder={i < 2 ? `Option ${i + 1}` : "Add an option"} autoComplete="off" />
+          </span>
+        ))}
+        {ideas.length > 0 && (
+          <ChipStrip>
+            <HStack gap={2} role="group" aria-label="Option ideas">
+              {ideas.map((a) => <span key={a} className="quick-chip"><Button variant="secondary" icon={<Icon icon={glyph("plus")} />} label={a} onClick={() => takeIdea(a)} /></span>)}
+            </HStack>
+          </ChipStrip>
+        )}
+      </VStack>
+      <VStack gap={2}>
+        <Text type="label">Voting closes <Text as="span" type="supporting" color="secondary">· Optional</Text></Text>
         <ChipStrip>
           <HStack gap={2} role="group" aria-label="Quick closing days">
           {closeChips.filter(([d], i, a) => a.findIndex(([x]) => x === d) === i).map(([d, label]) => (
-            <ToggleButton key={label} label={label} isPressed={deadline === d} onPressedChange={(on) => { haptic("tap"); setDeadline(on ? d : undefined); }} />
+            <ToggleButton key={label} label={label} isPressed={deadline === d && !picking} onPressedChange={(on) => { haptic("tap"); setPicking(false); setDeadline(on ? d : undefined); }} />
           ))}
+          <ToggleButton label={offChip && deadline ? `${fmtWeekdayShort(deadline)} ${Number(deadline.slice(8))}` : "Pick day"} icon={<Icon icon={glyph("calendar")} />} isPressed={picking || offChip} onPressedChange={(on) => { haptic("tap"); if (offChip && !picking) return setPicking(true); setPicking(on); if (!on && offChip) setDeadline(undefined); }} />
           </HStack>
         </ChipStrip>
+        {picking && <DateInput label="Voting closes" isLabelHidden value={deadline ? asDate(deadline) : undefined} onChange={setDeadline} hasClear format="date_weekday" weekStartsOn={weekStartDay()} />}
       </VStack>
-      <Text type="supporting" color="secondary">Choosing between dates? Use Find time: its options turn into calendar plans.</Text>
     </Form>
   );
 }
@@ -574,20 +662,34 @@ const CURRENCY_OPTIONS: { value: Currency; label: string; description: string }[
   { value: "USD", label: "$ USD", description: "US dollar" },
 ];
 
+/** "36.50" for 3650: how a saved amount goes back into the Amount field. */
+const minorText = (n: number) => (n % 100 ? (n / 100).toFixed(2) : String(n / 100));
+/** How a saved cost was split: equally between some people, or by what each had. */
+function splitOf(e: Expense): { byItem: false; among: string[] } | { byItem: true; items: Record<string, string> } {
+  const among = e.shares.filter((x) => x.amountMinor > 0).map((x) => x.memberId);
+  let equal: { memberId: string; amountMinor: number }[] = [];
+  try { equal = among.length ? splitEqually(e.totalMinor, among) : []; } catch { /* odd data: show it by item */ }
+  const same = equal.length > 0 && equal.every((x) => e.shares.find((y) => y.memberId === x.memberId)?.amountMinor === x.amountMinor);
+  return same ? { byItem: false, among } : { byItem: true, items: Object.fromEntries(e.shares.map((x) => [x.memberId, minorText(x.amountMinor)])) };
+}
+
 function ExpenseForm({ s, opts, onDone }: FormProps) {
   const shared = s.spaces.filter((x) => x.kind !== "personal");
-  const [spaceId, setSpaceId] = useState(shared.find((x) => x.id === (opts.spaceId ?? s.activeSpaceId))?.id ?? shared[0]?.id ?? "");
+  // Changing a saved cost (WCW-069): everything comes back as it was split.
+  const editing = opts.expenseId ? s.expenses.find((e) => e.id === opts.expenseId) : undefined;
+  const was = editing ? splitOf(editing) : undefined;
+  const [spaceId, setSpaceId] = useState(editing?.spaceId ?? shared.find((x) => x.id === (opts.spaceId ?? s.activeSpaceId))?.id ?? shared[0]?.id ?? "");
   const sp = spaceById(s, spaceId);
-  const [title, setTitle] = useState(opts.title ?? "");
-  const [amount, setAmount] = useState("");
-  const [currency, setCurrency] = useState<Currency>(s.profile.currency);
-  const [paidBy, setPaidBy] = useState(ME);
+  const [title, setTitle] = useState(editing?.title ?? opts.title ?? "");
+  const [amount, setAmount] = useState(editing && !was?.byItem ? minorText(editing.totalMinor) : "");
+  const [currency, setCurrency] = useState<Currency>(editing?.currency ?? s.profile.currency);
+  const [paidBy, setPaidBy] = useState(editing?.paidBy ?? ME);
   const fromPlan = opts.among?.filter((id) => sp?.members.some((m) => m.id === id));
-  const [among, setAmong] = useState<string[]>(fromPlan?.length ? fromPlan : sp?.members.map((m) => m.id) ?? []);
+  const [among, setAmong] = useState<string[]>(was && !was.byItem ? was.among : fromPlan?.length ? fromPlan : sp?.members.map((m) => m.id) ?? []);
   const [err, setErr] = useState<{ field: "title" | "amount" | "split"; msg: string } | null>(null);
   // Group order (WCW-077): who had what, plus delivery or tip shared by the people who ordered.
-  const [byItem, setByItem] = useState(false);
-  const [items, setItems] = useState<Record<string, string>>({});
+  const [byItem, setByItem] = useState(!!was?.byItem);
+  const [items, setItems] = useState<Record<string, string>>(was?.byItem ? was.items : {});
   const [extra, setExtra] = useState("");
   const typedMinor = parseAmountMinor(amount);
   const itemMinor = (id: string) => (items[id]?.trim() ? parseAmountMinor(items[id]) : 0);
@@ -604,9 +706,9 @@ function ExpenseForm({ s, opts, onDone }: FormProps) {
   const alone = (sp?.members.length ?? 0) < 2;
   const fmt = (n: number) => formatMoney({ amountMinor: n, currency }, typeof navigator !== "undefined" ? navigator.language : "en");
   // "Pizza 24,50" in What for fills Amount (WCW-069); typing in Amount afterwards wins.
-  const q = parseQuickExpense(title, parseAmountMinor);
+  const q = editing ? { title, span: undefined, amount: undefined, currency: undefined } : parseQuickExpense(title, parseAmountMinor);
   const typeTitle = (v: string) => {
-    const next = parseQuickExpense(v, parseAmountMinor);
+    const next = editing ? q : parseQuickExpense(v, parseAmountMinor);
     if (next.amount !== q.amount) setAmount(next.amount ?? "");
     if (next.currency && next.currency !== q.currency) setCurrency(next.currency);
     setTitle(v);
@@ -615,10 +717,14 @@ function ExpenseForm({ s, opts, onDone }: FormProps) {
   const name = (q.span ? q.title : title).trim();
   const each = minor && among.length ? splitEqually(minor, among).map((x) => x.amountMinor) : [];
   const eachText = each.length > 1 ? (Math.min(...each) === Math.max(...each) ? `${fmt(each[0])} each` : `${fmt(Math.min(...each))} or ${fmt(Math.max(...each))} each`) : "";
+  const saved = (e: Omit<Expense, "id">) => {
+    const id = actions.replaceExpense(editing!.id, e);
+    onDone({ message: `Saved “${e.title}”, ${fmt(e.totalMinor)}`, href: `/app/space?id=${spaceId}&tab=money`, undo: () => actions.replaceExpense(id, editing!) });
+  };
   if (!sp) return <Text color="secondary">Costs are split inside a shared space. Create one in Spaces first.</Text>;
   return (
     <Form
-      submit={minor && minor > 0 ? `Add ${fmt(minor)}` : "Add expense"}
+      submit={editing ? (minor && minor > 0 ? `Save ${fmt(minor)}` : "Save") : minor && minor > 0 ? `Add ${fmt(minor)}` : "Add expense"}
       onSubmit={() => {
         if (!name) return setErr({ field: "title", msg: "What was it for?" });
         if (minor === null) return setErr({ field: "amount", msg: "Enter an amount like 12,50 or 12.50." });
@@ -628,17 +734,21 @@ function ExpenseForm({ s, opts, onDone }: FormProps) {
           if (badItem) return setErr({ field: "split", msg: "Enter each amount like 12,50 or 12.50." });
           if (!order) return setErr({ field: "split", msg: "Put in what at least one person had." });
           if (leftover !== 0) return setErr({ field: "split", msg: leftover > 0 ? `${fmt(leftover)} of the bill isn't anyone's yet.` : `The items come to ${fmt(-leftover)} more than the bill.` });
-          const id = actions.addExpense({ spaceId, title: t, paidBy, currency, totalMinor: order.totalMinor, shares: order.shares, date: todayISO() });
+          const e = { spaceId, title: t, paidBy, currency, totalMinor: order.totalMinor, shares: order.shares, date: editing?.date ?? todayISO() };
+          if (editing) return saved(e);
+          const id = actions.addExpense(e);
           onDone({ message: `“${t}”, ${fmt(order.totalMinor)}, by what each had`, href: `/app/space?id=${spaceId}&tab=money`, undo: () => actions.deleteExpense(id) });
           return;
         }
         if (among.length === 0) return setErr({ field: "split", msg: "Pick at least one person." });
-        const id = actions.addExpense({ spaceId, title: t, paidBy, currency, totalMinor: minor, shares: splitEqually(minor, among), date: todayISO() });
+        const e = { spaceId, title: t, paidBy, currency, totalMinor: minor, shares: splitEqually(minor, among), date: editing?.date ?? todayISO() };
+        if (editing) return saved(e);
+        const id = actions.addExpense(e);
         onDone({ message: among.length === 1 ? `“${t}”, ${fmt(minor)}, not split` : `“${t}”, ${fmt(minor)}, split between ${among.length}`, href: `/app/space?id=${spaceId}&tab=money`, undo: () => actions.deleteExpense(id) });
       }}
     >
       <VStack gap={2}>
-        <TextInput label="What for" value={title} onChange={typeTitle} placeholder="Pizza night 36,50" autoComplete="off" hasAutoFocus={!opts.title} status={err?.field === "title" ? { type: "error", message: err.msg } : undefined} />
+        <TextInput label="What for" value={title} onChange={typeTitle} placeholder="Pizza night 36,50" autoComplete="off" hasAutoFocus={!opts.title && !editing} status={err?.field === "title" ? { type: "error", message: err.msg } : undefined} />
         {q.span && minor ? (
           <HStack gap={2} aria-live="polite">
             <Fragment key={q.amount}>
@@ -647,12 +757,12 @@ function ExpenseForm({ s, opts, onDone }: FormProps) {
           </HStack>
         ) : null}
       </VStack>
-      <SpaceChoice
+      {!editing && !opts.inSpace && <SpaceChoice
         s={s}
         sharedOnly
         value={spaceId}
         onChange={(id) => { setSpaceId(id); setAmong(spaceById(s, id)?.members.map((m) => m.id) ?? []); setPaidBy(ME); }}
-      />
+      />}
       <HStack gap={3}>
         <TextInput label={byItem ? "Bill total" : "Amount"} isOptional={byItem} value={amount} onChange={(v) => { setAmount(v); setErr(null); }} inputMode="decimal" placeholder={byItem && order ? fmt(order.totalMinor) : "0.00"} width="100%" status={err?.field === "amount" ? { type: "error", message: err.msg } : undefined} />
         <span className="no-shrink">

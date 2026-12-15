@@ -1,0 +1,111 @@
+// Change what was saved (WCW-069): a plan, a cost and a grocery item open their form
+// again from Edit in their menu, come back filled in, and save in place with Undo.
+//   BASE_URL=http://localhost:3000 node e2e/edit.cjs
+const { chromium, devices } = require('playwright');
+const { quiet } = require('./quiet-guide.cjs');
+const fs = require('node:fs');
+const B = process.env.BASE_URL || 'http://localhost:3000';
+const SHOTS = process.env.SCREENSHOT_DIR || 'docs/screenshots';
+const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓', m); };
+const data = (p) => p.evaluate(() => JSON.parse(localStorage.getItem('wcw-data-v1') || '{}'));
+
+(async () => {
+  fs.mkdirSync(SHOTS, { recursive: true });
+  const b = await chromium.launch();
+  const ctx = await quiet(b, { ...devices['Pixel 7'] });
+  const p = await ctx.newPage();
+  const errors = [];
+  p.on('pageerror', (e) => errors.push(e.message));
+  const menu = p.getByRole('menu');
+  const sheet = (name) => p.getByRole('dialog').filter({ has: p.getByRole('heading', { name }) });
+
+  await p.goto(B + '/app');
+  await p.click('text=Try it with demo data');
+  await p.getByRole('link', { name: /Spaces/ }).first().waitFor();
+  const home = (await data(p)).spaces.find((s) => s.name === 'Home').id;
+
+  // A plan: Edit opens it filled in; a new name and the Evening chip save onto the same plan.
+  const ev = (await data(p)).events.find((e) => !e.allDay);
+  const d = new Date(ev.start);
+  const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  await p.goto(`${B}/app/calendar?date=${iso}`);
+  const evRow = p.getByRole('listitem').filter({ hasText: ev.title }).first();
+  await evRow.getByRole('button', { name: `More for ${ev.title}` }).click();
+  await menu.getByRole('menuitem', { name: 'Edit' }).click();
+  const plan = sheet('Change plan');
+  await plan.waitFor();
+  ok((await plan.getByRole('textbox', { name: 'What' }).inputValue()) === ev.title, 'Edit opens the plan with its name');
+  ok(!(await plan.getByRole('group', { name: 'Space' }).count()), 'a saved plan keeps its space (no Space chips)');
+  await plan.getByRole('textbox', { name: 'What' }).fill('Movie night fri');
+  ok(!(await plan.getByRole('button', { name: /, from “fri”/ }).count()), 'a saved plan’s name is not read for days');
+  await plan.getByRole('group', { name: 'Quick times' }).getByRole('button', { name: 'Evening' }).click();
+  await p.screenshot({ path: `${SHOTS}/wcw-069-edit-plan.png` });
+  await plan.getByRole('button', { name: 'Save' }).click();
+  await p.waitForTimeout(600);
+  const ev2 = (await data(p)).events.find((e) => e.id === ev.id);
+  ok(ev2 && ev2.title === 'Movie night fri' && new Date(ev2.start).getHours() === 19 && new Date(ev2.start).getDate() === d.getDate(), 'saved in place: same id and day, new name, 19:00');
+
+  // A cost: comes back with its amount and split; a new amount replaces it (one cost, not two).
+  await p.goto(`${B}/app/space?id=${home}&tab=money`);
+  const before = (await data(p)).expenses.filter((e) => e.spaceId === home);
+  const cost = before[0];
+  await p.getByRole('button', { name: `More for ${cost.title}` }).first().click();
+  await menu.getByRole('menuitem', { name: 'Edit' }).click();
+  const money = sheet('Change cost');
+  await money.waitFor();
+  ok((await money.getByRole('textbox', { name: 'What for' }).inputValue()) === cost.title, 'Edit opens the cost with its name');
+  ok(Math.round(parseFloat((await money.getByRole('textbox', { name: /Amount|Bill total/ }).inputValue()) || '0') * 100) === cost.totalMinor || cost.shares.some((x) => x.amountMinor !== cost.shares[0].amountMinor), 'and its amount');
+  await money.getByRole('button', { name: 'Equally' }).click();
+  await money.getByRole('textbox', { name: 'Amount' }).fill('50');
+  await p.screenshot({ path: `${SHOTS}/wcw-069-edit-cost.png` });
+  await money.getByRole('button', { name: /^Save/ }).click();
+  await p.waitForTimeout(600);
+  const after = (await data(p)).expenses.filter((e) => e.spaceId === home);
+  const changed = after.find((e) => e.title === cost.title && e.totalMinor === 5000);
+  ok(after.length === before.length && changed && changed.date === cost.date && !after.some((e) => e.id === cost.id), 'saved as one cost of 50 on the same day');
+  await p.getByRole('button', { name: 'Undo' }).click().catch(() => {});
+  await p.waitForTimeout(400);
+  ok((await data(p)).expenses.some((e) => e.id === cost.id && e.totalMinor === cost.totalMinor), 'Undo puts the old cost back');
+
+  // A grocery item: name and amount in one line.
+  await p.goto(`${B}/app/space?id=${home}&tab=shopping`);
+  const item = (await data(p)).shopping.find((x) => x.spaceId === home && !x.done);
+  await p.locator(`[data-hold-key="${item.id}"]`).click({ button: 'right' });
+  await menu.getByRole('menuitem', { name: 'Edit' }).click();
+  const shop = sheet('Change item');
+  await shop.waitFor();
+  await shop.getByRole('textbox', { name: 'Item' }).fill('3 Bananas');
+  await shop.getByRole('button', { name: 'Save' }).click();
+  await p.waitForTimeout(600);
+  const item2 = (await data(p)).shopping.find((x) => x.id === item.id);
+  ok(item2 && item2.title === 'Bananas' && item2.qty === '3', 'grocery item saved as Bananas × 3, same item');
+
+  // The last row clears the floating + (scrolled to the end).
+  await p.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await p.waitForTimeout(300);
+  const gap = await p.evaluate(() => {
+    const rows = [...document.querySelectorAll('main [data-hold-key]')];
+    const last = rows[rows.length - 1]?.getBoundingClientRect();
+    const plus = document.querySelector('nav .add')?.getBoundingClientRect();
+    return last && plus ? Math.round(plus.top - last.bottom) : null;
+  });
+  ok(gap === null || gap >= 24, `last row ends above + with room for a thumb (${gap} px)`);
+
+  // Opened from inside a space: the poll doesn't ask which space; an unvoted poll has no bars.
+  await p.goto(`${B}/app/space?id=${home}&tab=polls`);
+  await p.getByRole('textbox', { name: 'Ask a question' }).fill('Where should we eat?');
+  await p.getByRole('textbox', { name: 'Ask a question' }).press('Enter');
+  const poll = sheet('New poll');
+  await poll.waitFor();
+  ok((await poll.getByRole('textbox', { name: 'Question' }).inputValue()) === 'Where should we eat?', 'the typed question opens the poll sheet');
+  ok(!(await poll.getByRole('group', { name: 'Space' }).count()), 'from a space tab the poll does not ask for the space');
+  await poll.getByRole('group', { name: 'Option ideas' }).getByRole('button').first().click();
+  await poll.getByRole('group', { name: 'Option ideas' }).getByRole('button').first().click();
+  await poll.getByRole('button', { name: /^Add poll with 2 options/ }).click();
+  await p.waitForTimeout(700);
+  const card = p.locator('[data-hold-key]').filter({ hasText: 'Where should we eat?' }).first();
+  ok((await p.getByRole('progressbar').count()) === 0 || !(await card.getByRole('progressbar').count()), 'a poll with no votes shows plain rows, no bars');
+
+  ok(errors.length === 0, `no page errors: ${errors.join(' | ')}`);
+  await b.close();
+})().catch((e) => { console.error(e); process.exit(1); });

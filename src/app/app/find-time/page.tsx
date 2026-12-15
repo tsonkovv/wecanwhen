@@ -362,7 +362,7 @@ export default function FindTimePage() {
             <Heading level={2}>New date poll</Heading>
             <TextInput label="Question" value={question} onChange={setQuestion} />
             <Text type="supporting" color="secondary">{picked.length} times from Find time. The winner goes straight into the calendar.</Text>
-            <Button type="submit" variant="primary" size="lg" width="100%" label="Create poll" />
+            <Button type="submit" variant="primary" size="lg" width="100%" label="Add poll" />
           </VStack>
         </form>
       </FormSheet>
