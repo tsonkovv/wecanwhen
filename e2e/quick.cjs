@@ -117,7 +117,7 @@ const small = (p) => p.evaluate(() => [...document.querySelectorAll('main [role=
   await p.waitForTimeout(300);
   await p.screenshot({ path: `${SHOTS}/wcw-069-quick-poll.png` });
   ok((await small(p)).length === 0, `poll form tap targets ≥ 40 px ${JSON.stringify(await small(p))}`);
-  await p.getByRole('button', { name: 'Create poll with 3 options' }).click();
+  await p.getByRole('button', { name: 'Add poll with 3 options' }).click();
   await p.waitForURL(/\/app\/space/);
   ok(await p.getByText('Tacos').count() >= 1, 'poll saved with the pasted options');
   ok(errors.length === 0, 'no page errors: ' + errors.join(' | '));
