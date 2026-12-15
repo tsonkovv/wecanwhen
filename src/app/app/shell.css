@@ -138,6 +138,8 @@
   .weekday[aria-pressed="true"] .weekday-name { color: inherit; opacity: .85; }
   .weekday[aria-pressed="true"] .weekday-num.is-today { outline-color: var(--color-on-accent); }
   .weekday-pips { display: flex; gap: 3px; height: 6px; }
+  /* Your painted shift under the date (WCW-056): a tiny ink label, name always written. */
+  .weekday-shift { max-width: 44px; padding: 1px 5px; border-radius: 6px; font-size: 10px; font-weight: 800; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: clip; }
   .weekday-pips i { width: 5px; height: 5px; border-radius: 50%; background: currentColor; opacity: .55; }
   .event-bar { width: 6px; align-self: stretch; min-height: 36px; border-radius: 3px; }
   .event-bar.hue-green { background: var(--color-border-green); }
@@ -156,7 +158,13 @@
 @keyframes week-in-prev { from { opacity: 0; transform: translateX(-24px); } }
 
 @layer app {
-  .shell .onboard { margin: 0 auto; padding-top: 3vh; }
+  .shell .onboard { margin: 0 auto; padding-top: 3vh; width: 100%; max-width: 480px; }
+  .shell .onboard[data-wide] { max-width: 1080px; }
+  /* First run has no nav: give the form and its live preview the whole window. */
+  @media (min-width: 900px) {
+    .shell:has(.onboard[data-wide]) { display: block; }
+    .shell .main:has(.onboard[data-wide]) { max-width: none; }
+  }
   @media (prefers-reduced-motion: no-preference) {
     /* Each onboarding step arrives like the next card in a deck. */
     .onboard-step { animation: rise var(--duration-medium-min) var(--ease-entrance) both; }

@@ -43,7 +43,7 @@ export default function TodayPage() {
   useEffect(() => { try { sessionStorage.removeItem(ARRANGE_FLAG); } catch { /* blocked storage */ } }, []);
 
   const kind = dominantKind(s.spaces, s.activeSpaceId);
-  const work = (prefs as { work?: string | null }).work;
+  const work = prefs.work;
   // A saved arrangement counts only with Pro; without it Today keeps the suggested order.
   const saved = pro ? prefs.todayLayout : null;
   const layout = effectiveLayout(saved, kind, prefs.todayHidden, work);

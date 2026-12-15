@@ -98,6 +98,17 @@ export default function Privacy() {
         added to your plans, and they are synced only if you use an account.
       </p>
 
+      <h2>Your age range, when you work and your area</h2>
+      <p>
+        When you first set up {BRAND.name} we ask for an age range (or “Prefer not to say”), when you usually work
+        (for example daytime, shifts or nights) and, if you want, your town or area. We ask for a range, never your
+        birth date, and a town is enough: we never need a street address. These answers are kept only
+        in your browser on your device: they are not sent to us, not synced to your account and not shown to the people
+        in your spaces. We use them only to set the app up for you, for example to put shift tools first or to
+        work out your time zone and places to meet. You can change or clear them in Settings. They are included when
+        you export a copy on the You tab and deleted when you delete all data on this device or delete your account.
+      </p>
+
       <h2>What we count, and what we don’t</h2>
       <p>
         We use no analytics, advertising or tracking tools. On Free Together we count how often each step is used (for
@@ -117,7 +128,7 @@ export default function Privacy() {
       <h2>Cookies and storage on your device</h2>
       <p>
         {BRAND.name} sets no cookies. It uses your browser’s own storage only for what you asked it to do: your plans
-        when you have no account, your sign-in session, changes waiting to sync while you are offline, your settings,
+        when you have no account, your sign-in session, changes waiting to sync while you are offline, your settings and setup answers (age range, working time, town or area),
         a pending invite while you sign in, and the name you use on Free Together. This is strictly necessary to provide
         the service, so it needs no consent banner. Nothing in it is read by anyone else. Clearing your browser data
         removes all of it.

@@ -51,12 +51,17 @@ export function friendly(message: string, code?: string): string {
   return "Something went wrong. Check your connection and try again.";
 }
 
-export async function sendCode(rawEmail: string): Promise<string> {
+/**
+ * `displayName` is stored only when the code creates a new account (Supabase
+ * applies sign-up metadata on creation; private.handle_new_user names the
+ * profile and personal space from it). Existing accounts keep their name.
+ */
+export async function sendCode(rawEmail: string, displayName?: string): Promise<string> {
   const c = await cloud()?.catch(() => null);
   if (!c) throw new AuthError("Accounts are not available right now. Check your connection.");
   const email = normalizeEmail(rawEmail);
   if (!email) throw new AuthError("Enter a valid email address.");
-  const { error } = await c.auth.signInWithOtp({ email, options: { shouldCreateUser: true } });
+  const { error } = await c.auth.signInWithOtp({ email, options: { shouldCreateUser: true, ...(displayName?.trim() ? { data: { display_name: displayName.trim().slice(0, 60) } } : {}) } });
   if (error) throw new AuthError(friendly(error.message, error.code));
   return email;
 }

@@ -20,6 +20,14 @@ const ok = (c, m) => { console.log(`${c ? '✓' : '✗'} ${m}`); if (!c) failed+
   p.on('pageerror', (e) => errors.push(e.message));
   // Resource failures are judged by type below; the matching console line is not counted twice.
   p.on('console', (m) => { if (m.type() === 'error' && !m.text().startsWith('Failed to load resource')) errors.push(m.text()); });
+  // Requests the service worker makes while installing (it precaches every page and script).
+  const swPending = new Set();
+  const swFailed = [];
+  let swDone = 0;
+  const swPath = (r) => new URL(r.url()).pathname;
+  ctx.on('request', (r) => { if (r.serviceWorker()) swPending.add(swPath(r)); });
+  ctx.on('requestfinished', (r) => { if (r.serviceWorker()) { swPending.delete(swPath(r)); swDone++; } });
+  ctx.on('requestfailed', (r) => { if (r.serviceWorker()) { swPending.delete(swPath(r)); swFailed.push(`${swPath(r)} (${r.failure()?.errorText})`); } });
   const broken = [];
   const missingImages = [];
   p.on('response', (r) => {
@@ -40,6 +48,19 @@ const ok = (c, m) => { console.log(`${c ? '✓' : '✗'} ${m}`); if (!c) failed+
     setTimeout(() => res(null), 3000);
   }));
   ok(!!sw, `service worker active (${sw})`);
+  if (!sw) {
+    // Say why, so a CI failure can be traced without reproducing it.
+    const state = await p.evaluate(async () => {
+      const r = await navigator.serviceWorker.getRegistration();
+      if (!r) return 'no registration';
+      const s = (w) => (w ? w.state : '-');
+      return `installing=${s(r.installing)} waiting=${s(r.waiting)} active=${s(r.active)} controller=${!!navigator.serviceWorker.controller}`;
+    }).catch((e) => 'could not read: ' + e.message);
+    console.log(`  service worker registration: ${state}`);
+    console.log(`  service worker requests: ${swDone} finished, ${swFailed.length} failed, ${swPending.size} still open`);
+    for (const f of swFailed.slice(0, 10)) console.log(`    failed: ${f}`);
+    for (const u of [...swPending].slice(0, 10)) console.log(`    open: ${u}`);
+  }
   if (expected) ok(typeof sw === 'string' && sw.startsWith(expected + '-'), `service worker is release ${expected}`);
 
   await ctx.setOffline(true);

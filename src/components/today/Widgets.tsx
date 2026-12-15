@@ -337,7 +337,7 @@ function Shifts({ s, today }: WidgetCtx) {
   const week = myWeek(s, today);
   const marked = week.some((d) => d.mark !== "unknown");
   return (
-    <Section id="week" title="Your week" action={<Button variant="ghost" label={marked ? "Edit" : "Add my rota"} href="/app/find-time" />}>
+    <Section id="week" title="Your week" action={<Button variant="ghost" label={marked ? "Edit" : "Paint my shifts"} href="/app/paint" />}>
       <Card padding={4}>
         <VStack gap={3}>
           <ol className="week-strip" aria-label="Your next seven days">
