@@ -231,23 +231,29 @@ function TaskForm({ s, opts, onDone }: FormProps) {
   const editing = opts.taskId ? s.tasks.find((t) => t.id === opts.taskId) : undefined;
   const d = editing ? clean(editing as unknown as Record<string, unknown> & { due?: string }) : {};
   const [spaceId, setSpaceId] = useState(editing?.spaceId ?? opts.spaceId ?? defaultSpaceId(s));
-  const [title, setTitle] = useState(editing?.title ?? "");
-  const [due, setDue] = useState<string | undefined>(editing ? editing.due : opts.date);
-  const [who, setWho] = useState(editing?.assignee ?? "");
-  const [repeat, setRepeat] = useState("never");
+  const [{ today, now }] = useState(() => ({ today: todayISO(), now: hhmmFromMs(Date.now()) }));
+  // A line handed in (a suggestion chip, "Bins every Tue Sam") fills in like a typed one.
+  const [given] = useState(() => {
+    if (editing || !opts.title) return undefined;
+    const ppl = (spaceById(s, spaceId)?.members ?? []).filter((m) => m.id !== ME).map((m) => ({ id: m.id, name: nameOf(s, m.id) }));
+    return parseQuickTask(opts.title, today, now, ppl, true);
+  });
+  const [title, setTitle] = useState(editing?.title ?? opts.title ?? "");
+  const [due, setDue] = useState<string | undefined>(editing ? editing.due : given?.due ?? opts.date);
+  const [who, setWho] = useState(editing?.assignee ?? given?.who ?? "");
+  const [repeat, setRepeat] = useState(given?.repeat ?? "never");
   const [turns, setTurns] = useState(false);
   const [kind, setKind] = useState<TaskKind | undefined>(d.kind);
-  const [timed, setTimed] = useState(!!d.time);
-  const [time, setTime] = useState(d.time ?? "09:00");
+  const [timed, setTimed] = useState(!!d.time || !!given?.time);
+  const [time, setTime] = useState(d.time ?? given?.time ?? "09:00");
   const [mins, setMins] = useState(d.mins ?? DEFAULT_MINS);
   const [place, setPlace] = useState(d.place ?? "");
   const [note, setNote] = useState(d.note ?? "");
   const [onlyMe, setOnlyMe] = useState(!!d.private);
   // Rarely used fields wait behind one row; an edit that already has them opens it.
-  const [more, setMore] = useState(!!(d.kind || d.time || d.place || d.note || d.private));
+  const [more, setMore] = useState(!!(d.kind || d.time || d.place || d.note || d.private || given?.time));
   const [picking, setPicking] = useState(false);
   const [err, setErr] = useState("");
-  const [{ today, now }] = useState(() => ({ today: todayISO(), now: hhmmFromMs(Date.now()) }));
   const sp = spaceById(s, spaceId);
   const members = sp?.members ?? [];
   const shared = !!sp && sp.kind !== "personal";
