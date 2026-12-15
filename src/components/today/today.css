@@ -5,6 +5,7 @@
      page's gap isn't counted twice. */
   .today-widget:empty { display: none; }
 
+
   /* ---------- Your week: seven ticket stubs ---------- */
   .week-strip { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
   .week-day { display: grid; justify-items: center; gap: 6px; }
@@ -93,3 +94,16 @@
 }
 @keyframes hrs-in { from { opacity: 0; clip-path: inset(0 100% 0 0 round 10px); } to { opacity: 1; clip-path: inset(0 0 0 0 round 10px); } }
 @keyframes hrs-now-in { from { opacity: 0; transform: scaleY(.6); } }
+
+/* Outside the app layer, like the Add forms' chips in shell.css, so it wins over Astryx's
+   own ghost button style. One-tap ideas under a quick-add row (WCW-092): the same outline chip as the Add forms'
+   choices, so they read as suggestions next to the solid Add button, not more buttons. */
+.quick-ideas .astryx-button[data-variant="ghost"] {
+  border: 1px solid var(--color-border-emphasized);
+  background-color: var(--color-background-surface);
+  border-radius: 999px;
+  font-weight: 500;
+  transition: transform var(--duration-fast) var(--ease-standard), background-color var(--duration-fast) var(--ease-standard);
+}
+.quick-ideas .astryx-button[data-variant="ghost"]:active { transform: scale(0.97); }
+@media (prefers-reduced-motion: reduce) { .quick-ideas .astryx-button { transition: none; } }

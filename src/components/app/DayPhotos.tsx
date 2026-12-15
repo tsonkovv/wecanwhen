@@ -126,6 +126,18 @@ export function DayPhotos({ s }: { s: State }) {
       />
       {todays.length === 0 && openFor.length === 0 ? (
         <Text color="secondary">Nothing here yet today.</Text>
+      ) : todays.length === 0 ? (
+        // Nobody has posted yet: one compact row, not a tall empty frame (WCW-092).
+        <Card variant="muted" padding={3}>
+          <HStack gap={3} vAlign="center">
+            <div className="dp-print dp-print-ghost" aria-hidden><span className="dp-ghost-in"><Icon icon={glyph("camera")} /></span></div>
+            <VStack gap={0.5} className="grow">
+              <Text weight="semibold">Today’s photo</Text>
+              <Text color="secondary">One each, nothing more</Text>
+            </VStack>
+            <span className="no-shrink"><Button variant="secondary" label="Add yours" icon={<Icon icon={glyph("camera")} />} onClick={() => fileRef.current?.click()} /></span>
+          </HStack>
+        </Card>
       ) : (
         <Carousel label="Today’s photos" hasSnap={paging} hasEdgeFade padding={0.5} className="dp-strip">
           {openFor.length > 0 && (
@@ -133,7 +145,6 @@ export function DayPhotos({ s }: { s: State }) {
               <span className="dp-add-in">
                 <Icon icon={glyph("camera")} />
                 <span>Add yours</span>
-                {todays.length === 0 && <span className="dp-add-sub">One each, nothing more</span>}
               </span>
             </button>
           )}
