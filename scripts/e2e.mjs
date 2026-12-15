@@ -17,6 +17,7 @@
  *      e2e/today-empty.cjs  Empty Today sections: one row to type into, Return adds, Undo
  *  13. e2e/todos.cjs    Detailed to-dos: details on the list, New for you, Calendar, Find time busy, Pro hint
  *  15. e2e/replay.cjs   While you were away: others' list changes replay on open; own edits don't; tap skips; reduced motion
+ *      e2e/moments.cjs  Small moments: each Add kind lands with its own drawn sign (plan keeps the burst); reduced motion draws none
  *  14. e2e/sheets.cjs   Form sheets swipe away like iOS: flick, pull, change of mind; guarded once typed in
  *  15. e2e/quick.cjs    Smarter Add forms: plan and to-do typed as one line, chips read from it, day/time chips
  *      e2e/edit.cjs     Edit from a plan's, cost's or grocery item's menu: form comes back filled in, saves in place, Undo
@@ -75,6 +76,7 @@ console.log("\n▶ Sheets swipe away like iOS");
 failed += (await run("e2e/sheets.cjs")) ? 1 : 0;
 console.log("\n▶ While you were away: list replay");
 failed += (await run("e2e/replay.cjs")) ? 1 : 0;
+failed += (await run("e2e/moments.cjs")) ? 1 : 0;
 console.log("\n▶ Smarter Add forms");
 failed += (await run("e2e/quick.cjs")) ? 1 : 0;
 console.log("\n▶ Change a saved plan, cost or grocery item");

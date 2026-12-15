@@ -19,12 +19,15 @@ import { glyph } from "./glyph";
 import { hueFor, type Hue } from "./spaceHue";
 import { atLocal, fmtDayShort, fmtTime, todayISO } from "@/lib/dates";
 import { isRepeat, repeatShort } from "@/lib/domain/repeat";
+import { shopTouchLine, shopWhoDetail } from "@/components/app/ListWho";
 import { actions, getState, ME, memberName, spaceById, type ShopItem, type State, type Task } from "@/lib/store";
 import { clean, isNewFor, KIND_LABEL } from "@/lib/domain/taskDetails";
 import { useTasksSeenAt } from "@/lib/seenTasks";
 import { useAdd } from "@/components/app/add/AddSheet";
 import { KIND_ICON } from "@/components/app/add/kinds";
 import { haptic } from "@/lib/prefs";
+import { celebrate } from "@/lib/celebrate";
+import { moment } from "@/lib/moments";
 import { holdKey, swipeFor, type ItemAction } from "./ItemMenu";
 import { tr } from "@/lib/i18n";
 
@@ -106,12 +109,19 @@ function useTaskVerbs() {
   function finish(id: string) {
     const r = actions.finishTask(id);
     if (!r || r.before.done) return;
-    haptic("success");
     const { before, after } = r;
-    if (after.done) return undoToast(`Done: ${before.title}`, () => actions.putTask(before));
+    // An encouraging moment of its own (WCW-100), from the tick box when that's what was
+    // tapped. Clearing the last thing due in the space is the payoff: the full burst.
+    // A chore whose next turn is later doesn't count as left to do.
+    const at = document.activeElement instanceof HTMLInputElement ? document.activeElement : null;
+    const today = todayISO();
+    const clear = !getState().tasks.some((t) => t.spaceId === before.spaceId && !t.done && (!t.repeat || !t.due || t.due <= today));
+    if (clear) celebrate(at); else moment("done", at);
+    const cheer = clear ? "All done for now. " : "";
+    if (after.done) return undoToast(`${cheer}Done: ${before.title}`, () => actions.putTask(before));
     // repeating: it stays on the list, moved to the next turn
     const next = [dueText(after.due), after.assignee && after.assignee !== before.assignee ? `${memberName(getState(), after.assignee)}’s turn` : ""].filter(Boolean).join(", ");
-    undoToast(`Done: ${before.title}. Next: ${next}`, () => actions.putTask(before));
+    undoToast(`${cheer}Done: ${before.title}. Next: ${next}`, () => actions.putTask(before));
   }
   function remove(id: string) {
     const t = getState().tasks.find((x) => x.id === id);
@@ -219,7 +229,13 @@ export function useShopMenu() {
     ];
   };
   const label = (id: string) => `Actions for ${getState().shopping.find((i) => i.id === id)?.title ?? "item"}`;
-  return { actionsFor, label };
+  // Who added, changed and bought it, above the menu's rows (WCW-102).
+  const noteFor = (id: string) => {
+    const s = getState();
+    const x = s.shopping.find((i) => i.id === id);
+    return x ? shopWhoDetail(s, x) : undefined;
+  };
+  return { actionsFor, label, noteFor };
 }
 
 function useShopVerbs() {
@@ -250,6 +266,7 @@ export function useShopRows(s: State) {
       {...holdKey(x.id)}
       swipe={swipeFor(x.id, actionsFor(x.id))}
       label={<Text hasStrikethrough={x.done} color={x.done ? "secondary" : "primary"} weight="medium">{x.title}</Text>}
+      description={shopTouchLine(s, x)}
       startContent={<CheckboxInput label={`In the basket: ${x.title}`} isLabelHidden value={x.done} onChange={(on) => { if (on !== x.done) tick(x.id); }} />}
       endContent={x.qty ? <Text type="supporting" color="secondary" hasTabularNumbers>× {x.qty}</Text> : undefined}
     />

@@ -23,6 +23,7 @@ import { personIntervals } from "./together";
 import { isProSpace } from "./proSpaces";
 import { isTrialSpace } from "./proTrial";
 import { answer as answerRsvp, type Answer } from "./domain/whosIn";
+import { latestFor, logActivity, trimActivity, type Activity, type ActivityAction, type Attribution } from "./domain/activity";
 import { applyPollEdit, type OptionDraft } from "./domain/pollEdit";
 
 export const ME = "me";
@@ -32,7 +33,8 @@ export interface Space { id: string; name: string; kind: SpaceKind; members: Mem
 export interface CalEvent { id: string; spaceId: string; title: string; start: number; end: number; allDay: boolean; note?: string; fromPollId?: string; /** Who's in (WCW-052): member id -> going, maybe or can't. */ rsvp?: Record<string, Answer> }
 export interface AvailabilityEntry { id: string; spaceId: string; memberId: string; start: number; end: number; status: AvailabilityStatus }
 export interface Task extends TaskDetails { id: string; spaceId: string; title: string; due?: string; assignee?: string; done: boolean; createdAt: number; /** Repeating chore: ticking it off moves it to the next turn (./domain/repeat.ts). */ repeat?: Repeat }
-export interface ShopItem { id: string; spaceId: string; title: string; qty?: string; done: boolean; createdAt: number }
+/** Who added, ticked and last changed it (WCW-102) ride along in Attribution; older items have none. */
+export interface ShopItem extends Attribution { id: string; spaceId: string; title: string; qty?: string; done: boolean; createdAt: number }
 export interface Note { id: string; spaceId: string; text: string; createdAt: number }
 export interface PollOption { id: string; label: string; start?: number; end?: number; votes: string[] }
 export interface Poll {
@@ -59,6 +61,8 @@ export interface State {
   expenses: Expense[];
   settlements: Settlement[];
   budgets: Budget[];
+  /** Short history of who did what on shared lists (WCW-102), capped by ./domain/activity.ts. */
+  activity: Activity[];
   activeSpaceId: string | null; // null = all spaces
   /** Set when this device is linked to a cloud account (WCW-009). Never uploaded. */
   cloud?: CloudLink;
@@ -82,6 +86,7 @@ export const emptyState = (): State => ({
   expenses: [],
   settlements: [],
   budgets: [],
+  activity: [],
   activeSpaceId: null,
 });
 
@@ -341,6 +346,13 @@ export function parseQty(raw: string): { title: string; qty?: string } {
 
 export class ActionError extends Error {}
 
+/** Logs what I did to these grocery items (WCW-102), then trims the history to its window. */
+function logShop(list: Activity[], items: ShopItem[], action: ActivityAction, at: number): Activity[] {
+  let out = list;
+  for (const x of items) out = logActivity(out, { id: uid(), spaceId: x.spaceId, list: "shopping", itemId: x.id, title: x.title, action, by: ME, at });
+  return out === list ? list : trimActivity(out, at);
+}
+
 export type RestorableKey = "tasks" | "shopping" | "notes" | "events" | "expenses" | "polls" | "settlements";
 
 export const actions = {
@@ -442,6 +454,7 @@ export const actions = {
       expenses: s.expenses.filter((x) => x.spaceId !== id),
       settlements: s.settlements.filter((x) => x.spaceId !== id),
       budgets: s.budgets.filter((x) => x.spaceId !== id),
+      activity: s.activity.filter((x) => x.spaceId !== id),
       activeSpaceId: s.activeSpaceId === id ? null : s.activeSpaceId,
     }));
   },
@@ -570,25 +583,66 @@ export const actions = {
   },
 
   addShopping(spaceId: string, titles: string[]) {
-    const items = titles
+    const now = Date.now();
+    const items: ShopItem[] = titles
       .map((t) => t.trim())
       .filter(Boolean)
       .map((t) => {
         const { title, qty } = parseQty(t);
-        return { id: uid(), spaceId, title, qty, done: false, createdAt: Date.now() };
+        return { id: uid(), spaceId, title, qty, done: false, createdAt: now, addedBy: ME };
       });
-    update((s) => ({ shopping: [...s.shopping, ...items] }));
+    update((s) => ({ shopping: [...s.shopping, ...items], activity: logShop(s.activity, items, "added", now) }));
     recordBuys(spaceId, items.map((x) => x.title));
     return items.map((x) => x.id);
   },
+  /** Undo of addShopping: the items go and so do their "added" lines, as if never added. */
+  unaddShopping(ids: string[]) {
+    const gone = new Set(ids);
+    update((s) => ({
+      shopping: s.shopping.filter((t) => !gone.has(t.id)),
+      activity: s.activity.filter((a) => !(gone.has(a.itemId) && a.action === "added" && a.by === ME)),
+    }));
+  },
   toggleShopping(id: string) {
-    update((s) => ({ shopping: s.shopping.map((t) => (t.id === id ? { ...t, done: !t.done } : t)) }));
+    const now = Date.now();
+    update((s) => {
+      const x = s.shopping.find((t) => t.id === id);
+      if (!x) return {};
+      const next: ShopItem = x.done ? { ...x, done: false } : { ...x, done: true, doneBy: ME, doneAt: now };
+      if (!next.done) { delete next.doneBy; delete next.doneAt; }
+      return { shopping: s.shopping.map((t) => (t.id === id ? next : t)), activity: logShop(s.activity, [x], next.done ? "bought" : "unbought", now) };
+    });
   },
   deleteShopping(id: string) {
-    update((s) => ({ shopping: s.shopping.filter((t) => t.id !== id) }));
+    update((s) => {
+      const x = s.shopping.find((t) => t.id === id);
+      return { shopping: s.shopping.filter((t) => t.id !== id), activity: x ? logShop(s.activity, [x], "removed", Date.now()) : s.activity };
+    });
   },
   clearBought(spaceId: string) {
-    update((s) => ({ shopping: s.shopping.filter((t) => !(t.spaceId === spaceId && t.done)) }));
+    update((s) => {
+      const bought = s.shopping.filter((t) => t.spaceId === spaceId && t.done);
+      return { shopping: s.shopping.filter((t) => !bought.includes(t)), activity: logShop(s.activity, bought, "cleared", Date.now()) };
+    });
+  },
+  /**
+   * A grocery item changed in its sheet (WCW-069): saved in place and marked as changed by me.
+   * Returns the Undo, which puts it back as it was and takes the "changed" line away.
+   */
+  editShopping(next: ShopItem): () => void {
+    const now = Date.now();
+    const before = get().shopping.find((x) => x.id === next.id);
+    const item: ShopItem = { ...next, editedBy: ME, editedAt: now };
+    let logged: Activity | undefined;
+    update((s) => {
+      const activity = logShop(s.activity, [item], "edited", now);
+      logged = activity[activity.length - 1];
+      return { shopping: s.shopping.map((x) => (x.id === item.id ? item : x)), activity };
+    });
+    return () => {
+      if (before) actions.put("shopping", before);
+      if (logged) { const id = logged.id; update((s) => ({ activity: s.activity.filter((a) => a.id !== id) })); }
+    };
   },
 
   addNote(spaceId: string, text: string) {
@@ -711,7 +765,12 @@ export const actions = {
   restore<K extends RestorableKey>(key: K, item: State[K][number]) {
     update((s) => {
       const list = s[key] as { id: string }[];
-      return list.some((x) => x.id === (item as { id: string }).id) ? {} : ({ [key]: [...list, item] } as Partial<State>);
+      const id = (item as { id: string }).id;
+      if (list.some((x) => x.id === id)) return {};
+      // A grocery item back from Remove or Clear: its "removed" line goes too (not yet uploaded: never sent).
+      const last = key === "shopping" ? latestFor(s.activity, id) : undefined;
+      const activity = last && last.by === ME && (last.action === "removed" || last.action === "cleared") ? s.activity.filter((a) => a !== last) : s.activity;
+      return { [key]: [...list, item], activity } as Partial<State>;
     });
   },
 
@@ -761,6 +820,13 @@ export const actions = {
       members: [{ id: ME, name: me }, ...["Sam", "Noor", "Eli", "Mira"].map((n) => ({ id: `demo-${n.toLowerCase()}`, name: n }))],
     };
     const personal: Space = { id: uid(), name: "Personal", kind: "personal", owner: ME, createdAt: Date.now(), members: [{ id: ME, name: me }] };
+    // Jamie added two of the groceries (WCW-102), so the list shows who put what on it.
+    const demoShopping: ShopItem[] = (["2 oat milk", "Bread", "Tomatoes", "Coffee beans"] as const).map((t, i) => {
+      const m = t.match(/^(\d+)\s+(.+)$/);
+      const item: ShopItem = { id: uid(), spaceId: home.id, title: m ? m[2] : t, done: false, createdAt: Date.now() - (4 - i) * 600_000, addedBy: i % 2 ? "demo-jamie" : ME };
+      if (m) item.qty = m[1];
+      return item;
+    });
     const av = (memberId: string, day: string, from: string, to: string, status: AvailabilityStatus): AvailabilityEntry => ({
       id: uid(), spaceId: home.id, memberId, status, ...intervalFrom(day, from, to),
     });
@@ -793,10 +859,8 @@ export const actions = {
         { id: uid(), spaceId: home.id, title: "Car service", due: d(6), assignee: "demo-jamie", done: false, createdAt: Date.now(), kind: "car", time: "08:00", mins: 120, place: "Garage on Mill Road", by: ME },
         { id: uid(), spaceId: personal.id, title: "Book dentist", done: false, createdAt: Date.now() },
       ],
-      shopping: ["2 oat milk", "Bread", "Tomatoes", "Coffee beans"].map((t) => {
-        const m = t.match(/^(\d+)\s+(.+)$/);
-        return { id: uid(), spaceId: home.id, title: m ? m[2] : t, qty: m ? m[1] : undefined, done: false, createdAt: Date.now() };
-      }),
+      shopping: demoShopping,
+      activity: demoShopping.map((x) => ({ id: uid(), spaceId: home.id, list: "shopping" as const, itemId: x.id, title: x.title, action: "added" as const, by: x.addedBy ?? ME, at: x.createdAt })),
       notes: [{ id: uid(), spaceId: home.id, text: "Wi-Fi password is on the fridge 🙂", createdAt: Date.now() }],
       polls: [
         {
