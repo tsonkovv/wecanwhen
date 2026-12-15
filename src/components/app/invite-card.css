@@ -1,0 +1,106 @@
+/* Invitation card (WCW-066): paper, a hand-set stamp, a highlighter line and a
+   tear line. Same paper-print language as Photo of the day and the plan share card.
+   Motion is Astryx's animator (InviteCard.tsx); nothing here animates on its own. */
+@layer app-overrides {
+  .ic { --ic-hole: var(--color-background-body); }
+  .ic-on-sheet { --ic-hole: var(--color-background-popover); }
+  .ic-paper {
+    position: relative;
+    overflow: hidden;
+    border: 1px solid var(--color-border);
+    border-radius: 14px;
+    /* Card stock: a faint warm tooth, not a flat panel. */
+    background-color: light-dark(#FFFDF9, var(--color-background-surface));
+    background-image: radial-gradient(light-dark(rgba(46, 22, 73, 0.035), rgba(255, 255, 255, 0.025)) 0.6px, transparent 0.8px);
+    background-size: 5px 5px;
+  }
+  .ic-face { padding: 18px 16px 18px 18px; }
+  .ic-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; }
+  .ic-copy { flex: 1; min-width: 0; padding-top: 2px; }
+  .ic-side { display: flex; flex-direction: column; align-items: center; gap: 10px; flex: none; }
+  .ic-from { display: inline-flex; align-items: center; gap: 6px; }
+  .ic-dot { width: 8px; height: 8px; }
+  .ic-title { font-size: 24px; line-height: 1.15; letter-spacing: -0.02em; overflow-wrap: anywhere; }
+
+  /* The stamp: a scalloped paper edge around the space's pastel, stuck on a little crooked. */
+  .ic-stamp-wrap {
+    position: relative;
+    flex: none;
+    margin: 2px 2px 0 0;
+    transform: rotate(var(--ic-tilt, 2deg));
+    filter: drop-shadow(0 1px 1.5px var(--color-shadow));
+  }
+  .ic-stamp {
+    --r: 3px;
+    display: block;
+    padding: calc(var(--r) * 2);
+    background: light-dark(#FFFDF8, #2B2132);
+    mask:
+      radial-gradient(var(--r), #0000 98%, #000) round calc(var(--r) * -1.5) calc(var(--r) * -1.5) / calc(var(--r) * 3) calc(var(--r) * 3),
+      linear-gradient(#000 0 0) content-box;
+  }
+  .ic-stamp-in {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 58px;
+    padding: 6px 0 7px;
+    border-radius: 2px;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+  }
+  .ic-stamp-top, .ic-stamp-bottom { font-size: 11px; font-weight: 600; }
+  .ic-stamp-big { margin: 3px 0 2px; font-family: var(--font-family-heading); font-size: 26px; font-weight: 800; letter-spacing: -0.03em; }
+  /* A rubber-stamp postmark once a poll is decided. */
+  .ic-postmark {
+    position: absolute;
+    left: 50%;
+    top: 52%;
+    padding: 2px 6px;
+    border: 2px solid var(--color-text-green);
+    border-radius: 4px;
+    color: var(--color-text-green);
+    background: light-dark(rgba(255, 253, 248, 0.82), rgba(43, 33, 50, 0.82));
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.02em;
+    transform: translate(-50%, -50%) rotate(-14deg);
+    white-space: nowrap;
+  }
+
+  /* The time, under a highlighter stroke drawn per card. */
+  .ic-when { position: relative; align-self: flex-start; margin: 4px 0 2px -4px; padding: 1px 4px; isolation: isolate; color: var(--on-pastel, #2E1649); }
+  .ic-mark { position: absolute; inset: -1px -6px -3px; width: calc(100% + 12px); height: calc(100% + 4px); z-index: -1; }
+  .ic-mark path { fill: #E6F29A; }
+  /* Ink on a lime pen stroke stays dark in dark mode too, like the share card. */
+  .ic-when .ic-when-text { color: #2E1649; }
+
+  /* Perforation, with the two half-moon notches a torn ticket has. */
+  .ic-tear { position: relative; height: 0; margin: 0 14px; border-top: 2px dashed var(--color-border-emphasized); }
+  .ic-tear::before, .ic-tear::after {
+    content: "";
+    position: absolute;
+    top: -12px;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: var(--ic-hole);
+    box-shadow: inset 0 0 0 1px var(--color-border);
+  }
+  .ic-tear::before { left: -26px; }
+  .ic-tear::after { right: -26px; }
+  .ic-stub { padding: 16px 18px 18px; }
+
+  /* Opening, once per visit: the card springs up (InviteCard.tsx), then the stamp is
+     pressed on and the pen marks the time. Short, ease-out, transform/clip only. */
+  @media (prefers-reduced-motion: no-preference) {
+    .ic-opening .ic-stamp-wrap { animation: ic-press 280ms cubic-bezier(0.23, 1, 0.32, 1) 140ms backwards; }
+    .ic-opening .ic-mark { animation: ic-pen 320ms cubic-bezier(0.23, 1, 0.32, 1) 260ms backwards; }
+    .ic-opening .ic-postmark { animation: ic-thud 220ms cubic-bezier(0.23, 1, 0.32, 1) 380ms backwards; }
+  }
+}
+@keyframes ic-press {
+  from { opacity: 0; transform: rotate(calc(var(--ic-tilt, 2deg) + 6deg)) scale(1.12) translateY(-4px); }
+}
+@keyframes ic-pen { from { clip-path: inset(0 100% 0 0); } }
+@keyframes ic-thud { from { opacity: 0; transform: translate(-50%, -50%) rotate(-14deg) scale(1.25); } }
