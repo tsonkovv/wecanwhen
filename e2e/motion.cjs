@@ -57,7 +57,7 @@ async function demo(p) {
   await p.getByLabel('Question').fill('Where should we eat?');
   await p.getByLabel('Option 1').fill('Pizza');
   await p.getByLabel('Option 2').fill('Ramen');
-  await p.getByRole('button', { name: 'Create poll' }).click();
+  await p.getByRole('button', { name: /^Add poll/ }).click();
   await p.waitForURL(/\/app\/space/);
   const box = p.getByRole('tabpanel').getByRole('checkbox').first();
   await box.evaluate((e) => e.scrollIntoView({ block: 'center' }));
