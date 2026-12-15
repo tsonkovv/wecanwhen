@@ -29,3 +29,12 @@
 .hold-area { position: relative; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 /* The item's box, for its menu to hang off; never seen, never in the way. */
 .hold-anchor { position: absolute; opacity: 0; pointer-events: none; }
+
+/* Who did what (WCW-099): one quiet line above the menu's rows. */
+.item-menu-note {
+  margin: 0;
+  padding: var(--spacing-1) var(--spacing-3) var(--spacing-1);
+  font-size: var(--font-size-sm, 0.8125rem);
+  line-height: 1.35;
+  color: var(--color-text-secondary);
+}

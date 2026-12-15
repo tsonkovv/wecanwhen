@@ -28,6 +28,7 @@ import { TextInput } from "@astryxdesign/core/TextInput";
 import { VStack } from "@astryxdesign/core/VStack";
 import { useAdd } from "@/components/app/add/AddSheet";
 import { SpaceBadge } from "@/components/app/SpaceBadge";
+import { ShopHistorySheet } from "@/components/app/ListWho";
 import { BuyAgain } from "@/components/app/add/BuyAgain";
 import { glyph } from "@/components/ui/glyph";
 import { SectionHeader, Tile, useShopMenu, useShopRows, useTaskMenu, useTaskRows, useUndoToast } from "@/components/ui/kit";
@@ -176,6 +177,9 @@ function Shopping({ s, sp }: { s: State; sp: Space }) {
   const ghost = useCallback((g: ReplayItem): ShopItem => ({ ...g, spaceId: sp.id, createdAt: 0 }), [sp.id]);
   // What someone else bought or added since you last looked plays first (WCW-078).
   const { open, done: bought, line, lineRef, animatedLayout } = useListReplay(listKey(sp.id, "shopping"), items, ghost, SHOP_VERBS);
+  // Who did what (WCW-099): the list's short history, for spaces with more than one person.
+  const [history, setHistory] = useState(false);
+  const shared = sp.members.length > 1;
   return (
     <>
       <QuickAdd label="Add shopping items" placeholder="2 milk, bread, eggs…" onAdd={(v) => actions.addShopping(sp.id, v.split(","))} />
@@ -193,6 +197,14 @@ function Shopping({ s, sp }: { s: State; sp: Space }) {
             action={<Button variant="ghost" label="Clear" onClick={() => { actions.clearBought(sp.id); undo(`Cleared ${bought.length} bought item${bought.length === 1 ? "" : "s"}`, () => bought.forEach((x) => actions.restore("shopping", x))); }} />}
           />
           <Card padding={0} variant="muted"><HoldMenu {...menu}><List hasDividers animatedLayout={animatedLayout}>{bought.map(row)}</List></HoldMenu></Card>
+        </>
+      )}
+      {shared && (
+        <>
+          <HStack hAlign="center">
+            <Button variant="ghost" size="md" label="History" icon={<Icon icon={glyph("clock")} />} onClick={() => { haptic("select"); setHistory(true); }} />
+          </HStack>
+          <ShopHistorySheet s={s} spaceId={sp.id} isOpen={history} onOpenChange={setHistory} />
         </>
       )}
     </>

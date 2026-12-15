@@ -20,6 +20,7 @@ import { glyph } from "./glyph";
 import { hueFor, type Hue } from "./spaceHue";
 import { atLocal, fmtDayShort, fmtTime, todayISO } from "@/lib/dates";
 import { isRepeat, repeatShort } from "@/lib/domain/repeat";
+import { shopTouchLine, shopWhoDetail } from "@/components/app/ListWho";
 import { actions, getState, ME, memberName, spaceById, type ShopItem, type State, type Task } from "@/lib/store";
 import { clean, isNewFor, KIND_LABEL } from "@/lib/domain/taskDetails";
 import { useTasksSeenAt } from "@/lib/seenTasks";
@@ -227,7 +228,13 @@ export function useShopMenu() {
     ];
   };
   const label = (id: string) => `Actions for ${getState().shopping.find((i) => i.id === id)?.title ?? "item"}`;
-  return { actionsFor, label };
+  // Who added, changed and bought it, above the menu's rows (WCW-099).
+  const noteFor = (id: string) => {
+    const s = getState();
+    const x = s.shopping.find((i) => i.id === id);
+    return x ? shopWhoDetail(s, x) : undefined;
+  };
+  return { actionsFor, label, noteFor };
 }
 
 function useShopVerbs() {
@@ -266,6 +273,7 @@ export function useShopRows(s: State) {
       {...holdKey(x.id)}
       swipe={swipe}
       label={<Text hasStrikethrough={x.done} color={x.done ? "secondary" : "primary"} weight="medium">{x.title}</Text>}
+      description={shopTouchLine(s, x)}
       startContent={<CheckboxInput label={`In the basket: ${x.title}`} isLabelHidden value={x.done} onChange={(on) => { if (on !== x.done) tick(x.id); }} />}
       endContent={x.qty ? <Text type="supporting" color="secondary" hasTabularNumbers>× {x.qty}</Text> : undefined}
     />

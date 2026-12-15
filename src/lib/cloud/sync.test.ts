@@ -573,3 +573,28 @@ describe("sync engine (WCW-036)", () => {
     expect(db.channels.length).toBe(db.removed.length);
   });
 });
+
+describe("who did what on groceries (WCW-099)", () => {
+  it("maps who added, bought and changed an item to members, me as \"me\"", () => {
+    const { data } = rowsToLocal(rows({
+      shopping: [{ id: "i1", space_id: S, title: "Bread", qty: null, done: true, created_by: U, done_by: JAMIE, done_at: "2026-12-15T10:00:00Z", edited_by: MY, edited_at: "2026-12-15T09:00:00Z" }],
+      activity: [
+        { id: "a1", space_id: S, list: "shopping", item_id: "i1", title: "Bread", action: "bought", member_id: JAMIE, at: "2026-12-15T10:00:00Z" },
+        { id: "a2", space_id: S, list: "tasks", item_id: "t1", title: "Bins", action: "added", member_id: MY, at: "2026-12-15T10:00:00Z" },
+        { id: "a3", space_id: S, list: "shopping", item_id: "i1", title: "Bread", action: "teleported", member_id: MY, at: "2026-12-15T10:00:00Z" },
+      ],
+    }), U);
+    expect(data.shopping[0]).toMatchObject({ addedBy: "me", doneBy: JAMIE, doneAt: Date.parse("2026-12-15T10:00:00Z"), editedBy: "me" });
+    // kinds this release doesn't know are left out, not shown wrongly
+    expect(data.activity.map((x) => [x.id, x.by])).toEqual([["a1", JAMIE]]);
+  });
+
+  it("history lines go up, but leaving the device's window is not a delete", () => {
+    const base = withData({ spaces: [{ id: S, name: "Home", kind: "household", owner: "me", createdAt: 0, members: [{ id: "me", name: "Alex" }] }] });
+    const line = { id: "a1", spaceId: S, list: "shopping" as const, itemId: "i1", title: "Bread", action: "added" as const, by: "me", at: 1 };
+    const next = { ...base, activity: [line] };
+    expect(diffState(base, next)).toEqual([{ kind: "activity", id: "a1", op: "put" }]);
+    expect(diffState(next, base)).toEqual([]);
+    expect(remapSpace(next, S, "new").activity[0].spaceId).toBe("new");
+  });
+});
