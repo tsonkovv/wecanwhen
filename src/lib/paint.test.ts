@@ -3,7 +3,7 @@ process.env.TZ = "Europe/Prague";
 
 import { describe, expect, it } from "vitest";
 import { hhmmFromMs, intervalFrom, isoFromMs } from "./dates";
-import { addMonths, cleanStamps, monthGrid, paintDay, stampHours, stampOn, STARTER_STAMPS, type Stamp } from "./paint";
+import { addMonths, cleanStamps, monthGrid, paintDay, repeatPattern, stampHours, stampOn, STARTER_STAMPS, type Stamp } from "./paint";
 import type { AvailabilityEntry } from "./store";
 
 const night: Stamp = { id: "n", name: "Night", status: "busy", from: "22:00", to: "06:00", hue: "blue" };
@@ -98,5 +98,29 @@ describe("month grid", () => {
     expect(monthGrid("2026-12", 1).filter(Boolean)).toHaveLength(31);
     expect(addMonths("2026-12", 1)).toBe("2027-01");
     expect(addMonths("2027-01", -1)).toBe("2026-12");
+  });
+});
+
+describe("repeatPattern", () => {
+  it("repeats a 4-on-4-off cycle and keeps nights whole, over a clock change too", () => {
+    let list: AvailabilityEntry[] = [];
+    for (let i = 0; i < 4; i++) list = run(list, paintDay(list, [me], `2027-03-${String(20 + i).padStart(2, "0")}`, night));
+    const out = run(list, repeatPattern(list, stamps, [me], "2027-03-20", 8, 24));
+    const nightsOn = (iso: string) => stampOn(out, stamps, me, iso);
+    expect(nightsOn("2027-03-28")).toBe(night); // second cycle starts on spring-forward day
+    expect(nightsOn("2027-03-31")).toBe(night);
+    expect(nightsOn("2027-04-01")).toBeNull(); // days off stay empty
+    expect(nightsOn("2027-04-05")).toBe(night); // third cycle
+    expect(nightsOn("2027-04-13")).toBeNull(); // past the 24 days asked for
+  });
+
+  it("replaces what later days had and leaves unpainted cycle days alone", () => {
+    let list = run([], paintDay([], [me], "2027-05-17", early));
+    list = run(list, paintDay(list, [me], "2027-05-25", off)); // in the second cycle's empty slot
+    list = run(list, paintDay(list, [me], "2027-05-24", off)); // where Early will be copied
+    const out = run(list, repeatPattern(list, stamps, [me], "2027-05-17", 7, 14));
+    expect(stampOn(out, stamps, me, "2027-05-24")).toBe(early);
+    expect(stampOn(out, stamps, me, "2027-05-25")).toBe(off);
+    expect(repeatPattern(out, stamps, [me], "2027-05-17", 7, 14)).toBeNull();
   });
 });

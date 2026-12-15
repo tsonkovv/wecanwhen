@@ -29,12 +29,8 @@ import { addDays, atLocal, dayBounds, fmtDateLong, fmtDayShort, fmtTimeShort, fm
 import { memberDay, weekPlan } from "@/lib/plan";
 import { ActionError, actions, memberName, useAppState, ME, type State } from "@/lib/store";
 import { celebrate } from "@/lib/celebrate";
-import { busyEntries, copyDayForward, freeAround, repeatLastWeek, rotationEntries, type NewEntry } from "@/lib/fill";
-import { ROTATIONS, rotationById, shiftOn } from "@/lib/domain/rotation";
-import { DateInput } from "@astryxdesign/core/DateInput";
-import { Selector } from "@astryxdesign/core/Selector";
-import { asDate } from "@/components/ui/dateTypes";
-import { usePrefs, weekStartDay } from "@/lib/prefs";
+import { busyEntries, copyDayForward, freeAround, repeatLastWeek, type NewEntry } from "@/lib/fill";
+import { usePrefs } from "@/lib/prefs";
 import { IcsImportError, parseIcsBusy } from "@/lib/domain/icsImport";
 import { DayTimeline } from "@/components/app/DayTimeline";
 
@@ -66,7 +62,6 @@ export default function FindTimePage() {
   const [polling, setPolling] = useState(false);
   const [question, setQuestion] = useState("When works for everyone?");
   const [importing, setImporting] = useState(false);
-  const [rota, setRota] = useState(false);
 
   const prefs = usePrefs();
   const space = shared.find((x) => x.id === spaceId);
@@ -198,7 +193,6 @@ export default function FindTimePage() {
                 <Button variant="secondary" size="sm" label="Import my calendar" onClick={() => setImporting(true)} />
               )}
               <Button variant="primary" size="sm" label="Paint shifts" href={`/app/paint?space=${space.id}`} />
-              <Button variant="secondary" size="sm" label="Shift pattern" onClick={() => setRota(true)} />
             </HStack>
           )}
         </VStack>
@@ -266,6 +260,9 @@ export default function FindTimePage() {
               <Heading level={2}>{who(editing.memberId)}</Heading>
               <Text color="secondary">{fmtDateLong(editing.date)}</Text>
             </VStack>
+            {editing.memberId !== ME && (
+              <Button variant="secondary" size="md" label={`Paint ${who(editing.memberId)}’s shifts`} icon={<Icon icon={glyph("pencil")} />} href={`/app/paint?space=${space.id}&member=${encodeURIComponent(editing.memberId)}`} />
+            )}
             <AvailabilityEditor key={`${editing.memberId}-${editing.date}`} s={s} spaceId={space.id} memberId={editing.memberId} date={editing.date} />
             {editing.date < days[days.length - 1] && (
               <Button
@@ -307,21 +304,6 @@ export default function FindTimePage() {
                 `Added ${busy.length} busy time${busy.length === 1 ? "" : "s"} for the next 4 weeks${skipped ? ` (skipped ${skipped})` : ""}. Only “busy” was saved.`,
                 "No timed events in the next 4 weeks were found in that file.",
               );
-            }}
-          />
-        )}
-      </BottomSheet>
-
-      <BottomSheet isOpen={rota} onOpenChange={setRota} label="Shift pattern" purpose="form" height="hug" padding={4}>
-        {rota && (
-          <ShiftPattern
-            members={space.members.map((m) => ({ id: m.id, name: who(m.id) }))}
-            onApply={(memberId, rotationId, start, offFree) => {
-              const r = rotationById(rotationId)!;
-              const from = todayISO();
-              const list = rotationEntries(s.availability, space.id, memberId, r, start, Array.from({ length: IMPORT_DAYS }, (_, i) => addDays(from, i)), offFree);
-              setRota(false);
-              fill(list, `${r.label}: filled ${new Set(list.map((e) => isoFromMs(e.start))).size} empty days for ${who(memberId)} (next 4 weeks)`, "Nothing to fill: those days are already filled in.");
             }}
           />
         )}
@@ -395,43 +377,6 @@ function fillWithUndo(showToast: ReturnType<typeof useToast>, list: NewEntry[], 
     return;
   }
   const dismiss = showToast({ body, endContent: <Button label="Undo" variant="ghost" size="md" onClick={() => { actions.deleteAvailabilityMany(ids); dismiss(); }} /> });
-}
-
-/**
- * Shift workers fill 4 weeks in one go from a common rota (WCW-049). Only empty days
- * are filled; working shifts are busy, days off can count as free 08:00–22:00.
- */
-function ShiftPattern({ members, onApply }: { members: { id: string; name: string }[]; onApply: (memberId: string, rotationId: string, start: string, offFree: boolean) => void }) {
-  const [memberId, setMemberId] = useState(members.find((m) => m.id === ME)?.id ?? members[0].id);
-  const [rotationId, setRotationId] = useState(ROTATIONS[0].id);
-  const [start, setStart] = useState(todayISO());
-  const [offFree, setOffFree] = useState(true);
-  const r = rotationById(rotationId)!;
-  // A one-week preview so the person can check the cycle lines up with their roster.
-  const preview = Array.from({ length: 7 }, (_, i) => addDays(todayISO(), i)).map((d) => ({ d, sh: shiftOn(r, start, d) }));
-  const word = { day: "Day", night: "Night", long: "24 h", off: "Off" } as const;
-  return (
-    <form noValidate onSubmit={(e) => { e.preventDefault(); onApply(memberId, rotationId, start, offFree); }}>
-      <VStack gap={4}>
-        <VStack gap={0.5}>
-          <Heading level={2}>Shift pattern</Heading>
-          <Text color="secondary">Fill the next 4 weeks from a rota. Shifts count as busy, and days you already filled in stay as they are.</Text>
-        </VStack>
-        {members.length > 1 && (
-          <Selector label="Whose shifts" presentation="adaptive" value={memberId} onChange={(v) => v && setMemberId(v)} options={members.map((m) => ({ value: m.id, label: m.name }))} />
-        )}
-        <Selector label="Pattern" presentation="adaptive" value={rotationId} onChange={(v) => v && setRotationId(v)} options={ROTATIONS.map((x) => ({ value: x.id, label: x.label, description: x.hint }))} />
-        {!r.weekly && <DateInput label="First day of the cycle" description="The first working day of your current block." value={asDate(start)} onChange={(v) => v && setStart(v)} format="date_weekday" weekStartsOn={weekStartDay()} />}
-        <HStack gap={1} wrap="wrap" aria-label="This week">
-          {preview.map(({ d, sh }) => (
-            <span key={d} className={`rota-day is-${sh.kind}`}><span>{fmtWeekdayNarrow(d)}</span><strong>{word[sh.kind]}</strong></span>
-          ))}
-        </HStack>
-        <CheckboxInput label="Count days off as free 08:00–22:00" value={offFree} onChange={setOffFree} />
-        <Button type="submit" variant="primary" size="lg" width="100%" label="Fill 4 weeks" />
-      </VStack>
-    </form>
-  );
 }
 
 /**

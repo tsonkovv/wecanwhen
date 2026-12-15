@@ -16,12 +16,18 @@ import { Text } from "@astryxdesign/core/Text";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import { TimeInput } from "@astryxdesign/core/TimeInput";
 import { ToggleButton } from "@astryxdesign/core/ToggleButton";
+import { DateInput } from "@astryxdesign/core/DateInput";
+import { NumberInput } from "@astryxdesign/core/NumberInput";
+import { ShiftPattern } from "@/components/app/ShiftPattern";
+import { asDate } from "@/components/ui/dateTypes";
+import { rotationById } from "@/lib/domain/rotation";
+import { rotationEntries } from "@/lib/fill";
 import { VStack } from "@astryxdesign/core/VStack";
 import { asTime } from "@/components/ui/dateTypes";
 import { glyph } from "@/components/ui/glyph";
 import { PageHeader } from "@/components/ui/kit";
-import { atLocal, fmtDateLong, fmtTime, fmtTimeShort, parseISODate, todayISO } from "@/lib/dates";
-import { addMonths, MAX_STAMP_NAME, MAX_STAMPS, monthGrid, overnight, paintDay, STAMP_HUES, stampOn, type Stamp, type StampHue, type Target } from "@/lib/paint";
+import { addDays, atLocal, fmtDateLong, fmtTime, fmtTimeShort, parseISODate, todayISO } from "@/lib/dates";
+import { addMonths, repeatPattern, MAX_STAMP_NAME, MAX_STAMPS, monthGrid, overnight, paintDay, STAMP_HUES, stampOn, type Stamp, type StampHue, type Target } from "@/lib/paint";
 import { haptic, usePrefs, weekStartDay } from "@/lib/prefs";
 import { deleteStamp, saveStamp, useStamps } from "@/lib/stamps";
 import { actions, getState, memberName, ME, uid, useAppState, type AvailabilityEntry, type State } from "@/lib/store";
@@ -69,6 +75,7 @@ function PaintInner({ spaceId, memberId }: { spaceId: string | null; memberId: s
   const [month, setMonth] = useState(today.slice(0, 7));
   const [tool, setTool] = useState<Tool>({ kind: "stamp", id: stamps[0]?.id ?? "" });
   const [editing, setEditing] = useState<Stamp | null>(null);
+  const [sheet, setSheet] = useState<"repeat" | "rota" | null>(null);
   const [undoStack, setUndoStack] = useState<Stroke[]>([]);
   const stroke = useRef<{ mode: "paint" | "erase"; seen: Set<string>; acc: Stroke } | null>(null);
 
@@ -123,6 +130,16 @@ function PaintInner({ spaceId, memberId }: { spaceId: string | null; memberId: s
     actions.swapAvailability(last.added, last.removed);
     setUndoStack((u) => u.slice(0, -1));
     haptic("tap");
+  };
+
+  /** One change from a sheet (repeat, rota) as a single Undo step. */
+  const record = (removed: AvailabilityEntry[], add: Parameters<typeof actions.swapAvailability>[1]) => {
+    const added = actions.swapAvailability(removed.map((a) => a.id), add);
+    if (removed.length || added.length) {
+      setUndoStack((u) => [...u.slice(-29), { removed, added, days: 1 }]);
+      haptic("success");
+    }
+    return added.length + removed.length;
   };
 
   const pointer = {
@@ -194,6 +211,10 @@ function PaintInner({ spaceId, memberId }: { spaceId: string | null; memberId: s
                 {stamps.filter((x) => counts.has(x.id)).map((x) => `${counts.get(x.id)} × ${x.name}`).join(" · ")}
               </Text>
             )}
+            <HStack gap={2} wrap="wrap">
+              <Button variant="secondary" size="md" label="Repeat a rota" onClick={() => setSheet("repeat")} />
+              <Button variant="ghost" size="md" label="Common rotas" onClick={() => setSheet("rota")} />
+            </HStack>
             <Text type="supporting" color="secondary">
               {forOther ? "Only free or busy is shared, never the shift names." : "Shared as free or busy in all your spaces, never the shift names."} Tap the chosen shift again to edit it.
             </Text>
@@ -231,6 +252,35 @@ function PaintInner({ spaceId, memberId }: { spaceId: string | null; memberId: s
         </div>
         <IconButton size="lg" variant="secondary" label="Undo" isDisabled={!undoStack.length} icon={<Icon icon={glyph("undo")} />} onClick={undo} />
       </div>
+
+      <BottomSheet isOpen={sheet === "repeat"} onOpenChange={(o) => !o && setSheet(null)} label="Repeat a rota" purpose="form" height="hug" padding={4}>
+        {sheet === "repeat" && shownFor && (
+          <RepeatRota
+            firstPainted={grid.find((d) => { const on = d ? showOn(d) : null; return !!on && on !== "other"; }) ?? `${month}-01`}
+            show={showOn}
+            onApply={(start, cycle, weeks) => {
+              const step = repeatPattern(getState().availability, stamps, targets, start, cycle, weeks * 7);
+              setSheet(null);
+              if (step) record(step.remove, step.add);
+            }}
+          />
+        )}
+      </BottomSheet>
+
+      <BottomSheet isOpen={sheet === "rota"} onOpenChange={(o) => !o && setSheet(null)} label="Shift pattern" purpose="form" height="hug" padding={4}>
+        {sheet === "rota" && shownFor && (
+          <ShiftPattern
+            members={[{ id: shownFor.memberId, name: memberName(s, shownFor.memberId) }]}
+            onApply={(_m, rotationId, start, offFree) => {
+              const r = rotationById(rotationId)!;
+              const days = Array.from({ length: 28 }, (_, i) => addDays(today, i));
+              const list = targets.flatMap((t) => rotationEntries(getState().availability, t.spaceId, t.memberId, r, start, days, offFree));
+              setSheet(null);
+              record([], list);
+            }}
+          />
+        )}
+      </BottomSheet>
 
       <BottomSheet isOpen={!!editing} onOpenChange={(o) => !o && setEditing(null)} label={editing?.id ? "Edit shift" : "New shift"} purpose="form" height="hug" padding={4}>
         {editing && (
@@ -292,6 +342,37 @@ function StampEditor({ initial, canDelete, onSave, onDelete }: { initial: Stamp;
         <Button type="submit" variant="primary" size="lg" width="100%" label="Save shift" />
         {canDelete && <Button variant="ghost" size="md" label="Delete this shift button" onClick={onDelete} />}
         <Text type="supporting" color="secondary">Deleting a button keeps the days you painted with it.</Text>
+      </VStack>
+    </form>
+  );
+}
+
+/** Copy one painted cycle forward: pick where it starts and how many days it runs. */
+function RepeatRota({ firstPainted, show, onApply }: { firstPainted: string; show: (d: string) => Stamp | "other" | null; onApply: (start: string, cycle: number, weeks: number) => void }) {
+  const [start, setStart] = useState(firstPainted);
+  const [cycle, setCycle] = useState(7);
+  const [weeks, setWeeks] = useState("8");
+  const pattern = Array.from({ length: Math.min(cycle, 28) }, (_, i) => show(addDays(start, i)));
+  const painted = pattern.filter((x) => x && x !== "other").length;
+  return (
+    <form noValidate onSubmit={(e) => { e.preventDefault(); onApply(start, cycle, Number(weeks)); }}>
+      <VStack gap={4}>
+        <VStack gap={0.5}>
+          <Heading level={2}>Repeat a rota</Heading>
+          <Text color="secondary">Paint one cycle, then copy it forward. Days you left empty in the cycle stay as they are.</Text>
+        </VStack>
+        <DateInput label="Cycle starts" value={asDate(start)} onChange={(v) => v && setStart(v)} format="date_weekday" />
+        <NumberInput label="Days in one cycle" description="7 for a weekly rota, 8 for 4 on 4 off, 14 for Pitman, 28 for DuPont." value={cycle} min={1} max={28} onChange={(v) => setCycle(Math.max(1, Math.min(28, Math.round(v || 1))))} />
+        <div className="paint-cycle" aria-label="One cycle">
+          {pattern.map((on, i) => {
+            const st = on && on !== "other" ? on : null;
+            return <span key={i} className={`paint-cycle-day${st ? ` hue-${st.hue}` : ""}`}>{st ? st.name : "–"}</span>;
+          })}
+        </div>
+        <SegmentedControl label="Copy for" value={weeks} onChange={setWeeks} layout="fill">
+          {["4", "8", "12"].map((w) => <SegmentedControlItem key={w} value={w} label={`${w} weeks`} />)}
+        </SegmentedControl>
+        <Button type="submit" variant="primary" size="lg" width="100%" label={painted ? `Repeat ${painted} shift${painted === 1 ? "" : "s"}` : "Paint a day in the cycle first"} isDisabled={!painted} />
       </VStack>
     </form>
   );
