@@ -234,7 +234,7 @@ describe.skipIf(!DB)("billing (Postgres + Stripe signatures)", () => {
       await checkout(owner, { space_id: space, plan: "monthly", currency: "EUR" });
       fake.pay(fake.sessions[0].p); // paid at Stripe, but no webhook yet
       expect(await isPro(space)).toBe(false);
-      expect((await status(owner, space)).member_cap).toBe(8);
+      expect((await status(owner, space)).member_cap).toBe(4);
     });
 
     it("refuses when prices are not configured in Stripe", async () => {
@@ -263,24 +263,24 @@ describe.skipIf(!DB)("billing (Postgres + Stripe signatures)", () => {
     it("successful payment turns Pro on for everyone in that space only", async () => {
       const owner = await newUser("Ana");
       const member = await newUser("Ben");
-      const space = await newSpace(owner, ["P1", "P2", "P3", "P4", "P5", "P6"]); // 7 people
+      const space = await newSpace(owner, ["P1", "P2"]); // 3 people
       const other = await newSpace(owner);
       const tok = (await as<{ t: string }>("authenticated", owner, "select public.create_invitation($1) as t", [space]))[0].t;
-      await as("authenticated", member, "select public.claim_invitation($1)", [tok]); // 8 people: full on Free
-      await expect(addPerson(owner, space, "P7")).rejects.toThrow(/space is full \(8 people\)/);
+      await as("authenticated", member, "select public.claim_invitation($1)", [tok]); // 4 people: full on Free (WCW-D71)
+      await expect(addPerson(owner, space, "P3")).rejects.toThrow(/space is full: it holds up to 4 people on Free\. Pro makes room for 8/);
 
       await buyPro(owner, space);
       expect(await isPro(space)).toBe(true);
       expect(await isPro(other)).toBe(false);
 
       const forMember = await status(member, space);
-      expect(forMember).toMatchObject({ pro: true, member_cap: 25, is_sponsor: false, subscription: null });
+      expect(forMember).toMatchObject({ pro: true, member_cap: 8, is_sponsor: false, subscription: null });
       const forOwner = await status(owner, space);
       expect(forOwner).toMatchObject({ pro: true, is_sponsor: true });
       expect(forOwner.subscription).toMatchObject({ status: "active", interval: "month", currency: "EUR", unit_amount_minor: 499 });
 
-      for (let i = 9; i <= 25; i++) await addPerson(owner, space, `P${i}`);
-      await expect(addPerson(owner, space, "P26")).rejects.toThrow(/space is full \(25 people\)/);
+      for (let i = 5; i <= 8; i++) await addPerson(owner, space, `P${i}`);
+      await expect(addPerson(owner, space, "P9")).rejects.toThrow(/Pro spaces hold up to 8 people/);
     });
 
     it("rejects bad signatures and records nothing", async () => {
@@ -393,7 +393,7 @@ describe.skipIf(!DB)("billing (Postgres + Stripe signatures)", () => {
       const owner = await newUser("Ana");
       const space = await newSpace(owner);
       const subId = await buyPro(owner, space, "annual", "EUR");
-      for (let i = 2; i <= 12; i++) await addPerson(owner, space, `P${i}`); // 12 people, over the Free cap
+      for (let i = 2; i <= 8; i++) await addPerson(owner, space, `P${i}`); // 8 people, over the Free cap
       await as("authenticated", owner, "insert into public.notes (space_id, body) values ($1, 'Pro-era note')", [space]);
 
       await expect(as("authenticated", owner, "delete from public.spaces where id = $1", [space])).rejects.toThrow(/Cancel Pro/);
@@ -407,13 +407,13 @@ describe.skipIf(!DB)("billing (Postgres + Stripe signatures)", () => {
       await deliver(subEvent("customer.subscription.deleted", subId));
       expect(await isPro(space)).toBe(false);
       const s = await status(owner, space);
-      expect(s).toMatchObject({ pro: false, member_cap: 8, seats_used: 12 });
-      expect((await pool.query("select count(*)::int n from public.space_members where space_id = $1", [space])).rows[0].n).toBe(12);
+      expect(s).toMatchObject({ pro: false, member_cap: 4, seats_used: 8 });
+      expect((await pool.query("select count(*)::int n from public.space_members where space_id = $1", [space])).rows[0].n).toBe(8);
       const notes = await as<{ body: string }>("authenticated", owner, "select body from public.notes where space_id = $1", [space]);
       expect(notes.map((n) => n.body)).toEqual(["Pro-era note"]);
       // core collaboration continues; only growth beyond the Free cap stops
       await as("authenticated", owner, "insert into public.notes (space_id, body) values ($1, 'after expiry')", [space]);
-      await expect(addPerson(owner, space, "P13")).rejects.toThrow(/space is full \(8 people\)/);
+      await expect(addPerson(owner, space, "P9")).rejects.toThrow(/holds up to 4 people on Free/);
       await expect(as("authenticated", owner, "select public.create_invitation($1)", [space])).rejects.toThrow(/space is full/);
       // they can subscribe again
       expect((await checkout(owner, { space_id: space, plan: "monthly", currency: "EUR" })).status).toBe(200);

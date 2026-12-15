@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { findCandidateWindows } from "./availability";
 import { balances, moneyInvolvement, parseAmountMinor, splitByWeights, splitEqually, suggestSettlements, validateCustomSplit } from "./money";
-import { canCreateSharedSpace, canInvite, can, isProActive, PAST_DUE_GRACE_MS } from "./entitlements";
+import { canCreateSharedSpace, canInvite, can, isProActive, memberCap, PAST_DUE_GRACE_MS } from "./entitlements";
 
 const H = 3_600_000;
 const t = (iso: string) => Date.parse(iso);
@@ -152,9 +152,19 @@ describe("entitlements", () => {
   });
 
   it("pending invites reserve seats", () => {
-    expect(canInvite({ kind: "friends", activeMembers: 6, pendingInvites: 1, pro: false }).allowed).toBe(true);
-    expect(canInvite({ kind: "friends", activeMembers: 6, pendingInvites: 2, pro: false }).allowed).toBe(false);
-    expect(canInvite({ kind: "friends", activeMembers: 24, pendingInvites: 0, pro: true }).allowed).toBe(true);
+    expect(canInvite({ kind: "friends", activeMembers: 2, pendingInvites: 1, pro: false }).allowed).toBe(true);
+    expect(canInvite({ kind: "friends", activeMembers: 2, pendingInvites: 2, pro: false }).allowed).toBe(false);
+    expect(canInvite({ kind: "friends", activeMembers: 7, pendingInvites: 0, pro: true }).allowed).toBe(true);
+    expect(canInvite({ kind: "friends", activeMembers: 8, pendingInvites: 0, pro: true }).allowed).toBe(false);
+  });
+
+  it("Free is one space of up to 4 and one of up to 2 (WCW-D71)", () => {
+    expect(memberCap(false)).toBe(4);
+    expect(memberCap(false, [2])).toBe(4);
+    expect(memberCap(false, [3])).toBe(2);
+    expect(memberCap(true, [4])).toBe(8);
+    expect(canInvite({ kind: "couple", activeMembers: 2, pendingInvites: 0, pro: false, otherOwnedFreeSizes: [4] }).allowed).toBe(false);
+    expect(canInvite({ kind: "couple", activeMembers: 2, pendingInvites: 0, pro: false, otherOwnedFreeSizes: [2] }).allowed).toBe(true);
     expect(canInvite({ kind: "personal", activeMembers: 1, pendingInvites: 0, pro: true }).allowed).toBe(false);
   });
 

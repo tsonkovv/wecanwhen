@@ -1,0 +1,105 @@
+/** Push rules (WCW-059, WCW-D66): ../functions/_shared/notify.ts. */
+import { describe, expect, it } from "vitest";
+import { compose, decide, effectivePrefs, inQuiet, localClock, safeUrl, type Item } from "../functions/_shared/notify";
+
+const at = (s: string) => new Date(s);
+let n = 0;
+const item = (p: Partial<Item>): Item => ({
+  id: ++n, kind: "plan_soon", space_name: "Flat", subject: "Dinner", detail: "", at: null, url: "/app/calendar",
+  due_at: "2026-12-15T15:00:00Z", expires_at: null, ...p,
+});
+const ctx = (p: Partial<Parameters<typeof decide>[1]> = {}) => ({ now: at("2026-12-15T15:05:00Z"), pro: false, prefs: null, day: null, sent: 0, digestOn: null, ...p });
+
+describe("quiet hours", () => {
+  it("wrap midnight", () => {
+    expect(inQuiet(23 * 60, "22:00", "08:00")).toBe(true);
+    expect(inQuiet(7 * 60 + 59, "22:00", "08:00")).toBe(true);
+    expect(inQuiet(8 * 60, "22:00", "08:00")).toBe(false);
+    expect(inQuiet(12 * 60, "13:00", "14:00")).toBe(false);
+    expect(inQuiet(13 * 60 + 30, "13:00", "14:00")).toBe(true);
+    expect(inQuiet(3 * 60, "00:00", "00:00")).toBe(false);
+  });
+  it("use the person's time zone", () => {
+    expect(localClock(at("2026-12-15T21:30:00Z"), "Europe/Prague")).toEqual({ date: "2026-12-15", minutes: 22 * 60 + 30 });
+    expect(localClock(at("2026-12-15T23:30:00Z"), "Europe/Prague").date).toBe("2026-12-16");
+    expect(localClock(at("2026-12-15T21:30:00Z"), "Not/AZone").minutes).toBe(22 * 60 + 30);
+  });
+});
+
+describe("free vs Pro", () => {
+  it("free keeps the basics and fixed quiet hours", () => {
+    const p = effectivePrefs({ tasks: true, together: true, quiet_from: "23:30", quiet_to: "06:00", plans: false }, false);
+    expect(p).toMatchObject({ plans: false, polls: true, whos_in: true, tasks: false, groceries: false, together: false, quiet_from: "22:00", quiet_to: "08:00" });
+  });
+  it("Pro keeps own choices", () => {
+    expect(effectivePrefs({ groceries: true, quiet_from: "23:30" }, true)).toMatchObject({ groceries: true, quiet_from: "23:30", tasks: true });
+  });
+  it("free person never gets a Pro kind", () => {
+    const d = decide([item({ kind: "task_assigned", subject: "Vet" })], ctx());
+    expect(d.message).toBeNull();
+    expect(d.dropped[0].why).toBe("off");
+  });
+});
+
+describe("decide", () => {
+  it("sends one reminder for a plan", () => {
+    const d = decide([item({ at: "2026-12-15T16:00:00Z", expires_at: "2026-12-15T16:00:00Z" })], ctx());
+    expect(d.message).toMatchObject({ title: "Dinner", body: "Starts at 17:00 · Flat", url: "/app/calendar", urgency: "high" });
+  });
+  it("waits in quiet hours and drops what expired", () => {
+    const night = ctx({ now: at("2026-12-15T22:30:00Z") });
+    const waiting = decide([item({ kind: "poll_new", subject: "Where?" })], night);
+    expect(waiting).toMatchObject({ message: null, sent: [], dropped: [] });
+    const gone = decide([item({ expires_at: "2026-12-15T15:00:00Z" })], ctx());
+    expect(gone.dropped[0].why).toBe("expired");
+  });
+  it("switched-off kinds are dropped", () => {
+    const d = decide([item({ kind: "whos_in", detail: "Sam is going" })], ctx({ prefs: { whos_in: false } }));
+    expect(d.dropped[0].why).toBe("off");
+  });
+  it("respects the daily cap", () => {
+    const d = decide([item({ kind: "poll_new" })], ctx({ day: "2026-12-15", sent: 5 }));
+    expect(d.message).toBeNull();
+    expect(d.dropped[0].why).toBe("capped");
+    expect(decide([item({ kind: "poll_new" })], ctx({ day: "2026-12-14", sent: 5 })).message).not.toBeNull();
+  });
+  it("round-up kinds wait for the round-up time, once a day", () => {
+    const due = item({ kind: "task_due", subject: "Bins" });
+    expect(decide([due], ctx({ pro: true })).message).toBeNull(); // 16:05 local, round-up at 18:00
+    const evening = ctx({ pro: true, now: at("2026-12-15T17:10:00Z") });
+    const d = decide([due], evening);
+    expect(d.roundup).toBe(true);
+    expect(d.message?.body).toBe("Bins, due today");
+    expect(decide([due], { ...evening, digestOn: "2026-12-15" }).message).toBeNull();
+  });
+  it("groups several into one notification", () => {
+    const d = decide([
+      item({ kind: "whos_in", subject: "Dinner", detail: "Sam is going" }),
+      item({ kind: "whos_in", subject: "Dinner", detail: "Alex is a maybe" }),
+    ], ctx());
+    expect(d.message).toMatchObject({ title: "Dinner", body: "Sam is going, Alex is a maybe" });
+    const mixed = decide([item({ at: "2026-12-15T16:00:00Z" }), item({ kind: "poll_new", subject: "Where?", url: "/app/space?id=x&tab=polls" })], ctx());
+    expect(mixed.message).toMatchObject({ title: "2 updates", body: "Dinner at 17:00\nNew poll: Where?", url: "/app" });
+  });
+  it("drops urgent items older than a day", () => {
+    expect(decide([item({ kind: "poll_new", due_at: "2026-12-14T10:00:00Z" })], ctx()).dropped[0].why).toBe("stale");
+  });
+});
+
+describe("words", () => {
+  it("never shows place or notes, only what was queued", () => {
+    const m = compose([item({ kind: "task_assigned", subject: "Vet", at: "2026-12-18T09:30:00Z" })], "Europe/Prague");
+    expect(m).toMatchObject({ title: "New to-do for you", body: "Vet · Fri 10:30 · Flat" });
+  });
+  it("five or more lines end with a count", () => {
+    const m = compose(Array.from({ length: 6 }, (_, i) => item({ kind: "poll_new", subject: `Q${i}` })), "Europe/Prague");
+    expect(m.body.split("\n")).toHaveLength(5);
+    expect(m.body.endsWith("and 2 more")).toBe(true);
+  });
+  it("links stay inside the app", () => {
+    expect(safeUrl("/app/calendar")).toBe("/app/calendar");
+    expect(safeUrl("https://evil.example")).toBe("/app");
+    expect(safeUrl("/app//evil.example")).toBe("/app");
+    expect(safeUrl("/application")).toBe("/app");
+  });
+});
