@@ -36,6 +36,7 @@ import { memberCap } from "@/lib/domain/entitlements";
 import { nudgeText, pollState } from "@/lib/domain/pollLoop";
 import { billingEnv } from "@/lib/billing";
 import { useProSpaces } from "@/lib/proSpaces";
+import { TrialLine } from "@/components/app/ProExperiment";
 import { ActionError, actions, memberName, memberRemovalBlock, spaceById, useAppState, ME, type Space, type State } from "@/lib/store";
 import { createInviteLink, InviteError } from "@/lib/cloud/sync";
 import { cloudEnabled } from "@/lib/cloud/client";
@@ -100,6 +101,7 @@ function SpaceInner({ id, requested }: { id: string | null; requested: TabKey | 
           </VStack>
           <SpaceBadge space={sp} large />
         </HStack>
+        {isShared && <TrialLine spaceId={sp.id} />}
         {isShared && (
           <AvatarGroup size="sm">
             {sp.members.map((m) => <Avatar key={m.id} name={m.id === ME ? s.profile.name : m.name} />)}
