@@ -24,13 +24,13 @@ async function demo(p) {
   ok(await steps.count() === 3 && (await steps.first().getAttribute('aria-current')) === 'step', 'setup stepper shows step 1 of 3');
   await demo(p);
 
-  const pillOn = () => p.locator('.nav .tab:has(.nav-pill)').innerText();
-  ok((await pillOn()).includes('Today') && await p.locator('.nav-pill').count() === 1, 'one tab pill, on Today');
+  const pillOn = () => p.locator('.nav .tab[aria-current="page"]').innerText();
+  ok((await pillOn()).includes('Today') && await p.locator('.nav .tab[aria-current="page"]').count() === 1, 'one tab open, on Today');
 
   await p.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Spaces' }).click();
   await p.waitForURL(/\/app\/spaces/);
   await p.waitForTimeout(400);
-  ok((await pillOn()).includes('Spaces'), 'tab pill moved to Spaces');
+  ok((await pillOn()).includes('Spaces'), 'Spaces tab opened');
 
   // Record which elements animate while opening a space.
   await p.evaluate(() => {
