@@ -24,10 +24,7 @@ const tick = async (loc) => { await loc.evaluate((e) => e.scrollIntoView({ block
   await p.goto(B + '/', { waitUntil: 'networkidle' });
   ok(await vis('h1:has-text("Find time. Make plans.")'), 'landing hero renders');
   await p.screenshot({ path: `${out}/landing-mobile.png`, fullPage: true });
-  const before = await p.textContent('.lp-demo-msg');
-  await p.click('.lp-demo-row:nth-child(3) .lp-cell >> nth=4'); // Jamie Fri unknown -> free
-  const after = await p.textContent('.lp-demo-msg');
-  ok(before !== after, `demo reacts to taps ("${after.slice(0, 40)}…")`);
+  ok(await p.getByText('Try the demo').count() === 0, 'landing leads to the app, not a demo (WCW-043)');
 
   // Onboarding
   await p.click('text=Start planning');

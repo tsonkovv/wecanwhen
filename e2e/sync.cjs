@@ -47,6 +47,7 @@ async function device(b, session, errors) {
   // Device A: used locally first, then signs in -> local data is imported into the account.
   const A = await device(b, null, errors);
   await A.p.goto(B + '/app', { waitUntil: 'networkidle' });
+  await A.p.click('button:has-text("Use it on this device without an account")'); // on-device first run (WCW-043: sign-up is the default)
   await A.p.fill('input[autocomplete="given-name"]', 'Alex');
   await A.p.getByRole('button', { name: 'Prefer not to say' }).click();
   await A.p.getByRole('button', { name: 'Continue' }).click();
