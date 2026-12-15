@@ -15,8 +15,10 @@ import { useAccount } from "@/lib/cloud/auth";
 import { cloudEnabled } from "@/lib/cloud/client";
 import { claimInvite, InviteError } from "@/lib/cloud/sync";
 import { actions, useAppState } from "@/lib/store";
+import { joinGreeting, readInviteHash } from "@/lib/domain/inviteLink";
 
 const KEY = "wcw-invite";
+const NAMES = "wcw-invite-names";
 
 /** /app/join#t=TOKEN — the token stays in the URL fragment, so it never reaches a server log. */
 export default function JoinPage() {
@@ -24,6 +26,7 @@ export default function JoinPage() {
   const s = useAppState();
   const { ready, session } = useAccount();
   const [token, setToken] = useState<string | null>(null);
+  const [names, setNames] = useState({ space: "", by: "" });
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
@@ -33,13 +36,20 @@ export default function JoinPage() {
   const autoJoin = useRef(false);
 
   useEffect(() => {
-    const fromHash = new URLSearchParams(window.location.hash.slice(1)).get("t");
+    const h = readInviteHash(window.location.hash);
+    const fromHash = h.token;
     if (fromHash) {
       sessionStorage.setItem(KEY, fromHash);
+      sessionStorage.setItem(NAMES, JSON.stringify({ space: h.space, by: h.by }));
       history.replaceState(null, "", window.location.pathname);
     }
     // eslint-disable-next-line react-hooks/set-state-in-effect -- read once from the URL / session on mount
     setToken(fromHash ?? sessionStorage.getItem(KEY));
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(NAMES) ?? "null") as { space?: unknown; by?: unknown } | null;
+      // Labels only, read back through the same cleaner as the link.
+      if (saved) setNames(readInviteHash(`#n=${encodeURIComponent(String(saved.space ?? ""))}&by=${encodeURIComponent(String(saved.by ?? ""))}`));
+    } catch { /* no names: the plain greeting */ }
   }, []);
 
   const linked = !!session && s?.cloud?.userId === session.user.id;
@@ -67,6 +77,7 @@ export default function JoinPage() {
       if (name.trim() !== s?.profile.name) actions.setName(name.trim());
       const spaceId = await claimInvite(token);
       sessionStorage.removeItem(KEY);
+      sessionStorage.removeItem(NAMES);
       router.push(`/app/space?id=${spaceId}`);
     } catch (e) {
       setMsg(e instanceof InviteError ? e.message : "Couldn’t join. Check your connection and try again.");
@@ -74,6 +85,7 @@ export default function JoinPage() {
     }
   }
 
+  const greeting = joinGreeting(names);
   // Goal-gradient: show how close the person is to being in the space.
   const step = !session ? 1 : 2;
   const nameField = (
@@ -92,7 +104,7 @@ export default function JoinPage() {
 
   return (
     <VStack gap={5}>
-      <PageHeader title="Join a shared space" subtitle="Someone invited you to plan together on WeCanWhen." />
+      <PageHeader title={greeting.title} subtitle={greeting.subtitle} />
       {!token ? (
         <Card variant="muted">
           <EmptyState isCompact title="This invite link is incomplete" description="Ask the person who invited you for a new link." actions={<Button variant="secondary" label="Open the app" href="/app" />} />
