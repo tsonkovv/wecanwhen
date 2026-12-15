@@ -12,7 +12,7 @@
  * The worker only manages its own caches (wcw-*); it never touches on-device
  * data (the app's on-device store), so updates and rollbacks keep users' data.
  */
-const VERSION = "0.4.6-61820bf0573d25c8";
+const VERSION = "0.4.7-92df4fab373d25c8";
 const SHELL = `wcw-shell-${VERSION}`;
 const STATIC = `wcw-static-${VERSION}`;
 const APP_PAGES = ["/app", "/app/calendar", "/app/find-time", "/app/add", "/app/spaces", "/app/space", "/app/you", "/app/settings", "/app/install", "/app/pro", "/", "/t", "/offline"];
