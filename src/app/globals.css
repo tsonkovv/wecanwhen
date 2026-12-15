@@ -428,10 +428,10 @@ p, .caption, .lead { text-wrap: pretty; }
 /* Page wrapper used for transitions keeps the same vertical rhythm as .main. */
 .page-flow { display: flex; flex-direction: column; gap: 20px; }
 
-/* Active tab highlight is its own element so it can travel between tabs (shared element). */
+/* Active tab highlight: every tab has one, shown on the tab you are on (shell.css, WCW-104). */
 .nav a { position: relative; isolation: isolate; }
 .nav a[aria-current="page"]:not(.add) { background: transparent; }
-.nav-pill { position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: var(--primary); view-transition-name: nav-pill; }
+.nav-pill { position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: var(--primary); }
 
 @media (prefers-reduced-motion: no-preference) {
   /* Press feedback: dips at once on press, eases back on release without a bounce (interruptible). */
@@ -470,10 +470,9 @@ p, .caption, .lead { text-wrap: pretty; }
   @media (min-width: 640px) { .sheet[open] .sheet-inner { animation: dialog-in var(--dur-move) var(--ease-out); transform-origin: 50% 50%; } }
 
   /* Page changes: like switching tabs on iOS, the screens simply cross-fade in place,
-     both at once (no wait, no rise); the tab pill glides to the new tab and settles. */
+     both at once (no wait, no rise); the tab you left folds while the new one opens. */
   ::view-transition-old(.page) { animation: var(--duration-exit, 150ms) var(--ease-exit, ease-in) both fade-out; }
   ::view-transition-new(.page) { animation: var(--duration-medium-min, 310ms) var(--ease-out) both fade-in; }
-  ::view-transition-group(nav-pill) { animation-duration: var(--dur-move); animation-timing-function: var(--ease-move, var(--ease-out)); }
   ::view-transition-group(.morph) { animation-duration: 360ms; animation-timing-function: var(--ease-in-out); }
   ::view-transition-image-pair(.morph) { animation-name: via-blur; }
 }
