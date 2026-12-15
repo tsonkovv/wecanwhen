@@ -481,6 +481,7 @@ function Money({ s, sp }: { s: State; sp: Space }) {
                   itemKey={e.id}
                   {...holdKey(e.id)}
                   swipe={swipeFor(e.id, expenseActions(e.id))}
+                  onClick={() => add("expense", { expenseId: e.id })}
                   label={<Text weight="semibold">{e.title}</Text>}
                   description={`${nameOf(s, e.paidBy)} paid · ${splitWays(e.shares.length)} · ${fmtDayShort(atLocal(e.date, "12:00"))}`}
                   endContent={
@@ -559,6 +560,7 @@ function Notes({ s, sp }: { s: State; sp: Space }) {
               itemKey={n.id}
               {...holdKey(n.id)}
               swipe={swipeFor(n.id, noteActions(n.id))}
+              onClick={() => add("note", { noteId: n.id, spaceId: n.spaceId, inSpace: true })}
               label={<Text textWrap="pretty" className="pre-wrap">{n.text}</Text>}
               description={`${fmtDayShort(n.createdAt)} · ${fmtTime(n.createdAt)}`}
               endContent={<MoreButton label="More for this note" actions={noteActions(n.id)} />}
