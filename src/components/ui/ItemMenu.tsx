@@ -195,7 +195,11 @@ const SLOP_PX = 8;
  * there's no room), never over it, so the item you held stays in view.
  * Right-click, the Menu key and Shift+F10 open it too.
  */
-export function HoldMenu({ children, actionsFor, label }: { children: ReactNode; actionsFor: (id: string) => ItemAction[]; label: (id: string) => string }) {
+export function HoldMenu({ children, actionsFor, label, noteFor }: {
+  children: ReactNode; actionsFor: (id: string) => ItemAction[]; label: (id: string) => string;
+  /** A quiet line above the menu's rows, about the item (WCW-102: "Added by Ana · Bought by you"). */
+  noteFor?: (id: string) => string | undefined;
+}) {
   const [current, setCurrent] = useState<string | null>(null);
   const [isOpen, setIsOpen] = useState(false);
   const [box, setBox] = useState({ top: 0, left: 0, width: 0, height: 0 });
@@ -301,6 +305,7 @@ export function HoldMenu({ children, actionsFor, label }: { children: ReactNode;
     if (Date.now() - heldOpenAt.current < 900) { e.preventDefault(); e.stopPropagation(); heldOpenAt.current = 0; }
   };
 
+  const note = current && isOpen ? noteFor?.(current) : undefined;
   return (
     <HoldContext value={(el, byPointer) => openFor(el, false, byPointer)}>
     <div
@@ -319,7 +324,8 @@ export function HoldMenu({ children, actionsFor, label }: { children: ReactNode;
         isMenuOpen={isOpen}
         onOpenChange={(o) => { if (!o && !holding.current) close(); }}
         items={toOptions(actions)}
-        menuWidth="200px"
+        header={note ? <p className="item-menu-note">{note}</p> : undefined}
+        menuWidth="220px"
         placement="below"
         alignment="end"
         renderTrigger={({ ref, id, "aria-haspopup": hasPopup, "aria-expanded": expanded, "aria-controls": controls }) => (
