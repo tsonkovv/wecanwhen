@@ -1,72 +1,162 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { BRAND, feedbackHref } from "@/lib/brand";
+import { legal, legalDraft } from "@/lib/legal";
 import { LegalPage } from "@/components/landing/LegalPage";
 
-// DRAFT (WCW-028): placeholder text for founder and legal review. Items in [brackets] need the founder.
-// Kept out of search engines until approved.
+// T-004 / T-015: EU consumer basics (Consumer Rights Directive, Digital Content Directive 2019/770).
+// Founder facts live in src/lib/legal.ts; a missing one shows as [blank]. Template, not legal advice.
+// The withdrawal section is marked not yet applicable until Pro goes on sale.
 export const metadata: Metadata = {
   title: "Terms of use",
   description: `The terms for using ${BRAND.name}.`,
-  robots: { index: false, follow: true },
+  robots: { index: !legalDraft, follow: true },
 };
 
 export default function Terms() {
   const mail = <a href={`mailto:${BRAND.contactEmail}`}>{BRAND.contactEmail}</a>;
   return (
-    <LegalPage title="Terms of use" updated="14 December 2026">
+    <LegalPage title="Terms of use" updated="15 December 2026" draft={legalDraft}>
       <p>
-        These terms are an agreement between you and [legal name of the operating company] (“we”) about using
-        {" "}{BRAND.name}. By using it you accept them. Questions: {mail}.
+        These terms are the agreement between you and {legal("companyName")}, {legal("address")}, registered under{" "}
+        {legal("registration")}, VAT {legal("vat")} (“we”, “us”), about using {BRAND.name}. They apply from{" "}
+        {legal("effectiveDate")}. By creating an account or using the app you accept them. Questions: {mail}.
+      </p>
+      <p>
+        If you use {BRAND.name} as a consumer, you keep every right that the law of your country gives you. Nothing in
+        these terms takes those rights away.
+      </p>
+
+      <h2>What {BRAND.name} is</h2>
+      <p>
+        A planner for couples, households, friends, families and trips: find free time, make plans, and keep shared
+        lists and costs. You can use it without an account (data stays on your device) or with an account (data syncs
+        between your devices and the members of your spaces). It is free to use today.
       </p>
 
       <h2>Early preview</h2>
       <p>
-        {BRAND.name} is an early preview. Features may change, and things may break. Export a backup now and then
-        from the You tab. Without an account, your data lives only on your device, and we cannot recover it if the
-        device or browser data is lost.
+        {BRAND.name} is new. Features may change, and things may break. Export a backup now and then on the You tab.
+        Without an account your data lives only on your device, and we cannot recover it if the device or its browser
+        data is lost.
       </p>
 
-      <h2>Your account and your content</h2>
+      <h2>Your account</h2>
       <ul>
-        <li>Keep access to your email address safe: it is how you sign in.</li>
-        <li>What you add stays yours. You let us store it and show it to the members of the spaces you share it with, only to run the service.</li>
-        <li>Invite only people who want to be invited, and share only what you have the right to share.</li>
+        <li>You must be at least {legal("minimumAge")} to create an account.</li>
+        <li>Give an email address you control and keep access to it safe: it is how you sign in.</li>
+        <li>Tell us at {mail} if you think someone else has used your account.</li>
       </ul>
+
+      <h2>Your content</h2>
+      <ul>
+        <li>What you add stays yours.</li>
+        <li>
+          You allow us to store it, copy it between your devices and show it to the members of the spaces you share it
+          with, only to run {BRAND.name}. This permission ends when you delete the content or your account, except
+          for copies other members still need in shared spaces (shown as “Former member”) and backups until they
+          expire.
+        </li>
+        <li>Share only what you have the right to share, and add other people’s names or details only with their agreement.</li>
+      </ul>
+
+      <h2>Shared spaces</h2>
+      <p>
+        Everyone in a space can see what is in it. The owner and admins manage the space, and you can leave any space at any time. Invite only
+        people who want to be invited. A Free Together link shows the names and free times in it to anyone who has the
+        link, so send it only to the people you mean.
+      </p>
+
+      <h2>Costs and balances</h2>
+      <p>
+        {BRAND.name} helps you write down who paid what and who owes whom. It does not move money, hold funds or
+        give financial or tax advice. Check the figures before you settle up; payments between members are your own
+        arrangement.
+      </p>
 
       <h2>Fair use</h2>
       <p>
-        Do not use {BRAND.name} to break the law, harass people, send spam, or attack or overload the service.
-        We may suspend accounts that do. Free plan limits are listed on the <Link href="/#pricing">pricing</Link> section.
+        Do not use {BRAND.name} to break the law, harass or harm people, share illegal content, send spam, or attack,
+        scrape or overload the service. If you do, we may remove the content or suspend the account. We will tell you
+        why and how to object, unless the law or safety prevents it. You can report content or abuse to {mail}. Free
+        plan limits are shown in the <Link href="/#pricing">pricing</Link> section.
       </p>
 
       <h2>Pro (not on sale yet)</h2>
       <p>
-        When Pro launches, prices, renewal, cancellation and refund rules will be shown before you pay and added to
-        these terms. You will be able to cancel at any time. If Pro ends, your data stays: you keep read, export and
-        delete access.
+        Pro is not on sale yet. Before you can buy it, we will show the price including VAT, how often it renews, how
+        to cancel and what happens to refunds, and we will add them to these terms. You will be able to cancel at any
+        time, effective at the end of the paid period. If Pro ends, your data stays: you keep read, export and delete
+        access.
+      </p>
+
+      <h2>Right of withdrawal (not yet applicable)</h2>
+      <p>
+        <em>
+          This section applies only once Pro is on sale. Until then nothing in {BRAND.name} is paid, so there is nothing
+          to withdraw from.
+        </em>
+      </p>
+      <p>
+        If you buy Pro as a consumer in the EU, you may withdraw from the purchase within 14 days of the day you buy it,
+        without giving a reason. To withdraw, send us a clear statement, for example an email to {mail} or the EU model
+        withdrawal form. It is enough to send it before the 14 days end. We will refund what you paid within 14 days of
+        receiving it, to the same payment method, at no cost to you. If you asked for Pro to start during the 14 days,
+        we may keep a proportionate amount for the days you already had it.
+      </p>
+
+      <h2>If something does not work</h2>
+      <p>
+        As a consumer in the EU, you have the legal right that {BRAND.name} works as described and as you can
+        reasonably expect, including the updates needed to keep it that way. If it does not, tell us at {mail} and we
+        will fix it within a reasonable time. If we cannot, and you paid, you may be entitled to a price reduction or a
+        refund.
+      </p>
+
+      <h2>Availability and changes to the service</h2>
+      <p>
+        We work to keep {BRAND.name} running but cannot promise it will always be available or error-free. We may
+        change or remove features. If a change takes away something you pay for, we will tell you in advance and you may
+        end the contract and get a refund for the unused period.
       </p>
 
       <h2>Ending</h2>
       <p>
-        You can stop using {BRAND.name} and delete your data at any time. If we ever shut the service down, we will
-        give you at least [30] days’ notice and a way to export your data.
+        You can stop using {BRAND.name} and delete your account at any time on the You tab. We may end your account for
+        a serious or repeated breach of these terms, after a warning where reasonable. If we ever shut the service down,
+        we will give you at least 30 days’ notice and a way to export your data.
       </p>
 
       <h2>Liability</h2>
       <p>
-        We provide {BRAND.name} with care but cannot promise it will always be available or error-free. [Liability
-        limits under Czech and EU consumer law, to be drafted by a lawyer.] Nothing in these terms limits your rights
-        as a consumer.
+        We are liable without limit for harm caused intentionally or through gross negligence, for injury to life or
+        health, and wherever the law does not allow a limit. For anything else, we are liable only for foreseeable harm
+        caused by breaking a key obligation of these terms, and not for indirect loss such as missed plans, lost profit
+        or data you did not back up. Nothing here limits your rights as a consumer.
       </p>
 
-      <h2>Law</h2>
-      <p>[Governing law and courts, to be confirmed, for example Czech law, without removing consumer protections of your country.]</p>
+      <h2>Complaints and disputes</h2>
+      <p>
+        Write to {mail} first. We answer within 14 days and aim to resolve complaints within 30 days. If we cannot
+        agree, consumers can turn to an out-of-court dispute body: {legal("adrBody")}. You can also go to court.
+      </p>
 
-      <h2>Changes</h2>
-      <p>If we change these terms in a way that matters, we will tell you in the app before the change applies.</p>
+      <h2>Law and courts</h2>
+      <p>
+        These terms are governed by the law of {legal("governingLaw")}. If you are a consumer living in another EU
+        country, you also keep the protection of the mandatory consumer law of your country, and you can bring a claim
+        in the courts where you live.
+      </p>
 
-      <p>See also our <Link href="/privacy">privacy policy</Link>. <a href={feedbackHref}>Send us feedback</a>.</p>
+      <h2>Changes to these terms</h2>
+      <p>
+        If we change these terms in a way that matters, we will tell you in the app, and by email if you have an account,
+        at least 30 days before the change applies. If you do not agree, you can delete your account before then.
+      </p>
+
+      <p>
+        See also our <Link href="/privacy">privacy policy</Link>. <a href={feedbackHref}>Send us feedback</a>.
+      </p>
     </LegalPage>
   );
 }

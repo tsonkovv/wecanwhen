@@ -31,7 +31,7 @@ export function LegalPage({
         {updated && <p className="lp-muted">Last updated {updated}</p>}
         {draft && (
           <p className="lp-legal-draft" role="note">
-            Draft for review. This text has not been checked by a lawyer yet and may change before launch.
+            Draft for review. This text has not been checked by a lawyer yet, items in [brackets] are still to be filled in, and it may change before launch.
           </p>
         )}
         {children}
