@@ -362,5 +362,6 @@
   "{who} renamed “{was}” to “{things}”": "Zmieniono nazwę: „{was}” → „{things}” ({who})",
   "You finished {things}": "Zrobione: {things} (ty)",
   "{who} finished {things}": "Zrobione: {things} ({who})",
-  "tab|Spaces": "Grupy"
+  "tab|Spaces": "Grupy",
+  "space|Home": "Dom"
 }

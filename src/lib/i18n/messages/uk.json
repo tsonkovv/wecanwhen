@@ -362,5 +362,6 @@
   "{who} renamed “{was}” to “{things}”": "Перейменовано: «{was}» → «{things}» ({who})",
   "You finished {things}": "Зроблено: {things} (ти)",
   "{who} finished {things}": "Зроблено: {things} ({who})",
-  "tab|Spaces": "Простори"
+  "tab|Spaces": "Простори",
+  "space|Home": "Дім"
 }
