@@ -10,6 +10,11 @@ describe("asking for notifications", () => {
     expect(shouldAsk({ ...base, busy: true })).toBe(false);
     expect(shouldAsk({ ...base, support: "unsupported" })).toBe(false);
   });
+  it("right after installing, asks even before sign-in where sign-in exists", () => {
+    expect(shouldAsk({ ...base, signedIn: false, moment: "install", canSync: true })).toBe(true);
+    expect(shouldAsk({ ...base, signedIn: false, moment: "install", canSync: false })).toBe(false);
+    expect(shouldAsk({ ...base, signedIn: false, moment: "plan", canSync: true })).toBe(false);
+  });
   it("never once the browser has an answer", () => {
     expect(shouldAsk({ ...base, permission: "granted" })).toBe(false);
     expect(shouldAsk({ ...base, permission: "denied" })).toBe(false);

@@ -1,17 +1,19 @@
 "use client";
 /**
- * Today by hour (WCW-066): today laid out hour by hour on one strip you swipe
- * sideways. Plans on top, then each person in the space, then the stretches you
+ * Timeline (WCW-066, renamed from "Today by hour" by the founder): today laid out
+ * hour by hour on one strip you swipe sideways. On Today it sits under your week
+ * in one "Timeline" card whose action is Paint my shifts, and the Paint screen
+ * shows it too, so everything about time lives in one place. Plans on top, then each person in the space, then the stretches you
  * are all free, so a gap for coffee or the gym is plain to see and one tap plans
  * it. Faces stay pinned on the left while the hours move under them; the strip
- * opens on the current hour and "Now" brings it back. Positions are real instants
+ * opens on the current hour. Positions are real instants
  * (06:00 to 06:00, so night shifts show whole and clock-change days stay honest).
  * Seeing the others' rows is Pro (WCW-D70, same as the Find time timeline); your
  * own plans and hours are free.
  */
 import "@/components/app/timeline.css";
 import Link from "next/link";
-import { useLayoutEffect, useRef, type CSSProperties } from "react";
+import { useLayoutEffect, useRef, type CSSProperties, type ReactNode } from "react";
 import { Avatar } from "@astryxdesign/core/Avatar";
 import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
@@ -22,7 +24,7 @@ import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
 import { useAdd } from "@/components/app/add/AddSheet";
 import { glyph } from "@/components/ui/glyph";
-import { SectionHeader, Tile } from "@/components/ui/kit";
+import { Tile } from "@/components/ui/kit";
 import { fmtTime, fmtTimeShort, hhmmFromMs, isoFromMs } from "@/lib/dates";
 import { haptic } from "@/lib/prefs";
 import { useEntitledSpaces } from "@/lib/proTrial";
@@ -44,7 +46,8 @@ const span = (ms: number) => {
   return h && r ? `${h} h ${r}` : h ? `${h} h` : `${r} min`;
 };
 
-export function TodayHours({ s, now, today }: WidgetCtx) {
+/** The timeline card. `top` (Today puts your week there) sits above the strip. */
+export function TimelineCard({ s, now, today, top }: Pick<WidgetCtx, "s" | "now" | "today"> & { top?: ReactNode }) {
   const add = useAdd();
   const pro = useEntitledSpaces();
   const scroller = useRef<HTMLDivElement>(null);
@@ -75,11 +78,6 @@ export function TodayHours({ s, now, today }: WidgetCtx) {
     haptic("tap");
     add("event", { date: isoFromMs(g.start), spaceId: space?.id, from: hhmmFromMs(g.start), to: hhmmFromMs(Math.min(g.end, g.start + HOUR_MS)) });
   };
-  const backToNow = () => {
-    haptic("tap");
-    const reduced = document.documentElement.dataset.motion === "reduced" || matchMedia("(prefers-reduced-motion: reduce)").matches;
-    scroller.current?.scrollTo({ left: home, behavior: reduced ? "auto" : "smooth" });
-  };
 
   const footer = gaps.length > 0 ? (
     <HStack justify="between" vAlign="center" gap={3}>
@@ -95,15 +93,14 @@ export function TodayHours({ s, now, today }: WidgetCtx) {
     </Text>
   ) : space && !unlocked ? (
     <HStack justify="between" vAlign="center" gap={3}>
-      <Text type="supporting" color="secondary" textWrap="pretty">See everyone in {space.name} hour by hour, and when you’re all free.</Text>
+      <Text type="supporting" color="secondary" textWrap="pretty">See everyone in {space.name} on the timeline, and when you’re all free.</Text>
       <span className="no-shrink"><Button variant="secondary" size="md" label="See Pro" href={`/app/pro?space=${encodeURIComponent(space.id)}`} /></span>
     </HStack>
   ) : null;
 
   return (
-    <VStack gap={3} as="section" aria-labelledby="hours-h">
-      <SectionHeader id="hours-h" title="Today by hour" action={nowX !== null ? <Button variant="ghost" label="Now" icon={<Icon icon={glyph("clock")} />} onClick={backToNow} /> : undefined} />
       <Card padding={0}>
+        {top && <VStack gap={0} className="hrs-top">{top}</VStack>}
         <div className="hrs">
           {/* Faces and icons stay put; only the hours move. */}
           <div className="hrs-faces" aria-hidden>
@@ -113,11 +110,11 @@ export function TodayHours({ s, now, today }: WidgetCtx) {
             {group && <span className="hrs-face"><Tile hue="green" size="sm"><Icon icon={glyph("users")} /></Tile></span>}
           </div>
 
-          <div ref={scroller} className="hrs-scroll" role="region" aria-label="Today, hour by hour. Swipe sideways for earlier and later." tabIndex={0}>
+          <div ref={scroller} className="hrs-scroll" role="region" aria-label="Timeline: today, hour by hour. Swipe sideways for earlier and later." tabIndex={0}>
             <div className="hrs-grid" style={{ width }}>
               <div className="hrs-lane is-tick" aria-hidden>
                 {/* An hour label right under the Now flag steps aside for it. */}
-                {ticks.filter((t) => nowX === null || Math.abs(x(t) - nowX) > 30).map((t) => <span key={t} className="hrs-tick" style={{ insetInlineStart: x(t) }}>{fmtTimeShort(t)}</span>)}
+                {ticks.filter((t) => nowX === null || Math.abs(x(t) - nowX) > 44).map((t) => <span key={t} className="hrs-tick" style={{ insetInlineStart: x(t) }}>{fmtTimeShort(t)}</span>)}
               </div>
 
               {h.plans.length > 0 && (
@@ -175,6 +172,5 @@ export function TodayHours({ s, now, today }: WidgetCtx) {
           </VStack>
         )}
       </Card>
-    </VStack>
   );
 }

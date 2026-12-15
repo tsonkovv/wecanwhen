@@ -25,7 +25,7 @@
   /* ---------- No shared time yet: one compact row ---------- */
   .today-findtime-go { color: var(--color-text-accent); white-space: nowrap; }
 
-  /* ---------- Today by hour (WCW-066) ----------
+  /* ---------- Timeline (WCW-066) ----------
      Faces pinned left, hours scroll under them. Rows are 32px + 4px apart (ROW in
      TodayHours.tsx). Free and busy wear the Find time colours (timeline.css); the
      shared stretches are the green of a confirmed time, and the only thing you tap. */
@@ -75,6 +75,7 @@
     background: var(--color-accent); color: var(--color-background-surface); font-size: 10px; font-weight: 800; letter-spacing: .02em;
   }
 
+  .hrs-top { padding: 16px 16px 2px; }
   .hrs-foot { padding: 0 16px 16px; }
 
   /* Arrival: each row draws in from the left, a beat apart; the strip is readable from the first frame. */

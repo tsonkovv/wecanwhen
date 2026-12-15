@@ -23,6 +23,20 @@ export const ACCENTS = [
   { id: "graphite", label: "Graphite" },
 ] as const;
 export type Accent = (typeof ACCENTS)[number]["id"];
+
+/**
+ * Style (WCW-076): the page behind the cards, a tint and a quiet pattern, in
+ * light and dark. Cards keep their own fills, so text contrast is unchanged.
+ * CSS: `html[data-look]` in globals.css; the pattern is drawn by `.shell::before`.
+ */
+export const LOOKS = [
+  { id: "paper", label: "Paper" },
+  { id: "dusk", label: "Dusk" },
+  { id: "meadow", label: "Meadow" },
+  { id: "sky", label: "Sky" },
+  { id: "sand", label: "Sand" },
+] as const;
+export type Look = (typeof LOOKS)[number]["id"];
 export type TextSize = "s" | "m" | "l" | "xl";
 export type Motion = "auto" | "reduced";
 export type WeekStart = "auto" | "mon" | "sun" | "sat";
@@ -35,6 +49,7 @@ export type TodayCard = Widget;
 
 export interface Prefs {
   accent: Accent;
+  look: Look;
   textSize: TextSize;
   motion: Motion;
   haptics: boolean;
@@ -56,6 +71,7 @@ export interface Prefs {
 
 export const DEFAULT_PREFS: Prefs = {
   accent: "plum",
+  look: "paper",
   textSize: "m",
   motion: "auto",
   haptics: true,
@@ -84,6 +100,7 @@ export function parsePrefs(raw: string | null): Prefs {
   const d = DEFAULT_PREFS;
   return {
     accent: pick(o.accent, ACCENTS.map((a) => a.id), d.accent),
+    look: pick(o.look, LOOKS.map((l) => l.id), d.look),
     textSize: pick(o.textSize, ["s", "m", "l", "xl"] as const, d.textSize),
     motion: pick(o.motion, ["auto", "reduced"] as const, d.motion),
     haptics: typeof o.haptics === "boolean" ? o.haptics : d.haptics,
@@ -118,6 +135,7 @@ export function getPrefs(): Prefs {
 export function applyPrefs(p: Prefs, root: HTMLElement = document.documentElement) {
   const set = (name: string, v: string | null) => (v === null ? root.removeAttribute(name) : root.setAttribute(name, v));
   set("data-accent", p.accent === "plum" ? null : p.accent);
+  set("data-look", p.look === "paper" ? null : p.look);
   set("data-text", p.textSize === "m" ? null : p.textSize);
   set("data-motion", p.motion === "reduced" ? "reduced" : null);
 }

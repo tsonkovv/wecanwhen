@@ -24,6 +24,8 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
   await p.getByRole('link', { name: 'Paint shifts' }).click();
   await p.waitForSelector('.paint-grid');
   ok(p.url().includes('/app/paint'), 'Find time opens the paint screen');
+  ok(await p.getByRole('heading', { name: 'Timeline' }).isVisible(), 'the paint screen shows the Timeline too');
+  ok(await p.getByRole('region', { name: /Timeline: today, hour by hour/ }).count() === 1, 'one hour strip for today');
 
   // Paint next month so the demo's own entries don't get in the way.
   await p.getByRole('button', { name: 'Next month' }).click();

@@ -11,6 +11,7 @@ import type { RealtimeChannel, Session, SupabaseClient } from "@supabase/supabas
 import { cloud } from "./client";
 import { forgetBuys } from "../buys";
 import { emptyState, getState, onLocalChange, onRetrySave, replaceState, reportOutboxSaved, type CalEvent, type State } from "../store";
+import { pickProfileName } from "./displayName";
 import { COLLECTIONS, diffState, enqueue, mergePending, opKey, remapSpace, sortForFlush, type ItemKind, type Op } from "./diff";
 import {
   availabilityRow, eventRow, expenseArgs, isUuid, LOCAL_ME, noteRow, othersWithAccount, pollRows, responseRows, rowsToLocal, settlementRow, shopRow, taskRow, DETAIL_COLUMNS, type TaskRow,
@@ -72,6 +73,8 @@ function saveQueue(): boolean {
 
 /** Signed-in account (from the session). */
 let sessionUid: string | null = null;
+/** Its email, only to tell a name someone chose from the email fallback (./displayName.ts). Never stored. */
+let sessionEmail: string | null = null;
 /** Account this device's data is linked to: set only after link() succeeded for sessionUid. */
 let userId: string | null = null;
 let timer: ReturnType<typeof setTimeout> | null = null;
@@ -195,6 +198,7 @@ async function handleSession(session: Session | null) {
     return;
   }
   const uid = session.user.id;
+  sessionEmail = session.user.email ?? null;
   if (sessionUid === uid) return;
   if (sessionUid) await detach(); // another account without a sign-out in between: link() handles the data
   sessionUid = uid;
@@ -226,6 +230,7 @@ async function ensureLinked(c: SupabaseClient, uid: string): Promise<boolean> {
 
 async function detach() {
   sessionUid = null;
+  sessionEmail = null;
   userId = null;
   backoffUntil = 0;
   retryNote = undefined;
@@ -558,18 +563,27 @@ async function pull(c: SupabaseClient) {
   // held changes keep their local rows like pending ones (queued ops last: they are newer)
   const merged = mergePending(data, cur, [...held, ...queue]);
   const profilePending = queue.some((q) => q.kind === "profile") || held.some((q) => q.kind === "profile");
+  const chosen = profilePending || !p
+    ? { name: pickProfileName(null, cur.profile.name || p?.name || "", sessionEmail).name, push: false }
+    : pickProfileName(p.name, cur.profile.name, sessionEmail);
   replaceState({
     ...cur,
     ...merged,
     profile: {
       ...cur.profile,
       onboarded: true,
-      name: profilePending || !p ? cur.profile.name || p?.name || "" : p.name,
+      name: chosen.name,
       currency: profilePending || !p ? cur.profile.currency : p.currency,
     },
     activeSpaceId: cur.activeSpaceId && merged.spaces.some((x) => x.id === cur.activeSpaceId) ? cur.activeSpaceId : null,
     cloud: { userId: uid, me: { ...(cur.cloud?.me ?? {}), ...me } },
   });
+  // The account only had the email fallback as its name: send the one chosen on this device.
+  if (chosen.push) {
+    queue = enqueue(queue, [{ kind: "profile", id: "me", op: "put" }]);
+    saveQueue();
+    schedule(300);
+  }
 }
 
 /* ---------------- invitations ---------------- */

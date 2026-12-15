@@ -103,6 +103,9 @@ export async function enablePush(): Promise<EnableResult> {
       }
     }
     sub ??= await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(key) as BufferSource });
+    // Not signed in yet (a fresh Home Screen app): the device is kept and saved by refreshPush() on sign-in.
+    const { data } = await c.auth.getSession();
+    if (!data.session) return "on";
     return (await save(sub)) ? "on" : "error";
   } catch {
     return "error";

@@ -531,6 +531,45 @@ html[data-accent="graphite"] [data-astryx-theme] {
   --color-text-accent: light-dark(#3F3F46, #E4E4E7); --color-icon-accent: light-dark(#3F3F46, #E4E4E7);
 }
 
+/* Style (WCW-076, src/lib/prefs.ts LOOKS): the page behind the cards, a tint and a
+   quiet pattern, light and dark. Only the page colour changes, so cards, sheets and
+   their text keep the theme's contrast. The pattern is a fixed layer under the app
+   (.shell::before), never a background-image on a text container. */
+[data-look-swatch="paper"] { --color-background-body: light-dark(#FFF7F3, #1A1225); --look-pattern: none; }
+html[data-look="dusk"] [data-astryx-theme], [data-look-swatch="dusk"] {
+  --color-background-body: light-dark(#F5EFFB, #1A1430);
+  --look-ink: light-dark(rgba(91, 59, 160, .14), rgba(201, 167, 242, .10));
+  --look-pattern: radial-gradient(circle at 1px 1px, var(--look-ink) 1px, transparent 1.5px);
+  --look-size: 18px 18px;
+}
+html[data-look="meadow"] [data-astryx-theme], [data-look-swatch="meadow"] {
+  --color-background-body: light-dark(#F3F6E4, #141B12);
+  --look-ink: light-dark(rgba(74, 100, 0, .08), rgba(230, 242, 154, .055));
+  --look-pattern: repeating-linear-gradient(135deg, var(--look-ink) 0 1px, transparent 1px 12px);
+  --look-size: auto;
+}
+html[data-look="sky"] [data-astryx-theme], [data-look-swatch="sky"] {
+  --color-background-body: light-dark(#EDF5FB, #0F1822);
+  --look-ink: light-dark(rgba(29, 95, 128, .075), rgba(191, 234, 252, .05));
+  --look-pattern: linear-gradient(var(--look-ink) 1px, transparent 1px), linear-gradient(90deg, var(--look-ink) 1px, transparent 1px);
+  --look-size: 24px 24px;
+}
+html[data-look="sand"] [data-astryx-theme], [data-look-swatch="sand"] {
+  --color-background-body: light-dark(#FAF2E4, #1E1812);
+  --look-ink: light-dark(rgba(122, 90, 0, .045), rgba(251, 227, 166, .03));
+  --look-pattern: repeating-linear-gradient(0deg, var(--look-ink) 0 1px, transparent 1px 4px), repeating-linear-gradient(90deg, var(--look-ink) 0 1px, transparent 1px 4px);
+  --look-size: auto;
+}
+
+/* Liquid glass fallbacks (WCW-076): solid surfaces when the phone asks for less
+   transparency, or where backdrop-filter isn't supported. */
+@media (prefers-reduced-transparency: reduce) {
+  [data-astryx-theme] { --glass-fill: var(--color-background-surface); --glass-fill-thick: var(--color-background-surface); --glass-filter: none; --glass-sheen: none; }
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  [data-astryx-theme] { --glass-fill: var(--color-background-surface); --glass-fill-thick: var(--color-background-surface); --glass-filter: none; }
+}
+
 /* Text size: the theme's type scale is in rem, so the root size scales every screen. */
 html[data-text="s"] { font-size: 93.75%; }
 html[data-text="l"] { font-size: 112.5%; }

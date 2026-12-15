@@ -44,11 +44,11 @@ function lowContrast() {
   return bad;
 }
 
-async function check(b, label, colorScheme, setting, accent, only) {
+async function check(b, label, colorScheme, setting, accent, only, look) {
   const p = await (await quiet(b, { ...devices['iPhone 13'], colorScheme, reducedMotion: 'reduce' })).newPage();
   await p.goto(B + '/app');
   if (setting) await p.evaluate((t) => localStorage.setItem('wcw-theme', t), setting);
-  if (accent) await p.evaluate((a) => localStorage.setItem('wcw-prefs', JSON.stringify({ accent: a })), accent);
+  if (accent || look) await p.evaluate(([a, l]) => localStorage.setItem('wcw-prefs', JSON.stringify({ ...(a && { accent: a }), ...(l && { look: l }) })), [accent, look]);
   await p.getByRole('button', { name: /demo data/i }).click();
   await p.waitForSelector('.nav');
   const pages = [...(only || PAGES)];
@@ -70,6 +70,10 @@ async function check(b, label, colorScheme, setting, accent, only) {
   // Accent colours from Settings (WCW-035): the screens that use the accent most.
   for (const a of ['ocean', 'forest', 'coral', 'rose', 'graphite']) {
     for (const mode of ['light', 'dark']) await check(b, `${a} ${mode}`, mode, null, a, ['/app', '/app/settings', '/app/calendar', '/app/spaces']);
+  }
+  // Styles from Settings (WCW-076): page tint and pattern, light and dark.
+  for (const l of ['dusk', 'meadow', 'sky', 'sand']) {
+    for (const mode of ['light', 'dark']) await check(b, `${l} style ${mode}`, mode, null, null, ['/app', '/app/settings', '/app/calendar', '/app/spaces', '/app/find-time'], l);
   }
   await b.close();
 })().catch((e) => { console.error(e.message); process.exit(1); });
