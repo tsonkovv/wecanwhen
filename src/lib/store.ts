@@ -32,8 +32,9 @@ export interface Member { id: string; name: string; /** has joined with an accou
 export interface Space { id: string; name: string; kind: SpaceKind; members: Member[]; createdAt: number; owner: string }
 export interface CalEvent { id: string; spaceId: string; title: string; start: number; end: number; allDay: boolean; note?: string; fromPollId?: string; /** Who's in (WCW-052): member id -> going, maybe or can't. */ rsvp?: Record<string, Answer> }
 export interface AvailabilityEntry { id: string; spaceId: string; memberId: string; start: number; end: number; status: AvailabilityStatus }
-export interface Task extends TaskDetails { id: string; spaceId: string; title: string; due?: string; assignee?: string; done: boolean; createdAt: number; /** Repeating chore: ticking it off moves it to the next turn (./domain/repeat.ts). */ repeat?: Repeat }
-/** Who added, ticked and last changed it (WCW-102) ride along in Attribution; older items have none. */
+/** Who ticked it (or did the last turn of a chore) and who last changed it (WCW-103); who added it is TaskDetails.by. */
+export interface Task extends TaskDetails, Omit<Attribution, "addedBy"> { id: string; spaceId: string; title: string; due?: string; assignee?: string; done: boolean; createdAt: number; /** Repeating chore: ticking it off moves it to the next turn (./domain/repeat.ts). */ repeat?: Repeat }
+/** Who added, ticked and last changed it (WCW-103) ride along in Attribution; older items have none. */
 export interface ShopItem extends Attribution { id: string; spaceId: string; title: string; qty?: string; done: boolean; createdAt: number }
 export interface Note { id: string; spaceId: string; text: string; createdAt: number }
 export interface PollOption { id: string; label: string; start?: number; end?: number; votes: string[] }
@@ -61,7 +62,7 @@ export interface State {
   expenses: Expense[];
   settlements: Settlement[];
   budgets: Budget[];
-  /** Short history of who did what on shared lists (WCW-102), capped by ./domain/activity.ts. */
+  /** Short history of who did what on shared lists (WCW-103), capped by ./domain/activity.ts. */
   activity: Activity[];
   activeSpaceId: string | null; // null = all spaces
   /** Set when this device is linked to a cloud account (WCW-009). Never uploaded. */
@@ -346,10 +347,21 @@ export function parseQty(raw: string): { title: string; qty?: string } {
 
 export class ActionError extends Error {}
 
-/** Logs what I did to these grocery items (WCW-102), then trims the history to its window. */
-function logShop(list: Activity[], items: ShopItem[], action: ActivityAction, at: number): Activity[] {
+/**
+ * Logs what I did to a to-do (WCW-103). An only-me to-do never leaves a line: the history
+ * is for everyone in the space, and its name is private.
+ */
+function logTask(list: Activity[], t: Task, action: ActivityAction, at = Date.now(), was?: string): Activity[] {
+  if (t.private) return list;
+  const entry: Activity = { id: uid(), spaceId: t.spaceId, list: "tasks", itemId: t.id, title: t.title, action, by: ME, at };
+  if (was && was !== t.title) entry.was = was;
+  return trimActivity(logActivity(list, entry), at);
+}
+
+/** Logs what I did to these grocery items (WCW-103), then trims the history to its window. */
+function logShop(list: Activity[], items: ShopItem[], action: ActivityAction, at: number, was?: string): Activity[] {
   let out = list;
-  for (const x of items) out = logActivity(out, { id: uid(), spaceId: x.spaceId, list: "shopping", itemId: x.id, title: x.title, action, by: ME, at });
+  for (const x of items) out = logActivity(out, { id: uid(), spaceId: x.spaceId, list: "shopping", itemId: x.id, title: x.title, action, by: ME, at, ...(was && was !== x.title ? { was } : {}) });
   return out === list ? list : trimActivity(out, at);
 }
 
@@ -536,11 +548,26 @@ export const actions = {
     // only-me to-dos are never someone else's job (WCW-D65)
     const owner = details.private ? ME : assignee;
     const extra = clean({ ...details, due: first, by: ME });
-    update((s) => ({ tasks: [...s.tasks, { id, spaceId, title: title.trim(), due: first, assignee: owner, done: false, createdAt: Date.now(), ...extra, ...(rep ? { repeat: rep } : {}) }] }));
+    const task: Task = { id, spaceId, title: title.trim(), due: first, assignee: owner, done: false, createdAt: Date.now(), ...extra, ...(rep ? { repeat: rep } : {}) };
+    update((s) => ({ tasks: [...s.tasks, task], activity: logTask(s.activity, task, "added") }));
     return id;
   },
-  /** Changes a to-do's title, day, owner and details (WCW-058). Who added it stays. */
-  editTask(id: string, patch: { title: string; due?: string; assignee?: string } & Omit<TaskDetails, "by">) {
+  /** Undo of an add (to-dos and groceries): the item goes and so does its "added" line, as if never added. */
+  unadd(key: "tasks" | "shopping", ids: string[]) {
+    const gone = new Set(ids);
+    update((s) => ({
+      [key]: (s[key] as { id: string }[]).filter((t) => !gone.has(t.id)),
+      activity: s.activity.filter((a) => !(gone.has(a.itemId) && a.action === "added" && a.by === ME)),
+    }) as Partial<State>);
+  },
+  /**
+   * Changes a to-do's title, day, owner and details (WCW-058). Who added it stays; I'm
+   * marked as the last to change it (WCW-103). Returns the Undo: back as it was, line gone.
+   */
+  editTask(id: string, patch: { title: string; due?: string; assignee?: string } & Omit<TaskDetails, "by">): () => void {
+    const before = get().tasks.find((t) => t.id === id);
+    const now = Date.now();
+    let logged: Activity | undefined;
     update((s) => ({
       tasks: s.tasks.map((t) => {
         if (t.id !== id) return t;
@@ -548,12 +575,28 @@ export const actions = {
         void _k; void _t; void _m; void _p; void _n; void _v;
         const due = t.repeat ? patch.due ?? t.due : patch.due;
         const extra = clean({ ...patch, due, by: t.by });
-        return { ...base, title: patch.title.trim() || t.title, due, assignee: extra.private ? ME : patch.assignee, ...extra };
+        return { ...base, title: patch.title.trim() || t.title, due, assignee: extra.private ? ME : patch.assignee, ...extra, editedBy: ME, editedAt: now };
       }),
     }));
+    const after = get().tasks.find((t) => t.id === id);
+    if (before && after) {
+      const activity = logTask(get().activity, after, "edited", now, before.title);
+      if (activity !== get().activity) { logged = activity[activity.length - 1]; update(() => ({ activity })); }
+    }
+    return () => {
+      if (before) actions.putTask(before);
+      if (logged) { const lid = logged.id; update((s) => ({ activity: s.activity.filter((a) => a.id !== lid) })); }
+    };
   },
   toggleTask(id: string) {
-    update((s) => ({ tasks: s.tasks.map((t) => (t.id === id ? { ...t, done: !t.done } : t)) }));
+    const now = Date.now();
+    update((s) => {
+      const t = s.tasks.find((x) => x.id === id);
+      if (!t) return {};
+      const next: Task = t.done ? { ...t, done: false } : { ...t, done: true, doneBy: ME, doneAt: now };
+      if (!next.done) { delete next.doneBy; delete next.doneAt; }
+      return { tasks: s.tasks.map((x) => (x.id === id ? next : x)), activity: logTask(s.activity, t, next.done ? "done" : "undone", now) };
+    });
   },
   /**
    * Ticks a task off. A repeating task stays open and moves to its next turn
@@ -570,16 +613,27 @@ export const actions = {
       return { before: t, after: { ...t, done: !t.done } };
     }
     const members = s.spaces.find((x) => x.id === t.spaceId)?.members.map((m) => m.id) ?? [];
-    const after: Task = { ...t, due: nextDue(t.repeat, t.due, todayISO()), assignee: nextAssignee(t.repeat, t.assignee, members) };
-    actions.putTask(after);
+    const now = Date.now();
+    // the turn is done: it stays open for the next one, and remembers who did this one (WCW-103)
+    const after: Task = { ...t, due: nextDue(t.repeat, t.due, todayISO()), assignee: nextAssignee(t.repeat, t.assignee, members), doneBy: ME, doneAt: now };
+    update((st) => ({ tasks: st.tasks.map((x) => (x.id === id ? after : x)), activity: logTask(st.activity, t, "done", now) }));
     return { before: t, after };
+  },
+  /** Undo of finishTask: the to-do back as it was, and its "done" line gone. */
+  unfinishTask(before: Task) {
+    actions.putTask(before);
+    const last = latestFor(get().activity, before.id);
+    if (last && last.by === ME && last.action === "done") update((s) => ({ activity: s.activity.filter((a) => a !== last) }));
   },
   /** Puts a task back exactly as given (Undo of finishTask). */
   putTask(task: Task) {
     update((s) => ({ tasks: s.tasks.some((x) => x.id === task.id) ? s.tasks.map((x) => (x.id === task.id ? task : x)) : [...s.tasks, task] }));
   },
   deleteTask(id: string) {
-    update((s) => ({ tasks: s.tasks.filter((t) => t.id !== id) }));
+    update((s) => {
+      const t = s.tasks.find((x) => x.id === id);
+      return { tasks: s.tasks.filter((x) => x.id !== id), activity: t ? logTask(s.activity, t, "removed", Date.now()) : s.activity };
+    });
   },
 
   addShopping(spaceId: string, titles: string[]) {
@@ -597,11 +651,7 @@ export const actions = {
   },
   /** Undo of addShopping: the items go and so do their "added" lines, as if never added. */
   unaddShopping(ids: string[]) {
-    const gone = new Set(ids);
-    update((s) => ({
-      shopping: s.shopping.filter((t) => !gone.has(t.id)),
-      activity: s.activity.filter((a) => !(gone.has(a.itemId) && a.action === "added" && a.by === ME)),
-    }));
+    actions.unadd("shopping", ids);
   },
   toggleShopping(id: string) {
     const now = Date.now();
@@ -635,7 +685,7 @@ export const actions = {
     const item: ShopItem = { ...next, editedBy: ME, editedAt: now };
     let logged: Activity | undefined;
     update((s) => {
-      const activity = logShop(s.activity, [item], "edited", now);
+      const activity = logShop(s.activity, [item], "edited", now, before?.title);
       logged = activity[activity.length - 1];
       return { shopping: s.shopping.map((x) => (x.id === item.id ? item : x)), activity };
     });
@@ -775,7 +825,7 @@ export const actions = {
       const id = (item as { id: string }).id;
       if (list.some((x) => x.id === id)) return {};
       // A grocery item back from Remove or Clear: its "removed" line goes too (not yet uploaded: never sent).
-      const last = key === "shopping" ? latestFor(s.activity, id) : undefined;
+      const last = key === "shopping" || key === "tasks" ? latestFor(s.activity, id) : undefined;
       const activity = last && last.by === ME && (last.action === "removed" || last.action === "cleared") ? s.activity.filter((a) => a !== last) : s.activity;
       return { [key]: [...list, item], activity } as Partial<State>;
     });
@@ -827,7 +877,7 @@ export const actions = {
       members: [{ id: ME, name: me }, ...["Sam", "Noor", "Eli", "Mira"].map((n) => ({ id: `demo-${n.toLowerCase()}`, name: n }))],
     };
     const personal: Space = { id: uid(), name: "Personal", kind: "personal", owner: ME, createdAt: Date.now(), members: [{ id: ME, name: me }] };
-    // Jamie added two of the groceries (WCW-102), so the list shows who put what on it.
+    // Jamie added two of the groceries (WCW-103), so the list shows who put what on it.
     const demoShopping: ShopItem[] = (["2 oat milk", "Bread", "Tomatoes", "Coffee beans"] as const).map((t, i) => {
       const m = t.match(/^(\d+)\s+(.+)$/);
       const item: ShopItem = { id: uid(), spaceId: home.id, title: m ? m[2] : t, done: false, createdAt: Date.now() - (4 - i) * 600_000, addedBy: i % 2 ? "demo-jamie" : ME };
