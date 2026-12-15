@@ -19,7 +19,7 @@ import { glyph } from "./glyph";
 import { hueFor, type Hue } from "./spaceHue";
 import { atLocal, fmtDayShort, fmtTime, todayISO } from "@/lib/dates";
 import { isRepeat } from "@/lib/domain/repeat";
-import { shopTouchLine, shopWhoDetail } from "@/components/app/ListWho";
+import { shopTouchLine, shopWhoDetail, taskTouchLine, taskWhoDetail } from "@/components/app/ListWho";
 import { actions, getState, ME, memberName, spaceById, type ShopItem, type State, type Task } from "@/lib/store";
 import { clean, isNewFor, KIND_LABEL } from "@/lib/domain/taskDetails";
 import { useTasksSeenAt } from "@/lib/seenTasks";
@@ -118,10 +118,11 @@ function useTaskVerbs() {
     const today = todayISO();
     const clear = !getState().tasks.some((t) => t.spaceId === before.spaceId && !t.done && (!t.repeat || !t.due || t.due <= today));
     if (clear) celebrate(at); else moment("done", at);
-    if (after.done) return undoToast(clear ? tr("All done for now. Done: {title}", { title: before.title }) : tr("Done: {title}", { title: before.title }), () => actions.putTask(before));
+    // Say "done" once: the last one reads "Done: Call the vet. You're all caught up."
+    if (after.done) return undoToast(clear ? tr("Done: {title}. You’re all caught up.", { title: before.title }) : tr("Done: {title}", { title: before.title }), () => actions.unfinishTask(before));
     // repeating: it stays on the list, moved to the next turn
     const next = [dueText(after.due), after.assignee && after.assignee !== before.assignee ? tr("{name}’s turn", { name: memberName(getState(), after.assignee) }) : ""].filter(Boolean).join(", ");
-    undoToast(clear ? tr("All done for now. Done: {title}. Next: {next}", { title: before.title, next }) : tr("Done: {title}. Next: {next}", { title: before.title, next }), () => actions.putTask(before));
+    undoToast(clear ? tr("Done: {title}. Next: {next}. You’re all caught up.", { title: before.title, next }) : tr("Done: {title}. Next: {next}", { title: before.title, next }), () => actions.unfinishTask(before));
   }
   function remove(id: string) {
     const t = getState().tasks.find((x) => x.id === id);
@@ -162,7 +163,13 @@ export function useTaskMenu() {
     ];
   };
   const label = (id: string) => tr("Actions for {title}", { title: getState().tasks.find((x) => x.id === id)?.title ?? tr("to-do") });
-  return { actionsFor, label };
+  // Who added it (the author), changed it and did it, above the menu's rows (WCW-103).
+  const noteFor = (id: string) => {
+    const s = getState();
+    const t = s.tasks.find((x) => x.id === id);
+    return t ? taskWhoDetail(s, t) : undefined;
+  };
+  return { actionsFor, label, noteFor };
 }
 
 /**
@@ -185,6 +192,7 @@ export function useTaskRows(s: State, showSpace: boolean) {
       d.place ?? "",
       d.private ? tr("Only you") : t.assignee === ME ? trc("person", "You") : t.assignee ? memberName(s, t.assignee) : "",
       repeat,
+      taskTouchLine(s, t), // what someone else last did to it (WCW-103)
     ].filter(Boolean).join(" · ");
     const isNew = isNewFor(t, ME, seenAt);
     return (
@@ -201,7 +209,7 @@ export function useTaskRows(s: State, showSpace: boolean) {
             <Text hasStrikethrough={t.done} color={t.done ? "secondary" : "primary"} weight="medium">{t.title}</Text>
           </HStack>
         }
-        description={meta || undefined}
+        description={wrapped(meta)}
         startContent={<CheckboxInput label={tr("Done: {title}", { title: t.title })} isLabelHidden value={t.done} onChange={(on) => { if (on !== t.done) finish(t.id); }} />}
         endContent={
           t.due && t.due < todayISO() && !t.done ? <Text type="supporting" color="inherit" className="text-attention">{tr("Overdue")}</Text>
@@ -212,6 +220,9 @@ export function useTaskRows(s: State, showSpace: boolean) {
     );
   };
 }
+
+/** A row's quiet line as a node, so a long one wraps to a second line instead of ending in "…". */
+const wrapped = (line?: string) => (line ? <Text type="supporting" color="secondary">{line}</Text> : undefined);
 
 /** Hold a shopping item for its menu (WCW-093): wrap its rows in `<HoldMenu {...shopMenu}>`. */
 export function useShopMenu() {
@@ -229,7 +240,7 @@ export function useShopMenu() {
     ];
   };
   const label = (id: string) => tr("Actions for {title}", { title: getState().shopping.find((i) => i.id === id)?.title ?? tr("item") });
-  // Who added, changed and bought it, above the menu's rows (WCW-102).
+  // Who added, changed and bought it, above the menu's rows (WCW-103).
   const noteFor = (id: string) => {
     const s = getState();
     const x = s.shopping.find((i) => i.id === id);
@@ -266,7 +277,7 @@ export function useShopRows(s: State) {
       {...holdKey(x.id)}
       swipe={swipeFor(x.id, actionsFor(x.id))}
       label={<Text hasStrikethrough={x.done} color={x.done ? "secondary" : "primary"} weight="medium">{x.title}</Text>}
-      description={shopTouchLine(s, x)}
+      description={wrapped(shopTouchLine(s, x))}
       startContent={<CheckboxInput label={tr("In the basket: {title}", { title: x.title })} isLabelHidden value={x.done} onChange={(on) => { if (on !== x.done) tick(x.id); }} />}
       endContent={x.qty ? <Text type="supporting" color="secondary" hasTabularNumbers>× {x.qty}</Text> : undefined}
     />

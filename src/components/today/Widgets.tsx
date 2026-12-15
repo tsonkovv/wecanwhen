@@ -363,7 +363,7 @@ function Timeline({ s, now, today }: WidgetCtx) {
   const week = myWeek(s, today);
   const marked = week.some((d) => d.mark !== "unknown");
   return (
-    <Section id="week" title={tr("Timeline")} action={<Button variant="ghost" label={tr("Paint my shifts")} href="/app/paint" />}>
+    <Section id="week" title={tr("Timeline")} action={<Button variant="ghost" label={tr("Paint my days")} href="/app/paint" />}>
       <TimelineCard
         s={s}
         now={now}

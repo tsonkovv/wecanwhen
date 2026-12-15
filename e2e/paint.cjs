@@ -21,7 +21,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
   await p.click('text=Try it with demo data');
   await p.goto(B + '/app/find-time');
   await p.waitForSelector('.avail');
-  await p.getByRole('link', { name: 'Paint shifts' }).click();
+  await p.getByRole('link', { name: 'Paint my days' }).click();
   await p.waitForSelector('.paint-grid');
   ok(p.url().includes('/app/paint'), 'Find time opens the paint screen');
   ok(await p.getByRole('heading', { name: 'Timeline' }).isVisible(), 'the paint screen shows the Timeline too');
@@ -50,7 +50,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
   for (let i = 1; i <= 8; i++) await p.mouse.move(a.x + ((z.x - a.x) * i) / 8, a.y, { steps: 2 });
   await p.mouse.up();
   ok((await names(at(week2[0]), at(week2[0]) + 5)).every((t) => t === 'Night'), 'one drag paints five nights');
-  ok(await day(at(week2[0])).evaluate((el) => el.classList.contains('is-night')), 'a night shows it runs into the next morning');
+  ok(await day(at(week2[0])).locator('.paint-band').evaluate((el) => Math.abs(parseFloat(el.style.top) + parseFloat(el.style.height) - 100) < 0.1), 'a night fills the bottom of its day, running on to the next morning');
 
   // ---------- touch drag paints and does not scroll ----------
   await p.getByRole('button', { name: /^Off/ }).click();
@@ -78,7 +78,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
   await p.screenshot({ path: `${SHOTS}/paint-shifts.png` });
 
   // ---------- your own button ----------
-  await p.getByRole('button', { name: 'New button' }).click();
+  await p.getByRole('button', { name: 'New', exact: true }).click();
   await p.getByLabel('Name').fill('Gym');
   await p.getByRole('radio', { name: 'Pink' }).click();
   await p.getByRole('button', { name: 'Save' }).click();
@@ -138,7 +138,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
   await menu.waitFor({ state: 'hidden' });
   ok(await p.getByRole('heading', { name: 'Edit button' }).count() === 0, 'the lift that ends the hold does not open the editor');
 
-  ok(await p.getByRole('button', { name: /^Eraser/ }).isVisible() && await p.getByRole('button', { name: 'New button' }).isVisible(), 'Eraser and New shift are in view without scrolling the shift row');
+  ok(await p.getByRole('button', { name: /^Eraser/ }).isVisible() && await p.getByRole('button', { name: 'New', exact: true }).isVisible(), 'Eraser and New shift are in view without scrolling the shift row');
   await p.getByRole('button', { name: 'Edit', exact: true }).click();
   await p.getByRole('heading', { name: 'Your buttons', exact: true }).waitFor();
   const list = p.getByRole('dialog').getByRole('listitem');
@@ -191,8 +191,8 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
   await p.goto(B + '/app/find-time');
   await p.waitForSelector('.avail');
   await p.locator('.avail-cell:not([aria-label^="You,"])').first().click();
-  const partner = p.getByRole('link', { name: /^Paint .+’s shifts$/ });
-  const partnerName = (await partner.textContent()).trim().match(/^Paint (.+)’s shifts$/)[1];
+  const partner = p.getByRole('link', { name: /^Paint .+’s days$/ });
+  const partnerName = (await partner.textContent()).trim().match(/^Paint (.+)’s days$/)[1];
   await partner.click();
   await p.waitForSelector('.paint-grid');
   ok(p.url().includes('member=') && await p.getByText(`For ${partnerName}.`, { exact: false }).count() === 1, `the paint screen opens for ${partnerName}`);

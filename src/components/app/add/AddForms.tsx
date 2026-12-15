@@ -38,7 +38,8 @@ import { useCanAddDetails } from "@/lib/taskPro";
 import { downloadPlanIcs } from "@/lib/calendarFile";
 import { KIND_ICON } from "./kinds";
 import { BuyAgain } from "./BuyAgain";
-import { ChipRow, ChipStrip, SpaceChoice } from "./Chips";
+import { ChipRow, ChipStrip, QtyPicker, SpaceChoice } from "./Chips";
+import { countOf, withCount } from "@/lib/domain/qty";
 import { votesClearedBy, type OptionDraft } from "@/lib/domain/pollEdit";
 import { ActionError, actions, FORMER_MEMBER, spaceById, ME, parseQty, type Expense, type State } from "@/lib/store";
 import { haptic, weekStartDay } from "@/lib/prefs";
@@ -313,8 +314,8 @@ function TaskForm({ s, opts, onDone }: FormProps) {
       onSubmit={() => {
         if (!name) return setErr(title.trim() ? "Add what needs doing, like “Bins”." : "What needs doing?");
         if (editing) {
-          actions.editTask(editing.id, { title, due: due || undefined, assignee: who || undefined, ...details });
-          return onDone({ message: `Saved “${title.trim()}”`, href: `/app/space?id=${spaceId}&tab=tasks`, undo: () => actions.putTask(editing) });
+          const undo = actions.editTask(editing.id, { title, due: due || undefined, assignee: who || undefined, ...details });
+          return onDone({ message: `Saved “${title.trim()}”`, href: `/app/space?id=${spaceId}&tab=tasks`, undo });
         }
         const rule = REPEATS.find((r) => r.value === repeat)?.rule;
         // taking turns: everyone in the space, in order, starting with Who (or the first person)
@@ -322,7 +323,7 @@ function TaskForm({ s, opts, onDone }: FormProps) {
         const owner = who || (rotate ? rotate[0] : undefined);
         const t = name.charAt(0).toUpperCase() + name.slice(1);
         const id = actions.addTask(spaceId, t, due || undefined, owner, rule ? { ...rule, ...(rotate ? { rotate } : {}) } : undefined, details);
-        onDone({ message: `Added “${t}”${rule ? `, ${repeatLabel(rule).toLowerCase()}` : ""}`, href: `/app/space?id=${spaceId}&tab=tasks`, undo: () => actions.deleteTask(id) });
+        onDone({ message: `Added “${t}”${rule ? `, ${repeatLabel(rule).toLowerCase()}` : ""}`, href: `/app/space?id=${spaceId}&tab=tasks`, undo: () => actions.unadd("tasks", [id]) });
       }}
     >
       <VStack gap={2}>
@@ -490,6 +491,7 @@ function ShopItemForm({ s, opts, onDone }: FormProps) {
   const [err, setErr] = useState("");
   if (!item) return <Text color="secondary">This item is no longer on the list.</Text>;
   const { title, qty } = parseQty(text);
+  const count = countOf(text);
   return (
     <Form
       submit="Save"
@@ -510,7 +512,8 @@ function ShopItemForm({ s, opts, onDone }: FormProps) {
         enterKeyHint="done"
         status={err ? { type: "error", message: err } : undefined}
       />
-      {qty && title && (
+      {title && count !== null && <QtyPicker value={count} onChange={(k) => { setText(withCount(text, k)); setErr(""); }} />}
+      {qty && title && count === null && (
         <Text type="supporting" color="secondary" hasTabularNumbers aria-live="polite"><span key={qty} className="quick-chip">{title}, × {qty}</span></Text>
       )}
     </Form>
@@ -523,6 +526,8 @@ function ShoppingForm({ s, opts, onDone }: FormProps) {
   const [err, setErr] = useState("");
   const typed = text.split(/\n|,/).map((x) => x.trim().replace(/^\d+\s*(x\s+)?/i, "")).filter(Boolean);
   const onList = [...s.shopping.filter((x) => x.spaceId === spaceId && !x.done).map((x) => x.title), ...typed];
+  const single = typed.length === 1 && !/[\n,]/.test(text.trim());
+  const count = single ? countOf(text) : null;
   return (
     <Form
       submit={typed.length > 1 ? `Add ${typed.length} items` : "Add to list"}
@@ -545,6 +550,8 @@ function ShoppingForm({ s, opts, onDone }: FormProps) {
         placeholder={"2 oat milk\nbread, eggs"}
         status={err ? { type: "error", message: err } : undefined}
       />
+      {/* One item typed: how many, by tap (WCW-069). A list of several keeps its typed counts. */}
+      {single && count !== null && <QtyPicker value={count} onChange={(k) => { setText(withCount(text, k)); setErr(""); }} />}
       <BuyAgain spaceId={spaceId} onList={onList} onPick={(t) => { setText((v) => (v.trim() ? `${v.replace(/[\s,]+$/, "")}, ${t}` : t)); setErr(""); }} />
       {!opts.inSpace && <SpaceChoice s={s} value={spaceId} onChange={setSpaceId} />}
     </Form>

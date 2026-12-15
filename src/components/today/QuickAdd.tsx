@@ -28,7 +28,8 @@ import { quickIdeas, type Idea } from "@/lib/domain/quickIdeas";
 import { useBuySuggestions } from "@/lib/buys";
 import { type RepeatUnit } from "@/lib/domain/repeat";
 import { haptic } from "@/lib/prefs";
-import { moment } from "@/lib/moments";
+import { momentFeel } from "@/lib/moments";
+import { withMark } from "@/components/ui/MomentMark";
 import { actions, memberName, ME, spaceById, useAppState, type State } from "@/lib/store";
 import { msg, tr, trn } from "@/lib/i18n";
 import { repeatText } from "@/lib/repeatText";
@@ -77,9 +78,10 @@ function useCommit(kind: QuickKind) {
   const spaceId = defaultSpaceId(s);
   const space = spaceById(s, spaceId);
   const said = (message: string, undo: () => void) => {
-    // Its own small moment, from the chip or field it came from (WCW-100).
-    moment(kind === "shopping" ? "shopping" : "task", document.activeElement);
-    const dismiss = showToast({ body: message, endContent: <Button label={tr("Undo")} variant="ghost" size="md" onClick={() => { undo(); dismiss(); }} /> });
+    // Its own small moment, drawn in the toast that says what landed (WCW-100).
+    const mk = kind === "shopping" ? "shopping" : "task";
+    momentFeel(mk);
+    const dismiss = showToast({ body: withMark(mk, message), endContent: <Button label={tr("Undo")} variant="ghost" size="md" onClick={() => { undo(); dismiss(); }} /> });
   };
   const commit = (text: string) => {
     if (!spaceId) return add(kind === "plan" ? "event" : kind === "shopping" ? "shopping" : "task");
@@ -98,7 +100,7 @@ function useCommit(kind: QuickKind) {
     const rule = pick ? RULE[pick] : undefined;
     const id = actions.addTask(spaceId, title, q.due ?? (rule ? todayISO() : undefined), q.who, rule);
     const when = [rule ? repeatText(rule).toLocaleLowerCase() : q.due ? fmtDateShort(q.due) : "", q.who ? memberName(s, q.who) : ""].filter(Boolean).join(", ");
-    said(when ? tr("Added “{title}”, {when}", { title, when }) : tr("Added “{title}”", { title }), () => actions.deleteTask(id));
+    said(when ? tr("Added “{title}”, {when}", { title, when }) : tr("Added “{title}”", { title }), () => actions.unadd("tasks", [id]));
   };
   return { s, spaceId, commit };
 }

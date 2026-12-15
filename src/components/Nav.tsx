@@ -18,8 +18,10 @@ const items = [
 /**
  * Bottom tab bar on phones (thumb zone, Fitts), side bar on wide screens. The
  * four places you visit most, plus one raised Add button in the middle (Von
- * Restorff: the one action that matters stands out). The active highlight is a
- * single element that travels between tabs during page transitions.
+ * Restorff: the one action that matters stands out). On phones the tabs are
+ * icons; the one you are on grows into a pill that shows its name, the others
+ * make room (WCW-104). Every label stays in the DOM, so each link keeps its name
+ * for screen readers and the side bar shows them all.
  */
 export function Nav() {
   const pathname = usePathname() ?? "/app";
@@ -32,10 +34,10 @@ export function Nav() {
     return (
       <li key={href}>
         <Link href={href} className="tab" aria-current={on ? "page" : undefined} data-tour={`nav-${tour}`} onClick={() => { if (!on) haptic("tap"); }}>
-          {on && <span className="nav-pill" aria-hidden />}
+          <span className="nav-pill" aria-hidden />
           <Icon />
           {/* The tab can need a shorter word than the screen title (Bulgarian, WCW-099). */}
-          <span>{tour === "spaces" ? trc("tab", "Spaces") : tr(label)}</span>
+          <span className="tab-label"><span>{tour === "spaces" ? trc("tab", "Spaces") : tr(label)}</span></span>
         </Link>
       </li>
     );

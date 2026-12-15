@@ -136,7 +136,7 @@ export default function FindTimePage() {
               <Text weight="semibold">{prefs.work === "nights" ? tr("Working nights?") : tr("Working shifts?")}</Text>
               <Text type="supporting" color="secondary">{tr("Paint your rota on a month in a few taps. Only free or busy is shared.")}</Text>
             </VStack>
-            <span className="no-shrink"><Button variant="primary" size="md" label={tr("Paint shifts")} href={`/app/paint?space=${space.id}`} /></span>
+            <span className="no-shrink"><Button variant="primary" size="md" label={tr("Paint my days")} href={`/app/paint?space=${space.id}`} /></span>
           </HStack>
         </Card>
       )}
@@ -195,7 +195,7 @@ export default function FindTimePage() {
               {space.members.some((m) => m.id === ME) && (
                 <Button variant="secondary" size="sm" label={tr("Import my calendar")} onClick={() => setImporting(true)} />
               )}
-              <Button variant="primary" size="sm" label={tr("Paint shifts")} href={`/app/paint?space=${space.id}`} />
+              <Button variant="primary" size="sm" label={tr("Paint my days")} href={`/app/paint?space=${space.id}`} />
             </HStack>
           )}
         </VStack>
@@ -264,7 +264,7 @@ export default function FindTimePage() {
               <Text color="secondary">{fmtDateLong(editing.date)}</Text>
             </VStack>
             {editing.memberId !== ME && (
-              <Button variant="secondary" size="md" label={editing.memberId === ME ? tr("Paint my shifts") : tr("Paint shifts for {who}", { who: who(editing.memberId) })} icon={<Icon icon={glyph("pencil")} />} href={`/app/paint?space=${space.id}&member=${encodeURIComponent(editing.memberId)}`} />
+              <Button variant="secondary" size="md" label={tr("Paint {who}’s days", { who: who(editing.memberId) })} icon={<Icon icon={glyph("pencil")} />} href={`/app/paint?space=${space.id}&member=${encodeURIComponent(editing.memberId)}`} />
             )}
             <AvailabilityEditor key={`${editing.memberId}-${editing.date}`} s={s} spaceId={space.id} memberId={editing.memberId} date={editing.date} />
             {editing.date < days[days.length - 1] && (

@@ -28,7 +28,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
   await p.getByRole('heading', { name: 'Nastavení' }).waitFor({ timeout: 5000 });
   ok(true, 'choosing Čeština translates the screen at once');
   ok(await p.evaluate(() => document.documentElement.lang) === 'cs', '<html lang> follows');
-  ok(await p.locator('.nav').getByText('Dnes').isVisible(), 'tab bar in Czech');
+  ok(await p.locator('.nav').getByRole('link', { name: 'Dnes' }).count() === 1 && await p.locator('.nav').getByText('Já').isVisible(), 'tab bar in Czech');
   ok(await p.getByText(/Příští týden začne/).isVisible(), 'preview line in Czech');
   ok(await p.getByText('Některé obrazovky jsou zatím anglicky').count() > 0 || await p.getByText(/zatím anglicky/).isVisible(), 'partial language says so');
   if (SHOTS) await p.screenshot({ path: `${SHOTS}/language-cs.png`, fullPage: true });
@@ -96,6 +96,24 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
   await p.getByRole('button', { name: 'Przywróć wszystkie ustawienia' }).click();
   await p.waitForTimeout(300);
   ok(await p.getByRole('heading', { name: 'Ustawienia' }).isVisible(), 'Reset all settings keeps the language');
+
+  // No cut-off labels in segmented controls, in any language or text size (QA gate, PR 173):
+  // a set that can't fit its words becomes a Selector (FitSegmented).
+  const cutLabels = () => p.evaluate(() => [...document.querySelectorAll('main [role="radio"] *')]
+    .filter((e) => e.children.length === 0 && e.textContent.trim() && e.scrollWidth > e.clientWidth + 1)
+    .map((e) => e.textContent.trim()));
+  for (const [language, textSize] of [['cs', 'm'], ['pl', 'm'], ['uk', 'm'], ['en', 'xl'], ['uk', 'xl']]) {
+    await p.evaluate(([l, t]) => localStorage.setItem('wcw-prefs', JSON.stringify({ language: l, textSize: t })), [language, textSize]);
+    await p.reload();
+    await p.waitForSelector('main h1');
+    await p.waitForTimeout(400);
+    const cut = await cutLabels();
+    ok(cut.length === 0, `${language}, text ${textSize}: no cut-off segment labels${cut.length ? ' (' + cut.join(', ') + ')' : ''}`);
+    if (SHOTS) await p.screenshot({ path: `${SHOTS}/segments-${language}-${textSize}.png`, fullPage: true });
+  }
+  await p.evaluate(() => localStorage.setItem('wcw-prefs', JSON.stringify({ language: 'pl' })));
+  await p.reload();
+  await p.getByRole('heading', { name: 'Ustawienia' }).waitFor({ timeout: 5000 });
 
   // Back to automatic: English
   await p.getByRole('combobox', { name: /Język aplikacji/ }).click();
