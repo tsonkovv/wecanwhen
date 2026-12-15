@@ -25,6 +25,9 @@ import { hueFor } from "@/components/ui/spaceHue";
 import { fmtDateLong, greeting, todayISO } from "@/lib/dates";
 import { AGE_RANGES, WORK, type AgeRange, type Work } from "@/lib/aboutYou";
 import { PLAN_LIMITS, type SpaceKind } from "@/lib/domain/entitlements";
+import type { BudgetCategory } from "@/lib/domain/budget";
+import type { Currency } from "@/lib/domain/money";
+import { BudgetFields, readDraft, startingDraft, type BudgetDraft } from "@/components/app/BudgetFields";
 
 export const kinds: { kind: SpaceKind; label: string; hint: string; icon: IconName; hue: "orange" | "green" | "purple" | "blue" }[] = [
   { kind: "couple", label: "Couple", hint: "Two schedules, one life", icon: "heart", hue: "orange" },
@@ -33,8 +36,14 @@ export const kinds: { kind: SpaceKind; label: string; hint: string; icon: IconNa
   { kind: "family", label: "Family", hint: "Everyone in the loop", icon: "layers", hue: "blue" },
 ];
 
-/** First shared space to create, or null for "Just me" (personal space only). */
-export type FirstSpace = { name: string; kind: SpaceKind; people: string[] } | null;
+/**
+ * First shared space to create, or null for "Just me" (personal space only).
+ * budget: what the group shares each month, if they answered (WCW-082, optional).
+ */
+export type FirstSpace = { name: string; kind: SpaceKind; people: string[]; budget?: { monthlyMinor: number; categories: BudgetCategory[] } } | null;
+
+/** Kinds of space that get asked what they share each month at setup. */
+const BUDGET_ASKED = new Set<SpaceKind>(["couple", "household", "family"]);
 
 /**
  * Age as a range, never a birth date; "Prefer not to say" always allowed.
@@ -92,13 +101,22 @@ export function WorkStep({ name, value, onPick }: { name: string; value: Work | 
  * Personal or group use. Group types name the space after the type (rename any
  * time, WCW-042) and ask for the people in it, all on this one screen.
  */
-export function WhoForStep({ onCreate, onBack, onKind }: { onCreate: (first: FirstSpace) => void; onBack?: () => void; onKind?: (k: SpaceKind | "solo") => void }) {
+export function WhoForStep({ onCreate, onBack, onKind, currency }: { onCreate: (first: FirstSpace) => void; onBack?: () => void; onKind?: (k: SpaceKind | "solo") => void; currency: Currency }) {
   const [kind, setKindState] = useState<SpaceKind | "solo">("couple");
   const setKind = (k: SpaceKind | "solo") => { setKindState(k); onKind?.(k); };
   const [people, setPeople] = useState<string[]>([""]);
   const solo = kind === "solo";
   const label = solo ? "" : kinds.find((k) => k.kind === kind)!.label;
-  const create = () => onCreate(solo ? null : { name: label, kind, people: kind === "couple" ? people.slice(0, 1) : people });
+  // Optional: what the group shares each month. Closed until asked; closing it again skips it.
+  const [budget, setBudget] = useState<BudgetDraft | null>(null);
+  const read = budget ? readDraft(budget) : null;
+  const asked = !solo && BUDGET_ASKED.has(kind as SpaceKind);
+  const who = kind === "couple" ? people.slice(0, 1) : people;
+  const create = () => {
+    if (read && !read.ok) return; // the field shows what can't be read
+    const answer = asked && read?.ok && read.monthlyMinor > 0 ? { monthlyMinor: read.monthlyMinor, categories: read.categories.filter((c) => c.plannedMinor > 0) } : undefined;
+    onCreate(solo ? null : { name: label, kind, people: who, ...(answer ? { budget: answer } : {}) });
+  };
 
   return (
     <form className="onboard-step" noValidate onSubmit={(e) => { e.preventDefault(); create(); }}>
@@ -138,7 +156,23 @@ export function WhoForStep({ onCreate, onBack, onKind }: { onCreate: (first: Fir
           />
         ))}
         {!solo && kind !== "couple" && people.length < PLAN_LIMITS.free.membersPerSharedSpace - 1 && <Button variant="ghost" label="Add another person" icon={<Icon icon={glyph("plus")} />} onClick={() => setPeople((p) => [...p, ""])} />}
-        <Button type="submit" variant="primary" size="lg" width="100%" label={solo ? "Start planning" : `Create ${label}`} />
+        {asked && (budget ? (
+          <Card padding={3} elevation="low">
+            <VStack gap={3}>
+              <HStack justify="between" vAlign="start" gap={2}>
+                <VStack gap={0.5}>
+                  <Text weight="semibold">What do you share each month?</Text>
+                  <Text type="supporting" color="secondary" textWrap="pretty">Rough is fine. You’ll see it fill up as costs come in.</Text>
+                </VStack>
+                <span className="no-shrink"><Button variant="ghost" label="Skip" onClick={() => setBudget(null)} /></span>
+              </HStack>
+              <BudgetFields value={budget} onChange={setBudget} currency={currency} people={Math.max(kind === "couple" ? 2 : 1, 1 + who.filter((p) => p.trim()).length)} kind={kind} hasBar />
+            </VStack>
+          </Card>
+        ) : (
+          <Button variant="ghost" width="100%" label="Add what you share each month (optional)" icon={<Icon icon={glyph("coins")} />} onClick={() => setBudget(startingDraft(kind))} />
+        ))}
+        <Button type="submit" variant="primary" size="lg" width="100%" label={solo ? "Start planning" : `Create ${label}`} isDisabled={!!read && !read.ok} />
         {!solo && <Text type="supporting" color="secondary" textWrap="pretty">They can join from their own phones later. You can rename the space any time.</Text>}
         {onBack && <Button variant="ghost" width="100%" label="Back" onClick={onBack} />}
       </VStack>

@@ -5,6 +5,7 @@
  * backend (T07/T08); the shapes below mirror the planned tables so data can
  * be uploaded later.
  */
+import { cleanCategories, type BudgetCategory } from "./domain/budget";
 import { forgetBuys, recordBuys } from "./buys";
 import { forgetSeen } from "./seenLists";
 import { useSyncExternalStore } from "react";
@@ -37,7 +38,7 @@ export interface Poll { id: string; spaceId: string; question: string; options: 
 export interface Expense { id: string; spaceId: string; title: string; paidBy: string; currency: Currency; totalMinor: number; shares: Share[]; date: string }
 export interface Settlement { id: string; spaceId: string; from: string; to: string; currency: Currency; amountMinor: number; date: string }
 /** Shared monthly budget (WCW-077): one per space, id = space id. 0 = no budget. */
-export interface Budget { id: string; spaceId: string; currency: Currency; monthlyMinor: number; updatedAt: number }
+export interface Budget { id: string; spaceId: string; currency: Currency; monthlyMinor: number; updatedAt: number; /** Lines of the budget (WCW-082); when present, monthlyMinor is their sum. */ categories?: BudgetCategory[] }
 
 export interface State {
   /** Schema version, see ./domain/schema.ts. May be newer than CURRENT_SCHEMA after a rollback. */
@@ -656,10 +657,12 @@ export const actions = {
     update((s) => ({ settlements: s.settlements.filter((x) => x.id !== id) }));
   },
   /** Sets the space's monthly budget (0 clears it). Everyone in the space sees the same one. */
-  setBudget(spaceId: string, currency: Currency, monthlyMinor: number) {
-    if (!Number.isSafeInteger(monthlyMinor) || monthlyMinor < 0 || monthlyMinor > 100_000_000_00) throw new ActionError("Enter a budget between 0 and 100,000,000.");
+  setBudget(spaceId: string, currency: Currency, monthlyMinor: number, categories?: BudgetCategory[]) {
+    const cats = categories ? cleanCategories(categories) : undefined;
+    const total = cats?.length ? cats.reduce((n, c) => n + c.plannedMinor, 0) : monthlyMinor;
+    if (!Number.isSafeInteger(total) || total < 0 || total > 100_000_000_00) throw new ActionError("Enter a budget between 0 and 100,000,000.");
     update((s) => ({
-      budgets: [{ id: spaceId, spaceId, currency, monthlyMinor, updatedAt: Date.now() }, ...s.budgets.filter((x) => x.spaceId !== spaceId)],
+      budgets: [{ id: spaceId, spaceId, currency, monthlyMinor: total, updatedAt: Date.now(), ...(cats?.length ? { categories: cats } : {}) }, ...s.budgets.filter((x) => x.spaceId !== spaceId)],
     }));
   },
 
@@ -769,8 +772,16 @@ export const actions = {
         { id: uid(), spaceId: crew.id, title: "Pizza night", paidBy: ME, currency: "EUR", totalMinor: cents(36) + 50, shares: split(cents(36) + 50, [ME, "demo-sam", "demo-mira"]), date: d(1) },
         ...homeMonths(),
       ],
-      // Monthly budget for Home (WCW-077), so the scoreboard has something to show.
-      budgets: [{ id: home.id, spaceId: home.id, currency: "EUR", monthlyMinor: cents(1900), updatedAt: Date.now() }],
+      // Monthly budget for Home (WCW-077) in lines (WCW-082), so the scoreboard and the split bar have something to show.
+      budgets: [{
+        id: home.id, spaceId: home.id, currency: "EUR", monthlyMinor: cents(1900), updatedAt: Date.now(),
+        categories: [
+          { id: "demo-rent", name: "Rent", plannedMinor: cents(1200), preset: "rent" },
+          { id: "demo-bills", name: "Bills", plannedMinor: cents(200), preset: "bills" },
+          { id: "demo-groceries", name: "Groceries", plannedMinor: cents(400), preset: "groceries" },
+          { id: "demo-eating", name: "Eating out", plannedMinor: cents(100), preset: "eating" },
+        ],
+      }],
     });
     // Two earlier months of Home costs and this month so far: rent, energy that ran over, the shop.
     function homeMonths(): Expense[] {
