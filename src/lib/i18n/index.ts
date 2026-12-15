@@ -1,0 +1,200 @@
+import { createElement, Fragment, useMemo, useSyncExternalStore, type ReactNode } from "react";
+import { getPrefs } from "../prefs";
+
+/**
+ * App languages (WCW-099, WCW-D83). English text is the key: a screen writes
+ * `tr("Settings")` and gets the active language's version, or the English when a
+ * string has no translation yet. Each language lives in its own file under
+ * ./messages and is fetched only by people who use it, so English pays nothing.
+ *
+ * Writing UI text:
+ * - `tr("Synced at {time}", { time })` for text, with {placeholders}.
+ * - `trn(count, "{n} person", "{n} people")` when a number changes the words:
+ *   Czech, Polish and Ukrainian have three or four forms where English has two,
+ *   chosen by Intl.PluralRules. The English plural ("other") form is the key.
+ * - `trNode("Tap {add} to start", { add: <b>Add</b> })` when a placeholder is an element.
+ * - `msg("Plum")` marks text kept in a data list (labels, options) and translated
+ *   where it's shown with `tr(label)`; it returns the text unchanged.
+ * In components use `const { tr, trn, trNode } = useI18n()`, which re-renders on a
+ * language change and is safe during hydration. Plain `tr`/`trn` read the active
+ * language and suit code outside React (toasts, lib helpers).
+ * Keys must be plain string literals (no `${}`), so `npm run i18n` can find them.
+ */
+
+export const LANGUAGES = [
+  { id: "en", name: "English", tag: "en-GB", astryx: "en" },
+  { id: "cs", name: "Čeština", tag: "cs-CZ", astryx: "cs-CZ" },
+  { id: "pl", name: "Polski", tag: "pl-PL", astryx: "pl-PL" },
+  { id: "uk", name: "Українська", tag: "uk-UA", astryx: "uk-UA" },
+] as const;
+export type Lang = (typeof LANGUAGES)[number]["id"];
+export type LangChoice = "auto" | Lang;
+export const LANG_IDS = LANGUAGES.map((l) => l.id) as Lang[];
+
+/**
+ * Languages whose every app screen is translated. Only these are chosen
+ * automatically from the phone's language; the rest can be picked in Settings
+ * and show "partly translated" until they join this list.
+ */
+export const COMPLETE: readonly Lang[] = ["en"];
+
+export type PluralForms = Partial<Record<Intl.LDMLPluralRule, string>>;
+export type Messages = Record<string, string | PluralForms>;
+export type Vars = Record<string, string | number>;
+
+type Loaded = { messages: Messages; astryx: unknown };
+const loaders: Record<Exclude<Lang, "en">, () => Promise<Loaded>> = {
+  cs: () => Promise.all([import("./messages/cs.json"), import("@astryxdesign/core/locales/cs-CZ.generated.js")]).then(([m, a]) => ({ messages: m.default as Messages, astryx: a.default })),
+  pl: () => Promise.all([import("./messages/pl.json"), import("@astryxdesign/core/locales/pl-PL.generated.js")]).then(([m, a]) => ({ messages: m.default as Messages, astryx: a.default })),
+  uk: () => Promise.all([import("./messages/uk.json"), import("@astryxdesign/core/locales/uk-UA.generated.js")]).then(([m, a]) => ({ messages: m.default as Messages, astryx: a.default })),
+};
+
+const loaded = new Map<Lang, Loaded>([["en", { messages: {}, astryx: null }]]);
+const failed = new Set<Lang>();
+const pending = new Map<Lang, Promise<void>>();
+/** The language on screen: always one whose file has arrived. */
+let active: Lang = "en";
+const listeners = new Set<() => void>();
+const emit = () => listeners.forEach((l) => l());
+
+/** The phone's languages, most preferred first. */
+const phoneLanguages = (): readonly string[] => {
+  if (typeof navigator === "undefined") return [];
+  const all = navigator.languages?.length ? navigator.languages : [navigator.language];
+  return all.filter((t): t is string => typeof t === "string" && t.length > 0);
+};
+
+const base = (tag: string) => tag.toLowerCase().split(/[-_]/)[0];
+
+/** "auto": the first of the phone's languages we have in full, else English. */
+export function langFromPhone(tags: readonly string[] = phoneLanguages(), complete: readonly Lang[] = COMPLETE): Lang {
+  for (const t of tags) {
+    const b = base(t) as Lang;
+    // Ukrainians often run phones in Russian; we don't guess that, English stays.
+    if (complete.includes(b)) return b;
+  }
+  return "en";
+}
+
+/** The language the person wants now (Settings choice, or the phone's). */
+export function wantedLang(choice: LangChoice = getPrefs().language): Lang {
+  return choice === "auto" ? langFromPhone() : choice;
+}
+
+function load(lang: Lang): Promise<void> {
+  if (loaded.has(lang) || failed.has(lang)) return Promise.resolve();
+  let p = pending.get(lang);
+  if (!p) {
+    p = loaders[lang as Exclude<Lang, "en">]().then(
+      (l) => { loaded.set(lang, l); },
+      () => { failed.add(lang); }, // offline before the file was ever fetched: English this time
+    ).finally(() => pending.delete(lang));
+    pending.set(lang, p);
+  }
+  return p;
+}
+
+/** Bring the screen to the wanted language, fetching its file first. */
+export function syncLang(): Promise<void> {
+  const want = wantedLang();
+  if (want === active) return Promise.resolve();
+  return load(want).then(() => {
+    if (wantedLang() !== want) return;
+    const next = loaded.has(want) ? want : "en";
+    if (next === active) { emit(); return; }
+    active = next;
+    if (typeof document !== "undefined") document.documentElement.lang = next;
+    emit();
+  });
+}
+
+if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
+  // Start fetching straight away, while the app boots: the planner waits for it (useLangReady).
+  void syncLang();
+  const again = () => { void syncLang(); emit(); };
+  window.addEventListener("wcw-prefs-change", again);
+  window.addEventListener("languagechange", again);
+  window.addEventListener("storage", (e) => { if (e.key === "wcw-prefs" || e.key === null) again(); });
+}
+
+const subscribe = (cb: () => void) => { listeners.add(cb); return () => { listeners.delete(cb); }; };
+
+export const activeLang = (): Lang => active;
+
+/**
+ * BCP 47 tag for dates, times, numbers and money. The phone's own regional tag when
+ * it speaks the active language (en-US keeps 12-hour clocks), else the language's
+ * home tag. On the server (prerender) en-GB.
+ */
+export function formatLocale(lang: Lang = active): string {
+  const tags = phoneLanguages();
+  const own = tags.find((t) => base(t) === lang);
+  if (own) return own;
+  return LANGUAGES.find((l) => l.id === lang)!.tag;
+}
+
+/** Astryx's own control text (Close, Optional, Clear…) for the active language. */
+export const astryxCatalog = (lang: Lang = active) => ({ locale: LANGUAGES.find((l) => l.id === lang)!.astryx, catalog: loaded.get(lang)?.astryx });
+
+const fill = (s: string, vars?: Vars) =>
+  vars ? s.replace(/\{(\w+)\}/g, (m, k: string) => (k in vars ? String(vars[k]) : m)) : s;
+
+const rulesCache = new Map<string, Intl.PluralRules>();
+const rules = (lang: Lang) => {
+  let r = rulesCache.get(lang);
+  if (!r) rulesCache.set(lang, (r = new Intl.PluralRules(lang)));
+  return r;
+};
+
+export interface Translator {
+  lang: Lang;
+  tr: (text: string, vars?: Vars) => string;
+  trn: (count: number, one: string, other: string, vars?: Vars) => string;
+  trNode: (text: string, parts: Record<string, ReactNode>) => ReactNode;
+}
+
+export function translator(lang: Lang): Translator {
+  const dict = loaded.get(lang)?.messages ?? {};
+  const tr = (text: string, vars?: Vars) => {
+    const hit = dict[text];
+    return fill(typeof hit === "string" && hit ? hit : text, vars);
+  };
+  const trn = (count: number, one: string, other: string, vars?: Vars) => {
+    const all = { n: new Intl.NumberFormat(formatLocale(lang)).format(count), ...vars };
+    const hit = dict[other];
+    if (hit && typeof hit === "object") {
+      const form = hit[rules(lang).select(count)] ?? hit.other;
+      if (form) return fill(form, all);
+    }
+    return fill(new Intl.PluralRules("en").select(count) === "one" ? one : other, all);
+  };
+  const trNode = (text: string, parts: Record<string, ReactNode>) => {
+    const s = tr(text);
+    const out: ReactNode[] = [];
+    let last = 0;
+    for (const m of s.matchAll(/\{(\w+)\}/g)) {
+      if (!(m[1] in parts)) continue;
+      out.push(s.slice(last, m.index), createElement(Fragment, { key: out.length }, parts[m[1]]));
+      last = m.index! + m[0].length;
+    }
+    out.push(s.slice(last));
+    return createElement(Fragment, null, ...out);
+  };
+  return { lang, tr, trn, trNode };
+}
+
+/** Outside React: the active language. */
+export const tr: Translator["tr"] = (text, vars) => translator(active).tr(text, vars);
+export const trn: Translator["trn"] = (count, one, other, vars) => translator(active).trn(count, one, other, vars);
+export { msg } from "./msg";
+
+/** Translator for components: English while hydrating, then the active language. */
+export function useI18n(): Translator {
+  const lang = useSyncExternalStore(subscribe, activeLang, () => "en" as Lang);
+  return useMemo(() => translator(lang), [lang]);
+}
+
+/** False while the wanted language's file is still on its way (the app shows its skeleton). */
+export function useLangReady(): boolean {
+  return useSyncExternalStore(subscribe, () => wantedLang() === active || failed.has(wantedLang()), () => true);
+}

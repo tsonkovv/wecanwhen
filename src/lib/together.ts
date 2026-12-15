@@ -7,8 +7,10 @@
 import { addDays, atLocal, parseISODate } from "./dates";
 import { BLOCKS, PART_HOURS, dayOf, partOf, windows, type Person, type Together, type Window } from "./domain/together";
 import type { AvailabilityStatus } from "./domain/availability";
+import { formatLocale } from "./i18n";
 
-const L = () => (typeof navigator !== "undefined" ? navigator.language : "en-GB");
+/** Dates follow the app language (./i18n), in the phone's regional style when it matches. */
+const L = () => formatLocale();
 
 /** Instant where a block starts or ends; "24:00"/"30:00" run into the next day. */
 function at(week: string, day: number, hhmm: string): number {
