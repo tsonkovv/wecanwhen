@@ -118,7 +118,7 @@ export default function SettingsPage() {
         />
         <Switch
           label="Vibration"
-          description="A small tick when a plan is made. Android phones only."
+          description="A small tick when you tick something off, vote or make a plan. On iPhone it needs iOS 18 or later."
           value={p.haptics}
           onChange={(on) => change({ haptics: on })}
           labelPosition="start" labelSpacing="spread"
