@@ -32,8 +32,8 @@ import { asksForDate, optionIdeas, questionIdeas } from "@/lib/domain/pollIdeas"
 import { nextWeekday, parseQuickExpense, parseQuickPlan, parseQuickTask, removeSpans, stillAhead, usualSlot, type QuickPlan, type QuickSpan, type QuickTaskSpan } from "@/lib/domain/quickEntry";
 import { formatMoney, parseAmountMinor, splitEqually, type Currency } from "@/lib/domain/money";
 import { splitByItems } from "@/lib/domain/budget";
-import { repeatLabel, type RepeatUnit } from "@/lib/domain/repeat";
-import { clean, DEFAULT_MINS, KIND_LABEL, LENGTHS, LIMITS, lengthLabel, TASK_KINDS, type TaskKind } from "@/lib/domain/taskDetails";
+import { type RepeatUnit } from "@/lib/domain/repeat";
+import { clean, DEFAULT_MINS, KIND_LABEL, LENGTHS, LIMITS, TASK_KINDS, type TaskKind } from "@/lib/domain/taskDetails";
 import { useCanAddDetails } from "@/lib/taskPro";
 import { downloadPlanIcs } from "@/lib/calendarFile";
 import { KIND_ICON } from "./kinds";
@@ -43,6 +43,14 @@ import { countOf, withCount } from "@/lib/domain/qty";
 import { votesClearedBy, type OptionDraft } from "@/lib/domain/pollEdit";
 import { ActionError, actions, FORMER_MEMBER, spaceById, ME, parseQty, type Expense, type State } from "@/lib/store";
 import { haptic, weekStartDay } from "@/lib/prefs";
+import { formatLocale, msg, tr, trc, trn } from "@/lib/i18n";
+import { repeatText } from "@/lib/repeatText";
+
+/** "45 min", "1 h 30 min" in the app language. */
+const lengthText = (mins: number) => {
+  const h = Math.floor(mins / 60), m = mins % 60;
+  return mins < 60 ? tr("{m} min", { m }) : m ? tr("{h} h {m} min", { h, m }) : tr("{h} h", { h });
+};
 
 export type AddKind = "event" | "task" | "shopping" | "poll" | "expense" | "note";
 export type Added = { message: string; href: string; undo?: () => void; celebrate?: boolean };
@@ -99,13 +107,13 @@ function Form({ onSubmit, children, submit }: { onSubmit: () => void; children: 
 }
 
 
-const nameOf = (s: State, id: string) => (id === ME ? "Me" : s.spaces.flatMap((x) => x.members).find((m) => m.id === id)?.name ?? FORMER_MEMBER);
+const nameOf = (s: State, id: string) => (id === ME ? trc("person", "Me") : s.spaces.flatMap((x) => x.members).find((m) => m.id === id)?.name ?? FORMER_MEMBER);
 
 /** What the line was read as: tap to take it out again (the words leave the line too). */
 function ReadChip({ icon, label, from, onRemove }: { icon: ReactNode; label: string; from: string; onRemove: () => void }) {
   return (
     <span className="quick-chip">
-      <Button variant="secondary" icon={icon} label={`${label}, from “${from.trim()}”. Remove`} endContent={<Icon icon={glyph("x")} />} onClick={() => { haptic("tap"); onRemove(); }}>
+      <Button variant="secondary" icon={icon} label={tr("{label}, from “{from}”. Remove", { label, from: from.trim() })} endContent={<Icon icon={glyph("x")} />} onClick={() => { haptic("tap"); onRemove(); }}>
         {label}
       </Button>
     </span>
@@ -115,10 +123,10 @@ function ReadChip({ icon, label, from, onRemove }: { icon: ReactNode; label: str
 const typedTime = (x: QuickPlan) => (x.allDay ? "all day" : x.timeGuessed || !x.from ? "" : `${x.from}-${x.to}`);
 type Pick = { date?: string; from?: string; to?: string; allDay?: boolean };
 const SLOT_CHIPS: { label: string; from: string; to: string }[] = [
-  { label: "Morning", from: "09:00", to: "12:00" },
-  { label: "Lunch", from: "12:30", to: "13:30" },
-  { label: "Afternoon", from: "15:00", to: "17:00" },
-  { label: "Evening", from: "19:00", to: "21:00" },
+  { label: msg("Morning"), from: "09:00", to: "12:00" },
+  { label: msg("Lunch"), from: "12:30", to: "13:30" },
+  { label: msg("Afternoon"), from: "15:00", to: "17:00" },
+  { label: msg("Evening"), from: "19:00", to: "21:00" },
 ];
 
 /**
@@ -167,37 +175,37 @@ function EventForm({ s, opts, onDone }: FormProps) {
   const unread = (span: QuickSpan) => type(removeSpans(line, [span]).trim());
   // Today, slots that are already over drop out; a household habit gets its own chip.
   const slotChips = [
-    ...(usual.from !== "18:00" && !SLOT_CHIPS.some((c) => c.from === usual.from && c.to === usual.to) ? [{ label: `Usual ${usual.from}`, ...usual }] : []),
+    ...(usual.from !== "18:00" && !SLOT_CHIPS.some((c) => c.from === usual.from && c.to === usual.to) ? [{ label: tr("Usual {time}", { time: usual.from }), ...usual }] : []),
     ...SLOT_CHIPS,
   ].filter((c) => date !== today || c.to > now || (from === c.from && to === c.to));
   const dayChips = [today, addDays(today, 1), ...[6, 0].map((wd) => nextWeekday(today, wd))].filter((d, i, a) => a.indexOf(d) === i);
-  const dayChipLabel = (d: string) => (d === today ? "Today" : d === addDays(today, 1) ? "Tomorrow" : fmtWeekdayShort(d));
+  const dayChipLabel = (d: string) => (d === today ? tr("Today") : d === addDays(today, 1) ? tr("Tomorrow") : fmtWeekdayShort(d));
 
   return (
     <Form
-      submit={editing ? "Save" : "Add plan"}
+      submit={editing ? tr("Save") : tr("Add plan")}
       onSubmit={() => {
-        if (!title) return setErr(line.trim() ? "Add what the plan is, like “Dinner”." : "Give the plan a name.");
-        if (!allDay && to <= from && !(to < "06:00")) return setErr("End after it starts (or before 06:00 for overnight).");
+        if (!title) return setErr(line.trim() ? tr("Add what the plan is, like “Dinner”.") : tr("Give the plan a name."));
+        if (!allDay && to <= from && !(to < "06:00")) return setErr(tr("End after it starts (or before 06:00 for overnight)."));
         const iv = allDay ? intervalFrom(date, "00:00", "00:00") : intervalFrom(date, from, to);
         const t = title.charAt(0).toUpperCase() + title.slice(1);
         if (editing) {
           // Same plan, same id: who's in and where it came from stay with it.
           actions.put("events", { ...editing, title: t, allDay, ...iv });
-          return onDone({ message: `Saved “${t}”`, href: `/app/calendar?date=${date}`, undo: () => actions.put("events", editing) });
+          return onDone({ message: tr("Saved “{title}”", { title: t }), href: `/app/calendar?date=${date}`, undo: () => actions.put("events", editing) });
         }
         const id = actions.addEvent({ spaceId, title: t, allDay, ...iv });
         notifyMoment("plan");
-        onDone({ message: `“${t}” is in the calendar`, href: `/app/calendar?date=${date}`, undo: () => actions.deleteEvent(id), celebrate: true });
+        onDone({ message: tr("“{title}” is in the calendar", { title: t }), href: `/app/calendar?date=${date}`, undo: () => actions.deleteEvent(id), celebrate: true });
       }}
     >
       <VStack gap={2}>
         <TextInput
-          label="What"
+          label={tr("What")}
           value={line}
           onChange={type}
-          placeholder="Dinner Fri 7pm"
-          description={editing || q.spans.length || q.timeGuessed ? undefined : "Add a day or time to the name and it fills in below."}
+          placeholder={tr("Dinner Fri 7pm")}
+          description={editing || q.spans.length || q.timeGuessed ? undefined : tr("Add a day or time to the name and it fills in below.")}
           hasAutoFocus={!editing}
           enterKeyHint="done"
           autoComplete="off"
@@ -207,20 +215,20 @@ function EventForm({ s, opts, onDone }: FormProps) {
           <HStack gap={2} wrap="wrap" vAlign="center" aria-live="polite">
             {q.spans.map((sp) => (
               <Fragment key={`${sp.kind}-${line.slice(sp.start, sp.end)}`}>
-                <ReadChip icon={<Icon icon={glyph(sp.kind === "day" ? "calendar" : "clock")} />} label={sp.kind === "day" ? fmtDateShort(q.date!) : sp.kind === "allDay" ? "All day" : `${q.from}–${q.to}`} from={line.slice(sp.start, sp.end)} onRemove={() => unread(sp)} />
+                <ReadChip icon={<Icon icon={glyph(sp.kind === "day" ? "calendar" : "clock")} />} label={sp.kind === "day" ? fmtDateShort(q.date!) : sp.kind === "allDay" ? tr("All day") : `${q.from}–${q.to}`} from={line.slice(sp.start, sp.end)} onRemove={() => unread(sp)} />
               </Fragment>
             ))}
             {q.timeGuessed && pick.from === undefined && (
-              <span className="quick-chip"><Text type="supporting" color="secondary" hasTabularNumbers>Usually {q.from}–{q.to}</Text></span>
+              <span className="quick-chip"><Text type="supporting" color="secondary" hasTabularNumbers>{tr("Usually {from}–{to}", { from: q.from!, to: q.to! })}</Text></span>
             )}
           </HStack>
         )}
       </VStack>
       {!editing && !opts.inSpace && <SpaceChoice s={s} value={spaceId} onChange={setSpaceId} />}
       <VStack gap={2}>
-        <DateInput label="Day" value={asDate(date)} onChange={(v) => v && setPick((p) => ({ ...p, date: v }))} format="date_weekday" weekStartsOn={weekStartDay()} />
+        <DateInput label={tr("Day")} value={asDate(date)} onChange={(v) => v && setPick((p) => ({ ...p, date: v }))} format="date_weekday" weekStartsOn={weekStartDay()} />
         <ChipStrip>
-          <HStack gap={2} role="group" aria-label="Quick days">
+          <HStack gap={2} role="group" aria-label={tr("Quick days")}>
           {dayChips.map((d) => (
             <ToggleButton key={d} label={dayChipLabel(d)} isPressed={date === d} onPressedChange={() => { haptic("tap"); setPick((p) => ({ ...p, date: d })); }} />
           ))}
@@ -229,17 +237,17 @@ function EventForm({ s, opts, onDone }: FormProps) {
       </VStack>
       <VStack gap={2}>
         <ChipStrip>
-          <HStack gap={2} role="group" aria-label="Quick times">
+          <HStack gap={2} role="group" aria-label={tr("Quick times")}>
           {slotChips.map((c) => (
-            <ToggleButton key={c.label} label={c.label} isPressed={!allDay && from === c.from && to === c.to} onPressedChange={() => { haptic("tap"); setPick((p) => ({ ...p, from: c.from, to: c.to, allDay: false })); }} />
+            <ToggleButton key={c.label} label={tr(c.label)} isPressed={!allDay && from === c.from && to === c.to} onPressedChange={() => { haptic("tap"); setPick((p) => ({ ...p, from: c.from, to: c.to, allDay: false })); }} />
           ))}
-          <ToggleButton label="All day" isPressed={allDay} onPressedChange={(on) => { haptic("tap"); setPick((p) => ({ ...p, allDay: on })); }} />
+          <ToggleButton label={tr("All day")} isPressed={allDay} onPressedChange={(on) => { haptic("tap"); setPick((p) => ({ ...p, allDay: on })); }} />
           </HStack>
         </ChipStrip>
         {!allDay && (
           <HStack gap={3}>
-            <TimeInput label="From" value={asTime(from)} onChange={(v) => v && setPick((p) => ({ ...p, from: v, to: p.to ?? to, allDay: false }))} width="100%" hourFormat="24h" />
-            <TimeInput label="To" value={asTime(to)} onChange={(v) => v && setPick((p) => ({ ...p, to: v, from: p.from ?? from, allDay: false }))} width="100%" hourFormat="24h" />
+            <TimeInput label={tr("From")} value={asTime(from)} onChange={(v) => v && setPick((p) => ({ ...p, from: v, to: p.to ?? to, allDay: false }))} width="100%" hourFormat="24h" />
+            <TimeInput label={tr("To")} value={asTime(to)} onChange={(v) => v && setPick((p) => ({ ...p, to: v, from: p.from ?? from, allDay: false }))} width="100%" hourFormat="24h" />
           </HStack>
         )}
       </VStack>
@@ -299,23 +307,23 @@ function TaskForm({ s, opts, onDone }: FormProps) {
   };
   const name = (q?.title || title).trim();
   const spanLabel = (k: QuickTaskSpan["kind"]) =>
-    k === "day" ? (due ? fmtDateShort(due) : "") : k === "time" ? time : k === "repeat" ? (repeat === "week" && due ? `Every ${fmtWeekdayShort(due)}` : REPEATS.find((r) => r.value === repeat)?.label ?? "") : k === "who" ? (who ? nameOf(s, who) : "") : "";
+    k === "day" ? (due ? fmtDateShort(due) : "") : k === "time" ? time : k === "repeat" ? (repeat === "week" && due ? tr("Every {day}", { day: fmtWeekdayShort(due) }) : tr(REPEATS.find((r) => r.value === repeat)?.label ?? "")) : k === "who" ? (who ? nameOf(s, who) : "") : "";
   // Two days and "Pick day" fit one row on a phone; any other day is one tap away.
-  const dueChips: [string, string][] = [[today, "Today"], [addDays(today, 1), "Tomorrow"]];
+  const dueChips: [string, string][] = [[today, tr("Today")], [addDays(today, 1), tr("Tomorrow")]];
   // A day none of the chips name (typed "every Thu", picked, or an edit) shows in the last chip.
   const offChip = !!due && !dueChips.some(([x]) => x === due);
-  const moreSummary = [kind && KIND_LABEL[kind], due && timed && time, place.trim(), note.trim() && "Note", canHide && onlyMe && "Only me"].filter(Boolean).join(" · ");
+  const moreSummary = [kind && tr(KIND_LABEL[kind]), due && timed && time, place.trim(), note.trim() && tr("Note"), canHide && onlyMe && tr("Only me")].filter(Boolean).join(" · ");
   const details = pro
     ? { kind, ...(due && timed ? { time, mins } : {}), place, note, private: canHide && onlyMe }
     : editing ? { kind: d.kind, time: d.time, mins: d.mins, place: d.place, note: d.note, private: d.private } : {};
   return (
     <Form
-      submit={editing ? "Save" : "Add task"}
+      submit={editing ? tr("Save") : tr("Add task")}
       onSubmit={() => {
-        if (!name) return setErr(title.trim() ? "Add what needs doing, like “Bins”." : "What needs doing?");
+        if (!name) return setErr(title.trim() ? tr("Add what needs doing, like “Bins”.") : tr("What needs doing?"));
         if (editing) {
           const undo = actions.editTask(editing.id, { title, due: due || undefined, assignee: who || undefined, ...details });
-          return onDone({ message: `Saved “${title.trim()}”`, href: `/app/space?id=${spaceId}&tab=tasks`, undo });
+          return onDone({ message: tr("Saved “{title}”", { title: title.trim() }), href: `/app/space?id=${spaceId}&tab=tasks`, undo });
         }
         const rule = REPEATS.find((r) => r.value === repeat)?.rule;
         // taking turns: everyone in the space, in order, starting with Who (or the first person)
@@ -323,16 +331,16 @@ function TaskForm({ s, opts, onDone }: FormProps) {
         const owner = who || (rotate ? rotate[0] : undefined);
         const t = name.charAt(0).toUpperCase() + name.slice(1);
         const id = actions.addTask(spaceId, t, due || undefined, owner, rule ? { ...rule, ...(rotate ? { rotate } : {}) } : undefined, details);
-        onDone({ message: `Added “${t}”${rule ? `, ${repeatLabel(rule).toLowerCase()}` : ""}`, href: `/app/space?id=${spaceId}&tab=tasks`, undo: () => actions.unadd("tasks", [id]) });
+        onDone({ message: rule ? tr("Added “{title}”, {when}", { title: t, when: repeatText(rule).toLocaleLowerCase() }) : tr("Added “{title}”", { title: t }), href: `/app/space?id=${spaceId}&tab=tasks`, undo: () => actions.unadd("tasks", [id]) });
       }}
     >
       <VStack gap={2}>
         <TextInput
-          label="Task"
+          label={tr("Task")}
           value={title}
           onChange={typeTitle}
-          placeholder={editing ? undefined : "Recycling every Tue"}
-          description={!editing && !q?.spans.length ? "Add a day, “every week” or a name and it fills in below." : undefined}
+          placeholder={editing ? undefined : tr("Recycling every Tue")}
+          description={!editing && !q?.spans.length ? tr("Add a day, “every week” or a name and it fills in below.") : undefined}
           hasAutoFocus={!editing}
           autoComplete="off"
           status={err ? { type: "error", message: err } : undefined}
@@ -349,55 +357,55 @@ function TaskForm({ s, opts, onDone }: FormProps) {
       </VStack>
       {!editing && !opts.inSpace && <SpaceChoice s={s} value={spaceId} onChange={(id) => { setSpaceId(id); setWho(""); setOnlyMe(false); }} />}
       <VStack gap={2}>
-        <Text type="label">{pro ? "Day" : "Due"}</Text>
+        <Text type="label">{pro ? tr("Day") : tr("Due")}</Text>
         <ChipStrip>
-          <HStack gap={2} role="group" aria-label="Quick days">
+          <HStack gap={2} role="group" aria-label={tr("Quick days")}>
           {dueChips.filter(([d], i, a) => a.findIndex(([x]) => x === d) === i).map(([d, label]) => (
             <ToggleButton key={label} label={label} isPressed={due === d && !picking} onPressedChange={(on) => { haptic("tap"); setPicking(false); setDue(on ? d : undefined); }} />
           ))}
-          <ToggleButton label={(picking || offChip) && due && !dueChips.some(([x]) => x === due) ? `${fmtWeekdayShort(due)} ${Number(due.slice(8))}` : "Pick day"} icon={<Icon icon={glyph("calendar")} />} isPressed={picking || offChip} onPressedChange={(on) => { haptic("tap"); if (offChip && !picking) return setPicking(true); setPicking(on); if (!on && offChip) setDue(undefined); }} />
+          <ToggleButton label={(picking || offChip) && due && !dueChips.some(([x]) => x === due) ? `${fmtWeekdayShort(due)} ${Number(due.slice(8))}` : tr("Pick day")} icon={<Icon icon={glyph("calendar")} />} isPressed={picking || offChip} onPressedChange={(on) => { haptic("tap"); if (offChip && !picking) return setPicking(true); setPicking(on); if (!on && offChip) setDue(undefined); }} />
           </HStack>
         </ChipStrip>
-        {(picking || (offChip && !q?.spans.some((x) => x.kind === "day"))) && <DateInput label={pro ? "Day" : "Due"} isLabelHidden value={due ? asDate(due) : undefined} onChange={(v) => setDue(v)} hasClear format="date_weekday" weekStartsOn={weekStartDay()} />}
+        {(picking || (offChip && !q?.spans.some((x) => x.kind === "day"))) && <DateInput label={pro ? tr("Day") : tr("Due")} isLabelHidden value={due ? asDate(due) : undefined} onChange={(v) => setDue(v)} hasClear format="date_weekday" weekStartsOn={weekStartDay()} />}
       </VStack>
       {!editing && (
         <VStack gap={2}>
-          <Text type="label" id="task-repeat">Repeats</Text>
+          <Text type="label" id="task-repeat">{tr("Repeats")}</Text>
           <HStack gap={2} wrap="wrap" role="group" aria-labelledby="task-repeat">
             {REPEATS.filter((r) => r.chip).map((r) => (
-              <ToggleButton key={r.value} label={r.chip!} isPressed={repeat === r.value || (r.value === "week" && repeat === "2week")} onPressedChange={(on) => { haptic("tap"); setRepeat(on ? r.value : "never"); }} />
+              <ToggleButton key={r.value} label={tr(r.chip!)} isPressed={repeat === r.value || (r.value === "week" && repeat === "2week")} onPressedChange={(on) => { haptic("tap"); setRepeat(on ? r.value : "never"); }} />
             ))}
           </HStack>
           {(repeat === "week" || repeat === "2week") && (
-            <Switch label="Every other week" value={repeat === "2week"} onChange={(on) => setRepeat(on ? "2week" : "week")} labelSpacing="spread" labelPosition="start" />
+            <Switch label={tr("Every other week")} value={repeat === "2week"} onChange={(on) => setRepeat(on ? "2week" : "week")} labelSpacing="spread" labelPosition="start" />
           )}
-          {repeat !== "never" && <Text type="supporting" color="secondary">{due ? `Starts ${fmtDateShort(due)}${repeat === "week" ? `, then every ${fmtWeekdayShort(due)}` : repeat === "2week" ? `, then every other ${fmtWeekdayShort(due)}` : ""}.` : "Starts today. Pick a day to start on another day."}</Text>}
+          {repeat !== "never" && <Text type="supporting" color="secondary">{due ? (repeat === "week" ? tr("Starts {date}, then every {day}.", { date: fmtDateShort(due), day: fmtWeekdayShort(due) }) : repeat === "2week" ? tr("Starts {date}, then every other {day}.", { date: fmtDateShort(due), day: fmtWeekdayShort(due) }) : tr("Starts {date}.", { date: fmtDateShort(due) })) : tr("Starts today. Pick a day to start on another day.")}</Text>}
         </VStack>
       )}
       {!(pro && onlyMe) && members.length > 1 && (members.length <= 6 ? (
         <VStack gap={2}>
-          <Text type="label" id="task-who">Who</Text>
+          <Text type="label" id="task-who">{tr("Who")}</Text>
           <ChipStrip>
             <HStack gap={2} role="group" aria-labelledby="task-who">
-            {[{ id: "", label: "Anyone" }, ...members.map((m) => ({ id: m.id, label: nameOf(s, m.id) }))].map((o) => (
+            {[{ id: "", label: tr("Anyone") }, ...members.map((m) => ({ id: m.id, label: nameOf(s, m.id) }))].map((o) => (
               <ToggleButton key={o.id || "anyone"} label={o.label} isPressed={who === o.id} onPressedChange={() => { haptic("tap"); setWho(o.id); }} />
             ))}
             </HStack>
           </ChipStrip>
-          {shared && who && who !== ME && <Text type="supporting" color="secondary">No alerts go out. It shows as new on their list until they look.</Text>}
+          {shared && who && who !== ME && <Text type="supporting" color="secondary">{tr("No alerts go out. It shows as new on their list until they look.")}</Text>}
         </VStack>
       ) : (
         <Selector
-          label="Who"
+          label={tr("Who")}
           presentation="adaptive"
           value={who || "anyone"}
           onChange={(v) => setWho(!v || v === "anyone" ? "" : v)}
-          description={shared && who && who !== ME ? "No alerts go out. It shows as new on their list until they look." : undefined}
-          options={[{ value: "anyone", label: "Anyone" }, ...members.map((m) => ({ value: m.id, label: nameOf(s, m.id) }))]}
+          description={shared && who && who !== ME ? tr("No alerts go out. It shows as new on their list until they look.") : undefined}
+          options={[{ value: "anyone", label: tr("Anyone") }, ...members.map((m) => ({ value: m.id, label: nameOf(s, m.id) }))]}
         />
       ))}
       {canTakeTurns && (
-        <Switch label="Take turns" description={`Passes to the next person each time it’s done: ${members.map((m) => nameOf(s, m.id)).join(", ")}`} value={turns} onChange={setTurns} labelSpacing="spread" labelPosition="start" />
+        <Switch label={tr("Take turns")} description={tr("Passes to the next person each time it’s done: {people}", { people: members.map((m) => nameOf(s, m.id)).join(", ") })} value={turns} onChange={setTurns} labelSpacing="spread" labelPosition="start" />
       )}
       {pro && (
         <Collapsible
@@ -405,47 +413,47 @@ function TaskForm({ s, opts, onDone }: FormProps) {
           onOpenChange={setMore}
           trigger={
             <VStack gap={0.5}>
-              <Text weight="semibold">More details</Text>
-              <Text type="supporting" color="secondary">{moreSummary || (canHide ? "Type, time, place, notes, only me" : "Type, time, place, notes")}</Text>
+              <Text weight="semibold">{tr("More details")}</Text>
+              <Text type="supporting" color="secondary">{moreSummary || (canHide ? tr("Type, time, place, notes, only me") : tr("Type, time, place, notes"))}</Text>
             </VStack>
           }
         >
           <VStack gap={4} paddingBlockStart={3}>
             <VStack gap={2}>
-              <Text type="label" id="task-kind">Type</Text>
+              <Text type="label" id="task-kind">{tr("Type")}</Text>
               <ChipStrip>
                 <HStack gap={2} role="group" aria-labelledby="task-kind">
                 {TASK_KINDS.map((k) => (
-                  <ToggleButton key={k} label={KIND_LABEL[k]} icon={<Icon icon={glyph(KIND_ICON[k])} />} pressedIcon={<Icon icon={glyph("check")} />} isPressed={kind === k} onPressedChange={(on) => { haptic("tap"); setKind(on ? k : undefined); }} />
+                  <ToggleButton key={k} label={tr(KIND_LABEL[k])} icon={<Icon icon={glyph(KIND_ICON[k])} />} pressedIcon={<Icon icon={glyph("check")} />} isPressed={kind === k} onPressedChange={(on) => { haptic("tap"); setKind(on ? k : undefined); }} />
                 ))}
                 </HStack>
               </ChipStrip>
             </VStack>
             {due ? (
               <>
-                <Switch label="At a set time" value={timed} onChange={setTimed} labelSpacing="spread" labelPosition="start" />
+                <Switch label={tr("At a set time")} value={timed} onChange={setTimed} labelSpacing="spread" labelPosition="start" />
                 {timed && (
                   <HStack gap={3}>
-                    <TimeInput label="Starts" value={asTime(time)} onChange={(v) => v && setTime(v)} width="100%" hourFormat="24h" />
-                    <Selector label="Takes" presentation="adaptive" width="100%" value={String(mins)} onChange={(v) => v && setMins(Number(v))} options={LENGTHS.map((m) => ({ value: String(m), label: lengthLabel(m) }))} />
+                    <TimeInput label={tr("Starts")} value={asTime(time)} onChange={(v) => v && setTime(v)} width="100%" hourFormat="24h" />
+                    <Selector label={tr("Takes")} presentation="adaptive" width="100%" value={String(mins)} onChange={(v) => v && setMins(Number(v))} options={LENGTHS.map((m) => ({ value: String(m), label: lengthText(m) }))} />
                   </HStack>
                 )}
               </>
             ) : (
-              <Text type="supporting" color="secondary">Pick a day above to give it a time.</Text>
+              <Text type="supporting" color="secondary">{tr("Pick a day above to give it a time.")}</Text>
             )}
-            <TextInput label="Where" isOptional value={place} onChange={(v) => setPlace(v.slice(0, LIMITS.place))} placeholder="Clinic, school, garage…" />
-            <TextArea label="Notes" isOptional rows={2} value={note} onChange={setNote} maxLength={LIMITS.note} placeholder="Bring the vaccine card" />
+            <TextInput label={tr("Where")} isOptional value={place} onChange={(v) => setPlace(v.slice(0, LIMITS.place))} placeholder={tr("Clinic, school, garage…")} />
+            <TextArea label={tr("Notes")} isOptional rows={2} value={note} onChange={setNote} maxLength={LIMITS.note} placeholder={tr("Bring the vaccine card")} />
             {canHide && (
-              <Switch label="Only me" description={onlyMe ? `Nobody else in ${sp?.name} can see it.` : "Everyone in the space can see it."} value={onlyMe} onChange={setOnlyMe} labelSpacing="spread" labelPosition="start" />
+              <Switch label={tr("Only me")} description={onlyMe ? tr("Nobody else in {space} can see it.", { space: sp?.name ?? "" }) : tr("Everyone in the space can see it.")} value={onlyMe} onChange={setOnlyMe} labelSpacing="spread" labelPosition="start" />
             )}
           </VStack>
         </Collapsible>
       )}
       {!pro && editing && (d.kind || d.time || d.place || d.note) && (
-        <Card variant="muted" padding={3}><VStack gap={1} aria-label="Details">
-          {d.kind && <HStack gap={2} vAlign="center"><Icon icon={glyph(KIND_ICON[d.kind])} color="secondary" /><Text>{KIND_LABEL[d.kind]}</Text></HStack>}
-          {d.time && <HStack gap={2} vAlign="center"><Icon icon={glyph("clock")} color="secondary" /><Text>{editing.due ? fmtTime(atLocal(editing.due, d.time)) : d.time}{d.mins ? ` · ${lengthLabel(d.mins)}` : ""}</Text></HStack>}
+        <Card variant="muted" padding={3}><VStack gap={1} aria-label={tr("Details")}>
+          {d.kind && <HStack gap={2} vAlign="center"><Icon icon={glyph(KIND_ICON[d.kind])} color="secondary" /><Text>{tr(KIND_LABEL[d.kind])}</Text></HStack>}
+          {d.time && <HStack gap={2} vAlign="center"><Icon icon={glyph("clock")} color="secondary" /><Text>{editing.due ? fmtTime(atLocal(editing.due, d.time)) : d.time}{d.mins ? ` · ${lengthText(d.mins)}` : ""}</Text></HStack>}
           {d.place && <HStack gap={2} vAlign="center"><Icon icon={glyph("pin")} color="secondary" /><Text>{d.place}</Text></HStack>}
           {d.note && <HStack gap={2} vAlign="start"><Icon icon={glyph("note")} color="secondary" /><Text>{d.note}</Text></HStack>}
         </VStack></Card>
@@ -455,8 +463,8 @@ function TaskForm({ s, opts, onDone }: FormProps) {
           <HStack gap={2} vAlign="start">
             <Icon icon={glyph("lock")} color="secondary" />
             <VStack gap={0.5}>
-              <HStack gap={2} vAlign="center"><Text type="supporting" weight="medium">Vet, doctor and school visits</Text><Badge label="Pro" variant="purple" /></HStack>
-              <Text type="supporting" color="secondary">Add a time, place, notes and to-dos only you can see. Pro opens soon. Tasks and chores stay free.</Text>
+              <HStack gap={2} vAlign="center"><Text type="supporting" weight="medium">{tr("Vet, doctor and school visits")}</Text><Badge label="Pro" variant="purple" /></HStack>
+              <Text type="supporting" color="secondary">{tr("Add a time, place, notes and to-dos only you can see. Pro opens soon. Tasks and chores stay free.")}</Text>
             </VStack>
           </HStack>
         </Card>
@@ -464,7 +472,7 @@ function TaskForm({ s, opts, onDone }: FormProps) {
       {editing && pro && due && timed && (
         <Button
           variant="secondary"
-          label="Save to your calendar app"
+          label={tr("Save to your calendar app")}
           icon={<Icon icon={glyph("download")} />}
           onClick={() => {
             const start = atLocal(due, time);
@@ -477,11 +485,11 @@ function TaskForm({ s, opts, onDone }: FormProps) {
 }
 
 const REPEATS: { value: string; label: string; chip?: string; rule?: { every: RepeatUnit; interval: number } }[] = [
-  { value: "never", label: "Doesn’t repeat" },
-  { value: "day", label: "Every day", chip: "Daily", rule: { every: "day", interval: 1 } },
-  { value: "week", label: "Every week", chip: "Weekly", rule: { every: "week", interval: 1 } },
-  { value: "2week", label: "Every 2 weeks", rule: { every: "week", interval: 2 } },
-  { value: "month", label: "Every month", chip: "Monthly", rule: { every: "month", interval: 1 } },
+  { value: "never", label: msg("Doesn’t repeat") },
+  { value: "day", label: msg("Every day"), chip: msg("Daily"), rule: { every: "day", interval: 1 } },
+  { value: "week", label: msg("Every week"), chip: msg("Weekly"), rule: { every: "week", interval: 1 } },
+  { value: "2week", label: msg("Every 2 weeks"), rule: { every: "week", interval: 2 } },
+  { value: "month", label: msg("Every month"), chip: msg("Monthly"), rule: { every: "month", interval: 1 } },
 ];
 
 /** One item on the list, changed (WCW-069): name and amount in one line, as it was typed. */
@@ -489,23 +497,23 @@ function ShopItemForm({ s, opts, onDone }: FormProps) {
   const item = s.shopping.find((x) => x.id === opts.shopId);
   const [text, setText] = useState(item ? (item.qty ? `${item.qty} ${item.title}` : item.title) : "");
   const [err, setErr] = useState("");
-  if (!item) return <Text color="secondary">This item is no longer on the list.</Text>;
+  if (!item) return <Text color="secondary">{tr("This item is no longer on the list.")}</Text>;
   const { title, qty } = parseQty(text);
   const count = countOf(text);
   return (
     <Form
-      submit="Save"
+      submit={tr("Save")}
       onSubmit={() => {
-        if (!title) return setErr("What should it say?");
+        if (!title) return setErr(tr("What should it say?"));
         const next = { ...item, title, qty };
         if (!qty) delete next.qty;
         const undo = actions.editShopping(next);
-        onDone({ message: `Saved ${qty ? `${qty} ${title}` : title}`, href: `/app/space?id=${item.spaceId}&tab=shopping`, undo });
+        onDone({ message: tr("Saved {title}", { title: qty ? `${qty} ${title}` : title }), href: `/app/space?id=${item.spaceId}&tab=shopping`, undo });
       }}
     >
       <TextInput
-        label="Item"
-        description="Put the amount first: “2 oat milk”, “500 g flour”."
+        label={tr("Item")}
+        description={tr("Put the amount first: “2 oat milk”, “500 g flour”.")}
         value={text}
         onChange={(v) => { setText(v); setErr(""); }}
         autoComplete="off"
@@ -530,24 +538,24 @@ function ShoppingForm({ s, opts, onDone }: FormProps) {
   const count = single ? countOf(text) : null;
   return (
     <Form
-      submit={typed.length > 1 ? `Add ${typed.length} items` : "Add to list"}
+      submit={typed.length > 1 ? trn(typed.length, "Add {n} item", "Add {n} items") : tr("Add to list")}
       onSubmit={() => {
         const ids = actions.addShopping(spaceId, text.split(/\n|,/));
-        if (!ids.length) return setErr("Type at least one item.");
+        if (!ids.length) return setErr(tr("Type at least one item."));
         onDone({
-          message: ids.length === 1 ? "1 item added" : `${ids.length} items added`,
+          message: trn(ids.length, "{n} item added", "{n} items added"),
           href: `/app/space?id=${spaceId}&tab=shopping`,
           undo: () => actions.unaddShopping(ids),
         });
       }}
     >
       <TextArea
-        label="Items"
-        description="One per line or separated by commas. “2 oat milk” keeps the quantity."
+        label={tr("Items")}
+        description={tr("One per line or separated by commas. “2 oat milk” keeps the quantity.")}
         rows={4}
         value={text}
         onChange={(v) => { setText(v); setErr(""); }}
-        placeholder={"2 oat milk\nbread, eggs"}
+        placeholder={tr("2 oat milk\nbread, eggs")}
         status={err ? { type: "error", message: err } : undefined}
       />
       {/* One item typed: how many, by tap (WCW-069). A list of several keeps its typed counts. */}
@@ -564,14 +572,14 @@ function NoteForm({ s, opts, onDone }: FormProps) {
   const [err, setErr] = useState("");
   return (
     <Form
-      submit="Add note"
+      submit={tr("Add note")}
       onSubmit={() => {
-        if (!text.trim()) return setErr("The note is empty.");
+        if (!text.trim()) return setErr(tr("The note is empty."));
         const id = actions.addNote(spaceId, text);
-        onDone({ message: "Note added", href: `/app/space?id=${spaceId}&tab=notes`, undo: () => actions.deleteNote(id) });
+        onDone({ message: tr("Note added"), href: `/app/space?id=${spaceId}&tab=notes`, undo: () => actions.deleteNote(id) });
       }}
     >
-      <TextArea label="Note" rows={5} value={text} onChange={(v) => { setText(v); setErr(""); }} maxLength={2000} placeholder="Wi-Fi password, door code, gift ideas…" status={err ? { type: "error", message: err } : undefined} />
+      <TextArea label={tr("Note")} rows={5} value={text} onChange={(v) => { setText(v); setErr(""); }} maxLength={2000} placeholder={tr("Wi-Fi password, door code, gift ideas…")} status={err ? { type: "error", message: err } : undefined} />
       {!opts.inSpace && <SpaceChoice s={s} value={spaceId} onChange={setSpaceId} />}
     </Form>
   );
@@ -612,85 +620,85 @@ function PollForm({ s, opts, onDone }: FormProps) {
   const ideas = editing?.options.some((o) => o.start) ? [] : optionIdeas(q, past, labels).slice(0, options.length >= 8 ? 0 : 5);
   // Two closing days and "Pick day" fit one row on a phone.
   const fri = nextWeekday(addDays(today, 1), 5);
-  const closeChips: [string, string][] = [[fri, fri === addDays(today, 1) ? "Tomorrow" : fmtWeekdayShort(fri)], [addDays(today, 7), "In a week"]];
+  const closeChips: [string, string][] = [[fri, fri === addDays(today, 1) ? tr("Tomorrow") : fmtWeekdayShort(fri)], [addDays(today, 7), tr("In a week")]];
   const offChip = !!deadline && !closeChips.some(([d]) => d === deadline);
   const filled = labels.filter((o) => o.trim()).length;
   // Said before saving, not after: how many votes this change takes away.
   const clearing = editing ? votesClearedBy(editing, options) : 0;
-  if (!shared.length) return <Text color="secondary">Polls are for shared spaces. Create one in Spaces first.</Text>;
+  if (!shared.length) return <Text color="secondary">{tr("Polls are for shared spaces. Create one in Spaces first.")}</Text>;
   return (
     <Form
-      submit={editing ? "Save poll" : filled >= 2 ? `Add poll with ${filled} options` : "Add poll"}
+      submit={editing ? tr("Save poll") : filled >= 2 ? trn(filled, "Add poll with {n} option", "Add poll with {n} options") : tr("Add poll")}
       onSubmit={() => {
-        if (!q.trim()) return setErr("Ask a question.");
+        if (!q.trim()) return setErr(tr("Ask a question."));
         try {
           if (editing) {
             const cleared = actions.editPoll(editing.id, q, options, deadline);
-            onDone({ message: cleared ? `Poll saved. ${cleared} vote${cleared === 1 ? "" : "s"} cleared.` : "Poll saved", href: `/app/space?id=${editing.spaceId}&tab=polls`, undo: () => actions.put("polls", editing) });
+            onDone({ message: cleared ? trn(cleared, "Poll saved. {n} vote cleared.", "Poll saved. {n} votes cleared.") : tr("Poll saved"), href: `/app/space?id=${editing.spaceId}&tab=polls`, undo: () => actions.put("polls", editing) });
             return;
           }
           const id = actions.addPoll(spaceId, q, options.map((o) => ({ label: o.label })), deadline, hidden);
           notifyMoment("poll");
-          onDone({ message: hidden ? "Hidden poll added" : "Poll added. Everyone can vote now.", href: `/app/space?id=${spaceId}&tab=polls`, undo: () => actions.deletePoll(id) });
+          onDone({ message: hidden ? tr("Hidden poll added") : tr("Poll added. Everyone can vote now."), href: `/app/space?id=${spaceId}&tab=polls`, undo: () => actions.deletePoll(id) });
         } catch (x) {
-          setErr(x instanceof ActionError ? x.message : "Couldn’t save the poll.");
+          setErr(x instanceof ActionError ? x.message : tr("Couldn’t save the poll."));
         }
       }}
     >
       <VStack gap={2}>
-        <TextInput label="Question" value={q} onChange={(v) => { setQ(v); setErr(""); }} placeholder="Where should we eat?" hasAutoFocus={!opts.title && !editing} autoComplete="off" status={err ? { type: "error", message: err } : undefined} />
+        <TextInput label={tr("Question")} value={q} onChange={(v) => { setQ(v); setErr(""); }} placeholder={tr("Where should we eat?")} hasAutoFocus={!opts.title && !editing} autoComplete="off" status={err ? { type: "error", message: err } : undefined} />
         {asks.length > 0 && (
           <ChipStrip>
-            <HStack gap={2} role="group" aria-label="Things people often ask">
+            <HStack gap={2} role="group" aria-label={tr("Things people often ask")}>
               {asks.map((a) => <span key={a} className="quick-chip"><Button variant="secondary" label={a} onClick={() => { haptic("tap"); setQ(a); setErr(""); }} /></span>)}
             </HStack>
           </ChipStrip>
         )}
-        {!editing && asksForDate(q) && <Text type="supporting" color="secondary">Picking a date? Find time compares everyone’s free days and turns the winner into a plan.</Text>}
+        {!editing && asksForDate(q) && <Text type="supporting" color="secondary">{tr("Picking a date? Find time compares everyone’s free days and turns the winner into a plan.")}</Text>}
       </VStack>
       {!opts.inSpace && !editing && <SpaceChoice s={s} value={spaceId} onChange={setSpaceId} sharedOnly />}
       <VStack gap={2}>
-        <Text type="label">Options</Text>
+        <Text type="label">{tr("Options")}</Text>
         {options.map((o, i) => (
           <span key={i} className={i > 1 ? "quick-chip opt-row" : undefined}>
-            <TextInput label={`Option ${i + 1}`} isLabelHidden value={o.label} onChange={(v) => { setOption(i, v); setErr(""); }} placeholder={i < 2 ? `Option ${i + 1}` : "Add an option"} autoComplete="off" />
+            <TextInput label={tr("Option {n}", { n: i + 1 })} isLabelHidden value={o.label} onChange={(v) => { setOption(i, v); setErr(""); }} placeholder={i < 2 ? tr("Option {n}", { n: i + 1 }) : tr("Add an option")} autoComplete="off" />
           </span>
         ))}
-        {clearing > 0 && <Text type="supporting" color="secondary">Saving clears {clearing} vote{clearing === 1 ? "" : "s"} on the options you changed or removed.</Text>}
+        {clearing > 0 && <Text type="supporting" color="secondary">{trn(clearing, "Saving clears {n} vote on the options you changed or removed.", "Saving clears {n} votes on the options you changed or removed.")}</Text>}
         {ideas.length > 0 && (
           <ChipStrip>
-            <HStack gap={2} role="group" aria-label="Option ideas">
+            <HStack gap={2} role="group" aria-label={tr("Option ideas")}>
               {ideas.map((a) => <span key={a} className="quick-chip"><Button variant="secondary" icon={<Icon icon={glyph("plus")} />} label={a} onClick={() => takeIdea(a)} /></span>)}
             </HStack>
           </ChipStrip>
         )}
       </VStack>
       <VStack gap={2}>
-        <Text type="label">Voting closes <Text as="span" type="supporting" color="secondary">· Optional</Text></Text>
+        <Text type="label">{tr("Voting closes")} <Text as="span" type="supporting" color="secondary">· {tr("Optional")}</Text></Text>
         <ChipStrip>
-          <HStack gap={2} role="group" aria-label="Quick closing days">
+          <HStack gap={2} role="group" aria-label={tr("Quick closing days")}>
           {closeChips.filter(([d], i, a) => a.findIndex(([x]) => x === d) === i).map(([d, label]) => (
             <ToggleButton key={label} label={label} isPressed={deadline === d && !picking} onPressedChange={(on) => { haptic("tap"); setPicking(false); setDeadline(on ? d : undefined); }} />
           ))}
-          <ToggleButton label={offChip && deadline ? `${fmtWeekdayShort(deadline)} ${Number(deadline.slice(8))}` : "Pick day"} icon={<Icon icon={glyph("calendar")} />} isPressed={picking || offChip} onPressedChange={(on) => { haptic("tap"); if (offChip && !picking) return setPicking(true); setPicking(on); if (!on && offChip) setDeadline(undefined); }} />
+          <ToggleButton label={offChip && deadline ? `${fmtWeekdayShort(deadline)} ${Number(deadline.slice(8))}` : tr("Pick day")} icon={<Icon icon={glyph("calendar")} />} isPressed={picking || offChip} onPressedChange={(on) => { haptic("tap"); if (offChip && !picking) return setPicking(true); setPicking(on); if (!on && offChip) setDeadline(undefined); }} />
           </HStack>
         </ChipStrip>
-        {picking && <DateInput label="Voting closes" isLabelHidden value={deadline ? asDate(deadline) : undefined} onChange={setDeadline} hasClear format="date_weekday" weekStartsOn={weekStartDay()} />}
+        {picking && <DateInput label={tr("Voting closes")} isLabelHidden value={deadline ? asDate(deadline) : undefined} onChange={setDeadline} hasClear format="date_weekday" weekStartsOn={weekStartDay()} />}
       </VStack>
       {/* Set once, when asking: turning it on later would hide votes people already saw. */}
       {!editing && (
-        <Switch label="Hide votes until you vote" description="Nobody sees what others picked before choosing." value={hidden} onChange={(on) => { haptic("tap"); setHidden(on); }} labelSpacing="spread" labelPosition="start" />
+        <Switch label={tr("Hide votes until you vote")} description={tr("Nobody sees what others picked before choosing.")} value={hidden} onChange={(on) => { haptic("tap"); setHidden(on); }} labelSpacing="spread" labelPosition="start" />
       )}
-      {editing?.hidden && <Text type="supporting" color="secondary">Votes stay hidden until each person votes.</Text>}
+      {editing?.hidden && <Text type="supporting" color="secondary">{tr("Votes stay hidden until each person votes.")}</Text>}
     </Form>
   );
 }
 
 const CURRENCY_OPTIONS: { value: Currency; label: string; description: string }[] = [
-  { value: "EUR", label: "€ EUR", description: "Euro" },
-  { value: "CZK", label: "Kč CZK", description: "Czech koruna" },
-  { value: "GBP", label: "£ GBP", description: "Pound sterling" },
-  { value: "USD", label: "$ USD", description: "US dollar" },
+  { value: "EUR", label: "€ EUR", description: msg("Euro") },
+  { value: "CZK", label: "Kč CZK", description: msg("Czech koruna") },
+  { value: "GBP", label: "£ GBP", description: msg("Pound sterling") },
+  { value: "USD", label: "$ USD", description: msg("US dollar") },
 ];
 
 /** "36.50" for 3650: how a saved amount goes back into the Amount field. */
@@ -735,7 +743,7 @@ function ExpenseForm({ s, opts, onDone }: FormProps) {
   const minor = byItem && !amount.trim() ? order?.totalMinor ?? null : typedMinor;
   const leftover = byItem && order && typedMinor ? typedMinor - order.totalMinor : 0;
   const alone = (sp?.members.length ?? 0) < 2;
-  const fmt = (n: number) => formatMoney({ amountMinor: n, currency }, typeof navigator !== "undefined" ? navigator.language : "en");
+  const fmt = (n: number) => formatMoney({ amountMinor: n, currency }, formatLocale());
   // "Pizza 24,50" in What for fills Amount (WCW-069); typing in Amount afterwards wins.
   const q = editing ? { title, span: undefined, amount: undefined, currency: undefined } : parseQuickExpense(title, parseAmountMinor);
   const typeTitle = (v: string) => {
@@ -747,39 +755,39 @@ function ExpenseForm({ s, opts, onDone }: FormProps) {
   };
   const name = (q.span ? q.title : title).trim();
   const each = minor && among.length ? splitEqually(minor, among).map((x) => x.amountMinor) : [];
-  const eachText = each.length > 1 ? (Math.min(...each) === Math.max(...each) ? `${fmt(each[0])} each` : `${fmt(Math.min(...each))} or ${fmt(Math.max(...each))} each`) : "";
+  const eachText = each.length > 1 ? (Math.min(...each) === Math.max(...each) ? tr("{amount} each", { amount: fmt(each[0]) }) : tr("{low} or {high} each", { low: fmt(Math.min(...each)), high: fmt(Math.max(...each)) })) : "";
   const saved = (e: Omit<Expense, "id">) => {
     const id = actions.replaceExpense(editing!.id, e);
-    onDone({ message: `Saved “${e.title}”, ${fmt(e.totalMinor)}`, href: `/app/space?id=${spaceId}&tab=money`, undo: () => actions.replaceExpense(id, editing!) });
+    onDone({ message: tr("Saved “{title}”, {amount}", { title: e.title, amount: fmt(e.totalMinor) }), href: `/app/space?id=${spaceId}&tab=money`, undo: () => actions.replaceExpense(id, editing!) });
   };
-  if (!sp) return <Text color="secondary">Costs are split inside a shared space. Create one in Spaces first.</Text>;
+  if (!sp) return <Text color="secondary">{tr("Costs are split inside a shared space. Create one in Spaces first.")}</Text>;
   return (
     <Form
-      submit={editing ? (minor && minor > 0 ? `Save ${fmt(minor)}` : "Save") : minor && minor > 0 ? `Add ${fmt(minor)}` : "Add expense"}
+      submit={editing ? (minor && minor > 0 ? tr("Save {amount}", { amount: fmt(minor) }) : tr("Save")) : minor && minor > 0 ? tr("Add {amount}", { amount: fmt(minor) }) : tr("Add expense")}
       onSubmit={() => {
-        if (!name) return setErr({ field: "title", msg: "What was it for?" });
-        if (minor === null) return setErr({ field: "amount", msg: "Enter an amount like 12,50 or 12.50." });
-        if (minor <= 0) return setErr({ field: "amount", msg: "Enter an amount above zero." });
+        if (!name) return setErr({ field: "title", msg: tr("What was it for?") });
+        if (minor === null) return setErr({ field: "amount", msg: tr("Enter an amount like 12,50 or 12.50.") });
+        if (minor <= 0) return setErr({ field: "amount", msg: tr("Enter an amount above zero.") });
         const t = name.charAt(0).toUpperCase() + name.slice(1);
         if (byItem) {
-          if (badItem) return setErr({ field: "split", msg: "Enter each amount like 12,50 or 12.50." });
-          if (!order) return setErr({ field: "split", msg: "Put in what at least one person had." });
-          if (leftover !== 0) return setErr({ field: "split", msg: leftover > 0 ? `${fmt(leftover)} of the bill isn't anyone's yet.` : `The items come to ${fmt(-leftover)} more than the bill.` });
+          if (badItem) return setErr({ field: "split", msg: tr("Enter each amount like 12,50 or 12.50.") });
+          if (!order) return setErr({ field: "split", msg: tr("Put in what at least one person had.") });
+          if (leftover !== 0) return setErr({ field: "split", msg: leftover > 0 ? tr("{amount} of the bill isn't anyone's yet.", { amount: fmt(leftover) }) : tr("The items come to {amount} more than the bill.", { amount: fmt(-leftover) }) });
           const e = { spaceId, title: t, paidBy, currency, totalMinor: order.totalMinor, shares: order.shares, date: editing?.date ?? todayISO() };
           if (editing) return saved(e);
           const id = actions.addExpense(e);
-          onDone({ message: `“${t}”, ${fmt(order.totalMinor)}, by what each had`, href: `/app/space?id=${spaceId}&tab=money`, undo: () => actions.deleteExpense(id) });
+          onDone({ message: tr("“{title}”, {amount}, by what each had", { title: t, amount: fmt(order.totalMinor) }), href: `/app/space?id=${spaceId}&tab=money`, undo: () => actions.deleteExpense(id) });
           return;
         }
-        if (among.length === 0) return setErr({ field: "split", msg: "Pick at least one person." });
+        if (among.length === 0) return setErr({ field: "split", msg: tr("Pick at least one person.") });
         const e = { spaceId, title: t, paidBy, currency, totalMinor: minor, shares: splitEqually(minor, among), date: editing?.date ?? todayISO() };
         if (editing) return saved(e);
         const id = actions.addExpense(e);
-        onDone({ message: among.length === 1 ? `“${t}”, ${fmt(minor)}, not split` : `“${t}”, ${fmt(minor)}, split between ${among.length}`, href: `/app/space?id=${spaceId}&tab=money`, undo: () => actions.deleteExpense(id) });
+        onDone({ message: among.length === 1 ? tr("“{title}”, {amount}, not split", { title: t, amount: fmt(minor) }) : tr("“{title}”, {amount}, split between {n}", { title: t, amount: fmt(minor), n: among.length }), href: `/app/space?id=${spaceId}&tab=money`, undo: () => actions.deleteExpense(id) });
       }}
     >
       <VStack gap={2}>
-        <TextInput label="What for" value={title} onChange={typeTitle} placeholder="Pizza night 36,50" autoComplete="off" hasAutoFocus={!opts.title && !editing} status={err?.field === "title" ? { type: "error", message: err.msg } : undefined} />
+        <TextInput label={tr("What for")} value={title} onChange={typeTitle} placeholder={tr("Pizza night 36,50")} autoComplete="off" hasAutoFocus={!opts.title && !editing} status={err?.field === "title" ? { type: "error", message: err.msg } : undefined} />
         {q.span && minor ? (
           <HStack gap={2} aria-live="polite">
             <Fragment key={q.amount}>
@@ -795,21 +803,21 @@ function ExpenseForm({ s, opts, onDone }: FormProps) {
         onChange={(id) => { setSpaceId(id); setAmong(spaceById(s, id)?.members.map((m) => m.id) ?? []); setPaidBy(ME); }}
       />}
       <HStack gap={3}>
-        <TextInput label={byItem ? "Bill total" : "Amount"} isOptional={byItem} value={amount} onChange={(v) => { setAmount(v); setErr(null); }} inputMode="decimal" placeholder={byItem && order ? fmt(order.totalMinor) : "0.00"} width="100%" status={err?.field === "amount" ? { type: "error", message: err.msg } : undefined} />
+        <TextInput label={byItem ? tr("Bill total") : tr("Amount")} isOptional={byItem} value={amount} onChange={(v) => { setAmount(v); setErr(null); }} inputMode="decimal" placeholder={byItem && order ? fmt(order.totalMinor) : "0.00"} width="100%" status={err?.field === "amount" ? { type: "error", message: err.msg } : undefined} />
         <span className="no-shrink">
-          <Selector label="Currency" value={currency} onChange={(v) => v && setCurrency(v as Currency)} options={CURRENCY_OPTIONS} renderValue={(o) => o.label} presentation="adaptive" width={112} />
+          <Selector label={tr("Currency")} value={currency} onChange={(v) => v && setCurrency(v as Currency)} options={CURRENCY_OPTIONS.map((o) => ({ ...o, description: tr(o.description) }))} renderValue={(o) => o.label} presentation="adaptive" width={112} />
         </span>
       </HStack>
       {alone ? (
         <Card variant="muted" padding={3}>
           <HStack gap={2} vAlign="start">
             <Icon icon={glyph("users")} color="secondary" />
-            <Text type="supporting" color="secondary">Only you are in {sp.name} so far, so this is noted as yours. Once others join, you can split it with them.</Text>
+            <Text type="supporting" color="secondary">{tr("Only you are in {space} so far, so this is noted as yours. Once others join, you can split it with them.", { space: sp.name })}</Text>
           </HStack>
         </Card>
       ) : sp.members.length <= 6 ? (
         <VStack gap={2}>
-          <Text type="label" id="paid-by">Paid by</Text>
+          <Text type="label" id="paid-by">{tr("Paid by")}</Text>
           <ChipStrip>
             <HStack gap={2} role="group" aria-labelledby="paid-by">
             {sp.members.map((m) => (
@@ -819,49 +827,49 @@ function ExpenseForm({ s, opts, onDone }: FormProps) {
           </ChipStrip>
         </VStack>
       ) : (
-        <Selector label="Paid by" value={paidBy} onChange={(v) => v && setPaidBy(v)} options={sp.members.map((m) => ({ value: m.id, label: nameOf(s, m.id) }))} presentation="adaptive" />
+        <Selector label={tr("Paid by")} value={paidBy} onChange={(v) => v && setPaidBy(v)} options={sp.members.map((m) => ({ value: m.id, label: nameOf(s, m.id) }))} presentation="adaptive" />
       )}
       {!alone && (
         <ChipRow
-          label="Split"
+          label={tr("Split")}
           isLabelShown
-          chips={[{ value: "equal", label: "Equally" }, { value: "item", label: "By what each had" }]}
+          chips={[{ value: "equal", label: tr("Equally") }, { value: "item", label: tr("By what each had") }]}
           isPressed={(v) => (v === "item") === byItem}
           onPress={(v) => { setByItem(v === "item"); setErr(null); }}
         />
       )}
       {!alone && byItem && (
         <VStack gap={2}>
-          <Text type="supporting" color="secondary">Ordering in? Put in each person’s own part. Delivery or tip is shared by everyone who had something.</Text>
+          <Text type="supporting" color="secondary">{tr("Ordering in? Put in each person’s own part. Delivery or tip is shared by everyone who had something.")}</Text>
           {sp.members.map((m) => (
             <TextInput
               key={m.id}
-              label={m.id === ME ? "You had" : `${nameOf(s, m.id)} had`}
+              label={m.id === ME ? tr("You had") : tr("{name} had", { name: nameOf(s, m.id) })}
               value={items[m.id] ?? ""}
               onChange={(v) => { setItems((x) => ({ ...x, [m.id]: v })); setErr(null); }}
               inputMode="decimal"
               placeholder="0"
               autoComplete="off"
-              status={itemMinor(m.id) === null ? { type: "error", message: "Like 12,50" } : undefined}
+              status={itemMinor(m.id) === null ? { type: "error", message: tr("Like 12,50") } : undefined}
             />
           ))}
-          <TextInput label="Delivery, tip (shared)" isOptional value={extra} onChange={(v) => { setExtra(v); setErr(null); }} inputMode="decimal" placeholder="0" autoComplete="off" />
+          <TextInput label={tr("Delivery, tip (shared)")} isOptional value={extra} onChange={(v) => { setExtra(v); setErr(null); }} inputMode="decimal" placeholder="0" autoComplete="off" />
           {order && (
             <Text type="supporting" color="secondary" hasTabularNumbers aria-live="polite">
               <span key={order.totalMinor} className="quick-chip">
-                {order.shares.map((x) => `${x.memberId === ME ? "You" : nameOf(s, x.memberId)} ${fmt(x.amountMinor)}`).join(" · ")}
+                {order.shares.map((x) => `${x.memberId === ME ? trc("person", "You") : nameOf(s, x.memberId)} ${fmt(x.amountMinor)}`).join(" · ")}
               </span>
             </Text>
           )}
           {leftover > 0 && (
-            <HStack><Button variant="secondary" label={`Share the other ${fmt(leftover)} too`} onClick={() => { setExtra(String(((parseAmountMinor(extra) ?? 0) + leftover) / 100)); setErr(null); }} /></HStack>
+            <HStack><Button variant="secondary" label={tr("Share the other {amount} too", { amount: fmt(leftover) })} onClick={() => { setExtra(String(((parseAmountMinor(extra) ?? 0) + leftover) / 100)); setErr(null); }} /></HStack>
           )}
           {err?.field === "split" && <Text color="inherit" type="supporting" role="alert">{err.msg}</Text>}
         </VStack>
       )}
       {!alone && !byItem && <VStack gap={2}>
-        <Text type="label" id="split-between">Split equally between</Text>
-        {fromPlan?.length ? <Text type="supporting" color="secondary">The people going to “{opts.title}”. Tap to change.</Text> : null}
+        <Text type="label" id="split-between">{tr("Split equally between")}</Text>
+        {fromPlan?.length ? <Text type="supporting" color="secondary">{tr("The people going to “{title}”. Tap to change.", { title: opts.title ?? "" })}</Text> : null}
         <ChipStrip>
           <HStack gap={2} role="group" aria-labelledby="split-between">
           {sp.members.map((m) => (
