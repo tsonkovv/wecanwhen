@@ -7,6 +7,7 @@ import { INSTALL_STEP, RELEASE_NOTES, TOUR } from "@/lib/guideContent";
 import { canPromptInstall, installPlatform, isStandalone } from "@/lib/installPrompt";
 import { APP_VERSION } from "@/lib/diagnostics";
 import { getState, useAppState } from "@/lib/store";
+import { tr, trn } from "@/lib/i18n";
 
 type SpotlightType = typeof import("./Spotlight").Spotlight;
 type Run = { kind: "tour" | "whatsNew"; steps: GuideStep[]; notes: ReleaseNote[]; label: string };
@@ -17,20 +18,20 @@ let sawSetup = false;
 let autoDone = false;
 
 const tourRun = (): Run => {
-  const name = getState().profile.name || "there";
-  const steps = TOUR.map((s) => ({ ...s, title: s.title.replace("{name}", name) }));
+  const name = getState().profile.name;
+  const steps = TOUR.map((s) => ({ ...s, title: s.title.includes("{name}") && !name ? tr("Welcome") : tr(s.title, { name }) }));
   // Last card: put it on the Home Screen (WCW-048), unless it's already there.
   const all = withInstallStep(steps, INSTALL_STEP, { standalone: isStandalone(), platform: installPlatform(), canPrompt: canPromptInstall() });
-  return { kind: "tour", label: "Tour of WeCanWhen", notes: RELEASE_NOTES, steps: all };
+  return { kind: "tour", label: tr("Tour of WeCanWhen"), notes: RELEASE_NOTES, steps: all };
 };
 const newsRun = (notes: ReleaseNote[]): Run => ({
   kind: "whatsNew",
-  label: "What’s new",
+  label: tr("What’s new"),
   notes,
   steps: [
     {
-      title: /^\d/.test(APP_VERSION) ? `What’s new in ${APP_VERSION}` : "What’s new",
-      body: `WeCanWhen just updated. Here ${notes.flatMap((n) => n.highlights).length === 1 ? "is the change" : "are the changes"} worth knowing about.`,
+      title: /^\d/.test(APP_VERSION) ? tr("What’s new in {version}", { version: APP_VERSION }) : tr("What’s new"),
+      body: trn(notes.flatMap((n) => n.highlights).length, "WeCanWhen just updated. Here is the change worth knowing about.", "WeCanWhen just updated. Here are the changes worth knowing about."),
     },
     ...whatsNewSteps(notes),
   ],
