@@ -65,12 +65,12 @@
      with its name and the others make room. Each label sits in a grid track that
      goes 0fr -> 1fr, so the pill grows to the label's real width in any language. */
   .shell .nav ul { position: relative; list-style: none; margin: 0 auto; padding: 0; max-width: 520px; display: flex; align-items: center; gap: 2px; }
-  .shell .nav li { flex: 1 1 auto; min-width: 40px; display: flex; justify-content: center; }
+  .shell .nav li { flex: 1 1 auto; min-width: 44px; display: flex; justify-content: center; }
   .shell .nav li.add-item { flex: none; padding-inline: 4px; }
   .shell .nav .tab {
     position: relative; isolation: isolate;
     display: flex; flex-direction: row; align-items: center; justify-content: center;
-    width: 100%; min-width: 40px; height: 48px; padding-inline: 12px; border-radius: var(--radius-full); text-decoration: none;
+    width: 100%; min-width: 44px; height: 48px; padding-inline: 12px; border-radius: var(--radius-full); text-decoration: none;
     font-size: 13.5px; font-weight: 650; letter-spacing: .005em; white-space: nowrap; color: var(--color-text-secondary);
   }
   .shell .nav .tab svg { flex: none; width: 22px; height: 22px; }
