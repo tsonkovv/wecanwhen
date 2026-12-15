@@ -21,14 +21,17 @@ import { SpaceBadge } from "@/components/app/SpaceBadge";
 import { glyph } from "@/components/ui/glyph";
 import { PageHeader } from "@/components/ui/kit";
 import { canCreateSharedSpace, PLAN_LIMITS, type SpaceKind } from "@/lib/domain/entitlements";
+import { msg, useI18n } from "@/lib/i18n";
 import { ActionError, actions, memberAvatar, ownedSharedCount, spaceMemberCap, useAppState, ME } from "@/lib/store";
 
-const kindLabel: Record<SpaceKind, string> = { personal: "Personal", couple: "Couple", household: "Home", family: "Family", friends: "Friends", travel: "Trip", custom: "Custom" };
-const kindHint: Partial<Record<SpaceKind, string>> = { couple: "You and your partner", household: "Flatmates, family home", family: "Parents, kids, grandparents", friends: "Your crew", travel: "One trip, everyone going", custom: "Anything else" };
+const kindLabel: Record<SpaceKind, string> = { personal: msg("Personal"), couple: msg("Couple"), household: msg("Home"), family: msg("Family"), friends: msg("Friends"), travel: msg("Trip"), custom: msg("Custom") };
+const kindHint: Partial<Record<SpaceKind, string>> = { couple: msg("You and your partner"), household: msg("Flatmates, family home"), family: msg("Parents, kids, grandparents"), friends: msg("Your crew"), travel: msg("One trip, everyone going"), custom: msg("Anything else") };
 
 export default function SpacesPage() {
   const s = useAppState()!;
   const router = useRouter();
+  const { tr, trn } = useI18n();
+  const kindName = (k: SpaceKind) => tr(kindLabel[k]);
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   const [kind, setKind] = useState<SpaceKind>("friends");
@@ -42,23 +45,23 @@ export default function SpacesPage() {
 
   const create = () => {
     try {
-      const id = actions.createSpace(name.trim() || kindLabel[kind], kind, people.split(/\n|,/));
+      const id = actions.createSpace(name.trim() || kindName(kind), kind, people.split(/\n|,/));
       setOpen(false);
       setName("");
       setPeople("");
       setErr("");
       router.push(`/app/space?id=${id}`);
     } catch (x) {
-      setErr(x instanceof ActionError ? x.message : "Couldn’t create the space.");
+      setErr(x instanceof ActionError ? x.message : tr("Couldn’t create the space."));
     }
   };
 
   return (
     <VStack gap={5}>
       <PageHeader
-        title="Spaces"
-        subtitle="Each space is private. Nothing moves between spaces."
-        end={<Button variant="primary" label="New" icon={<Icon icon={glyph("plus")} />} isDisabled={!gate.allowed} onClick={() => setOpen(true)} />}
+        title={tr("Spaces")}
+        subtitle={tr("Each space is private. Nothing moves between spaces.")}
+        end={<Button variant="primary" label={tr("New")} icon={<Icon icon={glyph("plus")} />} isDisabled={!gate.allowed} onClick={() => setOpen(true)} />}
       />
       <Card padding={0}>
         <List hasDividers>
@@ -70,7 +73,7 @@ export default function SpacesPage() {
                 href={`/app/space?id=${sp.id}`}
                 startContent={<SpaceBadge space={sp} />}
                 label={<Text weight="semibold">{sp.name}</Text>}
-                description={`${kindLabel[sp.kind]} · ${sp.kind === "personal" ? "only you" : peopleCount(sp.members.length)}${openItems ? ` · ${openItems} open` : ""}`}
+                description={[kindName(sp.kind), sp.kind === "personal" ? tr("only you") : peopleCount(sp.members.length), openItems ? trn(openItems, "{n} open", "{n} open") : ""].filter(Boolean).join(" · ")}
                 endContent={
                   sp.kind !== "personal" ? (
                     <AvatarGroup size="sm">{sp.members.slice(0, 4).map((m) => <Avatar key={m.id} name={m.id === ME ? s.profile.name : m.name} src={avatarSrc(memberAvatar(s, m.id))} tooltip={false} />)}</AvatarGroup>
@@ -82,45 +85,45 @@ export default function SpacesPage() {
         </List>
       </Card>
       <Text type="supporting" color="secondary">
-        You own {owned} of {PLAN_LIMITS.free.ownedSharedSpaces} shared spaces included in Free: one of up to {PLAN_LIMITS.free.membersPerSharedSpace} people and one of up to {PLAN_LIMITS.free.smallSpaceMembers}.
-        {!gate.allowed && " Delete one to create another."}
+        {tr("You own {owned} of {total} shared spaces included in Free: one of up to {big} people and one of up to {small}.", { owned, total: PLAN_LIMITS.free.ownedSharedSpaces, big: PLAN_LIMITS.free.membersPerSharedSpace, small: PLAN_LIMITS.free.smallSpaceMembers })}
+        {!gate.allowed && ` ${tr("Delete one to create another.")}`}
       </Text>
 
-      <FormSheet isOpen={open} onOpenChange={setOpen} label="New shared space" height="hug" padding={4}>
+      <FormSheet isOpen={open} onOpenChange={setOpen} label={tr("New shared space")} height="hug" padding={4}>
         <form noValidate onSubmit={(e) => { e.preventDefault(); create(); }}>
           <VStack gap={4}>
-            <Heading level={2}>New shared space</Heading>
-            <SelectableCardGroup label="Who is it for?" value={kind} onChange={(v: string) => setKind(v as SpaceKind)}>
+            <Heading level={2}>{tr("New shared space")}</Heading>
+            <SelectableCardGroup label={tr("Who is it for?")} value={kind} onChange={(v: string) => setKind(v as SpaceKind)}>
               {(["couple", "household", "family", "friends", "travel", "custom"] as SpaceKind[]).map((k) => (
-                <SelectableCard key={k} value={k} label={kindLabel[k]} padding={3}>
+                <SelectableCard key={k} value={k} label={kindName(k)} padding={3}>
                   <VStack gap={0.5}>
-                    <Text weight="semibold">{kindLabel[k]}</Text>
-                    <Text type="supporting" color="secondary">{kindHint[k]}</Text>
+                    <Text weight="semibold">{kindName(k)}</Text>
+                    <Text type="supporting" color="secondary">{kindHint[k] && tr(kindHint[k])}</Text>
                   </VStack>
                 </SelectableCard>
               ))}
             </SelectableCardGroup>
             {/* The placeholder is the name it gets when left empty (WCW-069). */}
-            <TextInput label="Name" value={name} onChange={(v) => { setName(v); setErr(""); }} placeholder={kindLabel[kind]} autoComplete="off" status={err ? { type: "error", message: err } : undefined} />
+            <TextInput label={tr("Name")} value={name} onChange={(v) => { setName(v); setErr(""); }} placeholder={kindName(kind)} autoComplete="off" status={err ? { type: "error", message: err } : undefined} />
             <VStack gap={2}>
               <TextInput
-                label="People"
+                label={tr("People")}
                 isOptional
-                description="Separate names with commas. You can add more later."
+                description={tr("Separate names with commas. You can add more later.")}
                 value={people}
                 onChange={(v) => { setPeople(v); setErr(""); }}
                 placeholder="Sam, Noor, Eli"
                 autoComplete="off"
-                status={overCap ? { type: "error", message: `Free spaces hold up to ${cap} people, you included. Pro makes room for more.` } : undefined}
+                status={overCap ? { type: "error", message: tr("Free spaces hold up to {cap} people, you included. Pro makes room for more.", { cap }) } : undefined}
               />
               {names.length > 0 && (
                 <HStack gap={2} vAlign="center" aria-live="polite">
                   <AvatarGroup size="sm">{[s.profile.name, ...names].slice(0, 6).map((n, i) => <Avatar key={`${i}-${n}`} name={n} tooltip={false} />)}</AvatarGroup>
-                  <Text type="supporting" color="secondary">You and {names.length === 1 ? names[0] : `${names.length} others`}</Text>
+                  <Text type="supporting" color="secondary">{names.length === 1 ? tr("You and {name}", { name: names[0] }) : trn(names.length, "You and {n} other", "You and {n} others")}</Text>
                 </HStack>
               )}
             </VStack>
-            <Button type="submit" variant="primary" size="lg" width="100%" label={`Create “${name.trim() || kindLabel[kind]}”`} />
+            <Button type="submit" variant="primary" size="lg" width="100%" label={tr("Create “{name}”", { name: name.trim() || kindName(kind) })} />
           </VStack>
         </form>
       </FormSheet>

@@ -1,4 +1,4 @@
-// App text keys (WCW-099): finds every tr("…"), trNode("…"), msg("…") and
+// App text keys (WCW-099): finds every tr("…"), trNode("…"), msg("…"), trc("context", "…") and
 // trn(n, "one", "other") in src/, so a language file can be checked against them.
 // `node scripts/i18n-keys.mjs` prints coverage; `--missing cs` lists what cs lacks.
 import { readdirSync, readFileSync, statSync } from "node:fs";
@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 const root = fileURLToPath(new URL("..", import.meta.url));
 const STR = String.raw`"((?:[^"\\]|\\.)*)"`;
 const SINGLE = new RegExp(String.raw`\b(?:tr|trNode|msg)\(\s*` + STR, "g");
+const CONTEXT = new RegExp(String.raw`\btrc\(\s*` + STR + String.raw`,\s*` + STR, "g");
 const PLURAL = new RegExp(String.raw`\btrn\(\s*[^,()]+(?:\([^()]*\))?[^,()]*,\s*` + STR + String.raw`,\s*` + STR, "g");
 // A key built at runtime can't be found or translated: tr(`…${x}`) or tr(variable) with a template.
 const TEMPLATE = /\b(?:tr|trNode|msg)\(\s*`[^`]*\$\{/g;
@@ -31,6 +32,7 @@ export function collectKeys(srcDir = join(root, "src")) {
     const text = readFileSync(f, "utf8");
     const rel = relative(root, f);
     for (const m of text.matchAll(SINGLE)) if (!singles.has(unescape(m[1]))) singles.set(unescape(m[1]), rel);
+    for (const m of text.matchAll(CONTEXT)) { const k = `${unescape(m[1])}|${unescape(m[2])}`; if (!singles.has(k)) singles.set(k, rel); }
     for (const m of text.matchAll(PLURAL)) plurals.set(unescape(m[2]), { one: unescape(m[1]), file: rel });
     for (const m of text.matchAll(TEMPLATE)) templates.push(`${rel}: ${m[0]}`);
   }
