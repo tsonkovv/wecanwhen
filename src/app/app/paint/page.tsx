@@ -1,6 +1,6 @@
 "use client";
 import "./paint.css";
-import { Suspense, useMemo, useRef, useState } from "react";
+import { Suspense, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { Banner } from "@astryxdesign/core/Banner";
 import { FormSheet } from "@/components/ui/FormSheet";
@@ -11,7 +11,6 @@ import { HStack } from "@astryxdesign/core/HStack";
 import { Icon } from "@astryxdesign/core/Icon";
 import { IconButton } from "@astryxdesign/core/IconButton";
 import { List, ListItem } from "@astryxdesign/core/List";
-import { createSwipe } from "@astryxdesign/core/Swipe";
 import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
 import { Skeleton } from "@astryxdesign/core/Skeleton";
 import { Text } from "@astryxdesign/core/Text";
@@ -28,7 +27,7 @@ import { VStack } from "@astryxdesign/core/VStack";
 import { asTime } from "@/components/ui/dateTypes";
 import { glyph } from "@/components/ui/glyph";
 import { PageHeader, SectionHeader, useUndoToast } from "@/components/ui/kit";
-import { HoldMenu, MoreButton, holdKey, type ItemAction } from "@/components/ui/ItemMenu";
+import { HoldMenu, MoreButton, holdKey, swipeFor, type ItemAction } from "@/components/ui/ItemMenu";
 import { TimelineCard } from "@/components/today/Timeline";
 import "@/components/today/today.css";
 import { addDays, atLocal, fmtDateLong, fmtTime, fmtTimeShort, parseISODate, todayISO } from "@/lib/dates";
@@ -173,9 +172,6 @@ function PaintInner({ spaceId, memberId }: { spaceId: string | null; memberId: s
     ];
   };
   const stampLabel = (id: string) => `Actions for ${stamps.find((x) => x.id === id)?.name ?? "shift"}`;
-  // Swipe left to delete in the shift list, like everywhere else. Made once; reads the live list.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const swipe = useMemo(() => createSwipe({ trailing: [{ id: "delete", label: "Delete", icon: <Icon icon={glyph("trash")} />, variant: "destructive", hasRemoval: true, onActivate: ({ itemKey }) => removeStamp(String(itemKey)) }] }), []);
 
   /** One change from a sheet (repeat, rota) as a single Undo step. */
   const record = (removed: AvailabilityEntry[], add: Parameters<typeof actions.swapAvailability>[1]) => {
@@ -354,7 +350,7 @@ function PaintInner({ spaceId, memberId }: { spaceId: string | null; memberId: s
           <VStack gap={4}>
             <VStack gap={0.5}>
               <Heading level={2}>Your buttons</Heading>
-              <Text color="secondary">Shifts, the gym, a class: anything with a time. Tap one to change it; swipe left or use ⋯ to delete it. Days you painted stay.</Text>
+              <Text color="secondary">Shifts, the gym, a class: anything with a time. Tap one to change it. Swipe left to delete, right to edit. Days you painted stay.</Text>
             </VStack>
             <Card padding={0}>
               <HoldMenu actionsFor={stampActions} label={stampLabel}>
@@ -364,7 +360,7 @@ function PaintInner({ spaceId, memberId }: { spaceId: string | null; memberId: s
                       key={st.id}
                       itemKey={st.id}
                       {...holdKey(st.id)}
-                      swipe={stamps.length > 1 ? swipe : undefined}
+                      swipe={swipeFor(st.id, stampActions(st.id))}
                       startContent={<i className={`paint-drop hue-${st.hue}`} aria-hidden />}
                       label={<Text weight="semibold">{st.name}</Text>}
                       description={`${st.status === "free" ? "Free" : "Busy"} · ${timeRange(st)}`}
