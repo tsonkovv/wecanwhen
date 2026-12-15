@@ -28,6 +28,7 @@ import { glyph } from "@/components/ui/glyph";
 import { asDate, asTime } from "@/components/ui/dateTypes";
 import { defaultSpaceId } from "@/components/app/SpaceSwitcher";
 import { addDays, atLocal, fmtDateShort, fmtWeekdayShort, fmtTime, hhmmFromMs, intervalFrom, isoFromMs, todayISO } from "@/lib/dates";
+import { asksForDate, optionIdeas, questionIdeas } from "@/lib/domain/pollIdeas";
 import { nextWeekday, parseQuickExpense, parseQuickPlan, parseQuickTask, removeSpans, stillAhead, usualSlot, type QuickPlan, type QuickSpan, type QuickTaskSpan } from "@/lib/domain/quickEntry";
 import { formatMoney, parseAmountMinor, splitEqually, type Currency } from "@/lib/domain/money";
 import { splitByItems } from "@/lib/domain/budget";
@@ -55,6 +56,8 @@ export type AddOptions = {
   eventId?: string;
   expenseId?: string;
   shopId?: string;
+  /** Opened from inside a space (its tab): the space is given, so the form doesn't ask. */
+  inSpace?: boolean;
   /** Plan in a free stretch (Today by hour, WCW-066): start and end as HH:MM on `date`. */
   from?: string;
   to?: string;
@@ -210,7 +213,7 @@ function EventForm({ s, opts, onDone }: FormProps) {
           </HStack>
         )}
       </VStack>
-      {!editing && <SpaceChoice s={s} value={spaceId} onChange={setSpaceId} />}
+      {!editing && !opts.inSpace && <SpaceChoice s={s} value={spaceId} onChange={setSpaceId} />}
       <VStack gap={2}>
         <DateInput label="Day" value={asDate(date)} onChange={(v) => v && setPick((p) => ({ ...p, date: v }))} format="date_weekday" weekStartsOn={weekStartDay()} />
         <ChipStrip>
@@ -341,7 +344,7 @@ function TaskForm({ s, opts, onDone }: FormProps) {
           </HStack>
         )}
       </VStack>
-      {!editing && <SpaceChoice s={s} value={spaceId} onChange={(id) => { setSpaceId(id); setWho(""); setOnlyMe(false); }} />}
+      {!editing && !opts.inSpace && <SpaceChoice s={s} value={spaceId} onChange={(id) => { setSpaceId(id); setWho(""); setOnlyMe(false); }} />}
       <VStack gap={2}>
         <Text type="label">{pro ? "Day" : "Due"}</Text>
         <ChipStrip>
@@ -541,7 +544,7 @@ function ShoppingForm({ s, opts, onDone }: FormProps) {
         status={err ? { type: "error", message: err } : undefined}
       />
       <BuyAgain spaceId={spaceId} onList={onList} onPick={(t) => { setText((v) => (v.trim() ? `${v.replace(/[\s,]+$/, "")}, ${t}` : t)); setErr(""); }} />
-      <SpaceChoice s={s} value={spaceId} onChange={setSpaceId} />
+      {!opts.inSpace && <SpaceChoice s={s} value={spaceId} onChange={setSpaceId} />}
     </Form>
   );
 }
@@ -552,25 +555,26 @@ function NoteForm({ s, opts, onDone }: FormProps) {
   const [err, setErr] = useState("");
   return (
     <Form
-      submit="Save note"
+      submit="Add note"
       onSubmit={() => {
         if (!text.trim()) return setErr("The note is empty.");
         const id = actions.addNote(spaceId, text);
-        onDone({ message: "Note saved", href: `/app/space?id=${spaceId}&tab=notes`, undo: () => actions.deleteNote(id) });
+        onDone({ message: "Note added", href: `/app/space?id=${spaceId}&tab=notes`, undo: () => actions.deleteNote(id) });
       }}
     >
       <TextArea label="Note" rows={5} value={text} onChange={(v) => { setText(v); setErr(""); }} maxLength={2000} placeholder="Wi-Fi password, door code, gift ideas…" status={err ? { type: "error", message: err } : undefined} />
-      <SpaceChoice s={s} value={spaceId} onChange={setSpaceId} />
+      {!opts.inSpace && <SpaceChoice s={s} value={spaceId} onChange={setSpaceId} />}
     </Form>
   );
 }
 
 function PollForm({ s, opts, onDone }: FormProps) {
   const shared = s.spaces.filter((x) => x.kind !== "personal");
-  const [spaceId, setSpaceId] = useState(opts.spaceId && shared.some((x) => x.id === opts.spaceId) ? opts.spaceId : defaultSpaceId(s));
-  const [q, setQ] = useState("");
+  const [spaceId, setSpaceId] = useState(opts.spaceId && shared.some((x) => x.id === opts.spaceId) ? opts.spaceId : shared.find((x) => x.id === defaultSpaceId(s))?.id ?? shared[0]?.id ?? "");
+  const [q, setQ] = useState(opts.title ?? "");
   const [options, setOptions] = useState(["", ""]);
   const [deadline, setDeadline] = useState<string | undefined>();
+  const [picking, setPicking] = useState(false);
   const [err, setErr] = useState("");
   const [today] = useState(todayISO);
   // Options grow by themselves (WCW-069): filling the last one opens the next, up to 8;
@@ -582,41 +586,71 @@ function PollForm({ s, opts, onDone }: FormProps) {
       if (next.length < 8 && next[next.length - 1].trim()) next.push("");
       return next;
     });
-  const closeChips: [string, string][] = [[addDays(today, 1), "Tomorrow"], [nextWeekday(addDays(today, 1), 5), "Friday"], [addDays(today, 7), "In a week"]];
+  // An idea fills the first empty option (and the list grows behind it, as when typing).
+  const takeIdea = (label: string) => { haptic("tap"); const i = options.findIndex((o) => !o.trim()); setOption(i < 0 ? options.length - 1 : i, label); setErr(""); };
+  // What this space asked before, and what those polls offered (WCW-069).
+  const past = useMemo(() => s.polls.filter((p) => p.spaceId === spaceId).map((p) => ({ question: p.question, options: p.options.map((o) => o.label), createdAt: p.createdAt })), [s.polls, spaceId]);
+  const asks = q.trim() ? [] : questionIdeas(past);
+  const ideas = optionIdeas(q, past, options).slice(0, options.length >= 8 ? 0 : 5);
+  // Two closing days and "Pick day" fit one row on a phone.
+  const fri = nextWeekday(addDays(today, 1), 5);
+  const closeChips: [string, string][] = [[fri, fri === addDays(today, 1) ? "Tomorrow" : fmtWeekdayShort(fri)], [addDays(today, 7), "In a week"]];
+  const offChip = !!deadline && !closeChips.some(([d]) => d === deadline);
   const filled = options.filter((o) => o.trim()).length;
   if (!shared.length) return <Text color="secondary">Polls are for shared spaces. Create one in Spaces first.</Text>;
   return (
     <Form
-      submit={filled >= 2 ? `Create poll with ${filled} options` : "Create poll"}
+      submit={filled >= 2 ? `Add poll with ${filled} options` : "Add poll"}
       onSubmit={() => {
         if (!q.trim()) return setErr("Ask a question.");
         try {
           const id = actions.addPoll(spaceId, q, options.map((label) => ({ label })), deadline);
           notifyMoment("poll");
-          onDone({ message: "Poll created. Everyone can vote now.", href: `/app/space?id=${spaceId}&tab=polls`, undo: () => actions.deletePoll(id) });
+          onDone({ message: "Poll added. Everyone can vote now.", href: `/app/space?id=${spaceId}&tab=polls`, undo: () => actions.deletePoll(id) });
         } catch (x) {
-          setErr(x instanceof ActionError ? x.message : "Couldn’t create the poll.");
+          setErr(x instanceof ActionError ? x.message : "Couldn’t add the poll.");
         }
       }}
     >
-      <TextInput label="Question" value={q} onChange={(v) => { setQ(v); setErr(""); }} placeholder="Where should we eat?" hasAutoFocus status={err ? { type: "error", message: err } : undefined} />
-      <SpaceChoice s={s} value={spaceId} onChange={setSpaceId} sharedOnly />
-      {options.map((o, i) => (
-        <span key={i} className={i > 1 ? "quick-chip" : undefined}>
-          <TextInput label={`Option ${i + 1}`} isOptional={i > 1} value={o} onChange={(v) => setOption(i, v)} placeholder={i === 0 ? "Pizza" : i === 1 ? "Ramen" : "Another idea"} autoComplete="off" />
-        </span>
-      ))}
       <VStack gap={2}>
-        <DateInput label="Voting closes" isOptional value={deadline ? asDate(deadline) : undefined} onChange={setDeadline} hasClear format="date" weekStartsOn={weekStartDay()} />
+        <TextInput label="Question" value={q} onChange={(v) => { setQ(v); setErr(""); }} placeholder="Where should we eat?" hasAutoFocus={!opts.title} autoComplete="off" status={err ? { type: "error", message: err } : undefined} />
+        {asks.length > 0 && (
+          <ChipStrip>
+            <HStack gap={2} role="group" aria-label="Things people often ask">
+              {asks.map((a) => <span key={a} className="quick-chip"><Button variant="secondary" label={a} onClick={() => { haptic("tap"); setQ(a); setErr(""); }} /></span>)}
+            </HStack>
+          </ChipStrip>
+        )}
+        {asksForDate(q) && <Text type="supporting" color="secondary">Picking a date? Find time compares everyone’s free days and turns the winner into a plan.</Text>}
+      </VStack>
+      {!opts.inSpace && <SpaceChoice s={s} value={spaceId} onChange={setSpaceId} sharedOnly />}
+      <VStack gap={2}>
+        <Text type="label">Options</Text>
+        {options.map((o, i) => (
+          <span key={i} className={i > 1 ? "quick-chip" : undefined}>
+            <TextInput label={`Option ${i + 1}`} isLabelHidden value={o} onChange={(v) => { setOption(i, v); setErr(""); }} placeholder={i < 2 ? `Option ${i + 1}` : "Add an option"} autoComplete="off" />
+          </span>
+        ))}
+        {ideas.length > 0 && (
+          <ChipStrip>
+            <HStack gap={2} role="group" aria-label="Option ideas">
+              {ideas.map((a) => <span key={a} className="quick-chip"><Button variant="secondary" icon={<Icon icon={glyph("plus")} />} label={a} onClick={() => takeIdea(a)} /></span>)}
+            </HStack>
+          </ChipStrip>
+        )}
+      </VStack>
+      <VStack gap={2}>
+        <Text type="label">Voting closes <Text as="span" type="supporting" color="secondary">· Optional</Text></Text>
         <ChipStrip>
           <HStack gap={2} role="group" aria-label="Quick closing days">
           {closeChips.filter(([d], i, a) => a.findIndex(([x]) => x === d) === i).map(([d, label]) => (
-            <ToggleButton key={label} label={label} isPressed={deadline === d} onPressedChange={(on) => { haptic("tap"); setDeadline(on ? d : undefined); }} />
+            <ToggleButton key={label} label={label} isPressed={deadline === d && !picking} onPressedChange={(on) => { haptic("tap"); setPicking(false); setDeadline(on ? d : undefined); }} />
           ))}
+          <ToggleButton label={offChip && deadline ? `${fmtWeekdayShort(deadline)} ${Number(deadline.slice(8))}` : "Pick day"} icon={<Icon icon={glyph("calendar")} />} isPressed={picking || offChip} onPressedChange={(on) => { haptic("tap"); if (offChip && !picking) return setPicking(true); setPicking(on); if (!on && offChip) setDeadline(undefined); }} />
           </HStack>
         </ChipStrip>
+        {picking && <DateInput label="Voting closes" isLabelHidden value={deadline ? asDate(deadline) : undefined} onChange={setDeadline} hasClear format="date_weekday" weekStartsOn={weekStartDay()} />}
       </VStack>
-      <Text type="supporting" color="secondary">Choosing between dates? Use Find time: its options turn into calendar plans.</Text>
     </Form>
   );
 }
@@ -723,7 +757,7 @@ function ExpenseForm({ s, opts, onDone }: FormProps) {
           </HStack>
         ) : null}
       </VStack>
-      {!editing && <SpaceChoice
+      {!editing && !opts.inSpace && <SpaceChoice
         s={s}
         sharedOnly
         value={spaceId}
