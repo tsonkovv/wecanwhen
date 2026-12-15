@@ -5,8 +5,11 @@
  * password managers and screen readers all work as with a plain field.
  * Postel's law: accepts "123 456", "123-456" or a whole pasted sentence and
  * keeps only the digits.
+ * Motion (WCW-110): while a full code is being checked the boxes draw together into
+ * one strip; a wrong code tips them over left to right like dominoes, then they stand
+ * back up. CSS only, keyed off data attributes; reduced motion keeps the colours.
  */
-import { useId, useRef, useState } from "react";
+import { useId, useRef, useState, type CSSProperties } from "react";
 import "./code-input.css";
 import { CODE_LENGTH } from "@/lib/cloud/config";
 
@@ -39,9 +42,10 @@ export function CodeInput({
   const [focused, setFocused] = useState(false);
   const boxes = Math.max(length, Math.min(value.length + (value.length >= length ? 1 : 0), maxLength));
   const caret = Math.min(value.length, boxes - 1);
+  const checking = isDisabled && value.length >= length && !isInvalid;
 
   return (
-    <div className="code-input" data-invalid={isInvalid || undefined} data-disabled={isDisabled || undefined} onClick={() => ref.current?.focus()}>
+    <div className="code-input" data-invalid={isInvalid || undefined} data-disabled={isDisabled || undefined} data-checking={checking || undefined} onClick={() => ref.current?.focus()}>
       <input
         ref={ref}
         id={id}
@@ -67,7 +71,7 @@ export function CodeInput({
       />
       <div className="code-input-boxes" aria-hidden="true">
         {Array.from({ length: boxes }, (_, i) => (
-          <span key={i} className="code-input-box" data-filled={i < value.length || undefined} data-active={(focused && i === caret) || undefined}>
+          <span key={i} className="code-input-box" style={{ "--i": i } as CSSProperties} data-filled={i < value.length || undefined} data-active={(focused && i === caret) || undefined}>
             {value[i] ?? ""}
           </span>
         ))}

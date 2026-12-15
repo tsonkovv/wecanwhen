@@ -60,6 +60,7 @@ const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
   await alert.waitFor({ timeout: 10000 }).catch(() => {});
   ok(await p.locator('form').getByText(/wrong or has expired/).isVisible(), 'wrong code shows a friendly error next to the code');
   ok(await alert.count() === 1, 'the error is announced once, not twice');
+  ok(await p.locator('.code-input[data-invalid] .code-input-box').count() >= 8, 'wrong code: the boxes take the domino fall (WCW-110)');
   await p.fill('input[aria-label="Sign-in code"]', '1234 5678');
   await p.waitForSelector('text=Signed in as');
   ok(await p.isVisible('text=pat@example.com'), 'pasting the right code over a wrong one signs in without a tap');
