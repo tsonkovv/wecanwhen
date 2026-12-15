@@ -69,6 +69,7 @@ export const GOOD_TO_KNOW: GoodToKnow[] = [
   { id: "sheets", title: msg("Pull a sheet down to close it"), body: msg("Any sheet that slides up closes with a flick down, until you type in it."), href: "/app", icon: "layers" },
   { id: "arrange", title: msg("Arrange Today"), body: msg("Choose which cards Today shows and in what order."), href: "/app/settings#home-h", icon: "sliders", pro: true },
   { id: "styles", title: msg("Styles"), body: msg("Give the app a different colour and paper, in light and dark."), href: "/app/settings#look-h", icon: "sun", pro: true },
+  { id: "picture", title: msg("Your picture"), body: msg("Pick a drawn animal your spaces will see instead of your initials."), href: "/app/settings#picture", icon: "paw" },
   { id: "language", title: msg("Language"), body: msg("Pick the language the app speaks, in Settings."), href: "/app/settings#lang-h", icon: "book" },
 ];
 

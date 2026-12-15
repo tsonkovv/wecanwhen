@@ -10,6 +10,7 @@ import { Switch } from "@astryxdesign/core/Switch";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
 import { ThemeControl } from "@/components/ThemeControl";
+import { AvatarPicker } from "@/components/app/AvatarPicker";
 import { useTodayPro } from "@/lib/todayPro";
 import { glyph } from "@/components/ui/glyph";
 import { PageHeader, SectionHeader, Tile, useUndoToast } from "@/components/ui/kit";
@@ -73,6 +74,12 @@ export default function SettingsPage() {
     <VStack gap={6}>
       <PageHeader eyebrow={tr("You")} title={tr("Settings")} />
       <Text color="secondary" textWrap="pretty">{tr("Make WeCanWhen work the way you do. Changes apply straight away and stay on this phone.")}</Text>
+
+      {/* ---------- Your picture (WCW-107) ---------- */}
+      <VStack gap={3} as="section" aria-labelledby="pic-h" id="picture">
+        <SectionHeader id="pic-h" title={tr("Your picture")} />
+        <AvatarPicker />
+      </VStack>
 
       {/* ---------- Language (WCW-099) ---------- */}
       <LanguagePicker />
