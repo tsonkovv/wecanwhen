@@ -1,5 +1,5 @@
 "use client";
-import { Suspense, useCallback, useMemo, useRef, useState } from "react";
+import { Suspense, useCallback, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { Badge } from "@astryxdesign/core/Badge";
 import { Button } from "@astryxdesign/core/Button";
@@ -12,7 +12,6 @@ import { List, ListItem } from "@astryxdesign/core/List";
 import { Skeleton } from "@astryxdesign/core/Skeleton";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
-import { createSwipe } from "@astryxdesign/core/Swipe";
 import { BottomSheet } from "@astryxdesign/core/BottomSheet";
 import { useAdd } from "@/components/app/add/AddSheet";
 import { WhosIn } from "@/components/app/WhosIn";
@@ -21,7 +20,7 @@ import { tally } from "@/lib/domain/whosIn";
 import { useI18n, type Translator } from "@/lib/i18n";
 import { glyph } from "@/components/ui/glyph";
 import { PageHeader, SectionHeader, SpaceFilter, useTaskMenu, useTaskRows, useUndoToast } from "@/components/ui/kit";
-import { HoldMenu, MoreButton, holdKey, type ItemAction } from "@/components/ui/ItemMenu";
+import { HoldMenu, MoreButton, holdKey, swipeFor, type ItemAction } from "@/components/ui/ItemMenu";
 import { byWhen } from "@/lib/plan";
 import { hueFor } from "@/components/ui/spaceHue";
 import { downloadPlanIcs } from "@/lib/calendarFile";
@@ -102,10 +101,6 @@ function CalendarInner({ initial }: { initial: string }) {
     actions.deleteEvent(e.id);
     undo(tr("Deleted “{title}”", { title: e.title }), () => actions.restore("events", e));
   }, [undo, tr]);
-  const swipe = useMemo(
-    () => createSwipe({ trailing: [{ id: "delete", label: tr("Delete"), icon: <Icon icon={glyph("trash")} />, variant: "destructive", hasRemoval: true, onActivate: ({ itemKey }) => dropEvent(String(itemKey)) }] }),
-    [dropEvent, tr],
-  );
   // A plan's verbs, the same from a hold and from its three-dot button (WCW-093).
   const eventActions = (id: string): ItemAction[] => {
     const st = getState();
@@ -116,8 +111,8 @@ function CalendarInner({ initial }: { initial: string }) {
     return [
       { id: "edit", label: tr("Edit"), icon: "pencil", onSelect: () => add("event", { eventId: e.id }) },
       ...(shared ? [{ id: "who", label: tr("Who’s in"), icon: "users" as const, onSelect: () => setWhos(e.id) }] : []),
-      { id: "ics", label: tr("Save to your calendar app"), icon: "download", onSelect: () => downloadPlanIcs(e) },
-      { id: "delete", label: tr("Delete plan"), icon: "trash", isDestructive: true, onSelect: () => dropEvent(e.id) },
+      { id: "ics", label: tr("Save to your calendar app"), short: tr("Save"), icon: "download", onSelect: () => downloadPlanIcs(e) },
+      { id: "delete", label: tr("Delete plan"), short: tr("Delete"), icon: "trash", isDestructive: true, onSelect: () => dropEvent(e.id) },
     ];
   };
 
@@ -175,7 +170,7 @@ function CalendarInner({ initial }: { initial: string }) {
                     key={e.id}
                     itemKey={e.id}
                     {...holdKey(e.id)}
-                    swipe={swipe}
+                    swipe={swipeFor(e.id, eventActions(e.id))}
                     onClick={shared ? () => setWhos(e.id) : undefined}
                     startContent={<span className={`event-bar hue-${hueFor(sp?.kind)}`} aria-hidden />}
                     label={<Text weight="semibold">{e.title}</Text>}
