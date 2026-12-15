@@ -6,6 +6,7 @@
  * database each person has one space_members row per space, so "me" is
  * translated per space using the `me` map (spaceId -> my member row id).
  */
+import { cleanCategories, type BudgetCategory } from "../domain/budget";
 import type { AvailabilityStatus } from "../domain/availability";
 import type { Currency } from "../domain/money";
 import type { SpaceKind } from "../domain/entitlements";
@@ -36,7 +37,7 @@ export interface PollVoteRow { space_id: string; option_id: string; member_id: s
 export interface ExpenseRow { id: string; space_id: string; title: string; paid_by: string; currency: string; total_minor: number; spent_on: string }
 export interface ShareRow { space_id: string; expense_id: string; member_id: string; amount_minor: number }
 /** Shared monthly budget (WCW-077). Needs migration 20261215103000_space_budgets.sql. */
-export interface BudgetRow { space_id: string; currency: string; monthly_minor: number; updated_at?: string }
+export interface BudgetRow { space_id: string; currency: string; monthly_minor: number; updated_at?: string; /** WCW-082, migration 20261215124200_budget_categories.sql. */ categories?: BudgetCategory[] | null }
 export interface SettlementRow { id: string; space_id: string; from_member: string; to_member: string; currency: string; amount_minor: number; settled_on: string }
 
 export interface CloudRows {
@@ -162,6 +163,7 @@ export function rowsToLocal(r: CloudRows, userId: string): { data: CloudData; me
 
   const budgets: Budget[] = (r.budgets ?? []).map((b) => ({
     id: b.space_id, spaceId: b.space_id, currency: b.currency.trim() as Currency, monthlyMinor: Number(b.monthly_minor), updatedAt: ms(b.updated_at),
+    ...(Array.isArray(b.categories) && b.categories.length ? { categories: safeCategories(b.categories) } : {}),
   }));
 
   const profile = r.profile ? { name: r.profile.display_name, currency: (r.profile.currency?.trim() || "EUR") as Currency } : null;
@@ -230,7 +232,13 @@ export const settlementRow = (s: Settlement, me: MeMap): SettlementRow => ({
   id: s.id, space_id: s.spaceId, from_member: outId(me, s.spaceId, s.from), to_member: outId(me, s.spaceId, s.to), currency: s.currency, amount_minor: s.amountMinor, settled_on: s.date,
 });
 
-export const budgetRow = (b: Budget): BudgetRow => ({ space_id: b.spaceId, currency: b.currency, monthly_minor: b.monthlyMinor });
+export const budgetRow = (b: Budget): BudgetRow => ({ space_id: b.spaceId, currency: b.currency, monthly_minor: b.monthlyMinor, categories: b.categories ?? [] });
+
+/** Categories from the cloud, kept only if well formed (another device may run an older or newer release). */
+function safeCategories(xs: unknown[]): BudgetCategory[] {
+  const ok = xs.filter((c): c is BudgetCategory => !!c && typeof c === "object" && typeof (c as BudgetCategory).id === "string" && typeof (c as BudgetCategory).name === "string" && Number.isSafeInteger((c as BudgetCategory).plannedMinor) && (c as BudgetCategory).plannedMinor >= 0);
+  try { return cleanCategories(ok); } catch { return []; }
+}
 
 /* ---------------- ids ---------------- */
 

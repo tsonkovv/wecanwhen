@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { daysInMonth, monthScore, payBackText, prevMonth, splitByItems, type BudgetExpense } from "./budget";
+import { categoryOf, categoryScores, cleanCategories, daysInMonth, monthScore, suggestedPresets, payBackText, prevMonth, splitByItems, type BudgetExpense } from "./budget";
 import { splitEqually } from "./money";
 
 const ex = (id: string, title: string, paidBy: string, total: number, date: string, among = ["a", "b"]): BudgetExpense => ({
@@ -71,5 +71,42 @@ describe("pay back", () => {
   it("writes the reminder", () => {
     expect(payBackText({ space: "Home", amount: "273,50 Kč", latest: "Pizza night" })).toBe("Home: your part comes to 273,50 Kč (latest: Pizza night). Mark it paid in WeCanWhen once you've sent it.");
     expect(payBackText({ space: "Home", amount: "€5" })).toBe("Home: your part comes to €5. Mark it paid in WeCanWhen once you've sent it.");
+  });
+});
+
+describe("categories (WCW-082)", () => {
+  const cats = [
+    { id: "r", name: "Rent", plannedMinor: 600000, preset: "rent" as const },
+    { id: "b", name: "Utilities", plannedMinor: 150000, preset: "bills" as const },
+    { id: "g", name: "Groceries", plannedMinor: 200000, preset: "groceries" as const },
+    { id: "d", name: "Dog", plannedMinor: 30000 },
+  ];
+  it("reads the category from the cost's title", () => {
+    expect(categoryOf("Rent December", cats)).toBe("r");
+    expect(categoryOf("Elektřina", cats)).toBe("b");
+    expect(categoryOf("Gas bill", cats)).toBe("b");
+    expect(categoryOf("Lidl", cats)).toBe("g");
+    expect(categoryOf("Dog food", cats)).toBe("d"); // own name first
+    expect(categoryOf("Utilities", cats)).toBe("b");
+    expect(categoryOf("Shopping", cats)).toBe("g");
+    expect(categoryOf("Pizza night", cats)).toBeNull();
+    expect(categoryOf("Barbara's gift", cats)).toBeNull();
+  });
+  it("adds up this month per category with Other last and the usual from history", () => {
+    const xs = [
+      ex("1", "Rent", "a", 600000, "2026-11-01"), ex("2", "Lidl", "b", 180000, "2026-11-12"),
+      ex("3", "Rent", "a", 600000, "2026-12-01"), ex("4", "Albert", "b", 90000, "2026-12-03"), ex("5", "Tesco", "a", 40000, "2026-12-09"),
+      ex("6", "Pizza", "b", 50000, "2026-12-10"),
+    ];
+    const r = categoryScores({ expenses: xs, currency: "CZK", month: "2026-12", categories: cats });
+    expect(r.map((c) => [c.name, c.spentMinor, c.usualMinor])).toEqual([
+      ["Rent", 600000, 600000], ["Utilities", 0, 0], ["Groceries", 130000, 180000], ["Dog", 0, 0], ["Other", 50000, 0],
+    ]);
+  });
+  it("cleans what was typed", () => {
+    const r = cleanCategories([{ id: "1", name: "  Rent ", plannedMinor: 1 }, { id: "2", name: "rent", plannedMinor: 2 }, { id: "3", name: "", plannedMinor: 3 }]);
+    expect(r).toEqual([{ id: "1", name: "Rent", plannedMinor: 1 }]);
+    expect(() => cleanCategories([{ id: "1", name: "x", plannedMinor: -1 }])).toThrow();
+    expect(suggestedPresets("couple")).toEqual(["rent", "bills", "groceries", "eating"]);
   });
 });
