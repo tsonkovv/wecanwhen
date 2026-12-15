@@ -16,7 +16,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
   await p.getByRole('button', { name: /demo data/i }).click();
   await p.waitForSelector('main .today-widget');
   // Empty the lists so Today shows its empty states.
-  await p.evaluate(() => { const k = 'wcw-data-v1'; const s = JSON.parse(localStorage.getItem(k)); s.tasks = []; s.shopping = []; s.polls = []; s.expenses = []; localStorage.setItem(k, JSON.stringify(s)); });
+  await p.evaluate(() => { const k = 'wcw-data-v1'; const s = JSON.parse(localStorage.getItem(k)); s.tasks = []; s.shopping = []; s.polls = []; s.expenses = []; s.events = []; localStorage.setItem(k, JSON.stringify(s)); });
   await p.reload();
   await p.waitForSelector('main .today-widget');
 
@@ -37,11 +37,37 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
   await shop.locator('.quick-add').waitFor({ timeout: 3000 });
   ok(true, 'Undo takes them back off');
 
+  // One-tap ideas (WCW-092): this space's usual buys come first; a tap adds it.
+  const often = shop.getByRole('group', { name: 'Often bought' });
+  ok(await often.isVisible(), 'an empty list offers things this space often buys');
+  const first = often.getByRole('button').first();
+  const pick = (await first.textContent()).trim();
+  ok(['Bananas', 'Eggs'].includes(pick), `what this space buys most comes first (${pick})`);
+  ok((await first.boundingBox()).height >= 40, 'idea chips are a comfortable 40 px tap');
+  await first.click();
+  await shop.getByText(pick, { exact: true }).waitFor({ timeout: 3000 });
+  ok(true, 'one tap puts it on the list');
+  ok(!(await shop.getByRole('group', { name: 'Often bought' }).getByRole('button', { name: pick, exact: true }).count()), 'and it is no longer offered');
+  await p.getByRole('button', { name: 'Undo' }).last().click();
+  await shop.locator('.quick-add').waitFor({ timeout: 3000 });
+
   const chores = p.locator('.today-widget[data-widget="chores"]');
+  ok(await chores.getByRole('group', { name: 'Ideas' }).getByRole('button').count() > 0, 'an empty Chores card offers chores with a repeat');
   await chores.getByRole('textbox', { name: 'Add a chore' }).fill('Bins every Tue');
   await chores.getByRole('button', { name: 'Add', exact: true }).click();
   await chores.getByText('Bins', { exact: true }).waitFor({ timeout: 3000 });
   ok(true, 'a chore typed as one line is added');
+
+  const up = p.locator('.today-widget[data-widget="upcoming"]');
+  const plan = up.getByRole('group', { name: 'Ideas for a plan' }).getByRole('button').first();
+  const idea = (await plan.textContent()).trim();
+  ok(/ · /.test(idea), `a plan idea carries its day and time (${idea})`);
+  await plan.click();
+  const sheet = p.getByRole('dialog');
+  await sheet.waitFor({ timeout: 3000 });
+  const typed = await sheet.getByRole('textbox').first().inputValue();
+  ok(typed === idea.replace(' · ', ' '), `the plan sheet opens with the idea read in (${typed})`);
+  await p.keyboard.press('Escape');
 
   ok(errors.length === 0, `no page errors ${JSON.stringify(errors)}`);
   await b.close();

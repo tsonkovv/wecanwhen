@@ -31,7 +31,7 @@ import { inScope, spaceById, ME, type State } from "@/lib/store";
 import { tonight, type Evening } from "@/lib/tonight";
 import type { Widget } from "@/lib/todayLayout";
 import dynamic from "next/dynamic";
-import { QuickAdd } from "./QuickAdd";
+import { QuickAdd, QuickIdeas } from "./QuickAdd";
 import { TimelineCard } from "./Timeline";
 // Photo of the day pulls in the gallery and carousel; load it only when its card is on Today.
 const DayPhotos = dynamic(() => import("@/components/app/DayPhotos").then((m) => m.DayPhotos), { ssr: false });
@@ -237,7 +237,10 @@ function Shopping({ s }: WidgetCtx) {
       {shopping.length === 0 ? (
         <QuickAdd kind="shopping" />
       ) : shopping.length <= 4 ? (
-        <Card padding={0}><List hasDividers>{shopping.map(row)}</List></Card>
+        <VStack gap={2}>
+          <Card padding={0}><List hasDividers>{shopping.map(row)}</List></Card>
+          <QuickIdeas kind="shopping" max={5} />
+        </VStack>
       ) : (
         <ClickableCard label={`${shopping.length} items to buy`} href={`/app/space?id=${shopping[0].spaceId}&tab=shopping`} padding={4}>
           <HStack gap={3} vAlign="center">
