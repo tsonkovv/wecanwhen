@@ -1,0 +1,35 @@
+#!/usr/bin/env node
+/**
+ * Account suites against a cloud-configured static build in out/. Build it with
+ *   NEXT_PUBLIC_SUPABASE_URL=https://e2e-test.supabase.co
+ *   NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_test
+ *   NEXT_PUBLIC_BILLING_ENABLED=true npm run build:release
+ * Each suite intercepts Supabase and Stripe: no real project, account or payment is used.
+ * `npm run e2e` covers the on-device build; this covers what only exists with accounts on
+ * (sign-up first run, sign-in, joining, account data, Pro purchase).
+ */
+import { spawn } from "node:child_process";
+import { existsSync } from "node:fs";
+import { startServer } from "./serve-static.mjs";
+
+if (!existsSync("out/index.html")) {
+  console.error("✗ out/ not found: build it cloud-configured first (see header)");
+  process.exit(1);
+}
+const { server, url: base } = await startServer("out");
+const run = (file) =>
+  new Promise((ok) => spawn(process.execPath, [file], { stdio: "inherit", env: { ...process.env, BASE_URL: base } }).on("exit", (code) => ok(code ?? 1)));
+let failed = 0;
+for (const [name, file] of [
+  ["sign-up first run", "e2e/signup.cjs"],
+  ["sign-in", "e2e/account.cjs"],
+  ["joining by invite", "e2e/join.cjs"],
+  ["account data", "e2e/privacy.cjs"],
+  ["Pro purchase", "e2e/billing.cjs"],
+]) {
+  console.log(`\n▶ ${name}`);
+  failed += (await run(file)) ? 1 : 0;
+}
+server.close();
+console.log(failed ? `\n✗ ${failed} account e2e suite(s) failed` : "\n✓ account e2e suites passed");
+process.exit(failed ? 1 : 0);
