@@ -36,7 +36,7 @@ export interface ShopRow {
 /** One line of a list's history (WCW-102). member_id is stamped by the database. */
 export interface ActivityRow { id: string; space_id: string; list: string; item_id: string; title: string; action: string; member_id?: string | null; at: string }
 export interface NoteRow { id: string; space_id: string; body: string; created_at?: string }
-export interface PollRow { id: string; space_id: string; question: string; closes_on: string | null; confirmed_option_id: string | null; event_id: string | null; created_at?: string }
+export interface PollRow { id: string; space_id: string; question: string; closes_on: string | null; confirmed_option_id: string | null; event_id: string | null; created_at?: string; hide_votes?: boolean }
 export interface PollOptionRow { id: string; space_id: string; poll_id: string; label: string; starts_at: string | null; ends_at: string | null; position: number }
 /** Who's in (WCW-052). Needs migration 20261215020000_event_responses.sql. */
 export interface ResponseRow { space_id: string; event_id: string; member_id: string; answer: Answer }
@@ -156,6 +156,7 @@ export function rowsToLocal(r: CloudRows, userId: string): { data: CloudData; me
     .map((p) => ({
       id: p.id, spaceId: p.space_id, question: p.question, deadline: orUndef(p.closes_on), createdAt: ms(p.created_at),
       ...(p.confirmed_option_id ? { confirmedOptionId: p.confirmed_option_id } : {}), ...(p.event_id ? { eventId: p.event_id } : {}),
+      ...(p.hide_votes ? { hidden: true } : {}),
       options: (optionsByPoll.get(p.id) ?? [])
         .sort((a, b) => a.position - b.position)
         .map((o) => ({ id: o.id, label: o.label, ...(o.starts_at ? { start: ms(o.starts_at), end: ms(o.ends_at) } : {}), votes: votesByOption.get(o.id) ?? [] })),
@@ -234,7 +235,9 @@ export const noteRow = (n: Note): NoteRow => ({ id: n.id, space_id: n.spaceId, b
 
 export function pollRows(p: Poll, me: MeMap): { poll: PollRow; options: PollOptionRow[]; votes: PollVoteRow[] } {
   return {
-    poll: { id: p.id, space_id: p.spaceId, question: p.question.slice(0, 120), closes_on: p.deadline ?? null, confirmed_option_id: p.confirmedOptionId ?? null, event_id: p.eventId ?? null },
+    poll: { id: p.id, space_id: p.spaceId, question: p.question.slice(0, 120), closes_on: p.deadline ?? null, confirmed_option_id: p.confirmedOptionId ?? null, event_id: p.eventId ?? null,
+      // only sent when on, so a database without the column still takes ordinary polls
+      ...(p.hidden ? { hide_votes: true } : {}) },
     options: p.options.map((o, position) => ({
       id: o.id, space_id: p.spaceId, poll_id: p.id, label: o.label.slice(0, 80), starts_at: o.start ? iso(o.start) : null, ends_at: o.start && o.end ? iso(o.end) : null, position,
     })),

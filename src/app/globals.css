@@ -654,3 +654,9 @@ html[data-motion="reduced"] *, html[data-motion="reduced"] *::before, html[data-
 html[data-motion="reduced"]::view-transition-group(*),
 html[data-motion="reduced"]::view-transition-old(*),
 html[data-motion="reduced"]::view-transition-new(*) { animation: none !important; }
+
+/* Ukrainian (WCW-099): headings and text in Inter with Cyrillic, which Figtree lacks. */
+:root:lang(uk) {
+  --font-inter: var(--font-inter-cyrillic);
+  --font-display-face: var(--font-inter-cyrillic);
+}

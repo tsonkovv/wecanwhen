@@ -39,6 +39,7 @@ import { markTasksSeen, useTasksSeenAt } from "@/lib/seenTasks";
 import { listKey } from "@/lib/seenLists";
 import type { ReplayItem } from "@/lib/domain/replay";
 import { useListReplay } from "@/components/app/useListReplay";
+import { formatLocale, tr } from "@/lib/i18n";
 import { byWhen } from "@/lib/plan";
 import { SharePlanButton } from "@/components/app/SharePlanButton";
 import { downloadPlanIcs } from "@/lib/calendarFile";
@@ -50,6 +51,7 @@ import { payBackText } from "@/lib/domain/budget";
 import { BudgetBoard } from "@/components/app/Budget";
 import { memberCap } from "@/lib/domain/entitlements";
 import { nudgeText, pollState } from "@/lib/domain/pollLoop";
+import { votesHidden } from "@/lib/domain/pollEdit";
 import { billingEnv } from "@/lib/billing";
 import { useProSpaces } from "@/lib/proSpaces";
 import { TrialLine } from "@/components/app/ProExperiment";
@@ -202,7 +204,7 @@ function Shopping({ s, sp }: { s: State; sp: Space }) {
       {shared && (
         <>
           <HStack hAlign="center">
-            <Button variant="ghost" size="md" label="History" icon={<Icon icon={glyph("clock")} />} onClick={() => { haptic("select"); setHistory(true); }} />
+            <Button variant="ghost" size="md" label={tr("History")} icon={<Icon icon={glyph("clock")} />} onClick={() => { haptic("select"); setHistory(true); }} />
           </HStack>
           <ShopHistorySheet s={s} spaceId={sp.id} isOpen={history} onOpenChange={setHistory} />
         </>
@@ -256,6 +258,7 @@ function Polls({ s, sp }: { s: State; sp: Space }) {
   // Only the poll confirmed in this visit gets the "it's decided" moment, not every decided poll on load.
   const [justWon, setJustWon] = useState<string | null>(null);
   const pollActions = (p: Poll): ItemAction[] => [
+    ...(p.confirmedOptionId ? [] : [{ id: "edit", label: "Edit", icon: "pencil", onSelect: () => add("poll", { pollId: p.id }) } as ItemAction]),
     { id: "delete", label: "Delete poll", icon: "trash", isDestructive: true, onSelect: () => { actions.deletePoll(p.id); undo("Poll deleted", () => actions.restore("polls", p)); } },
   ];
   return (
@@ -270,7 +273,9 @@ function Polls({ s, sp }: { s: State; sp: Space }) {
       )}
       {polls.map((p) => {
         const st = pollState(p, sp.members.map((m) => m.id), todayISO());
-        const total = st.total;
+        // Hidden poll (WCW-069): until you vote, no names, counts, bars or leader.
+        const veiled = votesHidden(p, ME, todayISO());
+        const total = veiled ? 0 : st.total;
         const decided = !!p.confirmedOptionId;
         const closesOn = p.deadline ? fmtDayShort(atLocal(p.deadline, "12:00")) : undefined;
         const toNudge = st.notVoted.filter((id) => id !== ME);
@@ -285,7 +290,7 @@ function Polls({ s, sp }: { s: State; sp: Space }) {
             title={p.question}
             when={decided ? winnerLabel : undefined}
             isDecided={decided}
-            note={`${total} vote${total === 1 ? "" : "s"}${!decided && closesOn ? ` · ${st.closed ? "closed" : "closes"} ${closesOn}` : ""}`}
+            note={`${veiled ? "Votes hidden until you vote" : `${total} vote${total === 1 ? "" : "s"}`}${!decided && closesOn ? ` · ${st.closed ? "closed" : "closes"} ${closesOn}` : ""}`}
           >
             <VStack gap={3}>
               {!decided && st.closed && (
@@ -298,7 +303,7 @@ function Polls({ s, sp }: { s: State; sp: Space }) {
               {p.options.map((o) => {
                 const mine = o.votes.includes(voter);
                 const win = p.confirmedOptionId === o.id;
-                const leading = !decided && st.leaders.includes(o.id);
+                const leading = !decided && !veiled && st.leaders.includes(o.id);
                 return (
                   <VStack key={o.id} gap={2}>
                     <Card variant={win ? "green" : mine ? "purple" : "muted"} padding={3} className={win && justWon === p.id ? "poll-won" : undefined}>
@@ -316,7 +321,7 @@ function Polls({ s, sp }: { s: State; sp: Space }) {
                           ) : (
                             <CheckboxInput
                               label={o.label}
-                              description={o.votes.length > 0 ? o.votes.map((v) => (v === ME ? "you" : memberName(s, v))).join(", ") : undefined}
+                              description={!veiled && o.votes.length > 0 ? o.votes.map((v) => (v === ME ? "you" : memberName(s, v))).join(", ") : undefined}
                               value={mine}
                               onChange={(on) => { if (on !== o.votes.includes(voter)) { if (on) haptic("tap"); actions.toggleVote(p.id, o.id, voter); } }}
                             />
@@ -339,7 +344,7 @@ function Polls({ s, sp }: { s: State; sp: Space }) {
                 );
               })}
               <HStack gap={2} justify="between" vAlign="center">
-                {!decided && toNudge.length > 0 ? (
+                {!decided && !veiled && toNudge.length > 0 ? (
                   <Button
                     variant="secondary"
                     label={`Nudge ${toNudge.length === 1 ? nameOf(s, toNudge[0]) : `${toNudge.length} who haven’t voted`}`}
@@ -383,7 +388,7 @@ function Money({ s, sp }: { s: State; sp: Space }) {
   const expenses = s.expenses.filter((e) => e.spaceId === sp.id);
   const settlements = s.settlements.filter((e) => e.spaceId === sp.id);
   const currencies = [...new Set([...expenses.map((e) => e.currency), ...settlements.map((x) => x.currency)])] as Currency[];
-  const loc = typeof navigator !== "undefined" ? navigator.language : "en";
+  const loc = formatLocale();
   const fmt = (n: number, c: Currency) => formatMoney({ amountMinor: n, currency: c }, loc);
   const [paying, setPaying] = useState<{ from: string; to: string; currency: Currency; amountMinor: number } | null>(null);
   const toast = useToast();

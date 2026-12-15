@@ -90,5 +90,5 @@ export default function AddSheets({ step, setStep, opts, nonce }: { step: "pick"
 
 /** Which form an existing item opens in: there is no "all choices" to go back to then. */
 const editingKind = (o: AddOptions): AddKind | null =>
-  o.taskId ? "task" : o.eventId ? "event" : o.expenseId ? "expense" : o.shopId ? "shopping" : null;
-const EDIT_TITLE: Record<AddKind, string> = { task: "To-do", event: "Change plan", expense: "Change cost", shopping: "Change item", poll: "Poll", note: "Note" };
+  o.taskId ? "task" : o.eventId ? "event" : o.expenseId ? "expense" : o.shopId ? "shopping" : o.pollId ? "poll" : null;
+const EDIT_TITLE: Record<AddKind, string> = { task: "To-do", event: "Change plan", expense: "Change cost", shopping: "Change item", poll: "Change poll", note: "Note" };

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { historyFor, KEEP_DAYS, KEEP_PER_LIST, lastTouch, listTitles, logActivity, trimActivity, type Activity } from "./activity";
+import { historyFor, KEEP_DAYS, KEEP_PER_LIST, lastTouch, logActivity, trimActivity, type Activity } from "./activity";
 
 const T = Date.parse("2026-12-15T18:00:00Z");
 let n = 0;
@@ -46,10 +46,4 @@ describe("who did what on a list (WCW-102)", () => {
     ]);
   });
 
-  it("names things the way people say them", () => {
-    expect(listTitles(["Bread"])).toBe("Bread");
-    expect(listTitles(["Bread", "Milk"])).toBe("Bread and Milk");
-    expect(listTitles(["Bread", "Milk", "Eggs"])).toBe("Bread, Milk and Eggs");
-    expect(listTitles(["Bread", "Milk", "Eggs", "Tea", "Rice"])).toBe("Bread, Milk and 3 more");
-  });
 });

@@ -113,20 +113,3 @@ export function historyFor(list: Activity[], spaceId: string, which: ActivityLis
   }
   return out;
 }
-
-/** "Bread", "Bread and Milk", "Bread, Milk and Eggs", "Bread, Milk and 3 more". */
-export function listTitles(titles: string[]): string {
-  if (titles.length <= 1) return titles[0] ?? "";
-  if (titles.length <= 3) return `${titles.slice(0, -1).join(", ")} and ${titles[titles.length - 1]}`;
-  return `${titles.slice(0, 2).join(", ")} and ${titles.length - 2} more`;
-}
-
-/** Past-tense verb for a history line ("Ana bought Bread"). */
-export const VERB: Record<ActivityAction, string> = {
-  added: "added",
-  bought: "bought",
-  unbought: "put back",
-  edited: "changed",
-  removed: "removed",
-  cleared: "cleared",
-};

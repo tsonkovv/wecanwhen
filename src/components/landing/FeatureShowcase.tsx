@@ -15,11 +15,18 @@ const rows: { id: string; tone: string; kicker: string; title: string; body: str
     screen: "find-time", alt: "WeCanWhen Find time: a week grid for you and Jamie with the days you are both free ticked",
   },
   {
+    id: "shifts", tone: "soft-sky", kicker: "Paint your shifts",
+    title: "A month of shifts in a minute.",
+    body: "Pick a shift button and tap or drag across the days. Early, late, night or off: Find time sees it straight away, and a rota repeats with one tap.",
+    points: ["Drag across a week to paint it", "Nights run into the next morning, clocks changing included", "Repeat a rota for the next 4, 8 or 12 weeks"],
+    screen: "paint", alt: "WeCanWhen Paint shifts: a month painted with early, late, night and off days",
+  },
+  {
     id: "polls", tone: "soft-coral", kicker: "Polls that end",
     title: "Put it to a vote. Get a date, not a debate.",
     body: "Suggest a few good times, let people vote, and set when the poll closes. Confirm the winner and it lands in everyone’s calendar.",
     points: ["A closing date so the poll can’t drag on", "Live counts show what’s leading", "Confirmed plans go straight into the shared calendar"],
-    screen: "poll", alt: "WeCanWhen poll “Weekend dinner?” with Saturday 19:00 leading on 4 votes",
+    screen: "poll", alt: "WeCanWhen poll “Weekend dinner?” with Sunday 19:00 leading on 4 votes",
   },
   {
     id: "groceries", tone: "soft-lime", kicker: "Grocery list",

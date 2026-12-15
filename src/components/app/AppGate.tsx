@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useState, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { getState, useAppState } from "@/lib/store";
 import { clearSetupPending, setupPending } from "./setupFlag";
+import { useLangReady } from "@/lib/i18n";
 
 type OnboardingType = typeof import("./Onboarding").Onboarding;
 
@@ -52,7 +53,9 @@ export function AppGate({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (pending && !needsSpace) clearSetupPending();
   }, [pending, needsSpace]);
-  if (!s) return skeleton;
+  // A chosen language's words arrive with the app's first second; wait rather than flash English.
+  const langReady = useLangReady();
+  if (!s || !langReady) return skeleton;
   // Invite links work on a fresh phone: joining replaces onboarding.
   if (!s.profile.onboarded && !joining) return <OnboardingGate />;
   if (needsSpace && !joining) return <OnboardingGate key="space" setupOnly onDone={() => { clearSetupPending(); rerender((n) => n + 1); }} />;

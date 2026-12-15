@@ -49,7 +49,7 @@ export const ITEM_CHECKS: Record<string, Check> = {
   notes: rec({ id: str, spaceId: str, text: str, createdAt: num }),
   polls: rec({
     id: str, spaceId: str, question: str, options: listOf(pollOption), deadline: opt(str),
-    confirmedOptionId: opt(str), eventId: opt(str), createdAt: num,
+    confirmedOptionId: opt(str), eventId: opt(str), createdAt: num, hidden: opt(bool),
   }),
   expenses: rec({ id: str, spaceId: str, title: str, paidBy: str, currency: oneOf(CURRENCIES), totalMinor: int, shares: listOf(share), date: str }),
   settlements: rec({ id: str, spaceId: str, from: str, to: str, currency: oneOf(CURRENCIES), amountMinor: int, date: str }),
