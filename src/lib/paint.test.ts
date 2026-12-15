@@ -171,3 +171,13 @@ describe("stacking (several things on one day)", () => {
     expect(repeatPattern(list, stamps, [me], "2027-05-17", 1, 3)).toBeNull();
   });
 });
+
+describe("names in Pro spaces", () => {
+  it("writes the button's name only where the space is Pro, and someone else's names show as labels", () => {
+    const pro = { spaceId: "p", memberId: "me", label: true };
+    const out = run([], paintDay([], [me, pro], "2027-05-17", gym));
+    expect(out.map((a) => [a.spaceId, a.label])).toEqual([["s", undefined], ["p", "Gym"]]);
+    const theirs = out.map((a) => ({ ...a, memberId: "jo" }));
+    expect(stampsOn(theirs, [], { spaceId: "p", memberId: "jo" }, "2027-05-17").labels).toEqual(["Gym"]);
+  });
+});

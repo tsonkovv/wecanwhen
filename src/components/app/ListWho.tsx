@@ -71,15 +71,17 @@ const withTime = (line: string, at?: number) => (at ? `${line} · ${whenShort(at
  * Nothing for my own doings (I know what I did), in a one-person space, or for older items.
  * To-dos skip "added": a to-do given to you already says so ("New for you").
  */
-export function touchLine(s: State, list: ActivityList, x: Touched): string | undefined {
+export function touchLine(s: State, list: ActivityList, x: Touched, rowPerson?: string): string | undefined {
   if (!isShared(s, x.spaceId)) return undefined;
   const t = lastTouch(x);
   if (!t || t.by === ME || (list === "tasks" && t.action === "added")) return undefined;
   const doing: Doing = t.action === "bought" ? (x.done ? "finished" : "lastTurn") : t.action;
+  // The row already names its person ("Jamie"): "Done · 19:21", not "Jamie · Done by Jamie".
+  if (doing === "finished" && list === "tasks" && t.by === rowPerson) return withTime(tr("Done"), t.at);
   return withTime(byLine(list, doing, false, who(s, x.spaceId, t.by)), t.at);
 }
 export const shopTouchLine = (s: State, x: ShopItem) => touchLine(s, "shopping", x);
-export const taskTouchLine = (s: State, t: Task) => (t.private ? undefined : touchLine(s, "tasks", { ...t, addedBy: t.by }));
+export const taskTouchLine = (s: State, t: Task) => (t.private ? undefined : touchLine(s, "tasks", { ...t, addedBy: t.by }, t.assignee));
 
 /**
  * The whole story, for the top of the item's menu: who added it (the author), who changed it
@@ -108,14 +110,14 @@ export function listTitles(titles: string[]): string {
   return trn(titles.length - 2, "{list} and {n} more", "{list} and {n} more", { list: titles.slice(0, 2).join(", ") });
 }
 
-/** "Ana bought Bread and Milk" / "You ticked off Bins": one sentence per doing, mine or someone's. */
+/** "Ana bought Bread and Milk" / "You finished Bins": one sentence per doing, mine or someone's. */
 function sentence(list: ActivityList, action: ActivityAction, mine: boolean, who: string, things: string, was?: string): string {
-  if (action === "edited" && was) return mine ? tr("You changed {was} to {things}", { was, things }) : tr("{who} changed {was} to {things}", { who, was, things });
+  if (action === "edited" && was) return mine ? tr("You renamed “{was}” to “{things}”", { was, things }) : tr("{who} renamed “{was}” to “{things}”", { who, was, things });
   switch (action) {
     case "added": return mine ? tr("You added {things}", { things }) : tr("{who} added {things}", { who, things });
     case "bought": return mine ? tr("You bought {things}", { things }) : tr("{who} bought {things}", { who, things });
     case "unbought": return mine ? tr("You put {things} back on the list", { things }) : tr("{who} put {things} back on the list", { who, things });
-    case "done": return mine ? tr("You ticked off {things}", { things }) : tr("{who} ticked off {things}", { who, things });
+    case "done": return mine ? tr("You finished {things}", { things }) : tr("{who} finished {things}", { who, things });
     case "undone": return mine ? tr("You reopened {things}", { things }) : tr("{who} reopened {things}", { who, things });
     case "edited": return mine ? tr("You changed {things}", { things }) : tr("{who} changed {things}", { who, things });
     case "removed":

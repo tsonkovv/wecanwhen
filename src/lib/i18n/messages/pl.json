@@ -110,7 +110,6 @@
   "Next week": "Następny tydzień",
   "Days": "Dni",
   "Back to today": "Wróć do dziś",
-  "Paint my shifts": "Zaznacz moje zmiany",
   "Add plan": "Dodaj plan",
   "A free day": "Wolny dzień",
   "{from}–{to}. Nothing else booked.": "{from}–{to}. Nic więcej w planach.",
@@ -352,14 +351,15 @@
   "Added and bought by {who}": "Dodano i kupiono ({who})",
   "Added and done by you": "Dodano i zrobiono (ty)",
   "Added and done by {who}": "Dodano i zrobiono ({who})",
-  "You changed {was} to {things}": "Zmieniono: {was} → {things} (ty)",
-  "{who} changed {was} to {things}": "Zmieniono: {was} → {things} ({who})",
-  "You ticked off {things}": "Odhaczono: {things} (ty)",
-  "{who} ticked off {things}": "Odhaczono: {things} ({who})",
   "You reopened {things}": "Otwarto ponownie: {things} (ty)",
   "{who} reopened {things}": "Otwarto ponownie: {things} ({who})",
   "You deleted {things}": "Usunięto: {things} (ty)",
   "{who} deleted {things}": "Usunięto: {things} ({who})",
   "To-do history": "Historia zadań",
-  "Who adds, does or changes what shows up here for everyone in the space.": "Kto co dodaje, robi lub zmienia, widzą tu wszyscy w przestrzeni."
+  "Who adds, does or changes what shows up here for everyone in the space.": "Kto co dodaje, robi lub zmienia, widzą tu wszyscy w przestrzeni.",
+  "Paint my days": "Zaznacz moje dni",
+  "You renamed “{was}” to “{things}”": "Zmieniono nazwę: „{was}” → „{things}” (ty)",
+  "{who} renamed “{was}” to “{things}”": "Zmieniono nazwę: „{was}” → „{things}” ({who})",
+  "You finished {things}": "Zrobione: {things} (ty)",
+  "{who} finished {things}": "Zrobione: {things} ({who})"
 }

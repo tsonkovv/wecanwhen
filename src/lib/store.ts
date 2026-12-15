@@ -32,7 +32,7 @@ export const ME = "me";
 export interface Member { id: string; name: string; /** has joined with an account (cloud spaces) */ account?: boolean }
 export interface Space { id: string; name: string; kind: SpaceKind; members: Member[]; createdAt: number; owner: string }
 export interface CalEvent { id: string; spaceId: string; title: string; start: number; end: number; allDay: boolean; note?: string; fromPollId?: string; /** Who's in (WCW-052): member id -> going, maybe or can't. */ rsvp?: Record<string, Answer> }
-export interface AvailabilityEntry { id: string; spaceId: string; memberId: string; start: number; end: number; status: AvailabilityStatus }
+export interface AvailabilityEntry { id: string; spaceId: string; memberId: string; start: number; end: number; status: AvailabilityStatus; /** What it is ("Gym", "Night"), written only in Pro spaces, where the group sees it (WCW-056). */ label?: string }
 /** Who ticked it (or did the last turn of a chore) and who last changed it (WCW-103); who added it is TaskDetails.by. */
 export interface Task extends TaskDetails, Omit<Attribution, "addedBy"> { id: string; spaceId: string; title: string; due?: string; assignee?: string; done: boolean; createdAt: number; /** Repeating chore: ticking it off moves it to the next turn (./domain/repeat.ts). */ repeat?: Repeat }
 /** Who added, ticked and last changed it (WCW-103) ride along in Attribution; older items have none. */

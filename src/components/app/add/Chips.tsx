@@ -7,6 +7,7 @@
 import { peopleCount } from "@/lib/counts";
 import { useEffect, useRef, type ReactNode } from "react";
 import { HStack } from "@astryxdesign/core/HStack";
+import { IconButton } from "@astryxdesign/core/IconButton";
 import { Icon } from "@astryxdesign/core/Icon";
 import { Selector } from "@astryxdesign/core/Selector";
 import { Text } from "@astryxdesign/core/Text";
@@ -16,6 +17,7 @@ import { glyph } from "@/components/ui/glyph";
 import { hueFor } from "@/components/ui/spaceHue";
 import { haptic } from "@/lib/prefs";
 import type { State } from "@/lib/store";
+import { QTY_MAX, QTY_PRESETS } from "@/lib/domain/qty";
 
 /**
  * The sideways row itself. Keeps the chosen chip in view: when something else picks it
@@ -102,5 +104,31 @@ export function SpaceChoice({ s, value, onChange, sharedOnly = false }: { s: Sta
       onChange={(v) => v && onChange(v)}
       options={spaces.map((x) => ({ value: x.id, label: x.name, description: x.kind === "personal" ? "Only you" : peopleCount(x.members.length) }))}
     />
+  );
+}
+
+/**
+ * How many (WCW-069, after the founder's "quantity selectors" reel): a −/+ stepper
+ * for one more or less, and quick amounts for the usual pack sizes. The number
+ * ticks in as it changes; each step is a light select tick.
+ */
+export function QtyPicker({ value, onChange, label = "How many" }: { value: number; onChange: (n: number) => void; label?: string }) {
+  const step = (n: number) => { if (n < 1 || n > QTY_MAX || n === value) return; haptic("select"); onChange(n); };
+  return (
+    <VStack gap={2}>
+      <Text type="label">{label}</Text>
+      <ChipStrip>
+        <HStack gap={2} vAlign="center" role="group" aria-label={label}>
+          <IconButton size="lg" variant="secondary" label="One less" icon={<Icon icon={glyph("minus")} />} isDisabled={value <= 1} onClick={() => step(value - 1)} />
+          <Text weight="semibold" hasTabularNumbers aria-live="polite" className="qty-count">
+            <span key={value} className="qty-tick">{value}</span>
+          </Text>
+          <IconButton size="lg" variant="secondary" label="One more" icon={<Icon icon={glyph("plus")} />} isDisabled={value >= QTY_MAX} onClick={() => step(value + 1)} />
+          {QTY_PRESETS.map((n) => (
+            <ToggleButton key={n} label={`${n}`} isPressed={value === n} onPressedChange={() => step(value === n ? 1 : n)} />
+          ))}
+        </HStack>
+      </ChipStrip>
+    </VStack>
   );
 }

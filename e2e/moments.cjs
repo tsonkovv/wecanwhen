@@ -1,6 +1,6 @@
 // Small moments (WCW-100): each kind added from "Add something" lands with its own
-// drawn sign (a plan keeps the confetti burst); editing stays quiet; reduced motion
-// draws nothing. Stills go to SHOTS_DIR when set (for design review).
+// drawn mark in the toast (a plan keeps the confetti burst); a done to-do gets a seal
+// at its tick box; reduced motion floats nothing. Stills go to SHOTS_DIR when set (for design review).
 //   BASE_URL=http://localhost:3000 node e2e/moments.cjs
 const { chromium, devices } = require('playwright');
 const { quiet } = require('./quiet-guide.cjs');
@@ -34,16 +34,21 @@ async function run(b, reduced) {
     await p.waitForTimeout(450);
     await fill(sheet());
     await sheet().locator('button[type=submit]').click();
-    const sel = kind === 'event' ? '.burst' : `.moment-${kind}`;
-    if (reduced) {
-      await p.waitForTimeout(150);
-      ok(await p.locator(sel).count() === 0, `${tag}${label}: nothing drawn`);
+    if (kind === 'event') {
+      if (reduced) { await p.waitForTimeout(150); ok(await p.locator('.burst').count() === 0, `${tag}${label}: no burst`); }
+      else {
+        await p.waitForSelector('.burst', { state: 'attached', timeout: 1500 });
+        if (SHOTS) { await p.waitForTimeout(350); await p.screenshot({ path: `${SHOTS}/moment-${kind}.png` }); }
+        ok(true, `${label}: the confetti burst`);
+        await p.waitForSelector('.burst', { state: 'detached', timeout: 2500 });
+      }
     } else {
-      await p.waitForSelector(sel, { state: 'attached', timeout: 1500 });
-      if (SHOTS) { await p.waitForTimeout(kind === 'event' ? 350 : 560); await p.screenshot({ path: `${SHOTS}/moment-${kind}.png` }); }
-      ok(true, `${label}: its own moment (${sel})`);
-      await p.waitForSelector(sel, { state: 'detached', timeout: 2500 });
-      ok(true, `${label}: and it clears itself`);
+      // Drawn in the toast that says what landed, never floating over another card.
+      const mark = p.locator(`.astryx-toast .moment-mark.moment-${kind}`).first();
+      await mark.waitFor({ timeout: 1500 });
+      ok(await p.locator('.moment').count() === 0, `${tag}${label}: nothing floats over the page`);
+      if (SHOTS && !reduced) { await p.waitForTimeout(600); await p.locator('.astryx-toast').first().screenshot({ path: `${SHOTS}/toast-${kind}.png` }); }
+      ok(true, `${tag}${label}: its own mark leads the toast`);
     }
     await p.waitForTimeout(400);
   }
@@ -55,7 +60,7 @@ async function run(b, reduced) {
   await open().first().waitFor();
   const tickFirst = async () => { const c = open().first(); await c.evaluate((e) => e.scrollIntoView({ block: 'center' })); await c.check(); };
   await tickFirst();
-  if (reduced) ok(await p.locator('.moment, .burst').count() === 0, `${tag}done: nothing drawn`);
+  if (reduced) ok(await p.locator('.moment, .burst').count() === 0, `${tag}done: nothing floats`);
   else {
     await p.waitForSelector('.moment-done', { state: 'attached', timeout: 1500 });
     if (SHOTS) { await p.waitForTimeout(520); await p.screenshot({ path: `${SHOTS}/moment-done.png` }); }
@@ -70,7 +75,9 @@ async function run(b, reduced) {
     while (n > 1) { await tickFirstDue(); await p.waitForTimeout(250); n = await due(); }
     await tickFirstDue();
     await p.waitForSelector('.burst', { state: 'attached', timeout: 1500 });
-    ok(await p.getByText(/All done for now\./).first().isVisible(), 'clearing the last thing due: the full burst and "All done for now."');
+    ok(await p.getByText(/all caught up/).first().isVisible(), 'clearing the last thing due: the full burst and "You’re all caught up."');
+    const toasts = await p.locator('.astryx-toast').allInnerTexts();
+    ok(toasts.some((t) => /all caught up/.test(t)) && !toasts.some((t) => /Done:.*Done:/s.test(t)), `"done" is said once in that toast (${toasts.find((t) => /caught up/.test(t))?.replace(/\s+/g, ' ')})`);
   }
   if (!reduced) {
     // Nothing is left behind on the next screen.

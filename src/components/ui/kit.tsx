@@ -117,11 +117,12 @@ function useTaskVerbs() {
     const today = todayISO();
     const clear = !getState().tasks.some((t) => t.spaceId === before.spaceId && !t.done && (!t.repeat || !t.due || t.due <= today));
     if (clear) celebrate(at); else moment("done", at);
-    const cheer = clear ? "All done for now. " : "";
-    if (after.done) return undoToast(`${cheer}Done: ${before.title}`, () => actions.unfinishTask(before));
+    // Say "done" once: the last one reads "Done: Call the vet. You're all caught up."
+    const cheer = clear ? " You’re all caught up." : "";
+    if (after.done) return undoToast(`Done: ${before.title}.${cheer}`, () => actions.unfinishTask(before));
     // repeating: it stays on the list, moved to the next turn
     const next = [dueText(after.due), after.assignee && after.assignee !== before.assignee ? `${memberName(getState(), after.assignee)}’s turn` : ""].filter(Boolean).join(", ");
-    undoToast(`${cheer}Done: ${before.title}. Next: ${next}`, () => actions.unfinishTask(before));
+    undoToast(`Done: ${before.title}. Next: ${next}${clear ? "." : ""}${cheer}`, () => actions.unfinishTask(before));
   }
   function remove(id: string) {
     const t = getState().tasks.find((x) => x.id === id);
@@ -208,7 +209,7 @@ export function useTaskRows(s: State, showSpace: boolean) {
             <Text hasStrikethrough={t.done} color={t.done ? "secondary" : "primary"} weight="medium">{t.title}</Text>
           </HStack>
         }
-        description={meta || undefined}
+        description={wrapped(meta)}
         startContent={<CheckboxInput label={`Done: ${t.title}`} isLabelHidden value={t.done} onChange={(on) => { if (on !== t.done) finish(t.id); }} />}
         endContent={
           t.due && t.due < todayISO() && !t.done ? <Text type="supporting" color="inherit" className="text-attention">Overdue</Text>
@@ -219,6 +220,9 @@ export function useTaskRows(s: State, showSpace: boolean) {
     );
   };
 }
+
+/** A row's quiet line as a node, so a long one wraps to a second line instead of ending in "…". */
+const wrapped = (line?: string) => (line ? <Text type="supporting" color="secondary">{line}</Text> : undefined);
 
 /** Hold a shopping item for its menu (WCW-093): wrap its rows in `<HoldMenu {...shopMenu}>`. */
 export function useShopMenu() {
@@ -273,7 +277,7 @@ export function useShopRows(s: State) {
       {...holdKey(x.id)}
       swipe={swipeFor(x.id, actionsFor(x.id))}
       label={<Text hasStrikethrough={x.done} color={x.done ? "secondary" : "primary"} weight="medium">{x.title}</Text>}
-      description={shopTouchLine(s, x)}
+      description={wrapped(shopTouchLine(s, x))}
       startContent={<CheckboxInput label={`In the basket: ${x.title}`} isLabelHidden value={x.done} onChange={(on) => { if (on !== x.done) tick(x.id); }} />}
       endContent={x.qty ? <Text type="supporting" color="secondary" hasTabularNumbers>× {x.qty}</Text> : undefined}
     />

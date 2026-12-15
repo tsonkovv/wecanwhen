@@ -110,7 +110,6 @@
   "Next week": "Další týden",
   "Days": "Dny",
   "Back to today": "Zpět na dnešek",
-  "Paint my shifts": "Zakreslit směny",
   "Add plan": "Přidat plán",
   "A free day": "Volný den",
   "{from}–{to}. Nothing else booked.": "{from}–{to}. Nic dalšího naplánováno.",
@@ -352,14 +351,15 @@
   "Added and bought by {who}": "Přidáno a koupeno ({who})",
   "Added and done by you": "Přidáno a hotovo (ty)",
   "Added and done by {who}": "Přidáno a hotovo ({who})",
-  "You changed {was} to {things}": "Změněno: {was} → {things} (ty)",
-  "{who} changed {was} to {things}": "Změněno: {was} → {things} ({who})",
-  "You ticked off {things}": "Odškrtnuto: {things} (ty)",
-  "{who} ticked off {things}": "Odškrtnuto: {things} ({who})",
   "You reopened {things}": "Znovu otevřeno: {things} (ty)",
   "{who} reopened {things}": "Znovu otevřeno: {things} ({who})",
   "You deleted {things}": "Smazáno: {things} (ty)",
   "{who} deleted {things}": "Smazáno: {things} ({who})",
   "To-do history": "Historie úkolů",
-  "Who adds, does or changes what shows up here for everyone in the space.": "Kdo co přidá, udělá nebo změní, uvidí tady všichni v prostoru."
+  "Who adds, does or changes what shows up here for everyone in the space.": "Kdo co přidá, udělá nebo změní, uvidí tady všichni v prostoru.",
+  "Paint my days": "Zakreslit moje dny",
+  "You renamed “{was}” to “{things}”": "Přejmenováno: „{was}“ → „{things}“ (ty)",
+  "{who} renamed “{was}” to “{things}”": "Přejmenováno: „{was}“ → „{things}“ ({who})",
+  "You finished {things}": "Hotovo: {things} (ty)",
+  "{who} finished {things}": "Hotovo: {things} ({who})"
 }

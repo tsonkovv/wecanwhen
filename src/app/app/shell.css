@@ -289,8 +289,8 @@
      poll is decided. Short, transform/opacity only; the app's reduced-motion setting
      and the OS setting both switch them off. */
   @media (prefers-reduced-motion: no-preference) {
-    .whosin-tally, .vote-count, .budget-tick { animation: tick-in var(--dur-quick) cubic-bezier(.23, 1, .32, 1); }
-    .vote-count, .budget-tick { display: inline-block; }
+    .whosin-tally, .vote-count, .budget-tick, .qty-tick { animation: tick-in var(--dur-quick) cubic-bezier(.23, 1, .32, 1); }
+    .vote-count, .budget-tick, .qty-tick { display: inline-block; }
     .poll-won { animation: won-in var(--dur-move) var(--ease-spring); }
     /* WCW-069: a chip read from what you typed settles in beside the field. */
     .quick-chip { animation: chip-in var(--dur-quick) cubic-bezier(.23, 1, .32, 1); }
@@ -298,6 +298,8 @@
 }
 .quick-chip { display: inline-flex; }
 /* A poll option row that appears as you type keeps the full width of the ones above it. */
+/* The stepper's number keeps its width from 1 to 99, so − and + never shift. */
+.qty-count { min-width: 2ch; text-align: center; }
 .quick-chip.opt-row { display: flex; flex-direction: column; }
 @keyframes chip-in { from { opacity: 0; transform: translateY(3px) scale(.96); } }
 @keyframes tick-in { from { opacity: .3; transform: translateY(4px); } }

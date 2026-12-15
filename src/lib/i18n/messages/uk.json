@@ -110,7 +110,6 @@
   "Next week": "Наступний тиждень",
   "Days": "Дні",
   "Back to today": "Назад до сьогодні",
-  "Paint my shifts": "Позначити мої зміни",
   "Add plan": "Додати план",
   "A free day": "Вільний день",
   "{from}–{to}. Nothing else booked.": "{from}–{to}. Більше нічого не заплановано.",
@@ -352,14 +351,15 @@
   "Added and bought by {who}": "Додано й куплено ({who})",
   "Added and done by you": "Додано й зроблено (ти)",
   "Added and done by {who}": "Додано й зроблено ({who})",
-  "You changed {was} to {things}": "Змінено: {was} → {things} (ти)",
-  "{who} changed {was} to {things}": "Змінено: {was} → {things} ({who})",
-  "You ticked off {things}": "Відмічено: {things} (ти)",
-  "{who} ticked off {things}": "Відмічено: {things} ({who})",
   "You reopened {things}": "Знову відкрито: {things} (ти)",
   "{who} reopened {things}": "Знову відкрито: {things} ({who})",
   "You deleted {things}": "Видалено: {things} (ти)",
   "{who} deleted {things}": "Видалено: {things} ({who})",
   "To-do history": "Історія справ",
-  "Who adds, does or changes what shows up here for everyone in the space.": "Хто що додає, робить чи змінює, бачать тут усі в просторі."
+  "Who adds, does or changes what shows up here for everyone in the space.": "Хто що додає, робить чи змінює, бачать тут усі в просторі.",
+  "Paint my days": "Позначити мої дні",
+  "You renamed “{was}” to “{things}”": "Перейменовано: «{was}» → «{things}» (ти)",
+  "{who} renamed “{was}” to “{things}”": "Перейменовано: «{was}» → «{things}» ({who})",
+  "You finished {things}": "Зроблено: {things} (ти)",
+  "{who} finished {things}": "Зроблено: {things} ({who})"
 }
