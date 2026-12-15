@@ -39,6 +39,7 @@ import { downloadPlanIcs } from "@/lib/calendarFile";
 import { KIND_ICON } from "./kinds";
 import { BuyAgain } from "./BuyAgain";
 import { ChipRow, ChipStrip, SpaceChoice } from "./Chips";
+import { votesClearedBy, type OptionDraft } from "@/lib/domain/pollEdit";
 import { ActionError, actions, FORMER_MEMBER, spaceById, ME, parseQty, type Expense, type State } from "@/lib/store";
 import { haptic, weekStartDay } from "@/lib/prefs";
 
@@ -56,6 +57,7 @@ export type AddOptions = {
   eventId?: string;
   expenseId?: string;
   shopId?: string;
+  pollId?: string;
   /** Opened from inside a space (its tab): the space is given, so the form doesn't ask. */
   inSpace?: boolean;
   /** Plan in a free stretch (Today by hour, WCW-066): start and end as HH:MM on `date`. */
@@ -570,10 +572,16 @@ function NoteForm({ s, opts, onDone }: FormProps) {
 
 function PollForm({ s, opts, onDone }: FormProps) {
   const shared = s.spaces.filter((x) => x.kind !== "personal");
-  const [spaceId, setSpaceId] = useState(opts.spaceId && shared.some((x) => x.id === opts.spaceId) ? opts.spaceId : shared.find((x) => x.id === defaultSpaceId(s))?.id ?? shared[0]?.id ?? "");
-  const [q, setQ] = useState(opts.title ?? "");
-  const [options, setOptions] = useState(["", ""]);
-  const [deadline, setDeadline] = useState<string | undefined>();
+  // Changing a poll (WCW-069): its words come back; reworded options lose their votes.
+  const editing = opts.pollId ? s.polls.find((p) => p.id === opts.pollId && !p.confirmedOptionId) : undefined;
+  const [spaceId, setSpaceId] = useState(editing?.spaceId ?? (opts.spaceId && shared.some((x) => x.id === opts.spaceId) ? opts.spaceId : shared.find((x) => x.id === defaultSpaceId(s))?.id ?? shared[0]?.id ?? ""));
+  const [q, setQ] = useState(editing?.question ?? opts.title ?? "");
+  const [options, setOptions] = useState<OptionDraft[]>(() => {
+    const was: OptionDraft[] = editing ? editing.options.map((o) => ({ from: o.id, label: o.label })) : [{ label: "" }, { label: "" }];
+    return editing && was.length < 8 ? [...was, { label: "" }] : was;
+  });
+  const [deadline, setDeadline] = useState<string | undefined>(editing?.deadline);
+  const [hidden, setHidden] = useState(false);
   const [picking, setPicking] = useState(false);
   const [err, setErr] = useState("");
   const [today] = useState(todayISO);
@@ -582,38 +590,48 @@ function PollForm({ s, opts, onDone }: FormProps) {
   const setOption = (i: number, v: string) =>
     setOptions((p) => {
       const parts = /[,\n]/.test(v) ? v.split(/[,\n]/).map((x) => x.trim()).filter(Boolean) : [v];
-      const next = [...p.slice(0, i), ...(parts.length ? parts : [""]), ...p.slice(i + 1)].slice(0, 8);
-      if (next.length < 8 && next[next.length - 1].trim()) next.push("");
+      const rows: OptionDraft[] = (parts.length ? parts : [""]).map((label, k) => ({ label, ...(k === 0 && p[i]?.from ? { from: p[i].from } : {}) }));
+      const next = [...p.slice(0, i), ...rows, ...p.slice(i + 1)].slice(0, 8);
+      if (next.length < 8 && next[next.length - 1].label.trim()) next.push({ label: "" });
       return next;
     });
+  const labels = options.map((o) => o.label);
   // An idea fills the first empty option (and the list grows behind it, as when typing).
-  const takeIdea = (label: string) => { haptic("tap"); const i = options.findIndex((o) => !o.trim()); setOption(i < 0 ? options.length - 1 : i, label); setErr(""); };
+  const takeIdea = (label: string) => { haptic("tap"); const i = labels.findIndex((o) => !o.trim()); setOption(i < 0 ? options.length - 1 : i, label); setErr(""); };
   // What this space asked before, and what those polls offered (WCW-069).
-  const past = useMemo(() => s.polls.filter((p) => p.spaceId === spaceId).map((p) => ({ question: p.question, options: p.options.map((o) => o.label), createdAt: p.createdAt })), [s.polls, spaceId]);
-  const asks = q.trim() ? [] : questionIdeas(past);
-  const ideas = optionIdeas(q, past, options).slice(0, options.length >= 8 ? 0 : 5);
+  const past = useMemo(() => s.polls.filter((p) => p.spaceId === spaceId && p.id !== editing?.id).map((p) => ({ question: p.question, options: p.options.map((o) => o.label), createdAt: p.createdAt })), [s.polls, spaceId, editing?.id]);
+  const asks = q.trim() || editing ? [] : questionIdeas(past);
+  // A date poll from Find time is changed by its words only: no food or film ideas for it.
+  const ideas = editing?.options.some((o) => o.start) ? [] : optionIdeas(q, past, labels).slice(0, options.length >= 8 ? 0 : 5);
   // Two closing days and "Pick day" fit one row on a phone.
   const fri = nextWeekday(addDays(today, 1), 5);
   const closeChips: [string, string][] = [[fri, fri === addDays(today, 1) ? "Tomorrow" : fmtWeekdayShort(fri)], [addDays(today, 7), "In a week"]];
   const offChip = !!deadline && !closeChips.some(([d]) => d === deadline);
-  const filled = options.filter((o) => o.trim()).length;
+  const filled = labels.filter((o) => o.trim()).length;
+  // Said before saving, not after: how many votes this change takes away.
+  const clearing = editing ? votesClearedBy(editing, options) : 0;
   if (!shared.length) return <Text color="secondary">Polls are for shared spaces. Create one in Spaces first.</Text>;
   return (
     <Form
-      submit={filled >= 2 ? `Add poll with ${filled} options` : "Add poll"}
+      submit={editing ? "Save poll" : filled >= 2 ? `Add poll with ${filled} options` : "Add poll"}
       onSubmit={() => {
         if (!q.trim()) return setErr("Ask a question.");
         try {
-          const id = actions.addPoll(spaceId, q, options.map((label) => ({ label })), deadline);
+          if (editing) {
+            const cleared = actions.editPoll(editing.id, q, options, deadline);
+            onDone({ message: cleared ? `Poll saved. ${cleared} vote${cleared === 1 ? "" : "s"} cleared.` : "Poll saved", href: `/app/space?id=${editing.spaceId}&tab=polls`, undo: () => actions.put("polls", editing) });
+            return;
+          }
+          const id = actions.addPoll(spaceId, q, options.map((o) => ({ label: o.label })), deadline, hidden);
           notifyMoment("poll");
-          onDone({ message: "Poll added. Everyone can vote now.", href: `/app/space?id=${spaceId}&tab=polls`, undo: () => actions.deletePoll(id) });
+          onDone({ message: hidden ? "Hidden poll added" : "Poll added. Everyone can vote now.", href: `/app/space?id=${spaceId}&tab=polls`, undo: () => actions.deletePoll(id) });
         } catch (x) {
-          setErr(x instanceof ActionError ? x.message : "Couldn’t add the poll.");
+          setErr(x instanceof ActionError ? x.message : "Couldn’t save the poll.");
         }
       }}
     >
       <VStack gap={2}>
-        <TextInput label="Question" value={q} onChange={(v) => { setQ(v); setErr(""); }} placeholder="Where should we eat?" hasAutoFocus={!opts.title} autoComplete="off" status={err ? { type: "error", message: err } : undefined} />
+        <TextInput label="Question" value={q} onChange={(v) => { setQ(v); setErr(""); }} placeholder="Where should we eat?" hasAutoFocus={!opts.title && !editing} autoComplete="off" status={err ? { type: "error", message: err } : undefined} />
         {asks.length > 0 && (
           <ChipStrip>
             <HStack gap={2} role="group" aria-label="Things people often ask">
@@ -621,16 +639,17 @@ function PollForm({ s, opts, onDone }: FormProps) {
             </HStack>
           </ChipStrip>
         )}
-        {asksForDate(q) && <Text type="supporting" color="secondary">Picking a date? Find time compares everyone’s free days and turns the winner into a plan.</Text>}
+        {!editing && asksForDate(q) && <Text type="supporting" color="secondary">Picking a date? Find time compares everyone’s free days and turns the winner into a plan.</Text>}
       </VStack>
-      {!opts.inSpace && <SpaceChoice s={s} value={spaceId} onChange={setSpaceId} sharedOnly />}
+      {!opts.inSpace && !editing && <SpaceChoice s={s} value={spaceId} onChange={setSpaceId} sharedOnly />}
       <VStack gap={2}>
         <Text type="label">Options</Text>
         {options.map((o, i) => (
-          <span key={i} className={i > 1 ? "quick-chip" : undefined}>
-            <TextInput label={`Option ${i + 1}`} isLabelHidden value={o} onChange={(v) => { setOption(i, v); setErr(""); }} placeholder={i < 2 ? `Option ${i + 1}` : "Add an option"} autoComplete="off" />
+          <span key={i} className={i > 1 ? "quick-chip opt-row" : undefined}>
+            <TextInput label={`Option ${i + 1}`} isLabelHidden value={o.label} onChange={(v) => { setOption(i, v); setErr(""); }} placeholder={i < 2 ? `Option ${i + 1}` : "Add an option"} autoComplete="off" />
           </span>
         ))}
+        {clearing > 0 && <Text type="supporting" color="secondary">Saving clears {clearing} vote{clearing === 1 ? "" : "s"} on the options you changed or removed.</Text>}
         {ideas.length > 0 && (
           <ChipStrip>
             <HStack gap={2} role="group" aria-label="Option ideas">
@@ -651,6 +670,11 @@ function PollForm({ s, opts, onDone }: FormProps) {
         </ChipStrip>
         {picking && <DateInput label="Voting closes" isLabelHidden value={deadline ? asDate(deadline) : undefined} onChange={setDeadline} hasClear format="date_weekday" weekStartsOn={weekStartDay()} />}
       </VStack>
+      {/* Set once, when asking: turning it on later would hide votes people already saw. */}
+      {!editing && (
+        <Switch label="Hide votes until you vote" description="Nobody sees what others picked before choosing." value={hidden} onChange={(on) => { haptic("tap"); setHidden(on); }} labelSpacing="spread" labelPosition="start" />
+      )}
+      {editing?.hidden && <Text type="supporting" color="secondary">Votes stay hidden until each person votes.</Text>}
     </Form>
   );
 }

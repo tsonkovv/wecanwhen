@@ -4,6 +4,7 @@
  * planner state and returns null when it has nothing worth a glance, so an
  * arranged Today never fills up with empty boxes it doesn't need.
  */
+import { votesHidden } from "@/lib/domain/pollEdit";
 import type { ReactNode } from "react";
 import { Avatar } from "@astryxdesign/core/Avatar";
 import { AvatarGroup } from "@astryxdesign/core/AvatarGroup";
@@ -187,7 +188,7 @@ function Polls({ s, today }: WidgetCtx) {
                 href={`/app/space?id=${p.spaceId}&tab=polls`}
                 startContent={<Tile hue="orange"><Icon icon={glyph("poll")} /></Tile>}
                 label={<Text weight="semibold">{p.question}</Text>}
-                description={`${spaceById(s, p.spaceId)?.name ?? ""} · ${votes} vote${votes === 1 ? "" : "s"}`}
+                description={`${spaceById(s, p.spaceId)?.name ?? ""} · ${votesHidden(p, ME, today) ? "votes hidden" : `${votes} vote${votes === 1 ? "" : "s"}`}`}
                 endContent={needsDecision(p, today) ? <Badge variant="info" label="Decide" /> : mine ? <Badge variant="success" label="Voted" /> : <Badge variant="warning" label="Vote" />}
               />
             );

@@ -297,6 +297,8 @@
   }
 }
 .quick-chip { display: inline-flex; }
+/* A poll option row that appears as you type keeps the full width of the ones above it. */
+.quick-chip.opt-row { display: flex; flex-direction: column; }
 @keyframes chip-in { from { opacity: 0; transform: translateY(3px) scale(.96); } }
 @keyframes tick-in { from { opacity: .3; transform: translateY(4px); } }
 @keyframes won-in { from { transform: scale(.97); } }
