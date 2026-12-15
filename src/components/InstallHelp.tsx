@@ -8,6 +8,7 @@ import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/Segme
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
 import { glyph } from "@/components/ui/glyph";
+import { InAppBrowserNotice } from "@/components/InAppBrowserNotice";
 import "@/components/ui/refine.css";
 
 type BIPEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: "accepted" | "dismissed" }> };
@@ -38,6 +39,8 @@ const steps: Record<Platform, React.ReactNode[]> = {
     <>Tap <strong>⋯</strong> or <strong>Share</strong> (the square with an arrow).</>,
     <>Tap <strong>Share</strong> if needed, then <strong>Add to Home Screen</strong>.</>,
     <>Keep <strong>Open as Web App</strong> on, then tap <strong>Add</strong>.</>,
+    // iPhone gives the Home Screen app its own storage, so a Safari sign-in does not carry over (WCW-097).
+    <>Open WeCanWhen from the Home Screen and sign in there. It asks for one emailed code the first time, even if you are signed in here.</>,
   ],
   android: [
     <>Open this page in <strong>Chrome</strong>.</>,
@@ -83,6 +86,7 @@ export function InstallHelp() {
 
   return (
     <VStack gap={4}>
+      <InAppBrowserNotice reason="install" />
       {bip && platform === detected && (
         <Button
           variant="primary"

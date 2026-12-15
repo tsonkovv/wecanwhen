@@ -22,6 +22,7 @@ import { AuthAside, AuthPeek } from "./AuthVisual";
 import { AuthError, sendCode, useAccount, verifyCode } from "@/lib/cloud/auth";
 import { noteSignUp } from "@/lib/channelCount";
 import { CodeInput } from "@/components/ui/CodeInput";
+import { InAppBrowserNotice } from "@/components/InAppBrowserNotice";
 import "@/components/ui/refine.css";
 import { friendLinkTarget } from "@/lib/friendLink";
 import { markSetupPending } from "./setupFlag";
@@ -174,6 +175,8 @@ function AuthCard({ mode, onMode, onSent }: { mode: "signup" | "signin"; onMode:
               : signup ? "Find time, make plans, do life together. In sync on every phone." : "Sign in with a code we email you. No password."}
           </Text>
         </VStack>
+
+        {!sentTo && <InAppBrowserNotice reason="signin" />}
 
         {!sentTo ? (
           <form noValidate onSubmit={(e) => { e.preventDefault(); send(); }}>
