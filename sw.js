@@ -12,10 +12,10 @@
  * The worker only manages its own caches (wcw-*); it never touches on-device
  * data (the app's on-device store), so updates and rollbacks keep users' data.
  */
-const VERSION = "0.4.7-92df4fab373d25c8";
+const VERSION = "0.5.0-f74b2411a76369aa";
 const SHELL = `wcw-shell-${VERSION}`;
 const STATIC = `wcw-static-${VERSION}`;
-const APP_PAGES = ["/app", "/app/calendar", "/app/find-time", "/app/add", "/app/spaces", "/app/space", "/app/you", "/app/settings", "/app/install", "/app/pro", "/", "/t", "/offline"];
+const APP_PAGES = ["/app", "/app/calendar", "/app/find-time", "/app/add", "/app/spaces", "/app/space", "/app/you", "/app/settings", "/app/install", "/app/pro", "/app/notifications", "/", "/t", "/offline"];
 const PAGE_PATHS = new Set(APP_PAGES);
 
 self.addEventListener("install", (event) => {
@@ -132,4 +132,39 @@ self.addEventListener("fetch", (event) => {
       ),
     );
   }
+});
+
+/* Notifications (WCW-059). The server sends a small encrypted payload
+ * { title, body, url, tag }; only links inside the app are opened. */
+self.addEventListener("push", (event) => {
+  let d = {};
+  try { d = event.data ? event.data.json() : {}; } catch { d = { body: event.data ? event.data.text() : "" }; }
+  const url = typeof d.url === "string" && /^\/app(\/|\?|$)/.test(d.url) && !d.url.includes("//") ? d.url : "/app";
+  event.waitUntil(
+    self.registration.showNotification(typeof d.title === "string" && d.title ? d.title : "WeCanWhen", {
+      body: typeof d.body === "string" ? d.body : "",
+      tag: typeof d.tag === "string" ? d.tag : "wcw",
+      renotify: true,
+      icon: "/icons/icon-192.png",
+      badge: "/icons/badge-96.png",
+      data: { url },
+    }),
+  );
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const url = new URL(event.notification.data?.url || "/app", self.location.origin).href;
+  event.waitUntil(
+    (async () => {
+      const wins = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+      const app = wins.find((w) => new URL(w.url).origin === self.location.origin);
+      if (app) {
+        await app.focus();
+        if ("navigate" in app) return app.navigate(url).catch(() => self.clients.openWindow(url));
+        return;
+      }
+      return self.clients.openWindow(url);
+    })(),
+  );
 });
