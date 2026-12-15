@@ -12,7 +12,9 @@ import { StandaloneRedirect } from "@/components/landing/StandaloneRedirect";
 import { MobileMenu } from "@/components/landing/MobileMenu";
 import { StickyCta } from "@/components/landing/StickyCta";
 import { SiteFooter } from "@/components/landing/SiteFooter";
+import { PlanLoop } from "@/components/motion/PlanLoop";
 import "./landing.css";
+import "./motion.css";
 
 export const metadata: Metadata = {
   title: `${BRAND.name} · ${BRAND.tagline}`,
@@ -218,6 +220,7 @@ export default function Landing() {
               <p>Plan it in one tap, or put a few options to a vote. The winner goes straight into the calendar.</p>
             </li>
           </ol>
+          <div className="lp-how-demo"><PlanLoop /></div>
         </section>
 
         <section className="lp-section">
