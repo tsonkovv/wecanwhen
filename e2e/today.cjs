@@ -36,7 +36,8 @@ const rows = (p) => p.$$eval('ul[aria-label="On Today, in order"] > li[data-astr
   ok(await strip.isVisible(), 'Today by hour shows a strip');
   const sw = await strip.evaluate((el) => ({ sw: el.scrollWidth, cw: el.clientWidth }));
   ok(sw.sw > sw.cw * 2, `the strip scrolls sideways (${sw.sw} > ${sw.cw})`);
-  ok(await strip.getByText('You', { exact: true }).isVisible(), 'your own row is on the strip');
+  ok(await strip.locator('[data-who="you"]').count() === 1, 'your own row is on the strip');
+  ok(await p.locator('.hrs-faces').isVisible(), 'faces stay pinned beside the strip');
   const go = await strip.evaluate((el) => { const a = el.scrollLeft; el.scrollLeft = a + 300; return el.scrollLeft !== a; });
   ok(go, 'the strip moves when swiped');
 
