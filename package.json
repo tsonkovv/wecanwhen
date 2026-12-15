@@ -19,6 +19,7 @@
     "e2e:sync:local": "bash scripts/e2e-sync-local.sh",
     "smoke": "node scripts/smoke.mjs",
     "i18n": "node scripts/i18n-keys.mjs",
+    "i18n:export": "node scripts/i18n-export.mjs",
     "verify": "npm run lint && npm test && npm run build:release && npm run typecheck && npm run check:migrations && npm run check:ids",
     "test:db": "bash -c 'eval \"$(scripts/pg-local.sh start)\" && WCW_REQUIRE_DB_TESTS=1 vitest run supabase/tests; s=$?; scripts/pg-local.sh stop; exit $s'",
     "stripe:setup-test": "node scripts/stripe-setup-test.mjs"
