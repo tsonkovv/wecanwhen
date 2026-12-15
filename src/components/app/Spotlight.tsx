@@ -32,7 +32,7 @@ const same = (a: Box | null, b: Box | null) =>
  * Escape and the arrow keys work on every step; focus stays inside and goes back
  * where it was afterwards. Reduced motion: everything just appears.
  */
-export function Spotlight({ steps, label, onClose }: { steps: GuideStep[]; label: string; onClose: (finished: boolean) => void }) {
+export function Spotlight({ steps, label, onClose, onNotify }: { steps: GuideStep[]; label: string; onClose: (finished: boolean) => void; onNotify?: () => Promise<boolean> }) {
   const [i, setI] = useState(0);
   const [box, setBox] = useState<Box | null>(null);
   const [readyAt, setReadyAt] = useState(-1);
@@ -55,6 +55,15 @@ export function Spotlight({ steps, label, onClose }: { steps: GuideStep[]; label
     onClose(true);
   }, [onClose]);
   const back = useCallback(() => setI((n) => Math.max(0, n - 1)), []);
+  // Notifications card (WCW-059): the browser's own permission prompt, from this tap.
+  const [asking, setAsking] = useState(false);
+  const notify = useCallback(async () => {
+    setAsking(true);
+    const on = await onNotify?.().catch(() => false);
+    setAsking(false);
+    if (on && !last) setI((n) => n + 1);
+    else onClose(!!on);
+  }, [onNotify, onClose, last]);
 
   // Open the step's page if it lives elsewhere.
   useEffect(() => {
@@ -159,10 +168,12 @@ export function Spotlight({ steps, label, onClose }: { steps: GuideStep[]; label
           </ol>
         )}
         <HStack gap={2} justify="between" vAlign="center">
-          {last && !step.install ? <span /> : <Button variant="ghost" label={step.install ? "Not now" : "Skip"} onClick={() => onClose(step.install === true)} />}
+          {last && !step.install && !step.notify ? <span /> : <Button variant="ghost" label={step.install || step.notify ? "Not now" : "Skip"} onClick={() => onClose(step.install === true)} />}
           <HStack gap={2}>
-            {i > 0 && <Button variant="secondary" label="Back" onClick={back} />}
-            {step.install && canPrompt
+            {i > 0 && !step.notify && !steps[i - 1]?.notify && <Button variant="secondary" label="Back" onClick={back} />}
+            {step.notify
+              ? <Button variant="primary" label="Turn on" onClick={notify} isLoading={asking} />
+              : step.install && canPrompt
               ? <Button variant="primary" label="Install" onClick={install} />
               : <Button variant="primary" label={step.install ? "Got it" : last ? "Done" : i === 0 ? "Show me" : "Next"} onClick={next} />}
           </HStack>

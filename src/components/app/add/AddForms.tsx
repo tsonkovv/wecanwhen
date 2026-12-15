@@ -7,6 +7,7 @@
  * a quantity, amounts accept "12,50", "€ 1 234,50" or "1,234.50" and show what
  * was understood before saving.
  */
+import { notifyMoment } from "@/lib/push";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { Button } from "@astryxdesign/core/Button";
 import { DateInput } from "@astryxdesign/core/DateInput";
@@ -91,6 +92,7 @@ function EventForm({ s, opts, onDone }: FormProps) {
         if (!allDay && to <= from && !(to < "06:00")) return setErr("End after it starts (or before 06:00 for overnight).");
         const iv = allDay ? intervalFrom(date, "00:00", "00:00") : intervalFrom(date, from, to);
         const id = actions.addEvent({ spaceId, title: title.trim(), allDay, ...iv });
+        notifyMoment("plan");
         onDone({ message: `“${title.trim()}” is in the calendar`, href: "/app/calendar", undo: () => actions.deleteEvent(id), celebrate: true });
       }}
     >
@@ -230,6 +232,7 @@ function PollForm({ s, opts, onDone }: FormProps) {
         if (!q.trim()) return setErr("Ask a question.");
         try {
           const id = actions.addPoll(spaceId, q, options.map((label) => ({ label })), deadline);
+          notifyMoment("poll");
           onDone({ message: "Poll created. Everyone can vote now.", href: `/app/space?id=${spaceId}&tab=polls`, undo: () => actions.deletePoll(id) });
         } catch (x) {
           setErr(x instanceof ActionError ? x.message : "Couldn’t create the poll.");

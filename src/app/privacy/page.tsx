@@ -116,6 +116,14 @@ export default function Privacy() {
         free times, links, cookies or IDs, and is not linked to you or your device. Errors in the app are recorded only
         on your device and are sent to us only if you copy a report and email it to us yourself.
       </p>
+      <p>
+        When Pro is on sale we may compare two ways of offering it in shared spaces: Pro features locked with an
+        upgrade option, or a short free Pro trial with no card. Each shared space is put in one group the first time
+        its owner or an admin opens a Pro screen, and stays there. We store that group and, if a trial is started, its
+        start and end date, with the space on our servers; nothing is stored in your browser for it. We also count how
+        often the Pro screens are seen and tapped, as one number per group, step and day, with no names, spaces or IDs.
+        When a space is deleted, its group and trial dates are deleted with it.
+      </p>
 
       <h2>Cookies and storage on your device</h2>
       <p>
@@ -143,6 +151,7 @@ export default function Privacy() {
       <ul>
         <li>To run your account and the spaces you use, and to send sign-in codes: to perform our contract with you (GDPR art. 6(1)(b)).</li>
         <li>To keep the service secure, prevent abuse and fix problems, including sign-in records and server logs: our legitimate interest in a safe, working service (art. 6(1)(f)).</li>
+        <li>To compare how Pro is offered, as described in What we count: our legitimate interest in pricing Pro fairly and keeping the free plan sustainable (art. 6(1)(f)).</li>
         <li>To answer your emails: to perform our contract with you, or our legitimate interest in helping people who contact us.</li>
         <li>To keep invoices and tax records once Pro is on sale: legal obligation (art. 6(1)(c)).</li>
       </ul>

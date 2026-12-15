@@ -24,7 +24,7 @@ import { Tile } from "@/components/ui/kit";
 import { hueFor } from "@/components/ui/spaceHue";
 import { fmtDateLong, greeting, todayISO } from "@/lib/dates";
 import { AGE_RANGES, WORK, type AgeRange, type Work } from "@/lib/aboutYou";
-import type { SpaceKind } from "@/lib/domain/entitlements";
+import { PLAN_LIMITS, type SpaceKind } from "@/lib/domain/entitlements";
 
 export const kinds: { kind: SpaceKind; label: string; hint: string; icon: IconName; hue: "orange" | "green" | "purple" | "blue" }[] = [
   { kind: "couple", label: "Couple", hint: "Two schedules, one life", icon: "heart", hue: "orange" },
@@ -137,7 +137,7 @@ export function WhoForStep({ onCreate, onBack, onKind }: { onCreate: (first: Fir
             enterKeyHint="go"
           />
         ))}
-        {!solo && kind !== "couple" && people.length < 7 && <Button variant="ghost" label="Add another person" icon={<Icon icon={glyph("plus")} />} onClick={() => setPeople((p) => [...p, ""])} />}
+        {!solo && kind !== "couple" && people.length < PLAN_LIMITS.free.membersPerSharedSpace - 1 && <Button variant="ghost" label="Add another person" icon={<Icon icon={glyph("plus")} />} onClick={() => setPeople((p) => [...p, ""])} />}
         <Button type="submit" variant="primary" size="lg" width="100%" label={solo ? "Start planning" : `Create ${label}`} />
         {!solo && <Text type="supporting" color="secondary" textWrap="pretty">They can join from their own phones later. You can rename the space any time.</Text>}
         {onBack && <Button variant="ghost" width="100%" label="Back" onClick={onBack} />}

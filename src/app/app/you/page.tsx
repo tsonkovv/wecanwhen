@@ -135,7 +135,7 @@ export default function YouPage() {
         <Tile hue="purple"><Icon icon={glyph("star")} /></Tile>
         <span className="you-pro-text">
           <strong>WeCanWhen Pro</strong>
-          <span>Up to 25 people in one shared space you choose</span>
+          <span>Up to 8 people in one shared space you choose</span>
         </span>
         {chevron}
       </Link>

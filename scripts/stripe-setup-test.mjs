@@ -52,7 +52,7 @@ if (!product) {
   const found = await stripe.products.search({ query: "metadata['wcw_product']:'pro'" }).catch(() => ({ data: [] }));
   product = found.data[0] ?? (await stripe.products.create({
     name: "WeCanWhen Pro",
-    description: "Pro for one shared space: up to 25 people. Everyone in the space benefits.",
+    description: "Pro for one shared space: up to 8 people. Everyone in the space benefits.",
     metadata: { wcw_product: "pro" },
   }));
 }
