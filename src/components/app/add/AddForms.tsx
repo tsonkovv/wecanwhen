@@ -8,7 +8,7 @@
  * was understood before saving.
  */
 import { notifyMoment } from "@/lib/push";
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { Badge } from "@astryxdesign/core/Badge";
 import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
@@ -21,12 +21,14 @@ import { Text } from "@astryxdesign/core/Text";
 import { TextArea } from "@astryxdesign/core/TextArea";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import { TimeInput } from "@astryxdesign/core/TimeInput";
+import { Token } from "@astryxdesign/core/Token";
 import { ToggleButton } from "@astryxdesign/core/ToggleButton";
 import { VStack } from "@astryxdesign/core/VStack";
 import { glyph } from "@/components/ui/glyph";
 import { asDate, asTime } from "@/components/ui/dateTypes";
 import { defaultSpaceId } from "@/components/app/SpaceSwitcher";
-import { atLocal, fmtTime, intervalFrom, todayISO } from "@/lib/dates";
+import { addDays, atLocal, fmtDateShort, fmtWeekdayShort, fmtTime, hhmmFromMs, intervalFrom, todayISO } from "@/lib/dates";
+import { nextWeekday, parseQuickPlan, removeSpans, stillAhead, usualSlot, type QuickSpan } from "@/lib/domain/quickEntry";
 import { formatMoney, parseAmountMinor, splitEqually, type Currency } from "@/lib/domain/money";
 import { repeatLabel, type RepeatUnit } from "@/lib/domain/repeat";
 import { clean, DEFAULT_MINS, KIND_LABEL, LENGTHS, LIMITS, lengthLabel, TASK_KINDS, type TaskKind } from "@/lib/domain/taskDetails";
@@ -34,7 +36,7 @@ import { useCanAddDetails } from "@/lib/taskPro";
 import { downloadPlanIcs } from "@/lib/calendarFile";
 import { KIND_ICON } from "./kinds";
 import { ActionError, actions, FORMER_MEMBER, spaceById, ME, type State } from "@/lib/store";
-import { weekStartDay } from "@/lib/prefs";
+import { haptic, weekStartDay } from "@/lib/prefs";
 
 export type AddKind = "event" | "task" | "shopping" | "poll" | "expense" | "note";
 export type Added = { message: string; href: string; undo?: () => void; celebrate?: boolean };
@@ -84,36 +86,122 @@ function SpaceField({ s, value, onChange, sharedOnly = false }: { s: State; valu
 
 const nameOf = (s: State, id: string) => (id === ME ? "Me" : s.spaces.flatMap((x) => x.members).find((m) => m.id === id)?.name ?? FORMER_MEMBER);
 
+type Pick = { date?: string; from?: string; to?: string; allDay?: boolean };
+const SLOT_CHIPS: { label: string; from: string; to: string }[] = [
+  { label: "Morning", from: "09:00", to: "12:00" },
+  { label: "Lunch", from: "12:30", to: "13:30" },
+  { label: "Afternoon", from: "15:00", to: "17:00" },
+  { label: "Evening", from: "19:00", to: "21:00" },
+];
+
+/**
+ * New plan (WCW-069). One line does most of it: "Dinner Fri 7pm" sets the day and the
+ * time as you type, and shows what it understood as chips you can take off again.
+ * Day and time chips cover the usual picks in one tap; the pickers stay for the rest.
+ * Whatever you touched last wins: picking a day after typing "Fri" keeps your pick.
+ */
 function EventForm({ s, opts, onDone }: FormProps) {
+  // The clock when the sheet opened: enough for "later today", and keeps render pure.
+  const [{ today, now }] = useState(() => ({ today: todayISO(), now: hhmmFromMs(Date.now()) }));
   const [spaceId, setSpaceId] = useState(opts.spaceId ?? defaultSpaceId(s));
-  const [title, setTitle] = useState("");
-  const [date, setDate] = useState(opts.date ?? todayISO());
-  const [allDay, setAllDay] = useState(false);
-  const [from, setFrom] = useState("18:00");
-  const [to, setTo] = useState("20:00");
+  const [line, setLine] = useState("");
+  const [pick, setPick] = useState<Pick>({ date: opts.date });
   const [err, setErr] = useState("");
+  const q = useMemo(() => parseQuickPlan(line, today, now), [line, today, now]);
+  const usual = useMemo(
+    () => usualSlot([...s.events].filter((e) => !e.allDay).sort((a, b) => b.start - a.start).map((e) => ({ from: hhmmFromMs(e.start), to: hhmmFromMs(e.end) }))),
+    [s.events],
+  );
+  const date = pick.date ?? q.date ?? today;
+  const allDay = pick.allDay ?? q.allDay ?? false;
+  const fallback = stillAhead(usual, date === today, now);
+  const from = pick.from ?? q.from ?? fallback.from;
+  const to = pick.to ?? q.to ?? fallback.to;
+  const title = (q.title || line).trim();
+
+  const type = (v: string) => {
+    const next = parseQuickPlan(v, today, now);
+    // Typing a new day or time takes over from an earlier pick; the pickers win otherwise.
+    setPick((p) => ({
+      ...p,
+      ...(next.date !== q.date ? { date: undefined } : {}),
+      ...(next.from !== q.from || next.allDay !== q.allDay ? { from: undefined, to: undefined, allDay: undefined } : {}),
+    }));
+    setLine(v);
+    setErr("");
+  };
+  const unread = (span: QuickSpan) => type(removeSpans(line, [span]).trim());
+  const dayChips = [today, addDays(today, 1), ...[6, 0].map((wd) => nextWeekday(today, wd))].filter((d, i, a) => a.indexOf(d) === i);
+  const dayChipLabel = (d: string) => (d === today ? "Today" : d === addDays(today, 1) ? "Tomorrow" : fmtWeekdayShort(d));
+
   return (
     <Form
       submit="Add plan"
       onSubmit={() => {
-        if (!title.trim()) return setErr("Give the plan a name.");
+        if (!title) return setErr(line.trim() ? "Add what the plan is, like “Dinner”." : "Give the plan a name.");
         if (!allDay && to <= from && !(to < "06:00")) return setErr("End after it starts (or before 06:00 for overnight).");
         const iv = allDay ? intervalFrom(date, "00:00", "00:00") : intervalFrom(date, from, to);
-        const id = actions.addEvent({ spaceId, title: title.trim(), allDay, ...iv });
+        const t = title.charAt(0).toUpperCase() + title.slice(1);
+        const id = actions.addEvent({ spaceId, title: t, allDay, ...iv });
         notifyMoment("plan");
-        onDone({ message: `“${title.trim()}” is in the calendar`, href: "/app/calendar", undo: () => actions.deleteEvent(id), celebrate: true });
+        onDone({ message: `“${t}” is in the calendar`, href: "/app/calendar", undo: () => actions.deleteEvent(id), celebrate: true });
       }}
     >
-      <TextInput label="What" value={title} onChange={(v) => { setTitle(v); setErr(""); }} placeholder="Dinner at ours" hasAutoFocus enterKeyHint="next" status={err ? { type: "error", message: err } : undefined} />
+      <VStack gap={2}>
+        <TextInput
+          label="What"
+          value={line}
+          onChange={type}
+          placeholder="Dinner Fri 7pm"
+          description={q.spans.length || q.timeGuessed ? undefined : "Add a day or time to the name and it fills in below."}
+          hasAutoFocus
+          enterKeyHint="done"
+          autoComplete="off"
+          status={err ? { type: "error", message: err } : undefined}
+        />
+        {(q.spans.length > 0 || q.timeGuessed) && (
+          <HStack gap={2} wrap="wrap" vAlign="center" aria-live="polite">
+            {q.spans.map((sp) => (
+              <span key={`${sp.kind}-${line.slice(sp.start, sp.end)}`} className="quick-chip">
+                <Token
+                  size="sm"
+                  color="purple"
+                  icon={<Icon icon={glyph(sp.kind === "day" ? "calendar" : "clock")} />}
+                  label={sp.kind === "day" ? fmtDateShort(q.date!) : sp.kind === "allDay" ? "All day" : `${q.from}–${q.to}`}
+                  description={`Read from “${line.slice(sp.start, sp.end).trim()}”. Remove to take it out.`}
+                  onRemove={() => unread(sp)}
+                />
+              </span>
+            ))}
+            {q.timeGuessed && pick.from === undefined && (
+              <span className="quick-chip"><Text type="supporting" color="secondary" hasTabularNumbers>Usually {q.from}–{q.to}</Text></span>
+            )}
+          </HStack>
+        )}
+      </VStack>
       <SpaceField s={s} value={spaceId} onChange={setSpaceId} />
-      <DateInput label="Day" value={asDate(date)} onChange={(v) => v && setDate(v)} format="date_weekday" weekStartsOn={weekStartDay()} />
-      <Switch label="All day" value={allDay} onChange={setAllDay} labelSpacing="spread" labelPosition="start" />
-      {!allDay && (
-        <HStack gap={3}>
-          <TimeInput label="From" value={asTime(from)} onChange={(v) => v && setFrom(v)} width="100%" hourFormat="24h" />
-          <TimeInput label="To" value={asTime(to)} onChange={(v) => v && setTo(v)} width="100%" hourFormat="24h" />
+      <VStack gap={2}>
+        <DateInput label="Day" value={asDate(date)} onChange={(v) => v && setPick((p) => ({ ...p, date: v }))} format="date_weekday" weekStartsOn={weekStartDay()} />
+        <HStack gap={2} wrap="wrap" role="group" aria-label="Quick days">
+          {dayChips.map((d) => (
+            <ToggleButton key={d} size="sm" label={dayChipLabel(d)} isPressed={date === d} onPressedChange={() => { haptic("tap"); setPick((p) => ({ ...p, date: d })); }} />
+          ))}
         </HStack>
-      )}
+      </VStack>
+      <VStack gap={2}>
+        <HStack gap={2} wrap="wrap" role="group" aria-label="Quick times">
+          {SLOT_CHIPS.map((c) => (
+            <ToggleButton key={c.label} size="sm" label={c.label} isPressed={!allDay && from === c.from && to === c.to} onPressedChange={() => { haptic("tap"); setPick((p) => ({ ...p, from: c.from, to: c.to, allDay: false })); }} />
+          ))}
+          <ToggleButton size="sm" label="All day" isPressed={allDay} onPressedChange={(on) => { haptic("tap"); setPick((p) => ({ ...p, allDay: on })); }} />
+        </HStack>
+        {!allDay && (
+          <HStack gap={3}>
+            <TimeInput label="From" value={asTime(from)} onChange={(v) => v && setPick((p) => ({ ...p, from: v, to: p.to ?? to, allDay: false }))} width="100%" hourFormat="24h" />
+            <TimeInput label="To" value={asTime(to)} onChange={(v) => v && setPick((p) => ({ ...p, to: v, from: p.from ?? from, allDay: false }))} width="100%" hourFormat="24h" />
+          </HStack>
+        )}
+      </VStack>
     </Form>
   );
 }

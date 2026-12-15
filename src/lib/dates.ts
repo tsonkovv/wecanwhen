@@ -94,6 +94,9 @@ export const fmtDateLong = (iso: string) =>
   new Intl.DateTimeFormat(L(), { weekday: "long", day: "numeric", month: "long" }).format(parseISODate(iso));
 export const fmtDateShort = (iso: string) =>
   new Intl.DateTimeFormat(L(), { weekday: "short", day: "numeric", month: "short" }).format(parseISODate(iso));
+/** "Sat": a day within the coming week. */
+export const fmtWeekdayShort = (iso: string) =>
+  new Intl.DateTimeFormat(L(), { weekday: "short" }).format(parseISODate(iso));
 export const fmtWeekdayNarrow = (iso: string) =>
   new Intl.DateTimeFormat(L(), { weekday: "narrow" }).format(parseISODate(iso));
 export const fmtRange = (a: string, b: string) => {

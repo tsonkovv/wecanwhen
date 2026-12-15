@@ -15,6 +15,7 @@
  *  11. e2e/paint.cjs    Paint shifts: drag and finger-drag paint, tap off, eraser, Undo, own buttons
  *  12. e2e/today.cjs    Today cards: order by kind of space; Arrange Today (Pro, or NEXT_PUBLIC_PRO_PREVIEW=1)
  *  13. e2e/todos.cjs    Detailed to-dos: details on the list, New for you, Calendar, Find time busy, Pro hint
+ *  14. e2e/quick.cjs    Smarter Add forms: plan typed as one line, chips read from it, day/time chips
  * Set BASE_URL to run flow.cjs against an already running server instead.
  * Set SCREENSHOT_DIR to keep screenshots out of docs/ (CI does).
  */
@@ -60,6 +61,8 @@ console.log("\n▶ Today cards");
 failed += (await run("e2e/today.cjs")) ? 1 : 0;
 console.log("\n▶ Detailed shared to-dos");
 failed += (await run("e2e/todos.cjs")) ? 1 : 0;
+console.log("\n▶ smarter Add forms");
+failed += (await run("e2e/quick.cjs")) ? 1 : 0;
 server?.close();
 console.log(failed ? `\n✗ ${failed} e2e suite(s) failed` : "\n✓ e2e suites passed");
 process.exit(failed ? 1 : 0);
