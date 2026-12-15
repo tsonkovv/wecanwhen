@@ -20,6 +20,7 @@ import { actions, ActionError, useAppState } from "@/lib/store";
 import { cloudEnabled } from "@/lib/cloud/client";
 import { AuthAside, AuthPeek } from "./AuthVisual";
 import { AuthError, sendCode, useAccount, verifyCode } from "@/lib/cloud/auth";
+import { noteSignUp } from "@/lib/channelCount";
 import { CodeInput } from "@/components/ui/CodeInput";
 import "@/components/ui/refine.css";
 import { friendLinkTarget } from "@/lib/friendLink";
@@ -146,7 +147,7 @@ function AuthCard({ mode, onMode, onSent }: { mode: "signup" | "signin"; onMode:
       onSent(true);
     });
   };
-  const verify = (c = code) => { if (sentTo) void run(() => verifyCode(sentTo, c)); };
+  const verify = (c = code) => { if (sentTo) void run(async () => { await verifyCode(sentTo, c); if (signup) noteSignUp(); }); };
   const step = !sentTo ? 1 : 2;
 
   return (

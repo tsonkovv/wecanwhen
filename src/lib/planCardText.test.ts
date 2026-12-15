@@ -35,5 +35,5 @@ describe("cardPeople", () => {
 });
 
 it("shareText", () => {
-  expect(shareText("Dinner at Noor’s", "Sat 19 Dec, 19:00")).toBe("It’s a plan: Dinner at Noor’s, Sat 19 Dec, 19:00.");
+  expect(shareText("Dinner at Noor’s", "Sat 19 Dec, 19:00")).toBe("It’s a plan: Dinner at Noor’s, Sat 19 Dec, 19:00. wecanwhen.app/?s=plan");
 });
