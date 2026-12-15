@@ -28,7 +28,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
   await p.getByRole('heading', { name: 'Nastavení' }).waitFor({ timeout: 5000 });
   ok(true, 'choosing Čeština translates the screen at once');
   ok(await p.evaluate(() => document.documentElement.lang) === 'cs', '<html lang> follows');
-  ok(await p.locator('.nav').getByText('Dnes').isVisible(), 'tab bar in Czech');
+  ok(await p.locator('.nav').getByRole('link', { name: 'Dnes' }).count() === 1 && await p.locator('.nav').getByText('Já').isVisible(), 'tab bar in Czech');
   ok(await p.getByText(/Příští týden začne/).isVisible(), 'preview line in Czech');
   ok(await p.getByText('Některé obrazovky jsou zatím anglicky').count() > 0 || await p.getByText(/zatím anglicky/).isVisible(), 'partial language says so');
   if (SHOTS) await p.screenshot({ path: `${SHOTS}/language-cs.png`, fullPage: true });

@@ -1,0 +1,91 @@
+// Tab bar with expanding labels (WCW-104): on phones the tabs are icons and the one
+// you are on opens into a pill with its name; the name fits whole at 320 px in every
+// language, the others stay reachable by name, every target is at least 40 px, the
+// bar keeps its place above the page during a page change, and the side bar on wide
+// screens shows every name.
+//   BASE_URL=http://localhost:3000 node e2e/tab-bar.cjs
+const { chromium } = require('playwright');
+const { quiet } = require('./quiet-guide.cjs');
+const fs = require('fs');
+const path = require('path');
+// Every app language, so a new one is checked the day it lands.
+const LANGS = ['en', ...fs.readdirSync(path.join(__dirname, '../src/lib/i18n/messages')).filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5)).sort()];
+const B = process.env.BASE_URL || 'http://localhost:3000';
+const SHOTS = process.env.SCREENSHOT_DIR;
+const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓', m); };
+
+async function open(b, lang, viewport) {
+  const ctx = await quiet(b, { viewport, isMobile: viewport.width < 900, hasTouch: viewport.width < 900 });
+  await ctx.addInitScript((lang) => { if (!localStorage.getItem('wcw-prefs')) localStorage.setItem('wcw-prefs', JSON.stringify({ language: lang })); }, lang);
+  const p = await ctx.newPage();
+  await p.goto(B + '/app');
+  await p.getByRole('button', { name: /demo/i }).click();
+  await p.waitForSelector('.nav');
+  return { ctx, p };
+}
+
+const measure = (p) => p.evaluate(() => {
+  const tabs = [...document.querySelectorAll('.nav .tab')];
+  const on = tabs.find((t) => t.getAttribute('aria-current') === 'page');
+  const name = on.querySelector('.tab-label > span');
+  const shown = tabs.filter((t) => t.querySelector('.tab-label > span').getBoundingClientRect().width > 1).length;
+  const targets = [...tabs, document.querySelector('.nav .add')].map((e) => e.getBoundingClientRect()).map((r) => Math.min(r.width, r.height));
+  const bar = document.querySelector('.nav').getBoundingClientRect();
+  const last = document.querySelector('.nav li:last-child').getBoundingClientRect();
+  return { name: name.textContent, whole: name.scrollWidth <= name.clientWidth, shown, smallest: Math.min(...targets), inside: last.right <= bar.right };
+});
+
+(async () => {
+  const b = await chromium.launch();
+  const errors = [];
+
+  for (const lang of LANGS) {
+    const { ctx, p } = await open(b, lang, { width: 320, height: 640 });
+    p.on('pageerror', (e) => errors.push(e.message));
+    for (let i = 0; i < 4; i++) {
+      await p.locator('.nav .tab').nth(i).click();
+      await p.waitForFunction((i) => document.querySelectorAll('.nav .tab')[i].getAttribute('aria-current') === 'page', i);
+      await p.waitForTimeout(500);
+      const m = await measure(p);
+      ok(m.whole && m.shown === 1 && m.smallest >= 40 && m.inside, `${lang} 320 px: "${m.name}" shown whole, the others icons only, targets ≥ 40 px (${m.smallest})`);
+    }
+    if (lang === 'en') {
+      // Folded names still name their links for screen readers and tests.
+      const nav = p.getByRole('navigation', { name: 'Main' });
+      for (const n of ['Today', 'Calendar', 'Spaces', 'You']) ok(await nav.getByRole('link', { name: n }).count() === 1, `link "${n}" keeps its name`);
+      // During a page change the bar is its own layer, kept above the page.
+      if (await p.evaluate(() => typeof document.startViewTransition === 'function')) {
+        await p.evaluate(() => { window.__vt = new Set(); const t = setInterval(() => document.getAnimations().forEach((a) => a.effect?.pseudoElement && window.__vt.add(a.effect.pseudoElement)), 10); setTimeout(() => clearInterval(t), 800); });
+        await nav.getByRole('link', { name: 'Today' }).click();
+        await p.waitForTimeout(900);
+        const seen = await p.evaluate(() => [...window.__vt].join(' '));
+        ok(/view-transition-group\(page\)/.test(seen) && !/view-transition-old\(tab-bar\)/.test(seen), 'page cross-fades under a live bar (no ghost of the old bar)');
+      }
+    }
+    if (SHOTS) await p.screenshot({ path: `${SHOTS}/tab-bar-${lang}.png` });
+    await ctx.close();
+  }
+
+  // Reduced motion: the bar switches at once.
+  {
+    const { ctx, p } = await open(b, 'en', { width: 390, height: 760 });
+    await p.emulateMedia({ reducedMotion: 'reduce' });
+    await p.locator('.nav .tab').nth(1).click();
+    await p.waitForFunction(() => document.querySelectorAll('.nav .tab')[1].getAttribute('aria-current') === 'page');
+    await p.waitForTimeout(40);
+    const m = await measure(p);
+    ok(m.name === 'Calendar' && m.whole && m.shown === 1, 'reduced motion: the pill opens at once');
+    await ctx.close();
+  }
+
+  // Wide screens: the side bar shows every name.
+  {
+    const { ctx, p } = await open(b, 'pl', { width: 1100, height: 800 });
+    const m = await measure(p);
+    ok(m.shown === 4 && m.whole, 'side bar shows all four names');
+    await ctx.close();
+  }
+
+  ok(errors.length === 0, `no page errors ${JSON.stringify(errors)}`);
+  await b.close();
+})().catch((e) => { console.error(e.message); process.exit(1); });

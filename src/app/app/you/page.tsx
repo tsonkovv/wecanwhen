@@ -32,6 +32,7 @@ import type { Currency } from "@/lib/domain/money";
 import { ActionError, ME, actions, useAppState } from "@/lib/store";
 import { clearAboutYou } from "@/lib/prefs";
 import { pushIsOn } from "@/lib/push";
+import { useI18n } from "@/lib/i18n";
 
 const noop = () => () => {};
 const isStandalone = () =>
@@ -56,6 +57,7 @@ const chevron = <Icon icon="chevronRight" color="secondary" />;
  */
 export default function YouPage() {
   const s = useAppState()!;
+  const { tr, trn } = useI18n();
   const toast = useUndoToast();
   const { ready, session } = useAccount();
   const sync = useSyncStatus();
@@ -79,7 +81,7 @@ export default function YouPage() {
 
   const download = () => {
     downloadBackup();
-    toast("Backup downloaded");
+    toast(tr("Backup downloaded"));
   };
   const saveName = () => {
     const next = name.trim();
@@ -88,7 +90,7 @@ export default function YouPage() {
     if (next === s.profile.name) return;
     const before = s.profile.name;
     actions.setName(next);
-    toast("Name saved", () => { actions.setName(before); setName(before); });
+    toast(tr("Name saved"), () => { actions.setName(before); setName(before); });
   };
   const cancelEdit = () => { setName(s.profile.name); setEditing(false); };
   const doSignOut = async () => {
@@ -98,7 +100,7 @@ export default function YouPage() {
       await signOut();
       setSigningIn(false);
     } catch {
-      toast("Couldn’t sign out. Try again.");
+      toast(tr("Couldn’t sign out. Try again."));
     } finally {
       setSigningOut(false);
     }
@@ -111,10 +113,10 @@ export default function YouPage() {
         {editing ? (
           <form noValidate onSubmit={(e) => { e.preventDefault(); saveName(); }}>
             <VStack gap={3}>
-              <TextInput label="Your name" value={name} onChange={setName} width="100%" size="lg" autoComplete="given-name" hasAutoFocus enterKeyHint="done" />
+              <TextInput label={tr("Your name")} value={name} onChange={setName} width="100%" size="lg" autoComplete="given-name" hasAutoFocus enterKeyHint="done" />
               <HStack gap={2}>
-                <Button variant="secondary" width="100%" label="Cancel" onClick={cancelEdit} />
-                <Button type="submit" variant="primary" width="100%" label="Save" isDisabled={!name.trim()} />
+                <Button variant="secondary" width="100%" label={tr("Cancel")} onClick={cancelEdit} />
+                <Button type="submit" variant="primary" width="100%" label={tr("Save")} isDisabled={!name.trim()} />
               </HStack>
             </VStack>
           </form>
@@ -125,41 +127,41 @@ export default function YouPage() {
               <Heading level={1} type="display-3" className="you-name">{s.profile.name}</Heading>
               {session ? (
                 <>
-                  <Text color="secondary" type="supporting" className="you-email">Signed in as {session.user.email}</Text>
+                  <Text color="secondary" type="supporting" className="you-email">{tr("Signed in as {email}", { email: session.user.email ?? "" })}</Text>
                   <HStack gap={1.5} vAlign="center">
                     <StatusDot variant={syncVariant(sync.phase)} label={sync.phase} isPulsing={sync.phase === "syncing"} />
                     <Text type="supporting" role="status" className="tnum">{syncLabel(sync)}</Text>
                     <InfoTip
-                      label="How syncing works"
+                      label={tr("How syncing works")}
                       size="sm"
-                      content="Your spaces sync to your account, stored in the EU, and to the people in each shared space. Signing out removes them from this device; they stay in your account."
+                      content={tr("Your spaces sync to your account, stored in the EU, and to the people in each shared space. Signing out removes them from this device; they stay in your account.")}
                     />
                   </HStack>
                 </>
               ) : (
                 <HStack gap={1.5} vAlign="center">
                   <Icon icon={glyph(s.cloud ? "cloud" : "lock")} size="sm" color="secondary" />
-                  <Text color="secondary" type="supporting">{s.cloud ? "Synced with your account" : "Saved on this device"}</Text>
+                  <Text color="secondary" type="supporting">{s.cloud ? tr("Synced with your account") : tr("Saved on this device")}</Text>
                 </HStack>
               )}
             </VStack>
-            <IconButton label="Edit your name" variant="ghost" icon={<Icon icon={glyph("pencil")} />} onClick={() => { setName(s.profile.name); setEditing(true); }} />
+            <IconButton label={tr("Edit your name")} variant="ghost" icon={<Icon icon={glyph("pencil")} />} onClick={() => { setName(s.profile.name); setEditing(true); }} />
           </HStack>
         )}
         {!editing && session && (sync.phase === "error" || sync.phase === "offline") && (
-          <HStack className="you-sync-now"><Button variant="secondary" size="sm" label="Sync now" onClick={() => void syncNow()} /></HStack>
+          <HStack className="you-sync-now"><Button variant="secondary" size="sm" label={tr("Sync now")} onClick={() => void syncNow()} /></HStack>
         )}
         {!editing && spaces > 0 && (
           <Link href="/app/spaces" className="you-stats">
-            <span><strong className="tnum">{spaces}</strong> {spaces === 1 ? "space" : "spaces"}</span>
+            <strong className="tnum">{trn(spaces, "{n} space", "{n} spaces")}</strong>
             <span aria-hidden="true">·</span>
-            <span className="you-stats-people">{people.length ? `with ${listNames(people)}` : "just you so far"}</span>
+            <span className="you-stats-people">{people.length ? tr("with {names}", { names: listNames(people, tr) }) : tr("just you so far")}</span>
           </Link>
         )}
         {!editing && cloudEnabled && ready && !session && !signingIn && (
           <div className="you-signin">
-            <Text type="supporting" color="secondary" textWrap="pretty">Use it on all your devices. Sign in with your email, no password needed.</Text>
-            <Button variant="primary" width="100%" label="Sign in with email" onClick={() => setSigningIn(true)} />
+            <Text type="supporting" color="secondary" textWrap="pretty">{tr("Use it on all your devices. Sign in with your email, no password needed.")}</Text>
+            <Button variant="primary" width="100%" label={tr("Sign in with email")} onClick={() => setSigningIn(true)} />
           </div>
         )}
       </Card>
@@ -172,26 +174,26 @@ export default function YouPage() {
         <Tile hue="purple"><Icon icon={glyph("star")} /></Tile>
         <span className="you-pro-text">
           <strong>WeCanWhen Pro</strong>
-          <span>Up to 8 people in one shared space you choose</span>
+          <span>{tr("Up to 8 people in one shared space you choose")}</span>
         </span>
         {chevron}
       </Link>
 
       {/* ---------- Preferences ---------- */}
-      <Group title="Preferences">
-        <ListItem href="/app/settings" startContent={<RowIcon name="sliders" />} label={<Text weight="semibold">Settings</Text>} description="Look and styles, week start, clock, start screen" endContent={chevron} />
+      <Group id="preferences" title={tr("Preferences")}>
+        <ListItem href="/app/settings" startContent={<RowIcon name="sliders" />} label={<Text weight="semibold">{tr("Settings")}</Text>} description={tr("Look and styles, week start, clock, start screen")} endContent={chevron} />
         <ListItem
           href="/app/notifications"
           startContent={<RowIcon name="bell" />}
-          label={<Text weight="semibold">Notifications</Text>}
-          endContent={<HStack gap={2} vAlign="center">{alerts !== null && <Text color="secondary">{alerts ? "On" : "Off"}</Text>}{chevron}</HStack>}
+          label={<Text weight="semibold">{tr("Notifications")}</Text>}
+          endContent={<HStack gap={2} vAlign="center">{alerts !== null && <Text color="secondary">{alerts ? tr("On") : tr("Off")}</Text>}{chevron}</HStack>}
         />
         <ListItem
           startContent={<RowIcon name="coins" />}
-          label={<Text weight="semibold">Currency</Text>}
+          label={<Text weight="semibold">{tr("Currency")}</Text>}
           endContent={
             <Selector
-              label="Currency for new expenses"
+              label={tr("Currency for new expenses")}
               isLabelHidden
               variant="ghost"
               size="sm"
@@ -205,41 +207,42 @@ export default function YouPage() {
       </Group>
 
       {/* ---------- Invite and share ---------- */}
-      <Group title="Invite and share">
-        <ListItem href="/app/spaces" startContent={<RowIcon name="users" />} label={<Text weight="semibold">Invite someone to a space</Text>} endContent={chevron} />
-        <ListItem href="/t" startContent={<RowIcon name="share" />} label={<Text weight="semibold">Ask a friend when you’re both free</Text>} description="One link, no app needed" endContent={chevron} />
+      <Group id="invite" title={tr("Invite and share")}>
+        <ListItem href="/app/spaces" startContent={<RowIcon name="users" />} label={<Text weight="semibold">{tr("Invite someone to a space")}</Text>} endContent={chevron} />
+        <ListItem href="/t" startContent={<RowIcon name="share" />} label={<Text weight="semibold">{tr("Ask a friend when you’re both free")}</Text>} description={tr("One link, no app needed")} endContent={chevron} />
       </Group>
 
       {/* ---------- Help ---------- */}
-      <Group title="Help">
+      <Group id="help" title={tr("Help")}>
         {!standalone && (
-          <ListItem href="/app/install" startContent={<RowIcon name="download" />} label={<Text weight="semibold">Install on your phone</Text>} endContent={chevron} />
+          <ListItem href="/app/install" startContent={<RowIcon name="download" />} label={<Text weight="semibold">{tr("Install on your phone")}</Text>} endContent={chevron} />
         )}
-        <ListItem onClick={() => requestGuide("tour")} startContent={<RowIcon name="sparkles" />} label={<Text weight="semibold">Take the tour</Text>} endContent={chevron} />
-        <ListItem onClick={() => requestGuide("whatsNew")} startContent={<RowIcon name="bolt" />} label={<Text weight="semibold">What’s new</Text>} endContent={chevron} />
-        <ListItem href="mailto:support@wecanwhen.app" startContent={<RowIcon name="mail" />} label={<Text weight="semibold">Contact us</Text>} description="support@wecanwhen.app" endContent={chevron} />
-        <ListItem href="/" startContent={<RowIcon name="info" />} label={<Text weight="semibold">About WeCanWhen</Text>} endContent={chevron} />
+        <ListItem onClick={() => requestGuide("tour")} startContent={<RowIcon name="sparkles" />} label={<Text weight="semibold">{tr("Take the tour")}</Text>} endContent={chevron} />
+        <ListItem onClick={() => requestGuide("whatsNew")} startContent={<RowIcon name="bolt" />} label={<Text weight="semibold">{tr("What’s new")}</Text>} endContent={chevron} />
+        <ListItem href="mailto:support@wecanwhen.app" startContent={<RowIcon name="mail" />} label={<Text weight="semibold">{tr("Contact us")}</Text>} description="support@wecanwhen.app" endContent={chevron} />
+        <ListItem href="/" startContent={<RowIcon name="info" />} label={<Text weight="semibold">{tr("About WeCanWhen")}</Text>} endContent={chevron} />
       </Group>
 
       {/* ---------- Your data ---------- */}
       <Group
-        title="Your data"
-        footnote={s.cloud ? "Kept in your account and on this device." : "Everything stays on this device. Export now and then to keep a backup."}
+        id="your-data"
+        title={tr("Your data")}
+        footnote={s.cloud ? tr("Kept in your account and on this device.") : tr("Everything stays on this device. Export now and then to keep a backup.")}
       >
-        <ListItem onClick={download} startContent={<RowIcon name="download" />} label={<Text weight="semibold">Export backup</Text>} endContent={chevron} />
-        <ListItem onClick={() => file.current?.click()} startContent={<RowIcon name="upload" />} label={<Text weight="semibold">Restore backup</Text>} endContent={chevron} />
+        <ListItem onClick={download} startContent={<RowIcon name="download" />} label={<Text weight="semibold">{tr("Export backup")}</Text>} endContent={chevron} />
+        <ListItem onClick={() => file.current?.click()} startContent={<RowIcon name="upload" />} label={<Text weight="semibold">{tr("Restore backup")}</Text>} endContent={chevron} />
         {privacy?.dataRow}
       </Group>
       <input ref={file} type="file" accept="application/json" hidden onChange={(e) => { setRestoreFile(e.target.files?.[0] ?? null); e.target.value = ""; }} />
 
       {/* ---------- Legal ---------- */}
-      <Group title="Legal">
-        <ListItem href="/privacy" startContent={<RowIcon name="shield" />} label={<Text weight="semibold">Privacy</Text>} endContent={chevron} />
-        <ListItem href="/terms" startContent={<RowIcon name="note" />} label={<Text weight="semibold">Terms</Text>} endContent={chevron} />
+      <Group id="legal" title={tr("Legal")}>
+        <ListItem href="/privacy" startContent={<RowIcon name="shield" />} label={<Text weight="semibold">{tr("Privacy")}</Text>} endContent={chevron} />
+        <ListItem href="/terms" startContent={<RowIcon name="note" />} label={<Text weight="semibold">{tr("Terms")}</Text>} endContent={chevron} />
       </Group>
 
       {/* ---------- Danger rows, together at the bottom ---------- */}
-      <VStack gap={2} as="section" aria-label="Sign out and delete">
+      <VStack gap={2} as="section" aria-label={tr("Sign out and delete")}>
         <Card padding={0}>
           <List hasDividers>
             {session && (
@@ -247,14 +250,14 @@ export default function YouPage() {
                 onClick={() => (waiting > 0 ? setConfirmOut(true) : void doSignOut())}
                 isDisabled={signingOut}
                 startContent={<RowIcon name="logout" />}
-                label={<Text weight="semibold">{signingOut ? "Signing out…" : "Sign out on this device"}</Text>}
+                label={<Text weight="semibold">{signingOut ? tr("Signing out…") : tr("Sign out on this device")}</Text>}
               />
             )}
             {privacy?.dangerRows}
             <ListItem
               onClick={() => setConfirmWipe(true)}
               startContent={<span className="tile tile-md you-danger-tile" aria-hidden="true"><Icon icon={glyph("trash")} /></span>}
-              label={<span className="you-danger">Delete all data on this device</span>}
+              label={<span className="you-danger">{tr("Delete all data on this device")}</span>}
             />
           </List>
         </Card>
@@ -266,18 +269,18 @@ export default function YouPage() {
       <AlertDialog
         isOpen={confirmOut}
         onOpenChange={setConfirmOut}
-        title="Sign out with changes waiting?"
-        description={`${waiting} change${waiting === 1 ? "" : "s"} haven’t uploaded yet. They stay on this device until you sign in again.`}
-        actionLabel="Sign out anyway"
+        title={tr("Sign out with changes waiting?")}
+        description={trn(waiting, "{n} change hasn’t uploaded yet. It stays on this device until you sign in again.", "{n} changes haven’t uploaded yet. They stay on this device until you sign in again.")}
+        actionLabel={tr("Sign out anyway")}
         actionVariant="destructive"
         onAction={() => { setConfirmOut(false); void doSignOut(); }}
       />
       <AlertDialog
         isOpen={!!restoreFile}
         onOpenChange={(o) => !o && setRestoreFile(null)}
-        title="Restore this backup?"
-        description="Everything on this device is replaced with the backup."
-        actionLabel="Restore"
+        title={tr("Restore this backup?")}
+        description={tr("Everything on this device is replaced with the backup.")}
+        actionLabel={tr("Restore")}
         actionVariant="primary"
         onAction={async () => {
           const f = restoreFile;
@@ -285,18 +288,18 @@ export default function YouPage() {
           if (!f) return;
           try {
             actions.importJSON(await f.text());
-            toast("Backup restored");
+            toast(tr("Backup restored"));
           } catch (x) {
-            toast(x instanceof ActionError ? x.message : "That file couldn’t be read.");
+            toast(x instanceof ActionError ? x.message : tr("That file couldn’t be read."));
           }
         }}
       />
       <AlertDialog
         isOpen={confirmWipe}
         onOpenChange={setConfirmWipe}
-        title="Delete all data on this device?"
-        description="Spaces, plans, lists, notes and your setup answers on this device are deleted. Export a backup first if you might want it."
-        actionLabel="Delete everything"
+        title={tr("Delete all data on this device?")}
+        description={tr("Spaces, plans, lists, notes and your setup answers on this device are deleted. Export a backup first if you might want it.")}
+        actionLabel={tr("Delete everything")}
         onAction={() => { setConfirmWipe(false); actions.resetAll(); clearAboutYou(); clearErrors(); }}
       />
     </VStack>
@@ -304,8 +307,9 @@ export default function YouPage() {
 }
 
 /** Inset grouped list: a small label above, rows in one card, an optional note below. */
-function Group({ title, footnote, children }: { title: string; footnote?: string; children: ReactNode }) {
-  const id = `g-${title.toLowerCase().replace(/\W+/g, "-")}`;
+function Group({ id: key, title, footnote, children }: { id: string; title: string; footnote?: string; children: ReactNode }) {
+  // A fixed id: the title is translated, and Cyrillic would not survive a \W slug.
+  const id = `g-${key}`;
   return (
     <VStack gap={2} as="section" aria-labelledby={id}>
       <h2 id={id} className="you-group-label">{title}</h2>
@@ -317,7 +321,8 @@ function Group({ title, footnote, children }: { title: string; footnote?: string
   );
 }
 
-function listNames(names: string[]): string {
-  if (names.length <= 2) return names.join(" and ");
-  return `${names.slice(0, 2).join(", ")} and ${names.length - 2} more`;
+function listNames(names: string[], tr: ReturnType<typeof useI18n>["tr"]): string {
+  if (names.length === 1) return names[0];
+  if (names.length === 2) return tr("{a} and {b}", { a: names[0], b: names[1] });
+  return tr("{a}, {b} and {count} more", { a: names[0], b: names[1], count: names.length - 2 });
 }
