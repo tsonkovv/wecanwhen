@@ -9,10 +9,12 @@
  * Updates: VERSION is stamped at build time by scripts/stamp-release.mjs with
  * "<release version>-<content hash>", so every release that changes any shipped
  * file produces a new worker and installed apps update in place (no reinstall).
+ * An update downloads the pages and the files whose content changed; unchanged
+ * hashed files are copied from the previous version's cache (WCW-095).
  * The worker only manages its own caches (wcw-*); it never touches on-device
  * data (the app's on-device store), so updates and rollbacks keep users' data.
  */
-const VERSION = "0.5.28-cd9a23ee087cc6ed";
+const VERSION = "0.5.29-b43a83f7f33a2951";
 const SHELL = `wcw-shell-${VERSION}`;
 const STATIC = `wcw-static-${VERSION}`;
 const APP_PAGES = ["/app", "/app/calendar", "/app/find-time", "/app/add", "/app/spaces", "/app/space", "/app/you", "/app/settings", "/app/install", "/app/pro", "/app/notifications", "/", "/t", "/offline"];
@@ -36,6 +38,19 @@ self.addEventListener("install", (event) => {
         }),
       );
       const statics = await caches.open(STATIC);
+      // A file under /_next/static/ carries a hash of its content in its name, so a copy
+      // this device already holds from an earlier version is the same file. Take it from
+      // there instead of downloading it again: an update then costs only what changed
+      // (WCW-095). Icons and the manifest keep their names, so they are always fetched fresh.
+      const older = (await caches.keys()).filter((k) => k.startsWith("wcw-static-") && k !== STATIC);
+      const held = async (a) => {
+        if (!a.startsWith("/_next/static/")) return undefined;
+        for (const k of older) {
+          const hit = await (await caches.open(k)).match(a);
+          if (hit && hit.ok) return hit;
+        }
+        return undefined;
+      };
       // Scripts load parts of the app on demand (first-run setup, toasts, sync,
       // the Add sheet). Follow those references too, so they work offline as well.
       const done = new Set();
@@ -46,7 +61,7 @@ self.addEventListener("install", (event) => {
           batch.map(async (a) => {
             done.add(a);
             try {
-              const res = await fetch(new Request(a, { cache: "reload" }));
+              const res = (await held(a)) || (await fetch(new Request(a, { cache: "reload" })));
               if (!res.ok) return;
               await statics.put(a, res.clone());
               if (!a.endsWith(".js")) return;
