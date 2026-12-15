@@ -96,6 +96,15 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
   ok(shop.includes('Got it') && shop.includes('Remove'), `holding a grocery item opens its menu (${shop.join(', ')})`);
   await p.keyboard.press('Escape');
 
+  // Today: its to-do cards offer the same hold menu.
+  await p.goto(`${B}/app`);
+  const todayRow = p.locator('[data-hold-key]').first();
+  await todayRow.waitFor();
+  await hold(todayRow);
+  await menu.waitFor({ timeout: 2000 });
+  ok((await menu.getByRole('menuitem').allInnerTexts()).some((t) => t === 'Edit' || t === 'Got it'), 'holding an item on Today opens its menu');
+  await p.keyboard.press('Escape');
+
   // Plans: one three-dot button instead of save + delete icons.
   const ev = await p.evaluate(() => JSON.parse(localStorage.getItem('wcw-data-v1')).events[0]);
   const d = new Date(ev.start);
