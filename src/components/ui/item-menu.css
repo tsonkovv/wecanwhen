@@ -7,3 +7,25 @@
 [data-hold-key][data-menu-open] {
   background-image: linear-gradient(var(--color-overlay-hover), var(--color-overlay-hover));
 }
+
+/*
+ * The dim behind an open item menu: the theme's scrim colour, a hole cut over
+ * the item (clip-path from ItemMenu.tsx). Above the tab bar, under the menu
+ * (the menu is in the top layer). Fades in and out; no movement.
+ */
+.item-spotlight {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: var(--color-overlay);
+  opacity: 0.75;
+  transition: opacity 160ms var(--ease-standard, ease);
+  @starting-style { opacity: 0; }
+}
+.item-spotlight[data-closing] { opacity: 0; pointer-events: none; }
+.item-more { display: inline-flex; }
+
+/* A held item is never text to select or a link to preview: the hold is ours. */
+.hold-area { position: relative; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+/* The item's box, for its menu to hang off; never seen, never in the way. */
+.hold-anchor { position: absolute; opacity: 0; pointer-events: none; }
