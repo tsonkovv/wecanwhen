@@ -106,7 +106,9 @@ jobs:
           sleep 1
           node scripts/smoke.mjs http://127.0.0.1:3000 --local --expect-version "0.0.0-ci.${{ github.run_number }}"
           node scripts/smoke-browser.cjs http://127.0.0.1:3000 "0.0.0-ci.${{ github.run_number }}"
-      - name: End-to-end, accounts build (sign-up, sign-in, join, account data, Pro; Supabase and Stripe intercepted)
+      - name: Pillow for the photo-of-the-day e2e (makes and measures test JPEGs)
+        run: sudo apt-get install -y --no-install-recommends python3-pil
+      - name: End-to-end, accounts build (sign-up, sign-in, join, account data, Pro, photo of the day; Supabase and Stripe intercepted)
         run: npm run build:release && npm run e2e:cloud
         env:
           SCREENSHOT_DIR: ${{ runner.temp }}/screenshots

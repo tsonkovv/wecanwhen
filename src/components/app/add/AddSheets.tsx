@@ -2,6 +2,7 @@
 /** The Add sheets themselves, loaded on the first tap of + (see AddSheet.tsx). */
 import { useRouter } from "next/navigation";
 import { BottomSheet } from "@astryxdesign/core/BottomSheet";
+import { FormSheet } from "@/components/ui/FormSheet";
 import { Button } from "@astryxdesign/core/Button";
 import { ClickableCard } from "@astryxdesign/core/ClickableCard";
 import { Grid } from "@astryxdesign/core/Grid";
@@ -60,7 +61,7 @@ export default function AddSheets({ step, setStep, opts, nonce }: { step: "pick"
         </VStack>
       </BottomSheet>
       {ADD_KINDS.map((k) => (
-        <BottomSheet key={k.k} isOpen={step === k.k} onOpenChange={close} label={k.title} purpose="form" height="hug" padding={4}>
+        <FormSheet key={k.k} isOpen={step === k.k} onOpenChange={close} label={k.title} height="hug" padding={4}>
           <VStack gap={4}>
             <HStack gap={2} vAlign="center">
               {opts.taskId && k.k === "task"
@@ -70,7 +71,7 @@ export default function AddSheets({ step, setStep, opts, nonce }: { step: "pick"
             </HStack>
             {step === k.k && <AddForm key={nonce} kind={k.k} s={s} opts={opts} onDone={done} />}
           </VStack>
-        </BottomSheet>
+        </FormSheet>
       ))}
     </>
   );

@@ -9,6 +9,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react"
 import { AlertDialog } from "@astryxdesign/core/AlertDialog";
 import { AspectRatio } from "@astryxdesign/core/AspectRatio";
 import { BottomSheet } from "@astryxdesign/core/BottomSheet";
+import { FormSheet } from "@/components/ui/FormSheet";
 import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
 import { Carousel } from "@astryxdesign/core/Carousel";
@@ -310,7 +311,7 @@ function ShareSheet({ s, draft, spaceIds, onClose }: { s: State; draft: { file: 
   const toast = useToast();
   const sp = spaceById(s, spaceId);
   return (
-    <BottomSheet isOpen onOpenChange={(o) => !o && !busy && onClose()} label="Share today’s photo" purpose="form" height="hug" padding={4}>
+    <FormSheet isOpen onOpenChange={(o) => !o && !busy && onClose()} label="Share today’s photo" height="hug" padding={4}>
       <VStack gap={4}>
         <Heading level={2}>Today’s photo</Heading>
         <div className="dp-preview"><img src={draft.url} alt="Your photo" /></div>
@@ -347,7 +348,7 @@ function ShareSheet({ s, draft, spaceIds, onClose }: { s: State; draft: { file: 
           }}
         />
       </VStack>
-    </BottomSheet>
+    </FormSheet>
   );
 }
 

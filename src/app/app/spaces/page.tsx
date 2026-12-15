@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { AvatarGroup } from "@astryxdesign/core/AvatarGroup";
 import { Avatar } from "@astryxdesign/core/Avatar";
-import { BottomSheet } from "@astryxdesign/core/BottomSheet";
+import { FormSheet } from "@/components/ui/FormSheet";
 import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
 import { Heading } from "@astryxdesign/core/Heading";
@@ -80,7 +80,7 @@ export default function SpacesPage() {
         {!gate.allowed && " Delete one to create another."}
       </Text>
 
-      <BottomSheet isOpen={open} onOpenChange={setOpen} label="New shared space" purpose="form" height="hug" padding={4}>
+      <FormSheet isOpen={open} onOpenChange={setOpen} label="New shared space" height="hug" padding={4}>
         <form noValidate onSubmit={(e) => { e.preventDefault(); create(); }}>
           <VStack gap={4}>
             <Heading level={2}>New shared space</Heading>
@@ -99,7 +99,7 @@ export default function SpacesPage() {
             <Button type="submit" variant="primary" size="lg" width="100%" label="Create space" />
           </VStack>
         </form>
-      </BottomSheet>
+      </FormSheet>
     </VStack>
   );
 }
