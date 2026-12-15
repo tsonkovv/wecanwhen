@@ -25,7 +25,7 @@ const swaps = [
     gain: "Everyone taps when they’re free. The overlap shows up by itself, night shifts included.",
   },
   {
-    instead: "Instead of a Doodle for every plan",
+    instead: "Instead of a poll for every plan",
     pain: "You guess the options first, then chase people to vote.",
     gain: "Polls start from times people are actually free, close on a date, and land in the calendar.",
   },
@@ -63,12 +63,12 @@ const columns: TableColumn<Row>[] = [
   { key: "what", header: "", width: proportional(2.4, { minWidth: 120 }), renderCell: (r) => <Text weight="semibold" textWrap="pretty">{r.what}</Text> },
   { key: "us", header: <HStack justify="center"><Token label="WeCanWhen" color="purple" size="lg" /></HStack>, align: "center", renderCell: (r) => <Mark has={r.us} /> },
   { key: "chat", header: "Group chat", align: "center", renderCell: (r) => <Mark has={r.chat} /> },
-  { key: "doodle", header: "Doodle", align: "center", renderCell: (r) => <Mark has={r.doodle} /> },
-  { key: "split", header: "Splitwise", align: "center", renderCell: (r) => <Mark has={r.split} /> },
+  { key: "doodle", header: "Poll apps", align: "center", renderCell: (r) => <Mark has={r.doodle} /> },
+  { key: "split", header: "Split apps", align: "center", renderCell: (r) => <Mark has={r.split} /> },
 ];
 
 const tools: { key: "us" | "chat" | "doodle" | "split"; name: string }[] = [
-  { key: "us", name: "WeCanWhen" }, { key: "chat", name: "Group chat" }, { key: "doodle", name: "Doodle" }, { key: "split", name: "Splitwise" },
+  { key: "us", name: "WeCanWhen" }, { key: "chat", name: "Group chat" }, { key: "doodle", name: "Poll apps" }, { key: "split", name: "Split apps" },
 ];
 const word: Record<Has, string> = { yes: "yes", some: "partly", no: "no" };
 
@@ -109,10 +109,7 @@ export function WhyUs() {
                   <Heading level={3}>{s.instead}</Heading>
                 </HStack>
                 <Text color="secondary" textWrap="pretty" hasStrikethrough>{s.pain}</Text>
-                <HStack gap={2} vAlign="start">
-                  <Icon icon={glyph("sparkles")} color="accent" size="md" />
-                  <Text weight="semibold" textWrap="pretty">{s.gain}</Text>
-                </HStack>
+                <Text weight="semibold" textWrap="pretty">{s.gain}</Text>
               </VStack>
             </Card>
           ))}
@@ -126,7 +123,7 @@ export function WhyUs() {
           <Card padding={5} elevation="low"><PhoneMatrix /></Card>
         </div>
         <Text type="supporting" color="secondary" textWrap="pretty">
-          Compared with the free versions of each, December 2026. Doodle and Splitwise are trademarks of their owners; we’re not affiliated with them.
+          Compared with what the free versions of popular scheduling-poll and bill-splitting apps are built for, December 2026.
         </Text>
       </VStack>
     </LandingAstryx>

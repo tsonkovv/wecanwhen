@@ -16,7 +16,7 @@ const PALETTE = {
 };
 const PART_SHORT = ["Morning", "Afternoon", "Evening", "Night"];
 
-function fontOf(cssVar: string): string {
+export function fontOf(cssVar: string): string {
   const probe = document.createElement("span");
   probe.style.fontFamily = `var(${cssVar})`;
   probe.style.position = "absolute";
@@ -27,7 +27,7 @@ function fontOf(cssVar: string): string {
   return f;
 }
 
-function wrap(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string[] {
+export function wrap(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string[] {
   const words = text.split(" ");
   const lines: string[] = [];
   let line = "";

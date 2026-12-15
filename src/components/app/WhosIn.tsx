@@ -12,6 +12,7 @@ import { ToggleButton } from "@astryxdesign/core/ToggleButton";
 import { VStack } from "@astryxdesign/core/VStack";
 import { glyph } from "@/components/ui/glyph";
 import { celebrate } from "@/lib/celebrate";
+import { SharePlanButton } from "./SharePlanButton";
 import { haptic } from "@/lib/prefs";
 import { fmtDateLong, fmtTime, isoFromMs } from "@/lib/dates";
 import { ANSWER_LABEL, ANSWERS, goingIds, tally } from "@/lib/domain/whosIn";
@@ -62,6 +63,7 @@ export function WhosIn({ s, event, canSplit, onSplit }: { s: State; event: CalEv
           );
         })}
       </VStack>
+      <SharePlanButton s={s} event={event} width="100%" />
       {canSplit && (
         <Button
           variant={going.length ? "primary" : "secondary"}
