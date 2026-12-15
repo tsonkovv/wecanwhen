@@ -5,7 +5,6 @@
  */
 import { notifyMoment } from "@/lib/push";
 import { Button } from "@astryxdesign/core/Button";
-import { Heading } from "@astryxdesign/core/Heading";
 import { Icon } from "@astryxdesign/core/Icon";
 import { HStack } from "@astryxdesign/core/HStack";
 import { Text } from "@astryxdesign/core/Text";
@@ -15,7 +14,9 @@ import { glyph } from "@/components/ui/glyph";
 import { celebrate } from "@/lib/celebrate";
 import { SharePlanButton } from "./SharePlanButton";
 import { haptic } from "@/lib/prefs";
-import { fmtDateLong, fmtTime, isoFromMs } from "@/lib/dates";
+import { fmtDateLong, fmtTime, isoFromMs, stampParts } from "@/lib/dates";
+import { hueFor } from "@/components/ui/spaceHue";
+import { InviteCard } from "./InviteCard";
 import { ANSWER_LABEL, ANSWERS, goingIds, tally } from "@/lib/domain/whosIn";
 import { actions, memberName, spaceById, type CalEvent, type State } from "@/lib/store";
 
@@ -24,13 +25,21 @@ export function WhosIn({ s, event, canSplit, onSplit }: { s: State; event: CalEv
   const ids = sp?.members.map((m) => m.id) ?? [];
   const t = tally(event.rsvp, ids);
   const going = goingIds(event.rsvp, ids);
-  const when = event.allDay ? fmtDateLong(isoFromMs(event.start)) : `${fmtDateLong(isoFromMs(event.start))} · ${fmtTime(event.start)}–${fmtTime(event.end)}`;
+  const time = event.allDay ? "All day" : `${fmtTime(event.start)}–${fmtTime(event.end)}`;
+  const stamp = stampParts(event.start);
   return (
     <VStack gap={4}>
-      <VStack gap={0.5}>
-        <Heading level={2}>{event.title}</Heading>
-        <Text color="secondary" hasTabularNumbers>{when} · {sp?.name}</Text>
-      </VStack>
+      <InviteCard
+        seed={event.id}
+        from={sp?.name ?? ""}
+        hue={hueFor(sp?.kind)}
+        stamp={{ top: stamp.weekday, big: stamp.day, bottom: stamp.month }}
+        title={event.title}
+        when={time}
+        note={fmtDateLong(isoFromMs(event.start))}
+        place="sheet"
+      >
+      <VStack gap={3}>
       <Text key={`${t.going}-${t.maybe}-${t.no}`} weight="semibold" role="status" className="whosin-tally">
         {t.going} going · {t.maybe} maybe · {t.no} can’t{t.waiting ? ` · ${t.waiting} not answered` : ""}
       </Text>
@@ -65,6 +74,8 @@ export function WhosIn({ s, event, canSplit, onSplit }: { s: State; event: CalEv
           );
         })}
       </VStack>
+      </VStack>
+      </InviteCard>
       <SharePlanButton s={s} event={event} width="100%" />
       {canSplit && (
         <Button
