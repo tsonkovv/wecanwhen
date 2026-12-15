@@ -9,6 +9,7 @@ import { Badge } from "@astryxdesign/core/Badge";
 import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
+import { Collapsible } from "@astryxdesign/core/Collapsible";
 import { CheckboxInput } from "@astryxdesign/core/CheckboxInput";
 import { ClickableCard } from "@astryxdesign/core/ClickableCard";
 import { EmptyState } from "@astryxdesign/core/EmptyState";
@@ -247,12 +248,11 @@ function Polls({ s, sp }: { s: State; sp: Space }) {
   ];
   return (
     <>
-      <HStack gap={2} justify="between" vAlign="end">
-        {sp.members.length > 1 ? (
-          <Selector label="Voting as" value={voter} onChange={(v) => v && setVoter(v)} options={sp.members.map((m) => ({ value: m.id, label: nameOf(s, m.id) }))} presentation="adaptive" variant="secondary" />
-        ) : <span />}
-        <span className="no-shrink"><Button variant="primary" label="New poll" icon={<Icon icon={glyph("plus")} />} onClick={() => add("poll", { spaceId: sp.id })} /></span>
-      </HStack>
+      {/* Same add as every other tab (WCW-069): type the question here, the poll sheet opens with it. */}
+      <QuickAdd label="Ask a question" placeholder="Where should we eat?" onAdd={(v) => add("poll", { spaceId: sp.id, title: v.trim() })} />
+      {sp.members.length > 1 && polls.length > 0 && (
+        <HStack><Selector label="Voting as" value={voter} onChange={(v) => v && setVoter(v)} options={sp.members.map((m) => ({ value: m.id, label: nameOf(s, m.id) }))} presentation="adaptive" variant="secondary" /></HStack>
+      )}
       {polls.length === 0 && (
         <Card variant="muted"><EmptyState isCompact title="No polls yet" description="Ask anything, or pick dates from Find time: date polls turn into plans." /></Card>
       )}
@@ -587,7 +587,7 @@ function People({ sp }: { sp: Space }) {
             <ListItem
               key={m.id}
               startContent={<Avatar name={m.id === ME ? s.profile.name : m.name} tooltip={false} />}
-              label={<Text weight="semibold">{m.id === ME ? `${s.profile.name} (you)` : m.name}</Text>}
+              label={<Text weight="semibold">{m.id === ME ? (s.profile.name.trim() ? `${s.profile.name.trim()} (you)` : "You") : m.name}</Text>}
               description={m.id === sp.owner ? "Owner" : m.account ? "Member" : linked ? "Not joined yet" : "Member"}
               endContent={
                 <HStack gap={1}>
@@ -630,12 +630,18 @@ function People({ sp }: { sp: Space }) {
         </Card>
       )}
 
-      <SectionHeader title="Settings" />
-      <HStack gap={2} vAlign="end">
-        <TextInput label="Space name" value={name} onChange={setName} width="100%" onEnter={() => name.trim() && actions.renameSpace(sp.id, name.trim())} />
-        <span className="no-shrink"><Button variant="secondary" label="Rename" isDisabled={!name.trim() || name.trim() === sp.name} onClick={() => actions.renameSpace(sp.id, name.trim())} /></span>
-      </HStack>
-      <HStack><Button variant="destructive" label={leaving ? "Leave space" : "Delete space"} onClick={() => setConfirmDelete(true)} /></HStack>
+      {/* Rarely needed, so out of the way like More details on the forms (WCW-069). */}
+      <Card padding={4}>
+        <Collapsible defaultIsOpen={false} trigger={<VStack gap={0.5}><Text weight="semibold">Space settings</Text><Text type="supporting" color="secondary">{leaving ? "Name, leave space" : "Name, delete space"}</Text></VStack>}>
+          <VStack gap={4} paddingBlockStart={3}>
+            <TextInput label="Space name" value={name} onChange={setName} width="100%" onEnter={() => name.trim() && name.trim() !== sp.name && actions.renameSpace(sp.id, name.trim())} />
+            {name.trim() && name.trim() !== sp.name && (
+              <span className="quick-chip"><Button variant="primary" label="Save name" width="100%" onClick={() => { haptic("success"); actions.renameSpace(sp.id, name.trim()); }} /></span>
+            )}
+            <Button variant="ghost" label={leaving ? "Leave space" : "Delete space"} icon={<Icon icon={glyph(leaving ? "x" : "trash")} />} onClick={() => setConfirmDelete(true)} />
+          </VStack>
+        </Collapsible>
+      </Card>
 
       <AlertDialog
         isOpen={confirmDelete}

@@ -71,7 +71,7 @@ const tick = async (loc) => { await loc.evaluate((e) => e.scrollIntoView({ block
   await tick(conf.getByRole('checkbox').first());
   await tick(poss.getByRole('checkbox').first());
   await p.getByRole('button', { name: 'Create a poll with 2 times' }).click();
-  await sheet().getByRole('button', { name: 'Create poll' }).click();
+  await sheet().getByRole('button', { name: /^Add poll/ }).click();
   await p.getByRole('button', { name: 'View' }).click();
   await p.waitForURL('**/space?**');
   ok(await vis('text=When works for everyone?'), 'poll created from Find time');

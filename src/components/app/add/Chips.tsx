@@ -79,6 +79,8 @@ const MAX_SPACE_CHIPS = 5;
 /** Where it goes. Few spaces: chips with each space's colour. Many: a menu you can search. */
 export function SpaceChoice({ s, value, onChange, sharedOnly = false }: { s: State; value: string; onChange: (id: string) => void; sharedOnly?: boolean }) {
   const spaces = s.spaces.filter((x) => !sharedOnly || x.kind !== "personal");
+  // One space is no choice: say nothing rather than show a lone chip.
+  if (spaces.length <= 1) return null;
   if (spaces.length <= MAX_SPACE_CHIPS) {
     return (
       <ChipRow
