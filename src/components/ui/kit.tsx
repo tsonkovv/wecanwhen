@@ -228,7 +228,7 @@ export function useShopMenu() {
     ];
   };
   const label = (id: string) => `Actions for ${getState().shopping.find((i) => i.id === id)?.title ?? "item"}`;
-  // Who added, changed and bought it, above the menu's rows (WCW-099).
+  // Who added, changed and bought it, above the menu's rows (WCW-102).
   const noteFor = (id: string) => {
     const s = getState();
     const x = s.shopping.find((i) => i.id === id);

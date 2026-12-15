@@ -32,7 +32,7 @@ export interface Space { id: string; name: string; kind: SpaceKind; members: Mem
 export interface CalEvent { id: string; spaceId: string; title: string; start: number; end: number; allDay: boolean; note?: string; fromPollId?: string; /** Who's in (WCW-052): member id -> going, maybe or can't. */ rsvp?: Record<string, Answer> }
 export interface AvailabilityEntry { id: string; spaceId: string; memberId: string; start: number; end: number; status: AvailabilityStatus }
 export interface Task extends TaskDetails { id: string; spaceId: string; title: string; due?: string; assignee?: string; done: boolean; createdAt: number; /** Repeating chore: ticking it off moves it to the next turn (./domain/repeat.ts). */ repeat?: Repeat }
-/** Who added, ticked and last changed it (WCW-099) ride along in Attribution; older items have none. */
+/** Who added, ticked and last changed it (WCW-102) ride along in Attribution; older items have none. */
 export interface ShopItem extends Attribution { id: string; spaceId: string; title: string; qty?: string; done: boolean; createdAt: number }
 export interface Note { id: string; spaceId: string; text: string; createdAt: number }
 export interface PollOption { id: string; label: string; start?: number; end?: number; votes: string[] }
@@ -56,7 +56,7 @@ export interface State {
   expenses: Expense[];
   settlements: Settlement[];
   budgets: Budget[];
-  /** Short history of who did what on shared lists (WCW-099), capped by ./domain/activity.ts. */
+  /** Short history of who did what on shared lists (WCW-102), capped by ./domain/activity.ts. */
   activity: Activity[];
   activeSpaceId: string | null; // null = all spaces
   /** Set when this device is linked to a cloud account (WCW-009). Never uploaded. */
@@ -341,7 +341,7 @@ export function parseQty(raw: string): { title: string; qty?: string } {
 
 export class ActionError extends Error {}
 
-/** Logs what I did to these grocery items (WCW-099), then trims the history to its window. */
+/** Logs what I did to these grocery items (WCW-102), then trims the history to its window. */
 function logShop(list: Activity[], items: ShopItem[], action: ActivityAction, at: number): Activity[] {
   let out = list;
   for (const x of items) out = logActivity(out, { id: uid(), spaceId: x.spaceId, list: "shopping", itemId: x.id, title: x.title, action, by: ME, at });
@@ -801,7 +801,7 @@ export const actions = {
       members: [{ id: ME, name: me }, ...["Sam", "Noor", "Eli", "Mira"].map((n) => ({ id: `demo-${n.toLowerCase()}`, name: n }))],
     };
     const personal: Space = { id: uid(), name: "Personal", kind: "personal", owner: ME, createdAt: Date.now(), members: [{ id: ME, name: me }] };
-    // Jamie added two of the groceries (WCW-099), so the list shows who put what on it.
+    // Jamie added two of the groceries (WCW-102), so the list shows who put what on it.
     const demoShopping: ShopItem[] = (["2 oat milk", "Bread", "Tomatoes", "Coffee beans"] as const).map((t, i) => {
       const m = t.match(/^(\d+)\s+(.+)$/);
       const item: ShopItem = { id: uid(), spaceId: home.id, title: m ? m[2] : t, done: false, createdAt: Date.now() - (4 - i) * 600_000, addedBy: i % 2 ? "demo-jamie" : ME };

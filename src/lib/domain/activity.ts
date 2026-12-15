@@ -1,5 +1,5 @@
 /**
- * Who did what on a shared list (WCW-099, Plamen 2026-12-15: "when groceries are
+ * Who did what on a shared list (WCW-102, Plamen 2026-12-15: "when groceries are
  * added, marked, bought, edited, be visible who from the group did it", plus a
  * short history). Pure, no framework imports; unit-tested in activity.test.ts.
  *

@@ -177,7 +177,7 @@ function Shopping({ s, sp }: { s: State; sp: Space }) {
   const ghost = useCallback((g: ReplayItem): ShopItem => ({ ...g, spaceId: sp.id, createdAt: 0 }), [sp.id]);
   // What someone else bought or added since you last looked plays first (WCW-078).
   const { open, done: bought, line, lineRef, animatedLayout } = useListReplay(listKey(sp.id, "shopping"), items, ghost, SHOP_VERBS);
-  // Who did what (WCW-099): the list's short history, for spaces with more than one person.
+  // Who did what (WCW-102): the list's short history, for spaces with more than one person.
   const [history, setHistory] = useState(false);
   const shared = sp.members.length > 1;
   return (

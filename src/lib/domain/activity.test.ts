@@ -5,7 +5,7 @@ const T = Date.parse("2026-12-15T18:00:00Z");
 let n = 0;
 const a = (over: Partial<Activity>): Activity => ({ id: `a${n++}`, spaceId: "s", list: "shopping", itemId: "i", title: "Bread", action: "added", by: "me", at: T, ...over });
 
-describe("who did what on a list (WCW-099)", () => {
+describe("who did what on a list (WCW-102)", () => {
   it("a tick undone by the same person within a minute leaves no trace", () => {
     const one = logActivity([], a({ action: "bought" }));
     expect(logActivity(one, a({ action: "unbought", at: T + 20_000 }))).toEqual([]);

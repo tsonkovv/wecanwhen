@@ -1,6 +1,6 @@
 "use client";
 /**
- * Who did what on a shared grocery list (WCW-099): the quiet line under an item,
+ * Who did what on a shared grocery list (WCW-102): the quiet line under an item,
  * the line at the top of its hold menu, and the list's short history sheet.
  * Words live here in one place so the languages work can pick them up.
  */

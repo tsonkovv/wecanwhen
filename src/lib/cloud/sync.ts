@@ -478,7 +478,7 @@ async function apply(c: SupabaseClient, op: Op) {
     case "shopping": {
       let row: Partial<ShopRow> = shopRow(item as never);
       let r = await c.from(table).upsert(row);
-      // Database without the who-did-what columns yet (WCW-099 migration not applied): the item still goes up.
+      // Database without the who-did-what columns yet (WCW-102 migration not applied): the item still goes up.
       if (r.error && SHOP_WHO_COLUMNS.some((k) => (r.error?.message ?? "").includes(k))) {
         row = Object.fromEntries(Object.entries(row).filter(([k]) => !(SHOP_WHO_COLUMNS as readonly string[]).includes(k)));
         r = await c.from(table).upsert(row);
@@ -561,7 +561,7 @@ async function budgetsOrNull(c: SupabaseClient, scope: Scope): Promise<BudgetRow
   }
 }
 
-/** The last two weeks of list history (WCW-099); null while the database doesn't have it. */
+/** The last two weeks of list history (WCW-102); null while the database doesn't have it. */
 async function activityOrNull(c: SupabaseClient, scope: Scope): Promise<ActivityRow[] | null> {
   try {
     return await all<ActivityRow>(c, "list_activity", "*", { col: "at", iso: new Date(Date.now() - KEEP_DAYS * 86_400_000).toISOString() }, "id", scope);

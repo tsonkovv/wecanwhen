@@ -1,4 +1,4 @@
--- WCW-099 (Plamen 2026-12-15): on a shared grocery list everyone sees who added,
+-- WCW-102 (Plamen 2026-12-15): on a shared grocery list everyone sees who added,
 -- ticked ("bought") or changed an item, plus a short history of the list.
 -- Additive only. The database, not the app, says who did it: every "by" column
 -- here is stamped from the signed-in account, so nobody can put a change on

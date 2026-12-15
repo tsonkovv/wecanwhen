@@ -574,7 +574,7 @@ describe("sync engine (WCW-036)", () => {
   });
 });
 
-describe("who did what on groceries (WCW-099)", () => {
+describe("who did what on groceries (WCW-102)", () => {
   it("maps who added, bought and changed an item to members, me as \"me\"", () => {
     const { data } = rowsToLocal(rows({
       shopping: [{ id: "i1", space_id: S, title: "Bread", qty: null, done: true, created_by: U, done_by: JAMIE, done_at: "2026-12-15T10:00:00Z", edited_by: MY, edited_at: "2026-12-15T09:00:00Z" }],
