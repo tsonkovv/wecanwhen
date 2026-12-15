@@ -165,7 +165,7 @@ export default function Privacy() {
           In spaces shared with others, your past entries stay as “Former member”, without your name or account, so
           shared plans and balances stay correct.
         </li>
-        <li>Backups of our database expire within {legal("backupRetention")}.</li>
+        <li>Database backups: {legal("backupRetention")}.</li>
         <li>Website access logs: {legal("hostingLogRetention")}.</li>
         <li>Invoices and tax records, once Pro is on sale: as long as tax and accounting law requires.</li>
       </ul>

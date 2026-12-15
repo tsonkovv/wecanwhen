@@ -19,16 +19,20 @@ export const LEGAL = {
   authority: null as string | null,
   /** Minimum age to create an account on your own (GDPR art. 8 lets each country set 13–16). */
   minimumAge: null as number | null,
+  /** Checked 2026-12-15: Supabase Auth logs in to this Hostinger mailbox over SMTP (Hostinger mail access log). */
   /** Who sends the sign-in code emails, e.g. "Hostinger (our mailbox provider), through Supabase". */
-  emailSender: null as string | null,
+  emailSender: "Hostinger, our email provider, from no-reply@wecanwhen.app" as string | null,
+  /** Hostinger support article "How long Hostinger keeps website access logs": up to 7 days. */
   /** How long Hostinger keeps website access logs, e.g. "30 days". */
-  hostingLogRetention: null as string | null,
+  hostingLogRetention: "up to 7 days" as string | null,
+  /** Supabase Free plan (checked 2026-12-15) has no automatic backups; Pro keeps 7 daily ones. Update if WCW-D30 buys backups. */
   /** How long database backups are kept, e.g. "7 days" (depends on the Supabase plan). */
-  backupRetention: null as string | null,
+  backupRetention: "none on our current database plan; if we turn on daily backups, each one expires within 7 days" as string | null,
   /** Out-of-court consumer dispute body, e.g. "the Czech Trade Inspection Authority (ČOI), adr.coi.cz". */
   adrBody: null as string | null,
+  /** Proposed by Claude (T-033), founder to confirm. */
   /** How long support and privacy emails are kept after the matter is closed, e.g. "12 months". */
-  supportRetention: null as string | null,
+  supportRetention: "12 months" as string | null,
   /** Date these texts take effect, e.g. "16 December 2026". */
   effectiveDate: null as string | null,
   /** Set true only after a lawyer has read both pages. */
