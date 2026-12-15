@@ -32,6 +32,7 @@ import { ME } from "@/lib/store";
 import { gapsTogether, timelineUnlocked, todayHours, type Gap } from "@/lib/timeline";
 import type { WidgetCtx } from "./Widgets";
 import { ProLock } from "./ProPrompt";
+import { tr, trn } from "@/lib/i18n";
 
 /** One hour on the strip, in px: about four hours fit beside the faces on a phone. */
 const HOUR_PX = 72;
@@ -44,7 +45,7 @@ const ROW = 36;
 const span = (ms: number) => {
   const m = Math.round(ms / 60_000);
   const h = Math.floor(m / 60), r = m % 60;
-  return h && r ? `${h} h ${r}` : h ? `${h} h` : `${r} min`;
+  return h && r ? tr("{h} h {m}", { h, m: r }) : h ? tr("{h} h", { h }) : tr("{m} min", { m: r });
 };
 
 /** The timeline card. `top` (Today puts your week there) sits above the strip. */
@@ -84,17 +85,17 @@ export function TimelineCard({ s, now, today, top }: Pick<WidgetCtx, "s" | "now"
     <HStack justify="between" vAlign="center" gap={3}>
       <VStack gap={0}>
         <Text weight="semibold" hasTabularNumbers>{fmtTimeShort(gaps[0].start)}–{fmtTimeShort(gaps[0].end)}</Text>
-        <Text type="supporting" color="secondary">{gaps.length > 1 ? `You’re all free, and ${gaps.length - 1} more later` : "You’re all free"}</Text>
+        <Text type="supporting" color="secondary">{gaps.length > 1 ? trn(gaps.length - 1, "You’re all free, and {n} more later", "You’re all free, and {n} more later") : tr("You’re all free")}</Text>
       </VStack>
-      <span className="no-shrink"><Button variant="primary" size="md" label="Plan it" icon={<Icon icon={glyph("plus")} />} onClick={() => plan(gaps[0])} /></span>
+      <span className="no-shrink"><Button variant="primary" size="md" label={tr("Plan it")} icon={<Icon icon={glyph("plus")} />} onClick={() => plan(gaps[0])} /></span>
     </HStack>
   ) : group ? (
     <Text type="supporting" color="secondary" textWrap="pretty">
-      {allMarked ? "No free hour left today that you all share." : "Once everyone marks today, the hours you share light up here."}
+      {allMarked ? tr("No free hour left today that you all share.") : tr("Once everyone marks today, the hours you share light up here.")}
     </Text>
   ) : space && !unlocked ? (
     <HStack justify="between" vAlign="center" gap={3}>
-      <Text type="supporting" color="secondary" textWrap="pretty">See everyone in {space.name} on the timeline, and when you’re all free.</Text>
+      <Text type="supporting" color="secondary" textWrap="pretty">{tr("See everyone in {space} on the timeline, and when you’re all free.", { space: space.name })}</Text>
       <span className="no-shrink"><ProLock /></span>
     </HStack>
   ) : null;
@@ -111,7 +112,7 @@ export function TimelineCard({ s, now, today, top }: Pick<WidgetCtx, "s" | "now"
             {group && <span className="hrs-face"><Tile hue="green" size="sm"><Icon icon={glyph("users")} /></Tile></span>}
           </div>
 
-          <div ref={scroller} className="hrs-scroll" role="region" aria-label="Timeline: today, hour by hour. Swipe sideways for earlier and later." tabIndex={0}>
+          <div ref={scroller} className="hrs-scroll" role="region" aria-label={tr("Timeline: today, hour by hour. Swipe sideways for earlier and later.")} tabIndex={0}>
             <div className="hrs-grid" style={{ width }}>
               <div className="hrs-lane is-tick" aria-hidden>
                 {/* An hour label right under the Now flag steps aside for it. */}
@@ -126,7 +127,7 @@ export function TimelineCard({ s, now, today, top }: Pick<WidgetCtx, "s" | "now"
                       href={`/app/calendar?date=${isoFromMs(p.start)}`}
                       className="hrs-plan"
                       style={{ ...at(p.start, p.end), top: p.lane * ROW }}
-                      aria-label={`${p.title}, ${fmtTime(p.start)} to ${fmtTime(p.end)}`}
+                      aria-label={tr("{title}, {from} to {to}", { title: p.title, from: fmtTime(p.start), to: fmtTime(p.end) })}
                     >
                       <span className="hrs-plan-title">{p.title}</span>
                       {x(p.end) - x(p.start) >= 2 * HOUR_PX && <span className="hrs-plan-time">{fmtTimeShort(p.start)}</span>}
@@ -152,7 +153,7 @@ export function TimelineCard({ s, now, today, top }: Pick<WidgetCtx, "s" | "now"
                       className="hrs-gap"
                       style={at(g.start, g.end)}
                       onClick={() => plan(g)}
-                      aria-label={`Everyone’s free ${fmtTime(g.start)} to ${fmtTime(g.end)}. Plan something`}
+                      aria-label={tr("Everyone’s free {from} to {to}. Plan something", { from: fmtTime(g.start), to: fmtTime(g.end) })}
                     >
                       <Icon icon={glyph("plus")} size="sm" />
                       <span>{span(g.end - g.start)}</span>
@@ -161,7 +162,7 @@ export function TimelineCard({ s, now, today, top }: Pick<WidgetCtx, "s" | "now"
                 </div>
               )}
 
-              {nowX !== null && <span className="hrs-now" style={{ insetInlineStart: nowX }} aria-hidden><span className="hrs-now-label">Now</span></span>}
+              {nowX !== null && <span className="hrs-now" style={{ insetInlineStart: nowX }} aria-hidden><span className="hrs-now-label">{tr("Now")}</span></span>}
             </div>
           </div>
         </div>

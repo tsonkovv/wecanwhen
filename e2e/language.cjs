@@ -67,6 +67,13 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
   ok(await p.getByText(/Najbliższe 7 dni|Dodaj osoby|Najpierw/).first().isVisible(), 'Find time is in Polish');
   ok(await p.getByText(/Find time|Next 7 days|Add people/).count() === 0, 'no English left on Find time');
   if (SHOTS) await p.screenshot({ path: `${SHOTS}/language-pl-find-time.png`, fullPage: true });
+  await p.goto(B + '/app');
+  await p.getByRole('heading', { name: /^(Dzień dobry|Dobry wieczór)/, level: 1 }).waitFor({ timeout: 5000 });
+  ok(true, 'Today greets in Polish');
+  const todayText = await p.locator('main').innerText();
+  const english = todayText.match(/\b(Coming up|To do|Shopping|Balances|Arrange Today|Next shared time|Tonight|Waiting for your vote|Add task|Plan it)\b/);
+  ok(!english, `no English left on Today${english ? ` (saw "${english[0]}")` : ''}`);
+  if (SHOTS) await p.screenshot({ path: `${SHOTS}/language-pl-today.png`, fullPage: true });
   await p.goto(B + '/app/settings');
   await p.getByRole('heading', { name: 'Ustawienia' }).waitFor({ timeout: 5000 });
 

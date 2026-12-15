@@ -26,18 +26,20 @@ import { fmtDateShort, hhmmFromMs, todayISO } from "@/lib/dates";
 import { parseQuickTask, type RepeatPick } from "@/lib/domain/quickEntry";
 import { quickIdeas, type Idea } from "@/lib/domain/quickIdeas";
 import { useBuySuggestions } from "@/lib/buys";
-import { repeatLabel, type RepeatUnit } from "@/lib/domain/repeat";
+import { type RepeatUnit } from "@/lib/domain/repeat";
 import { haptic } from "@/lib/prefs";
 import { moment } from "@/lib/moments";
 import { actions, memberName, ME, spaceById, useAppState, type State } from "@/lib/store";
+import { msg, tr, trn } from "@/lib/i18n";
+import { repeatText } from "@/lib/repeatText";
 
 export type QuickKind = "task" | "chore" | "shopping" | "plan";
 
 const COPY: Record<QuickKind, { label: string; placeholder: string }> = {
-  task: { label: "Add a to-do", placeholder: "Call the vet tomorrow" },
-  chore: { label: "Add a chore", placeholder: "Bins every Tue" },
-  shopping: { label: "Add to the list", placeholder: "Milk, eggs, bread" },
-  plan: { label: "Add a plan", placeholder: "Dinner Friday 7pm" },
+  task: { label: msg("Add a to-do"), placeholder: msg("Call the vet tomorrow") },
+  chore: { label: msg("Add a chore"), placeholder: msg("Bins every Tue") },
+  shopping: { label: msg("Add to the list"), placeholder: msg("Milk, eggs, bread") },
+  plan: { label: msg("Add a plan"), placeholder: msg("Dinner Friday 7pm") },
 };
 
 const RULE: Record<RepeatPick, { every: RepeatUnit; interval: number }> = {
@@ -77,7 +79,7 @@ function useCommit(kind: QuickKind) {
   const said = (message: string, undo: () => void) => {
     // Its own small moment, from the chip or field it came from (WCW-100).
     moment(kind === "shopping" ? "shopping" : "task", document.activeElement);
-    const dismiss = showToast({ body: message, endContent: <Button label="Undo" variant="ghost" size="md" onClick={() => { undo(); dismiss(); }} /> });
+    const dismiss = showToast({ body: message, endContent: <Button label={tr("Undo")} variant="ghost" size="md" onClick={() => { undo(); dismiss(); }} /> });
   };
   const commit = (text: string) => {
     if (!spaceId) return add(kind === "plan" ? "event" : kind === "shopping" ? "shopping" : "task");
@@ -86,7 +88,7 @@ function useCommit(kind: QuickKind) {
     if (kind === "shopping") {
       const ids = actions.addShopping(spaceId, text.split(/,|\n/).map((x) => cap(x.trim())).filter(Boolean));
       const n = ids.length;
-      return said(n === 1 ? `Added “${cap(text.trim())}”` : `Added ${n} things to buy`, () => actions.unaddShopping(ids));
+      return said(n === 1 ? tr("Added “{title}”", { title: cap(text.trim()) }) : trn(n, "Added {n} thing to buy", "Added {n} things to buy"), () => actions.unaddShopping(ids));
     }
     const people = (space?.members ?? []).filter((m) => m.id !== ME).map((m) => ({ id: m.id, name: memberName(s, m.id) }));
     const q = parseQuickTask(text, todayISO(), hhmmFromMs(Date.now()), people);
@@ -95,8 +97,8 @@ function useCommit(kind: QuickKind) {
     const pick = q.repeat ?? (kind === "chore" ? "week" : undefined);
     const rule = pick ? RULE[pick] : undefined;
     const id = actions.addTask(spaceId, title, q.due ?? (rule ? todayISO() : undefined), q.who, rule);
-    const when = [rule ? repeatLabel(rule).toLowerCase() : q.due ? fmtDateShort(q.due) : "", q.who ? memberName(s, q.who) : ""].filter(Boolean).join(", ");
-    said(`Added “${title}”${when ? `, ${when}` : ""}`, () => actions.deleteTask(id));
+    const when = [rule ? repeatText(rule).toLocaleLowerCase() : q.due ? fmtDateShort(q.due) : "", q.who ? memberName(s, q.who) : ""].filter(Boolean).join(", ");
+    said(when ? tr("Added “{title}”, {when}", { title, when }) : tr("Added “{title}”", { title }), () => actions.deleteTask(id));
   };
   return { s, spaceId, commit };
 }
@@ -108,7 +110,7 @@ export function QuickIdeas({ kind, max }: { kind: QuickKind; max?: number }) {
   if (!ideas.length) return null;
   return (
     <ChipStrip>
-      <HStack gap={2} role="group" aria-label={kind === "plan" ? "Ideas for a plan" : kind === "shopping" ? "Often bought" : "Ideas"} className="quick-ideas">
+      <HStack gap={2} role="group" aria-label={kind === "plan" ? tr("Ideas for a plan") : kind === "shopping" ? tr("Often bought") : tr("Ideas")} className="quick-ideas">
         {ideas.map((i) => (
           <Button key={i.line} variant="ghost" label={i.label} onClick={() => { if (kind === "plan") haptic("tap"); commit(i.line); }} />
         ))}
@@ -140,19 +142,19 @@ export function QuickAdd({ kind }: { kind: QuickKind }) {
         <HStack gap={2} vAlign="center" className="quick-add">
           <span className="grow" ref={box}>
             <TextInput
-              label={copy.label}
+              label={tr(copy.label)}
               isLabelHidden
               value={line}
               onChange={setLine}
               onEnter={submit}
-              placeholder={copy.placeholder}
+              placeholder={tr(copy.placeholder)}
               enterKeyHint={kind === "plan" ? "next" : "done"}
               autoCapitalize="sentences"
               width="100%"
             />
           </span>
           <span className="no-shrink">
-            <Button variant={line.trim() ? "primary" : "secondary"} label={kind === "plan" ? "Plan it" : "Add"} icon={<Icon icon={glyph(kind === "plan" ? "arrowRight" : "plus")} />} onClick={submit} />
+            <Button variant={line.trim() ? "primary" : "secondary"} label={kind === "plan" ? tr("Plan it") : tr("Add")} icon={<Icon icon={glyph(kind === "plan" ? "arrowRight" : "plus")} />} onClick={submit} />
           </span>
         </HStack>
       <QuickIdeas kind={kind} />

@@ -201,7 +201,7 @@ export function SetupPreview({ name, work, kind, area }: { name: string; work: W
       <VStack gap={5}>
         <VStack gap={1}>
           <Text type="supporting" color="secondary">{fmtDateLong(todayISO())}</Text>
-          <Heading level={2} type="display-3" textWrap="balance">{`${greeting()}, ${name.trim() || "you"}.`}</Heading>
+          <Heading level={2} type="display-3" textWrap="balance">{greeting(name.trim())}</Heading>
           <Text color="secondary" textWrap="pretty">{work ? WORK_LINE[work] : "Find time. Make plans. Do life together."}</Text>
         </VStack>
         <HStack gap={2} wrap="wrap">

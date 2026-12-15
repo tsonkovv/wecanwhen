@@ -1,5 +1,5 @@
 import { hour12 } from "./prefs";
-import { formatLocale } from "./i18n";
+import { formatLocale, tr } from "./i18n";
 
 /** Local-calendar helpers. Dates as "YYYY-MM-DD" in the device's time zone; instants as epoch ms. */
 
@@ -114,9 +114,11 @@ export const hhmmFromMs = (ms: number) => {
   const d = new Date(ms);
   return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
 };
-export const greeting = () => {
+/** "Good morning, Ana." or "Good morning." with no name. */
+export const greeting = (name = "") => {
   const h = new Date().getHours();
-  return h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";
+  if (name) return h < 12 ? tr("Good morning, {name}.", { name }) : h < 18 ? tr("Good afternoon, {name}.", { name }) : tr("Good evening, {name}.", { name });
+  return h < 12 ? tr("Good morning.") : h < 18 ? tr("Good afternoon.") : tr("Good evening.");
 };
 /** The three lines of an invitation's date stamp: "Sat", "19", "Dec". */
 export const stampParts = (ms: number) => ({

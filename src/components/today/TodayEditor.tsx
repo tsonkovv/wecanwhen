@@ -24,6 +24,7 @@ import { glyph } from "@/components/ui/glyph";
 import { SectionHeader, Tile } from "@/components/ui/kit";
 import type { IconName } from "@/components/Icon";
 import { haptic } from "@/lib/prefs";
+import { list, tr } from "@/lib/i18n";
 import { hideWidget, moveShown, showWidget, visibleWidgets, WIDGET_META, type TodayLayout, type Widget } from "@/lib/todayLayout";
 
 /** One icon and pastel per card: the same tiles the planner uses everywhere. */
@@ -72,8 +73,8 @@ export function TodayEditor({ layout, unavailable, onChange, onDone, onReset, is
       key={w}
       itemKey={w}
       startContent={<Tile hue={WIDGET_LOOK[w].hue}><Icon icon={glyph(WIDGET_LOOK[w].icon)} /></Tile>}
-      label={<Text weight="semibold">{WIDGET_META[w].label}</Text>}
-      description={WIDGET_META[w].hint}
+      label={<Text weight="semibold">{tr(WIDGET_META[w].label)}</Text>}
+      description={tr(WIDGET_META[w].hint)}
       endContent={end}
     />
   );
@@ -82,20 +83,20 @@ export function TodayEditor({ layout, unavailable, onChange, onDone, onReset, is
     <div ref={area}>
     <VStack gap={6} as="section" aria-labelledby="arrange-h">
       <VStack gap={1}>
-        <Heading level={1} type="display-3" id="arrange-h" ref={heading} tabIndex={-1}>Arrange Today</Heading>
-        <Text color="secondary" textWrap="pretty">Drag the cards into the order you check them. Only you see this, and only on this device.</Text>
+        <Heading level={1} type="display-3" id="arrange-h" ref={heading} tabIndex={-1}>{tr("Arrange Today")}</Heading>
+        <Text color="secondary" textWrap="pretty">{tr("Drag the cards into the order you check them. Only you see this, and only on this device.")}</Text>
       </VStack>
 
       <VStack gap={3}>
-        <SectionHeader title="On Today" />
+        <SectionHeader title={tr("On Today")} />
         {shown.length === 0 ? (
-          <Card variant="muted"><EmptyState isCompact title="Today is empty" description="Add a card from the list below." /></Card>
+          <Card variant="muted"><EmptyState isCompact title={tr("Today is empty")} description={tr("Add a card from the list below.")} /></Card>
         ) : (
           <Card padding={0}>
-            <List hasDividers reorderable={reorderable} animatedLayout={animatedLayout} aria-label="On Today, in order">
+            <List hasDividers reorderable={reorderable} animatedLayout={animatedLayout} aria-label={tr("On Today, in order")}>
               {shown.map((w) => row(w, (
                 <IconButton
-                  label={`Remove ${WIDGET_META[w].label}`}
+                  label={tr("Remove {card}", { card: tr(WIDGET_META[w].label) })}
                   variant="ghost"
                   size="md"
                   icon={<Icon icon={glyph("minus")} />}
@@ -109,12 +110,12 @@ export function TodayEditor({ layout, unavailable, onChange, onDone, onReset, is
 
       {off.length > 0 && (
         <VStack gap={3}>
-          <SectionHeader title="More cards" />
+          <SectionHeader title={tr("More cards")} />
           <Card padding={0} variant="muted">
-            <List hasDividers animatedLayout={animatedLayout} aria-label="Not on Today">
+            <List hasDividers animatedLayout={animatedLayout} aria-label={tr("Not on Today")}>
               {off.map((w) => row(w, (
                 <IconButton
-                  label={`Add ${WIDGET_META[w].label}`}
+                  label={tr("Add {card}", { card: tr(WIDGET_META[w].label) })}
                   variant="secondary"
                   size="md"
                   icon={<Icon icon={glyph("plus")} />}
@@ -126,12 +127,12 @@ export function TodayEditor({ layout, unavailable, onChange, onDone, onReset, is
         </VStack>
       )}
       {unavailable.length > 0 && (
-        <Text type="supporting" color="secondary">Switched off in Settings: {unavailable.map((w) => WIDGET_META[w].label).join(", ")}.</Text>
+        <Text type="supporting" color="secondary">{tr("Switched off in Settings: {cards}.", { cards: list(unavailable.map((w) => tr(WIDGET_META[w].label))) })}</Text>
       )}
 
       <HStack gap={2} wrap="wrap">
-        <Button variant="primary" size="lg" label="Done" onClick={() => { haptic("success"); onDone(); }} />
-        {!isDefault && <Button variant="ghost" size="lg" label="Use the suggested order" onClick={() => { onReset(); haptic("tap"); }} />}
+        <Button variant="primary" size="lg" label={tr("Done")} onClick={() => { haptic("success"); onDone(); }} />
+        {!isDefault && <Button variant="ghost" size="lg" label={tr("Use the suggested order")} onClick={() => { onReset(); haptic("tap"); }} />}
       </HStack>
     </VStack>
     </div>

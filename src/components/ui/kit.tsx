@@ -18,7 +18,7 @@ import { useToast } from "@/components/ui/toast";
 import { glyph } from "./glyph";
 import { hueFor, type Hue } from "./spaceHue";
 import { atLocal, fmtDayShort, fmtTime, todayISO } from "@/lib/dates";
-import { isRepeat, repeatShort } from "@/lib/domain/repeat";
+import { isRepeat } from "@/lib/domain/repeat";
 import { shopTouchLine, shopWhoDetail } from "@/components/app/ListWho";
 import { actions, getState, ME, memberName, spaceById, type ShopItem, type State, type Task } from "@/lib/store";
 import { clean, isNewFor, KIND_LABEL } from "@/lib/domain/taskDetails";
@@ -29,7 +29,8 @@ import { haptic } from "@/lib/prefs";
 import { celebrate } from "@/lib/celebrate";
 import { moment } from "@/lib/moments";
 import { holdKey, swipeFor, type ItemAction } from "./ItemMenu";
-import { tr } from "@/lib/i18n";
+import { tr, trc } from "@/lib/i18n";
+import { repeatShortText } from "@/lib/repeatText";
 
 export function PageHeader({ title, subtitle, end, eyebrow }: { title: ReactNode; subtitle?: ReactNode; end?: ReactNode; eyebrow?: ReactNode }) {
   return (
@@ -61,9 +62,9 @@ export function Tile({ hue, children, size = "md", label }: { hue: Hue | "yellow
 /** Filter by space: one tap, scrolls sideways, remembers your choice. */
 export function SpaceFilter({ s, includeAll = true }: { s: State; includeAll?: boolean }) {
   return (
-    <HStack gap={2} className="scroll-row" role="group" aria-label="Show space">
+    <HStack gap={2} className="scroll-row" role="group" aria-label={tr("Show space")}>
       {includeAll && (
-        <ToggleButton label="All spaces" size="md" isPressed={s.activeSpaceId === null} onPressedChange={() => actions.setActiveSpace(null)}>All</ToggleButton>
+        <ToggleButton label={tr("All spaces")} size="md" isPressed={s.activeSpaceId === null} onPressedChange={() => actions.setActiveSpace(null)}>{tr("All")}</ToggleButton>
       )}
       {s.spaces.map((sp) => (
         <ToggleButton
@@ -99,7 +100,7 @@ export function useUndoToast() {
 const dueText = (due: string | undefined) => {
   if (!due) return "";
   const today = todayISO();
-  return due < today ? "overdue" : due === today ? "today" : fmtDayShort(atLocal(due, "12:00"));
+  return due < today ? tr("overdue") : due === today ? tr("today") : fmtDayShort(atLocal(due, "12:00"));
 };
 
 /** What you can do to a to-do: one set for the tick, the swipe and the hold menu. */
@@ -117,24 +118,23 @@ function useTaskVerbs() {
     const today = todayISO();
     const clear = !getState().tasks.some((t) => t.spaceId === before.spaceId && !t.done && (!t.repeat || !t.due || t.due <= today));
     if (clear) celebrate(at); else moment("done", at);
-    const cheer = clear ? "All done for now. " : "";
-    if (after.done) return undoToast(`${cheer}Done: ${before.title}`, () => actions.putTask(before));
+    if (after.done) return undoToast(clear ? tr("All done for now. Done: {title}", { title: before.title }) : tr("Done: {title}", { title: before.title }), () => actions.putTask(before));
     // repeating: it stays on the list, moved to the next turn
-    const next = [dueText(after.due), after.assignee && after.assignee !== before.assignee ? `${memberName(getState(), after.assignee)}’s turn` : ""].filter(Boolean).join(", ");
-    undoToast(`${cheer}Done: ${before.title}. Next: ${next}`, () => actions.putTask(before));
+    const next = [dueText(after.due), after.assignee && after.assignee !== before.assignee ? tr("{name}’s turn", { name: memberName(getState(), after.assignee) }) : ""].filter(Boolean).join(", ");
+    undoToast(clear ? tr("All done for now. Done: {title}. Next: {next}", { title: before.title, next }) : tr("Done: {title}. Next: {next}", { title: before.title, next }), () => actions.putTask(before));
   }
   function remove(id: string) {
     const t = getState().tasks.find((x) => x.id === id);
     if (!t) return;
     actions.deleteTask(id);
-    undoToast(`Deleted “${t.title}”`, () => actions.restore("tasks", t));
+    undoToast(tr("Deleted “{title}”", { title: t.title }), () => actions.restore("tasks", t));
   }
   function take(id: string) {
     const t = getState().tasks.find((x) => x.id === id);
     if (!t) return;
     actions.putTask({ ...t, assignee: ME });
     haptic("tap");
-    undoToast(`You’re on “${t.title}”`, () => actions.putTask(t));
+    undoToast(tr("You’re on “{title}”", { title: t.title }), () => actions.putTask(t));
   }
   return { finish, remove, take };
 }
@@ -153,15 +153,15 @@ export function useTaskMenu() {
     const shared = (spaceById(s, t.spaceId)?.members.length ?? 0) > 1;
     const d = clean(t as unknown as Record<string, unknown> & { due?: string });
     return [
-      { id: "edit", label: "Edit", icon: "pencil", onSelect: () => add("task", { taskId: t.id }) },
+      { id: "edit", label: tr("Edit"), icon: "pencil", onSelect: () => add("task", { taskId: t.id }) },
       t.done
-        ? { id: "reopen", label: "Not done yet", icon: "undo", onSelect: () => { actions.finishTask(t.id); } }
-        : { id: "done", label: "Done", icon: "check", onSelect: () => finish(t.id) },
-      ...(shared && !t.done && !d.private && t.assignee !== ME ? [{ id: "take", label: "I’ll do it", icon: "users" as const, onSelect: () => take(t.id) }] : []),
-      { id: "delete", label: "Delete", icon: "trash", isDestructive: true, onSelect: () => remove(t.id) },
+        ? { id: "reopen", label: tr("Not done yet"), icon: "undo", onSelect: () => { actions.finishTask(t.id); } }
+        : { id: "done", label: tr("Done"), icon: "check", onSelect: () => finish(t.id) },
+      ...(shared && !t.done && !d.private && t.assignee !== ME ? [{ id: "take", label: tr("I’ll do it"), icon: "users" as const, onSelect: () => take(t.id) }] : []),
+      { id: "delete", label: tr("Delete"), icon: "trash", isDestructive: true, onSelect: () => remove(t.id) },
     ];
   };
-  const label = (id: string) => `Actions for ${getState().tasks.find((x) => x.id === id)?.title ?? "to-do"}`;
+  const label = (id: string) => tr("Actions for {title}", { title: getState().tasks.find((x) => x.id === id)?.title ?? tr("to-do") });
   return { actionsFor, label };
 }
 
@@ -176,14 +176,14 @@ export function useTaskRows(s: State, showSpace: boolean) {
   const { finish } = useTaskVerbs();
   const { actionsFor } = useTaskMenu();
   return function taskRow(t: Task) {
-    const repeat = isRepeat(t.repeat) ? repeatShort(t.repeat) + (t.repeat.rotate?.length ? ", in turns" : "") : "";
+    const repeat = isRepeat(t.repeat) ? (t.repeat.rotate?.length ? tr("{repeat}, in turns", { repeat: repeatShortText(t.repeat) }) : repeatShortText(t.repeat)) : "";
     const d = clean(t as unknown as Record<string, unknown> & { due?: string });
     const when = [dueText(t.due), t.due && d.time ? fmtTime(atLocal(t.due, d.time)) : ""].filter(Boolean).join(", ");
     const meta = [
       showSpace ? spaceById(s, t.spaceId)?.name : "",
       when,
       d.place ?? "",
-      d.private ? "Only you" : t.assignee === ME ? "You" : t.assignee ? memberName(s, t.assignee) : "",
+      d.private ? tr("Only you") : t.assignee === ME ? trc("person", "You") : t.assignee ? memberName(s, t.assignee) : "",
       repeat,
     ].filter(Boolean).join(" · ");
     const isNew = isNewFor(t, ME, seenAt);
@@ -196,16 +196,16 @@ export function useTaskRows(s: State, showSpace: boolean) {
         onClick={() => add("task", { taskId: t.id })}
         label={
           <HStack gap={1.5} vAlign="center">
-            {d.kind && <span className="task-kind" title={KIND_LABEL[d.kind]}><AIcon icon={glyph(KIND_ICON[d.kind])} size="sm" color="secondary" /></span>}
-            {d.private && <span className="task-kind" title="Only you can see it"><AIcon icon={glyph("lock")} size="sm" color="secondary" /></span>}
+            {d.kind && <span className="task-kind" title={tr(KIND_LABEL[d.kind])}><AIcon icon={glyph(KIND_ICON[d.kind])} size="sm" color="secondary" /></span>}
+            {d.private && <span className="task-kind" title={tr("Only you can see it")}><AIcon icon={glyph("lock")} size="sm" color="secondary" /></span>}
             <Text hasStrikethrough={t.done} color={t.done ? "secondary" : "primary"} weight="medium">{t.title}</Text>
           </HStack>
         }
         description={meta || undefined}
-        startContent={<CheckboxInput label={`Done: ${t.title}`} isLabelHidden value={t.done} onChange={(on) => { if (on !== t.done) finish(t.id); }} />}
+        startContent={<CheckboxInput label={tr("Done: {title}", { title: t.title })} isLabelHidden value={t.done} onChange={(on) => { if (on !== t.done) finish(t.id); }} />}
         endContent={
-          t.due && t.due < todayISO() && !t.done ? <Text type="supporting" color="inherit" className="text-attention">Overdue</Text>
-          : isNew ? <Badge label="New for you" variant="purple" />
+          t.due && t.due < todayISO() && !t.done ? <Text type="supporting" color="inherit" className="text-attention">{tr("Overdue")}</Text>
+          : isNew ? <Badge label={tr("New for you")} variant="purple" />
           : undefined
         }
       />
@@ -222,13 +222,13 @@ export function useShopMenu() {
     if (!x) return [];
     return [
       x.done
-        ? { id: "back", label: "Back on the list", icon: "undo", onSelect: () => tick(x.id) }
-        : { id: "got", label: "Got it", icon: "check", onSelect: () => tick(x.id) },
-      { id: "edit", label: "Edit", icon: "pencil", onSelect: () => add("shopping", { shopId: x.id }) },
-      { id: "remove", label: "Remove", icon: "trash", isDestructive: true, onSelect: () => remove(x.id) },
+        ? { id: "back", label: tr("Back on the list"), icon: "undo", onSelect: () => tick(x.id) }
+        : { id: "got", label: tr("Got it"), icon: "check", onSelect: () => tick(x.id) },
+      { id: "edit", label: tr("Edit"), icon: "pencil", onSelect: () => add("shopping", { shopId: x.id }) },
+      { id: "remove", label: tr("Remove"), icon: "trash", isDestructive: true, onSelect: () => remove(x.id) },
     ];
   };
-  const label = (id: string) => `Actions for ${getState().shopping.find((i) => i.id === id)?.title ?? "item"}`;
+  const label = (id: string) => tr("Actions for {title}", { title: getState().shopping.find((i) => i.id === id)?.title ?? tr("item") });
   // Who added, changed and bought it, above the menu's rows (WCW-102).
   const noteFor = (id: string) => {
     const s = getState();
@@ -249,7 +249,7 @@ function useShopVerbs() {
     const x = getState().shopping.find((i) => i.id === id);
     if (!x) return;
     actions.deleteShopping(id);
-    undoToast(`Removed ${x.title}`, () => actions.restore("shopping", x));
+    undoToast(tr("Removed {title}", { title: x.title }), () => actions.restore("shopping", x));
   }
   return { tick, remove };
 }
@@ -267,7 +267,7 @@ export function useShopRows(s: State) {
       swipe={swipeFor(x.id, actionsFor(x.id))}
       label={<Text hasStrikethrough={x.done} color={x.done ? "secondary" : "primary"} weight="medium">{x.title}</Text>}
       description={shopTouchLine(s, x)}
-      startContent={<CheckboxInput label={`In the basket: ${x.title}`} isLabelHidden value={x.done} onChange={(on) => { if (on !== x.done) tick(x.id); }} />}
+      startContent={<CheckboxInput label={tr("In the basket: {title}", { title: x.title })} isLabelHidden value={x.done} onChange={(on) => { if (on !== x.done) tick(x.id); }} />}
       endContent={x.qty ? <Text type="supporting" color="secondary" hasTabularNumbers>× {x.qty}</Text> : undefined}
     />
     );

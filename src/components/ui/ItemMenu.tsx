@@ -15,6 +15,7 @@
  * - `swipeFor` turns the same actions into the row's swipe (WCW-101), one rule
  *   on every list: right to left deletes (with Undo), left to right edits.
  */
+import { tr } from "@/lib/i18n";
 import { createSwipe, type Swipe, type SwipeAction } from "@astryxdesign/core/Swipe";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
@@ -153,10 +154,10 @@ export function swipeFor(id: string, actions: ItemAction[]): Swipe<string> | und
   const rest = actions.filter((a) => a !== edit && !a.isDestructive);
   type Entry = SwipeAction<string>;
   const leading: Entry[] = [];
-  if (rest.length > 1 || (edit && rest.length === 1)) leading.push({ id: "more", label: "More", icon: <Icon icon="moreHorizontal" />, variant: "neutral", onActivate: () => openItemMenu(id) });
+  if (rest.length > 1 || (edit && rest.length === 1)) leading.push({ id: "more", label: tr("More"), icon: <Icon icon="moreHorizontal" />, variant: "neutral", onActivate: () => openItemMenu(id) });
   else if (rest.length === 1) leading.push({ id: rest[0].id, label: rest[0].short ?? rest[0].label, icon: swipeIcon(rest[0]), variant: "neutral", onActivate: () => rest[0].onSelect() });
   // Outermost last: Edit sits at the edge the finger pulls from.
-  if (edit) leading.push({ id: "edit", label: edit.short ?? "Edit", icon: swipeIcon(edit), variant: "accent", onActivate: () => edit.onSelect() });
+  if (edit) leading.push({ id: "edit", label: edit.short ?? tr("Edit"), icon: swipeIcon(edit), variant: "accent", onActivate: () => edit.onSelect() });
   const trailing: Entry[] = loud ? [{ id: loud.id, label: loud.short ?? firstWord(loud.label), icon: swipeIcon(loud), variant: "destructive", hasRemoval: !loud.confirms, onActivate: () => loud.onSelect() }] : [];
   if (!leading.length && !trailing.length) return undefined;
   return createSwipe({ leading, trailing });
