@@ -12,6 +12,7 @@ import { cloud, cloudEnabled } from "./client";
 import { addDays, todayISO } from "../dates";
 import { cleanCaption, KEEP_DAYS, photoPath, toggleHeart, type DayPhoto, type ReportReason } from "../domain/dayPhotos";
 import { preparePhoto, PhotoError } from "../photoResize";
+import { tr } from "../i18n";
 import type { Space, State } from "../store";
 
 export { PhotoError };
@@ -54,17 +55,17 @@ export function useDayPhotos(): PhotoState {
 export function photoMessage(e: { message?: string; code?: string } | null | undefined): string {
   const msg = e?.message ?? "";
   if (e?.code === "P0001" && msg) return msg;
-  if (e?.code === "23505" || /duplicate key/i.test(msg)) return "You’ve already shared today’s photo here. Delete it to share another.";
-  if (/row-level security|42501/i.test(msg) || e?.code === "42501") return "You can’t do that in this space.";
-  if (/JWT|not authenticated|sign in/i.test(msg)) return "Your sign-in has expired. Sign in again and retry.";
-  if (/fetch|network|Load failed/i.test(msg)) return "You seem to be offline. Connect and try again.";
-  if (/exceeded the maximum|too large|payload/i.test(msg)) return "That photo is too big to share.";
-  return "Something went wrong. Try again in a moment.";
+  if (e?.code === "23505" || /duplicate key/i.test(msg)) return tr("You’ve already shared today’s photo here. Delete it to share another.");
+  if (/row-level security|42501/i.test(msg) || e?.code === "42501") return tr("You can’t do that in this space.");
+  if (/JWT|not authenticated|sign in/i.test(msg)) return tr("Your sign-in has expired. Sign in again and retry.");
+  if (/fetch|network|Load failed/i.test(msg)) return tr("You seem to be offline. Connect and try again.");
+  if (/exceeded the maximum|too large|payload/i.test(msg)) return tr("That photo is too big to share.");
+  return tr("Something went wrong. Try again in a moment.");
 }
 
 async function client(): Promise<SupabaseClient> {
   const c = await cloud()?.catch(() => null);
-  if (!c) throw new PhotoError("Photos need a connection to your account.");
+  if (!c) throw new PhotoError(tr("Photos need a connection to your account."));
   return c;
 }
 
@@ -152,7 +153,7 @@ function listen(c: SupabaseClient) {
 /** Shares today's photo in a space. Resizes on this device first (EXIF and location removed). */
 export async function postPhoto(s: State, spaceId: string, file: Blob, caption?: string): Promise<void> {
   const memberId = myMemberId(s, spaceId);
-  if (!memberId) throw new PhotoError("Sign in and sync this space to share photos.");
+  if (!memberId) throw new PhotoError(tr("Sign in and sync this space to share photos."));
   const { blob, width, height } = await preparePhoto(file);
   const c = await client();
   const ins = await c.from("day_photos")
@@ -176,7 +177,7 @@ export async function removePhoto(p: DayPhoto): Promise<void> {
   if (p.mine) await c.storage.from("day-photos").remove([photoPath(p)]);
   const res = await c.from("day_photos").delete().eq("id", p.id).select("id");
   if (res.error) throw new PhotoError(photoMessage(res.error));
-  if (!res.data?.length) throw new PhotoError("Only the person who shared it or a space admin can remove it.");
+  if (!res.data?.length) throw new PhotoError(tr("Only the person who shared it or a space admin can remove it."));
   set({ photos: snap.photos.filter((x) => x.id !== p.id) });
 }
 

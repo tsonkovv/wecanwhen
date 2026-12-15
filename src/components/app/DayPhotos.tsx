@@ -30,7 +30,7 @@ import { glyph } from "@/components/ui/glyph";
 import { SectionHeader } from "@/components/ui/kit";
 import { useToast } from "@/components/ui/toast";
 import { fmtDateLong, fmtTime, todayISO } from "@/lib/dates";
-import { CAPTION_MAX, hasPosted, heartLine, memoryRoll, photosOn, REPORT_REASONS, type DayPhoto, type ReportReason } from "@/lib/domain/dayPhotos";
+import { CAPTION_MAX, hasPosted, memoryRoll, photosOn, REPORT_REASONS, type DayPhoto, type ReportReason } from "@/lib/domain/dayPhotos";
 import { cloudEnabled } from "@/lib/cloud/client";
 import {
   myMemberId, photoSpaces, postPhoto, refreshPhotos, removePhoto, reportPhoto, saveName, toggleHeartOn, useDayPhotos,
@@ -39,11 +39,26 @@ import { haptic } from "@/lib/prefs";
 import { momentFeel } from "@/lib/moments";
 import { withMark } from "@/components/ui/MomentMark";
 import { ME, memberName, spaceById, type State } from "@/lib/store";
+import { tr, trc, trn, useI18n } from "@/lib/i18n";
 import "./day-photos.css";
 
-const errText = (e: unknown) => (e instanceof Error && e.message ? e.message : "Something went wrong. Try again in a moment.");
+const errText = (e: unknown) => (e instanceof Error && e.message ? e.message : tr("Something went wrong. Try again in a moment."));
+const heartsText = (n: number) => trn(n, "{n} heart", "{n} hearts");
+
+/** Who hearted a photo, in the active language. Gender-neutral: "Likes it: Ana, Ben". */
+function lovesText(hearted: boolean, others: string[]): string {
+  if (!hearted && !others.length) return "";
+  if (hearted && !others.length) return tr("You love it");
+  if (!hearted && others.length === 1) return tr("{name} loves it", { name: others[0] });
+  const names = [...(hearted ? [trc("person", "You")] : []), ...others];
+  const list = names.length === 2 ? tr("{a} and {b}", { a: names[0], b: names[1] })
+    : names.length === 3 ? tr("{a}, {b} and {c}", { a: names[0], b: names[1], c: names[2] })
+    : tr("{a}, {b} and {others}", { a: names[0], b: names[1], others: trn(names.length - 2, "{n} other", "{n} others") });
+  return tr("{names} love it", { names: list });
+}
 
 export function DayPhotos({ s }: { s: State }) {
+  useI18n();
   const all = photoSpaces(s);
   const spaces = s.activeSpaceId ? all.filter((x) => x.id === s.activeSpaceId) : all;
   const sharedInScope = s.spaces.filter((x) => x.kind !== "personal" && (!s.activeSpaceId || x.id === s.activeSpaceId));
@@ -79,14 +94,16 @@ export function DayPhotos({ s }: { s: State }) {
   if (!spaces.length) {
     return (
       <VStack gap={3} as="section" aria-labelledby="photo-h">
-        <SectionHeader id="photo-h" title="Photo of the day" />
+        <SectionHeader id="photo-h" title={tr("Photo of the day")} />
         <Card variant="muted" padding={4}>
           <HStack gap={3} vAlign="center">
             <div className="dp-print dp-print-ghost" aria-hidden><span className="dp-ghost-in"><Icon icon={glyph("camera")} /></span></div>
             <VStack gap={1}>
-              <Text weight="semibold">One photo a day, from each of you</Text>
-              <Text color="secondary">The cat on the windowsill goes here instead of the group chat. Sign in to share with {sharedInScope.length === 1 ? sharedInScope[0].name : "your spaces"}.</Text>
-              <HStack><Button variant="secondary" label="Sign in" href="/app/you" /></HStack>
+              <Text weight="semibold">{tr("One photo a day, from each of you")}</Text>
+              <Text color="secondary">{sharedInScope.length === 1
+                ? tr("The cat on the windowsill goes here instead of the group chat. Sign in to share with {space}.", { space: sharedInScope[0].name })
+                : tr("The cat on the windowsill goes here instead of the group chat. Sign in to share with your spaces.")}</Text>
+              <HStack><Button variant="secondary" label={tr("Sign in")} href="/app/you" /></HStack>
             </VStack>
           </HStack>
         </Card>
@@ -94,7 +111,7 @@ export function DayPhotos({ s }: { s: State }) {
     );
   }
 
-  const name = (p: DayPhoto) => (p.mine ? "You" : memberName(s, p.memberId));
+  const name = (p: DayPhoto) => (p.mine ? trc("person", "You") : memberName(s, p.memberId));
   const open = (list: DayPhoto[], id: string) => setViewer({ ids: list.map((p) => p.id), index: Math.max(0, list.findIndex((p) => p.id === id)) });
   const viewList = (viewer?.ids ?? []).map(byId).filter((p): p is DayPhoto => !!p);
   const reported = byId(reporting);
@@ -115,7 +132,7 @@ export function DayPhotos({ s }: { s: State }) {
         URL.revokeObjectURL(a.href);
       }
     } catch (e) {
-      if ((e as Error)?.name !== "AbortError") toast({ body: "Couldn’t save the photo on this device." });
+      if ((e as Error)?.name !== "AbortError") toast({ body: tr("Couldn’t save the photo on this device.") });
     }
   };
 
@@ -123,30 +140,30 @@ export function DayPhotos({ s }: { s: State }) {
     <VStack gap={3} as="section" aria-labelledby="photo-h">
       <SectionHeader
         id="photo-h"
-        title="Photo of the day"
-        action={roll.length ? <Button variant="ghost" label="Earlier" onClick={() => setRollOpen(true)} /> : undefined}
+        title={tr("Photo of the day")}
+        action={roll.length ? <Button variant="ghost" label={tr("Earlier")} onClick={() => setRollOpen(true)} /> : undefined}
       />
       {todays.length === 0 && openFor.length === 0 ? (
-        <Text color="secondary">Nothing here yet today.</Text>
+        <Text color="secondary">{tr("Nothing here yet today.")}</Text>
       ) : todays.length === 0 ? (
         // Nobody has posted yet: one compact row, not a tall empty frame (WCW-092).
         <Card variant="muted" padding={3}>
           <HStack gap={3} vAlign="center">
             <div className="dp-print dp-print-ghost" aria-hidden><span className="dp-ghost-in"><Icon icon={glyph("camera")} /></span></div>
             <VStack gap={0.5} className="grow">
-              <Text weight="semibold">Today’s photo</Text>
-              <Text color="secondary">One each, nothing more</Text>
+              <Text weight="semibold">{tr("Today’s photo")}</Text>
+              <Text color="secondary">{tr("One each, nothing more")}</Text>
             </VStack>
-            <span className="no-shrink"><Button variant="secondary" label="Add yours" icon={<Icon icon={glyph("camera")} />} onClick={() => fileRef.current?.click()} /></span>
+            <span className="no-shrink"><Button variant="secondary" label={tr("Add yours")} icon={<Icon icon={glyph("camera")} />} onClick={() => fileRef.current?.click()} /></span>
           </HStack>
         </Card>
       ) : (
-        <Carousel label="Today’s photos" hasSnap={paging} hasEdgeFade padding={0.5} className="dp-strip">
+        <Carousel label={tr("Today’s photos")} hasSnap={paging} hasEdgeFade padding={0.5} className="dp-strip">
           {openFor.length > 0 && (
             <button type="button" className="dp-print dp-print-add" onClick={() => fileRef.current?.click()}>
               <span className="dp-add-in">
                 <Icon icon={glyph("camera")} />
-                <span>Add yours</span>
+                <span>{tr("Add yours")}</span>
               </span>
             </button>
           )}
@@ -196,18 +213,18 @@ export function DayPhotos({ s }: { s: State }) {
         hasZoom
         media={viewList.map((p) => ({
           src: st.urls[p.id] ?? "",
-          alt: p.caption ? `${name(p)}: ${p.caption}` : `Photo from ${name(p)}`,
-          caption: `${name(p)} · ${spaceById(s, p.spaceId)?.name ?? ""} · ${p.day === today ? fmtTime(p.createdAt) : fmtDateLong(p.day)}${p.caption ? ` · ${p.caption}` : ""}${p.hearts.length ? ` · ${p.hearts.length} heart${p.hearts.length === 1 ? "" : "s"}` : ""}`,
+          alt: p.caption ? `${name(p)}: ${p.caption}` : tr("Photo from {name}", { name: name(p) }),
+          caption: `${name(p)} · ${spaceById(s, p.spaceId)?.name ?? ""} · ${p.day === today ? fmtTime(p.createdAt) : fmtDateLong(p.day)}${p.caption ? ` · ${p.caption}` : ""}${p.hearts.length ? ` · ${heartsText(p.hearts.length)}` : ""}`,
         }))}
         index={Math.min(viewer?.index ?? 0, Math.max(0, viewList.length - 1))}
         onIndexChange={(index) => setViewer((v) => (v ? { ...v, index } : v))}
       />
 
-      <BottomSheet isOpen={rollOpen} onOpenChange={setRollOpen} label="Earlier photos" height="capped" padding={4}>
+      <BottomSheet isOpen={rollOpen} onOpenChange={setRollOpen} label={tr("Earlier photos")} height="capped" padding={4}>
         <VStack gap={5}>
           <VStack gap={1}>
-            <Heading level={2}>Earlier</Heading>
-            <Text color="secondary">Photos stay for 30 days, then they’re deleted. Save the ones you love to your phone.</Text>
+            <Heading level={2}>{tr("Earlier")}</Heading>
+            <Text color="secondary">{tr("Photos stay for 30 days, then they’re deleted. Save the ones you love to your phone.")}</Text>
           </VStack>
           {roll.map((d) => (
             <VStack gap={2} key={d.day}>
@@ -222,15 +239,15 @@ export function DayPhotos({ s }: { s: State }) {
         </VStack>
       </BottomSheet>
 
-      <BottomSheet isOpen={!!reported} onOpenChange={(o) => !o && setReporting(null)} label="Report photo" height="hug" padding={4}>
+      <BottomSheet isOpen={!!reported} onOpenChange={(o) => !o && setReporting(null)} label={tr("Report photo")} height="hug" padding={4}>
         {reported && (
           <VStack gap={3}>
-            <Heading level={2}>What’s wrong with it?</Heading>
-            <Text color="secondary">It’s hidden for you straight away. If two people report it, it’s hidden for everyone until we look at it.</Text>
+            <Heading level={2}>{tr("What’s wrong with it?")}</Heading>
+            <Text color="secondary">{tr("It’s hidden for you straight away. If two people report it, it’s hidden for everyone until we look at it.")}</Text>
             <VStack gap={2}>
               {REPORT_REASONS.map((r) => (
-                <Button key={r.id} variant="secondary" width="100%" label={r.label} onClick={async () => {
-                  try { await reportPhoto(reported, r.id as ReportReason); toast({ body: "Thanks. It’s hidden for you." }); setReporting(null); }
+                <Button key={r.id} variant="secondary" width="100%" label={tr(r.label)} onClick={async () => {
+                  try { await reportPhoto(reported, r.id as ReportReason); toast({ body: tr("Thanks. It’s hidden for you.") }); setReporting(null); }
                   catch (e) { toast({ body: errText(e) }); }
                 }} />
               ))}
@@ -242,15 +259,15 @@ export function DayPhotos({ s }: { s: State }) {
       <AlertDialog
         isOpen={!!removal}
         onOpenChange={(o) => !o && setRemoving(null)}
-        title={removal?.mine ? "Delete your photo?" : `Remove ${removal ? memberName(s, removal.memberId) : ""}’s photo?`}
-        description={removal?.mine ? "It’s deleted for everyone. You can share another one today." : `It’s deleted for everyone in ${removal ? spaceById(s, removal.spaceId)?.name ?? "the space" : "the space"}.`}
-        actionLabel={removal?.mine ? "Delete photo" : "Remove photo"}
+        title={removal?.mine ? tr("Delete your photo?") : tr("Remove the photo from {name}?", { name: removal ? memberName(s, removal.memberId) : "" })}
+        description={removal?.mine ? tr("It’s deleted for everyone. You can share another one today.") : tr("It’s deleted for everyone in {space}.", { space: (removal && spaceById(s, removal.spaceId)?.name) || tr("the space") })}
+        actionLabel={removal?.mine ? tr("Delete photo") : tr("Remove photo")}
         actionVariant="destructive"
         onAction={async () => {
           const p = removal;
           setRemoving(null);
           if (!p) return;
-          try { await removePhoto(p); toast({ body: p.mine ? "Photo deleted." : "Photo removed." }); } catch (e) { toast({ body: errText(e) }); }
+          try { await removePhoto(p); toast({ body: p.mine ? tr("Photo deleted.") : tr("Photo removed.") }); } catch (e) { toast({ body: errText(e) }); }
         }}
       />
     </VStack>
@@ -267,11 +284,11 @@ function Print({ s, p, i, url, who, onOpen, onSave, onRemove, onReport }: {
   const hearted = !!me && p.hearts.includes(me);
   const canRemove = p.mine || spaceById(s, p.spaceId)?.owner === ME;
   const others = p.hearts.filter((id) => id !== me).map((id) => memberName(s, id));
-  const loves = heartLine([...(hearted ? ["You"] : []), ...others]);
+  const loves = lovesText(hearted, others);
   return (
     <figure className="dp-print" style={{ "--dp-tilt": `${[-1.2, 0.9, -0.5, 1.3][i % 4]}deg` } as CSSProperties}>
       <button type="button" className="dp-photo" onClick={onOpen}
-        aria-label={`${who}${p.caption ? `: ${p.caption}` : ""}${p.hearts.length ? `, ${p.hearts.length} heart${p.hearts.length === 1 ? "" : "s"}` : ""}`}>
+        aria-label={`${who}${p.caption ? `: ${p.caption}` : ""}${p.hearts.length ? `, ${heartsText(p.hearts.length)}` : ""}`}>
         <AspectRatio ratio={4 / 5} fit="cover">
           {url ? <img src={url} alt="" loading="lazy" decoding="async" /> : <span className="dp-blank" />}
         </AspectRatio>
@@ -279,15 +296,15 @@ function Print({ s, p, i, url, who, onOpen, onSave, onRemove, onReport }: {
       <figcaption className="dp-cap">
         <Text weight="semibold" maxLines={1}>{who}</Text>
         {p.caption ? <Text type="supporting" color="secondary" maxLines={2}>{p.caption}</Text>
-          : loves ? <Text type="supporting" color="secondary" maxLines={1}>{loves} {others.length + (hearted ? 1 : 0) === 1 && !hearted ? "loves" : "love"} it</Text> : null}
+          : loves ? <Text type="supporting" color="secondary" maxLines={1}>{loves}</Text> : null}
         <HStack gap={0.5} vAlign="center" justify="between" className="dp-actions">
           <HStack gap={0.5} vAlign="center">
           {p.mine ? (
-            p.hearts.length > 0 && <span className="dp-count" aria-label={`${p.hearts.length} heart${p.hearts.length === 1 ? "" : "s"}`}><Icon icon={glyph("heart")} size="sm" />{p.hearts.length}</span>
+            p.hearts.length > 0 && <span className="dp-count" aria-label={heartsText(p.hearts.length)}><Icon icon={glyph("heart")} size="sm" />{p.hearts.length}</span>
           ) : (
             <ToggleButton
               className="dp-heart"
-              label={hearted ? `Take back your heart for ${who}’s photo` : `Heart ${who}’s photo`}
+              label={hearted ? tr("Take back your heart for the photo from {name}", { name: who }) : tr("Heart the photo from {name}", { name: who })}
               isPressed={hearted}
               icon={<Icon icon={glyph("heart")} />}
               size="sm"
@@ -301,13 +318,13 @@ function Print({ s, p, i, url, who, onOpen, onSave, onRemove, onReport }: {
           {!p.mine && p.hearts.length > 0 && <span className="dp-count dp-count-tight" aria-hidden>{p.hearts.length}</span>}
           </HStack>
           <MoreMenu
-            label={p.mine ? "More for your photo" : `More for ${who}’s photo`}
+            label={p.mine ? tr("More for your photo") : tr("More for the photo from {name}", { name: who })}
             size="sm"
             variant="ghost"
             items={[
-              { id: "save", label: "Save to phone", icon: <Icon icon={glyph("download")} />, onClick: onSave },
-              ...(canRemove ? [{ id: "remove", label: p.mine ? "Delete" : "Remove", icon: <Icon icon={glyph("trash")} />, variant: "destructive" as const, onClick: onRemove }] : []),
-              ...(!p.mine ? [{ id: "report", label: "Report…", icon: <Icon icon={glyph("flag")} />, onClick: onReport }] : []),
+              { id: "save", label: tr("Save to phone"), icon: <Icon icon={glyph("download")} />, onClick: onSave },
+              ...(canRemove ? [{ id: "remove", label: p.mine ? tr("Delete") : tr("Remove"), icon: <Icon icon={glyph("trash")} />, variant: "destructive" as const, onClick: onRemove }] : []),
+              ...(!p.mine ? [{ id: "report", label: tr("Report…"), icon: <Icon icon={glyph("flag")} />, onClick: onReport }] : []),
             ]}
           />
         </HStack>
@@ -324,25 +341,25 @@ function ShareSheet({ s, draft, spaceIds, onClose }: { s: State; draft: { file: 
   const toast = useToast();
   const sp = spaceById(s, spaceId);
   return (
-    <FormSheet isOpen onOpenChange={(o) => !o && !busy && onClose()} label="Share today’s photo" height="hug" padding={4}>
+    <FormSheet isOpen onOpenChange={(o) => !o && !busy && onClose()} label={tr("Share today’s photo")} height="hug" padding={4}>
       <VStack gap={4}>
-        <Heading level={2}>Today’s photo</Heading>
-        <div className="dp-preview"><img src={draft.url} alt="Your photo" /></div>
+        <Heading level={2}>{tr("Today’s photo")}</Heading>
+        <div className="dp-preview"><img src={draft.url} alt={tr("Your photo")} /></div>
         {spaceIds.length > 1 && (
-          <SegmentedControl label="Share with" value={spaceId} onChange={setSpaceId} layout="fill">
+          <SegmentedControl label={tr("Share with")} value={spaceId} onChange={setSpaceId} layout="fill">
             {spaceIds.map((id) => <SegmentedControlItem key={id} value={id} label={spaceById(s, id)?.name ?? ""} />)}
           </SegmentedControl>
         )}
-        <TextInput label="A few words" isOptional value={caption} onChange={(v) => setCaption(v.slice(0, CAPTION_MAX))} placeholder="Morning, from the windowsill" />
+        <TextInput label={tr("A few words")} isOptional value={caption} onChange={(v) => setCaption(v.slice(0, CAPTION_MAX))} placeholder={tr("Morning, from the windowsill")} />
         <Text type="supporting" color="secondary">
-          Everyone in {sp?.name ?? "this space"} sees it for 30 days. Location and camera details are removed on your phone before it’s sent.
+          {tr("Everyone in {space} sees it for 30 days. Location and camera details are removed on your phone before it’s sent.", { space: sp?.name ?? tr("this space") })}
         </Text>
         {err && <FieldStatus type="error" variant="detached" message={err} />}
         <Button
           variant="primary"
           size="lg"
           width="100%"
-          label={sp ? `Share with ${sp.name}` : "Share"}
+          label={sp ? tr("Share with {space}", { space: sp.name }) : tr("Share")}
           isLoading={busy}
           isDisabled={!spaceId}
           onClick={async () => {
@@ -351,7 +368,7 @@ function ShareSheet({ s, draft, spaceIds, onClose }: { s: State; draft: { file: 
             try {
               await postPhoto(s, spaceId, draft.file, caption);
               momentFeel("photo"); // the print develops in the toast (WCW-100)
-              toast({ body: withMark("photo", `Shared with ${sp?.name ?? "your space"}.`) });
+              toast({ body: withMark("photo", tr("Shared with {space}.", { space: sp?.name ?? tr("your space") })) });
               onClose();
             } catch (e) {
               setErr(errText(e));

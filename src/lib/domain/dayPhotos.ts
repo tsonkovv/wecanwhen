@@ -2,6 +2,7 @@
  * Photo of the day (WCW-064, WCW-D69): pure rules, no framework or network.
  * One photo per person per shared space per day; hearts; 30-day memory roll.
  */
+import { msg } from "../i18n/msg";
 
 /** Longest side after resizing on the device. */
 export const PHOTO_MAX_SIDE = 1280;
@@ -89,8 +90,8 @@ export function heartLine(names: string[]): string {
 
 export type ReportReason = "unwanted" | "offensive" | "illegal" | "other";
 export const REPORT_REASONS: { id: ReportReason; label: string }[] = [
-  { id: "unwanted", label: "I'd rather not see it" },
-  { id: "offensive", label: "It's offensive or hurtful" },
-  { id: "illegal", label: "It may be illegal" },
-  { id: "other", label: "Something else" },
+  { id: "unwanted", label: msg("I'd rather not see it") },
+  { id: "offensive", label: msg("It's offensive or hurtful") },
+  { id: "illegal", label: msg("It may be illegal") },
+  { id: "other", label: msg("Something else") },
 ];
