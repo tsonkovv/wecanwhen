@@ -1,4 +1,5 @@
 import type { GuideStep, InstallPlatform, ReleaseNote } from "./domain/guide";
+import { msg } from "./i18n/msg";
 
 /**
  * Words for the highlight tour and the "What's new" cards (WCW-034).
@@ -17,41 +18,44 @@ import type { GuideStep, InstallPlatform, ReleaseNote } from "./domain/guide";
 
 /** First-run tour: one card per place in the tab bar. `{name}` is the person's first name. */
 export const TOUR: GuideStep[] = [
-  { title: "Welcome, {name}", body: "Here’s where everything lives. It takes 20 seconds, and you can skip any time." },
-  { target: "nav-today", title: "Today", body: "Your day at a glance: the next time you’re all free, what’s coming up and what’s due." },
-  { target: "add", title: "Add anything", body: "Plans, tasks, polls, notes and expenses. One tap, from any screen." },
-  { target: "nav-calendar", title: "Calendar and Find time", body: "See the week, then mark free and busy to find the hours that work for everyone." },
-  { target: "nav-spaces", title: "Your spaces", body: "One for your partner, your home, your friends or a trip. Each keeps its own plans, lists and costs." },
-  { target: "nav-you", title: "You", body: "Settings, backups, and this tour whenever you want it again." },
+  { title: msg("Welcome, {name}"), body: msg("Here’s where everything lives. It takes 20 seconds, and you can skip any time.") },
+  { target: "nav-today", title: msg("Today"), body: msg("Your day at a glance: the next time you’re all free, what’s coming up and what’s due.") },
+  { target: "add", title: msg("Add anything"), body: msg("Plans, tasks, polls, notes and expenses. One tap, from any screen.") },
+  { target: "nav-calendar", title: msg("Calendar and Find time"), body: msg("See the week, then mark free and busy to find the hours that work for everyone.") },
+  { target: "nav-spaces", title: msg("Your spaces"), body: msg("One for your partner, your home, your friends or a trip. Each keeps its own plans, lists and costs.") },
+  { target: "nav-you", title: msg("You"), body: msg("Settings, backups, and this tour whenever you want it again.") },
 ];
 
 /** Last tour card (WCW-048): put the app on the Home Screen. Skipped when already installed. */
 export const INSTALL_STEP: GuideStep = {
   install: true,
-  title: "Put it on your Home Screen",
-  body: "Then it opens like any app, straight into your planner. No app store needed.",
+  title: msg("Put it on your Home Screen"),
+  body: msg("Then it opens like any app, straight into your planner. No app store needed."),
 };
 
 /** The real steps for each device. The Install button replaces them where the browser offers its own prompt. */
 export const INSTALL_HOW: Record<InstallPlatform, string[]> = {
   ios: [
-    "In Safari, tap ⋯ or Share (the square with an arrow).",
-    "Tap Share if needed, then Add to Home Screen.",
-    "Keep Open as Web App on and tap Add.",
+    msg("In Safari, tap ⋯ or Share (the square with an arrow)."),
+    msg("Tap Share if needed, then Add to Home Screen."),
+    msg("Keep Open as Web App on and tap Add."),
   ],
   "ios-inapp": [
-    "Open wecanwhen.app in Safari (this app’s browser can’t install it).",
-    "Tap ⋯ or Share, then Add to Home Screen.",
-    "Tap Add.",
+    msg("Open wecanwhen.app in Safari (this app’s browser can’t install it)."),
+    msg("Tap ⋯ or Share, then Add to Home Screen."),
+    msg("Tap Add."),
   ],
   android: [
-    "In Chrome, tap the ⋮ menu.",
-    "Tap Install app or Add to Home screen.",
+    msg("In Chrome, tap the ⋮ menu."),
+    msg("Tap Install app or Add to Home screen."),
   ],
-  desktop: ["Click the install icon at the right of the address bar."],
+  desktop: [msg("Click the install icon at the right of the address bar.")],
 };
 
-/** Newest first. One entry per release with visible changes. */
+/**
+ * Newest first. One entry per release with visible changes. Shown through tr(), so a
+ * translation in the language files is used when there is one; new notes may stay English.
+ */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
     version: "0.4.0",
