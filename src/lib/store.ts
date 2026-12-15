@@ -32,9 +32,9 @@ export interface Member { id: string; name: string; /** has joined with an accou
 export interface Space { id: string; name: string; kind: SpaceKind; members: Member[]; createdAt: number; owner: string }
 export interface CalEvent { id: string; spaceId: string; title: string; start: number; end: number; allDay: boolean; note?: string; fromPollId?: string; /** Who's in (WCW-052): member id -> going, maybe or can't. */ rsvp?: Record<string, Answer> }
 export interface AvailabilityEntry { id: string; spaceId: string; memberId: string; start: number; end: number; status: AvailabilityStatus }
-/** Who ticked it (or did the last turn of a chore) and who last changed it (WCW-102); who added it is TaskDetails.by. */
+/** Who ticked it (or did the last turn of a chore) and who last changed it (WCW-103); who added it is TaskDetails.by. */
 export interface Task extends TaskDetails, Omit<Attribution, "addedBy"> { id: string; spaceId: string; title: string; due?: string; assignee?: string; done: boolean; createdAt: number; /** Repeating chore: ticking it off moves it to the next turn (./domain/repeat.ts). */ repeat?: Repeat }
-/** Who added, ticked and last changed it (WCW-102) ride along in Attribution; older items have none. */
+/** Who added, ticked and last changed it (WCW-103) ride along in Attribution; older items have none. */
 export interface ShopItem extends Attribution { id: string; spaceId: string; title: string; qty?: string; done: boolean; createdAt: number }
 export interface Note { id: string; spaceId: string; text: string; createdAt: number }
 export interface PollOption { id: string; label: string; start?: number; end?: number; votes: string[] }
@@ -62,7 +62,7 @@ export interface State {
   expenses: Expense[];
   settlements: Settlement[];
   budgets: Budget[];
-  /** Short history of who did what on shared lists (WCW-102), capped by ./domain/activity.ts. */
+  /** Short history of who did what on shared lists (WCW-103), capped by ./domain/activity.ts. */
   activity: Activity[];
   activeSpaceId: string | null; // null = all spaces
   /** Set when this device is linked to a cloud account (WCW-009). Never uploaded. */
@@ -348,7 +348,7 @@ export function parseQty(raw: string): { title: string; qty?: string } {
 export class ActionError extends Error {}
 
 /**
- * Logs what I did to a to-do (WCW-102). An only-me to-do never leaves a line: the history
+ * Logs what I did to a to-do (WCW-103). An only-me to-do never leaves a line: the history
  * is for everyone in the space, and its name is private.
  */
 function logTask(list: Activity[], t: Task, action: ActivityAction, at = Date.now(), was?: string): Activity[] {
@@ -358,7 +358,7 @@ function logTask(list: Activity[], t: Task, action: ActivityAction, at = Date.no
   return trimActivity(logActivity(list, entry), at);
 }
 
-/** Logs what I did to these grocery items (WCW-102), then trims the history to its window. */
+/** Logs what I did to these grocery items (WCW-103), then trims the history to its window. */
 function logShop(list: Activity[], items: ShopItem[], action: ActivityAction, at: number, was?: string): Activity[] {
   let out = list;
   for (const x of items) out = logActivity(out, { id: uid(), spaceId: x.spaceId, list: "shopping", itemId: x.id, title: x.title, action, by: ME, at, ...(was && was !== x.title ? { was } : {}) });
@@ -562,7 +562,7 @@ export const actions = {
   },
   /**
    * Changes a to-do's title, day, owner and details (WCW-058). Who added it stays; I'm
-   * marked as the last to change it (WCW-102). Returns the Undo: back as it was, line gone.
+   * marked as the last to change it (WCW-103). Returns the Undo: back as it was, line gone.
    */
   editTask(id: string, patch: { title: string; due?: string; assignee?: string } & Omit<TaskDetails, "by">): () => void {
     const before = get().tasks.find((t) => t.id === id);
@@ -614,7 +614,7 @@ export const actions = {
     }
     const members = s.spaces.find((x) => x.id === t.spaceId)?.members.map((m) => m.id) ?? [];
     const now = Date.now();
-    // the turn is done: it stays open for the next one, and remembers who did this one (WCW-102)
+    // the turn is done: it stays open for the next one, and remembers who did this one (WCW-103)
     const after: Task = { ...t, due: nextDue(t.repeat, t.due, todayISO()), assignee: nextAssignee(t.repeat, t.assignee, members), doneBy: ME, doneAt: now };
     update((st) => ({ tasks: st.tasks.map((x) => (x.id === id ? after : x)), activity: logTask(st.activity, t, "done", now) }));
     return { before: t, after };
@@ -870,7 +870,7 @@ export const actions = {
       members: [{ id: ME, name: me }, ...["Sam", "Noor", "Eli", "Mira"].map((n) => ({ id: `demo-${n.toLowerCase()}`, name: n }))],
     };
     const personal: Space = { id: uid(), name: "Personal", kind: "personal", owner: ME, createdAt: Date.now(), members: [{ id: ME, name: me }] };
-    // Jamie added two of the groceries (WCW-102), so the list shows who put what on it.
+    // Jamie added two of the groceries (WCW-103), so the list shows who put what on it.
     const demoShopping: ShopItem[] = (["2 oat milk", "Bread", "Tomatoes", "Coffee beans"] as const).map((t, i) => {
       const m = t.match(/^(\d+)\s+(.+)$/);
       const item: ShopItem = { id: uid(), spaceId: home.id, title: m ? m[2] : t, done: false, createdAt: Date.now() - (4 - i) * 600_000, addedBy: i % 2 ? "demo-jamie" : ME };

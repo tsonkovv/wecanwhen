@@ -54,7 +54,7 @@ export const ITEM_CHECKS: Record<string, Check> = {
   expenses: rec({ id: str, spaceId: str, title: str, paidBy: str, currency: oneOf(CURRENCIES), totalMinor: int, shares: listOf(share), date: str }),
   settlements: rec({ id: str, spaceId: str, from: str, to: str, currency: oneOf(CURRENCIES), amountMinor: int, date: str }),
   budgets: rec({ id: str, spaceId: str, currency: oneOf(CURRENCIES), monthlyMinor: int, updatedAt: num, categories: opt(listOf(budgetCategory)) }),
-  // Who did what on a list (WCW-102). `list` and `action` are plain text so a newer release may add kinds.
+  // Who did what on a list (WCW-103). `list` and `action` are plain text so a newer release may add kinds.
   activity: rec({ id: str, spaceId: str, list: str, itemId: str, title: str, action: str, by: str, at: num, was: opt(str) }),
 };
 

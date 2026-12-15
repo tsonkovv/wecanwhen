@@ -467,7 +467,7 @@ async function apply(c: SupabaseClient, op: Op) {
         row = Object.fromEntries(Object.entries(row).filter(([k]) => !(DETAIL_COLUMNS as readonly string[]).includes(k)));
         r = await c.from(table).upsert(row);
       }
-      // Database without the to-do who-did-what columns yet (WCW-102): the to-do still goes up.
+      // Database without the to-do who-did-what columns yet (WCW-103): the to-do still goes up.
       if (r.error && TASK_WHO_COLUMNS.some((k) => (r.error?.message ?? "").includes(k))) {
         row = Object.fromEntries(Object.entries(row).filter(([k]) => !(TASK_WHO_COLUMNS as readonly string[]).includes(k)));
         r = await c.from(table).upsert(row);
@@ -483,7 +483,7 @@ async function apply(c: SupabaseClient, op: Op) {
     case "shopping": {
       let row: Partial<ShopRow> = shopRow(item as never);
       let r = await c.from(table).upsert(row);
-      // Database without the who-did-what columns yet (WCW-102 migration not applied): the item still goes up.
+      // Database without the who-did-what columns yet (WCW-103 migration not applied): the item still goes up.
       if (r.error && SHOP_WHO_COLUMNS.some((k) => (r.error?.message ?? "").includes(k))) {
         row = Object.fromEntries(Object.entries(row).filter(([k]) => !(SHOP_WHO_COLUMNS as readonly string[]).includes(k)));
         r = await c.from(table).upsert(row);
@@ -496,7 +496,7 @@ async function apply(c: SupabaseClient, op: Op) {
       if ((item as unknown as { by: string }).by !== LOCAL_ME) return;
       let r = await c.from(table).upsert(activityRow(item as never), { ignoreDuplicates: true });
       if (r.error && missingTable(r.error, "list_activity")) return; // database without the history yet: it stays on this device
-      // A database that only knows grocery lines yet (to-do part of WCW-102 not applied): keep it on this device.
+      // A database that only knows grocery lines yet (to-do part of WCW-103 not applied): keep it on this device.
       if (r.error && r.error.code === "23514") return;
       // ...or without the "was" column: the line goes up without the old name.
       if (r.error && /\bwas\b/.test(r.error.message ?? "")) {
@@ -582,7 +582,7 @@ async function budgetsOrNull(c: SupabaseClient, scope: Scope): Promise<BudgetRow
   }
 }
 
-/** The last two weeks of list history (WCW-102); null while the database doesn't have it. */
+/** The last two weeks of list history (WCW-103); null while the database doesn't have it. */
 async function activityOrNull(c: SupabaseClient, scope: Scope): Promise<ActivityRow[] | null> {
   try {
     return await all<ActivityRow>(c, "list_activity", "*", { col: "at", iso: new Date(Date.now() - KEEP_DAYS * 86_400_000).toISOString() }, "id", scope);

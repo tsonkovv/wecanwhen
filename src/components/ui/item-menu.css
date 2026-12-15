@@ -30,7 +30,7 @@
 /* The item's box, for its menu to hang off; never seen, never in the way. */
 .hold-anchor { position: absolute; opacity: 0; pointer-events: none; }
 
-/* Who did what (WCW-102): one quiet line above the menu's rows. */
+/* Who did what (WCW-103): one quiet line above the menu's rows. */
 .item-menu-note {
   margin: 0;
   padding: var(--spacing-1) var(--spacing-3) var(--spacing-1);

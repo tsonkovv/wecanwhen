@@ -28,14 +28,14 @@ export interface ProfileRow { id: string; display_name: string; currency: string
 export interface EventRow { id: string; space_id: string; title: string; starts_at: string; ends_at: string; all_day: boolean; note: string | null; from_poll_id: string | null }
 export interface AvailabilityRow { id: string; space_id: string; member_id: string; starts_at: string; ends_at: string; status: AvailabilityStatus }
 export interface TaskRow { id: string; space_id: string; title: string; due_on: string | null; assignee_id: string | null; done: boolean; created_at?: string; /** Needs migration 20261214060000_task_repeat.sql. */ repeat?: Repeat | null; /** Detail columns (WCW-058), need migration 20261215054500_task_details.sql. */ kind?: string | null; due_time?: string | null; minutes?: number | null; place?: string | null; note?: string | null; is_private?: boolean; created_by?: string | null;
-  /** Who-did-what (WCW-102), migration 20261215194500_task_activity.sql; *_by stamped by the database. */
+  /** Who-did-what (WCW-103), migration 20261215194500_task_activity.sql; *_by stamped by the database. */
   done_by?: string | null; done_at?: string | null; edited_by?: string | null; edited_at?: string | null }
 export interface ShopRow {
   id: string; space_id: string; title: string; qty: string | null; done: boolean; created_at?: string; created_by?: string | null;
-  /** Who-did-what (WCW-102), migration 20261215191500_list_activity.sql. The database stamps the *_by columns; clients send only the times. */
+  /** Who-did-what (WCW-103), migration 20261215191500_list_activity.sql. The database stamps the *_by columns; clients send only the times. */
   done_by?: string | null; done_at?: string | null; edited_by?: string | null; edited_at?: string | null;
 }
-/** One line of a list's history (WCW-102). member_id is stamped by the database. */
+/** One line of a list's history (WCW-103). member_id is stamped by the database. */
 export interface ActivityRow { id: string; space_id: string; list: string; item_id: string; title: string; action: string; member_id?: string | null; at: string; was?: string | null }
 export interface NoteRow { id: string; space_id: string; body: string; created_at?: string }
 export interface PollRow { id: string; space_id: string; question: string; closes_on: string | null; confirmed_option_id: string | null; event_id: string | null; created_at?: string; hide_votes?: boolean }
@@ -68,7 +68,7 @@ export interface CloudRows {
   responses?: ResponseRow[] | null;
   /** Monthly budgets; null while the database doesn't have the table yet. */
   budgets?: BudgetRow[] | null;
-  /** List history (WCW-102); null while the database doesn't have the table yet. */
+  /** List history (WCW-103); null while the database doesn't have the table yet. */
   activity?: ActivityRow[] | null;
 }
 
@@ -221,7 +221,7 @@ export const taskRow = (t: Task, me: MeMap): TaskRow => ({
   ...detailColumns(t),
   done_at: t.doneAt ? iso(t.doneAt) : null, edited_at: t.editedAt ? iso(t.editedAt) : null,
 });
-/** Columns a database without the to-do part of WCW-102 doesn't have: dropped on upload there. */
+/** Columns a database without the to-do part of WCW-103 doesn't have: dropped on upload there. */
 export const TASK_WHO_COLUMNS = ["done_at", "edited_at"] as const;
 
 /**
@@ -238,7 +238,7 @@ export const shopRow = (x: ShopItem): ShopRow => ({
   id: x.id, space_id: x.spaceId, title: x.title.slice(0, 120), qty: x.qty?.slice(0, 20) ?? null, done: x.done,
   done_at: x.done && x.doneAt ? iso(x.doneAt) : null, edited_at: x.editedAt ? iso(x.editedAt) : null,
 });
-/** Columns a database without the WCW-102 migration doesn't have: dropped on upload there. */
+/** Columns a database without the WCW-103 migration doesn't have: dropped on upload there. */
 export const SHOP_WHO_COLUMNS = ["done_at", "edited_at"] as const;
 /** Only my own entries are uploaded; the database fills in member_id from the signed-in account. */
 export const activityRow = (a: Activity): ActivityRow => ({

@@ -163,7 +163,7 @@ export function useTaskMenu() {
     ];
   };
   const label = (id: string) => `Actions for ${getState().tasks.find((x) => x.id === id)?.title ?? "to-do"}`;
-  // Who added it (the author), changed it and did it, above the menu's rows (WCW-102).
+  // Who added it (the author), changed it and did it, above the menu's rows (WCW-103).
   const noteFor = (id: string) => {
     const s = getState();
     const t = s.tasks.find((x) => x.id === id);
@@ -200,7 +200,7 @@ export function useTaskRows(s: State, showSpace: boolean) {
       d.place ?? "",
       d.private ? "Only you" : t.assignee === ME ? "You" : t.assignee ? memberName(s, t.assignee) : "",
       repeat,
-      taskTouchLine(s, t), // what someone else last did to it (WCW-102)
+      taskTouchLine(s, t), // what someone else last did to it (WCW-103)
     ].filter(Boolean).join(" · ");
     const isNew = isNewFor(t, ME, seenAt);
     return (
@@ -245,7 +245,7 @@ export function useShopMenu() {
     ];
   };
   const label = (id: string) => `Actions for ${getState().shopping.find((i) => i.id === id)?.title ?? "item"}`;
-  // Who added, changed and bought it, above the menu's rows (WCW-102).
+  // Who added, changed and bought it, above the menu's rows (WCW-103).
   const noteFor = (id: string) => {
     const s = getState();
     const x = s.shopping.find((i) => i.id === id);

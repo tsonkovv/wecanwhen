@@ -597,7 +597,7 @@ describe("sync engine (WCW-036)", () => {
   });
 });
 
-describe("who did what on groceries (WCW-102)", () => {
+describe("who did what on groceries (WCW-103)", () => {
   it("maps who added, bought and changed an item to members, me as \"me\"", () => {
     const { data } = rowsToLocal(rows({
       shopping: [{ id: "i1", space_id: S, title: "Bread", qty: null, done: true, created_by: U, done_by: JAMIE, done_at: "2026-12-15T10:00:00Z", edited_by: MY, edited_at: "2026-12-15T09:00:00Z" }],
@@ -623,7 +623,7 @@ describe("who did what on groceries (WCW-102)", () => {
   });
 });
 
-describe("who did what on to-dos (WCW-102)", () => {
+describe("who did what on to-dos (WCW-103)", () => {
   it("maps a chore's last turn and its last change, and sends only the times", () => {
     const { data } = rowsToLocal(rows({
       tasks: [{ id: "t1", space_id: S, title: "Bins", due_on: "2026-12-22", assignee_id: null, done: false, created_by: U, done_by: JAMIE, done_at: "2026-12-15T10:00:00Z", edited_by: MY, edited_at: "2026-12-14T10:00:00Z" }],

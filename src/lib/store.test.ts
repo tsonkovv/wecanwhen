@@ -217,7 +217,7 @@ describe("detailed to-dos (WCW-058)", () => {
   });
 });
 
-describe("who did what on groceries (WCW-102)", () => {
+describe("who did what on groceries (WCW-103)", () => {
   async function home() {
     const store = await import("./store");
     store.actions.completeOnboarding("Alex", { name: "Home", kind: "household", people: ["Ana"] });
@@ -268,7 +268,7 @@ describe("who did what on groceries (WCW-102)", () => {
   });
 });
 
-describe("who did what on to-dos and chores (WCW-102)", () => {
+describe("who did what on to-dos and chores (WCW-103)", () => {
   async function home() {
     const store = await import("./store");
     store.actions.completeOnboarding("Alex", { name: "Home", kind: "household", people: ["Ana"] });

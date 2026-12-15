@@ -1,6 +1,6 @@
 "use client";
 /**
- * Who did what on a shared list (WCW-102): groceries, to-dos and chores. The quiet
+ * Who did what on a shared list (WCW-103): groceries, to-dos and chores. The quiet
  * line under an item, the line at the top of its hold menu, and the list's short
  * history sheet. Every word goes through the languages layer (engineering/I18N.md):
  * whole sentences per doing and per "you or someone else", never glued from pieces.

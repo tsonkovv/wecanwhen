@@ -1,4 +1,4 @@
--- WCW-102, second step (Plamen 2026-12-15: same "who did what" for to-dos and
+-- WCW-103, second step (Plamen 2026-12-15: same "who did what" for to-dos and
 -- chores; "and who is the author and afterward edits"). Additive only.
 --  * tasks: who ticked it (or did the last turn of a chore, which stays open) and
 --    who last changed it, stamped from the signed-in account like groceries.

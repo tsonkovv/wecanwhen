@@ -1,4 +1,4 @@
--- WCW-102 step 2: who did what on to-dos and chores. The database stamps every "by" from the
+-- WCW-103 step 2: who did what on to-dos and chores. The database stamps every "by" from the
 -- signed-in account (a client can't put a change on someone else's name), history
 -- lines are members-only, never edited or deleted by clients, trimmed after 30 days,
 -- in the export, gone with the space. Same conventions as space_budgets_test.sql.
