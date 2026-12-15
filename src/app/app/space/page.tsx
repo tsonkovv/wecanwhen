@@ -527,12 +527,14 @@ function Money({ s, sp }: { s: State; sp: Space }) {
 
 function Notes({ s, sp }: { s: State; sp: Space }) {
   const undo = useUndoToast();
+  const add = useAdd();
   const notes = s.notes.filter((n) => n.spaceId === sp.id);
   const toast = useToast();
   const noteActions = (id: string): ItemAction[] => {
     const n = getState().notes.find((x) => x.id === id);
     if (!n) return [];
     return [
+      { id: "edit", label: "Edit", icon: "pencil", onSelect: () => add("note", { noteId: n.id, spaceId: n.spaceId, inSpace: true }) },
       { id: "copy", label: "Copy text", short: "Copy", icon: "note", onSelect: async () => {
         try { await navigator.clipboard.writeText(n.text); haptic("tap"); toast({ body: "Note copied" }); }
         catch { toast({ body: "Couldn’t copy on this device." }); }
