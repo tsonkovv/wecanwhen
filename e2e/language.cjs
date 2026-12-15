@@ -53,6 +53,18 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
   await p.getByRole('heading', { name: 'Ustawienia' }).waitFor({ timeout: 5000 });
   ok(true, 'Polish applies');
 
+  // Other screens follow (step 2: Calendar, Spaces, plurals)
+  await p.goto(B + '/app/calendar');
+  await p.getByRole('heading', { name: 'Kalendarz', level: 1 }).waitFor({ timeout: 5000 });
+  const dayLabel = await p.locator('.weekday').first().getAttribute('aria-label');
+  ok(/plan(y|ów)?\b/.test(dayLabel), `calendar day labels count plans in Polish ("${dayLabel}")`);
+  await p.goto(B + '/app/spaces');
+  await p.getByRole('heading', { name: 'Przestrzenie', level: 1 }).waitFor({ timeout: 5000 });
+  ok(await p.getByText(/\d+ (osoby|osób|osoba)/).first().isVisible(), 'space sizes use Polish plural forms');
+  if (SHOTS) await p.screenshot({ path: `${SHOTS}/language-pl-spaces.png`, fullPage: true });
+  await p.goto(B + '/app/settings');
+  await p.getByRole('heading', { name: 'Ustawienia' }).waitFor({ timeout: 5000 });
+
   // Reset keeps the language
   await p.getByRole('radio', { name: 'Ocean' }).click();
   await p.getByRole('button', { name: 'Przywróć wszystkie ustawienia' }).click();

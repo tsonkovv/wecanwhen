@@ -8,26 +8,27 @@ import { isStandalone } from "@/lib/installPrompt";
 import { haptic } from "@/lib/prefs";
 import { enablePush, loadAskState, onNotifyMoment, permission, recordAsk, refreshPush, support } from "@/lib/push";
 import { getState } from "@/lib/store";
+import { msg, tr } from "@/lib/i18n";
 
 type SpotlightType = typeof import("./Spotlight").Spotlight;
 
 const TITLE: Record<Moment, string> = {
-  plan: "Get a nudge an hour before",
-  poll: "Know when a poll needs you",
-  answer: "Hear back when people answer",
-  task: "Know when a to-do is yours",
-  install: "Now it can remind you",
+  plan: msg("Get a nudge an hour before"),
+  poll: msg("Know when a poll needs you"),
+  answer: msg("Hear back when people answer"),
+  task: msg("Know when a to-do is yours"),
+  install: msg("Now it can remind you"),
 };
-const WHAT = "An hour before a plan, when a poll needs your vote, and when someone answers Who’s in. Quiet at night, and only a few a day.";
+const WHAT = msg("An hour before a plan, when a poll needs your vote, and when someone answers Who’s in. Quiet at night, and only a few a day.");
 
 const asked = (m: Moment, signedIn: boolean): GuideStep[] => [
   { notify: true, title: TITLE[m], body: WHAT },
   signedIn
-    ? { title: "Alerts are on", body: "Choose which ones you get in Settings, under Notifications. You can switch them off there any time." }
-    : { title: "Alerts are on", body: "They start once you sign in, so your shared plans can reach this phone. Choose which ones in Settings, under Notifications." },
+    ? { title: msg("Alerts are on"), body: msg("Choose which ones you get in Settings, under Notifications. You can switch them off there any time.") }
+    : { title: msg("Alerts are on"), body: msg("They start once you sign in, so your shared plans can reach this phone. Choose which ones in Settings, under Notifications.") },
 ];
 const installFirst: GuideStep[] = [
-  { install: true, title: "Alerts need the Home Screen", body: "On iPhone, WeCanWhen can send alerts once it’s on your Home Screen. Add it, open it from there, and you can turn them on." },
+  { install: true, title: msg("Alerts need the Home Screen"), body: msg("On iPhone, WeCanWhen can send alerts once it’s on your Home Screen. Add it, open it from there, and you can turn them on.") },
 ];
 
 // One ask per app start at most.
@@ -111,5 +112,5 @@ export function NotifyAsk() {
   }, []);
 
   if (!steps || !Spot) return null;
-  return <Spot steps={steps} label="Notifications" onClose={close} onNotify={onNotify} />;
+  return <Spot steps={steps} label={tr("Notifications")} onClose={close} onNotify={onNotify} />;
 }

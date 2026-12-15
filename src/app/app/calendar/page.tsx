@@ -17,7 +17,8 @@ import { BottomSheet } from "@astryxdesign/core/BottomSheet";
 import { useAdd } from "@/components/app/add/AddSheet";
 import { WhosIn } from "@/components/app/WhosIn";
 import { isOn } from "@/lib/prefs";
-import { summary } from "@/lib/domain/whosIn";
+import { tally } from "@/lib/domain/whosIn";
+import { useI18n, type Translator } from "@/lib/i18n";
 import { glyph } from "@/components/ui/glyph";
 import { PageHeader, SectionHeader, SpaceFilter, useTaskMenu, useTaskRows, useUndoToast } from "@/components/ui/kit";
 import { HoldMenu, MoreButton, holdKey, type ItemAction } from "@/components/ui/ItemMenu";
@@ -47,6 +48,7 @@ function CalendarInner({ initial }: { initial: string }) {
   const s = useAppState()!;
   const add = useAdd();
   const undo = useUndoToast();
+  const { tr, trn } = useI18n();
   const today = todayISO();
   const first = weekStartDay(usePrefs());
   const [week, setWeek] = useState(startOfWeek(initial, first));
@@ -98,11 +100,11 @@ function CalendarInner({ initial }: { initial: string }) {
     const e = getState().events.find((x) => x.id === id);
     if (!e) return;
     actions.deleteEvent(e.id);
-    undo(`Deleted “${e.title}”`, () => actions.restore("events", e));
-  }, [undo]);
+    undo(tr("Deleted “{title}”", { title: e.title }), () => actions.restore("events", e));
+  }, [undo, tr]);
   const swipe = useMemo(
-    () => createSwipe({ trailing: [{ id: "delete", label: "Delete", icon: <Icon icon={glyph("trash")} />, variant: "destructive", hasRemoval: true, onActivate: ({ itemKey }) => dropEvent(String(itemKey)) }] }),
-    [dropEvent],
+    () => createSwipe({ trailing: [{ id: "delete", label: tr("Delete"), icon: <Icon icon={glyph("trash")} />, variant: "destructive", hasRemoval: true, onActivate: ({ itemKey }) => dropEvent(String(itemKey)) }] }),
+    [dropEvent, tr],
   );
   // A plan's verbs, the same from a hold and from its three-dot button (WCW-093).
   const eventActions = (id: string): ItemAction[] => {
@@ -112,31 +114,31 @@ function CalendarInner({ initial }: { initial: string }) {
     const sp = spaceById(st, e.spaceId);
     const shared = !!sp && sp.kind !== "personal";
     return [
-      { id: "edit", label: "Edit", icon: "pencil", onSelect: () => add("event", { eventId: e.id }) },
-      ...(shared ? [{ id: "who", label: "Who’s in", icon: "users" as const, onSelect: () => setWhos(e.id) }] : []),
-      { id: "ics", label: "Save to your calendar app", icon: "download", onSelect: () => downloadPlanIcs(e) },
-      { id: "delete", label: "Delete plan", icon: "trash", isDestructive: true, onSelect: () => dropEvent(e.id) },
+      { id: "edit", label: tr("Edit"), icon: "pencil", onSelect: () => add("event", { eventId: e.id }) },
+      ...(shared ? [{ id: "who", label: tr("Who’s in"), icon: "users" as const, onSelect: () => setWhos(e.id) }] : []),
+      { id: "ics", label: tr("Save to your calendar app"), icon: "download", onSelect: () => downloadPlanIcs(e) },
+      { id: "delete", label: tr("Delete plan"), icon: "trash", isDestructive: true, onSelect: () => dropEvent(e.id) },
     ];
   };
 
   return (
     <VStack gap={5}>
-      <PageHeader title="Calendar" end={<Button variant="secondary" label="Find time" href="/app/find-time" icon={<Icon icon={glyph("calendarCheck")} />} />} />
+      <PageHeader title={tr("Calendar")} end={<Button variant="secondary" label={tr("Find time")} href="/app/find-time" icon={<Icon icon={glyph("calendarCheck")} />} />} />
       <SpaceFilter s={s} />
 
       <Card padding={3}>
         <VStack gap={2}>
           <HStack justify="between" vAlign="center">
-            <IconButton size="lg" label="Previous week" variant="ghost" icon={<Icon icon="chevronLeft" />} onClick={() => go(-1)} />
+            <IconButton size="lg" label={tr("Previous week")} variant="ghost" icon={<Icon icon="chevronLeft" />} onClick={() => go(-1)} />
             <Text weight="semibold" hasTabularNumbers>{fmtRange(days[0], days[6])}</Text>
-            <IconButton size="lg" label="Next week" variant="ghost" icon={<Icon icon="chevronRight" />} onClick={() => go(1)} />
+            <IconButton size="lg" label={tr("Next week")} variant="ghost" icon={<Icon icon="chevronRight" />} onClick={() => go(1)} />
           </HStack>
-          <div key={week} className={`weekstrip ${dir ? `slide-${dir}` : ""}`} role="group" aria-label="Days" {...swipeHandlers}>
+          <div key={week} className={`weekstrip ${dir ? `slide-${dir}` : ""}`} role="group" aria-label={tr("Days")} {...swipeHandlers}>
             {days.map((d) => {
               const n = evOn(d).length;
               const sh = shiftOn(d);
               return (
-                <button key={d} type="button" className="weekday" aria-pressed={d === selected} aria-label={`${fmtDateLong(d)}, ${n} plan${n === 1 ? "" : "s"}${sh ? `, ${sh.name}` : ""}`} onClick={() => setSelected(d)}>
+                <button key={d} type="button" className="weekday" aria-pressed={d === selected} aria-label={[fmtDateLong(d), trn(n, "{n} plan", "{n} plans"), sh?.name].filter(Boolean).join(", ")} onClick={() => setSelected(d)}>
                   <span className="weekday-name">{fmtWeekdayNarrow(d)}</span>
                   <span className={`weekday-num${d === today ? " is-today" : ""}`}>{Number(d.slice(8))}</span>
                   <span className="weekday-pips" aria-hidden>{Array.from({ length: Math.min(n, 3) }, (_, i) => <i key={i} />)}</span>
@@ -147,27 +149,27 @@ function CalendarInner({ initial }: { initial: string }) {
           </div>
           <HStack justify="center" gap={2} wrap="wrap">
             {week !== startOfWeek(today, first) && (
-              <Button variant="ghost" label="Back to today" onClick={() => { setDir(week > startOfWeek(today, first) ? "prev" : "next"); setWeek(startOfWeek(today, first)); setSelected(today); }} />
+              <Button variant="ghost" label={tr("Back to today")} onClick={() => { setDir(week > startOfWeek(today, first) ? "prev" : "next"); setWeek(startOfWeek(today, first)); setSelected(today); }} />
             )}
-            <Button variant="ghost" label="Paint my shifts" href="/app/paint" icon={<Icon icon={glyph("pencil")} />} />
+            <Button variant="ghost" label={tr("Paint my shifts")} href="/app/paint" icon={<Icon icon={glyph("pencil")} />} />
           </HStack>
         </VStack>
       </Card>
 
       <VStack gap={3} as="section" aria-labelledby="day-h">
-        <SectionHeader id="day-h" title={fmtDateLong(selected)} action={<Button variant="ghost" label="Add plan" icon={<Icon icon={glyph("plus")} />} onClick={() => add("event", { date: selected })} />} />
+        <SectionHeader id="day-h" title={fmtDateLong(selected)} action={<Button variant="ghost" label={tr("Add plan")} icon={<Icon icon={glyph("plus")} />} onClick={() => add("event", { date: selected })} />} />
         {dayEvents.length === 0 && dayTasks.length > 0 ? null : dayEvents.length === 0 ? (
           <Card variant="muted">
-            <EmptyState isCompact title={selShift ? selShift.name : "A free day"} description={selShift ? `${fmtTime(atLocal(selected, selShift.from))}–${fmtTime(atLocal(selected, selShift.to))}. Nothing else booked.` : "Nothing booked. Keep it that way, or don’t."} actions={<Button variant="secondary" label="Plan something" onClick={() => add("event", { date: selected })} />} />
+            <EmptyState isCompact title={selShift ? selShift.name : tr("A free day")} description={selShift ? tr("{from}–{to}. Nothing else booked.", { from: fmtTime(atLocal(selected, selShift.from)), to: fmtTime(atLocal(selected, selShift.to)) }) : tr("Nothing booked. Keep it that way, or don’t.")} actions={<Button variant="secondary" label={tr("Plan something")} onClick={() => add("event", { date: selected })} />} />
           </Card>
         ) : (
           <Card padding={0}>
-            <HoldMenu actionsFor={eventActions} label={(id) => `Actions for ${dayEvents.find((e) => e.id === id)?.title ?? "plan"}`}>
+            <HoldMenu actionsFor={eventActions} label={(id) => tr("Actions for {title}", { title: dayEvents.find((e) => e.id === id)?.title ?? tr("plan") })}>
             <List hasDividers>
               {dayEvents.map((e) => {
                 const sp = spaceById(s, e.spaceId);
                 const shared = !!sp && sp.kind !== "personal";
-                const answers = shared ? summary(e.rsvp, sp.members.map((m) => m.id)) : "";
+                const answers = shared ? whosInLine(trn, tally(e.rsvp, sp.members.map((m) => m.id))) : "";
                 return (
                   <ListItem
                     key={e.id}
@@ -177,11 +179,11 @@ function CalendarInner({ initial }: { initial: string }) {
                     onClick={shared ? () => setWhos(e.id) : undefined}
                     startContent={<span className={`event-bar hue-${hueFor(sp?.kind)}`} aria-hidden />}
                     label={<Text weight="semibold">{e.title}</Text>}
-                    description={`${e.allDay ? "All day" : `${fmtTime(e.start)}–${fmtTime(e.end)}`} · ${sp?.name ?? ""}${shared ? ` · ${answers || "Who’s in?"}` : ""}`}
+                    description={[e.allDay ? tr("All day") : `${fmtTime(e.start)}–${fmtTime(e.end)}`, sp?.name ?? "", shared ? answers || tr("Who’s in?") : ""].filter(Boolean).join(" · ")}
                     endContent={
                       <HStack gap={1} vAlign="center">
-                        {e.fromPollId && <Badge label="From poll" variant="purple" />}
-                        <MoreButton label={`More for ${e.title}`} actions={eventActions(e.id)} />
+                        {e.fromPollId && <Badge label={tr("From poll")} variant="purple" />}
+                        <MoreButton label={tr("More for {title}", { title: e.title })} actions={eventActions(e.id)} />
                       </HStack>
                     }
                   />
@@ -193,21 +195,21 @@ function CalendarInner({ initial }: { initial: string }) {
         )}
         {dayTasks.length > 0 && (
           <>
-            <SectionHeader title="To-dos" />
+            <SectionHeader title={tr("To-dos")} />
             <Card padding={0}><HoldMenu {...taskMenu}><List hasDividers>{dayTasks.map(taskRow)}</List></HoldMenu></Card>
           </>
         )}
         {dayAvail.length > 0 && (
           <>
-            <SectionHeader title="Free and busy" />
+            <SectionHeader title={tr("Free and busy")} />
             <Card padding={0}>
               <List hasDividers density="compact">
                 {dayAvail.map((a) => (
                   <ListItem
                     key={a.id}
-                    startContent={<Badge variant={a.status === "free" ? "success" : "warning"} label={a.status === "free" ? "Free" : "Busy"} />}
+                    startContent={<Badge variant={a.status === "free" ? "success" : "warning"} label={a.status === "free" ? tr("Free") : tr("Busy")} />}
                     label={memberName(s, a.memberId)}
-                    endContent={<Text type="supporting" color="secondary" hasTabularNumbers>{fmtTime(a.start)}–{fmtTime(a.end)}{a.end > rangeEnd || a.start < rangeStart ? " · overnight" : ""}</Text>}
+                    endContent={<Text type="supporting" color="secondary" hasTabularNumbers>{fmtTime(a.start)}–{fmtTime(a.end)}{a.end > rangeEnd || a.start < rangeStart ? ` · ${tr("overnight")}` : ""}</Text>}
                   />
                 ))}
               </List>
@@ -215,7 +217,7 @@ function CalendarInner({ initial }: { initial: string }) {
           </>
         )}
       </VStack>
-      <BottomSheet isOpen={!!whosEvent} onOpenChange={(o) => !o && setWhos(null)} label="Who’s in" height="hug" padding={4}>
+      <BottomSheet isOpen={!!whosEvent} onOpenChange={(o) => !o && setWhos(null)} label={tr("Who’s in")} height="hug" padding={4}>
         {whosEvent && (
           <WhosIn
             s={s}
@@ -227,4 +229,13 @@ function CalendarInner({ initial }: { initial: string }) {
       </BottomSheet>
     </VStack>
   );
+}
+
+/** "2 going · 1 maybe" with each language's plural forms (the domain's summary() is English). */
+function whosInLine(trn: Translator["trn"], t: ReturnType<typeof tally>) {
+  return [
+    t.going && trn(t.going, "{n} going", "{n} going"),
+    t.maybe && trn(t.maybe, "{n} maybe", "{n} maybe"),
+    t.no && trn(t.no, "{n} can’t", "{n} can’t"),
+  ].filter(Boolean).join(" · ");
 }

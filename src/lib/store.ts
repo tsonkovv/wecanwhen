@@ -23,6 +23,7 @@ import { personIntervals } from "./together";
 import { isProSpace } from "./proSpaces";
 import { isTrialSpace } from "./proTrial";
 import { answer as answerRsvp, type Answer } from "./domain/whosIn";
+import { tr, trc } from "./i18n";
 
 export const ME = "me";
 
@@ -303,24 +304,24 @@ export function spaceMemberCap(s: State, spaceId: string | null): number {
 /** The ask when a Free space is full, naming the Pro size. */
 const fullOnFree = (cap: number) =>
   cap < PLAN_LIMITS.free.membersPerSharedSpace
-    ? `Free includes one space of up to ${PLAN_LIMITS.free.membersPerSharedSpace} people and one of up to ${cap}, and this is the smaller one. Pro makes room for ${memberCap(true)}.`
-    : `Free spaces hold up to ${cap} people. Pro makes room for ${memberCap(true)}.`;
+    ? tr("Free includes one space of up to {big} people and one of up to {cap}, and this is the smaller one. Pro makes room for {pro}.", { big: PLAN_LIMITS.free.membersPerSharedSpace, cap, pro: memberCap(true) })
+    : tr("Free spaces hold up to {cap} people. Pro makes room for {pro}.", { cap, pro: memberCap(true) });
 export const spaceById = (s: State, id: string | null | undefined) => s.spaces.find((x) => x.id === id);
 export const memberName = (s: State, id: string) =>
-  id === ME ? s.profile.name || "You" : s.spaces.flatMap((x) => x.members).find((m) => m.id === id)?.name ?? FORMER_MEMBER;
+  id === ME ? s.profile.name || trc("person", "You") : s.spaces.flatMap((x) => x.members).find((m) => m.id === id)?.name ?? FORMER_MEMBER;
 /** Shown for an id whose member was removed before removal was blocked (QA-08). */
 export const FORMER_MEMBER = "Former member";
 
 /** Why a member can't be removed from a space yet, or null when they can. */
 export function memberRemovalBlock(s: State, spaceId: string, memberId: string): string | null {
-  const who = spaceById(s, spaceId)?.members.find((m) => m.id === memberId)?.name ?? "This person";
+  const who = spaceById(s, spaceId)?.members.find((m) => m.id === memberId)?.name ?? tr("This person");
   const { open, history } = moneyInvolvement(
     memberId,
     s.expenses.filter((e) => e.spaceId === spaceId),
     s.settlements.filter((x) => x.spaceId === spaceId),
   );
-  if (open) return `${who} still owes or is owed money here. Settle up first, then remove them.`;
-  if (history) return `${who} is part of shared costs here. Delete those costs and payments first to remove them.`;
+  if (open) return tr("{who} still owes or is owed money here. Settle up first, then remove them.", { who });
+  if (history) return tr("{who} is part of shared costs here. Delete those costs and payments first to remove them.", { who });
   return null;
 }
 export const inScope = <T extends { spaceId: string }>(s: State, items: T[]) =>
@@ -373,9 +374,9 @@ export const actions = {
 
   createSpace(name: string, kind: SpaceKind, people: string[]) {
     const s = get();
-    if (kind === "personal") throw new ActionError("You already have a personal space.");
+    if (kind === "personal") throw new ActionError(tr("You already have a personal space."));
     const gate = canCreateSharedSpace(ownedSharedCount(s));
-    if (!gate.allowed) throw new ActionError(`Free includes ${PLAN_LIMITS.free.ownedSharedSpaces} shared spaces you own. Delete one or join others’ spaces instead.`);
+    if (!gate.allowed) throw new ActionError(tr("Free includes {n} shared spaces you own. Delete one or join others’ spaces instead.", { n: PLAN_LIMITS.free.ownedSharedSpaces }));
     const sp: Space = {
       id: uid(),
       name: name.trim(),
@@ -396,11 +397,11 @@ export const actions = {
    */
   importTogether(t: Together, meIndex: number): string {
     const me = t.people[meIndex];
-    if (!me) throw new ActionError("Pick which one is you.");
+    if (!me) throw new ActionError(tr("Pick which one is you."));
     // The link itself takes up to 8 guests, who never count; a space you keep follows the Free sizes.
     const cap = spaceMemberCap(get(), null);
     if (t.people.length > cap)
-      throw new ActionError(`A Free space holds up to ${cap} people and this week has ${t.people.length}. Keep using the link with everyone, or start a space with fewer people.`);
+      throw new ActionError(tr("A Free space holds up to {cap} people and this week has {n}. Keep using the link with everyone, or start a space with fewer people.", { cap, n: t.people.length }));
     const others = t.people.filter((_, i) => i !== meIndex).map((p) => p.name);
     const kind: SpaceKind = t.people.length === 2 ? "couple" : "friends";
     const name = others.length === 1 ? `${me.name} & ${others[0]}` : "Free Together";
@@ -444,10 +445,10 @@ export const actions = {
     const s = get();
     const sp = spaceById(s, spaceId);
     if (!sp) return;
-    if (sp.kind === "personal") throw new ActionError("Your personal space is just for you.");
+    if (sp.kind === "personal") throw new ActionError(tr("Your personal space is just for you."));
     // Spaces already over the limit keep everyone; only new people are refused.
     const cap = spaceMemberCap(s, spaceId);
-    if (sp.members.length >= cap) throw new ActionError(isProSpace(spaceId) ? `This space is full (${cap} people on Pro).` : fullOnFree(cap));
+    if (sp.members.length >= cap) throw new ActionError(isProSpace(spaceId) ? tr("This space is full ({cap} people on Pro).", { cap }) : fullOnFree(cap));
     update((st) => ({ spaces: st.spaces.map((x) => (x.id === spaceId ? { ...x, members: [...x.members, { id: uid(), name: name.trim() }] } : x)) }));
   },
   removeMember(spaceId: string, memberId: string) {
@@ -483,7 +484,7 @@ export const actions = {
 
   addAvailability(a: Omit<AvailabilityEntry, "id">) {
     // e.g. 02:00–03:00 on spring-forward night: those times don't happen that day (QA-05).
-    if (!(a.end > a.start)) throw new ActionError("Those times don’t exist on this day because the clocks go forward. Pick another time.");
+    if (!(a.end > a.start)) throw new ActionError(tr("Those times don’t exist on this day because the clocks go forward. Pick another time."));
     update((s) => ({ availability: [...s.availability, { ...a, id: uid() }] }));
   },
   deleteAvailability(id: string) {
@@ -604,7 +605,7 @@ export const actions = {
       createdAt: Date.now(),
       options: options.filter((o) => o.label.trim()).map((o) => ({ ...o, id: uid(), votes: [] })),
     };
-    if (p.options.length < 2) throw new ActionError("Add at least two options.");
+    if (p.options.length < 2) throw new ActionError(tr("Add at least two options."));
     update((s) => ({ polls: [p, ...s.polls] }));
     return p.id;
   },
@@ -660,7 +661,7 @@ export const actions = {
   setBudget(spaceId: string, currency: Currency, monthlyMinor: number, categories?: BudgetCategory[]) {
     const cats = categories ? cleanCategories(categories) : undefined;
     const total = cats?.length ? cats.reduce((n, c) => n + c.plannedMinor, 0) : monthlyMinor;
-    if (!Number.isSafeInteger(total) || total < 0 || total > 100_000_000_00) throw new ActionError("Enter a budget between 0 and 100,000,000.");
+    if (!Number.isSafeInteger(total) || total < 0 || total > 100_000_000_00) throw new ActionError(tr("Enter a budget between 0 and 100,000,000."));
     update((s) => ({
       budgets: [{ id: spaceId, spaceId, currency, monthlyMinor: total, updatedAt: Date.now(), ...(cats?.length ? { categories: cats } : {}) }, ...s.budgets.filter((x) => x.spaceId !== spaceId)],
     }));
@@ -702,21 +703,21 @@ export const actions = {
     return JSON.stringify(data, null, 2);
   },
   importJSON(raw: string) {
-    if (get().cloud) throw new ActionError("Sign out first to restore a backup: your synced spaces are kept in your account.");
+    if (get().cloud) throw new ActionError(tr("Sign out first to restore a backup: your synced spaces are kept in your account."));
     let parsed: unknown;
     try {
       parsed = JSON.parse(raw);
     } catch {
-      throw new ActionError("That file isn’t a WeCanWhen export.");
+      throw new ActionError(tr("That file isn’t a WeCanWhen export."));
     }
     // A device export may carry your setup answers (WCW-061); they belong to device prefs, not planner data.
     if (parsed && typeof parsed === "object") delete (parsed as { aboutYou?: unknown }).aboutYou;
     const r = migrate(parsed);
-    if (r.status === "newer") throw new ActionError("This backup is from a newer version of WeCanWhen. Update the app, then try again.");
-    if (r.status === "invalid" || !Array.isArray(r.data.spaces)) throw new ActionError("That file isn’t a WeCanWhen export.");
+    if (r.status === "newer") throw new ActionError(tr("This backup is from a newer version of WeCanWhen. Update the app, then try again."));
+    if (r.status === "invalid" || !Array.isArray(r.data.spaces)) throw new ActionError(tr("That file isn’t a WeCanWhen export."));
     const checked = checkData(r.data);
     if (checked.issues.length) {
-      throw new ActionError(`This backup is damaged (${checked.issues[0]}), so nothing was restored. Your data on this device is unchanged.`);
+      throw new ActionError(tr("This backup is damaged ({issue}), so nothing was restored. Your data on this device is unchanged.", { issue: checked.issues[0] }));
     }
     const { cloud: _ignored, ...rest } = checked.data;
     void _ignored;
