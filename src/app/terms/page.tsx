@@ -92,7 +92,9 @@ export default function Terms() {
       <p>
         Do not use {BRAND.name} to break the law, harass or harm people, share illegal content, send spam, or attack,
         scrape or overload the service. If you do, we may remove the content or suspend the account. We will tell you
-        why and how to object, unless the law or safety prevents it. You can report content or abuse to {mail}. Free
+        why and how to object, unless the law or safety prevents it. You can report content or abuse to {mail}, and a
+        photo of the day with its Report button. Only share photos you have the right to share, and photos of other
+        people only if they agree. Free
         plan limits are shown in the <Link href="/#pricing">pricing</Link> section.
       </p>
 

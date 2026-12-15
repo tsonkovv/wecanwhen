@@ -30,6 +30,9 @@ import { nextSharedTime } from "@/lib/plan";
 import { inScope, spaceById, ME, type State } from "@/lib/store";
 import { tonight, type Evening } from "@/lib/tonight";
 import type { Widget } from "@/lib/todayLayout";
+import dynamic from "next/dynamic";
+// Photo of the day pulls in the gallery and carousel; load it only when its card is on Today.
+const DayPhotos = dynamic(() => import("@/components/app/DayPhotos").then((m) => m.DayPhotos), { ssr: false });
 
 export interface WidgetCtx { s: State; now: number; today: string; choresShown: boolean }
 
@@ -366,6 +369,7 @@ const DRAW: Record<Widget, (c: WidgetCtx) => ReactNode> = {
   balances: (c) => <Balances {...c} />,
   together: () => <Together />,
   shifts: (c) => <Shifts {...c} />,
+  photos: (c) => <DayPhotos s={c.s} />,
 };
 
 export function TodayWidget({ w, ctx }: { w: Widget; ctx: WidgetCtx }) {
