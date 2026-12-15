@@ -108,6 +108,13 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
   ok(await p.evaluate(() => !document.documentElement.dataset.accent && !document.documentElement.dataset.text && !document.documentElement.dataset.motion), 'Reset all settings returns to defaults');
   ok(await p.getByText('Settings reset').first().isVisible(), 'reset offers Undo');
 
+  // No "Under 18" range (2026-12-15): setup doesn't offer it and an older stored value is dropped from the device.
+  await p.evaluate(() => localStorage.setItem('wcw-prefs', JSON.stringify({ ...JSON.parse(localStorage.getItem('wcw-prefs') || '{}'), ageRange: 'u18' })));
+  await p.reload();
+  await p.waitForTimeout(500);
+  ok(await p.evaluate(() => !(localStorage.getItem('wcw-prefs') || '').includes('u18')), 'an old "Under 18" answer is removed from the device');
+  ok(await p.getByText('Under 18').count() === 0, 'Under 18 is not offered');
+
   ok(errors.length === 0, `no page errors${errors.length ? ': ' + errors.join(' | ') : ''}`);
   await b.close();
 })().catch((e) => { console.error(e.message); process.exit(1); });
