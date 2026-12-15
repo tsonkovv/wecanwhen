@@ -284,8 +284,6 @@ function PaintInner({ spaceId, memberId }: { spaceId: string | null; memberId: s
       <div className="paint-dock">
         <HoldMenu actionsFor={stampActions} label={stampLabel}>
           <div className="paint-tools" role="group" aria-label="What to paint">
-            {/* The eraser is a tool like the buttons: first in the row, so it's always in view. */}
-            <ToggleButton size="lg" label="Eraser" isPressed={tool.kind === "erase"} icon={<i className="paint-drop is-eraser" aria-hidden />} onPressedChange={() => { setTool({ kind: "erase" }); haptic("tap"); }}>Eraser</ToggleButton>
             {stamps.map((st) => {
               const on = tool.kind === "stamp" && tool.id === st.id;
               return (
@@ -305,10 +303,11 @@ function PaintInner({ spaceId, memberId }: { spaceId: string | null; memberId: s
           </div>
         </HoldMenu>
         <div className="paint-actions">
-          {/* What you can do with the buttons: one look, each with its word. */}
+          {/* Fixed tools, always in view: one look, each with its word. Eraser shows it's on by filling in. */}
+          <Button variant={tool.kind === "erase" ? "primary" : "secondary"} size="md" label="Eraser" aria-pressed={tool.kind === "erase"} icon={<i className="paint-drop is-eraser" aria-hidden />} onClick={() => { setTool({ kind: "erase" }); haptic("tap"); }} />
           {stamps.length < MAX_STAMPS && <Button variant="secondary" size="md" label="New" icon={<Icon icon={glyph("plus")} />} onClick={() => setEditing(newStamp())} />}
           <Button variant="secondary" size="md" label="Edit" icon={<Icon icon={glyph("pencil")} />} onClick={() => setSheet("shifts")} />
-          <Button variant="secondary" size="md" label="Undo" isDisabled={!undoStack.length} icon={<Icon icon={glyph("undo")} />} onClick={undo} />
+          <IconButton variant="secondary" size="md" label="Undo" isDisabled={!undoStack.length} icon={<Icon icon={glyph("undo")} />} onClick={undo} />
         </div>
       </div>
 
