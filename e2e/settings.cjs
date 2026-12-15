@@ -108,6 +108,23 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
   ok(await p.evaluate(() => !document.documentElement.dataset.accent && !document.documentElement.dataset.text && !document.documentElement.dataset.motion), 'Reset all settings returns to defaults');
   ok(await p.getByText('Settings reset').first().isVisible(), 'reset offers Undo');
 
+  // Fitts's law (WCW-044): segmented choices, switches and date/time pickers keep a
+  // 44 px tall hit area even where the drawing is smaller.
+  const hitHeight = (sel) => p.$eval(sel, (e) => {
+    e.scrollIntoView({ block: 'center' }); const r = e.getBoundingClientRect(); const cx = r.left + r.width / 2;
+    const own = (y) => { const h = document.elementFromPoint(cx, y); return !!h && (h === e || e.contains(h)); };
+    // Contiguous band of whole pixels through the centre that reaches the control (no dead seams).
+    const cy = Math.floor(r.top + r.height / 2);
+    let top = cy; while (top > 0 && own(top - 1)) top -= 1;
+    let bottom = cy; while (own(bottom + 1)) bottom += 1;
+    return bottom - top + 1;
+  });
+  await p.goto(B + '/app/settings');
+  ok((await hitHeight('.astryx-segmented-control-item')) >= 44, 'segmented choices have a 44 px hit area');
+  ok((await hitHeight('.astryx-switch-field input[role="switch"]')) >= 44, 'switches have a 44 px hit area');
+  await p.goto(B + '/app/add?type=event');
+  ok((await hitHeight('.astryx-date-input button')) >= 44, 'the date picker button has a 44 px hit area');
+
   ok(errors.length === 0, `no page errors${errors.length ? ': ' + errors.join(' | ') : ''}`);
   await b.close();
 })().catch((e) => { console.error(e.message); process.exit(1); });
