@@ -36,16 +36,33 @@ function ensureMounted() {
   requestMount?.();
 }
 
+/** Dismissers of toasts that may still be on screen (a gone toast's dismisser does nothing). */
+const live = new Set<() => void>();
+
 /** Show a toast; returns a function that dismisses it (also works before it has appeared). */
 export function showToast(options: ToastOptions): () => void {
-  if (show) return show(options);
-  const p: Pending = { options, dismissed: false };
-  pending.push(p);
-  ensureMounted();
-  return () => {
-    p.dismissed = true;
-    p.dismiss?.();
-  };
+  let inner: () => void;
+  if (show) inner = show(options);
+  else {
+    const p: Pending = { options, dismissed: false };
+    pending.push(p);
+    ensureMounted();
+    inner = () => {
+      p.dismissed = true;
+      p.dismiss?.();
+    };
+  }
+  const dismiss = () => { live.delete(dismiss); inner(); };
+  live.add(dismiss);
+  return dismiss;
+}
+
+/**
+ * Clears every toast. A sheet opening calls it (WCW-069): a toast left from the last
+ * add would otherwise sit over the new sheet's fields.
+ */
+export function dismissToasts() {
+  for (const d of [...live]) d();
 }
 
 /** Drop-in for Astryx's `useToast` (same call shape) without loading the toast system up front. */

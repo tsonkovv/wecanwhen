@@ -1,6 +1,6 @@
 "use client";
 /** The Add sheets themselves, loaded on the first tap of + (see AddSheet.tsx). */
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { BottomSheet } from "@astryxdesign/core/BottomSheet";
 import { FormSheet } from "@/components/ui/FormSheet";
@@ -13,7 +13,7 @@ import { Icon } from "@astryxdesign/core/Icon";
 import { IconButton } from "@astryxdesign/core/IconButton";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
-import { useToast } from "@/components/ui/toast";
+import { dismissToasts, useToast } from "@/components/ui/toast";
 import { glyph } from "@/components/ui/glyph";
 import { momentFeel } from "@/lib/moments";
 import { withMark } from "@/components/ui/MomentMark";
@@ -33,6 +33,10 @@ export default function AddSheets({ step, setStep, opts, nonce }: { step: "pick"
   // from elsewhere has nothing beneath it. Keyed to the opening (nonce).
   const [stackedFor, setStackedFor] = useState<number | null>(null);
   const stacked = stackedFor === nonce && step !== null && step !== "pick";
+  // A toast left from the last add goes when the chooser opens (form sheets clear their own).
+  useEffect(() => {
+    if (step === "pick") dismissToasts();
+  }, [step, nonce]);
   if (!s) return null;
 
   const done = (a: Added) => {
@@ -95,4 +99,4 @@ export default function AddSheets({ step, setStep, opts, nonce }: { step: "pick"
 /** Which form an existing item opens in: there is no "all choices" to go back to then. */
 const editingKind = (o: AddOptions): AddKind | null =>
   o.taskId ? "task" : o.eventId ? "event" : o.expenseId ? "expense" : o.shopId ? "shopping" : o.pollId ? "poll" : null;
-const EDIT_TITLE: Record<AddKind, string> = { task: "To-do", event: "Change plan", expense: "Change cost", shopping: "Change item", poll: "Change poll", note: "Note" };
+const EDIT_TITLE: Record<AddKind, string> = { task: "Change to-do", event: "Change plan", expense: "Change cost", shopping: "Change item", poll: "Change poll", note: "Change note" };
