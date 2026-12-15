@@ -35,7 +35,15 @@ export function normalizeEmail(raw: string): string | null {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e) && e.length <= 254 ? e : null;
 }
 
-/** Sign-in codes are 6–10 digits (Supabase default is 6). Spaces are ignored. */
+/**
+ * Length of the emailed sign-in code. Must match Supabase Auth > Email > "Email OTP
+ * Length" on the live project, which is 8 (seen in a real sign-in email 2026-12-15).
+ * The code input auto-submits only at this length; shorter codes (6–10) still work
+ * with the button, so changing the Supabase setting never locks people out.
+ */
+export const CODE_LENGTH = 8;
+
+/** Sign-in codes are 6–10 digits. Spaces are ignored. */
 export function normalizeCode(raw: string): string | null {
   const c = raw.replace(/\s+/g, "");
   return /^\d{6,10}$/.test(c) ? c : null;

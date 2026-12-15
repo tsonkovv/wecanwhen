@@ -1,5 +1,5 @@
 // Sign-up first (WCW-043): the landing leads to "Create your free account",
-// first run asks name + email, the 6-digit code confirms the email, then the
+// first run asks name + email, the emailed code confirms the email, then the
 // first shared space; a friend's link opens as a guest; on-device use is still
 // one tap away. Run against a build made with
 // NEXT_PUBLIC_SUPABASE_URL=https://e2e-test.supabase.co and any publishable key
@@ -47,7 +47,7 @@ const COUPLE = '00000000-0000-4000-8000-0000000000c2';
     if (path === '/auth/v1/otp') { otpBody = JSON.parse(r.postData()); return json(route, {}); }
     if (path === '/auth/v1/verify') {
       const body = JSON.parse(r.postData());
-      if (body.token !== '123456') return json(route, { code: 403, error_code: 'otp_expired', msg: 'Token has expired or is invalid' }, 403);
+      if (body.token !== '12345678') return json(route, { code: 403, error_code: 'otp_expired', msg: 'Token has expired or is invalid' }, 403);
       return json(route, { access_token: jwt, token_type: 'bearer', expires_in: 3600, expires_at: exp, refresh_token: 'r1', user });
     }
     if (path === '/auth/v1/user') return json(route, user);
@@ -97,7 +97,11 @@ const COUPLE = '00000000-0000-4000-8000-0000000000c2';
   ok(otpBody?.email === 'pat@example.com' && otpBody?.data?.display_name === 'Pat', 'code requested with the name for the new account');
   ok(await p.getByRole('progressbar', { name: 'Step 2 of 3' }).count() === 1, 'progress shows step 2 of 3');
 
-  await p.fill('input[aria-label="Sign-in code"]', '123 456');
+  // Live codes are 8 digits: 6 typed digits must not submit a half code (bug seen 2026-12-15).
+  await p.fill('input[aria-label="Sign-in code"]', '123456');
+  await p.waitForTimeout(800);
+  ok(await p.getByRole('heading', { name: 'Check your email' }).isVisible() && await p.getByText(/wrong or has expired/).count() === 0, 'six of eight digits do not submit the code');
+  await p.fill('input[aria-label="Sign-in code"]', '1234 5678');
   // After the code: the first-run questions (WCW-061) without the name, which the account already has.
   await p.getByRole('heading', { name: 'Welcome, Pat' }).waitFor({ timeout: 20000 });
   ok(await p.locator('ol[aria-label="Setup progress"] > li').count() === 3 && await p.getByLabel('What should we call you?').count() === 0, 'after the code: setup questions, name not asked again');

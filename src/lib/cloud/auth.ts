@@ -71,7 +71,7 @@ export async function verifyCode(email: string, rawCode: string): Promise<void> 
   const c = await cloud()?.catch(() => null);
   if (!c) throw new AuthError("Accounts are not available right now. Check your connection.");
   const token = normalizeCode(rawCode);
-  if (!token) throw new AuthError("Enter the 6-digit code from the email.");
+  if (!token) throw new AuthError("Enter the code from the email.");
   const { error } = await c.auth.verifyOtp({ email, token, type: "email" });
   if (error) throw new AuthError(friendly(error.message, error.code));
 }

@@ -8,13 +8,14 @@
  */
 import { useId, useRef, useState } from "react";
 import "./code-input.css";
+import { CODE_LENGTH } from "@/lib/cloud/config";
 
 export function CodeInput({
   label,
   value,
   onChange,
   onComplete,
-  length = 6,
+  length = CODE_LENGTH,
   maxLength = 10,
   isDisabled = false,
   isInvalid = false,

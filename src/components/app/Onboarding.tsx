@@ -43,7 +43,7 @@ const initialMode = (): Mode => {
 
 /**
  * First run (WCW-043). With accounts switched on, creating a free account is
- * the one primary path: name + email, then the 6-digit code confirms the
+ * the one primary path: name + email, then the emailed code confirms the
  * email, then the first shared space (`setupOnly`, shown by AppGate once the
  * new account has loaded). Two quieter ways out: open a link a friend sent
  * (Free Together answers need no account) or keep everything on this device.
@@ -110,7 +110,7 @@ export function Onboarding({ setupOnly = false, onDone }: { setupOnly?: boolean;
  * Sign-up / sign-in card (Astryx Login Card pattern): brand above, one raised
  * card with a centred header, large fields, one primary button, an "or"
  * divider, the guest path and the switch to the other mode at the bottom.
- * Step 1 asks name + email; step 2 the 6-digit code, which confirms the email
+ * Step 1 asks name + email; step 2 the emailed code, which confirms the email
  * and signs in on its last digit; step 3 (first space) follows in AppGate.
  */
 function AuthCard({ mode, onMode, onSent }: { mode: "signup" | "signin"; onMode: (m: Mode) => void; onSent: (sent: boolean) => void }) {
@@ -159,7 +159,7 @@ function AuthCard({ mode, onMode, onSent }: { mode: "signup" | "signin"; onMode:
           </Heading>
           <Text color="secondary" justify="center" textWrap="pretty">
             {sentTo
-              ? <>Enter the 6-digit code we sent to <strong>{sentTo}</strong>.</>
+              ? <>Enter the code we sent to <strong>{sentTo}</strong>.</>
               : signup ? "Find time, make plans, do life together. In sync on every phone." : "Sign in with a code we email you. No password."}
           </Text>
         </VStack>
