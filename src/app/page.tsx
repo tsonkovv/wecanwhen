@@ -77,12 +77,6 @@ const extras: { icon: IconName; tone: string; title: string; body: string }[] = 
   { icon: "phone", tone: "soft-coral", title: "On your home screen in seconds", body: "No app store and no sign-up. Add it to your home screen and it works offline too." },
 ];
 
-const roadmap = [
-  { title: "Now", body: "Spaces, Find time, shared calendar, polls, shopping, tasks, notes and cost splitting, on your device.", done: true },
-  { title: "Next", body: "Accounts and sync between phones, invite links, Czech language, guest voting without an app." },
-  { title: "Then", body: "Pro: advanced shift patterns, meal planning and pantry, trip itineraries, detailed reports." },
-  { title: "Later", body: "Calendar integrations, reminders and widgets. Native iOS and Android apps if you want them." },
-];
 
 const faqs = [
   { q: "Is it really free?", a: "Yes. Everything in the app today is free: shared spaces, Find time, polls, shopping, tasks and cost splitting. A Pro upgrade for power features may come later. It will be priced per space, never per person, and the basics will stay free." },
@@ -117,7 +111,6 @@ export default function Landing() {
       <main>
         <section className="lp-hero">
           <div className="lp-hero-copy">
-            <p className="lp-pill"><span className="lp-dot" /> Finally out of the group chat</p>
             <h1>
               Find time. Make plans. <span className="lp-hl">Do life together.</span>
             </h1>
@@ -129,7 +122,7 @@ export default function Landing() {
               <a href="#try" className="lp-btn lp-btn-ghost lp-btn-lg">Try the demo</a>
             </div>
             <Link href="/t" className="lp-together">
-              <span className="lp-feat-icon soft-lime"><Icon name="sparkles" size={18} /></span>
+              <span className="lp-feat-icon soft-lime"><Icon name="link" size={18} /></span>
               <span><b>New: one link, no app.</b> Send it to your person and see when you’re both free this week.</span>
               <Icon name="arrowRight" size={18} />
             </Link>
@@ -164,10 +157,10 @@ export default function Landing() {
           <div className="lp-strip-track">
             {[0, 1].map((k) => (
               <div key={k} className="lp-strip-set" aria-hidden={k === 1}>
-                <span>“We can when?” Saturday. Finally.</span><i aria-hidden><Icon name="sparkles" size={18} /></i>
-                <span>The group chat said “sometime.” We found a date.</span><i aria-hidden><Icon name="sparkles" size={18} /></i>
-                <span>Same day off. Actual plans.</span><i aria-hidden><Icon name="sparkles" size={18} /></i>
-                <span>Home, friends, weekends. One place.</span><i aria-hidden><Icon name="sparkles" size={18} /></i>
+                <span>“We can when?” Saturday. Finally.</span><i aria-hidden>/</i>
+                <span>The group chat said “sometime.” We found a date.</span><i aria-hidden>/</i>
+                <span>Same day off. Actual plans.</span><i aria-hidden>/</i>
+                <span>Home, friends, weekends. One place.</span><i aria-hidden>/</i>
               </div>
             ))}
           </div>
@@ -183,10 +176,9 @@ export default function Landing() {
               <p className="lp-hook-count">… 47 messages later, nothing is booked.</p>
             </div>
             <div className="lp-hook-copy">
-              <p className="lp-kicker lp-kicker-light">Sound familiar?</p>
               <h2>“Sometime soon” is not a plan.</h2>
               <p>Shifts, kids, flatmates and five different calendars. Finding one evening that works shouldn’t take a week of messages.</p>
-              <p className="lp-hook-answer"><Icon name="sparkles" size={20} /> <span>WeCanWhen shows the answer on one screen: the hours you’re <em>all</em> free. Then one tap to book it, or a quick vote that actually ends.</span></p>
+              <p className="lp-hook-answer"><span>WeCanWhen shows the answer on one screen: the hours you’re <em>all</em> free. Then one tap to book it, or a quick vote that actually ends.</span></p>
             </div>
           </div>
         </section>
@@ -195,7 +187,6 @@ export default function Landing() {
 
         <section id="try" className="lp-section lp-try">
           <div className="lp-section-head">
-            <p className="lp-kicker">Try it right here</p>
             <h2>Tap the days. Watch the overlap appear.</h2>
             <p>Each square cycles through free, busy and “?”. WeCanWhen only marks a day as shared when you’re both really free.</p>
           </div>
@@ -204,7 +195,6 @@ export default function Landing() {
 
         <section id="how" className="lp-section">
           <div className="lp-section-head">
-            <p className="lp-kicker">How it works</p>
             <h2>From “sometime” to Saturday in three taps</h2>
           </div>
           <ol className="lp-steps">
@@ -229,7 +219,6 @@ export default function Landing() {
 
         <section id="who" className="lp-section">
           <div className="lp-section-head">
-            <p className="lp-kicker">Made for every “us”</p>
             <h2>Couples, flatmates, friends, trips. Same app.</h2>
             <p>Pick yours and see what a week with WeCanWhen looks like.</p>
           </div>
@@ -238,7 +227,6 @@ export default function Landing() {
 
         <section id="features" className="lp-section">
           <div className="lp-section-head">
-            <p className="lp-kicker">Everything you share, in one calm place</p>
             <h2>Less “who’s doing what?”. More doing it together.</h2>
             <p>Calendar, votes, shopping, chores and money for the people you live and plan with. No more five apps and a group chat.</p>
           </div>
@@ -262,8 +250,7 @@ export default function Landing() {
 
         <section id="why-us" className="lp-section">
           <div className="lp-section-head">
-            <p className="lp-kicker">Why WeCanWhen</p>
-            <h2>One app instead of a group chat, a Doodle and a Splitwise.</h2>
+            <h2>One app instead of a group chat, a poll app and a split app.</h2>
             <p>The tools you use now each do one slice. WeCanWhen starts where they stop: with when you’re actually free.</p>
           </div>
           <WhyUs />
@@ -275,7 +262,6 @@ export default function Landing() {
 
         <section className="lp-section lp-privacy">
           <div>
-            <p className="lp-kicker lp-kicker-light">Private by default</p>
             <h2>Your life isn’t content.</h2>
             <p>WeCanWhen is a set of private rooms for the people you choose. It’s not a social network.</p>
           </div>
@@ -290,33 +276,14 @@ export default function Landing() {
 
         <section id="pricing" className="lp-section">
           <div className="lp-section-head">
-            <p className="lp-kicker">Pricing</p>
             <h2>Free for the things that matter</h2>
           </div>
           <PricingPlans />
         </section>
 
-        <section className="lp-section">
-          <div className="lp-section-head">
-            <p className="lp-kicker">What’s coming</p>
-            <h2>Built in the open, step by step</h2>
-          </div>
-          <ol className="lp-roadmap">
-            {roadmap.map((r) => (
-              <li key={r.title} className={r.done ? "is-done" : undefined}>
-                <span className="lp-road-dot" aria-hidden>{r.done && <Icon name="check" size={14} strokeWidth={2.5} />}</span>
-                <div>
-                  <h3>{r.title}</h3>
-                  <p>{r.body}</p>
-                </div>
-              </li>
-            ))}
-          </ol>
-        </section>
 
         <section className="lp-section lp-install">
           <div>
-            <p className="lp-kicker">No app store needed</p>
             <h2>On your home screen in two taps</h2>
             <p>It opens straight into your planner, full screen, and works without a connection.</p>
           </div>

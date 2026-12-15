@@ -29,7 +29,7 @@ export function TogetherHook() {
         <div className="lp-together-hook">
           <VStack gap={5} className="lp-together-copy">
             <HStack>
-              <Token label="New · no app, no sign-up" color="green" size="lg" icon={<Icon icon={glyph("sparkles")} />} />
+              <Token label="New · no app, no sign-up" color="green" size="lg" />
             </HStack>
             <Heading level={2} id="together-h" type="display-2" textWrap="balance">
               Make a card. Send a link. You’re planning together.
