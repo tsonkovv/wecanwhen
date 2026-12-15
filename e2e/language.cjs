@@ -77,6 +77,20 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
   await p.goto(B + '/app/settings');
   await p.getByRole('heading', { name: 'Ustawienia' }).waitFor({ timeout: 5000 });
 
+  // Bulgarian: Cyrillic in Inter, like Ukrainian
+  await p.getByRole('combobox', { name: /Język aplikacji/ }).click();
+  await p.getByRole('option', { name: /Български/ }).click();
+  await p.getByRole('heading', { name: 'Настройки' }).waitFor({ timeout: 5000 });
+  ok(/^"?Inter/.test(await p.getByRole('heading', { name: 'Настройки' }).evaluate((h) => getComputedStyle(h).fontFamily)), 'Bulgarian headings use Inter with Cyrillic');
+  await p.goto(B + '/app');
+  await p.getByRole('heading', { name: /^(Добро утро|Добър ден|Добър вечер)/, level: 1 }).waitFor({ timeout: 5000 });
+  ok(true, 'Today greets in Bulgarian');
+  await p.goto(B + '/app/settings');
+  await p.getByRole('heading', { name: 'Настройки' }).waitFor({ timeout: 5000 });
+  await p.getByRole('combobox', { name: /Език на приложението/ }).click();
+  await p.getByRole('option', { name: /Polski/ }).click();
+  await p.getByRole('heading', { name: 'Ustawienia' }).waitFor({ timeout: 5000 });
+
   // Reset keeps the language
   await p.getByRole('radio', { name: 'Ocean' }).click();
   await p.getByRole('button', { name: 'Przywróć wszystkie ustawienia' }).click();

@@ -29,7 +29,7 @@ const AREA = {
 };
 const cell = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
 mkdirSync(out, { recursive: true });
-for (const lang of ["cs", "pl", "uk"]) {
+for (const lang of ["cs", "pl", "uk", "bg"]) {
   const dict = JSON.parse(readFileSync(new URL(`../src/lib/i18n/messages/${lang}.json`, import.meta.url), "utf8"));
   const rows = [];
   for (const [key, file] of singles) {
