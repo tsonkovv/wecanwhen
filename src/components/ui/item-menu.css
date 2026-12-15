@@ -1,0 +1,9 @@
+/*
+ * While an item's menu is open it keeps a quiet wash, so you can see which one
+ * the menu is about (WCW-093). A background layer only: the row's own colours,
+ * transitions and swipe stay as they are. Theme token, so every Style recolours it.
+ * The sink under a held finger is in ItemMenu.tsx (Web Animations on `scale`).
+ */
+[data-hold-key][data-menu-open] {
+  background-image: linear-gradient(var(--color-overlay-hover), var(--color-overlay-hover));
+}

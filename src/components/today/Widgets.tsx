@@ -20,7 +20,8 @@ import { VStack } from "@astryxdesign/core/VStack";
 import { useAdd } from "@/components/app/add/AddSheet";
 import { BudgetBoard, budgetSpace } from "@/components/app/Budget";
 import { glyph } from "@/components/ui/glyph";
-import { SectionHeader, Tile, useShopRows, useTaskRows } from "@/components/ui/kit";
+import { SectionHeader, Tile, useShopMenu, useShopRows, useTaskMenu, useTaskRows } from "@/components/ui/kit";
+import { HoldMenu } from "@/components/ui/ItemMenu";
 import { hueFor } from "@/components/ui/spaceHue";
 import { addDays, atLocal, dayBounds, fmtDayShort, fmtHours, fmtTime, fmtWeekdayNarrow, isoFromMs, parseISODate } from "@/lib/dates";
 import { balances, formatMoney, type Currency } from "@/lib/domain/money";
@@ -31,7 +32,8 @@ import { inScope, spaceById, ME, type State } from "@/lib/store";
 import { tonight, type Evening } from "@/lib/tonight";
 import type { Widget } from "@/lib/todayLayout";
 import dynamic from "next/dynamic";
-import { QuickAdd } from "./QuickAdd";
+import { QuickAdd, QuickIdeas } from "./QuickAdd";
+import { TimelineStart } from "./TimelineStart";
 import { TimelineCard } from "./Timeline";
 // Photo of the day pulls in the gallery and carousel; load it only when its card is on Today.
 const DayPhotos = dynamic(() => import("@/components/app/DayPhotos").then((m) => m.DayPhotos), { ssr: false });
@@ -200,6 +202,7 @@ const bySoonest = (a: { due?: string }, b: { due?: string }) => (a.due ?? "9").l
 function Tasks({ s, choresShown }: WidgetCtx) {
   const add = useAdd();
   const row = useTaskRows(s, true);
+  const menu = useTaskMenu();
   // With Chores on Today too, repeating jobs live there and To do keeps the one-offs.
   const tasks = inScope(s, s.tasks).filter((t) => !t.done && !(choresShown && isRepeat(t.repeat))).sort(bySoonest).slice(0, 5);
   return (
@@ -207,7 +210,7 @@ function Tasks({ s, choresShown }: WidgetCtx) {
       {tasks.length === 0 ? (
         <QuickAdd kind="task" />
       ) : (
-        <Card padding={0}><List hasDividers>{tasks.map(row)}</List></Card>
+        <Card padding={0}><HoldMenu {...menu}><List hasDividers>{tasks.map(row)}</List></HoldMenu></Card>
       )}
     </Section>
   );
@@ -216,13 +219,14 @@ function Tasks({ s, choresShown }: WidgetCtx) {
 function Chores({ s }: WidgetCtx) {
   const add = useAdd();
   const row = useTaskRows(s, true);
+  const menu = useTaskMenu();
   const chores = inScope(s, s.tasks).filter((t) => !t.done && isRepeat(t.repeat)).sort(bySoonest).slice(0, 6);
   return (
     <Section id="chore" title="Chores" action={chores.length ? <Button variant="ghost" label="Add chore" icon={<Icon icon={glyph("plus")} />} onClick={() => add("task")} /> : undefined}>
       {chores.length === 0 ? (
         <QuickAdd kind="chore" />
       ) : (
-        <Card padding={0}><List hasDividers>{chores.map(row)}</List></Card>
+        <Card padding={0}><HoldMenu {...menu}><List hasDividers>{chores.map(row)}</List></HoldMenu></Card>
       )}
     </Section>
   );
@@ -231,13 +235,17 @@ function Chores({ s }: WidgetCtx) {
 function Shopping({ s }: WidgetCtx) {
   const add = useAdd();
   const row = useShopRows(s);
+  const menu = useShopMenu();
   const shopping = inScope(s, s.shopping).filter((x) => !x.done);
   return (
     <Section id="shop" title="Shopping" action={shopping.length ? <Button variant="ghost" label="Add items" icon={<Icon icon={glyph("plus")} />} onClick={() => add("shopping")} /> : undefined}>
       {shopping.length === 0 ? (
         <QuickAdd kind="shopping" />
       ) : shopping.length <= 4 ? (
-        <Card padding={0}><List hasDividers>{shopping.map(row)}</List></Card>
+        <VStack gap={2}>
+          <Card padding={0}><HoldMenu {...menu}><List hasDividers>{shopping.map(row)}</List></HoldMenu></Card>
+          <QuickIdeas kind="shopping" max={5} />
+        </VStack>
       ) : (
         <ClickableCard label={`${shopping.length} items to buy`} href={`/app/space?id=${shopping[0].spaceId}&tab=shopping`} padding={4}>
           <HStack gap={3} vAlign="center">
@@ -368,7 +376,8 @@ function Timeline({ s, now, today }: WidgetCtx) {
                 </li>
               ))}
             </ol>
-            {!marked && <Text color="secondary" textWrap="pretty">Nothing marked yet. Pick your rota once and the next weeks fill in.</Text>}
+            {!marked && <Text color="secondary" textWrap="pretty">Nothing marked yet. Tap the pattern you work and the next four weeks fill in.</Text>}
+            {!marked && <TimelineStart today={today} />}
           </VStack>
         }
       />
