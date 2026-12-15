@@ -1,6 +1,6 @@
 "use client";
 import "./paint.css";
-import { Suspense, useMemo, useRef, useState } from "react";
+import { Suspense, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { Banner } from "@astryxdesign/core/Banner";
 import { FormSheet } from "@/components/ui/FormSheet";
@@ -11,7 +11,6 @@ import { HStack } from "@astryxdesign/core/HStack";
 import { Icon } from "@astryxdesign/core/Icon";
 import { IconButton } from "@astryxdesign/core/IconButton";
 import { List, ListItem } from "@astryxdesign/core/List";
-import { createSwipe } from "@astryxdesign/core/Swipe";
 import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
 import { Skeleton } from "@astryxdesign/core/Skeleton";
 import { Text } from "@astryxdesign/core/Text";
@@ -28,12 +27,13 @@ import { VStack } from "@astryxdesign/core/VStack";
 import { asTime } from "@/components/ui/dateTypes";
 import { glyph } from "@/components/ui/glyph";
 import { PageHeader, SectionHeader, useUndoToast } from "@/components/ui/kit";
-import { HoldMenu, MoreButton, holdKey, type ItemAction } from "@/components/ui/ItemMenu";
+import { HoldMenu, MoreButton, holdKey, swipeFor, type ItemAction } from "@/components/ui/ItemMenu";
 import { TimelineCard } from "@/components/today/Timeline";
 import "@/components/today/today.css";
 import { addDays, atLocal, fmtDateLong, fmtTime, fmtTimeShort, parseISODate, todayISO } from "@/lib/dates";
 import { addMonths, bandsOn, liftStamp, stampsOn, repeatPattern, MAX_STAMP_NAME, MAX_STAMPS, monthGrid, overnight, paintDay, STAMP_HUES, stampOn, type Stamp, type StampHue, type Target } from "@/lib/paint";
 import { haptic, usePrefs, weekStartDay } from "@/lib/prefs";
+import { useProSpaces } from "@/lib/proSpaces";
 import { moment } from "@/lib/moments";
 import { getStamps, saveStamp, setStamps, useStamps } from "@/lib/stamps";
 import { actions, getState, memberName, ME, uid, useAppState, type AvailabilityEntry, type State } from "@/lib/store";
@@ -52,15 +52,16 @@ function PaintRouter() {
 }
 
 /** Who a stroke paints for: you in every space you're in, or one person in one space. */
-function targetsFor(s: State, spaceId: string | null, memberId: string | null): Target[] {
+function targetsFor(s: State, spaceId: string | null, memberId: string | null, pro: ReadonlySet<string>): Target[] {
   if (memberId && memberId !== ME && spaceId) {
     const sp = s.spaces.find((x) => x.id === spaceId);
-    return sp?.members.some((m) => m.id === memberId) ? [{ spaceId, memberId }] : [];
+    return sp?.members.some((m) => m.id === memberId) ? [{ spaceId, memberId, label: pro.has(spaceId) }] : [];
   }
   const mine = s.spaces.filter((x) => x.members.some((m) => m.id === ME));
   // The space someone came from comes first: its days are the ones shown.
   mine.sort((a, b) => (a.id === spaceId ? -1 : b.id === spaceId ? 1 : 0));
-  return mine.map((x) => ({ spaceId: x.id, memberId: ME }));
+  // In a Pro space the group sees what a painted stretch is; elsewhere only free/busy.
+  return mine.map((x) => ({ spaceId: x.id, memberId: ME, label: pro.has(x.id) }));
 }
 
 type Tool = { kind: "stamp"; id: string } | { kind: "erase" };
@@ -86,7 +87,8 @@ function PaintInner({ spaceId, memberId }: { spaceId: string | null; memberId: s
   const [undoStack, setUndoStack] = useState<Stroke[]>([]);
   const stroke = useRef<{ mode: "paint" | "erase" | "lift"; seen: Set<string>; acc: Stroke } | null>(null);
 
-  const targets = targetsFor(s, spaceId, memberId);
+  const pro = useProSpaces();
+  const targets = targetsFor(s, spaceId, memberId, pro);
   const shownFor = targets[0];
   const forOther = !!memberId && memberId !== ME;
   const active = tool.kind === "stamp" ? stamps.find((x) => x.id === tool.id) ?? null : null;
@@ -170,9 +172,6 @@ function PaintInner({ spaceId, memberId }: { spaceId: string | null; memberId: s
     ];
   };
   const stampLabel = (id: string) => `Actions for ${stamps.find((x) => x.id === id)?.name ?? "shift"}`;
-  // Swipe left to delete in the shift list, like everywhere else. Made once; reads the live list.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const swipe = useMemo(() => createSwipe({ trailing: [{ id: "delete", label: "Delete", icon: <Icon icon={glyph("trash")} />, variant: "destructive", hasRemoval: true, onActivate: ({ itemKey }) => removeStamp(String(itemKey)) }] }), []);
 
   /** One change from a sheet (repeat, rota) as a single Undo step. */
   const record = (removed: AvailabilityEntry[], add: Parameters<typeof actions.swapAvailability>[1]) => {
@@ -234,10 +233,13 @@ function PaintInner({ spaceId, memberId }: { spaceId: string | null; memberId: s
             <div className="paint-grid" role="group" aria-label={`${monthTitle(month)}: tap or drag to paint`} {...pointer}>
               {grid.map((d, i) => {
                 if (!d) return <span key={`b${i}`} />;
-                const on = shownFor ? stampsOn(s.availability, stamps, shownFor, d) : { stamps: [], other: false };
+                const on = shownFor ? stampsOn(s.availability, stamps, shownFor, d) : { stamps: [], other: false, labels: [] };
+                // Someone else's day in a Pro space: their own names for things show too.
+                const names = [...on.stamps.map((x) => x.name), ...(shownFor && pro.has(shownFor.spaceId) ? on.labels : [])];
                 const bands = shownFor ? bandsOn(s.availability, stamps, shownFor, d) : [];
                 const said = on.stamps.map((x) => `${x.name}, ${timeRange(x)}`);
-                if (on.other) said.push("times entered another way");
+                if (shownFor && pro.has(shownFor.spaceId)) said.push(...on.labels);
+                if (on.other && said.length === on.stamps.length) said.push("times entered another way");
                 return (
                   <button
                     key={d}
@@ -248,18 +250,16 @@ function PaintInner({ spaceId, memberId }: { spaceId: string | null; memberId: s
                     // Keyboard and switch access: Enter or Space paints one day.
                     onClick={(e) => { if (e.detail === 0) { begin(d); end(); } }}
                   >
-                    {/* The day top to bottom, 06:00 to 06:00: each thing fills its own hours. */}
-                    {bands.length > 0 && (
-                      <span className="paint-bands" aria-hidden>
-                        {bands.map((b, j) => (
-                          <i key={`${b.hue}-${b.status}-${b.top}`} className={`paint-band${b.hue ? ` hue-${b.hue}` : " is-plain"} is-${b.status}`} style={{ top: `${b.top * 100}%`, height: `${b.height * 100}%` }} />
-                        ))}
-                      </span>
-                    )}
                     <span className="paint-num">{Number(d.slice(8))}</span>
-                    {on.stamps.length > 0 && (
+                    {/* The day as a little track, 06:00 at the top to 06:00 at the bottom: each thing fills its own hours. */}
+                    <span className="paint-track" aria-hidden>
+                      {bands.map((b) => (
+                        <i key={`${b.hue}-${b.status}-${b.top}`} className={`paint-band${b.hue ? ` hue-${b.hue}` : " is-plain"} is-${b.status}`} style={{ top: `${b.top * 100}%`, height: `${b.height * 100}%` }} />
+                      ))}
+                    </span>
+                    {names.length > 0 && (
                       <span className="paint-names">
-                        {(on.stamps.length > 2 ? [on.stamps[0].name, `+${on.stamps.length - 1}`] : on.stamps.map((x) => x.name)).map((n, j) => <span key={j} className="paint-name">{n}</span>)}
+                        {(names.length > 2 ? [names[0], `+${names.length - 1}`] : names).map((n, j) => <span key={j} className="paint-name">{n}</span>)}
                       </span>
                     )}
                   </button>
@@ -304,10 +304,11 @@ function PaintInner({ spaceId, memberId }: { spaceId: string | null; memberId: s
           </div>
         </HoldMenu>
         <div className="paint-actions">
-          <ToggleButton size="md" label="Eraser" isPressed={tool.kind === "erase"} icon={<i className="paint-drop is-eraser" aria-hidden />} onPressedChange={() => { setTool({ kind: "erase" }); haptic("tap"); }}>Eraser</ToggleButton>
-          {stamps.length < MAX_STAMPS && <IconButton size="md" variant="ghost" label="New button" icon={<Icon icon={glyph("plus")} />} onClick={() => setEditing(newStamp())} />}
-          <Button variant="ghost" size="md" label="Edit" icon={<Icon icon={glyph("pencil")} />} onClick={() => setSheet("shifts")} />
-          <IconButton size="md" variant="secondary" label="Undo" isDisabled={!undoStack.length} icon={<Icon icon={glyph("undo")} />} onClick={undo} />
+          {/* Fixed tools, always in view: one look, each with its word. Eraser shows it's on by filling in. */}
+          <Button variant={tool.kind === "erase" ? "primary" : "secondary"} size="md" label="Eraser" aria-pressed={tool.kind === "erase"} icon={<i className="paint-drop is-eraser" aria-hidden />} onClick={() => { setTool({ kind: "erase" }); haptic("tap"); }} />
+          {stamps.length < MAX_STAMPS && <Button variant="secondary" size="md" label="New" icon={<Icon icon={glyph("plus")} />} onClick={() => setEditing(newStamp())} />}
+          <Button variant="secondary" size="md" label="Edit" icon={<Icon icon={glyph("pencil")} />} onClick={() => setSheet("shifts")} />
+          <IconButton variant="secondary" size="md" label="Undo" isDisabled={!undoStack.length} icon={<Icon icon={glyph("undo")} />} onClick={undo} />
         </div>
       </div>
 
@@ -353,7 +354,7 @@ function PaintInner({ spaceId, memberId }: { spaceId: string | null; memberId: s
           <VStack gap={4}>
             <VStack gap={0.5}>
               <Heading level={2}>Your buttons</Heading>
-              <Text color="secondary">Shifts, the gym, a class: anything with a time. Tap one to change it; swipe left or use ⋯ to delete it. Days you painted stay.</Text>
+              <Text color="secondary">Shifts, the gym, a class: anything with a time. Tap one to change it. Swipe left to delete, right to edit. Days you painted stay.</Text>
             </VStack>
             <Card padding={0}>
               <HoldMenu actionsFor={stampActions} label={stampLabel}>
@@ -363,7 +364,7 @@ function PaintInner({ spaceId, memberId }: { spaceId: string | null; memberId: s
                       key={st.id}
                       itemKey={st.id}
                       {...holdKey(st.id)}
-                      swipe={stamps.length > 1 ? swipe : undefined}
+                      swipe={swipeFor(st.id, stampActions(st.id))}
                       startContent={<i className={`paint-drop hue-${st.hue}`} aria-hidden />}
                       label={<Text weight="semibold">{st.name}</Text>}
                       description={`${st.status === "free" ? "Free" : "Busy"} · ${timeRange(st)}`}
