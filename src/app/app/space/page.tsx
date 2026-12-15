@@ -38,6 +38,8 @@ import { atLocal, fmtDayShort, fmtTime, stampParts, todayISO } from "@/lib/dates
 import { InviteCard } from "@/components/app/InviteCard";
 import { hueFor } from "@/components/ui/spaceHue";
 import { balances, formatMoney, suggestSettlements, type Currency } from "@/lib/domain/money";
+import { payBackText } from "@/lib/domain/budget";
+import { BudgetBoard } from "@/components/app/Budget";
 import { memberCap } from "@/lib/domain/entitlements";
 import { nudgeText, pollState } from "@/lib/domain/pollLoop";
 import { billingEnv } from "@/lib/billing";
@@ -47,6 +49,7 @@ import { ActionError, actions, memberName, memberRemovalBlock, spaceById, spaceM
 import { createInviteLink, InviteError } from "@/lib/cloud/sync";
 import { cloudEnabled } from "@/lib/cloud/client";
 import { haptic, isOn, usePrefs, type Feature } from "@/lib/prefs";
+import { useToast } from "@/components/ui/toast";
 
 type TabKey = "shopping" | "tasks" | "polls" | "money" | "notes" | "people";
 
@@ -352,10 +355,23 @@ function Money({ s, sp }: { s: State; sp: Space }) {
   const loc = typeof navigator !== "undefined" ? navigator.language : "en";
   const fmt = (n: number, c: Currency) => formatMoney({ amountMinor: n, currency: c }, loc);
   const [paying, setPaying] = useState<{ from: string; to: string; currency: Currency; amountMinor: number } | null>(null);
+  const toast = useToast();
+  // A nudge through their own chat (WCW-077). Never a payment: WeCanWhen doesn't move money.
+  const remind = async (x: { from: string; currency: Currency; amountMinor: number }) => {
+    const lastCost = expenses.find((e) => e.paidBy === ME && e.currency === x.currency && e.shares.some((sh) => sh.memberId === x.from));
+    const text = payBackText({ space: sp.name, amount: fmt(x.amountMinor, x.currency), latest: lastCost?.title });
+    haptic("tap");
+    if (navigator.share) {
+      try { await navigator.share({ text }); return; } catch (e) { if ((e as DOMException)?.name === "AbortError") return; }
+    }
+    try { await navigator.clipboard.writeText(text); toast({ body: `Reminder for ${nameOf(s, x.from)} copied. Paste it into your chat.` }); }
+    catch { toast({ body: "Couldn’t open sharing on this device." }); }
+  };
   const payLabel = (x: { from: string; to: string; currency: Currency; amountMinor: number }) => `${nameOf(s, x.from)} paid ${x.to === ME ? "you" : nameOf(s, x.to)} ${fmt(x.amountMinor, x.currency)}`;
   return (
     <>
       <Button variant="primary" size="lg" width="100%" label="Split a cost" icon={<Icon icon={glyph("plus")} />} onClick={() => add("expense", { spaceId: sp.id })} />
+      <BudgetBoard s={s} sp={sp} place="space" />
       {expenses.length === 0 && (
         <Card variant="muted"><EmptyState isCompact title="No shared costs yet" description="WeCanWhen keeps track of who owes whom. It never moves money." /></Card>
       )}
@@ -392,7 +408,12 @@ function Money({ s, sp }: { s: State; sp: Space }) {
                       key={i}
                       label={<HStack gap={1} vAlign="center"><Text weight="semibold">{nameOf(s, x.from)}</Text><Icon icon={glyph("arrowRight")} size="sm" color="secondary" /><Text weight="semibold">{nameOf(s, x.to)}</Text></HStack>}
                       description={<Text type="supporting" color="secondary" hasTabularNumbers>{fmt(x.amountMinor, c)}</Text>}
-                      endContent={<Button variant="secondary" size="md" label="Mark paid" onClick={() => setPaying(x)} />}
+                      endContent={
+                        <HStack gap={1} vAlign="center">
+                          {x.to === ME && <Button variant="ghost" size="md" label="Remind" onClick={() => void remind(x)} />}
+                          <Button variant="secondary" size="md" label="Mark paid" onClick={() => setPaying(x)} />
+                        </HStack>
+                      }
                     />
                   ))}
                 </List>

@@ -17,6 +17,7 @@
  *  13. e2e/todos.cjs    Detailed to-dos: details on the list, New for you, Calendar, Find time busy, Pro hint
  *  14. e2e/sheets.cjs   Form sheets swipe away like iOS: flick, pull, change of mind; guarded once typed in
  *  15. e2e/quick.cjs    Smarter Add forms: plan and to-do typed as one line, chips read from it, day/time chips
+ *  16. e2e/budget.cjs   Shared money: monthly budget card (Pro), order split by what each had, pay-back reminder
  * Set BASE_URL to run flow.cjs against an already running server instead.
  * Set SCREENSHOT_DIR to keep screenshots out of docs/ (CI does).
  */
@@ -66,6 +67,8 @@ console.log("\n▶ Sheets swipe away like iOS");
 failed += (await run("e2e/sheets.cjs")) ? 1 : 0;
 console.log("\n▶ Smarter Add forms");
 failed += (await run("e2e/quick.cjs")) ? 1 : 0;
+console.log("\n▶ Shared money: monthly budget, order split, reminder");
+failed += (await run("e2e/budget.cjs")) ? 1 : 0;
 server?.close();
 console.log(failed ? `\n✗ ${failed} e2e suite(s) failed` : "\n✓ e2e suites passed");
 process.exit(failed ? 1 : 0);

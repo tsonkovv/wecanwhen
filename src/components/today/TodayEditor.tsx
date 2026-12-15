@@ -39,6 +39,7 @@ const WIDGET_LOOK: Record<Widget, { icon: IconName; hue: "green" | "purple" | "o
   together: { icon: "link", hue: "pink" },
   shifts: { icon: "clock", hue: "orange" },
   photos: { icon: "camera", hue: "pink" },
+  budget: { icon: "coins", hue: "yellow" },
 };
 
 export function TodayEditor({ layout, unavailable, onChange, onDone, onReset, isDefault }: {

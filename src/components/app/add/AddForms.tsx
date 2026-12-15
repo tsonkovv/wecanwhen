@@ -29,13 +29,14 @@ import { defaultSpaceId } from "@/components/app/SpaceSwitcher";
 import { addDays, atLocal, fmtDateShort, fmtWeekdayShort, fmtTime, hhmmFromMs, intervalFrom, todayISO } from "@/lib/dates";
 import { nextWeekday, parseQuickExpense, parseQuickPlan, parseQuickTask, removeSpans, stillAhead, usualSlot, type QuickPlan, type QuickSpan, type QuickTaskSpan } from "@/lib/domain/quickEntry";
 import { formatMoney, parseAmountMinor, splitEqually, type Currency } from "@/lib/domain/money";
+import { splitByItems } from "@/lib/domain/budget";
 import { repeatLabel, type RepeatUnit } from "@/lib/domain/repeat";
 import { clean, DEFAULT_MINS, KIND_LABEL, LENGTHS, LIMITS, lengthLabel, TASK_KINDS, type TaskKind } from "@/lib/domain/taskDetails";
 import { useCanAddDetails } from "@/lib/taskPro";
 import { downloadPlanIcs } from "@/lib/calendarFile";
 import { KIND_ICON } from "./kinds";
 import { BuyAgain } from "./BuyAgain";
-import { ChipStrip, SpaceChoice } from "./Chips";
+import { ChipRow, ChipStrip, SpaceChoice } from "./Chips";
 import { ActionError, actions, FORMER_MEMBER, spaceById, ME, type State } from "@/lib/store";
 import { haptic, weekStartDay } from "@/lib/prefs";
 
@@ -556,7 +557,22 @@ function ExpenseForm({ s, opts, onDone }: FormProps) {
   const fromPlan = opts.among?.filter((id) => sp?.members.some((m) => m.id === id));
   const [among, setAmong] = useState<string[]>(fromPlan?.length ? fromPlan : sp?.members.map((m) => m.id) ?? []);
   const [err, setErr] = useState<{ field: "title" | "amount" | "split"; msg: string } | null>(null);
-  const minor = parseAmountMinor(amount);
+  // Group order (WCW-077): who had what, plus delivery or tip shared by the people who ordered.
+  const [byItem, setByItem] = useState(false);
+  const [items, setItems] = useState<Record<string, string>>({});
+  const [extra, setExtra] = useState("");
+  const typedMinor = parseAmountMinor(amount);
+  const itemMinor = (id: string) => (items[id]?.trim() ? parseAmountMinor(items[id]) : 0);
+  const badItem = byItem && sp ? sp.members.some((m) => itemMinor(m.id) === null) || (extra.trim() !== "" && parseAmountMinor(extra) === null) : false;
+  const order = (() => {
+    if (!byItem || !sp || badItem) return null;
+    try {
+      return splitByItems(sp.members.map((m) => ({ memberId: m.id, amountMinor: itemMinor(m.id) ?? 0 })), extra.trim() ? parseAmountMinor(extra) ?? 0 : 0);
+    } catch { return null; }
+  })();
+  // By item, the items are the bill unless an Amount was typed too.
+  const minor = byItem && !amount.trim() ? order?.totalMinor ?? null : typedMinor;
+  const leftover = byItem && order && typedMinor ? typedMinor - order.totalMinor : 0;
   const alone = (sp?.members.length ?? 0) < 2;
   const fmt = (n: number) => formatMoney({ amountMinor: n, currency }, typeof navigator !== "undefined" ? navigator.language : "en");
   // "Pizza 24,50" in What for fills Amount (WCW-069); typing in Amount afterwards wins.
@@ -579,8 +595,16 @@ function ExpenseForm({ s, opts, onDone }: FormProps) {
         if (!name) return setErr({ field: "title", msg: "What was it for?" });
         if (minor === null) return setErr({ field: "amount", msg: "Enter an amount like 12,50 or 12.50." });
         if (minor <= 0) return setErr({ field: "amount", msg: "Enter an amount above zero." });
-        if (among.length === 0) return setErr({ field: "split", msg: "Pick at least one person." });
         const t = name.charAt(0).toUpperCase() + name.slice(1);
+        if (byItem) {
+          if (badItem) return setErr({ field: "split", msg: "Enter each amount like 12,50 or 12.50." });
+          if (!order) return setErr({ field: "split", msg: "Put in what at least one person had." });
+          if (leftover !== 0) return setErr({ field: "split", msg: leftover > 0 ? `${fmt(leftover)} of the bill isn't anyone's yet.` : `The items come to ${fmt(-leftover)} more than the bill.` });
+          const id = actions.addExpense({ spaceId, title: t, paidBy, currency, totalMinor: order.totalMinor, shares: order.shares, date: todayISO() });
+          onDone({ message: `“${t}”, ${fmt(order.totalMinor)}, by what each had`, href: `/app/space?id=${spaceId}&tab=money`, undo: () => actions.deleteExpense(id) });
+          return;
+        }
+        if (among.length === 0) return setErr({ field: "split", msg: "Pick at least one person." });
         const id = actions.addExpense({ spaceId, title: t, paidBy, currency, totalMinor: minor, shares: splitEqually(minor, among), date: todayISO() });
         onDone({ message: `“${t}”, ${fmt(minor)}, split between ${among.length}`, href: `/app/space?id=${spaceId}&tab=money`, undo: () => actions.deleteExpense(id) });
       }}
@@ -602,7 +626,7 @@ function ExpenseForm({ s, opts, onDone }: FormProps) {
         onChange={(id) => { setSpaceId(id); setAmong(spaceById(s, id)?.members.map((m) => m.id) ?? []); setPaidBy(ME); }}
       />
       <HStack gap={3}>
-        <TextInput label="Amount" value={amount} onChange={(v) => { setAmount(v); setErr(null); }} inputMode="decimal" placeholder="0.00" width="100%" status={err?.field === "amount" ? { type: "error", message: err.msg } : undefined} />
+        <TextInput label={byItem ? "Bill total" : "Amount"} isOptional={byItem} value={amount} onChange={(v) => { setAmount(v); setErr(null); }} inputMode="decimal" placeholder={byItem && order ? fmt(order.totalMinor) : "0.00"} width="100%" status={err?.field === "amount" ? { type: "error", message: err.msg } : undefined} />
         <span className="no-shrink">
           <Selector label="Currency" value={currency} onChange={(v) => v && setCurrency(v as Currency)} options={CURRENCY_OPTIONS} renderValue={(o) => o.label} presentation="adaptive" width={112} />
         </span>
@@ -628,7 +652,45 @@ function ExpenseForm({ s, opts, onDone }: FormProps) {
       ) : (
         <Selector label="Paid by" value={paidBy} onChange={(v) => v && setPaidBy(v)} options={sp.members.map((m) => ({ value: m.id, label: nameOf(s, m.id) }))} presentation="adaptive" />
       )}
-      {!alone && <VStack gap={2}>
+      {!alone && (
+        <ChipRow
+          label="Split"
+          isLabelShown
+          chips={[{ value: "equal", label: "Equally" }, { value: "item", label: "By what each had" }]}
+          isPressed={(v) => (v === "item") === byItem}
+          onPress={(v) => { setByItem(v === "item"); setErr(null); }}
+        />
+      )}
+      {!alone && byItem && (
+        <VStack gap={2}>
+          <Text type="supporting" color="secondary">Ordering in? Put in each person’s own part. Delivery or tip is shared by everyone who had something.</Text>
+          {sp.members.map((m) => (
+            <TextInput
+              key={m.id}
+              label={m.id === ME ? "You had" : `${nameOf(s, m.id)} had`}
+              value={items[m.id] ?? ""}
+              onChange={(v) => { setItems((x) => ({ ...x, [m.id]: v })); setErr(null); }}
+              inputMode="decimal"
+              placeholder="0"
+              autoComplete="off"
+              status={itemMinor(m.id) === null ? { type: "error", message: "Like 12,50" } : undefined}
+            />
+          ))}
+          <TextInput label="Delivery, tip (shared)" isOptional value={extra} onChange={(v) => { setExtra(v); setErr(null); }} inputMode="decimal" placeholder="0" autoComplete="off" />
+          {order && (
+            <Text type="supporting" color="secondary" hasTabularNumbers aria-live="polite">
+              <span key={order.totalMinor} className="quick-chip">
+                {order.shares.map((x) => `${x.memberId === ME ? "You" : nameOf(s, x.memberId)} ${fmt(x.amountMinor)}`).join(" · ")}
+              </span>
+            </Text>
+          )}
+          {leftover > 0 && (
+            <HStack><Button variant="secondary" label={`Share the other ${fmt(leftover)} too`} onClick={() => { setExtra(String(((parseAmountMinor(extra) ?? 0) + leftover) / 100)); setErr(null); }} /></HStack>
+          )}
+          {err?.field === "split" && <Text color="inherit" type="supporting" role="alert">{err.msg}</Text>}
+        </VStack>
+      )}
+      {!alone && !byItem && <VStack gap={2}>
         <Text type="label" id="split-between">Split equally between</Text>
         {fromPlan?.length ? <Text type="supporting" color="secondary">The people going to “{opts.title}”. Tap to change.</Text> : null}
         <ChipStrip>

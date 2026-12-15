@@ -55,15 +55,21 @@ describe("parseLayout", () => {
     const l = parseLayout({ order: ["tasks", "nope", "tasks", "next"], hidden: ["next", "zzz"] })!;
     expect(l.order.slice(0, 2)).toEqual(["tasks", "next"]);
     expect(l.order).toHaveLength(WIDGETS.length);
-    expect(visibleWidgets(l)).toEqual(["tasks"]);
+    expect(visibleWidgets(l)).toEqual(["tasks", "budget"]);
+  });
+  it("the monthly budget joins an arranged Today shown, after the Timeline (WCW-077)", () => {
+    const l = parseLayout({ order: ["shifts", "polls"], hidden: [] })!;
+    expect(visibleWidgets(l)).toEqual(["shifts", "budget", "polls"]);
+    expect(visibleWidgets(parseLayout({ order: ["polls", "next"], hidden: [] })!)).toEqual(["polls", "next", "budget"]);
+    expect(visibleWidgets(DEFAULT_LAYOUTS.couple).slice(0, 4)).toEqual(["next", "shifts", "tonight", "budget"]);
   });
   it("a Today arranged with Today by hour keeps it as the Timeline, in the same place", () => {
     const l = parseLayout({ order: ["polls", "next", "hours", "tasks"], hidden: [] })!;
-    expect(visibleWidgets(l)).toEqual(["polls", "next", "shifts", "tasks"]);
+    expect(visibleWidgets(l)).toEqual(["polls", "next", "shifts", "budget", "tasks"]);
     const both = parseLayout({ order: ["next", "hours", "tasks", "shifts"], hidden: ["shifts"] })!;
-    expect(visibleWidgets(both)).toEqual(["next", "tasks", "shifts"]);
+    expect(visibleWidgets(both)).toEqual(["next", "tasks", "shifts", "budget"]);
     const off = parseLayout({ order: ["next", "hours"], hidden: ["hours"] })!;
-    expect(visibleWidgets(off)).toEqual(["next"]);
+    expect(visibleWidgets(off)).toEqual(["next", "budget"]);
   });
   it("every default shows the Timeline second", () => {
     for (const l of Object.values(DEFAULT_LAYOUTS)) expect(visibleWidgets(l)[1]).toBe("shifts");
