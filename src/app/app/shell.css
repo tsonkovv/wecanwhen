@@ -259,8 +259,8 @@
      poll is decided. Short, transform/opacity only; the app's reduced-motion setting
      and the OS setting both switch them off. */
   @media (prefers-reduced-motion: no-preference) {
-    .whosin-tally, .vote-count { animation: tick-in var(--dur-quick) cubic-bezier(.23, 1, .32, 1); }
-    .vote-count { display: inline-block; }
+    .whosin-tally, .vote-count, .budget-tick { animation: tick-in var(--dur-quick) cubic-bezier(.23, 1, .32, 1); }
+    .vote-count, .budget-tick { display: inline-block; }
     .poll-won { animation: won-in var(--dur-move) var(--ease-spring); }
     /* WCW-069: a chip read from what you typed settles in beside the field. */
     .quick-chip { animation: chip-in var(--dur-quick) cubic-bezier(.23, 1, .32, 1); }

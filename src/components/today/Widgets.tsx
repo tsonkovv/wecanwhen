@@ -19,6 +19,7 @@ import { List, ListItem } from "@astryxdesign/core/List";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
 import { useAdd } from "@/components/app/add/AddSheet";
+import { BudgetBoard, budgetSpace } from "@/components/app/Budget";
 import { glyph } from "@/components/ui/glyph";
 import { SectionHeader, Tile, useShopRows, useTaskRows } from "@/components/ui/kit";
 import { hueFor } from "@/components/ui/spaceHue";
@@ -307,6 +308,13 @@ function Balances({ s }: WidgetCtx) {
   );
 }
 
+/** Monthly budget (WCW-077) for the couple or household space; nothing when there is none. */
+function BudgetCard({ s }: WidgetCtx) {
+  const sp = budgetSpace(s);
+  if (!sp) return null;
+  return <Section id="budget" title="Monthly budget"><BudgetBoard s={s} sp={sp} place="today" /></Section>;
+}
+
 function Together() {
   return (
     <Card padding={4} className="today-together">
@@ -375,6 +383,7 @@ const DRAW: Record<Widget, (c: WidgetCtx) => ReactNode> = {
   shifts: (c) => <Shifts {...c} />,
   photos: (c) => <DayPhotos s={c.s} />,
   hours: (c) => <TodayHours {...c} />,
+  budget: (c) => <BudgetCard {...c} />,
 };
 
 export function TodayWidget({ w, ctx }: { w: Widget; ctx: WidgetCtx }) {

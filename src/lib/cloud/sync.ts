@@ -13,7 +13,7 @@ import { forgetBuys } from "../buys";
 import { emptyState, getState, onLocalChange, onRetrySave, replaceState, reportOutboxSaved, type CalEvent, type State } from "../store";
 import { COLLECTIONS, diffState, enqueue, mergePending, opKey, remapSpace, sortForFlush, type ItemKind, type Op } from "./diff";
 import {
-  availabilityRow, eventRow, expenseArgs, isUuid, LOCAL_ME, noteRow, othersWithAccount, pollRows, responseRows, rowsToLocal, settlementRow, shopRow, taskRow, DETAIL_COLUMNS, type TaskRow,
+  availabilityRow, budgetRow, eventRow, expenseArgs, isUuid, LOCAL_ME, noteRow, othersWithAccount, pollRows, responseRows, rowsToLocal, settlementRow, shopRow, taskRow, DETAIL_COLUMNS, type BudgetRow, type TaskRow,
   type CloudRows, type MeMap, type ResponseRow,
 } from "./mapping";
 
@@ -318,7 +318,7 @@ function asSyncError(e: unknown): SyncError {
 
 const TABLE: Record<ItemKind, string> = {
   event: "events", availability: "availability", task: "tasks", shopping: "shopping_items", note: "notes",
-  poll: "polls", expense: "expenses", settlement: "settlements",
+  poll: "polls", expense: "expenses", settlement: "settlements", budget: "space_budgets",
 };
 
 /**
@@ -418,6 +418,15 @@ async function apply(c: SupabaseClient, op: Op) {
     if (!data?.length) check(await c.from("space_members").insert({ id: m.id, space_id: op.spaceId, display_name: m.name.slice(0, 60) }));
     return;
   }
+  if (op.kind === "budget") {
+    // one row per space; never deleted on its own (0 = no budget), goes with its space
+    const b = s.budgets.find((x) => x.id === op.id);
+    if (op.op === "del" || !b) return;
+    const r = await c.from("space_budgets").upsert(budgetRow(b));
+    if (r.error && missingTable(r.error, "space_budgets")) throw new Error("Budgets wait until the database supports them");
+    check(r);
+    return;
+  }
   const table = TABLE[op.kind];
   if (op.op === "del") { check(await c.from(table).delete().eq("id", op.id)); return; }
   const item = (s[COLLECTIONS[op.kind]] as { id: string }[]).find((x) => x.id === op.id);
@@ -510,6 +519,16 @@ async function responsesOrNull(c: SupabaseClient): Promise<ResponseRow[] | null>
   }
 }
 
+/** Monthly budgets (WCW-077), or null while the table doesn't exist yet. */
+async function budgetsOrNull(c: SupabaseClient): Promise<BudgetRow[] | null> {
+  try {
+    return await all<BudgetRow>(c, "space_budgets", "space_id, currency, monthly_minor, updated_at", undefined, "space_id");
+  } catch (e) {
+    if (e instanceof SyncError && /space_budgets|PGRST205|42P01|schema cache|does not exist/i.test(e.message)) return null;
+    throw e;
+  }
+}
+
 /* ---------------- download ---------------- */
 
 async function all<T>(c: SupabaseClient, table: string, cols = "*", since?: { col: string; iso: string }, orderBy = "id"): Promise<T[]> {
@@ -528,7 +547,7 @@ async function pull(c: SupabaseClient) {
   const uid = userId;
   if (!uid) return;
   const recent = { col: "ends_at", iso: new Date(Date.now() - 90 * 86_400_000).toISOString() };
-  const [profile, spaces, members, events, availability, tasks, shopping, notes, polls, pollOptions, pollVotes, expenses, shares, settlements, responses] = await Promise.all([
+  const [profile, spaces, members, events, availability, tasks, shopping, notes, polls, pollOptions, pollVotes, expenses, shares, settlements, responses, budgets] = await Promise.all([
     c.from("profiles").select("id, display_name, currency").eq("id", uid).maybeSingle().then((r) => { if (r.error) throw toError(r.error, r.status); return r.data; }),
     all(c, "spaces", "id, name, kind, owner_id, created_at"),
     all(c, "space_members", "id, space_id, user_id, display_name, role"),
@@ -544,10 +563,11 @@ async function pull(c: SupabaseClient) {
     all(c, "expense_shares", "space_id, expense_id, member_id, amount_minor", undefined, "expense_id"),
     all(c, "settlements"),
     responsesOrNull(c),
+    budgetsOrNull(c),
   ]);
   if (uid !== userId) return; // signed out meanwhile
   if (!outboxSaved) return; // pending changes only in memory: keep this device's data as it is
-  const rows = { profile, spaces, members, events, availability, tasks, shopping, notes, polls, pollOptions, pollVotes, expenses, shares, settlements, responses } as CloudRows;
+  const rows = { profile, spaces, members, events, availability, tasks, shopping, notes, polls, pollOptions, pollVotes, expenses, shares, settlements, responses, budgets } as CloudRows;
   const { data, me, profile: p } = rowsToLocal(rows, uid);
   const cur = getState();
   // Database without the who's-in table yet: keep this device's answers instead of dropping them.
@@ -555,6 +575,8 @@ async function pull(c: SupabaseClient) {
     const local = new Map(cur.events.map((e) => [e.id, e.rsvp]));
     data.events = data.events.map((e) => (local.get(e.id) ? { ...e, rsvp: local.get(e.id) } : e));
   }
+  // Database without the budgets table yet: keep this device's budgets.
+  if (budgets === null) data.budgets = cur.budgets;
   // held changes keep their local rows like pending ones (queued ops last: they are newer)
   const merged = mergePending(data, cur, [...held, ...queue]);
   const profilePending = queue.some((q) => q.kind === "profile") || held.some((q) => q.kind === "profile");

@@ -35,6 +35,8 @@ export interface PollOption { id: string; label: string; start?: number; end?: n
 export interface Poll { id: string; spaceId: string; question: string; options: PollOption[]; deadline?: string; confirmedOptionId?: string; eventId?: string; createdAt: number }
 export interface Expense { id: string; spaceId: string; title: string; paidBy: string; currency: Currency; totalMinor: number; shares: Share[]; date: string }
 export interface Settlement { id: string; spaceId: string; from: string; to: string; currency: Currency; amountMinor: number; date: string }
+/** Shared monthly budget (WCW-077): one per space, id = space id. 0 = no budget. */
+export interface Budget { id: string; spaceId: string; currency: Currency; monthlyMinor: number; updatedAt: number }
 
 export interface State {
   /** Schema version, see ./domain/schema.ts. May be newer than CURRENT_SCHEMA after a rollback. */
@@ -49,6 +51,7 @@ export interface State {
   polls: Poll[];
   expenses: Expense[];
   settlements: Settlement[];
+  budgets: Budget[];
   activeSpaceId: string | null; // null = all spaces
   /** Set when this device is linked to a cloud account (WCW-009). Never uploaded. */
   cloud?: CloudLink;
@@ -71,6 +74,7 @@ export const emptyState = (): State => ({
   polls: [],
   expenses: [],
   settlements: [],
+  budgets: [],
   activeSpaceId: null,
 });
 
@@ -429,6 +433,7 @@ export const actions = {
       polls: s.polls.filter((x) => x.spaceId !== id),
       expenses: s.expenses.filter((x) => x.spaceId !== id),
       settlements: s.settlements.filter((x) => x.spaceId !== id),
+      budgets: s.budgets.filter((x) => x.spaceId !== id),
       activeSpaceId: s.activeSpaceId === id ? null : s.activeSpaceId,
     }));
   },
@@ -647,6 +652,13 @@ export const actions = {
   },
   deleteSettlement(id: string) {
     update((s) => ({ settlements: s.settlements.filter((x) => x.id !== id) }));
+  },
+  /** Sets the space's monthly budget (0 clears it). Everyone in the space sees the same one. */
+  setBudget(spaceId: string, currency: Currency, monthlyMinor: number) {
+    if (!Number.isSafeInteger(monthlyMinor) || monthlyMinor < 0 || monthlyMinor > 100_000_000_00) throw new ActionError("Enter a budget between 0 and 100,000,000.");
+    update((s) => ({
+      budgets: [{ id: spaceId, spaceId, currency, monthlyMinor, updatedAt: Date.now() }, ...s.budgets.filter((x) => x.spaceId !== spaceId)],
+    }));
   },
 
   /** Undo for a delete: puts the exact item back (same id), unless it is already there. */

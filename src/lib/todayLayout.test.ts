@@ -55,13 +55,19 @@ describe("parseLayout", () => {
     const l = parseLayout({ order: ["tasks", "nope", "tasks", "next"], hidden: ["next", "zzz"] })!;
     expect(l.order.slice(0, 3)).toEqual(["tasks", "next", "hours"]);
     expect(l.order).toHaveLength(WIDGETS.length);
-    expect(visibleWidgets(l)).toEqual(["tasks", "hours"]);
+    expect(visibleWidgets(l)).toEqual(["tasks", "hours", "budget"]);
   });
   it("Today by hour joins an arranged Today shown, right under the next shared time", () => {
     const l = parseLayout({ order: ["polls", "next", "tasks"], hidden: [] })!;
-    expect(visibleWidgets(l)).toEqual(["polls", "next", "hours", "tasks"]);
+    expect(visibleWidgets(l)).toEqual(["polls", "next", "hours", "budget", "tasks"]);
     const kept = parseLayout({ order: [...WIDGETS], hidden: ["hours"] })!;
     expect(visibleWidgets(kept)).not.toContain("hours");
+  });
+  it("the monthly budget joins an arranged Today shown, after Today by hour (WCW-077)", () => {
+    const l = parseLayout({ order: ["hours", "polls"], hidden: [] })!;
+    expect(visibleWidgets(l)).toEqual(["hours", "budget", "polls"]);
+    expect(l.order.indexOf("budget")).toBe(l.order.indexOf("hours") + 1);
+    expect(visibleWidgets(DEFAULT_LAYOUTS.couple).slice(0, 4)).toEqual(["next", "hours", "tonight", "budget"]);
   });
   it("every default shows Today by hour second", () => {
     for (const l of Object.values(DEFAULT_LAYOUTS)) expect(visibleWidgets(l)[1]).toBe("hours");

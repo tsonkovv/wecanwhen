@@ -52,6 +52,7 @@ export const ITEM_CHECKS: Record<string, Check> = {
   }),
   expenses: rec({ id: str, spaceId: str, title: str, paidBy: str, currency: oneOf(CURRENCIES), totalMinor: int, shares: listOf(share), date: str }),
   settlements: rec({ id: str, spaceId: str, from: str, to: str, currency: oneOf(CURRENCIES), amountMinor: int, date: str }),
+  budgets: rec({ id: str, spaceId: str, currency: oneOf(CURRENCIES), monthlyMinor: int, updatedAt: num }),
 };
 
 const PROFILE_DEFAULT = { name: "", onboarded: false, currency: "EUR" };
