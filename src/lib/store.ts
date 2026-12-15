@@ -666,6 +666,28 @@ export const actions = {
     }));
   },
 
+  /**
+   * Saves an edited item in place (same id), or puts it back as it was (Undo of an edit).
+   * Sync uploads it as an upsert. Costs are not edited in place: see replaceExpense.
+   */
+  put<K extends "events" | "shopping">(key: K, item: State[K][number]) {
+    update((s) => {
+      const list = s[key] as { id: string }[];
+      const id = (item as { id: string }).id;
+      return { [key]: list.some((x) => x.id === id) ? list.map((x) => (x.id === id ? item : x)) : [...list, item] } as Partial<State>;
+    });
+  },
+  /**
+   * A changed cost (WCW-069). The database keeps a cost as written (save_expense ignores an id
+   * it has), so a change is the old cost taken away and the new one added, in one step.
+   * Returns the new id; Undo is replaceExpense(newId, old) back.
+   */
+  replaceExpense(id: string, next: Omit<Expense, "id"> & { id?: string }) {
+    const e = { ...next, id: next.id ?? uid() };
+    update((s) => ({ expenses: [...s.expenses.filter((x) => x.id !== id), e] }));
+    return e.id;
+  },
+
   /** Undo for a delete: puts the exact item back (same id), unless it is already there. */
   restore<K extends RestorableKey>(key: K, item: State[K][number]) {
     update((s) => {
