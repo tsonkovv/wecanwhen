@@ -161,7 +161,8 @@ const tick = async (loc) => { await loc.evaluate((e) => e.scrollIntoView({ block
   ok(await vis('text=owes €22.75') , 'expense split into balances (Robin owes €22.75)');
   const money = p.url();
   await p.goto(money.replace('tab=money', 'tab=people'));
-  await p.getByRole('button', { name: 'Remove Robin' }).click();
+  await p.getByRole('button', { name: 'More for Robin' }).click();
+  await p.getByRole('menuitem', { name: 'Remove Robin' }).click();
   ok(await vis('text=Robin still owes or is owed money here'), 'QA-08: cannot remove someone with an open balance');
   ok(!(await p.getByRole('alertdialog').isVisible()), 'QA-08: no remove dialog while a balance is open');
   await p.goto(money);

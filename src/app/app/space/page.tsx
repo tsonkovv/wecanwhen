@@ -576,25 +576,38 @@ function People({ sp }: { sp: Space }) {
       setErr(x instanceof InviteError ? x.message : "Couldn’t create an invite link. Check your connection.");
     }
   };
+  // Remove sits in the person's menu (hold the row or tap its three dots, WCW-093), not as a loose x.
+  const memberActions = (id: string): ItemAction[] => {
+    const m = sp.members.find((x) => x.id === id);
+    if (!m || m.id === ME) return [];
+    return [{ id: "remove", label: `Remove ${m.name}`, icon: "trash", isDestructive: true, onSelect: () => {
+      const why = memberRemovalBlock(s, sp.id, m.id);
+      setErr(why ?? "");
+      if (!why) setRemoving({ id: m.id, name: m.name });
+    } }];
+  };
   return (
     <>
       <Card padding={0}>
+        <HoldMenu actionsFor={memberActions} label={(id) => `Actions for ${sp.members.find((m) => m.id === id)?.name ?? "this person"}`}>
         <List hasDividers>
           {sp.members.map((m) => (
             <ListItem
               key={m.id}
+              {...holdKey(m.id)}
               startContent={<Avatar name={m.id === ME ? s.profile.name : m.name} tooltip={false} />}
               label={<Text weight="semibold">{m.id === ME ? `${s.profile.name} (you)` : m.name}</Text>}
               description={m.id === sp.owner ? "Owner" : m.account ? "Member" : linked ? "Not joined yet" : "Member"}
               endContent={
                 <HStack gap={1}>
                   {linked && m.id !== ME && !m.account && sp.owner === ME && <Button variant="secondary" label="Invite" onClick={() => invite(m.id, m.name)} />}
-                  {m.id !== ME && <IconButton size="lg" variant="ghost" label={`Remove ${m.name}`} icon={<Icon icon={glyph("x")} />} onClick={() => { const why = memberRemovalBlock(s, sp.id, m.id); setErr(why ?? ""); if (!why) setRemoving({ id: m.id, name: m.name }); }} />}
+                  <MoreButton label={`More for ${m.name}`} actions={memberActions(m.id)} />
                 </HStack>
               }
             />
           ))}
         </List>
+        </HoldMenu>
       </Card>
       <QuickAdd
         label="Add a person"
