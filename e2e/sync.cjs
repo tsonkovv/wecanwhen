@@ -48,7 +48,9 @@ async function device(b, session, errors) {
   const A = await device(b, null, errors);
   await A.p.goto(B + '/app', { waitUntil: 'networkidle' });
   await A.p.fill('input[autocomplete="given-name"]', 'Alex');
+  await A.p.getByRole('radio', { name: 'Prefer not to say' }).check({ force: true });
   await A.p.getByRole('button', { name: 'Continue' }).click();
+  await A.p.getByRole('button', { name: 'Skip this one' }).click();
   await A.p.getByRole('radio', { name: 'Couple' }).check({ force: true });
   await A.p.fill('input[placeholder="Partner’s name"]', 'Robin');
   await A.p.getByRole('button', { name: /^Create/ }).click();

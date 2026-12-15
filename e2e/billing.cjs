@@ -55,8 +55,11 @@ const json = (route, body, status = 200) => route.fulfill({ status, contentType:
   // Not signed in: the form points to sign-in instead of a dead button.
   await p.goto(B + '/app', { waitUntil: 'networkidle' });
   await p.fill('input[autocomplete="given-name"]', 'Pat');
+  await p.getByRole('radio', { name: 'Prefer not to say' }).check({ force: true });
   await p.click('button:has-text("Continue")');
-  await p.click('button:has-text("Skip for now, just me")');
+  await p.click('button:has-text("Skip this one")');
+  await p.getByRole('radio', { name: 'Just me' }).check({ force: true });
+  await p.click('button:has-text("Start planning")');
   await p.waitForSelector('h1:has-text("Pat")');
   await p.goto(B + '/app/pro', { waitUntil: 'networkidle' });
   ok(await p.getByRole('link', { name: 'Sign in to upgrade a shared space' }).count() === 1, 'signed out: Pro offers sign-in, not a purchase');
