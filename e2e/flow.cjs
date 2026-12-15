@@ -153,7 +153,7 @@ const tick = async (loc) => { await loc.evaluate((e) => e.scrollIntoView({ block
   await p.goto(B + '/app/add?type=expense');
   await p.getByLabel('What for').fill('Groceries');
   await p.getByLabel('Amount').fill('€ 45,50');
-  ok(await vis('text== €45.50'), 'messy amount "€ 45,50" understood and shown back before saving');
+  ok(await p.getByRole('button', { name: 'Add €45.50' }).count() === 1, 'messy amount "€ 45,50" understood and shown back on the button before saving');
   await p.getByRole('button', { name: 'Add €45.50' }).click();
   await p.waitForURL('**tab=money');
   ok(await vis('text=owes €22.75') , 'expense split into balances (Robin owes €22.75)');
