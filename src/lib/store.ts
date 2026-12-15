@@ -650,6 +650,13 @@ export const actions = {
     update((s) => ({ notes: [{ id, spaceId, text: text.trim(), createdAt: Date.now() }, ...s.notes] }));
     return id;
   },
+  /** Change a note's words (WCW-101); returns the note as it was, for Undo. */
+  editNote(id: string, text: string) {
+    const before = get().notes.find((n) => n.id === id);
+    if (!before) return undefined;
+    update((s) => ({ notes: s.notes.map((n) => (n.id === id ? { ...n, text: text.trim() } : n)) }));
+    return before;
+  },
   deleteNote(id: string) {
     update((s) => ({ notes: s.notes.filter((n) => n.id !== id) }));
   },
