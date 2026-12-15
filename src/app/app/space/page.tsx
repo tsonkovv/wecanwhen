@@ -57,6 +57,7 @@ import { useProSpaces } from "@/lib/proSpaces";
 import { TrialLine } from "@/components/app/ProExperiment";
 import { ActionError, actions, getState, memberName, memberRemovalBlock, spaceById, spaceMemberCap, useAppState, ME, type Poll, type ShopItem, type Space, type State, type Task } from "@/lib/store";
 import { createInviteLink, InviteError } from "@/lib/cloud/sync";
+import { inviteMessage, withInviteNames } from "@/lib/domain/inviteLink";
 import { cloudEnabled } from "@/lib/cloud/client";
 import { haptic, isOn, usePrefs, type Feature } from "@/lib/prefs";
 import { useToast } from "@/components/ui/toast";
@@ -581,9 +582,10 @@ function People({ sp }: { sp: Space }) {
     setErr("");
     setLink("");
     try {
-      const url = await createInviteLink(sp.id, memberId);
+      // The link says which space and who invited (WCW-102), in the fragment only.
+      const url = withInviteNames(await createInviteLink(sp.id, memberId), { space: sp.name, by: s.profile.name });
       setLink(url);
-      await share(url, who);
+      await share(url, inviteMessage({ who, space: sp.name, by: s.profile.name }));
     } catch (x) {
       setErr(x instanceof InviteError ? x.message : "Couldn’t create an invite link. Check your connection.");
     }
@@ -643,7 +645,7 @@ function People({ sp }: { sp: Space }) {
           <VStack gap={2} role="status">
             <Text type="supporting">One-time link, valid for 7 days. Send it privately.</Text>
             <TextInput label="Invite link" isLabelHidden value={link} isReadOnly />
-            <HStack><Button variant="primary" size="md" label="Share link" onClick={() => share(link)} /></HStack>
+            <HStack><Button variant="primary" size="md" label="Share link" onClick={() => share(link, inviteMessage({ space: sp.name, by: s.profile.name }))} /></HStack>
           </VStack>
         </Card>
       )}
@@ -700,11 +702,10 @@ async function sendNudge(text: string): Promise<string> {
   }
 }
 
-async function share(url: string, who?: string) {
-  const text = who ? `${who}, join our shared space on WeCanWhen` : "Join our shared space on WeCanWhen";
+async function share(url: string, text: string) {
   try {
     if (navigator.share) return await navigator.share({ title: "WeCanWhen invite", text, url });
-    await navigator.clipboard.writeText(url);
+    await navigator.clipboard.writeText(`${text} ${url}`);
   } catch {
     /* cancelled or not allowed: the link stays visible to copy */
   }
