@@ -13,6 +13,7 @@ import type { SpaceKind } from "../domain/entitlements";
 import { isRepeat, type Repeat } from "../domain/repeat";
 import { clean } from "../domain/taskDetails";
 import { isAnswer, type Answer } from "../domain/whosIn";
+import { ACTIONS, type Activity, type ActivityAction } from "../domain/activity";
 import type { Budget, CalEvent, AvailabilityEntry, Expense, Note, Poll, Settlement, ShopItem, Space, State, Task } from "../store";
 
 export const LOCAL_ME = "me";
@@ -27,7 +28,13 @@ export interface ProfileRow { id: string; display_name: string; currency: string
 export interface EventRow { id: string; space_id: string; title: string; starts_at: string; ends_at: string; all_day: boolean; note: string | null; from_poll_id: string | null }
 export interface AvailabilityRow { id: string; space_id: string; member_id: string; starts_at: string; ends_at: string; status: AvailabilityStatus; label?: string | null }
 export interface TaskRow { id: string; space_id: string; title: string; due_on: string | null; assignee_id: string | null; done: boolean; created_at?: string; /** Needs migration 20261214060000_task_repeat.sql. */ repeat?: Repeat | null; /** Detail columns (WCW-058), need migration 20261215054500_task_details.sql. */ kind?: string | null; due_time?: string | null; minutes?: number | null; place?: string | null; note?: string | null; is_private?: boolean; created_by?: string | null }
-export interface ShopRow { id: string; space_id: string; title: string; qty: string | null; done: boolean; created_at?: string }
+export interface ShopRow {
+  id: string; space_id: string; title: string; qty: string | null; done: boolean; created_at?: string; created_by?: string | null;
+  /** Who-did-what (WCW-102), migration 20261215191500_list_activity.sql. The database stamps the *_by columns; clients send only the times. */
+  done_by?: string | null; done_at?: string | null; edited_by?: string | null; edited_at?: string | null;
+}
+/** One line of a list's history (WCW-102). member_id is stamped by the database. */
+export interface ActivityRow { id: string; space_id: string; list: string; item_id: string; title: string; action: string; member_id?: string | null; at: string }
 export interface NoteRow { id: string; space_id: string; body: string; created_at?: string }
 export interface PollRow { id: string; space_id: string; question: string; closes_on: string | null; confirmed_option_id: string | null; event_id: string | null; created_at?: string; hide_votes?: boolean }
 export interface PollOptionRow { id: string; space_id: string; poll_id: string; label: string; starts_at: string | null; ends_at: string | null; position: number }
@@ -59,6 +66,8 @@ export interface CloudRows {
   responses?: ResponseRow[] | null;
   /** Monthly budgets; null while the database doesn't have the table yet. */
   budgets?: BudgetRow[] | null;
+  /** List history (WCW-102); null while the database doesn't have the table yet. */
+  activity?: ActivityRow[] | null;
 }
 
 export const iso = (ms: number) => new Date(ms).toISOString();
@@ -72,7 +81,7 @@ export const inId = (me: MeMap, spaceId: string, id: string) => (me[spaceId] && 
 
 /* ---------------- rows -> local ---------------- */
 
-export type CloudData = Pick<State, "spaces" | "events" | "availability" | "tasks" | "shopping" | "notes" | "polls" | "expenses" | "settlements" | "budgets">;
+export type CloudData = Pick<State, "spaces" | "events" | "availability" | "tasks" | "shopping" | "notes" | "polls" | "expenses" | "settlements" | "budgets" | "activity">;
 
 export function rowsToLocal(r: CloudRows, userId: string): { data: CloudData; me: MeMap; profile: { name: string; currency: Currency } | null } {
   const me: MeMap = {};
@@ -130,7 +139,14 @@ export function rowsToLocal(r: CloudRows, userId: string): { data: CloudData; me
     }),
   }));
 
-  const shopping: ShopItem[] = r.shopping.map((x) => ({ id: x.id, spaceId: x.space_id, title: x.title, qty: orUndef(x.qty), done: x.done, createdAt: ms(x.created_at) }));
+  const shopping: ShopItem[] = r.shopping.map((x) => {
+    const item: ShopItem = { id: x.id, spaceId: x.space_id, title: x.title, qty: orUndef(x.qty), done: x.done, createdAt: ms(x.created_at) };
+    const added = x.created_by ? byMember(x.space_id, x.created_by) : undefined;
+    if (added) item.addedBy = added;
+    if (x.done && x.done_by) { item.doneBy = i(x.space_id, x.done_by); if (x.done_at) item.doneAt = ms(x.done_at); }
+    if (x.edited_by) { item.editedBy = i(x.space_id, x.edited_by); if (x.edited_at) item.editedAt = ms(x.edited_at); }
+    return item;
+  });
   const notes: Note[] = r.notes.map((n) => ({ id: n.id, spaceId: n.space_id, text: n.body, createdAt: ms(n.created_at) })).sort((a, b) => b.createdAt - a.createdAt);
 
   const votesByOption = new Map<string, string[]>();
@@ -168,8 +184,13 @@ export function rowsToLocal(r: CloudRows, userId: string): { data: CloudData; me
     ...(Array.isArray(b.categories) && b.categories.length ? { categories: safeCategories(b.categories) } : {}),
   }));
 
+  // An entry whose person left the space keeps no name (FORMER_MEMBER in the app).
+  const activity: Activity[] = (r.activity ?? [])
+    .filter((a) => a.list === "shopping" && (ACTIONS as readonly string[]).includes(a.action))
+    .map((a) => ({ id: a.id, spaceId: a.space_id, list: "shopping", itemId: a.item_id, title: a.title, action: a.action as ActivityAction, by: a.member_id ? i(a.space_id, a.member_id) : "", at: ms(a.at) }));
+
   const profile = r.profile ? { name: r.profile.display_name, currency: (r.profile.currency?.trim() || "EUR") as Currency } : null;
-  return { data: { spaces, events, availability, tasks, shopping, notes, polls, expenses, settlements, budgets }, me, profile };
+  return { data: { spaces, events, availability, tasks, shopping, notes, polls, expenses, settlements, budgets, activity }, me, profile };
 }
 
 /* ---------------- local -> rows ---------------- */
@@ -205,7 +226,14 @@ export function detailColumns(t: Task): Required<Pick<TaskRow, "kind" | "due_tim
 }
 export const DETAIL_COLUMNS = ["kind", "due_time", "minutes", "place", "note", "is_private"] as const;
 
-export const shopRow = (x: ShopItem): ShopRow => ({ id: x.id, space_id: x.spaceId, title: x.title.slice(0, 120), qty: x.qty?.slice(0, 20) ?? null, done: x.done });
+export const shopRow = (x: ShopItem): ShopRow => ({
+  id: x.id, space_id: x.spaceId, title: x.title.slice(0, 120), qty: x.qty?.slice(0, 20) ?? null, done: x.done,
+  done_at: x.done && x.doneAt ? iso(x.doneAt) : null, edited_at: x.editedAt ? iso(x.editedAt) : null,
+});
+/** Columns a database without the WCW-102 migration doesn't have: dropped on upload there. */
+export const SHOP_WHO_COLUMNS = ["done_at", "edited_at"] as const;
+/** Only my own entries are uploaded; the database fills in member_id from the signed-in account. */
+export const activityRow = (a: Activity): ActivityRow => ({ id: a.id, space_id: a.spaceId, list: a.list, item_id: a.itemId, title: a.title.slice(0, 120), action: a.action, at: iso(a.at) });
 export const noteRow = (n: Note): NoteRow => ({ id: n.id, space_id: n.spaceId, body: n.text.slice(0, 4000) });
 
 export function pollRows(p: Poll, me: MeMap): { poll: PollRow; options: PollOptionRow[]; votes: PollVoteRow[] } {
