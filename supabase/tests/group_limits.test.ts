@@ -1,5 +1,5 @@
 /**
- * WCW-D64 / WCW-D65: Free is one space of up to 4 people and one of up to 2;
+ * WCW-D71 / WCW-D72: Free is one space of up to 4 people and one of up to 2;
  * a Pro space holds 8 and doesn't count toward the 2. Spaces already over the
  * limit keep everyone. Runs against a real Postgres with every migration
  * applied (scripts/pg-local.sh). Fictional users only.

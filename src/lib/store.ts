@@ -281,7 +281,7 @@ export const uid = () =>
 const ownedFree = (s: State, except?: string) => s.spaces.filter((x) => x.owner === ME && x.kind !== "personal" && x.id !== except && !isProSpace(x.id));
 export const ownedSharedCount = (s: State) => ownedFree(s).length;
 /**
- * People this space may hold (WCW-D64). For a space someone else owns we can't
+ * People this space may hold (WCW-D71). For a space someone else owns we can't
  * see their other spaces, so it shows the larger Free size; the server decides.
  */
 export function spaceMemberCap(s: State, spaceId: string | null): number {

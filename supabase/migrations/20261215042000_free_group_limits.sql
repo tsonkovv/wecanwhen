@@ -1,4 +1,4 @@
--- WCW-D64 / WCW-D65: smaller groups.
+-- WCW-D71 / WCW-D72: smaller groups.
 --
 -- Free (founder, 2026-12-15): 6 people across 2 shared spaces you own. One of
 -- them can hold up to 4 people (a family), the other up to 2 (a couple or a

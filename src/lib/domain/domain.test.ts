@@ -158,7 +158,7 @@ describe("entitlements", () => {
     expect(canInvite({ kind: "friends", activeMembers: 8, pendingInvites: 0, pro: true }).allowed).toBe(false);
   });
 
-  it("Free is one space of up to 4 and one of up to 2 (WCW-D64)", () => {
+  it("Free is one space of up to 4 and one of up to 2 (WCW-D71)", () => {
     expect(memberCap(false)).toBe(4);
     expect(memberCap(false, [2])).toBe(4);
     expect(memberCap(false, [3])).toBe(2);

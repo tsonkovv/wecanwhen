@@ -266,7 +266,7 @@ describe.skipIf(!DB)("billing (Postgres + Stripe signatures)", () => {
       const space = await newSpace(owner, ["P1", "P2"]); // 3 people
       const other = await newSpace(owner);
       const tok = (await as<{ t: string }>("authenticated", owner, "select public.create_invitation($1) as t", [space]))[0].t;
-      await as("authenticated", member, "select public.claim_invitation($1)", [tok]); // 4 people: full on Free (WCW-D64)
+      await as("authenticated", member, "select public.claim_invitation($1)", [tok]); // 4 people: full on Free (WCW-D71)
       await expect(addPerson(owner, space, "P3")).rejects.toThrow(/space is full: it holds up to 4 people on Free\. Pro makes room for 8/);
 
       await buyPro(owner, space);

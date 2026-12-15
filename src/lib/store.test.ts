@@ -147,7 +147,7 @@ describe("keep a Free Together result as a space (WCW-032)", () => {
   });
 });
 
-describe("people per space follow Pro (WCW-010, WCW-D64)", () => {
+describe("people per space follow Pro (WCW-010, WCW-D71)", () => {
   it("a Free space stops at 4 and points to Pro; a Pro space takes up to 8", async () => {
     const store = await import("./store");
     const { setProSpaces } = await import("./proSpaces");

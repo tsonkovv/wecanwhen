@@ -36,6 +36,7 @@ import { memberCap } from "@/lib/domain/entitlements";
 import { nudgeText, pollState } from "@/lib/domain/pollLoop";
 import { billingEnv } from "@/lib/billing";
 import { useProSpaces } from "@/lib/proSpaces";
+import { TrialLine } from "@/components/app/ProExperiment";
 import { ActionError, actions, memberName, memberRemovalBlock, spaceById, spaceMemberCap, useAppState, ME, type Space, type State } from "@/lib/store";
 import { createInviteLink, InviteError } from "@/lib/cloud/sync";
 import { cloudEnabled } from "@/lib/cloud/client";
@@ -100,6 +101,7 @@ function SpaceInner({ id, requested }: { id: string | null; requested: TabKey | 
           </VStack>
           <SpaceBadge space={sp} large />
         </HStack>
+        {isShared && <TrialLine spaceId={sp.id} />}
         {isShared && (
           <AvatarGroup size="sm">
             {sp.members.map((m) => <Avatar key={m.id} name={m.id === ME ? s.profile.name : m.name} />)}
@@ -451,7 +453,7 @@ function People({ sp }: { sp: Space }) {
   const cap = spaceMemberCap(s, sp.id);
   // Offer Pro to the owner once the Free limit is reached (only when Pro is on sale).
   const showUpgrade = billingEnv().enabled && !pro && sp.kind !== "personal" && sp.owner === ME && sp.members.length >= cap;
-  // Spaces made before the smaller limits (WCW-D64) keep everyone; nobody new can be added.
+  // Spaces made before the smaller limits (WCW-D71) keep everyone; nobody new can be added.
   const peopleLine = sp.members.length > cap
     ? `${sp.members.length} people. On ${pro ? "Pro" : "Free"} this space holds up to ${cap}, so nobody new can be added.`
     : `${sp.members.length} of ${cap} people on ${pro ? "Pro" : "Free"}`;

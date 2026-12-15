@@ -7,9 +7,9 @@
  */
 
 /**
- * WCW-D64 (founder, 2026-12-15): Free = 6 people across 2 owned shared spaces,
+ * WCW-D71 (founder, 2026-12-15): Free = 6 people across 2 owned shared spaces,
  * one of up to 4 (a family) and one of up to 2 (a couple or a friend).
- * WCW-D65 (proposal): a Pro space holds up to 8 and doesn't count toward the 2.
+ * WCW-D72 (proposal): a Pro space holds up to 8 and doesn't count toward the 2.
  * Mirrors private.member_cap() in supabase/migrations/*_free_group_limits.sql.
  */
 export const PLAN_LIMITS = {

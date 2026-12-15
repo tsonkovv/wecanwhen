@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { Icon } from "@/components/Icon";
-import { OpenAppLink } from "./OpenAppLink";
+import Link from "next/link";
 import { billingEnv } from "@/lib/billing";
 
 /**
@@ -32,7 +32,7 @@ export function PricingPlans() {
             <li>Polls & plans</li>
             <li>Basic expense splitting</li>
           </ul>
-          <OpenAppLink className="lp-btn" fresh="Start free" />
+          <Link href="/app" className="lp-btn">Start free <Icon name="arrowRight" size={18} /></Link>
         </article>
         <article className="lp-plan lp-plan-pro">
           <h3><span className="lp-plan-mark"><Icon name="star" size={16} /></span> Pro {!onSale && <span className="lp-soon">Coming later</span>}</h3>
@@ -46,7 +46,7 @@ export function PricingPlans() {
             <li>Doesn’t count toward your 2 free spaces</li>
             <li>Everyone in the space benefits</li>
           </ul>
-          <p className="lp-muted">Planned for Pro: advanced shift patterns, meal planning, detailed expense reports, trip planning.</p>
+          <p className="lp-muted">Planned for Pro: advanced shift patterns and availability rules, meal plans and pantry, detailed budgets and exports.</p>
           <p className="lp-muted">{onSale ? "Renews automatically until you cancel. Cancel any time; Pro stays on until the period ends." : "Not on sale yet."}</p>
         </article>
       </div>

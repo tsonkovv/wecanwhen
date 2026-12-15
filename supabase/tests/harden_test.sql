@@ -52,7 +52,7 @@ select pg_temp.act_as('00000000-0000-0000-0000-0000000000a6');
 create temp table ids as select public.create_space('Home', 'household', array['Sam', 'Noor', 'Lee']) as home,
   public.create_space('Trip', 'travel') as trip, null::uuid as ana_m, null::uuid as ben_m, null::text as tok;
 grant all on ids to authenticated, anon;
--- Home has 5 people with Ben, more than a Free space holds (WCW-D64), so it is Pro here.
+-- Home has 5 people with Ben, more than a Free space holds (WCW-D71), so it is Pro here.
 reset role;
 insert into private.space_subscriptions (stripe_subscription_id, space_id, sponsor_id, stripe_customer_id, price_lookup_key,
   billing_interval, currency, unit_amount_minor, status, stripe_created_at, synced_at)
