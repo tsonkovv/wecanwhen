@@ -287,3 +287,99 @@ export function stillAhead(slot: { from: string; to: string }, isToday: boolean,
   const h = Math.min(Number(now.slice(0, 2)) + 1, 23);
   return { from: hhmm(h * 60), to: hhmm(Math.min(h * 60 + 120, 23 * 60 + 59)) };
 }
+
+export type RepeatPick = "day" | "week" | "2week" | "month";
+export type QuickTaskSpan = { kind: QuickSpan["kind"] | "repeat" | "who"; start: number; end: number };
+export type QuickTask = { title: string; due?: string; time?: string; repeat?: RepeatPick; who?: string; spans: QuickTaskSpan[] };
+
+const REPEAT_WORDS: [RegExp, RepeatPick][] = [
+  [/\b(every\s+day|each\s+day|daily)\b/i, "day"],
+  [/\b(every\s+(other|2|two)\s+weeks?|fortnightly|biweekly)\b/i, "2week"],
+  [/\b(every\s+week|each\s+week|weekly)\b/i, "week"],
+  [/\b(every\s+month|each\s+month|monthly)\b/i, "month"],
+];
+const blank = (s: string, a: number, b: number) => s.slice(0, a) + " ".repeat(b - a) + s.slice(b);
+
+/**
+ * A to-do typed as one line: "Bins every Tue Sam", "Vet tomorrow 9am", "Pay rent monthly".
+ * Reads a repeat, a person from `people` (by first name, "@Sam" or "for Sam"), a due day
+ * and, when `withTime`, a time. Plans' usual-slot guesses don't apply to to-dos.
+ */
+export function parseQuickTask(line: string, today: string, now: string, people: { id: string; name: string }[], withTime = false): QuickTask {
+  const spans: QuickTaskSpan[] = [];
+  let masked = line;
+  let repeat: RepeatPick | undefined;
+  let due: string | undefined;
+
+  const everyDay = new RegExp(String.raw`\b(every|each)\s+(\p{L}+)`, "giu");
+  for (const m of line.matchAll(everyDay)) {
+    const wd = WEEKDAYS.find(([re]) => re.test(m[2].toLowerCase()))?.[1];
+    if (wd === undefined) continue;
+    repeat = "week";
+    due = nextWeekday(today, wd);
+    spans.push({ kind: "repeat", start: m.index!, end: m.index! + m[0].length });
+    masked = blank(masked, m.index!, m.index! + m[0].length);
+    break;
+  }
+  if (!repeat) {
+    for (const [re, r] of REPEAT_WORDS) {
+      const m = re.exec(line);
+      if (!m) continue;
+      repeat = r;
+      spans.push({ kind: "repeat", start: m.index, end: m.index + m[0].length });
+      masked = blank(masked, m.index, m.index + m[0].length);
+      break;
+    }
+  }
+
+  let who: string | undefined;
+  for (const m of masked.matchAll(/(?:\b(for)\s+)?@?([\p{L}][\p{L}'’-]*)/gu)) {
+    const word = m[2].toLowerCase();
+    const person = people.find((p) => p.name.trim().split(/\s+/)[0].toLowerCase() === word);
+    if (!person || word.length < 2) continue;
+    // A name that is also the first word is probably the task itself ("Mark the boxes").
+    if (m.index === line.search(/\S/) && !m[0].startsWith("@")) continue;
+    who = person.id;
+    spans.push({ kind: "who", start: m.index!, end: m.index! + m[0].length });
+    masked = blank(masked, m.index!, m.index! + m[0].length);
+    break;
+  }
+
+  const q = parseQuickPlan(masked, today, now);
+  for (const s of q.spans) if (s.kind === "day" || (withTime && s.kind === "time")) spans.push(s);
+  if (q.date && q.spans.some((s) => s.kind === "day")) due = q.date;
+  const time = withTime && q.from && !q.timeGuessed && q.spans.some((s) => s.kind === "time") ? q.from : undefined;
+  if (time && !due) due = q.date;
+  spans.sort((a, b) => a.start - b.start);
+  const title = tidy(removeSpans(line, spans).replace(/\s+(for)$/i, ""));
+  return { title, ...(due ? { due } : {}), ...(time ? { time } : {}), ...(repeat ? { repeat } : {}), ...(who ? { who } : {}), spans };
+}
+
+const CUR: Record<string, "EUR" | "CZK" | "GBP" | "USD"> = { "€": "EUR", eur: "EUR", "$": "USD", usd: "USD", "£": "GBP", gbp: "GBP", kč: "CZK", kc: "CZK", czk: "CZK" };
+const CUR_RE = String.raw`(€|\$|£|eur|usd|gbp|czk|kč|kc)`;
+const AMOUNT_AT_END = new RegExp(String.raw`(?:^|\s)${CUR_RE}?\s?(\d[\d\s.,']*\d|\d)(?:,-)?\s?${CUR_RE}?\s*$`, "iu");
+const AMOUNT_AT_START = new RegExp(String.raw`^\s*${CUR_RE}?\s?(\d[\d.,']*\d|\d)(?:,-)?\s?${CUR_RE}?(?=\s)`, "iu");
+
+export type QuickExpense = { title: string; amount?: string; currency?: "EUR" | "CZK" | "GBP" | "USD"; span?: { start: number; end: number } };
+
+/**
+ * A cost typed as one line: "Pizza 24,50", "Taxi €18", "120 Kč parking", "Tickets 1 234,50 CZK".
+ * The amount must be at the start or the end, so "2 coffees" or "Room 101 deposit 80" stay sane.
+ * `amountOk` is the money parser (domain/money.ts parseAmountMinor), passed in to keep this file small.
+ */
+export function parseQuickExpense(line: string, amountOk: (raw: string) => number | null): QuickExpense {
+  for (const re of [AMOUNT_AT_END, AMOUNT_AT_START]) {
+    const m = re.exec(line);
+    if (!m) continue;
+    const [whole, c1, num, c2] = m;
+    if (amountOk(num) === null) continue;
+    // A bare number at the start is a count ("2 coffees"), not a price.
+    if (re === AMOUNT_AT_START && !c1 && !c2) continue;
+    const start = m.index + (whole.length - whole.trimStart().length);
+    const end = m.index + whole.trimEnd().length;
+    const cur = (c1 ?? c2)?.toLowerCase();
+    const title = tidy(line.slice(0, start) + " " + line.slice(end)).replace(/\s{2,}/g, " ").trim();
+    return { title, amount: num.replace(/\s/g, ""), ...(cur ? { currency: CUR[cur] } : {}), span: { start, end } };
+  }
+  return { title: line.trim() };
+}

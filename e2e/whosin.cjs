@@ -43,10 +43,10 @@ const pad = (n) => String(n).padStart(2, '0');
   await what.waitFor();
   ok(await what.inputValue() === 'Board games at Noor’s', 'the cost is named after the plan');
   await p.waitForTimeout(400); await p.screenshot({ path: `${SHOTS}/app-whos-in-split.png` });
-  const pressed = await p.getByRole('dialog').filter({ has: what }).locator('button[aria-pressed="true"]').count();
+  const pressed = await p.getByRole('group', { name: 'Split equally between' }).locator('button[aria-pressed="true"]').count();
   ok(pressed === 3, `only the 3 people going are picked (${pressed})`);
   await p.getByRole('textbox', { name: 'Amount' }).fill('30');
-  await p.getByRole('button', { name: 'Add expense' }).click();
+  await p.getByRole('button', { name: /^Add (expense|€)/ }).click();
   await p.getByText(/split between 3/).first().waitFor();
   ok(true, 'the cost is split between the people going');
 

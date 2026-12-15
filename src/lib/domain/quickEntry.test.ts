@@ -86,3 +86,47 @@ describe("usualSlot", () => {
     expect(stillAhead({ from: "18:00", to: "20:00" }, true, "23:10")).toEqual({ from: "23:00", to: "23:59" });
   });
 });
+
+import { parseQuickTask } from "./quickEntry";
+const people = [{ id: "me", name: "Alex" }, { id: "s", name: "Sam Novak" }, { id: "m", name: "Mark" }];
+const t = (line: string, withTime = false) => parseQuickTask(line, TODAY, "08:00", people, withTime);
+describe("parseQuickTask", () => {
+  it("reads a weekly day, a person and keeps the rest as the title", () => {
+    expect(t("Bins every Tue Sam")).toMatchObject({ title: "Bins", repeat: "week", due: "2026-12-15", who: "s" });
+    expect(t("Water plants for @Sam fortnightly")).toMatchObject({ title: "Water plants", repeat: "2week", who: "s" });
+    expect(t("Buy gift for Sam")).toMatchObject({ title: "Buy gift", who: "s" });
+  });
+  it("reads repeats and days", () => {
+    expect(t("Pay rent monthly")).toMatchObject({ title: "Pay rent", repeat: "month" });
+    expect(t("Vacuum daily")).toMatchObject({ repeat: "day" });
+    expect(t("Vet tomorrow")).toMatchObject({ title: "Vet", due: "2026-12-15" });
+    expect(t("Vet tomorrow").repeat).toBeUndefined();
+  });
+  it("times only with details on", () => {
+    expect(t("Vet tomorrow 9am").title).toBe("Vet 9am");
+    expect(t("Vet tomorrow 9am", true)).toMatchObject({ title: "Vet", due: "2026-12-15", time: "09:00" });
+  });
+  it("no guessed slots, no names as the first word", () => {
+    expect(t("Book dinner")).toEqual({ title: "Book dinner", spans: [] });
+    expect(t("Mark the boxes")).toEqual({ title: "Mark the boxes", spans: [] });
+    expect(t("@Mark the boxes").who).toBe("m");
+  });
+});
+
+import { parseQuickExpense } from "./quickEntry";
+import { parseAmountMinor } from "./money";
+const e = (line: string) => parseQuickExpense(line, parseAmountMinor);
+describe("parseQuickExpense", () => {
+  it("reads an amount at the end or start, with a currency", () => {
+    expect(e("Pizza 24,50")).toMatchObject({ title: "Pizza", amount: "24,50" });
+    expect(e("Taxi €18")).toMatchObject({ title: "Taxi", amount: "18", currency: "EUR" });
+    expect(e("120 Kč parking")).toMatchObject({ title: "parking", amount: "120", currency: "CZK" });
+    expect(e("Tickets 1 234,50 CZK")).toMatchObject({ title: "Tickets", amount: "1234,50", currency: "CZK" });
+    expect(parseAmountMinor(e("Tickets 1 234,50 CZK").amount!)).toBe(123450);
+  });
+  it("leaves counts and plain names alone", () => {
+    expect(e("2 coffees")).toEqual({ title: "2 coffees" });
+    expect(e("Groceries")).toEqual({ title: "Groceries" });
+    expect(e("Room 101 deposit")).toEqual({ title: "Room 101 deposit" });
+  });
+});
