@@ -6,21 +6,29 @@
  * and press Return. To-dos, chores and shopping are added at once (with Undo);
  * a plan opens the Add plan sheet with the line already read, because a plan's
  * time is worth a glance. The same one-line parsers as the Add forms (WCW-069).
+ *
+ * Under the line, one-tap ideas (WCW-092, founder: "quick fill buttons so you don't
+ * type everything"): what this space did before first, then ideas for its kind and the
+ * time of day (src/lib/domain/quickIdeas.ts). A tap does what typing the idea would.
  */
-import { useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Button } from "@astryxdesign/core/Button";
 import { HStack } from "@astryxdesign/core/HStack";
 import { Icon } from "@astryxdesign/core/Icon";
 import { TextInput } from "@astryxdesign/core/TextInput";
+import { VStack } from "@astryxdesign/core/VStack";
+import { ChipStrip } from "@/components/app/add/Chips";
 import { useAdd } from "@/components/app/add/AddSheet";
 import { defaultSpaceId } from "@/components/app/SpaceSwitcher";
 import { glyph } from "@/components/ui/glyph";
 import { showToast } from "@/components/ui/toast";
 import { fmtDateShort, hhmmFromMs, todayISO } from "@/lib/dates";
 import { parseQuickTask, type RepeatPick } from "@/lib/domain/quickEntry";
+import { quickIdeas, type Idea } from "@/lib/domain/quickIdeas";
+import { useBuySuggestions } from "@/lib/buys";
 import { repeatLabel, type RepeatUnit } from "@/lib/domain/repeat";
 import { haptic } from "@/lib/prefs";
-import { actions, memberName, ME, spaceById, useAppState } from "@/lib/store";
+import { actions, memberName, ME, spaceById, useAppState, type State } from "@/lib/store";
 
 export type QuickKind = "task" | "chore" | "shopping" | "plan";
 
@@ -40,34 +48,43 @@ const RULE: Record<RepeatPick, { every: RepeatUnit; interval: number }> = {
 
 const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 
-export function QuickAdd({ kind }: { kind: QuickKind }) {
+/** Ideas for this kind of row in this space, best first. */
+function useIdeas(kind: QuickKind, s: State, spaceId: string | undefined, max = 6): Idea[] {
+  const [now] = useState(() => new Date());
+  const space = spaceId ? spaceById(s, spaceId) : undefined;
+  const openShop = useMemo(() => s.shopping.filter((x) => x.spaceId === spaceId && !x.done).map((x) => x.title), [s.shopping, spaceId]);
+  const bought = useBuySuggestions(spaceId ?? "", openShop, max);
+  return useMemo(() => {
+    if (!spaceId) return [];
+    const mine = <T extends { spaceId: string }>(xs: T[]) => xs.filter((x) => x.spaceId === spaceId);
+    const t = now.getTime();
+    const past = kind === "plan" ? mine(s.events).filter((e) => e.end < t).map((e) => ({ title: e.title, at: e.start, start: e.start }))
+      : kind === "task" ? mine(s.tasks).filter((x) => x.done && !x.repeat).map((x) => ({ title: x.title, at: x.createdAt }))
+      : kind === "chore" ? mine(s.tasks).filter((x) => x.repeat).map((x) => ({ title: x.title, at: x.createdAt }))
+      : [];
+    const open = kind === "shopping" ? openShop : mine(s.tasks).filter((x) => !x.done).map((x) => x.title);
+    return quickIdeas(kind, { spaceKind: space?.kind, now, past, bought, open, max });
+  }, [kind, s.events, s.tasks, spaceId, space?.kind, now, bought, openShop, max]);
+}
+
+/** Adds a line as typed (or as an idea was written) and says so, with Undo. Plans open the sheet. */
+function useCommit(kind: QuickKind) {
   const s = useAppState()!;
   const add = useAdd();
-  const [line, setLine] = useState("");
-  const [err, setErr] = useState("");
-  const copy = COPY[kind];
   const spaceId = defaultSpaceId(s);
   const space = spaceById(s, spaceId);
-
-  const done = (message: string, undo: () => void) => {
+  const said = (message: string, undo: () => void) => {
     haptic("success");
-    setLine("");
     const dismiss = showToast({ body: message, endContent: <Button label="Undo" variant="ghost" size="md" onClick={() => { undo(); dismiss(); }} /> });
   };
-
-  const submit = () => {
-    const text = line.trim();
-    if (!text) return setErr(kind === "shopping" ? "Type what to buy." : "Type what needs doing.");
+  const commit = (text: string) => {
     if (!spaceId) return add(kind === "plan" ? "event" : kind === "shopping" ? "shopping" : "task");
-    if (kind === "plan") {
-      // A plan's day and time are worth a look: the sheet opens with the line already read.
-      setLine("");
-      return add("event", { title: text, spaceId });
-    }
+    // A plan's day and time are worth a look: the sheet opens with the line already read.
+    if (kind === "plan") return add("event", { title: text, spaceId });
     if (kind === "shopping") {
-      const ids = actions.addShopping(spaceId, text.split(/,|\n/).map((x) => cap(x.trim())));
+      const ids = actions.addShopping(spaceId, text.split(/,|\n/).map((x) => cap(x.trim())).filter(Boolean));
       const n = ids.length;
-      return done(n === 1 ? `Added “${cap(text)}”` : `Added ${n} things to buy`, () => ids.forEach((id) => actions.deleteShopping(id)));
+      return said(n === 1 ? `Added “${cap(text.trim())}”` : `Added ${n} things to buy`, () => ids.forEach((id) => actions.deleteShopping(id)));
     }
     const people = (space?.members ?? []).filter((m) => m.id !== ME).map((m) => ({ id: m.id, name: memberName(s, m.id) }));
     const q = parseQuickTask(text, todayISO(), hhmmFromMs(Date.now()), people);
@@ -77,29 +94,66 @@ export function QuickAdd({ kind }: { kind: QuickKind }) {
     const rule = pick ? RULE[pick] : undefined;
     const id = actions.addTask(spaceId, title, q.due ?? (rule ? todayISO() : undefined), q.who, rule);
     const when = [rule ? repeatLabel(rule).toLowerCase() : q.due ? fmtDateShort(q.due) : "", q.who ? memberName(s, q.who) : ""].filter(Boolean).join(", ");
-    done(`Added “${title}”${when ? `, ${when}` : ""}`, () => actions.deleteTask(id));
+    said(`Added “${title}”${when ? `, ${when}` : ""}`, () => actions.deleteTask(id));
+  };
+  return { s, spaceId, commit };
+}
+
+/** One sideways row of ideas; a tap adds it. Also under a short shopping list. */
+export function QuickIdeas({ kind, max }: { kind: QuickKind; max?: number }) {
+  const { s, spaceId, commit } = useCommit(kind);
+  const ideas = useIdeas(kind, s, spaceId, max);
+  if (!ideas.length) return null;
+  return (
+    <ChipStrip>
+      <HStack gap={2} role="group" aria-label={kind === "plan" ? "Ideas for a plan" : kind === "shopping" ? "Often bought" : "Ideas"} className="quick-ideas">
+        {ideas.map((i) => (
+          <Button key={i.line} variant="ghost" label={i.label} onClick={() => { haptic("tap"); commit(i.line); }} />
+        ))}
+      </HStack>
+    </ChipStrip>
+  );
+}
+
+export function QuickAdd({ kind }: { kind: QuickKind }) {
+  const { spaceId, commit } = useCommit(kind);
+  const add = useAdd();
+  const [line, setLine] = useState("");
+  const box = useRef<HTMLSpanElement>(null);
+  const copy = COPY[kind];
+
+  const submit = () => {
+    const text = line.trim();
+    if (!text) {
+      // Nothing typed: "Plan it" opens the full form; "Add" puts the cursor in the line.
+      if (kind === "plan") return add("event", spaceId ? { spaceId } : undefined);
+      return box.current?.querySelector("input")?.focus();
+    }
+    setLine("");
+    commit(text);
   };
 
   return (
+    <VStack gap={2}>
         <HStack gap={2} vAlign="center" className="quick-add">
-          <span className="grow">
+          <span className="grow" ref={box}>
             <TextInput
               label={copy.label}
               isLabelHidden
               value={line}
-              onChange={(v) => { setLine(v); if (err) setErr(""); }}
+              onChange={setLine}
               onEnter={submit}
               placeholder={copy.placeholder}
               enterKeyHint={kind === "plan" ? "next" : "done"}
               autoCapitalize="sentences"
               width="100%"
-              status={err ? { type: "error", message: err } : undefined}
-              statusVariant="tooltip"
             />
           </span>
           <span className="no-shrink">
             <Button variant={line.trim() ? "primary" : "secondary"} label={kind === "plan" ? "Plan it" : "Add"} icon={<Icon icon={glyph(kind === "plan" ? "arrowRight" : "plus")} />} onClick={submit} />
           </span>
         </HStack>
+      <QuickIdeas kind={kind} />
+    </VStack>
   );
 }
