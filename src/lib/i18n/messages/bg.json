@@ -739,5 +739,6 @@
   "for the {n} days left. {left} of the {budget} month left overall.": {
     "one": "за оставащия {n} ден. Общо остават {left} от {budget}.",
     "other": "за оставащите {n} дни. Общо остават {left} от {budget}."
-  }
+  },
+  "tab|Spaces": "Групи"
 }

@@ -807,5 +807,6 @@
     "few": "na {n} zbývající dny. Celkem zbývá {left} z {budget}.",
     "many": "na {n} zbývajícího dne. Celkem zbývá {left} z {budget}.",
     "other": "na {n} zbývajících dní. Celkem zbývá {left} z {budget}."
-  }
+  },
+  "tab|Spaces": "Prostory"
 }

@@ -807,5 +807,6 @@
     "few": "na {n} pozostałe dni. Łącznie zostało {left} z {budget}.",
     "many": "na {n} pozostałych dni. Łącznie zostało {left} z {budget}.",
     "other": "na {n} pozostałego dnia. Łącznie zostało {left} z {budget}."
-  }
+  },
+  "tab|Spaces": "Przestrzenie"
 }
