@@ -8,6 +8,7 @@ import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/Segme
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
 import { glyph } from "@/components/ui/glyph";
+import { InAppBrowserNotice } from "@/components/InAppBrowserNotice";
 import "@/components/ui/refine.css";
 
 type BIPEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: "accepted" | "dismissed" }> };
@@ -83,6 +84,7 @@ export function InstallHelp() {
 
   return (
     <VStack gap={4}>
+      <InAppBrowserNotice reason="install" />
       {bip && platform === detected && (
         <Button
           variant="primary"
