@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { parseLayout, WIDGETS, type TodayLayout, type Widget } from "./todayLayout";
 
 /**
  * Device-level personalisation (WCW-035). Kept apart from planner data: these are
@@ -28,7 +29,8 @@ export type Clock = "auto" | "12" | "24";
 export type StartScreen = "today" | "calendar" | "find-time" | "spaces";
 /** Optional modules. Plans and tasks are the core and are always on. */
 export type Feature = "shopping" | "polls" | "expenses" | "notes";
-export type TodayCard = "next" | "upcoming" | "tasks";
+/** A card on Today (./todayLayout.ts). */
+export type TodayCard = Widget;
 
 export interface Prefs {
   accent: Accent;
@@ -40,8 +42,10 @@ export interface Prefs {
   startScreen: StartScreen;
   /** Modules switched off on this device: hidden from Today, Add and space tabs. Data is kept. */
   hidden: Feature[];
-  /** Today cards switched off. */
+  /** Today cards switched off before Today could be arranged (kept for older choices). */
   todayHidden: TodayCard[];
+  /** Today as this person arranged it; null = the default for their kind of space. */
+  todayLayout: TodayLayout | null;
 }
 
 export const DEFAULT_PREFS: Prefs = {
@@ -54,6 +58,7 @@ export const DEFAULT_PREFS: Prefs = {
   startScreen: "today",
   hidden: [],
   todayHidden: [],
+  todayLayout: null,
 };
 
 const pick = <T extends string>(v: unknown, allowed: readonly T[], d: T): T => (allowed.includes(v as T) ? (v as T) : d);
@@ -77,7 +82,8 @@ export function parsePrefs(raw: string | null): Prefs {
     clock: pick(o.clock, ["auto", "12", "24"] as const, d.clock),
     startScreen: pick(o.startScreen, ["today", "calendar", "find-time", "spaces"] as const, d.startScreen),
     hidden: list(o.hidden, ["shopping", "polls", "expenses", "notes"] as const),
-    todayHidden: list(o.todayHidden, ["next", "upcoming", "tasks"] as const),
+    todayHidden: list(o.todayHidden, WIDGETS),
+    todayLayout: parseLayout(o.todayLayout),
   };
 }
 

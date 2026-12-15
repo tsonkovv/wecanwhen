@@ -30,6 +30,8 @@ const paths = {
   star: <path d="M12 3.8l2.5 5.1 5.6.8-4 4 .9 5.6L12 16.6l-5 2.7.9-5.6-4-4 5.6-.8z" />,
   arrowRight: <path d="M5 12h14M13 6l6 6-6 6" />,
   plus: <path d="M12 5v14M5 12h14" />,
+  minus: <path d="M5 12h14" />,
+  grip: <><circle cx="9" cy="6.5" r="1.1" /><circle cx="15" cy="6.5" r="1.1" /><circle cx="9" cy="12" r="1.1" /><circle cx="15" cy="12" r="1.1" /><circle cx="9" cy="17.5" r="1.1" /><circle cx="15" cy="17.5" r="1.1" /></>,
   phone: <><rect x="7" y="2.5" width="10" height="19" rx="3" /><path d="M11 18.5h2" /></>,
   wifiOff: <><path d="M3.5 3.5l17 17" /><path d="M8.5 13.5a5 5 0 0 1 5.5-.8M5 10a10 10 0 0 1 4-2.3M15 7.9A10 10 0 0 1 19 10" /><circle cx="12" cy="17.5" r=".9" /></>,
   ban: <><circle cx="12" cy="12" r="8.5" /><path d="M6 6l12 12" /></>,

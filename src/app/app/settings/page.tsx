@@ -9,6 +9,7 @@ import { Switch } from "@astryxdesign/core/Switch";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
 import { ThemeControl } from "@/components/ThemeControl";
+import { useTodayPro } from "@/lib/todayPro";
 import { glyph } from "@/components/ui/glyph";
 import { PageHeader, SectionHeader, Tile, useUndoToast } from "@/components/ui/kit";
 import { addDays, fmtDateShort, fmtTime, startOfWeek, todayISO, atLocal } from "@/lib/dates";
@@ -55,6 +56,9 @@ export default function SettingsPage() {
   };
   const flip = <T extends string>(arr: T[], v: T) => (arr.includes(v) ? arr.filter((x) => x !== v) : [...arr, v]);
   const changed = JSON.stringify(p) !== JSON.stringify(DEFAULT_PREFS);
+  const pro = useTodayPro();
+  const arranged = pro && !!p.todayLayout;
+  const openArrange = () => { try { sessionStorage.setItem("wcw-arrange", "1"); } catch { /* blocked storage */ } };
 
   return (
     <VStack gap={6}>
@@ -163,15 +167,28 @@ export default function SettingsPage() {
           ]}
           presentation="adaptive"
         />
-        <Card padding={4}>
-          <VStack gap={3}>
-            <Text weight="semibold">Show on Today</Text>
-            {TODAY.map(({ c, label }) => {
-              const on = !p.todayHidden.includes(c);
-              return <Switch key={c} label={label} value={on} onChange={() => change({ todayHidden: flip(p.todayHidden, c) })} labelPosition="start" labelSpacing="spread" width="100%" />;
-            })}
-          </VStack>
-        </Card>
+        {arranged ? (
+          <Card padding={4}>
+            <HStack gap={3} vAlign="center" justify="between">
+              <VStack gap={0.5}>
+                <Text weight="semibold">Today, your way</Text>
+                <Text type="supporting" color="secondary">You chose which cards show and their order.</Text>
+              </VStack>
+              <Button variant="secondary" label="Arrange Today" href="/app" onClick={openArrange} />
+            </HStack>
+          </Card>
+        ) : (
+          <Card padding={4}>
+            <VStack gap={3}>
+              <Text weight="semibold">Show on Today</Text>
+              {TODAY.map(({ c, label }) => {
+                const on = !p.todayHidden.includes(c);
+                return <Switch key={c} label={label} value={on} onChange={() => change({ todayHidden: flip(p.todayHidden, c) })} labelPosition="start" labelSpacing="spread" width="100%" />;
+              })}
+              {pro && <HStack><Button variant="ghost" label="Arrange every card" icon={<Icon icon={glyph("sliders")} />} href="/app" onClick={openArrange} /></HStack>}
+            </VStack>
+          </Card>
+        )}
       </VStack>
 
       {/* ---------- Features ---------- */}
