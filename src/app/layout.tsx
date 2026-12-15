@@ -11,6 +11,9 @@ import "./globals.css";
 // Figtree stands in for Satoshi (board heading font): same geometric feel, clean punctuation.
 const display = Figtree({ variable: "--font-display-face", subsets: ["latin", "latin-ext"], weight: ["600", "700", "800"] });
 const inter = Inter({ variable: "--font-inter", subsets: ["latin", "latin-ext"] });
+// Ukrainian (WCW-099): Figtree and the preloaded Inter files have no Cyrillic. This copy
+// is never preloaded and is fetched only once a Cyrillic page asks for it (globals.css :lang(uk)).
+const interCyrillic = Inter({ variable: "--font-inter-cyrillic", subsets: ["latin", "latin-ext", "cyrillic"], preload: false });
 
 // Must match ThemeControl's storage key and src/lib/prefs.ts. Applies a saved theme,
 // accent colour, text size and motion choice before first paint (no flash).
@@ -47,7 +50,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`${display.variable} ${inter.variable}`} suppressHydrationWarning>
+    <html lang="en" className={`${display.variable} ${inter.variable} ${interCyrillic.variable}`} suppressHydrationWarning>
       <head>
         <style dangerouslySetInnerHTML={{ __html: canvasBoot }} />
         <script dangerouslySetInnerHTML={{ __html: themeBoot }} />
