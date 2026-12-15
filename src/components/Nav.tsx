@@ -46,7 +46,7 @@ export function Nav() {
       <ul>
         {items.slice(0, 2).map(tab)}
         <li className="add-item">
-          <button type="button" className="add" data-tour="add" onClick={() => { haptic("tap"); add(); }} aria-label="Add" aria-haspopup="dialog">
+          <button type="button" className="add" data-tour="add" onClick={() => { haptic("select"); add(); }} aria-label="Add" aria-haspopup="dialog">
             <IconAdd />
             <span className="label">Add</span>
           </button>

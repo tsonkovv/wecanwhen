@@ -220,7 +220,7 @@ class FakeDb {
     const over = this.hook?.(call);
     if (over) return { data: null, error: null, status: 200, ...over };
     const match = (r: Row) => q.filters.every(([op, col, v]) => (op === "eq" ? r[col] === v : op === "is" ? (r[col] ?? null) === v : op === "in" ? (v as unknown[]).includes(r[col]) : true));
-    const key = (r: Row) => (r.id as string) ?? `${r.option_id ?? r.event_id}|${r.member_id}`;
+    const key = (r: Row) => (r.id as string) ?? (r.member_id ? `${r.option_id ?? r.event_id}|${r.member_id}` : (r.space_id as string));
     const t = this.rows(q.table);
     switch (q.action) {
       case "rpc": return { data: null, error: null, status: 200 };
@@ -460,6 +460,27 @@ describe("sync engine (WCW-036)", () => {
     expect(db.rows("events").map((e) => e.id)).toEqual([E]);
     await sync.syncNow(); // pulls again
     expect(store.getState().events[0].rsvp).toEqual({ me: "going" });
+  });
+
+  it("uploads the shared monthly budget and pulls a change from the partner (WCW-077)", async () => {
+    await boot(linked());
+    store.actions.setBudget(S, "CZK", 950000);
+    await sync.syncNow();
+    expect(db.rows("space_budgets")).toEqual([{ space_id: S, currency: "CZK", monthly_minor: 950000 }]);
+    db.rows("space_budgets")[0].monthly_minor = 1000000; // the partner changed it
+    await sync.syncNow();
+    expect(store.getState().budgets).toMatchObject([{ id: S, spaceId: S, currency: "CZK", monthlyMinor: 1000000 }]);
+    expect(outbox()).toEqual([]);
+  });
+
+  it("keeps the budget on this device before the budgets table exists", async () => {
+    const missing = { error: { code: "PGRST205", message: "Could not find the table 'public.space_budgets' in the schema cache" }, status: 404 };
+    db.hook = (c) => (c.table === "space_budgets" ? missing : undefined);
+    await boot(linked());
+    store.actions.setBudget(S, "EUR", 120000);
+    await sync.syncNow().catch(() => {});
+    await sync.syncNow().catch(() => {});
+    expect(store.getState().budgets).toMatchObject([{ spaceId: S, monthlyMinor: 120000 }]);
   });
 
   it("removes the realtime channel when sign-out races sign-in (fix 6)", async () => {

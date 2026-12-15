@@ -13,6 +13,7 @@
  */
 import { useState, type ComponentProps, type ReactNode } from "react";
 import { BottomSheet } from "@astryxdesign/core/BottomSheet";
+import { haptic } from "@/lib/prefs";
 
 type Props = Omit<ComponentProps<typeof BottomSheet>, "purpose" | "children" | "sheetId" | "isOpen" | "onOpenChange"> & {
   isOpen: boolean;
@@ -20,7 +21,7 @@ type Props = Omit<ComponentProps<typeof BottomSheet>, "purpose" | "children" | "
   children: ReactNode;
 };
 
-export function FormSheet({ children, isOpen, ...rest }: Props) {
+export function FormSheet({ children, isOpen, onOpenChange, ...rest }: Props) {
   const [edited, setEdited] = useState(false);
   // Reset while rendering (not in an effect), so a reopened sheet is swipeable from its first frame.
   const [wasOpen, setWasOpen] = useState(isOpen);
@@ -29,8 +30,10 @@ export function FormSheet({ children, isOpen, ...rest }: Props) {
     if (isOpen) setEdited(false);
   }
   const mark = () => { if (!edited) setEdited(true); };
+  // A soft tick when the sheet is let go (swipe, scrim, Escape), as the sheet leaves (WCW-075).
+  const onChange = (open: boolean) => { if (!open) haptic("soft"); onOpenChange(open); };
   return (
-    <BottomSheet {...rest} isOpen={isOpen} purpose={edited ? "form" : "info"}>
+    <BottomSheet {...rest} onOpenChange={onChange} isOpen={isOpen} purpose={edited ? "form" : "info"}>
       {/* display: contents adds no box; it only hears input and change events bubbling up from the form. */}
       <div style={{ display: "contents" }} onInput={mark} onChange={mark}>
         {children}

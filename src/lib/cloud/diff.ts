@@ -5,7 +5,7 @@
 import type { State } from "../store";
 import { LOCAL_ME, type CloudData } from "./mapping";
 
-export type ItemKind = "event" | "availability" | "task" | "shopping" | "note" | "poll" | "expense" | "settlement";
+export type ItemKind = "event" | "availability" | "task" | "shopping" | "note" | "poll" | "expense" | "settlement" | "budget";
 export type OpKind = "space" | "member" | "profile" | ItemKind;
 
 export interface Op {
@@ -27,6 +27,7 @@ export const COLLECTIONS: Record<ItemKind, keyof CloudData> = {
   poll: "polls",
   expense: "expenses",
   settlement: "settlements",
+  budget: "budgets",
 };
 
 /**
@@ -34,7 +35,7 @@ export const COLLECTIONS: Record<ItemKind, keyof CloudData> = {
  * Polls go before events: an event made from a poll points at it (events.from_poll_id), and the
  * poll's link back to the event (polls.event_id) is set once the event exists (see sync.ts apply).
  */
-export const ORDER: OpKind[] = ["profile", "space", "member", "poll", "event", "availability", "task", "shopping", "note", "expense", "settlement"];
+export const ORDER: OpKind[] = ["profile", "space", "member", "poll", "event", "availability", "task", "shopping", "note", "expense", "settlement", "budget"];
 
 export const opKey = (o: Pick<Op, "kind" | "id">) => `${o.kind}:${o.id}`;
 
@@ -162,5 +163,7 @@ export function remapSpace<T extends Pick<State, keyof CloudData>>(s: T, from: s
     polls: fix(s.polls),
     expenses: fix(s.expenses),
     settlements: fix(s.settlements),
+    // a budget's id is its space's id
+    budgets: fix(s.budgets ?? []).map((x) => (x.id === from ? { ...x, id: to } : x)),
   };
 }

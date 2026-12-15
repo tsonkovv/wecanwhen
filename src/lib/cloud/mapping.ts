@@ -12,7 +12,7 @@ import type { SpaceKind } from "../domain/entitlements";
 import { isRepeat, type Repeat } from "../domain/repeat";
 import { clean } from "../domain/taskDetails";
 import { isAnswer, type Answer } from "../domain/whosIn";
-import type { CalEvent, AvailabilityEntry, Expense, Note, Poll, Settlement, ShopItem, Space, State, Task } from "../store";
+import type { Budget, CalEvent, AvailabilityEntry, Expense, Note, Poll, Settlement, ShopItem, Space, State, Task } from "../store";
 
 export const LOCAL_ME = "me";
 
@@ -35,6 +35,8 @@ export interface ResponseRow { space_id: string; event_id: string; member_id: st
 export interface PollVoteRow { space_id: string; option_id: string; member_id: string }
 export interface ExpenseRow { id: string; space_id: string; title: string; paid_by: string; currency: string; total_minor: number; spent_on: string }
 export interface ShareRow { space_id: string; expense_id: string; member_id: string; amount_minor: number }
+/** Shared monthly budget (WCW-077). Needs migration 20261215103000_space_budgets.sql. */
+export interface BudgetRow { space_id: string; currency: string; monthly_minor: number; updated_at?: string }
 export interface SettlementRow { id: string; space_id: string; from_member: string; to_member: string; currency: string; amount_minor: number; settled_on: string }
 
 export interface CloudRows {
@@ -54,6 +56,8 @@ export interface CloudRows {
   settlements: SettlementRow[];
   /** Who's in answers; null while the database doesn't have the table yet. */
   responses?: ResponseRow[] | null;
+  /** Monthly budgets; null while the database doesn't have the table yet. */
+  budgets?: BudgetRow[] | null;
 }
 
 export const iso = (ms: number) => new Date(ms).toISOString();
@@ -67,7 +71,7 @@ export const inId = (me: MeMap, spaceId: string, id: string) => (me[spaceId] && 
 
 /* ---------------- rows -> local ---------------- */
 
-export type CloudData = Pick<State, "spaces" | "events" | "availability" | "tasks" | "shopping" | "notes" | "polls" | "expenses" | "settlements">;
+export type CloudData = Pick<State, "spaces" | "events" | "availability" | "tasks" | "shopping" | "notes" | "polls" | "expenses" | "settlements" | "budgets">;
 
 export function rowsToLocal(r: CloudRows, userId: string): { data: CloudData; me: MeMap; profile: { name: string; currency: Currency } | null } {
   const me: MeMap = {};
@@ -156,8 +160,12 @@ export function rowsToLocal(r: CloudRows, userId: string): { data: CloudData; me
     amountMinor: Number(s.amount_minor), date: s.settled_on,
   }));
 
+  const budgets: Budget[] = (r.budgets ?? []).map((b) => ({
+    id: b.space_id, spaceId: b.space_id, currency: b.currency.trim() as Currency, monthlyMinor: Number(b.monthly_minor), updatedAt: ms(b.updated_at),
+  }));
+
   const profile = r.profile ? { name: r.profile.display_name, currency: (r.profile.currency?.trim() || "EUR") as Currency } : null;
-  return { data: { spaces, events, availability, tasks, shopping, notes, polls, expenses, settlements }, me, profile };
+  return { data: { spaces, events, availability, tasks, shopping, notes, polls, expenses, settlements, budgets }, me, profile };
 }
 
 /* ---------------- local -> rows ---------------- */
@@ -221,6 +229,8 @@ export const expenseArgs = (e: Expense, me: MeMap) => ({
 export const settlementRow = (s: Settlement, me: MeMap): SettlementRow => ({
   id: s.id, space_id: s.spaceId, from_member: outId(me, s.spaceId, s.from), to_member: outId(me, s.spaceId, s.to), currency: s.currency, amount_minor: s.amountMinor, settled_on: s.date,
 });
+
+export const budgetRow = (b: Budget): BudgetRow => ({ space_id: b.spaceId, currency: b.currency, monthly_minor: b.monthlyMinor });
 
 /* ---------------- ids ---------------- */
 

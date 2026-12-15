@@ -17,3 +17,13 @@ export function useTodayPro(): boolean {
   const s = useAppState();
   return PRO_PREVIEW || !!s?.spaces.some((x) => pro.has(x.id) || trial.has(x.id));
 }
+
+/**
+ * Pro for one space (WCW-077 monthly budget): that space has Pro or a running
+ * trial. Same sources and preview switch as useTodayPro.
+ */
+export function useSpacePro(spaceId: string | undefined): boolean {
+  const pro = useProSpaces();
+  const trial = useTrialSpaces();
+  return PRO_PREVIEW || (!!spaceId && (pro.has(spaceId) || trial.has(spaceId)));
+}

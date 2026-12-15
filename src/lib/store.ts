@@ -6,6 +6,7 @@
  * be uploaded later.
  */
 import { forgetBuys, recordBuys } from "./buys";
+import { forgetSeen } from "./seenLists";
 import { useSyncExternalStore } from "react";
 import type { AvailabilityStatus } from "./domain/availability";
 import { moneyInvolvement, splitEqually, type Currency, type Share } from "./domain/money";
@@ -35,6 +36,8 @@ export interface PollOption { id: string; label: string; start?: number; end?: n
 export interface Poll { id: string; spaceId: string; question: string; options: PollOption[]; deadline?: string; confirmedOptionId?: string; eventId?: string; createdAt: number }
 export interface Expense { id: string; spaceId: string; title: string; paidBy: string; currency: Currency; totalMinor: number; shares: Share[]; date: string }
 export interface Settlement { id: string; spaceId: string; from: string; to: string; currency: Currency; amountMinor: number; date: string }
+/** Shared monthly budget (WCW-077): one per space, id = space id. 0 = no budget. */
+export interface Budget { id: string; spaceId: string; currency: Currency; monthlyMinor: number; updatedAt: number }
 
 export interface State {
   /** Schema version, see ./domain/schema.ts. May be newer than CURRENT_SCHEMA after a rollback. */
@@ -49,6 +52,7 @@ export interface State {
   polls: Poll[];
   expenses: Expense[];
   settlements: Settlement[];
+  budgets: Budget[];
   activeSpaceId: string | null; // null = all spaces
   /** Set when this device is linked to a cloud account (WCW-009). Never uploaded. */
   cloud?: CloudLink;
@@ -71,6 +75,7 @@ export const emptyState = (): State => ({
   polls: [],
   expenses: [],
   settlements: [],
+  budgets: [],
   activeSpaceId: null,
 });
 
@@ -419,6 +424,7 @@ export const actions = {
   },
   deleteSpace(id: string) {
     forgetBuys(id);
+    forgetSeen(id);
     update((s) => ({
       spaces: s.spaces.filter((x) => x.id !== id),
       events: s.events.filter((x) => x.spaceId !== id),
@@ -429,6 +435,7 @@ export const actions = {
       polls: s.polls.filter((x) => x.spaceId !== id),
       expenses: s.expenses.filter((x) => x.spaceId !== id),
       settlements: s.settlements.filter((x) => x.spaceId !== id),
+      budgets: s.budgets.filter((x) => x.spaceId !== id),
       activeSpaceId: s.activeSpaceId === id ? null : s.activeSpaceId,
     }));
   },
@@ -648,6 +655,13 @@ export const actions = {
   deleteSettlement(id: string) {
     update((s) => ({ settlements: s.settlements.filter((x) => x.id !== id) }));
   },
+  /** Sets the space's monthly budget (0 clears it). Everyone in the space sees the same one. */
+  setBudget(spaceId: string, currency: Currency, monthlyMinor: number) {
+    if (!Number.isSafeInteger(monthlyMinor) || monthlyMinor < 0 || monthlyMinor > 100_000_000_00) throw new ActionError("Enter a budget between 0 and 100,000,000.");
+    update((s) => ({
+      budgets: [{ id: spaceId, spaceId, currency, monthlyMinor, updatedAt: Date.now() }, ...s.budgets.filter((x) => x.spaceId !== spaceId)],
+    }));
+  },
 
   /** Undo for a delete: puts the exact item back (same id), unless it is already there. */
   restore<K extends RestorableKey>(key: K, item: State[K][number]) {
@@ -687,6 +701,7 @@ export const actions = {
   resetAll() {
     replaceState(emptyState());
     forgetBuys();
+    forgetSeen();
   },
 
   /** Clearly labelled demo data: fictional people, current week. */
@@ -752,10 +767,30 @@ export const actions = {
       expenses: [
         { id: uid(), spaceId: crew.id, title: "Board game café", paidBy: "demo-noor", currency: "EUR", totalMinor: cents(84), shares: split(cents(84), [ME, "demo-sam", "demo-noor", "demo-eli"]), date: d(0) },
         { id: uid(), spaceId: crew.id, title: "Pizza night", paidBy: ME, currency: "EUR", totalMinor: cents(36) + 50, shares: split(cents(36) + 50, [ME, "demo-sam", "demo-mira"]), date: d(1) },
+        ...homeMonths(),
       ],
+      // Monthly budget for Home (WCW-077), so the scoreboard has something to show.
+      budgets: [{ id: home.id, spaceId: home.id, currency: "EUR", monthlyMinor: cents(1900), updatedAt: Date.now() }],
     });
+    // Two earlier months of Home costs and this month so far: rent, energy that ran over, the shop.
+    function homeMonths(): Expense[] {
+      const pair = [ME, "demo-jamie"];
+      const out: Expense[] = [];
+      const month = today.slice(0, 7);
+      const back = (m: string, n: number) => { const [y, mo] = m.split("-").map(Number); const t = new Date(Date.UTC(y, mo - 1 - n, 1)); return t.toISOString().slice(0, 7); };
+      const day = Number(today.slice(8, 10));
+      const on = (m: string, dd: number) => `${m}-${String(m === month ? Math.min(dd, day) : dd).padStart(2, "0")}`;
+      const cost = (title: string, paidBy: string, amount: number, date: string): Expense => ({ id: uid(), spaceId: home.id, title, paidBy, currency: "EUR", totalMinor: amount, shares: split(amount, pair), date });
+      for (const n of [2, 1]) {
+        const m = back(month, n);
+        out.push(cost("Rent", ME, cents(1200), on(m, 1)), cost("Energy", "demo-jamie", cents(150), on(m, 4)), cost("Groceries", "demo-jamie", cents(320), on(m, 20)));
+      }
+      out.push(cost("Rent", ME, cents(1200), on(month, 1)), cost("Energy", "demo-jamie", cents(195), on(month, 4)), cost("Groceries", "demo-jamie", cents(140), on(month, 9)));
+      return out.sort((a, b) => b.date.localeCompare(a.date));
+    }
     // A few weeks of shopping, so "Often on your list" has something to offer in the demo.
     forgetBuys();
+    forgetSeen();
     for (const week of [["Bananas", "Eggs", "Pasta"], ["Bananas", "Eggs", "Yoghurt"], ["Bananas", "Pasta", "Dish soap"]]) recordBuys(home.id, week);
   },
 };
