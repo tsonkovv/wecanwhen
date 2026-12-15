@@ -36,6 +36,7 @@ import { haptic, usePrefs, weekStartDay } from "@/lib/prefs";
 import { formatLocale, tr, trn } from "@/lib/i18n";
 import { useProSpaces } from "@/lib/proSpaces";
 import { moment } from "@/lib/moments";
+import { tipDone } from "@/lib/tips";
 import { getStamps, saveStamp, setStamps, useStamps } from "@/lib/stamps";
 import { actions, getState, memberName, ME, uid, useAppState, type AvailabilityEntry, type State } from "@/lib/store";
 
@@ -135,6 +136,8 @@ function PaintInner({ spaceId, memberId }: { spaceId: string | null; memberId: s
     const st = stroke.current;
     stroke.current = null;
     if (st && st.acc.days > 0) setUndoStack((u) => [...u.slice(-29), st.acc]);
+    // A stroke over more than one day: the "Drag across days" tip is done (WCW-106).
+    if (st && st.acc.days > 1) tipDone("paint-drag");
   };
   const undo = () => {
     const last = undoStack[undoStack.length - 1];

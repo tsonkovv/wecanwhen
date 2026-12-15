@@ -11,6 +11,7 @@ import { AstryxRoot } from "@/components/app/AstryxRoot";
 import { AddProvider } from "@/components/app/add/AddSheet";
 import { SaveWarning } from "@/components/app/SaveWarning";
 import { Guide } from "@/components/app/Guide";
+import { Tips } from "@/components/app/Tips";
 import { NotifyAsk } from "@/components/app/NotifyAsk";
 import { StartScreen } from "@/components/app/StartScreen";
 
@@ -33,6 +34,7 @@ export default function AppLayout({ children }: LayoutProps<"/app">) {
             <AppGate><PageTransition>{children}</PageTransition></AppGate>
           </main>
           <Guide />
+          <Tips />
           <NotifyAsk />
         </div>
       </AddProvider>

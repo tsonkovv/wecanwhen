@@ -36,8 +36,8 @@ import {
   myMemberId, photoSpaces, postPhoto, refreshPhotos, removePhoto, reportPhoto, saveName, toggleHeartOn, useDayPhotos,
 } from "@/lib/cloud/dayPhotos";
 import { haptic } from "@/lib/prefs";
-import { momentFeel } from "@/lib/moments";
 import { withMark } from "@/components/ui/MomentMark";
+import { DoneButton, holdDone } from "@/components/ui/DoneButton";
 import { ME, memberName, spaceById, type State } from "@/lib/store";
 import { tr, trc, trn, useI18n } from "@/lib/i18n";
 import "./day-photos.css";
@@ -337,6 +337,7 @@ function ShareSheet({ s, draft, spaceIds, onClose }: { s: State; draft: { file: 
   const [spaceId, setSpaceId] = useState(spaceIds[0] ?? "");
   const [caption, setCaption] = useState("");
   const [busy, setBusy] = useState(false);
+  const [shared, setShared] = useState(false);
   const [err, setErr] = useState("");
   const toast = useToast();
   const sp = spaceById(s, spaceId);
@@ -355,11 +356,13 @@ function ShareSheet({ s, draft, spaceIds, onClose }: { s: State; draft: { file: 
           {tr("Everyone in {space} sees it for 30 days. Location and camera details are removed on your phone before it’s sent.", { space: sp?.name ?? tr("this space") })}
         </Text>
         {err && <FieldStatus type="error" variant="detached" message={err} />}
-        <Button
+        <DoneButton
           variant="primary"
           size="lg"
           width="100%"
           label={sp ? tr("Share with {space}", { space: sp.name }) : tr("Share")}
+          isDone={shared}
+          doneLabel={tr("Shared")}
           isLoading={busy}
           isDisabled={!spaceId}
           onClick={async () => {
@@ -367,7 +370,9 @@ function ShareSheet({ s, draft, spaceIds, onClose }: { s: State; draft: { file: 
             setErr("");
             try {
               await postPhoto(s, spaceId, draft.file, caption);
-              momentFeel("photo"); // the print develops in the toast (WCW-100)
+              // The button says it's done (T-060), then the print develops in the toast (WCW-100).
+              setShared(true);
+              await holdDone();
               toast({ body: withMark("photo", tr("Shared with {space}.", { space: sp?.name ?? tr("your space") })) });
               onClose();
             } catch (e) {
