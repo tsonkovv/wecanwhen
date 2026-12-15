@@ -389,7 +389,10 @@ function Money({ s, sp }: { s: State; sp: Space }) {
   // One set of verbs per cost or payment: the hold menu, the three-dot button and the swipe (WCW-093).
   const dropExpense = (id: string) => { const e = getState().expenses.find((x) => x.id === id); if (!e) return; actions.deleteExpense(e.id); undo(`Deleted “${e.title}”`, () => actions.restore("expenses", e)); };
   const dropPayment = (id: string) => { const x = getState().settlements.find((y) => y.id === id); if (!x) return; actions.deleteSettlement(x.id); undo("Payment deleted", () => actions.restore("settlements", x)); };
-  const expenseActions = (id: string): ItemAction[] => [{ id: "delete", label: "Delete cost", icon: "trash", isDestructive: true, onSelect: () => dropExpense(id) }];
+  const expenseActions = (id: string): ItemAction[] => [
+    { id: "edit", label: "Edit", icon: "pencil", onSelect: () => add("expense", { expenseId: id }) },
+    { id: "delete", label: "Delete cost", icon: "trash", isDestructive: true, onSelect: () => dropExpense(id) },
+  ];
   const paymentActions = (id: string): ItemAction[] => [{ id: "delete", label: "Delete payment", icon: "trash", isDestructive: true, onSelect: () => dropPayment(id) }];
   const swipes = useMemo(() => ({
     expense: createSwipe({ trailing: [{ id: "delete", label: "Delete", icon: <Icon icon={glyph("trash")} />, variant: "destructive", hasRemoval: true, onActivate: ({ itemKey }) => dropExpense(String(itemKey)) }] }),

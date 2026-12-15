@@ -112,6 +112,7 @@ function CalendarInner({ initial }: { initial: string }) {
     const sp = spaceById(st, e.spaceId);
     const shared = !!sp && sp.kind !== "personal";
     return [
+      { id: "edit", label: "Edit", icon: "pencil", onSelect: () => add("event", { eventId: e.id }) },
       ...(shared ? [{ id: "who", label: "Who’s in", icon: "users" as const, onSelect: () => setWhos(e.id) }] : []),
       { id: "ics", label: "Save to your calendar app", icon: "download", onSelect: () => downloadPlanIcs(e) },
       { id: "delete", label: "Delete plan", icon: "trash", isDestructive: true, onSelect: () => dropEvent(e.id) },

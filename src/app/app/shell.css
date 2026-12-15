@@ -69,7 +69,9 @@
   .shell .nav .add:active { box-shadow: var(--shadow-accent-pressed); }
   .shell .nav .add .label { display: none; }
   .shell .nav .brand { display: none; }
-  .shell .main { padding-bottom: calc(var(--nav-h) + env(safe-area-inset-bottom) + 40px); }
+  /* The bar floats 10px up and + rises 22px above it: scrolled to the end, the last row sits
+     a clear thumb's width above +, so a tap there is the row's, not Add's. */
+  .shell .main { padding-bottom: calc(var(--nav-h) + env(safe-area-inset-bottom) + 64px); }
   .shell .floating { bottom: calc(var(--nav-h) + env(safe-area-inset-bottom) + 20px); }
 
   /* ---------- side bar (wide screens) ---------- */
