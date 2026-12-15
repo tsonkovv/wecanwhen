@@ -15,7 +15,7 @@ import { glyph } from "@/components/ui/glyph";
 import { PageHeader, SectionHeader, Tile, useUndoToast } from "@/components/ui/kit";
 import { addDays, fmtDateShort, fmtTime, startOfWeek, todayISO, atLocal } from "@/lib/dates";
 import {
-  ACCENTS, DEFAULT_PREFS, getPrefs, haptic, localeWeekStart, resetPrefs, setPrefs, usePrefs, weekStartDay,
+  ACCENTS, DEFAULT_PREFS, LOOKS, getPrefs, haptic, localeWeekStart, resetPrefs, setPrefs, usePrefs, weekStartDay,
   type Clock, type Feature, type Prefs, type StartScreen, type TextSize, type TodayCard, type WeekStart,
 } from "@/lib/prefs";
 import { AGE_RANGES, AREA_MAX, WORK, cleanArea, type AgeRange, type Work } from "@/lib/aboutYou";
@@ -104,6 +104,26 @@ export default function SettingsPage() {
               >
                 <span aria-hidden />
                 <small>{a.label}</small>
+              </button>
+            ))}
+          </div>
+        </VStack>
+        <VStack gap={2}>
+          <Text weight="semibold" id="look-l">Style</Text>
+          <div className="accent-row look-row" role="radiogroup" aria-labelledby="look-l">
+            {LOOKS.map((l) => (
+              <button
+                key={l.id}
+                type="button"
+                role="radio"
+                aria-checked={p.look === l.id}
+                aria-label={`${l.label} style`}
+                className="accent-swatch"
+                data-look-swatch={l.id}
+                onClick={() => p.look !== l.id && change({ look: l.id }, `${l.label} style`)}
+              >
+                <span aria-hidden />
+                <small>{l.label}</small>
               </button>
             ))}
           </div>
