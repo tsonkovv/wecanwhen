@@ -33,9 +33,10 @@ export default function Privacy() {
       </p>
 
       <h2>When you sign in and sync</h2>
-      <p>Accounts and sync between phones are being rolled out. When you sign in, we store:</p>
+      <p>When you create an account or sign in, we store:</p>
       <ul>
         <li>your email address, to send you sign-in codes;</li>
+        <li>the name you give and your currency choice, so people in your spaces know who you are;</li>
         <li>the spaces you sync and what you add to them, so the members of each space can see it;</li>
         <li>technical records needed to run the service securely, such as sign-in times.</li>
       </ul>
@@ -73,8 +74,9 @@ export default function Privacy() {
 
       <h2>How long we keep it</h2>
       <p>
-        We keep account data while you have an account. When you delete your account, we delete your data within
-        [30] days, except records we must keep by law, such as invoices. In spaces shared with others, your past
+        We keep account data while you have an account. When you delete your account (You tab, Delete my account),
+        your account and the spaces only you use are deleted straight away. Copies in our database provider’s backups
+        expire within [7] days. Records we must keep by law, such as invoices, are kept as the law requires. In spaces shared with others, your past
         entries stay as “Former member”, without your name or account, so shared balances stay correct.
       </p>
 
@@ -82,7 +84,8 @@ export default function Privacy() {
       <p>
         You can ask to access, correct, export or delete your data, object to or restrict how we use it, and complain
         to your data protection authority. In the Czech Republic that is the Office for Personal Data Protection
-        (ÚOOÚ). To use your rights, write to {mail}. We reply within one month.
+        (ÚOOÚ). When signed in, you can download your account data or delete your account yourself on the You tab. For
+        anything else, write to {mail}. We reply within one month.
       </p>
 
       <h2>Children</h2>
