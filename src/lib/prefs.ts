@@ -25,16 +25,17 @@ export const ACCENTS = [
 export type Accent = (typeof ACCENTS)[number]["id"];
 
 /**
- * Style (WCW-076): the page behind the cards, a tint and a quiet pattern, in
- * light and dark. Cards keep their own fills, so text contrast is unchanged.
- * CSS: `html[data-look]` in globals.css; the pattern is drawn by `.shell::before`.
+ * Style (WCW-076, WCW-086): a whole palette (page, cards, sheets, glass, lines,
+ * text, accent) and a quiet pattern, in light and dark. CSS: `html[data-look]`
+ * in globals.css; the pattern is drawn by `.shell::before`. `canvas` (light,
+ * dark) is the page colour, also used for the phone's status bar.
  */
 export const LOOKS = [
-  { id: "paper", label: "Paper" },
-  { id: "dusk", label: "Dusk" },
-  { id: "meadow", label: "Meadow" },
-  { id: "sky", label: "Sky" },
-  { id: "sand", label: "Sand" },
+  { id: "paper", label: "Paper", canvas: ["#FFF7F3", "#1A1225"] },
+  { id: "dusk", label: "Dusk", canvas: ["#F3EEFB", "#15122A"] },
+  { id: "meadow", label: "Meadow", canvas: ["#EEF3E4", "#121A14"] },
+  { id: "sky", label: "Sky", canvas: ["#E9F1FA", "#0E1621"] },
+  { id: "sand", label: "Sand", canvas: ["#F7EFE2", "#1C1712"] },
 ] as const;
 export type Look = (typeof LOOKS)[number]["id"];
 export type TextSize = "s" | "m" | "l" | "xl";
@@ -143,6 +144,11 @@ export function applyPrefs(p: Prefs, root: HTMLElement = document.documentElemen
   const set = (name: string, v: string | null) => (v === null ? root.removeAttribute(name) : root.setAttribute(name, v));
   set("data-accent", p.accent === "plum" ? null : p.accent);
   set("data-look", p.look === "paper" ? null : p.look);
+  // The phone's status bar matches the style's page (theme-color metas, one per scheme).
+  const canvas = (LOOKS.find((l) => l.id === p.look) ?? LOOKS[0]).canvas;
+  document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]').forEach((m) => {
+    m.content = (m.media || "").includes("dark") ? canvas[1] : canvas[0];
+  });
   set("data-text", p.textSize === "m" ? null : p.textSize);
   set("data-motion", p.motion === "reduced" ? "reduced" : null);
 }

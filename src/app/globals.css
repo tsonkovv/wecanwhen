@@ -503,6 +503,107 @@ p, .caption, .lead { text-wrap: pretty; }
 }
 } /* @layer app */
 
+/* Styles (WCW-086, src/lib/prefs.ts LOOKS): each is a whole palette, the page, cards,
+   sheets, glass, lines, text and accent, plus a quiet pattern behind the page, in light
+   and dark. Every text pair keeps 4.5:1 (e2e/contrast.cjs checks each style). These
+   come before the accent rules below on purpose: an accent picked in Settings wins
+   over the style's own; the first swatch ("plum") follows the style.
+   The pattern is a fixed layer under the app (.shell::before), never a
+   background-image on a text container. */
+html[data-look="dusk"] body:has(.shell) { background: light-dark(#F3EEFB, #15122A); }
+html[data-look="meadow"] body:has(.shell) { background: light-dark(#EEF3E4, #121A14); }
+html[data-look="sky"] body:has(.shell) { background: light-dark(#E9F1FA, #0E1621); }
+html[data-look="sand"] body:has(.shell) { background: light-dark(#F7EFE2, #1C1712); }
+/* Free time on Today (WCW-086): the hero "Next shared time" card, the week strip and
+   the hours strip take each style's own "free" tint, chosen to sit in its palette and
+   stay apart from its accent. Meadow keeps the brand lime. Space colour dots don't change. */
+html[data-look="dusk"] .shell .today-widget, html[data-look="dusk"] .shell .week-strip {
+  --color-background-green: light-dark(#FBE6EE, #43233A); --color-border-green: light-dark(#E7A9C0, #8E4D6E);
+  --color-text-green: light-dark(#6E1F3F, #FBE0EA); --color-icon-green: light-dark(#9A2C57, #F3B3CB);
+}
+html[data-look="sky"] .shell .today-widget, html[data-look="sky"] .shell .week-strip {
+  --color-background-green: light-dark(#DDF3EF, #173A37); --color-border-green: light-dark(#8FD3C6, #3F7F75);
+  --color-text-green: light-dark(#0F4A42, #D2F2EC); --color-icon-green: light-dark(#17695D, #9FDCD1);
+}
+html[data-look="sand"] .shell .today-widget, html[data-look="sand"] .shell .week-strip {
+  --color-background-green: light-dark(#F6EBC8, #3E3519); --color-border-green: light-dark(#DDC27A, #8A7533);
+  --color-text-green: light-dark(#5A4410, #F6EBC8); --color-icon-green: light-dark(#7A5C12, #E9D27F);
+}
+html[data-look] .shell .today-widget .swatch-dot.hue-green { background: light-dark(#C9D86A, #6B7A2E); }
+/* The brand-purple icon tiles (bell, preview date, Pro star) follow the style's accent. */
+html[data-look] .shell .tile.hue-purple { background: color-mix(in oklch, var(--color-accent) 14%, var(--color-background-surface)); color: var(--color-text-accent); }
+/* The page edge, safe areas and overscroll take the style's page colour too. */
+html[data-look="dusk"]:has(.shell) { background: light-dark(#F3EEFB, #15122A); }
+html[data-look="meadow"]:has(.shell) { background: light-dark(#EEF3E4, #121A14); }
+html[data-look="sky"]:has(.shell) { background: light-dark(#E9F1FA, #0E1621); }
+html[data-look="sand"]:has(.shell) { background: light-dark(#F7EFE2, #1C1712); }
+
+[data-look-swatch="paper"] { --color-background-body: light-dark(#FFF7F3, #1A1225); --look-pattern: none; --look-accent: light-dark(#3F2766, #C9A7F2); }
+
+html[data-look="dusk"] [data-astryx-theme], [data-look-swatch="dusk"] {
+  --color-background-body: light-dark(#F3EEFB, #15122A);
+  --color-background-surface: light-dark(#FDFBFF, #221D3D); --color-background-card: light-dark(#FDFBFF, #221D3D); --color-background-popover: light-dark(#FFFFFF, #28224A);
+  --color-background-muted: light-dark(#ECE4F7, #2D2650); --color-skeleton: light-dark(#ECE4F7, #2D2650); --color-track: light-dark(#E4DAF2, #3A3160);
+  --color-border: light-dark(#E4DAF2, #3A3160); --color-border-emphasized: light-dark(#D2C4EA, #4C4278); --color-border-control: light-dark(#A99CC8, #6E62A0);
+  --color-text-primary: light-dark(#221A45, #F5F2FF); --color-icon-primary: light-dark(#221A45, #F5F2FF);
+  --color-text-secondary: light-dark(#5E5780, #BDB6DA); --color-icon-secondary: light-dark(#5E5780, #BDB6DA); --color-text-disabled: light-dark(#ABA3C4, #6A6390);
+  --look-accent: light-dark(#34449E, #A9B6FF);
+  --color-accent: light-dark(#34449E, #A9B6FF); --color-on-accent: light-dark(#FFFFFF, #141A44);
+  --color-text-accent: light-dark(#34449E, #BCC6FF); --color-icon-accent: light-dark(#34449E, #BCC6FF);
+  --color-accent-muted: color-mix(in oklch, var(--color-accent) 22%, transparent); --focus-outline-color: var(--color-accent);
+  --look-ink: light-dark(rgba(52, 68, 158, .14), rgba(169, 182, 255, .10));
+  --look-pattern: radial-gradient(circle at 1px 1px, var(--look-ink) 1px, transparent 1.5px);
+  --look-size: 18px 18px;
+}
+
+html[data-look="meadow"] [data-astryx-theme], [data-look-swatch="meadow"] {
+  --color-background-body: light-dark(#EEF3E4, #121A14);
+  --color-background-surface: light-dark(#FBFDF7, #1B261E); --color-background-card: light-dark(#FBFDF7, #1B261E); --color-background-popover: light-dark(#FFFFFF, #212E25);
+  --color-background-muted: light-dark(#E4EBD6, #243228); --color-skeleton: light-dark(#E4EBD6, #243228); --color-track: light-dark(#DDE5CF, #2E3E32);
+  --color-border: light-dark(#DDE5CF, #2E3E32); --color-border-emphasized: light-dark(#C9D5B7, #3D5142); --color-border-control: light-dark(#A3B192, #5E7562);
+  --color-text-primary: light-dark(#1C2B1F, #EEF5EC); --color-icon-primary: light-dark(#1C2B1F, #EEF5EC);
+  --color-text-secondary: light-dark(#526152, #B3C4B3); --color-icon-secondary: light-dark(#526152, #B3C4B3); --color-text-disabled: light-dark(#A6B2A2, #5F6E60);
+  --look-accent: light-dark(#2C5A37, #9ED6A8);
+  --color-accent: light-dark(#2C5A37, #9ED6A8); --color-on-accent: light-dark(#FFFFFF, #0E2414);
+  --color-text-accent: light-dark(#2C6439, #ADE0B6); --color-icon-accent: light-dark(#2C6439, #ADE0B6);
+  --color-accent-muted: color-mix(in oklch, var(--color-accent) 22%, transparent); --focus-outline-color: var(--color-accent);
+  --look-ink: light-dark(rgba(44, 90, 55, .09), rgba(158, 214, 168, .06));
+  --look-pattern: repeating-linear-gradient(135deg, var(--look-ink) 0 1px, transparent 1px 12px);
+  --look-size: auto;
+}
+
+html[data-look="sky"] [data-astryx-theme], [data-look-swatch="sky"] {
+  --color-background-body: light-dark(#E9F1FA, #0E1621);
+  --color-background-surface: light-dark(#FAFCFF, #17212F); --color-background-card: light-dark(#FAFCFF, #17212F); --color-background-popover: light-dark(#FFFFFF, #1D2938);
+  --color-background-muted: light-dark(#DEE9F5, #1F2C3D); --color-skeleton: light-dark(#DEE9F5, #1F2C3D); --color-track: light-dark(#D6E3F0, #283849);
+  --color-border: light-dark(#D6E3F0, #283849); --color-border-emphasized: light-dark(#C0D3E7, #35485E); --color-border-control: light-dark(#9AB0C8, #566B85);
+  --color-text-primary: light-dark(#14273D, #EEF4FA); --color-icon-primary: light-dark(#14273D, #EEF4FA);
+  --color-text-secondary: light-dark(#4F6077, #AFBFD1); --color-icon-secondary: light-dark(#4F6077, #AFBFD1); --color-text-disabled: light-dark(#A3B2C4, #5E6D80);
+  --look-accent: light-dark(#1D4C82, #93C3F5);
+  --color-accent: light-dark(#1D4C82, #93C3F5); --color-on-accent: light-dark(#FFFFFF, #0A1F38);
+  --color-text-accent: light-dark(#1D5592, #A8CFF7); --color-icon-accent: light-dark(#1D5592, #A8CFF7);
+  --color-accent-muted: color-mix(in oklch, var(--color-accent) 22%, transparent); --focus-outline-color: var(--color-accent);
+  --look-ink: light-dark(rgba(29, 76, 130, .08), rgba(147, 195, 245, .055));
+  --look-pattern: linear-gradient(var(--look-ink) 1px, transparent 1px), linear-gradient(90deg, var(--look-ink) 1px, transparent 1px);
+  --look-size: 24px 24px;
+}
+
+html[data-look="sand"] [data-astryx-theme], [data-look-swatch="sand"] {
+  --color-background-body: light-dark(#F7EFE2, #1C1712);
+  --color-background-surface: light-dark(#FFFCF6, #27211A); --color-background-card: light-dark(#FFFCF6, #27211A); --color-background-popover: light-dark(#FFFFFF, #2E271F);
+  --color-background-muted: light-dark(#F0E5D2, #322A21); --color-skeleton: light-dark(#F0E5D2, #322A21); --color-track: light-dark(#EADDC8, #3E352A);
+  --color-border: light-dark(#EADDC8, #3E352A); --color-border-emphasized: light-dark(#DDCAAB, #52473A); --color-border-control: light-dark(#BCA88A, #7A6A56);
+  --color-text-primary: light-dark(#2E2116, #F8F1E8); --color-icon-primary: light-dark(#2E2116, #F8F1E8);
+  --color-text-secondary: light-dark(#67574A, #C7B8A6); --color-icon-secondary: light-dark(#67574A, #C7B8A6); --color-text-disabled: light-dark(#B9AC9C, #73675A);
+  --look-accent: light-dark(#873C1D, #F2B38E);
+  --color-accent: light-dark(#873C1D, #F2B38E); --color-on-accent: light-dark(#FFFFFF, #3A1608);
+  --color-text-accent: light-dark(#8F411F, #F5BF9E); --color-icon-accent: light-dark(#8F411F, #F5BF9E);
+  --color-accent-muted: color-mix(in oklch, var(--color-accent) 22%, transparent); --focus-outline-color: var(--color-accent);
+  --look-ink: light-dark(rgba(135, 60, 29, .05), rgba(242, 179, 142, .035));
+  --look-pattern: repeating-linear-gradient(0deg, var(--look-ink) 0 1px, transparent 1px 4px), repeating-linear-gradient(90deg, var(--look-ink) 0 1px, transparent 1px 4px);
+  --look-size: auto;
+}
+
 /* ---------- Personalisation (WCW-035, src/lib/prefs.ts) ----------
    Unlayered on purpose: beats the theme's layered tokens. Attributes are set on
    <html> by the boot script in app/layout.tsx before first paint. Each accent
@@ -529,36 +630,6 @@ html[data-accent="rose"] [data-astryx-theme] {
 html[data-accent="graphite"] [data-astryx-theme] {
   --color-accent: light-dark(#27272A, #E4E4E7); --color-on-accent: light-dark(#FFFFFF, #18181B);
   --color-text-accent: light-dark(#3F3F46, #E4E4E7); --color-icon-accent: light-dark(#3F3F46, #E4E4E7);
-}
-
-/* Style (WCW-076, src/lib/prefs.ts LOOKS): the page behind the cards, a tint and a
-   quiet pattern, light and dark. Only the page colour changes, so cards, sheets and
-   their text keep the theme's contrast. The pattern is a fixed layer under the app
-   (.shell::before), never a background-image on a text container. */
-[data-look-swatch="paper"] { --color-background-body: light-dark(#FFF7F3, #1A1225); --look-pattern: none; }
-html[data-look="dusk"] [data-astryx-theme], [data-look-swatch="dusk"] {
-  --color-background-body: light-dark(#F5EFFB, #1A1430);
-  --look-ink: light-dark(rgba(91, 59, 160, .14), rgba(201, 167, 242, .10));
-  --look-pattern: radial-gradient(circle at 1px 1px, var(--look-ink) 1px, transparent 1.5px);
-  --look-size: 18px 18px;
-}
-html[data-look="meadow"] [data-astryx-theme], [data-look-swatch="meadow"] {
-  --color-background-body: light-dark(#F3F6E4, #141B12);
-  --look-ink: light-dark(rgba(74, 100, 0, .08), rgba(230, 242, 154, .055));
-  --look-pattern: repeating-linear-gradient(135deg, var(--look-ink) 0 1px, transparent 1px 12px);
-  --look-size: auto;
-}
-html[data-look="sky"] [data-astryx-theme], [data-look-swatch="sky"] {
-  --color-background-body: light-dark(#EDF5FB, #0F1822);
-  --look-ink: light-dark(rgba(29, 95, 128, .075), rgba(191, 234, 252, .05));
-  --look-pattern: linear-gradient(var(--look-ink) 1px, transparent 1px), linear-gradient(90deg, var(--look-ink) 1px, transparent 1px);
-  --look-size: 24px 24px;
-}
-html[data-look="sand"] [data-astryx-theme], [data-look-swatch="sand"] {
-  --color-background-body: light-dark(#FAF2E4, #1E1812);
-  --look-ink: light-dark(rgba(122, 90, 0, .045), rgba(251, 227, 166, .03));
-  --look-pattern: repeating-linear-gradient(0deg, var(--look-ink) 0 1px, transparent 1px 4px), repeating-linear-gradient(90deg, var(--look-ink) 0 1px, transparent 1px 4px);
-  --look-size: auto;
 }
 
 /* Liquid glass fallbacks (WCW-076): solid surfaces when the phone asks for less

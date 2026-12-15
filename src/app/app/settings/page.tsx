@@ -58,6 +58,8 @@ export default function SettingsPage() {
     haptic("tap");
     if (message) toast(message, () => setPrefs(before));
   };
+  // With a style other than Paper, the first accent is that style's own colour.
+  const accentLabel = (a: (typeof ACCENTS)[number]) => (a.id === "plum" && p.look !== "paper" ? "Style" : a.label);
   const flip = <T extends string>(arr: T[], v: T) => (arr.includes(v) ? arr.filter((x) => x !== v) : [...arr, v]);
   // Setup answers aren't settings: they don't count as changes and survive a reset.
   const changed = JSON.stringify({ ...p, work: null, ageRange: null }) !== JSON.stringify(DEFAULT_PREFS);
@@ -97,13 +99,13 @@ export default function SettingsPage() {
                 type="button"
                 role="radio"
                 aria-checked={p.accent === a.id}
-                aria-label={a.label}
+                aria-label={accentLabel(a)}
                 className="accent-swatch"
                 data-swatch={a.id}
                 onClick={() => p.accent !== a.id && change({ accent: a.id }, `${a.label} accent`)}
               >
                 <span aria-hidden />
-                <small>{a.label}</small>
+                <small>{accentLabel(a)}</small>
               </button>
             ))}
           </div>
