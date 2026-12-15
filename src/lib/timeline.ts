@@ -1,7 +1,7 @@
 import { findCandidateWindows } from "./domain/availability";
 import { addDays, atLocal } from "./dates";
 import { participantsFor } from "./plan";
-import { isProSpace } from "./proSpaces";
+import { hasPro, PRO_PREVIEW } from "./pro";
 import { inScope, ME, type Space, type State } from "./store";
 
 /**
@@ -74,9 +74,8 @@ export function dayTimeline(s: State, space: Space, day: string): { start: numbe
  * NEXT_PUBLIC_PRO_PREVIEW=1 at build time opens it for previews and tests.
  */
 export const TIMELINE_NEEDS_PRO = true;
-const PREVIEW = process.env.NEXT_PUBLIC_PRO_PREVIEW === "1";
 
-export function timelineUnlocked(spaceId: string, isPro: (id: string) => boolean = isProSpace, preview = PREVIEW): boolean {
+export function timelineUnlocked(spaceId: string, isPro: (id: string) => boolean = hasPro, preview = PRO_PREVIEW): boolean {
   return !TIMELINE_NEEDS_PRO || preview || isPro(spaceId);
 }
 

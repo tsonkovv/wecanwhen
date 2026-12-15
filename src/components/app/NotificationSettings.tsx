@@ -15,7 +15,7 @@ import { PageHeader, SectionHeader, Tile } from "@/components/ui/kit";
 import { INSTALL_HOW } from "@/lib/guideContent";
 import { installPlatform } from "@/lib/installPrompt";
 import { useAccount } from "@/lib/cloud/auth";
-import { useEntitledSpaces } from "@/lib/proTrial";
+import { useEntitledSpaces } from "@/lib/pro";
 import { fmtTime, atLocal, todayISO } from "@/lib/dates";
 import { haptic } from "@/lib/prefs";
 import {

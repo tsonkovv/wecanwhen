@@ -21,7 +21,7 @@ import { recordError } from "./diagnostics";
 import type { Together } from "./domain/together";
 import { personIntervals } from "./together";
 import { isProSpace } from "./proSpaces";
-import { isTrialSpace } from "./proTrial";
+import { hasPro } from "./pro";
 import { answer as answerRsvp, type Answer } from "./domain/whosIn";
 
 export const ME = "me";
@@ -296,7 +296,7 @@ export const ownedSharedCount = (s: State) => ownedFree(s).length;
 export function spaceMemberCap(s: State, spaceId: string | null): number {
   const sp = spaceId ? spaceById(s, spaceId) : undefined;
   // A running free trial gives the Pro size too (WCW-065, private.space_entitled); counting owned spaces stays paid-only.
-  if (sp && (isProSpace(sp.id) || isTrialSpace(sp.id))) return memberCap(true);
+  if (sp && hasPro(sp.id)) return memberCap(true);
   if (sp && sp.owner !== ME) return memberCap(false);
   return memberCap(false, ownedFree(s, spaceId ?? undefined).map((x) => x.members.length));
 }
@@ -447,7 +447,7 @@ export const actions = {
     if (sp.kind === "personal") throw new ActionError("Your personal space is just for you.");
     // Spaces already over the limit keep everyone; only new people are refused.
     const cap = spaceMemberCap(s, spaceId);
-    if (sp.members.length >= cap) throw new ActionError(isProSpace(spaceId) ? `This space is full (${cap} people on Pro).` : fullOnFree(cap));
+    if (sp.members.length >= cap) throw new ActionError(hasPro(spaceId) ? `This space is full (${cap} people on Pro).` : fullOnFree(cap));
     update((st) => ({ spaces: st.spaces.map((x) => (x.id === spaceId ? { ...x, members: [...x.members, { id: uid(), name: name.trim() }] } : x)) }));
   },
   removeMember(spaceId: string, memberId: string) {
