@@ -71,6 +71,9 @@ const tick = async (loc) => { await loc.evaluate((e) => e.scrollIntoView({ block
   ok(await vis('text=When works for everyone?'), 'poll created from Find time');
   const option = () => p.getByRole('tabpanel').getByRole('checkbox').first();
   await tick(option());
+  // Close the loop (WCW-045): whoever hasn't voted gets a ready-made nudge for the share sheet
+  await p.getByRole('button', { name: 'Nudge Robin' }).click();
+  ok(await vis('text=/Nudge (ready|copied|not sent)|Couldn’t open sharing/'), 'nudge for the one who hasn’t voted');
   await p.getByRole('combobox', { name: 'Voting as' }).click();
   await p.getByRole('option', { name: 'Robin' }).click();
   await tick(option());
