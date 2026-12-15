@@ -21,6 +21,7 @@ import { cloudEnabled } from "@/lib/cloud/client";
 import { AuthAside, AuthPeek } from "./AuthVisual";
 import { AuthError, sendCode, useAccount, verifyCode } from "@/lib/cloud/auth";
 import { noteSignUp } from "@/lib/channelCount";
+import { noteSignupStep } from "@/lib/signupCount";
 import { CodeInput } from "@/components/ui/CodeInput";
 import { InAppBrowserNotice } from "@/components/InAppBrowserNotice";
 import "@/components/ui/refine.css";
@@ -71,7 +72,7 @@ export function Onboarding({ setupOnly = false, onDone }: { setupOnly?: boolean;
     return (
       <SetupFlow
         knownName={profileName}
-        onFinish={(first) => { if (first) withBudget(actions.createSpace(first.name, first.kind, first.people), first); onDone?.(); }}
+        onFinish={(first) => { if (first) { withBudget(actions.createSpace(first.name, first.kind, first.people), first); noteSignupStep("signup_space"); } onDone?.(); }}
       />
     );
   }
@@ -152,13 +153,13 @@ function AuthCard({ mode, onMode, onSent }: { mode: "signup" | "signin"; onMode:
     if (signup && !name.trim()) { setNameErr("Add your first name so your people know it’s you."); return; }
     void run(async () => {
       const to = await sendCode(email, signup ? name.trim() : undefined);
-      if (signup) { actions.setName(name.trim()); markSetupPending(); }
+      if (signup) { actions.setName(name.trim()); markSetupPending(); noteSignupStep("signup_code_sent"); }
       setSentTo(to);
       setCode("");
       onSent(true);
     });
   };
-  const verify = (c = code) => { if (sentTo) void run(async () => { await verifyCode(sentTo, c); if (signup) noteSignUp(); }); };
+  const verify = (c = code) => { if (sentTo) void run(async () => { await verifyCode(sentTo, c); if (signup) { noteSignUp(); noteSignupStep("signup_done"); } }); };
   const step = !sentTo ? 1 : 2;
 
   return (

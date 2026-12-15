@@ -4,7 +4,7 @@ import { Card } from "@astryxdesign/core/Card";
 import { HStack } from "@astryxdesign/core/HStack";
 import { List, ListItem } from "@astryxdesign/core/List";
 import { Icon } from "@astryxdesign/core/Icon";
-import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
+import { FitSegmented } from "@/components/ui/FitSegmented";
 import { Selector } from "@astryxdesign/core/Selector";
 import { Switch } from "@astryxdesign/core/Switch";
 import { Text } from "@astryxdesign/core/Text";
@@ -144,12 +144,12 @@ export default function SettingsPage() {
           </div>
         </VStack>
         <Text weight="semibold">{tr("Text size")}</Text>
-        <SegmentedControl label={tr("Text size")} value={p.textSize} onChange={(v) => change({ textSize: v as TextSize })} layout="fill">
-          <SegmentedControlItem value="s" label={tr("Small")} />
-          <SegmentedControlItem value="m" label={tr("Default")} />
-          <SegmentedControlItem value="l" label={tr("Large")} />
-          <SegmentedControlItem value="xl" label={tr("Larger")} />
-        </SegmentedControl>
+        <FitSegmented
+          label={tr("Text size")}
+          value={p.textSize}
+          onChange={(v) => change({ textSize: v as TextSize })}
+          options={[{ value: "s", label: tr("Small") }, { value: "m", label: tr("Default") }, { value: "l", label: tr("Large") }, { value: "xl", label: tr("Larger") }]}
+        />
         <Card padding={4} variant="muted" aria-label={tr("Preview")}>
           <HStack gap={3} vAlign="center">
             <Tile hue="purple">{new Date(sample).getDate()}</Tile>
@@ -195,11 +195,12 @@ export default function SettingsPage() {
           presentation="adaptive"
         />
         <Text weight="semibold">{tr("Clock")}</Text>
-        <SegmentedControl label={tr("Clock")} value={p.clock} onChange={(v) => change({ clock: v as Clock })} layout="fill">
-          <SegmentedControlItem value="auto" label={tr("Automatic")} />
-          <SegmentedControlItem value="12" label={tr("12-hour")} />
-          <SegmentedControlItem value="24" label={tr("24-hour")} />
-        </SegmentedControl>
+        <FitSegmented
+          label={tr("Clock")}
+          value={p.clock}
+          onChange={(v) => change({ clock: v as Clock })}
+          options={[{ value: "auto", label: tr("Automatic") }, { value: "12", label: tr("12-hour") }, { value: "24", label: tr("24-hour") }]}
+        />
         <Text type="supporting" color="secondary" hasTabularNumbers>
           {tr("Next week starts {date}. Times look like {time}.", { date: fmtDateShort(weekFrom), time: fmtTime(sample) })}
         </Text>

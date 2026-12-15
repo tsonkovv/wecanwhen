@@ -28,7 +28,7 @@ import { KIND_ICON } from "@/components/app/add/kinds";
 import { haptic } from "@/lib/prefs";
 import { celebrate } from "@/lib/celebrate";
 import { moment } from "@/lib/moments";
-import { holdKey, swipeFor, type ItemAction } from "./ItemMenu";
+import { MoreButton, holdKey, swipeFor, type ItemAction } from "./ItemMenu";
 import { tr } from "@/lib/i18n";
 
 export function PageHeader({ title, subtitle, end, eyebrow }: { title: ReactNode; subtitle?: ReactNode; end?: ReactNode; eyebrow?: ReactNode }) {
@@ -209,17 +209,24 @@ export function useTaskRows(s: State, showSpace: boolean) {
             <Text hasStrikethrough={t.done} color={t.done ? "secondary" : "primary"} weight="medium">{t.title}</Text>
           </HStack>
         }
-        description={meta || undefined}
+        description={wrapped(meta)}
         startContent={<CheckboxInput label={`Done: ${t.title}`} isLabelHidden value={t.done} onChange={(on) => { if (on !== t.done) finish(t.id); }} />}
         endContent={
-          t.due && t.due < todayISO() && !t.done ? <Text type="supporting" color="inherit" className="text-attention">Overdue</Text>
-          : isNew ? <Badge label="New for you" variant="purple" />
-          : undefined
+          // The quiet three-dot sits on every row that has actions (WCW-101), same menu as a hold.
+          <HStack gap={1} vAlign="center">
+            {t.due && t.due < todayISO() && !t.done ? <Text type="supporting" color="inherit" className="text-attention">Overdue</Text>
+            : isNew ? <Badge label="New for you" variant="purple" />
+            : null}
+            <MoreButton label={`More for ${t.title}`} actions={actionsFor(t.id)} />
+          </HStack>
         }
       />
     );
   };
 }
+
+/** A row's quiet line as a node, so a long one wraps to a second line instead of ending in "…". */
+const wrapped = (line?: string) => (line ? <Text type="supporting" color="secondary">{line}</Text> : undefined);
 
 /** Hold a shopping item for its menu (WCW-093): wrap its rows in `<HoldMenu {...shopMenu}>`. */
 export function useShopMenu() {
@@ -274,9 +281,14 @@ export function useShopRows(s: State) {
       {...holdKey(x.id)}
       swipe={swipeFor(x.id, actionsFor(x.id))}
       label={<Text hasStrikethrough={x.done} color={x.done ? "secondary" : "primary"} weight="medium">{x.title}</Text>}
-      description={shopTouchLine(s, x)}
+      description={wrapped(shopTouchLine(s, x))}
       startContent={<CheckboxInput label={`In the basket: ${x.title}`} isLabelHidden value={x.done} onChange={(on) => { if (on !== x.done) tick(x.id); }} />}
-      endContent={x.qty ? <Text type="supporting" color="secondary" hasTabularNumbers>× {x.qty}</Text> : undefined}
+      endContent={
+        <HStack gap={1} vAlign="center">
+          {x.qty ? <Text type="supporting" color="secondary" hasTabularNumbers>× {x.qty}</Text> : null}
+          <MoreButton label={`More for ${x.title}`} actions={actionsFor(x.id)} />
+        </HStack>
+      }
     />
     );
   };

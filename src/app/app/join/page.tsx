@@ -15,7 +15,9 @@ import { useAccount } from "@/lib/cloud/auth";
 import { cloudEnabled } from "@/lib/cloud/client";
 import { claimInvite, InviteError } from "@/lib/cloud/sync";
 import { actions, useAppState } from "@/lib/store";
-import { joinGreeting, readInviteHash } from "@/lib/domain/inviteLink";
+import { readInviteHash } from "@/lib/domain/inviteLink";
+import { joinGreeting } from "@/lib/inviteText";
+import { useI18n } from "@/lib/i18n";
 
 const KEY = "wcw-invite";
 const NAMES = "wcw-invite-names";
@@ -25,6 +27,7 @@ export default function JoinPage() {
   const router = useRouter();
   const s = useAppState();
   const { ready, session } = useAccount();
+  const { tr } = useI18n();
   const [token, setToken] = useState<string | null>(null);
   const [names, setNames] = useState({ space: "", by: "" });
   const [name, setName] = useState("");
@@ -80,7 +83,7 @@ export default function JoinPage() {
       sessionStorage.removeItem(NAMES);
       router.push(`/app/space?id=${spaceId}`);
     } catch (e) {
-      setMsg(e instanceof InviteError ? e.message : "Couldn’t join. Check your connection and try again.");
+      setMsg(e instanceof InviteError ? e.message : tr("Couldn’t join. Check your connection and try again."));
       setBusy(false);
     }
   }
@@ -90,10 +93,10 @@ export default function JoinPage() {
   const step = !session ? 1 : 2;
   const nameField = (
     <TextInput
-      label="Your name"
+      label={tr("Your name")}
       value={name}
       onChange={(v) => { setName(v.slice(0, 40)); if (nameErr) setNameErr(""); }}
-      placeholder="What should they call you?"
+      placeholder={tr("What should they call you?")}
       autoComplete="given-name"
       enterKeyHint="next"
       width="100%"
@@ -107,32 +110,32 @@ export default function JoinPage() {
       <PageHeader title={greeting.title} subtitle={greeting.subtitle} />
       {!token ? (
         <Card variant="muted">
-          <EmptyState isCompact title="This invite link is incomplete" description="Ask the person who invited you for a new link." actions={<Button variant="secondary" label="Open the app" href="/app" />} />
+          <EmptyState isCompact title={tr("This invite link is incomplete")} description={tr("Ask the person who invited you for a new link.")} actions={<Button variant="secondary" label={tr("Open the app")} href="/app" />} />
         </Card>
       ) : !cloudEnabled ? (
         <Card variant="muted">
-          <EmptyState isCompact title="Joining isn’t switched on yet" description="Joining needs an account, which isn’t available in this version yet." />
+          <EmptyState isCompact title={tr("Joining isn’t switched on yet")} description={tr("Joining needs an account, which isn’t available in this version yet.")} />
         </Card>
       ) : !ready ? (
         <Skeleton height={160} />
       ) : (
         <>
           <VStack gap={1}>
-            <Text type="supporting" color="secondary" className="tnum">Step {step} of 2 · {step === 1 ? "Your name and email" : "Joining"}</Text>
-            <ProgressBar label="Joining progress" isLabelHidden value={step === 1 ? 33 : 75} />
+            <Text type="supporting" color="secondary" className="tnum">{tr("Step {step} of {total}", { step, total: 2 })} · {step === 1 ? tr("Your name and email") : tr("Joining")}</Text>
+            <ProgressBar label={tr("Joining progress")} isLabelHidden value={step === 1 ? 33 : 75} />
           </VStack>
           {!session ? (
-            <AccountSection embedded lead={nameField} beforeSend={() => (autoJoin.current = !!name.trim()) || (setNameErr("Add your name so they know it’s you."), false)} />
+            <AccountSection embedded lead={nameField} beforeSend={() => (autoJoin.current = !!name.trim()) || (setNameErr(tr("Add your name so they know it’s you.")), false)} />
           ) : !linked ? (
-            <Card><Text color="secondary" aria-busy="true">Getting your account ready…</Text></Card>
+            <Card><Text color="secondary" aria-busy="true">{tr("Getting your account ready…")}</Text></Card>
           ) : busy && !msg ? (
-            <Card><Text color="secondary" aria-busy="true" role="status">Joining the space…</Text></Card>
+            <Card><Text color="secondary" aria-busy="true" role="status">{tr("Joining the space…")}</Text></Card>
           ) : (
             <Card>
               <form noValidate onSubmit={(e) => { e.preventDefault(); void join(); }}>
                 <VStack gap={3}>
                   <TextInput
-                    label="Your name in this space"
+                    label={tr("Your name in this space")}
                     value={name}
                     onChange={(v) => { setName(v.slice(0, 40)); if (msg) setMsg(""); }}
                     autoComplete="given-name"
@@ -142,8 +145,8 @@ export default function JoinPage() {
                     size="lg"
                     status={msg ? { type: "error", message: msg } : undefined}
                   />
-                  <Button type="submit" variant="primary" size="lg" width="100%" label="Join space" isLoading={busy} isDisabled={!name.trim()} />
-                  <Text type="supporting" color="secondary" textWrap="pretty">Members of a space see its calendar, lists, polls and expenses. Your personal space stays private.</Text>
+                  <Button type="submit" variant="primary" size="lg" width="100%" label={tr("Join space")} isLoading={busy} isDisabled={!name.trim()} />
+                  <Text type="supporting" color="secondary" textWrap="pretty">{tr("Members of a space see its calendar, lists, polls and expenses. Your personal space stays private.")}</Text>
                 </VStack>
               </form>
             </Card>

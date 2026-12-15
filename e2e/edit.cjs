@@ -74,6 +74,20 @@ const data = (p) => p.evaluate(() => JSON.parse(localStorage.getItem('wcw-data-v
   await menu.getByRole('menuitem', { name: 'Edit' }).click();
   const shop = sheet('Change item');
   await shop.waitFor();
+  await shop.getByRole('textbox', { name: 'Item' }).fill('Bananas');
+  // How many by tap: the quick 6, then one less and two more = 7, and the line says it.
+  const qtyRow = shop.getByRole('group', { name: 'How many' });
+  ok(await shop.getByRole('button', { name: 'One less' }).isDisabled(), 'one is the least: − is off at 1');
+  await qtyRow.getByRole('button', { name: '6', exact: true }).click();
+  ok((await shop.getByRole('textbox', { name: 'Item' }).inputValue()) === '6 Bananas', 'the quick 6 writes “6 Bananas”');
+  await shop.getByRole('button', { name: 'One less' }).click();
+  await shop.getByRole('button', { name: 'One less' }).click();
+  await shop.getByRole('button', { name: 'One less' }).click();
+  ok((await shop.getByRole('textbox', { name: 'Item' }).inputValue()) === '3 Bananas', '− steps down one at a time');
+  const sizes = await qtyRow.locator('button').evaluateAll((bs) => bs.map((b) => Math.round(b.getBoundingClientRect().height)));
+  ok(sizes.every((h) => h >= 40), `stepper and quick amounts are ≥ 40 px (${sizes.join(', ')})`);
+  await shop.getByRole('textbox', { name: 'Item' }).fill('500 g flour');
+  ok(!(await shop.getByRole('group', { name: 'How many' }).count()), 'a weight is not a count: no stepper');
   await shop.getByRole('textbox', { name: 'Item' }).fill('3 Bananas');
   await shop.getByRole('button', { name: 'Save' }).click();
   await p.waitForTimeout(600);

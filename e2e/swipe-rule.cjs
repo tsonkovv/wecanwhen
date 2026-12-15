@@ -1,6 +1,7 @@
 // One swipe rule on every list (WCW-101): right to left deletes (with Undo),
 // left to right shows Edit (and More for the rest of the menu). Checked on
-// to-dos, groceries, Today, plans, costs, notes and people, plus: a long swipe
+// to-dos, groceries, Today, plans, costs, notes and people (each row also has
+// its three-dot button), plus: a long swipe
 // right on a row whose only verb is Edit opens it, More opens the hold menu,
 // a vertical drag still scrolls and a drag from the screen's edge moves no row.
 //   BASE_URL=http://localhost:3000 node e2e/swipe-rule.cjs
@@ -126,8 +127,16 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
   ok(await shown(btn(note, 'Delete')), 'note: right to left uncovers Delete');
   await shut();
   await drag(note, 140);
-  ok(await shown(btn(note, 'Copy')), 'note: left to right uncovers Copy');
-  await shut();
+  ok(await shown(btn(note, 'Edit')) && await shown(btn(note, 'More')), 'note: left to right uncovers Edit and More, like every list');
+  await tap(btn(note, 'Edit'));
+  const box = p.getByRole('dialog').getByRole('textbox', { name: 'Note' });
+  await box.waitFor({ timeout: 3000 });
+  ok((await box.inputValue()).length > 0, 'note: Edit brings its words back');
+  await box.fill('Spare key is with the neighbours');
+  await p.getByRole('button', { name: 'Save note' }).click();
+  await p.getByText('Note saved').first().waitFor({ timeout: 3000 });
+  ok((await data()).notes.some((x) => x.text === 'Spare key is with the neighbours'), 'note: saved in place');
+  await p.waitForTimeout(600);
 
   // People: Remove asks first, so the row stays.
   await p.goto(`${B}/app/space?id=${home}&tab=people`);
@@ -141,6 +150,16 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
   ok((await data()).spaces.find((s) => s.id === home).members.length === 2, 'person: Remove asks first, nobody is removed by a swipe');
   await p.keyboard.press('Escape');
   await p.waitForTimeout(400);
+
+  // The quiet three-dot is on every row that swipes, on every list.
+  for (const tab of ['tasks', 'shopping', 'money', 'notes']) {
+    await p.goto(`${B}/app/space?id=${home}&tab=${tab}`);
+    const rows = p.locator('li[data-hold-key]');
+    await rows.first().waitFor();
+    const n = await rows.count();
+    const dots = await p.locator('li[data-hold-key]').filter({ has: p.getByRole('button', { name: /^More for / }) }).count();
+    ok(n > 0 && dots === n, `${tab}: every row has its three-dot button (${dots}/${n})`);
+  }
 
   // Today and Calendar use the same rows.
   await p.goto(`${B}/app`);
