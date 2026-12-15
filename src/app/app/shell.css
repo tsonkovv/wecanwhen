@@ -41,7 +41,7 @@
     background: color-mix(in oklch, var(--color-background-surface) 82%, transparent);
     backdrop-filter: saturate(1.4) blur(18px);
     -webkit-backdrop-filter: saturate(1.4) blur(18px);
-    box-shadow: 0 10px 30px -12px var(--color-shadow), 0 1px 2px var(--color-shadow);
+    box-shadow: var(--shadow-med);
   }
   .shell .nav ul { list-style: none; margin: 0 auto; padding: 0; max-width: 520px; display: grid; grid-template-columns: repeat(5, 1fr); align-items: center; gap: 2px; }
   .shell .nav .tab {
@@ -56,9 +56,10 @@
   .shell .nav .add {
     width: 56px; height: 56px; margin: -22px auto 0; border: 0; border-radius: 20px; cursor: pointer;
     display: grid; place-items: center; color: var(--color-on-accent); background: var(--color-accent);
-    box-shadow: 0 10px 22px -8px color-mix(in oklch, var(--color-accent) 70%, transparent), inset 0 1px 0 rgba(255,255,255,.18);
+    box-shadow: var(--shadow-accent);
   }
   .shell .nav .add svg { width: 26px; height: 26px; }
+  .shell .nav .add:active { box-shadow: var(--shadow-accent-pressed); }
   .shell .nav .add .label { display: none; }
   .shell .nav .brand { display: none; }
   .shell .main { padding-bottom: calc(var(--nav-h) + env(safe-area-inset-bottom) + 40px); }
@@ -86,10 +87,10 @@
   }
 
   @media (prefers-reduced-motion: no-preference) {
-    .shell .nav .tab, .shell .nav .add { transition: transform var(--duration-fast) var(--ease-standard), color var(--duration-fast) var(--ease-standard); }
+    .shell .nav .tab, .shell .nav .add { transition: transform var(--duration-fast) var(--ease-standard), color var(--duration-fast) var(--ease-standard), box-shadow var(--duration-fast) var(--ease-standard); }
     .shell .nav .tab:active { transform: scale(.94); transition-duration: 90ms; }
     /* Anticipation: the Add button dips and turns before it springs back. */
-    .shell .nav .add:active { transform: scale(.88) rotate(-10deg); transition-duration: 90ms; }
+    .shell .nav .add:active { transform: scale(.88) rotate(-10deg); box-shadow: var(--shadow-accent-pressed); transition-duration: 90ms; }
     .shell .nav .add svg { transition: transform var(--duration-medium) var(--ease-entrance); }
     .shell .nav .add:hover svg { transform: rotate(90deg); }
   }
@@ -97,7 +98,7 @@
 
 @layer app {
   /* Tiles: brand pastel squares for dates, initials and icons. */
-  .tile { flex: none; display: inline-grid; place-items: center; font-family: var(--font-family-heading); font-weight: 800; font-variant-numeric: tabular-nums; border-radius: var(--radius-element); }
+  .tile { flex: none; display: inline-grid; place-items: center; box-shadow: var(--shadow-bevel); font-family: var(--font-family-heading); font-weight: 800; font-variant-numeric: tabular-nums; border-radius: var(--radius-element); }
   .tile-sm { width: 32px; height: 32px; font-size: 13px; border-radius: 10px; }
   .tile-md { width: 44px; height: 44px; font-size: 17px; border-radius: 14px; }
   .tile-lg { width: 56px; height: 56px; font-size: 22px; border-radius: 18px; }
@@ -215,6 +216,9 @@
      keep its natural height so the flex row centres the value in the taller box. */
   .astryx-time-input input[type="time"],
   .astryx-date-input input[type="date"] { height: auto; align-self: center; }
+  /* Depth (WCW-069): Astryx disables buttons with aria-disabled, which the theme
+     can't key on. A button you can't press sits flat on the page. */
+  .astryx-button[aria-disabled="true"] { box-shadow: none; transform: none; }
 }
 
 /* QA-07: shown above every page while saves to this device fail. */

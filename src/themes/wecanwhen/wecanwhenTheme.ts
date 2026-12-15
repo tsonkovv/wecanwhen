@@ -10,6 +10,75 @@ import { neutralTheme } from "@astryxdesign/theme-neutral/built";
 
 export const colorModes = ["light", "dark"];
 
+/*
+ * Depth (WCW-069). One elevation scale, lit from above like paper on a desk:
+ * a tight contact shadow, a soft key shadow and a wide ambient one, all tinted
+ * with the plum ink in light (never grey) and near-black in dark, plus a 1 px
+ * rim light along the top edge so a surface reads as a material, not a flat
+ * fill. Every level has the same four layers (contact, key, ambient, inset
+ * rim), so a change of level, or a press, interpolates smoothly.
+ * Shadows only, never background images: text stays on a plain fill, so the
+ * contrast guard (e2e/contrast.cjs) still measures every card.
+ */
+const ink = (a: number) => `rgba(46, 22, 73, ${a})`;
+const night = (a: number) => `rgba(8, 4, 14, ${a})`;
+const lit = (a: number) => `rgba(255, 255, 255, ${a})`;
+const ld = (light: string, dark: string) => `light-dark(${light}, ${dark})`;
+const depth = {
+  low: [
+    `0 1px 1px ${ld(ink(0.06), night(0.5))}`,
+    `0 3px 8px -2px ${ld(ink(0.09), night(0.45))}`,
+    `0 16px 30px -14px ${ld(ink(0.26), night(0.75))}`,
+    `inset 0 1px 0 ${ld(lit(0.6), lit(0.09))}`,
+  ],
+  med: [
+    `0 1px 2px ${ld(ink(0.08), night(0.5))}`,
+    `0 8px 18px -6px ${ld(ink(0.12), night(0.5))}`,
+    `0 24px 48px -18px ${ld(ink(0.34), night(0.8))}`,
+    `inset 0 1px 0 ${ld(lit(0.75), lit(0.11))}`,
+  ],
+  high: [
+    `0 2px 4px ${ld(ink(0.06), night(0.4))}`,
+    `0 12px 28px -8px ${ld(ink(0.14), night(0.5))}`,
+    `0 36px 72px -20px ${ld(ink(0.34), night(0.75))}`,
+    `inset 0 1px 0 ${ld(lit(0.85), lit(0.1))}`,
+  ],
+  // Pressed: the surface meets the page. Key and ambient collapse, the rim
+  // turns into a faint inner shade along the top.
+  pressed: [
+    `0 0 1px ${ld(ink(0.08), night(0.45))}`,
+    `0 1px 2px -1px ${ld(ink(0.06), night(0.3))}`,
+    `0 2px 4px -4px ${ld(ink(0), night(0))}`,
+    `inset 0 1px 2px ${ld(ink(0.08), night(0.35))}`,
+  ],
+  // The accent button and the tab bar's + key: a coloured key shadow in light,
+  // a lit top edge and a darker bottom edge so it reads as a raised key.
+  accent: [
+    `0 1px 1px ${ld(ink(0.18), night(0.5))}`,
+    `0 6px 14px -6px ${ld("color-mix(in oklch, var(--color-accent) 70%, transparent)", night(0.6))}`,
+    `inset 0 1px 0 ${ld(lit(0.22), lit(0.5))}`,
+    `inset 0 -2px 0 ${ld(night(0.18), ink(0.16))}`,
+  ],
+  accentPressed: [
+    `0 0 1px ${ld(ink(0.2), night(0.5))}`,
+    `0 2px 4px -3px ${ld("color-mix(in oklch, var(--color-accent) 50%, transparent)", night(0.4))}`,
+    `inset 0 1px 2px ${ld(night(0.2), ink(0.2))}`,
+    `inset 0 -1px 0 ${ld(lit(0.08), lit(0.2))}`,
+  ],
+  // Small pastel tiles (dates, initials, icons): a glazed bevel, no drop shadow.
+  bevel: [
+    `inset 0 1px 0 ${ld(lit(0.55), lit(0.08))}`,
+    `inset 0 -1px 0 ${ld(ink(0.07), night(0.3))}`,
+  ],
+  // Wells (muted cards, tracks): pressed into the page.
+  recessed: [
+    `inset 0 1px 2px ${ld(ink(0.07), night(0.35))}`,
+    `inset 0 -1px 0 ${ld(lit(0.6), lit(0.04))}`,
+  ],
+};
+const shadow = (layers: string[]) => layers.join(", ");
+const press = "transform var(--duration-fast, 150ms) var(--ease-standard, ease), box-shadow var(--duration-fast, 150ms) var(--ease-standard, ease)";
+
 export const wecanwhenTheme = defineTheme({
   name: "wecanwhen",
   extends: neutralTheme,
@@ -20,6 +89,29 @@ export const wecanwhenTheme = defineTheme({
   radius: { base: 6, multiplier: 1.6 },
   motion: { tempo: 0.9, character: "expressive" },
   components: {
+    // Depth (WCW-069): cards sit just above the page; overlays float higher.
+    card: {
+      base: { boxShadow: "var(--shadow-low)" },
+      "elevation:med": { boxShadow: "var(--shadow-med)" },
+      "elevation:high": { boxShadow: "var(--shadow-high)" },
+      "variant:muted": { boxShadow: "var(--shadow-recessed)" },
+      "variant:transparent": { boxShadow: "none" },
+    },
+    // Tappable cards press into the page and come back up.
+    "clickable-card": {
+      base: { boxShadow: "var(--shadow-low)", transition: press, ":active": { boxShadow: "var(--shadow-pressed)", transform: "translateY(1px) scale(0.99)" } },
+      "variant:muted": { boxShadow: "var(--shadow-recessed)" },
+      "variant:transparent": { boxShadow: "none" },
+    },
+    "bottom-sheet": { base: { boxShadow: "var(--shadow-high)" } },
+    popover: { base: { boxShadow: "var(--shadow-med)" } },
+    button: {
+      "variant:primary": { boxShadow: "var(--shadow-accent)", transition: press, ":active": { boxShadow: "var(--shadow-accent-pressed)", transform: "translateY(1px)" }, ":disabled": { boxShadow: "none", transform: "none" } },
+      "variant:secondary": { boxShadow: "var(--shadow-low)", transition: press, ":active": { boxShadow: "var(--shadow-pressed)", transform: "translateY(1px)" }, ":disabled": { boxShadow: "none", transform: "none" } },
+    },
+    // The selected segment is a raised thumb on a recessed track.
+    "segmented-control": { base: { boxShadow: "var(--shadow-recessed)" } },
+    "segmented-control-item": { selected: { boxShadow: "var(--shadow-low)" } },
     // Unpressed toggles read as chips (an outline says "tap me": affordance); pressed fills with the accent.
     "toggle-button": {
       base: { borderWidth: "1px", borderStyle: "solid", borderColor: "var(--color-border-emphasized)", backgroundColor: "var(--color-background-surface)", borderRadius: "999px" },
@@ -60,6 +152,10 @@ export const wecanwhenTheme = defineTheme({
     "--color-skeleton": ["#F1EAF0", "#33274A"],
     "--color-track": ["#EDE4F3", "#3D2F52"],
     "--color-shadow": ["rgba(46, 22, 73, 0.12)", "rgba(0, 0, 0, 0.35)"],
+    // Elevation scale (see `depth` above).
+    "--shadow-low": shadow(depth.low),
+    "--shadow-med": shadow(depth.med),
+    "--shadow-high": shadow(depth.high),
     "--focus-outline-color": ["#7C5CEB", "#C9A7F2"],
     // Status: lime = success/confirmed, coral = attention
     "--color-success": ["#3F7A00", "#E6F29A"],
@@ -100,5 +196,13 @@ export const wecanwhenTheme = defineTheme({
     "--color-border-yellow": ["#F0CF7A", "#8C7337"],
     "--color-icon-yellow": ["#7A5A00", "#FBE3A6"],
     "--color-text-yellow": ["#664A00", "#FDEDC5"],
+  },
+  // Depth roles the core scale has no name for; app CSS reads them too.
+  localTokens: {
+    "--shadow-pressed": shadow(depth.pressed),
+    "--shadow-accent": shadow(depth.accent),
+    "--shadow-accent-pressed": shadow(depth.accentPressed),
+    "--shadow-bevel": shadow(depth.bevel),
+    "--shadow-recessed": shadow(depth.recessed),
   },
 });
