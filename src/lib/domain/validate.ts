@@ -45,7 +45,7 @@ export const ITEM_CHECKS: Record<string, Check> = {
   events: rec({ id: str, spaceId: str, title: str, start: num, end: num, allDay: bool, note: opt(str), fromPollId: opt(str), rsvp: opt(rsvpMap) }),
   availability: rec({ id: str, spaceId: str, memberId: str, start: num, end: num, status: oneOf(STATUSES) }),
   tasks: rec({ id: str, spaceId: str, title: str, due: opt(str), assignee: opt(str), done: bool, createdAt: num }),
-  shopping: rec({ id: str, spaceId: str, title: str, qty: opt(str), done: bool, createdAt: num }),
+  shopping: rec({ id: str, spaceId: str, title: str, qty: opt(str), done: bool, createdAt: num, addedBy: opt(str), doneBy: opt(str), doneAt: opt(num), editedBy: opt(str), editedAt: opt(num) }),
   notes: rec({ id: str, spaceId: str, text: str, createdAt: num }),
   polls: rec({
     id: str, spaceId: str, question: str, options: listOf(pollOption), deadline: opt(str),
@@ -54,6 +54,8 @@ export const ITEM_CHECKS: Record<string, Check> = {
   expenses: rec({ id: str, spaceId: str, title: str, paidBy: str, currency: oneOf(CURRENCIES), totalMinor: int, shares: listOf(share), date: str }),
   settlements: rec({ id: str, spaceId: str, from: str, to: str, currency: oneOf(CURRENCIES), amountMinor: int, date: str }),
   budgets: rec({ id: str, spaceId: str, currency: oneOf(CURRENCIES), monthlyMinor: int, updatedAt: num, categories: opt(listOf(budgetCategory)) }),
+  // Who did what on a list (WCW-102). `list` and `action` are plain text so a newer release may add kinds.
+  activity: rec({ id: str, spaceId: str, list: str, itemId: str, title: str, action: str, by: str, at: num }),
 };
 
 const PROFILE_DEFAULT = { name: "", onboarded: false, currency: "EUR" };

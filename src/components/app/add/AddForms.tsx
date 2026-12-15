@@ -497,8 +497,8 @@ function ShopItemForm({ s, opts, onDone }: FormProps) {
         if (!title) return setErr("What should it say?");
         const next = { ...item, title, qty };
         if (!qty) delete next.qty;
-        actions.put("shopping", next);
-        onDone({ message: `Saved ${qty ? `${qty} ${title}` : title}`, href: `/app/space?id=${item.spaceId}&tab=shopping`, undo: () => actions.put("shopping", item) });
+        const undo = actions.editShopping(next);
+        onDone({ message: `Saved ${qty ? `${qty} ${title}` : title}`, href: `/app/space?id=${item.spaceId}&tab=shopping`, undo });
       }}
     >
       <TextInput
@@ -532,7 +532,7 @@ function ShoppingForm({ s, opts, onDone }: FormProps) {
         onDone({
           message: ids.length === 1 ? "1 item added" : `${ids.length} items added`,
           href: `/app/space?id=${spaceId}&tab=shopping`,
-          undo: () => ids.forEach((id) => actions.deleteShopping(id)),
+          undo: () => actions.unaddShopping(ids),
         });
       }}
     >
