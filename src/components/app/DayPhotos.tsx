@@ -36,8 +36,8 @@ import {
   myMemberId, photoSpaces, postPhoto, refreshPhotos, removePhoto, reportPhoto, saveName, toggleHeartOn, useDayPhotos,
 } from "@/lib/cloud/dayPhotos";
 import { haptic } from "@/lib/prefs";
-import { momentFeel } from "@/lib/moments";
 import { withMark } from "@/components/ui/MomentMark";
+import { DoneButton, holdDone } from "@/components/ui/DoneButton";
 import { ME, memberName, spaceById, type State } from "@/lib/store";
 import "./day-photos.css";
 
@@ -320,6 +320,7 @@ function ShareSheet({ s, draft, spaceIds, onClose }: { s: State; draft: { file: 
   const [spaceId, setSpaceId] = useState(spaceIds[0] ?? "");
   const [caption, setCaption] = useState("");
   const [busy, setBusy] = useState(false);
+  const [shared, setShared] = useState(false);
   const [err, setErr] = useState("");
   const toast = useToast();
   const sp = spaceById(s, spaceId);
@@ -338,11 +339,13 @@ function ShareSheet({ s, draft, spaceIds, onClose }: { s: State; draft: { file: 
           Everyone in {sp?.name ?? "this space"} sees it for 30 days. Location and camera details are removed on your phone before it’s sent.
         </Text>
         {err && <FieldStatus type="error" variant="detached" message={err} />}
-        <Button
+        <DoneButton
           variant="primary"
           size="lg"
           width="100%"
           label={sp ? `Share with ${sp.name}` : "Share"}
+          isDone={shared}
+          doneLabel="Shared"
           isLoading={busy}
           isDisabled={!spaceId}
           onClick={async () => {
@@ -350,7 +353,9 @@ function ShareSheet({ s, draft, spaceIds, onClose }: { s: State; draft: { file: 
             setErr("");
             try {
               await postPhoto(s, spaceId, draft.file, caption);
-              momentFeel("photo"); // the print develops in the toast (WCW-100)
+              // The button says it's done (T-060), then the print develops in the toast (WCW-100).
+              setShared(true);
+              await holdDone();
               toast({ body: withMark("photo", `Shared with ${sp?.name ?? "your space"}.`) });
               onClose();
             } catch (e) {
