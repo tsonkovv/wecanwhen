@@ -116,6 +116,24 @@ describe("parseIcsBusy: repeating events", () => {
     expect(r).toEqual(["2027-03-22T08:00", "2027-03-29T07:00"]);
   });
 
+  it("a time repeated when clocks go back is the earlier one (RFC 5545)", () => {
+    // 02:30 happens twice in Prague on 25 Oct 2026: first at UTC+2 (00:30Z), then at UTC+1 (01:30Z).
+    const r = busy(cal(ev("UID:1", "DTSTART;TZID=Europe/Prague:20261025T023000", "DURATION:PT30M")), utc("2026-10-24T00:00:00Z"), utc("2026-10-26T00:00:00Z"));
+    expect(r.busy[0].start).toBe(utc("2026-10-25T00:30:00Z"));
+  });
+
+  it("a time the clocks skip moves past the gap", () => {
+    // 02:30 doesn't exist in Prague on 28 Mar 2027: it reads as 03:30 CEST (01:30Z).
+    const r = busy(cal(ev("UID:1", "DTSTART;TZID=Europe/Prague:20270328T023000", "DURATION:PT30M")), utc("2027-03-27T00:00:00Z"), utc("2027-03-29T00:00:00Z"));
+    expect(r.busy[0].start).toBe(utc("2027-03-28T01:30:00Z"));
+  });
+
+  it("every other week follows WKST when a Sunday is in BYDAY (RFC 5545 example)", () => {
+    const rule = (wkst: string) => starts(cal(ev("UID:1", "DTSTART:20270504T090000Z", "DTEND:20270504T100000Z", `RRULE:FREQ=WEEKLY;INTERVAL=2;COUNT=4;BYDAY=TU,SU;WKST=${wkst}`)));
+    expect(rule("MO").map((s) => s.slice(0, 10))).toEqual(["2027-05-04", "2027-05-09", "2027-05-18", "2027-05-23"]);
+    expect(rule("SU").map((s) => s.slice(0, 10))).toEqual(["2027-05-04", "2027-05-16", "2027-05-18", "2027-05-30"]);
+  });
+
   it("an unknown rule keeps the first time and is counted", () => {
     const r = busy(cal(ev("UID:1", "DTSTART:20270510T060000Z", "DTEND:20270510T070000Z", "RRULE:FREQ=MONTHLY;BYSETPOS=-1;BYDAY=MO,TU")));
     expect(r.busy).toHaveLength(1);
