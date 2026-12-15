@@ -213,6 +213,7 @@ export function useTaskRows(s: State, showSpace: boolean) {
 
 /** Hold a shopping item for its menu (WCW-093): wrap its rows in `<HoldMenu {...shopMenu}>`. */
 export function useShopMenu() {
+  const add = useAdd();
   const { tick, remove } = useShopVerbs();
   const actionsFor = (id: string): ItemAction[] => {
     const x = getState().shopping.find((i) => i.id === id);
@@ -221,6 +222,7 @@ export function useShopMenu() {
       x.done
         ? { id: "back", label: "Back on the list", icon: "undo", onSelect: () => tick(x.id) }
         : { id: "got", label: "Got it", icon: "check", onSelect: () => tick(x.id) },
+      { id: "edit", label: "Edit", icon: "pencil", onSelect: () => add("shopping", { shopId: x.id }) },
       { id: "remove", label: "Remove", icon: "trash", isDestructive: true, onSelect: () => remove(x.id) },
     ];
   };
