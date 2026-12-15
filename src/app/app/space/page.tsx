@@ -25,6 +25,7 @@ import { TextInput } from "@astryxdesign/core/TextInput";
 import { VStack } from "@astryxdesign/core/VStack";
 import { useAdd } from "@/components/app/add/AddSheet";
 import { SpaceBadge } from "@/components/app/SpaceBadge";
+import { BuyAgain } from "@/components/app/add/BuyAgain";
 import { glyph } from "@/components/ui/glyph";
 import { SectionHeader, Tile, useShopRows, useTaskRows, useUndoToast } from "@/components/ui/kit";
 import { celebrate } from "@/lib/celebrate";
@@ -163,6 +164,7 @@ function Shopping({ s, sp }: { s: State; sp: Space }) {
   return (
     <>
       <QuickAdd label="Add shopping items" placeholder="2 milk, bread, eggs…" onAdd={(v) => actions.addShopping(sp.id, v.split(","))} />
+      <BuyAgain spaceId={sp.id} onList={items.map((x) => x.title)} onPick={(t) => actions.addShopping(sp.id, [t])} />
       {open.length === 0 ? (
         <Card variant="muted"><EmptyState isCompact title="Nothing to buy yet" description="Type it above. “Milk, eggs, limes” adds all three." /></Card>
       ) : (

@@ -262,8 +262,12 @@
     .whosin-tally, .vote-count { animation: tick-in var(--dur-quick) cubic-bezier(.23, 1, .32, 1); }
     .vote-count { display: inline-block; }
     .poll-won { animation: won-in var(--dur-move) var(--ease-spring); }
+    /* WCW-069: a chip read from what you typed settles in beside the field. */
+    .quick-chip { animation: chip-in var(--dur-quick) cubic-bezier(.23, 1, .32, 1); }
   }
 }
+.quick-chip { display: inline-flex; }
+@keyframes chip-in { from { opacity: 0; transform: translateY(3px) scale(.96); } }
 @keyframes tick-in { from { opacity: .3; transform: translateY(4px); } }
 @keyframes won-in { from { transform: scale(.97); } }
 
