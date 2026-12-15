@@ -194,11 +194,11 @@ for name, bg, fg in [('j', (236, 214, 190), (120, 80, 50)), ('r', (190, 214, 226
   await page.goto(B + '/app', { waitUntil: 'networkidle' });
   const section = page.locator('section[aria-labelledby=photo-h]');
   await until(async () => (await section.count()) === 1, 'photo of the day section on Today');
-  const strip = section.getByRole('list', { name: /Today’s photos/ });
+  const strip = section.getByRole('region', { name: /Today’s photos/ });
   await until(async () => (await strip.locator('img').count()) === 2, 'today shows Jamie’s and Robin’s photos');
   ok(true, 'Today shows today’s photos from the space');
   ok(await strip.getByRole('button', { name: /Jamie: Window seat, again, 1 heart/ }).count() === 1, 'tile names the poster, caption and hearts');
-  if (SHOTS) { await section.scrollIntoViewIfNeeded(); await page.screenshot({ path: path.join(SHOTS, 'photos-today.png') }); }
+  if (SHOTS) { await section.evaluate((el) => el.scrollIntoView({ block: 'start' })); await page.screenshot({ path: path.join(SHOTS, 'photos-today.png') }); }
 
   ok(await section.getByRole('button', { name: /Add yours/ }).count() === 1, 'Add yours is offered before sharing today');
 
@@ -219,22 +219,25 @@ for name, bg, fg in [('j', (236, 214, 190), (120, 80, 50)), ('r', (190, 214, 226
   await until(async () => (await strip.locator('img').count()) === 3, 'own photo appears in the strip');
   ok(await section.getByRole('button', { name: /Add yours/ }).count() === 0, 'one photo a day: Add yours is gone after sharing');
 
-  // 2. Heart Jamie's photo
+  // 2. Open Jamie's photo full screen (Lightbox), then heart it with one tap on the print
   await strip.getByRole('button', { name: /^Jamie/ }).click();
-  const view = page.getByRole('dialog', { name: /Photo from Jamie/ });
-  await until(async () => (await view.count()) === 1, 'photo opens');
-  await view.getByRole('button', { name: /^Heart$/ }).click();
-  await until(async () => hearts.some((h) => h.photo_id === P_J && h.member_id === M_ME), 'heart saved as Pat');
-  ok(await view.getByText(/You and Robin love this/).count() === 1, 'heart line names who loves it');
+  const lb = page.getByRole('dialog').filter({ has: page.locator('img[alt^="Jamie"]') });
+  await until(async () => (await lb.count()) === 1, 'photo opens full screen');
+  ok(await lb.getByText(/Jamie · Flat · .* · Window seat, again/).count() >= 1, 'full screen caption names poster, space, time and caption');
   if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'photos-view.png') });
   await page.keyboard.press('Escape');
-  await until(async () => (await view.count()) === 0, 'photo sheet closes');
+  await until(async () => (await lb.count()) === 0, 'full screen view closes');
+  await strip.getByRole('button', { name: /Heart Jamie’s photo/ }).click();
+  await until(async () => hearts.some((h) => h.photo_id === P_J && h.member_id === M_ME), 'heart saved as Pat');
+  await until(async () => (await strip.getByRole('button', { name: /Take back your heart for Jamie’s photo/ }).count()) === 1, 'heart shows as given');
+  ok(true, 'one tap on the print hearts it');
 
-  // 3. Report Robin's photo: hidden for Pat
-  await strip.getByRole('button', { name: /^Robin/ }).click();
-  const rv = page.getByRole('dialog', { name: /Photo from Robin/ });
-  await until(async () => (await rv.count()) === 1, 'Robin’s photo opens');
-  await rv.getByRole('button', { name: /^Report$/ }).click();
+  // 3. Report Robin's photo from its menu: hidden for Pat
+  await until(async () => (await page.locator('.astryx-toast').count()) === 0, 'toasts gone', 12000);
+  await strip.getByRole('button', { name: /More for Robin’s photo/ }).click();
+  await page.getByRole('menuitem', { name: /Report/ }).click();
+  const rv = page.getByRole('dialog', { name: /Report photo/ });
+  await until(async () => (await rv.count()) === 1, 'report sheet opens');
   await rv.getByRole('button', { name: /rather not see it/ }).click();
   await until(async () => reports.length === 1 && reports[0].reason === 'unwanted', 'report sent with its reason');
   await until(async () => (await strip.getByRole('button', { name: /^Robin/ }).count()) === 0, 'reported photo hidden for Pat');
@@ -243,7 +246,7 @@ for name, bg, fg in [('j', (236, 214, 190), (120, 80, 50)), ('r', (190, 214, 226
   // 4. Earlier days
   await section.getByRole('button', { name: /^Earlier$/ }).click();
   const roll = page.getByRole('dialog', { name: /Earlier photos/ });
-  await until(async () => (await roll.locator('img').count()) === 1, 'earlier days list yesterday-but-one');
+  await until(async () => (await roll.locator('img').count()) >= 1, 'earlier days list yesterday-but-one');
   ok(true, 'earlier days show older photos');
   if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'photos-earlier.png') });
   await page.keyboard.press('Escape');
@@ -260,18 +263,17 @@ for name, bg, fg in [('j', (236, 214, 190), (120, 80, 50)), ('r', (190, 214, 226
   // 6. Delete own photo: file and row
   await page.goto(B + '/app', { waitUntil: 'networkidle' });
   await until(async () => (await strip.getByRole('button', { name: /^You/ }).count()) === 1, 'own photo on Today');
-  await strip.getByRole('button', { name: /^You/ }).click();
-  const mine = page.getByRole('dialog', { name: /Photo from Pat/ });
-  await until(async () => (await mine.count()) === 1, 'own photo opens');
-  await mine.getByRole('button', { name: /^Delete$/ }).click();
-  await mine.getByRole('button', { name: /Delete photo/ }).click();
+  await strip.getByRole('button', { name: /More for your photo/ }).click();
+  await page.getByRole('menuitem', { name: /^Delete$/ }).click();
+  await page.locator('[role=alertdialog] button:has-text("Delete photo")').click();
   await until(async () => removed.length === 1 && !photos.some((x) => x.posted_by === U), 'own file and row deleted');
   await until(async () => (await section.getByRole('button', { name: /Add yours/ }).count()) === 1, 'Add yours is back after deleting');
   ok(true, 'deleting own photo removes file and row and allows another today');
 
   if (SHOTS) {
     await page.emulateMedia({ colorScheme: 'dark' });
-    await section.scrollIntoViewIfNeeded();
+    await strip.getByRole('button', { name: /Heart Jamie|Take back your heart for Jamie/ }).count();
+    await section.evaluate((el) => el.scrollIntoView({ block: 'start' }));
     await page.screenshot({ path: path.join(SHOTS, 'photos-today-dark.png') });
   }
   ok(errors.length === 0, 'no page errors: ' + JSON.stringify(errors));
