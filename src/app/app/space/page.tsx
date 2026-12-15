@@ -1,4 +1,5 @@
 "use client";
+import { peopleCount, splitWays } from "@/lib/counts";
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AlertDialog } from "@astryxdesign/core/AlertDialog";
@@ -109,7 +110,7 @@ function SpaceInner({ id, requested }: { id: string | null; requested: TabKey | 
         <HStack gap={3} vAlign="center" justify="between">
           <VStack gap={1}>
             <Heading level={1} type="display-3">{sp.name}</Heading>
-            <Text color="secondary">{sp.kind === "personal" ? "Only you" : `${sp.members.length} people`} · Private space</Text>
+            <Text color="secondary">{sp.kind === "personal" ? "Only you" : peopleCount(sp.members.length)} · Private space</Text>
           </VStack>
           <SpaceBadge space={sp} large />
         </HStack>
@@ -442,7 +443,7 @@ function Money({ s, sp }: { s: State; sp: Space }) {
                 <ListItem
                   key={e.id}
                   label={<Text weight="semibold">{e.title}</Text>}
-                  description={`${nameOf(s, e.paidBy)} paid · split ${e.shares.length} ways · ${fmtDayShort(atLocal(e.date, "12:00"))}`}
+                  description={`${nameOf(s, e.paidBy)} paid · ${splitWays(e.shares.length)} · ${fmtDayShort(atLocal(e.date, "12:00"))}`}
                   endContent={
                     <HStack gap={1} vAlign="center">
                       <Text weight="semibold" hasTabularNumbers>{fmt(e.totalMinor, e.currency)}</Text>
@@ -522,7 +523,7 @@ function People({ sp }: { sp: Space }) {
   const showUpgrade = billingEnv().enabled && !pro && sp.kind !== "personal" && sp.owner === ME && sp.members.length >= cap;
   // Spaces made before the smaller limits (WCW-D71) keep everyone; nobody new can be added.
   const peopleLine = sp.members.length > cap
-    ? `${sp.members.length} people. On ${pro ? "Pro" : "Free"} this space holds up to ${cap}, so nobody new can be added.`
+    ? `${peopleCount(sp.members.length)}. On ${pro ? "Pro" : "Free"} this space holds up to ${cap}, so nobody new can be added.`
     : `${sp.members.length} of ${cap} people on ${pro ? "Pro" : "Free"}`;
   const invite = async (memberId?: string, who?: string) => {
     setErr("");

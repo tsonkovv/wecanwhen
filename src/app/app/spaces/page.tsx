@@ -1,4 +1,5 @@
 "use client";
+import { peopleCount } from "@/lib/counts";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { AvatarGroup } from "@astryxdesign/core/AvatarGroup";
@@ -68,7 +69,7 @@ export default function SpacesPage() {
                 href={`/app/space?id=${sp.id}`}
                 startContent={<SpaceBadge space={sp} />}
                 label={<Text weight="semibold">{sp.name}</Text>}
-                description={`${kindLabel[sp.kind]} · ${sp.kind === "personal" ? "only you" : `${sp.members.length} people`}${openItems ? ` · ${openItems} open` : ""}`}
+                description={`${kindLabel[sp.kind]} · ${sp.kind === "personal" ? "only you" : peopleCount(sp.members.length)}${openItems ? ` · ${openItems} open` : ""}`}
                 endContent={
                   sp.kind !== "personal" ? (
                     <AvatarGroup size="sm">{sp.members.slice(0, 4).map((m) => <Avatar key={m.id} name={m.id === ME ? s.profile.name : m.name} tooltip={false} />)}</AvatarGroup>
