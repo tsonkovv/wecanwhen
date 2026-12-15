@@ -98,7 +98,7 @@
   @media (max-width: 360px) {
     .shell .nav { inset-inline: max(8px, env(safe-area-inset-left)) max(8px, env(safe-area-inset-right)); padding: 4px; }
     .shell .nav ul { gap: 0; }
-    .shell .nav .tab { padding-inline: 8px; font-size: 12px; letter-spacing: 0; }
+    .shell .nav .tab { padding-inline: 6px; font-size: 12px; letter-spacing: 0; }
     .shell .nav .tab[aria-current="page"] .tab-label > span { padding-inline-start: 4px; }
     .shell .nav li.add-item { padding-inline: 0; }
     .shell .nav .add { width: 52px; height: 52px; margin-top: -20px; }
