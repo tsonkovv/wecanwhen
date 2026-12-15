@@ -249,7 +249,7 @@ function Polls({ s, sp }: { s: State; sp: Space }) {
   return (
     <>
       {/* Same add as every other tab (WCW-069): type the question here, the poll sheet opens with it. */}
-      <QuickAdd label="Ask a question" placeholder="Where should we eat?" onAdd={(v) => add("poll", { spaceId: sp.id, title: v.trim() })} />
+      <QuickAdd label="Ask a question" placeholder="Where should we eat?" onAdd={(v) => add("poll", { spaceId: sp.id, inSpace: true, title: v.trim() })} />
       {sp.members.length > 1 && polls.length > 0 && (
         <HStack><Selector label="Voting as" value={voter} onChange={(v) => v && setVoter(v)} options={sp.members.map((m) => ({ value: m.id, label: nameOf(s, m.id) }))} presentation="adaptive" variant="secondary" /></HStack>
       )}
@@ -309,9 +309,10 @@ function Polls({ s, sp }: { s: State; sp: Space }) {
                               onChange={(on) => { if (on !== o.votes.includes(voter)) { if (on) haptic("tap"); actions.toggleVote(p.id, o.id, voter); } }}
                             />
                           )}
-                          <Text key={o.votes.length} weight="semibold" hasTabularNumbers className="vote-count">{o.votes.length}</Text>
+                          {total > 0 && <Text key={o.votes.length} weight="semibold" hasTabularNumbers className="vote-count">{o.votes.length}</Text>}
                         </HStack>
-                        <ProgressBar label={`${o.label} votes`} isLabelHidden value={total ? (o.votes.length / total) * 100 : 0} variant={win ? "success" : "accent"} />
+                        {/* No votes yet: plain rows. Bars only once there is something to compare. */}
+                        {total > 0 && <ProgressBar label={`${o.label} votes`} isLabelHidden value={(o.votes.length / total) * 100} variant={win ? "success" : "accent"} />}
                       </VStack>
                     </Card>
                     {leading && (
@@ -402,7 +403,7 @@ function Money({ s, sp }: { s: State; sp: Space }) {
   }), []);
   return (
     <>
-      <Button variant="primary" size="lg" width="100%" label="Split a cost" icon={<Icon icon={glyph("plus")} />} onClick={() => add("expense", { spaceId: sp.id })} />
+      <Button variant="primary" size="lg" width="100%" label="Split a cost" icon={<Icon icon={glyph("plus")} />} onClick={() => add("expense", { spaceId: sp.id, inSpace: true })} />
       <BudgetBoard s={s} sp={sp} place="space" />
       {expenses.length === 0 && (
         <Card variant="muted"><EmptyState isCompact title="No shared costs yet" description="WeCanWhen keeps track of who owes whom. It never moves money." /></Card>
@@ -579,25 +580,34 @@ function People({ sp }: { sp: Space }) {
       setErr(x instanceof InviteError ? x.message : "Couldn’t create an invite link. Check your connection.");
     }
   };
+  // Same menu as every other row (WCW-069): no loose remove icon.
+  const memberActions = (id: string): ItemAction[] => {
+    const m = sp.members.find((x) => x.id === id);
+    if (!m || m.id === ME) return [];
+    return [{ id: "remove", label: "Remove from space", icon: "x", isDestructive: true, onSelect: () => { const why = memberRemovalBlock(s, sp.id, m.id); setErr(why ?? ""); if (!why) setRemoving({ id: m.id, name: m.name }); } }];
+  };
   return (
     <>
       <Card padding={0}>
+        <HoldMenu actionsFor={memberActions} label={(id) => `Actions for ${sp.members.find((m) => m.id === id)?.name ?? "this person"}`}>
         <List hasDividers>
           {sp.members.map((m) => (
             <ListItem
               key={m.id}
+              {...(m.id !== ME ? holdKey(m.id) : {})}
               startContent={<Avatar name={m.id === ME ? s.profile.name : m.name} tooltip={false} />}
               label={<Text weight="semibold">{m.id === ME ? (s.profile.name.trim() ? `${s.profile.name.trim()} (you)` : "You") : m.name}</Text>}
               description={m.id === sp.owner ? "Owner" : m.account ? "Member" : linked ? "Not joined yet" : "Member"}
               endContent={
                 <HStack gap={1}>
                   {linked && m.id !== ME && !m.account && sp.owner === ME && <Button variant="secondary" label="Invite" onClick={() => invite(m.id, m.name)} />}
-                  {m.id !== ME && <IconButton size="lg" variant="ghost" label={`Remove ${m.name}`} icon={<Icon icon={glyph("x")} />} onClick={() => { const why = memberRemovalBlock(s, sp.id, m.id); setErr(why ?? ""); if (!why) setRemoving({ id: m.id, name: m.name }); }} />}
+                  {m.id !== ME && <MoreButton label={`More for ${m.name}`} actions={memberActions(m.id)} />}
                 </HStack>
               }
             />
           ))}
         </List>
+        </HoldMenu>
       </Card>
       <QuickAdd
         label="Add a person"

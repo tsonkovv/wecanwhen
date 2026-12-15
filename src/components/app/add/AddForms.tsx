@@ -56,6 +56,8 @@ export type AddOptions = {
   eventId?: string;
   expenseId?: string;
   shopId?: string;
+  /** Opened from inside a space (its tab): the space is given, so the form doesn't ask. */
+  inSpace?: boolean;
   /** Plan in a free stretch (Today by hour, WCW-066): start and end as HH:MM on `date`. */
   from?: string;
   to?: string;
@@ -211,7 +213,7 @@ function EventForm({ s, opts, onDone }: FormProps) {
           </HStack>
         )}
       </VStack>
-      {!editing && <SpaceChoice s={s} value={spaceId} onChange={setSpaceId} />}
+      {!editing && !opts.inSpace && <SpaceChoice s={s} value={spaceId} onChange={setSpaceId} />}
       <VStack gap={2}>
         <DateInput label="Day" value={asDate(date)} onChange={(v) => v && setPick((p) => ({ ...p, date: v }))} format="date_weekday" weekStartsOn={weekStartDay()} />
         <ChipStrip>
@@ -342,7 +344,7 @@ function TaskForm({ s, opts, onDone }: FormProps) {
           </HStack>
         )}
       </VStack>
-      {!editing && <SpaceChoice s={s} value={spaceId} onChange={(id) => { setSpaceId(id); setWho(""); setOnlyMe(false); }} />}
+      {!editing && !opts.inSpace && <SpaceChoice s={s} value={spaceId} onChange={(id) => { setSpaceId(id); setWho(""); setOnlyMe(false); }} />}
       <VStack gap={2}>
         <Text type="label">{pro ? "Day" : "Due"}</Text>
         <ChipStrip>
@@ -542,7 +544,7 @@ function ShoppingForm({ s, opts, onDone }: FormProps) {
         status={err ? { type: "error", message: err } : undefined}
       />
       <BuyAgain spaceId={spaceId} onList={onList} onPick={(t) => { setText((v) => (v.trim() ? `${v.replace(/[\s,]+$/, "")}, ${t}` : t)); setErr(""); }} />
-      <SpaceChoice s={s} value={spaceId} onChange={setSpaceId} />
+      {!opts.inSpace && <SpaceChoice s={s} value={spaceId} onChange={setSpaceId} />}
     </Form>
   );
 }
@@ -561,7 +563,7 @@ function NoteForm({ s, opts, onDone }: FormProps) {
       }}
     >
       <TextArea label="Note" rows={5} value={text} onChange={(v) => { setText(v); setErr(""); }} maxLength={2000} placeholder="Wi-Fi password, door code, gift ideas…" status={err ? { type: "error", message: err } : undefined} />
-      <SpaceChoice s={s} value={spaceId} onChange={setSpaceId} />
+      {!opts.inSpace && <SpaceChoice s={s} value={spaceId} onChange={setSpaceId} />}
     </Form>
   );
 }
@@ -621,7 +623,7 @@ function PollForm({ s, opts, onDone }: FormProps) {
         )}
         {asksForDate(q) && <Text type="supporting" color="secondary">Picking a date? Find time compares everyone’s free days and turns the winner into a plan.</Text>}
       </VStack>
-      <SpaceChoice s={s} value={spaceId} onChange={setSpaceId} sharedOnly />
+      {!opts.inSpace && <SpaceChoice s={s} value={spaceId} onChange={setSpaceId} sharedOnly />}
       <VStack gap={2}>
         <Text type="label">Options</Text>
         {options.map((o, i) => (
@@ -755,7 +757,7 @@ function ExpenseForm({ s, opts, onDone }: FormProps) {
           </HStack>
         ) : null}
       </VStack>
-      {!editing && <SpaceChoice
+      {!editing && !opts.inSpace && <SpaceChoice
         s={s}
         sharedOnly
         value={spaceId}
