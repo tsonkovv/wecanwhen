@@ -29,13 +29,17 @@ import { PLAN_LIMITS, type SpaceKind } from "@/lib/domain/entitlements";
 import type { BudgetCategory } from "@/lib/domain/budget";
 import type { Currency } from "@/lib/domain/money";
 import { BudgetFields, readDraft, startingDraft, type BudgetDraft } from "@/components/app/BudgetFields";
+import { msg, tr, trc } from "@/lib/i18n";
 
 export const kinds: { kind: SpaceKind; label: string; hint: string; icon: IconName; hue: "orange" | "green" | "purple" | "blue" }[] = [
-  { kind: "couple", label: "Couple", hint: "Two schedules, one life", icon: "heart", hue: "orange" },
-  { kind: "household", label: "Home", hint: "Groceries, chores, shifts", icon: "home", hue: "green" },
-  { kind: "friends", label: "Friends", hint: "Polls, plans, split costs", icon: "users", hue: "purple" },
-  { kind: "family", label: "Family", hint: "Everyone in the loop", icon: "layers", hue: "blue" },
+  { kind: "couple", label: msg("Couple"), hint: msg("Two schedules, one life"), icon: "heart", hue: "orange" },
+  { kind: "household", label: msg("Home"), hint: msg("Groceries, chores, shifts"), icon: "home", hue: "green" },
+  { kind: "friends", label: msg("Friends"), hint: msg("Polls, plans, split costs"), icon: "users", hue: "purple" },
+  { kind: "family", label: msg("Family"), hint: msg("Everyone in the loop"), icon: "layers", hue: "blue" },
 ];
+
+/** A kind's name in the app's language; "Home" is the household, not the home screen (WCW-099). */
+const kindText = (k: (typeof kinds)[number]) => (k.kind === "household" ? trc("space", "Home") : tr(k.label));
 
 /**
  * First shared space to create, or null for "Just me" (personal space only).
@@ -53,11 +57,11 @@ const BUDGET_ASKED = new Set<SpaceKind>(["couple", "household", "family"]);
 export function AgePicker({ value, onChange }: { value: AgeRange | null; onChange: (a: AgeRange) => void }) {
   return (
     <VStack gap={2}>
-      <Text type="label" id="age-label">Your age</Text>
+      <Text type="label" id="age-label">{tr("Your age")}</Text>
       <HStack gap={2} wrap="wrap" role="group" aria-labelledby="age-label">
         {AGE_RANGES.map((a) => (
-          <ToggleButton key={a.id} label={a.label} size="md" isPressed={value === a.id} pressedIcon={<Icon icon={glyph("check")} />} onPressedChange={() => onChange(a.id)}>
-            {a.label}
+          <ToggleButton key={a.id} label={tr(a.label)} size="md" isPressed={value === a.id} pressedIcon={<Icon icon={glyph("check")} />} onPressedChange={() => onChange(a.id)}>
+            {tr(a.label)}
           </ToggleButton>
         ))}
       </HStack>
@@ -77,23 +81,23 @@ const WORK_LOOK: Record<Work, { icon: IconName; hue: "orange" | "green" | "purpl
 export function WorkStep({ name, value, onPick }: { name: string; value: Work | null; onPick: (w: Work | null) => void }) {
   return (
     <VStack gap={4} className="onboard-step">
-      <Heading level={1} type="display-3" textWrap="balance">{name ? `When do you work, ${name}?` : "When do you work?"}</Heading>
-      <Text color="secondary" textWrap="pretty">So free time is easier to find. You can change it in Settings.</Text>
-      <SelectableCardGroup label="When you work" isLabelHidden value={value ?? ""} onChange={(v: string) => onPick(v as Work)}>
+      <Heading level={1} type="display-3" textWrap="balance">{name ? tr("When do you work, {name}?", { name }) : tr("When do you work?")}</Heading>
+      <Text color="secondary" textWrap="pretty">{tr("So free time is easier to find. You can change it in Settings.")}</Text>
+      <SelectableCardGroup label={tr("When you work")} isLabelHidden value={value ?? ""} onChange={(v: string) => onPick(v as Work)}>
         {WORK.map((w) => (
-          <SelectableCard key={w.id} value={w.id} label={w.label} padding={3} width="100%">
+          <SelectableCard key={w.id} value={w.id} label={tr(w.label)} padding={3} width="100%">
             <HStack gap={3} vAlign="center">
               <Tile hue={WORK_LOOK[w.id].hue}><Icon icon={glyph(WORK_LOOK[w.id].icon)} /></Tile>
               <VStack gap={0.5}>
-                <Text weight="semibold">{w.label}</Text>
-                <Text type="supporting" color="secondary">{w.hint}</Text>
+                <Text weight="semibold">{tr(w.label)}</Text>
+                <Text type="supporting" color="secondary">{tr(w.hint)}</Text>
               </VStack>
             </HStack>
           </SelectableCard>
         ))}
       </SelectableCardGroup>
-      {value && <Button variant="primary" size="lg" width="100%" label="Continue" onClick={() => onPick(value)} />}
-      <Button variant="ghost" width="100%" label="Skip this one" onClick={() => onPick(null)} />
+      {value && <Button variant="primary" size="lg" width="100%" label={tr("Continue")} onClick={() => onPick(value)} />}
+      <Button variant="ghost" width="100%" label={tr("Skip this one")} onClick={() => onPick(null)} />
     </VStack>
   );
 }
@@ -108,7 +112,7 @@ export function WhoForStep({ onCreate, onBack, onKind, currency }: { onCreate: (
   const setKind = (k: SpaceKind | "solo") => { setKindState(k); onKind?.(k); };
   const [people, setPeople] = useState<string[]>([""]);
   const solo = kind === "solo";
-  const label = solo ? "" : kinds.find((k) => k.kind === kind)!.label;
+  const label = solo ? "" : kindText(kinds.find((k) => k.kind === kind)!);
   // Optional: what the group shares each month. Closed until asked; closing it again skips it.
   const [budget, setBudget] = useState<BudgetDraft | null>(null);
   const read = budget ? readDraft(budget) : null;
@@ -123,24 +127,24 @@ export function WhoForStep({ onCreate, onBack, onKind, currency }: { onCreate: (
   return (
     <form className="onboard-step" noValidate onSubmit={(e) => { e.preventDefault(); create(); }}>
       <VStack gap={4}>
-        <Heading level={1} type="display-3" textWrap="balance">Who is it for?</Heading>
-        <Text color="secondary" textWrap="pretty">{solo ? "Your own calendar, lists and plans. Add people any time." : "A shared space for you and your people. You also get a private personal space."}</Text>
-        <SelectableCardGroup label="Who it’s for" isLabelHidden value={kind} onChange={(v: string) => setKind(v as SpaceKind | "solo")}>
-          <SelectableCard value="solo" label="Just me" padding={3} width="100%">
+        <Heading level={1} type="display-3" textWrap="balance">{tr("Who is it for?")}</Heading>
+        <Text color="secondary" textWrap="pretty">{solo ? tr("Your own calendar, lists and plans. Add people any time.") : tr("A shared space for you and your people. You also get a private personal space.")}</Text>
+        <SelectableCardGroup label={tr("Who it’s for")} isLabelHidden value={kind} onChange={(v: string) => setKind(v as SpaceKind | "solo")}>
+          <SelectableCard value="solo" label={tr("Just me")} padding={3} width="100%">
             <HStack gap={3} vAlign="center">
               <Tile hue="orange"><Icon icon={glyph("calendar")} /></Tile>
               <VStack gap={0.5}>
-                <Text weight="semibold">Just me</Text>
-                <Text type="supporting" color="secondary">Personal use for now</Text>
+                <Text weight="semibold">{tr("Just me")}</Text>
+                <Text type="supporting" color="secondary">{tr("Personal use for now")}</Text>
               </VStack>
             </HStack>
           </SelectableCard>
           {kinds.map((k) => (
-            <SelectableCard key={k.kind} value={k.kind} label={k.label} padding={3} width="calc(50% - 6px)">
+            <SelectableCard key={k.kind} value={k.kind} label={kindText(k)} padding={3} width="calc(50% - 6px)">
               <VStack gap={1.5}>
                 <Tile hue={k.hue}><Icon icon={glyph(k.icon)} /></Tile>
-                <Text weight="semibold">{k.label}</Text>
-                <Text type="supporting" color="secondary">{k.hint}</Text>
+                <Text weight="semibold">{kindText(k)}</Text>
+                <Text type="supporting" color="secondary">{tr(k.hint)}</Text>
               </VStack>
             </SelectableCard>
           ))}
@@ -148,46 +152,46 @@ export function WhoForStep({ onCreate, onBack, onKind, currency }: { onCreate: (
         {!solo && people.map((p, i) => (
           <TextInput
             key={i}
-            label={i === 0 ? (kind === "couple" ? "Your partner" : "Who else is in it?") : `Person ${i + 1}`}
+            label={i === 0 ? (kind === "couple" ? tr("Your partner") : tr("Who else is in it?")) : tr("Person {n}", { n: i + 1 })}
             isOptional
             value={p}
-            placeholder={i === 0 && kind === "couple" ? "Partner’s name" : "Name"}
+            placeholder={i === 0 && kind === "couple" ? tr("Partner’s name") : tr("Name")}
             onChange={(v) => setPeople((ps) => ps.map((x, j) => (j === i ? v : x)))}
             hasAutoFocus={i === people.length - 1 && i > 0}
             enterKeyHint="go"
           />
         ))}
-        {!solo && kind !== "couple" && people.length < PLAN_LIMITS.free.membersPerSharedSpace - 1 && <Button variant="ghost" label="Add another person" icon={<Icon icon={glyph("plus")} />} onClick={() => setPeople((p) => [...p, ""])} />}
+        {!solo && kind !== "couple" && people.length < PLAN_LIMITS.free.membersPerSharedSpace - 1 && <Button variant="ghost" label={tr("Add another person")} icon={<Icon icon={glyph("plus")} />} onClick={() => setPeople((p) => [...p, ""])} />}
         {asked && (budget ? (
           <Card padding={3} elevation="low">
             <VStack gap={3}>
               <HStack justify="between" vAlign="start" gap={2}>
                 <VStack gap={0.5}>
-                  <Text weight="semibold">What do you share each month?</Text>
-                  <Text type="supporting" color="secondary" textWrap="pretty">Rough is fine. You’ll see it fill up as costs come in.</Text>
+                  <Text weight="semibold">{tr("What do you share each month?")}</Text>
+                  <Text type="supporting" color="secondary" textWrap="pretty">{tr("Rough is fine. You’ll see it fill up as costs come in.")}</Text>
                 </VStack>
-                <span className="no-shrink"><Button variant="ghost" label="Skip" onClick={() => setBudget(null)} /></span>
+                <span className="no-shrink"><Button variant="ghost" label={tr("Skip")} onClick={() => setBudget(null)} /></span>
               </HStack>
               <BudgetFields value={budget} onChange={setBudget} currency={currency} people={Math.max(kind === "couple" ? 2 : 1, 1 + who.filter((p) => p.trim()).length)} kind={kind} ringSize={96} />
             </VStack>
           </Card>
         ) : (
-          <Button variant="ghost" width="100%" label="Add what you share each month (optional)" icon={<Icon icon={glyph("coins")} />} onClick={() => setBudget(startingDraft(kind))} />
+          <Button variant="ghost" width="100%" label={tr("Add what you share each month (optional)")} icon={<Icon icon={glyph("coins")} />} onClick={() => setBudget(startingDraft(kind))} />
         ))}
-        <Button type="submit" variant="primary" size="lg" width="100%" label={solo ? "Start planning" : `Create ${label}`} isDisabled={!!read && !read.ok} />
-        {!solo && <Text type="supporting" color="secondary" textWrap="pretty">{session ? "They can join from their own phones later." : "To invite them from their own phones, sign in later on the You tab."} You can rename the space any time.</Text>}
-        {onBack && <Button variant="ghost" width="100%" label="Back" onClick={onBack} />}
+        <Button type="submit" variant="primary" size="lg" width="100%" label={solo ? tr("Start planning") : tr("Create {space}", { space: label })} isDisabled={!!read && !read.ok} />
+        {!solo && <Text type="supporting" color="secondary" textWrap="pretty">{session ? tr("They can join from their own phones later.") : tr("To invite them from their own phones, sign in later on the You tab.")} {tr("You can rename the space any time.")}</Text>}
+        {onBack && <Button variant="ghost" width="100%" label={tr("Back")} onClick={onBack} />}
       </VStack>
     </form>
   );
 }
 
 const WORK_LINE: Record<Work, string> = {
-  days: "Evenings and weekends, lined up with your people.",
-  shifts: "Your rota goes in once. Everyone sees when you’re off.",
-  nights: "Your nights and their days, finally on one screen.",
-  varies: "Mark free time as it comes. We’ll find the overlap.",
-  none: "More time to give. Let’s fill it with plans.",
+  days: msg("Evenings and weekends, lined up with your people."),
+  shifts: msg("Your rota goes in once. Everyone sees when you’re off."),
+  nights: msg("Your nights and their days, finally on one screen."),
+  varies: msg("Mark free time as it comes. We’ll find the overlap."),
+  none: msg("More time to give. Let’s fill it with plans."),
 };
 
 /**
@@ -202,19 +206,19 @@ export function SetupPreview({ name, work, kind, area }: { name: string; work: W
         <VStack gap={1}>
           <Text type="supporting" color="secondary">{fmtDateLong(todayISO())}</Text>
           <Heading level={2} type="display-3" textWrap="balance">{greeting(name.trim())}</Heading>
-          <Text color="secondary" textWrap="pretty">{work ? WORK_LINE[work] : "Find time. Make plans. Do life together."}</Text>
+          <Text color="secondary" textWrap="pretty">{work ? tr(WORK_LINE[work]) : tr("Find time. Make plans. Do life together.")}</Text>
         </VStack>
         <HStack gap={2} wrap="wrap">
-          <Badge label="Personal" icon={<span className="swatch-dot hue-purple" />} />
-          {space && <Badge label={space.label} icon={<span className={`swatch-dot hue-${hueFor(space.kind)}`} />} />}
+          <Badge label={tr("Personal")} icon={<span className="swatch-dot hue-purple" />} />
+          {space && <Badge label={kindText(space)} icon={<span className={`swatch-dot hue-${hueFor(space.kind)}`} />} />}
         </HStack>
         <Card variant={space ? "green" : "purple"} padding={5}>
           <VStack gap={2}>
-            <Text type="label" color="secondary">{space ? "Next shared time" : "Your week"}</Text>
-            <Heading level={3}>{space ? "When are you all free?" : "Plans, lists and to-dos in one place"}</Heading>
+            <Text type="label" color="secondary">{space ? tr("Next shared time") : tr("Your week")}</Text>
+            <Heading level={3}>{space ? tr("When are you all free?") : tr("Plans, lists and to-dos in one place")}</Heading>
             <Text color="secondary" textWrap="pretty">
-              {space ? "Add free and busy times and we’ll find the overlap." : "Add people whenever you’re ready."}
-              {area.trim() ? ` Places to meet near ${area.trim()}.` : ""}
+              {space ? tr("Add free and busy times and we’ll find the overlap.") : tr("Add people whenever you’re ready.")}
+              {area.trim() ? ` ${tr("Places to meet near {area}.", { area: area.trim() })}` : ""}
             </Text>
           </VStack>
         </Card>
