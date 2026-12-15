@@ -1,0 +1,5 @@
+# Append-only logs: when a branch merges main locally, keep both sides' new rows
+# instead of stopping on a conflict (T-031). GitHub's "Update branch" button ignores this.
+operations/BACKLOG.md merge=union
+operations/DECISIONS.md merge=union
+RELEASE-STATUS.md merge=union
