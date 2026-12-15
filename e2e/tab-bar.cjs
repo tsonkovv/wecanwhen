@@ -6,6 +6,10 @@
 //   BASE_URL=http://localhost:3000 node e2e/tab-bar.cjs
 const { chromium } = require('playwright');
 const { quiet } = require('./quiet-guide.cjs');
+const fs = require('fs');
+const path = require('path');
+// Every app language, so a new one is checked the day it lands.
+const LANGS = ['en', ...fs.readdirSync(path.join(__dirname, '../src/lib/i18n/messages')).filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5)).sort()];
 const B = process.env.BASE_URL || 'http://localhost:3000';
 const SHOTS = process.env.SCREENSHOT_DIR;
 const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓', m); };
@@ -35,7 +39,7 @@ const measure = (p) => p.evaluate(() => {
   const b = await chromium.launch();
   const errors = [];
 
-  for (const lang of ['en', 'cs', 'pl', 'uk']) {
+  for (const lang of LANGS) {
     const { ctx, p } = await open(b, lang, { width: 320, height: 640 });
     p.on('pageerror', (e) => errors.push(e.message));
     for (let i = 0; i < 4; i++) {
