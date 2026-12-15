@@ -1,5 +1,5 @@
 "use client";
-import { useId, useState, type ReactNode } from "react";
+import { useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
 import { Divider } from "@astryxdesign/core/Divider";
@@ -293,6 +293,12 @@ function SetupFlow({ knownName, onFinish, onAccount, footer }: { knownName?: str
   const askName = knownName === undefined;
   // Two columns (form + live preview) only where there is room; phones get the form alone.
   const wide = useMediaQuery("(min-width: 960px)");
+  // Each step starts at its top: a long step otherwise leaves the next one half scrolled away.
+  const firstStep = useRef(true);
+  useLayoutEffect(() => {
+    if (firstStep.current) { firstStep.current = false; return; }
+    window.scrollTo(0, 0);
+  }, [step]);
   const next = () => {
     if (askName && !name.trim()) return setNameErr("Add your first name.");
     if (!age) return setNameErr("");
