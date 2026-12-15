@@ -57,3 +57,42 @@
     .budget-meter > span { transition: inline-size var(--dur-move) cubic-bezier(.23, 1, .32, 1); }
   }
 }
+
+/* WCW-089 card: the month as a strip of days, a two-person tug, category pills. */
+@layer app {
+  .budget-days {
+    display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 3px; align-items: end;
+    block-size: 56px; padding: 6px; border-radius: 12px;
+    background: var(--color-track, var(--color-background-muted)); box-shadow: var(--shadow-recessed);
+  }
+  .budget-day { display: block; block-size: calc(4px + var(--h, 0) * 40px); border-radius: 3px; background: var(--color-accent); }
+  .budget-day.is-zero { block-size: 4px; background: var(--color-border-gray); opacity: .6; }
+  .budget-day.is-capped { border-start-start-radius: 0; border-start-end-radius: 0; }
+  .budget-day.is-ahead { background: color-mix(in oklch, var(--color-accent) 22%, transparent); }
+  .budget-day.is-today { box-shadow: 0 0 0 2px var(--color-track, var(--color-background-muted)), 0 0 0 3.5px var(--color-accent); }
+  .budget-day.is-today.is-zero { opacity: 1; background: var(--color-accent); }
+
+  .budget-axis { position: relative; display: flex; justify-content: space-between; block-size: 18px; padding-inline: 6px; }
+  .budget-axis-today { position: absolute; inset-block-start: 0; transform: translateX(-50%); white-space: nowrap; }
+  .budget-axis > :last-child:not(.budget-axis-today) { margin-inline-start: auto; }
+
+  .budget-tug { display: flex; gap: 3px; block-size: 12px; border-radius: 6px; overflow: hidden; box-shadow: var(--shadow-recessed); }
+  .budget-tug-a { display: block; background: var(--color-accent); border-radius: 6px 2px 2px 6px; min-inline-size: 4px; }
+  .budget-tug-b { display: block; flex: 1; background: var(--cat-aqua); border-radius: 2px 6px 6px 2px; min-inline-size: 4px; }
+
+  .budget-cats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .budget-cat {
+    display: grid; gap: 4px; padding: 10px 12px 12px; border-radius: 14px;
+    background: var(--color-track, var(--color-background-muted)); box-shadow: var(--shadow-bevel);
+  }
+  .budget-cat .budget-meter { block-size: 4px; margin-block-start: 2px; background: color-mix(in oklch, var(--color-text-secondary) 18%, transparent); }
+  .budget-pill {
+    display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px;
+    background: var(--color-track, var(--color-background-muted)); box-shadow: var(--shadow-bevel);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .budget-day { transition: block-size var(--dur-move) cubic-bezier(.23, 1, .32, 1), background-color var(--dur-quick) ease-out; }
+    .budget-tug-a { transition: inline-size var(--dur-move) cubic-bezier(.23, 1, .32, 1); }
+  }
+}
