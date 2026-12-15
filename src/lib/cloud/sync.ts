@@ -11,7 +11,7 @@ import type { RealtimeChannel, Session, SupabaseClient } from "@supabase/supabas
 import { cloud } from "./client";
 import { forgetBuys } from "../buys";
 import { forgetSeen } from "../seenLists";
-import { emptyState, getState, onLocalChange, onRetrySave, replaceState, reportOutboxSaved, type CalEvent, type State } from "../store";
+import { emptyState, getState, onLocalChange, onRetrySave, replaceState, reportOutboxSaved, saveFailedNow, type CalEvent, type State } from "../store";
 import { pickProfileName } from "./displayName";
 import { COLLECTIONS, diffState, enqueue, mergePending, opKey, remapSpace, sortForFlush, type ItemKind, type Op } from "./diff";
 import {
@@ -523,9 +523,9 @@ async function syncResponses(c: SupabaseClient, e: CalEvent, me: MeMap, s: Retur
 }
 
 /** Who's in answers, or null while the table doesn't exist yet. */
-async function responsesOrNull(c: SupabaseClient): Promise<ResponseRow[] | null> {
+async function responsesOrNull(c: SupabaseClient, scope: Scope): Promise<ResponseRow[] | null> {
   try {
-    return await all<ResponseRow>(c, "event_responses", "space_id, event_id, member_id, answer", undefined, "event_id");
+    return await all<ResponseRow>(c, "event_responses", "space_id, event_id, member_id, answer", undefined, "event_id", scope);
   } catch (e) {
     if (e instanceof SyncError && /event_responses|PGRST205|42P01|schema cache|does not exist/i.test(e.message)) return null;
     throw e;
@@ -533,9 +533,9 @@ async function responsesOrNull(c: SupabaseClient): Promise<ResponseRow[] | null>
 }
 
 /** Monthly budgets (WCW-077), or null while the table doesn't exist yet. */
-async function budgetsOrNull(c: SupabaseClient): Promise<BudgetRow[] | null> {
+async function budgetsOrNull(c: SupabaseClient, scope: Scope): Promise<BudgetRow[] | null> {
   try {
-    return await all<BudgetRow>(c, "space_budgets", "*", undefined, "space_id");
+    return await all<BudgetRow>(c, "space_budgets", "*", undefined, "space_id", scope);
   } catch (e) {
     if (e instanceof SyncError && /space_budgets|PGRST205|42P01|schema cache|does not exist/i.test(e.message)) return null;
     throw e;
@@ -544,39 +544,60 @@ async function budgetsOrNull(c: SupabaseClient): Promise<BudgetRow[] | null> {
 
 /* ---------------- download ---------------- */
 
-async function all<T>(c: SupabaseClient, table: string, cols = "*", since?: { col: string; iso: string }, orderBy = "id"): Promise<T[]> {
+/**
+ * Which rows a read asks for (WCW-094). Every read names its spaces: the access rules
+ * already hide other people's rows, but without a filter the database has to test the
+ * rule on every row of every space to find this account's few.
+ */
+interface Scope { col: string; ids: string[] }
+/** Ids per request, so the address stays short for someone in very many spaces. */
+const SCOPE_CHUNK = 40;
+
+async function all<T>(c: SupabaseClient, table: string, cols = "*", since?: { col: string; iso: string }, orderBy = "id", scope?: Scope): Promise<T[]> {
   const out: T[] = [];
-  for (let from = 0; ; from += 1000) {
-    let q = c.from(table).select(cols).order(orderBy).range(from, from + 999);
-    if (since) q = q.gt(since.col, since.iso);
-    const { data, error, status } = await q;
-    if (error) throw toError(error, status);
-    out.push(...((data ?? []) as T[]));
-    if (!data || data.length < 1000) return out;
+  if (scope && scope.ids.length === 0) return out; // in no space: nothing to ask for
+  for (let at = 0; at === 0 || (scope && at < scope.ids.length); at += SCOPE_CHUNK) {
+    for (let from = 0; ; from += 1000) {
+      let q = c.from(table).select(cols);
+      if (scope) q = q.in(scope.col, scope.ids.slice(at, at + SCOPE_CHUNK));
+      if (since) q = q.gt(since.col, since.iso);
+      const { data, error, status } = await q.order(orderBy).range(from, from + 999);
+      if (error) throw toError(error, status);
+      out.push(...((data ?? []) as T[]));
+      if (!data || data.length < 1000) break;
+    }
   }
+  return out;
 }
+
+/** True when a pull would leave the device exactly as it is. */
+const sameState = (a: State, b: State) => JSON.stringify(a) === JSON.stringify(b);
 
 async function pull(c: SupabaseClient) {
   const uid = userId;
   if (!uid) return;
   const recent = { col: "ends_at", iso: new Date(Date.now() - 90 * 86_400_000).toISOString() };
+  // My spaces first (one indexed read), then every other read asks for those spaces by id.
+  const mine = await all<{ space_id: string }>(c, "space_members", "space_id", undefined, "space_id", { col: "user_id", ids: [uid] });
+  const ids = [...new Set(mine.map((m) => m.space_id))];
+  const here: Scope = { col: "space_id", ids };
   const [profile, spaces, members, events, availability, tasks, shopping, notes, polls, pollOptions, pollVotes, expenses, shares, settlements, responses, budgets] = await Promise.all([
     c.from("profiles").select("id, display_name, currency").eq("id", uid).maybeSingle().then((r) => { if (r.error) throw toError(r.error, r.status); return r.data; }),
-    all(c, "spaces", "id, name, kind, owner_id, created_at"),
-    all(c, "space_members", "id, space_id, user_id, display_name, role"),
-    all(c, "events"),
-    all(c, "availability", "*", recent),
-    all(c, "tasks"),
-    all(c, "shopping_items"),
-    all(c, "notes"),
-    all(c, "polls"),
-    all(c, "poll_options"),
-    all(c, "poll_votes", "space_id, option_id, member_id", undefined, "option_id"),
-    all(c, "expenses"),
-    all(c, "expense_shares", "space_id, expense_id, member_id, amount_minor", undefined, "expense_id"),
-    all(c, "settlements"),
-    responsesOrNull(c),
-    budgetsOrNull(c),
+    all(c, "spaces", "id, name, kind, owner_id, created_at", undefined, "id", { col: "id", ids }),
+    all(c, "space_members", "id, space_id, user_id, display_name, role", undefined, "id", here),
+    all(c, "events", "*", undefined, "id", here),
+    all(c, "availability", "*", recent, "id", here),
+    all(c, "tasks", "*", undefined, "id", here),
+    all(c, "shopping_items", "*", undefined, "id", here),
+    all(c, "notes", "*", undefined, "id", here),
+    all(c, "polls", "*", undefined, "id", here),
+    all(c, "poll_options", "*", undefined, "id", here),
+    all(c, "poll_votes", "space_id, option_id, member_id", undefined, "option_id", here),
+    all(c, "expenses", "*", undefined, "id", here),
+    all(c, "expense_shares", "space_id, expense_id, member_id, amount_minor", undefined, "expense_id", here),
+    all(c, "settlements", "*", undefined, "id", here),
+    responsesOrNull(c, here),
+    budgetsOrNull(c, here),
   ]);
   if (uid !== userId) return; // signed out meanwhile
   if (!outboxSaved) return; // pending changes only in memory: keep this device's data as it is
@@ -596,7 +617,7 @@ async function pull(c: SupabaseClient) {
   const chosen = profilePending || !p
     ? { name: pickProfileName(null, cur.profile.name || p?.name || "", sessionEmail).name, push: false }
     : pickProfileName(p.name, cur.profile.name, sessionEmail);
-  replaceState({
+  const next: State = {
     ...cur,
     ...merged,
     profile: {
@@ -607,7 +628,11 @@ async function pull(c: SupabaseClient) {
     },
     activeSpaceId: cur.activeSpaceId && merged.spaces.some((x) => x.id === cur.activeSpaceId) ? cur.activeSpaceId : null,
     cloud: { userId: uid, me: { ...(cur.cloud?.me ?? {}), ...me } },
-  });
+  };
+  // Most pulls bring nothing new. Then the device's copy stays as it is: no rewrite of the whole
+  // planner to storage, no redraw of every screen (WCW-094). After a failed save it is written
+  // again regardless, so the warning can clear.
+  if (saveFailedNow() || !sameState(cur, next)) replaceState(next);
   // The account only had the email fallback as its name: send the one chosen on this device.
   if (chosen.push) {
     queue = enqueue(queue, [{ kind: "profile", id: "me", op: "put" }]);
