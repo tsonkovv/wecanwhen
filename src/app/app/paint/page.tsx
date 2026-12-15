@@ -179,7 +179,11 @@ function PaintInner({ spaceId, memberId }: { spaceId: string | null; memberId: s
     const added = actions.swapAvailability(removed.map((a) => a.id), add);
     if (removed.length || added.length) {
       setUndoStack((u) => [...u.slice(-29), { removed, added, days: 1 }]);
-      moment("shift"); // a stamp presses down (WCW-100)
+      // A stamp presses down on the first day it changed, when that day is on screen (WCW-100).
+      const first = add[0] ?? removed[0];
+      const d = first ? new Date(first.start) : null;
+      const key = d ? `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}` : "";
+      moment("shift", key ? document.querySelector(`[data-day="${key}"]`) : null);
     }
     return added.length + removed.length;
   };
