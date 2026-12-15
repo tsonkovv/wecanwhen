@@ -15,7 +15,7 @@ import { PageHeader, SectionHeader, Tile } from "@/components/ui/kit";
 import { INSTALL_HOW } from "@/lib/guideContent";
 import { installPlatform } from "@/lib/installPrompt";
 import { useAccount } from "@/lib/cloud/auth";
-import { useProSpaces } from "@/lib/proSpaces";
+import { useEntitledSpaces } from "@/lib/proTrial";
 import { fmtTime, atLocal, todayISO } from "@/lib/dates";
 import { haptic } from "@/lib/prefs";
 import {
@@ -56,7 +56,7 @@ async function deviceState(): Promise<DeviceState> {
  */
 export function NotificationSettings() {
   const { ready, session } = useAccount();
-  const pro = useProSpaces().size > 0;
+  const pro = useEntitledSpaces().size > 0;
   const [device, setDevice] = useState<DeviceState>("checking");
   const [prefs, setPrefs] = useState<NotifyPrefs | null>(null);
   const [busy, setBusy] = useState(false);

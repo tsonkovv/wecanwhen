@@ -7,7 +7,7 @@ import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/Segme
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
 import { fmtDateLong, fmtTimeShort, fmtWeekdayNarrow } from "@/lib/dates";
-import { useProSpaces } from "@/lib/proSpaces";
+import { useEntitledSpaces } from "@/lib/proTrial";
 import { dayTimeline, gapsTogether, timelineUnlocked, type Gap } from "@/lib/timeline";
 import type { Space, State } from "@/lib/store";
 
@@ -24,7 +24,7 @@ const ACTIVITIES = [
  * stretches where all are free marked on top. Pick what you'd do, tap a gap, plan it.
  */
 export function DayTimeline({ s, space, days, who, onPlan }: { s: State; space: Space; days: string[]; who: (id: string) => string; onPlan: (title: string, start: number, end: number) => void }) {
-  const pro = useProSpaces();
+  const pro = useEntitledSpaces();
   const [day, setDay] = useState(days[0]);
   const [act, setAct] = useState(ACTIVITIES[0]);
   const shownDay = days.includes(day) ? day : days[0];

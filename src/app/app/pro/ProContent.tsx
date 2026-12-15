@@ -12,6 +12,7 @@ import { ProOffer } from "@/components/app/ProOffer";
 import { ProTrialCard } from "@/components/app/ProExperiment";
 import { useBillingSession } from "@/lib/cloud/billingSession";
 import { glyph } from "@/components/ui/glyph";
+import { ME, useAppState } from "@/lib/store";
 import { PLAN_LIMITS } from "@/lib/domain/entitlements";
 
 // Only what is built and enforced on the server is listed as included (WCW-010).
@@ -51,7 +52,10 @@ function useTrialCandidate(spaces: { id: string; name: string }[] | undefined) {
 export function ProContent() {
   const poll = useConfirmPoll();
   const billing = useBillingSession(poll.key);
-  const trialSpace = useTrialCandidate(billing.session?.upgradableSpaces);
+  // While checkout is off there is no billing session: offer the trial for shared spaces this person owns (the server re-checks).
+  const s = useAppState();
+  const owned = s?.spaces.filter((x) => x.kind !== "personal" && x.owner === ME).map((x) => ({ id: x.id, name: x.name }));
+  const trialSpace = useTrialCandidate(billing.session?.upgradableSpaces ?? owned);
   const confirmed = poll.waitingFor !== null && billing.proSpaces.some((s) => !poll.waitingFor || s.id === poll.waitingFor);
   return (
     <VStack gap={5}>
