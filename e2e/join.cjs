@@ -65,7 +65,9 @@ const HOME = '00000000-0000-4000-8000-0000000000a1';
   const p = await ctx.newPage();
   const errors = [];
   p.on('pageerror', (e) => errors.push(e.message));
-  await p.goto(B + '/app/join#t=tok-e2e', { waitUntil: 'networkidle' });
+  await p.goto(B + '/app/join#t=tok-e2e&n=Home&by=Emma', { waitUntil: 'networkidle' });
+  ok(await p.getByRole('heading', { level: 1, name: 'Join “Home”' }).isVisible() && await p.getByText('Emma invited you to plan together on WeCanWhen.').isVisible(), 'the invite names the space and who invited (WCW-102)');
+  ok(!p.url().includes('#'), 'token and names leave the address bar');
   ok(await p.getByRole('textbox', { name: /Your name/ }).isVisible() && await p.getByRole('textbox', { name: 'Email', exact: true }).isVisible(), 'name and email on one screen, no onboarding first');
 
   await p.getByRole('textbox', { name: 'Email', exact: true }).fill('robin@example.com');

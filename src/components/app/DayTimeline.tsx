@@ -7,7 +7,7 @@ import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/Segme
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
 import { fmtDateLong, fmtTimeShort, fmtWeekdayNarrow } from "@/lib/dates";
-import { useEntitledSpaces } from "@/lib/proTrial";
+import { useEntitledSpaces } from "@/lib/pro";
 import { dayTimeline, gapsTogether, timelineUnlocked, type Gap } from "@/lib/timeline";
 import type { Space, State } from "@/lib/store";
 

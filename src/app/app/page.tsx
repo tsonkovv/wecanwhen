@@ -20,7 +20,7 @@ import { fmtDateLong, greeting, todayISO } from "@/lib/dates";
 import { nextSharedTime } from "@/lib/plan";
 import { haptic, isOn, setPrefs, usePrefs } from "@/lib/prefs";
 import { useSpacePro, useTodayPro } from "@/lib/todayPro";
-import { useEntitledSpaces } from "@/lib/proTrial";
+import { useEntitledSpaces } from "@/lib/pro";
 import { timelineUnlocked, todayHours } from "@/lib/timeline";
 import { cloudEnabled } from "@/lib/cloud/client";
 import { useAppState, ME } from "@/lib/store";
