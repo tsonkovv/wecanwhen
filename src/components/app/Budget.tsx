@@ -31,6 +31,7 @@ import { useSpacePro } from "@/lib/todayPro";
 import { BudgetFields, draftFrom, readDraft, type BudgetDraft } from "@/components/app/BudgetFields";
 import { hues, Swatch, type Hue } from "@/components/app/BudgetChart";
 import { FormSheet } from "@/components/ui/FormSheet";
+import { formatLocale } from "@/lib/i18n";
 
 /** Kinds of space a monthly budget is offered for unprompted. Others can still set one from Expenses. */
 const BUDGET_KINDS = new Set(["couple", "household", "family"]);
@@ -43,7 +44,7 @@ export function budgetSpace(s: State): Space | undefined {
   return withBudget ?? s.spaces.find((x) => x.kind === "couple") ?? s.spaces.find((x) => BUDGET_KINDS.has(x.kind));
 }
 
-const loc = () => (typeof navigator !== "undefined" ? navigator.language : "en");
+const loc = () => formatLocale();
 
 /** Currency for a new budget: the one most of this space's costs use, else the profile's. */
 function likelyCurrency(s: State, spaceId: string): Currency {

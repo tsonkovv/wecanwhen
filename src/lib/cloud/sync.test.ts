@@ -222,7 +222,7 @@ class FakeDb {
     this.calls.push(call);
     const over = this.hook?.(call);
     if (over) return { data: null, error: null, status: 200, ...over };
-    const match = (r: Row) => q.filters.every(([op, col, v]) => (op === "eq" ? r[col] === v : op === "is" ? (r[col] ?? null) === v : op === "in" ? (v as unknown[]).includes(r[col]) : true));
+    const match = (r: Row) => q.filters.every(([op, col, v]) => (op === "eq" ? r[col] === v : op === "is" ? (r[col] ?? null) === v : op === "in" ? (v as unknown[]).includes(r[col]) : op === "notin" ? !(v as unknown[]).includes(r[col]) : true));
     const key = (r: Row) => (r.id as string) ?? (r.member_id ? `${r.option_id ?? r.event_id}|${r.member_id}` : (r.space_id as string));
     const t = this.rows(q.table);
     switch (q.action) {
@@ -273,6 +273,7 @@ class Query {
   eq(col: string, v: unknown) { this.filters.push(["eq", col, v]); return this; }
   is(col: string, v: unknown) { this.filters.push(["is", col, v]); return this; }
   in(col: string, v: unknown) { this.filters.push(["in", col, v]); return this; }
+  not(col: string, op: string, v: string) { if (op === "in") this.filters.push(["notin", col, v.slice(1, -1).split(",")]); return this; }
   gt() { return this; }
   order() { return this; }
   range() { return this; }
@@ -433,6 +434,28 @@ describe("sync engine (WCW-036)", () => {
     expect(db.rows("events")).toMatchObject([{ id: eventId, from_poll_id: pollId }]);
     expect(db.rows("polls")).toMatchObject([{ id: pollId, event_id: eventId, confirmed_option_id: optionId }]);
     expect(store.getState().events.map((e) => e.id)).toEqual([eventId]);
+  });
+
+  it("a changed poll drops reworded options from the database; hidden goes up only when on (WCW-069)", async () => {
+    await boot(linked());
+    const pollId = store.actions.addPoll(S, "Dinner?", [{ label: "Pizza" }, { label: "Ramen" }], undefined, true);
+    await sync.syncNow();
+    expect(db.rows("polls")).toMatchObject([{ id: pollId, hide_votes: true }]);
+    const [pizza, ramen] = store.getState().polls[0].options;
+    store.actions.editPoll(pollId, "Dinner?", [{ from: pizza.id, label: "Pizza" }, { from: ramen.id, label: "Udon" }]);
+    await sync.syncNow();
+    expect(outbox()).toEqual([]);
+    expect(db.rows("poll_options").map((o) => o.label)).toEqual(["Pizza", "Udon"]);
+    expect(db.rows("poll_options").some((o) => o.id === ramen.id)).toBe(false);
+  });
+
+  it("a hidden poll still uploads to a database without the column yet", async () => {
+    await boot(linked());
+    db.hook = (c) => (c.table === "polls" && c.action === "upsert" && JSON.stringify(c.payload).includes("hide_votes") ? { error: { code: "PGRST204", message: "Could not find the 'hide_votes' column of 'polls'" }, status: 400 } : undefined);
+    const pollId = store.actions.addPoll(S, "Dinner?", [{ label: "Pizza" }, { label: "Ramen" }], undefined, true);
+    await sync.syncNow();
+    expect(outbox()).toEqual([]);
+    expect(db.rows("polls")).toMatchObject([{ id: pollId }]);
   });
 
   it("uploads who's in answers and takes back removed ones (WCW-052)", async () => {

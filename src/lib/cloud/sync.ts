@@ -493,8 +493,16 @@ async function apply(c: SupabaseClient, op: Op) {
       // other account-holders' votes are theirs to change (QA-03): never send or remove them
       const theirs = othersWithAccount(s.spaces.find((x) => x.id === poll.space_id));
       const votes = allVotes.filter((v) => !theirs.has(v.member_id));
-      check(await c.from("polls").upsert({ ...poll, confirmed_option_id: null, event_id: null }, { ignoreDuplicates: true }));
+      const first = await c.from("polls").upsert({ ...poll, confirmed_option_id: null, event_id: null }, { ignoreDuplicates: true });
+      // Database without hidden polls yet: the poll still goes up, and this device keeps it hidden.
+      if (first.error && poll.hide_votes && /hide_votes/.test(first.error.message ?? "")) {
+        const { hide_votes: _h, ...plain } = poll;
+        void _h;
+        check(await c.from("polls").upsert({ ...plain, confirmed_option_id: null, event_id: null }, { ignoreDuplicates: true }));
+      } else check(first);
       if (options.length) check(await c.from("poll_options").upsert(options));
+      // A changed poll (WCW-069): options reworded or taken out go, and their votes with them.
+      if (options.length) check(await c.from("poll_options").delete().eq("poll_id", poll.id).not("id", "in", `(${options.map((o) => o.id).join(",")})`));
       // an event still waiting to upload can't be pointed at yet: the event's upload sets the link
       const eventPending = poll.event_id !== null && queue.some((q) => q.kind === "event" && q.id === poll.event_id && q.op === "put");
       check(await c.from("polls").update({

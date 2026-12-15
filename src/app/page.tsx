@@ -52,8 +52,8 @@ const heroFeatures: { icon: IconName; tone: string; label: string; soon?: boolea
   { icon: "checkCircle", tone: "soft-lime", label: "Plan together" },
   { icon: "users", tone: "soft-coral", label: "Coordinate with anyone" },
   { icon: "wallet", tone: "soft-sky", label: "Track expenses" },
-  { icon: "plane", tone: "soft-sky", label: "Organize trips", soon: true },
-  { icon: "utensils", tone: "soft-lime", label: "Plan meals", soon: true },
+  { icon: "clock", tone: "soft-sky", label: "Paint your shifts" },
+  { icon: "camera", tone: "soft-lime", label: "Photo of the day" },
 ];
 
 const facts = [
@@ -78,7 +78,7 @@ const extras: { icon: IconName; tone: string; title: string; body: string }[] = 
 
 
 const faqs = [
-  { q: "Is it really free?", a: "Yes. Everything in the app today is free: shared spaces, Find time, polls, shopping, tasks and cost splitting. A Pro upgrade for power features may come later. It will be priced per space, never per person, and the basics will stay free." },
+  { q: "Is it really free?", a: "Yes. Shared spaces, Find time, painting your shifts, polls, shopping, to-dos and cost splitting are free. Pro adds more room and extras for one shared space, priced per space, never per person. Any shared space can try Pro free for 7 days, with no card and nothing to cancel." },
   { q: "Do I need to download it from an app store?", a: "No. WeCanWhen runs in your browser. Add it to your home screen in a few taps and it opens full screen, like any other app, even offline." },
   { q: "How do my friends join?", a: "Send them a Free Together link: they answer in their browser, with no app and no account. To share a whole space and keep it in sync, sign in with your email and a one-time code (no password) and send an invite link from the space. Each invite works once and expires after 7 days." },
   { q: "Where is my data stored?", a: "With a free account, your spaces are stored in the EU (Frankfurt) and only the members of each space can see them. You can also use WeCanWhen on one device without an account: then nothing is uploaded. You can export a backup any time. Our privacy policy has the details." },
