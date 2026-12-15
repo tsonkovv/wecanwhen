@@ -172,6 +172,8 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
   await dRow.getByText('Car service', { exact: true }).click({ button: 'right' });
   await dp.getByRole('menu').waitFor({ timeout: 2000 });
   ok(true, 'right-click opens the menu with a mouse');
+  await dp.waitForTimeout(300);
+  ok(await dp.evaluate(() => document.activeElement?.getAttribute('role') !== 'menuitem'), 'a right-click menu shows no keyboard ring on its first row');
 
   ok(errors.length === 0, `no page errors${errors.length ? ': ' + errors.join('; ') : ''}`);
   await b.close();

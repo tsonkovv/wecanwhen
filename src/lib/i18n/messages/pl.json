@@ -342,5 +342,24 @@
     "few": "{list} i {n} więcej",
     "many": "{list} i {n} więcej",
     "other": "{list} i {n} więcej"
-  }
+  },
+  "Save": "Zapisz",
+  "Last done by you": "Ostatnio zrobione (ty)",
+  "Last done by {who}": "Ostatnio zrobione ({who})",
+  "Done by you": "Zrobione (ty)",
+  "Done by {who}": "Zrobione ({who})",
+  "Added and bought by you": "Dodano i kupiono (ty)",
+  "Added and bought by {who}": "Dodano i kupiono ({who})",
+  "Added and done by you": "Dodano i zrobiono (ty)",
+  "Added and done by {who}": "Dodano i zrobiono ({who})",
+  "You changed {was} to {things}": "Zmieniono: {was} → {things} (ty)",
+  "{who} changed {was} to {things}": "Zmieniono: {was} → {things} ({who})",
+  "You ticked off {things}": "Odhaczono: {things} (ty)",
+  "{who} ticked off {things}": "Odhaczono: {things} ({who})",
+  "You reopened {things}": "Otwarto ponownie: {things} (ty)",
+  "{who} reopened {things}": "Otwarto ponownie: {things} ({who})",
+  "You deleted {things}": "Usunięto: {things} (ty)",
+  "{who} deleted {things}": "Usunięto: {things} ({who})",
+  "To-do history": "Historia zadań",
+  "Who adds, does or changes what shows up here for everyone in the space.": "Kto co dodaje, robi lub zmienia, widzą tu wszyscy w przestrzeni."
 }

@@ -18,7 +18,6 @@ import { HStack } from "@astryxdesign/core/HStack";
 import { Icon } from "@astryxdesign/core/Icon";
 import { IconButton } from "@astryxdesign/core/IconButton";
 import { List, ListItem } from "@astryxdesign/core/List";
-import { createSwipe } from "@astryxdesign/core/Swipe";
 import { ProgressBar } from "@astryxdesign/core/ProgressBar";
 import { Selector } from "@astryxdesign/core/Selector";
 import { Skeleton } from "@astryxdesign/core/Skeleton";
@@ -28,11 +27,11 @@ import { TextInput } from "@astryxdesign/core/TextInput";
 import { VStack } from "@astryxdesign/core/VStack";
 import { useAdd } from "@/components/app/add/AddSheet";
 import { SpaceBadge } from "@/components/app/SpaceBadge";
-import { ShopHistorySheet } from "@/components/app/ListWho";
+import { ListHistory } from "@/components/app/ListWho";
 import { BuyAgain } from "@/components/app/add/BuyAgain";
 import { glyph } from "@/components/ui/glyph";
 import { SectionHeader, Tile, useShopMenu, useShopRows, useTaskMenu, useTaskRows, useUndoToast } from "@/components/ui/kit";
-import { HoldMenu, MoreButton, holdKey, type ItemAction } from "@/components/ui/ItemMenu";
+import { HoldMenu, MoreButton, holdKey, swipeFor, type ItemAction } from "@/components/ui/ItemMenu";
 import { celebrate } from "@/lib/celebrate";
 import { isNewFor } from "@/lib/domain/taskDetails";
 import { markTasksSeen, useTasksSeenAt } from "@/lib/seenTasks";
@@ -180,9 +179,6 @@ function Shopping({ s, sp }: { s: State; sp: Space }) {
   const ghost = useCallback((g: ReplayItem): ShopItem => ({ ...g, spaceId: sp.id, createdAt: 0 }), [sp.id]);
   // What someone else bought or added since you last looked plays first (WCW-078).
   const { open, done: bought, line, lineRef, animatedLayout } = useListReplay(listKey(sp.id, "shopping"), items, ghost, SHOP_VERBS);
-  // Who did what (WCW-102): the list's short history, for spaces with more than one person.
-  const [history, setHistory] = useState(false);
-  const shared = sp.members.length > 1;
   return (
     <>
       <QuickAdd label="Add shopping items" placeholder="2 milk, bread, eggs…" onAdd={(v) => actions.addShopping(sp.id, v.split(","))} />
@@ -202,14 +198,7 @@ function Shopping({ s, sp }: { s: State; sp: Space }) {
           <Card padding={0} variant="muted"><HoldMenu {...menu}><List hasDividers animatedLayout={animatedLayout}>{bought.map(row)}</List></HoldMenu></Card>
         </>
       )}
-      {shared && (
-        <>
-          <HStack hAlign="center">
-            <Button variant="ghost" size="md" label={tr("History")} icon={<Icon icon={glyph("clock")} />} onClick={() => { haptic("select"); setHistory(true); }} />
-          </HStack>
-          <ShopHistorySheet s={s} spaceId={sp.id} isOpen={history} onOpenChange={setHistory} />
-        </>
-      )}
+      <ListHistory s={s} spaceId={sp.id} list="shopping" />
     </>
   );
 }
@@ -237,7 +226,7 @@ function Tasks({ s, sp }: { s: State; sp: Space }) {
       {line && <Text ref={lineRef} type="supporting" color="secondary" role="status">Since you last looked: {line}</Text>}
       {fresh > 0 && <Text type="supporting" color="secondary">{fresh === 1 ? "One to-do was added for you" : `${fresh} to-dos were added for you`} since you last looked. Tap one for the details.</Text>}
       {open.length === 0 ? (
-        <Card variant="muted"><EmptyState isCompact title="Nothing on anyone’s plate" description="Swipe one right when it’s done, left to drop it. Hold it for more." /></Card>
+        <Card variant="muted"><EmptyState isCompact title="Nothing on anyone’s plate" description="Tick one when it’s done. Swipe left to delete, right to edit." /></Card>
       ) : (
         <Card padding={0}><HoldMenu {...menu}><List hasDividers animatedLayout={animatedLayout}>{open.map(row)}</List></HoldMenu></Card>
       )}
@@ -247,6 +236,7 @@ function Tasks({ s, sp }: { s: State; sp: Space }) {
           <Card padding={0} variant="muted"><HoldMenu {...menu}><List hasDividers animatedLayout={animatedLayout}>{done.map(row)}</List></HoldMenu></Card>
         </>
       )}
+      <ListHistory s={s} spaceId={sp.id} list="tasks" />
     </>
   );
 }
@@ -405,20 +395,14 @@ function Money({ s, sp }: { s: State; sp: Space }) {
     catch { toast({ body: "Couldn’t open sharing on this device." }); }
   };
   const payLabel = (x: { from: string; to: string; currency: Currency; amountMinor: number }) => `${nameOf(s, x.from)} paid ${x.to === ME ? "you" : nameOf(s, x.to)} ${fmt(x.amountMinor, x.currency)}`;
-  // One set of verbs per cost or payment: the hold menu, the three-dot button and the swipe (WCW-093).
+  // One set of verbs per cost or payment: the hold menu, the three-dot button and the swipe (WCW-093, WCW-101).
   const dropExpense = (id: string) => { const e = getState().expenses.find((x) => x.id === id); if (!e) return; actions.deleteExpense(e.id); undo(`Deleted “${e.title}”`, () => actions.restore("expenses", e)); };
   const dropPayment = (id: string) => { const x = getState().settlements.find((y) => y.id === id); if (!x) return; actions.deleteSettlement(x.id); undo("Payment deleted", () => actions.restore("settlements", x)); };
   const expenseActions = (id: string): ItemAction[] => [
     { id: "edit", label: "Edit", icon: "pencil", onSelect: () => add("expense", { expenseId: id }) },
-    { id: "delete", label: "Delete cost", icon: "trash", isDestructive: true, onSelect: () => dropExpense(id) },
+    { id: "delete", label: "Delete cost", short: "Delete", icon: "trash", isDestructive: true, onSelect: () => dropExpense(id) },
   ];
   const paymentActions = (id: string): ItemAction[] => [{ id: "delete", label: "Delete payment", icon: "trash", isDestructive: true, onSelect: () => dropPayment(id) }];
-  const swipes = useMemo(() => ({
-    expense: createSwipe({ trailing: [{ id: "delete", label: "Delete", icon: <Icon icon={glyph("trash")} />, variant: "destructive", hasRemoval: true, onActivate: ({ itemKey }) => dropExpense(String(itemKey)) }] }),
-    payment: createSwipe({ trailing: [{ id: "delete", label: "Delete", icon: <Icon icon={glyph("trash")} />, variant: "destructive", hasRemoval: true, onActivate: ({ itemKey }) => dropPayment(String(itemKey)) }] }),
-  // Swipe handlers are made once and read the live store.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), []);
   return (
     <>
       <Button variant="primary" size="lg" width="100%" label="Split a cost" icon={<Icon icon={glyph("plus")} />} onClick={() => add("expense", { spaceId: sp.id, inSpace: true })} />
@@ -485,7 +469,7 @@ function Money({ s, sp }: { s: State; sp: Space }) {
                   key={e.id}
                   itemKey={e.id}
                   {...holdKey(e.id)}
-                  swipe={swipes.expense}
+                  swipe={swipeFor(e.id, expenseActions(e.id))}
                   label={<Text weight="semibold">{e.title}</Text>}
                   description={`${nameOf(s, e.paidBy)} paid · ${splitWays(e.shares.length)} · ${fmtDayShort(atLocal(e.date, "12:00"))}`}
                   endContent={
@@ -512,7 +496,7 @@ function Money({ s, sp }: { s: State; sp: Space }) {
                   key={x.id}
                   itemKey={x.id}
                   {...holdKey(x.id)}
-                  swipe={swipes.payment}
+                  swipe={swipeFor(x.id, paymentActions(x.id))}
                   label={<Text weight="semibold">{payLabel(x)}</Text>}
                   description={fmtDayShort(atLocal(x.date, "12:00"))}
                   endContent={<MoreButton label={`More for payment: ${payLabel(x)}`} actions={paymentActions(x.id)} />}
@@ -543,11 +527,11 @@ function Notes({ s, sp }: { s: State; sp: Space }) {
     const n = getState().notes.find((x) => x.id === id);
     if (!n) return [];
     return [
-      { id: "copy", label: "Copy text", icon: "note", onSelect: async () => {
+      { id: "copy", label: "Copy text", short: "Copy", icon: "note", onSelect: async () => {
         try { await navigator.clipboard.writeText(n.text); haptic("tap"); toast({ body: "Note copied" }); }
         catch { toast({ body: "Couldn’t copy on this device." }); }
       } },
-      { id: "delete", label: "Delete note", icon: "trash", isDestructive: true, onSelect: () => { actions.deleteNote(n.id); undo("Note deleted", () => actions.restore("notes", n)); } },
+      { id: "delete", label: "Delete note", short: "Delete", icon: "trash", isDestructive: true, onSelect: () => { actions.deleteNote(n.id); undo("Note deleted", () => actions.restore("notes", n)); } },
     ];
   };
   return (
@@ -555,14 +539,18 @@ function Notes({ s, sp }: { s: State; sp: Space }) {
       <QuickAdd label="Add note" placeholder="Write a note" onAdd={(v) => actions.addNote(sp.id, v)} />
       {notes.length === 0 && <Card variant="muted"><EmptyState isCompact title="No notes yet" description="Door codes, Wi-Fi, gift ideas: keep them here." /></Card>}
       {notes.length > 0 && <HoldMenu actionsFor={noteActions} label={() => "Actions for this note"}><VStack gap={4}>{notes.map((n) => (
-        <Card key={n.id} padding={4} variant="yellow" {...holdKey(n.id)}>
-          <VStack gap={2}>
-            <Text textWrap="pretty" className="pre-wrap">{n.text}</Text>
-            <HStack justify="between" vAlign="center">
-              <Text type="supporting" color="secondary">{fmtDayShort(n.createdAt)} · {fmtTime(n.createdAt)}</Text>
-              <MoreButton label="More for this note" actions={noteActions(n.id)} />
-            </HStack>
-          </VStack>
+        // A one-row list inside the note, so it swipes like every other row (WCW-101).
+        <Card key={n.id} padding={0} variant="yellow">
+          <List>
+            <ListItem
+              itemKey={n.id}
+              {...holdKey(n.id)}
+              swipe={swipeFor(n.id, noteActions(n.id))}
+              label={<Text textWrap="pretty" className="pre-wrap">{n.text}</Text>}
+              description={`${fmtDayShort(n.createdAt)} · ${fmtTime(n.createdAt)}`}
+              endContent={<MoreButton label="More for this note" actions={noteActions(n.id)} />}
+            />
+          </List>
         </Card>
       ))}</VStack></HoldMenu>}
     </>
@@ -603,7 +591,7 @@ function People({ sp }: { sp: Space }) {
   const memberActions = (id: string): ItemAction[] => {
     const m = sp.members.find((x) => x.id === id);
     if (!m || m.id === ME) return [];
-    return [{ id: "remove", label: "Remove from space", icon: "x", isDestructive: true, onSelect: () => { const why = memberRemovalBlock(s, sp.id, m.id); setErr(why ?? ""); if (!why) setRemoving({ id: m.id, name: m.name }); } }];
+    return [{ id: "remove", label: "Remove from space", short: "Remove", confirms: true, icon: "x", isDestructive: true, onSelect: () => { const why = memberRemovalBlock(s, sp.id, m.id); setErr(why ?? ""); if (!why) setRemoving({ id: m.id, name: m.name }); } }];
   };
   return (
     <>
@@ -613,7 +601,9 @@ function People({ sp }: { sp: Space }) {
           {sp.members.map((m) => (
             <ListItem
               key={m.id}
+              itemKey={m.id}
               {...(m.id !== ME ? holdKey(m.id) : {})}
+              swipe={m.id !== ME ? swipeFor(m.id, memberActions(m.id)) : undefined}
               startContent={<Avatar name={m.id === ME ? s.profile.name : m.name} tooltip={false} />}
               label={<Text weight="semibold">{m.id === ME ? (s.profile.name.trim() ? `${s.profile.name.trim()} (you)` : "You") : m.name}</Text>}
               description={m.id === sp.owner ? "Owner" : m.account ? "Member" : linked ? "Not joined yet" : "Member"}

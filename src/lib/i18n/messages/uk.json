@@ -342,5 +342,24 @@
     "few": "{list} і ще {n}",
     "many": "{list} і ще {n}",
     "other": "{list} і ще {n}"
-  }
+  },
+  "Save": "Зберегти",
+  "Last done by you": "Востаннє зроблено (ти)",
+  "Last done by {who}": "Востаннє зроблено ({who})",
+  "Done by you": "Зроблено (ти)",
+  "Done by {who}": "Зроблено ({who})",
+  "Added and bought by you": "Додано й куплено (ти)",
+  "Added and bought by {who}": "Додано й куплено ({who})",
+  "Added and done by you": "Додано й зроблено (ти)",
+  "Added and done by {who}": "Додано й зроблено ({who})",
+  "You changed {was} to {things}": "Змінено: {was} → {things} (ти)",
+  "{who} changed {was} to {things}": "Змінено: {was} → {things} ({who})",
+  "You ticked off {things}": "Відмічено: {things} (ти)",
+  "{who} ticked off {things}": "Відмічено: {things} ({who})",
+  "You reopened {things}": "Знову відкрито: {things} (ти)",
+  "{who} reopened {things}": "Знову відкрито: {things} ({who})",
+  "You deleted {things}": "Видалено: {things} (ти)",
+  "{who} deleted {things}": "Видалено: {things} ({who})",
+  "To-do history": "Історія справ",
+  "Who adds, does or changes what shows up here for everyone in the space.": "Хто що додає, робить чи змінює, бачать тут усі в просторі."
 }
