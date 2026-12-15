@@ -1,0 +1,52 @@
+/**
+ * Where a visit came from (WCW-079, WCW-D77). The browser works this out on
+ * the device from `?s=` in the link (ads, posts, our own share links) or, with
+ * no `?s=`, from whether the previous page was a search engine. Only the
+ * channel name is ever counted, as an aggregate step ("from_tiktok",
+ * "join_tiktok"); the link, referrer and anything about the person stay on the
+ * device. No framework imports.
+ */
+/**
+ * The founder's switch (WCW-D77). Counting channels changes what the privacy
+ * page says, so nothing is counted until this is true; the privacy paragraph
+ * follows the same switch.
+ */
+export const CHANNEL_COUNT_ON = false;
+
+export const CHANNELS = ["tiktok", "instagram", "facebook", "reddit", "youtube", "search", "plan", "card"] as const;
+export type Channel = (typeof CHANNELS)[number];
+
+const isChannel = (s: unknown): s is Channel => typeof s === "string" && (CHANNELS as readonly string[]).includes(s);
+
+// Hosts whose visits count as "search". Matched on the host's labels, so
+// "google.cz", "www.google.com" and "search.seznam.cz" all match.
+const SEARCH = [/(^|\.)google\.(com|[a-z]{2}|co\.[a-z]{2}|com\.[a-z]{2})$/, /(^|\.)seznam\.cz$/, /(^|\.)bing\.com$/, /(^|\.)duckduckgo\.com$/, /(^|\.)ecosia\.org$/, /(^|\.)search\.brave\.com$/, /(^|\.)yahoo\.com$/];
+
+/** `search` is location.search; `referrer` is document.referrer; `host` is our own host. */
+export function channelOf(search: string, referrer: string, host: string): Channel | null {
+  const s = new URLSearchParams(search).get("s")?.trim().toLowerCase();
+  if (s) return isChannel(s) ? s : null;
+  if (!referrer) return null;
+  let from: string;
+  try {
+    from = new URL(referrer).hostname.toLowerCase();
+  } catch {
+    return null;
+  }
+  if (!from || from === host) return null;
+  return SEARCH.some((r) => r.test(from)) ? "search" : null;
+}
+
+/** The same query string without `s`, so a link someone forwards doesn't carry our tag along. */
+export function withoutSource(search: string): string {
+  const p = new URLSearchParams(search);
+  if (!p.has("s")) return search;
+  p.delete("s");
+  const rest = p.toString();
+  return rest ? `?${rest}` : "";
+}
+
+/** Adds our tag to a link we put in a share message ("https://wecanwhen.app/?s=plan"). */
+export function tagged(origin: string, path: string, ch: Channel): string {
+  return `${origin.replace(/\/$/, "")}${path}${path.includes("?") ? "&" : "?"}s=${ch}`;
+}

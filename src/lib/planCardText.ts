@@ -3,6 +3,8 @@
  * can be tested. People are named as the space names them; "you" is the person
  * sharing. Only what the plan already holds: title, when, who's in.
  */
+import { tagged } from "./domain/channels";
+
 export interface PlanCardPerson { id: string; name: string }
 
 /** "Mia, Sam and you are in." The sharer goes last, like people say it. */
@@ -27,7 +29,10 @@ export function cardPeople(members: PlanCardPerson[], rsvp: Record<string, strin
   return anyAnswer ? going : members;
 }
 
-/** The text that goes with the picture into the chat. */
+/**
+ * The text that goes with the picture into the chat. The link is tagged so a
+ * friend who taps it is counted as arriving from a plan card (WCW-079).
+ */
 export function shareText(title: string, when: string): string {
-  return `It’s a plan: ${title}, ${when}.`;
+  return `It’s a plan: ${title}, ${when}. ${tagged("wecanwhen.app", "/", "plan")}`;
 }

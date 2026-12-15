@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { CHANNEL_COUNT_ON } from "@/lib/domain/channels";
 import Link from "next/link";
 import { BRAND, feedbackHref } from "@/lib/brand";
 import { fact, legalNoIndex } from "@/lib/legal";
@@ -140,6 +141,15 @@ export default function Privacy() {
         free times, links, cookies or IDs, and is not linked to you or your device. Errors in the app are recorded only
         on your device and are sent to us only if you copy a report and email it to us yourself.
       </p>
+      {CHANNEL_COUNT_ON && (
+        <p>
+          We also count, the same way, where visits come from and how many of them go on to create an account. Your
+          browser works out the source on your device, from a short tag in the link you followed (for example
+          “?s=tiktok” in an ad, or the link on a shared plan card) or from whether you came from a search engine, and
+          sends us only the source’s name. We never receive the page you came from, and the source is forgotten when you
+          close the tab. We also count how often our help pages are opened, as one number per page per day.
+        </p>
+      )}
       <p>
         When Pro is on sale we may compare two ways of offering it in shared spaces: Pro features locked with an
         upgrade option, or a short free Pro trial with no card. Each shared space is put in one group the first time
