@@ -242,3 +242,16 @@
   /* Who's in (WCW-052): the chosen answer is ticked and bold (ToggleButton's pressed look). */
   .whosin-name { min-inline-size: 64px; }
 }
+
+@layer app {
+  /* WCW-053 micro-moments: feedback when an answer or vote lands, and a settle when a
+     poll is decided. Short, transform/opacity only; the app's reduced-motion setting
+     and the OS setting both switch them off. */
+  @media (prefers-reduced-motion: no-preference) {
+    .whosin-tally, .vote-count { animation: tick-in var(--dur-quick) cubic-bezier(.23, 1, .32, 1); }
+    .vote-count { display: inline-block; }
+    .poll-won { animation: won-in var(--dur-move) var(--ease-spring); }
+  }
+}
+@keyframes tick-in { from { opacity: .3; transform: translateY(4px); } }
+@keyframes won-in { from { transform: scale(.97); } }
