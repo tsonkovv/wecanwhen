@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { EMPTY_TIPS, markSeen, markTried, parseTipState, pickTip, replayAll, TIP_GAP_MS, triedCount, type TipContext, type TipDef } from "./tips";
+import { EMPTY_TIPS, markSeen, markTried, parseTipState, pickTip, replayAll, startSteps, TIP_GAP_MS, triedCount, type TipContext, type TipDef } from "./tips";
 
 const T = (id: string, extra: Partial<TipDef> = {}): TipDef => ({ id, at: `#${id}`, title: id, body: id, done: id, ...extra });
 const TIPS = [T("hold"), T("swipe", { touchOnly: true, after: ["hold"] }), T("type", { englishOnly: true, on: "/app/add" }), T("paint", { on: "/app/paint" })];
@@ -50,5 +50,12 @@ describe("tip state", () => {
     const s = markTried(markTried(EMPTY_TIPS, "hold"), "swipe");
     expect(triedCount(TIPS, s, { touch: false, english: true })).toEqual({ tried: 1, total: 3 });
     expect(triedCount(TIPS, s, { touch: true, english: false })).toEqual({ tried: 2, total: 3 });
+  });
+});
+
+describe("startSteps", () => {
+  it("ticks each step from the person's own data", () => {
+    expect(startSteps({ marked: 0, plans: 0, joined: false, listed: 0 }).filter((s) => s.done)).toEqual([]);
+    expect(startSteps({ marked: 3, plans: 1, joined: false, listed: 2 }).map((s) => s.done)).toEqual([true, false, true, true]);
   });
 });

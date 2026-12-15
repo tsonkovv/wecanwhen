@@ -1,5 +1,5 @@
 import { msg } from "./i18n/msg";
-import type { TipDef } from "./domain/tips";
+import type { StartStepId, TipDef } from "./domain/tips";
 import type { IconName } from "@/components/Icon";
 
 /**
@@ -72,3 +72,11 @@ export const GOOD_TO_KNOW: GoodToKnow[] = [
   { id: "styles", title: msg("Styles"), body: msg("Give the app a different colour and paper, in light and dark."), href: "/app/settings#look-h", icon: "sun", pro: true },
   { id: "language", title: msg("Language"), body: msg("Pick the language the app speaks, in Settings."), href: "/app/settings#lang-h", icon: "book" },
 ];
+
+/** First steps on the Tips page: what each step says and where it opens. */
+export const START_STEPS: Record<StartStepId, { title: string; body: string; href: string; icon: IconName }> = {
+  mark: { title: msg("Mark when you’re free"), body: msg("Paint your shifts or mark a few free evenings."), href: "/app/paint", icon: "calendar" },
+  invite: { title: msg("Bring someone in"), body: msg("Plans need two. Send an invite from your space."), href: "/app/spaces", icon: "users" },
+  plan: { title: msg("Make a plan"), body: msg("Pick a free time you share and turn it into a plan."), href: "/app/find-time", icon: "calendarCheck" },
+  list: { title: msg("Start a shared list"), body: msg("Groceries, a chore or a to-do, for everyone in the space."), href: "/app/spaces", icon: "list" },
+};

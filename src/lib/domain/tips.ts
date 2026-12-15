@@ -105,3 +105,26 @@ export function triedCount(tips: readonly TipDef[], s: TipState, c: Pick<TipCont
   const fit = tips.filter((t) => tipFits(t, c));
   return { tried: fit.filter((t) => s.tried.includes(t.id)).length, total: fit.length };
 }
+
+/** What a new person has done so far, counted from their data (no extra tracking). */
+export interface StartFacts {
+  /** Free or busy times they marked themselves. */
+  marked: number;
+  plans: number;
+  /** Someone else joined one of their spaces with an account. */
+  joined: boolean;
+  /** To-dos, chores and groceries in any space. */
+  listed: number;
+}
+
+export type StartStepId = "mark" | "plan" | "invite" | "list";
+
+/** The first-steps path on Tips: four things that make the app useful, ticked as they happen. */
+export function startSteps(f: StartFacts): { id: StartStepId; done: boolean }[] {
+  return [
+    { id: "mark", done: f.marked > 0 },
+    { id: "invite", done: f.joined },
+    { id: "plan", done: f.plans > 0 },
+    { id: "list", done: f.listed > 0 },
+  ];
+}

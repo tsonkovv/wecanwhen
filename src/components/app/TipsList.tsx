@@ -15,8 +15,9 @@ import { MomentMark } from "@/components/ui/MomentMark";
 import { PageHeader, SectionHeader, Tile } from "@/components/ui/kit";
 import { useToast } from "@/components/ui/toast";
 import { glyph } from "@/components/ui/glyph";
-import { tipFits, triedCount, type TipDef } from "@/lib/domain/tips";
-import { GOOD_TO_KNOW, TIPS } from "@/lib/tipContent";
+import { startSteps, tipFits, triedCount, type TipDef } from "@/lib/domain/tips";
+import { GOOD_TO_KNOW, START_STEPS, TIPS } from "@/lib/tipContent";
+import { ME, useAppState } from "@/lib/store";
 import { onTipDone, setTipsOff, showTipsAgain, touchScreen, useTips } from "@/lib/tips";
 import { activeLang, useI18n } from "@/lib/i18n";
 import { moment } from "@/lib/moments";
@@ -36,6 +37,15 @@ const practiceKey = (id: string) => `practice-${id}`;
 export function TipsList() {
   const { tr, trn } = useI18n();
   const s = useTips();
+  const app = useAppState();
+  // First steps, ticked from the person's own data as they happen (WCW-106).
+  const steps = app ? startSteps({
+    marked: app.availability.filter((a) => a.memberId === ME).length,
+    plans: app.events.length,
+    joined: app.spaces.some((sp) => sp.members.some((m) => m.id !== ME && m.account)),
+    listed: app.tasks.length + app.shopping.length,
+  }) : [];
+  const stepsDone = steps.filter((x) => x.done).length;
   const toast = useToast();
   // A touch screen, read on the client only (the static page assumes one).
   const touch = useSyncExternalStore(noSubscribe, touchScreen, () => true);
@@ -69,6 +79,30 @@ export function TipsList() {
     <VStack gap={6}>
       <PageHeader eyebrow={tr("Settings")} title={tr("Tips")} />
       <Text color="secondary" textWrap="pretty">{tr("Small things that make WeCanWhen quicker. Each one shows once, right where you need it. Try them here any time.")}</Text>
+
+      {steps.length > 0 && stepsDone < steps.length && (
+        <VStack gap={3} as="section" aria-labelledby="start-h">
+          <SectionHeader id="start-h" title={tr("First steps")} action={<Text type="supporting" color="secondary" hasTabularNumbers aria-live="polite">{trn(steps.length, "{done} of {n} done", "{done} of {n} done", { done: stepsDone })}</Text>} />
+          <Card padding={0}>
+            <List aria-label={tr("First steps")}>
+              {steps.map((x) => {
+                const c = START_STEPS[x.id];
+                return (
+                  <ListItem
+                    key={x.id}
+                    href={c.href}
+                    startContent={x.done ? <Tile hue="green"><Icon icon={glyph("check")} /></Tile> : <Tile hue="purple"><Icon icon={glyph(c.icon)} /></Tile>}
+                    label={<Text weight="semibold" color={x.done ? "secondary" : undefined}>{tr(c.title)}</Text>}
+                    description={x.done ? undefined : <Text type="supporting" color="secondary" textWrap="pretty">{tr(c.body)}</Text>}
+                    aria-description={x.done ? tr("Done") : tr("Not done yet")}
+                    endContent={<Icon icon="chevronRight" color="secondary" />}
+                  />
+                );
+              })}
+            </List>
+          </Card>
+        </VStack>
+      )}
 
       <VStack gap={3} as="section" aria-labelledby="try-h">
         <SectionHeader id="try-h" title={tr("Try them here")} action={<Text type="supporting" color="secondary" hasTabularNumbers aria-live="polite">{trn(total, "{tried} of {n} tried", "{tried} of {n} tried", { tried })}</Text>} />
