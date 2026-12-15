@@ -15,22 +15,29 @@
   .paint-num { font-size: 12px; font-weight: 700; line-height: 1; text-align: start; padding-inline-start: 2px; font-variant-numeric: tabular-nums; }
   .paint-name { font-size: 11px; font-weight: 800; line-height: 1.1; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: clip; letter-spacing: -.01em; }
   .paint-day.is-today .paint-num { color: var(--color-accent); text-decoration: underline 2px; text-underline-offset: 3px; }
-  /* A painted day: tinted paper with a hand-drawn ink line along the bottom. */
-  .paint-day.is-painted { box-shadow: inset 0 -4px 0 var(--ink-line, var(--color-border)); }
-  .paint-day.is-painted.hue-orange, .paint-cycle-day.hue-orange { --ink-line: var(--color-border-orange); background: var(--color-background-orange); }
-  .paint-day.is-painted.hue-blue, .paint-cycle-day.hue-blue { --ink-line: var(--color-border-blue); background: var(--color-background-blue); }
-  .paint-day.is-painted.hue-purple, .paint-cycle-day.hue-purple { --ink-line: var(--color-border-purple); background: var(--color-background-purple); }
-  .paint-day.is-painted.hue-green, .paint-cycle-day.hue-green { --ink-line: var(--color-border-green); background: var(--color-background-green); }
-  .paint-day.is-painted.hue-yellow, .paint-cycle-day.hue-yellow { --ink-line: var(--color-border-yellow); background: var(--color-background-yellow); }
-  .paint-day.is-painted.hue-pink, .paint-cycle-day.hue-pink { --ink-line: var(--color-border-pink); background: var(--color-background-pink); }
+  /* What a day holds, by time: the cell runs 06:00 (top) to 06:00 next morning (bottom).
+     Each thing tints its own hours with a hand-drawn ink line where it starts. */
+  .paint-num, .paint-names { position: relative; z-index: 1; }
+  .paint-names { display: flex; flex-direction: column; align-items: center; gap: 1px; }
+  .paint-names .paint-name:nth-child(2) { font-size: 10px; }
+  .paint-bands { position: absolute; inset: 0; pointer-events: none; }
+  .paint-band { position: absolute; inset-inline: 0; min-height: 4px; box-shadow: inset 0 2px 0 var(--ink-line, var(--color-border)); }
+  .paint-band.hue-orange, .paint-cycle-day.hue-orange { --ink-line: var(--color-border-orange); background: var(--color-background-orange); }
+  .paint-band.hue-blue, .paint-cycle-day.hue-blue { --ink-line: var(--color-border-blue); background: var(--color-background-blue); }
+  .paint-band.hue-purple, .paint-cycle-day.hue-purple { --ink-line: var(--color-border-purple); background: var(--color-background-purple); }
+  .paint-band.hue-green, .paint-cycle-day.hue-green { --ink-line: var(--color-border-green); background: var(--color-background-green); }
+  .paint-band.hue-yellow, .paint-cycle-day.hue-yellow { --ink-line: var(--color-border-yellow); background: var(--color-background-yellow); }
+  .paint-band.hue-pink, .paint-cycle-day.hue-pink { --ink-line: var(--color-border-pink); background: var(--color-background-pink); }
+  /* Entered another way (Find time, a calendar import): plain grey for busy, an outline for free. */
+  .paint-band.is-plain.is-busy { background: var(--color-border); opacity: .55; box-shadow: none; }
+  .paint-band.is-plain.is-free { box-shadow: inset 0 0 0 1.5px var(--color-border); }
+  .paint-name { background: color-mix(in srgb, var(--color-background-surface) 70%, transparent); border-radius: 5px; padding-inline: 1px; }
   /* A night carries on into the next morning: a small tab on the trailing edge says so. */
   .paint-day.is-night::after {
     content: "›"; position: absolute; inset-inline-end: 4px; top: 2px;
     font-size: 15px; font-weight: 800; line-height: 1; color: var(--color-text-secondary);
   }
   [dir="rtl"] .paint-day.is-night::after { content: "‹"; }
-  .paint-day.is-other { background: transparent; box-shadow: inset 0 0 0 1.5px var(--color-border); }
-  .paint-day.is-other .paint-num::after { content: " ·"; color: var(--color-text-secondary); }
 
   /* The dock with the shift buttons sits in the thumb zone, just above the tab bar. */
   .paint-dock {
@@ -80,7 +87,7 @@
   @media (prefers-reduced-motion: no-preference) {
     /* A day takes the ink with a small press, like a rubber stamp. */
     .paint-day { transition: background-color 120ms var(--ease-standard), box-shadow 120ms var(--ease-standard); }
-    .paint-day.is-painted { animation: paint-stamp 180ms var(--ease-entrance) both; }
+    .paint-band { animation: paint-stamp 180ms var(--ease-entrance) both; transform-origin: center top; }
   }
-  @keyframes paint-stamp { from { transform: scale(.9); } to { transform: none; } }
+  @keyframes paint-stamp { from { transform: scaleY(.6); opacity: .4; } to { transform: none; opacity: 1; } }
 }
