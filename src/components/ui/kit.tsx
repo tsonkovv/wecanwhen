@@ -20,7 +20,7 @@ import { glyph } from "./glyph";
 import { hueFor, type Hue } from "./spaceHue";
 import { atLocal, fmtDayShort, fmtTime, todayISO } from "@/lib/dates";
 import { isRepeat, repeatShort } from "@/lib/domain/repeat";
-import { shopTouchLine, shopWhoDetail } from "@/components/app/ListWho";
+import { shopTouchLine, shopWhoDetail, taskTouchLine, taskWhoDetail } from "@/components/app/ListWho";
 import { actions, getState, ME, memberName, spaceById, type ShopItem, type State, type Task } from "@/lib/store";
 import { clean, isNewFor, KIND_LABEL } from "@/lib/domain/taskDetails";
 import { useTasksSeenAt } from "@/lib/seenTasks";
@@ -119,10 +119,10 @@ function useTaskVerbs() {
     const clear = !getState().tasks.some((t) => t.spaceId === before.spaceId && !t.done && (!t.repeat || !t.due || t.due <= today));
     if (clear) celebrate(at); else moment("done", at);
     const cheer = clear ? "All done for now. " : "";
-    if (after.done) return undoToast(`${cheer}Done: ${before.title}`, () => actions.putTask(before));
+    if (after.done) return undoToast(`${cheer}Done: ${before.title}`, () => actions.unfinishTask(before));
     // repeating: it stays on the list, moved to the next turn
     const next = [dueText(after.due), after.assignee && after.assignee !== before.assignee ? `${memberName(getState(), after.assignee)}’s turn` : ""].filter(Boolean).join(", ");
-    undoToast(`${cheer}Done: ${before.title}. Next: ${next}`, () => actions.putTask(before));
+    undoToast(`${cheer}Done: ${before.title}. Next: ${next}`, () => actions.unfinishTask(before));
   }
   function remove(id: string) {
     const t = getState().tasks.find((x) => x.id === id);
@@ -163,7 +163,13 @@ export function useTaskMenu() {
     ];
   };
   const label = (id: string) => `Actions for ${getState().tasks.find((x) => x.id === id)?.title ?? "to-do"}`;
-  return { actionsFor, label };
+  // Who added it (the author), changed it and did it, above the menu's rows (WCW-102).
+  const noteFor = (id: string) => {
+    const s = getState();
+    const t = s.tasks.find((x) => x.id === id);
+    return t ? taskWhoDetail(s, t) : undefined;
+  };
+  return { actionsFor, label, noteFor };
 }
 
 /**
@@ -194,6 +200,7 @@ export function useTaskRows(s: State, showSpace: boolean) {
       d.place ?? "",
       d.private ? "Only you" : t.assignee === ME ? "You" : t.assignee ? memberName(s, t.assignee) : "",
       repeat,
+      taskTouchLine(s, t), // what someone else last did to it (WCW-102)
     ].filter(Boolean).join(" · ");
     const isNew = isNewFor(t, ME, seenAt);
     return (

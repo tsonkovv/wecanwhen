@@ -47,3 +47,14 @@ describe("who did what on a list (WCW-102)", () => {
   });
 
 });
+
+describe("to-dos and renames (WCW-102)", () => {
+  it("a chore's last turn shows while it stays open, unless changed since", () => {
+    expect(lastTouch({ done: false, doneBy: "ana", doneAt: 10, editedBy: "me", editedAt: 5 })).toEqual({ action: "bought", by: "ana", at: 10 });
+    expect(lastTouch({ done: false, doneBy: "ana", doneAt: 5, editedBy: "me", editedAt: 10 })).toEqual({ action: "edited", by: "me", at: 10 });
+  });
+  it("a rename is a line of its own with the old name", () => {
+    const list = [a({ action: "edited", title: "Oat milk", was: "Milk", at: T }), a({ action: "edited", title: "Rye", at: T + 1000 })];
+    expect(historyFor(list, "s", "shopping").map((l) => [l.titles, l.was])).toEqual([[["Rye"], undefined], [["Oat milk"], "Milk"]]);
+  });
+});

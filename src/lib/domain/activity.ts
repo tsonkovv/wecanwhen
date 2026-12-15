@@ -11,9 +11,11 @@
  *    for to-dos and chores later.
  */
 
-export type ActivityList = "shopping";
-export type ActivityAction = "added" | "bought" | "unbought" | "edited" | "removed" | "cleared";
-export const ACTIONS: readonly ActivityAction[] = ["added", "bought", "unbought", "edited", "removed", "cleared"];
+export type ActivityList = "shopping" | "tasks";
+export const LISTS: readonly ActivityList[] = ["shopping", "tasks"];
+/** bought/unbought: groceries; done/undone: to-dos and chores (a chore's turn done counts as done). */
+export type ActivityAction = "added" | "bought" | "unbought" | "done" | "undone" | "edited" | "removed" | "cleared";
+export const ACTIONS: readonly ActivityAction[] = ["added", "bought", "unbought", "done", "undone", "edited", "removed", "cleared"];
 
 export interface Activity {
   id: string;
@@ -24,6 +26,8 @@ export interface Activity {
   /** The item's name at the time, so the history still reads after it is gone. */
   title: string;
   action: ActivityAction;
+  /** For a change of name: what it was called before ("Milk" in "changed Milk to Oat milk"). */
+  was?: string;
   /** Member id ("me" for this account, like everywhere else on the device). */
   by: string;
   at: number;
@@ -68,7 +72,7 @@ export function trimActivity(list: Activity[], now: number): Activity[] {
  * entry instead of adding a second one, so tapping twice leaves no trace.
  */
 export function logActivity(list: Activity[], entry: Activity): Activity[] {
-  const opposite: Partial<Record<ActivityAction, ActivityAction>> = { bought: "unbought", unbought: "bought" };
+  const opposite: Partial<Record<ActivityAction, ActivityAction>> = { bought: "unbought", unbought: "bought", done: "undone", undone: "done" };
   const undoes = opposite[entry.action];
   if (undoes) {
     const last = latestFor(list, entry.itemId);
@@ -87,13 +91,15 @@ export function latestFor(list: Activity[], itemId: string): Activity | undefine
 /** What the item's row says about who touched it last, or null when nothing is known. */
 export function lastTouch(x: Attribution & { done: boolean }): { action: "added" | "bought" | "edited"; by: string; at?: number } | null {
   if (x.done && x.doneBy) return { action: "bought", by: x.doneBy, at: x.doneAt };
+  // The newest of a change and a finished turn of a chore (which stays open) wins.
+  if (!x.done && x.doneBy && x.doneAt && (!x.editedAt || x.doneAt >= x.editedAt)) return { action: "bought", by: x.doneBy, at: x.doneAt };
   if (x.editedBy) return { action: "edited", by: x.editedBy, at: x.editedAt };
   if (x.addedBy) return { action: "added", by: x.addedBy };
   return null;
 }
 
 /** One line of the history: one person, one verb, one or more things. */
-export interface HistoryLine { id: string; by: string; action: ActivityAction; titles: string[]; at: number }
+export interface HistoryLine { id: string; by: string; action: ActivityAction; titles: string[]; at: number; /** A rename: the name before (one item only). */ was?: string }
 
 /**
  * The list's history, newest first, at most `limit` lines. Back-to-back entries by the
@@ -104,12 +110,13 @@ export function historyFor(list: Activity[], spaceId: string, which: ActivityLis
   const out: HistoryLine[] = [];
   for (const a of mine) {
     const prev = out[out.length - 1];
-    if (prev && prev.by === a.by && prev.action === a.action && prev.at - a.at <= GROUP_MS) {
+    // A rename stays a line of its own: "changed Milk to Oat milk" can't merge with others.
+    if (prev && !prev.was && !a.was && prev.by === a.by && prev.action === a.action && prev.at - a.at <= GROUP_MS) {
       if (!prev.titles.includes(a.title)) prev.titles.push(a.title);
       continue;
     }
     if (out.length >= limit) break;
-    out.push({ id: a.id, by: a.by, action: a.action, titles: [a.title], at: a.at });
+    out.push({ id: a.id, by: a.by, action: a.action, titles: [a.title], at: a.at, ...(a.was && a.was !== a.title ? { was: a.was } : {}) });
   }
   return out;
 }

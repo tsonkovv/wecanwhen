@@ -313,8 +313,8 @@ function TaskForm({ s, opts, onDone }: FormProps) {
       onSubmit={() => {
         if (!name) return setErr(title.trim() ? "Add what needs doing, like “Bins”." : "What needs doing?");
         if (editing) {
-          actions.editTask(editing.id, { title, due: due || undefined, assignee: who || undefined, ...details });
-          return onDone({ message: `Saved “${title.trim()}”`, href: `/app/space?id=${spaceId}&tab=tasks`, undo: () => actions.putTask(editing) });
+          const undo = actions.editTask(editing.id, { title, due: due || undefined, assignee: who || undefined, ...details });
+          return onDone({ message: `Saved “${title.trim()}”`, href: `/app/space?id=${spaceId}&tab=tasks`, undo });
         }
         const rule = REPEATS.find((r) => r.value === repeat)?.rule;
         // taking turns: everyone in the space, in order, starting with Who (or the first person)
@@ -322,7 +322,7 @@ function TaskForm({ s, opts, onDone }: FormProps) {
         const owner = who || (rotate ? rotate[0] : undefined);
         const t = name.charAt(0).toUpperCase() + name.slice(1);
         const id = actions.addTask(spaceId, t, due || undefined, owner, rule ? { ...rule, ...(rotate ? { rotate } : {}) } : undefined, details);
-        onDone({ message: `Added “${t}”${rule ? `, ${repeatLabel(rule).toLowerCase()}` : ""}`, href: `/app/space?id=${spaceId}&tab=tasks`, undo: () => actions.deleteTask(id) });
+        onDone({ message: `Added “${t}”${rule ? `, ${repeatLabel(rule).toLowerCase()}` : ""}`, href: `/app/space?id=${spaceId}&tab=tasks`, undo: () => actions.unadd("tasks", [id]) });
       }}
     >
       <VStack gap={2}>

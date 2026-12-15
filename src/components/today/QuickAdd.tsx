@@ -96,7 +96,7 @@ function useCommit(kind: QuickKind) {
     const rule = pick ? RULE[pick] : undefined;
     const id = actions.addTask(spaceId, title, q.due ?? (rule ? todayISO() : undefined), q.who, rule);
     const when = [rule ? repeatLabel(rule).toLowerCase() : q.due ? fmtDateShort(q.due) : "", q.who ? memberName(s, q.who) : ""].filter(Boolean).join(", ");
-    said(`Added “${title}”${when ? `, ${when}` : ""}`, () => actions.deleteTask(id));
+    said(`Added “${title}”${when ? `, ${when}` : ""}`, () => actions.unadd("tasks", [id]));
   };
   return { s, spaceId, commit };
 }

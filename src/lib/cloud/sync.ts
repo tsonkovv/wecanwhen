@@ -16,7 +16,7 @@ import { pickProfileName } from "./displayName";
 import { KEEP_DAYS, trimActivity } from "../domain/activity";
 import { COLLECTIONS, diffState, enqueue, mergePending, opKey, remapSpace, sortForFlush, type ItemKind, type Op } from "./diff";
 import {
-  activityRow, availabilityRow, budgetRow, eventRow, expenseArgs, isUuid, LOCAL_ME, noteRow, othersWithAccount, pollRows, responseRows, rowsToLocal, settlementRow, shopRow, taskRow, DETAIL_COLUMNS, SHOP_WHO_COLUMNS, type ActivityRow, type BudgetRow, type ShopRow, type TaskRow,
+  activityRow, availabilityRow, budgetRow, eventRow, expenseArgs, isUuid, LOCAL_ME, noteRow, othersWithAccount, pollRows, responseRows, rowsToLocal, settlementRow, shopRow, taskRow, DETAIL_COLUMNS, SHOP_WHO_COLUMNS, TASK_WHO_COLUMNS, type ActivityRow, type BudgetRow, type ShopRow, type TaskRow,
   type CloudRows, type MeMap, type ResponseRow,
 } from "./mapping";
 
@@ -467,6 +467,11 @@ async function apply(c: SupabaseClient, op: Op) {
         row = Object.fromEntries(Object.entries(row).filter(([k]) => !(DETAIL_COLUMNS as readonly string[]).includes(k)));
         r = await c.from(table).upsert(row);
       }
+      // Database without the to-do who-did-what columns yet (WCW-102): the to-do still goes up.
+      if (r.error && TASK_WHO_COLUMNS.some((k) => (r.error?.message ?? "").includes(k))) {
+        row = Object.fromEntries(Object.entries(row).filter(([k]) => !(TASK_WHO_COLUMNS as readonly string[]).includes(k)));
+        r = await c.from(table).upsert(row);
+      }
       // Database without the repeat column yet (migration not applied): keep the task, upload it as a plain one.
       if (r.error && row.repeat && /repeat/.test(r.error.message ?? "")) {
         const { repeat: _r, ...plain } = row;
@@ -489,8 +494,16 @@ async function apply(c: SupabaseClient, op: Op) {
     case "activity": {
       // Only my own lines go up (the database names me on them); a history line is never changed once written.
       if ((item as unknown as { by: string }).by !== LOCAL_ME) return;
-      const r = await c.from(table).upsert(activityRow(item as never), { ignoreDuplicates: true });
+      let r = await c.from(table).upsert(activityRow(item as never), { ignoreDuplicates: true });
       if (r.error && missingTable(r.error, "list_activity")) return; // database without the history yet: it stays on this device
+      // A database that only knows grocery lines yet (to-do part of WCW-102 not applied): keep it on this device.
+      if (r.error && r.error.code === "23514") return;
+      // ...or without the "was" column: the line goes up without the old name.
+      if (r.error && /\bwas\b/.test(r.error.message ?? "")) {
+        const { was: _w, ...plain } = activityRow(item as never);
+        void _w;
+        r = await c.from(table).upsert(plain, { ignoreDuplicates: true });
+      }
       check(r);
       break;
     }
