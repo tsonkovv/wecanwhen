@@ -145,10 +145,15 @@ update public.day_photos set expires_at = now() - interval '1 minute' where id =
 update storage.objects set created_at = now() - interval '2 hours';
 select pg_temp.act_as('00000000-0000-0000-0000-0000000000d6');
 select pg_temp.check('expired photos are hidden at once', (select count(*) from public.day_photos) = 0);
-select pg_temp.fails('members cannot run the sweep', 'select public.photo_sweep()');
+select pg_temp.fails('members cannot run the sweep', $q$select public.photo_sweep('x')$q$);
 reset role;
+-- Vault stand-in for this transaction only (the local shim has no Vault).
+create schema if not exists vault;
+create table if not exists vault.decrypted_secrets (name text, decrypted_secret text);
+insert into vault.decrypted_secrets values ('photo_sweep_token', repeat('t', 64));
 set role service_role;
-select pg_temp.check('sweep lists files whose photo is gone or expired', cardinality(public.photo_sweep()) = 1);
+select pg_temp.fails('sweep refuses a wrong token', $q$select public.photo_sweep(repeat('u', 64))$q$);
+select pg_temp.check('sweep lists files whose photo is gone or expired', cardinality(public.photo_sweep(repeat('t', 64))) = 1);
 reset role;
 select pg_temp.check('sweep deletes expired rows', (select count(*) from public.day_photos) = 0);
 
