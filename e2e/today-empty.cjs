@@ -16,9 +16,13 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
   await p.getByRole('button', { name: /demo data/i }).click();
   await p.waitForSelector('main .today-widget');
   // Empty the lists so Today shows its empty states.
-  await p.evaluate(() => { const k = 'wcw-data-v1'; const s = JSON.parse(localStorage.getItem(k)); s.tasks = []; s.shopping = []; localStorage.setItem(k, JSON.stringify(s)); });
+  await p.evaluate(() => { const k = 'wcw-data-v1'; const s = JSON.parse(localStorage.getItem(k)); s.tasks = []; s.shopping = []; s.polls = []; s.expenses = []; localStorage.setItem(k, JSON.stringify(s)); });
   await p.reload();
   await p.waitForSelector('main .today-widget');
+
+  const hollow = await p.evaluate(() => [...document.querySelectorAll('main .today-widget')]
+    .filter((w) => getComputedStyle(w).display !== 'none' && w.getBoundingClientRect().height === 0).map((w) => w.dataset.widget));
+  ok(hollow.length === 0, `a card with nothing to show (Balances, no costs) leaves no empty slot ${JSON.stringify(hollow)}`);
 
   const shop = p.locator('.today-widget[data-widget="shopping"]');
   const box = shop.locator('.quick-add');
