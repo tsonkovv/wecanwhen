@@ -17,12 +17,13 @@ import { recordError } from "./diagnostics";
 import type { Together } from "./domain/together";
 import { personIntervals } from "./together";
 import { isProSpace } from "./proSpaces";
+import { answer as answerRsvp, type Answer } from "./domain/whosIn";
 
 export const ME = "me";
 
 export interface Member { id: string; name: string; /** has joined with an account (cloud spaces) */ account?: boolean }
 export interface Space { id: string; name: string; kind: SpaceKind; members: Member[]; createdAt: number; owner: string }
-export interface CalEvent { id: string; spaceId: string; title: string; start: number; end: number; allDay: boolean; note?: string; fromPollId?: string }
+export interface CalEvent { id: string; spaceId: string; title: string; start: number; end: number; allDay: boolean; note?: string; fromPollId?: string; /** Who's in (WCW-052): member id -> going, maybe or can't. */ rsvp?: Record<string, Answer> }
 export interface AvailabilityEntry { id: string; spaceId: string; memberId: string; start: number; end: number; status: AvailabilityStatus }
 export interface Task { id: string; spaceId: string; title: string; due?: string; assignee?: string; done: boolean; createdAt: number; /** Repeating chore: ticking it off moves it to the next turn (./domain/repeat.ts). */ repeat?: Repeat }
 export interface ShopItem { id: string; spaceId: string; title: string; qty?: string; done: boolean; createdAt: number }
@@ -432,6 +433,18 @@ export const actions = {
   deleteEvent(id: string) {
     update((s) => ({ events: s.events.filter((x) => x.id !== id) }));
   },
+  /** Who's in (WCW-052): sets one person's answer; the same answer again, or null, clears it. */
+  answerEvent(id: string, memberId: string, a: Answer | null) {
+    update((s) => ({
+      events: s.events.map((x) => {
+        if (x.id !== id) return x;
+        const { rsvp: _old, ...rest } = x;
+        void _old;
+        const rsvp = answerRsvp(x.rsvp, memberId, a);
+        return rsvp ? { ...rest, rsvp } : rest;
+      }),
+    }));
+  },
 
   addAvailability(a: Omit<AvailabilityEntry, "id">) {
     // e.g. 02:00–03:00 on spring-forward night: those times don't happen that day (QA-05).
@@ -440,6 +453,16 @@ export const actions = {
   },
   deleteAvailability(id: string) {
     update((s) => ({ availability: s.availability.filter((x) => x.id !== id) }));
+  },
+  /** Adds many free/busy entries in one change (repeat week, calendar import). Returns their ids, for Undo. */
+  addAvailabilityMany(list: Omit<AvailabilityEntry, "id">[]): string[] {
+    const added = list.filter((a) => a.end > a.start).map((a) => ({ ...a, id: uid() }));
+    if (added.length) update((s) => ({ availability: [...s.availability, ...added] }));
+    return added.map((a) => a.id);
+  },
+  deleteAvailabilityMany(ids: string[]) {
+    const gone = new Set(ids);
+    update((s) => ({ availability: s.availability.filter((x) => !gone.has(x.id)) }));
   },
 
   addTask(spaceId: string, title: string, due?: string, assignee?: string, repeat?: Omit<Repeat, "start">) {
@@ -642,7 +665,7 @@ export const actions = {
       spaces: [personal, home, crew],
       availability,
       events: [
-        { id: uid(), spaceId: crew.id, title: "Board games at Noor’s", start: atLocal(d(3), "19:00"), end: atLocal(d(3), "22:00"), allDay: false },
+        { id: uid(), spaceId: crew.id, title: "Board games at Noor’s", start: atLocal(d(3), "19:00"), end: atLocal(d(3), "22:00"), allDay: false, rsvp: { "demo-noor": "going", "demo-sam": "going", "demo-eli": "maybe", "demo-mira": "no" } },
         { id: uid(), spaceId: home.id, title: "Vet check-up", start: atLocal(d(4), "09:30"), end: atLocal(d(4), "10:00"), allDay: false },
       ],
       tasks: [

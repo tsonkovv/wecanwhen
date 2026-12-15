@@ -10,6 +10,7 @@ import type { AvailabilityStatus } from "../domain/availability";
 import type { Currency } from "../domain/money";
 import type { SpaceKind } from "../domain/entitlements";
 import { isRepeat, type Repeat } from "../domain/repeat";
+import { isAnswer, type Answer } from "../domain/whosIn";
 import type { CalEvent, AvailabilityEntry, Expense, Note, Poll, Settlement, ShopItem, Space, State, Task } from "../store";
 
 export const LOCAL_ME = "me";
@@ -28,6 +29,8 @@ export interface ShopRow { id: string; space_id: string; title: string; qty: str
 export interface NoteRow { id: string; space_id: string; body: string; created_at?: string }
 export interface PollRow { id: string; space_id: string; question: string; closes_on: string | null; confirmed_option_id: string | null; event_id: string | null; created_at?: string }
 export interface PollOptionRow { id: string; space_id: string; poll_id: string; label: string; starts_at: string | null; ends_at: string | null; position: number }
+/** Who's in (WCW-052). Needs migration 20261215020000_event_responses.sql. */
+export interface ResponseRow { space_id: string; event_id: string; member_id: string; answer: Answer }
 export interface PollVoteRow { space_id: string; option_id: string; member_id: string }
 export interface ExpenseRow { id: string; space_id: string; title: string; paid_by: string; currency: string; total_minor: number; spent_on: string }
 export interface ShareRow { space_id: string; expense_id: string; member_id: string; amount_minor: number }
@@ -48,6 +51,8 @@ export interface CloudRows {
   expenses: ExpenseRow[];
   shares: ShareRow[];
   settlements: SettlementRow[];
+  /** Who's in answers; null while the database doesn't have the table yet. */
+  responses?: ResponseRow[] | null;
 }
 
 export const iso = (ms: number) => new Date(ms).toISOString();
@@ -88,9 +93,15 @@ export function rowsToLocal(r: CloudRows, userId: string): { data: CloudData; me
       };
     });
 
+  const rsvpByEvent = new Map<string, Record<string, Answer>>();
+  for (const x of r.responses ?? []) {
+    if (!isAnswer(x.answer)) continue;
+    rsvpByEvent.set(x.event_id, { ...(rsvpByEvent.get(x.event_id) ?? {}), [i(x.space_id, x.member_id)]: x.answer });
+  }
   const events: CalEvent[] = r.events.map((e) => ({
     id: e.id, spaceId: e.space_id, title: e.title, start: ms(e.starts_at), end: ms(e.ends_at), allDay: e.all_day,
     ...(e.note ? { note: e.note } : {}), ...(e.from_poll_id ? { fromPollId: e.from_poll_id } : {}),
+    ...(rsvpByEvent.has(e.id) ? { rsvp: rsvpByEvent.get(e.id) } : {}),
   }));
 
   const availability: AvailabilityEntry[] = r.availability.map((a) => ({
@@ -145,6 +156,9 @@ export const eventRow = (e: CalEvent): EventRow => ({
   id: e.id, space_id: e.spaceId, title: e.title.slice(0, 120), starts_at: iso(e.start), ends_at: iso(e.end), all_day: e.allDay,
   note: e.note ?? null, from_poll_id: e.fromPollId ?? null,
 });
+
+export const responseRows = (e: CalEvent, me: MeMap): ResponseRow[] =>
+  Object.entries(e.rsvp ?? {}).map(([memberId, answer]) => ({ space_id: e.spaceId, event_id: e.id, member_id: outId(me, e.spaceId, memberId), answer }));
 
 export const availabilityRow = (a: AvailabilityEntry, me: MeMap): AvailabilityRow => ({
   id: a.id, space_id: a.spaceId, member_id: outId(me, a.spaceId, a.memberId), starts_at: iso(a.start), ends_at: iso(a.end), status: a.status,
