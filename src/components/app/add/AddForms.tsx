@@ -27,7 +27,7 @@ import { glyph } from "@/components/ui/glyph";
 import { asDate, asTime } from "@/components/ui/dateTypes";
 import { defaultSpaceId } from "@/components/app/SpaceSwitcher";
 import { addDays, atLocal, fmtDateShort, fmtWeekdayShort, fmtTime, hhmmFromMs, intervalFrom, todayISO } from "@/lib/dates";
-import { nextWeekday, parseQuickExpense, parseQuickPlan, parseQuickTask, removeSpans, stillAhead, usualSlot, type QuickSpan, type QuickTaskSpan } from "@/lib/domain/quickEntry";
+import { nextWeekday, parseQuickExpense, parseQuickPlan, parseQuickTask, removeSpans, stillAhead, usualSlot, type QuickPlan, type QuickSpan, type QuickTaskSpan } from "@/lib/domain/quickEntry";
 import { formatMoney, parseAmountMinor, splitEqually, type Currency } from "@/lib/domain/money";
 import { repeatLabel, type RepeatUnit } from "@/lib/domain/repeat";
 import { clean, DEFAULT_MINS, KIND_LABEL, LENGTHS, LIMITS, lengthLabel, TASK_KINDS, type TaskKind } from "@/lib/domain/taskDetails";
@@ -48,6 +48,9 @@ export type AddOptions = {
   among?: string[];
   /** Open an existing to-do to see and change its details (WCW-058). */
   taskId?: string;
+  /** Plan in a free stretch (Today by hour, WCW-066): start and end as HH:MM on `date`. */
+  from?: string;
+  to?: string;
 };
 type FormProps = { s: State; opts: AddOptions; onDone: (a: Added) => void };
 
@@ -97,6 +100,7 @@ function ReadChip({ icon, label, from, onRemove }: { icon: ReactNode; label: str
   );
 }
 
+const typedTime = (x: QuickPlan) => (x.allDay ? "all day" : x.timeGuessed || !x.from ? "" : `${x.from}-${x.to}`);
 type Pick = { date?: string; from?: string; to?: string; allDay?: boolean };
 const SLOT_CHIPS: { label: string; from: string; to: string }[] = [
   { label: "Morning", from: "09:00", to: "12:00" },
@@ -115,8 +119,9 @@ function EventForm({ s, opts, onDone }: FormProps) {
   // The clock when the sheet opened: enough for "later today", and keeps render pure.
   const [{ today, now }] = useState(() => ({ today: todayISO(), now: hhmmFromMs(Date.now()) }));
   const [spaceId, setSpaceId] = useState(opts.spaceId ?? defaultSpaceId(s));
-  const [line, setLine] = useState("");
-  const [pick, setPick] = useState<Pick>({ date: opts.date });
+  // A free stretch picked on Today (WCW-066) arrives as a day, a from and a to: kept as picks.
+  const [line, setLine] = useState(opts.title ?? "");
+  const [pick, setPick] = useState<Pick>({ date: opts.date, ...(opts.from && opts.to ? { from: opts.from, to: opts.to } : {}) });
   const [err, setErr] = useState("");
   const q = useMemo(() => parseQuickPlan(line, today, now), [line, today, now]);
   const usual = useMemo(
@@ -136,7 +141,8 @@ function EventForm({ s, opts, onDone }: FormProps) {
     setPick((p) => ({
       ...p,
       ...(next.date !== q.date ? { date: undefined } : {}),
-      ...(next.from !== q.from || next.allDay !== q.allDay ? { from: undefined, to: undefined, allDay: undefined } : {}),
+      // A guessed slot ("dinner" → 19:00) never overrides a time you picked.
+      ...(typedTime(next) !== typedTime(q) ? { from: undefined, to: undefined, allDay: undefined } : {}),
     }));
     setLine(v);
     setErr("");

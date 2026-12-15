@@ -116,3 +116,9 @@ export const greeting = () => {
   const h = new Date().getHours();
   return h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";
 };
+/** The three lines of an invitation's date stamp: "Sat", "19", "Dec". */
+export const stampParts = (ms: number) => ({
+  weekday: new Intl.DateTimeFormat(L(), { weekday: "short" }).format(ms),
+  day: new Intl.DateTimeFormat(L(), { day: "numeric" }).format(ms),
+  month: new Intl.DateTimeFormat(L(), { month: "short" }).format(ms).replace(/\.$/, ""),
+});

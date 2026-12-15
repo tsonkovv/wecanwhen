@@ -27,6 +27,9 @@ const pad = (n) => String(n).padStart(2, '0');
 
   await row.click();
   ok(await p.getByRole('heading', { name: 'Board games at Noor’s' }).isVisible(), 'tapping the plan opens Who’s in');
+  // WCW-068: the plan opens as an invitation card: stamp with the day, the time under the pen line, a tear line.
+  ok(await p.locator('.ic .ic-stamp-big').textContent() === String(d.getDate()), 'the invitation stamp shows the plan’s day');
+  ok(await p.locator('.ic .ic-when-text').isVisible() && await p.locator('.ic .ic-tear').count() === 1, 'the time is marked and the answers sit under a tear line');
   const mine = p.getByRole('listitem').filter({ has: p.getByRole('button', { name: /: Going$/ }) }).first();
   await mine.getByRole('button', { name: /: Going$/ }).click();
   await p.getByText(/^3 going · 1 maybe · 1 can’t/).waitFor();

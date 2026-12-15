@@ -31,6 +31,7 @@ import { inScope, spaceById, ME, type State } from "@/lib/store";
 import { tonight, type Evening } from "@/lib/tonight";
 import type { Widget } from "@/lib/todayLayout";
 import dynamic from "next/dynamic";
+import { TodayHours } from "./TodayHours";
 // Photo of the day pulls in the gallery and carousel; load it only when its card is on Today.
 const DayPhotos = dynamic(() => import("@/components/app/DayPhotos").then((m) => m.DayPhotos), { ssr: false });
 
@@ -76,15 +77,18 @@ function NextTime({ s }: WidgetCtx) {
     );
   }
   if (sharedSpaces.length) {
+    // No shared time yet: one compact row, so the day itself stays the first thing on Today.
     return (
-      <Card variant="purple" padding={5}>
-        <VStack gap={3}>
-          <Text type="label" color="secondary">No confirmed shared time yet</Text>
-          <Heading level={2}>When are you all free?</Heading>
-          <Text color="secondary">Add free and busy times and we’ll find the overlap. Unknown never counts as free.</Text>
-          <HStack><Button variant="primary" label="Find time" href="/app/find-time" /></HStack>
-        </VStack>
-      </Card>
+      <ClickableCard label="Find time: when are you all free?" href="/app/find-time" padding={3} className="today-findtime">
+        <HStack gap={3} vAlign="center">
+          <Tile hue="purple" size="sm"><Icon icon={glyph("calendarCheck")} /></Tile>
+          <VStack gap={0} className="grow">
+            <Text weight="semibold">When are you all free?</Text>
+            <Text type="supporting" color="secondary">No confirmed shared time yet</Text>
+          </VStack>
+          <Text weight="semibold" className="today-findtime-go">Find time</Text>
+        </HStack>
+      </ClickableCard>
     );
   }
   return (
@@ -370,6 +374,7 @@ const DRAW: Record<Widget, (c: WidgetCtx) => ReactNode> = {
   together: () => <Together />,
   shifts: (c) => <Shifts {...c} />,
   photos: (c) => <DayPhotos s={c.s} />,
+  hours: (c) => <TodayHours {...c} />,
 };
 
 export function TodayWidget({ w, ctx }: { w: Widget; ctx: WidgetCtx }) {
