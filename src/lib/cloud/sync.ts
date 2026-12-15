@@ -9,6 +9,7 @@
 import { useSyncExternalStore } from "react";
 import type { RealtimeChannel, Session, SupabaseClient } from "@supabase/supabase-js";
 import { cloud } from "./client";
+import { tr } from "../i18n";
 import { forgetBuys } from "../buys";
 import { forgetSeen } from "../seenLists";
 import { emptyState, getState, onLocalChange, onRetrySave, replaceState, reportOutboxSaved, saveFailedNow, type CalEvent, type State } from "../store";
@@ -712,11 +713,11 @@ export class InviteError extends Error {}
 /** Creates a one-time invite link (7 days). For a named person, they take over that name and history. */
 export async function createInviteLink(spaceId: string, memberId?: string): Promise<string> {
   const c = await cloud()?.catch(() => null);
-  if (!c || !sessionUid) throw new InviteError("Sign in to invite people.");
+  if (!c || !sessionUid) throw new InviteError(tr("Sign in to invite people."));
   await syncNow();
-  if (!userId || [...queue, ...held].some((q) => q.spaceId === spaceId || (q.kind === "space" && q.id === spaceId))) throw new InviteError("This space is still syncing. Try again when you’re online.");
+  if (!userId || [...queue, ...held].some((q) => q.spaceId === spaceId || (q.kind === "space" && q.id === spaceId))) throw new InviteError(tr("This space is still syncing. Try again when you’re online."));
   const sp = getState().spaces.find((x) => x.id === spaceId);
-  if (!sp) throw new InviteError("This space is no longer available.");
+  if (!sp) throw new InviteError(tr("This space is no longer available."));
   const { data, error } = await c.rpc("create_invitation", { p_space: sp.id, p_member: memberId && memberId !== LOCAL_ME ? memberId : null });
   if (error) throw new InviteError(error.message);
   return `${window.location.origin}/app/join#t=${encodeURIComponent(data as string)}`;
@@ -725,9 +726,9 @@ export async function createInviteLink(spaceId: string, memberId?: string): Prom
 /** Joins the space for an invite token. Returns the space id. */
 export async function claimInvite(token: string): Promise<string> {
   const c = await cloud()?.catch(() => null);
-  if (!c || !sessionUid) throw new InviteError("Sign in first.");
+  if (!c || !sessionUid) throw new InviteError(tr("Sign in first."));
   await syncNow(); // uploads the name you just entered
-  if (!userId) throw new InviteError("Your account isn’t connected yet. Try again when you’re online.");
+  if (!userId) throw new InviteError(tr("Your account isn’t connected yet. Try again when you’re online."));
   const { data, error } = await c.rpc("claim_invitation", { p_token: token });
   if (error) throw new InviteError(error.message);
   await syncNow();

@@ -38,7 +38,7 @@ import { markTasksSeen, useTasksSeenAt } from "@/lib/seenTasks";
 import { listKey } from "@/lib/seenLists";
 import type { ReplayItem } from "@/lib/domain/replay";
 import { useListReplay } from "@/components/app/useListReplay";
-import { formatLocale, tr } from "@/lib/i18n";
+import { formatLocale, tr, trc, trn } from "@/lib/i18n";
 import { byWhen } from "@/lib/plan";
 import { SharePlanButton } from "@/components/app/SharePlanButton";
 import { downloadPlanIcs } from "@/lib/calendarFile";
@@ -46,10 +46,10 @@ import { atLocal, fmtDayShort, fmtTime, stampParts, todayISO } from "@/lib/dates
 import { InviteCard } from "@/components/app/InviteCard";
 import { hueFor } from "@/components/ui/spaceHue";
 import { balances, formatMoney, suggestSettlements, type Currency } from "@/lib/domain/money";
-import { payBackText } from "@/lib/domain/budget";
+import { nudgeText, payBackText } from "@/lib/shareText";
 import { BudgetBoard } from "@/components/app/Budget";
 import { memberCap } from "@/lib/domain/entitlements";
-import { nudgeText, pollState } from "@/lib/domain/pollLoop";
+import { pollState } from "@/lib/domain/pollLoop";
 import { votesHidden } from "@/lib/domain/pollEdit";
 import { billingEnv } from "@/lib/billing";
 import { useHasPro } from "@/lib/pro";
@@ -80,7 +80,7 @@ function SpaceRouter() {
   return <SpaceInner key={`${id}|${tab}`} id={id} requested={tab as TabKey | null} />;
 }
 
-const nameOf = (s: State, id: string) => (id === ME ? "You" : memberName(s, id));
+const nameOf = (s: State, id: string) => (id === ME ? trc("person", "You") : memberName(s, id));
 
 function SpaceInner({ id, requested }: { id: string | null; requested: TabKey | null }) {
   const s = useAppState()!;
@@ -90,11 +90,11 @@ function SpaceInner({ id, requested }: { id: string | null; requested: TabKey | 
   const prefs = usePrefs();
   const all: { k: TabKey; label: string; end?: React.ReactNode; feature?: Feature }[] = sp
     ? [
-        { k: "shopping", label: "Shopping", feature: "shopping", end: count(s.shopping.filter((x) => x.spaceId === sp.id && !x.done).length) },
-        { k: "tasks", label: "Tasks", end: count(s.tasks.filter((x) => x.spaceId === sp.id && !x.done).length) },
-        ...(isShared ? [{ k: "polls" as TabKey, label: "Polls", feature: "polls" as Feature, end: count(s.polls.filter((p) => p.spaceId === sp.id && !p.confirmedOptionId).length) }, { k: "money" as TabKey, label: "Expenses", feature: "expenses" as Feature }] : []),
-        { k: "notes", label: "Notes", feature: "notes" },
-        ...(isShared ? [{ k: "people" as TabKey, label: "People" }] : []),
+        { k: "shopping", label: tr("Shopping"), feature: "shopping", end: count(s.shopping.filter((x) => x.spaceId === sp.id && !x.done).length) },
+        { k: "tasks", label: tr("Tasks"), end: count(s.tasks.filter((x) => x.spaceId === sp.id && !x.done).length) },
+        ...(isShared ? [{ k: "polls" as TabKey, label: tr("Polls"), feature: "polls" as Feature, end: count(s.polls.filter((p) => p.spaceId === sp.id && !p.confirmedOptionId).length) }, { k: "money" as TabKey, label: tr("Expenses"), feature: "expenses" as Feature }] : []),
+        { k: "notes", label: tr("Notes"), feature: "notes" },
+        ...(isShared ? [{ k: "people" as TabKey, label: tr("People") }] : []),
       ]
     : [];
   // Settings → Features hides modules this person doesn't use; their data stays.
@@ -106,18 +106,18 @@ function SpaceInner({ id, requested }: { id: string | null; requested: TabKey | 
   if (!sp) {
     return (
       <Card variant="muted">
-        <EmptyState title="This space isn’t on this device" description="It may have been deleted, or it lives on another phone." actions={<Button label="All spaces" href="/app/spaces" variant="primary" />} />
+        <EmptyState title={tr("This space isn’t on this device")} description={tr("It may have been deleted, or it lives on another phone.")} actions={<Button label={tr("All spaces")} href="/app/spaces" variant="primary" />} />
       </Card>
     );
   }
   return (
     <VStack gap={5}>
       <VStack gap={3}>
-        <HStack><Button variant="ghost" label="Spaces" href="/app/spaces" icon={<Icon icon="chevronLeft" />} /></HStack>
+        <HStack><Button variant="ghost" label={tr("Spaces")} href="/app/spaces" icon={<Icon icon="chevronLeft" />} /></HStack>
         <HStack gap={3} vAlign="center" justify="between">
           <VStack gap={1}>
             <Heading level={1} type="display-3">{sp.name}</Heading>
-            <Text color="secondary">{sp.kind === "personal" ? "Only you" : peopleCount(sp.members.length)} · Private space</Text>
+            <Text color="secondary">{sp.kind === "personal" ? tr("Only you") : peopleCount(sp.members.length)} · {tr("Private space")}</Text>
           </VStack>
           <SpaceBadge space={sp} large />
         </HStack>
@@ -130,12 +130,12 @@ function SpaceInner({ id, requested }: { id: string | null; requested: TabKey | 
       </VStack>
 
       {isShared && sp.members.length > 1 && (
-        <ClickableCard label="Find time together" href="/app/find-time" variant="green" padding={4} onClick={() => actions.setActiveSpace(sp.id)}>
+        <ClickableCard label={tr("Find time together")} href="/app/find-time" variant="green" padding={4} onClick={() => actions.setActiveSpace(sp.id)}>
           <HStack gap={3} vAlign="center">
             <Tile hue="purple"><Icon icon={glyph("calendarCheck")} /></Tile>
             <VStack gap={0.5}>
-              <Text weight="semibold">Find time together</Text>
-              <Text type="supporting" color="secondary">See when everyone is free</Text>
+              <Text weight="semibold">{tr("Find time together")}</Text>
+              <Text type="supporting" color="secondary">{tr("See when everyone is free")}</Text>
             </VStack>
           </HStack>
         </ClickableCard>
@@ -169,8 +169,19 @@ function QuickAdd({ label, placeholder, onAdd, description }: { label: string; p
   );
 }
 
-const SHOP_VERBS = { done: "bought", added: "added", undone: "back on the list", removed: "removed" };
-const TASK_VERBS = { done: "done", added: "added", undone: "reopened", removed: "removed" };
+// Counted phrases, read when the line is written so they follow the app's language (WCW-099).
+const SHOP_VERBS = {
+  done: (n: number) => trn(n, "{n} bought", "{n} bought"),
+  added: (n: number) => trn(n, "{n} added", "{n} added"),
+  undone: (n: number) => trn(n, "{n} back on the list", "{n} back on the list"),
+  removed: (n: number) => trn(n, "{n} removed", "{n} removed"),
+};
+const TASK_VERBS = {
+  done: (n: number) => trn(n, "{n} done", "{n} done"),
+  added: (n: number) => trn(n, "{n} added", "{n} added"),
+  undone: (n: number) => trn(n, "{n} reopened", "{n} reopened"),
+  removed: (n: number) => trn(n, "{n} removed", "{n} removed"),
+};
 
 function Shopping({ s, sp }: { s: State; sp: Space }) {
   const row = useShopRows(s);
@@ -182,19 +193,19 @@ function Shopping({ s, sp }: { s: State; sp: Space }) {
   const { open, done: bought, line, lineRef, animatedLayout } = useListReplay(listKey(sp.id, "shopping"), items, ghost, SHOP_VERBS);
   return (
     <>
-      <QuickAdd label="Add shopping items" placeholder="2 milk, bread, eggs…" onAdd={(v) => actions.addShopping(sp.id, v.split(","))} />
+      <QuickAdd label={tr("Add shopping items")} placeholder={tr("2 milk, bread, eggs…")} onAdd={(v) => actions.addShopping(sp.id, v.split(","))} />
       <BuyAgain spaceId={sp.id} onList={items.map((x) => x.title)} onPick={(t) => actions.addShopping(sp.id, [t])} />
-      {line && <Text ref={lineRef} type="supporting" color="secondary" role="status">Since you last looked: {line}</Text>}
+      {line && <Text ref={lineRef} type="supporting" color="secondary" role="status">{tr("Since you last looked: {changes}", { changes: line })}</Text>}
       {open.length === 0 ? (
-        <Card variant="muted"><EmptyState isCompact title="Nothing to buy yet" description="Type it above. “Milk, eggs, limes” adds all three." /></Card>
+        <Card variant="muted"><EmptyState isCompact title={tr("Nothing to buy yet")} description={tr("Type it above. “Milk, eggs, limes” adds all three.")} /></Card>
       ) : (
         <Card padding={0}><HoldMenu {...menu}><List hasDividers animatedLayout={animatedLayout}>{open.map(row)}</List></HoldMenu></Card>
       )}
       {bought.length > 0 && (
         <>
           <SectionHeader
-            title={`In the basket · ${bought.length}`}
-            action={<Button variant="ghost" label="Clear" onClick={() => { actions.clearBought(sp.id); undo(`Cleared ${bought.length} bought item${bought.length === 1 ? "" : "s"}`, () => bought.forEach((x) => actions.restore("shopping", x))); }} />}
+            title={tr("In the basket · {n}", { n: bought.length })}
+            action={<Button variant="ghost" label={tr("Clear")} onClick={() => { actions.clearBought(sp.id); undo(trn(bought.length, "Cleared {n} bought item", "Cleared {n} bought items"), () => bought.forEach((x) => actions.restore("shopping", x))); }} />}
           />
           <Card padding={0} variant="muted"><HoldMenu {...menu}><List hasDividers animatedLayout={animatedLayout}>{bought.map(row)}</List></HoldMenu></Card>
         </>
@@ -223,17 +234,17 @@ function Tasks({ s, sp }: { s: State; sp: Space }) {
   const fresh = open.filter((t) => isNewFor(t, ME, seenAt)).length;
   return (
     <>
-      <QuickAdd label="Add task" placeholder="New task" onAdd={(v) => actions.addTask(sp.id, v)} />
-      {line && <Text ref={lineRef} type="supporting" color="secondary" role="status">Since you last looked: {line}</Text>}
-      {fresh > 0 && <Text type="supporting" color="secondary">{fresh === 1 ? "One to-do was added for you" : `${fresh} to-dos were added for you`} since you last looked. Tap one for the details.</Text>}
+      <QuickAdd label={tr("Add task")} placeholder={tr("New task")} onAdd={(v) => actions.addTask(sp.id, v)} />
+      {line && <Text ref={lineRef} type="supporting" color="secondary" role="status">{tr("Since you last looked: {changes}", { changes: line })}</Text>}
+      {fresh > 0 && <Text type="supporting" color="secondary">{fresh === 1 ? tr("One to-do was added for you since you last looked. Tap it for the details.") : trn(fresh, "{n} to-do was added for you since you last looked. Tap one for the details.", "{n} to-dos were added for you since you last looked. Tap one for the details.")}</Text>}
       {open.length === 0 ? (
-        <Card variant="muted"><EmptyState isCompact title="Nothing on anyone’s plate" description="Tick one when it’s done. Swipe left to delete, right to edit." /></Card>
+        <Card variant="muted"><EmptyState isCompact title={tr("Nothing on anyone’s plate")} description={tr("Tick one when it’s done. Swipe left to delete, right to edit.")} /></Card>
       ) : (
         <Card padding={0}><HoldMenu {...menu}><List hasDividers animatedLayout={animatedLayout}>{open.map(row)}</List></HoldMenu></Card>
       )}
       {done.length > 0 && (
         <>
-          <SectionHeader title={`Done · ${done.length}`} />
+          <SectionHeader title={tr("Done · {n}", { n: done.length })} />
           <Card padding={0} variant="muted"><HoldMenu {...menu}><List hasDividers animatedLayout={animatedLayout}>{done.map(row)}</List></HoldMenu></Card>
         </>
       )}
@@ -250,18 +261,18 @@ function Polls({ s, sp }: { s: State; sp: Space }) {
   // Only the poll confirmed in this visit gets the "it's decided" moment, not every decided poll on load.
   const [justWon, setJustWon] = useState<string | null>(null);
   const pollActions = (p: Poll): ItemAction[] => [
-    ...(p.confirmedOptionId ? [] : [{ id: "edit", label: "Edit", icon: "pencil", onSelect: () => add("poll", { pollId: p.id }) } as ItemAction]),
-    { id: "delete", label: "Delete poll", icon: "trash", isDestructive: true, onSelect: () => { actions.deletePoll(p.id); undo("Poll deleted", () => actions.restore("polls", p)); } },
+    ...(p.confirmedOptionId ? [] : [{ id: "edit", label: tr("Edit"), icon: "pencil", onSelect: () => add("poll", { pollId: p.id }) } as ItemAction]),
+    { id: "delete", label: tr("Delete poll"), short: tr("Delete"), icon: "trash", isDestructive: true, onSelect: () => { actions.deletePoll(p.id); undo(tr("Poll deleted"), () => actions.restore("polls", p)); } },
   ];
   return (
     <>
       {/* Same add as every other tab (WCW-069): type the question here, the poll sheet opens with it. */}
-      <QuickAdd label="Ask a question" placeholder="Where should we eat?" onAdd={(v) => add("poll", { spaceId: sp.id, inSpace: true, title: v.trim() })} />
+      <QuickAdd label={tr("Ask a question")} placeholder={tr("Where should we eat?")} onAdd={(v) => add("poll", { spaceId: sp.id, inSpace: true, title: v.trim() })} />
       {sp.members.length > 1 && polls.length > 0 && (
-        <HStack><Selector label="Voting as" value={voter} onChange={(v) => v && setVoter(v)} options={sp.members.map((m) => ({ value: m.id, label: nameOf(s, m.id) }))} presentation="adaptive" variant="secondary" /></HStack>
+        <HStack><Selector label={tr("Voting as")} value={voter} onChange={(v) => v && setVoter(v)} options={sp.members.map((m) => ({ value: m.id, label: nameOf(s, m.id) }))} presentation="adaptive" variant="secondary" /></HStack>
       )}
       {polls.length === 0 && (
-        <Card variant="muted"><EmptyState isCompact title="No polls yet" description="Ask anything, or pick dates from Find time: date polls turn into plans." /></Card>
+        <Card variant="muted"><EmptyState isCompact title={tr("No polls yet")} description={tr("Ask anything, or pick dates from Find time: date polls turn into plans.")} /></Card>
       )}
       {polls.map((p) => {
         const st = pollState(p, sp.members.map((m) => m.id), todayISO());
@@ -284,16 +295,16 @@ function Polls({ s, sp }: { s: State; sp: Space }) {
             title={p.question}
             when={decided ? winnerLabel : undefined}
             isDecided={decided}
-            aside={<MoreButton label={`More for “${p.question}”`} actions={pollActions(p)} />}
+            aside={<MoreButton label={tr("More for “{title}”", { title: p.question })} actions={pollActions(p)} />}
             // The stamp already says when voting closes; the line keeps to the votes, with the menu at its end.
-            note={veiled ? "Votes hidden until you vote" : `${total} vote${total === 1 ? "" : "s"}${!decided && st.closed ? " · voting closed" : ""}`}
+            note={veiled ? tr("Votes hidden until you vote") : !decided && st.closed ? trn(total, "{n} vote · voting closed", "{n} votes · voting closed") : trn(total, "{n} vote", "{n} votes")}
           >
             <VStack gap={3}>
               {!decided && st.closed && (
                 <Banner
                   status={st.winner ? "success" : "warning"}
-                  title={st.winner ? `Time to decide: “${winnerLabel}” has the most votes` : st.leaders.length > 1 ? "Time to decide: it’s a tie" : "Voting has closed with no votes"}
-                  description={st.winner ? "Confirm it below to book it for everyone." : st.leaders.length > 1 ? "Pick one of the tied options below." : "Nudge people below, or delete the poll."}
+                  title={st.winner ? tr("Time to decide: “{option}” has the most votes", { option: winnerLabel ?? "" }) : st.leaders.length > 1 ? tr("Time to decide: it’s a tie") : tr("Voting has closed with no votes")}
+                  description={st.winner ? tr("Confirm it below to book it for everyone.") : st.leaders.length > 1 ? tr("Pick one of the tied options below.") : tr("Nudge people below, or delete the poll.")}
                 />
               )}
               {p.options.map((o) => {
@@ -310,13 +321,13 @@ function Polls({ s, sp }: { s: State; sp: Space }) {
                               {win && <Icon icon={glyph("checkCircle")} color="success" />}
                               <VStack gap={0}>
                                 <Text weight={win ? "semibold" : undefined} type={win ? undefined : "supporting"}>{o.label}</Text>
-                                {o.votes.length > 0 && <Text type="supporting">{o.votes.map((v) => (v === ME ? "you" : memberName(s, v))).join(", ")}</Text>}
+                                {o.votes.length > 0 && <Text type="supporting">{o.votes.map((v) => (v === ME ? trc("person", "you") : memberName(s, v))).join(", ")}</Text>}
                               </VStack>
                             </HStack>
                           ) : (
                             <CheckboxInput
                               label={o.label}
-                              description={!veiled && o.votes.length > 0 ? o.votes.map((v) => (v === ME ? "you" : memberName(s, v))).join(", ") : undefined}
+                              description={!veiled && o.votes.length > 0 ? o.votes.map((v) => (v === ME ? trc("person", "you") : memberName(s, v))).join(", ") : undefined}
                               value={mine}
                               onChange={(on) => { if (on !== o.votes.includes(voter)) { if (on) haptic("tap"); actions.toggleVote(p.id, o.id, voter); } }}
                             />
@@ -324,7 +335,7 @@ function Polls({ s, sp }: { s: State; sp: Space }) {
                           {total > 0 && <Text key={o.votes.length} weight="semibold" hasTabularNumbers className="vote-count">{o.votes.length}</Text>}
                         </HStack>
                         {/* No votes yet: plain rows. Bars only once there is something to compare. */}
-                        {total > 0 && <ProgressBar label={`${o.label} votes`} isLabelHidden value={(o.votes.length / total) * 100} variant={win ? "success" : "accent"} />}
+                        {total > 0 && <ProgressBar label={tr("Votes for {option}", { option: o.label })} isLabelHidden value={(o.votes.length / total) * 100} variant={win ? "success" : "accent"} />}
                       </VStack>
                     </Card>
                   </VStack>
@@ -338,14 +349,14 @@ function Polls({ s, sp }: { s: State; sp: Space }) {
                     key={o.id}
                     variant="primary"
                     size="md"
-                    label={leaders.length > 1 ? `Confirm “${o.label}”` : o.start ? "Confirm and add to calendar" : "Confirm"}
+                    label={leaders.length > 1 ? tr("Confirm “{option}”", { option: o.label }) : o.start ? tr("Confirm and add to calendar") : tr("Confirm")}
                     onClick={(e) => { const at = e.currentTarget.getBoundingClientRect(); actions.confirmPoll(p.id, o.id); setJustWon(p.id); celebrate(at); }}
                   />
                 ))}
                 {nudging && (
                   <Button
                     variant="secondary"
-                    label={`Nudge ${toNudge.length === 1 ? nameOf(s, toNudge[0]) : `${toNudge.length} who haven’t voted`}`}
+                    label={toNudge.length === 1 ? tr("Nudge {name}", { name: nameOf(s, toNudge[0]) }) : trn(toNudge.length, "Nudge {n} who hasn’t voted", "Nudge {n} who haven’t voted")}
                     icon={<Icon icon={glyph("share")} />}
                     onClick={async () => {
                       const text = nudgeText(p.question, toNudge.map((id) => nameOf(s, id)), closesOn, st.closed);
@@ -360,8 +371,8 @@ function Polls({ s, sp }: { s: State; sp: Space }) {
                 return (
                   <HStack gap={2} wrap="wrap">
                     {ev && <SharePlanButton s={s} event={ev} variant="primary" />}
-                    {ev && <Button variant="secondary" label="Save to your calendar app" icon={<Icon icon={glyph("download")} />} onClick={() => downloadPlanIcs(ev)} />}
-                    <Button variant="ghost" label="See it in the calendar" href="/app/calendar" />
+                    {ev && <Button variant="secondary" label={tr("Save to your calendar app")} icon={<Icon icon={glyph("download")} />} onClick={() => downloadPlanIcs(ev)} />}
+                    <Button variant="ghost" label={tr("See it in the calendar")} href="/app/calendar" />
                   </HStack>
                 );
               })()}
@@ -377,7 +388,7 @@ function Polls({ s, sp }: { s: State; sp: Space }) {
 function pollStamp(p: Poll) {
   const ms = p.deadline ? atLocal(p.deadline, "12:00") : p.createdAt;
   const d = stampParts(ms);
-  return { top: p.deadline ? "Closes" : "Sent", big: d.day, bottom: d.month };
+  return { top: p.deadline ? tr("Closes") : tr("Sent"), big: d.day, bottom: d.month };
 }
 
 function Money({ s, sp }: { s: State; sp: Space }) {
@@ -398,24 +409,27 @@ function Money({ s, sp }: { s: State; sp: Space }) {
     if (navigator.share) {
       try { await navigator.share({ text }); return; } catch (e) { if ((e as DOMException)?.name === "AbortError") return; }
     }
-    try { await navigator.clipboard.writeText(text); toast({ body: `Reminder for ${nameOf(s, x.from)} copied. Paste it into your chat.` }); }
-    catch { toast({ body: "Couldn’t open sharing on this device." }); }
+    try { await navigator.clipboard.writeText(text); toast({ body: tr("Reminder for {name} copied. Paste it into your chat.", { name: nameOf(s, x.from) }) }); }
+    catch { toast({ body: tr("Couldn’t open sharing on this device.") }); }
   };
-  const payLabel = (x: { from: string; to: string; currency: Currency; amountMinor: number }) => `${nameOf(s, x.from)} paid ${x.to === ME ? "you" : nameOf(s, x.to)} ${fmt(x.amountMinor, x.currency)}`;
+  const payLabel = (x: { from: string; to: string; currency: Currency; amountMinor: number }) =>
+    x.from === ME ? tr("You paid {to} {amount}", { to: nameOf(s, x.to), amount: fmt(x.amountMinor, x.currency) })
+    : x.to === ME ? tr("{from} paid you {amount}", { from: nameOf(s, x.from), amount: fmt(x.amountMinor, x.currency) })
+    : tr("{from} paid {to} {amount}", { from: nameOf(s, x.from), to: nameOf(s, x.to), amount: fmt(x.amountMinor, x.currency) });
   // One set of verbs per cost or payment: the hold menu, the three-dot button and the swipe (WCW-093, WCW-101).
-  const dropExpense = (id: string) => { const e = getState().expenses.find((x) => x.id === id); if (!e) return; actions.deleteExpense(e.id); undo(`Deleted “${e.title}”`, () => actions.restore("expenses", e)); };
-  const dropPayment = (id: string) => { const x = getState().settlements.find((y) => y.id === id); if (!x) return; actions.deleteSettlement(x.id); undo("Payment deleted", () => actions.restore("settlements", x)); };
+  const dropExpense = (id: string) => { const e = getState().expenses.find((x) => x.id === id); if (!e) return; actions.deleteExpense(e.id); undo(tr("Deleted “{title}”", { title: e.title }), () => actions.restore("expenses", e)); };
+  const dropPayment = (id: string) => { const x = getState().settlements.find((y) => y.id === id); if (!x) return; actions.deleteSettlement(x.id); undo(tr("Payment deleted"), () => actions.restore("settlements", x)); };
   const expenseActions = (id: string): ItemAction[] => [
-    { id: "edit", label: "Edit", icon: "pencil", onSelect: () => add("expense", { expenseId: id }) },
-    { id: "delete", label: "Delete cost", short: "Delete", icon: "trash", isDestructive: true, onSelect: () => dropExpense(id) },
+    { id: "edit", label: tr("Edit"), icon: "pencil", onSelect: () => add("expense", { expenseId: id }) },
+    { id: "delete", label: tr("Delete cost"), short: tr("Delete"), icon: "trash", isDestructive: true, onSelect: () => dropExpense(id) },
   ];
-  const paymentActions = (id: string): ItemAction[] => [{ id: "delete", label: "Delete payment", icon: "trash", isDestructive: true, onSelect: () => dropPayment(id) }];
+  const paymentActions = (id: string): ItemAction[] => [{ id: "delete", label: tr("Delete payment"), short: tr("Delete"), icon: "trash", isDestructive: true, onSelect: () => dropPayment(id) }];
   return (
     <>
-      <Button variant="primary" size="lg" width="100%" label="Split a cost" icon={<Icon icon={glyph("plus")} />} onClick={() => add("expense", { spaceId: sp.id, inSpace: true })} />
+      <Button variant="primary" size="lg" width="100%" label={tr("Split a cost")} icon={<Icon icon={glyph("plus")} />} onClick={() => add("expense", { spaceId: sp.id, inSpace: true })} />
       <BudgetBoard s={s} sp={sp} place="space" />
       {expenses.length === 0 && (
-        <Card variant="muted"><EmptyState isCompact title="No shared costs yet" description="WeCanWhen keeps track of who owes whom. It never moves money." /></Card>
+        <Card variant="muted"><EmptyState isCompact title={tr("No shared costs yet")} description={tr("WeCanWhen keeps track of who owes whom. It never moves money.")} /></Card>
       )}
       {currencies.map((c) => {
         const bal = balances(c, expenses, settlements);
@@ -423,9 +437,9 @@ function Money({ s, sp }: { s: State; sp: Space }) {
         const settled = [...bal].every(([, v]) => v === 0);
         return (
           <VStack key={c} gap={3}>
-            <SectionHeader title={`Balances · ${c}`} />
+            <SectionHeader title={tr("Balances · {currency}", { currency: c })} />
             {settled ? (
-              <Banner status="success" title="All settled up" />
+              <Banner status="success" title={tr("All settled up")} />
             ) : (
               <Card padding={0}>
                 <List hasDividers>
@@ -434,7 +448,7 @@ function Money({ s, sp }: { s: State; sp: Space }) {
                       key={id}
                       startContent={<Avatar name={id === ME ? s.profile.name : memberName(s, id)} size="md" tooltip={false} />}
                       label={nameOf(s, id)}
-                      endContent={<Text weight="semibold" hasTabularNumbers className={v > 0 ? "money-pos" : "money-neg"}>{v > 0 ? `gets back ${fmt(v, c)}` : `owes ${fmt(-v, c)}`}</Text>}
+                      endContent={<Text weight="semibold" hasTabularNumbers className={v > 0 ? "money-pos" : "money-neg"}>{v > 0 ? tr("gets back {amount}", { amount: fmt(v, c) }) : tr("owes {amount}", { amount: fmt(-v, c) })}</Text>}
                     />
                   ))}
                 </List>
@@ -442,7 +456,7 @@ function Money({ s, sp }: { s: State; sp: Space }) {
             )}
             {sugg.length > 0 && (
               <>
-              <Text type="label" color="secondary">To settle up</Text>
+              <Text type="label" color="secondary">{tr("To settle up")}</Text>
               <Card padding={0}>
                 <List hasDividers>
                   {sugg.map((x, i) => (
@@ -452,8 +466,8 @@ function Money({ s, sp }: { s: State; sp: Space }) {
                       description={<Text type="supporting" color="secondary" hasTabularNumbers>{fmt(x.amountMinor, c)}</Text>}
                       endContent={
                         <HStack gap={1} vAlign="center">
-                          {x.to === ME && <Button variant="ghost" size="md" label="Remind" onClick={() => void remind(x)} />}
-                          <Button variant="secondary" size="md" label="Mark paid" onClick={() => setPaying(x)} />
+                          {x.to === ME && <Button variant="ghost" size="md" label={tr("Remind")} onClick={() => void remind(x)} />}
+                          <Button variant="secondary" size="md" label={tr("Mark paid")} onClick={() => setPaying(x)} />
                         </HStack>
                       }
                     />
@@ -467,9 +481,9 @@ function Money({ s, sp }: { s: State; sp: Space }) {
       })}
       {expenses.length > 0 && (
         <VStack gap={3}>
-          <SectionHeader title="Expenses" />
+          <SectionHeader title={tr("Expenses")} />
           <Card padding={0}>
-            <HoldMenu actionsFor={expenseActions} label={(id) => `Actions for ${expenses.find((e) => e.id === id)?.title ?? "cost"}`}>
+            <HoldMenu actionsFor={expenseActions} label={(id) => tr("Actions for {title}", { title: expenses.find((e) => e.id === id)?.title ?? "" })}>
             <List hasDividers>
               {expenses.map((e) => (
                 <ListItem
@@ -478,11 +492,11 @@ function Money({ s, sp }: { s: State; sp: Space }) {
                   {...holdKey(e.id)}
                   swipe={swipeFor(e.id, expenseActions(e.id))}
                   label={<Text weight="semibold">{e.title}</Text>}
-                  description={`${nameOf(s, e.paidBy)} paid · ${splitWays(e.shares.length)} · ${fmtDayShort(atLocal(e.date, "12:00"))}`}
+                  description={`${e.paidBy === ME ? tr("You paid") : tr("{name} paid", { name: nameOf(s, e.paidBy) })} · ${splitWays(e.shares.length)} · ${fmtDayShort(atLocal(e.date, "12:00"))}`}
                   endContent={
                     <HStack gap={1} vAlign="center">
                       <Text weight="semibold" hasTabularNumbers>{fmt(e.totalMinor, e.currency)}</Text>
-                      <MoreButton label={`More for ${e.title}`} actions={expenseActions(e.id)} />
+                      <MoreButton label={tr("More for {title}", { title: e.title })} actions={expenseActions(e.id)} />
                     </HStack>
                   }
                 />
@@ -494,9 +508,9 @@ function Money({ s, sp }: { s: State; sp: Space }) {
       )}
       {settlements.length > 0 && (
         <VStack gap={3}>
-          <SectionHeader title="Payments recorded" />
+          <SectionHeader title={tr("Payments recorded")} />
           <Card padding={0}>
-            <HoldMenu actionsFor={paymentActions} label={() => "Actions for this payment"}>
+            <HoldMenu actionsFor={paymentActions} label={() => tr("Actions for this payment")}>
             <List hasDividers>
               {settlements.map((x) => (
                 <ListItem
@@ -506,7 +520,7 @@ function Money({ s, sp }: { s: State; sp: Space }) {
                   swipe={swipeFor(x.id, paymentActions(x.id))}
                   label={<Text weight="semibold">{payLabel(x)}</Text>}
                   description={fmtDayShort(atLocal(x.date, "12:00"))}
-                  endContent={<MoreButton label={`More for payment: ${payLabel(x)}`} actions={paymentActions(x.id)} />}
+                  endContent={<MoreButton label={tr("More for payment: {payment}", { payment: payLabel(x) })} actions={paymentActions(x.id)} />}
                 />
               ))}
             </List>
@@ -517,10 +531,10 @@ function Money({ s, sp }: { s: State; sp: Space }) {
       <AlertDialog
         isOpen={!!paying}
         onOpenChange={(o) => !o && setPaying(null)}
-        title={paying ? `Record that ${payLabel(paying)}?` : ""}
-        description="WeCanWhen never moves money. This only records a payment made outside the app. You can delete it later."
-        actionLabel="Record payment"
-        onAction={() => { if (paying) { const id = actions.addSettlement({ ...paying, spaceId: sp.id, date: todayISO() }); undo("Payment recorded", () => actions.deleteSettlement(id)); } setPaying(null); }}
+        title={paying ? tr("Record this payment: {payment}?", { payment: payLabel(paying) }) : ""}
+        description={tr("WeCanWhen never moves money. This only records a payment made outside the app. You can delete it later.")}
+        actionLabel={tr("Record payment")}
+        onAction={() => { if (paying) { const id = actions.addSettlement({ ...paying, spaceId: sp.id, date: todayISO() }); undo(tr("Payment recorded"), () => actions.deleteSettlement(id)); } setPaying(null); }}
       />
     </>
   );
@@ -535,19 +549,19 @@ function Notes({ s, sp }: { s: State; sp: Space }) {
     const n = getState().notes.find((x) => x.id === id);
     if (!n) return [];
     return [
-      { id: "edit", label: "Edit", icon: "pencil", onSelect: () => add("note", { noteId: n.id, spaceId: n.spaceId, inSpace: true }) },
-      { id: "copy", label: "Copy text", short: "Copy", icon: "note", onSelect: async () => {
-        try { await navigator.clipboard.writeText(n.text); haptic("tap"); toast({ body: "Note copied" }); }
-        catch { toast({ body: "Couldn’t copy on this device." }); }
+      { id: "edit", label: tr("Edit"), icon: "pencil", onSelect: () => add("note", { noteId: n.id, spaceId: n.spaceId, inSpace: true }) },
+      { id: "copy", label: tr("Copy text"), short: tr("Copy"), icon: "note", onSelect: async () => {
+        try { await navigator.clipboard.writeText(n.text); haptic("tap"); toast({ body: tr("Note copied") }); }
+        catch { toast({ body: tr("Couldn’t copy on this device.") }); }
       } },
-      { id: "delete", label: "Delete note", short: "Delete", icon: "trash", isDestructive: true, onSelect: () => { actions.deleteNote(n.id); undo("Note deleted", () => actions.restore("notes", n)); } },
+      { id: "delete", label: tr("Delete note"), short: tr("Delete"), icon: "trash", isDestructive: true, onSelect: () => { actions.deleteNote(n.id); undo(tr("Note deleted"), () => actions.restore("notes", n)); } },
     ];
   };
   return (
     <>
-      <QuickAdd label="Add note" placeholder="Write a note" onAdd={(v) => actions.addNote(sp.id, v)} />
-      {notes.length === 0 && <Card variant="muted"><EmptyState isCompact title="No notes yet" description="Door codes, Wi-Fi, gift ideas: keep them here." /></Card>}
-      {notes.length > 0 && <HoldMenu actionsFor={noteActions} label={() => "Actions for this note"}><VStack gap={4}>{notes.map((n) => (
+      <QuickAdd label={tr("Add note")} placeholder={tr("Write a note")} onAdd={(v) => actions.addNote(sp.id, v)} />
+      {notes.length === 0 && <Card variant="muted"><EmptyState isCompact title={tr("No notes yet")} description={tr("Door codes, Wi-Fi, gift ideas: keep them here.")} /></Card>}
+      {notes.length > 0 && <HoldMenu actionsFor={noteActions} label={() => tr("Actions for this note")}><VStack gap={4}>{notes.map((n) => (
         // A one-row list inside the note, so it swipes like every other row (WCW-101).
         <Card key={n.id} padding={0} variant="yellow">
           <List>
@@ -557,7 +571,7 @@ function Notes({ s, sp }: { s: State; sp: Space }) {
               swipe={swipeFor(n.id, noteActions(n.id))}
               label={<Text textWrap="pretty" className="pre-wrap">{n.text}</Text>}
               description={`${fmtDayShort(n.createdAt)} · ${fmtTime(n.createdAt)}`}
-              endContent={<MoreButton label="More for this note" actions={noteActions(n.id)} />}
+              endContent={<MoreButton label={tr("More for this note")} actions={noteActions(n.id)} />}
             />
           </List>
         </Card>
@@ -582,8 +596,8 @@ function People({ sp }: { sp: Space }) {
   const showUpgrade = billingEnv().enabled && !pro && sp.kind !== "personal" && sp.owner === ME && sp.members.length >= cap;
   // Spaces made before the smaller limits (WCW-D71) keep everyone; nobody new can be added.
   const peopleLine = sp.members.length > cap
-    ? `${peopleCount(sp.members.length)}. On ${pro ? "Pro" : "Free"} this space holds up to ${cap}, so nobody new can be added.`
-    : `${sp.members.length} of ${cap} people on ${pro ? "Pro" : "Free"}`;
+    ? (pro ? tr("{people}. On Pro this space holds up to {cap}, so nobody new can be added.", { people: peopleCount(sp.members.length), cap }) : tr("{people}. On Free this space holds up to {cap}, so nobody new can be added.", { people: peopleCount(sp.members.length), cap }))
+    : pro ? tr("{n} of {cap} people on Pro", { n: sp.members.length, cap }) : tr("{n} of {cap} people on Free", { n: sp.members.length, cap });
   const invite = async (memberId?: string, who?: string) => {
     setErr("");
     setLink("");
@@ -593,19 +607,19 @@ function People({ sp }: { sp: Space }) {
       setLink(url);
       await share(url, inviteMessage({ who, space: sp.name, by: s.profile.name }));
     } catch (x) {
-      setErr(x instanceof InviteError ? x.message : "Couldn’t create an invite link. Check your connection.");
+      setErr(x instanceof InviteError ? x.message : tr("Couldn’t create an invite link. Check your connection."));
     }
   };
   // Same menu as every other row (WCW-069): no loose remove icon.
   const memberActions = (id: string): ItemAction[] => {
     const m = sp.members.find((x) => x.id === id);
     if (!m || m.id === ME) return [];
-    return [{ id: "remove", label: "Remove from space", short: "Remove", confirms: true, icon: "x", isDestructive: true, onSelect: () => { const why = memberRemovalBlock(s, sp.id, m.id); setErr(why ?? ""); if (!why) setRemoving({ id: m.id, name: m.name }); } }];
+    return [{ id: "remove", label: tr("Remove from space"), short: tr("Remove"), confirms: true, icon: "x", isDestructive: true, onSelect: () => { const why = memberRemovalBlock(s, sp.id, m.id); setErr(why ?? ""); if (!why) setRemoving({ id: m.id, name: m.name }); } }];
   };
   return (
     <>
       <Card padding={0}>
-        <HoldMenu actionsFor={memberActions} label={(id) => `Actions for ${sp.members.find((m) => m.id === id)?.name ?? "this person"}`}>
+        <HoldMenu actionsFor={memberActions} label={(id) => tr("Actions for {title}", { title: sp.members.find((m) => m.id === id)?.name ?? "" })}>
         <List hasDividers>
           {sp.members.map((m) => (
             <ListItem
@@ -614,12 +628,12 @@ function People({ sp }: { sp: Space }) {
               {...(m.id !== ME ? holdKey(m.id) : {})}
               swipe={m.id !== ME ? swipeFor(m.id, memberActions(m.id)) : undefined}
               startContent={<Avatar name={m.id === ME ? s.profile.name : m.name} tooltip={false} />}
-              label={<Text weight="semibold">{m.id === ME ? (s.profile.name.trim() ? `${s.profile.name.trim()} (you)` : "You") : m.name}</Text>}
-              description={m.id === sp.owner ? "Owner" : m.account ? "Member" : linked ? "Not joined yet" : "Member"}
+              label={<Text weight="semibold">{m.id === ME ? (s.profile.name.trim() ? tr("{name} (you)", { name: s.profile.name.trim() }) : trc("person", "You")) : m.name}</Text>}
+              description={m.id === sp.owner ? tr("Owner") : m.account ? tr("Member") : linked ? tr("Not joined yet") : tr("Member")}
               endContent={
                 <HStack gap={1}>
-                  {linked && m.id !== ME && !m.account && sp.owner === ME && <Button variant="secondary" label="Invite" onClick={() => invite(m.id, m.name)} />}
-                  {m.id !== ME && <MoreButton label={`More for ${m.name}`} actions={memberActions(m.id)} />}
+                  {linked && m.id !== ME && !m.account && sp.owner === ME && <Button variant="secondary" label={tr("Invite")} onClick={() => invite(m.id, m.name)} />}
+                  {m.id !== ME && <MoreButton label={tr("More for {title}", { title: m.name })} actions={memberActions(m.id)} />}
                 </HStack>
               }
             />
@@ -628,45 +642,45 @@ function People({ sp }: { sp: Space }) {
         </HoldMenu>
       </Card>
       <QuickAdd
-        label="Add a person"
-        placeholder="Add a person by name"
+        label={tr("Add a person")}
+        placeholder={tr("Add a person by name")}
         description={peopleLine}
-        onAdd={(v) => { try { actions.addMember(sp.id, v); setErr(""); } catch (x) { setErr(x instanceof ActionError ? x.message : "Couldn’t add."); } }}
+        onAdd={(v) => { try { actions.addMember(sp.id, v); setErr(""); } catch (x) { setErr(x instanceof ActionError ? x.message : tr("Couldn’t add.")); } }}
       />
       {err && <Banner status="error" title={err} />}
       {showUpgrade && (
         <Card padding={4}>
           <VStack gap={2}>
-            <Text weight="semibold">This space is full on Free</Text>
-            <Text type="supporting" color="secondary" textWrap="pretty">Pro makes room for up to {memberCap(true)} people, for everyone in {sp.name}, and it no longer counts toward your 2 free spaces. Cancel any time.</Text>
-            <HStack><Button variant="primary" size="md" label="See Pro" href={`/app/pro?space=${encodeURIComponent(sp.id)}`} /></HStack>
+            <Text weight="semibold">{tr("This space is full on Free")}</Text>
+            <Text type="supporting" color="secondary" textWrap="pretty">{tr("Pro makes room for up to {cap} people, for everyone in {space}, and it no longer counts toward your 2 free spaces. Cancel any time.", { cap: memberCap(true), space: sp.name })}</Text>
+            <HStack><Button variant="primary" size="md" label={tr("See Pro")} href={`/app/pro?space=${encodeURIComponent(sp.id)}`} /></HStack>
           </VStack>
         </Card>
       )}
       {linked ? (
-        sp.owner === ME && <Button variant="secondary" label="Invite someone new" onClick={() => invite()} />
+        sp.owner === ME && <Button variant="secondary" label={tr("Invite someone new")} onClick={() => invite()} />
       ) : cloudEnabled ? (
-        <Text type="supporting" color="secondary">Sign in on the You tab to send invite links, so people can join from their own phones.</Text>
+        <Text type="supporting" color="secondary">{tr("Sign in on the You tab to send invite links, so people can join from their own phones.")}</Text>
       ) : null}
       {link && (
         <Card variant="green" padding={4}>
           <VStack gap={2} role="status">
-            <Text type="supporting">One-time link, valid for 7 days. Send it privately.</Text>
-            <TextInput label="Invite link" isLabelHidden value={link} isReadOnly />
-            <HStack><Button variant="primary" size="md" label="Share link" onClick={() => share(link, inviteMessage({ space: sp.name, by: s.profile.name }))} /></HStack>
+            <Text type="supporting">{tr("One-time link, valid for 7 days. Send it privately.")}</Text>
+            <TextInput label={tr("Invite link")} isLabelHidden value={link} isReadOnly />
+            <HStack><Button variant="primary" size="md" label={tr("Share link")} onClick={() => share(link, inviteMessage({ space: sp.name, by: s.profile.name }))} /></HStack>
           </VStack>
         </Card>
       )}
 
       {/* Rarely needed, so out of the way like More details on the forms (WCW-069). */}
       <Card padding={4}>
-        <Collapsible defaultIsOpen={false} trigger={<VStack gap={0.5}><Text weight="semibold">Space settings</Text><Text type="supporting" color="secondary">{leaving ? "Name, leave space" : "Name, delete space"}</Text></VStack>}>
+        <Collapsible defaultIsOpen={false} trigger={<VStack gap={0.5}><Text weight="semibold">{tr("Space settings")}</Text><Text type="supporting" color="secondary">{leaving ? tr("Name, leave space") : tr("Name, delete space")}</Text></VStack>}>
           <VStack gap={4} paddingBlockStart={3}>
-            <TextInput label="Space name" value={name} onChange={setName} width="100%" onEnter={() => name.trim() && name.trim() !== sp.name && actions.renameSpace(sp.id, name.trim())} />
+            <TextInput label={tr("Space name")} value={name} onChange={setName} width="100%" onEnter={() => name.trim() && name.trim() !== sp.name && actions.renameSpace(sp.id, name.trim())} />
             {name.trim() && name.trim() !== sp.name && (
-              <span className="quick-chip"><Button variant="primary" label="Save name" width="100%" onClick={() => { haptic("success"); actions.renameSpace(sp.id, name.trim()); }} /></span>
+              <span className="quick-chip"><Button variant="primary" label={tr("Save name")} width="100%" onClick={() => { haptic("success"); actions.renameSpace(sp.id, name.trim()); }} /></span>
             )}
-            <Button variant="ghost" label={leaving ? "Leave space" : "Delete space"} icon={<Icon icon={glyph(leaving ? "x" : "trash")} />} onClick={() => setConfirmDelete(true)} />
+            <Button variant="ghost" label={leaving ? tr("Leave space") : tr("Delete space")} icon={<Icon icon={glyph(leaving ? "x" : "trash")} />} onClick={() => setConfirmDelete(true)} />
           </VStack>
         </Collapsible>
       </Card>
@@ -674,18 +688,18 @@ function People({ sp }: { sp: Space }) {
       <AlertDialog
         isOpen={confirmDelete}
         onOpenChange={setConfirmDelete}
-        title={leaving ? `Leave “${sp.name}”?` : `Delete “${sp.name}”?`}
-        description={leaving ? "You’ll need a new invite to come back." : linked ? "Everything in it is deleted for everyone in it. This can’t be undone." : "Everything in it is deleted from this device. This can’t be undone."}
-        actionLabel={leaving ? "Leave" : "Delete space"}
+        title={leaving ? tr("Leave “{space}”?", { space: sp.name }) : tr("Delete “{space}”?", { space: sp.name })}
+        description={leaving ? tr("You’ll need a new invite to come back.") : linked ? tr("Everything in it is deleted for everyone in it. This can’t be undone.") : tr("Everything in it is deleted from this device. This can’t be undone.")}
+        actionLabel={leaving ? tr("Leave") : tr("Delete space")}
         onAction={() => { actions.deleteSpace(sp.id); router.push("/app/spaces"); }}
       />
       <AlertDialog
         isOpen={!!removing}
         onOpenChange={(o) => !o && setRemoving(null)}
-        title={`Remove ${removing?.name ?? ""}?`}
-        description="Their free and busy times in this space are removed too."
-        actionLabel="Remove"
-        onAction={() => { if (removing) { try { actions.removeMember(sp.id, removing.id); } catch (x) { setErr(x instanceof ActionError ? x.message : "Couldn’t remove."); } } setRemoving(null); }}
+        title={tr("Remove {name}?", { name: removing?.name ?? "" })}
+        description={tr("Their free and busy times in this space are removed too.")}
+        actionLabel={tr("Remove")}
+        onAction={() => { if (removing) { try { actions.removeMember(sp.id, removing.id); } catch (x) { setErr(x instanceof ActionError ? x.message : tr("Couldn’t remove.")); } } setRemoving(null); }}
       />
     </>
   );
@@ -697,22 +711,22 @@ async function sendNudge(text: string): Promise<string> {
   if (navigator.share) {
     try {
       await navigator.share({ text, url });
-      return "Nudge ready to send";
+      return tr("Nudge ready to send");
     } catch (e) {
-      if ((e as DOMException)?.name === "AbortError") return "Nudge not sent";
+      if ((e as DOMException)?.name === "AbortError") return tr("Nudge not sent");
     }
   }
   try {
     await navigator.clipboard.writeText(`${text} ${url}`);
-    return "Nudge copied. Paste it into your chat.";
+    return tr("Nudge copied. Paste it into your chat.");
   } catch {
-    return "Couldn’t open sharing on this device.";
+    return tr("Couldn’t open sharing on this device.");
   }
 }
 
 async function share(url: string, text: string) {
   try {
-    if (navigator.share) return await navigator.share({ title: "WeCanWhen invite", text, url });
+    if (navigator.share) return await navigator.share({ title: tr("WeCanWhen invite"), text, url });
     await navigator.clipboard.writeText(`${text} ${url}`);
   } catch {
     /* cancelled or not allowed: the link stays visible to copy */

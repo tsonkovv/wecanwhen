@@ -63,10 +63,14 @@ export function ghosts(changes: ReadonlyArray<Change>, step: number, seen: Seen 
     .map(({ c }) => ({ id: c.id, done: seen?.[c.id]?.[0] === 1, title: c.title }));
 }
 
+/** A verb, or a counted phrase ("{n} bought" in the app's language) for screens that translate it. */
+export type ReplayVerb = string | ((n: number) => string);
+
 /** "Jamie bought 3 · added 1" when one other person shares the list, else "3 bought · 1 added". */
-export function summary(changes: ReadonlyArray<Change>, verbs: { done: string; added: string; undone: string; removed: string }, who?: string): string {
+export function summary(changes: ReadonlyArray<Change>, verbs: { done: ReplayVerb; added: ReplayVerb; undone: ReplayVerb; removed: ReplayVerb }, who?: string): string {
   const n = (k: ChangeKind) => changes.filter((c) => c.kind === k).length;
-  const parts = (["done", "added", "undone", "removed"] as const).filter((k) => n(k) > 0).map((k) => (who ? `${verbs[k]} ${n(k)}` : `${n(k)} ${verbs[k]}`));
+  const say = (k: ChangeKind & keyof typeof verbs) => { const v = verbs[k]; return typeof v === "function" ? v(n(k)) : who ? `${v} ${n(k)}` : `${n(k)} ${v}`; };
+  const parts = (["done", "added", "undone", "removed"] as const).filter((k) => n(k) > 0).map(say);
   if (!parts.length) return "";
   return who ? `${who} ${parts.join(", ")}` : parts.join(" · ");
 }

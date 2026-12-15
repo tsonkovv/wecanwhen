@@ -160,14 +160,6 @@ export function splitByItems(items: Share[], extraMinor = 0): { totalMinor: numb
   return { totalMinor, shares: validateCustomSplit(totalMinor, shares) };
 }
 
-/**
- * The pay-back reminder a payer sends through their own chat. Plain text for the
- * share sheet. No payment links here: how people pay is Emilov's area (payments),
- * waiting on his call.
- */
-export function payBackText(o: { space: string; amount: string; latest?: string }): string {
-  return `${o.space}: your part comes to ${o.amount}${o.latest ? ` (latest: ${o.latest})` : ""}. Mark it paid in WeCanWhen once you've sent it.`;
-}
 
 /* ---------------- categories (WCW-082) ---------------- */
 
