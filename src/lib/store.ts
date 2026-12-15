@@ -23,6 +23,7 @@ import { personIntervals } from "./together";
 import { isProSpace } from "./proSpaces";
 import { isTrialSpace } from "./proTrial";
 import { answer as answerRsvp, type Answer } from "./domain/whosIn";
+import { applyPollEdit, type OptionDraft } from "./domain/pollEdit";
 
 export const ME = "me";
 
@@ -34,7 +35,11 @@ export interface Task extends TaskDetails { id: string; spaceId: string; title: 
 export interface ShopItem { id: string; spaceId: string; title: string; qty?: string; done: boolean; createdAt: number }
 export interface Note { id: string; spaceId: string; text: string; createdAt: number }
 export interface PollOption { id: string; label: string; start?: number; end?: number; votes: string[] }
-export interface Poll { id: string; spaceId: string; question: string; options: PollOption[]; deadline?: string; confirmedOptionId?: string; eventId?: string; createdAt: number }
+export interface Poll {
+  id: string; spaceId: string; question: string; options: PollOption[]; deadline?: string; confirmedOptionId?: string; eventId?: string; createdAt: number;
+  /** Votes stay hidden until you vote yourself (WCW-069); the database holds this back too. */
+  hidden?: boolean;
+}
 export interface Expense { id: string; spaceId: string; title: string; paidBy: string; currency: Currency; totalMinor: number; shares: Share[]; date: string }
 export interface Settlement { id: string; spaceId: string; from: string; to: string; currency: Currency; amountMinor: number; date: string }
 /** Shared monthly budget (WCW-077): one per space, id = space id. 0 = no budget. */
@@ -595,13 +600,14 @@ export const actions = {
     update((s) => ({ notes: s.notes.filter((n) => n.id !== id) }));
   },
 
-  addPoll(spaceId: string, question: string, options: Omit<PollOption, "id" | "votes">[], deadline?: string) {
+  addPoll(spaceId: string, question: string, options: Omit<PollOption, "id" | "votes">[], deadline?: string, hidden = false) {
     const p: Poll = {
       id: uid(),
       spaceId,
       question: question.trim(),
       deadline,
       createdAt: Date.now(),
+      ...(hidden ? { hidden: true } : {}),
       options: options.filter((o) => o.label.trim()).map((o) => ({ ...o, id: uid(), votes: [] })),
     };
     if (p.options.length < 2) throw new ActionError("Add at least two options.");
@@ -635,6 +641,19 @@ export const actions = {
       update((st) => ({ events: [...st.events, ev] }));
     }
     update((st) => ({ polls: st.polls.map((x) => (x.id === pollId ? { ...x, confirmedOptionId: optionId, eventId } : x)) }));
+  },
+  /**
+   * A changed poll (WCW-069): reworded or removed options lose their votes (people voted for
+   * the old words); the rest keep them. Decided polls stay as they are. Returns votes cleared.
+   */
+  editPoll(id: string, question: string, drafts: OptionDraft[], deadline?: string) {
+    const p = get().polls.find((x) => x.id === id);
+    if (!p || p.confirmedOptionId) throw new ActionError("A decided poll can’t be changed.");
+    if (!question.trim()) throw new ActionError("Ask a question.");
+    const { poll, cleared } = applyPollEdit(p, question, drafts, deadline, uid);
+    if (poll.options.length < 2) throw new ActionError("Add at least two options.");
+    update((s) => ({ polls: s.polls.map((x) => (x.id === id ? poll : x)) }));
+    return cleared;
   },
   deletePoll(id: string) {
     update((s) => ({ polls: s.polls.filter((p) => p.id !== id) }));
@@ -670,7 +689,7 @@ export const actions = {
    * Saves an edited item in place (same id), or puts it back as it was (Undo of an edit).
    * Sync uploads it as an upsert. Costs are not edited in place: see replaceExpense.
    */
-  put<K extends "events" | "shopping">(key: K, item: State[K][number]) {
+  put<K extends "events" | "shopping" | "polls">(key: K, item: State[K][number]) {
     update((s) => {
       const list = s[key] as { id: string }[];
       const id = (item as { id: string }).id;
