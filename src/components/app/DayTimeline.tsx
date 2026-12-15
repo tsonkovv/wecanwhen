@@ -63,6 +63,7 @@ export function DayTimeline({ s, space, days, who, onPlan }: { s: State; space: 
           <span className="tl-who">Together</span>
           <div className="tl-track">
             {gaps.map((g) => <i key={g.start} className="tl-seg is-together" style={{ insetInlineStart: pos(g.start), width: width(g.start, g.end) }} />)}
+            {gaps.length === 0 && <span className="tl-empty">No time when everyone’s free</span>}
           </div>
         </div>
         {tl.rows.map((r) => (
