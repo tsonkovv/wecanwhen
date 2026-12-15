@@ -31,7 +31,7 @@ const depth = {
   low: [
     `0 1px 1px ${ld(ink(0.06), night(0.5))}`,
     `0 3px 8px -2px ${ld(ink(0.09), night(0.45))}`,
-    `0 16px 30px -14px ${ld(ink(0.26), night(0.75))}`,
+    `0 16px 32px -14px ${ld(ink(0.3), night(0.75))}`,
     `inset 0 1px 0 ${ld(lit(0.6), lit(0.09))}`,
   ],
   med: [
@@ -80,6 +80,25 @@ const depth = {
   ],
 };
 const shadow = (layers: string[]) => layers.join(", ");
+
+/*
+ * Glass (WCW-076), after Apple's Liquid Glass: floating chrome (tab bar,
+ * sheets, popovers) is a tinted, blurred, saturated pane with a bright edge and
+ * a soft specular sheen from above. Thin glass for the tab bar, thick glass
+ * where there is more text to read. globals.css swaps both for the opaque
+ * surface under prefers-reduced-transparency and where backdrop-filter is
+ * missing.
+ */
+const glass = {
+  fill: "color-mix(in oklch, var(--color-background-surface) 74%, transparent)",
+  thick: "color-mix(in oklch, var(--color-background-surface) 86%, transparent)",
+  filter: "blur(24px) saturate(1.8)",
+  edge: [
+    `inset 0 0 0 1px ${ld(lit(0.55), lit(0.1))}`,
+    `inset 0 1px 0 ${ld(lit(0.95), lit(0.18))}`,
+  ],
+  sheen: `linear-gradient(180deg, ${ld(lit(0.5), lit(0.07))}, ${ld(lit(0), lit(0))} 55%)`,
+};
 const press = "transform var(--duration-fast, 150ms) var(--ease-standard, ease), box-shadow var(--duration-fast, 150ms) var(--ease-standard, ease)";
 
 export const wecanwhenTheme = defineTheme({
@@ -106,8 +125,8 @@ export const wecanwhenTheme = defineTheme({
       "variant:muted": { boxShadow: "var(--shadow-recessed)" },
       "variant:transparent": { boxShadow: "none" },
     },
-    "bottom-sheet": { base: { boxShadow: "var(--shadow-high)" } },
-    popover: { base: { boxShadow: "var(--shadow-med)" } },
+    "bottom-sheet": { base: { boxShadow: "var(--shadow-high)", backgroundColor: "var(--glass-fill-thick)", backdropFilter: "var(--glass-filter)" } },
+    popover: { base: { boxShadow: "var(--shadow-med)", backgroundColor: "var(--glass-fill-thick)", backdropFilter: "var(--glass-filter)" } },
     button: {
       "variant:primary": { boxShadow: "var(--shadow-accent)", transition: press, ":active": { boxShadow: "var(--shadow-accent-pressed)", transform: "translateY(1px)" }, ":disabled": { boxShadow: "none", transform: "none" } },
       "variant:secondary": { boxShadow: "var(--shadow-low)", transition: press, ":active": { boxShadow: "var(--shadow-pressed)", transform: "translateY(1px)" }, ":disabled": { boxShadow: "none", transform: "none" } },
@@ -207,5 +226,10 @@ export const wecanwhenTheme = defineTheme({
     "--shadow-accent-pressed": shadow(depth.accentPressed),
     "--shadow-bevel": shadow(depth.bevel),
     "--shadow-recessed": shadow(depth.recessed),
+    "--glass-fill": glass.fill,
+    "--glass-fill-thick": glass.thick,
+    "--glass-filter": glass.filter,
+    "--glass-edge": shadow(glass.edge),
+    "--glass-sheen": glass.sheen,
   },
 });

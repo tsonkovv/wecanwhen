@@ -17,6 +17,10 @@ describe("parsePrefs", () => {
     expect(p.haptics).toBe(true);
     expect(p.todayHidden).toEqual(["tasks"]);
   });
+  it("keeps a known style and falls back to Paper (WCW-076)", () => {
+    expect(parsePrefs(JSON.stringify({ look: "dusk" })).look).toBe("dusk");
+    expect(parsePrefs(JSON.stringify({ look: "neon" })).look).toBe("paper");
+  });
   it("keeps setup answers only when they are known values (WCW-061)", () => {
     expect(parsePrefs(JSON.stringify({ work: "nights", ageRange: "35-44" }))).toMatchObject({ work: "nights", ageRange: "35-44" });
     expect(parsePrefs(JSON.stringify({ work: "astronaut", ageRange: 41 }))).toMatchObject({ work: null, ageRange: null });

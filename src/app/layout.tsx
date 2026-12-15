@@ -17,7 +17,7 @@ const inter = Inter({ variable: "--font-inter", subsets: ["latin", "latin-ext"] 
 // in light, system dark or the app's own Dark setting (data-theme is set by themeBoot).
 const canvasBoot = `html{background:${BRAND.canvasLight}}@media (prefers-color-scheme:dark){html:not([data-theme=light]){background:${BRAND.canvasDark}}}html[data-theme=dark]{background:${BRAND.canvasDark}}`;
 
-const themeBoot = `try{var d=document.documentElement,t=localStorage.getItem("wcw-theme");if(t==="light"||t==="dark")d.setAttribute("data-theme",t);var p=JSON.parse(localStorage.getItem("wcw-prefs")||"{}")||{};if(/^(ocean|forest|coral|rose|graphite)$/.test(p.accent))d.setAttribute("data-accent",p.accent);if(/^(s|l|xl)$/.test(p.textSize))d.setAttribute("data-text",p.textSize);if(p.motion==="reduced")d.setAttribute("data-motion","reduced")}catch(e){}`;
+const themeBoot = `try{var d=document.documentElement,t=localStorage.getItem("wcw-theme");if(t==="light"||t==="dark")d.setAttribute("data-theme",t);var p=JSON.parse(localStorage.getItem("wcw-prefs")||"{}")||{};if(/^(ocean|forest|coral|rose|graphite)$/.test(p.accent))d.setAttribute("data-accent",p.accent);if(/^(dusk|meadow|sky|sand)$/.test(p.look))d.setAttribute("data-look",p.look);if(/^(s|l|xl)$/.test(p.textSize))d.setAttribute("data-text",p.textSize);if(p.motion==="reduced")d.setAttribute("data-motion","reduced")}catch(e){}`;
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000"),
