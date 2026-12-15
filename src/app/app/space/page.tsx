@@ -293,7 +293,8 @@ function Polls({ s, sp }: { s: State; sp: Space }) {
             when={decided ? winnerLabel : undefined}
             isDecided={decided}
             aside={<MoreButton label={`More for “${p.question}”`} actions={pollActions(p)} />}
-            note={`${veiled ? "Votes hidden until you vote" : `${total} vote${total === 1 ? "" : "s"}`}${!decided && closesOn ? ` · ${st.closed ? "closed" : "closes"} ${closesOn}` : ""}`}
+            // The stamp already says when voting closes; the line keeps to the votes, with the menu at its end.
+            note={veiled ? "Votes hidden until you vote" : `${total} vote${total === 1 ? "" : "s"}${!decided && st.closed ? " · voting closed" : ""}`}
           >
             <VStack gap={3}>
               {!decided && st.closed && (
