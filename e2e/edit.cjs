@@ -91,6 +91,21 @@ const data = (p) => p.evaluate(() => JSON.parse(localStorage.getItem('wcw-data-v
   });
   ok(gap === null || gap >= 24, `last row ends above + with room for a thumb (${gap} px)`);
 
+  // Opened from inside a space: the poll doesn't ask which space; an unvoted poll has no bars.
+  await p.goto(`${B}/app/space?id=${home}&tab=polls`);
+  await p.getByRole('textbox', { name: 'Ask a question' }).fill('Where should we eat?');
+  await p.getByRole('textbox', { name: 'Ask a question' }).press('Enter');
+  const poll = sheet('New poll');
+  await poll.waitFor();
+  ok((await poll.getByRole('textbox', { name: 'Question' }).inputValue()) === 'Where should we eat?', 'the typed question opens the poll sheet');
+  ok(!(await poll.getByRole('group', { name: 'Space' }).count()), 'from a space tab the poll does not ask for the space');
+  await poll.getByRole('group', { name: 'Option ideas' }).getByRole('button').first().click();
+  await poll.getByRole('group', { name: 'Option ideas' }).getByRole('button').first().click();
+  await poll.getByRole('button', { name: /^Add poll with 2 options/ }).click();
+  await p.waitForTimeout(700);
+  const card = p.locator('[data-hold-key]').filter({ hasText: 'Where should we eat?' }).first();
+  ok((await p.getByRole('progressbar').count()) === 0 || !(await card.getByRole('progressbar').count()), 'a poll with no votes shows plain rows, no bars');
+
   ok(errors.length === 0, `no page errors: ${errors.join(' | ')}`);
   await b.close();
 })().catch((e) => { console.error(e); process.exit(1); });

@@ -71,7 +71,7 @@ const tick = async (loc) => { await loc.evaluate((e) => e.scrollIntoView({ block
   await tick(conf.getByRole('checkbox').first());
   await tick(poss.getByRole('checkbox').first());
   await p.getByRole('button', { name: 'Create a poll with 2 times' }).click();
-  await sheet().getByRole('button', { name: 'Create poll' }).click();
+  await sheet().getByRole('button', { name: /^Add poll/ }).click();
   await p.getByRole('button', { name: 'View' }).click();
   await p.waitForURL('**/space?**');
   ok(await vis('text=When works for everyone?'), 'poll created from Find time');
@@ -161,7 +161,8 @@ const tick = async (loc) => { await loc.evaluate((e) => e.scrollIntoView({ block
   ok(await vis('text=owes €22.75') , 'expense split into balances (Robin owes €22.75)');
   const money = p.url();
   await p.goto(money.replace('tab=money', 'tab=people'));
-  await p.getByRole('button', { name: 'Remove Robin' }).click();
+  await p.getByRole('button', { name: 'More for Robin' }).click();
+  await p.getByRole('menuitem', { name: 'Remove from space' }).click();
   ok(await vis('text=Robin still owes or is owed money here'), 'QA-08: cannot remove someone with an open balance');
   ok(!(await p.getByRole('alertdialog').isVisible()), 'QA-08: no remove dialog while a balance is open');
   await p.goto(money);
