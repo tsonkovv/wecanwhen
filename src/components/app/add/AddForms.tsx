@@ -33,7 +33,8 @@ import { nextWeekday, parseQuickExpense, parseQuickPlan, parseQuickTask, removeS
 import { formatMoney, parseAmountMinor, splitEqually, type Currency } from "@/lib/domain/money";
 import { splitByItems } from "@/lib/domain/budget";
 import { type RepeatUnit } from "@/lib/domain/repeat";
-import { clean, DEFAULT_MINS, KIND_LABEL, LENGTHS, LIMITS, TASK_KINDS, type TaskKind } from "@/lib/domain/taskDetails";
+import { clean, DEFAULT_MINS, LENGTHS, LIMITS, TASK_KINDS, type TaskKind } from "@/lib/domain/taskDetails";
+import { taskKindText } from "@/lib/kindText";
 import { useCanAddDetails } from "@/lib/taskPro";
 import { downloadPlanIcs } from "@/lib/calendarFile";
 import { KIND_ICON } from "./kinds";
@@ -313,7 +314,7 @@ function TaskForm({ s, opts, onDone }: FormProps) {
   const dueChips: [string, string][] = [[today, tr("Today")], [addDays(today, 1), tr("Tomorrow")]];
   // A day none of the chips name (typed "every Thu", picked, or an edit) shows in the last chip.
   const offChip = !!due && !dueChips.some(([x]) => x === due);
-  const moreSummary = [kind && tr(KIND_LABEL[kind]), due && timed && time, place.trim(), note.trim() && tr("Note"), canHide && onlyMe && tr("Only me")].filter(Boolean).join(" · ");
+  const moreSummary = [kind && taskKindText(kind), due && timed && time, place.trim(), note.trim() && tr("Note"), canHide && onlyMe && tr("Only me")].filter(Boolean).join(" · ");
   const details = pro
     ? { kind, ...(due && timed ? { time, mins } : {}), place, note, private: canHide && onlyMe }
     : editing ? { kind: d.kind, time: d.time, mins: d.mins, place: d.place, note: d.note, private: d.private } : {};
@@ -425,7 +426,7 @@ function TaskForm({ s, opts, onDone }: FormProps) {
               <ChipStrip>
                 <HStack gap={2} role="group" aria-labelledby="task-kind">
                 {TASK_KINDS.map((k) => (
-                  <ToggleButton key={k} label={tr(KIND_LABEL[k])} icon={<Icon icon={glyph(KIND_ICON[k])} />} pressedIcon={<Icon icon={glyph("check")} />} isPressed={kind === k} onPressedChange={(on) => { haptic("tap"); setKind(on ? k : undefined); }} />
+                  <ToggleButton key={k} label={taskKindText(k)} icon={<Icon icon={glyph(KIND_ICON[k])} />} pressedIcon={<Icon icon={glyph("check")} />} isPressed={kind === k} onPressedChange={(on) => { haptic("tap"); setKind(on ? k : undefined); }} />
                 ))}
                 </HStack>
               </ChipStrip>
@@ -453,7 +454,7 @@ function TaskForm({ s, opts, onDone }: FormProps) {
       )}
       {!pro && editing && (d.kind || d.time || d.place || d.note) && (
         <Card variant="muted" padding={3}><VStack gap={1} aria-label={tr("Details")}>
-          {d.kind && <HStack gap={2} vAlign="center"><Icon icon={glyph(KIND_ICON[d.kind])} color="secondary" /><Text>{tr(KIND_LABEL[d.kind])}</Text></HStack>}
+          {d.kind && <HStack gap={2} vAlign="center"><Icon icon={glyph(KIND_ICON[d.kind])} color="secondary" /><Text>{taskKindText(d.kind)}</Text></HStack>}
           {d.time && <HStack gap={2} vAlign="center"><Icon icon={glyph("clock")} color="secondary" /><Text>{editing.due ? fmtTime(atLocal(editing.due, d.time)) : d.time}{d.mins ? ` · ${lengthText(d.mins)}` : ""}</Text></HStack>}
           {d.place && <HStack gap={2} vAlign="center"><Icon icon={glyph("pin")} color="secondary" /><Text>{d.place}</Text></HStack>}
           {d.note && <HStack gap={2} vAlign="start"><Icon icon={glyph("note")} color="secondary" /><Text>{d.note}</Text></HStack>}

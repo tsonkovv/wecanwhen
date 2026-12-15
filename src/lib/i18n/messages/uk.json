@@ -1391,5 +1391,6 @@
     "many": "Повторити {n} розфарбованих днів",
     "other": "Повторити {n} розфарбованого дня"
   },
-  "One to-do was added for you since you last looked. Tap it for the details.": "Відтоді для тебе додано одне завдання. Торкнися його, щоб побачити деталі."
+  "One to-do was added for you since you last looked. Tap it for the details.": "Відтоді для тебе додано одне завдання. Торкнися його, щоб побачити деталі.",
+  "space|Home": "Дім"
 }

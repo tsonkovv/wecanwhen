@@ -21,7 +21,8 @@ import { atLocal, fmtDayShort, fmtTime, todayISO } from "@/lib/dates";
 import { isRepeat } from "@/lib/domain/repeat";
 import { shopTouchLine, shopWhoDetail, taskTouchLine, taskWhoDetail } from "@/components/app/ListWho";
 import { actions, getState, ME, memberName, spaceById, type ShopItem, type State, type Task } from "@/lib/store";
-import { clean, isNewFor, KIND_LABEL } from "@/lib/domain/taskDetails";
+import { clean, isNewFor } from "@/lib/domain/taskDetails";
+import { taskKindText } from "@/lib/kindText";
 import { useTasksSeenAt } from "@/lib/seenTasks";
 import { useAdd } from "@/components/app/add/AddSheet";
 import { KIND_ICON } from "@/components/app/add/kinds";
@@ -204,7 +205,7 @@ export function useTaskRows(s: State, showSpace: boolean) {
         onClick={() => add("task", { taskId: t.id })}
         label={
           <HStack gap={1.5} vAlign="center">
-            {d.kind && <span className="task-kind" title={tr(KIND_LABEL[d.kind])}><AIcon icon={glyph(KIND_ICON[d.kind])} size="sm" color="secondary" /></span>}
+            {d.kind && <span className="task-kind" title={taskKindText(d.kind)}><AIcon icon={glyph(KIND_ICON[d.kind])} size="sm" color="secondary" /></span>}
             {d.private && <span className="task-kind" title={tr("Only you can see it")}><AIcon icon={glyph("lock")} size="sm" color="secondary" /></span>}
             <Text hasStrikethrough={t.done} color={t.done ? "secondary" : "primary"} weight="medium">{t.title}</Text>
           </HStack>
