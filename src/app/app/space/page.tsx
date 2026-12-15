@@ -38,7 +38,7 @@ import { markTasksSeen, useTasksSeenAt } from "@/lib/seenTasks";
 import { listKey } from "@/lib/seenLists";
 import type { ReplayItem } from "@/lib/domain/replay";
 import { useListReplay } from "@/components/app/useListReplay";
-import { formatLocale, tr } from "@/lib/i18n";
+import { formatLocale, tr, useI18n } from "@/lib/i18n";
 import { byWhen } from "@/lib/plan";
 import { SharePlanButton } from "@/components/app/SharePlanButton";
 import { downloadPlanIcs } from "@/lib/calendarFile";
@@ -568,6 +568,7 @@ function Notes({ s, sp }: { s: State; sp: Space }) {
 
 function People({ sp }: { sp: Space }) {
   const router = useRouter();
+  const { tr } = useI18n();
   const s = useAppState()!;
   const linked = !!s.cloud;
   const [err, setErr] = useState("");
@@ -593,19 +594,19 @@ function People({ sp }: { sp: Space }) {
       setLink(url);
       await share(url, inviteMessage({ who, space: sp.name, by: s.profile.name }));
     } catch (x) {
-      setErr(x instanceof InviteError ? x.message : "Couldn’t create an invite link. Check your connection.");
+      setErr(x instanceof InviteError ? x.message : tr("Couldn’t create an invite link. Check your connection."));
     }
   };
   // Same menu as every other row (WCW-069): no loose remove icon.
   const memberActions = (id: string): ItemAction[] => {
     const m = sp.members.find((x) => x.id === id);
     if (!m || m.id === ME) return [];
-    return [{ id: "remove", label: "Remove from space", short: "Remove", confirms: true, icon: "x", isDestructive: true, onSelect: () => { const why = memberRemovalBlock(s, sp.id, m.id); setErr(why ?? ""); if (!why) setRemoving({ id: m.id, name: m.name }); } }];
+    return [{ id: "remove", label: tr("Remove from space"), short: tr("Remove"), confirms: true, icon: "x", isDestructive: true, onSelect: () => { const why = memberRemovalBlock(s, sp.id, m.id); setErr(why ?? ""); if (!why) setRemoving({ id: m.id, name: m.name }); } }];
   };
   return (
     <>
       <Card padding={0}>
-        <HoldMenu actionsFor={memberActions} label={(id) => `Actions for ${sp.members.find((m) => m.id === id)?.name ?? "this person"}`}>
+        <HoldMenu actionsFor={memberActions} label={(id) => { const n = sp.members.find((m) => m.id === id)?.name; return n ? tr("Actions for {name}", { name: n }) : tr("Actions for this person"); }}>
         <List hasDividers>
           {sp.members.map((m) => (
             <ListItem
@@ -614,12 +615,12 @@ function People({ sp }: { sp: Space }) {
               {...(m.id !== ME ? holdKey(m.id) : {})}
               swipe={m.id !== ME ? swipeFor(m.id, memberActions(m.id)) : undefined}
               startContent={<Avatar name={m.id === ME ? s.profile.name : m.name} tooltip={false} />}
-              label={<Text weight="semibold">{m.id === ME ? (s.profile.name.trim() ? `${s.profile.name.trim()} (you)` : "You") : m.name}</Text>}
-              description={m.id === sp.owner ? "Owner" : m.account ? "Member" : linked ? "Not joined yet" : "Member"}
+              label={<Text weight="semibold">{m.id === ME ? (s.profile.name.trim() ? tr("{name} (you)", { name: s.profile.name.trim() }) : "You" /* the person, not the tab: trc("person", "You") once app #181 lands */) : m.name}</Text>}
+              description={m.id === sp.owner ? tr("Owner") : m.account ? tr("Member") : linked ? tr("Not joined yet") : tr("Member")}
               endContent={
                 <HStack gap={1}>
-                  {linked && m.id !== ME && !m.account && sp.owner === ME && <Button variant="secondary" label="Invite" onClick={() => invite(m.id, m.name)} />}
-                  {m.id !== ME && <MoreButton label={`More for ${m.name}`} actions={memberActions(m.id)} />}
+                  {linked && m.id !== ME && !m.account && sp.owner === ME && <Button variant="secondary" label={tr("Invite")} onClick={() => invite(m.id, m.name)} />}
+                  {m.id !== ME && <MoreButton label={tr("More for {name}", { name: m.name })} actions={memberActions(m.id)} />}
                 </HStack>
               }
             />
@@ -628,10 +629,10 @@ function People({ sp }: { sp: Space }) {
         </HoldMenu>
       </Card>
       <QuickAdd
-        label="Add a person"
-        placeholder="Add a person by name"
+        label={tr("Add a person")}
+        placeholder={tr("Add a person by name")}
         description={peopleLine}
-        onAdd={(v) => { try { actions.addMember(sp.id, v); setErr(""); } catch (x) { setErr(x instanceof ActionError ? x.message : "Couldn’t add."); } }}
+        onAdd={(v) => { try { actions.addMember(sp.id, v); setErr(""); } catch (x) { setErr(x instanceof ActionError ? x.message : tr("Couldn’t add.")); } }}
       />
       {err && <Banner status="error" title={err} />}
       {showUpgrade && (
@@ -644,29 +645,29 @@ function People({ sp }: { sp: Space }) {
         </Card>
       )}
       {linked ? (
-        sp.owner === ME && <Button variant="secondary" label="Invite someone new" onClick={() => invite()} />
+        sp.owner === ME && <Button variant="secondary" label={tr("Invite someone new")} onClick={() => invite()} />
       ) : cloudEnabled ? (
-        <Text type="supporting" color="secondary">Sign in on the You tab to send invite links, so people can join from their own phones.</Text>
+        <Text type="supporting" color="secondary">{tr("Sign in on the You tab to send invite links, so people can join from their own phones.")}</Text>
       ) : null}
       {link && (
         <Card variant="green" padding={4}>
           <VStack gap={2} role="status">
-            <Text type="supporting">One-time link, valid for 7 days. Send it privately.</Text>
-            <TextInput label="Invite link" isLabelHidden value={link} isReadOnly />
-            <HStack><Button variant="primary" size="md" label="Share link" onClick={() => share(link, inviteMessage({ space: sp.name, by: s.profile.name }))} /></HStack>
+            <Text type="supporting">{tr("One-time link, valid for 7 days. Send it privately.")}</Text>
+            <TextInput label={tr("Invite link")} isLabelHidden value={link} isReadOnly />
+            <HStack><Button variant="primary" size="md" label={tr("Share link")} onClick={() => share(link, inviteMessage({ space: sp.name, by: s.profile.name }))} /></HStack>
           </VStack>
         </Card>
       )}
 
       {/* Rarely needed, so out of the way like More details on the forms (WCW-069). */}
       <Card padding={4}>
-        <Collapsible defaultIsOpen={false} trigger={<VStack gap={0.5}><Text weight="semibold">Space settings</Text><Text type="supporting" color="secondary">{leaving ? "Name, leave space" : "Name, delete space"}</Text></VStack>}>
+        <Collapsible defaultIsOpen={false} trigger={<VStack gap={0.5}><Text weight="semibold">{tr("Space settings")}</Text><Text type="supporting" color="secondary">{leaving ? tr("Name, leave space") : tr("Name, delete space")}</Text></VStack>}>
           <VStack gap={4} paddingBlockStart={3}>
-            <TextInput label="Space name" value={name} onChange={setName} width="100%" onEnter={() => name.trim() && name.trim() !== sp.name && actions.renameSpace(sp.id, name.trim())} />
+            <TextInput label={tr("Space name")} value={name} onChange={setName} width="100%" onEnter={() => name.trim() && name.trim() !== sp.name && actions.renameSpace(sp.id, name.trim())} />
             {name.trim() && name.trim() !== sp.name && (
-              <span className="quick-chip"><Button variant="primary" label="Save name" width="100%" onClick={() => { haptic("success"); actions.renameSpace(sp.id, name.trim()); }} /></span>
+              <span className="quick-chip"><Button variant="primary" label={tr("Save name")} width="100%" onClick={() => { haptic("success"); actions.renameSpace(sp.id, name.trim()); }} /></span>
             )}
-            <Button variant="ghost" label={leaving ? "Leave space" : "Delete space"} icon={<Icon icon={glyph(leaving ? "x" : "trash")} />} onClick={() => setConfirmDelete(true)} />
+            <Button variant="ghost" label={leaving ? tr("Leave space") : tr("Delete space")} icon={<Icon icon={glyph(leaving ? "x" : "trash")} />} onClick={() => setConfirmDelete(true)} />
           </VStack>
         </Collapsible>
       </Card>
@@ -674,18 +675,18 @@ function People({ sp }: { sp: Space }) {
       <AlertDialog
         isOpen={confirmDelete}
         onOpenChange={setConfirmDelete}
-        title={leaving ? `Leave “${sp.name}”?` : `Delete “${sp.name}”?`}
-        description={leaving ? "You’ll need a new invite to come back." : linked ? "Everything in it is deleted for everyone in it. This can’t be undone." : "Everything in it is deleted from this device. This can’t be undone."}
-        actionLabel={leaving ? "Leave" : "Delete space"}
+        title={leaving ? tr("Leave “{name}”?", { name: sp.name }) : tr("Delete “{name}”?", { name: sp.name })}
+        description={leaving ? tr("You’ll need a new invite to come back.") : linked ? tr("Everything in it is deleted for everyone in it. This can’t be undone.") : tr("Everything in it is deleted from this device. This can’t be undone.")}
+        actionLabel={leaving ? tr("Leave") : tr("Delete space")}
         onAction={() => { actions.deleteSpace(sp.id); router.push("/app/spaces"); }}
       />
       <AlertDialog
         isOpen={!!removing}
         onOpenChange={(o) => !o && setRemoving(null)}
-        title={`Remove ${removing?.name ?? ""}?`}
-        description="Their free and busy times in this space are removed too."
-        actionLabel="Remove"
-        onAction={() => { if (removing) { try { actions.removeMember(sp.id, removing.id); } catch (x) { setErr(x instanceof ActionError ? x.message : "Couldn’t remove."); } } setRemoving(null); }}
+        title={tr("Remove {name}?", { name: removing?.name ?? "" })}
+        description={tr("Their free and busy times in this space are removed too.")}
+        actionLabel={tr("Remove")}
+        onAction={() => { if (removing) { try { actions.removeMember(sp.id, removing.id); } catch (x) { setErr(x instanceof ActionError ? x.message : tr("Couldn’t remove.")); } } setRemoving(null); }}
       />
     </>
   );
@@ -712,7 +713,7 @@ async function sendNudge(text: string): Promise<string> {
 
 async function share(url: string, text: string) {
   try {
-    if (navigator.share) return await navigator.share({ title: "WeCanWhen invite", text, url });
+    if (navigator.share) return await navigator.share({ title: tr("WeCanWhen invite"), text, url });
     await navigator.clipboard.writeText(`${text} ${url}`);
   } catch {
     /* cancelled or not allowed: the link stays visible to copy */
