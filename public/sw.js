@@ -145,6 +145,8 @@ self.addEventListener("push", (event) => {
       body: typeof d.body === "string" ? d.body : "",
       tag: typeof d.tag === "string" ? d.tag : "wcw",
       renotify: true,
+      // A short double buzz on phones that can (Android); iPhone uses its own alert feel.
+      vibrate: [60, 40, 60],
       icon: "/icons/icon-192.png",
       badge: "/icons/badge-96.png",
       data: { url },

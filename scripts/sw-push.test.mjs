@@ -28,7 +28,7 @@ describe("sw.js notifications", () => {
   it("shows the server's words with the app's icon", async () => {
     const w = worker();
     await w.fire("push", push({ title: "Dinner", body: "Starts at 19:00 · Flat", url: "/app/calendar", tag: "wcw-plan_soon" }));
-    expect(w.shown[0]).toMatchObject({ title: "Dinner", body: "Starts at 19:00 · Flat", tag: "wcw-plan_soon", icon: "/icons/icon-192.png", data: { url: "/app/calendar" } });
+    expect(w.shown[0]).toMatchObject({ title: "Dinner", body: "Starts at 19:00 · Flat", tag: "wcw-plan_soon", icon: "/icons/icon-192.png", vibrate: [60, 40, 60], data: { url: "/app/calendar" } });
   });
   it("never links outside the app", async () => {
     const w = worker();

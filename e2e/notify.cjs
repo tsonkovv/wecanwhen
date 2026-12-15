@@ -47,6 +47,17 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
   ok(await p.getByText(/never more than five a day/).isVisible(), 'promises few alerts');
   await p.waitForTimeout(700); await p.screenshot({ path: `${SHOTS}/app-notifications-signed-out.png` });
 
+  // First launch from the Home Screen in a build without sign-in: nothing to send, so no ask.
+  const sctx = await quiet(b, { ...devices['Pixel 7'] });
+  await sctx.addInitScript(() => { const mm = window.matchMedia.bind(window); window.matchMedia = (q) => q.includes('display-mode: standalone') ? { matches: true, media: q, addEventListener() {}, removeEventListener() {} } : mm(q); });
+  const sp = await sctx.newPage();
+  sp.on('pageerror', (e) => errors.push(e.message));
+  await sp.goto(B + '/app');
+  await sp.click('text=Try it with demo data');
+  await sp.waitForTimeout(3500);
+  ok(!(await sp.getByRole('dialog', { name: 'Notifications' }).count()), 'Home Screen launch without sign-in available: no ask');
+  await sctx.close();
+
   ok(asked === 0, 'the browser was never asked without a tap');
   ok(errors.length === 0, `no page errors (${errors.join('; ')})`);
   await b.close();
