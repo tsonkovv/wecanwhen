@@ -140,6 +140,15 @@ const data = (p) => p.evaluate(() => JSON.parse(localStorage.getItem('wcw-data-v
   await p.waitForTimeout(400);
   ok(await hidden.getByText(/^1 vote/).isVisible(), 'after voting, the count shows');
 
+  // A toast from the last add leaves when the next sheet opens (it covered fields before).
+  await p.getByRole('textbox', { name: 'Ask a question' }).fill('Lunch?');
+  await p.getByRole('textbox', { name: 'Ask a question' }).press('Enter');
+  await sheet('New poll').waitFor();
+  await p.waitForTimeout(500);
+  // (the screen-reader announcement is a 1 px live region and stays: only the visible toast counts)
+  const toastLeft = await p.evaluate(() => [...document.querySelectorAll('body *')].some((e) => !e.childElementCount && e.textContent === 'Hidden poll added' && e.getBoundingClientRect().width > 2));
+  ok(!toastLeft, 'the last toast is gone once a new sheet opens');
+
   ok(errors.length === 0, `no page errors: ${errors.join(' | ')}`);
   await b.close();
 })().catch((e) => { console.error(e); process.exit(1); });

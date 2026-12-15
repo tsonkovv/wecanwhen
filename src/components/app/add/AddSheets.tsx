@@ -1,6 +1,6 @@
 "use client";
 /** The Add sheets themselves, loaded on the first tap of + (see AddSheet.tsx). */
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { BottomSheet } from "@astryxdesign/core/BottomSheet";
 import { FormSheet } from "@/components/ui/FormSheet";
@@ -13,7 +13,7 @@ import { Icon } from "@astryxdesign/core/Icon";
 import { IconButton } from "@astryxdesign/core/IconButton";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
-import { useToast } from "@/components/ui/toast";
+import { dismissToasts, useToast } from "@/components/ui/toast";
 import { glyph } from "@/components/ui/glyph";
 import { celebrate } from "@/lib/celebrate";
 import { useAppState } from "@/lib/store";
@@ -32,17 +32,16 @@ export default function AddSheets({ step, setStep, opts, nonce }: { step: "pick"
   // from elsewhere has nothing beneath it. Keyed to the opening (nonce).
   const [stackedFor, setStackedFor] = useState<number | null>(null);
   const stacked = stackedFor === nonce && step !== null && step !== "pick";
-  // The last "Added" toast goes when another sheet opens: it would sit over the form's last rows.
-  const lastToast = useRef<(() => void) | null>(null);
+  // A toast left from the last add goes when the chooser opens (form sheets clear their own).
   useEffect(() => {
-    if (step !== null) { lastToast.current?.(); lastToast.current = null; }
+    if (step === "pick") dismissToasts();
   }, [step, nonce]);
   if (!s) return null;
 
   const done = (a: Added) => {
     setStep(null);
     if (a.celebrate) celebrate();
-    const dismiss = (lastToast.current = showToast({
+    const dismiss = showToast({
       body: a.message,
       uniqueID: "added",
       endContent: (
@@ -51,7 +50,7 @@ export default function AddSheets({ step, setStep, opts, nonce }: { step: "pick"
           <Button label="View" variant="ghost" size="md" onClick={() => { dismiss(); router.push(a.href); }} />
         </HStack>
       ),
-    }));
+    });
   };
   const close = (isOpen: boolean) => { if (!isOpen) { haptic("soft"); setStep(null); } };
   const closeForm = (isOpen: boolean) => { if (!isOpen) setStep(stacked ? "pick" : null); };
