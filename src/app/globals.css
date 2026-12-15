@@ -514,6 +514,30 @@ html[data-look="dusk"] body:has(.shell) { background: light-dark(#F3EEFB, #15122
 html[data-look="meadow"] body:has(.shell) { background: light-dark(#EEF3E4, #121A14); }
 html[data-look="sky"] body:has(.shell) { background: light-dark(#E9F1FA, #0E1621); }
 html[data-look="sand"] body:has(.shell) { background: light-dark(#F7EFE2, #1C1712); }
+/* Free time on Today (WCW-086): the hero "Next shared time" card, the week strip and
+   the hours strip take each style's own "free" tint, chosen to sit in its palette and
+   stay apart from its accent. Meadow keeps the brand lime. Space colour dots don't change. */
+html[data-look="dusk"] .shell .today-widget, html[data-look="dusk"] .shell .week-strip {
+  --color-background-green: light-dark(#FBE6EE, #43233A); --color-border-green: light-dark(#E7A9C0, #8E4D6E);
+  --color-text-green: light-dark(#6E1F3F, #FBE0EA); --color-icon-green: light-dark(#9A2C57, #F3B3CB);
+}
+html[data-look="sky"] .shell .today-widget, html[data-look="sky"] .shell .week-strip {
+  --color-background-green: light-dark(#DDF3EF, #173A37); --color-border-green: light-dark(#8FD3C6, #3F7F75);
+  --color-text-green: light-dark(#0F4A42, #D2F2EC); --color-icon-green: light-dark(#17695D, #9FDCD1);
+}
+html[data-look="sand"] .shell .today-widget, html[data-look="sand"] .shell .week-strip {
+  --color-background-green: light-dark(#F6EBC8, #3E3519); --color-border-green: light-dark(#DDC27A, #8A7533);
+  --color-text-green: light-dark(#5A4410, #F6EBC8); --color-icon-green: light-dark(#7A5C12, #E9D27F);
+}
+html[data-look] .shell .today-widget .swatch-dot.hue-green { background: light-dark(#C9D86A, #6B7A2E); }
+/* The brand-purple icon tiles (bell, preview date, Pro star) follow the style's accent. */
+html[data-look] .shell .tile.hue-purple { background: color-mix(in oklch, var(--color-accent) 14%, var(--color-background-surface)); color: var(--color-text-accent); }
+/* The page edge, safe areas and overscroll take the style's page colour too. */
+html[data-look="dusk"]:has(.shell) { background: light-dark(#F3EEFB, #15122A); }
+html[data-look="meadow"]:has(.shell) { background: light-dark(#EEF3E4, #121A14); }
+html[data-look="sky"]:has(.shell) { background: light-dark(#E9F1FA, #0E1621); }
+html[data-look="sand"]:has(.shell) { background: light-dark(#F7EFE2, #1C1712); }
+
 [data-look-swatch="paper"] { --color-background-body: light-dark(#FFF7F3, #1A1225); --look-pattern: none; --look-accent: light-dark(#3F2766, #C9A7F2); }
 
 html[data-look="dusk"] [data-astryx-theme], [data-look-swatch="dusk"] {
