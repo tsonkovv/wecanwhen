@@ -15,6 +15,8 @@ export interface GuideStep {
   body: string;
   /** The Home Screen install card (WCW-048): its steps depend on the device. */
   install?: boolean;
+  /** The notifications card (WCW-059): its main button asks the browser for permission. */
+  notify?: boolean;
 }
 
 /** Where the person is, for the install steps. "ios-inapp" is a browser inside another app (Instagram, Gmail…). */

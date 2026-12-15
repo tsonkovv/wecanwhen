@@ -11,7 +11,7 @@ No card data touches WeCanWhen. **Live billing, production deploys and spending 
 | `billing-portal` | `supabase/functions/` | Opens the Stripe Customer Portal for the caller's own customer (card, invoices, cancel at period end). |
 | Entitlement | `supabase/migrations/*_billing.sql` | `private.space_is_pro()`: active/trialing, or past_due for 7 days from the first failed renewal; never when refunded/canceled/unpaid/expired. `private.member_cap()` = 25 Pro / 8 Free, enforced by the existing member and invite triggers. |
 
-Pro today = **25 people per space**. Nothing else is paywalled because nothing else is built (WCW-D35).
+Pro today = **8 people per space** (WCW-D72, was 25), and the Pro space doesn't count toward the 2 Free spaces. Nothing else is paywalled because nothing else is built (WCW-D35).
 On expiry nobody is removed and nothing is deleted; only adding people beyond 8 stops. A space with a live subscription cannot be deleted.
 
 ## Client (`/app/pro`)
