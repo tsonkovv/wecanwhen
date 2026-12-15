@@ -19,6 +19,9 @@ const ACTIVITIES = [
   { title: "Trip", minutes: 360 },
 ];
 
+/** Shorter stretches keep only their colour: a name squeezed into an hour can't be read. */
+const LABEL_MIN_MS = 3 * 3_600_000;
+
 /**
  * Day timeline (WCW-062): everyone's day on one track, 06:00 to 06:00, with the
  * stretches where all are free marked on top. Pick what you'd do, tap a gap, plan it.
@@ -66,7 +69,12 @@ export function DayTimeline({ s, space, days, who, onPlan }: { s: State; space: 
           <div key={r.memberId} className="tl-row">
             <span className="tl-who">{who(r.memberId)}</span>
             <div className="tl-track">
-              {r.segs.map((g) => <i key={g.start} className={`tl-seg is-${g.state}`} style={{ insetInlineStart: pos(g.start), width: width(g.start, g.end) }} />)}
+              {r.segs.map((g) => (
+                <i key={g.start} className={`tl-seg is-${g.state}`} style={{ insetInlineStart: pos(g.start), width: width(g.start, g.end) }}>
+                  {/* What it is (Pro groups only, WCW-D82), where the stretch is long enough to read. */}
+                  {g.label && g.end - g.start >= LABEL_MIN_MS && <span className="tl-seg-label">{g.label}</span>}
+                </i>
+              ))}
             </div>
           </div>
         ))}

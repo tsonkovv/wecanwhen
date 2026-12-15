@@ -13,6 +13,8 @@ import { getPrefs } from "../prefs";
  *   Czech, Polish and Ukrainian have three or four forms where English has two,
  *   chosen by Intl.PluralRules. The English plural ("other") form is the key.
  * - `trNode("Tap {add} to start", { add: <b>Add</b> })` when a placeholder is an element.
+ * - `trc("person", "You")` when one English word needs two translations (the
+ *   "You" tab is "Já" in Czech, "You" as a person's name is "Ty"). Key: "person|You".
  * - `msg("Plum")` marks text kept in a data list (labels, options) and translated
  *   where it's shown with `tr(label)`; it returns the text unchanged.
  * In components use `const { tr, trn, trNode } = useI18n()`, which re-renders on a
@@ -151,6 +153,7 @@ export interface Translator {
   tr: (text: string, vars?: Vars) => string;
   trn: (count: number, one: string, other: string, vars?: Vars) => string;
   trNode: (text: string, parts: Record<string, ReactNode>) => ReactNode;
+  trc: (context: string, text: string, vars?: Vars) => string;
 }
 
 export function translator(lang: Lang): Translator {
@@ -180,12 +183,17 @@ export function translator(lang: Lang): Translator {
     out.push(s.slice(last));
     return createElement(Fragment, null, ...out);
   };
-  return { lang, tr, trn, trNode };
+  const trc = (context: string, text: string, vars?: Vars) => {
+    const hit = dict[`${context}|${text}`];
+    return fill(typeof hit === "string" && hit ? hit : text, vars);
+  };
+  return { lang, tr, trn, trNode, trc };
 }
 
 /** Outside React: the active language. */
 export const tr: Translator["tr"] = (text, vars) => translator(active).tr(text, vars);
 export const trn: Translator["trn"] = (count, one, other, vars) => translator(active).trn(count, one, other, vars);
+export const trc: Translator["trc"] = (context, text, vars) => translator(active).trc(context, text, vars);
 export { msg } from "./msg";
 
 /** Translator for components: English while hydrating, then the active language. */
