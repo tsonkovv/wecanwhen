@@ -8,7 +8,7 @@
 --    created_by is stamped by the server and can't be rewritten (act_as_self), so
 --    nobody can mark someone else's to-do private or read one that isn't theirs.
 --  * The detail fields are Pro (Plamen 2026-12-15, WCW-D65). Setting or changing
---    them needs Pro: this space, or any space the person is in (canUse in src/lib/pro.ts). Ticking off or editing the title of a detailed
+--    them needs Pro: this space, or any space the person is in (canAddDetails in src/lib/taskPro.ts); a WCW-060 free trial counts as Pro. Ticking off or editing the title of a detailed
 --    to-do after Pro ends still works: only changes to the details are checked.
 
 alter table public.tasks
@@ -40,11 +40,13 @@ create policy "only me: private to-dos" on public.tasks as restrictive for all t
 -- Pro check for the details.
 create or replace function private.task_details_allowed(p_space uuid) returns boolean
 language sql stable security definer set search_path = '' as $$
-  -- Same rule as canUse() in src/lib/pro.ts: this space has Pro, or any space the person is in.
-  select private.space_is_pro(p_space)
+  -- Same rule as canAddDetails() in src/lib/taskPro.ts: this space has Pro (or a
+  -- free trial, WCW-060), or any space the person is in does.
+  select private.space_is_pro(p_space) or private.space_trial_active(p_space)
       or exists (
         select 1 from public.space_members m
-        where m.user_id = (select auth.uid()) and private.space_is_pro(m.space_id)
+        where m.user_id = (select auth.uid())
+          and (private.space_is_pro(m.space_id) or private.space_trial_active(m.space_id))
       )
 $$;
 revoke execute on function private.task_details_allowed(uuid) from public, anon, authenticated;
