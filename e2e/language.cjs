@@ -1,0 +1,70 @@
+// App languages (WCW-099): a partly translated language is never picked from the
+// phone, can be chosen in Settings, applies at once with dates in that language,
+// survives a reload without flashing English, and Ukrainian gets a Cyrillic font.
+//   BASE_URL=http://localhost:3000 node e2e/language.cjs
+const { chromium, devices } = require('playwright');
+const { quiet } = require('./quiet-guide.cjs');
+const B = process.env.BASE_URL || 'http://localhost:3000';
+const SHOTS = process.env.SCREENSHOT_DIR;
+const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓', m); };
+
+(async () => {
+  const b = await chromium.launch();
+  const ctx = await quiet(b, { ...devices['iPhone 13'], locale: 'cs-CZ' });
+  const p = await ctx.newPage();
+  const errors = [];
+  p.on('pageerror', (e) => errors.push(e.message));
+  await p.goto(B + '/app');
+  await p.getByRole('button', { name: /demo data/i }).click();
+  await p.waitForSelector('.nav');
+
+  await p.goto(B + '/app/settings');
+  ok(await p.getByRole('heading', { name: 'Settings' }).isVisible(), 'a Czech phone stays in English while Czech is partial');
+  const picker = p.getByRole('combobox', { name: /App language/ });
+  ok(/Automatic \(English\)/.test(await picker.innerText()), 'Automatic says which language it uses');
+
+  await picker.click();
+  await p.getByRole('option', { name: /Čeština/ }).click();
+  await p.getByRole('heading', { name: 'Nastavení' }).waitFor({ timeout: 5000 });
+  ok(true, 'choosing Čeština translates the screen at once');
+  ok(await p.evaluate(() => document.documentElement.lang) === 'cs', '<html lang> follows');
+  ok(await p.locator('.nav').getByText('Dnes').isVisible(), 'tab bar in Czech');
+  ok(await p.getByText(/Příští týden začne/).isVisible(), 'preview line in Czech');
+  ok(await p.getByText('Některé obrazovky jsou zatím anglicky').count() > 0 || await p.getByText(/zatím anglicky/).isVisible(), 'partial language says so');
+  if (SHOTS) await p.screenshot({ path: `${SHOTS}/language-cs.png`, fullPage: true });
+
+  // Reload: no English heading on the way
+  await p.reload();
+  const firstHeading = await p.waitForFunction(() => document.querySelector('main h1')?.textContent || null).then((h) => h.jsonValue());
+  ok(firstHeading === 'Nastavení', `reload shows Czech first (saw "${firstHeading}")`);
+
+  // Polish plural-free strings and Ukrainian font
+  await p.getByRole('combobox', { name: /Jazyk aplikace/ }).click();
+  await p.getByRole('option', { name: /Українська/ }).click();
+  await p.getByRole('heading', { name: 'Налаштування' }).waitFor({ timeout: 5000 });
+  ok(true, 'Ukrainian applies');
+  const font = await p.$eval('main h1', (e) => getComputedStyle(e).fontFamily);
+  ok(/^"?Inter/i.test(font), `Ukrainian headings use Inter, which has Cyrillic (${font})`);
+  ok(await p.evaluate(() => document.fonts.check('700 20px Inter', 'Налаштування')), 'the Cyrillic Inter face has loaded');
+  if (SHOTS) await p.screenshot({ path: `${SHOTS}/language-uk.png`, fullPage: true });
+
+  await p.getByRole('combobox', { name: /Мова застосунку/ }).click();
+  await p.getByRole('option', { name: /Polski/ }).click();
+  await p.getByRole('heading', { name: 'Ustawienia' }).waitFor({ timeout: 5000 });
+  ok(true, 'Polish applies');
+
+  // Reset keeps the language
+  await p.getByRole('radio', { name: 'Ocean' }).click();
+  await p.getByRole('button', { name: 'Przywróć wszystkie ustawienia' }).click();
+  await p.waitForTimeout(300);
+  ok(await p.getByRole('heading', { name: 'Ustawienia' }).isVisible(), 'Reset all settings keeps the language');
+
+  // Back to automatic: English
+  await p.getByRole('combobox', { name: /Język aplikacji/ }).click();
+  await p.getByRole('option', { name: /Automatycznie/ }).click();
+  await p.getByRole('heading', { name: 'Settings' }).waitFor({ timeout: 5000 });
+  ok(await p.evaluate(() => document.documentElement.lang) === 'en', 'Automatic goes back to English');
+
+  ok(errors.length === 0, `no page errors${errors.length ? ': ' + errors.join(' | ') : ''}`);
+  await b.close();
+})().catch((e) => { console.error(e.message); process.exit(1); });
