@@ -1,14 +1,42 @@
 import { findCandidateWindows, type CandidateWindow, type ParticipantAvailability } from "./domain/availability";
-import { addDays, dayBounds, isoFromMs, todayISO, weekDays } from "./dates";
-import type { Space, State } from "./store";
+import { addDays, atLocal, dayBounds, isoFromMs, todayISO, weekDays } from "./dates";
+import { clean, DEFAULT_MINS } from "./domain/taskDetails";
+import type { Space, State, Task } from "./store";
+
+/** When a timed to-do happens (WCW-058): its day and start time, for its length (default 1 h). */
+export function taskWhen(t: Task): { start: number; end: number } | null {
+  const d = clean(t as unknown as Record<string, unknown> & { due?: string });
+  if (!t.due || !d.time) return null;
+  const start = atLocal(t.due, d.time);
+  return { start, end: start + (d.mins ?? DEFAULT_MINS) * 60_000 };
+}
+
+/**
+ * Open timed to-dos in this space make the person on them busy, without a
+ * title (only busy is shared, PRODUCT-CONTRACT). Unassigned ones block nobody.
+ */
+export function taskBusy(s: State, spaceId: string, memberId: string) {
+  return (s.tasks ?? [])
+    .filter((t) => t.spaceId === spaceId && !t.done && t.assignee === memberId)
+    .map(taskWhen)
+    .filter((w): w is { start: number; end: number } => !!w)
+    .map((w) => ({ ...w, status: "busy" as const }));
+}
+
+/** List order for to-dos: by day, then time (a timed one before an all-day one), undated last. */
+export const byWhen = (a: Task, b: Task) =>
+  (a.due ?? "9").localeCompare(b.due ?? "9") || (clean(a as never).time ?? "99").localeCompare(clean(b as never).time ?? "99");
 
 export function participantsFor(s: State, space: Space, memberIds?: string[]): ParticipantAvailability[] {
   const ids = memberIds ?? space.members.map((m) => m.id);
   return ids.map((id) => ({
     participantId: id,
-    intervals: s.availability
-      .filter((a) => a.spaceId === space.id && a.memberId === id)
-      .map(({ start, end, status }) => ({ start, end, status })),
+    intervals: [
+      ...s.availability
+        .filter((a) => a.spaceId === space.id && a.memberId === id)
+        .map(({ start, end, status }) => ({ start, end, status })),
+      ...taskBusy(s, space.id, id),
+    ],
   }));
 }
 
@@ -64,7 +92,8 @@ export function nextSharedTime(s: State): { space: Space; window: CandidateWindo
 /** Coarse per-member summary for a day, for the week grid. */
 export function memberDay(s: State, spaceId: string, memberId: string, date: string): "free" | "busy" | "mixed" | "unknown" {
   const { rangeStart, rangeEnd } = dayBounds(date);
-  const ivs = s.availability.filter((a) => a.spaceId === spaceId && a.memberId === memberId && a.end > rangeStart && a.start < rangeEnd);
+  const ivs = [...s.availability.filter((a) => a.spaceId === spaceId && a.memberId === memberId), ...taskBusy(s, spaceId, memberId)]
+    .filter((a) => a.end > rangeStart && a.start < rangeEnd);
   const free = ivs.some((i) => i.status === "free");
   const busy = ivs.some((i) => i.status === "busy");
   return free && busy ? "mixed" : free ? "free" : busy ? "busy" : "unknown";

@@ -11,6 +11,7 @@
  *   7. e2e/settings.cjs Settings: accent, text size, motion, clock, week start, features, start screen
  *   8. e2e/fill.cjs     Fast availability entry: copy a day, repeat last week, .ics busy import, shift patterns, /shifts, /promise
  *   9. e2e/whosin.cjs   Who's in on a plan: going/maybe/can't, cost split between the people going
+ *  10. e2e/todos.cjs    Detailed to-dos: details on the list, New for you, Calendar, Find time busy, Pro hint
  * Set BASE_URL to run flow.cjs against an already running server instead.
  * Set SCREENSHOT_DIR to keep screenshots out of docs/ (CI does).
  */
@@ -48,6 +49,8 @@ console.log("\n▶ Fast availability entry");
 failed += (await run("e2e/fill.cjs")) ? 1 : 0;
 console.log("\n▶ Who’s in on plans");
 failed += (await run("e2e/whosin.cjs")) ? 1 : 0;
+console.log("\n▶ Detailed shared to-dos");
+failed += (await run("e2e/todos.cjs")) ? 1 : 0;
 server?.close();
 console.log(failed ? `\n✗ ${failed} e2e suite(s) failed` : "\n✓ e2e suites passed");
 process.exit(failed ? 1 : 0);

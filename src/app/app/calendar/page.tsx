@@ -19,7 +19,8 @@ import { WhosIn } from "@/components/app/WhosIn";
 import { isOn } from "@/lib/prefs";
 import { summary } from "@/lib/domain/whosIn";
 import { glyph } from "@/components/ui/glyph";
-import { PageHeader, SectionHeader, SpaceFilter, useUndoToast } from "@/components/ui/kit";
+import { PageHeader, SectionHeader, SpaceFilter, useTaskRows, useUndoToast } from "@/components/ui/kit";
+import { byWhen } from "@/lib/plan";
 import { hueFor } from "@/components/ui/spaceHue";
 import { downloadPlanIcs } from "@/lib/calendarFile";
 import { usePrefs, weekStartDay } from "@/lib/prefs";
@@ -61,6 +62,9 @@ function CalendarInner({ initial }: { initial: string }) {
   const { rangeStart, rangeEnd } = dayBounds(selected);
   const dayAvail = avail.filter((a) => a.end > rangeStart && a.start < rangeEnd).sort((a, b) => a.start - b.start);
   const dayEvents = evOn(selected);
+  // To-dos on that day (WCW-058): timed ones first, by time.
+  const taskRow = useTaskRows(s, true);
+  const dayTasks = inScope(s, s.tasks).filter((t) => t.due === selected && !t.done).sort(byWhen);
 
   const go = (n: number) => {
     setDir(n > 0 ? "next" : "prev");
@@ -129,7 +133,7 @@ function CalendarInner({ initial }: { initial: string }) {
 
       <VStack gap={3} as="section" aria-labelledby="day-h">
         <SectionHeader id="day-h" title={fmtDateLong(selected)} action={<Button variant="ghost" label="Add plan" icon={<Icon icon={glyph("plus")} />} onClick={() => add("event", { date: selected })} />} />
-        {dayEvents.length === 0 ? (
+        {dayEvents.length === 0 && dayTasks.length > 0 ? null : dayEvents.length === 0 ? (
           <Card variant="muted">
             <EmptyState isCompact title="A free day" description="Nothing booked. Keep it that way, or don’t." actions={<Button variant="secondary" label="Plan something" onClick={() => add("event", { date: selected })} />} />
           </Card>
@@ -161,6 +165,12 @@ function CalendarInner({ initial }: { initial: string }) {
               })}
             </List>
           </Card>
+        )}
+        {dayTasks.length > 0 && (
+          <>
+            <SectionHeader title="To-dos" />
+            <Card padding={0}><List hasDividers>{dayTasks.map(taskRow)}</List></Card>
+          </>
         )}
         {dayAvail.length > 0 && (
           <>

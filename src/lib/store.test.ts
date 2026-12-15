@@ -162,3 +162,33 @@ describe("people per space follow Pro (WCW-010)", () => {
     expect(() => store.actions.addMember(sp, "Extra")).toThrow(/Free spaces hold up to 8/);
   });
 });
+
+describe("detailed to-dos (WCW-058)", () => {
+  async function setup() {
+    const store = await import("./store");
+    const sp = store.actions.createSpace("Home", "household", ["Jamie"]);
+    return { ...store, sp, jamie: store.getState().spaces.find((x) => x.id === sp)!.members[1].id };
+  }
+
+  it("saves type, time, place and notes, and remembers who added it", async () => {
+    const { actions, getState, sp, jamie } = await setup();
+    const id = actions.addTask(sp, "Vet check-up", "2027-05-12", jamie, undefined, { kind: "vet", time: "14:30", mins: 45, place: "Clinic", note: "Card" });
+    expect(getState().tasks.find((t) => t.id === id)).toMatchObject({ assignee: jamie, kind: "vet", time: "14:30", mins: 45, place: "Clinic", note: "Card", by: "me" });
+  });
+
+  it("an only-me to-do is always mine", async () => {
+    const { actions, getState, sp, jamie, ME } = await setup();
+    const id = actions.addTask(sp, "Present", undefined, jamie, undefined, { private: true });
+    expect(getState().tasks.find((t) => t.id === id)).toMatchObject({ private: true, assignee: ME });
+  });
+
+  it("editing changes the details, clears what was emptied, keeps who added it", async () => {
+    const { actions, getState, sp } = await setup();
+    const id = actions.addTask(sp, "Dentist", "2027-05-12", undefined, undefined, { kind: "doctor", time: "09:00", place: "Clinic" });
+    actions.editTask(id, { title: "Dentist, both kids", due: "2027-05-13", kind: "doctor", place: "" });
+    const t = getState().tasks.find((x) => x.id === id)!;
+    expect(t).toMatchObject({ title: "Dentist, both kids", due: "2027-05-13", kind: "doctor", by: "me" });
+    expect(t.time).toBeUndefined();
+    expect(t.place).toBeUndefined();
+  });
+});

@@ -10,6 +10,7 @@ import type { AvailabilityStatus } from "../domain/availability";
 import type { Currency } from "../domain/money";
 import type { SpaceKind } from "../domain/entitlements";
 import { isRepeat, type Repeat } from "../domain/repeat";
+import { clean } from "../domain/taskDetails";
 import { isAnswer, type Answer } from "../domain/whosIn";
 import type { CalEvent, AvailabilityEntry, Expense, Note, Poll, Settlement, ShopItem, Space, State, Task } from "../store";
 
@@ -24,7 +25,7 @@ export interface MemberRow { id: string; space_id: string; user_id: string | nul
 export interface ProfileRow { id: string; display_name: string; currency: string }
 export interface EventRow { id: string; space_id: string; title: string; starts_at: string; ends_at: string; all_day: boolean; note: string | null; from_poll_id: string | null }
 export interface AvailabilityRow { id: string; space_id: string; member_id: string; starts_at: string; ends_at: string; status: AvailabilityStatus }
-export interface TaskRow { id: string; space_id: string; title: string; due_on: string | null; assignee_id: string | null; done: boolean; created_at?: string; /** Needs migration 20261214060000_task_repeat.sql. */ repeat?: Repeat | null }
+export interface TaskRow { id: string; space_id: string; title: string; due_on: string | null; assignee_id: string | null; done: boolean; created_at?: string; /** Needs migration 20261214060000_task_repeat.sql. */ repeat?: Repeat | null; /** Detail columns (WCW-058), need migration 20261215033500_task_details.sql. */ kind?: string | null; due_time?: string | null; minutes?: number | null; place?: string | null; note?: string | null; is_private?: boolean; created_by?: string | null }
 export interface ShopRow { id: string; space_id: string; title: string; qty: string | null; done: boolean; created_at?: string }
 export interface NoteRow { id: string; space_id: string; body: string; created_at?: string }
 export interface PollRow { id: string; space_id: string; question: string; closes_on: string | null; confirmed_option_id: string | null; event_id: string | null; created_at?: string }
@@ -75,6 +76,11 @@ export function rowsToLocal(r: CloudRows, userId: string): { data: CloudData; me
 
   const membersBySpace = new Map<string, MemberRow[]>();
   for (const m of r.members) membersBySpace.set(m.space_id, [...(membersBySpace.get(m.space_id) ?? []), m]);
+  /** Who added a row: their member id in that space ("me" for this account). */
+  const byMember = (spaceId: string, userId: string) => {
+    const m = membersBySpace.get(spaceId)?.find((x) => x.user_id === userId);
+    return m ? i(spaceId, m.id) : undefined;
+  };
 
   const spaces: Space[] = r.spaces
     .filter((s) => me[s.id]) // only spaces I am a member of
@@ -112,6 +118,10 @@ export function rowsToLocal(r: CloudRows, userId: string): { data: CloudData; me
     id: t.id, spaceId: t.space_id, title: t.title, due: orUndef(t.due_on), assignee: t.assignee_id ? i(t.space_id, t.assignee_id) : undefined,
     done: t.done, createdAt: ms(t.created_at),
     ...(isRepeat(t.repeat) ? { repeat: { ...t.repeat, rotate: t.repeat.rotate?.map((id) => i(t.space_id, id)) ?? undefined } } : {}),
+    ...clean({
+      kind: t.kind, time: t.due_time?.slice(0, 5), mins: t.minutes, place: t.place, note: t.note, private: t.is_private, due: orUndef(t.due_on),
+      by: t.created_by ? byMember(t.space_id, t.created_by) : undefined,
+    }),
   }));
 
   const shopping: ShopItem[] = r.shopping.map((x) => ({ id: x.id, spaceId: x.space_id, title: x.title, qty: orUndef(x.qty), done: x.done, createdAt: ms(x.created_at) }));
@@ -168,7 +178,18 @@ export const taskRow = (t: Task, me: MeMap): TaskRow => ({
   id: t.id, space_id: t.spaceId, title: t.title.slice(0, 120), due_on: t.due ?? null, assignee_id: t.assignee ? outId(me, t.spaceId, t.assignee) : null, done: t.done,
   // only sent for repeating tasks, so plain tasks keep syncing before the repeat column exists
   ...(t.repeat ? { repeat: { ...t.repeat, ...(t.repeat.rotate ? { rotate: t.repeat.rotate.map((id) => outId(me, t.spaceId, id)) } : {}) } } : {}),
+  ...detailColumns(t),
 });
+
+/**
+ * Detail columns (WCW-058), always sent so that clearing a field reaches the
+ * other devices. created_by is stamped by the server, never sent.
+ */
+export function detailColumns(t: Task): Required<Pick<TaskRow, "kind" | "due_time" | "minutes" | "place" | "note" | "is_private">> {
+  const d = clean(t as unknown as Record<string, unknown> & { due?: string });
+  return { kind: d.kind ?? null, due_time: d.time ?? null, minutes: d.time ? d.mins ?? null : null, place: d.place ?? null, note: d.note ?? null, is_private: !!d.private };
+}
+export const DETAIL_COLUMNS = ["kind", "due_time", "minutes", "place", "note", "is_private"] as const;
 
 export const shopRow = (x: ShopItem): ShopRow => ({ id: x.id, space_id: x.spaceId, title: x.title.slice(0, 120), qty: x.qty?.slice(0, 20) ?? null, done: x.done });
 export const noteRow = (n: Note): NoteRow => ({ id: n.id, space_id: n.spaceId, body: n.text.slice(0, 4000) });

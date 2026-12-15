@@ -16,6 +16,8 @@ export interface IcsPlan {
   end: number;
   allDay: boolean;
   note?: string;
+  /** Where (WCW-058 to-dos). */
+  location?: string;
 }
 
 const pad = (n: number, w = 2) => String(n).padStart(w, "0");
@@ -89,6 +91,7 @@ export function planToIcs(plan: IcsPlan, now: number = Date.now()): string {
     ...when,
     `SUMMARY:${icsEscape(plan.title.trim() || "Plan")}`,
     ...(plan.note?.trim() ? [`DESCRIPTION:${icsEscape(plan.note.trim())}`] : []),
+    ...(plan.location?.trim() ? [`LOCATION:${icsEscape(plan.location.trim())}`] : []),
     // Free reminder baseline (WCW-047, WCW-D60): the phone's own calendar
     // reminds, so it works with no account, no server and no push permission.
     // Timed plans: 1 hour before. All-day plans: 09:00 the day before

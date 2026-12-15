@@ -12,7 +12,7 @@ import { cloud } from "./client";
 import { emptyState, getState, onLocalChange, onRetrySave, replaceState, reportOutboxSaved, type CalEvent, type State } from "../store";
 import { COLLECTIONS, diffState, enqueue, mergePending, opKey, remapSpace, sortForFlush, type ItemKind, type Op } from "./diff";
 import {
-  availabilityRow, eventRow, expenseArgs, isUuid, LOCAL_ME, noteRow, othersWithAccount, pollRows, responseRows, rowsToLocal, settlementRow, shopRow, taskRow,
+  availabilityRow, eventRow, expenseArgs, isUuid, LOCAL_ME, noteRow, othersWithAccount, pollRows, responseRows, rowsToLocal, settlementRow, shopRow, taskRow, DETAIL_COLUMNS, type TaskRow,
   type CloudRows, type MeMap, type ResponseRow,
 } from "./mapping";
 
@@ -431,8 +431,15 @@ async function apply(c: SupabaseClient, op: Op) {
     }
     case "availability": check(await c.from(table).upsert(availabilityRow(item as never, me))); break;
     case "task": {
-      const row = taskRow(item as never, me);
-      const r = await c.from(table).upsert(row);
+      let row: Partial<TaskRow> = taskRow(item as never, me);
+      let r = await c.from(table).upsert(row);
+      // Database without the detail columns yet (WCW-058 migration not applied). An only-me
+      // to-do must never reach the space as a plain, visible one: it waits on this device.
+      if (r.error && DETAIL_COLUMNS.some((k) => (r.error?.message ?? "").includes(k))) {
+        if (row.is_private) throw new Error("Only-me to-dos wait until the database supports them");
+        row = Object.fromEntries(Object.entries(row).filter(([k]) => !(DETAIL_COLUMNS as readonly string[]).includes(k)));
+        r = await c.from(table).upsert(row);
+      }
       // Database without the repeat column yet (migration not applied): keep the task, upload it as a plain one.
       if (r.error && row.repeat && /repeat/.test(r.error.message ?? "")) {
         const { repeat: _r, ...plain } = row;

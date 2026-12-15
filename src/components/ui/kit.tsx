@@ -4,6 +4,7 @@
  * feedback look and behave the same everywhere (Jakob's law inside the app).
  */
 import { useCallback, useMemo, type ReactNode } from "react";
+import { Badge } from "@astryxdesign/core/Badge";
 import { Button } from "@astryxdesign/core/Button";
 import { CheckboxInput } from "@astryxdesign/core/CheckboxInput";
 import { Heading } from "@astryxdesign/core/Heading";
@@ -17,9 +18,13 @@ import { createSwipe } from "@astryxdesign/core/Swipe";
 import { useToast } from "@/components/ui/toast";
 import { glyph } from "./glyph";
 import { hueFor, type Hue } from "./spaceHue";
-import { atLocal, fmtDayShort, todayISO } from "@/lib/dates";
+import { atLocal, fmtDayShort, fmtTime, todayISO } from "@/lib/dates";
 import { isRepeat, repeatShort } from "@/lib/domain/repeat";
-import { actions, getState, memberName, spaceById, type ShopItem, type State, type Task } from "@/lib/store";
+import { actions, getState, ME, memberName, spaceById, type ShopItem, type State, type Task } from "@/lib/store";
+import { clean, isNewFor, KIND_LABEL } from "@/lib/domain/taskDetails";
+import { useTasksSeenAt } from "@/lib/seenTasks";
+import { useAdd } from "@/components/app/add/AddSheet";
+import { KIND_ICON } from "@/components/app/add/kinds";
 import { haptic } from "@/lib/prefs";
 
 export function PageHeader({ title, subtitle, end, eyebrow }: { title: ReactNode; subtitle?: ReactNode; end?: ReactNode; eyebrow?: ReactNode }) {
@@ -100,6 +105,8 @@ const dueText = (due: string | undefined) => {
  */
 export function useTaskRows(s: State, showSpace: boolean) {
   const undoToast = useUndoToast();
+  const add = useAdd();
+  const seenAt = useTasksSeenAt();
   const swipe = useMemo(
     () =>
       createSwipe({
@@ -128,16 +135,36 @@ export function useTaskRows(s: State, showSpace: boolean) {
   }
   return function taskRow(t: Task) {
     const repeat = isRepeat(t.repeat) ? repeatShort(t.repeat) + (t.repeat.rotate?.length ? ", in turns" : "") : "";
-    const meta = [showSpace ? spaceById(s, t.spaceId)?.name : "", dueText(t.due), t.assignee ? memberName(s, t.assignee) : "", repeat].filter(Boolean).join(" · ");
+    const d = clean(t as unknown as Record<string, unknown> & { due?: string });
+    const when = [dueText(t.due), t.due && d.time ? fmtTime(atLocal(t.due, d.time)) : ""].filter(Boolean).join(", ");
+    const meta = [
+      showSpace ? spaceById(s, t.spaceId)?.name : "",
+      when,
+      d.place ?? "",
+      d.private ? "Only you" : t.assignee === ME ? "You" : t.assignee ? memberName(s, t.assignee) : "",
+      repeat,
+    ].filter(Boolean).join(" · ");
+    const isNew = isNewFor(t, ME, seenAt);
     return (
       <ListItem
         key={t.id}
         itemKey={t.id}
         swipe={swipe}
-        label={<Text hasStrikethrough={t.done} color={t.done ? "secondary" : "primary"} weight="medium">{t.title}</Text>}
+        onClick={() => add("task", { taskId: t.id })}
+        label={
+          <HStack gap={1.5} vAlign="center">
+            {d.kind && <span className="task-kind" title={KIND_LABEL[d.kind]}><AIcon icon={glyph(KIND_ICON[d.kind])} size="sm" color="secondary" /></span>}
+            {d.private && <span className="task-kind" title="Only you can see it"><AIcon icon={glyph("lock")} size="sm" color="secondary" /></span>}
+            <Text hasStrikethrough={t.done} color={t.done ? "secondary" : "primary"} weight="medium">{t.title}</Text>
+          </HStack>
+        }
         description={meta || undefined}
         startContent={<CheckboxInput label={`Done: ${t.title}`} isLabelHidden value={t.done} onChange={(on) => { if (on !== t.done) finish(t.id); }} />}
-        endContent={t.due && t.due < todayISO() && !t.done ? <Text type="supporting" color="inherit" className="text-attention">Overdue</Text> : undefined}
+        endContent={
+          t.due && t.due < todayISO() && !t.done ? <Text type="supporting" color="inherit" className="text-attention">Overdue</Text>
+          : isNew ? <Badge label="New for you" variant="purple" />
+          : undefined
+        }
       />
     );
   };

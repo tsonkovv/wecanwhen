@@ -255,3 +255,6 @@
 }
 @keyframes tick-in { from { opacity: .3; transform: translateY(4px); } }
 @keyframes won-in { from { transform: scale(.97); } }
+
+/* To-do details (WCW-058): the type glyph before a title keeps its size. */
+.task-kind { display: inline-flex; flex-shrink: 0; }

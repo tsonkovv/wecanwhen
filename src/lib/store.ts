@@ -13,6 +13,7 @@ import { addDays, atLocal, intervalFrom, todayISO } from "./dates";
 import { CURRENT_SCHEMA, migrate } from "./domain/schema";
 import { checkData } from "./domain/validate";
 import { isRepeat, nextAssignee, nextDue, type Repeat } from "./domain/repeat";
+import { clean, type TaskDetails } from "./domain/taskDetails";
 import { recordError } from "./diagnostics";
 import type { Together } from "./domain/together";
 import { personIntervals } from "./together";
@@ -25,7 +26,7 @@ export interface Member { id: string; name: string; /** has joined with an accou
 export interface Space { id: string; name: string; kind: SpaceKind; members: Member[]; createdAt: number; owner: string }
 export interface CalEvent { id: string; spaceId: string; title: string; start: number; end: number; allDay: boolean; note?: string; fromPollId?: string; /** Who's in (WCW-052): member id -> going, maybe or can't. */ rsvp?: Record<string, Answer> }
 export interface AvailabilityEntry { id: string; spaceId: string; memberId: string; start: number; end: number; status: AvailabilityStatus }
-export interface Task { id: string; spaceId: string; title: string; due?: string; assignee?: string; done: boolean; createdAt: number; /** Repeating chore: ticking it off moves it to the next turn (./domain/repeat.ts). */ repeat?: Repeat }
+export interface Task extends TaskDetails { id: string; spaceId: string; title: string; due?: string; assignee?: string; done: boolean; createdAt: number; /** Repeating chore: ticking it off moves it to the next turn (./domain/repeat.ts). */ repeat?: Repeat }
 export interface ShopItem { id: string; spaceId: string; title: string; qty?: string; done: boolean; createdAt: number }
 export interface Note { id: string; spaceId: string; text: string; createdAt: number }
 export interface PollOption { id: string; label: string; start?: number; end?: number; votes: string[] }
@@ -465,13 +466,29 @@ export const actions = {
     update((s) => ({ availability: s.availability.filter((x) => !gone.has(x.id)) }));
   },
 
-  addTask(spaceId: string, title: string, due?: string, assignee?: string, repeat?: Omit<Repeat, "start">) {
+  addTask(spaceId: string, title: string, due?: string, assignee?: string, repeat?: Omit<Repeat, "start">, details: Omit<TaskDetails, "by"> = {}) {
     const id = uid();
     // a repeating task always has a due date: its first turn is today unless one was picked
     const first = repeat ? due ?? todayISO() : due;
     const rep: Repeat | undefined = repeat ? { ...repeat, start: first! } : undefined;
-    update((s) => ({ tasks: [...s.tasks, { id, spaceId, title: title.trim(), due: first, assignee, done: false, createdAt: Date.now(), ...(rep ? { repeat: rep } : {}) }] }));
+    // only-me to-dos are never someone else's job (WCW-D65)
+    const owner = details.private ? ME : assignee;
+    const extra = clean({ ...details, due: first, by: ME });
+    update((s) => ({ tasks: [...s.tasks, { id, spaceId, title: title.trim(), due: first, assignee: owner, done: false, createdAt: Date.now(), ...extra, ...(rep ? { repeat: rep } : {}) }] }));
     return id;
+  },
+  /** Changes a to-do's title, day, owner and details (WCW-058). Who added it stays. */
+  editTask(id: string, patch: { title: string; due?: string; assignee?: string } & Omit<TaskDetails, "by">) {
+    update((s) => ({
+      tasks: s.tasks.map((t) => {
+        if (t.id !== id) return t;
+        const { kind: _k, time: _t, mins: _m, place: _p, note: _n, private: _v, ...base } = t;
+        void _k; void _t; void _m; void _p; void _n; void _v;
+        const due = t.repeat ? patch.due ?? t.due : patch.due;
+        const extra = clean({ ...patch, due, by: t.by });
+        return { ...base, title: patch.title.trim() || t.title, due, assignee: extra.private ? ME : patch.assignee, ...extra };
+      }),
+    }));
   },
   toggleTask(id: string) {
     update((s) => ({ tasks: s.tasks.map((t) => (t.id === id ? { ...t, done: !t.done } : t)) }));
@@ -672,6 +689,9 @@ export const actions = {
         { id: uid(), spaceId: home.id, title: "Clean kitchen", due: today, assignee: ME, done: false, createdAt: Date.now() },
         { id: uid(), spaceId: home.id, title: "Take the bins out", due: d(1), assignee: "demo-jamie", done: false, createdAt: Date.now(), repeat: { every: "week", interval: 1, start: d(1), rotate: [ME, "demo-jamie"] } },
         { id: uid(), spaceId: home.id, title: "Return parcel", due: d(5), assignee: "demo-jamie", done: false, createdAt: Date.now() },
+        // Detailed to-dos (WCW-058): one given to me by Jamie, one I gave Jamie.
+        { id: uid(), spaceId: home.id, title: "Parents’ evening", due: d(2), assignee: ME, done: false, createdAt: Date.now(), kind: "school", time: "17:30", mins: 60, place: "Room 12", note: "Ask about the swimming club", by: "demo-jamie" },
+        { id: uid(), spaceId: home.id, title: "Car service", due: d(6), assignee: "demo-jamie", done: false, createdAt: Date.now(), kind: "car", time: "08:00", mins: 120, place: "Garage on Mill Road", by: ME },
         { id: uid(), spaceId: personal.id, title: "Book dentist", done: false, createdAt: Date.now() },
       ],
       shopping: ["2 oat milk", "Bread", "Tomatoes", "Coffee beans"].map((t) => {

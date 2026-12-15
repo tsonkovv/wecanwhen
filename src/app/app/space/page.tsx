@@ -1,5 +1,5 @@
 "use client";
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AlertDialog } from "@astryxdesign/core/AlertDialog";
 import { Avatar } from "@astryxdesign/core/Avatar";
@@ -28,6 +28,9 @@ import { SpaceBadge } from "@/components/app/SpaceBadge";
 import { glyph } from "@/components/ui/glyph";
 import { SectionHeader, Tile, useShopRows, useTaskRows, useUndoToast } from "@/components/ui/kit";
 import { celebrate } from "@/lib/celebrate";
+import { isNewFor } from "@/lib/domain/taskDetails";
+import { markTasksSeen, useTasksSeenAt } from "@/lib/seenTasks";
+import { byWhen } from "@/lib/plan";
 import { SharePlanButton } from "@/components/app/SharePlanButton";
 import { downloadPlanIcs } from "@/lib/calendarFile";
 import { atLocal, fmtDayShort, fmtTime, todayISO } from "@/lib/dates";
@@ -176,12 +179,23 @@ function Shopping({ s, sp }: { s: State; sp: Space }) {
 
 function Tasks({ s, sp }: { s: State; sp: Space }) {
   const row = useTaskRows(s, false);
-  const all = s.tasks.filter((t) => t.spaceId === sp.id).sort((a, b) => (a.due ?? "9").localeCompare(b.due ?? "9"));
+  const seenAt = useTasksSeenAt();
+  // Seen once you leave the list: the "New for you" marks stay while you read them.
+  useEffect(() => {
+    const away = () => { if (document.visibilityState === "hidden") markTasksSeen(); };
+    document.addEventListener("visibilitychange", away);
+    const leave = () => markTasksSeen();
+    window.addEventListener("pagehide", leave);
+    return () => { document.removeEventListener("visibilitychange", away); window.removeEventListener("pagehide", leave); markTasksSeen(); };
+  }, []);
+  const all = s.tasks.filter((t) => t.spaceId === sp.id).sort(byWhen);
   const open = all.filter((t) => !t.done);
   const done = all.filter((t) => t.done);
+  const fresh = open.filter((t) => isNewFor(t, ME, seenAt)).length;
   return (
     <>
       <QuickAdd label="Add task" placeholder="New task" onAdd={(v) => actions.addTask(sp.id, v)} />
+      {fresh > 0 && <Text type="supporting" color="secondary">{fresh === 1 ? "One to-do was added for you" : `${fresh} to-dos were added for you`} since you last looked. Tap one for the details.</Text>}
       {open.length === 0 ? (
         <Card variant="muted"><EmptyState isCompact title="Nothing on anyone’s plate" description="Swipe a task right when it’s done, left to drop it." /></Card>
       ) : (
