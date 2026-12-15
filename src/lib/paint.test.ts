@@ -3,13 +3,15 @@ process.env.TZ = "Europe/Prague";
 
 import { describe, expect, it } from "vitest";
 import { hhmmFromMs, intervalFrom, isoFromMs } from "./dates";
-import { addMonths, cleanStamps, monthGrid, paintDay, repeatPattern, stampHours, stampOn, STARTER_STAMPS, type Stamp } from "./paint";
+import { addMonths, bandsOn, cleanStamps, liftStamp, monthGrid, paintDay, repeatPattern, stampHours, stampOn, stampsOn, STARTER_STAMPS, type Stamp } from "./paint";
 import type { AvailabilityEntry } from "./store";
 
 const night: Stamp = { id: "n", name: "Night", status: "busy", from: "22:00", to: "06:00", hue: "blue" };
 const early: Stamp = { id: "e", name: "Early", status: "busy", from: "06:00", to: "14:00", hue: "yellow" };
 const off: Stamp = { id: "o", name: "Off", status: "free", from: "08:00", to: "22:00", hue: "green" };
-const stamps = [night, early, off];
+const late: Stamp = { id: "l", name: "Late", status: "busy", from: "14:00", to: "22:00", hue: "orange" };
+const gym: Stamp = { id: "g", name: "Gym", status: "busy", from: "20:00", to: "22:00", hue: "pink" };
+const stamps = [night, early, off, late, gym];
 const me = { spaceId: "s", memberId: "me" };
 const both = [me, { spaceId: "t", memberId: "me" }];
 let n = 0;
@@ -122,5 +124,50 @@ describe("repeatPattern", () => {
     expect(stampOn(out, stamps, me, "2027-05-24")).toBe(early);
     expect(stampOn(out, stamps, me, "2027-05-25")).toBe(off);
     expect(repeatPattern(out, stamps, [me], "2027-05-17", 7, 14)).toBeNull();
+  });
+});
+
+describe("stacking (several things on one day)", () => {
+  it("adds beside what doesn't clash, and a busy thing inside a free day stacks", () => {
+    let list = run([], paintDay([], [me], "2027-05-17", early));
+    list = run(list, paintDay(list, [me], "2027-05-17", late));
+    expect(stampsOn(list, stamps, me, "2027-05-17").stamps).toEqual([early, late]);
+    let day2 = run([], paintDay([], [me], "2027-05-18", off));
+    day2 = run(day2, paintDay(day2, [me], "2027-05-18", gym));
+    expect(stampsOn(day2, stamps, me, "2027-05-18").stamps).toEqual([off, gym]);
+  });
+
+  it("replaces what it clashes with in time", () => {
+    let list = run([], paintDay([], [me], "2027-05-17", late));
+    list = run(list, paintDay(list, [me], "2027-05-17", gym));
+    expect(stampsOn(list, stamps, me, "2027-05-17").stamps).toEqual([gym]);
+    list = run(list, paintDay(list, [me], "2027-05-17", off));
+    expect(stampsOn(list, stamps, me, "2027-05-17").stamps).toEqual([off]);
+  });
+
+  it("lifts one stamp and leaves the rest; erase clears the day", () => {
+    let list = run([], paintDay([], both, "2027-05-17", off));
+    list = run(list, paintDay(list, both, "2027-05-17", gym));
+    list = run(list, liftStamp(list, both, "2027-05-17", gym));
+    expect(list.map(show)).toEqual(["s 2027-05-17 08:00-2027-05-17 22:00 free", "t 2027-05-17 08:00-2027-05-17 22:00 free"]);
+    expect(liftStamp(list, both, "2027-05-17", gym)).toBeNull();
+    expect(run(list, paintDay(list, both, "2027-05-17", null))).toEqual([]);
+  });
+
+  it("places things in the cell by time of day, 06:00 at the top, the night at the bottom", () => {
+    let list = run([], paintDay([], [me], "2027-05-17", off));
+    list = run(list, paintDay(list, [me], "2027-05-17", gym));
+    list = run(list, paintDay(list, [me], "2027-05-17", night));
+    const b = bandsOn(list, stamps, me, "2027-05-17").map((x) => [x.hue, +x.top.toFixed(3), +x.height.toFixed(3)]);
+    // Free first so busy draws over it.
+    expect(b).toEqual([["green", 0.083, 0.583], ["pink", 0.583, 0.083], ["blue", 0.667, 0.333]]);
+  });
+
+  it("repeats a day with two things on it", () => {
+    let list = run([], paintDay([], [me], "2027-05-17", off));
+    list = run(list, paintDay(list, [me], "2027-05-17", gym));
+    list = run(list, repeatPattern(list, stamps, [me], "2027-05-17", 1, 3));
+    for (const d of ["2027-05-18", "2027-05-19"]) expect(stampsOn(list, stamps, me, d).stamps).toEqual([off, gym]);
+    expect(repeatPattern(list, stamps, [me], "2027-05-17", 1, 3)).toBeNull();
   });
 });

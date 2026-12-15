@@ -38,7 +38,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
   const week2 = rows[1], week3 = rows[2], week4 = rows[3];
   const all = rows.flat();
   const day = (n) => p.locator(`.paint-day[data-day="${all[n]}"]`);
-  const names = async (from, to) => Promise.all(Array.from({ length: to - from }, (_, i) => day(from + i).locator('.paint-name').count().then((c) => (c ? day(from + i).locator('.paint-name').textContent() : ''))));
+  const names = async (from, to) => Promise.all(Array.from({ length: to - from }, (_, i) => day(from + i).locator('.paint-names').count().then((c) => (c ? day(from + i).locator('.paint-names').textContent() : ''))));
   const at = (iso) => all.indexOf(iso);
 
   // ---------- drag with Night across 5 days ----------
@@ -78,13 +78,21 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
   await p.screenshot({ path: `${SHOTS}/paint-shifts.png` });
 
   // ---------- your own button ----------
-  await p.getByRole('button', { name: 'New shift' }).click();
+  await p.getByRole('button', { name: 'New button' }).click();
   await p.getByLabel('Name').fill('Gym');
   await p.getByRole('radio', { name: 'Pink' }).click();
-  await p.getByRole('button', { name: 'Save shift' }).click();
+  await p.getByRole('button', { name: 'Save' }).click();
   ok(await p.getByRole('button', { name: /^Gym/ }).getAttribute('aria-pressed') === 'true', 'a new button is saved and picked');
   await day(at(week4[2])).click();
   ok((await names(at(week4[2]), at(week4[2]) + 1))[0] === 'Gym', 'the new button paints');
+  // Things stack: Gym (busy) on a day off keeps the day off, each in its own hours.
+  await day(at(week3[1])).click();
+  ok((await names(at(week3[1]), at(week3[1]) + 1))[0] === 'OffGym', 'a second thing on a day stacks beside the first');
+  const bands = await day(at(week3[1])).locator('.paint-band').evaluateAll((els) => els.map((e) => [e.className.match(/hue-(\w+)/)?.[1], parseFloat(e.style.top), parseFloat(e.style.height)]));
+  ok(bands.length === 2 && bands[0][0] === 'green' && bands[1][0] === 'pink' && Math.abs(bands[1][1] - 12.5) < 0.1, `each fills its part of the day, 06:00 at the top (${JSON.stringify(bands)})`);
+  await p.screenshot({ path: `${SHOTS}/paint-stacked.png` });
+  await day(at(week3[1])).click();
+  ok((await names(at(week3[1]), at(week3[1]) + 1))[0] === 'Off', 'tapping again takes off only the chosen one');
   await p.reload();
   await p.waitForSelector('.paint-grid');
   ok(await p.getByRole('button', { name: /^Gym/ }).count() === 1, 'buttons stay after a reload');
@@ -95,7 +103,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
   await p.getByRole('heading', { name: 'Repeat a rota' }).waitFor();
   ok(await p.locator('.paint-cycle-day').count() === 7, 'the sheet previews one 7-day cycle');
   await p.screenshot({ path: `${SHOTS}/paint-repeat.png` });
-  await p.getByRole('button', { name: /^Repeat \d+ shifts?$/ }).click();
+  await p.getByRole('button', { name: /^Repeat \d+ painted days?$/ }).click();
   await p.getByRole('heading', { name: 'Repeat a rota' }).waitFor({ state: 'hidden' });
   ok((await names(at(week3[0]), at(week3[0]) + 4)).every((t) => t === 'Night'), 'the nights repeat the next week');
   ok((await names(at(week4[0]), at(week4[0]) + 4)).every((t) => t === 'Night'), 'and the week after');
@@ -106,6 +114,47 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
   await p.getByRole('button', { name: 'Common rotas' }).click();
   ok(await p.getByRole('button', { name: 'Fill 4 weeks' }).isVisible(), 'Common rotas opens the shift pattern sheet');
   await p.keyboard.press('Escape');
+
+  // ---------- shift buttons: hold for Edit/Delete, Edit shifts list, delete with Undo ----------
+  const cdp2 = await ctx.newCDPSession(p);
+  let t0 = 0, n = 0;
+  const tp = (type, x, y) => {
+    if (type === 'touchStart') { t0 = Date.now() / 1000; n = 0; }
+    return cdp2.send('Input.dispatchTouchEvent', { type, timestamp: t0 + n++ * 0.012, touchPoints: type === 'touchEnd' ? [] : [{ x, y, id: 1 }] });
+  };
+  const gymChip = p.getByRole('button', { name: /^Gym/ });
+  await gymChip.evaluate((e) => e.scrollIntoView({ block: 'nearest', inline: 'center' }));
+  await p.waitForTimeout(300);
+  const r = await gymChip.boundingBox();
+  await tp('touchStart', r.x + r.width / 2, r.y + r.height / 2);
+  await p.waitForTimeout(750);
+  await tp('touchEnd');
+  await p.waitForTimeout(400);
+  const menu = p.getByRole('menu');
+  await menu.waitFor({ timeout: 2000 });
+  const held = await menu.getByRole('menuitem').allInnerTexts();
+  ok(held.includes('Edit') && held.includes('Delete'), `holding a shift button offers Edit and Delete (${held.join(', ')})`);
+  await p.keyboard.press('Escape');
+  await menu.waitFor({ state: 'hidden' });
+  ok(await p.getByRole('heading', { name: 'Edit button' }).count() === 0, 'the lift that ends the hold does not open the editor');
+
+  ok(await p.getByRole('button', { name: /^Eraser/ }).isVisible() && await p.getByRole('button', { name: 'New button' }).isVisible(), 'Eraser and New shift are in view without scrolling the shift row');
+  await p.getByRole('button', { name: 'Edit', exact: true }).click();
+  await p.getByRole('heading', { name: 'Your buttons', exact: true }).waitFor();
+  const list = p.getByRole('dialog').getByRole('listitem');
+  ok(await list.count() === 5, 'Edit shifts lists every shift button');
+  await p.screenshot({ path: `${SHOTS}/paint-shifts-list.png` });
+  await p.getByRole('button', { name: 'More for Gym' }).click();
+  await p.getByRole('menuitem', { name: 'Delete' }).click();
+  await p.getByRole('heading', { name: 'Your buttons', exact: true }).waitFor();
+  await p.waitForFunction(() => !document.querySelector('.paint-tools')?.textContent.includes('Gym'));
+  ok(await list.count() === 4, 'Delete takes the shift out of the list and the dock');
+  ok(await day(at(week4[2])).evaluate((el) => el.classList.contains('is-other')), 'the day painted with it stays filled in');
+  await p.getByRole('region', { name: 'Notifications' }).getByRole('button', { name: 'Undo' }).click();
+  await p.waitForFunction(() => document.querySelector('.paint-tools')?.textContent.includes('Gym'));
+  ok((await names(at(week4[2]), at(week4[2]) + 1))[0] === 'Gym', 'Undo in the toast brings the shift back, day and all');
+  await p.keyboard.press('Escape');
+  await p.getByRole('heading', { name: 'Your buttons', exact: true }).waitFor({ state: 'hidden' });
 
   // ---------- Find time sees painted shifts as busy ----------
   const store = await p.evaluate(() => JSON.parse(localStorage.getItem('wcw-data-v1')));

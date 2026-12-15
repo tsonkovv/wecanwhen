@@ -4,6 +4,7 @@
  * planner state and returns null when it has nothing worth a glance, so an
  * arranged Today never fills up with empty boxes it doesn't need.
  */
+import { votesHidden } from "@/lib/domain/pollEdit";
 import type { ReactNode } from "react";
 import { Avatar } from "@astryxdesign/core/Avatar";
 import { AvatarGroup } from "@astryxdesign/core/AvatarGroup";
@@ -20,7 +21,8 @@ import { VStack } from "@astryxdesign/core/VStack";
 import { useAdd } from "@/components/app/add/AddSheet";
 import { BudgetBoard, budgetSpace } from "@/components/app/Budget";
 import { glyph } from "@/components/ui/glyph";
-import { SectionHeader, Tile, useShopRows, useTaskRows } from "@/components/ui/kit";
+import { SectionHeader, Tile, useShopMenu, useShopRows, useTaskMenu, useTaskRows } from "@/components/ui/kit";
+import { HoldMenu } from "@/components/ui/ItemMenu";
 import { hueFor } from "@/components/ui/spaceHue";
 import { addDays, atLocal, dayBounds, fmtDayShort, fmtHours, fmtTime, fmtWeekdayNarrow, isoFromMs, parseISODate } from "@/lib/dates";
 import { balances, formatMoney, type Currency } from "@/lib/domain/money";
@@ -34,6 +36,7 @@ import dynamic from "next/dynamic";
 import { QuickAdd, QuickIdeas } from "./QuickAdd";
 import { TimelineStart } from "./TimelineStart";
 import { TimelineCard } from "./Timeline";
+import { formatLocale } from "@/lib/i18n";
 // Photo of the day pulls in the gallery and carousel; load it only when its card is on Today.
 const DayPhotos = dynamic(() => import("@/components/app/DayPhotos").then((m) => m.DayPhotos), { ssr: false });
 
@@ -185,7 +188,7 @@ function Polls({ s, today }: WidgetCtx) {
                 href={`/app/space?id=${p.spaceId}&tab=polls`}
                 startContent={<Tile hue="orange"><Icon icon={glyph("poll")} /></Tile>}
                 label={<Text weight="semibold">{p.question}</Text>}
-                description={`${spaceById(s, p.spaceId)?.name ?? ""} · ${votes} vote${votes === 1 ? "" : "s"}`}
+                description={`${spaceById(s, p.spaceId)?.name ?? ""} · ${votesHidden(p, ME, today) ? "votes hidden" : `${votes} vote${votes === 1 ? "" : "s"}`}`}
                 endContent={needsDecision(p, today) ? <Badge variant="info" label="Decide" /> : mine ? <Badge variant="success" label="Voted" /> : <Badge variant="warning" label="Vote" />}
               />
             );
@@ -201,6 +204,7 @@ const bySoonest = (a: { due?: string }, b: { due?: string }) => (a.due ?? "9").l
 function Tasks({ s, choresShown }: WidgetCtx) {
   const add = useAdd();
   const row = useTaskRows(s, true);
+  const menu = useTaskMenu();
   // With Chores on Today too, repeating jobs live there and To do keeps the one-offs.
   const tasks = inScope(s, s.tasks).filter((t) => !t.done && !(choresShown && isRepeat(t.repeat))).sort(bySoonest).slice(0, 5);
   return (
@@ -208,7 +212,7 @@ function Tasks({ s, choresShown }: WidgetCtx) {
       {tasks.length === 0 ? (
         <QuickAdd kind="task" />
       ) : (
-        <Card padding={0}><List hasDividers>{tasks.map(row)}</List></Card>
+        <Card padding={0}><HoldMenu {...menu}><List hasDividers>{tasks.map(row)}</List></HoldMenu></Card>
       )}
     </Section>
   );
@@ -217,13 +221,14 @@ function Tasks({ s, choresShown }: WidgetCtx) {
 function Chores({ s }: WidgetCtx) {
   const add = useAdd();
   const row = useTaskRows(s, true);
+  const menu = useTaskMenu();
   const chores = inScope(s, s.tasks).filter((t) => !t.done && isRepeat(t.repeat)).sort(bySoonest).slice(0, 6);
   return (
     <Section id="chore" title="Chores" action={chores.length ? <Button variant="ghost" label="Add chore" icon={<Icon icon={glyph("plus")} />} onClick={() => add("task")} /> : undefined}>
       {chores.length === 0 ? (
         <QuickAdd kind="chore" />
       ) : (
-        <Card padding={0}><List hasDividers>{chores.map(row)}</List></Card>
+        <Card padding={0}><HoldMenu {...menu}><List hasDividers>{chores.map(row)}</List></HoldMenu></Card>
       )}
     </Section>
   );
@@ -232,6 +237,7 @@ function Chores({ s }: WidgetCtx) {
 function Shopping({ s }: WidgetCtx) {
   const add = useAdd();
   const row = useShopRows(s);
+  const menu = useShopMenu();
   const shopping = inScope(s, s.shopping).filter((x) => !x.done);
   return (
     <Section id="shop" title="Shopping" action={shopping.length ? <Button variant="ghost" label="Add items" icon={<Icon icon={glyph("plus")} />} onClick={() => add("shopping")} /> : undefined}>
@@ -239,7 +245,7 @@ function Shopping({ s }: WidgetCtx) {
         <QuickAdd kind="shopping" />
       ) : shopping.length <= 4 ? (
         <VStack gap={2}>
-          <Card padding={0}><List hasDividers>{shopping.map(row)}</List></Card>
+          <Card padding={0}><HoldMenu {...menu}><List hasDividers>{shopping.map(row)}</List></HoldMenu></Card>
           <QuickIdeas kind="shopping" max={5} />
         </VStack>
       ) : (
@@ -279,7 +285,7 @@ function Balances({ s }: WidgetCtx) {
   const anyCosts = s.expenses.some((e) => s.spaces.some((x) => x.id === e.spaceId && x.kind !== "personal" && (!s.activeSpaceId || x.id === s.activeSpaceId)));
   if (!anyCosts) return null;
   const rows = myBalances(s);
-  const loc = typeof navigator !== "undefined" ? navigator.language : "en";
+  const loc = formatLocale();
   const money = (n: number, c: Currency) => formatMoney({ amountMinor: Math.abs(n), currency: c }, loc);
   return (
     <Section id="bal" title="Balances">

@@ -1,0 +1,31 @@
+/*
+ * While an item's menu is open it keeps a quiet wash, so you can see which one
+ * the menu is about (WCW-093). A background layer only: the row's own colours,
+ * transitions and swipe stay as they are. Theme token, so every Style recolours it.
+ * The sink under a held finger is in ItemMenu.tsx (Web Animations on `scale`).
+ */
+[data-hold-key][data-menu-open] {
+  background-image: linear-gradient(var(--color-overlay-hover), var(--color-overlay-hover));
+}
+
+/*
+ * The dim behind an open item menu: the theme's scrim colour, a hole cut over
+ * the item (clip-path from ItemMenu.tsx). Above the tab bar, under the menu
+ * (the menu is in the top layer). Fades in and out; no movement.
+ */
+.item-spotlight {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: var(--color-overlay);
+  opacity: 0.75;
+  transition: opacity 160ms var(--ease-standard, ease);
+  @starting-style { opacity: 0; }
+}
+.item-spotlight[data-closing] { opacity: 0; pointer-events: none; }
+.item-more { display: inline-flex; }
+
+/* A held item is never text to select or a link to preview: the hold is ours. */
+.hold-area { position: relative; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+/* The item's box, for its menu to hang off; never seen, never in the way. */
+.hold-anchor { position: absolute; opacity: 0; pointer-events: none; }

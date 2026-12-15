@@ -1,5 +1,5 @@
 "use client";
-import { Suspense, useMemo, useRef, useState } from "react";
+import { Suspense, useCallback, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { Badge } from "@astryxdesign/core/Badge";
 import { Button } from "@astryxdesign/core/Button";
@@ -19,7 +19,8 @@ import { WhosIn } from "@/components/app/WhosIn";
 import { isOn } from "@/lib/prefs";
 import { summary } from "@/lib/domain/whosIn";
 import { glyph } from "@/components/ui/glyph";
-import { PageHeader, SectionHeader, SpaceFilter, useTaskRows, useUndoToast } from "@/components/ui/kit";
+import { PageHeader, SectionHeader, SpaceFilter, useTaskMenu, useTaskRows, useUndoToast } from "@/components/ui/kit";
+import { HoldMenu, MoreButton, holdKey, type ItemAction } from "@/components/ui/ItemMenu";
 import { byWhen } from "@/lib/plan";
 import { hueFor } from "@/components/ui/spaceHue";
 import { downloadPlanIcs } from "@/lib/calendarFile";
@@ -71,6 +72,7 @@ function CalendarInner({ initial }: { initial: string }) {
   const selShift = shiftOn(selected);
   // To-dos on that day (WCW-058): timed ones first, by time.
   const taskRow = useTaskRows(s, true);
+  const taskMenu = useTaskMenu();
   const dayTasks = inScope(s, s.tasks).filter((t) => t.due === selected && !t.done).sort(byWhen);
 
   const go = (n: number) => {
@@ -92,21 +94,30 @@ function CalendarInner({ initial }: { initial: string }) {
     onPointerCancel: () => { startX.current = null; },
   };
 
+  const dropEvent = useCallback((id: string) => {
+    const e = getState().events.find((x) => x.id === id);
+    if (!e) return;
+    actions.deleteEvent(e.id);
+    undo(`Deleted “${e.title}”`, () => actions.restore("events", e));
+  }, [undo]);
   const swipe = useMemo(
-    () =>
-      createSwipe({
-        trailing: [{
-          id: "delete", label: "Delete", icon: <Icon icon={glyph("trash")} />, variant: "destructive", hasRemoval: true,
-          onActivate: ({ itemKey }) => {
-            const e = getState().events.find((x) => x.id === itemKey);
-            if (!e) return;
-            actions.deleteEvent(e.id);
-            undo(`Deleted “${e.title}”`, () => actions.restore("events", e));
-          },
-        }],
-      }),
-    [undo],
+    () => createSwipe({ trailing: [{ id: "delete", label: "Delete", icon: <Icon icon={glyph("trash")} />, variant: "destructive", hasRemoval: true, onActivate: ({ itemKey }) => dropEvent(String(itemKey)) }] }),
+    [dropEvent],
   );
+  // A plan's verbs, the same from a hold and from its three-dot button (WCW-093).
+  const eventActions = (id: string): ItemAction[] => {
+    const st = getState();
+    const e = st.events.find((x) => x.id === id);
+    if (!e) return [];
+    const sp = spaceById(st, e.spaceId);
+    const shared = !!sp && sp.kind !== "personal";
+    return [
+      { id: "edit", label: "Edit", icon: "pencil", onSelect: () => add("event", { eventId: e.id }) },
+      ...(shared ? [{ id: "who", label: "Who’s in", icon: "users" as const, onSelect: () => setWhos(e.id) }] : []),
+      { id: "ics", label: "Save to your calendar app", icon: "download", onSelect: () => downloadPlanIcs(e) },
+      { id: "delete", label: "Delete plan", icon: "trash", isDestructive: true, onSelect: () => dropEvent(e.id) },
+    ];
+  };
 
   return (
     <VStack gap={5}>
@@ -151,6 +162,7 @@ function CalendarInner({ initial }: { initial: string }) {
           </Card>
         ) : (
           <Card padding={0}>
+            <HoldMenu actionsFor={eventActions} label={(id) => `Actions for ${dayEvents.find((e) => e.id === id)?.title ?? "plan"}`}>
             <List hasDividers>
               {dayEvents.map((e) => {
                 const sp = spaceById(s, e.spaceId);
@@ -160,6 +172,7 @@ function CalendarInner({ initial }: { initial: string }) {
                   <ListItem
                     key={e.id}
                     itemKey={e.id}
+                    {...holdKey(e.id)}
                     swipe={swipe}
                     onClick={shared ? () => setWhos(e.id) : undefined}
                     startContent={<span className={`event-bar hue-${hueFor(sp?.kind)}`} aria-hidden />}
@@ -168,20 +181,20 @@ function CalendarInner({ initial }: { initial: string }) {
                     endContent={
                       <HStack gap={1} vAlign="center">
                         {e.fromPollId && <Badge label="From poll" variant="purple" />}
-                        <IconButton label={`Save ${e.title} to your calendar app`} variant="ghost" size="lg" icon={<Icon icon={glyph("download")} />} onClick={() => downloadPlanIcs(e)} />
-                        <IconButton label={`Delete ${e.title}`} variant="ghost" size="lg" icon={<Icon icon={glyph("trash")} />} onClick={() => { actions.deleteEvent(e.id); undo(`Deleted “${e.title}”`, () => actions.restore("events", e)); }} />
+                        <MoreButton label={`More for ${e.title}`} actions={eventActions(e.id)} />
                       </HStack>
                     }
                   />
                 );
               })}
             </List>
+            </HoldMenu>
           </Card>
         )}
         {dayTasks.length > 0 && (
           <>
             <SectionHeader title="To-dos" />
-            <Card padding={0}><List hasDividers>{dayTasks.map(taskRow)}</List></Card>
+            <Card padding={0}><HoldMenu {...taskMenu}><List hasDividers>{dayTasks.map(taskRow)}</List></HoldMenu></Card>
           </>
         )}
         {dayAvail.length > 0 && (

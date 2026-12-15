@@ -219,7 +219,7 @@ class FakeDb {
     this.calls.push(call);
     const over = this.hook?.(call);
     if (over) return { data: null, error: null, status: 200, ...over };
-    const match = (r: Row) => q.filters.every(([op, col, v]) => (op === "eq" ? r[col] === v : op === "is" ? (r[col] ?? null) === v : op === "in" ? (v as unknown[]).includes(r[col]) : true));
+    const match = (r: Row) => q.filters.every(([op, col, v]) => (op === "eq" ? r[col] === v : op === "is" ? (r[col] ?? null) === v : op === "in" ? (v as unknown[]).includes(r[col]) : op === "notin" ? !(v as unknown[]).includes(r[col]) : true));
     const key = (r: Row) => (r.id as string) ?? (r.member_id ? `${r.option_id ?? r.event_id}|${r.member_id}` : (r.space_id as string));
     const t = this.rows(q.table);
     switch (q.action) {
@@ -270,6 +270,7 @@ class Query {
   eq(col: string, v: unknown) { this.filters.push(["eq", col, v]); return this; }
   is(col: string, v: unknown) { this.filters.push(["is", col, v]); return this; }
   in(col: string, v: unknown) { this.filters.push(["in", col, v]); return this; }
+  not(col: string, op: string, v: string) { if (op === "in") this.filters.push(["notin", col, v.slice(1, -1).split(",")]); return this; }
   gt() { return this; }
   order() { return this; }
   range() { return this; }
@@ -432,6 +433,28 @@ describe("sync engine (WCW-036)", () => {
     expect(store.getState().events.map((e) => e.id)).toEqual([eventId]);
   });
 
+  it("a changed poll drops reworded options from the database; hidden goes up only when on (WCW-069)", async () => {
+    await boot(linked());
+    const pollId = store.actions.addPoll(S, "Dinner?", [{ label: "Pizza" }, { label: "Ramen" }], undefined, true);
+    await sync.syncNow();
+    expect(db.rows("polls")).toMatchObject([{ id: pollId, hide_votes: true }]);
+    const [pizza, ramen] = store.getState().polls[0].options;
+    store.actions.editPoll(pollId, "Dinner?", [{ from: pizza.id, label: "Pizza" }, { from: ramen.id, label: "Udon" }]);
+    await sync.syncNow();
+    expect(outbox()).toEqual([]);
+    expect(db.rows("poll_options").map((o) => o.label)).toEqual(["Pizza", "Udon"]);
+    expect(db.rows("poll_options").some((o) => o.id === ramen.id)).toBe(false);
+  });
+
+  it("a hidden poll still uploads to a database without the column yet", async () => {
+    await boot(linked());
+    db.hook = (c) => (c.table === "polls" && c.action === "upsert" && JSON.stringify(c.payload).includes("hide_votes") ? { error: { code: "PGRST204", message: "Could not find the 'hide_votes' column of 'polls'" }, status: 400 } : undefined);
+    const pollId = store.actions.addPoll(S, "Dinner?", [{ label: "Pizza" }, { label: "Ramen" }], undefined, true);
+    await sync.syncNow();
+    expect(outbox()).toEqual([]);
+    expect(db.rows("polls")).toMatchObject([{ id: pollId }]);
+  });
+
   it("uploads who's in answers and takes back removed ones (WCW-052)", async () => {
     const start = Date.parse("2026-12-19T18:00:00Z");
     await boot(linked());
@@ -497,6 +520,70 @@ describe("sync engine (WCW-036)", () => {
     await sync.syncNow().catch(() => {});
     await sync.syncNow().catch(() => {});
     expect(store.getState().budgets).toMatchObject([{ spaceId: S, monthlyMinor: 120000 }]);
+  });
+
+  it("names its spaces in every read, so the database only looks at this account's rows (WCW-094)", async () => {
+    await boot(linked());
+    const reads = db.calls.filter((c) => c.action === "select");
+    // my spaces first, by my own account id
+    expect(reads.find((c) => c.table === "space_members")?.filters).toEqual([["in", "user_id", [U]]]);
+    const pulled = ["events", "availability", "tasks", "shopping_items", "notes", "polls", "poll_options", "poll_votes", "expenses", "expense_shares", "settlements", "event_responses", "space_budgets"];
+    for (const table of pulled) {
+      const call = reads.find((c) => c.table === table);
+      expect(call, table).toBeTruthy();
+      expect(call!.filters, table).toContainEqual(["in", "space_id", [S]]);
+    }
+    expect(reads.find((c) => c.table === "spaces")?.filters).toContainEqual(["in", "id", [S]]);
+    // no read of a shared table goes out without a filter
+    expect(reads.filter((c) => c.table !== "profiles").every((c) => c.filters.length > 0)).toBe(true);
+  });
+
+  it("asks for nothing more when the account is in no space (WCW-094)", async () => {
+    db.tables.spaces = [];
+    db.tables.space_members = [];
+    await boot(withData({ cloud: { userId: U, me: {} } }));
+    expect(db.calls.filter((c) => c.action === "select").map((c) => c.table).sort()).toEqual(["profiles", "space_members"]);
+    expect(store.getState().spaces).toEqual([]);
+  });
+
+  it("asks in batches when the account is in very many spaces (WCW-094)", async () => {
+    const many = Array.from({ length: 95 }, (_, i) => `00000000-0000-0000-0000-${String(i).padStart(12, "0")}`);
+    db.tables.spaces = many.map((id) => ({ id, name: "Group", kind: "friends", owner_id: U, created_at: "2026-12-01T10:00:00Z" }));
+    db.tables.space_members = many.map((id, i) => ({ id: `m${i}`, space_id: id, user_id: U, display_name: "Alex", role: "owner" }));
+    db.tables.notes = many.map((id, i) => ({ id: `n${i}`, space_id: id, body: "Hello" }));
+    await boot(withData({ cloud: { userId: U, me: {} } }));
+    const noteReads = db.calls.filter((c) => c.table === "notes" && c.action === "select");
+    expect(noteReads.map((c) => (c.filters[0][2] as string[]).length)).toEqual([40, 40, 15]);
+    expect(store.getState().spaces).toHaveLength(95);
+    expect(store.getState().notes).toHaveLength(95);
+  });
+
+  it("leaves the device's copy alone when a pull brings nothing new (WCW-094)", async () => {
+    db.tables.tasks = [{ id: T1, space_id: S, title: "Bins", due_on: null, assignee_id: null, done: false, created_at: "2026-12-01T10:00:00Z" }];
+    await boot(linked());
+    let writes = 0;
+    const set = storage.set.bind(storage);
+    storage.set = (k: string, v: string) => { if (k === "wcw-data-v1") writes++; return set(k, v); };
+    const before = store.getState();
+    await sync.syncNow(); // the same rows again
+    await sync.syncNow();
+    expect(writes).toBe(0);
+    expect(store.getState()).toBe(before); // same object: nothing redraws
+    db.rows("tasks")[0].title = "Bins and recycling"; // the partner renamed it
+    await sync.syncNow();
+    expect(writes).toBe(1);
+    expect(store.getState().tasks[0].title).toBe("Bins and recycling");
+  });
+
+  it("still writes after a failed save, so the warning can clear (WCW-094)", async () => {
+    await boot(linked());
+    blocked.add("wcw-data-v1");
+    store.actions.toggleTask(T1);
+    expect(store.saveFailedNow()).toBe(true);
+    blocked.clear();
+    await sync.syncNow();
+    await sync.syncNow();
+    expect(store.saveFailedNow()).toBe(false);
   });
 
   it("removes the realtime channel when sign-out races sign-in (fix 6)", async () => {

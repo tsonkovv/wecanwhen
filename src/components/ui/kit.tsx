@@ -26,6 +26,8 @@ import { useTasksSeenAt } from "@/lib/seenTasks";
 import { useAdd } from "@/components/app/add/AddSheet";
 import { KIND_ICON } from "@/components/app/add/kinds";
 import { haptic } from "@/lib/prefs";
+import { holdKey, type ItemAction } from "./ItemMenu";
+import { tr } from "@/lib/i18n";
 
 export function PageHeader({ title, subtitle, end, eyebrow }: { title: ReactNode; subtitle?: ReactNode; end?: ReactNode; eyebrow?: ReactNode }) {
   return (
@@ -85,7 +87,7 @@ export function useUndoToast() {
       const dismiss = showToast({
         body: message,
         uniqueID: "undo",
-        endContent: undo ? <Button label="Undo" variant="ghost" size="md" onClick={() => { undo(); dismiss(); }} /> : undefined,
+        endContent: undo ? <Button label={tr("Undo")} variant="ghost" size="md" onClick={() => { undo(); dismiss(); }} /> : undefined,
       });
     },
     [showToast],
@@ -98,25 +100,10 @@ const dueText = (due: string | undefined) => {
   return due < today ? "overdue" : due === today ? "today" : fmtDayShort(atLocal(due, "12:00"));
 };
 
-/**
- * A task row: tick the box, or swipe right to finish and left to delete (with
- * Undo). Every swipe verb also has a visible home: the checkbox, and the
- * delete button on the space page.
- */
-export function useTaskRows(s: State, showSpace: boolean) {
+/** What you can do to a to-do: one set for the tick, the swipe and the hold menu. */
+function useTaskVerbs() {
   const undoToast = useUndoToast();
-  const add = useAdd();
-  const seenAt = useTasksSeenAt();
-  const swipe = useMemo(
-    () =>
-      createSwipe({
-        leading: [{ id: "done", label: "Done", icon: <AIcon icon={glyph("check")} />, variant: "accent", onActivate: ({ itemKey }) => finish(String(itemKey)) }],
-        trailing: [{ id: "delete", label: "Delete", icon: <AIcon icon={glyph("trash")} />, variant: "destructive", hasRemoval: true, onActivate: ({ itemKey }) => remove(String(itemKey)) }],
-      }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [],
-  );
-  // Swipe handlers are created once: always read the live store, never a stale render.
+  // Read the live store, never a stale render: swipe handlers are created once.
   function finish(id: string) {
     const r = actions.finishTask(id);
     if (!r || r.before.done) return;
@@ -133,6 +120,60 @@ export function useTaskRows(s: State, showSpace: boolean) {
     actions.deleteTask(id);
     undoToast(`Deleted “${t.title}”`, () => actions.restore("tasks", t));
   }
+  function take(id: string) {
+    const t = getState().tasks.find((x) => x.id === id);
+    if (!t) return;
+    actions.putTask({ ...t, assignee: ME });
+    haptic("tap");
+    undoToast(`You’re on “${t.title}”`, () => actions.putTask(t));
+  }
+  return { finish, remove, take };
+}
+
+/**
+ * Hold a to-do (or tap its row) for what you can do with it (WCW-093). Wrap the
+ * list of `useTaskRows` rows in `<HoldMenu {...taskMenu}>`.
+ */
+export function useTaskMenu() {
+  const add = useAdd();
+  const { finish, remove, take } = useTaskVerbs();
+  const actionsFor = (id: string): ItemAction[] => {
+    const s = getState();
+    const t = s.tasks.find((x) => x.id === id);
+    if (!t) return [];
+    const shared = (spaceById(s, t.spaceId)?.members.length ?? 0) > 1;
+    const d = clean(t as unknown as Record<string, unknown> & { due?: string });
+    return [
+      { id: "edit", label: "Edit", icon: "pencil", onSelect: () => add("task", { taskId: t.id }) },
+      t.done
+        ? { id: "reopen", label: "Not done yet", icon: "undo", onSelect: () => { actions.finishTask(t.id); } }
+        : { id: "done", label: "Done", icon: "check", onSelect: () => finish(t.id) },
+      ...(shared && !t.done && !d.private && t.assignee !== ME ? [{ id: "take", label: "I’ll do it", icon: "users" as const, onSelect: () => take(t.id) }] : []),
+      { id: "delete", label: "Delete", icon: "trash", isDestructive: true, onSelect: () => remove(t.id) },
+    ];
+  };
+  const label = (id: string) => `Actions for ${getState().tasks.find((x) => x.id === id)?.title ?? "to-do"}`;
+  return { actionsFor, label };
+}
+
+/**
+ * A task row: tick the box, swipe right to finish and left to delete (with
+ * Undo), tap for details, hold for the menu (inside a HoldMenu from useTaskMenu).
+ * Every swipe verb also has a visible home: the checkbox, and Delete in the menu.
+ */
+export function useTaskRows(s: State, showSpace: boolean) {
+  const add = useAdd();
+  const seenAt = useTasksSeenAt();
+  const { finish, remove } = useTaskVerbs();
+  const swipe = useMemo(
+    () =>
+      createSwipe({
+        leading: [{ id: "done", label: "Done", icon: <AIcon icon={glyph("check")} />, variant: "accent", onActivate: ({ itemKey }) => finish(String(itemKey)) }],
+        trailing: [{ id: "delete", label: "Delete", icon: <AIcon icon={glyph("trash")} />, variant: "destructive", hasRemoval: true, onActivate: ({ itemKey }) => remove(String(itemKey)) }],
+      }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
+  );
   return function taskRow(t: Task) {
     const repeat = isRepeat(t.repeat) ? repeatShort(t.repeat) + (t.repeat.rotate?.length ? ", in turns" : "") : "";
     const d = clean(t as unknown as Record<string, unknown> & { due?: string });
@@ -149,6 +190,7 @@ export function useTaskRows(s: State, showSpace: boolean) {
       <ListItem
         key={t.id}
         itemKey={t.id}
+        {...holdKey(t.id)}
         swipe={swipe}
         onClick={() => add("task", { taskId: t.id })}
         label={
@@ -170,18 +212,27 @@ export function useTaskRows(s: State, showSpace: boolean) {
   };
 }
 
-/** A shopping row: tick when it's in the basket; swipe left to remove (with Undo). */
-export function useShopRows(s: State) {
+/** Hold a shopping item for its menu (WCW-093): wrap its rows in `<HoldMenu {...shopMenu}>`. */
+export function useShopMenu() {
+  const add = useAdd();
+  const { tick, remove } = useShopVerbs();
+  const actionsFor = (id: string): ItemAction[] => {
+    const x = getState().shopping.find((i) => i.id === id);
+    if (!x) return [];
+    return [
+      x.done
+        ? { id: "back", label: "Back on the list", icon: "undo", onSelect: () => tick(x.id) }
+        : { id: "got", label: "Got it", icon: "check", onSelect: () => tick(x.id) },
+      { id: "edit", label: "Edit", icon: "pencil", onSelect: () => add("shopping", { shopId: x.id }) },
+      { id: "remove", label: "Remove", icon: "trash", isDestructive: true, onSelect: () => remove(x.id) },
+    ];
+  };
+  const label = (id: string) => `Actions for ${getState().shopping.find((i) => i.id === id)?.title ?? "item"}`;
+  return { actionsFor, label };
+}
+
+function useShopVerbs() {
   const undoToast = useUndoToast();
-  const swipe = useMemo(
-    () =>
-      createSwipe({
-        leading: [{ id: "got", label: "Got it", icon: <AIcon icon={glyph("check")} />, variant: "accent", onActivate: ({ itemKey }) => tick(String(itemKey)) }],
-        trailing: [{ id: "delete", label: "Remove", icon: <AIcon icon={glyph("trash")} />, variant: "destructive", hasRemoval: true, onActivate: ({ itemKey }) => remove(String(itemKey)) }],
-      }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [],
-  );
   // In the basket gets a tick you can feel; taking it out again stays quiet.
   function tick(id: string) {
     if (getState().shopping.find((i) => i.id === id)?.done === false) haptic("tap");
@@ -193,11 +244,27 @@ export function useShopRows(s: State) {
     actions.deleteShopping(id);
     undoToast(`Removed ${x.title}`, () => actions.restore("shopping", x));
   }
+  return { tick, remove };
+}
+
+/** A shopping row: tick when it's in the basket; swipe left to remove (with Undo); hold for the menu. */
+export function useShopRows(s: State) {
+  const { tick, remove } = useShopVerbs();
+  const swipe = useMemo(
+    () =>
+      createSwipe({
+        leading: [{ id: "got", label: "Got it", icon: <AIcon icon={glyph("check")} />, variant: "accent", onActivate: ({ itemKey }) => tick(String(itemKey)) }],
+        trailing: [{ id: "delete", label: "Remove", icon: <AIcon icon={glyph("trash")} />, variant: "destructive", hasRemoval: true, onActivate: ({ itemKey }) => remove(String(itemKey)) }],
+      }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
+  );
   return function shopRow(x: ShopItem) {
     return (
     <ListItem
       key={x.id}
       itemKey={x.id}
+      {...holdKey(x.id)}
       swipe={swipe}
       label={<Text hasStrikethrough={x.done} color={x.done ? "secondary" : "primary"} weight="medium">{x.title}</Text>}
       startContent={<CheckboxInput label={`In the basket: ${x.title}`} isLabelHidden value={x.done} onChange={(on) => { if (on !== x.done) tick(x.id); }} />}

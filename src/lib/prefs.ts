@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { msg } from "./i18n/msg";
 import { parseLayout, WIDGETS, type TodayLayout, type Widget } from "./todayLayout";
 import { AGE_IDS, WORK_IDS, cleanArea, type AgeRange, type Work } from "./aboutYou";
 
@@ -15,12 +16,12 @@ export const PREFS_KEY = "wcw-prefs";
 const EVT = "wcw-prefs-change";
 
 export const ACCENTS = [
-  { id: "plum", label: "Plum" },
-  { id: "ocean", label: "Ocean" },
-  { id: "forest", label: "Forest" },
-  { id: "coral", label: "Coral" },
-  { id: "rose", label: "Rose" },
-  { id: "graphite", label: "Graphite" },
+  { id: "plum", label: msg("Plum") },
+  { id: "ocean", label: msg("Ocean") },
+  { id: "forest", label: msg("Forest") },
+  { id: "coral", label: msg("Coral") },
+  { id: "rose", label: msg("Rose") },
+  { id: "graphite", label: msg("Graphite") },
 ] as const;
 export type Accent = (typeof ACCENTS)[number]["id"];
 
@@ -31,11 +32,11 @@ export type Accent = (typeof ACCENTS)[number]["id"];
  * dark) is the page colour, also used for the phone's status bar.
  */
 export const LOOKS = [
-  { id: "paper", label: "Paper", canvas: ["#FFF7F3", "#1A1225"] },
-  { id: "dusk", label: "Dusk", canvas: ["#F3EEFB", "#15122A"] },
-  { id: "meadow", label: "Meadow", canvas: ["#EEF3E4", "#121A14"] },
-  { id: "sky", label: "Sky", canvas: ["#E9F1FA", "#0E1621"] },
-  { id: "sand", label: "Sand", canvas: ["#F7EFE2", "#1C1712"] },
+  { id: "paper", label: msg("Paper"), canvas: ["#FFF7F3", "#1A1225"] },
+  { id: "dusk", label: msg("Dusk"), canvas: ["#F3EEFB", "#15122A"] },
+  { id: "meadow", label: msg("Meadow"), canvas: ["#EEF3E4", "#121A14"] },
+  { id: "sky", label: msg("Sky"), canvas: ["#E9F1FA", "#0E1621"] },
+  { id: "sand", label: msg("Sand"), canvas: ["#F7EFE2", "#1C1712"] },
 ] as const;
 export type Look = (typeof LOOKS)[number]["id"];
 export type TextSize = "s" | "m" | "l" | "xl";
@@ -70,6 +71,8 @@ export interface Prefs {
   area: string | null;
   /** Spaces whose "Bring your people" card on Today was closed (WCW-090). On this device only. */
   inviteHidden: string[];
+  /** App language (WCW-099): "auto" follows the phone (./i18n). */
+  language: "auto" | "en" | "cs" | "pl" | "uk";
 }
 
 export const DEFAULT_PREFS: Prefs = {
@@ -88,6 +91,7 @@ export const DEFAULT_PREFS: Prefs = {
   ageRange: null,
   area: null,
   inviteHidden: [],
+  language: "auto",
 };
 
 const pick = <T extends string>(v: unknown, allowed: readonly T[], d: T): T => (allowed.includes(v as T) ? (v as T) : d);
@@ -122,6 +126,7 @@ export function parsePrefs(raw: string | null): Prefs {
     ageRange: AGE_IDS.includes(o.ageRange as AgeRange) ? (o.ageRange as AgeRange) : null,
     area: cleanArea(o.area),
     inviteHidden: idList(o.inviteHidden),
+    language: pick(o.language, ["auto", "en", "cs", "pl", "uk"] as const, d.language),
   };
 }
 
@@ -173,11 +178,12 @@ export function setPrefs(patch: Partial<Prefs>) {
   window.dispatchEvent(new Event(EVT));
 }
 
-/** Resets how the app looks and behaves; your setup answers (about you) stay. */
+/** Resets how the app looks and behaves; your setup answers (about you) and language stay. */
 export function resetPrefs() {
-  const { work, ageRange, area } = getPrefs();
+  const { work, ageRange, area, language } = getPrefs();
   try {
-    if (work || ageRange || area) localStorage.setItem(PREFS_KEY, JSON.stringify({ work, ageRange, area }));
+    const keep = { work, ageRange, area, ...(language !== "auto" && { language }) };
+    if (work || ageRange || area || language !== "auto") localStorage.setItem(PREFS_KEY, JSON.stringify(keep));
     else localStorage.removeItem(PREFS_KEY);
   } catch { /* ignore */ }
   memory = null;

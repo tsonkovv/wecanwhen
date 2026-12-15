@@ -71,7 +71,7 @@ const tick = async (loc) => { await loc.evaluate((e) => e.scrollIntoView({ block
   await tick(conf.getByRole('checkbox').first());
   await tick(poss.getByRole('checkbox').first());
   await p.getByRole('button', { name: 'Create a poll with 2 times' }).click();
-  await sheet().getByRole('button', { name: 'Create poll' }).click();
+  await sheet().getByRole('button', { name: /^Add poll/ }).click();
   await p.getByRole('button', { name: 'View' }).click();
   await p.waitForURL('**/space?**');
   ok(await vis('text=When works for everyone?'), 'poll created from Find time');
@@ -115,7 +115,9 @@ const tick = async (loc) => { await loc.evaluate((e) => e.scrollIntoView({ block
   await p.getByRole('button', { name: 'View' }).click();
   await p.waitForURL('**/calendar**');
   ok(await vis('text=Picnic in the park'), 'planned event appears in calendar');
-  ok(await p.getByRole('button', { name: 'Save Picnic in the park to your calendar app' }).isVisible(), 'calendar offers each plan as an .ics file');
+  await p.getByRole('button', { name: 'More for Picnic in the park' }).click();
+  ok(await p.getByRole('menuitem', { name: 'Save to your calendar app' }).isVisible(), 'calendar offers each plan as an .ics file (in its menu, WCW-093)');
+  await p.keyboard.press('Escape');
   await p.screenshot({ path: `${out}/app-calendar.png`, fullPage: true });
 
   // Shopping, added from the Add sheet without leaving the page
@@ -159,7 +161,8 @@ const tick = async (loc) => { await loc.evaluate((e) => e.scrollIntoView({ block
   ok(await vis('text=owes €22.75') , 'expense split into balances (Robin owes €22.75)');
   const money = p.url();
   await p.goto(money.replace('tab=money', 'tab=people'));
-  await p.getByRole('button', { name: 'Remove Robin' }).click();
+  await p.getByRole('button', { name: 'More for Robin' }).click();
+  await p.getByRole('menuitem', { name: 'Remove from space' }).click();
   ok(await vis('text=Robin still owes or is owed money here'), 'QA-08: cannot remove someone with an open balance');
   ok(!(await p.getByRole('alertdialog').isVisible()), 'QA-08: no remove dialog while a balance is open');
   await p.goto(money);
@@ -167,7 +170,8 @@ const tick = async (loc) => { await loc.evaluate((e) => e.scrollIntoView({ block
   await p.getByRole('alertdialog').getByRole('button', { name: 'Record payment' }).click();
   ok(await vis('text=All settled up'), 'settlement recorded after confirming');
   ok(await vis('text=Robin paid you €22.75'), 'recorded payment is listed');
-  await p.getByRole('button', { name: /^Delete payment:/ }).click();
+  await p.getByRole('button', { name: /^More for payment:/ }).click();
+  await p.getByRole('menuitem', { name: 'Delete payment' }).click();
   ok(await vis('text=owes €22.75'), 'QA-08: deleting a payment reopens the balance');
   await p.getByRole('button', { name: 'Undo' }).click();
   ok(await vis('text=All settled up'), 'undo puts the payment back');
