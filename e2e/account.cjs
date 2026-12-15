@@ -34,7 +34,7 @@ const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
 
   await p.goto(B + '/app', { waitUntil: 'networkidle' });
   await p.fill('input[autocomplete="given-name"]', 'Pat');
-  await p.getByRole('radio', { name: 'Prefer not to say' }).check({ force: true });
+  await p.getByRole('button', { name: 'Prefer not to say' }).click();
   await p.click('button:has-text("Continue")');
   await p.click('button:has-text("Skip this one")');
   await p.getByRole('radio', { name: 'Just me' }).check({ force: true });

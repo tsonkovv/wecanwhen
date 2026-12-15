@@ -6,7 +6,9 @@
  * it for" creates the space. Answers about you go to device prefs only.
  */
 import { useState } from "react";
+import { Badge } from "@astryxdesign/core/Badge";
 import { Button } from "@astryxdesign/core/Button";
+import { Card } from "@astryxdesign/core/Card";
 import { Heading } from "@astryxdesign/core/Heading";
 import { HStack } from "@astryxdesign/core/HStack";
 import { Icon } from "@astryxdesign/core/Icon";
@@ -14,10 +16,13 @@ import { SelectableCard } from "@astryxdesign/core/SelectableCard";
 import { SelectableCardGroup } from "@astryxdesign/core/SelectableCardGroup";
 import { Text } from "@astryxdesign/core/Text";
 import { TextInput } from "@astryxdesign/core/TextInput";
+import { ToggleButton } from "@astryxdesign/core/ToggleButton";
 import { VStack } from "@astryxdesign/core/VStack";
 import type { IconName } from "@/components/Icon";
 import { glyph } from "@/components/ui/glyph";
 import { Tile } from "@/components/ui/kit";
+import { hueFor } from "@/components/ui/spaceHue";
+import { fmtDateLong, greeting, todayISO } from "@/lib/dates";
 import { AGE_RANGES, WORK, type AgeRange, type Work } from "@/lib/aboutYou";
 import type { SpaceKind } from "@/lib/domain/entitlements";
 
@@ -31,20 +36,34 @@ export const kinds: { kind: SpaceKind; label: string; hint: string; icon: IconNa
 /** First shared space to create, or null for "Just me" (personal space only). */
 export type FirstSpace = { name: string; kind: SpaceKind; people: string[] } | null;
 
-/** Age as a range, never a birth date; "Prefer not to say" always allowed. */
+/**
+ * Age as a range, never a birth date; "Prefer not to say" always allowed.
+ * Round pills like the space filter on Today, so setup already feels like the app.
+ */
 export function AgePicker({ value, onChange }: { value: AgeRange | null; onChange: (a: AgeRange) => void }) {
   return (
-    <SelectableCardGroup label="Your age" value={value ?? ""} onChange={(v: string) => onChange(v as AgeRange)}>
-      {AGE_RANGES.map((a) => (
-        <SelectableCard key={a.id} value={a.id} label={a.label} padding={2} width={a.id === "skip" ? "100%" : "calc(33.333% - 8px)"}>
-          <Text weight="semibold" justify="center" hasTabularNumbers>{a.label}</Text>
-        </SelectableCard>
-      ))}
-    </SelectableCardGroup>
+    <VStack gap={2}>
+      <Text type="label" id="age-label">Your age</Text>
+      <HStack gap={2} wrap="wrap" role="group" aria-labelledby="age-label">
+        {AGE_RANGES.map((a) => (
+          <ToggleButton key={a.id} label={a.label} size="md" isPressed={value === a.id} pressedIcon={<Icon icon={glyph("check")} />} onPressedChange={() => onChange(a.id)}>
+            {a.label}
+          </ToggleButton>
+        ))}
+      </HStack>
+    </VStack>
   );
 }
 
 /** When you work: one tap picks and moves on; null = skipped. */
+const WORK_LOOK: Record<Work, { icon: IconName; hue: "orange" | "green" | "purple" | "blue" | "yellow" }> = {
+  days: { icon: "sun", hue: "yellow" },
+  shifts: { icon: "clock", hue: "orange" },
+  nights: { icon: "star", hue: "purple" },
+  varies: { icon: "sliders", hue: "blue" },
+  none: { icon: "home", hue: "green" },
+};
+
 export function WorkStep({ name, value, onPick }: { name: string; value: Work | null; onPick: (w: Work | null) => void }) {
   return (
     <VStack gap={4} className="onboard-step">
@@ -53,10 +72,13 @@ export function WorkStep({ name, value, onPick }: { name: string; value: Work | 
       <SelectableCardGroup label="When you work" isLabelHidden value={value ?? ""} onChange={(v: string) => onPick(v as Work)}>
         {WORK.map((w) => (
           <SelectableCard key={w.id} value={w.id} label={w.label} padding={3} width="100%">
-            <VStack gap={0.5}>
-              <Text weight="semibold">{w.label}</Text>
-              <Text type="supporting" color="secondary">{w.hint}</Text>
-            </VStack>
+            <HStack gap={3} vAlign="center">
+              <Tile hue={WORK_LOOK[w.id].hue}><Icon icon={glyph(WORK_LOOK[w.id].icon)} /></Tile>
+              <VStack gap={0.5}>
+                <Text weight="semibold">{w.label}</Text>
+                <Text type="supporting" color="secondary">{w.hint}</Text>
+              </VStack>
+            </HStack>
           </SelectableCard>
         ))}
       </SelectableCardGroup>
@@ -70,8 +92,9 @@ export function WorkStep({ name, value, onPick }: { name: string; value: Work | 
  * Personal or group use. Group types name the space after the type (rename any
  * time, WCW-042) and ask for the people in it, all on this one screen.
  */
-export function WhoForStep({ onCreate, onBack }: { onCreate: (first: FirstSpace) => void; onBack?: () => void }) {
-  const [kind, setKind] = useState<SpaceKind | "solo">("couple");
+export function WhoForStep({ onCreate, onBack, onKind }: { onCreate: (first: FirstSpace) => void; onBack?: () => void; onKind?: (k: SpaceKind | "solo") => void }) {
+  const [kind, setKindState] = useState<SpaceKind | "solo">("couple");
+  const setKind = (k: SpaceKind | "solo") => { setKindState(k); onKind?.(k); };
   const [people, setPeople] = useState<string[]>([""]);
   const solo = kind === "solo";
   const label = solo ? "" : kinds.find((k) => k.kind === kind)!.label;
@@ -120,5 +143,46 @@ export function WhoForStep({ onCreate, onBack }: { onCreate: (first: FirstSpace)
         {onBack && <Button variant="ghost" width="100%" label="Back" onClick={onBack} />}
       </VStack>
     </form>
+  );
+}
+
+const WORK_LINE: Record<Work, string> = {
+  days: "Evenings and weekends, lined up with your people.",
+  shifts: "Your rota goes in once. Everyone sees when you’re off.",
+  nights: "Your nights and their days, finally on one screen.",
+  varies: "Mark free time as it comes. We’ll find the overlap.",
+  none: "More time to give. Let’s fill it with plans.",
+};
+
+/**
+ * What the app will look like, filling in as you answer (desktop only): the
+ * same greeting, space pills and "next shared time" card as Today.
+ */
+export function SetupPreview({ name, work, kind, area }: { name: string; work: Work | null; kind: SpaceKind | "solo" | null; area: string }) {
+  const space = kind && kind !== "solo" ? kinds.find((k) => k.kind === kind) : null;
+  return (
+    <Card padding={6} elevation="high" aria-hidden="true">
+      <VStack gap={5}>
+        <VStack gap={1}>
+          <Text type="supporting" color="secondary">{fmtDateLong(todayISO())}</Text>
+          <Heading level={2} type="display-3" textWrap="balance">{`${greeting()}, ${name.trim() || "you"}.`}</Heading>
+          <Text color="secondary" textWrap="pretty">{work ? WORK_LINE[work] : "Find time. Make plans. Do life together."}</Text>
+        </VStack>
+        <HStack gap={2} wrap="wrap">
+          <Badge label="Personal" icon={<span className="swatch-dot hue-purple" />} />
+          {space && <Badge label={space.label} icon={<span className={`swatch-dot hue-${hueFor(space.kind)}`} />} />}
+        </HStack>
+        <Card variant={space ? "green" : "purple"} padding={5}>
+          <VStack gap={2}>
+            <Text type="label" color="secondary">{space ? "Next shared time" : "Your week"}</Text>
+            <Heading level={3}>{space ? "When are you all free?" : "Plans, lists and to-dos in one place"}</Heading>
+            <Text color="secondary" textWrap="pretty">
+              {space ? "Add free and busy times and we’ll find the overlap." : "Add people whenever you’re ready."}
+              {area.trim() ? ` Places to meet near ${area.trim()}.` : ""}
+            </Text>
+          </VStack>
+        </Card>
+      </VStack>
+    </Card>
   );
 }

@@ -34,7 +34,7 @@ const tick = async (loc) => { await loc.evaluate((e) => e.scrollIntoView({ block
   await p.waitForURL('**/app');
   await p.getByLabel('What should we call you?').fill('Pat');
   ok(await p.getByRole('button', { name: 'Continue' }).isDisabled(), 'setup step 1 needs an age range as well as a name');
-  await p.getByRole('radio', { name: '25–34' }).check({ force: true });
+  await p.getByRole('button', { name: '25–34' }).click();
   await p.getByLabel('Your town or area').fill('  Riverside ');
   await p.getByRole('button', { name: 'Continue' }).click();
   await p.getByRole('radio', { name: 'Shifts' }).click({ force: true }); // one tap moves on

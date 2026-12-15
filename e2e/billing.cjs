@@ -55,7 +55,7 @@ const json = (route, body, status = 200) => route.fulfill({ status, contentType:
   // Not signed in: the form points to sign-in instead of a dead button.
   await p.goto(B + '/app', { waitUntil: 'networkidle' });
   await p.fill('input[autocomplete="given-name"]', 'Pat');
-  await p.getByRole('radio', { name: 'Prefer not to say' }).check({ force: true });
+  await p.getByRole('button', { name: 'Prefer not to say' }).click();
   await p.click('button:has-text("Continue")');
   await p.click('button:has-text("Skip this one")');
   await p.getByRole('radio', { name: 'Just me' }).check({ force: true });

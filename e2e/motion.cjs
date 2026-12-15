@@ -19,8 +19,9 @@ async function demo(p) {
   p.on('pageerror', (e) => errors.push(e.message));
 
   await p.goto(B + '/app');
-  const prog = p.getByRole('progressbar', { name: 'Setup progress' });
-  ok(Math.round(Number(await prog.getAttribute('aria-valuenow'))) === 33, 'onboarding progress shows step 1 of 3');
+  const steps = p.locator('ol[aria-label="Setup progress"] > li');
+  await steps.first().waitFor();
+  ok(await steps.count() === 3 && (await steps.first().getAttribute('aria-current')) === 'step', 'setup stepper shows step 1 of 3');
   await demo(p);
 
   const pillOn = () => p.locator('.nav .tab:has(.nav-pill)').innerText();
