@@ -107,6 +107,47 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
   ok(await p.getByRole('button', { name: 'Fill 4 weeks' }).isVisible(), 'Common rotas opens the shift pattern sheet');
   await p.keyboard.press('Escape');
 
+  // ---------- shift buttons: hold for Edit/Delete, Edit shifts list, delete with Undo ----------
+  const cdp2 = await ctx.newCDPSession(p);
+  let t0 = 0, n = 0;
+  const tp = (type, x, y) => {
+    if (type === 'touchStart') { t0 = Date.now() / 1000; n = 0; }
+    return cdp2.send('Input.dispatchTouchEvent', { type, timestamp: t0 + n++ * 0.012, touchPoints: type === 'touchEnd' ? [] : [{ x, y, id: 1 }] });
+  };
+  const gymChip = p.getByRole('button', { name: /^Gym/ });
+  await gymChip.evaluate((e) => e.scrollIntoView({ block: 'nearest', inline: 'center' }));
+  await p.waitForTimeout(300);
+  const r = await gymChip.boundingBox();
+  await tp('touchStart', r.x + r.width / 2, r.y + r.height / 2);
+  await p.waitForTimeout(750);
+  await tp('touchEnd');
+  await p.waitForTimeout(400);
+  const menu = p.getByRole('menu');
+  await menu.waitFor({ timeout: 2000 });
+  const held = await menu.getByRole('menuitem').allInnerTexts();
+  ok(held.includes('Edit shift') && held.includes('Delete shift'), `holding a shift button offers Edit and Delete (${held.join(', ')})`);
+  await p.keyboard.press('Escape');
+  await menu.waitFor({ state: 'hidden' });
+  ok(await p.getByRole('heading', { name: 'Edit shift' }).count() === 0, 'the lift that ends the hold does not open the editor');
+
+  ok(await p.getByRole('button', { name: /^Eraser/ }).isVisible() && await p.getByRole('button', { name: 'New shift' }).isVisible(), 'Eraser and New shift are in view without scrolling the shift row');
+  await p.getByRole('button', { name: 'Edit shifts' }).click();
+  await p.getByRole('heading', { name: 'Your shifts', exact: true }).waitFor();
+  const list = p.getByRole('dialog').getByRole('listitem');
+  ok(await list.count() === 5, 'Edit shifts lists every shift button');
+  await p.screenshot({ path: `${SHOTS}/paint-shifts-list.png` });
+  await p.getByRole('button', { name: 'More for Gym' }).click();
+  await p.getByRole('menuitem', { name: 'Delete shift' }).click();
+  await p.getByRole('heading', { name: 'Your shifts', exact: true }).waitFor();
+  await p.waitForFunction(() => !document.querySelector('.paint-tools')?.textContent.includes('Gym'));
+  ok(await list.count() === 4, 'Delete takes the shift out of the list and the dock');
+  ok(await day(at(week4[2])).evaluate((el) => el.classList.contains('is-other')), 'the day painted with it stays filled in');
+  await p.getByRole('region', { name: 'Notifications' }).getByRole('button', { name: 'Undo' }).click();
+  await p.waitForFunction(() => document.querySelector('.paint-tools')?.textContent.includes('Gym'));
+  ok((await names(at(week4[2]), at(week4[2]) + 1))[0] === 'Gym', 'Undo in the toast brings the shift back, day and all');
+  await p.keyboard.press('Escape');
+  await p.getByRole('heading', { name: 'Your shifts', exact: true }).waitFor({ state: 'hidden' });
+
   // ---------- Find time sees painted shifts as busy ----------
   const store = await p.evaluate(() => JSON.parse(localStorage.getItem('wcw-data-v1')));
   const mineBusy = store.availability.filter((x) => x.memberId === 'me' && x.status === 'busy');

@@ -1,6 +1,6 @@
 "use client";
 import "./paint.css";
-import { Suspense, useRef, useState } from "react";
+import { Suspense, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { Banner } from "@astryxdesign/core/Banner";
 import { FormSheet } from "@/components/ui/FormSheet";
@@ -10,6 +10,8 @@ import { Heading } from "@astryxdesign/core/Heading";
 import { HStack } from "@astryxdesign/core/HStack";
 import { Icon } from "@astryxdesign/core/Icon";
 import { IconButton } from "@astryxdesign/core/IconButton";
+import { List, ListItem } from "@astryxdesign/core/List";
+import { createSwipe } from "@astryxdesign/core/Swipe";
 import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
 import { Skeleton } from "@astryxdesign/core/Skeleton";
 import { Text } from "@astryxdesign/core/Text";
@@ -25,13 +27,14 @@ import { rotationEntries } from "@/lib/fill";
 import { VStack } from "@astryxdesign/core/VStack";
 import { asTime } from "@/components/ui/dateTypes";
 import { glyph } from "@/components/ui/glyph";
-import { PageHeader, SectionHeader } from "@/components/ui/kit";
+import { PageHeader, SectionHeader, useUndoToast } from "@/components/ui/kit";
+import { HoldMenu, MoreButton, holdKey, type ItemAction } from "@/components/ui/ItemMenu";
 import { TimelineCard } from "@/components/today/Timeline";
 import "@/components/today/today.css";
 import { addDays, atLocal, fmtDateLong, fmtTime, fmtTimeShort, parseISODate, todayISO } from "@/lib/dates";
 import { addMonths, repeatPattern, MAX_STAMP_NAME, MAX_STAMPS, monthGrid, overnight, paintDay, STAMP_HUES, stampOn, type Stamp, type StampHue, type Target } from "@/lib/paint";
 import { haptic, usePrefs, weekStartDay } from "@/lib/prefs";
-import { deleteStamp, saveStamp, useStamps } from "@/lib/stamps";
+import { getStamps, saveStamp, setStamps, useStamps } from "@/lib/stamps";
 import { actions, getState, memberName, ME, uid, useAppState, type AvailabilityEntry, type State } from "@/lib/store";
 
 export default function PaintPage() {
@@ -78,7 +81,7 @@ function PaintInner({ spaceId, memberId }: { spaceId: string | null; memberId: s
   const [month, setMonth] = useState(today.slice(0, 7));
   const [tool, setTool] = useState<Tool>({ kind: "stamp", id: stamps[0]?.id ?? "" });
   const [editing, setEditing] = useState<Stamp | null>(null);
-  const [sheet, setSheet] = useState<"repeat" | "rota" | null>(null);
+  const [sheet, setSheet] = useState<"repeat" | "rota" | "shifts" | null>(null);
   const [undoStack, setUndoStack] = useState<Stroke[]>([]);
   const stroke = useRef<{ mode: "paint" | "erase"; seen: Set<string>; acc: Stroke } | null>(null);
 
@@ -134,6 +137,39 @@ function PaintInner({ spaceId, memberId }: { spaceId: string | null; memberId: s
     setUndoStack((u) => u.slice(0, -1));
     haptic("tap");
   };
+
+  const undoToast = useUndoToast();
+  const newStamp = (): Stamp => ({ id: "", name: "", status: "busy", from: "09:00", to: "17:00", hue: STAMP_HUES.find((h) => !getStamps().some((x) => x.hue === h)) ?? "orange" });
+  /**
+   * Deletes a shift button, with Undo in the toast. The days painted with it stay
+   * (they are plain free/busy); they just no longer wear its name. One is always kept.
+   */
+  const removeStamp = (id: string) => {
+    const list = getStamps();
+    const at = list.findIndex((x) => x.id === id);
+    if (at < 0 || list.length < 2) return;
+    const gone = list[at];
+    const rest = list.filter((x) => x.id !== id);
+    setStamps(rest);
+    setTool((t) => (t.kind === "stamp" && t.id === id ? { kind: "stamp", id: rest[0].id } : t));
+    haptic("tap");
+    undoToast(`Deleted ${gone.name}. Days you painted stay.`, () => {
+      const now = getStamps().filter((x) => x.id !== gone.id);
+      setStamps([...now.slice(0, at), gone, ...now.slice(at)]);
+    });
+  };
+  const stampActions = (id: string): ItemAction[] => {
+    const st = stamps.find((x) => x.id === id);
+    if (!st) return [];
+    return [
+      { id: "edit", label: "Edit shift", icon: "pencil", onSelect: () => { setSheet(null); setEditing(st); } },
+      ...(stamps.length > 1 ? [{ id: "delete", label: "Delete shift", icon: "trash" as const, isDestructive: true, onSelect: () => removeStamp(id) }] : []),
+    ];
+  };
+  const stampLabel = (id: string) => `Actions for ${stamps.find((x) => x.id === id)?.name ?? "shift"}`;
+  // Swipe left to delete in the shift list, like everywhere else. Made once; reads the live list.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const swipe = useMemo(() => createSwipe({ trailing: [{ id: "delete", label: "Delete", icon: <Icon icon={glyph("trash")} />, variant: "destructive", hasRemoval: true, onActivate: ({ itemKey }) => removeStamp(String(itemKey)) }] }), []);
 
   /** One change from a sheet (repeat, rota) as a single Undo step. */
   const record = (removed: AvailabilityEntry[], add: Parameters<typeof actions.swapAvailability>[1]) => {
@@ -219,41 +255,39 @@ function PaintInner({ spaceId, memberId }: { spaceId: string | null; memberId: s
               <Button variant="ghost" size="md" label="Common rotas" onClick={() => setSheet("rota")} />
             </HStack>
             <Text type="supporting" color="secondary">
-              {forOther ? "Only free or busy is shared, never the shift names." : "Shared as free or busy in all your spaces, never the shift names."} Tap the chosen shift again to edit it.
+              {forOther ? "Only free or busy is shared, never the shift names." : "Shared as free or busy in all your spaces, never the shift names."} Tap a painted day again, or use Eraser, to clear it. Hold a shift to edit or delete it.
             </Text>
           </VStack>
         </Card>
       )}
 
       <div className="paint-dock">
-        <div className="paint-tools" role="group" aria-label="Shift to paint">
-          {stamps.map((st) => {
-            const on = tool.kind === "stamp" && tool.id === st.id;
-            return (
-              <ToggleButton
-                key={st.id}
-                size="lg"
-                label={`${st.name}, ${st.status === "free" ? "free " : ""}${timeRange(st)}${on ? ". Tap again to edit" : ""}`}
-                isPressed={on}
-                icon={<i className={`paint-drop hue-${st.hue}`} aria-hidden />}
-                onPressedChange={() => { if (on) setEditing(st); else { setTool({ kind: "stamp", id: st.id }); haptic("tap"); } }}
-              >
-                <span className="paint-pot-text"><strong>{st.name}</strong> <span>{shortRange(st)}</span></span>
-              </ToggleButton>
-            );
-          })}
-          <ToggleButton size="lg" label="Eraser" isPressed={tool.kind === "erase"} icon={<i className="paint-drop is-eraser" aria-hidden />} onPressedChange={() => { setTool({ kind: "erase" }); haptic("tap"); }}>Eraser</ToggleButton>
-          {stamps.length < MAX_STAMPS && (
-            <Button
-              variant="ghost"
-              size="lg"
-              label="New shift"
-              icon={<Icon icon={glyph("plus")} />}
-              onClick={() => setEditing({ id: "", name: "", status: "busy", from: "09:00", to: "17:00", hue: STAMP_HUES.find((h) => !stamps.some((x) => x.hue === h)) ?? "orange" })}
-            />
-          )}
+        <HoldMenu actionsFor={stampActions} label={stampLabel}>
+          <div className="paint-tools" role="group" aria-label="Shift to paint">
+            {stamps.map((st) => {
+              const on = tool.kind === "stamp" && tool.id === st.id;
+              return (
+                <span key={st.id} className="paint-pot" {...holdKey(st.id)}>
+                  <ToggleButton
+                    size="lg"
+                    label={`${st.name}, ${st.status === "free" ? "free " : ""}${timeRange(st)}${on ? ". Tap again to edit" : ""}`}
+                    isPressed={on}
+                    icon={<i className={`paint-drop hue-${st.hue}`} aria-hidden />}
+                    onPressedChange={() => { if (on) setEditing(st); else { setTool({ kind: "stamp", id: st.id }); haptic("tap"); } }}
+                  >
+                    <span className="paint-pot-text"><strong>{st.name}</strong> <span>{shortRange(st)}</span></span>
+                  </ToggleButton>
+                </span>
+              );
+            })}
+          </div>
+        </HoldMenu>
+        <div className="paint-actions">
+          <ToggleButton size="md" label="Eraser" isPressed={tool.kind === "erase"} icon={<i className="paint-drop is-eraser" aria-hidden />} onPressedChange={() => { setTool({ kind: "erase" }); haptic("tap"); }}>Eraser</ToggleButton>
+          {stamps.length < MAX_STAMPS && <IconButton size="md" variant="ghost" label="New shift" icon={<Icon icon={glyph("plus")} />} onClick={() => setEditing(newStamp())} />}
+          <Button variant="ghost" size="md" label="Edit shifts" icon={<Icon icon={glyph("pencil")} />} onClick={() => setSheet("shifts")} />
+          <IconButton size="md" variant="secondary" label="Undo" isDisabled={!undoStack.length} icon={<Icon icon={glyph("undo")} />} onClick={undo} />
         </div>
-        <IconButton size="lg" variant="secondary" label="Undo" isDisabled={!undoStack.length} icon={<Icon icon={glyph("undo")} />} onClick={undo} />
       </div>
 
       {/* Timeline (WCW-066): what today looks like hour by hour, so painting and checking the day happen in one place. */}
@@ -293,6 +327,41 @@ function PaintInner({ spaceId, memberId }: { spaceId: string | null; memberId: s
         )}
       </FormSheet>
 
+      <FormSheet isOpen={sheet === "shifts"} onOpenChange={(o) => !o && setSheet(null)} label="Your shifts" height="hug" padding={4}>
+        {sheet === "shifts" && (
+          <VStack gap={4}>
+            <VStack gap={0.5}>
+              <Heading level={2}>Your shifts</Heading>
+              <Text color="secondary">Tap one to change it. Swipe left or use ⋯ to delete it. Days you painted with it stay.</Text>
+            </VStack>
+            <Card padding={0}>
+              <HoldMenu actionsFor={stampActions} label={stampLabel}>
+                <List hasDividers>
+                  {stamps.map((st) => (
+                    <ListItem
+                      key={st.id}
+                      itemKey={st.id}
+                      {...holdKey(st.id)}
+                      swipe={stamps.length > 1 ? swipe : undefined}
+                      startContent={<i className={`paint-drop hue-${st.hue}`} aria-hidden />}
+                      label={<Text weight="semibold">{st.name}</Text>}
+                      description={`${st.status === "free" ? "Free" : "Busy"} · ${timeRange(st)}`}
+                      onClick={() => { setSheet(null); setEditing(st); }}
+                      endContent={<MoreButton label={`More for ${st.name}`} actions={stampActions(st.id)} />}
+                    />
+                  ))}
+                </List>
+              </HoldMenu>
+            </Card>
+            {stamps.length < MAX_STAMPS ? (
+              <Button variant="secondary" size="lg" width="100%" label="New shift" icon={<Icon icon={glyph("plus")} />} onClick={() => { setSheet(null); setEditing(newStamp()); }} />
+            ) : (
+              <Text type="supporting" color="secondary">{`Up to ${MAX_STAMPS} shifts. Delete one to add another.`}</Text>
+            )}
+          </VStack>
+        )}
+      </FormSheet>
+
       <FormSheet isOpen={!!editing} onOpenChange={(o) => !o && setEditing(null)} label={editing?.id ? "Edit shift" : "New shift"} height="hug" padding={4}>
         {editing && (
           <StampEditor
@@ -306,9 +375,7 @@ function PaintInner({ spaceId, memberId }: { spaceId: string | null; memberId: s
               setEditing(null);
             }}
             onDelete={() => {
-              deleteStamp(editing.id);
-              const rest = stamps.filter((x) => x.id !== editing.id);
-              setTool({ kind: "stamp", id: rest[0]?.id ?? "" });
+              removeStamp(editing.id);
               setEditing(null);
             }}
           />
@@ -351,7 +418,7 @@ function StampEditor({ initial, canDelete, onSave, onDelete }: { initial: Stamp;
         </div>
         {err && <div role="alert"><Banner status="error" title={err} /></div>}
         <Button type="submit" variant="primary" size="lg" width="100%" label="Save shift" />
-        {canDelete && <Button variant="ghost" size="md" label="Delete this shift button" onClick={onDelete} />}
+        {canDelete && <Button variant="ghost" size="md" label="Delete shift" onClick={onDelete} />}
         <Text type="supporting" color="secondary">Deleting a button keeps the days you painted with it.</Text>
       </VStack>
     </form>

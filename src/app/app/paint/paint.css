@@ -36,11 +36,17 @@
   .paint-dock {
     position: sticky; z-index: 5;
     bottom: calc(var(--nav-h, 72px) + 18px + env(safe-area-inset-bottom));
-    display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 8px;
+    display: flex; flex-direction: column; gap: 6px; padding: 8px;
     border-radius: 22px; border: 1px solid var(--color-border);
     background: var(--color-background-surface);
     box-shadow: 0 8px 24px -14px var(--color-shadow);
   }
+  /* Each shift button's holdable box: pill-shaped so the hold spotlight matches it. */
+  .paint-pot { display: inline-flex; border-radius: 999px; }
+  /* Eraser, add, edit and Undo stay in view however many shifts there are. */
+  .paint-actions { display: flex; align-items: center; gap: 6px; padding-inline: 2px; }
+  .paint-actions > * { flex: none; }
+  .paint-actions > :last-child { margin-inline-start: auto; }
   .paint-tools { display: flex; align-items: center; gap: 8px; overflow-x: auto; scrollbar-width: none; padding: 2px; scroll-snap-type: x proximity; }
   .paint-tools::-webkit-scrollbar { display: none; }
   .paint-tools > * { flex: none; scroll-snap-align: start; }
