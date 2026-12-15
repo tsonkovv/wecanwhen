@@ -10,7 +10,7 @@
  */
 
 export const WIDGETS = [
-  "next", "tonight", "upcoming", "polls", "tasks", "chores", "shopping", "balances", "together", "shifts", "photos", "hours",
+  "next", "tonight", "upcoming", "polls", "tasks", "chores", "shopping", "balances", "together", "shifts", "photos",
 ] as const;
 export type Widget = (typeof WIDGETS)[number];
 
@@ -24,9 +24,8 @@ export const WIDGET_META: Record<Widget, { label: string; hint: string }> = {
   shopping: { label: "Shopping", hint: "What’s left to buy" },
   balances: { label: "Balances", hint: "Who owes whom" },
   together: { label: "Free Together link", hint: "Ask anyone, no app needed" },
-  shifts: { label: "Your week", hint: "Your free and busy days" },
+  shifts: { label: "Timeline", hint: "Your week, and today hour by hour" },
   photos: { label: "Photo of the day", hint: "One photo a day from each of you" },
-  hours: { label: "Today by hour", hint: "Plans and free hours, side by side" },
 };
 
 export interface TodayLayout { order: Widget[]; hidden: Widget[] }
@@ -37,10 +36,10 @@ export type LayoutKind = "couple" | "household" | "friends" | "none";
 const D = (show: Widget[]): TodayLayout => ({ order: [...show, ...WIDGETS.filter((w) => !show.includes(w))], hidden: WIDGETS.filter((w) => !show.includes(w)) });
 
 export const DEFAULT_LAYOUTS: Record<LayoutKind, TodayLayout> = {
-  couple: D(["next", "hours", "tonight", "photos", "upcoming", "polls", "tasks", "shopping"]),
-  household: D(["next", "hours", "chores", "shopping", "photos", "tasks", "upcoming", "balances"]),
-  friends: D(["next", "hours", "polls", "photos", "tonight", "upcoming", "balances", "together"]),
-  none: D(["next", "hours", "together", "upcoming", "tasks", "shopping"]),
+  couple: D(["next", "shifts", "tonight", "photos", "upcoming", "polls", "tasks", "shopping"]),
+  household: D(["next", "shifts", "chores", "shopping", "photos", "tasks", "upcoming", "balances"]),
+  friends: D(["next", "shifts", "polls", "photos", "tonight", "upcoming", "balances", "together"]),
+  none: D(["next", "shifts", "together", "upcoming", "tasks", "shopping"]),
 };
 
 /** couple → couple; household and family → household; friends, travel and custom → friends. */
@@ -68,7 +67,7 @@ export function dominantKind(spaces: { id: string; kind: string; createdAt: numb
 }
 
 /** New cards that start shown in a Today someone already arranged. */
-const SHOWN_WHEN_NEW: readonly Widget[] = ["hours"];
+const SHOWN_WHEN_NEW: readonly Widget[] = [];
 
 const isWidget = (v: unknown): v is Widget => WIDGETS.includes(v as Widget);
 
@@ -77,11 +76,19 @@ export function parseLayout(v: unknown): TodayLayout | null {
   if (!v || typeof v !== "object" || Array.isArray(v)) return null;
   const o = v as { order?: unknown; hidden?: unknown };
   if (!Array.isArray(o.order)) return null;
-  const order = [...new Set(o.order.filter(isWidget))];
-  const hidden = new Set(Array.isArray(o.hidden) ? o.hidden.filter(isWidget) : []);
+  // "Today by hour" (hours) became part of the Timeline card (shifts): its place and visibility carry over.
+  const given: unknown[] = o.order;
+  const raw = given.map((x) => (x === "hours" && !given.includes("shifts") ? "shifts" : x));
+  const order = [...new Set(raw.filter(isWidget))];
+  const hiddenRaw = Array.isArray(o.hidden) ? o.hidden : [];
+  const hidden = new Set(hiddenRaw.filter(isWidget));
+  if (given.includes("hours")) {
+    if (!hiddenRaw.includes("hours")) hidden.delete("shifts");
+    else if (!given.includes("shifts")) hidden.add("shifts");
+  }
   for (const w of WIDGETS) {
     if (order.includes(w)) continue;
-    // A card added to every default (Today by hour) joins an arranged Today shown, under the next shared time.
+    // A card added to every default joins an arranged Today shown, under the next shared time.
     if (SHOWN_WHEN_NEW.includes(w)) { const at = order.indexOf("next"); order.splice(at < 0 ? 0 : at + 1, 0, w); continue; }
     order.push(w); hidden.add(w);
   }
