@@ -201,6 +201,8 @@ function Polls({ s, sp }: { s: State; sp: Space }) {
   const undo = useUndoToast();
   const polls = s.polls.filter((p) => p.spaceId === sp.id);
   const [voter, setVoter] = useState(ME);
+  // Only the poll confirmed in this visit gets the "it's decided" moment, not every decided poll on load.
+  const [justWon, setJustWon] = useState<string | null>(null);
   return (
     <>
       <HStack gap={2} justify="between" vAlign="end">
@@ -244,7 +246,7 @@ function Polls({ s, sp }: { s: State; sp: Space }) {
                 const leading = !decided && st.leaders.includes(o.id);
                 return (
                   <VStack key={o.id} gap={2}>
-                    <Card variant={win ? "green" : mine ? "purple" : "muted"} padding={3}>
+                    <Card variant={win ? "green" : mine ? "purple" : "muted"} padding={3} className={win && justWon === p.id ? "poll-won" : undefined}>
                       <VStack gap={2}>
                         <HStack justify="between" vAlign="center" gap={2}>
                           <CheckboxInput
@@ -255,7 +257,7 @@ function Polls({ s, sp }: { s: State; sp: Space }) {
                             isDisabled={decided}
                             onChange={(on) => { if (on !== o.votes.includes(voter)) actions.toggleVote(p.id, o.id, voter); }}
                           />
-                          <Text weight="semibold" hasTabularNumbers>{o.votes.length}</Text>
+                          <Text key={o.votes.length} weight="semibold" hasTabularNumbers className="vote-count">{o.votes.length}</Text>
                         </HStack>
                         <ProgressBar label={`${o.label} votes`} isLabelHidden value={total ? (o.votes.length / total) * 100 : 0} variant={win ? "success" : "accent"} />
                       </VStack>
@@ -265,7 +267,7 @@ function Polls({ s, sp }: { s: State; sp: Space }) {
                         variant="primary"
                         size="md"
                         label={o.start ? "Confirm and add to calendar" : "Confirm"}
-                        onClick={(e) => { const at = e.currentTarget.getBoundingClientRect(); actions.confirmPoll(p.id, o.id); celebrate(at); }}
+                        onClick={(e) => { const at = e.currentTarget.getBoundingClientRect(); actions.confirmPoll(p.id, o.id); setJustWon(p.id); celebrate(at); }}
                       />
                     )}
                   </VStack>
