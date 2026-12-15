@@ -149,7 +149,7 @@ function CalendarInner({ initial }: { initial: string }) {
             {week !== startOfWeek(today, first) && (
               <Button variant="ghost" label="Back to today" onClick={() => { setDir(week > startOfWeek(today, first) ? "prev" : "next"); setWeek(startOfWeek(today, first)); setSelected(today); }} />
             )}
-            <Button variant="ghost" label="Paint my shifts" href="/app/paint" icon={<Icon icon={glyph("pencil")} />} />
+            <Button variant="ghost" label="Paint my days" href="/app/paint" icon={<Icon icon={glyph("pencil")} />} />
           </HStack>
         </VStack>
       </Card>

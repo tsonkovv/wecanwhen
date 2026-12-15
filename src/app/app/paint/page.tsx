@@ -249,15 +249,13 @@ function PaintInner({ spaceId, memberId }: { spaceId: string | null; memberId: s
                     // Keyboard and switch access: Enter or Space paints one day.
                     onClick={(e) => { if (e.detail === 0) { begin(d); end(); } }}
                   >
-                    {/* The day top to bottom, 06:00 to 06:00: each thing fills its own hours. */}
-                    {bands.length > 0 && (
-                      <span className="paint-bands" aria-hidden>
-                        {bands.map((b, j) => (
-                          <i key={`${b.hue}-${b.status}-${b.top}`} className={`paint-band${b.hue ? ` hue-${b.hue}` : " is-plain"} is-${b.status}`} style={{ top: `${b.top * 100}%`, height: `${b.height * 100}%` }} />
-                        ))}
-                      </span>
-                    )}
                     <span className="paint-num">{Number(d.slice(8))}</span>
+                    {/* The day as a little track, 06:00 at the top to 06:00 at the bottom: each thing fills its own hours. */}
+                    <span className="paint-track" aria-hidden>
+                      {bands.map((b) => (
+                        <i key={`${b.hue}-${b.status}-${b.top}`} className={`paint-band${b.hue ? ` hue-${b.hue}` : " is-plain"} is-${b.status}`} style={{ top: `${b.top * 100}%`, height: `${b.height * 100}%` }} />
+                      ))}
+                    </span>
                     {names.length > 0 && (
                       <span className="paint-names">
                         {(names.length > 2 ? [names[0], `+${names.length - 1}`] : names).map((n, j) => <span key={j} className="paint-name">{n}</span>)}
@@ -286,6 +284,8 @@ function PaintInner({ spaceId, memberId }: { spaceId: string | null; memberId: s
       <div className="paint-dock">
         <HoldMenu actionsFor={stampActions} label={stampLabel}>
           <div className="paint-tools" role="group" aria-label="What to paint">
+            {/* The eraser is a tool like the buttons: first in the row, so it's always in view. */}
+            <ToggleButton size="lg" label="Eraser" isPressed={tool.kind === "erase"} icon={<i className="paint-drop is-eraser" aria-hidden />} onPressedChange={() => { setTool({ kind: "erase" }); haptic("tap"); }}>Eraser</ToggleButton>
             {stamps.map((st) => {
               const on = tool.kind === "stamp" && tool.id === st.id;
               return (
@@ -305,10 +305,10 @@ function PaintInner({ spaceId, memberId }: { spaceId: string | null; memberId: s
           </div>
         </HoldMenu>
         <div className="paint-actions">
-          <ToggleButton size="md" label="Eraser" isPressed={tool.kind === "erase"} icon={<i className="paint-drop is-eraser" aria-hidden />} onPressedChange={() => { setTool({ kind: "erase" }); haptic("tap"); }}>Eraser</ToggleButton>
-          {stamps.length < MAX_STAMPS && <IconButton size="md" variant="ghost" label="New button" icon={<Icon icon={glyph("plus")} />} onClick={() => setEditing(newStamp())} />}
-          <Button variant="ghost" size="md" label="Edit" icon={<Icon icon={glyph("pencil")} />} onClick={() => setSheet("shifts")} />
-          <IconButton size="md" variant="secondary" label="Undo" isDisabled={!undoStack.length} icon={<Icon icon={glyph("undo")} />} onClick={undo} />
+          {/* What you can do with the buttons: one look, each with its word. */}
+          {stamps.length < MAX_STAMPS && <Button variant="secondary" size="md" label="New" icon={<Icon icon={glyph("plus")} />} onClick={() => setEditing(newStamp())} />}
+          <Button variant="secondary" size="md" label="Edit" icon={<Icon icon={glyph("pencil")} />} onClick={() => setSheet("shifts")} />
+          <Button variant="secondary" size="md" label="Undo" isDisabled={!undoStack.length} icon={<Icon icon={glyph("undo")} />} onClick={undo} />
         </div>
       </div>
 
