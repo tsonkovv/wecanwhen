@@ -179,7 +179,7 @@ export default function YouPage() {
 
       {/* ---------- Preferences ---------- */}
       <Group title="Preferences">
-        <ListItem href="/app/settings" startContent={<RowIcon name="sliders" />} label={<Text weight="semibold">Settings</Text>} description="Look, week start, clock, start screen" endContent={chevron} />
+        <ListItem href="/app/settings" startContent={<RowIcon name="sliders" />} label={<Text weight="semibold">Settings</Text>} description="Look and styles, week start, clock, start screen" endContent={chevron} />
         <ListItem
           href="/app/notifications"
           startContent={<RowIcon name="bell" />}
