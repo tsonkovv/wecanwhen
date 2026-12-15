@@ -25,7 +25,7 @@ export interface SpaceRow { id: string; name: string; kind: SpaceKind; owner_id:
 export interface MemberRow { id: string; space_id: string; user_id: string | null; display_name: string; role: "owner" | "admin" | "member" }
 export interface ProfileRow { id: string; display_name: string; currency: string }
 export interface EventRow { id: string; space_id: string; title: string; starts_at: string; ends_at: string; all_day: boolean; note: string | null; from_poll_id: string | null }
-export interface AvailabilityRow { id: string; space_id: string; member_id: string; starts_at: string; ends_at: string; status: AvailabilityStatus }
+export interface AvailabilityRow { id: string; space_id: string; member_id: string; starts_at: string; ends_at: string; status: AvailabilityStatus; label?: string | null }
 export interface TaskRow { id: string; space_id: string; title: string; due_on: string | null; assignee_id: string | null; done: boolean; created_at?: string; /** Needs migration 20261214060000_task_repeat.sql. */ repeat?: Repeat | null; /** Detail columns (WCW-058), need migration 20261215054500_task_details.sql. */ kind?: string | null; due_time?: string | null; minutes?: number | null; place?: string | null; note?: string | null; is_private?: boolean; created_by?: string | null }
 export interface ShopRow { id: string; space_id: string; title: string; qty: string | null; done: boolean; created_at?: string }
 export interface NoteRow { id: string; space_id: string; body: string; created_at?: string }
@@ -117,6 +117,7 @@ export function rowsToLocal(r: CloudRows, userId: string): { data: CloudData; me
 
   const availability: AvailabilityEntry[] = r.availability.map((a) => ({
     id: a.id, spaceId: a.space_id, memberId: i(a.space_id, a.member_id), start: ms(a.starts_at), end: ms(a.ends_at), status: a.status,
+    ...(a.label ? { label: a.label } : {}),
   }));
 
   const tasks: Task[] = r.tasks.map((t) => ({
@@ -182,6 +183,8 @@ export const responseRows = (e: CalEvent, me: MeMap): ResponseRow[] =>
 
 export const availabilityRow = (a: AvailabilityEntry, me: MeMap): AvailabilityRow => ({
   id: a.id, space_id: a.spaceId, member_id: outId(me, a.spaceId, a.memberId), starts_at: iso(a.start), ends_at: iso(a.end), status: a.status,
+  // Sent only when there is one, so free/busy keeps syncing before the label column exists.
+  ...(a.label ? { label: a.label.slice(0, 24) } : {}),
 });
 
 export const taskRow = (t: Task, me: MeMap): TaskRow => ({

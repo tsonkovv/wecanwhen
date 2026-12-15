@@ -71,6 +71,9 @@ describe("local -> rows", () => {
   const me = { [S]: MY };
   it("translates 'me' back to my member row in that space", () => {
     expect(availabilityRow({ id: "a", spaceId: S, memberId: "me", start: 0, end: 3_600_000, status: "free" }, me).member_id).toBe(MY);
+    // A painted name (Pro spaces) goes along; without one the column is not sent at all.
+    expect(availabilityRow({ id: "a", spaceId: S, memberId: "me", start: 0, end: 3_600_000, status: "busy", label: "Gym" }, me).label).toBe("Gym");
+    expect("label" in availabilityRow({ id: "a", spaceId: S, memberId: "me", start: 0, end: 3_600_000, status: "busy" }, me)).toBe(false);
     const args = expenseArgs({ id: "e", spaceId: S, title: "x", paidBy: "me", currency: "EUR", totalMinor: 3, date: "2026-12-10", shares: [{ memberId: "me", amountMinor: 2 }, { memberId: JAMIE, amountMinor: 1 }] }, me);
     expect(args.p_paid_by).toBe(MY);
     expect(args.p_shares).toEqual([{ member_id: MY, amount_minor: 2 }, { member_id: JAMIE, amount_minor: 1 }]);
