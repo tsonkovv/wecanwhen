@@ -18,13 +18,13 @@ import type { TogetherStep } from "@/lib/domain/togetherSteps";
 import { parseISODate, todayISO } from "@/lib/dates";
 import { haptic } from "@/lib/prefs";
 import {
-  DAYS, MAX_PEOPLE, cleanName, decodeTogether, emptyWeek, encodeTogether, isOver, sharedBlocks, verdict, withPerson, type Together,
+  MAX_IDEA, MAX_IDEAS, MAX_PEOPLE, SPANS, cleanIdea, cleanName, daysOf, rankIdeas, spanDays, withIdeas, type Span, decodeTogether, emptyWeek, encodeTogether, isOver, sharedBlocks, verdict, withPerson, type Together,
 } from "@/lib/domain/together";
-import { blockRange, dayDate, namesLine, topWindows, verdictText, windowLabel } from "@/lib/together";
+import { blockRange, namesLine, topWindows, verdictText, windowLabel } from "@/lib/together";
 import { cardFile, shareOrSave, type CardShape } from "@/lib/togetherCard";
 import { ActionError, actions } from "@/lib/store";
 import { WeekGrid } from "./WeekGrid";
-import { tr, trNode, useI18n } from "@/lib/i18n";
+import { msg, tr, trNode, useI18n } from "@/lib/i18n";
 
 const NAME_KEY = "wcw-together-name";
 
@@ -115,11 +115,30 @@ function Problem({ title, body }: { title: string; body: string }) {
   );
 }
 
+const SPAN_LABEL: Record<Span, string> = { week: msg("This week"), fortnight: msg("2 weeks"), weekends: msg("Weekends") };
+const SUGGESTIONS = [msg("Dinner"), msg("Drinks"), msg("Cinema"), msg("A walk")];
+const titleFor = (span: Span) =>
+  span === "weekends" ? tr("Which weekend works for us?") : span === "fortnight" ? tr("When are we both free in the next two weeks?") : tr("When are we both free this week?");
+
 function Create() {
   const [week] = useState(todayISO);
+  const [span, setSpan] = useState<Span>("week");
+  const days = spanDays(week, span);
   const [name, setName] = useState(savedName);
-  const [free, setFree] = useState(emptyWeek);
+  const [free, setFree] = useState(() => emptyWeek(days.length * 4));
+  const [ideas, setIdeas] = useState<string[]>([]);
   const [error, setError] = useState("");
+  // Switching how far ahead keeps what was already marked on the days both spans share.
+  const pickSpan = (next: Span) => {
+    if (next === span) return;
+    const nextDays = spanDays(week, next);
+    setFree(nextDays.flatMap((date) => {
+      const d = days.indexOf(date);
+      return [0, 1, 2, 3].map((k) => d >= 0 && free[d * 4 + k]);
+    }));
+    setSpan(next);
+    haptic("select");
+  };
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     const n = cleanName(name);
@@ -129,15 +148,24 @@ function Create() {
     countStep("link_made");
     // WCW-050: links made after arriving from the /shifts landing test.
     if (new URLSearchParams(window.location.search).get("from") === "shifts") countStep("shifts_link_made");
-    setHash(encodeTogether({ v: 1, week, people: [{ name: n, free }] }));
+    // The sender is in for every idea they put on the card.
+    const base: Together = { v: 1, week, span, people: [{ name: n, free }] };
+    const t = withIdeas(base, ideas);
+    setHash(encodeTogether({ ...t, people: t.people.map((p) => ({ ...p, votes: t.ideas?.map(() => true) })) }));
   };
   return (
     <Shell>
       <p className="ft-kicker">Free Together</p>
-      <h1>{tr("When are we both free this week?")}</h1>
+      <h1>{titleFor(span)}</h1>
       <p className="ft-lead">{tr("Tap your free times, send one link, see your overlap. No sign-up.")}</p>
       <form className="ft-form" onSubmit={submit} noValidate>
-        <WeekPicker week={week} free={free} onChange={setFree} />
+        <div className="ft-span" role="radiogroup" aria-label={tr("How far ahead")}>
+          {SPANS.map((sp) => (
+            <button key={sp} type="button" role="radio" aria-checked={span === sp} className="ft-span-opt" onClick={() => pickSpan(sp)}>{tr(SPAN_LABEL[sp])}</button>
+          ))}
+        </div>
+        <WeekPicker days={days} free={free} onChange={setFree} />
+        <IdeasPicker ideas={[]} votes={[]} onVotes={() => {}} added={ideas} onAdded={setIdeas} />
         <label className="ft-field">
           <span>{tr("Your name")}</span>
           <input value={name} onChange={(e) => setName(e.target.value)} maxLength={24} autoComplete="given-name" placeholder={tr("e.g. Alex")} />
@@ -148,10 +176,11 @@ function Create() {
   );
 }
 
-function WeekPicker({ week, free, onChange }: { week: string; free: boolean[]; onChange: (f: boolean[]) => void }) {
+function WeekPicker({ days, free, onChange }: { days: string[]; free: boolean[]; onChange: (f: boolean[]) => void }) {
   // One-tap fills for the usual answers; tapping again clears them. A day or a column name fills it too.
-  const evenings = Array.from({ length: DAYS }, (_, d) => d * 4 + 2);
-  const weekend = Array.from({ length: DAYS }, (_, d) => d).filter((d) => [0, 6].includes(parseISODate(dayDate(week, d)).getDay())).flatMap((d) => [0, 1, 2, 3].map((k) => d * 4 + k));
+  const evenings = days.map((_, d) => d * 4 + 2);
+  const allWeekend = days.every((iso) => [0, 6].includes(parseISODate(iso).getDay()));
+  const weekend = allWeekend ? [] : days.flatMap((iso, d) => ([0, 6].includes(parseISODate(iso).getDay()) ? [0, 1, 2, 3].map((k) => d * 4 + k) : []));
   const fill = (blocks: number[]) => {
     const on = !blocks.every((i) => free[i]);
     const next = free.slice();
@@ -165,11 +194,91 @@ function WeekPicker({ week, free, onChange }: { week: string; free: boolean[]; o
       <legend>{tr("When are you free?")} <span className="ft-muted">{tr("Tap a day or a column to fill it.")}</span></legend>
       <div className="ft-quick" role="group" aria-label={tr("Quick fill")}>
         <button type="button" className="chip" aria-pressed={pressed(evenings)} onClick={() => fill(evenings)}>{tr("Every evening")}</button>
-        {weekend.length > 0 && <button type="button" className="chip" aria-pressed={pressed(weekend)} onClick={() => fill(weekend)}>{tr("The weekend")}</button>}
-        {free.some(Boolean) && <button type="button" className="chip" onClick={() => { haptic("select"); onChange(emptyWeek()); }}>{tr("Clear")}</button>}
+        {weekend.length > 0 && <button type="button" className="chip" aria-pressed={pressed(weekend)} onClick={() => fill(weekend)}>{days.length > 7 ? tr("Weekends") : tr("The weekend")}</button>}
+        {free.some(Boolean) && <button type="button" className="chip" onClick={() => { haptic("select"); onChange(emptyWeek(free.length)); }}>{tr("Clear")}</button>}
       </div>
-      <WeekGrid week={week} free={free} onChange={onChange} />
+      <WeekGrid days={days} free={free} onChange={onChange} />
     </fieldset>
+  );
+}
+
+/**
+ * What to do together (WCW-144, Plamen's idea): the sender can put a few ideas on the link,
+ * everyone who answers taps the ones they're up for and can add their own. All of it rides
+ * in the link like the times, so there is still no sign-up and no group-chat back and forth.
+ */
+function IdeasPicker({ ideas, votes, onVotes, added, onAdded }: { ideas: string[]; votes: boolean[]; onVotes: (v: boolean[]) => void; added: string[]; onAdded: (a: string[]) => void }) {
+  const [draft, setDraft] = useState("");
+  const total = ideas.length + added.length;
+  const full = total >= MAX_IDEAS;
+  const add = (raw: string) => {
+    const text = cleanIdea(raw);
+    if (!text || full || [...ideas, ...added].some((i) => i.toLowerCase() === text.toLowerCase())) return setDraft("");
+    haptic("tap");
+    onAdded([...added, text]);
+    setDraft("");
+  };
+  const fresh = ideas.length === 0;
+  return (
+    <fieldset className="ft-pick ft-ideas">
+      <legend>
+        {fresh ? tr("What for?") : tr("What should we do?")}{" "}
+        <span className="ft-muted">{fresh ? tr("Optional. Friends can add theirs and vote.") : tr("Tap what you’re up for, or add your own.")}</span>
+      </legend>
+      {total > 0 && (
+        <ul className="ft-idea-list">
+          {ideas.map((idea, i) => (
+            <li key={idea}>
+              <button type="button" className="ft-idea" aria-pressed={!!votes[i]} onClick={() => { const next = votes.slice(); next[i] = !votes[i]; haptic(next[i] ? "tap" : "select"); onVotes(next); }}>
+                <span>{idea}</span>
+                {votes[i] && <Tick />}
+              </button>
+            </li>
+          ))}
+          {added.map((idea) => (
+            <li key={idea}>
+              <span className="ft-idea is-mine" aria-pressed="true">
+                <span>{idea}</span>
+                <button type="button" className="ft-idea-x" aria-label={tr("Remove {idea}", { idea })} onClick={() => onAdded(added.filter((a) => a !== idea))}>
+                  <Icon name="x" size={14} />
+                </button>
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {!full && (
+        <div className="ft-copy">
+          <input
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); add(draft); } }}
+            maxLength={MAX_IDEA}
+            aria-label={tr("Add an idea")}
+            placeholder={tr("e.g. Bowling")}
+            enterKeyHint="done"
+          />
+          <button type="button" className="chip" onClick={() => add(draft)} disabled={!draft.trim()}>
+            <Icon name="plus" size={16} /> {tr("Add")}
+          </button>
+        </div>
+      )}
+      {total === 0 && (
+        <div className="ft-quick" role="group" aria-label={tr("Ideas")}>
+          {SUGGESTIONS.map((sg) => (
+            <button key={sg} type="button" className="chip" onClick={() => add(tr(sg))}>{tr(sg)}</button>
+          ))}
+        </div>
+      )}
+    </fieldset>
+  );
+}
+
+function Tick() {
+  return (
+    <svg className="ft-tick" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="M5 12.5l4.5 4.5L19 7.5" />
+    </svg>
   );
 }
 
@@ -180,7 +289,7 @@ function SubmitBar({ free, error, label, icon }: { free: boolean[]; error: strin
     <div className="ft-bar">
       {error && <p className="error" role="alert">{error}</p>}
       <button type="submit" className="btn block ft-go">{label} <Icon name={icon} size={18} /></button>
-      <p className="ft-muted" aria-live="polite">{marked === 0 ? tr("Nothing marked yet.") : tr("{n} of 28 times marked free.", { n: marked })}</p>
+      <p className="ft-muted" aria-live="polite">{marked === 0 ? tr("Nothing marked yet.") : tr("{n} of {total} times marked free.", { n: marked, total: free.length })}</p>
     </div>
   );
 }
@@ -212,11 +321,15 @@ function Linked({ t, code }: { t: Together; code: string }) {
 }
 
 function Answer({ t, initialName, onDone, onSkip }: { t: Together; initialName: string; onDone: (t: Together) => void; onSkip?: () => void }) {
+  const days = daysOf(t);
   const [name, setName] = useState(initialName);
-  const [free, setFree] = useState(emptyWeek);
+  const [free, setFree] = useState(() => emptyWeek(days.length * 4));
+  const [votes, setVotes] = useState<boolean[]>(() => (t.ideas ?? []).map(() => false));
+  const [added, setAdded] = useState<string[]>([]);
   const [error, setError] = useState("");
   const who = namesLine(t);
   const one = t.people.length === 1;
+  const span = t.span ?? "week";
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     const n = cleanName(name);
@@ -225,17 +338,22 @@ function Answer({ t, initialName, onDone, onSkip }: { t: Together; initialName: 
     if (t.people.some((p) => sameName(p.name, n)) && !sameName(n, mine)) return setError(tr("Someone in this link is already called {name}. Add an initial, like “{name} B.”", { name: n }));
     if (!t.people.some((p) => sameName(p.name, n)) && t.people.length >= MAX_PEOPLE) return setError(tr("This link already has {n} people, the most it can hold.", { n: MAX_PEOPLE }));
     saveName(n);
-    onDone(withPerson(t, { name: n, free }));
+    // New ideas first (others get a "no" for them), then this person's votes: theirs plus every idea they added.
+    const withNew = withIdeas(t, added);
+    const allVotes = (withNew.ideas ?? []).map((idea, i) => (i < votes.length ? votes[i] : added.some((a) => a.toLowerCase() === idea.toLowerCase())));
+    onDone(withPerson(withNew, { name: n, free, votes: allVotes }));
   };
   return (
     <Shell>
       <p className="ft-kicker">Free Together</p>
-      <h1>{one ? tr("{who} wants to know when you’re both free", { who }) : tr("{who} want to find time this week", { who })}</h1>
+      <h1>{one ? tr("{who} wants to know when you’re both free", { who }) : span === "week" ? tr("{who} want to find time this week", { who }) : tr("{who} want to find a time together", { who })}</h1>
       <p className="ft-lead">
         {tr("Tap your free times to see the overlap.")} {one ? tr("{who}’s times stay hidden until you answer.", { who }) : tr("Their times stay hidden until you answer.")}
       </p>
       <form className="ft-form" onSubmit={submit} noValidate>
-        <WeekPicker week={t.week} free={free} onChange={setFree} />
+        {(t.ideas?.length ?? 0) > 0 && <IdeasPicker ideas={t.ideas!} votes={votes} onVotes={setVotes} added={added} onAdded={setAdded} />}
+        <WeekPicker days={days} free={free} onChange={setFree} />
+        {!t.ideas?.length && <IdeasPicker ideas={[]} votes={[]} onVotes={() => {}} added={added} onAdded={setAdded} />}
         <label className="ft-field">
           <span>{tr("Your name")}</span>
           <input value={name} onChange={(e) => setName(e.target.value)} maxLength={24} autoComplete="given-name" placeholder={tr("e.g. Sam")} />
@@ -251,10 +369,13 @@ function Result({ t, code, reveal, onAdd }: { t: Together; code: string; reveal:
   const [status, setStatus] = useState("");
   const headRef = useRef<HTMLHeadingElement>(null);
   const solo = t.people.length < 2;
-  const v = verdict(t.people);
+  const days = daysOf(t);
+  const span = t.span ?? "week";
+  const v = verdict(t.people, days);
   const shared = sharedBlocks(t.people);
   const counts = shared.map((_, i) => t.people.filter((p) => p.free[i]).length);
-  const best = topWindows(shared, 3);
+  const best = topWindows(shared, 3, days);
+  const ranked = rankIdeas(t);
 
   useEffect(() => {
     if (!reveal) return;
@@ -263,7 +384,10 @@ function Result({ t, code, reveal, onAdd }: { t: Together; code: string; reveal:
   }, [reveal, v.kind]);
 
   if (solo) {
-    const text = tr("When are we both free this week? Tap yours, it takes 30 seconds, no app:");
+    const idea = t.ideas?.[0];
+    const text = idea
+      ? tr("{idea}? Tap when you’re free and vote, no app:", { idea })
+      : span === "week" ? tr("When are we both free this week? Tap yours, it takes 30 seconds, no app:") : tr("When are we both free? Tap yours, it takes 30 seconds, no app:");
     return (
       <Shell>
         <p className="ft-kicker">{tr("Your link is ready")}</p>
@@ -279,26 +403,42 @@ function Result({ t, code, reveal, onAdd }: { t: Together; code: string; reveal:
   return (
     <Shell>
       <p className="ft-kicker">{namesLine(t)}</p>
-      <h1 ref={headRef} tabIndex={-1} className={reveal ? "ft-pop" : undefined}>{verdictText(v)}</h1>
-      {best.length > 0 && v.kind !== "all-week" && <p className="ft-lead">{trNode("Best bet: {window}", { window: <b>{windowLabel(t.week, best[0])}</b> })}</p>}
-      {v.kind === "none" && <p className="ft-lead">{tr("Not one shared block this week. Compare next week, or send this to prove a point.")}</p>}
+      <h1 ref={headRef} tabIndex={-1} className={reveal ? "ft-pop" : undefined}>{verdictText(v, span)}</h1>
+      {best.length > 0 && v.kind !== "all-week" && <p className="ft-lead">{trNode("Best bet: {window}", { window: <b>{windowLabel(days, best[0])}</b> })}</p>}
+      {v.kind === "none" && <p className="ft-lead">{span === "week" ? tr("Not one shared block this week. Compare next week, or send this to prove a point.") : tr("Not one shared block. Try other days, or send this to prove a point.")}</p>}
 
-      <WeekGrid week={t.week} counts={counts} total={t.people.length} reveal={reveal} />
+      {ranked.length > 0 && (
+        <section className="ft-section" aria-labelledby="ft-what">
+          <h2 id="ft-what">{tr("What to do")}</h2>
+          <ol className="ft-votes">
+            {ranked.map((r, i) => (
+              <li key={r.text} className={i === 0 && r.votes > 0 ? "is-top" : undefined}>
+                <span className="ft-votes-text">{r.text}</span>
+                <span className="ft-votes-n">{tr("{n} of {total} in", { n: r.votes, total: t.people.length })}</span>
+                <span className="ft-votes-bar" aria-hidden style={{ "--share": `${(r.votes / t.people.length) * 100}%` } as React.CSSProperties} />
+                {r.names.length > 0 && <small className="ft-muted">{r.names.join(", ")}</small>}
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
+
+      <WeekGrid days={days} counts={counts} total={t.people.length} reveal={reveal} />
 
       {best.length > 0 && (
         <section className="ft-section" aria-labelledby="ft-plan">
           <h2 id="ft-plan">{tr("Make it a plan")}</h2>
           <ul className="ft-windows">
             {best.map((w) => {
-              const start = blockRange(t.week, w.first).start;
-              const end = blockRange(t.week, w.last).end;
+              const start = blockRange(days, w.first).start;
+              const end = blockRange(days, w.last).end;
               return (
                 <li key={w.first}>
-                  <span>{windowLabel(t.week, w)}</span>
+                  <span>{windowLabel(days, w)}</span>
                   <button
                     type="button"
                     className="chip"
-                    onClick={() => downloadPlanIcs({ id: `together-${t.week}-${w.first}`, spaceId: "", title: tr("Together: {names}", { names: namesLine(t) }), start, end, allDay: false, note: tr("Found with {brand} Free Together", { brand: BRAND.name }) })}
+                    onClick={() => downloadPlanIcs({ id: `together-${t.week}-${w.first}`, spaceId: "", title: ranked[0]?.votes ? `${ranked[0].text}: ${namesLine(t)}` : tr("Together: {names}", { names: namesLine(t) }), start, end, allDay: false, note: tr("Found with {brand} Free Together", { brand: BRAND.name }) })}
                   >
                     <Icon name="calendar" size={16} /> {tr("Add to calendar")}
                   </button>
@@ -313,7 +453,7 @@ function Result({ t, code, reveal, onAdd }: { t: Together; code: string; reveal:
 
       <section className="ft-section" aria-labelledby="ft-send">
         <h2 id="ft-send">{tr("Send it back")}</h2>
-        <ShareBox code={code} text={t.people.length === 2 ? tr("Here’s when we’re free together this week:") : tr("Here’s when we’re all free this week. Not in yet? Add your times:")} label={tr("Share the result")} step="result_shared" setStatus={setStatus} />
+        <ShareBox code={code} text={span !== "week" ? tr("Here’s when we’re free together:") : t.people.length === 2 ? tr("Here’s when we’re free together this week:") : tr("Here’s when we’re all free this week. Not in yet? Add your times:")} label={tr("Share the result")} step="result_shared" setStatus={setStatus} />
         {onAdd && <button type="button" className="btn secondary block" onClick={onAdd}>{tr("Add someone else on this phone")}</button>}
       </section>
       <p className="ft-status" aria-live="polite">{status}</p>

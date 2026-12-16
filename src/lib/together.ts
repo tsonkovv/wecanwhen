@@ -5,7 +5,7 @@
  * Everyone in a link is assumed to share one time zone (v0).
  */
 import { addDays, atLocal, parseISODate } from "./dates";
-import { BLOCKS, PART_HOURS, dayOf, partOf, windows, type Person, type Together, type Verdict, type Window } from "./domain/together";
+import { PART_HOURS, dayOf, partOf, windows, type Person, type Span, type Together, type Verdict, type Window } from "./domain/together";
 import type { AvailabilityStatus } from "./domain/availability";
 import { formatLocale, tr, trn } from "./i18n";
 
@@ -13,15 +13,17 @@ import { formatLocale, tr, trn } from "./i18n";
 const L = () => formatLocale();
 
 /** Instant where a block starts or ends; "24:00"/"30:00" run into the next day. */
-function at(week: string, day: number, hhmm: string): number {
+function at(date: string, hhmm: string): number {
   const [h, m] = hhmm.split(":").map(Number);
   const extra = Math.floor(h / 24);
-  return atLocal(addDays(week, day + extra), `${String(h % 24).padStart(2, "0")}:${String(m).padStart(2, "0")}`);
+  return atLocal(addDays(date, extra), `${String(h % 24).padStart(2, "0")}:${String(m).padStart(2, "0")}`);
 }
 
-export function blockRange(week: string, block: number): { start: number; end: number } {
+/** `days` = the link's grid rows (daysOf(t)). */
+export function blockRange(days: string[], block: number): { start: number; end: number } {
   const [from, to] = PART_HOURS[partOf(block)];
-  return { start: at(week, dayOf(block), from), end: at(week, dayOf(block), to) };
+  const date = days[dayOf(block)];
+  return { start: at(date, from), end: at(date, to) };
 }
 
 /**
@@ -29,11 +31,11 @@ export function blockRange(week: string, block: number): { start: number; end: n
  * unmarked blocks "busy" (they answered for the whole week, so unmarked is not unknown).
  * Back-to-back blocks of the same status are merged.
  */
-export function personIntervals(week: string, person: Person): { start: number; end: number; status: AvailabilityStatus }[] {
+export function personIntervals(days: string[], person: Person): { start: number; end: number; status: AvailabilityStatus }[] {
   const out: { start: number; end: number; status: AvailabilityStatus }[] = [];
-  for (let i = 0; i < BLOCKS; i++) {
+  for (let i = 0; i < days.length * 4; i++) {
     const status: AvailabilityStatus = person.free[i] ? "free" : "busy";
-    const { start, end } = blockRange(week, i);
+    const { start, end } = blockRange(days, i);
     if (!(end > start)) continue;
     const last = out[out.length - 1];
     if (last && last.status === status && last.end === start) last.end = end;
@@ -55,7 +57,15 @@ const partLabel = (block: number) => {
 };
 
 /** The verdict's headline in the app's language (the domain keeps the English one for tests). */
-export function verdictText(v: Verdict): string {
+export function verdictText(v: Verdict, span: Span = "week"): string {
+  // Longer spans (WCW-144) drop "this week".
+  if (span !== "week") {
+    switch (v.kind) {
+      case "all-week": return tr("Free the whole time. Suspicious.");
+      case "evenings": return v.count === 1 ? tr("One evening together") : trn(v.count, "{n} evening together", "{n} evenings together");
+      case "some": return v.count === 1 ? tr("One time slot together") : trn(v.count, "{n} time slot together", "{n} time slots together");
+    }
+  }
   switch (v.kind) {
     case "solo": return tr("Waiting for the others");
     case "none": return tr("Zero overlap. Send help.");
@@ -67,16 +77,18 @@ export function verdictText(v: Verdict): string {
 }
 
 /** "Thu evening", "Fri evening → night", "Sat morning → evening". A late night is named after the evening before it. */
-export function windowLabel(week: string, w: Window): string {
-  const day = weekdayShort(dayDate(week, dayOf(w.first)));
+export function windowLabel(days: string[], w: Window): string {
+  // Past one week a weekday alone is ambiguous, so the date comes with it (WCW-144).
+  const name = (iso: string) => (days.length > 7 ? `${weekdayShort(iso)} ${dayMonth(iso)}` : weekdayShort(iso));
+  const day = name(days[dayOf(w.first)]);
   if (w.first === w.last) return `${day} ${partLabel(w.first)}`;
-  const endDay = dayOf(w.last) === dayOf(w.first) ? "" : `${weekdayShort(dayDate(week, dayOf(w.last)))} `;
+  const endDay = dayOf(w.last) === dayOf(w.first) ? "" : `${name(days[dayOf(w.last)])} `;
   return `${day} ${partLabel(w.first)} → ${endDay}${partLabel(w.last)}`;
 }
 
 /** Up to `max` shared windows, longest first, for the result list. */
-export function topWindows(shared: boolean[], max = 3): Window[] {
-  return windows(shared).sort((a, b) => b.blocks - a.blocks || a.first - b.first).slice(0, max);
+export function topWindows(shared: boolean[], max = 3, days?: string[]): Window[] {
+  return windows(shared, days).sort((a, b) => b.blocks - a.blocks || a.first - b.first).slice(0, max);
 }
 
 /** Names as the card shows them: "Alex & Sam", "Alex, Sam & Robin", "Alex, Sam + 3". */
