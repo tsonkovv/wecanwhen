@@ -24,15 +24,16 @@ export function LifetimeTicket({ currency }: { currency: LadderCurrency }) {
   const { lang, t } = useSiteT();
   const o = useLifetimeOffer(currency);
   if (!o.open) return null;
-  const price = sitePrice(lang, currency, o.amount);
-  const later = sitePrice(lang, currency, LADDER_PRICES[currency].foundingLifetime);
+  // Keep "1 990 Kč" and "99 $" on one line wherever they sit in a sentence.
+  const price = keep(sitePrice(lang, currency, o.amount));
+  const later = keep(sitePrice(lang, currency, LADDER_PRICES[currency].foundingLifetime));
   const fmt = (n: number) => new Intl.NumberFormat(SITE_LANG_INFO[lang].tag).format(n);
   const filled = o.sold === null ? 0 : Math.min(1, Math.max(0, 1 - o.leftAtPrice / o.stepSize));
   return (
     <article id="lifetime" className="lp-ticket" aria-labelledby="lp-ticket-title">
       <div className="lp-ticket-stub">
         <h3 id="lp-ticket-title">{t("Founding lifetime")}</h3>
-        <p className="lp-ticket-price">{price}<small>{t("once")}</small></p>
+        <p className="lp-ticket-price"><span>{price}</span><small>{t("once")}</small></p>
         <p className="lp-ticket-step">
           {o.early
             ? t("For the first {count} groups. Then {price}.", { count: o.stepSize, price: later })
@@ -57,6 +58,8 @@ export function LifetimeTicket({ currency }: { currency: LadderCurrency }) {
     </article>
   );
 }
+
+const keep = (s: string) => s.replace(/\s/g, "\u00a0");
 
 /** "31 March 2027", "31. března 2027": when the founding offers end, in the page's language. */
 export function endsLabel(lang: SiteLang): string {
