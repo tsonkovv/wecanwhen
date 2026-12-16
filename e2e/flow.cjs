@@ -94,7 +94,7 @@ const tick = async (loc) => { await loc.evaluate((e) => e.scrollIntoView({ block
   await p.getByRole('combobox', { name: 'Voting as' }).click();
   await p.getByRole('option', { name: 'Robin' }).click();
   await tick(option());
-  await p.getByRole('button', { name: 'Confirm and add to calendar' }).click();
+  await p.getByRole('button', { name: 'Confirm', exact: true }).click();
   ok(await vis('text=See it in the calendar'), 'poll confirmed into an event');
   ok((await p.getByRole('tabpanel').getByRole('checkbox').count()) === 0, 'a decided poll shows its result, not greyed-out checkboxes');
   // Confirmed plan saved as an .ics file for Apple/Google/Outlook, made on the device (WCW-030)

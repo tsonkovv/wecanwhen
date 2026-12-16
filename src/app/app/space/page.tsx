@@ -365,7 +365,9 @@ function Polls({ s, sp }: { s: State; sp: Space }) {
                     key={o.id}
                     variant="primary"
                     size="md"
-                    label={leaders.length > 1 ? tr("Confirm “{option}”", { option: o.label }) : o.start ? tr("Confirm and add to calendar") : tr("Confirm")}
+                    // A time goes into the calendar: the icon says so, the label stays short enough for 320 px in every language.
+                    label={leaders.length > 1 ? tr("Confirm “{option}”", { option: o.label }) : tr("Confirm")}
+                    icon={o.start ? <Icon icon={glyph("calendar")} /> : undefined}
                     onClick={(e) => { const at = e.currentTarget.getBoundingClientRect(); actions.confirmPoll(p.id, o.id); setJustWon(p.id); celebrate(at); }}
                   />
                 ))}
