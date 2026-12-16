@@ -2090,5 +2090,10 @@
   "You’re in {space} with {name}": "Ти в {space} разом з {name}",
   "You’re in {space}": "Ти в {space}",
   "{name} joined {space}": "{name} приєднується до {space}",
-  "Save {pct}%": "Економія {pct}%"
+  "Save {pct}%": "Економія {pct}%",
+  "Founding price": "Ціна засновника",
+  "{price} a month. Yours while you stay subscribed; later it is {list} a year.": "{price} на місяць. Твоя, доки підписка діє; згодом {list} на рік.",
+  "Lifetime": "Назавжди",
+  "{price} once": "{price} одноразово",
+  "One payment, no renewals. Pro stays on for this space.": "Один платіж, без продовжень. Pro лишається увімкненим для цього простору."
 }

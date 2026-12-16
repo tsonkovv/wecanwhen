@@ -16,10 +16,15 @@ import {
   billingEnv,
   createCheckout,
   createPortal,
+  foundingOffers,
+  foundingPrices,
+  getFoundingStatus,
   proPrices,
   type BillingCurrency,
-  type Plan,
+  type CheckoutPlan,
+  type FoundingStatus,
 } from "@/lib/billing";
+import { LADDER_ON } from "@/lib/domain/priceLadder";
 import { PLAN_LIMITS } from "@/lib/domain/entitlements";
 import { tr, trNode } from "@/lib/i18n";
 
@@ -38,10 +43,15 @@ function disabledLabel(enabled: boolean, signedIn: boolean): string {
   return tr("No shared space to upgrade");
 }
 
-export function ProOffer({ session = null, signedIn = !!session }: { session?: CloudBillingSession | null; signedIn?: boolean }) {
+/**
+ * `moment` is where the offer opens (priceLadder offerMoment): the lifetime pass
+ * shows only on the trial-ending sheet, and only once its terms are cleared.
+ */
+export function ProOffer({ session = null, signedIn = !!session, moment = null }: { session?: CloudBillingSession | null; signedIn?: boolean; moment?: "trial-ending" | "cap" | null }) {
   const env = billingEnv();
   const [currency, setCurrency] = useState<BillingCurrency>("EUR");
-  const [plan, setPlan] = useState<Plan>("annual");
+  const [plan, setPlan] = useState<CheckoutPlan>("annual");
+  const [founding, setFounding] = useState<FoundingStatus | null>(null);
   const [picked, setSpaceId] = useState("");
   // The session arrives after the first render; default to its first space until one is picked.
   const spaceId = session?.upgradableSpaces.some((s) => s.id === picked) ? picked : (session?.upgradableSpaces[0]?.id ?? "");
@@ -59,7 +69,19 @@ export function ProOffer({ session = null, signedIn = !!session }: { session?: C
     if (navigator.language?.toLowerCase().startsWith("cs")) setCurrency("CZK");
   }, []);
 
+  useEffect(() => {
+    // Founding places are counted on the server; without the count no founding offer shows.
+    if (!LADDER_ON || !env.enabled) return;
+    let live = true;
+    getFoundingStatus(env).then((f) => live && setFounding(f)).catch(() => {});
+    return () => { live = false; };
+  }, [env.enabled, env.supabaseUrl, env.anonKey]); // eslint-disable-line react-hooks/exhaustive-deps -- env is rebuilt each render
+
   const p = proPrices(currency);
+  const offers = foundingOffers(founding, { moment });
+  const fp = foundingPrices(currency);
+  const chosen: CheckoutPlan = plan === "lifetime" && !offers.lifetime ? "annual" : plan;
+  const checkoutPlan: CheckoutPlan = chosen === "annual" && offers.annual ? "foundingAnnual" : chosen;
   const canBuy = env.enabled && !!session && !!spaceId;
 
   async function go(fn: () => Promise<string>) {
@@ -73,7 +95,7 @@ export function ProOffer({ session = null, signedIn = !!session }: { session?: C
     }
   }
 
-  const price = plan === "annual" ? p.annual : p.monthly;
+  const price = checkoutPlan === "lifetime" ? fp.lifetime : checkoutPlan === "foundingAnnual" ? fp.annual : chosen === "annual" ? p.annual : p.monthly;
 
   return (
     <VStack gap={4}>
@@ -90,15 +112,25 @@ export function ProOffer({ session = null, signedIn = !!session }: { session?: C
         </SegmentedControl>
       </HStack>
 
-      <SelectableCardGroup label={tr("Billing period")} isLabelHidden orientation="vertical" value={plan} onChange={(v: string) => setPlan(v as Plan)}>
+      <SelectableCardGroup label={tr("Billing period")} isLabelHidden orientation="vertical" value={chosen} onChange={(v: string) => setPlan(v as CheckoutPlan)}>
         <SelectableCard value="annual" label={tr("Annual")} padding={3}>
-          <VStack gap={0.5}>
-            <HStack gap={2} vAlign="center" justify="between">
-              <HStack gap={2} vAlign="center"><Text weight="semibold">{tr("Annual")}</Text><Badge variant="success" label={tr("Save {pct}%", { pct: p.savePct })} /></HStack>
-              <Text weight="semibold" className="tnum">{tr("{price} / year", { price: p.annual })}</Text>
-            </HStack>
-            <Text type="supporting" color="secondary">{trNode("{price} a month. Charged once a year until you cancel.", { price: <span className="tnum">{p.perMonth}</span> })}</Text>
-          </VStack>
+          {offers.annual ? (
+            <VStack gap={0.5}>
+              <HStack gap={2} vAlign="center" justify="between">
+                <HStack gap={2} vAlign="center"><Text weight="semibold">{tr("Annual")}</Text><Badge variant="success" label={tr("Founding price")} /></HStack>
+                <Text weight="semibold" className="tnum">{tr("{price} / year", { price: fp.annual })}</Text>
+              </HStack>
+              <Text type="supporting" color="secondary" textWrap="pretty">{trNode("{price} a month. Yours while you stay subscribed; later it is {list} a year.", { price: <span className="tnum">{fp.perMonth}</span>, list: <span className="tnum">{p.annual}</span> })}</Text>
+            </VStack>
+          ) : (
+            <VStack gap={0.5}>
+              <HStack gap={2} vAlign="center" justify="between">
+                <HStack gap={2} vAlign="center"><Text weight="semibold">{tr("Annual")}</Text><Badge variant="success" label={tr("Save {pct}%", { pct: p.savePct })} /></HStack>
+                <Text weight="semibold" className="tnum">{tr("{price} / year", { price: p.annual })}</Text>
+              </HStack>
+              <Text type="supporting" color="secondary">{trNode("{price} a month. Charged once a year until you cancel.", { price: <span className="tnum">{p.perMonth}</span> })}</Text>
+            </VStack>
+          )}
         </SelectableCard>
         <SelectableCard value="monthly" label={tr("Monthly")} padding={3}>
           <VStack gap={0.5}>
@@ -109,6 +141,17 @@ export function ProOffer({ session = null, signedIn = !!session }: { session?: C
             <Text type="supporting" color="secondary">{tr("Charged every month until you cancel.")}</Text>
           </VStack>
         </SelectableCard>
+        {offers.lifetime && (
+          <SelectableCard value="lifetime" label={tr("Lifetime")} padding={3}>
+            <VStack gap={0.5}>
+              <HStack gap={2} vAlign="center" justify="between">
+                <Text weight="semibold">{tr("Lifetime")}</Text>
+                <Text weight="semibold" className="tnum">{tr("{price} once", { price: fp.lifetime })}</Text>
+              </HStack>
+              <Text type="supporting" color="secondary" textWrap="pretty">{tr("One payment, no renewals. Pro stays on for this space.")}</Text>
+            </VStack>
+          </SelectableCard>
+        )}
       </SelectableCardGroup>
 
       {canBuy && session.upgradableSpaces.length > 1 && (
@@ -128,7 +171,7 @@ export function ProOffer({ session = null, signedIn = !!session }: { session?: C
           width="100%"
           label={busy ? tr("Opening secure checkout…") : tr("Continue to payment · {price}", { price })}
           isLoading={busy}
-          onClick={() => go(() => createCheckout(env, session.accessToken, spaceId, plan, currency))}
+          onClick={() => go(() => createCheckout(env, session.accessToken, spaceId, checkoutPlan, currency))}
         />
       ) : env.enabled && !signedIn ? (
         <Button variant="primary" size="lg" width="100%" label={tr("Sign in to get Pro")} href="/app/you" />

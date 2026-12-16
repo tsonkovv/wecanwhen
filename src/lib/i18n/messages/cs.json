@@ -2090,5 +2090,10 @@
   "You’re in {space} with {name}": "Jsi v prostoru {space} s {name}",
   "You’re in {space}": "Jsi v prostoru {space}",
   "{name} joined {space}": "{name} je teď v prostoru {space}",
-  "Save {pct}%": "Ušetříš {pct} %"
+  "Save {pct}%": "Ušetříš {pct} %",
+  "Founding price": "Zakladatelská cena",
+  "{price} a month. Yours while you stay subscribed; later it is {list} a year.": "{price} měsíčně. Platí, dokud máš předplatné; později stojí {list} ročně.",
+  "Lifetime": "Navždy",
+  "{price} once": "{price} jednorázově",
+  "One payment, no renewals. Pro stays on for this space.": "Jedna platba, žádné obnovování. Pro zůstane v tomto prostoru zapnuté."
 }
