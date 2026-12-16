@@ -283,6 +283,9 @@ export function myBalances(s: State): { spaceId: string; currency: Currency; amo
   return out.sort((a, b) => Math.abs(b.amountMinor) - Math.abs(a.amountMinor));
 }
 
+/** Balances count every cost not settled yet; the budget card counts this month only. Say so where both show. */
+export const BALANCE_SCOPE = "Everything not settled yet, from any month.";
+
 function Balances({ s }: WidgetCtx) {
   const anyCosts = s.expenses.some((e) => s.spaces.some((x) => x.id === e.spaceId && x.kind !== "personal" && (!s.activeSpaceId || x.id === s.activeSpaceId)));
   if (!anyCosts) return null;
@@ -299,6 +302,8 @@ function Balances({ s }: WidgetCtx) {
           </HStack>
         </Card>
       ) : (
+        <>
+        <Text type="supporting" color="secondary" className="balance-scope">{BALANCE_SCOPE}</Text>
         <Card padding={0}>
           <List hasDividers>
             {rows.slice(0, 4).map((r) => (
@@ -312,6 +317,7 @@ function Balances({ s }: WidgetCtx) {
             ))}
           </List>
         </Card>
+        </>
       )}
     </Section>
   );
