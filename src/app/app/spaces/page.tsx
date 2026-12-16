@@ -30,8 +30,9 @@ const kindHint: Partial<Record<SpaceKind, string>> = { couple: msg("You and your
 export default function SpacesPage() {
   const s = useAppState()!;
   const router = useRouter();
-  const { tr, trn } = useI18n();
-  const kindName = (k: SpaceKind) => tr(kindLabel[k]);
+  const { tr, trc, trn } = useI18n();
+  // "Home" is also the home screen in Settings, so the space kind has its own context.
+  const kindName = (k: SpaceKind) => (k === "household" ? trc("space", "Home") : tr(kindLabel[k]));
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   const [kind, setKind] = useState<SpaceKind>("friends");
