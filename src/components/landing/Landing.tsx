@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { BRAND } from "@/lib/brand";
-import { Icon, type IconName } from "@/components/Icon";
+import { Icon } from "@/components/Icon";
 import { OpenAppLink, SignInLink } from "@/components/landing/OpenAppLink";
 import { AppScreen } from "@/components/landing/AppScreen";
 import { TogetherHook } from "@/components/landing/TogetherHook";
@@ -36,15 +36,6 @@ export function Landing({ lang }: { lang: SiteLang }) {
     operatingSystem: "Any (web app, installs to the home screen)",
     offers: { "@type": "Offer", price: "0", priceCurrency: "EUR" },
   };
-
-  const heroFeatures: { icon: IconName; tone: string; label: string }[] = [
-    { icon: "calendar", tone: "soft-lilac", label: t("Share schedules") },
-    { icon: "checkCircle", tone: "soft-lime", label: t("Plan together") },
-    { icon: "users", tone: "soft-coral", label: t("Coordinate with anyone") },
-    { icon: "wallet", tone: "soft-sky", label: t("Track expenses") },
-    { icon: "clock", tone: "soft-sky", label: t("Paint your shifts") },
-    { icon: "camera", tone: "soft-lime", label: t("Photo of the day") },
-  ];
 
   const chat: { who: string; text: string; me?: boolean }[] = [
     { who: "Mia", text: t("We need to catch up!! When are you all free?") },
@@ -92,44 +83,18 @@ export function Landing({ lang }: { lang: SiteLang }) {
               {t("Find time. Make plans.")} <span className="lp-hl">{t("Do life together.")}</span>
             </h1>
             <p className="lp-lead">
-              {t("Stop asking “when are you free?” in the group chat. WeCanWhen lines up everyone’s free time, night shifts and rotas included, and turns it into a real plan in three taps. For couples, households, friends and trips.")}
+              {t("See when everyone’s free, night shifts included, and turn it into a plan in three taps.")}
             </p>
             <div className="lp-cta-row">
               <OpenAppLink className="lp-btn lp-btn-lg" />
-              <SignInLink className="lp-btn lp-btn-ghost lp-btn-lg" label={t("I already have an account")} />
+              <SignInLink className="lp-text-link" label={t("I already have an account")} />
             </div>
-            <Link href="/t" className="lp-together">
-              <span className="lp-feat-icon soft-lime"><Icon name="link" size={18} /></span>
-              <span><b>{t("New: one link, no app.")}</b> {t("Send it to your person and see when you’re both free this week.")}</span>
-              <Icon name="arrowRight" size={18} />
-            </Link>
-            <ul className="lp-feat-list">
-              {heroFeatures.map((f) => (
-                <li key={f.icon}>
-                  <span className={`lp-feat-icon ${f.tone}`}><Icon name={f.icon} size={18} /></span>
-                  {f.label}
-                </li>
-              ))}
-            </ul>
           </div>
           <div className="lp-hero-art">
             <div className="lp-hero-glow" />
             <AppScreen name="find-time" alt={t("WeCanWhen Find time: a week grid for you and Jamie with the days you are both free ticked")} className="lp-screen-hero" eager />
             <div className="lp-float lp-float-1"><span className="lp-float-icon soft-lime"><Icon name="check" size={14} /></span><span><b>{t("Sat 19:00")}</b> {t("confirmed")}</span></div>
             <div className="lp-float lp-float-2"><span className="lp-float-icon soft-lilac"><Icon name="clock" size={14} /></span><span>{t("Alex is free from 14:00")}</span></div>
-          </div>
-        </section>
-
-        <section className="lp-strip" aria-label={t("Moments")}>
-          <div className="lp-strip-track">
-            {[0, 1].map((k) => (
-              <div key={k} className="lp-strip-set" aria-hidden={k === 1}>
-                <span>{t("“We can when?” Saturday. Finally.")}</span><i aria-hidden>/</i>
-                <span>{t("The group chat said “sometime.” We found a date.")}</span><i aria-hidden>/</i>
-                <span>{t("Same day off. Actual plans.")}</span><i aria-hidden>/</i>
-                <span>{t("Home, friends, weekends. One place.")}</span><i aria-hidden>/</i>
-              </div>
-            ))}
           </div>
         </section>
 
@@ -144,13 +109,10 @@ export function Landing({ lang }: { lang: SiteLang }) {
             </div>
             <div className="lp-hook-copy">
               <h2>{t("“Sometime soon” is not a plan.")}</h2>
-              <p>{t("Shifts, kids, flatmates and five different calendars. Finding one evening that works shouldn’t take a week of messages.")}</p>
               <p className="lp-hook-answer"><span>{t("WeCanWhen shows the answer on one screen: the hours you’re all free. Then one tap to book it, or a quick vote that actually ends.")}</span></p>
             </div>
           </div>
         </section>
-
-        <TogetherHook lang={lang} />
 
         <section id="how" className="lp-section">
           <div className="lp-section-head">
@@ -176,6 +138,8 @@ export function Landing({ lang }: { lang: SiteLang }) {
           <div className="lp-how-demo"><PlanLoop lang={lang} /></div>
         </section>
 
+        <TogetherHook lang={lang} />
+
         <section id="features" className="lp-section">
           <div className="lp-section-head">
             <h2>{t("Less “who’s doing what?”. More doing it together.")}</h2>
@@ -191,10 +155,8 @@ export function Landing({ lang }: { lang: SiteLang }) {
           </div>
           <ul className="lp-checks">
             <li>{t("Only “free” or “busy” is shared, never event details")}</li>
-            <li>{t("Unknown is never treated as free")}</li>
             <li>{t("No ads, no tracking, no contact scraping")}</li>
             <li>{t("Stored in the EU, visible only to the members of each space")}</li>
-            <li>{t("Export or delete your data any time")}</li>
           </ul>
         </section>
 
