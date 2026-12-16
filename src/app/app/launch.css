@@ -40,15 +40,14 @@
   30% { transform: translateY(-9px); }
 }
 
-/* Ready: the curtain lifts, the icon swells a touch as it goes (like iOS opening an app). */
-html[data-app-ready] .launch { animation: launch-out 360ms cubic-bezier(0.2, 0, 0, 1) forwards; }
-html[data-app-ready] .launch-mark { animation: launch-swell 360ms cubic-bezier(0.2, 0, 0, 1) forwards; }
+/* Ready: the curtain lifts in 200 ms. The icon goes first (120 ms, no swell),
+   so it is never seen floating over the app while the canvas fades. */
+html[data-app-ready] .launch { animation: launch-out 200ms cubic-bezier(0.2, 0, 0, 1) forwards; }
+html[data-app-ready] .launch-mark { animation: launch-out 120ms cubic-bezier(0.2, 0, 0, 1) forwards; }
 html[data-app-ready] .launch-dot { animation: none; }
 @keyframes launch-out { to { opacity: 0; visibility: hidden; } }
-@keyframes launch-swell { to { transform: scale(1.12); } }
 
 @media (prefers-reduced-motion: reduce) {
-  .launch-dot, html[data-app-ready] .launch-mark { animation: none; }
+  .launch-dot { animation: none; }
 }
-html[data-motion="reduced"] .launch-dot,
-html[data-motion="reduced"][data-app-ready] .launch-mark { animation: none; }
+html[data-motion="reduced"] .launch-dot { animation: none; }
