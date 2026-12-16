@@ -39,6 +39,7 @@ import { QuickAdd, QuickIdeas } from "./QuickAdd";
 import { TimelineStart } from "./TimelineStart";
 import { TimelineCard } from "./Timeline";
 import { formatLocale, msg, tr, trn } from "@/lib/i18n";
+import { metaLine } from "@/components/ui/MetaLine";
 // Photo of the day pulls in the gallery and carousel; load it only when its card is on Today.
 const DayPhotos = dynamic(() => import("@/components/app/DayPhotos").then((m) => m.DayPhotos), { ssr: false });
 
@@ -163,7 +164,7 @@ function Upcoming({ s, now, today }: WidgetCtx) {
                   href={`/app/calendar?date=${isoFromMs(e.start)}`}
                   startContent={<Tile hue={hueFor(sp?.kind)}>{new Date(e.start).getDate()}</Tile>}
                   label={<Text weight="semibold">{e.title}</Text>}
-                  description={`${fmtDayShort(e.start)} · ${e.allDay ? tr("All day") : fmtTime(e.start)} · ${sp?.name ?? ""}`}
+                  description={metaLine(`${fmtDayShort(e.start)} · ${e.allDay ? tr("All day") : fmtTime(e.start)} · ${sp?.name ?? ""}`)}
                 />
               );
             })}
@@ -190,7 +191,7 @@ function Polls({ s, today }: WidgetCtx) {
                 href={`/app/space?id=${p.spaceId}&tab=polls`}
                 startContent={<Tile hue="orange"><Icon icon={glyph("poll")} /></Tile>}
                 label={<Text weight="semibold">{p.question}</Text>}
-                description={`${spaceById(s, p.spaceId)?.name ?? ""} · ${votesHidden(p, ME, today) ? tr("votes hidden") : trn(votes, "{n} vote", "{n} votes")}`}
+                description={metaLine(`${spaceById(s, p.spaceId)?.name ?? ""} · ${votesHidden(p, ME, today) ? tr("votes hidden") : trn(votes, "{n} vote", "{n} votes")}`)}
                 endContent={needsDecision(p, today) ? <Badge variant="info" label={tr("Decide")} /> : mine ? <Badge variant="success" label={tr("Voted")} /> : <Badge variant="warning" label={tr("Vote")} />}
               />
             );
@@ -283,6 +284,9 @@ export function myBalances(s: State): { spaceId: string; currency: Currency; amo
   return out.sort((a, b) => Math.abs(b.amountMinor) - Math.abs(a.amountMinor));
 }
 
+/** Balances count every cost not settled yet; the budget card counts this month only. Say so where both show. */
+export const BALANCE_SCOPE = msg("Everything not settled yet, from any month.");
+
 function Balances({ s }: WidgetCtx) {
   const anyCosts = s.expenses.some((e) => s.spaces.some((x) => x.id === e.spaceId && x.kind !== "personal" && (!s.activeSpaceId || x.id === s.activeSpaceId)));
   if (!anyCosts) return null;
@@ -299,6 +303,8 @@ function Balances({ s }: WidgetCtx) {
           </HStack>
         </Card>
       ) : (
+        <>
+        <Text type="supporting" color="secondary" className="balance-scope">{tr(BALANCE_SCOPE)}</Text>
         <Card padding={0}>
           <List hasDividers>
             {rows.slice(0, 4).map((r) => (
@@ -312,6 +318,7 @@ function Balances({ s }: WidgetCtx) {
             ))}
           </List>
         </Card>
+        </>
       )}
     </Section>
   );

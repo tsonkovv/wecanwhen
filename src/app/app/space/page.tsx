@@ -40,6 +40,7 @@ import { listKey } from "@/lib/seenLists";
 import type { ReplayItem } from "@/lib/domain/replay";
 import { useListReplay } from "@/components/app/useListReplay";
 import { formatLocale, tr, trc, trn } from "@/lib/i18n";
+import { BALANCE_SCOPE as SCOPE } from "@/components/today/Widgets";
 import { byWhen } from "@/lib/plan";
 import { SharePlanButton } from "@/components/app/SharePlanButton";
 import { downloadPlanIcs } from "@/lib/calendarFile";
@@ -443,6 +444,7 @@ function Money({ s, sp }: { s: State; sp: Space }) {
         return (
           <VStack key={c} gap={3}>
             <SectionHeader title={tr("Balances · {currency}", { currency: c })} />
+            {!settled && <Text type="supporting" color="secondary" className="balance-scope">{tr(SCOPE)}</Text>}
             {settled ? (
               <Banner status="success" title={tr("All settled up")} />
             ) : (
@@ -498,7 +500,7 @@ function Money({ s, sp }: { s: State; sp: Space }) {
                   swipe={swipeFor(e.id, expenseActions(e.id))}
                   onClick={() => add("expense", { expenseId: e.id })}
                   label={<Text weight="semibold">{e.title}</Text>}
-                  description={`${e.paidBy === ME ? tr("You paid") : tr("{name} paid", { name: nameOf(s, e.paidBy) })} · ${splitWays(e.shares.length)} · ${fmtDayShort(atLocal(e.date, "12:00"))}`}
+                  description={<Text type="supporting" color="secondary">{`${e.paidBy === ME ? tr("You paid") : tr("{name} paid", { name: nameOf(s, e.paidBy) })} · ${splitWays(e.shares.length)} · ${fmtDayShort(atLocal(e.date, "12:00"))}`}</Text>}
                   endContent={
                     <HStack gap={1} vAlign="center">
                       <Text weight="semibold" hasTabularNumbers>{fmt(e.totalMinor, e.currency)}</Text>

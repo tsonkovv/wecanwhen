@@ -114,11 +114,16 @@ export const hhmmFromMs = (ms: number) => {
   const d = new Date(ms);
   return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
 };
+/**
+ * Part of the day for a greeting. Night owls and shift workers open the app after
+ * midnight: until 4 AM it is still the evening, never "Good morning" at 00:20.
+ */
+export const dayPart = (h: number): "morning" | "afternoon" | "evening" => (h < 4 ? "evening" : h < 12 ? "morning" : h < 18 ? "afternoon" : "evening");
 /** "Good morning, Ana." or "Good morning." with no name. */
 export const greeting = (name = "") => {
-  const h = new Date().getHours();
-  if (name) return h < 12 ? tr("Good morning, {name}.", { name }) : h < 18 ? tr("Good afternoon, {name}.", { name }) : tr("Good evening, {name}.", { name });
-  return h < 12 ? tr("Good morning.") : h < 18 ? tr("Good afternoon.") : tr("Good evening.");
+  const part = dayPart(new Date().getHours());
+  if (name) return part === "morning" ? tr("Good morning, {name}.", { name }) : part === "afternoon" ? tr("Good afternoon, {name}.", { name }) : tr("Good evening, {name}.", { name });
+  return part === "morning" ? tr("Good morning.") : part === "afternoon" ? tr("Good afternoon.") : tr("Good evening.");
 };
 /** The three lines of an invitation's date stamp: "Sat", "19", "Dec". */
 export const stampParts = (ms: number) => ({

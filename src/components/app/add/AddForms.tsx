@@ -624,8 +624,12 @@ function PollForm({ s, opts, onDone }: FormProps) {
   // What this space asked before, and what those polls offered (WCW-069).
   const past = useMemo(() => s.polls.filter((p) => p.spaceId === spaceId && p.id !== editing?.id).map((p) => ({ question: p.question, options: p.options.map((o) => o.label), createdAt: p.createdAt })), [s.polls, spaceId, editing?.id]);
   const asks = q.trim() || editing ? [] : questionIdeas(past);
+  // With no question yet, ideas follow the first suggested one, so the sheet reads the same
+  // from + as from a space's Polls tab (WCW-069): real answers, not "Option 1".
+  const about = q.trim() || (editing ? "" : asks[0] ?? "");
+  const hints = optionIdeas(about, past, [], 2);
   // A date poll from Find time is changed by its words only: no food or film ideas for it.
-  const ideas = editing?.options.some((o) => o.start) ? [] : optionIdeas(q, past, labels).slice(0, options.length >= 8 ? 0 : 5);
+  const ideas = editing?.options.some((o) => o.start) ? [] : optionIdeas(about, past, labels).slice(0, options.length >= 8 ? 0 : 5);
   // Two closing days and "Pick day" fit one row on a phone.
   const fri = nextWeekday(addDays(today, 1), 5);
   const closeChips: [string, string][] = [[fri, fri === addDays(today, 1) ? tr("Tomorrow") : fmtWeekdayShort(fri)], [addDays(today, 7), tr("In a week")]];
@@ -656,11 +660,10 @@ function PollForm({ s, opts, onDone }: FormProps) {
       <VStack gap={2}>
         <TextInput label={tr("Question")} value={q} onChange={(v) => { setQ(v); setErr(""); }} placeholder={tr("Where should we eat?")} hasAutoFocus={!opts.title && !editing} autoComplete="off" status={err ? { type: "error", message: err } : undefined} />
         {asks.length > 0 && (
-          <ChipStrip>
-            <HStack gap={2} role="group" aria-label={tr("Things people often ask")}>
-              {asks.map((a) => <span key={a} className="quick-chip"><Button variant="secondary" label={a} onClick={() => { haptic("tap"); setQ(a); setErr(""); }} /></span>)}
-            </HStack>
-          </ChipStrip>
+          // Whole questions wrap onto rows: a sideways strip cut them off mid-word.
+          <HStack gap={2} wrap="wrap" role="group" aria-label={tr("Things people often ask")}>
+            {asks.map((a) => <span key={a} className="quick-chip"><Button variant="secondary" label={a} onClick={() => { haptic("tap"); setQ(a); setErr(""); }} /></span>)}
+          </HStack>
         )}
         {!editing && asksForDate(q) && <Text type="supporting" color="secondary">{tr("Picking a date? Find time compares everyone’s free days and turns the winner into a plan.")}</Text>}
       </VStack>
@@ -669,7 +672,7 @@ function PollForm({ s, opts, onDone }: FormProps) {
         <Text type="label">{tr("Options")}</Text>
         {options.map((o, i) => (
           <span key={i} className={i > 1 ? "quick-chip opt-row" : undefined}>
-            <TextInput label={tr("Option {n}", { n: i + 1 })} isLabelHidden value={o.label} onChange={(v) => { setOption(i, v); setErr(""); }} placeholder={i < 2 ? tr("Option {n}", { n: i + 1 }) : tr("Add an option")} autoComplete="off" />
+            <TextInput label={tr("Option {n}", { n: i + 1 })} isLabelHidden value={o.label} onChange={(v) => { setOption(i, v); setErr(""); }} placeholder={i < 2 ? hints[i] ?? tr("Option {n}", { n: i + 1 }) : tr("Add an option")} autoComplete="off" />
           </span>
         ))}
         {clearing > 0 && <Text type="supporting" color="secondary">{trn(clearing, "Saving clears {n} vote on the options you changed or removed.", "Saving clears {n} votes on the options you changed or removed.")}</Text>}

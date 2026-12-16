@@ -36,6 +36,17 @@ function measure(font: string, size: number): [number, number, number] {
 export function RollingNumber({ value, className }: { value: string; className?: string }) {
   // Runs of digits become columns; everything else stays as whole runs of text (kerning kept).
   const ref = useRef<HTMLSpanElement>(null);
+  // First, before anything reads styles: the strip may move only right after the figure itself changed: a restyle for any
+  // other reason (fonts, theme, a screen coming into view) must never look like a roll.
+  const last = useRef(value);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el || last.current === value) return;
+    last.current = value;
+    el.dataset.rolling = "";
+    const t = window.setTimeout(() => { delete el.dataset.rolling; }, 380 + 25 * 12 + 120);
+    return () => window.clearTimeout(t);
+  }, [value]);
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
