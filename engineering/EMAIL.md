@@ -30,7 +30,7 @@ The SMTP username and the Sender email in Supabase must be the same mailbox: Hos
 Nothing here goes in chat, GitHub or this repo. Tokens and passwords are typed only where named.
 
 1. **Hostinger token.** hPanel → Emails → wecanwhen.app → Agentic Mail → API access → create a token. Scope it to the one mailbox `hello@wecanwhen.app`, with sending allowed. It is shown once.
-2. **Sign-in code template.** Supabase → Authentication → Email Templates. In both **Confirm sign up** and **Magic link or OTP**: subject `Your WeCanWhen code: {{ .Token }}`, body: the whole of `supabase/templates/code.html`. Then send yourself a code from wecanwhen.app to check.
+2. **Sign-in code template.** Supabase → Authentication → Email Templates. In both **Confirm sign up** and **Magic link or OTP**: subject `{{ .Token }} is your WeCanWhen code` (code first, so it shows in the phone notification), body: the whole of `supabase/templates/code.html`. Then send yourself a code from wecanwhen.app to check.
 3. **Deploy and secrets** (after the PR is merged, founder approval: live database change):
    - Apply the migration `20261216110000_user_emails.sql`.
    - Deploy the `email-send` function (`supabase functions deploy email-send`).
