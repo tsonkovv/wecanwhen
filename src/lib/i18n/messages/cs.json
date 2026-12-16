@@ -1984,7 +1984,6 @@
   "Pro is on in {spaces}. Everyone in it can now add up to {n} people.": "Pro je zapnuté v: {spaces}. Všichni v něm teď můžou přidat až {n} lidí.",
   "Back to Today": "Zpět na Dnes",
   "Coming later": "Brzy",
-  "Sign in to upgrade a shared space": "Přihlas se a vylepši sdílený prostor",
   "No shared space to upgrade": "Žádný sdílený prostor k vylepšení",
   "Something went wrong. Please try again.": "Něco se pokazilo. Zkus to znovu.",
   "Thanks! Stripe has your payment.": "Díky! Stripe platbu přijal.",
@@ -2023,5 +2022,6 @@
     "few": "{n} funkce Pro ve Free chybí. Přepni zpět na Pro a uvidíš je.",
     "many": "{n} funkce Pro ve Free chybí. Přepni zpět na Pro a uvidíš je.",
     "other": "{n} funkcí Pro ve Free chybí. Přepni zpět na Pro a uvidíš je."
-  }
+  },
+  "Sign in to get Pro": "Přihlas se a získej Pro"
 }

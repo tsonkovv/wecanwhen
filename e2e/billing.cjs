@@ -63,7 +63,7 @@ const json = (route, body, status = 200) => route.fulfill({ status, contentType:
   await p.click('button:has-text("Start planning")');
   await p.waitForSelector('h1:has-text("Pat")');
   await p.goto(B + '/app/pro', { waitUntil: 'networkidle' });
-  ok(await p.getByRole('link', { name: 'Sign in to upgrade a shared space' }).count() === 1, 'signed out: Pro offers sign-in, not a purchase');
+  ok(await p.getByRole('link', { name: 'Sign in to get Pro' }).count() === 1, 'signed out: Pro offers sign-in, not a purchase');
   // Pro / Free switch (WCW-110): Pro rows fall away, Free's take their place, and come back on Pro.
   const proRow = p.getByText('A shared monthly budget that updates live');
   ok(await proRow.isVisible(), 'Pro page lists what Pro includes');
