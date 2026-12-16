@@ -80,7 +80,7 @@ const measure = (p) => p.evaluate(() => {
       await p.waitForTimeout(500);
       const m = await p.evaluate(() => {
         const all = [...document.querySelectorAll('main .space-tabs .astryx-tab')];
-        const label = (t) => t.querySelector(':scope > span:has(> span[aria-hidden="true"]) > span:not([aria-hidden])');
+        const label = (t) => t.querySelector(':scope > :nth-child(3) > span:not([aria-hidden])');
         const on = all.find((t) => t.hasAttribute('data-selected'));
         const l = label(on);
         return { name: l.textContent, whole: l.scrollWidth <= l.clientWidth + 1 && l.getBoundingClientRect().width > 1, shown: all.filter((t) => label(t).getBoundingClientRect().width > 1).length, smallest: Math.min(...all.map((t) => t.getBoundingClientRect().height)) };
