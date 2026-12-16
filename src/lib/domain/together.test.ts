@@ -1,8 +1,8 @@
 // WCW-032 Free Together: link encoding, overlap and the card's verdict.
 import { describe, expect, it } from "vitest";
 import {
-  BLOCKS, MAX_PEOPLE, decodeTogether, emptyWeek, encodeTogether, isOver, sharedBlocks, verdict, windows, withPerson,
-  type Person, type Together,
+  BLOCKS, MAX_IDEAS, MAX_PEOPLE, decodeTogether, emptyWeek, encodeTogether, isOver, rankIdeas, sharedBlocks, spanDays, verdict, windows, withIdeas, withPerson, type Together,
+  type Person,
 } from "./together";
 
 const M = 0, A = 1, E = 2, N = 3; // morning, afternoon, evening, late night
@@ -115,5 +115,55 @@ describe("isOver", () => {
     expect(isOver(t, "2026-12-20")).toBe(false);
     expect(isOver(t, "2026-12-21")).toBe(true);
     expect(isOver({ ...t, week: "2026-12-28" }, "2027-01-03")).toBe(false);
+  });
+});
+
+describe("spans, ideas and votes (WCW-144)", () => {
+  const p = (name: string, n: number, blocks: number[], votes?: boolean[]) => {
+    const free = emptyWeek(n * 4);
+    blocks.forEach((i) => (free[i] = true));
+    return { name, free, votes };
+  };
+  it("weekends are the next 8 Saturdays and Sundays", () => {
+    // 2026-12-16 is a Wednesday
+    expect(spanDays("2026-12-16", "weekends")).toEqual(["2026-12-19", "2026-12-20", "2026-12-26", "2026-12-27", "2027-01-02", "2027-01-03", "2027-01-09", "2027-01-10"]);
+    expect(spanDays("2026-12-20", "weekends")[0]).toBe("2026-12-20");
+    expect(spanDays("2026-12-16", "fortnight")).toHaveLength(14);
+  });
+  it("a week link without ideas still makes the old v1 link", () => {
+    const t: Together = { v: 1, week: "2026-12-16", people: [p("A", 7, [2])] };
+    expect(encodeTogether(t)[0]).toBe("1");
+    expect(decodeTogether(encodeTogether(t))).toEqual(t);
+  });
+  it("round-trips a weekends link with ideas and votes", () => {
+    const base: Together = { v: 1, week: "2026-12-16", span: "weekends", people: [p("Alex", 8, [2, 3, 30], [true])], ideas: ["Bowling"] };
+    const t = withPerson(withIdeas(base, ["Dinner", "bowling", " "]), p("Sam", 8, [2, 31], [false, true]));
+    expect(t.ideas).toEqual(["Bowling", "Dinner"]);
+    expect(t.people[0].votes).toEqual([true, false]);
+    const code = encodeTogether(t);
+    expect(code[0]).toBe("2");
+    expect(decodeTogether(code)).toEqual(t);
+  });
+  it("ranks ideas by votes, ties in the order added", () => {
+    const t: Together = { v: 1, week: "2026-12-16", people: [p("A", 7, [], [true, true, false]), p("B", 7, [], [false, true, false])], ideas: ["X", "Y", "Z"] };
+    expect(rankIdeas(t).map((r) => [r.text, r.votes])).toEqual([["Y", 2], ["X", 1], ["Z", 0]]);
+  });
+  it("caps ideas and refuses a damaged v2 link", () => {
+    const t = withIdeas({ v: 1, week: "2026-12-16", people: [p("A", 7, [1])] }, ["1", "2", "3", "4", "5", "6", "7"]);
+    expect(t.ideas).toHaveLength(MAX_IDEAS);
+    const code = encodeTogether(t);
+    expect(decodeTogether(code.slice(0, -4))).toBeNull();
+  });
+  it("a window stops at the gap between two weekends", () => {
+    const days = spanDays("2026-12-16", "weekends");
+    // Sunday 20 Dec late night (day 1, block 7) and Saturday 26 Dec morning (day 2, block 8)
+    const shared = emptyWeek(32);
+    shared[7] = shared[8] = true;
+    expect(windows(shared, days)).toHaveLength(2);
+    expect(windows(shared)).toHaveLength(1);
+  });
+  it("isOver looks at the last day of the span", () => {
+    expect(isOver({ v: 1, week: "2026-12-16", span: "fortnight", people: [] }, "2026-12-29")).toBe(false);
+    expect(isOver({ v: 1, week: "2026-12-16", span: "fortnight", people: [] }, "2026-12-30")).toBe(true);
   });
 });
