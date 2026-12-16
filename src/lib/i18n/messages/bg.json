@@ -1981,5 +1981,7 @@
   "Safari’s buttons are down here": "Бутоните на Safari са тук долу",
   "Use the email you signed up with. We’ll send a code, no password.": "Използвай имейла, с който се регистрира. Ще ти пратим код, без парола.",
   "Payment isn’t available right now. Nothing was charged. Please try again later.": "Плащането не е достъпно в момента. Нищо не е таксувано. Опитай отново по-късно.",
-  "Couldn’t reach payments. Check your connection and try again.": "Няма връзка с плащанията. Провери връзката си и опитай отново."
+  "Couldn’t reach payments. Check your connection and try again.": "Няма връзка с плащанията. Провери връзката си и опитай отново.",
+  "By paying, you ask us to start Pro right away. If you withdraw within 14 days, you pay only for the days you had it.": "С плащането ни молиш да включим Pro веднага. Ако се откажеш до 14 дни, плащаш само за дните, в които Pro е било включено.",
+  "By paying, you ask us to start Pro right away. Within 14 days, if you haven’t used the Pro features yet, we refund it in full.": "С плащането ни молиш да включим Pro веднага. Ако до 14 дни функциите на Pro още не са ползвани, ти връщаме цялата сума."
 }
