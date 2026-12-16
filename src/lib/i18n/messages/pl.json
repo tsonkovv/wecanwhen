@@ -1987,7 +1987,6 @@
   "Choose a plan": "Wybierz plan",
   "Billing period": "Okres rozliczeniowy",
   "Annual": "Rocznie",
-  "Save 33%": "Oszczędzasz 33%",
   "{price} / year": "{price} / rok",
   "{price} a month. Charged once a year until you cancel.": "{price} miesięcznie. Płatne raz w roku, dopóki nie anulujesz.",
   "{price} / month": "{price} / miesiąc",
@@ -2097,5 +2096,11 @@
   "Choose your picture": "Wybierz swój obrazek",
   "Your picture is in": "Obrazek ustawiony",
   "Someone is in a space with you": "Ktoś jest już z tobą w przestrzeni",
-  "WeCanWhen is on your phone": "WeCanWhen jest na twoim telefonie"
+  "WeCanWhen is on your phone": "WeCanWhen jest na twoim telefonie",
+  "Save {pct}%": "Oszczędzasz {pct}%",
+  "Founding price": "Cena założycielska",
+  "{price} a month. Yours while you stay subscribed; later it is {list} a year.": "{price} miesięcznie. Twoja, dopóki masz subskrypcję; później {list} rocznie.",
+  "Lifetime": "Dożywotnio",
+  "{price} once": "{price} jednorazowo",
+  "One payment, no renewals. Pro stays on for this space.": "Jedna płatność, bez odnawiania. Pro zostaje włączone w tej przestrzeni."
 }

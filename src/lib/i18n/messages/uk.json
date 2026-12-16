@@ -1987,7 +1987,6 @@
   "Choose a plan": "Обери план",
   "Billing period": "Період оплати",
   "Annual": "Щороку",
-  "Save 33%": "Економія 33%",
   "{price} / year": "{price} / рік",
   "{price} a month. Charged once a year until you cancel.": "{price} на місяць. Списується раз на рік, доки не скасуєш.",
   "{price} / month": "{price} / місяць",
@@ -2097,5 +2096,11 @@
   "Choose your picture": "Обери своє зображення",
   "Your picture is in": "Зображення встановлено",
   "Someone is in a space with you": "У просторі вже є хтось із тобою",
-  "WeCanWhen is on your phone": "WeCanWhen уже на твоєму телефоні"
+  "WeCanWhen is on your phone": "WeCanWhen уже на твоєму телефоні",
+  "Save {pct}%": "Економія {pct}%",
+  "Founding price": "Ціна засновника",
+  "{price} a month. Yours while you stay subscribed; later it is {list} a year.": "{price} на місяць. Твоя, доки підписка діє; згодом {list} на рік.",
+  "Lifetime": "Назавжди",
+  "{price} once": "{price} одноразово",
+  "One payment, no renewals. Pro stays on for this space.": "Один платіж, без продовжень. Pro лишається увімкненим для цього простору."
 }
