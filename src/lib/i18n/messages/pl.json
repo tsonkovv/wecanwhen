@@ -2156,6 +2156,23 @@
   "The weekend": "Weekend",
   "Free again": "Znów za darmo",
   "Reminder": "Przypomnienie",
+  "Pro for this space for as long as WeCanWhen runs.": "Pro dla tej przestrzeni, dopóki działa WeCanWhen.",
+  "Before you go": "Zanim wyjdziesz",
+  "No card needed. Nothing to cancel.": "Bez karty. Nie trzeba niczego anulować.",
+  "How the free trial works": "Jak działa darmowy okres próbny",
+  "We remind you: {n} days of Pro left.": {
+    "one": "Przypomnimy: został {n} dzień Pro.",
+    "few": "Przypomnimy: zostały {n} dni Pro.",
+    "many": "Przypomnimy: zostało {n} dni Pro.",
+    "other": "Przypomnimy: zostało {n} dnia Pro."
+  },
+  "No thanks": "Nie, dziękuję",
+  "Two simple ways to keep Pro in {space}, at today’s prices.": "Dwa proste sposoby, by zachować Pro w {space}, w dzisiejszych cenach.",
+  "Monthly · {price}": "Miesięcznie · {price}",
+  "{space} goes back to Free. Nothing is lost.": "{space} wraca do Free. Nic nie przepada.",
+  "Pro is on for everyone in {space}.": "Pro działa dla wszystkich w {space}.",
+  "Pay once · {price}": "Zapłać raz · {price}",
+  "Day {n}": "Dzień {n}",
   "Tap a day": "Stuknij dzień",
   "Your buttons open for that day. Pick one and it’s marked, so the others see when you’re free.": "Otwierają się twoje przyciski dla tego dnia. Wybierz jeden i dzień jest zaznaczony, więc inni widzą, kiedy masz czas.",
   "Marked. The buttons under your week mark today in one tap.": "Zaznaczone. Przyciski pod tygodniem zaznaczają dzisiaj jednym stuknięciem."
