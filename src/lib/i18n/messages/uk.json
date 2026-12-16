@@ -1987,7 +1987,6 @@
   "Choose a plan": "Обери план",
   "Billing period": "Період оплати",
   "Annual": "Щороку",
-  "Save 33%": "Економія 33%",
   "{price} / year": "{price} / рік",
   "{price} a month. Charged once a year until you cancel.": "{price} на місяць. Списується раз на рік, доки не скасуєш.",
   "{price} / month": "{price} / місяць",
@@ -2090,5 +2089,6 @@
   "Paint when you’re usually busy, and Find time shows when you and the others are free.": "Познач, коли ти зазвичай зайнятий чи зайнята, і Знайти час покаже, коли всі вільні.",
   "You’re in {space} with {name}": "Ти в {space} разом з {name}",
   "You’re in {space}": "Ти в {space}",
-  "{name} joined {space}": "{name} приєднується до {space}"
+  "{name} joined {space}": "{name} приєднується до {space}",
+  "Save {pct}%": "Економія {pct}%"
 }

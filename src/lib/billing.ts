@@ -7,6 +7,7 @@
 
 import { parseCloudConfig } from "./cloud/config";
 import { PLAN_LIMITS } from "./domain/entitlements";
+import { LADDER_ON, LADDER_PRICES, priceLabel, yearlySavingPct } from "./domain/priceLadder";
 import { tr } from "./i18n";
 
 export type Plan = "monthly" | "annual";
@@ -18,6 +19,26 @@ export const PRO_PRICE_LABELS: Record<BillingCurrency, Record<Plan, string>> = {
   CZK: { monthly: "99 Kč", annual: "799 Kč" },
 };
 export const PRO_MEMBER_CAP = PLAN_LIMITS.pro.membersPerSharedSpace;
+
+/** What the Pro page shows for one currency: prices, the yearly price per month and the yearly saving. */
+export interface ProPrices { monthly: string; annual: string; perMonth: string; savePct: number }
+
+/** Yearly price spread over twelve months, rounded down so it never promises less than it costs. */
+function perMonthLabel(c: BillingCurrency, annual: number): string {
+  const m = annual / 12;
+  return c === "EUR" ? `≈ €${(Math.floor(m * 100) / 100).toFixed(2)}` : `≈ ${Math.floor(m)} Kč`;
+}
+
+/**
+ * Prices for the Pro page (T-061). With the price ladder switched on (WCW-D86,
+ * `LADDER_ON` in domain/priceLadder.ts) they come from the ladder; until then
+ * the approved D34 prices stay. Founding and lifetime offers are not part of
+ * this: they need the server's count of places left.
+ */
+export function proPrices(c: BillingCurrency, ladder = LADDER_ON): ProPrices {
+  if (!ladder) return { ...PRO_PRICE_LABELS[c], perMonth: c === "EUR" ? "≈ €3.33" : "≈ 67 Kč", savePct: 33 };
+  return { monthly: priceLabel(c, "monthly"), annual: priceLabel(c, "annual"), perMonth: perMonthLabel(c, LADDER_PRICES[c].annual), savePct: yearlySavingPct(c) };
+}
 
 export interface BillingEnv {
   enabled: boolean;

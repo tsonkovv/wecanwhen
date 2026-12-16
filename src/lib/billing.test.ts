@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { billingEnv, createCheckout, createPortal, isStripeHostedUrl, renewalSentence, upgradableSpaces, type BillingEnv, type SpaceBillingStatus } from "./billing";
+import { billingEnv, createCheckout, createPortal, isStripeHostedUrl, proPrices, renewalSentence, upgradableSpaces, type BillingEnv, type SpaceBillingStatus } from "./billing";
 
 const env: BillingEnv = { enabled: true, supabaseUrl: "https://ref.supabase.co", anonKey: "anon" };
 
@@ -77,5 +77,16 @@ describe("billing setup", () => {
     ];
     const status = new Map([["h", free], ["q", pro]]);
     expect(upgradableSpaces(rows, status)).toEqual([{ id: "a", name: "Alps trip" }, { id: "h", name: "Home" }]);
+  });
+});
+
+describe("proPrices (T-061)", () => {
+  it("keeps today's prices while the ladder is off", () => {
+    expect(proPrices("EUR", false)).toEqual({ monthly: "€4.99", annual: "€39.99", perMonth: "≈ €3.33", savePct: 33 });
+    expect(proPrices("CZK", false).annual).toBe("799 Kč");
+  });
+  it("reads the ladder when it is on", () => {
+    expect(proPrices("EUR", true)).toEqual({ monthly: "€6.99", annual: "€59.99", perMonth: "≈ €4.99", savePct: 28 });
+    expect(proPrices("CZK", true)).toEqual({ monthly: "139 Kč", annual: "1 190 Kč", perMonth: "≈ 99 Kč", savePct: 28 });
   });
 });

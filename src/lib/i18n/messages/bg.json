@@ -1851,7 +1851,6 @@
   "Choose a plan": "Избери план",
   "Billing period": "Период на плащане",
   "Annual": "Годишно",
-  "Save 33%": "Спестяваш 33%",
   "{price} / year": "{price} / година",
   "{price} a month. Charged once a year until you cancel.": "{price} на месец. Таксува се веднъж годишно, докато не откажеш.",
   "{price} / month": "{price} / месец",
@@ -1952,5 +1951,6 @@
   "Paint when you’re usually busy, and Find time shows when you and the others are free.": "Отбележи кога обикновено си зает или заета, и Намери време ще покаже кога всички сте свободни.",
   "You’re in {space} with {name}": "Вече си в {space} с {name}",
   "You’re in {space}": "Вече си в {space}",
-  "{name} joined {space}": "{name} се присъедини към {space}"
+  "{name} joined {space}": "{name} се присъедини към {space}",
+  "Save {pct}%": "Спестяваш {pct}%"
 }

@@ -16,7 +16,7 @@ import { HStack } from "@astryxdesign/core/HStack";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
 import { glyph } from "@/components/ui/glyph";
-import { PRO_PRICE_LABELS } from "@/lib/billing";
+import { proPrices } from "@/lib/billing";
 import { haptic } from "@/lib/prefs";
 import { lockedFeatureView, trialLine } from "@/lib/domain/proExperiment";
 import { countProStep, useProExperiment } from "@/lib/cloud/proExperiment";
@@ -111,7 +111,7 @@ export function ProLockedSheet({
         ) : (
           <VStack gap={3}>
             <Text textWrap="pretty">
-              {tr("This is part of Pro: {price} a year for the whole space, not per person. Everything you use for free stays free.", { price: PRO_PRICE_LABELS.EUR.annual })}
+              {tr("This is part of Pro: {price} a year for the whole space, not per person. Everything you use for free stays free.", { price: proPrices("EUR").annual })}
             </Text>
             <Button variant="primary" size="lg" width="100%" label={tr("See Pro")} href={proHref(spaceId)} onClick={() => countProStep(variant, "see_pro_tapped")} />
           </VStack>

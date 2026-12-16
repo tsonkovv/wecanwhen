@@ -16,7 +16,7 @@ import {
   billingEnv,
   createCheckout,
   createPortal,
-  PRO_PRICE_LABELS,
+  proPrices,
   type BillingCurrency,
   type Plan,
 } from "@/lib/billing";
@@ -31,8 +31,6 @@ export interface CloudBillingSession {
   /** True if this person already pays for Pro somewhere (shows Manage billing). */
   isSponsor: boolean;
 }
-
-const PER_MONTH: Record<BillingCurrency, string> = { EUR: "≈ €3.33", CZK: "≈ 67 Kč" };
 
 function disabledLabel(enabled: boolean, signedIn: boolean): string {
   if (!enabled) return tr("Coming later");
@@ -61,7 +59,7 @@ export function ProOffer({ session = null, signedIn = !!session }: { session?: C
     if (navigator.language?.toLowerCase().startsWith("cs")) setCurrency("CZK");
   }, []);
 
-  const p = PRO_PRICE_LABELS[currency];
+  const p = proPrices(currency);
   const canBuy = env.enabled && !!session && !!spaceId;
 
   async function go(fn: () => Promise<string>) {
@@ -96,10 +94,10 @@ export function ProOffer({ session = null, signedIn = !!session }: { session?: C
         <SelectableCard value="annual" label={tr("Annual")} padding={3}>
           <VStack gap={0.5}>
             <HStack gap={2} vAlign="center" justify="between">
-              <HStack gap={2} vAlign="center"><Text weight="semibold">{tr("Annual")}</Text><Badge variant="success" label={tr("Save 33%")} /></HStack>
+              <HStack gap={2} vAlign="center"><Text weight="semibold">{tr("Annual")}</Text><Badge variant="success" label={tr("Save {pct}%", { pct: p.savePct })} /></HStack>
               <Text weight="semibold" className="tnum">{tr("{price} / year", { price: p.annual })}</Text>
             </HStack>
-            <Text type="supporting" color="secondary">{trNode("{price} a month. Charged once a year until you cancel.", { price: <span className="tnum">{PER_MONTH[currency]}</span> })}</Text>
+            <Text type="supporting" color="secondary">{trNode("{price} a month. Charged once a year until you cancel.", { price: <span className="tnum">{p.perMonth}</span> })}</Text>
           </VStack>
         </SelectableCard>
         <SelectableCard value="monthly" label={tr("Monthly")} padding={3}>

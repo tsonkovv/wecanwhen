@@ -1987,7 +1987,6 @@
   "Choose a plan": "Vyber tarif",
   "Billing period": "Fakturační období",
   "Annual": "Ročně",
-  "Save 33%": "Ušetříš 33 %",
   "{price} / year": "{price} / rok",
   "{price} a month. Charged once a year until you cancel.": "{price} měsíčně. Strháváno jednou ročně, dokud nezrušíš.",
   "{price} / month": "{price} / měsíc",
@@ -2090,5 +2089,6 @@
   "Paint when you’re usually busy, and Find time shows when you and the others are free.": "Zakresli, kdy obvykle nemáš čas, a Najít čas ukáže, kdy máte všichni volno.",
   "You’re in {space} with {name}": "Jsi v prostoru {space} s {name}",
   "You’re in {space}": "Jsi v prostoru {space}",
-  "{name} joined {space}": "{name} je teď v prostoru {space}"
+  "{name} joined {space}": "{name} je teď v prostoru {space}",
+  "Save {pct}%": "Ušetříš {pct} %"
 }
