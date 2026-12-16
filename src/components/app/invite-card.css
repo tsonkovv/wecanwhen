@@ -104,3 +104,13 @@
 }
 @keyframes ic-pen { from { clip-path: inset(0 100% 0 0); } }
 @keyframes ic-thud { from { opacity: 0; transform: translate(-50%, -50%) rotate(-14deg) scale(1.25); } }
+
+/* Suggest an answer (WCW-145): an open slot under the answers, dashed like an empty place card. */
+@layer app-overrides {
+  .poll-suggest { align-self: flex-start; margin-inline-start: -8px; }
+  .poll-suggest-form {
+    padding: 12px;
+    border: 1.5px dashed color-mix(in oklab, var(--color-text-secondary) 45%, transparent);
+    border-radius: 12px;
+  }
+}

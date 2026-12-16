@@ -2177,5 +2177,15 @@
   "Pro is on for everyone in {space}.": "Pro mají všichni v prostoru {space}.",
   "Pay once · {price}": "Zaplatit jednou · {price}",
   "Day {n}": "Den {n}",
-  "button, short for Open app|Open": "Otevřít"
+  "button, short for Open app|Open": "Otevřít",
+  "This poll is gone.": "Tahle anketa už neexistuje.",
+  "This poll has all the answers it can take.": "Do téhle ankety už se další odpověď nevejde.",
+  "Type an answer.": "Napište odpověď.",
+  "Added “{option}” with your vote.": "Přidáno „{option}“ i s vaším hlasem.",
+  "“{option}” was already there. Your vote is on it.": "„{option}“ už v anketě bylo. Váš hlas je u něj.",
+  "Couldn’t add that.": "Tohle se nepodařilo přidat.",
+  "Suggest another time": "Navrhnout jiný čas",
+  "Suggest another answer": "Navrhnout jinou odpověď",
+  "Your answer": "Vaše odpověď",
+  "Add and vote": "Přidat a hlasovat"
 }

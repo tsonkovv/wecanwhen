@@ -11,6 +11,8 @@ import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
 import { Collapsible } from "@astryxdesign/core/Collapsible";
+import { DateInput } from "@astryxdesign/core/DateInput";
+import { TimeInput } from "@astryxdesign/core/TimeInput";
 import { CheckboxInput } from "@astryxdesign/core/CheckboxInput";
 import { ClickableCard } from "@astryxdesign/core/ClickableCard";
 import { EmptyState } from "@astryxdesign/core/EmptyState";
@@ -44,7 +46,7 @@ import { BALANCE_SCOPE as SCOPE } from "@/components/today/Widgets";
 import { byWhen } from "@/lib/plan";
 import { SharePlanButton } from "@/components/app/SharePlanButton";
 import { downloadPlanIcs } from "@/lib/calendarFile";
-import { atLocal, fmtDayShort, fmtTime, stampParts, todayISO } from "@/lib/dates";
+import { atLocal, fmtDayShort, fmtTime, fmtTimeRange, hhmmFromMs, isoFromMs, stampParts, todayISO } from "@/lib/dates";
 import { InviteCard } from "@/components/app/InviteCard";
 import { hueFor } from "@/components/ui/spaceHue";
 import { balances, formatMoney, suggestSettlements, type Currency } from "@/lib/domain/money";
@@ -61,8 +63,12 @@ import { createInviteLink, InviteError } from "@/lib/cloud/sync";
 import { withInviteNames } from "@/lib/domain/inviteLink";
 import { inviteMessage } from "@/lib/inviteText";
 import { cloudEnabled } from "@/lib/cloud/client";
-import { haptic, isOn, usePrefs, type Feature } from "@/lib/prefs";
+import { haptic, isOn, usePrefs, weekStartDay, type Feature } from "@/lib/prefs";
 import { useToast } from "@/components/ui/toast";
+import { withMark } from "@/components/ui/MomentMark";
+import { momentFeel } from "@/lib/moments";
+import { asDate, asTime } from "@/components/ui/dateTypes";
+import { MAX_POLL_OPTIONS, timeLength } from "@/lib/domain/pollSuggest";
 import { spaceLabel } from "@/lib/spaceName";
 
 type TabKey = "shopping" | "tasks" | "polls" | "money" | "notes" | "people";
@@ -350,6 +356,7 @@ function Polls({ s, sp }: { s: State; sp: Space }) {
                   </VStack>
                 );
               })}
+              {!decided && <SuggestAnswer key={`${p.id}:${voter}`} p={p} voter={voter} />}
               {/* One action row under the whole list (WCW-069): Confirm, then Nudge. Nothing to do, no row. */}
               {(leaders.length > 0 || nudging) && (
               <HStack gap={2} vAlign="center" wrap="wrap">
@@ -390,6 +397,73 @@ function Polls({ s, sp }: { s: State; sp: Space }) {
         );
       })}
     </>
+  );
+}
+
+/**
+ * Anyone can add an answer to an open poll (WCW-145): another place, another idea, or on a
+ * date poll another time. Whoever adds it votes for it, so their name shows on it.
+ */
+function SuggestAnswer({ p, voter }: { p: Poll; voter: string }) {
+  const toast = useToast();
+  const [open, setOpen] = useState(false);
+  const [text, setText] = useState("");
+  const len = timeLength(p);
+  // Starts filled with the day after the last time offered, at its hour: a real new time, not one already there.
+  const last = p.options.reduce<number | undefined>((m, o) => (o.start !== undefined && (m === undefined || o.start > m) ? o.start : m), undefined);
+  const [day, setDay] = useState(() => (last !== undefined ? isoFromMs(last + 86_400_000) : todayISO()));
+  const [from, setFrom] = useState(() => (last !== undefined ? hhmmFromMs(last) : "18:00"));
+  const [err, setErr] = useState("");
+  if (p.options.length >= MAX_POLL_OPTIONS) return null;
+  const close = () => { setOpen(false); setText(""); setErr(""); };
+  const submit = () => {
+    const before = p;
+    let time: { start: number; end: number } | undefined;
+    let label = text;
+    if (len) {
+      const start = atLocal(day, from);
+      time = { start, end: start + len };
+      label = `${fmtDayShort(start)} ${fmtTimeRange(start, start + len)}`;
+    }
+    if (!label.trim()) return setErr(tr("Type an answer."));
+    try {
+      const added = actions.suggestPollOption(p.id, label, voter, time);
+      momentFeel("poll");
+      const dismiss = toast({
+        body: withMark("poll", added ? tr("Added “{option}” with your vote.", { option: label.trim() }) : tr("“{option}” was already there. Your vote is on it.", { option: label.trim() })),
+        uniqueID: "undo",
+        endContent: <Button label={tr("Undo")} variant="ghost" size="md" onClick={() => { actions.put("polls", before); dismiss(); }} />,
+      });
+      close();
+    } catch (x) {
+      setErr(x instanceof ActionError ? x.message : tr("Couldn’t add that."));
+    }
+  };
+  if (!open) {
+    return (
+      <span className="poll-suggest">
+        <Button variant="ghost" label={len ? tr("Suggest another time") : tr("Suggest another answer")} icon={<Icon icon={glyph("plus")} />} onClick={() => { haptic("tap"); setOpen(true); }} />
+      </span>
+    );
+  }
+  return (
+    <form className="poll-suggest-form" noValidate onSubmit={(e) => { e.preventDefault(); submit(); }}>
+      <VStack gap={2}>
+        {len ? (
+          <VStack gap={2}>
+            <DateInput label={tr("Day")} value={asDate(day)} onChange={(v) => { if (v) { setDay(v); setErr(""); } }} format="date_weekday" weekStartsOn={weekStartDay()} width="100%" />
+            <TimeInput label={tr("Starts")} value={asTime(from)} onChange={(v) => { if (v) { setFrom(v); setErr(""); } }} width="100%" hourFormat="24h" />
+          </VStack>
+        ) : (
+          <TextInput label={tr("Your answer")} placeholder={tr("Something else")} value={text} onChange={(v) => { setText(v); setErr(""); }} onEnter={submit} enterKeyHint="done" hasAutoFocus autoComplete="off" width="100%" status={err ? { type: "error", message: err } : undefined} />
+        )}
+        {len && err ? <Text type="supporting" role="alert">{err}</Text> : null}
+        <HStack gap={2} justify="end">
+          <Button variant="ghost" label={tr("Cancel")} onClick={close} />
+          <Button variant="primary" type="submit" label={tr("Add and vote")} />
+        </HStack>
+      </VStack>
+    </form>
   );
 }
 

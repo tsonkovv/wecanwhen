@@ -167,6 +167,20 @@ describe("diff and outbox", () => {
     expect(sortForFlush(q).map((o) => `${o.kind}:${o.op}`)).toEqual(["space:put", "task:del"]);
   });
 
+  it("removes a poll's answers in the cloud only after this device took one out (WCW-145)", () => {
+    const poll = { id: "p1", spaceId: S, question: "Dinner?", createdAt: 0, options: [{ id: "a", label: "Pizza", votes: [] }, { id: "b", label: "Sushi", votes: [] }] };
+    const withPoll = { ...base, polls: [poll] };
+    const added = { ...withPoll, polls: [{ ...poll, options: [...poll.options, { id: "c", label: "Thai", votes: ["me"] }] }] };
+    const voted = { ...withPoll, polls: [{ ...poll, options: [{ ...poll.options[0], votes: ["me"] }, poll.options[1]] }] };
+    const edited = { ...withPoll, polls: [{ ...poll, options: [poll.options[0]] }] };
+    expect(diffState(withPoll, added)).toEqual([{ kind: "poll", id: "p1", op: "put" }]);
+    expect(diffState(withPoll, voted)).toEqual([{ kind: "poll", id: "p1", op: "put" }]);
+    expect(diffState(withPoll, edited)).toEqual([{ kind: "poll", id: "p1", op: "put", prune: true }]);
+    // a vote after an edit that hasn't uploaded yet keeps the removal
+    const q = enqueue(enqueue([], diffState(withPoll, edited)), [{ kind: "poll", id: "p1", op: "put" }]);
+    expect(q).toEqual([{ kind: "poll", id: "p1", op: "put", prune: true }]);
+  });
+
   it("export of the whole device becomes an import queue", () => {
     const ops = diffState(emptyState(), base);
     expect(ops).toContainEqual({ kind: "space", id: S, op: "put" });

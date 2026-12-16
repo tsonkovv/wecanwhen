@@ -554,7 +554,8 @@ async function apply(c: SupabaseClient, op: Op) {
       } else check(first);
       if (options.length) check(await c.from("poll_options").upsert(options));
       // A changed poll (WCW-069): options reworded or taken out go, and their votes with them.
-      if (options.length) check(await c.from("poll_options").delete().eq("poll_id", poll.id).not("id", "in", `(${options.map((o) => o.id).join(",")})`));
+      // Only after an edit here: otherwise an answer someone else added meanwhile would go too (WCW-145).
+      if (options.length && op.prune) check(await c.from("poll_options").delete().eq("poll_id", poll.id).not("id", "in", `(${options.map((o) => o.id).join(",")})`));
       // an event still waiting to upload can't be pointed at yet: the event's upload sets the link
       const eventPending = poll.event_id !== null && queue.some((q) => q.kind === "event" && q.id === poll.event_id && q.op === "put");
       check(await c.from("polls").update({
