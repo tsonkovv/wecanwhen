@@ -2087,5 +2087,8 @@
   "Another rota": "Inny grafik",
   "Your hours change, so paint the days you work. A week takes about a minute.": "Twoje godziny się zmieniają, więc zaznacz dni, w które pracujesz. Tydzień zajmie około minuty.",
   "Paint this week": "Zaznacz ten tydzień",
-  "Paint when you’re usually busy, and Find time shows when you and the others are free.": "Zaznacz, kiedy zwykle masz zajęte, a Znajdź czas pokaże, kiedy wszyscy macie wolne."
+  "Paint when you’re usually busy, and Find time shows when you and the others are free.": "Zaznacz, kiedy zwykle masz zajęte, a Znajdź czas pokaże, kiedy wszyscy macie wolne.",
+  "You’re in {space} with {name}": "Jesteś w {space} z {name}",
+  "You’re in {space}": "Jesteś w {space}",
+  "{name} joined {space}": "{name} jest teraz w {space}"
 }

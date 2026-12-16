@@ -2087,5 +2087,8 @@
   "Another rota": "Інший графік",
   "Your hours change, so paint the days you work. A week takes about a minute.": "Твої години змінюються, тож познач дні, коли працюєш. Тиждень займе близько хвилини.",
   "Paint this week": "Позначити цей тиждень",
-  "Paint when you’re usually busy, and Find time shows when you and the others are free.": "Познач, коли ти зазвичай зайнятий чи зайнята, і Знайти час покаже, коли всі вільні."
+  "Paint when you’re usually busy, and Find time shows when you and the others are free.": "Познач, коли ти зазвичай зайнятий чи зайнята, і Знайти час покаже, коли всі вільні.",
+  "You’re in {space} with {name}": "Ти в {space} разом з {name}",
+  "You’re in {space}": "Ти в {space}",
+  "{name} joined {space}": "{name} приєднується до {space}"
 }

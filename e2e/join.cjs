@@ -83,6 +83,64 @@ const HOME = '00000000-0000-4000-8000-0000000000a1';
   ok(new URL(p.url()).searchParams.get('id') === HOME, 'lands in the shared space');
   const profile = await p.evaluate(() => JSON.parse(localStorage.getItem('wcw-data-v1')).profile);
   ok(profile.name === 'Robin', 'the name typed with the email is kept');
+  // T-056 step 3: the space greets the person who joined, naming who invited them.
+  await p.getByText('You’re in Couple with Emma').last().waitFor({ timeout: 5000 });
+  ok(true, 'the space welcomes them by name of who invited (T-056)');
+  await p.reload({ waitUntil: 'networkidle' });
+  await p.waitForTimeout(600);
+  ok(await p.getByText('You’re in Couple').count() === 0, 'the welcome plays once, not on reload');
   ok(errors.length === 0, 'no page errors: ' + JSON.stringify(errors));
+
+  // The inviter (Alex) gets a moment when someone accepts: first look records, a new member announces.
+  {
+    const c2 = await quiet(b, { ...devices['iPhone 13'] });
+    const userA = { ...user, id: A, email: 'alex@example.com' };
+    const jwtA = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: A, role: 'authenticated', exp, email: userA.email })}.sig`;
+    let robinIn = false;
+    const rowsA = () => ({
+      profiles: { id: A, display_name: 'Alex', currency: 'EUR' },
+      spaces: [{ id: HOME, name: 'Couple', kind: 'couple', owner_id: A, created_at: '2026-12-01T10:00:00Z' }],
+      space_members: [
+        { id: '00000000-0000-4000-8000-0000000000b1', space_id: HOME, user_id: A, display_name: 'Alex', role: 'owner' },
+        ...(robinIn ? [{ id: '00000000-0000-4000-8000-0000000000b2', space_id: HOME, user_id: U, display_name: 'Robin', role: 'member' }] : []),
+      ],
+    });
+    await c2.route(`${SB}/**`, async (route) => {
+      const r = route.request();
+      if (r.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: { ...cors, 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' } });
+      const path = new URL(r.url()).pathname;
+      if (path === '/auth/v1/otp') return json(route, {});
+      if (path === '/auth/v1/verify') return json(route, { access_token: jwtA, token_type: 'bearer', expires_in: 3600, expires_at: exp, refresh_token: 'r2', user: userA });
+      if (path === '/auth/v1/user') return json(route, userA);
+      if (path.startsWith('/auth/v1/')) return json(route, {}, 404);
+      if (path.startsWith('/rest/v1/rpc/')) return json(route, null);
+      if (path.startsWith('/rest/v1/')) {
+        const table = path.split('/').pop();
+        if (r.method() !== 'GET') return json(route, []);
+        const data = rowsA()[table];
+        if (table === 'profiles') return json(route, (r.headers()['accept'] || '').includes('vnd.pgrst.object') ? data : [data]);
+        return json(route, data ?? []);
+      }
+      return json(route, {}, 404);
+    });
+    const q = await c2.newPage();
+    const errs = [];
+    q.on('pageerror', (e) => errs.push(e.message));
+    await q.goto(B + '/app?mode=signin', { waitUntil: 'networkidle' });
+    await q.getByRole('textbox', { name: 'Email', exact: true }).fill('alex@example.com');
+    await q.click('button:has-text("Email me a code")');
+    await q.fill('input[aria-label="Sign-in code"]', '1234 5678');
+    await q.waitForSelector('.nav', { timeout: 20000 });
+    await q.waitForTimeout(800);
+    ok(await q.getByText(/joined Couple/).count() === 0, 'the inviter sees nothing on a first look');
+    robinIn = true;
+    await q.reload({ waitUntil: 'networkidle' });
+    await q.getByText('Robin joined Couple').last().waitFor({ timeout: 8000 });
+    ok(true, 'the inviter gets "Robin joined Couple" once Robin is in');
+    await q.reload({ waitUntil: 'networkidle' });
+    await q.waitForTimeout(800);
+    ok(await q.getByText(/joined Couple/).count() === 0, 'and only once');
+    ok(errs.length === 0, 'no page errors for the inviter: ' + JSON.stringify(errs));
+  }
   await b.close();
 })().catch((e) => { console.error(e); process.exit(1); });
