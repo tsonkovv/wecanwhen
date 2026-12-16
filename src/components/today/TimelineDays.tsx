@@ -29,6 +29,7 @@ import { useProSpaces } from "@/lib/proSpaces";
 import { adoptStamp, recordStampUse, useStampUses, useStamps } from "@/lib/stamps";
 import { actions, getState, ME, type State } from "@/lib/store";
 import { tr } from "@/lib/i18n";
+import { tipDone } from "@/lib/tips";
 
 export type DayMark = "free" | "busy" | "mixed" | "unknown";
 
@@ -89,7 +90,7 @@ export function TimelineDays({ week, today, labelFor }: { week: { day: string; m
               className="week-day-btn"
               aria-label={labelFor(day, mark)}
               aria-haspopup="dialog"
-              onClick={(e) => { haptic("select"); setOpen({ day, from: e.currentTarget }); }}
+              onClick={(e) => { haptic("select"); tipDone("day-tap"); setOpen({ day, from: e.currentTarget }); }}
             >
               <span className="week-letter" aria-hidden>{fmtWeekdayNarrow(day)}</span>
               <span className="week-cell" aria-hidden>{parseISODate(day).getDate()}</span>
