@@ -125,6 +125,7 @@ const json = (route, body, status = 200) => route.fulfill({ status, contentType:
 
   // WCW-D92: founding lifetime is buyable any time (no trial running), and the landing's link opens it picked.
   foundingOn = true;
+  homePro = false; // a fresh Free space to buy for
   await p.goto(B + '/app/pro?plan=lifetime', { waitUntil: 'networkidle' });
   const life = p.getByRole('radio', { name: /Lifetime/ });
   await life.waitFor({ timeout: 10000 });
