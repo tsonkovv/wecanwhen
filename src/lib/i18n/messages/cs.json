@@ -2183,12 +2183,12 @@
   "Marked. The buttons under your week mark today in one tap.": "Označeno. Tlačítka pod týdnem označí dnešek jedním ťuknutím.",
   "This poll is gone.": "Tahle anketa už neexistuje.",
   "This poll has all the answers it can take.": "Do téhle ankety už se další odpověď nevejde.",
-  "Type an answer.": "Napište odpověď.",
-  "Added “{option}” with your vote.": "Přidáno „{option}“ i s vaším hlasem.",
-  "“{option}” was already there. Your vote is on it.": "„{option}“ už v anketě bylo. Váš hlas je u něj.",
+  "Type an answer.": "Napiš odpověď.",
+  "Added “{option}” with your vote.": "Přidáno „{option}“ i s tvým hlasem.",
+  "“{option}” was already there. Your vote is on it.": "„{option}“ už v anketě bylo. Tvůj hlas je u něj.",
   "Couldn’t add that.": "Tohle se nepodařilo přidat.",
   "Suggest another time": "Navrhnout jiný čas",
   "Suggest another answer": "Navrhnout jinou odpověď",
-  "Your answer": "Vaše odpověď",
-  "Add and vote": "Přidat a hlasovat"
+  "Your answer": "Tvoje odpověď",
+  "From {from}": "Od: {from}"
 }

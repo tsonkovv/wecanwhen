@@ -2184,11 +2184,11 @@
   "This poll is gone.": "Tej ankiety już nie ma.",
   "This poll has all the answers it can take.": "Ta ankieta nie zmieści już więcej odpowiedzi.",
   "Type an answer.": "Wpisz odpowiedź.",
-  "Added “{option}” with your vote.": "Dodano „{option}” razem z Twoim głosem.",
+  "Added “{option}” with your vote.": "Dodano „{option}” razem z twoim głosem.",
   "“{option}” was already there. Your vote is on it.": "„{option}” już było w ankiecie. Twój głos jest przy tej odpowiedzi.",
   "Couldn’t add that.": "Nie udało się tego dodać.",
   "Suggest another time": "Zaproponuj inny termin",
   "Suggest another answer": "Zaproponuj inną odpowiedź",
   "Your answer": "Twoja odpowiedź",
-  "Add and vote": "Dodaj i zagłosuj"
+  "From {from}": "Od: {from}"
 }

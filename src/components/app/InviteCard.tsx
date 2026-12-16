@@ -89,7 +89,7 @@ export function InviteCard({
           <div className="ic-head">
             <VStack gap={1.5} className="ic-copy">
               <Text type="supporting" color="secondary" className="ic-from">
-                <span className={`ic-dot swatch-dot hue-${hue}`} aria-hidden /> From {from}
+                <span className={`ic-dot swatch-dot hue-${hue}`} aria-hidden /> {tr("From {from}", { from })}
               </Text>
               <Heading level={2} className="ic-title">{title}</Heading>
               {when && (

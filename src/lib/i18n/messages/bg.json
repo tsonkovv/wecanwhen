@@ -2035,12 +2035,12 @@
   "Marked. The buttons under your week mark today in one tap.": "Отбелязано. Бутоните под седмицата отбелязват днес с едно докосване.",
   "This poll is gone.": "Тази анкета вече я няма.",
   "This poll has all the answers it can take.": "В тази анкета повече отговори не се побират.",
-  "Type an answer.": "Напишете отговор.",
-  "Added “{option}” with your vote.": "Добавено „{option}“ заедно с вашия глас.",
-  "“{option}” was already there. Your vote is on it.": "„{option}“ вече беше в анкетата. Гласът ви е за него.",
+  "Type an answer.": "Напиши отговор.",
+  "Added “{option}” with your vote.": "Добавено „{option}“ заедно с твоя глас.",
+  "“{option}” was already there. Your vote is on it.": "„{option}“ вече беше в анкетата. Гласът ти е за него.",
   "Couldn’t add that.": "Това не можа да се добави.",
   "Suggest another time": "Предложи друг час",
   "Suggest another answer": "Предложи друг отговор",
-  "Your answer": "Вашият отговор",
-  "Add and vote": "Добави и гласувай"
+  "Your answer": "Твоят отговор",
+  "From {from}": "От: {from}"
 }

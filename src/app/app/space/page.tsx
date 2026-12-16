@@ -458,10 +458,11 @@ function SuggestAnswer({ p, voter }: { p: Poll; voter: string }) {
           <TextInput label={tr("Your answer")} placeholder={tr("Something else")} value={text} onChange={(v) => { setText(v); setErr(""); }} onEnter={submit} enterKeyHint="done" hasAutoFocus autoComplete="off" width="100%" status={err ? { type: "error", message: err } : undefined} />
         )}
         {len && err ? <Text type="supporting" role="alert">{err}</Text> : null}
-        <HStack gap={2} justify="end">
+        {/* Under 360 px the two buttons stack full width so neither label is cut (cs/pl/uk/bg, QA gate). */}
+        <div className="poll-suggest-actions">
           <Button variant="ghost" label={tr("Cancel")} onClick={close} />
-          <Button variant="primary" type="submit" label={tr("Add and vote")} />
-        </HStack>
+          <Button variant="primary" type="submit" label={tr("Add")} />
+        </div>
       </VStack>
     </form>
   );

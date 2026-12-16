@@ -113,4 +113,9 @@
     border: 1.5px dashed color-mix(in oklab, var(--color-text-secondary) 45%, transparent);
     border-radius: 12px;
   }
+  .poll-suggest-actions { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+  @media (max-width: 359px) {
+    .poll-suggest-actions { flex-direction: column-reverse; align-items: stretch; }
+    .poll-suggest-actions > * { width: 100%; }
+  }
 }
