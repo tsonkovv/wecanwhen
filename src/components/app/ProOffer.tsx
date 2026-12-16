@@ -136,14 +136,15 @@ export function ProOffer({ session = null, signedIn = !!session, moment }: { ses
       )}
       {returned === "cancelled" && <Banner status="info" title={tr("Checkout was cancelled")} description={tr("You have not been charged.")} />}
 
-      <HStack gap={3} vAlign="center" justify="between">
+      {/* Own row: three currency labels don't fit beside the heading at 320 px (QA gate, PR 256). */}
+      <VStack gap={2}>
         <Text type="label">{tr("Choose a plan")}</Text>
         <SegmentedControl label={tr("Currency")} value={currency} onChange={(v) => setCurrency(v as BillingCurrency)}>
           <SegmentedControlItem value="EUR" label="€ EUR" />
           <SegmentedControlItem value="CZK" label="Kč CZK" />
           <SegmentedControlItem value="USD" label="$ USD" />
         </SegmentedControl>
-      </HStack>
+      </VStack>
 
       <SelectableCardGroup label={tr("Billing period")} isLabelHidden orientation="vertical" value={chosen} onChange={(v: string) => setPlan(v as CheckoutPlan)}>
         <SelectableCard value="annual" label={tr("Annual")} padding={3}>
