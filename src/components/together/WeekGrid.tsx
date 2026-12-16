@@ -1,6 +1,6 @@
 "use client";
-import { DAYS } from "@/lib/domain/together";
-import { dayDate, dayMonth, weekdayLong, weekdayShort } from "@/lib/together";
+import { nextDayOf } from "@/lib/domain/together";
+import { dayMonth, weekdayLong, weekdayShort } from "@/lib/together";
 import { haptic } from "@/lib/prefs";
 import { todayISO } from "@/lib/dates";
 import { msg, tr, trc } from "@/lib/i18n";
@@ -17,14 +17,15 @@ const partShort = () => [trc("part of day, short", "Morn."), trc("part of day, s
  * Read-only (result): shared blocks in lime, blocks some people have free show "2/3".
  */
 export function WeekGrid({
-  week,
+  days,
   free,
   onChange,
   counts,
   total,
   reveal,
 }: {
-  week: string;
+  /** the link's days, in order (7, 14, or the weekend days) */
+  days: string[];
   /** editable mode: this person's blocks */
   free?: boolean[];
   onChange?: (next: boolean[]) => void;
@@ -50,7 +51,7 @@ export function WeekGrid({
         <span role={editable ? undefined : "columnheader"} />
         {PART_LABEL.map((label, k) =>
           editable ? (
-            <button key={label} type="button" className="ft-colhead" onClick={() => toggleAll(Array.from({ length: DAYS }, (_, d) => d * 4 + k))} aria-label={tr("{part} every day", { part: tr(label) })}>
+            <button key={label} type="button" className="ft-colhead" onClick={() => toggleAll(days.map((_, d) => d * 4 + k))} aria-label={tr("{part} every day", { part: tr(label) })}>
               <PartName label={label} k={k} />
               <small>{PART_HINT[k]}</small>
             </button>
@@ -62,14 +63,18 @@ export function WeekGrid({
           ),
         )}
       </div>
-      {Array.from({ length: DAYS }, (_, d) => {
-        const date = dayDate(week, d);
+      {days.map((date, d) => {
         const blocks = [0, 1, 2, 3].map((k) => d * 4 + k);
         // Neighbouring marked blocks in a day join into one run, so "free all afternoon and evening" reads as one bar.
         const lit = (k: number) => k >= 0 && k < 4 && (editable ? !!free![d * 4 + k] : !!total && (counts?.[d * 4 + k] ?? 0) === total);
         const join = (k: number) => (lit(k) ? `${lit(k - 1) ? " join-l" : ""}${lit(k + 1) ? " join-r" : ""}` : "");
         return (
-          <div key={date} className={`ft-row${date === today ? " is-today" : ""}`} role={editable ? undefined : "row"}>
+          <div
+            key={date}
+            // A new week (2 weeks) or the next weekend (weekends) starts with a little air above it.
+            className={`ft-row${date === today ? " is-today" : ""}${d > 0 && (!nextDayOf(days[d - 1], date) || d === 7) ? " is-break" : ""}`}
+            role={editable ? undefined : "row"}
+          >
             {editable ? (
               <button type="button" className="ft-day" onClick={() => toggleAll(blocks)} aria-label={tr("All of {day}", { day: weekdayLong(date) })}>
                 <b>{weekdayShort(date)}</b>

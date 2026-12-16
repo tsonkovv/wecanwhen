@@ -18,7 +18,7 @@ import { checkData } from "./domain/validate";
 import { isRepeat, nextAssignee, nextDue, type Repeat } from "./domain/repeat";
 import { clean, type TaskDetails } from "./domain/taskDetails";
 import { recordError } from "./diagnostics";
-import type { Together } from "./domain/together";
+import { daysOf, type Together } from "./domain/together";
 import { personIntervals } from "./together";
 import { isProSpace } from "./proSpaces";
 import { hasPro } from "./pro";
@@ -452,7 +452,7 @@ export const actions = {
     const ids = [ME, ...sp.members.filter((m) => m.id !== ME).map((m) => m.id)];
     const order = [meIndex, ...t.people.map((_, i) => i).filter((i) => i !== meIndex)];
     const entries: AvailabilityEntry[] = order.flatMap((pi, k) =>
-      personIntervals(t.week, t.people[pi]).map((iv) => ({ ...iv, id: uid(), spaceId, memberId: ids[k] })),
+      personIntervals(daysOf(t), t.people[pi]).map((iv) => ({ ...iv, id: uid(), spaceId, memberId: ids[k] })),
     );
     update((st) => ({ availability: [...st.availability, ...entries], activeSpaceId: spaceId }));
     return spaceId;

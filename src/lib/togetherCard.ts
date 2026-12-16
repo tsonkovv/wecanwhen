@@ -5,8 +5,8 @@
  * the names as typed (or initials), the week with the shared blocks in lime and
  * where to find your own. Never shows anything the link doesn't already hold.
  */
-import { DAYS, PARTS, sharedBlocks, verdict, type Together } from "./domain/together";
-import { dayDate, dayMonth, namesLine, topWindows, verdictText, weekdayShort, windowLabel } from "./together";
+import { PARTS, daysOf, rankIdeas, sharedBlocks, verdict, type Together } from "./domain/together";
+import { dayMonth, namesLine, topWindows, verdictText, weekdayShort, windowLabel } from "./together";
 import { formatLocale, msg, tr } from "./i18n";
 
 export type CardShape = "story" | "square";
@@ -77,9 +77,12 @@ export async function drawCard(t: Together, opts: { shape: CardShape; dark: bool
     await Promise.all([document.fonts.load(`800 80px ${display}`), document.fonts.load(`600 32px ${ui}`)]);
   } catch {}
 
-  const v = verdict(t.people);
+  const days = daysOf(t);
+  const DAYS = days.length;
+  const v = verdict(t.people, days);
   const shared = sharedBlocks(t.people);
-  const best = topWindows(shared, 1)[0];
+  const best = topWindows(shared, 1, days)[0];
+  const idea = rankIdeas(t)[0];
   const story = opts.shape === "story";
   const pad = story ? 88 : 72;
 
@@ -101,13 +104,13 @@ export async function drawCard(t: Together, opts: { shape: CardShape; dark: bool
   y += story ? 70 : 56;
   ctx.fillStyle = p.muted;
   ctx.font = `600 ${story ? 40 : 32}px ${ui}`;
-  const week = `${dayMonth(t.week)} – ${dayMonth(dayDate(t.week, DAYS - 1))}`;
+  const week = `${dayMonth(days[0])} – ${dayMonth(days[DAYS - 1])}`;
   ctx.fillText(`${namesLine(t, opts.initialsOnly)} · ${week}`, pad, y);
 
   const headSize = story ? 112 : 84;
   ctx.font = `800 ${headSize}px ${display}`;
   ctx.fillStyle = p.ink;
-  const lines = wrap(ctx, verdictText(v), W - pad * 2);
+  const lines = wrap(ctx, verdictText(v, t.span), W - pad * 2);
   y += story ? 60 : 36;
   for (const line of lines) {
     y += headSize * 1.05;
@@ -117,7 +120,14 @@ export async function drawCard(t: Together, opts: { shape: CardShape; dark: bool
     y += story ? 92 : 64;
     ctx.font = `700 ${story ? 44 : 34}px ${ui}`;
     ctx.fillStyle = p.ink;
-    ctx.fillText(tr("Best bet: {window}", { window: windowLabel(t.week, best) }), pad, y);
+    ctx.fillText(tr("Best bet: {window}", { window: windowLabel(days, best) }), pad, y);
+  }
+  // The plan people voted for (WCW-144): "Bowling · 3 in".
+  if (idea && idea.votes > 0) {
+    y += story ? 64 : 48;
+    ctx.font = `700 ${story ? 40 : 30}px ${ui}`;
+    ctx.fillStyle = p.accent;
+    ctx.fillText(tr("{idea} · {n} in", { idea: idea.text, n: idea.votes }), pad, y);
   }
 
   // week grid: story = days as rows, square = days as columns
@@ -130,7 +140,7 @@ export async function drawCard(t: Together, opts: { shape: CardShape; dark: bool
     const labelW = 150;
     const headH = 50;
     const cw = (W - pad * 2 - labelW - gap * 3) / 4;
-    const ch = Math.min(118, (gridH - headH - gap * 6) / 7);
+    const ch = Math.min(118, (gridH - headH - gap * (DAYS - 1)) / DAYS);
     ctx.font = `700 28px ${ui}`;
     ctx.fillStyle = p.muted;
     PART_SHORT.forEach((label, k) => {
@@ -142,7 +152,7 @@ export async function drawCard(t: Together, opts: { shape: CardShape; dark: bool
       ctx.textAlign = "left";
       ctx.fillStyle = p.ink;
       ctx.font = `800 36px ${ui}`;
-      ctx.fillText(weekdayShort(dayDate(t.week, d)), pad, ry + ch / 2);
+      ctx.fillText(DAYS > 7 ? `${weekdayShort(days[d])} ${Number(days[d].slice(8))}` : weekdayShort(days[d]), pad, ry + ch / 2);
       for (let k = 0; k < PARTS.length; k++) {
         const on = shared[d * 4 + k];
         const x = pad + labelW + k * (cw + gap);
@@ -154,13 +164,13 @@ export async function drawCard(t: Together, opts: { shape: CardShape; dark: bool
   } else {
     const labelW = 160;
     const headH = 44;
-    const cw = (W - pad * 2 - labelW - gap * 6) / 7;
+    const cw = (W - pad * 2 - labelW - gap * (DAYS - 1)) / DAYS;
     const ch = Math.min(110, (gridH - headH - gap * 3) / 4);
     for (let d = 0; d < DAYS; d++) {
       ctx.textAlign = "center";
       ctx.fillStyle = p.ink;
       ctx.font = `800 28px ${ui}`;
-      ctx.fillText(weekdayShort(dayDate(t.week, d)), pad + labelW + d * (cw + gap) + cw / 2, top + headH / 2);
+      ctx.fillText(DAYS > 7 ? weekdayShort(days[d]).slice(0, 2) : weekdayShort(days[d]), pad + labelW + d * (cw + gap) + cw / 2, top + headH / 2);
     }
     for (let k = 0; k < PARTS.length; k++) {
       const ry = top + headH + k * (ch + gap);
