@@ -12,6 +12,7 @@ import { dayTimeline, gapsTogether, timelineUnlocked, type Gap } from "@/lib/tim
 import type { Space, State } from "@/lib/store";
 import { formatLocale, tr, trNode, useI18n } from "@/lib/i18n";
 import { msg } from "@/lib/i18n/msg";
+import { spaceLabel } from "@/lib/spaceName";
 
 /** What people meet for, with how long it takes. The length decides which gaps fit. */
 const ACTIVITIES = [
@@ -119,7 +120,7 @@ function Locked({ space }: { space: Space }) {
       </div>
       <VStack gap={2}>
         <Text weight="semibold">{tr("See everyone’s day on one line")}</Text>
-        <Text type="supporting" color="secondary" textWrap="pretty">{tr("Shifts and busy time side by side, with the hour you’re all free marked: coffee, the gym, dinner. Part of Pro for {space}.", { space: space.name })}</Text>
+        <Text type="supporting" color="secondary" textWrap="pretty">{tr("Shifts and busy time side by side, with the hour you’re all free marked: coffee, the gym, dinner. Part of Pro for {space}.", { space: spaceLabel(space) })}</Text>
         <HStack><Button variant="secondary" size="md" label={tr("See Pro")} href={`/app/pro?space=${encodeURIComponent(space.id)}`} /></HStack>
       </VStack>
     </div>

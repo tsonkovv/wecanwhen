@@ -7,6 +7,7 @@
  *      e2e/setup-payoff.cjs  a done moment per finished setup step, the card grows into Today; reduced motion cuts
  *   3. e2e/update.cjs  PWA update + rollback keep on-device data
  *   4. e2e/contrast.cjs text contrast (WCAG AA) in light, system dark and Dark setting
+ *      e2e/site-languages.cjs /cs /pl /uk /bg landing, browser-language redirect, hreflang, D86 prices, short page
  *   5. e2e/together.cjs Free Together link: sender, guest, card, plan, keep as a space
  *   6. e2e/guide.cjs   first-run tour and What's new: spotlight, skip, replay, updates
  *   7. e2e/settings.cjs Settings: accent, text size, motion, clock, week start, features, start screen
@@ -57,6 +58,8 @@ console.log("\n▶ PWA update and rollback");
 failed += (await run("e2e/update.cjs", ["out"])) ? 1 : 0;
 console.log("\n▶ text contrast, light and dark");
 failed += (await run("e2e/contrast.cjs")) ? 1 : 0;
+console.log("\n▶ Website languages and the short landing");
+failed += (await run("e2e/site-languages.cjs")) ? 1 : 0;
 console.log("\n▶ Free Together link");
 failed += (await run("e2e/together.cjs")) ? 1 : 0;
 console.log("\n▶ tour and What’s new");

@@ -1,6 +1,7 @@
 "use client";
 import { actions, type State } from "@/lib/store";
 import { tr } from "@/lib/i18n";
+import { spaceLabel } from "@/lib/spaceName";
 
 export function SpaceSwitcher({ s, includeAll = true }: { s: State; includeAll?: boolean }) {
   return (
@@ -13,7 +14,7 @@ export function SpaceSwitcher({ s, includeAll = true }: { s: State; includeAll?:
       {s.spaces.map((sp) => (
         <button key={sp.id} type="button" className="chip" aria-pressed={s.activeSpaceId === sp.id} onClick={() => actions.setActiveSpace(sp.id)}>
           <span className={`swatch ${accentFor(sp.kind)}`} aria-hidden />
-          {sp.name}
+          {spaceLabel(sp)}
         </button>
       ))}
     </div>
@@ -32,7 +33,7 @@ export function SpaceSelect({ s, value, onChange, label = tr("Space"), excludePe
       <span>{label}</span>
       <select value={value} onChange={(e) => onChange(e.target.value)} required>
         {s.spaces.filter((x) => !excludePersonal || x.kind !== "personal").map((sp) => (
-          <option key={sp.id} value={sp.id}>{sp.name}</option>
+          <option key={sp.id} value={sp.id}>{spaceLabel(sp)}</option>
         ))}
       </select>
     </label>

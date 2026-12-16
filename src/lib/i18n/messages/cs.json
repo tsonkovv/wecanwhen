@@ -1941,7 +1941,6 @@
     "many": "Vyzkoušeno {tried} z {n}",
     "other": "Vyzkoušeno {tried} z {n}"
   },
-  "you haven’t marked this day": "tenhle den ještě nemáš označený",
   "no times yet from {who}": "zatím bez časů: {who}",
   "No time when everyone’s free": "Žádný čas, kdy máte všichni volno",
   "Everything not settled yet, from any month.": "Všechno, co ještě není vyrovnané, z kteréhokoli měsíce.",
@@ -2102,5 +2101,13 @@
   "{price} a month. Yours while you stay subscribed; later it is {list} a year.": "{price} měsíčně. Platí, dokud máš předplatné; později stojí {list} ročně.",
   "Lifetime": "Navždy",
   "{price} once": "{price} jednorázově",
-  "One payment, no renewals. Pro stays on for this space.": "Jedna platba, žádné obnovování. Pro zůstane v tomto prostoru zapnuté."
+  "One payment, no renewals. Pro stays on for this space.": "Jedna platba, žádné obnovování. Pro zůstane v tomto prostoru zapnuté.",
+  "you haven’t marked these hours": "tyhle hodiny ještě nemáš označené",
+  "Free after a day shift, until 22:00": "Po denní směně volno do 22:00",
+  "WeCanWhen just updated. Here are the changes worth knowing about.": {
+    "one": "WeCanWhen se právě aktualizoval. Tady je změna, o které je dobré vědět.",
+    "few": "WeCanWhen se právě aktualizoval. Tady jsou změny, o kterých je dobré vědět.",
+    "many": "WeCanWhen se právě aktualizoval. Tady jsou změny, o kterých je dobré vědět.",
+    "other": "WeCanWhen se právě aktualizoval. Tady jsou změny, o kterých je dobré vědět."
+  }
 }

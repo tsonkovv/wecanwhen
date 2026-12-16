@@ -32,12 +32,13 @@ import { moment } from "@/lib/moments";
 import { MoreButton, holdKey, swipeFor, type ItemAction } from "./ItemMenu";
 import { tr, trc } from "@/lib/i18n";
 import { repeatShortText } from "@/lib/repeatText";
+import { spaceLabel } from "@/lib/spaceName";
 
 export function PageHeader({ title, subtitle, end, eyebrow }: { title: ReactNode; subtitle?: ReactNode; end?: ReactNode; eyebrow?: ReactNode }) {
   return (
     // Wraps rather than overflows: a long title or button word (Bulgarian, Ukrainian) on a 320 px phone.
     <HStack gap={3} vAlign="center" justify="between" wrap="wrap">
-      <VStack gap={1}>
+      <VStack gap={1} className="page-head-main">
         {eyebrow && <Text type="supporting" color="secondary">{eyebrow}</Text>}
         <Heading level={1} type="display-3" textWrap="balance">{title}</Heading>
         {subtitle && <Text color="secondary">{subtitle}</Text>}
@@ -71,13 +72,13 @@ export function SpaceFilter({ s, includeAll = true }: { s: State; includeAll?: b
       {s.spaces.map((sp) => (
         <ToggleButton
           key={sp.id}
-          label={sp.name}
+          label={spaceLabel(sp)}
           size="md"
           isPressed={s.activeSpaceId === sp.id}
           onPressedChange={(on) => actions.setActiveSpace(on ? sp.id : null)}
           icon={<span className={`swatch-dot hue-${hueFor(sp.kind)}`} aria-hidden />}
         >
-          {sp.name}
+          {spaceLabel(sp)}
         </ToggleButton>
       ))}
     </HStack>

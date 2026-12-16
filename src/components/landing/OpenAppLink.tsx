@@ -4,6 +4,7 @@ import { Icon } from "@/components/Icon";
 import { cloudEnabled } from "@/lib/cloud/client";
 import { useAppState } from "@/lib/store";
 import { noteSignupStep } from "@/lib/signupCount";
+import { useSiteT } from "./SiteLang";
 
 /**
  * The landing's one primary action. New visitors: create a free account
@@ -13,10 +14,11 @@ import { noteSignupStep } from "@/lib/signupCount";
  */
 export function OpenAppLink({ className, fresh, short = false }: { className?: string; fresh?: string; short?: boolean }) {
   const s = useAppState();
+  const { t } = useSiteT();
   const returning = !!s?.profile.onboarded;
   const label = returning
-    ? short ? "Open app" : "Open your planner"
-    : fresh ?? (cloudEnabled ? (short ? "Sign up" : "Create your free account") : short ? "Open app" : "Start planning — it’s free");
+    ? short ? t("Open app") : t("Open your planner")
+    : fresh ?? (cloudEnabled ? (short ? t("Sign up") : t("Create your free account")) : short ? t("Open app") : t("Start planning — it’s free"));
   return (
     <Link href="/app" className={className} onClick={returning || !cloudEnabled ? undefined : () => noteSignupStep("signup_cta")}>
       {label}{!short && <> <Icon name="arrowRight" size={18} /></>}
@@ -25,8 +27,9 @@ export function OpenAppLink({ className, fresh, short = false }: { className?: s
 }
 
 /** "Sign in" for people with an account on another device. Hidden for returning visitors and where accounts are off. */
-export function SignInLink({ className, label = "Sign in" }: { className?: string; label?: string }) {
+export function SignInLink({ className, label }: { className?: string; label?: string }) {
   const s = useAppState();
+  const { t } = useSiteT();
   if (!cloudEnabled || s?.profile.onboarded) return null;
-  return <Link href="/app?mode=signin" className={className}>{label}</Link>;
+  return <Link href="/app?mode=signin" className={className}>{label ?? t("Sign in")}</Link>;
 }

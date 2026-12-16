@@ -24,14 +24,16 @@ const tourRun = (): Run => {
   const all = withInstallStep(steps, INSTALL_STEP, { standalone: isStandalone(), platform: installPlatform(), canPrompt: canPromptInstall() });
   return { kind: "tour", label: tr("Tour of WeCanWhen"), notes: RELEASE_NOTES, steps: all };
 };
-const newsRun = (notes: ReleaseNote[]): Run => ({
+// The count is worked out first: the key scanner (npm run i18n) reads trn(name, "…") calls.
+const changeCount = (notes: ReleaseNote[]) => notes.flatMap((n) => n.highlights).length;
+const newsRun = (notes: ReleaseNote[], count = changeCount(notes)): Run => ({
   kind: "whatsNew",
   label: tr("What’s new"),
   notes,
   steps: [
     {
       title: /^\d/.test(APP_VERSION) ? tr("What’s new in {version}", { version: APP_VERSION }) : tr("What’s new"),
-      body: trn(notes.flatMap((n) => n.highlights).length, "WeCanWhen just updated. Here is the change worth knowing about.", "WeCanWhen just updated. Here are the changes worth knowing about."),
+      body: trn(count, "WeCanWhen just updated. Here is the change worth knowing about.", "WeCanWhen just updated. Here are the changes worth knowing about."),
     },
     ...whatsNewSteps(notes),
   ],

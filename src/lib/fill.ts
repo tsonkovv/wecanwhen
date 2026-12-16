@@ -93,7 +93,12 @@ export function freeAround(entries: Pick<AvailabilityEntry, "spaceId" | "memberI
  * A shift rotation (./domain/rotation.ts) → busy entries for its working days and,
  * if `offFree`, free 08:00–22:00 on days off. Only days the person left empty.
  */
-export function rotationEntries(entries: AvailabilityEntry[], spaceId: string, memberId: string, rotation: Rotation, start: string, days: string[], offFree = true): NewEntry[] {
+/**
+ * Fills `days` from a rota. Working shifts are busy; `offFree` marks days off free
+ * 08:00–22:00; `afterFree` marks the evening after a day shift free until 22:00
+ * (review 2026-12-16: a rota left every work evening unknown, so Find time found nothing).
+ */
+export function rotationEntries(entries: AvailabilityEntry[], spaceId: string, memberId: string, rotation: Rotation, start: string, days: string[], offFree = true, afterFree = offFree): NewEntry[] {
   const out: NewEntry[] = [];
   for (const day of days) {
     if (startingOn(entries, spaceId, memberId, day).length > 0) continue;
@@ -104,6 +109,11 @@ export function rotationEntries(entries: AvailabilityEntry[], spaceId: string, m
     }
     const iv = intervalFrom(day, sh.from, sh.to);
     if (iv.end > iv.start) out.push({ spaceId, memberId, status: "busy", ...iv });
+    // A day shift that ends before 22:00 on the same day leaves the evening free.
+    if (afterFree && sh.kind === "day" && sh.from < sh.to && sh.to < "22:00") {
+      const eve = intervalFrom(day, sh.to, "22:00");
+      if (eve.end > eve.start) out.push({ spaceId, memberId, status: "free", ...eve });
+    }
   }
   return out;
 }

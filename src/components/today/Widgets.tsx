@@ -40,6 +40,7 @@ import { TimelineStart } from "./TimelineStart";
 import { TimelineCard } from "./Timeline";
 import { formatLocale, msg, tr, trn } from "@/lib/i18n";
 import { metaLine } from "@/components/ui/MetaLine";
+import { spaceLabel } from "@/lib/spaceName";
 // Photo of the day pulls in the gallery and carousel; load it only when its card is on Today.
 const DayPhotos = dynamic(() => import("@/components/app/DayPhotos").then((m) => m.DayPhotos), { ssr: false });
 
@@ -74,7 +75,7 @@ function NextTime({ s }: WidgetCtx) {
             <AvatarGroup size="sm">
               {next.space.members.map((m) => <Avatar key={m.id} name={m.id === ME ? s.profile.name : m.name} src={avatarSrc(m.id === ME ? s.profile.avatar : m.avatar)} />)}
             </AvatarGroup>
-            <Text color="secondary">{next.space.name}</Text>
+            <Text color="secondary">{spaceLabel(next.space)}</Text>
           </HStack>
           <HStack gap={2} wrap="wrap">
             <Button variant="primary" label={tr("Plan something")} icon={<Icon icon={glyph("plus")} />} onClick={() => add("event", { date: isoFromMs(next.window.start), spaceId: next.space.id })} />

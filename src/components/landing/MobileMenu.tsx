@@ -5,17 +5,20 @@
  * choosing a link, and returns focus to the button.
  */
 import { useEffect, useId, useRef, useState } from "react";
+import { useSiteT } from "./SiteLang";
+import { m } from "@/lib/site/t";
 
 const links = [
-  ["#why", "Why WeCanWhen"],
-  ["#features", "Features"],
-  ["#how", "How it works"],
-  ["#pricing", "Pricing"],
-  ["#faq", "Questions"],
+  ["#problem", m("Why WeCanWhen")],
+  ["#features", m("Features")],
+  ["#how", m("How it works")],
+  ["#pricing", m("Pricing")],
+  ["#faq", m("Questions")],
 ] as const;
 
 export function MobileMenu() {
   const [open, setOpen] = useState(false);
+  const { t } = useSiteT();
   const id = useId();
   const btn = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
@@ -37,12 +40,12 @@ export function MobileMenu() {
     <div className="lp-menu">
       <button ref={btn} type="button" className="lp-menu-btn" aria-expanded={open} aria-controls={id} onClick={() => setOpen((o) => !o)}>
         <span className="lp-menu-icon" aria-hidden="true"><i /><i /></span>
-        <span className="sr-only">{open ? "Close menu" : "Menu"}</span>
+        <span className="sr-only">{open ? t("Close menu") : t("Menu")}</span>
       </button>
       <div ref={panel} id={id} className="lp-menu-panel" data-open={open || undefined} hidden={!open}>
-        <nav aria-label="Sections">
+        <nav aria-label={t("Sections")}>
           {links.map(([href, label]) => (
-            <a key={href} href={href} onClick={() => setOpen(false)}>{label}</a>
+            <a key={href} href={href} onClick={() => setOpen(false)}>{t(label)}</a>
           ))}
         </nav>
       </div>

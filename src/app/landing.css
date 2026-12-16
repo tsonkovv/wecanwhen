@@ -105,7 +105,7 @@
 .lp-section-head { max-width: 720px; margin-bottom: 32px; }
 .lp-section-head h2, .lp-section h2 { font-size: clamp(30px, 4.6vw, 50px); line-height: 1.05; font-weight: 800; margin: 8px 0 16px; }
 .lp-section-head p { font-size: 18px; color: var(--muted); }
-.lp-kicker { font-size: 13px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--lp-kicker); }
+.lp-kicker { font-size: 15px; font-weight: 700; color: var(--lp-kicker); }
 :root[data-theme="dark"] .lp-kicker { color: var(--periwinkle); }
 
 
@@ -506,3 +506,33 @@
   .lp-rota-row > :nth-child(n + 9) { display: none; }
   .lp-rota-cell { font-size: 10px; min-height: 34px; }
 }
+
+/* Shorter landing (new-user review 2026-12-16). Phones: the feature rows are one
+   sideways row of cards that snap, so seven features take one screen, not ten.
+   Desktop keeps the alternating rows. Section tops clear the sticky header. */
+.lp-section { scroll-margin-top: 76px; }
+@media (max-width: 859px) {
+  .lp-show { display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; margin-inline: -20px; padding: 4px 20px 20px; scroll-padding-inline: 20px; scrollbar-width: none; }
+  .lp-show::-webkit-scrollbar { display: none; }
+  .lp-show-row { flex: 0 0 min(86%, 380px); scroll-snap-align: start; align-content: start; }
+  .lp-show-points { display: none; }
+  .lp-show-art { height: 300px; }
+  @supports (animation-timeline: view()) {
+    /* The cards come in sideways, so they rise against the row's own scroll. */
+    .lp-show-row { animation-timeline: view(inline); animation-range: entry 0% entry 80%; }
+  }
+}
+.lp-foot-links a[aria-current="page"] { text-decoration: underline; text-underline-offset: 4px; }
+/* Longer button words (Bulgarian, Ukrainian) wrap inside the closing card instead of pushing it wider. */
+.lp-final > * { min-width: 0; max-width: 100%; }
+.lp-final-ctas .lp-btn, .lp-cta-row .lp-btn { white-space: normal; text-align: center; padding-block: 10px; }
+/* Free Together hook without Astryx (no client script): the same look in the landing's own classes. */
+.lp-together-copy { display: grid; gap: 20px; justify-items: start; }
+.lp-together-copy h2 { margin: 0; font-size: clamp(30px, 4.4vw, 48px); line-height: 1.08; font-weight: 800; text-wrap: balance; }
+.lp-together-copy .lp-lead { max-width: 60ch; margin: 0; }
+.lp-together-copy .lp-cta-row { margin: 0; }
+.lp-tag { display: inline-flex; align-items: center; min-height: 32px; padding: 4px 14px; border-radius: 999px; font-size: 15px; font-weight: 700; background: var(--shared); color: var(--on-pastel); }
+.lp-walk-text { display: flex; gap: 10px; align-items: flex-start; }
+.lp-walk-n { font-family: var(--font-display); font-weight: 800; font-size: 26px; line-height: 1; color: var(--lp-accent-text); font-variant-numeric: tabular-nums; }
+.lp-walk-text h3 { margin: 0 0 4px; font-size: 16px; font-weight: 700; }
+.lp-walk-text p { margin: 0; color: var(--muted); font-size: 15px; line-height: 1.45; text-wrap: pretty; }

@@ -75,6 +75,13 @@ const measure = (p) => p.evaluate(() => {
     const tabs = p.locator('main .space-tabs .astryx-tab');
     const n = await tabs.count();
     ok(n === 6, `${width} px: a shared space has six tabs`);
+    // First visits: every tab shows its name until each has been opened once (review 2026-12-16).
+    const named = () => p.evaluate(() => [...document.querySelectorAll('main .space-tabs .astryx-tab > :nth-child(3) > span:not([aria-hidden])')].filter((l) => l.getBoundingClientRect().width > 1).length);
+    await p.waitForTimeout(500);
+    ok(await named() === n, `${width} px: on a first visit every space tab shows its name`);
+    for (let i = n - 1; i >= 0; i--) await tabs.nth(i).click();
+    await p.waitForTimeout(500);
+    ok(await named() === 1, `${width} px: once each tab was opened, only the open one keeps its name`);
     for (let i = 0; i < n; i++) {
       await tabs.nth(i).click();
       await p.waitForTimeout(500);

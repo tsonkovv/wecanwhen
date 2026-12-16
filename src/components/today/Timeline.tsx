@@ -35,6 +35,7 @@ import { gapsTogether, timelineUnlocked, todayHours, type Gap } from "@/lib/time
 import type { WidgetCtx } from "./Widgets";
 import { ProLock } from "./ProPrompt";
 import { tr, trn } from "@/lib/i18n";
+import { spaceLabel } from "@/lib/spaceName";
 
 /** One hour on the strip, in px: about four hours fit beside the faces on a phone. */
 const HOUR_PX = 72;
@@ -97,7 +98,7 @@ export function TimelineCard({ s, now, today, top }: Pick<WidgetCtx, "s" | "now"
     </Text>
   ) : space && !unlocked && hasMarkedTime(s.availability, ME) ? (
     <HStack justify="between" vAlign="center" gap={3}>
-      <Text type="supporting" color="secondary" textWrap="pretty">{tr("See everyone in {space} on the timeline, and when you’re all free.", { space: space.name })}</Text>
+      <Text type="supporting" color="secondary" textWrap="pretty">{tr("See everyone in {space} on the timeline, and when you’re all free.", { space: spaceLabel(space) })}</Text>
       <span className="no-shrink"><ProLock /></span>
     </HStack>
   ) : null;

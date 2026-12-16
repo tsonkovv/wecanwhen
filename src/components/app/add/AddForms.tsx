@@ -46,6 +46,7 @@ import { ActionError, actions, FORMER_MEMBER, spaceById, ME, parseQty, type Expe
 import { haptic, weekStartDay } from "@/lib/prefs";
 import { formatLocale, msg, tr, trc, trn } from "@/lib/i18n";
 import { repeatText } from "@/lib/repeatText";
+import { spaceLabel } from "@/lib/spaceName";
 
 /** "45 min", "1 h 30 min" in the app language. */
 const lengthText = (mins: number) => {
@@ -821,7 +822,7 @@ function ExpenseForm({ s, opts, onDone }: FormProps) {
         <Card variant="muted" padding={3}>
           <HStack gap={2} vAlign="start">
             <Icon icon={glyph("users")} color="secondary" />
-            <Text type="supporting" color="secondary">{tr("Only you are in {space} so far, so this is noted as yours. Once others join, you can split it with them.", { space: sp.name })}</Text>
+            <Text type="supporting" color="secondary">{tr("Only you are in {space} so far, so this is noted as yours. Once others join, you can split it with them.", { space: spaceLabel(sp) })}</Text>
           </HStack>
         </Card>
       ) : sp.members.length <= 6 ? (

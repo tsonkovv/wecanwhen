@@ -6,7 +6,8 @@
 .ft-main { flex: 1; width: 100%; max-width: 560px; margin: 0 auto; padding: 8px 16px 32px; display: flex; flex-direction: column; gap: 16px; }
 .ft-main h1 { font-size: clamp(28px, 7vw, 36px); line-height: 1.1; text-wrap: balance; outline: none; }
 .ft-main h2 { font-size: 20px; }
-.ft-kicker { margin: 0; font-size: 13px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--primary); }
+/* Sentence case, no shouting capitals (handcrafted rule; review 2026-12-16). */
+.ft-kicker { margin: 0; font-size: 15px; font-weight: 700; color: var(--primary); }
 .ft-lead { margin: 0; color: var(--text); font-size: 16px; text-wrap: pretty; }
 .ft-muted { margin: 0; color: var(--muted); font-size: 14px; font-weight: 400; }
 .ft-status { margin: 0; min-height: 1.4em; color: var(--ink); font-size: 14px; font-weight: 700; }
@@ -57,8 +58,9 @@ span.ft-cell.is-shared { background: var(--shared); color: #2E1649; }
 .ft-copy { display: flex; gap: 8px; }
 .ft-copy input { flex: 1; min-width: 0; font-size: 14px; color: var(--muted); }
 .ft-copy .chip { min-height: 48px; }
-.ft-cardbtns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-@media (max-width: 359px) { .ft-cardbtns { grid-template-columns: 1fr; } }
+/* Each button keeps its label on one line; they stack when both don't fit. */
+.ft-cardbtns { display: flex; flex-wrap: wrap; gap: 8px; }
+.ft-cardbtns .btn { flex: 1 1 auto; white-space: nowrap; }
 .ft-check { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 15px; color: var(--text); }
 .ft-check input { width: 20px; height: 20px; accent-color: var(--violet); }
 .ft-keep { margin-top: 8px; padding: 16px; border-radius: var(--radius); background: var(--lilac-soft); }

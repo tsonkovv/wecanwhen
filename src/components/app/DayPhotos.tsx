@@ -41,6 +41,7 @@ import { DoneButton, holdDone } from "@/components/ui/DoneButton";
 import { ME, memberName, spaceById, type State } from "@/lib/store";
 import { tr, trc, trn, useI18n } from "@/lib/i18n";
 import "./day-photos.css";
+import { spaceLabel } from "@/lib/spaceName";
 
 const errText = (e: unknown) => (e instanceof Error && e.message ? e.message : tr("Something went wrong. Try again in a moment."));
 const heartsText = (n: number) => trn(n, "{n} heart", "{n} hearts");
@@ -360,7 +361,7 @@ function ShareSheet({ s, draft, spaceIds, onClose }: { s: State; draft: { file: 
           variant="primary"
           size="lg"
           width="100%"
-          label={sp ? tr("Share with {space}", { space: sp.name }) : tr("Share")}
+          label={sp ? tr("Share with {space}", { space: spaceLabel(sp) }) : tr("Share")}
           isDone={shared}
           doneLabel={tr("Shared")}
           isLoading={busy}

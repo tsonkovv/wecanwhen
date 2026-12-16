@@ -125,7 +125,7 @@ const icsDate = (d, hh) => `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.ge
   for (let i = 0; i < 3; i++) await p.getByRole('button', { name: 'Next week' }).click();
   const rota = await states();
   ok(rota.every((s) => s !== 'unknown'), `three weeks ahead is filled from the rota (${rota.join(' ')})`);
-  ok(rota.includes('busy') && rota.includes('free'), 'shifts are busy and days off are free');
+  ok(rota.includes('mixed') && rota.includes('free'), 'day shifts are busy with the evening free after (mixed), days off are free');
 
   // ---------- shift-worker landing test page (WCW-050) ----------
   await p.goto(B + '/shifts');
