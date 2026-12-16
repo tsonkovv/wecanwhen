@@ -16,6 +16,11 @@ export interface Op {
   spaceId?: string;
   /** Failed upload attempts that may succeed later (WCW-036). A newer change to the row starts again at 0. */
   attempts?: number;
+  /**
+   * polls only: this device took answers out (an edit), so the upload removes answers it no
+   * longer has. Without it nothing is removed, so an answer someone else just added stays (WCW-145).
+   */
+  prune?: boolean;
 }
 
 export const COLLECTIONS: Record<ItemKind, keyof CloudData> = {
@@ -68,13 +73,21 @@ export function diffState(prev: State, next: State): Op[] {
     const nextIds = new Set<string>();
     for (const x of after) {
       nextIds.add(x.id);
-      if (prevById.get(x.id) !== x) ops.push({ kind, id: x.id, op: "put" });
+      const was = prevById.get(x.id);
+      if (was === x) continue;
+      ops.push(kind === "poll" && was && droppedOption(was as never, x as never) ? { kind, id: x.id, op: "put", prune: true } : { kind, id: x.id, op: "put" });
     }
     // History lines leave a device when they age out of its short window; that is not a delete for everyone.
     if (kind === "activity") continue;
     for (const x of before) if (!nextIds.has(x.id) && spaceStillExists(x, nextSpaces)) ops.push({ kind, id: x.id, op: "del" });
   }
   return ops;
+}
+
+/** An answer the poll had before is gone from it now. */
+function droppedOption(before: { options: { id: string }[] }, after: { options: { id: string }[] }) {
+  const now = new Set(after.options.map((o) => o.id));
+  return before.options.some((o) => !now.has(o.id));
 }
 
 /** Items removed because their whole space was deleted are removed by the database cascade. */
@@ -88,8 +101,10 @@ export function enqueue(queue: Op[], ops: Op[]): Op[] {
   const byKey = new Map(queue.map((o) => [opKey(o), o]));
   for (const o of ops) {
     const k = opKey(o);
+    const was = byKey.get(k);
     byKey.delete(k); // re-insert at the end to keep causal order
-    byKey.set(k, o);
+    // a poll edit still waiting to upload keeps its removals when a vote follows it
+    byKey.set(k, was?.prune && o.op === "put" && !o.prune ? { ...o, prune: true } : o);
   }
   return [...byKey.values()];
 }
