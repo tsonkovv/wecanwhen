@@ -455,7 +455,8 @@ function Money({ s, sp }: { s: State; sp: Space }) {
                       key={id}
                       startContent={<Avatar name={id === ME ? s.profile.name : memberName(s, id)} src={avatarSrc(memberAvatar(s, id))} size="md" tooltip={false} />}
                       label={nameOf(s, id)}
-                      endContent={<Text weight="semibold" hasTabularNumbers className={v > 0 ? "money-pos" : "money-neg"}>{v > 0 ? tr("gets back {amount}", { amount: fmt(v, c) }) : tr("owes {amount}", { amount: fmt(-v, c) })}</Text>}
+                      // Under the name, not beside it: "має віддати 1 162,50 EUR" squeezed the name to "J…" at 320 px.
+                      description={<Text weight="semibold" hasTabularNumbers className={v > 0 ? "money-pos" : "money-neg"}>{v > 0 ? tr("gets back {amount}", { amount: fmt(v, c) }) : tr("owes {amount}", { amount: fmt(-v, c) })}</Text>}
                     />
                   ))}
                 </List>
@@ -470,12 +471,16 @@ function Money({ s, sp }: { s: State; sp: Space }) {
                     <ListItem
                       key={i}
                       label={<HStack gap={1} vAlign="center"><Text weight="semibold">{nameOf(s, x.from)}</Text><Icon icon={glyph("arrowRight")} size="sm" color="secondary" /><Text weight="semibold">{nameOf(s, x.to)}</Text></HStack>}
-                      description={<Text type="supporting" color="secondary" hasTabularNumbers>{fmt(x.amountMinor, c)}</Text>}
-                      endContent={
-                        <HStack gap={1} vAlign="center">
-                          {x.to === ME && <Button variant="ghost" size="md" label={tr("Remind")} onClick={() => void remind(x)} />}
-                          <Button variant="secondary" size="md" label={tr("Mark paid")} onClick={() => setPaying(x)} />
-                        </HStack>
+                      // Buttons sit under the amount: beside it, longer words ("Позначити сплаченим") pushed
+                      // the amount into a one-character column at 320 px.
+                      description={
+                        <VStack gap={2}>
+                          <Text type="supporting" color="secondary" hasTabularNumbers>{fmt(x.amountMinor, c)}</Text>
+                          <HStack gap={1} vAlign="center" wrap="wrap">
+                            <Button variant="secondary" size="md" label={tr("Mark paid")} onClick={() => setPaying(x)} />
+                            {x.to === ME && <Button variant="ghost" size="md" label={tr("Remind")} onClick={() => void remind(x)} />}
+                          </HStack>
+                        </VStack>
                       }
                     />
                   ))}

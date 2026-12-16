@@ -204,7 +204,13 @@ function CalendarInner({ initial }: { initial: string }) {
                     key={a.id}
                     startContent={<Badge variant={a.status === "free" ? "success" : "warning"} label={a.status === "free" ? tr("Free") : tr("Busy")} />}
                     label={memberName(s, a.memberId)}
-                    endContent={<Text type="supporting" color="secondary" hasTabularNumbers>{fmtTime(a.start)}–{fmtTime(a.end)}{a.end > rangeEnd || a.start < rangeStart ? ` · ${tr("overnight")}` : ""}</Text>}
+                    endContent={
+                      // Two lines, so a long word for "overnight" (pl, uk) never squeezes the name to "Ja…" at 320 px.
+                      <VStack gap={0} hAlign="end">
+                        <Text type="supporting" color="secondary" hasTabularNumbers>{fmtTime(a.start)}–{fmtTime(a.end)}</Text>
+                        {(a.end > rangeEnd || a.start < rangeStart) && <Text type="supporting" color="secondary">{tr("overnight")}</Text>}
+                      </VStack>
+                    }
                   />
                 ))}
               </List>

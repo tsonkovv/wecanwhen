@@ -201,11 +201,13 @@ export default function FindTimePage() {
         </VStack>
       </Card>
 
-      <HStack gap={3} vAlign="center" justify="between">
+      <HStack gap={3} vAlign="center" justify="between" wrap="wrap">
         <Text type="label">{tr("At least")}</Text>
-        <SegmentedControl label={tr("Minimum length")} value={String(minHours)} onChange={(v) => setMinHours(Number(v))}>
-          {[1, 2, 3, 4].map((h) => <SegmentedControlItem key={h} value={String(h)} label={`${h} h`} />)}
-        </SegmentedControl>
+        <span className="no-shrink">
+          <SegmentedControl label={tr("Minimum length")} value={String(minHours)} onChange={(v) => setMinHours(Number(v))}>
+            {[1, 2, 3, 4].map((h) => <SegmentedControlItem key={h} value={String(h)} label={`${h} h`} />)}
+          </SegmentedControl>
+        </span>
       </HStack>
 
       <VStack gap={3} as="section" aria-labelledby="conf-h">

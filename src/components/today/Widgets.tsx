@@ -60,9 +60,9 @@ function NextTime({ s }: WidgetCtx) {
     return (
       <Card variant="green" padding={5} elevation="low">
         <VStack gap={3}>
-          <HStack justify="between" vAlign="center">
+          <HStack justify="between" vAlign="center" gap={2} wrap="wrap">
             <Text type="label" color="secondary">{tr("Next shared time")}</Text>
-            <Badge variant="success" label={tr("Confirmed")} icon={<Icon icon={glyph("check")} />} />
+            <span className="no-shrink"><Badge variant="success" label={tr("Confirmed")} icon={<Icon icon={glyph("check")} />} /></span>
           </HStack>
           <VStack gap={1}>
             <Heading level={2} type="display-3">{fmtDayShort(next.window.start)}</Heading>
