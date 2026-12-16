@@ -52,7 +52,7 @@ const span = (ms: number) => {
 };
 
 /** The timeline card. `top` (Today puts your week there) sits above the strip. */
-export function TimelineCard({ s, now, today, top }: Pick<WidgetCtx, "s" | "now" | "today"> & { top?: ReactNode }) {
+export function TimelineCard({ s, now, today, top, quietWhenEmpty = false }: Pick<WidgetCtx, "s" | "now" | "today"> & { top?: ReactNode; /** nothing on the hours: leave the empty ruler out */ quietWhenEmpty?: boolean }) {
   const add = useAdd();
   const pro = useEntitledSpaces();
   const scroller = useRef<HTMLDivElement>(null);
@@ -78,6 +78,8 @@ export function TimelineCard({ s, now, today, top }: Pick<WidgetCtx, "s" | "now"
   const ticks = Array.from({ length: Math.round((h.end - h.start) / HOUR_MS) }, (_, i) => h.start + i * HOUR_MS);
   const allMarked = rows.every((r) => r.segs.some((g) => g.state !== "unknown"));
   const planH = h.lanes * ROW - 4;
+  // An empty Timeline leads with how to start; an hour ruler with nothing on it adds nothing.
+  const quiet = quietWhenEmpty && h.plans.length === 0 && rows.every((r) => r.segs.every((g) => g.state === "unknown"));
 
   const plan = (g: Gap) => {
     haptic("tap");
@@ -106,7 +108,7 @@ export function TimelineCard({ s, now, today, top }: Pick<WidgetCtx, "s" | "now"
   return (
       <Card padding={0}>
         {top && <VStack gap={0} className="hrs-top">{top}</VStack>}
-        <div className="hrs">
+        {!quiet && <div className="hrs">
           {/* Faces and icons stay put; only the hours move. */}
           <div className="hrs-faces" aria-hidden>
             <span className="hrs-face is-tick" />
@@ -168,7 +170,7 @@ export function TimelineCard({ s, now, today, top }: Pick<WidgetCtx, "s" | "now"
               {nowX !== null && <span className="hrs-now" style={{ insetInlineStart: nowX }} aria-hidden><span className="hrs-now-label">{tr("Now")}</span></span>}
             </div>
           </div>
-        </div>
+        </div>}
         {(footer || h.allDay.length > 0) && (
           <VStack gap={3} className="hrs-foot">
             <Divider />

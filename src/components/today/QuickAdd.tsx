@@ -122,9 +122,12 @@ export function QuickIdeas({ kind, max }: { kind: QuickKind; max?: number }) {
 function IdeaChips({ kind, ideas, commit }: { kind: QuickKind; ideas: Idea[]; commit: (line: string) => void }) {
   if (!ideas.length) return null;
   return (
-    <IdeaRows label={kind === "plan" ? tr("Ideas for a plan") : kind === "shopping" ? tr("Often bought") : tr("Ideas")} className="quick-ideas">
+    // One row at most, each with a + so it reads as "tap to add this", not more buttons
+    // (Plamen 2026-12-16: a wall of pills). History comes first (quickIdeas), so once a space
+    // has its own habits, those are what fit in the row.
+    <IdeaRows label={kind === "plan" ? tr("Ideas for a plan") : kind === "shopping" ? tr("Often bought") : tr("Ideas")} className="quick-ideas" rows={1}>
       {ideas.map((i) => (
-        <Button key={i.line} variant="ghost" label={i.label} onClick={() => { if (kind === "plan") haptic("tap"); commit(i.line); }} />
+        <Button key={i.line} variant="ghost" icon={<Icon icon={glyph("plus")} />} label={i.label} onClick={() => { if (kind === "plan") haptic("tap"); commit(i.line); }} />
       ))}
     </IdeaRows>
   );
