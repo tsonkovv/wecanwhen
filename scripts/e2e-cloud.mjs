@@ -3,7 +3,7 @@
  * Account suites against a cloud-configured static build in out/. Build it with
  *   NEXT_PUBLIC_SUPABASE_URL=https://e2e-test.supabase.co
  *   NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_test
- *   NEXT_PUBLIC_BILLING_ENABLED=true npm run build:release
+ *   NEXT_PUBLIC_BILLING_ENABLED=true NEXT_PUBLIC_PRO_EXPERIMENT=true npm run build:release
  * Each suite intercepts Supabase and Stripe: no real project, account or payment is used.
  * `npm run e2e` covers the on-device build; this covers what only exists with accounts on
  * (sign-up first run, sign-in, joining, account data, Pro purchase, photo of the day).
@@ -27,6 +27,7 @@ for (const [name, file] of [
   ["account data", "e2e/privacy.cjs"],
   ["Pro purchase", "e2e/billing.cjs"],
   ["photo of the day", "e2e/photos.cjs"],
+  ["Pro at the right moments", "e2e/pro-moments.cjs"],
 ]) {
   console.log(`\n▶ ${name}`);
   failed += (await run(file)) ? 1 : 0;

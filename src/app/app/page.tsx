@@ -13,6 +13,7 @@ import { PageHeader, SpaceFilter } from "@/components/ui/kit";
 import dynamic from "next/dynamic";
 // Arranging Today is Pro and rare: its drag-and-drop code loads only when it opens (page weight, review 2026-12-16).
 const TodayEditor = dynamic(() => import("@/components/today/TodayEditor").then((m) => m.TodayEditor), { ssr: false });
+import { ProChip } from "@/components/app/ProMoments";
 import { TodayProPrompt } from "@/components/today/ProPrompt";
 import { InviteFirst } from "@/components/today/InviteFirst";
 import { hasCompany, hasMarkedTime, spaceToFill } from "@/lib/inviteFirst";
@@ -114,7 +115,13 @@ export default function TodayPage() {
         eyebrow={fmtDateLong(today)}
         title={greeting(s.profile.name.trim())}
         subtitle={line ?? undefined}
-        end={<Avatar name={s.profile.name} src={avatarSrc(s.profile.avatar)} size="lg" href="/app/you" tooltip={false} />}
+        end={
+          <HStack gap={2} vAlign="center">
+            {/* Pro in plain sight once you've marked time (value first, review 2026-12-16). */}
+            <ProChip quiet={!proAsks} />
+            <Avatar name={s.profile.name} src={avatarSrc(s.profile.avatar)} size="lg" href="/app/you" tooltip={false} />
+          </HStack>
+        }
       />
       <SpaceFilter s={s} />
       {toFill && <InviteFirst spaceId={toFill.id} spaceName={toFill.name} kind={toFill.kind} />}

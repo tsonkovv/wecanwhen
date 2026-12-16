@@ -117,6 +117,7 @@ jobs:
           NEXT_PUBLIC_SUPABASE_URL: https://e2e-test.supabase.co
           NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_test
           NEXT_PUBLIC_BILLING_ENABLED: "true"
+          NEXT_PUBLIC_PRO_EXPERIMENT: "true"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
