@@ -73,7 +73,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
     const dayAfter = await card.locator('h3').textContent();
     ok(dayBefore !== dayAfter && /^€\d+ a day$/.test(dayAfter), `the headline reads as plain text, once (${dayBefore} → ${dayAfter})`);
     const rolled = await p.evaluate(() => window.__rollProps || []);
-    ok(rolled.length > 0 && rolled.every((x) => x === 'transform::before'), 'a changed figure rolls its digits, and only the strip moves');
+    ok(rolled.length > 0 && rolled.every((x) => x === 'transform::before'), `a changed figure rolls its digits, and only the strip moves (${rolled.length} ${dayBefore} → ${dayAfter})`);
     // Reduced motion: the same change just swaps the number.
     {
       const rc = await quiet(b, { ...devices['iPhone 13'], locale: 'en-GB', reducedMotion: 'reduce' });
@@ -133,7 +133,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
 
   // Design gate (2026-12-16): Balances say they count every month, so they don't read as a clash
   // with the budget card's "this month"; expense rows wrap at 320 px in every language.
-  for (const lang of ['en', 'cs', 'pl', 'uk']) {
+  for (const lang of ['en', 'cs', 'pl', 'uk', 'bg']) {
     const lc = await quiet(b, { ...devices['iPhone 13'], viewport: { width: 320, height: 640 }, locale: 'en-GB' });
     const l = await lc.newPage();
     await l.goto(B + '/app');
@@ -142,6 +142,9 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
     if (lang === 'en') ok(await l.getByText('Everything not settled yet, from any month.').count() === 1, 'Today: Balances say they count every month');
     const home = await l.evaluate(() => JSON.parse(localStorage.getItem('wcw-data-v1')).spaces.find((x) => x.kind !== 'personal' && x.kind !== 'couple' || x.name === 'Home').id);
     await l.evaluate((lang) => { const pr = JSON.parse(localStorage.getItem('wcw-prefs') || '{}'); localStorage.setItem('wcw-prefs', JSON.stringify({ ...pr, language: lang })); }, lang);
+    await l.goto(B + '/app');
+    const names = await l.locator('section[aria-labelledby="bal-h"] li').evaluateAll((lis) => lis.map((li) => { const t = li.querySelector('.astryx-text'); const lh = parseFloat(getComputedStyle(t).lineHeight); return [t.textContent, t.getBoundingClientRect().height <= lh * 1.5]; }));
+    ok(names.length > 0 && names.every(([, one]) => one), `${lang} 320 px: settle-up names stay whole on one line (${names.map(([n]) => n).join(', ')})`);
     await l.goto(`${B}/app/space?id=${home}&tab=money`);
     const rows = l.locator('li', { hasText: /·/ }).filter({ has: l.locator('.astryx-text') });
     await rows.first().waitFor();

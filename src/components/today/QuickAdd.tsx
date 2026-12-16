@@ -17,30 +17,34 @@ import { HStack } from "@astryxdesign/core/HStack";
 import { Icon } from "@astryxdesign/core/Icon";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import { VStack } from "@astryxdesign/core/VStack";
-import { ChipStrip } from "@/components/app/add/Chips";
+import { IdeaRows } from "@/components/app/add/Chips";
 import { useAdd } from "@/components/app/add/AddSheet";
 import { defaultSpaceId } from "@/components/app/SpaceSwitcher";
 import { glyph } from "@/components/ui/glyph";
 import { showToast } from "@/components/ui/toast";
 import { fmtDateShort, hhmmFromMs, todayISO } from "@/lib/dates";
 import { parseQuickTask, type RepeatPick } from "@/lib/domain/quickEntry";
-import { quickIdeas, type Idea } from "@/lib/domain/quickIdeas";
+import { ideaKey, quickIdeas, type Idea } from "@/lib/domain/quickIdeas";
+import { localIdea } from "@/lib/ideaText";
 import { useBuySuggestions } from "@/lib/buys";
 import { type RepeatUnit } from "@/lib/domain/repeat";
 import { haptic } from "@/lib/prefs";
 import { momentFeel } from "@/lib/moments";
 import { withMark } from "@/components/ui/MomentMark";
 import { actions, memberName, ME, spaceById, useAppState, type State } from "@/lib/store";
-import { msg, tr, trn } from "@/lib/i18n";
+import { activeLang, msg, tr, trn } from "@/lib/i18n";
 import { repeatText } from "@/lib/repeatText";
 
 export type QuickKind = "task" | "chore" | "shopping" | "plan";
 
-const COPY: Record<QuickKind, { label: string; placeholder: string }> = {
-  task: { label: msg("Add a to-do"), placeholder: msg("Call the vet tomorrow") },
-  chore: { label: msg("Add a chore"), placeholder: msg("Bins every Tue") },
-  shopping: { label: msg("Add to the list"), placeholder: msg("Milk, eggs, bread") },
-  plan: { label: msg("Add a plan"), placeholder: msg("Dinner Friday 7pm") },
+// `placeholder` shows how to type a line when there are no ideas under it. With ideas, the
+// chips are the examples, so the line asks plainly instead of saying one of them again
+// (QA lesson L-008 #2: "Milk, eggs, bread" sat right above the chips Milk, Bread, Eggs).
+const COPY: Record<QuickKind, { label: string; placeholder: string; ask: string }> = {
+  task: { label: msg("Add a to-do"), placeholder: msg("Call the vet tomorrow"), ask: msg("What needs doing?") },
+  chore: { label: msg("Add a chore"), placeholder: msg("Bins every Tue"), ask: msg("What, and how often?") },
+  shopping: { label: msg("Add to the list"), placeholder: msg("Milk, eggs, bread"), ask: msg("What do you need?") },
+  plan: { label: msg("Add a plan"), placeholder: msg("Dinner Friday 7pm"), ask: msg("What, and when?") },
 };
 
 const RULE: Record<RepeatPick, { every: RepeatUnit; interval: number }> = {
@@ -58,6 +62,7 @@ function useIdeas(kind: QuickKind, s: State, spaceId: string | undefined, max = 
   const space = spaceId ? spaceById(s, spaceId) : undefined;
   const openShop = useMemo(() => s.shopping.filter((x) => x.spaceId === spaceId && !x.done).map((x) => x.title), [s.shopping, spaceId]);
   const bought = useBuySuggestions(spaceId ?? "", openShop, max);
+  const lang = activeLang();
   return useMemo(() => {
     if (!spaceId) return [];
     const mine = <T extends { spaceId: string }>(xs: T[]) => xs.filter((x) => x.spaceId === spaceId);
@@ -67,8 +72,10 @@ function useIdeas(kind: QuickKind, s: State, spaceId: string | undefined, max = 
       : kind === "chore" ? mine(s.tasks).filter((x) => x.repeat).map((x) => ({ title: x.title, at: x.createdAt }))
       : [];
     const open = kind === "shopping" ? openShop : mine(s.tasks).filter((x) => !x.done).map((x) => x.title);
-    return quickIdeas(kind, { spaceKind: space?.kind, now, past, bought, open, max });
-  }, [kind, s.events, s.tasks, spaceId, space?.kind, now, bought, openShop, max]);
+    // In another language the list holds translated titles, so what's already there is checked again after.
+    const there = new Set(open.map(ideaKey));
+    return quickIdeas(kind, { spaceKind: space?.kind, now, past, bought, open, max }).map((i) => localIdea(i, lang)).filter((i) => !there.has(ideaKey(i.title ?? i.label)));
+  }, [kind, s.events, s.tasks, spaceId, space?.kind, now, bought, openShop, max, lang]);
 }
 
 /** Adds a line as typed (or as an idea was written) and says so, with Undo. Plans open the sheet. */
@@ -105,24 +112,27 @@ function useCommit(kind: QuickKind) {
   return { s, spaceId, commit };
 }
 
-/** One sideways row of ideas; a tap adds it. Also under a short shopping list. */
+/** Ideas as whole chips on up to two rows; a tap adds it. Also under a short shopping list. */
 export function QuickIdeas({ kind, max }: { kind: QuickKind; max?: number }) {
   const { s, spaceId, commit } = useCommit(kind);
   const ideas = useIdeas(kind, s, spaceId, max);
+  return <IdeaChips kind={kind} ideas={ideas} commit={commit} />;
+}
+
+function IdeaChips({ kind, ideas, commit }: { kind: QuickKind; ideas: Idea[]; commit: (line: string) => void }) {
   if (!ideas.length) return null;
   return (
-    <ChipStrip>
-      <HStack gap={2} role="group" aria-label={kind === "plan" ? tr("Ideas for a plan") : kind === "shopping" ? tr("Often bought") : tr("Ideas")} className="quick-ideas">
-        {ideas.map((i) => (
-          <Button key={i.line} variant="ghost" label={i.label} onClick={() => { if (kind === "plan") haptic("tap"); commit(i.line); }} />
-        ))}
-      </HStack>
-    </ChipStrip>
+    <IdeaRows label={kind === "plan" ? tr("Ideas for a plan") : kind === "shopping" ? tr("Often bought") : tr("Ideas")} className="quick-ideas">
+      {ideas.map((i) => (
+        <Button key={i.line} variant="ghost" label={i.label} onClick={() => { if (kind === "plan") haptic("tap"); commit(i.line); }} />
+      ))}
+    </IdeaRows>
   );
 }
 
 export function QuickAdd({ kind }: { kind: QuickKind }) {
-  const { spaceId, commit } = useCommit(kind);
+  const { s, spaceId, commit } = useCommit(kind);
+  const ideas = useIdeas(kind, s, spaceId);
   const add = useAdd();
   const [line, setLine] = useState("");
   const box = useRef<HTMLSpanElement>(null);
@@ -149,7 +159,7 @@ export function QuickAdd({ kind }: { kind: QuickKind }) {
               value={line}
               onChange={setLine}
               onEnter={submit}
-              placeholder={tr(copy.placeholder)}
+              placeholder={tr(ideas.length ? copy.ask : copy.placeholder)}
               enterKeyHint={kind === "plan" ? "next" : "done"}
               autoCapitalize="sentences"
               width="100%"
@@ -159,7 +169,7 @@ export function QuickAdd({ kind }: { kind: QuickKind }) {
             <Button variant={line.trim() ? "primary" : "secondary"} label={kind === "plan" ? tr("Plan it") : tr("Add")} icon={<Icon icon={glyph(kind === "plan" ? "arrowRight" : "plus")} />} onClick={submit} />
           </span>
         </HStack>
-      <QuickIdeas kind={kind} />
+      <IdeaChips kind={kind} ideas={ideas} commit={commit} />
     </VStack>
   );
 }

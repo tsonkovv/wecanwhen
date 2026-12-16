@@ -39,7 +39,7 @@ import { useCanAddDetails } from "@/lib/taskPro";
 import { downloadPlanIcs } from "@/lib/calendarFile";
 import { KIND_ICON } from "./kinds";
 import { BuyAgain } from "./BuyAgain";
-import { ChipRow, ChipStrip, QtyPicker, SpaceChoice } from "./Chips";
+import { ChipRow, ChipStrip, IdeaRows, QtyPicker, SpaceChoice } from "./Chips";
 import { countOf, withCount } from "@/lib/domain/qty";
 import { votesClearedBy, type OptionDraft } from "@/lib/domain/pollEdit";
 import { ActionError, actions, FORMER_MEMBER, spaceById, ME, parseQty, type Expense, type State } from "@/lib/store";
@@ -677,11 +677,9 @@ function PollForm({ s, opts, onDone }: FormProps) {
         ))}
         {clearing > 0 && <Text type="supporting" color="secondary">{trn(clearing, "Saving clears {n} vote on the options you changed or removed.", "Saving clears {n} votes on the options you changed or removed.")}</Text>}
         {ideas.length > 0 && (
-          <ChipStrip>
-            <HStack gap={2} role="group" aria-label={tr("Option ideas")}>
-              {ideas.map((a) => <span key={a} className="quick-chip"><Button variant="secondary" icon={<Icon icon={glyph("plus")} />} label={a} onClick={() => takeIdea(a)} /></span>)}
-            </HStack>
-          </ChipStrip>
+          <IdeaRows label={tr("Option ideas")}>
+            {ideas.map((a) => <span key={a} className="quick-chip"><Button variant="secondary" icon={<Icon icon={glyph("plus")} />} label={a} onClick={() => takeIdea(a)} /></span>)}
+          </IdeaRows>
         )}
       </VStack>
       <VStack gap={2}>

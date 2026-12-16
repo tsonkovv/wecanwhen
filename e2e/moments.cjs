@@ -51,8 +51,12 @@ async function run(b, reduced) {
         // Big where the eye is, above the toast, then it flies into the toast and stays.
         const fly = p.locator(`.moment.is-flying.moment-${kind}`);
         await fly.waitFor({ state: 'attached', timeout: 1000 });
-        const big = await fly.locator('svg').boundingBox();
-        const toast = await p.locator('.astryx-toast').first().boundingBox();
+        // Both read in one frame, against the toast that holds this mark (an older toast may still be leaving).
+        const { big, toast } = await p.evaluate((k) => {
+          const svg = document.querySelector(`.moment.is-flying.moment-${k} svg`).getBoundingClientRect();
+          const t = document.querySelector(`.moment-mark.moment-${k}`).closest('.astryx-toast').getBoundingClientRect();
+          return { big: { width: svg.width, y: svg.top, height: svg.height }, toast: { y: t.top } };
+        }, kind);
         ok(big.width >= 90 && big.y + big.height <= toast.y + 4, `${label}: plays big just above the toast (${Math.round(big.width)} px, mark bottom ${Math.round(big.y + big.height)}, toast top ${Math.round(toast.y)})`);
         if (SHOTS) { await p.waitForTimeout(450); await p.screenshot({ path: `${SHOTS}/fly-${kind}.png` }); }
         await fly.waitFor({ state: 'detached', timeout: 2500 });
