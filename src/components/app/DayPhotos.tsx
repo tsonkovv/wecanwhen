@@ -259,7 +259,7 @@ export function DayPhotos({ s }: { s: State }) {
       <AlertDialog
         isOpen={!!removal}
         onOpenChange={(o) => !o && setRemoving(null)}
-        title={removal?.mine ? tr("Delete your photo?") : tr("Remove the photo from {name}?", { name: removal ? memberName(s, removal.memberId) : "" })}
+        title={removal?.mine ? tr("Delete your photo?") : tr("Remove {name}’s photo?", { name: removal ? memberName(s, removal.memberId) : "" })}
         description={removal?.mine ? tr("It’s deleted for everyone. You can share another one today.") : tr("It’s deleted for everyone in {space}.", { space: (removal && spaceById(s, removal.spaceId)?.name) || tr("the space") })}
         actionLabel={removal?.mine ? tr("Delete photo") : tr("Remove photo")}
         actionVariant="destructive"
@@ -304,7 +304,7 @@ function Print({ s, p, i, url, who, onOpen, onSave, onRemove, onReport }: {
           ) : (
             <ToggleButton
               className="dp-heart"
-              label={hearted ? tr("Take back your heart for the photo from {name}", { name: who }) : tr("Heart the photo from {name}", { name: who })}
+              label={hearted ? tr("Take back your heart for {name}’s photo", { name: who }) : tr("Heart {name}’s photo", { name: who })}
               isPressed={hearted}
               icon={<Icon icon={glyph("heart")} />}
               size="sm"
@@ -318,7 +318,7 @@ function Print({ s, p, i, url, who, onOpen, onSave, onRemove, onReport }: {
           {!p.mine && p.hearts.length > 0 && <span className="dp-count dp-count-tight" aria-hidden>{p.hearts.length}</span>}
           </HStack>
           <MoreMenu
-            label={p.mine ? tr("More for your photo") : tr("More for the photo from {name}", { name: who })}
+            label={p.mine ? tr("More for your photo") : tr("More for {name}’s photo", { name: who })}
             size="sm"
             variant="ghost"
             items={[
