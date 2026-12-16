@@ -10,7 +10,7 @@
  * never gets a tip at all.
  */
 
-export type TipDemo = "hold" | "swipe" | "type" | "drag";
+export type TipDemo = "hold" | "swipe" | "type" | "drag" | "tap";
 
 export interface TipDef {
   id: string;

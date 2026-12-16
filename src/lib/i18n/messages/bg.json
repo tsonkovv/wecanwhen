@@ -2009,5 +2009,8 @@
   "Every evening": "Всяка вечер",
   "The weekend": "Уикендът",
   "Free again": "Пак безплатно",
-  "Reminder": "Напомняне"
+  "Reminder": "Напомняне",
+  "Tap a day": "Докосни ден",
+  "Your buttons open for that day. Pick one and it’s marked, so the others see when you’re free.": "Отварят се бутоните ти за този ден. Избери един и денят е отбелязан, така другите виждат кога си свободен.",
+  "Marked. The buttons under your week mark today in one tap.": "Отбелязано. Бутоните под седмицата отбелязват днес с едно докосване."
 }

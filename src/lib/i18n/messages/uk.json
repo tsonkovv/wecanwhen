@@ -2155,5 +2155,8 @@
   "Every evening": "Щовечора",
   "The weekend": "Вихідні",
   "Free again": "Знову безкоштовно",
-  "Reminder": "Нагадування"
+  "Reminder": "Нагадування",
+  "Tap a day": "Торкнись дня",
+  "Your buttons open for that day. Pick one and it’s marked, so the others see when you’re free.": "Відкриються твої кнопки для цього дня. Обери одну, і день позначено, тож інші бачать, коли ти вільний.",
+  "Marked. The buttons under your week mark today in one tap.": "Позначено. Кнопки під тижнем позначають сьогодні одним дотиком."
 }

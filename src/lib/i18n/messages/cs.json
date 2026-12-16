@@ -2155,5 +2155,8 @@
   "Every evening": "Každý večer",
   "The weekend": "Víkend",
   "Free again": "Zase zdarma",
-  "Reminder": "Připomínka"
+  "Reminder": "Připomínka",
+  "Tap a day": "Ťukni na den",
+  "Your buttons open for that day. Pick one and it’s marked, so the others see when you’re free.": "Otevřou se tvoje tlačítka pro ten den. Vyber jedno a den je označený, takže ostatní vidí, kdy máš volno.",
+  "Marked. The buttons under your week mark today in one tap.": "Označeno. Tlačítka pod týdnem označí dnešek jedním ťuknutím."
 }

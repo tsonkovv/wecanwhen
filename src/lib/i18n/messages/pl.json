@@ -2155,5 +2155,8 @@
   "Every evening": "Każdy wieczór",
   "The weekend": "Weekend",
   "Free again": "Znów za darmo",
-  "Reminder": "Przypomnienie"
+  "Reminder": "Przypomnienie",
+  "Tap a day": "Stuknij dzień",
+  "Your buttons open for that day. Pick one and it’s marked, so the others see when you’re free.": "Otwierają się twoje przyciski dla tego dnia. Wybierz jeden i dzień jest zaznaczony, więc inni widzą, kiedy masz czas.",
+  "Marked. The buttons under your week mark today in one tap.": "Zaznaczone. Przyciski pod tygodniem zaznaczają dzisiaj jednym stuknięciem."
 }
