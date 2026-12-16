@@ -1951,5 +1951,8 @@
   "no times yet from {who}": "ще без часу: {who}",
   "No time when everyone’s free": "Немає часу, коли всі вільні",
   "Everything not settled yet, from any month.": "Усе, що ще не розраховано, за будь-який місяць.",
-  "{day} · free {time}": "{day} · вільно {time}"
+  "{day} · free {time}": "{day} · вільно {time}",
+  "Ask anything": "Питай про будь-що",
+  "An answer": "Відповідь",
+  "Another answer": "Ще одна відповідь"
 }

@@ -1951,5 +1951,8 @@
   "no times yet from {who}": "zatím bez časů: {who}",
   "No time when everyone’s free": "Žádný čas, kdy máte všichni volno",
   "Everything not settled yet, from any month.": "Všechno, co ještě není vyrovnané, z kteréhokoli měsíce.",
-  "{day} · free {time}": "{day} · volno {time}"
+  "{day} · free {time}": "{day} · volno {time}",
+  "Ask anything": "Zeptej se na cokoli",
+  "An answer": "Odpověď",
+  "Another answer": "Další odpověď"
 }

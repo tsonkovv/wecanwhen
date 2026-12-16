@@ -1815,5 +1815,8 @@
   "no times yet from {who}": "още без часове: {who}",
   "No time when everyone’s free": "Няма време, когато всички са свободни",
   "Everything not settled yet, from any month.": "Всичко, което още не е уредено, от всеки месец.",
-  "{day} · free {time}": "{day} · свободно {time}"
+  "{day} · free {time}": "{day} · свободно {time}",
+  "Ask anything": "Питай каквото искаш",
+  "An answer": "Отговор",
+  "Another answer": "Друг отговор"
 }

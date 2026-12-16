@@ -1951,5 +1951,8 @@
   "no times yet from {who}": "jeszcze bez godzin: {who}",
   "No time when everyone’s free": "Brak czasu, gdy wszyscy są wolni",
   "Everything not settled yet, from any month.": "Wszystko, co nie jest jeszcze rozliczone, z dowolnego miesiąca.",
-  "{day} · free {time}": "{day} · wolne {time}"
+  "{day} · free {time}": "{day} · wolne {time}",
+  "Ask anything": "Zapytaj o cokolwiek",
+  "An answer": "Odpowiedź",
+  "Another answer": "Inna odpowiedź"
 }
