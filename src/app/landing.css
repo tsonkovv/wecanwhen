@@ -347,6 +347,16 @@
 .lp-bubble b { display: block; font-size: 12px; color: var(--periwinkle); margin-bottom: 2px; }
 .lp-bubble.is-me { align-self: flex-end; border-radius: 16px 16px 4px 16px; background: var(--periwinkle); color: var(--on-pastel); font-weight: 600; }
 .lp-hook-count { text-align: center; margin: 8px 0 0; font-size: 13px; font-weight: 700; color: var(--lp-peach); }
+/* Live chat → answer (motion.css): typing dots live inside each bubble; the answer
+   is the real Free Together result screen, top half, fading into the panel. */
+.lp-bubble { position: relative; }
+.lp-bubble-body { display: block; }
+.lp-typing { position: absolute; top: 13px; left: 18px; display: flex; gap: 4px; opacity: 0; pointer-events: none; }
+.lp-typing i { width: 7px; height: 7px; border-radius: 50%; background: var(--lp-night-text); opacity: .75; }
+.lp-hook-reveal { position: relative; isolation: isolate; display: flex; justify-content: center; margin-top: 24px; }
+.lp-hook-reveal::before { content: ""; position: absolute; inset: 8% -4% 18%; z-index: -1; border-radius: 50%; background: radial-gradient(closest-side, rgba(230, 242, 154, .32), rgba(169, 139, 247, .18) 60%, transparent); pointer-events: none; }
+.lp-screen-reveal { --w: 270px; max-height: 360px; overflow: hidden; border-end-start-radius: 0; border-end-end-radius: 0; padding-bottom: 0; -webkit-mask-image: linear-gradient(to bottom, #000 80%, transparent); mask-image: linear-gradient(to bottom, #000 80%, transparent); }
+@media (min-width: 900px) { .lp-screen-reveal { --w: 290px; max-height: 400px; } }
 
 /* feature showcase */
 .lp-show { display: grid; gap: 24px; }
