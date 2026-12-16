@@ -31,7 +31,7 @@ Email **one-time code** (`signInWithOtp` → `verifyOtp`, type `email`). We use 
 1. **Authentication → Email Templates**: the branded code email is `supabase/templates/code.html` (both *Confirm sign up* and *Magic link or OTP*); see `engineering/EMAIL.md`. Minimal fallback:
    Subject `Your WeCanWhen code: {{ .Token }}`, body `<h2>Your sign-in code</h2><p>Enter this code in WeCanWhen: <strong>{{ .Token }}</strong></p><p>It expires soon. If you didn't ask for it, ignore this email.</p>`
    Without this, the email contains only a link.
-2. **Authentication → SMTP Settings**: the built-in sender only delivers to Supabase team members, a few per hour. For real users, configure SMTP, e.g. a Hostinger mailbox `no-reply@wecanwhen.app` (host `smtp.hostinger.com`, port 465 SSL). Enter the password only in the dashboard. Then raise the email rate limit under **Authentication → Rate Limits**.
+2. **Authentication → SMTP Settings**: the built-in sender only delivers to Supabase team members, a few per hour. For real users, configure SMTP, e.g. a Hostinger mailbox `hello@wecanwhen.app` (host `smtp.hostinger.com`, port 465 SSL). Enter the password only in the dashboard. Then raise the email rate limit under **Authentication → Rate Limits**.
 3. **Authentication → URL Configuration**: Site URL `https://wecanwhen.app`.
 
 ## Lessons from testing sign-in against the real project (2026-12-13)

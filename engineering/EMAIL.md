@@ -4,7 +4,7 @@ Every email a person gets from WeCanWhen, where its words and design live, and h
 
 | Email | Sent by | Words and design | Trigger |
 |---|---|---|---|
-| Sign-in code (new and returning people) | Supabase Auth, over SMTP through the Hostinger mailbox `no-reply@wecanwhen.app` | `supabase/templates/code.html`, built from `authCodeTemplate()` in `supabase/functions/_shared/email.ts` | Sign-in and sign-up |
+| Sign-in code (new and returning people) | Supabase Auth, over SMTP through the Hostinger mailbox `hello@wecanwhen.app` | `supabase/templates/code.html`, built from `authCodeTemplate()` in `supabase/functions/_shared/email.ts` | Sign-in and sign-up |
 | Welcome | `email-send` Edge Function → Hostinger Mail API, same mailbox | `renderEmail("welcome")` in `_shared/email.ts` | A new account whose code was typed |
 | Pro trial ends in 3 days | same | `renderEmail("trial_ending")` | The person who started a space's free trial, about 3 days before it ends, unless the space bought Pro |
 | Pro is on | same | `renderEmail("pro_on")` | The buyer of a subscription or lifetime pass |
@@ -23,11 +23,13 @@ To change wording or design: edit `_shared/email.ts`, run `UPDATE_EMAIL_TEMPLATE
 - `private.email_log` holds no addresses or content (the address is read from `auth.users` at send time), keeps 30 days, and goes with the account.
 - Hostinger limits: 1,000 emails a day per mailbox on Business Starter, 3,000 on Standard and Premium, 100 on trials.
 
+The SMTP username and the Sender email in Supabase must be the same mailbox: Hostinger refuses any other From address (`553 Sender address rejected: not owned by user`), and every sign-in then fails.
+
 ## Founder setup (once, on a computer)
 
 Nothing here goes in chat, GitHub or this repo. Tokens and passwords are typed only where named.
 
-1. **Hostinger token.** hPanel → Emails → wecanwhen.app → Agentic Mail → API access → create a token. Scope it to the one mailbox `no-reply@wecanwhen.app`, with sending allowed. It is shown once.
+1. **Hostinger token.** hPanel → Emails → wecanwhen.app → Agentic Mail → API access → create a token. Scope it to the one mailbox `hello@wecanwhen.app`, with sending allowed. It is shown once.
 2. **Sign-in code template.** Supabase → Authentication → Email Templates. In both **Confirm sign up** and **Magic link or OTP**: subject `Your WeCanWhen code: {{ .Token }}`, body: the whole of `supabase/templates/code.html`. Then send yourself a code from wecanwhen.app to check.
 3. **Deploy and secrets** (after the PR is merged, founder approval: live database change):
    - Apply the migration `20261216110000_user_emails.sql`.
