@@ -62,13 +62,42 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
   await p.evaluate(() => { const k = 'wcw-data-v1'; const s = JSON.parse(localStorage.getItem(k)); s.availability = s.availability.filter((a) => a.memberId !== 'me'); localStorage.setItem(k, JSON.stringify(s)); });
   await p.reload(); await p.waitForSelector('main .today-widget');
   const tl = p.locator('.today-widget[data-widget="shifts"]');
-  await tl.getByRole('group', { name: 'Your work pattern' }).getByRole('button', { name: /Office hours/ }).click();
+  await tl.getByRole('group', { name: 'Your work pattern' }).getByRole('button', { name: /Mon–Fri, 9–17/ }).click();
   await tl.locator('.week-day.week-busy').first().waitFor({ timeout: 3000 });
-  ok(await tl.locator('.week-day.week-unknown').count() === 0, 'one tap on Office hours fills the whole week');
+  ok(await tl.locator('.week-day.week-unknown').count() === 0, 'one tap on Mon–Fri, 9–17 fills the whole week');
   ok(!(await tl.getByRole('group', { name: 'Your work pattern' }).count()), 'and the pattern chips step aside');
   await p.getByRole('button', { name: 'Undo' }).last().click();
   await tl.getByRole('group', { name: 'Your work pattern' }).waitFor({ timeout: 3000 });
   ok(true, 'Undo empties the week again');
+
+  // Suggestions make sense (Plamen 2026-12-16): whole chips only, and no line repeats a chip under it.
+  const sense = await p.evaluate(() => {
+    const cut = []; const twice = [];
+    for (const row of document.querySelectorAll('main .idea-rows')) {
+      const r = row.getBoundingClientRect();
+      for (const b of row.querySelectorAll('button, a')) {
+        if (b.closest('[hidden]')) continue;
+        const x = b.getBoundingClientRect();
+        if (x.right > r.right + 1 || x.right > innerWidth || b.scrollWidth > b.clientWidth + 1) cut.push(b.textContent.trim());
+      }
+      const card = row.closest('.today-widget');
+      const ph = [...(card?.querySelectorAll('input') ?? [])].map((i) => i.placeholder.toLowerCase());
+      for (const b of row.querySelectorAll('button')) {
+        const t = b.textContent.trim().toLowerCase().split(' · ')[0];
+        if (!b.closest('[hidden]') && ph.some((x) => x.split(/,\s*/).includes(t))) twice.push(t);
+      }
+    }
+    return { cut, twice };
+  });
+  ok(sense.cut.length === 0, `no idea chip is cut at the edge ${JSON.stringify(sense.cut)}`);
+  ok(sense.twice.length === 0, `no placeholder says a chip again ${JSON.stringify(sense.twice)}`);
+
+  // The Timeline offers what fits the setup answer: a night worker sees night patterns.
+  await p.evaluate(() => { const k = 'wcw-prefs'; const v = JSON.parse(localStorage.getItem(k) || '{}'); localStorage.setItem(k, JSON.stringify({ ...v, work: 'nights' })); });
+  await p.reload(); await p.waitForSelector('main .today-widget');
+  const pats = await tl.getByRole('group', { name: 'Your work pattern' }).getByRole('button').allInnerTexts();
+  ok(pats.some((t) => /Nights/.test(t)) && !pats.some((t) => /9–17/.test(t)), `night work gets night patterns (${pats.join(' / ')})`);
+  ok(await tl.getByText(/Which rota do you work/).isVisible(), 'and the hint asks about the rota');
 
   const up = p.locator('.today-widget[data-widget="upcoming"]');
   const plan = up.getByRole('group', { name: 'Ideas for a plan' }).getByRole('button').first();
@@ -80,6 +109,20 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
   const typed = await sheet.getByRole('textbox').first().inputValue();
   ok(typed === idea.replace(' · ', ' '), `the plan sheet opens with the idea read in (${typed})`);
   await p.keyboard.press('Escape');
+
+  // In Czech the ideas are Czech too, not English chips on a Czech screen.
+  await p.evaluate(() => { const k = 'wcw-prefs'; const v = JSON.parse(localStorage.getItem(k) || '{}'); localStorage.setItem(k, JSON.stringify({ ...v, language: 'cs' })); });
+  await p.reload(); await p.waitForSelector('main .today-widget');
+  await p.waitForTimeout(600);
+  const cs = require('../src/lib/i18n/messages/cs.json');
+  const STOCK = ['Pay the bills', 'Book the dentist', 'Fix the tap', 'Renew the insurance', 'Meter reading', 'Book a table', 'Book a holiday', 'Buy a present', 'Call the landlord', 'Sign the school form', 'Pick a date', 'Send the photos'];
+  const todo = p.locator('.today-widget[data-widget="tasks"] .idea-rows button');
+  const cz = (await todo.allInnerTexts()).map((t) => t.trim());
+  ok(cz.some((t) => STOCK.some((k) => cs[k] === t)) && !cz.some((t) => STOCK.includes(t)), `Czech to-do ideas read in Czech (${cz.join(' / ')})`);
+  const czPick = cz.find((t) => STOCK.some((k) => cs[k] === t));
+  await todo.filter({ hasText: czPick }).first().click();
+  await p.locator('.today-widget[data-widget="tasks"]').getByText(czPick, { exact: true }).waitFor({ timeout: 3000 });
+  ok(true, `a tap adds the to-do under its Czech name (${czPick})`);
 
   ok(errors.length === 0, `no page errors ${JSON.stringify(errors)}`);
   await b.close();

@@ -5,7 +5,7 @@
  * Spaces show as chips with their colour while there are few; past that, a searchable menu.
  */
 import { peopleCount } from "@/lib/counts";
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 import { HStack } from "@astryxdesign/core/HStack";
 import { IconButton } from "@astryxdesign/core/IconButton";
 import { Icon } from "@astryxdesign/core/Icon";
@@ -39,6 +39,46 @@ export function ChipStrip({ children }: { children: ReactNode }) {
     if (!fits) strip.scrollTo({ left: Math.max(0, left - 6), behavior: matchMedia("(prefers-reduced-motion: reduce)").matches || document.documentElement.dataset.motion === "reduced" ? "auto" : "smooth" });
   });
   return <span ref={ref} className="chip-strip">{children}</span>;
+}
+
+/**
+ * Suggestions as whole chips (Plamen 2026-12-16: "suggestions to make more sense"). A choice
+ * row may scroll sideways, but an idea cut mid-word ("4 on, 4 o") reads as broken. These wrap,
+ * and any chip that would start a row past `rows` is left out, so every idea shown is whole.
+ * `pinLast` keeps the last child (an "Another pattern…" way out) and drops the one before it.
+ */
+export function IdeaRows({ label, rows = 2, pinLast = false, className, children }: {
+  label: string;
+  rows?: number;
+  pinLast?: boolean;
+  className?: string;
+  children: ReactNode;
+}) {
+  const ref = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => {
+    const box = ref.current;
+    if (!box) return;
+    let width = -1;
+    const lines = (els: HTMLElement[]) => new Set(els.filter((k) => !k.hidden).map((k) => k.offsetTop)).size;
+    const fit = (force = false) => {
+      if (!force && box.clientWidth === width) return;
+      width = box.clientWidth;
+      const kids = [...box.children] as HTMLElement[];
+      kids.forEach((k) => { k.hidden = false; });
+      if (lines(kids) <= rows) return;
+      // Let go of ideas from the end (keeping the way out, when pinned) until the rest fit.
+      const last = pinLast ? kids.length - 2 : kids.length - 1;
+      for (let i = last; i > 0 && lines(kids) > rows; i--) kids[i].hidden = true;
+    };
+    fit(true);
+    const ro = new ResizeObserver(() => fit());
+    ro.observe(box);
+    // A web font (Inter for Cyrillic) changes chip widths without changing the box.
+    let live = true;
+    document.fonts?.ready.then(() => { if (live) fit(true); });
+    return () => { live = false; ro.disconnect(); };
+  });
+  return <span ref={ref} role="group" aria-label={label} className={`idea-rows${className ? ` ${className}` : ""}`}>{children}</span>;
 }
 
 export type Chip = { value: string; label: string; icon?: ReactNode };

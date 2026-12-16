@@ -1,6 +1,6 @@
 "use client";
 
-import { useLayoutEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import "./rolling-number.css";
 
 // Where a digit sits in its line differs by font (Figtree headings, Inter body),
@@ -36,18 +36,24 @@ function measure(font: string, size: number): [number, number, number] {
 export function RollingNumber({ value, className }: { value: string; className?: string }) {
   // Runs of digits become columns; everything else stays as whole runs of text (kerning kept).
   const ref = useRef<HTMLSpanElement>(null);
-  // First, before anything reads styles: the strip may move only right after the figure itself changed: a restyle for any
-  // other reason (fonts, theme, a screen coming into view) must never look like a roll.
-  const last = useRef(value);
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (!el || last.current === value) return;
-    last.current = value;
-    el.dataset.rolling = "";
-    const t = window.setTimeout(() => { delete el.dataset.rolling; }, 380 + 25 * 12 + 120);
+  // The strip may move only right after the figure itself changed: a restyle for any other
+  // reason (fonts, theme, a screen coming into view) must never look like a roll. The flag
+  // is set while rendering, so it lands in the same DOM commit as the new digits: anything
+  // that reads layout during that commit (a closing sheet) sees both at once.
+  const [shown, setShown] = useState(value);
+  const [rolling, setRolling] = useState(0);
+  if (shown !== value) {
+    setShown(value);
+    setRolling((n) => n + 1);
+  }
+  useEffect(() => {
+    if (!rolling) return;
+    const t = window.setTimeout(() => setRolling(0), 380 + 25 * 12 + 120);
     return () => window.clearTimeout(t);
-  }, [value]);
-  useLayoutEffect(() => {
+  }, [rolling]);
+  // Fit the slot to the font once, after paint: reading styles during a commit would settle
+  // other figures' new digits before their roll is switched on.
+  useEffect(() => {
     const el = ref.current;
     if (!el) return;
     let live = true;
@@ -62,7 +68,7 @@ export function RollingNumber({ value, className }: { value: string; className?:
     fit();
     document.fonts?.ready.then(fit);
     return () => { live = false; };
-  });
+  }, []);
   const runs = value.match(/\d|\D+/g) ?? [];
   let place = 0;
   let fixed = 0;
@@ -78,7 +84,7 @@ export function RollingNumber({ value, className }: { value: string; className?:
   // New words around the figure ("a day" to "over") change the layout: start fresh.
   const shape = value.replace(/\d+/g, "0");
   return (
-    <span ref={ref} className={className ? `roll ${className}` : "roll"}>
+    <span ref={ref} className={className ? `roll ${className}` : "roll"} data-rolling={rolling ? "" : undefined}>
       <span className="sr-only">{value}</span>
       <span key={shape} className="roll-face" aria-hidden>{parts}</span>
     </span>
