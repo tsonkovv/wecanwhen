@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useState, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { getState, useAppState } from "@/lib/store";
 import { clearSetupPending, setupPending } from "./setupFlag";
+import { growFromSetup } from "./setupGrow";
 import { useLangReady } from "@/lib/i18n";
 
 type OnboardingType = typeof import("./Onboarding").Onboarding;
@@ -62,5 +63,11 @@ export function AppGate({ children }: { children: ReactNode }) {
   // Invite links work on a fresh phone: joining replaces onboarding.
   if (!s.profile.onboarded && !joining) return <OnboardingGate />;
   if (needsSpace && !joining) return <OnboardingGate key="space" setupOnly onDone={() => { clearSetupPending(); rerender((n) => n + 1); }} />;
-  return <>{children}</>;
+  return <><GrowIn />{children}</>;
+}
+
+/** The first app screen after setup opens out of the setup card (setupGrow.ts); does nothing otherwise. */
+function GrowIn() {
+  useLayoutEffect(() => { growFromSetup(document.getElementById("main")); }, []);
+  return null;
 }
