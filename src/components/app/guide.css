@@ -39,40 +39,7 @@
   /* Drawn Home Screen steps for iPhone (WCW-131, InstallCoach). */
   .guide-card { max-height: calc(100dvh - 24px); overflow-y: auto; }
   /* The card sits near the top so the pointer below it can show where Safari's buttons are. */
-  .guide-card:has(.ic):not([data-anchored]) { top: max(12px, env(safe-area-inset-top)); translate: -50% 0; }
-  .ic { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
-  .ic-step {
-    display: grid; grid-template-columns: 22px 112px 1fr; gap: 10px; align-items: center;
-    padding: 6px 8px; border-radius: 14px;
-    background: var(--color-background-muted);
-    box-shadow: 0 0 0 1.5px transparent;
-  }
-  .ic-n {
-    width: 22px; height: 22px; border-radius: 99px; display: grid; place-items: center;
-    font-size: 12px; font-weight: 700; color: var(--color-on-accent); background: var(--color-accent);
-  }
-  .ic-bar, .ic-menu, .ic-sheet {
-    height: 46px; border-radius: 10px; padding: 5px;
-    background: var(--color-background-surface);
-    display: flex; font-size: 10px; line-height: 1.1; color: var(--color-text-primary);
-    overflow: hidden;
-  }
-  .ic-bar { align-items: flex-end; gap: 4px; }
-  .ic-url { flex: 1; height: 20px; border-radius: 99px; background: var(--color-background-muted); display: grid; place-items: center; font-size: 8.5px; color: var(--color-text-secondary); }
-  .ic-btn { width: 20px; height: 20px; border-radius: 99px; display: grid; place-items: center; background: var(--color-background-muted); font-weight: 700; }
-  .ic-menu { flex-direction: column; gap: 3px; justify-content: center; }
-  .ic-row { height: 12px; border-radius: 5px; display: flex; align-items: center; gap: 3px; padding: 0 3px; white-space: nowrap; font-size: 8.5px; overflow: hidden; }
-  .ic-row.is-faint { background: var(--color-background-muted); opacity: .7; }
-  .ic-row svg { width: 9px; height: 9px; flex: none; }
-  .ic-sheet { flex-direction: column; justify-content: space-between; }
-  .ic-sheet-top { display: flex; align-items: center; justify-content: space-between; }
-  .ic-sheet-top img { border-radius: 5px; }
-  .ic-add { padding: 2px 6px; border-radius: 99px; color: var(--color-accent); }
-  .ic-toggle { display: flex; align-items: center; justify-content: space-between; gap: 4px; font-size: 8.5px; color: var(--color-text-secondary); }
-  .ic-toggle i { flex: none; width: 18px; height: 11px; border-radius: 99px; background: var(--color-success, #34c759); position: relative; }
-  .ic-toggle i::after { content: ""; position: absolute; right: 1.5px; top: 1.5px; width: 8px; height: 8px; border-radius: 99px; background: #fff; }
-  /* What to tap: ringed in the accent. Still picture by default (reduced motion). */
-  .ic .is-hot { box-shadow: 0 0 0 1.5px var(--color-accent); background: color-mix(in oklch, var(--color-accent) 18%, var(--color-background-surface)); }
+  .guide-card:has(.idm):not([data-anchored]) { top: max(12px, env(safe-area-inset-top)); translate: -50% 0; }
   .ic-pointer {
     position: fixed; left: 50%; bottom: max(10px, env(safe-area-inset-bottom)); translate: -50% 0;
     display: flex; flex-direction: column; align-items: center; gap: 2px;
@@ -102,16 +69,9 @@
     /* Each card arrives like the next card in a deck. */
     .guide-card[data-ready] { animation: guide-in var(--dur-move) var(--ease-out) both; }
     .guide-dots i { transition: width var(--dur-move) var(--ease-out), background-color var(--dur-quick) var(--ease-out); }
-    /* One step lit at a time, in order, so the eye follows 1 → 2 → 3. */
-    .ic-step { animation: ic-turn 7.5s var(--ease-out) infinite; animation-delay: calc(var(--i) * 2.5s - 7.5s); }
     .ic-pointer svg { animation: ic-nudge 1.6s var(--ease-out) infinite; }
   }
 }
 @keyframes guide-in { from { opacity: 0; transform: translateY(10px) scale(.96); } }
 @keyframes guide-ring { 0% { opacity: 1; transform: scale(1); } 70%, 100% { opacity: 0; transform: scale(1.12); } }
-@keyframes ic-turn {
-  0%, 30% { box-shadow: 0 0 0 1.5px var(--color-accent); opacity: 1; }
-  36%, 94% { box-shadow: 0 0 0 1.5px transparent; opacity: .6; }
-  100% { box-shadow: 0 0 0 1.5px var(--color-accent); opacity: 1; }
-}
 @keyframes ic-nudge { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(5px); } }
