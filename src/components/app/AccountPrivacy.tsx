@@ -91,7 +91,7 @@ export function useAccountPrivacy() {
             isDisabled={!!busy}
             startContent={<RowIcon name="users" />}
             label={<Text weight="semibold">{tr("Hand over {space} to {name}", { space: h.spaceName, name: m.name })}</Text>}
-            description={tr("You stay in as an admin")}
+            description={<Text type="supporting" color="secondary" textWrap="pretty">{tr("You stay in as an admin")}</Text>}
             endContent={chevron}
           />
         )),
@@ -101,7 +101,7 @@ export function useAccountPrivacy() {
         isDisabled={!!busy || blocked}
         startContent={<span className="tile tile-md you-danger-tile" aria-hidden="true"><Icon icon={glyph("trash")} /></span>}
         label={<span className="you-danger">{busy === "delete" ? tr("Deleting…") : tr("Delete my account")}</span>}
-        description={blocked ? trn(handovers.length, "Hand over the shared space you own first", "Hand over the shared spaces you own first") : tr("For good, on every device")}
+        description={<Text type="supporting" color="secondary" textWrap="pretty">{blocked ? trn(handovers.length, "Hand over the shared space you own first", "Hand over the shared spaces you own first") : tr("For good, on every device")}</Text>}
       />
     </>
   );
