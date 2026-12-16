@@ -95,7 +95,7 @@ function NextTime({ s }: WidgetCtx) {
             <Text weight="semibold">{tr("When are you all free?")}</Text>
             <Text type="supporting" color="secondary">{tr("No confirmed shared time yet")}</Text>
           </VStack>
-          <Text weight="semibold" className="today-findtime-go">{tr("Find time")}</Text>
+          <Icon icon={glyph("arrowRight")} className="today-findtime-go" />
         </HStack>
       </ClickableCard>
     );
@@ -381,6 +381,7 @@ function Timeline({ s, now, today }: WidgetCtx) {
         s={s}
         now={now}
         today={today}
+        quietWhenEmpty={!marked}
         top={
           <VStack gap={3}>
             <ol className="week-strip" aria-label={tr("Your next seven days")}>

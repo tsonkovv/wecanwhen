@@ -50,7 +50,7 @@ export default function PaintPage() {
 
 function PaintRouter() {
   const q = useSearchParams();
-  return <PaintInner spaceId={q.get("space")} memberId={q.get("member")} />;
+  return <PaintInner spaceId={q.get("space")} memberId={q.get("member")} openRotas={q.get("open") === "rota"} />;
 }
 
 /** Who a stroke paints for: you in every space you're in, or one person in one space. */
@@ -75,7 +75,7 @@ const timeRange = (st: Stamp) => `${fmtTime(atLocal("2026-01-05", st.from))}–$
 const shortTime = (hhmm: string) => fmtTimeShort(atLocal("2026-01-05", hhmm));
 const shortRange = (st: Stamp) => `${shortTime(st.from)}–${shortTime(st.to)}`;
 
-function PaintInner({ spaceId, memberId }: { spaceId: string | null; memberId: string | null }) {
+function PaintInner({ spaceId, memberId, openRotas = false }: { spaceId: string | null; memberId: string | null; /** from Today's "Shifts": start on the rota list */ openRotas?: boolean }) {
   const s = useAppState()!;
   const prefs = usePrefs();
   const stamps = useStamps();
@@ -85,7 +85,7 @@ function PaintInner({ spaceId, memberId }: { spaceId: string | null; memberId: s
   const [month, setMonth] = useState(today.slice(0, 7));
   const [tool, setTool] = useState<Tool>({ kind: "stamp", id: stamps[0]?.id ?? "" });
   const [editing, setEditing] = useState<Stamp | null>(null);
-  const [sheet, setSheet] = useState<"repeat" | "rota" | "shifts" | null>(null);
+  const [sheet, setSheet] = useState<"repeat" | "rota" | "shifts" | null>(openRotas ? "rota" : null);
   const [undoStack, setUndoStack] = useState<Stroke[]>([]);
   const stroke = useRef<{ mode: "paint" | "erase" | "lift"; seen: Set<string>; acc: Stroke } | null>(null);
 

@@ -62,13 +62,13 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
   await p.evaluate(() => { const k = 'wcw-data-v1'; const s = JSON.parse(localStorage.getItem(k)); s.availability = s.availability.filter((a) => a.memberId !== 'me'); localStorage.setItem(k, JSON.stringify(s)); });
   await p.reload(); await p.waitForSelector('main .today-widget');
   const tl = p.locator('.today-widget[data-widget="shifts"]');
-  await tl.getByRole('group', { name: 'Your work pattern' }).getByRole('button', { name: /Mon–Fri, 9–17/ }).click();
+  await tl.getByRole('group', { name: 'When do you work?' }).getByRole('button', { name: /^Weekdays/ }).click();
   // Work days are busy 9–17 and free after (WCW-129: "free after a day shift"), so they show as mixed.
   await tl.locator('.week-day.week-mixed, .week-day.week-busy').first().waitFor({ timeout: 3000 });
-  ok(await tl.locator('.week-day.week-unknown').count() === 0, 'one tap on Mon–Fri, 9–17 fills the whole week');
-  ok(!(await tl.getByRole('group', { name: 'Your work pattern' }).count()), 'and the pattern chips step aside');
+  ok(await tl.locator('.week-day.week-unknown').count() === 0, 'one tap on Weekdays fills the whole week');
+  ok(!(await tl.getByRole('group', { name: 'When do you work?' }).count()), 'and the choices step aside');
   await p.getByRole('button', { name: 'Undo' }).last().click();
-  await tl.getByRole('group', { name: 'Your work pattern' }).waitFor({ timeout: 3000 });
+  await tl.getByRole('group', { name: 'When do you work?' }).waitFor({ timeout: 3000 });
   ok(true, 'Undo empties the week again');
 
   // Suggestions make sense (Plamen 2026-12-16): whole chips only, and no line repeats a chip under it.
@@ -96,9 +96,16 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
   // The Timeline offers what fits the setup answer: a night worker sees night patterns.
   await p.evaluate(() => { const k = 'wcw-prefs'; const v = JSON.parse(localStorage.getItem(k) || '{}'); localStorage.setItem(k, JSON.stringify({ ...v, work: 'nights' })); });
   await p.reload(); await p.waitForSelector('main .today-widget');
-  const pats = await tl.getByRole('group', { name: 'Your work pattern' }).getByRole('button').allInnerTexts();
-  ok(pats.some((t) => /Nights/.test(t)) && !pats.some((t) => /9–17/.test(t)), `night work gets night patterns (${pats.join(' / ')})`);
-  ok(await tl.getByText(/Which rota do you work/).isVisible(), 'and the hint asks about the rota');
+  const choices = tl.getByRole('group', { name: 'When do you work?' });
+  const primary = await choices.locator('[data-primary]').innerText();
+  ok(/Nights/.test(primary) && await choices.locator('[data-primary]').count() === 1, `night work makes Nights the one that stands out (${primary.replace(/\s+/g, ' ')})`);
+  ok(!(await tl.locator('.hrs').count()), 'an empty Timeline leaves out the empty hour ruler');
+  const grid = await choices.boundingBox();
+  ok(grid.height < 220, `the four choices stay compact (${Math.round(grid.height)} px)`);
+  await choices.getByRole('button', { name: /^Shifts/ }).click();
+  await p.getByRole('dialog', { name: 'Shift pattern' }).waitFor({ timeout: 4000 });
+  ok(true, 'Shifts opens the rota list in Paint my days');
+  await p.goBack(); await p.waitForSelector('main .today-widget');
 
   const up = p.locator('.today-widget[data-widget="upcoming"]');
   const plan = up.getByRole('group', { name: 'Ideas for a plan' }).getByRole('button').first();
