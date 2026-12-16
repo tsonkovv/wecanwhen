@@ -23,6 +23,7 @@ import { AGE_RANGES, AREA_MAX, WORK, cleanArea, type AgeRange, type Work } from 
 import { TextInput } from "@astryxdesign/core/TextInput";
 import { useState } from "react";
 import { LANGUAGES, COMPLETE, langFromPhone, msg, useI18n, type Lang } from "@/lib/i18n";
+import { metaLine } from "@/components/ui/MetaLine";
 
 const DAY_NAME = { 0: msg("Sunday"), 1: msg("Monday"), 6: msg("Saturday") } as const;
 
@@ -91,7 +92,7 @@ export default function SettingsPage() {
           href="/app/notifications"
           startContent={<Tile hue="purple"><Icon icon={glyph("bell")} /></Tile>}
           label={<Text weight="semibold">{tr("Notifications")}</Text>}
-          description={tr("Plans, polls, Who’s in and quiet hours")}
+          description={metaLine(tr("Plans, polls, Who’s in and quiet hours"))}
           endContent={<Icon icon="chevronRight" color="secondary" />}
         />
         {/* Tips for hidden features (WCW-106): replay and practice */}
@@ -99,7 +100,7 @@ export default function SettingsPage() {
           href="/app/tips"
           startContent={<Tile hue="purple"><Icon icon={glyph("info")} /></Tile>}
           label={<Text weight="semibold">{tr("Tips")}</Text>}
-          description={tr("Hold, swipe, paint and other things worth knowing")}
+          description={metaLine(tr("Hold, swipe, paint and other things worth knowing"))}
           endContent={<Icon icon="chevronRight" color="secondary" />}
         />
         </List>
@@ -165,7 +166,7 @@ export default function SettingsPage() {
               <Text type="supporting" color="secondary" hasTabularNumbers>{fmtDateShort(today)} · {fmtTime(sample)}</Text>
             </VStack>
             <span className="grow" />
-            <Button variant="primary" label={tr("Going")} size="md" />
+            <span className="no-shrink"><Button variant="primary" label={tr("Going")} size="md" /></span>
           </HStack>
         </Card>
         <Switch
