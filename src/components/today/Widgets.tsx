@@ -4,6 +4,7 @@
  * planner state and returns null when it has nothing worth a glance, so an
  * arranged Today never fills up with empty boxes it doesn't need.
  */
+import { RollingNumber } from "@/components/ui/RollingNumber";
 import { votesHidden } from "@/lib/domain/pollEdit";
 import type { ReactNode } from "react";
 import { Avatar } from "@astryxdesign/core/Avatar";
@@ -306,7 +307,7 @@ function Balances({ s }: WidgetCtx) {
                 href={`/app/space?id=${r.spaceId}&tab=money`}
                 startContent={<Tile hue={r.amountMinor > 0 ? "green" : "orange"}><Icon icon={glyph("coins")} /></Tile>}
                 label={<Text weight="semibold">{spaceById(s, r.spaceId)?.name ?? ""}</Text>}
-                endContent={<Text weight="semibold" hasTabularNumbers className={r.amountMinor > 0 ? "money-pos" : "money-neg"}>{r.amountMinor > 0 ? `you get back ${money(r.amountMinor, r.currency)}` : `you owe ${money(r.amountMinor, r.currency)}`}</Text>}
+                endContent={<Text weight="semibold" hasTabularNumbers className={r.amountMinor > 0 ? "money-pos" : "money-neg"}><RollingNumber value={r.amountMinor > 0 ? `you get back ${money(r.amountMinor, r.currency)}` : `you owe ${money(r.amountMinor, r.currency)}`} /></Text>}
               />
             ))}
           </List>
