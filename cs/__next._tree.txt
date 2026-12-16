@@ -13,4 +13,4 @@
 :HL["/brand/icon.svg","image"]
 2:[["children",{"s":"__PAGE__","h":160}]]
 1:[["children",{"s":{"n":"lang","t":"d","k":"cs","s":["app","couples-planner","offline","plan-with-friends","privacy","promise","shared-grocery-list","shifts","split-trip-costs","t","terms"]},"h":131168,"c":"$Q2"}]]
-0:{"b":"Iis_AZynK5v3gpggoS1aI","t":{"t":{"s":"","h":262224,"c":"$Q1"}}}
+0:{"b":"UUSvBWnsFmvPCItuby32w","t":{"t":{"s":"","h":262224,"c":"$Q1"}}}
