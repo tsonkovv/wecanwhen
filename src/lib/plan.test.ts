@@ -75,6 +75,14 @@ describe.each(["Europe/Prague", "America/New_York", "UTC"])("Find time across mi
     expect(ws[0]).toMatchObject({ day: "2027-05-12", start: now, end: atLocal("2027-05-13", "02:00") });
   }));
 
+  it("a window under way keeps one start across renders a few minutes apart (the tick stays)", () => run(() => {
+    const s = state([["a", "2027-05-12", "07:00", "22:00"], ["b", "2027-05-12", "07:00", "22:00"]]);
+    const a = windows(s, 1, WEEK, atLocal("2027-05-12", "08:31"));
+    const b = windows(s, 1, WEEK, atLocal("2027-05-12", "08:38") + 17_000);
+    expect(a[0].start).toBe(atLocal("2027-05-12", "08:45"));
+    expect(b[0].start).toBe(a[0].start);
+  }));
+
   it("same-day windows are unchanged", () => run(() => {
     const s = state([["a", "2027-05-14", "09:00", "17:00"], ["b", "2027-05-14", "12:00", "20:00"]]);
     const plan = weekPlan(s, space, WEEK, 3, undefined, BEFORE);

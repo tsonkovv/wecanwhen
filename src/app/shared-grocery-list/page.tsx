@@ -4,7 +4,7 @@ import { intentMeta } from "@/lib/intentPages";
 import { LegalPage } from "@/components/landing/LegalPage";
 import { PageView } from "@/components/growth/PageView";
 
-// WCW-080: search intent page for a shared grocery / shopping list. noindex until WCW-D78 is approved.
+// WCW-080: search intent page for a shared grocery / shopping list. indexed since 2026-12-16 (WCW-D78 approved).
 export const metadata = intentMeta(
   "/shared-grocery-list",
   "A shared grocery list that updates while you shop",

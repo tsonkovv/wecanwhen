@@ -8,7 +8,7 @@
 export type LadderCurrency = "EUR" | "CZK";
 export type LadderPlan = "monthly" | "annual" | "foundingAnnual" | "foundingLifetime";
 
-export const LADDER_ON = false;
+export const LADDER_ON = true;
 
 export const LADDER_PRICES: Record<LadderCurrency, Record<LadderPlan, number>> = {
   EUR: { monthly: 6.99, annual: 59.99, foundingAnnual: 39.99, foundingLifetime: 149 },

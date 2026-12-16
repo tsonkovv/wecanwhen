@@ -31,3 +31,10 @@ export const hasCompany = (members: readonly unknown[]) => members.length >= 2;
 export const withHidden = (hidden: readonly string[], id: string) => (hidden.includes(id) ? [...hidden] : [...hidden, id]);
 /** Hidden list after Undo. */
 export const withoutHidden = (hidden: readonly string[], id: string) => hidden.filter((x) => x !== id);
+
+/**
+ * First value before any Pro ask (new-user review 2026-12-16): until you have
+ * marked some time yourself (free, busy or a painted shift), Today shows no Pro
+ * prompt, no "Part of Pro" lock and no locked budget card.
+ */
+export const hasMarkedTime = (availability: readonly { memberId: string }[], me: string) => availability.some((a) => a.memberId === me);

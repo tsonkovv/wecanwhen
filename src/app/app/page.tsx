@@ -13,7 +13,7 @@ import { PageHeader, SpaceFilter } from "@/components/ui/kit";
 import { TodayEditor } from "@/components/today/TodayEditor";
 import { TodayProPrompt } from "@/components/today/ProPrompt";
 import { InviteFirst } from "@/components/today/InviteFirst";
-import { hasCompany, spaceToFill } from "@/lib/inviteFirst";
+import { hasCompany, hasMarkedTime, spaceToFill } from "@/lib/inviteFirst";
 import { budgetSpace } from "@/components/app/Budget";
 import { TodayWidget, type WidgetCtx } from "@/components/today/Widgets";
 import "@/components/today/today.css";
@@ -56,7 +56,12 @@ export default function TodayPage() {
   // A saved arrangement counts only with Pro; without it Today keeps the suggested order.
   const saved = pro ? prefs.todayLayout : null;
   const layout = effectiveLayout(saved, kind, prefs.todayHidden, work);
+  // Nothing about Pro until you've marked some time yourself: value first (review 2026-12-16).
+  const proAsks = hasMarkedTime(s.availability, ME);
+  const budgetPro = useSpacePro(budgetSpace(s)?.id);
   const unavailable: Widget[] = [
+    // The budget is Pro-only: a card that is only a lock waits until the first marked time.
+    ...(!budgetPro && !proAsks ? ["budget" as const] : []),
     ...(!isOn(prefs, "polls") ? ["polls" as const] : []),
     ...(!isOn(prefs, "shopping") ? ["shopping" as const] : []),
     ...(!isOn(prefs, "expenses") ? ["balances" as const] : []),
@@ -68,11 +73,10 @@ export default function TodayPage() {
   const entitled = useEntitledSpaces();
   const tlSpace = todayHours(s, today, now).space;
   const bSpace = budgetSpace(s);
-  const budgetPro = useSpacePro(bSpace?.id);
   // A space with only you in it asks for its people first; Pro for it waits until there is someone to share it with.
   const toFill = spaceToFill(s.spaces, ME, s.activeSpaceId, prefs.inviteHidden);
   const withCompany = (id: string) => hasCompany(s.spaces.find((x) => x.id === id)?.members ?? []);
-  const locked = shown.flatMap((w): { w: Widget; sp: { id: string; name: string }; what: string }[] =>
+  const locked = !proAsks ? [] : shown.flatMap((w): { w: Widget; sp: { id: string; name: string }; what: string }[] =>
     w === "shifts" && tlSpace && withCompany(tlSpace.id) && !timelineUnlocked(tlSpace.id, (id) => entitled.has(id)) ? [{ w, sp: tlSpace, what: tr("everyone on one timeline") }]
     : w === "budget" && bSpace && withCompany(bSpace.id) && !budgetPro ? [{ w, sp: bSpace, what: tr("a shared monthly budget") }]
     : []);

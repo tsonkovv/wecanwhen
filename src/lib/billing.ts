@@ -7,17 +7,104 @@
 
 import { parseCloudConfig } from "./cloud/config";
 import { PLAN_LIMITS } from "./domain/entitlements";
-import { tr } from "./i18n";
+import { LADDER_ON, LADDER_PRICES, offerMoment, yearlySavingPct } from "./domain/priceLadder";
+import { trialPhase, type ProExperimentState } from "./domain/proExperiment";
+import { activeLang, tr, type Lang } from "./i18n";
 
 export type Plan = "monthly" | "annual";
+/** What Checkout can sell. The founding plans need the price ladder on server and client (WCW-121). */
+export type CheckoutPlan = Plan | "foundingAnnual" | "lifetime";
 export type BillingCurrency = "EUR" | "CZK";
 
-/** Display copy of the approved prices. Stripe Checkout shows the authoritative amount before payment. */
-export const PRO_PRICE_LABELS: Record<BillingCurrency, Record<Plan, string>> = {
-  EUR: { monthly: "€4.99", annual: "€39.99" },
-  CZK: { monthly: "99 Kč", annual: "799 Kč" },
-};
 export const PRO_MEMBER_CAP = PLAN_LIMITS.pro.membersPerSharedSpace;
+
+/** What the Pro page shows for one currency: prices, the yearly price per month and the yearly saving. */
+export interface ProPrices { monthly: string; annual: string; perMonth: string; savePct: number }
+
+/** The approved D34 prices, shown until the ladder is switched on. */
+const D34_PRICES: Record<BillingCurrency, Record<Plan, number>> = { EUR: { monthly: 4.99, annual: 39.99 }, CZK: { monthly: 99, annual: 799 } };
+
+/**
+ * A price as people write it in the app language: "€59.99" in English,
+ * "59,99 €" in Czech, Polish, Ukrainian and Bulgarian, and "1 190 Kč" everywhere
+ * (crowns are only ever written the Czech way).
+ */
+export function money(c: BillingCurrency, amount: number, lang: Lang = activeLang()): string {
+  const whole = Number.isInteger(amount);
+  const fixed = whole ? String(amount) : amount.toFixed(2);
+  const [int, dec] = fixed.split(".");
+  const grouped = int.replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+  if (c === "CZK") return `${grouped}${dec ? `,${dec}` : ""} Kč`;
+  if (lang === "en") return `€${int}${dec ? `.${dec}` : ""}`;
+  return `${grouped}${dec ? `,${dec}` : ""}\u00a0€`;
+}
+
+/** Yearly price spread over twelve months, rounded down so it never promises less than it costs. */
+function perMonthLabel(c: BillingCurrency, annual: number, lang?: Lang): string {
+  const m = annual / 12;
+  return `≈ ${money(c, c === "EUR" ? Math.floor(m * 100) / 100 : Math.floor(m), lang)}`;
+}
+
+/**
+ * Prices for the Pro page (T-061). With the price ladder switched on (WCW-D86,
+ * `LADDER_ON` in domain/priceLadder.ts) they come from the ladder; until then
+ * the approved D34 prices stay. Founding and lifetime offers are not part of
+ * this: they need the server's count of places left.
+ */
+export function proPrices(c: BillingCurrency, ladder = LADDER_ON, lang?: Lang): ProPrices {
+  if (!ladder) {
+    const p = D34_PRICES[c];
+    return { monthly: money(c, p.monthly, lang), annual: money(c, p.annual, lang), perMonth: `≈ ${money(c, c === "EUR" ? 3.33 : 67, lang)}`, savePct: 33 };
+  }
+  const p = LADDER_PRICES[c];
+  return { monthly: money(c, p.monthly, lang), annual: money(c, p.annual, lang), perMonth: perMonthLabel(c, p.annual, lang), savePct: yearlySavingPct(c) };
+}
+
+/**
+ * The lifetime pass is shown only after Plamen's legal OK on its terms
+ * (brain T-061). Off even when the ladder is on.
+ */
+export const LIFETIME_OFFER_ON = false;
+
+/** Server count of founding places (billing_founding_status); never computed in the browser. */
+export interface FoundingStatus {
+  ends: string;
+  annual_sold: number;
+  annual_cap: number;
+  annual_open: boolean;
+  lifetime_sold: number;
+  lifetime_cap: number;
+  lifetime_open: boolean;
+}
+
+/** Which founding offers the Pro page may show right now. Lifetime only on the trial-ending sheet. */
+export function foundingOffers(
+  f: FoundingStatus | null,
+  o: { ladder?: boolean; lifetimeOn?: boolean; moment?: "trial-ending" | "cap" | null } = {},
+): { annual: boolean; lifetime: boolean } {
+  const ladder = o.ladder ?? LADDER_ON;
+  if (!ladder || !f) return { annual: false, lifetime: false };
+  return {
+    annual: f.annual_open === true,
+    lifetime: (o.lifetimeOn ?? LIFETIME_OFFER_ON) && o.moment === "trial-ending" && f.lifetime_open === true,
+  };
+}
+
+/**
+ * The space's offer moment from its trial: "trial-ending" in the trial's last
+ * two days ("Keep Pro" on the days-left line opens the Pro page for it).
+ */
+export function trialOfferMoment(state: ProExperimentState | null | undefined, now: number): "trial-ending" | "cap" | null {
+  const t = trialPhase(state?.trial ?? null, now);
+  const trialDaysLeft = t.phase === "active" || t.phase === "ending" ? t.daysLeft : null;
+  return offerMoment({ trialDaysLeft, hitFreeCap: false, firstSession: false });
+}
+
+/** Founding prices for one currency, for the Pro page cards. */
+export function foundingPrices(c: BillingCurrency, lang?: Lang): { annual: string; perMonth: string; lifetime: string } {
+  const p = LADDER_PRICES[c];
+  return { annual: money(c, p.foundingAnnual, lang), perMonth: perMonthLabel(c, p.foundingAnnual, lang), lifetime: money(c, p.foundingLifetime, lang) };
+}
 
 export interface BillingEnv {
   enabled: boolean;
@@ -65,7 +152,7 @@ export function isStripeHostedUrl(url: unknown): url is string {
 }
 
 /** Returns the Stripe Checkout URL for this space; the caller redirects to it. */
-export async function createCheckout(env: BillingEnv, accessToken: string, spaceId: string, plan: Plan, currency: BillingCurrency): Promise<string> {
+export async function createCheckout(env: BillingEnv, accessToken: string, spaceId: string, plan: CheckoutPlan, currency: BillingCurrency): Promise<string> {
   const r = (await call(env, accessToken, "/functions/v1/billing-checkout", { space_id: spaceId, plan, currency })) as { url?: string };
   if (!isStripeHostedUrl(r.url)) throw new BillingRequestError(502, tr("Checkout could not be opened. Please try again."));
   return r.url;
@@ -81,6 +168,8 @@ export async function createPortal(env: BillingEnv, accessToken: string): Promis
 export interface SpaceBillingStatus {
   space_id: string;
   pro: boolean;
+  /** A one-time lifetime pass covers this space (WCW-121). Older servers leave it out. */
+  lifetime?: boolean;
   member_cap: number;
   seats_used: number;
   is_sponsor: boolean;
@@ -101,11 +190,29 @@ export async function getSpaceBilling(env: BillingEnv, accessToken: string, spac
   return (await call(env, accessToken, "/rest/v1/rpc/space_billing_status", { p_space: spaceId })) as SpaceBillingStatus;
 }
 
+/** Founding places left, counted on the server. Readable signed out. */
+export async function getFoundingStatus(env: BillingEnv): Promise<FoundingStatus> {
+  // Publishable keys are not JWTs: send only apikey, so the call runs as anon.
+  const res = await fetch(`${env.supabaseUrl}/rest/v1/rpc/billing_founding_status`, {
+    method: "POST",
+    headers: { "content-type": "application/json", apikey: env.anonKey },
+    body: "{}",
+  });
+  if (!res.ok) throw new BillingRequestError(res.status, tr("Billing is temporarily unavailable. Please try again."));
+  return (await res.json()) as FoundingStatus;
+}
+
+/** What the sponsor actually pays (old, ladder or founding price), from the server's amount. */
+function amountLabel(c: BillingCurrency, minor: number | undefined): string | null {
+  if (!Number.isFinite(minor) || !minor || minor <= 0) return null;
+  return money(c, c === "CZK" ? Math.round(minor / 100) : minor / 100);
+}
+
 /** One plain sentence for the sponsor about renewal or a problem. */
 export function renewalSentence(s: SpaceBillingStatus["subscription"], locale = "en-GB"): string | null {
   if (!s) return null;
   const date = s.current_period_end ? new Date(s.current_period_end).toLocaleDateString(locale, { day: "numeric", month: "long", year: "numeric" }) : null;
-  const price = PRO_PRICE_LABELS[s.currency]?.[s.interval === "year" ? "annual" : "monthly"];
+  const price = amountLabel(s.currency, s.unit_amount_minor) ?? money(s.currency, D34_PRICES[s.currency][s.interval === "year" ? "annual" : "monthly"]);
   if (s.status === "past_due") return tr("Your last payment failed. Update your card in Manage billing within 7 days to keep Pro.");
   if (s.cancel_at_period_end) return date ? tr("Pro ends on {date}. You will not be charged again.", { date }) : tr("Pro ends at the end of this period.");
   if (s.status === "active" && date) return tr("Renews on {date} for {price}. Cancel any time before then.", { date, price });

@@ -1987,7 +1987,6 @@
   "Choose a plan": "Vyber tarif",
   "Billing period": "Fakturační období",
   "Annual": "Ročně",
-  "Save 33%": "Ušetříš 33 %",
   "{price} / year": "{price} / rok",
   "{price} a month. Charged once a year until you cancel.": "{price} měsíčně. Strháváno jednou ročně, dokud nezrušíš.",
   "{price} / month": "{price} / měsíc",
@@ -2010,7 +2009,7 @@
   "Pro ends at the end of this period.": "Pro končí na konci tohoto období.",
   "Renews on {date} for {price}. Cancel any time before then.": "Obnoví se {date} za {price}. Do té doby můžeš kdykoli zrušit.",
   "Your spaces could not be loaded. Check your connection and try again.": "Tvé prostory se nepodařilo načíst. Zkontroluj připojení a zkus to znovu.",
-  "plan|Free": "Free",
+  "plan|Free": "Zdarma",
   "{n} Pro features stay behind on Free. Switch back to Pro to see them.": {
     "one": "{n} funkce Pro ve Free chybí. Přepni zpět na Pro a uvidíš ji.",
     "few": "{n} funkce Pro ve Free chybí. Přepni zpět na Pro a uvidíš je.",
@@ -2097,5 +2096,11 @@
   "Choose your picture": "Vyber si obrázek",
   "Your picture is in": "Obrázek je nastavený",
   "Someone is in a space with you": "V prostoru už s tebou někdo je",
-  "WeCanWhen is on your phone": "WeCanWhen máš v telefonu"
+  "WeCanWhen is on your phone": "WeCanWhen máš v telefonu",
+  "Save {pct}%": "Ušetříš {pct} %",
+  "Founding price": "Zakladatelská cena",
+  "{price} a month. Yours while you stay subscribed; later it is {list} a year.": "{price} měsíčně. Platí, dokud máš předplatné; později stojí {list} ročně.",
+  "Lifetime": "Navždy",
+  "{price} once": "{price} jednorázově",
+  "One payment, no renewals. Pro stays on for this space.": "Jedna platba, žádné obnovování. Pro zůstane v tomto prostoru zapnuté."
 }

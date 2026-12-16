@@ -132,7 +132,8 @@ const icsDate = (d, hh) => `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.ge
   ok(await p.getByRole('heading', { level: 1, name: /Opposite shifts/ }).isVisible(), '/shifts page renders');
   ok(await p.getByRole('cell', { name: 'Both off' }).count() >= 1, 'the rota example shows shared days off');
   ok(await p.locator('a[href="/t?from=shifts"]').count() === 1, '/shifts hands over to Free Together with from=shifts');
-  ok((await p.locator('meta[name="robots"]').getAttribute('content')).includes('noindex'), '/shifts is kept out of search for now');
+  const robots = await p.locator('meta[name="robots"]').getAttribute('content');
+  ok(!robots || !robots.includes('noindex'), '/shifts is open to search (WCW-127)');
   await p.goto(B + '/promise');
   ok(await p.getByRole('heading', { level: 1, name: 'Our promise' }).isVisible(), '/promise page renders');
   ok(await p.getByRole('note').filter({ hasText: /not been checked by a lawyer/ }).isVisible(), '/promise still says it is a draft');

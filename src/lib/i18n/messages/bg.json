@@ -1851,7 +1851,6 @@
   "Choose a plan": "Избери план",
   "Billing period": "Период на плащане",
   "Annual": "Годишно",
-  "Save 33%": "Спестяваш 33%",
   "{price} / year": "{price} / година",
   "{price} a month. Charged once a year until you cancel.": "{price} на месец. Таксува се веднъж годишно, докато не откажеш.",
   "{price} / month": "{price} / месец",
@@ -1874,7 +1873,7 @@
   "Pro ends at the end of this period.": "Pro приключва в края на този период.",
   "Renews on {date} for {price}. Cancel any time before then.": "Подновява се на {date} за {price}. Дотогава можеш да откажеш по всяко време.",
   "Your spaces could not be loaded. Check your connection and try again.": "Пространствата не можаха да се заредят. Провери връзката и опитай пак.",
-  "plan|Free": "Free",
+  "plan|Free": "Безплатно",
   "{n} Pro features stay behind on Free. Switch back to Pro to see them.": {
     "one": "{n} функция на Pro остава извън Free. Превключи на Pro, за да я видиш.",
     "other": "{n} функции на Pro остават извън Free. Превключи на Pro, за да ги видиш."
@@ -1959,5 +1958,11 @@
   "Choose your picture": "Избери своята картинка",
   "Your picture is in": "Картинката ти е сложена",
   "Someone is in a space with you": "Вече има някой с теб в пространство",
-  "WeCanWhen is on your phone": "WeCanWhen е на телефона ти"
+  "WeCanWhen is on your phone": "WeCanWhen е на телефона ти",
+  "Save {pct}%": "Спестяваш {pct}%",
+  "Founding price": "Основателска цена",
+  "{price} a month. Yours while you stay subscribed; later it is {list} a year.": "{price} на месец. Твоя е, докато си абониран; по-късно е {list} на година.",
+  "Lifetime": "Завинаги",
+  "{price} once": "{price} еднократно",
+  "One payment, no renewals. Pro stays on for this space.": "Едно плащане, без подновяване. Pro остава включен за това пространство."
 }

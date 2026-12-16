@@ -27,3 +27,7 @@ verify_jwt = false
 # One-time founder setup page, gated by the WCW_SETUP_TOKEN secret (no user sessions).
 [functions.billing-setup]
 verify_jwt = false
+
+# User emails (WCW-125): pg_cron calls it with a Vault secret as Bearer token.
+[functions.email-send]
+verify_jwt = false

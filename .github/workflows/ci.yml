@@ -46,7 +46,7 @@ jobs:
           deno-version: v2.x
       - name: Type-check Edge Functions
         working-directory: supabase/functions
-        run: deno check billing-checkout/index.ts billing-portal/index.ts stripe-webhook/index.ts
+        run: deno check billing-checkout/index.ts billing-portal/index.ts stripe-webhook/index.ts email-send/index.ts
       - name: Build static release, stamp version, run release guard
         run: npm run build:release
         env:

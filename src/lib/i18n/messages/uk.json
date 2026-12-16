@@ -1987,7 +1987,6 @@
   "Choose a plan": "Обери план",
   "Billing period": "Період оплати",
   "Annual": "Щороку",
-  "Save 33%": "Економія 33%",
   "{price} / year": "{price} / рік",
   "{price} a month. Charged once a year until you cancel.": "{price} на місяць. Списується раз на рік, доки не скасуєш.",
   "{price} / month": "{price} / місяць",
@@ -2010,7 +2009,7 @@
   "Pro ends at the end of this period.": "Pro закінчується наприкінці цього періоду.",
   "Renews on {date} for {price}. Cancel any time before then.": "Поновлення {date} за {price}. До того можна скасувати будь-коли.",
   "Your spaces could not be loaded. Check your connection and try again.": "Не вдалося завантажити простори. Перевір зʼєднання і спробуй ще раз.",
-  "plan|Free": "Free",
+  "plan|Free": "Безкоштовно",
   "{n} Pro features stay behind on Free. Switch back to Pro to see them.": {
     "one": "{n} функція Pro лишається поза Free. Перемкнися на Pro, щоб її побачити.",
     "few": "{n} функції Pro лишаються поза Free. Перемкнися на Pro, щоб їх побачити.",
@@ -2097,5 +2096,11 @@
   "Choose your picture": "Обери своє зображення",
   "Your picture is in": "Зображення встановлено",
   "Someone is in a space with you": "У просторі вже є хтось із тобою",
-  "WeCanWhen is on your phone": "WeCanWhen уже на твоєму телефоні"
+  "WeCanWhen is on your phone": "WeCanWhen уже на твоєму телефоні",
+  "Save {pct}%": "Економія {pct}%",
+  "Founding price": "Ціна засновника",
+  "{price} a month. Yours while you stay subscribed; later it is {list} a year.": "{price} на місяць. Твоя, доки підписка діє; згодом {list} на рік.",
+  "Lifetime": "Назавжди",
+  "{price} once": "{price} одноразово",
+  "One payment, no renewals. Pro stays on for this space.": "Один платіж, без продовжень. Pro лишається увімкненим для цього простору."
 }

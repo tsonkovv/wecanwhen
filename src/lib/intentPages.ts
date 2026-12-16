@@ -1,11 +1,21 @@
 import type { Metadata } from "next";
 
 /**
- * Search intent pages (WCW-080, WCW-D78). Built and served, but kept out of
- * search until the founder approves the copy: flip this to true, add the four
- * paths to public/sitemap.txt, and link them from the footer.
+ * Search intent pages (WCW-080, WCW-D78). Indexed, in public/sitemap.txt and
+ * linked from the site footer since Plamen's "we need to fix those points" on
+ * the new-user review (2026-12-16). To hide them again: false here, take them
+ * out of the sitemap and the footer.
  */
-export const INTENT_PAGES_INDEXED = false;
+export const INTENT_PAGES_INDEXED = true;
+
+/** Footer links to the search pages, in the order people look for them. */
+export const INTENT_LINKS = [
+  { href: "/couples-planner", label: "Couples planner" },
+  { href: "/plan-with-friends", label: "Plan with friends" },
+  { href: "/shared-grocery-list", label: "Shared grocery list" },
+  { href: "/split-trip-costs", label: "Split trip costs" },
+  { href: "/shifts", label: "Shift workers" },
+] as const;
 
 export function intentMeta(path: string, title: string, description: string): Metadata {
   return {
