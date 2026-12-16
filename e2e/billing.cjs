@@ -64,6 +64,15 @@ const json = (route, body, status = 200) => route.fulfill({ status, contentType:
   await p.waitForSelector('h1:has-text("Pat")');
   await p.goto(B + '/app/pro', { waitUntil: 'networkidle' });
   ok(await p.getByRole('link', { name: 'Sign in to upgrade a shared space' }).count() === 1, 'signed out: Pro offers sign-in, not a purchase');
+  // Pro / Free switch (WCW-110): Pro rows fall away, Free's take their place, and come back on Pro.
+  const proRow = p.getByText('A shared monthly budget that updates live');
+  ok(await proRow.isVisible(), 'Pro page lists what Pro includes');
+  await p.getByRole('radio', { name: 'Free' }).click({ force: true });
+  ok(await p.locator('.pro-compare[data-falling]').count() === 1, 'switching to Free: the Pro rows fall away first');
+  await p.getByText('Your personal space, always free').waitFor({ timeout: 3000 });
+  ok(await proRow.count() === 0 && await p.getByText(/Pro features stay behind on Free/).isVisible(), 'Free shows what stays free and how many Pro features stay behind');
+  await p.getByRole('radio', { name: 'Pro' }).click({ force: true });
+  ok(await proRow.isVisible(), 'back on Pro the Pro rows return at once');
 
   // A full Free space the person owns offers Pro; the same space with Pro takes more people.
   const FULL = '10000000-0000-4000-8000-0000000000f1';

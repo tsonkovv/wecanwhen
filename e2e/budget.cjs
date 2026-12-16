@@ -14,7 +14,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
   const ctx = await quiet(b, { ...devices['iPhone 13'], locale: 'en-GB' });
   await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: B });
   // WCW-113: count digit rolls (transitions on the rolling strips) from the first paint.
-  const countRolls = () => { window.__rolls = 0; document.addEventListener('transitionrun', (e) => { if (e.target.classList?.contains('roll-col')) window.__rolls++; }); };
+  const countRolls = () => { window.__rolls = 0; document.addEventListener('transitionrun', (e) => { if (e.target.classList?.contains('roll-col')) { window.__rolls++; (window.__rollProps ||= []).push(e.propertyName + e.pseudoElement); (window.__rollWhat ||= []).push(e.target.closest('.roll')?.textContent + '@' + (e.target.closest('[data-widget]')?.getAttribute('data-widget') || e.target.closest('.budget-cat,.budget-board') ?.className)); } }); };
   await ctx.addInitScript(countRolls);
   const p = await ctx.newPage();
   const errors = [];
@@ -65,14 +65,15 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
     await sheet.getByRole('button', { name: 'Remove Eating out' }).click();
     ok(await sheet.getByText('€1,750').count() >= 1, 'removing a line takes it out of the total');
     if (SHOTS) await p.screenshot({ path: `${SHOTS}/wcw-089-sheet.png` });
-    ok(await p.evaluate(() => window.__rolls) === 0, 'money figures do not roll on first paint');
+    ok(await p.evaluate(() => window.__rolls) === 0, `money figures do not roll on first paint (${await p.evaluate(() => [...new Set(window.__rollWhat || [])].join(' | '))})`);
     const dayBefore = await card.locator('h3').textContent();
     await sheet.getByRole('button', { name: 'Save budget' }).click();
     await sheet.waitFor({ state: 'hidden' });
     ok(await card.getByText(/€215 of the €1,750 month left overall/).count() === 1, 'the card shows the saved budget');
     const dayAfter = await card.locator('h3').textContent();
     ok(dayBefore !== dayAfter && /^€\d+ a day$/.test(dayAfter), `the headline reads as plain text, once (${dayBefore} → ${dayAfter})`);
-    ok(await p.evaluate(() => window.__rolls) > 0, 'a changed figure rolls its digits');
+    const rolled = await p.evaluate(() => window.__rollProps || []);
+    ok(rolled.length > 0 && rolled.every((x) => x === 'transform::before'), 'a changed figure rolls its digits, and only the strip moves');
     // Reduced motion: the same change just swaps the number.
     {
       const rc = await quiet(b, { ...devices['iPhone 13'], locale: 'en-GB', reducedMotion: 'reduce' });
@@ -87,7 +88,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
       await rs.getByRole('button', { name: 'Save budget' }).click();
       await rs.waitFor({ state: 'hidden' });
       ok(await rcard.getByText(/€1,800 month left overall/).count() === 1, 'reduced motion: the figure changed');
-      ok(await r.evaluate(() => window.__rolls) === 0, 'reduced motion: digits swap, nothing rolls');
+      ok(await r.evaluate(() => window.__rolls) === 0, `reduced motion: digits swap, nothing rolls (${await r.evaluate(() => (window.__rollProps || []).join())})`);
       await rc.close();
     }
     const saved = await p.evaluate(() => JSON.parse(localStorage.getItem('wcw-data-v1')).budgets[0]);
@@ -128,6 +129,27 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
     }
     ok(bud && bud.monthlyMinor === 1350000 && bud.categories.length === 2, `the answer is saved as the couple's budget, empty lines dropped (${JSON.stringify(bud)})`);
     await c2.close();
+  }
+
+  // Design gate (2026-12-16): Balances say they count every month, so they don't read as a clash
+  // with the budget card's "this month"; expense rows wrap at 320 px in every language.
+  for (const lang of ['en', 'cs', 'pl', 'uk']) {
+    const lc = await quiet(b, { ...devices['iPhone 13'], viewport: { width: 320, height: 640 }, locale: 'en-GB' });
+    const l = await lc.newPage();
+    await l.goto(B + '/app');
+    await l.getByRole('button', { name: /demo data/i }).click();
+    await l.waitForSelector('main .today-widget');
+    if (lang === 'en') ok(await l.getByText('Everything not settled yet, from any month.').count() === 1, 'Today: Balances say they count every month');
+    const home = await l.evaluate(() => JSON.parse(localStorage.getItem('wcw-data-v1')).spaces.find((x) => x.kind !== 'personal' && x.kind !== 'couple' || x.name === 'Home').id);
+    await l.evaluate((lang) => { const pr = JSON.parse(localStorage.getItem('wcw-prefs') || '{}'); localStorage.setItem('wcw-prefs', JSON.stringify({ ...pr, language: lang })); }, lang);
+    await l.goto(`${B}/app/space?id=${home}&tab=money`);
+    const rows = l.locator('li', { hasText: /·/ }).filter({ has: l.locator('.astryx-text') });
+    await rows.first().waitFor();
+    const cut = await l.evaluate(() => [...document.querySelectorAll('main li .astryx-text')].filter((t) => /·.*·/.test(t.textContent) && (t.scrollWidth > t.clientWidth + 1 || getComputedStyle(t).textOverflow === 'ellipsis' && getComputedStyle(t).whiteSpace === 'nowrap')).map((t) => t.textContent));
+    ok(cut.length === 0, `${lang} 320 px: expense details wrap, none cut off (${cut.join(' | ')})`);
+    if (lang === 'en') ok(await l.getByText('Everything not settled yet, from any month.').count() >= 1, 'Money tab: Balances say they count every month');
+    if (SHOTS) await l.screenshot({ path: `${SHOTS}/money-320-${lang}.png`, fullPage: true });
+    await lc.close();
   }
 
   // Group order: by what each had, delivery shared by the people who ordered.

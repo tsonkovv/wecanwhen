@@ -42,7 +42,7 @@ export const opKey = (o: Pick<Op, "kind" | "id">) => `${o.kind}:${o.id}`;
 
 export function diffState(prev: State, next: State): Op[] {
   const ops: Op[] = [];
-  if (prev.profile.name !== next.profile.name || prev.profile.currency !== next.profile.currency) ops.push({ kind: "profile", id: "me", op: "put" });
+  if (prev.profile.name !== next.profile.name || prev.profile.currency !== next.profile.currency || prev.profile.avatar !== next.profile.avatar) ops.push({ kind: "profile", id: "me", op: "put" });
 
   const prevSpaces = new Map(prev.spaces.map((s) => [s.id, s]));
   const nextSpaces = new Map(next.spaces.map((s) => [s.id, s]));

@@ -363,5 +363,20 @@
   "You finished {things}": "Hotovo: {things} (ty)",
   "{who} finished {things}": "Hotovo: {things} ({who})",
   "tab|Spaces": "Prostory",
-  "Alerts on": "Upozornění zapnutá"
+  "Alerts on": "Upozornění zapnutá",
+  "Your picture": "Tvůj obrázek",
+  "Initials": "Iniciály",
+  "People in your spaces see this next to your name.": "Lidé ve tvých prostorech to uvidí vedle tvého jména.",
+  "Fox": "Liška",
+  "Bear": "Medvěd",
+  "Owl": "Sova",
+  "Hare": "Zajíc",
+  "Hedgehog": "Ježek",
+  "Otter": "Vydra",
+  "Sheep": "Ovce",
+  "Badger": "Jezevec",
+  "Frog": "Žába",
+  "Cat": "Kočka",
+  "Pick a drawn animal your spaces will see instead of your initials.": "Vyber si kreslené zvíře, které tvé prostory uvidí místo tvých iniciál.",
+  "space|Home": "Domov"
 }

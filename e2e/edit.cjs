@@ -154,13 +154,32 @@ const data = (p) => p.evaluate(() => JSON.parse(localStorage.getItem('wcw-data-v
   await p.waitForTimeout(400);
   ok(await hidden.getByText(/^1 vote/).isVisible(), 'after voting, the count shows');
 
+  // From + the poll sheet reads the same: ideas and real-answer hints before a question is typed.
+  await p.locator('nav .add').click();
+  await p.getByRole('dialog').getByRole('button', { name: /^Poll/ }).first().dispatchEvent('click');
+  const plusPoll = sheet('New poll');
+  await plusPoll.waitFor();
+  ok((await plusPoll.getByRole('group', { name: 'Option ideas' }).getByRole('button').count()) > 0, 'from + the poll sheet offers option ideas too');
+  const ph = await plusPoll.getByRole('textbox', { name: 'Option 1' }).getAttribute('placeholder');
+  ok(ph && ph !== 'Option 1', `option hints read like an answer (“${ph}”)`);
+  const asks = await plusPoll.getByRole('group', { name: 'Things people often ask' }).getByRole('button').evaluateAll((bs) => bs.every((b) => b.scrollWidth <= b.clientWidth + 1 && b.getBoundingClientRect().right <= window.innerWidth));
+  ok(asks, 'suggested questions show whole, none cut at the edge');
+  await plusPoll.getByRole('button', { name: 'Close' }).click();
+  await p.waitForTimeout(500);
+
   // A toast from the last add leaves when the next sheet opens (it covered fields before).
   await p.getByRole('textbox', { name: 'Ask a question' }).fill('Lunch?');
   await p.getByRole('textbox', { name: 'Ask a question' }).press('Enter');
   await sheet('New poll').waitFor();
   await p.waitForTimeout(500);
   // (the screen-reader announcement is a 1 px live region and stays: only the visible toast counts)
-  const toastLeft = await p.evaluate(() => [...document.querySelectorAll('body *')].some((e) => !e.childElementCount && e.textContent === 'Hidden poll added' && e.getBoundingClientRect().width > 2));
+  // (a dismissed toast may stay in the page faded to nothing while it leaves)
+  const toastLeft = await p.evaluate(() => [...document.querySelectorAll('body *')].some((e) => {
+    if (e.childElementCount || e.textContent !== 'Hidden poll added' || e.getBoundingClientRect().width <= 2) return false;
+    let o = 1;
+    for (let n = e; n; n = n.parentElement) o *= Number(getComputedStyle(n).opacity);
+    return o > 0.05;
+  }));
   ok(!toastLeft, 'the last toast is gone once a new sheet opens');
 
   ok(errors.length === 0, `no page errors: ${errors.join(' | ')}`);
