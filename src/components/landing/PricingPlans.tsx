@@ -1,9 +1,9 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Icon } from "@/components/Icon";
 import Link from "next/link";
-import { billingEnv } from "@/lib/billing";
-import { FOUNDING_ANNUAL_CAP, FOUNDING_ENDS, LADDER_PRICES, yearlySavingPct, type LadderPlan } from "@/lib/domain/priceLadder";
+import { billingEnv, visitorCurrency } from "@/lib/billing";
+import { FOUNDING_ANNUAL_CAP, FOUNDING_ENDS, LADDER_PRICES, primaryCurrency, yearlySavingPct, type LadderCurrency, type LadderPlan } from "@/lib/domain/priceLadder";
 import { SITE_LANG_INFO, sitePrice, type SiteLang } from "@/lib/site/t";
 import { useSiteT } from "./SiteLang";
 
@@ -14,15 +14,19 @@ import { useSiteT } from "./SiteLang";
  * Plamen OKs its terms. Per shared space the sponsor chooses (WCW-D22). Lists only Pro features that
  * are built (T-046). Every shared space can try Pro free for 7 days, no card
  * (WCW-D73); buying says "coming soon" until billing is switched on
- * (NEXT_PUBLIC_BILLING_ENABLED). The Czech page leads with koruna, the others with euro.
+ * (NEXT_PUBLIC_BILLING_ENABLED). Currency (WCW-D89): Czech leads with koruna, a
+ * euro-area visitor with euro, everyone else with dollars; the line under the
+ * price shows euro (or dollars for euro visitors).
  */
 export function PricingPlans() {
   const { lang, t } = useSiteT();
   const [annual, setAnnual] = useState(true);
   const onSale = billingEnv().enabled;
-  const main = lang === "cs" ? "CZK" : "EUR";
-  const other = main === "CZK" ? "EUR" : "CZK";
-  const p = (c: "EUR" | "CZK", plan: LadderPlan) => sitePrice(lang, c, LADDER_PRICES[c][plan]);
+  // The page is prerendered per language; the browser's region refines it after load.
+  const [main, setMain] = useState<LadderCurrency>(() => primaryCurrency(lang));
+  useEffect(() => setMain(visitorCurrency(lang)), [lang]); // eslint-disable-line react-hooks/set-state-in-effect -- region is only known in the browser
+  const other: LadderCurrency = main === "EUR" ? "USD" : "EUR";
+  const p = (c: LadderCurrency, plan: LadderPlan) => sitePrice(lang, c, LADDER_PRICES[c][plan]);
   const ends = endsLabel(lang);
   const cap = new Intl.NumberFormat(SITE_LANG_INFO[lang].tag).format(FOUNDING_ANNUAL_CAP);
   return (

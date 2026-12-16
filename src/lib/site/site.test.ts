@@ -29,5 +29,6 @@ describe("website languages", () => {
     expect(sitePrice("en", "EUR", 6.99)).toBe("€6.99");
     expect(sitePrice("cs", "EUR", 6.99)).toBe("6,99 €");
     expect(sitePrice("cs", "CZK", 1190)).toBe("1 190 Kč");
+    expect(sitePrice("en", "USD", 59.99)).toBe("$59.99");
   });
 });

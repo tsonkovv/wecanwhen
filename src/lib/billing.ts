@@ -7,27 +7,41 @@
 
 import { parseCloudConfig } from "./cloud/config";
 import { PLAN_LIMITS } from "./domain/entitlements";
-import { LADDER_ON, LADDER_PRICES, offerMoment, yearlySavingPct } from "./domain/priceLadder";
+import { LADDER_ON, LADDER_PRICES, lifetimePrice, offerMoment, primaryCurrency, yearlySavingPct } from "./domain/priceLadder";
 import { trialPhase, type ProExperimentState } from "./domain/proExperiment";
 import { activeLang, tr, type Lang } from "./i18n";
 
 export type Plan = "monthly" | "annual";
 /** What Checkout can sell. The founding plans need the price ladder on server and client (WCW-121). */
 export type CheckoutPlan = Plan | "foundingAnnual" | "lifetime";
-export type BillingCurrency = "EUR" | "CZK";
+export type BillingCurrency = "EUR" | "CZK" | "USD";
 
 export const PRO_MEMBER_CAP = PLAN_LIMITS.pro.membersPerSharedSpace;
 
 /** What the Pro page shows for one currency: prices, the yearly price per month and the yearly saving. */
 export interface ProPrices { monthly: string; annual: string; perMonth: string; savePct: number }
 
-/** The approved D34 prices, shown until the ladder is switched on. */
-const D34_PRICES: Record<BillingCurrency, Record<Plan, number>> = { EUR: { monthly: 4.99, annual: 39.99 }, CZK: { monthly: 99, annual: 799 } };
+/**
+ * The approved D34 prices, shown until the ladder is switched on. There is no
+ * D34 dollar price (USD arrived with the ladder, WCW-D89): the USD row only
+ * keeps the type whole and mirrors the euro numbers; checkout refuses it.
+ */
+const D34_PRICES: Record<BillingCurrency, Record<Plan, number>> = { EUR: { monthly: 4.99, annual: 39.99 }, CZK: { monthly: 99, annual: 799 }, USD: { monthly: 4.99, annual: 39.99 } };
 
 /**
- * A price as people write it in the app language: "€59.99" in English,
- * "59,99 €" in Czech, Polish, Ukrainian and Bulgarian, and "1 190 Kč" everywhere
- * (crowns are only ever written the Czech way).
+ * Which currency the Pro page opens with (WCW-D89): Czech → koruna, a euro
+ * country → euro, everyone else → dollars. The region comes from the browser's
+ * languages ("de-AT" → AT); the person can still switch.
+ */
+export function visitorCurrency(lang: string, languages: readonly string[] = typeof navigator === "undefined" ? [] : navigator.languages ?? [navigator.language]): BillingCurrency {
+  const region = languages.map((l) => /^[a-z]{2,3}[-_]([a-z]{2})\b/i.exec(l ?? "")?.[1]).find(Boolean) ?? null;
+  return primaryCurrency(lang, region);
+}
+
+/**
+ * A price as people write it in the app language: "€59.99" / "$59.99" in
+ * English, "59,99 €" / "59,99 $" in Czech, Polish, Ukrainian and Bulgarian, and
+ * "1 190 Kč" everywhere (crowns are only ever written the Czech way).
  */
 export function money(c: BillingCurrency, amount: number, lang: Lang = activeLang()): string {
   const whole = Number.isInteger(amount);
@@ -35,14 +49,15 @@ export function money(c: BillingCurrency, amount: number, lang: Lang = activeLan
   const [int, dec] = fixed.split(".");
   const grouped = int.replace(/\B(?=(\d{3})+(?!\d))/g, " ");
   if (c === "CZK") return `${grouped}${dec ? `,${dec}` : ""} Kč`;
-  if (lang === "en") return `€${int}${dec ? `.${dec}` : ""}`;
-  return `${grouped}${dec ? `,${dec}` : ""}\u00a0€`;
+  const sign = c === "USD" ? "$" : "€";
+  if (lang === "en") return `${sign}${int}${dec ? `.${dec}` : ""}`;
+  return `${grouped}${dec ? `,${dec}` : ""}\u00a0${sign}`;
 }
 
 /** Yearly price spread over twelve months, rounded down so it never promises less than it costs. */
 function perMonthLabel(c: BillingCurrency, annual: number, lang?: Lang): string {
   const m = annual / 12;
-  return `≈ ${money(c, c === "EUR" ? Math.floor(m * 100) / 100 : Math.floor(m), lang)}`;
+  return `≈ ${money(c, c === "CZK" ? Math.floor(m) : Math.floor(m * 100) / 100, lang)}`;
 }
 
 /**
@@ -54,7 +69,7 @@ function perMonthLabel(c: BillingCurrency, annual: number, lang?: Lang): string 
 export function proPrices(c: BillingCurrency, ladder = LADDER_ON, lang?: Lang): ProPrices {
   if (!ladder) {
     const p = D34_PRICES[c];
-    return { monthly: money(c, p.monthly, lang), annual: money(c, p.annual, lang), perMonth: `≈ ${money(c, c === "EUR" ? 3.33 : 67, lang)}`, savePct: 33 };
+    return { monthly: money(c, p.monthly, lang), annual: money(c, p.annual, lang), perMonth: `≈ ${money(c, c === "CZK" ? 67 : 3.33, lang)}`, savePct: 33 };
   }
   const p = LADDER_PRICES[c];
   return { monthly: money(c, p.monthly, lang), annual: money(c, p.annual, lang), perMonth: perMonthLabel(c, p.annual, lang), savePct: yearlySavingPct(c) };
@@ -75,6 +90,8 @@ export interface FoundingStatus {
   lifetime_sold: number;
   lifetime_cap: number;
   lifetime_open: boolean;
+  /** WCW-D89: the first this-many lifetime places sell at the early-bird price. */
+  lifetime_early_cap?: number;
 }
 
 /** Which founding offers the Pro page may show right now. Lifetime only on the trial-ending sheet. */
@@ -100,10 +117,15 @@ export function trialOfferMoment(state: ProExperimentState | null | undefined, n
   return offerMoment({ trialDaysLeft, hitFreeCap: false, firstSession: false });
 }
 
-/** Founding prices for one currency, for the Pro page cards. */
-export function foundingPrices(c: BillingCurrency, lang?: Lang): { annual: string; perMonth: string; lifetime: string } {
+/**
+ * Founding prices for one currency, for the Pro page cards. The lifetime price
+ * follows the server's count (WCW-D89): early-bird for the first 100 places.
+ * Checkout picks the same step on the server, so the two agree.
+ */
+export function foundingPrices(c: BillingCurrency, lang?: Lang, lifetimeSold = 0): { annual: string; perMonth: string; lifetime: string; lifetimeEarly: boolean; lifetimeLeftAtPrice: number } {
   const p = LADDER_PRICES[c];
-  return { annual: money(c, p.foundingAnnual, lang), perMonth: perMonthLabel(c, p.foundingAnnual, lang), lifetime: money(c, p.foundingLifetime, lang) };
+  const l = lifetimePrice(c, lifetimeSold);
+  return { annual: money(c, p.foundingAnnual, lang), perMonth: perMonthLabel(c, p.foundingAnnual, lang), lifetime: money(c, l.amount, lang), lifetimeEarly: l.step === "early", lifetimeLeftAtPrice: l.leftAtThisPrice };
 }
 
 export interface BillingEnv {

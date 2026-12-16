@@ -6,7 +6,8 @@
  * key and reused, the webhook is found by URL, nothing is deleted.
  *
  * What it sells is the WCW-D86 ladder: monthly and yearly list (_v2 keys) and
- * the founding yearly (the old €39.99 / 799 Kč keys). The founding lifetime is
+ * the founding yearly (the old €39.99 / 799 Kč keys), plus US dollars at the
+ * euro numbers (WCW-D89). The founding lifetime (early-bird and full) is
  * created only when `lifetime` is true (founder's legal OK on its terms first).
  * Without its price in Stripe, checkout answers "not on sale" for lifetime.
  */
@@ -14,8 +15,11 @@
 // passes billing.ts's PRO_PRICES and LIFETIME_PRICES as the catalogue.
 type ProLookupKey =
   | "wcw_pro_monthly_eur" | "wcw_pro_annual_eur" | "wcw_pro_monthly_czk" | "wcw_pro_annual_czk"
-  | "wcw_pro_monthly_v2_eur" | "wcw_pro_annual_v2_eur" | "wcw_pro_monthly_v2_czk" | "wcw_pro_annual_v2_czk";
-type LifetimeLookupKey = "wcw_pro_lifetime_eur" | "wcw_pro_lifetime_czk";
+  | "wcw_pro_monthly_v2_eur" | "wcw_pro_annual_v2_eur" | "wcw_pro_monthly_v2_czk" | "wcw_pro_annual_v2_czk"
+  | "wcw_pro_monthly_v2_usd" | "wcw_pro_annual_v2_usd" | "wcw_pro_annual_usd";
+type LifetimeLookupKey =
+  | "wcw_pro_lifetime_eur" | "wcw_pro_lifetime_czk" | "wcw_pro_lifetime_usd"
+  | "wcw_pro_lifetime_early_eur" | "wcw_pro_lifetime_early_czk" | "wcw_pro_lifetime_early_usd";
 
 /** billing.ts's PRO_PRICES and LIFETIME_PRICES (amounts in minor units). */
 export interface Catalogue {
@@ -46,8 +50,19 @@ export const LADDER_KEYS: ProLookupKey[] = [
   "wcw_pro_monthly_v2_czk",
   "wcw_pro_annual_v2_czk",
   "wcw_pro_annual_czk",
+  "wcw_pro_monthly_v2_usd",
+  "wcw_pro_annual_v2_usd",
+  "wcw_pro_annual_usd",
 ];
-export const LIFETIME_KEYS: LifetimeLookupKey[] = ["wcw_pro_lifetime_eur", "wcw_pro_lifetime_czk"];
+/** WCW-D89: early-bird (first 100 places) and full founding lifetime. */
+export const LIFETIME_KEYS: LifetimeLookupKey[] = [
+  "wcw_pro_lifetime_early_eur",
+  "wcw_pro_lifetime_early_czk",
+  "wcw_pro_lifetime_early_usd",
+  "wcw_pro_lifetime_eur",
+  "wcw_pro_lifetime_czk",
+  "wcw_pro_lifetime_usd",
+];
 
 const NICKNAMES: Record<ProLookupKey | LifetimeLookupKey, string> = {
   wcw_pro_monthly_eur: "Pro monthly (EUR, launch)",
@@ -60,6 +75,13 @@ const NICKNAMES: Record<ProLookupKey | LifetimeLookupKey, string> = {
   wcw_pro_annual_v2_czk: "Pro yearly (CZK)",
   wcw_pro_lifetime_eur: "Pro founding lifetime (EUR)",
   wcw_pro_lifetime_czk: "Pro founding lifetime (CZK)",
+  wcw_pro_monthly_v2_usd: "Pro monthly (USD)",
+  wcw_pro_annual_v2_usd: "Pro yearly (USD)",
+  wcw_pro_annual_usd: "Pro yearly founding (USD)",
+  wcw_pro_lifetime_usd: "Pro founding lifetime (USD)",
+  wcw_pro_lifetime_early_eur: "Pro founding lifetime early-bird (EUR)",
+  wcw_pro_lifetime_early_czk: "Pro founding lifetime early-bird (CZK)",
+  wcw_pro_lifetime_early_usd: "Pro founding lifetime early-bird (USD)",
 };
 
 export interface ExistingPrice {

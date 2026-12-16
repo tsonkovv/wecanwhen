@@ -24,10 +24,11 @@ import {
   type BillingCurrency,
   type CheckoutPlan,
   type FoundingStatus,
+  visitorCurrency,
 } from "@/lib/billing";
 import { LADDER_ON } from "@/lib/domain/priceLadder";
 import { PLAN_LIMITS } from "@/lib/domain/entitlements";
-import { tr, trNode } from "@/lib/i18n";
+import { activeLang, tr, trNode } from "@/lib/i18n";
 import { useExperimentStates } from "@/lib/proTrial";
 
 /** Set by the cloud sign-in (WCW-018). Until then the purchase form is not shown. */
@@ -68,7 +69,7 @@ export function ProOffer({ session = null, signedIn = !!session, moment }: { ses
     const wanted = new URLSearchParams(window.location.search).get("space");
     if (wanted && c !== "success") setSpaceId(wanted); // "See Pro" from a full space
 
-    if (navigator.language?.toLowerCase().startsWith("cs")) setCurrency("CZK");
+    setCurrency(visitorCurrency(activeLang())); // WCW-D89: Kč for Czech, € in the euro area, $ elsewhere
   }, []);
 
   useEffect(() => {
@@ -84,7 +85,7 @@ export function ProOffer({ session = null, signedIn = !!session, moment }: { ses
   const [now] = useState(() => Date.now());
   // Without an explicit moment, the space's own trial decides: its last two days are the trial-ending sheet.
   const offers = foundingOffers(founding, { moment: moment !== undefined ? moment : trialOfferMoment(experiments.get(spaceId), now) });
-  const fp = foundingPrices(currency);
+  const fp = foundingPrices(currency, undefined, founding?.lifetime_sold ?? 0);
   const chosen: CheckoutPlan = plan === "lifetime" && !offers.lifetime ? "annual" : plan;
   const checkoutPlan: CheckoutPlan = chosen === "annual" && offers.annual ? "foundingAnnual" : chosen;
   const canBuy = env.enabled && !!session && !!spaceId;
@@ -114,6 +115,7 @@ export function ProOffer({ session = null, signedIn = !!session, moment }: { ses
         <SegmentedControl label={tr("Currency")} value={currency} onChange={(v) => setCurrency(v as BillingCurrency)}>
           <SegmentedControlItem value="EUR" label="€ EUR" />
           <SegmentedControlItem value="CZK" label="Kč CZK" />
+          <SegmentedControlItem value="USD" label="$ USD" />
         </SegmentedControl>
       </HStack>
 
@@ -154,6 +156,7 @@ export function ProOffer({ session = null, signedIn = !!session, moment }: { ses
                 <Text weight="semibold" className="tnum"><span style={{ whiteSpace: "nowrap" }}>{tr("{price} once", { price: fp.lifetime })}</span></Text>
               </HStack>
               <Text type="supporting" color="secondary" textWrap="pretty">{tr("One payment, no renewals. Pro stays on for this space.")}</Text>
+              {fp.lifetimeEarly && <Text type="supporting" color="secondary" textWrap="pretty">{tr("Early-bird price for the first {count} groups.", { count: founding?.lifetime_early_cap ?? 100 })}</Text>}
             </VStack>
           </SelectableCard>
         )}

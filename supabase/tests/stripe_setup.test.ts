@@ -58,6 +58,9 @@ describe("runStripeSetup", () => {
     expect(byKey.wcw_pro_monthly_v2_czk).toMatchObject({ currency: "czk", unitAmount: 13900, interval: "month" });
     expect(byKey.wcw_pro_annual_v2_czk).toMatchObject({ currency: "czk", unitAmount: 119000, interval: "year" });
     expect(byKey.wcw_pro_annual_czk).toMatchObject({ currency: "czk", unitAmount: 79900, interval: "year" });
+    expect(byKey.wcw_pro_monthly_v2_usd).toMatchObject({ currency: "usd", unitAmount: 699, interval: "month" });
+    expect(byKey.wcw_pro_annual_v2_usd).toMatchObject({ currency: "usd", unitAmount: 5999, interval: "year" });
+    expect(byKey.wcw_pro_annual_usd).toMatchObject({ currency: "usd", unitAmount: 3999, interval: "year" });
     expect(f.created.some((p) => p.lookupKey.includes("lifetime"))).toBe(false);
     expect(f.created.some((p) => p.lookupKey === "wcw_pro_monthly_eur")).toBe(false);
     expect(r.webhook).toEqual({ id: "we_1", state: "created", secret: "whsec_example" });
@@ -82,10 +85,16 @@ describe("runStripeSetup", () => {
     const f = fake();
     await runStripeSetup(f.api, { webhookUrl: URL_OK, lifetime: true, catalogue });
     const life = f.created.filter((p) => p.lookupKey.includes("lifetime"));
-    expect(life).toHaveLength(2);
+    expect(life).toHaveLength(6);
     expect(life.every((p) => p.interval === null)).toBe(true);
-    expect(life.find((p) => p.currency === "eur")?.unitAmount).toBe(14900);
-    expect(life.find((p) => p.currency === "czk")?.unitAmount).toBe(299000);
+    const amount = (k: string) => life.find((p) => p.lookupKey === k)?.unitAmount;
+    expect(amount("wcw_pro_lifetime_eur")).toBe(14900);
+    expect(amount("wcw_pro_lifetime_czk")).toBe(299000);
+    expect(amount("wcw_pro_lifetime_usd")).toBe(14900);
+    // WCW-D89 early-bird: first 100 places
+    expect(amount("wcw_pro_lifetime_early_eur")).toBe(9900);
+    expect(amount("wcw_pro_lifetime_early_czk")).toBe(199000);
+    expect(amount("wcw_pro_lifetime_early_usd")).toBe(9900);
   });
 
   it("flags a price that exists with a different amount instead of selling it", async () => {
