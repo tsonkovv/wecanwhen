@@ -2156,5 +2156,22 @@
   "The weekend": "Вихідні",
   "Free again": "Знову безкоштовно",
   "Reminder": "Нагадування",
+  "Pro for this space for as long as WeCanWhen runs.": "Pro для цього простору, доки працює WeCanWhen.",
+  "Before you go": "Перш ніж піти",
+  "No card needed. Nothing to cancel.": "Без картки. Нічого не треба скасовувати.",
+  "How the free trial works": "Як працює безкоштовний пробний період",
+  "We remind you: {n} days of Pro left.": {
+    "one": "Нагадаємо: лишився {n} день Pro.",
+    "few": "Нагадаємо: лишилося {n} дні Pro.",
+    "many": "Нагадаємо: лишилося {n} днів Pro.",
+    "other": "Нагадаємо: лишилося {n} дня Pro."
+  },
+  "No thanks": "Ні, дякую",
+  "Two simple ways to keep Pro in {space}, at today’s prices.": "Два прості способи залишити Pro у {space} за сьогоднішніми цінами.",
+  "Monthly · {price}": "Щомісяця · {price}",
+  "{space} goes back to Free. Nothing is lost.": "{space} повертається на Free. Нічого не втрачається.",
+  "Pro is on for everyone in {space}.": "Pro увімкнено для всіх у {space}.",
+  "Pay once · {price}": "Оплатити один раз · {price}",
+  "Day {n}": "День {n}",
   "button, short for Open app|Open": "Відкрити"
 }

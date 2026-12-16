@@ -2010,5 +2010,20 @@
   "The weekend": "Уикендът",
   "Free again": "Пак безплатно",
   "Reminder": "Напомняне",
+  "Pro for this space for as long as WeCanWhen runs.": "Pro за това пространство, докато WeCanWhen работи.",
+  "Before you go": "Преди да тръгнеш",
+  "No card needed. Nothing to cancel.": "Без карта. Няма нищо за отказване.",
+  "How the free trial works": "Как работи безплатният пробен период",
+  "We remind you: {n} days of Pro left.": {
+    "one": "Ще ти напомним: остава {n} ден Pro.",
+    "other": "Ще ти напомним: остават {n} дни Pro."
+  },
+  "No thanks": "Не, благодаря",
+  "Two simple ways to keep Pro in {space}, at today’s prices.": "Два лесни начина да запазиш Pro в {space} на днешните цени.",
+  "Monthly · {price}": "Месечно · {price}",
+  "{space} goes back to Free. Nothing is lost.": "{space} се връща към Free. Нищо не се губи.",
+  "Pro is on for everyone in {space}.": "Pro е включен за всички в {space}.",
+  "Pay once · {price}": "Плати веднъж · {price}",
+  "Day {n}": "Ден {n}",
   "button, short for Open app|Open": "Отвори"
 }

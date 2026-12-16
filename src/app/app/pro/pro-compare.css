@@ -26,3 +26,7 @@
     from { transform: translateY(-10px); opacity: 0; }
   }
 }
+
+/* WCW-142: the trial timeline on the Pro page, three plain steps. */
+.pro-timeline { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.pro-timeline li[data-status="next"] { opacity: 0.85; }

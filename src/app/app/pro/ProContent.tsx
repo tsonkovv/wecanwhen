@@ -1,6 +1,5 @@
 "use client";
 import { Banner } from "@astryxdesign/core/Banner";
-import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
 import { Heading } from "@astryxdesign/core/Heading";
 import { Icon } from "@astryxdesign/core/Icon";
@@ -12,6 +11,7 @@ import { VStack } from "@astryxdesign/core/VStack";
 import { useEffect, useState, type CSSProperties } from "react";
 import { ProOffer } from "@/components/app/ProOffer";
 import { ProTrialCard } from "@/components/app/ProExperiment";
+import { ProTrialTimeline } from "@/components/app/ProTrialTimeline";
 import { useBillingSession } from "@/lib/cloud/billingSession";
 import { glyph } from "@/components/ui/glyph";
 import { ME, useAppState } from "@/lib/store";
@@ -158,8 +158,8 @@ export function ProContent() {
       )}
       {billing.error && <Banner status="error" title={billing.error} />}
       {trialSpace && <ProTrialCard spaceId={trialSpace.id} spaceName={trialSpace.name} />}
+      {trialSpace && <ProTrialTimeline spaceId={trialSpace.id} spaceName={trialSpace.name} />}
       <ProOffer session={billing.session} signedIn={billing.signedIn} />
-      <Button variant="secondary" width="100%" label={tr("Back to Today")} href="/app" />
     </VStack>
   );
 }
