@@ -47,7 +47,8 @@
   /* Each shift button's holdable box: pill-shaped so the hold spotlight matches it. */
   .paint-pot { display: inline-flex; border-radius: 999px; }
   /* Eraser, add, edit and Undo stay in view however many shifts there are. */
-  .paint-actions { display: flex; align-items: center; gap: 6px; padding-inline: 2px; }
+  /* Wraps on a 320 px phone (and in longer languages) instead of pushing the page sideways. */
+  .paint-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding-inline: 2px; }
   .paint-actions > * { flex: none; }
   .paint-tools { display: flex; align-items: center; gap: 8px; overflow-x: auto; scrollbar-width: none; padding: 2px; scroll-snap-type: x proximity; }
   .paint-tools::-webkit-scrollbar { display: none; }

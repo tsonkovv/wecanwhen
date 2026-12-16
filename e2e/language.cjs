@@ -1,6 +1,7 @@
-// App languages (WCW-099): a partly translated language is never picked from the
-// phone, can be chosen in Settings, applies at once with dates in that language,
-// survives a reload without flashing English, and Ukrainian gets a Cyrillic font.
+// App languages (WCW-099): a phone set to a translated language gets it from the
+// first screen, any language can be chosen in Settings, applies at once with dates
+// in that language, survives a reload without flashing English, and Ukrainian and
+// Bulgarian get a Cyrillic font.
 //   BASE_URL=http://localhost:3000 node e2e/language.cjs
 const { chromium, devices } = require('playwright');
 const { quiet } = require('./quiet-guide.cjs');
@@ -15,22 +16,30 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
   const errors = [];
   p.on('pageerror', (e) => errors.push(e.message));
   await p.goto(B + '/app');
-  await p.getByRole('button', { name: /demo data/i }).click();
+  // A Czech phone: the first screen is already Czech, demo data included.
+  await p.getByRole('button', { name: /ukázkovými daty/ }).click();
   await p.waitForSelector('.nav');
+  ok(await p.locator('.nav').getByRole('link', { name: 'Dnes' }).count() === 1, 'a Czech phone gets Czech from the first screen');
 
   await p.goto(B + '/app/settings');
-  ok(await p.getByRole('heading', { name: 'Settings' }).isVisible(), 'a Czech phone stays in English while Czech is partial');
-  const picker = p.getByRole('combobox', { name: /App language/ });
-  ok(/Automatic \(English\)/.test(await picker.innerText()), 'Automatic says which language it uses');
+  ok(await p.getByRole('heading', { name: 'Nastavení' }).isVisible(), 'Settings in Czech on a Czech phone');
+  const auto = p.getByRole('combobox', { name: /Jazyk aplikace/ });
+  ok(/Automaticky \(Čeština\)/.test(await auto.innerText()), 'Automatic says which language it uses');
 
+  await auto.click();
+  await p.getByRole('option', { name: /^English/ }).click();
+  await p.getByRole('heading', { name: 'Settings' }).waitFor({ timeout: 5000 });
+  ok(true, 'English can still be chosen on a Czech phone');
+  const picker = p.getByRole('combobox', { name: /App language/ });
   await picker.click();
-  await p.getByRole('option', { name: /Čeština/ }).click();
+  ok(await p.getByRole('option', { name: /partly translated/ }).count() === 0, 'no language is marked partly translated');
+  await p.getByRole('option', { name: /^Čeština/ }).click();
   await p.getByRole('heading', { name: 'Nastavení' }).waitFor({ timeout: 5000 });
   ok(true, 'choosing Čeština translates the screen at once');
   ok(await p.evaluate(() => document.documentElement.lang) === 'cs', '<html lang> follows');
   ok(await p.locator('.nav').getByRole('link', { name: 'Dnes' }).count() === 1 && await p.locator('.nav').getByText('Já').isVisible(), 'tab bar in Czech');
   ok(await p.getByText(/Příští týden začne/).isVisible(), 'preview line in Czech');
-  ok(await p.getByText('Některé obrazovky jsou zatím anglicky').count() > 0 || await p.getByText(/zatím anglicky/).isVisible(), 'partial language says so');
+  ok(await p.getByText(/zatím anglicky/).count() === 0, 'no "still in English" note for a complete language');
   if (SHOTS) await p.screenshot({ path: `${SHOTS}/language-cs.png`, fullPage: true });
 
   // Reload: no English heading on the way
@@ -120,11 +129,11 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
   await p.reload();
   await p.getByRole('heading', { name: 'Ustawienia' }).waitFor({ timeout: 5000 });
 
-  // Back to automatic: English
+  // Back to automatic: the phone's Czech
   await p.getByRole('combobox', { name: /Język aplikacji/ }).click();
   await p.getByRole('option', { name: /Automatycznie/ }).click();
-  await p.getByRole('heading', { name: 'Settings' }).waitFor({ timeout: 5000 });
-  ok(await p.evaluate(() => document.documentElement.lang) === 'en', 'Automatic goes back to English');
+  await p.getByRole('heading', { name: 'Nastavení' }).waitFor({ timeout: 5000 });
+  ok(await p.evaluate(() => document.documentElement.lang) === 'cs', 'Automatic goes back to the phone language');
 
   ok(errors.length === 0, `no page errors${errors.length ? ': ' + errors.join(' | ') : ''}`);
   await b.close();

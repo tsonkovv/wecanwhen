@@ -40,7 +40,7 @@ export const LANG_IDS = LANGUAGES.map((l) => l.id) as Lang[];
  * automatically from the phone's language; the rest can be picked in Settings
  * and show "partly translated" until they join this list.
  */
-export const COMPLETE: readonly Lang[] = ["en"];
+export const COMPLETE: readonly Lang[] = ["en", "cs", "pl", "uk", "bg"];
 
 export type PluralForms = Partial<Record<Intl.LDMLPluralRule, string>>;
 export type Messages = Record<string, string | PluralForms>;

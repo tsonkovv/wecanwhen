@@ -35,7 +35,8 @@ import { repeatShortText } from "@/lib/repeatText";
 
 export function PageHeader({ title, subtitle, end, eyebrow }: { title: ReactNode; subtitle?: ReactNode; end?: ReactNode; eyebrow?: ReactNode }) {
   return (
-    <HStack gap={3} vAlign="center" justify="between">
+    // Wraps rather than overflows: a long title or button word (Bulgarian, Ukrainian) on a 320 px phone.
+    <HStack gap={3} vAlign="center" justify="between" wrap="wrap">
       <VStack gap={1}>
         {eyebrow && <Text type="supporting" color="secondary">{eyebrow}</Text>}
         <Heading level={1} type="display-3" textWrap="balance">{title}</Heading>
@@ -48,7 +49,7 @@ export function PageHeader({ title, subtitle, end, eyebrow }: { title: ReactNode
 
 export function SectionHeader({ id, title, action }: { id?: string; title: string; action?: ReactNode }) {
   return (
-    <HStack justify="between" vAlign="center" gap={2}>
+    <HStack justify="between" vAlign="center" gap={2} wrap="wrap">
       <Heading level={2} id={id}>{title}</Heading>
       {action && <span className="no-shrink">{action}</span>}
     </HStack>
