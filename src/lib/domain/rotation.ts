@@ -5,6 +5,8 @@
  * into instants happens in ../fill.ts on the device's wall clock. No framework imports.
  */
 
+import { msg } from "../i18n/msg";
+
 export type ShiftKind = "day" | "night" | "long" | "off";
 
 export interface Shift {
@@ -34,14 +36,14 @@ const SHIFT: Record<string, Shift> = {
 };
 
 export const ROTATIONS: Rotation[] = [
-  { id: "4on4off-day", label: "4 on, 4 off (days)", hint: "12 h days 07–19, then 4 off", cycle: "DDDDOOOO" },
-  { id: "4on4off-night", label: "4 on, 4 off (nights)", hint: "12 h nights 19–07, then 4 off", cycle: "NNNNOOOO" },
-  { id: "4d4n", label: "4 days, 4 nights, 4 off", hint: "Continental-style 12 h rota", cycle: "DDDDNNNNOOOO" },
-  { id: "pitman", label: "Pitman 2-2-3", hint: "12 h days: 2 on, 2 off, 3 on, 2 off, 2 on, 3 off", cycle: "DDOODDDOODDOOO" },
-  { id: "dupont", label: "DuPont", hint: "4 nights, 3 off, 3 days, 1 off, 3 nights, 3 off, 4 days, 7 off", cycle: "NNNNOOODDDONNNOOODDDDOOOOOOO" },
-  { id: "24-48", label: "24 on, 48 off", hint: "Fire and rescue: 24 h from 08:00, then 2 days off", cycle: "LOO" },
-  { id: "nights-5", label: "Nights, Mon–Fri", hint: "19–07 Monday to Friday nights", cycle: "NNNNNOO", weekly: true },
-  { id: "office", label: "Office hours", hint: "09–17 Monday to Friday", cycle: "WWWWWOO", weekly: true },
+  { id: "4on4off-day", label: msg("4 on, 4 off (days)"), hint: msg("12 h days 07–19, then 4 off"), cycle: "DDDDOOOO" },
+  { id: "4on4off-night", label: msg("4 on, 4 off (nights)"), hint: msg("12 h nights 19–07, then 4 off"), cycle: "NNNNOOOO" },
+  { id: "4d4n", label: msg("4 days, 4 nights, 4 off"), hint: msg("Continental-style 12 h rota"), cycle: "DDDDNNNNOOOO" },
+  { id: "pitman", label: msg("Pitman 2-2-3"), hint: msg("12 h days: 2 on, 2 off, 3 on, 2 off, 2 on, 3 off"), cycle: "DDOODDDOODDOOO" },
+  { id: "dupont", label: msg("DuPont"), hint: msg("4 nights, 3 off, 3 days, 1 off, 3 nights, 3 off, 4 days, 7 off"), cycle: "NNNNOOODDDONNNOOODDDDOOOOOOO" },
+  { id: "24-48", label: msg("24 on, 48 off"), hint: msg("Fire and rescue: 24 h from 08:00, then 2 days off"), cycle: "LOO" },
+  { id: "nights-5", label: msg("Nights, Mon–Fri"), hint: msg("19–07 Monday to Friday nights"), cycle: "NNNNNOO", weekly: true },
+  { id: "office", label: msg("Office hours"), hint: msg("09–17 Monday to Friday"), cycle: "WWWWWOO", weekly: true },
 ];
 
 const dayNumber = (iso: string) => {

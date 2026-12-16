@@ -3,6 +3,7 @@
 import { useSyncExternalStore } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { cloud } from "./client";
+import { tr } from "../i18n";
 import { normalizeCode, normalizeEmail } from "./config";
 import { forgetPhotos } from "./dayPhotos";
 
@@ -46,10 +47,10 @@ export class AuthError extends Error {}
 
 /** Maps Supabase Auth errors to plain messages. Exported for tests. */
 export function friendly(message: string, code?: string): string {
-  if (code === "email_address_invalid" || /email address .*invalid|invalid email/i.test(message)) return "Check the email address and try again.";
-  if (code === "over_email_send_rate_limit" || /rate limit|too many|security purposes/i.test(message)) return "Too many attempts. Please wait a minute and try again.";
-  if (/expired|invalid/i.test(message)) return "That code is wrong or has expired. Request a new one.";
-  return "Something went wrong. Check your connection and try again.";
+  if (code === "email_address_invalid" || /email address .*invalid|invalid email/i.test(message)) return tr("Check the email address and try again.");
+  if (code === "over_email_send_rate_limit" || /rate limit|too many|security purposes/i.test(message)) return tr("Too many attempts. Please wait a minute and try again.");
+  if (/expired|invalid/i.test(message)) return tr("That code is wrong or has expired. Request a new one.");
+  return tr("Something went wrong. Check your connection and try again.");
 }
 
 /**
@@ -59,9 +60,9 @@ export function friendly(message: string, code?: string): string {
  */
 export async function sendCode(rawEmail: string, displayName?: string): Promise<string> {
   const c = await cloud()?.catch(() => null);
-  if (!c) throw new AuthError("Accounts are not available right now. Check your connection.");
+  if (!c) throw new AuthError(tr("Accounts are not available right now. Check your connection."));
   const email = normalizeEmail(rawEmail);
-  if (!email) throw new AuthError("Enter a valid email address.");
+  if (!email) throw new AuthError(tr("Enter a valid email address."));
   const { error } = await c.auth.signInWithOtp({ email, options: { shouldCreateUser: true, ...(displayName?.trim() ? { data: { display_name: displayName.trim().slice(0, 60) } } : {}) } });
   if (error) throw new AuthError(friendly(error.message, error.code));
   return email;
@@ -69,9 +70,9 @@ export async function sendCode(rawEmail: string, displayName?: string): Promise<
 
 export async function verifyCode(email: string, rawCode: string): Promise<void> {
   const c = await cloud()?.catch(() => null);
-  if (!c) throw new AuthError("Accounts are not available right now. Check your connection.");
+  if (!c) throw new AuthError(tr("Accounts are not available right now. Check your connection."));
   const token = normalizeCode(rawCode);
-  if (!token) throw new AuthError("Enter the code from the email.");
+  if (!token) throw new AuthError(tr("Enter the code from the email."));
   const { error } = await c.auth.verifyOtp({ email, token, type: "email" });
   if (error) throw new AuthError(friendly(error.message, error.code));
 }

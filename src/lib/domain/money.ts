@@ -141,6 +141,8 @@ export function formatMoney(m: Money, locale: string): string {
   return new Intl.NumberFormat(locale, {
     style: "currency",
     currency: m.currency,
+    // "23 €", not "23 EUR" (uk, bg have no € symbol of their own); USD keeps "US$" where the locale says so.
+    currencyDisplay: m.currency === "EUR" || m.currency === "GBP" ? "narrowSymbol" : "symbol",
     minimumFractionDigits: m.amountMinor % 10 ** digits === 0 ? 0 : digits,
   }).format(m.amountMinor / 10 ** digits);
 }

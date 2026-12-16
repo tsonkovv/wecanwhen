@@ -72,7 +72,7 @@ export interface Prefs {
   /** Spaces whose "Bring your people" card on Today was closed (WCW-090). On this device only. */
   inviteHidden: string[];
   /** App language (WCW-099): "auto" follows the phone (./i18n). */
-  language: "auto" | "en" | "cs" | "pl" | "uk";
+  language: "auto" | "en" | "cs" | "pl" | "uk" | "bg";
 }
 
 export const DEFAULT_PREFS: Prefs = {
@@ -126,7 +126,7 @@ export function parsePrefs(raw: string | null): Prefs {
     ageRange: AGE_IDS.includes(o.ageRange as AgeRange) ? (o.ageRange as AgeRange) : null,
     area: cleanArea(o.area),
     inviteHidden: idList(o.inviteHidden),
-    language: pick(o.language, ["auto", "en", "cs", "pl", "uk"] as const, d.language),
+    language: pick(o.language, ["auto", "en", "cs", "pl", "uk", "bg"] as const, d.language),
   };
 }
 

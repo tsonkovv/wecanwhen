@@ -13,7 +13,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { useAnimatedLayout } from "@astryxdesign/core/hooks";
-import { diffSeen, MAX_STEPS, summary, type Change, type ReplayItem, type Seen } from "@/lib/domain/replay";
+import { diffSeen, MAX_STEPS, summary, type Change, type ReplayItem, type ReplayVerb, type Seen } from "@/lib/domain/replay";
 import { getSeen, setSeen } from "@/lib/seenLists";
 import { wireReplay } from "@/lib/replay";
 import { prefersReducedMotion } from "@/lib/prefs";
@@ -25,7 +25,7 @@ const MOVE_MS = 520;
 /** The list is on screen and still for a moment before the first change. */
 const LEAD_MS = 450;
 
-type Verbs = { done: string; added: string; undone: string; removed: string };
+type Verbs = { done: ReplayVerb; added: ReplayVerb; undone: ReplayVerb; removed: ReplayVerb };
 type Run = { seen: Seen; changes: Change[] };
 
 export function useListReplay<T extends ReplayItem>(key: string, items: T[], make: (ghost: ReplayItem) => T, verbs: Verbs) {

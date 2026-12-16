@@ -12,6 +12,7 @@ import { useToast } from "@/components/ui/toast";
 import { AddForm, type AddKind } from "@/components/app/add/AddForms";
 import { ADD_KINDS } from "@/components/app/add/AddSheet";
 import { visibleKinds } from "@/components/app/add/kinds";
+import { tr, useI18n } from "@/lib/i18n";
 import { usePrefs } from "@/lib/prefs";
 import { glyph } from "@/components/ui/glyph";
 import { PageHeader } from "@/components/ui/kit";
@@ -46,17 +47,18 @@ function AddInner({ initial, date, title }: { initial: AddKind; date: string; ti
   const router = useRouter();
   const showToast = useToast();
   const prefs = usePrefs();
+  useI18n();
   const [kind, setKind] = useState<AddKind>(initial);
   const [nonce, setNonce] = useState(0);
   return (
     <VStack gap={5}>
-      <PageHeader title="Add" />
-      <Grid columns={3} gap={2} role="tablist" aria-label="What to add">
+      <PageHeader title={tr("Add")} />
+      <Grid columns={3} gap={2} role="tablist" aria-label={tr("What to add")}>
         {visibleKinds(prefs).map((k) => (
-          <ClickableCard key={k.k} label={k.label} variant={kind === k.k ? k.hue : "default"} elevation={kind === k.k ? "low" : "none"} padding={3} onClick={() => setKind(k.k)}>
+          <ClickableCard key={k.k} label={tr(k.label)} variant={kind === k.k ? k.hue : "default"} elevation={kind === k.k ? "low" : "none"} padding={3} onClick={() => setKind(k.k)}>
             <VStack gap={1.5} hAlign="center">
               <Icon icon={glyph(k.icon)} size="lg" color={k.hue} />
-              <Text weight="semibold">{k.label}</Text>
+              <Text weight="semibold">{tr(k.label)}</Text>
             </VStack>
           </ClickableCard>
         ))}

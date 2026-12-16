@@ -38,7 +38,7 @@ import dynamic from "next/dynamic";
 import { QuickAdd, QuickIdeas } from "./QuickAdd";
 import { TimelineStart } from "./TimelineStart";
 import { TimelineCard } from "./Timeline";
-import { formatLocale } from "@/lib/i18n";
+import { formatLocale, msg, tr, trn } from "@/lib/i18n";
 import { metaLine } from "@/components/ui/MetaLine";
 // Photo of the day pulls in the gallery and carousel; load it only when its card is on Today.
 const DayPhotos = dynamic(() => import("@/components/app/DayPhotos").then((m) => m.DayPhotos), { ssr: false });
@@ -60,9 +60,9 @@ function NextTime({ s }: WidgetCtx) {
     return (
       <Card variant="green" padding={5} elevation="low">
         <VStack gap={3}>
-          <HStack justify="between" vAlign="center">
-            <Text type="label" color="secondary">Next shared time</Text>
-            <Badge variant="success" label="Confirmed" icon={<Icon icon={glyph("check")} />} />
+          <HStack justify="between" vAlign="center" gap={2} wrap="wrap">
+            <Text type="label" color="secondary">{tr("Next shared time")}</Text>
+            <span className="no-shrink"><Badge variant="success" label={tr("Confirmed")} icon={<Icon icon={glyph("check")} />} /></span>
           </HStack>
           <VStack gap={1}>
             <Heading level={2} type="display-3">{fmtDayShort(next.window.start)}</Heading>
@@ -77,8 +77,8 @@ function NextTime({ s }: WidgetCtx) {
             <Text color="secondary">{next.space.name}</Text>
           </HStack>
           <HStack gap={2} wrap="wrap">
-            <Button variant="primary" label="Plan something" icon={<Icon icon={glyph("plus")} />} onClick={() => add("event", { date: isoFromMs(next.window.start), spaceId: next.space.id })} />
-            <Button variant="ghost" label="See all free times" href="/app/find-time" />
+            <Button variant="primary" label={tr("Plan something")} icon={<Icon icon={glyph("plus")} />} onClick={() => add("event", { date: isoFromMs(next.window.start), spaceId: next.space.id })} />
+            <Button variant="ghost" label={tr("See all free times")} href="/app/find-time" />
           </HStack>
         </VStack>
       </Card>
@@ -87,14 +87,14 @@ function NextTime({ s }: WidgetCtx) {
   if (sharedSpaces.length) {
     // No shared time yet: one compact row, so the day itself stays the first thing on Today.
     return (
-      <ClickableCard label="Find time: when are you all free?" href="/app/find-time" padding={3} className="today-findtime">
+      <ClickableCard label={tr("Find time: when are you all free?")} href="/app/find-time" padding={3} className="today-findtime">
         <HStack gap={3} vAlign="center">
           <Tile hue="purple" size="sm"><Icon icon={glyph("calendarCheck")} /></Tile>
           <VStack gap={0} className="grow">
-            <Text weight="semibold">When are you all free?</Text>
-            <Text type="supporting" color="secondary">No confirmed shared time yet</Text>
+            <Text weight="semibold">{tr("When are you all free?")}</Text>
+            <Text type="supporting" color="secondary">{tr("No confirmed shared time yet")}</Text>
           </VStack>
-          <Text weight="semibold" className="today-findtime-go">Find time</Text>
+          <Text weight="semibold" className="today-findtime-go">{tr("Find time")}</Text>
         </HStack>
       </ClickableCard>
     );
@@ -102,15 +102,15 @@ function NextTime({ s }: WidgetCtx) {
   return (
     <Card variant="purple" padding={5}>
       <VStack gap={3}>
-        <Heading level={2}>Make time for your people</Heading>
-        <Text color="secondary">Create a shared space for your partner, your home or your friends.</Text>
-        <HStack><Button variant="primary" label="Create a space" href="/app/spaces" /></HStack>
+        <Heading level={2}>{tr("Make time for your people")}</Heading>
+        <Text color="secondary">{tr("Create a shared space for your partner, your home or your friends.")}</Text>
+        <HStack><Button variant="primary" label={tr("Create a space")} href="/app/spaces" /></HStack>
       </VStack>
     </Card>
   );
 }
 
-const EVENING_LABEL: Record<Evening, string> = { free: "Free", busy: "Busy", unknown: "Not marked" };
+const EVENING_LABEL: Record<Evening, string> = { free: msg("Free"), busy: msg("Busy"), unknown: msg("Not marked") };
 const EVENING_BADGE: Record<Evening, "success" | "neutral"> = { free: "success", busy: "neutral", unknown: "neutral" };
 
 function Tonight({ s, now }: WidgetCtx) {
@@ -118,29 +118,29 @@ function Tonight({ s, now }: WidgetCtx) {
   const t = tonight(s, now);
   if (!t.people.length) return null;
   const free = t.people.filter((p) => p.status === "free").length;
-  const when = t.tomorrow ? "tomorrow evening" : "tonight";
-  const summary = free === 0
-    ? `Nobody has marked ${when} free yet.`
-    : free === t.people.length ? `Everyone is free ${when}.` : `${free} of ${t.people.length} free ${when}.`;
+  const total = t.people.length;
+  const summary = t.tomorrow
+    ? (free === 0 ? tr("Nobody has marked tomorrow evening free yet.") : free === total ? tr("Everyone is free tomorrow evening.") : trn(total, "{free} of {n} free tomorrow evening.", "{free} of {n} free tomorrow evening.", { free }))
+    : (free === 0 ? tr("Nobody has marked tonight free yet.") : free === total ? tr("Everyone is free tonight.") : trn(total, "{free} of {n} free tonight.", "{free} of {n} free tonight.", { free }));
   return (
-    <Section id="tonight" title={t.tomorrow ? "Tomorrow evening" : "Tonight"}>
+    <Section id="tonight" title={t.tomorrow ? tr("Tomorrow evening") : tr("Tonight")}>
       <Text color="secondary">{summary}</Text>
       <Card padding={0}>
-        <List hasDividers aria-label={`Who’s free ${when}`}>
+        <List hasDividers aria-label={t.tomorrow ? tr("Who’s free tomorrow evening") : tr("Who’s free tonight")}>
           {t.people.slice(0, 6).map((p) => (
             <ListItem
               key={p.key}
               startContent={<Avatar name={p.name} src={avatarSrc(memberAvatar(s, p.memberId))} size="md" tooltip={false} />}
               label={<Text weight="semibold">{p.name}</Text>}
-              endContent={<Badge variant={EVENING_BADGE[p.status]} label={EVENING_LABEL[p.status]} />}
+              endContent={<Badge variant={EVENING_BADGE[p.status]} label={tr(EVENING_LABEL[p.status])} />}
             />
           ))}
         </List>
       </Card>
       <HStack gap={2} wrap="wrap">
         {free > 0 && t.spaceId
-          ? <Button variant="primary" label={t.tomorrow ? "Plan tomorrow" : "Plan tonight"} icon={<Icon icon={glyph("plus")} />} onClick={() => add("event", { date: t.day, spaceId: t.spaceId! })} />
-          : <Button variant="secondary" label="Mark free times" href="/app/find-time" />}
+          ? <Button variant="primary" label={t.tomorrow ? tr("Plan tomorrow") : tr("Plan tonight")} icon={<Icon icon={glyph("plus")} />} onClick={() => add("event", { date: t.day, spaceId: t.spaceId! })} />
+          : <Button variant="secondary" label={tr("Mark free times")} href="/app/find-time" />}
       </HStack>
     </Section>
   );
@@ -150,7 +150,7 @@ function Upcoming({ s, now, today }: WidgetCtx) {
   const horizon = atLocal(addDays(today, 7), "00:00");
   const events = inScope(s, s.events).filter((e) => e.end > now && e.start < horizon).sort((a, b) => a.start - b.start).slice(0, 5);
   return (
-    <Section id="up" title="Coming up" action={events.length ? <Button variant="ghost" label="Calendar" href="/app/calendar" /> : undefined}>
+    <Section id="up" title={tr("Coming up")} action={events.length ? <Button variant="ghost" label={tr("Calendar")} href="/app/calendar" /> : undefined}>
       {events.length === 0 ? (
         <QuickAdd kind="plan" />
       ) : (
@@ -164,7 +164,7 @@ function Upcoming({ s, now, today }: WidgetCtx) {
                   href={`/app/calendar?date=${isoFromMs(e.start)}`}
                   startContent={<Tile hue={hueFor(sp?.kind)}>{new Date(e.start).getDate()}</Tile>}
                   label={<Text weight="semibold">{e.title}</Text>}
-                  description={metaLine(`${fmtDayShort(e.start)} · ${e.allDay ? "All day" : fmtTime(e.start)} · ${sp?.name ?? ""}`)}
+                  description={metaLine(`${fmtDayShort(e.start)} · ${e.allDay ? tr("All day") : fmtTime(e.start)} · ${sp?.name ?? ""}`)}
                 />
               );
             })}
@@ -179,7 +179,7 @@ function Polls({ s, today }: WidgetCtx) {
   const polls = inScope(s, s.polls).filter((p) => !p.confirmedOptionId);
   if (!polls.length) return null;
   return (
-    <Section id="poll" title="Waiting for your vote">
+    <Section id="poll" title={tr("Waiting for your vote")}>
       <Card padding={0}>
         <List hasDividers>
           {polls.map((p) => {
@@ -191,8 +191,8 @@ function Polls({ s, today }: WidgetCtx) {
                 href={`/app/space?id=${p.spaceId}&tab=polls`}
                 startContent={<Tile hue="orange"><Icon icon={glyph("poll")} /></Tile>}
                 label={<Text weight="semibold">{p.question}</Text>}
-                description={metaLine(`${spaceById(s, p.spaceId)?.name ?? ""} · ${votesHidden(p, ME, today) ? "votes hidden" : `${votes} vote${votes === 1 ? "" : "s"}`}`)}
-                endContent={needsDecision(p, today) ? <Badge variant="info" label="Decide" /> : mine ? <Badge variant="success" label="Voted" /> : <Badge variant="warning" label="Vote" />}
+                description={metaLine(`${spaceById(s, p.spaceId)?.name ?? ""} · ${votesHidden(p, ME, today) ? tr("votes hidden") : trn(votes, "{n} vote", "{n} votes")}`)}
+                endContent={needsDecision(p, today) ? <Badge variant="info" label={tr("Decide")} /> : mine ? <Badge variant="success" label={tr("Voted")} /> : <Badge variant="warning" label={tr("Vote")} />}
               />
             );
           })}
@@ -211,7 +211,7 @@ function Tasks({ s, choresShown }: WidgetCtx) {
   // With Chores on Today too, repeating jobs live there and To do keeps the one-offs.
   const tasks = inScope(s, s.tasks).filter((t) => !t.done && !(choresShown && isRepeat(t.repeat))).sort(bySoonest).slice(0, 5);
   return (
-    <Section id="task" title="To do" action={tasks.length ? <Button variant="ghost" label="Add task" icon={<Icon icon={glyph("plus")} />} onClick={() => add("task")} /> : undefined}>
+    <Section id="task" title={tr("To do")} action={tasks.length ? <Button variant="ghost" label={tr("Add task")} icon={<Icon icon={glyph("plus")} />} onClick={() => add("task")} /> : undefined}>
       {tasks.length === 0 ? (
         <QuickAdd kind="task" />
       ) : (
@@ -227,7 +227,7 @@ function Chores({ s }: WidgetCtx) {
   const menu = useTaskMenu();
   const chores = inScope(s, s.tasks).filter((t) => !t.done && isRepeat(t.repeat)).sort(bySoonest).slice(0, 6);
   return (
-    <Section id="chore" title="Chores" action={chores.length ? <Button variant="ghost" label="Add chore" icon={<Icon icon={glyph("plus")} />} onClick={() => add("task")} /> : undefined}>
+    <Section id="chore" title={tr("Chores")} action={chores.length ? <Button variant="ghost" label={tr("Add chore")} icon={<Icon icon={glyph("plus")} />} onClick={() => add("task")} /> : undefined}>
       {chores.length === 0 ? (
         <QuickAdd kind="chore" />
       ) : (
@@ -243,7 +243,7 @@ function Shopping({ s }: WidgetCtx) {
   const menu = useShopMenu();
   const shopping = inScope(s, s.shopping).filter((x) => !x.done);
   return (
-    <Section id="shop" title="Shopping" action={shopping.length ? <Button variant="ghost" label="Add items" icon={<Icon icon={glyph("plus")} />} onClick={() => add("shopping")} /> : undefined}>
+    <Section id="shop" title={tr("Shopping")} action={shopping.length ? <Button variant="ghost" label={tr("Add items")} icon={<Icon icon={glyph("plus")} />} onClick={() => add("shopping")} /> : undefined}>
       {shopping.length === 0 ? (
         <QuickAdd kind="shopping" />
       ) : shopping.length <= 4 ? (
@@ -252,11 +252,11 @@ function Shopping({ s }: WidgetCtx) {
           <QuickIdeas kind="shopping" max={5} />
         </VStack>
       ) : (
-        <ClickableCard label={`${shopping.length} items to buy`} href={`/app/space?id=${shopping[0].spaceId}&tab=shopping`} padding={4}>
+        <ClickableCard label={trn(shopping.length, "{n} item to buy", "{n} items to buy")} href={`/app/space?id=${shopping[0].spaceId}&tab=shopping`} padding={4}>
           <HStack gap={3} vAlign="center">
             <Tile hue="blue"><Icon icon={glyph("cart")} /></Tile>
             <VStack gap={0.5}>
-              <Text weight="semibold">{shopping.length} items to buy</Text>
+              <Text weight="semibold">{trn(shopping.length, "{n} item to buy", "{n} items to buy")}</Text>
               <Text color="secondary" maxLines={1}>{shopping.slice(0, 5).map((x) => x.title).join(", ")}…</Text>
             </VStack>
           </HStack>
@@ -285,7 +285,7 @@ export function myBalances(s: State): { spaceId: string; currency: Currency; amo
 }
 
 /** Balances count every cost not settled yet; the budget card counts this month only. Say so where both show. */
-export const BALANCE_SCOPE = "Everything not settled yet, from any month.";
+export const BALANCE_SCOPE = msg("Everything not settled yet, from any month.");
 
 function Balances({ s }: WidgetCtx) {
   const anyCosts = s.expenses.some((e) => s.spaces.some((x) => x.id === e.spaceId && x.kind !== "personal" && (!s.activeSpaceId || x.id === s.activeSpaceId)));
@@ -294,17 +294,17 @@ function Balances({ s }: WidgetCtx) {
   const loc = formatLocale();
   const money = (n: number, c: Currency) => formatMoney({ amountMinor: Math.abs(n), currency: c }, loc);
   return (
-    <Section id="bal" title="Balances">
+    <Section id="bal" title={tr("Balances")}>
       {rows.length === 0 ? (
         <Card variant="muted" padding={4}>
           <HStack gap={3} vAlign="center">
             <Tile hue="green"><Icon icon={glyph("check")} /></Tile>
-            <Text weight="semibold">You’re all settled up</Text>
+            <Text weight="semibold">{tr("You’re all settled up")}</Text>
           </HStack>
         </Card>
       ) : (
         <>
-        <Text type="supporting" color="secondary" className="balance-scope">{BALANCE_SCOPE}</Text>
+        <Text type="supporting" color="secondary" className="balance-scope">{tr(BALANCE_SCOPE)}</Text>
         <Card padding={0}>
           <List hasDividers>
             {rows.slice(0, 4).map((r) => (
@@ -313,7 +313,7 @@ function Balances({ s }: WidgetCtx) {
                 href={`/app/space?id=${r.spaceId}&tab=money`}
                 startContent={<Tile hue={r.amountMinor > 0 ? "green" : "orange"}><Icon icon={glyph("coins")} /></Tile>}
                 label={<Text weight="semibold">{spaceById(s, r.spaceId)?.name ?? ""}</Text>}
-                endContent={<Text weight="semibold" hasTabularNumbers className={r.amountMinor > 0 ? "money-pos" : "money-neg"}><RollingNumber value={r.amountMinor > 0 ? `you get back ${money(r.amountMinor, r.currency)}` : `you owe ${money(r.amountMinor, r.currency)}`} /></Text>}
+                endContent={<Text weight="semibold" hasTabularNumbers className={r.amountMinor > 0 ? "money-pos" : "money-neg"}><RollingNumber value={r.amountMinor > 0 ? tr("you get back {amount}", { amount: money(r.amountMinor, r.currency) }) : tr("you owe {amount}", { amount: money(r.amountMinor, r.currency) })} /></Text>}
               />
             ))}
           </List>
@@ -328,7 +328,7 @@ function Balances({ s }: WidgetCtx) {
 function BudgetCard({ s }: WidgetCtx) {
   const sp = budgetSpace(s);
   if (!sp) return null;
-  return <Section id="budget" title="Monthly budget"><BudgetBoard s={s} sp={sp} place="today" /></Section>;
+  return <Section id="budget" title={tr("Monthly budget")}><BudgetBoard s={s} sp={sp} place="today" /></Section>;
 }
 
 function Together() {
@@ -338,10 +338,10 @@ function Together() {
         <Tile hue="purple"><Icon icon={glyph("link")} /></Tile>
         <VStack gap={2}>
           <VStack gap={0.5}>
-            <Text weight="semibold">Someone not on the app yet?</Text>
-            <Text color="secondary" textWrap="pretty">Send a link. They tap when they’re free, in the browser, with no sign-up, and you see the overlap.</Text>
+            <Text weight="semibold">{tr("Someone not on the app yet?")}</Text>
+            <Text color="secondary" textWrap="pretty">{tr("Send a link. They tap when they’re free, in the browser, with no sign-up, and you see the overlap.")}</Text>
           </VStack>
-          <HStack><Button variant="secondary" label="Make a link" href="/t" /></HStack>
+          <HStack><Button variant="secondary" label={tr("Make a link")} href="/t" /></HStack>
         </VStack>
       </HStack>
     </Card>
@@ -362,7 +362,7 @@ export function myWeek(s: Pick<State, "availability">, from: string, days = 7): 
   });
 }
 
-const MARK_LABEL: Record<DayMark, string> = { free: "free", busy: "busy", mixed: "partly free", unknown: "not marked" };
+const MARK_LABEL: Record<DayMark, string> = { free: msg("free"), busy: msg("busy"), mixed: msg("partly free"), unknown: msg("not marked") };
 
 /**
  * Timeline (WCW-066): your week on top, today hour by hour under it, one card.
@@ -372,22 +372,22 @@ function Timeline({ s, now, today }: WidgetCtx) {
   const week = myWeek(s, today);
   const marked = week.some((d) => d.mark !== "unknown");
   return (
-    <Section id="week" title="Timeline" action={<Button variant="ghost" label="Paint my days" href="/app/paint" />}>
+    <Section id="week" title={tr("Timeline")} action={<Button variant="ghost" label={tr("Paint my days")} href="/app/paint" />}>
       <TimelineCard
         s={s}
         now={now}
         today={today}
         top={
           <VStack gap={3}>
-            <ol className="week-strip" aria-label="Your next seven days">
+            <ol className="week-strip" aria-label={tr("Your next seven days")}>
               {week.map(({ day, mark }) => (
-                <li key={day} className={`week-day week-${mark}`} aria-label={`${fmtDayShort(parseISODate(day).getTime())}: ${MARK_LABEL[mark]}`}>
+                <li key={day} className={`week-day week-${mark}`} aria-label={`${fmtDayShort(parseISODate(day).getTime())}: ${tr(MARK_LABEL[mark])}`}>
                   <span className="week-letter" aria-hidden>{fmtWeekdayNarrow(day)}</span>
                   <span className="week-cell" aria-hidden>{parseISODate(day).getDate()}</span>
                 </li>
               ))}
             </ol>
-            {!marked && <Text color="secondary" textWrap="pretty">Nothing marked yet. Tap the pattern you work and the next four weeks fill in.</Text>}
+            {!marked && <Text color="secondary" textWrap="pretty">{tr("Nothing marked yet. Tap the pattern you work and the next four weeks fill in.")}</Text>}
             {!marked && <TimelineStart today={today} />}
           </VStack>
         }

@@ -9,24 +9,26 @@
  * friends their polls and the link to rope in someone new.
  */
 
+import { msg } from "./i18n/msg";
+
 export const WIDGETS = [
   "next", "tonight", "upcoming", "polls", "tasks", "chores", "shopping", "balances", "together", "shifts", "photos", "budget",
 ] as const;
 export type Widget = (typeof WIDGETS)[number];
 
 export const WIDGET_META: Record<Widget, { label: string; hint: string }> = {
-  next: { label: "Next shared time", hint: "Your next confirmed time together" },
-  tonight: { label: "Who’s free tonight", hint: "Who has marked this evening free" },
-  upcoming: { label: "Coming up this week", hint: "Plans for the next seven days" },
-  polls: { label: "Polls to decide", hint: "Votes waiting for you or a final pick" },
-  tasks: { label: "To do", hint: "One-off tasks, soonest first" },
-  chores: { label: "Chores", hint: "Repeating jobs and whose turn it is" },
-  shopping: { label: "Shopping", hint: "What’s left to buy" },
-  balances: { label: "Balances", hint: "Who owes whom" },
-  together: { label: "Free Together link", hint: "Ask anyone, no app needed" },
-  shifts: { label: "Timeline", hint: "Your week, and today hour by hour" },
-  photos: { label: "Photo of the day", hint: "One photo a day from each of you" },
-  budget: { label: "Monthly budget", hint: "What you share this month and who paid what" },
+  next: { label: msg("Next shared time"), hint: msg("Your next confirmed time together") },
+  tonight: { label: msg("Who’s free tonight"), hint: msg("Who has marked this evening free") },
+  upcoming: { label: msg("Coming up this week"), hint: msg("Plans for the next seven days") },
+  polls: { label: msg("Polls to decide"), hint: msg("Votes waiting for you or a final pick") },
+  tasks: { label: msg("To do"), hint: msg("One-off tasks, soonest first") },
+  chores: { label: msg("Chores"), hint: msg("Repeating jobs and whose turn it is") },
+  shopping: { label: msg("Shopping"), hint: msg("What’s left to buy") },
+  balances: { label: msg("Balances"), hint: msg("Who owes whom") },
+  together: { label: msg("Free Together link"), hint: msg("Ask anyone, no app needed") },
+  shifts: { label: msg("Timeline"), hint: msg("Your week, and today hour by hour") },
+  photos: { label: msg("Photo of the day"), hint: msg("One photo a day from each of you") },
+  budget: { label: msg("Monthly budget"), hint: msg("What you share this month and who paid what") },
 };
 
 export interface TodayLayout { order: Widget[]; hidden: Widget[] }

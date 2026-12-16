@@ -14,10 +14,11 @@ import { VStack } from "@astryxdesign/core/VStack";
 import { glyph } from "@/components/ui/glyph";
 import { Tile } from "@/components/ui/kit";
 import { useExperimentStates } from "@/lib/proTrial";
+import { list, tr, trn } from "@/lib/i18n";
 
 /** "a and b", "a, b and c". */
 export function joinWhat(items: string[]): string {
-  return items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
+  return list(items);
 }
 
 export function TodayProPrompt({ spaceId, spaceName, what }: { spaceId: string; spaceName: string; what: string[] }) {
@@ -30,13 +31,13 @@ export function TodayProPrompt({ spaceId, spaceName, what }: { spaceId: string; 
         <Tile hue="purple"><Icon icon={glyph("star")} /></Tile>
         <VStack gap={2}>
           <VStack gap={0.5}>
-            <Text weight="semibold">{trial ? `Try Pro free for ${days} days` : "More with Pro"}</Text>
+            <Text weight="semibold">{trial ? trn(days, "Try Pro free for {n} day", "Try Pro free for {n} days") : tr("More with Pro")}</Text>
             <Text color="secondary" textWrap="pretty">
-              Unlocks {joinWhat(what)} for {spaceName}.{trial ? " No card needed." : ""}
+              {trial ? tr("Unlocks {what} for {space}. No card needed.", { what: joinWhat(what), space: spaceName }) : tr("Unlocks {what} for {space}.", { what: joinWhat(what), space: spaceName })}
             </Text>
           </VStack>
           <HStack>
-            <Button variant="primary" label={trial ? `Start ${days} free days` : "See Pro"} href={`/app/pro?space=${encodeURIComponent(spaceId)}`} />
+            <Button variant="primary" label={trial ? trn(days, "Start {n} free day", "Start {n} free days") : tr("See Pro")} href={`/app/pro?space=${encodeURIComponent(spaceId)}`} />
           </HStack>
         </VStack>
       </HStack>
@@ -49,7 +50,7 @@ export function ProLock() {
   return (
     <HStack gap={1} vAlign="center" className="pro-lock">
       <Icon icon={glyph("lock")} size="sm" color="secondary" />
-      <Text type="supporting" color="secondary">Part of Pro</Text>
+      <Text type="supporting" color="secondary">{tr("Part of Pro")}</Text>
     </HStack>
   );
 }

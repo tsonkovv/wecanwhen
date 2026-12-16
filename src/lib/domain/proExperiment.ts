@@ -7,6 +7,7 @@
  * framework imports: tested in proExperiment.test.ts.
  */
 
+import { msg } from "../i18n/msg";
 export type ProVariant = "paywall" | "trial";
 
 export const PRO_STEPS = [
@@ -75,16 +76,16 @@ export function lockedFeatureView(s: ProExperimentState | null | undefined, paid
 /** The quiet status line for a space: only for trials that are ending or have ended, never paid Pro. */
 export type TrialLine =
   | null
-  | { kind: "ending"; text: string }
+  | { kind: "ending"; text: string; daysLeft: number }
   | { kind: "ended"; text: string };
 
 export function trialLine(s: ProExperimentState | null | undefined, paidPro: boolean, now: number): TrialLine {
   if (!s?.trial || paidPro || s.paid_pro) return null;
   const p = trialPhase(s.trial, now);
-  if (p.phase === "ending") return { kind: "ending", text: p.daysLeft === 1 ? "Last day of Pro." : `${p.daysLeft} days of Pro left.` };
+  if (p.phase === "ending") return { kind: "ending", daysLeft: p.daysLeft, text: p.daysLeft === 1 ? "Last day of Pro." : `${p.daysLeft} days of Pro left.` };
   // The ended note stays for a week, then the space is simply Free.
   if (p.phase === "ended" && now - p.endedAt < 7 * DAY)
-    return { kind: "ended", text: "Your Pro trial ended. Everything you made is still here." };
+    return { kind: "ended", text: msg("Your Pro trial ended. Everything you made is still here.") };
   return null;
 }
 

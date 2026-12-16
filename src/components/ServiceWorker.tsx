@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import { tr } from "@/lib/i18n";
 
 const UPDATE_CHECK_MS = 60 * 60 * 1000;
 let updateRequested = false;
@@ -60,8 +61,8 @@ export function ServiceWorker() {
   if (!waiting) return null;
   return (
     <div role="status" className="card" style={{ position: "fixed", left: 16, right: 16, bottom: "calc(var(--nav-h) + 24px)", zIndex: 20, display: "flex", gap: 12, alignItems: "center", justifyContent: "space-between" }}>
-      <span>A new version of WeCanWhen is ready. Your plans stay on this device.</span>
-      <button className="btn" onClick={() => { updateRequested = true; waiting.postMessage({ type: "SKIP_WAITING" }); }}>Update</button>
+      <span>{tr("A new version of WeCanWhen is ready. Your plans stay on this device.")}</span>
+      <button className="btn" onClick={() => { updateRequested = true; waiting.postMessage({ type: "SKIP_WAITING" }); }}>{tr("Update")}</button>
     </div>
   );
 }
