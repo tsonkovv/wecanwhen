@@ -130,6 +130,18 @@ export function foundingPrices(c: BillingCurrency, lang?: Lang, lifetimeSold = 0
   return { annual: money(c, p.foundingAnnual, lang), perMonth: perMonthLabel(c, p.foundingAnnual, lang), lifetime: money(c, l.amount, lang), lifetimeEarly: l.step === "early", lifetimeLeftAtPrice: l.leftAtThisPrice };
 }
 
+/**
+ * The buyer's explicit request to start Pro at once, shown next to the pay
+ * button (EU consumer law: CRD art. 7(3)/8(8); /terms "Right of withdrawal",
+ * approved by Plamen 2026-12-16). Without it a withdrawal would mean a full
+ * refund. Lifetime follows its own refund rule on /terms (T-061).
+ */
+export function withdrawalRequestLine(plan: CheckoutPlan): string {
+  return plan === "lifetime"
+    ? tr("By paying, you ask us to start Pro right away. Within 14 days, if you haven’t used the Pro features yet, we refund it in full.")
+    : tr("By paying, you ask us to start Pro right away. If you withdraw within 14 days, you pay only for the days you had it.");
+}
+
 export interface BillingEnv {
   enabled: boolean;
   supabaseUrl: string;

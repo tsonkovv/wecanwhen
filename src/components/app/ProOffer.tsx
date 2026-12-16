@@ -27,6 +27,7 @@ import {
   type CheckoutPlan,
   type FoundingStatus,
   visitorCurrency,
+  withdrawalRequestLine,
 } from "@/lib/billing";
 import { LADDER_ON } from "@/lib/domain/priceLadder";
 import { PLAN_LIMITS } from "@/lib/domain/entitlements";
@@ -120,6 +121,7 @@ export function ProOffer({ session = null, signedIn = !!session, moment }: { ses
           clientSecret={() => createElementsCheckout(env, session.accessToken, paying.spaceId, paying.plan, paying.currency)}
           email={session.email}
           price={paying.price}
+          requestLine={withdrawalRequestLine(paying.plan)}
           onBack={() => setPaying(null)}
         />
         <Text type="supporting" color="secondary" textWrap="pretty">{tr("Payment is handled by Stripe. The final price, including any VAT, is shown before you pay. Renews automatically until you cancel; cancel any time.")}</Text>
@@ -214,6 +216,7 @@ export function ProOffer({ session = null, signedIn = !!session, moment }: { ses
       ) : (
         <Button variant="primary" size="lg" width="100%" isDisabled label={disabledLabel(env.enabled, signedIn)} />
       )}
+      {canBuy && <Text type="supporting" color="secondary" textWrap="pretty" id="withdrawal-request">{withdrawalRequestLine(checkoutPlan)}</Text>}
       {env.enabled && session?.isSponsor && (
         <Button variant="secondary" width="100%" label={tr("Manage billing")} isDisabled={busy} onClick={() => go(() => createPortal(env, session.accessToken))} />
       )}

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { billingEnv, money, visitorCurrency, createCheckout, createElementsCheckout, elementsKeyFrom, isCheckoutClientSecret, createPortal, foundingOffers, foundingPrices, getFoundingStatus, isStripeHostedUrl, proPrices, renewalSentence, trialOfferMoment, upgradableSpaces, type BillingEnv, type FoundingStatus, type SpaceBillingStatus } from "./billing";
+import { withdrawalRequestLine, billingEnv, money, visitorCurrency, createCheckout, createElementsCheckout, elementsKeyFrom, isCheckoutClientSecret, createPortal, foundingOffers, foundingPrices, getFoundingStatus, isStripeHostedUrl, proPrices, renewalSentence, trialOfferMoment, upgradableSpaces, type BillingEnv, type FoundingStatus, type SpaceBillingStatus } from "./billing";
 
 const env: BillingEnv = { enabled: true, supabaseUrl: "https://ref.supabase.co", anonKey: "anon" };
 
@@ -194,5 +194,13 @@ describe("prices follow the app language (new-user review)", () => {
     expect(proPrices("EUR", true, "cs")).toEqual({ monthly: "6,99\u00a0€", annual: "59,99\u00a0€", perMonth: "≈ 4,99\u00a0€", savePct: 28 });
     expect(proPrices("EUR", false, "bg").annual).toBe("39,99\u00a0€");
     expect(foundingPrices("EUR", "cs")).toMatchObject({ annual: "39,99\u00a0€", perMonth: "≈ 3,33\u00a0€", lifetime: "99\u00a0€" });
+  });
+});
+
+describe("withdrawal request line (terms PR 258)", () => {
+  it("asks to start Pro now; lifetime keeps its own refund rule", () => {
+    expect(withdrawalRequestLine("annual")).toMatch(/start Pro right away.*pay only for the days you had it/);
+    expect(withdrawalRequestLine("foundingAnnual")).toMatch(/pay only for the days/);
+    expect(withdrawalRequestLine("lifetime")).toMatch(/haven’t used the Pro features yet, we refund it in full/);
   });
 });

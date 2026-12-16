@@ -2122,5 +2122,7 @@
   "Use the email you signed up with. We’ll send a code, no password.": "Użyj e-maila, którym się rejestrowałeś(-aś). Wyślemy kod, bez hasła.",
   "Payment isn’t available right now. Nothing was charged. Please try again later.": "Płatność jest teraz niedostępna. Nic nie zostało pobrane. Spróbuj ponownie później.",
   "Couldn’t reach payments. Check your connection and try again.": "Nie udało się połączyć z płatnościami. Sprawdź połączenie i spróbuj ponownie.",
+  "By paying, you ask us to start Pro right away. If you withdraw within 14 days, you pay only for the days you had it.": "Płacąc, prosisz nas o uruchomienie Pro od razu. Jeśli odstąpisz w ciągu 14 dni, zapłacisz tylko za dni, w których Pro było włączone.",
+  "By paying, you ask us to start Pro right away. Within 14 days, if you haven’t used the Pro features yet, we refund it in full.": "Płacąc, prosisz nas o uruchomienie Pro od razu. Jeśli w ciągu 14 dni funkcje Pro nie były jeszcze używane, zwrócimy całą kwotę.",
   "Early-bird price for the first {count} groups.": "Cena na start dla pierwszych {count} grup."
 }

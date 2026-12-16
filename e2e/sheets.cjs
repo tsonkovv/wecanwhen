@@ -40,6 +40,17 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
     await p.waitForTimeout(600);
   };
   const headY = async () => (await pollHeading.boundingBox()).y;
+  // Wait until a sheet has come to rest (its top stops moving) before a finger lands on it.
+  const settled = async (loc) => {
+    let last = -1;
+    for (let i = 0; i < 40; i++) {
+      const y = (await loc.boundingBox())?.y ?? -1;
+      if (y >= 0 && Math.abs(y - last) < 0.5) return y;
+      last = y;
+      await p.waitForTimeout(80);
+    }
+    return last;
+  };
 
   await p.goto(B + '/app');
   await p.click('text=Try it with demo data');
@@ -74,7 +85,8 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
   await drag(200, [y, y + 260]);
   await pollHeading.waitFor({ state: 'hidden', timeout: 2000 });
   ok(true, 'and swipes away again until something is typed');
-  const cy = (await chooser.boundingBox()).y;
+  // The chooser is still sliding back in after the form left: start the flick where it rests.
+  const cy = await settled(chooser);
   await drag(200, [cy, cy + 120]);
   await chooser.waitFor({ state: 'hidden', timeout: 2000 });
   ok(true, 'a second flick closes Add something too');

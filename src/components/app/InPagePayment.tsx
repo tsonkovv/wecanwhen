@@ -10,6 +10,7 @@ import { useEffect, useRef, useState } from "react";
 import type { StripeCheckoutLoadActionsSuccess } from "@stripe/stripe-js";
 import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
+import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
 import { tr } from "@/lib/i18n";
 
@@ -20,6 +21,7 @@ export function InPagePayment({
   clientSecret,
   email,
   price,
+  requestLine,
   onBack,
 }: {
   publishableKey: string;
@@ -28,6 +30,8 @@ export function InPagePayment({
   /** Prefills the receipt email; the buyer can change it. */
   email?: string | null;
   price: string;
+  /** The buyer's request to start Pro now (withdrawalRequestLine), shown right above Pay. */
+  requestLine: string;
   onBack: () => void;
 }) {
   const contactRef = useRef<HTMLDivElement>(null);
@@ -99,6 +103,7 @@ export function InPagePayment({
       <div ref={contactRef} />
       <div ref={paymentRef} />
       {error && <div role="alert"><Banner status="error" title={error} /></div>}
+      {status !== "failed" && <Text type="supporting" color="secondary" textWrap="pretty" id="withdrawal-request">{requestLine}</Text>}
       {status !== "failed" && (
         <Button
           variant="primary"

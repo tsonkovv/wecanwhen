@@ -2122,5 +2122,7 @@
   "Use the email you signed up with. We’ll send a code, no password.": "Použij e-mail, se kterým ses registroval(a). Pošleme ti kód, žádné heslo.",
   "Payment isn’t available right now. Nothing was charged. Please try again later.": "Platba teď není dostupná. Nic se nestrhlo. Zkus to prosím později.",
   "Couldn’t reach payments. Check your connection and try again.": "Nepodařilo se spojit s platbami. Zkontroluj připojení a zkus to znovu.",
+  "By paying, you ask us to start Pro right away. If you withdraw within 14 days, you pay only for the days you had it.": "Zaplacením nás žádáš, ať Pro spustíme hned. Když do 14 dnů odstoupíš, zaplatíš jen za dny, kdy bylo Pro zapnuté.",
+  "By paying, you ask us to start Pro right away. Within 14 days, if you haven’t used the Pro features yet, we refund it in full.": "Zaplacením nás žádáš, ať Pro spustíme hned. Pokud do 14 dnů nebyly funkce Pro použité, vrátíme ti celou částku.",
   "Early-bird price for the first {count} groups.": "Zaváděcí cena pro prvních {count} skupin."
 }
