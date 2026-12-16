@@ -449,3 +449,15 @@
 }
 @media (prefers-reduced-motion: reduce) { .main.setup-grow { animation: none; } }
 html[data-motion="reduced"] .main.setup-grow { animation: none; }
+
+/* Toasts (Plamen 2026-12-16): a slim bar, not a slab. The message gets the room;
+   Undo/View stay as compact text actions; on touch the × goes, since a toast
+   swipes away and hides by itself (a mouse or keyboard still gets the ×). */
+.astryx-toast.astryx-toast { padding: 8px 6px 8px 14px; border-radius: 18px; font-size: 15px; line-height: 1.3; }
+.astryx-toast .astryx-button { min-height: 36px; padding-inline: 10px; }
+.astryx-toast .astryx-stack { gap: 0; }
+.astryx-toast .moment-mark svg { width: 30px; height: 30px; }
+.astryx-toast .toast-with-mark { gap: 8px; }
+@media (pointer: coarse) {
+  .astryx-toast .astryx-toast-close { display: none; }
+}
