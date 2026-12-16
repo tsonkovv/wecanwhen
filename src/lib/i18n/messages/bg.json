@@ -1873,7 +1873,7 @@
   "Pro ends at the end of this period.": "Pro приключва в края на този период.",
   "Renews on {date} for {price}. Cancel any time before then.": "Подновява се на {date} за {price}. Дотогава можеш да откажеш по всяко време.",
   "Your spaces could not be loaded. Check your connection and try again.": "Пространствата не можаха да се заредят. Провери връзката и опитай пак.",
-  "plan|Free": "Free",
+  "plan|Free": "Безплатно",
   "{n} Pro features stay behind on Free. Switch back to Pro to see them.": {
     "one": "{n} функция на Pro остава извън Free. Превключи на Pro, за да я видиш.",
     "other": "{n} функции на Pro остават извън Free. Превключи на Pro, за да ги видиш."

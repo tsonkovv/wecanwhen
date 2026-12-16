@@ -2009,7 +2009,7 @@
   "Pro ends at the end of this period.": "Pro закінчується наприкінці цього періоду.",
   "Renews on {date} for {price}. Cancel any time before then.": "Поновлення {date} за {price}. До того можна скасувати будь-коли.",
   "Your spaces could not be loaded. Check your connection and try again.": "Не вдалося завантажити простори. Перевір зʼєднання і спробуй ще раз.",
-  "plan|Free": "Free",
+  "plan|Free": "Безкоштовно",
   "{n} Pro features stay behind on Free. Switch back to Pro to see them.": {
     "one": "{n} функція Pro лишається поза Free. Перемкнися на Pro, щоб її побачити.",
     "few": "{n} функції Pro лишаються поза Free. Перемкнися на Pro, щоб їх побачити.",

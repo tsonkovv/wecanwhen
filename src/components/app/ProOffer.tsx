@@ -121,17 +121,17 @@ export function ProOffer({ session = null, signedIn = !!session, moment }: { ses
         <SelectableCard value="annual" label={tr("Annual")} padding={3}>
           {offers.annual ? (
             <VStack gap={0.5}>
-              <HStack gap={2} vAlign="center" justify="between">
+              <HStack gap={2} vAlign="center" justify="between" wrap="wrap">
                 <HStack gap={2} vAlign="center"><Text weight="semibold">{tr("Annual")}</Text><Badge variant="success" label={tr("Founding price")} /></HStack>
-                <Text weight="semibold" className="tnum">{tr("{price} / year", { price: fp.annual })}</Text>
+                <Text weight="semibold" className="tnum"><span style={{ whiteSpace: "nowrap" }}>{tr("{price} / year", { price: fp.annual })}</span></Text>
               </HStack>
               <Text type="supporting" color="secondary" textWrap="pretty">{trNode("{price} a month. Yours while you stay subscribed; later it is {list} a year.", { price: <span className="tnum">{fp.perMonth}</span>, list: <span className="tnum">{p.annual}</span> })}</Text>
             </VStack>
           ) : (
             <VStack gap={0.5}>
-              <HStack gap={2} vAlign="center" justify="between">
+              <HStack gap={2} vAlign="center" justify="between" wrap="wrap">
                 <HStack gap={2} vAlign="center"><Text weight="semibold">{tr("Annual")}</Text><Badge variant="success" label={tr("Save {pct}%", { pct: p.savePct })} /></HStack>
-                <Text weight="semibold" className="tnum">{tr("{price} / year", { price: p.annual })}</Text>
+                <Text weight="semibold" className="tnum"><span style={{ whiteSpace: "nowrap" }}>{tr("{price} / year", { price: p.annual })}</span></Text>
               </HStack>
               <Text type="supporting" color="secondary">{trNode("{price} a month. Charged once a year until you cancel.", { price: <span className="tnum">{p.perMonth}</span> })}</Text>
             </VStack>
@@ -139,9 +139,9 @@ export function ProOffer({ session = null, signedIn = !!session, moment }: { ses
         </SelectableCard>
         <SelectableCard value="monthly" label={tr("Monthly")} padding={3}>
           <VStack gap={0.5}>
-            <HStack gap={2} vAlign="center" justify="between">
+            <HStack gap={2} vAlign="center" justify="between" wrap="wrap">
               <Text weight="semibold">{tr("Monthly")}</Text>
-              <Text weight="semibold" className="tnum">{tr("{price} / month", { price: p.monthly })}</Text>
+              <Text weight="semibold" className="tnum"><span style={{ whiteSpace: "nowrap" }}>{tr("{price} / month", { price: p.monthly })}</span></Text>
             </HStack>
             <Text type="supporting" color="secondary">{tr("Charged every month until you cancel.")}</Text>
           </VStack>
@@ -149,9 +149,9 @@ export function ProOffer({ session = null, signedIn = !!session, moment }: { ses
         {offers.lifetime && (
           <SelectableCard value="lifetime" label={tr("Lifetime")} padding={3}>
             <VStack gap={0.5}>
-              <HStack gap={2} vAlign="center" justify="between">
+              <HStack gap={2} vAlign="center" justify="between" wrap="wrap">
                 <Text weight="semibold">{tr("Lifetime")}</Text>
-                <Text weight="semibold" className="tnum">{tr("{price} once", { price: fp.lifetime })}</Text>
+                <Text weight="semibold" className="tnum"><span style={{ whiteSpace: "nowrap" }}>{tr("{price} once", { price: fp.lifetime })}</span></Text>
               </HStack>
               <Text type="supporting" color="secondary" textWrap="pretty">{tr("One payment, no renewals. Pro stays on for this space.")}</Text>
             </VStack>
