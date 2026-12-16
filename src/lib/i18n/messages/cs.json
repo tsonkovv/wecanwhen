@@ -389,7 +389,6 @@
   "Find time compares when people in a space are free.": "Najít čas porovná, kdy mají lidé v prostoru volno.",
   "Create a space": "Vytvořit prostor",
   "Send a Free Together link": "Poslat odkaz Free Together",
-  "not known yet: {who}": "zatím nevíme: {who}",
   "Plan": "Naplánovat",
   "Tap a square to say when someone is free or busy.": "Klepnutím na čtverec označíš, kdy má kdo volno nebo ne.",
   "Send a link": "Poslat odkaz",
@@ -1948,5 +1947,8 @@
     "few": "Vyzkoušeno {tried} z {n}",
     "many": "Vyzkoušeno {tried} z {n}",
     "other": "Vyzkoušeno {tried} z {n}"
-  }
+  },
+  "you haven’t marked this day": "tenhle den ještě nemáš označený",
+  "no times yet from {who}": "zatím bez časů: {who}",
+  "No time when everyone’s free": "Žádný čas, kdy máte všichni volno"
 }

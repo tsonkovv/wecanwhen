@@ -389,7 +389,6 @@
   "Find time compares when people in a space are free.": "Znajdź czas porównuje, kiedy osoby w przestrzeni mają wolne.",
   "Create a space": "Utwórz przestrzeń",
   "Send a Free Together link": "Wyślij link Free Together",
-  "not known yet: {who}": "jeszcze nie wiadomo: {who}",
   "Plan": "Zaplanuj",
   "Tap a square to say when someone is free or busy.": "Stuknij kwadrat, żeby zaznaczyć, kiedy ktoś ma wolne albo jest zajęty.",
   "Send a link": "Wyślij link",
@@ -1948,5 +1947,8 @@
     "few": "Wypróbowane: {tried} z {n}",
     "many": "Wypróbowane: {tried} z {n}",
     "other": "Wypróbowane: {tried} z {n}"
-  }
+  },
+  "you haven’t marked this day": "ten dzień nie jest jeszcze przez ciebie zaznaczony",
+  "no times yet from {who}": "jeszcze bez godzin: {who}",
+  "No time when everyone’s free": "Brak czasu, gdy wszyscy są wolni"
 }

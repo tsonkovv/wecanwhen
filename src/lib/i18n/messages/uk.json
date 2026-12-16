@@ -389,7 +389,6 @@
   "Find time compares when people in a space are free.": "Знайти час порівнює, коли люди в просторі вільні.",
   "Create a space": "Створити простір",
   "Send a Free Together link": "Надіслати посилання Free Together",
-  "not known yet: {who}": "ще невідомо: {who}",
   "Plan": "Запланувати",
   "Tap a square to say when someone is free or busy.": "Торкнись квадрата, щоб позначити, коли хтось вільний чи зайнятий.",
   "Send a link": "Надіслати посилання",
@@ -1948,5 +1947,8 @@
     "few": "Спробовано {tried} з {n}",
     "many": "Спробовано {tried} з {n}",
     "other": "Спробовано {tried} з {n}"
-  }
+  },
+  "you haven’t marked this day": "цей день у тебе ще не позначений",
+  "no times yet from {who}": "ще без часу: {who}",
+  "No time when everyone’s free": "Немає часу, коли всі вільні"
 }

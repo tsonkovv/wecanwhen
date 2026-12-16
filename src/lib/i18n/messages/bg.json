@@ -334,7 +334,6 @@
   "Find time compares when people in a space are free.": "Намери време сравнява кога хората в едно пространство са свободни.",
   "Create a space": "Създай пространство",
   "Send a Free Together link": "Изпрати линк Free Together",
-  "not known yet: {who}": "още не се знае: {who}",
   "Plan": "Планирай",
   "Tap a square to say when someone is free or busy.": "Докосни квадратче, за да отбележиш кога някой е свободен или зает.",
   "Send a link": "Изпрати линк",
@@ -1812,5 +1811,8 @@
   "Sheep": "Овца",
   "Otter": "Видра",
   "Badger": "Язовец",
-  "Pick a drawn animal your spaces will see instead of your initials.": "Избери рисувано животно, което пространствата ти ще виждат вместо инициалите ти."
+  "Pick a drawn animal your spaces will see instead of your initials.": "Избери рисувано животно, което пространствата ти ще виждат вместо инициалите ти.",
+  "you haven’t marked this day": "този ден още не е отбелязан от теб",
+  "no times yet from {who}": "още без часове: {who}",
+  "No time when everyone’s free": "Няма време, когато всички са свободни"
 }
