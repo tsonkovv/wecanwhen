@@ -1178,7 +1178,6 @@
   "Nudge people below, or delete the poll.": "Níže můžeš ostatní popostrčit, nebo anketu smazat.",
   "Votes for {option}": "Hlasy pro {option}",
   "Confirm “{option}”": "Potvrdit „{option}“",
-  "Confirm and add to calendar": "Potvrdit a přidat do kalendáře",
   "Confirm": "Potvrdit",
   "Nudge {name}": "Připomenout: {name}",
   "See it in the calendar": "Ukázat v kalendáři",
@@ -2182,14 +2181,13 @@
   "Marked. The buttons under your week mark today in one tap.": "Označeno. Tlačítka pod týdnem označí dnešek jedním ťuknutím.",
   "This poll is gone.": "Tahle anketa už neexistuje.",
   "This poll has all the answers it can take.": "Do téhle ankety už se další odpověď nevejde.",
-  "Type an answer.": "Napište odpověď.",
-  "Added “{option}” with your vote.": "Přidáno „{option}“ i s vaším hlasem.",
-  "“{option}” was already there. Your vote is on it.": "„{option}“ už v anketě bylo. Váš hlas je u něj.",
+  "Type an answer.": "Napiš odpověď.",
+  "Added “{option}” with your vote.": "Přidáno „{option}“ i s tvým hlasem.",
+  "“{option}” was already there. Your vote is on it.": "„{option}“ už v anketě bylo. Tvůj hlas je u něj.",
   "Couldn’t add that.": "Tohle se nepodařilo přidat.",
   "Suggest another time": "Navrhnout jiný čas",
   "Suggest another answer": "Navrhnout jinou odpověď",
-  "Your answer": "Vaše odpověď",
-  "Add and vote": "Přidat a hlasovat",
+  "Your answer": "Tvoje odpověď",
   "2 weeks": "2 týdny",
   "A walk": "Procházka",
   "Add an idea": "Přidat nápad",
@@ -2227,5 +2225,7 @@
     "few": "{n} společné časy",
     "many": "{n} společného času",
     "other": "{n} společných časů"
-  }
+  },
+  "From {from}": "Od: {from}",
+  "1 week": "1 týden"
 }

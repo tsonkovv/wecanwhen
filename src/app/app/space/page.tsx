@@ -365,7 +365,9 @@ function Polls({ s, sp }: { s: State; sp: Space }) {
                     key={o.id}
                     variant="primary"
                     size="md"
-                    label={leaders.length > 1 ? tr("Confirm “{option}”", { option: o.label }) : o.start ? tr("Confirm and add to calendar") : tr("Confirm")}
+                    // A time goes into the calendar: the icon says so, the label stays short enough for 320 px in every language.
+                    label={leaders.length > 1 ? tr("Confirm “{option}”", { option: o.label }) : tr("Confirm")}
+                    icon={o.start ? <Icon icon={glyph("calendar")} /> : undefined}
                     onClick={(e) => { const at = e.currentTarget.getBoundingClientRect(); actions.confirmPoll(p.id, o.id); setJustWon(p.id); celebrate(at); }}
                   />
                 ))}
@@ -458,10 +460,11 @@ function SuggestAnswer({ p, voter }: { p: Poll; voter: string }) {
           <TextInput label={tr("Your answer")} placeholder={tr("Something else")} value={text} onChange={(v) => { setText(v); setErr(""); }} onEnter={submit} enterKeyHint="done" hasAutoFocus autoComplete="off" width="100%" status={err ? { type: "error", message: err } : undefined} />
         )}
         {len && err ? <Text type="supporting" role="alert">{err}</Text> : null}
-        <HStack gap={2} justify="end">
+        {/* Under 360 px the two buttons stack full width so neither label is cut (cs/pl/uk/bg, QA gate). */}
+        <div className="poll-suggest-actions">
           <Button variant="ghost" label={tr("Cancel")} onClick={close} />
-          <Button variant="primary" type="submit" label={tr("Add and vote")} />
-        </HStack>
+          <Button variant="primary" type="submit" label={tr("Add")} />
+        </div>
       </VStack>
     </form>
   );

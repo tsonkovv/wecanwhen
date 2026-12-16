@@ -1178,7 +1178,6 @@
   "Nudge people below, or delete the poll.": "Нижче можна нагадати іншим або видалити опитування.",
   "Votes for {option}": "Голоси за {option}",
   "Confirm “{option}”": "Підтвердити «{option}»",
-  "Confirm and add to calendar": "Підтвердити й додати в календар",
   "Confirm": "Підтвердити",
   "Nudge {name}": "Нагадати: {name}",
   "See it in the calendar": "Переглянути в календарі",
@@ -2182,14 +2181,13 @@
   "Marked. The buttons under your week mark today in one tap.": "Позначено. Кнопки під тижнем позначають сьогодні одним дотиком.",
   "This poll is gone.": "Цього опитування вже немає.",
   "This poll has all the answers it can take.": "У це опитування більше відповідей не вміститься.",
-  "Type an answer.": "Напишіть відповідь.",
-  "Added “{option}” with your vote.": "Додано «{option}» разом із вашим голосом.",
-  "“{option}” was already there. Your vote is on it.": "«{option}» вже було в опитуванні. Ваш голос тепер за нього.",
+  "Type an answer.": "Напиши відповідь.",
+  "Added “{option}” with your vote.": "Додано «{option}» разом із твоїм голосом.",
+  "“{option}” was already there. Your vote is on it.": "«{option}» вже було в опитуванні. Твій голос тепер за нього.",
   "Couldn’t add that.": "Не вдалося це додати.",
   "Suggest another time": "Запропонувати інший час",
   "Suggest another answer": "Запропонувати іншу відповідь",
-  "Your answer": "Ваша відповідь",
-  "Add and vote": "Додати й проголосувати",
+  "Your answer": "Твоя відповідь",
   "2 weeks": "2 тижні",
   "A walk": "Прогулянка",
   "Add an idea": "Додати ідею",
@@ -2227,5 +2225,7 @@
     "few": "{n} спільні проміжки",
     "many": "{n} спільних проміжків",
     "other": "{n} спільного проміжку"
-  }
+  },
+  "From {from}": "Від: {from}",
+  "1 week": "1 тиждень"
 }

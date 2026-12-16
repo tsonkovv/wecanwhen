@@ -1178,7 +1178,6 @@
   "Nudge people below, or delete the poll.": "Poniżej możesz przypomnieć innym albo usunąć ankietę.",
   "Votes for {option}": "Głosy na {option}",
   "Confirm “{option}”": "Potwierdź „{option}”",
-  "Confirm and add to calendar": "Potwierdź i dodaj do kalendarza",
   "Confirm": "Potwierdź",
   "Nudge {name}": "Przypomnij: {name}",
   "See it in the calendar": "Zobacz w kalendarzu",
@@ -2183,13 +2182,12 @@
   "This poll is gone.": "Tej ankiety już nie ma.",
   "This poll has all the answers it can take.": "Ta ankieta nie zmieści już więcej odpowiedzi.",
   "Type an answer.": "Wpisz odpowiedź.",
-  "Added “{option}” with your vote.": "Dodano „{option}” razem z Twoim głosem.",
+  "Added “{option}” with your vote.": "Dodano „{option}” razem z twoim głosem.",
   "“{option}” was already there. Your vote is on it.": "„{option}” już było w ankiecie. Twój głos jest przy tej odpowiedzi.",
   "Couldn’t add that.": "Nie udało się tego dodać.",
   "Suggest another time": "Zaproponuj inny termin",
   "Suggest another answer": "Zaproponuj inną odpowiedź",
   "Your answer": "Twoja odpowiedź",
-  "Add and vote": "Dodaj i zagłosuj",
   "2 weeks": "2 tygodnie",
   "A walk": "Spacer",
   "Add an idea": "Dodaj pomysł",
@@ -2227,5 +2225,7 @@
     "few": "{n} wspólne okienka",
     "many": "{n} wspólnych okienek",
     "other": "{n} wspólnego okienka"
-  }
+  },
+  "From {from}": "Od: {from}",
+  "1 week": "1 tydzień"
 }

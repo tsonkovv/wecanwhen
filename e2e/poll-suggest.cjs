@@ -27,7 +27,7 @@ const data = (p) => p.evaluate(() => JSON.parse(localStorage.getItem('wcw-data-v
   await p.goto(`${B}/app/space?id=${crew}&tab=polls`);
   const card = p.locator('.ic').filter({ hasText: 'Weekend dinner?' }).first();
   await card.getByRole('button', { name: 'Suggest another time' }).click();
-  await card.getByRole('button', { name: 'Add and vote' }).click();
+  await card.getByRole('button', { name: 'Add', exact: true }).click();
   await p.waitForTimeout(500);
   const after = (await data(p)).polls.find((x) => x.id === dinner.id);
   ok(after.options.length === 4, 'another time is added to the date poll');
@@ -55,7 +55,7 @@ const data = (p) => p.evaluate(() => JSON.parse(localStorage.getItem('wcw-data-v
   ok(await eat.getByRole('checkbox', { name: 'Tapas' }).isChecked(), 'a typed answer is added with my vote');
   await eat.getByRole('button', { name: 'Suggest another answer' }).click();
   await eat.getByRole('textbox', { name: 'Your answer' }).fill('  tapas ');
-  await eat.getByRole('button', { name: 'Add and vote' }).click();
+  await eat.getByRole('button', { name: 'Add', exact: true }).click();
   await p.waitForTimeout(400);
   ok((await eat.getByRole('checkbox', { name: /tapas/i }).count()) === 1, 'the same answer is not added twice');
   ok(await p.getByText(/was already there/).first().isVisible(), 'the toast says it was already there');
@@ -63,7 +63,7 @@ const data = (p) => p.evaluate(() => JSON.parse(localStorage.getItem('wcw-data-v
   // Undo takes the answer back out.
   await eat.getByRole('button', { name: 'Suggest another answer' }).click();
   await eat.getByRole('textbox', { name: 'Your answer' }).fill('Ramen');
-  await eat.getByRole('button', { name: 'Add and vote' }).click();
+  await eat.getByRole('button', { name: 'Add', exact: true }).click();
   await p.getByRole('button', { name: 'Undo' }).last().click();
   await p.waitForTimeout(400);
   ok(!(await eat.getByRole('checkbox', { name: 'Ramen' }).count()), 'Undo takes the suggested answer back out');

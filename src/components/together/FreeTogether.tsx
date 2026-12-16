@@ -115,7 +115,7 @@ function Problem({ title, body }: { title: string; body: string }) {
   );
 }
 
-const SPAN_LABEL: Record<Span, string> = { week: msg("This week"), fortnight: msg("2 weeks"), weekends: msg("Weekends") };
+const SPAN_LABEL: Record<Span, string> = { week: msg("1 week"), fortnight: msg("2 weeks"), weekends: msg("Weekends") };
 const SUGGESTIONS = [msg("Dinner"), msg("Drinks"), msg("Cinema"), msg("A walk")];
 const titleFor = (span: Span) =>
   span === "weekends" ? tr("Which weekend works for us?") : span === "fortnight" ? tr("When are we both free in the next two weeks?") : tr("When are we both free this week?");
