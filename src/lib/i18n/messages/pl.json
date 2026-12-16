@@ -2009,7 +2009,7 @@
   "Pro ends at the end of this period.": "Pro kończy się z końcem tego okresu.",
   "Renews on {date} for {price}. Cancel any time before then.": "Odnowienie {date} za {price}. Do tego czasu możesz anulować w każdej chwili.",
   "Your spaces could not be loaded. Check your connection and try again.": "Nie udało się wczytać przestrzeni. Sprawdź połączenie i spróbuj ponownie.",
-  "plan|Free": "Free",
+  "plan|Free": "Za darmo",
   "{n} Pro features stay behind on Free. Switch back to Pro to see them.": {
     "one": "{n} funkcja Pro zostaje poza Free. Przełącz na Pro, aby ją zobaczyć.",
     "few": "{n} funkcje Pro zostają poza Free. Przełącz na Pro, aby je zobaczyć.",

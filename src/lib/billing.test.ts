@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { billingEnv, createCheckout, createPortal, foundingOffers, foundingPrices, getFoundingStatus, isStripeHostedUrl, proPrices, renewalSentence, trialOfferMoment, upgradableSpaces, type BillingEnv, type FoundingStatus, type SpaceBillingStatus } from "./billing";
+import { billingEnv, money, createCheckout, createPortal, foundingOffers, foundingPrices, getFoundingStatus, isStripeHostedUrl, proPrices, renewalSentence, trialOfferMoment, upgradableSpaces, type BillingEnv, type FoundingStatus, type SpaceBillingStatus } from "./billing";
 
 const env: BillingEnv = { enabled: true, supabaseUrl: "https://ref.supabase.co", anonKey: "anon" };
 
@@ -134,5 +134,20 @@ describe("trialOfferMoment (T-061)", () => {
     expect(trialOfferMoment(state(2.5), now)).toBeNull();
     expect(trialOfferMoment(state(-1), now)).toBeNull();
     expect(trialOfferMoment(undefined, now)).toBeNull();
+  });
+});
+
+describe("prices follow the app language (new-user review)", () => {
+  it("writes euros the local way and crowns the Czech way", () => {
+    expect(money("EUR", 59.99, "en")).toBe("€59.99");
+    expect(money("EUR", 59.99, "cs")).toBe("59,99\u00a0€");
+    expect(money("EUR", 149, "pl")).toBe("149\u00a0€");
+    expect(money("CZK", 1190, "en")).toBe("1 190 Kč");
+    expect(money("CZK", 1190, "uk")).toBe("1 190 Kč");
+  });
+  it("the Pro page cards use it", () => {
+    expect(proPrices("EUR", true, "cs")).toEqual({ monthly: "6,99\u00a0€", annual: "59,99\u00a0€", perMonth: "≈ 4,99\u00a0€", savePct: 28 });
+    expect(proPrices("EUR", false, "bg").annual).toBe("39,99\u00a0€");
+    expect(foundingPrices("EUR", "cs")).toEqual({ annual: "39,99\u00a0€", perMonth: "≈ 3,33\u00a0€", lifetime: "149\u00a0€" });
   });
 });
