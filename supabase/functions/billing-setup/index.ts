@@ -11,11 +11,10 @@ import { LIFETIME_PRICES, PRO_PRICES } from "../_shared/billing.ts";
 import { runStripeSetup, sameToken, setupPage, type SetupStripe } from "../_shared/stripeSetup.ts";
 
 const headers = {
-  "content-type": "text/html; charset=utf-8",
+  "content-type": "text/plain; charset=utf-8",
   "cache-control": "no-store",
   "referrer-policy": "no-referrer",
   "x-robots-tag": "noindex",
-  "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'",
 };
 const notFound = () => new Response("Not found", { status: 404, headers: { "cache-control": "no-store" } });
 
@@ -25,12 +24,13 @@ Deno.serve(async (req) => {
   if (req.method !== "GET" || expected.length < 32 || !sameToken(given, expected)) return notFound();
 
   const key = Deno.env.get("STRIPE_SECRET_KEY") ?? "";
-  if (!/^sk_(live|test)_/.test(key)) {
-    return new Response("<p>Add STRIPE_SECRET_KEY (sk_live_… or sk_test_…) in Supabase → Edge Functions → Secrets first.</p>", { status: 400, headers });
+  // Standard (sk_) or restricted (rk_) keys; see engineering/BILLING.md for a restricted key's permissions.
+  if (!/^(sk|rk)_(live|test)_/.test(key)) {
+    return new Response("STRIPE_SECRET_KEY is missing or not a Stripe secret key. Add the sk_live_... (or rk_live_...) key in Supabase -> Edge Functions -> Secrets, then open this link again.\n", { status: 400, headers });
   }
   const stripe = new Stripe(key, { httpClient: Stripe.createFetchHttpClient() });
   const api: SetupStripe = {
-    livemode: key.startsWith("sk_live_"),
+    livemode: /^(sk|rk)_live_/.test(key),
     async listPrices(keys) {
       const r = await stripe.prices.list({ lookup_keys: keys, active: true, limit: 100 });
       return r.data.map((p) => ({
@@ -109,6 +109,6 @@ Deno.serve(async (req) => {
   } catch (e) {
     console.error("billing-setup failed", e instanceof Error ? e.message : e);
     const msg = e instanceof Error ? e.message : "unknown error";
-    return new Response(`<p>Setup failed: ${msg.replace(/[&<>"']/g, "")}</p><p>Nothing was charged. Tell Claude what this says.</p>`, { status: 500, headers });
+    return new Response(`Setup failed: ${msg}\nNothing was charged. Tell Claude what this says.\n`, { status: 500, headers });
   }
 });

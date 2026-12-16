@@ -94,7 +94,7 @@ describe("runStripeSetup", () => {
     const r = await runStripeSetup(f.api, { webhookUrl: URL_OK, lifetime: false, catalogue });
     expect(r.prices.find((p) => p.lookupKey === "wcw_pro_monthly_v2_eur")?.state).toBe("mismatch");
     expect(r.problems).toHaveLength(1);
-    expect(setupPage(r)).toContain("Fix before selling");
+    expect(setupPage(r)).toContain("FIX BEFORE SELLING");
   });
 
   it("refuses a webhook URL that is not the project's stripe-webhook", async () => {

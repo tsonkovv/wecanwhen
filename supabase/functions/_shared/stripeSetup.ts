@@ -162,28 +162,31 @@ export function sameToken(a: string, b: string): boolean {
   return diff === 0;
 }
 
-const esc = (v: string) => v.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-
-/** The page the founder sees once. Shows the webhook signing secret only when just created. */
+/**
+ * The page the founder sees once, as plain text (Supabase serves function
+ * responses to browsers as text/plain, so HTML would show as code). Shows the
+ * webhook signing secret only when the webhook was just created.
+ */
 export function setupPage(r: SetupResult): string {
-  const rows = r.prices
-    .map((p) => `<li><code>${esc(p.lookupKey)}</code> ${esc(p.state)}</li>`)
-    .join("");
-  const secret = r.webhook.secret
-    ? `<h2>Last step: copy this code</h2>
-<p>Stripe shows it only once. In Supabase → Edge Functions → Secrets, add it as <code>STRIPE_WEBHOOK_SECRET</code>. Don't paste it in chat or GitHub.</p>
-<p><input readonly style="width:100%;font:16px monospace;padding:8px" value="${esc(r.webhook.secret)}" onclick="this.select()"></p>`
-    : `<p>The webhook already existed, so its code is not shown again. If <code>STRIPE_WEBHOOK_SECRET</code> is not set yet, open the webhook in Stripe (Developers → Webhooks), reveal or roll its signing secret, and add it in Supabase.</p>`;
-  const problems = r.problems.length
-    ? `<h2 style="color:#b00">Fix before selling</h2><ul>${r.problems.map((p) => `<li>${esc(p)}</li>`).join("")}</ul>`
-    : "";
-  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="robots" content="noindex"><title>WeCanWhen billing setup</title></head>
-<body style="font:16px/1.5 system-ui,sans-serif;max-width:640px;margin:32px auto;padding:0 16px">
-<h1>Stripe is set up (${r.livemode ? "LIVE mode" : "test mode"})</h1>
-${problems}
-<p>Prices:</p><ul>${rows}</ul>
-<p>Customer portal: ${esc(r.portalId)}. Webhook: ${esc(r.webhook.id)} (${esc(r.webhook.state)}).</p>
-${secret}
-</body></html>`;
+  const lines = [
+    `Stripe is set up (${r.livemode ? "LIVE mode" : "test mode"})`,
+    "",
+  ];
+  if (r.problems.length) lines.push("FIX BEFORE SELLING:", ...r.problems.map((p) => `- ${p}`), "");
+  lines.push("Prices:", ...r.prices.map((p) => `- ${p.lookupKey}: ${p.state}`), "");
+  lines.push(`Customer portal: ${r.portalId}`, `Webhook: ${r.webhook.id} (${r.webhook.state})`, "");
+  if (r.webhook.secret) {
+    lines.push(
+      "LAST STEP: copy the code on the next line. Stripe shows it only once.",
+      r.webhook.secret,
+      "In Supabase -> Edge Functions -> Secrets, add it as STRIPE_WEBHOOK_SECRET. Then delete WCW_SETUP_TOKEN.",
+      "Don't paste it in chat or GitHub.",
+    );
+  } else {
+    lines.push(
+      "The webhook already existed, so its code is not shown again.",
+      "If STRIPE_WEBHOOK_SECRET is not set yet: Stripe -> Developers -> Webhooks -> this webhook -> reveal or roll the signing secret, and add it in Supabase.",
+    );
+  }
+  return lines.join("\n") + "\n";
 }
