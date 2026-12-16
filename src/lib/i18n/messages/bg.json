@@ -1773,7 +1773,6 @@
   "Painted. Tap a painted day to take it off again.": "Оцветено. Докосни оцветен ден, за да го махнеш.",
   "Type it the way you’d say it": "Бързо въвеждане на английски",
   "In Add, “Bins every Tue” sets the repeat and “Dinner Fri 7pm” the day and time.": "Добавянето разбира кратки записи на английски: „Bins every Tue“ задава повторение, а „Dinner Fri 7pm“ деня и часа.",
-  "Make a button for each shift, then paint the month in a few strokes.": "Направи бутон за всяка смяна и оцвети месеца с няколко движения.",
   "Polls with hidden votes": "Анкети със скрити гласове",
   "Turn on “Hide votes until you vote” when you ask: nobody sees what others picked before choosing. Change a poll later from its menu.": "Когато питаш, включи „Скрий гласовете до гласуване“: никой не вижда избора на другите, преди да избере. Анкетата се променя по-късно от менюто ѝ.",
   "Who did what": "Кой какво направи",
@@ -1799,5 +1798,19 @@
   "{tried} of {n} tried": {
     "one": "Пробвани {tried} от {n}",
     "other": "Пробвани {tried} от {n}"
-  }
+  },
+  "Your picture": "Твоята картинка",
+  "People in your spaces see this next to your name.": "Хората в пространствата ти го виждат до името ти.",
+  "Initials": "Инициали",
+  "Fox": "Лисица",
+  "Bear": "Мечка",
+  "Owl": "Бухал",
+  "Hare": "Заек",
+  "Cat": "Котка",
+  "Frog": "Жаба",
+  "Hedgehog": "Таралеж",
+  "Sheep": "Овца",
+  "Otter": "Видра",
+  "Badger": "Язовец",
+  "Pick a drawn animal your spaces will see instead of your initials.": "Избери рисувано животно, което пространствата ти ще виждат вместо инициалите ти."
 }

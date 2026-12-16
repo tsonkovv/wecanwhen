@@ -70,6 +70,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
   await p.goto(B + '/app/spaces');
   await p.getByRole('heading', { name: 'Przestrzenie', level: 1 }).waitFor({ timeout: 5000 });
   ok(await p.getByText(/\d+ (osoby|osób|osoba)/).first().isVisible(), 'space sizes use Polish plural forms');
+  ok(await p.getByText(/^Dom · /).first().isVisible() && !(await p.getByText(/Ekran startowy/).count()), 'the Home space kind reads Dom, not the home screen');
   if (SHOTS) await p.screenshot({ path: `${SHOTS}/language-pl-spaces.png`, fullPage: true });
   await p.goto(B + '/app/find-time');
   await p.getByRole('heading', { name: 'Znajdź czas', level: 1 }).waitFor({ timeout: 5000 });

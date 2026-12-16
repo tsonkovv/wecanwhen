@@ -4,6 +4,7 @@ import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AlertDialog } from "@astryxdesign/core/AlertDialog";
 import { Avatar } from "@astryxdesign/core/Avatar";
+import { avatarSrc } from "@/lib/avatars";
 import { AvatarGroup } from "@astryxdesign/core/AvatarGroup";
 import { Badge } from "@astryxdesign/core/Badge";
 import { Banner } from "@astryxdesign/core/Banner";
@@ -54,7 +55,7 @@ import { votesHidden } from "@/lib/domain/pollEdit";
 import { billingEnv } from "@/lib/billing";
 import { useHasPro } from "@/lib/pro";
 import { TrialLine } from "@/components/app/ProExperiment";
-import { ActionError, actions, getState, memberName, memberRemovalBlock, spaceById, spaceMemberCap, useAppState, ME, type Poll, type ShopItem, type Space, type State, type Task } from "@/lib/store";
+import { ActionError, actions, getState, memberAvatar, memberName, memberRemovalBlock, spaceById, spaceMemberCap, useAppState, ME, type Poll, type ShopItem, type Space, type State, type Task } from "@/lib/store";
 import { createInviteLink, InviteError } from "@/lib/cloud/sync";
 import { withInviteNames } from "@/lib/domain/inviteLink";
 import { inviteMessage } from "@/lib/inviteText";
@@ -124,7 +125,7 @@ function SpaceInner({ id, requested }: { id: string | null; requested: TabKey | 
         {isShared && <TrialLine spaceId={sp.id} />}
         {isShared && (
           <AvatarGroup size="sm">
-            {sp.members.map((m) => <Avatar key={m.id} name={m.id === ME ? s.profile.name : m.name} />)}
+            {sp.members.map((m) => <Avatar key={m.id} name={m.id === ME ? s.profile.name : m.name} src={avatarSrc(memberAvatar(s, m.id))} />)}
           </AvatarGroup>
         )}
       </VStack>
@@ -446,7 +447,7 @@ function Money({ s, sp }: { s: State; sp: Space }) {
                   {[...bal].filter(([, v]) => v !== 0).sort((a, b) => b[1] - a[1]).map(([id, v]) => (
                     <ListItem
                       key={id}
-                      startContent={<Avatar name={id === ME ? s.profile.name : memberName(s, id)} size="md" tooltip={false} />}
+                      startContent={<Avatar name={id === ME ? s.profile.name : memberName(s, id)} src={avatarSrc(memberAvatar(s, id))} size="md" tooltip={false} />}
                       label={nameOf(s, id)}
                       endContent={<Text weight="semibold" hasTabularNumbers className={v > 0 ? "money-pos" : "money-neg"}>{v > 0 ? tr("gets back {amount}", { amount: fmt(v, c) }) : tr("owes {amount}", { amount: fmt(-v, c) })}</Text>}
                     />
@@ -629,7 +630,7 @@ function People({ sp }: { sp: Space }) {
               itemKey={m.id}
               {...(m.id !== ME ? holdKey(m.id) : {})}
               swipe={m.id !== ME ? swipeFor(m.id, memberActions(m.id)) : undefined}
-              startContent={<Avatar name={m.id === ME ? s.profile.name : m.name} tooltip={false} />}
+              startContent={<Avatar name={m.id === ME ? s.profile.name : m.name} src={avatarSrc(memberAvatar(s, m.id))} tooltip={false} />}
               label={<Text weight="semibold">{m.id === ME ? (s.profile.name.trim() ? tr("{name} (you)", { name: s.profile.name.trim() }) : trc("person", "You")) : m.name}</Text>}
               description={m.id === sp.owner ? tr("Owner") : m.account ? tr("Member") : linked ? tr("Not joined yet") : tr("Member")}
               endContent={

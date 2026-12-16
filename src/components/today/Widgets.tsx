@@ -4,9 +4,11 @@
  * planner state and returns null when it has nothing worth a glance, so an
  * arranged Today never fills up with empty boxes it doesn't need.
  */
+import { RollingNumber } from "@/components/ui/RollingNumber";
 import { votesHidden } from "@/lib/domain/pollEdit";
 import type { ReactNode } from "react";
 import { Avatar } from "@astryxdesign/core/Avatar";
+import { avatarSrc } from "@/lib/avatars";
 import { AvatarGroup } from "@astryxdesign/core/AvatarGroup";
 import { Badge } from "@astryxdesign/core/Badge";
 import { Button } from "@astryxdesign/core/Button";
@@ -29,7 +31,7 @@ import { balances, formatMoney, type Currency } from "@/lib/domain/money";
 import { needsDecision } from "@/lib/domain/pollLoop";
 import { isRepeat } from "@/lib/domain/repeat";
 import { nextSharedTime } from "@/lib/plan";
-import { inScope, spaceById, ME, type State } from "@/lib/store";
+import { inScope, memberAvatar, spaceById, ME, type State } from "@/lib/store";
 import { tonight, type Evening } from "@/lib/tonight";
 import type { Widget } from "@/lib/todayLayout";
 import dynamic from "next/dynamic";
@@ -69,7 +71,7 @@ function NextTime({ s }: WidgetCtx) {
           </VStack>
           <HStack gap={2} vAlign="center">
             <AvatarGroup size="sm">
-              {next.space.members.map((m) => <Avatar key={m.id} name={m.id === ME ? s.profile.name : m.name} />)}
+              {next.space.members.map((m) => <Avatar key={m.id} name={m.id === ME ? s.profile.name : m.name} src={avatarSrc(m.id === ME ? s.profile.avatar : m.avatar)} />)}
             </AvatarGroup>
             <Text color="secondary">{next.space.name}</Text>
           </HStack>
@@ -127,7 +129,7 @@ function Tonight({ s, now }: WidgetCtx) {
           {t.people.slice(0, 6).map((p) => (
             <ListItem
               key={p.key}
-              startContent={<Avatar name={p.name} size="md" tooltip={false} />}
+              startContent={<Avatar name={p.name} src={avatarSrc(memberAvatar(s, p.memberId))} size="md" tooltip={false} />}
               label={<Text weight="semibold">{p.name}</Text>}
               endContent={<Badge variant={EVENING_BADGE[p.status]} label={tr(EVENING_LABEL[p.status])} />}
             />
@@ -305,7 +307,7 @@ function Balances({ s }: WidgetCtx) {
                 href={`/app/space?id=${r.spaceId}&tab=money`}
                 startContent={<Tile hue={r.amountMinor > 0 ? "green" : "orange"}><Icon icon={glyph("coins")} /></Tile>}
                 label={<Text weight="semibold">{spaceById(s, r.spaceId)?.name ?? ""}</Text>}
-                endContent={<Text weight="semibold" hasTabularNumbers className={r.amountMinor > 0 ? "money-pos" : "money-neg"}>{r.amountMinor > 0 ? tr("you get back {amount}", { amount: money(r.amountMinor, r.currency) }) : tr("you owe {amount}", { amount: money(r.amountMinor, r.currency) })}</Text>}
+                endContent={<Text weight="semibold" hasTabularNumbers className={r.amountMinor > 0 ? "money-pos" : "money-neg"}><RollingNumber value={r.amountMinor > 0 ? tr("you get back {amount}", { amount: money(r.amountMinor, r.currency) }) : tr("you owe {amount}", { amount: money(r.amountMinor, r.currency) })} /></Text>}
               />
             ))}
           </List>
