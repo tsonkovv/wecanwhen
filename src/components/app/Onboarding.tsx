@@ -33,6 +33,7 @@ import type { SpaceKind } from "@/lib/domain/entitlements";
 import { setPrefs } from "@/lib/prefs";
 import { AREA_MAX, cleanArea, type AgeRange, type Work } from "@/lib/aboutYou";
 import { BRAND } from "@/lib/brand";
+import { isStandalone } from "@/lib/installPrompt";
 import { AgePicker, SetupPreview, WhoForStep, WorkStep, type FirstSpace } from "./SetupSteps";
 import { tr, trNode } from "@/lib/i18n";
 
@@ -48,10 +49,23 @@ function withBudget(spaceId: string, first: FirstSpace) {
 
 type Mode = "signup" | "signin" | "local";
 
+/**
+ * Opened from the Home Screen (start_url /app?source=pwa): iPhone gives the installed
+ * app its own storage, so someone who signed up in Safari arrives signed out. Sign-in
+ * comes first there, so nobody creates a second account; "New here?" stays one tap away.
+ */
+const fromHomeScreen = (): boolean => {
+  try {
+    return isStandalone() || new URLSearchParams(window.location.search).get("source") === "pwa";
+  } catch {
+    return false;
+  }
+};
+
 const initialMode = (): Mode => {
   if (!cloudEnabled) return "local";
   try {
-    return new URLSearchParams(window.location.search).get("mode") === "signin" ? "signin" : "signup";
+    return new URLSearchParams(window.location.search).get("mode") === "signin" || fromHomeScreen() ? "signin" : "signup";
   } catch {
     return "signup";
   }
@@ -131,6 +145,7 @@ export function Onboarding({ setupOnly = false, onDone }: { setupOnly?: boolean;
  */
 function AuthCard({ mode, onMode, onSent }: { mode: "signup" | "signin"; onMode: (m: Mode) => void; onSent: (sent: boolean) => void }) {
   const signup = mode === "signup";
+  const [homeScreen] = useState(fromHomeScreen);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [sentTo, setSentTo] = useState<string | null>(null);
@@ -176,7 +191,7 @@ function AuthCard({ mode, onMode, onSent }: { mode: "signup" | "signin"; onMode:
           <Text color="secondary" justify="center" textWrap="pretty">
             {sentTo
               ? trNode("Enter the code we sent to {email}.", { email: <strong>{sentTo}</strong> })
-              : signup ? tr("Find time, make plans, do life together. In sync on every phone.") : tr("Sign in with a code we email you. No password.")}
+              : signup ? tr("Find time, make plans, do life together. In sync on every phone.") : homeScreen ? tr("Use the email you signed up with. We’ll send a code, no password.") : tr("Sign in with a code we email you. No password.")}
           </Text>
         </VStack>
 

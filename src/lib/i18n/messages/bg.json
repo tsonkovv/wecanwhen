@@ -1973,5 +1973,7 @@
   "part of day, short|Morn.": "Сутрин",
   "part of day, short|Aft.": "Следоб.",
   "part of day, short|Eve.": "Вечер",
-  "part of day, short|Night": "Нощ"
+  "part of day, short|Night": "Нощ",
+  "Safari’s buttons are down here": "Бутоните на Safari са тук долу",
+  "Use the email you signed up with. We’ll send a code, no password.": "Използвай имейла, с който се регистрира. Ще ти пратим код, без парола."
 }

@@ -2113,5 +2113,7 @@
   "part of day, short|Morn.": "Ráno",
   "part of day, short|Aft.": "Odpol.",
   "part of day, short|Eve.": "Večer",
-  "part of day, short|Night": "Noc"
+  "part of day, short|Night": "Noc",
+  "Safari’s buttons are down here": "Tlačítka Safari jsou tady dole",
+  "Use the email you signed up with. We’ll send a code, no password.": "Použij e-mail, se kterým ses registroval(a). Pošleme ti kód, žádné heslo."
 }

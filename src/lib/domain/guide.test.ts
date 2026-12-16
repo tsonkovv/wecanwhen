@@ -85,17 +85,18 @@ describe("content", () => {
 describe("install step (WCW-048)", () => {
   const steps = [h("a"), h("b")];
   const install = { ...h("install"), install: true };
-  it("ends the tour with the install card on phones", () => {
+  it("opens the tour with the install card on phones, right after sign-up (WCW-131)", () => {
     for (const platform of ["ios", "ios-inapp", "android"] as const) {
-      expect(withInstallStep(steps, install, { standalone: false, platform, canPrompt: false }).at(-1)).toBe(install);
+      expect(withInstallStep(steps, install, { standalone: false, platform, canPrompt: false })).toEqual([install, ...steps]);
     }
+    expect(withInstallStep(steps, install, { standalone: false, platform: "android", canPrompt: true })[0]).toBe(install);
   });
   it("leaves it out once installed", () => {
     expect(withInstallStep(steps, install, { standalone: true, platform: "android", canPrompt: true })).toEqual(steps);
   });
   it("shows it on a computer only when the browser can install", () => {
     expect(withInstallStep(steps, install, { standalone: false, platform: "desktop", canPrompt: false })).toEqual(steps);
-    expect(withInstallStep(steps, install, { standalone: false, platform: "desktop", canPrompt: true })).toHaveLength(3);
+    expect(withInstallStep(steps, install, { standalone: false, platform: "desktop", canPrompt: true }).at(-1)).toBe(install);
   });
   it("keeps the steps short", () => {
     for (const how of Object.values(INSTALL_HOW)) {

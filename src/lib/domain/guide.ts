@@ -23,12 +23,14 @@ export interface GuideStep {
 export type InstallPlatform = "ios" | "ios-inapp" | "android" | "desktop";
 
 /**
- * The tour ends with the install card, unless the app is already installed, or
- * on a computer whose browser can't install it (nothing useful to show there).
+ * The install card, unless the app is already installed, or on a computer whose
+ * browser can't install it (nothing useful to show there). On a phone it comes
+ * first, straight after sign-up (WCW-131): the person then signs in once in the
+ * Home Screen app and takes the tour there. On a computer it stays last.
  */
 export function withInstallStep(steps: GuideStep[], install: GuideStep, { standalone, platform, canPrompt }: { standalone: boolean; platform: InstallPlatform; canPrompt: boolean }): GuideStep[] {
   if (standalone || (platform === "desktop" && !canPrompt)) return steps;
-  return [...steps, install];
+  return platform === "desktop" ? [...steps, install] : [install, ...steps];
 }
 
 /** The highlights of one release, shown once after the update lands on a device. */

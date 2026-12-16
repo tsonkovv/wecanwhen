@@ -2113,5 +2113,7 @@
   "part of day, short|Morn.": "Ранок",
   "part of day, short|Aft.": "Пообід.",
   "part of day, short|Eve.": "Вечір",
-  "part of day, short|Night": "Ніч"
+  "part of day, short|Night": "Ніч",
+  "Safari’s buttons are down here": "Кнопки Safari тут, унизу",
+  "Use the email you signed up with. We’ll send a code, no password.": "Вкажи пошту, з якою реєструвався(-лася). Надішлемо код, без пароля."
 }
