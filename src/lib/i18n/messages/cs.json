@@ -2127,14 +2127,9 @@
   "Your Pro trial ended": "Zkušební Pro skončilo",
   "More with Pro in {space}": "Víc s Pro v prostoru {space}",
   "How the free days work": "Jak fungují dny zdarma",
-  "Pro is on for everyone.": "Pro mají všichni.",
-  "Day {n}": "Den {n}",
-  "We remind you here, two days before it ends.": "Dva dny před koncem ti to tady připomeneme.",
-  "Back to Free unless you choose Pro. You keep everything you made.": "Pak zpět na verzi zdarma, pokud si nevybereš Pro. Všechno vytvořené ti zůstane.",
   "Everything in {space} is still here. Pro brings the extras back for everyone in it.": "Všechno v prostoru {space} tu pořád je. S Pro se funkce navíc vrátí všem v něm.",
   "Then {space} goes back to Free. You keep everything you made; only the Pro extras pause.": "Pak se {space} vrátí na verzi zdarma. Všechno vytvořené zůstane; pozastaví se jen funkce Pro.",
   "Pro is for the whole space, not per person.": "Pro platí pro celý prostor, ne za osobu.",
-  "{monthly} a month or {annual} a year for the whole space.": "{monthly} měsíčně nebo {annual} ročně za celý prostor.",
   "Try Pro": "Vyzkoušet Pro",
   "{n} days of Pro left in {space}": {
     "one": "V prostoru {space} zbývá {n} den Pro",
@@ -2159,5 +2154,7 @@
   "Quick fill": "Rychlé vyplnění",
   "Every evening": "Každý večer",
   "The weekend": "Víkend",
+  "Free again": "Zase zdarma",
+  "Reminder": "Připomínka",
   "button, short for Open app|Open": "Otevřít"
 }

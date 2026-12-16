@@ -1987,14 +1987,9 @@
   "Your Pro trial ended": "Пробният Pro приключи",
   "More with Pro in {space}": "Повече с Pro в {space}",
   "How the free days work": "Как работят безплатните дни",
-  "Pro is on for everyone.": "Pro е включен за всички.",
-  "Day {n}": "Ден {n}",
-  "We remind you here, two days before it ends.": "Ще ти напомним тук два дни преди края.",
-  "Back to Free unless you choose Pro. You keep everything you made.": "След това обратно към безплатния план, освен ако не избереш Pro. Всичко създадено остава.",
   "Everything in {space} is still here. Pro brings the extras back for everyone in it.": "Всичко в {space} е още тук. С Pro екстрите се връщат за всички в него.",
   "Then {space} goes back to Free. You keep everything you made; only the Pro extras pause.": "След това {space} се връща към безплатния план. Всичко създадено остава; спират само екстрите на Pro.",
   "Pro is for the whole space, not per person.": "Pro е за цялото пространство, не на човек.",
-  "{monthly} a month or {annual} a year for the whole space.": "{monthly} на месец или {annual} на година за цялото пространство.",
   "Try Pro": "Пробвай Pro",
   "{n} days of Pro left in {space}": {
     "one": "Остава {n} ден Pro в {space}",
@@ -2013,5 +2008,7 @@
   "Quick fill": "Бързо отбелязване",
   "Every evening": "Всяка вечер",
   "The weekend": "Уикендът",
+  "Free again": "Пак безплатно",
+  "Reminder": "Напомняне",
   "button, short for Open app|Open": "Отвори"
 }

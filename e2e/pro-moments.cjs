@@ -98,7 +98,8 @@ const DAY = 24 * 3600 * 1000;
   await p.goto(B + '/app', { waitUntil: 'networkidle' });
   const welcome = sheet('Try Pro free in Home');
   await welcome.waitFor({ timeout: 15000 });
-  ok(await welcome.getByText('Day 5').isVisible() && await welcome.getByText('Day 7').isVisible(), 'welcome sheet shows the trial timeline: today, day 5 reminder, day 7');
+  ok(await welcome.locator('.pm-day').count() === 7 && await welcome.getByText('Reminder').isVisible() && await welcome.getByText('Free again').isVisible(), 'welcome sheet shows the 7 days as a strip: today, reminder, free again');
+  ok(await welcome.getByRole('button', { name: 'Not now' }).isDisabled(), 'Not now waits for the close ring');
   ok(await welcome.getByText(/€|\$|Kč/).count() === 0, 'no price at sign-up');
   await p.waitForTimeout(500);
   await shot('welcome');
@@ -120,7 +121,7 @@ const DAY = 24 * 3600 * 1000;
   const ending = sheet('2 days of Pro left in Home');
   await ending.waitFor({ timeout: 15000 });
   ok(/\/app\/pro\?space=.*&from=trial_ending/.test(await ending.getByRole('link', { name: 'Keep Pro' }).getAttribute('href')), 'day 5: Keep Pro opens the Pro page for Home');
-  ok(await ending.getByText(/a month or .* a year for the whole space/).isVisible(), 'day 5: the price for the whole space');
+  ok(await ending.getByText(/\/ year/).isVisible() && await ending.locator('.pm-day[data-today]').count() === 1, 'day 5: the price per year and today stamped on the strip');
   await p.waitForTimeout(500);
   await shot('trial-day5');
   await ending.getByRole('button', { name: 'Not now' }).click();
@@ -133,7 +134,16 @@ const DAY = 24 * 3600 * 1000;
   await ended.waitFor({ timeout: 15000 });
   ok(await ended.getByText('Everything in Home is still here.', { exact: false }).isVisible(), 'trial ended: says nothing was lost');
   await shot('trial-ended');
-  await ended.getByRole('button', { name: 'Not now' }).click();
+  // The X waits: a tap in the first seconds does nothing, then it closes.
+  const x = ended.getByRole('button', { name: 'Close' });
+  ok(await x.getAttribute('aria-disabled') === 'true', 'X is marked not ready while its ring draws');
+  await x.click({ force: true }); // a real tap: Playwright would otherwise wait for it to be ready
+  await p.waitForTimeout(400);
+  ok(await ended.isVisible(), 'X does nothing while its ring draws');
+  await p.waitForTimeout(3000);
+  await x.click();
+  await ended.waitFor({ state: 'hidden', timeout: 3000 });
+  ok(true, 'X closes once the ring is full');
 
   // 5. Later app opens: a reminder at most every 5 days; two Not now in a row pause it.
   await age('return { ...s, lastAt: s.lastAt - 6 * DAY, once: [...s.once], opens: [] }');
