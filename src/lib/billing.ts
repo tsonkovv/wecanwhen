@@ -7,7 +7,8 @@
 
 import { parseCloudConfig } from "./cloud/config";
 import { PLAN_LIMITS } from "./domain/entitlements";
-import { LADDER_ON, LADDER_PRICES, priceLabel, yearlySavingPct } from "./domain/priceLadder";
+import { LADDER_ON, LADDER_PRICES, offerMoment, priceLabel, yearlySavingPct } from "./domain/priceLadder";
+import { trialPhase, type ProExperimentState } from "./domain/proExperiment";
 import { tr } from "./i18n";
 
 export type Plan = "monthly" | "annual";
@@ -70,6 +71,16 @@ export function foundingOffers(
     annual: f.annual_open === true,
     lifetime: (o.lifetimeOn ?? LIFETIME_OFFER_ON) && o.moment === "trial-ending" && f.lifetime_open === true,
   };
+}
+
+/**
+ * The space's offer moment from its trial: "trial-ending" in the trial's last
+ * two days ("Keep Pro" on the days-left line opens the Pro page for it).
+ */
+export function trialOfferMoment(state: ProExperimentState | null | undefined, now: number): "trial-ending" | "cap" | null {
+  const t = trialPhase(state?.trial ?? null, now);
+  const trialDaysLeft = t.phase === "active" || t.phase === "ending" ? t.daysLeft : null;
+  return offerMoment({ trialDaysLeft, hitFreeCap: false, firstSession: false });
 }
 
 /** Founding prices for one currency, for the Pro page cards. */

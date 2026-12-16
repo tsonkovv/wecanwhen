@@ -20,6 +20,7 @@ import {
   foundingPrices,
   getFoundingStatus,
   proPrices,
+  trialOfferMoment,
   type BillingCurrency,
   type CheckoutPlan,
   type FoundingStatus,
@@ -27,6 +28,7 @@ import {
 import { LADDER_ON } from "@/lib/domain/priceLadder";
 import { PLAN_LIMITS } from "@/lib/domain/entitlements";
 import { tr, trNode } from "@/lib/i18n";
+import { useExperimentStates } from "@/lib/proTrial";
 
 /** Set by the cloud sign-in (WCW-018). Until then the purchase form is not shown. */
 export interface CloudBillingSession {
@@ -47,7 +49,7 @@ function disabledLabel(enabled: boolean, signedIn: boolean): string {
  * `moment` is where the offer opens (priceLadder offerMoment): the lifetime pass
  * shows only on the trial-ending sheet, and only once its terms are cleared.
  */
-export function ProOffer({ session = null, signedIn = !!session, moment = null }: { session?: CloudBillingSession | null; signedIn?: boolean; moment?: "trial-ending" | "cap" | null }) {
+export function ProOffer({ session = null, signedIn = !!session, moment }: { session?: CloudBillingSession | null; signedIn?: boolean; moment?: "trial-ending" | "cap" | null }) {
   const env = billingEnv();
   const [currency, setCurrency] = useState<BillingCurrency>("EUR");
   const [plan, setPlan] = useState<CheckoutPlan>("annual");
@@ -78,7 +80,10 @@ export function ProOffer({ session = null, signedIn = !!session, moment = null }
   }, [env.enabled, env.supabaseUrl, env.anonKey]); // eslint-disable-line react-hooks/exhaustive-deps -- env is rebuilt each render
 
   const p = proPrices(currency);
-  const offers = foundingOffers(founding, { moment });
+  const experiments = useExperimentStates();
+  const [now] = useState(() => Date.now());
+  // Without an explicit moment, the space's own trial decides: its last two days are the trial-ending sheet.
+  const offers = foundingOffers(founding, { moment: moment !== undefined ? moment : trialOfferMoment(experiments.get(spaceId), now) });
   const fp = foundingPrices(currency);
   const chosen: CheckoutPlan = plan === "lifetime" && !offers.lifetime ? "annual" : plan;
   const checkoutPlan: CheckoutPlan = chosen === "annual" && offers.annual ? "foundingAnnual" : chosen;

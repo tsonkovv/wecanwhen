@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { billingEnv, createCheckout, createPortal, foundingOffers, foundingPrices, getFoundingStatus, isStripeHostedUrl, proPrices, renewalSentence, upgradableSpaces, type BillingEnv, type FoundingStatus, type SpaceBillingStatus } from "./billing";
+import { billingEnv, createCheckout, createPortal, foundingOffers, foundingPrices, getFoundingStatus, isStripeHostedUrl, proPrices, renewalSentence, trialOfferMoment, upgradableSpaces, type BillingEnv, type FoundingStatus, type SpaceBillingStatus } from "./billing";
 
 const env: BillingEnv = { enabled: true, supabaseUrl: "https://ref.supabase.co", anonKey: "anon" };
 
@@ -122,5 +122,17 @@ describe("founding offers (T-061, WCW-121)", () => {
     const base = { status: "active", cancel_at_period_end: false, current_period_end: "2027-01-13T10:00:00Z", past_due_since: null, revoked: false };
     expect(renewalSentence({ ...base, interval: "year", currency: "EUR", unit_amount_minor: 5999 })).toBe("Renews on 13 January 2027 for €59.99. Cancel any time before then.");
     expect(renewalSentence({ ...base, interval: "year", currency: "CZK", unit_amount_minor: 119000 })).toBe("Renews on 13 January 2027 for 1 190 Kč. Cancel any time before then.");
+  });
+});
+
+describe("trialOfferMoment (T-061)", () => {
+  const now = Date.parse("2026-12-16T12:00:00Z");
+  const state = (endsInDays: number) => ({ space_id: "s", enabled: true, variant: "trial" as const, trial_days: 7, paid_pro: false, can_start_trial: false, trial: { started_at: "2026-12-10T12:00:00Z", ends_at: new Date(now + endsInDays * 86400000).toISOString(), active: true } });
+  it("is the trial-ending moment only in the trial's last two days", () => {
+    expect(trialOfferMoment(state(1.5), now)).toBe("trial-ending");
+    expect(trialOfferMoment(state(0.2), now)).toBe("trial-ending");
+    expect(trialOfferMoment(state(2.5), now)).toBeNull();
+    expect(trialOfferMoment(state(-1), now)).toBeNull();
+    expect(trialOfferMoment(undefined, now)).toBeNull();
   });
 });
