@@ -28,17 +28,14 @@ export function AvatarPicker() {
     haptic("select");
     setBump((n) => n + 1);
   };
-  const chosen = AVATARS.find((a) => a.id === current);
   return (
     <VStack gap={3}>
       <HStack gap={3} vAlign="center">
         <span key={bump} className={bump ? "avatar-preview is-picked" : "avatar-preview"}>
           <Avatar name={name} src={avatarSrc(current)} size={64} tooltip={false} />
         </span>
-        <VStack gap={0}>
-          <Text weight="semibold">{chosen ? tr(chosen.name) : tr("Initials")}</Text>
-          <Text type="supporting" color="secondary" textWrap="pretty">{tr("People in your spaces see this next to your name.")}</Text>
-        </VStack>
+        {/* The ringed tile names the pick; the line here only says who sees it (QA gate: no repeated name). */}
+        <Text type="supporting" color="secondary" textWrap="pretty">{tr("People in your spaces see this next to your name.")}</Text>
       </HStack>
       <div className="avatar-grid" role="radiogroup" aria-label={tr("Your picture")}>
         <button type="button" role="radio" aria-checked={!current} className="avatar-option" onClick={() => pick(undefined)}>
