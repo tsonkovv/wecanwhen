@@ -1958,5 +1958,9 @@
   "shift|Edit": "Upravit",
   "Your setup": "Tvoje nastavení",
   "Your setup is done": "Nastavení je hotové",
-  "{done} of {total} done": "Hotovo {done} z {total}"
+  "{done} of {total} done": "Hotovo {done} z {total}",
+  "Choose your picture": "Vyber si obrázek",
+  "Your picture is in": "Obrázek je nastavený",
+  "Someone is in a space with you": "V prostoru už s tebou někdo je",
+  "WeCanWhen is on your phone": "WeCanWhen máš v telefonu"
 }

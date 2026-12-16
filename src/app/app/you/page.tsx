@@ -19,7 +19,7 @@ import { VStack } from "@astryxdesign/core/VStack";
 import { RowIcon, useAccountPrivacy } from "@/components/app/AccountPrivacy";
 import { AccountSection, syncLabel, syncVariant } from "@/components/app/AccountSection";
 import { Diagnostics } from "@/components/app/Diagnostics";
-import { YourSetup } from "@/components/app/YourSetup";
+import { readSetupRecord, setupCardShows, YourSetup } from "@/components/app/YourSetup";
 import { glyph } from "@/components/ui/glyph";
 import { Tile, useUndoToast } from "@/components/ui/kit";
 import "@/components/ui/you.css";
@@ -76,6 +76,16 @@ export default function YouPage() {
   const file = useRef<HTMLInputElement>(null);
 
   useEffect(() => { void pushIsOn().then(setAlerts).catch(() => setAlerts(false)); }, []);
+
+  // Your setup (WCW-116): while its card shows, the rows below don't repeat its steps.
+  const [setupRecord] = useState(readSetupRecord);
+  const setupFacts = {
+    picture: !!s.profile.avatar,
+    invited: s.spaces.some((sp) => sp.kind !== "personal" && sp.members.length > 1),
+    alerts: cloudEnabled ? alerts : undefined,
+    standalone,
+  };
+  const setupShows = setupCardShows(setupFacts, setupRecord);
 
   const people = [...new Set(s.spaces.flatMap((sp) => sp.members).filter((m) => m.id !== ME).map((m) => m.name))];
   const spaces = s.spaces.length;
@@ -172,12 +182,7 @@ export default function YouPage() {
       {cloudEnabled && ready && !session && signingIn && <AccountSection />}
 
       {/* ---------- Your setup: progress with a payoff per step (WCW-116) ---------- */}
-      <YourSetup
-        picture={!!s.profile.avatar}
-        invited={s.spaces.some((sp) => sp.kind !== "personal" && sp.members.length > 1)}
-        alerts={cloudEnabled ? alerts : undefined}
-        standalone={standalone}
-      />
+      <YourSetup {...setupFacts} />
 
       {/* ---------- Pro: one featured card ---------- */}
       <Link href="/app/pro" className="you-pro">
@@ -218,13 +223,13 @@ export default function YouPage() {
 
       {/* ---------- Invite and share ---------- */}
       <Group id="invite" title={tr("Invite and share")}>
-        <ListItem href="/app/spaces" startContent={<RowIcon name="users" />} label={<Text weight="semibold">{tr("Invite someone to a space")}</Text>} endContent={chevron} />
+        {!setupShows && <ListItem href="/app/spaces" startContent={<RowIcon name="users" />} label={<Text weight="semibold">{tr("Invite someone to a space")}</Text>} endContent={chevron} />}
         <ListItem href="/t" startContent={<RowIcon name="share" />} label={<Text weight="semibold">{tr("Ask a friend when you’re both free")}</Text>} description={tr("One link, no app needed")} endContent={chevron} />
       </Group>
 
       {/* ---------- Help ---------- */}
       <Group id="help" title={tr("Help")}>
-        {!standalone && (
+        {!standalone && !setupShows && (
           <ListItem href="/app/install" startContent={<RowIcon name="download" />} label={<Text weight="semibold">{tr("Install on your phone")}</Text>} endContent={chevron} />
         )}
         <ListItem onClick={() => requestGuide("tour")} startContent={<RowIcon name="sparkles" />} label={<Text weight="semibold">{tr("Take the tour")}</Text>} endContent={chevron} />

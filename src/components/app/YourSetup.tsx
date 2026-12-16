@@ -36,19 +36,36 @@ function writeSeen(seen: SetupStepId[], finished: boolean) {
   try { localStorage.setItem(KEY, JSON.stringify({ seen, finished })); } catch {}
 }
 
+type SetupRecord = ReturnType<typeof readSeen>;
+/** What this device remembers, read once per visit (You and the card read it at the same moment). */
+export const readSetupRecord = (): SetupRecord => (typeof window === "undefined" ? { seen: null, finished: false } : readSeen());
+
+/** Whether the card shows; You hides its own rows for the same steps meanwhile (design gate on #224). */
+export function setupCardShows(facts: SetupFacts, record: SetupRecord): boolean {
+  // Finished on an earlier visit, or all done before the card ever showed: nothing to set up.
+  return !(record.finished || (record.seen === null && allDone(setupSteps(facts))));
+}
+
 export function YourSetup(facts: SetupFacts) {
   const { tr } = useI18n();
   const toast = useUndoToast();
   const steps = setupSteps(facts);
   const done = steps.filter((s) => s.done).length;
-  const [record] = useState(() => (typeof window === "undefined" ? { seen: null, finished: false } : readSeen()));
+  const [record] = useState(readSetupRecord);
   const card = useRef<HTMLDivElement>(null);
   const played = useRef(false);
   const label: Record<SetupStepId, string> = {
-    picture: tr("Your picture"),
+    picture: tr("Choose your picture"),
     invite: tr("Invite someone to a space"),
     alerts: tr("Turn on alerts"),
     home: tr("Install on your phone"),
+  };
+  // The toast names what just got done; the card already shows the count (design gate on #224).
+  const doneText: Record<SetupStepId, string> = {
+    picture: tr("Your picture is in"),
+    invite: tr("Someone is in a space with you"),
+    alerts: tr("Alerts are on"),
+    home: tr("WeCanWhen is on your phone"),
   };
   // Alerts are read from the phone after the first paint: wait for the answer
   // so a step isn't celebrated, or left out, on a guess.
@@ -67,14 +84,13 @@ export function YourSetup(facts: SetupFacts) {
     if (!fresh.length) return;
     window.setTimeout(() => {
       if (complete) { celebrate(card.current); toast(tr("Your setup is done")); }
-      else toast(tr("{done} of {total} done", { done, total: steps.length }));
+      else toast(doneText[fresh[fresh.length - 1]]);
     }, 300 + fresh.length * STAGGER_MS);
     // Plays once per visit, for what the visit found.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [settled, key]);
 
-  // Finished on an earlier visit, or all done before the card ever showed: nothing to set up.
-  if (record.finished || (record.seen === null && allDone(steps))) return null;
+  if (!setupCardShows(facts, record)) return null;
 
   return (
     <Card padding={0} ref={card} data-testid="your-setup">
@@ -95,7 +111,6 @@ export function YourSetup(facts: SetupFacts) {
               ? <span className="setup-tick you-row-icon is-done" aria-hidden="true"><Icon icon={glyph("checkCircle")} /></span>
               : <span className="setup-tick"><RowIcon name={ICON[s.id]} /></span>}
             label={<Text weight="semibold" color={s.done ? "secondary" : undefined}>{label[s.id]}</Text>}
-            description={s.done ? <Text type="supporting" color="secondary">{tr("Done")}</Text> : undefined}
             endContent={s.done ? undefined : <Icon icon="chevronRight" color="secondary" />}
           />
         ))}
