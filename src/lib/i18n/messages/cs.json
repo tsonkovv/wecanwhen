@@ -440,7 +440,6 @@
   "Choose calendar file": "Vybrat soubor kalendáře",
   "Google: Settings → Import & export → Export. Apple: Calendar on a Mac → File → Export. Outlook: Save calendar.": "Google: Nastavení → Import a export → Export. Apple: Kalendář na Macu → Soubor → Exportovat. Outlook: Uložit kalendář.",
   "Time together": "Čas spolu",
-  "{day} · free {from}–{to}": "{day} · volno {from}–{to}",
   "What’s the plan?": "Co podniknete?",
   "Dinner, walk, movie night…": "Večeře, procházka, filmový večer…",
   "From": "Od",
@@ -1951,5 +1950,6 @@
   "you haven’t marked this day": "tenhle den ještě nemáš označený",
   "no times yet from {who}": "zatím bez časů: {who}",
   "No time when everyone’s free": "Žádný čas, kdy máte všichni volno",
-  "Everything not settled yet, from any month.": "Všechno, co ještě není vyrovnané, z kteréhokoli měsíce."
+  "Everything not settled yet, from any month.": "Všechno, co ještě není vyrovnané, z kteréhokoli měsíce.",
+  "{day} · free {time}": "{day} · volno {time}"
 }

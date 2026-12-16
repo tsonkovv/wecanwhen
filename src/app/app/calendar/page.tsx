@@ -25,7 +25,7 @@ import { byWhen } from "@/lib/plan";
 import { hueFor } from "@/components/ui/spaceHue";
 import { downloadPlanIcs } from "@/lib/calendarFile";
 import { usePrefs, weekStartDay } from "@/lib/prefs";
-import { addDays, atLocal, dayBounds, fmtDateLong, fmtRange, fmtTime, fmtWeekdayNarrow, startOfWeek, todayISO, weekDays } from "@/lib/dates";
+import { addDays, atLocal, dayBounds, fmtDateLong, fmtRange, fmtTime, fmtWeekdayNarrow, startOfWeek, todayISO, weekDays, fmtTimeRange } from "@/lib/dates";
 import { actions, getState, inScope, memberName, ME, spaceById, useAppState } from "@/lib/store";
 import { stampOn } from "@/lib/paint";
 import { useStamps } from "@/lib/stamps";
@@ -174,7 +174,7 @@ function CalendarInner({ initial }: { initial: string }) {
                     onClick={shared ? () => setWhos(e.id) : () => add("event", { eventId: e.id })}
                     startContent={<span className={`event-bar hue-${hueFor(sp?.kind)}`} aria-hidden />}
                     label={<Text weight="semibold">{e.title}</Text>}
-                    description={[e.allDay ? tr("All day") : `${fmtTime(e.start)}–${fmtTime(e.end)}`, sp?.name ?? "", shared ? answers || tr("Who’s in?") : ""].filter(Boolean).join(" · ")}
+                    description={[e.allDay ? tr("All day") : fmtTimeRange(e.start, e.end), sp?.name ?? "", shared ? answers || tr("Who’s in?") : ""].filter(Boolean).join(" · ")}
                     endContent={
                       <HStack gap={1} vAlign="center">
                         {e.fromPollId && <Badge label={tr("From poll")} variant="purple" />}

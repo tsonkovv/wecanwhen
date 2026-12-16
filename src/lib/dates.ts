@@ -90,6 +90,14 @@ export const fmtTime = (ms: number) =>
   new Intl.DateTimeFormat(L(), { hour: "numeric", minute: "2-digit", hour12: hour12() }).format(ms);
 /** fmtTime for tight rows: "6 PM" instead of "6:00 PM"; a 24-hour clock keeps "18:00". */
 export const fmtTimeShort = (ms: number) => fmtTime(ms).replace(/:00(?=\s)/, "");
+/**
+ * "9 AM–6 PM" that never breaks inside: spaces become no-break, the dash is glued with
+ * word joiners. A title then wraps after its " · ", not in the middle of the range.
+ */
+export const fmtTimeRange = (a: number, b: number, short = false) => {
+  const f = short ? fmtTimeShort : fmtTime;
+  return `${f(a)}\u2060–\u2060${f(b)}`.replace(/ /g, "\u00a0");
+};
 export const fmtDayShort = (ms: number) =>
   new Intl.DateTimeFormat(L(), { weekday: "short", day: "numeric", month: "short" }).format(ms);
 export const fmtDateLong = (iso: string) =>

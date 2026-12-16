@@ -440,7 +440,6 @@
   "Choose calendar file": "Вибрати файл календаря",
   "Google: Settings → Import & export → Export. Apple: Calendar on a Mac → File → Export. Outlook: Save calendar.": "Google: Налаштування → Імпорт і експорт → Експорт. Apple: Календар на Mac → Файл → Експортувати. Outlook: Зберегти календар.",
   "Time together": "Час разом",
-  "{day} · free {from}–{to}": "{day} · вільно {from}–{to}",
   "What’s the plan?": "Що плануєте?",
   "Dinner, walk, movie night…": "Вечеря, прогулянка, вечір кіно…",
   "From": "Від",
@@ -1951,5 +1950,6 @@
   "you haven’t marked this day": "цей день у тебе ще не позначений",
   "no times yet from {who}": "ще без часу: {who}",
   "No time when everyone’s free": "Немає часу, коли всі вільні",
-  "Everything not settled yet, from any month.": "Усе, що ще не розраховано, за будь-який місяць."
+  "Everything not settled yet, from any month.": "Усе, що ще не розраховано, за будь-який місяць.",
+  "{day} · free {time}": "{day} · вільно {time}"
 }

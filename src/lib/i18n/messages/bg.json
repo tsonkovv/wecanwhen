@@ -385,7 +385,6 @@
   "Choose calendar file": "Избери файл на календар",
   "Google: Settings → Import & export → Export. Apple: Calendar on a Mac → File → Export. Outlook: Save calendar.": "Google: Настройки → Импортиране и експортиране → Експортиране. Apple: Календар на Mac → Файл → Експортиране. Outlook: Запазване на календара.",
   "Time together": "Време заедно",
-  "{day} · free {from}–{to}": "{day} · свободно {from}–{to}",
   "What’s the plan?": "Какъв е планът?",
   "Dinner, walk, movie night…": "Вечеря, разходка, вечер на филми…",
   "From": "От",
@@ -1815,5 +1814,6 @@
   "you haven’t marked this day": "този ден още не е отбелязан от теб",
   "no times yet from {who}": "още без часове: {who}",
   "No time when everyone’s free": "Няма време, когато всички са свободни",
-  "Everything not settled yet, from any month.": "Всичко, което още не е уредено, от всеки месец."
+  "Everything not settled yet, from any month.": "Всичко, което още не е уредено, от всеки месец.",
+  "{day} · free {time}": "{day} · свободно {time}"
 }

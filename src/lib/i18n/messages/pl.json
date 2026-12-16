@@ -440,7 +440,6 @@
   "Choose calendar file": "Wybierz plik kalendarza",
   "Google: Settings → Import & export → Export. Apple: Calendar on a Mac → File → Export. Outlook: Save calendar.": "Google: Ustawienia → Import i eksport → Eksportuj. Apple: Kalendarz na Macu → Plik → Eksportuj. Outlook: Zapisz kalendarz.",
   "Time together": "Czas razem",
-  "{day} · free {from}–{to}": "{day} · wolne {from}–{to}",
   "What’s the plan?": "Jaki plan?",
   "Dinner, walk, movie night…": "Kolacja, spacer, wieczór filmowy…",
   "From": "Od",
@@ -1951,5 +1950,6 @@
   "you haven’t marked this day": "ten dzień nie jest jeszcze przez ciebie zaznaczony",
   "no times yet from {who}": "jeszcze bez godzin: {who}",
   "No time when everyone’s free": "Brak czasu, gdy wszyscy są wolni",
-  "Everything not settled yet, from any month.": "Wszystko, co nie jest jeszcze rozliczone, z dowolnego miesiąca."
+  "Everything not settled yet, from any month.": "Wszystko, co nie jest jeszcze rozliczone, z dowolnego miesiąca.",
+  "{day} · free {time}": "{day} · wolne {time}"
 }

@@ -26,7 +26,7 @@ import { glyph } from "@/components/ui/glyph";
 import { asTime } from "@/components/ui/dateTypes";
 import { PageHeader, SectionHeader } from "@/components/ui/kit";
 import type { CandidateWindow } from "@/lib/domain/availability";
-import { addDays, atLocal, dayBounds, fmtDateLong, fmtDayShort, fmtTimeShort, fmtHours, fmtRange, fmtTime, fmtWeekdayNarrow, hhmmFromMs, intervalFrom, isoFromMs, todayISO, weekDays } from "@/lib/dates";
+import { addDays, atLocal, dayBounds, fmtDateLong, fmtDayShort, fmtHours, fmtRange, fmtTime, fmtWeekdayNarrow, hhmmFromMs, intervalFrom, isoFromMs, todayISO, weekDays, fmtTimeRange } from "@/lib/dates";
 import { memberDay, weekPlan } from "@/lib/plan";
 import { ActionError, actions, memberName, useAppState, ME, type State } from "@/lib/store";
 import { celebrate } from "@/lib/celebrate";
@@ -105,7 +105,7 @@ export default function FindTimePage() {
     <Card key={keyOf(w)} variant={w.kind === "confirmed" ? "green" : "default"} padding={3}>
       <HStack justify="between" vAlign="center" gap={2}>
         <CheckboxInput
-          label={`${fmtDayShort(w.start)} · ${fmtTimeShort(w.start)}–${fmtTimeShort(w.end)}`}
+          label={`${fmtDayShort(w.start)} · ${fmtTimeRange(w.start, w.end, true)}`}
           description={`${fmtHours(w.end - w.start)}${unknownNote(w.unknownParticipants, (id) => memberName(s, id))}`}
           value={picked.includes(keyOf(w))}
           onChange={(on) => setPick(keyOf(w), on)}
@@ -350,7 +350,7 @@ export default function FindTimePage() {
             const opts = allWindows
               .filter((w) => picked.includes(keyOf(w)))
               .sort((a, b) => a.start - b.start)
-              .map((w) => ({ label: `${fmtDayShort(w.start)} ${fmtTime(w.start)}–${fmtTime(w.end)}`, start: w.start, end: w.end }));
+              .map((w) => ({ label: `${fmtDayShort(w.start)} ${fmtTimeRange(w.start, w.end)}`, start: w.start, end: w.end }));
             const id = actions.addPoll(space.id, question.trim() || tr("When works for everyone?"), opts);
             setPolling(false);
             setPicked([]);
@@ -437,7 +437,7 @@ function PlanForm({ w, initialTitle = "", onSubmit }: { w: CandidateWindow; init
       <VStack gap={4}>
         <VStack gap={0.5}>
           <Heading level={2}>{tr("Plan it")}</Heading>
-          <Text color="secondary" hasTabularNumbers>{tr("{day} · free {from}–{to}", { day: fmtDayShort(w.start), from: fmtTime(w.start), to: fmtTime(w.end) })}</Text>
+          <Text color="secondary" hasTabularNumbers>{tr("{day} · free {time}", { day: fmtDayShort(w.start), time: fmtTimeRange(w.start, w.end) })}</Text>
         </VStack>
         <TextInput label={tr("What’s the plan?")} value={title} onChange={setTitle} placeholder={tr("Dinner, walk, movie night…")} hasAutoFocus />
         <HStack gap={3}>
