@@ -68,3 +68,47 @@ export function moment(kind: MomentKind, from: Element | null) {
   document.body.appendChild(el);
   setTimeout(() => el.remove(), LIFE_MS);
 }
+
+/**
+ * Where the eye is (Plamen 2026-12-16: "on the line with the text is not the same"):
+ * the toast's mark first plays big, centred just above the toast, then flies down
+ * into its place at the start of the toast and stays there. The toast still says what
+ * landed, so nothing is left floating over another card (design gate, PR 178).
+ * Draw 0.7 s, then a 0.38 s flight; transform and opacity only. Reduced motion: the
+ * mark simply sits in the toast.
+ */
+export function flyToMark(kind: Exclude<MomentKind, "event">, target: HTMLElement) {
+  if (typeof window === "undefined" || prefersReducedMotion() || typeof target.animate !== "function") return;
+  target.style.visibility = "hidden";
+  const BIG = 104;
+  const el = document.createElement("div");
+  el.className = `moment moment-${kind} is-flying`;
+  el.setAttribute("aria-hidden", "true");
+  el.innerHTML = `<svg viewBox="-4 -4 56 56" width="${BIG}" height="${BIG}"><circle class="m-disc" cx="24" cy="24" r="27"/>${ART[kind]}</svg>`;
+  // Place it against where the toast comes to rest, not where it is mid-entry.
+  const toast = target.closest<HTMLElement>(".astryx-toast") ?? target;
+  const settled = Promise.race([
+    Promise.all(toast.getAnimations().map((a) => a.finished.catch(() => undefined))),
+    new Promise((r) => setTimeout(r, 450)),
+  ]);
+  settled.then(() => requestAnimationFrame(() => {
+    if (!target.isConnected) { target.style.visibility = ""; return; }
+    // Measure the whole toast (a poll toast runs to three lines) so the mark never sits on it.
+    const t = toast.getBoundingClientRect();
+    const x = window.innerWidth / 2;
+    const y = Math.max(BIG, t.top - BIG / 2 - 16);
+    el.style.transform = `translate(${x}px, ${y}px)`;
+    document.body.appendChild(el);
+    const land = () => { target.style.visibility = ""; target.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 120, easing: "ease-out" }); el.remove(); };
+    setTimeout(() => {
+      if (!target.isConnected) return land();
+      const r = target.getBoundingClientRect();
+      const fly = el.animate(
+        [{ transform: `translate(${x}px, ${y}px) scale(1)` }, { transform: `translate(${r.left + r.width / 2}px, ${r.top + r.height / 2}px) scale(${r.width / BIG})` }],
+        { duration: 380, easing: "cubic-bezier(.32, .72, 0, 1)", fill: "forwards" },
+      );
+      fly.onfinish = land;
+      fly.oncancel = land;
+    }, 700);
+  }));
+}
