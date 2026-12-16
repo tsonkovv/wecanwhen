@@ -77,9 +77,11 @@ export function proPrices(c: BillingCurrency, ladder = LADDER_ON, lang?: Lang): 
 
 /**
  * The lifetime pass is shown only after Plamen's legal OK on its terms
- * (brain T-061). Off even when the ladder is on.
+ * (given 2026-12-16 15:44 UTC, brain T-061; wording on /terms). On together with
+ * the D89 early-bird step, so the first 100 places sell at €99 / $99 / 1 990 Kč.
+ * The server still sells it only once WCW_LIFETIME_APPROVED created its prices.
  */
-export const LIFETIME_OFFER_ON = false;
+export const LIFETIME_OFFER_ON = true;
 
 /** Server count of founding places (billing_founding_status); never computed in the browser. */
 export interface FoundingStatus {
