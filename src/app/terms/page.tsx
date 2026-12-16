@@ -6,7 +6,7 @@ import { LegalPage } from "@/components/landing/LegalPage";
 
 // T-004 / T-015: EU consumer basics (Consumer Rights Directive, Digital Content Directive 2019/770).
 // Founder facts live in src/lib/legal.ts; a missing one is left out cleanly. Template, not legal advice.
-// The withdrawal section is marked not yet applicable until Pro goes on sale.
+// Pro is on sale (WCW-124); withdrawal follows EU consumer law, lifetime refund per T-061.
 export const metadata: Metadata = {
   title: "Terms of use",
   description: `The terms for using ${BRAND.name}.`,
@@ -98,12 +98,22 @@ export default function Terms() {
         plan limits are shown in the <Link href="/#pricing">pricing</Link> section.
       </p>
 
-      <h2>Pro (not on sale yet)</h2>
+      <h2>Pro</h2>
       <p>
-        Pro is not on sale yet. Before you can buy it, we will show the price including VAT, how often it renews, how
-        to cancel and what happens to refunds, and we will add them to these terms. You will be able to cancel at any
-        time, effective at the end of the paid period. If Pro ends, your data stays: you keep read, export and delete
-        access.
+        Pro is paid per shared space, by the person who chooses to pay for it. Every shared space can try Pro free for 7
+        days, without a card; when the trial ends, nothing is charged and the space goes back to Free. You buy Pro through
+        Stripe, our payment provider. Before you pay, the checkout shows the final price including VAT, how often it
+        renews and the currency.
+      </p>
+      <p>
+        Monthly and yearly Pro renew automatically at the end of each period until you cancel. You can cancel at any time
+        in Manage billing; Pro stays on until the end of the period you paid for and is not charged again. A founding
+        yearly price stays the same for as long as the subscription runs without a break. If we change any other price,
+        we will tell you at least 30 days before your next renewal, and you can cancel before it applies.
+      </p>
+      <p>
+        If Pro ends, your data stays: nobody is removed and nothing is deleted, and you keep read, export and delete
+        access. You just can&apos;t add new people while the space has more than Free allows.
       </p>
 
       <h2>Founding lifetime</h2>
@@ -115,19 +125,17 @@ export default function Terms() {
         14 days of buying and haven&apos;t used the Pro features yet, we refund it in full.
       </p>
 
-      <h2>Right of withdrawal (not yet applicable)</h2>
-      <p>
-        <em>
-          This section applies only once Pro is on sale. Until then nothing in {BRAND.name} is paid, so there is nothing
-          to withdraw from.
-        </em>
-      </p>
+      <h2>Right of withdrawal</h2>
       <p>
         If you buy Pro as a consumer in the EU, you may withdraw from the purchase within 14 days of the day you buy it,
         without giving a reason. To withdraw, send us a clear statement, for example an email to {mail} or the EU model
         withdrawal form. It is enough to send it before the 14 days end. We will refund what you paid within 14 days of
-        receiving it, to the same payment method, at no cost to you. If you asked for Pro to start during the 14 days,
-        we may keep a proportionate amount for the days you already had it.
+        receiving it, to the same payment method, at no cost to you.
+      </p>
+      <p>
+        Pro starts as soon as you pay, because you ask for that at checkout. If you then withdraw within the 14 days, we
+        may keep a proportionate amount for the days you already had Pro. For the founding lifetime, the refund rule in
+        the section above applies: in full if you ask within 14 days and haven&apos;t used the Pro features yet.
       </p>
 
       <h2>If something does not work</h2>
