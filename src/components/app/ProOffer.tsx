@@ -15,11 +15,13 @@ import "@/components/ui/refine.css";
 import {
   billingEnv,
   createCheckout,
+  createElementsCheckout,
   createPortal,
   foundingOffers,
   foundingPrices,
   getFoundingStatus,
   proPrices,
+  stripeElementsKey,
   trialOfferMoment,
   type BillingCurrency,
   type CheckoutPlan,
@@ -30,6 +32,7 @@ import { LADDER_ON } from "@/lib/domain/priceLadder";
 import { PLAN_LIMITS } from "@/lib/domain/entitlements";
 import { activeLang, tr, trNode } from "@/lib/i18n";
 import { useExperimentStates } from "@/lib/proTrial";
+import { InPagePayment } from "./InPagePayment";
 
 /** Set by the cloud sign-in (WCW-018). Until then the purchase form is not shown. */
 export interface CloudBillingSession {
@@ -38,6 +41,8 @@ export interface CloudBillingSession {
   upgradableSpaces: { id: string; name: string }[];
   /** True if this person already pays for Pro somewhere (shows Manage billing). */
   isSponsor: boolean;
+  /** Account email, to prefill the receipt address in the in-page payment form (WCW-130). */
+  email?: string | null;
 }
 
 function disabledLabel(enabled: boolean, signedIn: boolean): string {
@@ -52,6 +57,9 @@ function disabledLabel(enabled: boolean, signedIn: boolean): string {
  */
 export function ProOffer({ session = null, signedIn = !!session, moment }: { session?: CloudBillingSession | null; signedIn?: boolean; moment?: "trial-ending" | "cap" | null }) {
   const env = billingEnv();
+  const elementsKey = stripeElementsKey();
+  /** The plan being paid for in the in-page form; null shows the plan picker. */
+  const [paying, setPaying] = useState<{ spaceId: string; plan: CheckoutPlan; currency: BillingCurrency; price: string } | null>(null);
   const [currency, setCurrency] = useState<BillingCurrency>("EUR");
   const [plan, setPlan] = useState<CheckoutPlan>("annual");
   const [founding, setFounding] = useState<FoundingStatus | null>(null);
@@ -102,6 +110,22 @@ export function ProOffer({ session = null, signedIn = !!session, moment }: { ses
   }
 
   const price = checkoutPlan === "lifetime" ? fp.lifetime : checkoutPlan === "foundingAnnual" ? fp.annual : chosen === "annual" ? p.annual : p.monthly;
+
+  if (paying && session && elementsKey) {
+    return (
+      <VStack gap={4}>
+        <Text type="label">{tr("Pay securely · {price}", { price: paying.price })}</Text>
+        <InPagePayment
+          publishableKey={elementsKey}
+          clientSecret={() => createElementsCheckout(env, session.accessToken, paying.spaceId, paying.plan, paying.currency)}
+          email={session.email}
+          price={paying.price}
+          onBack={() => setPaying(null)}
+        />
+        <Text type="supporting" color="secondary" textWrap="pretty">{tr("Payment is handled by Stripe. The final price, including any VAT, is shown before you pay. Renews automatically until you cancel; cancel any time.")}</Text>
+      </VStack>
+    );
+  }
 
   return (
     <VStack gap={4}>
@@ -179,7 +203,11 @@ export function ProOffer({ session = null, signedIn = !!session, moment }: { ses
           width="100%"
           label={busy ? tr("Opening secure checkout…") : tr("Continue to payment · {price}", { price })}
           isLoading={busy}
-          onClick={() => go(() => createCheckout(env, session.accessToken, spaceId, checkoutPlan, currency))}
+          onClick={() =>
+            elementsKey
+              ? setPaying({ spaceId, plan: checkoutPlan, currency, price })
+              : go(() => createCheckout(env, session.accessToken, spaceId, checkoutPlan, currency))
+          }
         />
       ) : env.enabled && !signedIn ? (
         <Button variant="primary" size="lg" width="100%" label={tr("Sign in to get Pro")} href="/app/you" />

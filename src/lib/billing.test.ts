@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { billingEnv, money, visitorCurrency, createCheckout, createPortal, foundingOffers, foundingPrices, getFoundingStatus, isStripeHostedUrl, proPrices, renewalSentence, trialOfferMoment, upgradableSpaces, type BillingEnv, type FoundingStatus, type SpaceBillingStatus } from "./billing";
+import { billingEnv, money, visitorCurrency, createCheckout, createElementsCheckout, elementsKeyFrom, isCheckoutClientSecret, createPortal, foundingOffers, foundingPrices, getFoundingStatus, isStripeHostedUrl, proPrices, renewalSentence, trialOfferMoment, upgradableSpaces, type BillingEnv, type FoundingStatus, type SpaceBillingStatus } from "./billing";
 
 const env: BillingEnv = { enabled: true, supabaseUrl: "https://ref.supabase.co", anonKey: "anon" };
 
@@ -24,6 +24,28 @@ describe("billing client", () => {
     expect(target).toBe("https://ref.supabase.co/functions/v1/billing-checkout");
     expect(JSON.parse(init.body as string)).toEqual({ space_id: "space-1", plan: "annual", currency: "CZK" });
     expect((init.headers as Record<string, string>).authorization).toBe("Bearer jwt");
+  });
+
+  it("in-page payment is off without the switch and a publishable key (WCW-130)", () => {
+    expect(elementsKeyFrom(undefined, "pk_live_abc123")).toBeNull();
+    expect(elementsKeyFrom("true", undefined)).toBeNull();
+    expect(elementsKeyFrom("true", "sk_live_abc123")).toBeNull();
+    expect(elementsKeyFrom("true", "rk_live_abc123")).toBeNull();
+    expect(elementsKeyFrom("true", " pk_live_abc123 ")).toBe("pk_live_abc123");
+    expect(elementsKeyFrom("true", "pk_test_abc123")).toBe("pk_test_abc123");
+  });
+
+  it("asks for an in-page session and accepts only a Checkout client secret (WCW-130)", async () => {
+    expect(isCheckoutClientSecret("cs_live_a1B2_secret_c3D4")).toBe(true);
+    expect(isCheckoutClientSecret("pi_live_a1_secret_b2")).toBe(false);
+    expect(isCheckoutClientSecret("https://checkout.stripe.com/c/pay/cs_live_1")).toBe(false);
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ client_secret: "cs_test_a1_secret_b2" }), { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+    expect(await createElementsCheckout(env, "jwt", "space-1", "monthly", "EUR")).toBe("cs_test_a1_secret_b2");
+    const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(JSON.parse(init.body as string)).toEqual({ space_id: "space-1", plan: "monthly", currency: "EUR", ui: "elements" });
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ url: "https://checkout.stripe.com/c/pay/x" }), { status: 200 })));
+    await expect(createElementsCheckout(env, "jwt", "s", "monthly", "EUR")).rejects.toThrow(/could not be opened/);
   });
 
   it("surfaces the server's reason and refuses non-Stripe redirects", async () => {

@@ -24,7 +24,7 @@ export interface BillingSessionState {
 
 type MemberRow = { role: string; spaces: { id: string; name: string; kind: string; archived_at: string | null } | null };
 
-export async function loadBilling(uid: string, accessToken: string): Promise<Omit<BillingSessionState, "ready" | "signedIn">> {
+export async function loadBilling(uid: string, accessToken: string, email?: string | null): Promise<Omit<BillingSessionState, "ready" | "signedIn">> {
   const c = await cloud();
   if (!c) return { session: null, proSpaces: [], error: null };
   const { data, error } = await c.from("space_members").select("role, spaces!inner(id, name, kind, archived_at)").eq("user_id", uid);
@@ -42,7 +42,7 @@ export async function loadBilling(uid: string, accessToken: string): Promise<Omi
   const isSponsor = [...status.values()].some((s) => s.is_sponsor);
   setProSpaces(rows.filter((r) => status.get(r.id)?.pro).map((r) => r.id));
   return {
-    session: { accessToken, upgradableSpaces: upgradableSpaces(rows, status), isSponsor },
+    session: { accessToken, upgradableSpaces: upgradableSpaces(rows, status), isSponsor, email: email ?? null },
     proSpaces: rows.filter((r) => status.get(r.id)?.pro).map((r) => ({ id: r.id, name: r.name })),
     error: null,
   };
@@ -56,6 +56,7 @@ export function useBillingSession(refreshKey = 0): BillingSessionState {
   const enabled = billingEnv().enabled;
   const uid = session?.user.id ?? null;
   const token = session?.access_token ?? null;
+  const email = session?.user.email ?? null;
   const [state, setState] = useState<BillingSessionState>({ ready: false, signedIn: false, session: null, proSpaces: [], error: null });
 
   useEffect(() => {
@@ -66,13 +67,13 @@ export function useBillingSession(refreshKey = 0): BillingSessionState {
       return;
     }
     let live = true;
-    loadBilling(uid, token)
+    loadBilling(uid, token, email)
       .then((r) => live && setState({ ready: true, signedIn: true, ...r }))
       .catch(() => live && setState({ ready: true, signedIn: true, session: null, proSpaces: [], error: tr("Your spaces could not be loaded. Check your connection and try again.") }));
     return () => {
       live = false;
     };
-  }, [ready, enabled, uid, token, refreshKey]);
+  }, [ready, enabled, uid, token, email, refreshKey]);
 
   return state;
 }

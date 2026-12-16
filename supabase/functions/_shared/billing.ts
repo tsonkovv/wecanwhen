@@ -150,7 +150,13 @@ export interface CheckoutSessionParams {
   successUrl: string;
   cancelUrl: string;
   expiresAt: number;
+  /** "elements": an in-page Payment Element session (WCW-130); Stripe returns a client secret, not a URL. */
+  ui?: CheckoutUi;
+  /** Elements only: where Stripe sends the buyer after paying or after a redirect-based method. */
+  returnUrl?: string;
 }
+
+export type CheckoutUi = "hosted" | "elements";
 
 export interface StripeGateway {
   retrieveSubscription(id: string): Promise<StripeSubscriptionLike>;
@@ -158,7 +164,7 @@ export interface StripeGateway {
   retrieveCheckoutSession(id: string): Promise<StripeCheckoutSessionLike>;
   priceIdForLookupKey(key: ProLookupKey | LifetimeLookupKey): Promise<string | null>;
   createCustomer(userId: string, idempotencyKey: string): Promise<string>;
-  createCheckoutSession(p: CheckoutSessionParams, idempotencyKey: string): Promise<{ url: string }>;
+  createCheckoutSession(p: CheckoutSessionParams, idempotencyKey: string): Promise<{ url?: string; clientSecret?: string }>;
   createPortalSession(customerId: string, returnUrl: string): Promise<{ url: string }>;
 }
 
@@ -395,14 +401,15 @@ function bearer(req: Request): string {
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export function parseCheckoutBody(body: unknown): { spaceId: string; plan: Plan; currency: BillingCurrency } {
+export function parseCheckoutBody(body: unknown): { spaceId: string; plan: Plan; currency: BillingCurrency; ui: CheckoutUi } {
   const b = (body ?? {}) as Record<string, unknown>;
   if (typeof b.space_id !== "string" || !UUID.test(b.space_id)) throw new BillingError(400, "Choose a space", "bad_request");
   if (b.plan !== "monthly" && b.plan !== "annual" && b.plan !== "foundingAnnual" && b.plan !== "lifetime") {
     throw new BillingError(400, "Choose monthly or annual", "bad_request");
   }
   if (b.currency !== "EUR" && b.currency !== "CZK" && b.currency !== "USD") throw new BillingError(400, "Choose EUR, CZK or USD", "bad_request");
-  return { spaceId: b.space_id.toLowerCase(), plan: b.plan, currency: b.currency };
+  if (b.ui !== undefined && b.ui !== "hosted" && b.ui !== "elements") throw new BillingError(400, "Unknown checkout type", "bad_request");
+  return { spaceId: b.space_id.toLowerCase(), plan: b.plan, currency: b.currency, ui: b.ui === "elements" ? "elements" : "hosted" };
 }
 
 export interface UserDeps {
@@ -429,7 +436,10 @@ async function withErrors(req: Request, config: BillingConfig, fn: () => Promise
   }
 }
 
-/** POST {space_id, plan, currency} with the user's access token → {url} of Stripe hosted Checkout. */
+/**
+ * POST {space_id, plan, currency, ui?} with the user's access token → {url} of Stripe hosted Checkout,
+ * or with ui "elements" → {client_secret} for the in-page Payment Element (WCW-130).
+ */
 export function checkoutHandler(d: UserDeps) {
   return (req: Request) =>
     withErrors(req, d.config, async () => {
@@ -467,9 +477,18 @@ export function checkoutHandler(d: UserDeps) {
           successUrl: `${d.config.appOrigin}/app/pro?checkout=success&space=${space}`,
           cancelUrl: `${d.config.appOrigin}/app/pro?checkout=cancelled&space=${space}`,
           expiresAt: (minute + 31) * 60, // Stripe minimum is 30 minutes
+          ...(input.ui === "elements"
+            ? { ui: "elements" as const, returnUrl: `${d.config.appOrigin}/app/pro?checkout=success&space=${space}&session_id={CHECKOUT_SESSION_ID}` }
+            : {}),
         },
-        `wcw-checkout-${ok.user_id}-${ok.space_id}-${key}-${minute}`,
+        // The two kinds of session differ, so they never share an idempotency key.
+        `wcw-checkout-${ok.user_id}-${ok.space_id}-${key}-${minute}${input.ui === "elements" ? "-el" : ""}`,
       );
+      if (input.ui === "elements") {
+        if (!session.clientSecret) throw new BillingError(502, "Checkout could not be opened", "stripe_no_secret");
+        return json(200, { client_secret: session.clientSecret });
+      }
+      if (!session.url) throw new BillingError(502, "Checkout could not be opened", "stripe_no_url");
       return json(200, { url: session.url });
     });
 }
