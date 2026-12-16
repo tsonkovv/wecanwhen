@@ -18,6 +18,7 @@ import { actions, useAppState } from "@/lib/store";
 import { readInviteHash } from "@/lib/domain/inviteLink";
 import { joinGreeting } from "@/lib/inviteText";
 import { useI18n } from "@/lib/i18n";
+import { noteJoined } from "@/components/app/JoinMoments";
 
 const KEY = "wcw-invite";
 const NAMES = "wcw-invite-names";
@@ -81,6 +82,8 @@ export default function JoinPage() {
       const spaceId = await claimInvite(token);
       sessionStorage.removeItem(KEY);
       sessionStorage.removeItem(NAMES);
+      // The space greets them on arrival (JoinMoments, T-056 step 3).
+      noteJoined(spaceId, names.space, names.by);
       router.push(`/app/space?id=${spaceId}`);
     } catch (e) {
       setMsg(e instanceof InviteError ? e.message : tr("Couldn’t join. Check your connection and try again."));
