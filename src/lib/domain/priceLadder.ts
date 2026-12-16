@@ -1,14 +1,14 @@
 /**
  * Pro price ladder, WCW-D86 (founder chose 2026-12-16). Per shared group, like
  * all of Pro (WCW-D22). Display data only: Stripe Checkout shows the
- * authoritative amount, and nothing here is shown until checkout is live and
- * LADDER_ON is switched on (Stripe and the Pro page are Emilov's, T-001/T-039).
+ * authoritative amount. LADDER_ON is on since 2026-12-16 (Plamen: the app shows
+ * the same prices as the website). Stripe products must match before checkout goes live (Emilov, T-061).
  * No framework imports.
  */
 export type LadderCurrency = "EUR" | "CZK";
 export type LadderPlan = "monthly" | "annual" | "foundingAnnual" | "foundingLifetime";
 
-export const LADDER_ON = false;
+export const LADDER_ON = true;
 
 export const LADDER_PRICES: Record<LadderCurrency, Record<LadderPlan, number>> = {
   EUR: { monthly: 6.99, annual: 59.99, foundingAnnual: 39.99, foundingLifetime: 149 },

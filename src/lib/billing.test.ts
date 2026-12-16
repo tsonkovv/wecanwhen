@@ -98,7 +98,7 @@ describe("founding offers (T-061, WCW-121)", () => {
   it("shows nothing without the ladder or without the server's count", () => {
     expect(foundingOffers(open, { ladder: false, lifetimeOn: true, moment: "trial-ending" })).toEqual({ annual: false, lifetime: false });
     expect(foundingOffers(null, { ladder: true, lifetimeOn: true, moment: "trial-ending" })).toEqual({ annual: false, lifetime: false });
-    expect(foundingOffers(open)).toEqual({ annual: false, lifetime: false }); // shipped switches are off
+    expect(foundingOffers(open)).toEqual({ annual: true, lifetime: false }); // shipped: ladder on, lifetime off until its terms are cleared
   });
   it("offers lifetime only on the trial-ending sheet, once its terms are cleared, while places last", () => {
     expect(foundingOffers(open, { ladder: true, lifetimeOn: true, moment: "trial-ending" })).toEqual({ annual: true, lifetime: true });
