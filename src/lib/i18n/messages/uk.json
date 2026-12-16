@@ -2177,5 +2177,8 @@
   "Pro is on for everyone in {space}.": "Pro увімкнено для всіх у {space}.",
   "Pay once · {price}": "Оплатити один раз · {price}",
   "Day {n}": "День {n}",
-  "button, short for Open app|Open": "Відкрити"
+  "button, short for Open app|Open": "Відкрити",
+  "Tap a day": "Торкнись дня",
+  "Your buttons open for that day. Pick one and it’s marked, so the others see when you’re free.": "Відкриються твої кнопки для цього дня. Обери одну, і день позначено, тож інші бачать, коли ти вільний.",
+  "Marked. The buttons under your week mark today in one tap.": "Позначено. Кнопки під тижнем позначають сьогодні одним дотиком."
 }

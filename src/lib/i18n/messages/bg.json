@@ -2029,5 +2029,8 @@
   "Pro is on for everyone in {space}.": "Pro е включен за всички в {space}.",
   "Pay once · {price}": "Плати веднъж · {price}",
   "Day {n}": "Ден {n}",
-  "button, short for Open app|Open": "Отвори"
+  "button, short for Open app|Open": "Отвори",
+  "Tap a day": "Докосни ден",
+  "Your buttons open for that day. Pick one and it’s marked, so the others see when you’re free.": "Отварят се бутоните ти за този ден. Избери един и денят е отбелязан, така другите виждат кога си свободен.",
+  "Marked. The buttons under your week mark today in one tap.": "Отбелязано. Бутоните под седмицата отбелязват днес с едно докосване."
 }
