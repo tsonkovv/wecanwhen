@@ -65,18 +65,20 @@
      with its name and the others make room. Each label sits in a grid track that
      goes 0fr -> 1fr, so the pill grows to the label's real width in any language. */
   .shell .nav ul { position: relative; list-style: none; margin: 0 auto; padding: 0; max-width: 520px; display: flex; align-items: center; gap: 2px; }
-  .shell .nav li { flex: 1 1 auto; min-width: 40px; display: flex; justify-content: center; }
+  .shell .nav li { flex: 1 1 auto; min-width: 44px; display: flex; justify-content: center; }
   .shell .nav li.add-item { flex: none; padding-inline: 4px; }
   .shell .nav .tab {
     position: relative; isolation: isolate;
     display: flex; flex-direction: row; align-items: center; justify-content: center;
-    width: 100%; min-width: 40px; height: 48px; padding-inline: 12px; border-radius: var(--radius-full); text-decoration: none;
+    width: 100%; min-width: 44px; height: 48px; padding-inline: 12px; border-radius: var(--radius-full); text-decoration: none;
     font-size: 13.5px; font-weight: 650; letter-spacing: .005em; white-space: nowrap; color: var(--color-text-secondary);
   }
   .shell .nav .tab svg { flex: none; width: 22px; height: 22px; }
   .shell .nav .tab-label { display: grid; grid-template-columns: 0fr; min-width: 0; }
   .shell .nav .tab-label > span { overflow: hidden; min-width: 0; opacity: 0; }
-  .shell .nav .tab[aria-current="page"] { color: var(--color-text-accent); background: transparent; }
+  /* Name in body text (AA on the tint in every style), icon in the accent. */
+  .shell .nav .tab[aria-current="page"] { color: var(--color-text-primary); background: transparent; }
+  .shell .nav .tab[aria-current="page"] svg { color: var(--color-icon-accent); }
   .shell .nav .tab[aria-current="page"] .tab-label { grid-template-columns: 1fr; }
   .shell .nav .tab[aria-current="page"] .tab-label > span { opacity: 1; padding-inline-start: 7px; }
   /* The pill: every tab has one; it shows on the tab you are on. Tinted, not solid, so
@@ -96,12 +98,12 @@
   .shell .nav .brand { display: none; }
   /* Small phones (320-360 px): a little less air so the longest name (Polish "Przestrzenie") fits whole. */
   @media (max-width: 360px) {
-    .shell .nav { inset-inline: max(8px, env(safe-area-inset-left)) max(8px, env(safe-area-inset-right)); padding: 4px; }
+    .shell .nav { inset-inline: max(8px, env(safe-area-inset-left)) max(8px, env(safe-area-inset-right)); padding: 4px 3px; }
     .shell .nav ul { gap: 0; }
-    .shell .nav .tab { padding-inline: 6px; font-size: 12px; letter-spacing: 0; }
+    .shell .nav .tab { padding-inline: 8px; font-size: 12px; letter-spacing: -.01em; }
     .shell .nav .tab[aria-current="page"] .tab-label > span { padding-inline-start: 4px; }
     .shell .nav li.add-item { padding-inline: 0; }
-    .shell .nav .add { width: 52px; height: 52px; margin-top: -20px; }
+    .shell .nav .add { width: 48px; height: 48px; margin-top: -18px; }
   }
   /* The bar floats 10px up and + rises 22px above it: scrolled to the end, the last row sits
      a clear thumb's width above +, so a tap there is the row's, not Add's. */
@@ -279,6 +281,31 @@
   /* Liquid glass (WCW-076): the sheet's own pane is the glass (theme); its inner
      body paints an opaque fill that no theme key reaches, so let the glass show. */
   .astryx-bottom-sheet > :not(.astryx-bottom-sheet-handle) { background-color: transparent; }
+
+  /* Space page tabs (WCW-109), the tab bar's move: each tab is its icon (and count);
+     the open one becomes the stitched pill with its name. The name sits in Astryx's
+     label grid (3rd child: hover layer, icon, label, count, indicator), which goes
+     0fr -> 1fr so it opens to its real width in any language. No :has() here: it is
+     re-checked whenever a sheet toggles aria-hidden across the page. */
+  .space-tabs .astryx-tab { gap: 0; border-radius: var(--radius-full); color: var(--color-text-secondary); }
+  .space-tabs .astryx-tab > :nth-child(3) { grid-template-columns: 0fr; overflow: hidden; }
+  .space-tabs .astryx-tab > :nth-child(3) > span { min-width: 0; opacity: 0; }
+  .space-tabs .astryx-tab[data-selected] { color: var(--color-text-primary); background: var(--color-accent-muted); box-shadow: var(--shadow-bevel); }
+  .space-tabs .astryx-tab[data-selected] svg { color: var(--color-icon-accent); }
+  .space-tabs .astryx-tab[data-selected] > :nth-child(3) { grid-template-columns: 1fr; }
+  .space-tabs .astryx-tab[data-selected] > :nth-child(3) > span:not([aria-hidden]) { opacity: 1; padding-inline-start: 7px; }
+  .space-tabs .astryx-tab[data-selected] > :nth-child(3) > span[aria-hidden] { padding-inline-start: 7px; }
+  .space-tabs .astryx-tab > :nth-child(4):not(.astryx-tab-indicator) { margin-inline-start: 6px; }
+  .space-tabs .astryx-tab::after { content: ""; position: absolute; inset: 3px; border-radius: inherit; border: 1px dashed color-mix(in oklch, var(--color-text-accent) 40%, transparent); opacity: 0; pointer-events: none; }
+  .space-tabs .astryx-tab[data-selected]::after { opacity: 1; }
+  .space-tabs .astryx-tab-indicator { display: none; }
+  @media (prefers-reduced-motion: no-preference) {
+    .space-tabs .astryx-tab { transition: background-color var(--duration-fast) var(--ease-standard), color var(--duration-fast) var(--ease-standard), box-shadow var(--duration-fast) var(--ease-standard); }
+    .space-tabs .astryx-tab::after { transition: opacity var(--duration-fast) var(--ease-standard); }
+    .space-tabs .astryx-tab > :nth-child(3) { transition: grid-template-columns var(--duration-medium-min) var(--ease-move); }
+    .space-tabs .astryx-tab > :nth-child(3) > span { transition: opacity var(--duration-fast) var(--ease-standard), padding var(--duration-medium-min) var(--ease-move); }
+    .space-tabs .astryx-tab[data-selected] > :nth-child(3) > span:not([aria-hidden]) { transition-delay: 60ms, 0ms; }
+  }
 }
 
 /* QA-07: shown above every page while saves to this device fail. */
