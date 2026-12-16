@@ -2156,6 +2156,10 @@
   "The weekend": "Víkend",
   "Free again": "Zase zdarma",
   "Reminder": "Připomínka",
+  "Play again": "Přehrát znovu",
+  "Step {n}": "Krok {n}",
+  "Show the next step": "Ukázat další krok",
+  "There it is. Open it from the Home Screen and sign in once with an emailed code.": "A je tam. Otevři ji z plochy a jednou se přihlas kódem z e-mailu.",
   "Pro for this space for as long as WeCanWhen runs.": "Pro pro tento prostor, dokud WeCanWhen poběží.",
   "Before you go": "Než odejdeš",
   "No card needed. Nothing to cancel.": "Bez karty. Nic se neruší.",
@@ -2173,6 +2177,7 @@
   "Pro is on for everyone in {space}.": "Pro mají všichni v prostoru {space}.",
   "Pay once · {price}": "Zaplatit jednou · {price}",
   "Day {n}": "Den {n}",
+  "button, short for Open app|Open": "Otevřít",
   "Tap a day": "Ťukni na den",
   "Your buttons open for that day. Pick one and it’s marked, so the others see when you’re free.": "Otevřou se tvoje tlačítka pro ten den. Vyber jedno a den je označený, takže ostatní vidí, kdy máš volno.",
   "Marked. The buttons under your week mark today in one tap.": "Označeno. Tlačítka pod týdnem označí dnešek jedním ťuknutím."

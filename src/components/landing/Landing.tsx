@@ -15,6 +15,7 @@ import { SiteFooter } from "@/components/landing/SiteFooter";
 import { SiteLangProvider } from "@/components/landing/SiteLang";
 import { PlanLoop } from "@/components/motion/PlanLoop";
 import { HookPlay } from "@/components/landing/HookPlay";
+import { InstallShow } from "@/components/landing/InstallShow";
 import { siteDict, siteT, SITE_LANG_INFO, type SiteLang } from "@/lib/site";
 
 /**
@@ -158,6 +159,8 @@ export function Landing({ lang }: { lang: SiteLang }) {
           </ol>
           <div className="lp-how-demo"><PlanLoop lang={lang} /></div>
         </section>
+
+        <InstallShow />
 
         <TogetherHook lang={lang} />
 

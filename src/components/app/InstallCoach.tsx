@@ -2,27 +2,15 @@
 import { Text } from "@astryxdesign/core/Text";
 import type { InstallPlatform } from "@/lib/domain/guide";
 import { INSTALL_HOW } from "@/lib/guideContent";
+import { InstallDemo } from "@/components/install/InstallDemo";
 import { useI18n } from "@/lib/i18n";
 
-/** Safari's Share glyph: a square with an arrow out of the top. */
-const ShareGlyph = () => (
-  <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-    <path d="M12 3v12M8 7l4-4 4 4M6 11H5v10h14V11h-1" />
-  </svg>
-);
-const PlusSquare = () => (
-  <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
-    <rect x="4" y="4" width="16" height="16" rx="4" />
-    <path d="M12 8v8M8 12h8" />
-  </svg>
-);
-
 /**
- * Home Screen install, drawn (WCW-131). iPhone has no install prompt, so the card
- * shows small drawings of what Safari will show, in order, and the step to do now
- * is lit in turn. Words come from INSTALL_HOW (already translated), so the drawing
- * never has to be read. InstallPointer shows where Safari's buttons are.
- * CSS only; reduced motion shows all three lit and still.
+ * Home Screen install in the tour (WCW-131). iPhone has no install prompt, so the
+ * card plays it: the same drawn Safari demo as the website (InstallDemo), with the
+ * step words from INSTALL_HOW. Android and computers keep the short list (their
+ * browsers offer an Install button where they can). InstallPointer shows where
+ * Safari's buttons are.
  */
 export function InstallCoach({ platform }: { platform: InstallPlatform }) {
   const { tr } = useI18n();
@@ -34,36 +22,22 @@ export function InstallCoach({ platform }: { platform: InstallPlatform }) {
       </ol>
     );
   }
-  const pictures = [
-    <div key="bar" className="ic-bar" aria-hidden>
-      <span className="ic-btn is-hot">⋯</span>
-      <span className="ic-url">wecanwhen.app</span>
-      <span className="ic-btn is-hot"><ShareGlyph /></span>
-    </div>,
-    <div key="menu" className="ic-menu" aria-hidden>
-      <span className="ic-row is-faint" />
-      <span className="ic-row is-hot"><PlusSquare />{tr("Add to Home Screen")}</span>
-      <span className="ic-row is-faint" />
-    </div>,
-    <div key="add" className="ic-sheet" aria-hidden>
-      <span className="ic-sheet-top"><img src="/icons/icon-192.png" alt="" width={18} height={18} /><b className="ic-add is-hot">{tr("Add")}</b></span>
-      <span className="ic-toggle">{tr("Open as Web App")}<i /></span>
-    </div>,
-  ];
+  const steps = lines.map((l) => tr(l)) as [string, string, string];
   return (
     <>
-      <ol className="ic" aria-label={tr("How to add it")}>
-        {lines.map((l, n) => (
-          <li key={l} className="ic-step" style={{ "--i": n } as React.CSSProperties}>
-            <span className="ic-n" aria-hidden>{n + 1}</span>
-            {pictures[n]}
-            <Text type="supporting" textWrap="pretty">{tr(l)}</Text>
-          </li>
-        ))}
-      </ol>
-      <Text type="supporting" color="secondary" textWrap="pretty">
-        {tr("Open WeCanWhen from the Home Screen and sign in there. It asks for one emailed code the first time, even if you are signed in here.")}
-      </Text>
+      <InstallDemo
+        text={{
+          steps,
+          addToHome: tr("Add to Home Screen"),
+          add: tr("Add"),
+          webApp: tr("Open as Web App"),
+          landed: tr("There it is. Open it from the Home Screen and sign in once with an emailed code."),
+          again: tr("Play again"),
+          stepLabel: (n) => tr("Step {n}", { n }),
+          stage: tr("Show the next step"),
+          list: tr("How to add it"),
+        }}
+      />
     </>
   );
 }
