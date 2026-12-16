@@ -2113,5 +2113,9 @@
   "part of day, short|Morn.": "Ráno",
   "part of day, short|Aft.": "Odpol.",
   "part of day, short|Eve.": "Večer",
-  "part of day, short|Night": "Noc"
+  "part of day, short|Night": "Noc",
+  "Pay securely · {price}": "Bezpečná platba · {price}",
+  "Pay {price}": "Zaplatit {price}",
+  "Paying…": "Platím…",
+  "Back to plans": "Zpět na tarify"
 }

@@ -2113,5 +2113,9 @@
   "part of day, short|Morn.": "Rano",
   "part of day, short|Aft.": "Popoł.",
   "part of day, short|Eve.": "Wiecz.",
-  "part of day, short|Night": "Noc"
+  "part of day, short|Night": "Noc",
+  "Pay securely · {price}": "Bezpieczna płatność · {price}",
+  "Pay {price}": "Zapłać {price}",
+  "Paying…": "Płacę…",
+  "Back to plans": "Wróć do planów"
 }

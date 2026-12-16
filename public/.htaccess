@@ -34,7 +34,8 @@ DirectoryIndex index.html
   Header always set Strict-Transport-Security "max-age=31536000"
   # Static export inlines its bootstrap scripts (no nonces possible), hence 'unsafe-inline'.
   # Everything else is same-origin, plus the wecanwhen Supabase project (EU) for sign-in and data. Change it if the project changes.
-  Header always set Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://edfmfuavmqmrdsjeqjsu.supabase.co; font-src 'self' data:; connect-src 'self' https://edfmfuavmqmrdsjeqjsu.supabase.co wss://edfmfuavmqmrdsjeqjsu.supabase.co; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+  # Stripe.js and Link (WCW-130, in-page payment): the directives Stripe lists in docs.stripe.com/security/guide (Content Security Policy).
+  Header always set Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline' https://js.stripe.com https://*.js.stripe.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://edfmfuavmqmrdsjeqjsu.supabase.co https://*.stripe.com https://*.link.com; font-src 'self' data:; connect-src 'self' https://edfmfuavmqmrdsjeqjsu.supabase.co wss://edfmfuavmqmrdsjeqjsu.supabase.co https://api.stripe.com https://link.com https://*.link.com; frame-src 'self' https://js.stripe.com https://*.js.stripe.com https://hooks.stripe.com https://link.com https://*.link.com; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
 
   # Service worker and HTML must revalidate so updates reach users.
   <FilesMatch "^sw\.js$">

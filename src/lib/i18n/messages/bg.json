@@ -1973,5 +1973,9 @@
   "part of day, short|Morn.": "Сутрин",
   "part of day, short|Aft.": "Следоб.",
   "part of day, short|Eve.": "Вечер",
-  "part of day, short|Night": "Нощ"
+  "part of day, short|Night": "Нощ",
+  "Pay securely · {price}": "Сигурно плащане · {price}",
+  "Pay {price}": "Плати {price}",
+  "Paying…": "Плащане…",
+  "Back to plans": "Назад към плановете"
 }
