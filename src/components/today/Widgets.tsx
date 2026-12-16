@@ -313,7 +313,10 @@ function Balances({ s }: WidgetCtx) {
                 href={`/app/space?id=${r.spaceId}&tab=money`}
                 startContent={<Tile hue={r.amountMinor > 0 ? "green" : "orange"}><Icon icon={glyph("coins")} /></Tile>}
                 label={<Text weight="semibold">{spaceById(s, r.spaceId)?.name ?? ""}</Text>}
-                endContent={<Text weight="semibold" hasTabularNumbers className={r.amountMinor > 0 ? "money-pos" : "money-neg"}><RollingNumber value={r.amountMinor > 0 ? tr("you get back {amount}", { amount: money(r.amountMinor, r.currency) }) : tr("you owe {amount}", { amount: money(r.amountMinor, r.currency) })} /></Text>}
+                // The name keeps the room: what it means goes under it, the amount alone on the right,
+                // so a long phrase ("dostaneš zpět …") never squeezes "Home" into "Ho / me" at 320 px.
+                description={<Text type="supporting" color="secondary">{r.amountMinor > 0 ? tr("you get back") : tr("you owe")}</Text>}
+                endContent={<Text weight="semibold" hasTabularNumbers className={`no-shrink ${r.amountMinor > 0 ? "money-pos" : "money-neg"}`}><RollingNumber value={money(r.amountMinor, r.currency)} /></Text>}
               />
             ))}
           </List>
@@ -387,7 +390,6 @@ function Timeline({ s, now, today }: WidgetCtx) {
                 </li>
               ))}
             </ol>
-            {!marked && <Text color="secondary" textWrap="pretty">{tr("Nothing marked yet. Tap the pattern you work and the next four weeks fill in.")}</Text>}
             {!marked && <TimelineStart today={today} />}
           </VStack>
         }

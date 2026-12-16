@@ -93,14 +93,24 @@ export function flyToMark(kind: Exclude<MomentKind, "event">, target: HTMLElemen
   ]);
   settled.then(() => requestAnimationFrame(() => {
     if (!target.isConnected) { target.style.visibility = ""; return; }
-    // Measure the whole toast (a poll toast runs to three lines) so the mark never sits on it.
-    const t = toast.getBoundingClientRect();
+    // Measure the whole toast (a poll toast runs to three lines) so the mark never sits on it,
+    // and keep following it while the mark plays: an older toast leaving restacks this one.
     const x = window.innerWidth / 2;
-    const y = Math.max(BIG, t.top - BIG / 2 - 16);
+    const place = () => Math.max(BIG, toast.getBoundingClientRect().top - BIG / 2 - 16);
+    let y = place();
     el.style.transform = `translate(${x}px, ${y}px)`;
     document.body.appendChild(el);
+    let follow = 0;
+    const track = () => {
+      if (!toast.isConnected) return;
+      const ny = place();
+      if (ny !== y) { y = ny; el.style.transform = `translate(${x}px, ${y}px)`; }
+      follow = requestAnimationFrame(track);
+    };
+    follow = requestAnimationFrame(track);
     const land = () => { target.style.visibility = ""; target.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 120, easing: "ease-out" }); el.remove(); };
     setTimeout(() => {
+      cancelAnimationFrame(follow);
       if (!target.isConnected) return land();
       const r = target.getBoundingClientRect();
       const fly = el.animate(
