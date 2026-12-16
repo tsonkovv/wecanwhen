@@ -18,6 +18,7 @@ import { formatMoney, parseAmountMinor, type Currency } from "@/lib/domain/money
 import { haptic } from "@/lib/prefs";
 import type { IconName } from "@/components/Icon";
 import { BudgetRing, hues } from "./BudgetChart";
+import { tr } from "@/lib/i18n";
 
 export interface DraftLine { id: string; name: string; amount: string; preset?: PresetId }
 export interface BudgetDraft { lines: DraftLine[] }
@@ -33,13 +34,13 @@ const shown = (minor: number) => (minor % 100 === 0 ? String(minor / 100) : (min
 /** A saved budget as lines; a budget saved as one number becomes one line you can split up. */
 export function draftFrom(cats: readonly BudgetCategory[] | undefined, monthlyMinor: number, kind: string): BudgetDraft {
   if (cats?.length) return { lines: cats.map((c) => ({ id: c.id, name: c.name, amount: c.plannedMinor ? shown(c.plannedMinor) : "", ...(c.preset ? { preset: c.preset } : {}) })) };
-  if (monthlyMinor) return { lines: [{ id: newId(), name: "Shared costs", amount: shown(monthlyMinor) }] };
+  if (monthlyMinor) return { lines: [{ id: newId(), name: tr("Shared costs"), amount: shown(monthlyMinor) }] };
   return startingDraft(kind);
 }
 
 /** Lines for a new budget: the usual ones for the space's kind, amounts empty. */
 export function startingDraft(kind: string): BudgetDraft {
-  return { lines: suggestedPresets(kind).map((p) => ({ id: newId(), name: PRESET_NAME[p], amount: "", preset: p })) };
+  return { lines: suggestedPresets(kind).map((p) => ({ id: newId(), name: tr(PRESET_NAME[p]), amount: "", preset: p })) };
 }
 
 export type ReadDraft =
@@ -84,16 +85,16 @@ export function BudgetFields({ value, onChange, currency, people, kind, autoFocu
           size={ringSize}
           scaleMinor={value.lines.reduce((n, l) => n + amountOf(l), 0)}
           parts={value.lines.map((l) => ({ id: l.id, minor: amountOf(l), hue: hue.get(l.id) ?? "red" }))}
-          label={`Plan: ${value.lines.map((l) => `${l.name || "line"} ${fmt(amountOf(l))}`).join(", ")}`}
+          label={tr("Plan: {lines}", { lines: value.lines.map((l) => `${l.name || tr("line")} ${fmt(amountOf(l))}`).join(", ") })}
         />
         <VStack gap={0.5}>
-          <Text type="label" color="secondary">Each month</Text>
+          <Text type="label" color="secondary">{tr("Each month")}</Text>
           <Text type="display-3" weight="bold" hasTabularNumbers aria-live="polite">
             <span key={total ?? -1} className="budget-tick">{total === null ? "…" : fmt(total)}</span>
           </Text>
           {people > 1 && total !== null && total > 0 && (
             <Text color="secondary" hasTabularNumbers>
-              Your part <span key={total} className="budget-tick">{fmt(Math.round(total / people))}</span>
+              {tr("Your part")} <span key={total} className="budget-tick">{fmt(Math.round(total / people))}</span>
             </Text>
           )}
         </VStack>
@@ -103,42 +104,42 @@ export function BudgetFields({ value, onChange, currency, people, kind, autoFocu
         {value.lines.map((l, i) => (
           <HStack key={l.id} gap={2} vAlign="end">
             <span className="budget-swatch is-field" data-hue={hue.get(l.id)} aria-hidden />
-            <TextInput label="Name" isLabelHidden={i > 0} value={l.name} onChange={(v) => setLine(l.id, { name: v })} autoComplete="off" width="100%" placeholder="What for" />
+            <TextInput label={tr("Name")} isLabelHidden={i > 0} value={l.name} onChange={(v) => setLine(l.id, { name: v })} autoComplete="off" width="100%" placeholder={tr("What for")} />
             <span className="no-shrink">
               <TextInput
-                label={`Amount (${currency})`}
+                label={tr("Amount ({currency})", { currency })}
                 isLabelHidden={i > 0}
                 value={l.amount}
                 onChange={(v) => setLine(l.id, { amount: v })}
                 inputMode="decimal"
                 enterKeyHint="next"
-                placeholder="Amount"
+                placeholder={tr("Amount")}
                 autoComplete="off"
                 width={104}
                 hasAutoFocus={autoFocus && i === 0}
-                status={!read.ok && read.badLine === l.id ? { type: "error", message: "Like 1 500" } : undefined}
+                status={!read.ok && read.badLine === l.id ? { type: "error", message: tr("Like 1 500") } : undefined}
               />
             </span>
-            <IconButton label={`Remove ${l.name || "line"}`} variant="ghost" icon={<Icon icon={glyph("x")} />} onClick={() => onChange({ lines: value.lines.filter((x) => x.id !== l.id) })} />
+            <IconButton label={tr("Remove {card}", { card: l.name || tr("line") })} variant="ghost" icon={<Icon icon={glyph("x")} />} onClick={() => onChange({ lines: value.lines.filter((x) => x.id !== l.id) })} />
           </HStack>
         ))}
-        {value.lines.length === 0 && <Text color="secondary">Add what you share: rent, bills, the weekly shop.</Text>}
+        {value.lines.length === 0 && <Text color="secondary">{tr("Add what you share: rent, bills, the weekly shop.")}</Text>}
       </VStack>
 
       {!full && (
         <VStack gap={2}>
-          <Text type="label" color="secondary">Add</Text>
+          <Text type="label" color="secondary">{tr("Add")}</Text>
           <HStack gap={2} wrap="wrap">
             {missing.map((p) => (
               <Button
                 key={p}
                 variant="secondary"
-                label={PRESET_NAME[p]}
+                label={tr(PRESET_NAME[p])}
                 icon={<Icon icon={glyph(PRESET_ICON[p])} />}
-                onClick={() => addLine({ id: newId(), name: PRESET_NAME[p], amount: "", preset: p })}
+                onClick={() => addLine({ id: newId(), name: tr(PRESET_NAME[p]), amount: "", preset: p })}
               />
             ))}
-            <Button variant="ghost" label="Your own" icon={<Icon icon={glyph("plus")} />} onClick={() => addLine({ id: newId(), name: "", amount: "" })} />
+            <Button variant="ghost" label={tr("Your own")} icon={<Icon icon={glyph("plus")} />} onClick={() => addLine({ id: newId(), name: "", amount: "" })} />
           </HStack>
         </VStack>
       )}

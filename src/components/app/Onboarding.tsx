@@ -32,6 +32,7 @@ import { setPrefs } from "@/lib/prefs";
 import { AREA_MAX, cleanArea, type AgeRange, type Work } from "@/lib/aboutYou";
 import { BRAND } from "@/lib/brand";
 import { AgePicker, SetupPreview, WhoForStep, WorkStep, type FirstSpace } from "./SetupSteps";
+import { tr, trNode } from "@/lib/i18n";
 
 /** Saves the monthly budget answered at setup (WCW-082) on the space just made. Never blocks setup. */
 function withBudget(spaceId: string, first: FirstSpace) {
@@ -82,7 +83,7 @@ export function Onboarding({ setupOnly = false, onDone }: { setupOnly?: boolean;
       <SetupFlow
         onFinish={(first, name) => withBudget(actions.completeOnboarding(name, first), first)}
         onAccount={cloudEnabled ? () => setMode("signup") : undefined}
-        footer={cloudEnabled ? "Everything stays on this device. You can create an account later in You." : "No account needed: without one, your data stays on this device. No tracking."}
+        footer={cloudEnabled ? tr("Everything stays on this device. You can create an account later in You.") : tr("No account needed: without one, your data stays on this device. No tracking.")}
       />
     );
   }
@@ -92,7 +93,7 @@ export function Onboarding({ setupOnly = false, onDone }: { setupOnly?: boolean;
     return (
       <Shell>
         <Card padding={6} elevation="med" width="100%">
-          <Text color="secondary" aria-busy="true" role="status" justify="center">Setting up your account…</Text>
+          <Text color="secondary" aria-busy="true" role="status" justify="center">{tr("Setting up your account…")}</Text>
         </Card>
       </Shell>
     );
@@ -107,10 +108,10 @@ export function Onboarding({ setupOnly = false, onDone }: { setupOnly?: boolean;
           <AuthCard key={mode} mode={mode} onMode={(m) => { setCodeSent(false); setMode(m); }} onSent={setCodeSent} />
           <VStack gap={2} hAlign="center" width="100%">
             <Text type="supporting" color="secondary" justify="center" textWrap="pretty">
-              Free, no card needed. No ads. See our <Link href="/terms" type="supporting">Terms</Link> and <Link href="/privacy" type="supporting">Privacy Policy</Link>.
+              {trNode("Free, no card needed. No ads. See our {terms} and {privacy}.", { terms: <Link href="/terms" type="supporting">{tr("Terms")}</Link>, privacy: <Link href="/privacy" type="supporting">{tr("Privacy Policy")}</Link> })}
             </Text>
             <Text type="supporting" color="secondary" justify="center">
-              <button type="button" className="inline-link quiet-link" onClick={() => setMode("local")}>Use it on this device without an account</button>
+              <button type="button" className="inline-link quiet-link" onClick={() => setMode("local")}>{tr("Use it on this device without an account")}</button>
             </Text>
           </VStack>
         </VStack>
@@ -144,13 +145,13 @@ function AuthCard({ mode, onMode, onSent }: { mode: "signup" | "signin"; onMode:
     try {
       await fn();
     } catch (e) {
-      setMsg(e instanceof AuthError ? e.message : "Something went wrong. Try again.");
+      setMsg(e instanceof AuthError ? e.message : tr("Something went wrong. Try again."));
     } finally {
       setBusy(false);
     }
   };
   const send = () => {
-    if (signup && !name.trim()) { setNameErr("Add your first name so your people know it’s you."); return; }
+    if (signup && !name.trim()) { setNameErr(tr("Add your first name so your people know it’s you.")); return; }
     void run(async () => {
       const to = await sendCode(email, signup ? name.trim() : undefined);
       if (signup) { actions.setName(name.trim()); markSetupPending(); noteSignupStep("signup_code_sent"); }
@@ -165,15 +166,15 @@ function AuthCard({ mode, onMode, onSent }: { mode: "signup" | "signin"; onMode:
   return (
     <Card padding={6} elevation="med" width="100%">
       <VStack gap={5} hAlign="stretch">
-        {signup && <ProgressBar label={`Step ${step} of 3`} isLabelHidden value={(step / 3) * 100} />}
+        {signup && <ProgressBar label={tr("Step {step} of {total}", { step, total: 3 })} isLabelHidden value={(step / 3) * 100} />}
         <VStack gap={1.5} hAlign="center">
           <Heading level={1} type="display-3" textWrap="balance" justify="center">
-            {sentTo ? "Check your email" : signup ? "Create your free account" : "Welcome back"}
+            {sentTo ? tr("Check your email") : signup ? tr("Create your free account") : tr("Welcome back")}
           </Heading>
           <Text color="secondary" justify="center" textWrap="pretty">
             {sentTo
-              ? <>Enter the code we sent to <strong>{sentTo}</strong>.</>
-              : signup ? "Find time, make plans, do life together. In sync on every phone." : "Sign in with a code we email you. No password."}
+              ? trNode("Enter the code we sent to {email}.", { email: <strong>{sentTo}</strong> })
+              : signup ? tr("Find time, make plans, do life together. In sync on every phone.") : tr("Sign in with a code we email you. No password.")}
           </Text>
         </VStack>
 
@@ -184,9 +185,9 @@ function AuthCard({ mode, onMode, onSent }: { mode: "signup" | "signin"; onMode:
             <VStack gap={3}>
               {signup && (
                 <TextInput
-                  label="First name"
+                  label={tr("First name")}
                   isLabelHidden
-                  placeholder="First name"
+                  placeholder={tr("First name")}
                   value={name}
                   onChange={(v) => { setName(v.slice(0, 40)); if (nameErr) setNameErr(""); }}
                   autoComplete="given-name"
@@ -199,9 +200,9 @@ function AuthCard({ mode, onMode, onSent }: { mode: "signup" | "signin"; onMode:
               )}
               <TextInput
                 type="email"
-                label="Email"
+                label={tr("Email")}
                 isLabelHidden
-                placeholder="Email address"
+                placeholder={tr("Email address")}
                 value={email}
                 onChange={(v) => { setEmail(v); if (msg) setMsg(""); }}
                 autoComplete="email"
@@ -215,14 +216,14 @@ function AuthCard({ mode, onMode, onSent }: { mode: "signup" | "signin"; onMode:
                 size="lg"
                 status={msg ? { type: "error", message: msg } : undefined}
               />
-              <Button type="submit" variant="primary" size="lg" width="100%" label={signup ? "Create account" : "Email me a code"} isLoading={busy} />
+              <Button type="submit" variant="primary" size="lg" width="100%" label={signup ? tr("Create account") : tr("Email me a code")} isLoading={busy} />
             </VStack>
           </form>
         ) : (
           <form noValidate onSubmit={(e) => { e.preventDefault(); verify(); }}>
             <VStack gap={4} hAlign="center">
               <CodeInput
-                label="Sign-in code"
+                label={tr("Sign-in code")}
                 value={code}
                 onChange={(c) => { setCode(c); if (msg) setMsg(""); }}
                 isInvalid={!!msg}
@@ -232,13 +233,13 @@ function AuthCard({ mode, onMode, onSent }: { mode: "signup" | "signin"; onMode:
                 autoFocus
               />
               {msg && <FieldStatus type="error" variant="detached" id={errId} message={msg} />}
-              <Button type="submit" variant="primary" size="lg" width="100%" label={signup ? "Verify email" : "Sign in"} isLoading={busy} isDisabled={code.length < 6} />
+              <Button type="submit" variant="primary" size="lg" width="100%" label={signup ? tr("Verify email") : tr("Sign in")} isLoading={busy} isDisabled={code.length < 6} />
               <VStack gap={2} hAlign="center">
                 <Text type="supporting" color="secondary" justify="center">
-                  Nothing yet? Check spam, or <button type="button" className="inline-link" disabled={busy} onClick={send}>send a new code</button>
+                  {trNode("Nothing yet? Check spam, or {resend}", { resend: <button type="button" className="inline-link" disabled={busy} onClick={send}>{tr("send a new code")}</button> })}
                 </Text>
                 <Text type="supporting" color="secondary" justify="center">
-                  Wrong address? <button type="button" className="inline-link" disabled={busy} onClick={() => { setSentTo(null); setCode(""); setMsg(""); onSent(false); }}>Change email</button>
+                  {trNode("Wrong address? {change}", { change: <button type="button" className="inline-link" disabled={busy} onClick={() => { setSentTo(null); setCode(""); setMsg(""); onSent(false); }}>{tr("Change email")}</button> })}
                 </Text>
               </VStack>
             </VStack>
@@ -247,11 +248,10 @@ function AuthCard({ mode, onMode, onSent }: { mode: "signup" | "signin"; onMode:
 
         {!sentTo && (
           <>
-            <Divider label="or" />
+            <Divider label={tr("or")} />
             <FriendLink />
             <Text type="supporting" color="secondary" justify="center">
-              {signup ? "Already have an account? " : "New here? "}
-              <button type="button" className="inline-link" onClick={() => onMode(signup ? "signin" : "signup")}>{signup ? "Sign in" : "Create a free account"}</button>
+              {trNode(signup ? "Already have an account? {link}" : "New here? {link}", { link: <button type="button" className="inline-link" onClick={() => onMode(signup ? "signin" : "signup")}>{signup ? tr("Sign in") : tr("Create a free account")}</button> })}
             </Text>
           </>
         )}
@@ -268,7 +268,7 @@ function Shell({ step, of, footer, wide = false, children }: { step?: number; of
         <img src="/brand/mark.svg" alt="" width={40} height={33} />
         <Text weight="bold" size="lg">WeCanWhen</Text>
       </HStack>
-      {step && of ? <ProgressBar label={`Step ${step} of ${of}`} isLabelHidden value={(step / of) * 100} /> : null}
+      {step && of ? <ProgressBar label={tr("Step {step} of {total}", { step, total: of })} isLabelHidden value={(step / of) * 100} /> : null}
       {children}
       {footer && <Text type="supporting" color="secondary" justify="center">{footer}</Text>}
     </VStack>
@@ -304,7 +304,7 @@ function SetupFlow({ knownName, onFinish, onAccount, footer }: { knownName?: str
     window.scrollTo(0, 0);
   }, [step]);
   const next = () => {
-    if (askName && !name.trim()) return setNameErr("Add your first name.");
+    if (askName && !name.trim()) return setNameErr(tr("Add your first name."));
     if (!age) return setNameErr("");
     setStep(1);
   };
@@ -313,7 +313,7 @@ function SetupFlow({ knownName, onFinish, onAccount, footer }: { knownName?: str
     try {
       onFinish(first, name.trim());
     } catch (e) {
-      setErr(e instanceof ActionError ? e.message : "Couldn’t create the space. Try again.");
+      setErr(e instanceof ActionError ? e.message : tr("Couldn’t create the space. Try again."));
     }
   };
 
@@ -323,25 +323,25 @@ function SetupFlow({ knownName, onFinish, onAccount, footer }: { knownName?: str
         <img src="/brand/mark.svg" alt="" width={36} height={30} />
         <Text weight="semibold" size="lg">{BRAND.wordmark}</Text>
       </HStack>
-      <Stepper activeStep={step} label="Setup progress" density="compact" onStepClick={(i) => { if (i < step) setStep(i); }}>
-        <Step step={0} label="You" />
-        <Step step={1} label="Work" />
-        <Step step={2} label="People" />
+      <Stepper activeStep={step} label={tr("Setup progress")} density="compact" onStepClick={(i) => { if (i < step) setStep(i); }}>
+        <Step step={0} label={tr("You")} />
+        <Step step={1} label={tr("Work")} />
+        <Step step={2} label={tr("People")} />
       </Stepper>
       <Card padding={6} elevation="med">
         {step === 0 && (
           <form key="s0" className="onboard-step" noValidate onSubmit={(e) => { e.preventDefault(); next(); }}>
             <VStack gap={5}>
               <VStack gap={2}>
-                <Heading level={1} type="display-2" textWrap="balance">{askName ? "Welcome to WeCanWhen" : `Welcome, ${name}`}</Heading>
-                <Text size="lg" color="secondary" textWrap="pretty">{askName ? "Find time. Make plans. Do life together. A few quick questions and you’re in." : "Your account is ready. A few quick questions and you’re in."}</Text>
+                <Heading level={1} type="display-2" textWrap="balance">{askName ? tr("Welcome to WeCanWhen") : tr("Welcome, {name}", { name })}</Heading>
+                <Text size="lg" color="secondary" textWrap="pretty">{askName ? tr("Find time. Make plans. Do life together. A few quick questions and you’re in.") : tr("Your account is ready. A few quick questions and you’re in.")}</Text>
               </VStack>
               {askName && (
                 <TextInput
-                  label="What should we call you?"
+                  label={tr("What should we call you?")}
                   value={name}
                   onChange={(v) => { setName(v); if (nameErr) setNameErr(""); }}
-                  placeholder="Your first name"
+                  placeholder={tr("Your first name")}
                   autoComplete="given-name"
                   hasAutoFocus
                   enterKeyHint="next"
@@ -351,21 +351,21 @@ function SetupFlow({ knownName, onFinish, onAccount, footer }: { knownName?: str
               )}
               <AgePicker value={age} onChange={setAge} />
               <TextInput
-                label="Your town or area"
+                label={tr("Your town or area")}
                 isOptional
-                description="For your time zone and places to meet. A town is enough, no street address."
+                description={tr("For your time zone and places to meet. A town is enough, no street address.")}
                 value={area}
                 onChange={(v) => setArea(v.slice(0, AREA_MAX))}
-                placeholder="Town or neighbourhood"
+                placeholder={tr("Town or neighbourhood")}
                 autoComplete="address-level2"
                 enterKeyHint="next"
                 size="lg"
               />
-              <Button type="submit" variant="primary" size="lg" width="100%" label="Continue" isDisabled={(askName && !name.trim()) || !age} />
+              <Button type="submit" variant="primary" size="lg" width="100%" label={tr("Continue")} isDisabled={(askName && !name.trim()) || !age} />
               {askName && (
                 <VStack gap={1}>
-                  {!cloudEnabled && <Button variant="ghost" width="100%" label="Just exploring? Try it with demo data" onClick={() => actions.loadDemo(name.trim())} />}
-                  {onAccount && <Button variant="ghost" width="100%" label="Create a free account instead" onClick={onAccount} />}
+                  {!cloudEnabled && <Button variant="ghost" width="100%" label={tr("Just exploring? Try it with demo data")} onClick={() => actions.loadDemo(name.trim())} />}
+                  {onAccount && <Button variant="ghost" width="100%" label={tr("Create a free account instead")} onClick={onAccount} />}
                 </VStack>
               )}
             </VStack>
@@ -398,14 +398,14 @@ function FriendLink() {
   const [err, setErr] = useState("");
   const go = () => {
     const to = friendLinkTarget(link, window.location.origin);
-    if (!to) { setErr("That isn’t a WeCanWhen link. Copy the whole link from the message."); return; }
+    if (!to) { setErr(tr("That isn’t a WeCanWhen link. Copy the whole link from the message.")); return; }
     window.location.assign(to);
   };
   if (!open) {
     return (
       <VStack gap={2}>
-        <Button variant="secondary" size="lg" width="100%" label="Open a friend’s link" icon={<Icon icon={glyph("link")} />} onClick={() => setOpen(true)} />
-        <Text type="supporting" color="secondary" justify="center">Got a free-time link? Answer as a guest, no account.</Text>
+        <Button variant="secondary" size="lg" width="100%" label={tr("Open a friend’s link")} icon={<Icon icon={glyph("link")} />} onClick={() => setOpen(true)} />
+        <Text type="supporting" color="secondary" justify="center">{tr("Got a free-time link? Answer as a guest, no account.")}</Text>
       </VStack>
     );
   }
@@ -413,7 +413,7 @@ function FriendLink() {
     <form noValidate onSubmit={(e) => { e.preventDefault(); go(); }}>
       <VStack gap={3}>
         <TextInput
-          label="Paste the link they sent you"
+          label={tr("Paste the link they sent you")}
           value={link}
           onChange={(v) => { setLink(v); if (err) setErr(""); }}
           placeholder="wecanwhen.app/t#…"
@@ -427,8 +427,8 @@ function FriendLink() {
           size="lg"
           status={err ? { type: "error", message: err } : undefined}
         />
-        <Button type="submit" variant="secondary" size="lg" width="100%" label="Open link" isDisabled={!link.trim()} />
-        <Text type="supporting" color="secondary" justify="center" textWrap="pretty">Free-time links open as a guest. An invite to a shared space asks for your email.</Text>
+        <Button type="submit" variant="secondary" size="lg" width="100%" label={tr("Open link")} isDisabled={!link.trim()} />
+        <Text type="supporting" color="secondary" justify="center" textWrap="pretty">{tr("Free-time links open as a guest. An invite to a shared space asks for your email.")}</Text>
       </VStack>
     </form>
   );

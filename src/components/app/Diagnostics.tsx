@@ -9,6 +9,7 @@ import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
 import { useUndoToast } from "@/components/ui/kit";
 import { APP_VERSION, clearErrors, diagnosticsReport, readErrors, serviceWorkerVersion } from "@/lib/diagnostics";
+import { tr, trn } from "@/lib/i18n";
 import "@/components/ui/refine.css";
 
 /**
@@ -29,39 +30,39 @@ export function Diagnostics() {
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(diagnosticsReport(sw));
-      say("Report copied. Paste it into your message to support.");
+      say(tr("Report copied. Paste it into your message to support."));
     } catch {
-      say("Couldn’t copy on this browser.");
+      say(tr("Couldn’t copy on this browser."));
     }
   };
 
   return (
-    <VStack gap={3} as="section" aria-label="About this version">
+    <VStack gap={3} as="section" aria-label={tr("About this version")}>
       <Card>
         <Collapsible
           key={count ? "open" : "closed"}
           defaultIsOpen={!!count}
           trigger={
             <HStack gap={2} vAlign="center">
-              <Text weight="semibold">Troubleshooting</Text>
-              {count ? <Badge variant="warning" label={`${count} ${count === 1 ? "error" : "errors"}`} /> : null}
+              <Text weight="semibold">{tr("Troubleshooting")}</Text>
+              {count ? <Badge variant="warning" label={trn(count, "{n} error", "{n} errors")} /> : null}
             </HStack>
           }
         >
           <VStack gap={3}>
             <Text type="supporting" color="secondary" textWrap="pretty">
-              {count ? `${count} recent ${count === 1 ? "error was" : "errors were"} logged on this device. ` : ""}
-              If something goes wrong, the app notes the error here, on this device only. Nothing is sent unless you copy the report and send it yourself.
+              {count ? `${trn(count, "{n} recent error was logged on this device.", "{n} recent errors were logged on this device.")} ` : ""}
+              {tr("If something goes wrong, the app notes the error here, on this device only. Nothing is sent unless you copy the report and send it yourself.")}
             </Text>
             <HStack gap={2}>
-              <Button variant="secondary" width="100%" label="Copy diagnostics" onClick={copy} />
-              <Button variant="secondary" width="100%" label="Clear log" isDisabled={!count} onClick={() => { clearErrors(); setCount(0); say("Error log cleared."); }} />
+              <Button variant="secondary" width="100%" label={tr("Copy diagnostics")} onClick={copy} />
+              <Button variant="secondary" width="100%" label={tr("Clear log")} isDisabled={!count} onClick={() => { clearErrors(); setCount(0); say(tr("Error log cleared.")); }} />
             </HStack>
           </VStack>
         </Collapsible>
       </Card>
       <Text type="supporting" color="secondary" className="tnum you-version" data-testid="app-version">
-        WeCanWhen · Version {APP_VERSION}
+        WeCanWhen · {tr("Version {v}", { v: APP_VERSION })}
       </Text>
     </VStack>
   );

@@ -60,7 +60,7 @@ export function report(messages, keys) {
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const keys = collectKeys();
   const want = process.argv[process.argv.indexOf("--missing") + 1];
-  for (const lang of ["cs", "pl", "uk"]) {
+  for (const lang of ["cs", "pl", "uk", "bg"]) {
     const { default: messages } = await import(join(root, "src/lib/i18n/messages", `${lang}.json`), { with: { type: "json" } });
     const r = report(messages, keys);
     console.log(`${lang}: ${r.total - r.missing.length}/${r.total} translated, ${r.unused.length} unused`);

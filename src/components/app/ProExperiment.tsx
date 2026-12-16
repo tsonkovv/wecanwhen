@@ -21,6 +21,7 @@ import { haptic } from "@/lib/prefs";
 import { lockedFeatureView, trialLine } from "@/lib/domain/proExperiment";
 import { countProStep, useProExperiment } from "@/lib/cloud/proExperiment";
 import { useProSpaces } from "@/lib/proSpaces";
+import { tr, trn, useI18n } from "@/lib/i18n";
 
 function proHref(spaceId: string) {
   return `/app/pro?space=${encodeURIComponent(spaceId)}`;
@@ -32,13 +33,13 @@ function StartTrial({ spaceName, days, start, onStarted }: { spaceName: string; 
   return (
     <VStack gap={3}>
       <Text textWrap="pretty">
-        Everyone in {spaceName} gets Pro for {days} days. No card, nothing to cancel. When it ends you keep everything you made; only the Pro extras pause.
+        {trn(days, "Everyone in {space} gets Pro for {n} day. No card, nothing to cancel. When it ends you keep everything you made; only the Pro extras pause.", "Everyone in {space} gets Pro for {n} days. No card, nothing to cancel. When it ends you keep everything you made; only the Pro extras pause.", { space: spaceName })}
       </Text>
       <Button
         variant="primary"
         size="lg"
         width="100%"
-        label={busy ? "Starting…" : `Start ${days} free days`}
+        label={busy ? tr("Starting…") : trn(days, "Start {n} free day", "Start {n} free days")}
         isLoading={busy}
         onClick={async () => {
           setBusy(true);
@@ -47,7 +48,7 @@ function StartTrial({ spaceName, days, start, onStarted }: { spaceName: string; 
             await start();
             onStarted?.();
           } catch (e) {
-            setError(e instanceof Error ? e.message : "The trial could not start. Please try again.");
+            setError(e instanceof Error ? e.message : tr("The trial could not start. Please try again."));
           } finally {
             setBusy(false);
           }
@@ -80,6 +81,7 @@ export function ProLockedSheet({
   /** One sentence on what it does for them. */
   what: string;
 }) {
+  useI18n();
   const { state, start } = useProExperiment(spaceId);
   const paid = useProSpaces().has(spaceId);
   const [now] = useState(() => Date.now());
@@ -103,18 +105,18 @@ export function ProLockedSheet({
           <Text color="secondary" textWrap="pretty">{what}</Text>
         </VStack>
         {view === "open" ? (
-          <Text>Pro is on in {spaceName}.</Text>
+          <Text>{tr("Pro is on in {space}.", { space: spaceName })}</Text>
         ) : view === "trial_offer" && state ? (
           <StartTrial spaceName={spaceName} days={state.trial_days} start={start} onStarted={() => onOpenChange(false)} />
         ) : (
           <VStack gap={3}>
             <Text textWrap="pretty">
-              This is part of Pro: {PRO_PRICE_LABELS.EUR.annual} a year for the whole space, not per person. Everything you use for free stays free.
+              {tr("This is part of Pro: {price} a year for the whole space, not per person. Everything you use for free stays free.", { price: PRO_PRICE_LABELS.EUR.annual })}
             </Text>
-            <Button variant="primary" size="lg" width="100%" label="See Pro" href={proHref(spaceId)} onClick={() => countProStep(variant, "see_pro_tapped")} />
+            <Button variant="primary" size="lg" width="100%" label={tr("See Pro")} href={proHref(spaceId)} onClick={() => countProStep(variant, "see_pro_tapped")} />
           </VStack>
         )}
-        <Button variant="ghost" width="100%" label="Not now" onClick={() => onOpenChange(false)} />
+        <Button variant="ghost" width="100%" label={tr("Not now")} onClick={() => onOpenChange(false)} />
       </VStack>
     </BottomSheet>
   );
@@ -122,6 +124,7 @@ export function ProLockedSheet({
 
 /** One quiet line under a space's name: days left near the end, then a week-long note that it ended. */
 export function TrialLine({ spaceId }: { spaceId: string }) {
+  useI18n();
   const { state } = useProExperiment(spaceId);
   const paid = useProSpaces().has(spaceId);
   const [now] = useState(() => Date.now());
@@ -136,14 +139,15 @@ export function TrialLine({ spaceId }: { spaceId: string }) {
   if (!line) return null;
   return (
     <HStack gap={2} vAlign="center" justify="between" wrap="wrap">
-      <Text type="supporting" color="secondary" textWrap="pretty">{line.text}</Text>
-      <Button variant="ghost" size="sm" label={line.kind === "ending" ? "Keep Pro" : "See Pro"} href={proHref(spaceId)} onClick={() => countProStep(variant, "see_pro_tapped")} />
+      <Text type="supporting" color="secondary" textWrap="pretty">{line.kind === "ending" ? (line.daysLeft === 1 ? tr("Last day of Pro.") : trn(line.daysLeft, "{n} day of Pro left.", "{n} days of Pro left.")) : tr(line.text)}</Text>
+      <Button variant="ghost" size="sm" label={line.kind === "ending" ? tr("Keep Pro") : tr("See Pro")} href={proHref(spaceId)} onClick={() => countProStep(variant, "see_pro_tapped")} />
     </HStack>
   );
 }
 
 /** On the Pro page: the trial offer for the space being upgraded, when it is in the trial group. */
 export function ProTrialCard({ spaceId, spaceName }: { spaceId: string; spaceName: string }) {
+  useI18n();
   const { state, start } = useProExperiment(spaceId);
   const paid = useProSpaces().has(spaceId);
   const [now] = useState(() => Date.now());
@@ -156,7 +160,7 @@ export function ProTrialCard({ spaceId, spaceName }: { spaceId: string; spaceNam
   return (
     <Card padding={4}>
       <VStack gap={3}>
-        <Text weight="semibold">Try Pro in {spaceName} first</Text>
+        <Text weight="semibold">{tr("Try Pro in {space} first", { space: spaceName })}</Text>
         <StartTrial spaceName={spaceName} days={state.trial_days} start={start} />
       </VStack>
     </Card>

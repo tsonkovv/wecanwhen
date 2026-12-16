@@ -8,13 +8,14 @@ import { VStack } from "@astryxdesign/core/VStack";
 import { glyph } from "@/components/ui/glyph";
 import { useBuySuggestions } from "@/lib/buys";
 import { haptic } from "@/lib/prefs";
+import { tr } from "@/lib/i18n";
 
 export function BuyAgain({ spaceId, onList, onPick }: { spaceId: string; onList: string[]; onPick: (title: string) => void }) {
   const items = useBuySuggestions(spaceId, onList);
   if (!items.length) return null;
   return (
     <VStack gap={2}>
-      <Text type="supporting" color="secondary" id={`buy-again-${spaceId}`}>Often on your list</Text>
+      <Text type="supporting" color="secondary" id={`buy-again-${spaceId}`}>{tr("Often on your list")}</Text>
       <HStack gap={2} wrap="wrap" role="group" aria-labelledby={`buy-again-${spaceId}`}>
         {items.map((t) => (
           <span key={t} className="quick-chip">

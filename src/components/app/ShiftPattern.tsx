@@ -13,6 +13,7 @@ import { addDays, fmtWeekdayNarrow, todayISO } from "@/lib/dates";
 import { ROTATIONS, rotationById, shiftOn } from "@/lib/domain/rotation";
 import { weekStartDay } from "@/lib/prefs";
 import { ME } from "@/lib/store";
+import { tr, useI18n } from "@/lib/i18n";
 
 /**
  * Shift workers fill 4 weeks in one go from a common rota (WCW-049). Only empty days
@@ -23,29 +24,30 @@ export function ShiftPattern({ members, onApply }: { members: { id: string; name
   const [rotationId, setRotationId] = useState(ROTATIONS[0].id);
   const [start, setStart] = useState(todayISO());
   const [offFree, setOffFree] = useState(true);
+  useI18n();
   const r = rotationById(rotationId)!;
   // A one-week preview so the person can check the cycle lines up with their roster.
   const preview = Array.from({ length: 7 }, (_, i) => addDays(todayISO(), i)).map((d) => ({ d, sh: shiftOn(r, start, d) }));
-  const word = { day: "Day", night: "Night", long: "24 h", off: "Off" } as const;
+  const word = { day: tr("Day"), night: tr("Night"), long: tr("24 h"), off: tr("Off") };
   return (
     <form noValidate onSubmit={(e) => { e.preventDefault(); onApply(memberId, rotationId, start, offFree); }}>
       <VStack gap={4}>
         <VStack gap={0.5}>
-          <Heading level={2}>Shift pattern</Heading>
-          <Text color="secondary">Fill the next 4 weeks from a rota. Shifts count as busy, and days you already filled in stay as they are.</Text>
+          <Heading level={2}>{tr("Shift pattern")}</Heading>
+          <Text color="secondary">{tr("Fill the next 4 weeks from a rota. Shifts count as busy, and days you already filled in stay as they are.")}</Text>
         </VStack>
         {members.length > 1 && (
-          <Selector label="Whose shifts" presentation="adaptive" value={memberId} onChange={(v) => v && setMemberId(v)} options={members.map((m) => ({ value: m.id, label: m.name }))} />
+          <Selector label={tr("Whose shifts")} presentation="adaptive" value={memberId} onChange={(v) => v && setMemberId(v)} options={members.map((m) => ({ value: m.id, label: m.name }))} />
         )}
-        <Selector label="Pattern" presentation="adaptive" value={rotationId} onChange={(v) => v && setRotationId(v)} options={ROTATIONS.map((x) => ({ value: x.id, label: x.label, description: x.hint }))} />
-        {!r.weekly && <DateInput label="First day of the cycle" description="The first working day of your current block." value={asDate(start)} onChange={(v) => v && setStart(v)} format="date_weekday" weekStartsOn={weekStartDay()} />}
-        <HStack gap={1} wrap="wrap" aria-label="This week">
+        <Selector label={tr("Pattern")} presentation="adaptive" value={rotationId} onChange={(v) => v && setRotationId(v)} options={ROTATIONS.map((x) => ({ value: x.id, label: tr(x.label), description: tr(x.hint) }))} />
+        {!r.weekly && <DateInput label={tr("First day of the cycle")} description={tr("The first working day of your current block.")} value={asDate(start)} onChange={(v) => v && setStart(v)} format="date_weekday" weekStartsOn={weekStartDay()} />}
+        <HStack gap={1} wrap="wrap" aria-label={tr("This week")}>
           {preview.map(({ d, sh }) => (
             <span key={d} className={`rota-day is-${sh.kind}`}><span>{fmtWeekdayNarrow(d)}</span><strong>{word[sh.kind]}</strong></span>
           ))}
         </HStack>
-        <CheckboxInput label="Count days off as free 08:00–22:00" value={offFree} onChange={setOffFree} />
-        <Button type="submit" variant="primary" size="lg" width="100%" label="Fill 4 weeks" />
+        <CheckboxInput label={tr("Count days off as free 08:00–22:00")} value={offFree} onChange={setOffFree} />
+        <Button type="submit" variant="primary" size="lg" width="100%" label={tr("Fill 4 weeks")} />
       </VStack>
     </form>
   );

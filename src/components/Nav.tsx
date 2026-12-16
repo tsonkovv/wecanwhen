@@ -36,6 +36,7 @@ export function Nav() {
         <Link href={href} className="tab" aria-current={on ? "page" : undefined} data-tour={`nav-${tour}`} onClick={() => { if (!on) haptic("tap"); }}>
           <span className="nav-pill" aria-hidden />
           <Icon />
+          {/* The tab can need a shorter word than the screen title (Bulgarian, WCW-099). */}
           <span className="tab-label"><span>{tour === "spaces" ? trc("tab", "Spaces") : tr(label)}</span></span>
         </Link>
       </li>

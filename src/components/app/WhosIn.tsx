@@ -14,18 +14,20 @@ import { glyph } from "@/components/ui/glyph";
 import { celebrate } from "@/lib/celebrate";
 import { SharePlanButton } from "./SharePlanButton";
 import { haptic } from "@/lib/prefs";
-import { fmtDateLong, fmtTime, isoFromMs, stampParts } from "@/lib/dates";
+import { fmtDateLong, isoFromMs, stampParts, fmtTimeRange } from "@/lib/dates";
 import { hueFor } from "@/components/ui/spaceHue";
 import { InviteCard } from "./InviteCard";
 import { ANSWER_LABEL, ANSWERS, goingIds, tally } from "@/lib/domain/whosIn";
+import { tr, useI18n } from "@/lib/i18n";
 import { actions, memberName, spaceById, type CalEvent, type State } from "@/lib/store";
 
 export function WhosIn({ s, event, canSplit, onSplit }: { s: State; event: CalEvent; canSplit: boolean; onSplit: (among: string[]) => void }) {
+  useI18n();
   const sp = spaceById(s, event.spaceId);
   const ids = sp?.members.map((m) => m.id) ?? [];
   const t = tally(event.rsvp, ids);
   const going = goingIds(event.rsvp, ids);
-  const time = event.allDay ? "All day" : `${fmtTime(event.start)}–${fmtTime(event.end)}`;
+  const time = event.allDay ? tr("All day") : fmtTimeRange(event.start, event.end);
   const stamp = stampParts(event.start);
   return (
     <VStack gap={4}>
@@ -41,9 +43,9 @@ export function WhosIn({ s, event, canSplit, onSplit }: { s: State; event: CalEv
       >
       <VStack gap={3}>
       <Text key={`${t.going}-${t.maybe}-${t.no}`} weight="semibold" role="status" className="whosin-tally">
-        {t.going} going · {t.maybe} maybe · {t.no} can’t{t.waiting ? ` · ${t.waiting} not answered` : ""}
+        {tr("{going} going · {maybe} maybe · {no} can’t", { going: t.going, maybe: t.maybe, no: t.no })}{t.waiting ? ` · ${tr("{n} not answered", { n: t.waiting })}` : ""}
       </Text>
-      <VStack gap={3} role="list" aria-label="Who’s in">
+      <VStack gap={3} role="list" aria-label={tr("Who’s in")}>
         {ids.map((id) => {
           const name = memberName(s, id);
           return (
@@ -54,7 +56,7 @@ export function WhosIn({ s, event, canSplit, onSplit }: { s: State; event: CalEv
                   <ToggleButton
                     key={a}
                     size="md"
-                    label={`${name}: ${ANSWER_LABEL[a]}`}
+                    label={`${name}: ${tr(ANSWER_LABEL[a])}`}
                     isPressed={event.rsvp?.[id] === a}
                     pressedIcon={<Icon icon={glyph("check")} />}
                     onPressedChange={(on) => {
@@ -66,7 +68,7 @@ export function WhosIn({ s, event, canSplit, onSplit }: { s: State; event: CalEv
                       else if (on) haptic(a === "going" ? "success" : "tap");
                     }}
                   >
-                    {ANSWER_LABEL[a]}
+                    {tr(ANSWER_LABEL[a])}
                   </ToggleButton>
                 ))}
               </HStack>
@@ -82,7 +84,7 @@ export function WhosIn({ s, event, canSplit, onSplit }: { s: State; event: CalEv
           variant={going.length ? "primary" : "secondary"}
           size="lg"
           width="100%"
-          label={going.length ? `Split a cost between the ${going.length} going` : "Split a cost"}
+          label={going.length ? tr("Split a cost between the {n} going", { n: going.length }) : tr("Split a cost")}
           onClick={() => onSplit(going)}
         />
       )}

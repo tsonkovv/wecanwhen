@@ -21,8 +21,8 @@ import { Tile, useUndoToast } from "@/components/ui/kit";
 import { hueFor } from "@/components/ui/spaceHue";
 import { cloudEnabled } from "@/lib/cloud/client";
 import { withHidden, withoutHidden } from "@/lib/inviteFirst";
-import { useI18n } from "@/lib/i18n";
 import { getPrefs, haptic, setPrefs } from "@/lib/prefs";
+import { tr } from "@/lib/i18n";
 import "./invite-first.css";
 
 /** Longest the fold may take before the card is dropped anyway (reduced motion skips transitionend). */
@@ -33,7 +33,6 @@ let restored: string | null = null;
 export function InviteFirst({ spaceId, spaceName, kind }: { spaceId: string; spaceName: string; kind: string }) {
   const href = `/app/space?id=${encodeURIComponent(spaceId)}&tab=people`;
   const undoToast = useUndoToast();
-  const { tr } = useI18n();
   const [leaving, setLeaving] = useState(false);
   const [back] = useState(() => restored === spaceId);
   const done = useRef(false);
