@@ -37,6 +37,8 @@
     inline-size: 28px; block-size: 28px; color: var(--color-text-secondary);
   }
   .you-row-icon svg { inline-size: 22px; block-size: 22px; }
+  /* Your setup (WCW-116): a done step keeps a green tick where its icon was. */
+  .you-row-icon.is-done { color: var(--color-icon-success); }
 
   /* Pro: the one featured card on the screen. */
   .you-pro {
