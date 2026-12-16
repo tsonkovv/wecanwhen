@@ -124,7 +124,7 @@ export default function TodayPage() {
         }
       />
       <SpaceFilter s={s} />
-      {toFill && <InviteFirst spaceId={toFill.id} spaceName={toFill.name} kind={toFill.kind} />}
+      {toFill && <InviteFirst spaceId={toFill.id} spaceName={spaceLabel(toFill)} kind={toFill.kind} />}
 
       {shown.map((w) => (
         <Fragment key={w}>
