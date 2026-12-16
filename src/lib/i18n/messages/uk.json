@@ -201,7 +201,7 @@
   "Know when a to-do is yours": "Знай, коли справа твоя",
   "Now it can remind you": "Тепер він може нагадувати",
   "An hour before a plan, when a poll needs your vote, and when someone answers Who’s in. Quiet at night, and only a few a day.": "За годину до плану, коли опитування чекає на твій голос і коли хтось відповідає в Хто йде. Уночі тиша, і лише кілька на день.",
-  "Alerts are on": "Сповіщення ввімкнено",
+  "Alerts are on": "Сповіщення увімкнено",
   "Choose which ones you get in Settings, under Notifications. You can switch them off there any time.": "Які саме отримувати, обери в Налаштуваннях, у розділі Сповіщення. Там же їх можна будь-коли вимкнути.",
   "They start once you sign in, so your shared plans can reach this phone. Choose which ones in Settings, under Notifications.": "Вони почнуть приходити, щойно ти ввійдеш, щоб спільні плани діставалися цього телефона. Які саме, обери в Налаштуваннях, у розділі Сповіщення.",
   "Alerts need the Home Screen": "Для сповіщень потрібен початковий екран",
@@ -2090,5 +2090,12 @@
   "You’re in {space} with {name}": "Ти в {space} разом з {name}",
   "You’re in {space}": "Ти в {space}",
   "{name} joined {space}": "{name} приєднується до {space}",
+  "Your setup": "Твоє налаштування",
+  "Your setup is done": "Налаштування завершено",
+  "{done} of {total} done": "Готово {done} з {total}",
+  "Choose your picture": "Обери своє зображення",
+  "Your picture is in": "Зображення встановлено",
+  "Someone is in a space with you": "У просторі вже є хтось із тобою",
+  "WeCanWhen is on your phone": "WeCanWhen уже на твоєму телефоні",
   "Save {pct}%": "Економія {pct}%"
 }

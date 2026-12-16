@@ -2090,5 +2090,12 @@
   "You’re in {space} with {name}": "Jesteś w {space} z {name}",
   "You’re in {space}": "Jesteś w {space}",
   "{name} joined {space}": "{name} jest teraz w {space}",
+  "Your setup": "Twoja konfiguracja",
+  "Your setup is done": "Konfiguracja gotowa",
+  "{done} of {total} done": "Gotowe {done} z {total}",
+  "Choose your picture": "Wybierz swój obrazek",
+  "Your picture is in": "Obrazek ustawiony",
+  "Someone is in a space with you": "Ktoś jest już z tobą w przestrzeni",
+  "WeCanWhen is on your phone": "WeCanWhen jest na twoim telefonie",
   "Save {pct}%": "Oszczędzasz {pct}%"
 }

@@ -1952,5 +1952,12 @@
   "You’re in {space} with {name}": "Вече си в {space} с {name}",
   "You’re in {space}": "Вече си в {space}",
   "{name} joined {space}": "{name} се присъедини към {space}",
+  "Your setup": "Твоята настройка",
+  "Your setup is done": "Настройката е готова",
+  "{done} of {total} done": "Готово {done} от {total}",
+  "Choose your picture": "Избери своята картинка",
+  "Your picture is in": "Картинката ти е сложена",
+  "Someone is in a space with you": "Вече има някой с теб в пространство",
+  "WeCanWhen is on your phone": "WeCanWhen е на телефона ти",
   "Save {pct}%": "Спестяваш {pct}%"
 }
