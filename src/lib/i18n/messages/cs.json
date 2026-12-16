@@ -2090,5 +2090,12 @@
   "Paint when you’re usually busy, and Find time shows when you and the others are free.": "Zakresli, kdy obvykle nemáš čas, a Najít čas ukáže, kdy máte všichni volno.",
   "You’re in {space} with {name}": "Jsi v prostoru {space} s {name}",
   "You’re in {space}": "Jsi v prostoru {space}",
-  "{name} joined {space}": "{name} je teď v prostoru {space}"
+  "{name} joined {space}": "{name} je teď v prostoru {space}",
+  "Your setup": "Tvoje nastavení",
+  "Your setup is done": "Nastavení je hotové",
+  "{done} of {total} done": "Hotovo {done} z {total}",
+  "Choose your picture": "Vyber si obrázek",
+  "Your picture is in": "Obrázek je nastavený",
+  "Someone is in a space with you": "V prostoru už s tebou někdo je",
+  "WeCanWhen is on your phone": "WeCanWhen máš v telefonu"
 }

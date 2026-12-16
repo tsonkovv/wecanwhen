@@ -19,9 +19,11 @@ import { VStack } from "@astryxdesign/core/VStack";
 import { RowIcon, useAccountPrivacy } from "@/components/app/AccountPrivacy";
 import { AccountSection, syncLabel, syncVariant } from "@/components/app/AccountSection";
 import { Diagnostics } from "@/components/app/Diagnostics";
+import { readSetupRecord, setupCardShows, YourSetup } from "@/components/app/YourSetup";
 import { glyph } from "@/components/ui/glyph";
 import { Tile, useUndoToast } from "@/components/ui/kit";
 import "@/components/ui/you.css";
+import { avatarSrc } from "@/lib/avatars";
 import { downloadBackup } from "@/lib/backup";
 import { signOut, useAccount } from "@/lib/cloud/auth";
 import { syncNow, useSyncStatus } from "@/lib/cloud/sync";
@@ -75,6 +77,16 @@ export default function YouPage() {
 
   useEffect(() => { void pushIsOn().then(setAlerts).catch(() => setAlerts(false)); }, []);
 
+  // Your setup (WCW-116): while its card shows, the rows below don't repeat its steps.
+  const [setupRecord] = useState(readSetupRecord);
+  const setupFacts = {
+    picture: !!s.profile.avatar,
+    invited: s.spaces.some((sp) => sp.kind !== "personal" && sp.members.length > 1),
+    alerts: cloudEnabled ? alerts : undefined,
+    standalone,
+  };
+  const setupShows = setupCardShows(setupFacts, setupRecord);
+
   const people = [...new Set(s.spaces.flatMap((sp) => sp.members).filter((m) => m.id !== ME).map((m) => m.name))];
   const spaces = s.spaces.length;
   const waiting = sync.pending + sync.held;
@@ -122,7 +134,7 @@ export default function YouPage() {
           </form>
         ) : (
           <HStack gap={4} vAlign="center">
-            <Avatar name={s.profile.name} size={64} tooltip={false} />
+            <Avatar name={s.profile.name} src={avatarSrc(s.profile.avatar)} size={64} tooltip={false} />
             <VStack gap={1} className="you-id">
               <Heading level={1} type="display-3" className="you-name">{s.profile.name}</Heading>
               {session ? (
@@ -169,6 +181,9 @@ export default function YouPage() {
       {/* ---------- Sign-in form, only once chosen ---------- */}
       {cloudEnabled && ready && !session && signingIn && <AccountSection />}
 
+      {/* ---------- Your setup: progress with a payoff per step (WCW-116) ---------- */}
+      <YourSetup {...setupFacts} />
+
       {/* ---------- Pro: one featured card ---------- */}
       <Link href="/app/pro" className="you-pro">
         <Tile hue="purple"><Icon icon={glyph("star")} /></Tile>
@@ -208,13 +223,13 @@ export default function YouPage() {
 
       {/* ---------- Invite and share ---------- */}
       <Group id="invite" title={tr("Invite and share")}>
-        <ListItem href="/app/spaces" startContent={<RowIcon name="users" />} label={<Text weight="semibold">{tr("Invite someone to a space")}</Text>} endContent={chevron} />
+        {!setupShows && <ListItem href="/app/spaces" startContent={<RowIcon name="users" />} label={<Text weight="semibold">{tr("Invite someone to a space")}</Text>} endContent={chevron} />}
         <ListItem href="/t" startContent={<RowIcon name="share" />} label={<Text weight="semibold">{tr("Ask a friend when you’re both free")}</Text>} description={<Wrap>{tr("One link, no app needed")}</Wrap>} endContent={chevron} />
       </Group>
 
       {/* ---------- Help ---------- */}
       <Group id="help" title={tr("Help")}>
-        {!standalone && (
+        {!standalone && !setupShows && (
           <ListItem href="/app/install" startContent={<RowIcon name="download" />} label={<Text weight="semibold">{tr("Install on your phone")}</Text>} endContent={chevron} />
         )}
         <ListItem onClick={() => requestGuide("tour")} startContent={<RowIcon name="sparkles" />} label={<Text weight="semibold">{tr("Take the tour")}</Text>} endContent={chevron} />
