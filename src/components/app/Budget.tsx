@@ -11,6 +11,7 @@
  */
 import { useState } from "react";
 import { Avatar } from "@astryxdesign/core/Avatar";
+import { avatarSrc } from "@/lib/avatars";
 import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
 import { Heading } from "@astryxdesign/core/Heading";
@@ -26,11 +27,12 @@ import { todayISO } from "@/lib/dates";
 import { categoryOf, categoryScores, daysInMonth, monthOf, monthScore, OTHER_ID, type BudgetCategory, type CategoryScore, type MonthScore } from "@/lib/domain/budget";
 import { formatMoney, type Currency } from "@/lib/domain/money";
 import { haptic } from "@/lib/prefs";
-import { actions, memberName, ME, type Space, type State } from "@/lib/store";
+import { actions, memberAvatar, memberName, ME, type Space, type State } from "@/lib/store";
 import { useSpacePro } from "@/lib/todayPro";
 import { BudgetFields, draftFrom, readDraft, type BudgetDraft } from "@/components/app/BudgetFields";
 import { hues, Swatch, type Hue } from "@/components/app/BudgetChart";
 import { FormSheet } from "@/components/ui/FormSheet";
+import { RollingNumber } from "@/components/ui/RollingNumber";
 import { formatLocale } from "@/lib/i18n";
 
 /** Kinds of space a monthly budget is offered for unprompted. Others can still set one from Expenses. */
@@ -234,7 +236,7 @@ export function BudgetBoard({ s, sp, place }: { s: State; sp: Space; place: "tod
 
         <VStack gap={1}>
           <Heading level={3} type="display-3">
-            <span key={headline.big} className={`budget-tick${headline.tone === "over" ? " money-neg" : ""}`}>{headline.big}</span>
+            <RollingNumber value={headline.big} className={headline.tone === "over" ? "money-neg" : undefined} />
           </Heading>
           <Text color="secondary" hasTabularNumbers textWrap="pretty" aria-live="polite">{headline.small}</Text>
         </VStack>
@@ -289,12 +291,12 @@ export function BudgetBoard({ s, sp, place }: { s: State; sp: Space; place: "tod
             <VStack gap={2}>
               <HStack justify="between" vAlign="center" gap={2}>
                 <HStack gap={2} vAlign="center">
-                  <Avatar name={fullName(a.memberId)} size="sm" tooltip={false} />
-                  <Text weight="semibold" hasTabularNumbers><span key={a.paidMinor} className="budget-tick">{fmt(a.paidMinor)}</span></Text>
+                  <Avatar name={fullName(a.memberId)} src={avatarSrc(memberAvatar(s, a.memberId))} size="sm" tooltip={false} />
+                  <Text weight="semibold" hasTabularNumbers><RollingNumber value={fmt(a.paidMinor)} /></Text>
                 </HStack>
                 <HStack gap={2} vAlign="center">
-                  <Text weight="semibold" hasTabularNumbers><span key={b.paidMinor} className="budget-tick">{fmt(b.paidMinor)}</span></Text>
-                  <Avatar name={fullName(b.memberId)} size="sm" tooltip={false} />
+                  <Text weight="semibold" hasTabularNumbers><RollingNumber value={fmt(b.paidMinor)} /></Text>
+                  <Avatar name={fullName(b.memberId)} src={avatarSrc(memberAvatar(s, b.memberId))} size="sm" tooltip={false} />
                 </HStack>
               </HStack>
               <span className="budget-tug" role="img" aria-label={`Paid this month: ${nameOf(a.memberId)} ${fmt(a.paidMinor)}, ${nameOf(b.memberId)} ${fmt(b.paidMinor)}`}>
@@ -315,7 +317,7 @@ export function BudgetBoard({ s, sp, place }: { s: State; sp: Space; place: "tod
             {people.map((p) => (
               <span key={p.memberId} className="budget-pill" role="listitem">
                 <Text weight="semibold">{nameOf(p.memberId)}</Text>
-                <Text hasTabularNumbers className={p.aheadMinor < 0 ? "money-neg" : undefined}>{p.aheadMinor === 0 ? "even" : p.aheadMinor > 0 ? `+${fmt(p.aheadMinor)}` : `−${fmt(-p.aheadMinor)}`}</Text>
+                <Text hasTabularNumbers className={p.aheadMinor < 0 ? "money-neg" : undefined}><RollingNumber value={p.aheadMinor === 0 ? "even" : p.aheadMinor > 0 ? `+${fmt(p.aheadMinor)}` : `−${fmt(-p.aheadMinor)}`} /></Text>
               </span>
             ))}
           </HStack>
@@ -330,7 +332,7 @@ export function BudgetBoard({ s, sp, place }: { s: State; sp: Space; place: "tod
                 <span key={c.id} className="budget-cat" role="listitem" data-hue={hueOf(c.id)}>
                   <HStack gap={1.5} vAlign="center"><Swatch hue={hueOf(c.id)} /><Text type="supporting" weight="semibold">{c.name}</Text></HStack>
                   <Text type="supporting" hasTabularNumbers className={out ? "money-neg" : undefined}>
-                    <span key={c.spentMinor} className="budget-tick">{fmt(c.spentMinor)}</span>
+                    <RollingNumber value={fmt(c.spentMinor)} />
                     {c.plannedMinor > 0 && <Text type="supporting" color="secondary" hasTabularNumbers>{` / ${fmt(c.plannedMinor)}`}</Text>}
                   </Text>
                   <span className={`budget-meter${out ? " is-over" : ""}`} aria-hidden><span style={{ inlineSize: `${pct}%` }} /></span>

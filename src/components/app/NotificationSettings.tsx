@@ -11,6 +11,7 @@ import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
 import { glyph } from "@/components/ui/glyph";
 import "./guide.css";
+import { DoneButton, holdDone } from "@/components/ui/DoneButton";
 import { PageHeader, SectionHeader, Tile } from "@/components/ui/kit";
 import { INSTALL_HOW } from "@/lib/guideContent";
 import { installPlatform } from "@/lib/installPrompt";
@@ -80,11 +81,13 @@ export function NotificationSettings() {
     saveNotifyPrefs(next).then((ok) => setNote(ok ? null : tr("Couldn’t save that. Check your connection and try again.")), () => setNote(tr("Couldn’t save that. Check your connection and try again.")));
   };
 
+  const [onDone, setOnDone] = useState(false);
   const turnOn = async () => {
     setBusy(true);
     const r = await enablePush();
     setBusy(false);
-    if (r === "on") { recordAsk("yes"); haptic("success"); setDevice("on"); setNote(null); }
+    // The button says so first ("Alerts on" with a drawn check, T-060), then turns into "Turn off".
+    if (r === "on") { recordAsk("yes"); setOnDone(true); await holdDone(); setOnDone(false); setDevice("on"); setNote(null); }
     else if (r === "denied") { setDevice("blocked"); }
     else if (r === "dismissed") setNote(null);
     else setNote(tr("Alerts couldn’t be turned on here. Try again in a moment."));
@@ -123,7 +126,7 @@ export function NotificationSettings() {
               </Text>
             </VStack>
           </HStack>
-          {!signedOut && device === "off" && <Button variant="primary" width="100%" label={tr("Turn on alerts")} onClick={turnOn} isLoading={busy} />}
+          {!signedOut && device === "off" && <DoneButton variant="primary" width="100%" label={tr("Turn on alerts")} doneLabel={tr("Alerts on")} isDone={onDone} onClick={turnOn} isLoading={busy} />}
           {!signedOut && device === "on" && <Button variant="secondary" width="100%" label={tr("Turn off on this device")} onClick={turnOff} isLoading={busy} />}
           {device === "blocked" && (
             <Text type="supporting" color="secondary" textWrap="pretty">{tr("To allow them again, open your browser’s site settings for wecanwhen.app and set Notifications to Allow.")}</Text>

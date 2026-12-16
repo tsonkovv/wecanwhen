@@ -1,0 +1,82 @@
+import { msg } from "./i18n/msg";
+import type { StartStepId, TipDef } from "./domain/tips";
+import type { IconName } from "@/components/Icon";
+
+/**
+ * Tips for hidden features (WCW-106). Rule (engineering/TIPS.md): a feature you
+ * can't see until you know it (a gesture, a typed shortcut, a hold) ships with
+ * its tip here, and calls `tipDone(id)` from "@/lib/tips" when it is used.
+ *
+ * Writing a tip:
+ *  - `at` points at the thing itself (a CSS selector; add a `data-tip="…"`
+ *    attribute if nothing stable exists). The tip waits until it is on screen.
+ *  - Title: the action, a few words. Body: one sentence on what happens.
+ *    `done`: one short line said when they do it. Text goes through msg()
+ *    here and tr() where shown, like every UI string.
+ *  - Order is priority: earlier tips show first, one at a time, at most one
+ *    every 90 seconds. `after` holds a tip back until another was shown.
+ *
+ * GOOD_TO_KNOW is the second half of the Tips page: features that are visible
+ * but easy to miss, as a row that opens them. No automatic bubble.
+ */
+export const TIPS: TipDef[] = [
+  {
+    id: "hold",
+    at: "[data-hold-key]",
+    title: msg("Press and hold an item"),
+    body: msg("A menu opens with Edit, Delete and more. The ⋯ button opens it too."),
+    bodyMouse: msg("Right-click an item for its menu: Edit, Delete and more. The ⋯ button opens it too."),
+    done: msg("That’s it. Every item has this menu."),
+    demo: "hold",
+  },
+  {
+    id: "swipe",
+    at: "li[data-hold-key]",
+    title: msg("Swipe a row"),
+    body: msg("Right to left deletes, with Undo. Left to right shows Edit."),
+    done: msg("Nice. It works the same on every list."),
+    demo: "swipe",
+    touchOnly: true,
+    after: ["hold"],
+  },
+  {
+    id: "paint-drag",
+    at: ".paint-grid",
+    on: "/app/paint",
+    title: msg("Drag across days"),
+    body: msg("Pick a button, then drag over a run of days to paint them in one go."),
+    done: msg("Painted. Tap a painted day to take it off again."),
+    demo: "drag",
+  },
+];
+
+export interface GoodToKnow {
+  id: string;
+  title: string;
+  body: string;
+  href: string;
+  /** Icon for the row's tile. */
+  icon: IconName;
+  pro?: boolean;
+  /** Only while the app is in English. */
+  englishOnly?: boolean;
+}
+
+export const GOOD_TO_KNOW: GoodToKnow[] = [
+  { id: "quick-line", title: msg("Type it the way you’d say it"), body: msg("In Add, “Bins every Tue” sets the repeat and “Dinner Fri 7pm” the day and time."), href: "/app/add", icon: "pencil", englishOnly: true },
+  { id: "polls", title: msg("Polls with hidden votes"), body: msg("Turn on “Hide votes until you vote” when you ask: nobody sees what others picked before choosing. Change a poll later from its menu."), href: "/app/spaces", icon: "poll" },
+  { id: "history", title: msg("Who did what"), body: msg("Under a shared list, History shows who added, bought or finished what."), href: "/app/spaces", icon: "clock" },
+  { id: "sheets", title: msg("Pull a sheet down to close it"), body: msg("Any sheet that slides up closes with a flick down, until you type in it."), href: "/app", icon: "layers" },
+  { id: "arrange", title: msg("Arrange Today"), body: msg("Choose which cards Today shows and in what order."), href: "/app/settings#home-h", icon: "sliders", pro: true },
+  { id: "styles", title: msg("Styles"), body: msg("Give the app a different colour and paper, in light and dark."), href: "/app/settings#look-h", icon: "sun", pro: true },
+  { id: "picture", title: msg("Your picture"), body: msg("Pick a drawn animal your spaces will see instead of your initials."), href: "/app/settings#picture", icon: "paw" },
+  { id: "language", title: msg("Language"), body: msg("Pick the language the app speaks, in Settings."), href: "/app/settings#lang-h", icon: "book" },
+];
+
+/** First steps on the Tips page: what each step says and where it opens. */
+export const START_STEPS: Record<StartStepId, { title: string; body: string; href: string; icon: IconName }> = {
+  mark: { title: msg("Mark when you’re free"), body: msg("Paint your shifts or mark a few free evenings."), href: "/app/paint", icon: "calendar" },
+  invite: { title: msg("Bring someone in"), body: msg("Plans need two. Send an invite from your space."), href: "/app/spaces", icon: "users" },
+  plan: { title: msg("Make a plan"), body: msg("Pick a free time you share and turn it into a plan."), href: "/app/find-time", icon: "calendarCheck" },
+  list: { title: msg("Start a shared list"), body: msg("Groceries, a chore or a to-do, for everyone in the space."), href: "/app/spaces", icon: "list" },
+};
