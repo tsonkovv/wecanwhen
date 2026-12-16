@@ -26,7 +26,7 @@ import { glyph } from "@/components/ui/glyph";
 import { SectionHeader, Tile, useShopMenu, useShopRows, useTaskMenu, useTaskRows } from "@/components/ui/kit";
 import { HoldMenu } from "@/components/ui/ItemMenu";
 import { hueFor } from "@/components/ui/spaceHue";
-import { addDays, atLocal, dayBounds, fmtDayShort, fmtHours, fmtTime, fmtWeekdayNarrow, isoFromMs, parseISODate } from "@/lib/dates";
+import { addDays, atLocal, dayBounds, fmtDayShort, fmtHours, fmtTime, fmtWeekdayNarrow, isoFromMs, parseISODate, fmtTimeRange } from "@/lib/dates";
 import { balances, formatMoney, type Currency } from "@/lib/domain/money";
 import { needsDecision } from "@/lib/domain/pollLoop";
 import { isRepeat } from "@/lib/domain/repeat";
@@ -66,7 +66,7 @@ function NextTime({ s }: WidgetCtx) {
           <VStack gap={1}>
             <Heading level={2} type="display-3">{fmtDayShort(next.window.start)}</Heading>
             <Text size="lg" hasTabularNumbers>
-              {fmtTime(next.window.start)}–{fmtTime(next.window.end)} · {fmtHours(next.window.end - next.window.start)}
+              {fmtTimeRange(next.window.start, next.window.end)} · {fmtHours(next.window.end - next.window.start)}
             </Text>
           </VStack>
           <HStack gap={2} vAlign="center">
