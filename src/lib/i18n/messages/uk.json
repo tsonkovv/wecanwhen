@@ -1984,7 +1984,6 @@
   "Pro is on in {spaces}. Everyone in it can now add up to {n} people.": "Pro увімкнено в: {spaces}. Усі в ньому тепер можуть додати до {n} людей.",
   "Back to Today": "Назад до Сьогодні",
   "Coming later": "Незабаром",
-  "Sign in to upgrade a shared space": "Увійди, щоб покращити спільний простір",
   "No shared space to upgrade": "Немає спільного простору для покращення",
   "Something went wrong. Please try again.": "Щось пішло не так. Спробуй ще раз.",
   "Thanks! Stripe has your payment.": "Дякуємо! Stripe отримав оплату.",
@@ -2024,6 +2023,7 @@
     "many": "{n} функцій Pro лишаються поза Free. Перемкнися на Pro, щоб їх побачити.",
     "other": "{n} функції Pro лишаються поза Free. Перемкнися на Pro, щоб їх побачити."
   },
+  "Sign in to get Pro": "Увійди, щоб отримати Pro",
   "You’re in {space} with {name}": "Ти в {space} разом з {name}",
   "You’re in {space}": "Ти в {space}",
   "{name} joined {space}": "{name} приєднується до {space}"

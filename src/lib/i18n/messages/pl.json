@@ -1984,7 +1984,6 @@
   "Pro is on in {spaces}. Everyone in it can now add up to {n} people.": "Pro jest włączone w: {spaces}. Wszyscy w niej mogą teraz dodać do {n} osób.",
   "Back to Today": "Wróć do Dziś",
   "Coming later": "Wkrótce",
-  "Sign in to upgrade a shared space": "Zaloguj się, aby ulepszyć wspólną przestrzeń",
   "No shared space to upgrade": "Brak wspólnej przestrzeni do ulepszenia",
   "Something went wrong. Please try again.": "Coś poszło nie tak. Spróbuj ponownie.",
   "Thanks! Stripe has your payment.": "Dzięki! Stripe przyjął płatność.",
@@ -2024,6 +2023,7 @@
     "many": "{n} funkcji Pro zostaje poza Free. Przełącz na Pro, aby je zobaczyć.",
     "other": "{n} funkcji Pro zostaje poza Free. Przełącz na Pro, aby je zobaczyć."
   },
+  "Sign in to get Pro": "Zaloguj się po Pro",
   "You’re in {space} with {name}": "Jesteś w {space} z {name}",
   "You’re in {space}": "Jesteś w {space}",
   "{name} joined {space}": "{name} jest teraz w {space}"
