@@ -1,3 +1,3 @@
-WeCanWhen 0.5.44
-Built from main@8669eb4a
+WeCanWhen 0.5.45
+Built from main@94797aea
 
