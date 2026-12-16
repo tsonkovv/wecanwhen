@@ -1,6 +1,6 @@
 1:"$Sreact.fragment"
-2:"/_next/static/chunks/31zebwve3_c1j.js"
-3:"/_next/static/chunks/33-p--jzt4why.js"
+2:"/_next/static/chunks/3l_ol9p77-o9c.js"
+3:"/_next/static/chunks/2s0iie3r7f3m0.js"
 4:I[39756,["$2","$3"],"default"]
 5:I[37457,["$2","$3"],"default"]
 6:"/_next/static/chunks/13__rakumtug0.js"
@@ -8,112 +8,121 @@
 8:I[74614,["$2","$3"],"ServiceWorker"]
 9:I[41660,["$2","$3"],"ErrorCapture"]
 a:I[49711,["$2","$3"],"ChannelArrival"]
-28:"ViewportBoundary"
-29:I[97367,["$2","$3"],"$28"]
-2b:"MetadataBoundary"
-2c:I[97367,["$2","$3"],"$2b"]
-2d:"$Sreact.suspense"
-31:I[68027,["$2","$3"],"default",1]
+2c:"ViewportBoundary"
+2d:I[97367,["$2","$3"],"$2c"]
+2f:"MetadataBoundary"
+30:I[97367,["$2","$3"],"$2f"]
+31:"$Sreact.suspense"
+35:I[68027,["$2","$3"],"default",1]
 :HL["/_next/static/chunks/2x4jf85pj_7tr.css","style"]
 :HL["/_next/static/chunks/3b0lm0e56uh0d.css","style"]
 :HL["/_next/static/chunks/2-m4js0h677rx-22e45476.css","style"]
-:HL["/_next/static/chunks/2hismcgo0cucv.css","style"]
-:HL["/_next/static/chunks/2x83oh9yumqqs.css","style"]
+:HL["/_next/static/chunks/2_efudoqgi25m.css","style"]
+:HL["/_next/static/chunks/2lnafpob6jx5e.css","style"]
 :HL["/_next/static/chunks/0y4lcsdwdk6fa.css","style"]
+:HL["/_next/static/chunks/21sytvxrsqyf9.css","style"]
+:HL["/_next/static/chunks/1nxpsgvh24maf.css","style"]
 :HL["/_next/static/media/4032351b19cb998e-s.p.19g-lkcx7iw64.woff2","font",{"crossOrigin":"","type":"font/woff2"}]
 :HL["/_next/static/media/5f7025a340c0f0da-s.p.27fa3ydrbgk29.woff2","font",{"crossOrigin":"","type":"font/woff2"}]
 :HL["/_next/static/media/cb4b92673aedbbad-s.p.0-95eo-012xnf.woff2","font",{"crossOrigin":"","type":"font/woff2"}]
 :HL["/_next/static/media/ec33ee2db8337cf3-s.p.3fktc8x8zr9e8.woff2","font",{"crossOrigin":"","type":"font/woff2"}]
 :HL["/_next/static/chunks/2ab5oe5ec7fjy.css","style"]
 :HL["/brand/mark.svg","image"]
-:HL["/_next/static/chunks/3pcwwgb4dnjz6.css","style"]
-25:X
-26:[["children",{"s":"__PAGE__","h":512,"d":{"r":"$L27","p":false,"v":null}}]]
-23:[["children",{"s":"install","h":512,"d":{"r":"$L24","p":false,"v":"$25"},"c":"$Q26"}]]
-b:[["children",{"s":"app","h":512,"d":{"r":["$","$1","c",{"children":[[["$","link","0",{"rel":"stylesheet","href":"/_next/static/chunks/3b0lm0e56uh0d.css","precedence":"next","crossOrigin":"$undefined","nonce":"$undefined"}],"$Lc","$Ld","$Le","$Lf","$L10","$L11","$L12","$L13","$L14","$L15","$L16","$L17","$L18","$L19","$L1a","$L1b","$L1c","$L1d","$L1e","$L1f","$L20","$L21"],"$L22"]}],"p":false,"v":null},"c":"$Q23"}]]
-0:{"P":null,"c":["","app","install"],"q":"","i":false,"t":{"t":{"s":"","h":528,"d":{"r":["$","$1","c",{"children":[[["$","link","0",{"rel":"stylesheet","href":"/_next/static/chunks/2x4jf85pj_7tr.css","precedence":"next","crossOrigin":"$undefined","nonce":"$undefined"}],["$","script","script-0",{"src":"/_next/static/chunks/31zebwve3_c1j.js","async":true,"nonce":"$undefined"}],["$","script","script-1",{"src":"/_next/static/chunks/33-p--jzt4why.js","async":true,"nonce":"$undefined"}]],["$","html",null,{"lang":"en","className":"B89luW_variable LLy_Qq_variable _2NB1ZG_variable","suppressHydrationWarning":true,"children":[["$","head",null,{"children":[["$","style",null,{"dangerouslySetInnerHTML":{"__html":"html{background:#FFF7F3}@media (prefers-color-scheme:dark){html:not([data-theme=light]){background:#1A1225}}html[data-theme=dark]{background:#1A1225}"}}],["$","script",null,{"dangerouslySetInnerHTML":{"__html":"try{var d=document.documentElement,t=localStorage.getItem(\"wcw-theme\");if(t===\"light\"||t===\"dark\")d.setAttribute(\"data-theme\",t);var p=JSON.parse(localStorage.getItem(\"wcw-prefs\")||\"{}\")||{};if(/^(ocean|forest|coral|rose|graphite)$/.test(p.accent))d.setAttribute(\"data-accent\",p.accent);if(/^(dusk|meadow|sky|sand)$/.test(p.look))d.setAttribute(\"data-look\",p.look);if(/^(s|l|xl)$/.test(p.textSize))d.setAttribute(\"data-text\",p.textSize);if(p.motion===\"reduced\")d.setAttribute(\"data-motion\",\"reduced\")}catch(e){}"}}]]}],["$","body",null,{"children":[["$","$L4",null,{"parallelRouterKey":"children","error":"$undefined","errorStyles":"$undefined","errorScripts":"$undefined","template":["$","$L5",null,{}],"templateStyles":"$undefined","templateScripts":"$undefined","notFound":[["$","div",null,{"className":"lp","children":[["$","header",null,{"className":"lp-top","children":[["$","$L7",null,{"href":"/","className":"lp-logo","aria-label":"WeCanWhen home","children":[["$","img",null,{"src":"/brand/mark.svg","alt":"","width":44,"height":37}],["$","span",null,{"children":"WeCanWhen"}]]}],["$","$L7",null,{"href":"/app","className":"lp-btn lp-btn-sm","children":"Open app"}]]}],["$","main",null,{"className":"lp-legal","children":[["$","h1",null,{"children":"This page doesn’t exist"}],"$undefined",false,[["$","p",null,{"children":"The link may be old or mistyped. Your plans are safe: nothing on your device was changed."}],["$","p",null,{"children":[["$","$L7",null,{"href":"/","className":"lp-btn","children":"Go to the home page"}]," ",["$","$L7",null,{"href":"/app","className":"lp-btn lp-btn-ghost","children":"Open your planner"}]]}]]]}],["$","footer",null,{"className":"lp-foot","children":[["$","span",null,{"className":"lp-foot-brand","children":[["$","img",null,{"src":"/brand/mark.svg","alt":"","width":28,"height":23}]," ","WeCanWhen"]}],["$","nav",null,{"className":"lp-foot-links","aria-label":"Use it for","children":[["$","$L7","/couples-planner",{"href":"/couples-planner","hrefLang":"en","children":"Couples planner"}],["$","$L7","/plan-with-friends",{"href":"/plan-with-friends","hrefLang":"en","children":"Plan with friends"}],["$","$L7","/shared-grocery-list",{"href":"/shared-grocery-list","hrefLang":"en","children":"Shared grocery list"}],["$","$L7","/split-trip-costs",{"href":"/split-trip-costs","hrefLang":"en","children":"Split trip costs"}],["$","$L7","/shifts",{"href":"/shifts","hrefLang":"en","children":"Shift workers"}]]}],["$","nav",null,{"className":"lp-foot-links","aria-label":"Footer","children":[["$","$L7",null,{"href":"/privacy","children":"Privacy"}],["$","$L7",null,{"href":"/terms","children":"Terms"}],["$","a",null,{"href":"mailto:support@wecanwhen.app?subject=WeCanWhen%20feedback","children":"Send feedback"}]]}],["$","nav",null,{"className":"lp-foot-links","aria-label":"Language","children":[["$","a","en",{"href":"/?lang=en","hrefLang":"en-GB","lang":"en","aria-current":"page","children":"English"}],["$","a","cs",{"href":"/cs","hrefLang":"cs-CZ","lang":"cs","aria-current":"$undefined","children":"Čeština"}],["$","a","pl",{"href":"/pl","hrefLang":"pl-PL","lang":"pl","aria-current":"$undefined","children":"Polski"}],["$","a","uk",{"href":"/uk","hrefLang":"uk-UA","lang":"uk","aria-current":"$undefined","children":"Українська"}],["$","a","bg",{"href":"/bg","hrefLang":"bg-BG","lang":"bg","aria-current":"$undefined","children":"Български"}]]}],["$","span",null,{"className":"lp-muted","children":["Early preview"," · © ","WeCanWhen"]}]]}]]}],[["$","link","0",{"rel":"stylesheet","href":"/_next/static/chunks/3pcwwgb4dnjz6.css","precedence":"next","crossOrigin":"$undefined","nonce":"$undefined"}]]],"forbidden":"$undefined","unauthorized":"$undefined"}],["$","$L8",null,{}],["$","$L9",null,{}],["$","$La",null,{}]]}]]}]]}],"p":false,"v":null},"c":"$Qb"},"h":{"r":["$","$1","h",{"children":[null,["$","$L29",null,{"children":"$L2a"}],["$","$L2c",null,{"children":[["$","div",null,{"hidden":true,"children":["$","$2d",null,{"name":"Next.Metadata","children":"$L2e"}]}],"$L2f"]}],"$L30"]}],"p":false,"v":null}},"m":"$undefined","G":["$31",["$L32"]],"S":true,"r":"$undefined","s":"$undefined","a":"$undefined","p":"$undefined","d":"$undefined","b":"boqf1mlG7lRQJqQNKbOkQ"}
-33:"/_next/static/chunks/0kfozp34o8ihe.js"
-34:"/_next/static/chunks/1yo_hw_h1-43g.js"
-35:"/_next/static/chunks/2-09wdalr_gf-.js"
-36:"/_next/static/chunks/1ls25l7pzsjgz.js"
-37:"/_next/static/chunks/0kspf4_dtcxnr.js"
-38:"/_next/static/chunks/09wss4hjuz_5o.js"
-39:"/_next/static/chunks/10abv8amytjfg.js"
-3a:"/_next/static/chunks/1amb85lp29km1.js"
-3b:"/_next/static/chunks/1ic92j1_79pta.js"
-3c:"/_next/static/chunks/41tvou49pa6j6.js"
-3d:"/_next/static/chunks/2mxjp2z43o61z.js"
-3e:"/_next/static/chunks/38ib5lk7whymc.js"
-3f:"/_next/static/chunks/0n60jzh_qbabm.js"
-40:"/_next/static/chunks/2ld2low0dflqu.js"
-41:"/_next/static/chunks/1h0xe3415iz51.js"
-42:"/_next/static/chunks/38jm2oswziypa.js"
-43:"/_next/static/chunks/2_81d5qt0e-1r.js"
-44:"/_next/static/chunks/30di3i_yq88rn.js"
-45:I[6254,["$2","$3","$33","$34","$35","$36","$37","$38","$39","$3a","$3b","$3c","$3d","$3e","$3f","$40","$41","$42","$43","$44"],"AstryxRoot"]
-46:I[84983,["$2","$3","$33","$34","$35","$36","$37","$38","$39","$3a","$3b","$3c","$3d","$3e","$3f","$40","$41","$42","$43","$44"],"LaunchCurtain"]
-47:I[34834,["$2","$3","$33","$34","$35","$36","$37","$38","$39","$3a","$3b","$3c","$3d","$3e","$3f","$40","$41","$42","$43","$44"],"AddProvider"]
-48:I[84834,["$2","$3","$33","$34","$35","$36","$37","$38","$39","$3a","$3b","$3c","$3d","$3e","$3f","$40","$41","$42","$43","$44"],"Nav"]
-49:I[37769,["$2","$3","$33","$34","$35","$36","$37","$38","$39","$3a","$3b","$3c","$3d","$3e","$3f","$40","$41","$42","$43","$44"],"CloudSync"]
-4a:I[82339,["$2","$3","$33","$34","$35","$36","$37","$38","$39","$3a","$3b","$3c","$3d","$3e","$3f","$40","$41","$42","$43","$44"],"StartScreen"]
-4b:I[70698,["$2","$3","$33","$34","$35","$36","$37","$38","$39","$3a","$3b","$3c","$3d","$3e","$3f","$40","$41","$42","$43","$44"],"SaveWarning"]
-4c:I[5580,["$2","$3","$33","$34","$35","$36","$37","$38","$39","$3a","$3b","$3c","$3d","$3e","$3f","$40","$41","$42","$43","$44"],"AppGate"]
-4d:I[91007,["$2","$3","$33","$34","$35","$36","$37","$38","$39","$3a","$3b","$3c","$3d","$3e","$3f","$40","$41","$42","$43","$44"],"PageTransition"]
-4e:"/_next/static/chunks/07hdoum7xmhj9.js"
-4f:I[79286,["$2","$3","$33","$34","$35","$36","$37","$38","$39","$3a","$3b","$3c","$3d","$3e","$3f","$40","$41","$42","$43","$44","$4e"],"default"]
-50:I[38295,["$2","$3","$33","$34","$35","$36","$37","$38","$39","$3a","$3b","$3c","$3d","$3e","$3f","$40","$41","$42","$43","$44"],"Guide"]
-51:I[60739,["$2","$3","$33","$34","$35","$36","$37","$38","$39","$3a","$3b","$3c","$3d","$3e","$3f","$40","$41","$42","$43","$44"],"Tips"]
-52:I[29127,["$2","$3","$33","$34","$35","$36","$37","$38","$39","$3a","$3b","$3c","$3d","$3e","$3f","$40","$41","$42","$43","$44"],"NotifyAsk"]
-53:I[42861,["$2","$3","$33","$34","$35","$36","$37","$38","$39","$3a","$3b","$3c","$3d","$3e","$3f","$40","$41","$42","$43","$44"],"JoinMoments"]
-54:"/_next/static/chunks/3t8i878mf3wzt.js"
-55:"/_next/static/chunks/1ikipx1smgjo0.js"
-56:I[13682,["$2","$3","$33","$34","$35","$36","$37","$38","$39","$3a","$3b","$3c","$3d","$3e","$3f","$40","$41","$42","$43","$44","$54","$55"],"InstallHeader"]
-57:I[13682,["$2","$3","$33","$34","$35","$36","$37","$38","$39","$3a","$3b","$3c","$3d","$3e","$3f","$40","$41","$42","$43","$44","$54","$55"],"InstallHelp"]
-58:I[97367,["$2","$3"],"OutletBoundary"]
+:HL["/_next/static/chunks/0-mqxd82gk0e6.css","style"]
+29:X
+2a:[["children",{"s":"__PAGE__","h":512,"d":{"r":"$L2b","p":false,"v":null}}]]
+27:[["children",{"s":"install","h":512,"d":{"r":"$L28","p":false,"v":"$29"},"c":"$Q2a"}]]
+b:[["children",{"s":"app","h":512,"d":{"r":["$","$1","c",{"children":[[["$","link","0",{"rel":"stylesheet","href":"/_next/static/chunks/3b0lm0e56uh0d.css","precedence":"next","crossOrigin":"$undefined","nonce":"$undefined"}],"$Lc","$Ld","$Le","$Lf","$L10","$L11","$L12","$L13","$L14","$L15","$L16","$L17","$L18","$L19","$L1a","$L1b","$L1c","$L1d","$L1e","$L1f","$L20","$L21","$L22","$L23","$L24","$L25"],"$L26"]}],"p":false,"v":null},"c":"$Q27"}]]
+0:{"P":null,"c":["","app","install"],"q":"","i":false,"t":{"t":{"s":"","h":528,"d":{"r":["$","$1","c",{"children":[[["$","link","0",{"rel":"stylesheet","href":"/_next/static/chunks/2x4jf85pj_7tr.css","precedence":"next","crossOrigin":"$undefined","nonce":"$undefined"}],["$","script","script-0",{"src":"/_next/static/chunks/3l_ol9p77-o9c.js","async":true,"nonce":"$undefined"}],["$","script","script-1",{"src":"/_next/static/chunks/2s0iie3r7f3m0.js","async":true,"nonce":"$undefined"}]],["$","html",null,{"lang":"en","className":"B89luW_variable LLy_Qq_variable _2NB1ZG_variable","suppressHydrationWarning":true,"children":[["$","head",null,{"children":[["$","style",null,{"dangerouslySetInnerHTML":{"__html":"html{background:#FFF7F3}@media (prefers-color-scheme:dark){html:not([data-theme=light]){background:#1A1225}}html[data-theme=dark]{background:#1A1225}"}}],["$","script",null,{"dangerouslySetInnerHTML":{"__html":"try{var d=document.documentElement,t=localStorage.getItem(\"wcw-theme\");if(t===\"light\"||t===\"dark\")d.setAttribute(\"data-theme\",t);var p=JSON.parse(localStorage.getItem(\"wcw-prefs\")||\"{}\")||{};if(/^(ocean|forest|coral|rose|graphite)$/.test(p.accent))d.setAttribute(\"data-accent\",p.accent);if(/^(dusk|meadow|sky|sand)$/.test(p.look))d.setAttribute(\"data-look\",p.look);if(/^(s|l|xl)$/.test(p.textSize))d.setAttribute(\"data-text\",p.textSize);if(p.motion===\"reduced\")d.setAttribute(\"data-motion\",\"reduced\")}catch(e){}"}}]]}],["$","body",null,{"children":[["$","$L4",null,{"parallelRouterKey":"children","error":"$undefined","errorStyles":"$undefined","errorScripts":"$undefined","template":["$","$L5",null,{}],"templateStyles":"$undefined","templateScripts":"$undefined","notFound":[["$","div",null,{"className":"lp","children":[["$","header",null,{"className":"lp-top","children":[["$","$L7",null,{"href":"/","className":"lp-logo","aria-label":"WeCanWhen home","children":[["$","img",null,{"src":"/brand/mark.svg","alt":"","width":44,"height":37}],["$","span",null,{"children":"WeCanWhen"}]]}],["$","$L7",null,{"href":"/app","className":"lp-btn lp-btn-sm","children":"Open app"}]]}],["$","main",null,{"className":"lp-legal","children":[["$","h1",null,{"children":"This page doesn’t exist"}],"$undefined",false,[["$","p",null,{"children":"The link may be old or mistyped. Your plans are safe: nothing on your device was changed."}],["$","p",null,{"children":[["$","$L7",null,{"href":"/","className":"lp-btn","children":"Go to the home page"}]," ",["$","$L7",null,{"href":"/app","className":"lp-btn lp-btn-ghost","children":"Open your planner"}]]}]]]}],["$","footer",null,{"className":"lp-foot","children":[["$","span",null,{"className":"lp-foot-brand","children":[["$","img",null,{"src":"/brand/mark.svg","alt":"","width":28,"height":23}]," ","WeCanWhen"]}],["$","nav",null,{"className":"lp-foot-links","aria-label":"Use it for","children":[["$","$L7","/couples-planner",{"href":"/couples-planner","hrefLang":"en","children":"Couples planner"}],["$","$L7","/plan-with-friends",{"href":"/plan-with-friends","hrefLang":"en","children":"Plan with friends"}],["$","$L7","/shared-grocery-list",{"href":"/shared-grocery-list","hrefLang":"en","children":"Shared grocery list"}],["$","$L7","/split-trip-costs",{"href":"/split-trip-costs","hrefLang":"en","children":"Split trip costs"}],["$","$L7","/shifts",{"href":"/shifts","hrefLang":"en","children":"Shift workers"}]]}],["$","nav",null,{"className":"lp-foot-links","aria-label":"Footer","children":[["$","$L7",null,{"href":"/privacy","children":"Privacy"}],["$","$L7",null,{"href":"/terms","children":"Terms"}],["$","a",null,{"href":"mailto:support@wecanwhen.app?subject=WeCanWhen%20feedback","children":"Send feedback"}]]}],["$","nav",null,{"className":"lp-foot-links","aria-label":"Language","children":[["$","a","en",{"href":"/?lang=en","hrefLang":"en-GB","lang":"en","aria-current":"page","children":"English"}],["$","a","cs",{"href":"/cs","hrefLang":"cs-CZ","lang":"cs","aria-current":"$undefined","children":"Čeština"}],["$","a","pl",{"href":"/pl","hrefLang":"pl-PL","lang":"pl","aria-current":"$undefined","children":"Polski"}],["$","a","uk",{"href":"/uk","hrefLang":"uk-UA","lang":"uk","aria-current":"$undefined","children":"Українська"}],["$","a","bg",{"href":"/bg","hrefLang":"bg-BG","lang":"bg","aria-current":"$undefined","children":"Български"}]]}],["$","span",null,{"className":"lp-muted","children":["Early preview"," · © ","WeCanWhen"]}]]}]]}],[["$","link","0",{"rel":"stylesheet","href":"/_next/static/chunks/0-mqxd82gk0e6.css","precedence":"next","crossOrigin":"$undefined","nonce":"$undefined"}]]],"forbidden":"$undefined","unauthorized":"$undefined"}],["$","$L8",null,{}],["$","$L9",null,{}],["$","$La",null,{}]]}]]}]]}],"p":false,"v":null},"c":"$Qb"},"h":{"r":["$","$1","h",{"children":[null,["$","$L2d",null,{"children":"$L2e"}],["$","$L30",null,{"children":[["$","div",null,{"hidden":true,"children":["$","$31",null,{"name":"Next.Metadata","children":"$L32"}]}],"$L33"]}],"$L34"]}],"p":false,"v":null}},"m":"$undefined","G":["$35",["$L36"]],"S":true,"r":"$undefined","s":"$undefined","a":"$undefined","p":"$undefined","d":"$undefined","b":"OJLIuzdj1jj_iLmKdwTQG"}
+37:"/_next/static/chunks/13eraa748nh66.js"
+38:"/_next/static/chunks/1g12bp-bjc465.js"
+39:"/_next/static/chunks/1yo_hw_h1-43g.js"
+3a:"/_next/static/chunks/0n0_vve6ikjm0.js"
+3b:"/_next/static/chunks/36931n-3qu3mp.js"
+3c:"/_next/static/chunks/1ic92j1_79pta.js"
+3d:"/_next/static/chunks/3u9vyustpga1u.js"
+3e:"/_next/static/chunks/1_w158bfk5wb5.js"
+3f:"/_next/static/chunks/1h6g1ma6q5sj0.js"
+40:"/_next/static/chunks/0kspf4_dtcxnr.js"
+41:"/_next/static/chunks/41tvou49pa6j6.js"
+42:"/_next/static/chunks/373jm-v6v3l91.js"
+43:"/_next/static/chunks/1amb85lp29km1.js"
+44:"/_next/static/chunks/09wss4hjuz_5o.js"
+45:"/_next/static/chunks/10abv8amytjfg.js"
+46:"/_next/static/chunks/23xwmasc8ocnc.js"
+47:"/_next/static/chunks/30di3i_yq88rn.js"
+48:"/_next/static/chunks/0n60jzh_qbabm.js"
+49:"/_next/static/chunks/1r5gvbthte975.js"
+4a:"/_next/static/chunks/38ib5lk7whymc.js"
+4b:I[6254,["$2","$3","$37","$38","$39","$3a","$3b","$3c","$3d","$3e","$3f","$40","$41","$42","$43","$44","$45","$46","$47","$48","$49","$4a"],"AstryxRoot"]
+4c:I[84983,["$2","$3","$37","$38","$39","$3a","$3b","$3c","$3d","$3e","$3f","$40","$41","$42","$43","$44","$45","$46","$47","$48","$49","$4a"],"LaunchCurtain"]
+4d:I[34834,["$2","$3","$37","$38","$39","$3a","$3b","$3c","$3d","$3e","$3f","$40","$41","$42","$43","$44","$45","$46","$47","$48","$49","$4a"],"AddProvider"]
+4e:I[84834,["$2","$3","$37","$38","$39","$3a","$3b","$3c","$3d","$3e","$3f","$40","$41","$42","$43","$44","$45","$46","$47","$48","$49","$4a"],"Nav"]
+4f:I[37769,["$2","$3","$37","$38","$39","$3a","$3b","$3c","$3d","$3e","$3f","$40","$41","$42","$43","$44","$45","$46","$47","$48","$49","$4a"],"CloudSync"]
+50:I[82339,["$2","$3","$37","$38","$39","$3a","$3b","$3c","$3d","$3e","$3f","$40","$41","$42","$43","$44","$45","$46","$47","$48","$49","$4a"],"StartScreen"]
+51:I[70698,["$2","$3","$37","$38","$39","$3a","$3b","$3c","$3d","$3e","$3f","$40","$41","$42","$43","$44","$45","$46","$47","$48","$49","$4a"],"SaveWarning"]
+52:I[5580,["$2","$3","$37","$38","$39","$3a","$3b","$3c","$3d","$3e","$3f","$40","$41","$42","$43","$44","$45","$46","$47","$48","$49","$4a"],"AppGate"]
+53:I[91007,["$2","$3","$37","$38","$39","$3a","$3b","$3c","$3d","$3e","$3f","$40","$41","$42","$43","$44","$45","$46","$47","$48","$49","$4a"],"PageTransition"]
+54:"/_next/static/chunks/07hdoum7xmhj9.js"
+55:I[79286,["$2","$3","$37","$38","$39","$3a","$3b","$3c","$3d","$3e","$3f","$40","$41","$42","$43","$44","$45","$46","$47","$48","$49","$4a","$54"],"default"]
+56:I[38295,["$2","$3","$37","$38","$39","$3a","$3b","$3c","$3d","$3e","$3f","$40","$41","$42","$43","$44","$45","$46","$47","$48","$49","$4a"],"Guide"]
+57:I[60739,["$2","$3","$37","$38","$39","$3a","$3b","$3c","$3d","$3e","$3f","$40","$41","$42","$43","$44","$45","$46","$47","$48","$49","$4a"],"Tips"]
+58:I[29127,["$2","$3","$37","$38","$39","$3a","$3b","$3c","$3d","$3e","$3f","$40","$41","$42","$43","$44","$45","$46","$47","$48","$49","$4a"],"NotifyAsk"]
+59:I[42861,["$2","$3","$37","$38","$39","$3a","$3b","$3c","$3d","$3e","$3f","$40","$41","$42","$43","$44","$45","$46","$47","$48","$49","$4a"],"JoinMoments"]
+5a:I[61256,["$2","$3","$37","$38","$39","$3a","$3b","$3c","$3d","$3e","$3f","$40","$41","$42","$43","$44","$45","$46","$47","$48","$49","$4a"],"ProMoments"]
+5b:"/_next/static/chunks/3t8i878mf3wzt.js"
+5c:"/_next/static/chunks/1ikipx1smgjo0.js"
+5d:I[13682,["$2","$3","$37","$38","$39","$3a","$3b","$3c","$3d","$3e","$3f","$40","$41","$42","$43","$44","$45","$46","$47","$48","$49","$4a","$5b","$5c"],"InstallHeader"]
+5e:I[13682,["$2","$3","$37","$38","$39","$3a","$3b","$3c","$3d","$3e","$3f","$40","$41","$42","$43","$44","$45","$46","$47","$48","$49","$4a","$5b","$5c"],"InstallHelp"]
+5f:I[97367,["$2","$3"],"OutletBoundary"]
 c:["$","link","1",{"rel":"stylesheet","href":"/_next/static/chunks/2-m4js0h677rx-22e45476.css","precedence":"next","crossOrigin":"$undefined","nonce":"$undefined"}]
-d:["$","link","2",{"rel":"stylesheet","href":"/_next/static/chunks/2hismcgo0cucv.css","precedence":"next","crossOrigin":"$undefined","nonce":"$undefined"}]
-e:["$","link","3",{"rel":"stylesheet","href":"/_next/static/chunks/2x83oh9yumqqs.css","precedence":"next","crossOrigin":"$undefined","nonce":"$undefined"}]
+d:["$","link","2",{"rel":"stylesheet","href":"/_next/static/chunks/2_efudoqgi25m.css","precedence":"next","crossOrigin":"$undefined","nonce":"$undefined"}]
+e:["$","link","3",{"rel":"stylesheet","href":"/_next/static/chunks/2lnafpob6jx5e.css","precedence":"next","crossOrigin":"$undefined","nonce":"$undefined"}]
 f:["$","link","4",{"rel":"stylesheet","href":"/_next/static/chunks/0y4lcsdwdk6fa.css","precedence":"next","crossOrigin":"$undefined","nonce":"$undefined"}]
-10:["$","script","script-0",{"src":"/_next/static/chunks/0kfozp34o8ihe.js","async":true,"nonce":"$undefined"}]
-11:["$","script","script-1",{"src":"/_next/static/chunks/1yo_hw_h1-43g.js","async":true,"nonce":"$undefined"}]
-12:["$","script","script-2",{"src":"/_next/static/chunks/2-09wdalr_gf-.js","async":true,"nonce":"$undefined"}]
-13:["$","script","script-3",{"src":"/_next/static/chunks/1ls25l7pzsjgz.js","async":true,"nonce":"$undefined"}]
-14:["$","script","script-4",{"src":"/_next/static/chunks/0kspf4_dtcxnr.js","async":true,"nonce":"$undefined"}]
-15:["$","script","script-5",{"src":"/_next/static/chunks/09wss4hjuz_5o.js","async":true,"nonce":"$undefined"}]
-16:["$","script","script-6",{"src":"/_next/static/chunks/10abv8amytjfg.js","async":true,"nonce":"$undefined"}]
-17:["$","script","script-7",{"src":"/_next/static/chunks/1amb85lp29km1.js","async":true,"nonce":"$undefined"}]
-18:["$","script","script-8",{"src":"/_next/static/chunks/1ic92j1_79pta.js","async":true,"nonce":"$undefined"}]
-19:["$","script","script-9",{"src":"/_next/static/chunks/41tvou49pa6j6.js","async":true,"nonce":"$undefined"}]
-1a:["$","script","script-10",{"src":"/_next/static/chunks/2mxjp2z43o61z.js","async":true,"nonce":"$undefined"}]
-1b:["$","script","script-11",{"src":"/_next/static/chunks/38ib5lk7whymc.js","async":true,"nonce":"$undefined"}]
-1c:["$","script","script-12",{"src":"/_next/static/chunks/0n60jzh_qbabm.js","async":true,"nonce":"$undefined"}]
-1d:["$","script","script-13",{"src":"/_next/static/chunks/2ld2low0dflqu.js","async":true,"nonce":"$undefined"}]
-1e:["$","script","script-14",{"src":"/_next/static/chunks/1h0xe3415iz51.js","async":true,"nonce":"$undefined"}]
-1f:["$","script","script-15",{"src":"/_next/static/chunks/38jm2oswziypa.js","async":true,"nonce":"$undefined"}]
-20:["$","script","script-16",{"src":"/_next/static/chunks/2_81d5qt0e-1r.js","async":true,"nonce":"$undefined"}]
-21:["$","script","script-17",{"src":"/_next/static/chunks/30di3i_yq88rn.js","async":true,"nonce":"$undefined"}]
-22:["$","$L45",null,{"children":[["$","$L46",null,{}],["$","$L47",null,{"children":["$","div",null,{"className":"shell","children":[["$","a",null,{"href":"#main","className":"sr-only","children":"Skip to content"}],["$","$L48",null,{}],["$","$L49",null,{}],["$","$L4a",null,{}],["$","main",null,{"id":"main","className":"main","children":[["$","$L4b",null,{}],["$","$L4c",null,{"children":["$","$L4d",null,{"children":["$","$L4",null,{"parallelRouterKey":"children","error":"$4f","errorStyles":[],"errorScripts":[["$","script","script-0",{"src":"/_next/static/chunks/07hdoum7xmhj9.js","async":true,"nonce":"$undefined"}]],"template":["$","$L5",null,{}],"templateStyles":"$undefined","templateScripts":"$undefined","notFound":"$undefined","forbidden":"$undefined","unauthorized":"$undefined"}]}]}]]}],["$","$L50",null,{}],["$","$L51",null,{}],["$","$L52",null,{}],["$","$2d",null,{"fallback":null,"children":["$","$L53",null,{}]}]]}]}]]}]
-24:["$","$1","c",{"children":[null,["$","$L4",null,{"parallelRouterKey":"children","error":"$undefined","errorStyles":"$undefined","errorScripts":"$undefined","template":["$","$L5",null,{}],"templateStyles":"$undefined","templateScripts":"$undefined","notFound":"$undefined","forbidden":"$undefined","unauthorized":"$undefined"}]]}]
-27:["$","$1","c",{"children":[["$","div",null,{"ref":"$undefined","className":"astryx-stack x78zum5 xdt5ytf x1eqhezk x1iu6piu","data-direction":"vertical","data-gap":"5","style":{},"children":[["$","$L56",null,{}],["$","$L57",null,{}]]}],[["$","link","0",{"rel":"stylesheet","href":"/_next/static/chunks/2ab5oe5ec7fjy.css","precedence":"next","crossOrigin":"$undefined","nonce":"$undefined"}],["$","script","script-0",{"src":"/_next/static/chunks/3t8i878mf3wzt.js","async":true,"nonce":"$undefined"}],["$","script","script-1",{"src":"/_next/static/chunks/1ikipx1smgjo0.js","async":true,"nonce":"$undefined"}]],["$","$L58",null,{"children":["$","$2d",null,{"name":"Next.MetadataOutlet","children":"$@59"}]}]]}]
-2f:null
-30:["$","meta",null,{"name":"next-size-adjust","content":""}]
-32:["$","link","0",{"rel":"stylesheet","href":"/_next/static/chunks/2x4jf85pj_7tr.css","precedence":"next","crossOrigin":"$undefined","nonce":"$undefined"}]
-25:C
-2a:[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content"}],["$","meta","2",{"name":"theme-color","content":"#FFF7F3","media":"(prefers-color-scheme: light)"}],["$","meta","3",{"name":"theme-color","content":"#1A1225","media":"(prefers-color-scheme: dark)"}]]
-59:null
-2e:[["$","title","0",{"children":"Install · WeCanWhen"}],["$","meta","1",{"name":"description","content":"Find time. Make plans. Do life together. A shared-life planner for couples, households, friends, families and trips."}],["$","meta","2",{"name":"application-name","content":"WeCanWhen"}],["$","link","3",{"rel":"manifest","href":"/manifest.webmanifest","crossOrigin":"$undefined"}],["$","meta","4",{"name":"robots","content":"noindex, nofollow"}],["$","meta","5",{"name":"format-detection","content":"telephone=no"}],["$","meta","6",{"name":"mobile-web-app-capable","content":"yes"}],["$","meta","7",{"name":"apple-mobile-web-app-title","content":"WeCanWhen"}],["$","link","8",{"href":"/splash/splash-1320x2868-light.png","media":"(device-width: 440px) and (device-height: 956px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: light)","rel":"apple-touch-startup-image"}],["$","link","9",{"href":"/splash/splash-1320x2868-dark.png","media":"(device-width: 440px) and (device-height: 956px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: dark)","rel":"apple-touch-startup-image"}],["$","link","10",{"href":"/splash/splash-1206x2622-light.png","media":"(device-width: 402px) and (device-height: 874px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: light)","rel":"apple-touch-startup-image"}],["$","link","11",{"href":"/splash/splash-1206x2622-dark.png","media":"(device-width: 402px) and (device-height: 874px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: dark)","rel":"apple-touch-startup-image"}],["$","link","12",{"href":"/splash/splash-1290x2796-light.png","media":"(device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: light)","rel":"apple-touch-startup-image"}],["$","link","13",{"href":"/splash/splash-1290x2796-dark.png","media":"(device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: dark)","rel":"apple-touch-startup-image"}],["$","link","14",{"href":"/splash/splash-1179x2556-light.png","media":"(device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: light)","rel":"apple-touch-startup-image"}],["$","link","15",{"href":"/splash/splash-1179x2556-dark.png","media":"(device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: dark)","rel":"apple-touch-startup-image"}],["$","link","16",{"href":"/splash/splash-1284x2778-light.png","media":"(device-width: 428px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: light)","rel":"apple-touch-startup-image"}],["$","link","17",{"href":"/splash/splash-1284x2778-dark.png","media":"(device-width: 428px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: dark)","rel":"apple-touch-startup-image"}],["$","link","18",{"href":"/splash/splash-1170x2532-light.png","media":"(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: light)","rel":"apple-touch-startup-image"}],["$","link","19",{"href":"/splash/splash-1170x2532-dark.png","media":"(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: dark)","rel":"apple-touch-startup-image"}],"$L5a","$L5b","$L5c","$L5d","$L5e","$L5f","$L60","$L61","$L62","$L63","$L64","$L65","$L66","$L67"]
-68:I[27201,["$2","$3"],"IconMark"]
-5a:["$","link","20",{"href":"/splash/splash-1125x2436-light.png","media":"(device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: light)","rel":"apple-touch-startup-image"}]
-5b:["$","link","21",{"href":"/splash/splash-1125x2436-dark.png","media":"(device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: dark)","rel":"apple-touch-startup-image"}]
-5c:["$","link","22",{"href":"/splash/splash-1242x2688-light.png","media":"(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: light)","rel":"apple-touch-startup-image"}]
-5d:["$","link","23",{"href":"/splash/splash-1242x2688-dark.png","media":"(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: dark)","rel":"apple-touch-startup-image"}]
-5e:["$","link","24",{"href":"/splash/splash-828x1792-light.png","media":"(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait) and (prefers-color-scheme: light)","rel":"apple-touch-startup-image"}]
-5f:["$","link","25",{"href":"/splash/splash-828x1792-dark.png","media":"(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait) and (prefers-color-scheme: dark)","rel":"apple-touch-startup-image"}]
-60:["$","link","26",{"href":"/splash/splash-750x1334-light.png","media":"(device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait) and (prefers-color-scheme: light)","rel":"apple-touch-startup-image"}]
-61:["$","link","27",{"href":"/splash/splash-750x1334-dark.png","media":"(device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait) and (prefers-color-scheme: dark)","rel":"apple-touch-startup-image"}]
-62:["$","meta","28",{"name":"apple-mobile-web-app-status-bar-style","content":"default"}]
-63:["$","link","29",{"rel":"icon","href":"/favicon.ico?favicon.0-cvxx1m1ti2u.ico","sizes":"48x48","type":"image/x-icon"}]
-64:["$","link","30",{"rel":"icon","href":"/icons/icon.svg","type":"image/svg+xml"}]
-65:["$","link","31",{"rel":"icon","href":"/icons/icon-192.png","sizes":"192x192"}]
-66:["$","link","32",{"rel":"apple-touch-icon","href":"/icons/apple-touch-icon.png","sizes":"180x180"}]
-67:["$","$L68","33",{}]
+10:["$","link","5",{"rel":"stylesheet","href":"/_next/static/chunks/21sytvxrsqyf9.css","precedence":"next","crossOrigin":"$undefined","nonce":"$undefined"}]
+11:["$","link","6",{"rel":"stylesheet","href":"/_next/static/chunks/1nxpsgvh24maf.css","precedence":"next","crossOrigin":"$undefined","nonce":"$undefined"}]
+12:["$","script","script-0",{"src":"/_next/static/chunks/13eraa748nh66.js","async":true,"nonce":"$undefined"}]
+13:["$","script","script-1",{"src":"/_next/static/chunks/1g12bp-bjc465.js","async":true,"nonce":"$undefined"}]
+14:["$","script","script-2",{"src":"/_next/static/chunks/1yo_hw_h1-43g.js","async":true,"nonce":"$undefined"}]
+15:["$","script","script-3",{"src":"/_next/static/chunks/0n0_vve6ikjm0.js","async":true,"nonce":"$undefined"}]
+16:["$","script","script-4",{"src":"/_next/static/chunks/36931n-3qu3mp.js","async":true,"nonce":"$undefined"}]
+17:["$","script","script-5",{"src":"/_next/static/chunks/1ic92j1_79pta.js","async":true,"nonce":"$undefined"}]
+18:["$","script","script-6",{"src":"/_next/static/chunks/3u9vyustpga1u.js","async":true,"nonce":"$undefined"}]
+19:["$","script","script-7",{"src":"/_next/static/chunks/1_w158bfk5wb5.js","async":true,"nonce":"$undefined"}]
+1a:["$","script","script-8",{"src":"/_next/static/chunks/1h6g1ma6q5sj0.js","async":true,"nonce":"$undefined"}]
+1b:["$","script","script-9",{"src":"/_next/static/chunks/0kspf4_dtcxnr.js","async":true,"nonce":"$undefined"}]
+1c:["$","script","script-10",{"src":"/_next/static/chunks/41tvou49pa6j6.js","async":true,"nonce":"$undefined"}]
+1d:["$","script","script-11",{"src":"/_next/static/chunks/373jm-v6v3l91.js","async":true,"nonce":"$undefined"}]
+1e:["$","script","script-12",{"src":"/_next/static/chunks/1amb85lp29km1.js","async":true,"nonce":"$undefined"}]
+1f:["$","script","script-13",{"src":"/_next/static/chunks/09wss4hjuz_5o.js","async":true,"nonce":"$undefined"}]
+20:["$","script","script-14",{"src":"/_next/static/chunks/10abv8amytjfg.js","async":true,"nonce":"$undefined"}]
+21:["$","script","script-15",{"src":"/_next/static/chunks/23xwmasc8ocnc.js","async":true,"nonce":"$undefined"}]
+22:["$","script","script-16",{"src":"/_next/static/chunks/30di3i_yq88rn.js","async":true,"nonce":"$undefined"}]
+23:["$","script","script-17",{"src":"/_next/static/chunks/0n60jzh_qbabm.js","async":true,"nonce":"$undefined"}]
+24:["$","script","script-18",{"src":"/_next/static/chunks/1r5gvbthte975.js","async":true,"nonce":"$undefined"}]
+25:["$","script","script-19",{"src":"/_next/static/chunks/38ib5lk7whymc.js","async":true,"nonce":"$undefined"}]
+26:["$","$L4b",null,{"children":[["$","$L4c",null,{}],["$","$L4d",null,{"children":["$","div",null,{"className":"shell","children":[["$","a",null,{"href":"#main","className":"sr-only","children":"Skip to content"}],["$","$L4e",null,{}],["$","$L4f",null,{}],["$","$L50",null,{}],["$","main",null,{"id":"main","className":"main","children":[["$","$L51",null,{}],["$","$L52",null,{"children":["$","$L53",null,{"children":["$","$L4",null,{"parallelRouterKey":"children","error":"$55","errorStyles":[],"errorScripts":[["$","script","script-0",{"src":"/_next/static/chunks/07hdoum7xmhj9.js","async":true,"nonce":"$undefined"}]],"template":["$","$L5",null,{}],"templateStyles":"$undefined","templateScripts":"$undefined","notFound":"$undefined","forbidden":"$undefined","unauthorized":"$undefined"}]}]}]]}],["$","$L56",null,{}],["$","$L57",null,{}],["$","$L58",null,{}],["$","$31",null,{"fallback":null,"children":["$","$L59",null,{}]}],["$","$L5a",null,{}]]}]}]]}]
+28:["$","$1","c",{"children":[null,["$","$L4",null,{"parallelRouterKey":"children","error":"$undefined","errorStyles":"$undefined","errorScripts":"$undefined","template":["$","$L5",null,{}],"templateStyles":"$undefined","templateScripts":"$undefined","notFound":"$undefined","forbidden":"$undefined","unauthorized":"$undefined"}]]}]
+2b:["$","$1","c",{"children":[["$","div",null,{"ref":"$undefined","className":"astryx-stack x78zum5 xdt5ytf x1eqhezk x1iu6piu","data-direction":"vertical","data-gap":"5","style":{},"children":[["$","$L5d",null,{}],["$","$L5e",null,{}]]}],[["$","link","0",{"rel":"stylesheet","href":"/_next/static/chunks/2ab5oe5ec7fjy.css","precedence":"next","crossOrigin":"$undefined","nonce":"$undefined"}],["$","script","script-0",{"src":"/_next/static/chunks/3t8i878mf3wzt.js","async":true,"nonce":"$undefined"}],["$","script","script-1",{"src":"/_next/static/chunks/1ikipx1smgjo0.js","async":true,"nonce":"$undefined"}]],["$","$L5f",null,{"children":["$","$31",null,{"name":"Next.MetadataOutlet","children":"$@60"}]}]]}]
+33:null
+34:["$","meta",null,{"name":"next-size-adjust","content":""}]
+36:["$","link","0",{"rel":"stylesheet","href":"/_next/static/chunks/2x4jf85pj_7tr.css","precedence":"next","crossOrigin":"$undefined","nonce":"$undefined"}]
+29:C
+2e:[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content"}],["$","meta","2",{"name":"theme-color","content":"#FFF7F3","media":"(prefers-color-scheme: light)"}],["$","meta","3",{"name":"theme-color","content":"#1A1225","media":"(prefers-color-scheme: dark)"}]]
+60:null
+32:[["$","title","0",{"children":"Install · WeCanWhen"}],["$","meta","1",{"name":"description","content":"Find time. Make plans. Do life together. A shared-life planner for couples, households, friends, families and trips."}],["$","meta","2",{"name":"application-name","content":"WeCanWhen"}],["$","link","3",{"rel":"manifest","href":"/manifest.webmanifest","crossOrigin":"$undefined"}],["$","meta","4",{"name":"robots","content":"noindex, nofollow"}],["$","meta","5",{"name":"format-detection","content":"telephone=no"}],["$","meta","6",{"name":"mobile-web-app-capable","content":"yes"}],["$","meta","7",{"name":"apple-mobile-web-app-title","content":"WeCanWhen"}],["$","link","8",{"href":"/splash/splash-1320x2868-light.png","media":"(device-width: 440px) and (device-height: 956px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: light)","rel":"apple-touch-startup-image"}],["$","link","9",{"href":"/splash/splash-1320x2868-dark.png","media":"(device-width: 440px) and (device-height: 956px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: dark)","rel":"apple-touch-startup-image"}],["$","link","10",{"href":"/splash/splash-1206x2622-light.png","media":"(device-width: 402px) and (device-height: 874px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: light)","rel":"apple-touch-startup-image"}],["$","link","11",{"href":"/splash/splash-1206x2622-dark.png","media":"(device-width: 402px) and (device-height: 874px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: dark)","rel":"apple-touch-startup-image"}],["$","link","12",{"href":"/splash/splash-1290x2796-light.png","media":"(device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: light)","rel":"apple-touch-startup-image"}],["$","link","13",{"href":"/splash/splash-1290x2796-dark.png","media":"(device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: dark)","rel":"apple-touch-startup-image"}],["$","link","14",{"href":"/splash/splash-1179x2556-light.png","media":"(device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: light)","rel":"apple-touch-startup-image"}],["$","link","15",{"href":"/splash/splash-1179x2556-dark.png","media":"(device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: dark)","rel":"apple-touch-startup-image"}],["$","link","16",{"href":"/splash/splash-1284x2778-light.png","media":"(device-width: 428px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: light)","rel":"apple-touch-startup-image"}],["$","link","17",{"href":"/splash/splash-1284x2778-dark.png","media":"(device-width: 428px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: dark)","rel":"apple-touch-startup-image"}],["$","link","18",{"href":"/splash/splash-1170x2532-light.png","media":"(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: light)","rel":"apple-touch-startup-image"}],["$","link","19",{"href":"/splash/splash-1170x2532-dark.png","media":"(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: dark)","rel":"apple-touch-startup-image"}],"$L61","$L62","$L63","$L64","$L65","$L66","$L67","$L68","$L69","$L6a","$L6b","$L6c","$L6d","$L6e"]
+6f:I[27201,["$2","$3"],"IconMark"]
+61:["$","link","20",{"href":"/splash/splash-1125x2436-light.png","media":"(device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: light)","rel":"apple-touch-startup-image"}]
+62:["$","link","21",{"href":"/splash/splash-1125x2436-dark.png","media":"(device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: dark)","rel":"apple-touch-startup-image"}]
+63:["$","link","22",{"href":"/splash/splash-1242x2688-light.png","media":"(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: light)","rel":"apple-touch-startup-image"}]
+64:["$","link","23",{"href":"/splash/splash-1242x2688-dark.png","media":"(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: dark)","rel":"apple-touch-startup-image"}]
+65:["$","link","24",{"href":"/splash/splash-828x1792-light.png","media":"(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait) and (prefers-color-scheme: light)","rel":"apple-touch-startup-image"}]
+66:["$","link","25",{"href":"/splash/splash-828x1792-dark.png","media":"(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait) and (prefers-color-scheme: dark)","rel":"apple-touch-startup-image"}]
+67:["$","link","26",{"href":"/splash/splash-750x1334-light.png","media":"(device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait) and (prefers-color-scheme: light)","rel":"apple-touch-startup-image"}]
+68:["$","link","27",{"href":"/splash/splash-750x1334-dark.png","media":"(device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait) and (prefers-color-scheme: dark)","rel":"apple-touch-startup-image"}]
+69:["$","meta","28",{"name":"apple-mobile-web-app-status-bar-style","content":"default"}]
+6a:["$","link","29",{"rel":"icon","href":"/favicon.ico?favicon.0-cvxx1m1ti2u.ico","sizes":"48x48","type":"image/x-icon"}]
+6b:["$","link","30",{"rel":"icon","href":"/icons/icon.svg","type":"image/svg+xml"}]
+6c:["$","link","31",{"rel":"icon","href":"/icons/icon-192.png","sizes":"192x192"}]
+6d:["$","link","32",{"rel":"apple-touch-icon","href":"/icons/apple-touch-icon.png","sizes":"180x180"}]
+6e:["$","$L6f","33",{}]
