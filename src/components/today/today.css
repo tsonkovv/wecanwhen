@@ -107,3 +107,9 @@
 }
 .quick-ideas .astryx-button[data-variant="ghost"]:active { transform: scale(0.97); }
 @media (prefers-reduced-motion: reduce) { .quick-ideas .astryx-button { transition: none; } }
+
+/* The quick-add line takes what's left beside its button and shrinks to fit (QA gate 2026-12-16):
+   without min-width 0 the input kept its natural ~234 px, so "Plan it" / "Naplánovat" pushed the
+   page wider than the phone and iOS zoomed the whole app out. Outside the app layer, like above. */
+.quick-add > .grow { flex: 1 1 0%; min-width: 0; }
+.quick-add > .grow > *, .quick-add > .grow input { min-width: 0; max-width: 100%; }
