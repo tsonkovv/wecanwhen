@@ -181,7 +181,7 @@ export default function YouPage() {
 
       {/* ---------- Preferences ---------- */}
       <Group id="preferences" title={tr("Preferences")}>
-        <ListItem href="/app/settings" startContent={<RowIcon name="sliders" />} label={<Text weight="semibold">{tr("Settings")}</Text>} description={tr("Look and styles, week start, clock, start screen")} endContent={chevron} />
+        <ListItem href="/app/settings" startContent={<RowIcon name="sliders" />} label={<Text weight="semibold">{tr("Settings")}</Text>} description={<Wrap>{tr("Look and styles, week start, clock, start screen")}</Wrap>} endContent={chevron} />
         <ListItem
           href="/app/notifications"
           startContent={<RowIcon name="bell" />}
@@ -209,7 +209,7 @@ export default function YouPage() {
       {/* ---------- Invite and share ---------- */}
       <Group id="invite" title={tr("Invite and share")}>
         <ListItem href="/app/spaces" startContent={<RowIcon name="users" />} label={<Text weight="semibold">{tr("Invite someone to a space")}</Text>} endContent={chevron} />
-        <ListItem href="/t" startContent={<RowIcon name="share" />} label={<Text weight="semibold">{tr("Ask a friend when you’re both free")}</Text>} description={tr("One link, no app needed")} endContent={chevron} />
+        <ListItem href="/t" startContent={<RowIcon name="share" />} label={<Text weight="semibold">{tr("Ask a friend when you’re both free")}</Text>} description={<Wrap>{tr("One link, no app needed")}</Wrap>} endContent={chevron} />
       </Group>
 
       {/* ---------- Help ---------- */}
@@ -219,7 +219,7 @@ export default function YouPage() {
         )}
         <ListItem onClick={() => requestGuide("tour")} startContent={<RowIcon name="sparkles" />} label={<Text weight="semibold">{tr("Take the tour")}</Text>} endContent={chevron} />
         <ListItem onClick={() => requestGuide("whatsNew")} startContent={<RowIcon name="bolt" />} label={<Text weight="semibold">{tr("What’s new")}</Text>} endContent={chevron} />
-        <ListItem href="mailto:support@wecanwhen.app" startContent={<RowIcon name="mail" />} label={<Text weight="semibold">{tr("Contact us")}</Text>} description="support@wecanwhen.app" endContent={chevron} />
+        <ListItem href="mailto:support@wecanwhen.app" startContent={<RowIcon name="mail" />} label={<Text weight="semibold">{tr("Contact us")}</Text>} description={<Wrap>support@wecanwhen.app</Wrap>} endContent={chevron} />
         <ListItem href="/" startContent={<RowIcon name="info" />} label={<Text weight="semibold">{tr("About WeCanWhen")}</Text>} endContent={chevron} />
       </Group>
 
@@ -304,6 +304,11 @@ export default function YouPage() {
       />
     </VStack>
   );
+}
+
+/** A row description that wraps instead of truncating with "…" (long languages, 320 px). */
+function Wrap({ children }: { children: ReactNode }) {
+  return <Text type="supporting" color="secondary" textWrap="pretty">{children}</Text>;
 }
 
 /** Inset grouped list: a small label above, rows in one card, an optional note below. */
