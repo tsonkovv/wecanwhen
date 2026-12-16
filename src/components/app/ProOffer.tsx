@@ -36,7 +36,7 @@ const PER_MONTH: Record<BillingCurrency, string> = { EUR: "≈ €3.33", CZK: "�
 
 function disabledLabel(enabled: boolean, signedIn: boolean): string {
   if (!enabled) return tr("Coming later");
-  if (!signedIn) return tr("Sign in to upgrade a shared space");
+  if (!signedIn) return tr("Sign in to get Pro");
   return tr("No shared space to upgrade");
 }
 
@@ -133,7 +133,7 @@ export function ProOffer({ session = null, signedIn = !!session }: { session?: C
           onClick={() => go(() => createCheckout(env, session.accessToken, spaceId, plan, currency))}
         />
       ) : env.enabled && !signedIn ? (
-        <Button variant="primary" size="lg" width="100%" label={tr("Sign in to upgrade a shared space")} href="/app/you" />
+        <Button variant="primary" size="lg" width="100%" label={tr("Sign in to get Pro")} href="/app/you" />
       ) : (
         <Button variant="primary" size="lg" width="100%" isDisabled label={disabledLabel(env.enabled, signedIn)} />
       )}
