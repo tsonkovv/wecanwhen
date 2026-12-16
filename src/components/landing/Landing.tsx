@@ -6,6 +6,7 @@ import { AppScreen } from "@/components/landing/AppScreen";
 import { TogetherHook } from "@/components/landing/TogetherHook";
 import { FeatureShowcase } from "@/components/landing/FeatureShowcase";
 import { PricingPlans } from "@/components/landing/PricingPlans";
+import { LifetimeBar } from "@/components/landing/LifetimeBar";
 import { StandaloneRedirect } from "@/components/landing/StandaloneRedirect";
 import { SiteLangBoot } from "@/components/landing/SiteLangBoot";
 import { MobileMenu } from "@/components/landing/MobileMenu";
@@ -60,6 +61,7 @@ export function Landing({ lang }: { lang: SiteLang }) {
       <StandaloneRedirect />
       <SiteLangBoot lang={lang} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData).replace(/</g, "\\u003c") }} />
+      <LifetimeBar />
       <header className="lp-top">
         <Link href={home} className="lp-logo" aria-label={t("{name} home", { name: BRAND.name })}>
           <img src="/brand/mark.svg" alt="" width={44} height={37} />

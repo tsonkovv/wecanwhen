@@ -116,7 +116,7 @@ export default function Terms() {
         access. You just can&apos;t add new people while the space has more than Free allows.
       </p>
 
-      <h2>Founding lifetime</h2>
+      <h2 id="lifetime">Founding lifetime</h2>
       <p>
         A one-time payment gives one shared group Pro for as long as we run {BRAND.name}, with no renewals. If we ever
         close the service, we will tell you at least 30 days before, and you can download your data. Lifetime covers the
