@@ -1,0 +1,38 @@
+/* Rolling digits (RollingNumber.tsx, WCW-113). The face is generated content
+   only (empty alt text), so the plain figure beside it is read once. Each
+   column is sized by its own digit in transparent ink, so width and baseline
+   never move.
+   The 0-9 strip steps one em per digit, centred on the line like the digit it
+   covers, so its baselines line up with the text around it. The column shows
+   only the band from the digit's top to its baseline (plus a hair, faded):
+   --roll-asc/-desc/-digit are the font's metrics in em, set by the component;
+   the fallbacks fit Inter. A digit rolling in or out stays inside that slot. */
+.roll { font-variant-numeric: tabular-nums; white-space: pre; }
+.roll-c::before { content: attr(data-c) / ""; }
+.roll-col {
+  position: relative; display: inline-block; vertical-align: bottom;
+  transition-property: none; /* only the strip moves, and only when motion is welcome */
+  --hair: .07em;
+  /* the baseline, measured down from the top of the line box */
+  --base: calc((1lh - (var(--roll-asc, 1) + var(--roll-desc, .22)) * 1em) / 2 + var(--roll-asc, 1) * 1em);
+  --top: calc(var(--base) - var(--roll-digit, .76) * 1em - var(--hair));
+  --bottom: calc(var(--base) + var(--hair));
+  clip-path: inset(var(--top) 0 calc(100% - var(--bottom)) 0);
+  mask-image: linear-gradient(to bottom, transparent var(--top), #000 calc(var(--top) + var(--hair)), #000 calc(var(--bottom) - var(--hair)), transparent var(--bottom));
+}
+.roll-col::after { content: attr(data-c) / ""; -webkit-text-fill-color: transparent; }
+.roll-col::before {
+  content: "0\A 1\A 2\A 3\A 4\A 5\A 6\A 7\A 8\A 9" / "";
+  position: absolute; inset-inline: 0; inset-block-start: 50%;
+  margin-block-start: -.5em; line-height: 1;
+  text-align: center;
+  transform: translateY(calc(var(--d) * -1em));
+  transition-property: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .roll[data-rolling] .roll-col::before {
+    transition: transform 380ms var(--ease-out, cubic-bezier(.24, 1, .4, 1));
+    transition-delay: calc(var(--n, 0) * 25ms);
+  }
+  html[data-motion="reduced"] .roll[data-rolling] .roll-col::before { transition: none; }
+}

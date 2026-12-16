@@ -10,6 +10,7 @@ import { Switch } from "@astryxdesign/core/Switch";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
 import { ThemeControl } from "@/components/ThemeControl";
+import { AvatarPicker } from "@/components/app/AvatarPicker";
 import { useTodayPro } from "@/lib/todayPro";
 import { glyph } from "@/components/ui/glyph";
 import { PageHeader, SectionHeader, Tile, useUndoToast } from "@/components/ui/kit";
@@ -22,6 +23,7 @@ import { AGE_RANGES, AREA_MAX, WORK, cleanArea, type AgeRange, type Work } from 
 import { TextInput } from "@astryxdesign/core/TextInput";
 import { useState } from "react";
 import { LANGUAGES, COMPLETE, langFromPhone, msg, useI18n, type Lang } from "@/lib/i18n";
+import { metaLine } from "@/components/ui/MetaLine";
 
 const DAY_NAME = { 0: msg("Sunday"), 1: msg("Monday"), 6: msg("Saturday") } as const;
 
@@ -74,17 +76,31 @@ export default function SettingsPage() {
       <PageHeader eyebrow={tr("You")} title={tr("Settings")} />
       <Text color="secondary" textWrap="pretty">{tr("Make WeCanWhen work the way you do. Changes apply straight away and stay on this phone.")}</Text>
 
+      {/* ---------- Your picture (WCW-107) ---------- */}
+      <VStack gap={3} as="section" aria-labelledby="pic-h" id="picture">
+        <SectionHeader id="pic-h" title={tr("Your picture")} />
+        <AvatarPicker />
+      </VStack>
+
       {/* ---------- Language (WCW-099) ---------- */}
       <LanguagePicker />
 
       {/* ---------- Notifications (WCW-059): account-wide, so they have their own page ---------- */}
       <Card padding={0}>
-        <List aria-label={tr("Notifications")}>
+        <List aria-label={tr("Notifications and tips")}>
         <ListItem
           href="/app/notifications"
           startContent={<Tile hue="purple"><Icon icon={glyph("bell")} /></Tile>}
           label={<Text weight="semibold">{tr("Notifications")}</Text>}
-          description={tr("Plans, polls, Who’s in and quiet hours")}
+          description={metaLine(tr("Plans, polls, Who’s in and quiet hours"))}
+          endContent={<Icon icon="chevronRight" color="secondary" />}
+        />
+        {/* Tips for hidden features (WCW-106): replay and practice */}
+        <ListItem
+          href="/app/tips"
+          startContent={<Tile hue="purple"><Icon icon={glyph("info")} /></Tile>}
+          label={<Text weight="semibold">{tr("Tips")}</Text>}
+          description={metaLine(tr("Hold, swipe, paint and other things worth knowing"))}
           endContent={<Icon icon="chevronRight" color="secondary" />}
         />
         </List>
@@ -150,7 +166,7 @@ export default function SettingsPage() {
               <Text type="supporting" color="secondary" hasTabularNumbers>{fmtDateShort(today)} · {fmtTime(sample)}</Text>
             </VStack>
             <span className="grow" />
-            <Button variant="primary" label={tr("Going")} size="md" />
+            <span className="no-shrink"><Button variant="primary" label={tr("Going")} size="md" /></span>
           </HStack>
         </Card>
         <Switch

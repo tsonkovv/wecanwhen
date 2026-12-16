@@ -4,9 +4,11 @@
  * planner state and returns null when it has nothing worth a glance, so an
  * arranged Today never fills up with empty boxes it doesn't need.
  */
+import { RollingNumber } from "@/components/ui/RollingNumber";
 import { votesHidden } from "@/lib/domain/pollEdit";
 import type { ReactNode } from "react";
 import { Avatar } from "@astryxdesign/core/Avatar";
+import { avatarSrc } from "@/lib/avatars";
 import { AvatarGroup } from "@astryxdesign/core/AvatarGroup";
 import { Badge } from "@astryxdesign/core/Badge";
 import { Button } from "@astryxdesign/core/Button";
@@ -29,7 +31,7 @@ import { balances, formatMoney, type Currency } from "@/lib/domain/money";
 import { needsDecision } from "@/lib/domain/pollLoop";
 import { isRepeat } from "@/lib/domain/repeat";
 import { nextSharedTime } from "@/lib/plan";
-import { inScope, spaceById, ME, type State } from "@/lib/store";
+import { inScope, memberAvatar, spaceById, ME, type State } from "@/lib/store";
 import { tonight, type Evening } from "@/lib/tonight";
 import type { Widget } from "@/lib/todayLayout";
 import dynamic from "next/dynamic";
@@ -37,6 +39,7 @@ import { QuickAdd, QuickIdeas } from "./QuickAdd";
 import { TimelineStart } from "./TimelineStart";
 import { TimelineCard } from "./Timeline";
 import { formatLocale } from "@/lib/i18n";
+import { metaLine } from "@/components/ui/MetaLine";
 // Photo of the day pulls in the gallery and carousel; load it only when its card is on Today.
 const DayPhotos = dynamic(() => import("@/components/app/DayPhotos").then((m) => m.DayPhotos), { ssr: false });
 
@@ -69,7 +72,7 @@ function NextTime({ s }: WidgetCtx) {
           </VStack>
           <HStack gap={2} vAlign="center">
             <AvatarGroup size="sm">
-              {next.space.members.map((m) => <Avatar key={m.id} name={m.id === ME ? s.profile.name : m.name} />)}
+              {next.space.members.map((m) => <Avatar key={m.id} name={m.id === ME ? s.profile.name : m.name} src={avatarSrc(m.id === ME ? s.profile.avatar : m.avatar)} />)}
             </AvatarGroup>
             <Text color="secondary">{next.space.name}</Text>
           </HStack>
@@ -127,7 +130,7 @@ function Tonight({ s, now }: WidgetCtx) {
           {t.people.slice(0, 6).map((p) => (
             <ListItem
               key={p.key}
-              startContent={<Avatar name={p.name} size="md" tooltip={false} />}
+              startContent={<Avatar name={p.name} src={avatarSrc(memberAvatar(s, p.memberId))} size="md" tooltip={false} />}
               label={<Text weight="semibold">{p.name}</Text>}
               endContent={<Badge variant={EVENING_BADGE[p.status]} label={EVENING_LABEL[p.status]} />}
             />
@@ -161,7 +164,7 @@ function Upcoming({ s, now, today }: WidgetCtx) {
                   href={`/app/calendar?date=${isoFromMs(e.start)}`}
                   startContent={<Tile hue={hueFor(sp?.kind)}>{new Date(e.start).getDate()}</Tile>}
                   label={<Text weight="semibold">{e.title}</Text>}
-                  description={`${fmtDayShort(e.start)} · ${e.allDay ? "All day" : fmtTime(e.start)} · ${sp?.name ?? ""}`}
+                  description={metaLine(`${fmtDayShort(e.start)} · ${e.allDay ? "All day" : fmtTime(e.start)} · ${sp?.name ?? ""}`)}
                 />
               );
             })}
@@ -188,7 +191,7 @@ function Polls({ s, today }: WidgetCtx) {
                 href={`/app/space?id=${p.spaceId}&tab=polls`}
                 startContent={<Tile hue="orange"><Icon icon={glyph("poll")} /></Tile>}
                 label={<Text weight="semibold">{p.question}</Text>}
-                description={`${spaceById(s, p.spaceId)?.name ?? ""} · ${votesHidden(p, ME, today) ? "votes hidden" : `${votes} vote${votes === 1 ? "" : "s"}`}`}
+                description={metaLine(`${spaceById(s, p.spaceId)?.name ?? ""} · ${votesHidden(p, ME, today) ? "votes hidden" : `${votes} vote${votes === 1 ? "" : "s"}`}`)}
                 endContent={needsDecision(p, today) ? <Badge variant="info" label="Decide" /> : mine ? <Badge variant="success" label="Voted" /> : <Badge variant="warning" label="Vote" />}
               />
             );
@@ -281,6 +284,9 @@ export function myBalances(s: State): { spaceId: string; currency: Currency; amo
   return out.sort((a, b) => Math.abs(b.amountMinor) - Math.abs(a.amountMinor));
 }
 
+/** Balances count every cost not settled yet; the budget card counts this month only. Say so where both show. */
+export const BALANCE_SCOPE = "Everything not settled yet, from any month.";
+
 function Balances({ s }: WidgetCtx) {
   const anyCosts = s.expenses.some((e) => s.spaces.some((x) => x.id === e.spaceId && x.kind !== "personal" && (!s.activeSpaceId || x.id === s.activeSpaceId)));
   if (!anyCosts) return null;
@@ -297,6 +303,8 @@ function Balances({ s }: WidgetCtx) {
           </HStack>
         </Card>
       ) : (
+        <>
+        <Text type="supporting" color="secondary" className="balance-scope">{BALANCE_SCOPE}</Text>
         <Card padding={0}>
           <List hasDividers>
             {rows.slice(0, 4).map((r) => (
@@ -305,11 +313,12 @@ function Balances({ s }: WidgetCtx) {
                 href={`/app/space?id=${r.spaceId}&tab=money`}
                 startContent={<Tile hue={r.amountMinor > 0 ? "green" : "orange"}><Icon icon={glyph("coins")} /></Tile>}
                 label={<Text weight="semibold">{spaceById(s, r.spaceId)?.name ?? ""}</Text>}
-                endContent={<Text weight="semibold" hasTabularNumbers className={r.amountMinor > 0 ? "money-pos" : "money-neg"}>{r.amountMinor > 0 ? `you get back ${money(r.amountMinor, r.currency)}` : `you owe ${money(r.amountMinor, r.currency)}`}</Text>}
+                endContent={<Text weight="semibold" hasTabularNumbers className={r.amountMinor > 0 ? "money-pos" : "money-neg"}><RollingNumber value={r.amountMinor > 0 ? `you get back ${money(r.amountMinor, r.currency)}` : `you owe ${money(r.amountMinor, r.currency)}`} /></Text>}
               />
             ))}
           </List>
         </Card>
+        </>
       )}
     </Section>
   );

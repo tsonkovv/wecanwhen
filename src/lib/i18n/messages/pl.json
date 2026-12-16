@@ -362,5 +362,21 @@
   "{who} renamed “{was}” to “{things}”": "Zmieniono nazwę: „{was}” → „{things}” ({who})",
   "You finished {things}": "Zrobione: {things} (ty)",
   "{who} finished {things}": "Zrobione: {things} ({who})",
-  "tab|Spaces": "Grupy"
+  "tab|Spaces": "Grupy",
+  "Alerts on": "Powiadomienia włączone",
+  "Your picture": "Twój obrazek",
+  "Initials": "Inicjały",
+  "People in your spaces see this next to your name.": "Osoby w twoich przestrzeniach widzą to obok twojego imienia.",
+  "Fox": "Lis",
+  "Bear": "Niedźwiedź",
+  "Owl": "Sowa",
+  "Hare": "Zając",
+  "Hedgehog": "Jeż",
+  "Otter": "Wydra",
+  "Sheep": "Owca",
+  "Badger": "Borsuk",
+  "Frog": "Żaba",
+  "Cat": "Kot",
+  "Pick a drawn animal your spaces will see instead of your initials.": "Wybierz rysowane zwierzę, które twoje przestrzenie zobaczą zamiast twoich inicjałów.",
+  "space|Home": "Dom"
 }
