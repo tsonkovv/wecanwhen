@@ -151,7 +151,7 @@ export function TipsList() {
                 key={g.id}
                 href={g.href}
                 startContent={<Tile hue="purple"><Icon icon={glyph(g.icon)} /></Tile>}
-                label={<HStack gap={2} vAlign="center"><Text weight="semibold">{tr(g.title)}</Text>{g.pro && <Badge label={tr("Pro")} />}</HStack>}
+                label={<HStack gap={2} vAlign="center"><Text weight="semibold">{tr(g.title)}</Text>{g.pro && <span className="no-shrink"><Badge label={tr("Pro")} /></span>}</HStack>}
                 description={<Text type="supporting" color="secondary" textWrap="pretty">{tr(g.body)}</Text>}
                 endContent={<Icon icon="chevronRight" color="secondary" />}
               />

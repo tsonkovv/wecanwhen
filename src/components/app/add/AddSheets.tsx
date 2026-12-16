@@ -20,6 +20,7 @@ import { withMark } from "@/components/ui/MomentMark";
 import { useAppState } from "@/lib/store";
 import { AddForm, type AddKind, type AddOptions, type Added } from "./AddForms";
 import { ADD_KINDS, visibleKinds } from "./kinds";
+import { msg, tr, useI18n } from "@/lib/i18n";
 import { haptic, usePrefs } from "@/lib/prefs";
 
 export default function AddSheets({ step, setStep, opts, nonce }: { step: "pick" | AddKind | null; setStep: (s: "pick" | AddKind | null) => void; opts: AddOptions; nonce: number }) {
@@ -27,6 +28,7 @@ export default function AddSheets({ step, setStep, opts, nonce }: { step: "pick"
   const router = useRouter();
   const showToast = useToast();
   const prefs = usePrefs();
+  useI18n();
   // A form picked from "Add something" opens OVER it, like a pushed iOS sheet:
   // the chooser recedes behind, and Back or a swipe pops the form off to reveal
   // it again (one clean slide down, nothing lingering). A form opened straight
@@ -50,8 +52,8 @@ export default function AddSheets({ step, setStep, opts, nonce }: { step: "pick"
       uniqueID: "added",
       endContent: (
         <HStack gap={1}>
-          {a.undo && <Button label="Undo" variant="ghost" size="md" onClick={() => { a.undo?.(); dismiss(); }} />}
-          <Button label="View" variant="ghost" size="md" onClick={() => { dismiss(); router.push(a.href); }} />
+          {a.undo && <Button label={tr("Undo")} variant="ghost" size="md" onClick={() => { a.undo?.(); dismiss(); }} />}
+          <Button label={tr("View")} variant="ghost" size="md" onClick={() => { dismiss(); router.push(a.href); }} />
         </HStack>
       ),
     });
@@ -61,15 +63,15 @@ export default function AddSheets({ step, setStep, opts, nonce }: { step: "pick"
 
   return (
     <>
-      <BottomSheet isOpen={step === "pick" || stacked} onOpenChange={close} label="Add" height="hug" padding={4}>
+      <BottomSheet isOpen={step === "pick" || stacked} onOpenChange={close} label={tr("Add")} height="hug" padding={4}>
         <VStack gap={4}>
-          <Heading level={2}>Add something</Heading>
+          <Heading level={2}>{tr("Add something")}</Heading>
           <Grid columns={3} gap={2}>
             {visibleKinds(prefs).map((k) => (
-              <ClickableCard key={k.k} label={`${k.label}: ${k.hint}`} variant={k.hue} padding={3} onClick={() => { haptic("select"); setStackedFor(nonce); setStep(k.k); }}>
+              <ClickableCard key={k.k} label={`${tr(k.label)}: ${tr(k.hint)}`} variant={k.hue} padding={3} onClick={() => { haptic("select"); setStackedFor(nonce); setStep(k.k); }}>
                 <VStack gap={1.5} hAlign="center">
                   <Icon icon={glyph(k.icon)} size="lg" color={k.hue} />
-                  <Text weight="semibold">{k.label}</Text>
+                  <Text weight="semibold">{tr(k.label)}</Text>
                 </VStack>
               </ClickableCard>
             ))}
@@ -77,16 +79,16 @@ export default function AddSheets({ step, setStep, opts, nonce }: { step: "pick"
         </VStack>
       </BottomSheet>
       {ADD_KINDS.map((k) => (
-        <FormSheet key={k.k} isOpen={step === k.k} onOpenChange={closeForm} label={k.title} height="hug" padding={4}>
+        <FormSheet key={k.k} isOpen={step === k.k} onOpenChange={closeForm} label={tr(k.title)} height="hug" padding={4}>
           <VStack gap={4}>
             {/* One header everywhere: title, X at the end. A form pushed over "Add something" also
                 gets a back chevron to it; a form opened straight from a screen has nothing behind it. */}
             <HStack gap={2} vAlign="center" hAlign="between">
               <HStack gap={1} vAlign="center">
-                {stacked && step === k.k && <IconButton size="lg" label="Back to all choices" variant="ghost" icon={<Icon icon="chevronLeft" />} onClick={() => setStep("pick")} />}
-                <Heading level={2}>{editingKind(opts) === k.k ? EDIT_TITLE[k.k] : k.title}</Heading>
+                {stacked && step === k.k && <IconButton size="lg" label={tr("Back to all choices")} variant="ghost" icon={<Icon icon="chevronLeft" />} onClick={() => setStep("pick")} />}
+                <Heading level={2}>{editingKind(opts) === k.k ? tr(EDIT_TITLE[k.k]) : tr(k.title)}</Heading>
               </HStack>
-              <IconButton size="lg" label="Close" variant="ghost" icon={<Icon icon={glyph("x")} />} onClick={() => { haptic("soft"); setStep(null); }} />
+              <IconButton size="lg" label={tr("Close")} variant="ghost" icon={<Icon icon={glyph("x")} />} onClick={() => { haptic("soft"); setStep(null); }} />
             </HStack>
             {step === k.k && <AddForm key={nonce} kind={k.k} s={s} opts={opts} onDone={done} />}
           </VStack>
@@ -99,4 +101,4 @@ export default function AddSheets({ step, setStep, opts, nonce }: { step: "pick"
 /** Which form an existing item opens in: there is no "all choices" to go back to then. */
 const editingKind = (o: AddOptions): AddKind | null =>
   o.taskId ? "task" : o.eventId ? "event" : o.expenseId ? "expense" : o.shopId ? "shopping" : o.pollId ? "poll" : o.noteId ? "note" : null;
-const EDIT_TITLE: Record<AddKind, string> = { task: "Change to-do", event: "Change plan", expense: "Change cost", shopping: "Change item", poll: "Change poll", note: "Change note" };
+const EDIT_TITLE: Record<AddKind, string> = { task: msg("Change to-do"), event: msg("Change plan"), expense: msg("Change cost"), shopping: msg("Change item"), poll: msg("Change poll"), note: msg("Change note") };

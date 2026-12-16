@@ -3,9 +3,10 @@
  * can't. The answers decide who a cost from that plan is split between, so nobody
  * types the list twice. Pure, no framework imports.
  */
+import { msg } from "../i18n/msg";
 export type Answer = "going" | "maybe" | "no";
 export const ANSWERS: Answer[] = ["going", "maybe", "no"];
-export const ANSWER_LABEL: Record<Answer, string> = { going: "Going", maybe: "Maybe", no: "Can’t" };
+export const ANSWER_LABEL: Record<Answer, string> = { going: msg("Going"), maybe: msg("Maybe"), no: msg("Can’t") };
 
 export const isAnswer = (v: unknown): v is Answer => v === "going" || v === "maybe" || v === "no";
 

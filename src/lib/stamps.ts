@@ -1,6 +1,13 @@
 "use client";
 import { useSyncExternalStore } from "react";
 import { cleanStamps, MAX_STAMPS, STARTER_STAMPS, type Stamp } from "./paint";
+import { activeLang, trc } from "./i18n";
+
+/** The starter buttons in the app's language (WCW-099); once saved, a button keeps its name. */
+function starters(): Stamp[] {
+  const name: Record<string, string> = { early: trc("shift", "Early"), late: trc("shift", "Late"), night: trc("shift", "Night"), off: trc("shift", "Off") };
+  return STARTER_STAMPS.map((s) => ({ ...s, name: name[s.id] ?? s.name }));
+}
 
 /**
  * The person's shift buttons (WCW-056), kept on this device like Settings. They hold
@@ -9,15 +16,15 @@ import { cleanStamps, MAX_STAMPS, STARTER_STAMPS, type Stamp } from "./paint";
 export const STAMPS_KEY = "wcw-stamps";
 const EVT = "wcw-stamps-change";
 
-let cache: { raw: string | null; list: Stamp[] } | null = null;
+let cache: { raw: string | null; lang: string; list: Stamp[] } | null = null;
 
 export function getStamps(): Stamp[] {
   let raw: string | null = null;
   try { raw = localStorage.getItem(STAMPS_KEY); } catch { /* blocked storage: starters */ }
-  if (cache && cache.raw === raw) return cache.list;
+  if (cache && cache.raw === raw && cache.lang === activeLang()) return cache.list;
   let list: Stamp[] | null = null;
   try { list = raw ? cleanStamps(JSON.parse(raw)) : null; } catch { list = null; }
-  cache = { raw, list: list ?? STARTER_STAMPS };
+  cache = { raw, lang: activeLang(), list: list ?? starters() };
   return cache.list;
 }
 

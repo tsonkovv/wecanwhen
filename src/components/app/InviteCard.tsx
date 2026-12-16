@@ -16,6 +16,7 @@ import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
 import type { Hue } from "@/components/ui/spaceHue";
 import { seeded, strokePath } from "@/lib/inviteCard";
+import { tr } from "@/lib/i18n";
 import "./invite-card.css";
 
 export interface Stamp {
@@ -116,7 +117,7 @@ export function InviteCard({
                         <span className="ic-stamp-bottom">{stamp.bottom}</span>
                       </span>
                     </span>
-                    {isDecided && <span className="ic-postmark">Decided</span>}
+                    {isDecided && <span className="ic-postmark">{tr("Decided")}</span>}
                   </span>
                 )}
               </div>

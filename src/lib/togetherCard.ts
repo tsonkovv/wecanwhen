@@ -6,7 +6,8 @@
  * where to find your own. Never shows anything the link doesn't already hold.
  */
 import { DAYS, PARTS, sharedBlocks, verdict, type Together } from "./domain/together";
-import { dayDate, dayMonth, namesLine, topWindows, weekdayShort, windowLabel } from "./together";
+import { dayDate, dayMonth, namesLine, topWindows, verdictText, weekdayShort, windowLabel } from "./together";
+import { formatLocale, msg, tr } from "./i18n";
 
 export type CardShape = "story" | "square";
 
@@ -14,7 +15,7 @@ const PALETTE = {
   light: { bg: "#FFF7F3", surface: "#FFFFFF", ink: "#2E1649", muted: "#6D6380", empty: "#F1EAF0", shared: "#E6F29A", onShared: "#2E1649", accent: "#7C5CEB", pill: "#2E1649", onPill: "#FFFFFF" },
   dark: { bg: "#1A1225", surface: "#261B36", ink: "#FBF7FF", muted: "#C2B6D6", empty: "#33274A", shared: "#E6F29A", onShared: "#2E1649", accent: "#C9A7F2", pill: "#E6F29A", onPill: "#2E1649" },
 };
-const PART_SHORT = ["Morning", "Afternoon", "Evening", "Night"];
+const PART_SHORT = [msg("Morning"), msg("Afternoon"), msg("Evening"), msg("Night")];
 
 export function fontOf(cssVar: string): string {
   const probe = document.createElement("span");
@@ -95,7 +96,7 @@ export async function drawCard(t: Together, opts: { shape: CardShape; dark: bool
   ctx.textBaseline = "alphabetic";
   ctx.fillStyle = p.accent;
   ctx.font = `700 ${story ? 34 : 28}px ${ui}`;
-  ctx.fillText("WHEN ARE WE FREE?", pad, y);
+  ctx.fillText(tr("When are we free?").toLocaleUpperCase(formatLocale()), pad, y);
 
   y += story ? 70 : 56;
   ctx.fillStyle = p.muted;
@@ -106,7 +107,7 @@ export async function drawCard(t: Together, opts: { shape: CardShape; dark: bool
   const headSize = story ? 112 : 84;
   ctx.font = `800 ${headSize}px ${display}`;
   ctx.fillStyle = p.ink;
-  const lines = wrap(ctx, v.headline, W - pad * 2);
+  const lines = wrap(ctx, verdictText(v), W - pad * 2);
   y += story ? 60 : 36;
   for (const line of lines) {
     y += headSize * 1.05;
@@ -116,7 +117,7 @@ export async function drawCard(t: Together, opts: { shape: CardShape; dark: bool
     y += story ? 92 : 64;
     ctx.font = `700 ${story ? 44 : 34}px ${ui}`;
     ctx.fillStyle = p.ink;
-    ctx.fillText(`Best bet: ${windowLabel(t.week, best)}`, pad, y);
+    ctx.fillText(tr("Best bet: {window}", { window: windowLabel(t.week, best) }), pad, y);
   }
 
   // week grid: story = days as rows, square = days as columns
@@ -134,7 +135,7 @@ export async function drawCard(t: Together, opts: { shape: CardShape; dark: bool
     ctx.fillStyle = p.muted;
     PART_SHORT.forEach((label, k) => {
       ctx.textAlign = "center";
-      ctx.fillText(label, pad + labelW + k * (cw + gap) + cw / 2, top + headH / 2);
+      ctx.fillText(tr(label), pad + labelW + k * (cw + gap) + cw / 2, top + headH / 2);
     });
     for (let d = 0; d < DAYS; d++) {
       const ry = top + headH + d * (ch + gap);
@@ -166,7 +167,7 @@ export async function drawCard(t: Together, opts: { shape: CardShape; dark: bool
       ctx.textAlign = "left";
       ctx.fillStyle = p.muted;
       ctx.font = `700 26px ${ui}`;
-      ctx.fillText(PART_SHORT[k], pad, ry + ch / 2);
+      ctx.fillText(tr(PART_SHORT[k]), pad, ry + ch / 2);
       for (let d = 0; d < DAYS; d++) {
         const on = shared[d * 4 + k];
         const x = pad + labelW + d * (cw + gap);
@@ -181,7 +182,7 @@ export async function drawCard(t: Together, opts: { shape: CardShape; dark: bool
   ctx.textAlign = "center";
   const fy = H - footerH / 2 - (story ? 20 : 0);
   ctx.font = `800 ${story ? 40 : 34}px ${ui}`;
-  const label = "Find yours at wecanwhen.app";
+  const label = tr("Find yours at wecanwhen.app");
   const fw = ctx.measureText(label).width + 96;
   const fh = story ? 104 : 88;
   ctx.fillStyle = p.pill;

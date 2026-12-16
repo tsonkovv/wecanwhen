@@ -1,5 +1,5 @@
 // Small moments (WCW-100): each kind added from "Add something" lands with its own
-// drawn mark in the toast (a plan keeps the confetti burst); a done to-do gets a seal
+// drawn mark: big above the toast, then flown into it (a plan keeps the confetti burst); a done to-do gets a seal
 // at its tick box; reduced motion floats nothing. Stills go to SHOTS_DIR when set (for design review).
 //   BASE_URL=http://localhost:3000 node e2e/moments.cjs
 const { chromium, devices } = require('playwright');
@@ -45,10 +45,19 @@ async function run(b, reduced) {
     } else {
       // Drawn in the toast that says what landed, never floating over another card.
       const mark = p.locator(`.astryx-toast .moment-mark.moment-${kind}`).first();
-      await mark.waitFor({ timeout: 1500 });
-      ok(await p.locator('.moment').count() === 0, `${tag}${label}: nothing floats over the page`);
-      if (SHOTS && !reduced) { await p.waitForTimeout(600); await p.locator('.astryx-toast').first().screenshot({ path: `${SHOTS}/toast-${kind}.png` }); }
-      ok(true, `${tag}${label}: its own mark leads the toast`);
+      await mark.waitFor({ state: 'attached', timeout: 1500 });
+      if (reduced) ok(await p.locator('.moment').count() === 0, `${tag}${label}: nothing flies, the mark just sits in the toast`);
+      else {
+        // Big where the eye is, above the toast, then it flies into the toast and stays.
+        const fly = p.locator(`.moment.is-flying.moment-${kind}`);
+        await fly.waitFor({ state: 'attached', timeout: 1000 });
+        const big = await fly.locator('svg').boundingBox();
+        const toast = await p.locator('.astryx-toast').first().boundingBox();
+        ok(big.width >= 90 && big.y + big.height <= toast.y + 4, `${label}: plays big just above the toast (${Math.round(big.width)} px, mark bottom ${Math.round(big.y + big.height)}, toast top ${Math.round(toast.y)})`);
+        if (SHOTS) { await p.waitForTimeout(450); await p.screenshot({ path: `${SHOTS}/fly-${kind}.png` }); }
+        await fly.waitFor({ state: 'detached', timeout: 2500 });
+        ok(await mark.evaluate((e) => getComputedStyle(e).visibility) === 'visible', `${label}: then lands in the toast and stays there`);
+      }
     }
     await p.waitForTimeout(400);
   }

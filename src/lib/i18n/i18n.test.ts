@@ -4,8 +4,9 @@ import { collectKeys, holes, integerCategories, report } from "../../../scripts/
 import cs from "./messages/cs.json";
 import pl from "./messages/pl.json";
 import uk from "./messages/uk.json";
+import bg from "./messages/bg.json";
 
-const FILES: Record<string, Messages> = { cs, pl, uk };
+const FILES: Record<string, Messages> = { cs, pl, uk, bg };
 const keys = collectKeys();
 
 describe("language files (WCW-099)", () => {
@@ -38,7 +39,7 @@ describe("language files (WCW-099)", () => {
     expect(keys.templates).toEqual([]);
   });
   it("lists every language that has a file", () => {
-    expect(LANGUAGES.map((l) => l.id).sort()).toEqual(["cs", "en", "pl", "uk"]);
+    expect(LANGUAGES.map((l) => l.id).sort()).toEqual(["bg", "cs", "en", "pl", "uk"]);
   });
 });
 

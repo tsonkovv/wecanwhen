@@ -33,6 +33,7 @@ import "@/components/today/today.css";
 import { addDays, atLocal, fmtDateLong, fmtTime, fmtTimeShort, parseISODate, todayISO } from "@/lib/dates";
 import { addMonths, bandsOn, liftStamp, stampsOn, repeatPattern, MAX_STAMP_NAME, MAX_STAMPS, monthGrid, overnight, paintDay, STAMP_HUES, stampOn, type Stamp, type StampHue, type Target } from "@/lib/paint";
 import { haptic, usePrefs, weekStartDay } from "@/lib/prefs";
+import { formatLocale, tr, trc, trn } from "@/lib/i18n";
 import { useProSpaces } from "@/lib/proSpaces";
 import { moment } from "@/lib/moments";
 import { tipDone } from "@/lib/tips";
@@ -68,7 +69,7 @@ function targetsFor(s: State, spaceId: string | null, memberId: string | null, p
 type Tool = { kind: "stamp"; id: string } | { kind: "erase" };
 interface Stroke { removed: AvailabilityEntry[]; added: string[]; days: number }
 
-const monthTitle = (month: string) => new Intl.DateTimeFormat(typeof navigator !== "undefined" ? navigator.language : "en-GB", { month: "long", year: "numeric" }).format(parseISODate(`${month}-01`));
+const monthTitle = (month: string) => new Intl.DateTimeFormat(formatLocale(), { month: "long", year: "numeric" }).format(parseISODate(`${month}-01`));
 const timeRange = (st: Stamp) => `${fmtTime(atLocal("2026-01-05", st.from))}–${fmtTime(atLocal("2026-01-05", st.to))}`;
 /** Short form for the buttons: "22–6" or "10 PM–6 AM", minutes only when they aren't :00. */
 const shortTime = (hhmm: string) => fmtTimeShort(atLocal("2026-01-05", hhmm));
@@ -94,7 +95,7 @@ function PaintInner({ spaceId, memberId }: { spaceId: string | null; memberId: s
   const forOther = !!memberId && memberId !== ME;
   const active = tool.kind === "stamp" ? stamps.find((x) => x.id === tool.id) ?? null : null;
   const grid = monthGrid(month, ws);
-  const weekdays = Array.from({ length: 7 }, (_, i) => new Intl.DateTimeFormat(undefined, { weekday: "narrow" }).format(new Date(2026, 0, 4 + ((ws + i) % 7))));
+  const weekdays = Array.from({ length: 7 }, (_, i) => new Intl.DateTimeFormat(formatLocale(), { weekday: "narrow" }).format(new Date(2026, 0, 4 + ((ws + i) % 7))));
 
   const showOn = (day: string) => (shownFor ? stampOn(s.availability, stamps, shownFor, day) : null);
 
@@ -161,7 +162,7 @@ function PaintInner({ spaceId, memberId }: { spaceId: string | null; memberId: s
     setStamps(rest);
     setTool((t) => (t.kind === "stamp" && t.id === id ? { kind: "stamp", id: rest[0].id } : t));
     haptic("tap");
-    undoToast(`Deleted ${gone.name}. Days you painted stay.`, () => {
+    undoToast(tr("Deleted {name}. Days you painted stay.", { name: gone.name }), () => {
       const now = getStamps().filter((x) => x.id !== gone.id);
       setStamps([...now.slice(0, at), gone, ...now.slice(at)]);
     });
@@ -170,11 +171,11 @@ function PaintInner({ spaceId, memberId }: { spaceId: string | null; memberId: s
     const st = stamps.find((x) => x.id === id);
     if (!st) return [];
     return [
-      { id: "edit", label: "Edit", icon: "pencil", onSelect: () => { setSheet(null); setEditing(st); } },
-      ...(stamps.length > 1 ? [{ id: "delete", label: "Delete", icon: "trash" as const, isDestructive: true, onSelect: () => removeStamp(id) }] : []),
+      { id: "edit", label: tr("Edit"), icon: "pencil", onSelect: () => { setSheet(null); setEditing(st); } },
+      ...(stamps.length > 1 ? [{ id: "delete", label: tr("Delete"), icon: "trash" as const, isDestructive: true, onSelect: () => removeStamp(id) }] : []),
     ];
   };
-  const stampLabel = (id: string) => `Actions for ${stamps.find((x) => x.id === id)?.name ?? "shift"}`;
+  const stampLabel = (id: string) => tr("Actions for {title}", { title: stamps.find((x) => x.id === id)?.name ?? "" });
 
   /** One change from a sheet (repeat, rota) as a single Undo step. */
   const record = (removed: AvailabilityEntry[], add: Parameters<typeof actions.swapAvailability>[1]) => {
@@ -217,23 +218,23 @@ function PaintInner({ spaceId, memberId }: { spaceId: string | null; memberId: s
   return (
     <VStack gap={4}>
       <PageHeader
-        title="Paint your days"
-        subtitle={forOther && shownFor ? `For ${memberName(s, memberId!)}. Pick a button, then tap or drag across days.` : "Pick a button, then tap or drag across days."}
-        end={<Button variant="secondary" size="sm" label="Find time" href="/app/find-time" />}
+        title={tr("Paint your days")}
+        subtitle={forOther && shownFor ? tr("For {name}. Pick a button, then tap or drag across days.", { name: memberName(s, memberId!) }) : tr("Pick a button, then tap or drag across days.")}
+        end={<Button variant="secondary" size="sm" label={tr("Find time")} href="/app/find-time" />}
       />
 
       {targets.length === 0 ? (
-        <Banner status="warning" title="That person isn’t in this space any more." />
+        <Banner status="warning" title={tr("That person isn’t in this space any more.")} />
       ) : (
         <Card padding={3}>
           <VStack gap={2}>
             <HStack justify="between" vAlign="center">
-              <IconButton size="lg" label="Previous month" variant="ghost" icon={<Icon icon="chevronLeft" />} onClick={() => setMonth(addMonths(month, -1))} />
+              <IconButton size="lg" label={tr("Previous month")} variant="ghost" icon={<Icon icon="chevronLeft" />} onClick={() => setMonth(addMonths(month, -1))} />
               <Text weight="semibold">{monthTitle(month)}</Text>
-              <IconButton size="lg" label="Next month" variant="ghost" icon={<Icon icon="chevronRight" />} onClick={() => setMonth(addMonths(month, 1))} />
+              <IconButton size="lg" label={tr("Next month")} variant="ghost" icon={<Icon icon="chevronRight" />} onClick={() => setMonth(addMonths(month, 1))} />
             </HStack>
             <div className="paint-week" aria-hidden>{weekdays.map((w, i) => <span key={i}>{w}</span>)}</div>
-            <div className="paint-grid" role="group" aria-label={`${monthTitle(month)}: tap or drag to paint`} {...pointer}>
+            <div className="paint-grid" role="group" aria-label={tr("{month}: tap or drag to paint", { month: monthTitle(month) })} {...pointer}>
               {grid.map((d, i) => {
                 if (!d) return <span key={`b${i}`} />;
                 const on = shownFor ? stampsOn(s.availability, stamps, shownFor, d) : { stamps: [], other: false, labels: [] };
@@ -249,7 +250,7 @@ function PaintInner({ spaceId, memberId }: { spaceId: string | null; memberId: s
                     type="button"
                     data-day={d}
                     className={`paint-day${on.stamps.length ? " is-painted" : ""}${on.other ? " is-other" : ""}${d === today ? " is-today" : ""}${on.stamps.some(overnight) ? " is-night" : ""}`}
-                    aria-label={`${fmtDateLong(d)}: ${said.length ? said.join("; ") : "nothing yet"}`}
+                    aria-label={`${fmtDateLong(d)}: ${said.length ? said.join("; ") : tr("nothing yet")}`}
                     // Keyboard and switch access: Enter or Space paints one day.
                     onClick={(e) => { if (e.detail === 0) { begin(d); end(); } }}
                   >
@@ -275,11 +276,11 @@ function PaintInner({ spaceId, memberId }: { spaceId: string | null; memberId: s
               </Text>
             )}
             <HStack gap={2} wrap="wrap">
-              <Button variant="secondary" size="md" label="Repeat a rota" onClick={() => setSheet("repeat")} />
-              <Button variant="ghost" size="md" label="Common rotas" onClick={() => setSheet("rota")} />
+              <Button variant="secondary" size="md" label={tr("Repeat a rota")} onClick={() => setSheet("repeat")} />
+              <Button variant="ghost" size="md" label={tr("Common rotas")} onClick={() => setSheet("rota")} />
             </HStack>
             <Text type="supporting" color="secondary">
-              {forOther ? "Only free or busy is shared, never the names." : "Shared as free or busy in all your spaces, never the names."} Tap a painted day again, or use Eraser, to clear it. Hold a button to edit or delete it.
+              {forOther ? tr("Only free or busy is shared, never the names.") : tr("Shared as free or busy in all your spaces, never the names.")} {tr("Tap a painted day again, or use Eraser, to clear it. Hold a button to edit or delete it.")}
             </Text>
           </VStack>
         </Card>
@@ -287,14 +288,14 @@ function PaintInner({ spaceId, memberId }: { spaceId: string | null; memberId: s
 
       <div className="paint-dock">
         <HoldMenu actionsFor={stampActions} label={stampLabel}>
-          <div className="paint-tools" role="group" aria-label="What to paint">
+          <div className="paint-tools" role="group" aria-label={tr("What to paint")}>
             {stamps.map((st) => {
               const on = tool.kind === "stamp" && tool.id === st.id;
               return (
                 <span key={st.id} className="paint-pot" {...holdKey(st.id)}>
                   <ToggleButton
                     size="lg"
-                    label={`${st.name}, ${st.status === "free" ? "free " : ""}${timeRange(st)}${on ? ". Tap again to edit" : ""}`}
+                    label={[st.name, st.status === "free" ? tr("free {time}", { time: timeRange(st) }) : timeRange(st)].join(", ") + (on ? `. ${tr("Tap again to edit")}` : "")}
                     isPressed={on}
                     icon={<i className={`paint-drop hue-${st.hue}`} aria-hidden />}
                     onPressedChange={() => { if (on) setEditing(st); else { setTool({ kind: "stamp", id: st.id }); haptic("tap"); } }}
@@ -308,22 +309,22 @@ function PaintInner({ spaceId, memberId }: { spaceId: string | null; memberId: s
         </HoldMenu>
         <div className="paint-actions">
           {/* Fixed tools, always in view: one look, each with its word. Eraser shows it's on by filling in. */}
-          <Button variant={tool.kind === "erase" ? "primary" : "secondary"} size="md" label="Eraser" aria-pressed={tool.kind === "erase"} icon={<i className="paint-drop is-eraser" aria-hidden />} onClick={() => { setTool({ kind: "erase" }); haptic("tap"); }} />
-          {stamps.length < MAX_STAMPS && <Button variant="secondary" size="md" label="New" icon={<Icon icon={glyph("plus")} />} onClick={() => setEditing(newStamp())} />}
-          <Button variant="secondary" size="md" label="Edit" icon={<Icon icon={glyph("pencil")} />} onClick={() => setSheet("shifts")} />
-          <IconButton variant="secondary" size="md" label="Undo" isDisabled={!undoStack.length} icon={<Icon icon={glyph("undo")} />} onClick={undo} />
+          <Button variant={tool.kind === "erase" ? "primary" : "secondary"} size="md" label={tr("Eraser")} aria-pressed={tool.kind === "erase"} icon={<i className="paint-drop is-eraser" aria-hidden />} onClick={() => { setTool({ kind: "erase" }); haptic("tap"); }} />
+          {stamps.length < MAX_STAMPS && <Button variant="secondary" size="md" label={tr("New")} icon={<Icon icon={glyph("plus")} />} onClick={() => setEditing(newStamp())} />}
+          <Button variant="secondary" size="md" label={trc("shift", "Edit")} icon={<Icon icon={glyph("pencil")} />} onClick={() => setSheet("shifts")} />
+          <IconButton variant="secondary" size="md" label={tr("Undo")} isDisabled={!undoStack.length} icon={<Icon icon={glyph("undo")} />} onClick={undo} />
         </div>
       </div>
 
       {/* Timeline (WCW-066): what today looks like hour by hour, so painting and checking the day happen in one place. */}
       {!forOther && (
         <VStack gap={3} as="section" aria-labelledby="paint-tl-h">
-          <SectionHeader id="paint-tl-h" title="Timeline" />
+          <SectionHeader id="paint-tl-h" title={tr("Timeline")} />
           <TimelineCard s={s} now={now} today={today} />
         </VStack>
       )}
 
-      <FormSheet isOpen={sheet === "repeat"} onOpenChange={(o) => !o && setSheet(null)} label="Repeat a rota" height="hug" padding={4}>
+      <FormSheet isOpen={sheet === "repeat"} onOpenChange={(o) => !o && setSheet(null)} label={tr("Repeat a rota")} height="hug" padding={4}>
         {sheet === "repeat" && shownFor && (
           <RepeatRota
             firstPainted={grid.find((d) => { const on = d ? showOn(d) : null; return !!on && on !== "other"; }) ?? `${month}-01`}
@@ -337,7 +338,7 @@ function PaintInner({ spaceId, memberId }: { spaceId: string | null; memberId: s
         )}
       </FormSheet>
 
-      <FormSheet isOpen={sheet === "rota"} onOpenChange={(o) => !o && setSheet(null)} label="Shift pattern" height="hug" padding={4}>
+      <FormSheet isOpen={sheet === "rota"} onOpenChange={(o) => !o && setSheet(null)} label={tr("Shift pattern")} height="hug" padding={4}>
         {sheet === "rota" && shownFor && (
           <ShiftPattern
             members={[{ id: shownFor.memberId, name: memberName(s, shownFor.memberId) }]}
@@ -352,12 +353,12 @@ function PaintInner({ spaceId, memberId }: { spaceId: string | null; memberId: s
         )}
       </FormSheet>
 
-      <FormSheet isOpen={sheet === "shifts"} onOpenChange={(o) => !o && setSheet(null)} label="Your buttons" height="hug" padding={4}>
+      <FormSheet isOpen={sheet === "shifts"} onOpenChange={(o) => !o && setSheet(null)} label={tr("Your buttons")} height="hug" padding={4}>
         {sheet === "shifts" && (
           <VStack gap={4}>
             <VStack gap={0.5}>
-              <Heading level={2}>Your buttons</Heading>
-              <Text color="secondary">Shifts, the gym, a class: anything with a time. Tap one to change it. Swipe left to delete, right to edit. Days you painted stay.</Text>
+              <Heading level={2}>{tr("Your buttons")}</Heading>
+              <Text color="secondary">{tr("Shifts, the gym, a class: anything with a time. Tap one to change it. Swipe left to delete, right to edit. Days you painted stay.")}</Text>
             </VStack>
             <Card padding={0}>
               <HoldMenu actionsFor={stampActions} label={stampLabel}>
@@ -370,24 +371,24 @@ function PaintInner({ spaceId, memberId }: { spaceId: string | null; memberId: s
                       swipe={swipeFor(st.id, stampActions(st.id))}
                       startContent={<i className={`paint-drop hue-${st.hue}`} aria-hidden />}
                       label={<Text weight="semibold">{st.name}</Text>}
-                      description={`${st.status === "free" ? "Free" : "Busy"} · ${timeRange(st)}`}
+                      description={`${st.status === "free" ? tr("Free") : tr("Busy")} · ${timeRange(st)}`}
                       onClick={() => { setSheet(null); setEditing(st); }}
-                      endContent={<MoreButton label={`More for ${st.name}`} actions={stampActions(st.id)} />}
+                      endContent={<MoreButton label={tr("More for {title}", { title: st.name })} actions={stampActions(st.id)} />}
                     />
                   ))}
                 </List>
               </HoldMenu>
             </Card>
             {stamps.length < MAX_STAMPS ? (
-              <Button variant="secondary" size="lg" width="100%" label="New button" icon={<Icon icon={glyph("plus")} />} onClick={() => { setSheet(null); setEditing(newStamp()); }} />
+              <Button variant="secondary" size="lg" width="100%" label={tr("New button")} icon={<Icon icon={glyph("plus")} />} onClick={() => { setSheet(null); setEditing(newStamp()); }} />
             ) : (
-              <Text type="supporting" color="secondary">{`Up to ${MAX_STAMPS} buttons. Delete one to add another.`}</Text>
+              <Text type="supporting" color="secondary">{tr("Up to {n} buttons. Delete one to add another.", { n: MAX_STAMPS })}</Text>
             )}
           </VStack>
         )}
       </FormSheet>
 
-      <FormSheet isOpen={!!editing} onOpenChange={(o) => !o && setEditing(null)} label={editing?.id ? "Edit button" : "New button"} height="hug" padding={4}>
+      <FormSheet isOpen={!!editing} onOpenChange={(o) => !o && setEditing(null)} label={editing?.id ? tr("Edit button") : tr("New button")} height="hug" padding={4}>
         {editing && (
           <StampEditor
             key={editing.id || "new"}
@@ -414,37 +415,37 @@ function StampEditor({ initial, canDelete, onSave, onDelete }: { initial: Stamp;
   const [st, setSt] = useState(initial);
   const [err, setErr] = useState("");
   const set = (p: Partial<Stamp>) => setSt((x) => ({ ...x, ...p }));
-  const hueName: Record<StampHue, string> = { orange: "Orange", blue: "Blue", purple: "Purple", green: "Green", yellow: "Yellow", pink: "Pink" };
+  const hueName: Record<StampHue, string> = { orange: tr("Orange"), blue: tr("Blue"), purple: tr("Purple"), green: tr("Green"), yellow: tr("Yellow"), pink: tr("Pink") };
   return (
     <form
       noValidate
       onSubmit={(e) => {
         e.preventDefault();
-        if (!st.name.trim()) return setErr("Give it a short name, like Early or Night.");
+        if (!st.name.trim()) return setErr(tr("Give it a short name, like Early or Night."));
         onSave({ ...st, name: st.name.trim().slice(0, MAX_STAMP_NAME) });
       }}
     >
       <VStack gap={4}>
-        <Heading level={2}>{initial.id ? "Edit button" : "New button"}</Heading>
-        <TextInput label="Name" value={st.name} onChange={(v) => { set({ name: v.slice(0, MAX_STAMP_NAME) }); setErr(""); }} placeholder="Early, Night, Gym, Class…" hasAutoFocus={!initial.id} />
-        <SegmentedControl label="Counts as" value={st.status} onChange={(v) => set({ status: v as Stamp["status"] })} layout="fill">
-          <SegmentedControlItem value="busy" label="Busy" />
-          <SegmentedControlItem value="free" label="Free" />
+        <Heading level={2}>{initial.id ? tr("Edit button") : tr("New button")}</Heading>
+        <TextInput label={tr("Name")} value={st.name} onChange={(v) => { set({ name: v.slice(0, MAX_STAMP_NAME) }); setErr(""); }} placeholder={tr("Early, Night, Gym, Class…")} hasAutoFocus={!initial.id} />
+        <SegmentedControl label={tr("Counts as")} value={st.status} onChange={(v) => set({ status: v as Stamp["status"] })} layout="fill">
+          <SegmentedControlItem value="busy" label={tr("Busy")} />
+          <SegmentedControlItem value="free" label={tr("Free")} />
         </SegmentedControl>
         <HStack gap={3}>
-          <TimeInput label="From" value={asTime(st.from)} onChange={(v) => v && set({ from: v })} width="100%" hourFormat="24h" />
-          <TimeInput label="To" value={asTime(st.to)} onChange={(v) => v && set({ to: v })} width="100%" hourFormat="24h" />
+          <TimeInput label={tr("From")} value={asTime(st.from)} onChange={(v) => v && set({ from: v })} width="100%" hourFormat="24h" />
+          <TimeInput label={tr("To")} value={asTime(st.to)} onChange={(v) => v && set({ to: v })} width="100%" hourFormat="24h" />
         </HStack>
-        <Text type="supporting" color="secondary">{overnight(st) ? (st.from === st.to ? "Runs a full 24 hours." : "Ends the next morning: the night counts on the day it starts.") : "An end before the start runs past midnight."}</Text>
-        <div className="paint-swatches" role="radiogroup" aria-label="Colour">
+        <Text type="supporting" color="secondary">{overnight(st) ? (st.from === st.to ? tr("Runs a full 24 hours.") : tr("Ends the next morning: the night counts on the day it starts.")) : tr("An end before the start runs past midnight.")}</Text>
+        <div className="paint-swatches" role="radiogroup" aria-label={tr("Colour")}>
           {STAMP_HUES.map((h) => (
             <button key={h} type="button" role="radio" aria-checked={st.hue === h} aria-label={hueName[h]} className={`paint-swatch hue-${h}`} onClick={() => set({ hue: h })} />
           ))}
         </div>
         {err && <div role="alert"><Banner status="error" title={err} /></div>}
-        <Button type="submit" variant="primary" size="lg" width="100%" label="Save" />
-        {canDelete && <Button variant="ghost" size="md" label="Delete button" onClick={onDelete} />}
-        <Text type="supporting" color="secondary">Deleting a button keeps the days you painted with it.</Text>
+        <Button type="submit" variant="primary" size="lg" width="100%" label={tr("Save")} />
+        {canDelete && <Button variant="ghost" size="md" label={tr("Delete button")} onClick={onDelete} />}
+        <Text type="supporting" color="secondary">{tr("Deleting a button keeps the days you painted with it.")}</Text>
       </VStack>
     </form>
   );
@@ -461,21 +462,21 @@ function RepeatRota({ firstPainted, show, onApply }: { firstPainted: string; sho
     <form noValidate onSubmit={(e) => { e.preventDefault(); onApply(start, cycle, Number(weeks)); }}>
       <VStack gap={4}>
         <VStack gap={0.5}>
-          <Heading level={2}>Repeat a rota</Heading>
-          <Text color="secondary">Paint one cycle, then copy it forward. Days you left empty in the cycle stay as they are.</Text>
+          <Heading level={2}>{tr("Repeat a rota")}</Heading>
+          <Text color="secondary">{tr("Paint one cycle, then copy it forward. Days you left empty in the cycle stay as they are.")}</Text>
         </VStack>
-        <DateInput label="Cycle starts" value={asDate(start)} onChange={(v) => v && setStart(v)} format="date_weekday" />
-        <NumberInput label="Days in one cycle" description="7 for a weekly rota, 8 for 4 on 4 off, 14 for Pitman, 28 for DuPont." value={cycle} min={1} max={28} onChange={(v) => setCycle(Math.max(1, Math.min(28, Math.round(v || 1))))} />
-        <div className="paint-cycle" aria-label="One cycle">
+        <DateInput label={tr("Cycle starts")} value={asDate(start)} onChange={(v) => v && setStart(v)} format="date_weekday" />
+        <NumberInput label={tr("Days in one cycle")} description={tr("7 for a weekly rota, 8 for 4 on 4 off, 14 for Pitman, 28 for DuPont.")} value={cycle} min={1} max={28} onChange={(v) => setCycle(Math.max(1, Math.min(28, Math.round(v || 1))))} />
+        <div className="paint-cycle" aria-label={tr("One cycle")}>
           {pattern.map((on, i) => {
             const st = on && on !== "other" ? on : null;
             return <span key={i} className={`paint-cycle-day${st ? ` hue-${st.hue}` : ""}`}>{st ? st.name : "–"}</span>;
           })}
         </div>
-        <SegmentedControl label="Copy for" value={weeks} onChange={setWeeks} layout="fill">
-          {["4", "8", "12"].map((w) => <SegmentedControlItem key={w} value={w} label={`${w} weeks`} />)}
+        <SegmentedControl label={tr("Copy for")} value={weeks} onChange={setWeeks} layout="fill">
+          {["4", "8", "12"].map((w) => <SegmentedControlItem key={w} value={w} label={trn(Number(w), "{n} week", "{n} weeks")} />)}
         </SegmentedControl>
-        <Button type="submit" variant="primary" size="lg" width="100%" label={painted ? `Repeat ${painted} painted day${painted === 1 ? "" : "s"}` : "Paint a day in the cycle first"} isDisabled={!painted} />
+        <Button type="submit" variant="primary" size="lg" width="100%" label={painted ? trn(painted, "Repeat {n} painted day", "Repeat {n} painted days") : tr("Paint a day in the cycle first")} isDisabled={!painted} />
       </VStack>
     </form>
   );

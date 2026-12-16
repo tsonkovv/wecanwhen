@@ -14,17 +14,18 @@ import { rotationById } from "@/lib/domain/rotation";
 import { rotationEntries } from "@/lib/fill";
 import { haptic } from "@/lib/prefs";
 import { actions, getState, ME } from "@/lib/store";
+import { msg, tr } from "@/lib/i18n";
 
-// [label, rotation id]. Weekly ones first: most people's week.
-const STARTS: [string, string][] = [
-  ["Office hours · Mon–Fri", "office"],
-  ["Nights · Mon–Fri", "nights-5"],
-  ["4 on, 4 off · days", "4on4off-day"],
-  ["4 on, 4 off · nights", "4on4off-night"],
-  ["24 on, 48 off", "24-48"],
+// [label, its name in the toast, rotation id]. Weekly ones first: most people's week.
+const STARTS: [string, string, string][] = [
+  [msg("Office hours · Mon–Fri"), msg("Office hours"), "office"],
+  [msg("Nights · Mon–Fri"), msg("Nights"), "nights-5"],
+  [msg("4 on, 4 off · days"), msg("4 on, 4 off"), "4on4off-day"],
+  [msg("4 on, 4 off · nights"), msg("4 on, 4 off"), "4on4off-night"],
+  [msg("24 on, 48 off"), msg("24 on, 48 off"), "24-48"],
 ];
 
-function fill(today: string, label: string, id: string) {
+function fill(today: string, name: string, id: string) {
   const r = rotationById(id);
   if (!r) return;
   haptic("tap");
@@ -37,17 +38,17 @@ function fill(today: string, label: string, id: string) {
   if (!ids.length) return;
   haptic("success");
   const dismiss = showToast({
-    body: `${label.split(" · ")[0]}: the next four weeks are filled in`,
-    endContent: <Button label="Undo" variant="ghost" size="md" onClick={() => { actions.deleteAvailabilityMany(ids); dismiss(); }} />,
+    body: tr("{pattern}: the next four weeks are filled in", { pattern: tr(name) }),
+    endContent: <Button label={tr("Undo")} variant="ghost" size="md" onClick={() => { actions.deleteAvailabilityMany(ids); dismiss(); }} />,
     });
 }
 
 export function TimelineStart({ today }: { today: string }) {
   return (
     <ChipStrip>
-      <HStack gap={2} role="group" aria-label="Your work pattern" className="quick-ideas">
-        {STARTS.map(([label, id]) => <Button key={id} variant="ghost" label={label} onClick={() => fill(today, label, id)} />)}
-        <Button variant="ghost" label="Something else" href="/app/paint" />
+      <HStack gap={2} role="group" aria-label={tr("Your work pattern")} className="quick-ideas">
+        {STARTS.map(([label, name, id]) => <Button key={id} variant="ghost" label={tr(label)} onClick={() => fill(today, name, id)} />)}
+        <Button variant="ghost" label={tr("Something else")} href="/app/paint" />
       </HStack>
     </ChipStrip>
   );

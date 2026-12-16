@@ -22,6 +22,7 @@ import { hueFor } from "@/components/ui/spaceHue";
 import { cloudEnabled } from "@/lib/cloud/client";
 import { withHidden, withoutHidden } from "@/lib/inviteFirst";
 import { getPrefs, haptic, setPrefs } from "@/lib/prefs";
+import { tr } from "@/lib/i18n";
 import "./invite-first.css";
 
 /** Longest the fold may take before the card is dropped anyway (reduced motion skips transitionend). */
@@ -43,7 +44,7 @@ export function InviteFirst({ spaceId, spaceName, kind }: { spaceId: string; spa
     if (done.current) return;
     done.current = true;
     setPrefs({ inviteHidden: withHidden(getPrefs().inviteHidden, spaceId) });
-    undoToast("Hidden. Invite people any time from Spaces.", () => {
+    undoToast(tr("Hidden. Invite people any time from Spaces."), () => {
       restored = spaceId;
       setPrefs({ inviteHidden: withoutHidden(getPrefs().inviteHidden, spaceId) });
     });
@@ -80,15 +81,15 @@ export function InviteFirst({ spaceId, spaceName, kind }: { spaceId: string; spa
             <StackItem size="fill">
               <VStack gap={2}>
                 <VStack gap={0.5}>
-                  <Text weight="semibold">Bring your people into {spaceName}</Text>
+                  <Text weight="semibold">{tr("Bring your people into {space}", { space: spaceName })}</Text>
                   <Text color="secondary" textWrap="pretty">
                     {cloudEnabled
-                      ? "Free times line up, votes count and costs split once they’re in. Send a link: they join from their own phone."
-                      : "Free times line up, votes count and costs split once they’re in. Add who it’s for."}
+                      ? tr("Free times line up, votes count and costs split once they’re in. Send a link: they join from their own phone.")
+                      : tr("Free times line up, votes count and costs split once they’re in. Add who it’s for.")}
                   </Text>
                 </VStack>
                 <HStack>
-                  <Button variant="primary" label={cloudEnabled ? "Invite people" : "Add people"} href={href} />
+                  <Button variant="primary" label={cloudEnabled ? tr("Invite people") : tr("Add people")} href={href} />
                 </HStack>
               </VStack>
             </StackItem>
@@ -96,7 +97,7 @@ export function InviteFirst({ spaceId, spaceName, kind }: { spaceId: string; spa
               <IconButton
                 size="md"
                 variant="ghost"
-                label="Hide this card"
+                label={tr("Hide this card")}
                 icon={<Icon icon={glyph("x")} />}
                 onClick={close}
                 data-testid="invite-first-hide"

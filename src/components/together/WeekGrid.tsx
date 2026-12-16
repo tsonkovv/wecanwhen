@@ -1,8 +1,9 @@
 "use client";
 import { DAYS } from "@/lib/domain/together";
 import { dayDate, dayMonth, weekdayLong, weekdayShort } from "@/lib/together";
+import { msg, tr } from "@/lib/i18n";
 
-const PART_LABEL = ["Morning", "Afternoon", "Evening", "Night"];
+const PART_LABEL = [msg("Morning"), msg("Afternoon"), msg("Evening"), msg("Night")];
 // matches PART_HOURS in the domain module
 const PART_HINT = ["6–12", "12–18", "18–24", "0–6"];
 
@@ -38,18 +39,18 @@ export function WeekGrid({
   const toggleAll = (blocks: number[]) => set(blocks, !blocks.every((i) => free?.[i]));
   let revealIndex = 0;
   return (
-    <div className={`ft-grid${reveal ? " ft-reveal" : ""}`} role={editable ? "group" : "table"} aria-label={editable ? "Your free time this week" : "Shared free time this week"}>
+    <div className={`ft-grid${reveal ? " ft-reveal" : ""}`} role={editable ? "group" : "table"} aria-label={editable ? tr("Your free time this week") : tr("Shared free time this week")}>
       <div className="ft-row ft-head" role={editable ? undefined : "row"}>
         <span role={editable ? undefined : "columnheader"} />
         {PART_LABEL.map((label, k) =>
           editable ? (
-            <button key={label} type="button" className="ft-colhead" onClick={() => toggleAll(Array.from({ length: DAYS }, (_, d) => d * 4 + k))} aria-label={`${label} every day`}>
-              {label}
+            <button key={label} type="button" className="ft-colhead" onClick={() => toggleAll(Array.from({ length: DAYS }, (_, d) => d * 4 + k))} aria-label={tr("{part} every day", { part: tr(label) })}>
+              {tr(label)}
               <small>{PART_HINT[k]}</small>
             </button>
           ) : (
             <span key={label} className="ft-colhead" role="columnheader">
-              {label}
+              {tr(label)}
               <small>{PART_HINT[k]}</small>
             </span>
           ),
@@ -61,7 +62,7 @@ export function WeekGrid({
         return (
           <div key={date} className="ft-row" role={editable ? undefined : "row"}>
             {editable ? (
-              <button type="button" className="ft-day" onClick={() => toggleAll(blocks)} aria-label={`All of ${weekdayLong(date)}`}>
+              <button type="button" className="ft-day" onClick={() => toggleAll(blocks)} aria-label={tr("All of {day}", { day: weekdayLong(date) })}>
                 <b>{weekdayShort(date)}</b>
                 <small>{dayMonth(date)}</small>
               </button>
@@ -72,11 +73,11 @@ export function WeekGrid({
               </span>
             )}
             {blocks.map((i, k) => {
-              const label = `${weekdayLong(date)} ${PART_LABEL[k].toLowerCase()}`;
+              const label = `${weekdayLong(date)}, ${tr(PART_LABEL[k])}`;
               if (editable) {
                 const on = !!free![i];
                 return (
-                  <button key={i} type="button" className="ft-cell" aria-pressed={on} aria-label={`${label}: ${on ? "free" : "not free"}`} onClick={() => set([i], !on)}>
+                  <button key={i} type="button" className="ft-cell" aria-pressed={on} aria-label={`${label}: ${on ? tr("free") : tr("not free")}`} onClick={() => set([i], !on)}>
                     {on && <Check />}
                   </button>
                 );
@@ -85,7 +86,7 @@ export function WeekGrid({
               const all = !!total && n === total;
               const style = all ? ({ "--i": revealIndex++ } as React.CSSProperties) : undefined;
               return (
-                <span key={i} role="cell" className={`ft-cell${all ? " is-shared" : n > 0 ? " is-some" : ""}`} style={style} aria-label={`${label}: ${all ? "everyone free" : n > 0 ? `${n} of ${total} free` : "nobody free"}`}>
+                <span key={i} role="cell" className={`ft-cell${all ? " is-shared" : n > 0 ? " is-some" : ""}`} style={style} aria-label={`${label}: ${all ? tr("everyone free") : n > 0 ? tr("{n} of {total} free", { n, total: total ?? 0 }) : tr("nobody free")}`}>
                   {all ? <Check /> : n > 0 && total! > 2 ? `${n}/${total}` : null}
                 </span>
               );

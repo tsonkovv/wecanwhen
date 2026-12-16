@@ -1,3 +1,4 @@
+import { msg } from "../i18n/msg";
 /**
  * Detailed shared to-dos (WCW-058, WCW-D65). No framework imports.
  *
@@ -18,13 +19,13 @@ export const TASK_KINDS = ["vet", "doctor", "school", "car", "home", "bills", "e
 export type TaskKind = (typeof TASK_KINDS)[number];
 
 export const KIND_LABEL: Record<TaskKind, string> = {
-  vet: "Vet",
-  doctor: "Doctor",
-  school: "School",
-  car: "Car",
-  home: "Home",
-  bills: "Bills",
-  errand: "Errand",
+  vet: msg("Vet"),
+  doctor: msg("Doctor"),
+  school: msg("School"),
+  car: msg("Car"),
+  home: msg("Home"),
+  bills: msg("Bills"),
+  errand: msg("Errand"),
 };
 
 /** Lengths offered for an appointment, in minutes. */

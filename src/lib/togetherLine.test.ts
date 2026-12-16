@@ -20,7 +20,7 @@ describe("togetherLine", () => {
   it("tomorrow and later this week", () => {
     expect(togetherLine(["Mia"], win(16, 18), now)).toBe("You and Mia are both free tomorrow evening.");
     expect(togetherLine(["Mia"], win(16, 9), now)).toBe("You and Mia are both free tomorrow.");
-    const sat = new Date(at(19, 10)).toLocaleDateString(undefined, { weekday: "long" });
+    const sat = "Saturday";
     expect(togetherLine(["Mia"], win(19, 10), now)).toBe(`You and Mia are both free on ${sat}.`);
     expect(togetherLine(["Mia"], win(19, 20), now)).toBe(`You and Mia are both free ${sat} evening.`);
   });

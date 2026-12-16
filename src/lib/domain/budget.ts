@@ -9,6 +9,7 @@
  *    delivery or tip shared equally between the people who ordered.
  *  - payBackText: the reminder a payer sends through their own chat.
  */
+import { msg } from "../i18n/msg";
 import { splitEqually, validateCustomSplit, type Currency, type ExpenseEntry, type Share } from "./money";
 
 export interface BudgetExpense extends ExpenseEntry { title: string; date: string }
@@ -159,14 +160,6 @@ export function splitByItems(items: Share[], extraMinor = 0): { totalMinor: numb
   return { totalMinor, shares: validateCustomSplit(totalMinor, shares) };
 }
 
-/**
- * The pay-back reminder a payer sends through their own chat. Plain text for the
- * share sheet. No payment links here: how people pay is Emilov's area (payments),
- * waiting on his call.
- */
-export function payBackText(o: { space: string; amount: string; latest?: string }): string {
-  return `${o.space}: your part comes to ${o.amount}${o.latest ? ` (latest: ${o.latest})` : ""}. Mark it paid in WeCanWhen once you've sent it.`;
-}
 
 /* ---------------- categories (WCW-082) ---------------- */
 
@@ -176,8 +169,9 @@ export interface BudgetCategory { id: string; name: string; plannedMinor: number
 export const PRESETS = ["rent", "bills", "groceries", "eating", "transport", "kids", "fun"] as const;
 export type PresetId = (typeof PRESETS)[number];
 
+// Labels are English keys; screens show them through tr() (WCW-099).
 export const PRESET_NAME: Record<PresetId, string> = {
-  rent: "Rent", bills: "Bills", groceries: "Groceries", eating: "Eating out", transport: "Transport", kids: "Kids", fun: "Fun",
+  rent: msg("Rent"), bills: msg("Bills"), groceries: msg("Groceries"), eating: msg("Eating out"), transport: msg("Transport"), kids: msg("Kids"), fun: msg("Fun"),
 };
 
 /** Words that put a cost under a built-in category (English and Czech, lower case, no accents). */
