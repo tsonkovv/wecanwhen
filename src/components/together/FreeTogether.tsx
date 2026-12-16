@@ -19,10 +19,11 @@ import { todayISO } from "@/lib/dates";
 import {
   MAX_PEOPLE, cleanName, decodeTogether, emptyWeek, encodeTogether, isOver, sharedBlocks, verdict, withPerson, type Together,
 } from "@/lib/domain/together";
-import { blockRange, namesLine, topWindows, windowLabel } from "@/lib/together";
+import { blockRange, namesLine, topWindows, verdictText, windowLabel } from "@/lib/together";
 import { cardFile, shareOrSave, type CardShape } from "@/lib/togetherCard";
 import { ActionError, actions } from "@/lib/store";
 import { WeekGrid } from "./WeekGrid";
+import { tr, trNode, useI18n } from "@/lib/i18n";
 
 const NAME_KEY = "wcw-together-name";
 
@@ -62,35 +63,38 @@ async function shareLink(text: string, url: string): Promise<string> {
   }
   try {
     await navigator.clipboard.writeText(`${text} ${url}`);
-    return "Link copied. Paste it into your chat.";
+    return tr("Link copied. Paste it into your chat.");
   } catch {
-    return "Couldn’t open sharing. Copy the link below instead.";
+    return tr("Couldn’t open sharing. Copy the link below instead.");
   }
 }
 
 export function FreeTogether() {
   const hash = useHash();
-  if (hash === null) return <Shell><p className="ft-muted">Loading…</p></Shell>;
+  // Re-renders the page when its language arrives; English while hydrating (WCW-099).
+  const { tr } = useI18n();
+  if (hash === null) return <Shell><p className="ft-muted">{tr("Loading…")}</p></Shell>;
   if (!hash) return <Create />;
   const t = decodeTogether(hash);
-  if (!t) return <Problem title="This link looks damaged" body="Part of it may have been cut off when it was copied. Ask for the link again, or start your own." />;
-  if (isOver(t, todayISO())) return <Problem title="This week is over" body="Free time changes every week, so these links do too. Start a fresh one for the week ahead." />;
+  if (!t) return <Problem title={tr("This link looks damaged")} body={tr("Part of it may have been cut off when it was copied. Ask for the link again, or start your own.")} />;
+  if (isOver(t, todayISO())) return <Problem title={tr("This week is over")} body={tr("Free time changes every week, so these links do too. Start a fresh one for the week ahead.")} />;
   return <Linked t={t} code={hash} />;
 }
 
 function Shell({ children }: { children: React.ReactNode }) {
+  const { tr, trNode } = useI18n();
   return (
     <div className="ft">
       <header className="ft-top">
-        <Link href="/" className="ft-logo" aria-label={`${BRAND.name} home`}>
+        <Link href="/" className="ft-logo" aria-label={tr("{brand} home", { brand: BRAND.name })}>
           <img src="/brand/mark.svg" alt="" width={34} height={29} />
           <span>{BRAND.wordmark}</span>
         </Link>
-        <Link href="/app" className="chip">Open app</Link>
+        <Link href="/app" className="chip">{tr("Open app")}</Link>
       </header>
       <main className="ft-main" id="main">{children}</main>
       <footer className="ft-foot">
-        Your week stays inside the link. {BRAND.name} stores nothing about it. <Link href="/privacy">Privacy</Link>
+        {trNode("Your week stays inside the link. {brand} stores nothing about it. {privacy}", { brand: BRAND.name, privacy: <Link href="/privacy">{tr("Privacy")}</Link> })}
       </footer>
     </div>
   );
@@ -101,7 +105,7 @@ function Problem({ title, body }: { title: string; body: string }) {
     <Shell>
       <h1>{title}</h1>
       <p className="ft-lead">{body}</p>
-      <button type="button" className="btn block" onClick={() => setHash("")}>Start a new link</button>
+      <button type="button" className="btn block" onClick={() => setHash("")}>{tr("Start a new link")}</button>
     </Shell>
   );
 }
@@ -114,8 +118,8 @@ function Create() {
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     const n = cleanName(name);
-    if (!n) return setError("Add your name (or a nickname) so they know who it’s from.");
-    if (!free.some(Boolean)) return setError("Tap at least one time you’re free.");
+    if (!n) return setError(tr("Add your name (or a nickname) so they know who it’s from."));
+    if (!free.some(Boolean)) return setError(tr("Tap at least one time you’re free."));
     saveName(n);
     countStep("link_made");
     // WCW-050: links made after arriving from the /shifts landing test.
@@ -125,16 +129,16 @@ function Create() {
   return (
     <Shell>
       <p className="ft-kicker">Free Together</p>
-      <h1>When are we both free this week?</h1>
-      <p className="ft-lead">Tap the times you’re free, send the link to your person, and see your overlap the moment they answer. No app, no sign-up.</p>
+      <h1>{tr("When are we both free this week?")}</h1>
+      <p className="ft-lead">{tr("Tap the times you’re free, send the link to your person, and see your overlap the moment they answer. No app, no sign-up.")}</p>
       <form className="ft-form" onSubmit={submit} noValidate>
         <label className="ft-field">
-          <span>Your name</span>
-          <input value={name} onChange={(e) => setName(e.target.value)} maxLength={24} autoComplete="given-name" placeholder="e.g. Alex" />
+          <span>{tr("Your name")}</span>
+          <input value={name} onChange={(e) => setName(e.target.value)} maxLength={24} autoComplete="given-name" placeholder={tr("e.g. Alex")} />
         </label>
         <WeekPicker week={week} free={free} onChange={setFree} />
         {error && <p className="error" role="alert">{error}</p>}
-        <button type="submit" className="btn block ft-go">Get my link <Icon name="arrowRight" size={18} /></button>
+        <button type="submit" className="btn block ft-go">{tr("Get my link")} <Icon name="arrowRight" size={18} /></button>
       </form>
     </Shell>
   );
@@ -144,9 +148,9 @@ function WeekPicker({ week, free, onChange }: { week: string; free: boolean[]; o
   const marked = free.filter(Boolean).length;
   return (
     <fieldset className="ft-pick">
-      <legend>When are you free? <span className="ft-muted">Tap a day or a column to fill it.</span></legend>
+      <legend>{tr("When are you free?")} <span className="ft-muted">{tr("Tap a day or a column to fill it.")}</span></legend>
       <WeekGrid week={week} free={free} onChange={onChange} />
-      <p className="ft-muted" aria-live="polite">{marked === 0 ? "Nothing marked yet." : `${marked} of 28 times marked free.`}</p>
+      <p className="ft-muted" aria-live="polite">{marked === 0 ? tr("Nothing marked yet.") : tr("{n} of 28 times marked free.", { n: marked })}</p>
     </fieldset>
   );
 }
@@ -186,29 +190,29 @@ function Answer({ t, initialName, onDone, onSkip }: { t: Together; initialName: 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     const n = cleanName(name);
-    if (!n) return setError("Add your name (or a nickname) so the others know who answered.");
+    if (!n) return setError(tr("Add your name (or a nickname) so the others know who answered."));
     const mine = savedName();
-    if (t.people.some((p) => sameName(p.name, n)) && !sameName(n, mine)) return setError(`Someone in this link is already called ${n}. Add an initial, like “${n} B.”`);
-    if (!t.people.some((p) => sameName(p.name, n)) && t.people.length >= MAX_PEOPLE) return setError(`This link already has ${MAX_PEOPLE} people, the most it can hold.`);
+    if (t.people.some((p) => sameName(p.name, n)) && !sameName(n, mine)) return setError(tr("Someone in this link is already called {name}. Add an initial, like “{name} B.”", { name: n }));
+    if (!t.people.some((p) => sameName(p.name, n)) && t.people.length >= MAX_PEOPLE) return setError(tr("This link already has {n} people, the most it can hold.", { n: MAX_PEOPLE }));
     saveName(n);
     onDone(withPerson(t, { name: n, free }));
   };
   return (
     <Shell>
       <p className="ft-kicker">Free Together</p>
-      <h1>{one ? `${who} wants to know when you’re both free` : `${who} want to find time this week`}</h1>
+      <h1>{one ? tr("{who} wants to know when you’re both free", { who }) : tr("{who} want to find time this week", { who })}</h1>
       <p className="ft-lead">
-        Tap the times you’re free. You’ll see the overlap straight after. {one ? `${who}’s times stay hidden until you answer.` : "Their times stay hidden until you answer."} No app, no sign-up.
+        {tr("Tap the times you’re free. You’ll see the overlap straight after.")} {one ? tr("{who}’s times stay hidden until you answer.", { who }) : tr("Their times stay hidden until you answer.")} {tr("No app, no sign-up.")}
       </p>
       <form className="ft-form" onSubmit={submit} noValidate>
         <label className="ft-field">
-          <span>Your name</span>
-          <input value={name} onChange={(e) => setName(e.target.value)} maxLength={24} autoComplete="given-name" placeholder="e.g. Sam" />
+          <span>{tr("Your name")}</span>
+          <input value={name} onChange={(e) => setName(e.target.value)} maxLength={24} autoComplete="given-name" placeholder={tr("e.g. Sam")} />
         </label>
         <WeekPicker week={t.week} free={free} onChange={setFree} />
         {error && <p className="error" role="alert">{error}</p>}
-        <button type="submit" className="btn block ft-go">Show our overlap <Icon name="sparkles" size={18} /></button>
-        {onSkip && <button type="button" className="ft-linkbtn" onClick={onSkip}>Already answered? See the result</button>}
+        <button type="submit" className="btn block ft-go">{tr("Show our overlap")} <Icon name="sparkles" size={18} /></button>
+        {onSkip && <button type="button" className="ft-linkbtn" onClick={onSkip}>{tr("Already answered? See the result")}</button>}
       </form>
     </Shell>
   );
@@ -230,15 +234,15 @@ function Result({ t, code, reveal, onAdd }: { t: Together; code: string; reveal:
   }, [reveal, v.kind]);
 
   if (solo) {
-    const text = `When are we both free this week? Tap yours, it takes 30 seconds, no app:`;
+    const text = tr("When are we both free this week? Tap yours, it takes 30 seconds, no app:");
     return (
       <Shell>
-        <p className="ft-kicker">Your link is ready</p>
-        <h1 ref={headRef} tabIndex={-1}>Now send it to your person</h1>
-        <p className="ft-lead">When they tap their times, you’ll both see when you’re free together. Open the link again any time to check.</p>
-        <ShareBox code={code} text={text} label="Send the link" step="link_sent" setStatus={setStatus} />
+        <p className="ft-kicker">{tr("Your link is ready")}</p>
+        <h1 ref={headRef} tabIndex={-1}>{tr("Now send it to your person")}</h1>
+        <p className="ft-lead">{tr("When they tap their times, you’ll both see when you’re free together. Open the link again any time to check.")}</p>
+        <ShareBox code={code} text={text} label={tr("Send the link")} step="link_sent" setStatus={setStatus} />
         <p className="ft-status" aria-live="polite">{status}</p>
-        <button type="button" className="ft-linkbtn" onClick={() => setHash("")}>Start over</button>
+        <button type="button" className="ft-linkbtn" onClick={() => setHash("")}>{tr("Start over")}</button>
       </Shell>
     );
   }
@@ -246,15 +250,15 @@ function Result({ t, code, reveal, onAdd }: { t: Together; code: string; reveal:
   return (
     <Shell>
       <p className="ft-kicker">{namesLine(t)}</p>
-      <h1 ref={headRef} tabIndex={-1} className={reveal ? "ft-pop" : undefined}>{v.headline}</h1>
-      {best.length > 0 && v.kind !== "all-week" && <p className="ft-lead">Best bet: <b>{windowLabel(t.week, best[0])}</b></p>}
-      {v.kind === "none" && <p className="ft-lead">Not one shared block this week. Compare next week, or send this to prove a point.</p>}
+      <h1 ref={headRef} tabIndex={-1} className={reveal ? "ft-pop" : undefined}>{verdictText(v)}</h1>
+      {best.length > 0 && v.kind !== "all-week" && <p className="ft-lead">{trNode("Best bet: {window}", { window: <b>{windowLabel(t.week, best[0])}</b> })}</p>}
+      {v.kind === "none" && <p className="ft-lead">{tr("Not one shared block this week. Compare next week, or send this to prove a point.")}</p>}
 
       <WeekGrid week={t.week} counts={counts} total={t.people.length} reveal={reveal} />
 
       {best.length > 0 && (
         <section className="ft-section" aria-labelledby="ft-plan">
-          <h2 id="ft-plan">Make it a plan</h2>
+          <h2 id="ft-plan">{tr("Make it a plan")}</h2>
           <ul className="ft-windows">
             {best.map((w) => {
               const start = blockRange(t.week, w.first).start;
@@ -265,9 +269,9 @@ function Result({ t, code, reveal, onAdd }: { t: Together; code: string; reveal:
                   <button
                     type="button"
                     className="chip"
-                    onClick={() => downloadPlanIcs({ id: `together-${t.week}-${w.first}`, spaceId: "", title: `Together: ${namesLine(t)}`, start, end, allDay: false, note: `Found with ${BRAND.name} Free Together` })}
+                    onClick={() => downloadPlanIcs({ id: `together-${t.week}-${w.first}`, spaceId: "", title: tr("Together: {names}", { names: namesLine(t) }), start, end, allDay: false, note: tr("Found with {brand} Free Together", { brand: BRAND.name }) })}
                   >
-                    <Icon name="calendar" size={16} /> Add to calendar
+                    <Icon name="calendar" size={16} /> {tr("Add to calendar")}
                   </button>
                 </li>
               );
@@ -279,9 +283,9 @@ function Result({ t, code, reveal, onAdd }: { t: Together; code: string; reveal:
       <CardMaker t={t} setStatus={setStatus} />
 
       <section className="ft-section" aria-labelledby="ft-send">
-        <h2 id="ft-send">Send it back</h2>
-        <ShareBox code={code} text={t.people.length === 2 ? "Here’s when we’re free together this week:" : "Here’s when we’re all free this week. Not in yet? Add your times:"} label="Share the result" step="result_shared" setStatus={setStatus} />
-        {onAdd && <button type="button" className="btn secondary block" onClick={onAdd}>Add someone else on this phone</button>}
+        <h2 id="ft-send">{tr("Send it back")}</h2>
+        <ShareBox code={code} text={t.people.length === 2 ? tr("Here’s when we’re free together this week:") : tr("Here’s when we’re all free this week. Not in yet? Add your times:")} label={tr("Share the result")} step="result_shared" setStatus={setStatus} />
+        {onAdd && <button type="button" className="btn secondary block" onClick={onAdd}>{tr("Add someone else on this phone")}</button>}
       </section>
       <p className="ft-status" aria-live="polite">{status}</p>
 
@@ -298,7 +302,7 @@ function ShareBox({ code, text, label, step, setStatus }: { code: string; text: 
         <Icon name="share" size={18} /> {label}
       </button>
       <div className="ft-copy">
-        <input readOnly value={url} aria-label="Link" onFocus={(e) => e.currentTarget.select()} />
+        <input readOnly value={url} aria-label={tr("Link")} onFocus={(e) => e.currentTarget.select()} />
         <button
           type="button"
           className="chip"
@@ -306,16 +310,16 @@ function ShareBox({ code, text, label, step, setStatus }: { code: string; text: 
             countStep(step);
             try {
               await navigator.clipboard.writeText(url);
-              setStatus("Link copied.");
+              setStatus(tr("Link copied."));
             } catch {
-              setStatus("Select the link and copy it.");
+              setStatus(tr("Select the link and copy it."));
             }
           }}
         >
-          <Icon name="link" size={16} /> Copy
+          <Icon name="link" size={16} /> {tr("Copy")}
         </button>
       </div>
-      <p className="ft-muted">Anyone with this link can see the names and free times in it, nothing else.</p>
+      <p className="ft-muted">{tr("Anyone with this link can see the names and free times in it, nothing else.")}</p>
     </div>
   );
 }
@@ -329,29 +333,29 @@ function CardMaker({ t, setStatus }: { t: Together; setStatus: (s: string) => vo
       const root = document.documentElement;
       const dark = root.dataset.theme === "dark" || (root.dataset.theme !== "light" && window.matchMedia("(prefers-color-scheme: dark)").matches);
       const file = await cardFile(t, { shape, dark, initialsOnly: initials });
-      const how = await shareOrSave(file, `${verdict(t.people).headline} #WhenAreWeFree wecanwhen.app/t?s=card`);
+      const how = await shareOrSave(file, `${verdictText(verdict(t.people))} #WhenAreWeFree wecanwhen.app/t?s=card`);
       countStep("card_saved");
-      setStatus(how === "saved" ? "Picture saved. Post it to your story or send it to your person." : "");
+      setStatus(how === "saved" ? tr("Picture saved. Post it to your story or send it to your person.") : "");
     } catch {
-      setStatus("Couldn’t make the picture on this device. A screenshot works too.");
+      setStatus(tr("Couldn’t make the picture on this device. A screenshot works too."));
     } finally {
       setBusy(null);
     }
   };
   return (
     <section className="ft-section" aria-labelledby="ft-card">
-      <h2 id="ft-card">Post your result</h2>
-      <p className="ft-muted">A picture of your week together, for your story or the group chat. Made on this phone.</p>
+      <h2 id="ft-card">{tr("Post your result")}</h2>
+      <p className="ft-muted">{tr("A picture of your week together, for your story or the group chat. Made on this phone.")}</p>
       <div className="ft-cardbtns">
         <button type="button" className="btn" onClick={() => make("story")} disabled={!!busy} aria-busy={busy === "story"}>
-          <Icon name="download" size={18} /> Save for story
+          <Icon name="download" size={18} /> {tr("Save for story")}
         </button>
         <button type="button" className="btn secondary" onClick={() => make("square")} disabled={!!busy} aria-busy={busy === "square"}>
-          <Icon name="download" size={18} /> Save square
+          <Icon name="download" size={18} /> {tr("Save square")}
         </button>
       </div>
       <label className="ft-check">
-        <input type="checkbox" checked={initials} onChange={(e) => setInitials(e.target.checked)} /> Show initials instead of names
+        <input type="checkbox" checked={initials} onChange={(e) => setInitials(e.target.checked)} /> {tr("Show initials instead of names")}
       </label>
     </section>
   );
@@ -362,21 +366,21 @@ function KeepIt({ t }: { t: Together }) {
   const [me, setMe] = useState(() => t.people.findIndex((p) => sameName(p.name, savedName())));
   const [error, setError] = useState("");
   const keep = () => {
-    if (me < 0) return setError("Pick which one is you.");
+    if (me < 0) return setError(tr("Pick which one is you."));
     try {
       actions.importTogether(t, me);
       countStep("kept");
       router.push("/app/find-time");
     } catch (e) {
-      setError(e instanceof ActionError ? e.message : "Couldn’t save it on this device.");
+      setError(e instanceof ActionError ? e.message : tr("Couldn’t save it on this device."));
     }
   };
   return (
     <section className="ft-section ft-keep" aria-labelledby="ft-keep">
-      <h2 id="ft-keep">Do this every week</h2>
-      <p>Keep your times in {BRAND.name}: a private shared space with Find time, plans, lists and costs. Free, works offline, nothing to install.</p>
-      <div className="chips" role="group" aria-label="Which one is you?">
-        <span className="ft-muted">I’m</span>
+      <h2 id="ft-keep">{tr("Do this every week")}</h2>
+      <p>{tr("Keep your times in {brand}: a private shared space with Find time, plans, lists and costs. Free, works offline, nothing to install.", { brand: BRAND.name })}</p>
+      <div className="chips" role="group" aria-label={tr("Which one is you?")}>
+        <span className="ft-muted">{tr("I’m")}</span>
         {t.people.map((p, i) => (
           <button key={p.name} type="button" aria-pressed={me === i} className="chip" onClick={() => { setMe(i); setError(""); }}>
             {p.name}
@@ -384,7 +388,7 @@ function KeepIt({ t }: { t: Together }) {
         ))}
       </div>
       {error && <p className="error" role="alert">{error}</p>}
-      <button type="button" className="btn block" onClick={keep}>Keep it in {BRAND.name} <Icon name="arrowRight" size={18} /></button>
+      <button type="button" className="btn block" onClick={keep}>{tr("Keep it in {brand}", { brand: BRAND.name })} <Icon name="arrowRight" size={18} /></button>
     </section>
   );
 }

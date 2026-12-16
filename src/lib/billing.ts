@@ -7,6 +7,7 @@
 
 import { parseCloudConfig } from "./cloud/config";
 import { PLAN_LIMITS } from "./domain/entitlements";
+import { tr } from "./i18n";
 
 export type Plan = "monthly" | "annual";
 export type BillingCurrency = "EUR" | "CZK";
@@ -48,7 +49,7 @@ async function call(env: BillingEnv, accessToken: string, path: string, body?: u
     body: JSON.stringify(body ?? {}),
   });
   const data = (await res.json().catch(() => ({}))) as { message?: string };
-  if (!res.ok) throw new BillingRequestError(res.status, data.message ?? "Billing is temporarily unavailable. Please try again.");
+  if (!res.ok) throw new BillingRequestError(res.status, data.message ?? tr("Billing is temporarily unavailable. Please try again."));
   return data;
 }
 
@@ -66,14 +67,14 @@ export function isStripeHostedUrl(url: unknown): url is string {
 /** Returns the Stripe Checkout URL for this space; the caller redirects to it. */
 export async function createCheckout(env: BillingEnv, accessToken: string, spaceId: string, plan: Plan, currency: BillingCurrency): Promise<string> {
   const r = (await call(env, accessToken, "/functions/v1/billing-checkout", { space_id: spaceId, plan, currency })) as { url?: string };
-  if (!isStripeHostedUrl(r.url)) throw new BillingRequestError(502, "Checkout could not be opened. Please try again.");
+  if (!isStripeHostedUrl(r.url)) throw new BillingRequestError(502, tr("Checkout could not be opened. Please try again."));
   return r.url;
 }
 
 /** Returns the Stripe Customer Portal URL for the signed-in sponsor. */
 export async function createPortal(env: BillingEnv, accessToken: string): Promise<string> {
   const r = (await call(env, accessToken, "/functions/v1/billing-portal")) as { url?: string };
-  if (!isStripeHostedUrl(r.url)) throw new BillingRequestError(502, "Billing could not be opened. Please try again.");
+  if (!isStripeHostedUrl(r.url)) throw new BillingRequestError(502, tr("Billing could not be opened. Please try again."));
   return r.url;
 }
 
@@ -105,9 +106,9 @@ export function renewalSentence(s: SpaceBillingStatus["subscription"], locale = 
   if (!s) return null;
   const date = s.current_period_end ? new Date(s.current_period_end).toLocaleDateString(locale, { day: "numeric", month: "long", year: "numeric" }) : null;
   const price = PRO_PRICE_LABELS[s.currency]?.[s.interval === "year" ? "annual" : "monthly"];
-  if (s.status === "past_due") return "Your last payment failed. Update your card in Manage billing within 7 days to keep Pro.";
-  if (s.cancel_at_period_end) return date ? `Pro ends on ${date}. You will not be charged again.` : "Pro ends at the end of this period.";
-  if (s.status === "active" && date) return `Renews on ${date} for ${price}. Cancel any time before then.`;
+  if (s.status === "past_due") return tr("Your last payment failed. Update your card in Manage billing within 7 days to keep Pro.");
+  if (s.cancel_at_period_end) return date ? tr("Pro ends on {date}. You will not be charged again.", { date }) : tr("Pro ends at the end of this period.");
+  if (s.status === "active" && date) return tr("Renews on {date} for {price}. Cancel any time before then.", { date, price });
   return null;
 }
 

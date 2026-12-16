@@ -18,6 +18,7 @@ import { hueFor } from "@/components/ui/spaceHue";
 import { haptic } from "@/lib/prefs";
 import type { State } from "@/lib/store";
 import { QTY_MAX, QTY_PRESETS } from "@/lib/domain/qty";
+import { tr } from "@/lib/i18n";
 
 /**
  * The sideways row itself. Keeps the chosen chip in view: when something else picks it
@@ -86,7 +87,7 @@ export function SpaceChoice({ s, value, onChange, sharedOnly = false }: { s: Sta
   if (spaces.length <= MAX_SPACE_CHIPS) {
     return (
       <ChipRow
-        label="Space"
+        label={tr("Space")}
         isLabelShown
         chips={spaces.map((x) => ({ value: x.id, label: x.name, icon: dot(x.kind) }))}
         isPressed={(v) => v === value}
@@ -96,13 +97,13 @@ export function SpaceChoice({ s, value, onChange, sharedOnly = false }: { s: Sta
   }
   return (
     <Selector
-      label="Space"
+      label={tr("Space")}
       hasSearch
-      searchPlaceholder="Find a space"
+      searchPlaceholder={tr("Find a space")}
       presentation="adaptive"
       value={value}
       onChange={(v) => v && onChange(v)}
-      options={spaces.map((x) => ({ value: x.id, label: x.name, description: x.kind === "personal" ? "Only you" : peopleCount(x.members.length) }))}
+      options={spaces.map((x) => ({ value: x.id, label: x.name, description: x.kind === "personal" ? tr("Only you") : peopleCount(x.members.length) }))}
     />
   );
 }
@@ -112,18 +113,18 @@ export function SpaceChoice({ s, value, onChange, sharedOnly = false }: { s: Sta
  * for one more or less, and quick amounts for the usual pack sizes. The number
  * ticks in as it changes; each step is a light select tick.
  */
-export function QtyPicker({ value, onChange, label = "How many" }: { value: number; onChange: (n: number) => void; label?: string }) {
+export function QtyPicker({ value, onChange, label = tr("How many") }: { value: number; onChange: (n: number) => void; label?: string }) {
   const step = (n: number) => { if (n < 1 || n > QTY_MAX || n === value) return; haptic("select"); onChange(n); };
   return (
     <VStack gap={2}>
       <Text type="label">{label}</Text>
       <ChipStrip>
         <HStack gap={2} vAlign="center" role="group" aria-label={label}>
-          <IconButton size="lg" variant="secondary" label="One less" icon={<Icon icon={glyph("minus")} />} isDisabled={value <= 1} onClick={() => step(value - 1)} />
+          <IconButton size="lg" variant="secondary" label={tr("One less")} icon={<Icon icon={glyph("minus")} />} isDisabled={value <= 1} onClick={() => step(value - 1)} />
           <Text weight="semibold" hasTabularNumbers aria-live="polite" className="qty-count">
             <span key={value} className="qty-tick">{value}</span>
           </Text>
-          <IconButton size="lg" variant="secondary" label="One more" icon={<Icon icon={glyph("plus")} />} isDisabled={value >= QTY_MAX} onClick={() => step(value + 1)} />
+          <IconButton size="lg" variant="secondary" label={tr("One more")} icon={<Icon icon={glyph("plus")} />} isDisabled={value >= QTY_MAX} onClick={() => step(value + 1)} />
           {QTY_PRESETS.map((n) => (
             <ToggleButton key={n} label={`${n}`} isPressed={value === n} onPressedChange={() => step(value === n ? 1 : n)} />
           ))}

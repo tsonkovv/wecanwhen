@@ -9,6 +9,8 @@ import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
 import { glyph } from "@/components/ui/glyph";
 import { InAppBrowserNotice } from "@/components/InAppBrowserNotice";
+import { PageHeader } from "@/components/ui/kit";
+import { tr, trNode, useI18n } from "@/lib/i18n";
 import "@/components/ui/refine.css";
 
 type BIPEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: "accepted" | "dismissed" }> };
@@ -33,26 +35,34 @@ function detectStandalone() {
   );
 }
 
-const steps: Record<Platform, React.ReactNode[]> = {
+const b = (t: string) => <strong>{t}</strong>;
+/** Menu names are what the phone shows in its own language, so they go through tr() too. */
+const steps = (p: Platform): React.ReactNode[] => ({
   ios: [
-    <>Open this page in <strong>Safari</strong>.</>,
-    <>Tap <strong>⋯</strong> or <strong>Share</strong> (the square with an arrow).</>,
-    <>Tap <strong>Share</strong> if needed, then <strong>Add to Home Screen</strong>.</>,
-    <>Keep <strong>Open as Web App</strong> on, then tap <strong>Add</strong>.</>,
+    trNode("Open this page in {safari}.", { safari: b("Safari") }),
+    trNode("Tap {more} or {share} (the square with an arrow).", { more: b("⋯"), share: b(tr("Share")) }),
+    trNode("Tap {share} if needed, then {add}.", { share: b(tr("Share")), add: b(tr("Add to Home Screen")) }),
+    trNode("Keep {webapp} on, then tap {add}.", { webapp: b(tr("Open as Web App")), add: b(tr("Add")) }),
     // iPhone gives the Home Screen app its own storage, so a Safari sign-in does not carry over (WCW-097).
-    <>Open WeCanWhen from the Home Screen and sign in there. It asks for one emailed code the first time, even if you are signed in here.</>,
+    tr("Open WeCanWhen from the Home Screen and sign in there. It asks for one emailed code the first time, even if you are signed in here."),
   ],
   android: [
-    <>Open this page in <strong>Chrome</strong>.</>,
-    <>Tap the <strong>⋮</strong> menu.</>,
-    <>Choose <strong>Install app</strong> (or <strong>Add to Home screen</strong>).</>,
+    trNode("Open this page in {chrome}.", { chrome: b("Chrome") }),
+    trNode("Tap the {menu} menu.", { menu: b("⋮") }),
+    trNode("Choose {install} (or {add}).", { install: b(tr("Install app")), add: b(tr("Add to Home screen")) }),
   ],
   desktop: [
-    <>Open this page in <strong>Chrome</strong> or <strong>Edge</strong>.</>,
-    <>Click the <strong>install icon</strong> at the right of the address bar.</>,
-    <>Choose <strong>Install</strong>. Other browsers: keep using it in a tab.</>,
+    trNode("Open this page in {chrome} or {edge}.", { chrome: b("Chrome"), edge: b("Edge") }),
+    trNode("Click the {icon} at the right of the address bar.", { icon: b(tr("install icon")) }),
+    trNode("Choose {install}. Other browsers: keep using it in a tab.", { install: b(tr("Install")) }),
   ],
-};
+})[p];
+
+/** The install page's title, here so it follows the app language (the page itself is static). */
+export function InstallHeader() {
+  useI18n();
+  return <PageHeader title={tr("Put WeCanWhen on your home screen")} subtitle={tr("Opens full screen like any app. No app store, no download size, works offline.")} />;
+}
 
 export function InstallHelp() {
   const detected = useSyncExternalStore(noop, detectPlatform, () => "desktop" as Platform);
@@ -61,6 +71,7 @@ export function InstallHelp() {
   const [bip, setBip] = useState<BIPEvent | null>(null);
   const [installed, setInstalled] = useState<boolean | null>(null);
   const platform = picked ?? detected;
+  useI18n();
 
   useEffect(() => {
     const onBip = (e: Event) => {
@@ -77,7 +88,7 @@ export function InstallHelp() {
         <HStack gap={3} vAlign="center">
           <span className="success-pop"><Icon icon={glyph("checkCircle")} color="success" size="lg" /></span>
           <Text role="status" weight="semibold" textWrap="pretty">
-            {standalone ? "WeCanWhen is installed and running as an app on this device." : "Installed. Open WeCanWhen from your home screen."}
+            {standalone ? tr("WeCanWhen is installed and running as an app on this device.") : tr("Installed. Open WeCanWhen from your home screen.")}
           </Text>
         </HStack>
       </Card>
@@ -92,7 +103,7 @@ export function InstallHelp() {
           variant="primary"
           size="lg"
           width="100%"
-          label="Install WeCanWhen"
+          label={tr("Install WeCanWhen")}
           icon={<Icon icon={glyph("download")} />}
           clickAction={async () => {
             await bip.prompt();
@@ -102,20 +113,20 @@ export function InstallHelp() {
           }}
         />
       )}
-      {installed === false && <Text role="status" color="secondary">No problem, it works in the browser too.</Text>}
+      {installed === false && <Text role="status" color="secondary">{tr("No problem, it works in the browser too.")}</Text>}
 
-      <SegmentedControl label="Device" value={platform} onChange={(v) => setPicked(v as Platform)} layout="fill">
+      <SegmentedControl label={tr("Device")} value={platform} onChange={(v) => setPicked(v as Platform)} layout="fill">
         <SegmentedControlItem value="ios" label="iPhone" />
         <SegmentedControlItem value="android" label="Android" />
-        <SegmentedControlItem value="desktop" label="Computer" />
+        <SegmentedControlItem value="desktop" label={tr("Computer")} />
       </SegmentedControl>
 
       <Card>
-        <ol className="steps" aria-label={`Install steps for ${platform === "ios" ? "iPhone" : platform === "android" ? "Android" : "a computer"}`}>
-          {steps[platform].map((s, i) => <li key={i}><Text>{s}</Text></li>)}
+        <ol className="steps" aria-label={platform === "ios" ? tr("Install steps for iPhone") : platform === "android" ? tr("Install steps for Android") : tr("Install steps for a computer")}>
+          {steps(platform).map((s, i) => <li key={i}><Text>{s}</Text></li>)}
         </ol>
       </Card>
-      <Text type="supporting" color="secondary">Installing is optional. Invites, polls and RSVPs work in any browser.</Text>
+      <Text type="supporting" color="secondary">{tr("Installing is optional. Invites, polls and RSVPs work in any browser.")}</Text>
     </VStack>
   );
 }

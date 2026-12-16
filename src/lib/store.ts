@@ -23,7 +23,7 @@ import { personIntervals } from "./together";
 import { isProSpace } from "./proSpaces";
 import { hasPro } from "./pro";
 import { answer as answerRsvp, type Answer } from "./domain/whosIn";
-import { tr, trc } from "./i18n";
+import { formatLocale, tr, trc } from "./i18n";
 import { latestFor, logActivity, trimActivity, type Activity, type ActivityAction, type Attribution } from "./domain/activity";
 import { applyPollEdit, type OptionDraft } from "./domain/pollEdit";
 
@@ -373,7 +373,7 @@ export type RestorableKey = "tasks" | "shopping" | "notes" | "events" | "expense
 
 export const actions = {
   completeOnboarding(name: string, first: { name: string; kind: SpaceKind; people: string[] } | null) {
-    const personal: Space = { id: uid(), name: "Personal", kind: "personal", members: [{ id: ME, name }], createdAt: Date.now(), owner: ME };
+    const personal: Space = { id: uid(), name: tr("Personal"), kind: "personal", members: [{ id: ME, name }], createdAt: Date.now(), owner: ME };
     const spaces = [personal];
     if (first) {
       spaces.push({
@@ -878,15 +878,15 @@ export const actions = {
     const today = todayISO();
     const d = (n: number) => addDays(today, n); // rolling from today so the demo is never in the past
     const dayLabel = (n: number, hhmm: string) =>
-      `${new Intl.DateTimeFormat(undefined, { weekday: "short" }).format(atLocal(d(n), "12:00"))} ${hhmm}`;
-    const home: Space = { id: uid(), name: "Home", kind: "household", owner: ME, createdAt: Date.now(), members: [{ id: ME, name: me }, { id: "demo-jamie", name: "Jamie" }] };
+      `${new Intl.DateTimeFormat(formatLocale(), { weekday: "short" }).format(atLocal(d(n), "12:00"))} ${hhmm}`;
+    const home: Space = { id: uid(), name: trc("space", "Home"), kind: "household", owner: ME, createdAt: Date.now(), members: [{ id: ME, name: me }, { id: "demo-jamie", name: "Jamie" }] };
     const crew: Space = {
-      id: uid(), name: "Thursday crew", kind: "friends", owner: ME, createdAt: Date.now(),
+      id: uid(), name: tr("Thursday crew"), kind: "friends", owner: ME, createdAt: Date.now(),
       members: [{ id: ME, name: me }, ...["Sam", "Noor", "Eli", "Mira"].map((n) => ({ id: `demo-${n.toLowerCase()}`, name: n }))],
     };
-    const personal: Space = { id: uid(), name: "Personal", kind: "personal", owner: ME, createdAt: Date.now(), members: [{ id: ME, name: me }] };
+    const personal: Space = { id: uid(), name: tr("Personal"), kind: "personal", owner: ME, createdAt: Date.now(), members: [{ id: ME, name: me }] };
     // Jamie added two of the groceries (WCW-103), so the list shows who put what on it.
-    const demoShopping: ShopItem[] = (["2 oat milk", "Bread", "Tomatoes", "Coffee beans"] as const).map((t, i) => {
+    const demoShopping: ShopItem[] = [tr("2 oat milk"), tr("Bread"), tr("Tomatoes"), tr("Coffee beans")].map((t, i) => {
       const m = t.match(/^(\d+)\s+(.+)$/);
       const item: ShopItem = { id: uid(), spaceId: home.id, title: m ? m[2] : t, done: false, createdAt: Date.now() - (4 - i) * 600_000, addedBy: i % 2 ? "demo-jamie" : ME };
       if (m) item.qty = m[1];
@@ -912,24 +912,24 @@ export const actions = {
       spaces: [personal, home, crew],
       availability,
       events: [
-        { id: uid(), spaceId: crew.id, title: "Board games at Noor’s", start: atLocal(d(3), "19:00"), end: atLocal(d(3), "22:00"), allDay: false, rsvp: { "demo-noor": "going", "demo-sam": "going", "demo-eli": "maybe", "demo-mira": "no" } },
-        { id: uid(), spaceId: home.id, title: "Vet check-up", start: atLocal(d(4), "09:30"), end: atLocal(d(4), "10:00"), allDay: false },
+        { id: uid(), spaceId: crew.id, title: tr("Board games at Noor’s"), start: atLocal(d(3), "19:00"), end: atLocal(d(3), "22:00"), allDay: false, rsvp: { "demo-noor": "going", "demo-sam": "going", "demo-eli": "maybe", "demo-mira": "no" } },
+        { id: uid(), spaceId: home.id, title: tr("Vet check-up"), start: atLocal(d(4), "09:30"), end: atLocal(d(4), "10:00"), allDay: false },
       ],
       tasks: [
-        { id: uid(), spaceId: home.id, title: "Clean kitchen", due: today, assignee: ME, done: false, createdAt: Date.now() },
-        { id: uid(), spaceId: home.id, title: "Take the bins out", due: d(1), assignee: "demo-jamie", done: false, createdAt: Date.now(), repeat: { every: "week", interval: 1, start: d(1), rotate: [ME, "demo-jamie"] } },
-        { id: uid(), spaceId: home.id, title: "Return parcel", due: d(5), assignee: "demo-jamie", done: false, createdAt: Date.now() },
+        { id: uid(), spaceId: home.id, title: tr("Clean kitchen"), due: today, assignee: ME, done: false, createdAt: Date.now() },
+        { id: uid(), spaceId: home.id, title: tr("Take the bins out"), due: d(1), assignee: "demo-jamie", done: false, createdAt: Date.now(), repeat: { every: "week", interval: 1, start: d(1), rotate: [ME, "demo-jamie"] } },
+        { id: uid(), spaceId: home.id, title: tr("Return parcel"), due: d(5), assignee: "demo-jamie", done: false, createdAt: Date.now() },
         // Detailed to-dos (WCW-058): one given to me by Jamie, one I gave Jamie.
-        { id: uid(), spaceId: home.id, title: "Parents’ evening", due: d(2), assignee: ME, done: false, createdAt: Date.now(), kind: "school", time: "17:30", mins: 60, place: "Room 12", note: "Ask about the swimming club", by: "demo-jamie" },
-        { id: uid(), spaceId: home.id, title: "Car service", due: d(6), assignee: "demo-jamie", done: false, createdAt: Date.now(), kind: "car", time: "08:00", mins: 120, place: "Garage on Mill Road", by: ME },
-        { id: uid(), spaceId: personal.id, title: "Book dentist", done: false, createdAt: Date.now() },
+        { id: uid(), spaceId: home.id, title: tr("Parents’ evening"), due: d(2), assignee: ME, done: false, createdAt: Date.now(), kind: "school", time: "17:30", mins: 60, place: tr("Room 12"), note: tr("Ask about the swimming club"), by: "demo-jamie" },
+        { id: uid(), spaceId: home.id, title: tr("Car service"), due: d(6), assignee: "demo-jamie", done: false, createdAt: Date.now(), kind: "car", time: "08:00", mins: 120, place: tr("Garage on Mill Road"), by: ME },
+        { id: uid(), spaceId: personal.id, title: tr("Book dentist"), done: false, createdAt: Date.now() },
       ],
       shopping: demoShopping,
       activity: demoShopping.map((x) => ({ id: uid(), spaceId: home.id, list: "shopping" as const, itemId: x.id, title: x.title, action: "added" as const, by: x.addedBy ?? ME, at: x.createdAt })),
-      notes: [{ id: uid(), spaceId: home.id, text: "Wi-Fi password is on the fridge 🙂", createdAt: Date.now() }],
+      notes: [{ id: uid(), spaceId: home.id, text: tr("Wi-Fi password is on the fridge 🙂"), createdAt: Date.now() }],
       polls: [
         {
-          id: uid(), spaceId: crew.id, question: "Weekend dinner?", createdAt: Date.now(), deadline: d(3),
+          id: uid(), spaceId: crew.id, question: tr("Weekend dinner?"), createdAt: Date.now(), deadline: d(3),
           options: [
             { id: uid(), label: dayLabel(4, "19:00"), start: atLocal(d(4), "19:00"), end: atLocal(d(4), "22:00"), votes: ["demo-sam", "demo-mira"] },
             { id: uid(), label: dayLabel(5, "19:00"), start: atLocal(d(5), "19:00"), end: atLocal(d(5), "22:00"), votes: ["demo-sam", "demo-noor", "demo-eli", "demo-mira"] },
@@ -938,18 +938,18 @@ export const actions = {
         },
       ],
       expenses: [
-        { id: uid(), spaceId: crew.id, title: "Board game café", paidBy: "demo-noor", currency: "EUR", totalMinor: cents(84), shares: split(cents(84), [ME, "demo-sam", "demo-noor", "demo-eli"]), date: d(0) },
-        { id: uid(), spaceId: crew.id, title: "Pizza night", paidBy: ME, currency: "EUR", totalMinor: cents(36) + 50, shares: split(cents(36) + 50, [ME, "demo-sam", "demo-mira"]), date: d(1) },
+        { id: uid(), spaceId: crew.id, title: tr("Board game café"), paidBy: "demo-noor", currency: "EUR", totalMinor: cents(84), shares: split(cents(84), [ME, "demo-sam", "demo-noor", "demo-eli"]), date: d(0) },
+        { id: uid(), spaceId: crew.id, title: tr("Pizza night"), paidBy: ME, currency: "EUR", totalMinor: cents(36) + 50, shares: split(cents(36) + 50, [ME, "demo-sam", "demo-mira"]), date: d(1) },
         ...homeMonths(),
       ],
       // Monthly budget for Home (WCW-077) in lines (WCW-082), so the scoreboard and the split bar have something to show.
       budgets: [{
         id: home.id, spaceId: home.id, currency: "EUR", monthlyMinor: cents(1900), updatedAt: Date.now(),
         categories: [
-          { id: "demo-rent", name: "Rent", plannedMinor: cents(1200), preset: "rent" },
-          { id: "demo-bills", name: "Bills", plannedMinor: cents(200), preset: "bills" },
-          { id: "demo-groceries", name: "Groceries", plannedMinor: cents(400), preset: "groceries" },
-          { id: "demo-eating", name: "Eating out", plannedMinor: cents(100), preset: "eating" },
+          { id: "demo-rent", name: tr("Rent"), plannedMinor: cents(1200), preset: "rent" },
+          { id: "demo-bills", name: tr("Bills"), plannedMinor: cents(200), preset: "bills" },
+          { id: "demo-groceries", name: tr("Groceries"), plannedMinor: cents(400), preset: "groceries" },
+          { id: "demo-eating", name: tr("Eating out"), plannedMinor: cents(100), preset: "eating" },
         ],
       }],
     });
@@ -964,14 +964,14 @@ export const actions = {
       const cost = (title: string, paidBy: string, amount: number, date: string): Expense => ({ id: uid(), spaceId: home.id, title, paidBy, currency: "EUR", totalMinor: amount, shares: split(amount, pair), date });
       for (const n of [2, 1]) {
         const m = back(month, n);
-        out.push(cost("Rent", ME, cents(1200), on(m, 1)), cost("Energy", "demo-jamie", cents(150), on(m, 4)), cost("Groceries", "demo-jamie", cents(320), on(m, 20)));
+        out.push(cost(tr("Rent"), ME, cents(1200), on(m, 1)), cost(tr("Energy"), "demo-jamie", cents(150), on(m, 4)), cost(tr("Groceries"), "demo-jamie", cents(320), on(m, 20)));
       }
-      out.push(cost("Rent", ME, cents(1200), on(month, 1)), cost("Energy", "demo-jamie", cents(195), on(month, 4)), cost("Groceries", "demo-jamie", cents(140), on(month, 9)));
+      out.push(cost(tr("Rent"), ME, cents(1200), on(month, 1)), cost(tr("Energy"), "demo-jamie", cents(195), on(month, 4)), cost(tr("Groceries"), "demo-jamie", cents(140), on(month, 9)));
       return out.sort((a, b) => b.date.localeCompare(a.date));
     }
     // A few weeks of shopping, so "Often on your list" has something to offer in the demo.
     forgetBuys();
     forgetSeen();
-    for (const week of [["Bananas", "Eggs", "Pasta"], ["Bananas", "Eggs", "Yoghurt"], ["Bananas", "Pasta", "Dish soap"]]) recordBuys(home.id, week);
+    for (const week of [[tr("Bananas"), tr("Eggs"), tr("Pasta")], [tr("Bananas"), tr("Eggs"), tr("Yoghurt")], [tr("Bananas"), tr("Pasta"), tr("Dish soap")]]) recordBuys(home.id, week);
   },
 };

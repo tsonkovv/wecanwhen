@@ -50,8 +50,8 @@ const tick = async (loc) => { await loc.evaluate((e) => e.scrollIntoView({ block
   await p.reload();
   await p.waitForSelector('main h1');
   await p.waitForTimeout(600);
-  const curtain = await p.evaluate(() => { const c = document.querySelector('.launch'); return { inHtml: !!c, ready: document.documentElement.hasAttribute('data-app-ready'), hidden: !!c && getComputedStyle(c).visibility === 'hidden', blocks: !!c && getComputedStyle(c).pointerEvents !== 'none' }; });
-  ok(curtain.inHtml && curtain.ready && curtain.hidden && !curtain.blocks, 'launch curtain shows on load, lifts when Today is drawn, never takes taps ' + JSON.stringify(curtain));
+  const curtain = await p.evaluate(() => { const c = document.querySelector('.launch'); return { inHtml: !!c, ready: document.documentElement.hasAttribute('data-app-ready'), hidden: !!c && getComputedStyle(c).visibility === 'hidden', blocks: !!c && getComputedStyle(c).pointerEvents !== 'none', fadeMs: c ? parseFloat(getComputedStyle(c).animationDuration) * 1000 : 0, iconMs: c ? parseFloat(getComputedStyle(c.querySelector('.launch-mark')).animationDuration) * 1000 : 0 }; });
+  ok(curtain.inHtml && curtain.ready && curtain.hidden && !curtain.blocks && curtain.fadeMs <= 300 && curtain.iconMs < curtain.fadeMs, 'launch curtain shows on load, lifts when Today is drawn, never takes taps ' + JSON.stringify(curtain));
 
   // Find time: next week, Wednesday, both free all day
   const sheet = () => p.getByRole('dialog').filter({ visible: true }).last();

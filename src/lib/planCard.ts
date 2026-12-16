@@ -7,6 +7,7 @@
  * stroke under the day, initials in the space's pastels. Holds only what the
  * plan holds: title, when, who's in.
  */
+import { tr } from "./i18n";
 import { fontOf, shareOrSave, wrap } from "./togetherCard";
 import { whoLine, type PlanCardPerson } from "./planCardText";
 
@@ -119,7 +120,7 @@ export async function drawPlanCard(p: PlanCardInput): Promise<HTMLCanvasElement>
 
   ctx.fillStyle = INK;
   ctx.font = `800 104px ${display}`;
-  ctx.fillText("It’s a plan.", left, ty + 230);
+  ctx.fillText(tr("It’s a plan."), left, ty + 230);
 
   ctx.font = `700 56px ${display}`;
   let y = ty + 330;
@@ -163,7 +164,7 @@ export async function drawPlanCard(p: PlanCardInput): Promise<HTMLCanvasElement>
   ctx.fillStyle = MUTED;
   ctx.font = `600 32px ${ui}`;
   ctx.textAlign = "center";
-  ctx.fillText("planned on wecanwhen.app", W / 2, H - 70);
+  ctx.fillText(tr("planned on wecanwhen.app"), W / 2, H - 70);
   return c;
 }
 

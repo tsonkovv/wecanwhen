@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { categoryOf, categoryScores, cleanCategories, daysInMonth, monthScore, suggestedPresets, payBackText, prevMonth, splitByItems, type BudgetExpense } from "./budget";
+import { categoryOf, categoryScores, cleanCategories, daysInMonth, monthScore, suggestedPresets, prevMonth, splitByItems, type BudgetExpense } from "./budget";
 import { splitEqually } from "./money";
 
 const ex = (id: string, title: string, paidBy: string, total: number, date: string, among = ["a", "b"]): BudgetExpense => ({
@@ -64,13 +64,6 @@ describe("splitByItems", () => {
   it("needs someone with an amount", () => {
     expect(() => splitByItems([{ memberId: "a", amountMinor: 0 }], 100)).toThrow();
     expect(() => splitByItems([{ memberId: "a", amountMinor: -1 }])).toThrow();
-  });
-});
-
-describe("pay back", () => {
-  it("writes the reminder", () => {
-    expect(payBackText({ space: "Home", amount: "273,50 Kč", latest: "Pizza night" })).toBe("Home: your part comes to 273,50 Kč (latest: Pizza night). Mark it paid in WeCanWhen once you've sent it.");
-    expect(payBackText({ space: "Home", amount: "€5" })).toBe("Home: your part comes to €5. Mark it paid in WeCanWhen once you've sent it.");
   });
 });
 

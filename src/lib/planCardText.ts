@@ -4,6 +4,7 @@
  * sharing. Only what the plan already holds: title, when, who's in.
  */
 import { tagged } from "./domain/channels";
+import { tr, trc, trn } from "./i18n";
 
 export interface PlanCardPerson { id: string; name: string }
 
@@ -12,11 +13,12 @@ export function whoLine(people: PlanCardPerson[], me: string): string {
   if (!people.length) return "";
   const others = people.filter((p) => p.id !== me).map((p) => p.name);
   const hasMe = people.some((p) => p.id === me);
-  if (!others.length) return "Pencilled in. Who’s coming?";
-  if (others.length > 4) return hasMe ? `You and ${others.length} others are in.` : `${others.length} people are in.`;
-  const names = hasMe ? [...others, "you"] : others;
-  const list = names.length === 1 ? names[0] : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
-  return `${list} ${names.length === 1 ? "is" : "are"} in.`;
+  if (!others.length) return tr("Pencilled in. Who’s coming?");
+  if (others.length > 4) return hasMe ? trn(others.length, "You and {n} other are in.", "You and {n} others are in.") : trn(others.length, "{n} person is in.", "{n} people are in.");
+  const names = hasMe ? [...others, trc("person", "you")] : others;
+  if (names.length === 1) return tr("{name} is in.", { name: names[0] });
+  const list = tr("{a} and {b}", { a: names.slice(0, -1).join(", "), b: names[names.length - 1] });
+  return tr("{names} are in.", { names: list });
 }
 
 /**
@@ -34,5 +36,5 @@ export function cardPeople(members: PlanCardPerson[], rsvp: Record<string, strin
  * friend who taps it is counted as arriving from a plan card (WCW-079).
  */
 export function shareText(title: string, when: string): string {
-  return `It’s a plan: ${title}, ${when}. ${tagged("wecanwhen.app", "/", "plan")}`;
+  return tr("It’s a plan: {title}, {when}. {link}", { title, when, link: tagged("wecanwhen.app", "/", "plan") });
 }

@@ -12,24 +12,25 @@ import { fmtTime } from "@/lib/dates";
 import { cardPeople, shareText } from "@/lib/planCardText";
 import { haptic } from "@/lib/prefs";
 import { ME, memberName, spaceById, type CalEvent, type State } from "@/lib/store";
-import { formatLocale } from "@/lib/i18n";
+import { formatLocale, tr, useI18n } from "@/lib/i18n";
 
 function when(ev: CalEvent) {
   const lang = formatLocale();
   const day = new Intl.DateTimeFormat(lang, { weekday: "long" }).format(ev.start);
   const date = new Intl.DateTimeFormat(lang, { day: "numeric", month: "long" }).format(ev.start);
-  const time = ev.allDay ? "All day" : `${fmtTime(ev.start)}–${fmtTime(ev.end)}`;
+  const time = ev.allDay ? tr("All day") : `${fmtTime(ev.start)}–${fmtTime(ev.end)}`;
   return { day, date, time };
 }
 
 export function SharePlanButton({ s, event, variant = "secondary", width }: { s: State; event: CalEvent; variant?: "primary" | "secondary"; width?: "100%" }) {
+  useI18n();
   const showToast = useToast();
   const [busy, setBusy] = useState(false);
   return (
     <Button
       variant={variant}
       width={width}
-      label="Share the plan"
+      label={tr("Share the plan")}
       icon={<Icon icon={glyph("share")} />}
       isLoading={busy}
       onClick={async () => {
@@ -44,9 +45,9 @@ export function SharePlanButton({ s, event, variant = "secondary", width }: { s:
             { title: event.title, ...w, space: sp?.name ?? "", people: cardPeople(members, event.rsvp), me: ME },
             shareText(event.title, event.allDay ? `${w.day} ${w.date}` : `${w.day} ${w.date}, ${fmtTime(event.start)}`),
           );
-          if (how === "saved") showToast({ body: "Picture saved. Drop it in the group chat." });
+          if (how === "saved") showToast({ body: tr("Picture saved. Drop it in the group chat.") });
         } catch {
-          showToast({ body: "Couldn’t make the picture on this device." });
+          showToast({ body: tr("Couldn’t make the picture on this device.") });
         } finally {
           setBusy(false);
         }

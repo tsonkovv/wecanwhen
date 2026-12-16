@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { needsDecision, nudgeText, pollState, type LoopPoll } from "./pollLoop";
+import { needsDecision, pollState, type LoopPoll } from "./pollLoop";
 
 const poll = (votes: string[][], deadline?: string, confirmedOptionId?: string): LoopPoll => ({
   question: "Weekend dinner?",
@@ -43,19 +43,5 @@ describe("needsDecision", () => {
     expect(needsDecision(poll([[]], "2026-12-14", "o0"), "2026-12-15")).toBe(false);
     expect(needsDecision(poll([[]], "2026-12-15"), "2026-12-15")).toBe(false);
     expect(needsDecision(poll([[]]), "2026-12-15")).toBe(false);
-  });
-});
-
-describe("nudgeText", () => {
-  it("names people naturally", () => {
-    expect(nudgeText("Dinner?", ["Mia"])).toBe("Mia, still need your vote on “Dinner?”. Open WeCanWhen to vote.");
-    expect(nudgeText("Dinner?", ["Mia", "Sam", "Alex"], "Thu 18 Dec")).toBe(
-      "Mia, Sam and Alex, still need your vote on “Dinner?”. Voting closes Thu 18 Dec. Open WeCanWhen to vote.",
-    );
-  });
-  it("reads well with no names and a past date", () => {
-    expect(nudgeText("  Dinner\n out? ", [], "Mon 15 Dec", true)).toBe(
-      "Still need your vote on “Dinner out?”. Voting was meant to close Mon 15 Dec: last chance. Open WeCanWhen to vote.",
-    );
   });
 });

@@ -17,7 +17,7 @@ export const AGE_RANGES = [
   { id: "35-44", label: "35–44" },
   { id: "45-54", label: "45–54" },
   { id: "55+", label: "55+" },
-  { id: "skip", label: "Prefer not to say" },
+  { id: "skip", label: msg("Prefer not to say") },
 ] as const;
 export type AgeRange = (typeof AGE_RANGES)[number]["id"];
 

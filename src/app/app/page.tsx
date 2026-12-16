@@ -26,6 +26,7 @@ import { timelineUnlocked, todayHours } from "@/lib/timeline";
 import { cloudEnabled } from "@/lib/cloud/client";
 import { useAppState, ME } from "@/lib/store";
 import { togetherLine } from "@/lib/togetherLine";
+import { tr } from "@/lib/i18n";
 import { dominantKind, effectiveLayout, visibleWidgets, type Widget } from "@/lib/todayLayout";
 
 export const ARRANGE_FLAG = "wcw-arrange";
@@ -72,8 +73,8 @@ export default function TodayPage() {
   const toFill = spaceToFill(s.spaces, ME, s.activeSpaceId, prefs.inviteHidden);
   const withCompany = (id: string) => hasCompany(s.spaces.find((x) => x.id === id)?.members ?? []);
   const locked = shown.flatMap((w): { w: Widget; sp: { id: string; name: string }; what: string }[] =>
-    w === "shifts" && tlSpace && withCompany(tlSpace.id) && !timelineUnlocked(tlSpace.id, (id) => entitled.has(id)) ? [{ w, sp: tlSpace, what: "everyone on one timeline" }]
-    : w === "budget" && bSpace && withCompany(bSpace.id) && !budgetPro ? [{ w, sp: bSpace, what: "a shared monthly budget" }]
+    w === "shifts" && tlSpace && withCompany(tlSpace.id) && !timelineUnlocked(tlSpace.id, (id) => entitled.has(id)) ? [{ w, sp: tlSpace, what: tr("everyone on one timeline") }]
+    : w === "budget" && bSpace && withCompany(bSpace.id) && !budgetPro ? [{ w, sp: bSpace, what: tr("a shared monthly budget") }]
     : []);
   const promptBefore = locked[0]?.w;
   const ctx: WidgetCtx = { s, now, today, choresShown: shown.includes("chores") };
@@ -104,7 +105,7 @@ export default function TodayPage() {
     <VStack gap={6}>
       <PageHeader
         eyebrow={fmtDateLong(today)}
-        title={s.profile.name.trim() ? `${greeting()}, ${s.profile.name.trim()}.` : `${greeting()}.`}
+        title={greeting(s.profile.name.trim())}
         subtitle={line ?? undefined}
         end={<Avatar name={s.profile.name} src={avatarSrc(s.profile.avatar)} size="lg" href="/app/you" tooltip={false} />}
       />
@@ -120,14 +121,14 @@ export default function TodayPage() {
 
       <VStack gap={3} className="today-arrange">
         <HStack justify="center">
-          <Button variant="ghost" label="Arrange Today" icon={<Icon icon={glyph("sliders")} />} onClick={arrange} aria-expanded={pro ? undefined : hint} />
+          <Button variant="ghost" label={tr("Arrange Today")} icon={<Icon icon={glyph("sliders")} />} onClick={arrange} aria-expanded={pro ? undefined : hint} />
         </HStack>
         {hint && !pro && (
           <Card variant="muted" padding={4}>
             <VStack gap={2}>
-              <Text weight="semibold">Arranging Today comes with Pro</Text>
-              <Text color="secondary" textWrap="pretty">Put the cards you use most on top, add chores, balances or your week, and take off the rest. Until then, Today follows the kind of space you use.</Text>
-              <HStack><Button variant="secondary" label="About Pro" href="/app/pro" /></HStack>
+              <Text weight="semibold">{tr("Arranging Today comes with Pro")}</Text>
+              <Text color="secondary" textWrap="pretty">{tr("Put the cards you use most on top, add chores, balances or your week, and take off the rest. Until then, Today follows the kind of space you use.")}</Text>
+              <HStack><Button variant="secondary" label={tr("About Pro")} href="/app/pro" /></HStack>
             </VStack>
           </Card>
         )}

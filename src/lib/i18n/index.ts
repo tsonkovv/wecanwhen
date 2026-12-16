@@ -28,6 +28,8 @@ export const LANGUAGES = [
   { id: "cs", name: "Čeština", tag: "cs-CZ", astryx: "cs-CZ" },
   { id: "pl", name: "Polski", tag: "pl-PL", astryx: "pl-PL" },
   { id: "uk", name: "Українська", tag: "uk-UA", astryx: "uk-UA" },
+  // Astryx ships no Bulgarian catalog yet: its own control labels stay English (WCW-099).
+  { id: "bg", name: "Български", tag: "bg-BG", astryx: "bg-BG" },
 ] as const;
 export type Lang = (typeof LANGUAGES)[number]["id"];
 export type LangChoice = "auto" | Lang;
@@ -38,7 +40,7 @@ export const LANG_IDS = LANGUAGES.map((l) => l.id) as Lang[];
  * automatically from the phone's language; the rest can be picked in Settings
  * and show "partly translated" until they join this list.
  */
-export const COMPLETE: readonly Lang[] = ["en"];
+export const COMPLETE: readonly Lang[] = ["en", "cs", "pl", "uk", "bg"];
 
 export type PluralForms = Partial<Record<Intl.LDMLPluralRule, string>>;
 export type Messages = Record<string, string | PluralForms>;
@@ -49,6 +51,7 @@ const loaders: Record<Exclude<Lang, "en">, () => Promise<Loaded>> = {
   cs: () => Promise.all([import("./messages/cs.json"), import("@astryxdesign/core/locales/cs-CZ.generated.js")]).then(([m, a]) => ({ messages: m.default as Messages, astryx: a.default })),
   pl: () => Promise.all([import("./messages/pl.json"), import("@astryxdesign/core/locales/pl-PL.generated.js")]).then(([m, a]) => ({ messages: m.default as Messages, astryx: a.default })),
   uk: () => Promise.all([import("./messages/uk.json"), import("@astryxdesign/core/locales/uk-UA.generated.js")]).then(([m, a]) => ({ messages: m.default as Messages, astryx: a.default })),
+  bg: () => Promise.all([import("./messages/bg.json"), import("./astryx-bg")]).then(([m, a]) => ({ messages: m.default as Messages, astryx: a.astryxBg })),
 };
 
 const loaded = new Map<Lang, Loaded>([["en", { messages: {}, astryx: null }]]);
@@ -193,8 +196,13 @@ export function translator(lang: Lang): Translator {
 /** Outside React: the active language. */
 export const tr: Translator["tr"] = (text, vars) => translator(active).tr(text, vars);
 export const trn: Translator["trn"] = (count, one, other, vars) => translator(active).trn(count, one, other, vars);
+export const trNode: Translator["trNode"] = (text, parts) => translator(active).trNode(text, parts);
 export const trc: Translator["trc"] = (context, text, vars) => translator(active).trc(context, text, vars);
 export { msg } from "./msg";
+
+/** "Sam, Noor and Eli" in the active language's way of listing. */
+export const list = (items: string[]): string =>
+  typeof Intl.ListFormat === "function" ? new Intl.ListFormat(formatLocale(), { type: "conjunction" }).format(items) : items.join(", ");
 
 /** Translator for components: English while hydrating, then the active language. */
 export function useI18n(): Translator {
