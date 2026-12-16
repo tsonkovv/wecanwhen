@@ -34,6 +34,15 @@ Test cards: `4242 4242 4242 4242` (succeeds), `4000 0000 0000 0341` (attaches, t
 ## Going live (founder only)
 Live keys are refused unless `BILLING_LIVE_MODE=true` is set on the functions. Before that: merchant/legal/tax review (VAT, terms, cancellation and refund policy, privacy), Stripe Tax decision, live product setup, real-device checkout.
 
+### One-time setup link (WCW-124, no terminal)
+`billing-setup` (Edge Function, `verify_jwt = false`) creates the WCW-D86 prices (monthly and yearly list `_v2`, founding yearly = the old `wcw_pro_annual_*` keys; lifetime only with `WCW_LIFETIME_APPROVED=true`), the Customer Portal settings and the webhook in whichever Stripe account `STRIPE_SECRET_KEY` belongs to (live or test), and shows the webhook signing secret once. Idempotent; never deletes. Gate: `WCW_SETUP_TOKEN` secret (32+ characters, typed by the founder in Supabase, never in chat or GitHub); without it the function answers 404.
+1. Supabase → Edge Functions → Secrets: `STRIPE_SECRET_KEY` (sk_live_…), `APP_ORIGIN` = https://wecanwhen.app, `WCW_SETUP_TOKEN` = any long random text.
+2. Open `https://<project-ref>.supabase.co/functions/v1/billing-setup?token=<that text>` once. Copy the `whsec_…` it shows into the secret `STRIPE_WEBHOOK_SECRET`.
+3. Delete `WCW_SETUP_TOKEN` (the link then answers 404).
+
+A standard secret key (`sk_live_…`, Developers → API keys → Standard keys) is simplest. A restricted key (`rk_live_…`) also works and is treated as live everywhere, but needs Write on: Products, Prices, Customer portal, Webhook endpoints (setup), Customers, Checkout Sessions, Subscriptions (checkout, portal, refunds). The setup page is plain text because Supabase serves function responses to browsers as text/plain.
+4. When both founders approve live money: `BILLING_LIVE_MODE=true`, `WCW_PRICE_LADDER=on` (the client's `LADDER_ON` must match, or the page shows other prices than Stripe charges), then `NEXT_PUBLIC_BILLING_ENABLED=true` and the Release workflow.
+
 ## Operations
 - Refund in the Stripe dashboard: a **full** refund ends Pro immediately and cancels the subscription; partial refunds change nothing.
 - Events that could not be applied: `select * from private.stripe_events where processed_at is null or outcome like 'rejected:%';`
