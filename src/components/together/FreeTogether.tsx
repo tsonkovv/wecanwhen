@@ -15,11 +15,12 @@ import { celebrate } from "@/lib/celebrate";
 import { downloadPlanIcs } from "@/lib/calendarFile";
 import { countStep } from "@/lib/togetherCount";
 import type { TogetherStep } from "@/lib/domain/togetherSteps";
-import { todayISO } from "@/lib/dates";
+import { parseISODate, todayISO } from "@/lib/dates";
+import { haptic } from "@/lib/prefs";
 import {
-  MAX_PEOPLE, cleanName, decodeTogether, emptyWeek, encodeTogether, isOver, sharedBlocks, verdict, withPerson, type Together,
+  DAYS, MAX_PEOPLE, cleanName, decodeTogether, emptyWeek, encodeTogether, isOver, sharedBlocks, verdict, withPerson, type Together,
 } from "@/lib/domain/together";
-import { blockRange, namesLine, topWindows, verdictText, windowLabel } from "@/lib/together";
+import { blockRange, dayDate, namesLine, topWindows, verdictText, windowLabel } from "@/lib/together";
 import { cardFile, shareOrSave, type CardShape } from "@/lib/togetherCard";
 import { ActionError, actions } from "@/lib/store";
 import { WeekGrid } from "./WeekGrid";
@@ -130,28 +131,53 @@ function Create() {
     <Shell>
       <p className="ft-kicker">Free Together</p>
       <h1>{tr("When are we both free this week?")}</h1>
-      <p className="ft-lead">{tr("Tap the times you’re free, send the link to your person, and see your overlap the moment they answer. No app, no sign-up.")}</p>
+      <p className="ft-lead">{tr("Tap your free times, send one link, see your overlap. No sign-up.")}</p>
       <form className="ft-form" onSubmit={submit} noValidate>
+        <WeekPicker week={week} free={free} onChange={setFree} />
         <label className="ft-field">
           <span>{tr("Your name")}</span>
           <input value={name} onChange={(e) => setName(e.target.value)} maxLength={24} autoComplete="given-name" placeholder={tr("e.g. Alex")} />
         </label>
-        <WeekPicker week={week} free={free} onChange={setFree} />
-        {error && <p className="error" role="alert">{error}</p>}
-        <button type="submit" className="btn block ft-go">{tr("Get my link")} <Icon name="arrowRight" size={18} /></button>
+        <SubmitBar free={free} error={error} label={tr("Get my link")} icon="arrowRight" />
       </form>
     </Shell>
   );
 }
 
 function WeekPicker({ week, free, onChange }: { week: string; free: boolean[]; onChange: (f: boolean[]) => void }) {
-  const marked = free.filter(Boolean).length;
+  // One-tap fills for the usual answers; tapping again clears them. A day or a column name fills it too.
+  const evenings = Array.from({ length: DAYS }, (_, d) => d * 4 + 2);
+  const weekend = Array.from({ length: DAYS }, (_, d) => d).filter((d) => [0, 6].includes(parseISODate(dayDate(week, d)).getDay())).flatMap((d) => [0, 1, 2, 3].map((k) => d * 4 + k));
+  const fill = (blocks: number[]) => {
+    const on = !blocks.every((i) => free[i]);
+    const next = free.slice();
+    blocks.forEach((i) => (next[i] = on));
+    haptic(on ? "tap" : "select");
+    onChange(next);
+  };
+  const pressed = (blocks: number[]) => blocks.length > 0 && blocks.every((i) => free[i]);
   return (
     <fieldset className="ft-pick">
       <legend>{tr("When are you free?")} <span className="ft-muted">{tr("Tap a day or a column to fill it.")}</span></legend>
+      <div className="ft-quick" role="group" aria-label={tr("Quick fill")}>
+        <button type="button" className="chip" aria-pressed={pressed(evenings)} onClick={() => fill(evenings)}>{tr("Every evening")}</button>
+        {weekend.length > 0 && <button type="button" className="chip" aria-pressed={pressed(weekend)} onClick={() => fill(weekend)}>{tr("The weekend")}</button>}
+        {free.some(Boolean) && <button type="button" className="chip" onClick={() => { haptic("select"); onChange(emptyWeek()); }}>{tr("Clear")}</button>}
+      </div>
       <WeekGrid week={week} free={free} onChange={onChange} />
-      <p className="ft-muted" aria-live="polite">{marked === 0 ? tr("Nothing marked yet.") : tr("{n} of 28 times marked free.", { n: marked })}</p>
     </fieldset>
+  );
+}
+
+/** Stays at the bottom of the screen while you tap down the week, with how many times are marked. */
+function SubmitBar({ free, error, label, icon }: { free: boolean[]; error: string; label: string; icon: "arrowRight" | "sparkles" }) {
+  const marked = free.filter(Boolean).length;
+  return (
+    <div className="ft-bar">
+      {error && <p className="error" role="alert">{error}</p>}
+      <button type="submit" className="btn block ft-go">{label} <Icon name={icon} size={18} /></button>
+      <p className="ft-muted" aria-live="polite">{marked === 0 ? tr("Nothing marked yet.") : tr("{n} of 28 times marked free.", { n: marked })}</p>
+    </div>
   );
 }
 
@@ -202,16 +228,15 @@ function Answer({ t, initialName, onDone, onSkip }: { t: Together; initialName: 
       <p className="ft-kicker">Free Together</p>
       <h1>{one ? tr("{who} wants to know when you’re both free", { who }) : tr("{who} want to find time this week", { who })}</h1>
       <p className="ft-lead">
-        {tr("Tap the times you’re free. You’ll see the overlap straight after.")} {one ? tr("{who}’s times stay hidden until you answer.", { who }) : tr("Their times stay hidden until you answer.")} {tr("No app, no sign-up.")}
+        {tr("Tap your free times to see the overlap.")} {one ? tr("{who}’s times stay hidden until you answer.", { who }) : tr("Their times stay hidden until you answer.")}
       </p>
       <form className="ft-form" onSubmit={submit} noValidate>
+        <WeekPicker week={t.week} free={free} onChange={setFree} />
         <label className="ft-field">
           <span>{tr("Your name")}</span>
           <input value={name} onChange={(e) => setName(e.target.value)} maxLength={24} autoComplete="given-name" placeholder={tr("e.g. Sam")} />
         </label>
-        <WeekPicker week={t.week} free={free} onChange={setFree} />
-        {error && <p className="error" role="alert">{error}</p>}
-        <button type="submit" className="btn block ft-go">{tr("Show our overlap")} <Icon name="sparkles" size={18} /></button>
+        <SubmitBar free={free} error={error} label={tr("Show our overlap")} icon="sparkles" />
         {onSkip && <button type="button" className="ft-linkbtn" onClick={onSkip}>{tr("Already answered? See the result")}</button>}
       </form>
     </Shell>

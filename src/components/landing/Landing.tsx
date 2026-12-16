@@ -73,6 +73,7 @@ export function Landing({ lang }: { lang: SiteLang }) {
           <span className="lp-logo-word">{BRAND.wordmark}</span>
         </Link>
         <nav className="lp-top-nav" aria-label={t("Page")}>
+          <Link href="/t" className="lp-top-ft">Free Together</Link>
           <a href="#features">{t("Features")}</a>
           <a href="#how">{t("How it works")}</a>
           <a href="#pricing">{t("Pricing")}</a>
@@ -96,6 +97,12 @@ export function Landing({ lang }: { lang: SiteLang }) {
               <OpenAppLink className="lp-btn lp-btn-lg" />
               <SignInLink className="lp-text-link" label={t("I already have an account")} />
             </div>
+            {/* Second door (WCW-143, Plamen's pick): Free Together works with no account, so it gets its own way in from the first screen. */}
+            <Link href="/t" className="lp-door">
+              <span className="lp-door-week" aria-hidden><i /><i className="on" /><i className="on" /><i /></span>
+              <span className="lp-door-text"><b>{t("Find when you’re both free")}</b><small>{t("One link, no sign-up")}</small></span>
+              <Icon name="arrowRight" size={16} />
+            </Link>
           </div>
           <div className="lp-hero-art">
             <div className="lp-hero-glow" />

@@ -1498,7 +1498,6 @@
   "Add your name (or a nickname) so they know who it’s from.": "Přidej své jméno (nebo přezdívku), ať vědí, od koho to je.",
   "Tap at least one time you’re free.": "Klepni aspoň na jeden čas, kdy máš volno.",
   "When are we both free this week?": "Kdy máme tento týden oba volno?",
-  "Tap the times you’re free, send the link to your person, and see your overlap the moment they answer. No app, no sign-up.": "Naklikej, kdy máš volno, pošli odkaz svému člověku a společný čas uvidíš, jakmile odpoví. Bez aplikace, bez registrace.",
   "e.g. Alex": "např. Alex",
   "Get my link": "Získat můj odkaz",
   "When are you free?": "Kdy máš volno?",
@@ -1510,10 +1509,8 @@
   "This link already has {n} people, the most it can hold.": "V tomto odkazu už je {n} lidí, víc se nevejde.",
   "{who} wants to know when you’re both free": "{who} chce vědět, kdy máte oba volno",
   "{who} want to find time this week": "{who} chtějí tento týden najít čas",
-  "Tap the times you’re free. You’ll see the overlap straight after.": "Naklikej, kdy máš volno. Společný čas uvidíš hned potom.",
   "{who}’s times stay hidden until you answer.": "Časy od: {who} zůstanou skryté, dokud neodpovíš.",
   "Their times stay hidden until you answer.": "Jejich časy zůstanou skryté, dokud neodpovíš.",
-  "No app, no sign-up.": "Bez aplikace, bez registrace.",
   "e.g. Sam": "např. Sam",
   "Show our overlap": "Ukázat společný čas",
   "Already answered? See the result": "Už máš odpovězeno? Zobrazit výsledek",
@@ -2156,5 +2153,10 @@
     "few": "{n} dny Pro pro všechny v prostoru {space}. Bez karty, nic se neruší.",
     "many": "{n} dne Pro pro všechny v prostoru {space}. Bez karty, nic se neruší.",
     "other": "{n} dní Pro pro všechny v prostoru {space}. Bez karty, nic se neruší."
-  }
+  },
+  "Tap your free times, send one link, see your overlap. No sign-up.": "Naklikej, kdy máš volno, pošli jeden odkaz a uvidíte společný čas. Bez registrace.",
+  "Tap your free times to see the overlap.": "Naklikej, kdy máš volno, a uvidíš společný čas.",
+  "Quick fill": "Rychlé vyplnění",
+  "Every evening": "Každý večer",
+  "The weekend": "Víkend"
 }

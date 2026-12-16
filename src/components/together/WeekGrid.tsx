@@ -1,6 +1,8 @@
 "use client";
 import { DAYS } from "@/lib/domain/together";
 import { dayDate, dayMonth, weekdayLong, weekdayShort } from "@/lib/together";
+import { haptic } from "@/lib/prefs";
+import { todayISO } from "@/lib/dates";
 import { msg, tr, trc } from "@/lib/i18n";
 
 const PART_LABEL = [msg("Morning"), msg("Afternoon"), msg("Evening"), msg("Night")];
@@ -36,10 +38,12 @@ export function WeekGrid({
     if (!free || !onChange) return;
     const next = free.slice();
     blocks.forEach((i) => (next[i] = on));
+    haptic(on ? "tap" : "select");
     onChange(next);
   };
   const toggleAll = (blocks: number[]) => set(blocks, !blocks.every((i) => free?.[i]));
   let revealIndex = 0;
+  const today = todayISO();
   return (
     <div className={`ft-grid${reveal ? " ft-reveal" : ""}`} role={editable ? "group" : "table"} aria-label={editable ? tr("Your free time this week") : tr("Shared free time this week")}>
       <div className="ft-row ft-head" role={editable ? undefined : "row"}>
@@ -61,12 +65,15 @@ export function WeekGrid({
       {Array.from({ length: DAYS }, (_, d) => {
         const date = dayDate(week, d);
         const blocks = [0, 1, 2, 3].map((k) => d * 4 + k);
+        // Neighbouring marked blocks in a day join into one run, so "free all afternoon and evening" reads as one bar.
+        const lit = (k: number) => k >= 0 && k < 4 && (editable ? !!free![d * 4 + k] : !!total && (counts?.[d * 4 + k] ?? 0) === total);
+        const join = (k: number) => (lit(k) ? `${lit(k - 1) ? " join-l" : ""}${lit(k + 1) ? " join-r" : ""}` : "");
         return (
-          <div key={date} className="ft-row" role={editable ? undefined : "row"}>
+          <div key={date} className={`ft-row${date === today ? " is-today" : ""}`} role={editable ? undefined : "row"}>
             {editable ? (
               <button type="button" className="ft-day" onClick={() => toggleAll(blocks)} aria-label={tr("All of {day}", { day: weekdayLong(date) })}>
                 <b>{weekdayShort(date)}</b>
-                <small>{dayMonth(date)}</small>
+                <small>{date === today ? tr("Today") : dayMonth(date)}</small>
               </button>
             ) : (
               <span className="ft-day" role="rowheader">
@@ -79,8 +86,8 @@ export function WeekGrid({
               if (editable) {
                 const on = !!free![i];
                 return (
-                  <button key={i} type="button" className="ft-cell" aria-pressed={on} aria-label={`${label}: ${on ? tr("free") : tr("not free")}`} onClick={() => set([i], !on)}>
-                    {on && <Check />}
+                  <button key={i} type="button" className={`ft-cell${join(k)}`} aria-pressed={on} aria-label={`${label}: ${on ? tr("free") : tr("not free")}`} onClick={() => set([i], !on)}>
+                    {on ? <Check /> : <PartGlyph k={k} />}
                   </button>
                 );
               }
@@ -88,7 +95,7 @@ export function WeekGrid({
               const all = !!total && n === total;
               const style = all ? ({ "--i": revealIndex++ } as React.CSSProperties) : undefined;
               return (
-                <span key={i} role="cell" className={`ft-cell${all ? " is-shared" : n > 0 ? " is-some" : ""}`} style={style} aria-label={`${label}: ${all ? tr("everyone free") : n > 0 ? tr("{n} of {total} free", { n, total: total ?? 0 }) : tr("nobody free")}`}>
+                <span key={i} role="cell" className={`ft-cell${all ? ` is-shared${join(k)}` : n > 0 ? " is-some" : ""}`} style={style} aria-label={`${label}: ${all ? tr("everyone free") : n > 0 ? tr("{n} of {total} free", { n, total: total ?? 0 }) : tr("nobody free")}`}>
                   {all ? <Check /> : n > 0 && total! > 2 ? `${n}/${total}` : null}
                 </span>
               );
@@ -102,7 +109,7 @@ export function WeekGrid({
 
 function Check() {
   return (
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+    <svg className="ft-tick" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
       <path d="M5 12.5l4.5 4.5L19 7.5" />
     </svg>
   );
@@ -115,5 +122,35 @@ function PartName({ label, k }: { label: string; k: number }) {
       <span className="ft-part-long">{tr(label)}</span>
       <span className="ft-part-short" aria-hidden>{partShort()[k]}</span>
     </>
+  );
+}
+
+/**
+ * A faint drawing of the part of the day in each empty block (sunrise, sun, sunset, moon),
+ * so the grid reads as a week of mornings and nights instead of a wall of boxes.
+ */
+function PartGlyph({ k }: { k: number }) {
+  return (
+    <svg className="ft-glyph" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      {k === 0 && (
+        <>
+          <path d="M5 17a7 7 0 0 1 14 0" />
+          <path d="M3 20h18M12 6.5V4M6.3 9.3 4.8 7.8M17.7 9.3l1.5-1.5" />
+        </>
+      )}
+      {k === 1 && (
+        <>
+          <circle cx="12" cy="12" r="4" />
+          <path d="M12 3.5v1.8M12 18.7v1.8M3.5 12h1.8M18.7 12h1.8M6 6l1.3 1.3M16.7 16.7 18 18M6 18l1.3-1.3M16.7 7.3 18 6" />
+        </>
+      )}
+      {k === 2 && (
+        <>
+          <path d="M6 16a6 6 0 0 1 12 0" />
+          <path d="M3 16h18M6 20h12" />
+        </>
+      )}
+      {k === 3 && <path d="M18.5 14.5A7 7 0 0 1 9.5 5.5a7 7 0 1 0 9 9Z" />}
+    </svg>
   );
 }
