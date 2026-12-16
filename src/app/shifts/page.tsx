@@ -6,14 +6,14 @@ import { RotaOverlap } from "@/components/landing/RotaOverlap";
 import { CountView } from "@/components/landing/CountView";
 import { ROTATIONS } from "@/lib/domain/rotation";
 
-// WCW-050 / WCW-D63: landing test for shift-worker couples. Not linked from the home page
-// and kept out of search until the founder approves the copy for ads and posts; the
+// WCW-050 / WCW-D63: landing page for shift-worker couples. Indexed and linked from the
+// footer since the new-user review (2026-12-16, Plamen: fix the search pages); the
 // counter only adds 1 to "shifts_viewed" and, from /t?from=shifts, "shifts_link_made".
 export const metadata: Metadata = {
   title: "Opposite shifts? Find the hours you’re both off",
   description: `Pick your rota once and ${BRAND.name} fills weeks of free and busy for you. Nights over midnight handled. Your partner answers from one link, no app.`,
   alternates: { canonical: "/shifts" },
-  robots: { index: false, follow: true },
+  robots: { index: true, follow: true },
 };
 
 export default function Shifts() {

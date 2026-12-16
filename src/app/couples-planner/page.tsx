@@ -4,7 +4,7 @@ import { intentMeta } from "@/lib/intentPages";
 import { LegalPage } from "@/components/landing/LegalPage";
 import { PageView } from "@/components/growth/PageView";
 
-// WCW-080: search intent page for couples (shared calendar, chores, money). noindex until WCW-D78 is approved.
+// WCW-080: search intent page for couples (shared calendar, chores, money). indexed since 2026-12-16 (WCW-D78 approved).
 export const metadata = intentMeta(
   "/couples-planner",
   "A planner for two: your time, chores and money together",

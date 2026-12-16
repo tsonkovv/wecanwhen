@@ -30,7 +30,10 @@ const tick = async (loc) => { await loc.evaluate((e) => e.scrollIntoView({ block
   await p.click('text=Start planning');
   await p.waitForURL('**/app');
   await p.getByLabel('What should we call you?').fill('Pat');
-  ok(await p.getByRole('button', { name: 'Continue' }).isDisabled(), 'setup step 1 needs an age range as well as a name');
+  ok(await p.getByRole('button', { name: 'Continue' }).isEnabled(), 'setup step 1 needs only a name: age is optional (review 2026-12-16)');
+  await p.getByRole('button', { name: '25–34' }).click();
+  await p.getByRole('button', { name: '25–34' }).click();
+  ok(await p.getByRole('button', { name: '25–34', pressed: false }).count() === 1, 'tapping the picked age again clears it');
   await p.getByRole('button', { name: '25–34' }).click();
   await p.getByLabel('Your town or area').fill('  Riverside ');
   await p.getByRole('button', { name: 'Continue' }).click();
