@@ -4,6 +4,7 @@ import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AlertDialog } from "@astryxdesign/core/AlertDialog";
 import { Avatar } from "@astryxdesign/core/Avatar";
+import { avatarSrc } from "@/lib/avatars";
 import { AvatarGroup } from "@astryxdesign/core/AvatarGroup";
 import { Badge } from "@astryxdesign/core/Badge";
 import { Banner } from "@astryxdesign/core/Banner";
@@ -39,6 +40,7 @@ import { listKey } from "@/lib/seenLists";
 import type { ReplayItem } from "@/lib/domain/replay";
 import { useListReplay } from "@/components/app/useListReplay";
 import { formatLocale, tr } from "@/lib/i18n";
+import { BALANCE_SCOPE as SCOPE } from "@/components/today/Widgets";
 import { byWhen } from "@/lib/plan";
 import { SharePlanButton } from "@/components/app/SharePlanButton";
 import { downloadPlanIcs } from "@/lib/calendarFile";
@@ -54,7 +56,7 @@ import { votesHidden } from "@/lib/domain/pollEdit";
 import { billingEnv } from "@/lib/billing";
 import { useHasPro } from "@/lib/pro";
 import { TrialLine } from "@/components/app/ProExperiment";
-import { ActionError, actions, getState, memberName, memberRemovalBlock, spaceById, spaceMemberCap, useAppState, ME, type Poll, type ShopItem, type Space, type State, type Task } from "@/lib/store";
+import { ActionError, actions, getState, memberAvatar, memberName, memberRemovalBlock, spaceById, spaceMemberCap, useAppState, ME, type Poll, type ShopItem, type Space, type State, type Task } from "@/lib/store";
 import { createInviteLink, InviteError } from "@/lib/cloud/sync";
 import { withInviteNames } from "@/lib/domain/inviteLink";
 import { inviteMessage } from "@/lib/inviteText";
@@ -63,6 +65,7 @@ import { haptic, isOn, usePrefs, type Feature } from "@/lib/prefs";
 import { useToast } from "@/components/ui/toast";
 
 type TabKey = "shopping" | "tasks" | "polls" | "money" | "notes" | "people";
+const TAB_ICON = { shopping: "cart", tasks: "checkCircle", polls: "poll", money: "wallet", notes: "note", people: "users" } as const;
 
 export default function SpacePage() {
   return (
@@ -124,7 +127,7 @@ function SpaceInner({ id, requested }: { id: string | null; requested: TabKey | 
         {isShared && <TrialLine spaceId={sp.id} />}
         {isShared && (
           <AvatarGroup size="sm">
-            {sp.members.map((m) => <Avatar key={m.id} name={m.id === ME ? s.profile.name : m.name} />)}
+            {sp.members.map((m) => <Avatar key={m.id} name={m.id === ME ? s.profile.name : m.name} src={avatarSrc(memberAvatar(s, m.id))} />)}
           </AvatarGroup>
         )}
       </VStack>
@@ -141,9 +144,12 @@ function SpaceInner({ id, requested }: { id: string | null; requested: TabKey | 
         </ClickableCard>
       )}
 
-      <TabList size="lg" value={tab} onChange={(v) => { setTab(v as TabKey); window.history.replaceState(null, "", `/app/space?id=${sp.id}&tab=${v}`); }} overflow="scroll" hasDivider edge="outset">
-        {tabs.map((t) => <Tab key={t.k} value={t.k} label={t.label} endContent={t.end} />)}
-      </TabList>
+      {/* Same move as the tab bar (WCW-109): icons, and the open tab shows its name in a pill (shell.css). */}
+      <div className="space-tabs">
+        <TabList size="lg" value={tab} onChange={(v) => { if (v !== tab) haptic("tap"); setTab(v as TabKey); window.history.replaceState(null, "", `/app/space?id=${sp.id}&tab=${v}`); }} overflow="scroll" edge="outset">
+          {tabs.map((t) => <Tab key={t.k} value={t.k} label={t.label} icon={<Icon icon={glyph(TAB_ICON[t.k])} />} endContent={t.end} />)}
+        </TabList>
+      </div>
 
       <VStack gap={4} role="tabpanel" aria-label={tabs.find((t) => t.k === tab)?.label}>
         {tab === "shopping" && <Shopping s={s} sp={sp} />}
@@ -424,6 +430,7 @@ function Money({ s, sp }: { s: State; sp: Space }) {
         return (
           <VStack key={c} gap={3}>
             <SectionHeader title={`Balances · ${c}`} />
+            {!settled && <Text type="supporting" color="secondary" className="balance-scope">{SCOPE}</Text>}
             {settled ? (
               <Banner status="success" title="All settled up" />
             ) : (
@@ -432,7 +439,7 @@ function Money({ s, sp }: { s: State; sp: Space }) {
                   {[...bal].filter(([, v]) => v !== 0).sort((a, b) => b[1] - a[1]).map(([id, v]) => (
                     <ListItem
                       key={id}
-                      startContent={<Avatar name={id === ME ? s.profile.name : memberName(s, id)} size="md" tooltip={false} />}
+                      startContent={<Avatar name={id === ME ? s.profile.name : memberName(s, id)} src={avatarSrc(memberAvatar(s, id))} size="md" tooltip={false} />}
                       label={nameOf(s, id)}
                       endContent={<Text weight="semibold" hasTabularNumbers className={v > 0 ? "money-pos" : "money-neg"}>{v > 0 ? `gets back ${fmt(v, c)}` : `owes ${fmt(-v, c)}`}</Text>}
                     />
@@ -479,7 +486,7 @@ function Money({ s, sp }: { s: State; sp: Space }) {
                   swipe={swipeFor(e.id, expenseActions(e.id))}
                   onClick={() => add("expense", { expenseId: e.id })}
                   label={<Text weight="semibold">{e.title}</Text>}
-                  description={`${nameOf(s, e.paidBy)} paid · ${splitWays(e.shares.length)} · ${fmtDayShort(atLocal(e.date, "12:00"))}`}
+                  description={<Text type="supporting" color="secondary">{`${nameOf(s, e.paidBy)} paid · ${splitWays(e.shares.length)} · ${fmtDayShort(atLocal(e.date, "12:00"))}`}</Text>}
                   endContent={
                     <HStack gap={1} vAlign="center">
                       <Text weight="semibold" hasTabularNumbers>{fmt(e.totalMinor, e.currency)}</Text>
@@ -615,7 +622,7 @@ function People({ sp }: { sp: Space }) {
               itemKey={m.id}
               {...(m.id !== ME ? holdKey(m.id) : {})}
               swipe={m.id !== ME ? swipeFor(m.id, memberActions(m.id)) : undefined}
-              startContent={<Avatar name={m.id === ME ? s.profile.name : m.name} tooltip={false} />}
+              startContent={<Avatar name={m.id === ME ? s.profile.name : m.name} src={avatarSrc(memberAvatar(s, m.id))} tooltip={false} />}
               label={<Text weight="semibold">{m.id === ME ? (s.profile.name.trim() ? `${s.profile.name.trim()} (you)` : "You") : m.name}</Text>}
               description={m.id === sp.owner ? "Owner" : m.account ? "Member" : linked ? "Not joined yet" : "Member"}
               endContent={

@@ -55,6 +55,9 @@ export function AppGate({ children }: { children: ReactNode }) {
   }, [pending, needsSpace]);
   // A chosen language's words arrive with the app's first second; wait rather than flash English.
   const langReady = useLangReady();
+  // The first real screen is about to paint: lift the launch curtain (WCW-108, LaunchCurtain).
+  const ready = !!s && langReady;
+  useLayoutEffect(() => { if (ready) document.documentElement.setAttribute("data-app-ready", ""); }, [ready]);
   if (!s || !langReady) return skeleton;
   // Invite links work on a fresh phone: joining replaces onboarding.
   if (!s.profile.onboarded && !joining) return <OnboardingGate />;

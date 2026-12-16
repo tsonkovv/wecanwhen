@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { AvatarGroup } from "@astryxdesign/core/AvatarGroup";
 import { Avatar } from "@astryxdesign/core/Avatar";
+import { avatarSrc } from "@/lib/avatars";
 import { FormSheet } from "@/components/ui/FormSheet";
 import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
@@ -21,7 +22,8 @@ import { glyph } from "@/components/ui/glyph";
 import { PageHeader } from "@/components/ui/kit";
 import { canCreateSharedSpace, PLAN_LIMITS, type SpaceKind } from "@/lib/domain/entitlements";
 import { msg, useI18n } from "@/lib/i18n";
-import { ActionError, actions, ownedSharedCount, spaceMemberCap, useAppState, ME } from "@/lib/store";
+import { ActionError, actions, memberAvatar, ownedSharedCount, spaceMemberCap, useAppState, ME } from "@/lib/store";
+import { metaLine } from "@/components/ui/MetaLine";
 
 const kindLabel: Record<SpaceKind, string> = { personal: msg("Personal"), couple: msg("Couple"), household: msg("Home"), family: msg("Family"), friends: msg("Friends"), travel: msg("Trip"), custom: msg("Custom") };
 const kindHint: Partial<Record<SpaceKind, string>> = { couple: msg("You and your partner"), household: msg("Flatmates, family home"), family: msg("Parents, kids, grandparents"), friends: msg("Your crew"), travel: msg("One trip, everyone going"), custom: msg("Anything else") };
@@ -29,8 +31,9 @@ const kindHint: Partial<Record<SpaceKind, string>> = { couple: msg("You and your
 export default function SpacesPage() {
   const s = useAppState()!;
   const router = useRouter();
-  const { tr, trn } = useI18n();
-  const kindName = (k: SpaceKind) => tr(kindLabel[k]);
+  const { tr, trc, trn } = useI18n();
+  // "Home" is also the home screen in Settings, so the space kind has its own context.
+  const kindName = (k: SpaceKind) => (k === "household" ? trc("space", "Home") : tr(kindLabel[k]));
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   const [kind, setKind] = useState<SpaceKind>("friends");
@@ -72,10 +75,10 @@ export default function SpacesPage() {
                 href={`/app/space?id=${sp.id}`}
                 startContent={<SpaceBadge space={sp} />}
                 label={<Text weight="semibold">{sp.name}</Text>}
-                description={[kindName(sp.kind), sp.kind === "personal" ? tr("only you") : peopleCount(sp.members.length), openItems ? trn(openItems, "{n} open", "{n} open") : ""].filter(Boolean).join(" · ")}
+                description={metaLine([kindName(sp.kind), sp.kind === "personal" ? tr("only you") : peopleCount(sp.members.length), openItems ? trn(openItems, "{n} open", "{n} open") : ""].filter(Boolean).join(" · "))}
                 endContent={
                   sp.kind !== "personal" ? (
-                    <AvatarGroup size="sm">{sp.members.slice(0, 4).map((m) => <Avatar key={m.id} name={m.id === ME ? s.profile.name : m.name} tooltip={false} />)}</AvatarGroup>
+                    <AvatarGroup size="sm">{sp.members.slice(0, 4).map((m) => <Avatar key={m.id} name={m.id === ME ? s.profile.name : m.name} src={avatarSrc(memberAvatar(s, m.id))} tooltip={false} />)}</AvatarGroup>
                   ) : undefined
                 }
               />

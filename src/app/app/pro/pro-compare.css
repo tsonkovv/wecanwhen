@@ -1,0 +1,28 @@
+/*
+ * Pro / Free switch on the Pro page (WCW-110). Leaving Pro: each row tips and falls
+ * out of the card in a short top-to-bottom cascade, like the features being dropped.
+ * Arriving rows settle in from just above. Only after the first tap, so the page
+ * itself loads still. Reduced motion (OS or Settings): no movement, the lists swap.
+ */
+@layer app-overrides {
+  .pro-compare > * { overflow: visible; }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .pro-compare[data-falling] .pro-compare-row {
+      animation: pro-fall 380ms cubic-bezier(.55, 0, 1, .45) calc(var(--i, 0) * 30ms) both;
+      pointer-events: none;
+    }
+    .pro-compare[data-falling] .pro-compare-row:nth-child(even) { --tilt: -7deg; }
+    .pro-compare[data-moved]:not([data-falling]) .pro-compare-row {
+      animation: pro-arrive 320ms var(--ease-out, ease-out) calc(var(--i, 0) * 35ms) both;
+    }
+  }
+
+  @keyframes pro-fall {
+    25% { transform: rotate(calc(var(--tilt, 6deg) * .4)); }
+    to { transform: translateY(56px) rotate(var(--tilt, 6deg)); opacity: 0; }
+  }
+  @keyframes pro-arrive {
+    from { transform: translateY(-10px); opacity: 0; }
+  }
+}

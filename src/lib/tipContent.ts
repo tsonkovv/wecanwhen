@@ -64,12 +64,12 @@ export interface GoodToKnow {
 
 export const GOOD_TO_KNOW: GoodToKnow[] = [
   { id: "quick-line", title: msg("Type it the way you’d say it"), body: msg("In Add, “Bins every Tue” sets the repeat and “Dinner Fri 7pm” the day and time."), href: "/app/add", icon: "pencil", englishOnly: true },
-  { id: "paint", title: msg("Paint your days"), body: msg("Make a button for each shift, then paint the month in a few strokes."), href: "/app/paint", icon: "calendar" },
   { id: "polls", title: msg("Polls with hidden votes"), body: msg("Turn on “Hide votes until you vote” when you ask: nobody sees what others picked before choosing. Change a poll later from its menu."), href: "/app/spaces", icon: "poll" },
   { id: "history", title: msg("Who did what"), body: msg("Under a shared list, History shows who added, bought or finished what."), href: "/app/spaces", icon: "clock" },
   { id: "sheets", title: msg("Pull a sheet down to close it"), body: msg("Any sheet that slides up closes with a flick down, until you type in it."), href: "/app", icon: "layers" },
   { id: "arrange", title: msg("Arrange Today"), body: msg("Choose which cards Today shows and in what order."), href: "/app/settings#home-h", icon: "sliders", pro: true },
   { id: "styles", title: msg("Styles"), body: msg("Give the app a different colour and paper, in light and dark."), href: "/app/settings#look-h", icon: "sun", pro: true },
+  { id: "picture", title: msg("Your picture"), body: msg("Pick a drawn animal your spaces will see instead of your initials."), href: "/app/settings#picture", icon: "paw" },
   { id: "language", title: msg("Language"), body: msg("Pick the language the app speaks, in Settings."), href: "/app/settings#lang-h", icon: "book" },
 ];
 

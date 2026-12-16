@@ -1,6 +1,7 @@
 "use client";
 import { Fragment, useEffect, useState } from "react";
 import { Avatar } from "@astryxdesign/core/Avatar";
+import { avatarSrc } from "@/lib/avatars";
 import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
 import { HStack } from "@astryxdesign/core/HStack";
@@ -105,7 +106,7 @@ export default function TodayPage() {
         eyebrow={fmtDateLong(today)}
         title={s.profile.name.trim() ? `${greeting()}, ${s.profile.name.trim()}.` : `${greeting()}.`}
         subtitle={line ?? undefined}
-        end={<Avatar name={s.profile.name} size="lg" href="/app/you" tooltip={false} />}
+        end={<Avatar name={s.profile.name} src={avatarSrc(s.profile.avatar)} size="lg" href="/app/you" tooltip={false} />}
       />
       <SpaceFilter s={s} />
       {toFill && <InviteFirst spaceId={toFill.id} spaceName={toFill.name} kind={toFill.kind} />}

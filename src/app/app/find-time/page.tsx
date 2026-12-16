@@ -105,7 +105,7 @@ export default function FindTimePage() {
       <HStack justify="between" vAlign="center" gap={2}>
         <CheckboxInput
           label={`${fmtDayShort(w.start)} · ${fmtTimeShort(w.start)}–${fmtTimeShort(w.end)}`}
-          description={`${fmtHours(w.end - w.start)}${w.unknownParticipants.length > 0 ? ` · ${w.unknownParticipants.map((id) => (id === ME ? "you" : memberName(s, id))).join(" and ")} unknown` : ""}`}
+          description={`${fmtHours(w.end - w.start)}${unknownNote(w.unknownParticipants, (id) => memberName(s, id))}`}
           value={picked.includes(keyOf(w))}
           onChange={(on) => setPick(keyOf(w), on)}
         />
@@ -508,4 +508,13 @@ function AvailabilityEditor({ s, spaceId, memberId, date }: { s: State; spaceId:
       )}
     </VStack>
   );
+}
+
+/** Who hasn't said anything for a window: "· you haven't marked this day", "· no times yet from Jamie or you". */
+function unknownNote(ids: string[], name: (id: string) => string): string {
+  if (!ids.length) return "";
+  if (ids.length === 1 && ids[0] === ME) return " · you haven’t marked this day";
+  const names = [...ids.filter((id) => id !== ME).map(name), ...(ids.includes(ME) ? ["you"] : [])];
+  const list = names.length > 1 ? `${names.slice(0, -1).join(", ")} or ${names[names.length - 1]}` : names[0];
+  return ` · no times yet from ${list}`;
 }
