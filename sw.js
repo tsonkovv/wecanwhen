@@ -14,11 +14,13 @@
  * The worker only manages its own caches (wcw-*); it never touches on-device
  * data (the app's on-device store), so updates and rollbacks keep users' data.
  */
-const VERSION = "0.5.30-035c3dc5233a2951";
+const VERSION = "0.5.31-f65454319ea80725";
 const SHELL = `wcw-shell-${VERSION}`;
 const STATIC = `wcw-static-${VERSION}`;
 const APP_PAGES = ["/app", "/app/calendar", "/app/find-time", "/app/add", "/app/spaces", "/app/space", "/app/you", "/app/settings", "/app/install", "/app/pro", "/app/notifications", "/", "/t", "/offline"];
 const PAGE_PATHS = new Set(APP_PAGES);
+/** How long a page navigation waits for the network before opening the cached copy. */
+const SLOW_MS = 700;
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -114,18 +116,24 @@ self.addEventListener("fetch", (event) => {
     const path = url.pathname.replace(/\/$/, "") || "/";
     event.respondWith(
       (async () => {
-        try {
-          const res = await fetch(req);
-          if (res.ok && PAGE_PATHS.has(path)) (await caches.open(SHELL)).put(path, res.clone());
+        const shell = await caches.open(SHELL);
+        const cached = () => shell.match(path).then((hit) => hit || (path.startsWith("/app") ? shell.match("/app") : undefined));
+        let saved = Promise.resolve();
+        const network = fetch(req).then((res) => {
+          if (res.ok && PAGE_PATHS.has(path)) saved = shell.put(path, res.clone()).catch(() => {});
           return res;
+        });
+        // Keep the worker alive until the fresh copy is stored, even when the cached one answered.
+        event.waitUntil(network.then(() => saved, () => {}));
+        // A Home Screen launch on a slow or sleepy connection waited for the network
+        // with a blank screen (seconds; forever on a stalled one). Fresh pages still
+        // win on a normal connection, but after SLOW_MS this release's own cached copy
+        // of the page opens instead, and the network answer only refreshes the cache (WCW-108).
+        const late = new Promise((r) => setTimeout(r, SLOW_MS)).then(async () => (PAGE_PATHS.has(path) ? cached() : undefined));
+        try {
+          return await Promise.race([network, late.then((hit) => hit || network)]);
         } catch {
-          const shell = await caches.open(SHELL);
-          return (
-            (await shell.match(path)) ||
-            (path.startsWith("/app") ? await shell.match("/app") : undefined) ||
-            (await shell.match("/offline")) ||
-            Response.error()
-          );
+          return (await cached()) || (await shell.match("/offline")) || Response.error();
         }
       })(),
     );
