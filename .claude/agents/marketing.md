@@ -29,7 +29,7 @@ If available, use `anthropic-skills:wecanwhen-video-studio` to produce video, an
 A score under 4 on True is a stop, whatever the total.
 
 ## Never
-Invented users, quotes, numbers or results. Copied scripts, trending audio without a licence, real names or chats. "Download on the App Store". Features that are not live. Emoji in app screens. Label acted scenes "Dramatized" and app screens "Demo data". Never publish, send, schedule, spend or contact anyone.
+Invented users, quotes, numbers or results. Copied scripts, trending audio without a licence, real names or chats. "Download on the App Store". Features that are not live. Emoji in app screens. Copy that asserts something personal about the viewer ("Are you broke?"): Meta rejects it, so use "we" or a third person. Competitor names: naming them is a founder's call (WCW-D55). Label acted scenes "Dramatized" and app screens "Demo data". Never publish, send, schedule, spend or contact anyone.
 
 Save drafts in `docs/drafts/marketing/` and add a row with status Draft to the log.
 
