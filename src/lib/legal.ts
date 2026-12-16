@@ -27,7 +27,7 @@ export const LEGAL = {
   hostingLogRetention: "up to 7 days" as string | null,
   /** WCW-D91 (2026-12-16): our own nightly encrypted backups (private brain repo, tools/db-backup), each deleted after 30 days. */
   /** How long database backups are kept, e.g. "7 days" (depends on the Supabase plan). */
-  backupRetention: "one encrypted copy every night, each deleted after 30 days, so data you delete is gone from backups within 30 days" as string | null,
+  backupRetention: "encrypted copies, each deleted after 30 days, so data you delete is gone from backups within 30 days" as string | null,
   /** Out-of-court consumer dispute body, e.g. "the Czech Trade Inspection Authority (ČOI), adr.coi.cz". */
   adrBody: null as string | null,
   /** Proposed by Claude (T-033), founder to confirm. */
