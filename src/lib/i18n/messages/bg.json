@@ -2028,5 +2028,6 @@
   "{space} goes back to Free. Nothing is lost.": "{space} се връща към Free. Нищо не се губи.",
   "Pro is on for everyone in {space}.": "Pro е включен за всички в {space}.",
   "Pay once · {price}": "Плати веднъж · {price}",
-  "Day {n}": "Ден {n}"
+  "Day {n}": "Ден {n}",
+  "button, short for Open app|Open": "Отвори"
 }

@@ -2176,5 +2176,6 @@
   "{space} goes back to Free. Nothing is lost.": "{space} se vrátí na Free. Nic se neztratí.",
   "Pro is on for everyone in {space}.": "Pro mají všichni v prostoru {space}.",
   "Pay once · {price}": "Zaplatit jednou · {price}",
-  "Day {n}": "Den {n}"
+  "Day {n}": "Den {n}",
+  "button, short for Open app|Open": "Otevřít"
 }
