@@ -1955,5 +1955,8 @@
   "Ask anything": "Zapytaj o cokolwiek",
   "An answer": "Odpowiedź",
   "Another answer": "Inna odpowiedź",
-  "shift|Edit": "Edytuj"
+  "shift|Edit": "Edytuj",
+  "Your setup": "Twoja konfiguracja",
+  "Your setup is done": "Konfiguracja gotowa",
+  "{done} of {total} done": "Gotowe {done} z {total}"
 }

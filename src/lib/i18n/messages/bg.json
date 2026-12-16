@@ -1819,5 +1819,8 @@
   "Ask anything": "Питай каквото искаш",
   "An answer": "Отговор",
   "Another answer": "Друг отговор",
-  "shift|Edit": "Смени"
+  "shift|Edit": "Смени",
+  "Your setup": "Твоята настройка",
+  "Your setup is done": "Настройката е готова",
+  "{done} of {total} done": "Готово {done} от {total}"
 }

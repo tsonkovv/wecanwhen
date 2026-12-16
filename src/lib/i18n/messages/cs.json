@@ -1955,5 +1955,8 @@
   "Ask anything": "Zeptej se na cokoli",
   "An answer": "Odpověď",
   "Another answer": "Další odpověď",
-  "shift|Edit": "Upravit"
+  "shift|Edit": "Upravit",
+  "Your setup": "Tvoje nastavení",
+  "Your setup is done": "Nastavení je hotové",
+  "{done} of {total} done": "Hotovo {done} z {total}"
 }

@@ -19,9 +19,11 @@ import { VStack } from "@astryxdesign/core/VStack";
 import { RowIcon, useAccountPrivacy } from "@/components/app/AccountPrivacy";
 import { AccountSection, syncLabel, syncVariant } from "@/components/app/AccountSection";
 import { Diagnostics } from "@/components/app/Diagnostics";
+import { YourSetup } from "@/components/app/YourSetup";
 import { glyph } from "@/components/ui/glyph";
 import { Tile, useUndoToast } from "@/components/ui/kit";
 import "@/components/ui/you.css";
+import { avatarSrc } from "@/lib/avatars";
 import { downloadBackup } from "@/lib/backup";
 import { signOut, useAccount } from "@/lib/cloud/auth";
 import { syncNow, useSyncStatus } from "@/lib/cloud/sync";
@@ -122,7 +124,7 @@ export default function YouPage() {
           </form>
         ) : (
           <HStack gap={4} vAlign="center">
-            <Avatar name={s.profile.name} size={64} tooltip={false} />
+            <Avatar name={s.profile.name} src={avatarSrc(s.profile.avatar)} size={64} tooltip={false} />
             <VStack gap={1} className="you-id">
               <Heading level={1} type="display-3" className="you-name">{s.profile.name}</Heading>
               {session ? (
@@ -168,6 +170,14 @@ export default function YouPage() {
 
       {/* ---------- Sign-in form, only once chosen ---------- */}
       {cloudEnabled && ready && !session && signingIn && <AccountSection />}
+
+      {/* ---------- Your setup: progress with a payoff per step (WCW-116) ---------- */}
+      <YourSetup
+        picture={!!s.profile.avatar}
+        invited={s.spaces.some((sp) => sp.kind !== "personal" && sp.members.length > 1)}
+        alerts={cloudEnabled ? alerts : undefined}
+        standalone={standalone}
+      />
 
       {/* ---------- Pro: one featured card ---------- */}
       <Link href="/app/pro" className="you-pro">

@@ -1955,5 +1955,8 @@
   "Ask anything": "Питай про будь-що",
   "An answer": "Відповідь",
   "Another answer": "Ще одна відповідь",
-  "shift|Edit": "Зміни"
+  "shift|Edit": "Зміни",
+  "Your setup": "Твоє налаштування",
+  "Your setup is done": "Налаштування завершено",
+  "{done} of {total} done": "Готово {done} з {total}"
 }
