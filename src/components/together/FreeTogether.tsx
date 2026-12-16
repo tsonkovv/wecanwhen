@@ -24,7 +24,7 @@ import { blockRange, dayDate, namesLine, topWindows, verdictText, windowLabel } 
 import { cardFile, shareOrSave, type CardShape } from "@/lib/togetherCard";
 import { ActionError, actions } from "@/lib/store";
 import { WeekGrid } from "./WeekGrid";
-import { tr, trNode, useI18n } from "@/lib/i18n";
+import { tr, trc, trNode, useI18n } from "@/lib/i18n";
 
 const NAME_KEY = "wcw-together-name";
 
@@ -91,7 +91,11 @@ function Shell({ children }: { children: React.ReactNode }) {
           <img src="/brand/mark.svg" alt="" width={34} height={29} />
           <span>{BRAND.wordmark}</span>
         </Link>
-        <Link href="/app" className="chip">{tr("Open app")}</Link>
+        {/* Short label under 360 px: "Отвори приложението" pushed the page past 320 px (design gate 2026-12-16). */}
+        <Link href="/app" className="chip ft-open" aria-label={tr("Open app")}>
+          <span className="ft-open-long">{tr("Open app")}</span>
+          <span className="ft-open-short">{trc("button, short for Open app", "Open")}</span>
+        </Link>
       </header>
       <main className="ft-main" id="main">{children}</main>
       <footer className="ft-foot">
