@@ -479,7 +479,6 @@
   "Now": "Сега",
   "Office hours": "Офис часове",
   "24 on, 48 off": "24 на 48",
-  "{pattern}: the next four weeks are filled in": "{pattern}: следващите четири седмици са попълнени",
   "Something else": "Нещо друго",
   "Drag the cards into the order you check them. Only you see this, and only on this device.": "Плъзни картите в реда, в който ги проверяваш. Виждаш го само ти и само на това устройство.",
   "On Today": "В Днес",
@@ -1973,10 +1972,43 @@
   "By paying, you ask us to start Pro right away. If you withdraw within 14 days, you pay only for the days you had it.": "С плащането ни молиш да включим Pro веднага. Ако се откажеш до 14 дни, плащаш само за дните, в които Pro е било включено.",
   "By paying, you ask us to start Pro right away. Within 14 days, if you haven’t used the Pro features yet, we refund it in full.": "С плащането ни молиш да включим Pro веднага. Ако до 14 дни функциите на Pro още не са ползвани, ти връщаме цялата сума.",
   "Early-bird price for the first {count} groups.": "Ранна цена за първите {count} групи.",
-  "{label}, {hint}: fills your next four weeks": "{label}, {hint}: попълва следващите четири седмици",
-  "Weekdays": "Делнични дни",
-  "9–17": "9–17",
-  "19–07": "19–07",
-  "Pick your rota": "Избери график",
-  "Tap your days": "Отбележи дните си"
+  "Free tonight": "Свободен довечера",
+  "{name} taken off {day}": "{name} е махнато: {day}",
+  "{name}: {day}": "{name}: {day}",
+  "Mark today": "Отбележи днес",
+  "More buttons for today": "Още бутони за днес",
+  "On this day": "В този ден",
+  "Take {name} off": "Махни {name}",
+  "and times marked another way": "и часове, отбелязани другояче",
+  "Mark this day": "Отбележи този ден",
+  "Paint more days": "Отбележи още дни",
+  "Away": "Отсъствам",
+  "{name} joined. Try Pro together": "{name} е с вас. Пробвайте Pro заедно",
+  "Try Pro together": "Пробвайте Pro заедно",
+  "Try Pro free in {space}": "Пробвай Pro безплатно в {space}",
+  "Last day of Pro in {space}": "Последен ден на Pro в {space}",
+  "Your Pro trial ended": "Пробният Pro приключи",
+  "More with Pro in {space}": "Повече с Pro в {space}",
+  "How the free days work": "Как работят безплатните дни",
+  "Pro is on for everyone.": "Pro е включен за всички.",
+  "Day {n}": "Ден {n}",
+  "We remind you here, two days before it ends.": "Ще ти напомним тук два дни преди края.",
+  "Back to Free unless you choose Pro. You keep everything you made.": "След това обратно към безплатния план, освен ако не избереш Pro. Всичко създадено остава.",
+  "Everything in {space} is still here. Pro brings the extras back for everyone in it.": "Всичко в {space} е още тук. С Pro екстрите се връщат за всички в него.",
+  "Then {space} goes back to Free. You keep everything you made; only the Pro extras pause.": "След това {space} се връща към безплатния план. Всичко създадено остава; спират само екстрите на Pro.",
+  "Pro is for the whole space, not per person.": "Pro е за цялото пространство, не на човек.",
+  "{monthly} a month or {annual} a year for the whole space.": "{monthly} на месец или {annual} на година за цялото пространство.",
+  "Try Pro": "Пробвай Pro",
+  "{n} days of Pro left in {space}": {
+    "one": "Остава {n} ден Pro в {space}",
+    "other": "Остават {n} дни Pro в {space}"
+  },
+  "Pro is on in {space} for {n} days": {
+    "one": "Pro е включен в {space} за {n} ден",
+    "other": "Pro е включен в {space} за {n} дни"
+  },
+  "{n} days of Pro for everyone in {space}. No card, nothing to cancel.": {
+    "one": "{n} ден Pro за всички в {space}. Без карта, нищо за отказване.",
+    "other": "{n} дни Pro за всички в {space}. Без карта, нищо за отказване."
+  }
 }

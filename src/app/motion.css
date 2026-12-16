@@ -26,6 +26,45 @@
   .lp-facts li:nth-child(n + 4) { animation-delay: 180ms; }
 }
 
+/* Problem panel, "Live chat → answer" (Plamen 2026-12-16): the group chat plays
+   like a real one, each message typing (dots) then growing into its bubble, your
+   "Sunday?" popping in, the "47 messages later" line, then the real Free Together
+   result lands as the answer. HookPlay.tsx sets the classes:
+   .is-armed hides the pieces (only after a scroll, while the panel is still below
+   the screen), .is-play runs the chat, .is-reveal lands the answer. Without those
+   classes (no JS, reduced motion, full-page capture, deep link) nothing is hidden. */
+@media (prefers-reduced-motion: no-preference) {
+  .lp-hook.is-armed:not(.is-play) :is(.lp-bubble, .lp-hook-count) { opacity: 0; }
+  .lp-hook.is-armed:not(.is-reveal) :is(.lp-hook-reveal, .lp-hook-answer) { opacity: 0; }
+
+  .lp-hook.is-play .lp-bubble:not(.is-me) {
+    animation: lp-c-in 220ms cubic-bezier(.23, 1, .32, 1) var(--d) both,
+      lp-c-grow 380ms cubic-bezier(.23, 1, .32, 1) calc(var(--d) + 640ms) both;
+  }
+  .lp-hook.is-play .lp-bubble:not(.is-me) .lp-bubble-body { animation: lp-c-text 240ms ease-out calc(var(--d) + 700ms) both; }
+  .lp-hook.is-play .lp-typing { animation: lp-c-dots 640ms linear var(--d); }
+  .lp-hook.is-play .lp-typing i { animation: lp-c-bounce 600ms ease-in-out var(--d) 2; }
+  .lp-hook.is-play .lp-typing i:nth-child(2) { animation-delay: calc(var(--d) + 120ms); }
+  .lp-hook.is-play .lp-typing i:nth-child(3) { animation-delay: calc(var(--d) + 240ms); }
+  .lp-hook.is-play .lp-bubble.is-me { transform-origin: 100% 100%; animation: lp-c-send 300ms cubic-bezier(.23, 1, .32, 1) var(--d) both; }
+  .lp-hook.is-play .lp-hook-count { animation: lp-m-rise 480ms cubic-bezier(.23, 1, .32, 1) 4700ms both; }
+
+  /* The payoff: the only overshoot in the panel. */
+  .lp-hook.is-reveal .lp-hook-reveal { animation: lp-c-boom 760ms cubic-bezier(.34, 1.56, .64, 1) both; }
+  .lp-hook.is-reveal .lp-hook-reveal::before { animation: lp-c-flash 1100ms cubic-bezier(.23, 1, .32, 1) both; }
+  .lp-hook.is-reveal .lp-hook-answer { animation: lp-m-rise 520ms cubic-bezier(.23, 1, .32, 1) 360ms both; }
+}
+
+@keyframes lp-c-in { from { opacity: 0; transform: translateY(8px); } }
+/* A small "typing" pill in the bubble's corner grows into the whole message. */
+@keyframes lp-c-grow { from { clip-path: inset(0 calc(100% - 64px) calc(100% - 33px) 0 round 16px); } to { clip-path: inset(0 0 0 0 round 0); } }
+@keyframes lp-c-text { from { opacity: 0; } }
+@keyframes lp-c-dots { from, to { opacity: 1; } }
+@keyframes lp-c-bounce { 0%, 60%, 100% { transform: translateY(0); } 30% { transform: translateY(-4px); } }
+@keyframes lp-c-send { from { opacity: 0; transform: translateY(10px) scale(.94); } }
+@keyframes lp-c-boom { from { opacity: 0; transform: translateY(56px) scale(.86); } }
+@keyframes lp-c-flash { from { opacity: 0; transform: scale(.4); } 40% { opacity: 1; transform: scale(1.25); } }
+
 /* No scroll-driven reveals (landing rework 2026-12-16): content off screen is
    always painted, so full-page captures and anchor jumps never show gaps. */
 
