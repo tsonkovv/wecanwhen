@@ -40,7 +40,7 @@ import { activeLang, tr, trNode } from "@/lib/i18n";
 import { haptic, prefersReducedMotion } from "@/lib/prefs";
 import { glyph } from "@/components/ui/glyph";
 import { countCheckoutOpened } from "@/lib/cloud/proExperiment";
-import { linkedMoment, type CheckoutMoment, type ProMoment } from "@/lib/domain/proMoments";
+import { linkedMoment, type CheckoutMoment, type LinkedMoment } from "@/lib/domain/proCheckout";
 import { InPagePayment } from "./InPagePayment";
 
 /** Set by the cloud sign-in (WCW-018). Until then the purchase form is not shown. */
@@ -88,7 +88,7 @@ export function ProOffer({ session = null, signedIn = !!session }: { session?: C
   const [error, setError] = useState<string | null>(null);
   const [returned, setReturned] = useState<"success" | "cancelled" | null>(null);
   /** Which moment linked here (`?from=`), counted when checkout opens (WCW-142). */
-  const [from, setFrom] = useState<ProMoment | null>(null);
+  const [from, setFrom] = useState<LinkedMoment | null>(null);
   /** Set once a plan was picked in the exit offer: that checkout counts as "exit". */
   const [viaExit, setViaExit] = useState(false);
   /** The exit offer, once per visit; `then` runs if the person still leaves. */

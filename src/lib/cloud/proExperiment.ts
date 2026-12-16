@@ -8,7 +8,7 @@
  */
 import { useCallback, useEffect, useState } from "react";
 import { parseExperimentState, type ProExperimentState, type ProStep, type ProVariant } from "@/lib/domain/proExperiment";
-import type { CheckoutMoment } from "@/lib/domain/proMoments";
+import type { CheckoutMoment } from "@/lib/domain/proCheckout";
 import { experimentState, setExperimentState, useExperimentStates } from "@/lib/proTrial";
 import { useAccount } from "./auth";
 import { cloud } from "./client";

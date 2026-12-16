@@ -17,6 +17,16 @@ export const PRO_STEPS = [
   "trial_ending_shown",
   "trial_ended_shown",
   "checkout_opened",
+  // Pro moments (WCW-140): which unasked sheet showed, and trials started from it.
+  "moment_welcome_shown",
+  "moment_joined_shown",
+  "moment_open_shown",
+  "moment_trial_ending_shown",
+  "moment_trial_ended_shown",
+  "moment_welcome_started",
+  "moment_joined_started",
+  "moment_open_started",
+  "pro_chip_tapped",
 ] as const;
 /** Steps a browser may count. "trial_started" is counted by the server. */
 export type ProStep = (typeof PRO_STEPS)[number];

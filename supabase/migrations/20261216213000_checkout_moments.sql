@@ -7,7 +7,7 @@
 create table public.pro_checkout_moments (
   day date not null default (now() at time zone 'utc')::date,
   variant text not null check (variant in ('paywall', 'trial')),
-  moment text not null check (moment in ('direct', 'exit', 'welcome', 'joined', 'open', 'trial_day5', 'trial_ended', 'chip', 'locked')),
+  moment text not null check (moment in ('direct', 'exit', 'welcome', 'joined', 'open', 'trial_ending', 'trial_ended', 'chip')),
   n bigint not null default 0 check (n >= 0),
   primary key (day, variant, moment)
 );
@@ -23,7 +23,7 @@ declare v text;
 begin
   if auth.uid() is null then raise exception 'Sign in first' using errcode = '28000'; end if;
   if p_space is null or not private.is_member(p_space) then raise exception 'Not allowed' using errcode = '42501'; end if;
-  if p_moment is null or p_moment not in ('direct', 'exit', 'welcome', 'joined', 'open', 'trial_day5', 'trial_ended', 'chip', 'locked') then
+  if p_moment is null or p_moment not in ('direct', 'exit', 'welcome', 'joined', 'open', 'trial_ending', 'trial_ended', 'chip') then
     raise exception 'unknown moment' using errcode = '22023';
   end if;
   select variant into v from private.space_pro_variant where space_id = p_space;

@@ -142,7 +142,7 @@ const json = (route, body, status = 200) => route.fulfill({ status, contentType:
   ok(counts.length === 2 && counts.every((c) => c.p_space === HOME && c.p_moment === 'direct'), 'each opened checkout is counted once, as "direct" without a ?from= link (WCW-142)');
 
   // WCW-142 exit offer: back from a cancelled checkout, once per visit, today's prices only.
-  await p.goto(B + `/app/pro?checkout=cancelled&space=${HOME}&from=trial_day5`, { waitUntil: 'networkidle' });
+  await p.goto(B + `/app/pro?checkout=cancelled&space=${HOME}&from=trial_ending`, { waitUntil: 'networkidle' });
   const exitSheet = p.locator('#pro-exit-offer');
   await exitSheet.waitFor({ timeout: 10000 });
   ok(await exitSheet.getByRole('button', { name: /Pay once · / }).count() === 1 && await exitSheet.getByRole('button', { name: /Monthly · / }).count() === 1, 'cancelled checkout: the exit offer shows lifetime and monthly');

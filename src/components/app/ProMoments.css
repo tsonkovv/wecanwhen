@@ -1,0 +1,57 @@
+/* Pro moments sheet (WCW-140): an honest trial timeline and three plain lines. */
+.pro-timeline {
+  list-style: none;
+  margin: 0;
+  padding: 0 0 0 2px;
+  display: grid;
+  gap: 12px;
+  position: relative;
+}
+.pro-timeline::before {
+  content: "";
+  position: absolute;
+  left: 7px;
+  top: 10px;
+  bottom: 10px;
+  width: 2px;
+  border-radius: 1px;
+  background: var(--color-border, rgba(127, 127, 127, 0.25));
+}
+.pro-timeline li {
+  display: grid;
+  grid-template-columns: 16px 4.5rem 1fr;
+  align-items: start;
+  gap: 10px;
+  position: relative;
+  animation: pro-row-in 320ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.pro-timeline li::before {
+  content: "";
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  justify-self: center;
+  /* Sits on the first line, however many lines the text wraps to. */
+  align-self: start;
+  margin-top: 0.4em;
+  background: var(--color-background-card, #fff);
+  border: 2px solid var(--color-text-secondary);
+  position: relative;
+}
+.pro-timeline li:first-child::before { background: var(--color-accent, #6b4fd6); border-color: var(--color-accent, #6b4fd6); }
+.pro-timeline li:nth-child(2) { animation-delay: 70ms; }
+.pro-timeline li:nth-child(3) { animation-delay: 140ms; }
+.pro-timeline-when { font-weight: 600; font-variant-numeric: tabular-nums; }
+.pro-three {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 6px;
+  color: var(--color-text-secondary, inherit);
+}
+.pro-three li { padding-left: 14px; position: relative; text-wrap: pretty; }
+.pro-three li::before { content: "–"; position: absolute; left: 0; }
+.pro-chip { white-space: nowrap; }
+@keyframes pro-row-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .pro-timeline li { animation: none; } }

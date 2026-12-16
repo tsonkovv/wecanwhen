@@ -44,10 +44,10 @@ describe.skipIf(!DB)("checkout moments (Postgres)", () => {
     const stranger = await newUser("Alex");
     const space = (await as<{ id: string }>(owner, "select public.create_space('Home', 'household'::public.space_kind, '{}') as id"))[0].id;
 
-    const before = await count("trial_day5");
-    await as(owner, "select public.count_checkout_opened($1, 'trial_day5')", [space]);
-    await as(owner, "select public.count_checkout_opened($1, 'trial_day5')", [space]);
-    expect(await count("trial_day5")).toBe(before + 2);
+    const before = await count("trial_ending");
+    await as(owner, "select public.count_checkout_opened($1, 'trial_ending')", [space]);
+    await as(owner, "select public.count_checkout_opened($1, 'trial_ending')", [space]);
+    expect(await count("trial_ending")).toBe(before + 2);
     const direct = await count("direct");
     await as(owner, "select public.count_checkout_opened($1, 'direct')", [space]);
     expect(await count("direct")).toBe(direct + 1);
@@ -57,7 +57,7 @@ describe.skipIf(!DB)("checkout moments (Postgres)", () => {
     await expect(as(null, "select public.count_checkout_opened($1, 'chip')", [space])).rejects.toThrow();
     await expect(as(owner, "select * from public.pro_checkout_moments")).rejects.toThrow(/permission/);
     await expect(as(owner, "select * from private.checkout_by_moment")).rejects.toThrow();
-    const report = await pool.query("select checkout_opened from private.checkout_by_moment where moment = 'trial_day5' and day = (now() at time zone 'utc')::date");
+    const report = await pool.query("select checkout_opened from private.checkout_by_moment where moment = 'trial_ending' and day = (now() at time zone 'utc')::date");
     expect(Number(report.rows[0].checkout_opened)).toBeGreaterThanOrEqual(2);
   });
 });

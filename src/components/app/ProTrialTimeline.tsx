@@ -7,7 +7,7 @@ import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
 import { glyph } from "@/components/ui/glyph";
 import { useProExperiment } from "@/lib/cloud/proExperiment";
-import { trialTimeline, TRIAL_REMIND_BEFORE_DAYS, type TimelineStep } from "@/lib/domain/proMoments";
+import { trialTimeline, TRIAL_REMIND_BEFORE_DAYS, type TimelineStep } from "@/lib/domain/proCheckout";
 import { tr, trn, useI18n } from "@/lib/i18n";
 import { useProSpaces } from "@/lib/proSpaces";
 
