@@ -18,12 +18,21 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
   ok(['bg-BG', 'cs-CZ', 'en-GB', 'pl-PL', 'uk-UA', 'x-default'].every((h) => alts.includes(h)), `hreflang links for every language (${alts.join(' ')})`);
   const proPrice = (await p.locator('.lp-plan-pro .lp-price').innerText()).replace(/\s+/g, ' ');
   const founding = await p.locator('.lp-plan-pro .lp-founding').innerText();
-  ok(proPrice.startsWith('€59.99') && /€39\.99/.test(founding) && !(await p.locator('body').innerText()).includes('€4.99'), `D86 prices: ${proPrice}, founding €39.99, no old €4.99`);
+  // WCW-D89: outside the euro area (here Britain) prices lead with US dollars.
+  ok(proPrice.startsWith('$59.99') && /\$39\.99/.test(founding) && !(await p.locator('body').innerText()).includes('€4.99'), `D86/D89 prices: ${proPrice}, founding $39.99, no old €4.99`);
   ok(await p.locator('.lp-sticky-cta').count() === 0, 'no sticky bottom bar over the sections');
   const screens = await p.evaluate(() => document.documentElement.scrollHeight / innerHeight);
   ok(screens < 17, `the landing is about ${screens.toFixed(1)} phone screens (was 23+)`);
   ok(await p.locator('main a[href="/app"]').count() <= 4, 'at most four ways to the app in the page body');
   ok(errors.length === 0, 'no script errors on /');
+  await ctx.close();
+
+  // An English browser in the euro area (Ireland) sees euro (WCW-D89).
+  ({ ctx, p, errors } = await open('en-IE'));
+  await p.goto(B + '/', { waitUntil: 'networkidle' });
+  await p.waitForFunction(() => document.querySelector('.lp-plan-pro .lp-price')?.textContent?.startsWith('€59.99'), null, { timeout: 5000 }).catch(() => {});
+  const ie = (await p.locator('.lp-plan-pro .lp-price').innerText()).replace(/\s+/g, ' ');
+  ok(ie.startsWith('€59.99'), `an Irish browser sees euro: ${ie}`);
   await ctx.close();
 
   // A Czech browser lands on the Czech page; prices in koruna, the Czech way.

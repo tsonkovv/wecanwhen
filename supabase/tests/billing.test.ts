@@ -563,13 +563,52 @@ describe.skipIf(!DB)("billing (Postgres + Stripe signatures)", () => {
       const space = await newSpace(owner);
       const want: Record<string, string> = {
         monthly: "price_wcw_pro_monthly_v2_czk", annual: "price_wcw_pro_annual_v2_czk",
-        foundingAnnual: "price_wcw_pro_annual_czk", lifetime: "price_wcw_pro_lifetime_czk",
+        foundingAnnual: "price_wcw_pro_annual_czk", lifetime: "price_wcw_pro_lifetime_early_czk",
       };
       for (const [plan, price] of Object.entries(want)) {
         expect((await checkout(owner, { space_id: space, plan, currency: "CZK" }, ladder)).status).toBe(200);
         expect(fake.sessions.at(-1)!.p.priceId).toBe(price);
         expect(fake.sessions.at(-1)!.p.mode).toBe(plan === "lifetime" ? "payment" : "subscription");
       }
+    });
+
+    it("US dollars (WCW-D89): ladder prices only, stored like any other", async () => {
+      const owner = await newUser("Ana");
+      const space = await newSpace(owner);
+      const soldBefore = (await store.foundingStatus()).annual_sold;
+      expect((await checkout(owner, { space_id: space, plan: "monthly", currency: "USD" })).status).toBe(400); // no launch USD price
+      expect((await checkout(owner, { space_id: space, plan: "monthly", currency: "GBP" }, ladder)).status).toBe(400);
+      const want: Record<string, string> = {
+        monthly: "price_wcw_pro_monthly_v2_usd", annual: "price_wcw_pro_annual_v2_usd",
+        foundingAnnual: "price_wcw_pro_annual_usd", lifetime: "price_wcw_pro_lifetime_early_usd",
+      };
+      for (const [plan, price] of Object.entries(want)) {
+        expect((await checkout(owner, { space_id: space, plan, currency: "USD" }, ladder)).status).toBe(200);
+        expect(fake.sessions.at(-1)!.p.priceId).toBe(price);
+      }
+      await checkout(owner, { space_id: space, plan: "foundingAnnual", currency: "USD" }, ladder);
+      const sub = fake.pay(fake.sessions.at(-1)!.p);
+      expect((await deliver(event("checkout.session.completed", { id: "cs_usd", mode: "subscription", subscription: sub.id }))).body.outcome).toBe("applied");
+      expect((await status(owner, space)).subscription).toMatchObject({ interval: "year", currency: "USD", unit_amount_minor: 3999 });
+      expect((await store.foundingStatus()).annual_sold).toBe(soldBefore + 1); // USD founding yearly counts as a founding place
+    });
+
+    it("lifetime early-bird (WCW-D89): the server's count picks the price, never the browser", async () => {
+      const owner = await newUser("Ana");
+      const space = await newSpace(owner);
+      const f = await store.foundingStatus();
+      const run = async (sold: number, currency: string) => {
+        const st: BillingStore = { ...store, foundingStatus: async () => ({ ...f, lifetime_sold: sold, lifetime_open: sold < 300 }) };
+        const res = await checkoutHandler({ store: st, stripe: fake, config: ladder, userScope })(new Request("https://fn.test/billing-checkout", {
+          method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${owner}` },
+          body: JSON.stringify({ space_id: space, plan: "lifetime", currency, lifetime_sold: 0 }) }));
+        return { status: res.status, price: fake.sessions.at(-1)?.p.priceId };
+      };
+      expect(await run(0, "EUR")).toEqual({ status: 200, price: "price_wcw_pro_lifetime_early_eur" });
+      expect(await run(99, "CZK")).toEqual({ status: 200, price: "price_wcw_pro_lifetime_early_czk" });
+      expect(await run(100, "USD")).toEqual({ status: 200, price: "price_wcw_pro_lifetime_usd" });
+      expect(await run(299, "EUR")).toEqual({ status: 200, price: "price_wcw_pro_lifetime_eur" });
+      expect((await run(300, "EUR")).status).toBe(409);
     });
 
     it("a ladder subscription is stored like any other", async () => {
@@ -598,7 +637,7 @@ describe.skipIf(!DB)("billing (Postgres + Stripe signatures)", () => {
       expect(await isPro(space)).toBe(true);
       expect(await status(member, space)).toMatchObject({ pro: true, lifetime: true });
       const row = (await pool.query("select amount_minor, currency, space_id from private.space_lifetime_passes where stripe_checkout_session_id = $1", [cs.id])).rows[0];
-      expect(row).toMatchObject({ amount_minor: "14900", currency: "EUR", space_id: space });
+      expect(row).toMatchObject({ amount_minor: "9900", currency: "EUR", space_id: space }); // early-bird (WCW-D89)
 
       // the same session again changes nothing; the space can't be bought twice; the sponsor has their one space
       expect((await deliver(event("checkout.session.completed", { id: cs.id, mode: "payment" }))).body.outcome).toBe("duplicate");

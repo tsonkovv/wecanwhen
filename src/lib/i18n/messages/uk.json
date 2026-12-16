@@ -2123,5 +2123,6 @@
   "Payment isn’t available right now. Nothing was charged. Please try again later.": "Оплата зараз недоступна. Нічого не списано. Спробуй пізніше.",
   "Couldn’t reach payments. Check your connection and try again.": "Не вдалося з’єднатися з оплатою. Перевір з’єднання і спробуй ще раз.",
   "By paying, you ask us to start Pro right away. If you withdraw within 14 days, you pay only for the days you had it.": "Оплачуючи, ти просиш нас увімкнути Pro одразу. Якщо відмовишся протягом 14 днів, заплатиш лише за дні, коли Pro було увімкнене.",
-  "By paying, you ask us to start Pro right away. Within 14 days, if you haven’t used the Pro features yet, we refund it in full.": "Оплачуючи, ти просиш нас увімкнути Pro одразу. Якщо протягом 14 днів функції Pro ще не використовувалися, повернемо всю суму."
+  "By paying, you ask us to start Pro right away. Within 14 days, if you haven’t used the Pro features yet, we refund it in full.": "Оплачуючи, ти просиш нас увімкнути Pro одразу. Якщо протягом 14 днів функції Pro ще не використовувалися, повернемо всю суму.",
+  "Early-bird price for the first {count} groups.": "Рання ціна для перших {count} груп."
 }

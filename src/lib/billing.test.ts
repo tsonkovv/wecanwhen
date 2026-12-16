@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { withdrawalRequestLine, billingEnv, money, createCheckout, createElementsCheckout, elementsKeyFrom, isCheckoutClientSecret, createPortal, foundingOffers, foundingPrices, getFoundingStatus, isStripeHostedUrl, proPrices, renewalSentence, trialOfferMoment, upgradableSpaces, type BillingEnv, type FoundingStatus, type SpaceBillingStatus } from "./billing";
+import { withdrawalRequestLine, billingEnv, money, visitorCurrency, createCheckout, createElementsCheckout, elementsKeyFrom, isCheckoutClientSecret, createPortal, foundingOffers, foundingPrices, getFoundingStatus, isStripeHostedUrl, proPrices, renewalSentence, trialOfferMoment, upgradableSpaces, type BillingEnv, type FoundingStatus, type SpaceBillingStatus } from "./billing";
 
 const env: BillingEnv = { enabled: true, supabaseUrl: "https://ref.supabase.co", anonKey: "anon" };
 
@@ -135,9 +135,10 @@ describe("founding offers (T-061, WCW-121)", () => {
     expect(foundingOffers(open, { ladder: true, lifetimeOn: false, moment: "trial-ending" }).lifetime).toBe(false);
     expect(foundingOffers({ ...open, annual_open: false, lifetime_open: false }, { ladder: true, lifetimeOn: true, moment: "trial-ending" })).toEqual({ annual: false, lifetime: false });
   });
-  it("labels founding prices", () => {
-    expect(foundingPrices("EUR")).toEqual({ annual: "€39.99", perMonth: "≈ €3.33", lifetime: "€149" });
-    expect(foundingPrices("CZK")).toEqual({ annual: "799 Kč", perMonth: "≈ 66 Kč", lifetime: "2 990 Kč" });
+  it("labels founding prices; lifetime is early-bird for the first 100 places (WCW-D89)", () => {
+    expect(foundingPrices("EUR", "en")).toEqual({ annual: "€39.99", perMonth: "≈ €3.33", lifetime: "€99", lifetimeEarly: true, lifetimeLeftAtPrice: 100 });
+    expect(foundingPrices("CZK", "en", 99)).toMatchObject({ annual: "799 Kč", perMonth: "≈ 66 Kč", lifetime: "1 990 Kč", lifetimeLeftAtPrice: 1 });
+    expect(foundingPrices("USD", "en", 100)).toEqual({ annual: "$39.99", perMonth: "≈ $3.33", lifetime: "$149", lifetimeEarly: false, lifetimeLeftAtPrice: 200 });
   });
   it("reads the count as anon, without a bearer token", async () => {
     const f = vi.fn(async () => new Response(JSON.stringify(open), { status: 200 }));
@@ -151,6 +152,7 @@ describe("founding offers (T-061, WCW-121)", () => {
     const base = { status: "active", cancel_at_period_end: false, current_period_end: "2027-01-13T10:00:00Z", past_due_since: null, revoked: false };
     expect(renewalSentence({ ...base, interval: "year", currency: "EUR", unit_amount_minor: 5999 })).toBe("Renews on 13 January 2027 for €59.99. Cancel any time before then.");
     expect(renewalSentence({ ...base, interval: "year", currency: "CZK", unit_amount_minor: 119000 })).toBe("Renews on 13 January 2027 for 1 190 Kč. Cancel any time before then.");
+    expect(renewalSentence({ ...base, interval: "month", currency: "USD", unit_amount_minor: 699 })).toBe("Renews on 13 January 2027 for $6.99. Cancel any time before then.");
   });
 });
 
@@ -173,11 +175,25 @@ describe("prices follow the app language (new-user review)", () => {
     expect(money("EUR", 149, "pl")).toBe("149\u00a0€");
     expect(money("CZK", 1190, "en")).toBe("1 190 Kč");
     expect(money("CZK", 1190, "uk")).toBe("1 190 Kč");
+    expect(money("USD", 59.99, "en")).toBe("$59.99");
+    expect(money("USD", 99, "cs")).toBe("99 $");
+  });
+  it("opens with the visitor's currency (WCW-D89)", () => {
+    expect(visitorCurrency("cs", ["cs-CZ"])).toBe("CZK");
+    expect(visitorCurrency("en", ["en-CZ"])).toBe("CZK");
+    expect(visitorCurrency("en", ["en-IE", "en"])).toBe("EUR");
+    expect(visitorCurrency("en", ["de-AT"])).toBe("EUR");
+    expect(visitorCurrency("en", ["en-US"])).toBe("USD");
+    expect(visitorCurrency("en", ["en-GB"])).toBe("USD");
+    expect(visitorCurrency("en", ["en"])).toBe("USD");
+    expect(visitorCurrency("pl", ["pl"])).toBe("EUR");
+    expect(visitorCurrency("pl", ["pl-PL"])).toBe("USD");
+    expect(visitorCurrency("bg", ["bg-BG"])).toBe("EUR");
   });
   it("the Pro page cards use it", () => {
     expect(proPrices("EUR", true, "cs")).toEqual({ monthly: "6,99\u00a0€", annual: "59,99\u00a0€", perMonth: "≈ 4,99\u00a0€", savePct: 28 });
     expect(proPrices("EUR", false, "bg").annual).toBe("39,99\u00a0€");
-    expect(foundingPrices("EUR", "cs")).toEqual({ annual: "39,99\u00a0€", perMonth: "≈ 3,33\u00a0€", lifetime: "149\u00a0€" });
+    expect(foundingPrices("EUR", "cs")).toMatchObject({ annual: "39,99\u00a0€", perMonth: "≈ 3,33\u00a0€", lifetime: "99\u00a0€" });
   });
 });
 

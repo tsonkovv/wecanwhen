@@ -26,9 +26,9 @@ export function makeT(dict: SiteDict | undefined): SiteT {
   };
 }
 
-/** A price as people in that language write it: "€6.99" in English, "6,99 €" in Czech, "139 Kč". */
-export function sitePrice(lang: SiteLang, currency: "EUR" | "CZK", amount: number): string {
-  if (lang === "en" && currency === "EUR") return `€${Number.isInteger(amount) ? amount : amount.toFixed(2)}`;
+/** A price as people in that language write it: "€6.99" / "$6.99" in English, "6,99 €" in Czech, "139 Kč". */
+export function sitePrice(lang: SiteLang, currency: "EUR" | "CZK" | "USD", amount: number): string {
+  if (lang === "en" && currency !== "CZK") return `${currency === "USD" ? "$" : "€"}${Number.isInteger(amount) ? amount : amount.toFixed(2)}`;
   const tag = currency === "CZK" ? "cs-CZ" : SITE_LANG_INFO[lang].tag;
   return new Intl.NumberFormat(tag, { style: "currency", currency, currencyDisplay: "narrowSymbol", minimumFractionDigits: Number.isInteger(amount) ? 0 : 2, maximumFractionDigits: 2 }).format(amount).replace(/ /g, " ");
 }

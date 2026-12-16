@@ -30,33 +30,48 @@ export const PRO_PRICES = {
   wcw_pro_annual_v2_eur: { plan: "annual", interval: "year", currency: "EUR", amountMinor: 5999 },
   wcw_pro_monthly_v2_czk: { plan: "monthly", interval: "month", currency: "CZK", amountMinor: 13900 },
   wcw_pro_annual_v2_czk: { plan: "annual", interval: "year", currency: "CZK", amountMinor: 119000 },
+  // US dollars (WCW-D89): ladder only, at the euro numbers.
+  wcw_pro_monthly_v2_usd: { plan: "monthly", interval: "month", currency: "USD", amountMinor: 699 },
+  wcw_pro_annual_v2_usd: { plan: "annual", interval: "year", currency: "USD", amountMinor: 5999 },
+  wcw_pro_annual_usd: { plan: "annual", interval: "year", currency: "USD", amountMinor: 3999 },
 } as const;
-/** One-time founding lifetime (WCW-D86): Pro for one space with no end date. */
+/**
+ * One-time founding lifetime (WCW-D86): Pro for one space with no end date.
+ * WCW-D89: the first LIFETIME_EARLY_CAP places sell at the early-bird price.
+ */
 export const LIFETIME_PRICES = {
   wcw_pro_lifetime_eur: { plan: "lifetime", currency: "EUR", amountMinor: 14900 },
   wcw_pro_lifetime_czk: { plan: "lifetime", currency: "CZK", amountMinor: 299000 },
+  wcw_pro_lifetime_usd: { plan: "lifetime", currency: "USD", amountMinor: 14900 },
+  wcw_pro_lifetime_early_eur: { plan: "lifetime", currency: "EUR", amountMinor: 9900 },
+  wcw_pro_lifetime_early_czk: { plan: "lifetime", currency: "CZK", amountMinor: 199000 },
+  wcw_pro_lifetime_early_usd: { plan: "lifetime", currency: "USD", amountMinor: 9900 },
 } as const;
+/** Mirrors FOUNDING_LIFETIME_EARLY_CAP in src/lib/domain/priceLadder.ts. */
+export const LIFETIME_EARLY_CAP = 100;
 export type ProLookupKey = keyof typeof PRO_PRICES;
 export type LifetimeLookupKey = keyof typeof LIFETIME_PRICES;
 export type Plan = "monthly" | "annual" | "foundingAnnual" | "lifetime";
-export type BillingCurrency = "EUR" | "CZK";
+export type BillingCurrency = "EUR" | "CZK" | "USD";
 
 /**
  * The plan the browser named, mapped to an allowlisted price. Without the
- * ladder only monthly and annual exist, at the launch prices. With it, annual
- * is the list price, foundingAnnual the old yearly price and lifetime one-time.
+ * ladder only monthly and annual exist, at the launch prices, in EUR or CZK.
+ * With it, annual is the list price, foundingAnnual the old yearly price and
+ * lifetime one-time: the early-bird price while fewer than LIFETIME_EARLY_CAP
+ * places are sold (the server's count, never the browser's), then the full one.
  */
-export function lookupKeyFor(plan: Plan, currency: BillingCurrency, ladder = false): ProLookupKey | LifetimeLookupKey {
-  const c = currency.toLowerCase() as "eur" | "czk";
+export function lookupKeyFor(plan: Plan, currency: BillingCurrency, ladder = false, lifetimeSold = 0): ProLookupKey | LifetimeLookupKey {
+  const c = currency.toLowerCase() as "eur" | "czk" | "usd";
   if (!ladder) {
-    if (plan === "monthly" || plan === "annual") return `wcw_pro_${plan}_${c}`;
+    if (c !== "usd" && (plan === "monthly" || plan === "annual")) return `wcw_pro_${plan}_${c}`;
     throw new BillingError(400, "This plan is not on sale", "bad_request");
   }
   switch (plan) {
     case "monthly": return `wcw_pro_monthly_v2_${c}`;
     case "annual": return `wcw_pro_annual_v2_${c}`;
     case "foundingAnnual": return `wcw_pro_annual_${c}`;
-    case "lifetime": return `wcw_pro_lifetime_${c}`;
+    case "lifetime": return lifetimeSold < LIFETIME_EARLY_CAP ? `wcw_pro_lifetime_early_${c}` : `wcw_pro_lifetime_${c}`;
   }
 }
 
@@ -123,7 +138,7 @@ export interface UserScope {
   checkoutEligibility(spaceId: string): Promise<{ user_id: string; space_id: string; space_name: string }>;
 }
 
-export interface FoundingStatus { annual_open: boolean; lifetime_open: boolean; annual_sold: number; lifetime_sold: number }
+export interface FoundingStatus { annual_open: boolean; lifetime_open: boolean; annual_sold: number; lifetime_sold: number; lifetime_early_cap?: number }
 
 export interface CheckoutSessionParams {
   /** subscription for recurring prices, payment for the one-time lifetime price. */
@@ -392,7 +407,7 @@ export function parseCheckoutBody(body: unknown): { spaceId: string; plan: Plan;
   if (b.plan !== "monthly" && b.plan !== "annual" && b.plan !== "foundingAnnual" && b.plan !== "lifetime") {
     throw new BillingError(400, "Choose monthly or annual", "bad_request");
   }
-  if (b.currency !== "EUR" && b.currency !== "CZK") throw new BillingError(400, "Choose EUR or CZK", "bad_request");
+  if (b.currency !== "EUR" && b.currency !== "CZK" && b.currency !== "USD") throw new BillingError(400, "Choose EUR, CZK or USD", "bad_request");
   if (b.ui !== undefined && b.ui !== "hosted" && b.ui !== "elements") throw new BillingError(400, "Unknown checkout type", "bad_request");
   return { spaceId: b.space_id.toLowerCase(), plan: b.plan, currency: b.currency, ui: b.ui === "elements" ? "elements" : "hosted" };
 }
@@ -432,12 +447,15 @@ export function checkoutHandler(d: UserDeps) {
       const input = parseCheckoutBody(await req.json().catch(() => null));
       const user = await d.userScope(token);
       const ok = await user.checkoutEligibility(input.spaceId); // role, space kind, already-Pro, one-space rule
-      const key = lookupKeyFor(input.plan, input.currency, !!d.config.ladder);
+      lookupKeyFor(input.plan, input.currency, !!d.config.ladder); // refuses a plan not on sale before any count
       // Founding offers end on a date or when the places are gone; the server counts.
+      let lifetimeSold = 0;
       if (input.plan === "foundingAnnual" || input.plan === "lifetime") {
         const f = await d.store.foundingStatus();
         if (!(input.plan === "lifetime" ? f.lifetime_open : f.annual_open)) throw new BillingError(409, "The founding offer has ended", "founding_closed");
+        lifetimeSold = f.lifetime_sold;
       }
+      const key = lookupKeyFor(input.plan, input.currency, !!d.config.ladder, lifetimeSold);
       const priceId = await d.stripe.priceIdForLookupKey(key);
       if (!priceId) throw new BillingError(503, "Pro is not on sale yet", "not_configured");
 
