@@ -51,16 +51,20 @@ export type FirstSpace = { name: string; kind: SpaceKind; people: string[]; budg
 const BUDGET_ASKED = new Set<SpaceKind>(["couple", "household", "family"]);
 
 /**
- * Age as a range, never a birth date; "Prefer not to say" always allowed.
+ * Age as a range, never a birth date, and optional (new-user review 2026-12-16):
+ * nothing waits on it. Tapping the picked range again clears it.
  * Round pills like the space filter on Today, so setup already feels like the app.
  */
-export function AgePicker({ value, onChange }: { value: AgeRange | null; onChange: (a: AgeRange) => void }) {
+export function AgePicker({ value, onChange }: { value: AgeRange | null; onChange: (a: AgeRange | null) => void }) {
   return (
     <VStack gap={2}>
-      <Text type="label" id="age-label">{tr("Your age")}</Text>
+      <HStack gap={2} vAlign="center">
+        <Text type="label" id="age-label">{tr("Your age")}</Text>
+        <Text type="supporting" color="secondary">{tr("Optional")}</Text>
+      </HStack>
       <HStack gap={2} wrap="wrap" role="group" aria-labelledby="age-label">
         {AGE_RANGES.map((a) => (
-          <ToggleButton key={a.id} label={tr(a.label)} size="md" isPressed={value === a.id} pressedIcon={<Icon icon={glyph("check")} />} onPressedChange={() => onChange(a.id)}>
+          <ToggleButton key={a.id} label={tr(a.label)} size="md" isPressed={value === a.id} pressedIcon={<Icon icon={glyph("check")} />} onPressedChange={() => onChange(value === a.id ? null : a.id)}>
             {tr(a.label)}
           </ToggleButton>
         ))}

@@ -316,7 +316,6 @@ function SetupFlow({ knownName, onFinish, onAccount, footer }: { knownName?: str
   };
   const next = () => {
     if (askName && !name.trim()) return setNameErr(tr("Add your first name."));
-    if (!age) return setNameErr("");
     advance(1);
   };
   const finish = (first: FirstSpace) => {
@@ -377,7 +376,7 @@ function SetupFlow({ knownName, onFinish, onAccount, footer }: { knownName?: str
                 enterKeyHint="next"
                 size="lg"
               />
-              <Button type="submit" variant="primary" size="lg" width="100%" label={tr("Continue")} isDisabled={(askName && !name.trim()) || !age} />
+              <Button type="submit" variant="primary" size="lg" width="100%" label={tr("Continue")} isDisabled={askName && !name.trim()} />
               {askName && (
                 <VStack gap={1}>
                   {!cloudEnabled && <Button variant="ghost" width="100%" label={tr("Just exploring? Try it with demo data")} onClick={() => actions.loadDemo(name.trim())} />}

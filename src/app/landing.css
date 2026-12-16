@@ -161,6 +161,7 @@
 .lp-price { font-family: var(--font-display); font-size: 48px; font-weight: 800; color: var(--ink); letter-spacing: -0.04em; line-height: 1; }
 .lp-price small { font-size: 15px; font-weight: 600; color: var(--muted); letter-spacing: 0; margin-left: 8px; }
 .lp-price-note { margin-top: -8px; font-size: 14px; }
+.lp-founding { margin-top: -4px; font-size: 14px; padding: 10px 12px; border-radius: 12px; background: var(--cream); color: var(--lp-on-cream); }
 .lp-plan ul { list-style: none; padding: 0; margin: 0 0 8px; display: grid; gap: 8px; }
 .lp-plan li::before { content: "–  "; font-weight: 700; color: var(--muted); }
 .lp-plan .lp-btn { margin-top: auto; }
