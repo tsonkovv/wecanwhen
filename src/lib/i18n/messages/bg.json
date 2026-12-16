@@ -1848,7 +1848,6 @@
   "Pro is on in {spaces}. Everyone in it can now add up to {n} people.": "Pro е включено в: {spaces}. Всички в него вече могат да добавят до {n} души.",
   "Back to Today": "Обратно към Днес",
   "Coming later": "Скоро",
-  "Sign in to upgrade a shared space": "Влез, за да надградиш общо пространство",
   "No shared space to upgrade": "Няма общо пространство за надграждане",
   "Something went wrong. Please try again.": "Нещо се обърка. Опитай пак.",
   "Thanks! Stripe has your payment.": "Благодарим! Stripe получи плащането.",
@@ -1885,5 +1884,6 @@
   "{n} Pro features stay behind on Free. Switch back to Pro to see them.": {
     "one": "{n} функция на Pro остава извън Free. Превключи на Pro, за да я видиш.",
     "other": "{n} функции на Pro остават извън Free. Превключи на Pro, за да ги видиш."
-  }
+  },
+  "Sign in to get Pro": "Влез, за да вземеш Pro"
 }
