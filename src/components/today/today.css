@@ -25,6 +25,34 @@
     background: linear-gradient(to bottom, var(--color-background-green) 50%, var(--color-background-surface) 50%);
   }
   .week-day:first-child .week-letter { color: var(--color-accent); }
+  /* A day in the strip is a button: tap opens its bubble (WCW-069 step 11). */
+  .week-day-btn {
+    all: unset; box-sizing: border-box; width: 100%; display: grid; justify-items: center; gap: 6px; cursor: pointer;
+    -webkit-tap-highlight-color: transparent; border-radius: 12px;
+    transition: transform var(--duration-fast, 150ms) var(--ease-standard, ease);
+  }
+  .week-day-btn:active { transform: scale(0.94); }
+  .week-day-btn:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+
+  /* Your buttons: one small row under the strip, sized to their words. */
+  .tl-mark {
+    display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 6px 12px 6px 10px; border-radius: 12px;
+    font: inherit; font-size: 14px; font-weight: 600; line-height: 1.2; text-align: start; color: var(--color-text-primary);
+    border: 1px solid var(--color-border-emphasized); background: var(--color-background-surface); cursor: pointer;
+    -webkit-tap-highlight-color: transparent; min-width: 0; white-space: nowrap;
+    transition: transform var(--duration-fast, 150ms) var(--ease-standard, ease);
+  }
+  .tl-mark:active { transform: scale(0.96); }
+  .tl-mark:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+  .tl-mark-more { padding: 6px 10px; color: var(--color-text-secondary); }
+  .tl-mark-swatch { flex: none; width: 10px; height: 16px; border-radius: 4px; }
+  .tl-mark-swatch[data-status="free"] { background: currentColor; }
+  .tl-mark-swatch[data-status="busy"] { box-shadow: inset 0 0 0 1.5px currentColor; }
+  .week-day[data-open] .week-cell { border-style: solid; border-color: var(--color-accent); box-shadow: 0 0 0 1px var(--color-accent); }
+  .tl-mark-text { display: grid; min-width: 0; }
+  .tl-mark-time { font-size: 12px; font-weight: 500; color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
+  .tl-marks { gap: 6px; }
+  @media (prefers-reduced-motion: reduce) { .tl-mark, .week-day-btn { transition: none; } }
 
 
   /* ---------- No shared time yet: one compact row ---------- */
@@ -117,28 +145,18 @@
 /* Empty Timeline start (Plamen 2026-12-16: "buttons to make sense"): four plain answers, each a
    tiny week drawn like the strip above will look once it's filled. 2 × 2, fits 320 px. */
 @layer app {
-  .tl-start { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-  .tl-start-choice {
-    display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "week go" "text text";
-    align-items: center; align-content: start; row-gap: 8px; column-gap: 4px; text-align: start;
-    min-height: 88px; padding: 12px; border-radius: 16px; font: inherit; color: inherit; cursor: pointer;
-    border: 1px solid var(--color-border-emphasized); background: var(--color-background-surface);
-    -webkit-tap-highlight-color: transparent;
-    transition: transform var(--duration-fast, 150ms) var(--ease-standard, ease), background-color var(--duration-fast, 150ms) var(--ease-standard, ease);
-  }
-  .tl-start-choice:active { transform: scale(0.97); }
-  .tl-start-choice:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
-  /* The one that fits the setup answer: an accent ring, not a grey fill that reads as disabled. */
-  .tl-start-choice[data-primary] { border-color: var(--color-accent); box-shadow: inset 0 0 0 1px var(--color-accent); }
-  .tl-start-choice > svg, .tl-start-choice > .astryx-icon { grid-area: go; align-self: center; }
-  .tl-start-text { grid-area: text; display: grid; gap: 0; min-width: 0; }
-  /* A week in seven little day cells, like Paint's: 06:00 at the top, 06:00 at the bottom.
-     Day work fills the top half, night work the bottom, a day off stays an empty dashed cell. */
-  .tl-mini { grid-area: week; display: grid; grid-template-columns: repeat(7, minmax(0, 10px)); gap: 3px; min-width: 0; }
-  .tl-mini-day { display: block; height: 18px; border-radius: 3px; border: 1px dashed var(--color-border-emphasized); }
-  .tl-mini-day.is-day, .tl-mini-day.is-night, .tl-mini-day.is-some { border-style: solid; border-color: var(--color-accent-muted); }
-  .tl-mini-day.is-day { background: linear-gradient(to bottom, var(--color-accent) 0 55%, transparent 55%); }
-  .tl-mini-day.is-night { background: linear-gradient(to bottom, transparent 45%, var(--color-accent) 45%); }
-  .tl-mini-day.is-some { background: var(--color-accent-muted); }
-  @media (prefers-reduced-motion: reduce) { .tl-start-choice { transition: none; } }
 }
+
+/* The day bubble (WCW-069 step 11): a card that grows out of the tapped day, about half the screen. */
+.day-bubble-scrim { position: fixed; inset: 0; z-index: 60; background: color-mix(in srgb, var(--color-background-body) 45%, transparent); }
+.day-bubble {
+  position: fixed; z-index: 61; display: flex; flex-direction: column; overflow: hidden;
+  border-radius: 24px; border: 1px solid var(--color-border); background: var(--color-background-popover, var(--color-background-surface));
+  box-shadow: var(--shadow-high);
+}
+.day-bubble-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 8px 0 18px; }
+.day-bubble-body { overflow-y: auto; overscroll-behavior: contain; padding: 8px 14px 14px; display: grid; gap: 12px; }
+.day-bubble-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.day-bubble-grid .tl-mark { white-space: normal; min-height: 52px; }
+.day-bubble-on { display: grid; gap: 6px; }
+.day-bubble-on-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }

@@ -37,7 +37,7 @@ import { formatLocale, tr, trc, trn } from "@/lib/i18n";
 import { useProSpaces } from "@/lib/proSpaces";
 import { moment } from "@/lib/moments";
 import { tipDone } from "@/lib/tips";
-import { getStamps, saveStamp, setStamps, useStamps } from "@/lib/stamps";
+import { getStamps, recordStampUse, saveStamp, setStamps, useStamps } from "@/lib/stamps";
 import { actions, getState, memberName, ME, uid, useAppState, type AvailabilityEntry, type State } from "@/lib/store";
 
 export default function PaintPage() {
@@ -117,6 +117,8 @@ function PaintInner({ spaceId, memberId, openRotas = false }: { spaceId: string 
     }
     st.acc.added.push(...added);
     st.acc.days++;
+    // Today's Timeline offers the buttons you use most and most lately first.
+    if (st.mode === "paint" && active && st.acc.days === 1) recordStampUse(active.id);
     haptic("tap");
   };
 
