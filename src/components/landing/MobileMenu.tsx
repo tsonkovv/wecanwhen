@@ -5,6 +5,7 @@
  * choosing a link, and returns focus to the button.
  */
 import { useEffect, useId, useRef, useState } from "react";
+import Link from "next/link";
 import { useSiteT } from "./SiteLang";
 import { m } from "@/lib/site/t";
 
@@ -44,6 +45,8 @@ export function MobileMenu() {
       </button>
       <div ref={panel} id={id} className="lp-menu-panel" data-open={open || undefined} hidden={!open}>
         <nav aria-label={t("Sections")}>
+          {/* Free Together first: the one thing a visitor can use right now, no account (WCW-143, Plamen's pick). */}
+          <Link href="/t" className="lp-menu-ft" onClick={() => setOpen(false)}>Free Together <small>{t("No sign-up")}</small></Link>
           {links.map(([href, label]) => (
             <a key={href} href={href} onClick={() => setOpen(false)}>{t(label)}</a>
           ))}

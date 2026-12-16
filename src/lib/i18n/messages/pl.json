@@ -1498,7 +1498,6 @@
   "Add your name (or a nickname) so they know who it’s from.": "Dodaj imię (albo ksywkę), żeby wiedzieli, od kogo to.",
   "Tap at least one time you’re free.": "Stuknij co najmniej jedną porę, kiedy masz czas.",
   "When are we both free this week?": "Kiedy w tym tygodniu oboje mamy czas?",
-  "Tap the times you’re free, send the link to your person, and see your overlap the moment they answer. No app, no sign-up.": "Zaznacz, kiedy masz czas, wyślij link swojej osobie i zobacz wspólny czas, gdy tylko odpowie. Bez aplikacji, bez rejestracji.",
   "e.g. Alex": "np. Ola",
   "Get my link": "Pobierz mój link",
   "When are you free?": "Kiedy masz czas?",
@@ -1510,10 +1509,8 @@
   "This link already has {n} people, the most it can hold.": "Ten link ma już {n} osób, więcej się nie zmieści.",
   "{who} wants to know when you’re both free": "{who} chce wiedzieć, kiedy oboje macie czas",
   "{who} want to find time this week": "{who} chcą znaleźć czas w tym tygodniu",
-  "Tap the times you’re free. You’ll see the overlap straight after.": "Zaznacz, kiedy masz czas. Wspólny czas zobaczysz od razu potem.",
   "{who}’s times stay hidden until you answer.": "Godziny osoby {who} są ukryte, dopóki nie odpowiesz.",
   "Their times stay hidden until you answer.": "Ich godziny są ukryte, dopóki nie odpowiesz.",
-  "No app, no sign-up.": "Bez aplikacji, bez rejestracji.",
   "e.g. Sam": "np. Kuba",
   "Show our overlap": "Pokaż wspólny czas",
   "Already answered? See the result": "Już odpowiedziano? Zobacz wynik",
@@ -2152,6 +2149,11 @@
     "many": "{n} dni Pro dla wszystkich w przestrzeni {space}. Bez karty, nic do anulowania.",
     "other": "{n} dnia Pro dla wszystkich w przestrzeni {space}. Bez karty, nic do anulowania."
   },
-  "Reminder": "Przypomnienie",
-  "Free again": "Znów za darmo"
+  "Tap your free times, send one link, see your overlap. No sign-up.": "Zaznacz, kiedy masz czas, wyślij jeden link i zobacz wspólny czas. Bez rejestracji.",
+  "Tap your free times to see the overlap.": "Zaznacz, kiedy masz czas, i zobacz wspólny czas.",
+  "Quick fill": "Szybkie zaznaczanie",
+  "Every evening": "Każdy wieczór",
+  "The weekend": "Weekend",
+  "Free again": "Znów za darmo",
+  "Reminder": "Przypomnienie"
 }
