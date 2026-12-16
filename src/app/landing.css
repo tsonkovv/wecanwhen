@@ -347,6 +347,16 @@
 .lp-bubble b { display: block; font-size: 12px; color: var(--periwinkle); margin-bottom: 2px; }
 .lp-bubble.is-me { align-self: flex-end; border-radius: 16px 16px 4px 16px; background: var(--periwinkle); color: var(--on-pastel); font-weight: 600; }
 .lp-hook-count { text-align: center; margin: 8px 0 0; font-size: 13px; font-weight: 700; color: var(--lp-peach); }
+/* Live chat → answer (motion.css): typing dots live inside each bubble; the answer
+   is the real Free Together result screen, top half, fading into the panel. */
+.lp-bubble { position: relative; }
+.lp-bubble-body { display: block; }
+.lp-typing { position: absolute; top: 13px; left: 18px; display: flex; gap: 4px; opacity: 0; pointer-events: none; }
+.lp-typing i { width: 7px; height: 7px; border-radius: 50%; background: var(--lp-night-text); opacity: .75; }
+.lp-hook-reveal { position: relative; isolation: isolate; display: flex; justify-content: center; margin-top: 24px; }
+.lp-hook-reveal::before { content: ""; position: absolute; inset: 8% -4% 18%; z-index: -1; border-radius: 50%; background: radial-gradient(closest-side, rgba(230, 242, 154, .32), rgba(169, 139, 247, .18) 60%, transparent); pointer-events: none; }
+.lp-screen-reveal { --w: 270px; max-height: 360px; overflow: hidden; border-end-start-radius: 0; border-end-end-radius: 0; padding-bottom: 0; -webkit-mask-image: linear-gradient(to bottom, #000 80%, transparent); mask-image: linear-gradient(to bottom, #000 80%, transparent); }
+@media (min-width: 900px) { .lp-screen-reveal { --w: 290px; max-height: 400px; } }
 
 /* feature showcase */
 .lp-show { display: grid; gap: 24px; }
@@ -563,3 +573,56 @@
 .lp-hook-answer { margin-top: 16px; }
 /* Free Together: one button. */
 .lp-together-copy .lp-cta-row .lp-btn { width: auto; }
+
+/* ---------- Founding lifetime (Plamen 2026-12-16: advertise it on the landing) ----------
+   A one-line bar above the top bar (scrolls away; the sticky bar is unchanged) and a
+   paper ticket under both plans in Pricing. Cream paper in light and dark alike, so it
+   is the one loud thing in the section. Motion: the places-left meter fills once. */
+.lp-lifebar {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 2px 12px;
+  margin: 0; padding: calc(env(safe-area-inset-top) + 8px) 16px 8px;
+  background: var(--cream); color: var(--lp-on-cream); font-size: 14px; line-height: 1.35; text-align: center;
+}
+.lp-lifebar span { font-weight: 600; }
+.lp-lifebar a { display: inline-flex; align-items: center; min-height: 28px; font-weight: 800; color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.lp-lifebar a:focus-visible { outline: 2px solid var(--lp-on-cream); outline-offset: 2px; border-radius: 6px; }
+.lp-lifebar + .lp-top { padding-top: 12px; }
+
+.lp-life-link { display: inline-flex; align-items: center; min-height: 44px; margin: -12px 0 -8px; font-size: 15px; font-weight: 800; color: var(--ink); text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--ink) 35%, transparent); text-underline-offset: 4px; }
+.lp-life-link:hover { text-decoration-color: currentColor; }
+.lp-life-link:focus-visible { outline: 2px solid var(--violet); outline-offset: 2px; border-radius: 8px; }
+
+.lp-ticket {
+  --lp-notch: 14px;
+  grid-column: 1 / -1; scroll-margin-top: 96px;
+  display: grid; overflow: hidden; position: relative;
+  background: var(--cream); color: var(--lp-on-cream); border-radius: 28px; box-shadow: var(--shadow);
+}
+.lp-ticket h3 { color: var(--lp-on-cream); font-size: 22px; margin: 0; }
+.lp-ticket-stub, .lp-ticket-body { padding: 28px; display: flex; flex-direction: column; gap: 12px; }
+.lp-ticket-price { font-family: var(--font-display); font-size: 64px; font-weight: 800; letter-spacing: -0.045em; line-height: 1; margin: 4px 0 0; font-variant-numeric: tabular-nums; }
+.lp-ticket-price small { font-size: 17px; font-weight: 700; letter-spacing: 0; margin-left: 8px; }
+.lp-ticket-step { margin: 0; font-size: 15px; font-weight: 600; }
+.lp-ticket-count { display: grid; gap: 8px; font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.lp-ticket-meter { display: block; height: 8px; border-radius: 999px; background: color-mix(in srgb, var(--lp-on-cream) 16%, transparent); overflow: hidden; }
+.lp-ticket-meter i { display: block; height: 100%; border-radius: inherit; background: var(--lp-on-cream); transform-origin: left center; animation: lp-meter-in 1100ms var(--ease-out, ease-out) 200ms both; }
+@keyframes lp-meter-in { from { scale: 0 1; } }
+/* The perforation: dashed line with a half-circle bite at each end. */
+.lp-ticket-body { position: relative; border-top: 2px dashed color-mix(in srgb, var(--lp-on-cream) 30%, transparent); }
+.lp-ticket-body::before, .lp-ticket-body::after { content: ""; position: absolute; width: calc(var(--lp-notch) * 2); height: calc(var(--lp-notch) * 2); border-radius: 50%; background: var(--canvas); top: calc(var(--lp-notch) * -1 - 1px); }
+.lp-ticket-body::before { left: calc(var(--lp-notch) * -1); }
+.lp-ticket-body::after { right: calc(var(--lp-notch) * -1); }
+.lp-ticket-lead { margin: 0; font-size: 17px; font-weight: 700; line-height: 1.4; max-width: 40ch; }
+.lp-ticket-ends { margin: 0; font-size: 15px; }
+.lp-ticket .lp-btn-ink { align-self: flex-start; margin-top: 4px; background: var(--lp-on-cream); color: var(--cream); white-space: normal; text-align: center; box-shadow: none; }
+.lp-ticket .lp-btn-ink:focus-visible { outline: 3px solid var(--lp-on-cream); outline-offset: 3px; }
+.lp-ticket-small { margin: 0; font-size: 13px; line-height: 1.45; opacity: .85; }
+.lp-ticket-small a { color: inherit; font-weight: 700; }
+@media (min-width: 760px) {
+  .lp-ticket { grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr); }
+  .lp-ticket-stub, .lp-ticket-body { padding: 32px 36px; }
+  .lp-ticket-body { border-top: 0; border-left: 2px dashed color-mix(in srgb, var(--lp-on-cream) 30%, transparent); justify-content: center; }
+  .lp-ticket-body::before { left: calc(var(--lp-notch) * -1 - 1px); top: calc(var(--lp-notch) * -1); }
+  .lp-ticket-body::after { left: calc(var(--lp-notch) * -1 - 1px); right: auto; top: auto; bottom: calc(var(--lp-notch) * -1); }
+}
+@media (prefers-reduced-motion: reduce) { .lp-ticket-meter i { animation: none; } }
