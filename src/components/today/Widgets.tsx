@@ -26,7 +26,7 @@ import { glyph } from "@/components/ui/glyph";
 import { SectionHeader, Tile, useShopMenu, useShopRows, useTaskMenu, useTaskRows } from "@/components/ui/kit";
 import { HoldMenu } from "@/components/ui/ItemMenu";
 import { hueFor } from "@/components/ui/spaceHue";
-import { addDays, atLocal, dayBounds, fmtDayShort, fmtHours, fmtTime, fmtWeekdayNarrow, isoFromMs, parseISODate, fmtTimeRange } from "@/lib/dates";
+import { addDays, atLocal, dayBounds, fmtDayShort, fmtHours, fmtTime, isoFromMs, parseISODate, fmtTimeRange } from "@/lib/dates";
 import { balances, formatMoney, type Currency } from "@/lib/domain/money";
 import { needsDecision } from "@/lib/domain/pollLoop";
 import { isRepeat } from "@/lib/domain/repeat";
@@ -36,7 +36,7 @@ import { tonight, type Evening } from "@/lib/tonight";
 import type { Widget } from "@/lib/todayLayout";
 import dynamic from "next/dynamic";
 import { QuickAdd, QuickIdeas } from "./QuickAdd";
-import { TimelineStart } from "./TimelineStart";
+import { TimelineDays } from "./TimelineDays";
 import { TimelineCard } from "./Timeline";
 import { formatLocale, msg, tr, trn } from "@/lib/i18n";
 import { metaLine } from "@/components/ui/MetaLine";
@@ -384,15 +384,7 @@ function Timeline({ s, now, today }: WidgetCtx) {
         quietWhenEmpty={!marked}
         top={
           <VStack gap={3}>
-            <ol className="week-strip" aria-label={tr("Your next seven days")}>
-              {week.map(({ day, mark }) => (
-                <li key={day} className={`week-day week-${mark}`} aria-label={`${fmtDayShort(parseISODate(day).getTime())}: ${tr(MARK_LABEL[mark])}`}>
-                  <span className="week-letter" aria-hidden>{fmtWeekdayNarrow(day)}</span>
-                  <span className="week-cell" aria-hidden>{parseISODate(day).getDate()}</span>
-                </li>
-              ))}
-            </ol>
-            {!marked && <TimelineStart today={today} />}
+            <TimelineDays week={week} today={today} labelFor={(day, mark) => `${fmtDayShort(parseISODate(day).getTime())}: ${tr(MARK_LABEL[mark])}`} />
           </VStack>
         }
       />

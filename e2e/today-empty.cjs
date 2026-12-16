@@ -58,18 +58,46 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
   await chores.getByText('Bins', { exact: true }).waitFor({ timeout: 3000 });
   ok(true, 'a chore typed as one line is added');
 
-  // An empty Timeline: tap the pattern you work and the weeks fill in (WCW-092).
-  await p.evaluate(() => { const k = 'wcw-data-v1'; const s = JSON.parse(localStorage.getItem(k)); s.availability = s.availability.filter((a) => a.memberId !== 'me'); localStorage.setItem(k, JSON.stringify(s)); });
+  // Timeline (WCW-069 step 11): one small row of your buttons marks today; a tapped day opens a bubble.
+  await p.evaluate(() => { const k = 'wcw-data-v1'; const s = JSON.parse(localStorage.getItem(k)); s.availability = s.availability.filter((a) => a.memberId !== 'me'); localStorage.setItem(k, JSON.stringify(s)); localStorage.removeItem('wcw-stamp-uses-v1'); });
   await p.reload(); await p.waitForSelector('main .today-widget');
   const tl = p.locator('.today-widget[data-widget="shifts"]');
-  await tl.getByRole('group', { name: 'When do you work?' }).getByRole('button', { name: /^Weekdays/ }).click();
-  // Work days are busy 9–17 and free after (WCW-129: "free after a day shift"), so they show as mixed.
-  await tl.locator('.week-day.week-mixed, .week-day.week-busy').first().waitFor({ timeout: 3000 });
-  ok(await tl.locator('.week-day.week-unknown').count() === 0, 'one tap on Weekdays fills the whole week');
-  ok(!(await tl.getByRole('group', { name: 'When do you work?' }).count()), 'and the choices step aside');
+  const marks = tl.getByRole('group', { name: 'Mark today' });
+  const mbox = await marks.boundingBox();
+  ok(mbox.height < 56, `your buttons are one small row (${Math.round(mbox.height)} px)`);
+  const firstMark = (await marks.locator('button:not([hidden])').first().innerText()).trim();
+  ok(firstMark === 'Free tonight', `a new person's row starts with an everyday idea (${firstMark})`);
+  ok(!(await tl.locator('.hrs').count()), 'an empty Timeline leaves out the empty hour ruler');
+  await marks.getByRole('button', { name: 'Gym' }).click();
+  await tl.locator('.week-day').first().locator('.week-busy, .week-cell').first().waitFor();
+  await p.waitForFunction(() => document.querySelector('.week-day')?.classList.contains('week-busy'));
+  ok(true, 'Gym marks today at once');
   await p.getByRole('button', { name: 'Undo' }).last().click();
-  await tl.getByRole('group', { name: 'When do you work?' }).waitFor({ timeout: 3000 });
-  ok(true, 'Undo empties the week again');
+  await p.waitForFunction(() => document.querySelector('.week-day')?.classList.contains('week-unknown'));
+  ok(true, 'Undo takes it back off');
+  // Tap a day: a bubble grows out of it; a button there marks that day, and the bubble goes.
+  await tl.locator('.week-day-btn').nth(2).click();
+  const bubble = p.getByRole('dialog').filter({ has: p.locator('.day-bubble-grid') });
+  await bubble.waitFor();
+  const bb = await bubble.boundingBox();
+  const vh = p.viewportSize().height;
+  ok(bb.height <= vh * 0.6, `the day bubble is about half the screen (${Math.round(bb.height)} of ${vh} px)`);
+  await bubble.locator('.tl-mark', { hasText: 'Work' }).click();
+  await bubble.waitFor({ state: 'detached', timeout: 3000 });
+  await p.waitForFunction(() => document.querySelectorAll('.week-day')[2]?.classList.contains('week-busy'));
+  ok(true, 'Work from the bubble marks that day, and the bubble closes');
+  ok(await p.evaluate(() => JSON.parse(localStorage.getItem('wcw-stamps') || '[]').some((s) => s.name === 'Work')), 'a used idea becomes one of your buttons in Paint');
+  await p.reload(); await p.waitForSelector('main .today-widget');
+  const lead = (await tl.getByRole('group', { name: 'Mark today' }).locator('button:not([hidden])').first().innerText()).trim();
+  ok(lead === 'Work', `your most recent button leads the row (${lead})`);
+  await tl.locator('.week-day-btn').nth(4).click();
+  await bubble.waitFor();
+  await p.keyboard.press('Escape');
+  await bubble.waitFor({ state: 'detached', timeout: 3000 });
+  ok(true, 'Escape closes the bubble');
+  // Back to an empty week for the checks below.
+  await p.evaluate(() => { const k = 'wcw-data-v1'; const s = JSON.parse(localStorage.getItem(k)); s.availability = s.availability.filter((a) => a.memberId !== 'me'); localStorage.setItem(k, JSON.stringify(s)); });
+  await p.reload(); await p.waitForSelector('main .today-widget');
 
   // Suggestions make sense (Plamen 2026-12-16): whole chips only, and no line repeats a chip under it.
   const sense = await p.evaluate(() => {
@@ -92,20 +120,6 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
   });
   ok(sense.cut.length === 0, `no idea chip is cut at the edge ${JSON.stringify(sense.cut)}`);
   ok(sense.twice.length === 0, `no placeholder says a chip again ${JSON.stringify(sense.twice)}`);
-
-  // The Timeline offers what fits the setup answer: a night worker sees night patterns.
-  await p.evaluate(() => { const k = 'wcw-prefs'; const v = JSON.parse(localStorage.getItem(k) || '{}'); localStorage.setItem(k, JSON.stringify({ ...v, work: 'nights' })); });
-  await p.reload(); await p.waitForSelector('main .today-widget');
-  const choices = tl.getByRole('group', { name: 'When do you work?' });
-  const primary = await choices.locator('[data-primary]').innerText();
-  ok(/Nights/.test(primary) && await choices.locator('[data-primary]').count() === 1, `night work makes Nights the one that stands out (${primary.replace(/\s+/g, ' ')})`);
-  ok(!(await tl.locator('.hrs').count()), 'an empty Timeline leaves out the empty hour ruler');
-  const grid = await choices.boundingBox();
-  ok(grid.height < 220, `the four choices stay compact (${Math.round(grid.height)} px)`);
-  await choices.getByRole('button', { name: /^Shifts/ }).click();
-  await p.getByRole('dialog', { name: 'Shift pattern' }).waitFor({ timeout: 4000 });
-  ok(true, 'Shifts opens the rota list in Paint my days');
-  await p.goBack(); await p.waitForSelector('main .today-widget');
 
   const up = p.locator('.today-widget[data-widget="upcoming"]');
   const plan = up.getByRole('group', { name: 'Ideas for a plan' }).getByRole('button').first();

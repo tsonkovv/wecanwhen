@@ -67,6 +67,8 @@ const tick = async (loc) => { await loc.evaluate((e) => e.scrollIntoView({ block
     await p.keyboard.press('Escape');
     await sheet().waitFor({ state: 'hidden' }).catch(() => {});
   };
+  // Next week, as the comment says: today's Wednesday evening has too little of the day left to count.
+  await p.getByRole('button', { name: 'Next week' }).click();
   await setDay('You', 'Wednesday', 'Free all day');
   await setDay('Robin', 'Wednesday', 'Free all day');
   await setDay('You', 'Friday', 'Free evening');
@@ -118,6 +120,7 @@ const tick = async (loc) => { await loc.evaluate((e) => e.scrollIntoView({ block
 
   // Plan directly from find time
   await p.goto(B + '/app/find-time');
+  await p.getByRole('button', { name: 'Next week' }).click();
   await p.locator('section[aria-labelledby="conf-h"]').getByRole('button', { name: 'Plan' }).first().click();
   await sheet().getByLabel('What’s the plan?').fill('Picnic in the park');
   await sheet().getByRole('button', { name: 'Add to calendar' }).click();
