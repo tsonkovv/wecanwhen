@@ -3,10 +3,10 @@ import "./timeline.css";
 import { useState } from "react";
 import { Button } from "@astryxdesign/core/Button";
 import { HStack } from "@astryxdesign/core/HStack";
-import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
 import { fmtDateLong, fmtTimeShort, fmtWeekdayNarrow } from "@/lib/dates";
+import { FitSegmented } from "@/components/ui/FitSegmented";
 import { useEntitledSpaces } from "@/lib/pro";
 import { dayTimeline, gapsTogether, timelineUnlocked, type Gap } from "@/lib/timeline";
 import type { Space, State } from "@/lib/store";
@@ -53,9 +53,8 @@ export function DayTimeline({ s, space, days, who, onPlan }: { s: State; space: 
           </button>
         ))}
       </div>
-      <SegmentedControl label="What for" value={act.title} onChange={(v) => setAct(ACTIVITIES.find((a) => a.title === v) ?? ACTIVITIES[0])} layout="fill">
-        {ACTIVITIES.map((a) => <SegmentedControlItem key={a.title} value={a.title} label={a.title} />)}
-      </SegmentedControl>
+      {/* Switches to a picker where a name won't fit (320 px, long translations). */}
+      <FitSegmented label="What for" value={act.title} onChange={(v) => setAct(ACTIVITIES.find((a) => a.title === v) ?? ACTIVITIES[0])} options={ACTIVITIES.map((a) => ({ value: a.title, label: a.title }))} />
       <Text type="supporting" color="secondary">{act.title} needs {act.minutes % 60 ? `${Math.floor(act.minutes / 60)}½ hours` : act.minutes === 60 ? "an hour" : `${act.minutes / 60} hours`} when everyone’s free.</Text>
 
       <div className="tl" aria-hidden>
