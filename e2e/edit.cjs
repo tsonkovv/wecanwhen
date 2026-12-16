@@ -154,14 +154,16 @@ const data = (p) => p.evaluate(() => JSON.parse(localStorage.getItem('wcw-data-v
   await p.waitForTimeout(400);
   ok(await hidden.getByText(/^1 vote/).isVisible(), 'after voting, the count shows');
 
-  // From + the poll sheet reads the same: ideas and real-answer hints before a question is typed.
+  // From + the poll sheet reads the same: ideas before a question is typed, said once (chips, not placeholders too).
   await p.locator('nav .add').click();
   await p.getByRole('dialog').getByRole('button', { name: /^Poll/ }).first().dispatchEvent('click');
   const plusPoll = sheet('New poll');
   await plusPoll.waitFor();
   ok((await plusPoll.getByRole('group', { name: 'Option ideas' }).getByRole('button').count()) > 0, 'from + the poll sheet offers option ideas too');
-  const ph = await plusPoll.getByRole('textbox', { name: 'Option 1' }).getAttribute('placeholder');
-  ok(ph && ph !== 'Option 1', `option hints read like an answer (“${ph}”)`);
+  const shown = await plusPoll.locator('input').evaluateAll((is) => is.map((i) => i.placeholder.trim()).filter(Boolean));
+  const chips = await plusPoll.getByRole('group').getByRole('button').allInnerTexts();
+  const twice = chips.map((c) => c.replace(/^\+\s*/, '').trim()).filter((c) => shown.includes(c));
+  ok(twice.length === 0, `no idea is shown as both a placeholder and a chip (${twice.join(', ') || 'none'})`);
   const asks = await plusPoll.getByRole('group', { name: 'Things people often ask' }).getByRole('button').evaluateAll((bs) => bs.every((b) => b.scrollWidth <= b.clientWidth + 1 && b.getBoundingClientRect().right <= window.innerWidth));
   ok(asks, 'suggested questions show whole, none cut at the edge');
   await plusPoll.getByRole('button', { name: 'Close' }).click();
