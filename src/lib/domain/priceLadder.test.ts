@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { foundingOpen, LADDER_ON, offerMoment, priceLabel, yearlySavingPct } from "./priceLadder";
+import { foundingOpen, LADDER_ON, lifetimePrice, offerMoment, primaryCurrency, priceLabel, yearlySavingPct } from "./priceLadder";
 
 describe("price ladder (WCW-D86)", () => {
   it("is on now that live checkout sells the ladder (WCW-124)", () => expect(LADDER_ON).toBe(true));
@@ -25,5 +25,25 @@ describe("price ladder (WCW-D86)", () => {
     expect(offerMoment({ trialDaysLeft: 2, hitFreeCap: true, firstSession: false })).toBe("trial-ending");
     expect(offerMoment({ trialDaysLeft: 5, hitFreeCap: true, firstSession: false })).toBe("cap");
     expect(offerMoment({ trialDaysLeft: null, hitFreeCap: false, firstSession: false })).toBeNull();
+  });
+  it("labels and saves in dollars (WCW-D89)", () => {
+    expect(priceLabel("USD", "annual")).toBe("$59.99");
+    expect(priceLabel("USD", "foundingLifetime")).toBe("$149");
+    expect(yearlySavingPct("USD")).toBe(28);
+  });
+  it("sells the first 100 lifetime places at the early-bird price", () => {
+    expect(lifetimePrice("EUR", 0)).toEqual({ amount: 99, step: "early", leftAtThisPrice: 100 });
+    expect(lifetimePrice("CZK", 99)).toEqual({ amount: 1990, step: "early", leftAtThisPrice: 1 });
+    expect(lifetimePrice("USD", 100)).toEqual({ amount: 149, step: "founding", leftAtThisPrice: 200 });
+    expect(lifetimePrice("CZK", 299).amount).toBe(2990);
+    expect(lifetimePrice("EUR", 300).leftAtThisPrice).toBe(0);
+  });
+  it("leads with koruna in Czech, euro in the euro area, dollars elsewhere", () => {
+    expect(primaryCurrency("cs")).toBe("CZK");
+    expect(primaryCurrency("en", "CZ")).toBe("CZK");
+    expect(primaryCurrency("en", "DE")).toBe("EUR");
+    expect(primaryCurrency("pl")).toBe("EUR");
+    expect(primaryCurrency("en", "US")).toBe("USD");
+    expect(primaryCurrency("en")).toBe("USD");
   });
 });

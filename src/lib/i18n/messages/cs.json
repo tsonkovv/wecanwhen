@@ -2117,5 +2117,9 @@
   "Pay securely · {price}": "Bezpečná platba · {price}",
   "Pay {price}": "Zaplatit {price}",
   "Paying…": "Platím…",
-  "Back to plans": "Zpět na tarify"
+  "Back to plans": "Zpět na tarify",
+  "Safari’s buttons are down here": "Tlačítka Safari jsou tady dole",
+  "Use the email you signed up with. We’ll send a code, no password.": "Použij e-mail, se kterým ses registroval(a). Pošleme ti kód, žádné heslo.",
+  "Payment isn’t available right now. Nothing was charged. Please try again later.": "Platba teď není dostupná. Nic se nestrhlo. Zkus to prosím později.",
+  "Couldn’t reach payments. Check your connection and try again.": "Nepodařilo se spojit s platbami. Zkontroluj připojení a zkus to znovu."
 }

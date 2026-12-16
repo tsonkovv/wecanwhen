@@ -55,6 +55,13 @@ describe("billing client", () => {
     await expect(createPortal(env, "jwt")).rejects.toThrow(/could not be opened/);
   });
 
+  it("never shows a crashed function's raw error, and says nothing was charged (WCW-131)", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ code: "WORKER_ERROR", message: "Function exited due to an error (please check logs)" }), { status: 546 })));
+    await expect(createCheckout(env, "jwt", "s", "monthly", "CZK")).rejects.toThrow("Payment isn’t available right now. Nothing was charged. Please try again later.");
+    vi.stubGlobal("fetch", vi.fn(async () => { throw new TypeError("Load failed"); }));
+    await expect(createCheckout(env, "jwt", "s", "monthly", "CZK")).rejects.toThrow(/Couldn’t reach payments/);
+  });
+
   it("states renewal terms plainly", () => {
     const base = { interval: "month" as const, currency: "EUR" as const, unit_amount_minor: 499, current_period_end: "2027-01-13T10:00:00Z", past_due_since: null, revoked: false };
     expect(renewalSentence({ ...base, status: "active", cancel_at_period_end: false })).toBe("Renews on 13 January 2027 for €4.99. Cancel any time before then.");

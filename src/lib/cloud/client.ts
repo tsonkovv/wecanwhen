@@ -11,6 +11,8 @@ import { parseCloudConfig } from "./config";
 const config = parseCloudConfig(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY);
 
 export const cloudEnabled = config !== null;
+/** Where supabase-js keeps the session on this device. */
+export const AUTH_KEY = "wcw-auth";
 
 let client: Promise<SupabaseClient> | null = null;
 
@@ -19,7 +21,7 @@ export function cloud(): Promise<SupabaseClient> | null {
   client ??= import("@supabase/supabase-js").then(({ createClient }) =>
     createClient(config.url, config.key, {
       auth: {
-        storageKey: "wcw-auth",
+        storageKey: AUTH_KEY,
         persistSession: true,
         autoRefreshToken: true,
         // Sign-in uses a typed email code, not a link: links open in the
