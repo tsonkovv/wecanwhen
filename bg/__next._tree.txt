@@ -6,11 +6,11 @@
 :HL["/_next/static/chunks/3n7j2fs9862pk.css","style"]
 :HL["/_next/static/chunks/3b0lm0e56uh0d.css","style"]
 :HL["/_next/static/chunks/2-m4js0h677rx-22e45476.css","style"]
-:HL["/_next/static/chunks/15yq6s_gy1g7z.css","style"]
-:HL["/_next/static/chunks/2e2_a65r-qsky.css","style"]
+:HL["/_next/static/chunks/3pcwwgb4dnjz6.css","style"]
+:HL["/_next/static/chunks/0yvm0uwjfgzbj.css","style"]
 :HL["/brand/mark.svg","image"]
 :HL["/images/app/find-time.webp","image",{"fetchPriority":"high"}]
 :HL["/brand/icon.svg","image"]
 2:[["children",{"s":"__PAGE__","h":160}]]
 1:[["children",{"s":{"n":"lang","t":"d","k":"bg","s":["app","couples-planner","offline","plan-with-friends","privacy","promise","shared-grocery-list","shifts","split-trip-costs","t","terms"]},"h":131168,"c":"$Q2"}]]
-0:{"b":"UUSvBWnsFmvPCItuby32w","t":{"t":{"s":"","h":262224,"c":"$Q1"}}}
+0:{"b":"boqf1mlG7lRQJqQNKbOkQ","t":{"t":{"s":"","h":262224,"c":"$Q1"}}}
