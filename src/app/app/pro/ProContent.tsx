@@ -15,6 +15,7 @@ import { ProTrialTimeline } from "@/components/app/ProTrialTimeline";
 import { useBillingSession } from "@/lib/cloud/billingSession";
 import { glyph } from "@/components/ui/glyph";
 import { ME, useAppState } from "@/lib/store";
+import { spaceLabelById } from "@/lib/spaceName";
 import { PLAN_LIMITS } from "@/lib/domain/entitlements";
 import { haptic, prefersReducedMotion } from "@/lib/prefs";
 import { msg, tr, trc, trn } from "@/lib/i18n";
@@ -151,14 +152,14 @@ export function ProContent() {
           title={confirmed ? tr("Pro is on") : tr("You have Pro")}
           description={
             billing.proSpaces.length > 1
-              ? tr("Pro is on in {spaces}. Everyone in these spaces can now add up to {n} people.", { spaces: billing.proSpaces.map((s) => s.name).join(", "), n: PLAN_LIMITS.pro.membersPerSharedSpace })
-              : tr("Pro is on in {spaces}. Everyone in it can now add up to {n} people.", { spaces: billing.proSpaces.map((s) => s.name).join(", "), n: PLAN_LIMITS.pro.membersPerSharedSpace })
+              ? tr("Pro is on in {spaces}. Everyone in these spaces can now add up to {n} people.", { spaces: billing.proSpaces.map((x) => spaceLabelById(s?.spaces, x)).join(", "), n: PLAN_LIMITS.pro.membersPerSharedSpace })
+              : tr("Pro is on in {spaces}. Everyone in it can now add up to {n} people.", { spaces: billing.proSpaces.map((x) => spaceLabelById(s?.spaces, x)).join(", "), n: PLAN_LIMITS.pro.membersPerSharedSpace })
           }
         />
       )}
       {billing.error && <Banner status="error" title={billing.error} />}
-      {trialSpace && <ProTrialCard spaceId={trialSpace.id} spaceName={trialSpace.name} />}
-      {trialSpace && <ProTrialTimeline spaceId={trialSpace.id} spaceName={trialSpace.name} />}
+      {trialSpace && <ProTrialCard spaceId={trialSpace.id} spaceName={spaceLabelById(s?.spaces, trialSpace)} />}
+      {trialSpace && <ProTrialTimeline spaceId={trialSpace.id} spaceName={spaceLabelById(s?.spaces, trialSpace)} />}
       <ProOffer session={billing.session} signedIn={billing.signedIn} />
     </VStack>
   );
