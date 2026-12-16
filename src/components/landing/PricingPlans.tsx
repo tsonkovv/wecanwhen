@@ -1,17 +1,19 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Icon } from "@/components/Icon";
 import Link from "next/link";
-import { billingEnv, visitorCurrency } from "@/lib/billing";
-import { FOUNDING_ANNUAL_CAP, FOUNDING_ENDS, LADDER_PRICES, primaryCurrency, yearlySavingPct, type LadderCurrency, type LadderPlan } from "@/lib/domain/priceLadder";
-import { SITE_LANG_INFO, sitePrice, type SiteLang } from "@/lib/site/t";
+import { billingEnv } from "@/lib/billing";
+import { FOUNDING_ANNUAL_CAP, LADDER_PRICES, yearlySavingPct, type LadderCurrency, type LadderPlan } from "@/lib/domain/priceLadder";
+import { SITE_LANG_INFO, sitePrice } from "@/lib/site/t";
 import { useSiteT } from "./SiteLang";
+import { endsLabel, LifetimeTicket } from "./LifetimeTicket";
+import { useLifetimeOffer, useSiteCurrency } from "./useLifetimeOffer";
 
 /**
  * Pro prices from the D86 ladder (founder 2026-12-16, src/lib/domain/priceLadder.ts):
  * €6.99 / 139 Kč monthly, €59.99 / 1,190 Kč yearly, and the founding yearly
- * €39.99 / 799 Kč for the first groups. The lifetime pass stays off the site until
- * Plamen OKs its terms. Per shared space the sponsor chooses (WCW-D22). Lists only Pro features that
+ * €39.99 / 799 Kč for the first groups, and the founding lifetime ticket under
+ * both plans (Plamen 2026-12-16, terms approved in PR 257). Per shared space the sponsor chooses (WCW-D22). Lists only Pro features that
  * are built (T-046). Every shared space can try Pro free for 7 days, no card
  * (WCW-D73); buying says "coming soon" until billing is switched on
  * (NEXT_PUBLIC_BILLING_ENABLED). Currency (WCW-D89): Czech leads with koruna, a
@@ -23,8 +25,8 @@ export function PricingPlans() {
   const [annual, setAnnual] = useState(true);
   const onSale = billingEnv().enabled;
   // The page is prerendered per language; the browser's region refines it after load.
-  const [main, setMain] = useState<LadderCurrency>(() => primaryCurrency(lang));
-  useEffect(() => setMain(visitorCurrency(lang)), [lang]); // eslint-disable-line react-hooks/set-state-in-effect -- region is only known in the browser
+  const main = useSiteCurrency(lang);
+  const life = useLifetimeOffer(main);
   const other: LadderCurrency = main === "EUR" ? "USD" : "EUR";
   const p = (c: LadderCurrency, plan: LadderPlan) => sitePrice(lang, c, LADDER_PRICES[c][plan]);
   const ends = endsLabel(lang);
@@ -65,6 +67,9 @@ export function PricingPlans() {
             <b>{t("Founding price {price} / year", { price: p(main, "foundingAnnual") })}</b>
             {", "}{t("kept while you stay subscribed. For the first {cap} groups, until {date}.", { cap, date: ends })}
           </p>
+          {life.open && (
+            <a href="#lifetime" className="lp-life-link">{t("Or pay once: {price} for life", { price: sitePrice(lang, main, life.amount) })}</a>
+          )}
           <ul>
             <li>{t("Up to 8 people, and it doesn’t count toward your 2 free spaces")}</li>
             <li>{t("Day by day: the hour you’re all free, nights included")}</li>
@@ -77,12 +82,8 @@ export function PricingPlans() {
           <p className="lp-muted">{t("Try it free for 7 days in any shared space. No card, nothing to cancel, and you keep everything you made.")}</p>
           <p className="lp-muted">{onSale ? t("Renews automatically until you cancel. Cancel any time; Pro stays on until the period ends.") : t("Buying Pro opens soon.")}</p>
         </article>
+        <LifetimeTicket currency={main} />
       </div>
     </>
   );
-}
-
-/** "31 March 2027", "31. března 2027": when the founding offer ends, in the page's language. */
-function endsLabel(lang: SiteLang): string {
-  return new Date(`${FOUNDING_ENDS}T12:00:00Z`).toLocaleDateString(SITE_LANG_INFO[lang].tag, { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).replace(/\.$/, "");
 }
