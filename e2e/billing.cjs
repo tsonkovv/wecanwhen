@@ -101,6 +101,7 @@ const json = (route, body, status = 200) => route.fulfill({ status, contentType:
   const buy = p.getByRole('button', { name: /Continue to payment/ });
   await buy.waitFor({ timeout: 10000 });
   ok(await buy.isEnabled(), 'signed in: purchase button is enabled');
+  ok(/start Pro right away/.test(await p.locator('#withdrawal-request').innerText()), 'the request to start Pro now sits by the pay button (withdrawal terms)');
   ok(await p.getByText('Space to upgrade').count() === 0, 'one eligible space (member-only space is not offered), no picker');
   await buy.click();
   await p.waitForURL('https://checkout.stripe.com/**', { timeout: 10000 });
