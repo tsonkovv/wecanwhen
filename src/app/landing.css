@@ -626,3 +626,27 @@
   .lp-ticket-body::after { left: calc(var(--lp-notch) * -1 - 1px); right: auto; top: auto; bottom: calc(var(--lp-notch) * -1); }
 }
 @media (prefers-reduced-motion: reduce) { .lp-ticket-meter i { animation: none; } }
+
+/* Free Together's own door from the first screen and the menu (WCW-143). */
+.lp-top-nav a.lp-top-ft { color: var(--ink); }
+.lp-door {
+  display: inline-flex; align-items: center; gap: 10px; margin-top: 16px; min-height: 44px; padding: 6px 16px 6px 8px;
+  border-radius: 999px; border: 1px solid var(--border); background: var(--surface); box-shadow: var(--shadow-low, none);
+  color: var(--ink); font-weight: 700; font-size: 15px; text-decoration: none; max-width: 100%;
+}
+.lp-door-text { display: flex; flex-direction: column; min-width: 0; line-height: 1.2; }
+.lp-door-text small { font-size: 13px; font-weight: 600; color: var(--muted); }
+.lp-door-week { display: inline-grid; grid-template-columns: repeat(4, 8px); gap: 3px; padding: 7px 8px; border-radius: 999px; background: var(--lilac-soft); flex: none; }
+.lp-door-week i { width: 8px; height: 14px; border-radius: 3px; border: 1.5px dashed color-mix(in srgb, var(--muted) 60%, transparent); box-sizing: border-box; }
+.lp-door-week i.on { background: var(--shared); border: 0; }
+.lp-door-week i.on + i.on { margin-left: -3px; width: 11px; border-radius: 0 3px 3px 0; }
+.lp-door-week i.on:has(+ i.on) { border-radius: 3px 0 0 3px; }
+@media (hover: hover) and (pointer: fine) { .lp-door:hover { border-color: var(--violet); } }
+@media (prefers-reduced-motion: no-preference) {
+  .lp-door { transition: transform 160ms cubic-bezier(.23, 1, .32, 1), border-color 140ms ease; }
+  .lp-door:active { transform: scale(0.97); }
+  .lp-door svg { transition: transform 160ms cubic-bezier(.23, 1, .32, 1); }
+  @media (hover: hover) and (pointer: fine) { .lp-door:hover svg { transform: translateX(2px); } }
+}
+.lp-menu-panel a.lp-menu-ft { justify-content: space-between; gap: 12px; white-space: nowrap; }
+.lp-menu-ft small { font-size: 12px; font-weight: 700; padding: 3px 8px; border-radius: 999px; background: var(--shared); color: #2E1649; }

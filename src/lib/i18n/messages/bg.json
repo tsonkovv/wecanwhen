@@ -1373,7 +1373,6 @@
   "Add your name (or a nickname) so they know who it’s from.": "Добави името си (или прякор), за да знаят от кого е.",
   "Tap at least one time you’re free.": "Отбележи поне едно свободно време.",
   "When are we both free this week?": "Кога сме свободни и двамата тази седмица?",
-  "Tap the times you’re free, send the link to your person, and see your overlap the moment they answer. No app, no sign-up.": "Отбележи кога имаш време, прати връзката на своя човек и виж общото време веднага щом отговори. Без приложение, без регистрация.",
   "e.g. Alex": "напр. Ани",
   "Get my link": "Вземи моята връзка",
   "When are you free?": "Кога имаш време?",
@@ -1385,10 +1384,8 @@
   "This link already has {n} people, the most it can hold.": "В тази връзка вече има {n} души, повече не се побират.",
   "{who} wants to know when you’re both free": "{who} иска да знае кога сте свободни и двамата",
   "{who} want to find time this week": "{who} искат да намерят време тази седмица",
-  "Tap the times you’re free. You’ll see the overlap straight after.": "Отбележи кога имаш време. Общото време ще видиш веднага след това.",
   "{who}’s times stay hidden until you answer.": "Часовете на {who} са скрити, докато не отговориш.",
   "Their times stay hidden until you answer.": "Техните часове са скрити, докато не отговориш.",
-  "No app, no sign-up.": "Без приложение, без регистрация.",
   "e.g. Sam": "напр. Сами",
   "Show our overlap": "Покажи общото ни време",
   "Already answered? See the result": "Вече си отговорил? Виж резултата",
@@ -2010,5 +2007,10 @@
   "{n} days of Pro for everyone in {space}. No card, nothing to cancel.": {
     "one": "{n} ден Pro за всички в {space}. Без карта, нищо за отказване.",
     "other": "{n} дни Pro за всички в {space}. Без карта, нищо за отказване."
-  }
+  },
+  "Tap your free times, send one link, see your overlap. No sign-up.": "Отбележи кога имаш време, прати една връзка и вижте общото време. Без регистрация.",
+  "Tap your free times to see the overlap.": "Отбележи кога имаш време и виж общото време.",
+  "Quick fill": "Бързо отбелязване",
+  "Every evening": "Всяка вечер",
+  "The weekend": "Уикендът"
 }
