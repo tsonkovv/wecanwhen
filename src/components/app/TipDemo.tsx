@@ -3,7 +3,7 @@ import type { TipDemo as Kind } from "@/lib/domain/tips";
 /**
  * The gesture a tip is about, drawn small (WCW-106): a finger presses and the menu
  * comes up, a row slides aside, a typed line turns into a chip, a stroke fills a
- * run of days. Static artwork, no words (so nothing to translate), colours from
+ * run of days, a tapped day opens its bubble. Static artwork, no words (so nothing to translate), colours from
  * theme tokens. It loops quietly while the tip is open; with reduced motion it
  * holds its last frame (tips.css).
  */
@@ -52,6 +52,19 @@ export function TipDemo({ kind }: { kind: Kind }) {
             </g>
           ))}
           <circle className="td-finger" cx="15" cy="28" r="6" />
+        </>
+      )}
+      {kind === "tap" && (
+        <>
+          {[0, 1, 2, 3, 4].map((i) => <rect key={i} className="td-day" x={8 + i * 17} y="4" width="14" height="16" rx="4" />)}
+          <rect className="td-mark" x="42" y="4" width="14" height="16" rx="4" />
+          <g className="td-menu">
+            <rect className="td-card" x="14" y="24" width="70" height="28" rx="6" />
+            <rect className="td-line" x="20" y="31" width="26" height="6" rx="3" />
+            <rect className="td-line" x="51" y="31" width="26" height="6" rx="3" />
+            <rect className="td-line" x="20" y="41" width="26" height="6" rx="3" />
+          </g>
+          <circle className="td-finger" cx="49" cy="12" r="6" />
         </>
       )}
     </svg>

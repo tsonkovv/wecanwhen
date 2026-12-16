@@ -21,6 +21,16 @@ import type { IconName } from "@/components/Icon";
  */
 export const TIPS: TipDef[] = [
   {
+    // WCW-069 step 11: the first thing a new person sees on Today.
+    id: "day-tap",
+    at: ".week-strip",
+    on: "/app",
+    title: msg("Tap a day"),
+    body: msg("Your buttons open for that day. Pick one and it’s marked, so the others see when you’re free."),
+    done: msg("Marked. The buttons under your week mark today in one tap."),
+    demo: "tap",
+  },
+  {
     id: "hold",
     at: "[data-hold-key]",
     title: msg("Press and hold an item"),
