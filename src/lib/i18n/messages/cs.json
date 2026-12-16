@@ -1958,5 +1958,5 @@
   "shift|Edit": "Upravit",
   "You’re in {space} with {name}": "Jsi v prostoru {space} s {name}",
   "You’re in {space}": "Jsi v prostoru {space}",
-  "{name} joined {space}": "{name} se přidává do prostoru {space}"
+  "{name} joined {space}": "{name} je teď v prostoru {space}"
 }

@@ -1958,5 +1958,5 @@
   "shift|Edit": "Edytuj",
   "You’re in {space} with {name}": "Jesteś w {space} z {name}",
   "You’re in {space}": "Jesteś w {space}",
-  "{name} joined {space}": "{name} dołącza do {space}"
+  "{name} joined {space}": "{name} jest teraz w {space}"
 }
