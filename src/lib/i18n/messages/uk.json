@@ -2122,5 +2122,22 @@
   "and times marked another way": "і час, позначений інакше",
   "Mark this day": "Познач цей день",
   "Paint more days": "Позначити більше днів",
-  "Away": "Немає"
+  "Away": "Немає",
+  "Before you go": "Перш ніж піти",
+  "Two simple ways to keep Pro in {space}, at today’s prices.": "Два прості способи залишити Pro у {space} за сьогоднішніми цінами.",
+  "Pay once · {price}": "Оплатити один раз · {price}",
+  "Pro for this space for as long as WeCanWhen runs.": "Pro для цього простору, доки працює WeCanWhen.",
+  "Monthly · {price}": "Щомісяця · {price}",
+  "No thanks": "Ні, дякую",
+  "Day {n}": "День {n}",
+  "Pro is on for everyone in {space}.": "Pro увімкнено для всіх у {space}.",
+  "{space} goes back to Free. Nothing is lost.": "{space} повертається на Free. Нічого не втрачається.",
+  "How the free trial works": "Як працює безкоштовний пробний період",
+  "No card needed. Nothing to cancel.": "Без картки. Нічого не треба скасовувати.",
+  "We remind you: {n} days of Pro left.": {
+    "one": "Нагадаємо: лишився {n} день Pro.",
+    "few": "Нагадаємо: лишилося {n} дні Pro.",
+    "many": "Нагадаємо: лишилося {n} днів Pro.",
+    "other": "Нагадаємо: лишилося {n} дня Pro."
+  }
 }

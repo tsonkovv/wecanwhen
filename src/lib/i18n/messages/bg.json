@@ -1982,5 +1982,20 @@
   "and times marked another way": "и часове, отбелязани другояче",
   "Mark this day": "Отбележи този ден",
   "Paint more days": "Отбележи още дни",
-  "Away": "Отсъствам"
+  "Away": "Отсъствам",
+  "Before you go": "Преди да тръгнеш",
+  "Two simple ways to keep Pro in {space}, at today’s prices.": "Два лесни начина да запазиш Pro в {space} на днешните цени.",
+  "Pay once · {price}": "Плати веднъж · {price}",
+  "Pro for this space for as long as WeCanWhen runs.": "Pro за това пространство, докато WeCanWhen работи.",
+  "Monthly · {price}": "Месечно · {price}",
+  "No thanks": "Не, благодаря",
+  "Day {n}": "Ден {n}",
+  "Pro is on for everyone in {space}.": "Pro е включен за всички в {space}.",
+  "{space} goes back to Free. Nothing is lost.": "{space} се връща към Free. Нищо не се губи.",
+  "How the free trial works": "Как работи безплатният пробен период",
+  "No card needed. Nothing to cancel.": "Без карта. Няма нищо за отказване.",
+  "We remind you: {n} days of Pro left.": {
+    "one": "Ще ти напомним: остава {n} ден Pro.",
+    "other": "Ще ти напомним: остават {n} дни Pro."
+  }
 }

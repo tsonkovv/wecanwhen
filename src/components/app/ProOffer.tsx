@@ -1,6 +1,11 @@
 "use client";
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { Badge } from "@astryxdesign/core/Badge";
+import { BottomSheet } from "@astryxdesign/core/BottomSheet";
+import { Heading } from "@astryxdesign/core/Heading";
+import { Icon } from "@astryxdesign/core/Icon";
+import { IconButton } from "@astryxdesign/core/IconButton";
 import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
 import { Collapsible } from "@astryxdesign/core/Collapsible";
@@ -32,7 +37,10 @@ import {
 import { LADDER_ON } from "@/lib/domain/priceLadder";
 import { PLAN_LIMITS } from "@/lib/domain/entitlements";
 import { activeLang, tr, trNode } from "@/lib/i18n";
-import { prefersReducedMotion } from "@/lib/prefs";
+import { haptic, prefersReducedMotion } from "@/lib/prefs";
+import { glyph } from "@/components/ui/glyph";
+import { countCheckoutOpened } from "@/lib/cloud/proExperiment";
+import { linkedMoment, type CheckoutMoment, type ProMoment } from "@/lib/domain/proMoments";
 import { InPagePayment } from "./InPagePayment";
 
 /** Set by the cloud sign-in (WCW-018). Until then the purchase form is not shown. */
@@ -44,6 +52,15 @@ export interface CloudBillingSession {
   isSponsor: boolean;
   /** Account email, to prefill the receipt address in the in-page payment form (WCW-130). */
   email?: string | null;
+}
+
+/** The exit offer shows at most once per visit (this tab's session). Holds no personal data. */
+const EXIT_KEY = "wcw.proExitShown";
+function exitOfferDue(): boolean {
+  try { return window.sessionStorage.getItem(EXIT_KEY) !== "1"; } catch { return false; }
+}
+function markExitShown() {
+  try { window.sessionStorage.setItem(EXIT_KEY, "1"); } catch {}
 }
 
 function disabledLabel(enabled: boolean, signedIn: boolean): string {
@@ -70,6 +87,12 @@ export function ProOffer({ session = null, signedIn = !!session }: { session?: C
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [returned, setReturned] = useState<"success" | "cancelled" | null>(null);
+  /** Which moment linked here (`?from=`), counted when checkout opens (WCW-142). */
+  const [from, setFrom] = useState<ProMoment | null>(null);
+  /** Set once a plan was picked in the exit offer: that checkout counts as "exit". */
+  const [viaExit, setViaExit] = useState(false);
+  /** The exit offer, once per visit; `then` runs if the person still leaves. */
+  const [exit, setExit] = useState<{ then: (() => void) | null } | null>(null);
   /** A `?plan=` link brings the plan picker into view once that plan can show. */
   const [linked, setLinked] = useState<CheckoutPlan | null>(null);
 
@@ -81,6 +104,7 @@ export function ProOffer({ session = null, signedIn = !!session }: { session?: C
     if (wanted && c !== "success") setSpaceId(wanted); // "See Pro" from a full space
     const linked = linkedPlan(window.location.search); // the landing's lifetime ticket (WCW-D92)
     if (linked) { setPlan(linked); setLinked(linked); }
+    setFrom(linkedMoment(window.location.search));
 
     setCurrency(visitorCurrency(activeLang())); // WCW-D89: Kč for Czech, € in the euro area, $ elsewhere
   }, []);
@@ -104,6 +128,43 @@ export function ProOffer({ session = null, signedIn = !!session }: { session?: C
   const chosen: CheckoutPlan = plan === "lifetime" && !offers.lifetime ? "annual" : plan;
   const checkoutPlan: CheckoutPlan = chosen === "annual" && offers.annual ? "foundingAnnual" : chosen;
   const canBuy = env.enabled && !!session && !!spaceId;
+  const router = useRouter();
+  const spaceName = session?.upgradableSpaces.find((s) => s.id === spaceId)?.name ?? "";
+
+  /**
+   * WCW-142 exit offer: when someone leaves the Pro page or comes back from a
+   * cancelled checkout without buying, offer pay-once lifetime (while places
+   * last) or monthly, at today's prices. No new discount. Once per visit.
+   */
+  function offerExit(then: (() => void) | null): boolean {
+    if (!canBuy || !exitOfferDue()) return false;
+    markExitShown();
+    setExit({ then });
+    return true;
+  }
+  function leaveExit() {
+    const then = exit?.then;
+    setExit(null);
+    then?.();
+  }
+  function pickFromExit(pl: CheckoutPlan) {
+    haptic("select");
+    setPlan(pl);
+    setViaExit(true);
+    setExit(null);
+    document.getElementById("pro-plans")?.scrollIntoView({ block: "start", behavior: prefersReducedMotion() ? "auto" : "smooth" });
+  }
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- opens once, after the session has arrived from the server
+    if (returned === "cancelled" && canBuy) offerExit(null);
+  }, [returned, canBuy]); // eslint-disable-line react-hooks/exhaustive-deps -- offerExit only reads this render
+
+  function startCheckout() {
+    if (!session) return;
+    countCheckoutOpened(spaceId, viaExit ? "exit" : (from ?? "direct") satisfies CheckoutMoment);
+    if (elementsKey) setPaying({ spaceId, plan: checkoutPlan, currency, price });
+    else void go(() => createCheckout(env, session.accessToken, spaceId, checkoutPlan, currency));
+  }
 
   async function go(fn: () => Promise<string>) {
     setBusy(true);
@@ -211,11 +272,7 @@ export function ProOffer({ session = null, signedIn = !!session }: { session?: C
           width="100%"
           label={busy ? tr("Opening secure checkout…") : tr("Continue to payment · {price}", { price })}
           isLoading={busy}
-          onClick={() =>
-            elementsKey
-              ? setPaying({ spaceId, plan: checkoutPlan, currency, price })
-              : go(() => createCheckout(env, session.accessToken, spaceId, checkoutPlan, currency))
-          }
+          onClick={startCheckout}
         />
       ) : env.enabled && !signedIn ? (
         <Button variant="primary" size="lg" width="100%" label={tr("Sign in to get Pro")} href="/app/you" />
@@ -245,6 +302,30 @@ export function ProOffer({ session = null, signedIn = !!session }: { session?: C
           <Text type="supporting" color="secondary" textWrap="pretty">{tr("Pro covers one shared space you choose. Your personal space is always free.")}</Text>
         </VStack>
       </Collapsible>
+      <Button variant="secondary" width="100%" label={tr("Back to Today")} onClick={() => { if (!offerExit(() => router.push("/app"))) router.push("/app"); }} />
+
+      <BottomSheet isOpen={!!exit} onOpenChange={(o) => { if (!o) leaveExit(); }} label={tr("Before you go")} height="hug" padding={4}>
+        <VStack gap={4} id="pro-exit-offer">
+          <VStack gap={1}>
+            <HStack gap={2} vAlign="center" hAlign="between">
+              <Heading level={2}>{tr("Before you go")}</Heading>
+              <IconButton size="lg" label={tr("Close")} variant="ghost" icon={<Icon icon={glyph("x")} />} onClick={() => { haptic("soft"); leaveExit(); }} />
+            </HStack>
+            <Text color="secondary" textWrap="pretty">{tr("Two simple ways to keep Pro in {space}, at today’s prices.", { space: spaceName })}</Text>
+          </VStack>
+          {offers.lifetime && (
+            <VStack gap={1}>
+              <Button variant="primary" size="lg" width="100%" label={tr("Pay once · {price}", { price: fp.lifetime })} onClick={() => pickFromExit("lifetime")} />
+              <Text type="supporting" color="secondary" textWrap="pretty" justify="center">{tr("Pro for this space for as long as WeCanWhen runs.")}</Text>
+            </VStack>
+          )}
+          <VStack gap={1}>
+            <Button variant={offers.lifetime ? "secondary" : "primary"} size="lg" width="100%" label={tr("Monthly · {price}", { price: p.monthly })} onClick={() => pickFromExit("monthly")} />
+            <Text type="supporting" color="secondary" textWrap="pretty" justify="center">{tr("Charged every month until you cancel.")}</Text>
+          </VStack>
+          <Button variant="ghost" width="100%" label={tr("No thanks")} onClick={leaveExit} />
+        </VStack>
+      </BottomSheet>
     </VStack>
   );
 }
