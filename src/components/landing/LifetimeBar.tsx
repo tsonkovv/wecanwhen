@@ -14,7 +14,7 @@ export function LifetimeBar() {
   const currency = useSiteCurrency(lang);
   const o = useLifetimeOffer(currency);
   if (!o.open) return null;
-  const price = sitePrice(lang, currency, o.amount);
+  const price = sitePrice(lang, currency, o.amount).replace(/\s/g, "\u00a0");
   return (
     <p className="lp-lifebar">
       <span>
