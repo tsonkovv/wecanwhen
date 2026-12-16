@@ -2159,5 +2159,22 @@
   "Play again": "Odtwórz ponownie",
   "Step {n}": "Krok {n}",
   "Show the next step": "Pokaż następny krok",
-  "There it is. Open it from the Home Screen and sign in once with an emailed code.": "Gotowe. Otwórz ją z ekranu początkowego i zaloguj się raz kodem z e-maila."
+  "There it is. Open it from the Home Screen and sign in once with an emailed code.": "Gotowe. Otwórz ją z ekranu początkowego i zaloguj się raz kodem z e-maila.",
+  "Pro for this space for as long as WeCanWhen runs.": "Pro dla tej przestrzeni, dopóki działa WeCanWhen.",
+  "Before you go": "Zanim wyjdziesz",
+  "No card needed. Nothing to cancel.": "Bez karty. Nie trzeba niczego anulować.",
+  "How the free trial works": "Jak działa darmowy okres próbny",
+  "We remind you: {n} days of Pro left.": {
+    "one": "Przypomnimy: został {n} dzień Pro.",
+    "few": "Przypomnimy: zostały {n} dni Pro.",
+    "many": "Przypomnimy: zostało {n} dni Pro.",
+    "other": "Przypomnimy: zostało {n} dnia Pro."
+  },
+  "No thanks": "Nie, dziękuję",
+  "Two simple ways to keep Pro in {space}, at today’s prices.": "Dwa proste sposoby, by zachować Pro w {space}, w dzisiejszych cenach.",
+  "Monthly · {price}": "Miesięcznie · {price}",
+  "{space} goes back to Free. Nothing is lost.": "{space} wraca do Free. Nic nie przepada.",
+  "Pro is on for everyone in {space}.": "Pro działa dla wszystkich w {space}.",
+  "Pay once · {price}": "Zapłać raz · {price}",
+  "Day {n}": "Dzień {n}"
 }
