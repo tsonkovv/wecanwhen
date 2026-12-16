@@ -25,9 +25,9 @@ export const LEGAL = {
   /** Hostinger support article "How long Hostinger keeps website access logs": up to 7 days. */
   /** How long Hostinger keeps website access logs, e.g. "30 days". */
   hostingLogRetention: "up to 7 days" as string | null,
-  /** Supabase Free plan (checked 2026-12-15) has no automatic backups; Pro keeps 7 daily ones. Update if WCW-D30 buys backups. */
+  /** WCW-D91 (2026-12-16): our own nightly encrypted backups (private brain repo, tools/db-backup), each deleted after 30 days. */
   /** How long database backups are kept, e.g. "7 days" (depends on the Supabase plan). */
-  backupRetention: "none on our current database plan; if we turn on daily backups, each one expires within 7 days" as string | null,
+  backupRetention: "one encrypted copy every night, each deleted after 30 days, so data you delete is gone from backups within 30 days" as string | null,
   /** Out-of-court consumer dispute body, e.g. "the Czech Trade Inspection Authority (ČOI), adr.coi.cz". */
   adrBody: null as string | null,
   /** Proposed by Claude (T-033), founder to confirm. */
