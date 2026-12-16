@@ -1,0 +1,117 @@
+/* Home Screen install, played (WCW-131, InstallDemo.tsx). A drawn phone with its own
+   fixed palette (it pictures Safari, which looks the same in either theme); only the
+   accent follows the theme. Base styles are the finished still of each frame, so
+   reduced motion simply shows the pictures. */
+.idm {
+  --idm-accent: var(--color-accent, #8A62D6);
+  --idm-on-accent: var(--color-on-accent, #fff);
+  --idm-ink: #1c1626;
+  --idm-faint: #e6e1ee;
+  --idm-ms: 2600ms;
+  display: flex; flex-direction: column; align-items: center; gap: 10px;
+}
+.idm-phone {
+  position: relative; display: block; width: 200px; height: 220px; padding: 6px;
+  border: 0; border-radius: 30px 30px 22px 22px; cursor: pointer;
+  background: #1A1225; box-shadow: 0 0 0 1px rgba(255, 255, 255, .12), 0 18px 36px -18px rgba(46, 22, 73, .55);
+  -webkit-tap-highlight-color: transparent;
+}
+.idm-phone:focus-visible { outline: 2px solid var(--idm-accent); outline-offset: 3px; }
+.idm-screen {
+  position: relative; display: block; width: 188px; height: 208px; overflow: hidden;
+  border-radius: 24px 24px 16px 16px; background: #fbfafd; color: var(--idm-ink);
+  font: 600 10px/1.15 system-ui, -apple-system, sans-serif; text-align: left;
+}
+/* The web page behind Safari's bar. */
+.idm-page { position: absolute; inset: 14px 14px auto; display: flex; flex-direction: column; gap: 7px; }
+.idm-page i { display: block; height: 8px; border-radius: 4px; background: var(--idm-faint); }
+.idm-page i.is-short { width: 60%; }
+.idm-page .idm-logo { width: 34px; height: 34px; border-radius: 10px; background: color-mix(in oklch, var(--idm-accent) 30%, #fff); margin-bottom: 4px; }
+.idm-bar { position: absolute; left: 8px; right: 8px; bottom: 8px; height: 30px; display: flex; align-items: center; gap: 6px; }
+.idm-url { flex: 1; height: 26px; border-radius: 99px; background: #efecf3; display: grid; place-items: center; font-weight: 500; font-size: 9px; color: #6b6478; }
+.idm-btn { width: 26px; height: 26px; flex: none; border-radius: 99px; display: grid; place-items: center; background: #efecf3; font-size: 13px; }
+/* Share sheet and the Add sheet slide up from the bottom, like Safari's. */
+.idm-sheet {
+  position: absolute; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; gap: 6px;
+  padding: 8px 10px 12px; border-radius: 16px 16px 0 0; background: #fff;
+  box-shadow: 0 -8px 24px -12px rgba(28, 22, 38, .35);
+  transform: translateY(105%);
+}
+.idm-share-sheet { height: 130px; }
+.idm-grab { align-self: center; width: 28px; height: 4px; border-radius: 4px; background: var(--idm-faint); }
+.idm-row { height: 20px; border-radius: 7px; display: flex; align-items: center; gap: 6px; padding: 0 8px; white-space: nowrap; overflow: hidden; }
+.idm-row.is-faint { background: #f3f0f7; }
+.idm-row b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
+.idm-add-sheet { height: 150px; gap: 12px; }
+.idm-add-top { display: flex; justify-content: space-between; align-items: center; }
+.idm-faintpill { display: block; width: 40px; height: 8px; border-radius: 4px; background: var(--idm-faint); }
+.idm-add { padding: 4px 10px; border-radius: 99px; color: var(--idm-accent); font-weight: 700; font-size: 11px; }
+.idm-add-app { display: flex; align-items: center; gap: 8px; }
+.idm-add-app img { border-radius: 7px; }
+.idm-add-app b { font-size: 11px; }
+.idm-toggle { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-weight: 500; font-size: 9px; color: #6b6478; }
+.idm-toggle i { flex: none; width: 24px; height: 14px; border-radius: 99px; background: #34c759; position: relative; }
+.idm-toggle i::after { content: ""; position: absolute; right: 2px; top: 2px; width: 10px; height: 10px; border-radius: 99px; background: #fff; }
+/* The payoff: a Home Screen, WeCanWhen in the last free place. */
+.idm-home {
+  position: absolute; inset: 0; padding: 22px 18px; display: grid; grid-template-columns: repeat(4, 1fr); grid-auto-rows: 52px; gap: 6px 10px; justify-items: center;
+  background: linear-gradient(160deg, #3b2a63, #8a62d6 60%, #ffb38c); opacity: 0; visibility: hidden;
+}
+.idm-home > i { width: 30px; height: 30px; border-radius: 8px; background: rgba(255, 255, 255, .28); }
+.idm-home-app { display: flex; flex-direction: column; align-items: center; gap: 3px; color: #fff; }
+.idm-home-app img { border-radius: 8px; box-shadow: 0 0 0 2px #fff, 0 6px 14px -4px rgba(0, 0, 0, .4); }
+.idm-home-app small { font-size: 7.5px; font-weight: 600; }
+
+/* Which frame is on. */
+.idm[data-frame="1"] .idm-share-sheet { transform: none; }
+.idm[data-frame="2"] .idm-add-sheet { transform: none; }
+.idm[data-frame="2"] .idm-share-sheet { transform: none; opacity: 0; }
+.idm[data-frame="3"] .idm-home { opacity: 1; visibility: visible; }
+
+/* What to tap now: ringed in the accent (the still picture). */
+.idm [data-hot] { box-shadow: 0 0 0 2px var(--idm-accent); background: color-mix(in oklch, var(--idm-accent) 16%, #fff); }
+
+/* The finger, resting on this frame's button. */
+.idm-finger { position: absolute; left: 0; top: 0; width: 26px; height: 26px; margin: -13px 0 0 -13px; pointer-events: none; transform: translate(var(--fx), var(--fy)); }
+.idm-finger i { display: block; width: 100%; height: 100%; border-radius: 99px; background: var(--idm-accent); opacity: .5; box-shadow: 0 2px 6px rgba(28, 22, 38, .3); }
+.idm[data-frame="0"] .idm-finger { --fx: 163px; --fy: 185px; }
+.idm[data-frame="1"] .idm-finger { --fx: 96px; --fy: 156px; }
+.idm[data-frame="2"] .idm-finger { --fx: 160px; --fy: 74px; }
+
+.idm-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; margin: 0; padding: 0; }
+.idm-caption { margin: 0; min-height: 2.6em; max-width: 300px; text-align: center; text-wrap: pretty; font-size: 14px; line-height: 1.3; }
+.idm-steps { display: flex; align-items: center; gap: 8px; }
+.idm-step {
+  width: 30px; height: 30px; border-radius: 99px; display: grid; place-items: center; cursor: pointer;
+  border: 1.5px solid color-mix(in oklch, var(--idm-accent) 45%, transparent); background: transparent;
+  color: inherit; font-family: inherit; font-size: 12px; font-weight: 700; line-height: 1;
+}
+.idm-step[aria-current] { border-color: var(--idm-accent); box-shadow: 0 0 0 3px color-mix(in oklch, var(--idm-accent) 22%, transparent); }
+.idm-step[data-done] { border-color: var(--idm-accent); background: var(--idm-accent); color: var(--idm-on-accent); }
+.idm-again { border: 0; background: none; padding: 6px 8px; color: var(--idm-accent); font-family: inherit; font-size: 13px; font-weight: 600; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .idm-sheet { transition: transform 420ms cubic-bezier(.2, .8, .2, 1), opacity 240ms ease-out; }
+  .idm-home { transition: opacity 360ms ease-out, visibility 0s; }
+  /* While it plays (or a picked step repeats), the finger comes in, presses, lets go;
+     the button lights as it is pressed, and the next frame answers the tap. */
+  .idm[data-play] .idm-finger, .idm[data-manual] .idm-finger { animation: idm-tap var(--idm-ms) cubic-bezier(.3, .7, .3, 1) both; }
+  .idm[data-manual] .idm-finger { animation-iteration-count: infinite; }
+  .idm[data-play] [data-hot], .idm[data-manual] [data-hot] { animation: idm-hot var(--idm-ms) ease-out both; }
+  .idm[data-manual] [data-hot] { animation-iteration-count: infinite; }
+  .idm[data-frame="3"] .idm-home-app { animation: idm-pop 640ms cubic-bezier(.34, 1.56, .64, 1) 280ms both; }
+  .idm-step[data-done] svg { animation: idm-pop 420ms cubic-bezier(.34, 1.56, .64, 1) both; }
+}
+@keyframes idm-tap {
+  0% { transform: translate(calc(var(--fx) + 30px), calc(var(--fy) + 40px)); opacity: 0; }
+  35% { transform: translate(var(--fx), var(--fy)); opacity: 1; }
+  62% { transform: translate(var(--fx), var(--fy)) scale(1); }
+  70% { transform: translate(var(--fx), var(--fy)) scale(.76); }
+  80% { transform: translate(var(--fx), var(--fy)) scale(1); opacity: 1; }
+  100% { transform: translate(var(--fx), var(--fy)); opacity: 0; }
+}
+@keyframes idm-hot {
+  0%, 64% { box-shadow: 0 0 0 2px transparent; }
+  70%, 100% { box-shadow: 0 0 0 2px var(--idm-accent); }
+}
+@keyframes idm-pop { from { opacity: 0; transform: scale(.4); } }

@@ -35,9 +35,17 @@ const guideState = (p) => p.evaluate(() => JSON.parse(localStorage.getItem('wcw-
   ok(await tour.getByRole('heading', { name: 'Put it on your Home Screen' }).isVisible(), 'phone: first card after setup is put it on the Home Screen (WCW-131)');
   ok(await p.evaluate(() => document.activeElement?.classList.contains('guide-card')), 'focus moves into the card');
   const how = tour.getByRole('list', { name: 'How to add it' });
-  ok(await how.locator('.ic-step').count() === 3, 'iPhone: three drawn steps');
-  ok(await how.getByText(/Add to Home Screen/).first().isVisible(), 'iPhone: Safari’s Add to Home Screen step');
-  ok(await tour.getByText(/sign in there/).isVisible(), 'says to sign in once in the Home Screen app');
+  ok(await how.locator('li').count() === 3, 'iPhone: three steps for screen readers');
+  // The played demo (WCW-131): it walks Share → Add to Home Screen → Add, ticking each step, then lands on the Home Screen.
+  const demo = p.locator('.guide-card .idm');
+  ok(await demo.getAttribute('data-frame') === '0' && /In Safari, tap/.test(await demo.locator('.idm-caption').textContent()), 'demo starts on Safari’s Share step');
+  await p.waitForFunction(() => document.querySelector('.guide-card .idm')?.getAttribute('data-frame') === '3', null, { timeout: 12000 });
+  ok(await demo.locator('.idm-step[data-done]').count() === 3, 'demo plays through and ticks all three steps');
+  ok(/sign in once/.test(await demo.locator('.idm-caption').textContent()), 'ends by saying to sign in once in the Home Screen app');
+  await demo.getByRole('button', { name: 'Step 2' }).click();
+  ok(await demo.getAttribute('data-frame') === '1' && /Add to Home Screen/.test(await demo.locator('.idm-caption').textContent()), 'a step number jumps to that step');
+  await demo.getByRole('button', { name: 'Show the next step' }).click();
+  ok(await demo.getAttribute('data-frame') === '2', 'a tap on the drawing shows the next step');
   ok(await p.locator('.ic-pointer').isVisible(), 'points at Safari’s buttons');
   const card0 = await p.locator('.guide-card').boundingBox();
   const vp0 = p.viewportSize();
