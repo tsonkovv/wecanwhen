@@ -16,20 +16,52 @@
 
 /* ------------------------------------------------------------------ catalogue */
 
+/**
+ * Recurring Pro prices. The first four are the launch prices (D34); with the
+ * price ladder (WCW-D86, T-061) the yearly €39.99 / 799 Kč becomes the founding
+ * yearly price and the _v2 keys are the ladder's monthly and yearly list prices.
+ */
 export const PRO_PRICES = {
   wcw_pro_monthly_eur: { plan: "monthly", interval: "month", currency: "EUR", amountMinor: 499 },
   wcw_pro_annual_eur: { plan: "annual", interval: "year", currency: "EUR", amountMinor: 3999 },
   wcw_pro_monthly_czk: { plan: "monthly", interval: "month", currency: "CZK", amountMinor: 9900 },
   wcw_pro_annual_czk: { plan: "annual", interval: "year", currency: "CZK", amountMinor: 79900 },
+  wcw_pro_monthly_v2_eur: { plan: "monthly", interval: "month", currency: "EUR", amountMinor: 699 },
+  wcw_pro_annual_v2_eur: { plan: "annual", interval: "year", currency: "EUR", amountMinor: 5999 },
+  wcw_pro_monthly_v2_czk: { plan: "monthly", interval: "month", currency: "CZK", amountMinor: 13900 },
+  wcw_pro_annual_v2_czk: { plan: "annual", interval: "year", currency: "CZK", amountMinor: 119000 },
+} as const;
+/** One-time founding lifetime (WCW-D86): Pro for one space with no end date. */
+export const LIFETIME_PRICES = {
+  wcw_pro_lifetime_eur: { plan: "lifetime", currency: "EUR", amountMinor: 14900 },
+  wcw_pro_lifetime_czk: { plan: "lifetime", currency: "CZK", amountMinor: 299000 },
 } as const;
 export type ProLookupKey = keyof typeof PRO_PRICES;
-export type Plan = "monthly" | "annual";
+export type LifetimeLookupKey = keyof typeof LIFETIME_PRICES;
+export type Plan = "monthly" | "annual" | "foundingAnnual" | "lifetime";
 export type BillingCurrency = "EUR" | "CZK";
 
-export const lookupKeyFor = (plan: Plan, currency: BillingCurrency) =>
-  `wcw_pro_${plan}_${currency.toLowerCase()}` as ProLookupKey;
+/**
+ * The plan the browser named, mapped to an allowlisted price. Without the
+ * ladder only monthly and annual exist, at the launch prices. With it, annual
+ * is the list price, foundingAnnual the old yearly price and lifetime one-time.
+ */
+export function lookupKeyFor(plan: Plan, currency: BillingCurrency, ladder = false): ProLookupKey | LifetimeLookupKey {
+  const c = currency.toLowerCase() as "eur" | "czk";
+  if (!ladder) {
+    if (plan === "monthly" || plan === "annual") return `wcw_pro_${plan}_${c}`;
+    throw new BillingError(400, "This plan is not on sale", "bad_request");
+  }
+  switch (plan) {
+    case "monthly": return `wcw_pro_monthly_v2_${c}`;
+    case "annual": return `wcw_pro_annual_v2_${c}`;
+    case "foundingAnnual": return `wcw_pro_annual_${c}`;
+    case "lifetime": return `wcw_pro_lifetime_${c}`;
+  }
+}
 
 const isProLookupKey = (k: unknown): k is ProLookupKey => typeof k === "string" && k in PRO_PRICES;
+const isLifetimeLookupKey = (k: unknown): k is LifetimeLookupKey => typeof k === "string" && k in LIFETIME_PRICES;
 
 /* ------------------------------------------------------------------ Stripe shapes (subset) */
 
@@ -51,6 +83,17 @@ export interface StripeSubscriptionLike {
   metadata: Record<string, string>;
   items: { data: Array<{ current_period_end: number; price: StripePriceLike }> };
 }
+/** A Checkout Session in payment mode (lifetime), with its line items expanded. */
+export interface StripeCheckoutSessionLike {
+  id: string;
+  mode: string;
+  payment_status: string;
+  customer: string | { id: string } | null;
+  payment_intent: string | { id: string } | null;
+  created: number;
+  metadata: Record<string, string> | null;
+  line_items?: { data: Array<{ price: StripePriceLike | null }> } | null;
+}
 export interface StripeEventLike {
   id: string;
   type: string;
@@ -66,6 +109,10 @@ export interface BillingStore {
   finishEvent(id: string, outcome: string, error?: string): Promise<void>;
   applySubscription(snapshot: SubscriptionSnapshot): Promise<string>;
   revokeForRefund(customerId: string, chargeCreatedIso: string, reason: string): Promise<string | null>;
+  applyLifetime(pass: LifetimeSnapshot): Promise<string>;
+  /** Returns the pass's session id, or null if that payment was not a lifetime pass. */
+  revokeLifetimeForRefund(paymentIntentId: string, reason: string): Promise<string | null>;
+  foundingStatus(): Promise<FoundingStatus>;
   getCustomer(userId: string): Promise<string | null>;
   linkCustomer(userId: string, customerId: string): Promise<string>;
 }
@@ -76,7 +123,11 @@ export interface UserScope {
   checkoutEligibility(spaceId: string): Promise<{ user_id: string; space_id: string; space_name: string }>;
 }
 
+export interface FoundingStatus { annual_open: boolean; lifetime_open: boolean; annual_sold: number; lifetime_sold: number }
+
 export interface CheckoutSessionParams {
+  /** subscription for recurring prices, payment for the one-time lifetime price. */
+  mode: "subscription" | "payment";
   customer: string;
   priceId: string;
   spaceId: string;
@@ -89,7 +140,8 @@ export interface CheckoutSessionParams {
 export interface StripeGateway {
   retrieveSubscription(id: string): Promise<StripeSubscriptionLike>;
   cancelSubscriptionNow(id: string): Promise<void>;
-  priceIdForLookupKey(key: ProLookupKey): Promise<string | null>;
+  retrieveCheckoutSession(id: string): Promise<StripeCheckoutSessionLike>;
+  priceIdForLookupKey(key: ProLookupKey | LifetimeLookupKey): Promise<string | null>;
   createCustomer(userId: string, idempotencyKey: string): Promise<string>;
   createCheckoutSession(p: CheckoutSessionParams, idempotencyKey: string): Promise<{ url: string }>;
   createPortalSession(customerId: string, returnUrl: string): Promise<{ url: string }>;
@@ -102,6 +154,8 @@ export interface BillingConfig {
   allowedOrigins?: string[];
   /** Refuse live-mode events unless the founder has switched billing to live. */
   liveMode: boolean;
+  /** Price ladder (WCW-D86) on sale: WCW_PRICE_LADDER=on. Off: launch prices only. */
+  ladder?: boolean;
 }
 
 export class BillingError extends Error {
@@ -185,6 +239,54 @@ async function reconcile(subId: string, d: WebhookDeps): Promise<string> {
   return d.store.applySubscription(snap);
 }
 
+/* ------------------------------------------------------------------ lifetime (one-time) */
+
+export interface LifetimeSnapshot {
+  session_id: string;
+  payment_intent_id: string;
+  customer_id: string;
+  space_id: string | null;
+  sponsor_id: string | null;
+  price_lookup_key: LifetimeLookupKey;
+  currency: string;
+  amount_minor: number;
+  paid_at: string;
+}
+
+const idOf = (v: string | { id: string } | null | undefined) => (v == null ? null : typeof v === "string" ? v : v.id);
+
+/** null = not a paid WeCanWhen lifetime purchase (ignored, never grants anything). */
+export function snapshotFromLifetimeSession(s: StripeCheckoutSessionLike): LifetimeSnapshot | null {
+  if (s.mode !== "payment" || s.payment_status !== "paid") return null;
+  const items = s.line_items?.data ?? [];
+  if (items.length !== 1 || !items[0].price) return null;
+  const price = items[0].price;
+  const key = price.lookup_key;
+  if (!isLifetimeLookupKey(key) || price.recurring || price.unit_amount == null) return null;
+  const pi = idOf(s.payment_intent);
+  const customer = idOf(s.customer);
+  if (!pi || !customer) return null;
+  return {
+    session_id: s.id,
+    payment_intent_id: pi,
+    customer_id: customer,
+    space_id: s.metadata?.wcw_space_id ?? null,
+    sponsor_id: s.metadata?.wcw_sponsor_id ?? null,
+    price_lookup_key: key,
+    currency: price.currency.toUpperCase(),
+    amount_minor: price.unit_amount,
+    paid_at: iso(s.created)!,
+  };
+}
+
+async function reconcileLifetime(sessionId: string, d: WebhookDeps): Promise<string> {
+  const session = await d.stripe.retrieveCheckoutSession(sessionId);
+  if (session.mode === "payment" && session.payment_status !== "paid") return "ignored:unpaid";
+  const snap = snapshotFromLifetimeSession(session);
+  if (!snap) return "ignored:not_pro_price";
+  return d.store.applyLifetime(snap);
+}
+
 function subscriptionIdOfInvoice(inv: Record<string, unknown>): string | null {
   // API 2025-03+ moved it under parent.subscription_details; older versions had invoice.subscription
   const parent = inv.parent as { subscription_details?: { subscription?: string | { id: string } } } | null | undefined;
@@ -198,6 +300,7 @@ export async function processEvent(event: StripeEventLike, d: WebhookDeps): Prom
   switch (event.type) {
     case "checkout.session.completed":
     case "checkout.session.async_payment_succeeded": {
+      if (obj.mode === "payment") return reconcileLifetime(obj.id as string, d);
       if (obj.mode !== "subscription" || !obj.subscription) return "ignored:not_subscription";
       const id = typeof obj.subscription === "string" ? obj.subscription : (obj.subscription as { id: string }).id;
       return reconcile(id, d);
@@ -219,6 +322,9 @@ export async function processEvent(event: StripeEventLike, d: WebhookDeps): Prom
       // Only a FULL refund ends Pro. Partial refunds (goodwill) change nothing.
       if (obj.refunded !== true || !obj.customer) return "ignored:partial_refund";
       const customer = typeof obj.customer === "string" ? obj.customer : (obj.customer as { id: string }).id;
+      // A lifetime pass is matched by its payment; a subscription by customer and date.
+      const pi = idOf(obj.payment_intent as string | { id: string } | null | undefined);
+      if (pi && (await d.store.revokeLifetimeForRefund(pi, `refund:${obj.id as string}`))) return "revoked:lifetime";
       const subId = await d.store.revokeForRefund(customer, iso(obj.created as number)!, `refund:${obj.id as string}`);
       if (!subId) return "ignored:no_subscription";
       const sub = await d.stripe.retrieveSubscription(subId);
@@ -277,7 +383,9 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export function parseCheckoutBody(body: unknown): { spaceId: string; plan: Plan; currency: BillingCurrency } {
   const b = (body ?? {}) as Record<string, unknown>;
   if (typeof b.space_id !== "string" || !UUID.test(b.space_id)) throw new BillingError(400, "Choose a space", "bad_request");
-  if (b.plan !== "monthly" && b.plan !== "annual") throw new BillingError(400, "Choose monthly or annual", "bad_request");
+  if (b.plan !== "monthly" && b.plan !== "annual" && b.plan !== "foundingAnnual" && b.plan !== "lifetime") {
+    throw new BillingError(400, "Choose monthly or annual", "bad_request");
+  }
   if (b.currency !== "EUR" && b.currency !== "CZK") throw new BillingError(400, "Choose EUR or CZK", "bad_request");
   return { spaceId: b.space_id.toLowerCase(), plan: b.plan, currency: b.currency };
 }
@@ -314,7 +422,12 @@ export function checkoutHandler(d: UserDeps) {
       const input = parseCheckoutBody(await req.json().catch(() => null));
       const user = await d.userScope(token);
       const ok = await user.checkoutEligibility(input.spaceId); // role, space kind, already-Pro, one-space rule
-      const key = lookupKeyFor(input.plan, input.currency);
+      const key = lookupKeyFor(input.plan, input.currency, !!d.config.ladder);
+      // Founding offers end on a date or when the places are gone; the server counts.
+      if (input.plan === "foundingAnnual" || input.plan === "lifetime") {
+        const f = await d.store.foundingStatus();
+        if (!(input.plan === "lifetime" ? f.lifetime_open : f.annual_open)) throw new BillingError(409, "The founding offer has ended", "founding_closed");
+      }
       const priceId = await d.stripe.priceIdForLookupKey(key);
       if (!priceId) throw new BillingError(503, "Pro is not on sale yet", "not_configured");
 
@@ -328,6 +441,7 @@ export function checkoutHandler(d: UserDeps) {
       const space = encodeURIComponent(ok.space_id);
       const session = await d.stripe.createCheckoutSession(
         {
+          mode: isLifetimeLookupKey(key) ? "payment" : "subscription",
           customer,
           priceId,
           spaceId: ok.space_id,

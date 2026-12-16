@@ -14,10 +14,13 @@ import {
   webhookHandler,
   BillingError,
   PRO_PRICES,
+  LIFETIME_PRICES,
   type BillingConfig,
   type BillingStore,
   type CheckoutSessionParams,
+  type LifetimeLookupKey,
   type ProLookupKey,
+  type StripeCheckoutSessionLike,
   type StripeEventLike,
   type StripeGateway,
   type StripeSubscriptionLike,
@@ -75,6 +78,9 @@ describe.skipIf(!DB)("billing (Postgres + Stripe signatures)", () => {
     finishEvent: async (id, outcome, error) => void (await svc("billing_finish_event", [id, outcome, error ?? null])),
     applySubscription: (s) => svc("billing_apply_subscription", [JSON.stringify(s)]),
     revokeForRefund: (c, t, r) => svc("billing_revoke_for_refund", [c, t, r]),
+    applyLifetime: (l) => svc("billing_apply_lifetime", [JSON.stringify(l)]),
+    revokeLifetimeForRefund: (pi, r) => svc("billing_revoke_lifetime_for_refund", [pi, r]),
+    foundingStatus: () => svc("billing_founding_status", []),
     getCustomer: (u) => svc("billing_get_customer", [u]),
     linkCustomer: (u, c) => svc("billing_link_customer", [u, c]),
   };
@@ -98,7 +104,9 @@ describe.skipIf(!DB)("billing (Postgres + Stripe signatures)", () => {
 
   /* ---------------------------------------------------------------- fake Stripe API */
   class FakeStripe implements StripeGateway {
-    prices = new Map<ProLookupKey, string>(Object.keys(PRO_PRICES).map((k) => [k as ProLookupKey, `price_${k}`]));
+    prices = new Map<ProLookupKey | LifetimeLookupKey, string>(
+      [...Object.keys(PRO_PRICES), ...Object.keys(LIFETIME_PRICES)].map((k) => [k as ProLookupKey, `price_${k}`]));
+    checkoutSessions = new Map<string, StripeCheckoutSessionLike>();
     subs = new Map<string, StripeSubscriptionLike>();
     sessions: Array<{ p: CheckoutSessionParams; key: string }> = [];
     customers = 0;
@@ -114,7 +122,25 @@ describe.skipIf(!DB)("billing (Postgres + Stripe signatures)", () => {
       this.cancelled.push(id);
       this.update(id, { status: "canceled", ended_at: nowSec() });
     }
-    async priceIdForLookupKey(k: ProLookupKey) { return this.prices.get(k) ?? null; }
+    async priceIdForLookupKey(k: ProLookupKey | LifetimeLookupKey) { return this.prices.get(k) ?? null; }
+    async retrieveCheckoutSession(id: string) {
+      const s = this.checkoutSessions.get(id);
+      if (!s) throw new Error(`no such checkout session ${id}`);
+      return structuredClone(s);
+    }
+    /** What Stripe does when the customer pays a one-time (lifetime) Checkout. */
+    payOnce(p: CheckoutSessionParams, paymentStatus = "paid"): StripeCheckoutSessionLike {
+      const key = [...this.prices].find(([, id]) => id === p.priceId)![0] as LifetimeLookupKey;
+      const pr = LIFETIME_PRICES[key];
+      const n = this.checkoutSessions.size + 1;
+      const cs: StripeCheckoutSessionLike = {
+        id: `cs_${this.run}${n}`, mode: "payment", payment_status: paymentStatus, customer: p.customer,
+        payment_intent: `pi_${this.run}${n}`, created: nowSec(), metadata: { wcw_space_id: p.spaceId, wcw_sponsor_id: p.sponsorId },
+        line_items: { data: [{ price: { id: p.priceId, lookup_key: key, currency: pr.currency.toLowerCase(), unit_amount: pr.amountMinor, recurring: null } }] },
+      };
+      this.checkoutSessions.set(cs.id, cs);
+      return cs;
+    }
     run = Math.random().toString(36).slice(2, 8);
     async createCustomer() { return `cus_${this.run}${++this.customers}`; }
     async createCheckoutSession(p: CheckoutSessionParams, key: string) {
@@ -125,7 +151,7 @@ describe.skipIf(!DB)("billing (Postgres + Stripe signatures)", () => {
 
     /** What Stripe does when the customer pays in hosted Checkout. */
     pay(p: CheckoutSessionParams, status = "active"): StripeSubscriptionLike {
-      const key = [...this.prices].find(([, id]) => id === p.priceId)![0];
+      const key = [...this.prices].find(([, id]) => id === p.priceId)![0] as ProLookupKey;
       const pr = PRO_PRICES[key];
       const id = `sub_${this.run}${this.subs.size + 1}`;
       const sub: StripeSubscriptionLike = {
@@ -156,8 +182,8 @@ describe.skipIf(!DB)("billing (Postgres + Stripe signatures)", () => {
   }
   const subEvent = (type: string, subId: string) => event(type, fake.subs.get(subId) as unknown as Record<string, unknown>);
 
-  async function checkout(token: string | null, body: unknown) {
-    const res = await checkoutHandler({ store, stripe: fake, config, userScope })(
+  async function checkout(token: string | null, body: unknown, cfg: BillingConfig = config) {
+    const res = await checkoutHandler({ store, stripe: fake, config: cfg, userScope })(
       new Request("https://fn.test/billing-checkout", {
         method: "POST",
         headers: { "content-type": "application/json", origin: config.appOrigin, ...(token ? { authorization: `Bearer ${token}` } : {}) },
@@ -516,6 +542,132 @@ describe.skipIf(!DB)("billing (Postgres + Stripe signatures)", () => {
       const res = await checkoutHandler({ store, stripe: fake, config, userScope })(
         new Request("https://fn.test", { method: "OPTIONS", headers: { origin: "https://evil.test" } }));
       expect(res.headers.get("access-control-allow-origin")).toBeNull();
+    });
+  });
+
+  /* ================================================================ price ladder and lifetime (WCW-121, T-061) */
+  describe("price ladder and founding lifetime", () => {
+    const ladder: BillingConfig = { ...config, ladder: true };
+
+    it("without the ladder, only monthly and annual at launch prices are on sale", async () => {
+      const owner = await newUser("Ana");
+      const space = await newSpace(owner);
+      expect((await checkout(owner, { space_id: space, plan: "lifetime", currency: "EUR" })).status).toBe(400);
+      expect((await checkout(owner, { space_id: space, plan: "foundingAnnual", currency: "EUR" })).status).toBe(400);
+      expect((await checkout(owner, { space_id: space, plan: "annual", currency: "EUR" })).status).toBe(200);
+      expect(fake.sessions.at(-1)!.p).toMatchObject({ mode: "subscription", priceId: "price_wcw_pro_annual_eur" });
+    });
+
+    it("with the ladder, each plan maps to its own price; founding yearly is the launch yearly price", async () => {
+      const owner = await newUser("Ana");
+      const space = await newSpace(owner);
+      const want: Record<string, string> = {
+        monthly: "price_wcw_pro_monthly_v2_czk", annual: "price_wcw_pro_annual_v2_czk",
+        foundingAnnual: "price_wcw_pro_annual_czk", lifetime: "price_wcw_pro_lifetime_czk",
+      };
+      for (const [plan, price] of Object.entries(want)) {
+        expect((await checkout(owner, { space_id: space, plan, currency: "CZK" }, ladder)).status).toBe(200);
+        expect(fake.sessions.at(-1)!.p.priceId).toBe(price);
+        expect(fake.sessions.at(-1)!.p.mode).toBe(plan === "lifetime" ? "payment" : "subscription");
+      }
+    });
+
+    it("a ladder subscription is stored like any other", async () => {
+      const owner = await newUser("Ana");
+      const space = await newSpace(owner);
+      await checkout(owner, { space_id: space, plan: "annual", currency: "EUR" }, ladder);
+      const sub = fake.pay(fake.sessions.at(-1)!.p);
+      expect((await deliver(event("checkout.session.completed", { id: "cs_x", mode: "subscription", subscription: sub.id }))).body.outcome).toBe("applied");
+      expect(await isPro(space)).toBe(true);
+      expect((await status(owner, space)).subscription).toMatchObject({ interval: "year", unit_amount_minor: 5999 });
+    });
+
+    it("lifetime: Pro only after the verified webhook, re-read from Stripe, with no end date", async () => {
+      const owner = await newUser("Ana");
+      const member = await newUser("Ben");
+      const space = await newSpace(owner);
+      const tok = (await as<{ t: string }>("authenticated", owner, "select public.create_invitation($1) as t", [space]))[0].t;
+      await as("authenticated", member, "select public.claim_invitation($1)", [tok]);
+      await checkout(owner, { space_id: space, plan: "lifetime", currency: "EUR" }, ladder);
+      const cs = fake.payOnce(fake.sessions.at(-1)!.p);
+      expect(await isPro(space)).toBe(false); // paid at Stripe, no webhook yet
+
+      // the event body is not trusted: a forged amount or space is ignored, the API copy wins
+      const d = await deliver(event("checkout.session.completed", { id: cs.id, mode: "payment", amount_total: 1, metadata: { wcw_space_id: "forged" } }));
+      expect(d.body.outcome).toBe("applied");
+      expect(await isPro(space)).toBe(true);
+      expect(await status(member, space)).toMatchObject({ pro: true, lifetime: true });
+      const row = (await pool.query("select amount_minor, currency, space_id from private.space_lifetime_passes where stripe_checkout_session_id = $1", [cs.id])).rows[0];
+      expect(row).toMatchObject({ amount_minor: "14900", currency: "EUR", space_id: space });
+
+      // the same session again changes nothing; the space can't be bought twice; the sponsor has their one space
+      expect((await deliver(event("checkout.session.completed", { id: cs.id, mode: "payment" }))).body.outcome).toBe("duplicate");
+      expect((await checkout(owner, { space_id: space, plan: "monthly", currency: "EUR" }, ladder)).status).toBe(409);
+      const other = await newSpace(owner);
+      const again = await checkout(owner, { space_id: other, plan: "monthly", currency: "EUR" }, ladder);
+      expect(again.status).toBe(409);
+      expect(again.body.message).toMatch(/another space/);
+    });
+
+    it("lifetime: an unpaid (delayed) payment grants nothing until it succeeds", async () => {
+      const owner = await newUser("Ana");
+      const space = await newSpace(owner);
+      await checkout(owner, { space_id: space, plan: "lifetime", currency: "EUR" }, ladder);
+      const cs = fake.payOnce(fake.sessions.at(-1)!.p, "unpaid");
+      expect((await deliver(event("checkout.session.completed", { id: cs.id, mode: "payment" }))).body.outcome).toBe("ignored:unpaid");
+      expect(await isPro(space)).toBe(false);
+      fake.checkoutSessions.set(cs.id, { ...cs, payment_status: "paid" });
+      expect((await deliver(event("checkout.session.async_payment_succeeded", { id: cs.id, mode: "payment" }))).body.outcome).toBe("applied");
+      expect(await isPro(space)).toBe(true);
+    });
+
+    it("lifetime: a full refund ends Pro at once and never touches a subscription", async () => {
+      const owner = await newUser("Ana");
+      const space = await newSpace(owner);
+      await checkout(owner, { space_id: space, plan: "lifetime", currency: "EUR" }, ladder);
+      const cs = fake.payOnce(fake.sessions.at(-1)!.p);
+      await deliver(event("checkout.session.completed", { id: cs.id, mode: "payment" }));
+      const customer = (await store.getCustomer(owner))!;
+      expect((await deliver(event("charge.refunded", { id: "ch_1", refunded: false, customer, payment_intent: cs.payment_intent, created: nowSec() }))).body.outcome).toBe("ignored:partial_refund");
+      expect(await isPro(space)).toBe(true);
+      const d = await deliver(event("charge.refunded", { id: "ch_1", refunded: true, customer, payment_intent: cs.payment_intent, created: nowSec() }));
+      expect(d.body.outcome).toBe("revoked:lifetime");
+      expect(await isPro(space)).toBe(false);
+      expect(fake.cancelled).toHaveLength(0);
+    });
+
+    it("lifetime refused for a personal space, a stranger's space or a Stripe price that isn't ours", async () => {
+      const owner = await newUser("Ana");
+      const space = await newSpace(owner);
+      await checkout(owner, { space_id: space, plan: "lifetime", currency: "EUR" }, ladder);
+      const cs = fake.payOnce(fake.sessions.at(-1)!.p);
+      fake.checkoutSessions.set(cs.id, { ...cs, line_items: { data: [{ price: { id: "price_other", lookup_key: "something_else", currency: "eur", unit_amount: 100, recurring: null } }] } });
+      expect((await deliver(event("checkout.session.completed", { id: cs.id, mode: "payment" }))).body.outcome).toBe("ignored:not_pro_price");
+      const personal = (await pool.query("select id from public.spaces where owner_id = $1 and kind = 'personal'", [owner])).rows[0].id;
+      fake.checkoutSessions.set(cs.id, { ...cs, metadata: { wcw_space_id: personal, wcw_sponsor_id: owner } });
+      expect((await deliver(event("checkout.session.completed", { id: cs.id, mode: "payment" }))).body.outcome).toBe("rejected:personal_space");
+      expect(await isPro(space)).toBe(false);
+    });
+
+    it("founding offers close at their cap; the counts are public, the passes are not", async () => {
+      const owner = await newUser("Ana");
+      const space = await newSpace(owner);
+      const f = await store.foundingStatus();
+      expect(f).toMatchObject({ annual_open: true, lifetime_open: true });
+      const anon = (await as<{ r: { lifetime_cap: number } }>("anon", null, "select public.billing_founding_status() as r"))[0].r;
+      expect(anon.lifetime_cap).toBe(300);
+      await expect(as("authenticated", owner, "select * from private.space_lifetime_passes")).rejects.toThrow(/permission denied/);
+      await expect(as("authenticated", owner, "select public.billing_apply_lifetime('{}'::jsonb)")).rejects.toThrow(/permission denied/);
+      await expect(as("authenticated", owner, "select public.billing_revoke_lifetime_for_refund('pi_x', 'x')")).rejects.toThrow(/permission denied/);
+
+      const closed: BillingStore = { ...store, foundingStatus: async () => ({ ...f, annual_open: false, lifetime_open: false }) };
+      for (const plan of ["lifetime", "foundingAnnual"]) {
+        const res = await checkoutHandler({ store: closed, stripe: fake, config: ladder, userScope })(new Request("https://fn.test/billing-checkout", {
+          method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${owner}` },
+          body: JSON.stringify({ space_id: space, plan, currency: "EUR" }) }));
+        expect(res.status).toBe(409);
+      }
+      expect(fake.sessions).toHaveLength(0);
     });
   });
 });
