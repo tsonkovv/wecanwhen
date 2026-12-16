@@ -17,27 +17,29 @@ import { glyph } from "@/components/ui/glyph";
 import { ME, useAppState } from "@/lib/store";
 import { PLAN_LIMITS } from "@/lib/domain/entitlements";
 import { haptic, prefersReducedMotion } from "@/lib/prefs";
+import { msg, tr, trc, trn } from "@/lib/i18n";
 import "./pro-compare.css";
 
 // Only what is built and enforced on the server is listed as included (WCW-010).
-const included = [
-  `Up to ${PLAN_LIMITS.pro.membersPerSharedSpace} people in the space (Free: up to ${PLAN_LIMITS.free.membersPerSharedSpace})`,
-  "Doesn’t count toward your 2 free shared spaces",
-  "Day by day: the hour you’re all free, nights included",
-  "To-dos with a time, place, notes or just for you",
-  "A shared monthly budget that updates live",
-  "Arrange Today your way",
-  "More alerts: to-dos, free together, shopping, your own quiet hours",
-  "Everyone in the space benefits, not just you",
+// English keys (msg), shown through tr() so the list follows the app language (WCW-099).
+const included = () => [
+  tr("Up to {pro} people in the space (Free: up to {free})", { pro: PLAN_LIMITS.pro.membersPerSharedSpace, free: PLAN_LIMITS.free.membersPerSharedSpace }),
+  ...[
+    msg("Doesn’t count toward your 2 free shared spaces"),
+    msg("Day by day: the hour you’re all free, nights included"),
+    msg("To-dos with a time, place, notes or just for you"),
+    msg("A shared monthly budget that updates live"),
+    msg("Arrange Today your way"),
+    msg("More alerts: to-dos, free together, shopping, your own quiet hours"),
+    msg("Everyone in the space benefits, not just you"),
+  ].map((t) => tr(t)),
 ];
 // What every shared space keeps on Free (same promise as the billing note in ProOffer).
-const onFree = [
-  `Up to ${PLAN_LIMITS.free.membersPerSharedSpace} people in a shared space`,
-  "Find time, polls and plans",
-  "Shopping, to-dos and splitting costs",
-  "Your personal space, always free",
+const onFree = () => [
+  tr("Up to {n} people in a shared space", { n: PLAN_LIMITS.free.membersPerSharedSpace }),
+  ...[msg("Find time, polls and plans"), msg("Shopping, to-dos and splitting costs"), msg("Your personal space, always free")].map((t) => tr(t)),
 ];
-const planned = ["Advanced shift patterns and availability rules", "Meal plans and pantry", "Detailed budgets and exports"];
+const planned = () => [msg("Advanced shift patterns and availability rules"), msg("Meal plans and pantry"), msg("Detailed budgets and exports")].map((t) => tr(t));
 
 type View = "pro" | "free";
 /** How long the Pro rows take to fall off before Free's rows replace them (matches pro-compare.css). */
@@ -105,21 +107,21 @@ export function ProContent() {
   const owned = s?.spaces.filter((x) => x.kind !== "personal" && x.owner === ME).map((x) => ({ id: x.id, name: x.name }));
   const trialSpace = useTrialCandidate(billing.session?.upgradableSpaces ?? owned);
   const compare = useCompare();
-  const rows = compare.shown === "pro" ? included : onFree;
+  const rows = compare.shown === "pro" ? included() : onFree();
   const confirmed = poll.waitingFor !== null && billing.proSpaces.some((s) => !poll.waitingFor || s.id === poll.waitingFor);
   return (
     <VStack gap={5}>
       <VStack gap={2} hAlign="center">
         <img src="/brand/icon.svg" alt="" width={64} height={64} />
         <Heading level={1} type="display-3" justify="center">WeCanWhen Pro</Heading>
-        <Text color="secondary" justify="center">More room for your people.</Text>
+        <Text color="secondary" justify="center">{tr("More room for your people.")}</Text>
       </VStack>
-      <Banner status="info" title="Pay for one space, not per person" description="Pro applies to one shared space you choose, and everyone in it benefits." />
+      <Banner status="info" title={tr("Pay for one space, not per person")} description={tr("Pro applies to one shared space you choose, and everyone in it benefits.")} />
       <HStack gap={3} vAlign="center" justify="between">
-        <Text type="label">{compare.shown === "pro" ? "Included" : "On Free"}</Text>
-        <SegmentedControl label="Compare plans" value={compare.view} onChange={(v) => compare.pick(v as View)}>
+        <Text type="label">{compare.shown === "pro" ? tr("Included") : tr("On Free")}</Text>
+        <SegmentedControl label={tr("Compare plans")} value={compare.view} onChange={(v) => compare.pick(v as View)}>
           <SegmentedControlItem value="pro" label="Pro" />
-          <SegmentedControlItem value="free" label="Free" />
+          <SegmentedControlItem value="free" label={trc("plan", "Free")} />
         </SegmentedControl>
       </HStack>
       <div className="pro-compare" data-falling={compare.falling || undefined} data-moved={compare.moved || undefined}>
@@ -139,21 +141,25 @@ export function ProContent() {
       </div>
       {compare.shown === "free" && (
         <Text type="supporting" color="secondary" textWrap="pretty" aria-live="polite">
-          {included.length} Pro features stay behind on Free. Switch back to Pro to see them.
+          {trn(included().length, "{n} Pro feature stays behind on Free. Switch back to Pro to see it.", "{n} Pro features stay behind on Free. Switch back to Pro to see them.")}
         </Text>
       )}
-      <Text type="supporting" color="secondary">Planned for Pro later: {planned.join(" · ")}.</Text>
+      <Text type="supporting" color="secondary">{tr("Planned for Pro later: {list}.", { list: planned().join(" · ") })}</Text>
       {billing.proSpaces.length > 0 && (
         <Banner
           status="success"
-          title={confirmed ? "Pro is on" : "You have Pro"}
-          description={`Pro is on in ${billing.proSpaces.map((s) => s.name).join(", ")}. Everyone in ${billing.proSpaces.length > 1 ? "these spaces" : "it"} can now add up to ${PLAN_LIMITS.pro.membersPerSharedSpace} people.`}
+          title={confirmed ? tr("Pro is on") : tr("You have Pro")}
+          description={
+            billing.proSpaces.length > 1
+              ? tr("Pro is on in {spaces}. Everyone in these spaces can now add up to {n} people.", { spaces: billing.proSpaces.map((s) => s.name).join(", "), n: PLAN_LIMITS.pro.membersPerSharedSpace })
+              : tr("Pro is on in {spaces}. Everyone in it can now add up to {n} people.", { spaces: billing.proSpaces.map((s) => s.name).join(", "), n: PLAN_LIMITS.pro.membersPerSharedSpace })
+          }
         />
       )}
       {billing.error && <Banner status="error" title={billing.error} />}
       {trialSpace && <ProTrialCard spaceId={trialSpace.id} spaceName={trialSpace.name} />}
       <ProOffer session={billing.session} signedIn={billing.signedIn} />
-      <Button variant="secondary" width="100%" label="Back to Today" href="/app" />
+      <Button variant="secondary" width="100%" label={tr("Back to Today")} href="/app" />
     </VStack>
   );
 }

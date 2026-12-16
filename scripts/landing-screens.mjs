@@ -5,6 +5,10 @@
  * data, at phone size, in light and dark (`-dark`). Re-run after a visible app change so the landing never
  * shows an outdated UI:
  *   npm run build:release && node scripts/landing-screens.mjs
+ * The monthly budget is Pro, so its screen comes from a Pro preview build:
+ *   NEXT_PUBLIC_PRO_PREVIEW=1 npm run build:release && rm -rf /tmp/out-pro && cp -r out /tmp/out-pro
+ *   npm run build:release && PRO_OUT=/tmp/out-pro node scripts/landing-screens.mjs
+ * Without PRO_OUT the budget pictures are left as they are.
  * Fictional content only (demo people, made-up week).
  */
 import { mkdirSync } from "node:fs";
@@ -28,9 +32,11 @@ async function phone(colorScheme) {
     viewport: VIEW, deviceScaleFactor: 2, isMobile: true, hasTouch: true,
     colorScheme, reducedMotion: "reduce", locale: "en-GB", timezoneId: "Europe/Prague",
   });
-  // First-run tour and What's new already seen, like a returning user.
+  // First-run tour and What's new already seen, like a returning user; tips off.
   await ctx.addInitScript(() => {
     try { localStorage.setItem("wcw-guide", JSON.stringify({ tourDone: true, seen: "9999.0.0" })); } catch {}
+    // In-context tips (WCW-106) stay out of the pictures.
+    try { localStorage.setItem("wcw-tips", JSON.stringify({ seen: [], tried: [], lastAt: 0, off: true })); } catch {}
   });
   return ctx.newPage();
 }
@@ -134,6 +140,28 @@ for (const [scheme, suffix] of [["light", ""], ["dark", "-dark"]]) {
   await g.getByRole("heading", { name: "Find time" }).waitFor();
   await save(g, "together-kept", suffix);
 
+}
+
+// ---------- Monthly budget (Pro): Home's demo budget on Today, from a Pro preview build ----------
+if (process.env.PRO_OUT) {
+  const PRO_PORT = PORT + 1;
+  const { server: proServer } = await startServer(process.env.PRO_OUT, PRO_PORT);
+  for (const [scheme, suffix] of [["light", ""], ["dark", "-dark"]]) {
+    const p = await phone(scheme);
+    await p.goto(`http://localhost:${PRO_PORT}/app`, { waitUntil: "networkidle" });
+    await p.getByLabel("What should we call you?").fill("Emma");
+    await p.getByRole("button", { name: /demo data/i }).click();
+    const card = p.locator('.today-widget[data-widget="budget"]');
+    await card.getByRole("button", { name: "Edit budget" }).waitFor();
+    // Start the picture just above the card, so the budget fills the phone.
+    await p.setViewportSize({ width: VIEW.width, height: 2400 });
+    const top = await card.evaluate((el) => Math.max(0, el.getBoundingClientRect().top + window.scrollY - 24));
+    await p.waitForTimeout(600);
+    const png = await p.screenshot({ clip: { x: 0, y: top, width: VIEW.width, height: VIEW.height } });
+    await sharp(png).webp({ quality: 78 }).toFile(`${OUT}/budget${suffix}.webp`);
+    console.log("✓", "budget" + suffix);
+  }
+  proServer.close();
 }
 
 await browser.close();

@@ -29,7 +29,7 @@ export const LANGUAGES = [
   { id: "pl", name: "Polski", tag: "pl-PL", astryx: "pl-PL" },
   { id: "uk", name: "Українська", tag: "uk-UA", astryx: "uk-UA" },
   // Astryx ships no Bulgarian catalog yet: its own control labels stay English (WCW-099).
-  { id: "bg", name: "Български", tag: "bg-BG", astryx: "en" },
+  { id: "bg", name: "Български", tag: "bg-BG", astryx: "bg-BG" },
 ] as const;
 export type Lang = (typeof LANGUAGES)[number]["id"];
 export type LangChoice = "auto" | Lang;
@@ -51,7 +51,7 @@ const loaders: Record<Exclude<Lang, "en">, () => Promise<Loaded>> = {
   cs: () => Promise.all([import("./messages/cs.json"), import("@astryxdesign/core/locales/cs-CZ.generated.js")]).then(([m, a]) => ({ messages: m.default as Messages, astryx: a.default })),
   pl: () => Promise.all([import("./messages/pl.json"), import("@astryxdesign/core/locales/pl-PL.generated.js")]).then(([m, a]) => ({ messages: m.default as Messages, astryx: a.default })),
   uk: () => Promise.all([import("./messages/uk.json"), import("@astryxdesign/core/locales/uk-UA.generated.js")]).then(([m, a]) => ({ messages: m.default as Messages, astryx: a.default })),
-  bg: () => import("./messages/bg.json").then((m) => ({ messages: m.default as Messages, astryx: null })),
+  bg: () => Promise.all([import("./messages/bg.json"), import("./astryx-bg")]).then(([m, a]) => ({ messages: m.default as Messages, astryx: a.astryxBg })),
 };
 
 const loaded = new Map<Lang, Loaded>([["en", { messages: {}, astryx: null }]]);
