@@ -11,8 +11,8 @@ import { useLifetimeOffer } from "./useLifetimeOffer";
  * Plamen approved (PR 257): one payment, Pro for one group while WeCanWhen runs,
  * new Pro features included, 300 groups, ends 31 March, 14-day refund if Pro unused.
  * The "places left" line appears only with the server's count, from COUNT_FROM sales on.
- * How to buy is said plainly: lifetime is offered on the Pro page in the trial's
- * last days (WCW-D86 offer moment; in-app timing is Emilov's area).
+ * The button opens the Pro page with lifetime picked (`/app/pro?plan=lifetime`,
+ * WCW-D92: buyable any time; Pro page is Emilov's, PR 276).
  */
 /**
  * The places-left line shows from this many sales on: "100 of 100 left" reads as
@@ -49,9 +49,9 @@ export function LifetimeTicket({ currency }: { currency: LadderCurrency }) {
       <div className="lp-ticket-body">
         <p className="lp-ticket-lead">{t("Pay once. Pro for your group for as long as WeCanWhen runs, new Pro features included.")}</p>
         <p className="lp-ticket-ends">{t("Ends {date}. No extension.", { date: endsLabel(lang) })}</p>
-        <Link href="/app" className="lp-btn lp-btn-ink">{t("Start your free Pro week")}</Link>
+        <Link href="/app/pro?plan=lifetime" className="lp-btn lp-btn-ink">{t("Get founding lifetime")}</Link>
         <p className="lp-ticket-small">
-          {t("Lifetime is offered on the Pro page in your trial’s last 2 days. 14-day refund if you haven’t used Pro.")}{" "}
+          {t("Sign up free, pick your group and pay once. Or try Pro free for 7 days first. 14-day refund if you haven’t used Pro.")}{" "}
           <Link href="/terms#lifetime">{t("Lifetime terms")}</Link>
         </p>
       </div>
