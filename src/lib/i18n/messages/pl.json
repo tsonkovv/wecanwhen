@@ -2226,5 +2226,6 @@
     "many": "{n} wspólnych okienek",
     "other": "{n} wspólnego okienka"
   },
-  "From {from}": "Od: {from}"
+  "From {from}": "Od: {from}",
+  "1 week": "1 tydzień"
 }

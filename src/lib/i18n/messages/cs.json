@@ -2226,5 +2226,6 @@
     "many": "{n} společného času",
     "other": "{n} společných časů"
   },
-  "From {from}": "Od: {from}"
+  "From {from}": "Od: {from}",
+  "1 week": "1 týden"
 }
