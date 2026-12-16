@@ -62,7 +62,11 @@ export function weekPlan(s: State, space: Space, weekStart: string, minHours: nu
   // window already running at the week's first midnight is seen whole (then dropped below).
   const rangeEnd = dayBounds(isoFromMs(weekEnd)).rangeEnd;
   const lookBack = dayBounds(addDays(days[0], -1)).rangeStart;
-  const rangeStart = Math.max(lookBack, Math.min(now, weekEnd)); // never suggest the past
+  // Never suggest the past. "Now" is rounded up to the next quarter hour, so a
+  // window that starts now keeps the same start (and the same tick on the Find
+  // time page) from one render to the next, and reads as 8:45, not 8:38.
+  const QUARTER = 15 * 60_000;
+  const rangeStart = Math.max(lookBack, Math.min(Math.ceil(now / QUARTER) * QUARTER, weekEnd));
   const all = ps.length < 2 && space.kind !== "personal"
     ? []
     : findCandidateWindows(ps, { rangeStart, rangeEnd, minDurationMs: minHours * 3_600_000 })
