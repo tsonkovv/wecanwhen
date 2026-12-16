@@ -14,7 +14,7 @@ import { glyph } from "@/components/ui/glyph";
 import { celebrate } from "@/lib/celebrate";
 import { SharePlanButton } from "./SharePlanButton";
 import { haptic } from "@/lib/prefs";
-import { fmtDateLong, fmtTime, isoFromMs, stampParts } from "@/lib/dates";
+import { fmtDateLong, isoFromMs, stampParts, fmtTimeRange } from "@/lib/dates";
 import { hueFor } from "@/components/ui/spaceHue";
 import { InviteCard } from "./InviteCard";
 import { ANSWER_LABEL, ANSWERS, goingIds, tally } from "@/lib/domain/whosIn";
@@ -25,7 +25,7 @@ export function WhosIn({ s, event, canSplit, onSplit }: { s: State; event: CalEv
   const ids = sp?.members.map((m) => m.id) ?? [];
   const t = tally(event.rsvp, ids);
   const going = goingIds(event.rsvp, ids);
-  const time = event.allDay ? "All day" : `${fmtTime(event.start)}–${fmtTime(event.end)}`;
+  const time = event.allDay ? "All day" : fmtTimeRange(event.start, event.end);
   const stamp = stampParts(event.start);
   return (
     <VStack gap={4}>
