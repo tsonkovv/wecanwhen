@@ -31,12 +31,26 @@ const guideState = (p) => p.evaluate(() => JSON.parse(localStorage.getItem('wcw-
   await p.getByRole('button', { name: /demo data/i }).click();
   const tour = p.getByRole('dialog', { name: 'Tour of WeCanWhen' });
   await tour.waitFor({ timeout: 5000 });
-  ok(await tour.getByRole('heading', { name: /^Welcome, / }).isVisible(), 'tour opens after setup with a welcome card');
+  // Phone: the Home Screen card comes first, right after sign-up (WCW-131), drawn step by step.
+  ok(await tour.getByRole('heading', { name: 'Put it on your Home Screen' }).isVisible(), 'phone: first card after setup is put it on the Home Screen (WCW-131)');
   ok(await p.evaluate(() => document.activeElement?.classList.contains('guide-card')), 'focus moves into the card');
+  const how = tour.getByRole('list', { name: 'How to add it' });
+  ok(await how.locator('.ic-step').count() === 3, 'iPhone: three drawn steps');
+  ok(await how.getByText(/Add to Home Screen/).first().isVisible(), 'iPhone: Safari’s Add to Home Screen step');
+  ok(await tour.getByText(/sign in there/).isVisible(), 'says to sign in once in the Home Screen app');
+  ok(await p.locator('.ic-pointer').isVisible(), 'points at Safari’s buttons');
+  const card0 = await p.locator('.guide-card').boundingBox();
+  const vp0 = p.viewportSize();
+  ok(card0.y >= 0 && card0.y + card0.height <= vp0.height, 'install card fits on the phone screen');
+  const ptr = await p.locator('.ic-pointer').boundingBox();
+  ok(ptr.y >= card0.y + card0.height, 'the pointer sits below the card, not over it');
+  if (SHOTS) { await p.waitForTimeout(500); await p.screenshot({ path: `${SHOTS}/guide-install.png` }); }
   // Closing the app mid-tour: the next start offers the tour again, never "What's new".
   await p.reload();
   await tour.waitFor({ timeout: 5000 });
   ok(await p.getByRole('dialog', { name: 'What’s new' }).count() === 0, 'an unfinished tour comes back, not What’s new');
+  await tour.getByRole('button', { name: 'Not now' }).click();
+  ok(await tour.getByRole('heading', { name: /^Welcome, / }).isVisible(), 'Not now on the install card goes on to the welcome card');
   await tour.getByRole('button', { name: 'Show me' }).click();
   ok(await holeOn(p, '[data-tour="nav-today"]'), 'step 2 spotlights the Today tab');
   if (SHOTS) await p.screenshot({ path: `${SHOTS}/guide-tour-today.png` });
@@ -53,13 +67,8 @@ const guideState = (p) => p.evaluate(() => JSON.parse(localStorage.getItem('wcw-
   await tour.getByRole('button', { name: 'Next' }).click();
   await tour.getByRole('button', { name: 'Next' }).click();
   ok(await holeOn(p, '[data-tour="nav-you"]'), 'step 6 spotlights You');
-  await tour.getByRole('button', { name: 'Next' }).click();
-  ok(await tour.getByRole('heading', { name: 'Put it on your Home Screen' }).isVisible(), 'last step: put it on the Home Screen (WCW-048)');
-  ok(await tour.getByRole('list', { name: 'How to add it' }).getByText(/Add to Home Screen/).isVisible(), 'iPhone: Safari’s Add to Home Screen steps');
-  ok(await tour.getByRole('button', { name: 'Not now' }).isVisible(), 'install step can be skipped');
-  if (SHOTS) { await p.waitForTimeout(500); await p.screenshot({ path: `${SHOTS}/guide-install.png` }); }
-  await tour.getByRole('button', { name: 'Got it' }).click();
-  ok(await tour.count() === 0, 'Got it closes the tour');
+  await tour.getByRole('button', { name: 'Done' }).click();
+  ok(await tour.count() === 0, 'Done closes the tour');
   const st = await guideState(p);
   ok(st?.tourDone === true && /^\d+\.\d+\.\d+$/.test(st.seen), 'finishing records the tour and current highlights as seen');
   await p.reload();

@@ -301,7 +301,7 @@ class Query {
 }
 
 const h = vi.hoisted(() => ({ db: null as unknown }));
-vi.mock("./client", () => ({ cloudEnabled: true, cloud: () => Promise.resolve(h.db) }));
+vi.mock("./client", () => ({ cloudEnabled: true, AUTH_KEY: "wcw-auth", cloud: () => Promise.resolve(h.db) }));
 
 describe("sync engine (WCW-036)", () => {
   const T1 = "00000000-0000-0000-0000-0000000000f1";
@@ -351,6 +351,37 @@ describe("sync engine (WCW-036)", () => {
   afterEach(() => {
     vi.useRealTimers();
     vi.unstubAllGlobals();
+  });
+
+  async function bootSignedOut(local: State, queued: unknown[] = []) {
+    storage.set("wcw-data-v1", JSON.stringify(local));
+    storage.set("wcw-outbox-v1", JSON.stringify(queued));
+    store = await import("../store");
+    sync = await import("./sync");
+    await sync.onSession(null);
+  }
+
+  it("removes an account's copy when the app opens and its session has ended elsewhere", async () => {
+    await bootSignedOut(linked());
+    expect(store.getState().cloud).toBeUndefined();
+    expect(store.getState().spaces).toEqual([]);
+    expect(store.getState().profile.onboarded).toBe(false);
+  });
+
+  it("keeps the account's copy while a stored session may still refresh (slow or offline start)", async () => {
+    storage.set("wcw-auth", "{}");
+    await bootSignedOut(linked());
+    expect(store.getState().cloud?.userId).toBe(U);
+    expect(store.getState().tasks.map((t) => t.id)).toEqual([T1]);
+  });
+
+  it("keeps it while changes still wait to upload, and never touches device-only data", async () => {
+    await bootSignedOut(linked(), [{ kind: "task", id: T1, op: "put" }]);
+    expect(store.getState().cloud?.userId).toBe(U);
+    vi.resetModules();
+    storage.clear();
+    await bootSignedOut(withData({ spaces: [space] }));
+    expect(store.getState().spaces.map((x) => x.id)).toEqual([S]);
   });
 
   it("keeps a newer edit made while the older one was uploading (fix 1)", async () => {

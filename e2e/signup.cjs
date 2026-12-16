@@ -150,6 +150,18 @@ const COUPLE = '00000000-0000-4000-8000-0000000000c2';
   await g.goto(B + '/app?mode=signin', { waitUntil: 'networkidle' });
   ok(await g.getByRole('heading', { name: 'Welcome back' }).isVisible(), '"I already have an account" opens sign-in');
 
+  // Opened from the Home Screen (WCW-131): iPhone gives it its own storage, so sign-in comes
+  // first, never a second sign-up; creating an account stays one tap away.
+  const hs = await quiet(b, { ...devices['iPhone 13'] });
+  await hs.addInitScript(() => Object.defineProperty(Navigator.prototype, 'standalone', { get: () => true }));
+  const h = await hs.newPage();
+  h.on('pageerror', (e) => errors.push(e.message));
+  await h.goto(B + '/app?source=pwa', { waitUntil: 'networkidle' });
+  ok(await h.getByRole('heading', { name: 'Welcome back' }).isVisible() && await h.getByText('Use the email you signed up with').count() === 1, 'Home Screen app opens on sign-in');
+  ok(await h.getByRole('textbox', { name: 'First name' }).count() === 0, 'no sign-up form on the Home Screen app');
+  await h.getByRole('button', { name: 'Create a free account' }).click();
+  ok(await h.getByRole('heading', { name: 'Create your free account' }).isVisible(), 'new person on the Home Screen app: sign-up is one tap away');
+
   ok(errors.length === 0, 'no page errors: ' + JSON.stringify(errors));
   await b.close();
 })().catch((e) => { console.error(e); process.exit(1); });

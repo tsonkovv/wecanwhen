@@ -2113,5 +2113,9 @@
   "part of day, short|Morn.": "Rano",
   "part of day, short|Aft.": "Popoł.",
   "part of day, short|Eve.": "Wiecz.",
-  "part of day, short|Night": "Noc"
+  "part of day, short|Night": "Noc",
+  "Safari’s buttons are down here": "Przyciski Safari są tu na dole",
+  "Use the email you signed up with. We’ll send a code, no password.": "Użyj e-maila, którym się rejestrowałeś(-aś). Wyślemy kod, bez hasła.",
+  "Payment isn’t available right now. Nothing was charged. Please try again later.": "Płatność jest teraz niedostępna. Nic nie zostało pobrane. Spróbuj ponownie później.",
+  "Couldn’t reach payments. Check your connection and try again.": "Nie udało się połączyć z płatnościami. Sprawdź połączenie i spróbuj ponownie."
 }

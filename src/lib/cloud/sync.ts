@@ -8,7 +8,7 @@
  */
 import { useSyncExternalStore } from "react";
 import type { RealtimeChannel, Session, SupabaseClient } from "@supabase/supabase-js";
-import { cloud } from "./client";
+import { AUTH_KEY, cloud } from "./client";
 import { tr } from "../i18n";
 import { forgetBuys } from "../buys";
 import { forgetSeen } from "../seenLists";
@@ -198,6 +198,7 @@ async function handleSession(session: Session | null) {
   wire();
   if (!session) {
     if (sessionUid) await stop();
+    else forgetEndedAccount();
     return;
   }
   const uid = session.user.id;
@@ -257,6 +258,23 @@ async function stop() {
     forgetSeen();
   }
   setStatus({ phase: "off" });
+}
+
+/**
+ * The app opened with an account's data on this device but no session at all: it
+ * ended while the app was closed (signed out or deleted on another device, or the
+ * server refused the refresh). Remove that account's copy, as a sign-out here
+ * would. Only when the session is gone from storage, never on a slow or offline
+ * start (supabase-js keeps the stored session then), and only with nothing waiting
+ * to upload.
+ */
+export function forgetEndedAccount(storage: Pick<Storage, "getItem"> = localStorage): boolean {
+  if (!getState().cloud || queue.length || held.length) return false;
+  try { if (storage.getItem(AUTH_KEY) !== null) return false; } catch { return false; }
+  replaceState(emptyState());
+  forgetBuys();
+  forgetSeen();
+  return true;
 }
 
 async function link(c: SupabaseClient, uid: string) {
