@@ -36,6 +36,7 @@ import { useProSpaces } from "@/lib/proSpaces";
 import { haptic } from "@/lib/prefs";
 import { activeLang, msg, useI18n, useLangReady } from "@/lib/i18n";
 import { ME, useAppState } from "@/lib/store";
+import { spaceLabel } from "@/lib/spaceName";
 import "./ProMoments.css";
 
 const KEY = "wcw-pro-moments";
@@ -132,7 +133,7 @@ export function ProMoments() {
     <MomentSheet
       isOpen={open}
       pick={pick}
-      spaceName={space.name}
+      spaceName={spaceLabel(space)}
       joiner={space.members.find((m) => m.id !== ME && m.account)?.name ?? null}
       trialDays={states.get(pick.spaceId)?.trial_days ?? 7}
       variant={states.get(pick.spaceId)?.variant ?? null}
