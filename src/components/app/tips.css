@@ -1,0 +1,87 @@
+/* Tips for hidden features (WCW-106). Same family as the tour card (guide.css):
+   surface card, caret, accent ring. Not modal, no scrim: only the card itself
+   takes taps. Motion: arrives like the tour card, leaves quicker, the demo loops
+   gently; with reduced motion everything sits still on its last frame. */
+@layer app {
+  .tip-card {
+    position: fixed; z-index: 85;
+    width: min(340px, calc(100vw - 24px));
+    display: grid; grid-template-columns: auto 1fr; align-items: center;
+    column-gap: 12px; row-gap: 4px;
+    padding: 12px 12px 8px 12px;
+    border-radius: var(--radius-container, 20px);
+    background: var(--color-background-popover, var(--color-background-surface));
+    color: var(--color-text-primary);
+    box-shadow: var(--shadow-med);
+  }
+  .tip-card > .astryx-button { grid-column: 2; justify-self: end; margin-top: 2px; }
+  .tip-card[data-done] { padding-bottom: 12px; }
+  .tip-card[data-away] { visibility: hidden; }
+  .tip-art { width: 56px; height: 56px; display: grid; place-items: center; border-radius: 14px; background: var(--color-background-muted); overflow: hidden; }
+  .tip-art .tip-demo { width: 56px; height: auto; }
+  .tip-art .moment-mark svg { width: 44px; height: 44px; }
+  .tip-words { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .tip-caret { position: absolute; width: 14px; height: 14px; margin-left: -7px; background: inherit; rotate: 45deg; border-radius: 3px; }
+  .tip-caret.is-up { top: -6px; }
+  .tip-caret.is-down { bottom: -6px; }
+  .tip-ring {
+    position: fixed; top: 0; left: 0; z-index: 84; pointer-events: none;
+    border-radius: 16px;
+    box-shadow: 0 0 0 2px var(--color-accent);
+  }
+
+  /* The drawings. Base styles are the last frame. */
+  .tip-demo .td-row { fill: var(--color-background-surface); stroke: var(--color-border); stroke-width: 1; }
+  .tip-demo .td-line { fill: var(--color-text-secondary); opacity: .45; }
+  .tip-demo .td-line.is-red { fill: var(--color-icon-error, var(--color-text-secondary)); opacity: .8; }
+  .tip-demo .td-card { fill: var(--color-background-surface); stroke: var(--color-border); stroke-width: 1; }
+  .tip-demo .td-finger { fill: var(--color-accent); opacity: .35; }
+  .tip-demo .td-ring { fill: none; stroke: var(--color-accent); stroke-width: 2; stroke-dasharray: 1; stroke-dashoffset: 0; transform-origin: 62px 28px; rotate: -90deg; }
+  .tip-demo .td-under.is-red { fill: var(--color-background-red, var(--color-background-muted)); }
+  .tip-demo .td-under.is-accent { fill: var(--color-accent); opacity: 0; }
+  .tip-demo .td-slide { transform: translateX(-26px); }
+  .tip-demo.is-swipe .td-finger { transform: translateX(-26px); }
+  .tip-demo .td-typed { fill: var(--color-text-secondary); opacity: .55; }
+  .tip-demo .td-caret { fill: var(--color-accent); }
+  .tip-demo .td-chip { fill: var(--color-accent); opacity: .22; }
+  .tip-demo .td-day { fill: var(--color-background-surface); stroke: var(--color-border); stroke-width: 1; }
+  .tip-demo .td-paint { fill: var(--color-accent); opacity: .7; }
+  .tip-demo.is-drag .td-finger { transform: translateX(68px); }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .tip-card { animation: tip-in var(--dur-move) var(--ease-out) both; }
+    .tip-card[data-leaving] { animation: tip-out var(--dur-quick) var(--ease-exit, ease-in) both; }
+    .tip-ring { animation: fade-in var(--dur-move) var(--ease-out), tip-ring 1.8s var(--ease-out) 450ms 3; transition: transform 120ms linear, width 120ms linear, height 120ms linear; }
+    .tip-ring[data-leaving] { animation: fade-out var(--dur-quick) var(--ease-out) both; }
+    .tip-card[data-done] .tip-words { animation: rise var(--dur-move) var(--ease-out); }
+
+    /* Hold: the finger presses, the ring fills, the menu comes up. 2.8 s loop. */
+    .tip-demo.is-hold .td-finger { animation: td-press 2.8s var(--ease-out) infinite; transform-origin: 62px 28px; }
+    .tip-demo.is-hold .td-ring { animation: td-fill 2.8s linear infinite; }
+    .tip-demo.is-hold .td-menu { animation: td-menu 2.8s var(--ease-out) infinite; transform-origin: 67px 34px; }
+    /* Swipe: the row goes left over red, back, then right over the accent. 3.2 s loop. */
+    .tip-demo.is-swipe .td-slide, .tip-demo.is-swipe .td-finger { animation: td-swipe 3.2s var(--ease-move, var(--ease-out)) infinite; }
+    .tip-demo.is-swipe .td-under.is-accent { animation: td-accent 3.2s linear infinite; }
+    /* Type: the line types out, then the chips land. 3 s loop. */
+    .tip-demo.is-type .td-typed { animation: td-type 3s steps(8, end) infinite; transform-origin: 14px 19px; }
+    .tip-demo.is-type .td-caret { animation: td-caret 3s steps(8, end) infinite; }
+    .tip-demo.is-type .td-chip { animation: td-chip 3s var(--ease-out) infinite; transform-origin: center; transform-box: fill-box; }
+    .tip-demo.is-type .td-chip.is-second { animation-delay: .12s; }
+    /* Drag: the finger sweeps, each day fills as it passes. 2.6 s loop. */
+    .tip-demo.is-drag .td-finger { animation: td-sweep 2.6s var(--ease-move, var(--ease-out)) infinite; }
+    .tip-demo.is-drag .td-paint { animation: td-paint 2.6s var(--ease-out) infinite backwards; transform-origin: center; transform-box: fill-box; }
+  }
+}
+@keyframes tip-in { from { opacity: 0; transform: translateY(8px) scale(.97); } }
+@keyframes tip-out { to { opacity: 0; transform: translateY(4px) scale(.98); } }
+@keyframes tip-ring { 0% { box-shadow: 0 0 0 2px var(--color-accent); } 50% { box-shadow: 0 0 0 5px color-mix(in oklch, var(--color-accent) 25%, transparent); } 100% { box-shadow: 0 0 0 2px var(--color-accent); } }
+@keyframes td-press { 0%, 8% { transform: scale(1.4); opacity: 0; } 16% { transform: scale(1); opacity: .35; } 22%, 46% { transform: scale(.82); opacity: .5; } 56%, 100% { transform: scale(1); opacity: 0; } }
+@keyframes td-fill { 0%, 20% { stroke-dashoffset: 1; opacity: 1; } 44% { stroke-dashoffset: 0; opacity: 1; } 56%, 100% { stroke-dashoffset: 0; opacity: 0; } }
+@keyframes td-menu { 0%, 44% { opacity: 0; transform: scale(.85) translateY(-4px); } 54%, 88% { opacity: 1; transform: none; } 100% { opacity: 0; transform: none; } }
+@keyframes td-swipe { 0%, 8% { transform: none; } 30%, 42% { transform: translateX(-26px); } 56%, 60% { transform: none; } 80%, 90% { transform: translateX(26px); } 100% { transform: none; } }
+@keyframes td-accent { 0%, 56% { opacity: 0; } 58%, 98% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes td-type { 0% { transform: scaleX(0); } 45%, 100% { transform: scaleX(1); } }
+@keyframes td-caret { 0% { transform: translateX(-46px); } 45%, 100% { transform: none; } }
+@keyframes td-chip { 0%, 48% { opacity: 0; transform: scale(.6); } 60%, 90% { opacity: .22; transform: none; } 100% { opacity: 0; } }
+@keyframes td-sweep { 0%, 6% { transform: none; opacity: 0; } 12% { opacity: .35; } 70% { transform: translateX(68px); opacity: .5; } 80%, 100% { transform: translateX(68px); opacity: 0; } }
+@keyframes td-paint { 0% { opacity: 0; transform: scale(.7); } 8%, 70% { opacity: .7; transform: none; } 82%, 100% { opacity: 0; } }

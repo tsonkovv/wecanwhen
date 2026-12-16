@@ -7,6 +7,7 @@ import { HStack } from "@astryxdesign/core/HStack";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
 import { recordError } from "@/lib/diagnostics";
+import { tr } from "@/lib/i18n";
 
 const KEY = "wcw-data-v1";
 
@@ -17,6 +18,8 @@ const KEY = "wcw-data-v1";
  */
 export default function AppError({ error, retry }: { error: unknown; retry: () => void }) {
   useEffect(() => recordError("error", error), [error]);
+  // Never leave the launch curtain over an error screen.
+  useEffect(() => document.documentElement.setAttribute("data-app-ready", ""), []);
 
   // Saves the stored data exactly as it is, so nothing depends on the screen that just failed.
   const saveCopy = () => {
@@ -35,15 +38,14 @@ export default function AppError({ error, retry }: { error: unknown; retry: () =
   return (
     <Card>
       <VStack gap={3}>
-        <Heading level={1} type="display-3">This screen couldn’t open</Heading>
+        <Heading level={1} type="display-3">{tr("This screen couldn’t open")}</Heading>
         <Text color="secondary">
-          Your data is still on this device. Try again, or save a copy first. In You you can restore a backup or,
-          if nothing helps, delete the data on this device and start fresh.
+          {tr("Your data is still on this device. Try again, or save a copy first. In You you can restore a backup or, if nothing helps, delete the data on this device and start fresh.")}
         </Text>
         <HStack gap={2} wrap="wrap">
-          <Button variant="primary" label="Try again" onClick={() => retry()} />
-          <Button variant="secondary" label="Save a copy of my data" onClick={saveCopy} />
-          <Button variant="ghost" label="Open You" href="/app/you" />
+          <Button variant="primary" label={tr("Try again")} onClick={() => retry()} />
+          <Button variant="secondary" label={tr("Save a copy of my data")} onClick={saveCopy} />
+          <Button variant="ghost" label={tr("Open You")} href="/app/you" />
         </HStack>
       </VStack>
     </Card>

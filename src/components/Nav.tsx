@@ -27,7 +27,7 @@ export function Nav() {
   const pathname = usePathname() ?? "/app";
   const s = useAppState();
   const add = useAdd();
-  const { tr } = useI18n();
+  const { tr, trc } = useI18n();
   if (s && !s.profile.onboarded) return null; // onboarding is full-screen
   const tab = ({ href, label, tour, Icon, match }: (typeof items)[number]) => {
     const on = match(pathname);
@@ -36,7 +36,7 @@ export function Nav() {
         <Link href={href} className="tab" aria-current={on ? "page" : undefined} data-tour={`nav-${tour}`} onClick={() => { if (!on) haptic("tap"); }}>
           <span className="nav-pill" aria-hidden />
           <Icon />
-          <span className="tab-label"><span>{tr(label)}</span></span>
+          <span className="tab-label"><span>{tour === "spaces" ? trc("tab", "Spaces") : tr(label)}</span></span>
         </Link>
       </li>
     );

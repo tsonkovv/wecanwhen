@@ -26,6 +26,7 @@
  *  18. e2e/swipe-rule.cjs One swipe rule on every list: right to left deletes, left to right Edit and More
  *  19. e2e/language.cjs  App languages: Settings → Language, no English flash on reload, Cyrillic font
  *  20. e2e/tab-bar.cjs   Tab bar: the tab you are on opens to show its name, fits at 320 px in every language
+ *  21. e2e/tips.cjs      Tips for hidden features: shown once beside the thing, tried counts, Tips page
  * Set BASE_URL to run flow.cjs against an already running server instead.
  * Set SCREENSHOT_DIR to keep screenshots out of docs/ (CI does).
  */
@@ -92,6 +93,8 @@ console.log("\n▶ App languages");
 failed += (await run("e2e/language.cjs")) ? 1 : 0;
 console.log("\n▶ Tab bar with expanding labels");
 failed += (await run("e2e/tab-bar.cjs")) ? 1 : 0;
+console.log("\n▶ Tips for hidden features");
+failed += (await run("e2e/tips.cjs")) ? 1 : 0;
 server?.close();
 console.log(failed ? `\n✗ ${failed} e2e suite(s) failed` : "\n✓ e2e suites passed");
 process.exit(failed ? 1 : 0);
