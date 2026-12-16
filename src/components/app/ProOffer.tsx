@@ -36,6 +36,8 @@ import {
 } from "@/lib/billing";
 import { LADDER_ON } from "@/lib/domain/priceLadder";
 import { PLAN_LIMITS } from "@/lib/domain/entitlements";
+import { spaceLabelById } from "@/lib/spaceName";
+import { useAppState } from "@/lib/store";
 import { activeLang, tr, trNode } from "@/lib/i18n";
 import { haptic, prefersReducedMotion } from "@/lib/prefs";
 import { glyph } from "@/components/ui/glyph";
@@ -74,6 +76,7 @@ function disabledLabel(enabled: boolean, signedIn: boolean): string {
  * are open (WCW-D92); `/app/pro?plan=lifetime` opens with it picked.
  */
 export function ProOffer({ session = null, signedIn = !!session }: { session?: CloudBillingSession | null; signedIn?: boolean }) {
+  const appState = useAppState();
   const env = billingEnv();
   const elementsKey = stripeElementsKey();
   /** The plan being paid for in the in-page form; null shows the plan picker. */
@@ -129,7 +132,8 @@ export function ProOffer({ session = null, signedIn = !!session }: { session?: C
   const checkoutPlan: CheckoutPlan = chosen === "annual" && offers.annual ? "foundingAnnual" : chosen;
   const canBuy = env.enabled && !!session && !!spaceId;
   const router = useRouter();
-  const spaceName = session?.upgradableSpaces.find((s) => s.id === spaceId)?.name ?? "";
+  const offerSpace = session?.upgradableSpaces.find((s) => s.id === spaceId);
+  const spaceName = offerSpace ? spaceLabelById(appState?.spaces, offerSpace) : "";
 
   /**
    * WCW-142 exit offer: when someone leaves the Pro page or comes back from a
@@ -260,7 +264,7 @@ export function ProOffer({ session = null, signedIn = !!session }: { session?: C
           label={tr("Space to upgrade")}
           value={spaceId}
           onChange={(v) => v && setSpaceId(v)}
-          options={session.upgradableSpaces.map((s) => ({ value: s.id, label: s.name }))}
+          options={session.upgradableSpaces.map((s) => ({ value: s.id, label: spaceLabelById(appState?.spaces, s) }))}
           presentation="adaptive"
         />
       )}
