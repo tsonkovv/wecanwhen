@@ -56,7 +56,7 @@ describe("quickIdeas", () => {
     const now = new Date(2026, 11, 15, 9, 0); // Tue
     const fri = new Date(2026, 11, 11, 19, 30).getTime();
     const ideas = quickIdeas("plan", { spaceKind: "couple", now, past: [{ title: "Pizza", at: fri, start: fri }, { title: "Pizza", at: fri - 7 * 86_400_000, start: fri - 7 * 86_400_000 }] });
-    expect(ideas[0]).toEqual({ label: "Pizza · Fri 7:30pm", line: "Pizza Fri 7:30pm" });
+    expect(ideas[0]).toMatchObject({ label: "Pizza · Fri 7:30pm", line: "Pizza Fri 7:30pm", title: "Pizza", stock: false });
   });
 
   it("shopping: often bought first, then staples, nothing twice or already listed", () => {

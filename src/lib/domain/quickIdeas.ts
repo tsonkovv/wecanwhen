@@ -4,9 +4,15 @@
  * what typing it would. What this space did before comes first; then a few ideas that fit
  * the kind of space and the time of day. Pure: callers pass the clock and the history.
  */
+import { msg } from "../i18n/msg";
 
 export type IdeaKind = "task" | "chore" | "shopping" | "plan";
-export type Idea = { label: string; line: string };
+/**
+ * label/line are English (the parsers read English). `title` is the part a person would see
+ * in their own language: a built-in idea (`stock`) is translated by the caller, a past one is
+ * the person's own words. `every`/`at` say the day or time in a form the caller can format.
+ */
+export type Idea = { label: string; line: string; title?: string; stock?: boolean; every?: number | "2w" | "month"; at?: number; word?: "tonight" | "today" | "tomorrow" };
 export type Past = { title: string; at: number; /** plans: start, for the usual day and time */ start?: number };
 
 type SpaceKind = "personal" | "couple" | "household" | "family" | "friends" | "travel" | "custom";
@@ -20,34 +26,39 @@ export function ampm(h: number, m: number): string {
   return `${hh}${m ? `:${String(m).padStart(2, "0")}` : ""}${h < 12 ? "am" : "pm"}`;
 }
 
-// [label, line]. Labels stay short enough for a chip; lines are what the parser reads.
-const CHORES: Record<"home" | "group", [string, string][]> = {
-  home: [["Bins · Tue", "Bins every Tue"], ["Laundry · Sun", "Laundry every Sun"], ["Vacuum · Sat", "Vacuum every Sat"], ["Water the plants · Wed", "Water the plants every Wed"], ["Change the sheets · fortnightly", "Change the sheets every 2 weeks"], ["Pay the rent · monthly", "Pay the rent monthly"]],
-  group: [["Clean the kitchen · Sun", "Clean the kitchen every Sun"], ["Bins · Tue", "Bins every Tue"], ["Pay the rent · monthly", "Pay the rent monthly"]],
+// [title, how often: weekday 0–6, every two weeks, monthly]
+const CHORES: Record<"home" | "group", [string, number | "2w" | "month"][]> = {
+  home: [[msg("Bins"), 2], [msg("Laundry"), 0], [msg("Vacuum"), 6], [msg("Water the plants"), 3], [msg("Change the sheets"), "2w"], [msg("Pay the rent"), "month"]],
+  group: [[msg("Clean the kitchen"), 0], [msg("Bins"), 2], [msg("Pay the rent"), "month"]],
 };
+function chore(title: string, every: number | "2w" | "month"): Idea {
+  const label = `${title} · ${every === "2w" ? "fortnightly" : every === "month" ? "monthly" : DOW[every]}`;
+  const line = every === "2w" ? `${title} every 2 weeks` : every === "month" ? `${title} monthly` : `${title} every ${DOW[every]}`;
+  return { label, line, title, stock: true, every };
+}
 const TASKS: Record<SpaceKind, string[]> = {
-  couple: ["Book a table", "Pay the bills", "Plan the weekend", "Book a holiday", "Buy a present"],
-  household: ["Pay the bills", "Book the dentist", "Fix the tap", "Renew the insurance", "Meter reading"],
-  family: ["Sign the school form", "Book the dentist", "Buy a birthday present", "Pay the bills", "Pack the bags"],
-  friends: ["Book the table", "Pick a date", "Send the photos", "Settle up"],
-  travel: ["Book flights", "Book the stay", "Check passports", "Get travel insurance", "Print tickets"],
-  personal: ["Pay the bills", "Book the dentist", "Call the bank"],
-  custom: ["Pick a date", "Pay the bills", "Send the photos"],
+  couple: [msg("Book a table"), msg("Pay the bills"), msg("Book a holiday"), msg("Buy a present"), msg("Call the landlord")],
+  household: [msg("Pay the bills"), msg("Book the dentist"), msg("Fix the tap"), msg("Renew the insurance"), msg("Meter reading")],
+  family: [msg("Sign the school form"), msg("Book the dentist"), msg("Buy a birthday present"), msg("Pay the bills"), msg("Pack the bags")],
+  friends: [msg("Book the table"), msg("Pick a date"), msg("Send the photos"), msg("Settle up")],
+  travel: [msg("Book flights"), msg("Book the stay"), msg("Check passports"), msg("Get travel insurance"), msg("Print tickets")],
+  personal: [msg("Pay the bills"), msg("Book the dentist"), msg("Call the bank")],
+  custom: [msg("Pick a date"), msg("Pay the bills"), msg("Send the photos")],
 };
 const SHOP: Record<"home" | "friends" | "travel", string[]> = {
-  home: ["Milk", "Bread", "Eggs", "Coffee", "Bananas", "Toilet paper", "Washing-up liquid"],
-  friends: ["Drinks", "Snacks", "Ice", "Cups", "Napkins"],
-  travel: ["Water", "Snacks", "Sunscreen", "Plasters", "Adapter"],
+  home: [msg("Milk"), msg("Bread"), msg("Eggs"), msg("Coffee"), msg("Bananas"), msg("Toilet paper"), msg("Washing-up liquid")],
+  friends: [msg("Drinks"), msg("Snacks"), msg("Ice"), msg("Cups"), msg("Napkins")],
+  travel: [msg("Water"), msg("Snacks"), msg("Sunscreen"), msg("Plasters"), msg("Adapter")],
 };
 // [what, weekday, hour, minute]
 const PLANS: Record<SpaceKind, [string, number, number, number][]> = {
-  couple: [["Date night", 5, 20, 0], ["Brunch", 6, 11, 0], ["Walk", 0, 10, 0], ["Movie night", 3, 21, 0]],
-  household: [["Takeaway night", 5, 19, 0], ["Sunday lunch", 0, 13, 0], ["Clean-up", 6, 10, 0], ["Movie night", 6, 20, 0]],
-  family: [["Sunday lunch", 0, 13, 0], ["Park", 6, 10, 0], ["Movie night", 5, 19, 0], ["Swimming", 6, 15, 0]],
-  friends: [["Drinks", 5, 20, 0], ["Brunch", 0, 11, 0], ["Game night", 6, 19, 0], ["Coffee", 6, 10, 0]],
-  travel: [["Day trip", 6, 9, 0], ["Museum", 6, 14, 0], ["Dinner out", 5, 20, 0]],
-  personal: [["Gym", 1, 18, 0], ["Coffee", 6, 10, 0]],
-  custom: [["Coffee", 6, 10, 0], ["Drinks", 5, 20, 0], ["Brunch", 0, 11, 0]],
+  couple: [[msg("Date night"), 5, 20, 0], [msg("Brunch"), 6, 11, 0], [msg("Walk"), 0, 10, 0], [msg("Movie night"), 3, 21, 0]],
+  household: [[msg("Takeaway night"), 5, 19, 0], [msg("Sunday lunch"), 0, 13, 0], [msg("Clean-up"), 6, 10, 0], [msg("Movie night"), 6, 20, 0]],
+  family: [[msg("Sunday lunch"), 0, 13, 0], [msg("Park"), 6, 10, 0], [msg("Movie night"), 5, 19, 0], [msg("Swimming"), 6, 15, 0]],
+  friends: [[msg("Drinks"), 5, 20, 0], [msg("Brunch"), 0, 11, 0], [msg("Game night"), 6, 19, 0], [msg("Coffee"), 6, 10, 0]],
+  travel: [[msg("Day trip"), 6, 9, 0], [msg("Museum"), 6, 14, 0], [msg("Dinner out"), 5, 20, 0]],
+  personal: [[msg("Gym"), 1, 18, 0], [msg("Coffee"), 6, 10, 0]],
+  custom: [[msg("Coffee"), 6, 10, 0], [msg("Drinks"), 5, 20, 0], [msg("Brunch"), 0, 11, 0]],
 };
 
 /** The words for the next time it's that weekday at that hour: "tonight", "tomorrow", "Fri". */
@@ -58,11 +69,14 @@ function dayWord(now: Date, wd: number, h: number, m: number): string | null {
   if (wd === (today + 1) % 7) return "tomorrow";
   return DOW[wd];
 }
-function planLine(now: Date, what: string, wd: number, h: number, m: number): Idea | null {
+function planLine(now: Date, what: string, wd: number, h: number, m: number, stock: boolean): Idea | null {
   const d = dayWord(now, wd, h, m);
   if (!d) return null;
   const when = d === "tonight" ? `tonight ${ampm(h, m)}` : `${d} ${ampm(h, m)}`;
-  return { label: `${what} · ${when}`, line: `${what} ${when}` };
+  const ahead = (wd - now.getDay() + 7) % 7;
+  const at = new Date(now.getFullYear(), now.getMonth(), now.getDate() + ahead, h, m).getTime();
+  const word = d === "tonight" || d === "today" || d === "tomorrow" ? d : undefined;
+  return { label: `${what} · ${when}`, line: `${what} ${when}`, title: what, stock, at, ...(word ? { word } : {}) };
 }
 
 /** Ranks history by how often and how lately (three-week half-life); one-offs fade after two weeks. */
@@ -108,22 +122,22 @@ export function quickIdeas(kind: IdeaKind, o: {
   const history = fromHistory(o.past ?? [], o.now.getTime());
 
   if (kind === "shopping") {
-    for (const t of o.bought ?? []) push({ label: t, line: t });
-    for (const t of SHOP[sk === "travel" ? "travel" : sk === "friends" ? "friends" : "home"]) push({ label: t, line: t });
+    for (const t of o.bought ?? []) push({ label: t, line: t, title: t });
+    for (const t of SHOP[sk === "travel" ? "travel" : sk === "friends" ? "friends" : "home"]) push({ label: t, line: t, title: t, stock: true });
   } else if (kind === "task") {
-    for (const h of history.slice(0, 3)) push({ label: h.title, line: h.title });
-    for (const t of TASKS[sk]) push({ label: t, line: t });
+    for (const h of history.slice(0, 3)) push({ label: h.title, line: h.title, title: h.title });
+    for (const t of TASKS[sk]) push({ label: t, line: t, title: t, stock: true });
   } else if (kind === "chore") {
-    for (const h of history.slice(0, 3)) push({ label: h.title, line: `${h.title} every week` }, ideaKey(h.title));
-    for (const [label, line] of CHORES[sk === "friends" || sk === "travel" || sk === "custom" ? "group" : "home"]) push({ label, line }, ideaKey(label.split(" · ")[0]));
+    for (const h of history.slice(0, 3)) push({ label: h.title, line: `${h.title} every week`, title: h.title }, ideaKey(h.title));
+    for (const [title, every] of CHORES[sk === "friends" || sk === "travel" || sk === "custom" ? "group" : "home"]) push(chore(title, every), ideaKey(title));
   } else {
     // Plans: the ones this space keeps having, on their usual day and time.
     for (const h of history.slice(0, 2)) {
       if (h.last.start === undefined) continue;
       const d = new Date(h.last.start);
-      push(planLine(o.now, h.title, d.getDay(), d.getHours(), d.getMinutes()), ideaKey(h.title));
+      push(planLine(o.now, h.title, d.getDay(), d.getHours(), d.getMinutes(), false), ideaKey(h.title));
     }
-    for (const [what, wd, hh, mm] of PLANS[sk]) push(planLine(o.now, what, wd, hh, mm), ideaKey(what));
+    for (const [what, wd, hh, mm] of PLANS[sk]) push(planLine(o.now, what, wd, hh, mm, true), ideaKey(what));
   }
   return out;
 }

@@ -1,29 +1,22 @@
 "use client";
 /**
  * An empty Timeline offers a one-tap start (WCW-092, founder: "widgets can be smarter").
- * Tap the pattern you work and the next four weeks fill in, in every space you're in,
- * with Undo. Only days you left empty are filled (src/lib/fill.ts). Anything else:
- * Paint my shifts.
+ * The patterns follow the setup answer "When do you work?" (src/lib/timelineStarts.ts).
+ * A tap fills the next four weeks, in every space you're in, with Undo. Only days you
+ * left empty are filled (src/lib/fill.ts). Anything else: Paint my days.
  */
 import { Button } from "@astryxdesign/core/Button";
-import { HStack } from "@astryxdesign/core/HStack";
-import { ChipStrip } from "@/components/app/add/Chips";
+import { Text } from "@astryxdesign/core/Text";
+import { VStack } from "@astryxdesign/core/VStack";
+import { IdeaRows } from "@/components/app/add/Chips";
 import { showToast } from "@/components/ui/toast";
 import { addDays } from "@/lib/dates";
 import { rotationById } from "@/lib/domain/rotation";
 import { rotationEntries } from "@/lib/fill";
-import { haptic } from "@/lib/prefs";
+import { haptic, usePrefs } from "@/lib/prefs";
+import { timelineStarts } from "@/lib/timelineStarts";
 import { actions, getState, ME } from "@/lib/store";
-import { msg, tr } from "@/lib/i18n";
-
-// [label, its name in the toast, rotation id]. Weekly ones first: most people's week.
-const STARTS: [string, string, string][] = [
-  [msg("Office hours · Mon–Fri"), msg("Office hours"), "office"],
-  [msg("Nights · Mon–Fri"), msg("Nights"), "nights-5"],
-  [msg("4 on, 4 off · days"), msg("4 on, 4 off"), "4on4off-day"],
-  [msg("4 on, 4 off · nights"), msg("4 on, 4 off"), "4on4off-night"],
-  [msg("24 on, 48 off"), msg("24 on, 48 off"), "24-48"],
-];
+import { tr } from "@/lib/i18n";
 
 function fill(today: string, name: string, id: string) {
   const r = rotationById(id);
@@ -44,12 +37,15 @@ function fill(today: string, name: string, id: string) {
 }
 
 export function TimelineStart({ today }: { today: string }) {
+  const { work } = usePrefs();
+  const { hint, starts, other } = timelineStarts(work);
   return (
-    <ChipStrip>
-      <HStack gap={2} role="group" aria-label={tr("Your work pattern")} className="quick-ideas">
-        {STARTS.map(([label, name, id]) => <Button key={id} variant="ghost" label={tr(label)} onClick={() => fill(today, name, id)} />)}
-        <Button variant="ghost" label={tr("Something else")} href="/app/paint" />
-      </HStack>
-    </ChipStrip>
+    <VStack gap={2}>
+      <Text color="secondary" textWrap="pretty">{tr(hint)}</Text>
+      <IdeaRows label={tr("Your work pattern")} className="quick-ideas" rows={3} pinLast>
+        {starts.map(({ label, name, rotation }) => <Button key={rotation} variant="ghost" label={tr(label)} onClick={() => fill(today, name, rotation)} />)}
+        <Button variant="ghost" label={tr(other)} href="/app/paint" />
+      </IdeaRows>
+    </VStack>
   );
 }

@@ -387,7 +387,6 @@ function Timeline({ s, now, today }: WidgetCtx) {
                 </li>
               ))}
             </ol>
-            {!marked && <Text color="secondary" textWrap="pretty">{tr("Nothing marked yet. Tap the pattern you work and the next four weeks fill in.")}</Text>}
             {!marked && <TimelineStart today={today} />}
           </VStack>
         }
