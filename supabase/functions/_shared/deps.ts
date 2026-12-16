@@ -1,6 +1,6 @@
 // Deno-only wiring of the billing core to Stripe and Supabase.
 // Secrets come from Edge Function environment variables, never from the repo:
-//   STRIPE_SECRET_KEY        sk_test_… (live keys refused unless BILLING_LIVE_MODE=true)
+//   STRIPE_SECRET_KEY        sk_/rk_ key (live sk_live_/rk_live_ refused unless BILLING_LIVE_MODE=true)
 //   STRIPE_WEBHOOK_SECRET    whsec_…
 //   APP_ORIGIN               https://wecanwhen.app
 //   APP_EXTRA_ORIGINS        optional, comma-separated (local dev)
@@ -35,7 +35,7 @@ export const config: BillingConfig = {
 };
 
 const secret = env("STRIPE_SECRET_KEY");
-if (secret.startsWith("sk_live_") && !config.liveMode) throw new Error("live Stripe key refused: BILLING_LIVE_MODE is not enabled");
+if (/^(sk|rk)_live_/.test(secret) && !config.liveMode) throw new Error("live Stripe key refused: BILLING_LIVE_MODE is not enabled");
 
 const stripeClient = new Stripe(secret, { httpClient: Stripe.createFetchHttpClient() });
 const cryptoProvider = Stripe.createSubtleCryptoProvider();

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { foundingOpen, LADDER_ON, offerMoment, priceLabel, yearlySavingPct } from "./priceLadder";
 
 describe("price ladder (WCW-D86)", () => {
-  it("stays off until checkout is live", () => expect(LADDER_ON).toBe(false));
+  it("is on now that live checkout sells the ladder (WCW-124)", () => expect(LADDER_ON).toBe(true));
   it("labels prices", () => {
     expect(priceLabel("EUR", "annual")).toBe("€59.99");
     expect(priceLabel("EUR", "foundingLifetime")).toBe("€149");
