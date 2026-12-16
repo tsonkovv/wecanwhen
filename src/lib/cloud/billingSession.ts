@@ -10,6 +10,7 @@ import { billingEnv, upgradableSpaces, type SpaceBillingStatus, type SpaceRow } 
 import { setProSpaces } from "@/lib/proSpaces";
 import { useAccount } from "./auth";
 import { cloud } from "./client";
+import { tr } from "../i18n";
 
 export interface BillingSessionState {
   /** False until the account and its spaces have been read (or there is no account). */
@@ -67,7 +68,7 @@ export function useBillingSession(refreshKey = 0): BillingSessionState {
     let live = true;
     loadBilling(uid, token)
       .then((r) => live && setState({ ready: true, signedIn: true, ...r }))
-      .catch(() => live && setState({ ready: true, signedIn: true, session: null, proSpaces: [], error: "Your spaces could not be loaded. Check your connection and try again." }));
+      .catch(() => live && setState({ ready: true, signedIn: true, session: null, proSpaces: [], error: tr("Your spaces could not be loaded. Check your connection and try again.") }));
     return () => {
       live = false;
     };
