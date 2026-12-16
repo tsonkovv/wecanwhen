@@ -2118,5 +2118,39 @@
   "9–17": "9–17",
   "19–07": "19–07",
   "Pick your rota": "Vyber si rozpis",
-  "Tap your days": "Ťukni na své dny"
+  "Tap your days": "Ťukni na své dny",
+  "{name} joined. Try Pro together": "{name} je tu s vámi. Vyzkoušejte Pro spolu",
+  "Try Pro together": "Vyzkoušejte Pro spolu",
+  "Try Pro free in {space}": "Vyzkoušej Pro zdarma v prostoru {space}",
+  "Last day of Pro in {space}": "Poslední den Pro v prostoru {space}",
+  "Your Pro trial ended": "Zkušební Pro skončilo",
+  "More with Pro in {space}": "Víc s Pro v prostoru {space}",
+  "How the free days work": "Jak fungují dny zdarma",
+  "Pro is on for everyone.": "Pro mají všichni.",
+  "Day {n}": "Den {n}",
+  "We remind you here, two days before it ends.": "Dva dny před koncem ti to tady připomeneme.",
+  "Back to Free unless you choose Pro. You keep everything you made.": "Pak zpět na verzi zdarma, pokud si nevybereš Pro. Všechno vytvořené ti zůstane.",
+  "Everything in {space} is still here. Pro brings the extras back for everyone in it.": "Všechno v prostoru {space} tu pořád je. S Pro se funkce navíc vrátí všem v něm.",
+  "Then {space} goes back to Free. You keep everything you made; only the Pro extras pause.": "Pak se {space} vrátí na verzi zdarma. Všechno vytvořené zůstane; pozastaví se jen funkce Pro.",
+  "Pro is for the whole space, not per person.": "Pro platí pro celý prostor, ne za osobu.",
+  "{monthly} a month or {annual} a year for the whole space.": "{monthly} měsíčně nebo {annual} ročně za celý prostor.",
+  "Try Pro": "Vyzkoušet Pro",
+  "{n} days of Pro left in {space}": {
+    "one": "V prostoru {space} zbývá {n} den Pro",
+    "few": "V prostoru {space} zbývají {n} dny Pro",
+    "many": "V prostoru {space} zbývá {n} dne Pro",
+    "other": "V prostoru {space} zbývá {n} dní Pro"
+  },
+  "Pro is on in {space} for {n} days": {
+    "one": "Pro je v prostoru {space} zapnuté na {n} den",
+    "few": "Pro je v prostoru {space} zapnuté na {n} dny",
+    "many": "Pro je v prostoru {space} zapnuté na {n} dne",
+    "other": "Pro je v prostoru {space} zapnuté na {n} dní"
+  },
+  "{n} days of Pro for everyone in {space}. No card, nothing to cancel.": {
+    "one": "{n} den Pro pro všechny v prostoru {space}. Bez karty, nic se neruší.",
+    "few": "{n} dny Pro pro všechny v prostoru {space}. Bez karty, nic se neruší.",
+    "many": "{n} dne Pro pro všechny v prostoru {space}. Bez karty, nic se neruší.",
+    "other": "{n} dní Pro pro všechny v prostoru {space}. Bez karty, nic se neruší."
+  }
 }

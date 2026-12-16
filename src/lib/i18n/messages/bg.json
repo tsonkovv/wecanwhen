@@ -1978,5 +1978,33 @@
   "9–17": "9–17",
   "19–07": "19–07",
   "Pick your rota": "Избери график",
-  "Tap your days": "Отбележи дните си"
+  "Tap your days": "Отбележи дните си",
+  "{name} joined. Try Pro together": "{name} е с вас. Пробвайте Pro заедно",
+  "Try Pro together": "Пробвайте Pro заедно",
+  "Try Pro free in {space}": "Пробвай Pro безплатно в {space}",
+  "Last day of Pro in {space}": "Последен ден на Pro в {space}",
+  "Your Pro trial ended": "Пробният Pro приключи",
+  "More with Pro in {space}": "Повече с Pro в {space}",
+  "How the free days work": "Как работят безплатните дни",
+  "Pro is on for everyone.": "Pro е включен за всички.",
+  "Day {n}": "Ден {n}",
+  "We remind you here, two days before it ends.": "Ще ти напомним тук два дни преди края.",
+  "Back to Free unless you choose Pro. You keep everything you made.": "След това обратно към безплатния план, освен ако не избереш Pro. Всичко създадено остава.",
+  "Everything in {space} is still here. Pro brings the extras back for everyone in it.": "Всичко в {space} е още тук. С Pro екстрите се връщат за всички в него.",
+  "Then {space} goes back to Free. You keep everything you made; only the Pro extras pause.": "След това {space} се връща към безплатния план. Всичко създадено остава; спират само екстрите на Pro.",
+  "Pro is for the whole space, not per person.": "Pro е за цялото пространство, не на човек.",
+  "{monthly} a month or {annual} a year for the whole space.": "{monthly} на месец или {annual} на година за цялото пространство.",
+  "Try Pro": "Пробвай Pro",
+  "{n} days of Pro left in {space}": {
+    "one": "Остава {n} ден Pro в {space}",
+    "other": "Остават {n} дни Pro в {space}"
+  },
+  "Pro is on in {space} for {n} days": {
+    "one": "Pro е включен в {space} за {n} ден",
+    "other": "Pro е включен в {space} за {n} дни"
+  },
+  "{n} days of Pro for everyone in {space}. No card, nothing to cancel.": {
+    "one": "{n} ден Pro за всички в {space}. Без карта, нищо за отказване.",
+    "other": "{n} дни Pro за всички в {space}. Без карта, нищо за отказване."
+  }
 }

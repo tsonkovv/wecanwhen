@@ -17,6 +17,7 @@ import { NotifyAsk } from "@/components/app/NotifyAsk";
 import { StartScreen } from "@/components/app/StartScreen";
 import { LaunchCurtain } from "@/components/app/LaunchCurtain";
 import { JoinMoments } from "@/components/app/JoinMoments";
+import { ProMoments } from "@/components/app/ProMoments";
 import { Suspense } from "react";
 
 export const metadata: Metadata = {
@@ -42,6 +43,7 @@ export default function AppLayout({ children }: LayoutProps<"/app">) {
           <Tips />
           <NotifyAsk />
           <Suspense fallback={null}><JoinMoments /></Suspense>
+          <ProMoments />
         </div>
       </AddProvider>
     </AstryxRoot>
