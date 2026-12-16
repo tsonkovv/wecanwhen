@@ -536,3 +536,15 @@
 .lp-walk-n { font-family: var(--font-display); font-weight: 800; font-size: 26px; line-height: 1; color: var(--lp-accent-text); font-variant-numeric: tabular-nums; }
 .lp-walk-text h3 { margin: 0 0 4px; font-size: 16px; font-weight: 700; }
 .lp-walk-text p { margin: 0; color: var(--muted); font-size: 15px; line-height: 1.45; text-wrap: pretty; }
+
+/* 320 px (design QA 2026-12-16): the Open app button covered the wordmark; keep the mark, hide the word (the link keeps its name). */
+@media (max-width: 374px) {
+  .lp-logo-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+}
+/* The billing toggle never clips: labels stay on one line, the chip is just "−28%". */
+.lp-toggle { max-width: 100%; }
+.lp-toggle button { white-space: nowrap; }
+@media (max-width: 374px) { .lp-toggle button { padding: 8px 10px; } .lp-save { padding: 8px 9px; margin-left: 0; } }
+.lp-save { white-space: nowrap; }
+/* "/ година" stays with its slash. */
+.lp-price small { white-space: nowrap; }

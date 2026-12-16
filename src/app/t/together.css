@@ -76,3 +76,10 @@ span.ft-cell.is-shared { background: var(--shared); color: #2E1649; }
 }
 @keyframes ft-in { from { transform: scale(0.4); opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes ft-rise { from { transform: translateY(12px); opacity: 0; } to { transform: none; opacity: 1; } }
+
+/* Narrow phones: short part-of-day names so the column heads never run together (design QA 2026-12-16). */
+.ft-part-short { display: none; }
+@media (max-width: 400px) {
+  .ft-part-long { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .ft-part-short { display: inline; }
+}

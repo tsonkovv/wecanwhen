@@ -30,7 +30,7 @@ export function makeT(dict: SiteDict | undefined): SiteT {
 export function sitePrice(lang: SiteLang, currency: "EUR" | "CZK", amount: number): string {
   if (lang === "en" && currency === "EUR") return `€${Number.isInteger(amount) ? amount : amount.toFixed(2)}`;
   const tag = currency === "CZK" ? "cs-CZ" : SITE_LANG_INFO[lang].tag;
-  return new Intl.NumberFormat(tag, { style: "currency", currency, minimumFractionDigits: Number.isInteger(amount) ? 0 : 2, maximumFractionDigits: 2 }).format(amount).replace(/ /g, " ");
+  return new Intl.NumberFormat(tag, { style: "currency", currency, currencyDisplay: "narrowSymbol", minimumFractionDigits: Number.isInteger(amount) ? 0 : 2, maximumFractionDigits: 2 }).format(amount).replace(/ /g, " ");
 }
 
 /** Marks website text kept in a data list; shown through `t(...)`. Returns it unchanged. */

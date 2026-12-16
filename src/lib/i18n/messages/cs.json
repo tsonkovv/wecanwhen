@@ -2109,5 +2109,9 @@
     "few": "WeCanWhen se právě aktualizoval. Tady jsou změny, o kterých je dobré vědět.",
     "many": "WeCanWhen se právě aktualizoval. Tady jsou změny, o kterých je dobré vědět.",
     "other": "WeCanWhen se právě aktualizoval. Tady jsou změny, o kterých je dobré vědět."
-  }
+  },
+  "part of day, short|Morn.": "Ráno",
+  "part of day, short|Aft.": "Odpol.",
+  "part of day, short|Eve.": "Večer",
+  "part of day, short|Night": "Noc"
 }

@@ -30,7 +30,7 @@ export function PricingPlans() {
       <div className="lp-toggle" role="group" aria-label={t("Billing period")}>
         <button type="button" aria-pressed={!annual} onClick={() => setAnnual(false)}>{t("Monthly")}</button>
         <button type="button" aria-pressed={annual} onClick={() => setAnnual(true)}>{t("Annual")}</button>
-        <span className="lp-save">{t("Save {pct}%", { pct: yearlySavingPct(main) })}</span>
+        <span className="lp-save" aria-label={t("Save {pct}%", { pct: yearlySavingPct(main) })}>−{yearlySavingPct(main)}%</span>
       </div>
       <div className="lp-pricing">
         <article className="lp-plan">

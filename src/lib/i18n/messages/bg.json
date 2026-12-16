@@ -1969,5 +1969,9 @@
   "WeCanWhen just updated. Here are the changes worth knowing about.": {
     "one": "WeCanWhen току-що се обнови. Ето промяната, която си струва да знаеш.",
     "other": "WeCanWhen току-що се обнови. Ето промените, които си струва да знаеш."
-  }
+  },
+  "part of day, short|Morn.": "Сутрин",
+  "part of day, short|Aft.": "Следоб.",
+  "part of day, short|Eve.": "Вечер",
+  "part of day, short|Night": "Нощ"
 }

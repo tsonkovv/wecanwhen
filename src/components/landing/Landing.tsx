@@ -72,7 +72,7 @@ export function Landing({ lang }: { lang: SiteLang }) {
       <header className="lp-top">
         <Link href={home} className="lp-logo" aria-label={t("{name} home", { name: BRAND.name })}>
           <img src="/brand/mark.svg" alt="" width={44} height={37} />
-          <span>{BRAND.wordmark}</span>
+          <span className="lp-logo-word">{BRAND.wordmark}</span>
         </Link>
         <nav className="lp-top-nav" aria-label={t("Page")}>
           <a href="#features">{t("Features")}</a>

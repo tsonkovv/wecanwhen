@@ -2109,5 +2109,9 @@
     "few": "WeCanWhen щойно оновився. Ось зміни, про які варто знати.",
     "many": "WeCanWhen щойно оновився. Ось зміни, про які варто знати.",
     "other": "WeCanWhen щойно оновився. Ось зміни, про які варто знати."
-  }
+  },
+  "part of day, short|Morn.": "Ранок",
+  "part of day, short|Aft.": "Пообід.",
+  "part of day, short|Eve.": "Вечір",
+  "part of day, short|Night": "Ніч"
 }

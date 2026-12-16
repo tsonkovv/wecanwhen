@@ -2109,5 +2109,9 @@
     "few": "WeCanWhen właśnie się zaktualizował. Oto zmiany, o których warto wiedzieć.",
     "many": "WeCanWhen właśnie się zaktualizował. Oto zmiany, o których warto wiedzieć.",
     "other": "WeCanWhen właśnie się zaktualizował. Oto zmiany, o których warto wiedzieć."
-  }
+  },
+  "part of day, short|Morn.": "Rano",
+  "part of day, short|Aft.": "Popoł.",
+  "part of day, short|Eve.": "Wiecz.",
+  "part of day, short|Night": "Noc"
 }

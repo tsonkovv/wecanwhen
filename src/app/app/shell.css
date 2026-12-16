@@ -274,6 +274,10 @@
 /* The few places the app adjusts an Astryx component, above Astryx's own layers.
    Keep this list short; anything general belongs in the theme. */
 @layer app-overrides {
+  /* Long button labels wrap instead of ending in "…" (setup demo link, Bulgarian age chips at 320 px; design QA 2026-12-16). */
+  .btn-wrap :is(button, a) { height: auto; min-height: 44px; max-width: 100%; }
+  .btn-wrap :is(button, a) * { white-space: normal; text-overflow: clip; overflow: visible; text-align: center; }
+
   /* Native date and time fields (they open the phone's own picker): let the input
      keep its natural height so the flex row centres the value in the taller box. */
   .astryx-time-input input[type="time"],
