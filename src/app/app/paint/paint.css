@@ -87,3 +87,9 @@
   }
   @keyframes paint-stamp { from { transform: scaleY(.6); opacity: .4; } to { transform: none; opacity: 1; } }
 }
+
+/* Outside the app layer so it wins over Astryx's own button padding: tighter sides on the
+   worded tools keep all four, Undo included, on one row at 390 px in every language
+   (QA gate on PR 216: uk dropped Undo to a row of its own). */
+.paint-actions { gap: 4px; }
+.paint-actions > button:not(:last-child) { padding-inline: 8px; }

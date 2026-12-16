@@ -33,7 +33,7 @@ import "@/components/today/today.css";
 import { addDays, atLocal, fmtDateLong, fmtTime, fmtTimeShort, parseISODate, todayISO } from "@/lib/dates";
 import { addMonths, bandsOn, liftStamp, stampsOn, repeatPattern, MAX_STAMP_NAME, MAX_STAMPS, monthGrid, overnight, paintDay, STAMP_HUES, stampOn, type Stamp, type StampHue, type Target } from "@/lib/paint";
 import { haptic, usePrefs, weekStartDay } from "@/lib/prefs";
-import { formatLocale, tr, trn } from "@/lib/i18n";
+import { formatLocale, tr, trc, trn } from "@/lib/i18n";
 import { useProSpaces } from "@/lib/proSpaces";
 import { moment } from "@/lib/moments";
 import { tipDone } from "@/lib/tips";
@@ -311,7 +311,7 @@ function PaintInner({ spaceId, memberId }: { spaceId: string | null; memberId: s
           {/* Fixed tools, always in view: one look, each with its word. Eraser shows it's on by filling in. */}
           <Button variant={tool.kind === "erase" ? "primary" : "secondary"} size="md" label={tr("Eraser")} aria-pressed={tool.kind === "erase"} icon={<i className="paint-drop is-eraser" aria-hidden />} onClick={() => { setTool({ kind: "erase" }); haptic("tap"); }} />
           {stamps.length < MAX_STAMPS && <Button variant="secondary" size="md" label={tr("New")} icon={<Icon icon={glyph("plus")} />} onClick={() => setEditing(newStamp())} />}
-          <Button variant="secondary" size="md" label={tr("Edit")} icon={<Icon icon={glyph("pencil")} />} onClick={() => setSheet("shifts")} />
+          <Button variant="secondary" size="md" label={trc("shift", "Edit")} icon={<Icon icon={glyph("pencil")} />} onClick={() => setSheet("shifts")} />
           <IconButton variant="secondary" size="md" label={tr("Undo")} isDisabled={!undoStack.length} icon={<Icon icon={glyph("undo")} />} onClick={undo} />
         </div>
       </div>
