@@ -1955,5 +1955,8 @@
   "Ask anything": "Питай про будь-що",
   "An answer": "Відповідь",
   "Another answer": "Ще одна відповідь",
-  "shift|Edit": "Зміни"
+  "shift|Edit": "Зміни",
+  "You’re in {space} with {name}": "Ти в {space} разом з {name}",
+  "You’re in {space}": "Ти в {space}",
+  "{name} joined {space}": "{name} приєднується до {space}"
 }

@@ -1955,5 +1955,8 @@
   "Ask anything": "Zapytaj o cokolwiek",
   "An answer": "Odpowiedź",
   "Another answer": "Inna odpowiedź",
-  "shift|Edit": "Edytuj"
+  "shift|Edit": "Edytuj",
+  "You’re in {space} with {name}": "Jesteś w {space} z {name}",
+  "You’re in {space}": "Jesteś w {space}",
+  "{name} joined {space}": "{name} dołącza do {space}"
 }
