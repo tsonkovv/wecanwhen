@@ -9,6 +9,8 @@
     filter: drop-shadow(0 6px 14px rgb(0 0 0 / .14)) drop-shadow(0 1px 2px rgb(0 0 0 / .08));
     animation: m-in 160ms cubic-bezier(.23, 1, .32, 1) both, m-out 240ms cubic-bezier(.4, 0, 1, 1) 700ms forwards;
   }
+  /* Flying to the toast (flyToMark): bigger, no fade-out; the flight is a WAAPI transform. */
+  .moment.is-flying svg { margin: -52px 0 0 -52px; animation: m-in 200ms cubic-bezier(.23, 1, .32, 1) both; filter: drop-shadow(0 10px 24px rgb(0 0 0 / .18)) drop-shadow(0 2px 4px rgb(0 0 0 / .1)); }
   :is(.moment, .moment-mark) .m-draw { fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 1; animation: m-draw 240ms cubic-bezier(.23, 1, .32, 1) forwards; }
   :is(.moment, .moment-mark) [class*="m-"] { transform-box: fill-box; }
   :is(.moment, .moment-mark) .m-disc { fill: var(--color-background-card, #fff); }
