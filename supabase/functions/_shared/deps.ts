@@ -5,6 +5,7 @@
 //   APP_ORIGIN               https://wecanwhen.app
 //   APP_EXTRA_ORIGINS        optional, comma-separated (local dev)
 //   BILLING_LIVE_MODE        "true" only after founder approval
+//   WCW_PRICE_LADDER         "on" sells the WCW-D86 ladder (founding, lifetime); unset = launch prices
 //   SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY are provided by Supabase.
 import Stripe from "npm:stripe@23";
 import { createClient } from "npm:@supabase/supabase-js@2";
@@ -13,6 +14,7 @@ import {
   fromDbError,
   type BillingConfig,
   type BillingStore,
+  type StripeCheckoutSessionLike,
   type StripeEventLike,
   type StripeGateway,
   type StripeSubscriptionLike,
@@ -29,6 +31,7 @@ export const config: BillingConfig = {
   appOrigin: env("APP_ORIGIN"),
   allowedOrigins: (Deno.env.get("APP_EXTRA_ORIGINS") ?? "").split(",").map((s) => s.trim()).filter(Boolean),
   liveMode: Deno.env.get("BILLING_LIVE_MODE") === "true",
+  ladder: Deno.env.get("WCW_PRICE_LADDER") === "on",
 };
 
 const secret = env("STRIPE_SECRET_KEY");
@@ -40,6 +43,9 @@ const cryptoProvider = Stripe.createSubtleCryptoProvider();
 export const stripe: StripeGateway = {
   async retrieveSubscription(id) {
     return (await stripeClient.subscriptions.retrieve(id)) as unknown as StripeSubscriptionLike;
+  },
+  async retrieveCheckoutSession(id) {
+    return (await stripeClient.checkout.sessions.retrieve(id, { expand: ["line_items.data.price"] })) as unknown as StripeCheckoutSessionLike;
   },
   async cancelSubscriptionNow(id) {
     await stripeClient.subscriptions.cancel(id, { prorate: false, invoice_now: false });
@@ -54,14 +60,16 @@ export const stripe: StripeGateway = {
     return c.id;
   },
   async createCheckoutSession(p, idempotencyKey) {
+    const meta = { wcw_space_id: p.spaceId, wcw_sponsor_id: p.sponsorId };
     const s = await stripeClient.checkout.sessions.create(
       {
-        mode: "subscription",
+        mode: p.mode,
         customer: p.customer,
         line_items: [{ price: p.priceId, quantity: 1 }],
         client_reference_id: p.spaceId,
-        metadata: { wcw_space_id: p.spaceId, wcw_sponsor_id: p.sponsorId },
-        subscription_data: { metadata: { wcw_space_id: p.spaceId, wcw_sponsor_id: p.sponsorId } },
+        metadata: meta,
+        // Recurring: the subscription carries the space. One-time (lifetime): the payment does.
+        ...(p.mode === "subscription" ? { subscription_data: { metadata: meta } } : { payment_intent_data: { metadata: meta } }),
         success_url: p.successUrl,
         cancel_url: p.cancelUrl,
         expires_at: p.expiresAt,
@@ -102,6 +110,9 @@ export const store: BillingStore = {
   applySubscription: (snapshot) => rpc("billing_apply_subscription", { p: snapshot }),
   revokeForRefund: (customer, created, reason) =>
     rpc("billing_revoke_for_refund", { p_customer: customer, p_charge_created: created, p_reason: reason }),
+  applyLifetime: (pass) => rpc("billing_apply_lifetime", { p: pass }),
+  revokeLifetimeForRefund: (pi, reason) => rpc("billing_revoke_lifetime_for_refund", { p_payment_intent: pi, p_reason: reason }),
+  foundingStatus: () => rpc("billing_founding_status", {}),
   getCustomer: (userId) => rpc("billing_get_customer", { p_user: userId }),
   linkCustomer: (userId, customerId) => rpc("billing_link_customer", { p_user: userId, p_customer: customerId }),
 };
