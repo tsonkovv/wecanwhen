@@ -407,6 +407,9 @@
   mask-image: linear-gradient(to right, #000 calc(100% - 20px), transparent);
 }
 .chip-strip::-webkit-scrollbar { display: none; }
+/* Suggestions: whole chips on at most a couple of rows (IdeaRows in add/Chips.tsx). */
+.idea-rows { display: flex; flex-wrap: wrap; gap: var(--spacing-2, 8px); }
+.idea-rows > [hidden] { display: none !important; }
 .chip-strip > * { flex-wrap: nowrap; inline-size: max-content; padding-inline-end: 20px; }
 .chip-strip button { flex-shrink: 0; scroll-snap-align: start; }
 
