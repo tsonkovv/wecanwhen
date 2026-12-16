@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import Link from "next/link";
 import { BRAND } from "@/lib/brand";
 import { Icon } from "@/components/Icon";
@@ -13,6 +14,7 @@ import { MobileMenu } from "@/components/landing/MobileMenu";
 import { SiteFooter } from "@/components/landing/SiteFooter";
 import { SiteLangProvider } from "@/components/landing/SiteLang";
 import { PlanLoop } from "@/components/motion/PlanLoop";
+import { HookPlay } from "@/components/landing/HookPlay";
 import { siteDict, siteT, SITE_LANG_INFO, type SiteLang } from "@/lib/site";
 
 /**
@@ -21,6 +23,9 @@ import { siteDict, siteT, SITE_LANG_INFO, type SiteLang } from "@/lib/site";
  * (src/lib/site/messages/*.json). Shorter since the 2026-12-16 review: hook,
  * how it works, Free Together, features, privacy, price, questions.
  */
+/** When each chat message starts arriving, in ms (the chat plays in motion.css). */
+const CHAT_AT = [0, 1000, 2000, 2900, 3500];
+
 export function Landing({ lang }: { lang: SiteLang }) {
   const t = siteT(lang);
   const home = SITE_LANG_INFO[lang].path;
@@ -102,15 +107,22 @@ export function Landing({ lang }: { lang: SiteLang }) {
 
         <section id="problem" className="lp-section">
           <div className="lp-hook">
+            <HookPlay />
             <div className="lp-hook-chat" aria-label={t("A typical group chat")}>
               <p className="lp-hook-top"><span className="lp-hook-avs" aria-hidden><i>M</i><i>A</i><i>S</i></span> {t("Weekend plans")} <small>{t("4 people")}</small></p>
               {chat.map((m, i) => (
-                <p key={i} className={`lp-bubble ${m.me ? "is-me" : ""}`}>{!m.me && <b>{m.who}</b>}{m.text}</p>
+                <p key={i} className={`lp-bubble ${m.me ? "is-me" : ""}`} style={{ "--d": `${CHAT_AT[i]}ms` } as CSSProperties}>
+                  {!m.me && <i className="lp-typing" aria-hidden><i /><i /><i /></i>}
+                  <span className="lp-bubble-body">{!m.me && <b>{m.who}</b>}{m.text}</span>
+                </p>
               ))}
               <p className="lp-hook-count">{t("… 47 messages later, nothing is booked.")}</p>
             </div>
             <div className="lp-hook-copy">
               <h2>{t("“Sometime soon” is not a plan.")}</h2>
+              <div className="lp-hook-reveal">
+                <AppScreen name="together-result" alt={t("WeCanWhen: 2 evenings together this week. Best bet: Thursday evening.")} className="lp-screen-reveal" />
+              </div>
               <p className="lp-hook-answer"><span>{t("WeCanWhen shows the answer on one screen: the hours you’re all free. Then one tap to book it, or a quick vote that actually ends.")}</span></p>
             </div>
           </div>
