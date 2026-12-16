@@ -62,7 +62,7 @@ export function AgePicker({ value, onChange }: { value: AgeRange | null; onChang
         <Text type="label" id="age-label">{tr("Your age")}</Text>
         <Text type="supporting" color="secondary">{tr("Optional")}</Text>
       </HStack>
-      <HStack gap={2} wrap="wrap" role="group" aria-labelledby="age-label">
+      <HStack gap={2} wrap="wrap" role="group" aria-labelledby="age-label" className="btn-wrap">
         {AGE_RANGES.map((a) => (
           <ToggleButton key={a.id} label={tr(a.label)} size="md" isPressed={value === a.id} pressedIcon={<Icon icon={glyph("check")} />} onPressedChange={() => onChange(value === a.id ? null : a.id)}>
             {tr(a.label)}

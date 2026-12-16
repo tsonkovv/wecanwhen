@@ -1,4 +1,6 @@
 "use client";
+import { useAppState, ME } from "@/lib/store";
+import { hasMarkedTime } from "@/lib/inviteFirst";
 import "./tips.css";
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
@@ -51,6 +53,9 @@ export function Tips() {
   const path = usePathname() ?? "";
   const [tip, setTip] = useState<{ def: TipDef; el: HTMLElement } | null>(null);
   const lastInput = useRef(0);
+  // Paint opens on the month you're about to paint: no tip covers it until the first painted day (review 2026-12-16).
+  const s = useAppState();
+  const holdOff = path.startsWith("/app/paint") && !hasMarkedTime(s?.availability ?? [], ME);
 
   useEffect(() => {
     const mark = () => { lastInput.current = Date.now(); };
@@ -60,7 +65,7 @@ export function Tips() {
   }, []);
 
   useEffect(() => {
-    if (tip || path.startsWith("/app/tips")) return;
+    if (tip || holdOff || path.startsWith("/app/tips")) return;
     const id = setInterval(() => {
       if (document.hidden || Date.now() - lastInput.current < IDLE_MS || busy()) return;
       const found = new Map<string, HTMLElement>();
@@ -78,7 +83,7 @@ export function Tips() {
       }
     }, LOOK_MS);
     return () => clearInterval(id);
-  }, [tip, path]);
+  }, [tip, path, holdOff]);
 
   // A new page: a tip about the last one has nothing to point at.
   const [shownOn, setShownOn] = useState(path);

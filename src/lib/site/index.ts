@@ -1,0 +1,19 @@
+import cs from "./messages/cs.json";
+import pl from "./messages/pl.json";
+import uk from "./messages/uk.json";
+import bg from "./messages/bg.json";
+import { makeT, SITE_LANG_INFO, SITE_LANGS, type SiteDict, type SiteLang } from "./t";
+
+export * from "./t";
+
+/** Server side only (pages and server components): every language's file is imported here. */
+const DICTS: Record<SiteLang, SiteDict> = { en: {}, cs, pl, uk, bg };
+
+export const siteDict = (lang: SiteLang): SiteDict => DICTS[lang];
+export const siteT = (lang: SiteLang) => makeT(DICTS[lang]);
+
+/** hreflang alternates for a landing page: every language, English as the default. */
+export const siteAlternates = (lang: SiteLang) => ({
+  canonical: SITE_LANG_INFO[lang].path,
+  languages: { ...Object.fromEntries(SITE_LANGS.map((l) => [SITE_LANG_INFO[l].tag, SITE_LANG_INFO[l].path])), "x-default": "/" },
+});

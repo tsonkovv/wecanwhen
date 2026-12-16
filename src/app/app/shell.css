@@ -266,11 +266,18 @@
 @layer app {
   /* Actions that share a row with a growing field or title keep their full label. */
   .no-shrink { flex: none; display: inline-flex; }
+  /* A page title takes the room beside its button or picture and wraps inside it;
+     the row breaks only when less than 12rem is left (320 px phones keep the avatar up top). */
+  .page-head-main { flex: 1 1 12rem; min-width: 0; }
 }
 
 /* The few places the app adjusts an Astryx component, above Astryx's own layers.
    Keep this list short; anything general belongs in the theme. */
 @layer app-overrides {
+  /* Long button labels wrap instead of ending in "…" (setup demo link, Bulgarian age chips at 320 px; design QA 2026-12-16). */
+  .btn-wrap :is(button, a) { height: auto; min-height: 44px; max-width: 100%; }
+  .btn-wrap :is(button, a) * { white-space: normal; text-overflow: clip; overflow: visible; text-align: center; }
+
   /* Native date and time fields (they open the phone's own picker): let the input
      keep its natural height so the flex row centres the value in the taller box. */
   .astryx-time-input input[type="time"],
@@ -299,6 +306,10 @@
   .space-tabs .astryx-tab::after { content: ""; position: absolute; inset: 3px; border-radius: inherit; border: 1px dashed color-mix(in oklch, var(--color-text-accent) 40%, transparent); opacity: 0; pointer-events: none; }
   .space-tabs .astryx-tab[data-selected]::after { opacity: 1; }
   .space-tabs .astryx-tab-indicator { display: none; }
+  /* Until each tab has been opened once, every tab shows its name (the row scrolls sideways). */
+  .space-tabs.is-learning .astryx-tab > :nth-child(3) { grid-template-columns: 1fr; }
+  .space-tabs.is-learning .astryx-tab > :nth-child(3) > span:not([aria-hidden]) { opacity: 1; padding-inline-start: 7px; }
+  .space-tabs.is-learning .astryx-tab > :nth-child(3) > span[aria-hidden] { padding-inline-start: 7px; }
   @media (prefers-reduced-motion: no-preference) {
     .space-tabs .astryx-tab { transition: background-color var(--duration-fast) var(--ease-standard), color var(--duration-fast) var(--ease-standard), box-shadow var(--duration-fast) var(--ease-standard); }
     .space-tabs .astryx-tab::after { transition: opacity var(--duration-fast) var(--ease-standard); }

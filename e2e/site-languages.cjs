@@ -1,0 +1,52 @@
+// Website languages and the shorter landing (review 2026-12-16): /cs /pl /uk /bg are the
+// landing in that language, / sends a browser that asks for one of them there (unless
+// English was chosen), hreflang links, the D86 prices, no sticky bar, fewer sign-up buttons.
+//   BASE_URL=http://localhost:3000 node e2e/site-languages.cjs
+const { chromium, devices } = require('playwright');
+const B = process.env.BASE_URL || 'http://localhost:3000';
+const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓', m); };
+
+(async () => {
+  const b = await chromium.launch();
+  const open = async (locale) => { const ctx = await b.newContext({ ...devices['iPhone 13'], locale }); const p = await ctx.newPage(); const errors = []; p.on('pageerror', (e) => errors.push(e.message)); return { ctx, p, errors }; };
+
+  // English stays English, with every language linked for search engines.
+  let { ctx, p, errors } = await open('en-GB');
+  await p.goto(B + '/', { waitUntil: 'networkidle' });
+  ok(new URL(p.url()).pathname === '/', 'an English browser stays on /');
+  const alts = await p.locator('link[rel="alternate"][hreflang]').evaluateAll((l) => l.map((x) => x.getAttribute('hreflang')).sort());
+  ok(['bg-BG', 'cs-CZ', 'en-GB', 'pl-PL', 'uk-UA', 'x-default'].every((h) => alts.includes(h)), `hreflang links for every language (${alts.join(' ')})`);
+  const proPrice = (await p.locator('.lp-plan-pro .lp-price').innerText()).replace(/\s+/g, ' ');
+  const founding = await p.locator('.lp-plan-pro .lp-founding').innerText();
+  ok(proPrice.startsWith('€59.99') && /€39\.99/.test(founding) && !(await p.locator('body').innerText()).includes('€4.99'), `D86 prices: ${proPrice}, founding €39.99, no old €4.99`);
+  ok(await p.locator('.lp-sticky-cta').count() === 0, 'no sticky bottom bar over the sections');
+  const screens = await p.evaluate(() => document.documentElement.scrollHeight / innerHeight);
+  ok(screens < 17, `the landing is about ${screens.toFixed(1)} phone screens (was 23+)`);
+  ok(await p.locator('main a[href="/app"]').count() <= 4, 'at most four ways to the app in the page body');
+  ok(errors.length === 0, 'no script errors on /');
+  await ctx.close();
+
+  // A Czech browser lands on the Czech page; prices in koruna, the Czech way.
+  ({ ctx, p, errors } = await open('cs-CZ'));
+  await p.goto(B + '/', { waitUntil: 'networkidle' });
+  ok(new URL(p.url()).pathname === '/cs', 'a Czech browser goes to /cs');
+  ok((await p.locator('h1').innerText()).includes('Najděte čas'), 'the Czech headline');
+  ok(await p.evaluate(() => document.documentElement.lang) === 'cs', 'the page says it is Czech');
+  ok(/^1\s190\sKč/.test(await p.locator('.lp-plan-pro .lp-price').innerText()), 'yearly price in koruna');
+  ok(errors.length === 0, 'no script errors on /cs');
+  // English from the footer is remembered.
+  await p.goto(B + '/?lang=en', { waitUntil: 'networkidle' });
+  await p.goto(B + '/', { waitUntil: 'networkidle' });
+  ok(new URL(p.url()).pathname === '/', 'after choosing English, / stays English');
+  await ctx.close();
+
+  for (const [lang, h1] of [['pl', 'Znajdźcie czas'], ['uk', 'Знайдіть час'], ['bg', 'Намерете време']]) {
+    ({ ctx, p, errors } = await open('en-GB'));
+    await p.goto(B + '/' + lang, { waitUntil: 'networkidle' });
+    ok((await p.locator('h1').innerText()).includes(h1) && errors.length === 0, `/${lang} renders in its language`);
+    const wide = await p.evaluate(() => [...document.querySelectorAll('main *')].filter((e) => e.getBoundingClientRect().right > innerWidth + 1 && !e.closest('.lp-show, .lp-walk, .lp-strip, .lp-hero-art')).map((e) => e.className || e.tagName).slice(0, 3));
+    ok(wide.length === 0, `/${lang}: nothing wider than the phone (${wide.join(', ')})`);
+    await ctx.close();
+  }
+  await b.close();
+})().catch((e) => { console.error(e); process.exit(1); });

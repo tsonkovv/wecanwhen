@@ -35,6 +35,8 @@ import { usePrefs } from "@/lib/prefs";
 import { IcsImportError, parseIcsBusy } from "@/lib/domain/icsImport";
 import { DayTimeline } from "@/components/app/DayTimeline";
 import { formatLocale, msg, tr, trc, trn, trNode, list } from "@/lib/i18n";
+import { spaceLabel } from "@/lib/spaceName";
+import Link from "next/link";
 
 /** How far ahead a calendar import reads (WCW-041). */
 const IMPORT_DAYS = 28;
@@ -118,12 +120,12 @@ export default function FindTimePage() {
   return (
     <VStack gap={5}>
       <PageHeader title={tr("Find time")} subtitle={tr("Tap a square to say when someone is free or busy.")} end={<span data-tour="free-together"><Button variant="secondary" size="sm" label={tr("Send a link")} href="/t" /></span>} />
-      <Text type="supporting" color="secondary">{trNode("Someone not in WeCanWhen yet? {link}: they tap their week in the browser, no app needed.", { link: <a href="/t">{tr("Send them a Free Together link")}</a> })}</Text>
+      <Text type="supporting" color="secondary">{trNode("Someone not in WeCanWhen yet? {link}: they tap their week in the browser, no app needed.", { link: <Link href="/t">{tr("Send them a Free Together link")}</Link> })}</Text>
 
       {shared.length > 1 && (
         <HStack gap={2} className="scroll-row" role="group" aria-label={tr("Space")}>
           {shared.map((sp) => (
-            <ToggleButton key={sp.id} label={sp.name} isPressed={sp.id === spaceId} onPressedChange={() => { setSpaceId(sp.id); setPicked([]); }}>{sp.name}</ToggleButton>
+            <ToggleButton key={sp.id} label={spaceLabel(sp)} isPressed={sp.id === spaceId} onPressedChange={() => { setSpaceId(sp.id); setPicked([]); }}>{spaceLabel(sp)}</ToggleButton>
           ))}
         </HStack>
       )}
@@ -149,9 +151,9 @@ export default function FindTimePage() {
             <IconButton size="lg" label={tr("Next week")} variant="ghost" icon={<Icon icon="chevronRight" />} onClick={() => { setWeek(addDays(week, 7)); setPicked([]); }} />
           </HStack>
           {space.members.length < 2 ? (
-            <EmptyState isCompact title={tr("Add one more person")} description={tr("Find time compares at least two people in {space}.", { space: space.name })} actions={<Button variant="secondary" label={tr("Add people")} href={`/app/space?id=${space.id}&tab=people`} />} />
+            <EmptyState isCompact title={tr("Add one more person")} description={tr("Find time compares at least two people in {space}.", { space: spaceLabel(space) })} actions={<Button variant="secondary" label={tr("Add people")} href={`/app/space?id=${space.id}&tab=people`} />} />
           ) : (
-            <div className="avail" role="table" aria-label={tr("{space} availability", { space: space.name })}>
+            <div className="avail" role="table" aria-label={tr("{space} availability", { space: spaceLabel(space) })}>
               <div role="row" className="avail-row">
                 <span role="columnheader" />
                 {days.map((d) => (
@@ -518,10 +520,10 @@ function AvailabilityEditor({ s, spaceId, memberId, date }: { s: State; spaceId:
   );
 }
 
-/** Who hasn't said anything for a window: "· you haven't marked this day", "· no times yet from Jamie or you". */
+/** Who hasn't said anything for a window: "· you haven't marked these hours", "· no times yet from Jamie or you". */
 function unknownNote(ids: string[], name: (id: string) => string): string {
   if (!ids.length) return "";
-  if (ids.length === 1 && ids[0] === ME) return ` · ${tr("you haven’t marked this day")}`;
+  if (ids.length === 1 && ids[0] === ME) return ` · ${tr("you haven’t marked these hours")}`;
   const names = [...ids.filter((id) => id !== ME).map(name), ...(ids.includes(ME) ? [trc("person", "you")] : [])];
   const who = typeof Intl.ListFormat === "function" ? new Intl.ListFormat(formatLocale(), { type: "disjunction" }).format(names) : names.join(", ");
   return ` · ${tr("no times yet from {who}", { who })}`;

@@ -1,21 +1,32 @@
 import Link from "next/link";
 import { BRAND, feedbackHref } from "@/lib/brand";
 import { INTENT_LINKS } from "@/lib/intentPages";
+import { siteT, SITE_LANG_INFO, SITE_LANGS, type SiteLang } from "@/lib/site";
 
-/** Footer shared by the landing page and the legal pages. */
-export function SiteFooter() {
+/**
+ * Footer shared by the landing page and the legal pages. The search pages are
+ * English, so their links stay English; the language row moves between the
+ * landing's languages (English as /?lang=en, so the choice is remembered).
+ */
+export function SiteFooter({ lang = "en" }: { lang?: SiteLang }) {
+  const t = siteT(lang);
   return (
     <footer className="lp-foot">
       <span className="lp-foot-brand"><img src="/brand/mark.svg" alt="" width={28} height={23} /> {BRAND.wordmark}</span>
-      <nav className="lp-foot-links" aria-label="Use it for">
-        {INTENT_LINKS.map((l) => <Link key={l.href} href={l.href}>{l.label}</Link>)}
+      <nav className="lp-foot-links" aria-label={t("Use it for")}>
+        {INTENT_LINKS.map((l) => <Link key={l.href} href={l.href} hrefLang="en">{l.label}</Link>)}
       </nav>
-      <nav className="lp-foot-links" aria-label="Footer">
-        <Link href="/privacy">Privacy</Link>
-        <Link href="/terms">Terms</Link>
-        <a href={feedbackHref}>Send feedback</a>
+      <nav className="lp-foot-links" aria-label={t("Footer")}>
+        <Link href="/privacy">{t("Privacy")}</Link>
+        <Link href="/terms">{t("Terms")}</Link>
+        <a href={feedbackHref}>{t("Send feedback")}</a>
       </nav>
-      <span className="lp-muted">Early preview · © {BRAND.name}</span>
+      <nav className="lp-foot-links" aria-label={t("Language")}>
+        {SITE_LANGS.map((l) => (
+          <a key={l} href={l === "en" ? "/?lang=en" : SITE_LANG_INFO[l].path} hrefLang={SITE_LANG_INFO[l].tag} lang={l} aria-current={l === lang ? "page" : undefined}>{SITE_LANG_INFO[l].name}</a>
+        ))}
+      </nav>
+      <span className="lp-muted">{t("Early preview")} · © {BRAND.name}</span>
     </footer>
   );
 }

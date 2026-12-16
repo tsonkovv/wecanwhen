@@ -1941,7 +1941,6 @@
     "many": "Спробовано {tried} з {n}",
     "other": "Спробовано {tried} з {n}"
   },
-  "you haven’t marked this day": "цей день у тебе ще не позначений",
   "no times yet from {who}": "ще без часу: {who}",
   "No time when everyone’s free": "Немає часу, коли всі вільні",
   "Everything not settled yet, from any month.": "Усе, що ще не розраховано, за будь-який місяць.",
@@ -2102,5 +2101,17 @@
   "{price} a month. Yours while you stay subscribed; later it is {list} a year.": "{price} на місяць. Твоя, доки підписка діє; згодом {list} на рік.",
   "Lifetime": "Назавжди",
   "{price} once": "{price} одноразово",
-  "One payment, no renewals. Pro stays on for this space.": "Один платіж, без продовжень. Pro лишається увімкненим для цього простору."
+  "One payment, no renewals. Pro stays on for this space.": "Один платіж, без продовжень. Pro лишається увімкненим для цього простору.",
+  "you haven’t marked these hours": "ці години в тебе ще не позначені",
+  "Free after a day shift, until 22:00": "Після денної зміни вільно до 22:00",
+  "WeCanWhen just updated. Here are the changes worth knowing about.": {
+    "one": "WeCanWhen щойно оновився. Ось зміна, про яку варто знати.",
+    "few": "WeCanWhen щойно оновився. Ось зміни, про які варто знати.",
+    "many": "WeCanWhen щойно оновився. Ось зміни, про які варто знати.",
+    "other": "WeCanWhen щойно оновився. Ось зміни, про які варто знати."
+  },
+  "part of day, short|Morn.": "Ранок",
+  "part of day, short|Aft.": "Пообід.",
+  "part of day, short|Eve.": "Вечір",
+  "part of day, short|Night": "Ніч"
 }

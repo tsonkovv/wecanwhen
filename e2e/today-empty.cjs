@@ -63,7 +63,8 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
   await p.reload(); await p.waitForSelector('main .today-widget');
   const tl = p.locator('.today-widget[data-widget="shifts"]');
   await tl.getByRole('group', { name: 'Your work pattern' }).getByRole('button', { name: /Mon–Fri, 9–17/ }).click();
-  await tl.locator('.week-day.week-busy').first().waitFor({ timeout: 3000 });
+  // Work days are busy 9–17 and free after (WCW-129: "free after a day shift"), so they show as mixed.
+  await tl.locator('.week-day.week-mixed, .week-day.week-busy').first().waitFor({ timeout: 3000 });
   ok(await tl.locator('.week-day.week-unknown').count() === 0, 'one tap on Mon–Fri, 9–17 fills the whole week');
   ok(!(await tl.getByRole('group', { name: 'Your work pattern' }).count()), 'and the pattern chips step aside');
   await p.getByRole('button', { name: 'Undo' }).last().click();

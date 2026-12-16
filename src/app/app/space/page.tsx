@@ -1,6 +1,6 @@
 "use client";
 import { peopleCount, splitWays } from "@/lib/counts";
-import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AlertDialog } from "@astryxdesign/core/AlertDialog";
 import { Avatar } from "@astryxdesign/core/Avatar";
@@ -63,6 +63,7 @@ import { inviteMessage } from "@/lib/inviteText";
 import { cloudEnabled } from "@/lib/cloud/client";
 import { haptic, isOn, usePrefs, type Feature } from "@/lib/prefs";
 import { useToast } from "@/components/ui/toast";
+import { spaceLabel } from "@/lib/spaceName";
 
 type TabKey = "shopping" | "tasks" | "polls" | "money" | "notes" | "people";
 const TAB_ICON = { shopping: "cart", tasks: "checkCircle", polls: "poll", money: "wallet", notes: "note", people: "users" } as const;
@@ -105,6 +106,8 @@ function SpaceInner({ id, requested }: { id: string | null; requested: TabKey | 
   const preferred: TabKey = sp?.kind === "friends" ? "polls" : "shopping";
   const fallback: TabKey = tabs.some((t) => t.k === preferred) ? preferred : "tasks";
   const [tab, setTab] = useState<TabKey>(requested && tabs.some((t) => t.k === requested) ? requested : fallback);
+  // Every tab shows its name until each has been opened once on this device (review 2026-12-16).
+  const learning = useTabsLearning(tab, tabs.map((t) => t.k));
 
   if (!sp) {
     return (
@@ -119,7 +122,7 @@ function SpaceInner({ id, requested }: { id: string | null; requested: TabKey | 
         <HStack><Button variant="ghost" label={tr("Spaces")} href="/app/spaces" icon={<Icon icon="chevronLeft" />} /></HStack>
         <HStack gap={3} vAlign="center" justify="between">
           <VStack gap={1}>
-            <Heading level={1} type="display-3">{sp.name}</Heading>
+            <Heading level={1} type="display-3">{spaceLabel(sp)}</Heading>
             <Text color="secondary">{sp.kind === "personal" ? tr("Only you") : peopleCount(sp.members.length)} · {tr("Private space")}</Text>
           </VStack>
           <SpaceBadge space={sp} large />
@@ -145,7 +148,7 @@ function SpaceInner({ id, requested }: { id: string | null; requested: TabKey | 
       )}
 
       {/* Same move as the tab bar (WCW-109): icons, and the open tab shows its name in a pill (shell.css). */}
-      <div className="space-tabs">
+      <div className={learning ? "space-tabs is-learning" : "space-tabs"}>
         <TabList size="lg" value={tab} onChange={(v) => { if (v !== tab) haptic("tap"); setTab(v as TabKey); window.history.replaceState(null, "", `/app/space?id=${sp.id}&tab=${v}`); }} overflow="scroll" edge="outset">
           {tabs.map((t) => <Tab key={t.k} value={t.k} label={t.label} icon={<Icon icon={glyph(TAB_ICON[t.k])} />} endContent={t.end} />)}
         </TabList>
@@ -666,7 +669,7 @@ function People({ sp }: { sp: Space }) {
         <Card padding={4}>
           <VStack gap={2}>
             <Text weight="semibold">{tr("This space is full on Free")}</Text>
-            <Text type="supporting" color="secondary" textWrap="pretty">{tr("Pro makes room for up to {cap} people, for everyone in {space}, and it no longer counts toward your 2 free spaces. Cancel any time.", { cap: memberCap(true), space: sp.name })}</Text>
+            <Text type="supporting" color="secondary" textWrap="pretty">{tr("Pro makes room for up to {cap} people, for everyone in {space}, and it no longer counts toward your 2 free spaces. Cancel any time.", { cap: memberCap(true), space: spaceLabel(sp) })}</Text>
             <HStack><Button variant="primary" size="md" label={tr("See Pro")} href={`/app/pro?space=${encodeURIComponent(sp.id)}`} /></HStack>
           </VStack>
         </Card>
@@ -702,7 +705,7 @@ function People({ sp }: { sp: Space }) {
       <AlertDialog
         isOpen={confirmDelete}
         onOpenChange={setConfirmDelete}
-        title={leaving ? tr("Leave “{space}”?", { space: sp.name }) : tr("Delete “{space}”?", { space: sp.name })}
+        title={leaving ? tr("Leave “{space}”?", { space: spaceLabel(sp) }) : tr("Delete “{space}”?", { space: spaceLabel(sp) })}
         description={leaving ? tr("You’ll need a new invite to come back.") : linked ? tr("Everything in it is deleted for everyone in it. This can’t be undone.") : tr("Everything in it is deleted from this device. This can’t be undone.")}
         actionLabel={leaving ? tr("Leave") : tr("Delete space")}
         onAction={() => { actions.deleteSpace(sp.id); router.push("/app/spaces"); }}
@@ -745,4 +748,23 @@ async function share(url: string, text: string) {
   } catch {
     /* cancelled or not allowed: the link stays visible to copy */
   }
+}
+
+const TABS_SEEN = "wcw-space-tabs-seen";
+const TABS_EVENT = "wcw-space-tabs-seen";
+const readSeen = (): string => { try { return localStorage.getItem(TABS_SEEN) ?? "[]"; } catch { return "[]"; } };
+const onSeen = (cb: () => void) => { window.addEventListener(TABS_EVENT, cb); return () => window.removeEventListener(TABS_EVENT, cb); };
+
+/** True while some tab here hasn't been opened yet on this device; the open tab counts as seen. */
+function useTabsLearning(open: string, all: readonly string[]): boolean {
+  // null while prerendering and hydrating: labels stay folded until the device is read.
+  const raw = useSyncExternalStore(onSeen, readSeen, () => null);
+  let seen: string[] = [];
+  try { const v = JSON.parse(raw ?? "[]"); if (Array.isArray(v)) seen = v; } catch { /* broken value: start over */ }
+  useEffect(() => {
+    if (raw === null || seen.includes(open)) return;
+    try { localStorage.setItem(TABS_SEEN, JSON.stringify([...seen, open])); } catch { /* blocked storage */ }
+    window.dispatchEvent(new Event(TABS_EVENT));
+  });
+  return raw !== null && all.some((k) => k !== open && !seen.includes(k));
 }

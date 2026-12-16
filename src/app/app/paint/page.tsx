@@ -342,10 +342,10 @@ function PaintInner({ spaceId, memberId }: { spaceId: string | null; memberId: s
         {sheet === "rota" && shownFor && (
           <ShiftPattern
             members={[{ id: shownFor.memberId, name: memberName(s, shownFor.memberId) }]}
-            onApply={(_m, rotationId, start, offFree) => {
+            onApply={(_m, rotationId, start, offFree, afterFree) => {
               const r = rotationById(rotationId)!;
               const days = Array.from({ length: 28 }, (_, i) => addDays(today, i));
-              const list = targets.flatMap((t) => rotationEntries(getState().availability, t.spaceId, t.memberId, r, start, days, offFree));
+              const list = targets.flatMap((t) => rotationEntries(getState().availability, t.spaceId, t.memberId, r, start, days, offFree, afterFree && (r.cycle.includes("D") || r.cycle.includes("W"))));
               setSheet(null);
               record([], list);
             }}

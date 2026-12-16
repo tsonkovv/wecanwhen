@@ -1,11 +1,13 @@
 "use client";
 import { DAYS } from "@/lib/domain/together";
 import { dayDate, dayMonth, weekdayLong, weekdayShort } from "@/lib/together";
-import { msg, tr } from "@/lib/i18n";
+import { msg, tr, trc } from "@/lib/i18n";
 
 const PART_LABEL = [msg("Morning"), msg("Afternoon"), msg("Evening"), msg("Night")];
 // matches PART_HOURS in the domain module
 const PART_HINT = ["6–12", "12–18", "18–24", "0–6"];
+/** Column names short enough for a 320 px phone (review 2026-12-16: "PopołudnieWieczór" ran together). */
+const partShort = () => [trc("part of day, short", "Morn."), trc("part of day, short", "Aft."), trc("part of day, short", "Eve."), trc("part of day, short", "Night")];
 
 /**
  * The week as 7 rows (days) × 4 parts. Editable: each block is a toggle, a day
@@ -45,12 +47,12 @@ export function WeekGrid({
         {PART_LABEL.map((label, k) =>
           editable ? (
             <button key={label} type="button" className="ft-colhead" onClick={() => toggleAll(Array.from({ length: DAYS }, (_, d) => d * 4 + k))} aria-label={tr("{part} every day", { part: tr(label) })}>
-              {tr(label)}
+              <PartName label={label} k={k} />
               <small>{PART_HINT[k]}</small>
             </button>
           ) : (
             <span key={label} className="ft-colhead" role="columnheader">
-              {tr(label)}
+              <PartName label={label} k={k} />
               <small>{PART_HINT[k]}</small>
             </span>
           ),
@@ -103,5 +105,15 @@ function Check() {
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
       <path d="M5 12.5l4.5 4.5L19 7.5" />
     </svg>
+  );
+}
+
+/** The full part-of-day name, swapped for the short one on narrow phones (CSS: .ft-part-short). */
+function PartName({ label, k }: { label: string; k: number }) {
+  return (
+    <>
+      <span className="ft-part-long">{tr(label)}</span>
+      <span className="ft-part-short" aria-hidden>{partShort()[k]}</span>
+    </>
   );
 }

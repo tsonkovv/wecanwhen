@@ -378,7 +378,7 @@ function SetupFlow({ knownName, onFinish, onAccount, footer }: { knownName?: str
               />
               <Button type="submit" variant="primary" size="lg" width="100%" label={tr("Continue")} isDisabled={askName && !name.trim()} />
               {askName && (
-                <VStack gap={1}>
+                <VStack gap={1} className="btn-wrap">
                   {!cloudEnabled && <Button variant="ghost" width="100%" label={tr("Just exploring? Try it with demo data")} onClick={() => actions.loadDemo(name.trim())} />}
                   {onAccount && <Button variant="ghost" width="100%" label={tr("Create a free account instead")} onClick={onAccount} />}
                 </VStack>

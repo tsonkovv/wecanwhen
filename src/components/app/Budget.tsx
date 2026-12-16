@@ -34,6 +34,7 @@ import { hues, Swatch, type Hue } from "@/components/app/BudgetChart";
 import { FormSheet } from "@/components/ui/FormSheet";
 import { RollingNumber } from "@/components/ui/RollingNumber";
 import { formatLocale, list, tr, trc, trn } from "@/lib/i18n";
+import { spaceLabel } from "@/lib/spaceName";
 
 /** Kinds of space a monthly budget is offered for unprompted. Others can still set one from Expenses. */
 const BUDGET_KINDS = new Set(["couple", "household", "family"]);
@@ -104,7 +105,7 @@ function BudgetSheet({ sp, currency, saved, isOpen, onClose }: { sp: Space; curr
         <VStack gap={5}>
           <VStack gap={0.5}>
             <Heading level={2}>{tr("Monthly budget")}</Heading>
-            <Text color="secondary" textWrap="pretty">{people > 1 ? tr("{space}, shared by {n}. Put in what each thing costs in a month; the total adds itself up.", { space: sp.name, n: people }) : tr("{space}. Put in what each thing costs in a month; the total adds itself up.", { space: sp.name })}</Text>
+            <Text color="secondary" textWrap="pretty">{people > 1 ? tr("{space}, shared by {n}. Put in what each thing costs in a month; the total adds itself up.", { space: spaceLabel(sp), n: people }) : tr("{space}. Put in what each thing costs in a month; the total adds itself up.", { space: spaceLabel(sp) })}</Text>
           </VStack>
           <BudgetFields value={draft} onChange={setDraft} currency={currency} people={people} kind={sp.kind} />
           <Button type="submit" variant="primary" size="lg" width="100%" label={read.ok && read.monthlyMinor === 0 && saved?.monthlyMinor ? tr("Remove budget") : tr("Save budget")} isDisabled={!read.ok || (read.monthlyMinor === 0 && !saved?.monthlyMinor)} />
@@ -178,7 +179,7 @@ export function BudgetBoard({ s, sp, place }: { s: State; sp: Space; place: "tod
             <Tile hue="green"><Icon icon={glyph("coins")} /></Tile>
             <VStack gap={0.5}>
               <Text weight="semibold">{tr("What do you share each month?")}</Text>
-              <Text color="secondary" textWrap="pretty">{tr("{space}: rent, bills, groceries. Put in what each costs and watch the month fill up.", { space: sp.name })}</Text>
+              <Text color="secondary" textWrap="pretty">{tr("{space}: rent, bills, groceries. Put in what each costs and watch the month fill up.", { space: spaceLabel(sp) })}</Text>
             </VStack>
           </HStack>
           <HStack gap={2} wrap="wrap">
@@ -245,7 +246,7 @@ export function BudgetBoard({ s, sp, place }: { s: State; sp: Space; place: "tod
       {sheet}
       <VStack gap={4}>
         <HStack justify="between" vAlign="center" gap={2}>
-          <Text type="label" color="secondary">{place === "today" ? `${sp.name}, ${month}` : month}</Text>
+          <Text type="label" color="secondary">{place === "today" ? `${spaceLabel(sp)}, ${month}` : month}</Text>
           <HStack gap={1}>
             <Button label={tr("Add cost")} variant="ghost" icon={<Icon icon={glyph("plus")} />} onClick={() => add("expense", { spaceId: sp.id })} />
             <Button label={tr("Edit")} aria-label={tr("Edit budget")} variant="ghost" icon={<Icon icon={glyph("pencil")} />} onClick={open} />

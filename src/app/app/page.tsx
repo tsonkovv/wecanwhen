@@ -10,7 +10,9 @@ import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
 import { glyph } from "@/components/ui/glyph";
 import { PageHeader, SpaceFilter } from "@/components/ui/kit";
-import { TodayEditor } from "@/components/today/TodayEditor";
+import dynamic from "next/dynamic";
+// Arranging Today is Pro and rare: its drag-and-drop code loads only when it opens (page weight, review 2026-12-16).
+const TodayEditor = dynamic(() => import("@/components/today/TodayEditor").then((m) => m.TodayEditor), { ssr: false });
 import { TodayProPrompt } from "@/components/today/ProPrompt";
 import { InviteFirst } from "@/components/today/InviteFirst";
 import { hasCompany, hasMarkedTime, spaceToFill } from "@/lib/inviteFirst";
@@ -28,6 +30,7 @@ import { useAppState, ME } from "@/lib/store";
 import { togetherLine } from "@/lib/togetherLine";
 import { tr } from "@/lib/i18n";
 import { dominantKind, effectiveLayout, visibleWidgets, type Widget } from "@/lib/todayLayout";
+import { spaceLabel } from "@/lib/spaceName";
 
 export const ARRANGE_FLAG = "wcw-arrange";
 function readArrangeFlag(): boolean {
@@ -76,7 +79,7 @@ export default function TodayPage() {
   // A space with only you in it asks for its people first; Pro for it waits until there is someone to share it with.
   const toFill = spaceToFill(s.spaces, ME, s.activeSpaceId, prefs.inviteHidden);
   const withCompany = (id: string) => hasCompany(s.spaces.find((x) => x.id === id)?.members ?? []);
-  const locked = !proAsks ? [] : shown.flatMap((w): { w: Widget; sp: { id: string; name: string }; what: string }[] =>
+  const locked = !proAsks ? [] : shown.flatMap((w): { w: Widget; sp: { id: string; name: string; kind: string }; what: string }[] =>
     w === "shifts" && tlSpace && withCompany(tlSpace.id) && !timelineUnlocked(tlSpace.id, (id) => entitled.has(id)) ? [{ w, sp: tlSpace, what: tr("everyone on one timeline") }]
     : w === "budget" && bSpace && withCompany(bSpace.id) && !budgetPro ? [{ w, sp: bSpace, what: tr("a shared monthly budget") }]
     : []);
@@ -118,7 +121,7 @@ export default function TodayPage() {
 
       {shown.map((w) => (
         <Fragment key={w}>
-          {w === promptBefore && <TodayProPrompt spaceId={locked[0].sp.id} spaceName={locked[0].sp.name} what={locked.filter((l) => l.sp.id === locked[0].sp.id).map((l) => l.what)} />}
+          {w === promptBefore && <TodayProPrompt spaceId={locked[0].sp.id} spaceName={spaceLabel(locked[0].sp)} what={locked.filter((l) => l.sp.id === locked[0].sp.id).map((l) => l.what)} />}
           <TodayWidget w={w} ctx={ctx} />
         </Fragment>
       ))}

@@ -1805,7 +1805,6 @@
   "Otter": "Видра",
   "Badger": "Язовец",
   "Pick a drawn animal your spaces will see instead of your initials.": "Избери рисувано животно, което пространствата ти ще виждат вместо инициалите ти.",
-  "you haven’t marked this day": "този ден още не е отбелязан от теб",
   "no times yet from {who}": "още без часове: {who}",
   "No time when everyone’s free": "Няма време, когато всички са свободни",
   "Everything not settled yet, from any month.": "Всичко, което още не е уредено, от всеки месец.",
@@ -1964,5 +1963,15 @@
   "{price} a month. Yours while you stay subscribed; later it is {list} a year.": "{price} на месец. Твоя е, докато си абониран; по-късно е {list} на година.",
   "Lifetime": "Завинаги",
   "{price} once": "{price} еднократно",
-  "One payment, no renewals. Pro stays on for this space.": "Едно плащане, без подновяване. Pro остава включен за това пространство."
+  "One payment, no renewals. Pro stays on for this space.": "Едно плащане, без подновяване. Pro остава включен за това пространство.",
+  "you haven’t marked these hours": "тези часове още не са отбелязани от теб",
+  "Free after a day shift, until 22:00": "След дневна смяна: свободно до 22:00",
+  "WeCanWhen just updated. Here are the changes worth knowing about.": {
+    "one": "WeCanWhen току-що се обнови. Ето промяната, която си струва да знаеш.",
+    "other": "WeCanWhen току-що се обнови. Ето промените, които си струва да знаеш."
+  },
+  "part of day, short|Morn.": "Сутрин",
+  "part of day, short|Aft.": "Следоб.",
+  "part of day, short|Eve.": "Вечер",
+  "part of day, short|Night": "Нощ"
 }

@@ -19,6 +19,7 @@ import { haptic } from "@/lib/prefs";
 import type { State } from "@/lib/store";
 import { QTY_MAX, QTY_PRESETS } from "@/lib/domain/qty";
 import { tr } from "@/lib/i18n";
+import { spaceLabel } from "@/lib/spaceName";
 
 /**
  * The sideways row itself. Keeps the chosen chip in view: when something else picks it
@@ -129,7 +130,7 @@ export function SpaceChoice({ s, value, onChange, sharedOnly = false }: { s: Sta
       <ChipRow
         label={tr("Space")}
         isLabelShown
-        chips={spaces.map((x) => ({ value: x.id, label: x.name, icon: dot(x.kind) }))}
+        chips={spaces.map((x) => ({ value: x.id, label: spaceLabel(x), icon: dot(x.kind) }))}
         isPressed={(v) => v === value}
         onPress={(v) => onChange(v)}
       />
@@ -143,7 +144,7 @@ export function SpaceChoice({ s, value, onChange, sharedOnly = false }: { s: Sta
       presentation="adaptive"
       value={value}
       onChange={(v) => v && onChange(v)}
-      options={spaces.map((x) => ({ value: x.id, label: x.name, description: x.kind === "personal" ? tr("Only you") : peopleCount(x.members.length) }))}
+      options={spaces.map((x) => ({ value: x.id, label: spaceLabel(x), description: x.kind === "personal" ? tr("Only you") : peopleCount(x.members.length) }))}
     />
   );
 }

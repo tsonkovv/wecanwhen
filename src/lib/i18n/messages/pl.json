@@ -1941,7 +1941,6 @@
     "many": "Wypróbowane: {tried} z {n}",
     "other": "Wypróbowane: {tried} z {n}"
   },
-  "you haven’t marked this day": "ten dzień nie jest jeszcze przez ciebie zaznaczony",
   "no times yet from {who}": "jeszcze bez godzin: {who}",
   "No time when everyone’s free": "Brak czasu, gdy wszyscy są wolni",
   "Everything not settled yet, from any month.": "Wszystko, co nie jest jeszcze rozliczone, z dowolnego miesiąca.",
@@ -2102,5 +2101,17 @@
   "{price} a month. Yours while you stay subscribed; later it is {list} a year.": "{price} miesięcznie. Twoja, dopóki masz subskrypcję; później {list} rocznie.",
   "Lifetime": "Dożywotnio",
   "{price} once": "{price} jednorazowo",
-  "One payment, no renewals. Pro stays on for this space.": "Jedna płatność, bez odnawiania. Pro zostaje włączone w tej przestrzeni."
+  "One payment, no renewals. Pro stays on for this space.": "Jedna płatność, bez odnawiania. Pro zostaje włączone w tej przestrzeni.",
+  "you haven’t marked these hours": "tych godzin nie masz jeszcze zaznaczonych",
+  "Free after a day shift, until 22:00": "Po dziennej zmianie wolne do 22:00",
+  "WeCanWhen just updated. Here are the changes worth knowing about.": {
+    "one": "WeCanWhen właśnie się zaktualizował. Oto zmiana, o której warto wiedzieć.",
+    "few": "WeCanWhen właśnie się zaktualizował. Oto zmiany, o których warto wiedzieć.",
+    "many": "WeCanWhen właśnie się zaktualizował. Oto zmiany, o których warto wiedzieć.",
+    "other": "WeCanWhen właśnie się zaktualizował. Oto zmiany, o których warto wiedzieć."
+  },
+  "part of day, short|Morn.": "Rano",
+  "part of day, short|Aft.": "Popoł.",
+  "part of day, short|Eve.": "Wiecz.",
+  "part of day, short|Night": "Noc"
 }
