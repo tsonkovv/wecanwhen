@@ -27,6 +27,8 @@ import { InAppBrowserNotice } from "@/components/InAppBrowserNotice";
 import "@/components/ui/refine.css";
 import { friendLinkTarget } from "@/lib/friendLink";
 import { markSetupPending } from "./setupFlag";
+import { noteSetupCard } from "./setupGrow";
+import { moment } from "@/lib/moments";
 import type { SpaceKind } from "@/lib/domain/entitlements";
 import { setPrefs } from "@/lib/prefs";
 import { AREA_MAX, cleanArea, type AgeRange, type Work } from "@/lib/aboutYou";
@@ -303,13 +305,24 @@ function SetupFlow({ knownName, onFinish, onAccount, footer }: { knownName?: str
     if (firstStep.current) { firstStep.current = false; return; }
     window.scrollTo(0, 0);
   }, [step]);
+  const stepper = useRef<HTMLDivElement>(null);
+  const card = useRef<HTMLDivElement>(null);
+  // A finished step gets the green done moment on its number in the stepper (T-056 step 2),
+  // drawn after the next step has scrolled back to the top so the number is on screen.
+  const advance = (to: number) => {
+    const forward = to > step;
+    setStep(to);
+    if (forward) requestAnimationFrame(() => moment("done", stepper.current?.querySelectorAll(".astryx-step-indicator")[to - 1] ?? null));
+  };
   const next = () => {
     if (askName && !name.trim()) return setNameErr(tr("Add your first name."));
     if (!age) return setNameErr("");
-    setStep(1);
+    advance(1);
   };
   const finish = (first: FirstSpace) => {
     setPrefs({ ageRange: age, work, area: cleanArea(area) });
+    // The card grows into Today once the app takes over (setupGrow.ts).
+    noteSetupCard(card.current);
     try {
       onFinish(first, name.trim());
     } catch (e) {
@@ -323,11 +336,14 @@ function SetupFlow({ knownName, onFinish, onAccount, footer }: { knownName?: str
         <img src="/brand/mark.svg" alt="" width={36} height={30} />
         <Text weight="semibold" size="lg">{BRAND.wordmark}</Text>
       </HStack>
+      <div ref={stepper}>
       <Stepper activeStep={step} label={tr("Setup progress")} density="compact" onStepClick={(i) => { if (i < step) setStep(i); }}>
         <Step step={0} label={tr("You")} />
         <Step step={1} label={tr("Work")} />
         <Step step={2} label={tr("People")} />
       </Stepper>
+      </div>
+      <div ref={card}>
       <Card padding={6} elevation="med">
         {step === 0 && (
           <form key="s0" className="onboard-step" noValidate onSubmit={(e) => { e.preventDefault(); next(); }}>
@@ -371,10 +387,11 @@ function SetupFlow({ knownName, onFinish, onAccount, footer }: { knownName?: str
             </VStack>
           </form>
         )}
-        {step === 1 && <WorkStep name={name.trim()} value={work} onPick={(w) => { setWork(w); setStep(2); }} />}
+        {step === 1 && <WorkStep name={name.trim()} value={work} onPick={(w) => { setWork(w); advance(2); }} />}
         {step === 2 && <WhoForStep currency={currency} onKind={setKind} onBack={() => setStep(1)} onCreate={finish} />}
         {err && <Text role="alert" color="secondary">{err}</Text>}
       </Card>
+      </div>
       {footer && <Text type="supporting" color="secondary" justify="center">{footer}</Text>}
     </VStack>
   );

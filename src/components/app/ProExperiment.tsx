@@ -10,10 +10,14 @@ import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
 import { Heading } from "@astryxdesign/core/Heading";
+import { Icon } from "@astryxdesign/core/Icon";
+import { IconButton } from "@astryxdesign/core/IconButton";
 import { HStack } from "@astryxdesign/core/HStack";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
+import { glyph } from "@/components/ui/glyph";
 import { PRO_PRICE_LABELS } from "@/lib/billing";
+import { haptic } from "@/lib/prefs";
 import { lockedFeatureView, trialLine } from "@/lib/domain/proExperiment";
 import { countProStep, useProExperiment } from "@/lib/cloud/proExperiment";
 import { useProSpaces } from "@/lib/proSpaces";
@@ -92,8 +96,12 @@ export function ProLockedSheet({
   return (
     <BottomSheet isOpen={isOpen} onOpenChange={onOpenChange} label={feature} height="hug" padding={4}>
       <VStack gap={4}>
+        {/* One sheet header everywhere (WCW-069): title, X at the end. */}
         <VStack gap={1}>
-          <Heading level={2}>{feature}</Heading>
+          <HStack gap={2} vAlign="center" hAlign="between">
+            <Heading level={2}>{feature}</Heading>
+            <IconButton size="lg" label="Close" variant="ghost" icon={<Icon icon={glyph("x")} />} onClick={() => { haptic("soft"); onOpenChange(false); }} />
+          </HStack>
           <Text color="secondary" textWrap="pretty">{what}</Text>
         </VStack>
         {view === "open" ? (

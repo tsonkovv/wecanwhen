@@ -428,3 +428,13 @@
   color: var(--color-on-accent);
   box-shadow: var(--shadow-low);
 }
+
+/* The finished setup card grows into Today (T-060 item C, src/components/app/setupGrow.ts):
+   the first app screen opens out of the card's rectangle. Reduced motion: a cut (never added). */
+.main.setup-grow { animation: setup-grow 520ms cubic-bezier(.23, 1, .32, 1) both; }
+@keyframes setup-grow {
+  from { clip-path: inset(var(--grow-top, 0) var(--grow-right, 0) var(--grow-bottom, 0) var(--grow-left, 0) round 24px); opacity: .4; }
+  to { clip-path: inset(0 0 0 0 round 0); opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) { .main.setup-grow { animation: none; } }
+html[data-motion="reduced"] .main.setup-grow { animation: none; }
