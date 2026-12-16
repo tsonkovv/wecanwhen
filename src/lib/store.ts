@@ -26,6 +26,7 @@ import { answer as answerRsvp, type Answer } from "./domain/whosIn";
 import { formatLocale, tr, trc } from "./i18n";
 import { latestFor, logActivity, trimActivity, type Activity, type ActivityAction, type Attribution } from "./domain/activity";
 import { applyPollEdit, type OptionDraft } from "./domain/pollEdit";
+import { suggestOption } from "./domain/pollSuggest";
 
 export const ME = "me";
 
@@ -773,6 +774,18 @@ export const actions = {
     if (poll.options.length < 2) throw new ActionError(tr("Add at least two options."));
     update((s) => ({ polls: s.polls.map((x) => (x.id === id ? poll : x)) }));
     return cleared;
+  },
+  /**
+   * Anyone in the space adds an answer, or another time, to an open poll (WCW-145) and
+   * votes for it. Returns whether it was new; an answer already there gets the vote instead.
+   */
+  suggestPollOption(pollId: string, label: string, voter: string, time?: { start: number; end: number }) {
+    const p = get().polls.find((x) => x.id === pollId);
+    if (!p) throw new ActionError(tr("This poll is gone."));
+    const r = suggestOption(p, label, voter, uid, time);
+    if (!r.ok) throw new ActionError(r.reason === "decided" ? tr("A decided poll can’t be changed.") : r.reason === "full" ? tr("This poll has all the answers it can take.") : tr("Type an answer."));
+    update((s) => ({ polls: s.polls.map((x) => (x.id === pollId ? r.poll : x)) }));
+    return r.added;
   },
   deletePoll(id: string) {
     update((s) => ({ polls: s.polls.filter((p) => p.id !== id) }));
