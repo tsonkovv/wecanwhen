@@ -20,6 +20,8 @@ const json = (route, body, status = 200) => route.fulfill({ status, contentType:
   const jwt = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: user.id, role: 'authenticated', exp, email: user.email })}.sig`;
   const HOME = '10000000-0000-4000-8000-000000000001';
   const CLUB = '10000000-0000-4000-8000-000000000002';
+  let foundingOn = false;
+  const counts = [];
   let homePro = false;
   const checkoutBodies = [];
 
@@ -37,6 +39,13 @@ const json = (route, body, status = 200) => route.fulfill({ status, contentType:
         { role: 'owner', spaces: { id: HOME, name: 'Home', kind: 'household', archived_at: null } },
         { role: 'member', spaces: { id: CLUB, name: 'Book club', kind: 'friends', archived_at: null } },
       ]);
+    }
+    if (u.pathname.endsWith('/rpc/count_checkout_opened')) {
+      counts.push(JSON.parse(route.request().postData()));
+      return json(route, null);
+    }
+    if (u.pathname.endsWith('/rpc/billing_founding_status') && foundingOn) {
+      return json(route, { ends: '2027-03-31', annual_sold: 0, annual_cap: 1000, annual_open: false, lifetime_sold: 3, lifetime_cap: 300, lifetime_open: true, lifetime_early_cap: 100 });
     }
     if (u.pathname.endsWith('/rpc/space_billing_status')) {
       const id = JSON.parse(route.request().postData()).p_space;
@@ -118,6 +127,38 @@ const json = (route, body, status = 200) => route.fulfill({ status, contentType:
 
   await p.goto(B + '/app/pro?checkout=cancelled', { waitUntil: 'networkidle' });
   ok(await p.getByText('You have not been charged').count() === 1, 'cancel return says nothing was charged');
+
+  // WCW-D92: founding lifetime is buyable any time (no trial running), and the landing's link opens it picked.
+  foundingOn = true;
+  homePro = false; // a fresh Free space to buy for
+  await p.goto(B + '/app/pro?plan=lifetime', { waitUntil: 'networkidle' });
+  const life = p.getByRole('radio', { name: /Lifetime/ });
+  await life.waitFor({ timeout: 10000 });
+  ok(await life.isChecked(), '?plan=lifetime opens the Pro page with lifetime picked, outside the trial');
+  ok(/Continue to payment · (€|\$)99|99\u00a0(€|\$)|1 990 Kč/.test(await p.getByRole('button', { name: /Continue to payment/ }).innerText()), 'the pay button shows the early-bird lifetime price');
+  await p.getByRole('button', { name: /Continue to payment/ }).click();
+  await p.waitForURL('https://checkout.stripe.com/**', { timeout: 10000 });
+  ok(checkoutBodies.length === 2 && checkoutBodies[1].body.plan === 'lifetime', 'lifetime checkout asks the server for the lifetime plan');
+  ok(counts.length === 2 && counts.every((c) => c.p_space === HOME && c.p_moment === 'direct'), 'each opened checkout is counted once, as "direct" without a ?from= link (WCW-142)');
+
+  // WCW-142 exit offer: back from a cancelled checkout, once per visit, today's prices only.
+  await p.goto(B + `/app/pro?checkout=cancelled&space=${HOME}&from=trial_ending`, { waitUntil: 'networkidle' });
+  const exitSheet = p.locator('#pro-exit-offer');
+  await exitSheet.waitFor({ timeout: 10000 });
+  ok(await exitSheet.getByRole('button', { name: /Pay once · / }).count() === 1 && await exitSheet.getByRole('button', { name: /Monthly · / }).count() === 1, 'cancelled checkout: the exit offer shows lifetime and monthly');
+  ok(!/%|off|discount/i.test(await exitSheet.innerText()), 'the exit offer carries no discount');
+  await exitSheet.getByRole('button', { name: /Monthly · / }).click();
+  await exitSheet.waitFor({ state: 'detached', timeout: 5000 }).catch(() => {});
+  ok(await p.getByRole('radio', { name: /Monthly/ }).isChecked(), 'picking monthly in the exit offer selects it');
+  await p.getByRole('button', { name: /Continue to payment/ }).click();
+  await p.waitForURL('https://checkout.stripe.com/**', { timeout: 10000 });
+  ok(checkoutBodies[2].body.plan === 'monthly' && counts[2]?.p_moment === 'exit', 'that checkout is counted under "exit"');
+
+  // Once per visit: the same tab leaves without a second offer.
+  await p.goto(B + `/app/pro?from=chip`, { waitUntil: 'networkidle' });
+  await p.getByRole('button', { name: 'Back to Today' }).click();
+  await p.waitForURL((u) => new URL(u).pathname.replace(/\/$/, '') === '/app', { timeout: 10000 });
+  ok(await p.locator('#pro-exit-offer').count() === 0, 'the exit offer shows once per visit; Back to Today then just leaves');
 
   ok(errors.length === 0, 'no JavaScript errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
   await b.close();

@@ -8,6 +8,7 @@
  */
 import { useCallback, useEffect, useState } from "react";
 import { parseExperimentState, type ProExperimentState, type ProStep, type ProVariant } from "@/lib/domain/proExperiment";
+import type { CheckoutMoment } from "@/lib/domain/proCheckout";
 import { experimentState, setExperimentState, useExperimentStates } from "@/lib/proTrial";
 import { useAccount } from "./auth";
 import { cloud } from "./client";
@@ -74,4 +75,16 @@ export function useProExperiment(spaceId: string | null | undefined): {
 
   const state = proExperimentBuildFlag && spaceId ? (states.get(spaceId) ?? null) : null;
   return { state: state?.enabled || state?.trial ? state : null, start };
+}
+
+/**
+ * WCW-142: one opened checkout for this space, counted under the moment that
+ * brought the person to the Pro page (`?from=`), "exit" for the exit offer,
+ * or "direct". Fire-and-forget; failures are ignored. Aggregate only.
+ */
+export function countCheckoutOpened(spaceId: string, moment: CheckoutMoment): void {
+  if (!spaceId) return;
+  cloud()
+    ?.then((c) => c.rpc("count_checkout_opened", { p_space: spaceId, p_moment: moment }))
+    .then(undefined, () => {});
 }

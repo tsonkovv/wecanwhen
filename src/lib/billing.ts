@@ -96,17 +96,30 @@ export interface FoundingStatus {
   lifetime_early_cap?: number;
 }
 
-/** Which founding offers the Pro page may show right now. Lifetime only on the trial-ending sheet. */
+/**
+ * Which founding offers the Pro page may show right now. Lifetime shows whenever
+ * its places are open (WCW-D92, Plamen 2026-12-16: buyable any time, not only in
+ * the trial's last days), once its terms are cleared.
+ */
 export function foundingOffers(
   f: FoundingStatus | null,
-  o: { ladder?: boolean; lifetimeOn?: boolean; moment?: "trial-ending" | "cap" | null } = {},
+  o: { ladder?: boolean; lifetimeOn?: boolean } = {},
 ): { annual: boolean; lifetime: boolean } {
   const ladder = o.ladder ?? LADDER_ON;
   if (!ladder || !f) return { annual: false, lifetime: false };
   return {
     annual: f.annual_open === true,
-    lifetime: (o.lifetimeOn ?? LIFETIME_OFFER_ON) && o.moment === "trial-ending" && f.lifetime_open === true,
+    lifetime: (o.lifetimeOn ?? LIFETIME_OFFER_ON) && f.lifetime_open === true,
   };
+}
+
+/**
+ * The plan a Pro page link asks for (`/app/pro?plan=lifetime`, WCW-D92): the
+ * landing's lifetime ticket deep-links here. Anything else is ignored.
+ */
+export function linkedPlan(search: string): "monthly" | "annual" | "lifetime" | null {
+  const v = new URLSearchParams(search).get("plan");
+  return v === "monthly" || v === "annual" || v === "lifetime" ? v : null;
 }
 
 /**
