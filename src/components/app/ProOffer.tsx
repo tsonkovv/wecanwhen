@@ -139,9 +139,9 @@ export function ProOffer({ session = null, signedIn = !!session, moment }: { ses
       <HStack gap={3} vAlign="center" justify="between">
         <Text type="label">{tr("Choose a plan")}</Text>
         <SegmentedControl label={tr("Currency")} value={currency} onChange={(v) => setCurrency(v as BillingCurrency)}>
-          <SegmentedControlItem value="EUR" label="€ EUR" />
-          <SegmentedControlItem value="CZK" label="Kč CZK" />
-          <SegmentedControlItem value="USD" label="$ USD" />
+          <SegmentedControlItem value="EUR" label="€" />
+          <SegmentedControlItem value="CZK" label="Kč" />
+          <SegmentedControlItem value="USD" label="$" />
         </SegmentedControl>
       </HStack>
 
