@@ -24,7 +24,7 @@ export default function Terms() {
   const law = fact("governingLaw");
   const mail = <a href={`mailto:${BRAND.contactEmail}`}>{BRAND.contactEmail}</a>;
   return (
-    <LegalPage title="Terms of use" updated="15 December 2026" draft={false}>
+    <LegalPage title="Terms of use" updated="16 December 2026" draft={false}>
       <p>
         These terms are the agreement between you and {company ?? `the operator of ${BRAND.name}`}
         {address && `, ${address}`}
@@ -104,6 +104,15 @@ export default function Terms() {
         to cancel and what happens to refunds, and we will add them to these terms. You will be able to cancel at any
         time, effective at the end of the paid period. If Pro ends, your data stays: you keep read, export and delete
         access.
+      </p>
+
+      <h2>Founding lifetime</h2>
+      <p>
+        A one-time payment gives one shared group Pro for as long as we run {BRAND.name}, with no renewals. If we ever
+        close the service, we will tell you at least 30 days before, and you can download your data. Lifetime covers the
+        Pro features of that group as they are at the time and the ones we add to Pro later, within the same fair-use
+        limits as every Pro group (for example, photo storage). It can&apos;t be moved to another group. If you ask within
+        14 days of buying and haven&apos;t used the Pro features yet, we refund it in full.
       </p>
 
       <h2>Right of withdrawal (not yet applicable)</h2>
