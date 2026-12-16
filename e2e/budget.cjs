@@ -143,6 +143,8 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
     const home = await l.evaluate(() => JSON.parse(localStorage.getItem('wcw-data-v1')).spaces.find((x) => x.kind !== 'personal' && x.kind !== 'couple' || x.name === 'Home').id);
     await l.evaluate((lang) => { const pr = JSON.parse(localStorage.getItem('wcw-prefs') || '{}'); localStorage.setItem('wcw-prefs', JSON.stringify({ ...pr, language: lang })); }, lang);
     await l.goto(B + '/app');
+    // Wait for the balances to be drawn: reading them straight after the page load raced and found none.
+    await l.locator('section[aria-labelledby="bal-h"] li').first().waitFor();
     const names = await l.locator('section[aria-labelledby="bal-h"] li').evaluateAll((lis) => lis.map((li) => { const t = li.querySelector('.astryx-text'); const lh = parseFloat(getComputedStyle(t).lineHeight); return [t.textContent, t.getBoundingClientRect().height <= lh * 1.5]; }));
     ok(names.length > 0 && names.every(([, one]) => one), `${lang} 320 px: settle-up names stay whole on one line (${names.map(([n]) => n).join(', ')})`);
     await l.goto(`${B}/app/space?id=${home}&tab=money`);
