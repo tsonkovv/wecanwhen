@@ -20,9 +20,9 @@ import {
   foundingOffers,
   foundingPrices,
   getFoundingStatus,
+  linkedPlan,
   proPrices,
   stripeElementsKey,
-  trialOfferMoment,
   type BillingCurrency,
   type CheckoutPlan,
   type FoundingStatus,
@@ -32,7 +32,7 @@ import {
 import { LADDER_ON } from "@/lib/domain/priceLadder";
 import { PLAN_LIMITS } from "@/lib/domain/entitlements";
 import { activeLang, tr, trNode } from "@/lib/i18n";
-import { useExperimentStates } from "@/lib/proTrial";
+import { prefersReducedMotion } from "@/lib/prefs";
 import { InPagePayment } from "./InPagePayment";
 
 /** Set by the cloud sign-in (WCW-018). Until then the purchase form is not shown. */
@@ -53,10 +53,10 @@ function disabledLabel(enabled: boolean, signedIn: boolean): string {
 }
 
 /**
- * `moment` is where the offer opens (priceLadder offerMoment): the lifetime pass
- * shows only on the trial-ending sheet, and only once its terms are cleared.
+ * The plan picker and pay button. The lifetime pass shows whenever its places
+ * are open (WCW-D92); `/app/pro?plan=lifetime` opens with it picked.
  */
-export function ProOffer({ session = null, signedIn = !!session, moment }: { session?: CloudBillingSession | null; signedIn?: boolean; moment?: "trial-ending" | "cap" | null }) {
+export function ProOffer({ session = null, signedIn = !!session }: { session?: CloudBillingSession | null; signedIn?: boolean }) {
   const env = billingEnv();
   const elementsKey = stripeElementsKey();
   /** The plan being paid for in the in-page form; null shows the plan picker. */
@@ -70,6 +70,8 @@ export function ProOffer({ session = null, signedIn = !!session, moment }: { ses
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [returned, setReturned] = useState<"success" | "cancelled" | null>(null);
+  /** A `?plan=` link brings the plan picker into view once that plan can show. */
+  const [linked, setLinked] = useState<CheckoutPlan | null>(null);
 
   useEffect(() => {
     const c = new URLSearchParams(window.location.search).get("checkout");
@@ -77,6 +79,8 @@ export function ProOffer({ session = null, signedIn = !!session, moment }: { ses
     if (c === "success" || c === "cancelled") setReturned(c);
     const wanted = new URLSearchParams(window.location.search).get("space");
     if (wanted && c !== "success") setSpaceId(wanted); // "See Pro" from a full space
+    const linked = linkedPlan(window.location.search); // the landing's lifetime ticket (WCW-D92)
+    if (linked) { setPlan(linked); setLinked(linked); }
 
     setCurrency(visitorCurrency(activeLang())); // WCW-D89: Kč for Czech, € in the euro area, $ elsewhere
   }, []);
@@ -90,10 +94,12 @@ export function ProOffer({ session = null, signedIn = !!session, moment }: { ses
   }, [env.enabled, env.supabaseUrl, env.anonKey]); // eslint-disable-line react-hooks/exhaustive-deps -- env is rebuilt each render
 
   const p = proPrices(currency);
-  const experiments = useExperimentStates();
-  const [now] = useState(() => Date.now());
-  // Without an explicit moment, the space's own trial decides: its last two days are the trial-ending sheet.
-  const offers = foundingOffers(founding, { moment: moment !== undefined ? moment : trialOfferMoment(experiments.get(spaceId), now) });
+  const offers = foundingOffers(founding);
+  useEffect(() => {
+    if (!linked || (linked === "lifetime" && !offers.lifetime)) return;
+    document.getElementById("pro-plans")?.scrollIntoView({ block: "start", behavior: prefersReducedMotion() ? "auto" : "smooth" });
+    setLinked(null); // eslint-disable-line react-hooks/set-state-in-effect -- one scroll per link
+  }, [linked, offers.lifetime]);
   const fp = foundingPrices(currency, undefined, founding?.lifetime_sold ?? 0);
   const chosen: CheckoutPlan = plan === "lifetime" && !offers.lifetime ? "annual" : plan;
   const checkoutPlan: CheckoutPlan = chosen === "annual" && offers.annual ? "foundingAnnual" : chosen;
@@ -136,7 +142,7 @@ export function ProOffer({ session = null, signedIn = !!session, moment }: { ses
       )}
       {returned === "cancelled" && <Banner status="info" title={tr("Checkout was cancelled")} description={tr("You have not been charged.")} />}
 
-      <HStack gap={3} vAlign="center" justify="between">
+      <HStack gap={3} vAlign="center" justify="between" id="pro-plans">
         <Text type="label">{tr("Choose a plan")}</Text>
         <SegmentedControl label={tr("Currency")} value={currency} onChange={(v) => setCurrency(v as BillingCurrency)}>
           <SegmentedControlItem value="EUR" label="€" />
