@@ -1959,5 +1959,10 @@
   "Your picture is in": "Картинката ти е сложена",
   "Someone is in a space with you": "Вече има някой с теб в пространство",
   "WeCanWhen is on your phone": "WeCanWhen е на телефона ти",
-  "Save {pct}%": "Спестяваш {pct}%"
+  "Save {pct}%": "Спестяваш {pct}%",
+  "Founding price": "Основателска цена",
+  "{price} a month. Yours while you stay subscribed; later it is {list} a year.": "{price} на месец. Твоя е, докато си абониран; по-късно е {list} на година.",
+  "Lifetime": "Завинаги",
+  "{price} once": "{price} еднократно",
+  "One payment, no renewals. Pro stays on for this space.": "Едно плащане, без подновяване. Pro остава включен за това пространство."
 }
