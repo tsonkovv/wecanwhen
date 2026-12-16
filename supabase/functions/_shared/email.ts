@@ -250,17 +250,17 @@ export function renderEmail(kind: EmailKind, data: EmailData, now: Date = new Da
  * people) and "Magic link or OTP" (returning people). Code only, no sign-in
  * link: mail scanners open links and burn the code (brain handoff T-010).
  */
-export const AUTH_CODE_SUBJECT = "Your WeCanWhen code: {{ .Token }}";
+export const AUTH_CODE_SUBJECT = "{{ .Token }} is your WeCanWhen code";
 
 export function authCodeTemplate(): string {
   return layout({
-    preheader: "Your sign-in code is inside. It works once.",
-    heading: "Your sign-in code",
+    preheader: "Enter it in WeCanWhen to continue. It works once.",
+    heading: "Here's your code",
     blocks: [
-      { p: "Type this code in WeCanWhen to sign in:" },
+      { p: "Enter it in WeCanWhen to continue:" },
       { code: "{{ .Token }}" },
-      { p: "It works once and expires soon." },
-      { note: "Didn't ask for it? You can ignore this email. Nobody can sign in without the code." },
+      { p: "It works once and only for a short time, so use it now." },
+      { note: "Didn't ask for it? You can ignore this email. Nobody can get in without the code." },
     ],
     reason: "You got this email because someone asked to sign in to WeCanWhen with this address.",
   }, true).html;
