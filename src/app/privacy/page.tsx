@@ -213,7 +213,7 @@ export default function Privacy() {
           <strong>Hostinger</strong>: hosts this website. Its servers keep standard access logs, such as IP addresses
           {logs ? `, for ${logs}` : ""}.
         </li>
-        {sender && <li><strong>Sign-in emails</strong>: sent by {sender}.</li>}
+        {sender && <li><strong>Emails</strong> (sign-in codes, welcome, trial and Pro notices): sent by {sender}.</li>}
         <li><strong>Stripe</strong>: payments, only once Pro is on sale.</li>
       </ul>
       <p>We will update this list before we add a provider that handles your personal data.</p>
