@@ -3,8 +3,8 @@
 :HL["/_next/static/media/5f7025a340c0f0da-s.p.27fa3ydrbgk29.woff2","font",{"crossOrigin":"","type":"font/woff2"}]
 :HL["/_next/static/media/cb4b92673aedbbad-s.p.0-95eo-012xnf.woff2","font",{"crossOrigin":"","type":"font/woff2"}]
 :HL["/_next/static/media/ec33ee2db8337cf3-s.p.3fktc8x8zr9e8.woff2","font",{"crossOrigin":"","type":"font/woff2"}]
-:HL["/_next/static/chunks/0b9e6-n52ahhp.css","style"]
+:HL["/_next/static/chunks/15yq6s_gy1g7z.css","style"]
 :HL["/brand/mark.svg","image"]
 2:[["children",{"s":"__PAGE__","h":160}]]
 1:[["children",{"s":"terms","h":96,"c":"$Q2"}]]
-0:{"b":"WeVUqdka2c3wQuCczRupv","t":{"t":{"s":"","h":80,"c":"$Q1"}}}
+0:{"b":"JBfGHeViN5GxDzHwLwQkz","t":{"t":{"s":"","h":80,"c":"$Q1"}}}
