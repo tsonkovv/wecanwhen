@@ -2155,5 +2155,9 @@
   "Every evening": "Щовечора",
   "The weekend": "Вихідні",
   "Free again": "Знову безкоштовно",
-  "Reminder": "Нагадування"
+  "Reminder": "Нагадування",
+  "Play again": "Показати ще раз",
+  "Step {n}": "Крок {n}",
+  "Show the next step": "Показати наступний крок",
+  "There it is. Open it from the Home Screen and sign in once with an emailed code.": "Готово. Відкрий його з головного екрана й увійди один раз кодом з пошти."
 }

@@ -650,3 +650,14 @@
 }
 .lp-menu-panel a.lp-menu-ft { justify-content: space-between; gap: 12px; white-space: nowrap; }
 .lp-menu-ft small { font-size: 12px; font-weight: 700; padding: 3px 8px; border-radius: 999px; background: var(--shared); color: #2E1649; }
+
+/* Put it on your Home Screen (WCW-131, InstallShow + InstallDemo). One short block: copy, then the played demo. */
+.lp-install { display: grid; gap: 24px; align-items: center; justify-items: center; text-align: center; padding-top: 24px; }
+.lp-install-copy { max-width: 460px; }
+.lp-install-copy p { font-size: 18px; color: var(--muted); text-wrap: pretty; }
+.lp-install-copy .lp-install-android { font-size: 14px; margin-top: 8px; }
+.lp-install .idm { --idm-accent: var(--lp-kicker); }
+.lp-install .idm-caption, .lp-install .idm-step { color: var(--ink); }
+@media (min-width: 860px) {
+  .lp-install { grid-template-columns: 1fr auto; text-align: left; justify-items: start; column-gap: 64px; }
+}

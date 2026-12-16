@@ -2009,5 +2009,9 @@
   "Every evening": "Всяка вечер",
   "The weekend": "Уикендът",
   "Free again": "Пак безплатно",
-  "Reminder": "Напомняне"
+  "Reminder": "Напомняне",
+  "Play again": "Пусни отново",
+  "Step {n}": "Стъпка {n}",
+  "Show the next step": "Покажи следващата стъпка",
+  "There it is. Open it from the Home Screen and sign in once with an emailed code.": "Готово. Отвори го от началния екран и влез веднъж с код от имейла."
 }
