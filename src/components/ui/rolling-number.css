@@ -30,9 +30,9 @@
   transition-property: none;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .roll-col::before {
+  .roll[data-rolling] .roll-col::before {
     transition: transform 380ms var(--ease-out, cubic-bezier(.24, 1, .4, 1));
     transition-delay: calc(var(--n, 0) * 25ms);
   }
-  html[data-motion="reduced"] .roll-col::before { transition: none; }
+  html[data-motion="reduced"] .roll[data-rolling] .roll-col::before { transition: none; }
 }

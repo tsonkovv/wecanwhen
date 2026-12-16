@@ -162,3 +162,10 @@ describe("Find time across DST and midnight", () => {
     expect(res[0].end - res[0].start).toBe(5 * H);
   });
 });
+
+describe("dayPart", () => {
+  it("keeps it evening until 4 AM, then morning, afternoon, evening", async () => {
+    const { dayPart } = await import("./dates");
+    expect([0, 3, 4, 11, 12, 17, 18, 23].map(dayPart)).toEqual(["evening", "evening", "morning", "morning", "afternoon", "afternoon", "evening", "evening"]);
+  });
+});
