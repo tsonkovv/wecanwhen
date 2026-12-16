@@ -14,7 +14,7 @@ const steps: { t: string; d: string; screen?: ScreenName; alt: string }[] = [
   { t: m("Tap when you’re free"), d: m("Mornings, afternoons, evenings, nights. About 30 seconds."), screen: "together-pick", alt: m("Free Together: tap the times you’re free this week") },
   { t: m("Send one link"), d: m("WhatsApp, iMessage, anywhere. They answer in the browser: no app, no sign-up."), screen: "together-link", alt: m("Your link is ready: send it to your person") },
   { t: m("Get your card"), d: m("The evenings you’re both free light up. Save the picture for your story or the group."), alt: m("The shareable Free Together picture: Alex and Sam, 2 evenings together this week, with the week grid") },
-  { t: m("Keep it together"), d: m("One tap makes it a shared space. Add your email and a code we send you to sync it, invite the others with a link, and plans, votes and lists stay up to date on everyone’s phone."), screen: "together-kept", alt: m("Kept in WeCanWhen: both weeks in Find time, with the evenings you share") },
+  { t: m("Keep it together"), d: m("One tap makes it a shared space. Plans, votes and lists stay in sync on everyone’s phone."), screen: "together-kept", alt: m("Kept in WeCanWhen: both weeks in Find time, with the evenings you share") },
 ];
 
 export function TogetherHook({ lang = "en" }: { lang?: SiteLang }) {
@@ -23,12 +23,10 @@ export function TogetherHook({ lang = "en" }: { lang?: SiteLang }) {
     <section id="together" className="lp-section" aria-labelledby="together-h">
       <div className="lp-together-hook">
         <div className="lp-together-copy">
-          <span className="lp-tag">{t("New · no app, no sign-up")}</span>
           <h2 id="together-h">{t("Make a card. Send a link. You’re planning together.")}</h2>
-          <p className="lp-lead">{t("Free Together is the fastest way to answer “when are you free?”. Friends answer without the app or an account, and when you want more, joining takes an email and a one-time code. No passwords.")}</p>
+          <p className="lp-lead">{t("Friends answer in their browser. No app, no account.")}</p>
           <div className="lp-cta-row">
             <Link href="/t" className="lp-btn lp-btn-lg">{t("Make my free-time link")} <Icon name="arrowRight" size={18} /></Link>
-            <Link href="/app" className="lp-btn lp-btn-lg lp-btn-ghost">{t("Or plan with your whole group")}</Link>
           </div>
         </div>
         <ol className="lp-walk" aria-label={t("How Free Together works")}>

@@ -26,16 +26,8 @@
   .lp-facts li:nth-child(n + 4) { animation-delay: 180ms; }
 }
 
-/* Scroll: section headings and the demo rise into view like the rows below them
-   (scroll-driven, runs off the main thread; browsers without scroll timelines
-   simply show everything). */
-@supports (animation-timeline: view()) {
-  @media (prefers-reduced-motion: no-preference) {
-    .lp-section-head, .lp-together-hook, .lp-how-demo {
-      animation: lp-rise linear both; animation-timeline: view(); animation-range: entry 0% entry 55%;
-    }
-  }
-}
+/* No scroll-driven reveals (landing rework 2026-12-16): content off screen is
+   always painted, so full-page captures and anchor jumps never show gaps. */
 
 /* The looping demo under "How it works". */
 .lp-how-demo { display: flex; justify-content: center; margin-top: 40px; }

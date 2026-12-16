@@ -377,16 +377,10 @@
 .lp-midcta p { margin: 0; color: var(--ink); font-size: 17px; max-width: 560px; }
 @media (max-width: 699px) { .lp-midcta .lp-btn { width: 100%; } }
 
-/* Motion (CSS only, no JS): sections rise in as they scroll into view, and slow
-   drifting colour in the dark panels.
-   Browsers without scroll timelines just show everything; reduced motion turns
-   all of it off (rule above). */
-@supports (animation-timeline: view()) {
-  .lp-show-row, .lp-extra, .lp-steps li, .lp-hook-chat .lp-bubble, .lp-walk li {
-    animation: lp-rise linear both; animation-timeline: view(); animation-range: entry 0% entry 60%;
-  }
-}
-@keyframes lp-rise { from { opacity: 0; transform: translateY(32px) scale(.98); } to { opacity: 1; transform: none; } }
+/* Motion (CSS only, no JS): slow drifting colour in the dark panels. No
+   scroll-driven reveals: content below the fold is always painted, so a
+   full-page capture, an anchor jump or a slow phone never shows an empty gap
+   (landing rework 2026-12-16). The one orchestrated moment is the hero load. */
 
 .lp-hook, .lp-final { position: relative; isolation: isolate; overflow: hidden; }
 .lp-hook::before, .lp-final::before {
@@ -517,10 +511,6 @@
   .lp-show-row { flex: 0 0 min(86%, 380px); scroll-snap-align: start; align-content: start; }
   .lp-show-points { display: none; }
   .lp-show-art { height: 300px; }
-  @supports (animation-timeline: view()) {
-    /* The cards come in sideways, so they rise against the row's own scroll. */
-    .lp-show-row { animation-timeline: view(inline); animation-range: entry 0% entry 80%; }
-  }
 }
 .lp-foot-links a[aria-current="page"] { text-decoration: underline; text-underline-offset: 4px; }
 /* Longer button words (Bulgarian, Ukrainian) wrap inside the closing card instead of pushing it wider. */
@@ -548,3 +538,28 @@
 .lp-save { white-space: nowrap; }
 /* "/ година" stays with its slash. */
 .lp-price small { white-space: nowrap; }
+
+/* ---------- Landing rework 2026-12-16 (Plamen: too much text, one clear action) ----------
+   Phones: headline, one line, one button, a quiet sign-in link, and the real
+   app already in the first screen. */
+.lp-text-link { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 4px; font-weight: 700; color: var(--ink); text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--ink) 35%, transparent); text-underline-offset: 4px; }
+.lp-text-link:hover { text-decoration-color: currentColor; }
+.lp-text-link:focus-visible { outline: 2px solid var(--violet); outline-offset: 2px; border-radius: 8px; }
+.lp-hero .lp-lead { max-width: 34ch; margin: 0; }
+.lp-hero .lp-cta-row { align-items: center; }
+@media (max-width: 699px) {
+  .lp-hero { gap: 20px; padding-top: 12px; padding-bottom: 8px; }
+  .lp-hero h1 { margin: 8px 0 14px; }
+  .lp-hero .lp-cta-row { margin-top: 20px; gap: 4px; }
+  .lp-hero .lp-cta-row .lp-text-link { align-self: center; width: auto; }
+  /* The phone shows its top half, fading into the page; the rest is in the sections below. */
+  .lp-hero-art { min-height: 0; height: 440px; padding-top: 28px; place-items: start center; overflow: hidden; -webkit-mask-image: linear-gradient(to bottom, #000 72%, transparent); mask-image: linear-gradient(to bottom, #000 72%, transparent); }
+  .lp-hero-glow { inset: 12% 4% 0; }
+  .lp-float-1 { top: 4px; right: 4px; }
+  .lp-float-2 { left: 4px; bottom: auto; top: 300px; }
+}
+/* Problem panel: chat, headline, the answer. Nothing else. */
+.lp-hook-copy h2 { margin-bottom: 0; }
+.lp-hook-answer { margin-top: 16px; }
+/* Free Together: one button. */
+.lp-together-copy .lp-cta-row .lp-btn { width: auto; }

@@ -38,7 +38,7 @@ const tap = (p, label) => p.getByRole('button', { name: label, exact: true }).cl
   // ---------- sender ----------
   const A = await phone(b);
   await A.p.goto(B + '/');
-  await A.p.getByRole('link', { name: /one link, no app/i }).click();
+  await A.p.getByRole('link', { name: /make my free-time link/i }).click();
   await A.p.waitForURL(/\/t$/);
   ok(await A.p.getByRole('heading', { level: 1, name: /when are we both free/i }).isVisible(), 'landing links to Free Together');
 
