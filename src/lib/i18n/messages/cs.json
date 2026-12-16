@@ -2155,5 +2155,22 @@
   "Every evening": "Každý večer",
   "The weekend": "Víkend",
   "Free again": "Zase zdarma",
-  "Reminder": "Připomínka"
+  "Reminder": "Připomínka",
+  "Pro for this space for as long as WeCanWhen runs.": "Pro pro tento prostor, dokud WeCanWhen poběží.",
+  "Before you go": "Než odejdeš",
+  "No card needed. Nothing to cancel.": "Bez karty. Nic se neruší.",
+  "How the free trial works": "Jak funguje zkušební doba zdarma",
+  "We remind you: {n} days of Pro left.": {
+    "one": "Připomeneme ti: zbývá {n} den Pro.",
+    "few": "Připomeneme ti: zbývají {n} dny Pro.",
+    "many": "Připomeneme ti: zbývá {n} dne Pro.",
+    "other": "Připomeneme ti: zbývá {n} dní Pro."
+  },
+  "No thanks": "Ne, díky",
+  "Two simple ways to keep Pro in {space}, at today’s prices.": "Dva jednoduché způsoby, jak si nechat Pro v prostoru {space}, za dnešní ceny.",
+  "Monthly · {price}": "Měsíčně · {price}",
+  "{space} goes back to Free. Nothing is lost.": "{space} se vrátí na Free. Nic se neztratí.",
+  "Pro is on for everyone in {space}.": "Pro mají všichni v prostoru {space}.",
+  "Pay once · {price}": "Zaplatit jednou · {price}",
+  "Day {n}": "Den {n}"
 }
