@@ -24,7 +24,7 @@ import { blockRange, dayDate, namesLine, topWindows, verdictText, windowLabel } 
 import { cardFile, shareOrSave, type CardShape } from "@/lib/togetherCard";
 import { ActionError, actions } from "@/lib/store";
 import { WeekGrid } from "./WeekGrid";
-import { tr, trc, trNode, useI18n } from "@/lib/i18n";
+import { tr, trNode, useI18n } from "@/lib/i18n";
 
 const NAME_KEY = "wcw-together-name";
 
@@ -83,7 +83,7 @@ export function FreeTogether() {
 }
 
 function Shell({ children }: { children: React.ReactNode }) {
-  const { tr, trNode } = useI18n();
+  const { tr, trc, trNode } = useI18n();
   return (
     <div className="ft">
       <header className="ft-top">
