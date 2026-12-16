@@ -129,14 +129,30 @@ export class BillingRequestError extends Error {
   }
 }
 
+/**
+ * What the person reads when a billing call fails. A refusal the function chose
+ * (4xx: not an owner, already Pro…) keeps its own words; a server fault (5xx, a
+ * function that crashed or isn't set up, "Function exited due to an error")
+ * never shows its raw text: nothing was charged, so say that. Exported for tests.
+ */
+export function billingFailure(status: number, message: string | undefined): string {
+  if (status >= 500 || !message) return tr("Payment isn’t available right now. Nothing was charged. Please try again later.");
+  return message;
+}
+
 async function call(env: BillingEnv, accessToken: string, path: string, body?: unknown): Promise<unknown> {
-  const res = await fetch(`${env.supabaseUrl}${path}`, {
-    method: "POST",
-    headers: { "content-type": "application/json", authorization: `Bearer ${accessToken}`, apikey: env.anonKey },
-    body: JSON.stringify(body ?? {}),
-  });
+  let res: Response;
+  try {
+    res = await fetch(`${env.supabaseUrl}${path}`, {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: `Bearer ${accessToken}`, apikey: env.anonKey },
+      body: JSON.stringify(body ?? {}),
+    });
+  } catch {
+    throw new BillingRequestError(0, tr("Couldn’t reach payments. Check your connection and try again."));
+  }
   const data = (await res.json().catch(() => ({}))) as { message?: string };
-  if (!res.ok) throw new BillingRequestError(res.status, data.message ?? tr("Billing is temporarily unavailable. Please try again."));
+  if (!res.ok) throw new BillingRequestError(res.status, billingFailure(res.status, data.message));
   return data;
 }
 

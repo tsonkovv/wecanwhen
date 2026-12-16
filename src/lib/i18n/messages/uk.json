@@ -2115,5 +2115,7 @@
   "part of day, short|Eve.": "Вечір",
   "part of day, short|Night": "Ніч",
   "Safari’s buttons are down here": "Кнопки Safari тут, унизу",
-  "Use the email you signed up with. We’ll send a code, no password.": "Вкажи пошту, з якою реєструвався(-лася). Надішлемо код, без пароля."
+  "Use the email you signed up with. We’ll send a code, no password.": "Вкажи пошту, з якою реєструвався(-лася). Надішлемо код, без пароля.",
+  "Payment isn’t available right now. Nothing was charged. Please try again later.": "Оплата зараз недоступна. Нічого не списано. Спробуй пізніше.",
+  "Couldn’t reach payments. Check your connection and try again.": "Не вдалося з’єднатися з оплатою. Перевір з’єднання і спробуй ще раз."
 }

@@ -2115,5 +2115,7 @@
   "part of day, short|Eve.": "Večer",
   "part of day, short|Night": "Noc",
   "Safari’s buttons are down here": "Tlačítka Safari jsou tady dole",
-  "Use the email you signed up with. We’ll send a code, no password.": "Použij e-mail, se kterým ses registroval(a). Pošleme ti kód, žádné heslo."
+  "Use the email you signed up with. We’ll send a code, no password.": "Použij e-mail, se kterým ses registroval(a). Pošleme ti kód, žádné heslo.",
+  "Payment isn’t available right now. Nothing was charged. Please try again later.": "Platba teď není dostupná. Nic se nestrhlo. Zkus to prosím později.",
+  "Couldn’t reach payments. Check your connection and try again.": "Nepodařilo se spojit s platbami. Zkontroluj připojení a zkus to znovu."
 }
