@@ -85,6 +85,10 @@ jobs:
       # Pro purchase form (WCW-010): "true" only after the founder has set up
       # Stripe and deployed the billing functions (engineering/BILLING.md).
       NEXT_PUBLIC_BILLING_ENABLED: ${{ vars.NEXT_PUBLIC_BILLING_ENABLED }}
+      # In-page payment form (WCW-130): "true" plus the publishable key (pk_live_…, public by design)
+      # shows the Stripe Payment Element on the Pro page; unset keeps the hosted Checkout redirect.
+      NEXT_PUBLIC_STRIPE_ELEMENTS: ${{ vars.NEXT_PUBLIC_STRIPE_ELEMENTS }}
+      NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: ${{ vars.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY }}
       # Free 7-day Pro trial for every shared space at launch (WCW-065 / WCW-D73).
       # The server switch is private.pro_experiment.enabled; this only lets the app ask.
       NEXT_PUBLIC_PRO_EXPERIMENT: "true"

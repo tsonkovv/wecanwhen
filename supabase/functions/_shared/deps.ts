@@ -70,8 +70,10 @@ export const stripe: StripeGateway = {
         metadata: meta,
         // Recurring: the subscription carries the space. One-time (lifetime): the payment does.
         ...(p.mode === "subscription" ? { subscription_data: { metadata: meta } } : { payment_intent_data: { metadata: meta } }),
-        success_url: p.successUrl,
-        cancel_url: p.cancelUrl,
+        // In-page Payment Element (WCW-130): no Stripe page to come back from, so a return URL only.
+        ...(p.ui === "elements"
+          ? { ui_mode: "elements" as const, return_url: p.returnUrl }
+          : { success_url: p.successUrl, cancel_url: p.cancelUrl }),
         expires_at: p.expiresAt,
         customer_update: { address: "auto", name: "auto" },
         billing_address_collection: "auto",
@@ -79,6 +81,10 @@ export const stripe: StripeGateway = {
       },
       { idempotencyKey },
     );
+    if (p.ui === "elements") {
+      if (!s.client_secret) throw new Error("checkout session has no client secret");
+      return { clientSecret: s.client_secret };
+    }
     if (!s.url) throw new Error("checkout session has no url");
     return { url: s.url };
   },

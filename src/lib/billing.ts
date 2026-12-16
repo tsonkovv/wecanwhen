@@ -174,6 +174,33 @@ export async function createCheckout(env: BillingEnv, accessToken: string, space
   return r.url;
 }
 
+/**
+ * In-page payment (WCW-130): the Stripe Payment Element on our own page instead of
+ * the hosted Checkout redirect. Off unless NEXT_PUBLIC_STRIPE_ELEMENTS=true and a
+ * publishable key (pk_live_ or pk_test_, safe to publish) are set at build time.
+ */
+export function stripeElementsKey(): string | null {
+  // Static property access is required for Next.js to inline NEXT_PUBLIC_ values.
+  return elementsKeyFrom(process.env.NEXT_PUBLIC_STRIPE_ELEMENTS, process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY);
+}
+
+export function elementsKeyFrom(flag: string | undefined, key: string | undefined): string | null {
+  if (flag !== "true") return null;
+  const k = (key ?? "").trim();
+  return /^pk_(live|test)_[A-Za-z0-9]+$/.test(k) ? k : null;
+}
+
+export function isCheckoutClientSecret(v: unknown): v is string {
+  return typeof v === "string" && /^cs_(live|test)_[A-Za-z0-9]+_secret_[A-Za-z0-9]+$/.test(v);
+}
+
+/** Returns the client secret of an in-page Checkout Session for this space. */
+export async function createElementsCheckout(env: BillingEnv, accessToken: string, spaceId: string, plan: CheckoutPlan, currency: BillingCurrency): Promise<string> {
+  const r = (await call(env, accessToken, "/functions/v1/billing-checkout", { space_id: spaceId, plan, currency, ui: "elements" })) as { client_secret?: string };
+  if (!isCheckoutClientSecret(r.client_secret)) throw new BillingRequestError(502, tr("Checkout could not be opened. Please try again."));
+  return r.client_secret;
+}
+
 /** Returns the Stripe Customer Portal URL for the signed-in sponsor. */
 export async function createPortal(env: BillingEnv, accessToken: string): Promise<string> {
   const r = (await call(env, accessToken, "/functions/v1/billing-portal")) as { url?: string };
