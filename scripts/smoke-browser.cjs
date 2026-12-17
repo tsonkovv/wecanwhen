@@ -39,7 +39,9 @@ const ok = (c, m) => { console.log(`${c ? '✓' : '✗'} ${m}`); if (!c) failed+
   await p.goto(base + '/', { waitUntil: 'networkidle' });
   ok(await p.locator('h1').first().isVisible(), 'landing renders');
   await p.goto(base + '/app', { waitUntil: 'networkidle' });
-  ok(await p.locator('text=Try it with demo data').isVisible(), 'app opens to onboarding');
+  // Accounts on (production): sign-up first. Accounts off (local builds): the demo choice.
+  await p.locator('text=/Create your free account|Try it with demo data/').first().waitFor({ timeout: 10000 }).catch(() => {});
+  ok(await p.locator('text=/Create your free account|Try it with demo data/').first().isVisible(), 'app opens to onboarding');
 
   await p.waitForFunction(() => navigator.serviceWorker && navigator.serviceWorker.controller, null, { timeout: 30000 }).catch(() => {});
   // Ask the active worker itself: on a slow runner it can be activated before it has
