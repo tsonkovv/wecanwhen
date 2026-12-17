@@ -392,7 +392,7 @@ function Polls({ s, sp }: { s: State; sp: Space }) {
                 return (
                   <HStack gap={2} wrap="wrap">
                     {ev && <SharePlanButton s={s} event={ev} variant="primary" />}
-                    {ev && <Button variant="secondary" label={tr("Save to your calendar app")} icon={<Icon icon={glyph("download")} />} onClick={() => downloadPlanIcs(ev)} />}
+                    {ev && <Button variant="secondary" label={tr("Add to calendar")} icon={<Icon icon={glyph("download")} />} onClick={() => downloadPlanIcs(ev)} />}
                     <Button variant="ghost" label={tr("See it in the calendar")} href="/app/calendar" />
                   </HStack>
                 );
