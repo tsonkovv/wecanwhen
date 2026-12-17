@@ -2258,5 +2258,14 @@
     "few": "За: {n} людини",
     "many": "За: {n} людей",
     "other": "За: {n} людини"
-  }
+  },
+  "Share the result: {winner}": "Поділитися результатом: {winner}",
+  "It’s a plan": "Домовились",
+  "Card size": "Розмір картки",
+  "Chat or post": "Чат або допис",
+  "Story": "Сторіз",
+  "Who’s going": "Хто йде",
+  "Who picked it": "Хто це обрав",
+  "Also in the running": "Інші варіанти",
+  "We decided.": "Вирішено."
 }

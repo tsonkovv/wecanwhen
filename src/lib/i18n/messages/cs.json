@@ -2258,5 +2258,14 @@
     "few": "Pro: {n} lidé",
     "many": "Pro: {n} lidí",
     "other": "Pro: {n} lidí"
-  }
+  },
+  "Share the result: {winner}": "Sdílet výsledek: {winner}",
+  "It’s a plan": "Platí",
+  "Card size": "Velikost karty",
+  "Chat or post": "Chat nebo příspěvek",
+  "Story": "Příběh",
+  "Who’s going": "Kdo jde",
+  "Who picked it": "Kdo to vybral",
+  "Also in the running": "Další možnosti",
+  "We decided.": "Rozhodnuto."
 }

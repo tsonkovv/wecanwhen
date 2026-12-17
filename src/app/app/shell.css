@@ -477,3 +477,52 @@ html[data-motion="reduced"] .main.setup-grow { animation: none; }
     .poll-card-preview img { animation: chip-in var(--dur-move, 240ms) cubic-bezier(.23, 1, .32, 1); }
   }
 }
+
+@layer app {
+  /* WCW-146: a decided poll's result as a mini card, the same paper slip as the share card,
+     put down a little crooked with a rubber stamp. The whole slip is the share button. */
+  .poll-mini {
+    position: relative;
+    display: flex; flex-direction: column; align-items: flex-start; gap: 4px;
+    inline-size: min(100%, 340px);
+    padding: 16px 18px 14px;
+    border: 1px solid var(--color-border);
+    border-radius: 18px;
+    background-color: light-dark(#FFFDF9, var(--color-background-surface));
+    background-image: radial-gradient(light-dark(rgba(46, 22, 73, 0.035), rgba(255, 255, 255, 0.03)) 0.6px, transparent 0.8px);
+    background-size: 5px 5px;
+    box-shadow: 0 10px 24px -14px light-dark(rgba(46, 22, 73, 0.35), rgba(0, 0, 0, 0.6));
+    color: var(--color-text-primary);
+    font: inherit; text-align: start; cursor: pointer;
+    transform: rotate(-1.2deg);
+    -webkit-tap-highlight-color: transparent;
+  }
+  .poll-mini:focus-visible { outline: 2px solid var(--color-text-accent); outline-offset: 3px; }
+  .poll-mini-stamp {
+    position: absolute; inset-block-start: 12px; inset-inline-end: 12px;
+    padding: 2px 7px;
+    border: 2px solid light-dark(#C2421C, #FF8A63);
+    border-radius: 6px;
+    box-shadow: inset 0 0 0 2px light-dark(#FFFDF9, var(--color-background-surface)), inset 0 0 0 3px light-dark(#C2421C, #FF8A63);
+    color: light-dark(#C2421C, #FF8A63);
+    font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; white-space: nowrap;
+    transform: rotate(8deg);
+  }
+  .poll-mini-q { max-inline-size: calc(100% - 96px); color: var(--color-text-secondary); font-size: 13px; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
+  .poll-mini-win { margin-block-start: 2px; font-family: var(--font-family-heading); font-size: 24px; font-weight: 800; line-height: 1.15; letter-spacing: -0.02em; overflow-wrap: anywhere; }
+  .poll-mini-mark { padding: 0 4px; margin-inline-start: -4px; border-radius: 3px 8px 4px 9px; background: #E6F29A; color: #2E1649; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+  .poll-mini-verdict { color: light-dark(#5B3FC4, #C9A7F2); font-size: 13px; font-weight: 700; }
+  .poll-mini-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; inline-size: 100%; margin-block-start: 6px; }
+  .poll-mini-faces { display: flex; }
+  .poll-mini-faces > * {
+    inline-size: 28px; block-size: 28px; border-radius: 50%;
+    border: 2px solid light-dark(#FFFDF9, var(--color-background-surface));
+    margin-inline-end: -8px;
+  }
+  .poll-mini-initials { display: grid; place-items: center; color: #2E1649; font-size: 11px; font-weight: 800; }
+  .poll-mini-share { display: inline-flex; align-items: center; gap: 4px; min-block-size: 32px; padding: 0 12px; border-radius: 999px; background: var(--color-background-inverted); color: var(--color-background-body); font-size: 13px; font-weight: 700; }
+  @media (prefers-reduced-motion: no-preference) {
+    .poll-mini { transition: transform var(--dur-quick, 160ms) cubic-bezier(.23, 1, .32, 1); }
+    .poll-mini:active { transform: rotate(-1.2deg) scale(.97); }
+  }
+}
