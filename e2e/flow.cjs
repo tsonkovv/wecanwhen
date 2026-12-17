@@ -101,7 +101,7 @@ const tick = async (loc) => { await loc.evaluate((e) => e.scrollIntoView({ block
   const icsReqs = [];
   const onReq = (r) => { if (!r.url().startsWith('blob:') && !r.url().startsWith('data:')) icsReqs.push(r.url()); };
   p.on('request', onReq);
-  const [icsDl] = await Promise.all([p.waitForEvent('download'), p.getByRole('button', { name: 'Save to your calendar app' }).click()]);
+  const [icsDl] = await Promise.all([p.waitForEvent('download'), p.getByRole('button', { name: 'Add to calendar' }).click()]);
   p.off('request', onReq);
   const ics = require('fs').readFileSync(await icsDl.path(), 'utf8');
   ok(/\.ics$/.test(icsDl.suggestedFilename()) && ics.startsWith('BEGIN:VCALENDAR\r\n') && /\r\nBEGIN:VEVENT\r\n/.test(ics) && /\r\nDTSTART:\d{8}T\d{6}Z\r\n/.test(ics) && /\r\nTRIGGER:-PT1H\r\n/.test(ics), `confirmed plan downloads as ${icsDl.suggestedFilename()}`);

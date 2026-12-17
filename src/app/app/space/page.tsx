@@ -392,7 +392,7 @@ function Polls({ s, sp }: { s: State; sp: Space }) {
                     {ev && <SharePlanButton s={s} event={ev} variant="primary" />}
                     {/* WCW-146: the vote itself as a card, next to the plan's ticket. */}
                     <SharePollResult s={s} poll={p} />
-                    {ev && <Button variant="secondary" label={tr("Save to your calendar app")} icon={<Icon icon={glyph("download")} />} onClick={() => downloadPlanIcs(ev)} />}
+                    {ev && <Button variant="secondary" label={tr("Add to calendar")} icon={<Icon icon={glyph("download")} />} onClick={() => downloadPlanIcs(ev)} />}
                     <Button variant="ghost" label={tr("See it in the calendar")} href="/app/calendar" />
                   </HStack>
                 );
