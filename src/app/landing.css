@@ -41,10 +41,6 @@
 .lp-top-nav a:hover { color: var(--ink); }
 .lp-top > .lp-btn { margin-left: auto; }
 @media (min-width: 860px) { .lp-top-nav { display: flex; } .lp-top > .lp-btn { margin-left: 0; } }
-/* Sign in (WCW-043): desktop top bar only; phones get "I already have an account" in the hero */
-.lp-top-signin { display: none; text-decoration: none; font-weight: 700; color: var(--ink); }
-.lp-top-signin:hover { text-decoration: underline; }
-@media (min-width: 860px) { .lp-top-signin { display: inline; } }
 
 /* buttons */
 .lp-btn {
@@ -662,3 +658,57 @@
 @media (min-width: 860px) {
   .lp-install { grid-template-columns: 1fr auto; text-align: left; justify-items: start; column-gap: 64px; }
 }
+
+/* Hero, 2026-12-17 (Plamen: "logically not fitting", "make them install"): the top bar is Sign in,
+   the hero is one sign-up, then "put it on your phone" (InstallNudge), then "or" and the no-account door. */
+.lp-top-cta.lp-btn-ghost { font-weight: 700; }
+.lp-get {
+  display: inline-flex; align-items: center; gap: 10px; min-height: 48px; padding: 4px 8px 4px 4px;
+  color: var(--ink); text-decoration: none; border-radius: 16px;
+}
+.lp-get-icon { position: relative; flex: none; width: 36px; height: 36px; border-radius: 10px; overflow: hidden; box-shadow: 0 6px 14px -6px rgba(20, 11, 34, .55), 0 0 0 1px color-mix(in srgb, var(--ink) 10%, transparent); }
+.lp-get-icon img { width: 100%; height: 100%; display: block; }
+.lp-get-text { display: flex; flex-direction: column; line-height: 1.2; text-align: left; }
+.lp-get-text b { font-weight: 800; text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--ink) 35%, transparent); text-underline-offset: 4px; }
+.lp-get-text small { font-size: 13px; font-weight: 600; color: var(--muted); }
+.lp-get:focus-visible { outline: 2px solid var(--violet); outline-offset: 2px; }
+@media (hover: hover) and (pointer: fine) { .lp-get:hover b { text-decoration-color: currentColor; } }
+.lp-or { display: flex; align-items: center; gap: 12px; max-width: 420px; margin: 18px 0 0; color: var(--muted); font-size: 13px; font-weight: 600; }
+.lp-or::before, .lp-or::after { content: ""; flex: 1; height: 1px; background: var(--border); }
+.lp-or + .lp-door { margin-top: 10px; }
+@media (max-width: 699px) {
+  .lp-hero .lp-cta-row .lp-get { align-self: center; margin-top: 8px; }
+  .lp-or { margin-inline: auto; width: 100%; }
+  .lp-hero .lp-door { display: flex; width: fit-content; margin-inline: auto; }
+}
+/* The iPhone sheet: the played install + an arrow at Safari's real buttons. */
+.lp-get-layer {
+  position: fixed; inset: 0; z-index: 60; display: grid; place-items: start center; overflow-y: auto;
+  padding: calc(env(safe-area-inset-top) + 16px) 16px 96px;
+  background: color-mix(in srgb, #140b22 55%, transparent); backdrop-filter: blur(6px);
+}
+.lp-get-sheet {
+  width: min(400px, 100%); padding: 20px 18px 18px; border-radius: 28px; text-align: center;
+  background: var(--surface); color: var(--ink); border: 1px solid var(--border); box-shadow: var(--lp-shadow-btn, 0 24px 48px -20px rgba(20, 11, 34, .6));
+}
+.lp-get-sheet h2 { font-size: 22px; margin: 0 0 12px; }
+.lp-get-sheet p { color: var(--muted); margin: 0 0 16px; }
+.lp-get-done { width: 100%; margin-top: 14px; }
+.lp-get-pointer {
+  position: fixed; left: 50%; bottom: max(8px, env(safe-area-inset-bottom)); translate: -50% 0; z-index: 61;
+  display: flex; flex-direction: column; align-items: center; gap: 2px; pointer-events: none; color: var(--shared);
+}
+.lp-get-pointer span { font-size: 13px; font-weight: 700; white-space: nowrap; padding: 6px 12px; border-radius: 999px; background: var(--shared); color: var(--on-pastel); }
+@media (max-height: 600px) { .lp-get-pointer { display: none; } }
+@media (prefers-reduced-motion: no-preference) {
+  .lp-get-layer { animation: lp-get-fade 200ms ease-out; }
+  .lp-get-sheet { animation: lp-get-rise 320ms cubic-bezier(.23, 1, .32, 1); }
+  .lp-get-pointer svg { animation: lp-get-nudge 1.4s cubic-bezier(.23, 1, .32, 1) infinite; }
+  .lp-get-icon { animation: lp-get-wiggle 5s ease-in-out 2.5s infinite; }
+  .lp-get:active .lp-get-icon { transform: scale(.92); transition: transform 120ms ease; }
+}
+@keyframes lp-get-fade { from { opacity: 0; } }
+@keyframes lp-get-rise { from { opacity: 0; transform: translateY(24px) scale(.97); } }
+@keyframes lp-get-nudge { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(6px); } }
+/* The app icon gives a small jiggle now and then, like icons on a Home Screen being moved: "this goes on your phone". */
+@keyframes lp-get-wiggle { 0%, 88%, 100% { rotate: 0deg; } 90% { rotate: -7deg; } 93% { rotate: 6deg; } 96% { rotate: -3deg; } }

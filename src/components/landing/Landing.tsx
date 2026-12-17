@@ -2,7 +2,8 @@ import type { CSSProperties } from "react";
 import Link from "next/link";
 import { BRAND } from "@/lib/brand";
 import { Icon } from "@/components/Icon";
-import { OpenAppLink, SignInLink } from "@/components/landing/OpenAppLink";
+import { OpenAppLink } from "@/components/landing/OpenAppLink";
+import { InstallNudge } from "@/components/landing/InstallNudge";
 import { AppScreen } from "@/components/landing/AppScreen";
 import { TogetherHook } from "@/components/landing/TogetherHook";
 import { FeatureShowcase } from "@/components/landing/FeatureShowcase";
@@ -80,8 +81,8 @@ export function Landing({ lang }: { lang: SiteLang }) {
           <a href="#pricing">{t("Pricing")}</a>
           <a href="#faq">{t("FAQ")}</a>
         </nav>
-        <SignInLink className="lp-top-signin" />
-        <OpenAppLink className="lp-btn lp-btn-sm" short />
+        {/* Top bar = people who already have it (Sign in / Open app); the hero = new visitors. One door each, never two sign-ups. */}
+        <OpenAppLink className="lp-btn lp-btn-sm lp-top-cta" short />
         <MobileMenu />
       </header>
 
@@ -96,8 +97,9 @@ export function Landing({ lang }: { lang: SiteLang }) {
             </p>
             <div className="lp-cta-row">
               <OpenAppLink className="lp-btn lp-btn-lg" />
-              <SignInLink className="lp-text-link" label={t("I already have an account")} />
+              <InstallNudge />
             </div>
+            <p className="lp-or" aria-hidden><span>{t("or")}</span></p>
             {/* Second door (WCW-143, Plamen's pick): Free Together works with no account, so it gets its own way in from the first screen. */}
             <Link href="/t" className="lp-door">
               <span className="lp-door-week" aria-hidden><i /><i className="on" /><i className="on" /><i /></span>
