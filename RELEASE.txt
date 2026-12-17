@@ -1,3 +1,3 @@
-WeCanWhen 0.5.52
-Built from main@05c3d036
-Slower app-opening hello
+WeCanWhen 0.5.53
+Built from main@d015a5dd
+Monthly budget: pace chart, earlier months, tap a line to add
