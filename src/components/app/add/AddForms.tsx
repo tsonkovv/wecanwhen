@@ -813,7 +813,7 @@ function ExpenseForm({ s, opts, onDone }: FormProps) {
         onChange={(id) => { setSpaceId(id); setAmong(spaceById(s, id)?.members.map((m) => m.id) ?? []); setPaidBy(ME); }}
       />}
       <HStack gap={3}>
-        <TextInput label={byItem ? tr("Bill total") : tr("Amount")} isOptional={byItem} value={amount} onChange={(v) => { setAmount(v); setErr(null); }} inputMode="decimal" placeholder={byItem && order ? fmt(order.totalMinor) : "0.00"} width="100%" status={err?.field === "amount" ? { type: "error", message: err.msg } : undefined} />
+        <TextInput label={byItem ? tr("Bill total") : tr("Amount")} isOptional={byItem} hasAutoFocus={!!opts.title && !editing} value={amount} onChange={(v) => { setAmount(v); setErr(null); }} inputMode="decimal" placeholder={byItem && order ? fmt(order.totalMinor) : "0.00"} width="100%" status={err?.field === "amount" ? { type: "error", message: err.msg } : undefined} />
         <span className="no-shrink">
           <Selector label={tr("Currency")} value={currency} onChange={(v) => v && setCurrency(v as Currency)} options={CURRENCY_OPTIONS.map((o) => ({ ...o, description: tr(o.description) }))} renderValue={(o) => o.label} presentation="adaptive" width={112} />
         </span>

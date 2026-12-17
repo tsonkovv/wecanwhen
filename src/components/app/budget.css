@@ -137,3 +137,48 @@
     .budget-recent-row:active { transform: scale(.985); }
   }
 }
+
+/* WCW-150 pace chart: running total, the pace on to the month's end, the plan as a ceiling. */
+@layer app {
+  .budget-pace {
+    position: relative; display: block; block-size: 128px; border-radius: 14px; overflow: hidden;
+    background: var(--color-track, var(--color-background-muted)); box-shadow: var(--shadow-recessed);
+  }
+  .budget-pace svg { position: absolute; inset: 0 10px; inline-size: calc(100% - 20px); block-size: 100%; overflow: visible; }
+  .budget-pace-ceiling { stroke: var(--color-text-secondary); stroke-width: 1.5; stroke-dasharray: 4 4; opacity: .55; }
+  .budget-pace-area { fill: color-mix(in oklch, var(--color-accent) 16%, transparent); }
+  .budget-pace-line { fill: none; stroke: var(--color-accent); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
+  .budget-pace-ahead { stroke: var(--color-accent); stroke-width: 2; stroke-dasharray: 5 5; stroke-linecap: round; opacity: .75; }
+  .budget-pace.is-over .budget-pace-ahead { stroke: var(--color-text-orange); opacity: 1; }
+  .budget-pace-dot {
+    position: absolute; inline-size: 11px; block-size: 11px; margin: -5.5px 0 0 -5.5px; border-radius: 50%;
+    background: var(--color-accent); box-shadow: 0 0 0 2.5px var(--color-track, var(--color-background-muted));
+  }
+  .budget-pace-note { position: absolute; white-space: nowrap; line-height: 1; pointer-events: none; }
+  .budget-pace-note.is-ceiling { inset-inline-start: 12px; }
+  .budget-pace-note.is-now { translate: -50% calc(-100% - 9px); }
+  .budget-pace-note.is-now.is-below { translate: -50% 10px; }
+  .budget-pace-note.is-end { inset-inline-end: 12px; translate: 0 calc(-100% - 6px); color: var(--color-text-accent, var(--color-accent)); }
+  .budget-pace-note.is-end.is-below { translate: 0 8px; }
+  .budget-pace.is-over .budget-pace-note.is-end { color: var(--color-text-orange); }
+  button.budget-cat:disabled { cursor: default; }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .budget-pace-line, .budget-pace-ahead { animation: budget-draw 700ms cubic-bezier(.23, 1, .32, 1) both; stroke-dashoffset: 0; }
+    .budget-pace-note, .budget-pace-dot { animation: budget-fade 320ms 380ms ease-out both; }
+  }
+  @keyframes budget-fade { from { opacity: 0; } }
+  @keyframes budget-draw { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+  .budget-back { transform: scaleX(-1); }
+  :dir(rtl) .budget-back { transform: none; }
+}
+@layer app {
+  .budget-month { flex: 1; min-inline-size: 0; }
+  .budget-month-name { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
+@layer app {
+  .budget-pace { block-size: 112px; }
+  .budget-key-line { display: inline-block; inline-size: 18px; border-block-start: 2px dashed var(--color-text-secondary); opacity: .7; flex: none; }
+  .budget-key-line.is-ahead { border-color: var(--color-accent); opacity: 1; }
+  .budget-key-line.is-ahead.is-over { border-color: var(--color-text-orange); }
+}

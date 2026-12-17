@@ -776,8 +776,6 @@
   "of {budget} for {month}": "з {budget} на {month}",
   "Add cost": "Додати витрату",
   "Edit budget": "Змінити бюджет",
-  "{month}: spent {spent} so far, about {amount} a day left for day-to-day": "{month}: поки витрачено {spent}, на щоденне лишається приблизно {amount} на день",
-  "{month}: spent {spent} so far": "{month}: поки витрачено {spent}",
   "Paid this month: {a} {aPaid}, {b} {bPaid}": "Сплачено цього місяця: {a} {aPaid}, {b} {bPaid}",
   "You are {amount} behind on this month’s costs.": "Тобі бракує {amount} до своєї частки витрат цього місяця.",
   "{name} is {amount} behind on this month’s costs.": "{name}: бракує {amount} до своєї частки витрат цього місяця.",
@@ -2289,5 +2287,18 @@
     "few": "Усі {n} витрати",
     "many": "Усі {n} витрат",
     "other": "Усі {n} витрат"
-  }
+  },
+  "{amount} for day-to-day": "{amount} на щоденні витрати",
+  "{amount} budget": "бюджет {amount}",
+  "{month}: {spent} of {plan} for day-to-day spent so far, about {amount} a day left": "{month}: з {plan} на щоденні витрати поки витрачено {spent}, лишається близько {amount} на день",
+  "{month}: spent {spent} of {plan}": "{month}: витрачено {spent} з {plan}",
+  "{amount} spent": "витрачено {amount}",
+  "{amount} so far": "поки {amount}",
+  "{amount} at this pace": "у цьому темпі {amount}",
+  "{amount} under budget": "{amount} нижче бюджету",
+  "Earlier month": "Попередній місяць",
+  "Later month": "Наступний місяць",
+  "You were {amount} behind that month.": "Того місяця тобі бракувало {amount}.",
+  "{name} was {amount} behind that month.": "{name}: того місяця бракувало {amount}.",
+  "Even that month.": "Того місяця порівну."
 }
