@@ -2258,5 +2258,14 @@
     "few": "Za: {n} osoby",
     "many": "Za: {n} osób",
     "other": "Za: {n} osoby"
-  }
+  },
+  "Share the result: {winner}": "Udostępnij wynik: {winner}",
+  "It’s a plan": "Jest plan",
+  "Card size": "Rozmiar karty",
+  "Chat or post": "Czat lub post",
+  "Story": "Relacja",
+  "Who’s going": "Kto idzie",
+  "Who picked it": "Kto to wybrał",
+  "Also in the running": "Inne opcje",
+  "We decided.": "Ustalone."
 }

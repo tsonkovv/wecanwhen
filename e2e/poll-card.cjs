@@ -27,15 +27,16 @@ const data = (p) => p.evaluate(() => JSON.parse(localStorage.getItem('wcw-data-v
   const crew = st.polls[0].spaceId;
   await p.goto(`${B}/app/space?id=${crew}&tab=polls`);
   const card = p.locator('.ic').filter({ hasText: 'Weekend dinner?' }).first();
-  ok(!(await card.getByRole('button', { name: 'Share the result' }).count()), 'an open poll has no result to share');
+  ok(!(await card.getByRole('button', { name: /^Share the result/ }).count()), 'an open poll has no result to share');
 
   await card.getByRole('button', { name: /^Confirm/ }).first().click();
-  await card.getByRole('button', { name: 'Share the result' }).click();
+  await card.getByRole('button', { name: /^Share the result/ }).click();
   const sheet = p.getByRole('dialog').filter({ has: p.getByRole('heading', { name: 'Share the result' }) });
   const img = sheet.locator('.poll-card-preview img');
   await img.waitFor({ timeout: 10000 });
   const alt = await img.getAttribute('alt');
   ok(/Weekend dinner\?/.test(alt), 'the preview is the card for this poll: ' + alt);
+  ok(await card.locator('.poll-mini').getByText('It’s a plan').isVisible(), 'the poll shows its result as a mini card stamped as a plan');
   const size = () => img.evaluate((el) => new Promise((r) => (el.complete ? r([el.naturalWidth, el.naturalHeight]) : (el.onload = () => r([el.naturalWidth, el.naturalHeight])))));
   const [w, h] = await size();
   ok(w === 1080 && h >= 1080 && h <= 1350, `the card is square to 4:5 (${w}×${h})`);
@@ -47,6 +48,15 @@ const data = (p) => p.evaluate(() => JSON.parse(localStorage.getItem('wcw-data-v
   await p.waitForTimeout(200);
   const dark = await pixel();
   ok(dark[0] + dark[1] + dark[2] < light[0] + light[1] + light[2] - 200, `Dark redraws the card dark (${light} → ${dark})`);
+
+  // Story size for Instagram and status.
+  const before2 = await img.getAttribute('src');
+  await sheet.getByRole('radio', { name: 'Story' }).click();
+  await p.waitForFunction((s) => document.querySelector('.poll-card-preview img')?.getAttribute('src') !== s, before2);
+  const [sw2, sh2] = await size();
+  ok(sw2 === 1080 && sh2 === 1920, `Story makes a 9:16 card (${sw2}×${sh2})`);
+  await sheet.getByRole('radio', { name: 'Chat or post' }).click();
+  await p.waitForTimeout(600);
 
   const sw = await p.evaluate(() => document.documentElement.scrollWidth);
   ok(sw <= 320, `the sheet fits a 320 px phone (${sw})`);
@@ -70,7 +80,7 @@ const data = (p) => p.evaluate(() => JSON.parse(localStorage.getItem('wcw-data-v
   }, crew);
   await p.reload();
   const film = p.locator('.ic').filter({ hasText: 'Film night?' }).first();
-  await film.getByRole('button', { name: 'Share the result' }).click();
+  await film.getByRole('button', { name: /^Share the result/ }).click();
   await sheet.locator('.poll-card-preview img').waitFor({ timeout: 10000 });
   ok(/Paddington 2/.test(await sheet.locator('.poll-card-preview img').getAttribute('alt')), 'a plain decided poll gets its card too');
 

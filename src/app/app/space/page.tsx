@@ -385,20 +385,19 @@ function Polls({ s, sp }: { s: State; sp: Space }) {
                 )}
               </HStack>
               )}
+              {/* WCW-146: a decided poll shows its result as a mini card; a tap opens it to share. */}
+              {decided && <SharePollResult s={s} poll={p} />}
               {p.eventId && (() => {
                 const ev = s.events.find((x) => x.id === p.eventId);
                 return (
                   <HStack gap={2} wrap="wrap">
                     {ev && <SharePlanButton s={s} event={ev} variant="primary" />}
-                    {/* WCW-146: the vote itself as a card, next to the plan's ticket. */}
-                    <SharePollResult s={s} poll={p} />
                     {ev && <Button variant="secondary" label={tr("Save to your calendar app")} icon={<Icon icon={glyph("download")} />} onClick={() => downloadPlanIcs(ev)} />}
                     <Button variant="ghost" label={tr("See it in the calendar")} href="/app/calendar" />
                   </HStack>
                 );
               })()}
-              {/* A decided poll that isn't a plan (where to eat, what to watch): its result is the thing to share (WCW-146). */}
-              {decided && !p.eventId && <HStack gap={2} wrap="wrap"><SharePollResult s={s} poll={p} variant="primary" /></HStack>}
+
             </VStack>
           </InviteCard>
         );

@@ -2100,5 +2100,14 @@
   "{n} people picked it.": {
     "one": "За: {n} човек",
     "other": "За: {n} души"
-  }
+  },
+  "Share the result: {winner}": "Сподели резултата: {winner}",
+  "It’s a plan": "Уговорено",
+  "Card size": "Размер на картата",
+  "Chat or post": "Чат или публикация",
+  "Story": "История",
+  "Who’s going": "Кой идва",
+  "Who picked it": "Кой го избра",
+  "Also in the running": "Другите варианти",
+  "We decided.": "Решено."
 }
