@@ -78,7 +78,9 @@ const COUPLE = '00000000-0000-4000-8000-0000000000c2';
   const cta = p.locator('.lp-cta-row a').first();
   ok((await cta.textContent()).includes('Create your free account') && (await cta.getAttribute('href')) === '/app', 'hero leads with "Create your free account"');
   ok(await p.getByText('Try the demo').count() === 0, 'no "Try the demo" on the landing');
-  ok((await p.locator('.lp-cta-row').getByRole('link', { name: 'I already have an account' }).getAttribute('href')) === '/app?mode=signin', 'sign-in is the second choice');
+  ok((await p.locator('.lp-top').getByRole('link', { name: 'Sign in', exact: true }).getAttribute('href')) === '/app?mode=signin', 'the top bar is Sign in, not a second Sign up');
+  ok(await p.locator('.lp-top').getByRole('link', { name: 'Sign up' }).count() === 0, 'one sign-up on the first screen');
+  ok(await p.locator('.lp-cta-row .lp-get').getByText('Put WeCanWhen on your phone').isVisible(), 'install nudge under the hero button');
 
   // First run: sign-up is the focus.
   await cta.click();
@@ -148,7 +150,7 @@ const COUPLE = '00000000-0000-4000-8000-0000000000c2';
 
   // Sign in link opens the sign-in form.
   await g.goto(B + '/app?mode=signin', { waitUntil: 'networkidle' });
-  ok(await g.getByRole('heading', { name: 'Welcome back' }).isVisible(), '"I already have an account" opens sign-in');
+  ok(await g.getByRole('heading', { name: 'Welcome back' }).isVisible(), '"Sign in" opens sign-in');
 
   // Opened from the Home Screen (WCW-131): iPhone gives it its own storage, so sign-in comes
   // first, never a second sign-up; creating an account stays one tap away.
