@@ -58,7 +58,7 @@ export function InstallNudge() {
         <span className="lp-get-icon" aria-hidden><img src="/icons/icon-192.png" alt="" width={28} height={28} /></span>
         <span className="lp-get-text">
           <b>{kind === "prompt" ? t("Install the app") : t("Put WeCanWhen on your phone")}</b>
-          <small>{t("20 seconds, no app store")}</small>
+          <small>{t("3 taps, no app store")}</small>
         </span>
       </a>
       {open && createPortal(
