@@ -6,7 +6,7 @@
   :root {
     --cat-blue: #257de0; --cat-orange: #f47230; --cat-aqua: #00b894; --cat-yellow: #f2a600;
     --cat-magenta: #ee7fac; --cat-green: #008a17; --cat-violet: #6a4ce2; --cat-red: #ec4647;
-    --cat-other: var(--color-border-gray);
+    --cat-other: color-mix(in oklch, var(--color-text-secondary) 60%, transparent);
   }
   :root[data-theme="dark"] {
     --cat-blue: #338ced; --cat-orange: #e76624; --cat-aqua: #00a888; --cat-yellow: #d28e05;
@@ -97,5 +97,43 @@
   @media (prefers-reduced-motion: no-preference) {
     .budget-day { transition: block-size var(--dur-move) cubic-bezier(.23, 1, .32, 1), background-color var(--dur-quick) ease-out; }
     .budget-tug-a { transition: inline-size var(--dur-move) cubic-bezier(.23, 1, .32, 1); }
+  }
+}
+
+/* WCW-150: the card does more in fewer taps. Lines are buttons that add a cost
+   to themselves, short notes say what the numbers mean, the latest costs open
+   to change. Press feedback is a small scale, never on hover alone. */
+@layer app {
+  .budget-cat-item { display: contents; }
+  button.budget-cat {
+    appearance: none; border: 0; font: inherit; color: inherit; text-align: start; cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  button.budget-cat:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+  .budget-cat-plus {
+    margin-inline-start: auto; display: inline-grid; place-items: center; inline-size: 20px; block-size: 20px;
+    border-radius: 999px; color: var(--color-text-secondary);
+    background: color-mix(in oklch, var(--color-text-secondary) 12%, transparent);
+  }
+
+  .budget-note { color: var(--color-text-secondary); }
+  .budget-note > :first-child { flex: none; margin-block-start: 2px; }
+  .budget-note.is-warn > :first-child { color: var(--color-text-orange); }
+
+  .budget-recent { border-radius: 14px; background: var(--color-track, var(--color-background-muted)); box-shadow: var(--shadow-recessed); padding-block: 4px; }
+  .budget-recent > [role="listitem"] + [role="listitem"] .budget-recent-row { border-block-start: 1px solid color-mix(in oklch, var(--color-text-secondary) 14%, transparent); }
+  .budget-recent-row {
+    appearance: none; border: 0; background: none; font: inherit; color: inherit; text-align: start; cursor: pointer;
+    display: flex; align-items: center; gap: 10px; inline-size: 100%; min-block-size: 48px; padding: 8px 12px;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .budget-recent-row:focus-visible { outline: 2px solid var(--color-accent); outline-offset: -2px; border-radius: 12px; }
+  .budget-recent-what { flex: 1; min-inline-size: 0; }
+  .budget-recent-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  @media (prefers-reduced-motion: no-preference) {
+    button.budget-cat, .budget-recent-row { transition: transform 160ms cubic-bezier(.23, 1, .32, 1); }
+    button.budget-cat:active { transform: scale(.97); }
+    .budget-recent-row:active { transform: scale(.985); }
   }
 }

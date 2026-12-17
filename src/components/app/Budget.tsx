@@ -24,10 +24,12 @@ import { glyph } from "@/components/ui/glyph";
 import { Tile } from "@/components/ui/kit";
 import { ProLock } from "@/components/today/ProPrompt";
 import { todayISO } from "@/lib/dates";
-import { categoryOf, categoryScores, daysInMonth, monthOf, monthScore, OTHER_ID, type BudgetCategory, type CategoryScore, type MonthScore } from "@/lib/domain/budget";
+import { budgetNotes, categoryOf, categoryScores, daysInMonth, monthOf, monthScore, OTHER_ID, type BudgetCategory, type BudgetNote, type CategoryScore, type MonthScore } from "@/lib/domain/budget";
+import type { IconName } from "@/components/Icon";
+import { tipDone } from "@/lib/tips";
 import { formatMoney, type Currency } from "@/lib/domain/money";
 import { haptic } from "@/lib/prefs";
-import { actions, memberAvatar, memberName, ME, type Space, type State } from "@/lib/store";
+import { actions, memberAvatar, memberName, ME, type Expense, type Space, type State } from "@/lib/store";
 import { useSpacePro } from "@/lib/todayPro";
 import { BudgetFields, draftFrom, readDraft, type BudgetDraft } from "@/components/app/BudgetFields";
 import { hues, Swatch, type Hue } from "@/components/app/BudgetChart";
@@ -133,6 +135,28 @@ function usualText(name: string | null, amount: string, more: boolean): string {
   return more ? tr("{name} paid {amount} more than usual.", { name, amount }) : tr("{name} paid {amount} less than usual.", { name, amount });
 }
 
+/** One note under the headline as a sentence, with its icon and whether it is a warning. */
+function noteText(n: BudgetNote, ctx: { name: (id: string) => string; fmt: (n: number) => string; whole: (n: number) => string }): { icon: IconName; text: string; warn: boolean } {
+  switch (n.kind) {
+    case "over-line":
+      return { icon: "flag", warn: true, text: tr("{name} is {amount} over its plan.", { name: ctx.name(n.id), amount: ctx.fmt(n.overMinor) }) };
+    case "unsorted":
+      return { icon: "info", warn: false, text: tr("{amount} matches no line yet. Add costs from a line below and they count there.", { amount: ctx.fmt(n.minor) }) };
+    case "due":
+      return { icon: "calendar", warn: false, text: tr("Still to pay this month: {lines}.", { lines: list(n.lines.map((l) => `${ctx.name(l.id).toLocaleLowerCase()} ${ctx.fmt(l.minor)}`)) }) };
+    case "pace":
+      return n.vsPlanMinor > 0
+        ? { icon: "clock", warn: true, text: tr("At this pace the month ends {amount} over plan.", { amount: ctx.whole(n.vsPlanMinor) }) }
+        : n.vsPlanMinor < 0
+          ? { icon: "clock", warn: false, text: tr("At this pace the month ends {amount} under plan.", { amount: ctx.whole(-n.vsPlanMinor) }) }
+          : { icon: "clock", warn: false, text: tr("At this pace the month ends about on plan.") };
+    case "last-month":
+      return n.diffMinor > 0
+        ? { icon: "repeat", warn: false, text: tr("{amount} more than by this day last month.", { amount: ctx.whole(n.diffMinor) }) }
+        : { icon: "repeat", warn: false, text: tr("{amount} less than by this day last month.", { amount: ctx.whole(-n.diffMinor) }) };
+  }
+}
+
 const monthName = (month: string) => new Date(`${month}-15T12:00:00Z`).toLocaleDateString(loc(), { month: "long", timeZone: "UTC" });
 
 export function BudgetBoard({ s, sp, place }: { s: State; sp: Space; place: "today" | "space" }) {
@@ -233,10 +257,25 @@ export function BudgetBoard({ s, sp, place }: { s: State; sp: Space; place: "tod
   const fullName = (id: string) => (id === ME ? s.profile.name : memberName(s, id));
   const people = sc.people.filter((p) => members.some((m) => m.id === p.memberId));
   const month = monthName(sc.month);
+  const catName = (id: string) => (id === OTHER_ID ? tr("Other") : categories.find((c) => c.id === id)?.name ?? "");
+  const monthCosts = s.expenses.filter((e) => e.spaceId === sp.id && e.currency === currency && monthOf(e.date) === sc.month);
+  // What is worth knowing beyond the headline: a line over plan, rent still to pay, where the pace ends the month, last month.
+  const notes = categories.length || monthCosts.length
+    ? budgetNotes({ expenses: s.expenses.filter((e) => e.spaceId === sp.id), currency, month: sc.month, day, budgetMinor, cats: catRows, fixedIds: fixed, max: 2 })
+        .map((n) => noteText(n, { name: catName, fmt, whole }))
+    : [];
+  // The last few costs of the month, newest first (same day: the one added last).
+  const recent = monthCosts.map((e, i) => ({ e, i })).sort((a, b) => b.e.date.localeCompare(a.e.date) || b.i - a.i).slice(0, 3).map((x) => x.e);
+  const addTo = (c: { id: string; name: string }) => {
+    haptic("tap");
+    tipDone("budget-line");
+    add("expense", c.id === OTHER_ID ? { spaceId: sp.id } : { spaceId: sp.id, title: c.name });
+  };
+  const openCost = (e: Expense) => { haptic("tap"); add("expense", { spaceId: sp.id, expenseId: e.id }); };
 
   // The headline: one figure that tells you what you can still do.
   const headline = over
-    ? { big: tr("{amount} over", { amount: fmt(-sc.leftMinor) }), small: tr("{month}’s budget is {amount}", { month, amount: fmt(budgetMinor) }), tone: "over" as const }
+    ? { big: tr("{amount} over", { amount: fmt(-sc.leftMinor) }), small: tr("{spent} spent of a {budget} budget.", { spent: fmt(spent), budget: fmt(budgetMinor) }), tone: "over" as const }
     : hasFlex && daysLeft > 1
       ? { big: tr("{amount} a day", { amount: whole(perDay) }), small: daysText(daysLeft, fmt(budgetMinor), spent === 0 ? null : fmt(sc.leftMinor), aside), tone: "ok" as const }
       : { big: tr("{amount} left", { amount: fmt(sc.leftMinor) }), small: daysLeft === 1 ? tr("last day of {month}", { month }) : tr("of {budget} for {month}", { budget: fmt(budgetMinor), month }), tone: "ok" as const };
@@ -245,7 +284,7 @@ export function BudgetBoard({ s, sp, place }: { s: State; sp: Space; place: "tod
     <Card padding={4} elevation="low" className="budget-board">
       {sheet}
       <VStack gap={4}>
-        <HStack justify="between" vAlign="center" gap={2}>
+        <HStack justify="between" vAlign="center" gap={2} wrap="wrap">
           <Text type="label" color="secondary">{place === "today" ? `${spaceLabel(sp)}, ${month}` : month}</Text>
           <HStack gap={1}>
             <Button label={tr("Add cost")} variant="ghost" icon={<Icon icon={glyph("plus")} />} onClick={() => add("expense", { spaceId: sp.id })} />
@@ -301,6 +340,17 @@ export function BudgetBoard({ s, sp, place }: { s: State; sp: Space; place: "tod
           </span>
         </VStack>
 
+        {notes.length > 0 && (
+          <VStack gap={1.5} className="budget-notes" role="list" aria-label={tr("Worth knowing")}>
+            {notes.map((n) => (
+              <HStack key={n.text} gap={2} vAlign="start" role="listitem" className={n.warn ? "budget-note is-warn" : "budget-note"}>
+                <Icon icon={glyph(n.icon)} size="sm" />
+                <Text type="supporting" hasTabularNumbers textWrap="pretty">{n.text}</Text>
+              </HStack>
+            ))}
+          </VStack>
+        )}
+
         {/* Who paid what: the hero once two people share costs. One basis only: each person's fair share of what has been spent. */}
         {shared && spent > 0 && people.length === 2 && (() => {
           const [a, b] = people[0].memberId === ME ? people : [people[1], people[0]];
@@ -348,22 +398,45 @@ export function BudgetBoard({ s, sp, place }: { s: State; sp: Space; place: "tod
               const out = c.plannedMinor > 0 && c.spentMinor > c.plannedMinor;
               const pct = c.plannedMinor ? Math.min(100, (100 * c.spentMinor) / c.plannedMinor) : c.spentMinor ? 100 : 0;
               return (
-                <span key={c.id} className="budget-cat" role="listitem" data-hue={hueOf(c.id)}>
-                  <HStack gap={1.5} vAlign="center"><Swatch hue={hueOf(c.id)} /><Text type="supporting" weight="semibold">{c.name}</Text></HStack>
+                <span key={c.id} role="listitem" className="budget-cat-item">
+                <button type="button" className="budget-cat" data-hue={hueOf(c.id)} data-tip="budget-line" onClick={() => addTo({ id: c.id, name: catName(c.id) })} aria-label={tr("Add a cost to {name}, {spent} so far", { name: catName(c.id), spent: fmt(c.spentMinor) })}>
+                  <HStack gap={1.5} vAlign="center"><Swatch hue={hueOf(c.id)} /><Text type="supporting" weight="semibold">{catName(c.id)}</Text><span className="budget-cat-plus" aria-hidden><Icon icon={glyph("plus")} size="sm" /></span></HStack>
                   <Text type="supporting" hasTabularNumbers className={out ? "money-neg" : undefined}>
                     <RollingNumber value={fmt(c.spentMinor)} />
                     {c.plannedMinor > 0 && <Text type="supporting" color="secondary" hasTabularNumbers>{` / ${fmt(c.plannedMinor)}`}</Text>}
                   </Text>
                   <span className={`budget-meter${out ? " is-over" : ""}`} aria-hidden><span style={{ inlineSize: `${pct}%` }} /></span>
+                </button>
                 </span>
               );
             })}
           </span>
         )}
 
+        {recent.length > 0 && (
+          <VStack gap={0} className="budget-recent" role="list" aria-label={tr("Latest costs")}>
+            {recent.map((e) => {
+              const cat = categories.length ? categoryOf(e.title, categories) : null;
+              const when = e.date === todayISO() ? tr("Today") : new Date(`${e.date}T12:00:00Z`).toLocaleDateString(loc(), { day: "numeric", month: "short", timeZone: "UTC" });
+              return (
+                <span key={e.id} role="listitem">
+                  <button type="button" className="budget-recent-row" onClick={() => openCost(e)} aria-label={tr("Change {title}, {amount}", { title: e.title, amount: fmt(e.totalMinor) })}>
+                    {categories.length > 0 && <Swatch hue={cat ? hueOf(cat) : "other"} />}
+                    <VStack gap={0} className="budget-recent-what">
+                      <Text weight="semibold" className="budget-recent-title">{e.title}</Text>
+                      <Text type="supporting" color="secondary">{shared ? `${nameOf(e.paidBy)} · ${when}` : when}</Text>
+                    </VStack>
+                    <Text weight="semibold" hasTabularNumbers>{fmt(e.totalMinor)}</Text>
+                  </button>
+                </span>
+              );
+            })}
+          </VStack>
+        )}
+
         <HStack gap={2} wrap="wrap">
           {categories.length === 0 && <Button variant="secondary" label={tr("Split into rent, bills, groceries")} onClick={open} />}
-          {place === "today" && <Button variant="ghost" label={tr("All costs")} href={`/app/space?id=${sp.id}&tab=money`} />}
+          {place === "today" && <Button variant="ghost" label={monthCosts.length > recent.length ? trn(monthCosts.length, "See all {n} cost", "See all {n} costs") : tr("All costs")} endContent={<Icon icon={glyph("arrowRight")} />} href={`/app/space?id=${sp.id}&tab=money`} />}
         </HStack>
       </VStack>
     </Card>

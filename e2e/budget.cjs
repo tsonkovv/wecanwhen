@@ -48,6 +48,24 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
     ok(await card.getByText(/Jamie is €432\.50 behind on this month’s costs\. Jamie paid €135 less than usual\./).count() === 1, 'one basis: fair share of what was spent, plus the usual month');
     const where = card.getByRole('list', { name: 'Where it goes this month' });
     ok(await where.getByRole('listitem').count() === 4 && await where.getByText(/\/ €200/).count() >= 1, 'each line shows spent of planned (energy under Bills)');
+    // WCW-150: notes say what the numbers mean; a line adds to itself; the latest costs open to change.
+    const notes = card.getByRole('list', { name: 'Worth knowing' });
+    ok(await notes.getByRole('listitem').count() >= 1 && await notes.getByRole('listitem').count() <= 2, 'one or two notes under the strip');
+    ok(await notes.getByText(/Still to pay this month: bills/).count() === 0, 'a bill paid nearly in full is not "still to pay"');
+    const recent = card.getByRole('list', { name: 'Latest costs' });
+    ok(await recent.getByRole('listitem').count() === 3 && /^Change Groceries, €140/.test(await recent.getByRole('button').first().getAttribute('aria-label')), 'the three latest costs, newest first');
+    await where.getByRole('button', { name: /^Add a cost to Groceries/ }).click();
+    const addSheet = p.getByRole('dialog').last();
+    await addSheet.waitFor();
+    ok(await addSheet.getByRole('textbox').first().inputValue() === 'Groceries', 'tapping a line starts a cost already named after it');
+    await p.keyboard.press('Escape');
+    await addSheet.waitFor({ state: 'hidden' });
+    await recent.getByRole('button').nth(1).click();
+    const editSheet = p.getByRole('dialog').last();
+    await editSheet.waitFor();
+    ok(await editSheet.getByRole('button', { name: /^Save €195/ }).count() === 1, 'tapping a latest cost opens it to change');
+    await p.keyboard.press('Escape');
+    await editSheet.waitFor({ state: 'hidden' });
     if (SHOTS) await card.screenshot({ path: `${SHOTS}/wcw-089-card-filled.png` });
     await card.getByRole('button', { name: 'Edit budget' }).click();
     const sheet = p.getByRole('dialog', { name: 'Monthly budget' });
