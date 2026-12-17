@@ -2227,5 +2227,36 @@
     "other": "{n} wspólnego okienka"
   },
   "From {from}": "Od: {from}",
-  "1 week": "1 tydzień"
+  "1 week": "1 tydzień",
+  "Card: {question} {winner}": "Karta: {question} {winner}",
+  "Card colours": "Kolory karty",
+  "Made on this phone. Only what the poll shows: the question, the answers and who voted.": "Zrobione na tym telefonie. Tylko to, co pokazuje ankieta: pytanie, odpowiedzi i kto głosował.",
+  "+ {n} more": "+ więcej: {n}",
+  "decided on wecanwhen.app": "ustalone na wecanwhen.app",
+  "Unanimous · {a} of {b}": "Jednogłośnie · {a} z {b}",
+  "By one vote · {a} to {b}": "Różnicą jednego głosu · {a} : {b}",
+  "Tie, settled · {a} to {b}": "Remis, rozstrzygnięty · {a} : {b}",
+  "Decided without a vote": "Ustalone bez głosowania",
+  "You picked it.": "Za: ty",
+  "{name} picked it.": "Za: {name}",
+  "{names} picked it.": "Za: {names}",
+  "Decided: {question} {winner}. {link}": "Ustalone: {question} {winner}. {link}",
+  "{a} of {n} votes": {
+    "one": "{a} z {n} głosującej osoby",
+    "few": "{a} z {n} głosujących",
+    "many": "{a} z {n} głosujących",
+    "other": "{a} z {n} głosujących"
+  },
+  "You and {n} others picked it.": {
+    "one": "Za: Ty i {n} inna osoba",
+    "few": "Za: Ty i {n} inne osoby",
+    "many": "Za: Ty i {n} innych osób",
+    "other": "Za: Ty i {n} innej osoby"
+  },
+  "{n} people picked it.": {
+    "one": "Za: {n} osoba",
+    "few": "Za: {n} osoby",
+    "many": "Za: {n} osób",
+    "other": "Za: {n} osoby"
+  }
 }

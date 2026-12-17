@@ -45,6 +45,7 @@ import { formatLocale, tr, trc, trn } from "@/lib/i18n";
 import { BALANCE_SCOPE as SCOPE } from "@/components/today/Widgets";
 import { byWhen } from "@/lib/plan";
 import { SharePlanButton } from "@/components/app/SharePlanButton";
+import { SharePollResult } from "@/components/app/SharePollResult";
 import { downloadPlanIcs } from "@/lib/calendarFile";
 import { atLocal, fmtDayShort, fmtTime, fmtTimeRange, hhmmFromMs, isoFromMs, stampParts, todayISO } from "@/lib/dates";
 import { InviteCard } from "@/components/app/InviteCard";
@@ -389,11 +390,15 @@ function Polls({ s, sp }: { s: State; sp: Space }) {
                 return (
                   <HStack gap={2} wrap="wrap">
                     {ev && <SharePlanButton s={s} event={ev} variant="primary" />}
+                    {/* WCW-146: the vote itself as a card, next to the plan's ticket. */}
+                    <SharePollResult s={s} poll={p} />
                     {ev && <Button variant="secondary" label={tr("Save to your calendar app")} icon={<Icon icon={glyph("download")} />} onClick={() => downloadPlanIcs(ev)} />}
                     <Button variant="ghost" label={tr("See it in the calendar")} href="/app/calendar" />
                   </HStack>
                 );
               })()}
+              {/* A decided poll that isn't a plan (where to eat, what to watch): its result is the thing to share (WCW-146). */}
+              {decided && !p.eventId && <HStack gap={2} wrap="wrap"><SharePollResult s={s} poll={p} variant="primary" /></HStack>}
             </VStack>
           </InviteCard>
         );
