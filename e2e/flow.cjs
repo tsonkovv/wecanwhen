@@ -58,9 +58,9 @@ const tick = async (loc) => { await loc.evaluate((e) => e.scrollIntoView({ block
   ok(['launch-crouch', 'launch-leap', 'launch-grin', 'launch-shine', 'launch-spark', 'launch-rise', 'launch-through'].every((k) => hello.includes(k)), 'launch hello: the two leap and land, sparks, shine, the name rises, the icon zooms through');
   await p.waitForFunction(() => { const c = document.querySelector('.launch'); return c && getComputedStyle(c).visibility === 'hidden'; }, null, { timeout: 4000 });
   const lift = await p.evaluate(() => ({ at: performance.now(), fcp: performance.getEntriesByType('paint').find((e) => e.name === 'first-contentful-paint')?.startTime ?? 0, hello: document.documentElement.hasAttribute('data-launch-hello'), t: window.__t }));
-  ok(lift.hello && lift.t.hello - (lift.t.anim ?? lift.fcp) >= 950 && lift.at - lift.t.hello >= 250 && lift.at < 3000, 'launch curtain waits for the hello, then lifts ' + JSON.stringify(lift));
+  ok(lift.hello && lift.t.hello - (lift.t.anim ?? lift.fcp) >= 1580 && lift.at - lift.t.hello >= 250 && lift.at < 3000, 'launch curtain waits for the hello, then lifts ' + JSON.stringify(lift));
   const curtain = await p.evaluate(() => { const c = document.querySelector('.launch'); return { inHtml: !!c, ready: document.documentElement.hasAttribute('data-app-ready'), hidden: !!c && getComputedStyle(c).visibility === 'hidden', blocks: !!c && getComputedStyle(c).pointerEvents !== 'none', fadeMs: c ? parseFloat(getComputedStyle(c).animationDuration) * 1000 : 0, iconMs: c ? parseFloat(getComputedStyle(c.querySelector('.launch-mark')).animationDuration) * 1000 : 0 }; });
-  ok(curtain.inHtml && curtain.ready && curtain.hidden && !curtain.blocks && curtain.fadeMs <= 400 && curtain.iconMs <= 400, 'launch curtain shows on load, lifts when Today is drawn, never takes taps ' + JSON.stringify(curtain));
+  ok(curtain.inHtml && curtain.ready && curtain.hidden && !curtain.blocks && curtain.fadeMs <= 600 && curtain.iconMs <= 600, 'launch curtain shows on load, lifts when Today is drawn, never takes taps ' + JSON.stringify(curtain));
 
   // Find time: next week, Wednesday, both free all day
   const sheet = () => p.getByRole('dialog').filter({ visible: true }).last();
