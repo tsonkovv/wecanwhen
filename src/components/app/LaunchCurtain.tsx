@@ -17,7 +17,7 @@ import { useEffect, useState, useSyncExternalStore, type CSSProperties } from "r
  *
  * The curtain lifts once AppGate has drawn the first real screen
  * (`data-app-ready` on <html>) and the hello has played (`data-launch-hello`,
- * set here INTRO_MS after the curtain was first painted, so a slow start waits
+ * set here INTRO_MS after the curtain's animation started, so a slow start waits
  * no longer at all). It leaves like a door: the icon zooms through the screen
  * towards you and the app is there behind it. If that never comes, it leaves
  * by itself after 8 s, so it can never hide an error. Taps always pass
@@ -41,12 +41,16 @@ export function LaunchCurtain() {
   useEffect(() => {
     const root = document.documentElement;
     const hello = () => root.setAttribute("data-launch-hello", "");
-    // The hello starts when the curtain is first painted, not when the script runs.
-    const painted = performance.getEntriesByType("paint").find((e) => e.name === "first-contentful-paint")?.startTime
-      ?? performance.now(); // not painted yet: it is about to be
-    const wait = show && !reducedMotion() ? Math.max(0, painted + INTRO_MS - performance.now()) : 0;
-    const t = setTimeout(hello, wait);
-    return () => clearTimeout(t);
+    if (!show || reducedMotion()) { hello(); return; }
+    // The hello's clock is the curtain's own animation: it starts when the curtain
+    // is first painted, which on a slow phone can be after this script runs.
+    let t: ReturnType<typeof setTimeout> | undefined;
+    let gone = false;
+    const anim = document.querySelector(".launch-mark")?.getAnimations?.()[0];
+    const start = (at: number) => { if (!gone) t = setTimeout(hello, Math.max(0, at + INTRO_MS - performance.now())); };
+    if (anim) anim.ready.then(() => start(typeof anim.startTime === "number" ? anim.startTime : performance.now()), () => start(performance.now()));
+    else start(performance.now());
+    return () => { gone = true; clearTimeout(t); };
   }, [show]);
   if (!show) return null;
   return (
