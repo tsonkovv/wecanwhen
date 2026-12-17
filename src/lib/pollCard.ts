@@ -1,0 +1,347 @@
+"use client";
+/**
+ * The poll result card (WCW-146): a decided poll as a little piece of paper you
+ * drop in the group chat. Drawn on this device (canvas -> PNG), nothing is uploaded.
+ *
+ * It reads like a ballot someone counted by hand: a rubber "Decided" stamp
+ * pressed a little crooked (with the specks a real stamp leaves), the winner
+ * under a highlighter stroke, every answer's votes as tally marks in groups of
+ * five, and the drawn animals of the people who picked it. A date poll's winner
+ * reads as the day it became. Sized to the poll: a short poll is a square mini
+ * card, a long one grows to 4:5, never more. Holds only what the poll holds.
+ */
+import { avatarSvg } from "./avatars";
+import { fmtTime } from "./dates";
+import { formatLocale, tr } from "./i18n";
+import { initialsOf, tallyGroups, type PollResult } from "./domain/pollResult";
+import { pickedLine, verdictLine, type CardPerson } from "./pollCardText";
+import { fontOf, wrap } from "./togetherCard";
+
+const PALETTE = {
+  light: { bg: "#FFF7F3", paper: "#FFFFFF", ink: "#2E1649", muted: "#6D6380", rule: "#ECE3EE", lime: "#E6F29A", onLime: "#2E1649", stamp: "#D9542C", accent: "#6A4BD6", glow: "rgba(201,167,242,0.5)" },
+  dark: { bg: "#1A1225", paper: "#261B36", ink: "#FBF7FF", muted: "#C2B6D6", rule: "#3A2D50", lime: "#E6F29A", onLime: "#2E1649", stamp: "#FF8A63", accent: "#C9A7F2", glow: "rgba(169,139,247,0.32)" },
+};
+const DOTS = ["#C9A7F2", "#FFB38C", "#9FD8F5", "#E6F29A", "#F5A9C9", "#B9E3C6"];
+
+export interface PollCardPerson extends CardPerson { avatar?: string }
+
+export interface PollCardInput {
+  result: PollResult;
+  space: string;
+  /** Names for every voter id on the card. */
+  people: Record<string, PollCardPerson>;
+  me: string;
+  dark: boolean;
+  initialsOnly: boolean;
+}
+
+/** Seeded randomness, so the same poll always draws the same wobbles and specks. */
+function seeded(seed: string) {
+  let h = 2166136261;
+  for (const ch of seed) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
+  return () => {
+    h = Math.imul(h ^ (h >>> 15), 2246822507);
+    h = Math.imul(h ^ (h >>> 13), 3266489909);
+    return ((h ^= h >>> 16) >>> 0) / 4294967296;
+  };
+}
+
+function ellipsize(ctx: CanvasRenderingContext2D, text: string, max: number): string {
+  if (ctx.measureText(text).width <= max) return text;
+  let t = text;
+  while (t.length > 1 && ctx.measureText(`${t}…`).width > max) t = t.slice(0, -1);
+  return `${t.trimEnd()}…`;
+}
+
+function highlighter(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, color: string, rnd: () => number) {
+  ctx.save();
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  const steps = 10;
+  ctx.moveTo(x - 8, y + h * (0.2 + rnd() * 0.1));
+  for (let i = 1; i <= steps; i++) ctx.lineTo(x - 8 + ((w + 16) * i) / steps, y + h * (0.16 + rnd() * 0.12));
+  for (let i = steps; i >= 0; i--) ctx.lineTo(x - 8 + ((w + 16) * i) / steps, y + h * (0.9 + rnd() * 0.08));
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+
+/** A pen stroke from a to b that wobbles a touch, like a hand keeping score. */
+function stroke(ctx: CanvasRenderingContext2D, ax: number, ay: number, bx: number, by: number, rnd: () => number) {
+  ctx.beginPath();
+  ctx.moveTo(ax + (rnd() - 0.5) * 3, ay);
+  ctx.quadraticCurveTo((ax + bx) / 2 + (rnd() - 0.5) * 6, (ay + by) / 2, bx + (rnd() - 0.5) * 3, by);
+  ctx.stroke();
+}
+
+/** Tally marks ending at `right`; returns the width they took. Groups of five: four down, one across. */
+function tally(ctx: CanvasRenderingContext2D, right: number, mid: number, count: number, color: string, rnd: () => number, font: string): number {
+  const groups = tallyGroups(count);
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.fillStyle = color;
+  ctx.lineCap = "round";
+  if (!groups) {
+    ctx.font = font;
+    ctx.textAlign = "right";
+    const t = `× ${count}`;
+    ctx.fillText(t, right, mid + 12);
+    const w = ctx.measureText(t).width;
+    ctx.restore();
+    return w;
+  }
+  const gap = 15, groupGap = 26, h = 44;
+  const widths = groups.map((n) => Math.min(n, 4) * gap - gap + 10);
+  const total = widths.reduce((a, b) => a + b, 0) + groupGap * (groups.length - 1);
+  let x = right - total;
+  ctx.lineWidth = 5;
+  for (let g = 0; g < groups.length; g++) {
+    const n = groups[g];
+    const x0 = x;
+    for (let i = 0; i < Math.min(n, 4); i++) stroke(ctx, x0 + 5 + i * gap, mid - h / 2, x0 + 5 + i * gap + (rnd() - 0.5) * 4, mid + h / 2, rnd);
+    if (n === 5) stroke(ctx, x0 - 6, mid + h / 2 - 6, x0 + widths[g] + 6, mid - h / 2 + 8, rnd);
+    x += widths[g] + groupGap;
+  }
+  ctx.restore();
+  return total;
+}
+
+/** The rubber stamp: a double-ruled box with the word, pressed at an angle, with specks where the ink missed. */
+function stamp(ctx: CanvasRenderingContext2D, cx: number, cy: number, word: string, font: string, ink: string, paper: string, rnd: () => number) {
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.rotate((8 * Math.PI) / 180);
+  ctx.font = font;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  const w = Math.max(220, ctx.measureText(word).width + 76);
+  const h = 96;
+  ctx.strokeStyle = ink;
+  ctx.fillStyle = ink;
+  ctx.globalAlpha = 0.92;
+  ctx.lineWidth = 6;
+  ctx.beginPath(); ctx.roundRect(-w / 2, -h / 2, w, h, 16); ctx.stroke();
+  ctx.lineWidth = 2.5;
+  ctx.beginPath(); ctx.roundRect(-w / 2 + 10, -h / 2 + 10, w - 20, h - 20, 9); ctx.stroke();
+  ctx.fillText(word, 0, 3);
+  // Specks: where the stamp didn't quite touch the paper.
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = paper;
+  for (let i = 0; i < 70; i++) {
+    const r = 0.8 + rnd() * 2.2;
+    ctx.beginPath();
+    ctx.arc((rnd() - 0.5) * w, (rnd() - 0.5) * h, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+  return { w, h };
+}
+
+function loadImage(src: string): Promise<HTMLImageElement | null> {
+  return new Promise((res) => {
+    const img = new Image();
+    img.onload = () => res(img);
+    img.onerror = () => res(null);
+    img.src = src;
+  });
+}
+
+/** A person's face for the card: their drawn animal, or initials on a pastel disc. */
+async function face(person: PollCardPerson | undefined, i: number): Promise<(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number, ring: string, font: string) => void> {
+  const svg = person?.avatar ? avatarSvg(person.avatar, 256) : "";
+  const img = svg ? await loadImage(`data:image/svg+xml,${encodeURIComponent(svg)}`) : null;
+  return (ctx, cx, cy, r, ring, font) => {
+    ctx.save();
+    ctx.fillStyle = ring;
+    ctx.beginPath(); ctx.arc(cx, cy, r + 6, 0, Math.PI * 2); ctx.fill();
+    if (img) {
+      ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.clip();
+      ctx.drawImage(img, cx - r, cy - r, r * 2, r * 2);
+    } else {
+      ctx.fillStyle = DOTS[i % DOTS.length];
+      ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#2E1649";
+      ctx.font = font;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(initialsOf(person?.name ?? "").slice(0, 2), cx, cy + 2);
+    }
+    ctx.restore();
+  };
+}
+
+/** The winner, as it reads on the card: a date poll's time becomes its day; anything else is the answer. */
+function headline(r: PollResult): { main: string; sub?: string } {
+  if (r.start === undefined) return { main: r.winner.label };
+  const lang = formatLocale();
+  const s = new Date(r.start);
+  const day = new Intl.DateTimeFormat(lang, { weekday: "long" }).format(s);
+  const date = new Intl.DateTimeFormat(lang, { day: "numeric", month: "long" }).format(s);
+  // fmtTime follows the app's own 12/24-hour setting.
+  const time = r.end !== undefined ? `${fmtTime(r.start)}–${fmtTime(r.end)}` : fmtTime(r.start);
+  return { main: day.charAt(0).toLocaleUpperCase(lang) + day.slice(1), sub: `${date} · ${time}` };
+}
+
+export async function drawPollCard(p: PollCardInput): Promise<HTMLCanvasElement> {
+  const W = 1080;
+  const pal = p.dark ? PALETTE.dark : PALETTE.light;
+  const r = p.result;
+  const display = fontOf("--font-display");
+  const ui = fontOf("--font-ui");
+  try {
+    await Promise.all([document.fonts.load(`800 96px ${display}`), document.fonts.load(`600 36px ${ui}`), document.fonts.load(`700 36px ${ui}`)]);
+  } catch {}
+  const rnd = seeded(r.question + r.winner.id);
+  const picked = r.pickedBy.slice(0, 6);
+  const faces = await Promise.all(picked.map((id, i) => face(p.people[id], i)));
+
+  // Measure first, on a scratch context: the card is as tall as the poll needs.
+  const scratch = document.createElement("canvas").getContext("2d")!;
+  const cardX = 72, cardW = W - 144, pad = 64;
+  const left = cardX + pad, inner = cardW - pad * 2;
+  scratch.font = `600 38px ${ui}`;
+  const q = wrap(scratch, r.question.trim(), inner).slice(0, 2);
+  if (wrap(scratch, r.question.trim(), inner).length > 2) q[1] = ellipsize(scratch, `${q[1]}…`, inner);
+  const head = headline(r);
+  let size = 120;
+  let lines: string[] = [];
+  for (; size >= 64; size -= 8) {
+    scratch.font = `800 ${size}px ${display}`;
+    lines = wrap(scratch, head.main, inner);
+    if (lines.length <= 2 && lines.every((l) => scratch.measureText(l).width <= inner)) break;
+  }
+  if (lines.length > 2) { lines = lines.slice(0, 2); lines[1] = ellipsize(scratch, `${lines[1]}…`, inner); }
+  lines = lines.map((l) => ellipsize(scratch, l, inner));
+  const lineH = Math.round(size * 1.08);
+  const rowH = 70;
+  const rows = r.rows.length > 1 ? r.rows : [];
+  const top = 150; // space name + stamp band
+  const content = top + q.length * 48 + 34 + lines.length * lineH + (head.sub ? 62 : 0) + 74 + (rows.length ? 28 + rows.length * rowH + (r.more ? 50 : 0) : 0) + (picked.length ? 130 : 20) + 40;
+  const cardH = content;
+  const H = Math.min(1350, Math.max(1080, cardH + 72 + 150));
+  const cardY = Math.round((H - 110 - cardH) / 2) + 10;
+
+  const c = document.createElement("canvas");
+  c.width = W;
+  c.height = H;
+  const ctx = c.getContext("2d")!;
+  ctx.fillStyle = pal.bg;
+  ctx.fillRect(0, 0, W, H);
+  const g = ctx.createRadialGradient(W * 0.88, 90, 30, W * 0.88, 90, 620);
+  g.addColorStop(0, pal.glow);
+  g.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, W, H);
+
+  // The slip, put down a little crooked.
+  ctx.save();
+  ctx.translate(W / 2, cardY + cardH / 2);
+  ctx.rotate((-1.2 * Math.PI) / 180);
+  ctx.translate(-W / 2, -(cardY + cardH / 2));
+  ctx.shadowColor = p.dark ? "rgba(0,0,0,0.45)" : "rgba(46,22,73,0.16)";
+  ctx.shadowBlur = 56;
+  ctx.shadowOffsetY = 22;
+  ctx.fillStyle = pal.paper;
+  ctx.beginPath(); ctx.roundRect(cardX, cardY, cardW, cardH, 44); ctx.fill();
+  ctx.shadowColor = "transparent";
+
+  ctx.textBaseline = "alphabetic";
+  ctx.textAlign = "left";
+  ctx.fillStyle = pal.muted;
+  ctx.font = `600 32px ${ui}`;
+  ctx.fillText(ellipsize(ctx, p.space, inner - 300), left, cardY + 96);
+
+  let y = cardY + top;
+  ctx.font = `600 38px ${ui}`;
+  for (const l of q) { y += 48; ctx.fillText(l, left, y); }
+  y += 34;
+
+  // The winner, highlighted.
+  ctx.font = `800 ${size}px ${display}`;
+  for (let i = 0; i < lines.length; i++) {
+    const w = ctx.measureText(lines[i]).width;
+    if (i === 0) highlighter(ctx, left, y + lineH * 0.12, w, lineH * 0.92, pal.lime, rnd);
+    y += lineH;
+    ctx.fillStyle = i === 0 ? pal.onLime : pal.ink;
+    ctx.fillText(lines[i], left, y - lineH * 0.16);
+  }
+  if (head.sub) {
+    y += 62;
+    ctx.fillStyle = pal.ink;
+    ctx.font = `600 42px ${ui}`;
+    ctx.fillText(ellipsize(ctx, head.sub, inner), left, y - 10);
+  }
+
+  // How it went.
+  y += 74;
+  ctx.fillStyle = pal.accent;
+  ctx.font = `700 36px ${ui}`;
+  ctx.fillText(ellipsize(ctx, verdictLine(r), inner), left, y - 14);
+
+  // Every answer, with its votes kept as tally marks.
+  if (rows.length) {
+    y += 28;
+    ctx.strokeStyle = pal.rule;
+    ctx.lineWidth = 3;
+    ctx.setLineDash([2, 14]);
+    ctx.lineCap = "round";
+    ctx.beginPath(); ctx.moveTo(left, y); ctx.lineTo(left + inner, y); ctx.stroke();
+    ctx.setLineDash([]);
+    for (const row of rows) {
+      const mid = y + rowH / 2;
+      const used = tally(ctx, left + inner, mid, row.count, row.isWinner ? pal.stamp : pal.muted, rnd, `700 34px ${ui}`);
+      ctx.textAlign = "left";
+      ctx.fillStyle = row.isWinner ? pal.ink : pal.muted;
+      ctx.font = `${row.isWinner ? 700 : 500} 34px ${ui}`;
+      let x = left;
+      if (row.isWinner) {
+        ctx.fillStyle = pal.stamp;
+        ctx.beginPath(); ctx.arc(x + 10, mid, 9, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = pal.ink;
+        x += 34;
+      }
+      ctx.fillText(ellipsize(ctx, row.label, left + inner - used - 36 - x), x, mid + 12);
+      y += rowH;
+    }
+    if (r.more) {
+      ctx.fillStyle = pal.muted;
+      ctx.font = `500 30px ${ui}`;
+      ctx.fillText(tr("+ {n} more", { n: r.more }), left, y + 36);
+      y += 50;
+    }
+  }
+
+  // Who picked it: their faces, then the sentence.
+  if (picked.length) {
+    y += 30;
+    const fr = 40;
+    const cy = y + fr + 6;
+    let x = left + fr + 6;
+    for (let i = 0; i < faces.length; i++) { faces[i](ctx, x, cy, fr, pal.paper, `800 30px ${ui}`); x += fr * 1.45; }
+    const people = r.pickedBy.map((id) => p.people[id] ?? { id, name: "?" });
+    ctx.textAlign = "left";
+    ctx.textBaseline = "alphabetic";
+    ctx.fillStyle = pal.ink;
+    ctx.font = `600 34px ${ui}`;
+    const tx = x + fr * 0.6;
+    ctx.fillText(ellipsize(ctx, pickedLine(people, p.me, p.initialsOnly), left + inner - tx), tx, cy + 12);
+  }
+
+  // The stamp last, so it sits on the paper like a real one.
+  stamp(ctx, left + inner - 120, cardY + 86, tr("Decided").toLocaleUpperCase(formatLocale()), `800 44px ${display}`, pal.stamp, pal.paper, rnd);
+  ctx.restore();
+
+  ctx.fillStyle = pal.muted;
+  ctx.font = `600 30px ${ui}`;
+  ctx.textAlign = "center";
+  ctx.fillText(tr("decided on wecanwhen.app"), W / 2, H - 62);
+  return c;
+}
+
+/** PNG of the card. */
+export async function pollCardFile(p: PollCardInput): Promise<File> {
+  const c = await drawPollCard(p);
+  const blob = await new Promise<Blob>((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error("Could not make the picture."))), "image/png"));
+  return new File([blob], "wecanwhen-decided.png", { type: "image/png" });
+}
+

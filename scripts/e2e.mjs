@@ -13,6 +13,7 @@
  *   7. e2e/settings.cjs Settings: accent, text size, motion, clock, week start, features, start screen
  *   8. e2e/fill.cjs     Fast availability entry: copy a day, repeat last week, .ics busy import, shift patterns, /shifts, /promise
  *   9. e2e/whosin.cjs   Who's in on a plan: going/maybe/can't, cost split between the people going
+ *      e2e/poll-card.cjs  Decided polls: Share the result, card preview, Light/Dark, initials, share sheet
  *  10. e2e/notify.cjs   Notifications: never asked on load or signed out; Notifications page
  *  11. e2e/paint.cjs    Paint shifts: drag and finger-drag paint, tap off, eraser, Undo, own buttons
  *  12. e2e/today.cjs    Today cards: order by kind of space; Arrange Today (Pro, or NEXT_PUBLIC_PRO_PREVIEW=1)
@@ -70,6 +71,8 @@ console.log("\n▶ Settings and personalisation");
 failed += (await run("e2e/settings.cjs")) ? 1 : 0;
 console.log("\n▶ Fast availability entry");
 failed += (await run("e2e/fill.cjs")) ? 1 : 0;
+console.log("\n▶ Decided polls share as a card");
+failed += (await run("e2e/poll-card.cjs")) ? 1 : 0;
 console.log("\n▶ Who’s in on plans");
 failed += (await run("e2e/whosin.cjs")) ? 1 : 0;
 console.log("\n▶ Notifications");

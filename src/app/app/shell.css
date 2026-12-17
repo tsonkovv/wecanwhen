@@ -461,3 +461,19 @@ html[data-motion="reduced"] .main.setup-grow { animation: none; }
 @media (pointer: coarse) {
   .astryx-toast .astryx-toast-close { display: none; }
 }
+
+@layer app {
+  /* WCW-146: the poll result card's preview in its share sheet. The picture keeps its own
+     shape (square for a short poll, up to 4:5); the box holds its place while it's drawn. */
+  .poll-card-preview {
+    display: grid; place-items: center;
+    min-block-size: 200px; max-block-size: 46vh;
+    border-radius: var(--radius-container);
+    background: var(--color-background-muted, rgba(0,0,0,.04));
+    overflow: hidden;
+  }
+  .poll-card-preview img { display: block; max-inline-size: 100%; max-block-size: 46vh; inline-size: auto; block-size: auto; object-fit: contain; }
+  @media (prefers-reduced-motion: no-preference) {
+    .poll-card-preview img { animation: chip-in var(--dur-move, 240ms) cubic-bezier(.23, 1, .32, 1); }
+  }
+}

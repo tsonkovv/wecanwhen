@@ -2227,5 +2227,36 @@
     "other": "{n} společných časů"
   },
   "From {from}": "Od: {from}",
-  "1 week": "1 týden"
+  "1 week": "1 týden",
+  "Card: {question} {winner}": "Karta: {question} {winner}",
+  "Card colours": "Barvy karty",
+  "Made on this phone. Only what the poll shows: the question, the answers and who voted.": "Vytvořeno v tomhle telefonu. Jen to, co ukazuje anketa: otázka, odpovědi a kdo hlasoval.",
+  "+ {n} more": "+ další: {n}",
+  "decided on wecanwhen.app": "rozhodnuto na wecanwhen.app",
+  "Unanimous · {a} of {b}": "Jednomyslně · {a} z {b}",
+  "By one vote · {a} to {b}": "O jeden hlas · {a} : {b}",
+  "Tie, settled · {a} to {b}": "Remíza, rozhodnuto · {a} : {b}",
+  "Decided without a vote": "Rozhodnuto bez hlasování",
+  "You picked it.": "Pro: ty",
+  "{name} picked it.": "Pro: {name}",
+  "{names} picked it.": "Pro: {names}",
+  "Decided: {question} {winner}. {link}": "Rozhodnuto: {question} {winner}. {link}",
+  "{a} of {n} votes": {
+    "one": "{a} z {n} hlasujícího",
+    "few": "{a} z {n} hlasujících",
+    "many": "{a} z {n} hlasujících",
+    "other": "{a} z {n} hlasujících"
+  },
+  "You and {n} others picked it.": {
+    "one": "Pro: Ty a {n} další",
+    "few": "Pro: Ty a {n} další",
+    "many": "Pro: Ty a {n} dalších",
+    "other": "Pro: Ty a {n} dalších"
+  },
+  "{n} people picked it.": {
+    "one": "Pro: {n} člověk",
+    "few": "Pro: {n} lidé",
+    "many": "Pro: {n} lidí",
+    "other": "Pro: {n} lidí"
+  }
 }
