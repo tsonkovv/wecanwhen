@@ -770,7 +770,6 @@
   "Use your usual {amount}": "Użyj zwykłej kwoty {amount}",
   "Set a budget": "Ustaw budżet",
   "{amount} over": "Przekroczono o {amount}",
-  "{month}’s budget is {amount}": "Budżet na {month}: {amount}",
   "{amount} a day": "{amount} dziennie",
   "{amount} left": "Zostało {amount}",
   "last day of {month}": "{month}: ostatni dzień",
@@ -2267,5 +2266,28 @@
   "Who’s going": "Kto idzie",
   "Who picked it": "Kto to wybrał",
   "Also in the running": "Inne opcje",
-  "We decided.": "Ustalone."
+  "We decided.": "Ustalone.",
+  "{name} is {amount} over its plan.": "{name}: {amount} ponad plan.",
+  "{amount} matches no line yet. Add costs from a line below and they count there.": "{amount} nie pasuje jeszcze do żadnej pozycji. Dodawaj koszty z pozycji poniżej, a trafią tam.",
+  "Still to pay this month: {lines}.": "Do zapłaty w tym miesiącu: {lines}.",
+  "At this pace the month ends {amount} over plan.": "W tym tempie miesiąc skończy się {amount} ponad plan.",
+  "At this pace the month ends {amount} under plan.": "W tym tempie miesiąc skończy się {amount} poniżej planu.",
+  "At this pace the month ends about on plan.": "W tym tempie miesiąc skończy się mniej więcej zgodnie z planem.",
+  "{amount} more than by this day last month.": "O {amount} więcej niż do tego dnia w zeszłym miesiącu.",
+  "{amount} less than by this day last month.": "O {amount} mniej niż do tego dnia w zeszłym miesiącu.",
+  "Other": "Inne",
+  "{spent} spent of a {budget} budget.": "Wydano {spent} z budżetu {budget}.",
+  "Worth knowing": "Warto wiedzieć",
+  "Add a cost to {name}, {spent} so far": "Dodaj koszt do: {name}, na razie {spent}",
+  "Latest costs": "Ostatnie koszty",
+  "Change {title}, {amount}": "Zmień {title}, {amount}",
+  "Tap a line to add to it": "Stuknij pozycję, by do niej dodać",
+  "Tap Groceries, Rent or any line of the budget to add a cost that counts there.": "Stuknij Zakupy, Czynsz lub inną pozycję budżetu, by dodać koszt, który się tam liczy.",
+  "Put in the amount and it lands on that line.": "Wpisz kwotę, a trafi do tej pozycji.",
+  "See all {n} costs": {
+    "one": "Zobacz {n} koszt",
+    "few": "Zobacz wszystkie {n} koszty",
+    "many": "Zobacz wszystkie {n} kosztów",
+    "other": "Zobacz wszystkie {n} kosztów"
+  }
 }

@@ -770,7 +770,6 @@
   "Use your usual {amount}": "Використати звичні {amount}",
   "Set a budget": "Задати бюджет",
   "{amount} over": "Перевищено на {amount}",
-  "{month}’s budget is {amount}": "Бюджет на {month}: {amount}",
   "{amount} a day": "{amount} на день",
   "{amount} left": "Лишилося {amount}",
   "last day of {month}": "{month}: останній день",
@@ -2267,5 +2266,28 @@
   "Who’s going": "Хто йде",
   "Who picked it": "Хто це обрав",
   "Also in the running": "Інші варіанти",
-  "We decided.": "Вирішено."
+  "We decided.": "Вирішено.",
+  "{name} is {amount} over its plan.": "{name}: на {amount} більше за план.",
+  "{amount} matches no line yet. Add costs from a line below and they count there.": "{amount} поки не належить до жодного рядка. Додавай витрати з рядка нижче, і вони там врахуються.",
+  "Still to pay this month: {lines}.": "Ще сплатити цього місяця: {lines}.",
+  "At this pace the month ends {amount} over plan.": "У такому темпі місяць закінчиться на {amount} понад план.",
+  "At this pace the month ends {amount} under plan.": "У такому темпі місяць закінчиться на {amount} нижче плану.",
+  "At this pace the month ends about on plan.": "У такому темпі місяць закінчиться приблизно за планом.",
+  "{amount} more than by this day last month.": "На {amount} більше, ніж на цей день минулого місяця.",
+  "{amount} less than by this day last month.": "На {amount} менше, ніж на цей день минулого місяця.",
+  "Other": "Інше",
+  "{spent} spent of a {budget} budget.": "Витрачено {spent} з бюджету {budget}.",
+  "Worth knowing": "Варто знати",
+  "Add a cost to {name}, {spent} so far": "Додати витрату до: {name}, поки {spent}",
+  "Latest costs": "Останні витрати",
+  "Change {title}, {amount}": "Змінити {title}, {amount}",
+  "Tap a line to add to it": "Торкнись рядка, щоб додати до нього",
+  "Tap Groceries, Rent or any line of the budget to add a cost that counts there.": "Торкнись «Продукти», «Оренда» чи іншого рядка бюджету, щоб додати витрату саме туди.",
+  "Put in the amount and it lands on that line.": "Введи суму, і вона потрапить у цей рядок.",
+  "See all {n} costs": {
+    "one": "Усі {n} витрата",
+    "few": "Усі {n} витрати",
+    "many": "Усі {n} витрат",
+    "other": "Усі {n} витрат"
+  }
 }

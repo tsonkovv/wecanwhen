@@ -674,7 +674,6 @@
   "Use your usual {amount}": "Използвай обичайните {amount}",
   "Set a budget": "Задай бюджет",
   "{amount} over": "Надхвърлено с {amount}",
-  "{month}’s budget is {amount}": "Бюджет за {month}: {amount}",
   "{amount} a day": "{amount} на ден",
   "{amount} left": "Остават {amount}",
   "last day of {month}": "{month}: последен ден",
@@ -2109,5 +2108,26 @@
   "Who’s going": "Кой идва",
   "Who picked it": "Кой го избра",
   "Also in the running": "Другите варианти",
-  "We decided.": "Решено."
+  "We decided.": "Решено.",
+  "{name} is {amount} over its plan.": "{name}: с {amount} над плана.",
+  "{amount} matches no line yet. Add costs from a line below and they count there.": "{amount} още не е в нито един ред. Добавяй разходи от ред по-долу и ще се отчетат там.",
+  "Still to pay this month: {lines}.": "Остава за плащане този месец: {lines}.",
+  "At this pace the month ends {amount} over plan.": "С това темпо месецът ще завърши с {amount} над плана.",
+  "At this pace the month ends {amount} under plan.": "С това темпо месецът ще завърши с {amount} под плана.",
+  "At this pace the month ends about on plan.": "С това темпо месецът ще завърши горе-долу по плана.",
+  "{amount} more than by this day last month.": "С {amount} повече, отколкото до този ден миналия месец.",
+  "{amount} less than by this day last month.": "С {amount} по-малко, отколкото до този ден миналия месец.",
+  "Other": "Други",
+  "{spent} spent of a {budget} budget.": "Похарчени {spent} от бюджет {budget}.",
+  "Worth knowing": "Добре е да знаеш",
+  "Add a cost to {name}, {spent} so far": "Добави разход към: {name}, досега {spent}",
+  "Latest costs": "Последни разходи",
+  "Change {title}, {amount}": "Промени {title}, {amount}",
+  "Tap a line to add to it": "Докосни ред, за да добавиш към него",
+  "Tap Groceries, Rent or any line of the budget to add a cost that counts there.": "Докосни Храна, Наем или друг ред от бюджета, за да добавиш разход точно там.",
+  "Put in the amount and it lands on that line.": "Въведи сумата и тя отива в този ред.",
+  "See all {n} costs": {
+    "one": "Виж {n} разход",
+    "other": "Виж всички {n} разхода"
+  }
 }

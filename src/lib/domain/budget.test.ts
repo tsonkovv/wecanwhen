@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { categoryOf, categoryScores, cleanCategories, daysInMonth, monthScore, suggestedPresets, prevMonth, splitByItems, type BudgetExpense } from "./budget";
+import { budgetNotes, categoryOf, categoryScores, spentByDay, cleanCategories, daysInMonth, monthScore, suggestedPresets, prevMonth, splitByItems, type BudgetExpense } from "./budget";
 import { splitEqually } from "./money";
 
 const ex = (id: string, title: string, paidBy: string, total: number, date: string, among = ["a", "b"]): BudgetExpense => ({
@@ -101,5 +101,43 @@ describe("categories (WCW-082)", () => {
     expect(r).toEqual([{ id: "1", name: "Rent", plannedMinor: 1 }]);
     expect(() => cleanCategories([{ id: "1", name: "x", plannedMinor: -1 }])).toThrow();
     expect(suggestedPresets("couple")).toEqual(["rent", "bills", "groceries", "eating"]);
+  });
+});
+
+describe("notes under the headline (WCW-150)", () => {
+  const cats = [
+    { id: "r", name: "Rent", plannedMinor: 600000, preset: "rent" as const },
+    { id: "g", name: "Groceries", plannedMinor: 200000, preset: "groceries" as const },
+  ];
+  const fixedIds = new Set(["r"]);
+  const notes = (xs: BudgetExpense[], day: number, max = 5) =>
+    budgetNotes({ expenses: xs, currency: "CZK", month: "2026-12", day, budgetMinor: 800000, cats: categoryScores({ expenses: xs, currency: "CZK", month: "2026-12", categories: cats }), fixedIds, max });
+
+  it("counts spend up to a day", () => {
+    const xs = [ex("1", "Lidl", "a", 1000, "2026-12-01"), ex("2", "Lidl", "a", 500, "2026-12-10"), ex("3", "Lidl", "a", 700, "2026-11-30")];
+    expect(spentByDay(xs, "CZK", "2026-12", 9)).toBe(1000);
+    expect(spentByDay(xs, "CZK", "2026-12", 31)).toBe(1500);
+  });
+  it("says rent is still to pay and where day-to-day spending ends the month", () => {
+    const xs = [ex("1", "Lidl", "a", 100000, "2026-12-02"), ex("2", "Albert", "b", 50000, "2026-12-09")];
+    const n = notes(xs, 10);
+    expect(n).toContainEqual({ kind: "due", lines: [{ id: "r", minor: 600000 }], minor: 600000 });
+    // 1,500 in 10 days → 4,650 over 31 days, plus rent 6,000 = 10,650 against 8,000.
+    expect(n).toContainEqual({ kind: "pace", endMinor: 1065000, vsPlanMinor: 265000 });
+  });
+  it("calls a small gap to plan on plan, and stays quiet in the first days", () => {
+    const xs = [ex("1", "Rent", "a", 600000, "2026-12-01"), ex("2", "Lidl", "a", 64000, "2026-12-03"), ex("3", "Lidl", "a", 30000, "2026-12-15")];
+    expect(notes(xs, 3).find((x) => x.kind === "pace")).toBeUndefined();
+    expect(notes(xs, 15).find((x) => x.kind === "pace")).toEqual({ kind: "pace", endMinor: 794267, vsPlanMinor: 0 });
+    expect(notes(xs, 15).find((x) => x.kind === "due")).toBeUndefined();
+  });
+  it("names the line that went over and costs that match no line, first", () => {
+    const xs = [ex("1", "Lidl", "a", 250000, "2026-12-02"), ex("2", "Gift", "a", 700000, "2026-12-03")];
+    const n = notes(xs, 4, 2);
+    expect(n).toEqual([{ kind: "over-line", id: "g", overMinor: 50000 }, { kind: "unsorted", minor: 700000 }]);
+  });
+  it("compares with the same day last month", () => {
+    const xs = [ex("1", "Lidl", "a", 100000, "2026-11-05"), ex("2", "Lidl", "a", 900000, "2026-11-25"), ex("3", "Lidl", "a", 40000, "2026-12-04")];
+    expect(notes(xs, 6).find((x) => x.kind === "last-month")).toEqual({ kind: "last-month", month: "2026-11", diffMinor: -60000 });
   });
 });

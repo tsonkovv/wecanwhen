@@ -58,6 +58,16 @@ export const TIPS: TipDef[] = [
     done: msg("Painted. Tap a painted day to take it off again."),
     demo: "drag",
   },
+  {
+    // WCW-150: a budget line is also its own Add button.
+    id: "budget-line",
+    at: ".budget-cat",
+    on: "/app",
+    title: msg("Tap a line to add to it"),
+    body: msg("Tap Groceries, Rent or any line of the budget to add a cost that counts there."),
+    done: msg("Put in the amount and it lands on that line."),
+    demo: "tap",
+  },
 ];
 
 export interface GoodToKnow {

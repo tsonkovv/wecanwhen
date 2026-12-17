@@ -770,7 +770,6 @@
   "Use your usual {amount}": "Použít obvyklých {amount}",
   "Set a budget": "Nastavit rozpočet",
   "{amount} over": "Překročeno o {amount}",
-  "{month}’s budget is {amount}": "Rozpočet na {month}: {amount}",
   "{amount} a day": "{amount} na den",
   "{amount} left": "Zbývá {amount}",
   "last day of {month}": "{month}: poslední den",
@@ -2267,5 +2266,28 @@
   "Who’s going": "Kdo jde",
   "Who picked it": "Kdo to vybral",
   "Also in the running": "Další možnosti",
-  "We decided.": "Rozhodnuto."
+  "We decided.": "Rozhodnuto.",
+  "{name} is {amount} over its plan.": "{name} je o {amount} nad plánem.",
+  "{amount} matches no line yet. Add costs from a line below and they count there.": "{amount} zatím nepatří k žádné položce. Přidávej náklady přes položku níže a započítají se tam.",
+  "Still to pay this month: {lines}.": "Tento měsíc ještě zaplatit: {lines}.",
+  "At this pace the month ends {amount} over plan.": "Tímto tempem skončí měsíc o {amount} nad plánem.",
+  "At this pace the month ends {amount} under plan.": "Tímto tempem skončí měsíc o {amount} pod plánem.",
+  "At this pace the month ends about on plan.": "Tímto tempem skončí měsíc zhruba podle plánu.",
+  "{amount} more than by this day last month.": "O {amount} víc než ke stejnému dni minulý měsíc.",
+  "{amount} less than by this day last month.": "O {amount} méně než ke stejnému dni minulý měsíc.",
+  "Other": "Ostatní",
+  "{spent} spent of a {budget} budget.": "Utraceno {spent} z rozpočtu {budget}.",
+  "Worth knowing": "Dobré vědět",
+  "Add a cost to {name}, {spent} so far": "Přidat náklad do: {name}, zatím {spent}",
+  "Latest costs": "Poslední náklady",
+  "Change {title}, {amount}": "Upravit {title}, {amount}",
+  "Tap a line to add to it": "Klepni na položku a přidej do ní",
+  "Tap Groceries, Rent or any line of the budget to add a cost that counts there.": "Klepni na Nákupy, Nájem nebo jinou položku rozpočtu a přidej náklad, který se započítá právě tam.",
+  "Put in the amount and it lands on that line.": "Zadej částku a připíše se k té položce.",
+  "See all {n} costs": {
+    "one": "Zobrazit {n} náklad",
+    "few": "Zobrazit všechny {n} náklady",
+    "many": "Zobrazit všech {n} nákladů",
+    "other": "Zobrazit všech {n} nákladů"
+  }
 }
