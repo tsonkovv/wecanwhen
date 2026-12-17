@@ -37,12 +37,13 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
     // WCW-089: one figure up top, the month as days, who paid what, the lines.
     ok(await card.getByRole('heading', { name: /€\d+ a day/ }).count() === 1, 'the headline is what you can still spend a day');
     ok(await card.getByText(/rent and bills aside\. €365 of the €1,900 month left overall\./).count() === 1, 'it says what the day figure leaves out, and what is open in all');
-    const strip = card.locator('.budget-days[role="img"]');
-    ok(await strip.count() === 1 && await strip.locator('.budget-day').count() >= 28, 'the month shows as a strip with a column per day');
-    ok(await strip.getByText(/a day$/).count() === 1 && await strip.locator('.budget-days-line').count() === 1, 'the days ahead carry the daily figure as a labelled line');
-    ok(await strip.getByText('€140', { exact: true }).count() === 1, 'the biggest day so far is labelled (the shop, €140; rent and bills stay off the strip)');
-    ok(await card.getByRole('button', { name: 'Add cost' }).count() === 1, 'header actions say what they do');
-    ok(await strip.locator('.budget-day.is-today').count() === 1 && await card.getByText('Today', { exact: true }).count() === 1, 'today is marked and named');
+    // WCW-150: the month as a running total against the day-to-day plan, with where the pace ends it.
+    const chart = card.locator('.budget-pace[role="img"]');
+    ok(await chart.count() === 1 && /€500 for day-to-day spent so far/.test(await chart.getAttribute('aria-label')), 'the chart says its basis: day-to-day spend against the day-to-day plan');
+    ok(await card.getByText('€500 for day-to-day').count() === 1 && await chart.getByText('€140 so far').count() === 1, 'today\'s total is on the chart, the plan line in the key (rent and bills stay off it)');
+    ok(await card.getByText(/at this pace$/).count() === 1 && await chart.locator('.budget-pace-ahead').count() === 1, 'the pace on to the month\'s end is drawn and labelled');
+    ok(await card.getByRole('button', { name: 'Add cost' }).count() === 1, 'Add cost says what it does');
+    ok(await card.getByText('Today', { exact: true }).count() === 1, 'today is named under the chart');
     const tug = card.locator('.budget-tug[role="img"]');
     ok(await tug.count() === 1 && /You €1,200, Jamie €335/.test(await tug.getAttribute('aria-label')), 'two people: who paid what, as one bar between them');
     ok(await card.getByText(/Jamie is €432\.50 behind on this month’s costs\. Jamie paid €135 less than usual\./).count() === 1, 'one basis: fair share of what was spent, plus the usual month');
@@ -50,14 +51,16 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
     ok(await where.getByRole('listitem').count() === 4 && await where.getByText(/\/ €200/).count() >= 1, 'each line shows spent of planned (energy under Bills)');
     // WCW-150: notes say what the numbers mean; a line adds to itself; the latest costs open to change.
     const notes = card.getByRole('list', { name: 'Worth knowing' });
-    ok(await notes.getByRole('listitem').count() >= 1 && await notes.getByRole('listitem').count() <= 2, 'one or two notes under the strip');
-    ok(await notes.getByText(/Still to pay this month: bills/).count() === 0, 'a bill paid nearly in full is not "still to pay"');
+    ok(await notes.getByRole('listitem').count() >= 1 && await notes.getByRole('listitem').count() <= 2, 'one or two notes under the chart, the pace not repeated');
+    ok(await notes.getByText(/Still to pay this month: bills/).count() === 0 && await notes.getByText(/At this pace/).count() === 0, 'a bill paid nearly in full is not "still to pay"');
     const recent = card.getByRole('list', { name: 'Latest costs' });
     ok(await recent.getByRole('listitem').count() === 3 && /^Change Groceries, €140/.test(await recent.getByRole('button').first().getAttribute('aria-label')), 'the three latest costs, newest first');
     await where.getByRole('button', { name: /^Add a cost to Groceries/ }).click();
     const addSheet = p.getByRole('dialog').last();
     await addSheet.waitFor();
     ok(await addSheet.getByRole('textbox').first().inputValue() === 'Groceries', 'tapping a line starts a cost already named after it');
+    await p.waitForTimeout(400);
+    ok(await addSheet.getByRole('textbox', { name: 'Amount' }).evaluate((e) => e === document.activeElement), 'and the amount is ready to type');
     await p.keyboard.press('Escape');
     await addSheet.waitFor({ state: 'hidden' });
     await recent.getByRole('button').nth(1).click();
@@ -66,6 +69,14 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
     ok(await editSheet.getByRole('button', { name: /^Save €195/ }).count() === 1, 'tapping a latest cost opens it to change');
     await p.keyboard.press('Escape');
     await editSheet.waitFor({ state: 'hidden' });
+    // Earlier months: the arrow shows last month as it ended, read-only.
+    await card.getByRole('button', { name: 'Earlier month' }).click();
+    ok(await card.getByRole('heading', { name: /under budget|over$/ }).count() === 1 && await card.getByText(/spent of a €1,900 budget\./).count() === 1, 'last month: how it ended against the budget');
+    ok(await card.getByRole('button', { name: 'Edit budget' }).count() === 0 && await card.getByRole('button', { name: 'Add cost' }).count() === 0, 'a past month is read-only');
+    await card.getByRole('button', { name: 'Later month' }).click();
+    ok(await card.getByRole('heading', { name: /a day$/ }).count() === 1, 'and back to this month');
+    await p.waitForTimeout(700);
+    await p.evaluate(() => { window.__rolls = 0; window.__rollWhat = []; window.__rollProps = []; }); // switching months rolls the figures on purpose
     if (SHOTS) await card.screenshot({ path: `${SHOTS}/wcw-089-card-filled.png` });
     await card.getByRole('button', { name: 'Edit budget' }).click();
     const sheet = p.getByRole('dialog', { name: 'Monthly budget' });

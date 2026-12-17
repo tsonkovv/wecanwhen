@@ -776,8 +776,6 @@
   "of {budget} for {month}": "z {budget} na {month}",
   "Add cost": "Přidat náklad",
   "Edit budget": "Upravit rozpočet",
-  "{month}: spent {spent} so far, about {amount} a day left for day-to-day": "{month}: zatím utraceno {spent}, na běžné výdaje zbývá asi {amount} na den",
-  "{month}: spent {spent} so far": "{month}: zatím utraceno {spent}",
   "Paid this month: {a} {aPaid}, {b} {bPaid}": "Zaplaceno tento měsíc: {a} {aPaid}, {b} {bPaid}",
   "You are {amount} behind on this month’s costs.": "Na nákladech tohoto měsíce jsi o {amount} pozadu.",
   "{name} is {amount} behind on this month’s costs.": "{name}: na nákladech tohoto měsíce o {amount} pozadu.",
@@ -2289,5 +2287,18 @@
     "few": "Zobrazit všechny {n} náklady",
     "many": "Zobrazit všech {n} nákladů",
     "other": "Zobrazit všech {n} nákladů"
-  }
+  },
+  "{amount} for day-to-day": "{amount} na běžné výdaje",
+  "{amount} budget": "rozpočet {amount}",
+  "{month}: {spent} of {plan} for day-to-day spent so far, about {amount} a day left": "{month}: z {plan} na běžné výdaje zatím utraceno {spent}, zbývá asi {amount} na den",
+  "{month}: spent {spent} of {plan}": "{month}: utraceno {spent} z {plan}",
+  "{amount} spent": "utraceno {amount}",
+  "{amount} so far": "zatím {amount}",
+  "{amount} at this pace": "tímto tempem {amount}",
+  "{amount} under budget": "{amount} pod rozpočtem",
+  "Earlier month": "Předchozí měsíc",
+  "Later month": "Další měsíc",
+  "You were {amount} behind that month.": "Ten měsíc ti chybělo {amount}.",
+  "{name} was {amount} behind that month.": "{name}: ten měsíc chybělo {amount}.",
+  "Even that month.": "Ten měsíc vyrovnáno."
 }

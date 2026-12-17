@@ -776,8 +776,6 @@
   "of {budget} for {month}": "z {budget} na {month}",
   "Add cost": "Dodaj koszt",
   "Edit budget": "Edytuj budżet",
-  "{month}: spent {spent} so far, about {amount} a day left for day-to-day": "{month}: wydano dotąd {spent}, na bieżące wydatki zostaje około {amount} dziennie",
-  "{month}: spent {spent} so far": "{month}: wydano dotąd {spent}",
   "Paid this month: {a} {aPaid}, {b} {bPaid}": "Zapłacone w tym miesiącu: {a} {aPaid}, {b} {bPaid}",
   "You are {amount} behind on this month’s costs.": "Do wyrównania kosztów tego miesiąca brakuje ci {amount}.",
   "{name} is {amount} behind on this month’s costs.": "{name}: do wyrównania kosztów tego miesiąca brakuje {amount}.",
@@ -2289,5 +2287,18 @@
     "few": "Zobacz wszystkie {n} koszty",
     "many": "Zobacz wszystkie {n} kosztów",
     "other": "Zobacz wszystkie {n} kosztów"
-  }
+  },
+  "{amount} for day-to-day": "{amount} na codzienne wydatki",
+  "{amount} budget": "budżet {amount}",
+  "{month}: {spent} of {plan} for day-to-day spent so far, about {amount} a day left": "{month}: z {plan} na codzienne wydatki wydano dotąd {spent}, zostaje ok. {amount} dziennie",
+  "{month}: spent {spent} of {plan}": "{month}: wydano {spent} z {plan}",
+  "{amount} spent": "wydano {amount}",
+  "{amount} so far": "na razie {amount}",
+  "{amount} at this pace": "w tym tempie {amount}",
+  "{amount} under budget": "{amount} poniżej budżetu",
+  "Earlier month": "Poprzedni miesiąc",
+  "Later month": "Następny miesiąc",
+  "You were {amount} behind that month.": "W tamtym miesiącu brakowało ci {amount}.",
+  "{name} was {amount} behind that month.": "{name}: w tamtym miesiącu brakowało {amount}.",
+  "Even that month.": "W tamtym miesiącu po równo."
 }

@@ -680,8 +680,6 @@
   "of {budget} for {month}": "от {budget} за {month}",
   "Add cost": "Добави разход",
   "Edit budget": "Редактирай бюджета",
-  "{month}: spent {spent} so far, about {amount} a day left for day-to-day": "{month}: досега са похарчени {spent}, за ежедневни разходи остават около {amount} на ден",
-  "{month}: spent {spent} so far": "{month}: досега са похарчени {spent}",
   "Paid this month: {a} {aPaid}, {b} {bPaid}": "Платено този месец: {a} {aPaid}, {b} {bPaid}",
   "You are {amount} behind on this month’s costs.": "Изоставаш с {amount} в разходите за този месец.",
   "{name} is {amount} behind on this month’s costs.": "{name}: изоставане с {amount} в разходите за този месец.",
@@ -2129,5 +2127,18 @@
   "See all {n} costs": {
     "one": "Виж {n} разход",
     "other": "Виж всички {n} разхода"
-  }
+  },
+  "{amount} for day-to-day": "{amount} за ежедневни разходи",
+  "{amount} budget": "бюджет {amount}",
+  "{month}: {spent} of {plan} for day-to-day spent so far, about {amount} a day left": "{month}: от {plan} за ежедневни разходи досега са похарчени {spent}, остават около {amount} на ден",
+  "{month}: spent {spent} of {plan}": "{month}: похарчени {spent} от {plan}",
+  "{amount} spent": "похарчени {amount}",
+  "{amount} so far": "досега {amount}",
+  "{amount} at this pace": "с това темпо {amount}",
+  "{amount} under budget": "{amount} под бюджета",
+  "Earlier month": "Предишен месец",
+  "Later month": "Следващ месец",
+  "You were {amount} behind that month.": "През онзи месец ти не достигаха {amount}.",
+  "{name} was {amount} behind that month.": "{name}: през онзи месец не достигаха {amount}.",
+  "Even that month.": "През онзи месец сте наравно."
 }
