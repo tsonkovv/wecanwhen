@@ -28,7 +28,7 @@ import { useEffect, useState, useSyncExternalStore, type CSSProperties } from "r
  */
 const noop = () => () => {};
 /** How long the hello takes from the curtain's first paint (launch.css). */
-const INTRO_MS = 1050;
+const INTRO_MS = 1680; // Plamen 2026-12-17: 1050 felt too fast; every hello timing in launch.css is x1.6
 /** Directions of the little burst when the two land, in degrees from straight up (none straight down, where the name is). */
 const SPARKS = [-135, -90, -45, 0, 45, 90, 135];
 const reducedMotion = () =>
