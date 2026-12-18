@@ -12,7 +12,6 @@ import { m } from "@/lib/site/t";
 const links = [
   ["#problem", m("Why WeCanWhen")],
   ["#features", m("Features")],
-  ["#how", m("How it works")],
   ["#pricing", m("Pricing")],
   ["#faq", m("Questions")],
 ] as const;

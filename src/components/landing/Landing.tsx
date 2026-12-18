@@ -5,6 +5,7 @@ import { Icon } from "@/components/Icon";
 import { OpenAppLink } from "@/components/landing/OpenAppLink";
 import { InstallNudge } from "@/components/landing/InstallNudge";
 import { AppScreen } from "@/components/landing/AppScreen";
+import { HeroTour } from "@/components/landing/HeroTour";
 import { TogetherHook } from "@/components/landing/TogetherHook";
 import { FeatureShowcase } from "@/components/landing/FeatureShowcase";
 import { PricingPlans } from "@/components/landing/PricingPlans";
@@ -14,7 +15,6 @@ import { SiteLangBoot } from "@/components/landing/SiteLangBoot";
 import { MobileMenu } from "@/components/landing/MobileMenu";
 import { SiteFooter } from "@/components/landing/SiteFooter";
 import { SiteLangProvider } from "@/components/landing/SiteLang";
-import { PlanLoop } from "@/components/motion/PlanLoop";
 import { HookPlay } from "@/components/landing/HookPlay";
 import { InstallShow } from "@/components/landing/InstallShow";
 import { siteDict, siteT, SITE_LANG_INFO, type SiteLang } from "@/lib/site";
@@ -22,8 +22,9 @@ import { siteDict, siteT, SITE_LANG_INFO, type SiteLang } from "@/lib/site";
 /**
  * The landing page in one language (English at /, the others at /cs, /pl, /uk,
  * /bg). Every visible string goes through `t`, English text as the key
- * (src/lib/site/messages/*.json). Shorter since the 2026-12-16 review: hook,
- * how it works, Free Together, features, privacy, price, questions.
+ * (src/lib/site/messages/*.json). Order (2026-12-18, Plamen: show every feature):
+ * hero with the feature tour, the problem, every feature + a start button, Free
+ * Together (no sign-up), privacy, price, install, questions.
  */
 /** When each chat message starts arriving, in ms (the chat plays in motion.css). */
 const CHAT_AT = [0, 1000, 2000, 2900, 3500];
@@ -77,7 +78,6 @@ export function Landing({ lang }: { lang: SiteLang }) {
         <nav className="lp-top-nav" aria-label={t("Page")}>
           <Link href="/t" className="lp-top-ft">Free Together</Link>
           <a href="#features">{t("Features")}</a>
-          <a href="#how">{t("How it works")}</a>
           <a href="#pricing">{t("Pricing")}</a>
           <a href="#faq">{t("FAQ")}</a>
         </nav>
@@ -93,7 +93,7 @@ export function Landing({ lang }: { lang: SiteLang }) {
               {t("Find time. Make plans.")} <span className="lp-hl">{t("Do life together.")}</span>
             </h1>
             <p className="lp-lead">
-              {t("See when everyone’s free, night shifts included, and turn it into a plan in three taps.")}
+              {t("One private app for your people: when everyone’s free, plans and votes, groceries, chores and who owes who.")}
             </p>
             <div className="lp-cta-row">
               <OpenAppLink className="lp-btn lp-btn-lg" />
@@ -107,12 +107,7 @@ export function Landing({ lang }: { lang: SiteLang }) {
               <Icon name="arrowRight" size={16} />
             </Link>
           </div>
-          <div className="lp-hero-art">
-            <div className="lp-hero-glow" />
-            <AppScreen name="find-time" alt={t("WeCanWhen Find time: a week grid for you and Jamie with the days you are both free ticked")} className="lp-screen-hero" eager />
-            <div className="lp-float lp-float-1"><span className="lp-float-icon soft-lime"><Icon name="check" size={14} /></span><span><b>{t("Sat 19:00")}</b> {t("confirmed")}</span></div>
-            <div className="lp-float lp-float-2"><span className="lp-float-icon soft-lilac"><Icon name="clock" size={14} /></span><span>{t("Alex is free from 14:00")}</span></div>
-          </div>
+          <HeroTour lang={lang} />
         </section>
 
         <section id="problem" className="lp-section">
@@ -138,41 +133,19 @@ export function Landing({ lang }: { lang: SiteLang }) {
           </div>
         </section>
 
-        <section id="how" className="lp-section">
-          <div className="lp-section-head">
-            <h2>{t("From “sometime” to Saturday in three taps")}</h2>
-          </div>
-          <ol className="lp-steps">
-            <li>
-              <span className="lp-step-n bg-peri">1</span>
-              <h3>{t("Share when you’re free")}</h3>
-              <p>{t("Tap a day: “free evening”, “night shift”, or exact hours. Only free/busy is shared, never details.")}</p>
-            </li>
-            <li>
-              <span className="lp-step-n bg-shared">2</span>
-              <h3>{t("See the overlap")}</h3>
-              <p>{t("WeCanWhen lines everyone up and highlights the windows you all share, longest first.")}</p>
-            </li>
-            <li>
-              <span className="lp-step-n bg-social">3</span>
-              <h3>{t("Make it happen")}</h3>
-              <p>{t("Plan it in one tap, or put a few options to a vote. The winner goes straight into the calendar.")}</p>
-            </li>
-          </ol>
-          <div className="lp-how-demo"><PlanLoop lang={lang} /></div>
-        </section>
-
-        <InstallShow />
-
-        <TogetherHook lang={lang} />
-
         <section id="features" className="lp-section">
           <div className="lp-section-head">
             <h2>{t("Less “who’s doing what?”. More doing it together.")}</h2>
             <p>{t("Calendar, votes, shopping, chores and money for the people you live and plan with. No more five apps and a group chat.")}</p>
           </div>
           <FeatureShowcase lang={lang} />
+          <div className="lp-midcta">
+            <p>{t("Set up your first shared space in a minute. Invite your people when you’re ready.")}</p>
+            <OpenAppLink className="lp-btn lp-btn-lg" />
+          </div>
         </section>
+
+        <TogetherHook lang={lang} />
 
         <section className="lp-section lp-privacy">
           <div>
@@ -192,6 +165,8 @@ export function Landing({ lang }: { lang: SiteLang }) {
           </div>
           <PricingPlans />
         </section>
+
+        <InstallShow />
 
         <section id="faq" className="lp-section lp-faq">
           <div className="lp-section-head"><h2>{t("Questions")}</h2></div>

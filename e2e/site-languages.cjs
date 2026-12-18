@@ -53,7 +53,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
     ({ ctx, p, errors } = await open('en-GB'));
     await p.goto(B + '/' + lang, { waitUntil: 'networkidle' });
     ok((await p.locator('h1').innerText()).includes(h1) && errors.length === 0, `/${lang} renders in its language`);
-    const wide = await p.evaluate(() => [...document.querySelectorAll('main *')].filter((e) => e.getBoundingClientRect().right > innerWidth + 1 && !e.closest('.lp-show, .lp-walk, .lp-strip, .lp-hero-art')).map((e) => e.className || e.tagName).slice(0, 3));
+    const wide = await p.evaluate(() => [...document.querySelectorAll('main *')].filter((e) => e.getBoundingClientRect().right > innerWidth + 1 && !e.closest('.lp-show, .lp-walk, .lp-strip, .lp-hero-art, .lp-tour')).map((e) => e.className || e.tagName).slice(0, 3));
     ok(wide.length === 0, `/${lang}: nothing wider than the phone (${wide.join(', ')})`);
     await ctx.close();
   }

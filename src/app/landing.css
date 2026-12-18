@@ -507,16 +507,22 @@
   .lp-rota-cell { font-size: 10px; min-height: 34px; }
 }
 
-/* Shorter landing (new-user review 2026-12-16). Phones: the feature rows are one
-   sideways row of cards that snap, so seven features take one screen, not ten.
-   Desktop keeps the alternating rows. Section tops clear the sticky header. */
+/* Phones (2026-12-18, Plamen: every feature should be seen): the feature rows
+   stack as short cards, words left and a peek of the real screen right, so all
+   seven read in about two screens with nothing hidden sideways. Desktop keeps
+   the alternating rows. Section tops clear the sticky header. */
 .lp-section { scroll-margin-top: 76px; }
 @media (max-width: 859px) {
-  .lp-show { display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; margin-inline: -20px; padding: 4px 20px 20px; scroll-padding-inline: 20px; scrollbar-width: none; }
-  .lp-show::-webkit-scrollbar { display: none; }
-  .lp-show-row { flex: 0 0 min(86%, 380px); scroll-snap-align: start; align-content: start; }
+  .lp-show { gap: 12px; }
+  .lp-show-row { grid-template-columns: minmax(0, 1fr) 96px; gap: 14px; align-items: start; padding: 18px 16px 0 18px; border-radius: 22px; overflow: hidden; }
+  .lp-show-row.is-flip .lp-show-copy { order: 0; }
+  .lp-show-copy { padding-bottom: 18px; }
+  .lp-show-row h3 { font-size: 20px; margin: 6px 0 6px; }
+  .lp-show-kicker { font-size: 14px; }
+  .lp-show-body { font-size: 15px; margin: 0; line-height: 1.45; }
   .lp-show-points { display: none; }
-  .lp-show-art { height: 300px; }
+  .lp-show-art { height: 100%; min-height: 150px; padding: 14px 0 0; border-radius: 16px 16px 0 0; align-self: stretch; }
+  .lp-show-art .lp-screen { --w: 120px; }
 }
 .lp-foot-links a[aria-current="page"] { text-decoration: underline; text-underline-offset: 4px; }
 /* Longer button words (Bulgarian, Ukrainian) wrap inside the closing card instead of pushing it wider. */
@@ -712,3 +718,37 @@
 @keyframes lp-get-nudge { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(6px); } }
 /* The app icon gives a small jiggle now and then, like icons on a Home Screen being moved: "this goes on your phone". */
 @keyframes lp-get-wiggle { 0%, 88%, 100% { rotate: 0deg; } 90% { rotate: -7deg; } 93% { rotate: 6deg; } 96% { rotate: -3deg; } }
+
+/* ---------- Hero feature tour (Plamen 2026-12-18: show every feature, not just Find time) ----------
+   HeroTour.tsx + TourPlay.tsx. No script: a sideways row of screens that snaps.
+   With script: tabs switch it, autoplay fills the active tab like a story bar. */
+.lp-tour { --tour-ms: 3800ms; position: relative; display: grid; gap: 16px; min-width: 0; justify-items: center; }
+.lp-tour-tabs { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; max-width: 520px; }
+.lp-tour-tab {
+  position: relative; overflow: hidden; flex: none; display: inline-flex; align-items: center; min-height: 40px; padding: 0 14px;
+  border-radius: 999px; background: var(--surface); border: 1px solid var(--border); color: var(--ink);
+  font-size: 14px; font-weight: 700; text-decoration: none; white-space: nowrap; transition: background-color 150ms, color 150ms, border-color 150ms;
+}
+.lp-tour-tab span { position: relative; z-index: 1; }
+.lp-tour-tab[aria-current="true"] { background: var(--ink); border-color: var(--ink); color: var(--canvas); }
+.lp-tour-tab:focus-visible { outline: 2px solid var(--violet); outline-offset: 2px; }
+@media (hover: hover) { .lp-tour-tab:not([aria-current="true"]):hover { border-color: var(--violet); } }
+/* the story bar: a thin line along the bottom of the active tab while the tour plays itself */
+.lp-tour-tab i { position: absolute; left: 12px; right: 12px; bottom: 5px; height: 2px; border-radius: 2px; background: currentColor; opacity: 0; transform: scaleX(0); transform-origin: left; }
+.lp-tour.is-auto.is-tick .lp-tour-tab[aria-current="true"] i { opacity: .55; animation: lp-tour-fill var(--tour-ms) linear both; }
+@keyframes lp-tour-fill { to { transform: scaleX(1); } }
+
+.lp-tour-stage { position: relative; width: 100%; min-width: 0; }
+.lp-tour-stage .lp-hero-glow { inset: 6% 8% 14%; }
+.lp-tour-track { position: relative; z-index: 1; list-style: none; margin: 0; padding: 0; display: flex; overflow-x: auto; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none; }
+.lp-tour-track::-webkit-scrollbar { display: none; }
+.lp-tour-slide { flex: 0 0 100%; scroll-snap-align: center; scroll-snap-stop: always; display: grid; justify-items: center; gap: 14px; padding: 4px 0 8px; }
+/* the top of each screen, fading out, so the line under it stays on screen */
+.lp-tour .lp-screen-hero { transform: none; animation: none; max-height: 540px; overflow: hidden; padding-bottom: 0; border-end-start-radius: 0; border-end-end-radius: 0; -webkit-mask-image: linear-gradient(to bottom, #000 82%, transparent); mask-image: linear-gradient(to bottom, #000 82%, transparent); }
+.lp-tour-line { margin: 0; max-width: 30ch; text-align: center; font-size: 16px; font-weight: 600; line-height: 1.4; color: var(--ink); text-wrap: balance; }
+@media (max-width: 699px) {
+  /* phones: one row of tabs that scrolls sideways, full width */
+  .lp-tour-tabs { flex-wrap: nowrap; justify-content: flex-start; max-width: none; width: calc(100% + 40px); margin-inline: -20px; padding: 2px 20px; overflow-x: auto; scrollbar-width: none; }
+  .lp-tour-tabs::-webkit-scrollbar { display: none; }
+  .lp-tour .lp-screen-hero { --w: 250px; max-height: 420px; }
+}
