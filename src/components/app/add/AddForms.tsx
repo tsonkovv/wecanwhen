@@ -687,7 +687,8 @@ function PollForm({ s, opts, onDone }: FormProps) {
         <Text type="label">{tr("Voting closes")} <Text as="span" type="supporting" color="secondary">· {tr("Optional")}</Text></Text>
         <ChipStrip>
           <HStack gap={2} role="group" aria-label={tr("Quick closing days")}>
-          {closeChips.filter(([d], i, a) => a.findIndex(([x]) => x === d) === i).map(([d, label]) => (
+          {/* On a Friday next Friday is also "In a week": keep that label (the later chip). */}
+          {closeChips.filter(([d], i, a) => a.findLastIndex(([x]) => x === d) === i).map(([d, label]) => (
             <ToggleButton key={label} label={label} isPressed={deadline === d && !picking} onPressedChange={(on) => { haptic("tap"); setPicking(false); setDeadline(on ? d : undefined); }} />
           ))}
           <ToggleButton label={offChip && deadline ? `${fmtWeekdayShort(deadline)} ${Number(deadline.slice(8))}` : tr("Pick day")} icon={<Icon icon={glyph("calendar")} />} isPressed={picking || offChip} onPressedChange={(on) => { haptic("tap"); if (offChip && !picking) return setPicking(true); setPicking(on); if (!on && offChip) setDeadline(undefined); }} />
