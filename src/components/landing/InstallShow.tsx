@@ -14,7 +14,12 @@ export function InstallShow() {
     <section id="install" className="lp-section lp-install">
       <div className="lp-install-copy">
         <h2>{t("Put it on your Home Screen")}</h2>
-        <p>{t("Opens like an app, full screen. No app store, nothing to download.")}</p>
+        <p>{t("No app store. Three taps on an iPhone:")}</p>
+        <ol className="lp-install-steps">
+          <li>{t("Open wecanwhen.app in Safari.")}</li>
+          <li>{t("Tap Share, then Add to Home Screen.")}</li>
+          <li>{t("Tap Add. It opens full screen, like any app.")}</li>
+        </ol>
         <p className="lp-install-android">{t("Android: in Chrome, tap ⋮ then Install app.")}</p>
       </div>
       <InstallDemo

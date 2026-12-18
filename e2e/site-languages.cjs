@@ -22,7 +22,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
   ok(proPrice.startsWith('$59.99') && /\$39\.99/.test(founding) && !(await p.locator('body').innerText()).includes('€4.99'), `D86/D89 prices: ${proPrice}, founding $39.99, no old €4.99`);
   ok(await p.locator('.lp-sticky-cta').count() === 0, 'no sticky bottom bar over the sections');
   const screens = await p.evaluate(() => document.documentElement.scrollHeight / innerHeight);
-  ok(screens < 11, `the landing is about ${screens.toFixed(1)} phone screens (was 23+, then 15)`);
+  ok(screens < 12, `the landing is about ${screens.toFixed(1)} phone screens (was 23+, then 15)`);
   ok(await p.locator('main a[href="/app"]').count() <= 4, 'at most four ways to the app in the page body');
   ok(errors.length === 0, 'no script errors on /');
   await ctx.close();

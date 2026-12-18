@@ -6,6 +6,7 @@ import { InstallNudge } from "@/components/landing/InstallNudge";
 import { AppScreen } from "@/components/landing/AppScreen";
 import { HeroTour } from "@/components/landing/HeroTour";
 import { FreeVsPro } from "@/components/landing/FreeVsPro";
+import { WhatYouGet } from "@/components/landing/WhatYouGet";
 import { PricingPlans } from "@/components/landing/PricingPlans";
 import { LifetimeBar } from "@/components/landing/LifetimeBar";
 import { StandaloneRedirect } from "@/components/landing/StandaloneRedirect";
@@ -20,8 +21,9 @@ import { siteDict, siteT, SITE_LANG_INFO, type SiteLang } from "@/lib/site";
  * The landing page in one language (English at /, the others at /cs, /pl, /uk,
  * /bg). Every visible string goes through `t`, English text as the key
  * (src/lib/site/messages/*.json). Short on purpose (Plamen 2026-12-18: a bored
- * visitor leaves in 3 seconds): the poster (one line, one button, the app
- * playing), try it with a link, Free next to Pro, price, install, questions. Nothing else.
+ * visitor leaves in 3 seconds), with three clear messages after the poster:
+ * what you get, how to put it on your phone, Free next to Pro. Then price,
+ * try it with a link, questions.
  */
 export function Landing({ lang }: { lang: SiteLang }) {
   const t = siteT(lang);
@@ -84,14 +86,9 @@ export function Landing({ lang }: { lang: SiteLang }) {
           <HeroTour lang={lang} />
         </section>
 
-        <section id="together" className="lp-section lp-try">
-          <div className="lp-try-copy">
-            <h2>{t("Not ready to sign up? Send one link.")}</h2>
-            <p>{t("Tap when you’re free, send it, see when you’re both free. No app, no account.")}</p>
-            <Link href="/t" className="lp-btn lp-btn-lg">{t("Make my free-time link")} <Icon name="arrowRight" size={18} /></Link>
-          </div>
-          <AppScreen name="together-result" alt={t("WeCanWhen: 2 evenings together this week. Best bet: Thursday evening.")} className="lp-screen-try" />
-        </section>
+        <WhatYouGet lang={lang} />
+
+        <InstallShow />
 
         <FreeVsPro lang={lang} />
 
@@ -102,7 +99,14 @@ export function Landing({ lang }: { lang: SiteLang }) {
           <PricingPlans />
         </section>
 
-        <InstallShow />
+        <section id="together" className="lp-section lp-try">
+          <div className="lp-try-copy">
+            <h2>{t("Not ready to sign up? Send one link.")}</h2>
+            <p>{t("Tap when you’re free, send it, see when you’re both free. No app, no account.")}</p>
+            <Link href="/t" className="lp-btn lp-btn-lg">{t("Make my free-time link")} <Icon name="arrowRight" size={18} /></Link>
+          </div>
+          <AppScreen name="together-result" alt={t("WeCanWhen: 2 evenings together this week. Best bet: Thursday evening.")} className="lp-screen-try" />
+        </section>
 
         <section id="faq" className="lp-section lp-faq">
           <div className="lp-section-head"><h2>{t("Questions")}</h2></div>

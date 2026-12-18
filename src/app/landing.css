@@ -804,3 +804,18 @@
 .lp-vs-table tbody tr:last-child td { padding-bottom: 22px; }
 .lp-vs-note { max-width: 760px; margin: 16px 0 0; font-size: 15px; color: var(--muted); }
 @media (min-width: 700px) { .lp-vs-table tbody td { font-size: 17px; padding: 12px 24px 20px; } }
+
+/* What you get: six things in one look. */
+.lp-get6 { padding-bottom: 24px; }
+.lp-get6 ul { list-style: none; margin: 20px 0 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.lp-get6 li { display: grid; gap: 2px; align-content: start; min-width: 0; padding: 16px 14px; border-radius: 22px; background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow); }
+.lp-get6 li b { font-family: var(--font-display); font-size: clamp(16px, 4.6vw, 18px); line-height: 1.15; color: var(--ink); overflow-wrap: break-word; hyphens: auto; }
+.lp-get6 li > span:last-child { font-size: 15px; line-height: 1.35; color: var(--muted); }
+.lp-get6-icon { width: 42px; height: 42px; margin-bottom: 10px; border-radius: 14px; display: grid; place-items: center; color: var(--on-pastel); }
+.lp-get6-icon.is-coral { background: var(--lp-peach); } .lp-get6-icon.is-lime { background: var(--shared); } .lp-get6-icon.is-lilac { background: var(--periwinkle); } .lp-get6-icon.is-sky { background: #A9D3F5; }
+.lp-get6-note { margin: 16px 0 0; font-weight: 600; color: var(--ink); }
+@media (min-width: 860px) { .lp-get6 ul { grid-template-columns: repeat(3, 1fr); gap: 16px; } .lp-get6 li { padding: 24px; } .lp-get6 li b { font-size: 22px; } .lp-get6 li > span:last-child { font-size: 17px; } }
+/* Install: the three taps as a list you can read before the phone plays them. */
+.lp-install-steps { list-style: none; counter-reset: tap; margin: 12px 0 0; padding: 0; display: grid; gap: 10px; text-align: left; }
+.lp-install-steps li { counter-increment: tap; display: grid; grid-template-columns: 34px 1fr; gap: 12px; align-items: center; font-size: 17px; font-weight: 600; color: var(--ink); line-height: 1.3; }
+.lp-install-steps li::before { content: counter(tap); width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: var(--primary); color: var(--on-primary); font-family: var(--font-display); font-weight: 800; font-size: 16px; }
