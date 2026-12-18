@@ -1,8 +1,8 @@
-:HL["/_next/static/chunks/2x4jf85pj_7tr.css","style"]
-:HL["/_next/static/media/4032351b19cb998e-s.p.19g-lkcx7iw64.woff2","font",{"crossOrigin":"","type":"font/woff2"}]
+:HL["/_next/static/chunks/3-1kr-ykzvu22.css","style"]
 :HL["/_next/static/media/5f7025a340c0f0da-s.p.27fa3ydrbgk29.woff2","font",{"crossOrigin":"","type":"font/woff2"}]
-:HL["/_next/static/media/cb4b92673aedbbad-s.p.0-95eo-012xnf.woff2","font",{"crossOrigin":"","type":"font/woff2"}]
+:HL["/_next/static/media/a9e940fed4feb4a3-s.p.1njylym33731-.woff2","font",{"crossOrigin":"","type":"font/woff2"}]
 :HL["/_next/static/media/ec33ee2db8337cf3-s.p.3fktc8x8zr9e8.woff2","font",{"crossOrigin":"","type":"font/woff2"}]
+:HL["/_next/static/media/ed6639198387f275-s.p.0lu-r7-9dnivp.woff2","font",{"crossOrigin":"","type":"font/woff2"}]
 :HL["/_next/static/chunks/2yu1pfb29h9vq.css","style"]
 :HL["/_next/static/chunks/3n7j2fs9862pk.css","style"]
 :HL["/_next/static/chunks/3b0lm0e56uh0d.css","style"]
@@ -14,4 +14,4 @@
 :HL["/brand/icon.svg","image"]
 2:[["children",{"s":"__PAGE__","h":160}]]
 1:[["children",{"s":{"n":"lang","t":"d","k":"uk","s":["app","couples-planner","offline","plan-with-friends","privacy","promise","shared-grocery-list","shifts","split-trip-costs","t","terms"]},"h":131168,"c":"$Q2"}]]
-0:{"b":"kF8usRGYvvdOtbNywZwso","t":{"t":{"s":"","h":262224,"c":"$Q1"}}}
+0:{"b":"Z7g5L2BhYWMnWuCXANGDz","t":{"t":{"s":"","h":262224,"c":"$Q1"}}}
