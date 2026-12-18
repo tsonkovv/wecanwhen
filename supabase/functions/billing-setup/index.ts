@@ -32,8 +32,13 @@ Deno.serve(async (req) => {
   const api: SetupStripe = {
     livemode: /^(sk|rk)_live_/.test(key),
     async listPrices(keys) {
-      const r = await stripe.prices.list({ lookup_keys: keys, active: true, limit: 100 });
-      return r.data.map((p) => ({
+      // Stripe accepts at most 10 lookup_keys per list call, so ask in chunks.
+      const found: Stripe.Price[] = [];
+      for (let i = 0; i < keys.length; i += 10) {
+        const r = await stripe.prices.list({ lookup_keys: keys.slice(i, i + 10), active: true, limit: 100 });
+        found.push(...r.data);
+      }
+      return found.map((p) => ({
         id: p.id,
         lookupKey: p.lookup_key ?? "",
         unitAmount: p.unit_amount,
