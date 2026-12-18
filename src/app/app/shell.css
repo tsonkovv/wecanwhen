@@ -528,3 +528,20 @@ html[data-motion="reduced"] .main.setup-grow { animation: none; }
     .poll-mini:active { transform: rotate(-1.2deg) scale(.97); }
   }
 }
+
+@layer app {
+  /* WCW-153: the poll's vote link in the Invite to vote sheet; the whole row copies it. */
+  .vote-link {
+    display: flex; align-items: center; gap: 8px;
+    inline-size: 100%; min-block-size: 44px;
+    padding: 8px 12px;
+    border: 1px dashed var(--color-border);
+    border-radius: 12px;
+    background: transparent;
+    color: var(--color-text-secondary);
+    font: inherit; text-align: start;
+    cursor: pointer;
+  }
+  .vote-link-url { flex: 1; min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .vote-link:focus-visible { outline: 2px solid var(--color-text-accent); outline-offset: 2px; }
+}

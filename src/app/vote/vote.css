@@ -1,0 +1,36 @@
+/* WCW-153: voting from a link. Same standalone shell as Free Together (../t/together.css). */
+.gv-paper {
+  display: flex; flex-direction: column; gap: 14px;
+  padding: 22px 20px 20px;
+  border: 1px solid var(--border); border-radius: 22px;
+  background: var(--surface);
+  box-shadow: 0 18px 40px -24px rgba(46, 22, 73, .35);
+  transform: rotate(-0.6deg);
+}
+.gv-from { margin: 0; color: var(--muted); font-size: 14px; font-weight: 600; }
+.gv-options { display: flex; flex-direction: column; gap: 8px; border: 0; margin: 0; padding: 0; min-width: 0; }
+.gv-options legend { padding: 0; margin-bottom: 6px; font-weight: 700; color: var(--ink); font-size: 14px; }
+.gv-opt {
+  display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; align-items: center; gap: 10px;
+  min-height: 56px; padding: 8px 14px;
+  border: 1.5px solid var(--border); border-radius: 16px;
+  background: var(--bg, transparent); color: var(--ink); cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.gv-opt input { inline-size: 22px; block-size: 22px; margin: 0; accent-color: var(--violet); }
+.gv-opt:has(input:checked) { border-color: var(--violet); background: var(--lilac-soft); }
+.gv-opt:has(input:focus-visible) { outline: 2px solid var(--violet); outline-offset: 2px; }
+.gv-opt:has(input:disabled) { cursor: default; }
+.gv-label { display: flex; flex-direction: column; gap: 2px; min-width: 0; font-weight: 700; overflow-wrap: anywhere; }
+.gv-names { font-size: 13px; font-weight: 400; color: var(--muted); }
+.gv-count { font-variant-numeric: tabular-nums; font-weight: 800; color: var(--muted); }
+.gv-opt.is-win { border-color: transparent; background: var(--lime-soft); color: var(--ink); }
+.gv-opt.is-win .gv-count { color: var(--ink); }
+.gv-done { margin: 0; padding: 12px 14px; border-radius: 14px; background: var(--lilac-soft); color: var(--ink); font-weight: 700; }
+.gv-error { margin: 0; color: #b3261e; font-size: 14px; font-weight: 700; }
+.gv-loop { display: flex; flex-direction: column; gap: 10px; padding: 18px 18px 16px; border-radius: 20px; border: 1px dashed var(--border); }
+.gv-loop h2 { margin: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .gv-paper { animation: gv-in 320ms cubic-bezier(.23, 1, .32, 1) both; }
+  @keyframes gv-in { from { opacity: 0; transform: translateY(10px) rotate(-1.4deg); } }
+}

@@ -18,7 +18,7 @@ import { KEEP_DAYS, trimActivity } from "../domain/activity";
 import { COLLECTIONS, diffState, enqueue, mergePending, opKey, remapSpace, sortForFlush, type ItemKind, type Op } from "./diff";
 import {
   activityRow, availabilityRow, budgetRow, eventRow, expenseArgs, isUuid, LOCAL_ME, noteRow, othersWithAccount, pollRows, responseRows, rowsToLocal, settlementRow, shopRow, taskRow, DETAIL_COLUMNS, SHOP_WHO_COLUMNS, TASK_WHO_COLUMNS, type ActivityRow, type BudgetRow, type ShopRow, type TaskRow,
-  type CloudRows, type MeMap, type ResponseRow,
+  type CloudRows, type GuestVoteRow, type MeMap, type ResponseRow,
 } from "./mapping";
 
 /* ---------------- status ---------------- */
@@ -613,6 +613,16 @@ async function budgetsOrNull(c: SupabaseClient, scope: Scope): Promise<BudgetRow
   }
 }
 
+/** Votes from a poll's link (WCW-153); empty while the database doesn't have the table yet. */
+async function guestVotesOrNull(c: SupabaseClient, scope: Scope): Promise<GuestVoteRow[]> {
+  try {
+    return await all<GuestVoteRow>(c, "poll_guest_votes", "space_id, option_id, guest_key, name", undefined, "option_id", scope);
+  } catch (e) {
+    if (e instanceof SyncError && /poll_guest_votes|PGRST205|42P01|schema cache|does not exist/i.test(e.message)) return [];
+    throw e;
+  }
+}
+
 /** The last two weeks of list history (WCW-103); null while the database doesn't have it. */
 async function activityOrNull(c: SupabaseClient, scope: Scope): Promise<ActivityRow[] | null> {
   try {
@@ -662,7 +672,7 @@ async function pull(c: SupabaseClient) {
   const mine = await all<{ space_id: string }>(c, "space_members", "space_id", undefined, "space_id", { col: "user_id", ids: [uid] });
   const ids = [...new Set(mine.map((m) => m.space_id))];
   const here: Scope = { col: "space_id", ids };
-  const [profile, spaces, members, events, availability, tasks, shopping, notes, polls, pollOptions, pollVotes, expenses, shares, settlements, responses, budgets, activity] = await Promise.all([
+  const [profile, spaces, members, events, availability, tasks, shopping, notes, polls, pollOptions, pollVotes, expenses, shares, settlements, responses, budgets, activity, guestVotes] = await Promise.all([
     c.from("profiles").select("id, display_name, currency, avatar").eq("id", uid).maybeSingle().then((r) => { if (r.error) throw toError(r.error, r.status); return r.data; }),
     all(c, "spaces", "id, name, kind, owner_id, created_at", undefined, "id", { col: "id", ids }),
     all(c, "space_members", "id, space_id, user_id, display_name, role, avatar", undefined, "id", here),
@@ -680,10 +690,11 @@ async function pull(c: SupabaseClient) {
     responsesOrNull(c, here),
     budgetsOrNull(c, here),
     activityOrNull(c, here),
+    guestVotesOrNull(c, here),
   ]);
   if (uid !== userId) return; // signed out meanwhile
   if (!outboxSaved) return; // pending changes only in memory: keep this device's data as it is
-  const rows = { profile, spaces, members, events, availability, tasks, shopping, notes, polls, pollOptions, pollVotes, expenses, shares, settlements, responses, budgets, activity } as CloudRows;
+  const rows = { profile, spaces, members, events, availability, tasks, shopping, notes, polls, pollOptions, pollVotes, expenses, shares, settlements, responses, budgets, activity, guestVotes } as CloudRows;
   const { data, me, profile: p } = rowsToLocal(rows, uid);
   const cur = getState();
   // Database without the who's-in table yet: keep this device's answers instead of dropping them.

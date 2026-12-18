@@ -27,6 +27,7 @@ import { formatLocale, tr, trc } from "./i18n";
 import { latestFor, logActivity, trimActivity, type Activity, type ActivityAction, type Attribution } from "./domain/activity";
 import { applyPollEdit, type OptionDraft } from "./domain/pollEdit";
 import { suggestOption } from "./domain/pollSuggest";
+import { guestVoteName, isGuestVote } from "./guestPoll";
 
 export const ME = "me";
 
@@ -323,7 +324,7 @@ export const spaceById = (s: State, id: string | null | undefined) => s.spaces.f
 export const memberAvatar = (s: State, id: string): string | undefined =>
   id === ME ? s.profile.avatar : s.spaces.flatMap((x) => x.members).find((m) => m.id === id)?.avatar;
 export const memberName = (s: State, id: string) =>
-  id === ME ? s.profile.name || trc("person", "You") : s.spaces.flatMap((x) => x.members).find((m) => m.id === id)?.name ?? FORMER_MEMBER;
+  id === ME ? s.profile.name || trc("person", "You") : isGuestVote(id) ? guestVoteName(id) : s.spaces.flatMap((x) => x.members).find((m) => m.id === id)?.name ?? FORMER_MEMBER;
 /** Shown for an id whose member was removed before removal was blocked (QA-08). */
 export const FORMER_MEMBER = "Former member";
 

@@ -594,3 +594,107 @@ export async function pollCardFile(p: PollCardInput): Promise<File> {
   return new File([blob], p.shape === "story" ? "wecanwhen-decided-story.png" : "wecanwhen-decided.png", { type: "image/png" });
 }
 
+
+/** An open poll as a card to send with its vote link (WCW-153). */
+export interface AskCardInput { question: string; options: string[]; space: string; dark: boolean }
+
+/**
+ * The open poll's card (WCW-153): the same paper slip, stamped "Your vote?", the
+ * question large, every answer beside an empty box waiting for a tick, and a line
+ * that says the link opens in the browser. Holds only the question and answers.
+ */
+export async function drawAskCard(p: AskCardInput): Promise<HTMLCanvasElement> {
+  const W = 1080;
+  const pal = p.dark ? PALETTE.dark : PALETTE.light;
+  const display = fontOf("--font-display");
+  const ui = fontOf("--font-ui");
+  try {
+    await Promise.all([document.fonts.load(`800 96px ${display}`), document.fonts.load(`600 36px ${ui}`)]);
+  } catch {}
+  const rnd = seeded(p.question + p.options.join("|"));
+  const cardX = 72, cardW = W - 144, pad = 64;
+  const left = cardX + pad, inner = cardW - pad * 2;
+  const scratch = document.createElement("canvas").getContext("2d")!;
+  let size = 104;
+  let lines: string[] = [];
+  for (; size >= 60; size -= 8) {
+    scratch.font = `800 ${size}px ${display}`;
+    lines = wrap(scratch, p.question.trim(), inner);
+    if (lines.length <= 3 && lines.every((l) => scratch.measureText(l).width <= inner)) break;
+  }
+  if (lines.length > 3) { lines = lines.slice(0, 3); lines[2] = ellipsize(scratch, `${lines[2]}…`, inner); }
+  lines = lines.map((l) => ellipsize(scratch, l, inner));
+  const lineH = Math.round(size * 1.08);
+  const shown = p.options.slice(0, 6);
+  const more = p.options.length - shown.length;
+  const rowH = 78;
+  const top = 160;
+  const cardH = top + lines.length * lineH + 40 + shown.length * rowH + (more > 0 ? 50 : 0) + 120;
+  const H = Math.min(1350, Math.max(1080, cardH + 72 + 150));
+  const cardY = Math.round((H - 110 - cardH) / 2) + 10;
+
+  const c = document.createElement("canvas");
+  c.width = W;
+  c.height = H;
+  const ctx = c.getContext("2d")!;
+  backdrop(ctx, pal, W, H);
+  slip(ctx, pal, p.dark, W, cardX, cardY, cardW, cardH);
+
+  ctx.textBaseline = "alphabetic";
+  ctx.textAlign = "left";
+  ctx.fillStyle = pal.muted;
+  ctx.font = `600 32px ${ui}`;
+  ctx.fillText(ellipsize(ctx, p.space, inner - 320), left, cardY + 96);
+
+  let y = cardY + top;
+  ctx.fillStyle = pal.ink;
+  ctx.font = `800 ${size}px ${display}`;
+  for (const l of lines) { y += lineH; ctx.fillText(l, left, y - Math.round(size * 0.12)); }
+  y += 40;
+
+  // Answers: an empty, hand-drawn box each, waiting for a tick.
+  ctx.font = `600 38px ${ui}`;
+  for (const label of shown) {
+    const mid = y + rowH / 2;
+    ctx.strokeStyle = pal.accent;
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.roundRect(left + (rnd() - 0.5) * 2, mid - 21 + (rnd() - 0.5) * 2, 42, 42, 10);
+    ctx.stroke();
+    ctx.fillStyle = pal.ink;
+    ctx.fillText(ellipsize(ctx, label, inner - 70), left + 70, mid + 13);
+    ctx.strokeStyle = pal.rule;
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(left + 70, y + rowH); ctx.lineTo(left + inner, y + rowH); ctx.stroke();
+    y += rowH;
+  }
+  if (more > 0) {
+    ctx.fillStyle = pal.muted;
+    ctx.font = `500 30px ${ui}`;
+    ctx.fillText(tr("+ {n} more", { n: more }), left + 70, y + 38);
+    y += 50;
+  }
+  // The call to action, under a highlighter stroke.
+  y += 50;
+  ctx.font = `700 36px ${ui}`;
+  const cta = ellipsize(ctx, tr("Tap the link to vote. No app needed."), inner);
+  highlighter(ctx, left, y - 34, ctx.measureText(cta).width, 46, pal.lime, rnd);
+  ctx.fillStyle = pal.onLime;
+  ctx.fillText(cta, left, y);
+
+  stamp(ctx, left + inner - 130, cardY + 86, tr("Your vote?").toLocaleUpperCase(formatLocale()), `800 40px ${display}`, pal.stamp, pal.paper, rnd);
+  ctx.restore();
+
+  ctx.fillStyle = pal.muted;
+  ctx.font = `600 30px ${ui}`;
+  ctx.textAlign = "center";
+  ctx.fillText(tr("vote on wecanwhen.app"), W / 2, H - 62);
+  return c;
+}
+
+/** PNG of the open poll's card. */
+export async function askCardFile(p: AskCardInput): Promise<File> {
+  const c = await drawAskCard(p);
+  const blob = await new Promise<Blob>((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error("Could not make the picture."))), "image/png"));
+  return new File([blob], "wecanwhen-vote.png", { type: "image/png" });
+}
