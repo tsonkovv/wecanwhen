@@ -552,7 +552,7 @@ html[data-look="meadow"]:has(.shell) { background: light-dark(#EFF2E9, #101712);
 html[data-look="sky"]:has(.shell) { background: light-dark(#EBF2F9, #0D1520); }
 html[data-look="sand"]:has(.shell) { background: light-dark(#F6F0E6, #1B1712); }
 
-[data-look-swatch="paper"] { --color-background-body: light-dark(#FFF7F3, #1A1225); --look-pattern: none; --look-accent: light-dark(#3F2766, #C9A7F2); --look-free: light-dark(#E6F29A, #C9D86A); }
+[data-look-swatch="paper"] { --color-background-body: light-dark(#FFF7F3, #1A1225); --look-accent: light-dark(#3F2766, #C9A7F2); --look-free: light-dark(#E6F29A, #C9D86A); }
 
 html[data-look="dusk"] [data-astryx-theme], [data-look-swatch="dusk"] {
   --color-background-body: light-dark(#F2F0F9, #121428);
@@ -565,9 +565,6 @@ html[data-look="dusk"] [data-astryx-theme], [data-look-swatch="dusk"] {
   --color-accent: light-dark(#2F3A8F, #AEBBFF); --color-on-accent: light-dark(#FFFFFF, #161B47);
   --color-text-accent: light-dark(#313C96, #C0CAFF); --color-icon-accent: light-dark(#313C96, #C0CAFF);
   --color-accent-muted: color-mix(in oklch, var(--color-accent) 22%, transparent); --focus-outline-color: var(--color-accent);
-  --look-ink: light-dark(rgba(47, 58, 143, .08), rgba(174, 187, 255, .055));
-  --look-pattern: radial-gradient(circle at 1px 1px, var(--look-ink) 1px, transparent 1.5px);
-  --look-size: 20px 20px;
 }
 
 html[data-look="meadow"] [data-astryx-theme], [data-look-swatch="meadow"] {
@@ -581,9 +578,6 @@ html[data-look="meadow"] [data-astryx-theme], [data-look-swatch="meadow"] {
   --color-accent: light-dark(#24513A, #9ED6B0); --color-on-accent: light-dark(#FFFFFF, #0C2416);
   --color-text-accent: light-dark(#255B40, #AEE0BE); --color-icon-accent: light-dark(#255B40, #AEE0BE);
   --color-accent-muted: color-mix(in oklch, var(--color-accent) 22%, transparent); --focus-outline-color: var(--color-accent);
-  --look-ink: light-dark(rgba(36, 81, 58, .06), rgba(158, 214, 176, .04));
-  --look-pattern: repeating-linear-gradient(135deg, var(--look-ink) 0 1px, transparent 1px 14px);
-  --look-size: auto;
 }
 
 html[data-look="sky"] [data-astryx-theme], [data-look-swatch="sky"] {
@@ -597,9 +591,6 @@ html[data-look="sky"] [data-astryx-theme], [data-look-swatch="sky"] {
   --color-accent: light-dark(#1D4F86, #93C3F5); --color-on-accent: light-dark(#FFFFFF, #0A1F38);
   --color-text-accent: light-dark(#1D5592, #A8CFF7); --color-icon-accent: light-dark(#1D5592, #A8CFF7);
   --color-accent-muted: color-mix(in oklch, var(--color-accent) 22%, transparent); --focus-outline-color: var(--color-accent);
-  --look-ink: light-dark(rgba(29, 79, 134, .07), rgba(147, 195, 245, .05));
-  --look-pattern: radial-gradient(circle at 1px 1px, var(--look-ink) .8px, transparent 1.3px);
-  --look-size: 14px 14px;
 }
 
 html[data-look="sand"] [data-astryx-theme], [data-look-swatch="sand"] {
@@ -613,9 +604,103 @@ html[data-look="sand"] [data-astryx-theme], [data-look-swatch="sand"] {
   --color-accent: light-dark(#17595A, #8ED3CC); --color-on-accent: light-dark(#FFFFFF, #0B2A29);
   --color-text-accent: light-dark(#176263, #A0DCD6); --color-icon-accent: light-dark(#176263, #A0DCD6);
   --color-accent-muted: color-mix(in oklch, var(--color-accent) 22%, transparent); --focus-outline-color: var(--color-accent);
-  --look-ink: light-dark(rgba(23, 89, 90, .04), rgba(142, 211, 204, .03));
-  --look-pattern: repeating-linear-gradient(0deg, var(--look-ink) 0 1px, transparent 1px 4px), repeating-linear-gradient(90deg, var(--look-ink) 0 1px, transparent 1px 4px);
+}
+
+
+
+
+
+/* Liquid Glass (WCW-152, Plamen 2026-12-18: "come close to Apple Liquid Glass, different
+   tones"). Every style, Paper included, is a soft wallpaper of three colour glows on a
+   fixed layer under the app (.shell::before, never behind text as an image), and the
+   cards are panes of glass over it: a see-through fill that takes the glow's tone, a
+   bright rim and a specular line along the top. The glows are already soft, so cards
+   need no blur (cheap on phones); floating chrome (tab bar, sheets, popovers) keeps its
+   real blur. Fills stay thick enough for 4.5:1 over the brightest glow (contrast.cjs
+   measures against the style's base colour). Under prefers-reduced-transparency the
+   cards go solid again (below). */
+html:not([data-look]) body:has(.shell), html:not([data-look]):has(.shell) { background: light-dark(#F8F3F8, #140E1D); }
+html:not([data-look]) .shell, [data-look-swatch="paper"] {
+  --look-pattern: radial-gradient(62% 46% at 8% 4%, light-dark(#C9A2F5B3, #5E33A0B3), transparent 72%), radial-gradient(58% 42% at 100% 42%, light-dark(#FFB48FB3, #8A3A5CB3), transparent 72%), radial-gradient(75% 46% at 18% 102%, light-dark(#F0A6E6B3, #33358AB3), transparent 72%);
   --look-size: auto;
+}
+html:not([data-look]) .shell {
+  --color-background-card: light-dark(rgba(255, 255, 255, .58), color-mix(in oklch, #261B36 58%, transparent));
+  --color-background-muted: light-dark(rgba(255, 255, 255, .38), color-mix(in oklch, #261B36 40%, transparent));
+  /* Vibrancy: grey and accent text a step stronger, so it holds 4.5:1 right on a glow. */
+  --color-text-secondary: light-dark(#574C6B, #C9BEDC); --color-icon-secondary: light-dark(#574C6B, #C9BEDC);
+  --color-text-accent: light-dark(#4A2E8A, #D9C2F7); --color-icon-accent: light-dark(#4A2E8A, #D9C2F7);
+}
+html:not([data-look]) .shell .today-widget, html:not([data-look]) .shell .week-strip {
+  --color-background-green: light-dark(color-mix(in oklch, #F2F8C9 72%, transparent), color-mix(in oklch, #12372A 78%, transparent));
+}
+html[data-look="dusk"] .shell, [data-look-swatch="dusk"] {
+  --look-pattern: radial-gradient(62% 46% at 8% 4%, light-dark(#9DA8FFB3, #3542B0B3), transparent 72%), radial-gradient(58% 42% at 100% 42%, light-dark(#FFAD96B3, #85364AB3), transparent 72%), radial-gradient(75% 46% at 18% 102%, light-dark(#C9A6F7B3, #5A36A0B3), transparent 72%);
+  --look-size: auto;
+}
+html[data-look="dusk"] .shell {
+  --color-background-card: light-dark(rgba(255, 255, 255, .58), color-mix(in oklch, #1C1F3B 58%, transparent));
+  --color-background-muted: light-dark(rgba(255, 255, 255, .38), color-mix(in oklch, #1C1F3B 40%, transparent));
+  /* Vibrancy: grey and accent text a step stronger, so it holds 4.5:1 right on a glow. */
+  --color-text-secondary: light-dark(#454868, #BEC1DF); --color-icon-secondary: light-dark(#454868, #BEC1DF);
+  --color-text-accent: light-dark(#2A3487, #C0CAFF); --color-icon-accent: light-dark(#2A3487, #C0CAFF);
+}
+html[data-look="dusk"] .shell .today-widget, html[data-look="dusk"] .shell .week-strip {
+  --color-background-green: light-dark(color-mix(in oklch, #FFE6D2 72%, transparent), color-mix(in oklch, #4E211A 78%, transparent));
+}
+html[data-look="meadow"] .shell, [data-look-swatch="meadow"] {
+  --look-pattern: radial-gradient(62% 46% at 8% 4%, light-dark(#9FE3B0B3, #237048B3), transparent 72%), radial-gradient(58% 42% at 100% 42%, light-dark(#D6EE80B3, #4C6A1CB3), transparent 72%), radial-gradient(75% 46% at 18% 102%, light-dark(#93DCD3B3, #16605EB3), transparent 72%);
+  --look-size: auto;
+}
+html[data-look="meadow"] .shell {
+  --color-background-card: light-dark(rgba(255, 255, 255, .58), color-mix(in oklch, #18221B 58%, transparent));
+  --color-background-muted: light-dark(rgba(255, 255, 255, .38), color-mix(in oklch, #18221B 40%, transparent));
+  /* Vibrancy: grey and accent text a step stronger, so it holds 4.5:1 right on a glow. */
+  --color-text-secondary: light-dark(#45544A, #BCCDBE); --color-icon-secondary: light-dark(#45544A, #BCCDBE);
+  --color-text-accent: light-dark(#1F5036, #AEE0BE); --color-icon-accent: light-dark(#1F5036, #AEE0BE);
+}
+html[data-look="meadow"] .shell .today-widget, html[data-look="meadow"] .shell .week-strip {
+  --color-background-green: light-dark(color-mix(in oklch, #FCE3EA 72%, transparent), color-mix(in oklch, #481A37 78%, transparent));
+}
+html[data-look="sky"] .shell, [data-look-swatch="sky"] {
+  --look-pattern: radial-gradient(62% 46% at 8% 4%, light-dark(#8EC9FFB3, #2459A8B3), transparent 72%), radial-gradient(58% 42% at 100% 42%, light-dark(#9AE6DCB3, #127070B3), transparent 72%), radial-gradient(75% 46% at 18% 102%, light-dark(#B8B2FFB3, #4238A0B3), transparent 72%);
+  --look-size: auto;
+}
+html[data-look="sky"] .shell {
+  --color-background-card: light-dark(rgba(255, 255, 255, .58), color-mix(in oklch, #15202E 58%, transparent));
+  --color-background-muted: light-dark(rgba(255, 255, 255, .38), color-mix(in oklch, #15202E 40%, transparent));
+  /* Vibrancy: grey and accent text a step stronger, so it holds 4.5:1 right on a glow. */
+  --color-text-secondary: light-dark(#3F5068, #BCCBDC); --color-icon-secondary: light-dark(#3F5068, #BCCBDC);
+  --color-text-accent: light-dark(#174A82, #B4D6F9); --color-icon-accent: light-dark(#174A82, #B4D6F9);
+}
+html[data-look="sky"] .shell .today-widget, html[data-look="sky"] .shell .week-strip {
+  --color-background-green: light-dark(color-mix(in oklch, #FFF3BF 72%, transparent), color-mix(in oklch, #0E334F 78%, transparent));
+}
+html[data-look="sand"] .shell, [data-look-swatch="sand"] {
+  --look-pattern: radial-gradient(62% 46% at 8% 4%, light-dark(#FFC97AB3, #8A5616B3), transparent 72%), radial-gradient(58% 42% at 100% 42%, light-dark(#FFAE9CB3, #873530B3), transparent 72%), radial-gradient(75% 46% at 18% 102%, light-dark(#F3D99AB3, #624A1CB3), transparent 72%);
+  --look-size: auto;
+}
+html[data-look="sand"] .shell {
+  --color-background-card: light-dark(rgba(255, 255, 255, .58), color-mix(in oklch, #26211B 58%, transparent));
+  --color-background-muted: light-dark(rgba(255, 255, 255, .38), color-mix(in oklch, #26211B 40%, transparent));
+  /* Vibrancy: grey and accent text a step stronger, so it holds 4.5:1 right on a glow. */
+  --color-text-secondary: light-dark(#574A3E, #D0C3B3); --color-icon-secondary: light-dark(#574A3E, #D0C3B3);
+  --color-text-accent: light-dark(#135455, #A6E0DA); --color-icon-accent: light-dark(#135455, #A6E0DA);
+}
+html[data-look="sand"] .shell .today-widget, html[data-look="sand"] .shell .week-strip {
+  --color-background-green: light-dark(color-mix(in oklch, #EEE5FB 72%, transparent), color-mix(in oklch, #372552 78%, transparent));
+}
+/* Glass rim on cards: the same four layers as --shadow-low (contact, key, edge, specular),
+   so a press still interpolates. */
+.shell {
+  --shadow-low: 0 1px 1px light-dark(rgba(46, 22, 73, .05), rgba(8, 4, 14, .45)),
+    0 10px 26px -10px light-dark(rgba(46, 22, 73, .22), rgba(8, 4, 14, .7)),
+    inset 0 0 0 1px light-dark(rgba(255, 255, 255, .7), rgba(255, 255, 255, .1)),
+    inset 0 1px 0 light-dark(rgba(255, 255, 255, .95), rgba(255, 255, 255, .2));
+}
+@media (prefers-reduced-transparency: reduce) {
+  .shell { --color-background-card: var(--color-background-surface); }
+  .shell .today-widget, .shell .week-strip { --color-background-green: light-dark(#F2F8C9, #12372A); }
 }
 
 /* ---------- Personalisation (WCW-035, src/lib/prefs.ts) ----------
