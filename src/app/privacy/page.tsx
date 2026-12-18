@@ -29,7 +29,7 @@ export default function Privacy() {
   const sender = fact("emailSender");
   const mail = <a href={`mailto:${BRAND.contactEmail}`}>{BRAND.contactEmail}</a>;
   return (
-    <LegalPage title="Privacy policy" updated="15 December 2026" draft={false}>
+    <LegalPage title="Privacy policy" updated="18 December 2026" draft={false}>
       <p>
         {BRAND.name} is a private planner for the people you share life with. We collect as little as we can, we
         never sell your data, and we show no ads. This page explains what we keep, where, why, and what you can do
@@ -87,6 +87,17 @@ export default function Privacy() {
       <p>
         If you add someone else’s name or details to a space, please make sure they are happy with that. They can
         write to us at {mail} to ask about it.
+      </p>
+
+      <h2>Voting from a poll link</h2>
+      <p>
+        Someone in a space can share a link to one of its polls. Whoever opens the link can vote without an account:
+        they see the question, the answers and the names of who voted for what (unless the poll hides votes until it
+        is decided), and vote under a name they type. We store that name and their answers with the poll, and the
+        people in the space see them like any other vote. Their browser keeps a random number and the name for that
+        poll, on their device only, so they can change their vote later. We keep nothing else about them: no email,
+        no account, no cookie. Anyone in the space can turn the link off; the votes go when the poll or the space is
+        deleted.
       </p>
 
       <h2>Free Together links</h2>

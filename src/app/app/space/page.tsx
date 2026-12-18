@@ -46,6 +46,7 @@ import { BALANCE_SCOPE as SCOPE } from "@/components/today/Widgets";
 import { byWhen } from "@/lib/plan";
 import { SharePlanButton } from "@/components/app/SharePlanButton";
 import { SharePollResult } from "@/components/app/SharePollResult";
+import { InvitePoll } from "@/components/app/InvitePoll";
 import { downloadPlanIcs } from "@/lib/calendarFile";
 import { atLocal, fmtDayShort, fmtTime, fmtTimeRange, hhmmFromMs, isoFromMs, stampParts, todayISO } from "@/lib/dates";
 import { InviteCard } from "@/components/app/InviteCard";
@@ -359,7 +360,7 @@ function Polls({ s, sp }: { s: State; sp: Space }) {
               })}
               {!decided && <SuggestAnswer key={`${p.id}:${voter}`} p={p} voter={voter} />}
               {/* One action row under the whole list (WCW-069): Confirm, then Nudge. Nothing to do, no row. */}
-              {(leaders.length > 0 || nudging) && (
+              {(leaders.length > 0 || nudging || (!decided && !st.closed)) && (
               <HStack gap={2} vAlign="center" wrap="wrap">
                 {leaders.map((o) => (
                   <Button
@@ -383,6 +384,8 @@ function Polls({ s, sp }: { s: State; sp: Space }) {
                     }}
                   />
                 )}
+                {/* WCW-153: the poll as a card with its vote link; people without the app vote by name. */}
+                {!decided && !st.closed && <InvitePoll s={s} poll={p} variant={leaders.length || nudging ? "secondary" : "primary"} />}
               </HStack>
               )}
               {/* WCW-146: a decided poll shows its result as a mini card; a tap opens it to share. */}

@@ -7,6 +7,7 @@
  * translated per space using the `me` map (spaceId -> my member row id).
  */
 import { cleanAvatar } from "../domain/avatars";
+import { guestVoteId, isGuestVote } from "../guestPoll";
 import { cleanCategories, type BudgetCategory } from "../domain/budget";
 import type { AvailabilityStatus } from "../domain/availability";
 import type { Currency } from "../domain/money";
@@ -44,6 +45,8 @@ export interface PollOptionRow { id: string; space_id: string; poll_id: string; 
 /** Who's in (WCW-052). Needs migration 20261215020000_event_responses.sql. */
 export interface ResponseRow { space_id: string; event_id: string; member_id: string; answer: Answer }
 export interface PollVoteRow { space_id: string; option_id: string; member_id: string }
+/** A vote from the poll's link (WCW-153), by someone without an account. Read-only here. */
+export interface GuestVoteRow { space_id: string; option_id: string; guest_key: string; name: string }
 export interface ExpenseRow { id: string; space_id: string; title: string; paid_by: string; currency: string; total_minor: number; spent_on: string }
 export interface ShareRow { space_id: string; expense_id: string; member_id: string; amount_minor: number }
 /** Shared monthly budget (WCW-077). Needs migration 20261215103000_space_budgets.sql. */
@@ -71,6 +74,8 @@ export interface CloudRows {
   budgets?: BudgetRow[] | null;
   /** List history (WCW-103); null while the database doesn't have the table yet. */
   activity?: ActivityRow[] | null;
+  /** Votes from poll links (WCW-153). */
+  guestVotes?: GuestVoteRow[];
 }
 
 export const iso = (ms: number) => new Date(ms).toISOString();
@@ -157,6 +162,7 @@ export function rowsToLocal(r: CloudRows, userId: string): { data: CloudData; me
 
   const votesByOption = new Map<string, string[]>();
   for (const v of r.pollVotes) votesByOption.set(v.option_id, [...(votesByOption.get(v.option_id) ?? []), i(v.space_id, v.member_id)]);
+  for (const g of r.guestVotes ?? []) votesByOption.set(g.option_id, [...(votesByOption.get(g.option_id) ?? []), guestVoteId(g.guest_key, g.name)]);
   const optionsByPoll = new Map<string, PollOptionRow[]>();
   for (const o of r.pollOptions) optionsByPoll.set(o.poll_id, [...(optionsByPoll.get(o.poll_id) ?? []), o]);
   const polls: Poll[] = r.polls
@@ -259,7 +265,8 @@ export function pollRows(p: Poll, me: MeMap): { poll: PollRow; options: PollOpti
     options: p.options.map((o, position) => ({
       id: o.id, space_id: p.spaceId, poll_id: p.id, label: o.label.slice(0, 80), starts_at: o.start ? iso(o.start) : null, ends_at: o.start && o.end ? iso(o.end) : null, position,
     })),
-    votes: p.options.flatMap((o) => o.votes.map((v) => ({ space_id: p.spaceId, option_id: o.id, member_id: outId(me, p.spaceId, v) }))),
+    // votes from the poll's link live in their own table and are never sent from here (WCW-153)
+    votes: p.options.flatMap((o) => o.votes.filter((v) => !isGuestVote(v)).map((v) => ({ space_id: p.spaceId, option_id: o.id, member_id: outId(me, p.spaceId, v) }))),
   };
 }
 
