@@ -7,7 +7,6 @@ import { join } from "node:path";
  */
 export const SITE_FILES = [
   ...readdirSync("src/components/landing").filter((f) => f.endsWith(".tsx")).map((f) => join("src/components/landing", f)),
-  "src/components/motion/PlanLoop.tsx",
   "src/lib/site/meta.ts",
 ];
 
