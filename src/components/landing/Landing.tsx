@@ -5,6 +5,7 @@ import { OpenAppLink } from "@/components/landing/OpenAppLink";
 import { InstallNudge } from "@/components/landing/InstallNudge";
 import { AppScreen } from "@/components/landing/AppScreen";
 import { HeroTour } from "@/components/landing/HeroTour";
+import { FreeVsPro } from "@/components/landing/FreeVsPro";
 import { PricingPlans } from "@/components/landing/PricingPlans";
 import { LifetimeBar } from "@/components/landing/LifetimeBar";
 import { StandaloneRedirect } from "@/components/landing/StandaloneRedirect";
@@ -20,7 +21,7 @@ import { siteDict, siteT, SITE_LANG_INFO, type SiteLang } from "@/lib/site";
  * /bg). Every visible string goes through `t`, English text as the key
  * (src/lib/site/messages/*.json). Short on purpose (Plamen 2026-12-18: a bored
  * visitor leaves in 3 seconds): the poster (one line, one button, the app
- * playing), try it with a link, price, install, questions. Nothing else.
+ * playing), try it with a link, Free next to Pro, price, install, questions. Nothing else.
  */
 export function Landing({ lang }: { lang: SiteLang }) {
   const t = siteT(lang);
@@ -91,6 +92,8 @@ export function Landing({ lang }: { lang: SiteLang }) {
           </div>
           <AppScreen name="together-result" alt={t("WeCanWhen: 2 evenings together this week. Best bet: Thursday evening.")} className="lp-screen-try" />
         </section>
+
+        <FreeVsPro lang={lang} />
 
         <section id="pricing" className="lp-section">
           <div className="lp-section-head">

@@ -13,15 +13,18 @@ import { m, siteT, type SiteLang } from "@/lib/site";
  * good the moment the visitor touches it. Screens are the real app with its
  * fictional demo data (scripts/landing-screens.mjs).
  *
+ * Order (Plamen 2026-12-18: don't open with Find time): plans with people first,
+ * then the home things, then the calendar.
+ *
  * To add a slide (Emilov's invites / You screens, issue #191): one entry here,
  * its screen in AppScreen's ScreenName, its 3 strings in the 4 site languages.
  */
 export const TOUR: { id: string; tab: string; line: string; screen: ScreenName; alt: string }[] = [
-  { id: "find-time", tab: m("Find time"), line: m("See when everyone is free. Night shifts included."), screen: "find-time", alt: m("WeCanWhen Find time: a week grid for you and Jamie with the days you are both free ticked") },
   { id: "polls", tab: m("Polls"), line: m("Vote on a time. The poll closes and the plan is set."), screen: "poll", alt: m("WeCanWhen poll “Weekend dinner?” with Sunday 19:00 leading on 4 votes") },
   { id: "groceries", tab: m("Groceries"), line: m("One shared list. Nobody buys the milk twice."), screen: "home", alt: m("WeCanWhen grocery list in the Home space: oat milk ×2, bread, tomatoes, coffee beans") },
-  { id: "chores", tab: m("Chores"), line: m("Chores take turns, so nobody has to nag."), screen: "chores", alt: m("WeCanWhen tasks: clean kitchen today, take the bins out weekly in turns, return parcel") },
   { id: "split", tab: m("Split costs"), line: m("Who paid, who owes, settled in the fewest payments."), screen: "split", alt: m("WeCanWhen expenses: balances showing who gets back and who owes") },
+  { id: "chores", tab: m("Chores"), line: m("Chores take turns, so nobody has to nag."), screen: "chores", alt: m("WeCanWhen tasks: clean kitchen today, take the bins out weekly in turns, return parcel") },
+  { id: "find-time", tab: m("Find time"), line: m("See when everyone is free. Night shifts included."), screen: "find-time", alt: m("WeCanWhen Find time: a week grid for you and Jamie with the days you are both free ticked") },
   { id: "budget", tab: m("Budget"), line: m("A monthly budget, and what’s left to spend today."), screen: "budget", alt: m("WeCanWhen monthly budget for Home: €23 a day for the 16 days left, who paid what, and lines for rent, bills, groceries and eating out") },
   { id: "shifts", tab: m("Shifts"), line: m("Paint a month of shifts in a minute."), screen: "paint", alt: m("WeCanWhen Paint shifts: a month painted with early, late, night and off days") },
 ];

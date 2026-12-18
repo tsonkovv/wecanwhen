@@ -784,3 +784,23 @@
 .lp-screen-try { --w: 250px; justify-self: center; max-height: 330px; overflow: hidden; padding-bottom: 0; border-end-start-radius: 0; border-end-end-radius: 0; -webkit-mask-image: linear-gradient(to bottom, #000 78%, transparent); mask-image: linear-gradient(to bottom, #000 78%, transparent); }
 @media (min-width: 860px) { .lp-try { grid-template-columns: 1.2fr 1fr; } .lp-screen-try { --w: 290px; max-height: 400px; } }
 @media (max-width: 699px) { .lp-try { padding-top: 48px; padding-bottom: 24px; } .lp-try-copy .lp-btn { width: 100%; } }
+
+/* Free next to Pro: one card split down the middle, paper on the Free side, the
+   poster's night on the Pro side; each row's name sits on the seam. */
+.lp-vs { padding-bottom: 8px; }
+.lp-vs h2 { text-wrap: balance; max-width: 16ch; }
+.lp-vs-table { display: block; max-width: 760px; margin-top: 24px; border-radius: 28px; overflow: hidden; border: 1px solid var(--border); box-shadow: var(--shadow); background: linear-gradient(90deg, var(--surface) 50%, var(--lp-night-2) 50%); }
+.lp-vs-table :is(thead, tbody) { display: block; }
+.lp-vs-table tr { position: relative; display: grid; grid-template-columns: 1fr 1fr; }
+.lp-vs-table thead td { display: none; }
+.lp-vs-table thead th { padding: 18px 16px 6px; font-family: var(--font-display); font-size: clamp(16px, 4.6vw, 22px); font-weight: 800; text-align: center; color: var(--ink); min-width: 0; display: flex; align-items: center; justify-content: center; gap: 6px; }
+.lp-vs-table thead th:last-child { color: var(--shared); }
+.lp-vs-table tbody tr { padding-top: 26px; }
+.lp-vs-table tbody tr::before { content: ""; position: absolute; left: 16px; right: 16px; top: 13px; border-top: 1px dashed color-mix(in srgb, var(--muted) 45%, transparent); }
+.lp-vs-table tbody th { position: absolute; left: 0; right: 0; top: 0; display: flex; justify-content: center; font-weight: 700; }
+.lp-vs-table tbody th span { padding: 3px 12px; border-radius: 999px; background: var(--periwinkle); color: var(--on-pastel); font-size: 13px; line-height: 1.5; white-space: nowrap; }
+.lp-vs-table tbody td { padding: 10px 14px 16px; text-align: center; font-size: 15px; line-height: 1.35; text-wrap: balance; color: var(--muted); overflow-wrap: anywhere; }
+.lp-vs-table tbody td:last-child { color: var(--lp-night-ink); font-weight: 700; }
+.lp-vs-table tbody tr:last-child td { padding-bottom: 22px; }
+.lp-vs-note { max-width: 760px; margin: 16px 0 0; font-size: 15px; color: var(--muted); }
+@media (min-width: 700px) { .lp-vs-table tbody td { font-size: 17px; padding: 12px 24px 20px; } }
