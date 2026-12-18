@@ -33,10 +33,10 @@ export type Accent = (typeof ACCENTS)[number]["id"];
  */
 export const LOOKS = [
   { id: "paper", label: msg("Paper"), canvas: ["#FFF7F3", "#1A1225"] },
-  { id: "dusk", label: msg("Dusk"), canvas: ["#F3EEFB", "#15122A"] },
-  { id: "meadow", label: msg("Meadow"), canvas: ["#EEF3E4", "#121A14"] },
-  { id: "sky", label: msg("Sky"), canvas: ["#E9F1FA", "#0E1621"] },
-  { id: "sand", label: msg("Sand"), canvas: ["#F7EFE2", "#1C1712"] },
+  { id: "dusk", label: msg("Dusk"), canvas: ["#F2F0F9", "#121428"] },
+  { id: "meadow", label: msg("Meadow"), canvas: ["#EFF2E9", "#101712"] },
+  { id: "sky", label: msg("Sky"), canvas: ["#EBF2F9", "#0D1520"] },
+  { id: "sand", label: msg("Sand"), canvas: ["#F6F0E6", "#1B1712"] },
 ] as const;
 export type Look = (typeof LOOKS)[number]["id"];
 export type TextSize = "s" | "m" | "l" | "xl";
