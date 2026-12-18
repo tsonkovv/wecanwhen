@@ -610,96 +610,116 @@ html[data-look="sand"] [data-astryx-theme], [data-look-swatch="sand"] {
 
 
 
-/* Liquid Glass (WCW-152, Plamen 2026-12-18: "come close to Apple Liquid Glass, different
-   tones"). Every style, Paper included, is a soft wallpaper of three colour glows on a
-   fixed layer under the app (.shell::before, never behind text as an image), and the
-   cards are panes of glass over it: a see-through fill that takes the glow's tone, a
-   bright rim and a specular line along the top. The glows are already soft, so cards
-   need no blur (cheap on phones); floating chrome (tab bar, sheets, popovers) keeps its
-   real blur. Fills stay thick enough for 4.5:1 over the brightest glow (contrast.cjs
-   measures against the style's base colour). Under prefers-reduced-transparency the
-   cards go solid again (below). */
+/* Liquid Glass (WCW-152, Plamen 2026-12-18: "come close to Apple Liquid Glass with
+   different tones", then "do it better"). Every style, Paper included, is a wallpaper
+   of four colour glows on a fixed layer under the app (.shell::before, never an image
+   behind text) and the app's surfaces are glass over it:
+   - cards: a see-through fill, the backdrop saturated so the glow's colour comes through
+     (vibrancy), a light-catching edge (bright top-left, soft bottom-right) and a lift;
+   - chips, fields and secondary buttons: thinner glass (the surface token);
+   - tab bar, sheets, popovers: their own blurred glass, a little thicker;
+   - accent buttons: tinted glass with a gloss line and an inner shade.
+   Grey and accent text are a step stronger per style so 4.5:1 holds on the brightest
+   spot where two glows overlap, under a card or straight on the page. contrast.cjs
+   measures against the base colour, so the glows were checked by hand (WCW-152 PR).
+   Under prefers-reduced-transparency everything goes solid again (below). */
 html:not([data-look]) body:has(.shell), html:not([data-look]):has(.shell) { background: light-dark(#F8F3F8, #140E1D); }
 html:not([data-look]) .shell, [data-look-swatch="paper"] {
-  --look-pattern: radial-gradient(62% 46% at 8% 4%, light-dark(#C9A2F5B3, #5E33A0B3), transparent 72%), radial-gradient(58% 42% at 100% 42%, light-dark(#FFB48FB3, #8A3A5CB3), transparent 72%), radial-gradient(75% 46% at 18% 102%, light-dark(#F0A6E6B3, #33358AB3), transparent 72%);
+  --look-pattern: radial-gradient(75% 60% at 0% 0%, light-dark(#B99BFFCC, #6A35C09E), transparent 70%), radial-gradient(70% 55% at 100% 30%, light-dark(#FFA987CC, #A0405F9E), transparent 70%), radial-gradient(80% 55% at 0% 78%, light-dark(#FF9ED8CC, #3B3FA89E), transparent 70%), radial-gradient(70% 50% at 100% 100%, light-dark(#A9C8FFCC, #8A35909E), transparent 70%);
   --look-size: auto;
 }
 html:not([data-look]) .shell {
-  --color-background-card: light-dark(rgba(255, 255, 255, .58), color-mix(in oklch, #261B36 58%, transparent));
-  --color-background-muted: light-dark(rgba(255, 255, 255, .38), color-mix(in oklch, #261B36 40%, transparent));
-  /* Vibrancy: grey and accent text a step stronger, so it holds 4.5:1 right on a glow. */
-  --color-text-secondary: light-dark(#574C6B, #C9BEDC); --color-icon-secondary: light-dark(#574C6B, #C9BEDC);
-  --color-text-accent: light-dark(#4A2E8A, #D9C2F7); --color-icon-accent: light-dark(#4A2E8A, #D9C2F7);
+  --color-background-card: light-dark(rgba(255, 255, 255, 0.5), color-mix(in oklch, #261B36 50%, transparent));
+  --color-background-surface: light-dark(rgba(255, 255, 255, .55), color-mix(in oklch, #261B36 55%, transparent));
+  --color-background-muted: light-dark(rgba(255, 255, 255, .34), color-mix(in oklch, #261B36 36%, transparent));
+  --glass-fill: light-dark(rgba(255, 255, 255, .6), color-mix(in oklch, #261B36 66%, transparent));
+  --glass-fill-thick: light-dark(rgba(255, 255, 255, .8), color-mix(in oklch, #261B36 84%, transparent));
+  --color-text-secondary: light-dark(#433A57, #D6CCE6); --color-icon-secondary: light-dark(#433A57, #D6CCE6);
+  --color-text-accent: light-dark(#3A2270, #E2D0FA); --color-icon-accent: light-dark(#3A2270, #E2D0FA);
 }
 html:not([data-look]) .shell .today-widget, html:not([data-look]) .shell .week-strip {
-  --color-background-green: light-dark(color-mix(in oklch, #F2F8C9 72%, transparent), color-mix(in oklch, #12372A 78%, transparent));
+  --color-background-green: light-dark(color-mix(in oklch, #F2F8C9 70%, transparent), color-mix(in oklch, #12372A 76%, transparent));
 }
 html[data-look="dusk"] .shell, [data-look-swatch="dusk"] {
-  --look-pattern: radial-gradient(62% 46% at 8% 4%, light-dark(#9DA8FFB3, #3542B0B3), transparent 72%), radial-gradient(58% 42% at 100% 42%, light-dark(#FFAD96B3, #85364AB3), transparent 72%), radial-gradient(75% 46% at 18% 102%, light-dark(#C9A6F7B3, #5A36A0B3), transparent 72%);
+  --look-pattern: radial-gradient(75% 60% at 0% 0%, light-dark(#8C9BFFCC, #3D4CD09E), transparent 70%), radial-gradient(70% 55% at 100% 30%, light-dark(#FF9C86CC, #A3404F9E), transparent 70%), radial-gradient(80% 55% at 0% 78%, light-dark(#C59BFFCC, #6A3ACB9E), transparent 70%), radial-gradient(70% 50% at 100% 100%, light-dark(#FFC37ACC, #8A53209E), transparent 70%);
   --look-size: auto;
 }
 html[data-look="dusk"] .shell {
-  --color-background-card: light-dark(rgba(255, 255, 255, .58), color-mix(in oklch, #1C1F3B 58%, transparent));
-  --color-background-muted: light-dark(rgba(255, 255, 255, .38), color-mix(in oklch, #1C1F3B 40%, transparent));
-  /* Vibrancy: grey and accent text a step stronger, so it holds 4.5:1 right on a glow. */
-  --color-text-secondary: light-dark(#454868, #BEC1DF); --color-icon-secondary: light-dark(#454868, #BEC1DF);
-  --color-text-accent: light-dark(#2A3487, #C0CAFF); --color-icon-accent: light-dark(#2A3487, #C0CAFF);
+  --color-background-card: light-dark(rgba(255, 255, 255, 0.5), color-mix(in oklch, #1C1F3B 50%, transparent));
+  --color-background-surface: light-dark(rgba(255, 255, 255, .55), color-mix(in oklch, #1C1F3B 55%, transparent));
+  --color-background-muted: light-dark(rgba(255, 255, 255, .34), color-mix(in oklch, #1C1F3B 36%, transparent));
+  --glass-fill: light-dark(rgba(255, 255, 255, .6), color-mix(in oklch, #1C1F3B 66%, transparent));
+  --glass-fill-thick: light-dark(rgba(255, 255, 255, .8), color-mix(in oklch, #1C1F3B 84%, transparent));
+  --color-text-secondary: light-dark(#353858, #CDD0EA); --color-icon-secondary: light-dark(#353858, #CDD0EA);
+  --color-text-accent: light-dark(#212970, #CDD5FF); --color-icon-accent: light-dark(#212970, #CDD5FF);
 }
 html[data-look="dusk"] .shell .today-widget, html[data-look="dusk"] .shell .week-strip {
-  --color-background-green: light-dark(color-mix(in oklch, #FFE6D2 72%, transparent), color-mix(in oklch, #4E211A 78%, transparent));
+  --color-background-green: light-dark(color-mix(in oklch, #FFE6D2 70%, transparent), color-mix(in oklch, #4E211A 76%, transparent));
 }
 html[data-look="meadow"] .shell, [data-look-swatch="meadow"] {
-  --look-pattern: radial-gradient(62% 46% at 8% 4%, light-dark(#9FE3B0B3, #237048B3), transparent 72%), radial-gradient(58% 42% at 100% 42%, light-dark(#D6EE80B3, #4C6A1CB3), transparent 72%), radial-gradient(75% 46% at 18% 102%, light-dark(#93DCD3B3, #16605EB3), transparent 72%);
+  --look-pattern: radial-gradient(75% 60% at 0% 0%, light-dark(#8EE0A8CC, #1B6B449E), transparent 70%), radial-gradient(70% 55% at 100% 30%, light-dark(#D4F06ACC, #4A6A169E), transparent 70%), radial-gradient(80% 55% at 0% 78%, light-dark(#7FD9D0CC, #10685F9E), transparent 70%), radial-gradient(70% 50% at 100% 100%, light-dark(#BFE8FFCC, #20507F9E), transparent 70%);
   --look-size: auto;
 }
 html[data-look="meadow"] .shell {
-  --color-background-card: light-dark(rgba(255, 255, 255, .58), color-mix(in oklch, #18221B 58%, transparent));
-  --color-background-muted: light-dark(rgba(255, 255, 255, .38), color-mix(in oklch, #18221B 40%, transparent));
-  /* Vibrancy: grey and accent text a step stronger, so it holds 4.5:1 right on a glow. */
-  --color-text-secondary: light-dark(#45544A, #BCCDBE); --color-icon-secondary: light-dark(#45544A, #BCCDBE);
-  --color-text-accent: light-dark(#1F5036, #AEE0BE); --color-icon-accent: light-dark(#1F5036, #AEE0BE);
+  --color-background-card: light-dark(rgba(255, 255, 255, 0.5), color-mix(in oklch, #18221B 50%, transparent));
+  --color-background-surface: light-dark(rgba(255, 255, 255, .55), color-mix(in oklch, #18221B 55%, transparent));
+  --color-background-muted: light-dark(rgba(255, 255, 255, .34), color-mix(in oklch, #18221B 36%, transparent));
+  --glass-fill: light-dark(rgba(255, 255, 255, .6), color-mix(in oklch, #18221B 66%, transparent));
+  --glass-fill-thick: light-dark(rgba(255, 255, 255, .8), color-mix(in oklch, #18221B 84%, transparent));
+  --color-text-secondary: light-dark(#3B4A40, #D2E0D3); --color-icon-secondary: light-dark(#3B4A40, #D2E0D3);
+  --color-text-accent: light-dark(#1A4730, #C6EED3); --color-icon-accent: light-dark(#1A4730, #C6EED3);
 }
 html[data-look="meadow"] .shell .today-widget, html[data-look="meadow"] .shell .week-strip {
-  --color-background-green: light-dark(color-mix(in oklch, #FCE3EA 72%, transparent), color-mix(in oklch, #481A37 78%, transparent));
+  --color-background-green: light-dark(color-mix(in oklch, #FCE3EA 70%, transparent), color-mix(in oklch, #481A37 76%, transparent));
 }
 html[data-look="sky"] .shell, [data-look-swatch="sky"] {
-  --look-pattern: radial-gradient(62% 46% at 8% 4%, light-dark(#8EC9FFB3, #2459A8B3), transparent 72%), radial-gradient(58% 42% at 100% 42%, light-dark(#9AE6DCB3, #127070B3), transparent 72%), radial-gradient(75% 46% at 18% 102%, light-dark(#B8B2FFB3, #4238A0B3), transparent 72%);
+  --look-pattern: radial-gradient(75% 60% at 0% 0%, light-dark(#7CC2FFCC, #2458B09E), transparent 70%), radial-gradient(70% 55% at 100% 30%, light-dark(#84E6D8CC, #0E6A6A9E), transparent 70%), radial-gradient(80% 55% at 0% 78%, light-dark(#AFA6FFCC, #4C3FC09E), transparent 70%), radial-gradient(70% 50% at 100% 100%, light-dark(#FFD7A8CC, #7A4F809E), transparent 70%);
   --look-size: auto;
 }
 html[data-look="sky"] .shell {
-  --color-background-card: light-dark(rgba(255, 255, 255, .58), color-mix(in oklch, #15202E 58%, transparent));
-  --color-background-muted: light-dark(rgba(255, 255, 255, .38), color-mix(in oklch, #15202E 40%, transparent));
-  /* Vibrancy: grey and accent text a step stronger, so it holds 4.5:1 right on a glow. */
-  --color-text-secondary: light-dark(#3F5068, #BCCBDC); --color-icon-secondary: light-dark(#3F5068, #BCCBDC);
-  --color-text-accent: light-dark(#174A82, #B4D6F9); --color-icon-accent: light-dark(#174A82, #B4D6F9);
+  --color-background-card: light-dark(rgba(255, 255, 255, 0.5), color-mix(in oklch, #15202E 50%, transparent));
+  --color-background-surface: light-dark(rgba(255, 255, 255, .55), color-mix(in oklch, #15202E 55%, transparent));
+  --color-background-muted: light-dark(rgba(255, 255, 255, .34), color-mix(in oklch, #15202E 36%, transparent));
+  --glass-fill: light-dark(rgba(255, 255, 255, .6), color-mix(in oklch, #15202E 66%, transparent));
+  --glass-fill-thick: light-dark(rgba(255, 255, 255, .8), color-mix(in oklch, #15202E 84%, transparent));
+  --color-text-secondary: light-dark(#36465C, #D3DEEA); --color-icon-secondary: light-dark(#36465C, #D3DEEA);
+  --color-text-accent: light-dark(#143F70, #CCE4FB); --color-icon-accent: light-dark(#143F70, #CCE4FB);
 }
 html[data-look="sky"] .shell .today-widget, html[data-look="sky"] .shell .week-strip {
-  --color-background-green: light-dark(color-mix(in oklch, #FFF3BF 72%, transparent), color-mix(in oklch, #0E334F 78%, transparent));
+  --color-background-green: light-dark(color-mix(in oklch, #FFF3BF 70%, transparent), color-mix(in oklch, #0E334F 76%, transparent));
 }
 html[data-look="sand"] .shell, [data-look-swatch="sand"] {
-  --look-pattern: radial-gradient(62% 46% at 8% 4%, light-dark(#FFC97AB3, #8A5616B3), transparent 72%), radial-gradient(58% 42% at 100% 42%, light-dark(#FFAE9CB3, #873530B3), transparent 72%), radial-gradient(75% 46% at 18% 102%, light-dark(#F3D99AB3, #624A1CB3), transparent 72%);
+  --look-pattern: radial-gradient(75% 60% at 0% 0%, light-dark(#FFC36BCC, #84501A9E), transparent 70%), radial-gradient(70% 55% at 100% 30%, light-dark(#FF9F8ECC, #8A34309E), transparent 70%), radial-gradient(80% 55% at 0% 78%, light-dark(#F7D27FCC, #7A5A189E), transparent 70%), radial-gradient(70% 50% at 100% 100%, light-dark(#E7B6FFCC, #6A3A8A9E), transparent 70%);
   --look-size: auto;
 }
 html[data-look="sand"] .shell {
-  --color-background-card: light-dark(rgba(255, 255, 255, .58), color-mix(in oklch, #26211B 58%, transparent));
-  --color-background-muted: light-dark(rgba(255, 255, 255, .38), color-mix(in oklch, #26211B 40%, transparent));
-  /* Vibrancy: grey and accent text a step stronger, so it holds 4.5:1 right on a glow. */
-  --color-text-secondary: light-dark(#574A3E, #D0C3B3); --color-icon-secondary: light-dark(#574A3E, #D0C3B3);
-  --color-text-accent: light-dark(#135455, #A6E0DA); --color-icon-accent: light-dark(#135455, #A6E0DA);
+  --color-background-card: light-dark(rgba(255, 255, 255, 0.5), color-mix(in oklch, #26211B 50%, transparent));
+  --color-background-surface: light-dark(rgba(255, 255, 255, .55), color-mix(in oklch, #26211B 55%, transparent));
+  --color-background-muted: light-dark(rgba(255, 255, 255, .34), color-mix(in oklch, #26211B 36%, transparent));
+  --glass-fill: light-dark(rgba(255, 255, 255, .6), color-mix(in oklch, #26211B 66%, transparent));
+  --glass-fill-thick: light-dark(rgba(255, 255, 255, .8), color-mix(in oklch, #26211B 84%, transparent));
+  --color-text-secondary: light-dark(#4C4036, #E2D7CA); --color-icon-secondary: light-dark(#4C4036, #E2D7CA);
+  --color-text-accent: light-dark(#104849, #BEEAE5); --color-icon-accent: light-dark(#104849, #BEEAE5);
 }
 html[data-look="sand"] .shell .today-widget, html[data-look="sand"] .shell .week-strip {
-  --color-background-green: light-dark(color-mix(in oklch, #EEE5FB 72%, transparent), color-mix(in oklch, #372552 78%, transparent));
+  --color-background-green: light-dark(color-mix(in oklch, #EEE5FB 70%, transparent), color-mix(in oklch, #372552 76%, transparent));
 }
-/* Glass rim on cards: the same four layers as --shadow-low (contact, key, edge, specular),
-   so a press still interpolates. */
+/* The glass itself. Four layers each, like the theme's depth tokens, so presses still
+   interpolate: contact, lift, light-catching top-left edge, soft bottom-right edge. */
 .shell {
-  --shadow-low: 0 1px 1px light-dark(rgba(46, 22, 73, .05), rgba(8, 4, 14, .45)),
-    0 10px 26px -10px light-dark(rgba(46, 22, 73, .22), rgba(8, 4, 14, .7)),
-    inset 0 0 0 1px light-dark(rgba(255, 255, 255, .7), rgba(255, 255, 255, .1)),
-    inset 0 1px 0 light-dark(rgba(255, 255, 255, .95), rgba(255, 255, 255, .2));
+  --shadow-low: 0 1px 2px light-dark(rgba(46, 22, 73, .06), rgba(8, 4, 14, .45)),
+    0 12px 30px -12px light-dark(rgba(46, 22, 73, .26), rgba(8, 4, 14, .75)),
+    inset 1.5px 1.5px 0 -.5px light-dark(rgba(255, 255, 255, .95), rgba(255, 255, 255, .26)),
+    inset -1px -1px 0 light-dark(rgba(255, 255, 255, .45), rgba(255, 255, 255, .07));
+  --shadow-accent: 0 1px 1px light-dark(rgba(46, 22, 73, .18), rgba(8, 4, 14, .5)),
+    0 8px 20px -8px color-mix(in oklch, var(--color-accent) 75%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, .42),
+    inset 0 -3px 6px -2px light-dark(rgba(8, 4, 14, .22), rgba(46, 22, 73, .22));
 }
+.shell .astryx-card { -webkit-backdrop-filter: blur(14px) saturate(1.7); backdrop-filter: blur(14px) saturate(1.7); }
 @media (prefers-reduced-transparency: reduce) {
-  .shell { --color-background-card: var(--color-background-surface); }
+  .shell { --color-background-card: light-dark(#FFFFFF, #261B36); --color-background-surface: light-dark(#FFFFFF, #261B36); --color-background-muted: light-dark(#F1ECF6, #2E2442); --glass-fill: var(--color-background-surface); --glass-fill-thick: var(--color-background-surface); }
+  .shell .astryx-card { -webkit-backdrop-filter: none; backdrop-filter: none; }
   .shell .today-widget, .shell .week-strip { --color-background-green: light-dark(#F2F8C9, #12372A); }
 }
 
