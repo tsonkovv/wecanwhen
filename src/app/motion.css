@@ -10,13 +10,13 @@
    floating cards arrive in story order (Alex is free → Sat 19:00 confirmed) and
    keep their gentle bob. */
 @media (prefers-reduced-motion: no-preference) {
-  .lp-hero-copy > * { animation: lp-m-rise 640ms cubic-bezier(.23, 1, .32, 1) both; }
-  .lp-hero-copy > :nth-child(2) { animation-delay: 60ms; }
-  .lp-hero-copy > :nth-child(3) { animation-delay: 120ms; }
-  .lp-hero-copy > :nth-child(4) { animation-delay: 180ms; }
-  .lp-hero-copy > :nth-child(5) { animation-delay: 240ms; }
-  .lp-hero-copy > :nth-child(n + 6) { animation-delay: 300ms; }
-  .lp-hero-art, .lp-tour { animation: lp-m-settle 900ms cubic-bezier(.23, 1, .32, 1) 120ms both; }
+  .lp-poster-copy > * { animation: lp-m-rise 640ms cubic-bezier(.23, 1, .32, 1) both; }
+  .lp-poster-copy > :nth-child(2) { animation-delay: 60ms; }
+  .lp-poster-copy > :nth-child(3) { animation-delay: 120ms; }
+  .lp-poster-copy > :nth-child(4) { animation-delay: 180ms; }
+  .lp-poster-copy > :nth-child(5) { animation-delay: 240ms; }
+  .lp-poster-copy > :nth-child(n + 6) { animation-delay: 300ms; }
+  .lp-tour { animation: lp-m-settle 900ms cubic-bezier(.23, 1, .32, 1) 120ms both; }
   .lp-float-2 { animation: lp-m-pop 520ms cubic-bezier(.34, 1.56, .64, 1) 700ms both, lp-bob 6s ease-in-out 1.3s infinite; }
   .lp-float-1 { animation: lp-m-pop 520ms cubic-bezier(.34, 1.56, .64, 1) 1150ms both, lp-bob 5s ease-in-out 1.7s infinite; }
   .lp-float-1 .lp-float-icon { animation: lp-m-tick 420ms cubic-bezier(.34, 1.56, .64, 1) 1450ms both; }

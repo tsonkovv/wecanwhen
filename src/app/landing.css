@@ -719,36 +719,68 @@
 /* The app icon gives a small jiggle now and then, like icons on a Home Screen being moved: "this goes on your phone". */
 @keyframes lp-get-wiggle { 0%, 88%, 100% { rotate: 0deg; } 90% { rotate: -7deg; } 93% { rotate: 6deg; } 96% { rotate: -3deg; } }
 
-/* ---------- Hero feature tour (Plamen 2026-12-18: show every feature, not just Find time) ----------
-   HeroTour.tsx + TourPlay.tsx. No script: a sideways row of screens that snaps.
-   With script: tabs switch it, autoplay fills the active tab like a story bar. */
-.lp-tour { --tour-ms: 3800ms; position: relative; display: grid; gap: 16px; min-width: 0; justify-items: center; }
-.lp-tour-tabs { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; max-width: 520px; }
+/* ---------- Short landing (Plamen 2026-12-18: "short, straight", a bored visitor leaves in 3 s) ----------
+   The poster: a night panel with one line, one lime button and the app already
+   playing (HeroTour.tsx + TourPlay.tsx). Same panel in light and dark themes. */
+.lp-poster {
+  position: relative; isolation: isolate; overflow: hidden;
+  margin: 4px 12px 0; padding: 32px 20px 28px; border-radius: 32px;
+  background: radial-gradient(120% 90% at 50% 0%, var(--lp-night-glow) 0%, var(--lp-night-2) 70%);
+  color: var(--lp-night-text); display: grid; gap: 28px; justify-items: center; text-align: center;
+  box-shadow: var(--lp-shadow-panel);
+}
+.lp-poster::before {
+  content: ""; position: absolute; inset: -30%; z-index: -1; pointer-events: none;
+  background: radial-gradient(35% 35% at 20% 25%, rgba(169, 139, 247, .45), transparent 70%), radial-gradient(30% 30% at 80% 75%, rgba(255, 159, 127, .3), transparent 70%);
+  animation: lp-drift 22s ease-in-out infinite alternate;
+}
+.lp-poster-copy { display: grid; gap: 14px; justify-items: center; min-width: 0; max-width: 100%; }
+.lp .lp-poster h1 { margin: 0; color: var(--lp-night-ink); font-size: clamp(38px, 10.4vw, 80px); line-height: .98; font-weight: 800; letter-spacing: -0.035em; max-width: 11ch; text-wrap: balance; }
+.lp-poster-lead { margin: 0; font-size: clamp(17px, 2vw, 21px); line-height: 1.4; color: var(--lp-night-muted); max-width: 30ch; text-wrap: balance; }
+.lp-poster .lp-cta-row { margin-top: 8px; flex-direction: column; align-items: center; gap: 10px; width: 100%; }
+.lp-poster .lp-cta-row .lp-btn { width: 100%; max-width: 360px; }
+.lp-poster .lp-get { color: var(--lp-night-ink); }
+.lp-poster .lp-get-text b { text-decoration-color: rgba(255, 255, 255, .4); }
+.lp-poster .lp-get-text small { color: var(--lp-night-faint); }
+@media (min-width: 980px) {
+  .lp-poster { margin: 8px max(20px, calc((100% - var(--lp-max)) / 2)) 0; padding: 64px 64px 56px; grid-template-columns: 1.1fr 1fr; align-items: center; gap: 48px; text-align: left; justify-items: start; border-radius: 40px; }
+  .lp-poster-copy { justify-items: start; gap: 20px; }
+  .lp-poster .lp-cta-row { align-items: flex-start; }
+  .lp-poster .lp-cta-row .lp-btn { width: auto; }
+}
+
+/* the tour inside the poster */
+.lp-tour { --tour-ms: 3800ms; position: relative; display: grid; gap: 16px; min-width: 0; width: 100%; justify-items: center; }
+.lp-tour-stage { position: relative; width: 100%; min-width: 0; }
+.lp-tour-track { list-style: none; margin: 0; padding: 0; display: flex; overflow-x: auto; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none; }
+.lp-tour-track::-webkit-scrollbar { display: none; }
+.lp-tour-slide { flex: 0 0 100%; scroll-snap-align: center; scroll-snap-stop: always; display: grid; justify-items: center; gap: 14px; padding: 4px 0; }
+/* the top of each screen, fading into the panel, so the line under it stays on screen */
+.lp-tour .lp-screen-hero { --w: 250px; transform: none; animation: none; max-height: 400px; overflow: hidden; padding-bottom: 0; border-end-start-radius: 0; border-end-end-radius: 0; box-shadow: 0 0 0 1px rgba(255, 255, 255, .14), 0 30px 80px -20px rgba(0, 0, 0, .6); -webkit-mask-image: linear-gradient(to bottom, #000 80%, transparent); mask-image: linear-gradient(to bottom, #000 80%, transparent); }
+@media (min-width: 980px) { .lp-tour .lp-screen-hero { --w: 300px; max-height: 500px; } }
+.lp-tour-line { margin: 0; max-width: 28ch; text-align: center; font-family: var(--font-display); font-size: 19px; font-weight: 700; line-height: 1.25; color: var(--lp-night-ink); text-wrap: balance; }
+.lp-tour-tabs { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; max-width: 420px; }
 .lp-tour-tab {
   position: relative; overflow: hidden; flex: none; display: inline-flex; align-items: center; min-height: 40px; padding: 0 14px;
-  border-radius: 999px; background: var(--surface); border: 1px solid var(--border); color: var(--ink);
+  border-radius: 999px; background: rgba(255, 255, 255, .09); border: 1px solid rgba(255, 255, 255, .16); color: var(--lp-night-text);
   font-size: 14px; font-weight: 700; text-decoration: none; white-space: nowrap; transition: background-color 150ms, color 150ms, border-color 150ms;
 }
 .lp-tour-tab span { position: relative; z-index: 1; }
-.lp-tour-tab[aria-current="true"] { background: var(--ink); border-color: var(--ink); color: var(--canvas); }
-.lp-tour-tab:focus-visible { outline: 2px solid var(--violet); outline-offset: 2px; }
-@media (hover: hover) { .lp-tour-tab:not([aria-current="true"]):hover { border-color: var(--violet); } }
+.lp-tour-tab[aria-current="true"] { background: var(--shared); border-color: var(--shared); color: var(--on-pastel); }
+.lp-tour-tab:focus-visible { outline: 2px solid var(--shared); outline-offset: 2px; }
+@media (hover: hover) { .lp-tour-tab:not([aria-current="true"]):hover { border-color: rgba(255, 255, 255, .5); } }
 /* the story bar: a thin line along the bottom of the active tab while the tour plays itself */
 .lp-tour-tab i { position: absolute; left: 12px; right: 12px; bottom: 5px; height: 2px; border-radius: 2px; background: currentColor; opacity: 0; transform: scaleX(0); transform-origin: left; }
 .lp-tour.is-auto.is-tick .lp-tour-tab[aria-current="true"] i { opacity: .55; animation: lp-tour-fill var(--tour-ms) linear both; }
 @keyframes lp-tour-fill { to { transform: scaleX(1); } }
 
-.lp-tour-stage { position: relative; width: 100%; min-width: 0; }
-.lp-tour-stage .lp-hero-glow { inset: 6% 8% 14%; }
-.lp-tour-track { position: relative; z-index: 1; list-style: none; margin: 0; padding: 0; display: flex; overflow-x: auto; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none; }
-.lp-tour-track::-webkit-scrollbar { display: none; }
-.lp-tour-slide { flex: 0 0 100%; scroll-snap-align: center; scroll-snap-stop: always; display: grid; justify-items: center; gap: 14px; padding: 4px 0 8px; }
-/* the top of each screen, fading out, so the line under it stays on screen */
-.lp-tour .lp-screen-hero { transform: none; animation: none; max-height: 540px; overflow: hidden; padding-bottom: 0; border-end-start-radius: 0; border-end-end-radius: 0; -webkit-mask-image: linear-gradient(to bottom, #000 82%, transparent); mask-image: linear-gradient(to bottom, #000 82%, transparent); }
-.lp-tour-line { margin: 0; max-width: 30ch; text-align: center; font-size: 16px; font-weight: 600; line-height: 1.4; color: var(--ink); text-wrap: balance; }
-@media (max-width: 699px) {
-  /* phones: one row of tabs that scrolls sideways, full width */
-  .lp-tour-tabs { flex-wrap: nowrap; justify-content: flex-start; max-width: none; width: calc(100% + 40px); margin-inline: -20px; padding: 2px 20px; overflow-x: auto; scrollbar-width: none; }
-  .lp-tour-tabs::-webkit-scrollbar { display: none; }
-  .lp-tour .lp-screen-hero { --w: 250px; max-height: 420px; }
-}
+/* try it with a link: one card, words and the real result */
+.lp-try { display: grid; gap: 24px; align-items: center; }
+.lp-try-copy { display: grid; gap: 14px; justify-items: start; }
+.lp-try > * { min-width: 0; }
+.lp-try-copy .lp-btn { white-space: normal; text-align: center; padding-block: 10px; max-width: 100%; }
+.lp-try-copy h2 { margin: 0; text-wrap: balance; overflow-wrap: anywhere; }
+.lp-try-copy p { margin: 0; font-size: 18px; color: var(--muted); max-width: 40ch; }
+.lp-screen-try { --w: 250px; justify-self: center; max-height: 330px; overflow: hidden; padding-bottom: 0; border-end-start-radius: 0; border-end-end-radius: 0; -webkit-mask-image: linear-gradient(to bottom, #000 78%, transparent); mask-image: linear-gradient(to bottom, #000 78%, transparent); }
+@media (min-width: 860px) { .lp-try { grid-template-columns: 1.2fr 1fr; } .lp-screen-try { --w: 290px; max-height: 400px; } }
+@media (max-width: 699px) { .lp-try { padding-top: 48px; padding-bottom: 24px; } .lp-try-copy .lp-btn { width: 100%; } }

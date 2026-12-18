@@ -4,8 +4,8 @@ import { m, siteT, type SiteLang } from "@/lib/site";
 
 /*
  * The hero's feature tour (Plamen 2026-12-18: "looks like we have only one
- * feature"). One phone, every part of the app: a row of feature tabs, the real
- * screen, one line on what it does. Each tab fills like a story bar while its
+ * feature"). One phone, every part of the app: the real screen, one line on
+ * what it does, and the feature names under it as tabs. Each tab fills like a story bar while its
  * screen is up, then the next one comes in.
  *
  * Works with no script: the screens are a sideways row that snaps, and the tabs
@@ -31,16 +31,7 @@ export function HeroTour({ lang = "en" }: { lang?: SiteLang }) {
   return (
     <div className="lp-tour" aria-roledescription={t("carousel")} aria-label={t("Everything in WeCanWhen")}>
       <TourPlay />
-      <nav className="lp-tour-tabs" aria-label={t("Features")}>
-        {TOUR.map((s, i) => (
-          <a key={s.id} href={`#tour-${s.id}`} className="lp-tour-tab" aria-current={i === 0 ? "true" : undefined} data-i={i}>
-            <span>{t(s.tab)}</span>
-            <i aria-hidden />
-          </a>
-        ))}
-      </nav>
       <div className="lp-tour-stage">
-        <div className="lp-hero-glow" aria-hidden />
         <ul className="lp-tour-track">
           {TOUR.map((s, i) => (
             <li key={s.id} id={`tour-${s.id}`} className="lp-tour-slide" aria-label={t("{n} of {total}", { n: i + 1, total: TOUR.length })}>
@@ -50,6 +41,14 @@ export function HeroTour({ lang = "en" }: { lang?: SiteLang }) {
           ))}
         </ul>
       </div>
+      <nav className="lp-tour-tabs" aria-label={t("Features")}>
+        {TOUR.map((s, i) => (
+          <a key={s.id} href={`#tour-${s.id}`} className="lp-tour-tab" aria-current={i === 0 ? "true" : undefined} data-i={i}>
+            <span>{t(s.tab)}</span>
+            <i aria-hidden />
+          </a>
+        ))}
+      </nav>
     </div>
   );
 }

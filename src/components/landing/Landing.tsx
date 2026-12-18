@@ -1,4 +1,3 @@
-import type { CSSProperties } from "react";
 import Link from "next/link";
 import { BRAND } from "@/lib/brand";
 import { Icon } from "@/components/Icon";
@@ -6,8 +5,6 @@ import { OpenAppLink } from "@/components/landing/OpenAppLink";
 import { InstallNudge } from "@/components/landing/InstallNudge";
 import { AppScreen } from "@/components/landing/AppScreen";
 import { HeroTour } from "@/components/landing/HeroTour";
-import { TogetherHook } from "@/components/landing/TogetherHook";
-import { FeatureShowcase } from "@/components/landing/FeatureShowcase";
 import { PricingPlans } from "@/components/landing/PricingPlans";
 import { LifetimeBar } from "@/components/landing/LifetimeBar";
 import { StandaloneRedirect } from "@/components/landing/StandaloneRedirect";
@@ -15,20 +12,16 @@ import { SiteLangBoot } from "@/components/landing/SiteLangBoot";
 import { MobileMenu } from "@/components/landing/MobileMenu";
 import { SiteFooter } from "@/components/landing/SiteFooter";
 import { SiteLangProvider } from "@/components/landing/SiteLang";
-import { HookPlay } from "@/components/landing/HookPlay";
 import { InstallShow } from "@/components/landing/InstallShow";
 import { siteDict, siteT, SITE_LANG_INFO, type SiteLang } from "@/lib/site";
 
 /**
  * The landing page in one language (English at /, the others at /cs, /pl, /uk,
  * /bg). Every visible string goes through `t`, English text as the key
- * (src/lib/site/messages/*.json). Order (2026-12-18, Plamen: show every feature):
- * hero with the feature tour, the problem, every feature + a start button, Free
- * Together (no sign-up), privacy, price, install, questions.
+ * (src/lib/site/messages/*.json). Short on purpose (Plamen 2026-12-18: a bored
+ * visitor leaves in 3 seconds): the poster (one line, one button, the app
+ * playing), try it with a link, price, install, questions. Nothing else.
  */
-/** When each chat message starts arriving, in ms (the chat plays in motion.css). */
-const CHAT_AT = [0, 1000, 2000, 2900, 3500];
-
 export function Landing({ lang }: { lang: SiteLang }) {
   const t = siteT(lang);
   const home = SITE_LANG_INFO[lang].path;
@@ -46,21 +39,12 @@ export function Landing({ lang }: { lang: SiteLang }) {
     offers: { "@type": "Offer", price: "0", priceCurrency: "EUR" },
   };
 
-  const chat: { who: string; text: string; me?: boolean }[] = [
-    { who: "Mia", text: t("We need to catch up!! When are you all free?") },
-    { who: "Alex", text: t("Next week maybe? I’m on nights till Thursday") },
-    { who: "Sam", text: t("Weekend works. Wait, not Saturday") },
-    { who: t("You"), text: t("Sunday?"), me: true },
-    { who: "Mia", text: t("Ahh Sunday’s my mum’s. Let’s just do sometime soon 😅") },
-  ];
-
   const faqs = [
     { q: t("Is it really free?"), a: t("Yes. Shared spaces, Find time, painting your shifts, polls, shopping, to-dos and cost splitting are free. Pro adds more room and extras for one shared space, priced per space, never per person. Any shared space can try Pro free for 7 days, with no card and nothing to cancel.") },
     { q: t("Do I need to download it from an app store?"), a: t("No. WeCanWhen runs in your browser. On iPhone, open it in Safari, tap Share, then Add to Home Screen. On Android, open it in Chrome, tap the ⋮ menu, then Install app. It opens full screen, like any other app, even offline.") },
     { q: t("How do my friends join?"), a: t("Send them a Free Together link: they answer in their browser, with no app and no account. To share a whole space and keep it in sync, sign in with your email and a one-time code (no password) and send an invite link from the space. Each invite works once and expires after 7 days.") },
     { q: t("Where is my data stored?"), a: t("With a free account, your spaces are stored in the EU (Frankfurt) and only the members of each space can see them. You can also use WeCanWhen on one device without an account: then nothing is uploaded. You can export a backup any time. Our privacy policy has the details.") },
     { q: t("What do other people see about my schedule?"), a: t("Only “free” or “busy” for the times you choose to share. Never what you’re doing. And if you haven’t shared a time, it shows as unknown. It is never treated as free.") },
-    { q: t("Who is it for?"), a: t("Couples with mismatched shifts, busy households, families, and friend groups tired of “we should catch up sometime”.") },
   ];
 
   return (
@@ -77,7 +61,6 @@ export function Landing({ lang }: { lang: SiteLang }) {
         </Link>
         <nav className="lp-top-nav" aria-label={t("Page")}>
           <Link href="/t" className="lp-top-ft">Free Together</Link>
-          <a href="#features">{t("Features")}</a>
           <a href="#pricing">{t("Pricing")}</a>
           <a href="#faq">{t("FAQ")}</a>
         </nav>
@@ -87,76 +70,26 @@ export function Landing({ lang }: { lang: SiteLang }) {
       </header>
 
       <main>
-        <section className="lp-hero">
-          <div className="lp-hero-copy">
-            <h1>
-              {t("Find time. Make plans.")} <span className="lp-hl">{t("Do life together.")}</span>
-            </h1>
-            <p className="lp-lead">
-              {t("One private app for your people: when everyone’s free, plans and votes, groceries, chores and who owes who.")}
-            </p>
+        {/* First screen: what it is, one button, and the app itself already moving. Nothing else. */}
+        <section id="features" className="lp-poster">
+          <div className="lp-poster-copy">
+            <h1>{t("One app for life with your people.")}</h1>
+            <p className="lp-poster-lead">{t("Free time, plans, groceries, chores and money. All shared.")}</p>
             <div className="lp-cta-row">
-              <OpenAppLink className="lp-btn lp-btn-lg" />
+              <OpenAppLink className="lp-btn lp-btn-lg lp-btn-light" />
               <InstallNudge />
             </div>
-            <p className="lp-or" aria-hidden><span>{t("or")}</span></p>
-            {/* Second door (WCW-143, Plamen's pick): Free Together works with no account, so it gets its own way in from the first screen. */}
-            <Link href="/t" className="lp-door">
-              <span className="lp-door-week" aria-hidden><i /><i className="on" /><i className="on" /><i /></span>
-              <span className="lp-door-text"><b>{t("Find when you’re both free")}</b><small>{t("One link, no sign-up")}</small></span>
-              <Icon name="arrowRight" size={16} />
-            </Link>
           </div>
           <HeroTour lang={lang} />
         </section>
 
-        <section id="problem" className="lp-section">
-          <div className="lp-hook">
-            <HookPlay />
-            <div className="lp-hook-chat" aria-label={t("A typical group chat")}>
-              <p className="lp-hook-top"><span className="lp-hook-avs" aria-hidden><i>M</i><i>A</i><i>S</i></span> {t("Weekend plans")} <small>{t("4 people")}</small></p>
-              {chat.map((m, i) => (
-                <p key={i} className={`lp-bubble ${m.me ? "is-me" : ""}`} style={{ "--d": `${CHAT_AT[i]}ms` } as CSSProperties}>
-                  {!m.me && <i className="lp-typing" aria-hidden><i /><i /><i /></i>}
-                  <span className="lp-bubble-body">{!m.me && <b>{m.who}</b>}{m.text}</span>
-                </p>
-              ))}
-              <p className="lp-hook-count">{t("… 47 messages later, nothing is booked.")}</p>
-            </div>
-            <div className="lp-hook-copy">
-              <h2>{t("“Sometime soon” is not a plan.")}</h2>
-              <div className="lp-hook-reveal">
-                <AppScreen name="together-result" alt={t("WeCanWhen: 2 evenings together this week. Best bet: Thursday evening.")} className="lp-screen-reveal" />
-              </div>
-              <p className="lp-hook-answer"><span>{t("WeCanWhen shows the answer on one screen: the hours you’re all free. Then one tap to book it, or a quick vote that actually ends.")}</span></p>
-            </div>
+        <section id="together" className="lp-section lp-try">
+          <div className="lp-try-copy">
+            <h2>{t("Not ready to sign up? Send one link.")}</h2>
+            <p>{t("Tap when you’re free, send it, see when you’re both free. No app, no account.")}</p>
+            <Link href="/t" className="lp-btn lp-btn-lg">{t("Make my free-time link")} <Icon name="arrowRight" size={18} /></Link>
           </div>
-        </section>
-
-        <section id="features" className="lp-section">
-          <div className="lp-section-head">
-            <h2>{t("Less “who’s doing what?”. More doing it together.")}</h2>
-            <p>{t("Calendar, votes, shopping, chores and money for the people you live and plan with. No more five apps and a group chat.")}</p>
-          </div>
-          <FeatureShowcase lang={lang} />
-          <div className="lp-midcta">
-            <p>{t("Set up your first shared space in a minute. Invite your people when you’re ready.")}</p>
-            <OpenAppLink className="lp-btn lp-btn-lg" />
-          </div>
-        </section>
-
-        <TogetherHook lang={lang} />
-
-        <section className="lp-section lp-privacy">
-          <div>
-            <h2>{t("Your life isn’t content.")}</h2>
-            <p>{t("WeCanWhen is a set of private rooms for the people you choose. It’s not a social network.")}</p>
-          </div>
-          <ul className="lp-checks">
-            <li>{t("Only “free” or “busy” is shared, never event details")}</li>
-            <li>{t("No ads, no tracking, no contact scraping")}</li>
-            <li>{t("Stored in the EU, visible only to the members of each space")}</li>
-          </ul>
+          <AppScreen name="together-result" alt={t("WeCanWhen: 2 evenings together this week. Best bet: Thursday evening.")} className="lp-screen-try" />
         </section>
 
         <section id="pricing" className="lp-section">
@@ -183,7 +116,6 @@ export function Landing({ lang }: { lang: SiteLang }) {
           <h2>{t("Who are you making time for this week?")}</h2>
           <div className="lp-final-ctas">
             <OpenAppLink className="lp-btn lp-btn-lg lp-btn-light" />
-            <Link href="/t" className="lp-btn lp-btn-lg lp-btn-outline">{t("Or send a free-time link")}</Link>
           </div>
         </section>
       </main>

@@ -22,7 +22,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
   ok(proPrice.startsWith('$59.99') && /\$39\.99/.test(founding) && !(await p.locator('body').innerText()).includes('€4.99'), `D86/D89 prices: ${proPrice}, founding $39.99, no old €4.99`);
   ok(await p.locator('.lp-sticky-cta').count() === 0, 'no sticky bottom bar over the sections');
   const screens = await p.evaluate(() => document.documentElement.scrollHeight / innerHeight);
-  ok(screens < 17, `the landing is about ${screens.toFixed(1)} phone screens (was 23+)`);
+  ok(screens < 11, `the landing is about ${screens.toFixed(1)} phone screens (was 23+, then 15)`);
   ok(await p.locator('main a[href="/app"]').count() <= 4, 'at most four ways to the app in the page body');
   ok(errors.length === 0, 'no script errors on /');
   await ctx.close();
@@ -39,7 +39,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
   ({ ctx, p, errors } = await open('cs-CZ'));
   await p.goto(B + '/', { waitUntil: 'networkidle' });
   ok(new URL(p.url()).pathname === '/cs', 'a Czech browser goes to /cs');
-  ok((await p.locator('h1').innerText()).includes('Najděte čas'), 'the Czech headline');
+  ok((await p.locator('h1').innerText()).includes('Jedna aplikace'), 'the Czech headline');
   ok(await p.evaluate(() => document.documentElement.lang) === 'cs', 'the page says it is Czech');
   ok(/^1\s190\sKč/.test(await p.locator('.lp-plan-pro .lp-price').innerText()), 'yearly price in koruna');
   ok(errors.length === 0, 'no script errors on /cs');
@@ -49,7 +49,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
   ok(new URL(p.url()).pathname === '/', 'after choosing English, / stays English');
   await ctx.close();
 
-  for (const [lang, h1] of [['pl', 'Znajdźcie czas'], ['uk', 'Знайдіть час'], ['bg', 'Намерете време']]) {
+  for (const [lang, h1] of [['pl', 'Jedna aplikacja'], ['uk', 'Один застосунок'], ['bg', 'Едно приложение']]) {
     ({ ctx, p, errors } = await open('en-GB'));
     await p.goto(B + '/' + lang, { waitUntil: 'networkidle' });
     ok((await p.locator('h1').innerText()).includes(h1) && errors.length === 0, `/${lang} renders in its language`);
