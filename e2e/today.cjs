@@ -120,9 +120,8 @@ const rows = (p) => p.$$eval('ul[aria-label="On Today, in order"] > li[data-astr
     const q = await c2.newPage();
     await q.goto(B + '/app');
     await q.getByLabel('What should we call you?').fill('Sam');
-    await q.getByRole('button', { name: '25–34' }).click();
     await q.getByRole('button', { name: 'Continue' }).click();
-    await q.getByRole('button', { name: 'Skip this one' }).click();
+    await q.getByRole('button', { name: 'Skip, I’ll send a free-time link instead' }).click();
     await q.getByRole('radio', { name: 'Friends' }).check({ force: true });
     await q.getByRole('button', { name: /^Create/ }).click();
     await q.waitForSelector('main .today-widget');

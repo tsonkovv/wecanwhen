@@ -81,7 +81,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
   await p.getByRole('heading', { name: 'Kiedy w tym tygodniu oboje mamy czas?', level: 1 }).waitFor({ timeout: 5000 });
   ok(await p.getByRole('button', { name: /Pobierz mój link/ }).isVisible(), 'the Free Together link page is in Polish');
   await p.getByRole('button', { name: /Pobierz mój link/ }).click();
-  ok(await p.getByText(/Dodaj imię/).isVisible(), 'its errors are in Polish too');
+  ok(await p.getByText(/Stuknij co najmniej jedną porę/).isVisible(), 'its errors are in Polish too');
   await p.goto(B + '/app');
   await p.getByRole('heading', { name: /^(Dzień dobry|Dobry wieczór)/, level: 1 }).waitFor({ timeout: 5000 });
   ok(true, 'Today greets in Polish');

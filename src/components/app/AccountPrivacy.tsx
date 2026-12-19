@@ -22,6 +22,7 @@ import { discardOutbox, syncNow } from "@/lib/cloud/sync";
 import { clearErrors } from "@/lib/diagnostics";
 import { actions, useAppState } from "@/lib/store";
 import { clearAboutYou } from "@/lib/prefs";
+import { forgetTogether } from "@/lib/togetherSent";
 import { useI18n } from "@/lib/i18n";
 
 type Pending = { kind: "handover"; spaceId: string; spaceName: string; memberId: string; memberName: string } | { kind: "delete" };
@@ -65,6 +66,7 @@ export function useAccountPrivacy() {
       discardOutbox();
       actions.resetAll();
       clearAboutYou();
+      forgetTogether();
       clearErrors();
       await signOut().catch(() => {});
       toast(tr("Your account was deleted"));

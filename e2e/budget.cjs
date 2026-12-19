@@ -125,38 +125,18 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
     if (SHOTS) await card.screenshot({ path: `${SHOTS}/wcw-077-budget-today.png` });
   }
 
-  // Setup (WCW-082): a new couple can say what they share each month, or skip it.
+  // Setup no longer asks for a budget (funnel brief 2026-12-19): it is offered after the first kept plan (e2e/kept.cjs).
   {
     const c2 = await quiet(b, { ...devices['iPhone 13'], locale: 'en-GB' });
     const q = await c2.newPage();
     q.on('pageerror', (e) => errors.push(e.message));
     await q.goto(B + '/app');
     await q.getByLabel('What should we call you?').fill('Pat');
-    await q.getByRole('button', { name: '25–34' }).click();
     await q.getByRole('button', { name: 'Continue' }).click();
-    await q.getByRole('radio', { name: 'Weekdays, daytime' }).click({ force: true });
+    await q.getByRole('button', { name: /^Skip, I/ }).click();
     await q.getByRole('heading', { name: 'Who is it for?' }).waitFor();
     await q.getByRole('radio', { name: 'Couple' }).check({ force: true });
-    await q.getByLabel('Your partner').fill('Robin');
-    await q.getByRole('button', { name: /share each month \(optional\)/ }).click();
-    const amounts = q.getByRole('textbox', { name: /Amount/ });
-    ok(await amounts.count() === 4, 'a couple starts with rent, bills, groceries and eating out');
-    await amounts.nth(0).fill('9 500');
-    await amounts.nth(2).fill('4000');
-    ok(await q.getByText(/13,500/).count() >= 1 && await q.getByText(/Your part .*6,750/).count() === 1, 'the total and your half show as you type');
-    if (SHOTS) await q.screenshot({ path: `${SHOTS}/wcw-082-setup.png`, fullPage: true });
-    await q.getByRole('button', { name: /^Create/ }).click();
-    await q.waitForSelector('main .today-widget');
-    const st = await q.evaluate(() => JSON.parse(localStorage.getItem('wcw-data-v1')));
-    const couple = st.spaces.find((x) => x.kind === 'couple');
-    const bud = st.budgets.find((x) => x.spaceId === couple.id);
-    const fresh = q.locator('.today-widget[data-widget="budget"]');
-    if (await fresh.getByRole('button', { name: 'Edit budget' }).count()) {
-      ok(await fresh.getByText(/days left of a .*13,500 month, rent aside\./).count() === 1, 'empty month: the day figure and the month, no repeated zeros');
-      ok(await fresh.locator('.budget-tug').count() === 0, 'nothing spent yet: no scoreboard to show');
-      if (SHOTS) await fresh.screenshot({ path: `${SHOTS}/wcw-089-card-empty.png` });
-    }
-    ok(bud && bud.monthlyMinor === 1350000 && bud.categories.length === 2, `the answer is saved as the couple's budget, empty lines dropped (${JSON.stringify(bud)})`);
+    ok(await q.getByRole('button', { name: /share each month/ }).count() === 0 && await q.getByRole('textbox', { name: /Amount/ }).count() === 0, 'setup asks no money questions');
     await c2.close();
   }
 

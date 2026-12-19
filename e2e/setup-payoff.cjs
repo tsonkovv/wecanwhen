@@ -14,7 +14,6 @@ async function run(b, reduced) {
   p.on('pageerror', (e) => errors.push(e.message));
   await p.goto(B + '/app');
   await p.getByLabel('What should we call you?').fill('Sam');
-  await p.getByRole('button', { name: '25–34' }).click();
   ok(await p.locator('.moment').count() === 0, `${tag}nothing plays before a step is finished`);
 
   // Where the moment lands: on step 1's number, where it is once the next step has
@@ -36,7 +35,7 @@ async function run(b, reduced) {
     ok(true, 'and it cleans itself up');
   }
 
-  await p.getByRole('button', { name: 'Skip this one' }).click();
+  await p.getByRole('button', { name: 'Skip, I’ll send a free-time link instead' }).click();
   if (!reduced) {
     await p.locator('.moment-done').waitFor({ state: 'attached', timeout: 1500 });
     ok(true, 'skipping "Work" still moves you on with a done moment');

@@ -42,11 +42,9 @@ const tap = (p, label) => p.getByRole('button', { name: label, exact: true }).cl
   await A.p.waitForURL(/\/t$/);
   ok(await A.p.getByRole('heading', { level: 1, name: /when are we both free/i }).isVisible(), 'landing links to Free Together');
 
+  ok(await A.p.getByText(/each person’s own local time\. Yours: /).isVisible(), 'says the times are local, with the time zone');
   await A.p.getByRole('button', { name: /get my link/i }).click();
-  ok(await A.p.getByRole('alert').filter({ hasText: /your name/i }).isVisible(), 'asks for a name first');
-  await A.p.getByLabel('Your name').fill('Alex');
-  await A.p.getByRole('button', { name: /get my link/i }).click();
-  ok(await A.p.getByRole('alert').filter({ hasText: /at least one/i }).isVisible(), 'asks for at least one free time');
+  ok(await A.p.getByRole('alert').filter({ hasText: /at least one/i }).isVisible(), 'asks for at least one free time first (the grid comes first)');
 
   // Evenings all week, plus one Saturday-ish morning (day 5)
   await A.p.getByRole('button', { name: 'Evening every day' }).click();
@@ -54,11 +52,38 @@ const tap = (p, label) => p.getByRole('button', { name: label, exact: true }).cl
   ok(await cells.count() === 28, '7 days × 4 parts to tap');
   await cells.nth(5 * 4 + 0).click();
   ok(await A.p.getByText('8 of 28 times marked free.').isVisible(), 'counts what is marked');
+  await A.p.getByLabel('Your name').fill('');
+  await A.p.getByRole('button', { name: /get my link/i }).click();
+  ok(await A.p.getByRole('alert').filter({ hasText: /your name/i }).isVisible(), 'then asks for a name');
+  await A.p.waitForTimeout(600);
+  const nameBox = await A.p.getByLabel('Your name').boundingBox();
+  const barTop = await A.p.locator('.ft-bar').evaluate((e) => e.getBoundingClientRect().top);
+  ok(await A.p.evaluate(() => document.activeElement?.getAttribute('autocomplete')) === 'given-name' && nameBox.y > 0 && nameBox.y + nameBox.height <= barTop, 'the name field is scrolled into view above the button and gets the cursor');
+  await A.p.getByLabel('Your name').fill('Alex');
   await A.p.getByRole('button', { name: /get my link/i }).click();
   await A.p.getByRole('heading', { name: /now send it to your person/i }).waitFor();
-  const link = await A.p.getByRole('textbox', { name: 'Link' }).inputValue();
+  let link = await A.p.getByRole('textbox', { name: 'Link' }).inputValue();
   ok(/\/t#1[A-Za-z0-9_-]+$/.test(link) && link.length < 300, `link carries the week in the #fragment (${link.length} chars)`);
   await A.p.screenshot({ path: path.join(SHOTS, 'together-1-link.png') });
+
+  // Funnel brief 2026-12-19: a summary to check, Edit times, and what the other person will see.
+  ok(await A.p.getByRole('heading', { name: 'Your free times in this link' }).isVisible() && await A.p.locator('.ft-summary li').count() >= 2, 'summary of the marked times before sending');
+  await A.p.getByRole('button', { name: 'Edit times' }).click();
+  await A.p.getByText('8 of 28 times marked free.').waitFor();
+  ok(await A.p.getByLabel('Your name').inputValue() === 'Alex', 'Edit times goes back with everything still marked');
+  await cells.nth(5 * 4 + 1).click();
+  await A.p.getByRole('button', { name: /update my link/i }).click();
+  await A.p.getByRole('heading', { name: /now send it to your person/i }).waitFor();
+  const link2 = await A.p.getByRole('textbox', { name: 'Link' }).inputValue();
+  ok(link2 !== link, 'the edited times make a new link');
+  link = link2;
+  ok(await A.p.locator('details.ft-install').count() === 0, 'no install row before the link went out');
+  const pv = await A.ctx.newPage();
+  await pv.goto(link2.replace('/t#', '/t?preview=1#'));
+  ok(await pv.getByText('Preview: this is what they see.').isVisible() && await pv.getByRole('heading', { name: /Alex wants to know when you’re both free/ }).isVisible(), 'See what they see shows the other person’s screen');
+  ok(await pv.getByRole('button', { name: /show our overlap/i }).isDisabled(), 'and nothing can be sent from the preview');
+  if (SHOTS) await pv.screenshot({ path: path.join(SHOTS, 'together-preview.png') });
+  await pv.close();
 
   // WCW-157 partner loop: the link this phone sent waits quietly, nudges after a day.
   ok(await A.p.getByText(/This link works until /).isVisible(), 'says how long the link works');

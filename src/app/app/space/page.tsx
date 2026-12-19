@@ -1,4 +1,5 @@
 "use client";
+import { OFFER } from "@/lib/domain/offer";
 import { peopleCount, splitWays } from "@/lib/counts";
 import { Suspense, useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -755,7 +756,7 @@ function People({ sp }: { sp: Space }) {
         <Card padding={4}>
           <VStack gap={2}>
             <Text weight="semibold">{tr("This space is full on Free")}</Text>
-            <Text type="supporting" color="secondary" textWrap="pretty">{tr("Pro makes room for up to {cap} people, for everyone in {space}, and it no longer counts toward your 2 free spaces. Cancel any time.", { cap: memberCap(true), space: spaceLabel(sp) })}</Text>
+            <Text type="supporting" color="secondary" textWrap="pretty">{tr("Pro makes room for up to {cap} people, for everyone in {space}, and it no longer counts toward your {spaces} free spaces. Cancel any time.", { cap: memberCap(true), spaces: OFFER.free.spaces, space: spaceLabel(sp) })}</Text>
             <HStack><Button variant="primary" size="md" label={tr("See Pro")} href={`/app/pro?space=${encodeURIComponent(sp.id)}`} /></HStack>
           </VStack>
         </Card>

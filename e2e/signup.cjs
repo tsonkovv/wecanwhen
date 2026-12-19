@@ -92,15 +92,20 @@ const COUPLE = '00000000-0000-4000-8000-0000000000c2';
   ok(await p.getByRole('textbox', { name: 'First name', exact: true }).isVisible() && await p.getByRole('textbox', { name: 'Email', exact: true }).isVisible(), 'name and email on the first screen');
   ok(await p.getByText(/demo data/i).count() === 0, 'no demo button on first run');
 
-  await p.getByRole('textbox', { name: 'Email', exact: true }).fill('pat@example.com');
+  ok(await p.getByText('We’ll email you a code. No password. Free forever, no card.').isVisible(), 'says how it works: a code, no password, free, no card');
+  ok(await p.getByText('Step 1 of 4').first().isVisible(), 'step 1 of 4, shown in words');
+  ok(await p.getByRole('button', { name: 'Try it without an account' }).isVisible(), 'the no-account way is a button in the card, not small print');
+  await p.getByRole('textbox', { name: 'Email', exact: true }).fill('pat@');
   await p.click('button:has-text("Create account")');
-  ok(await p.getByText('Add your first name so your people know it’s you.').first().isVisible() && !otpBody, 'a missing name is asked for before any email is sent');
+  ok(await p.getByText('Add your first name so your people know it’s you.').first().isVisible() && await p.getByText('Enter a valid email address.').first().isVisible() && !otpBody, 'name and email are checked together before any email is sent');
+  ok(await p.evaluate(() => document.activeElement?.getAttribute('autocomplete')) === 'given-name', 'the first field to fix gets the cursor');
+  await p.getByRole('textbox', { name: 'Email', exact: true }).fill('pat@example.com');
 
   await p.getByRole('textbox', { name: 'First name', exact: true }).fill('Pat');
   await p.click('button:has-text("Create account")');
   await p.getByRole('heading', { name: 'Check your email' }).waitFor();
   ok(otpBody?.email === 'pat@example.com' && otpBody?.data?.display_name === 'Pat', 'code requested with the name for the new account');
-  ok(await p.getByRole('progressbar', { name: 'Step 2 of 3' }).count() === 1, 'progress shows step 2 of 3');
+  ok(await p.getByRole('progressbar', { name: 'Step 2 of 4' }).count() === 1 && await p.getByText('Step 2 of 4').first().isVisible(), 'progress shows step 2 of 4');
 
   // Live codes are 8 digits: 6 typed digits must not submit a half code (bug seen 2026-12-15).
   await p.fill('input[aria-label="Sign-in code"]', '123456');
@@ -108,13 +113,12 @@ const COUPLE = '00000000-0000-4000-8000-0000000000c2';
   ok(await p.getByRole('heading', { name: 'Check your email' }).isVisible() && await p.getByText(/wrong or has expired/).count() === 0, 'six of eight digits do not submit the code');
   await p.fill('input[aria-label="Sign-in code"]', '1234 5678');
   // After the code: the first-run questions (WCW-061) without the name, which the account already has.
-  await p.getByRole('heading', { name: 'Welcome, Pat' }).waitFor({ timeout: 20000 });
-  ok(await p.locator('ol[aria-label="Setup progress"] > li').count() === 3 && await p.getByLabel('What should we call you?').count() === 0, 'after the code: setup questions, name not asked again');
-  await p.getByRole('button', { name: 'Prefer not to say' }).click();
-  await p.click('button:has-text("Continue")');
-  await p.click('button:has-text("Skip this one")');
+  await p.getByRole('heading', { name: 'When do you work, Pat?' }).waitFor({ timeout: 20000 });
+  ok(await p.locator('ol[aria-label="Setup progress"] > li').count() === 4 && await p.getByLabel('What should we call you?').count() === 0, 'after the code: the same 4 steps go on (Work is 3), name not asked again');
+  await p.click('button:has-text("Skip, I’ll send a free-time link instead")');
   await p.getByRole('heading', { name: 'Who is it for?' }).waitFor();
   await p.getByRole('radio', { name: 'Couple' }).check({ force: true });
+  ok(await p.getByText('They join from an invite link you send next').isVisible(), 'the partner field says they join from an invite link');
   await p.getByLabel('Your partner').fill('Robin');
   await p.getByRole('button', { name: /^Create/ }).click();
   await p.getByRole('navigation', { name: 'Main' }).waitFor({ timeout: 20000 });
@@ -141,11 +145,10 @@ const COUPLE = '00000000-0000-4000-8000-0000000000c2';
   // On-device use is still there, one quiet tap away.
   const l = await (await quiet(b, { ...devices['iPhone 13'] })).newPage();
   await l.goto(B + '/app', { waitUntil: 'networkidle' });
-  await l.click('button:has-text("Use it on this device without an account")');
+  await l.click('button:has-text("Try it without an account")');
   await l.getByLabel('What should we call you?').fill('Sam');
-  await l.getByRole('button', { name: 'Prefer not to say' }).click();
   await l.getByRole('button', { name: 'Continue' }).click();
-  await l.click('button:has-text("Skip this one")');
+  await l.click('button:has-text("Skip, I’ll send a free-time link instead")');
   await l.getByRole('radio', { name: 'Just me' }).check({ force: true });
   await l.click('button:has-text("Start planning")');
   await l.waitForSelector('h1:has-text("Sam")');

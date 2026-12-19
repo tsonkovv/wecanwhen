@@ -1,4 +1,5 @@
 "use client";
+import { inSetup } from "@/components/app/setupFlag";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { BRAND } from "@/lib/brand";
@@ -28,7 +29,7 @@ export function Nav() {
   const s = useAppState();
   const add = useAdd();
   const { tr, trc } = useI18n();
-  if (s && !s.profile.onboarded) return null; // onboarding is full-screen
+  if (inSetup(s)) return null; // setup is full-screen, the space step after sign-up too
   const tab = ({ href, label, tour, Icon, match }: (typeof items)[number]) => {
     const on = match(pathname);
     return (

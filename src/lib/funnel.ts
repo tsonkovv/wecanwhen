@@ -20,3 +20,13 @@ export function noteOnce(step: Milestone): void {
   }
   countStep(step);
 }
+
+/** A first plan was made on this device (the tour waits for it, funnel brief 2026-12-19). */
+export function firstPlanMade(): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    return (JSON.parse(localStorage.getItem(KEY) ?? "[]") as string[]).includes("first_plan");
+  } catch {
+    return false;
+  }
+}

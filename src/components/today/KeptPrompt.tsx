@@ -24,7 +24,11 @@ import { loadKept, loadSkipped, saveKept, skip } from "@/lib/kept";
 import { countStep } from "@/lib/togetherCount";
 import { haptic } from "@/lib/prefs";
 import { ME, type State } from "@/lib/store";
+import type { SpaceKind } from "@/lib/domain/entitlements";
 import { tr, trn } from "@/lib/i18n";
+
+/** Kinds of space offered a shared monthly budget once a plan has been kept (it left setup). */
+const BUDGET_KINDS = new Set<SpaceKind>(["couple", "household", "family"]);
 
 type Phase = "ask" | "kept" | "missed" | "gone";
 
@@ -41,6 +45,7 @@ export function KeptPrompt({ s, now, today }: { s: State; now: number; today: st
   if (!plan || phase === "gone") return null;
   const space = s.spaces.find((sp) => sp.id === plan.spaceId);
   const day = isoFromMs(plan.start);
+  const offerBudget = !!space && BUDGET_KINDS.has(space.kind) && !s.budgets.some((b) => b.spaceId === space.id);
 
   const kept = () => {
     const log = saveKept(plan.id, "kept", day);
@@ -81,6 +86,12 @@ export function KeptPrompt({ s, now, today }: { s: State; now: number; today: st
                 <Text type="supporting" color="secondary" textWrap="pretty">
                   {streak >= 2 ? trn(streak, "{n} week in a row with a plan kept.", "{n} weeks in a row with a plan kept.") : trn(total, "{n} plan kept so far.", "{n} plans kept so far.")}
                 </Text>
+                {/* The budget left setup (funnel brief 2026-12-19): offered once there is a kept plan to build on. */}
+                {offerBudget && space && (
+                  <HStack gap={2} wrap="wrap">
+                    <Button variant="secondary" label={tr("Share a monthly budget too?")} icon={<Icon icon={glyph("coins")} />} href={`/app/space?id=${space.id}&tab=money`} />
+                  </HStack>
+                )}
               </VStack>
             )}
             {phase === "missed" && (
