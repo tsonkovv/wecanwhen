@@ -35,7 +35,8 @@ import { AREA_MAX, cleanArea, type AgeRange, type Work } from "@/lib/aboutYou";
 import { BRAND } from "@/lib/brand";
 import { isStandalone } from "@/lib/installPrompt";
 import { AgePicker, SetupPreview, WhoForStep, WorkStep, type FirstSpace } from "./SetupSteps";
-import { tr, trNode } from "@/lib/i18n";
+import { activeLang, tr, trNode } from "@/lib/i18n";
+import { visitorCurrency } from "@/lib/billing";
 
 /** Saves the monthly budget answered at setup (WCW-082) on the space just made. Never blocks setup. */
 function withBudget(spaceId: string, first: FirstSpace) {
@@ -302,7 +303,9 @@ function Shell({ step, of, footer, wide = false, children }: { step?: number; of
  * device (prefs).
  */
 function SetupFlow({ knownName, onFinish, onAccount, footer }: { knownName?: string; onFinish: (first: FirstSpace, name: string) => void; onAccount?: () => void; footer?: string }) {
-  const currency = useAppState()?.profile.currency ?? "EUR";
+  // One currency rule everywhere (WCW-D97): Kč for Czech, € in the EU, $ elsewhere.
+  // A new person's money starts in it (they can switch in You); it was € for everyone.
+  const [currency] = useState(() => visitorCurrency(activeLang()));
   const [step, setStep] = useState(0);
   const [name, setName] = useState(knownName ?? "");
   const [age, setAge] = useState<AgeRange | null>(null);
@@ -335,6 +338,7 @@ function SetupFlow({ knownName, onFinish, onAccount, footer }: { knownName?: str
   };
   const finish = (first: FirstSpace) => {
     setPrefs({ ageRange: age, work, area: cleanArea(area) });
+    actions.setCurrency(currency);
     // The card grows into Today once the app takes over (setupGrow.ts).
     noteSetupCard(card.current);
     try {

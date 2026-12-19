@@ -1,4 +1,5 @@
 "use client";
+import { OFFER } from "@/lib/domain/offer";
 import Link from "next/link";
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { AlertDialog } from "@astryxdesign/core/AlertDialog";
@@ -189,7 +190,7 @@ export default function YouPage() {
         <Tile hue="purple"><Icon icon={glyph("star")} /></Tile>
         <span className="you-pro-text">
           <strong>WeCanWhen Pro</strong>
-          <span>{tr("Up to 8 people in one shared space you choose")}</span>
+          <span>{tr("Up to {n} people in one shared space you choose", { n: OFFER.pro.people })}</span>
         </span>
         {chevron}
       </Link>

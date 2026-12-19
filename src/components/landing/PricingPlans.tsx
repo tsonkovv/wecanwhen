@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Icon } from "@/components/Icon";
 import Link from "next/link";
 import { billingEnv } from "@/lib/billing";
+import { OFFER } from "@/lib/domain/offer";
 import { FOUNDING_ANNUAL_CAP, LADDER_PRICES, type LadderCurrency, type LadderPlan } from "@/lib/domain/priceLadder";
 import { SITE_LANG_INFO, sitePrice } from "@/lib/site/t";
 import { useSiteT } from "./SiteLang";
@@ -42,7 +43,7 @@ export function PricingPlans() {
           <h3>{t("Free")}</h3>
           <p className="lp-price">{sitePrice(lang, main, 0)}<small>{t("/ forever")}</small></p>
           {/* WCW-D71: 2 owned shared spaces, one of up to 4 people and one of up to 2 (6 in all). */}
-          <p className="lp-free-line">{t("2 shared spaces · 6 people · free forever")}</p>
+          <p className="lp-free-line">{t("{spaces} shared spaces · {people} people · free forever", { spaces: OFFER.free.spaces, people: OFFER.free.people })}</p>
           <ul>
             <li>{t("Shared calendar & Find time")}</li>
             <li>{t("Paint your shifts on the calendar")}</li>
@@ -65,13 +66,13 @@ export function PricingPlans() {
           </p>
           <p className="lp-founding">
             <b>{t("Founding price {price} / year", { price: p(main, "foundingAnnual") })}</b>
-            {", "}{t("kept while you stay subscribed. For the first {cap} groups, until {date}.", { cap, date: ends })}
+            {", "}{t("kept while you stay subscribed. Founding yearly is for the first {cap} groups, until {date}.", { cap, date: ends })}
           </p>
           {life.open && (
             <a href="#lifetime" className="lp-life-link">{t("Or pay once: {price} for life", { price: sitePrice(lang, main, life.amount) })}</a>
           )}
           <ul>
-            <li>{t("Up to 8 people, and it doesn’t count toward your 2 free spaces")}</li>
+            <li>{t("Up to {n} people, and it doesn’t count toward your {spaces} free spaces", { n: OFFER.pro.people, spaces: OFFER.free.spaces })}</li>
             <li>{t("Day by day: the hour you’re all free, nights included")}</li>
             <li>{t("To-dos with a time, place, notes or just for you")}</li>
             <li>{t("A shared monthly budget that updates live")}</li>

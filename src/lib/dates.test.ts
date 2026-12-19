@@ -1,8 +1,8 @@
 // DST and overnight fixtures for Find time (WCW-007). Runs in a zone with DST.
 process.env.TZ = "Europe/Prague";
 
-import { describe, expect, it } from "vitest";
-import { addDays, atLocal, dayBounds, intervalFrom, isoFromMs, hhmmFromMs } from "./dates";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { todayISO, addDays, atLocal, dayBounds, intervalFrom, isoFromMs, hhmmFromMs } from "./dates";
 import { findCandidateWindows } from "./domain/availability";
 
 const H = 3_600_000;
@@ -167,5 +167,20 @@ describe("dayPart", () => {
   it("keeps it evening until 4 AM, then morning, afternoon, evening", async () => {
     const { dayPart } = await import("./dates");
     expect([0, 3, 4, 11, 12, 17, 18, 23].map(dayPart)).toEqual(["evening", "evening", "morning", "morning", "afternoon", "afternoon", "evening", "evening"]);
+  });
+});
+
+// Muse audit 2026-12-19: Today read "Sun 20 Dec" on Sat 19 Dec. Not reproduced: the
+// day is the phone's own calendar day; in Prague it is Saturday until local midnight.
+describe("today in Prague (funnel brief P0.1)", () => {
+  afterEach(() => vi.useRealTimers());
+  it.each([
+    ["2026-12-19T16:30:00Z", "2026-12-19"], // 17:30 Prague, the audit time
+    ["2026-12-19T22:59:00Z", "2026-12-19"], // 23:59 Prague
+    ["2026-12-19T23:00:00Z", "2026-12-20"], // 00:00 Prague
+    ["2027-03-27T22:30:00Z", "2027-03-27"], // 23:30 the night before clocks go forward
+  ])("%s is %s", (at, day) => {
+    vi.useFakeTimers({ now: new Date(at) });
+    expect(todayISO()).toBe(day);
   });
 });

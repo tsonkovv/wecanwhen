@@ -1,4 +1,5 @@
 "use client";
+import { OFFER } from "@/lib/domain/offer";
 import { sitePrice } from "@/lib/site/t";
 import { useSiteT } from "./SiteLang";
 import { useLifetimeOffer, useSiteCurrency } from "./useLifetimeOffer";
@@ -19,8 +20,8 @@ export function LifetimeBar() {
     <p className="lp-lifebar">
       <span>
         {o.early
-          ? t("First {count} groups: Pro for life, {price} once", { count: o.stepSize, price })
-          : t("Founding 300: Pro for life, {price} once", { price })}
+          ? t("Founding lifetime: Pro for life, {price} once, for the first {count} groups", { count: o.stepSize, price })
+          : t("Founding lifetime: Pro for life, {price} once, {cap} groups in all", { price, cap: OFFER.founding.lifetimeCap })}
       </span>
       <a href="#lifetime">{t("See the offer")}</a>
     </p>

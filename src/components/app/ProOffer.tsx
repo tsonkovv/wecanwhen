@@ -1,4 +1,5 @@
 "use client";
+import { OFFER } from "@/lib/domain/offer";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Badge } from "@astryxdesign/core/Badge";
@@ -253,7 +254,7 @@ export function ProOffer({ session = null, signedIn = !!session }: { session?: C
                 <Text weight="semibold" className="tnum"><span style={{ whiteSpace: "nowrap" }}>{tr("{price} once", { price: fp.lifetime })}</span></Text>
               </HStack>
               <Text type="supporting" color="secondary" textWrap="pretty">{tr("One payment, no renewals. Pro stays on for this space.")}</Text>
-              {fp.lifetimeEarly && <Text type="supporting" color="secondary" textWrap="pretty">{tr("Early-bird price for the first {count} groups.", { count: founding?.lifetime_early_cap ?? 100 })}</Text>}
+              {fp.lifetimeEarly && <Text type="supporting" color="secondary" textWrap="pretty">{tr("Early-bird price for the first {count} groups.", { count: founding?.lifetime_early_cap ?? OFFER.founding.lifetimeEarlyCap })}</Text>}
             </VStack>
           </SelectableCard>
         )}
