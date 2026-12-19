@@ -2406,5 +2406,13 @@
   "Try it: take the bins out": "Спробуй: винести сміття",
   "Try it: where should we eat?": "Спробуй: де поїмо?",
   "Where should we eat on Friday?": "Де поїмо в пʼятницю?",
-  "Write the first note": "Написати першу нотатку"
+  "Write the first note": "Написати першу нотатку",
+  "you pay": "платиш ти",
+  "paid by {name}": "платить {name}",
+  "Lifetime Pro": "Pro назавжди",
+  "Pro, on us": "Pro від нас у подарунок",
+  "Free Pro trial": "Безкоштовна пробна версія Pro",
+  "ends {date}": "закінчується {date}",
+  "renews {date}": "поновлення {date}",
+  "Pro until {date}, then Free": "Pro до {date}, далі безкоштовно"
 }

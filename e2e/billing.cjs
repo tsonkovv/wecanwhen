@@ -50,7 +50,8 @@ const json = (route, body, status = 200) => route.fulfill({ status, contentType:
     if (u.pathname.endsWith('/rpc/space_billing_status')) {
       const id = JSON.parse(route.request().postData()).p_space;
       const pro = id === HOME && homePro;
-      return json(route, { space_id: id, pro, member_cap: pro ? 8 : 4, seats_used: 2, is_sponsor: pro, subscription: null });
+      const line = pro ? { kind: 'subscription', payer: 'Pat', you_pay: true, ends_at: '2027-01-19T12:00:00Z', renews: true } : null;
+      return json(route, { space_id: id, pro, member_cap: pro ? 8 : 4, seats_used: 2, is_sponsor: pro, line, subscription: null });
     }
     return json(route, route.request().method() === 'GET' ? [] : null);
   });
@@ -124,6 +125,12 @@ const json = (route, body, status = 200) => route.fulfill({ status, contentType:
   homePro = true; // the webhook has now switched Pro on
   await p.getByText('Pro is on in Home').waitFor({ timeout: 15000 });
   ok(true, 'Pro status appears once the server confirms it');
+  // WCW-163: the status line says who pays and when it renews; Manage billing for the payer.
+  const statusLine = p.getByTestId('pro-status-line');
+  await statusLine.waitFor({ timeout: 10000 });
+  const lineText = await statusLine.innerText();
+  ok(/Home · Pro · you pay · renews (19 Jan|Jan 19)/.test(lineText), 'the Pro status line names the space, the payer and the renew date');
+  ok(await statusLine.getByRole('button', { name: 'Manage billing' }).count() === 1, 'the payer gets Manage billing beside the line');
 
   await p.goto(B + '/app/pro?checkout=cancelled', { waitUntil: 'networkidle' });
   ok(await p.getByText('You have not been charged').count() === 1, 'cancel return says nothing was charged');

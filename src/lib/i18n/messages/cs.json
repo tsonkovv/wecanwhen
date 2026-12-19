@@ -2406,5 +2406,13 @@
   "Try it: take the bins out": "Zkus: vynést koše",
   "Try it: where should we eat?": "Zkus: kde se najíme?",
   "Where should we eat on Friday?": "Kde se v pátek najíme?",
-  "Write the first note": "Napsat první poznámku"
+  "Write the first note": "Napsat první poznámku",
+  "you pay": "platíš ty",
+  "paid by {name}": "platí {name}",
+  "Lifetime Pro": "Pro navždy",
+  "Pro, on us": "Pro od nás zdarma",
+  "Free Pro trial": "Pro na zkoušku zdarma",
+  "ends {date}": "končí {date}",
+  "renews {date}": "obnoví se {date}",
+  "Pro until {date}, then Free": "Pro do {date}, pak zdarma"
 }

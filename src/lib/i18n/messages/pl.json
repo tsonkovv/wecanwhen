@@ -2406,5 +2406,13 @@
   "Try it: take the bins out": "Spróbuj: wynieść śmieci",
   "Try it: where should we eat?": "Spróbuj: gdzie zjemy?",
   "Where should we eat on Friday?": "Gdzie zjemy w piątek?",
-  "Write the first note": "Napisz pierwszą notatkę"
+  "Write the first note": "Napisz pierwszą notatkę",
+  "you pay": "płacisz ty",
+  "paid by {name}": "płaci {name}",
+  "Lifetime Pro": "Pro dożywotnio",
+  "Pro, on us": "Pro od nas w prezencie",
+  "Free Pro trial": "Darmowy okres próbny Pro",
+  "ends {date}": "kończy się {date}",
+  "renews {date}": "odnowienie {date}",
+  "Pro until {date}, then Free": "Pro do {date}, potem wersja darmowa"
 }

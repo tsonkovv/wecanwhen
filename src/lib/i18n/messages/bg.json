@@ -2238,5 +2238,13 @@
   "Try it: take the bins out": "Пробвай: изнеси боклука",
   "Try it: where should we eat?": "Пробвай: къде да хапнем?",
   "Where should we eat on Friday?": "Къде да хапнем в петък?",
-  "Write the first note": "Напиши първата бележка"
+  "Write the first note": "Напиши първата бележка",
+  "you pay": "плащаш ти",
+  "paid by {name}": "плаща {name}",
+  "Lifetime Pro": "Pro завинаги",
+  "Pro, on us": "Pro подарък от нас",
+  "Free Pro trial": "Безплатен пробен Pro",
+  "ends {date}": "приключва на {date}",
+  "renews {date}": "подновява се на {date}",
+  "Pro until {date}, then Free": "Pro до {date}, после безплатно"
 }
