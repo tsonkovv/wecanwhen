@@ -43,6 +43,11 @@ The founder approves production deploys, billing activation, spending/purchases,
 6. In the PR, separate *built and tested* / *mocked* / *blocked* and list founder decisions needed. Never claim results you did not observe.
 7. Review the other agent's PRs when asked; comment, don't force-push others' branches.
 
+## Agent guardrails and tools (Claude Code)
+- `.claude/hooks/guard-destructive.mjs` (wired in `.claude/settings.json`) stops Claude Code and asks a person before destructive or production actions: destructive or data-writing SQL (psql, Supabase MCP `execute_sql`), `apply_migration` straight to the project, `supabase db push`, force pushes, pushes to `main`/`release`, `git reset --hard`, recursive deletes, Release/Rollback runs, and any MCP tool named delete/destroy/reset. Don't route around it; tests: `scripts/agent-guard.test.mjs`.
+- Current library docs: Context7 MCP (`.mcp.json`; add "use context7" to a prompt). Next.js docs live in `node_modules/next/dist/docs/`, Supabase docs through the Supabase MCP `search_docs`, Astryx through `npx astryx docs`.
+- Skills: `grill-me` before building from a vague request or picking a stack piece; `wecanwhen-design` before any UI work.
+
 ## Never on the public website
 `release` must contain only the built site. `scripts/check-release.mjs` blocks docs, source, maps, env files and secret-looking strings; CI runs it on every PR. Don't weaken it without a decision record.
 
