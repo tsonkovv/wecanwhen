@@ -2390,5 +2390,16 @@
     "many": "Na razie {n} dotrzymanych planów.",
     "other": "Na razie {n} dotrzymanego planu."
   },
-  "This day last week": "Ten dzień tydzień temu"
+  "This day last week": "Ten dzień tydzień temu",
+  "Sunday minute": "Niedzielna minutka",
+  "On Sundays, Today asks you to pick one plan for the week. No alerts.": "W niedziele ekran Dziś poprosi cię o wybór jednego planu na tydzień. Bez powiadomień.",
+  "A Sunday minute?": "Niedzielna minutka?",
+  "Every Sunday, one minute here to pick one plan for the week with your people. No alerts.": "W każdą niedzielę jedna minuta tutaj, by wybrać jeden plan na tydzień z twoimi ludźmi. Bez powiadomień.",
+  "Yes, every Sunday": "Tak, w każdą niedzielę",
+  "Your Sunday minute": "Twoja niedzielna minutka",
+  "Make it the plan for this week?": "Zrobić z tego plan na ten tydzień?",
+  "Pick one plan for this week. Find a time, or let everyone vote.": "Wybierz jeden plan na ten tydzień. Znajdź czas albo daj wszystkim zagłosować.",
+  "Ask with a poll": "Zapytaj ankietą",
+  "This week has a plan": "Ten tydzień ma plan",
+  "Done for this Sunday": "Na tę niedzielę gotowe"
 }

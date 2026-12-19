@@ -2390,5 +2390,16 @@
     "many": "Zatím {n} dodržených plánů.",
     "other": "Zatím {n} dodržených plánů."
   },
-  "This day last week": "Tento den před týdnem"
+  "This day last week": "Tento den před týdnem",
+  "Sunday minute": "Nedělní minutka",
+  "On Sundays, Today asks you to pick one plan for the week. No alerts.": "V neděli ti Dnes nabídne výběr jednoho plánu na týden. Bez upozornění.",
+  "A Sunday minute?": "Nedělní minutka?",
+  "Every Sunday, one minute here to pick one plan for the week with your people. No alerts.": "Každou neděli tu jedna minuta na výběr jednoho plánu na týden s tvými lidmi. Bez upozornění.",
+  "Yes, every Sunday": "Ano, každou neděli",
+  "Your Sunday minute": "Tvoje nedělní minutka",
+  "Make it the plan for this week?": "Uděláte z toho plán na tento týden?",
+  "Pick one plan for this week. Find a time, or let everyone vote.": "Vyber jeden plán na tento týden. Najdi čas, nebo nech všechny hlasovat.",
+  "Ask with a poll": "Zeptat se anketou",
+  "This week has a plan": "Tento týden máte plán",
+  "Done for this Sunday": "Pro tuto neděli hotovo"
 }

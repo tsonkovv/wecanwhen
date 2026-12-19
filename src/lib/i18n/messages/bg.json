@@ -2222,5 +2222,16 @@
     "one": "Досега {n} спазен план.",
     "other": "Досега {n} спазени плана."
   },
-  "This day last week": "Този ден преди седмица"
+  "This day last week": "Този ден преди седмица",
+  "Sunday minute": "Неделна минутка",
+  "On Sundays, Today asks you to pick one plan for the week. No alerts.": "В неделя Днес ще те помоли да избереш един план за седмицата. Без известия.",
+  "A Sunday minute?": "Неделна минутка?",
+  "Every Sunday, one minute here to pick one plan for the week with your people. No alerts.": "Всяка неделя една минута тук, за да избереш един план за седмицата с твоите хора. Без известия.",
+  "Yes, every Sunday": "Да, всяка неделя",
+  "Your Sunday minute": "Твоята неделна минутка",
+  "Make it the plan for this week?": "Да го направим ли план за тази седмица?",
+  "Pick one plan for this week. Find a time, or let everyone vote.": "Избери един план за тази седмица. Намери време или нека всички гласуват.",
+  "Ask with a poll": "Попитай с анкета",
+  "This week has a plan": "Тази седмица има план",
+  "Done for this Sunday": "Готово за тази неделя"
 }

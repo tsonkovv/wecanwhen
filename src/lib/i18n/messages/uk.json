@@ -2390,5 +2390,16 @@
     "many": "Поки {n} дотриманих планів.",
     "other": "Поки {n} дотриманого плану."
   },
-  "This day last week": "Цей день тиждень тому"
+  "This day last week": "Цей день тиждень тому",
+  "Sunday minute": "Недільна хвилинка",
+  "On Sundays, Today asks you to pick one plan for the week. No alerts.": "Щонеділі екран Сьогодні запропонує обрати один план на тиждень. Без сповіщень.",
+  "A Sunday minute?": "Недільна хвилинка?",
+  "Every Sunday, one minute here to pick one plan for the week with your people. No alerts.": "Щонеділі одна хвилина тут, щоб обрати один план на тиждень зі своїми людьми. Без сповіщень.",
+  "Yes, every Sunday": "Так, щонеділі",
+  "Your Sunday minute": "Твоя недільна хвилинка",
+  "Make it the plan for this week?": "Зробити це планом на цей тиждень?",
+  "Pick one plan for this week. Find a time, or let everyone vote.": "Обери один план на цей тиждень. Знайди час або дай усім проголосувати.",
+  "Ask with a poll": "Запитати опитуванням",
+  "This week has a plan": "На цей тиждень є план",
+  "Done for this Sunday": "На цю неділю все"
 }
