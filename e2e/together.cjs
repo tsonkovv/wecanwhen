@@ -60,6 +60,24 @@ const tap = (p, label) => p.getByRole('button', { name: label, exact: true }).cl
   ok(/\/t#1[A-Za-z0-9_-]+$/.test(link) && link.length < 300, `link carries the week in the #fragment (${link.length} chars)`);
   await A.p.screenshot({ path: path.join(SHOTS, 'together-1-link.png') });
 
+  // WCW-157 partner loop: the link this phone sent waits quietly, nudges after a day.
+  ok(await A.p.getByText(/This link works until /).isVisible(), 'says how long the link works');
+  await A.p.getByRole('button', { name: 'Copy', exact: true }).click();
+  await A.p.goto(B + '/t');
+  await A.p.getByRole('heading', { name: 'Waiting on your link' }).waitFor();
+  ok(await A.p.getByText(/Sent just now\./).isVisible(), 'fresh /t shows the link it is waiting on');
+  ok(!(await A.p.getByRole('button', { name: 'Nudge them' }).count()), 'no nudge in the first day');
+  await A.p.evaluate(() => {
+    const list = JSON.parse(localStorage.getItem('wcw-together-sent'));
+    list[0].at -= 25 * 3600 * 1000;
+    localStorage.setItem('wcw-together-sent', JSON.stringify(list));
+  });
+  await A.p.reload();
+  await A.p.getByRole('heading', { name: 'No answer yet?' }).waitFor();
+  ok(await A.p.getByRole('button', { name: 'Nudge them' }).isVisible(), 'after a day: Nudge them');
+  ok(await A.p.getByRole('link', { name: 'Open my link' }).getAttribute('href') === link, 'Open my link is the same link');
+  await A.p.screenshot({ path: path.join(SHOTS, 'together-1b-nudge.png') });
+
   // ---------- guest on a fresh phone ----------
   const G = await phone(b);
   const t0 = Date.now();
@@ -116,6 +134,11 @@ const tap = (p, label) => p.getByRole('button', { name: label, exact: true }).cl
   await A.p.goto(back);
   await A.p.getByRole('heading', { level: 1, name: '2 evenings together this week' }).waitFor();
   ok(true, 'sender opens the link sent back and goes straight to the result');
+  await A.p.goto(B + '/t');
+  await A.p.getByRole('heading', { level: 1 }).waitFor();
+  ok(!(await A.p.getByRole('heading', { name: /No answer yet|Waiting on your link/ }).count()), 'an answer ends the wait');
+  await A.p.goto(back);
+  await A.p.getByRole('heading', { level: 1, name: '2 evenings together this week' }).waitFor();
 
   // ---------- guest keeps it as a space ----------
   ok(await G.p.getByRole('button', { name: 'Sam', exact: true }).getAttribute('aria-pressed') === 'true', 'knows which one is this phone');

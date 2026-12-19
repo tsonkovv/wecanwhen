@@ -2349,6 +2349,28 @@
   "Put {brand} on your phone": "Dejte si {brand} do telefonu",
   "It opens full screen, like any app. No app store.": "Otevře se na celou obrazovku jako každá aplikace. Bez obchodu s aplikacemi.",
   "Install {brand}": "Nainstalovat {brand}",
+  "This link works until {date}, then start a fresh one.": "Odkaz platí do {date}, pak založ nový.",
+  "Sent just now.": "Odesláno právě teď.",
+  "Sent {n} hours ago.": {
+    "one": "Odesláno před {n} hodinou.",
+    "few": "Odesláno před {n} hodinami.",
+    "many": "Odesláno před {n} hodinami.",
+    "other": "Odesláno před {n} hodinami."
+  },
+  "Sent {n} days ago.": {
+    "one": "Odesláno před {n} dnem.",
+    "few": "Odesláno před {n} dny.",
+    "many": "Odesláno před {n} dny.",
+    "other": "Odesláno před {n} dny."
+  },
+  "No answer yet?": "Pořád bez odpovědi?",
+  "Waiting on your link": "Čekáš na odpověď",
+  "Links get buried in busy chats. A short nudge usually does it.": "V rušném chatu se odkazy snadno ztratí. Krátké připomenutí většinou stačí.",
+  "When they answer, open the link they send back to see your overlap.": "Až odpoví, otevři odkaz, který ti pošlou zpátky, a uvidíš, kdy máte volno společně.",
+  "Quick one: when are you free? Tap yours, it takes 30 seconds:": "Jen rychle: kdy máš volno? Klikni na svoje časy, zabere to 30 sekund:",
+  "Nudge them": "Připomenout",
+  "Open my link": "Otevřít můj odkaz",
+  "Stop reminding me": "Už nepřipomínat",
   "you pay": "platíš ty",
   "paid by {name}": "platí {name}",
   "Lifetime Pro": "Pro navždy",

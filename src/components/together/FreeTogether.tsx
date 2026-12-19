@@ -15,7 +15,9 @@ import { celebrate } from "@/lib/celebrate";
 import { downloadPlanIcs } from "@/lib/calendarFile";
 import { countStep } from "@/lib/togetherCount";
 import type { TogetherStep } from "@/lib/domain/togetherSteps";
-import { parseISODate, todayISO } from "@/lib/dates";
+import { fmtDateLong, parseISODate, todayISO } from "@/lib/dates";
+import { lastDay, waitingOn, type Waiting } from "@/lib/domain/togetherSent";
+import { forgetSent, loadSent, noteOpened, noteSent } from "@/lib/togetherSent";
 import { haptic } from "@/lib/prefs";
 import {
   MAX_IDEA, MAX_IDEAS, MAX_PEOPLE, SPANS, cleanIdea, cleanName, daysOf, rankIdeas, spanDays, withIdeas, type Span, decodeTogether, emptyWeek, encodeTogether, isOver, sharedBlocks, verdict, withPerson, type Together,
@@ -25,7 +27,7 @@ import { cardFile, shareOrSave, type CardShape } from "@/lib/togetherCard";
 import { ActionError, actions } from "@/lib/store";
 import { WeekGrid } from "./WeekGrid";
 import { InstallAfter } from "./InstallAfter";
-import { msg, tr, trNode, useI18n } from "@/lib/i18n";
+import { msg, tr, trn, trNode, useI18n } from "@/lib/i18n";
 
 const NAME_KEY = "wcw-together-name";
 
@@ -159,6 +161,7 @@ function Create() {
       <p className="ft-kicker">Free Together</p>
       <h1>{titleFor(span)}</h1>
       <p className="ft-lead">{tr("Tap your free times, send one link, see your overlap. No sign-up.")}</p>
+      <WaitingCard />
       <form className="ft-form" onSubmit={submit} noValidate>
         <div className="ft-span" role="radiogroup" aria-label={tr("How far ahead")}>
           {SPANS.map((sp) => (
@@ -303,6 +306,10 @@ function Linked({ t, code }: { t: Together; code: string }) {
   useEffect(() => {
     if (!inLink) countStep("link_opened");
   }, [inLink]);
+  // WCW-157: an answer coming back ends the wait for the link this phone sent.
+  useEffect(() => {
+    noteOpened(t);
+  }, [t]);
   if (view === "answer") {
     return (
       <Answer
@@ -394,8 +401,9 @@ function Result({ t, code, reveal, onAdd }: { t: Together; code: string; reveal:
         <p className="ft-kicker">{tr("Your link is ready")}</p>
         <h1 ref={headRef} tabIndex={-1}>{tr("Now send it to your person")}</h1>
         <p className="ft-lead">{tr("When they tap their times, you’ll both see when you’re free together. Open the link again any time to check.")}</p>
-        <ShareBox code={code} text={text} label={tr("Send the link")} step="link_sent" setStatus={setStatus} />
+        <ShareBox code={code} text={text} label={tr("Send the link")} step="link_sent" setStatus={setStatus} onShared={() => noteSent(t, code)} />
         <p className="ft-status" aria-live="polite">{status}</p>
+        <Until t={t} />
         <InstallAfter />
         <button type="button" className="ft-linkbtn" onClick={() => setHash("")}>{tr("Start over")}</button>
       </Shell>
@@ -455,6 +463,7 @@ function Result({ t, code, reveal, onAdd }: { t: Together; code: string; reveal:
 
       <section className="ft-section" aria-labelledby="ft-send">
         <h2 id="ft-send">{tr("Send it back")}</h2>
+        <Until t={t} />
         <ShareBox code={code} text={span !== "week" ? tr("Here’s when we’re free together:") : t.people.length === 2 ? tr("Here’s when we’re free together this week:") : tr("Here’s when we’re all free this week. Not in yet? Add your times:")} label={tr("Share the result")} step="result_shared" setStatus={setStatus} />
         {onAdd && <button type="button" className="btn secondary block" onClick={onAdd}>{tr("Add someone else on this phone")}</button>}
       </section>
@@ -466,11 +475,11 @@ function Result({ t, code, reveal, onAdd }: { t: Together; code: string; reveal:
   );
 }
 
-function ShareBox({ code, text, label, step, setStatus }: { code: string; text: string; label: string; step: TogetherStep; setStatus: (s: string) => void }) {
+function ShareBox({ code, text, label, step, setStatus, onShared }: { code: string; text: string; label: string; step: TogetherStep; setStatus: (s: string) => void; onShared?: () => void }) {
   const url = linkFor(code);
   return (
     <div className="ft-share">
-      <button type="button" className="btn block" onClick={async () => { countStep(step); setStatus(await shareLink(text, url)); }}>
+      <button type="button" className="btn block" onClick={async () => { countStep(step); onShared?.(); setStatus(await shareLink(text, url)); }}>
         <Icon name="share" size={18} /> {label}
       </button>
       <div className="ft-copy">
@@ -480,6 +489,7 @@ function ShareBox({ code, text, label, step, setStatus }: { code: string; text: 
           className="chip"
           onClick={async () => {
             countStep(step);
+            onShared?.();
             try {
               await navigator.clipboard.writeText(url);
               setStatus(tr("Link copied."));
@@ -561,6 +571,43 @@ function KeepIt({ t }: { t: Together }) {
       </div>
       {error && <p className="error" role="alert">{error}</p>}
       <button type="button" className="btn block" onClick={keep}>{tr("Keep it in {brand}", { brand: BRAND.name })} <Icon name="arrowRight" size={18} /></button>
+    </section>
+  );
+}
+
+/** WCW-157: how long a link works, so nobody wonders whether an old one still counts. */
+function Until({ t }: { t: Together }) {
+  return <p className="ft-muted">{tr("This link works until {date}, then start a fresh one.", { date: fmtDateLong(lastDay(t)) })}</p>;
+}
+
+/**
+ * WCW-157 partner loop: the link this phone sent and is still waiting on. Quiet for the
+ * first day, then a nudge with the same link (one tap to resend). Device only.
+ */
+function WaitingCard() {
+  // Create only renders in the browser (after the hash is read), so reading the device here is safe.
+  const [w, setW] = useState<Waiting | null>(() => waitingOn(loadSent(), Date.now(), todayISO()));
+  const [status, setStatus] = useState("");
+  if (!w) return null;
+  const { link, nudge, hours } = w;
+  const url = linkFor(link.code);
+  const ago = hours < 1 ? tr("Sent just now.") : hours < 24 ? trn(hours, "Sent {n} hour ago.", "Sent {n} hours ago.") : trn(Math.floor(hours / 24), "Sent {n} day ago.", "Sent {n} days ago.");
+  return (
+    <section className={nudge ? "ft-wait is-nudge" : "ft-wait"} aria-labelledby="ft-wait-h">
+      <h2 id="ft-wait-h">{nudge ? tr("No answer yet?") : tr("Waiting on your link")}</h2>
+      <p className="ft-muted">
+        {ago} {nudge ? tr("Links get buried in busy chats. A short nudge usually does it.") : tr("When they answer, open the link they send back to see your overlap.")}
+      </p>
+      <div className="ft-cardbtns">
+        {nudge && (
+          <button type="button" className="btn" onClick={async () => { haptic("tap"); setStatus(await shareLink(tr("Quick one: when are you free? Tap yours, it takes 30 seconds:"), url)); }}>
+            <Icon name="share" size={18} /> {tr("Nudge them")}
+          </button>
+        )}
+        <a className={nudge ? "btn secondary" : "btn"} href={url}>{tr("Open my link")}</a>
+      </div>
+      <p className="ft-status" aria-live="polite">{status}</p>
+      <button type="button" className="ft-linkbtn" onClick={() => { forgetSent(link.key); setW(null); }}>{tr("Stop reminding me")}</button>
     </section>
   );
 }

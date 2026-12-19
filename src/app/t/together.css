@@ -175,3 +175,13 @@ span.ft-cell.is-shared { background: var(--shared); color: #2E1649; }
 .ft-install[open] > summary svg { opacity: 1; }
 .ft-install > :not(summary) { margin: 0 14px 14px; }
 .ft-install-steps { padding-left: 1.3em; display: grid; gap: 6px; }
+
+/* WCW-157 partner loop: the link this phone is waiting on */
+.ft-wait { display: flex; flex-direction: column; gap: 8px; padding: 14px 16px 6px; border-radius: var(--radius); border: 1px solid var(--border); background: var(--surface); box-shadow: var(--shadow-1, none); }
+.ft-wait h2 { margin: 0; font-size: 17px; color: var(--ink); }
+.ft-wait.is-nudge { border-color: color-mix(in srgb, var(--violet) 45%, var(--border)); }
+.ft-wait.is-nudge h2::before { content: ""; display: inline-block; width: 8px; height: 8px; margin: 0 8px 2px 0; border-radius: 50%; background: var(--violet); vertical-align: middle; animation: ft-wait-pulse 1.6s ease-in-out 3; }
+.ft-wait .ft-cardbtns .btn { min-height: 48px; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.ft-wait .ft-status:empty { display: none; }
+@keyframes ft-wait-pulse { 50% { transform: scale(1.5); opacity: 0.5; } }
+@media (prefers-reduced-motion: reduce) { .ft-wait.is-nudge h2::before { animation: none; } }
