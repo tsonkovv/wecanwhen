@@ -98,7 +98,7 @@ const COUPLE = '00000000-0000-4000-8000-0000000000c2';
   await p.getByRole('textbox', { name: 'Email', exact: true }).fill('pat@');
   await p.click('button:has-text("Create account")');
   ok(await p.getByText('Add your first name so your people know it’s you.').first().isVisible() && await p.getByText('Enter a valid email address.').first().isVisible() && !otpBody, 'name and email are checked together before any email is sent');
-  ok(await p.evaluate(() => document.activeElement?.getAttribute('autocomplete')) === 'given-name', 'the first field to fix gets the cursor');
+  ok(await p.waitForFunction(() => document.activeElement?.getAttribute('autocomplete') === 'given-name', null, { timeout: 2000 }).then(() => true, () => false), 'the first field to fix gets the cursor');
   await p.getByRole('textbox', { name: 'Email', exact: true }).fill('pat@example.com');
 
   await p.getByRole('textbox', { name: 'First name', exact: true }).fill('Pat');
