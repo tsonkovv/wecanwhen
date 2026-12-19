@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Icon } from "@/components/Icon";
 import Link from "next/link";
 import { billingEnv } from "@/lib/billing";
-import { FOUNDING_ANNUAL_CAP, LADDER_PRICES, yearlySavingPct, type LadderCurrency, type LadderPlan } from "@/lib/domain/priceLadder";
+import { FOUNDING_ANNUAL_CAP, LADDER_PRICES, type LadderCurrency, type LadderPlan } from "@/lib/domain/priceLadder";
 import { SITE_LANG_INFO, sitePrice } from "@/lib/site/t";
 import { useSiteT } from "./SiteLang";
 import { endsLabel, LifetimeTicket } from "./LifetimeTicket";
@@ -34,8 +34,8 @@ export function PricingPlans() {
     <>
       <div className="lp-toggle" role="group" aria-label={t("Billing period")}>
         <button type="button" aria-pressed={!annual} onClick={() => setAnnual(false)}>{t("Monthly")}</button>
-        {/* The saving belongs to Annual (site brief 2026-12-19: no stray badge). True maths: yearly against 12 monthly payments, rounded down (59.99 vs 83.88 = 28%). */}
-        <button type="button" aria-pressed={annual} onClick={() => setAnnual(true)}>{t("Annual")} <span className="lp-save">{t("Save {pct}%", { pct: yearlySavingPct(main) })}</span></button>
+        {/* No saving badge (Website v2, Plamen 2026-12-19: "no -28%"); the two prices speak for themselves. */}
+        <button type="button" aria-pressed={annual} onClick={() => setAnnual(true)}>{t("Annual")}</button>
       </div>
       <div className="lp-pricing">
         <article className="lp-plan">
@@ -77,8 +77,9 @@ export function PricingPlans() {
             <li>{t("A shared monthly budget that updates live")}</li>
             <li>{t("Arrange Today your way")}</li>
             <li>{t("More alerts: to-dos, free together, shopping, your own quiet hours")}</li>
-            <li>{t("Everyone in the space gets it")}</li>
           </ul>
+          {/* Who pays (Website v2): one person, for the whole space (WCW-D22). */}
+          <p className="lp-who-pays">{t("One person pays for the space. Everyone in it gets Pro.")}</p>
           <p className="lp-muted">{t("Try it free for 7 days in any shared space. No card, nothing to cancel, and you keep everything you made.")}</p>
           <p className="lp-muted">{onSale ? t("Renews automatically until you cancel. Cancel any time; Pro stays on until the period ends.") : t("Buying Pro opens soon.")}</p>
           <p className="lp-muted lp-refund"><Link href="/terms#withdrawal">{t("14-day refund terms")}</Link></p>

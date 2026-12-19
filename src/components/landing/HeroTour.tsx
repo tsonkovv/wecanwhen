@@ -37,7 +37,7 @@ export const TOUR: { id: string; tab: string; line: string; screen: ScreenName; 
 /**
  * The hero shows three of them (Plamen's site brief 2026-12-19: at most three
  * highlights above the fold: Find time, plans and polls, groceries and chores).
- * The rest of the app is drawn right under the hero (WhatYouGet.tsx).
+ * The week as a story is drawn right under the hero (StoryFlow.tsx).
  */
 export const HERO_SLIDES = ["find-time", "polls", "groceries"];
 
