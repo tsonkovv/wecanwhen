@@ -6,7 +6,8 @@
  */
 export const LEGAL = {
   /** Legal name of the operating company, e.g. "Example s.r.o.". */
-  companyName: null as string | null,
+  /** WeCanWhen: operator name chosen by Plamen 2026-12-19 (Phase 0). Replace with the registered legal name once there is one. */
+  companyName: "WeCanWhen" as string | null,
   /** Registered office address. */
   address: null as string | null,
   /** Company registration number (IČO in Czechia) and the register it is in. */

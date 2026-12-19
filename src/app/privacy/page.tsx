@@ -29,7 +29,7 @@ export default function Privacy() {
   const sender = fact("emailSender");
   const mail = <a href={`mailto:${BRAND.contactEmail}`}>{BRAND.contactEmail}</a>;
   return (
-    <LegalPage title="Privacy policy" updated="18 December 2026" draft={false}>
+    <LegalPage title="Privacy policy" updated="19 December 2026" draft={false}>
       <p>
         {BRAND.name} is a private planner for the people you share life with. We collect as little as we can, we
         never sell your data, and we show no ads. This page explains what we keep, where, why, and what you can do
@@ -170,7 +170,7 @@ export default function Privacy() {
         </p>
       )}
       <p>
-        When Pro is on sale we may compare two ways of offering it in shared spaces: Pro features locked with an
+        We may compare two ways of offering it in shared spaces: Pro features locked with an
         upgrade option, or a short free Pro trial with no card. Each shared space is put in one group the first time
         its owner or an admin opens a Pro screen, and stays there. We store that group and, if a trial is started, its
         start and end date, with the space on our servers; nothing is stored in your browser for it. We also count how
@@ -195,9 +195,10 @@ export default function Privacy() {
 
       <h2>Paying for Pro</h2>
       <p>
-        Pro is not on sale yet. When it is, payments will be handled by Stripe. We will receive whether a subscription
-        is active and the details we need for invoices and tax, never your full card number. This section will be
-        updated before Pro goes on sale.
+        Payments for Pro are handled by Stripe. You enter your card or other payment details with Stripe, not with
+        us, and we never see your full card number. From Stripe we keep your Stripe customer reference, which space
+        your Pro covers, the plan, price, currency and billing period, and whether it is active, cancelled or
+        refunded. Stripe keeps the details it needs for invoices and tax.
       </p>
 
       <h2>Why we may use your data (legal bases)</h2>
@@ -206,7 +207,7 @@ export default function Privacy() {
         <li>To keep the service secure, prevent abuse and fix problems, including sign-in records and server logs: our legitimate interest in a safe, working service (art. 6(1)(f)).</li>
         <li>To compare how Pro is offered, as described in What we count: our legitimate interest in pricing Pro fairly and keeping the free plan sustainable (art. 6(1)(f)).</li>
         <li>To answer your emails: to perform our contract with you, or our legitimate interest in helping people who contact us.</li>
-        <li>To keep invoices and tax records once Pro is on sale: legal obligation (art. 6(1)(c)).</li>
+        <li>To take payment for Pro: to perform our contract with you (art. 6(1)(b)). To keep invoices and tax records: legal obligation (art. 6(1)(c)).</li>
       </ul>
       <p>
         We do not use your data for advertising, sell it, or make automated decisions about you that have legal or
@@ -225,7 +226,7 @@ export default function Privacy() {
           {logs ? `, for ${logs}` : ""}.
         </li>
         {sender && <li><strong>Emails</strong> (sign-in codes, welcome, trial and Pro notices): sent by {sender}.</li>}
-        <li><strong>Stripe</strong>: payments, only once Pro is on sale.</li>
+        <li><strong>Stripe</strong>: payments for Pro.</li>
       </ul>
       <p>We will update this list before we add a provider that handles your personal data.</p>
 
@@ -256,7 +257,7 @@ export default function Privacy() {
         </li>
         {backups && <li>Database backups: {backups}.</li>}
         {logs && <li>Website access logs: {logs}.</li>}
-        <li>Invoices and tax records, once Pro is on sale: as long as tax and accounting law requires.</li>
+        <li>Invoices and tax records: as long as tax and accounting law requires.</li>
       </ul>
 
       <h2>Your rights</h2>
