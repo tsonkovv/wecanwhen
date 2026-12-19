@@ -42,9 +42,19 @@ describe("prune-css", () => {
     const files = readdirSync(join(dir, "_next/static/chunks"));
     const renamed = files.find((f) => /^app-[0-9a-f]{8}\.css$/.test(f));
     expect(renamed).toBeTruthy();
-    expect(files).not.toContain("app.css");
+    expect(files).toContain("app.css"); // kept for references split across flight chunks
     expect(files).toContain("own.css");
     expect(readFileSync(join(dir, "_next/static/chunks", renamed), "utf8")).toBe(".x1used{color:red}");
     expect(readFileSync(join(dir, "app.html"), "utf8")).toContain(`/_next/static/chunks/${renamed}`);
+  });
+
+  it("a name split across two flight chunks still loads (the original is kept)", () => {
+    const dir = mkdtempSync(join(tmpdir(), "wcw-prune-"));
+    mkdirSync(join(dir, "_next/static/chunks"), { recursive: true });
+    writeFileSync(join(dir, "_next/static/chunks/app.css"), ".x1used{color:red}.x9gone{color:blue}");
+    writeFileSync(join(dir, "_next/static/chunks/a.js"), 'e("x1used")');
+    writeFileSync(join(dir, "app.html"), '<script>self.__next_f.push([1,"/_next/static/chunks/app.c"])</script><script>self.__next_f.push([1,"ss"])</script>');
+    pruneBuild(dir);
+    expect(readFileSync(join(dir, "_next/static/chunks/app.css"), "utf8")).toContain(".x9gone");
   });
 });

@@ -17,7 +17,7 @@
  * Usage: node scripts/prune-css.mjs out
  */
 import { createHash } from "node:crypto";
-import { readFileSync, rmSync, writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import postcss from "postcss";
 import { listFiles } from "./lib/files.mjs";
@@ -75,7 +75,10 @@ export function pruneBuild(dir) {
     const name = basename(f.rel, ".css");
     const next = `${name}-${createHash("sha256").update(pruned).digest("hex").slice(0, 8)}.css`;
     writeFileSync(join(dirname(f.path), next), pruned);
-    rmSync(f.path);
+    // The original stays: Next can split a stylesheet name across two flight
+    // chunks in a page ("…677rx.c" + "ss"), where no text rewrite finds it, and
+    // the browser then asks for the old name on a client navigation. A 404 there
+    // is an unhandled rejection in the app. The full sheet is a correct fallback.
     renames.set(`${name}.css`, next);
     console.log(`prune-css: ${f.rel} ${(css.length / 1024).toFixed(0)} KB -> ${next} ${(pruned.length / 1024).toFixed(0)} KB`);
   }
