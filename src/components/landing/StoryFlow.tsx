@@ -1,4 +1,5 @@
 import type { CSSProperties } from "react";
+import Link from "next/link";
 import { Icon } from "@/components/Icon";
 import { siteT, sitePrice, SITE_LANG_INFO, type SiteLang } from "@/lib/site";
 import { primaryCurrency } from "@/lib/domain/priceLadder";
@@ -84,9 +85,11 @@ export function StoryFlow({ lang = "en" }: { lang?: SiteLang }) {
 }
 
 /*
- * A real-looking week, labelled as an example (no beta story with written
+ * The shift-couple section (sales dispatch E2, Plamen 2026-12-19): who it is for,
+ * then a real-looking week labelled as an example (no beta story with written
  * permission yet): a night-shift nurse and a day-job partner. Before: two
  * calendars in a chat, evenings missed. After: the overlap, two evenings found.
+ * Then three things the app does today for rotas, and the free-time link.
  */
 export function ExampleWeek({ lang = "en" }: { lang?: SiteLang }) {
   const t = siteT(lang);
@@ -96,9 +99,11 @@ export function ExampleWeek({ lang = "en" }: { lang?: SiteLang }) {
   const alex = "llloelo";
   const both = [0, 0, 0, 1, 0, 0, 1];
   return (
-    <section className="lp-section lp-ex">
-      <p className="lp-ex-tag">{t("Example")}</p>
-      <h2>{t("A night-shift week, before and after")}</h2>
+    <section id="shifts" className="lp-section lp-ex">
+      <p className="lp-ex-tag">{t("For shift couples")}</p>
+      <h2>{t("When your rotas never line up")}</h2>
+      <p className="lp-ex-lead">{t("Nurses, doctors, drivers, chefs, factory and hotel crews: two schedules that change every week.")}</p>
+      <p className="lp-ex-kicker">{t("Example: a night-shift week, before and after")}</p>
       <div className="lp-ex-pair">
         <figure className="lp-ex-card is-before">
           <figcaption><b>{t("Before")}</b><span>{t("Two calendars, one group chat. “When are you off?”")}</span></figcaption>
@@ -118,6 +123,12 @@ export function ExampleWeek({ lang = "en" }: { lang?: SiteLang }) {
           <p className="lp-ex-sum">{t("2 evenings together found")}</p>
         </figure>
       </div>
+      <ul className="lp-ex-how">
+        <li><b>{t("Paint the rota")}</b><span>{t("Early, late, night: a month of shifts in a minute.")}</span></li>
+        <li><b>{t("See when you're both off")}</b><span>{t("Find time lights up the evenings you share. Pro shows the exact hour, nights included.")}</span></li>
+        <li><b>{t("Send one link")}</b><span>{t("They mark their free time without an account.")}</span></li>
+      </ul>
+      <Link href="/t" className="lp-btn lp-btn-lg lp-btn-light lp-ex-cta">{t("Make my free-time link")}</Link>
     </section>
   );
 }
