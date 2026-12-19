@@ -66,6 +66,28 @@ select pg_temp.check('the sign-up view sums per day (WCW-105)',
 select pg_temp.check('the funnel view sums per day',
   (select link_made = 2 and answered = 1 and kept = 1 and card_saved is null from private.together_funnel) );
 
+-- WCW-158 app funnel
+set local role anon;
+select public.count_together_step('first_plan');
+select public.count_together_step('plan_kept');
+select public.count_together_step('link_nudged');
+select pg_temp.fails('anon cannot read the app funnel', $q$select * from private.app_funnel$q$);
+reset role;
+set local role authenticated;
+select pg_temp.fails('a signed-in user cannot read the app funnel', $q$select * from private.app_funnel$q$);
+reset role;
+select pg_temp.check('the app funnel has 28 days and today''s steps',
+  (select count(*) = 28 from private.app_funnel)
+  and (select links_made = 2 and answered = 1 and first_plans = 1 and plans_kept = 1 and nudged = 1 and paid = 0
+       from private.app_funnel where day = (now() at time zone 'utc')::date));
+
+insert into private.space_lifetime_passes (stripe_checkout_session_id, stripe_payment_intent_id, stripe_customer_id, price_lookup_key, currency, amount_minor, paid_at)
+  values ('cs_test_1', 'pi_test_1', 'cus_test', 'wcw_pro_lifetime_eur', 'EUR', 14900, now()),
+         ('cs_test_2', 'pi_test_2', 'cus_test', 'wcw_pro_lifetime_eur', 'EUR', 14900, now());
+update private.space_lifetime_passes set revoked_at = now() where stripe_checkout_session_id = 'cs_test_2';
+select pg_temp.check('a lifetime pass counts as paid, a refunded one does not',
+  (select paid = 1 from private.app_funnel where day = (now() at time zone 'utc')::date));
+
 do $$ begin
   raise exception 'ALL PASSED (% checks): %', (select count(*) from results),
     (select string_agg(n || '. ' || test, ' | ' order by n) from results);
