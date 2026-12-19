@@ -10,6 +10,7 @@ import { PLAN_LIMITS } from "./domain/entitlements";
 import { LADDER_ON, LADDER_PRICES, lifetimePrice, offerMoment, primaryCurrency, yearlySavingPct } from "./domain/priceLadder";
 import { trialPhase, type ProExperimentState } from "./domain/proExperiment";
 import { activeLang, tr, type Lang } from "./i18n";
+import type { ProLine } from "./proStatusLine";
 
 export type Plan = "monthly" | "annual";
 /** What Checkout can sell. The founding plans need the price ladder on server and client (WCW-121). */
@@ -265,6 +266,8 @@ export interface SpaceBillingStatus {
   member_cap: number;
   seats_used: number;
   is_sponsor: boolean;
+  /** What every member sees about this space's Pro (WCW-163). Older servers leave it out. */
+  line?: ProLine | null;
   subscription: null | {
     status: string;
     interval: "month" | "year";

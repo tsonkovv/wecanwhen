@@ -2206,5 +2206,13 @@
   "Quick one: when are you free? Tap yours, it takes 30 seconds:": "Набързо: кога си свободен? Отбележи своите часове, отнема 30 секунди:",
   "Nudge them": "Напомни им",
   "Open my link": "Отвори моя линк",
-  "Stop reminding me": "Не ми напомняй"
+  "Stop reminding me": "Не ми напомняй",
+  "you pay": "плащаш ти",
+  "paid by {name}": "плаща {name}",
+  "Lifetime Pro": "Pro завинаги",
+  "Pro, on us": "Pro подарък от нас",
+  "Free Pro trial": "Безплатен пробен Pro",
+  "ends {date}": "приключва на {date}",
+  "renews {date}": "подновява се на {date}",
+  "Pro until {date}, then Free": "Pro до {date}, после безплатно"
 }

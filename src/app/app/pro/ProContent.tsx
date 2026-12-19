@@ -19,6 +19,7 @@ import { spaceLabelById } from "@/lib/spaceName";
 import { PLAN_LIMITS } from "@/lib/domain/entitlements";
 import { haptic, prefersReducedMotion } from "@/lib/prefs";
 import { msg, tr, trc, trn } from "@/lib/i18n";
+import { ProStatusLine } from "@/components/app/ProStatusLine";
 import "./pro-compare.css";
 
 // Only what is built and enforced on the server is listed as included (WCW-010).
@@ -157,6 +158,7 @@ export function ProContent() {
           }
         />
       )}
+      {billing.proSpaces.map((x) => <ProStatusLine key={x.id} spaceId={x.id} spaceName={spaceLabelById(s?.spaces, x)} />)}
       {billing.error && <Banner status="error" title={billing.error} />}
       {trialSpace && <ProTrialCard spaceId={trialSpace.id} spaceName={spaceLabelById(s?.spaces, trialSpace)} />}
       {trialSpace && <ProTrialTimeline spaceId={trialSpace.id} spaceName={spaceLabelById(s?.spaces, trialSpace)} />}

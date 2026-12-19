@@ -5,6 +5,7 @@
  * the signed-in account (src/lib/cloud/billingSession.ts); empty without one.
  */
 import { useSyncExternalStore } from "react";
+import type { ProLine } from "./proStatusLine";
 
 let pro: ReadonlySet<string> = new Set();
 const listeners = new Set<() => void>();
@@ -29,4 +30,28 @@ const EMPTY: ReadonlySet<string> = new Set();
 
 export function useProSpaces(): ReadonlySet<string> {
   return useSyncExternalStore(subscribe, () => pro, () => EMPTY);
+}
+
+/**
+ * The Pro status line of each space (WCW-163), as the server reported it. Same
+ * rules as above: memory only, display only, empty without an account.
+ */
+let lines: ReadonlyMap<string, ProLine> = new Map();
+const lineListeners = new Set<() => void>();
+
+export function setProLines(next: ReadonlyMap<string, ProLine>) {
+  if (next.size === lines.size && [...next].every(([id, l]) => JSON.stringify(lines.get(id)) === JSON.stringify(l))) return;
+  lines = next;
+  lineListeners.forEach((l) => l());
+}
+
+function subscribeLines(cb: () => void) {
+  lineListeners.add(cb);
+  return () => lineListeners.delete(cb);
+}
+
+const NO_LINES: ReadonlyMap<string, ProLine> = new Map();
+
+export function useProLine(spaceId: string): ProLine | null {
+  return useSyncExternalStore(subscribeLines, () => lines, () => NO_LINES).get(spaceId) ?? null;
 }
