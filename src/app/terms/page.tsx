@@ -24,9 +24,9 @@ export default function Terms() {
   const law = fact("governingLaw");
   const mail = <a href={`mailto:${BRAND.contactEmail}`}>{BRAND.contactEmail}</a>;
   return (
-    <LegalPage title="Terms of use" updated="16 December 2026" draft={false}>
+    <LegalPage title="Terms of use" updated="19 December 2026" draft={false}>
       <p>
-        These terms are the agreement between you and {company ?? `the operator of ${BRAND.name}`}
+        These terms are the agreement between you and {company ?? BRAND.name}
         {address && `, ${address}`}
         {registration && `, registered under ${registration}`}
         {vat && `, VAT ${vat}`} (“we”, “us”), about using {BRAND.name}.
