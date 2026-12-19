@@ -25,6 +25,22 @@ describe("channelOf", () => {
   });
 });
 
+describe("UTM tags (WCW-166)", () => {
+  it("reads utm_source when there is no ?s=, mapping common names", () => {
+    expect(channelOf("?utm_source=instagram&utm_medium=paid", "", "wecanwhen.app")).toBe("instagram");
+    expect(channelOf("?utm_source=IG", "", "wecanwhen.app")).toBe("instagram");
+    expect(channelOf("?utm_source=fb&utm_campaign=founding", "", "wecanwhen.app")).toBe("facebook");
+    expect(channelOf("?utm_source=google", "", "wecanwhen.app")).toBe("search");
+    expect(channelOf("?utm_source=newsletter", "https://www.google.com/", "wecanwhen.app")).toBeNull();
+    expect(channelOf("?s=tiktok&utm_source=instagram", "", "wecanwhen.app")).toBe("tiktok");
+  });
+  it("drops every utm_ tag from the address bar, keeps the rest", () => {
+    expect(withoutSource("?utm_source=ig&utm_medium=paid&utm_campaign=x")).toBe("");
+    expect(withoutSource("?plan=lifetime&utm_source=ig")).toBe("?plan=lifetime");
+    expect(withoutSource("?s=card&utm_content=a&from=trial")).toBe("?from=trial");
+  });
+});
+
 describe("links", () => {
   it("drops only the tag", () => {
     expect(withoutSource("?s=tiktok")).toBe("");

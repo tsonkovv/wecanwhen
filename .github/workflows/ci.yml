@@ -118,6 +118,7 @@ jobs:
           NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_test
           NEXT_PUBLIC_BILLING_ENABLED: "true"
           NEXT_PUBLIC_PRO_EXPERIMENT: "true"
+          NEXT_PUBLIC_GIFTS: "true"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

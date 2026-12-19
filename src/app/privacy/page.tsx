@@ -164,7 +164,7 @@ export default function Privacy() {
         <p>
           We also count, the same way, where visits come from and how many of them go on to create an account. Your
           browser works out the source on your device, from a short tag in the link you followed (for example
-          “?s=tiktok” in an ad, or the link on a shared plan card) or from whether you came from a search engine, and
+          “?s=tiktok” or “utm_source=instagram” in an ad, or the link on a shared plan card) or from whether you came from a search engine, and
           sends us only the source’s name. We never receive the page you came from, and the source is forgotten when you
           close the tab. We also count how often our help pages are opened, as one number per page per day.
         </p>

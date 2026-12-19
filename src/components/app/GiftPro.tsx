@@ -50,7 +50,7 @@ function GiftRow({ g }: { g: MyGift }) {
           <Text weight="semibold">{g.kind === "lifetime" ? tr("Pro for life") : tr("A year of Pro")}</Text>
           <Badge label={state} variant={g.redeemed || g.refunded ? "neutral" : "success"} />
         </HStack>
-        <Text className="tnum gift-code" weight="semibold" size="lg" aria-label={tr("Gift code")}>{formatCode(g.code)}</Text>
+        <Text className="tnum gift-code" weight="semibold" size="lg">{formatCode(g.code)}</Text>
         {!g.redeemed && !g.refunded && (
           <HStack gap={2}>
             <Button variant="primary" label={tr("Send gift")} onClick={share} />
@@ -194,8 +194,8 @@ export function GiftPro() {
 
       <VStack gap={3} id="gift-buy">
         <Heading level={2}>{tr("Choose a gift")}</Heading>
-        <SelectableCardGroup label={tr("Gift")} value={chosen} onChange={(v) => v && setKind(v as GiftKind)}>
-          <SelectableCard value="year" label={tr("A year of Pro")}>
+        <SelectableCardGroup label={tr("Gift")} isLabelHidden orientation="vertical" value={chosen} onChange={(v) => v && setKind(v as GiftKind)}>
+          <SelectableCard value="year" label={tr("A year of Pro")} padding={3}>
             <VStack gap={0.5}>
               <HStack gap={2} vAlign="center" justify="between" wrap="wrap">
                 <Text weight="semibold">{tr("A year of Pro")}</Text>
@@ -205,7 +205,7 @@ export function GiftPro() {
             </VStack>
           </SelectableCard>
           {(!founding || offers.lifetime) && (
-            <SelectableCard value="lifetime" label={tr("Pro for life")}>
+            <SelectableCard value="lifetime" label={tr("Pro for life")} padding={3}>
               <VStack gap={0.5}>
                 <HStack gap={2} vAlign="center" justify="between" wrap="wrap">
                   <Text weight="semibold">{tr("Pro for life")}</Text>
