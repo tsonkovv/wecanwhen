@@ -70,6 +70,16 @@ export function memoryRoll(photos: DayPhoto[], today: string, now: number): { da
     .map(([day, list]) => ({ day, photos: list.sort((a, b) => a.createdAt - b.createdAt) }));
 }
 
+/**
+ * WCW-161: the same weekday a week ago, brought back once a week on that day
+ * ("This day last week"). Only when someone posted then; hidden photos stay out.
+ */
+export function weekAgo(photos: DayPhoto[], today: string, now: number): { day: string; photos: DayPhoto[] } | null {
+  const d = new Date(Date.UTC(+today.slice(0, 4), +today.slice(5, 7) - 1, +today.slice(8, 10) - 7));
+  const day = d.toISOString().slice(0, 10);
+  return memoryRoll(photos.filter((p) => !p.hidden), today, now).find((r) => r.day === day) ?? null;
+}
+
 /** Days left before a photo is deleted (0 = today). */
 export const daysLeft = (p: DayPhoto, now: number) => Math.max(0, Math.ceil((p.expiresAt - now) / 86_400_000) - 1);
 
