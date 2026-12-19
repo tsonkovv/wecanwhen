@@ -2206,5 +2206,20 @@
   "Quick one: when are you free? Tap yours, it takes 30 seconds:": "Набързо: кога си свободен? Отбележи своите часове, отнема 30 секунди:",
   "Nudge them": "Напомни им",
   "Open my link": "Отвори моя линк",
-  "Stop reminding me": "Не ми напомняй"
+  "Stop reminding me": "Не ми напомняй",
+  "Did “{plan}” happen?": "Случи ли се „{plan}“?",
+  "It happened": "Случи се",
+  "It didn’t": "Не стана",
+  "Nice. Time together, kept.": "Супер. Време заедно, спазено.",
+  "No worries, it happens.": "Няма проблем, случва се.",
+  "Pick another time while you still feel like it.": "Избери друго време, докато ви се иска.",
+  "Pick a new time": "Избери ново време",
+  "{n} weeks in a row with a plan kept.": {
+    "one": "{n} седмица поред със спазен план.",
+    "other": "{n} седмици поред със спазен план."
+  },
+  "{n} plans kept so far.": {
+    "one": "Досега {n} спазен план.",
+    "other": "Досега {n} спазени плана."
+  }
 }

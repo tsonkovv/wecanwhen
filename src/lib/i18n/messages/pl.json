@@ -2370,5 +2370,24 @@
   "Quick one: when are you free? Tap yours, it takes 30 seconds:": "Szybkie pytanie: kiedy masz czas? Zaznacz swoje godziny, to 30 sekund:",
   "Nudge them": "Przypomnij",
   "Open my link": "Otwórz mój link",
-  "Stop reminding me": "Nie przypominaj mi"
+  "Stop reminding me": "Nie przypominaj mi",
+  "Did “{plan}” happen?": "Udało się „{plan}”?",
+  "It happened": "Udało się",
+  "It didn’t": "Nie wyszło",
+  "Nice. Time together, kept.": "Super. Wspólny czas dotrzymany.",
+  "No worries, it happens.": "Nic się nie stało, zdarza się.",
+  "Pick another time while you still feel like it.": "Wybierz inny termin, póki macie ochotę.",
+  "Pick a new time": "Wybierz nowy termin",
+  "{n} weeks in a row with a plan kept.": {
+    "one": "{n} tydzień z rzędu z dotrzymanym planem.",
+    "few": "{n} tygodnie z rzędu z dotrzymanym planem.",
+    "many": "{n} tygodni z rzędu z dotrzymanym planem.",
+    "other": "{n} tygodnia z rzędu z dotrzymanym planem."
+  },
+  "{n} plans kept so far.": {
+    "one": "Na razie {n} dotrzymany plan.",
+    "few": "Na razie {n} dotrzymane plany.",
+    "many": "Na razie {n} dotrzymanych planów.",
+    "other": "Na razie {n} dotrzymanego planu."
+  }
 }

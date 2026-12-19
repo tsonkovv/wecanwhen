@@ -16,6 +16,7 @@ const TodayEditor = dynamic(() => import("@/components/today/TodayEditor").then(
 import { ProChip } from "@/components/app/ProMoments";
 import { TodayProPrompt } from "@/components/today/ProPrompt";
 import { InviteFirst } from "@/components/today/InviteFirst";
+import { KeptPrompt } from "@/components/today/KeptPrompt";
 import { hasCompany, hasMarkedTime, spaceToFill } from "@/lib/inviteFirst";
 import { budgetSpace } from "@/components/app/Budget";
 import { TodayWidget, type WidgetCtx } from "@/components/today/Widgets";
@@ -125,6 +126,7 @@ export default function TodayPage() {
       />
       <SpaceFilter s={s} />
       {toFill && <InviteFirst spaceId={toFill.id} spaceName={spaceLabel(toFill)} kind={toFill.kind} />}
+      <KeptPrompt s={s} now={now} today={today} />
 
       {shown.map((w) => (
         <Fragment key={w}>

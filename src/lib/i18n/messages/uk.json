@@ -2370,5 +2370,24 @@
   "Quick one: when are you free? Tap yours, it takes 30 seconds:": "Швидке питання: коли ти вільний? Познач свій час, це 30 секунд:",
   "Nudge them": "Нагадати",
   "Open my link": "Відкрити моє посилання",
-  "Stop reminding me": "Більше не нагадувати"
+  "Stop reminding me": "Більше не нагадувати",
+  "Did “{plan}” happen?": "«{plan}» вдалося?",
+  "It happened": "Вдалося",
+  "It didn’t": "Не вийшло",
+  "Nice. Time together, kept.": "Чудово. Час разом дотримано.",
+  "No worries, it happens.": "Нічого страшного, буває.",
+  "Pick another time while you still feel like it.": "Обери інший час, поки є бажання.",
+  "Pick a new time": "Обрати новий час",
+  "{n} weeks in a row with a plan kept.": {
+    "one": "{n} тиждень поспіль із дотриманим планом.",
+    "few": "{n} тижні поспіль із дотриманим планом.",
+    "many": "{n} тижнів поспіль із дотриманим планом.",
+    "other": "{n} тижня поспіль із дотриманим планом."
+  },
+  "{n} plans kept so far.": {
+    "one": "Поки {n} дотриманий план.",
+    "few": "Поки {n} дотримані плани.",
+    "many": "Поки {n} дотриманих планів.",
+    "other": "Поки {n} дотриманого плану."
+  }
 }

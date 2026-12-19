@@ -2370,5 +2370,24 @@
   "Quick one: when are you free? Tap yours, it takes 30 seconds:": "Jen rychle: kdy máš volno? Klikni na svoje časy, zabere to 30 sekund:",
   "Nudge them": "Připomenout",
   "Open my link": "Otevřít můj odkaz",
-  "Stop reminding me": "Už nepřipomínat"
+  "Stop reminding me": "Už nepřipomínat",
+  "Did “{plan}” happen?": "Vyšlo „{plan}“?",
+  "It happened": "Vyšlo to",
+  "It didn’t": "Nevyšlo",
+  "Nice. Time together, kept.": "Paráda. Čas spolu dodržen.",
+  "No worries, it happens.": "Nevadí, to se stává.",
+  "Pick another time while you still feel like it.": "Vyber jiný termín, dokud na to máte chuť.",
+  "Pick a new time": "Vybrat nový termín",
+  "{n} weeks in a row with a plan kept.": {
+    "one": "{n} týden v řadě s dodrženým plánem.",
+    "few": "{n} týdny v řadě s dodrženým plánem.",
+    "many": "{n} týdnů v řadě s dodrženým plánem.",
+    "other": "{n} týdnů v řadě s dodrženým plánem."
+  },
+  "{n} plans kept so far.": {
+    "one": "Zatím {n} dodržený plán.",
+    "few": "Zatím {n} dodržené plány.",
+    "many": "Zatím {n} dodržených plánů.",
+    "other": "Zatím {n} dodržených plánů."
+  }
 }

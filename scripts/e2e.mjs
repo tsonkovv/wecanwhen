@@ -18,6 +18,7 @@
  *  11. e2e/paint.cjs    Paint shifts: drag and finger-drag paint, tap off, eraser, Undo, own buttons
  *  12. e2e/today.cjs    Today cards: order by kind of space; Arrange Today (Pro, or NEXT_PUBLIC_PRO_PREVIEW=1)
  *      e2e/today-empty.cjs  Empty Today sections: one row to type into, Return adds, Undo
+ *      e2e/kept.cjs     Did it happen? after a shared plan: kept count, no guilt + new time
  *      e2e/phone-fit.cjs    A new person's Today fits 320/375/390 px phones in every language
  *  13. e2e/todos.cjs    Detailed to-dos: details on the list, New for you, Calendar, Find time busy, Pro hint
  *  15. e2e/replay.cjs   While you were away: others' list changes replay on open; own edits don't; tap skips; reduced motion
@@ -83,6 +84,7 @@ console.log("\n▶ Today cards");
 failed += (await run("e2e/today.cjs")) ? 1 : 0;
 console.log("\n▶ Today empty states");
 failed += (await run("e2e/today-empty.cjs")) ? 1 : 0;
+failed += (await run("e2e/kept.cjs")) ? 1 : 0;
 failed += (await run("e2e/phone-fit.cjs")) ? 1 : 0;
 console.log("\n▶ Detailed shared to-dos");
 failed += (await run("e2e/todos.cjs")) ? 1 : 0;
