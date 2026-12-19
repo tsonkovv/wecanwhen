@@ -26,7 +26,8 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
   ok(Array.isArray(ld.offers) && ld.offers.some((o) => Number(o.price) > 0), `search data lists Pro's real price, not only 0 (${ld.offers?.map((o) => o.price + ' ' + o.priceCurrency).join(', ')})`);
   ok(await p.locator('.lp-sticky-cta').count() === 0, 'no sticky bottom bar over the sections');
   const screens = await p.evaluate(() => document.documentElement.scrollHeight / innerHeight);
-  ok(screens < 12, `the landing is about ${screens.toFixed(1)} phone screens (was 23+, then 15)`);
+  // 12.5 since the shift-couple section (sales dispatch E2, Plamen 2026-12-19); was 12.
+  ok(screens < 12.5, `the landing is about ${screens.toFixed(1)} phone screens (was 23+, then 15)`);
   ok(await p.locator('main a[href="/app"]').count() <= 4, 'at most four ways to the app in the page body');
   ok(errors.length === 0, 'no script errors on /');
   await ctx.close();
