@@ -8,7 +8,7 @@ import { formatLocale, tr } from "./i18n";
  * every member can read; the price stays with the payer.
  */
 export interface ProLine {
-  kind: "subscription" | "lifetime" | "comp" | "trial";
+  kind: "subscription" | "lifetime" | "comp" | "trial" | "gift";
   /** The payer's name in this space; null when they are not a member any more (or nobody pays). */
   payer: string | null;
   /** The person reading pays for it (shows Manage billing). */
@@ -35,6 +35,8 @@ export function proStatusLine(line: ProLine | null | undefined, now = Date.now()
   const parts: (string | null)[] =
     line.kind === "lifetime" ? [tr("Lifetime Pro"), who]
     : line.kind === "comp" ? [tr("Pro, on us")]
+    // Gift Pro (WCW-165): nobody in the space pays; a year gift ends, a lifetime gift doesn't.
+    : line.kind === "gift" ? [date ? tr("Pro, a gift · until {date}", { date }) : tr("Lifetime Pro, a gift")]
     : line.kind === "trial" ? [tr("Free Pro trial"), date && tr("ends {date}", { date })]
     : line.renews || !date ? [tr("Pro"), who, date && line.renews ? tr("renews {date}", { date }) : null]
     : [tr("Pro until {date}, then Free", { date }), who];

@@ -6,8 +6,10 @@
 // unset the token, once setup is done.
 //   WCW_LIFETIME_APPROVED=true also creates the founding lifetime prices
 //   (only after the founder's legal OK on the lifetime terms).
+//   WCW_GIFTS_APPROVED=true also creates the one-time gift-year prices (WCW-165,
+//   only after the founder approves gift prices and terms).
 import Stripe from "npm:stripe@23";
-import { LIFETIME_PRICES, PRO_PRICES } from "../_shared/billing.ts";
+import { GIFT_PRICES, LIFETIME_PRICES, PRO_PRICES } from "../_shared/billing.ts";
 import { runStripeSetup, sameToken, setupPage, type SetupStripe } from "../_shared/stripeSetup.ts";
 
 const headers = {
@@ -108,7 +110,8 @@ Deno.serve(async (req) => {
     const result = await runStripeSetup(api, {
       webhookUrl: `${supabaseUrl}/functions/v1/stripe-webhook`,
       lifetime: Deno.env.get("WCW_LIFETIME_APPROVED") === "true",
-      catalogue: { pro: PRO_PRICES, lifetime: LIFETIME_PRICES },
+      gifts: Deno.env.get("WCW_GIFTS_APPROVED") === "true",
+      catalogue: { pro: PRO_PRICES, lifetime: LIFETIME_PRICES, gift: GIFT_PRICES },
     });
     return new Response(setupPage(result), { status: 200, headers });
   } catch (e) {

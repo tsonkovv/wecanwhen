@@ -29,6 +29,7 @@ for (const [name, file] of [
   ["photo of the day", "e2e/photos.cjs"],
   ["Pro at the right moments", "e2e/pro-moments.cjs"],
   ["voting from a poll link", "e2e/guest-vote.cjs"],
+  ["Gift Pro", "e2e/gift.cjs"],
 ]) {
   console.log(`\n▶ ${name}`);
   failed += (await run(file)) ? 1 : 0;
