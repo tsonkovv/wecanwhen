@@ -26,7 +26,7 @@ export default function Terms() {
   return (
     <LegalPage title="Terms of use" updated="19 December 2026" draft={false}>
       <p>
-        These terms are the agreement between you and {company ?? BRAND.name}
+        These terms are the agreement between you and {company ?? `the operator of ${BRAND.name}`}
         {address && `, ${address}`}
         {registration && `, registered under ${registration}`}
         {vat && `, VAT ${vat}`} (“we”, “us”), about using {BRAND.name}.
@@ -41,7 +41,7 @@ export default function Terms() {
       <p>
         A planner for couples, households, friends, families and trips: find free time, make plans, and keep shared
         lists and costs. You can use it without an account (data stays on your device) or with an account (data syncs
-        between your devices and the members of your spaces). It is free to use today.
+        between your devices and the members of your spaces). The Free plan costs nothing; Pro is a paid upgrade, described below.
       </p>
 
       <h2>Early preview</h2>

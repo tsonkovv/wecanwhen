@@ -33,7 +33,7 @@ export function lifetimePrice(c: LadderCurrency, sold: number): { amount: number
 }
 
 /**
- * Which currency a visitor sees (WCW-D89, widened by WCW-D96, Plamen 2026-12-19):
+ * Which currency a visitor sees (WCW-D89, widened by WCW-D97, Plamen 2026-12-19):
  * Czech -> koruna, any other EU country -> euro, everyone else -> dollars. One
  * currency per visitor. `region` is an ISO country code if known (for example
  * from the browser locale "de-AT" -> "AT"). Without a region, English means

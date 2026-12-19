@@ -20,7 +20,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
   const founding = await p.locator('.lp-plan-pro .lp-founding').innerText();
   // WCW-D89: outside the euro area (here Britain) prices lead with US dollars.
   ok(proPrice.startsWith('$59.99') && /\$39\.99/.test(founding) && !(await p.locator('body').innerText()).includes('€4.99'), `D86/D89 prices: ${proPrice}, founding $39.99, no old €4.99`);
-  // WCW-D96: one currency per visitor, never two.
+  // WCW-D97: one currency per visitor, never two.
   ok(!(await p.locator('#pricing').innerText()).includes('€'), 'pricing shows dollars only, no euro next to them');
   const ld = JSON.parse(await p.locator('script[type="application/ld+json"]').first().textContent());
   ok(Array.isArray(ld.offers) && ld.offers.some((o) => Number(o.price) > 0), `search data lists Pro's real price, not only 0 (${ld.offers?.map((o) => o.price + ' ' + o.priceCurrency).join(', ')})`);
@@ -39,7 +39,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
   ok(ie.startsWith('€59.99'), `an Irish browser sees euro: ${ie}`);
   await ctx.close();
 
-  // WCW-D96: every EU country sees euro, not only the euro area (Poland here), and only euro.
+  // WCW-D97: every EU country sees euro, not only the euro area (Poland here), and only euro.
   ({ ctx, p, errors } = await open('en-PL'));
   await p.goto(B + '/', { waitUntil: 'networkidle' });
   await p.waitForFunction(() => document.querySelector('.lp-plan-pro .lp-price')?.textContent?.startsWith('€59.99'), null, { timeout: 5000 }).catch(() => {});

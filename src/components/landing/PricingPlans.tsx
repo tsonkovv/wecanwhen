@@ -17,7 +17,7 @@ import { useLifetimeOffer, useSiteCurrency } from "./useLifetimeOffer";
  * are built (T-046). Every shared space can try Pro free for 7 days, no card
  * (WCW-D73); buying says "coming soon" until billing is switched on
  * (NEXT_PUBLIC_BILLING_ENABLED). Currency (WCW-D89): Czech leads with koruna, a
- * EU visitor with euro (WCW-D96 widened D89's euro area to the whole EU), everyone
+ * EU visitor with euro (WCW-D97 widened D89's euro area to the whole EU), everyone
  * else with dollars. One currency per visitor, never two (site brief 2026-12-19).
  */
 export function PricingPlans() {
@@ -59,7 +59,7 @@ export function PricingPlans() {
             {annual ? p(main, "annual") : p(main, "monthly")}
             <small>{annual ? t("/ year") : t("/ month")}</small>
           </p>
-          {/* One currency per visitor (WCW-D96): no second price line. */}
+          {/* One currency per visitor (WCW-D97): no second price line. */}
           <p className="lp-muted lp-price-note">
             {annual ? t("per shared space") : <>{t("or {year} / year", { year: p(main, "annual") })} · {t("per shared space")}</>}
           </p>

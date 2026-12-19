@@ -40,7 +40,7 @@ export function Landing({ lang }: { lang: SiteLang }) {
     applicationCategory: "LifestyleApplication",
     operatingSystem: "Any (web app, installs to the home screen)",
     // The real offer (site brief 2026-12-19: not just "0 EUR" while Pro is sold): Free, and Pro
-    // per shared space, in the currency this language's page leads with (WCW-D96).
+    // per shared space, in the currency this language's page leads with (WCW-D97).
     offers: [
       { "@type": "Offer", name: "Free", price: "0", priceCurrency: cur },
       { "@type": "Offer", name: "Pro monthly, per shared space", price: LADDER_PRICES[cur].monthly.toFixed(2), priceCurrency: cur },

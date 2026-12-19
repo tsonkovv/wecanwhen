@@ -46,7 +46,7 @@ export default function Privacy() {
 
       <h2>Who is responsible for your data</h2>
       <p>
-        The controller of your personal data is {company ?? BRAND.name}
+        The controller of your personal data is {company ?? `the operator of ${BRAND.name}`}
         {address && `, ${address}`}
         {registration && `, registered under ${registration}`}. For anything about privacy, write to {mail}. We have not appointed a data protection
         officer; the same address reaches the people who run {BRAND.name}.
@@ -170,8 +170,8 @@ export default function Privacy() {
         </p>
       )}
       <p>
-        We may compare two ways of offering Pro in shared spaces: Pro features locked with an upgrade option, or a
-        short free Pro trial with no card. Today every shared space gets the free trial. Each shared space is put in one group the first time
+        We may compare two ways of offering it in shared spaces: Pro features locked with an
+        upgrade option, or a short free Pro trial with no card. Each shared space is put in one group the first time
         its owner or an admin opens a Pro screen, and stays there. We store that group and, if a trial is started, its
         start and end date, with the space on our servers; nothing is stored in your browser for it. We also count how
         often the Pro screens are seen and tapped, as one number per group, step and day, with no names, spaces or IDs.
@@ -195,11 +195,10 @@ export default function Privacy() {
 
       <h2>Paying for Pro</h2>
       <p>
-        Pro is on sale. Payments are handled by Stripe, our payment provider: you enter your card or other payment
-        details with Stripe, never with us. We receive from Stripe whether a subscription or a founding lifetime
-        purchase is active for a shared space, the amounts, and the details we need for invoices, refunds and tax. We never receive your full card number. Stripe also processes the payment
-        as a controller for its own legal duties (for example fraud prevention and financial rules), under its own
-        privacy policy.
+        Payments for Pro are handled by Stripe. You enter your card or other payment details with Stripe, not with
+        us, and we never see your full card number. From Stripe we keep your Stripe customer reference, which space
+        your Pro covers, the plan, price, currency and billing period, and whether it is active, cancelled or
+        refunded. Stripe keeps the details it needs for invoices and tax.
       </p>
 
       <h2>Why we may use your data (legal bases)</h2>
@@ -208,8 +207,7 @@ export default function Privacy() {
         <li>To keep the service secure, prevent abuse and fix problems, including sign-in records and server logs: our legitimate interest in a safe, working service (art. 6(1)(f)).</li>
         <li>To compare how Pro is offered, as described in What we count: our legitimate interest in pricing Pro fairly and keeping the free plan sustainable (art. 6(1)(f)).</li>
         <li>To answer your emails: to perform our contract with you, or our legitimate interest in helping people who contact us.</li>
-        <li>To take payment for Pro and handle cancellations and refunds: to perform our contract with you (art. 6(1)(b)).</li>
-        <li>To keep invoices and tax records: legal obligation (art. 6(1)(c)).</li>
+        <li>To take payment for Pro: to perform our contract with you (art. 6(1)(b)). To keep invoices and tax records: legal obligation (art. 6(1)(c)).</li>
       </ul>
       <p>
         We do not use your data for advertising, sell it, or make automated decisions about you that have legal or
@@ -228,7 +226,7 @@ export default function Privacy() {
           {logs ? `, for ${logs}` : ""}.
         </li>
         {sender && <li><strong>Emails</strong> (sign-in codes, welcome, trial and Pro notices): sent by {sender}.</li>}
-        <li><strong>Stripe</strong>: payments for Pro (cards and other payment methods, invoices, refunds).</li>
+        <li><strong>Stripe</strong>: payments for Pro.</li>
       </ul>
       <p>We will update this list before we add a provider that handles your personal data.</p>
 
@@ -237,7 +235,7 @@ export default function Privacy() {
         We store your data in the EU. Supabase, Inc. is based in the United States, so its staff or sub-processors
         may in limited cases access data from outside the EU, for example to keep the service running. Such transfers
         are covered by Supabase’s data processing agreement, which includes the European Commission’s Standard
-        Contractual Clauses. Stripe, whose group includes companies in the United States, is covered the same way. Write to {mail} for a copy of the relevant
+        Contractual Clauses. Stripe will be covered the same way once used. Write to {mail} for a copy of the relevant
         safeguards.
       </p>
 
