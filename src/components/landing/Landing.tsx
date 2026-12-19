@@ -70,6 +70,8 @@ export function Landing({ lang }: { lang: SiteLang }) {
         </Link>
         <nav className="lp-top-nav" aria-label={t("Page")}>
           <Link href="/t" className="lp-top-ft">Free Together</Link>
+          <a href="#inside">{t("How it works")}</a>
+          <a href="#privacy">{t("Privacy")}</a>
           <a href="#pricing">{t("Pricing")}</a>
           <a href="#faq">{t("FAQ")}</a>
         </nav>

@@ -1009,3 +1009,17 @@
 .lp-story .lp-g-poll { padding: 10px; margin-inline: 0; }
 .lp-story .lp-g-poll p { grid-template-columns: auto minmax(14px, 1fr) 18px; gap: 6px; font-size: 12px; }
 @media (min-width: 860px) { .lp-story .lp-g-poll p { font-size: 13px; } }
+
+/* Pricing names (dispatch 2026-12-19): Free "Together", Pro "Together, handled", lifetime "Founding patron". */
+.lp-plan-tag { font-family: var(--font-body, inherit); font-size: 14px; font-weight: 700; padding: 3px 10px; border-radius: 999px; background: color-mix(in srgb, currentColor 9%, transparent); }
+.lp-ticket-kicker { margin: 0; font-size: 13px; font-weight: 800; letter-spacing: .02em; text-transform: uppercase; }
+/* Shift couples (E2): lead, example label, three how-rows, link button. */
+.lp-ex-lead { margin: 0 0 6px; color: var(--muted); font-size: 17px; max-width: 46ch; }
+.lp-ex-kicker { margin: 14px 0 0; font-size: 13px; font-weight: 800; letter-spacing: .02em; text-transform: uppercase; color: var(--muted); }
+.lp-ex-how { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 8px; }
+.lp-ex-how li { position: relative; padding-left: 20px; font-size: 15px; line-height: 1.4; color: var(--muted); }
+.lp-ex-how li::before { content: ""; position: absolute; left: 2px; top: .5em; width: 9px; height: 9px; border-radius: 3px; background: var(--shared); }
+.lp-ex-how b { color: var(--ink); font-weight: 800; }
+.lp-ex-how b::after { content: ". "; }
+.lp-ex-cta { margin-top: 14px; max-width: 100%; white-space: normal; text-align: center; }
+@media (min-width: 860px) { .lp-ex-how { grid-template-columns: repeat(3, 1fr); gap: 14px; } }

@@ -33,7 +33,9 @@ export function LifetimeTicket({ currency }: { currency: LadderCurrency }) {
   return (
     <article id="lifetime" className="lp-ticket" aria-labelledby="lp-ticket-title">
       <div className="lp-ticket-stub">
-        <h3 id="lp-ticket-title">{t("Founding lifetime")}</h3>
+        {/* Pricing dispatch 2026-12-19: "Founding patron" framing; the plan stays the founding lifetime. */}
+        <p className="lp-ticket-kicker">{t("Founding lifetime")}</p>
+        <h3 id="lp-ticket-title">{t("Founding patron")}</h3>
         <p className="lp-ticket-price"><span>{price}</span><small>{t("once")}</small></p>
         <p className="lp-ticket-step">
           {o.early
