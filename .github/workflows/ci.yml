@@ -46,7 +46,7 @@ jobs:
           deno-version: v2.x
       - name: Type-check Edge Functions
         working-directory: supabase/functions
-        run: deno check billing-checkout/index.ts billing-portal/index.ts stripe-webhook/index.ts email-send/index.ts
+        run: deno check billing-checkout/index.ts billing-gift/index.ts billing-portal/index.ts stripe-webhook/index.ts email-send/index.ts
       - name: Build static release, stamp version, run release guard
         run: npm run build:release
         env:
@@ -118,6 +118,7 @@ jobs:
           NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_test
           NEXT_PUBLIC_BILLING_ENABLED: "true"
           NEXT_PUBLIC_PRO_EXPERIMENT: "true"
+          NEXT_PUBLIC_GIFTS: "true"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

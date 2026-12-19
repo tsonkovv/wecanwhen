@@ -26,6 +26,8 @@ describe("proStatusLine", () => {
   });
   it("comp and nothing", () => {
     expect(proStatusLine({ kind: "comp", payer: null, you_pay: false, ends_at: null, renews: false }, now, "en-GB")).toBe("Pro, on us");
+    expect(proStatusLine({ kind: "gift", payer: null, you_pay: false, ends_at: null, renews: false }, now, "en-GB")).toBe("Lifetime Pro, a gift");
+    expect(proStatusLine({ kind: "gift", payer: null, you_pay: false, ends_at: "2027-12-19T10:00:00Z", renews: false }, now, "en-GB")).toMatch(/^Pro, a gift · until 19 Dec/);
     expect(proStatusLine(null, now)).toBeNull();
   });
 });

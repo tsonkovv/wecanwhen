@@ -32,6 +32,7 @@ export const config: BillingConfig = {
   allowedOrigins: (Deno.env.get("APP_EXTRA_ORIGINS") ?? "").split(",").map((s) => s.trim()).filter(Boolean),
   liveMode: Deno.env.get("BILLING_LIVE_MODE") === "true",
   ladder: Deno.env.get("WCW_PRICE_LADDER") === "on",
+  gifts: Deno.env.get("WCW_GIFTS") === "on",
 };
 
 const secret = env("STRIPE_SECRET_KEY");
@@ -88,6 +89,29 @@ export const stripe: StripeGateway = {
     if (!s.url) throw new Error("checkout session has no url");
     return { url: s.url };
   },
+  async createGiftCheckoutSession(p, idempotencyKey) {
+    // No space yet: the gift is stored by the webhook and redeemed later by code.
+    const meta = { wcw_gift: p.kind, wcw_buyer_id: p.buyerId };
+    const s = await stripeClient.checkout.sessions.create(
+      {
+        mode: "payment",
+        customer: p.customer,
+        line_items: [{ price: p.priceId, quantity: 1 }],
+        client_reference_id: p.buyerId,
+        metadata: meta,
+        payment_intent_data: { metadata: meta },
+        success_url: p.successUrl,
+        cancel_url: p.cancelUrl,
+        expires_at: p.expiresAt,
+        customer_update: { address: "auto", name: "auto" },
+        billing_address_collection: "auto",
+        locale: "auto",
+      },
+      { idempotencyKey },
+    );
+    if (!s.url) throw new Error("checkout session has no url");
+    return { url: s.url };
+  },
   async createPortalSession(customerId, returnUrl) {
     const s = await stripeClient.billingPortal.sessions.create({ customer: customerId, return_url: returnUrl });
     return { url: s.url };
@@ -118,6 +142,8 @@ export const store: BillingStore = {
     rpc("billing_revoke_for_refund", { p_customer: customer, p_charge_created: created, p_reason: reason }),
   applyLifetime: (pass) => rpc("billing_apply_lifetime", { p: pass }),
   revokeLifetimeForRefund: (pi, reason) => rpc("billing_revoke_lifetime_for_refund", { p_payment_intent: pi, p_reason: reason }),
+  applyGift: (gift) => rpc("billing_apply_gift", { p: gift }),
+  revokeGiftForRefund: (pi, reason) => rpc("billing_revoke_gift_for_refund", { p_payment_intent: pi, p_reason: reason }),
   foundingStatus: () => rpc("billing_founding_status", {}),
   getCustomer: (userId) => rpc("billing_get_customer", { p_user: userId }),
   linkCustomer: (userId, customerId) => rpc("billing_link_customer", { p_user: userId, p_customer: customerId }),
@@ -135,6 +161,11 @@ export async function userScope(token: string): Promise<UserScope> {
     userId: data.user.id,
     async checkoutEligibility(spaceId) {
       const { data: r, error: e } = await asUser.rpc("billing_checkout_eligibility", { p_space: spaceId });
+      if (e) throw fromDbError(e);
+      return r;
+    },
+    async giftEligibility() {
+      const { data: r, error: e } = await asUser.rpc("gift_checkout_eligibility");
       if (e) throw fromDbError(e);
       return r;
     },

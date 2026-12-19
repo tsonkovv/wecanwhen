@@ -31,6 +31,7 @@ function setup() {
   } as unknown as BillingStore;
   const userScope = async (): Promise<UserScope> => ({
     userId: USER,
+    giftEligibility: async () => ({ user_id: USER }),
     checkoutEligibility: async () => ({ user_id: USER, space_id: SPACE, space_name: "Home" }),
   });
   const handler = checkoutHandler({ store, stripe, config, userScope, now: () => new Date("2026-12-16T12:00:00Z") });
