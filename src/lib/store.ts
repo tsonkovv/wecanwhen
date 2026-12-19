@@ -28,6 +28,7 @@ import { latestFor, logActivity, trimActivity, type Activity, type ActivityActio
 import { applyPollEdit, type OptionDraft } from "./domain/pollEdit";
 import { suggestOption } from "./domain/pollSuggest";
 import { guestVoteName, isGuestVote } from "./guestPoll";
+import { noteOnce } from "./funnel";
 
 export const ME = "me";
 
@@ -503,6 +504,7 @@ export const actions = {
   addEvent(e: Omit<CalEvent, "id">) {
     const ev = { ...e, id: uid() };
     update((s) => ({ events: [...s.events, ev] }));
+    noteOnce("first_plan"); // WCW-158 funnel: once per device
     return ev.id;
   },
   deleteEvent(id: string) {

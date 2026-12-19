@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cleanCaption, daysLeft, fitSize, hasPosted, heartLine, memoryRoll, photoPath, photosOn, toggleHeart, type DayPhoto } from "./dayPhotos";
+import { cleanCaption, daysLeft, fitSize, hasPosted, heartLine, memoryRoll, photoPath, photosOn, toggleHeart, weekAgo, type DayPhoto } from "./dayPhotos";
 
 const DAY = 86_400_000;
 const now = Date.UTC(2026, 11, 15, 12);
@@ -51,5 +51,12 @@ describe("photo of the day", () => {
     expect(heartLine(["Mia", "Sam"])).toBe("Mia and Sam");
     expect(heartLine(["Mia", "Sam", "Lu"])).toBe("Mia, Sam and Lu");
     expect(heartLine(["Mia", "Sam", "Lu", "Jo"])).toBe("Mia, Sam and 2 others");
+  });
+
+  it("brings back the same weekday a week ago, without hidden photos (WCW-161)", () => {
+    const photos = [p({ id: "a", day: "2026-12-08" }), p({ id: "b", day: "2026-12-08", hidden: true }), p({ id: "c", day: "2026-12-09" })];
+    expect(weekAgo(photos, "2026-12-15", now)?.photos.map((x) => x.id)).toEqual(["a"]);
+    expect(weekAgo(photos, "2026-12-14", now)).toBeNull();
+    expect(weekAgo([p({ id: "x", day: "2026-11-30" })], "2026-12-07", now)?.day).toBe("2026-11-30");
   });
 });
