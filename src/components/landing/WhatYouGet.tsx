@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import { Icon } from "@/components/Icon";
 import { m, siteT, sitePrice, SITE_LANG_INFO, type SiteLang } from "@/lib/site";
 
@@ -5,9 +6,13 @@ import { m, siteT, sitePrice, SITE_LANG_INFO, type SiteLang } from "@/lib/site";
  * The offer, said plainly (Plamen 2026-12-18: "clear message to user what we
  * offer"), drawn instead of listed (2026-12-19: "more creative and better
  * designed"). Six coloured tiles, each with a small scene of the thing itself:
- * a poll with a winner, a list half ticked off, a chore changing hands, a debt
- * with its amount, a week with the shared evenings lit, a painted rota.
+ * a poll with a winner, a list half ticked off, a chore dial changing hands, a
+ * split receipt, a week with the shared evenings lit, a painted rota.
  * All CSS, no images, no script. Fictional people (initials only).
+ * The scenes move, one after another on a shared 9 s loop (landing.css): the
+ * poll fills and gets its winner, the list gets ticked, the pizza is split, the
+ * rota is painted, the shared evenings light up; the chore dial turns a third
+ * each time. Reduced motion shows the finished drawings, still.
  * The colours are fixed pastels with dark ink, so the tiles look the same in
  * light and dark themes.
  */
@@ -55,22 +60,24 @@ export function WhatYouGet({ lang = "en" }: { lang?: SiteLang }) {
           <span>{t("One list for everyone.")}</span>
         </li>
         <li className="lp-g is-chores">
-          <div className="lp-g-scene lp-g-turns" aria-hidden>
-            <i>M</i><Icon name="arrowRight" size={14} /><i className="is-next">A</i><Icon name="arrowRight" size={14} /><i>S</i>
+          <div className="lp-g-scene lp-g-dial" aria-hidden>
+            <div className="lp-g-dial-ring">{["M", "A", "S"].map((n) => <i key={n}><b>{n}</b></i>)}</div>
+            <span className="lp-g-dial-now" />
           </div>
           <b>{t("Chores and to-dos")}</b>
           <span>{t("Named, dated, in turns.")}</span>
         </li>
         <li className="lp-g is-costs">
-          <div className="lp-g-scene lp-g-owes" aria-hidden>
-            <i>E</i><span>{sitePrice(lang, "EUR", 21)}<Icon name="arrowRight" size={14} /></span><i>N</i>
+          <div className="lp-g-scene lp-g-bill" aria-hidden>
+            <p><span>{t("Pizza")}</span><b>{sitePrice(lang, "EUR", 42)}</b></p>
+            <p className="lp-g-owes"><i>E</i><span>{sitePrice(lang, "EUR", 21)}<Icon name="arrowRight" size={13} /></span><i>N</i></p>
           </div>
           <b>{t("Shared costs")}</b>
           <span>{t("Who paid, who owes.")}</span>
         </li>
         <li className="lp-g is-shifts">
           <div className="lp-g-scene lp-g-rota" aria-hidden>
-            {[...ROTA].map((c, i) => <i key={i} data-s={c} />)}
+            {[...ROTA].map((c, i) => <i key={i} data-s={c} style={{ "--i": i } as CSSProperties} />)}
           </div>
           <b>{t("Shifts")}</b>
           <span>{t("A month painted in a minute.")}</span>
