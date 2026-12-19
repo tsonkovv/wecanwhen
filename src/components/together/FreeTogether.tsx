@@ -600,7 +600,7 @@ function WaitingCard() {
       </p>
       <div className="ft-cardbtns">
         {nudge && (
-          <button type="button" className="btn" onClick={async () => { haptic("tap"); setStatus(await shareLink(tr("Quick one: when are you free? Tap yours, it takes 30 seconds:"), url)); }}>
+          <button type="button" className="btn" onClick={async () => { haptic("tap"); countStep("link_nudged"); setStatus(await shareLink(tr("Quick one: when are you free? Tap yours, it takes 30 seconds:"), url)); }}>
             <Icon name="share" size={18} /> {tr("Nudge them")}
           </button>
         )}

@@ -105,6 +105,15 @@ export default function SettingsPage() {
         />
         </List>
       </Card>
+      {/* Sunday minute (WCW-160): opt-in, waits on Today, no alerts */}
+      <Switch
+        label={tr("Sunday minute")}
+        description={tr("On Sundays, Today asks you to pick one plan for the week. No alerts.")}
+        value={p.sundayMinute === true}
+        onChange={(on) => change({ sundayMinute: on })}
+        labelPosition="start" labelSpacing="spread"
+        width="100%"
+      />
 
       {/* ---------- Appearance ---------- */}
       <VStack gap={3} as="section" aria-labelledby="look-h">

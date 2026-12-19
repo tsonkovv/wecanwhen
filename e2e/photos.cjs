@@ -36,6 +36,7 @@ const M_ME_P = '00000000-0000-4000-8000-0000000000b3';
 const P_J = '00000000-0000-4000-8000-0000000000c1';
 const P_R = '00000000-0000-4000-8000-0000000000c2';
 const P_OLD = '00000000-0000-4000-8000-0000000000c3';
+const P_WEEK = '00000000-0000-4000-8000-0000000000c4';
 
 // Fictional photos made here: a big JPEG carrying EXIF with GPS, and three small prints.
 function makeImages(dir) {
@@ -65,6 +66,7 @@ for name, bg, fg in [('j', (236, 214, 190), (120, 80, 50)), ('r', (190, 214, 226
   const today = new Date();
   const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   const yest = new Date(today.getTime() - 2 * 86400000);
+  const week = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 7, 12);
   const stamp = (h) => new Date(Date.now() - h * 3600000).toISOString();
   const expires = new Date(Date.now() + 29 * 86400000).toISOString();
 
@@ -81,10 +83,11 @@ for name, bg, fg in [('j', (236, 214, 190), (120, 80, 50)), ('r', (190, 214, 226
     { id: P_J, space_id: FLAT, member_id: M_J, posted_by: J, day: iso(today), caption: 'Window seat, again', width: 900, height: 900, created_at: stamp(3), expires_at: expires, hidden_at: null },
     { id: P_R, space_id: FLAT, member_id: M_R, posted_by: R, day: iso(today), caption: null, width: 900, height: 900, created_at: stamp(2), expires_at: expires, hidden_at: null },
     { id: P_OLD, space_id: FLAT, member_id: M_J, posted_by: J, day: iso(yest), caption: 'Sunday walk', width: 900, height: 900, created_at: stamp(50), expires_at: expires, hidden_at: null },
+    { id: P_WEEK, space_id: FLAT, member_id: M_J, posted_by: J, day: iso(week), caption: 'Pancakes', width: 900, height: 900, created_at: stamp(170), expires_at: expires, hidden_at: null },
   ];
   let hearts = [{ photo_id: P_J, member_id: M_R }];
   const reports = [];
-  const files = { [`${FLAT}/${P_J}.jpg`]: img('j'), [`${FLAT}/${P_R}.jpg`]: img('r'), [`${FLAT}/${P_OLD}.jpg`]: img('o') };
+  const files = { [`${FLAT}/${P_J}.jpg`]: img('j'), [`${FLAT}/${P_R}.jpg`]: img('r'), [`${FLAT}/${P_OLD}.jpg`]: img('o'), [`${FLAT}/${P_WEEK}.jpg`]: img('o') };
   const uploads = [];
   const removed = [];
   const rows = () => ({
@@ -243,7 +246,10 @@ for name, bg, fg in [('j', (236, 214, 190), (120, 80, 50)), ('r', (190, 214, 226
   await until(async () => (await strip.getByRole('button', { name: /^Robin/ }).count()) === 0, 'reported photo hidden for Pat');
   ok(true, 'reporting hides the photo for the reporter');
 
-  // 4. Earlier days
+  // 4. This day last week (WCW-161), then earlier days
+  const wk = page.getByTestId('dp-week-ago');
+  await until(async () => (await wk.count()) === 1 && (await wk.locator('img').count()) === 1, 'last week\'s photo comes back on the same weekday');
+  ok(await wk.getByText('This day last week').isVisible(), 'titled This day last week');
   await section.getByRole('button', { name: /^Earlier$/ }).click();
   const roll = page.getByRole('dialog', { name: /Earlier photos/ });
   await until(async () => (await roll.locator('img').count()) >= 1, 'earlier days list yesterday-but-one');

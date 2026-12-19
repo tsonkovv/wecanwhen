@@ -46,6 +46,14 @@ Live keys are refused unless `BILLING_LIVE_MODE=true` is set on the functions. B
 A standard secret key (`sk_live_…`, Developers → API keys → Standard keys) is simplest. A restricted key (`rk_live_…`) also works and is treated as live everywhere, but needs Write on: Products, Prices, Customer portal, Webhook endpoints (setup), Customers, Checkout Sessions, Subscriptions (checkout, portal, refunds). The setup page is plain text because Supabase serves function responses to browsers as text/plain.
 4. When both founders approve live money: `BILLING_LIVE_MODE=true`, `WCW_PRICE_LADDER=on` (the client's `LADDER_ON` must match, or the page shows other prices than Stripe charges), then `NEXT_PUBLIC_BILLING_ENABLED=true` and the Release workflow.
 
+## Gift Pro (WCW-165, WCW-D100)
+- `billing-gift` (verify_jwt): POST `{kind: "year"|"lifetime", currency}` from a signed-in buyer → hosted Checkout in payment mode, metadata `wcw_gift`, `wcw_buyer_id`. 404 unless `WCW_GIFTS=on`.
+- Webhook: a paid payment-mode session with `wcw_gift` in Stripe's copy → `billing_apply_gift` (checks the customer is the buyer's, makes the code). `charge.refunded` (full) → `billing_revoke_gift_for_refund`.
+- Prices: gift year `wcw_gift_year_{eur,czk,usd}` (one-time, created by billing-setup only with `WCW_GIFTS_APPROVED=true`); lifetime gift reuses `wcw_pro_lifetime_*`.
+- App: `/app/gift` (buy, your gifts, redeem; `NEXT_PUBLIC_GIFTS=true`), RPCs `my_gifts`, `redeem_gift`. Status line kind `gift`.
+- Turn on (founder): apply `20261219162218_gift_pro`, deploy `billing-gift` + `stripe-webhook` + `billing-setup`, set `WCW_GIFTS_APPROVED=true` and open the setup link once, set `WCW_GIFTS=on`, release with `NEXT_PUBLIC_GIFTS=true`. Test first with a Stripe sandbox key on a preview, never the live site.
+- Refund a gift: full refund in Stripe. Unused: the code stops working. Used: Pro from it ends now.
+
 ## Operations
 - Refund in the Stripe dashboard: a **full** refund ends Pro immediately and cancels the subscription; partial refunds change nothing.
 - Events that could not be applied: `select * from private.stripe_events where processed_at is null or outcome like 'rejected:%';`
