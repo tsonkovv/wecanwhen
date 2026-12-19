@@ -2370,5 +2370,13 @@
   "Quick one: when are you free? Tap yours, it takes 30 seconds:": "Szybkie pytanie: kiedy masz czas? Zaznacz swoje godziny, to 30 sekund:",
   "Nudge them": "Przypomnij",
   "Open my link": "Otwórz mój link",
-  "Stop reminding me": "Nie przypominaj mi"
+  "Stop reminding me": "Nie przypominaj mi",
+  "you pay": "płacisz ty",
+  "paid by {name}": "płaci {name}",
+  "Lifetime Pro": "Pro dożywotnio",
+  "Pro, on us": "Pro od nas w prezencie",
+  "Free Pro trial": "Darmowy okres próbny Pro",
+  "ends {date}": "kończy się {date}",
+  "renews {date}": "odnowienie {date}",
+  "Pro until {date}, then Free": "Pro do {date}, potem wersja darmowa"
 }

@@ -30,6 +30,7 @@ import { TextInput } from "@astryxdesign/core/TextInput";
 import { VStack } from "@astryxdesign/core/VStack";
 import { useAdd } from "@/components/app/add/AddSheet";
 import { SpaceBadge } from "@/components/app/SpaceBadge";
+import { ProStatusLine } from "@/components/app/ProStatusLine";
 import { ListHistory } from "@/components/app/ListWho";
 import { BuyAgain } from "@/components/app/add/BuyAgain";
 import { glyph } from "@/components/ui/glyph";
@@ -748,6 +749,7 @@ function People({ sp }: { sp: Space }) {
         description={peopleLine}
         onAdd={(v) => { try { actions.addMember(sp.id, v); setErr(""); } catch (x) { setErr(x instanceof ActionError ? x.message : tr("Couldn’t add.")); } }}
       />
+      <ProStatusLine spaceId={sp.id} />
       {err && <Banner status="error" title={err} />}
       {showUpgrade && (
         <Card padding={4}>

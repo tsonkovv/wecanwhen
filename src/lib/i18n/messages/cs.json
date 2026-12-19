@@ -2370,5 +2370,13 @@
   "Quick one: when are you free? Tap yours, it takes 30 seconds:": "Jen rychle: kdy máš volno? Klikni na svoje časy, zabere to 30 sekund:",
   "Nudge them": "Připomenout",
   "Open my link": "Otevřít můj odkaz",
-  "Stop reminding me": "Už nepřipomínat"
+  "Stop reminding me": "Už nepřipomínat",
+  "you pay": "platíš ty",
+  "paid by {name}": "platí {name}",
+  "Lifetime Pro": "Pro navždy",
+  "Pro, on us": "Pro od nás zdarma",
+  "Free Pro trial": "Pro na zkoušku zdarma",
+  "ends {date}": "končí {date}",
+  "renews {date}": "obnoví se {date}",
+  "Pro until {date}, then Free": "Pro do {date}, pak zdarma"
 }

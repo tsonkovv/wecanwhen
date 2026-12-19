@@ -2370,5 +2370,13 @@
   "Quick one: when are you free? Tap yours, it takes 30 seconds:": "Швидке питання: коли ти вільний? Познач свій час, це 30 секунд:",
   "Nudge them": "Нагадати",
   "Open my link": "Відкрити моє посилання",
-  "Stop reminding me": "Більше не нагадувати"
+  "Stop reminding me": "Більше не нагадувати",
+  "you pay": "платиш ти",
+  "paid by {name}": "платить {name}",
+  "Lifetime Pro": "Pro назавжди",
+  "Pro, on us": "Pro від нас у подарунок",
+  "Free Pro trial": "Безкоштовна пробна версія Pro",
+  "ends {date}": "закінчується {date}",
+  "renews {date}": "поновлення {date}",
+  "Pro until {date}, then Free": "Pro до {date}, далі безкоштовно"
 }
