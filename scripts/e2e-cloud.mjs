@@ -31,6 +31,12 @@ for (const [name, file] of [
   ["voting from a poll link", "e2e/guest-vote.cjs"],
   ["Gift Pro", "e2e/gift.cjs"],
 ]) {
+  // Gift Pro exists only in a build made with NEXT_PUBLIC_GIFTS=true (CI sets it; the
+  // release keeps gifts off until the founder switches them on, WCW-D100).
+  if (file === "e2e/gift.cjs" && process.env.NEXT_PUBLIC_GIFTS !== "true") {
+    console.log(`\n▶ ${name}: skipped, gifts are off in this build (NEXT_PUBLIC_GIFTS)`);
+    continue;
+  }
   console.log(`\n▶ ${name}`);
   failed += (await run(file)) ? 1 : 0;
 }
