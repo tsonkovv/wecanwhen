@@ -2348,5 +2348,13 @@
   "vote on wecanwhen.app": "głosuj na wecanwhen.app",
   "Put {brand} on your phone": "Dodaj {brand} do telefonu",
   "It opens full screen, like any app. No app store.": "Otwiera się na pełnym ekranie, jak każda aplikacja. Bez sklepu z aplikacjami.",
-  "Install {brand}": "Zainstaluj {brand}"
+  "Install {brand}": "Zainstaluj {brand}",
+  "you pay": "płacisz ty",
+  "paid by {name}": "płaci {name}",
+  "Lifetime Pro": "Pro dożywotnio",
+  "Pro, on us": "Pro od nas w prezencie",
+  "Free Pro trial": "Darmowy okres próbny Pro",
+  "ends {date}": "kończy się {date}",
+  "renews {date}": "odnowienie {date}",
+  "Pro until {date}, then Free": "Pro do {date}, potem wersja darmowa"
 }

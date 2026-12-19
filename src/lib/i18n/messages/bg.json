@@ -2188,5 +2188,13 @@
   "vote on wecanwhen.app": "гласувай в wecanwhen.app",
   "Put {brand} on your phone": "Сложете {brand} на телефона си",
   "It opens full screen, like any app. No app store.": "Отваря се на цял екран като всяко приложение. Без магазин за приложения.",
-  "Install {brand}": "Инсталирай {brand}"
+  "Install {brand}": "Инсталирай {brand}",
+  "you pay": "плащаш ти",
+  "paid by {name}": "плаща {name}",
+  "Lifetime Pro": "Pro завинаги",
+  "Pro, on us": "Pro подарък от нас",
+  "Free Pro trial": "Безплатен пробен Pro",
+  "ends {date}": "приключва на {date}",
+  "renews {date}": "подновява се на {date}",
+  "Pro until {date}, then Free": "Pro до {date}, после безплатно"
 }

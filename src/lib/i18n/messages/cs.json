@@ -2348,5 +2348,13 @@
   "vote on wecanwhen.app": "hlasuj na wecanwhen.app",
   "Put {brand} on your phone": "Dejte si {brand} do telefonu",
   "It opens full screen, like any app. No app store.": "Otevře se na celou obrazovku jako každá aplikace. Bez obchodu s aplikacemi.",
-  "Install {brand}": "Nainstalovat {brand}"
+  "Install {brand}": "Nainstalovat {brand}",
+  "you pay": "platíš ty",
+  "paid by {name}": "platí {name}",
+  "Lifetime Pro": "Pro navždy",
+  "Pro, on us": "Pro od nás zdarma",
+  "Free Pro trial": "Pro na zkoušku zdarma",
+  "ends {date}": "končí {date}",
+  "renews {date}": "obnoví se {date}",
+  "Pro until {date}, then Free": "Pro do {date}, pak zdarma"
 }

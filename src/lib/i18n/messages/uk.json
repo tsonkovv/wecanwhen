@@ -2348,5 +2348,13 @@
   "vote on wecanwhen.app": "голосуй на wecanwhen.app",
   "Put {brand} on your phone": "Додайте {brand} на телефон",
   "It opens full screen, like any app. No app store.": "Відкривається на весь екран, як будь-який застосунок. Без магазину застосунків.",
-  "Install {brand}": "Встановити {brand}"
+  "Install {brand}": "Встановити {brand}",
+  "you pay": "платиш ти",
+  "paid by {name}": "платить {name}",
+  "Lifetime Pro": "Pro назавжди",
+  "Pro, on us": "Pro від нас у подарунок",
+  "Free Pro trial": "Безкоштовна пробна версія Pro",
+  "ends {date}": "закінчується {date}",
+  "renews {date}": "поновлення {date}",
+  "Pro until {date}, then Free": "Pro до {date}, далі безкоштовно"
 }
