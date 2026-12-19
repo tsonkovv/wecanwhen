@@ -27,7 +27,8 @@ const tick = async (loc) => { await loc.evaluate((e) => e.scrollIntoView({ block
   ok(await p.getByText('Try the demo').count() === 0, 'landing leads to the app, not a demo (WCW-043)');
 
   // Onboarding
-  await p.click('text=Start planning');
+  // The hero's sign-up button ("Start free" since Website v2; it said "Start planning" where accounts are off).
+  await p.click('.lp-cta-row a:has-text("Start free")');
   await p.waitForURL('**/app');
   await p.getByLabel('What should we call you?').fill('Pat');
   ok(await p.getByRole('button', { name: 'Continue' }).isEnabled(), 'setup step 1 needs only a name: age is optional (review 2026-12-16)');
