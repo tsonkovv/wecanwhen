@@ -16,8 +16,9 @@ import { m, siteT, type SiteLang } from "@/lib/site";
  * Order (Plamen 2026-12-18: don't open with Find time): plans with people first,
  * then the home things, then the calendar.
  *
- * To add a slide (Emilov's invites / You screens, issue #191): one entry here,
- * its screen in AppScreen's ScreenName, its 3 strings in the 4 site languages.
+ * Then how people get in (invites) and the person's own page (You), Emilov's
+ * slides from issue #191. To add a slide: one entry here, its screen in
+ * AppScreen's ScreenName, its 3 strings in the 4 site languages.
  */
 export const TOUR: { id: string; tab: string; line: string; screen: ScreenName; alt: string }[] = [
   { id: "polls", tab: m("Polls"), line: m("Vote on a time. The poll closes and the plan is set."), screen: "poll", alt: m("WeCanWhen poll “Weekend dinner?” with Sunday 19:00 leading on 4 votes") },
@@ -27,6 +28,8 @@ export const TOUR: { id: string; tab: string; line: string; screen: ScreenName; 
   { id: "find-time", tab: m("Find time"), line: m("See when everyone is free. Night shifts included."), screen: "find-time", alt: m("WeCanWhen Find time: a week grid for you and Jamie with the days you are both free ticked") },
   { id: "budget", tab: m("Budget"), line: m("A monthly budget, and what’s left to spend today."), screen: "budget", alt: m("WeCanWhen monthly budget for Home: €23 a day for the 16 days left, who paid what, and lines for rent, bills, groceries and eating out") },
   { id: "shifts", tab: m("Shifts"), line: m("Paint a month of shifts in a minute."), screen: "paint", alt: m("WeCanWhen Paint shifts: a month painted with early, late, night and off days") },
+  { id: "invites", tab: m("Invites"), line: m("Send a link. They join from their own phone."), screen: "invite", alt: m("WeCanWhen invite: Join “Home”, Emma invited you to plan together, with your name and email to join") },
+  { id: "you", tab: m("You"), line: m("Your name, reminders and backup in one place."), screen: "you", alt: m("WeCanWhen You page: Emma in 3 spaces, setup steps, Pro, and settings for notifications and currency") },
 ];
 
 export function HeroTour({ lang = "en" }: { lang?: SiteLang }) {

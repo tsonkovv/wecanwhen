@@ -5,7 +5,7 @@
  * a light and a dark capture; CSS shows the one that matches the page theme,
  * and the hidden one is never downloaded (lazy images that aren't displayed).
  */
-export type ScreenName = "today" | "find-time" | "paint" | "poll" | "split" | "budget" | "home" | "chores" | "together-pick" | "together-link" | "together-result" | "together-kept";
+export type ScreenName = "today" | "find-time" | "paint" | "poll" | "split" | "budget" | "home" | "chores" | "together-pick" | "together-link" | "together-result" | "together-kept" | "invite" | "you";
 
 export function AppScreen({ name, alt, className, eager }: { name: ScreenName; alt: string; className?: string; eager?: boolean }) {
   return (
