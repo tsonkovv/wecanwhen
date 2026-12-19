@@ -20,11 +20,14 @@ type ProLookupKey =
 type LifetimeLookupKey =
   | "wcw_pro_lifetime_eur" | "wcw_pro_lifetime_czk" | "wcw_pro_lifetime_usd"
   | "wcw_pro_lifetime_early_eur" | "wcw_pro_lifetime_early_czk" | "wcw_pro_lifetime_early_usd";
+type GiftLookupKey = "wcw_gift_year_eur" | "wcw_gift_year_czk" | "wcw_gift_year_usd";
 
 /** billing.ts's PRO_PRICES and LIFETIME_PRICES (amounts in minor units). */
 export interface Catalogue {
   pro: Record<ProLookupKey, { interval: string; currency: string; amountMinor: number }>;
   lifetime: Record<LifetimeLookupKey, { currency: string; amountMinor: number }>;
+  /** billing.ts's GIFT_PRICES: one-time gift of a founding year (WCW-165). */
+  gift?: Record<GiftLookupKey, { currency: string; amountMinor: number }>;
 }
 
 /** Events the stripe-webhook function handles. Keep in step with webhookHandler. */
@@ -64,7 +67,13 @@ export const LIFETIME_KEYS: LifetimeLookupKey[] = [
   "wcw_pro_lifetime_usd",
 ];
 
-const NICKNAMES: Record<ProLookupKey | LifetimeLookupKey, string> = {
+/** WCW-165: gift of a founding year, paid once. Created only with WCW_GIFTS_APPROVED=true. */
+export const GIFT_KEYS: GiftLookupKey[] = ["wcw_gift_year_eur", "wcw_gift_year_czk", "wcw_gift_year_usd"];
+
+const NICKNAMES: Record<ProLookupKey | LifetimeLookupKey | GiftLookupKey, string> = {
+  wcw_gift_year_eur: "Gift: a founding year of Pro (EUR)",
+  wcw_gift_year_czk: "Gift: a founding year of Pro (CZK)",
+  wcw_gift_year_usd: "Gift: a founding year of Pro (USD)",
   wcw_pro_monthly_eur: "Pro monthly (EUR, launch)",
   wcw_pro_annual_eur: "Pro yearly founding (EUR)",
   wcw_pro_monthly_czk: "Pro monthly (CZK, launch)",
@@ -125,7 +134,11 @@ export interface SetupResult {
   problems: string[];
 }
 
-function wanted(c: Catalogue, key: ProLookupKey | LifetimeLookupKey) {
+function wanted(c: Catalogue, key: ProLookupKey | LifetimeLookupKey | GiftLookupKey) {
+  if (c.gift && key in c.gift) {
+    const g = c.gift[key as GiftLookupKey];
+    return { currency: g.currency.toLowerCase(), unitAmount: g.amountMinor, interval: null };
+  }
   if (key in c.pro) {
     const p = c.pro[key as ProLookupKey];
     if (p.interval !== "month" && p.interval !== "year") throw new Error(`bad interval for ${key}`);
@@ -137,12 +150,15 @@ function wanted(c: Catalogue, key: ProLookupKey | LifetimeLookupKey) {
 
 export async function runStripeSetup(
   s: SetupStripe,
-  opts: { webhookUrl: string; lifetime: boolean; catalogue: Catalogue },
+  opts: { webhookUrl: string; lifetime: boolean; gifts?: boolean; catalogue: Catalogue },
 ): Promise<SetupResult> {
   if (!/^https:\/\/[^/]+\/functions\/v1\/stripe-webhook$/.test(opts.webhookUrl)) {
     throw new Error("webhook URL must be the project's https …/functions/v1/stripe-webhook");
   }
-  const keys: (ProLookupKey | LifetimeLookupKey)[] = [...LADDER_KEYS, ...(opts.lifetime ? LIFETIME_KEYS : [])];
+  if (opts.gifts && !opts.catalogue.gift) throw new Error("gift prices missing from the catalogue");
+  const keys: (ProLookupKey | LifetimeLookupKey | GiftLookupKey)[] = [
+    ...LADDER_KEYS, ...(opts.lifetime ? LIFETIME_KEYS : []), ...(opts.gifts ? GIFT_KEYS : []),
+  ];
   const existing = await s.listPrices(keys);
   const productId =
     existing.find((p) => p.productId)?.productId ?? (await s.findProduct()) ?? (await s.createProduct());

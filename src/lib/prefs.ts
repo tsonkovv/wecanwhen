@@ -73,6 +73,10 @@ export interface Prefs {
   inviteHidden: string[];
   /** App language (WCW-099): "auto" follows the phone (./i18n). */
   language: "auto" | "en" | "cs" | "pl" | "uk" | "bg";
+  /** Sunday minute (WCW-160): null = not asked yet, then the person's yes or no. On this device only. */
+  sundayMinute: boolean | null;
+  /** The Sunday ("YYYY-MM-DD") whose minute was done or put away. */
+  sundayDone: string | null;
 }
 
 export const DEFAULT_PREFS: Prefs = {
@@ -92,6 +96,8 @@ export const DEFAULT_PREFS: Prefs = {
   area: null,
   inviteHidden: [],
   language: "auto",
+  sundayMinute: null,
+  sundayDone: null,
 };
 
 const pick = <T extends string>(v: unknown, allowed: readonly T[], d: T): T => (allowed.includes(v as T) ? (v as T) : d);
@@ -127,6 +133,8 @@ export function parsePrefs(raw: string | null): Prefs {
     area: cleanArea(o.area),
     inviteHidden: idList(o.inviteHidden),
     language: pick(o.language, ["auto", "en", "cs", "pl", "uk", "bg"] as const, d.language),
+    sundayMinute: typeof o.sundayMinute === "boolean" ? o.sundayMinute : null,
+    sundayDone: typeof o.sundayDone === "string" && /^\d{4}-\d{2}-\d{2}$/.test(o.sundayDone) ? o.sundayDone : null,
   };
 }
 

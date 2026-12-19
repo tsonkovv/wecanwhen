@@ -20,6 +20,8 @@ import { PLAN_LIMITS } from "@/lib/domain/entitlements";
 import { haptic, prefersReducedMotion } from "@/lib/prefs";
 import { msg, tr, trc, trn } from "@/lib/i18n";
 import { ProStatusLine } from "@/components/app/ProStatusLine";
+import { Button } from "@astryxdesign/core/Button";
+import { giftsOn } from "@/lib/gift";
 import "./pro-compare.css";
 
 // Only what is built and enforced on the server is listed as included (WCW-010).
@@ -163,6 +165,8 @@ export function ProContent() {
       {trialSpace && <ProTrialCard spaceId={trialSpace.id} spaceName={spaceLabelById(s?.spaces, trialSpace)} />}
       {trialSpace && <ProTrialTimeline spaceId={trialSpace.id} spaceName={spaceLabelById(s?.spaces, trialSpace)} />}
       <ProOffer session={billing.session} signedIn={billing.signedIn} />
+      {/* Gift Pro (WCW-165): off until NEXT_PUBLIC_GIFTS=true after Plamen's OK. */}
+      {giftsOn() && <Button variant="ghost" width="100%" label={tr("Give Pro as a gift")} href="/app/gift" />}
     </VStack>
   );
 }

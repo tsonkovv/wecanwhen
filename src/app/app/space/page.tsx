@@ -215,7 +215,7 @@ function Shopping({ s, sp }: { s: State; sp: Space }) {
       <BuyAgain spaceId={sp.id} onList={items.map((x) => x.title)} onPick={(t) => actions.addShopping(sp.id, [t])} />
       {line && <Text ref={lineRef} type="supporting" color="secondary" role="status">{tr("Since you last looked: {changes}", { changes: line })}</Text>}
       {open.length === 0 ? (
-        <Card variant="muted"><EmptyState isCompact title={tr("Nothing to buy yet")} description={tr("Type it above. “Milk, eggs, limes” adds all three.")} /></Card>
+        <Card variant="muted"><EmptyState isCompact title={tr("Nothing to buy yet")} description={tr("Type it above. “Milk, eggs, limes” adds all three.")} actions={items.length === 0 ? <Button variant="secondary" label={tr("Try it: milk, bread, eggs")} onClick={() => actions.addShopping(sp.id, [tr("Milk"), tr("Bread"), tr("Eggs")])} /> : undefined} /></Card>
       ) : (
         <Card padding={0}><HoldMenu {...menu}><List hasDividers animatedLayout={animatedLayout}>{open.map(row)}</List></HoldMenu></Card>
       )}
@@ -256,7 +256,7 @@ function Tasks({ s, sp }: { s: State; sp: Space }) {
       {line && <Text ref={lineRef} type="supporting" color="secondary" role="status">{tr("Since you last looked: {changes}", { changes: line })}</Text>}
       {fresh > 0 && <Text type="supporting" color="secondary">{fresh === 1 ? tr("One to-do was added for you since you last looked. Tap it for the details.") : trn(fresh, "{n} to-do was added for you since you last looked. Tap one for the details.", "{n} to-dos were added for you since you last looked. Tap one for the details.")}</Text>}
       {open.length === 0 ? (
-        <Card variant="muted"><EmptyState isCompact title={tr("Nothing on anyone’s plate")} description={tr("Tick one when it’s done. Swipe left to delete, right to edit.")} /></Card>
+        <Card variant="muted"><EmptyState isCompact title={tr("Nothing on anyone’s plate")} description={tr("Tick one when it’s done. Swipe left to delete, right to edit.")} actions={all.length === 0 ? <Button variant="secondary" label={tr("Try it: take the bins out")} onClick={() => actions.addTask(sp.id, tr("Take the bins out"))} /> : undefined} /></Card>
       ) : (
         <Card padding={0}><HoldMenu {...menu}><List hasDividers animatedLayout={animatedLayout}>{open.map(row)}</List></HoldMenu></Card>
       )}
@@ -290,7 +290,7 @@ function Polls({ s, sp }: { s: State; sp: Space }) {
         <HStack><Selector label={tr("Voting as")} value={voter} onChange={(v) => v && setVoter(v)} options={sp.members.map((m) => ({ value: m.id, label: nameOf(s, m.id) }))} presentation="adaptive" variant="secondary" /></HStack>
       )}
       {polls.length === 0 && (
-        <Card variant="muted"><EmptyState isCompact title={tr("No polls yet")} description={tr("Ask anything, or pick dates from Find time: date polls turn into plans.")} /></Card>
+        <Card variant="muted"><EmptyState isCompact title={tr("No polls yet")} description={tr("Ask anything, or pick dates from Find time: date polls turn into plans.")} actions={<Button variant="secondary" label={tr("Try it: where should we eat?")} onClick={() => add("poll", { spaceId: sp.id, inSpace: true, title: tr("Where should we eat on Friday?") })} />} /></Card>
       )}
       {polls.map((p) => {
         const st = pollState(p, sp.members.map((m) => m.id), todayISO());
@@ -661,7 +661,7 @@ function Notes({ s, sp }: { s: State; sp: Space }) {
   return (
     <>
       <QuickAdd label={tr("Add note")} placeholder={tr("Write a note")} onAdd={(v) => actions.addNote(sp.id, v)} />
-      {notes.length === 0 && <Card variant="muted"><EmptyState isCompact title={tr("No notes yet")} description={tr("Door codes, Wi-Fi, gift ideas: keep them here.")} /></Card>}
+      {notes.length === 0 && <Card variant="muted"><EmptyState isCompact title={tr("No notes yet")} description={tr("Door codes, Wi-Fi, gift ideas: keep them here.")} actions={<Button variant="secondary" label={tr("Write the first note")} onClick={() => add("note", { spaceId: sp.id, inSpace: true })} />} /></Card>}
       {notes.length > 0 && <HoldMenu actionsFor={noteActions} label={() => tr("Actions for this note")}><VStack gap={4}>{notes.map((n) => (
         // A one-row list inside the note, so it swipes like every other row (WCW-101).
         <Card key={n.id} padding={0} variant="yellow">
