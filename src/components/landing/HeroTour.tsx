@@ -34,13 +34,21 @@ export const TOUR: { id: string; tab: string; line: string; screen: ScreenName; 
   { id: "you", tab: m("You"), line: m("Your name, reminders and backup in one place."), screen: "you", alt: m("WeCanWhen You page: Emma in 3 spaces, setup steps, Pro, and settings for notifications and currency") },
 ];
 
-export function HeroTour({ lang = "en" }: { lang?: SiteLang }) {
+/**
+ * The hero shows three of them (Plamen's site brief 2026-12-19: at most three
+ * highlights above the fold: Find time, plans and polls, groceries and chores).
+ * The rest of the app is drawn right under the hero (WhatYouGet.tsx).
+ */
+export const HERO_SLIDES = ["find-time", "polls", "groceries"];
+
+export function HeroTour({ lang = "en", only }: { lang?: SiteLang; only?: string[] }) {
   const t = siteT(lang);
+  const tour = only ? only.map((id) => TOUR.find((s) => s.id === id)).filter((s) => !!s) : TOUR;
   return (
     <div className="lp-tour" aria-roledescription={t("carousel")} aria-label={t("Everything in WeCanWhen")}>
       <TourPlay />
       <nav className="lp-tour-tabs" aria-label={t("Features")}>
-        {TOUR.map((s, i) => (
+        {tour.map((s, i) => (
           <a key={s.id} href={`#tour-${s.id}`} className="lp-tour-tab" aria-current={i === 0 ? "true" : undefined} data-i={i}>
             <span>{t(s.tab)}</span>
             <i aria-hidden />
@@ -49,8 +57,8 @@ export function HeroTour({ lang = "en" }: { lang?: SiteLang }) {
       </nav>
       <div className="lp-tour-stage">
         <ul className="lp-tour-track">
-          {TOUR.map((s, i) => (
-            <li key={s.id} id={`tour-${s.id}`} className="lp-tour-slide" aria-label={t("{n} of {total}", { n: i + 1, total: TOUR.length })}>
+          {tour.map((s, i) => (
+            <li key={s.id} id={`tour-${s.id}`} className="lp-tour-slide" aria-label={t("{n} of {total}", { n: i + 1, total: tour.length })}>
               <p className="lp-tour-line">{t(s.line)}</p>
               <AppScreen name={s.screen} alt={t(s.alt)} className="lp-screen-hero" eager={i === 0} />
             </li>

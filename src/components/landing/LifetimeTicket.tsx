@@ -15,10 +15,11 @@ import { useLifetimeOffer } from "./useLifetimeOffer";
  * WCW-D92: buyable any time; Pro page is Emilov's, PR 276).
  */
 /**
- * The places-left line shows from this many sales on: "100 of 100 left" reads as
- * "nobody bought yet", while "For the first 100 groups" already says it's limited.
+ * The claimed counter (site brief 2026-12-19: "x of 100 founding lifetime claimed",
+ * real number only) shows from the first sale: "0 of 100 claimed" says nobody bought,
+ * while "For the first 100 groups" already says it's limited.
  */
-const COUNT_FROM = 10;
+const COUNT_FROM = 1;
 
 export function LifetimeTicket({ currency }: { currency: LadderCurrency }) {
   const { lang, t } = useSiteT();
@@ -39,10 +40,10 @@ export function LifetimeTicket({ currency }: { currency: LadderCurrency }) {
             ? t("For the first {count} groups. Then {price}.", { count: o.stepSize, price: later })
             : t("Only {cap} groups in all.", { cap: fmt(FOUNDING_LIFETIME_CAP) })}
         </p>
-        {o.sold !== null && o.sold >= COUNT_FROM && (
+        {o.sold !== null && o.stepSize - o.leftAtPrice >= COUNT_FROM && (
           <div className="lp-ticket-count">
             <span className="lp-ticket-meter" aria-hidden="true"><i style={{ transform: `scaleX(${filled})` }} /></span>
-            <span>{t("{left} of {count} left at {price}", { left: fmt(o.leftAtPrice), count: fmt(o.stepSize), price })}</span>
+            <span>{t("{sold} of {count} founding lifetime claimed", { sold: fmt(o.stepSize - o.leftAtPrice), count: fmt(o.stepSize) })}</span>
           </div>
         )}
       </div>

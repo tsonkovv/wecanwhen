@@ -195,7 +195,9 @@ describe("prices follow the app language (new-user review)", () => {
     expect(visitorCurrency("en", ["en-GB"])).toBe("USD");
     expect(visitorCurrency("en", ["en"])).toBe("USD");
     expect(visitorCurrency("pl", ["pl"])).toBe("EUR");
-    expect(visitorCurrency("pl", ["pl-PL"])).toBe("USD");
+    expect(visitorCurrency("pl", ["pl-PL"])).toBe("EUR"); // WCW-D96: every EU country sees euro
+    expect(visitorCurrency("en", ["en-SE"])).toBe("EUR");
+    expect(visitorCurrency("uk", ["uk-UA"])).toBe("USD");
     expect(visitorCurrency("bg", ["bg-BG"])).toBe("EUR");
   });
   it("the Pro page cards use it", () => {

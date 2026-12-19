@@ -548,6 +548,11 @@
 .lp-toggle button { white-space: nowrap; }
 @media (max-width: 374px) { .lp-toggle button { padding: 8px 10px; } .lp-save { padding: 8px 9px; margin-left: 0; } }
 .lp-save { white-space: nowrap; }
+/* the saving sits inside the Annual button: a small chip, not a separate badge */
+.lp-toggle .lp-save { font-size: 12px; padding: 3px 8px; margin-left: 6px; }
+.lp-toggle button[aria-pressed="true"] .lp-save { background: var(--shared); color: var(--on-pastel); }
+@media (max-width: 374px) { .lp-toggle .lp-save { padding: 3px 6px; margin-left: 4px; } }
+.lp-free-line { margin: -4px 0 12px; font-weight: 700; font-size: 15px; color: var(--ink); }
 /* "/ година" stays with its slash. */
 .lp-price small { white-space: nowrap; }
 
@@ -750,6 +755,24 @@
   .lp-poster .lp-cta-row .lp-btn { width: auto; }
 }
 
+/* Site brief 2026-12-19: the lead line shows on phones too (it carries the wedge: night shifts,
+   one link, no account), the second button is a quiet outline on the night panel, and one
+   trust line sits under the buttons. */
+.lp-poster-lead { display: block; font-size: 16px; line-height: 1.4; max-width: 32ch; }
+.lp-btn-night { background: transparent; color: var(--lp-night-ink); border: 1.5px solid rgba(255, 255, 255, .4); box-shadow: none; }
+@media (hover: hover) { .lp-btn-night:hover { border-color: rgba(255, 255, 255, .75); } }
+.lp-btn-night:focus-visible { outline: 2px solid var(--shared); outline-offset: 2px; }
+.lp-poster .lp-cta-row .lp-btn-night { min-height: 48px; font-size: 16px; }
+.lp-poster-trust { margin: 0; font-size: 13px; font-weight: 600; line-height: 1.35; color: var(--lp-night-faint); max-width: 34ch; text-wrap: balance; }
+@media (min-width: 980px) {
+  .lp-poster { grid-template-areas: "copy tour"; }
+  .lp .lp-poster h1 { max-width: 14ch; font-size: clamp(52px, 5.4vw, 76px); }
+  .lp-poster-lead { font-size: clamp(17px, 2vw, 21px); }
+  .lp-poster .lp-cta-row { flex-direction: row; flex-wrap: wrap; }
+  .lp-poster .lp-cta-row .lp-btn-night { min-height: 56px; font-size: 17px; }
+  .lp-poster-trust { font-size: 14px; max-width: none; }
+}
+
 /* The tour: feature tabs first, then one line and the real screen. The tabs are one
    row that scrolls sideways on phones (edge to edge of the panel, fading out on
    the right so it reads as "more"), and wrap on wide screens. */
@@ -908,3 +931,4 @@
 @keyframes lp-g-lit { 0%, 12%, 100% { transform: none; } 4% { transform: scale(1.14); } 8% { transform: scale(.98); } }
 @keyframes lp-g-dial { 0%, 26% { rotate: 0deg; } 33%, 59% { rotate: -120deg; } 66%, 92% { rotate: -240deg; } 100% { rotate: -360deg; } }
 @keyframes lp-g-undial { 0%, 26% { rotate: 0deg; } 33%, 59% { rotate: 120deg; } 66%, 92% { rotate: 240deg; } 100% { rotate: 360deg; } }
+.lp-refund a { display: inline-flex; align-items: center; min-height: 44px; margin-block: -10px; color: var(--ink); font-weight: 700; text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--ink) 35%, transparent); text-underline-offset: 4px; }

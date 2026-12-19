@@ -33,16 +33,17 @@ export function lifetimePrice(c: LadderCurrency, sold: number): { amount: number
 }
 
 /**
- * Which currency a visitor sees first (WCW-D89): Czech -> koruna, a euro
- * country -> euro, everyone else -> dollars. `region` is an ISO country code
- * if known (for example from the browser locale "de-AT" -> "AT"). Without a
- * region, English means dollars and the other app languages mean euro.
+ * Which currency a visitor sees (WCW-D89, widened by WCW-D96, Plamen 2026-12-19):
+ * Czech -> koruna, any other EU country -> euro, everyone else -> dollars. One
+ * currency per visitor. `region` is an ISO country code if known (for example
+ * from the browser locale "de-AT" -> "AT"). Without a region, English means
+ * dollars and the other site languages mean euro.
  */
-const EURO_AREA = new Set(["AT", "BE", "BG", "HR", "CY", "EE", "FI", "FR", "DE", "GR", "IE", "IT", "LV", "LT", "LU", "MT", "NL", "PT", "SK", "SI", "ES"]);
+const EU = new Set(["AT", "BE", "BG", "HR", "CY", "DK", "EE", "FI", "FR", "DE", "GR", "HU", "IE", "IT", "LV", "LT", "LU", "MT", "NL", "PL", "PT", "RO", "SK", "SI", "ES", "SE"]);
 export function primaryCurrency(lang: string, region?: string | null): LadderCurrency {
   const r = (region ?? "").toUpperCase();
   if (lang === "cs" || r === "CZ") return "CZK";
-  if (EURO_AREA.has(r)) return "EUR";
+  if (EU.has(r)) return "EUR";
   if (!r && lang !== "en") return "EUR";
   return "USD";
 }

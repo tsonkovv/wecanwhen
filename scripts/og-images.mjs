@@ -29,6 +29,12 @@ const css = `
   .chips { position: relative; display: flex; gap: 14px; flex-wrap: wrap; }
   .chip { font-family: var(--font-inter), system-ui, sans-serif; font-weight: 600; font-size: 26px; padding: 12px 22px; border-radius: 999px; }
   .lilac { background: #F1E8FC; } .lime { background: #F2F8C9; } .coral { background: #FFE6DC; } .sky { background: #E1F3FC; }
+  .night { background: linear-gradient(160deg, #4A2C78 0%, #2E1649 75%); color: #fff; }
+  .night .glow { background: radial-gradient(700px 420px at 20% 0%, rgba(155, 110, 230, .45) 0%, transparent 70%); }
+  .night p { color: #D7CDE6; }
+  .night h1 { color: #fff; font-size: 92px; }
+  .night .chip { font-size: 24px; padding: 10px 20px; }
+  .night .chip { color: #2E1649; }
   .grid { position: absolute; right: 80px; top: 200px; display: grid; grid-template-columns: repeat(7, 44px); gap: 10px; }
   .grid i { display: block; width: 44px; height: 44px; border-radius: 12px; background: #EFE6F7; }
   .grid i.a { background: #C9A7F2; } .grid i.b { background: #FFB38C; } .grid i.both { background: linear-gradient(135deg, #A98BF7, #FFB38C); box-shadow: 0 0 0 3px #2E1649 inset; }
@@ -41,10 +47,14 @@ const week = [
 const grid = `<div class="grid" aria-hidden="true">${[0, 1, 2, 3].map((r) => week.map((d) => `<i class="${d[r]}"></i>`).join("")).join("")}</div>`;
 
 const cards = {
-  landing: `<div class="og"><div class="glow"></div>
+  // Site brief 2026-12-19: the hero's words, on the hero's night panel.
+  landing: `<div class="og night"><div class="glow"></div>
     <div class="brand">${mark}WeCanWhen</div>
-    <h1>Find time. Make plans. Do life together.</h1>
-    <div class="chips"><span class="chip lilac">Shared calendar</span><span class="chip lime">Find a free evening</span><span class="chip coral">Split costs</span><span class="chip sky">Free · no app store</span></div>
+    <div style="position:relative;display:flex;flex-direction:column;gap:22px">
+      <h1>Different shifts. Same life.</h1>
+      <p>See when you’re both free, night shifts included. One link, no app, no account.</p>
+    </div>
+    <div class="chips"><span class="chip lime">Find time</span><span class="chip lilac">Plans &amp; polls</span><span class="chip coral">Groceries &amp; chores</span><span class="chip sky">EU-hosted · no ads</span></div>
   </div>`,
   together: `<div class="og"><div class="glow"></div>
     <div class="brand">${mark}Free Together</div>
