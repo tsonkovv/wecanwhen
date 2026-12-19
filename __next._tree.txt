@@ -6,10 +6,11 @@
 :HL["/_next/static/chunks/2yu1pfb29h9vq.css","style"]
 :HL["/_next/static/chunks/3b0lm0e56uh0d.css","style"]
 :HL["/_next/static/chunks/2-m4js0h677rx-22e45476.css","style"]
-:HL["/_next/static/chunks/3q1740elix43l.css","style"]
+:HL["/_next/static/chunks/2c1yxqslsqak7.css","style"]
 :HL["/_next/static/chunks/138lrnww11hp6.css","style"]
 :HL["/brand/mark.svg","image"]
 :HL["/images/app/poll.webp","image",{"fetchPriority":"high"}]
+:HL["/images/app/poll-dark.webp","image"]
 :HL["/brand/icon.svg","image"]
 1:[["children",{"s":"__PAGE__","h":160}]]
-0:{"b":"1zSAur6gJOt9qn5n7qPNE","t":{"t":{"s":"","h":80,"c":"$Q1"}}}
+0:{"b":"xNMc2DCjJdyQJ3MjShZpO","t":{"t":{"s":"","h":80,"c":"$Q1"}}}
