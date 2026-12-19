@@ -2348,5 +2348,27 @@
   "vote on wecanwhen.app": "głosuj na wecanwhen.app",
   "Put {brand} on your phone": "Dodaj {brand} do telefonu",
   "It opens full screen, like any app. No app store.": "Otwiera się na pełnym ekranie, jak każda aplikacja. Bez sklepu z aplikacjami.",
-  "Install {brand}": "Zainstaluj {brand}"
+  "Install {brand}": "Zainstaluj {brand}",
+  "This link works until {date}, then start a fresh one.": "Link działa do {date}, potem utwórz nowy.",
+  "Sent just now.": "Wysłano przed chwilą.",
+  "Sent {n} hours ago.": {
+    "one": "Wysłano {n} godzinę temu.",
+    "few": "Wysłano {n} godziny temu.",
+    "many": "Wysłano {n} godzin temu.",
+    "other": "Wysłano {n} godziny temu."
+  },
+  "Sent {n} days ago.": {
+    "one": "Wysłano {n} dzień temu.",
+    "few": "Wysłano {n} dni temu.",
+    "many": "Wysłano {n} dni temu.",
+    "other": "Wysłano {n} dnia temu."
+  },
+  "No answer yet?": "Wciąż bez odpowiedzi?",
+  "Waiting on your link": "Czekasz na odpowiedź",
+  "Links get buried in busy chats. A short nudge usually does it.": "Linki giną w zatłoczonych czatach. Krótkie przypomnienie zwykle wystarczy.",
+  "When they answer, open the link they send back to see your overlap.": "Gdy odpowiedzą, otwórz link, który odeślą, i zobacz, kiedy macie wspólny czas.",
+  "Quick one: when are you free? Tap yours, it takes 30 seconds:": "Szybkie pytanie: kiedy masz czas? Zaznacz swoje godziny, to 30 sekund:",
+  "Nudge them": "Przypomnij",
+  "Open my link": "Otwórz mój link",
+  "Stop reminding me": "Nie przypominaj mi"
 }
