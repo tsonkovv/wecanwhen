@@ -73,17 +73,17 @@ export function Landing({ lang }: { lang: SiteLang }) {
       </header>
 
       <main>
-        {/* First screen: what it is, one button, and the app itself already moving. Nothing else. */}
+        {/* First screen: what it is, one button, the feature tabs and the app itself already moving. Install link under the phone. */}
         <section id="features" className="lp-poster">
           <div className="lp-poster-copy">
             <h1>{t("One app for life with your people.")}</h1>
             <p className="lp-poster-lead">{t("Free time, plans, groceries, chores and money. All shared.")}</p>
             <div className="lp-cta-row">
               <OpenAppLink className="lp-btn lp-btn-lg lp-btn-light" />
-              <InstallNudge />
             </div>
           </div>
           <HeroTour lang={lang} />
+          <div className="lp-poster-get"><InstallNudge /></div>
         </section>
 
         <WhatYouGet lang={lang} />

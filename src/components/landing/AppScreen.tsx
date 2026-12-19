@@ -19,7 +19,7 @@ export function AppScreen({ name, alt, className, eager }: { name: ScreenName; a
           aria-hidden={v ? true : undefined}
           width={390}
           height={844}
-          loading={eager && !v ? "eager" : "lazy"}
+          loading={eager ? "eager" : "lazy"}
           fetchPriority={eager && !v ? "high" : undefined}
           decoding="async"
         />
