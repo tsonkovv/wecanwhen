@@ -80,7 +80,7 @@ const COUPLE = '00000000-0000-4000-8000-0000000000c2';
   ok(await p.getByText('Try the demo').count() === 0, 'no "Try the demo" on the landing');
   ok((await p.locator('.lp-top').getByRole('link', { name: 'Sign in', exact: true }).getAttribute('href')) === '/app?mode=signin', 'the top bar is Sign in, not a second Sign up');
   ok(await p.locator('.lp-top').getByRole('link', { name: 'Sign up' }).count() === 0, 'one sign-up on the first screen');
-  ok(await p.locator('.lp-cta-row .lp-get').getByText('Put WeCanWhen on your phone').isVisible(), 'install nudge under the hero button');
+  ok(await p.locator('.lp-poster .lp-get').getByText('Put WeCanWhen on your phone').isVisible(), 'install nudge in the hero, under the phone');
 
   // First run: sign-up is the focus.
   await cta.click();
