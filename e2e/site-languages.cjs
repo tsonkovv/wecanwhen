@@ -20,6 +20,10 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
   const founding = await p.locator('.lp-plan-pro .lp-founding').innerText();
   // WCW-D89: outside the euro area (here Britain) prices lead with US dollars.
   ok(proPrice.startsWith('$59.99') && /\$39\.99/.test(founding) && !(await p.locator('body').innerText()).includes('€4.99'), `D86/D89 prices: ${proPrice}, founding $39.99, no old €4.99`);
+  // WCW-D97: one currency per visitor, never two.
+  ok(!(await p.locator('#pricing').innerText()).includes('€'), 'pricing shows dollars only, no euro next to them');
+  const ld = JSON.parse(await p.locator('script[type="application/ld+json"]').first().textContent());
+  ok(Array.isArray(ld.offers) && ld.offers.some((o) => Number(o.price) > 0), `search data lists Pro's real price, not only 0 (${ld.offers?.map((o) => o.price + ' ' + o.priceCurrency).join(', ')})`);
   ok(await p.locator('.lp-sticky-cta').count() === 0, 'no sticky bottom bar over the sections');
   const screens = await p.evaluate(() => document.documentElement.scrollHeight / innerHeight);
   ok(screens < 12, `the landing is about ${screens.toFixed(1)} phone screens (was 23+, then 15)`);
@@ -35,11 +39,20 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
   ok(ie.startsWith('€59.99'), `an Irish browser sees euro: ${ie}`);
   await ctx.close();
 
+  // WCW-D97: every EU country sees euro, not only the euro area (Poland here), and only euro.
+  ({ ctx, p, errors } = await open('en-PL'));
+  await p.goto(B + '/', { waitUntil: 'networkidle' });
+  await p.waitForFunction(() => document.querySelector('.lp-plan-pro .lp-price')?.textContent?.startsWith('€59.99'), null, { timeout: 5000 }).catch(() => {});
+  const plp = (await p.locator('.lp-plan-pro .lp-price').innerText()).replace(/\s+/g, ' ');
+  ok(plp.startsWith('€59.99') && !(await p.locator('#pricing').innerText()).includes('$'), `a browser in Poland sees euro only: ${plp}`);
+  await ctx.close();
+
   // A Czech browser lands on the Czech page; prices in koruna, the Czech way.
   ({ ctx, p, errors } = await open('cs-CZ'));
   await p.goto(B + '/', { waitUntil: 'networkidle' });
   ok(new URL(p.url()).pathname === '/cs', 'a Czech browser goes to /cs');
-  ok((await p.locator('h1').innerText()).includes('Jedna aplikace'), 'the Czech headline');
+  ok((await p.locator('h1').innerText()).includes('Jiné směny'), 'the Czech headline');
+  ok(!/€|\$/.test(await p.locator('#pricing').innerText()), 'koruna only, no euro or dollars beside it');
   ok(await p.evaluate(() => document.documentElement.lang) === 'cs', 'the page says it is Czech');
   ok(/^1\s190\sKč/.test(await p.locator('.lp-plan-pro .lp-price').innerText()), 'yearly price in koruna');
   ok(errors.length === 0, 'no script errors on /cs');
@@ -49,7 +62,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
   ok(new URL(p.url()).pathname === '/', 'after choosing English, / stays English');
   await ctx.close();
 
-  for (const [lang, h1] of [['pl', 'Jedna aplikacja'], ['uk', 'Один застосунок'], ['bg', 'Едно приложение']]) {
+  for (const [lang, h1] of [['pl', 'Różne zmiany'], ['uk', 'Різні зміни'], ['bg', 'Различни смени']]) {
     ({ ctx, p, errors } = await open('en-GB'));
     await p.goto(B + '/' + lang, { waitUntil: 'networkidle' });
     ok((await p.locator('h1').innerText()).includes(h1) && errors.length === 0, `/${lang} renders in its language`);

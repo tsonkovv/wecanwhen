@@ -73,14 +73,17 @@ const COUPLE = '00000000-0000-4000-8000-0000000000c2';
   const errors = [];
   p.on('pageerror', (e) => errors.push(e.message));
 
-  // Landing: the primary action is the account, not a demo.
+  // Landing (site brief 2026-12-19): the no-sign-up link first, sign-up second, no demo.
   await p.goto(B + '/', { waitUntil: 'networkidle' });
-  const cta = p.locator('.lp-cta-row a').first();
-  ok((await cta.textContent()).includes('Create your free account') && (await cta.getAttribute('href')) === '/app', 'hero leads with "Create your free account"');
+  const link = p.locator('.lp-poster .lp-cta-row a').first();
+  ok((await link.textContent()).includes('Make my free-time link') && (await link.getAttribute('href')) === '/t', 'hero leads with "Make my free-time link" to /t');
+  ok(await link.isVisible() && (await link.boundingBox()).y + 56 <= 844, 'that button is on the first phone screen, no scrolling');
+  const cta = p.locator('.lp-poster .lp-cta-row a').nth(1);
+  ok((await cta.textContent()).includes('Start free') && (await cta.getAttribute('href')) === '/app', 'then "Start free" to sign-up');
   ok(await p.getByText('Try the demo').count() === 0, 'no "Try the demo" on the landing');
   ok((await p.locator('.lp-top').getByRole('link', { name: 'Sign in', exact: true }).getAttribute('href')) === '/app?mode=signin', 'the top bar is Sign in, not a second Sign up');
   ok(await p.locator('.lp-top').getByRole('link', { name: 'Sign up' }).count() === 0, 'one sign-up on the first screen');
-  ok(await p.locator('.lp-poster .lp-get').getByText('Put WeCanWhen on your phone').isVisible(), 'install nudge in the hero, under the phone');
+  ok(await p.locator('.lp-poster .lp-get').count() === 0, 'no install prompt in the hero (it comes after the first link)');
 
   // First run: sign-up is the focus.
   await cta.click();

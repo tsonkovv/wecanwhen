@@ -125,7 +125,7 @@ export default function Terms() {
         14 days of buying and haven&apos;t used the Pro features yet, we refund it in full.
       </p>
 
-      <h2>Right of withdrawal</h2>
+      <h2 id="withdrawal">Right of withdrawal</h2>
       <p>
         If you buy Pro as a consumer in the EU, you may withdraw from the purchase within 14 days of the day you buy it,
         without giving a reason. To withdraw, send us a clear statement, for example an email to {mail} or the EU model

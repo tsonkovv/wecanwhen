@@ -17,8 +17,8 @@ import { useLifetimeOffer, useSiteCurrency } from "./useLifetimeOffer";
  * are built (T-046). Every shared space can try Pro free for 7 days, no card
  * (WCW-D73); buying says "coming soon" until billing is switched on
  * (NEXT_PUBLIC_BILLING_ENABLED). Currency (WCW-D89): Czech leads with koruna, a
- * euro-area visitor with euro, everyone else with dollars; the line under the
- * price shows euro (or dollars for euro visitors).
+ * EU visitor with euro (WCW-D97 widened D89's euro area to the whole EU), everyone
+ * else with dollars. One currency per visitor, never two (site brief 2026-12-19).
  */
 export function PricingPlans() {
   const { lang, t } = useSiteT();
@@ -27,7 +27,6 @@ export function PricingPlans() {
   // The page is prerendered per language; the browser's region refines it after load.
   const main = useSiteCurrency(lang);
   const life = useLifetimeOffer(main);
-  const other: LadderCurrency = main === "EUR" ? "USD" : "EUR";
   const p = (c: LadderCurrency, plan: LadderPlan) => sitePrice(lang, c, LADDER_PRICES[c][plan]);
   const ends = endsLabel(lang);
   const cap = new Intl.NumberFormat(SITE_LANG_INFO[lang].tag).format(FOUNDING_ANNUAL_CAP);
@@ -35,16 +34,16 @@ export function PricingPlans() {
     <>
       <div className="lp-toggle" role="group" aria-label={t("Billing period")}>
         <button type="button" aria-pressed={!annual} onClick={() => setAnnual(false)}>{t("Monthly")}</button>
-        <button type="button" aria-pressed={annual} onClick={() => setAnnual(true)}>{t("Annual")}</button>
-        <span className="lp-save" aria-label={t("Save {pct}%", { pct: yearlySavingPct(main) })}>−{yearlySavingPct(main)}%</span>
+        {/* The saving belongs to Annual (site brief 2026-12-19: no stray badge). True maths: yearly against 12 monthly payments, rounded down (59.99 vs 83.88 = 28%). */}
+        <button type="button" aria-pressed={annual} onClick={() => setAnnual(true)}>{t("Annual")} <span className="lp-save">{t("Save {pct}%", { pct: yearlySavingPct(main) })}</span></button>
       </div>
       <div className="lp-pricing">
         <article className="lp-plan">
           <h3>{t("Free")}</h3>
           <p className="lp-price">{sitePrice(lang, main, 0)}<small>{t("/ forever")}</small></p>
+          {/* WCW-D71: 2 owned shared spaces, one of up to 4 people and one of up to 2 (6 in all). */}
+          <p className="lp-free-line">{t("2 shared spaces · 6 people · free forever")}</p>
           <ul>
-            <li>{t("Your personal space + 2 shared spaces")}</li>
-            <li>{t("One space of up to 4 people, one of up to 2")}</li>
             <li>{t("Shared calendar & Find time")}</li>
             <li>{t("Paint your shifts on the calendar")}</li>
             <li>{t("Polls & plans, with who’s in")}</li>
@@ -60,8 +59,9 @@ export function PricingPlans() {
             {annual ? p(main, "annual") : p(main, "monthly")}
             <small>{annual ? t("/ year") : t("/ month")}</small>
           </p>
+          {/* One currency per visitor (WCW-D97): no second price line. */}
           <p className="lp-muted lp-price-note">
-            {annual ? t("{price} / year", { price: p(other, "annual") }) : t("{price} / month · or {year} / year", { price: p(other, "monthly"), year: p(main, "annual") })} · {t("per shared space")}
+            {annual ? t("per shared space") : <>{t("or {year} / year", { year: p(main, "annual") })} · {t("per shared space")}</>}
           </p>
           <p className="lp-founding">
             <b>{t("Founding price {price} / year", { price: p(main, "foundingAnnual") })}</b>
@@ -81,6 +81,7 @@ export function PricingPlans() {
           </ul>
           <p className="lp-muted">{t("Try it free for 7 days in any shared space. No card, nothing to cancel, and you keep everything you made.")}</p>
           <p className="lp-muted">{onSale ? t("Renews automatically until you cancel. Cancel any time; Pro stays on until the period ends.") : t("Buying Pro opens soon.")}</p>
+          <p className="lp-muted lp-refund"><Link href="/terms#withdrawal">{t("14-day refund terms")}</Link></p>
         </article>
         <LifetimeTicket currency={main} />
       </div>

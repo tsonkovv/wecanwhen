@@ -45,5 +45,7 @@ describe("price ladder (WCW-D86)", () => {
     expect(primaryCurrency("pl")).toBe("EUR");
     expect(primaryCurrency("en", "US")).toBe("USD");
     expect(primaryCurrency("en")).toBe("USD");
+    expect(primaryCurrency("en", "PL")).toBe("EUR"); // WCW-D97: the whole EU, not only the euro area
+    expect(primaryCurrency("en", "GB")).toBe("USD");
   });
 });

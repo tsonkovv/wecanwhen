@@ -2,9 +2,8 @@ import Link from "next/link";
 import { BRAND } from "@/lib/brand";
 import { Icon } from "@/components/Icon";
 import { OpenAppLink } from "@/components/landing/OpenAppLink";
-import { InstallNudge } from "@/components/landing/InstallNudge";
 import { AppScreen } from "@/components/landing/AppScreen";
-import { HeroTour } from "@/components/landing/HeroTour";
+import { HeroTour, HERO_SLIDES } from "@/components/landing/HeroTour";
 import { FreeVsPro } from "@/components/landing/FreeVsPro";
 import { WhatYouGet } from "@/components/landing/WhatYouGet";
 import { PricingPlans } from "@/components/landing/PricingPlans";
@@ -14,8 +13,8 @@ import { SiteLangBoot } from "@/components/landing/SiteLangBoot";
 import { MobileMenu } from "@/components/landing/MobileMenu";
 import { SiteFooter } from "@/components/landing/SiteFooter";
 import { SiteLangProvider } from "@/components/landing/SiteLang";
-import { InstallShow } from "@/components/landing/InstallShow";
 import { siteDict, siteT, SITE_LANG_INFO, type SiteLang } from "@/lib/site";
+import { LADDER_PRICES, primaryCurrency } from "@/lib/domain/priceLadder";
 
 /**
  * The landing page in one language (English at /, the others at /cs, /pl, /uk,
@@ -28,6 +27,7 @@ import { siteDict, siteT, SITE_LANG_INFO, type SiteLang } from "@/lib/site";
 export function Landing({ lang }: { lang: SiteLang }) {
   const t = siteT(lang);
   const home = SITE_LANG_INFO[lang].path;
+  const cur = primaryCurrency(lang);
 
   /** Search engines: what the product is and that it's free (schema.org WebApplication). */
   const structuredData = {
@@ -39,7 +39,13 @@ export function Landing({ lang }: { lang: SiteLang }) {
     description: t("A shared-life planner for couples, households, friends, families and trips: shared calendar, find a time everyone is free, polls, lists and cost splitting."),
     applicationCategory: "LifestyleApplication",
     operatingSystem: "Any (web app, installs to the home screen)",
-    offers: { "@type": "Offer", price: "0", priceCurrency: "EUR" },
+    // The real offer (site brief 2026-12-19: not just "0 EUR" while Pro is sold): Free, and Pro
+    // per shared space, in the currency this language's page leads with (WCW-D97).
+    offers: [
+      { "@type": "Offer", name: "Free", price: "0", priceCurrency: cur },
+      { "@type": "Offer", name: "Pro monthly, per shared space", price: LADDER_PRICES[cur].monthly.toFixed(2), priceCurrency: cur },
+      { "@type": "Offer", name: "Pro yearly, per shared space", price: LADDER_PRICES[cur].annual.toFixed(2), priceCurrency: cur },
+    ],
   };
 
   const faqs = [
@@ -73,22 +79,22 @@ export function Landing({ lang }: { lang: SiteLang }) {
       </header>
 
       <main>
-        {/* First screen: what it is, one button, the feature tabs and the app itself already moving. Install link under the phone. */}
+        {/* First screen (Plamen's site brief, 2026-12-19): the shift-worker wedge, the no-sign-up link
+            as the main button, sign-up second, one trust line, then three highlights playing. */}
         <section id="features" className="lp-poster">
           <div className="lp-poster-copy">
-            <h1>{t("One app for life with your people.")}</h1>
-            <p className="lp-poster-lead">{t("Free time, plans, groceries, chores and money. All shared.")}</p>
+            <h1>{t("Different shifts. Same life.")}</h1>
+            <p className="lp-poster-lead">{t("WeCanWhen finds when you and your partner are both free, night shifts included. Send one link, no app, no account.")}</p>
             <div className="lp-cta-row">
-              <OpenAppLink className="lp-btn lp-btn-lg lp-btn-light" />
+              <Link href="/t" className="lp-btn lp-btn-lg lp-btn-light">{t("Make my free-time link")} <Icon name="arrowRight" size={18} /></Link>
+              <OpenAppLink className="lp-btn lp-btn-lg lp-btn-night" fresh={t("Start free")} />
             </div>
+            <p className="lp-poster-trust">{t("Private: only free/busy is shared. EU-hosted. No ads.")}</p>
           </div>
-          <HeroTour lang={lang} />
-          <div className="lp-poster-get"><InstallNudge /></div>
+          <HeroTour lang={lang} only={HERO_SLIDES} />
         </section>
 
         <WhatYouGet lang={lang} />
-
-        <InstallShow />
 
         <FreeVsPro lang={lang} />
 

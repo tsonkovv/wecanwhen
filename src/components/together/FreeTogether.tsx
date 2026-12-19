@@ -24,6 +24,7 @@ import { blockRange, namesLine, topWindows, verdictText, windowLabel } from "@/l
 import { cardFile, shareOrSave, type CardShape } from "@/lib/togetherCard";
 import { ActionError, actions } from "@/lib/store";
 import { WeekGrid } from "./WeekGrid";
+import { InstallAfter } from "./InstallAfter";
 import { msg, tr, trNode, useI18n } from "@/lib/i18n";
 
 const NAME_KEY = "wcw-together-name";
@@ -395,6 +396,7 @@ function Result({ t, code, reveal, onAdd }: { t: Together; code: string; reveal:
         <p className="ft-lead">{tr("When they tap their times, you’ll both see when you’re free together. Open the link again any time to check.")}</p>
         <ShareBox code={code} text={text} label={tr("Send the link")} step="link_sent" setStatus={setStatus} />
         <p className="ft-status" aria-live="polite">{status}</p>
+        <InstallAfter />
         <button type="button" className="ft-linkbtn" onClick={() => setHash("")}>{tr("Start over")}</button>
       </Shell>
     );
@@ -459,6 +461,7 @@ function Result({ t, code, reveal, onAdd }: { t: Together; code: string; reveal:
       <p className="ft-status" aria-live="polite">{status}</p>
 
       <KeepIt t={t} />
+      <InstallAfter />
     </Shell>
   );
 }

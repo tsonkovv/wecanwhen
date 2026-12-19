@@ -109,7 +109,7 @@ export function ProOffer({ session = null, signedIn = !!session }: { session?: C
     if (linked) { setPlan(linked); setLinked(linked); }
     setFrom(linkedMoment(window.location.search));
 
-    setCurrency(visitorCurrency(activeLang())); // WCW-D89: Kč for Czech, € in the euro area, $ elsewhere
+    setCurrency(visitorCurrency(activeLang())); // WCW-D89/D96: Kč for Czech, € in the rest of the EU, $ elsewhere
   }, []);
 
   useEffect(() => {
