@@ -2,10 +2,8 @@ import Link from "next/link";
 import { BRAND } from "@/lib/brand";
 import { Icon } from "@/components/Icon";
 import { OpenAppLink } from "@/components/landing/OpenAppLink";
-import { AppScreen } from "@/components/landing/AppScreen";
 import { HeroTour, HERO_SLIDES } from "@/components/landing/HeroTour";
-import { FreeVsPro } from "@/components/landing/FreeVsPro";
-import { WhatYouGet } from "@/components/landing/WhatYouGet";
+import { ExampleWeek, PrivacyControl, StoryFlow, SundayMinute } from "@/components/landing/StoryFlow";
 import { PricingPlans } from "@/components/landing/PricingPlans";
 import { LifetimeBar } from "@/components/landing/LifetimeBar";
 import { StandaloneRedirect } from "@/components/landing/StandaloneRedirect";
@@ -54,6 +52,8 @@ export function Landing({ lang }: { lang: SiteLang }) {
     { q: t("How do my friends join?"), a: t("Send them a Free Together link: they answer in their browser, with no app and no account. To share a whole space and keep it in sync, sign in with your email and a one-time code (no password) and send an invite link from the space. Each invite works once and expires after 7 days.") },
     { q: t("Where is my data stored?"), a: t("With a free account, your spaces are stored in the EU (Frankfurt) and only the members of each space can see them. You can also use WeCanWhen on one device without an account: then nothing is uploaded. You can export a backup any time. Our privacy policy has the details.") },
     { q: t("What do other people see about my schedule?"), a: t("Only “free” or “busy” for the times you choose to share. Never what you’re doing. And if you haven’t shared a time, it shows as unknown. It is never treated as free.") },
+    { q: t("What if my partner hasn’t answered the link yet?"), a: t("Nothing is lost. The link keeps working: open it again any time to check, or send it again. Until they tap their times, nothing of theirs counts as free.") },
+    { q: t("What happens to our group if I cancel Pro?"), a: t("Pro stays on until the end of the period you paid for. Then the space goes back to Free: nobody is removed and nothing is deleted. You just can’t add new people while the space has more than Free allows.") },
   ];
 
   return (
@@ -94,24 +94,19 @@ export function Landing({ lang }: { lang: SiteLang }) {
           <HeroTour lang={lang} only={HERO_SLIDES} />
         </section>
 
-        <WhatYouGet lang={lang} />
+        <StoryFlow lang={lang} />
 
-        <FreeVsPro lang={lang} />
+        <ExampleWeek lang={lang} />
+
+        <SundayMinute lang={lang} />
+
+        <PrivacyControl lang={lang} />
 
         <section id="pricing" className="lp-section">
           <div className="lp-section-head">
             <h2>{t("Free for the things that matter")}</h2>
           </div>
           <PricingPlans />
-        </section>
-
-        <section id="together" className="lp-section lp-try">
-          <div className="lp-try-copy">
-            <h2>{t("Not ready to sign up? Send one link.")}</h2>
-            <p>{t("Tap when you’re free, send it, see when you’re both free. No app, no account.")}</p>
-            <Link href="/t" className="lp-btn lp-btn-lg">{t("Make my free-time link")} <Icon name="arrowRight" size={18} /></Link>
-          </div>
-          <AppScreen name="together-result" alt={t("WeCanWhen: 2 evenings together this week. Best bet: Thursday evening.")} className="lp-screen-try" />
         </section>
 
         <section id="faq" className="lp-section lp-faq">
@@ -128,7 +123,8 @@ export function Landing({ lang }: { lang: SiteLang }) {
           <img src="/brand/icon.svg" alt="" width={72} height={72} />
           <h2>{t("Who are you making time for this week?")}</h2>
           <div className="lp-final-ctas">
-            <OpenAppLink className="lp-btn lp-btn-lg lp-btn-light" />
+            <Link href="/t" className="lp-btn lp-btn-lg lp-btn-light">{t("Make my free-time link")} <Icon name="arrowRight" size={18} /></Link>
+            <OpenAppLink className="lp-btn lp-btn-lg lp-btn-night" fresh={t("Start free")} />
           </div>
         </section>
       </main>
