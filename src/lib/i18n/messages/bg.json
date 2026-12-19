@@ -2188,5 +2188,23 @@
   "vote on wecanwhen.app": "гласувай в wecanwhen.app",
   "Put {brand} on your phone": "Сложете {brand} на телефона си",
   "It opens full screen, like any app. No app store.": "Отваря се на цял екран като всяко приложение. Без магазин за приложения.",
-  "Install {brand}": "Инсталирай {brand}"
+  "Install {brand}": "Инсталирай {brand}",
+  "This link works until {date}, then start a fresh one.": "Линкът важи до {date}, след това направи нов.",
+  "Sent just now.": "Изпратено току-що.",
+  "Sent {n} hours ago.": {
+    "one": "Изпратено преди {n} час.",
+    "other": "Изпратено преди {n} часа."
+  },
+  "Sent {n} days ago.": {
+    "one": "Изпратено преди {n} ден.",
+    "other": "Изпратено преди {n} дни."
+  },
+  "No answer yet?": "Още няма отговор?",
+  "Waiting on your link": "Чакаш отговор",
+  "Links get buried in busy chats. A short nudge usually does it.": "Линковете се губят в оживените чатове. Кратко напомняне обикновено помага.",
+  "When they answer, open the link they send back to see your overlap.": "Когато отговорят, отвори линка, който ти върнат, и ще видиш общото ви свободно време.",
+  "Quick one: when are you free? Tap yours, it takes 30 seconds:": "Набързо: кога си свободен? Отбележи своите часове, отнема 30 секунди:",
+  "Nudge them": "Напомни им",
+  "Open my link": "Отвори моя линк",
+  "Stop reminding me": "Не ми напомняй"
 }

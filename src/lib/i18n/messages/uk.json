@@ -2348,5 +2348,27 @@
   "vote on wecanwhen.app": "голосуй на wecanwhen.app",
   "Put {brand} on your phone": "Додайте {brand} на телефон",
   "It opens full screen, like any app. No app store.": "Відкривається на весь екран, як будь-який застосунок. Без магазину застосунків.",
-  "Install {brand}": "Встановити {brand}"
+  "Install {brand}": "Встановити {brand}",
+  "This link works until {date}, then start a fresh one.": "Посилання діє до {date}, потім створи нове.",
+  "Sent just now.": "Надіслано щойно.",
+  "Sent {n} hours ago.": {
+    "one": "Надіслано {n} годину тому.",
+    "few": "Надіслано {n} години тому.",
+    "many": "Надіслано {n} годин тому.",
+    "other": "Надіслано {n} години тому."
+  },
+  "Sent {n} days ago.": {
+    "one": "Надіслано {n} день тому.",
+    "few": "Надіслано {n} дні тому.",
+    "many": "Надіслано {n} днів тому.",
+    "other": "Надіслано {n} дня тому."
+  },
+  "No answer yet?": "Досі без відповіді?",
+  "Waiting on your link": "Чекаєш на відповідь",
+  "Links get buried in busy chats. A short nudge usually does it.": "У жвавих чатах посилання легко губляться. Коротке нагадування зазвичай допомагає.",
+  "When they answer, open the link they send back to see your overlap.": "Коли відповідять, відкрий посилання, яке вони надішлють назад, і побачиш спільний вільний час.",
+  "Quick one: when are you free? Tap yours, it takes 30 seconds:": "Швидке питання: коли ти вільний? Познач свій час, це 30 секунд:",
+  "Nudge them": "Нагадати",
+  "Open my link": "Відкрити моє посилання",
+  "Stop reminding me": "Більше не нагадувати"
 }
