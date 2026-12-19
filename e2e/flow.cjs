@@ -31,6 +31,8 @@ const tick = async (loc) => { await loc.evaluate((e) => e.scrollIntoView({ block
   await p.click('.lp-cta-row a:has-text("Start free")');
   await p.waitForURL('**/app');
   await p.getByLabel('What should we call you?').fill('Pat');
+  await p.waitForFunction(() => document.title === 'Welcome to WeCanWhen');
+  ok(true, 'setup has its own tab title, not "Today" (funnel brief P2)');
   ok(await p.getByRole('button', { name: /age/i }).count() === 0 && await p.getByText('Your age').count() === 0, 'no age question (funnel brief 2026-12-19)');
   await p.getByLabel('Your town or area').fill('  Riverside ');
   await p.getByRole('button', { name: 'Continue' }).click();

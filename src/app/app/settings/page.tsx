@@ -19,7 +19,7 @@ import {
   ACCENTS, DEFAULT_PREFS, LOOKS, getPrefs, haptic, localeWeekStart, resetPrefs, setPrefs, usePrefs, weekStartDay,
   type Clock, type Feature, type Prefs, type StartScreen, type TextSize, type TodayCard, type WeekStart,
 } from "@/lib/prefs";
-import { AGE_RANGES, AREA_MAX, WORK, cleanArea, type AgeRange, type Work } from "@/lib/aboutYou";
+import { AREA_MAX, WORK, cleanArea, type Work } from "@/lib/aboutYou";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import { useState } from "react";
 import { LANGUAGES, COMPLETE, langFromPhone, msg, useI18n, type Lang } from "@/lib/i18n";
@@ -66,7 +66,7 @@ export default function SettingsPage() {
   const accentLabel = (a: (typeof ACCENTS)[number]) => (a.id === "plum" && p.look !== "paper" ? tr("Style") : tr(a.label));
   const flip = <T extends string>(arr: T[], v: T) => (arr.includes(v) ? arr.filter((x) => x !== v) : [...arr, v]);
   // Setup answers aren't settings: they don't count as changes and survive a reset.
-  const changed = JSON.stringify({ ...p, work: null, ageRange: null, language: DEFAULT_PREFS.language }) !== JSON.stringify(DEFAULT_PREFS);
+  const changed = JSON.stringify({ ...p, work: null, language: DEFAULT_PREFS.language }) !== JSON.stringify(DEFAULT_PREFS);
   const pro = useTodayPro();
   const arranged = pro && !!p.todayLayout;
   const openArrange = () => { try { sessionStorage.setItem("wcw-arrange", "1"); } catch { /* blocked storage */ } };
@@ -270,13 +270,6 @@ export default function SettingsPage() {
           value={p.work ?? "unset"}
           onChange={(v) => v && change({ work: v === "unset" ? null : (v as Work) })}
           options={[{ value: "unset", label: tr("Not set") }, ...WORK.map((w) => ({ value: w.id, label: tr(w.label) }))]}
-          presentation="adaptive"
-        />
-        <Selector
-          label={tr("Age range")}
-          value={p.ageRange ?? "unset"}
-          onChange={(v) => v && change({ ageRange: v === "unset" ? null : (v as AgeRange) })}
-          options={[{ value: "unset", label: tr("Not set") }, ...AGE_RANGES.map((a) => ({ value: a.id, label: tr(a.label) }))]}
           presentation="adaptive"
         />
         <AreaField value={p.area} onSave={(area) => change({ area })} />

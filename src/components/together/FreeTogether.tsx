@@ -11,6 +11,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Icon } from "@/components/Icon";
 import { BRAND } from "@/lib/brand";
+import { useDocTitle } from "@/lib/useDocTitle";
 import { celebrate } from "@/lib/celebrate";
 import { downloadPlanIcs } from "@/lib/calendarFile";
 import { countStep } from "@/lib/togetherCount";
@@ -104,6 +105,8 @@ export function FreeTogether() {
   const hash = useHash();
   // Re-renders the page when its language arrives; English while hydrating (WCW-099).
   const { tr } = useI18n();
+  // Tab title in the page language (funnel brief P2: a title per screen).
+  useDocTitle(`${tr("When are we free?")} · Free Together · ${BRAND.name}`);
   if (hash === null) return <Shell><p className="ft-muted">{tr("Loading…")}</p></Shell>;
   if (!hash) return <Create />;
   const t = decodeTogether(hash);

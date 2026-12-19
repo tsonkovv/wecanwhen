@@ -47,8 +47,9 @@
     padding: 6px;
     border: 1px solid var(--color-border);
     border-radius: 28px;
-    /* Liquid glass (WCW-076): tokens in the theme, fallbacks in globals.css. */
-    background: var(--glass-fill);
+    /* Liquid glass (WCW-076): tokens in the theme, fallbacks in globals.css. The thick fill
+       (funnel brief P2): page text sliding under the bar no longer shows through its icons. */
+    background: var(--glass-fill-thick, var(--glass-fill));
     backdrop-filter: var(--glass-filter);
     -webkit-backdrop-filter: var(--glass-filter);
     box-shadow: var(--shadow-med), var(--glass-edge);

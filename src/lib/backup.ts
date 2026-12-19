@@ -6,7 +6,7 @@ import { aboutYou } from "./prefs";
 export function downloadBackup() {
   // Setup answers live in device prefs, not planner data: added so the copy holds everything about you here.
   const about = aboutYou();
-  const json = about.work || about.ageRange || about.area ? JSON.stringify({ ...JSON.parse(actions.exportJSON()), aboutYou: about }, null, 2) : actions.exportJSON();
+  const json = about.work || about.area ? JSON.stringify({ ...JSON.parse(actions.exportJSON()), aboutYou: about }, null, 2) : actions.exportJSON();
   const blob = new Blob([json], { type: "application/json" });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);

@@ -1,25 +1,13 @@
 import { msg } from "./i18n/msg";
 /**
- * Asked once in first-run setup (WCW-061): an age range, when you work and,
- * optionally, your town or area (never a street address: a town is enough for
- * time zones and places to meet, and a home address is more than we need).
+ * About you (WCW-061): when you work and, optionally, your town or area (never
+ * a street address: a town is enough for time zones and places to meet).
  * Kept in device prefs only (`wcw-prefs`): never uploaded, synced or shared
  * with people in your spaces. Working time sets sensible defaults (shift tools,
- * the Today layout); the age range is only a range, never a birth date, and
- * msg("Prefer not to say") is always allowed. There is no "Under 18" range: the
- * service isn't aimed at children, so setup doesn't ask for or record that
- * (Plamen, 2026-12-15; no age gate either). A stored "u18" from an older
- * build reads as not set and is removed from the device.
+ * the Today layout). No age is asked or kept: the funnel brief (2026-12-19)
+ * removed it from setup and Plamen chose to delete stored age ranges too
+ * (WCW-D102); an older build's "ageRange" is dropped from the device on read.
  */
-export const AGE_RANGES = [
-  { id: "18-24", label: "18–24" },
-  { id: "25-34", label: "25–34" },
-  { id: "35-44", label: "35–44" },
-  { id: "45-54", label: "45–54" },
-  { id: "55+", label: "55+" },
-  { id: "skip", label: msg("Prefer not to say") },
-] as const;
-export type AgeRange = (typeof AGE_RANGES)[number]["id"];
 
 export const WORK = [
   { id: "days", label: msg("Weekdays, daytime"), hint: msg("Office or school hours") },
@@ -30,7 +18,6 @@ export const WORK = [
 ] as const;
 export type Work = (typeof WORK)[number]["id"];
 
-export const AGE_IDS = AGE_RANGES.map((a) => a.id);
 export const WORK_IDS = WORK.map((w) => w.id);
 
 /** Longest town or area kept; anything longer is cut. */
