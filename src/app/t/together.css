@@ -185,3 +185,22 @@ span.ft-cell.is-shared { background: var(--shared); color: #2E1649; }
 .ft-wait .ft-status:empty { display: none; }
 @keyframes ft-wait-pulse { 50% { transform: scale(1.5); opacity: 0.5; } }
 @media (prefers-reduced-motion: reduce) { .ft-wait.is-nudge h2::before { animation: none; } }
+
+/* Same reds as .error in globals.css. */
+.ft { --ft-error: #b3261e; }
+:root[data-theme="dark"] .ft { --ft-error: #ffb4ab; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .ft { --ft-error: #ffb4ab; } }
+/* Funnel brief 2026-12-19 (WCW-168): what needs fixing is scrolled to and outlined, no shake;
+   a summary with Edit before sending; a preview of what the other person sees. */
+.ft-needs input { border-color: var(--ft-error); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ft-error) 22%, transparent); }
+.ft-needs .ft-pick legend { color: var(--ft-error); }
+.ft-zone { font-size: 13px; }
+.ft-summary { display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; border-radius: var(--radius); border: 1px solid var(--border); background: var(--surface); }
+.ft-summary h2 { margin: 0; font-size: 17px; color: var(--ink); }
+.ft-summary ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 2px; color: var(--text); }
+.ft-summary .btn { align-self: flex-start; min-height: 44px; display: inline-flex; align-items: center; gap: 6px; }
+a.ft-linkbtn { display: inline-flex; align-items: center; }
+.ft-preview { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; padding: 12px 14px; border-radius: var(--radius); border: 1.5px dashed color-mix(in srgb, var(--violet) 55%, var(--border)); background: color-mix(in srgb, var(--violet) 8%, var(--surface)); }
+.ft-preview p { margin: 0; font-size: 14px; color: var(--ink); flex: 1 1 220px; }
+.ft-preview .btn { min-height: 44px; text-decoration: none; display: inline-flex; align-items: center; }
+.ft-go:disabled { opacity: 0.55; cursor: not-allowed; }

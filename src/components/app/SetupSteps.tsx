@@ -1,9 +1,9 @@
 "use client";
 /**
- * First-run questions (WCW-061), shared by every setup flow: on-device setup and
- * the step after a new account's code. Each is one tap where it can be:
- * age range on the name screen, working time moves on by itself, and "who is
- * it for" creates the space. Answers about you go to device prefs only.
+ * First-run questions (WCW-061, WCW-167), shared by every setup flow: on-device
+ * setup and the steps after a new account's code. When you work, then your next
+ * 7 days (shifts painted or free evenings tapped), then who it's for. No age
+ * (funnel brief 2026-12-19). Answers about you go to device prefs only.
  */
 import { useState } from "react";
 import { Badge } from "@astryxdesign/core/Badge";
@@ -17,18 +17,19 @@ import { SelectableCardGroup } from "@astryxdesign/core/SelectableCardGroup";
 import { Text } from "@astryxdesign/core/Text";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import { ToggleButton } from "@astryxdesign/core/ToggleButton";
+import { CheckboxInput } from "@astryxdesign/core/CheckboxInput";
 import { VStack } from "@astryxdesign/core/VStack";
 import { useAccount } from "@/lib/cloud/auth";
 import type { IconName } from "@/components/Icon";
 import { glyph } from "@/components/ui/glyph";
 import { Tile } from "@/components/ui/kit";
 import { hueFor } from "@/components/ui/spaceHue";
-import { fmtDateLong, greeting, todayISO } from "@/lib/dates";
-import { AGE_RANGES, WORK, type AgeRange, type Work } from "@/lib/aboutYou";
+import { atLocal, fmtDateLong, fmtDateShort, fmtTimeShort, fmtWeekdayShort, greeting, parseISODate, todayISO } from "@/lib/dates";
+import { haptic } from "@/lib/prefs";
+import type { Stamp } from "@/lib/paint";
+import { EVENING, nextDays, SETUP_STAMPS, type WeekDraft } from "@/lib/setupWeek";
+import { WORK, type Work } from "@/lib/aboutYou";
 import { PLAN_LIMITS, type SpaceKind } from "@/lib/domain/entitlements";
-import type { BudgetCategory } from "@/lib/domain/budget";
-import type { Currency } from "@/lib/domain/money";
-import { BudgetFields, readDraft, startingDraft, type BudgetDraft } from "@/components/app/BudgetFields";
 import { msg, tr, trc } from "@/lib/i18n";
 
 export const kinds: { kind: SpaceKind; label: string; hint: string; icon: IconName; hue: "orange" | "green" | "purple" | "blue" }[] = [
@@ -43,37 +44,12 @@ const kindText = (k: (typeof kinds)[number]) => (k.kind === "household" ? trc("s
 
 /**
  * First shared space to create, or null for "Just me" (personal space only).
- * budget: what the group shares each month, if they answered (WCW-082, optional).
+ * The monthly budget is no longer asked here: it comes as an offer after the
+ * first kept plan (funnel brief 2026-12-19).
  */
-export type FirstSpace = { name: string; kind: SpaceKind; people: string[]; budget?: { monthlyMinor: number; categories: BudgetCategory[] } } | null;
+export type FirstSpace = { name: string; kind: SpaceKind; people: string[] } | null;
 
-/** Kinds of space that get asked what they share each month at setup. */
-const BUDGET_ASKED = new Set<SpaceKind>(["couple", "household", "family"]);
-
-/**
- * Age as a range, never a birth date, and optional (new-user review 2026-12-16):
- * nothing waits on it. Tapping the picked range again clears it.
- * Round pills like the space filter on Today, so setup already feels like the app.
- */
-export function AgePicker({ value, onChange }: { value: AgeRange | null; onChange: (a: AgeRange | null) => void }) {
-  return (
-    <VStack gap={2}>
-      <HStack gap={2} vAlign="center">
-        <Text type="label" id="age-label">{tr("Your age")}</Text>
-        <Text type="supporting" color="secondary">{tr("Optional")}</Text>
-      </HStack>
-      <HStack gap={2} wrap="wrap" role="group" aria-labelledby="age-label" className="btn-wrap">
-        {AGE_RANGES.map((a) => (
-          <ToggleButton key={a.id} label={tr(a.label)} size="md" isPressed={value === a.id} pressedIcon={<Icon icon={glyph("check")} />} onPressedChange={() => onChange(value === a.id ? null : a.id)}>
-            {tr(a.label)}
-          </ToggleButton>
-        ))}
-      </HStack>
-    </VStack>
-  );
-}
-
-/** When you work: one tap picks and moves on; null = skipped. */
+/** When you work: a tap picks, Continue moves on (no jump on a mis-tap); Skip is always there. */
 const WORK_LOOK: Record<Work, { icon: IconName; hue: "orange" | "green" | "purple" | "blue" | "yellow" }> = {
   days: { icon: "sun", hue: "yellow" },
   shifts: { icon: "clock", hue: "orange" },
@@ -82,7 +58,10 @@ const WORK_LOOK: Record<Work, { icon: IconName; hue: "orange" | "green" | "purpl
   none: { icon: "home", hue: "green" },
 };
 
-export function WorkStep({ name, value, onPick }: { name: string; value: Work | null; onPick: (w: Work | null) => void }) {
+/** Shift-like answers paint their week; the rest tap free evenings. */
+export const paintsShifts = (w: Work | null) => w === "shifts" || w === "nights" || w === "varies";
+
+export function WorkStep({ name, value, onPick, onContinue, onSkip, onBack }: { name: string; value: Work | null; onPick: (w: Work) => void; onContinue: () => void; onSkip: () => void; onBack?: () => void }) {
   return (
     <VStack gap={4} className="onboard-step">
       <Heading level={1} type="display-3" textWrap="balance">{name ? tr("When do you work, {name}?", { name }) : tr("When do you work?")}</Heading>
@@ -100,32 +79,90 @@ export function WorkStep({ name, value, onPick }: { name: string; value: Work | 
           </SelectableCard>
         ))}
       </SelectableCardGroup>
-      {value && <Button variant="primary" size="lg" width="100%" label={tr("Continue")} onClick={() => onPick(value)} />}
-      <Button variant="ghost" width="100%" label={tr("Skip this one")} onClick={() => onPick(null)} />
+      <Button variant="primary" size="lg" width="100%" label={tr("Continue")} isDisabled={!value} onClick={onContinue} />
+      <Button variant="ghost" width="100%" label={tr("Skip, I’ll send a free-time link instead")} onClick={onSkip} />
+      {onBack && <Button variant="ghost" width="100%" label={tr("Back")} onClick={onBack} />}
+    </VStack>
+  );
+}
+
+const STAMP_WORD: Record<string, string> = { early: msg("Early"), late: msg("Late"), night: msg("Night"), off: msg("Off") };
+const stampTime = (st: Stamp) => `${fmtTimeShort(atLocal("2026-01-05", st.from))}–${fmtTimeShort(atLocal("2026-01-05", st.to))}`;
+
+/**
+ * Your next 7 days, right inside setup. Shifts: pick Early, Late, Night or Off,
+ * then tap the days (tap again to clear), and "same next week" copies it on.
+ * Regular hours: tap the evenings you're usually free. Both can be skipped.
+ */
+export function WeekStep({ mode, value, onChange, repeat, onRepeat, onDone, onSkip, onBack }: { mode: "shifts" | "evenings"; value: WeekDraft; onChange: (d: WeekDraft) => void; repeat: boolean; onRepeat: (r: boolean) => void; onDone: () => void; onSkip: () => void; onBack: () => void }) {
+  const [brush, setBrush] = useState(SETUP_STAMPS[0].id);
+  const days = nextDays(todayISO());
+  const shifts = mode === "shifts";
+  const tap = (d: string) => {
+    const id = shifts ? brush : EVENING.id;
+    const next = { ...value };
+    if (next[d] === id) delete next[d];
+    else next[d] = id;
+    haptic("tap");
+    onChange(next);
+  };
+  const count = Object.keys(value).length;
+  return (
+    <VStack gap={4} className="onboard-step">
+      <Heading level={1} type="display-3" textWrap="balance">{shifts ? tr("Paint your next 7 days") : tr("Which evenings are you usually free?")}</Heading>
+      <Text color="secondary" textWrap="pretty">{shifts ? tr("Pick a shift, then tap the days. Tap a day again to clear it.") : tr("Tap them. Your people see free or busy, never what you do.")}</Text>
+      {shifts && (
+        <HStack gap={2} wrap="wrap" role="group" aria-label={tr("Shift")} className="btn-wrap">
+          {SETUP_STAMPS.map((st) => (
+            <ToggleButton key={st.id} label={`${tr(STAMP_WORD[st.id] ?? st.name)} ${stampTime(st)}`} size="md" isPressed={brush === st.id} onPressedChange={() => setBrush(st.id)}>
+              <span className={`setup-swatch hue-${st.hue}`} aria-hidden="true" />{tr(STAMP_WORD[st.id] ?? st.name)}
+            </ToggleButton>
+          ))}
+        </HStack>
+      )}
+      <div className="setup-week" role="group" aria-label={tr("Next 7 days")}>
+        {days.map((d) => {
+          const id = value[d];
+          const st = id ? (id === EVENING.id ? EVENING : SETUP_STAMPS.find((x) => x.id === id)) : null;
+          const word = st ? (st.id === EVENING.id ? tr("Free") : tr(STAMP_WORD[st.id] ?? st.name)) : "";
+          return (
+            <button key={d} type="button" className={`setup-day${st ? ` is-set hue-${st.hue}` : ""}`} aria-pressed={!!st} aria-label={`${fmtDateShort(d)}${word ? `: ${word}` : ""}`} onClick={() => tap(d)}>
+              <span>{fmtWeekdayShort(d)}</span>
+              <strong>{parseISODate(d).getDate()}</strong>
+              <small>{word || "\u00a0"}</small>
+            </button>
+          );
+        })}
+      </div>
+      <CheckboxInput label={tr("Same again next week")} value={repeat} onChange={onRepeat} />
+      <Button variant="primary" size="lg" width="100%" label={count ? tr("Continue") : tr("Continue without")} onClick={onDone} />
+      <HStack gap={2} justify="between">
+        <Button variant="ghost" label={tr("Back")} onClick={onBack} />
+        <Button variant="ghost" label={tr("Skip")} onClick={onSkip} />
+      </HStack>
     </VStack>
   );
 }
 
 /**
- * Personal or group use. Group types name the space after the type (rename any
- * time, WCW-042) and ask for the people in it, all on this one screen.
+ * Personal or group use. Nothing is picked for you (funnel brief 2026-12-19); a
+ * group gets an optional name and the people in it. Nobody gets an email here:
+ * they join from the invite link you send once the space exists.
  */
-export function WhoForStep({ onCreate, onBack, onKind, currency }: { onCreate: (first: FirstSpace) => void; onBack?: () => void; onKind?: (k: SpaceKind | "solo") => void; currency: Currency }) {
+export function WhoForStep({ onCreate, onBack, onKind }: { onCreate: (first: FirstSpace) => void; onBack?: () => void; onKind?: (k: SpaceKind | "solo") => void }) {
   const { session } = useAccount();
-  const [kind, setKindState] = useState<SpaceKind | "solo">("couple");
-  const setKind = (k: SpaceKind | "solo") => { setKindState(k); onKind?.(k); };
+  const [kind, setKindState] = useState<SpaceKind | "solo" | null>(null);
+  const [err, setErr] = useState("");
+  const setKind = (k: SpaceKind | "solo") => { setKindState(k); setErr(""); onKind?.(k); };
   const [people, setPeople] = useState<string[]>([""]);
+  const [spaceName, setSpaceName] = useState("");
   const solo = kind === "solo";
-  const label = solo ? "" : kindText(kinds.find((k) => k.kind === kind)!);
-  // Optional: what the group shares each month. Closed until asked; closing it again skips it.
-  const [budget, setBudget] = useState<BudgetDraft | null>(null);
-  const read = budget ? readDraft(budget) : null;
-  const asked = !solo && BUDGET_ASKED.has(kind as SpaceKind);
+  const group = kind && !solo ? kinds.find((k) => k.kind === kind)! : null;
+  const label = group ? kindText(group) : "";
   const who = kind === "couple" ? people.slice(0, 1) : people;
   const create = () => {
-    if (read && !read.ok) return; // the field shows what can't be read
-    const answer = asked && read?.ok && read.monthlyMinor > 0 ? { monthlyMinor: read.monthlyMinor, categories: read.categories.filter((c) => c.plannedMinor > 0) } : undefined;
-    onCreate(solo ? null : { name: label, kind, people: who, ...(answer ? { budget: answer } : {}) });
+    if (!kind) { setErr(tr("Pick one to go on.")); return; }
+    onCreate(solo ? null : { name: spaceName.trim().slice(0, 60) || label, kind: kind as SpaceKind, people: who });
   };
 
   return (
@@ -133,7 +170,7 @@ export function WhoForStep({ onCreate, onBack, onKind, currency }: { onCreate: (
       <VStack gap={4}>
         <Heading level={1} type="display-3" textWrap="balance">{tr("Who is it for?")}</Heading>
         <Text color="secondary" textWrap="pretty">{solo ? tr("Your own calendar, lists and plans. Add people any time.") : tr("A shared space for you and your people. You also get a private personal space.")}</Text>
-        <SelectableCardGroup label={tr("Who it’s for")} isLabelHidden value={kind} onChange={(v: string) => setKind(v as SpaceKind | "solo")}>
+        <SelectableCardGroup label={tr("Who it’s for")} isLabelHidden value={kind ?? ""} onChange={(v: string) => setKind(v as SpaceKind | "solo")}>
           <SelectableCard value="solo" label={tr("Just me")} padding={3} width="100%">
             <HStack gap={3} vAlign="center">
               <Tile hue="orange"><Icon icon={glyph("calendar")} /></Tile>
@@ -153,37 +190,33 @@ export function WhoForStep({ onCreate, onBack, onKind, currency }: { onCreate: (
             </SelectableCard>
           ))}
         </SelectableCardGroup>
-        {!solo && people.map((p, i) => (
+        {err && <Text role="alert" color="secondary">{err}</Text>}
+        {group && (
+          <TextInput
+            label={tr("Name your space")}
+            isOptional
+            value={spaceName}
+            placeholder={label}
+            onChange={(v) => setSpaceName(v.slice(0, 60))}
+            enterKeyHint="next"
+          />
+        )}
+        {group && people.map((p, i) => (
           <TextInput
             key={i}
-            label={i === 0 ? (kind === "couple" ? tr("Your partner") : tr("Who else is in it?")) : tr("Person {n}", { n: i + 1 })}
+            label={i === 0 ? (kind === "couple" ? tr("Your partner’s name") : tr("Who else is in it?")) : tr("Person {n}", { n: i + 1 })}
             isOptional
+            description={i === 0 ? (session ? tr("Just so the space shows their name. They join from an invite link you send next, on their own phone.") : tr("Just so the space shows their name. To have them join from their own phone, create a free account later on the You tab.")) : undefined}
             value={p}
-            placeholder={i === 0 && kind === "couple" ? tr("Partner’s name") : tr("Name")}
+            placeholder={tr("First name")}
             onChange={(v) => setPeople((ps) => ps.map((x, j) => (j === i ? v : x)))}
             hasAutoFocus={i === people.length - 1 && i > 0}
             enterKeyHint="go"
           />
         ))}
-        {!solo && kind !== "couple" && people.length < PLAN_LIMITS.free.membersPerSharedSpace - 1 && <Button variant="ghost" label={tr("Add another person")} icon={<Icon icon={glyph("plus")} />} onClick={() => setPeople((p) => [...p, ""])} />}
-        {asked && (budget ? (
-          <Card padding={3} elevation="low">
-            <VStack gap={3}>
-              <HStack justify="between" vAlign="start" gap={2}>
-                <VStack gap={0.5}>
-                  <Text weight="semibold">{tr("What do you share each month?")}</Text>
-                  <Text type="supporting" color="secondary" textWrap="pretty">{tr("Rough is fine. You’ll see it fill up as costs come in.")}</Text>
-                </VStack>
-                <span className="no-shrink"><Button variant="ghost" label={tr("Skip")} onClick={() => setBudget(null)} /></span>
-              </HStack>
-              <BudgetFields value={budget} onChange={setBudget} currency={currency} people={Math.max(kind === "couple" ? 2 : 1, 1 + who.filter((p) => p.trim()).length)} kind={kind} ringSize={96} />
-            </VStack>
-          </Card>
-        ) : (
-          <Button variant="ghost" width="100%" label={tr("Add what you share each month (optional)")} icon={<Icon icon={glyph("coins")} />} onClick={() => setBudget(startingDraft(kind))} />
-        ))}
-        <Button type="submit" variant="primary" size="lg" width="100%" label={solo ? tr("Start planning") : tr("Create {space}", { space: label })} isDisabled={!!read && !read.ok} />
-        {!solo && <Text type="supporting" color="secondary" textWrap="pretty">{session ? tr("They can join from their own phones later.") : tr("To invite them from their own phones, sign in later on the You tab.")} {tr("You can rename the space any time.")}</Text>}
+        {group && kind !== "couple" && people.length < PLAN_LIMITS.free.membersPerSharedSpace - 1 && <Button variant="ghost" label={tr("Add another person")} icon={<Icon icon={glyph("plus")} />} onClick={() => setPeople((p) => [...p, ""])} />}
+        <Button type="submit" variant="primary" size="lg" width="100%" label={solo ? tr("Start planning") : tr("Create space")} />
+        {group && <Text type="supporting" color="secondary" textWrap="pretty">{tr("You can rename the space any time.")}</Text>}
         {onBack && <Button variant="ghost" width="100%" label={tr("Back")} onClick={onBack} />}
       </VStack>
     </form>

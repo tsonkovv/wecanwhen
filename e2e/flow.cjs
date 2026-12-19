@@ -27,28 +27,49 @@ const tick = async (loc) => { await loc.evaluate((e) => e.scrollIntoView({ block
   ok(await p.getByText('Try the demo').count() === 0, 'landing leads to the app, not a demo (WCW-043)');
 
   // Onboarding
-  await p.click('text=Start planning');
+  // The hero's sign-up button ("Start free" since Website v2; it said "Start planning" where accounts are off).
+  await p.click('.lp-cta-row a:has-text("Start free")');
   await p.waitForURL('**/app');
   await p.getByLabel('What should we call you?').fill('Pat');
-  ok(await p.getByRole('button', { name: 'Continue' }).isEnabled(), 'setup step 1 needs only a name: age is optional (review 2026-12-16)');
-  await p.getByRole('button', { name: '25–34' }).click();
-  await p.getByRole('button', { name: '25–34' }).click();
-  ok(await p.getByRole('button', { name: '25–34', pressed: false }).count() === 1, 'tapping the picked age again clears it');
-  await p.getByRole('button', { name: '25–34' }).click();
+  ok(await p.getByRole('button', { name: /age/i }).count() === 0 && await p.getByText('Your age').count() === 0, 'no age question (funnel brief 2026-12-19)');
   await p.getByLabel('Your town or area').fill('  Riverside ');
   await p.getByRole('button', { name: 'Continue' }).click();
-  await p.getByRole('radio', { name: 'Shifts' }).click({ force: true }); // one tap moves on
+  await p.getByRole('radio', { name: 'Shifts' }).check({ force: true });
+  await p.waitForTimeout(300);
+  ok(await p.getByRole('heading', { name: /When do you work/ }).isVisible(), 'picking a working time does not jump ahead on its own');
+  await p.getByRole('button', { name: 'Continue', exact: true }).click();
+  await p.getByRole('heading', { name: 'Paint your next 7 days' }).waitFor();
+  await p.getByRole('button', { name: /^Night/ }).click();
+  const days = p.locator('.setup-day');
+  ok(await days.count() === 7, 'shift workers paint the next 7 days');
+  await days.nth(1).click();
+  await days.nth(2).click();
+  await p.getByRole('button', { name: /^Off/ }).click();
+  await days.nth(3).click();
+  ok(await days.nth(1).getAttribute('aria-pressed') === 'true' && (await days.nth(1).innerText()).includes('Night'), 'a tapped day shows its shift');
+  await p.getByRole('button', { name: 'Back' }).first().click();
+  ok(await p.getByRole('radio', { name: 'Shifts', checked: true }).count() === 1, 'Back keeps the answer');
+  await p.getByRole('button', { name: 'Continue', exact: true }).click();
+  ok(await days.nth(2).getAttribute('aria-pressed') === 'true', 'and the painted days');
+  await p.getByRole('button', { name: 'Continue', exact: true }).click();
   await p.getByRole('heading', { name: 'Who is it for?' }).waitFor();
-  ok(true, 'working time is one tap and moves on by itself');
+  ok(await p.getByRole('radio', { checked: true }).count() === 0, 'nothing is picked for you on Who is it for');
   await p.getByRole('radio', { name: 'Couple' }).check({ force: true });
+  ok(await p.getByText('They join from an invite link').count() + await p.getByText('create a free account later on the You tab').count() === 1, 'the partner field says how they join');
+  await p.getByLabel('Name your space').fill('Us two');
   await p.getByLabel('Your partner').fill('Robin');
   await p.screenshot({ path: `${out}/app-onboarding.png` });
   await p.getByRole('button', { name: /^Create/ }).click();
   ok(await vis('h1:has-text("Pat")'), 'onboarding completes into Today');
   const about = await p.evaluate(() => JSON.parse(localStorage.getItem('wcw-prefs') || '{}'));
-  ok(about.work === 'shifts' && about.ageRange === '25-34' && about.area === 'Riverside', 'age range, working time and area kept in device prefs');
-  ok(!JSON.stringify(await p.evaluate(() => localStorage.getItem('wcw-data-v1'))).includes('25-34'), 'setup answers stay out of planner data (no sync, no backup)');
-  ok(await vis('text=No confirmed shared time yet'), 'Today shows unknown-availability hero');
+  ok(about.work === 'shifts' && !about.ageRange && about.area === 'Riverside', 'working time and area kept in device prefs, no age');
+  const data = await p.evaluate(() => JSON.parse(localStorage.getItem('wcw-data-v1')));
+  ok(!JSON.stringify(data).includes('Riverside'), 'setup answers stay out of planner data (no sync, no backup)');
+  const us = data.spaces.find((x) => x.kind === 'couple');
+  ok(us?.name === 'Us two', 'the space has the name given at setup');
+  const painted = data.availability.filter((a) => a.memberId === 'me' || a.memberId === data.spaces[0].members[0].id);
+  ok(painted.filter((a) => a.spaceId === us.id).length === 3 && painted.some((a) => a.status === 'free'), 'the painted week is in the new space: 2 nights busy, 1 day off free');
+  ok(await p.locator('main').isVisible(), 'Today is shown');
   // Launch curtain (WCW-108): in the page's own HTML, lifted once the first real screen is drawn.
   await p.addInitScript(() => { const t = {}; window.__t = t; new MutationObserver(() => { const d = document.documentElement; if (d.hasAttribute('data-app-ready') && !t.ready) t.ready = performance.now(); if (d.hasAttribute('data-launch-hello') && !t.hello) t.hello = performance.now(); }).observe(document, { attributes: true, subtree: true }); document.addEventListener('animationstart', (e) => { if (t.anim == null && e.target.classList?.contains('launch-mark')) { const a = e.target.getAnimations?.()[0]; t.anim = typeof a?.startTime === 'number' ? a.startTime : e.timeStamp; } }, true); });
   await p.reload();
@@ -172,11 +193,11 @@ const tick = async (loc) => { await loc.evaluate((e) => e.scrollIntoView({ block
   // Expense
   await p.goto(B + '/app/add?type=expense');
   await p.getByLabel('What for').fill('Groceries');
-  await p.getByLabel('Amount').fill('€ 45,50');
-  ok(await p.getByRole('button', { name: 'Add €45.50' }).count() === 1, 'messy amount "€ 45,50" understood and shown back on the button before saving');
-  await p.getByRole('button', { name: 'Add €45.50' }).click();
+  await p.getByLabel('Amount').fill('$ 45,50');
+  ok(await p.getByRole('button', { name: 'Add $45.50' }).count() === 1, 'messy amount "$ 45,50" understood (US phone: setup picked $, WCW-D97) and shown back on the button before saving');
+  await p.getByRole('button', { name: 'Add $45.50' }).click();
   await p.waitForURL('**tab=money');
-  ok(await vis('text=owes €22.75') , 'expense split into balances (Robin owes €22.75)');
+  ok(await vis('text=owes $22.75') , 'expense split into balances (Robin owes $22.75)');
   const money = p.url();
   await p.goto(money.replace('tab=money', 'tab=people'));
   await p.getByRole('button', { name: 'More for Robin' }).click();
@@ -187,10 +208,10 @@ const tick = async (loc) => { await loc.evaluate((e) => e.scrollIntoView({ block
   await p.getByRole('button', { name: 'Mark paid' }).click();
   await p.getByRole('alertdialog').getByRole('button', { name: 'Record payment' }).click();
   ok(await vis('text=All settled up'), 'settlement recorded after confirming');
-  ok(await vis('text=Robin paid you €22.75'), 'recorded payment is listed');
+  ok(await vis('text=Robin paid you $22.75'), 'recorded payment is listed');
   await p.getByRole('button', { name: /^More for payment:/ }).click();
   await p.getByRole('menuitem', { name: 'Delete payment' }).click();
-  ok(await vis('text=owes €22.75'), 'QA-08: deleting a payment reopens the balance');
+  ok(await vis('text=owes $22.75'), 'QA-08: deleting a payment reopens the balance');
   await p.getByRole('button', { name: 'Undo' }).click();
   ok(await vis('text=All settled up'), 'undo puts the payment back');
 

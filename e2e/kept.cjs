@@ -36,6 +36,8 @@ const addPast = (p, title, hoursAgo) => p.evaluate(([title, h]) => {
   await card.getByRole('button', { name: 'It happened' }).click();
   ok(await card.getByText('Nice. Time together, kept.').isVisible(), 'yes lands with a kind line');
   ok(await card.getByText('1 plan kept so far.').isVisible(), 'and the kept count');
+  const offer = card.getByRole('link', { name: 'Share a monthly budget too?' });
+  ok(await offer.count() <= 1, 'a shared budget is offered at most once, after a kept plan (it left setup)');
   if (SHOTS) await p.screenshot({ path: `${SHOTS}/kept-yes.png` });
 
   await p.reload();

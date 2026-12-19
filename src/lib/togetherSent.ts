@@ -21,3 +21,15 @@ function save(list: SentLink[]) {
 export const noteSent = (t: Together, code: string) => save(rememberSent(loadSent(), t, code, Date.now()));
 export const noteOpened = (t: Together) => save(markAnswered(loadSent(), t, Date.now()));
 export const forgetSent = (key: string) => save(forget(loadSent(), key));
+
+/**
+ * Forgets everything Free Together keeps on this phone: the name you answer with
+ * (shared with guest voting) and the links you sent. Part of "delete all data on
+ * this device" and account deletion (funnel brief 2026-12-19: the /t name survived it).
+ */
+export function forgetTogether(): void {
+  try {
+    localStorage.removeItem(KEY);
+    localStorage.removeItem("wcw-together-name");
+  } catch {}
+}

@@ -545,3 +545,28 @@ html[data-motion="reduced"] .main.setup-grow { animation: none; }
   .vote-link-url { flex: 1; min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
   .vote-link:focus-visible { outline: 2px solid var(--color-text-accent); outline-offset: 2px; }
 }
+
+/* Setup's next 7 days (WCW-167): seven day tiles in one row, painted with a shift
+   or a free evening. Same hues as Paint, so the first week already looks like the app. */
+@layer app {
+  .setup-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+  .setup-day {
+    display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 76px; padding: 8px 2px;
+    border: 1.5px dashed var(--color-border-control, var(--color-border)); border-radius: 14px;
+    background: transparent; color: var(--color-text-secondary); font: inherit; font-size: 12px; cursor: pointer;
+    -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+  }
+  .setup-day strong { font-size: 18px; color: var(--color-text-primary); font-variant-numeric: tabular-nums; }
+  .setup-day small { font-size: 11px; font-weight: 600; color: var(--color-text-primary); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .setup-day.is-set { border-style: solid; }
+  .setup-day:focus-visible { outline: 2px solid var(--color-border-emphasized); outline-offset: 2px; }
+  .setup-day.hue-yellow, .setup-swatch.hue-yellow { border-color: var(--color-border-yellow); background: var(--color-background-yellow); }
+  .setup-day.hue-orange, .setup-swatch.hue-orange { border-color: var(--color-border-orange); background: var(--color-background-orange); }
+  .setup-day.hue-blue, .setup-swatch.hue-blue { border-color: var(--color-border-blue); background: var(--color-background-blue); }
+  .setup-day.hue-green, .setup-swatch.hue-green { border-color: var(--color-border-green); background: var(--color-background-green); }
+  .setup-swatch { display: inline-block; width: 10px; height: 10px; margin-inline-end: 6px; border: 1.5px solid; border-radius: 50%; vertical-align: -1px; }
+  @media (prefers-reduced-motion: no-preference) {
+    .setup-day { transition: transform var(--duration-fast) var(--ease-standard), background-color var(--duration-fast) var(--ease-standard); }
+    .setup-day:active { transform: scale(.94); transition-duration: 90ms; }
+  }
+}

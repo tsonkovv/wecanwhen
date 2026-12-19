@@ -34,6 +34,7 @@ import { requestGuide } from "@/lib/guide";
 import type { Currency } from "@/lib/domain/money";
 import { ActionError, ME, actions, useAppState } from "@/lib/store";
 import { clearAboutYou } from "@/lib/prefs";
+import { forgetTogether } from "@/lib/togetherSent";
 import { pushIsOn } from "@/lib/push";
 import { useI18n } from "@/lib/i18n";
 
@@ -316,7 +317,7 @@ export default function YouPage() {
         title={tr("Delete all data on this device?")}
         description={tr("Spaces, plans, lists, notes and your setup answers on this device are deleted. Export a backup first if you might want it.")}
         actionLabel={tr("Delete everything")}
-        onAction={() => { setConfirmWipe(false); actions.resetAll(); clearAboutYou(); clearErrors(); }}
+        onAction={() => { setConfirmWipe(false); actions.resetAll(); clearAboutYou(); forgetTogether(); clearErrors(); }}
       />
     </VStack>
   );

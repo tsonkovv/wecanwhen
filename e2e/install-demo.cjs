@@ -20,6 +20,9 @@ const SHOTS = process.env.SCREENSHOT_DIR;
     await pg.getByLabel('Your name').fill('Alex');
     await pg.getByRole('button', { name: /get my link/i }).click();
     await pg.getByRole('heading', { name: /now send it to your person/i }).waitFor();
+    // Install comes only once the link went out (funnel brief 2026-12-19).
+    if (await pg.locator('details.ft-install').count()) throw new Error('FAIL: install row shown before the link was sent');
+    await pg.getByRole('button', { name: 'Copy', exact: true }).click();
   };
 
   const land = await (await b.newContext({ ...devices['iPhone 13'] })).newPage();
@@ -32,9 +35,10 @@ const SHOTS = process.env.SCREENSHOT_DIR;
   p.on('pageerror', (e) => errors.push(e.message));
   await makeLink(p);
   const box = p.locator('details.ft-install');
-  ok(await box.count() === 1 && !(await box.evaluate((d) => d.open)), 'after the link is made: one closed "Put it on your phone" row');
+  ok(await box.count() === 1 && !(await box.evaluate((d) => d.open)), 'after the link is sent or copied: one closed "Put it on your phone" row');
   await box.locator('summary').click();
   const demo = box.locator('.idm');
+  await demo.scrollIntoViewIfNeeded();
   await p.waitForFunction(() => document.querySelector('.ft-install .idm')?.getAttribute('data-frame') === '3', null, { timeout: 12000 });
   ok(await demo.locator('.idm-step[data-done]').count() === 3, 'iPhone Safari: opened, it plays the three taps');
   ok(await demo.locator('.idm-home').isVisible(), 'and lands on the Home Screen');

@@ -13,10 +13,10 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
     const p = await ctx.newPage();
     await p.goto(B + '/app');
     await p.getByLabel('What should we call you?').fill('Pat');
-    const age = p.getByRole('button', { name: '25–34' });
-    if (await age.count()) await age.click();
     await p.getByRole('button', { name: 'Continue' }).click();
-    await p.getByRole('radio', { name: 'Shifts' }).click({ force: true }).catch(() => {});
+    await p.getByRole('radio', { name: 'Shifts' }).check({ force: true });
+    await p.getByRole('button', { name: 'Continue', exact: true }).click();
+    await p.getByRole('button', { name: /^Continue/ }).click();
     await p.getByRole('heading', { name: 'Who is it for?' }).waitFor();
     await p.getByRole('radio', { name: 'Couple' }).check({ force: true });
     await p.getByLabel('Your partner').fill('Robin');

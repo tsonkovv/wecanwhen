@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { afterGuide, compareVersions, newestVersion, parseGuideState, planGuide, tourStarted, unseenNotes, whatsNewSteps, withInstallStep, type ReleaseNote } from "./guide";
+import { afterGuide, shortTour, compareVersions, newestVersion, parseGuideState, planGuide, tourStarted, unseenNotes, whatsNewSteps, withInstallStep, type ReleaseNote } from "./guide";
 import { INSTALL_HOW, INSTALL_STEP, RELEASE_NOTES, TOUR } from "../guideContent";
 
 const h = (title: string) => ({ title, body: "…" });
@@ -29,9 +29,17 @@ describe("planGuide", () => {
   it("doesn't repeat the tour for someone who already took it on this device", () => {
     expect(planGuide({ state: { tourDone: true, seen: "0.10.0" }, freshUser: true, notes })).toBeNull();
   });
-  it("shows existing users only the newest highlights the first time", () => {
-    const p = planGuide({ state: null, freshUser: false, notes });
-    expect(p?.kind === "whatsNew" && p.notes.map((n) => n.version)).toEqual(["0.10.0"]);
+  it("gives a device with no record the short tour, never a What's new list (funnel brief 2026-12-19)", () => {
+    expect(planGuide({ state: null, freshUser: false, notes })).toEqual({ kind: "tour" });
+  });
+  it("keeps the tour to 3 cards: install first on a phone, last on a computer", () => {
+    const t = (target: string) => ({ target, title: target, body: "" });
+    const steps = [{ title: "Welcome", body: "" }, t("nav-today"), t("add"), t("nav-calendar"), t("nav-spaces"), t("nav-you")];
+    const install = { install: true, title: "Install", body: "" };
+    expect(shortTour([install, ...steps]).map((s) => s.title)).toEqual(["Install", "nav-today", "add"]);
+    expect(shortTour([...steps, install]).map((s) => s.title)).toEqual(["nav-today", "add", "Install"]);
+    expect(shortTour(steps).map((s) => s.title)).toEqual(["nav-today", "add", "nav-calendar"]);
+    expect(shortTour(steps)).toHaveLength(3);
   });
   it("shows every release since the last one seen, then nothing", () => {
     const p = planGuide({ state: { tourDone: true, seen: "0.3.6" }, freshUser: false, notes });

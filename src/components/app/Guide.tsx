@@ -1,12 +1,14 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
-import { afterGuide, planGuide, tourStarted, unseenNotes, whatsNewSteps, withInstallStep, type GuideStep, type ReleaseNote } from "@/lib/domain/guide";
+import { afterGuide, planGuide, shortTour, tourStarted, unseenNotes, whatsNewSteps, withInstallStep, type GuideStep, type ReleaseNote } from "@/lib/domain/guide";
 import { loadGuideState, onGuideRequest, saveGuideState } from "@/lib/guide";
 import { INSTALL_STEP, RELEASE_NOTES, TOUR } from "@/lib/guideContent";
 import { canPromptInstall, installPlatform, isStandalone } from "@/lib/installPrompt";
 import { APP_VERSION } from "@/lib/diagnostics";
 import { getState, useAppState } from "@/lib/store";
+import { firstPlanMade } from "@/lib/funnel";
+import { inSetup } from "./setupFlag";
 import { tr, trn } from "@/lib/i18n";
 
 type SpotlightType = typeof import("./Spotlight").Spotlight;
@@ -20,8 +22,9 @@ let autoDone = false;
 const tourRun = (): Run => {
   const name = getState().profile.name;
   const steps = TOUR.map((s) => ({ ...s, title: s.title.includes("{name}") && !name ? tr("Welcome") : tr(s.title, { name }) }));
-  // Last card: put it on the Home Screen (WCW-048), unless it's already there.
-  const all = withInstallStep(steps, INSTALL_STEP, { standalone: isStandalone(), platform: installPlatform(), canPrompt: canPromptInstall() });
+  // Put it on the Home Screen (WCW-048), unless it's already there; at most 3 cards in all
+  // (funnel brief 2026-12-19), and only after a first plan, so never before any value.
+  const all = shortTour(withInstallStep(steps, INSTALL_STEP, { standalone: isStandalone(), platform: installPlatform(), canPrompt: canPromptInstall() }));
   return { kind: "tour", label: tr("Tour of WeCanWhen"), notes: RELEASE_NOTES, steps: all };
 };
 // The count is worked out first: the key scanner (npm run i18n) reads trn(name, "…") calls.
@@ -50,7 +53,10 @@ export function Guide() {
   const [run, setRun] = useState<Run | null>(null);
   const [Spot, setSpot] = useState<SpotlightType | null>(null);
   const live = useRef(true);
-  const onboarded = !!s?.profile.onboarded;
+  // Not while setup is on screen (it showed over the space step after sign-up), and a new
+  // person's tour waits for their first plan: value first, then where things live.
+  const onboarded = !!s && !inSetup(s);
+  const acted = !!s && (s.events.length > 0 || firstPlanMade());
 
   useEffect(() => () => { live.current = false; }, []);
 
@@ -63,7 +69,7 @@ export function Guide() {
   }, []);
 
   useEffect(() => {
-    if (s && !onboarded) sawSetup = true;
+    if (s && inSetup(s)) sawSetup = true;
   }, [s, onboarded]);
 
   // Automatic: once the planner is on screen, after setup or an update.
@@ -73,6 +79,7 @@ export function Guide() {
       autoDone = true;
       const state = loadGuideState();
       const plan = planGuide({ state, freshUser: sawSetup, notes: RELEASE_NOTES });
+      if (plan?.kind === "tour" && !acted) { autoDone = false; return; }
       if (plan?.kind === "tour") {
         if (!state || !state.tourDone) saveGuideState(tourStarted(state, RELEASE_NOTES));
         open(tourRun());
@@ -80,7 +87,7 @@ export function Guide() {
       else if (plan) open(newsRun(plan.notes));
     }, sawSetup ? 700 : 1200);
     return () => clearTimeout(t);
-  }, [onboarded, run, path, open]);
+  }, [onboarded, acted, run, path, open]);
 
   // Replay from You.
   useEffect(

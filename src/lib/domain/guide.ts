@@ -33,6 +33,21 @@ export function withInstallStep(steps: GuideStep[], install: GuideStep, { standa
   return platform === "desktop" ? [...steps, install] : [install, ...steps];
 }
 
+/**
+ * The first-run tour, at most 3 cards (funnel brief 2026-12-19): on a phone the
+ * install card, Today and Add; on a computer Today, Add and Calendar (or the
+ * install card last, where the browser can install). Shown only
+ * after the first plan, so the install ask never comes before any value.
+ */
+export const TOUR_MAX = 3;
+const TOUR_PICK = ["nav-today", "add", "nav-calendar"];
+export function shortTour(steps: GuideStep[]): GuideStep[] {
+  const install = steps.filter((s) => s.install);
+  const rest = steps.filter((s) => s.target && TOUR_PICK.includes(s.target)).sort((a, b) => TOUR_PICK.indexOf(a.target!) - TOUR_PICK.indexOf(b.target!));
+  const keep = rest.slice(0, TOUR_MAX - install.length);
+  return steps[0]?.install ? [...install, ...keep] : [...keep, ...install];
+}
+
 /** The highlights of one release, shown once after the update lands on a device. */
 export interface ReleaseNote {
   /** The release version these highlights ship in, e.g. "0.4.0". */
@@ -98,8 +113,9 @@ export function planGuide({ state, freshUser, notes }: { state: GuideState | nul
   // offer the tour again, never a "What's new" list of releases older than this user.
   if (state && !state.tourDone) return { kind: "tour" };
   if (!state) {
-    const newest = unseenNotes(notes, null)[0];
-    return newest ? { kind: "whatsNew", notes: [newest] } : null;
+    // Nobody here before guides existed any more (they shipped 2026-12-14): a device with
+    // no record is a new person, who gets the short tour, never a "What's new" list.
+    return freshUser || notes.length ? { kind: "tour" } : null;
   }
   const unseen = unseenNotes(notes, state.seen);
   return unseen.length ? { kind: "whatsNew", notes: unseen } : null;
