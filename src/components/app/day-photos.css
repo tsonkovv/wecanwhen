@@ -67,6 +67,9 @@
 .dp-add-in { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; font-size: 14px; text-align: center; padding: 8px; }
 .dp-add-in svg { font-size: 26px; }
 .dp-add-sub { font-weight: 400; font-size: 12px; }
+/* Empty-today row: text keeps at least 9rem; the button wraps under it, right-aligned. */
+.dp-empty-text { flex: 1 1 9rem; min-width: 9rem; }
+.dp-empty-add { margin-inline-start: auto; }
 .dp-print-ghost { width: 64px; margin: 0; padding: 5px; --dp-tilt: -3deg; flex: 0 0 auto; }
 .dp-ghost-in { display: grid; place-items: center; aspect-ratio: 4 / 5; border-radius: 3px; background: var(--color-background-muted); color: var(--color-text-secondary); font-size: 22px; }
 .dp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; }
