@@ -9,7 +9,7 @@ import {
   type NewPrice,
   type SetupStripe,
 } from "../functions/_shared/stripeSetup";
-import { LIFETIME_PRICES, PRO_PRICES } from "../functions/_shared/billing";
+import { GIFT_PRICES, LIFETIME_PRICES, PRO_PRICES } from "../functions/_shared/billing";
 
 const catalogue = { pro: PRO_PRICES, lifetime: LIFETIME_PRICES };
 
@@ -95,6 +95,21 @@ describe("runStripeSetup", () => {
     expect(amount("wcw_pro_lifetime_early_eur")).toBe(9900);
     expect(amount("wcw_pro_lifetime_early_czk")).toBe(199000);
     expect(amount("wcw_pro_lifetime_early_usd")).toBe(9900);
+  });
+
+  it("creates one-time gift-year prices only with the gift OK (WCW-165)", async () => {
+    const off = fake();
+    await runStripeSetup(off.api, { webhookUrl: URL_OK, lifetime: true, catalogue: { ...catalogue, gift: GIFT_PRICES } });
+    expect(off.created.some((p) => p.lookupKey.startsWith("wcw_gift_"))).toBe(false);
+    const f = fake();
+    await runStripeSetup(f.api, { webhookUrl: URL_OK, lifetime: false, gifts: true, catalogue: { ...catalogue, gift: GIFT_PRICES } });
+    const gift = f.created.filter((p) => p.lookupKey.startsWith("wcw_gift_"));
+    expect(gift.map((p) => [p.lookupKey, p.unitAmount, p.currency, p.interval])).toEqual([
+      ["wcw_gift_year_eur", 3999, "eur", null],
+      ["wcw_gift_year_czk", 79900, "czk", null],
+      ["wcw_gift_year_usd", 3999, "usd", null],
+    ]);
+    await expect(runStripeSetup(fake().api, { webhookUrl: URL_OK, lifetime: false, gifts: true, catalogue })).rejects.toThrow(/gift prices/);
   });
 
   it("flags a price that exists with a different amount instead of selling it", async () => {

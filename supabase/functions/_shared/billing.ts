@@ -47,6 +47,18 @@ export const LIFETIME_PRICES = {
   wcw_pro_lifetime_early_czk: { plan: "lifetime", currency: "CZK", amountMinor: 199000 },
   wcw_pro_lifetime_early_usd: { plan: "lifetime", currency: "USD", amountMinor: 9900 },
 } as const;
+/**
+ * Gift Pro (WCW-165, WCW-D100): a founding year of Pro paid once, at the
+ * founding yearly numbers. A lifetime gift reuses LIFETIME_PRICES (early-bird
+ * or full, by the server's count) and takes a lifetime place.
+ */
+export const GIFT_PRICES = {
+  wcw_gift_year_eur: { gift: "year", currency: "EUR", amountMinor: 3999 },
+  wcw_gift_year_czk: { gift: "year", currency: "CZK", amountMinor: 79900 },
+  wcw_gift_year_usd: { gift: "year", currency: "USD", amountMinor: 3999 },
+} as const;
+export type GiftLookupKey = keyof typeof GIFT_PRICES;
+export type GiftKind = "year" | "lifetime";
 /** Mirrors FOUNDING_LIFETIME_EARLY_CAP in src/lib/domain/priceLadder.ts. */
 export const LIFETIME_EARLY_CAP = 100;
 export type ProLookupKey = keyof typeof PRO_PRICES;
@@ -77,6 +89,13 @@ export function lookupKeyFor(plan: Plan, currency: BillingCurrency, ladder = fal
 
 const isProLookupKey = (k: unknown): k is ProLookupKey => typeof k === "string" && k in PRO_PRICES;
 const isLifetimeLookupKey = (k: unknown): k is LifetimeLookupKey => typeof k === "string" && k in LIFETIME_PRICES;
+const isGiftLookupKey = (k: unknown): k is GiftLookupKey => typeof k === "string" && k in GIFT_PRICES;
+
+/** The price a gift sells at. Lifetime follows the same early-bird count as a lifetime pass. */
+export function giftLookupKeyFor(kind: GiftKind, currency: BillingCurrency, lifetimeSold = 0): GiftLookupKey | LifetimeLookupKey {
+  const c = currency.toLowerCase() as "eur" | "czk" | "usd";
+  return kind === "year" ? `wcw_gift_year_${c}` : lifetimeSold < LIFETIME_EARLY_CAP ? `wcw_pro_lifetime_early_${c}` : `wcw_pro_lifetime_${c}`;
+}
 
 /* ------------------------------------------------------------------ Stripe shapes (subset) */
 
@@ -127,6 +146,10 @@ export interface BillingStore {
   applyLifetime(pass: LifetimeSnapshot): Promise<string>;
   /** Returns the pass's session id, or null if that payment was not a lifetime pass. */
   revokeLifetimeForRefund(paymentIntentId: string, reason: string): Promise<string | null>;
+  /** Stores a paid gift and makes its code. 'applied' | 'duplicate' | 'rejected:…'. */
+  applyGift(gift: GiftSnapshot): Promise<string>;
+  /** Returns the gift's session id, or null if that payment was not a gift. */
+  revokeGiftForRefund(paymentIntentId: string, reason: string): Promise<string | null>;
   foundingStatus(): Promise<FoundingStatus>;
   getCustomer(userId: string): Promise<string | null>;
   linkCustomer(userId: string, customerId: string): Promise<string>;
@@ -135,6 +158,8 @@ export interface BillingStore {
 /** Database calls made AS the signed-in caller (their JWT), so auth.uid() is them. */
 export interface UserScope {
   userId: string;
+  /** Gift Pro: anyone signed in may buy; returns their user id as the database sees it. */
+  giftEligibility(): Promise<{ user_id: string }>;
   checkoutEligibility(spaceId: string): Promise<{ user_id: string; space_id: string; space_name: string }>;
 }
 
@@ -158,14 +183,26 @@ export interface CheckoutSessionParams {
 
 export type CheckoutUi = "hosted" | "elements";
 
+/** A one-time Checkout for a gift: no space yet, the buyer and the kind ride in metadata. */
+export interface GiftCheckoutParams {
+  customer: string;
+  priceId: string;
+  buyerId: string;
+  kind: GiftKind;
+  successUrl: string;
+  cancelUrl: string;
+  expiresAt: number;
+}
+
 export interface StripeGateway {
   retrieveSubscription(id: string): Promise<StripeSubscriptionLike>;
   cancelSubscriptionNow(id: string): Promise<void>;
   retrieveCheckoutSession(id: string): Promise<StripeCheckoutSessionLike>;
-  priceIdForLookupKey(key: ProLookupKey | LifetimeLookupKey): Promise<string | null>;
+  priceIdForLookupKey(key: ProLookupKey | LifetimeLookupKey | GiftLookupKey): Promise<string | null>;
   createCustomer(userId: string, idempotencyKey: string): Promise<string>;
   createCheckoutSession(p: CheckoutSessionParams, idempotencyKey: string): Promise<{ url?: string; clientSecret?: string }>;
   createPortalSession(customerId: string, returnUrl: string): Promise<{ url: string }>;
+  createGiftCheckoutSession(p: GiftCheckoutParams, idempotencyKey: string): Promise<{ url: string }>;
 }
 
 export interface BillingConfig {
@@ -177,6 +214,8 @@ export interface BillingConfig {
   liveMode: boolean;
   /** Price ladder (WCW-D86) on sale: WCW_PRICE_LADDER=on. Off: launch prices only. */
   ladder?: boolean;
+  /** Gift Pro on sale (WCW-165): WCW_GIFTS=on, only after the founder's OK. */
+  gifts?: boolean;
 }
 
 export class BillingError extends Error {
@@ -300,9 +339,53 @@ export function snapshotFromLifetimeSession(s: StripeCheckoutSessionLike): Lifet
   };
 }
 
+export interface GiftSnapshot {
+  session_id: string;
+  payment_intent_id: string;
+  customer_id: string;
+  buyer_id: string | null;
+  kind: GiftKind;
+  price_lookup_key: GiftLookupKey | LifetimeLookupKey;
+  currency: string;
+  amount_minor: number;
+  paid_at: string;
+}
+
+/** null = not a paid WeCanWhen gift, or the kind and the price disagree (ignored, never grants anything). */
+export function snapshotFromGiftSession(s: StripeCheckoutSessionLike): GiftSnapshot | null {
+  if (s.mode !== "payment" || s.payment_status !== "paid") return null;
+  const kind = s.metadata?.wcw_gift;
+  if (kind !== "year" && kind !== "lifetime") return null;
+  const items = s.line_items?.data ?? [];
+  if (items.length !== 1 || !items[0].price) return null;
+  const price = items[0].price;
+  const key = price.lookup_key;
+  if (price.recurring || price.unit_amount == null) return null;
+  if (kind === "year" ? !isGiftLookupKey(key) : !isLifetimeLookupKey(key)) return null;
+  const pi = idOf(s.payment_intent);
+  const customer = idOf(s.customer);
+  if (!pi || !customer) return null;
+  return {
+    session_id: s.id,
+    payment_intent_id: pi,
+    customer_id: customer,
+    buyer_id: s.metadata?.wcw_buyer_id ?? null,
+    kind,
+    price_lookup_key: key as GiftLookupKey | LifetimeLookupKey,
+    currency: price.currency.toUpperCase(),
+    amount_minor: price.unit_amount,
+    paid_at: iso(s.created)!,
+  };
+}
+
 async function reconcileLifetime(sessionId: string, d: WebhookDeps): Promise<string> {
   const session = await d.stripe.retrieveCheckoutSession(sessionId);
   if (session.mode === "payment" && session.payment_status !== "paid") return "ignored:unpaid";
+  // A gift is told apart by what Stripe holds, never by the event body.
+  if (session.metadata?.wcw_gift) {
+    const gift = snapshotFromGiftSession(session);
+    return gift ? d.store.applyGift(gift) : "ignored:not_gift_price";
+  }
   const snap = snapshotFromLifetimeSession(session);
   if (!snap) return "ignored:not_pro_price";
   return d.store.applyLifetime(snap);
@@ -346,6 +429,7 @@ export async function processEvent(event: StripeEventLike, d: WebhookDeps): Prom
       // A lifetime pass is matched by its payment; a subscription by customer and date.
       const pi = idOf(obj.payment_intent as string | { id: string } | null | undefined);
       if (pi && (await d.store.revokeLifetimeForRefund(pi, `refund:${obj.id as string}`))) return "revoked:lifetime";
+      if (pi && (await d.store.revokeGiftForRefund(pi, `refund:${obj.id as string}`))) return "revoked:gift";
       const subId = await d.store.revokeForRefund(customer, iso(obj.created as number)!, `refund:${obj.id as string}`);
       if (!subId) return "ignored:no_subscription";
       const sub = await d.stripe.retrieveSubscription(subId);
@@ -488,6 +572,56 @@ export function checkoutHandler(d: UserDeps) {
         if (!session.clientSecret) throw new BillingError(502, "Checkout could not be opened", "stripe_no_secret");
         return json(200, { client_secret: session.clientSecret });
       }
+      if (!session.url) throw new BillingError(502, "Checkout could not be opened", "stripe_no_url");
+      return json(200, { url: session.url });
+    });
+}
+
+export function parseGiftBody(body: unknown): { kind: GiftKind; currency: BillingCurrency } {
+  const b = (body ?? {}) as Record<string, unknown>;
+  if (b.kind !== "year" && b.kind !== "lifetime") throw new BillingError(400, "Choose a gift", "bad_request");
+  if (b.currency !== "EUR" && b.currency !== "CZK" && b.currency !== "USD") throw new BillingError(400, "Choose EUR, CZK or USD", "bad_request");
+  return { kind: b.kind, currency: b.currency };
+}
+
+/**
+ * Gift Pro (WCW-165). POST {kind: "year"|"lifetime", currency} with the buyer's
+ * access token → {url} of Stripe hosted Checkout in payment mode. The gift and
+ * its code are made only by the verified webhook; the success page reads them.
+ */
+export function giftCheckoutHandler(d: UserDeps) {
+  return (req: Request) =>
+    withErrors(req, d.config, async () => {
+      if (!d.config.gifts) throw new BillingError(404, "Gifts are not on sale yet", "not_on_sale");
+      const token = bearer(req);
+      const input = parseGiftBody(await req.json().catch(() => null));
+      const user = await d.userScope(token);
+      const buyer = (await user.giftEligibility()).user_id;
+      // Both gifts are founding offers: they end with the founding date or places.
+      const f = await d.store.foundingStatus();
+      if (!(input.kind === "lifetime" ? f.lifetime_open : f.annual_open)) throw new BillingError(409, "The founding offer has ended", "founding_closed");
+      const key = giftLookupKeyFor(input.kind, input.currency, f.lifetime_sold);
+      const priceId = await d.stripe.priceIdForLookupKey(key);
+      if (!priceId) throw new BillingError(503, "Gifts are not on sale yet", "not_configured");
+
+      let customer = await d.store.getCustomer(buyer);
+      if (!customer) {
+        const created = await d.stripe.createCustomer(buyer, `wcw-customer-${buyer}`);
+        customer = await d.store.linkCustomer(buyer, created);
+      }
+      const minute = Math.floor((d.now ?? (() => new Date()))().getTime() / 60_000);
+      const session = await d.stripe.createGiftCheckoutSession(
+        {
+          customer,
+          priceId,
+          buyerId: buyer,
+          kind: input.kind,
+          successUrl: `${d.config.appOrigin}/app/gift?checkout=success`,
+          cancelUrl: `${d.config.appOrigin}/app/gift?checkout=cancelled`,
+          expiresAt: (minute + 31) * 60,
+        },
+        `wcw-gift-${buyer}-${key}-${minute}`,
+      );
       if (!session.url) throw new BillingError(502, "Checkout could not be opened", "stripe_no_url");
       return json(200, { url: session.url });
     });
