@@ -173,8 +173,10 @@ function AuthCard({ mode, onMode, onSent }: { mode: "signup" | "signin"; onMode:
     setNameErr(nErr);
     setEmailErr(eErr);
     if (nErr || eErr) {
+      // Picked by which check failed, not by aria-invalid: that attribute may not be
+      // rendered yet when the frame runs (seen on slower CI machines).
       requestAnimationFrame(() => {
-        const bad = form.current?.querySelector<HTMLInputElement>('[aria-invalid="true"]');
+        const bad = form.current?.querySelector<HTMLInputElement>(nErr ? 'input[autocomplete="given-name"]' : 'input[autocomplete="email"]');
         bad?.scrollIntoView({ block: "center", behavior: "smooth" });
         bad?.focus({ preventScroll: true });
       });
