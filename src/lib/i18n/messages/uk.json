@@ -1495,7 +1495,6 @@
   "e.g. Sam": "напр. Сашко",
   "Show our overlap": "Показати спільний час",
   "Already answered? See the result": "Уже відповіли? Подивитися результат",
-  "When are we both free this week? Tap yours, it takes 30 seconds, no app:": "Коли ми обоє вільні цього тижня? Познач свій час, це 30 секунд, без застосунку:",
   "Your link is ready": "Твоє посилання готове",
   "Now send it to your person": "Тепер надішли його своїй людині",
   "When they tap their times, you’ll both see when you’re free together. Open the link again any time to check.": "Коли позначать свій час, ви обоє побачите, коли вільні разом. Відкрий посилання знову будь-коли, щоб перевірити.",
@@ -2187,7 +2186,6 @@
   "What should we do?": "Що робитимемо?",
   "What to do": "Що робити",
   "When are we both free in the next two weeks?": "Коли ми обоє вільні найближчі два тижні?",
-  "When are we both free? Tap yours, it takes 30 seconds, no app:": "Коли ми обоє вільні? Познач своє, це 30 секунд, без застосунку:",
   "Which weekend works for us?": "Які вихідні нам підходять?",
   "e.g. Bowling": "напр. боулінг",
   "{idea} · {n} in": "{idea} · за: {n}",
@@ -2573,5 +2571,6 @@
   "Open your link to see when you’re both free.": "Відкрий своє посилання й побачиш, коли ви обоє вільні.",
   "See our overlap": "Показати спільний час",
   "Send again": "Надіслати ще раз",
-  "Keep it going another week": "Продовжити ще на тиждень"
+  "Keep it going another week": "Продовжити ще на тиждень",
+  "When are we both free this week? Tap yours, it takes 10 seconds, no app:": "Коли ми обоє вільні цього тижня? Познач свій час, це 10 секунд, без застосунку:"
 }

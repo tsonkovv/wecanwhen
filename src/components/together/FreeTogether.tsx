@@ -536,7 +536,7 @@ function Result({ t, code, reveal, onAdd }: { t: Together; code: string; reveal:
     const idea = t.ideas?.[0];
     const text = idea
       ? tr("{idea}? Tap when you’re free and vote, no app:", { idea })
-      : span === "week" ? tr("When are we both free this week? Tap yours, it takes 30 seconds, no app:") : tr("When are we both free? Tap yours, it takes 30 seconds, no app:");
+      : span === "week" ? tr("When are we both free this week? Tap yours, it takes 10 seconds, no app:") : tr("When are we both free? Tap yours, it takes 10 seconds, no app:");
     return (
       <Shell>
         <p className="ft-kicker">{tr("Your link is ready")}</p>

@@ -1370,7 +1370,6 @@
   "e.g. Sam": "напр. Сами",
   "Show our overlap": "Покажи общото ни време",
   "Already answered? See the result": "Вече си отговорил? Виж резултата",
-  "When are we both free this week? Tap yours, it takes 30 seconds, no app:": "Кога сме свободни и двамата тази седмица? Отбележи твоето, отнема 30 секунди, без приложение:",
   "Your link is ready": "Връзката ти е готова",
   "Now send it to your person": "Сега я прати на своя човек",
   "When they tap their times, you’ll both see when you’re free together. Open the link again any time to check.": "Щом отбележат своите часове, и двамата ще видите кога сте свободни заедно. Отвори връзката пак по всяко време.",
@@ -2039,7 +2038,6 @@
   "What should we do?": "Какво да правим?",
   "What to do": "Какво да правим",
   "When are we both free in the next two weeks?": "Кога сме свободни и двамата през следващите две седмици?",
-  "When are we both free? Tap yours, it takes 30 seconds, no app:": "Кога сме свободни и двамата? Отбележи своето, отнема 30 секунди, без приложение:",
   "Which weekend works for us?": "Кой уикенд ни е удобен?",
   "e.g. Bowling": "напр. боулинг",
   "{idea} · {n} in": "{idea} · за: {n}",
@@ -2393,5 +2391,6 @@
   "Open your link to see when you’re both free.": "Отвори линка си и виж кога и двамата сте свободни.",
   "See our overlap": "Покажи общото време",
   "Send again": "Изпрати отново",
-  "Keep it going another week": "Продължи с още седмица"
+  "Keep it going another week": "Продължи с още седмица",
+  "When are we both free this week? Tap yours, it takes 10 seconds, no app:": "Кога сме свободни и двамата тази седмица? Отбележи твоето, отнема 10 секунди, без приложение:"
 }

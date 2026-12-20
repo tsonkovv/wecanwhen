@@ -1495,7 +1495,6 @@
   "e.g. Sam": "np. Kuba",
   "Show our overlap": "Pokaż wspólny czas",
   "Already answered? See the result": "Już odpowiedziano? Zobacz wynik",
-  "When are we both free this week? Tap yours, it takes 30 seconds, no app:": "Kiedy w tym tygodniu oboje mamy czas? Zaznacz swoje, to zajmie 30 sekund, bez aplikacji:",
   "Your link is ready": "Twój link jest gotowy",
   "Now send it to your person": "Teraz wyślij go swojej osobie",
   "When they tap their times, you’ll both see when you’re free together. Open the link again any time to check.": "Gdy zaznaczą swoje godziny, oboje zobaczycie wspólny wolny czas. Otwórz link ponownie w każdej chwili, by sprawdzić.",
@@ -2187,7 +2186,6 @@
   "What should we do?": "Co robimy?",
   "What to do": "Co robić",
   "When are we both free in the next two weeks?": "Kiedy oboje mamy czas w ciągu dwóch tygodni?",
-  "When are we both free? Tap yours, it takes 30 seconds, no app:": "Kiedy oboje mamy czas? Zaznacz swój, to 30 sekund, bez aplikacji:",
   "Which weekend works for us?": "Który weekend nam pasuje?",
   "e.g. Bowling": "np. kręgle",
   "{idea} · {n} in": "{idea} · chętni: {n}",
@@ -2573,5 +2571,6 @@
   "Open your link to see when you’re both free.": "Otwórz swój link i zobacz, kiedy oboje macie czas.",
   "See our overlap": "Pokaż wspólny czas",
   "Send again": "Wyślij ponownie",
-  "Keep it going another week": "Przedłuż o tydzień"
+  "Keep it going another week": "Przedłuż o tydzień",
+  "When are we both free this week? Tap yours, it takes 10 seconds, no app:": "Kiedy w tym tygodniu oboje mamy czas? Zaznacz swoje, to zajmie 10 sekund, bez aplikacji:"
 }

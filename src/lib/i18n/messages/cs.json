@@ -1495,7 +1495,6 @@
   "e.g. Sam": "např. Sam",
   "Show our overlap": "Ukázat společný čas",
   "Already answered? See the result": "Už máš odpovězeno? Zobrazit výsledek",
-  "When are we both free this week? Tap yours, it takes 30 seconds, no app:": "Kdy máme tento týden oba volno? Naklikej svoje, zabere to 30 sekund, bez aplikace:",
   "Your link is ready": "Tvůj odkaz je připravený",
   "Now send it to your person": "Teď ho pošli svému člověku",
   "When they tap their times, you’ll both see when you’re free together. Open the link again any time to check.": "Jakmile naklikají své časy, oba uvidíte, kdy máte společně volno. Odkaz můžeš kdykoli otevřít znovu.",
@@ -2187,7 +2186,6 @@
   "What should we do?": "Co podnikneme?",
   "What to do": "Co podniknout",
   "When are we both free in the next two weeks?": "Kdy máme oba volno v příštích dvou týdnech?",
-  "When are we both free? Tap yours, it takes 30 seconds, no app:": "Kdy máme oba volno? Naklikej svoje, zabere to 30 sekund, bez aplikace:",
   "Which weekend works for us?": "Který víkend nám vyjde?",
   "e.g. Bowling": "např. bowling",
   "{idea} · {n} in": "{idea} · jde {n}",
@@ -2573,5 +2571,6 @@
   "Open your link to see when you’re both free.": "Otevři svůj odkaz a uvidíš, kdy máte oba volno.",
   "See our overlap": "Ukázat společné volno",
   "Send again": "Poslat znovu",
-  "Keep it going another week": "Prodloužit o týden"
+  "Keep it going another week": "Prodloužit o týden",
+  "When are we both free this week? Tap yours, it takes 10 seconds, no app:": "Kdy máme tento týden oba volno? Naklikej svoje, zabere to 10 sekund, bez aplikace:"
 }
