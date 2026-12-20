@@ -1,6 +1,6 @@
-# Privacy diff: calendar import v1 (WCW-198, WCW-D118) — NOT PUBLISHED, needs Plamen's legal yes
+# Privacy diff: calendar import v1 (WCW-198, WCW-D118) — PUBLISHED (Plamen's yes 2026-12-20 18:34 UTC)
 
-Status: **prepared only.** `/privacy` is unchanged in this PR. When Plamen says yes, one PR puts the English
+Status: **published.** Plamen said yes 2026-12-20; the follow-up PR put the English
 text below into `src/app/privacy/page.tsx` and sets `IMPORT_COUNT_ON = true` in
 `src/lib/domain/importCount.ts` in the same change. Legal pages stay English on the site (WCW-D83); the Czech
 text is for review and the Czech notice only.

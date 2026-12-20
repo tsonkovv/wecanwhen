@@ -17,7 +17,7 @@ describe("import counts", () => {
     expect(validCount({ ...c, weeks: 9 as never })).toBe(false);
     expect(() => importCountRequest(cfg, { ...c, bucket: "17" as never })).toThrow();
   });
-  it("stays off until the privacy sentence is approved", () => {
-    expect(IMPORT_COUNT_ON).toBe(false);
+  it("is on since the privacy sentence was approved and published", () => {
+    expect(IMPORT_COUNT_ON).toBe(true);
   });
 });
