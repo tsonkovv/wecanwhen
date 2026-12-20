@@ -15,7 +15,7 @@
  * - The caller says when the screen is busy (tour, tip, menu, another sheet).
  */
 
-export type ProMoment = "welcome" | "joined" | "open" | "trial_ending" | "trial_ended" | ProTrigger;
+export type ProMoment = "welcome" | "joined" | "open" | "trial_ending" | "trial_ended" | "gift_ending" | "gift_ended" | ProTrigger;
 
 /**
  * Contextual triggers (WCW-189, WCW-D111, Muse queue item 5: "Free finds the
@@ -46,6 +46,8 @@ export const REGISTRY: Readonly<Record<ProMoment, { kind: "early" | "lifecycle" 
   open: { kind: "early", label: "Reminder on a later app open" },
   trial_ending: { kind: "lifecycle", label: "Trial ends in 2 days" },
   trial_ended: { kind: "lifecycle", label: "Trial ended" },
+  gift_ending: { kind: "lifecycle", label: "Gifted Pro ends in 14 days (WCW-193)" },
+  gift_ended: { kind: "lifecycle", label: "Gifted Pro ended" },
   kept: { kind: "aha", label: "After a plan was kept" },
   rota: { kind: "aha", label: "After a rota was set or changed" },
   sunday: { kind: "aha", label: "After the Sunday minute found this week's plan" },
@@ -67,6 +69,8 @@ export const D93_MOMENTS: Readonly<Record<ProMoment, boolean>> = {
   open: true,
   trial_ending: true,
   trial_ended: true,
+  gift_ending: true,
+  gift_ended: true,
   kept: false,
   rota: false,
   sunday: false,
@@ -80,6 +84,8 @@ export const MOMENTS_ON: Readonly<Record<ProMoment, boolean>> = {
   open: !AHA_ONLY,
   trial_ending: true,
   trial_ended: true,
+  gift_ending: true,
+  gift_ended: true,
   kept: true,
   rota: true,
   sunday: true,
@@ -123,6 +129,8 @@ export const PAUSE_MS = 21 * DAY;
 export const ENDING_DAYS = 2;
 /** The trial-ended sheet only within a week of the end. */
 export const ENDED_WINDOW_MS = 7 * DAY;
+/** A year gift (WCW-193): the heads-up comes this many days before its Pro ends. */
+export const GIFT_ENDING_DAYS = 14;
 
 /** Device record, kept in localStorage `wcw-pro-moments`. Space ids and times only. */
 export interface MomentState {
@@ -143,6 +151,8 @@ export interface MomentState {
   triggerNotNows: Partial<Record<ProTrigger, number>>;
   /** Trigger paused until (after two "Not now" in a row). */
   triggerPaused: Partial<Record<ProTrigger, number>>;
+  /** spaceId → when that space's gifted Pro ends (WCW-193), remembered so the "ended" note works after the server stops reporting it. */
+  gifts?: Record<string, number>;
 }
 
 export function freshState(now: number): MomentState {
@@ -166,6 +176,8 @@ export interface SpaceFacts {
   joinedPeople: number;
   /** Anyone besides you in the space, joined or not (a plan needs company). */
   hasCompany?: boolean;
+  /** A year gift gives this space Pro until then (status line kind "gift" with an end; WCW-193). */
+  giftEndsAt?: number | null;
 }
 
 export interface MomentInput {
@@ -183,8 +195,10 @@ export interface MomentPick {
   spaceId: string;
   /** "trial": offer the free trial (no card). "plans": point to the Pro page. */
   offer: "trial" | "plans";
-  /** For trial_ending: whole days left, counted up. */
+  /** For trial_ending and gift_ending: whole days left, counted up. */
   daysLeft?: number;
+  /** For gift_ending: when the gifted Pro ends. */
+  endsAt?: number;
 }
 
 const has = (s: MomentState, m: ProMoment, id: string) => s.once.includes(`${m}:${id}`);
@@ -195,14 +209,44 @@ function trialPhase(t: SpaceFacts["trial"], now: number): { phase: "none" } | { 
   return { phase: "running", daysLeft: Math.max(1, Math.ceil((t.endsAt - now) / DAY)) };
 }
 
-/** The one sheet to show now, or null. Order: trial ended, trial ending, welcome, joined, open. */
+/**
+ * Remember when gifted Pro ends per space (WCW-193). The server stops naming a
+ * gift once it ended, so the "ended" note needs this. Keeps 50 spaces at most.
+ */
+export function rememberGifts(s: MomentState, spaces: readonly SpaceFacts[]): MomentState {
+  const next: Record<string, number> = { ...(s.gifts ?? {}) };
+  let changed = false;
+  for (const x of spaces)
+    if (x.giftEndsAt != null && Number.isFinite(x.giftEndsAt) && next[x.id] !== x.giftEndsAt) { next[x.id] = x.giftEndsAt; changed = true; }
+  if (!changed) return s;
+  return { ...s, gifts: Object.fromEntries(Object.entries(next).sort((a, b) => b[1] - a[1]).slice(0, 50)) };
+}
+
+/** The one sheet to show now, or null. Order: gift ending, gift ended, trial ended, trial ending, welcome, joined, open. */
 export function pickMoment(i: MomentInput): MomentPick | null {
   const on = i.on ?? MOMENTS_ON;
   const s = i.state;
   if (!i.onboarded || i.busy) return null;
   if (s.lastAt !== null && i.now - s.lastAt < ANY_GAP_MS) return null;
+  // Gifted Pro (WCW-193). Ending: a heads-up to whoever runs the space, no offer (it can't be bought while the gift runs).
+  if (on.gift_ending)
+    for (const x of i.spaces) {
+      const end = x.giftEndsAt;
+      if (!x.shared || !x.canBuy || end == null || !Number.isFinite(end) || end <= i.now) continue;
+      const daysLeft = Math.max(1, Math.ceil((end - i.now) / DAY));
+      if (daysLeft <= GIFT_ENDING_DAYS && !has(s, "gift_ending", x.id))
+        return { moment: "gift_ending", spaceId: x.id, offer: "plans", daysLeft, endsAt: end };
+    }
   const buyable = i.spaces.filter((x) => x.shared && x.canBuy && !x.paid);
   if (!buyable.length) return null;
+
+  // Ended: the space is Free again; within a week, once, say so and show Pro.
+  if (on.gift_ended)
+    for (const x of buyable) {
+      const end = s.gifts?.[x.id];
+      if (end != null && i.now >= end && i.now - end < ENDED_WINDOW_MS && !has(s, "gift_ended", x.id))
+        return { moment: "gift_ended", spaceId: x.id, offer: "plans" };
+    }
 
   if (on.trial_ended)
     for (const x of buyable) {
@@ -331,6 +375,7 @@ export function parseMomentState(raw: string | null, now: number): MomentState {
       triggers: pruneTriggers(numMap(v.triggers), now),
       triggerNotNows: pickTriggers(numMap(v.triggerNotNows)),
       triggerPaused: pickTriggers(numMap(v.triggerPaused)),
+      ...(v.gifts ? { gifts: numMap(v.gifts) } : {}),
     };
   } catch {
     return freshState(now);

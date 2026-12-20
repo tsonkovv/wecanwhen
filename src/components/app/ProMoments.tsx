@@ -28,7 +28,7 @@ import { glyph } from "@/components/ui/glyph";
 import { Tile, useUndoToast } from "@/components/ui/kit";
 import { celebrate } from "@/lib/celebrate";
 import { proPrices, visitorCurrency } from "@/lib/billing";
-import { ENDING_DAYS, afterClosed, afterShown, closeWaitMs, isProTrigger, momentsFor, parseMomentState, pickMoment, pickTrigger, type MomentPick, type MomentState, type ProTrigger, type SpaceFacts } from "@/lib/domain/proMoments";
+import { ENDING_DAYS, afterClosed, afterShown, closeWaitMs, isProTrigger, momentsFor, parseMomentState, pickMoment, pickTrigger, rememberGifts, type MomentPick, type MomentState, type ProTrigger, type SpaceFacts } from "@/lib/domain/proMoments";
 import type { ProStep } from "@/lib/domain/proExperiment";
 import { QUOTE } from "@/lib/domain/checkoutTerms";
 import { memberCap } from "@/lib/domain/entitlements";
@@ -37,9 +37,9 @@ import { PRO_TRIGGERS_ON, PRO_TRIGGER_EVENT, type ProTriggerDetail } from "@/lib
 import { useAccount } from "@/lib/cloud/auth";
 import { countProStep, loadExperimentState, proExperimentBuildFlag, startTrial } from "@/lib/cloud/proExperiment";
 import { experimentState, useExperimentStates } from "@/lib/proTrial";
-import { useProSpaces } from "@/lib/proSpaces";
+import { useProLines, useProSpaces } from "@/lib/proSpaces";
 import { haptic } from "@/lib/prefs";
-import { activeLang, msg, useI18n, useLangReady } from "@/lib/i18n";
+import { activeLang, formatLocale, msg, useI18n, useLangReady } from "@/lib/i18n";
 import { ME, useAppState } from "@/lib/store";
 import { spaceLabel } from "@/lib/spaceName";
 import "./invite-card.css";
@@ -75,6 +75,7 @@ export function ProMoments() {
   const { ready, session } = useAccount();
   const states = useExperimentStates();
   const paid = useProSpaces();
+  const proLines = useProLines();
   const langReady = useLangReady();
   const [pick, setPick] = useState<MomentPick | null>(null);
   const [open, setOpen] = useState(false);
@@ -96,6 +97,8 @@ export function ProMoments() {
   const facts = useMemo<SpaceFacts[]>(() => shared.map((x) => {
     const st = states.get(x.id);
     const ends = st?.trial ? Date.parse(st.trial.ends_at) : NaN;
+    const line = proLines.get(x.id);
+    const giftEnds = line?.kind === "gift" && line.ends_at ? Date.parse(line.ends_at) : NaN;
     return {
       id: x.id,
       shared: true,
@@ -105,8 +108,9 @@ export function ProMoments() {
       trial: Number.isFinite(ends) ? { endsAt: ends } : null,
       joinedPeople: x.members.filter((m) => m.id === ME || m.account).length,
       hasCompany: x.members.some((m) => m.id !== ME),
+      giftEndsAt: Number.isFinite(giftEnds) ? giftEnds : null,
     };
-  }).filter((f) => states.has(f.id)), [shared, states, paid]);
+  }).filter((f) => states.has(f.id)), [shared, states, paid, proLines]);
 
   const onboarded = !!s?.profile.onboarded;
   const quietPage = path.startsWith("/app/pro") || path.startsWith("/app/join");
@@ -116,8 +120,9 @@ export function ProMoments() {
     const t = setTimeout(() => {
       if (shownThisVisit) return;
       const now = Date.now();
-      const state = load(now);
-      if (!localStorage.getItem(KEY)) save(state); // start the first-day clock
+      const loaded = load(now);
+      const state = rememberGifts(loaded, facts);
+      if (!localStorage.getItem(KEY) || state !== loaded) save(state); // start the first-day clock; keep gift end dates
       const p = pickMoment({ now, state, spaces: facts, onboarded, busy: !!document.querySelector(BUSY), on: ON });
       if (!p) return;
       shownThisVisit = true;
@@ -287,8 +292,12 @@ function MomentSheet({ isOpen, pick, spaceName, joiner, trialDays, variant, onCl
   // The chosen plan travels to checkout (WCW-184 ?plan=): yearly is the default the Pro page shows.
   const href = `/app/pro?space=${encodeURIComponent(pick.spaceId)}&from=${pick.moment}${aha ? "&plan=annual" : ""}`;
   const trial = pick.offer === "trial";
+  const giftDate = pick.endsAt ? new Date(pick.endsAt).toLocaleDateString(formatLocale(), { day: "numeric", month: "long" }) : "";
 
-  const title = aha
+  const title = pick.moment === "gift_ending"
+    ? pick.daysLeft === 1 ? tr("Last day of gifted Pro in {space}", { space }) : trn(pick.daysLeft ?? 14, "{n} day of gifted Pro left in {space}", "{n} days of gifted Pro left in {space}", { space })
+    : pick.moment === "gift_ended" ? tr("Your gifted Pro ended")
+    : aha
     ? tr(aha.title, { space })
     : trial
     ? pick.moment === "joined"
@@ -340,7 +349,9 @@ function MomentSheet({ isOpen, pick, spaceName, joiner, trialDays, variant, onCl
                 ? tr(aha.lead, { space, n: memberCap(true) })
                 : trial
                 ? trn(trialDays, "{n} day of Pro for everyone in {space}. No card, nothing to cancel.", "{n} days of Pro for everyone in {space}. No card, nothing to cancel.", { space })
-                : pick.moment === "trial_ended"
+                : pick.moment === "gift_ending"
+                  ? tr("On {date}, {space} goes back to Free. You keep everything you made; only the Pro extras pause. You can get Pro again from that day.", { date: giftDate, space })
+                : pick.moment === "trial_ended" || pick.moment === "gift_ended"
                   ? tr("Everything in {space} is still here. Pro brings the extras back for everyone in it.", { space })
                   : pick.moment === "trial_ending"
                     ? tr("Then {space} goes back to Free. You keep everything you made; only the Pro extras pause.", { space })
@@ -353,7 +364,16 @@ function MomentSheet({ isOpen, pick, spaceName, joiner, trialDays, variant, onCl
               <div className="pm-pass-stub"><DayStrip days={trialDays} today={today} /></div>
             </>
           )}
-          {(!trial || aha) && (
+          {pick.moment === "gift_ending" && (
+            <>
+              <div className="pm-tear" aria-hidden />
+              <div className="pm-pass-stub pm-price">
+                <span className="pm-price-big">{giftDate}</span>
+                <Text type="supporting" color="secondary">{tr("Gifted Pro ends")}</Text>
+              </div>
+            </>
+          )}
+          {(!trial || aha) && pick.moment !== "gift_ending" && (
             <>
               {pick.moment !== "trial_ending" && !(trial && aha) && <div className="pm-tear" aria-hidden />}
               <div className="pm-pass-stub pm-price">
@@ -381,7 +401,9 @@ function MomentSheet({ isOpen, pick, spaceName, joiner, trialDays, variant, onCl
           ))}
         </ul>
 
-        {trial ? (
+        {pick.moment === "gift_ending" ? (
+          <Button variant="primary" size="lg" width="100%" label={tr("Got it")} onClick={() => { haptic("tap"); onClose("go"); }} />
+        ) : trial ? (
           <>
             <Button variant="primary" size="lg" width="100%" label={busy ? tr("Starting…") : trn(trialDays, "Start {n} free day", "Start {n} free days")} isLoading={busy} onClick={start} />
             {error && <div role="alert"><Banner status="error" title={error} /></div>}
@@ -389,9 +411,11 @@ function MomentSheet({ isOpen, pick, spaceName, joiner, trialDays, variant, onCl
         ) : (
           <Button variant="primary" size="lg" width="100%" label={pick.moment === "open" || aha ? tr("See Pro") : tr("Keep Pro")} href={href} onClick={() => { countProStep(variant, "see_pro_tapped"); onClose("go"); }} />
         )}
-        <div className="pm-later" data-ready={canClose ? "" : undefined}>
-          <Button variant="ghost" width="100%" label={tr("Not now")} isDisabled={!canClose} onClick={() => onClose("later")} />
-        </div>
+        {pick.moment !== "gift_ending" && (
+          <div className="pm-later" data-ready={canClose ? "" : undefined}>
+            <Button variant="ghost" width="100%" label={tr("Not now")} isDisabled={!canClose} onClick={() => onClose("later")} />
+          </div>
+        )}
       </VStack>
     </BottomSheet>
   );

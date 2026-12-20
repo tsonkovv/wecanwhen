@@ -2658,5 +2658,15 @@
   "Pro marks the golden hour each day in {space}, so next week’s minute is even quicker.": "Pro zaznacza w przestrzeni {space} złotą godzinę każdego dnia, więc minutka w przyszłym tygodniu pójdzie jeszcze szybciej.",
   "{space} is full on Free": "Przestrzeń {space} jest pełna w wersji darmowej",
   "Pro makes room for up to {n} people in {space}, and it no longer counts toward your free spaces.": "Pro robi w przestrzeni {space} miejsce dla maksymalnie {n} osób i przestaje się ona liczyć do twoich darmowych przestrzeni.",
-  "How refunds work": "Jak działają zwroty"
+  "How refunds work": "Jak działają zwroty",
+  "Last day of gifted Pro in {space}": "Ostatni dzień podarowanego Pro w przestrzeni {space}",
+  "Your gifted Pro ended": "Podarowane Pro się skończyło",
+  "On {date}, {space} goes back to Free. You keep everything you made; only the Pro extras pause. You can get Pro again from that day.": "{date} przestrzeń {space} wraca do Free. Wszystko, co stworzyliście, zostaje; wstrzymują się tylko dodatki Pro. Od tego dnia możecie znów wykupić Pro.",
+  "Gifted Pro ends": "Podarowane Pro kończy się",
+  "{n} days of gifted Pro left in {space}": {
+    "one": "W przestrzeni {space} został {n} dzień podarowanego Pro",
+    "few": "W przestrzeni {space} zostały {n} dni podarowanego Pro",
+    "many": "W przestrzeni {space} zostało {n} dni podarowanego Pro",
+    "other": "W przestrzeni {space} zostało {n} dnia podarowanego Pro"
+  }
 }

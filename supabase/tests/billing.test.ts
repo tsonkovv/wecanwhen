@@ -817,6 +817,8 @@ describe.skipIf(!DB)("billing (Postgres + Stripe signatures)", () => {
       expect(days).toBeGreaterThan(364.9);
       expect(days).toBeLessThan(365.1);
       expect(await isPro(space)).toBe(true);
+      // the giver is not added to the space (WCW-193, /terms#gift)
+      expect((await pool.query("select count(*)::int n from public.space_members where space_id = $1 and user_id = $2", [space, buyer])).rows[0].n).toBe(0);
       const st = await status(member, space);
       expect(st).toMatchObject({ pro: true, lifetime: false, member_cap: 8 });
       expect(st.line).toMatchObject({ kind: "gift", payer: null, you_pay: false, renews: false });

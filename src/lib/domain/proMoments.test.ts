@@ -3,6 +3,7 @@ import {
   AHA_ONLY, MOMENTS_ON, TRIGGER_GAP_MS, TRIGGER_PAUSE_MS, closeWaitMs, momentsFor, pickTrigger, proTriggersOn,
   type TriggerInput,
   ANY_GAP_MS, D93_MOMENTS, PAUSE_MS, afterClosed, afterShown, freshState, openAllowed, parseMomentState, pickMoment,
+  GIFT_ENDING_DAYS, rememberGifts,
   type MomentInput, type SpaceFacts,
 } from "./proMoments";
 
@@ -192,5 +193,47 @@ describe("contextual triggers (WCW-189)", () => {
     const st2 = parseMomentState(JSON.stringify({ firstSeen: T0, triggers: { "kept:g1": T0, bad: "x" }, triggerPaused: { kept: T0, nope: 1 } }), T0);
     expect(st2.triggers).toEqual({ "kept:g1": T0 });
     expect(st2.triggerPaused).toEqual({ kept: T0 });
+  });
+});
+
+describe("gifted Pro (WCW-193)", () => {
+  const gifted = (endsIn: number, o: Partial<SpaceFacts> = {}) => space({ paid: true, canStartTrial: false, giftEndsAt: T0 + endsIn, ...o });
+
+  it("gives a heads-up once, 14 days before the gift ends, to whoever runs the space", () => {
+    expect(pickMoment(input({ spaces: [gifted(GIFT_ENDING_DAYS * D + H)] }))).toBeNull();
+    const p = pickMoment(input({ spaces: [gifted(GIFT_ENDING_DAYS * D - H)] }));
+    expect(p).toEqual({ moment: "gift_ending", spaceId: "g1", offer: "plans", daysLeft: 14, endsAt: T0 + GIFT_ENDING_DAYS * D - H });
+    const after = afterShown(freshState(T0), p!, T0);
+    expect(pickMoment(input({ now: T0 + 2 * D, state: after, spaces: [gifted(GIFT_ENDING_DAYS * D - H)] }))).toBeNull();
+    expect(pickMoment(input({ spaces: [gifted(5 * D, { canBuy: false })] }))).toBeNull();
+    expect(pickMoment(input({ spaces: [gifted(5 * D, { shared: false })] }))).toBeNull();
+    expect(pickMoment(input({ spaces: [gifted(5 * D)], on: { ...D93_MOMENTS, gift_ending: false } }))).toBeNull();
+  });
+
+  it("counts the last day as one", () => {
+    expect(pickMoment(input({ spaces: [gifted(3 * H)] }))?.daysLeft).toBe(1);
+  });
+
+  it("says the gift ended within a week, once, using the remembered end date", () => {
+    const remembered = rememberGifts(freshState(T0), [gifted(D)]);
+    expect(remembered.gifts).toEqual({ g1: T0 + D });
+    expect(rememberGifts(remembered, [gifted(D)])).toBe(remembered);
+    const free = space({ canStartTrial: false });
+    const now = T0 + 3 * D;
+    const p = pickMoment(input({ now, state: remembered, spaces: [free] }));
+    expect(p).toEqual({ moment: "gift_ended", spaceId: "g1", offer: "plans" });
+    expect(pickMoment(input({ now: now + 2 * D, state: afterShown(remembered, p!, now), spaces: [free] }))).toBeNull();
+    expect(pickMoment(input({ now: T0 + 9 * D, state: remembered, spaces: [free] }))?.moment).not.toBe("gift_ended");
+    expect(pickMoment(input({ now, state: remembered, spaces: [space({ paid: true })] }))).toBeNull();
+  });
+
+  it("keeps gift dates through the saved state and drops junk", () => {
+    const st = parseMomentState(JSON.stringify({ firstSeen: T0, gifts: { g1: T0, bad: "x" } }), T0);
+    expect(st.gifts).toEqual({ g1: T0 });
+    expect(parseMomentState(JSON.stringify({ firstSeen: T0 }), T0).gifts).toBeUndefined();
+  });
+
+  it("is on in both moment sets", () => {
+    expect(MOMENTS_ON.gift_ending && MOMENTS_ON.gift_ended && D93_MOMENTS.gift_ending && D93_MOMENTS.gift_ended).toBe(true);
   });
 });

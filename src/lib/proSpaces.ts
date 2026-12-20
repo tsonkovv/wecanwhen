@@ -55,3 +55,8 @@ const NO_LINES: ReadonlyMap<string, ProLine> = new Map();
 export function useProLine(spaceId: string): ProLine | null {
   return useSyncExternalStore(subscribeLines, () => lines, () => NO_LINES).get(spaceId) ?? null;
 }
+
+/** Every space's Pro status line (for the gift-ending note, WCW-193). */
+export function useProLines(): ReadonlyMap<string, ProLine> {
+  return useSyncExternalStore(subscribeLines, () => lines, () => NO_LINES);
+}

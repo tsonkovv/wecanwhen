@@ -2470,5 +2470,13 @@
   "Pro marks the golden hour each day in {space}, so next week’s minute is even quicker.": "Pro отбелязва всеки ден в {space} златния час, така че минутката следващата седмица ще е още по-бърза.",
   "{space} is full on Free": "{space} е пълно в безплатния план",
   "Pro makes room for up to {n} people in {space}, and it no longer counts toward your free spaces.": "Pro прави място за до {n} души в {space} и то вече не се брои към безплатните ти пространства.",
-  "How refunds work": "Как работи връщането на пари"
+  "How refunds work": "Как работи връщането на пари",
+  "Last day of gifted Pro in {space}": "Последен ден от подарения Pro в {space}",
+  "Your gifted Pro ended": "Подареният Pro приключи",
+  "On {date}, {space} goes back to Free. You keep everything you made; only the Pro extras pause. You can get Pro again from that day.": "На {date} {space} се връща към Free. Всичко, което сте създали, остава; спират само екстрите на Pro. От този ден можете отново да вземете Pro.",
+  "Gifted Pro ends": "Подареният Pro приключва",
+  "{n} days of gifted Pro left in {space}": {
+    "one": "Остава {n} ден подарен Pro в {space}",
+    "other": "Остават {n} дни подарен Pro в {space}"
+  }
 }
