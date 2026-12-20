@@ -149,14 +149,16 @@ export function DayPhotos({ s }: { s: State }) {
         <Text color="secondary">{tr("Nothing here yet today.")}</Text>
       ) : todays.length === 0 ? (
         // Nobody has posted yet: one compact row, not a tall empty frame (WCW-092).
+        // Wraps: when the button won't fit beside the text (narrow phones, long
+        // translations) it drops under it instead of being clipped by the card.
         <Card variant="muted" padding={3}>
-          <HStack gap={3} vAlign="center">
+          <HStack gap={3} vAlign="center" wrap="wrap" className="dp-empty">
             <div className="dp-print dp-print-ghost" aria-hidden><span className="dp-ghost-in"><Icon icon={glyph("camera")} /></span></div>
-            <VStack gap={0.5} className="grow">
+            <VStack gap={0.5} className="grow dp-empty-text">
               <Text weight="semibold">{tr("Today’s photo")}</Text>
               <Text color="secondary">{tr("One each, nothing more")}</Text>
             </VStack>
-            <span className="no-shrink"><Button variant="secondary" label={tr("Add yours")} icon={<Icon icon={glyph("camera")} />} onClick={() => fileRef.current?.click()} /></span>
+            <span className="no-shrink dp-empty-add"><Button variant="secondary" label={tr("Add yours")} icon={<Icon icon={glyph("camera")} />} onClick={() => fileRef.current?.click()} /></span>
           </HStack>
         </Card>
       ) : (
