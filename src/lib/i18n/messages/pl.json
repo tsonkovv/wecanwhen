@@ -2650,5 +2650,13 @@
   "Your weekly minute": "Twoja tygodniowa minutka",
   "+ Shift": "+ Zmiana",
   "Day off": "Wolne",
-  "What if…?": "A gdyby…?"
+  "What if…?": "A gdyby…?",
+  "Kept. Want the next one sooner?": "Udało się. Chcesz następny szybciej?",
+  "Pro marks the golden hour each day in {space}: when you’re all free and rested. The next plan is one tap.": "Pro zaznacza w przestrzeni {space} złotą godzinę każdego dnia: kiedy wszyscy macie czas i jesteście wypoczęci. Następny plan to jedno dotknięcie.",
+  "Your rota is in": "Grafik zapisany",
+  "With Pro, try a swap or an extra shift and see what it frees up in {space} before you ask for it.": "Z Pro sprawdź zamianę albo dodatkową zmianę i zobacz, ile czasu zwolni w przestrzeni {space}, zanim o nią poprosisz.",
+  "Pro marks the golden hour each day in {space}, so next week’s minute is even quicker.": "Pro zaznacza w przestrzeni {space} złotą godzinę każdego dnia, więc minutka w przyszłym tygodniu pójdzie jeszcze szybciej.",
+  "{space} is full on Free": "Przestrzeń {space} jest pełna w wersji darmowej",
+  "Pro makes room for up to {n} people in {space}, and it no longer counts toward your free spaces.": "Pro robi w przestrzeni {space} miejsce dla maksymalnie {n} osób i przestaje się ona liczyć do twoich darmowych przestrzeni.",
+  "How refunds work": "Jak działają zwroty"
 }
