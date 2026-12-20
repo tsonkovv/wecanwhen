@@ -798,7 +798,9 @@ body:has(.shell) .consent-card { bottom: calc(var(--nav-h) + env(safe-area-inset
 .consent-card p { font-size: 13px; line-height: 1.45; margin: 0; opacity: .85; }
 .consent-card a { color: inherit; text-decoration: underline; }
 .consent-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
-.consent-actions .btn { width: 100%; }
+.consent-actions .btn { width: 100%; white-space: nowrap; }
+/* Small phones: "Yes, that’s fine" / "Не, благодаря" don’t fit side by side at 320 px; stack them, same size. */
+@media (max-width: 374px) { .consent-actions { grid-template-columns: 1fr; } }
 @media (prefers-reduced-motion: no-preference) {
   :root:not([data-motion="reduced"]) .consent-card { animation: consent-in 240ms var(--ease-out, ease-out) both; }
 }
