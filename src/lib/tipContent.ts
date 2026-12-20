@@ -21,6 +21,16 @@ import type { IconName } from "@/components/Icon";
  */
 export const TIPS: TipDef[] = [
   {
+    // WCW-069 step 11: the first thing a new person sees on Today.
+    id: "day-tap",
+    at: ".week-strip",
+    on: "/app",
+    title: msg("Tap a day"),
+    body: msg("Your buttons open for that day. Pick one and it’s marked, so the others see when you’re free."),
+    done: msg("Marked. The buttons under your week mark today in one tap."),
+    demo: "tap",
+  },
+  {
     id: "hold",
     at: "[data-hold-key]",
     title: msg("Press and hold an item"),
@@ -47,6 +57,16 @@ export const TIPS: TipDef[] = [
     body: msg("Pick a button, then drag over a run of days to paint them in one go."),
     done: msg("Painted. Tap a painted day to take it off again."),
     demo: "drag",
+  },
+  {
+    // WCW-150: a budget line is also its own Add button.
+    id: "budget-line",
+    at: ".budget-cat",
+    on: "/app",
+    title: msg("Tap a line to add to it"),
+    body: msg("Tap Groceries, Rent or any line of the budget to add a cost that counts there."),
+    done: msg("Put in the amount and it lands on that line."),
+    demo: "tap",
   },
 ];
 

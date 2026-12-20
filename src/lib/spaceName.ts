@@ -27,3 +27,9 @@ export function spaceLabel(sp: { name: string; kind: string }): string {
     default: return sp.name;
   }
 }
+
+/** spaceLabel for a row that has only id + name (billing rows): looks the kind up in the local spaces. */
+export function spaceLabelById(spaces: readonly { id: string; name: string; kind: string }[] | undefined, sp: { id: string; name: string }): string {
+  const full = spaces?.find((x) => x.id === sp.id);
+  return full ? spaceLabel({ name: sp.name, kind: full.kind }) : sp.name;
+}

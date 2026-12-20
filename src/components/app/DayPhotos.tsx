@@ -30,7 +30,7 @@ import { glyph } from "@/components/ui/glyph";
 import { SectionHeader } from "@/components/ui/kit";
 import { useToast } from "@/components/ui/toast";
 import { fmtDateLong, fmtTime, todayISO } from "@/lib/dates";
-import { CAPTION_MAX, hasPosted, memoryRoll, photosOn, REPORT_REASONS, type DayPhoto, type ReportReason } from "@/lib/domain/dayPhotos";
+import { CAPTION_MAX, hasPosted, memoryRoll, photosOn, REPORT_REASONS, weekAgo, type DayPhoto, type ReportReason } from "@/lib/domain/dayPhotos";
 import { cloudEnabled } from "@/lib/cloud/client";
 import {
   myMemberId, photoSpaces, postPhoto, refreshPhotos, removePhoto, reportPhoto, saveName, toggleHeartOn, useDayPhotos,
@@ -87,6 +87,7 @@ export function DayPhotos({ s }: { s: State }) {
   const inScope = useMemo(() => st.photos.filter((p) => spaces.some((x) => x.id === p.spaceId)), [st.photos, key]); // eslint-disable-line react-hooks/exhaustive-deps
   const todays = photosOn(inScope, today, now);
   const roll = memoryRoll(inScope, today, now);
+  const lastWeek = weekAgo(inScope, today, now);
   const openFor = spaces.filter((sp) => !hasPosted(inScope, sp.id, myMemberId(s, sp.id) ?? "", today));
   const byId = (id: string | null) => inScope.find((p) => p.id === id) ?? null;
 
@@ -185,6 +186,22 @@ export function DayPhotos({ s }: { s: State }) {
             />
           ))}
         </Carousel>
+      )}
+      {lastWeek && (
+        // WCW-161: once a week, on the same weekday, the photos from a week ago come back.
+        <Card variant="muted" padding={3} data-testid="dp-week-ago">
+          <VStack gap={2}>
+            <VStack gap={0.5}>
+              <Text weight="semibold">{tr("This day last week")}</Text>
+              <Text type="supporting" color="secondary">{fmtDateLong(lastWeek.day)}</Text>
+            </VStack>
+            <div className="dp-grid">
+              {lastWeek.photos.map((p) => (
+                <Thumbnail key={p.id} src={st.urls[p.id]} alt={`${name(p)}, ${fmtDateLong(p.day)}`} label={name(p)} isLoading={!st.urls[p.id]} onClick={() => open(lastWeek.photos, p.id)} />
+              ))}
+            </div>
+          </VStack>
+        </Card>
       )}
       {st.error && <Text type="supporting" color="secondary" role="status">{st.error}</Text>}
 

@@ -16,6 +16,11 @@ export function OpenAppLink({ className, fresh, short = false }: { className?: s
   const s = useAppState();
   const { t } = useSiteT();
   const returning = !!s?.profile.onboarded;
+  // Top bar (Plamen 2026-12-17): new visitors already see "Create your free account" in the hero,
+  // so the top bar is for people who have an account: Sign in, not a second Sign up.
+  if (short && !returning && cloudEnabled && !fresh) {
+    return <Link href="/app?mode=signin" className={`${className ?? ""} lp-btn-ghost`}>{t("Sign in")}</Link>;
+  }
   const label = returning
     ? short ? t("Open app") : t("Open your planner")
     : fresh ?? (cloudEnabled ? (short ? t("Sign up") : t("Create your free account")) : short ? t("Open app") : t("Start planning — it’s free"));
@@ -24,12 +29,4 @@ export function OpenAppLink({ className, fresh, short = false }: { className?: s
       {label}{!short && <> <Icon name="arrowRight" size={18} /></>}
     </Link>
   );
-}
-
-/** "Sign in" for people with an account on another device. Hidden for returning visitors and where accounts are off. */
-export function SignInLink({ className, label }: { className?: string; label?: string }) {
-  const s = useAppState();
-  const { t } = useSiteT();
-  if (!cloudEnabled || s?.profile.onboarded) return null;
-  return <Link href="/app?mode=signin" className={className}>{label ?? t("Sign in")}</Link>;
 }

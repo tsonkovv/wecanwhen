@@ -9,6 +9,12 @@
  *   NEXT_PUBLIC_PRO_PREVIEW=1 npm run build:release && rm -rf /tmp/out-pro && cp -r out /tmp/out-pro
  *   npm run build:release && PRO_OUT=/tmp/out-pro node scripts/landing-screens.mjs
  * Without PRO_OUT the budget pictures are left as they are.
+ * The invite screen is the join page a guest sees, which needs a cloud build
+ * (any URL works, nothing is sent):
+ *   NEXT_PUBLIC_SUPABASE_URL=https://e2e-test.supabase.co NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_e2e npm run build:release && rm -rf /tmp/out-cloud && cp -r out /tmp/out-cloud
+ *   npm run build:release && CLOUD_OUT=/tmp/out-cloud node scripts/landing-screens.mjs
+ * Without CLOUD_OUT the invite pictures are left as they are.
+ * ONLY=you,invite writes just those pictures (the others are still walked through).
  * Fictional content only (demo people, made-up week).
  */
 import { mkdirSync } from "node:fs";
@@ -41,7 +47,11 @@ async function phone(colorScheme) {
   return ctx.newPage();
 }
 
+const ONLY = process.env.ONLY ? new Set(process.env.ONLY.split(",")) : null;
+const wanted = (name) => !ONLY || ONLY.has(name);
+
 async function save(p, name, suffix) {
+  if (!wanted(name)) return;
   await p.evaluate(() => window.scrollTo(0, 0));
   await p.waitForTimeout(600);
   const png = await p.screenshot();
@@ -64,6 +74,11 @@ for (const [scheme, suffix] of [["light", ""], ["dark", "-dark"]]) {
     if (eyebrow instanceof HTMLElement) eyebrow.style.display = "none";
   });
   await save(p, "today", suffix);
+
+  // You: the person's own page (name, spaces, setup, reminders, backup).
+  await p.goto(`${B}/app/you`, { waitUntil: "networkidle" });
+  await p.getByRole("heading", { level: 1, name: "Emma" }).waitFor();
+  await save(p, "you", suffix);
 
   const spaceId = (name) => p.evaluate((n) => JSON.parse(localStorage.getItem("wcw-data-v1")).spaces.find((s) => s.name === n).id, name);
   const home = await spaceId("Home");
@@ -99,8 +114,10 @@ for (const [scheme, suffix] of [["light", ""], ["dark", "-dark"]]) {
     const top = await p.getByRole("tabpanel").evaluate((el) => Math.max(0, el.getBoundingClientRect().top - 92));
     await p.waitForTimeout(600);
     const png = await p.screenshot({ clip: { x: 0, y: top, width: VIEW.width, height: VIEW.height } });
-    await sharp(png).webp({ quality: 78 }).toFile(`${OUT}/${name}${suffix}.webp`);
-    console.log("✓", name + suffix);
+    if (wanted(name)) {
+      await sharp(png).webp({ quality: 78 }).toFile(`${OUT}/${name}${suffix}.webp`);
+      console.log("✓", name + suffix);
+    }
     await p.setViewportSize(VIEW);
   }
 
@@ -128,7 +145,7 @@ for (const [scheme, suffix] of [["light", ""], ["dark", "-dark"]]) {
   await save(g, "together-result", suffix);
 
   // The story picture the guest can post or send (made on the phone).
-  if (!suffix) {
+  if (!suffix && wanted("together-card")) {
     const [dl] = await Promise.all([g.waitForEvent("download"), g.getByRole("button", { name: /save for story/i }).click()]);
     await sharp(await dl.path()).resize(540).webp({ quality: 80 }).toFile(`${OUT}/together-card.webp`);
     console.log("✓ together-card");
@@ -143,7 +160,7 @@ for (const [scheme, suffix] of [["light", ""], ["dark", "-dark"]]) {
 }
 
 // ---------- Monthly budget (Pro): Home's demo budget on Today, from a Pro preview build ----------
-if (process.env.PRO_OUT) {
+if (process.env.PRO_OUT && wanted("budget")) {
   const PRO_PORT = PORT + 1;
   const { server: proServer } = await startServer(process.env.PRO_OUT, PRO_PORT);
   for (const [scheme, suffix] of [["light", ""], ["dark", "-dark"]]) {
@@ -162,6 +179,22 @@ if (process.env.PRO_OUT) {
     console.log("✓", "budget" + suffix);
   }
   proServer.close();
+}
+
+// ---------- Invite: what a guest sees when they open Emma's invite link (cloud build) ----------
+if (process.env.CLOUD_OUT && wanted("invite")) {
+  const CLOUD_PORT = PORT + 2;
+  const { server: cloudServer } = await startServer(process.env.CLOUD_OUT, CLOUD_PORT);
+  for (const [scheme, suffix] of [["light", ""], ["dark", "-dark"]]) {
+    const g = await phone(scheme);
+    // Nothing reaches a real project: the page only needs the build to have cloud switched on.
+    await g.context().route(/supabase\.co/, (r) => r.abort());
+    await g.goto(`http://localhost:${CLOUD_PORT}/app/join#t=demo-invite&n=Home&by=Emma`, { waitUntil: "networkidle" });
+    await g.getByRole("heading", { level: 1, name: /Join/ }).waitFor();
+    await g.getByLabel("Your name").fill("Sam");
+    await save(g, "invite", suffix);
+  }
+  cloudServer.close();
 }
 
 await browser.close();

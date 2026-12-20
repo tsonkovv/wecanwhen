@@ -1,6 +1,5 @@
 "use client";
 import { Banner } from "@astryxdesign/core/Banner";
-import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
 import { Heading } from "@astryxdesign/core/Heading";
 import { Icon } from "@astryxdesign/core/Icon";
@@ -12,12 +11,17 @@ import { VStack } from "@astryxdesign/core/VStack";
 import { useEffect, useState, type CSSProperties } from "react";
 import { ProOffer } from "@/components/app/ProOffer";
 import { ProTrialCard } from "@/components/app/ProExperiment";
+import { ProTrialTimeline } from "@/components/app/ProTrialTimeline";
 import { useBillingSession } from "@/lib/cloud/billingSession";
 import { glyph } from "@/components/ui/glyph";
 import { ME, useAppState } from "@/lib/store";
+import { spaceLabelById } from "@/lib/spaceName";
 import { PLAN_LIMITS } from "@/lib/domain/entitlements";
 import { haptic, prefersReducedMotion } from "@/lib/prefs";
 import { msg, tr, trc, trn } from "@/lib/i18n";
+import { ProStatusLine } from "@/components/app/ProStatusLine";
+import { Button } from "@astryxdesign/core/Button";
+import { giftsOn } from "@/lib/gift";
 import "./pro-compare.css";
 
 // Only what is built and enforced on the server is listed as included (WCW-010).
@@ -151,15 +155,18 @@ export function ProContent() {
           title={confirmed ? tr("Pro is on") : tr("You have Pro")}
           description={
             billing.proSpaces.length > 1
-              ? tr("Pro is on in {spaces}. Everyone in these spaces can now add up to {n} people.", { spaces: billing.proSpaces.map((s) => s.name).join(", "), n: PLAN_LIMITS.pro.membersPerSharedSpace })
-              : tr("Pro is on in {spaces}. Everyone in it can now add up to {n} people.", { spaces: billing.proSpaces.map((s) => s.name).join(", "), n: PLAN_LIMITS.pro.membersPerSharedSpace })
+              ? tr("Pro is on in {spaces}. Everyone in these spaces can now add up to {n} people.", { spaces: billing.proSpaces.map((x) => spaceLabelById(s?.spaces, x)).join(", "), n: PLAN_LIMITS.pro.membersPerSharedSpace })
+              : tr("Pro is on in {spaces}. Everyone in it can now add up to {n} people.", { spaces: billing.proSpaces.map((x) => spaceLabelById(s?.spaces, x)).join(", "), n: PLAN_LIMITS.pro.membersPerSharedSpace })
           }
         />
       )}
+      {billing.proSpaces.map((x) => <ProStatusLine key={x.id} spaceId={x.id} spaceName={spaceLabelById(s?.spaces, x)} />)}
       {billing.error && <Banner status="error" title={billing.error} />}
-      {trialSpace && <ProTrialCard spaceId={trialSpace.id} spaceName={trialSpace.name} />}
+      {trialSpace && <ProTrialCard spaceId={trialSpace.id} spaceName={spaceLabelById(s?.spaces, trialSpace)} />}
+      {trialSpace && <ProTrialTimeline spaceId={trialSpace.id} spaceName={spaceLabelById(s?.spaces, trialSpace)} />}
       <ProOffer session={billing.session} signedIn={billing.signedIn} />
-      <Button variant="secondary" width="100%" label={tr("Back to Today")} href="/app" />
+      {/* Gift Pro (WCW-165): off until NEXT_PUBLIC_GIFTS=true after Plamen's OK. */}
+      {giftsOn() && <Button variant="ghost" width="100%" label={tr("Give Pro as a gift")} href="/app/gift" />}
     </VStack>
   );
 }

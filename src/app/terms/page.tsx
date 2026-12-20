@@ -24,7 +24,7 @@ export default function Terms() {
   const law = fact("governingLaw");
   const mail = <a href={`mailto:${BRAND.contactEmail}`}>{BRAND.contactEmail}</a>;
   return (
-    <LegalPage title="Terms of use" updated="16 December 2026" draft={false}>
+    <LegalPage title="Terms of use" updated="19 December 2026" draft={false}>
       <p>
         These terms are the agreement between you and {company ?? `the operator of ${BRAND.name}`}
         {address && `, ${address}`}
@@ -41,7 +41,7 @@ export default function Terms() {
       <p>
         A planner for couples, households, friends, families and trips: find free time, make plans, and keep shared
         lists and costs. You can use it without an account (data stays on your device) or with an account (data syncs
-        between your devices and the members of your spaces). It is free to use today.
+        between your devices and the members of your spaces). The Free plan costs nothing; Pro is a paid upgrade, described below.
       </p>
 
       <h2>Early preview</h2>
@@ -125,7 +125,7 @@ export default function Terms() {
         14 days of buying and haven&apos;t used the Pro features yet, we refund it in full.
       </p>
 
-      <h2>Right of withdrawal</h2>
+      <h2 id="withdrawal">Right of withdrawal</h2>
       <p>
         If you buy Pro as a consumer in the EU, you may withdraw from the purchase within 14 days of the day you buy it,
         without giving a reason. To withdraw, send us a clear statement, for example an email to {mail} or the EU model

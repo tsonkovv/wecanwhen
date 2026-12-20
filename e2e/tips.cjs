@@ -60,7 +60,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
   await p.getByRole('link', { name: /Tips/ }).click();
   await p.getByRole('heading', { name: 'Tips', level: 1 }).waitFor();
   await p.waitForTimeout(900);
-  ok(await p.getByText('2 of 3 tried').isVisible(), 'Tips counts what was tried');
+  ok(await p.getByText('2 of 5 tried').isVisible(), 'Tips counts what was tried');
   const row = p.locator('[data-hold-key="practice-hold"]');
   await row.evaluate((e) => e.scrollIntoView({ block: 'center' }));
   const r = await row.boundingBox();
@@ -73,6 +73,23 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
   await p.getByRole('button', { name: 'Show tips again' }).click();
   const after = await tips();
   ok(after.off === false && after.seen.length === 0 && after.tried.includes('hold'), 'show again: tips back on, tried kept');
+
+  // Today's first tip (WCW-069 step 11): tap a day. Tapping one opens its bubble and counts.
+  const ctx2 = await b.newContext({ ...devices['iPhone 13'] });
+  await ctx2.addInitScript(() => { try { if (!localStorage.getItem('wcw-guide')) localStorage.setItem('wcw-guide', JSON.stringify({ tourDone: true, seen: '9999.0.0' })); } catch {} });
+  const q = await ctx2.newPage();
+  q.on('pageerror', (e) => errors.push(e.message));
+  await q.goto(B + '/app');
+  await q.click('text=Try it with demo data');
+  await q.goto(B + '/app');
+  await q.locator('.week-strip').evaluate((e) => e.scrollIntoView({ block: 'center' }));
+  const card2 = q.locator('.tip-card');
+  await card2.getByText('Tap a day').waitFor({ timeout: 10000 });
+  ok(true, 'Today shows the tap-a-day tip');
+  await q.locator('.week-day-btn').nth(1).click();
+  await q.getByRole('dialog').filter({ has: q.locator('.day-bubble-grid') }).waitFor();
+  ok(await q.evaluate(() => JSON.parse(localStorage.getItem('wcw-tips')).tried.includes('day-tap')), 'tapping a day counts as tried');
+  await ctx2.close();
 
   ok(errors.length === 0, 'no page errors: ' + errors.join(' | '));
   await b.close();

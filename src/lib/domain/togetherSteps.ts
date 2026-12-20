@@ -3,7 +3,7 @@
  * step name to the aggregate counter: never a name, the week, the link, an ID
  * or anything else. Keep this list in step with
  * supabase/migrations/20261214070000_together_counter.sql, 20261215010000_together_shift_steps.sql
- * 20261215130000_channel_counts.sql and 20261215210000_signup_counts.sql.
+ * 20261215130000_channel_counts.sql, 20261215210000_signup_counts.sql, 20261219160100_app_funnel.sql, 20261220060000_loop_metrics.sql and 20261220070000_recipient_moment.sql.
  * No framework imports.
  */
 export const TOGETHER_STEPS = ["link_made", "link_sent", "link_opened", "answered", "result_shared", "card_saved", "kept", "shifts_viewed", "shifts_link_made",
@@ -13,7 +13,14 @@ export const TOGETHER_STEPS = ["link_made", "link_sent", "link_opened", "answere
   // WCW-080 search intent pages: the page was opened.
   "page_groups", "page_trips", "page_groceries", "page_couples",
   // WCW-105 sign-up funnel (T-030): "Create your free account" tapped, code emailed, account made, first shared space.
-  "signup_cta", "signup_code_sent", "signup_done", "signup_space"] as const;
+  "signup_cta", "signup_code_sent", "signup_done", "signup_space",
+  // WCW-158 app funnel (T-069): first plan on a device, a plan marked as kept, a Free Together nudge sent.
+  "first_plan", "plan_kept", "link_nudged",
+  // Roadmap 2026-12-20 Batch A loop metrics: 10-second answer (A1), rota autofill and rescued plans (A2),
+  // countdown seen once a day, overlap shown and turned into a plan (A3).
+  "answer_fast", "answer_chips", "answer_resumed", "rota_autofilled", "plan_rescued", "today_open", "overlap_shown", "plan_from_overlap",
+  // P0-1 recipient moment: time to answer in buckets, best bet planned from the result, link kept going.
+  "answer_under_30s", "answer_under_60s", "answer_slow", "result_planned", "link_extended"] as const;
 export type TogetherStep = (typeof TOGETHER_STEPS)[number];
 
 export const isTogetherStep = (s: unknown): s is TogetherStep => typeof s === "string" && (TOGETHER_STEPS as readonly string[]).includes(s);

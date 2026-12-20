@@ -177,7 +177,7 @@ export const PRESET_NAME: Record<PresetId, string> = {
 /** Words that put a cost under a built-in category (English and Czech, lower case, no accents). */
 const PRESET_WORDS: Record<PresetId, string[]> = {
   rent: ["rent", "mortgage", "najem", "hypoteka", "landlord"],
-  bills: ["bill", "bills", "energy", "electricity", "power", "gas", "water", "internet", "wifi", "broadband", "phone", "mobile", "insurance", "netflix", "spotify", "subscription", "tv", "council tax", "elektrina", "plyn", "voda", "pojisteni", "inkaso", "fees", "poplatky"],
+  bills: ["bill", "bills", "energy", "energie", "energia", "energii", "electricity", "power", "gas", "water", "internet", "wifi", "broadband", "phone", "mobile", "insurance", "netflix", "spotify", "subscription", "tv", "council tax", "elektrina", "plyn", "voda", "pojisteni", "inkaso", "fees", "poplatky"],
   groceries: ["grocery", "groceries", "shop", "shopping", "supermarket", "food", "lidl", "tesco", "albert", "billa", "kaufland", "penny", "rohlik", "aldi", "market", "nakup", "potraviny"],
   eating: ["pizza", "restaurant", "dinner", "lunch", "breakfast", "takeaway", "take away", "delivery", "wolt", "foodora", "coffee", "cafe", "bar", "drinks", "sushi", "burger", "kebab", "restaurace"],
   transport: ["fuel", "petrol", "diesel", "taxi", "uber", "bolt", "train", "bus", "tram", "metro", "parking", "ticket", "car", "benzin", "jizdenka"],
@@ -258,4 +258,82 @@ export function suggestedPresets(kind: string): PresetId[] {
   if (kind === "family") return ["rent", "bills", "groceries", "kids"];
   if (kind === "household") return ["rent", "bills", "groceries"];
   return ["groceries", "eating", "transport", "fun"];
+}
+
+/* ---------------- notes under the headline (WCW-150) ---------------- */
+
+/** What was spent in `month` up to and including day `day` (1-based), in one currency. */
+export function spentByDay(expenses: readonly BudgetExpense[], currency: Currency, month: string, day: number): number {
+  return expenses.reduce((s, e) => s + (e.currency === currency && monthOf(e.date) === month && Number(e.date.slice(8, 10)) <= day ? e.totalMinor : 0), 0);
+}
+
+/**
+ * One short thing worth knowing about the month, beyond the headline. Ids are
+ * category ids; the card turns them into names and sentences.
+ *  - over-line: a line went past its plan (the biggest overrun).
+ *  - unsorted: costs that match no line (shown when they matter: over budget, or a big share).
+ *  - due: fixed lines (rent, bills) planned but not paid yet this month.
+ *  - pace: where the month ends if day-to-day spending keeps its pace (vsPlan 0 = about on plan).
+ *  - last-month: spent so far against the same day last month (0 never shows).
+ */
+export type BudgetNote =
+  | { kind: "over-line"; id: string; overMinor: number }
+  | { kind: "unsorted"; minor: number }
+  | { kind: "due"; lines: { id: string; minor: number }[]; minor: number }
+  | { kind: "pace"; endMinor: number; vsPlanMinor: number }
+  | { kind: "last-month"; month: string; diffMinor: number };
+
+/**
+ * The notes for the card, most useful first, at most `max`. Pure: the card
+ * passes this month's category scores and which lines are fixed (rent, bills).
+ */
+export function budgetNotes(input: {
+  expenses: readonly BudgetExpense[];
+  currency: Currency;
+  month: string;
+  /** Today's day of the month (1-based). */
+  day: number;
+  budgetMinor: number;
+  cats: readonly CategoryScore[];
+  fixedIds: ReadonlySet<string>;
+  max?: number;
+}): BudgetNote[] {
+  const { expenses, currency, month, day, budgetMinor, cats, fixedIds } = input;
+  const days = daysInMonth(month);
+  const spent = spentByDay(expenses, currency, month, days);
+  const out: BudgetNote[] = [];
+  const over = spent > budgetMinor;
+
+  const overLine = cats
+    .filter((c) => c.id !== OTHER_ID && c.plannedMinor > 0 && c.spentMinor > c.plannedMinor)
+    .sort((a, b) => b.spentMinor - b.plannedMinor - (a.spentMinor - a.plannedMinor))[0];
+  if (overLine) out.push({ kind: "over-line", id: overLine.id, overMinor: overLine.spentMinor - overLine.plannedMinor });
+
+  const other = cats.find((c) => c.id === OTHER_ID)?.spentMinor ?? 0;
+  if (other > 0 && cats.length > 1 && (over || other * 4 >= spent)) out.push({ kind: "unsorted", minor: other });
+
+  // Not paid yet: nothing or under half of the planned amount (a bill a little under plan is paid, not due).
+  const due = cats.filter((c) => fixedIds.has(c.id) && c.spentMinor * 2 < c.plannedMinor);
+  if (due.length && day < days) out.push({ kind: "due", lines: due.map((c) => ({ id: c.id, minor: c.plannedMinor - c.spentMinor })), minor: due.reduce((s, c) => s + c.plannedMinor - c.spentMinor, 0) });
+
+  // Pace: day-to-day spend so far, carried to the month's end, plus the fixed lines as planned (or as paid, if more).
+  const fixedPlanned = cats.filter((c) => fixedIds.has(c.id)).reduce((s, c) => s + c.plannedMinor, 0);
+  const fixedSpent = cats.filter((c) => fixedIds.has(c.id)).reduce((s, c) => s + c.spentMinor, 0);
+  const toDate = spentByDay(expenses, currency, month, day);
+  const flexSpent = toDate - Math.min(fixedSpent, toDate);
+  if (!over && day >= 5 && day < days && flexSpent > 0) {
+    const endMinor = Math.round((flexSpent * days) / day) + Math.max(fixedPlanned, fixedSpent);
+    const d = endMinor - budgetMinor;
+    out.push({ kind: "pace", endMinor, vsPlanMinor: notable(d, budgetMinor) ? d : 0 });
+  }
+
+  const prev = prevMonth(month);
+  const hadPrev = expenses.some((e) => e.currency === currency && monthOf(e.date) === prev);
+  if (hadPrev) {
+    const then = spentByDay(expenses, currency, prev, Math.min(day, daysInMonth(prev)));
+    const d = toDate - then;
+    if (notable(d, then)) out.push({ kind: "last-month", month: prev, diffMinor: d });
+  }
+
+  return out.slice(0, input.max ?? 2);
 }

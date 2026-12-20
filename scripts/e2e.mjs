@@ -9,14 +9,22 @@
  *   4. e2e/contrast.cjs text contrast (WCAG AA) in light, system dark and Dark setting
  *      e2e/site-languages.cjs /cs /pl /uk /bg landing, browser-language redirect, hreflang, D86 prices, short page
  *   5. e2e/together.cjs Free Together link: sender, guest, card, plan, keep as a space
+ *      e2e/recipient.cjs  P0-1: /t before scripts + link preview tags, answer/result phone+desktop, status card + extend
  *   6. e2e/guide.cjs   first-run tour and What's new: spotlight, skip, replay, updates
  *   7. e2e/settings.cjs Settings: accent, text size, motion, clock, week start, features, start screen
  *   8. e2e/fill.cjs     Fast availability entry: copy a day, repeat last week, .ics busy import, shift patterns, /shifts, /promise
  *   9. e2e/whosin.cjs   Who's in on a plan: going/maybe/can't, cost split between the people going
+ *      e2e/poll-card.cjs  Decided polls: Share the result, card preview, Light/Dark, initials, share sheet
  *  10. e2e/notify.cjs   Notifications: never asked on load or signed out; Notifications page
  *  11. e2e/paint.cjs    Paint shifts: drag and finger-drag paint, tap off, eraser, Undo, own buttons
  *  12. e2e/today.cjs    Today cards: order by kind of space; Arrange Today (Pro, or NEXT_PUBLIC_PRO_PREVIEW=1)
  *      e2e/today-empty.cjs  Empty Today sections: one row to type into, Return adds, Undo
+ *      e2e/kept.cjs     Did it happen? after a shared plan: kept count, no guilt + new time
+ *      e2e/sunday.cjs   Sunday minute: opt-in on a Sunday, pick one plan, steps aside once there is one
+ *      e2e/loop.cjs     Roadmap Batch A: countdown to together, a plan a shift killed moves to the new best bet, a rota that keeps going
+ *      e2e/rested.cjs   Roadmap B1: sleep after a night shift never offered (Today, Find time); Pro golden hour
+ *      e2e/recap.cjs    Roadmap C1: last month together on Today in the first week, share picture, no names
+ *      e2e/empty-examples.cjs  Empty lists in a space: one example added in one tap
  *      e2e/phone-fit.cjs    A new person's Today fits 320/375/390 px phones in every language
  *  13. e2e/todos.cjs    Detailed to-dos: details on the list, New for you, Calendar, Find time busy, Pro hint
  *  15. e2e/replay.cjs   While you were away: others' list changes replay on open; own edits don't; tap skips; reduced motion
@@ -30,6 +38,7 @@
  *  18. e2e/swipe-rule.cjs One swipe rule on every list: right to left deletes, left to right Edit and More
  *  19. e2e/language.cjs  App languages: Settings → Language, no English flash on reload, Cyrillic font
  *  20. e2e/tab-bar.cjs   Tab bar: the tab you are on opens to show its name, fits at 320 px in every language
+ *      e2e/install-demo.cjs Home Screen install, played: on the landing and in the app; steps, taps, reduced motion, 320 px
  *  21. e2e/tips.cjs      Tips for hidden features: shown once beside the thing, tried counts, Tips page
  * Set BASE_URL to run flow.cjs against an already running server instead.
  * Set SCREENSHOT_DIR to keep screenshots out of docs/ (CI does).
@@ -63,12 +72,15 @@ console.log("\n▶ Website languages and the short landing");
 failed += (await run("e2e/site-languages.cjs")) ? 1 : 0;
 console.log("\n▶ Free Together link");
 failed += (await run("e2e/together.cjs")) ? 1 : 0;
+failed += (await run("e2e/recipient.cjs")) ? 1 : 0;
 console.log("\n▶ tour and What’s new");
 failed += (await run("e2e/guide.cjs")) ? 1 : 0;
 console.log("\n▶ Settings and personalisation");
 failed += (await run("e2e/settings.cjs")) ? 1 : 0;
 console.log("\n▶ Fast availability entry");
 failed += (await run("e2e/fill.cjs")) ? 1 : 0;
+console.log("\n▶ Decided polls share as a card");
+failed += (await run("e2e/poll-card.cjs")) ? 1 : 0;
 console.log("\n▶ Who’s in on plans");
 failed += (await run("e2e/whosin.cjs")) ? 1 : 0;
 console.log("\n▶ Notifications");
@@ -79,6 +91,12 @@ console.log("\n▶ Today cards");
 failed += (await run("e2e/today.cjs")) ? 1 : 0;
 console.log("\n▶ Today empty states");
 failed += (await run("e2e/today-empty.cjs")) ? 1 : 0;
+failed += (await run("e2e/kept.cjs")) ? 1 : 0;
+failed += (await run("e2e/sunday.cjs")) ? 1 : 0;
+failed += (await run("e2e/loop.cjs")) ? 1 : 0;
+failed += (await run("e2e/rested.cjs")) ? 1 : 0;
+failed += (await run("e2e/recap.cjs")) ? 1 : 0;
+failed += (await run("e2e/empty-examples.cjs")) ? 1 : 0;
 failed += (await run("e2e/phone-fit.cjs")) ? 1 : 0;
 console.log("\n▶ Detailed shared to-dos");
 failed += (await run("e2e/todos.cjs")) ? 1 : 0;
@@ -104,6 +122,8 @@ console.log("\n▶ Tab bar with expanding labels");
 failed += (await run("e2e/tab-bar.cjs")) ? 1 : 0;
 console.log("\n▶ Tips for hidden features");
 failed += (await run("e2e/tips.cjs")) ? 1 : 0;
+console.log("\n▶ Home Screen install, played");
+failed += (await run("e2e/install-demo.cjs")) ? 1 : 0;
 server?.close();
 console.log(failed ? `\n✗ ${failed} e2e suite(s) failed` : "\n✓ e2e suites passed");
 process.exit(failed ? 1 : 0);

@@ -350,6 +350,11 @@ button.chip { cursor: pointer; font-family: inherit; }
 .kind-card { border: 2px solid var(--border); background: var(--surface); border-radius: 18px; padding: 14px; text-align: left; display: flex; flex-direction: column; gap: 2px; cursor: pointer; font: inherit; color: var(--text); min-height: 110px; }
 .kind-card[aria-pressed="true"] { border-color: var(--primary); background: color-mix(in srgb, var(--periwinkle) 30%, var(--surface)); }
 .kind-emoji { font-size: 26px; margin-bottom: 4px; }
+.skeleton-screen { display: grid; gap: 0.75rem; }
+.skeleton-screen .skeleton { display: block; }
+.skeleton-screen .skeleton-title { height: 2rem; width: 55%; }
+.skeleton-screen .skeleton-line { height: 0.875rem; width: 80%; }
+.skeleton-screen .skeleton-card { height: 7.5rem; }
 .skeleton { height: 60vh; border-radius: var(--radius); background: linear-gradient(90deg, var(--surface), var(--unknown), var(--surface)); background-size: 200% 100%; animation: shimmer 1.2s infinite linear; }
 @keyframes shimmer { to { background-position: -200% 0; } }
 @media (prefers-reduced-motion: reduce) { .skeleton { animation: none; } }
@@ -502,105 +507,225 @@ p, .caption, .lead { text-wrap: pretty; }
 }
 } /* @layer app */
 
-/* Styles (WCW-086, src/lib/prefs.ts LOOKS): each is a whole palette, the page, cards,
-   sheets, glass, lines, text and accent, plus a quiet pattern behind the page, in light
-   and dark. Every text pair keeps 4.5:1 (e2e/contrast.cjs checks each style). These
-   come before the accent rules below on purpose: an accent picked in Settings wins
-   over the style's own; the first swatch ("plum") follows the style.
-   The pattern is a fixed layer under the app (.shell::before), never a
-   background-image on a text container. */
-html[data-look="dusk"] body:has(.shell) { background: light-dark(#F3EEFB, #15122A); }
-html[data-look="meadow"] body:has(.shell) { background: light-dark(#EEF3E4, #121A14); }
-html[data-look="sky"] body:has(.shell) { background: light-dark(#E9F1FA, #0E1621); }
-html[data-look="sand"] body:has(.shell) { background: light-dark(#F7EFE2, #1C1712); }
-/* Free time on Today (WCW-086): the hero "Next shared time" card, the week strip and
-   the hours strip take each style's own "free" tint, chosen to sit in its palette and
-   stay apart from its accent. Meadow keeps the brand lime. Space colour dots don't change. */
+/* Styles (WCW-086, redrawn in WCW-152; src/lib/prefs.ts LOOKS): each is a whole palette,
+   the page, cards, sheets, glass, lines, text and accent, plus a quiet pattern behind the
+   page, in light and dark. Each style pairs two colours that belong together rather than
+   one hue in lighter and darker shades: the accent (buttons, selected) and the "free
+   time" tint on Today sit on opposite sides of the wheel. Every text pair keeps 4.5:1
+   (e2e/contrast.cjs checks each style). These come before the accent rules below on
+   purpose: an accent picked in Settings wins over the style's own; the first swatch
+   ("plum") follows the style. The pattern is a fixed layer under the app
+   (.shell::before), never a background-image on a text container. */
+html[data-look="dusk"] body:has(.shell) { background: light-dark(#F2F0F9, #121428); }
+html[data-look="meadow"] body:has(.shell) { background: light-dark(#EFF2E9, #101712); }
+html[data-look="sky"] body:has(.shell) { background: light-dark(#EBF2F9, #0D1520); }
+html[data-look="sand"] body:has(.shell) { background: light-dark(#F6F0E6, #1B1712); }
+/* Free time on Today: the hero "Next shared time" card, the week strip and the hours
+   strip take each style's own "free" tint. Paper keeps the brand lime. At night a yellow
+   or orange fill turns olive or brown, so dark mode sets the free colour's text and
+   edge on a deep jewel tone (Paper: lime on pine) instead. Space colour dots don't change. */
+html:not([data-look]) .shell .today-widget, html:not([data-look]) .shell .week-strip {
+  --color-background-green: light-dark(#F2F8C9, #12372A); --color-border-green: light-dark(#C9D86A, #6D853F);
+  --color-text-green: light-dark(#3B5000, #EEF6B8); --color-icon-green: light-dark(#4A6400, #DDEB8A);
+}
+/* Dusk: indigo ink with an apricot free-time glow (a sunset). */
 html[data-look="dusk"] .shell .today-widget, html[data-look="dusk"] .shell .week-strip {
-  --color-background-green: light-dark(#FBE6EE, #43233A); --color-border-green: light-dark(#E7A9C0, #8E4D6E);
-  --color-text-green: light-dark(#6E1F3F, #FBE0EA); --color-icon-green: light-dark(#9A2C57, #F3B3CB);
+  --color-background-green: light-dark(#FFE6D2, #4E211A); --color-border-green: light-dark(#F5B98C, #A7693C);
+  --color-text-green: light-dark(#5C2C0C, #FFE2CC); --color-icon-green: light-dark(#8A4515, #F7BC8E);
 }
+/* Meadow: deep forest green with blossom-pink free time. */
+html[data-look="meadow"] .shell .today-widget, html[data-look="meadow"] .shell .week-strip {
+  --color-background-green: light-dark(#FCE3EA, #481A37); --color-border-green: light-dark(#EFAFC2, #A8607D);
+  --color-text-green: light-dark(#6B1D3B, #FCDCE7); --color-icon-green: light-dark(#962B55, #F4B2C9);
+}
+/* Sky: cobalt blue with lemon free time (a clear morning). */
 html[data-look="sky"] .shell .today-widget, html[data-look="sky"] .shell .week-strip {
-  --color-background-green: light-dark(#DDF3EF, #173A37); --color-border-green: light-dark(#8FD3C6, #3F7F75);
-  --color-text-green: light-dark(#0F4A42, #D2F2EC); --color-icon-green: light-dark(#17695D, #9FDCD1);
+  --color-background-green: light-dark(#FFF3BF, #0E334F); --color-border-green: light-dark(#E8CF62, #8D792A);
+  --color-text-green: light-dark(#4F3F00, #FFF0B0); --color-icon-green: light-dark(#6E5800, #F0D768);
 }
+/* Sand: sea teal on sand with lilac free time. */
 html[data-look="sand"] .shell .today-widget, html[data-look="sand"] .shell .week-strip {
-  --color-background-green: light-dark(#F6EBC8, #3E3519); --color-border-green: light-dark(#DDC27A, #8A7533);
-  --color-text-green: light-dark(#5A4410, #F6EBC8); --color-icon-green: light-dark(#7A5C12, #E9D27F);
+  --color-background-green: light-dark(#EEE5FB, #372552); --color-border-green: light-dark(#C9B3EE, #846CAD);
+  --color-text-green: light-dark(#3B2160, #EDE3FC); --color-icon-green: light-dark(#5B3A92, #CDB5F3);
 }
 html[data-look] .shell .today-widget .swatch-dot.hue-green { background: light-dark(#C9D86A, #6B7A2E); }
 /* The brand-purple icon tiles (bell, preview date, Pro star) follow the style's accent. */
 html[data-look] .shell .tile.hue-purple { background: color-mix(in oklch, var(--color-accent) 14%, var(--color-background-surface)); color: var(--color-text-accent); }
 /* The page edge, safe areas and overscroll take the style's page colour too. */
-html[data-look="dusk"]:has(.shell) { background: light-dark(#F3EEFB, #15122A); }
-html[data-look="meadow"]:has(.shell) { background: light-dark(#EEF3E4, #121A14); }
-html[data-look="sky"]:has(.shell) { background: light-dark(#E9F1FA, #0E1621); }
-html[data-look="sand"]:has(.shell) { background: light-dark(#F7EFE2, #1C1712); }
+html[data-look="dusk"]:has(.shell) { background: light-dark(#F2F0F9, #121428); }
+html[data-look="meadow"]:has(.shell) { background: light-dark(#EFF2E9, #101712); }
+html[data-look="sky"]:has(.shell) { background: light-dark(#EBF2F9, #0D1520); }
+html[data-look="sand"]:has(.shell) { background: light-dark(#F6F0E6, #1B1712); }
 
-[data-look-swatch="paper"] { --color-background-body: light-dark(#FFF7F3, #1A1225); --look-pattern: none; --look-accent: light-dark(#3F2766, #C9A7F2); }
+[data-look-swatch="paper"] { --color-background-body: light-dark(#FFF7F3, #1A1225); --look-accent: light-dark(#3F2766, #C9A7F2); --look-free: light-dark(#E6F29A, #C9D86A); }
 
 html[data-look="dusk"] [data-astryx-theme], [data-look-swatch="dusk"] {
-  --color-background-body: light-dark(#F3EEFB, #15122A);
-  --color-background-surface: light-dark(#FDFBFF, #221D3D); --color-background-card: light-dark(#FDFBFF, #221D3D); --color-background-popover: light-dark(#FFFFFF, #28224A);
-  --color-background-muted: light-dark(#ECE4F7, #2D2650); --color-skeleton: light-dark(#ECE4F7, #2D2650); --color-track: light-dark(#E4DAF2, #3A3160);
-  --color-border: light-dark(#E4DAF2, #3A3160); --color-border-emphasized: light-dark(#D2C4EA, #4C4278); --color-border-control: light-dark(#A99CC8, #6E62A0);
-  --color-text-primary: light-dark(#221A45, #F5F2FF); --color-icon-primary: light-dark(#221A45, #F5F2FF);
-  --color-text-secondary: light-dark(#5E5780, #BDB6DA); --color-icon-secondary: light-dark(#5E5780, #BDB6DA); --color-text-disabled: light-dark(#ABA3C4, #6A6390);
-  --look-accent: light-dark(#34449E, #A9B6FF);
-  --color-accent: light-dark(#34449E, #A9B6FF); --color-on-accent: light-dark(#FFFFFF, #141A44);
-  --color-text-accent: light-dark(#34449E, #BCC6FF); --color-icon-accent: light-dark(#34449E, #BCC6FF);
+  --color-background-body: light-dark(#F2F0F9, #121428);
+  --color-background-surface: light-dark(#FCFBFF, #1C1F3B); --color-background-card: light-dark(#FCFBFF, #1C1F3B); --color-background-popover: light-dark(#FFFFFF, #23274A);
+  --color-background-muted: light-dark(#E9E6F5, #262A4C); --color-skeleton: light-dark(#E9E6F5, #262A4C); --color-track: light-dark(#E1DDF0, #31365C);
+  --color-border: light-dark(#E1DDF0, #31365C); --color-border-emphasized: light-dark(#CCC6E6, #434A78); --color-border-control: light-dark(#9E98C2, #6A70A0);
+  --color-text-primary: light-dark(#1B1D45, #F3F3FF); --color-icon-primary: light-dark(#1B1D45, #F3F3FF);
+  --color-text-secondary: light-dark(#555879, #B9BCDB); --color-icon-secondary: light-dark(#555879, #B9BCDB); --color-text-disabled: light-dark(#A9A9C6, #63668E);
+  --look-accent: light-dark(#2F3A8F, #AEBBFF); --look-free: light-dark(#F5B98C, #F7BC8E);
+  --color-accent: light-dark(#2F3A8F, #AEBBFF); --color-on-accent: light-dark(#FFFFFF, #161B47);
+  --color-text-accent: light-dark(#313C96, #C0CAFF); --color-icon-accent: light-dark(#313C96, #C0CAFF);
   --color-accent-muted: color-mix(in oklch, var(--color-accent) 22%, transparent); --focus-outline-color: var(--color-accent);
-  --look-ink: light-dark(rgba(52, 68, 158, .14), rgba(169, 182, 255, .10));
-  --look-pattern: radial-gradient(circle at 1px 1px, var(--look-ink) 1px, transparent 1.5px);
-  --look-size: 18px 18px;
 }
 
 html[data-look="meadow"] [data-astryx-theme], [data-look-swatch="meadow"] {
-  --color-background-body: light-dark(#EEF3E4, #121A14);
-  --color-background-surface: light-dark(#FBFDF7, #1B261E); --color-background-card: light-dark(#FBFDF7, #1B261E); --color-background-popover: light-dark(#FFFFFF, #212E25);
-  --color-background-muted: light-dark(#E4EBD6, #243228); --color-skeleton: light-dark(#E4EBD6, #243228); --color-track: light-dark(#DDE5CF, #2E3E32);
-  --color-border: light-dark(#DDE5CF, #2E3E32); --color-border-emphasized: light-dark(#C9D5B7, #3D5142); --color-border-control: light-dark(#A3B192, #5E7562);
-  --color-text-primary: light-dark(#1C2B1F, #EEF5EC); --color-icon-primary: light-dark(#1C2B1F, #EEF5EC);
-  --color-text-secondary: light-dark(#526152, #B3C4B3); --color-icon-secondary: light-dark(#526152, #B3C4B3); --color-text-disabled: light-dark(#A6B2A2, #5F6E60);
-  --look-accent: light-dark(#2C5A37, #9ED6A8);
-  --color-accent: light-dark(#2C5A37, #9ED6A8); --color-on-accent: light-dark(#FFFFFF, #0E2414);
-  --color-text-accent: light-dark(#2C6439, #ADE0B6); --color-icon-accent: light-dark(#2C6439, #ADE0B6);
+  --color-background-body: light-dark(#EFF2E9, #101712);
+  --color-background-surface: light-dark(#FBFDF8, #18221B); --color-background-card: light-dark(#FBFDF8, #18221B); --color-background-popover: light-dark(#FFFFFF, #1F2B22);
+  --color-background-muted: light-dark(#E5EBDC, #222E25); --color-skeleton: light-dark(#E5EBDC, #222E25); --color-track: light-dark(#DCE3D2, #2C3A2F);
+  --color-border: light-dark(#DCE3D2, #2C3A2F); --color-border-emphasized: light-dark(#C6D2B8, #3B4E3F); --color-border-control: light-dark(#9FAE91, #5B735F);
+  --color-text-primary: light-dark(#1A2A1E, #EDF5EE); --color-icon-primary: light-dark(#1A2A1E, #EDF5EE);
+  --color-text-secondary: light-dark(#4F5F51, #B1C3B3); --color-icon-secondary: light-dark(#4F5F51, #B1C3B3); --color-text-disabled: light-dark(#A5B1A2, #5D6C5F);
+  --look-accent: light-dark(#24513A, #9ED6B0); --look-free: light-dark(#EFAFC2, #F4B2C9);
+  --color-accent: light-dark(#24513A, #9ED6B0); --color-on-accent: light-dark(#FFFFFF, #0C2416);
+  --color-text-accent: light-dark(#255B40, #AEE0BE); --color-icon-accent: light-dark(#255B40, #AEE0BE);
   --color-accent-muted: color-mix(in oklch, var(--color-accent) 22%, transparent); --focus-outline-color: var(--color-accent);
-  --look-ink: light-dark(rgba(44, 90, 55, .09), rgba(158, 214, 168, .06));
-  --look-pattern: repeating-linear-gradient(135deg, var(--look-ink) 0 1px, transparent 1px 12px);
-  --look-size: auto;
 }
 
 html[data-look="sky"] [data-astryx-theme], [data-look-swatch="sky"] {
-  --color-background-body: light-dark(#E9F1FA, #0E1621);
-  --color-background-surface: light-dark(#FAFCFF, #17212F); --color-background-card: light-dark(#FAFCFF, #17212F); --color-background-popover: light-dark(#FFFFFF, #1D2938);
-  --color-background-muted: light-dark(#DEE9F5, #1F2C3D); --color-skeleton: light-dark(#DEE9F5, #1F2C3D); --color-track: light-dark(#D6E3F0, #283849);
-  --color-border: light-dark(#D6E3F0, #283849); --color-border-emphasized: light-dark(#C0D3E7, #35485E); --color-border-control: light-dark(#9AB0C8, #566B85);
-  --color-text-primary: light-dark(#14273D, #EEF4FA); --color-icon-primary: light-dark(#14273D, #EEF4FA);
-  --color-text-secondary: light-dark(#4F6077, #AFBFD1); --color-icon-secondary: light-dark(#4F6077, #AFBFD1); --color-text-disabled: light-dark(#A3B2C4, #5E6D80);
-  --look-accent: light-dark(#1D4C82, #93C3F5);
-  --color-accent: light-dark(#1D4C82, #93C3F5); --color-on-accent: light-dark(#FFFFFF, #0A1F38);
+  --color-background-body: light-dark(#EBF2F9, #0D1520);
+  --color-background-surface: light-dark(#FAFCFF, #15202E); --color-background-card: light-dark(#FAFCFF, #15202E); --color-background-popover: light-dark(#FFFFFF, #1B2838);
+  --color-background-muted: light-dark(#DFE9F4, #1E2B3B); --color-skeleton: light-dark(#DFE9F4, #1E2B3B); --color-track: light-dark(#D5E2EF, #273748);
+  --color-border: light-dark(#D5E2EF, #273748); --color-border-emphasized: light-dark(#BED1E5, #34475C); --color-border-control: light-dark(#97AEC6, #556A83);
+  --color-text-primary: light-dark(#13263C, #EDF3FA); --color-icon-primary: light-dark(#13263C, #EDF3FA);
+  --color-text-secondary: light-dark(#4D5E75, #AEBED0); --color-icon-secondary: light-dark(#4D5E75, #AEBED0); --color-text-disabled: light-dark(#A2B1C3, #5D6C7F);
+  --look-accent: light-dark(#1D4F86, #93C3F5); --look-free: light-dark(#E8CF62, #F0D768);
+  --color-accent: light-dark(#1D4F86, #93C3F5); --color-on-accent: light-dark(#FFFFFF, #0A1F38);
   --color-text-accent: light-dark(#1D5592, #A8CFF7); --color-icon-accent: light-dark(#1D5592, #A8CFF7);
   --color-accent-muted: color-mix(in oklch, var(--color-accent) 22%, transparent); --focus-outline-color: var(--color-accent);
-  --look-ink: light-dark(rgba(29, 76, 130, .08), rgba(147, 195, 245, .055));
-  --look-pattern: linear-gradient(var(--look-ink) 1px, transparent 1px), linear-gradient(90deg, var(--look-ink) 1px, transparent 1px);
-  --look-size: 24px 24px;
 }
 
 html[data-look="sand"] [data-astryx-theme], [data-look-swatch="sand"] {
-  --color-background-body: light-dark(#F7EFE2, #1C1712);
-  --color-background-surface: light-dark(#FFFCF6, #27211A); --color-background-card: light-dark(#FFFCF6, #27211A); --color-background-popover: light-dark(#FFFFFF, #2E271F);
-  --color-background-muted: light-dark(#F0E5D2, #322A21); --color-skeleton: light-dark(#F0E5D2, #322A21); --color-track: light-dark(#EADDC8, #3E352A);
-  --color-border: light-dark(#EADDC8, #3E352A); --color-border-emphasized: light-dark(#DDCAAB, #52473A); --color-border-control: light-dark(#BCA88A, #7A6A56);
-  --color-text-primary: light-dark(#2E2116, #F8F1E8); --color-icon-primary: light-dark(#2E2116, #F8F1E8);
-  --color-text-secondary: light-dark(#67574A, #C7B8A6); --color-icon-secondary: light-dark(#67574A, #C7B8A6); --color-text-disabled: light-dark(#B9AC9C, #73675A);
-  --look-accent: light-dark(#873C1D, #F2B38E);
-  --color-accent: light-dark(#873C1D, #F2B38E); --color-on-accent: light-dark(#FFFFFF, #3A1608);
-  --color-text-accent: light-dark(#8F411F, #F5BF9E); --color-icon-accent: light-dark(#8F411F, #F5BF9E);
+  --color-background-body: light-dark(#F6F0E6, #1B1712);
+  --color-background-surface: light-dark(#FFFCF7, #26211B); --color-background-card: light-dark(#FFFCF7, #26211B); --color-background-popover: light-dark(#FFFFFF, #2D2720);
+  --color-background-muted: light-dark(#EFE6D6, #312A22); --color-skeleton: light-dark(#EFE6D6, #312A22); --color-track: light-dark(#E8DECB, #3D352B);
+  --color-border: light-dark(#E8DECB, #3D352B); --color-border-emphasized: light-dark(#DACBB0, #51473A); --color-border-control: light-dark(#BAA98D, #796A57);
+  --color-text-primary: light-dark(#2C2218, #F7F1E8); --color-icon-primary: light-dark(#2C2218, #F7F1E8);
+  --color-text-secondary: light-dark(#66584A, #C6B8A7); --color-icon-secondary: light-dark(#66584A, #C6B8A7); --color-text-disabled: light-dark(#B8AC9D, #72675B);
+  --look-accent: light-dark(#17595A, #8ED3CC); --look-free: light-dark(#C9B3EE, #CDB5F3);
+  --color-accent: light-dark(#17595A, #8ED3CC); --color-on-accent: light-dark(#FFFFFF, #0B2A29);
+  --color-text-accent: light-dark(#176263, #A0DCD6); --color-icon-accent: light-dark(#176263, #A0DCD6);
   --color-accent-muted: color-mix(in oklch, var(--color-accent) 22%, transparent); --focus-outline-color: var(--color-accent);
-  --look-ink: light-dark(rgba(135, 60, 29, .05), rgba(242, 179, 142, .035));
-  --look-pattern: repeating-linear-gradient(0deg, var(--look-ink) 0 1px, transparent 1px 4px), repeating-linear-gradient(90deg, var(--look-ink) 0 1px, transparent 1px 4px);
+}
+
+
+
+
+
+/* Liquid Glass (WCW-152, Plamen 2026-12-18: "come close to Apple Liquid Glass with
+   different tones", then "do it better"). Every style, Paper included, is a wallpaper
+   of four colour glows on a fixed layer under the app (.shell::before, never an image
+   behind text) and the app's surfaces are glass over it:
+   - cards: a see-through fill, the backdrop saturated so the glow's colour comes through
+     (vibrancy), a light-catching edge (bright top-left, soft bottom-right) and a lift;
+   - chips, fields and secondary buttons: thinner glass (the surface token);
+   - tab bar, sheets, popovers: their own blurred glass, a little thicker;
+   - accent buttons: tinted glass with a gloss line and an inner shade.
+   Grey and accent text are a step stronger per style so 4.5:1 holds on the brightest
+   spot where two glows overlap, under a card or straight on the page. contrast.cjs
+   measures against the base colour, so the glows were checked by hand (WCW-152 PR).
+   Under prefers-reduced-transparency everything goes solid again (below). */
+html:not([data-look]) body:has(.shell), html:not([data-look]):has(.shell) { background: light-dark(#F8F3F8, #140E1D); }
+html:not([data-look]) .shell, [data-look-swatch="paper"] {
+  --look-pattern: radial-gradient(75% 60% at 0% 0%, light-dark(#B99BFFCC, #6A35C09E), transparent 70%), radial-gradient(70% 55% at 100% 30%, light-dark(#FFA987CC, #A0405F9E), transparent 70%), radial-gradient(80% 55% at 0% 78%, light-dark(#FF9ED8CC, #3B3FA89E), transparent 70%), radial-gradient(70% 50% at 100% 100%, light-dark(#A9C8FFCC, #8A35909E), transparent 70%);
   --look-size: auto;
+}
+html:not([data-look]) .shell {
+  --color-background-card: light-dark(rgba(255, 255, 255, 0.5), color-mix(in oklch, #261B36 50%, transparent));
+  --color-background-surface: light-dark(rgba(255, 255, 255, .55), color-mix(in oklch, #261B36 55%, transparent));
+  --color-background-muted: light-dark(rgba(255, 255, 255, .34), color-mix(in oklch, #261B36 36%, transparent));
+  --glass-fill: light-dark(rgba(255, 255, 255, .6), color-mix(in oklch, #261B36 66%, transparent));
+  --glass-fill-thick: light-dark(rgba(255, 255, 255, .8), color-mix(in oklch, #261B36 84%, transparent));
+  --color-text-secondary: light-dark(#433A57, #D6CCE6); --color-icon-secondary: light-dark(#433A57, #D6CCE6);
+  --color-text-accent: light-dark(#3A2270, #E2D0FA); --color-icon-accent: light-dark(#3A2270, #E2D0FA);
+}
+html:not([data-look]) .shell .today-widget, html:not([data-look]) .shell .week-strip {
+  --color-background-green: light-dark(color-mix(in oklch, #F2F8C9 70%, transparent), color-mix(in oklch, #12372A 76%, transparent));
+}
+html[data-look="dusk"] .shell, [data-look-swatch="dusk"] {
+  --look-pattern: radial-gradient(75% 60% at 0% 0%, light-dark(#8C9BFFCC, #3D4CD09E), transparent 70%), radial-gradient(70% 55% at 100% 30%, light-dark(#FF9C86CC, #A3404F9E), transparent 70%), radial-gradient(80% 55% at 0% 78%, light-dark(#C59BFFCC, #6A3ACB9E), transparent 70%), radial-gradient(70% 50% at 100% 100%, light-dark(#FFC37ACC, #8A53209E), transparent 70%);
+  --look-size: auto;
+}
+html[data-look="dusk"] .shell {
+  --color-background-card: light-dark(rgba(255, 255, 255, 0.5), color-mix(in oklch, #1C1F3B 50%, transparent));
+  --color-background-surface: light-dark(rgba(255, 255, 255, .55), color-mix(in oklch, #1C1F3B 55%, transparent));
+  --color-background-muted: light-dark(rgba(255, 255, 255, .34), color-mix(in oklch, #1C1F3B 36%, transparent));
+  --glass-fill: light-dark(rgba(255, 255, 255, .6), color-mix(in oklch, #1C1F3B 66%, transparent));
+  --glass-fill-thick: light-dark(rgba(255, 255, 255, .8), color-mix(in oklch, #1C1F3B 84%, transparent));
+  --color-text-secondary: light-dark(#353858, #CDD0EA); --color-icon-secondary: light-dark(#353858, #CDD0EA);
+  --color-text-accent: light-dark(#212970, #CDD5FF); --color-icon-accent: light-dark(#212970, #CDD5FF);
+}
+html[data-look="dusk"] .shell .today-widget, html[data-look="dusk"] .shell .week-strip {
+  --color-background-green: light-dark(color-mix(in oklch, #FFE6D2 70%, transparent), color-mix(in oklch, #4E211A 76%, transparent));
+}
+html[data-look="meadow"] .shell, [data-look-swatch="meadow"] {
+  --look-pattern: radial-gradient(75% 60% at 0% 0%, light-dark(#8EE0A8CC, #1B6B449E), transparent 70%), radial-gradient(70% 55% at 100% 30%, light-dark(#D4F06ACC, #4A6A169E), transparent 70%), radial-gradient(80% 55% at 0% 78%, light-dark(#7FD9D0CC, #10685F9E), transparent 70%), radial-gradient(70% 50% at 100% 100%, light-dark(#BFE8FFCC, #20507F9E), transparent 70%);
+  --look-size: auto;
+}
+html[data-look="meadow"] .shell {
+  --color-background-card: light-dark(rgba(255, 255, 255, 0.5), color-mix(in oklch, #18221B 50%, transparent));
+  --color-background-surface: light-dark(rgba(255, 255, 255, .55), color-mix(in oklch, #18221B 55%, transparent));
+  --color-background-muted: light-dark(rgba(255, 255, 255, .34), color-mix(in oklch, #18221B 36%, transparent));
+  --glass-fill: light-dark(rgba(255, 255, 255, .6), color-mix(in oklch, #18221B 66%, transparent));
+  --glass-fill-thick: light-dark(rgba(255, 255, 255, .8), color-mix(in oklch, #18221B 84%, transparent));
+  --color-text-secondary: light-dark(#3B4A40, #D2E0D3); --color-icon-secondary: light-dark(#3B4A40, #D2E0D3);
+  --color-text-accent: light-dark(#1A4730, #C6EED3); --color-icon-accent: light-dark(#1A4730, #C6EED3);
+}
+html[data-look="meadow"] .shell .today-widget, html[data-look="meadow"] .shell .week-strip {
+  --color-background-green: light-dark(color-mix(in oklch, #FCE3EA 70%, transparent), color-mix(in oklch, #481A37 76%, transparent));
+}
+html[data-look="sky"] .shell, [data-look-swatch="sky"] {
+  --look-pattern: radial-gradient(75% 60% at 0% 0%, light-dark(#7CC2FFCC, #2458B09E), transparent 70%), radial-gradient(70% 55% at 100% 30%, light-dark(#84E6D8CC, #0E6A6A9E), transparent 70%), radial-gradient(80% 55% at 0% 78%, light-dark(#AFA6FFCC, #4C3FC09E), transparent 70%), radial-gradient(70% 50% at 100% 100%, light-dark(#FFD7A8CC, #7A4F809E), transparent 70%);
+  --look-size: auto;
+}
+html[data-look="sky"] .shell {
+  --color-background-card: light-dark(rgba(255, 255, 255, 0.5), color-mix(in oklch, #15202E 50%, transparent));
+  --color-background-surface: light-dark(rgba(255, 255, 255, .55), color-mix(in oklch, #15202E 55%, transparent));
+  --color-background-muted: light-dark(rgba(255, 255, 255, .34), color-mix(in oklch, #15202E 36%, transparent));
+  --glass-fill: light-dark(rgba(255, 255, 255, .6), color-mix(in oklch, #15202E 66%, transparent));
+  --glass-fill-thick: light-dark(rgba(255, 255, 255, .8), color-mix(in oklch, #15202E 84%, transparent));
+  --color-text-secondary: light-dark(#36465C, #D3DEEA); --color-icon-secondary: light-dark(#36465C, #D3DEEA);
+  --color-text-accent: light-dark(#143F70, #CCE4FB); --color-icon-accent: light-dark(#143F70, #CCE4FB);
+}
+html[data-look="sky"] .shell .today-widget, html[data-look="sky"] .shell .week-strip {
+  --color-background-green: light-dark(color-mix(in oklch, #FFF3BF 70%, transparent), color-mix(in oklch, #0E334F 76%, transparent));
+}
+html[data-look="sand"] .shell, [data-look-swatch="sand"] {
+  --look-pattern: radial-gradient(75% 60% at 0% 0%, light-dark(#FFC36BCC, #84501A9E), transparent 70%), radial-gradient(70% 55% at 100% 30%, light-dark(#FF9F8ECC, #8A34309E), transparent 70%), radial-gradient(80% 55% at 0% 78%, light-dark(#F7D27FCC, #7A5A189E), transparent 70%), radial-gradient(70% 50% at 100% 100%, light-dark(#E7B6FFCC, #6A3A8A9E), transparent 70%);
+  --look-size: auto;
+}
+html[data-look="sand"] .shell {
+  --color-background-card: light-dark(rgba(255, 255, 255, 0.5), color-mix(in oklch, #26211B 50%, transparent));
+  --color-background-surface: light-dark(rgba(255, 255, 255, .55), color-mix(in oklch, #26211B 55%, transparent));
+  --color-background-muted: light-dark(rgba(255, 255, 255, .34), color-mix(in oklch, #26211B 36%, transparent));
+  --glass-fill: light-dark(rgba(255, 255, 255, .6), color-mix(in oklch, #26211B 66%, transparent));
+  --glass-fill-thick: light-dark(rgba(255, 255, 255, .8), color-mix(in oklch, #26211B 84%, transparent));
+  --color-text-secondary: light-dark(#4C4036, #E2D7CA); --color-icon-secondary: light-dark(#4C4036, #E2D7CA);
+  --color-text-accent: light-dark(#104849, #BEEAE5); --color-icon-accent: light-dark(#104849, #BEEAE5);
+}
+html[data-look="sand"] .shell .today-widget, html[data-look="sand"] .shell .week-strip {
+  --color-background-green: light-dark(color-mix(in oklch, #EEE5FB 70%, transparent), color-mix(in oklch, #372552 76%, transparent));
+}
+/* The glass itself. Four layers each, like the theme's depth tokens, so presses still
+   interpolate: contact, lift, light-catching top-left edge, soft bottom-right edge. */
+.shell {
+  --shadow-low: 0 1px 2px light-dark(rgba(46, 22, 73, .06), rgba(8, 4, 14, .45)),
+    0 12px 30px -12px light-dark(rgba(46, 22, 73, .26), rgba(8, 4, 14, .75)),
+    inset 1.5px 1.5px 0 -.5px light-dark(rgba(255, 255, 255, .95), rgba(255, 255, 255, .26)),
+    inset -1px -1px 0 light-dark(rgba(255, 255, 255, .45), rgba(255, 255, 255, .07));
+  --shadow-accent: 0 1px 1px light-dark(rgba(46, 22, 73, .18), rgba(8, 4, 14, .5)),
+    0 8px 20px -8px color-mix(in oklch, var(--color-accent) 75%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, .42),
+    inset 0 -3px 6px -2px light-dark(rgba(8, 4, 14, .22), rgba(46, 22, 73, .22));
+}
+.shell .astryx-card { -webkit-backdrop-filter: blur(14px) saturate(1.7); backdrop-filter: blur(14px) saturate(1.7); }
+@media (prefers-reduced-transparency: reduce) {
+  .shell { --color-background-card: light-dark(#FFFFFF, #261B36); --color-background-surface: light-dark(#FFFFFF, #261B36); --color-background-muted: light-dark(#F1ECF6, #2E2442); --glass-fill: var(--color-background-surface); --glass-fill-thick: var(--color-background-surface); }
+  .shell .astryx-card { -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .shell .today-widget, .shell .week-strip { --color-background-green: light-dark(#F2F8C9, #12372A); }
 }
 
 /* ---------- Personalisation (WCW-035, src/lib/prefs.ts) ----------

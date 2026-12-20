@@ -2,7 +2,9 @@
 .ft { min-height: 100dvh; display: flex; flex-direction: column; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
 .ft-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; max-width: 560px; width: 100%; margin: 0 auto; }
 .ft-logo { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; text-decoration: none; font-family: var(--font-display); font-weight: 800; font-size: 20px; color: var(--ink); letter-spacing: -0.03em; }
-.ft-top .chip { min-height: 44px; }
+.ft-top .chip { min-height: 44px; white-space: nowrap; }
+.ft-open-short { display: none; }
+@media (max-width: 419px) { .ft-open-long { display: none; } .ft-open-short { display: inline; } }
 .ft-main { flex: 1; width: 100%; max-width: 560px; margin: 0 auto; padding: 8px 16px 32px; display: flex; flex-direction: column; gap: 16px; }
 .ft-main h1 { font-size: clamp(28px, 7vw, 36px); line-height: 1.1; text-wrap: balance; outline: none; }
 .ft-main h2 { font-size: 20px; }
@@ -30,6 +32,7 @@
 .ft-grid { display: flex; flex-direction: column; gap: 6px; }
 .ft-row { display: grid; grid-template-columns: 52px repeat(4, minmax(0, 1fr)); gap: 6px; align-items: stretch; }
 .ft-head { align-items: end; }
+.ft-row.is-break { margin-top: 10px; }
 .ft-colhead, .ft-day {
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
   min-height: 44px; padding: 2px; border: 0; border-radius: 10px; background: none; color: var(--ink); font: inherit; font-size: 12px; font-weight: 800; line-height: 1.15;
@@ -114,4 +117,123 @@ span.ft-cell.is-shared { background: var(--shared); color: #2E1649; }
 @media (max-width: 400px) {
   .ft-part-long { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .ft-part-short { display: inline; }
+}
+
+/* How far ahead (WCW-144): one segmented control, the chosen part filled. */
+.ft-span { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; padding: 4px; border-radius: 16px; background: var(--unknown); }
+.ft-span-opt {
+  min-height: 44px; padding: 0 6px; border: 0; border-radius: 12px; background: none; color: var(--text);
+  font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; white-space: nowrap; -webkit-tap-highlight-color: transparent;
+}
+.ft-span-opt[aria-checked="true"] { background: var(--periwinkle); color: #2E1649; }
+.ft-span-opt:focus-visible { outline: 2px solid var(--violet); outline-offset: 2px; }
+
+/* Ideas: the same language as the grid, dashed until you're in, filled once you are. */
+.ft-idea-list { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.ft-idea {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border-radius: 14px;
+  border: 1.5px dashed color-mix(in srgb, var(--muted) 55%, transparent); background: color-mix(in srgb, var(--surface) 70%, transparent);
+  color: var(--ink); font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; -webkit-tap-highlight-color: transparent;
+}
+.ft-idea[aria-pressed="true"] { background: var(--periwinkle); border: 1.5px solid transparent; color: #2E1649; }
+.ft-idea.is-mine { cursor: default; padding-right: 4px; }
+.ft-idea-x { display: grid; place-items: center; width: 36px; height: 36px; border: 0; border-radius: 10px; background: none; color: inherit; cursor: pointer; }
+.ft-idea:focus-visible, .ft-idea-x:focus-visible { outline: 2px solid var(--violet); outline-offset: 2px; }
+.ft-ideas .ft-copy .chip:disabled { opacity: 0.5; }
+
+/* Result: what people voted for, the leader in lime. */
+.ft-votes { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.ft-votes li {
+  position: relative; display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px 12px;
+  padding: 10px 14px 13px; border-radius: 14px; background: var(--unknown); overflow: hidden;
+}
+.ft-votes-text { font-weight: 800; color: var(--ink); }
+.ft-votes-n { font-size: 14px; font-weight: 700; color: var(--text); }
+.ft-votes small { grid-column: 1 / -1; }
+/* A bar along the bottom shows the share who are in; text never sits on it, so contrast holds in every style. */
+.ft-votes-bar { position: absolute; left: 0; bottom: 0; height: 5px; width: var(--share); background: var(--periwinkle); border-radius: 0 3px 3px 0; }
+.ft-votes li.is-top { outline: 2px solid var(--shared); outline-offset: -2px; }
+.ft-votes li.is-top .ft-votes-bar { background: var(--shared); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .ft-span-opt { transition: background-color 160ms ease, box-shadow 160ms ease; }
+  .ft-idea { transition: background-color 140ms ease, transform 160ms cubic-bezier(.23, 1, .32, 1); }
+  .ft-idea:active { transform: scale(0.97); }
+  .ft-idea[aria-pressed="true"] .ft-tick path { stroke-dasharray: 22; animation: ft-draw 220ms cubic-bezier(.23, 1, .32, 1) both; }
+  .ft-reveal .ft-votes-bar, .ft-votes-bar { transform-origin: left; animation: ft-grow 520ms cubic-bezier(.23, 1, .32, 1) both; }
+}
+@keyframes ft-grow { from { transform: scaleX(0); } to { transform: none; } }
+
+/* Put it on your phone, after the link is made (site brief 2026-12-19): closed by default, one row. */
+.ft-install { padding: 0; border-radius: var(--radius); border: 1px solid var(--border); background: var(--surface); }
+.ft-install > summary { list-style: none; display: flex; align-items: center; gap: 12px; padding: 12px 14px; min-height: 44px; cursor: pointer; }
+.ft-install > summary::-webkit-details-marker { display: none; }
+.ft-install > summary img { flex: none; border-radius: 9px; }
+.ft-install > summary span { display: grid; gap: 2px; flex: 1; min-width: 0; }
+.ft-install > summary small { color: var(--muted); font-size: 13px; }
+.ft-install > summary svg { flex: none; opacity: .7; }
+.ft-install[open] > summary svg { opacity: 1; }
+.ft-install > :not(summary) { margin: 0 14px 14px; }
+.ft-install-steps { padding-left: 1.3em; display: grid; gap: 6px; }
+
+/* WCW-157 partner loop: the link this phone is waiting on */
+.ft-wait { display: flex; flex-direction: column; gap: 8px; padding: 14px 16px 6px; border-radius: var(--radius); border: 1px solid var(--border); background: var(--surface); box-shadow: var(--shadow-1, none); }
+.ft-wait h2 { margin: 0; font-size: 17px; color: var(--ink); }
+.ft-wait.is-nudge { border-color: color-mix(in srgb, var(--violet) 45%, var(--border)); }
+.ft-wait.is-nudge h2::before { content: ""; display: inline-block; width: 8px; height: 8px; margin: 0 8px 2px 0; border-radius: 50%; background: var(--violet); vertical-align: middle; animation: ft-wait-pulse 1.6s ease-in-out 3; }
+.ft-wait .ft-cardbtns .btn { min-height: 48px; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.ft-wait .ft-status:empty { display: none; }
+@keyframes ft-wait-pulse { 50% { transform: scale(1.5); opacity: 0.5; } }
+@media (prefers-reduced-motion: reduce) { .ft-wait.is-nudge h2::before { animation: none; } }
+
+/* Same reds as .error in globals.css. */
+.ft { --ft-error: #b3261e; }
+:root[data-theme="dark"] .ft { --ft-error: #ffb4ab; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .ft { --ft-error: #ffb4ab; } }
+/* Funnel brief 2026-12-19 (WCW-168): what needs fixing is scrolled to and outlined, no shake;
+   a summary with Edit before sending; a preview of what the other person sees. */
+.ft-needs input { border-color: var(--ft-error); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ft-error) 22%, transparent); }
+.ft-needs .ft-pick legend { color: var(--ft-error); }
+.ft-zone { font-size: 13px; }
+.ft-summary { display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; border-radius: var(--radius); border: 1px solid var(--border); background: var(--surface); }
+.ft-summary h2 { margin: 0; font-size: 17px; color: var(--ink); }
+.ft-summary ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 2px; color: var(--text); }
+.ft-summary .btn { align-self: flex-start; min-height: 44px; display: inline-flex; align-items: center; gap: 6px; }
+a.ft-linkbtn { display: inline-flex; align-items: center; }
+.ft-preview { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; padding: 12px 14px; border-radius: var(--radius); border: 1.5px dashed color-mix(in srgb, var(--violet) 55%, var(--border)); background: color-mix(in srgb, var(--violet) 8%, var(--surface)); }
+.ft-preview p { margin: 0; font-size: 14px; color: var(--ink); flex: 1 1 220px; }
+.ft-preview .btn { min-height: 44px; text-decoration: none; display: inline-flex; align-items: center; }
+.ft-go:disabled { opacity: 0.55; cursor: not-allowed; }
+
+/* 10-second answer (roadmap A1): big two-up chips in the grid's language, dashed until picked. */
+.ft-answer-chips { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.ft-answer-chip {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 56px; padding: 0 16px; border-radius: 16px;
+  border: 1.5px dashed color-mix(in srgb, var(--muted) 55%, transparent); background: color-mix(in srgb, var(--surface) 70%, transparent);
+  color: var(--ink); font: inherit; font-size: 16px; font-weight: 700; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent;
+}
+.ft-answer-chip[aria-pressed="true"] { background: var(--periwinkle); border: 1.5px solid transparent; color: #2E1649; }
+.ft-answer-chip:focus-visible { outline: 2px solid var(--violet); outline-offset: 2px; }
+.ft-answer .ft-exact { align-self: flex-start; }
+.ft-resumed { margin: -4px 0 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .ft-answer-chip { transition: background-color 140ms ease, transform 160ms cubic-bezier(.23, 1, .32, 1); }
+  .ft-answer-chip:active { transform: scale(0.97); }
+  .ft-answer-chip[aria-pressed="true"] .ft-tick path { stroke-dasharray: 22; animation: ft-draw 220ms cubic-bezier(.23, 1, .32, 1) both; }
+}
+
+/* P0-1 recipient moment: the page before the script runs, the best bet first, the sender's status. */
+.ft-fallback { display: flex; flex-direction: column; gap: 12px; }
+.ft-promise { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }
+.ft-promise li { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 14px; border-radius: 14px; background: var(--lime-soft); color: var(--ink); font-weight: 700; font-size: 15px; }
+.ft-promise li::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--primary); }
+.ft-bestbet { display: flex; flex-direction: column; gap: 10px; padding: 16px; border-radius: 20px; background: var(--lime-soft); box-shadow: var(--shadow-1, none); }
+.ft-bestbet-when { margin: 0; font-family: var(--font-display); font-weight: 800; font-size: 24px; line-height: 1.15; color: var(--ink); text-wrap: balance; }
+.ft-steps { margin: 0; padding: 0; list-style: none; display: flex; gap: 8px; }
+.ft-steps li { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 12px; border-radius: 999px; border: 1.5px dashed color-mix(in srgb, var(--muted) 45%, transparent); color: var(--muted); font-size: 13px; font-weight: 800; }
+.ft-steps li.is-done { border-style: solid; border-color: transparent; background: var(--periwinkle); color: #2E1649; }
+.ft-steps li.is-done::before { content: "✓"; }
+@media (prefers-reduced-motion: no-preference) {
+  .ft-bestbet { animation: ft-best-in 420ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+  @keyframes ft-best-in { from { opacity: 0; transform: translateY(6px) scale(0.98); } }
 }

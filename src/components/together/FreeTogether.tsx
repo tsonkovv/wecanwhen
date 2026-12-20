@@ -11,20 +11,26 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Icon } from "@/components/Icon";
 import { BRAND } from "@/lib/brand";
+import { useDocTitle } from "@/lib/useDocTitle";
 import { celebrate } from "@/lib/celebrate";
 import { downloadPlanIcs } from "@/lib/calendarFile";
 import { countStep } from "@/lib/togetherCount";
 import type { TogetherStep } from "@/lib/domain/togetherSteps";
-import { parseISODate, todayISO } from "@/lib/dates";
+import { fmtDateLong, parseISODate, todayISO } from "@/lib/dates";
+import { answerBucket, lastDay, statusOf, type LinkStatus } from "@/lib/domain/togetherSent";
+import { forgetSent, loadSent, noteOpened, noteSent } from "@/lib/togetherSent";
 import { haptic } from "@/lib/prefs";
 import {
-  DAYS, MAX_PEOPLE, cleanName, decodeTogether, emptyWeek, encodeTogether, isOver, sharedBlocks, verdict, withPerson, type Together,
+  MAX_IDEA, MAX_IDEAS, MAX_PEOPLE, SPANS, cleanIdea, extendTogether, cleanName, daysOf, rankIdeas, spanDays, withIdeas, type Span, decodeTogether, emptyWeek, encodeTogether, isOver, sharedBlocks, verdict, withPerson, type Together,
 } from "@/lib/domain/together";
-import { blockRange, dayDate, namesLine, topWindows, verdictText, windowLabel } from "@/lib/together";
+import { blockRange, namesLine, topWindows, verdictText, windowLabel } from "@/lib/together";
 import { cardFile, shareOrSave, type CardShape } from "@/lib/togetherCard";
 import { ActionError, actions } from "@/lib/store";
 import { WeekGrid } from "./WeekGrid";
-import { tr, trNode, useI18n } from "@/lib/i18n";
+import { chipsFor, draftKey, freeFrom, type AnswerChip } from "@/lib/domain/answerChips";
+import { clearDraft, loadDraft, saveDraft } from "@/lib/togetherDraft";
+import { InstallAfter } from "./InstallAfter";
+import { msg, tr, trn, trNode, useI18n } from "@/lib/i18n";
 
 const NAME_KEY = "wcw-together-name";
 
@@ -50,6 +56,33 @@ function saveName(name: string) {
     localStorage.setItem(NAME_KEY, name);
   } catch {}
 }
+/**
+ * "Edit times" (funnel brief 2026-12-19): the link screen goes back to the grid with
+ * everything still marked. Kept in memory only, for the one hop back to Create.
+ */
+let editDraft: { span: Span; free: boolean[]; ideas: string[]; name: string } | null = null;
+/** /t?preview=1#… shows the sender exactly what the person they send it to will see. */
+const isPreview = () => {
+  try {
+    return new URLSearchParams(window.location.search).get("preview") === "1";
+  } catch {
+    return false;
+  }
+};
+/** "Europe/Prague": the grid's mornings and evenings are the viewer's own clock. */
+const zoneName = () => {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone?.replace(/_/g, " ") ?? "";
+  } catch {
+    return "";
+  }
+};
+/** Scrolls a field that needs fixing into view (above the sticky button) and puts the cursor in it. */
+function showProblem(el: HTMLElement | null) {
+  if (!el) return;
+  el.scrollIntoView({ block: "center", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  if (el instanceof HTMLInputElement) el.focus({ preventScroll: true });
+}
 const sameName = (a: string, b: string) => !!a && a.toLowerCase() === b.toLowerCase();
 const linkFor = (code: string) => `${window.location.origin}/t#${code}`;
 
@@ -74,7 +107,27 @@ export function FreeTogether() {
   const hash = useHash();
   // Re-renders the page when its language arrives; English while hydrating (WCW-099).
   const { tr } = useI18n();
-  if (hash === null) return <Shell><p className="ft-muted">{tr("Loading…")}</p></Shell>;
+  // Tab title in the page language (funnel brief P2: a title per screen).
+  useDocTitle(`${tr("When are we free?")} · Free Together · ${BRAND.name}`);
+  // P0-1: what a link opens to before the script runs (and what the prerendered HTML holds):
+  // who this is for, how long it takes, that no account is needed. The privacy line is the footer.
+  if (hash === null) {
+    return (
+      <Shell>
+        <div className="ft-fallback">
+          <p className="ft-kicker">Free Together</p>
+          <h1>{tr("When are we both free?")}</h1>
+          <p className="ft-lead">{tr("Got a link from someone? Tap when you’re usually free and see your overlap.")}</p>
+          <ul className="ft-promise">
+            <li>{tr("Answer in 10 seconds")}</li>
+            <li>{tr("No account, no app")}</li>
+            <li>{tr("Their times stay hidden until you answer")}</li>
+          </ul>
+          <p className="ft-muted" aria-live="polite">{tr("Loading…")}</p>
+        </div>
+      </Shell>
+    );
+  }
   if (!hash) return <Create />;
   const t = decodeTogether(hash);
   if (!t) return <Problem title={tr("This link looks damaged")} body={tr("Part of it may have been cut off when it was copied. Ask for the link again, or start your own.")} />;
@@ -83,7 +136,7 @@ export function FreeTogether() {
 }
 
 function Shell({ children }: { children: React.ReactNode }) {
-  const { tr, trNode } = useI18n();
+  const { tr, trc, trNode } = useI18n();
   return (
     <div className="ft">
       <header className="ft-top">
@@ -91,7 +144,11 @@ function Shell({ children }: { children: React.ReactNode }) {
           <img src="/brand/mark.svg" alt="" width={34} height={29} />
           <span>{BRAND.wordmark}</span>
         </Link>
-        <Link href="/app" className="chip">{tr("Open app")}</Link>
+        {/* Short label under 420 px: "Отвори приложението" pushed the page past 320 px (design gate 2026-12-16). */}
+        <Link href="/app" className="chip ft-open" aria-label={tr("Open app")}>
+          <span className="ft-open-long">{tr("Open app")}</span>
+          <span className="ft-open-short">{trc("button, short for Open app", "Open")}</span>
+        </Link>
       </header>
       <main className="ft-main" id="main">{children}</main>
       <footer className="ft-foot">
@@ -111,43 +168,80 @@ function Problem({ title, body }: { title: string; body: string }) {
   );
 }
 
+const SPAN_LABEL: Record<Span, string> = { week: msg("1 week"), fortnight: msg("2 weeks"), weekends: msg("Weekends") };
+const SUGGESTIONS = [msg("Dinner"), msg("Drinks"), msg("Cinema"), msg("A walk")];
+const titleFor = (span: Span) =>
+  span === "weekends" ? tr("Which weekend works for us?") : span === "fortnight" ? tr("When are we both free in the next two weeks?") : tr("When are we both free this week?");
+
 function Create() {
+  const [draft] = useState(() => { const d = editDraft; editDraft = null; return d; });
   const [week] = useState(todayISO);
-  const [name, setName] = useState(savedName);
-  const [free, setFree] = useState(emptyWeek);
+  const [span, setSpan] = useState<Span>(draft?.span ?? "week");
+  const days = spanDays(week, span);
+  const [name, setName] = useState(() => draft?.name ?? savedName());
+  const [free, setFree] = useState(() => (draft && draft.free.length === days.length * 4 ? draft.free : emptyWeek(days.length * 4)));
+  const [ideas, setIdeas] = useState<string[]>(draft?.ideas ?? []);
   const [error, setError] = useState("");
+  const [bad, setBad] = useState<"name" | "times" | null>(null);
+  const nameRef = useRef<HTMLInputElement>(null);
+  const gridRef = useRef<HTMLDivElement>(null);
+  // Switching how far ahead keeps what was already marked on the days both spans share.
+  const pickSpan = (next: Span) => {
+    if (next === span) return;
+    const nextDays = spanDays(week, next);
+    setFree(nextDays.flatMap((date) => {
+      const d = days.indexOf(date);
+      return [0, 1, 2, 3].map((k) => d >= 0 && free[d * 4 + k]);
+    }));
+    setSpan(next);
+    haptic("select");
+  };
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     const n = cleanName(name);
-    if (!n) return setError(tr("Add your name (or a nickname) so they know who it’s from."));
-    if (!free.some(Boolean)) return setError(tr("Tap at least one time you’re free."));
+    if (!free.some(Boolean)) { setBad("times"); showProblem(gridRef.current); return setError(tr("Tap at least one time you’re free.")); }
+    if (!n) { setBad("name"); showProblem(nameRef.current); return setError(tr("Add your name (or a nickname) so they know who it’s from.")); }
+    setBad(null);
     saveName(n);
-    countStep("link_made");
+    if (!draft) countStep("link_made");
     // WCW-050: links made after arriving from the /shifts landing test.
     if (new URLSearchParams(window.location.search).get("from") === "shifts") countStep("shifts_link_made");
-    setHash(encodeTogether({ v: 1, week, people: [{ name: n, free }] }));
+    // The sender is in for every idea they put on the card.
+    const base: Together = { v: 1, week, span, people: [{ name: n, free }] };
+    const t = withIdeas(base, ideas);
+    setHash(encodeTogether({ ...t, people: t.people.map((p) => ({ ...p, votes: t.ideas?.map(() => true) })) }));
   };
   return (
     <Shell>
       <p className="ft-kicker">Free Together</p>
-      <h1>{tr("When are we both free this week?")}</h1>
+      <h1>{titleFor(span)}</h1>
       <p className="ft-lead">{tr("Tap your free times, send one link, see your overlap. No sign-up.")}</p>
+      <LinkStatusCard />
       <form className="ft-form" onSubmit={submit} noValidate>
-        <WeekPicker week={week} free={free} onChange={setFree} />
-        <label className="ft-field">
+        <div className="ft-span" role="radiogroup" aria-label={tr("How far ahead")}>
+          {SPANS.map((sp) => (
+            <button key={sp} type="button" role="radio" aria-checked={span === sp} className="ft-span-opt" onClick={() => pickSpan(sp)}>{tr(SPAN_LABEL[sp])}</button>
+          ))}
+        </div>
+        <div ref={gridRef} className={bad === "times" ? "ft-needs" : undefined}>
+          <WeekPicker days={days} free={free} onChange={(f) => { setFree(f); if (bad === "times") { setBad(null); setError(""); } }} />
+        </div>
+        <IdeasPicker ideas={[]} votes={[]} onVotes={() => {}} added={ideas} onAdded={setIdeas} />
+        <label className={bad === "name" ? "ft-field ft-needs" : "ft-field"}>
           <span>{tr("Your name")}</span>
-          <input value={name} onChange={(e) => setName(e.target.value)} maxLength={24} autoComplete="given-name" placeholder={tr("e.g. Alex")} />
+          <input ref={nameRef} value={name} onChange={(e) => { setName(e.target.value); if (bad === "name") { setBad(null); setError(""); } }} maxLength={24} autoComplete="given-name" placeholder={tr("e.g. Alex")} aria-invalid={bad === "name" || undefined} />
         </label>
-        <SubmitBar free={free} error={error} label={tr("Get my link")} icon="arrowRight" />
+        <SubmitBar free={free} error={error} label={draft ? tr("Update my link") : tr("Get my link")} icon="arrowRight" />
       </form>
     </Shell>
   );
 }
 
-function WeekPicker({ week, free, onChange }: { week: string; free: boolean[]; onChange: (f: boolean[]) => void }) {
+function WeekPicker({ days, free, onChange }: { days: string[]; free: boolean[]; onChange: (f: boolean[]) => void }) {
   // One-tap fills for the usual answers; tapping again clears them. A day or a column name fills it too.
-  const evenings = Array.from({ length: DAYS }, (_, d) => d * 4 + 2);
-  const weekend = Array.from({ length: DAYS }, (_, d) => d).filter((d) => [0, 6].includes(parseISODate(dayDate(week, d)).getDay())).flatMap((d) => [0, 1, 2, 3].map((k) => d * 4 + k));
+  const evenings = days.map((_, d) => d * 4 + 2);
+  const allWeekend = days.every((iso) => [0, 6].includes(parseISODate(iso).getDay()));
+  const weekend = allWeekend ? [] : days.flatMap((iso, d) => ([0, 6].includes(parseISODate(iso).getDay()) ? [0, 1, 2, 3].map((k) => d * 4 + k) : []));
   const fill = (blocks: number[]) => {
     const on = !blocks.every((i) => free[i]);
     const next = free.slice();
@@ -161,34 +255,157 @@ function WeekPicker({ week, free, onChange }: { week: string; free: boolean[]; o
       <legend>{tr("When are you free?")} <span className="ft-muted">{tr("Tap a day or a column to fill it.")}</span></legend>
       <div className="ft-quick" role="group" aria-label={tr("Quick fill")}>
         <button type="button" className="chip" aria-pressed={pressed(evenings)} onClick={() => fill(evenings)}>{tr("Every evening")}</button>
-        {weekend.length > 0 && <button type="button" className="chip" aria-pressed={pressed(weekend)} onClick={() => fill(weekend)}>{tr("The weekend")}</button>}
-        {free.some(Boolean) && <button type="button" className="chip" onClick={() => { haptic("select"); onChange(emptyWeek()); }}>{tr("Clear")}</button>}
+        {weekend.length > 0 && <button type="button" className="chip" aria-pressed={pressed(weekend)} onClick={() => fill(weekend)}>{days.length > 7 ? tr("Weekends") : tr("The weekend")}</button>}
+        {free.some(Boolean) && <button type="button" className="chip" onClick={() => { haptic("select"); onChange(emptyWeek(free.length)); }}>{tr("Clear")}</button>}
       </div>
-      <WeekGrid week={week} free={free} onChange={onChange} />
+      <WeekGrid days={days} free={free} onChange={onChange} />
+      {zoneName() && <p className="ft-muted ft-zone">{tr("Mornings and evenings are each person’s own local time. Yours: {zone}.", { zone: zoneName() })}</p>}
     </fieldset>
   );
 }
 
+const CHIP_LABEL: Record<AnswerChip, string> = {
+  evenings: msg("Evenings"),
+  weekend: msg("The weekend"),
+  mornings: msg("Mornings"),
+  afternoons: msg("Afternoons"),
+  late: msg("Late nights"),
+};
+
+/**
+ * The 10-second answer (roadmap A1): big chips for when you're usually free, any mix of
+ * them; the grid ("Pick exact days") is there for anyone who wants to be precise.
+ */
+function QuickAnswer({ days, chips, onChange, onExact }: { days: string[]; chips: AnswerChip[]; onChange: (c: AnswerChip[]) => void; onExact: () => void }) {
+  const offered = chipsFor(days);
+  const on = (c: AnswerChip) => chips.includes(c);
+  const toggle = (c: AnswerChip) => {
+    haptic(on(c) ? "select" : "tap");
+    onChange(on(c) ? chips.filter((x) => x !== c) : [...chips, c]);
+  };
+  return (
+    <fieldset className="ft-pick ft-answer">
+      <legend>{tr("When are you usually free?")} <span className="ft-muted">{tr("Pick any that fit.")}</span></legend>
+      <div className="ft-answer-chips" role="group" aria-label={tr("Quick answer")}>
+        {offered.map((c) => (
+          <button key={c} type="button" className="ft-answer-chip" aria-pressed={on(c)} onClick={() => toggle(c)}>
+            <span>{tr(CHIP_LABEL[c])}</span>
+            {on(c) && <Tick />}
+          </button>
+        ))}
+      </div>
+      <button type="button" className="ft-linkbtn ft-exact" onClick={onExact}>{tr("Pick exact days instead")}</button>
+      {zoneName() && <p className="ft-muted ft-zone">{tr("Mornings and evenings are each person’s own local time. Yours: {zone}.", { zone: zoneName() })}</p>}
+    </fieldset>
+  );
+}
+
+/**
+ * What to do together (WCW-144, Plamen's idea): the sender can put a few ideas on the link,
+ * everyone who answers taps the ones they're up for and can add their own. All of it rides
+ * in the link like the times, so there is still no sign-up and no group-chat back and forth.
+ */
+function IdeasPicker({ ideas, votes, onVotes, added, onAdded }: { ideas: string[]; votes: boolean[]; onVotes: (v: boolean[]) => void; added: string[]; onAdded: (a: string[]) => void }) {
+  const [draft, setDraft] = useState("");
+  const total = ideas.length + added.length;
+  const full = total >= MAX_IDEAS;
+  const add = (raw: string) => {
+    const text = cleanIdea(raw);
+    if (!text || full || [...ideas, ...added].some((i) => i.toLowerCase() === text.toLowerCase())) return setDraft("");
+    haptic("tap");
+    onAdded([...added, text]);
+    setDraft("");
+  };
+  const fresh = ideas.length === 0;
+  return (
+    <fieldset className="ft-pick ft-ideas">
+      <legend>
+        {fresh ? tr("What for?") : tr("What should we do?")}{" "}
+        <span className="ft-muted">{fresh ? tr("Optional. Friends can add theirs and vote.") : tr("Tap what you’re up for, or add your own.")}</span>
+      </legend>
+      {total > 0 && (
+        <ul className="ft-idea-list">
+          {ideas.map((idea, i) => (
+            <li key={idea}>
+              <button type="button" className="ft-idea" aria-pressed={!!votes[i]} onClick={() => { const next = votes.slice(); next[i] = !votes[i]; haptic(next[i] ? "tap" : "select"); onVotes(next); }}>
+                <span>{idea}</span>
+                {votes[i] && <Tick />}
+              </button>
+            </li>
+          ))}
+          {added.map((idea) => (
+            <li key={idea}>
+              <span className="ft-idea is-mine" aria-pressed="true">
+                <span>{idea}</span>
+                <button type="button" className="ft-idea-x" aria-label={tr("Remove {idea}", { idea })} onClick={() => onAdded(added.filter((a) => a !== idea))}>
+                  <Icon name="x" size={14} />
+                </button>
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {!full && (
+        <div className="ft-copy">
+          <input
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); add(draft); } }}
+            maxLength={MAX_IDEA}
+            aria-label={tr("Add an idea")}
+            placeholder={tr("e.g. Bowling")}
+            enterKeyHint="done"
+          />
+          <button type="button" className="chip" onClick={() => add(draft)} disabled={!draft.trim()}>
+            <Icon name="plus" size={16} /> {tr("Add")}
+          </button>
+        </div>
+      )}
+      {total === 0 && (
+        <div className="ft-quick" role="group" aria-label={tr("Ideas")}>
+          {SUGGESTIONS.map((sg) => (
+            <button key={sg} type="button" className="chip" onClick={() => add(tr(sg))}>{tr(sg)}</button>
+          ))}
+        </div>
+      )}
+    </fieldset>
+  );
+}
+
+function Tick() {
+  return (
+    <svg className="ft-tick" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="M5 12.5l4.5 4.5L19 7.5" />
+    </svg>
+  );
+}
+
 /** Stays at the bottom of the screen while you tap down the week, with how many times are marked. */
-function SubmitBar({ free, error, label, icon }: { free: boolean[]; error: string; label: string; icon: "arrowRight" | "sparkles" }) {
+function SubmitBar({ free, error, label, icon, disabled = false }: { free: boolean[]; error: string; label: string; icon: "arrowRight" | "sparkles"; disabled?: boolean }) {
   const marked = free.filter(Boolean).length;
   return (
     <div className="ft-bar">
       {error && <p className="error" role="alert">{error}</p>}
-      <button type="submit" className="btn block ft-go">{label} <Icon name={icon} size={18} /></button>
-      <p className="ft-muted" aria-live="polite">{marked === 0 ? tr("Nothing marked yet.") : tr("{n} of 28 times marked free.", { n: marked })}</p>
+      <button type="submit" className="btn block ft-go" disabled={disabled}>{label} <Icon name={icon} size={18} /></button>
+      <p className="ft-muted" aria-live="polite">{marked === 0 ? tr("Nothing marked yet.") : tr("{n} of {total} times marked free.", { n: marked, total: free.length })}</p>
     </div>
   );
 }
 
 function Linked({ t, code }: { t: Together; code: string }) {
   const [me] = useState(savedName);
+  const [preview] = useState(isPreview);
   const inLink = t.people.some((p) => sameName(p.name, me));
-  const [view, setView] = useState<"answer" | "result">(inLink ? "result" : "answer");
+  const [view, setView] = useState<"answer" | "result">(inLink && !preview ? "result" : "answer");
   const [reveal, setReveal] = useState(false);
   useEffect(() => {
-    if (!inLink) countStep("link_opened");
-  }, [inLink]);
+    if (!inLink && !preview) countStep("link_opened");
+  }, [inLink, preview]);
+  // WCW-157: an answer coming back ends the wait for the link this phone sent.
+  useEffect(() => {
+    if (!preview) noteOpened(t);
+  }, [t, preview]);
+  if (preview) return <Answer t={t} initialName="" preview code={code} onDone={() => {}} />;
   if (view === "answer") {
     return (
       <Answer
@@ -207,36 +424,81 @@ function Linked({ t, code }: { t: Together; code: string }) {
   return <Result t={t} code={code} reveal={reveal} onAdd={t.people.length < MAX_PEOPLE ? () => { setReveal(false); setView("answer"); } : undefined} />;
 }
 
-function Answer({ t, initialName, onDone, onSkip }: { t: Together; initialName: string; onDone: (t: Together) => void; onSkip?: () => void }) {
-  const [name, setName] = useState(initialName);
-  const [free, setFree] = useState(emptyWeek);
+function Answer({ t, initialName, onDone, onSkip, preview = false, code = "" }: { t: Together; initialName: string; onDone: (t: Together) => void; onSkip?: () => void; preview?: boolean; code?: string }) {
+  const nameRef = useRef<HTMLInputElement>(null);
+  const [bad, setBad] = useState(false);
+  const days = daysOf(t);
+  // Roadmap A1: an answer in progress is kept on this phone, so leaving and coming back carries on.
+  const link = draftKey(t);
+  const [draft] = useState(() => (preview ? null : loadDraft(link)));
+  const blocks = days.length * 4;
+  const [name, setName] = useState(() => draft?.name || initialName);
+  // What was tapped: chips (each a set of blocks) and, once "Pick exact days" is open, the grid.
+  const [chips, setChips] = useState<AnswerChip[]>(() => draft?.chips ?? []);
+  const [taps, setTaps] = useState(() => (draft && draft.taps.length === blocks ? draft.taps : emptyWeek(blocks)));
+  const free = freeFrom(days, chips, taps);
+  const [votes, setVotes] = useState<boolean[]>(() => (t.ideas ?? []).map((_, i) => !!draft?.votes[i]));
+  const [added, setAdded] = useState<string[]>(() => draft?.added ?? []);
   const [error, setError] = useState("");
+  // Chips first; the day-by-day grid is one tap away (and open if the saved answer used it).
+  const [exact, setExact] = useState(false);
+  const [startedAt] = useState(() => Date.now());
+  useEffect(() => {
+    if (draft) countStep("answer_resumed");
+  }, [draft]);
+  useEffect(() => {
+    if (preview) return;
+    saveDraft({ link, name, chips, taps, votes, added, at: Date.now() });
+  }, [preview, link, name, chips, taps, votes, added]);
   const who = namesLine(t);
   const one = t.people.length === 1;
+  const span = t.span ?? "week";
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (preview) return;
     const n = cleanName(name);
-    if (!n) return setError(tr("Add your name (or a nickname) so the others know who answered."));
+    if (!n) { setBad(true); showProblem(nameRef.current); return setError(tr("Add your name (or a nickname) so the others know who answered.")); }
     const mine = savedName();
     if (t.people.some((p) => sameName(p.name, n)) && !sameName(n, mine)) return setError(tr("Someone in this link is already called {name}. Add an initial, like “{name} B.”", { name: n }));
     if (!t.people.some((p) => sameName(p.name, n)) && t.people.length >= MAX_PEOPLE) return setError(tr("This link already has {n} people, the most it can hold.", { n: MAX_PEOPLE }));
     saveName(n);
-    onDone(withPerson(t, { name: n, free }));
+    clearDraft(link);
+    // Time to answer, as a bucket only (P0-1): under 10 s stays "answer_fast".
+    countStep(answerBucket(Date.now() - startedAt));
+    if (!exact) countStep("answer_chips");
+    // New ideas first (others get a "no" for them), then this person's votes: theirs plus every idea they added.
+    const withNew = withIdeas(t, added);
+    const allVotes = (withNew.ideas ?? []).map((idea, i) => (i < votes.length ? votes[i] : added.some((a) => a.toLowerCase() === idea.toLowerCase())));
+    onDone(withPerson(withNew, { name: n, free, votes: allVotes }));
   };
   return (
     <Shell>
+      {preview && (
+        <div className="ft-preview" role="note">
+          <p><b>{tr("Preview: this is what they see.")}</b> {tr("Nothing you tap here is sent.")}</p>
+          <a className="btn secondary" href={`/t#${code}`}>{tr("Back to my link")}</a>
+        </div>
+      )}
       <p className="ft-kicker">Free Together</p>
-      <h1>{one ? tr("{who} wants to know when you’re both free", { who }) : tr("{who} want to find time this week", { who })}</h1>
+      <h1>{one ? tr("{who} wants to know when you’re both free", { who }) : span === "week" ? tr("{who} want to find time this week", { who }) : tr("{who} want to find a time together", { who })}</h1>
       <p className="ft-lead">
-        {tr("Tap your free times to see the overlap.")} {one ? tr("{who}’s times stay hidden until you answer.", { who }) : tr("Their times stay hidden until you answer.")}
+        {tr("Tap when you’re usually free. It takes ten seconds.")} {tr("No account, no app.")} {one ? tr("{who}’s times stay hidden until you answer.", { who }) : tr("Their times stay hidden until you answer.")}
       </p>
+      {draft && <p className="ft-muted ft-resumed" role="status">{tr("Picked up where you left off.")}</p>}
       <form className="ft-form" onSubmit={submit} noValidate>
-        <WeekPicker week={t.week} free={free} onChange={setFree} />
-        <label className="ft-field">
+        {exact ? (
+          <WeekPicker days={days} free={free} onChange={setTaps} />
+        ) : (
+          // Opening the grid carries everything the chips marked over as taps, so nothing is lost.
+          <QuickAnswer days={days} chips={chips} onChange={setChips} onExact={() => { haptic("select"); setTaps(free); setChips([]); setExact(true); }} />
+        )}
+        {(t.ideas?.length ?? 0) > 0 && <IdeasPicker ideas={t.ideas!} votes={votes} onVotes={setVotes} added={added} onAdded={setAdded} />}
+        {!t.ideas?.length && exact && <IdeasPicker ideas={[]} votes={[]} onVotes={() => {}} added={added} onAdded={setAdded} />}
+        <label className={bad ? "ft-field ft-needs" : "ft-field"}>
           <span>{tr("Your name")}</span>
-          <input value={name} onChange={(e) => setName(e.target.value)} maxLength={24} autoComplete="given-name" placeholder={tr("e.g. Sam")} />
+          <input ref={nameRef} value={name} onChange={(e) => { setName(e.target.value); if (bad) { setBad(false); setError(""); } }} maxLength={24} autoComplete="given-name" placeholder={tr("e.g. Sam")} aria-invalid={bad || undefined} />
         </label>
-        <SubmitBar free={free} error={error} label={tr("Show our overlap")} icon="sparkles" />
+        <SubmitBar free={free} error={error} label={tr("Show our overlap")} icon="sparkles" disabled={preview} />
         {onSkip && <button type="button" className="ft-linkbtn" onClick={onSkip}>{tr("Already answered? See the result")}</button>}
       </form>
     </Shell>
@@ -245,12 +507,24 @@ function Answer({ t, initialName, onDone, onSkip }: { t: Together; initialName: 
 
 function Result({ t, code, reveal, onAdd }: { t: Together; code: string; reveal: boolean; onAdd?: () => void }) {
   const [status, setStatus] = useState("");
+  // Install comes after the link went out (shared or copied), never before (funnel brief 2026-12-19).
+  const [sent, setSent] = useState(false);
   const headRef = useRef<HTMLHeadingElement>(null);
   const solo = t.people.length < 2;
-  const v = verdict(t.people);
+  const days = daysOf(t);
+  const span = t.span ?? "week";
+  const v = verdict(t.people, days);
   const shared = sharedBlocks(t.people);
   const counts = shared.map((_, i) => t.people.filter((p) => p.free[i]).length);
-  const best = topWindows(shared, 3);
+  const best = topWindows(shared, 3, days);
+  const ranked = rankIdeas(t);
+  // One tap from the result to a plan in their own calendar, no account (P0-1).
+  const planIcs = (w: (typeof best)[number]) => {
+    const start = blockRange(days, w.first).start;
+    const end = blockRange(days, w.last).end;
+    downloadPlanIcs({ id: `together-${t.week}-${w.first}`, spaceId: "", title: ranked[0]?.votes ? `${ranked[0].text}: ${namesLine(t)}` : tr("Together: {names}", { names: namesLine(t) }), start, end, allDay: false, note: tr("Found with {brand} Free Together", { brand: BRAND.name }) });
+  };
+  const [planned, setPlanned] = useState(false);
 
   useEffect(() => {
     if (!reveal) return;
@@ -259,14 +533,21 @@ function Result({ t, code, reveal, onAdd }: { t: Together; code: string; reveal:
   }, [reveal, v.kind]);
 
   if (solo) {
-    const text = tr("When are we both free this week? Tap yours, it takes 30 seconds, no app:");
+    const idea = t.ideas?.[0];
+    const text = idea
+      ? tr("{idea}? Tap when you’re free and vote, no app:", { idea })
+      : span === "week" ? tr("When are we both free this week? Tap yours, it takes 10 seconds, no app:") : tr("When are we both free? Tap yours, it takes 10 seconds, no app:");
     return (
       <Shell>
         <p className="ft-kicker">{tr("Your link is ready")}</p>
         <h1 ref={headRef} tabIndex={-1}>{tr("Now send it to your person")}</h1>
         <p className="ft-lead">{tr("When they tap their times, you’ll both see when you’re free together. Open the link again any time to check.")}</p>
-        <ShareBox code={code} text={text} label={tr("Send the link")} step="link_sent" setStatus={setStatus} />
+        <Summary t={t} />
+        <ShareBox code={code} text={text} label={tr("Send the link")} step="link_sent" setStatus={setStatus} onShared={() => { noteSent(t, code); setSent(true); }} />
         <p className="ft-status" aria-live="polite">{status}</p>
+        <Until t={t} />
+        <a className="ft-linkbtn" href={`/t?preview=1#${code}`}>{tr("See what they see")}</a>
+        {sent && <InstallAfter />}
         <button type="button" className="ft-linkbtn" onClick={() => setHash("")}>{tr("Start over")}</button>
       </Shell>
     );
@@ -275,32 +556,50 @@ function Result({ t, code, reveal, onAdd }: { t: Together; code: string; reveal:
   return (
     <Shell>
       <p className="ft-kicker">{namesLine(t)}</p>
-      <h1 ref={headRef} tabIndex={-1} className={reveal ? "ft-pop" : undefined}>{verdictText(v)}</h1>
-      {best.length > 0 && v.kind !== "all-week" && <p className="ft-lead">{trNode("Best bet: {window}", { window: <b>{windowLabel(t.week, best[0])}</b> })}</p>}
-      {v.kind === "none" && <p className="ft-lead">{tr("Not one shared block this week. Compare next week, or send this to prove a point.")}</p>}
-
-      <WeekGrid week={t.week} counts={counts} total={t.people.length} reveal={reveal} />
-
+      <h1 ref={headRef} tabIndex={-1} className={reveal ? "ft-pop" : undefined}>{verdictText(v, span)}</h1>
       {best.length > 0 && (
+        // P0-1: the best bet comes first, with the one tap that makes it a plan; sign-up waits until after.
+        <section className="ft-bestbet" aria-labelledby="ft-best" data-testid="best-bet">
+          <p className="ft-kicker" id="ft-best">{tr("Best bet")}</p>
+          <p className="ft-bestbet-when">{windowLabel(days, best[0])}{ranked[0]?.votes ? ` · ${ranked[0].text}` : ""}</p>
+          <button type="button" className="btn block" onClick={() => { haptic("tap"); planIcs(best[0]); if (!planned) countStep("result_planned"); setPlanned(true); }}>
+            <Icon name="calendar" size={18} /> {tr("Plan it: add to my calendar")}
+          </button>
+          {planned && <p className="ft-muted" role="status">{tr("Added. Send the result back so they have it too.")}</p>}
+        </section>
+      )}
+      {v.kind === "none" && <p className="ft-lead">{span === "week" ? tr("Not one shared block this week. Compare next week, or send this to prove a point.") : tr("Not one shared block. Try other days, or send this to prove a point.")}</p>}
+
+      {ranked.length > 0 && (
+        <section className="ft-section" aria-labelledby="ft-what">
+          <h2 id="ft-what">{tr("What to do")}</h2>
+          <ol className="ft-votes">
+            {ranked.map((r, i) => (
+              <li key={r.text} className={i === 0 && r.votes > 0 ? "is-top" : undefined}>
+                <span className="ft-votes-text">{r.text}</span>
+                <span className="ft-votes-n">{tr("{n} of {total} in", { n: r.votes, total: t.people.length })}</span>
+                <span className="ft-votes-bar" aria-hidden style={{ "--share": `${(r.votes / t.people.length) * 100}%` } as React.CSSProperties} />
+                {r.names.length > 0 && <small className="ft-muted">{r.names.join(", ")}</small>}
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
+
+      <WeekGrid days={days} counts={counts} total={t.people.length} reveal={reveal} />
+
+      {best.length > 1 && (
         <section className="ft-section" aria-labelledby="ft-plan">
-          <h2 id="ft-plan">{tr("Make it a plan")}</h2>
+          <h2 id="ft-plan">{tr("Other good times")}</h2>
           <ul className="ft-windows">
-            {best.map((w) => {
-              const start = blockRange(t.week, w.first).start;
-              const end = blockRange(t.week, w.last).end;
-              return (
-                <li key={w.first}>
-                  <span>{windowLabel(t.week, w)}</span>
-                  <button
-                    type="button"
-                    className="chip"
-                    onClick={() => downloadPlanIcs({ id: `together-${t.week}-${w.first}`, spaceId: "", title: tr("Together: {names}", { names: namesLine(t) }), start, end, allDay: false, note: tr("Found with {brand} Free Together", { brand: BRAND.name }) })}
-                  >
-                    <Icon name="calendar" size={16} /> {tr("Add to calendar")}
-                  </button>
-                </li>
-              );
-            })}
+            {best.slice(1).map((w) => (
+              <li key={w.first}>
+                <span>{windowLabel(days, w)}</span>
+                <button type="button" className="chip" onClick={() => planIcs(w)}>
+                  <Icon name="calendar" size={16} /> {tr("Add to calendar")}
+                </button>
+              </li>
+            ))}
           </ul>
         </section>
       )}
@@ -309,21 +608,23 @@ function Result({ t, code, reveal, onAdd }: { t: Together; code: string; reveal:
 
       <section className="ft-section" aria-labelledby="ft-send">
         <h2 id="ft-send">{tr("Send it back")}</h2>
-        <ShareBox code={code} text={t.people.length === 2 ? tr("Here’s when we’re free together this week:") : tr("Here’s when we’re all free this week. Not in yet? Add your times:")} label={tr("Share the result")} step="result_shared" setStatus={setStatus} />
+        <Until t={t} />
+        <ShareBox onShared={() => setSent(true)} code={code} text={span !== "week" ? tr("Here’s when we’re free together:") : t.people.length === 2 ? tr("Here’s when we’re free together this week:") : tr("Here’s when we’re all free this week. Not in yet? Add your times:")} label={tr("Share the result")} step="result_shared" setStatus={setStatus} />
         {onAdd && <button type="button" className="btn secondary block" onClick={onAdd}>{tr("Add someone else on this phone")}</button>}
       </section>
       <p className="ft-status" aria-live="polite">{status}</p>
 
       <KeepIt t={t} />
+      {sent && <InstallAfter />}
     </Shell>
   );
 }
 
-function ShareBox({ code, text, label, step, setStatus }: { code: string; text: string; label: string; step: TogetherStep; setStatus: (s: string) => void }) {
+function ShareBox({ code, text, label, step, setStatus, onShared }: { code: string; text: string; label: string; step: TogetherStep; setStatus: (s: string) => void; onShared?: () => void }) {
   const url = linkFor(code);
   return (
     <div className="ft-share">
-      <button type="button" className="btn block" onClick={async () => { countStep(step); setStatus(await shareLink(text, url)); }}>
+      <button type="button" className="btn block" onClick={async () => { countStep(step); onShared?.(); setStatus(await shareLink(text, url)); }}>
         <Icon name="share" size={18} /> {label}
       </button>
       <div className="ft-copy">
@@ -333,6 +634,7 @@ function ShareBox({ code, text, label, step, setStatus }: { code: string; text: 
           className="chip"
           onClick={async () => {
             countStep(step);
+            onShared?.();
             try {
               await navigator.clipboard.writeText(url);
               setStatus(tr("Link copied."));
@@ -414,6 +716,94 @@ function KeepIt({ t }: { t: Together }) {
       </div>
       {error && <p className="error" role="alert">{error}</p>}
       <button type="button" className="btn block" onClick={keep}>{tr("Keep it in {brand}", { brand: BRAND.name })} <Icon name="arrowRight" size={18} /></button>
+    </section>
+  );
+}
+
+/**
+ * What the link says before it goes (funnel brief 2026-12-19): the times marked,
+ * in order, and the ideas, with one tap back to the grid to change them.
+ */
+function Summary({ t }: { t: Together }) {
+  const days = daysOf(t);
+  const p = t.people[0];
+  const runs = topWindows(p.free, p.free.length, days).sort((a, b) => a.first - b.first);
+  const edit = () => {
+    editDraft = { span: t.span ?? "week", free: p.free.slice(), ideas: (t.ideas ?? []).slice(), name: p.name };
+    haptic("select");
+    setHash("");
+  };
+  return (
+    <section className="ft-section ft-summary" aria-labelledby="ft-sum">
+      <h2 id="ft-sum">{tr("Your free times in this link")}</h2>
+      <ul>
+        {runs.slice(0, 6).map((w) => <li key={w.first}>{windowLabel(days, w)}</li>)}
+        {runs.length > 6 && <li className="ft-muted">{trn(runs.length - 6, "and {n} more", "and {n} more")}</li>}
+      </ul>
+      {(t.ideas?.length ?? 0) > 0 && <p className="ft-muted">{tr("Ideas: {list}", { list: t.ideas!.join(", ") })}</p>}
+      <button type="button" className="btn secondary" onClick={edit}><Icon name="calendar" size={16} /> {tr("Edit times")}</button>
+    </section>
+  );
+}
+
+/** WCW-157: how long a link works, so nobody wonders whether an old one still counts. */
+function Until({ t }: { t: Together }) {
+  return <p className="ft-muted">{tr("This link works until {date}, then start a fresh one.", { date: fmtDateLong(lastDay(t)) })}</p>;
+}
+
+/**
+ * Creator status card (WCW-157, P0-1 recipient moment): the newest link this phone sent that
+ * still runs. Sent or answered, a resend through the share sheet at any time (a nudge after a
+ * day), how long the link works, and near its end one tap to keep it going another week.
+ * Device only.
+ */
+function LinkStatusCard() {
+  // Create only renders in the browser (after the hash is read), so reading the device here is safe.
+  const [s, setS] = useState<LinkStatus | null>(() => statusOf(loadSent(), Date.now(), todayISO()));
+  const [status, setStatus] = useState("");
+  if (!s) return null;
+  const { link, nudge, hours, state } = s;
+  const url = linkFor(link.code);
+  const ago = hours < 1 ? tr("Sent just now.") : hours < 24 ? trn(hours, "Sent {n} hour ago.", "Sent {n} hours ago.") : trn(Math.floor(hours / 24), "Sent {n} day ago.", "Sent {n} days ago.");
+  const until = s.daysLeft === 0 ? tr("Works until tonight.") : tr("Works until {date}.", { date: fmtDateLong(link.until) });
+  const resend = async () => {
+    haptic("tap");
+    if (nudge) countStep("link_nudged");
+    setStatus(await shareLink(nudge ? tr("Quick one: when are you free? Tap yours, it takes 10 seconds:") : tr("When are we both free? Tap yours, it takes 10 seconds, no app:"), url));
+  };
+  // Another week from today, with the sender's own times kept by weekday; a new link to send.
+  const extend = async () => {
+    const old = decodeTogether(link.code);
+    if (!old) return;
+    const next = extendTogether(old, todayISO());
+    const code = encodeTogether(next);
+    haptic("tap");
+    countStep("link_extended");
+    noteSent(next, code);
+    setS(statusOf(loadSent(), Date.now(), todayISO()));
+    setStatus(await shareLink(tr("New week, same question: when are you free? Tap yours, it takes 10 seconds:"), linkFor(code)));
+  };
+  return (
+    <section className={nudge ? "ft-wait is-nudge" : "ft-wait"} aria-labelledby="ft-wait-h" data-testid="link-status">
+      <h2 id="ft-wait-h">{state === "answered" ? tr("They answered") : nudge ? tr("No answer yet?") : tr("Waiting on your link")}</h2>
+      <ol className="ft-steps" aria-label={tr("Your link")}>
+        <li className="is-done">{tr("Sent")}</li>
+        <li className={state === "answered" ? "is-done" : undefined}>{tr("Answered")}</li>
+      </ol>
+      <p className="ft-muted">
+        {ago} {state === "answered" ? tr("Open your link to see when you’re both free.") : nudge ? tr("Links get buried in busy chats. A short nudge usually does it.") : tr("When they answer, open the link they send back to see your overlap.")}
+      </p>
+      <p className="ft-muted" data-testid="link-until">{until}</p>
+      <div className="ft-cardbtns">
+        {state === "answered"
+          ? <a className="btn" href={url}>{tr("See our overlap")}</a>
+          : <button type="button" className="btn" onClick={resend}><Icon name="share" size={18} /> {nudge ? tr("Nudge them") : tr("Send again")}</button>}
+        {s.canExtend
+          ? <button type="button" className="btn secondary" onClick={extend}>{tr("Keep it going another week")}</button>
+          : state !== "answered" && <a className="btn secondary" href={url}>{tr("Open my link")}</a>}
+      </div>
+      <p className="ft-status" aria-live="polite">{status}</p>
+      <button type="button" className="ft-linkbtn" onClick={() => { forgetSent(link.key); setS(null); }}>{tr("Stop reminding me")}</button>
     </section>
   );
 }

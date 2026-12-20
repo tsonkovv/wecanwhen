@@ -47,8 +47,9 @@
     padding: 6px;
     border: 1px solid var(--color-border);
     border-radius: 28px;
-    /* Liquid glass (WCW-076): tokens in the theme, fallbacks in globals.css. */
-    background: var(--glass-fill);
+    /* Liquid glass (WCW-076): tokens in the theme, fallbacks in globals.css. The thick fill
+       (funnel brief P2): page text sliding under the bar no longer shows through its icons. */
+    background: var(--glass-fill-thick, var(--glass-fill));
     backdrop-filter: var(--glass-filter);
     -webkit-backdrop-filter: var(--glass-filter);
     box-shadow: var(--shadow-med), var(--glass-edge);
@@ -266,6 +267,8 @@
 @layer app {
   /* Actions that share a row with a growing field or title keep their full label. */
   .no-shrink { flex: none; display: inline-flex; }
+  /* Golden hour (roadmap B1): the best shared window wears its badge above the time. */
+  .golden-tag { display: flex; margin-block-end: var(--spacing-2, 0.5rem); }
   /* A page title takes the room beside its button or picture and wraps inside it;
      the row breaks only when less than 12rem is left (320 px phones keep the avatar up top). */
   .page-head-main { flex: 1 1 12rem; min-width: 0; }
@@ -360,7 +363,9 @@
     border-radius: 14px; background-color: var(--color-background-body); background-image: var(--look-pattern, none); background-size: var(--look-size, auto);
     box-shadow: var(--shadow-bevel), inset 0 0 0 1px color-mix(in oklch, var(--color-text-primary) 14%, transparent);
   }
-  /* The style's own accent, as a dot: a style is a palette, not just a page. */
+  /* The style's pair, as two overlapping dots: its free-time tint and its accent (WCW-152).
+     A style is a palette, not just a page. */
+  .shell .look-row .accent-swatch span::before { content: ""; position: absolute; inset-inline-end: 16px; inset-block-end: 6px; width: 12px; height: 12px; border-radius: 50%; background: var(--look-free, transparent); box-shadow: 0 0 0 2px var(--color-background-surface, #fff); }
   .shell .look-row .accent-swatch span { position: relative; }
   .shell .look-row .accent-swatch span::after { content: ""; position: absolute; inset-inline-end: 6px; inset-block-end: 6px; width: 12px; height: 12px; border-radius: 50%; background: var(--look-accent); box-shadow: 0 0 0 2px var(--color-background-surface, #fff); }
   /* With a style chosen, the first accent swatch follows it. */
@@ -460,4 +465,111 @@ html[data-motion="reduced"] .main.setup-grow { animation: none; }
 .astryx-toast .toast-with-mark { gap: 8px; }
 @media (pointer: coarse) {
   .astryx-toast .astryx-toast-close { display: none; }
+}
+
+@layer app {
+  /* WCW-146: the poll result card's preview in its share sheet. The picture keeps its own
+     shape (square for a short poll, up to 4:5); the box holds its place while it's drawn. */
+  .poll-card-preview {
+    display: grid; place-items: center;
+    min-block-size: 200px; max-block-size: 46vh;
+    border-radius: var(--radius-container);
+    background: var(--color-background-muted, rgba(0,0,0,.04));
+    overflow: hidden;
+  }
+  .poll-card-preview img { display: block; max-inline-size: 100%; max-block-size: 46vh; inline-size: auto; block-size: auto; object-fit: contain; }
+  @media (prefers-reduced-motion: no-preference) {
+    .poll-card-preview img { animation: chip-in var(--dur-move, 240ms) cubic-bezier(.23, 1, .32, 1); }
+  }
+}
+
+@layer app {
+  /* WCW-146: a decided poll's result as a mini card, the same paper slip as the share card,
+     put down a little crooked with a rubber stamp. The whole slip is the share button. */
+  .poll-mini {
+    position: relative;
+    display: flex; flex-direction: column; align-items: flex-start; gap: 4px;
+    inline-size: min(100%, 340px);
+    padding: 16px 18px 14px;
+    border: 1px solid var(--color-border);
+    border-radius: 18px;
+    background-color: light-dark(#FFFDF9, var(--color-background-surface));
+    background-image: radial-gradient(light-dark(rgba(46, 22, 73, 0.035), rgba(255, 255, 255, 0.03)) 0.6px, transparent 0.8px);
+    background-size: 5px 5px;
+    box-shadow: 0 10px 24px -14px light-dark(rgba(46, 22, 73, 0.35), rgba(0, 0, 0, 0.6));
+    color: var(--color-text-primary);
+    font: inherit; text-align: start; cursor: pointer;
+    transform: rotate(-1.2deg);
+    -webkit-tap-highlight-color: transparent;
+  }
+  .poll-mini:focus-visible { outline: 2px solid var(--color-text-accent); outline-offset: 3px; }
+  .poll-mini-stamp {
+    position: absolute; inset-block-start: 12px; inset-inline-end: 12px;
+    padding: 2px 7px;
+    border: 2px solid light-dark(#C2421C, #FF8A63);
+    border-radius: 6px;
+    box-shadow: inset 0 0 0 2px light-dark(#FFFDF9, var(--color-background-surface)), inset 0 0 0 3px light-dark(#C2421C, #FF8A63);
+    color: light-dark(#C2421C, #FF8A63);
+    font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; white-space: nowrap;
+    transform: rotate(8deg);
+  }
+  .poll-mini-q { max-inline-size: calc(100% - 96px); color: var(--color-text-secondary); font-size: 13px; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
+  .poll-mini-win { margin-block-start: 2px; font-family: var(--font-family-heading); font-size: 24px; font-weight: 800; line-height: 1.15; letter-spacing: -0.02em; overflow-wrap: anywhere; }
+  .poll-mini-mark { padding: 0 4px; margin-inline-start: -4px; border-radius: 3px 8px 4px 9px; background: #E6F29A; color: #2E1649; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+  .poll-mini-verdict { color: light-dark(#5B3FC4, #C9A7F2); font-size: 13px; font-weight: 700; }
+  .poll-mini-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; inline-size: 100%; margin-block-start: 6px; }
+  .poll-mini-faces { display: flex; }
+  .poll-mini-faces > * {
+    inline-size: 28px; block-size: 28px; border-radius: 50%;
+    border: 2px solid light-dark(#FFFDF9, var(--color-background-surface));
+    margin-inline-end: -8px;
+  }
+  .poll-mini-initials { display: grid; place-items: center; color: #2E1649; font-size: 11px; font-weight: 800; }
+  .poll-mini-share { display: inline-flex; align-items: center; gap: 4px; min-block-size: 32px; padding: 0 12px; border-radius: 999px; background: var(--color-background-inverted); color: var(--color-background-body); font-size: 13px; font-weight: 700; }
+  @media (prefers-reduced-motion: no-preference) {
+    .poll-mini { transition: transform var(--dur-quick, 160ms) cubic-bezier(.23, 1, .32, 1); }
+    .poll-mini:active { transform: rotate(-1.2deg) scale(.97); }
+  }
+}
+
+@layer app {
+  /* WCW-153: the poll's vote link in the Invite to vote sheet; the whole row copies it. */
+  .vote-link {
+    display: flex; align-items: center; gap: 8px;
+    inline-size: 100%; min-block-size: 44px;
+    padding: 8px 12px;
+    border: 1px dashed var(--color-border);
+    border-radius: 12px;
+    background: transparent;
+    color: var(--color-text-secondary);
+    font: inherit; text-align: start;
+    cursor: pointer;
+  }
+  .vote-link-url { flex: 1; min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .vote-link:focus-visible { outline: 2px solid var(--color-text-accent); outline-offset: 2px; }
+}
+
+/* Setup's next 7 days (WCW-167): seven day tiles in one row, painted with a shift
+   or a free evening. Same hues as Paint, so the first week already looks like the app. */
+@layer app {
+  .setup-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+  .setup-day {
+    display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 76px; padding: 8px 2px;
+    border: 1.5px dashed var(--color-border-control, var(--color-border)); border-radius: 14px;
+    background: transparent; color: var(--color-text-secondary); font: inherit; font-size: 12px; cursor: pointer;
+    -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+  }
+  .setup-day strong { font-size: 18px; color: var(--color-text-primary); font-variant-numeric: tabular-nums; }
+  .setup-day small { font-size: 11px; font-weight: 600; color: var(--color-text-primary); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .setup-day.is-set { border-style: solid; }
+  .setup-day:focus-visible { outline: 2px solid var(--color-border-emphasized); outline-offset: 2px; }
+  .setup-day.hue-yellow, .setup-swatch.hue-yellow { border-color: var(--color-border-yellow); background: var(--color-background-yellow); }
+  .setup-day.hue-orange, .setup-swatch.hue-orange { border-color: var(--color-border-orange); background: var(--color-background-orange); }
+  .setup-day.hue-blue, .setup-swatch.hue-blue { border-color: var(--color-border-blue); background: var(--color-background-blue); }
+  .setup-day.hue-green, .setup-swatch.hue-green { border-color: var(--color-border-green); background: var(--color-background-green); }
+  .setup-swatch { display: inline-block; width: 10px; height: 10px; margin-inline-end: 6px; border: 1.5px solid; border-radius: 50%; vertical-align: -1px; }
+  @media (prefers-reduced-motion: no-preference) {
+    .setup-day { transition: transform var(--duration-fast) var(--ease-standard), background-color var(--duration-fast) var(--ease-standard); }
+    .setup-day:active { transform: scale(.94); transition-duration: 90ms; }
+  }
 }

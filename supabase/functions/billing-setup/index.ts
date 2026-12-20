@@ -6,8 +6,10 @@
 // unset the token, once setup is done.
 //   WCW_LIFETIME_APPROVED=true also creates the founding lifetime prices
 //   (only after the founder's legal OK on the lifetime terms).
+//   WCW_GIFTS_APPROVED=true also creates the one-time gift-year prices (WCW-165,
+//   only after the founder approves gift prices and terms).
 import Stripe from "npm:stripe@23";
-import { LIFETIME_PRICES, PRO_PRICES } from "../_shared/billing.ts";
+import { GIFT_PRICES, LIFETIME_PRICES, PRO_PRICES } from "../_shared/billing.ts";
 import { runStripeSetup, sameToken, setupPage, type SetupStripe } from "../_shared/stripeSetup.ts";
 
 const headers = {
@@ -32,8 +34,13 @@ Deno.serve(async (req) => {
   const api: SetupStripe = {
     livemode: /^(sk|rk)_live_/.test(key),
     async listPrices(keys) {
-      const r = await stripe.prices.list({ lookup_keys: keys, active: true, limit: 100 });
-      return r.data.map((p) => ({
+      // Stripe accepts at most 10 lookup_keys per list call, so ask in chunks.
+      const found: Stripe.Price[] = [];
+      for (let i = 0; i < keys.length; i += 10) {
+        const r = await stripe.prices.list({ lookup_keys: keys.slice(i, i + 10), active: true, limit: 100 });
+        found.push(...r.data);
+      }
+      return found.map((p) => ({
         id: p.id,
         lookupKey: p.lookup_key ?? "",
         unitAmount: p.unit_amount,
@@ -103,7 +110,8 @@ Deno.serve(async (req) => {
     const result = await runStripeSetup(api, {
       webhookUrl: `${supabaseUrl}/functions/v1/stripe-webhook`,
       lifetime: Deno.env.get("WCW_LIFETIME_APPROVED") === "true",
-      catalogue: { pro: PRO_PRICES, lifetime: LIFETIME_PRICES },
+      gifts: Deno.env.get("WCW_GIFTS_APPROVED") === "true",
+      catalogue: { pro: PRO_PRICES, lifetime: LIFETIME_PRICES, gift: GIFT_PRICES },
     });
     return new Response(setupPage(result), { status: 200, headers });
   } catch (e) {

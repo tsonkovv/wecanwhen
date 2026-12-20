@@ -83,7 +83,7 @@ export function TimelineCard({ s, now, today, top, quietWhenEmpty = false }: Pic
 
   const plan = (g: Gap) => {
     haptic("tap");
-    add("event", { date: isoFromMs(g.start), spaceId: space?.id, from: hhmmFromMs(g.start), to: hhmmFromMs(Math.min(g.end, g.start + HOUR_MS)) });
+    add("event", { date: isoFromMs(g.start), spaceId: space?.id, from: hhmmFromMs(g.start), to: hhmmFromMs(Math.min(g.end, g.start + HOUR_MS)), fromOverlap: true });
   };
 
   const footer = gaps.length > 0 ? (

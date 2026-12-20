@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { withdrawalRequestLine, billingEnv, money, visitorCurrency, createCheckout, createElementsCheckout, elementsKeyFrom, isCheckoutClientSecret, createPortal, foundingOffers, foundingPrices, getFoundingStatus, isStripeHostedUrl, proPrices, renewalSentence, trialOfferMoment, upgradableSpaces, type BillingEnv, type FoundingStatus, type SpaceBillingStatus } from "./billing";
+import { withdrawalRequestLine, billingEnv, money, visitorCurrency, createCheckout, createElementsCheckout, elementsKeyFrom, isCheckoutClientSecret, createPortal, foundingOffers, foundingPrices, linkedPlan, getFoundingStatus, isStripeHostedUrl, proPrices, renewalSentence, trialOfferMoment, upgradableSpaces, type BillingEnv, type FoundingStatus, type SpaceBillingStatus } from "./billing";
 
 const env: BillingEnv = { enabled: true, supabaseUrl: "https://ref.supabase.co", anonKey: "anon" };
 
@@ -125,15 +125,14 @@ describe("founding offers (T-061, WCW-121)", () => {
   const open: FoundingStatus = { ends: "2027-03-31", annual_sold: 10, annual_cap: 1000, annual_open: true, lifetime_sold: 2, lifetime_cap: 300, lifetime_open: true };
 
   it("shows nothing without the ladder or without the server's count; shipped defaults sell founding yearly only", () => {
-    expect(foundingOffers(open, { ladder: false, lifetimeOn: true, moment: "trial-ending" })).toEqual({ annual: false, lifetime: false });
-    expect(foundingOffers(null, { ladder: true, lifetimeOn: true, moment: "trial-ending" })).toEqual({ annual: false, lifetime: false });
-    expect(foundingOffers(open)).toEqual({ annual: true, lifetime: false }); // shipped: ladder on (WCW-124), lifetime still off
+    expect(foundingOffers(open, { ladder: false, lifetimeOn: true })).toEqual({ annual: false, lifetime: false });
+    expect(foundingOffers(null, { ladder: true, lifetimeOn: true })).toEqual({ annual: false, lifetime: false });
+    expect(foundingOffers(open)).toEqual({ annual: true, lifetime: true }); // shipped: ladder on (WCW-124), lifetime on (T-061, WCW-D92)
   });
-  it("offers lifetime only on the trial-ending sheet, once its terms are cleared, while places last", () => {
-    expect(foundingOffers(open, { ladder: true, lifetimeOn: true, moment: "trial-ending" })).toEqual({ annual: true, lifetime: true });
-    expect(foundingOffers(open, { ladder: true, lifetimeOn: true, moment: "cap" })).toEqual({ annual: true, lifetime: false });
-    expect(foundingOffers(open, { ladder: true, lifetimeOn: false, moment: "trial-ending" }).lifetime).toBe(false);
-    expect(foundingOffers({ ...open, annual_open: false, lifetime_open: false }, { ladder: true, lifetimeOn: true, moment: "trial-ending" })).toEqual({ annual: false, lifetime: false });
+  it("offers lifetime any time its places are open, once its terms are cleared (WCW-D92)", () => {
+    expect(foundingOffers(open, { ladder: true, lifetimeOn: true })).toEqual({ annual: true, lifetime: true });
+    expect(foundingOffers(open, { ladder: true, lifetimeOn: false }).lifetime).toBe(false);
+    expect(foundingOffers({ ...open, annual_open: false, lifetime_open: false }, { ladder: true, lifetimeOn: true })).toEqual({ annual: false, lifetime: false });
   });
   it("labels founding prices; lifetime is early-bird for the first 100 places (WCW-D89)", () => {
     expect(foundingPrices("EUR", "en")).toEqual({ annual: "€39.99", perMonth: "≈ €3.33", lifetime: "€99", lifetimeEarly: true, lifetimeLeftAtPrice: 100 });
@@ -153,6 +152,15 @@ describe("founding offers (T-061, WCW-121)", () => {
     expect(renewalSentence({ ...base, interval: "year", currency: "EUR", unit_amount_minor: 5999 })).toBe("Renews on 13 January 2027 for €59.99. Cancel any time before then.");
     expect(renewalSentence({ ...base, interval: "year", currency: "CZK", unit_amount_minor: 119000 })).toBe("Renews on 13 January 2027 for 1 190 Kč. Cancel any time before then.");
     expect(renewalSentence({ ...base, interval: "month", currency: "USD", unit_amount_minor: 699 })).toBe("Renews on 13 January 2027 for $6.99. Cancel any time before then.");
+  });
+});
+
+describe("linkedPlan (WCW-D92)", () => {
+  it("reads the plan a Pro page link asks for and ignores anything else", () => {
+    expect(linkedPlan("?plan=lifetime")).toBe("lifetime");
+    expect(linkedPlan("?space=s1&plan=monthly&from=chip")).toBe("monthly");
+    expect(linkedPlan("?plan=foundingAnnual")).toBeNull();
+    expect(linkedPlan("")).toBeNull();
   });
 });
 
@@ -187,7 +195,9 @@ describe("prices follow the app language (new-user review)", () => {
     expect(visitorCurrency("en", ["en-GB"])).toBe("USD");
     expect(visitorCurrency("en", ["en"])).toBe("USD");
     expect(visitorCurrency("pl", ["pl"])).toBe("EUR");
-    expect(visitorCurrency("pl", ["pl-PL"])).toBe("USD");
+    expect(visitorCurrency("pl", ["pl-PL"])).toBe("EUR"); // WCW-D97: every EU country sees euro
+    expect(visitorCurrency("en", ["en-SE"])).toBe("EUR");
+    expect(visitorCurrency("uk", ["uk-UA"])).toBe("USD");
     expect(visitorCurrency("bg", ["bg-BG"])).toBe("EUR");
   });
   it("the Pro page cards use it", () => {

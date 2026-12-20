@@ -7,6 +7,7 @@
  * a quantity, amounts accept "12,50", "€ 1 234,50" or "1,234.50" and show what
  * was understood before saving.
  */
+import { countStep } from "@/lib/togetherCount";
 import { notifyMoment } from "@/lib/push";
 import { Fragment, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { Badge } from "@astryxdesign/core/Badge";
@@ -75,6 +76,8 @@ export type AddOptions = {
   /** Plan in a free stretch (Today by hour, WCW-066): start and end as HH:MM on `date`. */
   from?: string;
   to?: string;
+  /** Opened from a shown free time together (Today countdown, Timeline): saving counts overlap → plan (roadmap A3). */
+  fromOverlap?: boolean;
 };
 type FormProps = { s: State; opts: AddOptions; onDone: (a: Added) => void };
 
@@ -198,6 +201,7 @@ function EventForm({ s, opts, onDone }: FormProps) {
           return onDone({ message: tr("Saved “{title}”", { title: t }), href: `/app/calendar?date=${date}`, undo: () => actions.put("events", editing) });
         }
         const id = actions.addEvent({ spaceId, title: t, allDay, ...iv });
+        if (opts.fromOverlap) countStep("plan_from_overlap");
         notifyMoment("plan");
         onDone({ message: tr("“{title}” is in the calendar", { title: t }), href: `/app/calendar?date=${date}`, undo: () => actions.deleteEvent(id), celebrate: true });
       }}
@@ -687,7 +691,8 @@ function PollForm({ s, opts, onDone }: FormProps) {
         <Text type="label">{tr("Voting closes")} <Text as="span" type="supporting" color="secondary">· {tr("Optional")}</Text></Text>
         <ChipStrip>
           <HStack gap={2} role="group" aria-label={tr("Quick closing days")}>
-          {closeChips.filter(([d], i, a) => a.findIndex(([x]) => x === d) === i).map(([d, label]) => (
+          {/* On a Friday next Friday is also "In a week": keep that label (the later chip). */}
+          {closeChips.filter(([d], i, a) => a.findLastIndex(([x]) => x === d) === i).map(([d, label]) => (
             <ToggleButton key={label} label={label} isPressed={deadline === d && !picking} onPressedChange={(on) => { haptic("tap"); setPicking(false); setDeadline(on ? d : undefined); }} />
           ))}
           <ToggleButton label={offChip && deadline ? `${fmtWeekdayShort(deadline)} ${Number(deadline.slice(8))}` : tr("Pick day")} icon={<Icon icon={glyph("calendar")} />} isPressed={picking || offChip} onPressedChange={(on) => { haptic("tap"); if (offChip && !picking) return setPicking(true); setPicking(on); if (!on && offChip) setDeadline(undefined); }} />
@@ -813,7 +818,7 @@ function ExpenseForm({ s, opts, onDone }: FormProps) {
         onChange={(id) => { setSpaceId(id); setAmong(spaceById(s, id)?.members.map((m) => m.id) ?? []); setPaidBy(ME); }}
       />}
       <HStack gap={3}>
-        <TextInput label={byItem ? tr("Bill total") : tr("Amount")} isOptional={byItem} value={amount} onChange={(v) => { setAmount(v); setErr(null); }} inputMode="decimal" placeholder={byItem && order ? fmt(order.totalMinor) : "0.00"} width="100%" status={err?.field === "amount" ? { type: "error", message: err.msg } : undefined} />
+        <TextInput label={byItem ? tr("Bill total") : tr("Amount")} isOptional={byItem} hasAutoFocus={!!opts.title && !editing} value={amount} onChange={(v) => { setAmount(v); setErr(null); }} inputMode="decimal" placeholder={byItem && order ? fmt(order.totalMinor) : "0.00"} width="100%" status={err?.field === "amount" ? { type: "error", message: err.msg } : undefined} />
         <span className="no-shrink">
           <Selector label={tr("Currency")} value={currency} onChange={(v) => v && setCurrency(v as Currency)} options={CURRENCY_OPTIONS.map((o) => ({ ...o, description: tr(o.description) }))} renderValue={(o) => o.label} presentation="adaptive" width={112} />
         </span>

@@ -10,9 +10,8 @@ import { useSiteT } from "./SiteLang";
 import { m } from "@/lib/site/t";
 
 const links = [
-  ["#problem", m("Why WeCanWhen")],
-  ["#features", m("Features")],
-  ["#how", m("How it works")],
+  ["#inside", m("How it works")],
+  ["#privacy", m("Privacy")],
   ["#pricing", m("Pricing")],
   ["#faq", m("Questions")],
 ] as const;

@@ -7,7 +7,7 @@
 import { useEffect, useState } from "react";
 import type { CloudBillingSession } from "@/components/app/ProOffer";
 import { billingEnv, upgradableSpaces, type SpaceBillingStatus, type SpaceRow } from "@/lib/billing";
-import { setProSpaces } from "@/lib/proSpaces";
+import { setProLines, setProSpaces } from "@/lib/proSpaces";
 import { useAccount } from "./auth";
 import { cloud } from "./client";
 import { tr } from "../i18n";
@@ -41,6 +41,7 @@ export async function loadBilling(uid: string, accessToken: string, email?: stri
   );
   const isSponsor = [...status.values()].some((s) => s.is_sponsor);
   setProSpaces(rows.filter((r) => status.get(r.id)?.pro).map((r) => r.id));
+  setProLines(new Map([...status].flatMap(([id, s]) => (s.line ? [[id, s.line] as const] : []))));
   return {
     session: { accessToken, upgradableSpaces: upgradableSpaces(rows, status), isSponsor, email: email ?? null },
     proSpaces: rows.filter((r) => status.get(r.id)?.pro).map((r) => ({ id: r.id, name: r.name })),

@@ -1,4 +1,5 @@
 "use client";
+import { OFFER } from "@/lib/domain/offer";
 import { peopleCount, splitWays } from "@/lib/counts";
 import { Suspense, useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -11,6 +12,8 @@ import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
 import { Collapsible } from "@astryxdesign/core/Collapsible";
+import { DateInput } from "@astryxdesign/core/DateInput";
+import { TimeInput } from "@astryxdesign/core/TimeInput";
 import { CheckboxInput } from "@astryxdesign/core/CheckboxInput";
 import { ClickableCard } from "@astryxdesign/core/ClickableCard";
 import { EmptyState } from "@astryxdesign/core/EmptyState";
@@ -28,6 +31,7 @@ import { TextInput } from "@astryxdesign/core/TextInput";
 import { VStack } from "@astryxdesign/core/VStack";
 import { useAdd } from "@/components/app/add/AddSheet";
 import { SpaceBadge } from "@/components/app/SpaceBadge";
+import { ProStatusLine } from "@/components/app/ProStatusLine";
 import { ListHistory } from "@/components/app/ListWho";
 import { BuyAgain } from "@/components/app/add/BuyAgain";
 import { glyph } from "@/components/ui/glyph";
@@ -43,8 +47,10 @@ import { formatLocale, tr, trc, trn } from "@/lib/i18n";
 import { BALANCE_SCOPE as SCOPE } from "@/components/today/Widgets";
 import { byWhen } from "@/lib/plan";
 import { SharePlanButton } from "@/components/app/SharePlanButton";
+import { SharePollResult } from "@/components/app/SharePollResult";
+import { InvitePoll } from "@/components/app/InvitePoll";
 import { downloadPlanIcs } from "@/lib/calendarFile";
-import { atLocal, fmtDayShort, fmtTime, stampParts, todayISO } from "@/lib/dates";
+import { atLocal, fmtDayShort, fmtTime, fmtTimeRange, hhmmFromMs, isoFromMs, stampParts, todayISO } from "@/lib/dates";
 import { InviteCard } from "@/components/app/InviteCard";
 import { hueFor } from "@/components/ui/spaceHue";
 import { balances, formatMoney, suggestSettlements, type Currency } from "@/lib/domain/money";
@@ -61,8 +67,12 @@ import { createInviteLink, InviteError } from "@/lib/cloud/sync";
 import { withInviteNames } from "@/lib/domain/inviteLink";
 import { inviteMessage } from "@/lib/inviteText";
 import { cloudEnabled } from "@/lib/cloud/client";
-import { haptic, isOn, usePrefs, type Feature } from "@/lib/prefs";
+import { haptic, isOn, usePrefs, weekStartDay, type Feature } from "@/lib/prefs";
 import { useToast } from "@/components/ui/toast";
+import { withMark } from "@/components/ui/MomentMark";
+import { momentFeel } from "@/lib/moments";
+import { asDate, asTime } from "@/components/ui/dateTypes";
+import { MAX_POLL_OPTIONS, timeLength } from "@/lib/domain/pollSuggest";
 import { spaceLabel } from "@/lib/spaceName";
 
 type TabKey = "shopping" | "tasks" | "polls" | "money" | "notes" | "people";
@@ -206,7 +216,7 @@ function Shopping({ s, sp }: { s: State; sp: Space }) {
       <BuyAgain spaceId={sp.id} onList={items.map((x) => x.title)} onPick={(t) => actions.addShopping(sp.id, [t])} />
       {line && <Text ref={lineRef} type="supporting" color="secondary" role="status">{tr("Since you last looked: {changes}", { changes: line })}</Text>}
       {open.length === 0 ? (
-        <Card variant="muted"><EmptyState isCompact title={tr("Nothing to buy yet")} description={tr("Type it above. “Milk, eggs, limes” adds all three.")} /></Card>
+        <Card variant="muted"><EmptyState isCompact title={tr("Nothing to buy yet")} description={tr("Type it above. “Milk, eggs, limes” adds all three.")} actions={items.length === 0 ? <Button variant="secondary" label={tr("Try it: milk, bread, eggs")} onClick={() => actions.addShopping(sp.id, [tr("Milk"), tr("Bread"), tr("Eggs")])} /> : undefined} /></Card>
       ) : (
         <Card padding={0}><HoldMenu {...menu}><List hasDividers animatedLayout={animatedLayout}>{open.map(row)}</List></HoldMenu></Card>
       )}
@@ -247,7 +257,7 @@ function Tasks({ s, sp }: { s: State; sp: Space }) {
       {line && <Text ref={lineRef} type="supporting" color="secondary" role="status">{tr("Since you last looked: {changes}", { changes: line })}</Text>}
       {fresh > 0 && <Text type="supporting" color="secondary">{fresh === 1 ? tr("One to-do was added for you since you last looked. Tap it for the details.") : trn(fresh, "{n} to-do was added for you since you last looked. Tap one for the details.", "{n} to-dos were added for you since you last looked. Tap one for the details.")}</Text>}
       {open.length === 0 ? (
-        <Card variant="muted"><EmptyState isCompact title={tr("Nothing on anyone’s plate")} description={tr("Tick one when it’s done. Swipe left to delete, right to edit.")} /></Card>
+        <Card variant="muted"><EmptyState isCompact title={tr("Nothing on anyone’s plate")} description={tr("Tick one when it’s done. Swipe left to delete, right to edit.")} actions={all.length === 0 ? <Button variant="secondary" label={tr("Try it: take the bins out")} onClick={() => actions.addTask(sp.id, tr("Take the bins out"))} /> : undefined} /></Card>
       ) : (
         <Card padding={0}><HoldMenu {...menu}><List hasDividers animatedLayout={animatedLayout}>{open.map(row)}</List></HoldMenu></Card>
       )}
@@ -281,7 +291,7 @@ function Polls({ s, sp }: { s: State; sp: Space }) {
         <HStack><Selector label={tr("Voting as")} value={voter} onChange={(v) => v && setVoter(v)} options={sp.members.map((m) => ({ value: m.id, label: nameOf(s, m.id) }))} presentation="adaptive" variant="secondary" /></HStack>
       )}
       {polls.length === 0 && (
-        <Card variant="muted"><EmptyState isCompact title={tr("No polls yet")} description={tr("Ask anything, or pick dates from Find time: date polls turn into plans.")} /></Card>
+        <Card variant="muted"><EmptyState isCompact title={tr("No polls yet")} description={tr("Ask anything, or pick dates from Find time: date polls turn into plans.")} actions={<Button variant="secondary" label={tr("Try it: where should we eat?")} onClick={() => add("poll", { spaceId: sp.id, inSpace: true, title: tr("Where should we eat on Friday?") })} />} /></Card>
       )}
       {polls.map((p) => {
         const st = pollState(p, sp.members.map((m) => m.id), todayISO());
@@ -350,15 +360,18 @@ function Polls({ s, sp }: { s: State; sp: Space }) {
                   </VStack>
                 );
               })}
+              {!decided && <SuggestAnswer key={`${p.id}:${voter}`} p={p} voter={voter} />}
               {/* One action row under the whole list (WCW-069): Confirm, then Nudge. Nothing to do, no row. */}
-              {(leaders.length > 0 || nudging) && (
+              {(leaders.length > 0 || nudging || (!decided && !st.closed)) && (
               <HStack gap={2} vAlign="center" wrap="wrap">
                 {leaders.map((o) => (
                   <Button
                     key={o.id}
                     variant="primary"
                     size="md"
-                    label={leaders.length > 1 ? tr("Confirm “{option}”", { option: o.label }) : o.start ? tr("Confirm and add to calendar") : tr("Confirm")}
+                    // A time goes into the calendar: the icon says so, the label stays short enough for 320 px in every language.
+                    label={leaders.length > 1 ? tr("Confirm “{option}”", { option: o.label }) : tr("Confirm")}
+                    icon={o.start ? <Icon icon={glyph("calendar")} /> : undefined}
                     onClick={(e) => { const at = e.currentTarget.getBoundingClientRect(); actions.confirmPoll(p.id, o.id); setJustWon(p.id); celebrate(at); }}
                   />
                 ))}
@@ -373,23 +386,96 @@ function Polls({ s, sp }: { s: State; sp: Space }) {
                     }}
                   />
                 )}
+                {/* WCW-153: the poll as a card with its vote link; people without the app vote by name. */}
+                {!decided && !st.closed && <InvitePoll s={s} poll={p} variant={leaders.length || nudging ? "secondary" : "primary"} />}
               </HStack>
               )}
+              {/* WCW-146: a decided poll shows its result as a mini card; a tap opens it to share. */}
+              {decided && <SharePollResult s={s} poll={p} />}
               {p.eventId && (() => {
                 const ev = s.events.find((x) => x.id === p.eventId);
                 return (
                   <HStack gap={2} wrap="wrap">
                     {ev && <SharePlanButton s={s} event={ev} variant="primary" />}
-                    {ev && <Button variant="secondary" label={tr("Save to your calendar app")} icon={<Icon icon={glyph("download")} />} onClick={() => downloadPlanIcs(ev)} />}
+                    {ev && <Button variant="secondary" label={tr("Add to calendar")} icon={<Icon icon={glyph("download")} />} onClick={() => downloadPlanIcs(ev)} />}
                     <Button variant="ghost" label={tr("See it in the calendar")} href="/app/calendar" />
                   </HStack>
                 );
               })()}
+
             </VStack>
           </InviteCard>
         );
       })}
     </>
+  );
+}
+
+/**
+ * Anyone can add an answer to an open poll (WCW-145): another place, another idea, or on a
+ * date poll another time. Whoever adds it votes for it, so their name shows on it.
+ */
+function SuggestAnswer({ p, voter }: { p: Poll; voter: string }) {
+  const toast = useToast();
+  const [open, setOpen] = useState(false);
+  const [text, setText] = useState("");
+  const len = timeLength(p);
+  // Starts filled with the day after the last time offered, at its hour: a real new time, not one already there.
+  const last = p.options.reduce<number | undefined>((m, o) => (o.start !== undefined && (m === undefined || o.start > m) ? o.start : m), undefined);
+  const [day, setDay] = useState(() => (last !== undefined ? isoFromMs(last + 86_400_000) : todayISO()));
+  const [from, setFrom] = useState(() => (last !== undefined ? hhmmFromMs(last) : "18:00"));
+  const [err, setErr] = useState("");
+  if (p.options.length >= MAX_POLL_OPTIONS) return null;
+  const close = () => { setOpen(false); setText(""); setErr(""); };
+  const submit = () => {
+    const before = p;
+    let time: { start: number; end: number } | undefined;
+    let label = text;
+    if (len) {
+      const start = atLocal(day, from);
+      time = { start, end: start + len };
+      label = `${fmtDayShort(start)} ${fmtTimeRange(start, start + len)}`;
+    }
+    if (!label.trim()) return setErr(tr("Type an answer."));
+    try {
+      const added = actions.suggestPollOption(p.id, label, voter, time);
+      momentFeel("poll");
+      const dismiss = toast({
+        body: withMark("poll", added ? tr("Added “{option}” with your vote.", { option: label.trim() }) : tr("“{option}” was already there. Your vote is on it.", { option: label.trim() })),
+        uniqueID: "undo",
+        endContent: <Button label={tr("Undo")} variant="ghost" size="md" onClick={() => { actions.put("polls", before); dismiss(); }} />,
+      });
+      close();
+    } catch (x) {
+      setErr(x instanceof ActionError ? x.message : tr("Couldn’t add that."));
+    }
+  };
+  if (!open) {
+    return (
+      <span className="poll-suggest">
+        <Button variant="ghost" label={len ? tr("Suggest another time") : tr("Suggest another answer")} icon={<Icon icon={glyph("plus")} />} onClick={() => { haptic("tap"); setOpen(true); }} />
+      </span>
+    );
+  }
+  return (
+    <form className="poll-suggest-form" noValidate onSubmit={(e) => { e.preventDefault(); submit(); }}>
+      <VStack gap={2}>
+        {len ? (
+          <VStack gap={2}>
+            <DateInput label={tr("Day")} value={asDate(day)} onChange={(v) => { if (v) { setDay(v); setErr(""); } }} format="date_weekday" weekStartsOn={weekStartDay()} width="100%" />
+            <TimeInput label={tr("Starts")} value={asTime(from)} onChange={(v) => { if (v) { setFrom(v); setErr(""); } }} width="100%" hourFormat="24h" />
+          </VStack>
+        ) : (
+          <TextInput label={tr("Your answer")} placeholder={tr("Something else")} value={text} onChange={(v) => { setText(v); setErr(""); }} onEnter={submit} enterKeyHint="done" hasAutoFocus autoComplete="off" width="100%" status={err ? { type: "error", message: err } : undefined} />
+        )}
+        {len && err ? <Text type="supporting" role="alert">{err}</Text> : null}
+        {/* Under 360 px the two buttons stack full width so neither label is cut (cs/pl/uk/bg, QA gate). */}
+        <div className="poll-suggest-actions">
+          <Button variant="ghost" label={tr("Cancel")} onClick={close} />
+          <Button variant="primary" type="submit" label={tr("Add")} />
+        </div>
+      </VStack>
+    </form>
   );
 }
 
@@ -576,7 +662,7 @@ function Notes({ s, sp }: { s: State; sp: Space }) {
   return (
     <>
       <QuickAdd label={tr("Add note")} placeholder={tr("Write a note")} onAdd={(v) => actions.addNote(sp.id, v)} />
-      {notes.length === 0 && <Card variant="muted"><EmptyState isCompact title={tr("No notes yet")} description={tr("Door codes, Wi-Fi, gift ideas: keep them here.")} /></Card>}
+      {notes.length === 0 && <Card variant="muted"><EmptyState isCompact title={tr("No notes yet")} description={tr("Door codes, Wi-Fi, gift ideas: keep them here.")} actions={<Button variant="secondary" label={tr("Write the first note")} onClick={() => add("note", { spaceId: sp.id, inSpace: true })} />} /></Card>}
       {notes.length > 0 && <HoldMenu actionsFor={noteActions} label={() => tr("Actions for this note")}><VStack gap={4}>{notes.map((n) => (
         // A one-row list inside the note, so it swipes like every other row (WCW-101).
         <Card key={n.id} padding={0} variant="yellow">
@@ -664,12 +750,13 @@ function People({ sp }: { sp: Space }) {
         description={peopleLine}
         onAdd={(v) => { try { actions.addMember(sp.id, v); setErr(""); } catch (x) { setErr(x instanceof ActionError ? x.message : tr("Couldn’t add.")); } }}
       />
+      <ProStatusLine spaceId={sp.id} />
       {err && <Banner status="error" title={err} />}
       {showUpgrade && (
         <Card padding={4}>
           <VStack gap={2}>
             <Text weight="semibold">{tr("This space is full on Free")}</Text>
-            <Text type="supporting" color="secondary" textWrap="pretty">{tr("Pro makes room for up to {cap} people, for everyone in {space}, and it no longer counts toward your 2 free spaces. Cancel any time.", { cap: memberCap(true), space: spaceLabel(sp) })}</Text>
+            <Text type="supporting" color="secondary" textWrap="pretty">{tr("Pro makes room for up to {cap} people, for everyone in {space}, and it no longer counts toward your {spaces} free spaces. Cancel any time.", { cap: memberCap(true), spaces: OFFER.free.spaces, space: spaceLabel(sp) })}</Text>
             <HStack><Button variant="primary" size="md" label={tr("See Pro")} href={`/app/pro?space=${encodeURIComponent(sp.id)}`} /></HStack>
           </VStack>
         </Card>

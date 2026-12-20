@@ -1,4 +1,5 @@
 "use client";
+import { countStep } from "@/lib/togetherCount";
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Badge } from "@astryxdesign/core/Badge";
@@ -27,7 +28,10 @@ import { asTime } from "@/components/ui/dateTypes";
 import { PageHeader, SectionHeader } from "@/components/ui/kit";
 import type { CandidateWindow } from "@/lib/domain/availability";
 import { addDays, atLocal, dayBounds, fmtDateLong, fmtDayShort, fmtHours, fmtRange, fmtTime, fmtWeekdayNarrow, hhmmFromMs, intervalFrom, isoFromMs, todayISO, weekDays, fmtTimeRange } from "@/lib/dates";
-import { memberDay, weekPlan } from "@/lib/plan";
+import { localHour, memberDay, participantsFor, recoveryOf, weekPlan } from "@/lib/plan";
+import { goldenStart } from "@/lib/domain/recovery";
+import { useSpacePro } from "@/lib/todayPro";
+import { WhatIf } from "@/components/app/WhatIf";
 import { ActionError, actions, memberName, useAppState, ME, type State } from "@/lib/store";
 import { celebrate } from "@/lib/celebrate";
 import { busyEntries, copyDayForward, freeAround, repeatLastWeek, type NewEntry } from "@/lib/fill";
@@ -66,10 +70,14 @@ export default function FindTimePage() {
   const [polling, setPolling] = useState(false);
   const [question, setQuestion] = useState(() => tr("When works for everyone?"));
   const [importing, setImporting] = useState(false);
+  const [whatIf, setWhatIf] = useState(false);
+  const [now] = useState(() => Date.now());
 
   const prefs = usePrefs();
   const space = shared.find((x) => x.id === spaceId);
   const plan = space ? weekPlan(s, space, week, minHours) : [];
+  // Golden hours (roadmap B1) are Pro; sleep after a night shift is left out for everyone.
+  const pro = useSpacePro(space?.id);
 
   if (!space) {
     return (
@@ -86,6 +94,13 @@ export default function FindTimePage() {
   const possible = plan.flatMap((d) => d.windows.filter((w) => w.kind === "possible"));
   const days = weekDays(week);
   const keyOf = (w: CandidateWindow) => `${w.kind}-${w.start}`;
+  // Sleep after someone's night shift inside the days shown: cut out of every window by weekPlan.
+  const weekFrom = dayBounds(days[0]).rangeStart;
+  const weekTo = dayBounds(days[days.length - 1]).rangeEnd;
+  const sleeps = recoveryOf(participantsFor(s, space)).filter((r) => r.end > now && r.end > weekFrom && r.start < weekTo);
+  // Pro: the best hour to start in each shared window, and which window is the best bet.
+  const golden = new Map(pro ? confirmed.map((w) => [keyOf(w), goldenStart(w, minHours * 3_600_000, localHour, sleeps)] as const) : []);
+  const bestKey = [...golden.entries()].reduce<[string, number] | null>((b, [k, g]) => (g.score > 0 && (!b || g.score > b[1]) ? [k, g.score] : b), null)?.[0];
   // Set, never flip: a card may report the same change more than once.
   const setPick = (k: string, on: boolean) => setPicked((p) => (on ? (p.includes(k) ? p : [...p, k]) : p.filter((x) => x !== k)));
   const allWindows = [...confirmed, ...possible];
@@ -103,19 +118,25 @@ export default function FindTimePage() {
   })();
 
   // A window: tick it to put it in a poll (label and box are one big target), or plan it now.
-  const windowCard = (w: CandidateWindow) => (
-    <Card key={keyOf(w)} variant={w.kind === "confirmed" ? "green" : "default"} padding={3}>
-      <HStack justify="between" vAlign="center" gap={2}>
-        <CheckboxInput
-          label={`${fmtDayShort(w.start)} · ${fmtTimeRange(w.start, w.end, true)}`}
-          description={`${fmtHours(w.end - w.start)}${unknownNote(w.unknownParticipants, (id) => memberName(s, id))}`}
-          value={picked.includes(keyOf(w))}
-          onChange={(on) => setPick(keyOf(w), on)}
-        />
-        <span className="no-shrink"><Button variant={w.kind === "confirmed" ? "primary" : "secondary"} size="md" label={tr("Plan")} onClick={() => setPlanning(w)} /></span>
-      </HStack>
-    </Card>
-  );
+  const windowCard = (w: CandidateWindow) => {
+    const g = golden.get(keyOf(w));
+    // Pro plans from the golden hour; the window's own end stays.
+    const startAt = g && g.at > w.start ? g.at : w.start;
+    return (
+      <Card key={keyOf(w)} variant={w.kind === "confirmed" ? "green" : "default"} padding={3} data-testid={keyOf(w) === bestKey ? "golden-best" : undefined}>
+        {keyOf(w) === bestKey && <span className="golden-tag"><Badge variant="success" label={tr("Golden hour")} /></span>}
+        <HStack justify="between" vAlign="center" gap={2}>
+          <CheckboxInput
+            label={`${fmtDayShort(w.start)} · ${fmtTimeRange(w.start, w.end, true)}`}
+            description={`${fmtHours(w.end - w.start)}${unknownNote(w.unknownParticipants, (id) => memberName(s, id))}${g && g.score > 0 ? ` · ${tr("Best start {time}", { time: fmtTime(g.at) })}` : ""}`}
+            value={picked.includes(keyOf(w))}
+            onChange={(on) => setPick(keyOf(w), on)}
+          />
+          <span className="no-shrink"><Button variant={w.kind === "confirmed" ? "primary" : "secondary"} size="md" label={tr("Plan")} onClick={() => setPlanning({ ...w, start: startAt })} /></span>
+        </HStack>
+      </Card>
+    );
+  };
 
   return (
     <VStack gap={5}>
@@ -217,10 +238,19 @@ export default function FindTimePage() {
         {allWindows.length > 1 && picked.length === 0 && (
           <Text type="supporting" color="secondary">{tr("Tap Plan to put one in the calendar, or tick two or more to let everyone vote.")}</Text>
         )}
+        {sleeps.length > 0 && (
+          <Text type="supporting" color="secondary" data-testid="sleep-note">{tr("Sleep after a night shift is left out, so it is never offered as time together.")}</Text>
+        )}
+        {pro && bestKey && (
+          <Text type="supporting" color="secondary">{tr("Golden hour: when everyone is rested and it is not too late.")}</Text>
+        )}
         {confirmed.length === 0 ? (
           <Card variant="muted"><EmptyState isCompact title={tr("No {hours} h overlap yet", { hours: minHours })} description={tr("Fill in the question-mark squares above. Unknown never counts as free.")} /></Card>
         ) : (
           <VStack gap={2}>{confirmed.map(windowCard)}</VStack>
+        )}
+        {pro && space.members.length >= 2 && (
+          <span><Button variant="secondary" size="md" label={tr("What if I take a shift or swap one?")} onClick={() => setWhatIf(true)} /></span>
         )}
       </VStack>
 
@@ -296,6 +326,10 @@ export default function FindTimePage() {
         )}
       </BottomSheet>
 
+      <BottomSheet isOpen={whatIf} onOpenChange={setWhatIf} label={tr("What if?")} height="hug" padding={4}>
+        {whatIf && <WhatIf s={s} space={space} days={days} minHours={minHours} onDone={() => setWhatIf(false)} />}
+      </BottomSheet>
+
       <BottomSheet isOpen={importing} onOpenChange={setImporting} label={tr("Import my calendar")} height="hug" padding={4}>
         {importing && (
           <ImportCalendar
@@ -327,6 +361,7 @@ export default function FindTimePage() {
             initialTitle={planTitle}
             onSubmit={(title, start, end) => {
               const id = actions.addEvent({ spaceId: space.id, title, start, end, allDay: false });
+              countStep("plan_from_overlap");
               setPlanning(null);
               setPlanTitle("");
               celebrate();

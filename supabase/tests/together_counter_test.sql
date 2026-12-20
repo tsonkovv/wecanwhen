@@ -66,6 +66,62 @@ select pg_temp.check('the sign-up view sums per day (WCW-105)',
 select pg_temp.check('the funnel view sums per day',
   (select link_made = 2 and answered = 1 and kept = 1 and card_saved is null from private.together_funnel) );
 
+-- WCW-158 app funnel
+set local role anon;
+select public.count_together_step('first_plan');
+select public.count_together_step('plan_kept');
+select public.count_together_step('link_nudged');
+select pg_temp.fails('anon cannot read the app funnel', $q$select * from private.app_funnel$q$);
+reset role;
+set local role authenticated;
+select pg_temp.fails('a signed-in user cannot read the app funnel', $q$select * from private.app_funnel$q$);
+reset role;
+select pg_temp.check('the app funnel has 28 days and today''s steps',
+  (select count(*) = 28 from private.app_funnel)
+  and (select links_made = 2 and answered = 1 and first_plans = 1 and plans_kept = 1 and nudged = 1 and paid = 0
+       from private.app_funnel where day = (now() at time zone 'utc')::date));
+
+insert into private.space_lifetime_passes (stripe_checkout_session_id, stripe_payment_intent_id, stripe_customer_id, price_lookup_key, currency, amount_minor, paid_at)
+  values ('cs_test_1', 'pi_test_1', 'cus_test', 'wcw_pro_lifetime_eur', 'EUR', 14900, now()),
+         ('cs_test_2', 'pi_test_2', 'cus_test', 'wcw_pro_lifetime_eur', 'EUR', 14900, now());
+update private.space_lifetime_passes set revoked_at = now() where stripe_checkout_session_id = 'cs_test_2';
+select pg_temp.check('a lifetime pass counts as paid, a refunded one does not',
+  (select paid = 1 from private.app_funnel where day = (now() at time zone 'utc')::date));
+
+-- Roadmap 2026-12-20 Batch A: loop metrics and week-4 retention.
+set local role anon;
+select public.count_together_step('link_opened');
+select public.count_together_step('answer_fast');
+select public.count_together_step('answer_chips');
+select public.count_together_step('overlap_shown');
+select public.count_together_step('overlap_shown');
+select public.count_together_step('plan_from_overlap');
+select public.count_together_step('rota_autofilled');
+select public.count_together_step('plan_rescued');
+select public.count_together_step('today_open');
+select public.count_together_step('answer_under_30s');
+select public.count_together_step('answer_slow');
+select public.count_together_step('result_planned');
+select public.count_together_step('link_extended');
+select pg_temp.fails('anon cannot read loop metrics', $q$select * from private.loop_metrics$q$);
+select pg_temp.fails('anon cannot read week-4 retention', $q$select * from private.space_retention$q$);
+reset role;
+select pg_temp.check('loop metrics: answer rate and overlap to plan rate',
+  (select count(*) = 28 from private.loop_metrics)
+  and (select answers_under_10s = 1 and answers_chips_only = 1 and overlap_shown = 2 and plans_from_overlap = 1 and overlap_to_plan_rate = 0.5
+         and rota_autofilled = 1 and plans_rescued = 1 and today_opens = 1 and partner_answer_rate is not null
+         and answers_10_to_30s = 1 and answers_30_to_60s = 0 and answers_over_60s = 1 and results_planned = 1 and links_extended = 1
+       from private.loop_metrics where day = (now() at time zone 'utc')::date));
+insert into auth.users (id, email) values ('00000000-0000-0000-0000-0000000000f4', 'ret@test.invalid');
+insert into public.spaces (id, name, kind, owner_id, created_at) values
+  ('00000000-0000-0000-0000-0000000004a1', 'Kept going', 'couple', '00000000-0000-0000-0000-0000000000f4', now() - interval '30 days'),
+  ('00000000-0000-0000-0000-0000000004a2', 'Went quiet', 'couple', '00000000-0000-0000-0000-0000000000f4', now() - interval '30 days');
+insert into public.shopping_items (space_id, title, created_by, created_at, updated_at) values
+  ('00000000-0000-0000-0000-0000000004a1', 'Milk', null, now() - interval '8 days', now() - interval '8 days'),
+  ('00000000-0000-0000-0000-0000000004a2', 'Bread', null, now() - interval '29 days', now() - interval '29 days');
+select pg_temp.check('week-4 retention counts only spaces with a change in days 21-27',
+  (select sum(spaces) = 2 and sum(retained_week4) = 1 from private.space_retention));
+
 do $$ begin
   raise exception 'ALL PASSED (% checks): %', (select count(*) from results),
     (select string_agg(n || '. ' || test, ' | ' order by n) from results);

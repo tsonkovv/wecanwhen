@@ -22,6 +22,10 @@ import { NumberInput } from "@astryxdesign/core/NumberInput";
 import { ShiftPattern } from "@/components/app/ShiftPattern";
 import { asDate } from "@/components/ui/dateTypes";
 import { rotationById } from "@/lib/domain/rotation";
+import { cycleOf, ROTA_AHEAD_DAYS, type SavedRota } from "@/lib/rota";
+import { setRota, useRota } from "@/lib/rotaStore";
+import { RescuePrompt } from "@/components/today/Countdown";
+import { CheckboxInput } from "@astryxdesign/core/CheckboxInput";
 import { rotationEntries } from "@/lib/fill";
 import { VStack } from "@astryxdesign/core/VStack";
 import { asTime } from "@/components/ui/dateTypes";
@@ -288,6 +292,9 @@ function PaintInner({ spaceId, memberId, openRotas = false }: { spaceId: string 
         </Card>
       )}
 
+      {!forOther && <RotaRunning />}
+      {!forOther && <RescuePrompt s={s} now={now} />}
+
       <div className="paint-dock">
         <HoldMenu actionsFor={stampActions} label={stampLabel}>
           <div className="paint-tools" role="group" aria-label={tr("What to paint")}>
@@ -331,8 +338,11 @@ function PaintInner({ spaceId, memberId, openRotas = false }: { spaceId: string 
           <RepeatRota
             firstPainted={grid.find((d) => { const on = d ? showOn(d) : null; return !!on && on !== "other"; }) ?? `${month}-01`}
             show={showOn}
-            onApply={(start, cycle, weeks) => {
-              const step = repeatPattern(getState().availability, stamps, targets, start, cycle, weeks * 7);
+            canKeep={!forOther}
+            onApply={(start, cycle, weeks, keep) => {
+              const now = getState().availability;
+              const step = repeatPattern(now, stamps, targets, start, cycle, weeks * 7);
+              if (keep) setRota({ kind: "cycle", start, days: cycleOf((d) => stampsOn(now, stamps, shownFor, d).stamps, start, cycle), filledTo: addDays(start, weeks * 7 - 1) });
               setSheet(null);
               if (step) record(step.remove, step.add);
             }}
@@ -344,9 +354,13 @@ function PaintInner({ spaceId, memberId, openRotas = false }: { spaceId: string 
         {sheet === "rota" && shownFor && (
           <ShiftPattern
             members={[{ id: shownFor.memberId, name: memberName(s, shownFor.memberId) }]}
-            onApply={(_m, rotationId, start, offFree, afterFree) => {
+            canKeep={!forOther}
+            onApply={(_m, rotationId, start, offFree, afterFree, keep) => {
               const r = rotationById(rotationId)!;
-              const days = Array.from({ length: 28 }, (_, i) => addDays(today, i));
+              // Kept going (roadmap A2): fill the full six weeks now; the app keeps that far ahead from then on.
+              const ahead = keep ? ROTA_AHEAD_DAYS : 28;
+              const days = Array.from({ length: ahead }, (_, i) => addDays(today, i));
+              if (keep) setRota({ kind: "preset", id: rotationId, start, offFree, afterFree, filledTo: days[days.length - 1] });
               const list = targets.flatMap((t) => rotationEntries(getState().availability, t.spaceId, t.memberId, r, start, days, offFree, afterFree && (r.cycle.includes("D") || r.cycle.includes("W"))));
               setSheet(null);
               record([], list);
@@ -454,14 +468,15 @@ function StampEditor({ initial, canDelete, onSave, onDelete }: { initial: Stamp;
 }
 
 /** Copy one painted cycle forward: pick where it starts and how many days it runs. */
-function RepeatRota({ firstPainted, show, onApply }: { firstPainted: string; show: (d: string) => Stamp | "other" | null; onApply: (start: string, cycle: number, weeks: number) => void }) {
+function RepeatRota({ firstPainted, show, canKeep, onApply }: { firstPainted: string; show: (d: string) => Stamp | "other" | null; canKeep: boolean; onApply: (start: string, cycle: number, weeks: number, keep: boolean) => void }) {
   const [start, setStart] = useState(firstPainted);
+  const [keep, setKeep] = useState(true);
   const [cycle, setCycle] = useState(7);
   const [weeks, setWeeks] = useState("8");
   const pattern = Array.from({ length: Math.min(cycle, 28) }, (_, i) => show(addDays(start, i)));
   const painted = pattern.filter((x) => x && x !== "other").length;
   return (
-    <form noValidate onSubmit={(e) => { e.preventDefault(); onApply(start, cycle, Number(weeks)); }}>
+    <form noValidate onSubmit={(e) => { e.preventDefault(); onApply(start, cycle, Number(weeks), canKeep && keep); }}>
       <VStack gap={4}>
         <VStack gap={0.5}>
           <Heading level={2}>{tr("Repeat a rota")}</Heading>
@@ -478,8 +493,30 @@ function RepeatRota({ firstPainted, show, onApply }: { firstPainted: string; sho
         <SegmentedControl label={tr("Copy for")} value={weeks} onChange={setWeeks} layout="fill">
           {["4", "8", "12"].map((w) => <SegmentedControlItem key={w} value={w} label={trn(Number(w), "{n} week", "{n} weeks")} />)}
         </SegmentedControl>
+        {canKeep && <CheckboxInput label={tr("Keep it going: fill the weeks ahead by itself")} value={keep} onChange={setKeep} />}
         <Button type="submit" variant="primary" size="lg" width="100%" label={painted ? trn(painted, "Repeat {n} painted day", "Repeat {n} painted days") : tr("Paint a day in the cycle first")} isDisabled={!painted} />
       </VStack>
     </form>
+  );
+}
+
+/** The rota that repeats by itself (roadmap A2): what it is, and a way to stop it. A shift that changed is just a tap on that day. */
+function RotaRunning() {
+  const rota = useRota();
+  if (!rota) return null;
+  const name = (r: SavedRota) => (r.kind === "preset" ? tr(rotationById(r.id)?.label ?? "") : tr("Your {n}-day cycle", { n: r.days.length }));
+  return (
+    <Card padding={3} variant="muted" data-testid="rota-running">
+      <VStack gap={2}>
+        <HStack gap={2} justify="between" vAlign="center" wrap="wrap">
+          <VStack gap={0}>
+            <Text weight="semibold">{tr("{rota} keeps going", { rota: name(rota) })}</Text>
+            <Text type="supporting" color="secondary">{tr("The weeks ahead fill in by themselves, up to six weeks out. Filled to {date}.", { date: fmtDateLong(rota.filledTo) })}</Text>
+          </VStack>
+          <Button variant="ghost" size="md" label={tr("Stop")} onClick={() => { setRota(null); haptic("soft"); }} />
+        </HStack>
+        <Text type="supporting" color="secondary">{tr("Shift changed? Pick a button and tap that day. If it clashes with a plan, you’ll see a new best bet here and on Today.")}</Text>
+      </VStack>
+    </Card>
   );
 }

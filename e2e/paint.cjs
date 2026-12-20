@@ -112,7 +112,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
 
   // ---------- Common rotas lives here now (moved from Find time) ----------
   await p.getByRole('button', { name: 'Common rotas' }).click();
-  ok(await p.getByRole('button', { name: 'Fill 4 weeks' }).isVisible(), 'Common rotas opens the shift pattern sheet');
+  ok(await p.getByRole('button', { name: 'Fill and keep going' }).isVisible(), 'Common rotas opens the shift pattern sheet (keep going on by default)');
   await p.keyboard.press('Escape');
 
   // ---------- shift buttons: hold for Edit/Delete, Edit shifts list, delete with Undo ----------

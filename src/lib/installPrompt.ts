@@ -9,13 +9,22 @@ import type { InstallPlatform } from "./domain/guide";
 type BIPEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: "accepted" | "dismissed" }> };
 
 let deferred: BIPEvent | null = null;
+const listeners = new Set<() => void>();
+const changed = () => listeners.forEach((f) => f());
 
 if (typeof window !== "undefined") {
   window.addEventListener("beforeinstallprompt", (e) => {
     e.preventDefault();
     deferred = e as BIPEvent;
+    changed();
   });
-  window.addEventListener("appinstalled", () => { deferred = null; });
+  window.addEventListener("appinstalled", () => { deferred = null; changed(); });
+}
+
+/** Called when the browser's install prompt arrives or is used up. Returns the unsubscribe. */
+export function onInstallPromptChange(f: () => void): () => void {
+  listeners.add(f);
+  return () => { listeners.delete(f); };
 }
 
 /** Opened from the Home Screen (or as an installed desktop app). */
@@ -43,6 +52,7 @@ export async function promptInstall(): Promise<boolean> {
   const e = deferred;
   if (!e) return false;
   deferred = null; // a prompt can be shown only once
+  changed();
   await e.prompt();
   return (await e.userChoice).outcome === "accepted";
 }

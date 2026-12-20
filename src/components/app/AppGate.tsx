@@ -2,13 +2,23 @@
 import { useEffect, useLayoutEffect, useState, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { getState, useAppState } from "@/lib/store";
-import { clearSetupPending, setupPending } from "./setupFlag";
+import { clearSetupPending, inSetup, setupPending } from "./setupFlag";
 import { growFromSetup } from "./setupGrow";
-import { useLangReady } from "@/lib/i18n";
+import { tr, useLangReady } from "@/lib/i18n";
+import { fullTitle, routeTitle } from "@/lib/routeTitle";
+import { useDocTitle } from "@/lib/useDocTitle";
 
 type OnboardingType = typeof import("./Onboarding").Onboarding;
 
-const skeleton = <div className="skeleton" aria-busy="true" aria-label="Loading" />;
+// Shaped like a screen (title, a line of text, cards) so the wait reads as "content is coming".
+const skeleton = (
+  <div className="skeleton-screen" aria-busy="true" aria-label="Loading">
+    <span className="skeleton skeleton-title" />
+    <span className="skeleton skeleton-line" />
+    <span className="skeleton skeleton-card" />
+    <span className="skeleton skeleton-card" />
+  </div>
+);
 
 // First run only: its forms, sign-in and dialogs stay out of every later app start.
 // Not React.lazy: Suspense holds revealed content back ~300 ms, which a first
@@ -59,6 +69,9 @@ export function AppGate({ children }: { children: ReactNode }) {
   // The first real screen is about to paint: lift the launch curtain (WCW-108, LaunchCurtain).
   const ready = !!s && langReady;
   useLayoutEffect(() => { if (ready) document.documentElement.setAttribute("data-app-ready", ""); }, [ready]);
+  // A tab title per screen, in the app language; sign-up and setup are not "Today" (funnel brief P2).
+  const setup = !!s && !joining && inSetup(s);
+  useDocTitle(ready ? fullTitle(tr(routeTitle(path, setup))) : null);
   if (!s || !langReady) return skeleton;
   // Invite links work on a fresh phone: joining replaces onboarding.
   if (!s.profile.onboarded && !joining) return <OnboardingGate />;

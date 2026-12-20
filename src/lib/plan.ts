@@ -1,4 +1,5 @@
 import { findCandidateWindows, type CandidateWindow, type ParticipantAvailability } from "./domain/availability";
+import { recoveryAfter, rested } from "./domain/recovery";
 import { addDays, atLocal, dayBounds, isoFromMs, todayISO, weekDays } from "./dates";
 import { clean, DEFAULT_MINS } from "./domain/taskDetails";
 import type { Space, State, Task } from "./store";
@@ -42,8 +43,24 @@ export function participantsFor(s: State, space: Space, memberIds?: string[]): P
 
 export interface DayPlan {
   date: string;
-  windows: CandidateWindow[];
-  confirmed?: CandidateWindow;
+  windows: (CandidateWindow & { cut?: boolean })[];
+  confirmed?: CandidateWindow & { cut?: boolean };
+}
+
+/** Local hour of an instant, with minutes as a fraction (device clock). */
+export const localHour = (ms: number) => { const d = new Date(ms); return d.getHours() + d.getMinutes() / 60; };
+
+/**
+ * Sleep after a night shift (roadmap B1), for everyone in the list: never offered as a time
+ * together. Each stretch says whose sleep it is.
+ */
+export function recoveryOf(ps: ParticipantAvailability[]): { start: number; end: number; who: string }[] {
+  return ps.flatMap((p) => recoveryAfter(p.intervals, localHour).map((r) => ({ ...r, who: p.participantId })));
+}
+
+/** Shared windows with everyone's sleep after night shifts cut out (roadmap B1); `cut` marks the shortened ones. */
+export function restedWindows<T extends CandidateWindow>(ps: ParticipantAvailability[], windows: T[], minMs: number): (T & { cut: boolean })[] {
+  return rested(windows, recoveryOf(ps), minMs);
 }
 
 /**
@@ -67,9 +84,11 @@ export function weekPlan(s: State, space: Space, weekStart: string, minHours: nu
   // time page) from one render to the next, and reads as 8:45, not 8:38.
   const QUARTER = 15 * 60_000;
   const rangeStart = Math.max(lookBack, Math.min(Math.ceil(now / QUARTER) * QUARTER, weekEnd));
+  const minMs = minHours * 3_600_000;
+  // Sleep after a night shift is never offered (roadmap B1): those hours are cut out of every window.
   const all = ps.length < 2 && space.kind !== "personal"
     ? []
-    : findCandidateWindows(ps, { rangeStart, rangeEnd, minDurationMs: minHours * 3_600_000 })
+    : restedWindows(ps, findCandidateWindows(ps, { rangeStart, rangeEnd, minDurationMs: minMs }), minMs)
         .filter((w) => w.start < weekEnd && w.start >= weekStart0);
   return days.map((date) => {
     const windows = all.filter((w) => isoFromMs(w.start) === date);

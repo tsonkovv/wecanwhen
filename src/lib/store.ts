@@ -18,7 +18,7 @@ import { checkData } from "./domain/validate";
 import { isRepeat, nextAssignee, nextDue, type Repeat } from "./domain/repeat";
 import { clean, type TaskDetails } from "./domain/taskDetails";
 import { recordError } from "./diagnostics";
-import type { Together } from "./domain/together";
+import { daysOf, type Together } from "./domain/together";
 import { personIntervals } from "./together";
 import { isProSpace } from "./proSpaces";
 import { hasPro } from "./pro";
@@ -26,6 +26,9 @@ import { answer as answerRsvp, type Answer } from "./domain/whosIn";
 import { formatLocale, tr, trc } from "./i18n";
 import { latestFor, logActivity, trimActivity, type Activity, type ActivityAction, type Attribution } from "./domain/activity";
 import { applyPollEdit, type OptionDraft } from "./domain/pollEdit";
+import { suggestOption } from "./domain/pollSuggest";
+import { guestVoteName, isGuestVote } from "./guestPoll";
+import { noteOnce } from "./funnel";
 
 export const ME = "me";
 
@@ -322,7 +325,7 @@ export const spaceById = (s: State, id: string | null | undefined) => s.spaces.f
 export const memberAvatar = (s: State, id: string): string | undefined =>
   id === ME ? s.profile.avatar : s.spaces.flatMap((x) => x.members).find((m) => m.id === id)?.avatar;
 export const memberName = (s: State, id: string) =>
-  id === ME ? s.profile.name || trc("person", "You") : s.spaces.flatMap((x) => x.members).find((m) => m.id === id)?.name ?? FORMER_MEMBER;
+  id === ME ? s.profile.name || trc("person", "You") : isGuestVote(id) ? guestVoteName(id) : s.spaces.flatMap((x) => x.members).find((m) => m.id === id)?.name ?? FORMER_MEMBER;
 /** Shown for an id whose member was removed before removal was blocked (QA-08). */
 export const FORMER_MEMBER = "Former member";
 
@@ -452,7 +455,7 @@ export const actions = {
     const ids = [ME, ...sp.members.filter((m) => m.id !== ME).map((m) => m.id)];
     const order = [meIndex, ...t.people.map((_, i) => i).filter((i) => i !== meIndex)];
     const entries: AvailabilityEntry[] = order.flatMap((pi, k) =>
-      personIntervals(t.week, t.people[pi]).map((iv) => ({ ...iv, id: uid(), spaceId, memberId: ids[k] })),
+      personIntervals(daysOf(t), t.people[pi]).map((iv) => ({ ...iv, id: uid(), spaceId, memberId: ids[k] })),
     );
     update((st) => ({ availability: [...st.availability, ...entries], activeSpaceId: spaceId }));
     return spaceId;
@@ -501,6 +504,7 @@ export const actions = {
   addEvent(e: Omit<CalEvent, "id">) {
     const ev = { ...e, id: uid() };
     update((s) => ({ events: [...s.events, ev] }));
+    noteOnce("first_plan"); // WCW-158 funnel: once per device
     return ev.id;
   },
   deleteEvent(id: string) {
@@ -773,6 +777,18 @@ export const actions = {
     if (poll.options.length < 2) throw new ActionError(tr("Add at least two options."));
     update((s) => ({ polls: s.polls.map((x) => (x.id === id ? poll : x)) }));
     return cleared;
+  },
+  /**
+   * Anyone in the space adds an answer, or another time, to an open poll (WCW-145) and
+   * votes for it. Returns whether it was new; an answer already there gets the vote instead.
+   */
+  suggestPollOption(pollId: string, label: string, voter: string, time?: { start: number; end: number }) {
+    const p = get().polls.find((x) => x.id === pollId);
+    if (!p) throw new ActionError(tr("This poll is gone."));
+    const r = suggestOption(p, label, voter, uid, time);
+    if (!r.ok) throw new ActionError(r.reason === "decided" ? tr("A decided poll can’t be changed.") : r.reason === "full" ? tr("This poll has all the answers it can take.") : tr("Type an answer."));
+    update((s) => ({ polls: s.polls.map((x) => (x.id === pollId ? r.poll : x)) }));
+    return r.added;
   },
   deletePoll(id: string) {
     update((s) => ({ polls: s.polls.filter((p) => p.id !== id) }));

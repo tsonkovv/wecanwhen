@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { msg } from "./i18n/msg";
 import { parseLayout, WIDGETS, type TodayLayout, type Widget } from "./todayLayout";
-import { AGE_IDS, WORK_IDS, cleanArea, type AgeRange, type Work } from "./aboutYou";
+import { WORK_IDS, cleanArea, type Work } from "./aboutYou";
 
 /**
  * Device-level personalisation (WCW-035). Kept apart from planner data: these are
@@ -33,10 +33,10 @@ export type Accent = (typeof ACCENTS)[number]["id"];
  */
 export const LOOKS = [
   { id: "paper", label: msg("Paper"), canvas: ["#FFF7F3", "#1A1225"] },
-  { id: "dusk", label: msg("Dusk"), canvas: ["#F3EEFB", "#15122A"] },
-  { id: "meadow", label: msg("Meadow"), canvas: ["#EEF3E4", "#121A14"] },
-  { id: "sky", label: msg("Sky"), canvas: ["#E9F1FA", "#0E1621"] },
-  { id: "sand", label: msg("Sand"), canvas: ["#F7EFE2", "#1C1712"] },
+  { id: "dusk", label: msg("Dusk"), canvas: ["#F2F0F9", "#121428"] },
+  { id: "meadow", label: msg("Meadow"), canvas: ["#EFF2E9", "#101712"] },
+  { id: "sky", label: msg("Sky"), canvas: ["#EBF2F9", "#0D1520"] },
+  { id: "sand", label: msg("Sand"), canvas: ["#F6F0E6", "#1B1712"] },
 ] as const;
 export type Look = (typeof LOOKS)[number]["id"];
 export type TextSize = "s" | "m" | "l" | "xl";
@@ -66,13 +66,16 @@ export interface Prefs {
   todayLayout: TodayLayout | null;
   /** About you, from first-run setup (WCW-061). On this device only; null = not answered. */
   work: Work | null;
-  ageRange: AgeRange | null;
   /** Town or area, typed by you (optional). */
   area: string | null;
   /** Spaces whose "Bring your people" card on Today was closed (WCW-090). On this device only. */
   inviteHidden: string[];
   /** App language (WCW-099): "auto" follows the phone (./i18n). */
   language: "auto" | "en" | "cs" | "pl" | "uk" | "bg";
+  /** Sunday minute (WCW-160): null = not asked yet, then the person's yes or no. On this device only. */
+  sundayMinute: boolean | null;
+  /** The Sunday ("YYYY-MM-DD") whose minute was done or put away. */
+  sundayDone: string | null;
 }
 
 export const DEFAULT_PREFS: Prefs = {
@@ -88,10 +91,11 @@ export const DEFAULT_PREFS: Prefs = {
   todayHidden: [],
   todayLayout: null,
   work: null,
-  ageRange: null,
   area: null,
   inviteHidden: [],
   language: "auto",
+  sundayMinute: null,
+  sundayDone: null,
 };
 
 const pick = <T extends string>(v: unknown, allowed: readonly T[], d: T): T => (allowed.includes(v as T) ? (v as T) : d);
@@ -123,10 +127,11 @@ export function parsePrefs(raw: string | null): Prefs {
     todayHidden: list(o.todayHidden, WIDGETS),
     todayLayout: parseLayout(o.todayLayout),
     work: WORK_IDS.includes(o.work as Work) ? (o.work as Work) : null,
-    ageRange: AGE_IDS.includes(o.ageRange as AgeRange) ? (o.ageRange as AgeRange) : null,
     area: cleanArea(o.area),
     inviteHidden: idList(o.inviteHidden),
     language: pick(o.language, ["auto", "en", "cs", "pl", "uk", "bg"] as const, d.language),
+    sundayMinute: typeof o.sundayMinute === "boolean" ? o.sundayMinute : null,
+    sundayDone: typeof o.sundayDone === "string" && /^\d{4}-\d{2}-\d{2}$/.test(o.sundayDone) ? o.sundayDone : null,
   };
 }
 
@@ -144,8 +149,8 @@ export function getPrefs(): Prefs {
   if (raw !== cacheRaw) {
     cacheRaw = raw;
     cache = parsePrefs(raw);
-    // Retired age range (no "Under 18" since 2026-12-15): don't keep it on the device.
-    if (raw && /"ageRange"\s*:\s*"u18"/.test(raw)) {
+    // Age ranges are no longer kept (WCW-D102): an older build's answer is removed from the device.
+    if (raw && /"ageRange"\s*:/.test(raw)) {
       try { localStorage.setItem(PREFS_KEY, (cacheRaw = JSON.stringify(cache))); } catch { /* blocked storage: it already reads as not set */ }
     }
   }
@@ -180,10 +185,10 @@ export function setPrefs(patch: Partial<Prefs>) {
 
 /** Resets how the app looks and behaves; your setup answers (about you) and language stay. */
 export function resetPrefs() {
-  const { work, ageRange, area, language } = getPrefs();
+  const { work, area, language } = getPrefs();
   try {
-    const keep = { work, ageRange, area, ...(language !== "auto" && { language }) };
-    if (work || ageRange || area || language !== "auto") localStorage.setItem(PREFS_KEY, JSON.stringify(keep));
+    const keep = { work, area, ...(language !== "auto" && { language }) };
+    if (work || area || language !== "auto") localStorage.setItem(PREFS_KEY, JSON.stringify(keep));
     else localStorage.removeItem(PREFS_KEY);
   } catch { /* ignore */ }
   memory = null;
@@ -192,9 +197,9 @@ export function resetPrefs() {
 }
 
 /** Your setup answers, for the device export. */
-export const aboutYou = () => { const { work, ageRange, area } = getPrefs(); return { work, ageRange, area }; };
+export const aboutYou = () => { const { work, area } = getPrefs(); return { work, area }; };
 /** Forgets your setup answers (device wipe, account deletion). */
-export const clearAboutYou = () => setPrefs({ work: null, ageRange: null, area: null });
+export const clearAboutYou = () => setPrefs({ work: null, area: null });
 
 const subscribe = (cb: () => void) => {
   const onStorage = (e: StorageEvent) => { if (e.key === PREFS_KEY || e.key === null) { applyPrefs(getPrefs()); cb(); } };
