@@ -10,6 +10,8 @@
 import { cloud } from "./cloud/client";
 import { afterAsk, iosVersionOf, keyBytes, parseAskState, pushSupport, type AskState, type Moment, type Support } from "./domain/notifyAsk";
 import { installPlatform, isStandalone } from "./installPrompt";
+import { actionDue, DAILY_CAP, isNotifyType, type NotifyType, type QuietDays } from "./domain/notifyCentre";
+import { FUNNEL_COUNT_ON } from "./domain/funnelCount";
 
 export type { Moment } from "./domain/notifyAsk";
 
@@ -32,7 +34,10 @@ export function permission(): NotificationPermission | "unsupported" {
 
 /** Call right after something worth hearing back about. The prompt decides whether to ask. */
 export function notifyMoment(m: Moment) {
-  if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent(MOMENT, { detail: m }));
+  if (typeof window === "undefined") return;
+  // WCW-203: a plan, vote, answer or to-do soon after opening an alert counts as acting on it.
+  if (m !== "install") noteActed();
+  window.dispatchEvent(new CustomEvent(MOMENT, { detail: m }));
 }
 
 export function onNotifyMoment(fn: (m: Moment) => void) {
@@ -148,34 +153,86 @@ export interface NotifyPrefs {
   quiet_from: string;
   quiet_to: string;
   digest_at: string;
+  /** WCW-203: at most this many a day (1–5). */
+  max_per_day: number;
+  /** WCW-203: Follow my sleep (quiet after night shifts). */
+  sleep_aware: boolean;
+  /** WCW-203: quiet stretches per local day, from this person's own shifts. */
+  quiet_days: QuietDays;
 }
 
 export const NOTIFY_DEFAULTS: NotifyPrefs = {
   plans: true, polls: true, whos_in: true, tasks: true, groceries: false, together: true,
   quiet_from: "22:00", quiet_to: "08:00", digest_at: "18:00",
+  max_per_day: DAILY_CAP, sleep_aware: false, quiet_days: {},
 };
 
 const hhmm = (t: unknown, d: string) => (typeof t === "string" && /^\d\d:\d\d/.test(t) ? t.slice(0, 5) : d);
+const BASE_COLS = "plans, polls, whos_in, tasks, groceries, together, quiet_from, quiet_to, digest_at";
+const CENTRE_COLS = "max_per_day, sleep_aware, quiet_days";
+type CentreKey = "max_per_day" | "sleep_aware" | "quiet_days";
+// Until the WCW-203 migration is on the server, the page still loads and saves the older choices.
+let centreOnServer = true;
 
 export async function loadNotifyPrefs(): Promise<NotifyPrefs | null> {
   const c = await cloud();
   if (!c) return null;
-  const { data, error } = await c.from("notification_prefs").select("plans, polls, whos_in, tasks, groceries, together, quiet_from, quiet_to, digest_at").maybeSingle();
+  let res = await c.from("notification_prefs").select(`${BASE_COLS}, ${CENTRE_COLS}`).maybeSingle();
+  if (res.error) {
+    centreOnServer = false;
+    res = await c.from("notification_prefs").select(BASE_COLS).maybeSingle();
+  }
+  const { data, error } = res as { data: Record<string, unknown> | null; error: unknown };
   if (error) return null;
   if (!data) return { ...NOTIFY_DEFAULTS };
   return {
-    ...NOTIFY_DEFAULTS, ...data,
+    ...NOTIFY_DEFAULTS, ...(data as Partial<NotifyPrefs>),
     quiet_from: hhmm(data.quiet_from, NOTIFY_DEFAULTS.quiet_from),
     quiet_to: hhmm(data.quiet_to, NOTIFY_DEFAULTS.quiet_to),
     digest_at: hhmm(data.digest_at, NOTIFY_DEFAULTS.digest_at),
+    max_per_day: typeof data.max_per_day === "number" ? data.max_per_day : DAILY_CAP,
+    sleep_aware: data.sleep_aware === true,
+    quiet_days: data.quiet_days && typeof data.quiet_days === "object" ? (data.quiet_days as QuietDays) : {},
   };
 }
+
+/** Whether the server knows the WCW-203 choices yet (the page hides them until it does). */
+export const centreReady = () => centreOnServer;
 
 export async function saveNotifyPrefs(p: NotifyPrefs): Promise<boolean> {
   const c = await cloud();
   if (!c) return false;
   const { data: u } = await c.auth.getUser();
   if (!u.user) return false;
-  const { error } = await c.from("notification_prefs").upsert({ user_id: u.user.id, ...p, tz: Intl.DateTimeFormat().resolvedOptions().timeZone ?? "Europe/Prague" });
+  const row: Partial<NotifyPrefs> & Record<string, unknown> = { user_id: u.user.id, ...p, tz: Intl.DateTimeFormat().resolvedOptions().timeZone ?? "Europe/Prague" };
+  if (!centreOnServer) for (const k of ["max_per_day", "sleep_aware", "quiet_days"] as CentreKey[]) delete row[k];
+  const { error } = await c.from("notification_prefs").upsert(row);
   return !error;
+}
+
+// ---------------------------------------------------------------- counts (WCW-203)
+
+const OPENED = "wcw-notify-opened";
+
+/** One per type: opened, acted on, switched off or on. Numbers only; off until FUNNEL_COUNT_ON. */
+export function countNotify(types: NotifyType[], what: "open" | "action" | "optout" | "optin"): void {
+  if (!FUNNEL_COUNT_ON || !types.length) return;
+  cloud()?.then((c) => {
+    for (const t of types) c.rpc("count_notify", { p_type: t, p_what: what }).then(() => {}, () => {});
+  }, () => {});
+}
+
+/** The app was opened from a notification: count it and remember it for a short while (an action may follow). */
+export function noteOpened(types: NotifyType[]): void {
+  if (!types.length) return;
+  countNotify(types, "open");
+  try { sessionStorage.setItem(OPENED, JSON.stringify({ types, at: Date.now() })); } catch {}
+}
+
+/** Something worth hearing about was done (a plan, vote, answer, to-do): if it followed an alert, count an action once. */
+export function noteActed(): void {
+  let opened: { types: NotifyType[]; at: number } | null = null;
+  try { opened = JSON.parse(sessionStorage.getItem(OPENED) ?? "null"); sessionStorage.removeItem(OPENED); } catch {}
+  const types = actionDue(opened && Array.isArray(opened.types) ? { types: opened.types.filter(isNotifyType), at: Number(opened.at) } : null, Date.now());
+  countNotify(types, "action");
 }

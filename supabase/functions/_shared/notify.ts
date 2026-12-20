@@ -8,7 +8,8 @@
  *  - nothing is sent in quiet hours (things wait; plan reminders expire at the plan);
  *  - urgent kinds go out together as one notification;
  *  - round-up kinds (Pro) wait for the person's round-up time, once a day;
- *  - never more than DAILY_CAP notifications a day.
+ *  - never more than DAILY_CAP notifications a day, or fewer if the person chose fewer;
+ *  - with "follow my sleep" on (WCW-203), the hours after a night shift are quiet too.
  */
 
 export type Kind = "plan_soon" | "poll_new" | "poll_closing" | "whos_in" | "task_assigned" | "task_due" | "groceries" | "together";
@@ -37,6 +38,12 @@ export interface Prefs {
   quiet_to: string;
   digest_at: string;
   tz: string;
+  /** At most this many a day (1–5), WCW-203. Free for everyone: fewer is always allowed. */
+  max_per_day: number;
+  /** Follow my sleep (WCW-203): quiet after night shifts, from quiet_days. */
+  sleep_aware: boolean;
+  /** Local date → quiet stretches that day ([["08:00","15:00"]]), written by the app from the person's own shifts. */
+  quiet_days: Record<string, [string, string][]>;
 }
 
 export const DAILY_CAP = 5;
@@ -44,12 +51,21 @@ export const DEFAULT_TZ = "Europe/Prague";
 
 /** Free: the three basics (each can be switched off), fixed quiet night, no round-up kinds. */
 export const FREE_QUIET = { from: "22:00", to: "08:00" } as const;
+/**
+ * Follow my sleep for people without Pro (WCW-203). Off = it comes with Pro, like own
+ * quiet hours (WCW-D66). Plamen's call (plan scope); the app reads the same switch.
+ */
+export const SLEEP_AWARE_FREE = false;
 const DEFAULTS: Prefs = {
   plans: true, polls: true, whos_in: true, tasks: true, groceries: false, together: true,
   quiet_from: FREE_QUIET.from, quiet_to: FREE_QUIET.to, digest_at: "18:00", tz: DEFAULT_TZ,
+  max_per_day: DAILY_CAP, sleep_aware: false, quiet_days: {},
 };
 
-const TYPE_OF: Record<Kind, keyof Pick<Prefs, "plans" | "polls" | "whos_in" | "tasks" | "groceries" | "together">> = {
+/** The switch on the Notifications page each kind belongs to: counts, mute and kill rules go by it. */
+export type NotifyType = keyof Pick<Prefs, "plans" | "polls" | "whos_in" | "tasks" | "groceries" | "together">;
+export const NOTIFY_TYPES: readonly NotifyType[] = ["plans", "polls", "whos_in", "tasks", "groceries", "together"];
+export const TYPE_OF: Record<Kind, NotifyType> = {
   plan_soon: "plans", poll_new: "polls", poll_closing: "polls", whos_in: "whos_in",
   task_assigned: "tasks", task_due: "tasks", groceries: "groceries", together: "together",
 };
@@ -60,8 +76,24 @@ export const ROUNDUP_KINDS: ReadonlySet<Kind> = new Set(["task_due", "groceries"
 /** What actually applies: stored choices, with free limits for people without Pro. */
 export function effectivePrefs(stored: Partial<Prefs> | null | undefined, pro: boolean): Prefs {
   const p = { ...DEFAULTS, ...Object.fromEntries(Object.entries(stored ?? {}).filter(([, v]) => v !== null && v !== undefined)) } as Prefs;
+  const max = Math.round(Number(p.max_per_day));
+  p.max_per_day = Number.isFinite(max) ? Math.min(DAILY_CAP, Math.max(1, max)) : DAILY_CAP;
+  if (!p.quiet_days || typeof p.quiet_days !== "object" || Array.isArray(p.quiet_days)) p.quiet_days = {};
+  p.sleep_aware = p.sleep_aware === true;
   if (pro) return p;
-  return { ...p, tasks: false, groceries: false, together: false, quiet_from: FREE_QUIET.from, quiet_to: FREE_QUIET.to, digest_at: DEFAULTS.digest_at };
+  return {
+    ...p, tasks: false, groceries: false, together: false, quiet_from: FREE_QUIET.from, quiet_to: FREE_QUIET.to, digest_at: DEFAULTS.digest_at,
+    sleep_aware: SLEEP_AWARE_FREE && p.sleep_aware,
+  };
+}
+
+/** Quiet right now after a night shift: today's stretches from the app (WCW-203), only while Follow my sleep is on. */
+export function inSleep(prefs: Pick<Prefs, "sleep_aware" | "quiet_days">, date: string, minutes: number): boolean {
+  if (!prefs.sleep_aware) return false;
+  const day = prefs.quiet_days[date];
+  if (!Array.isArray(day)) return false;
+  return day.some((w) => Array.isArray(w) && typeof w[0] === "string" && typeof w[1] === "string"
+    && minutes >= minutesOf(w[0]) && minutes < (w[1] === "24:00" ? 24 * 60 : minutesOf(w[1])));
 }
 
 const minutesOf = (hhmm: string) => {
@@ -100,6 +132,8 @@ export interface Ctx {
 }
 
 export interface Message {
+  /** Which switches this message is about (for one-tap mute and per-type counts). */
+  types: NotifyType[];
   title: string;
   body: string;
   url: string;
@@ -133,7 +167,7 @@ export function decide(items: Item[], ctx: Ctx): Decision {
     else live.push(it);
   }
   const none = { message: null, sent: [], dropped, roundup: false, localDate: clock.date };
-  if (!live.length || inQuiet(clock.minutes, prefs.quiet_from, prefs.quiet_to)) return none;
+  if (!live.length || inQuiet(clock.minutes, prefs.quiet_from, prefs.quiet_to) || inSleep(prefs, clock.date, clock.minutes)) return none;
 
   const sentToday = ctx.day === clock.date ? ctx.sent : 0;
   const urgent = live.filter((i) => !ROUNDUP_KINDS.has(i.kind));
@@ -141,7 +175,7 @@ export function decide(items: Item[], ctx: Ctx): Decision {
   const later = roundupDue ? live.filter((i) => ROUNDUP_KINDS.has(i.kind)) : [];
   const out = [...urgent, ...later];
   if (!out.length) return none;
-  if (sentToday >= DAILY_CAP) {
+  if (sentToday >= prefs.max_per_day) {
     // Over the cap: urgent things would be stale tomorrow, so let them go; round-up items wait.
     return { ...none, dropped: [...dropped, ...urgent.map((i) => ({ id: i.id, why: "capped" as const }))] };
   }
@@ -195,6 +229,10 @@ function single(it: Item, tz: string): Pick<Message, "title" | "body"> {
 }
 
 export function compose(items: Item[], tz: string, roundup = false): Message {
+  return { ...body(items, tz, roundup), types: [...new Set(items.map((i) => TYPE_OF[i.kind]))] };
+}
+
+function body(items: Item[], tz: string, roundup: boolean): Omit<Message, "types"> {
   const urgent = items.some((i) => i.kind === "plan_soon");
   const ttl = urgent ? 30 * 60 : roundup ? 6 * 60 * 60 : 12 * 60 * 60;
   const urgency = urgent ? "high" : "normal";
@@ -219,6 +257,17 @@ export function compose(items: Item[], tz: string, roundup = false): Message {
     ttl,
     urgency,
   };
+}
+
+/**
+ * The link a tap opens, tagged with the types it is about (`wcwn=plans,polls`), so the app
+ * can count opens per type and offer one-tap mute (WCW-203). The app strips the tag.
+ */
+export function openUrl(url: string, types: readonly NotifyType[]): string {
+  const known = types.filter((t) => NOTIFY_TYPES.includes(t));
+  if (!known.length) return url;
+  const [path, hash = ""] = url.split("#");
+  return `${path}${path.includes("?") ? "&" : "?"}wcwn=${known.join(",")}${hash ? `#${hash}` : ""}`;
 }
 
 /** Only links inside the app are ever put in a notification. */

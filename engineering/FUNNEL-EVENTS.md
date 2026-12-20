@@ -97,6 +97,23 @@ the existing `SUPABASE_DB_URL` secret (the nightly backup already uses it), and 
 `06-Reports/Funnel/<YYYY>-W<ww>.json` + `.md` every Monday 07:00 Prague. Counts only, small cells
 merged. Sample with dummy data: `docs/funnel/sample-export.md`.
 
+## Notification types (WCW-203)
+
+Separate table `private.notify_counts` (day, type, what, n), types = the switches on the
+Notifications page (`plans`, `polls`, `whos_in`, `tasks`, `groceries`, `together`).
+
+| what | counted by | when |
+|---|---|---|
+| sent | push-send | a notification reached at least one device (one per type in it) |
+| capped | push-send | the person's own "At most N a day" cut an urgent alert |
+| open | app (`public.count_notify`, signed in, FUNNEL_COUNT_ON) | app opened from an alert (link tag `wcwn=`, stripped from the address) |
+| action | app | a plan, vote, answer or to-do within 15 min of that open |
+| optout / optin | app | a type switched off or on (also the one-tap mute and its Undo) |
+
+View: `select * from private.notify_weekly order by week desc, type;` (open_rate, action_rate,
+optout_rate per type). Kill rule (Muse item 12): action_rate < 0.10 or an opt-out spike → that
+type off by default or redesigned.
+
 ## Adding a step
 
 1. Add it to `TOGETHER_STEPS` (`src/lib/domain/togetherSteps.ts`) and a new migration that extends

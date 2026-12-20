@@ -158,11 +158,16 @@ self.addEventListener("fetch", (event) => {
 });
 
 /* Notifications (WCW-059). The server sends a small encrypted payload
- * { title, body, url, tag }; only links inside the app are opened. */
+ * { title, body, url, tag, types }; only links inside the app are opened.
+ * WCW-203: a notification about one kind gets a "Turn these off" button (where the
+ * phone shows buttons: Android, desktop) that opens the Notifications page and switches
+ * that kind off in one tap, with Undo. */
+const NOTIFY_TYPES = ["plans", "polls", "whos_in", "tasks", "groceries", "together"];
 self.addEventListener("push", (event) => {
   let d = {};
   try { d = event.data ? event.data.json() : {}; } catch { d = { body: event.data ? event.data.text() : "" }; }
   const url = typeof d.url === "string" && /^\/app(\/|\?|$)/.test(d.url) && !d.url.includes("//") ? d.url : "/app";
+  const types = Array.isArray(d.types) ? d.types.filter((t) => NOTIFY_TYPES.includes(t)) : [];
   event.waitUntil(
     self.registration.showNotification(typeof d.title === "string" && d.title ? d.title : "WeCanWhen", {
       body: typeof d.body === "string" ? d.body : "",
@@ -172,14 +177,17 @@ self.addEventListener("push", (event) => {
       vibrate: [60, 40, 60],
       icon: "/icons/icon-192.png",
       badge: "/icons/badge-96.png",
-      data: { url },
+      actions: types.length === 1 ? [{ action: "mute", title: "Turn these off" }] : [],
+      data: { url, types },
     }),
   );
 });
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  const url = new URL(event.notification.data?.url || "/app", self.location.origin).href;
+  const types = event.notification.data?.types || [];
+  const mute = event.action === "mute" && types.length === 1 && NOTIFY_TYPES.includes(types[0]);
+  const url = new URL(mute ? `/app/notifications?mute=${types[0]}` : event.notification.data?.url || "/app", self.location.origin).href;
   event.waitUntil(
     (async () => {
       const wins = await self.clients.matchAll({ type: "window", includeUncontrolled: true });

@@ -2882,5 +2882,26 @@
     "few": "{n} týdny v řadě s časem spolu",
     "many": "{n} týdne v řadě s časem spolu",
     "other": "{n} týdnů v řadě s časem spolu"
+  },
+  "Plan reminders are off.": "Připomínky plánů jsou vypnuté.",
+  "Poll alerts are off.": "Upozornění na ankety jsou vypnutá.",
+  "Who’s in alerts are off.": "Upozornění „Kdo jde“ jsou vypnutá.",
+  "To-do alerts are off.": "Upozornění na úkoly jsou vypnutá.",
+  "Shopping list nudges are off.": "Připomínky nákupního seznamu jsou vypnuté.",
+  "Free together alerts are off.": "Upozornění „Volno spolu“ jsou vypnutá.",
+  "Shifts and sleep": "Směny a spánek",
+  "Follow my sleep": "Řídit se mým spánkem",
+  "After a night shift, alerts wait until you’ve slept. Uses the shifts you marked.": "Po noční směně upozornění počkají, až se vyspíš. Vychází z tvých zadaných směn.",
+  "Next quiet stretch: {day}, {from} to {to}.": "Další klid: {day}, {from} až {to}.",
+  "No night shifts in the next two weeks, so the usual quiet hours apply.": "V příštích dvou týdnech žádné noční směny, platí tedy obvyklé hodiny klidu.",
+  "At most": "Nejvýš",
+  "When the day’s alerts are used up, the rest are skipped. Plans stay in the app.": "Když se denní upozornění vyčerpají, další se přeskočí. Plány zůstanou v aplikaci.",
+  "Turn an alert off from the alert": "Vypni upozornění přímo z upozornění",
+  "On Android and computers, “Turn these off” under an alert switches that kind off in one tap. Undo is on the screen that opens.": "Na Androidu a počítači vypne „Turn these off“ pod upozorněním tento druh jedním klepnutím. Vrátit to jde na obrazovce, která se otevře.",
+  "{n} a day": {
+    "one": "{n} denně",
+    "few": "{n} denně",
+    "many": "{n} denně",
+    "other": "{n} denně"
   }
 }

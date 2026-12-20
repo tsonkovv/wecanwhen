@@ -7,7 +7,7 @@
 // SUPABASE_DB_URL is provided by Supabase.
 import postgres from "npm:postgres@3";
 import webpush from "npm:web-push@3.6.7";
-import { decide, safeUrl, type Item, type Prefs } from "../_shared/notify.ts";
+import { decide, openUrl, safeUrl, TYPE_OF, type Item, type NotifyType, type Prefs } from "../_shared/notify.ts";
 
 const SUBJECT = "mailto:support@wecanwhen.app";
 const sql = postgres(Deno.env.get("SUPABASE_DB_URL")!, { max: 2, prepare: false, idle_timeout: 20 });
@@ -64,9 +64,12 @@ async function run(): Promise<Record<string, number>> {
       await call((tx) => tx`select private.push_finish(${ids}::bigint[], ${why})`);
       stats.dropped += ids.length;
     }
+    // WCW-203: per-type counts (numbers only, no people) for the kill rule. Capped = the person's own daily limit cut it.
+    const capped = d.dropped.filter((x) => x.why === "capped").map((x) => TYPE_OF[items.find((i) => i.id === x.id)!.kind]);
+    await countTypes(capped, "capped");
     if (!d.message) continue;
     const devices = await call<{ id: string; endpoint: string; p256dh: string; auth: string }>((tx) => tx`select * from private.push_devices(${user})`);
-    const payload = JSON.stringify({ title: d.message.title, body: d.message.body, url: safeUrl(d.message.url), tag: d.message.tag });
+    const payload = JSON.stringify({ title: d.message.title, body: d.message.body, url: openUrl(safeUrl(d.message.url), d.message.types), tag: d.message.tag, types: d.message.types });
     let delivered = false;
     for (const dev of devices) {
       stats.devices++;
@@ -87,9 +90,21 @@ async function run(): Promise<Record<string, number>> {
     if (delivered) {
       stats.sent++;
       await call((tx) => tx`select private.push_count(${user}::uuid, ${d.localDate}::date, ${d.roundup})`);
+      await countTypes(d.message.types, "sent");
     }
   }
   return stats;
+}
+
+/** Adds one per type to private.notify_counts (WCW-203). Never fails a run. */
+async function countTypes(types: NotifyType[], what: "sent" | "capped") {
+  const list = [...new Set(types)];
+  if (!list.length) return;
+  try {
+    await call((tx) => tx`select private.notify_count_many(${list}::text[], ${what})`);
+  } catch (e) {
+    console.error("notify count failed", e instanceof Error ? e.message : e);
+  }
 }
 
 function same(a: string, b: string): boolean {

@@ -6,7 +6,8 @@
  *   NEXT_PUBLIC_BILLING_ENABLED=true NEXT_PUBLIC_PRO_EXPERIMENT=true npm run build:release
  * Each suite intercepts Supabase and Stripe: no real project, account or payment is used.
  * `npm run e2e` covers the on-device build; this covers what only exists with accounts on
- * (sign-up first run, sign-in, joining, account data, Pro purchase, photo of the day, voting from a poll link).
+ * (sign-up first run, sign-in, joining, account data, Pro purchase, photo of the day, voting from a poll link,
+ * notification choices).
  */
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
@@ -36,6 +37,7 @@ for (const [name, file] of [
   ["launch smoke EN/CS: homepage → link → partner → overlap → plan → keep → sign-up (stops before payment)", "e2e/smoke-funnel.cjs"],
   ["full-funnel counters", "e2e/funnel.cjs"],
   ["PostHog EU, consent first (off build: nothing loads)", "e2e/posthog.cjs"],
+  ["notification preference centre: follow my sleep, at most, one-tap mute, per-type counts", "e2e/notify-centre.cjs"],
 ]) {
   // WCW-189: with the contextual triggers on (the default) the D93 welcome/open sheets are off;
   // pro-moments.cjs checks the rollback build (NEXT_PUBLIC_PRO_TRIGGERS=off), pro-triggers.cjs the default.

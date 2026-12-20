@@ -1,6 +1,6 @@
 /** Push rules (WCW-059, WCW-D66): ../functions/_shared/notify.ts. */
 import { describe, expect, it } from "vitest";
-import { compose, decide, effectivePrefs, inQuiet, localClock, safeUrl, type Item } from "../functions/_shared/notify";
+import { compose, decide, effectivePrefs, inQuiet, inSleep, localClock, openUrl, safeUrl, type Item } from "../functions/_shared/notify";
 
 const at = (s: string) => new Date(s);
 let n = 0;
@@ -101,5 +101,39 @@ describe("words", () => {
     expect(safeUrl("https://evil.example")).toBe("/app");
     expect(safeUrl("/app//evil.example")).toBe("/app");
     expect(safeUrl("/application")).toBe("/app");
+  });
+});
+
+describe("preference centre (WCW-203)", () => {
+  it("own daily limit, never above five", () => {
+    expect(decide([item({ kind: "poll_new" })], ctx({ day: "2026-12-15", sent: 2, prefs: { max_per_day: 2 } })).dropped[0].why).toBe("capped");
+    expect(decide([item({ kind: "poll_new" })], ctx({ day: "2026-12-15", sent: 1, prefs: { max_per_day: 2 } })).message).not.toBeNull();
+    expect(effectivePrefs({ max_per_day: 50 }, false).max_per_day).toBe(5);
+    expect(effectivePrefs({ max_per_day: 0 }, false).max_per_day).toBe(1);
+  });
+  const sleep = { sleep_aware: true, quiet_days: { "2026-12-15": [["08:00", "17:30"]] as [string, string][] } };
+  it("follow my sleep holds alerts after a night shift (Pro)", () => {
+    // 16:05 Prague: inside the 08:00–17:30 stretch.
+    const held = decide([item({ kind: "poll_new" })], ctx({ pro: true, prefs: sleep }));
+    expect(held).toMatchObject({ message: null, sent: [], dropped: [] });
+    // 17:35 Prague: stretch over.
+    expect(decide([item({ kind: "poll_new" })], ctx({ pro: true, prefs: sleep, now: at("2026-12-15T16:35:00Z") })).message).not.toBeNull();
+    // Another day: usual hours only.
+    expect(decide([item({ kind: "poll_new", due_at: "2026-12-16T14:00:00Z" })], ctx({ pro: true, prefs: sleep, now: at("2026-12-16T15:05:00Z") })).message).not.toBeNull();
+  });
+  it("follow my sleep needs Pro while SLEEP_AWARE_FREE is off, and keeps the night quiet", () => {
+    expect(decide([item({ kind: "poll_new" })], ctx({ prefs: sleep })).message).not.toBeNull();
+    expect(decide([item({ kind: "poll_new" })], ctx({ pro: true, prefs: sleep, now: at("2026-12-15T23:30:00Z") })).message).toBeNull();
+  });
+  it("a stretch to midnight ends at 24:00", () => {
+    expect(inSleep({ sleep_aware: true, quiet_days: { d: [["20:00", "24:00"]] } }, "d", 23 * 60 + 59)).toBe(true);
+    expect(inSleep({ sleep_aware: true, quiet_days: { d: [["bad"]] as never } }, "d", 60)).toBe(false);
+  });
+  it("messages say which switches they are about, and links carry them", () => {
+    const m = compose([item({ kind: "poll_new" }), item({ kind: "poll_closing" }), item({ kind: "whos_in", detail: "x" })], "Europe/Prague");
+    expect(m.types).toEqual(["polls", "whos_in"]);
+    expect(openUrl("/app/spaces?s=1#p", ["polls"])).toBe("/app/spaces?s=1&wcwn=polls#p");
+    expect(openUrl("/app", ["plans", "nope" as never])).toBe("/app?wcwn=plans");
+    expect(safeUrl(openUrl("/app/calendar", ["plans"]))).toBe("/app/calendar?wcwn=plans");
   });
 });
