@@ -6,7 +6,8 @@ import { LegalPage } from "@/components/landing/LegalPage";
 
 // T-004 / T-015: EU consumer basics (Consumer Rights Directive, Digital Content Directive 2019/770).
 // Founder facts live in src/lib/legal.ts; a missing one is left out cleanly. Template, not legal advice.
-// Pro is on sale (WCW-124); withdrawal follows EU consumer law, lifetime refund per T-061, refund rules per WCW-183.
+// Pro is on sale (WCW-124); withdrawal follows EU consumer law, lifetime refund per T-061, refund rules per WCW-183,
+// Gift Pro per WCW-191 (D113).
 export const metadata: Metadata = {
   title: "Terms of use",
   description: `The terms for using ${BRAND.name}.`,
@@ -123,6 +124,40 @@ export default function Terms() {
         Pro features of that group as they are at the time and the ones we add to Pro later, within the same fair-use
         limits as every Pro group (for example, photo storage). It can&apos;t be moved to another group. If you ask within
         14 days of buying and haven&apos;t used the Pro features yet, we refund it in full.
+      </p>
+
+      <h2 id="gift">Gift Pro</h2>
+      <p>
+        You can buy Pro for someone else as a gift: a year of Pro, or the founding lifetime while founding places are
+        open. You pay once through Stripe; nothing renews and nothing is charged later. After paying you get a gift code
+        to send. For the purchase, the person who pays is our customer; the person who uses the code accepts these terms
+        when they create an account.
+      </p>
+      <p>
+        A code works once. The owner or an admin of a shared space uses it on a space that doesn&apos;t already have Pro;
+        a personal space can&apos;t take a gift. Everyone in that space gets Pro. A year gift gives 365 days of Pro from the
+        day the code is used; then the space goes back to Free and its data stays, as described under Pro. A lifetime gift
+        works like the founding lifetime above and takes one of its places from the day it is paid. Once used, a gift
+        can&apos;t be moved to another space or exchanged for money. An unused code doesn&apos;t expire while we run{" "}
+        {BRAND.name}; if we close the service, we refund unused codes in full.
+      </p>
+      <p>
+        Buying a gift doesn&apos;t add you to the space it is used on. You see whether and when your code was used, not
+        the space or its content. The space sees that its Pro is a gift, not who paid for it or how much.
+      </p>
+      <p>
+        Not used yet? Ask within 14 days and we refund it in full. Only the person who paid can ask, as described under
+        Refunds. This is also the right of withdrawal: 14 days from the day you buy the gift. If the code was already used,
+        for a year gift we may keep a proportionate amount for the days the space already had Pro; for a lifetime gift
+        the founding lifetime rule applies. After the 14 days we don&apos;t refund a gift, used or not, except where the
+        law or these terms say so. A refunded gift stops working at once: an unused code can&apos;t be used, and Pro from
+        a used code ends that day, with the space&apos;s data kept.
+      </p>
+      <p>
+        Keep the code private: anyone who has it can use it. If a code was used by someone you didn&apos;t send it to,
+        write to {mail} and we will look into it. After too many wrong codes, trying is paused for an hour. We may
+        cancel a gift that was paid for without the card holder&apos;s permission, whose payment was reversed, or that is
+        sold on; a cancelled gift ends like a refunded one. This never limits your rights under consumer law.
       </p>
 
       <h2 id="withdrawal">Right of withdrawal</h2>
