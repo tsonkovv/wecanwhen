@@ -104,7 +104,7 @@ async function sent(P, event) {
     await A.p.screenshot({ path: path.join(SHOTS, `posthog-${lang}-2-home.png`) });
 
     // homepage → /t
-    await A.p.locator('main a[href="/t"]').first().click();
+    await A.p.locator('main a[href="/t"], main a[href^="/t?"]').first().click();
     await A.p.waitForURL(/\/t(\.html)?(\?|#|$)/);
     await A.p.locator('form.ft-form').waitFor();
     const cells = A.p.locator('button.ft-cell');

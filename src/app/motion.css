@@ -72,3 +72,16 @@
 @keyframes lp-m-settle { from { opacity: 0; transform: translateY(24px) scale(.97); } }
 @keyframes lp-m-pop { from { opacity: 0; transform: translateY(8px) scale(.9); } }
 @keyframes lp-m-tick { from { transform: scale(.6) rotate(-12deg); } }
+
+/* Homepage demo (WCW-195, LandingDemo.tsx): the example chat plays once when it scrolls into
+   view, then the one link lands. Armed only after a scroll while the panel is still below the
+   screen (HookPlay pattern): no JS, reduced motion, deep links and full-page captures see it
+   finished. The reveal itself is a state change, with a small pop on the shared evenings. */
+@media (prefers-reduced-motion: no-preference) {
+  .lp-demo.is-armed:not(.is-play) :is(.lp-demo-bubble, .lp-demo-count, .lp-demo-link) { opacity: 0; }
+  .lp-demo.is-play .lp-demo-bubble { animation: lp-c-send 320ms cubic-bezier(.23, 1, .32, 1) var(--d) both; }
+  .lp-demo.is-play .lp-demo-count { animation: lp-m-rise 420ms cubic-bezier(.23, 1, .32, 1) 2000ms both; }
+  .lp-demo.is-play .lp-demo-link { animation: lp-c-boom 640ms cubic-bezier(.34, 1.56, .64, 1) 2600ms both; }
+  .lp-demo-grid [data-both] { animation: lp-m-tick 380ms cubic-bezier(.34, 1.56, .64, 1) both; }
+  .lp-demo-best { animation: lp-m-rise 420ms cubic-bezier(.23, 1, .32, 1) both; }
+}
