@@ -15,6 +15,7 @@ import { useDocTitle } from "@/lib/useDocTitle";
 import { celebrate } from "@/lib/celebrate";
 import { downloadPlanIcs } from "@/lib/calendarFile";
 import { countStep } from "@/lib/togetherCount";
+import { holdConsent, trackEvent } from "@/lib/posthog";
 import type { TogetherStep } from "@/lib/domain/togetherSteps";
 import { addDays, fmtDateLong, isoFromMs, parseISODate, todayISO } from "@/lib/dates";
 import { answerBucket, lastDay, statusOf, type LinkStatus } from "@/lib/domain/togetherSent";
@@ -448,6 +449,8 @@ function Answer({ t, initialName, onDone, onSkip, preview = false, code = "" }: 
   useEffect(() => {
     if (draft) countStep("answer_resumed");
   }, [draft]);
+  // WCW-193: no analytics question over the 10-second answer; it waits for the result.
+  useEffect(() => holdConsent(), []);
   useEffect(() => {
     if (preview) return;
     saveDraft({ link, name, chips, taps, votes, added, at: Date.now() });
@@ -528,6 +531,12 @@ function Result({ t, code, reveal, onAdd }: { t: Together; code: string; reveal:
   };
   const [planned, setPlanned] = useState(false);
   const [now] = useState(() => Date.now());
+
+  // WCW-193: the overlap itself on screen (PostHog only, after consent; the counter has result_* steps).
+  const hasOverlap = v.kind !== "none" && v.kind !== "solo";
+  useEffect(() => {
+    if (hasOverlap) trackEvent("overlap_shown");
+  }, [hasOverlap]);
 
   useEffect(() => {
     if (!reveal) return;

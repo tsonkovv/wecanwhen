@@ -33,6 +33,7 @@ for (const [name, file] of [
   ["Gift Pro", "e2e/gift.cjs"],
   ["plan kept from pricing to checkout", "e2e/plan-intent.cjs"],
   ["full-funnel counters", "e2e/funnel.cjs"],
+  ["PostHog EU, consent first (off build: nothing loads)", "e2e/posthog.cjs"],
 ]) {
   // WCW-189: with the contextual triggers on (the default) the D93 welcome/open sheets are off;
   // pro-moments.cjs checks the rollback build (NEXT_PUBLIC_PRO_TRIGGERS=off), pro-triggers.cjs the default.

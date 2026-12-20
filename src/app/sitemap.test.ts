@@ -1,0 +1,17 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import sitemap, { sitemapPaths } from "./sitemap";
+
+describe("sitemap (WCW-193)", () => {
+  it("sitemap.xml and public/sitemap.txt list the same pages", () => {
+    const txt = readFileSync("public/sitemap.txt", "utf8").trim().split(/\s+/).sort();
+    expect(sitemap().map((e) => e.url).sort()).toEqual(txt);
+  });
+  it("has the landing in English and Czech with hreflang, and /t", () => {
+    const all = sitemap();
+    const cs = all.find((e) => e.url === "https://wecanwhen.app/cs");
+    expect(cs?.alternates?.languages).toMatchObject({ en: "https://wecanwhen.app/", cs: "https://wecanwhen.app/cs", "x-default": "https://wecanwhen.app/" });
+    expect(sitemapPaths()).toContain("/t");
+    expect(sitemapPaths().some((p) => p.startsWith("/app"))).toBe(false);
+  });
+});

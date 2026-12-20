@@ -15,7 +15,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
   await p.goto(B + '/', { waitUntil: 'networkidle' });
   ok(new URL(p.url()).pathname === '/', 'an English browser stays on /');
   const alts = await p.locator('link[rel="alternate"][hreflang]').evaluateAll((l) => l.map((x) => x.getAttribute('hreflang')).sort());
-  ok(['bg-BG', 'cs-CZ', 'en-GB', 'pl-PL', 'uk-UA', 'x-default'].every((h) => alts.includes(h)), `hreflang links for every language (${alts.join(' ')})`);
+  ok(['bg', 'cs', 'en', 'pl', 'uk', 'x-default'].every((h) => alts.includes(h)), `hreflang links for every language (${alts.join(' ')})`);
   const proPrice = (await p.locator('.lp-plan-pro .lp-price').innerText()).replace(/\s+/g, ' ');
   const founding = await p.locator('.lp-plan-pro .lp-founding').innerText();
   // WCW-D89: outside the euro area (here Britain) prices lead with US dollars.

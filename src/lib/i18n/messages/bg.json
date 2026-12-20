@@ -2470,5 +2470,9 @@
   "Pro marks the golden hour each day in {space}, so next week’s minute is even quicker.": "Pro отбелязва всеки ден в {space} златния час, така че минутката следващата седмица ще е още по-бърза.",
   "{space} is full on Free": "{space} е пълно в безплатния план",
   "Pro makes room for up to {n} people in {space}, and it no longer counts toward your free spaces.": "Pro прави място за до {n} души в {space} и то вече не се брои към безплатните ти пространства.",
-  "How refunds work": "Как работи връщането на пари"
+  "How refunds work": "Как работи връщането на пари",
+  "Help us make WeCanWhen better?": "Ще ни помогнеш ли да подобрим WeCanWhen?",
+  "With your OK we send PostHog (EU) seven anonymous steps, like “link made” or “plan added”. Never your name, email, plans or shifts. No ads.": "С твое съгласие изпращаме на PostHog (ЕС) седем анонимни стъпки, като „създадена връзка“ или „добавен план“. Никога името ти, имейла, плановете или смените ти. Без реклами.",
+  "How we handle data": "Как работим с данните",
+  "Yes, that’s fine": "Да, добре"
 }
