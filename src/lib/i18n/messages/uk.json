@@ -2550,6 +2550,46 @@
     "many": "Ви отримаєте {n} спільних проміжків",
     "other": "Ви отримаєте {n} спільного проміжку"
   },
+  "We moved it": "Ми перенесли",
+  "Moved, not missed.": "Перенесено, а не пропущено.",
+  "Put the new time in so it counts when it happens.": "Додай новий час, щоб це зарахувалося, коли станеться.",
+  "of time together": "спільного часу",
+  "Your {month} together": "{month}: ваш спільний час",
+  "Time together, kept.": "Спільний час, дотриманий.",
+  "Picture saved.": "Зображення збережено.",
+  "Could not make the picture.": "Не вдалося створити зображення.",
+  "Share the picture": "Поділитися зображенням",
+  "Step {n} of 3": "Крок {n} з 3",
+  "A quiet week. That’s fine.": "Спокійний тиждень. Це нормально.",
+  "Pause this week": "Пауза цього тижня",
+  "Paused for this week": "Призупинено на цей тиждень",
+  "Your streak waits for you. See you next Sunday.": "Твоя серія чекає на тебе. До наступної неділі.",
+  "One plan for this week": "Один план на цей тиждень",
+  "Kept": "Виконано",
+  "plans together": {
+    "one": "спільний план",
+    "few": "спільні плани",
+    "many": "спільних планів",
+    "other": "спільного плану"
+  },
+  "kept": {
+    "one": "дотримано",
+    "few": "дотримано",
+    "many": "дотримано",
+    "other": "дотримано"
+  },
+  "weeks in a row": {
+    "one": "тиждень поспіль",
+    "few": "тижні поспіль",
+    "many": "тижнів поспіль",
+    "other": "тижня поспіль"
+  },
+  "This week: {n} plans kept.": {
+    "one": "Цього тижня: {n} план дотримано.",
+    "few": "Цього тижня: {n} плани дотримано.",
+    "many": "Цього тижня: {n} планів дотримано.",
+    "other": "Цього тижня: {n} плану дотримано."
+  },
   "When are we both free?": "Коли ми обоє вільні?",
   "Got a link from someone? Tap when you’re usually free and see your overlap.": "Отримав посилання? Торкнися, коли ти зазвичай вільний, і побачиш спільний час.",
   "Answer in 10 seconds": "Відповідь за 10 секунд",

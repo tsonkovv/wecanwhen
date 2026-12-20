@@ -2550,6 +2550,46 @@
     "many": "Zyskalibyście {n} wspólnych terminów",
     "other": "Zyskalibyście {n} wspólnego terminu"
   },
+  "We moved it": "Przełożyliśmy",
+  "Moved, not missed.": "Przełożone, nie przepadło.",
+  "Put the new time in so it counts when it happens.": "Wpisz nowy termin, żeby się liczył, kiedy się odbędzie.",
+  "of time together": "wspólnego czasu",
+  "Your {month} together": "{month}: wasz wspólny czas",
+  "Time together, kept.": "Wspólny czas, dotrzymany.",
+  "Picture saved.": "Obraz zapisany.",
+  "Could not make the picture.": "Nie udało się utworzyć obrazu.",
+  "Share the picture": "Udostępnij obraz",
+  "Step {n} of 3": "Krok {n} z 3",
+  "A quiet week. That’s fine.": "Spokojny tydzień. To nic.",
+  "Pause this week": "Przerwa w tym tygodniu",
+  "Paused for this week": "Wstrzymane na ten tydzień",
+  "Your streak waits for you. See you next Sunday.": "Twoja seria na ciebie poczeka. Do następnej niedzieli.",
+  "One plan for this week": "Jeden plan na ten tydzień",
+  "Kept": "Dotrzymane",
+  "plans together": {
+    "one": "wspólny plan",
+    "few": "wspólne plany",
+    "many": "wspólnych planów",
+    "other": "wspólnego planu"
+  },
+  "kept": {
+    "one": "dotrzymany",
+    "few": "dotrzymane",
+    "many": "dotrzymanych",
+    "other": "dotrzymanego"
+  },
+  "weeks in a row": {
+    "one": "tydzień z rzędu",
+    "few": "tygodnie z rzędu",
+    "many": "tygodni z rzędu",
+    "other": "tygodnia z rzędu"
+  },
+  "This week: {n} plans kept.": {
+    "one": "W tym tygodniu: {n} plan dotrzymany.",
+    "few": "W tym tygodniu: {n} plany dotrzymane.",
+    "many": "W tym tygodniu: {n} planów dotrzymanych.",
+    "other": "W tym tygodniu: {n} planu dotrzymanego."
+  },
   "When are we both free?": "Kiedy oboje mamy czas?",
   "Got a link from someone? Tap when you’re usually free and see your overlap.": "Dostałeś link? Stuknij, kiedy zwykle masz czas, i zobacz wspólne terminy.",
   "Answer in 10 seconds": "Odpowiedź w 10 sekund",

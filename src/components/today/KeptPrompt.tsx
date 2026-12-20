@@ -20,7 +20,7 @@ import { useAdd } from "@/components/app/add/AddSheet";
 import { celebrate } from "@/lib/celebrate";
 import { fmtDayShort, isoFromMs } from "@/lib/dates";
 import { planToAsk, streakWeeks, keptCount } from "@/lib/domain/kept";
-import { loadKept, loadSkipped, saveKept, skip } from "@/lib/kept";
+import { loadKept, loadPaused, loadSkipped, saveKept, skip } from "@/lib/kept";
 import { countStep } from "@/lib/togetherCount";
 import { haptic } from "@/lib/prefs";
 import { ME, type State } from "@/lib/store";
@@ -30,7 +30,7 @@ import { tr, trn } from "@/lib/i18n";
 /** Kinds of space offered a shared monthly budget once a plan has been kept (it left setup). */
 const BUDGET_KINDS = new Set<SpaceKind>(["couple", "household", "family"]);
 
-type Phase = "ask" | "kept" | "missed" | "gone";
+type Phase = "ask" | "kept" | "moved" | "missed" | "gone";
 
 export function KeptPrompt({ s, now, today }: { s: State; now: number; today: string }) {
   const add = useAdd();
@@ -49,7 +49,7 @@ export function KeptPrompt({ s, now, today }: { s: State; now: number; today: st
 
   const kept = () => {
     const log = saveKept(plan.id, "kept", day);
-    setStreak(streakWeeks(log, today));
+    setStreak(streakWeeks(log, today, loadPaused()));
     setTotal(keptCount(log));
     countStep("plan_kept");
     setPhase("kept");
@@ -59,6 +59,12 @@ export function KeptPrompt({ s, now, today }: { s: State; now: number; today: st
     saveKept(plan.id, "missed", day);
     haptic("soft");
     setPhase("missed");
+  };
+  // Roadmap C3: moved is its own answer, not a miss; it never touches the streak.
+  const moved = () => {
+    saveKept(plan.id, "moved", day);
+    haptic("soft");
+    setPhase("moved");
   };
   const close = () => { if (phase === "ask") skip(plan.id); haptic("soft"); setPhase("gone"); };
 
@@ -76,6 +82,7 @@ export function KeptPrompt({ s, now, today }: { s: State; now: number; today: st
                 </VStack>
                 <HStack gap={2} wrap="wrap">
                   <div ref={yes}><Button variant="primary" label={tr("It happened")} icon={<Icon icon={glyph("check")} />} onClick={kept} /></div>
+                  <Button variant="secondary" label={tr("We moved it")} onClick={moved} />
                   <Button variant="secondary" label={tr("It didn’t")} onClick={missed} />
                 </HStack>
               </>
@@ -94,11 +101,11 @@ export function KeptPrompt({ s, now, today }: { s: State; now: number; today: st
                 )}
               </VStack>
             )}
-            {phase === "missed" && (
+            {(phase === "missed" || phase === "moved") && (
               <>
                 <VStack gap={1} role="status">
-                  <Text weight="semibold">{tr("No worries, it happens.")}</Text>
-                  <Text type="supporting" color="secondary" textWrap="pretty">{tr("Pick another time while you still feel like it.")}</Text>
+                  <Text weight="semibold">{phase === "moved" ? tr("Moved, not missed.") : tr("No worries, it happens.")}</Text>
+                  <Text type="supporting" color="secondary" textWrap="pretty">{phase === "moved" ? tr("Put the new time in so it counts when it happens.") : tr("Pick another time while you still feel like it.")}</Text>
                 </VStack>
                 <HStack gap={2} wrap="wrap">
                   <Button variant="primary" label={tr("Pick a new time")} icon={<Icon icon={glyph("calendar")} />} onClick={() => { setPhase("gone"); add("event", { title: plan.title, spaceId: plan.spaceId }); }} />
