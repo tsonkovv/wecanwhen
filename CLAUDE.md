@@ -48,6 +48,15 @@ The founder approves production deploys, billing activation, spending/purchases,
 - Current library docs: Context7 MCP (`.mcp.json`; add "use context7" to a prompt). Next.js docs live in `node_modules/next/dist/docs/`, Supabase docs through the Supabase MCP `search_docs`, Astryx through `npx astryx docs`.
 - Skills: `grill-me` before building from a vague request or picking a stack piece; `wecanwhen-design` before any UI work.
 
+## Working from a GitHub issue (@claude)
+`.github/workflows/claude.yml` runs Claude when the owner or a collaborator mentions `@claude` in an issue, comment or review. In that run, on top of everything above:
+- **Check first.** Read the open PRs and issues. If another open PR or issue already covers the work, say so in a comment and stop.
+- **Branch + PR only.** Work on a `claude/*` branch from `main` and open or update a pull request. Never push to `main` or `release`, never merge (Plamen merges), never start Release, Rollback or any deploy.
+- **Task IDs.** Use the backlog/brain ID written in the issue. The brain repo isn't available in this run, so don't invent or claim new WCW/T/D IDs; ask in the issue if none is given.
+- **Needs Plamen's explicit yes first** (ask in the issue, then stop that part): money or spending, legal text, pricing or plan caps, live Stripe settings, messaging or emailing customers, publishing anything, privacy/security policy, data or destructive migrations.
+- **Emilov's areas are off-limits:** invites, payments and the You screen. If the task needs a change there, describe it in the issue for Emilov instead of editing it.
+- **Evidence before Done.** Don't call anything done without proof you observed: the commands you ran and their result (`npm run verify`), CI status, and screenshots or steps for UI changes. Split the PR into *built and tested* / *mocked* / *blocked*.
+
 ## Never on the public website
 `release` must contain only the built site. `scripts/check-release.mjs` blocks docs, source, maps, env files and secret-looking strings; CI runs it on every PR. Don't weaken it without a decision record.
 
