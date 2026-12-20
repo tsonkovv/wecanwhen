@@ -35,14 +35,36 @@ export function lifetimePrice(c: LadderCurrency, sold: number): { amount: number
 /**
  * Which currency a visitor sees (WCW-D89, widened by WCW-D97, Plamen 2026-12-19):
  * Czech -> koruna, any other EU country -> euro, everyone else -> dollars. One
- * currency per visitor. `region` is an ISO country code if known (for example
- * from the browser locale "de-AT" -> "AT"). Without a region, English means
- * dollars and the other site languages mean euro.
+ * currency per visitor. Signals, strongest first (WCW-190, Plamen's card
+ * 2026-12-20: "time zone first"):
+ * 1. Czech page or app language -> koruna.
+ * 2. The device time zone, when it is in the EU: Europe/Prague -> koruna, any
+ *    other EU zone -> euro. So en-GB in Prague sees Kč, en-US in Berlin sees €.
+ * 3. `region`, an ISO country code from the browser locale ("de-AT" -> "AT").
+ * 4. Nothing known: English means dollars, the other site languages euro.
+ * Static pages render with only the language; the browser refines after load.
  */
 const EU = new Set(["AT", "BE", "BG", "HR", "CY", "DK", "EE", "FI", "FR", "DE", "GR", "HU", "IE", "IT", "LV", "LT", "LU", "MT", "NL", "PL", "PT", "RO", "SK", "SI", "ES", "SE"]);
-export function primaryCurrency(lang: string, region?: string | null): LadderCurrency {
+/** IANA time zones of EU countries (tzdata zone1970 + common links), and Czechia. */
+const TZ_COUNTRY: Record<string, string> = {
+  "Europe/Prague": "CZ",
+  "Europe/Vienna": "AT", "Europe/Brussels": "BE", "Europe/Sofia": "BG", "Europe/Zagreb": "HR",
+  "Asia/Nicosia": "CY", "Asia/Famagusta": "CY", "Europe/Nicosia": "CY", "Europe/Copenhagen": "DK",
+  "Europe/Tallinn": "EE", "Europe/Helsinki": "FI", "Europe/Mariehamn": "FI", "Europe/Paris": "FR",
+  "Europe/Berlin": "DE", "Europe/Busingen": "DE", "Europe/Athens": "GR", "Europe/Budapest": "HU",
+  "Europe/Dublin": "IE", "Europe/Rome": "IT", "Europe/Riga": "LV", "Europe/Vilnius": "LT",
+  "Europe/Luxembourg": "LU", "Europe/Malta": "MT", "Europe/Amsterdam": "NL", "Europe/Warsaw": "PL",
+  "Europe/Lisbon": "PT", "Atlantic/Madeira": "PT", "Atlantic/Azores": "PT", "Europe/Bucharest": "RO",
+  "Europe/Bratislava": "SK", "Europe/Ljubljana": "SI", "Europe/Madrid": "ES", "Atlantic/Canary": "ES",
+  "Africa/Ceuta": "ES", "Europe/Stockholm": "SE",
+};
+export function primaryCurrency(lang: string, region?: string | null, timeZone?: string | null): LadderCurrency {
+  if (lang === "cs") return "CZK";
+  const zone = TZ_COUNTRY[timeZone ?? ""];
+  if (zone === "CZ") return "CZK";
+  if (zone) return "EUR";
   const r = (region ?? "").toUpperCase();
-  if (lang === "cs" || r === "CZ") return "CZK";
+  if (r === "CZ") return "CZK";
   if (EU.has(r)) return "EUR";
   if (!r && lang !== "en") return "EUR";
   return "USD";
