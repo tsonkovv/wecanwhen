@@ -1,4 +1,4 @@
--- WCW-193 / WCW-D114 (Muse queue item 7, T-084): Gift Pro, step 2.
+-- WCW-194 / WCW-D114 (Muse queue item 7, T-084): Gift Pro, step 2.
 -- 1) Counter steps for the gifted-Pro notes (gift_ending heads-up 14 days before a
 --    year gift ends; gift_ended note within a week after): shown and dismissed.
 -- 2) The gift_ended note links to the Pro page (?from=gift_ended): opened checkouts.

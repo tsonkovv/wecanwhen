@@ -46,7 +46,7 @@ export const REGISTRY: Readonly<Record<ProMoment, { kind: "early" | "lifecycle" 
   open: { kind: "early", label: "Reminder on a later app open" },
   trial_ending: { kind: "lifecycle", label: "Trial ends in 2 days" },
   trial_ended: { kind: "lifecycle", label: "Trial ended" },
-  gift_ending: { kind: "lifecycle", label: "Gifted Pro ends in 14 days (WCW-193)" },
+  gift_ending: { kind: "lifecycle", label: "Gifted Pro ends in 14 days (WCW-194)" },
   gift_ended: { kind: "lifecycle", label: "Gifted Pro ended" },
   kept: { kind: "aha", label: "After a plan was kept" },
   rota: { kind: "aha", label: "After a rota was set or changed" },
@@ -129,7 +129,7 @@ export const PAUSE_MS = 21 * DAY;
 export const ENDING_DAYS = 2;
 /** The trial-ended sheet only within a week of the end. */
 export const ENDED_WINDOW_MS = 7 * DAY;
-/** A year gift (WCW-193): the heads-up comes this many days before its Pro ends. */
+/** A year gift (WCW-194): the heads-up comes this many days before its Pro ends. */
 export const GIFT_ENDING_DAYS = 14;
 
 /** Device record, kept in localStorage `wcw-pro-moments`. Space ids and times only. */
@@ -151,7 +151,7 @@ export interface MomentState {
   triggerNotNows: Partial<Record<ProTrigger, number>>;
   /** Trigger paused until (after two "Not now" in a row). */
   triggerPaused: Partial<Record<ProTrigger, number>>;
-  /** spaceId → when that space's gifted Pro ends (WCW-193), remembered so the "ended" note works after the server stops reporting it. */
+  /** spaceId → when that space's gifted Pro ends (WCW-194), remembered so the "ended" note works after the server stops reporting it. */
   gifts?: Record<string, number>;
 }
 
@@ -176,7 +176,7 @@ export interface SpaceFacts {
   joinedPeople: number;
   /** Anyone besides you in the space, joined or not (a plan needs company). */
   hasCompany?: boolean;
-  /** A year gift gives this space Pro until then (status line kind "gift" with an end; WCW-193). */
+  /** A year gift gives this space Pro until then (status line kind "gift" with an end; WCW-194). */
   giftEndsAt?: number | null;
 }
 
@@ -210,7 +210,7 @@ function trialPhase(t: SpaceFacts["trial"], now: number): { phase: "none" } | { 
 }
 
 /**
- * Remember when gifted Pro ends per space (WCW-193). The server stops naming a
+ * Remember when gifted Pro ends per space (WCW-194). The server stops naming a
  * gift once it ended, so the "ended" note needs this. Keeps 50 spaces at most.
  */
 export function rememberGifts(s: MomentState, spaces: readonly SpaceFacts[]): MomentState {
@@ -228,7 +228,7 @@ export function pickMoment(i: MomentInput): MomentPick | null {
   const s = i.state;
   if (!i.onboarded || i.busy) return null;
   if (s.lastAt !== null && i.now - s.lastAt < ANY_GAP_MS) return null;
-  // Gifted Pro (WCW-193). Ending: a heads-up to whoever runs the space, no offer (it can't be bought while the gift runs).
+  // Gifted Pro (WCW-194). Ending: a heads-up to whoever runs the space, no offer (it can't be bought while the gift runs).
   if (on.gift_ending)
     for (const x of i.spaces) {
       const end = x.giftEndsAt;

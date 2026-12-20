@@ -196,7 +196,7 @@ describe("contextual triggers (WCW-189)", () => {
   });
 });
 
-describe("gifted Pro (WCW-193)", () => {
+describe("gifted Pro (WCW-194)", () => {
   const gifted = (endsIn: number, o: Partial<SpaceFacts> = {}) => space({ paid: true, canStartTrial: false, giftEndsAt: T0 + endsIn, ...o });
 
   it("gives a heads-up once, 14 days before the gift ends, to whoever runs the space", () => {

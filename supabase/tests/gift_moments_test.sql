@@ -1,4 +1,4 @@
--- WCW-193 / WCW-D114 (queue item 7 step 2): gifted-Pro notes counted (shown,
+-- WCW-194 / WCW-D114 (queue item 7 step 2): gifted-Pro notes counted (shown,
 -- dismissed), gift_ended opens the Pro page and counts, unknown steps still
 -- refused, founder view private.gift_funnel counts bought / redeemed / expired /
 -- refunded / week-4 retained. Same conventions as pro_triggers_test.sql.

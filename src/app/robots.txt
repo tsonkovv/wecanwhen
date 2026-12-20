@@ -1,4 +1,5 @@
 User-agent: *
 Allow: /
 
+Sitemap: https://wecanwhen.app/sitemap.xml
 Sitemap: https://wecanwhen.app/sitemap.txt

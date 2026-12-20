@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Figtree, Inter } from "next/font/google";
 import { ErrorCapture } from "@/components/ErrorCapture";
 import { ChannelArrival } from "@/components/growth/ChannelArrival";
+import { AnalyticsConsent } from "@/components/growth/AnalyticsConsent";
 import { ServiceWorker } from "@/components/ServiceWorker";
 import { BRAND } from "@/lib/brand";
 import { splashLinks } from "@/lib/splash";
@@ -60,6 +61,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <ServiceWorker />
         <ErrorCapture />
         <ChannelArrival />
+        <AnalyticsConsent />
       </body>
     </html>
   );

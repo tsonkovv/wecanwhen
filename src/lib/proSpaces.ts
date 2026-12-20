@@ -56,7 +56,7 @@ export function useProLine(spaceId: string): ProLine | null {
   return useSyncExternalStore(subscribeLines, () => lines, () => NO_LINES).get(spaceId) ?? null;
 }
 
-/** Every space's Pro status line (for the gift-ending note, WCW-193). */
+/** Every space's Pro status line (for the gift-ending note, WCW-194). */
 export function useProLines(): ReadonlyMap<string, ProLine> {
   return useSyncExternalStore(subscribeLines, () => lines, () => NO_LINES);
 }

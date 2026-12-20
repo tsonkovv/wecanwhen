@@ -45,7 +45,7 @@ export const PRO_STEPS = [
   "moment_rota_dismissed",
   "moment_sunday_dismissed",
   "moment_limit_dismissed",
-  // Gifted Pro ending / ended (WCW-193).
+  // Gifted Pro ending / ended (WCW-194).
   "moment_gift_ending_shown",
   "moment_gift_ended_shown",
   "moment_gift_ending_dismissed",

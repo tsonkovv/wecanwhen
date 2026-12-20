@@ -1,4 +1,4 @@
-// Gifted Pro notes (WCW-193, WCW-D114, Muse queue item 7 step 2).
+// Gifted Pro notes (WCW-194, WCW-D114, Muse queue item 7 step 2).
 // Run against the accounts build (scripts/e2e-cloud.mjs) made with
 // NEXT_PUBLIC_PRO_EXPERIMENT=true. Supabase is intercepted: no real project,
 // account, gift or payment is used; it stops before payment (reads the link only).
