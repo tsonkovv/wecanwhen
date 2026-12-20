@@ -45,6 +45,11 @@ export const PRO_STEPS = [
   "moment_rota_dismissed",
   "moment_sunday_dismissed",
   "moment_limit_dismissed",
+  // Gifted Pro ending / ended (WCW-194).
+  "moment_gift_ending_shown",
+  "moment_gift_ended_shown",
+  "moment_gift_ending_dismissed",
+  "moment_gift_ended_dismissed",
 ] as const;
 /** Steps a browser may count. "trial_started" is counted by the server. */
 export type ProStep = (typeof PRO_STEPS)[number];

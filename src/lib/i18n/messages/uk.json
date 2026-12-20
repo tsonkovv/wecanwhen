@@ -2662,5 +2662,15 @@
   "Help us make WeCanWhen better?": "Допоможеш нам покращити WeCanWhen?",
   "With your OK we send PostHog (EU) seven anonymous steps, like “link made” or “plan added”. Never your name, email, plans or shifts. No ads.": "З твоєї згоди ми надсилаємо в PostHog (ЄС) сім анонімних кроків, як-от «посилання створено» чи «план додано». Твоє ім’я, пошту, плани та зміни не надсилаємо ніколи. Без реклами.",
   "How we handle data": "Як ми поводимося з даними",
-  "Yes, that’s fine": "Так, гаразд"
+  "Yes, that’s fine": "Так, гаразд",
+  "Last day of gifted Pro in {space}": "Останній день подарованого Pro у просторі {space}",
+  "Your gifted Pro ended": "Подароване Pro закінчилося",
+  "On {date}, {space} goes back to Free. You keep everything you made; only the Pro extras pause. You can get Pro again from that day.": "{date} простір {space} повернеться до Free. Усе, що ви створили, залишиться; призупиняться лише додаткові можливості Pro. З цього дня Pro можна оформити знову.",
+  "Gifted Pro ends": "Подароване Pro закінчується",
+  "{n} days of gifted Pro left in {space}": {
+    "one": "У просторі {space} лишився {n} день подарованого Pro",
+    "few": "У просторі {space} лишилося {n} дні подарованого Pro",
+    "many": "У просторі {space} лишилося {n} днів подарованого Pro",
+    "other": "У просторі {space} лишилося {n} дня подарованого Pro"
+  }
 }

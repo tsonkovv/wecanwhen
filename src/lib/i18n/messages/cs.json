@@ -2662,5 +2662,15 @@
   "Help us make WeCanWhen better?": "Pomůžeš nám vylepšit WeCanWhen?",
   "With your OK we send PostHog (EU) seven anonymous steps, like “link made” or “plan added”. Never your name, email, plans or shifts. No ads.": "S tvým souhlasem posíláme do PostHog (EU) sedm anonymních kroků, třeba „odkaz vytvořen“ nebo „plán přidán“. Nikdy tvé jméno, e-mail, plány ani směny. Žádné reklamy.",
   "How we handle data": "Jak nakládáme s daty",
-  "Yes, that’s fine": "Ano, klidně"
+  "Yes, that’s fine": "Ano, klidně",
+  "Last day of gifted Pro in {space}": "Poslední den darovaného Pro v prostoru {space}",
+  "Your gifted Pro ended": "Darované Pro skončilo",
+  "On {date}, {space} goes back to Free. You keep everything you made; only the Pro extras pause. You can get Pro again from that day.": "{date} se prostor {space} vrátí na Free. Všechno, co jste vytvořili, zůstane; pozastaví se jen funkce Pro navíc. Od toho dne si Pro můžete znovu pořídit.",
+  "Gifted Pro ends": "Darované Pro končí",
+  "{n} days of gifted Pro left in {space}": {
+    "one": "V prostoru {space} zbývá {n} den darovaného Pro",
+    "few": "V prostoru {space} zbývají {n} dny darovaného Pro",
+    "many": "V prostoru {space} zbývá {n} dne darovaného Pro",
+    "other": "V prostoru {space} zbývá {n} dní darovaného Pro"
+  }
 }

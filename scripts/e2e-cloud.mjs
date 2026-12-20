@@ -31,6 +31,7 @@ for (const [name, file] of [
   ["Pro offers after the aha", "e2e/pro-triggers.cjs"],
   ["voting from a poll link", "e2e/guest-vote.cjs"],
   ["Gift Pro", "e2e/gift.cjs"],
+  ["gifted Pro ending and ended notes", "e2e/gift-moments.cjs"],
   ["plan kept from pricing to checkout", "e2e/plan-intent.cjs"],
   ["full-funnel counters", "e2e/funnel.cjs"],
   ["PostHog EU, consent first (off build: nothing loads)", "e2e/posthog.cjs"],
