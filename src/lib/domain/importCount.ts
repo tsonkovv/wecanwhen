@@ -7,11 +7,11 @@
 import type { Device, SegmentLang } from "./funnelCount";
 
 /**
- * Founder's switch. Off until Plamen's legal yes on the privacy sentence in
- * product/PRIVACY-DIFF-CALENDAR-IMPORT.md: that PR adds the sentence to /privacy and sets this
- * to true in the same change. Also needs FUNNEL_COUNT_ON and migration 20261220153000 applied.
+ * Founder's switch. On since Plamen's legal yes (2026-12-20) on the privacy text in
+ * product/PRIVACY-DIFF-CALENDAR-IMPORT.md, published on /privacy in the same change.
+ * Also needs FUNNEL_COUNT_ON and migration 20261220153000 applied.
  */
-export const IMPORT_COUNT_ON: boolean = false;
+export const IMPORT_COUNT_ON: boolean = true;
 
 export const IMPORT_EVENTS = ["import_started", "import_preview_shown", "import_completed", "import_failed", "import_deleted", "ics_exported"] as const;
 export type ImportEvent = (typeof IMPORT_EVENTS)[number];
