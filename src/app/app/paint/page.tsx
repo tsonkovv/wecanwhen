@@ -25,6 +25,7 @@ import { asDate } from "@/components/ui/dateTypes";
 import { rotationById } from "@/lib/domain/rotation";
 import { cycleOf, ROTA_AHEAD_DAYS, type SavedRota } from "@/lib/rota";
 import { setRota, useRota } from "@/lib/rotaStore";
+import { offerPro } from "@/lib/proTriggers";
 import { RescuePrompt } from "@/components/today/Countdown";
 import { CheckboxInput } from "@astryxdesign/core/CheckboxInput";
 import { rotationEntries } from "@/lib/fill";
@@ -345,6 +346,7 @@ function PaintInner({ spaceId, memberId, openRotas = false }: { spaceId: string 
               const step = repeatPattern(now, stamps, targets, start, cycle, weeks * 7);
               if (keep) countFunnelStep("rota_saved"); // WCW-186 (off until FUNNEL_COUNT_ON)
               if (keep) setRota({ kind: "cycle", start, days: cycleOf((d) => stampsOn(now, stamps, shownFor, d).stamps, start, cycle), filledTo: addDays(start, weeks * 7 - 1) });
+              if (keep) offerPro("rota", null, 900); // WCW-187
               setSheet(null);
               if (step) record(step.remove, step.add);
             }}
@@ -364,6 +366,7 @@ function PaintInner({ spaceId, memberId, openRotas = false }: { spaceId: string 
               const days = Array.from({ length: ahead }, (_, i) => addDays(today, i));
               if (keep) countFunnelStep("rota_saved");
               if (keep) setRota({ kind: "preset", id: rotationId, start, offFree, afterFree, filledTo: days[days.length - 1] });
+              if (keep) offerPro("rota", null, 900); // WCW-187
               const list = targets.flatMap((t) => rotationEntries(getState().availability, t.spaceId, t.memberId, r, start, days, offFree, afterFree && (r.cycle.includes("D") || r.cycle.includes("W"))));
               setSheet(null);
               record([], list);

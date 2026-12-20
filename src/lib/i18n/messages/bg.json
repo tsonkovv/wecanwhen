@@ -2461,5 +2461,13 @@
   "Your weekly minute": "Твоята седмична минутка",
   "+ Shift": "+ Смяна",
   "Day off": "Почивка",
-  "What if…?": "Ами ако…?"
+  "What if…?": "Ами ако…?",
+  "Kept. Want the next one sooner?": "Случи се. Искаш ли следващия по-скоро?",
+  "Pro marks the golden hour each day in {space}: when you’re all free and rested. The next plan is one tap.": "Pro отбелязва всеки ден в {space} златния час: когато всички сте свободни и отпочинали. Следващият план е с едно докосване.",
+  "Your rota is in": "Графикът е въведен",
+  "With Pro, try a swap or an extra shift and see what it frees up in {space} before you ask for it.": "С Pro пробвай размяна или допълнителна смяна и виж колко време освобождава в {space}, преди да я поискаш.",
+  "Pro marks the golden hour each day in {space}, so next week’s minute is even quicker.": "Pro отбелязва всеки ден в {space} златния час, така че минутката следващата седмица ще е още по-бърза.",
+  "{space} is full on Free": "{space} е пълно в безплатния план",
+  "Pro makes room for up to {n} people in {space}, and it no longer counts toward your free spaces.": "Pro прави място за до {n} души в {space} и то вече не се брои към безплатните ти пространства.",
+  "How refunds work": "Как работи връщането на пари"
 }

@@ -15,16 +15,98 @@
  * - The caller says when the screen is busy (tour, tip, menu, another sheet).
  */
 
-export type ProMoment = "welcome" | "joined" | "open" | "trial_ending" | "trial_ended";
+export type ProMoment = "welcome" | "joined" | "open" | "trial_ending" | "trial_ended" | ProTrigger;
 
-/** Moments switched on. Founder decision WCW-D93 picks which ones ship. */
-export const MOMENTS_ON: Readonly<Record<ProMoment, boolean>> = {
+/**
+ * Contextual triggers (WCW-187, WCW-D111, Muse queue item 5: "Free finds the
+ * time, Pro handles the rest"). The app fires one right after an aha moment;
+ * the registry below decides whether an offer may show:
+ * - kept: the plan-kept celebration ("It happened").
+ * - rota: a rota kept going (new pattern or a change to it).
+ * - sunday: the Sunday minute lands on "This week has a plan".
+ * - limit: a Free limit was hit (the space is full).
+ * Never fired from the /t answer, the overlap reveal, the first plan or an invite.
+ */
+export type ProTrigger = "kept" | "rota" | "sunday" | "limit";
+export const PRO_TRIGGERS: readonly ProTrigger[] = ["kept", "rota", "sunday", "limit"];
+export const isProTrigger = (x: unknown): x is ProTrigger => (PRO_TRIGGERS as readonly unknown[]).includes(x);
+
+/**
+ * The registry: every offer the app shows on its own, and what kind it is.
+ * - "early": before the aha (WCW-D93). Muse queue item 5 says never before the
+ *   aha; they stay on until Plamen answers (AHA_ONLY below), never silently off.
+ * - "lifecycle": the honest trial-ending / trial-ended notes.
+ * - "aha": the contextual triggers.
+ * Passive surfaces (Today's Pro card, the Pro chip, "Part of Pro" locks, the
+ * space-full card, the locked-feature sheet) are tapped, not unasked: not here.
+ */
+export const REGISTRY: Readonly<Record<ProMoment, { kind: "early" | "lifecycle" | "aha"; label: string }>> = {
+  welcome: { kind: "early", label: "Trial offer right after setup" },
+  joined: { kind: "early", label: "Trial offer when the first person joins" },
+  open: { kind: "early", label: "Reminder on a later app open" },
+  trial_ending: { kind: "lifecycle", label: "Trial ends in 2 days" },
+  trial_ended: { kind: "lifecycle", label: "Trial ended" },
+  kept: { kind: "aha", label: "After a plan was kept" },
+  rota: { kind: "aha", label: "After a rota was set or changed" },
+  sunday: { kind: "aha", label: "After the Sunday minute found this week's plan" },
+  limit: { kind: "aha", label: "A Free limit was hit" },
+};
+
+/**
+ * Plamen's answer on "switch off the offers before the aha?" (card 2026-12-20
+ * 11:07 UTC, "Aha only (Muse rule)", WCW-D111): with the triggers on, the early
+ * moments are off and the close button works at once. The rollback flag brings
+ * back the WCW-D93 set (early moments on, 3 s close wait, no triggers).
+ */
+export const AHA_ONLY = true;
+
+/** WCW-D93 as it shipped (PR 275/277): what the rollback flag returns to. */
+export const D93_MOMENTS: Readonly<Record<ProMoment, boolean>> = {
   welcome: true,
   joined: true,
   open: true,
   trial_ending: true,
   trial_ended: true,
+  kept: false,
+  rota: false,
+  sunday: false,
+  limit: false,
 };
+
+/** Moments switched on with the triggers. Kill rule (queue item 5): a trigger under 1% trial starts after 500 views, or with complaints rising, goes off here. */
+export const MOMENTS_ON: Readonly<Record<ProMoment, boolean>> = {
+  welcome: !AHA_ONLY,
+  joined: !AHA_ONLY,
+  open: !AHA_ONLY,
+  trial_ending: true,
+  trial_ended: true,
+  kept: true,
+  rota: true,
+  sunday: true,
+  limit: true,
+};
+
+/** Which moments run in this build. */
+export const momentsFor = (triggersOn: boolean) => (triggersOn ? MOMENTS_ON : D93_MOMENTS);
+/** How long the close button waits (Plamen 2026-12-16 asked for 3 s; aha only = at once). */
+export const closeWaitMs = (triggersOn: boolean) => (triggersOn && AHA_ONLY ? 0 : 3000);
+
+/** The contextual triggers (rollback flag NEXT_PUBLIC_PRO_TRIGGERS, src/lib/proTriggers.ts). Off = only the moments above that are not "aha". */
+export function proTriggersOn(flag: string | undefined): boolean {
+  const v = (flag ?? "").trim().toLowerCase();
+  return !(v === "off" || v === "0" || v === "false");
+}
+
+/** The same trigger for the same space at most once in this many days. */
+export const TRIGGER_GAP_MS: Readonly<Record<ProTrigger, number>> = {
+  kept: 14 * 24 * 60 * 60 * 1000,
+  rota: 14 * 24 * 60 * 60 * 1000,
+  sunday: 14 * 24 * 60 * 60 * 1000,
+  limit: 7 * 24 * 60 * 60 * 1000,
+};
+/** Two "Not now" in a row on one trigger pause that trigger for 30 days. */
+export const TRIGGER_PAUSE_AFTER = 2;
+export const TRIGGER_PAUSE_MS = 30 * 24 * 60 * 60 * 1000;
 
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
@@ -55,10 +137,16 @@ export interface MomentState {
   /** "Not now" taps in a row on the open reminder. */
   notNows: number;
   pausedUntil: number | null;
+  /** "<trigger>:<spaceId>" → when that trigger last showed for that space. */
+  triggers: Record<string, number>;
+  /** "Not now" in a row, per trigger. */
+  triggerNotNows: Partial<Record<ProTrigger, number>>;
+  /** Trigger paused until (after two "Not now" in a row). */
+  triggerPaused: Partial<Record<ProTrigger, number>>;
 }
 
 export function freshState(now: number): MomentState {
-  return { firstSeen: now, lastAt: null, once: [], opens: [], notNows: 0, pausedUntil: null };
+  return { firstSeen: now, lastAt: null, once: [], opens: [], notNows: 0, pausedUntil: null, triggers: {}, triggerNotNows: {}, triggerPaused: {} };
 }
 
 /** What the app knows about one shared space when it decides. */
@@ -76,6 +164,8 @@ export interface SpaceFacts {
   trial: null | { endsAt: number };
   /** People in the space who joined with an account, you included. */
   joinedPeople: number;
+  /** Anyone besides you in the space, joined or not (a plan needs company). */
+  hasCompany?: boolean;
 }
 
 export interface MomentInput {
@@ -155,9 +245,55 @@ export function openAllowed(s: MomentState, now: number): boolean {
   return last === null || now - last >= OPEN_GAP_MS;
 }
 
+export interface TriggerInput {
+  now: number;
+  state: MomentState;
+  trigger: ProTrigger;
+  /** The space the aha happened in, when the caller knows it. */
+  spaceId?: string | null;
+  spaces: readonly SpaceFacts[];
+  /** This person has marked some time (inviteFirst.hasMarkedTime): the first value came first. */
+  markedTime: boolean;
+  /** An offer already showed in this visit (max 1 per visit, whatever the kind). */
+  shownThisVisit: boolean;
+  busy: boolean;
+  on?: Readonly<Record<ProMoment, boolean>>;
+}
+
+/**
+ * Whether a contextual offer may show now, and for which space. The teaser
+ * (what Free just did) already happened; the offer is the exact Pro action.
+ * Rules: max 1 offer per visit; never before time is marked; never while
+ * another sheet, tip or menu is up; only for a Free shared space you can buy
+ * for, not during a running trial; kept/rota/sunday need company in the space;
+ * the same trigger once per space per TRIGGER_GAP_MS; two "Not now" in a row
+ * pause the trigger for 30 days. The daily gap of unasked sheets does not
+ * apply: this answers something the person just did.
+ */
+export function pickTrigger(i: TriggerInput): MomentPick | null {
+  const on = i.on ?? MOMENTS_ON;
+  const t = i.trigger;
+  const s = i.state;
+  if (!on[t] || i.shownThisVisit || i.busy || !i.markedTime) return null;
+  const until = s.triggerPaused[t];
+  if (until !== undefined && i.now < until) return null;
+  const ok = (x: SpaceFacts) =>
+    x.shared && x.canBuy && !x.paid
+    && trialPhase(x.trial, i.now).phase !== "running"
+    && (t === "limit" || x.hasCompany !== false)
+    && !((s.triggers[`${t}:${x.id}`] ?? -Infinity) > i.now - TRIGGER_GAP_MS[t]);
+  const x = i.spaceId ? i.spaces.find((y) => y.id === i.spaceId && ok(y)) : i.spaces.find(ok);
+  if (!x) return null;
+  return { moment: t, spaceId: x.id, offer: x.canStartTrial && !x.trial ? "trial" : "plans" };
+}
+
 /** Record that a sheet showed. Call once, when it opens. */
 export function afterShown(s: MomentState, pick: MomentPick, now: number): MomentState {
   const next: MomentState = { ...s, lastAt: now, once: s.once, opens: s.opens };
+  if (isProTrigger(pick.moment)) {
+    // A contextual offer doesn't restart the daily gap for the scheduled ones (it answered an action), but it is recorded per trigger.
+    return { ...s, triggers: { ...pruneTriggers(s.triggers, now), [`${pick.moment}:${pick.spaceId}`]: now } };
+  }
   if (pick.moment === "open") next.opens = [...s.opens.filter((t) => now - t < OPEN_WINDOW_MS), now];
   else next.once = [...s.once, `${pick.moment}:${pick.spaceId}`].slice(-200);
   return next;
@@ -165,6 +301,14 @@ export function afterShown(s: MomentState, pick: MomentPick, now: number): Momen
 
 /** Record how it closed: "later" = Not now or swiped away; "go" = started the trial or opened Pro. */
 export function afterClosed(s: MomentState, pick: MomentPick, outcome: "later" | "go", now: number): MomentState {
+  if (isProTrigger(pick.moment)) {
+    const t = pick.moment;
+    if (outcome === "go") return { ...s, triggerNotNows: { ...s.triggerNotNows, [t]: 0 } };
+    const n = (s.triggerNotNows[t] ?? 0) + 1;
+    return n >= TRIGGER_PAUSE_AFTER
+      ? { ...s, triggerNotNows: { ...s.triggerNotNows, [t]: 0 }, triggerPaused: { ...s.triggerPaused, [t]: now + TRIGGER_PAUSE_MS } }
+      : { ...s, triggerNotNows: { ...s.triggerNotNows, [t]: n } };
+  }
   if (pick.moment !== "open") return s;
   if (outcome === "go") return { ...s, notNows: 0 };
   const notNows = s.notNows + 1;
@@ -184,8 +328,30 @@ export function parseMomentState(raw: string | null, now: number): MomentState {
       opens: Array.isArray(v.opens) ? v.opens.filter((x): x is number => typeof x === "number" && Number.isFinite(x)).slice(-10) : [],
       notNows: Math.max(0, Math.floor(num(v.notNows) ?? 0)),
       pausedUntil: num(v.pausedUntil),
+      triggers: pruneTriggers(numMap(v.triggers), now),
+      triggerNotNows: pickTriggers(numMap(v.triggerNotNows)),
+      triggerPaused: pickTriggers(numMap(v.triggerPaused)),
     };
   } catch {
     return freshState(now);
   }
+}
+
+const MAX_GAP = Math.max(...Object.values(TRIGGER_GAP_MS));
+/** Drop trigger records older than the longest gap: they no longer decide anything. */
+function pruneTriggers(m: Record<string, number>, now: number): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const [k, v] of Object.entries(m)) if (now - v < MAX_GAP && k.length < 200) out[k] = v;
+  return out;
+}
+function numMap(x: unknown): Record<string, number> {
+  const out: Record<string, number> = {};
+  if (!x || typeof x !== "object" || Array.isArray(x)) return out;
+  for (const [k, v] of Object.entries(x as Record<string, unknown>)) if (typeof v === "number" && Number.isFinite(v)) out[k] = v;
+  return out;
+}
+function pickTriggers(m: Record<string, number>): Partial<Record<ProTrigger, number>> {
+  const out: Partial<Record<ProTrigger, number>> = {};
+  for (const t of PRO_TRIGGERS) if (t in m) out[t] = m[t];
+  return out;
 }

@@ -95,6 +95,9 @@ jobs:
       # Simplify ship-now (WCW-185, WCW-D109): on when unset. Rollback = repository variable
       # NEXT_PUBLIC_SIMPLIFY=off, then release again (src/lib/simplify.ts).
       NEXT_PUBLIC_SIMPLIFY: ${{ vars.NEXT_PUBLIC_SIMPLIFY }}
+      # Contextual Pro offers after the aha (WCW-187, WCW-D111): on when unset. Rollback = repository
+      # variable NEXT_PUBLIC_PRO_TRIGGERS=off, then release again (src/lib/proTriggers.ts): the WCW-D93 offers return.
+      NEXT_PUBLIC_PRO_TRIGGERS: ${{ vars.NEXT_PUBLIC_PRO_TRIGGERS }}
     steps:
       - uses: actions/checkout@v4
         with:
