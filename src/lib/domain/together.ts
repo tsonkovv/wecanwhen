@@ -325,3 +325,23 @@ export function isOver(t: Together, today: string): boolean {
   const days = daysOf(t);
   return today > days[days.length - 1];
 }
+
+/** Weekday of a "YYYY-MM-DD" day, 0 = Sunday (calendar maths, no time zone). */
+const weekdayOf = (iso: string) => new Date(Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10))).getUTCDay();
+
+/**
+ * P0-1 recipient moment: a link running out gets a fresh one starting `from`, with only the
+ * sender's own times, carried over by weekday (Tuesday evening stays Tuesday evening).
+ * Answers from others are not carried: they answered about other dates.
+ */
+export function extendTogether(t: Together, from: string): Together {
+  const oldDays = daysOf(t);
+  const sender = t.people[0];
+  const next: Together = { v: 1, week: from, ...(t.span ? { span: t.span } : {}), people: [], ...(t.ideas?.length ? { ideas: t.ideas.slice() } : {}) };
+  const free = daysOf(next).flatMap((d) => {
+    const i = oldDays.findIndex((o) => weekdayOf(o) === weekdayOf(d));
+    return PARTS.map((_, p) => (i >= 0 ? !!sender?.free[i * PARTS.length + p] : false));
+  });
+  next.people = sender ? [{ ...sender, free }] : [];
+  return next;
+}

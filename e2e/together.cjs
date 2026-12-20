@@ -41,6 +41,7 @@ const tap = (p, label) => p.getByRole('button', { name: label, exact: true }).cl
   await A.p.getByRole('link', { name: /make my free-time link/i }).first().click();
   await A.p.waitForURL(/\/t$/);
   ok(await A.p.getByRole('heading', { level: 1, name: /when are we both free/i }).isVisible(), 'landing links to Free Together');
+  await A.p.locator('form.ft-form').waitFor();
 
   ok(await A.p.getByText(/each person’s own local time\. Yours: /).isVisible(), 'says the times are local, with the time zone');
   await A.p.getByRole('button', { name: /get my link/i }).click();
@@ -92,6 +93,9 @@ const tap = (p, label) => p.getByRole('button', { name: label, exact: true }).cl
   await A.p.getByRole('heading', { name: 'Waiting on your link' }).waitFor();
   ok(await A.p.getByText(/Sent just now\./).isVisible(), 'fresh /t shows the link it is waiting on');
   ok(!(await A.p.getByRole('button', { name: 'Nudge them' }).count()), 'no nudge in the first day');
+  ok(await A.p.getByRole('button', { name: 'Send again' }).isVisible(), 'P0-1: resend through the share sheet any time');
+  ok(/Works until /.test(await A.p.getByTestId('link-until').innerText()), 'P0-1: the status card shows how long the link works');
+  ok(await A.p.locator('.ft-steps li.is-done').count() === 1, 'P0-1: sent ✓, answered not yet');
   await A.p.evaluate(() => {
     const list = JSON.parse(localStorage.getItem('wcw-together-sent'));
     list[0].at -= 25 * 3600 * 1000;
@@ -127,7 +131,10 @@ const tap = (p, label) => p.getByRole('button', { name: label, exact: true }).cl
   const secs = (Date.now() - t0) / 1000;
   ok(secs < 45, `guest flow done in ${secs.toFixed(1)} s (scripted)`);
   ok(await G.p.locator('span.ft-cell.is-shared').count() === 3, 'three shared blocks light up');
-  ok(await G.p.getByText(/Best bet:/).isVisible(), 'names the best window');
+  const bestBet = G.p.getByTestId('best-bet');
+  ok(await bestBet.isVisible() && /Best bet/.test(await bestBet.innerText()), 'P0-1: the best bet comes first, with one tap to plan it');
+  const order = await G.p.evaluate(() => { const b = document.querySelector('[data-testid="best-bet"]'); const k = document.querySelector('.ft-keep'); return !!b && !!k && !!(b.compareDocumentPosition(k) & Node.DOCUMENT_POSITION_FOLLOWING); });
+  ok(order, 'P0-1: the soft sign-up (Keep it) only comes after the result');
   await G.p.waitForTimeout(1200);
   await G.p.screenshot({ path: path.join(SHOTS, 'together-3-result.png'), fullPage: true });
 
@@ -149,7 +156,8 @@ const tap = (p, label) => p.getByRole('button', { name: label, exact: true }).cl
   await dl2.saveAs(path.join(SHOTS, 'together-card-square.png'));
   ok(true, 'square card saves too');
 
-  const [ics] = await Promise.all([G.p.waitForEvent('download'), G.p.getByRole('button', { name: /add to calendar/i }).first().click()]);
+  const [ics] = await Promise.all([G.p.waitForEvent('download'), G.p.getByRole('button', { name: 'Plan it: add to my calendar' }).click()]);
+  await G.p.getByText('Added. Send the result back so they have it too.').waitFor();
   const icsText = fs.readFileSync(await ics.path(), 'utf8');
   ok(/BEGIN:VEVENT/.test(icsText) && /Together: Alex & Sam/.test(icsText), 'best window saves as a calendar event');
 
@@ -163,8 +171,11 @@ const tap = (p, label) => p.getByRole('button', { name: label, exact: true }).cl
   await A.p.getByRole('heading', { level: 1, name: '2 evenings together this week' }).waitFor();
   ok(true, 'sender opens the link sent back and goes straight to the result');
   await A.p.goto(B + '/t');
-  await A.p.getByRole('heading', { level: 1 }).waitFor();
+  await A.p.getByTestId('link-status').waitFor();
   ok(!(await A.p.getByRole('heading', { name: /No answer yet|Waiting on your link/ }).count()), 'an answer ends the wait');
+  ok(await A.p.getByRole('heading', { name: 'They answered' }).isVisible() && await A.p.getByRole('link', { name: 'See our overlap' }).isVisible(), 'P0-1: the status card says they answered, one tap to the overlap');
+  await A.p.waitForTimeout(800);
+  await A.p.getByTestId('link-status').screenshot({ path: path.join(SHOTS, 'together-status-answered.png') });
   await A.p.goto(back);
   await A.p.getByRole('heading', { level: 1, name: '2 evenings together this week' }).waitFor();
 

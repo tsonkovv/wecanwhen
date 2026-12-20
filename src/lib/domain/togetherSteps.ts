@@ -3,7 +3,7 @@
  * step name to the aggregate counter: never a name, the week, the link, an ID
  * or anything else. Keep this list in step with
  * supabase/migrations/20261214070000_together_counter.sql, 20261215010000_together_shift_steps.sql
- * 20261215130000_channel_counts.sql, 20261215210000_signup_counts.sql, 20261219160100_app_funnel.sql and 20261220060000_loop_metrics.sql.
+ * 20261215130000_channel_counts.sql, 20261215210000_signup_counts.sql, 20261219160100_app_funnel.sql, 20261220060000_loop_metrics.sql and 20261220070000_recipient_moment.sql.
  * No framework imports.
  */
 export const TOGETHER_STEPS = ["link_made", "link_sent", "link_opened", "answered", "result_shared", "card_saved", "kept", "shifts_viewed", "shifts_link_made",
@@ -18,7 +18,9 @@ export const TOGETHER_STEPS = ["link_made", "link_sent", "link_opened", "answere
   "first_plan", "plan_kept", "link_nudged",
   // Roadmap 2026-12-20 Batch A loop metrics: 10-second answer (A1), rota autofill and rescued plans (A2),
   // countdown seen once a day, overlap shown and turned into a plan (A3).
-  "answer_fast", "answer_chips", "answer_resumed", "rota_autofilled", "plan_rescued", "today_open", "overlap_shown", "plan_from_overlap"] as const;
+  "answer_fast", "answer_chips", "answer_resumed", "rota_autofilled", "plan_rescued", "today_open", "overlap_shown", "plan_from_overlap",
+  // P0-1 recipient moment: time to answer in buckets, best bet planned from the result, link kept going.
+  "answer_under_30s", "answer_under_60s", "answer_slow", "result_planned", "link_extended"] as const;
 export type TogetherStep = (typeof TOGETHER_STEPS)[number];
 
 export const isTogetherStep = (s: unknown): s is TogetherStep => typeof s === "string" && (TOGETHER_STEPS as readonly string[]).includes(s);
