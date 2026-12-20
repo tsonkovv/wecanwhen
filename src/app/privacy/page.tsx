@@ -3,6 +3,7 @@ import { CHANNEL_COUNT_ON } from "@/lib/domain/channels";
 import { SIGNUP_COUNT_ON } from "@/lib/domain/signupSteps";
 import { PLAN_COUNT_ON } from "@/lib/domain/planCount";
 import { FUNNEL_COUNT_ON } from "@/lib/domain/funnelCount";
+import { IMPORT_COUNT_ON } from "@/lib/domain/importCount";
 import { posthogLive } from "@/lib/domain/posthog";
 import { AnalyticsChoice } from "@/components/growth/AnalyticsConsent";
 import Link from "next/link";
@@ -137,10 +138,14 @@ export default function Privacy() {
         of other people if they are happy with it.
       </p>
 
-      <h2>Calendar files</h2>
+      <h2>Calendar files and shift rotas</h2>
       <p>
-        When you import a calendar file (.ics), it is read on your device. Only the busy times you choose to keep are
-        added to your plans, and they are synced only if you use an account.
+        When you import a calendar file (.ics) or a shift rota (.csv), it is read on your device and is never uploaded or
+        saved. You see a preview first; nothing is kept until you tap Keep. We keep only when you are busy (start and end)
+        for the weeks you pick, and, if you tick it, the rest of 08:00–22:00 on those days as free. Event titles, notes,
+        places, people, links, attachments and calendar names are never kept. People in your spaces see “busy”, never
+        what it is. These times are synced only if you use an account. Your device remembers which times came from which
+        import, so you can delete them all at once under Bring in your calendar; your own times stay.
       </p>
 
       <h2>Your age range, when you work and your area</h2>
@@ -203,6 +208,14 @@ export default function Privacy() {
           from, and the type and name of our own campaign in the link (for example “paid” and “founding300”). Your browser
           works these out on your device and sends only those names, never your screen size, browser, the page you came
           from or anything you wrote. Small groups are merged before we look at them, so no single visit stands out.
+        </p>
+      )}
+      {FUNNEL_COUNT_ON && IMPORT_COUNT_ON && (
+        <p>
+          We also count calendar imports the same way: an import started, its preview shown, kept, failed (with a general
+          reason such as “not a calendar file”), deleted, and a plan saved to a calendar app, split by the file type, a
+          rough number of busy times (for example “10–49”), the number of weeks and the same language and device kind.
+          Never the file, its name or anything in it.
         </p>
       )}
       <p>
