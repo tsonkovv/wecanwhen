@@ -2650,5 +2650,13 @@
   "Your weekly minute": "Tvoje týdenní minutka",
   "+ Shift": "+ Směna",
   "Day off": "Volno",
-  "What if…?": "Co kdyby…?"
+  "What if…?": "Co kdyby…?",
+  "Kept. Want the next one sooner?": "Splněno. Chceš ten další dřív?",
+  "Pro marks the golden hour each day in {space}: when you’re all free and rested. The next plan is one tap.": "Pro označí v prostoru {space} každý den zlatou hodinu: kdy máte všichni volno a jste odpočatí. Další plán je na jedno klepnutí.",
+  "Your rota is in": "Rozpis směn je uložený",
+  "With Pro, try a swap or an extra shift and see what it frees up in {space} before you ask for it.": "S Pro si vyzkoušej výměnu nebo směnu navíc a uvidíš, kolik času to v prostoru {space} uvolní, ještě než o ni požádáš.",
+  "Pro marks the golden hour each day in {space}, so next week’s minute is even quicker.": "Pro označí v prostoru {space} každý den zlatou hodinu, takže minutka příští týden bude ještě rychlejší.",
+  "{space} is full on Free": "Prostor {space} je ve Free plný",
+  "Pro makes room for up to {n} people in {space}, and it no longer counts toward your free spaces.": "Pro udělá v prostoru {space} místo až pro {n} lidí a prostor se už nepočítá do tvých prostorů zdarma.",
+  "How refunds work": "Jak funguje vracení peněz"
 }

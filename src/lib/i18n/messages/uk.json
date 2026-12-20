@@ -2650,5 +2650,13 @@
   "Your weekly minute": "Твоя тижнева хвилинка",
   "+ Shift": "+ Зміна",
   "Day off": "Вихідний",
-  "What if…?": "А якщо…?"
+  "What if…?": "А якщо…?",
+  "Kept. Want the next one sooner?": "Вийшло. Хочеш наступний раніше?",
+  "Pro marks the golden hour each day in {space}: when you’re all free and rested. The next plan is one tap.": "Pro щодня позначає в просторі {space} золоту годину: коли ви всі вільні й відпочили. Наступний план — одним дотиком.",
+  "Your rota is in": "Графік змін збережено",
+  "With Pro, try a swap or an extra shift and see what it frees up in {space} before you ask for it.": "З Pro спробуй обмін або додаткову зміну й подивись, скільки часу це звільнить у просторі {space}, ще до того, як попросиш.",
+  "Pro marks the golden hour each day in {space}, so next week’s minute is even quicker.": "Pro щодня позначає в просторі {space} золоту годину, тож хвилинка наступного тижня буде ще швидшою.",
+  "{space} is full on Free": "Простір {space} заповнено на безкоштовному плані",
+  "Pro makes room for up to {n} people in {space}, and it no longer counts toward your free spaces.": "Pro звільняє в просторі {space} місце до {n} людей, і він більше не рахується до твоїх безкоштовних просторів.",
+  "How refunds work": "Як працює повернення коштів"
 }

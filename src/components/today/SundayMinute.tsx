@@ -30,6 +30,7 @@ import { streakWeeks } from "@/lib/domain/kept";
 import { loadKept, loadPaused, pauseWeek } from "@/lib/kept";
 import { SIMPLIFY } from "@/lib/simplify";
 import { countFunnelStep } from "@/lib/togetherCount";
+import { offerPro } from "@/lib/proTriggers";
 
 /** Which screen of the minute is due today, or null; `ahead` = shared plans in the coming week (also used by the weekly card). */
 export function minuteFor(s: State, today: string, prefs: Prefs) {
@@ -51,6 +52,9 @@ export function SundayMinute({ s, now, today }: { s: State; now: number; today: 
   const { step, shared, ahead, weekday } = minuteFor(s, today, prefs);
   // WCW-186: the minute asked for a plan (once per page load; off until FUNNEL_COUNT_ON).
   useEffect(() => { if (step === "pick") countFunnelStep("sunday_shown"); }, [step]);
+  // WCW-189: the minute landed on "This week has a plan"; the registry may offer Pro's next step.
+  const setSpace = step === "set" ? (ahead[0]?.spaceId ?? null) : null;
+  useEffect(() => { if (step === "set") offerPro("sunday", setSpace, 1500); }, [step, setSpace]);
   if (!step) return null;
 
   const weekStart = addDays(today, -6);
