@@ -40,7 +40,7 @@ const rotaCs = '\uFEFFDatum;Od;Do;Směna;Poznámka\r\n' + [
 const rotaCodes = 'date,type\n' + [`${isoDate(at(3))},R`, `${isoDate(at(4))},N`, `${isoDate(at(5))},off`].join('\n') + '\n';
 
 async function run(b, { lang, device, shots }) {
-  const ctx = await quiet(b, device === 'phone' ? { ...devices['iPhone 13'] } : { viewport: { width: 1280, height: 900 } });
+  const ctx = await quiet(b, device === 'phone' ? { ...devices['iPhone 13'] } : device === 'narrow' ? { ...devices['iPhone 13'], viewport: { width: 320, height: 640 } } : { viewport: { width: 1280, height: 900 } });
   if (lang !== 'en') await ctx.addInitScript((l) => { try { if (!localStorage.getItem('wcw-prefs')) localStorage.setItem('wcw-prefs', JSON.stringify({ language: l })); } catch {} }, lang);
   const p = await ctx.newPage();
   const errors = [];
@@ -63,6 +63,17 @@ async function run(b, { lang, device, shots }) {
   const records = () => p.evaluate(() => JSON.parse(localStorage.getItem('wcw-imports') || '[]').length);
   const file = (name, body, mime) => p.locator('[data-testid="import-file"]').setInputFiles({ name, mimeType: mime, buffer: Buffer.from(body) });
   const tag = `${lang}/${device}`;
+  // 320 px (design gate): no visible text is cut with "…" anywhere in the page.
+  const fits = async (where, rowText) => {
+    if (device !== 'narrow') return;
+    const cut = await p.evaluate((rowText) => [...document.querySelectorAll(rowText ? 'li *' : 'main *')].filter((el) => {
+      if (rowText && !el.closest('li').textContent.includes(rowText)) return false;
+      if (!el.childNodes.length || ![...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())) return false;
+      const cs = getComputedStyle(el);
+      return cs.overflow !== 'visible' && el.offsetParent && el.scrollWidth > el.clientWidth + 1;
+    }).map((el) => el.textContent.trim().slice(0, 40)), rowText);
+    ok(cut.length === 0, `${tag}: nothing cut at 320 px on ${where}${cut.length ? ': ' + cut.join(' | ') : ''}`);
+  };
 
   await p.goto(B + '/app');
   await p.getByRole('button', { name: T('Just exploring? Try it with demo data', 'Jen se rozhlížíš? Vyzkoušej to s ukázkovými daty') }).click();
@@ -82,7 +93,9 @@ async function run(b, { lang, device, shots }) {
   await p.getByRole('heading', { name: T('What we read and keep', 'Co čteme a co si necháme') }).waitFor();
   ok(true, `${tag}: consent card says what is read and kept`);
   if (shots) await shot('start');
+  await fits('start');
   await p.getByRole('radio', { name: 'Outlook' }).click();
+  await fits('Outlook steps');
   ok(await p.locator('[data-testid="import-steps"]').getByText(/Outlook/).count() > 0, `${tag}: Outlook export steps`);
   if (shots) await shot('providers');
   const before = await avail();
@@ -97,15 +110,16 @@ async function run(b, { lang, device, shots }) {
   const names = await p.getByText(/Work calendar/).count();
   ok(names === 1, `${tag}: calendar name shown in the preview only`);
   if (shots) await shot('preview');
+  await fits('preview');
   await p.getByRole('checkbox', { name: T('All-day events', 'Celodenní události') }).check();
   await p.getByRole('checkbox', { name: T('Maybe (tentative) events', 'Nejisté (předběžné) události') }).check();
   ok(/^6 /.test(await count.textContent()), `${tag}: toggles add the all-day and maybe events (${await count.textContent()})`);
   if (shots) await shot('toggles');
   await p.getByRole('checkbox', { name: T('All-day events', 'Celodenní události') }).uncheck();
   await p.getByRole('checkbox', { name: T('Maybe (tentative) events', 'Nejisté (předběžné) události') }).uncheck();
-  await p.getByRole('radio', { name: T('12 weeks', '12 týdnů') }).click();
+  await p.getByRole('radio', { name: '12' }).click();
   ok(/^5 /.test(await count.textContent()), `${tag}: 12 weeks reaches the event in 70 days`);
-  await p.getByRole('radio', { name: T('8 weeks', '8 týdnů') }).click();
+  await p.getByRole('radio', { name: '8' }).click();
   await p.locator('[data-testid="import-cancel"]').click();
   await p.getByRole('heading', { name: T('What we read and keep', 'Co čteme a co si necháme') }).waitFor();
   ok(await avail() === before && await records() === 0, `${tag}: Cancel discards the file, nothing saved`);
@@ -126,8 +140,8 @@ async function run(b, { lang, device, shots }) {
   await p.waitForSelector('.avail');
   const you = p.locator('.avail-row').filter({ has: p.locator('.avail-who', { hasText: T(/^You$/, /^Ty$/) }) });
   await you.locator('.avail-cell').nth(1).click().catch(() => {});
-  const marked = await p.getByText(T('Imported from your calendar', 'Načteno z tvého kalendáře')).first().waitFor({ timeout: 4000 }).then(() => true, () => false);
-  if (marked) { ok(true, `${tag}: imported time marked in the day sheet`); if (shots) await shot('find-time-marked'); }
+  const marked = await p.getByText(T('Imported', 'Načteno'), { exact: true }).first().waitFor({ timeout: 4000 }).then(() => true, () => false);
+  if (marked) { ok(true, `${tag}: imported time marked in the day sheet`); if (shots) await shot('find-time-marked'); await fits('Find time imported row', T('Imported', 'Načteno')); }
   else console.log(`· ${tag}: tomorrow is not in the shown week; mark checked by unit of the day sheet only`);
 
   // Re-import: replaces, doesn't double.
@@ -160,11 +174,13 @@ async function run(b, { lang, device, shots }) {
   await count.waitFor();
   ok(/^2 /.test(await count.textContent()), `${tag}: Czech rota read (2 shifts, night one block, volno free)`);
   if (shots) await shot('csv-preview');
+  await fits('csv-preview');
   await p.locator('[data-testid="import-cancel"]').click();
   await file('codes.csv', rotaCodes, 'text/csv');
   await p.locator('[data-testid="import-code"]').first().waitFor();
   ok(await p.locator('[data-testid="import-code"]').count() === 2, `${tag}: R and N asked, never guessed`);
   if (shots) await shot('csv-mapping');
+  await fits('csv-mapping');
   const codeRow = (i) => p.locator('[data-testid="import-code"]').nth(i);
   const setTime = async (row, label, value) => {
     const input = row.getByLabel(label, { exact: true });
@@ -196,6 +212,8 @@ async function run(b, { lang, device, shots }) {
     await run(b, { lang: 'cs', device: 'phone', shots });
     await run(b, { lang: 'en', device: 'desktop', shots });
     await run(b, { lang: 'cs', device: 'desktop', shots });
+    await run(b, { lang: 'en', device: 'narrow', shots: false });
+    await run(b, { lang: 'cs', device: 'narrow', shots: false });
   } finally {
     await b.close();
   }

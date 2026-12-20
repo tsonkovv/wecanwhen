@@ -2651,7 +2651,6 @@
   "Update your card and Pro comes back. Everything in {space} stays.": "Zaktualizuj kartę, a Pro wróci. Wszystko w przestrzeni {space} zostaje.",
   "Update card": "Zaktualizuj kartę",
   "Skip to content": "Przejdź do treści",
-  "Imported from your calendar": "Zaimportowane z twojego kalendarza",
   "That file has too many events or rows to read here. Export a shorter date range and try again.": "Ten plik ma za dużo wydarzeń lub wierszy. Wyeksportuj krótszy okres i spróbuj ponownie.",
   "That file is empty. Export it again and try once more.": "Ten plik jest pusty. Wyeksportuj go jeszcze raz i spróbuj ponownie.",
   "We couldn’t find columns in that file. Use the rota template, or save it from your spreadsheet as .csv.": "Nie znaleźliśmy kolumn w tym pliku. Użyj szablonu grafiku albo zapisz arkusz jako .csv.",
@@ -2896,5 +2895,7 @@
     "other": "Free obejmuje {n} wspólnej przestrzeni, które prowadzisz. Włącz Pro w jednej z nich, a przestanie się liczyć, więc założysz tę nową. Pro dostaje wtedy każdy w tej przestrzeni."
   },
   "Which space gets Pro?": "Która przestrzeń dostanie Pro?",
-  "Or join someone else’s space: joining is always free.": "Albo dołącz do czyjejś przestrzeni: dołączanie jest zawsze za darmo."
+  "Or join someone else’s space: joining is always free.": "Albo dołącz do czyjejś przestrzeni: dołączanie jest zawsze za darmo.",
+  "Weeks ahead": "Tygodni do przodu",
+  "Imported": "Zaimportowane"
 }

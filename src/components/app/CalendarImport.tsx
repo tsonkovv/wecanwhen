@@ -243,13 +243,14 @@ export function CalendarImport() {
           <SegmentedControlItem value="csv" label={tr("Shift rota")} />
         </SegmentedControl>
         {source === "ics" ? (
+          <VStack gap={3}>
+            <SegmentedControl label={tr("Your calendar")} value={provider} onChange={(v) => setProvider(v as Provider)} layout="fill">
+              <SegmentedControlItem value="google" label="Google" />
+              <SegmentedControlItem value="apple" label="Apple" />
+              <SegmentedControlItem value="outlook" label="Outlook" />
+            </SegmentedControl>
           <Card padding={4} variant="muted">
             <VStack gap={3}>
-              <SegmentedControl label={tr("Your calendar")} value={provider} onChange={(v) => setProvider(v as Provider)} layout="fill">
-                <SegmentedControlItem value="google" label="Google" />
-                <SegmentedControlItem value="apple" label="Apple" />
-                <SegmentedControlItem value="outlook" label="Outlook" />
-              </SegmentedControl>
               <ol className="import-steps" data-testid="import-steps">
                 {provider === "google" && (
                   <>
@@ -273,6 +274,7 @@ export function CalendarImport() {
               </ol>
             </VStack>
           </Card>
+          </VStack>
         ) : (
           <Card padding={4} variant="muted">
             <VStack gap={3}>
@@ -388,8 +390,8 @@ function MappingStep({ ask, onDone, onCancel }: { ask: Mapping; onDone: (m: Rota
                   <CheckboxInput label={tr("Day off")} value={off} onChange={(on) => setCodes((x) => ({ ...x, [c]: on ? "off" : { from: "", to: "" } }))} />
                   {!off && (
                     <HStack gap={2}>
-                      <TimeInput label={tr("From")} value={v.from ? asTime(v.from) : undefined} onChange={(t) => setCodes((x) => ({ ...x, [c]: { from: t ?? "", to: (x[c] as { to: string }).to } }))} width="100%" hourFormat="24h" />
-                      <TimeInput label={tr("To")} value={v.to ? asTime(v.to) : undefined} onChange={(t) => setCodes((x) => ({ ...x, [c]: { from: (x[c] as { from: string }).from, to: t ?? "" } }))} width="100%" hourFormat="24h" />
+                      <TimeInput label={tr("From")} value={v.from ? asTime(v.from) : undefined} onChange={(t) => setCodes((x) => ({ ...x, [c]: { from: t ?? "", to: (x[c] as { to: string }).to } }))} width="100%" hourFormat="24h" placeholder="--:--" />
+                      <TimeInput label={tr("To")} value={v.to ? asTime(v.to) : undefined} onChange={(t) => setCodes((x) => ({ ...x, [c]: { from: (x[c] as { from: string }).from, to: t ?? "" } }))} width="100%" hourFormat="24h" placeholder="--:--" />
                     </HStack>
                   )}
                 </VStack>
@@ -492,8 +494,9 @@ function PreviewStep({ source, text, mapping, previous, present, onCancel, onKep
           {p.calendarNames.length > 0 && (
             <Text type="supporting" color="secondary">{tr("Calendars in the file: {names} (shown here only, not kept)", { names: p.calendarNames.join(", ") })}</Text>
           )}
-          <SegmentedControl label={tr("How far ahead")} value={String(weeks)} onChange={(v) => setWeeks(Number(v) as ImportWeeks)} layout="fill">
-            {IMPORT_WEEKS.map((w) => <SegmentedControlItem key={w} value={String(w)} label={trn(w, "{n} week", "{n} weeks")} />)}
+          <Text weight="semibold" aria-hidden>{tr("Weeks ahead")}</Text>
+          <SegmentedControl label={tr("Weeks ahead")} value={String(weeks)} onChange={(v) => setWeeks(Number(v) as ImportWeeks)} layout="fill">
+            {IMPORT_WEEKS.map((w) => <SegmentedControlItem key={w} value={String(w)} label={String(w)} />)}
           </SegmentedControl>
           <Text type="supporting" color="secondary" data-testid="import-window">{tr("From today to {date}: only busy times in these {n} weeks are kept.", { date: dayFmt(p.windowEnd - 1), n: weeks })}</Text>
         </VStack>
@@ -503,7 +506,7 @@ function PreviewStep({ source, text, mapping, previous, present, onCancel, onKep
         <List hasDividers density="compact" aria-label={tr("Per week")}>
           {p.perWeek.map((w) => (
             <ListItem key={w.start} label={tr("Week of {date}", { date: dayFmt(w.start) })}
-              endContent={<Text color="secondary" hasTabularNumbers>{w.blocks ? `${trn(w.blocks, "{n} busy", "{n} busy")} · ${fmtHours(w.hours * 3_600_000)}` : tr("free so far")}</Text>} />
+              description={w.blocks ? `${trn(w.blocks, "{n} busy", "{n} busy")} · ${fmtHours(w.hours * 3_600_000)}` : tr("free so far")} />
           ))}
         </List>
       </Card>
