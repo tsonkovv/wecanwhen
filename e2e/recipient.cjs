@@ -24,7 +24,8 @@ async function ctxOf(b, opts) {
 
 /** A sender's link: evenings all week. */
 async function makeLink(b) {
-  const A = await ctxOf(b, devices['iPhone 13']);
+  // Copy only counts as sent once the clipboard write resolves (fix batch 2026-12-20 item 7), so allow it.
+  const A = await ctxOf(b, { ...devices['iPhone 13'], permissions: ['clipboard-read', 'clipboard-write'] });
   await A.p.goto(B + '/t');
   await A.p.locator('form.ft-form').waitFor();
   await A.p.getByRole('button', { name: 'Evening every day' }).click();
@@ -95,6 +96,8 @@ async function makeLink(b) {
 
   // ---------- sender: status card, expiry, keep it going ----------
   await A.p.getByRole('button', { name: 'Copy', exact: true }).click();
+  // Wait until the copy really landed and the link is remembered, before moving the clock (CI race, 2026-12-20).
+  await A.p.waitForFunction(() => (JSON.parse(localStorage.getItem('wcw-together-sent') || '[]') || []).length > 0, null, { timeout: 10_000 });
   // Six days later: the link's last day.
   await A.p.clock.setFixedTime(new Date(Date.now() + 6 * 86_400_000));
   await A.p.goto(B + '/t');
