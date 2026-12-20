@@ -9,6 +9,8 @@ import { SITE_LANG_INFO, sitePrice } from "@/lib/site/t";
 import { useSiteT } from "./SiteLang";
 import { endsLabel, LifetimeTicket } from "./LifetimeTicket";
 import { useLifetimeOffer, useSiteCurrency } from "./useLifetimeOffer";
+import { notePlanPick, usePricingSeen } from "./planPick";
+import { proHref } from "@/lib/domain/planIntent";
 
 /**
  * Pro prices from the D86 ladder (founder 2026-12-16, src/lib/domain/priceLadder.ts):
@@ -46,8 +48,9 @@ export function PricingPlans() {
   const p = (c: LadderCurrency, plan: LadderPlan) => sitePrice(lang, c, LADDER_PRICES[c][plan]);
   const ends = endsLabel(lang);
   const cap = new Intl.NumberFormat(SITE_LANG_INFO[lang].tag).format(FOUNDING_ANNUAL_CAP);
+  const seen = usePricingSeen();
   return (
-    <>
+    <div ref={seen} className="lp-pricing-wrap">
       <div className="lp-toggle" role="group" aria-label={t("Billing period")}>
         <button type="button" aria-pressed={!annual} onClick={() => setAnnual(false)}>{t("Monthly")}</button>
         {/* No saving badge (Website v2, Plamen 2026-12-19: "no -28%"); the two prices speak for themselves. */}
@@ -68,7 +71,7 @@ export function PricingPlans() {
             <li>{t("Expense splitting, by item too")}</li>
             <li>{t("Photo of the day")}</li>
           </ul>
-          <Link href="/app" className="lp-btn">{t("Start free")} <Icon name="arrowRight" size={18} /></Link>
+          <Link href="/app" className="lp-btn" onClick={() => notePlanPick("free")}>{t("Start free")} <Icon name="arrowRight" size={18} /></Link>
         </article>
         <article className="lp-plan lp-plan-pro">
           <h3><span className="lp-plan-mark"><Icon name="star" size={16} /></span> Pro <span className="lp-plan-tag">{t("Together, handled")}</span> {!onSale && <span className="lp-soon">{t("7 days free")}</span>}</h3>
@@ -103,9 +106,13 @@ export function PricingPlans() {
           <p className="lp-muted">{t("Try it free for 7 days in any shared space. No card, nothing to cancel, and you keep everything you made.")}</p>
           <p className="lp-muted">{onSale ? t("Renews automatically until you cancel. Cancel any time; Pro stays on until the period ends.") : t("Buying Pro opens soon.")}</p>
           <p className="lp-muted lp-refund"><Link href="/terms#withdrawal">{t("Refund and withdrawal terms")}</Link></p>
+          {/* WCW-184: the plan picked here travels through sign-up to checkout (?plan=, domain/planIntent.ts). */}
+          <Link href={proHref(annual ? "annual" : "monthly")} className="lp-btn lp-btn-pro" onClick={() => notePlanPick(annual ? "annual" : "monthly")}>
+            {annual ? t("Get Pro yearly") : t("Get Pro monthly")} <Icon name="arrowRight" size={18} />
+          </Link>
         </article>
         <LifetimeTicket currency={main} />
       </div>
-    </>
+    </div>
   );
 }

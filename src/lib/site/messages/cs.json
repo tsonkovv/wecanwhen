@@ -17,7 +17,6 @@
   "Create your free account": "Založit účet zdarma",
   "Day by day: the hour you’re all free, nights included": "Den po dni: hodina, kdy máte všichni volno, i v noci",
   "Do I need to download it from an app store?": "Musím si ji stahovat z obchodu s aplikacemi?",
-  "Early preview": "Předběžná verze",
   "Ends {date}. No extension.": "Končí {date}. Bez prodloužení.",
   "Everything in WeCanWhen": "Vše ve WeCanWhen",
   "Expense splitting, by item too": "Dělení výdajů, i po položkách",
@@ -169,5 +168,7 @@
   "Founding yearly: {price} / year": "Zakládající roční: {price} / rok",
   "How it works": "Jak to funguje",
   "Up to {pro} people, and it doesn’t count toward your {spaces} free spaces": "Až {pro} lidí a nepočítá se do tvých {spaces} prostorů zdarma",
-  "{spaces} shared spaces: one for up to {big} people, one for {small}. Free forever.": "{spaces} sdílené prostory: jeden až pro {big} lidi, druhý pro {small}. Navždy zdarma."
+  "{spaces} shared spaces: one for up to {big} people, one for {small}. Free forever.": "{spaces} sdílené prostory: jeden až pro {big} lidi, druhý pro {small}. Navždy zdarma.",
+  "Get Pro yearly": "Získat Pro ročně",
+  "Get Pro monthly": "Získat Pro měsíčně"
 }

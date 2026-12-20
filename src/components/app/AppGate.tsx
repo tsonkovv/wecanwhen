@@ -1,6 +1,9 @@
 "use client";
 import { useEffect, useLayoutEffect, useState, type ReactNode } from "react";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import { useAccount } from "@/lib/cloud/auth";
+import { takeReturnToPro } from "@/lib/planIntent";
+import { proHref } from "@/lib/domain/planIntent";
 import { getState, useAppState } from "@/lib/store";
 import { clearSetupPending, inSetup, setupPending } from "./setupFlag";
 import { growFromSetup } from "./setupGrow";
@@ -76,7 +79,19 @@ export function AppGate({ children }: { children: ReactNode }) {
   // Invite links work on a fresh phone: joining replaces onboarding.
   if (!s.profile.onboarded && !joining) return <OnboardingGate />;
   if (needsSpace && !joining) return <OnboardingGate key="space" setupOnly onDone={() => { clearSetupPending(); rerender((n) => n + 1); }} />;
-  return <><GrowIn />{children}</>;
+  return <><GrowIn /><IntentReturn />{children}</>;
+}
+
+/** Signed in after "Sign in to get Pro": back to the Pro page with the plan they picked (WCW-184). */
+function IntentReturn() {
+  const { session } = useAccount();
+  const router = useRouter();
+  useEffect(() => {
+    if (!session) return;
+    const plan = takeReturnToPro();
+    if (plan) router.replace(proHref(plan));
+  }, [session, router]);
+  return null;
 }
 
 /** The first app screen after setup opens out of the setup card (setupGrow.ts); does nothing otherwise. */

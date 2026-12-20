@@ -17,7 +17,6 @@
   "Create your free account": "Създай безплатен профил",
   "Day by day: the hour you’re all free, nights included": "Ден по ден: часът, в който всички сте свободни, нощем също",
   "Do I need to download it from an app store?": "Трябва ли да го свалям от магазин за приложения?",
-  "Early preview": "Ранна версия",
   "Ends {date}. No extension.": "Изтича на {date}. Без удължаване.",
   "Everything in WeCanWhen": "Всичко в WeCanWhen",
   "Expense splitting, by item too": "Делене на разходи, и по артикули",
@@ -169,5 +168,7 @@
   "Founding yearly: {price} / year": "Годишен за основатели: {price} / година",
   "How it works": "Как работи",
   "Up to {pro} people, and it doesn’t count toward your {spaces} free spaces": "До {pro} души и не се брои към твоите {spaces} безплатни пространства",
-  "{spaces} shared spaces: one for up to {big} people, one for {small}. Free forever.": "{spaces} споделени пространства: едно за до {big} души, друго за {small}. Безплатно завинаги."
+  "{spaces} shared spaces: one for up to {big} people, one for {small}. Free forever.": "{spaces} споделени пространства: едно за до {big} души, друго за {small}. Безплатно завинаги.",
+  "Get Pro yearly": "Вземи Pro годишно",
+  "Get Pro monthly": "Вземи Pro ежемесечно"
 }

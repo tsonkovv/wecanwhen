@@ -26,7 +26,7 @@ export function SiteFooter({ lang = "en" }: { lang?: SiteLang }) {
           <a key={l} href={l === "en" ? "/?lang=en" : SITE_LANG_INFO[l].path} hrefLang={SITE_LANG_INFO[l].tag} lang={l} aria-current={l === lang ? "page" : undefined}>{SITE_LANG_INFO[l].name}</a>
         ))}
       </nav>
-      <span className="lp-muted">{t("Early preview")} · © {BRAND.name}</span>
+      <span className="lp-muted">© {BRAND.name}</span>
     </footer>
   );
 }

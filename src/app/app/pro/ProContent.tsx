@@ -105,10 +105,21 @@ function useTrialCandidate(spaces: { id: string; name: string }[] | undefined) {
 
 export function ProContent() {
   const poll = useConfirmPoll();
-  const billing = useBillingSession(poll.key);
   // While checkout is off there is no billing session: offer the trial for shared spaces this person owns (the server re-checks).
   const s = useAppState();
   const owned = s?.spaces.filter((x) => x.kind !== "personal" && x.owner === ME).map((x) => ({ id: x.id, name: x.name }));
+  // Straight after sign-up the first shared space is still being saved when the Pro page
+  // opens with the plan picked on pricing (WCW-184): the server doesn't list it yet and the
+  // page would say "No shared space to upgrade". While this device has a shared space of its
+  // own that the server hasn't listed, ask again every 2 s, up to 6 times.
+  const [retry, setRetry] = useState(0);
+  const billing = useBillingSession(poll.key * 100 + retry);
+  const notListed = billing.signedIn && !!billing.session && billing.session.upgradableSpaces.length === 0 && (owned?.length ?? 0) > 0;
+  useEffect(() => {
+    if (!notListed || retry >= 6) return;
+    const t = window.setTimeout(() => setRetry((r) => r + 1), 2000);
+    return () => window.clearTimeout(t);
+  }, [notListed, retry]);
   const trialSpace = useTrialCandidate(billing.session?.upgradableSpaces ?? owned);
   const compare = useCompare();
   const rows = compare.shown === "pro" ? included() : onFree();

@@ -1,5 +1,5 @@
 "use client";
-import { useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
 import { Divider } from "@astryxdesign/core/Divider";
@@ -37,17 +37,24 @@ import { weekEntries, type WeekDraft } from "@/lib/setupWeek";
 import { BRAND } from "@/lib/brand";
 import { isStandalone } from "@/lib/installPrompt";
 import { paintsShifts, SetupPreview, WeekStep, WhoForStep, WorkStep, type FirstSpace } from "./SetupSteps";
-import { activeLang, tr, trNode } from "@/lib/i18n";
+import { activeLang, msg, tr, trNode } from "@/lib/i18n";
 import { visitorCurrency } from "@/lib/billing";
+import { intentPrice, useFoundingStatus, useIntent } from "@/lib/planIntent";
+import { planHeadline } from "./CheckoutSummary";
+import { countStep } from "@/lib/togetherCount";
+import { PLAN_COUNT_ON } from "@/lib/domain/planCount";
+import type { PaidIntent } from "@/lib/domain/planIntent";
 
 type Mode = "signup" | "signin" | "local";
 
 /**
- * A new account is 4 steps, counted the same on every screen (funnel brief
- * 2026-12-19, "1 of 3" then "1 of 2" before): email, code, work, people.
- * Sign-in has no steps.
+ * A new account is these steps, counted the same on every screen (funnel brief
+ * 2026-12-19, "1 of 3" then "1 of 2" before; Muse P0-2: one state machine).
+ * The sign-up card's "Step n of N" and the setup Stepper both read this list.
+ * The week is part of Work. Sign-in has no steps.
  */
-const SIGNUP_STEPS = 4;
+const ACCOUNT_STEPS = [msg("Email"), msg("Code"), msg("Work"), msg("People")] as const;
+const SIGNUP_STEPS = ACCOUNT_STEPS.length;
 
 /**
  * Opened from the Home Screen (start_url /app?source=pwa): iPhone gives the installed
@@ -143,6 +150,10 @@ export function Onboarding({ setupOnly = false, onDone }: { setupOnly?: boolean;
 function AuthCard({ mode, onMode, onSent }: { mode: "signup" | "signin"; onMode: (m: Mode) => void; onSent: (sent: boolean) => void }) {
   const signup = mode === "signup";
   const [homeScreen] = useState(fromHomeScreen);
+  // The paid plan picked on the pricing section (WCW-184): echoed here, kept through setup.
+  const intent = useIntent();
+  const shownIntent = signup ? intent : null;
+  useEffect(() => { if (shownIntent && PLAN_COUNT_ON) countStep("intent_gate"); }, [shownIntent]);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [sentTo, setSentTo] = useState<string | null>(null);
@@ -190,7 +201,7 @@ function AuthCard({ mode, onMode, onSent }: { mode: "signup" | "signin"; onMode:
       onSent(true);
     });
   };
-  const verify = (c = code) => { if (sentTo) void run(async () => { await verifyCode(sentTo, c); if (signup) { noteSignUp(); noteSignupStep("signup_done"); } }); };
+  const verify = (c = code) => { if (sentTo) void run(async () => { await verifyCode(sentTo, c); if (signup) { noteSignUp(); noteSignupStep("signup_done"); if (intent && PLAN_COUNT_ON) countStep("intent_signup_done"); } }); };
   const step = !sentTo ? 1 : 2;
 
   return (
@@ -199,6 +210,7 @@ function AuthCard({ mode, onMode, onSent }: { mode: "signup" | "signin"; onMode:
         {signup && (
           <ProgressBar label={tr("Step {step} of {total}", { step, total: SIGNUP_STEPS })} value={(step / SIGNUP_STEPS) * 100} />
         )}
+        {shownIntent && <IntentNote plan={shownIntent} />}
         <VStack gap={1.5} hAlign="center">
           <Heading level={1} type="display-3" textWrap="balance" justify="center">
             {sentTo ? tr("Check your email") : signup ? tr("Create your free account") : tr("Welcome back")}
@@ -206,7 +218,7 @@ function AuthCard({ mode, onMode, onSent }: { mode: "signup" | "signin"; onMode:
           <Text color="secondary" justify="center" textWrap="pretty">
             {sentTo
               ? trNode("Enter the code we sent to {email}.", { email: <strong>{sentTo}</strong> })
-              : signup ? tr("We’ll email you a code. No password. Free forever, no card.") : homeScreen ? tr("Use the email you signed up with. We’ll send a code, no password.") : tr("Sign in with a code we email you. No password.")}
+              : signup ? (shownIntent ? tr("First your free account, no card yet. You’ll see the price and terms again before you pay.") : tr("We’ll email you a code. No password. Free forever, no card.")) : homeScreen ? tr("Use the email you signed up with. We’ll send a code, no password.") : tr("Sign in with a code we email you. No password.")}
           </Text>
         </VStack>
 
@@ -287,7 +299,10 @@ function AuthCard({ mode, onMode, onSent }: { mode: "signup" | "signin"; onMode:
               <Text type="supporting" color="secondary" justify="center">{tr("Everything stays on this phone. Add an account later.")}</Text>
             </VStack>
             <Text type="supporting" color="secondary" justify="center">
-              {trNode(signup ? "Already have an account? {link}" : "New here? {link}", { link: <button type="button" className="inline-link" onClick={() => onMode(signup ? "signin" : "signup")}>{signup ? tr("Sign in") : tr("Create a free account")}</button> })}
+              {/* Two literal keys, so both reach the translators (they showed in English before, WCW-184). */}
+              {signup
+                ? trNode("Already have an account? {link}", { link: <button type="button" className="inline-link" onClick={() => onMode("signin")}>{tr("Sign in")}</button> })
+                : trNode("New here? {link}", { link: <button type="button" className="inline-link" onClick={() => onMode("signup")}>{tr("Create a free account")}</button> })}
             </Text>
           </>
         )}
@@ -396,10 +411,7 @@ function SetupFlow({ knownName, onFinish, onAccount, footer }: { knownName?: str
         </Stepper>
       ) : (
         <Stepper activeStep={shown(step)} label={tr("Setup progress")} density="compact" onStepClick={(i) => { if (i === 2 && shown(step) > 2) setStep(2); }}>
-          <Step step={0} label={tr("Email")} />
-          <Step step={1} label={tr("Code")} />
-          <Step step={2} label={tr("Work")} />
-          <Step step={3} label={tr("People")} />
+          {ACCOUNT_STEPS.map((l, i) => <Step key={l} step={i} label={tr(l)} />)}
         </Stepper>
       )}
       </div>
@@ -469,6 +481,7 @@ function SetupFlow({ knownName, onFinish, onAccount, footer }: { knownName?: str
       </Card>
       </div>
       {footer && <Text type="supporting" color="secondary" justify="center">{footer}</Text>}
+      {!askName && <IntentNext />}
     </VStack>
   );
 
@@ -525,4 +538,32 @@ function FriendLink() {
       </VStack>
     </form>
   );
+}
+
+/**
+ * The plan someone picked on the pricing section, on the sign-up card (WCW-184,
+ * Muse P0-2): "Founding lifetime · €99 once". The price is the one the Pro page
+ * will ask (same helpers, same server count); without the count it shows the
+ * plan name only, never a guessed price.
+ */
+function IntentNote({ plan }: { plan: PaidIntent }) {
+  const status = useFoundingStatus();
+  const [currency] = useState(() => visitorCurrency(activeLang()));
+  const p = intentPrice(plan, currency, status);
+  return (
+    <div className="intent-note" role="note" aria-label={tr("Your plan")}>
+      <Icon icon={glyph("star")} color="accent" />
+      <VStack gap={0}>
+        <Text type="label" color="secondary">{tr("Your plan")}</Text>
+        <Text weight="semibold" className="tnum" textWrap="pretty">{planHeadline(plan, p.foundingAnnual, p.price)}</Text>
+      </VStack>
+    </div>
+  );
+}
+
+/** Under setup, after a new account's code: the plan waits for them once the space exists. */
+function IntentNext() {
+  const plan = useIntent();
+  if (!plan) return null;
+  return <Text type="supporting" color="secondary" justify="center" textWrap="pretty">{tr("Next, after this: the plan you picked, with its price and terms before you pay.")}</Text>;
 }

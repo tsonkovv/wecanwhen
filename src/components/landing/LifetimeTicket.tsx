@@ -4,6 +4,7 @@ import { FOUNDING_ENDS, FOUNDING_LIFETIME_CAP, LADDER_PRICES, type LadderCurrenc
 import { SITE_LANG_INFO, sitePrice, type SiteLang } from "@/lib/site/t";
 import { useSiteT } from "./SiteLang";
 import { useLifetimeOffer } from "./useLifetimeOffer";
+import { notePlanPick } from "./planPick";
 
 /**
  * The founding lifetime offer in Pricing, drawn as a paper ticket (the same paper
@@ -52,7 +53,7 @@ export function LifetimeTicket({ currency }: { currency: LadderCurrency }) {
       <div className="lp-ticket-body">
         <p className="lp-ticket-lead">{t("Pay once. Pro for your group for as long as WeCanWhen runs, new Pro features included.")}</p>
         <p className="lp-ticket-ends">{t("Ends {date}. No extension.", { date: endsLabel(lang) })}</p>
-        <Link href="/app/pro?plan=lifetime" className="lp-btn lp-btn-ink">{t("Get founding lifetime")}</Link>
+        <Link href="/app/pro?plan=lifetime" className="lp-btn lp-btn-ink" onClick={() => notePlanPick("lifetime")}>{t("Get founding lifetime")}</Link>
         <p className="lp-ticket-small">
           {t("Sign up free, pick your group and pay once. Or try Pro free for 7 days first. 14-day refund if you haven’t used Pro.")}{" "}
           <Link href="/terms#lifetime">{t("Lifetime terms")}</Link>

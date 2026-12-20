@@ -1,0 +1,11 @@
+/* "Before you pay" facts (WCW-184): label column + value column; one column on narrow phones. */
+.checkout-facts { display: grid; grid-template-columns: minmax(84px, max-content) 1fr; column-gap: 16px; row-gap: 10px; margin: 0; }
+.checkout-facts dt { font-size: 13px; line-height: 20px; color: var(--color-text-secondary, inherit); padding-top: 1px; }
+.checkout-facts dd { margin: 0; min-width: 0; }
+/* Phones: label above its value, so the quoted terms get the full width. */
+@media (max-width: 520px) {
+  .checkout-facts { grid-template-columns: 1fr; row-gap: 2px; }
+  .checkout-facts dt { font-weight: 600; }
+  .checkout-facts dd { margin-bottom: 10px; }
+  .checkout-facts dd:last-child { margin-bottom: 0; }
+}
