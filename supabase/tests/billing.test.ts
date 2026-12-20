@@ -174,7 +174,11 @@ describe.skipIf(!DB)("billing (Postgres + Stripe signatures)", () => {
       this.sessions.push({ p, key });
       return { url: `https://checkout.stripe.test/c/${this.sessions.length}` };
     }
-    async createPortalSession(c: string, ret: string) { return { url: `https://billing.stripe.test/p/${c}?return=${encodeURIComponent(ret)}` }; }
+    portalFlows: Array<string | undefined> = [];
+    async createPortalSession(c: string, ret: string, flow?: string) {
+      this.portalFlows.push(flow);
+      return { url: `https://billing.stripe.test/p/${c}?return=${encodeURIComponent(ret)}` };
+    }
 
     /** What Stripe does when the customer pays in hosted Checkout. */
     pay(p: CheckoutSessionParams, status = "active"): StripeSubscriptionLike {
@@ -400,7 +404,7 @@ describe.skipIf(!DB)("billing (Postgres + Stripe signatures)", () => {
       expect(await isPro(space)).toBe(true);
     });
 
-    it("failed renewal: Pro stays during the 7-day grace, then stops; paying restores it", async () => {
+    it("failed renewal: Pro stays during the 14-day grace (Stripe's retry window, WCW-D117), then stops; paying restores it", async () => {
       const owner = await newUser("Ana");
       const space = await newSpace(owner);
       const subId = await buyPro(owner, space);
@@ -409,7 +413,10 @@ describe.skipIf(!DB)("billing (Postgres + Stripe signatures)", () => {
       expect(await isPro(space)).toBe(true);
       expect(((await status(owner, space)).subscription as Record<string, unknown>).status).toBe("past_due");
 
-      await pool.query("update private.space_subscriptions set past_due_since = now() - interval '8 days' where stripe_subscription_id = $1", [subId]);
+      // day 10: Stripe is still retrying, so Pro stays (it stopped on day 7 before WCW-D117)
+      await pool.query("update private.space_subscriptions set past_due_since = now() - interval '10 days' where stripe_subscription_id = $1", [subId]);
+      expect(await isPro(space)).toBe(true);
+      await pool.query("update private.space_subscriptions set past_due_since = now() - interval '15 days' where stripe_subscription_id = $1", [subId]);
       expect(await isPro(space)).toBe(false);
       // a further past_due update keeps the original grace start
       await deliver(subEvent("customer.subscription.updated", subId));
@@ -563,6 +570,12 @@ describe.skipIf(!DB)("billing (Postgres + Stripe signatures)", () => {
       const { url } = (await r.json()) as { url: string };
       expect(url).toContain((await store.getCustomer(owner))!);
       expect(url).toContain(encodeURIComponent(`${config.appOrigin}/app/pro`));
+      // Update card (WCW-D117) opens the card form; an unknown or missing flow opens the portal home
+      const withBody = (b: unknown) => portalHandler({ store, stripe: fake, config, userScope })(
+        new Request("https://fn.test/billing-portal", { method: "POST", headers: { authorization: `Bearer ${owner}`, "content-type": "application/json" }, body: JSON.stringify(b) }));
+      expect((await withBody({ flow: "payment_method_update" })).status).toBe(200);
+      expect((await withBody({ flow: "subscription_cancel" })).status).toBe(200);
+      expect(fake.portalFlows.slice(-3)).toEqual([undefined, "payment_method_update", undefined]);
     });
 
     it("CORS only for the app origin", async () => {
@@ -878,6 +891,35 @@ describe.skipIf(!DB)("billing (Postgres + Stripe signatures)", () => {
       expect((await store.foundingStatus()).lifetime_sold).toBe(before + 1);
       await deliver(event("charge.refunded", { id: "ch_c", refunded: true, customer: await customer(), payment_intent: c.cs.payment_intent, created: nowSec() }));
       expect((await store.foundingStatus()).lifetime_sold).toBe(before);
+    });
+
+    it("dispute (chargeback, issue 353): ends an unused gift, a used gift and a lifetime pass; a subscription is left alone", async () => {
+      const buyer = await newUser("Gran");
+      const owner = await newUser("Ana");
+      const space = await newSpace(owner);
+      const dispute = (id: string, pi: string) => event("charge.dispute.created", { id, charge: `ch_${id}`, payment_intent: pi, amount: 100, status: "needs_response", created: nowSec() });
+
+      const a = await buyGift(buyer, "year");
+      expect((await deliver(dispute("dp_a", a.cs.payment_intent as string))).body.outcome).toBe("revoked:gift");
+      expect(await redeem(owner, a.code, space)).toMatchObject({ ok: false, error: "bad_code" });
+
+      const b = await buyGift(buyer, "year");
+      expect(await redeem(owner, b.code, space)).toMatchObject({ ok: true });
+      expect(await isPro(space)).toBe(true);
+      expect((await deliver(dispute("dp_b", b.cs.payment_intent as string))).body.outcome).toBe("revoked:gift");
+      expect(await isPro(space)).toBe(false);
+
+      const other = await newSpace(owner);
+      await checkout(owner, { space_id: other, plan: "lifetime", currency: "EUR" }, gifts);
+      const cs = fake.payOnce(fake.sessions.at(-1)!.p);
+      await deliver(event("checkout.session.completed", { id: cs.id, mode: "payment" }));
+      expect(await isPro(other)).toBe(true);
+      expect((await deliver(dispute("dp_c", cs.payment_intent as string))).body.outcome).toBe("revoked:lifetime");
+      expect(await isPro(other)).toBe(false);
+
+      // a disputed subscription renewal is not a one-time purchase: nothing is cancelled here
+      expect((await deliver(dispute("dp_d", "pi_subscription_renewal"))).body.outcome).toBe("ignored:not_one_time");
+      expect(fake.cancelled).toHaveLength(0);
     });
 
     it("redeem rules: owner or admin, shared space, not already Pro; guessing is limited", async () => {

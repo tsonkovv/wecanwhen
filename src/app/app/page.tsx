@@ -14,6 +14,7 @@ import dynamic from "next/dynamic";
 // Arranging Today is Pro and rare: its drag-and-drop code loads only when it opens (page weight, review 2026-12-16).
 const TodayEditor = dynamic(() => import("@/components/today/TodayEditor").then((m) => m.TodayEditor), { ssr: false });
 import { ProChip } from "@/components/app/ProMoments";
+import { PaymentProblems } from "@/components/app/PaymentProblem";
 import { TodayProPrompt } from "@/components/today/ProPrompt";
 import { InviteFirst } from "@/components/today/InviteFirst";
 import { KeptPrompt } from "@/components/today/KeptPrompt";
@@ -137,6 +138,8 @@ export default function TodayPage() {
         }
       />
       <SpaceFilter s={s} />
+      {/* A failed renewal, for the person who pays only (WCW-D117). */}
+      <PaymentProblems />
       {toFill && <InviteFirst spaceId={toFill.id} spaceName={spaceLabel(toFill)} kind={toFill.kind} />}
       {SIMPLIFY ? (
         <>

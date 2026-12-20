@@ -10,6 +10,7 @@ import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
 import { useEffect, useState, type CSSProperties } from "react";
 import { ProOffer } from "@/components/app/ProOffer";
+import { PaymentProblems } from "@/components/app/PaymentProblem";
 import { ProTrialCard } from "@/components/app/ProExperiment";
 import { ProTrialTimeline } from "@/components/app/ProTrialTimeline";
 import { useBillingSession } from "@/lib/cloud/billingSession";
@@ -131,6 +132,8 @@ export function ProContent() {
         <Heading level={1} type="display-3" justify="center">WeCanWhen Pro</Heading>
         <Text color="secondary" justify="center">{tr("More room for your people.")}</Text>
       </VStack>
+      {/* A failed renewal comes first for the person who pays (WCW-D117). */}
+      <PaymentProblems />
       <Banner status="info" title={tr("Pay for one space, not per person")} description={tr("Pro applies to one shared space you choose, and everyone in it benefits.")} />
       <HStack gap={3} vAlign="center" justify="between">
         <Text type="label">{compare.shown === "pro" ? tr("Included") : tr("On Free")}</Text>

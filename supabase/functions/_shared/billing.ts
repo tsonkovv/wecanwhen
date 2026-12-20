@@ -183,6 +183,14 @@ export interface CheckoutSessionParams {
 
 export type CheckoutUi = "hosted" | "elements";
 
+/** Where the Customer Portal opens: its home page, or straight on the card form. */
+export type PortalFlow = "payment_method_update";
+
+/** The optional portal body: {"flow": "payment_method_update"} or nothing. Anything else is the home page. */
+export function parsePortalFlow(body: unknown): PortalFlow | undefined {
+  return body && typeof body === "object" && (body as { flow?: unknown }).flow === "payment_method_update" ? "payment_method_update" : undefined;
+}
+
 /** A one-time Checkout for a gift: no space yet, the buyer and the kind ride in metadata. */
 export interface GiftCheckoutParams {
   customer: string;
@@ -201,7 +209,8 @@ export interface StripeGateway {
   priceIdForLookupKey(key: ProLookupKey | LifetimeLookupKey | GiftLookupKey): Promise<string | null>;
   createCustomer(userId: string, idempotencyKey: string): Promise<string>;
   createCheckoutSession(p: CheckoutSessionParams, idempotencyKey: string): Promise<{ url?: string; clientSecret?: string }>;
-  createPortalSession(customerId: string, returnUrl: string): Promise<{ url: string }>;
+  /** flow "payment_method_update" opens Stripe's card page directly (WCW-D117 Update card). */
+  createPortalSession(customerId: string, returnUrl: string, flow?: PortalFlow): Promise<{ url: string }>;
   createGiftCheckoutSession(p: GiftCheckoutParams, idempotencyKey: string): Promise<{ url: string }>;
 }
 
@@ -437,6 +446,17 @@ export async function processEvent(event: StripeEventLike, d: WebhookDeps): Prom
       await reconcile(subId, d);
       return "revoked";
     }
+    case "charge.dispute.created": {
+      // A chargeback (WCW-D117, issue 353): the card issuer has taken the money
+      // back, so a one-time purchase ends like a full refund (/terms#gift: "a
+      // cancelled gift ends like a refunded one"). Subscriptions are left alone
+      // here: Stripe's own dispute handling and the founders decide those.
+      const pi = idOf(obj.payment_intent as string | { id: string } | null | undefined);
+      const reason = `dispute:${obj.id as string}`;
+      if (pi && (await d.store.revokeLifetimeForRefund(pi, reason))) return "revoked:lifetime";
+      if (pi && (await d.store.revokeGiftForRefund(pi, reason))) return "revoked:gift";
+      return "ignored:not_one_time";
+    }
     default:
       return "ignored:type";
   }
@@ -634,7 +654,8 @@ export function portalHandler(d: UserDeps) {
       const user = await d.userScope(bearer(req));
       const customer = await d.store.getCustomer(user.userId);
       if (!customer) throw new BillingError(404, "You have no Pro subscription to manage", "no_customer");
-      const session = await d.stripe.createPortalSession(customer, `${d.config.appOrigin}/app/pro`);
+      const flow = parsePortalFlow(await req.json().catch(() => null));
+      const session = await d.stripe.createPortalSession(customer, `${d.config.appOrigin}/app/pro`, flow);
       return json(200, { url: session.url });
     });
 }

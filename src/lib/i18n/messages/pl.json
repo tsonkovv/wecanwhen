@@ -1978,7 +1978,7 @@
   "Billing is temporarily unavailable. Please try again.": "Płatności są chwilowo niedostępne. Spróbuj ponownie.",
   "Checkout could not be opened. Please try again.": "Nie udało się otworzyć płatności. Spróbuj ponownie.",
   "Billing could not be opened. Please try again.": "Nie udało się otworzyć płatności. Spróbuj ponownie.",
-  "Your last payment failed. Update your card in Manage billing within 7 days to keep Pro.": "Ostatnia płatność się nie powiodła. Zaktualizuj kartę w Zarządzaj płatnościami w ciągu 7 dni, aby zachować Pro.",
+  "Your last payment failed. Update your card in Manage billing within 14 days to keep Pro.": "Ostatnia płatność się nie powiodła. Zaktualizuj kartę w Zarządzaj płatnościami w ciągu 14 dni, aby zachować Pro.",
   "Pro ends on {date}. You will not be charged again.": "Pro kończy się {date}. Nie pobierzemy już żadnej opłaty.",
   "Pro ends at the end of this period.": "Pro kończy się z końcem tego okresu.",
   "Renews on {date} for {price}. Cancel any time before then.": "Odnowienie {date} za {price}. Do tego czasu możesz anulować w każdej chwili.",
@@ -2672,5 +2672,10 @@
     "few": "W przestrzeni {space} zostały {n} dni podarowanego Pro",
     "many": "W przestrzeni {space} zostało {n} dni podarowanego Pro",
     "other": "W przestrzeni {space} zostało {n} dnia podarowanego Pro"
-  }
+  },
+  "Your payment for Pro in {space} didn’t go through": "Płatność za Pro w przestrzeni {space} nie przeszła",
+  "Update your card by {date} to keep Pro. Nothing else changes.": "Zaktualizuj kartę do {date}, aby zachować Pro. Nic więcej się nie zmienia.",
+  "Pro in {space} is off because the payment didn’t go through": "Pro w przestrzeni {space} jest wyłączone, bo płatność nie przeszła",
+  "Update your card and Pro comes back. Everything in {space} stays.": "Zaktualizuj kartę, a Pro wróci. Wszystko w przestrzeni {space} zostaje.",
+  "Update card": "Zaktualizuj kartę"
 }

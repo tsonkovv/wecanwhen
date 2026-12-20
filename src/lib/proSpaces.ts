@@ -60,3 +60,29 @@ export function useProLine(spaceId: string): ProLine | null {
 export function useProLines(): ReadonlyMap<string, ProLine> {
   return useSyncExternalStore(subscribeLines, () => lines, () => NO_LINES);
 }
+
+/**
+ * Failed renewals the signed-in person pays for (WCW-D117): space id → space
+ * name and when the first renewal failed. The server only sends subscription
+ * details to the payer, so other members never get an entry. Memory only.
+ */
+export interface PaymentProblem { spaceId: string; spaceName: string; pastDueSince: string }
+let problems: readonly PaymentProblem[] = [];
+const problemListeners = new Set<() => void>();
+
+export function setPaymentProblems(next: readonly PaymentProblem[]) {
+  if (JSON.stringify(next) === JSON.stringify(problems)) return;
+  problems = next;
+  problemListeners.forEach((l) => l());
+}
+
+function subscribeProblems(cb: () => void) {
+  problemListeners.add(cb);
+  return () => problemListeners.delete(cb);
+}
+
+const NO_PROBLEMS: readonly PaymentProblem[] = [];
+
+export function usePaymentProblems(): readonly PaymentProblem[] {
+  return useSyncExternalStore(subscribeProblems, () => problems, () => NO_PROBLEMS);
+}

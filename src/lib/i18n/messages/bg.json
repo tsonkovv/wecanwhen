@@ -1842,7 +1842,7 @@
   "Billing is temporarily unavailable. Please try again.": "Плащанията временно не работят. Опитай пак.",
   "Checkout could not be opened. Please try again.": "Плащането не можа да се отвори. Опитай пак.",
   "Billing could not be opened. Please try again.": "Управлението на плащанията не можа да се отвори. Опитай пак.",
-  "Your last payment failed. Update your card in Manage billing within 7 days to keep Pro.": "Последното плащане не мина. Обнови картата си в Управление на плащанията до 7 дни, за да запазиш Pro.",
+  "Your last payment failed. Update your card in Manage billing within 14 days to keep Pro.": "Последното плащане не мина. Обнови картата си в Управление на плащанията до 14 дни, за да запазиш Pro.",
   "Pro ends on {date}. You will not be charged again.": "Pro приключва на {date}. Няма да те таксуваме повече.",
   "Pro ends at the end of this period.": "Pro приключва в края на този период.",
   "Renews on {date} for {price}. Cancel any time before then.": "Подновява се на {date} за {price}. Дотогава можеш да откажеш по всяко време.",
@@ -2482,5 +2482,10 @@
   "{n} days of gifted Pro left in {space}": {
     "one": "Остава {n} ден подарен Pro в {space}",
     "other": "Остават {n} дни подарен Pro в {space}"
-  }
+  },
+  "Your payment for Pro in {space} didn’t go through": "Плащането за Pro в {space} не мина",
+  "Update your card by {date} to keep Pro. Nothing else changes.": "Обнови картата си до {date}, за да запазиш Pro. Нищо друго не се променя.",
+  "Pro in {space} is off because the payment didn’t go through": "Pro в {space} е изключено, защото плащането не мина",
+  "Update your card and Pro comes back. Everything in {space} stays.": "Обнови картата си и Pro ще се върне. Всичко в {space} остава.",
+  "Update card": "Обнови картата"
 }

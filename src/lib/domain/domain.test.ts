@@ -176,6 +176,11 @@ describe("entitlements", () => {
     expect(isProActive({ status: "incomplete_expired" }, now)).toBe(false);
     expect(isProActive({ status: "past_due", pastDueSince: end }, end + PAST_DUE_GRACE_MS - 1)).toBe(true);
     expect(isProActive({ status: "past_due", pastDueSince: end }, end + PAST_DUE_GRACE_MS)).toBe(false);
+    // WCW-D117: grace = Stripe's default retry window (2 weeks), not 7 days
+    const day = 24 * 60 * 60 * 1000;
+    expect(PAST_DUE_GRACE_MS).toBe(14 * day);
+    expect(isProActive({ status: "past_due", pastDueSince: end }, end + 10 * day)).toBe(true);
+    expect(isProActive({ status: "past_due", pastDueSince: end }, end + 15 * day)).toBe(false);
     expect(isProActive({ status: "unpaid" }, now)).toBe(false);
     expect(isProActive({ status: "none", legacyGrant: true }, now)).toBe(true);
   });

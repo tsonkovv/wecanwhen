@@ -112,8 +112,13 @@ export const stripe: StripeGateway = {
     if (!s.url) throw new Error("checkout session has no url");
     return { url: s.url };
   },
-  async createPortalSession(customerId, returnUrl) {
-    const s = await stripeClient.billingPortal.sessions.create({ customer: customerId, return_url: returnUrl });
+  async createPortalSession(customerId, returnUrl, flow) {
+    const s = await stripeClient.billingPortal.sessions.create({
+      customer: customerId,
+      return_url: returnUrl,
+      // Update card (WCW-D117): open Stripe's card form directly, then back to the Pro page.
+      ...(flow === "payment_method_update" ? { flow_data: { type: "payment_method_update" as const } } : {}),
+    });
     return { url: s.url };
   },
 };
