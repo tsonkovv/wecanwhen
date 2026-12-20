@@ -2896,5 +2896,26 @@
     "other": "Free obejmuje {n} wspólnej przestrzeni, które prowadzisz. Włącz Pro w jednej z nich, a przestanie się liczyć, więc założysz tę nową. Pro dostaje wtedy każdy w tej przestrzeni."
   },
   "Which space gets Pro?": "Która przestrzeń dostanie Pro?",
-  "Or join someone else’s space: joining is always free.": "Albo dołącz do czyjejś przestrzeni: dołączanie jest zawsze za darmo."
+  "Or join someone else’s space: joining is always free.": "Albo dołącz do czyjejś przestrzeni: dołączanie jest zawsze za darmo.",
+  "Plan reminders are off.": "Przypomnienia o planach są wyłączone.",
+  "Poll alerts are off.": "Powiadomienia o ankietach są wyłączone.",
+  "Who’s in alerts are off.": "Powiadomienia „Kto idzie” są wyłączone.",
+  "To-do alerts are off.": "Powiadomienia o zadaniach są wyłączone.",
+  "Shopping list nudges are off.": "Przypomnienia o liście zakupów są wyłączone.",
+  "Free together alerts are off.": "Powiadomienia „Wolni razem” są wyłączone.",
+  "Shifts and sleep": "Zmiany i sen",
+  "Follow my sleep": "Dopasuj do mojego snu",
+  "After a night shift, alerts wait until you’ve slept. Uses the shifts you marked.": "Po nocnej zmianie powiadomienia poczekają, aż się wyśpisz. Na podstawie zaznaczonych zmian.",
+  "Next quiet stretch: {day}, {from} to {to}.": "Następna cisza: {day}, od {from} do {to}.",
+  "No night shifts in the next two weeks, so the usual quiet hours apply.": "W najbliższych dwóch tygodniach nie ma nocnych zmian, więc obowiązują zwykłe godziny ciszy.",
+  "At most": "Najwyżej",
+  "When the day’s alerts are used up, the rest are skipped. Plans stay in the app.": "Gdy dzienny limit się wyczerpie, kolejne powiadomienia są pomijane. Plany zostają w aplikacji.",
+  "Turn an alert off from the alert": "Wyłącz powiadomienie prosto z powiadomienia",
+  "On Android and computers, “Turn these off” under an alert switches that kind off in one tap. Undo is on the screen that opens.": "Na Androidzie i komputerze „Turn these off” pod powiadomieniem wyłącza ten rodzaj jednym dotknięciem. Cofnąć możesz na ekranie, który się otworzy.",
+  "{n} a day": {
+    "one": "{n} dziennie",
+    "few": "{n} dziennie",
+    "many": "{n} dziennie",
+    "other": "{n} dziennie"
+  }
 }
