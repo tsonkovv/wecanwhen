@@ -109,7 +109,10 @@ const tap = (p, label) => p.getByRole('button', { name: label, exact: true }).cl
   await G.p.goto(link);
   await G.p.getByRole('heading', { name: /alex wants to know when you’re both free/i }).waitFor();
   ok(await G.p.getByText(/times stay hidden until you answer/).isVisible(), 'guest sees who asked, not their times');
+  // Roadmap A1: chips first, the grid one tap away.
+  ok(await G.p.getByRole('button', { name: 'Evenings' }).isVisible() && !(await G.p.locator('button.ft-cell').count()), 'guest gets quick chips first, no grid');
   await G.p.screenshot({ path: path.join(SHOTS, 'together-2-guest.png') });
+  await G.p.getByRole('button', { name: 'Pick exact days instead' }).click();
   await G.p.getByLabel('Your name').fill('alex');
   await G.p.locator('button.ft-cell').nth(2).click();
   await G.p.getByRole('button', { name: /show our overlap/i }).click();
@@ -177,10 +180,33 @@ const tap = (p, label) => p.getByRole('button', { name: label, exact: true }).cl
   await G.p.waitForTimeout(500);
   await G.p.screenshot({ path: path.join(SHOTS, 'together-4-kept.png') });
 
+  // ---------- roadmap A1: a 10-second answer with chips, kept if they leave ----------
+  const Q = await phone(b);
+  const q0 = Date.now();
+  await Q.p.goto(link);
+  await Q.p.getByRole('button', { name: 'Evenings' }).click();
+  ok(await Q.p.getByRole('button', { name: 'Evenings' }).getAttribute('aria-pressed') === 'true', 'a chip marks every evening at once');
+  await Q.p.reload();
+  await Q.p.getByText('Picked up where you left off.').waitFor();
+  ok(await Q.p.getByRole('button', { name: 'Evenings' }).getAttribute('aria-pressed') === 'true', 'leaving and coming back keeps the answer');
+  await Q.p.getByRole('button', { name: 'The weekend' }).click();
+  await Q.p.getByLabel('Your name').fill('Kim');
+  await Q.p.screenshot({ path: path.join(SHOTS, 'together-2b-quick-answer.png') });
+  await Q.p.getByRole('button', { name: /show our overlap/i }).click();
+  await Q.p.getByRole('heading', { level: 1 }).filter({ hasText: /together|overlap|free/i }).waitFor();
+  const qs = (Date.now() - q0) / 1000;
+  ok(qs < 10, `chip answer done in ${qs.toFixed(1)} s, reload included (scripted)`);
+  // The counter only exists in builds with an account backend (e2e:cloud); the plain build sends nothing.
+  if (Q.counts.length) ok(Q.counts.some((c) => c.includes('answer_chips')) && Q.counts.some((c) => c.includes('answer_resumed')), 'counts a chips-only answer and a resumed one (step names only)');
+  ok(!(await Q.p.evaluate(() => localStorage.getItem('wcw-together-drafts'))), 'the saved answer is gone once sent');
+  await Q.p.waitForTimeout(900);
+  await Q.p.screenshot({ path: path.join(SHOTS, 'together-2c-quick-result.png') });
+
   // ---------- zero overlap + damaged link ----------
   const Z = await phone(b, { colorScheme: 'dark' });
   await Z.p.goto(link);
   await Z.p.getByLabel('Your name').fill('Robin');
+  await Z.p.getByRole('button', { name: 'Pick exact days instead' }).click();
   await Z.p.locator('button.ft-cell').nth(0).click();
   await Z.p.getByRole('button', { name: /show our overlap/i }).click();
   await Z.p.getByRole('heading', { level: 1, name: 'Zero overlap. Send help.' }).waitFor();
@@ -191,7 +217,7 @@ const tap = (p, label) => p.getByRole('button', { name: label, exact: true }).cl
   await Z.p.goto(link.slice(0, -6) + '!!!');
   ok(await Z.p.getByRole('heading', { name: /link looks damaged/i }).isVisible(), 'a damaged link explains itself');
 
-  const errs = [...A.errors, ...G.errors, ...Z.errors];
+  const errs = [...A.errors, ...G.errors, ...Q.errors, ...Z.errors];
   ok(errs.length === 0, `no page errors${errs.length ? ': ' + errs.join(' | ') : ''}`);
   await b.close();
 })().catch((e) => { console.error(e); process.exit(1); });

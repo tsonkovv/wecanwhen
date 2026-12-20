@@ -18,6 +18,7 @@ import { StartScreen } from "@/components/app/StartScreen";
 import { LaunchCurtain } from "@/components/app/LaunchCurtain";
 import { JoinMoments } from "@/components/app/JoinMoments";
 import { ProMoments } from "@/components/app/ProMoments";
+import { RotaAutofill } from "@/components/app/RotaAutofill";
 import { Suspense } from "react";
 
 export const metadata: Metadata = {
@@ -44,6 +45,7 @@ export default function AppLayout({ children }: LayoutProps<"/app">) {
           <NotifyAsk />
           <Suspense fallback={null}><JoinMoments /></Suspense>
           <ProMoments />
+          <RotaAutofill />
         </div>
       </AddProvider>
     </AstryxRoot>

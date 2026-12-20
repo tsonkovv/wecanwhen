@@ -6,7 +6,9 @@
  */
 import { RollingNumber } from "@/components/ui/RollingNumber";
 import { votesHidden } from "@/lib/domain/pollEdit";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
+import { nextTogether } from "@/lib/countdown";
+import { Countdown } from "./Countdown";
 import { Avatar } from "@astryxdesign/core/Avatar";
 import { avatarSrc } from "@/lib/avatars";
 import { AvatarGroup } from "@astryxdesign/core/AvatarGroup";
@@ -53,9 +55,12 @@ const Section = ({ id, title, action, children }: { id: string; title: string; a
   </VStack>
 );
 
-function NextTime({ s }: WidgetCtx) {
+function NextTime({ s, now }: WidgetCtx) {
   const add = useAdd();
+  // Roadmap A3: a countdown to the next plan or free time together comes first.
+  const [together] = useState(() => nextTogether(s, now));
   const next = nextSharedTime(s);
+  if (together) return <Countdown s={s} now={now} />;
   const sharedSpaces = s.spaces.filter((x) => x.kind !== "personal");
   if (next) {
     return (

@@ -34,7 +34,7 @@ describe("Free Together counter request", () => {
     const first = parse("20261214070000_together_counter.sql");
     expect(first.length).toBe(2);
     for (const l of first) expect(TOGETHER_STEPS.slice(0, l.length)).toEqual(l);
-    const latest = parse("20261219160100_app_funnel.sql");
+    const latest = parse("20261220060000_loop_metrics.sql");
     expect(latest.length).toBe(2);
     for (const l of latest) expect(l).toEqual([...TOGETHER_STEPS]);
   });

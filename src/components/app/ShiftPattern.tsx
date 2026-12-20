@@ -20,19 +20,20 @@ import { tr, useI18n } from "@/lib/i18n";
  * are filled; working shifts are busy, days off can count as free 08:00–22:00,
  * and so can the evening after a day shift.
  */
-export function ShiftPattern({ members, onApply }: { members: { id: string; name: string }[]; onApply: (memberId: string, rotationId: string, start: string, offFree: boolean, afterFree: boolean) => void }) {
+export function ShiftPattern({ members, onApply, canKeep = false }: { members: { id: string; name: string }[]; onApply: (memberId: string, rotationId: string, start: string, offFree: boolean, afterFree: boolean, keep: boolean) => void; /** offer "keep it going" (only for your own rota, roadmap A2) */ canKeep?: boolean }) {
   const [memberId, setMemberId] = useState(members.find((m) => m.id === ME)?.id ?? members[0].id);
   const [rotationId, setRotationId] = useState(ROTATIONS[0].id);
   const [start, setStart] = useState(todayISO());
   const [offFree, setOffFree] = useState(true);
   const [afterFree, setAfterFree] = useState(true);
+  const [keep, setKeep] = useState(true);
   useI18n();
   const r = rotationById(rotationId)!;
   // A one-week preview so the person can check the cycle lines up with their roster.
   const preview = Array.from({ length: 7 }, (_, i) => addDays(todayISO(), i)).map((d) => ({ d, sh: shiftOn(r, start, d) }));
   const word = { day: tr("Day"), night: tr("Night"), long: tr("24 h"), off: tr("Off") };
   return (
-    <form noValidate onSubmit={(e) => { e.preventDefault(); onApply(memberId, rotationId, start, offFree, afterFree); }}>
+    <form noValidate onSubmit={(e) => { e.preventDefault(); onApply(memberId, rotationId, start, offFree, afterFree, canKeep && memberId === ME && keep); }}>
       <VStack gap={4}>
         <VStack gap={0.5}>
           <Heading level={2}>{tr("Shift pattern")}</Heading>
@@ -50,7 +51,8 @@ export function ShiftPattern({ members, onApply }: { members: { id: string; name
         </HStack>
         <CheckboxInput label={tr("Count days off as free 08:00–22:00")} value={offFree} onChange={setOffFree} />
         {r.cycle.includes("D") || r.cycle.includes("W") ? <CheckboxInput label={tr("Free after a day shift, until 22:00")} value={afterFree} onChange={setAfterFree} /> : null}
-        <Button type="submit" variant="primary" size="lg" width="100%" label={tr("Fill 4 weeks")} />
+        {canKeep && memberId === ME && <CheckboxInput label={tr("Keep it going: fill the weeks ahead by itself")} value={keep} onChange={setKeep} />}
+        <Button type="submit" variant="primary" size="lg" width="100%" label={canKeep && memberId === ME && keep ? tr("Fill and keep going") : tr("Fill 4 weeks")} />
       </VStack>
     </form>
   );

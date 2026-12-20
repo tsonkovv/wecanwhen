@@ -30,3 +30,19 @@ export function firstPlanMade(): boolean {
     return false;
   }
 }
+
+const DAY_KEY = "wcw-funnel-day";
+export type DailyStep = "today_open" | "overlap_shown";
+
+/** A step counted at most once a day per device (roadmap A3: daily opens, overlaps seen). */
+export function noteDaily(step: DailyStep, today: string): void {
+  if (typeof window === "undefined") return;
+  try {
+    const seen: Record<string, string> = JSON.parse(localStorage.getItem(DAY_KEY) ?? "{}") ?? {};
+    if (seen[step] === today) return;
+    localStorage.setItem(DAY_KEY, JSON.stringify({ ...seen, [step]: today }));
+  } catch {
+    return;
+  }
+  countStep(step);
+}

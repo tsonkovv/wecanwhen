@@ -27,6 +27,8 @@ import { blockRange, namesLine, topWindows, verdictText, windowLabel } from "@/l
 import { cardFile, shareOrSave, type CardShape } from "@/lib/togetherCard";
 import { ActionError, actions } from "@/lib/store";
 import { WeekGrid } from "./WeekGrid";
+import { FAST_ANSWER_MS, chipsFor, draftKey, freeFrom, type AnswerChip } from "@/lib/domain/answerChips";
+import { clearDraft, loadDraft, saveDraft } from "@/lib/togetherDraft";
 import { InstallAfter } from "./InstallAfter";
 import { msg, tr, trn, trNode, useI18n } from "@/lib/i18n";
 
@@ -244,6 +246,42 @@ function WeekPicker({ days, free, onChange }: { days: string[]; free: boolean[];
   );
 }
 
+const CHIP_LABEL: Record<AnswerChip, string> = {
+  evenings: msg("Evenings"),
+  weekend: msg("The weekend"),
+  mornings: msg("Mornings"),
+  afternoons: msg("Afternoons"),
+  late: msg("Late nights"),
+};
+
+/**
+ * The 10-second answer (roadmap A1): big chips for when you're usually free, any mix of
+ * them; the grid ("Pick exact days") is there for anyone who wants to be precise.
+ */
+function QuickAnswer({ days, chips, onChange, onExact }: { days: string[]; chips: AnswerChip[]; onChange: (c: AnswerChip[]) => void; onExact: () => void }) {
+  const offered = chipsFor(days);
+  const on = (c: AnswerChip) => chips.includes(c);
+  const toggle = (c: AnswerChip) => {
+    haptic(on(c) ? "select" : "tap");
+    onChange(on(c) ? chips.filter((x) => x !== c) : [...chips, c]);
+  };
+  return (
+    <fieldset className="ft-pick ft-answer">
+      <legend>{tr("When are you usually free?")} <span className="ft-muted">{tr("Pick any that fit.")}</span></legend>
+      <div className="ft-answer-chips" role="group" aria-label={tr("Quick answer")}>
+        {offered.map((c) => (
+          <button key={c} type="button" className="ft-answer-chip" aria-pressed={on(c)} onClick={() => toggle(c)}>
+            <span>{tr(CHIP_LABEL[c])}</span>
+            {on(c) && <Tick />}
+          </button>
+        ))}
+      </div>
+      <button type="button" className="ft-linkbtn ft-exact" onClick={onExact}>{tr("Pick exact days instead")}</button>
+      {zoneName() && <p className="ft-muted ft-zone">{tr("Mornings and evenings are each person’s own local time. Yours: {zone}.", { zone: zoneName() })}</p>}
+    </fieldset>
+  );
+}
+
 /**
  * What to do together (WCW-144, Plamen's idea): the sender can put a few ideas on the link,
  * everyone who answers taps the ones they're up for and can add their own. All of it rides
@@ -372,11 +410,28 @@ function Answer({ t, initialName, onDone, onSkip, preview = false, code = "" }: 
   const nameRef = useRef<HTMLInputElement>(null);
   const [bad, setBad] = useState(false);
   const days = daysOf(t);
-  const [name, setName] = useState(initialName);
-  const [free, setFree] = useState(() => emptyWeek(days.length * 4));
-  const [votes, setVotes] = useState<boolean[]>(() => (t.ideas ?? []).map(() => false));
-  const [added, setAdded] = useState<string[]>([]);
+  // Roadmap A1: an answer in progress is kept on this phone, so leaving and coming back carries on.
+  const link = draftKey(t);
+  const [draft] = useState(() => (preview ? null : loadDraft(link)));
+  const blocks = days.length * 4;
+  const [name, setName] = useState(() => draft?.name || initialName);
+  // What was tapped: chips (each a set of blocks) and, once "Pick exact days" is open, the grid.
+  const [chips, setChips] = useState<AnswerChip[]>(() => draft?.chips ?? []);
+  const [taps, setTaps] = useState(() => (draft && draft.taps.length === blocks ? draft.taps : emptyWeek(blocks)));
+  const free = freeFrom(days, chips, taps);
+  const [votes, setVotes] = useState<boolean[]>(() => (t.ideas ?? []).map((_, i) => !!draft?.votes[i]));
+  const [added, setAdded] = useState<string[]>(() => draft?.added ?? []);
   const [error, setError] = useState("");
+  // Chips first; the day-by-day grid is one tap away (and open if the saved answer used it).
+  const [exact, setExact] = useState(false);
+  const [startedAt] = useState(() => Date.now());
+  useEffect(() => {
+    if (draft) countStep("answer_resumed");
+  }, [draft]);
+  useEffect(() => {
+    if (preview) return;
+    saveDraft({ link, name, chips, taps, votes, added, at: Date.now() });
+  }, [preview, link, name, chips, taps, votes, added]);
   const who = namesLine(t);
   const one = t.people.length === 1;
   const span = t.span ?? "week";
@@ -389,6 +444,9 @@ function Answer({ t, initialName, onDone, onSkip, preview = false, code = "" }: 
     if (t.people.some((p) => sameName(p.name, n)) && !sameName(n, mine)) return setError(tr("Someone in this link is already called {name}. Add an initial, like “{name} B.”", { name: n }));
     if (!t.people.some((p) => sameName(p.name, n)) && t.people.length >= MAX_PEOPLE) return setError(tr("This link already has {n} people, the most it can hold.", { n: MAX_PEOPLE }));
     saveName(n);
+    clearDraft(link);
+    if (Date.now() - startedAt < FAST_ANSWER_MS) countStep("answer_fast");
+    if (!exact) countStep("answer_chips");
     // New ideas first (others get a "no" for them), then this person's votes: theirs plus every idea they added.
     const withNew = withIdeas(t, added);
     const allVotes = (withNew.ideas ?? []).map((idea, i) => (i < votes.length ? votes[i] : added.some((a) => a.toLowerCase() === idea.toLowerCase())));
@@ -405,12 +463,18 @@ function Answer({ t, initialName, onDone, onSkip, preview = false, code = "" }: 
       <p className="ft-kicker">Free Together</p>
       <h1>{one ? tr("{who} wants to know when you’re both free", { who }) : span === "week" ? tr("{who} want to find time this week", { who }) : tr("{who} want to find a time together", { who })}</h1>
       <p className="ft-lead">
-        {tr("Tap your free times to see the overlap.")} {one ? tr("{who}’s times stay hidden until you answer.", { who }) : tr("Their times stay hidden until you answer.")}
+        {tr("Tap when you’re usually free. It takes ten seconds.")} {one ? tr("{who}’s times stay hidden until you answer.", { who }) : tr("Their times stay hidden until you answer.")}
       </p>
+      {draft && <p className="ft-muted ft-resumed" role="status">{tr("Picked up where you left off.")}</p>}
       <form className="ft-form" onSubmit={submit} noValidate>
+        {exact ? (
+          <WeekPicker days={days} free={free} onChange={setTaps} />
+        ) : (
+          // Opening the grid carries everything the chips marked over as taps, so nothing is lost.
+          <QuickAnswer days={days} chips={chips} onChange={setChips} onExact={() => { haptic("select"); setTaps(free); setChips([]); setExact(true); }} />
+        )}
         {(t.ideas?.length ?? 0) > 0 && <IdeasPicker ideas={t.ideas!} votes={votes} onVotes={setVotes} added={added} onAdded={setAdded} />}
-        <WeekPicker days={days} free={free} onChange={setFree} />
-        {!t.ideas?.length && <IdeasPicker ideas={[]} votes={[]} onVotes={() => {}} added={added} onAdded={setAdded} />}
+        {!t.ideas?.length && exact && <IdeasPicker ideas={[]} votes={[]} onVotes={() => {}} added={added} onAdded={setAdded} />}
         <label className={bad ? "ft-field ft-needs" : "ft-field"}>
           <span>{tr("Your name")}</span>
           <input ref={nameRef} value={name} onChange={(e) => { setName(e.target.value); if (bad) { setBad(false); setError(""); } }} maxLength={24} autoComplete="given-name" placeholder={tr("e.g. Sam")} aria-invalid={bad || undefined} />

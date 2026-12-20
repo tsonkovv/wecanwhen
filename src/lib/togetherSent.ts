@@ -31,5 +31,6 @@ export function forgetTogether(): void {
   try {
     localStorage.removeItem(KEY);
     localStorage.removeItem("wcw-together-name");
+    localStorage.removeItem("wcw-together-drafts");
   } catch {}
 }
