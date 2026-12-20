@@ -24,6 +24,7 @@ import { canCreateSharedSpace, PLAN_LIMITS, type SpaceKind } from "@/lib/domain/
 import { msg, useI18n } from "@/lib/i18n";
 import { ActionError, actions, memberAvatar, ownedSharedCount, spaceCapText, spaceMemberCap, useAppState, ME } from "@/lib/store";
 import { countFunnelStep } from "@/lib/togetherCount";
+import { offerPro } from "@/lib/proTriggers";
 import { Banner } from "@astryxdesign/core/Banner";
 import { metaLine } from "@/components/ui/MetaLine";
 import { spaceLabel } from "@/lib/spaceName";
@@ -53,6 +54,8 @@ export default function SpacesPage() {
     if (gate.allowed) { setOpen(true); return; }
     countFunnelStep("limit_hit_space_cap");
     setCapHit(true);
+    offerPro("space_cap", null, 300); // WCW-202: the registry decides whether the Pro way out may show
+
   };
 
   const create = () => {
