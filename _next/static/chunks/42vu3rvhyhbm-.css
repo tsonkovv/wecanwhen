@@ -1,0 +1,1 @@
+@layer app{.import-steps{color:var(--color-text-primary);gap:8px;margin:0;padding-inline-start:1.25em;line-height:1.45;display:grid}.import-steps li::marker{color:var(--color-text-secondary);font-variant-numeric:tabular-nums}.import-mark{color:var(--color-text-secondary);flex-shrink:0;padding-top:3px;display:inline-flex}.import-mark[data-yes]{color:var(--color-accent)}}
