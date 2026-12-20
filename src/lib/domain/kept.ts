@@ -31,18 +31,73 @@ const weekOf = (iso: string) => Math.floor((utc(iso) / DAY + 3) / 7);
  * with nothing kept yet this week doesn't count against you until it is over.
  */
 export function streakWeeks(log: KeptLog, today: string, paused: string[] = []): number {
+  return streakState(log, today, paused).weeks;
+}
+
+/** How one week looks in the streak row: a plan kept, paused, a quiet week the streak covered, this week (still open), or nothing. */
+export type WeekMark = "kept" | "paused" | "covered" | "open" | "none";
+
+export interface Streak {
+  /** Weeks with a plan kept in the current run (paused and covered weeks don't add). */
+  weeks: number;
+  /** Last complete week was quiet and is being covered: a plan kept this week carries the streak on. */
+  frozen: boolean;
+  /** The last 8 weeks, oldest first, this week last. */
+  marks: WeekMark[];
+}
+
+/** Weeks-in-a-row milestones worth a small moment (Muse queue item 9). */
+export const MILESTONES = [2, 4, 8, 12] as const;
+
+/**
+ * The forgiving weekly streak (WCW-199, Muse queue item 9). Weeks with at least one
+ * kept plan, Monday-based. Never a daily count, never "broken" in words:
+ * - this week counts once a plan is kept; until it ends it never counts against you;
+ * - a paused week (Sunday minute) is skipped;
+ * - one quiet week is covered on its own (the freeze), as long as the week after it
+ *   keeps a plan (the repair) or is this week, still open. Two quiet weeks in a row end
+ *   the run, quietly: the number just starts again.
+ */
+export function streakState(log: KeptLog, today: string, paused: string[] = []): Streak {
   const kept = new Set(Object.values(log).filter((e) => e.a === "kept").map((e) => weekOf(e.day)));
   const skip = new Set(paused.filter(isISO).map(weekOf));
-  let w = weekOf(today);
-  if (!kept.has(w)) w -= 1;
-  let n = 0;
-  for (let guard = 0; guard < 60; guard++) {
-    if (kept.has(w)) n++;
-    else if (!skip.has(w)) break;
-    w--;
+  const cur = weekOf(today);
+  const mark = new Map<number, WeekMark>();
+  let weeks = 0;
+  let frozen = false;
+  // Whether the next later week (paused ones aside) kept a plan, or is this week and still open.
+  let laterOk = true;
+  let ended = false;
+  for (let w = cur, guard = 0; guard < 60 && !ended; w--, guard++) {
+    if (kept.has(w)) { weeks++; laterOk = true; mark.set(w, "kept"); continue; }
+    if (skip.has(w)) { mark.set(w, "paused"); continue; }
+    if (w === cur) { mark.set(w, "open"); laterOk = true; continue; }
+    if (laterOk) {
+      mark.set(w, "covered");
+      if (w === cur - 1 && !kept.has(cur)) frozen = true;
+      laterOk = false;
+      continue;
+    }
+    ended = true;
   }
-  return n;
+  // A covered week with no run behind it covered nothing: show it as a plain quiet week.
+  for (const [w, m] of mark) if (m === "covered" && ![...mark].some(([v, x]) => v < w && x === "kept")) mark.set(w, "none");
+  const marks: WeekMark[] = [];
+  for (let w = cur - 7; w <= cur; w++) marks.push(mark.get(w) ?? (w === cur ? "open" : skip.has(w) ? "paused" : kept.has(w) ? "kept" : "none"));
+  return { weeks, frozen: frozen && weeks > 0, marks };
 }
+
+/** The milestone just reached when the streak went from `before` to `after` weeks, or null. */
+export function milestoneReached(before: number, after: number): number | null {
+  const hit = MILESTONES.filter((m) => before < m && after >= m);
+  return hit.length ? hit[hit.length - 1] : null;
+}
+
+/** The next milestone ahead of `weeks`, or null past the last one. */
+export const nextMilestone = (weeks: number): number | null => MILESTONES.find((m) => m > weeks) ?? null;
+
+/** A kept plan this week carried a covered week on (the repair). */
+export const repaired = (before: Streak, after: Streak) => before.frozen && !after.frozen && after.weeks > before.weeks;
 
 const isISO = (x: unknown): x is string => typeof x === "string" && /^\d{4}-\d{2}-\d{2}$/.test(x);
 

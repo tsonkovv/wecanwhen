@@ -22,6 +22,7 @@ import { loadKept, loadPaused } from "@/lib/kept";
 import { recapCardFile } from "@/lib/pollCard";
 import { shareOrSave } from "@/lib/togetherCard";
 import { haptic } from "@/lib/prefs";
+import { countFunnelStep } from "@/lib/togetherCount";
 import { formatLocale, tr, trn } from "@/lib/i18n";
 import { ME, type State } from "@/lib/store";
 
@@ -67,6 +68,8 @@ export function MonthRecap({ s, today }: { s: State; today: string }) {
       const dark = document.documentElement.dataset.theme === "dark" || matchMedia("(prefers-color-scheme: dark)").matches;
       const file = await recapCardFile({ title, rows, foot: tr("Time together, kept."), dark });
       const how = await shareOrSave(file, title);
+      // WCW-199: the picture left the app (shared or saved); numbers only, never who or when.
+      if (how !== "cancelled") countFunnelStep("recap_share");
       if (how === "saved") showToast({ body: tr("Picture saved.") });
     } catch {
       showToast({ body: tr("Could not make the picture.") });

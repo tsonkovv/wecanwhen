@@ -28,9 +28,10 @@ export function countStep(step: TogetherStep, repeat = false): void {
   countSegment(step);
 }
 
-type FunnelStep = Extract<TogetherStep, "visit" | "plan_made" | "sunday_shown" | "sunday_planned" | "rota_saved">;
+type FunnelStep = Extract<TogetherStep, "visit" | "plan_made" | "sunday_shown" | "sunday_planned" | "rota_saved"
+  | "streak_view" | "streak_frozen" | "streak_repaired" | "streak_milestone" | "kudos" | "recap_share">;
 
 /** The full-funnel steps (WCW-186): counted only once FUNNEL_COUNT_ON, with their privacy paragraph. */
 export function countFunnelStep(step: FunnelStep): void {
-  if (FUNNEL_COUNT_ON) countStep(step, step === "plan_made");
+  if (FUNNEL_COUNT_ON) countStep(step, step === "plan_made" || step === "kudos" || step === "recap_share");
 }

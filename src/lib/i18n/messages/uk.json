@@ -2844,5 +2844,43 @@
     "many": "«Знайти час» тепер враховує їх у {n} просторах.",
     "other": "«Знайти час» тепер враховує їх у {n} простору."
   },
-  "That’s a lot of events: only the first {n} are kept. Pick fewer weeks to see them all.": "Це багато подій: зберігаємо лише перші {n}. Вибери менше тижнів, щоб побачити всі."
+  "That’s a lot of events: only the first {n} are kept. Pick fewer weeks to see them all.": "Це багато подій: зберігаємо лише перші {n}. Вибери менше тижнів, щоб побачити всі.",
+  "Thank you for our time together.": "Дякую за наш спільний час.",
+  "Copied. Paste it in your chat.": "Скопійовано. Встав у чат.",
+  "Say thanks": "Подякувати",
+  "Last week was quiet, so your streak waited. Keep one plan this week and it carries on.": "Минулий тиждень був спокійним, тож твоя серія почекала. Дотримай цього тижня один план, і вона триватиме.",
+  "Time together, week after week.": "Час разом, тиждень за тижнем.",
+  "Last week was quiet, so your streak waited.": "Минулий тиждень був спокійним, тож твоя серія почекала.",
+  "A streak that forgives": "Серія, яка пробачає",
+  "Weeks in a row with a plan kept. Miss one week and it waits for you; keep a plan the week after and it carries on. Pause a week from the Sunday minute.": "Тижні поспіль із дотриманим планом. Пропустиш один тиждень, і серія тебе почекає; дотримай план наступного тижня, і вона триватиме. Тиждень можна поставити на паузу в недільній хвилинці.",
+  "Thank you for our time together. {n} weeks in a row now.": {
+    "one": "Дякую за наш спільний час. Уже {n} тиждень поспіль.",
+    "few": "Дякую за наш спільний час. Уже {n} тижні поспіль.",
+    "many": "Дякую за наш спільний час. Уже {n} тижнів поспіль.",
+    "other": "Дякую за наш спільний час. Уже {n} тижня поспіль."
+  },
+  "{n} weeks in a row. That’s a milestone.": {
+    "one": "{n} тиждень поспіль. Це віха.",
+    "few": "{n} тижні поспіль. Це віха.",
+    "many": "{n} тижнів поспіль. Це віха.",
+    "other": "{n} тижня поспіль. Це віха."
+  },
+  "Back on track: {n} weeks in a row with a plan kept.": {
+    "one": "Знову в ритмі: {n} тиждень поспіль із дотриманим планом.",
+    "few": "Знову в ритмі: {n} тижні поспіль із дотриманим планом.",
+    "many": "Знову в ритмі: {n} тижнів поспіль із дотриманим планом.",
+    "other": "Знову в ритмі: {n} тижня поспіль із дотриманим планом."
+  },
+  "{n} more weeks to the next milestone.": {
+    "one": "Ще {n} тиждень до наступної віхи.",
+    "few": "Ще {n} тижні до наступної віхи.",
+    "many": "Ще {n} тижнів до наступної віхи.",
+    "other": "Ще {n} тижня до наступної віхи."
+  },
+  "{n} weeks in a row with time together": {
+    "one": "{n} тиждень поспіль разом",
+    "few": "{n} тижні поспіль разом",
+    "many": "{n} тижнів поспіль разом",
+    "other": "{n} тижня поспіль разом"
+  }
 }

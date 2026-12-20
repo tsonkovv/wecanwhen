@@ -3,7 +3,7 @@
  * step name to the aggregate counter: never a name, the week, the link, an ID
  * or anything else. Keep this list in step with
  * supabase/migrations/20261214070000_together_counter.sql, 20261215010000_together_shift_steps.sql
- * 20261215130000_channel_counts.sql, 20261215210000_signup_counts.sql, 20261219160100_app_funnel.sql, 20261220060000_loop_metrics.sql, 20261220070000_recipient_moment.sql, 20261220090000_plan_intent.sql, 20261220110000_full_funnel.sql and 20261220131349_landing_demo.sql.
+ * 20261215130000_channel_counts.sql, 20261215210000_signup_counts.sql, 20261219160100_app_funnel.sql, 20261220060000_loop_metrics.sql, 20261220070000_recipient_moment.sql, 20261220090000_plan_intent.sql, 20261220110000_full_funnel.sql and 20261220131349_landing_demo.sql and 20261220170000_weekly_streak.sql.
  * No framework imports.
  */
 export const TOGETHER_STEPS = ["link_made", "link_sent", "link_opened", "answered", "result_shared", "card_saved", "kept", "shifts_viewed", "shifts_link_made",
@@ -29,7 +29,11 @@ export const TOGETHER_STEPS = ["link_made", "link_sent", "link_opened", "answere
   "visit", "plan_made", "sunday_shown", "sunday_planned", "rota_saved",
   // WCW-195 homepage demo A/B (Muse P0-3): landing seen per arm, demo started / revealed, a tap on a
   // /t link per arm, a link made on /t per arm. Off until FUNNEL_COUNT_ON (domain/landingDemo.ts).
-  "demo_seen", "control_seen", "demo_start", "demo_complete", "cta_demo", "cta_control", "link_made_demo", "link_made_control"] as const;
+  "demo_seen", "control_seen", "demo_start", "demo_complete", "cta_demo", "cta_control", "link_made_demo", "link_made_control",
+  // WCW-199 weekly streak (Muse item 9): the streak row seen (once a day), seen while a quiet week is covered,
+  // a covered week repaired by a kept plan, a milestone (2/4/8/12) reached, thanks sent to the other person,
+  // the month's recap picture shared. Off until FUNNEL_COUNT_ON.
+  "streak_view", "streak_frozen", "streak_repaired", "streak_milestone", "kudos", "recap_share"] as const;
 export type TogetherStep = (typeof TOGETHER_STEPS)[number];
 
 export const isTogetherStep = (s: unknown): s is TogetherStep => typeof s === "string" && (TOGETHER_STEPS as readonly string[]).includes(s);

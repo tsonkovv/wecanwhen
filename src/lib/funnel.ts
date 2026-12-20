@@ -32,7 +32,7 @@ export function firstPlanMade(): boolean {
 }
 
 const DAY_KEY = "wcw-funnel-day";
-export type DailyStep = "today_open" | "overlap_shown";
+export type DailyStep = "today_open" | "overlap_shown" | "streak_view" | "streak_frozen";
 
 /** A step counted at most once a day per device (roadmap A3: daily opens, overlaps seen). */
 export function noteDaily(step: DailyStep, today: string): void {

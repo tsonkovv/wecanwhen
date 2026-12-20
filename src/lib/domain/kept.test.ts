@@ -24,7 +24,9 @@ describe("kept plans", () => {
     expect(streakWeeks(log, "2026-12-19")).toBe(3);
     // Nothing kept yet in the week of 21 Dec: the streak still stands until that week ends.
     expect(streakWeeks(log, "2026-12-22")).toBe(3);
-    expect(streakWeeks(log, "2026-12-29")).toBe(0);
+    // WCW-199: one quiet week (21 Dec) is covered; a second one (28 Dec) ends the run.
+    expect(streakWeeks(log, "2026-12-29")).toBe(3);
+    expect(streakWeeks(log, "2027-01-05")).toBe(0);
     expect(streakWeeks({}, "2026-12-19")).toBe(0);
   });
 

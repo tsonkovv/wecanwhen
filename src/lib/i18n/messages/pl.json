@@ -2844,5 +2844,43 @@
     "many": "Znajdź czas uwzględnia je teraz w {n} przestrzeniach.",
     "other": "Znajdź czas uwzględnia je teraz w {n} przestrzeni."
   },
-  "That’s a lot of events: only the first {n} are kept. Pick fewer weeks to see them all.": "To dużo wydarzeń: zachowujemy tylko pierwsze {n}. Wybierz mniej tygodni, żeby zobaczyć wszystkie."
+  "That’s a lot of events: only the first {n} are kept. Pick fewer weeks to see them all.": "To dużo wydarzeń: zachowujemy tylko pierwsze {n}. Wybierz mniej tygodni, żeby zobaczyć wszystkie.",
+  "Thank you for our time together.": "Dziękuję za nasz wspólny czas.",
+  "Copied. Paste it in your chat.": "Skopiowano. Wklej to na czacie.",
+  "Say thanks": "Podziękuj",
+  "Last week was quiet, so your streak waited. Keep one plan this week and it carries on.": "Ostatni tydzień był spokojny, więc twoja seria poczekała. Dotrzymaj w tym tygodniu jednego planu, a pójdzie dalej.",
+  "Time together, week after week.": "Wspólny czas, tydzień po tygodniu.",
+  "Last week was quiet, so your streak waited.": "Ostatni tydzień był spokojny, więc twoja seria poczekała.",
+  "A streak that forgives": "Seria, która wybacza",
+  "Weeks in a row with a plan kept. Miss one week and it waits for you; keep a plan the week after and it carries on. Pause a week from the Sunday minute.": "Tygodnie z rzędu z dotrzymanym planem. Gdy opuścisz jeden tydzień, seria na ciebie poczeka; dotrzymaj planu w kolejnym tygodniu, a pójdzie dalej. Tydzień możesz wstrzymać w niedzielnej minucie.",
+  "Thank you for our time together. {n} weeks in a row now.": {
+    "one": "Dziękuję za nasz wspólny czas. To już {n} tydzień z rzędu.",
+    "few": "Dziękuję za nasz wspólny czas. To już {n} tygodnie z rzędu.",
+    "many": "Dziękuję za nasz wspólny czas. To już {n} tygodni z rzędu.",
+    "other": "Dziękuję za nasz wspólny czas. To już {n} tygodnia z rzędu."
+  },
+  "{n} weeks in a row. That’s a milestone.": {
+    "one": "{n} tydzień z rzędu. To kamień milowy.",
+    "few": "{n} tygodnie z rzędu. To kamień milowy.",
+    "many": "{n} tygodni z rzędu. To kamień milowy.",
+    "other": "{n} tygodnia z rzędu. To kamień milowy."
+  },
+  "Back on track: {n} weeks in a row with a plan kept.": {
+    "one": "Znowu w rytmie: {n} tydzień z rzędu z dotrzymanym planem.",
+    "few": "Znowu w rytmie: {n} tygodnie z rzędu z dotrzymanym planem.",
+    "many": "Znowu w rytmie: {n} tygodni z rzędu z dotrzymanym planem.",
+    "other": "Znowu w rytmie: {n} tygodnia z rzędu z dotrzymanym planem."
+  },
+  "{n} more weeks to the next milestone.": {
+    "one": "Jeszcze {n} tydzień do kolejnego kamienia milowego.",
+    "few": "Jeszcze {n} tygodnie do kolejnego kamienia milowego.",
+    "many": "Jeszcze {n} tygodni do kolejnego kamienia milowego.",
+    "other": "Jeszcze {n} tygodnia do kolejnego kamienia milowego."
+  },
+  "{n} weeks in a row with time together": {
+    "one": "{n} tydzień z rzędu ze wspólnym czasem",
+    "few": "{n} tygodnie z rzędu ze wspólnym czasem",
+    "many": "{n} tygodni z rzędu ze wspólnym czasem",
+    "other": "{n} tygodnia z rzędu ze wspólnym czasem"
+  }
 }

@@ -160,3 +160,18 @@
 .day-bubble-grid .tl-mark { white-space: normal; min-height: 52px; }
 .day-bubble-on { display: grid; gap: 6px; }
 .day-bubble-on-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+
+/* Weekly streak row (WCW-199): eight weeks, oldest first. Kept = filled, covered = dashed,
+   paused = striped, this week = outlined until a plan is kept. Outside @layer like .quick-ideas. */
+.streak-week {
+  flex: 1 1 0; max-width: 28px; height: 10px; border-radius: 999px;
+  border: 1.5px solid var(--color-border); background: transparent;
+}
+.streak-week[data-mark="kept"] { background: var(--color-accent); border-color: var(--color-accent); }
+.streak-week[data-mark="covered"] { border-style: dashed; border-color: var(--color-accent); }
+.streak-week[data-mark="paused"] { background: repeating-linear-gradient(135deg, var(--color-background-surface) 0 3px, var(--color-border) 3px 4px); }
+.streak-week[data-mark="open"] { border-color: var(--color-border-emphasized); }
+@media (prefers-reduced-motion: no-preference) {
+  .streak-week[data-mark="kept"]:last-child { animation: streak-in 420ms var(--ease-standard, ease) both; }
+  @keyframes streak-in { from { transform: scaleX(0.4); opacity: 0.4; } to { transform: none; opacity: 1; } }
+}
