@@ -8,7 +8,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
 
 (async () => {
   const b = await chromium.launch();
-  const open = async (locale) => { const ctx = await b.newContext({ ...devices['iPhone 13'], locale }); const p = await ctx.newPage(); const errors = []; p.on('pageerror', (e) => errors.push(e.message)); return { ctx, p, errors }; };
+  const open = async (locale, timezoneId = 'Europe/London') => { const ctx = await b.newContext({ ...devices['iPhone 13'], locale, timezoneId }); const p = await ctx.newPage(); const errors = []; p.on('pageerror', (e) => errors.push(e.message)); return { ctx, p, errors }; };
 
   // English stays English, with every language linked for search engines.
   let { ctx, p, errors } = await open('en-GB');
@@ -81,5 +81,37 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
     ok(wide.length === 0, `/${lang}: nothing wider than the phone (${wide.join(', ')})`);
     await ctx.close();
   }
+
+  // WCW-190 (Plamen's card 2026-12-20): the device time zone decides the currency first.
+  for (const [locale, tz, want, not] of [['en-GB', 'Europe/Prague', 'Kč', /[$€]/], ['en-US', 'Europe/Berlin', '€', /[$]|Kč/]]) {
+    ({ ctx, p, errors } = await open(locale, tz));
+    await p.goto(B + '/', { waitUntil: 'networkidle' });
+    await p.waitForFunction((w) => document.querySelector('.lp-plan-pro .lp-price')?.textContent.includes(w), want);
+    const pricing = await p.locator('#pricing').innerText();
+    const bill = await p.locator('.lp-g-bill').innerText();
+    ok(pricing.includes(want) && !not.test(pricing) && bill.includes(want), `${locale} in ${tz}: pricing and the drawn bill in ${want} only`);
+    await ctx.close();
+  }
+
+  // WCW-190: legal pages stay English, with one line in the visitor's language saying so.
+  for (const [locale, line] of [['cs-CZ', 'Tato stránka je jen v angličtině.'], ['uk-UA', 'Ця сторінка доступна лише англійською.']]) {
+    ({ ctx, p, errors } = await open(locale, 'Europe/Prague'));
+    for (const page of ['/terms', '/privacy']) {
+      await p.goto(B + page, { waitUntil: 'networkidle' });
+      const shown = await p.locator('.lp-english-only:visible').allInnerTexts();
+      ok(shown.length === 1 && shown[0] === line, `${locale} ${page}: one "only in English" line in its language (${shown.join(' | ')})`);
+    }
+    await ctx.close();
+  }
+  ({ ctx, p, errors } = await open('en-GB'));
+  await p.goto(B + '/terms', { waitUntil: 'networkidle' });
+  ok(await p.locator('.lp-english-only:visible').count() === 0, 'an English visitor gets no such line');
+  await ctx.close();
+
+  // WCW-190: the Czech plan name is "Free", like "Pro".
+  ({ ctx, p, errors } = await open('cs-CZ', 'Europe/Prague'));
+  await p.goto(B + '/cs', { waitUntil: 'networkidle' });
+  ok((await p.locator('#pricing h3').first().innerText()).startsWith('Free'), 'Czech pricing names the plan "Free"');
+  await ctx.close();
   await b.close();
 })().catch((e) => { console.error(e); process.exit(1); });

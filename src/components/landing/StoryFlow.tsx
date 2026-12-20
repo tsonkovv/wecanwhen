@@ -1,8 +1,8 @@
 import type { CSSProperties } from "react";
 import Link from "next/link";
 import { Icon } from "@/components/Icon";
-import { siteT, sitePrice, SITE_LANG_INFO, type SiteLang } from "@/lib/site";
-import { primaryCurrency } from "@/lib/domain/priceLadder";
+import { siteT, SITE_LANG_INFO, type SiteLang } from "@/lib/site";
+import { StoryPrice } from "./StoryPrice";
 
 /*
  * One story instead of a feature grid (Website v2, Plamen 2026-12-19): a week
@@ -29,7 +29,6 @@ export function StoryFlow({ lang = "en" }: { lang?: SiteLang }) {
   const t = siteT(lang);
   const day = weekdays(lang, "short");
   const d1 = weekdays(lang, "narrow");
-  const cur = primaryCurrency(lang);
   const votes: [string, number][] = [[`${day[5]} 19:00`, 4], [`${day[2]} 20:00`, 2], [`${day[6]} 12:00`, 1]];
   return (
     <section id="inside" className="lp-section lp-story">
@@ -66,8 +65,8 @@ export function StoryFlow({ lang = "en" }: { lang?: SiteLang }) {
         </li>
         <li className="lp-g is-costs">
           <div className="lp-g-scene lp-g-bill" aria-hidden>
-            <p><span>{t("Dinner")}</span><b>{sitePrice(lang, cur, cur === "CZK" ? 1240 : 54)}</b></p>
-            <p className="lp-g-owes"><i>E</i><span>{sitePrice(lang, cur, cur === "CZK" ? 620 : 27)}<Icon name="arrowRight" size={13} /></span><i>N</i></p>
+            <p><span>{t("Dinner")}</span><b><StoryPrice lang={lang} czk={1240} other={54} /></b></p>
+            <p className="lp-g-owes"><i>E</i><span><StoryPrice lang={lang} czk={620} other={27} /><Icon name="arrowRight" size={13} /></span><i>N</i></p>
           </div>
           <b>{t("Split the bill")}</b>
           <span>{t("Who paid, who owes.")}</span>

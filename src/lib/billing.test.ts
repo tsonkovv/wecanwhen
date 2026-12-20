@@ -187,18 +187,24 @@ describe("prices follow the app language (new-user review)", () => {
     expect(money("USD", 99, "cs")).toBe("99 $");
   });
   it("opens with the visitor's currency (WCW-D89)", () => {
-    expect(visitorCurrency("cs", ["cs-CZ"])).toBe("CZK");
-    expect(visitorCurrency("en", ["en-CZ"])).toBe("CZK");
-    expect(visitorCurrency("en", ["en-IE", "en"])).toBe("EUR");
-    expect(visitorCurrency("en", ["de-AT"])).toBe("EUR");
-    expect(visitorCurrency("en", ["en-US"])).toBe("USD");
-    expect(visitorCurrency("en", ["en-GB"])).toBe("USD");
-    expect(visitorCurrency("en", ["en"])).toBe("USD");
-    expect(visitorCurrency("pl", ["pl"])).toBe("EUR");
-    expect(visitorCurrency("pl", ["pl-PL"])).toBe("EUR"); // WCW-D97: every EU country sees euro
-    expect(visitorCurrency("en", ["en-SE"])).toBe("EUR");
-    expect(visitorCurrency("uk", ["uk-UA"])).toBe("USD");
-    expect(visitorCurrency("bg", ["bg-BG"])).toBe("EUR");
+    expect(visitorCurrency("cs", ["cs-CZ"], null)).toBe("CZK");
+    expect(visitorCurrency("en", ["en-CZ"], null)).toBe("CZK");
+    expect(visitorCurrency("en", ["en-IE", "en"], null)).toBe("EUR");
+    expect(visitorCurrency("en", ["de-AT"], null)).toBe("EUR");
+    expect(visitorCurrency("en", ["en-US"], null)).toBe("USD");
+    expect(visitorCurrency("en", ["en-GB"], null)).toBe("USD");
+    expect(visitorCurrency("en", ["en"], null)).toBe("USD");
+    expect(visitorCurrency("pl", ["pl"], null)).toBe("EUR");
+    expect(visitorCurrency("pl", ["pl-PL"], null)).toBe("EUR"); // WCW-D97: every EU country sees euro
+    expect(visitorCurrency("en", ["en-SE"], null)).toBe("EUR");
+    expect(visitorCurrency("uk", ["uk-UA"], null)).toBe("USD");
+    expect(visitorCurrency("bg", ["bg-BG"], null)).toBe("EUR");
+    // WCW-190 (Plamen's card 2026-12-20): the device time zone comes before the browser locale.
+    expect(visitorCurrency("en", ["en-GB"], "Europe/Prague")).toBe("CZK");
+    expect(visitorCurrency("en", ["en-US"], "Europe/Berlin")).toBe("EUR");
+    expect(visitorCurrency("uk", ["uk-UA"], "Europe/Prague")).toBe("CZK");
+    expect(visitorCurrency("en", ["en-IE"], "America/New_York")).toBe("EUR"); // outside the EU: locale decides, as before
+    expect(visitorCurrency("en", ["en-GB"], "Europe/London")).toBe("USD");
   });
   it("the Pro page cards use it", () => {
     expect(proPrices("EUR", true, "cs")).toEqual({ monthly: "6,99\u00a0€", annual: "59,99\u00a0€", perMonth: "≈ 4,99\u00a0€", savePct: 28 });

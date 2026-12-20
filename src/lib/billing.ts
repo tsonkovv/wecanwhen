@@ -30,13 +30,22 @@ export interface ProPrices { monthly: string; annual: string; perMonth: string; 
 const D34_PRICES: Record<BillingCurrency, Record<Plan, number>> = { EUR: { monthly: 4.99, annual: 39.99 }, CZK: { monthly: 99, annual: 799 }, USD: { monthly: 4.99, annual: 39.99 } };
 
 /**
- * Which currency the Pro page opens with (WCW-D89): Czech → koruna, a euro
- * country → euro, everyone else → dollars. The region comes from the browser's
- * languages ("de-AT" → AT); the person can still switch.
+ * Which currency the Pro page opens with (WCW-D89/D97, WCW-190): Czech → koruna,
+ * another EU country → euro, everyone else → dollars. Country from the device
+ * time zone first, then the browser's languages ("de-AT" → AT); see primaryCurrency.
  */
-export function visitorCurrency(lang: string, languages: readonly string[] = typeof navigator === "undefined" ? [] : navigator.languages ?? [navigator.language]): BillingCurrency {
+export function visitorCurrency(
+  lang: string,
+  languages: readonly string[] = typeof navigator === "undefined" ? [] : navigator.languages ?? [navigator.language],
+  timeZone: string | null = deviceTimeZone(),
+): BillingCurrency {
   const region = languages.map((l) => /^[a-z]{2,3}[-_]([a-z]{2})\b/i.exec(l ?? "")?.[1]).find(Boolean) ?? null;
-  return primaryCurrency(lang, region);
+  return primaryCurrency(lang, region, timeZone);
+}
+
+/** The device's IANA time zone ("Europe/Prague"), or null where the browser hides it. */
+function deviceTimeZone(): string | null {
+  try { return Intl.DateTimeFormat().resolvedOptions().timeZone ?? null; } catch { return null; }
 }
 
 /**
