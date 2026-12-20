@@ -99,6 +99,10 @@ select public.count_together_step('plan_from_overlap');
 select public.count_together_step('rota_autofilled');
 select public.count_together_step('plan_rescued');
 select public.count_together_step('today_open');
+select public.count_together_step('answer_under_30s');
+select public.count_together_step('answer_slow');
+select public.count_together_step('result_planned');
+select public.count_together_step('link_extended');
 select pg_temp.fails('anon cannot read loop metrics', $q$select * from private.loop_metrics$q$);
 select pg_temp.fails('anon cannot read week-4 retention', $q$select * from private.space_retention$q$);
 reset role;
@@ -106,6 +110,7 @@ select pg_temp.check('loop metrics: answer rate and overlap to plan rate',
   (select count(*) = 28 from private.loop_metrics)
   and (select answers_under_10s = 1 and answers_chips_only = 1 and overlap_shown = 2 and plans_from_overlap = 1 and overlap_to_plan_rate = 0.5
          and rota_autofilled = 1 and plans_rescued = 1 and today_opens = 1 and partner_answer_rate is not null
+         and answers_10_to_30s = 1 and answers_30_to_60s = 0 and answers_over_60s = 1 and results_planned = 1 and links_extended = 1
        from private.loop_metrics where day = (now() at time zone 'utc')::date));
 insert into auth.users (id, email) values ('00000000-0000-0000-0000-0000000000f4', 'ret@test.invalid');
 insert into public.spaces (id, name, kind, owner_id, created_at) values

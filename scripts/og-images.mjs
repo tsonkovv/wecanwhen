@@ -61,7 +61,7 @@ const cards = {
     ${grid}
     <div style="position:relative;display:flex;flex-direction:column;gap:22px">
       <h1 style="max-width:600px;font-size:76px">When are we both free this week?</h1>
-      <p style="max-width:660px">Tap yours. 30 seconds, no app, no sign-up.</p>
+      <p style="max-width:660px">Tap yours. 10 seconds, no account, no app.</p>
     </div>
   </div>`,
 };
