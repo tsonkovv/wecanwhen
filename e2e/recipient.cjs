@@ -95,6 +95,10 @@ async function makeLink(b) {
 
   // ---------- sender: status card, expiry, keep it going ----------
   await A.p.getByRole('button', { name: 'Copy', exact: true }).click();
+  // The link is remembered as sent only once the clipboard write has resolved (WCW-188): wait for
+  // it, or the clock jump + reload below can win the race on a slow CI runner.
+  await A.p.getByText('Link copied.').first().waitFor();
+  await A.p.waitForFunction(() => (JSON.parse(localStorage.getItem('wcw-together-sent') || '[]')).length > 0);
   // Six days later: the link's last day.
   await A.p.clock.setFixedTime(new Date(Date.now() + 6 * 86_400_000));
   await A.p.goto(B + '/t');
