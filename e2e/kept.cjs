@@ -28,6 +28,7 @@ const addPast = (p, title, hoursAgo) => p.evaluate(([title, h]) => {
 
   await addPast(p, 'Pizza night', 20);
   await addPast(p, 'Climbing', 30);
+  await addPast(p, 'Board games', 40);
   await p.reload();
   const card = p.getByTestId('kept-prompt');
   await card.waitFor();
@@ -52,11 +53,19 @@ const addPast = (p, title, hoursAgo) => p.evaluate(([title, h]) => {
   ok((await title.inputValue()).includes('Climbing'), 'Pick a new time opens Add with the same title');
   await p.keyboard.press('Escape');
 
+  // Roadmap C3: moved is its own answer, not a miss.
+  await p.reload();
+  await card.waitFor();
+  ok(await card.getByText('Did “Board games” happen?').isVisible(), 'then the oldest one');
+  await card.getByRole('button', { name: 'We moved it' }).click();
+  ok(await card.getByText('Moved, not missed.').isVisible(), 'moved is answered as moved, not missed');
+  if (SHOTS) await p.screenshot({ path: `${SHOTS}/kept-moved.png` });
+
   await p.reload();
   await p.waitForSelector('main .today-widget');
   ok(!(await p.getByTestId('kept-prompt').count()), 'nothing left to ask');
   const stored = await p.evaluate(() => JSON.parse(localStorage.getItem('wcw-kept')));
-  ok(Object.values(stored).map((e) => e.a).sort().join() === 'kept,missed', 'answers stay on this device');
+  ok(Object.values(stored).map((e) => e.a).sort().join() === 'kept,missed,moved', 'answers stay on this device');
   ok(!errors.length, 'no page errors ' + errors.join(' | '));
   await b.close();
 })().catch((e) => { console.error(e); process.exit(1); });

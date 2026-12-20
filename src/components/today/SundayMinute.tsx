@@ -4,7 +4,10 @@
  * once on a Sunday; with a yes, every Sunday it asks for one plan for the coming
  * week, using the best shared free time it already knows. Steps aside once a plan
  * is in. No alerts: it waits on Today. Switch it in Settings.
+ * Roadmap C2: guided in three short screens (look back, pick one plan, done) with a
+ * streak that never guilts: "Pause this week" skips the week without breaking it.
  */
+import { useState } from "react";
 import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
 import { HStack } from "@astryxdesign/core/HStack";
@@ -22,16 +25,25 @@ import { nextSharedTime } from "@/lib/plan";
 import { togetherLine } from "@/lib/togetherLine";
 import { haptic, setPrefs, usePrefs } from "@/lib/prefs";
 import { ME, type State } from "@/lib/store";
-import { tr } from "@/lib/i18n";
+import { tr, trn } from "@/lib/i18n";
+import { streakWeeks } from "@/lib/domain/kept";
+import { loadKept, loadPaused, pauseWeek } from "@/lib/kept";
 
 export function SundayMinute({ s, now, today }: { s: State; now: number; today: string }) {
   const prefs = usePrefs();
   const add = useAdd();
   const shared = s.spaces.filter((sp) => sp.kind !== "personal" && sp.members.some((m) => m.id !== ME));
   const ahead = plansAhead(s.events, new Set(shared.map((sp) => sp.id)), atLocal(addDays(today, 1), "00:00"));
+  const [screen, setScreen] = useState<"back" | "pick" | "paused">("back");
+  const [log] = useState(() => loadKept());
+  const [paused, setPaused] = useState(() => loadPaused());
   const step = sundayStep({ today, weekday: parseISODate(today).getDay(), pref: prefs.sundayMinute, done: prefs.sundayDone, hasCompany: shared.length > 0, plansAhead: ahead.length });
   if (!step) return null;
 
+  const weekStart = addDays(today, -6);
+  const keptThisWeek = Object.values(log).filter((e) => e.a === "kept" && e.day >= weekStart && e.day <= today).length;
+  const streak = streakWeeks(log, today, paused);
+  const streakLine = streak >= 2 ? trn(streak, "{n} week in a row with a plan kept.", "{n} weeks in a row with a plan kept.") : null;
   const done = () => { haptic("soft"); setPrefs({ sundayDone: today }); };
   const next = step === "pick" ? nextSharedTime(s) : null;
   const line = next ? togetherLine(next.space.members.filter((m) => m.id !== ME).map((m) => m.name), next.window, now) : null;
@@ -55,10 +67,33 @@ export function SundayMinute({ s, now, today }: { s: State; now: number; today: 
                 </HStack>
               </>
             )}
-            {step === "pick" && (
+            {step === "pick" && screen === "back" && (
               <>
                 <VStack gap={1}>
+                  <Text type="supporting" color="secondary">{tr("Step {n} of 3", { n: 1 })}</Text>
                   <Text weight="semibold">{tr("Your Sunday minute")}</Text>
+                  <Text type="supporting" color="secondary" textWrap="pretty">
+                    {keptThisWeek > 0 ? trn(keptThisWeek, "This week: {n} plan kept.", "This week: {n} plans kept.") : tr("A quiet week. That’s fine.")}
+                    {streakLine ? ` ${streakLine}` : ""}
+                  </Text>
+                </VStack>
+                <HStack gap={2} wrap="wrap">
+                  <Button variant="primary" label={tr("Next")} onClick={() => { haptic("tap"); setScreen("pick"); }} />
+                  <Button variant="secondary" label={tr("Pause this week")} onClick={() => { haptic("soft"); setPaused(pauseWeek(addDays(today, 1))); setScreen("paused"); }} />
+                </HStack>
+              </>
+            )}
+            {step === "pick" && screen === "paused" && (
+              <VStack gap={1} role="status">
+                <Text weight="semibold">{tr("Paused for this week")}</Text>
+                <Text type="supporting" color="secondary" textWrap="pretty">{tr("Your streak waits for you. See you next Sunday.")}</Text>
+              </VStack>
+            )}
+            {step === "pick" && screen === "pick" && (
+              <>
+                <VStack gap={1}>
+                  <Text type="supporting" color="secondary">{tr("Step {n} of 3", { n: 2 })}</Text>
+                  <Text weight="semibold">{tr("One plan for this week")}</Text>
                   <Text type="supporting" color="secondary" textWrap="pretty">{line ? `${line} ${tr("Make it the plan for this week?")}` : tr("Pick one plan for this week. Find a time, or let everyone vote.")}</Text>
                 </VStack>
                 <HStack gap={2} wrap="wrap">
@@ -71,8 +106,9 @@ export function SundayMinute({ s, now, today }: { s: State; now: number; today: 
             )}
             {step === "set" && (
               <VStack gap={1} role="status">
+                <Text type="supporting" color="secondary">{tr("Step {n} of 3", { n: 3 })}</Text>
                 <Text weight="semibold">{tr("This week has a plan")}</Text>
-                <Text type="supporting" color="secondary" textWrap="pretty">{`${ahead[0].title} · ${fmtDayShort(ahead[0].start)}`}</Text>
+                <Text type="supporting" color="secondary" textWrap="pretty">{`${ahead[0].title} · ${fmtDayShort(ahead[0].start)}`}{streakLine ? ` · ${streakLine}` : ""}</Text>
               </VStack>
             )}
           </VStack>

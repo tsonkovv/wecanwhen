@@ -17,6 +17,7 @@ import { ProChip } from "@/components/app/ProMoments";
 import { TodayProPrompt } from "@/components/today/ProPrompt";
 import { InviteFirst } from "@/components/today/InviteFirst";
 import { KeptPrompt } from "@/components/today/KeptPrompt";
+import { MonthRecap } from "@/components/today/MonthRecap";
 import { RescuePrompt } from "@/components/today/Countdown";
 import { noteDaily } from "@/lib/funnel";
 import { SundayMinute } from "@/components/today/SundayMinute";
@@ -131,6 +132,7 @@ export default function TodayPage() {
       />
       <SpaceFilter s={s} />
       {toFill && <InviteFirst spaceId={toFill.id} spaceName={spaceLabel(toFill)} kind={toFill.kind} />}
+      <MonthRecap s={s} today={today} />
       <KeptPrompt s={s} now={now} today={today} />
       <RescuePrompt s={s} now={now} />
       <SundayMinute s={s} now={now} today={today} />

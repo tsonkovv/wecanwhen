@@ -1,5 +1,5 @@
 /** Device store for "Did it happen?" answers (WCW-159). Never synced. */
-import { readLog, trimLog, type KeptAnswer, type KeptLog } from "@/lib/domain/kept";
+import { readLog, readPaused, sameWeek, trimLog, type KeptAnswer, type KeptLog } from "@/lib/domain/kept";
 import { todayISO } from "@/lib/dates";
 
 const KEY = "wcw-kept";
@@ -19,3 +19,16 @@ export function loadSkipped(): string[] {
 export function skip(id: string) {
   try { localStorage.setItem(SKIP, JSON.stringify([...loadSkipped(), id].slice(-50))); } catch {}
 }
+
+const PAUSE = "wcw-streak-pause";
+/** Weeks paused from the streak (roadmap C2): skipped, never breaking it. Device only. */
+export function loadPaused(): string[] {
+  try { return readPaused(localStorage.getItem(PAUSE), todayISO()); } catch { return []; }
+}
+export function pauseWeek(day: string): string[] {
+  const list = loadPaused();
+  const next = list.some((d) => sameWeek(d, day)) ? list : [...list, day];
+  try { localStorage.setItem(PAUSE, JSON.stringify(next)); } catch {}
+  return next;
+}
+export const isPaused = (day: string) => loadPaused().some((d) => sameWeek(d, day));

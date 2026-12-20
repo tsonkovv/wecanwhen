@@ -2553,5 +2553,45 @@
     "few": "Získali byste {n} společné časy",
     "many": "Získali byste {n} společného času",
     "other": "Získali byste {n} společných časů"
+  },
+  "We moved it": "Přesunuli jsme to",
+  "Moved, not missed.": "Přesunuto, ne zmeškáno.",
+  "Put the new time in so it counts when it happens.": "Zadej nový čas, ať se to započítá, až se to stane.",
+  "of time together": "společného času",
+  "Your {month} together": "{month}: váš společný čas",
+  "Time together, kept.": "Společný čas, dodržený.",
+  "Picture saved.": "Obrázek uložen.",
+  "Could not make the picture.": "Obrázek se nepodařilo vytvořit.",
+  "Share the picture": "Sdílet obrázek",
+  "Step {n} of 3": "Krok {n} ze 3",
+  "A quiet week. That’s fine.": "Klidný týden. To je v pořádku.",
+  "Pause this week": "Tento týden pauza",
+  "Paused for this week": "Na tento týden pozastaveno",
+  "Your streak waits for you. See you next Sunday.": "Tvoje série na tebe počká. Uvidíme se příští neděli.",
+  "One plan for this week": "Jeden plán na tento týden",
+  "Kept": "Splněno",
+  "plans together": {
+    "one": "společný plán",
+    "few": "společné plány",
+    "many": "společného plánu",
+    "other": "společných plánů"
+  },
+  "kept": {
+    "one": "dodržen",
+    "few": "dodrženy",
+    "many": "dodrženo",
+    "other": "dodrženo"
+  },
+  "weeks in a row": {
+    "one": "týden v řadě",
+    "few": "týdny v řadě",
+    "many": "týdne v řadě",
+    "other": "týdnů v řadě"
+  },
+  "This week: {n} plans kept.": {
+    "one": "Tento týden: {n} plán dodržen.",
+    "few": "Tento týden: {n} plány dodrženy.",
+    "many": "Tento týden: {n} plánu dodrženo.",
+    "other": "Tento týden: {n} plánů dodrženo."
   }
 }

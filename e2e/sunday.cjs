@@ -40,7 +40,11 @@ async function fresh(b, when) {
   if (SHOTS) await p.screenshot({ path: `${SHOTS}/sunday-offer.png` });
   await card.getByRole('button', { name: 'Yes, every Sunday' }).click();
   await card.getByText('Your Sunday minute').waitFor();
-  ok(await card.getByRole('button', { name: 'Ask with a poll' }).isVisible(), 'asks for one plan for the week');
+  ok(await card.getByText('Step 1 of 3').isVisible() && await card.getByText(/A quiet week|plans? kept/).isVisible(), 'guided: step 1 looks back at the week, no guilt');
+  if (SHOTS) { await p.waitForTimeout(1600); await card.evaluate((n) => n.scrollIntoView({ block: 'center' })); await p.screenshot({ path: `${SHOTS}/sunday-back.png` }); }
+  await card.getByRole('button', { name: 'Next' }).click();
+  await card.getByText('Step 2 of 3').waitFor();
+  ok(await card.getByRole('button', { name: 'Ask with a poll' }).isVisible(), 'step 2 asks for one plan for the week');
   if (SHOTS) await p.screenshot({ path: `${SHOTS}/sunday-pick.png` });
   const plan = card.getByRole('button', { name: 'Plan it' });
   ok(await plan.count() === 1 || await card.getByRole('link', { name: 'Find time' }).count() === 1, 'offers the best shared time, or Find time');
@@ -55,12 +59,24 @@ async function fresh(b, when) {
   });
   await p.reload();
   await card.getByText('This week has a plan').waitFor();
+  ok(await card.getByText('Step 3 of 3').isVisible(), 'step 3: done once the week has a plan');
   ok(await card.getByText(/Dinner out/).isVisible(), 'names the plan the week already has');
   await card.getByRole('button', { name: 'Done for this Sunday' }).click();
   ok(!(await card.count()), 'X puts it away for this Sunday');
   await p.reload();
   await p.waitForSelector('main .today-widget');
   ok(!(await card.count()), 'and it stays away today');
+
+  // Pause this week (roadmap C2): the streak waits, nothing breaks.
+  await p.evaluate(() => {
+    const s = JSON.parse(localStorage.getItem('wcw-data-v1')); s.events = []; localStorage.setItem('wcw-data-v1', JSON.stringify(s));
+    const v = JSON.parse(localStorage.getItem('wcw-prefs')); delete v.sundayDone; localStorage.setItem('wcw-prefs', JSON.stringify(v));
+  });
+  await p.reload();
+  await card.waitFor();
+  await card.getByRole('button', { name: 'Pause this week' }).click();
+  ok(await card.getByText('Paused for this week').isVisible(), 'Pause this week: the streak waits');
+  ok((await p.evaluate(() => JSON.parse(localStorage.getItem('wcw-streak-pause') || '[]'))).length === 1, 'the paused week is kept on the device');
 
   await p.goto(B + '/app/settings');
   const sw = p.getByRole('switch', { name: /Sunday minute/ });

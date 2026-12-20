@@ -1,0 +1,94 @@
+"use client";
+/**
+ * Monthly together recap (roadmap 2026-12-20, C1): in the first week of a month Today
+ * shows last month in numbers (shared plans, kept, hours together, weeks in a row) with
+ * a picture to share. Only numbers and the month go in the picture: no names, no titles.
+ * Seen once per month on this device.
+ */
+import { useState } from "react";
+import { Button } from "@astryxdesign/core/Button";
+import { Card } from "@astryxdesign/core/Card";
+import { HStack } from "@astryxdesign/core/HStack";
+import { Icon } from "@astryxdesign/core/Icon";
+import { IconButton } from "@astryxdesign/core/IconButton";
+import { StackItem } from "@astryxdesign/core/Stack";
+import { Text } from "@astryxdesign/core/Text";
+import { VStack } from "@astryxdesign/core/VStack";
+import { glyph } from "@/components/ui/glyph";
+import { Tile } from "@/components/ui/kit";
+import { useToast } from "@/components/ui/toast";
+import { monthRecap, recapMonthFor, type MonthRecap as Recap } from "@/lib/domain/kept";
+import { loadKept, loadPaused } from "@/lib/kept";
+import { recapCardFile } from "@/lib/pollCard";
+import { shareOrSave } from "@/lib/togetherCard";
+import { haptic } from "@/lib/prefs";
+import { formatLocale, tr, trn } from "@/lib/i18n";
+import { ME, type State } from "@/lib/store";
+
+const SEEN = "wcw-recap-seen";
+
+const monthName = (month: string) => {
+  const [y, m] = month.split("-").map(Number);
+  return new Date(y, m - 1, 15).toLocaleDateString(formatLocale(), { month: "long" });
+};
+
+function rowsOf(r: Recap) {
+  return [
+    { big: String(r.plans), label: trn(r.plans, "plan together", "plans together") },
+    { big: String(r.kept), label: trn(r.kept, "kept", "kept") },
+    { big: `${r.hours} h`, label: tr("of time together") },
+    ...(r.streak >= 2 ? [{ big: String(r.streak), label: trn(r.streak, "week in a row", "weeks in a row") }] : []),
+  ];
+}
+
+export function MonthRecap({ s, today }: { s: State; today: string }) {
+  const showToast = useToast();
+  const [recap] = useState(() => {
+    const month = recapMonthFor(today);
+    if (!month) return null;
+    try { if (localStorage.getItem(SEEN) === month) return null; } catch {}
+    const shared = new Map(s.spaces.filter((sp) => sp.kind !== "personal" && sp.members.some((m) => m.id !== ME)).map((sp) => [sp.id, sp.members.length] as const));
+    const r = monthRecap(s.events.filter((e) => !e.allDay), shared, loadKept(), month, loadPaused());
+    return r.plans > 0 ? r : null;
+  });
+  const [gone, setGone] = useState(false);
+  const [busy, setBusy] = useState(false);
+  if (!recap || gone) return null;
+  const title = tr("Your {month} together", { month: monthName(recap.month) });
+  const rows = rowsOf(recap);
+
+  const close = () => { try { localStorage.setItem(SEEN, recap.month); } catch {} haptic("soft"); setGone(true); };
+  const share = async () => {
+    setBusy(true);
+    try {
+      const dark = document.documentElement.dataset.theme === "dark" || matchMedia("(prefers-color-scheme: dark)").matches;
+      const file = await recapCardFile({ title, rows, foot: tr("Time together, kept."), dark });
+      const how = await shareOrSave(file, title);
+      if (how === "saved") showToast({ body: tr("Picture saved.") });
+    } catch {
+      showToast({ body: tr("Could not make the picture.") });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Card padding={4} elevation="low" data-testid="month-recap">
+      <HStack gap={3} vAlign="start">
+        <Tile hue="purple"><Icon icon={glyph("calendarCheck")} /></Tile>
+        <StackItem size="fill">
+          <VStack gap={3}>
+            <VStack gap={1}>
+              <Text weight="semibold">{title}</Text>
+              <Text type="supporting" color="secondary" textWrap="pretty">{rows.map((r) => `${r.big} ${r.label}`).join(" · ")}</Text>
+            </VStack>
+            <HStack gap={2} wrap="wrap">
+              <Button variant="primary" label={tr("Share the picture")} icon={<Icon icon={glyph("share")} />} isLoading={busy} onClick={share} />
+            </HStack>
+          </VStack>
+        </StackItem>
+        <IconButton label={tr("Close")} icon={<Icon icon={glyph("x")} />} variant="ghost" size="md" onClick={close} />
+      </HStack>
+    </Card>
+  );
+}
