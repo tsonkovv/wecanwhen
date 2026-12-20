@@ -11,6 +11,7 @@
  *      e2e/landing-demo.cjs  P0-3 homepage demo: sealed partner, reveal, best bet, one CTA, A/B arms, Czech 320 px
  *   5. e2e/together.cjs Free Together link: sender, guest, card, plan, keep as a space
  *      e2e/recipient.cjs  P0-1: /t before scripts + link preview tags, answer/result phone+desktop, status card + extend
+ *      e2e/sample-templates.cjs  WCW-204: example overlap, From my rota templates, ideas search (EN + CS, 320 px, dark)
  *      e2e/keep-overlap.cjs  Keep it in WeCanWhen keeps the result's overlap and best bet in Find time (sender + partner, EN + CS)
  *   6. e2e/guide.cjs   first-run tour and What's new: spotlight, skip, replay, updates
  *   7. e2e/settings.cjs Settings: accent, text size, motion, clock, week start, features, start screen
@@ -78,6 +79,7 @@ failed += (await run("e2e/landing-demo.cjs")) ? 1 : 0;
 console.log("\n▶ Free Together link");
 failed += (await run("e2e/together.cjs")) ? 1 : 0;
 failed += (await run("e2e/recipient.cjs")) ? 1 : 0;
+failed += (await run("e2e/sample-templates.cjs")) ? 1 : 0;
 failed += (await run("e2e/keep-overlap.cjs")) ? 1 : 0;
 console.log("\n▶ tour and What’s new");
 failed += (await run("e2e/guide.cjs")) ? 1 : 0;
