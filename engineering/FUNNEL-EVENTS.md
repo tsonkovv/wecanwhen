@@ -53,6 +53,13 @@ it happened, not people (a person who opens a link twice in two tabs counts twic
 | 14 | Gift redemption | `private.pro_gifts.paid_at` / `redeemed_at` | server | | live table; gifts themselves off (WCW-D100) |
 | — | Daily open | `today_open` | together_counts | once a day per device | live |
 
+## PostHog EU (WCW-193, off)
+
+Seven of these steps can also go to PostHog EU, only after a visitor taps Yes, so a funnel can be read per browser:
+`visit`→`visitor_landing`, `link_made`→`link_created`, `answered`→`partner_answered`, `overlap_shown` (+ /t result)→`overlap_shown`,
+`plan_made`→`plan_created`, sign-up screen shown→`signup_started`, `checkout_view`→`checkout_started`. The counter above stays the
+number of record. Off until `POSTHOG_ON`; details and Plamen's steps in `engineering/POSTHOG.md`.
+
 ## Segments (the split Muse asked for)
 
 Only for `visit`, `link_made`, `link_opened`, `answered`, `signup_done`, `pricing_view`, `checkout_view`.

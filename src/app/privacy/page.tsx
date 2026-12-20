@@ -3,6 +3,8 @@ import { CHANNEL_COUNT_ON } from "@/lib/domain/channels";
 import { SIGNUP_COUNT_ON } from "@/lib/domain/signupSteps";
 import { PLAN_COUNT_ON } from "@/lib/domain/planCount";
 import { FUNNEL_COUNT_ON } from "@/lib/domain/funnelCount";
+import { POSTHOG_ON } from "@/lib/domain/posthog";
+import { AnalyticsChoice } from "@/components/growth/AnalyticsConsent";
 import Link from "next/link";
 import { BRAND, feedbackHref } from "@/lib/brand";
 import { fact, legalNoIndex } from "@/lib/legal";
@@ -17,6 +19,9 @@ export const metadata: Metadata = {
   description: `How ${BRAND.name} handles your data.`,
   robots: { index: !legalNoIndex, follow: true },
 };
+
+// WCW-193: the PostHog paragraphs follow the founder's switch (preview builds show them for review only).
+const PH = POSTHOG_ON || process.env.NEXT_PUBLIC_POSTHOG_PREVIEW === "1";
 
 export default function Privacy() {
   const company = fact("companyName");
@@ -42,7 +47,15 @@ export default function Privacy() {
       <ul>
         <li>Without an account, your plans stay in your browser on your device. We never receive them.</li>
         <li>With an account, your spaces are stored in the EU (Frankfurt, Germany) and only their members see them.</li>
-        <li>No cookies, no analytics, no ad trackers. We count {FUNNEL_COUNT_ON ? "steps in the app" : "Free Together steps"} as plain daily totals, with nothing that identifies you.</li>
+        {PH ? (
+          <li>
+            No cookies and no ad trackers. Only if you tap “Yes” on our analytics question, we send seven anonymous usage
+            steps to PostHog in the EU (see <a href="#analytics">Analytics, only with your yes</a>). We also count{" "}
+            {FUNNEL_COUNT_ON ? "steps in the app" : "Free Together steps"} as plain daily totals, with nothing that identifies you.
+          </li>
+        ) : (
+          <li>No cookies, no analytics, no ad trackers. We count {FUNNEL_COUNT_ON ? "steps in the app" : "Free Together steps"} as plain daily totals, with nothing that identifies you.</li>
+        )}
         <li>You can download your data or delete your account yourself, on the You tab.</li>
       </ul>
 
@@ -150,7 +163,7 @@ export default function Privacy() {
 
       <h2>What we count, and what we don’t</h2>
       <p>
-        We use no analytics, advertising or tracking tools. On Free Together we count how often each step is used (for
+        {PH ? "We use no advertising or tracking tools, and analytics only with your yes (below)." : "We use no analytics, advertising or tracking tools."} On Free Together we count how often each step is used (for
         example “a link was made” or “a result was saved”), as one number per step per day. The count holds no names,
         free times, links, cookies or IDs, and is not linked to you or your device. Errors in the app are recorded only
         on your device and are sent to us only if you copy a report and email it to us yourself.
@@ -200,6 +213,30 @@ export default function Privacy() {
         When a space is deleted, its group and trial dates are deleted with it.
       </p>
 
+      {PH && (
+        <>
+          <h3 id="analytics">Analytics, only with your yes</h3>
+          <p>
+            To see where people get stuck, we ask once whether we may send anonymous usage steps to PostHog, an analytics
+            service, in its EU region (Frankfurt, Germany). If you tap “No” or never answer, nothing is sent and PostHog is
+            not even loaded. If you tap “Yes”, your browser sends seven steps when they happen: a visit starting, a Free
+            Together link made, a link answered, an overlap shown, a plan added, the sign-up screen shown, and the
+            summary before payment shown. Each step carries only the part of the site (for example “landing” or “app”),
+            the app’s language, the kind of device (phone, tablet or computer), where the visit came from and our own
+            campaign name in the link, the app version, and a random ID that PostHog keeps in your browser so steps from
+            the same browser can be put in order.
+          </p>
+          <p>
+            We never send your name, email, account, the people in your spaces, your plans, free times or shifts, link
+            codes, what you type, the full page address or the page you came from. We do not record your screen, we do not
+            create a profile of you, and we have asked PostHog not to keep your IP address or look up your location. If
+            the app crashes, the error type and the code line are sent, with emails, numbers and link details removed.
+            PostHog keeps these events for [retention, to be confirmed] and then deletes them.
+          </p>
+          <AnalyticsChoice />
+        </>
+      )}
+
       <h2>Cookies and storage on your device</h2>
       <p>
         {BRAND.name} sets no cookies. It uses your browser’s own storage only for what you asked it to do: your plans
@@ -208,6 +245,13 @@ export default function Privacy() {
         the service, so it needs no consent banner. Nothing in it is read by anyone else. Clearing your browser data
         removes all of it.
       </p>
+      {PH && (
+        <p>
+          The one exception is analytics: only after you tap “Yes”, PostHog keeps a random ID and its own settings in your
+          browser storage (keys starting with “ph_”). We also remember your answer (yes or no) on your device so we don’t
+          ask again. Tapping “No”, or turning analytics off above, removes PostHog’s storage.
+        </p>
+      )}
 
       <h2>Emails you send us</h2>
       <p>
@@ -228,6 +272,7 @@ export default function Privacy() {
         <li>To run your account and the spaces you use, and to send sign-in codes: to perform our contract with you (GDPR art. 6(1)(b)).</li>
         <li>To keep the service secure, prevent abuse and fix problems, including sign-in records and server logs: our legitimate interest in a safe, working service (art. 6(1)(f)).</li>
         <li>To compare how Pro is offered, as described in What we count: our legitimate interest in pricing Pro fairly and keeping the free plan sustainable (art. 6(1)(f)).</li>
+        {PH && <li>Analytics with PostHog: your consent (art. 6(1)(a) GDPR, and the consent rules for storing information on your device). You can withdraw it at any time on this page; that does not affect what was sent before.</li>}
         <li>To answer your emails: to perform our contract with you, or our legitimate interest in helping people who contact us.</li>
         <li>To take payment for Pro: to perform our contract with you (art. 6(1)(b)). To keep invoices and tax records: legal obligation (art. 6(1)(c)).</li>
       </ul>
@@ -249,6 +294,7 @@ export default function Privacy() {
         </li>
         {sender && <li><strong>Emails</strong> (sign-in codes, welcome, trial and Pro notices): sent by {sender}.</li>}
         <li><strong>Stripe</strong>: payments for Pro.</li>
+        {PH && <li><strong>PostHog</strong> (PostHog Inc.): anonymous usage analytics, only with your yes. Stored in its EU region (Frankfurt, Germany).</li>}
       </ul>
       <p>We will update this list before we add a provider that handles your personal data.</p>
 
@@ -257,7 +303,7 @@ export default function Privacy() {
         We store your data in the EU. Supabase, Inc. is based in the United States, so its staff or sub-processors
         may in limited cases access data from outside the EU, for example to keep the service running. Such transfers
         are covered by Supabase’s data processing agreement, which includes the European Commission’s Standard
-        Contractual Clauses. Stripe, our payment provider, is covered the same way. Write to {mail} for a copy of the relevant
+        Contractual Clauses. Stripe, our payment provider, is covered the same way.{PH ? " So is PostHog, our analytics provider." : ""} Write to {mail} for a copy of the relevant
         safeguards.
       </p>
 

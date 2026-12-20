@@ -42,6 +42,7 @@ import { visitorCurrency } from "@/lib/billing";
 import { intentPrice, useFoundingStatus, useIntent } from "@/lib/planIntent";
 import { planHeadline } from "./CheckoutSummary";
 import { countStep } from "@/lib/togetherCount";
+import { trackEvent } from "@/lib/posthog";
 import { PLAN_COUNT_ON } from "@/lib/domain/planCount";
 import type { PaidIntent } from "@/lib/domain/planIntent";
 
@@ -154,6 +155,8 @@ function AuthCard({ mode, onMode, onSent }: { mode: "signup" | "signin"; onMode:
   const intent = useIntent();
   const shownIntent = signup ? intent : null;
   useEffect(() => { if (shownIntent && PLAN_COUNT_ON) countStep("intent_gate"); }, [shownIntent]);
+  // WCW-193: the sign-up screen shown (PostHog only, after consent).
+  useEffect(() => { if (signup) trackEvent("signup_started"); }, [signup]);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [sentTo, setSentTo] = useState<string | null>(null);

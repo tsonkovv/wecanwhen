@@ -2658,5 +2658,9 @@
   "Pro marks the golden hour each day in {space}, so next week’s minute is even quicker.": "Pro zaznacza w przestrzeni {space} złotą godzinę każdego dnia, więc minutka w przyszłym tygodniu pójdzie jeszcze szybciej.",
   "{space} is full on Free": "Przestrzeń {space} jest pełna w wersji darmowej",
   "Pro makes room for up to {n} people in {space}, and it no longer counts toward your free spaces.": "Pro robi w przestrzeni {space} miejsce dla maksymalnie {n} osób i przestaje się ona liczyć do twoich darmowych przestrzeni.",
-  "How refunds work": "Jak działają zwroty"
+  "How refunds work": "Jak działają zwroty",
+  "Help us make WeCanWhen better?": "Pomożesz nam ulepszyć WeCanWhen?",
+  "With your OK we send PostHog (EU) seven anonymous steps, like “link made” or “plan added”. Never your name, email, plans or shifts. No ads.": "Za twoją zgodą wysyłamy do PostHog (UE) siedem anonimowych kroków, np. „link utworzony” albo „plan dodany”. Nigdy twojego imienia, e-maila, planów ani zmian. Bez reklam.",
+  "How we handle data": "Jak traktujemy dane",
+  "Yes, that’s fine": "Tak, jasne"
 }

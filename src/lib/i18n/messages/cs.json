@@ -2658,5 +2658,9 @@
   "Pro marks the golden hour each day in {space}, so next week’s minute is even quicker.": "Pro označí v prostoru {space} každý den zlatou hodinu, takže minutka příští týden bude ještě rychlejší.",
   "{space} is full on Free": "Prostor {space} je ve Free plný",
   "Pro makes room for up to {n} people in {space}, and it no longer counts toward your free spaces.": "Pro udělá v prostoru {space} místo až pro {n} lidí a prostor se už nepočítá do tvých prostorů zdarma.",
-  "How refunds work": "Jak funguje vracení peněz"
+  "How refunds work": "Jak funguje vracení peněz",
+  "Help us make WeCanWhen better?": "Pomůžeš nám vylepšit WeCanWhen?",
+  "With your OK we send PostHog (EU) seven anonymous steps, like “link made” or “plan added”. Never your name, email, plans or shifts. No ads.": "S tvým souhlasem posíláme do PostHog (EU) sedm anonymních kroků, třeba „odkaz vytvořen“ nebo „plán přidán“. Nikdy tvé jméno, e-mail, plány ani směny. Žádné reklamy.",
+  "How we handle data": "Jak nakládáme s daty",
+  "Yes, that’s fine": "Ano, klidně"
 }

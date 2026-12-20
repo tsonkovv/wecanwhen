@@ -8,14 +8,18 @@ import { parseCloudConfig } from "./cloud/config";
 import { counterRequest, type TogetherStep } from "./domain/togetherSteps";
 import { FUNNEL_COUNT_ON } from "./domain/funnelCount";
 import { countSegment } from "./funnelCount";
+import { trackStep } from "./posthog";
 
 const config = parseCloudConfig(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY);
 const sent = new Set<TogetherStep>();
 
 /** `repeat`: count every time (each new plan), not once per page load. */
 export function countStep(step: TogetherStep, repeat = false): void {
-  if (!config || typeof window === "undefined" || (!repeat && sent.has(step))) return;
+  if (typeof window === "undefined" || (!repeat && sent.has(step))) return;
   sent.add(step);
+  // WCW-193: seven of the steps also go to PostHog EU, only after a yes on the consent card (off until POSTHOG_ON).
+  trackStep(step);
+  if (!config) return;
   try {
     const { url, init } = counterRequest(config, step);
     fetch(url, init).catch(() => {});

@@ -36,9 +36,10 @@ export function checkRelease(dir) {
   for (const f of files) {
     if (forbiddenName.test(f.rel)) problems.push(`forbidden path in public build: ${f.rel}`);
     const ext = extname(f.rel).toLowerCase();
-    if (!allowedExt.has(ext)) problems.push(`unexpected file type: ${f.rel}`);
+    // sitemap.xml (WCW-193, Search Console): the one XML file, at the root only, scanned like text below.
+    if (!allowedExt.has(ext) && f.rel !== "sitemap.xml") problems.push(`unexpected file type: ${f.rel}`);
     if (f.size > 2_000_000) problems.push(`file over 2 MB: ${f.rel}`);
-    if ([".html", ".txt", ".js", ".css", ".json", ".webmanifest", ""].includes(ext) && f.size < 5_000_000) {
+    if ([".html", ".txt", ".js", ".css", ".json", ".webmanifest", ".xml", ""].includes(ext) && f.size < 5_000_000) {
       const text = readFileSync(f.path, "utf8");
       for (const re of secretLike) if (re.test(text)) problems.push(`secret-like content (${re}) in ${f.rel}`);
       for (const re of internalMarkers) if (re.test(text)) problems.push(`internal document reference (${re}) in ${f.rel}`);
