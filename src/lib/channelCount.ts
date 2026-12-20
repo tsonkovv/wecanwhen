@@ -13,7 +13,9 @@
  * follows the same switch). The ?s= tag is always removed from the address bar.
  */
 import { CHANNEL_COUNT_ON, CHANNELS, channelOf, withoutSource, type Channel } from "./domain/channels";
-import { countStep } from "./togetherCount";
+import { countFunnelStep, countStep } from "./togetherCount";
+import { FUNNEL_COUNT_ON, tagsOf } from "./domain/funnelCount";
+import { firstPageOfVisit, rememberTags } from "./funnelCount";
 import type { TogetherStep } from "./domain/togetherSteps";
 
 let checked = false;
@@ -43,6 +45,12 @@ export function noteArrival(): void {
   // A page load later in the same tab keeps the channel it arrived with; it was counted then.
   arrived = fresh ?? recalled();
   remember(arrived);
+  // WCW-186: the first page of a tab is one visit; its link tags (channel, medium bucket, campaign tag) are
+  // kept for this tab so later key steps can be split by them. Read before the tags leave the address bar.
+  if (FUNNEL_COUNT_ON && firstPageOfVisit()) {
+    rememberTags({ channel: arrived, ...tagsOf(search) });
+    countFunnelStep("visit");
+  }
   const clean = withoutSource(search);
   if (clean !== search) {
     try {

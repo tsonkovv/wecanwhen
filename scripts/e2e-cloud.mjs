@@ -31,6 +31,7 @@ for (const [name, file] of [
   ["voting from a poll link", "e2e/guest-vote.cjs"],
   ["Gift Pro", "e2e/gift.cjs"],
   ["plan kept from pricing to checkout", "e2e/plan-intent.cjs"],
+  ["full-funnel counters (off unless NEXT_PUBLIC_FUNNEL_PREVIEW=1)", "e2e/funnel.cjs"],
 ]) {
   // Gift Pro exists only in a build made with NEXT_PUBLIC_GIFTS=true (CI sets it; the
   // release keeps gifts off until the founder switches them on, WCW-D100).

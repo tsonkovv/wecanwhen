@@ -3,7 +3,7 @@
  * step name to the aggregate counter: never a name, the week, the link, an ID
  * or anything else. Keep this list in step with
  * supabase/migrations/20261214070000_together_counter.sql, 20261215010000_together_shift_steps.sql
- * 20261215130000_channel_counts.sql, 20261215210000_signup_counts.sql, 20261219160100_app_funnel.sql, 20261220060000_loop_metrics.sql, 20261220070000_recipient_moment.sql and 20261220090000_plan_intent.sql.
+ * 20261215130000_channel_counts.sql, 20261215210000_signup_counts.sql, 20261219160100_app_funnel.sql, 20261220060000_loop_metrics.sql, 20261220070000_recipient_moment.sql, 20261220090000_plan_intent.sql and 20261220110000_full_funnel.sql.
  * No framework imports.
  */
 export const TOGETHER_STEPS = ["link_made", "link_sent", "link_opened", "answered", "result_shared", "card_saved", "kept", "shifts_viewed", "shifts_link_made",
@@ -23,7 +23,10 @@ export const TOGETHER_STEPS = ["link_made", "link_sent", "link_opened", "answere
   "answer_under_30s", "answer_under_60s", "answer_slow", "result_planned", "link_extended",
   // WCW-184 plan intent (Muse P0-2): pricing seen, a plan picked, the sign-up gate shown and finished with a paid plan,
   // the checkout summary seen (and seen with a plan carried from pricing). Off until PLAN_COUNT_ON (domain/planCount.ts).
-  "pricing_view", "plan_free", "plan_monthly", "plan_annual", "plan_lifetime", "intent_gate", "intent_signup_done", "checkout_view", "intent_checkout_view"] as const;
+  "pricing_view", "plan_free", "plan_monthly", "plan_annual", "plan_lifetime", "intent_gate", "intent_signup_done", "checkout_view", "intent_checkout_view",
+  // WCW-186 full funnel (T-080): a visit, every new plan, the Sunday minute shown / used, a shift pattern saved.
+  // Off until FUNNEL_COUNT_ON (domain/funnelCount.ts).
+  "visit", "plan_made", "sunday_shown", "sunday_planned", "rota_saved"] as const;
 export type TogetherStep = (typeof TOGETHER_STEPS)[number];
 
 export const isTogetherStep = (s: unknown): s is TogetherStep => typeof s === "string" && (TOGETHER_STEPS as readonly string[]).includes(s);

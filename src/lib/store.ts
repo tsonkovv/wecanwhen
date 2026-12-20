@@ -29,6 +29,7 @@ import { applyPollEdit, type OptionDraft } from "./domain/pollEdit";
 import { suggestOption } from "./domain/pollSuggest";
 import { guestVoteName, isGuestVote } from "./guestPoll";
 import { noteOnce } from "./funnel";
+import { countFunnelStep } from "./togetherCount";
 
 export const ME = "me";
 
@@ -505,6 +506,7 @@ export const actions = {
     const ev = { ...e, id: uid() };
     update((s) => ({ events: [...s.events, ev] }));
     noteOnce("first_plan"); // WCW-158 funnel: once per device
+    countFunnelStep("plan_made"); // WCW-186: every new plan, as a daily number (off until FUNNEL_COUNT_ON)
     return ev.id;
   },
   deleteEvent(id: string) {

@@ -6,15 +6,27 @@
  */
 import { parseCloudConfig } from "./cloud/config";
 import { counterRequest, type TogetherStep } from "./domain/togetherSteps";
+import { FUNNEL_COUNT_ON } from "./domain/funnelCount";
+import { countSegment } from "./funnelCount";
 
 const config = parseCloudConfig(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY);
 const sent = new Set<TogetherStep>();
 
-export function countStep(step: TogetherStep): void {
-  if (!config || typeof window === "undefined" || sent.has(step)) return;
+/** `repeat`: count every time (each new plan), not once per page load. */
+export function countStep(step: TogetherStep, repeat = false): void {
+  if (!config || typeof window === "undefined" || (!repeat && sent.has(step))) return;
   sent.add(step);
   try {
     const { url, init } = counterRequest(config, step);
     fetch(url, init).catch(() => {});
   } catch {}
+  // WCW-186: the key steps also get a number split by language, device class and channel (off until FUNNEL_COUNT_ON).
+  countSegment(step);
+}
+
+type FunnelStep = Extract<TogetherStep, "visit" | "plan_made" | "sunday_shown" | "sunday_planned" | "rota_saved">;
+
+/** The full-funnel steps (WCW-186): counted only once FUNNEL_COUNT_ON, with their privacy paragraph. */
+export function countFunnelStep(step: FunnelStep): void {
+  if (FUNNEL_COUNT_ON) countStep(step, step === "plan_made");
 }
