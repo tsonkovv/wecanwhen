@@ -1,13 +1,13 @@
-// WCW-186 full funnel (brain T-080, Muse queue item 4): the new counters fire only in a build with
-// FUNNEL_COUNT_ON (a preview build: NEXT_PUBLIC_FUNNEL_PREVIEW=1), carry only fixed-list values,
-// and a normal accounts build sends nothing new and keeps the privacy page as it is.
+// WCW-186 full funnel (brain T-080, Muse queue item 4): the new counters fire (FUNNEL_COUNT_ON, on
+// since Plamen's yes 2026-12-20), carry only fixed-list values, and the privacy page explains them.
+// If the switch is set back to false, the same suite checks that nothing new is sent.
 // Needs a cloud-configured build (counters only run with Supabase settings), like e2e-cloud.
 //   NEXT_PUBLIC_SUPABASE_URL=https://e2e-test.supabase.co NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_test \
-//   [NEXT_PUBLIC_FUNNEL_PREVIEW=1] npm run build:release && BASE_URL=... node e2e/funnel.cjs
+//   npm run build:release && BASE_URL=... node e2e/funnel.cjs
 const { chromium, devices } = require('playwright');
 const { quiet } = require('./quiet-guide.cjs');
 const B = process.env.BASE_URL || 'http://localhost:3000';
-const ON = process.env.NEXT_PUBLIC_FUNNEL_PREVIEW === '1';
+const ON = !/FUNNEL_COUNT_ON: boolean = false/.test(require('node:fs').readFileSync('src/lib/domain/funnelCount.ts', 'utf8'));
 const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓', m); };
 const ALLOWED = new Set(['p_step', 'p_lang', 'p_device', 'p_channel', 'p_medium', 'p_campaign']);
 
@@ -24,7 +24,7 @@ const settle = (p) => p.waitForTimeout(800);
 
 (async () => {
   const b = await chromium.launch();
-  console.log(ON ? 'mode: preview build, FUNNEL_COUNT_ON' : 'mode: normal build, funnel counting off');
+  console.log(ON ? 'mode: FUNNEL_COUNT_ON' : 'mode: funnel counting off');
 
   // A phone visit from an Instagram ad with our campaign tag.
   const A = await ctxOf(b, devices['iPhone 13']);
