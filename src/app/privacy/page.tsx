@@ -29,7 +29,7 @@ export default function Privacy() {
   const sender = fact("emailSender");
   const mail = <a href={`mailto:${BRAND.contactEmail}`}>{BRAND.contactEmail}</a>;
   return (
-    <LegalPage title="Privacy policy" updated="19 December 2026" draft={false}>
+    <LegalPage title="Privacy policy" updated="20 December 2026" draft={false}>
       <p>
         {BRAND.name} is a private planner for the people you share life with. We collect as little as we can, we
         never sell your data, and we show no ads. This page explains what we keep, where, why, and what you can do
@@ -235,7 +235,7 @@ export default function Privacy() {
         We store your data in the EU. Supabase, Inc. is based in the United States, so its staff or sub-processors
         may in limited cases access data from outside the EU, for example to keep the service running. Such transfers
         are covered by Supabase’s data processing agreement, which includes the European Commission’s Standard
-        Contractual Clauses. Stripe will be covered the same way once used. Write to {mail} for a copy of the relevant
+        Contractual Clauses. Stripe, our payment provider, is covered the same way. Write to {mail} for a copy of the relevant
         safeguards.
       </p>
 
