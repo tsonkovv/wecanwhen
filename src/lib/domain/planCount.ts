@@ -14,4 +14,4 @@
  * trial_started and opened checkouts are already counted on the server.
  * No framework imports.
  */
-export const PLAN_COUNT_ON = false;
+export const PLAN_COUNT_ON = true;
