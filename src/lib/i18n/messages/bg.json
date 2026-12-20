@@ -2482,5 +2482,6 @@
   "{n} days of gifted Pro left in {space}": {
     "one": "Остава {n} ден подарен Pro в {space}",
     "other": "Остават {n} дни подарен Pro в {space}"
-  }
+  },
+  "Skip to content": "Към съдържанието"
 }

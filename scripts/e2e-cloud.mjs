@@ -33,6 +33,7 @@ for (const [name, file] of [
   ["Gift Pro", "e2e/gift.cjs"],
   ["gifted Pro ending and ended notes", "e2e/gift-moments.cjs"],
   ["plan kept from pricing to checkout", "e2e/plan-intent.cjs"],
+  ["launch smoke EN/CS: homepage → link → partner → overlap → plan → keep → sign-up (stops before payment)", "e2e/smoke-funnel.cjs"],
   ["full-funnel counters", "e2e/funnel.cjs"],
   ["PostHog EU, consent first (off build: nothing loads)", "e2e/posthog.cjs"],
 ]) {
