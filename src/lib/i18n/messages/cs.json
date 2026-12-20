@@ -2651,7 +2651,6 @@
   "Update your card and Pro comes back. Everything in {space} stays.": "Aktualizuj kartu a Pro se vrátí. Všechno v prostoru {space} zůstane.",
   "Update card": "Aktualizovat kartu",
   "Skip to content": "Přeskočit na obsah",
-  "Imported from your calendar": "Načteno z tvého kalendáře",
   "That file has too many events or rows to read here. Export a shorter date range and try again.": "Soubor má na načtení příliš mnoho událostí nebo řádků. Exportuj kratší období a zkus to znovu.",
   "That file is empty. Export it again and try once more.": "Soubor je prázdný. Exportuj ho znovu a zkus to ještě jednou.",
   "We couldn’t find columns in that file. Use the rota template, or save it from your spreadsheet as .csv.": "V souboru jsme nenašli sloupce. Použij šablonu rozpisu, nebo ho z tabulky ulož jako .csv.",
@@ -2917,5 +2916,7 @@
     "few": "{n} denně",
     "many": "{n} denně",
     "other": "{n} denně"
-  }
+  },
+  "Weeks ahead": "Týdnů dopředu",
+  "Imported": "Načteno"
 }
