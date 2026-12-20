@@ -35,7 +35,7 @@ request; this adds none of its own.
 2. `CHANNEL_COUNT_ON` is still off, so `from_*` / `join_*` / `page_*` are not sent. The new
    paragraph also describes channels; the channel paragraph can be switched on with it.
 
-## Red zone (needs Plamen's explicit yes)
+## Red zone (Plamen said yes on 2026-12-20 11:04 UTC: counting + weekly export)
 
 - Switching `FUNNEL_COUNT_ON` to true (shows the new privacy paragraph and starts sending).
 - Applying 20261220110000_full_funnel.sql on the live database (additive; nothing is sent before the switch).
