@@ -8,8 +8,8 @@ No card data touches WeCanWhen. **Live billing, production deploys and spending 
 |---|---|---|
 | `billing-checkout` | `supabase/functions/` | Verifies the user's JWT, asks Postgres *as that user* whether they may upgrade the space (owner/admin, shared, not archived, not already Pro, not already sponsoring another space), maps plan+currency to an allowlisted Stripe lookup key, returns a hosted Checkout URL. |
 | `stripe-webhook` | `supabase/functions/` | Verifies `Stripe-Signature`, de-duplicates by event id, **re-reads the subscription from Stripe** and upserts it (so late/out-of-order events converge), revokes + cancels on a full refund. Non-2xx makes Stripe retry. |
-| `billing-portal` | `supabase/functions/` | Opens the Stripe Customer Portal for the caller's own customer (card, invoices, cancel at period end). |
-| Entitlement | `supabase/migrations/*_billing.sql` | `private.space_is_pro()`: active/trialing, or past_due for 7 days from the first failed renewal; never when refunded/canceled/unpaid/expired. `private.member_cap()` = 25 Pro / 8 Free, enforced by the existing member and invite triggers. |
+| `billing-portal` | `supabase/functions/` | Opens the Stripe Customer Portal for the caller's own customer (card, invoices, cancel at period end). Body `{"flow":"payment_method_update"}` opens it straight on the card form (Update card, WCW-D117). |
+| Entitlement | `supabase/migrations/*_billing.sql` | `private.space_is_pro()`: active/trialing, or past_due for 14 days from the first failed renewal (WCW-D117: Stripe's default retry window; was 7); never when refunded/canceled/unpaid/expired. `private.member_cap()` = 25 Pro / 8 Free, enforced by the existing member and invite triggers. |
 
 Pro today = **8 people per space** (WCW-D72, was 25), and the Pro space doesn't count toward the 2 Free spaces. Nothing else is paywalled because nothing else is built (WCW-D35).
 On expiry nobody is removed and nothing is deleted; only adding people beyond 8 stops. A space with a live subscription cannot be deleted.
@@ -48,7 +48,7 @@ A standard secret key (`sk_live_…`, Developers → API keys → Standard keys)
 
 ## Gift Pro (WCW-165, WCW-D100)
 - `billing-gift` (verify_jwt): POST `{kind: "year"|"lifetime", currency}` from a signed-in buyer → hosted Checkout in payment mode, metadata `wcw_gift`, `wcw_buyer_id`. 404 unless `WCW_GIFTS=on`.
-- Webhook: a paid payment-mode session with `wcw_gift` in Stripe's copy → `billing_apply_gift` (checks the customer is the buyer's, makes the code). `charge.refunded` (full) → `billing_revoke_gift_for_refund`.
+- Webhook: a paid payment-mode session with `wcw_gift` in Stripe's copy → `billing_apply_gift` (checks the customer is the buyer's, makes the code). `charge.refunded` (full) → `billing_revoke_gift_for_refund`. `charge.dispute.created` (a chargeback) → the same revoke for a gift or a lifetime pass (WCW-D117); a disputed subscription renewal is left alone.
 - Prices: gift year `wcw_gift_year_{eur,czk,usd}` (one-time, created by billing-setup only with `WCW_GIFTS_APPROVED=true`); lifetime gift reuses `wcw_pro_lifetime_*`.
 - App: `/app/gift` (buy, your gifts, redeem; `NEXT_PUBLIC_GIFTS=true`), RPCs `my_gifts`, `redeem_gift`. Status line kind `gift`.
 - Turn on (founder): apply `20261219162218_gift_pro`, deploy `billing-gift` + `stripe-webhook` + `billing-setup`, set `WCW_GIFTS_APPROVED=true` and open the setup link once, set `WCW_GIFTS=on`, release with `NEXT_PUBLIC_GIFTS=true`. Test first with a Stripe sandbox key on a preview, never the live site.

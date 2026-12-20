@@ -43,6 +43,7 @@ export const WEBHOOK_EVENTS = [
   "invoice.payment_failed",
   "invoice.payment_action_required",
   "charge.refunded",
+  "charge.dispute.created",
 ] as const;
 
 /** Ladder prices on sale (WCW-D86). Lifetime is added only with legal OK. */

@@ -6,11 +6,12 @@
  */
 
 import { parseCloudConfig } from "./cloud/config";
-import { PLAN_LIMITS } from "./domain/entitlements";
+import { PLAN_LIMITS, pastDueGraceEnds } from "./domain/entitlements";
 import { LADDER_ON, LADDER_PRICES, lifetimePrice, offerMoment, primaryCurrency, yearlySavingPct } from "./domain/priceLadder";
 import { trialPhase, type ProExperimentState } from "./domain/proExperiment";
 import { activeLang, tr, type Lang } from "./i18n";
 import type { ProLine } from "./proStatusLine";
+import type { PaymentProblem } from "./proSpaces";
 
 export type Plan = "monthly" | "annual";
 /** What Checkout can sell. The founding plans need the price ladder on server and client (WCW-121). */
@@ -260,9 +261,12 @@ export async function createElementsCheckout(env: BillingEnv, accessToken: strin
   return r.client_secret;
 }
 
-/** Returns the Stripe Customer Portal URL for the signed-in sponsor. */
-export async function createPortal(env: BillingEnv, accessToken: string): Promise<string> {
-  const r = (await call(env, accessToken, "/functions/v1/billing-portal")) as { url?: string };
+/**
+ * Returns the Stripe Customer Portal URL for the signed-in sponsor.
+ * @param flow "payment_method_update" opens Stripe's card form directly (Update card, WCW-D117).
+ */
+export async function createPortal(env: BillingEnv, accessToken: string, flow?: "payment_method_update"): Promise<string> {
+  const r = (await call(env, accessToken, "/functions/v1/billing-portal", flow ? { flow } : undefined)) as { url?: string };
   if (!isStripeHostedUrl(r.url)) throw new BillingRequestError(502, tr("Billing could not be opened. Please try again."));
   return r.url;
 }
@@ -317,10 +321,43 @@ export function renewalSentence(s: SpaceBillingStatus["subscription"], locale = 
   if (!s) return null;
   const date = s.current_period_end ? new Date(s.current_period_end).toLocaleDateString(locale, { day: "numeric", month: "long", year: "numeric" }) : null;
   const price = amountLabel(s.currency, s.unit_amount_minor) ?? money(s.currency, D34_PRICES[s.currency][s.interval === "year" ? "annual" : "monthly"]);
-  if (s.status === "past_due") return tr("Your last payment failed. Update your card in Manage billing within 7 days to keep Pro.");
+  if (s.status === "past_due") return tr("Your last payment failed. Update your card in Manage billing within 14 days to keep Pro.");
   if (s.cancel_at_period_end) return date ? tr("Pro ends on {date}. You will not be charged again.", { date }) : tr("Pro ends at the end of this period.");
   if (s.status === "active" && date) return tr("Renews on {date} for {price}. Cancel any time before then.", { date, price });
   return null;
+}
+
+/**
+ * The payer's failed renewals (WCW-D117), from the server's billing status.
+ * Only the payer gets `subscription`, so a member who doesn't pay gets none.
+ */
+export function paymentProblems(rows: { id: string; name: string }[], status: Map<string, SpaceBillingStatus>): PaymentProblem[] {
+  return rows.flatMap((r) => {
+    const sub = status.get(r.id)?.subscription;
+    return sub && sub.status === "past_due" && !sub.revoked
+      ? [{ spaceId: r.id, spaceName: r.name, pastDueSince: sub.past_due_since ?? new Date().toISOString() }]
+      : [];
+  });
+}
+
+/**
+ * The banner for one failed renewal: before the grace ends Pro is still on and
+ * the date says until when; after it, Pro is off until the card goes through.
+ */
+export function paymentProblemCopy(p: PaymentProblem, now: number, fmtDate: (ms: number) => string): { title: string; description: string; ended: boolean } {
+  const ends = pastDueGraceEnds(Date.parse(p.pastDueSince));
+  if (Number.isFinite(ends) && now < ends) {
+    return {
+      ended: false,
+      title: tr("Your payment for Pro in {space} didn’t go through", { space: p.spaceName }),
+      description: tr("Update your card by {date} to keep Pro. Nothing else changes.", { date: fmtDate(ends) }),
+    };
+  }
+  return {
+    ended: true,
+    title: tr("Pro in {space} is off because the payment didn’t go through", { space: p.spaceName }),
+    description: tr("Update your card and Pro comes back. Everything in {space} stays.", { space: p.spaceName }),
+  };
 }
 
 export interface SpaceRow {

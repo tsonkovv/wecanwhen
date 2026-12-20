@@ -1978,7 +1978,7 @@
   "Billing is temporarily unavailable. Please try again.": "Оплата тимчасово недоступна. Спробуй ще раз.",
   "Checkout could not be opened. Please try again.": "Не вдалося відкрити оплату. Спробуй ще раз.",
   "Billing could not be opened. Please try again.": "Не вдалося відкрити керування оплатою. Спробуй ще раз.",
-  "Your last payment failed. Update your card in Manage billing within 7 days to keep Pro.": "Остання оплата не пройшла. Онови картку в Керувати оплатою протягом 7 днів, щоб зберегти Pro.",
+  "Your last payment failed. Update your card in Manage billing within 14 days to keep Pro.": "Остання оплата не пройшла. Онови картку в Керувати оплатою протягом 14 днів, щоб зберегти Pro.",
   "Pro ends on {date}. You will not be charged again.": "Pro закінчується {date}. Більше нічого не спишемо.",
   "Pro ends at the end of this period.": "Pro закінчується наприкінці цього періоду.",
   "Renews on {date} for {price}. Cancel any time before then.": "Поновлення {date} за {price}. До того можна скасувати будь-коли.",
@@ -2673,5 +2673,10 @@
     "many": "У просторі {space} лишилося {n} днів подарованого Pro",
     "other": "У просторі {space} лишилося {n} дня подарованого Pro"
   },
+  "Your payment for Pro in {space} didn’t go through": "Оплата за Pro у просторі {space} не пройшла",
+  "Update your card by {date} to keep Pro. Nothing else changes.": "Онови картку до {date}, щоб зберегти Pro. Більше нічого не змінюється.",
+  "Pro in {space} is off because the payment didn’t go through": "Pro у просторі {space} вимкнено, бо оплата не пройшла",
+  "Update your card and Pro comes back. Everything in {space} stays.": "Онови картку, і Pro повернеться. Усе в просторі {space} залишиться.",
+  "Update card": "Оновити картку",
   "Skip to content": "Перейти до вмісту"
 }

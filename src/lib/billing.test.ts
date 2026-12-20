@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { withdrawalRequestLine, billingEnv, money, visitorCurrency, createCheckout, createElementsCheckout, elementsKeyFrom, isCheckoutClientSecret, createPortal, foundingOffers, foundingPrices, linkedPlan, getFoundingStatus, isStripeHostedUrl, proPrices, renewalSentence, trialOfferMoment, upgradableSpaces, type BillingEnv, type FoundingStatus, type SpaceBillingStatus } from "./billing";
+import { withdrawalRequestLine, billingEnv, money, visitorCurrency, createCheckout, createElementsCheckout, elementsKeyFrom, isCheckoutClientSecret, createPortal, foundingOffers, paymentProblemCopy, paymentProblems, foundingPrices, linkedPlan, getFoundingStatus, isStripeHostedUrl, proPrices, renewalSentence, trialOfferMoment, upgradableSpaces, type BillingEnv, type FoundingStatus, type SpaceBillingStatus } from "./billing";
 
 const env: BillingEnv = { enabled: true, supabaseUrl: "https://ref.supabase.co", anonKey: "anon" };
 
@@ -68,6 +68,41 @@ describe("billing client", () => {
     expect(renewalSentence({ ...base, status: "active", cancel_at_period_end: true })).toBe("Pro ends on 13 January 2027. You will not be charged again.");
     expect(renewalSentence({ ...base, status: "past_due", cancel_at_period_end: false })).toMatch(/payment failed/);
     expect(renewalSentence(null)).toBeNull();
+  });
+
+  it("Update card asks the portal for the card form; Manage billing for its home page (WCW-D117)", async () => {
+    const f = vi.fn(async (_u: string, init: RequestInit) => new Response(JSON.stringify({ url: "https://billing.stripe.com/p/session/x", body: init.body }), { status: 200 }));
+    vi.stubGlobal("fetch", f);
+    await createPortal(env, "jwt", "payment_method_update");
+    await createPortal(env, "jwt");
+    expect(JSON.parse(f.mock.calls[0][1].body as string)).toEqual({ flow: "payment_method_update" });
+    expect(JSON.parse(f.mock.calls[1][1].body as string)).toEqual({});
+  });
+
+  it("failed renewals: only spaces whose subscription the server sent (the payer's), past due and not refunded", () => {
+    const sub = { interval: "month" as const, currency: "EUR" as const, unit_amount_minor: 499, current_period_end: null, cancel_at_period_end: false, revoked: false };
+    const st = (subscription: SpaceBillingStatus["subscription"]): SpaceBillingStatus => ({ space_id: "x", pro: true, member_cap: 8, seats_used: 2, is_sponsor: !!subscription, subscription });
+    const status = new Map<string, SpaceBillingStatus>([
+      ["a", st({ ...sub, status: "past_due", past_due_since: "2026-12-20T10:00:00Z" })],
+      ["b", st({ ...sub, status: "active", past_due_since: null })],
+      ["c", st(null)], // a member who doesn't pay gets no details
+      ["d", st({ ...sub, status: "past_due", past_due_since: "2026-12-20T10:00:00Z", revoked: true })],
+    ]);
+    const rows = ["a", "b", "c", "d"].map((id) => ({ id, name: `Space ${id}` }));
+    expect(paymentProblems(rows, status)).toEqual([{ spaceId: "a", spaceName: "Space a", pastDueSince: "2026-12-20T10:00:00Z" }]);
+  });
+
+  it("failed renewal copy: Pro kept until the end of Stripe's retries, then off until the card goes through", () => {
+    const p = { spaceId: "a", spaceName: "Home", pastDueSince: "2026-12-20T10:00:00Z" };
+    const since = Date.parse(p.pastDueSince);
+    const day = 24 * 60 * 60 * 1000;
+    const fmt = (ms: number) => new Date(ms).toISOString().slice(0, 10);
+    expect(paymentProblemCopy(p, since + 3 * day, fmt)).toEqual({
+      ended: false,
+      title: "Your payment for Pro in Home didn’t go through",
+      description: "Update your card by 2027-01-03 to keep Pro. Nothing else changes.",
+    });
+    expect(paymentProblemCopy(p, since + 14 * day, fmt)).toMatchObject({ ended: true, title: "Pro in Home is off because the payment didn’t go through" });
   });
 });
 

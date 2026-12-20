@@ -23,7 +23,9 @@ const json = (route, body, status = 200) => route.fulfill({ status, contentType:
   let foundingOn = false;
   const counts = [];
   let homePro = false;
+  let homePastDue = false; // WCW-D117: Pat's renewal for Home failed 2 days ago
   const checkoutBodies = [];
+  const portalBodies = [];
 
   await ctx.route(`${SB}/auth/v1/**`, (route) => {
     const path = new URL(route.request().url()).pathname.replace('/auth/v1', '');
@@ -51,7 +53,10 @@ const json = (route, body, status = 200) => route.fulfill({ status, contentType:
       const id = JSON.parse(route.request().postData()).p_space;
       const pro = id === HOME && homePro;
       const line = pro ? { kind: 'subscription', payer: 'Pat', you_pay: true, ends_at: '2027-01-19T12:00:00Z', renews: true } : null;
-      return json(route, { space_id: id, pro, member_cap: pro ? 8 : 4, seats_used: 2, is_sponsor: pro, line, subscription: null });
+      const subscription = pro && homePastDue
+        ? { status: 'past_due', interval: 'month', currency: 'EUR', unit_amount_minor: 499, cancel_at_period_end: false, current_period_end: '2027-01-19T12:00:00Z', past_due_since: new Date(Date.now() - 2 * 864e5).toISOString(), revoked: false }
+        : null;
+      return json(route, { space_id: id, pro, member_cap: pro ? 8 : 4, seats_used: 2, is_sponsor: pro, line, subscription });
     }
     return json(route, route.request().method() === 'GET' ? [] : null);
   });
@@ -59,6 +64,11 @@ const json = (route, body, status = 200) => route.fulfill({ status, contentType:
     checkoutBodies.push({ body: JSON.parse(route.request().postData()), auth: route.request().headers().authorization });
     return json(route, { url: 'https://checkout.stripe.com/c/pay/cs_test_e2e' });
   });
+  await ctx.route(`${SB}/functions/v1/billing-portal`, (route) => {
+    portalBodies.push(JSON.parse(route.request().postData() || '{}'));
+    return json(route, { url: 'https://billing.stripe.com/p/session/test_e2e' });
+  });
+  await ctx.route('https://billing.stripe.com/**', (route) => route.fulfill({ status: 200, contentType: 'text/html', body: '<h1>Stripe test portal</h1>' }));
   let stripeOpened = false;
   await ctx.route('https://checkout.stripe.com/**', (route) => { stripeOpened = true; return route.fulfill({ status: 200, contentType: 'text/html', body: '<h1>Stripe test checkout</h1>' }); });
 
@@ -165,6 +175,26 @@ const json = (route, body, status = 200) => route.fulfill({ status, contentType:
   await p.getByRole('button', { name: 'Back to Today' }).click();
   await p.waitForURL((u) => new URL(u).pathname.replace(/\/$/, '') === '/app', { timeout: 10000 });
   ok(await p.locator('#pro-exit-offer').count() === 0, 'the exit offer shows once per visit; Back to Today then just leaves');
+
+  // WCW-D117: a failed renewal. Only the payer sees it, on Today and the Pro page, with one Update card button.
+  homePro = true;
+  homePastDue = true;
+  await p.goto(B + '/app', { waitUntil: 'networkidle' });
+  const problem = p.getByTestId('payment-problem');
+  await problem.waitFor({ timeout: 10000 });
+  const problemText = await problem.innerText();
+  ok(/Your payment for Pro in Home didn’t go through/.test(problemText) && /Update your card by .+ to keep Pro\. Nothing else changes\./.test(problemText), 'Today: the payer sees the failed payment and the date Pro is kept until');
+  ok(await problem.count() === 1, 'only the space Pat pays for shows a payment problem (not Book club)');
+  await p.goto(B + '/app/pro', { waitUntil: 'networkidle' });
+  await p.getByTestId('payment-problem').waitFor({ timeout: 10000 });
+  ok(true, 'the Pro page shows the same banner');
+  await p.getByTestId('payment-problem').getByRole('button', { name: 'Update card' }).click();
+  await p.waitForURL('https://billing.stripe.com/**', { timeout: 10000 });
+  ok(portalBodies.at(-1)?.flow === 'payment_method_update', 'Update card opens Stripe straight on the card form');
+  homePastDue = false;
+  await p.goto(B + '/app', { waitUntil: 'networkidle' });
+  await p.waitForTimeout(500);
+  ok(await p.getByTestId('payment-problem').count() === 0, 'once the card goes through the banner is gone');
 
   ok(errors.length === 0, 'no JavaScript errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
   await b.close();

@@ -1978,7 +1978,7 @@
   "Billing is temporarily unavailable. Please try again.": "Platby jsou dočasně nedostupné. Zkus to znovu.",
   "Checkout could not be opened. Please try again.": "Platbu se nepodařilo otevřít. Zkus to znovu.",
   "Billing could not be opened. Please try again.": "Správu plateb se nepodařilo otevřít. Zkus to znovu.",
-  "Your last payment failed. Update your card in Manage billing within 7 days to keep Pro.": "Poslední platba neprošla. Aktualizuj kartu ve Spravovat platby do 7 dnů, ať ti Pro zůstane.",
+  "Your last payment failed. Update your card in Manage billing within 14 days to keep Pro.": "Poslední platba neprošla. Aktualizuj kartu ve Spravovat platby do 14 dnů, ať ti Pro zůstane.",
   "Pro ends on {date}. You will not be charged again.": "Pro končí {date}. Už ti nic nestrhneme.",
   "Pro ends at the end of this period.": "Pro končí na konci tohoto období.",
   "Renews on {date} for {price}. Cancel any time before then.": "Obnoví se {date} za {price}. Do té doby můžeš kdykoli zrušit.",
@@ -2673,5 +2673,10 @@
     "many": "V prostoru {space} zbývá {n} dne darovaného Pro",
     "other": "V prostoru {space} zbývá {n} dní darovaného Pro"
   },
+  "Your payment for Pro in {space} didn’t go through": "Platba za Pro v prostoru {space} neprošla",
+  "Update your card by {date} to keep Pro. Nothing else changes.": "Aktualizuj kartu do {date}, ať Pro zůstane. Nic jiného se nemění.",
+  "Pro in {space} is off because the payment didn’t go through": "Pro v prostoru {space} je vypnuté, protože platba neprošla",
+  "Update your card and Pro comes back. Everything in {space} stays.": "Aktualizuj kartu a Pro se vrátí. Všechno v prostoru {space} zůstane.",
+  "Update card": "Aktualizovat kartu",
   "Skip to content": "Přeskočit na obsah"
 }
