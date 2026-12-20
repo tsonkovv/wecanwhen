@@ -1,16 +1,16 @@
-# Privacy diff: PostHog EU as processor (WCW-193, WCW-D115) — DRAFT, NOT PUBLISHED
+# Privacy diff: PostHog EU as processor (WCW-193, WCW-D115) — APPROVED 2026-12-20
 
-Status: **waits for Plamen's legal yes.** The English text below is already in `src/app/privacy/page.tsx`, but
-behind `POSTHOG_ON = false`, so the live page does not change. The Czech text is for the Czech notice /
+Status: **Plamen's legal yes 2026-12-20 13:46 UTC** (retention 1 year, IP discard ON, DPA signed). The English text is
+in `src/app/privacy/page.tsx` and shows in the first release built with the PostHog key (`posthogLive`). The Czech text is for the Czech notice /
 reviewer only: legal pages stay English on the site (WCW-D83).
 
-Open points for Plamen or a lawyer (marked ⚠ below):
-- ⚠ PostHog retention period (set in PostHog; the draft has a placeholder).
-- ⚠ PostHog DPA accepted, and the transfer basis for PostHog Inc. (US company; EU hosting in Frankfurt): the draft
-  says it is covered "the same way" as Supabase and Stripe (SCCs in the DPA). Confirm before publishing.
-- ⚠ "We have asked PostHog not to keep your IP address" is only true once "Discard client IP data" is ON.
+Resolved: retention = one year; DPA signed; "Discard client IP data" ON (so the IP sentence is true). Transfers:
+PostHog, Inc. is a US company; data is stored in the EU (Frankfurt), and the transfer sentence now names PostHog, Inc.
+and points to the signed DPA, which includes the Standard Contractual Clauses, same as Supabase and Stripe.
+Plamen: if the signed DPA relies on something else (e.g. the EU-US Data Privacy Framework only), tell us and we change
+that one sentence.
 
-## English (as coded, shown only when POSTHOG_ON)
+## English (as coded; live in the first release built with the key)
 
 ### The short version — bullet replaced
 - **Before:** No cookies, no analytics, no ad trackers. We count steps in the app as plain daily totals, with nothing that identifies you.
@@ -33,7 +33,7 @@ We never send your name, email, account, the people in your spaces, your plans, 
 what you type, the full page address or the page you came from. We do not record your screen, we do not create a
 profile of you, and we have asked PostHog not to keep your IP address or look up your location. If the app crashes,
 the error type and the code line are sent, with emails, numbers and link details removed. PostHog keeps these events
-for ⚠[retention] and then deletes them.
+for one year and then deletes them.
 
 *(Followed by: “Your choice on this device: … [Turn analytics on / off]”.)*
 
@@ -49,7 +49,7 @@ again. Tapping “No”, or turning analytics off above, removes PostHog’s sto
 - **PostHog** (PostHog Inc.): anonymous usage analytics, only with your yes. Stored in its EU region (Frankfurt, Germany).
 
 ### Transfers outside the EU — added sentence
-- So is PostHog, our analytics provider. ⚠
+- So is PostHog, Inc., our analytics provider, which is also based in the United States: the data processing agreement we signed with it includes the same clauses.
 
 ## Čeština (návrh, pro kontrolu — na webu zůstávají právní stránky anglicky)
 
@@ -73,7 +73,7 @@ verzi aplikace a náhodné ID, které PostHog uchovává v tvém prohlížeči, 
 Nikdy neposíláme tvé jméno, e-mail, účet, lidi ve tvých prostorech, plány, volné časy ani směny, kódy odkazů, co
 píšeš, celou adresu stránky ani stránku, ze které jsi přišel/přišla. Nenahráváme tvou obrazovku, nevytváříme tvůj
 profil a požádali jsme PostHog, aby neuchovával tvou IP adresu ani neurčoval tvou polohu. Když aplikace spadne, pošle
-se typ chyby a řádek kódu, bez e-mailů, čísel a údajů z odkazu. PostHog tyto události uchovává ⚠[doba] a pak je smaže.
+se typ chyby a řádek kódu, bez e-mailů, čísel a údajů z odkazu. PostHog tyto události uchovává jeden rok a pak je smaže.
 
 ### Cookies a úložiště v zařízení — nový odstavec
 Jedinou výjimkou je analytika: až po klepnutí na „Ano“ si PostHog ukládá v prohlížeči náhodné ID a vlastní nastavení
@@ -82,11 +82,11 @@ nebo vypnutí analytiky výše úložiště PostHogu smaže.
 
 ### Právní základy — nová odrážka
 Analytika s PostHog: tvůj souhlas (čl. 6 odst. 1 písm. a) GDPR a pravidla souhlasu pro ukládání informací do
-zařízení, § 89 odst. 3 zákona o elektronických komunikacích ⚠). Souhlas můžeš kdykoli odvolat na této stránce; to
+zařízení, § 89 odst. 3 zákona o elektronických komunikacích). Souhlas můžeš kdykoli odvolat na této stránce; to
 nemá vliv na to, co bylo odesláno předtím.
 
 ### Kdo nám pomáhá — nová odrážka
 **PostHog** (PostHog Inc.): anonymní analytika používání, jen s tvým souhlasem. Uloženo v oblasti EU (Frankfurt, Německo).
 
 ### Předávání mimo EU — doplněná věta
-Stejně tak PostHog, náš poskytovatel analytiky. ⚠
+Stejně tak PostHog, Inc., náš poskytovatel analytiky, který sídlí rovněž ve Spojených státech: smlouva o zpracování údajů, kterou jsme s ním uzavřeli, obsahuje tytéž doložky.

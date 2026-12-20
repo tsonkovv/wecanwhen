@@ -1,9 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { eventOfStep, PH_EVENTS, POSTHOG_HOST, POSTHOG_ON, scrubEvent, scrubText, surfaceOf, validKey, parseConsent } from "./posthog";
+import { eventOfStep, PH_EVENTS, POSTHOG_HOST, POSTHOG_ON, posthogLive, scrubEvent, scrubText, surfaceOf, validKey, parseConsent } from "./posthog";
 
 describe("PostHog Phase 1a (WCW-193)", () => {
-  it("is off until the founder's yes, and only ever the EU host", () => {
-    expect(POSTHOG_ON).toBe(false);
+  it("is live only with the switch (or a preview) AND a project key, and only ever the EU host", () => {
+    expect(POSTHOG_ON).toBe(true); // Plamen's legal yes 2026-12-20
+    expect(posthogLive(undefined, false)).toBe(false); // switch on, no key in the build: off
+    expect(posthogLive("", false)).toBe(false);
+    expect(posthogLive("phc_abcdEFGH1234", false)).toBe(true);
+    expect(posthogLive("phc_abcdEFGH1234", false, false)).toBe(false); // rollback
+    expect(posthogLive("phc_abcdEFGH1234", true, false)).toBe(true); // preview build
     expect(POSTHOG_HOST).toBe("https://eu.i.posthog.com");
   });
 
