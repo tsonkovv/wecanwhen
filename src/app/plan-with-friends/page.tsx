@@ -21,7 +21,7 @@ export default function PlanWithFriends() {
       </p>
       <div className="lp-cta-row">
         <Link href="/t" className="lp-btn">Make a free-time link</Link>
-        <Link href="/app" className="lp-btn lp-btn-ghost">Plan with your group</Link>
+        <Link href="/app?for=friends" className="lp-btn lp-btn-ghost">Plan with your group</Link>
       </div>
 
       <h2>One link instead of a long thread</h2>

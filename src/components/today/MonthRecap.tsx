@@ -41,16 +41,19 @@ function rowsOf(r: Recap) {
   ];
 }
 
+/** Last month's recap when it is due and not seen on this device, or null (also used by the weekly card). */
+export function recapFor(s: State, today: string): Recap | null {
+  const month = recapMonthFor(today);
+  if (!month) return null;
+  try { if (localStorage.getItem(SEEN) === month) return null; } catch {}
+  const shared = new Map(s.spaces.filter((sp) => sp.kind !== "personal" && sp.members.some((m) => m.id !== ME)).map((sp) => [sp.id, sp.members.length] as const));
+  const r = monthRecap(s.events.filter((e) => !e.allDay), shared, loadKept(), month, loadPaused());
+  return r.plans > 0 ? r : null;
+}
+
 export function MonthRecap({ s, today }: { s: State; today: string }) {
   const showToast = useToast();
-  const [recap] = useState(() => {
-    const month = recapMonthFor(today);
-    if (!month) return null;
-    try { if (localStorage.getItem(SEEN) === month) return null; } catch {}
-    const shared = new Map(s.spaces.filter((sp) => sp.kind !== "personal" && sp.members.some((m) => m.id !== ME)).map((sp) => [sp.id, sp.members.length] as const));
-    const r = monthRecap(s.events.filter((e) => !e.allDay), shared, loadKept(), month, loadPaused());
-    return r.plans > 0 ? r : null;
-  });
+  const [recap] = useState(() => recapFor(s, today));
   const [gone, setGone] = useState(false);
   const [busy, setBusy] = useState(false);
   if (!recap || gone) return null;

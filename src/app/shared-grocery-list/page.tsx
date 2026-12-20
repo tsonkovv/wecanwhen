@@ -20,7 +20,7 @@ export default function SharedGroceryList() {
         A shared list fixes that, as long as everyone can add to it in a second.
       </p>
       <div className="lp-cta-row">
-        <Link href="/app" className="lp-btn">Start our list</Link>
+        <Link href="/app?for=household" className="lp-btn">Start our list</Link>
       </div>
 
       <h2>Adding takes a second</h2>
@@ -38,7 +38,7 @@ export default function SharedGroceryList() {
       <h2>What it costs</h2>
       <p>Shared lists are free, with no ads. Works in the browser and installs to your Home Screen; no app store needed.</p>
       <div className="lp-cta-row">
-        <Link href="/app" className="lp-btn">Make our grocery list</Link>
+        <Link href="/app?for=household" className="lp-btn">Make our grocery list</Link>
       </div>
     </LegalPage>
   );

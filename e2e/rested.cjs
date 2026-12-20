@@ -70,6 +70,9 @@ async function run(b, opts, tag) {
   if (await best.count()) {
     const t = await best.innerText();
     ok(/Golden hour/.test(t) && /Best start 18:00/.test(t), `${tag}: Pro names the golden hour, 18:00`);
+    // Simplify item 6 (WCW-185): why it's the best bet and the what-if sit on the best card, one door.
+    ok(await best.getByTestId('best-why').isVisible() && await best.getByRole('button', { name: 'What if I take a shift or swap one?' }).isVisible(), `${tag}: the best card says why and holds the what-if`);
+    ok(await p.getByRole('button', { name: 'What if I take a shift or swap one?' }).count() === 1, `${tag}: no second what-if button below`);
     await best.getByRole('button', { name: 'Plan' }).click();
     const dialog = p.getByRole('dialog');
     await dialog.waitFor();
@@ -104,6 +107,11 @@ async function run(b, opts, tag) {
     await p.getByRole('button', { name: 'Undo' }).first().click();
     await p.waitForTimeout(300);
     ok(/13:00\W*–\W*23:00/.test(await conf.innerText()), `${tag}: Undo puts it back`);
+
+    // The deep link still opens it (Simplify item 6).
+    await p.goto(B + '/app/find-time?whatif=1');
+    await p.getByTestId('what-if').waitFor();
+    ok(true, `${tag}: /app/find-time?whatif=1 opens the what-if`);
   } else {
     ok(true, `${tag}: without Pro, no what-if simulator`);
   }

@@ -27,8 +27,10 @@ const tick = async (loc) => { await loc.evaluate((e) => e.scrollIntoView({ block
   ok(await p.getByText('Try the demo').count() === 0, 'landing leads to the app, not a demo (WCW-043)');
 
   // Onboarding
-  // The hero's sign-up button ("Start free" since Website v2; it said "Start planning" where accounts are off).
-  await p.click('.lp-cta-row a:has-text("Start free")');
+  // Simplify item 1 (WCW-185): one main button (the link); the planner door is the small line under it
+  // ("Start planning — it’s free" where accounts are off, "Already have an account? Sign in" where they are on).
+  ok(await p.locator('.lp-poster .lp-cta-row a').count() === 1, 'one main button in the hero');
+  await p.click('.lp-poster .lp-account-line a');
   await p.waitForURL('**/app');
   await p.getByLabel('What should we call you?').fill('Pat');
   await p.waitForFunction(() => document.title === 'Welcome to WeCanWhen');

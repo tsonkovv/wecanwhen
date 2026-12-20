@@ -20,7 +20,7 @@ export default function SplitTripCosts() {
         another to split the bill afterwards. {BRAND.name} keeps the dates, the people and the money together.
       </p>
       <div className="lp-cta-row">
-        <Link href="/app" className="lp-btn">Start a trip</Link>
+        <Link href="/app?for=trip" className="lp-btn">Start a trip</Link>
         <Link href="/t" className="lp-btn lp-btn-ghost">First, find dates</Link>
       </div>
 
@@ -39,7 +39,7 @@ export default function SplitTripCosts() {
       <h2>What it costs</h2>
       <p>Planning, polls, lists and cost splitting are free, with no ads. Pro adds bigger groups and extras; every shared group can try it free for 7 days, no card.</p>
       <div className="lp-cta-row">
-        <Link href="/app" className="lp-btn">Plan our trip</Link>
+        <Link href="/app?for=trip" className="lp-btn">Plan our trip</Link>
       </div>
     </LegalPage>
   );

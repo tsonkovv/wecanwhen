@@ -23,21 +23,31 @@ import { addDays, atLocal, fmtDayShort, isoFromMs, parseISODate } from "@/lib/da
 import { plansAhead, sundayStep } from "@/lib/domain/sundayMinute";
 import { nextSharedTime } from "@/lib/plan";
 import { togetherLine } from "@/lib/togetherLine";
-import { haptic, setPrefs, usePrefs } from "@/lib/prefs";
+import { haptic, setPrefs, usePrefs, type Prefs } from "@/lib/prefs";
 import { ME, type State } from "@/lib/store";
 import { tr, trn } from "@/lib/i18n";
 import { streakWeeks } from "@/lib/domain/kept";
 import { loadKept, loadPaused, pauseWeek } from "@/lib/kept";
+import { SIMPLIFY } from "@/lib/simplify";
+
+/** Which screen of the minute is due today, or null; `ahead` = shared plans in the coming week (also used by the weekly card). */
+export function minuteFor(s: State, today: string, prefs: Prefs) {
+  const shared = s.spaces.filter((sp) => sp.kind !== "personal" && sp.members.some((m) => m.id !== ME));
+  const ahead = plansAhead(s.events, new Set(shared.map((sp) => sp.id)), atLocal(addDays(today, 1), "00:00"));
+  const weekday = parseISODate(today).getDay();
+  // Simplify item 7 (WCW-185): shift and night workers get it on their first open of the week.
+  const flexible = SIMPLIFY && (prefs.work === "shifts" || prefs.work === "nights");
+  const step = sundayStep({ today, weekday, pref: prefs.sundayMinute, done: prefs.sundayDone, hasCompany: shared.length > 0, plansAhead: ahead.length, flexible });
+  return { step, shared, ahead, weekday };
+}
 
 export function SundayMinute({ s, now, today }: { s: State; now: number; today: string }) {
   const prefs = usePrefs();
   const add = useAdd();
-  const shared = s.spaces.filter((sp) => sp.kind !== "personal" && sp.members.some((m) => m.id !== ME));
-  const ahead = plansAhead(s.events, new Set(shared.map((sp) => sp.id)), atLocal(addDays(today, 1), "00:00"));
   const [screen, setScreen] = useState<"back" | "pick" | "paused">("back");
   const [log] = useState(() => loadKept());
   const [paused, setPaused] = useState(() => loadPaused());
-  const step = sundayStep({ today, weekday: parseISODate(today).getDay(), pref: prefs.sundayMinute, done: prefs.sundayDone, hasCompany: shared.length > 0, plansAhead: ahead.length });
+  const { step, shared, ahead, weekday } = minuteFor(s, today, prefs);
   if (!step) return null;
 
   const weekStart = addDays(today, -6);
@@ -71,7 +81,7 @@ export function SundayMinute({ s, now, today }: { s: State; now: number; today: 
               <>
                 <VStack gap={1}>
                   <Text type="supporting" color="secondary">{tr("Step {n} of 3", { n: 1 })}</Text>
-                  <Text weight="semibold">{tr("Your Sunday minute")}</Text>
+                  <Text weight="semibold">{weekday === 0 ? tr("Your Sunday minute") : tr("Your weekly minute")}</Text>
                   <Text type="supporting" color="secondary" textWrap="pretty">
                     {keptThisWeek > 0 ? trn(keptThisWeek, "This week: {n} plan kept.", "This week: {n} plans kept.") : tr("A quiet week. That’s fine.")}
                     {streakLine ? ` ${streakLine}` : ""}
@@ -113,7 +123,7 @@ export function SundayMinute({ s, now, today }: { s: State; now: number; today: 
             )}
           </VStack>
         </StackItem>
-        {step !== "offer" && <IconButton label={tr("Done for this Sunday")} icon={<Icon icon={glyph("x")} />} variant="ghost" size="md" onClick={done} />}
+        {step !== "offer" && <IconButton label={weekday === 0 ? tr("Done for this Sunday") : tr("Not now")} icon={<Icon icon={glyph("x")} />} variant="ghost" size="md" onClick={done} />}
       </HStack>
     </Card>
   );

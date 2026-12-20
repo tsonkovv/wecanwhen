@@ -5,7 +5,9 @@
  * 7 days (shifts painted or free evenings tapped), then who it's for. No age
  * (funnel brief 2026-12-19). Answers about you go to device prefs only.
  */
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { SIMPLIFY } from "@/lib/simplify";
+import { readEntryKind } from "@/lib/entryKind";
 import { Badge } from "@astryxdesign/core/Badge";
 import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
@@ -151,9 +153,12 @@ export function WeekStep({ mode, value, onChange, repeat, onRepeat, onDone, onSk
  */
 export function WhoForStep({ onCreate, onBack, onKind }: { onCreate: (first: FirstSpace) => void; onBack?: () => void; onKind?: (k: SpaceKind | "solo") => void }) {
   const { session } = useAccount();
-  const [kind, setKindState] = useState<SpaceKind | "solo" | null>(null);
+  // Simplify item 9 (WCW-185): preselected only when the page they came from says who it's for.
+  const [kind, setKindState] = useState<SpaceKind | "solo" | null>(() => (SIMPLIFY ? readEntryKind() : null));
   const [err, setErr] = useState("");
   const setKind = (k: SpaceKind | "solo") => { setKindState(k); setErr(""); onKind?.(k); };
+  // Tell the live preview about a preselected kind once.
+  useEffect(() => { if (kind) onKind?.(kind); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const [people, setPeople] = useState<string[]>([""]);
   const [spaceName, setSpaceName] = useState("");
   const solo = kind === "solo";
