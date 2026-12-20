@@ -52,10 +52,10 @@ export const DEFAULT_TZ = "Europe/Prague";
 /** Free: the three basics (each can be switched off), fixed quiet night, no round-up kinds. */
 export const FREE_QUIET = { from: "22:00", to: "08:00" } as const;
 /**
- * Follow my sleep for people without Pro (WCW-203). Off = it comes with Pro, like own
- * quiet hours (WCW-D66). Plamen's call (plan scope); the app reads the same switch.
+ * Follow my sleep for people without Pro (WCW-203). On = free for everyone (WCW-D121, Plamen
+ * card 2026-12-20). Off would make it Pro like own quiet hours (WCW-D66). The app reads the same switch.
  */
-export const SLEEP_AWARE_FREE = false;
+export const SLEEP_AWARE_FREE = true; // Plamen 2026-12-20 20:15 UTC (card): Follow my sleep for everyone
 const DEFAULTS: Prefs = {
   plans: true, polls: true, whos_in: true, tasks: true, groceries: false, together: true,
   quiet_from: FREE_QUIET.from, quiet_to: FREE_QUIET.to, digest_at: "18:00", tz: DEFAULT_TZ,

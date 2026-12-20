@@ -17,7 +17,7 @@ export const NOTIFY_TYPES: readonly NotifyType[] = ["plans", "polls", "whos_in",
 export const isNotifyType = (v: unknown): v is NotifyType => typeof v === "string" && (NOTIFY_TYPES as readonly string[]).includes(v);
 
 /** Same switch as SLEEP_AWARE_FREE on the server: Follow my sleep without Pro. */
-export const SLEEP_AWARE_FREE = false;
+export const SLEEP_AWARE_FREE = true; // Plamen 2026-12-20 20:15 UTC (card): Follow my sleep for everyone
 export const MAX_PER_DAY_OPTIONS = [1, 2, 3, 5] as const;
 export const DAILY_CAP = 5;
 /** How far ahead quiet stretches are saved. Past that the usual quiet hours apply. */

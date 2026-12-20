@@ -2,7 +2,7 @@
 --
 -- 1. public.notification_prefs gets three choices (existing rows keep today's behaviour):
 --      max_per_day  1–5, default 5 (the old fixed cap). Free for everyone: fewer is always allowed.
---      sleep_aware  Follow my sleep, default off. With Pro (WCW-D66 own quiet hours; switch
+--      sleep_aware  Follow my sleep, default off. Free for everyone (WCW-D121; switch
 --                   SLEEP_AWARE_FREE in supabase/functions/_shared/notify.ts).
 --      quiet_days   {"2026-12-21": [["08:00","15:00"]]}: quiet stretches after the person's own
 --                   night shifts for the next two weeks, written by the app. Clock times only:

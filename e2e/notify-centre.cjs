@@ -3,7 +3,7 @@
 //  - Pro: Follow my sleep shows the next quiet stretch; At most saves; one-tap mute from an
 //    alert (?mute=polls) switches it off, counts an opt-out, Undo brings it back (opt-in).
 //  - Opening the app from an alert (?wcwn=polls) counts one open and tidies the address.
-//  - Free: Follow my sleep is Pro, At most is not.
+//  - Free: Follow my sleep and At most are for everyone (WCW-D121).
 //  - A server without the WCW-203 columns: the page still loads and saves, the new card hides.
 // SHOTS=dir keeps screenshots (390 px light/dark, 320 px, Czech, free).
 const { chromium, devices } = require('playwright');
@@ -173,7 +173,8 @@ const shot = async (page, name) => {
   await F.page.goto(B + '/app/notifications');
   await F.page.getByText('Shifts and sleep').waitFor({ timeout: 20000 });
   const fs2 = F.page.getByRole('switch', { name: /Follow my sleep/ });
-  ok(await fs2.isDisabled(), 'free: Follow my sleep is Pro');
+  ok(await fs2.isEnabled(), 'free: Follow my sleep is for everyone (Plamen 2026-12-20)');
+  ok(!(await F.page.getByText('Shifts and sleep').locator('..').getByText('Pro', { exact: true }).count()), 'free: no Pro badge on Shifts and sleep');
   ok(await F.page.getByRole('combobox', { name: 'At most' }).isEnabled(), 'free: At most is for everyone');
   await shot(F.page, 'centre-free-light-390');
   await F.ctx.close();

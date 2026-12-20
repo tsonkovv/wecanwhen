@@ -1,6 +1,6 @@
 /** Push rules (WCW-059, WCW-D66): ../functions/_shared/notify.ts. */
 import { describe, expect, it } from "vitest";
-import { compose, decide, effectivePrefs, inQuiet, inSleep, localClock, openUrl, safeUrl, type Item } from "../functions/_shared/notify";
+import { compose, decide, effectivePrefs, inQuiet, inSleep, localClock, openUrl, safeUrl, SLEEP_AWARE_FREE, type Item } from "../functions/_shared/notify";
 
 const at = (s: string) => new Date(s);
 let n = 0;
@@ -112,7 +112,7 @@ describe("preference centre (WCW-203)", () => {
     expect(effectivePrefs({ max_per_day: 0 }, false).max_per_day).toBe(1);
   });
   const sleep = { sleep_aware: true, quiet_days: { "2026-12-15": [["08:00", "17:30"]] as [string, string][] } };
-  it("follow my sleep holds alerts after a night shift (Pro)", () => {
+  it("follow my sleep holds alerts after a night shift", () => {
     // 16:05 Prague: inside the 08:00–17:30 stretch.
     const held = decide([item({ kind: "poll_new" })], ctx({ pro: true, prefs: sleep }));
     expect(held).toMatchObject({ message: null, sent: [], dropped: [] });
@@ -121,8 +121,10 @@ describe("preference centre (WCW-203)", () => {
     // Another day: usual hours only.
     expect(decide([item({ kind: "poll_new", due_at: "2026-12-16T14:00:00Z" })], ctx({ pro: true, prefs: sleep, now: at("2026-12-16T15:05:00Z") })).message).not.toBeNull();
   });
-  it("follow my sleep needs Pro while SLEEP_AWARE_FREE is off, and keeps the night quiet", () => {
-    expect(decide([item({ kind: "poll_new" })], ctx({ prefs: sleep })).message).not.toBeNull();
+  it("follow my sleep is for everyone (SLEEP_AWARE_FREE, Plamen 2026-12-20), and keeps the night quiet", () => {
+    expect(SLEEP_AWARE_FREE).toBe(true);
+    expect(decide([item({ kind: "poll_new" })], ctx({ prefs: sleep })).message).toBeNull();
+    expect(decide([item({ kind: "poll_new" })], ctx({ prefs: { ...sleep, sleep_aware: false } })).message).not.toBeNull();
     expect(decide([item({ kind: "poll_new" })], ctx({ pro: true, prefs: sleep, now: at("2026-12-15T23:30:00Z") })).message).toBeNull();
   });
   it("a stretch to midnight ends at 24:00", () => {
