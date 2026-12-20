@@ -532,7 +532,7 @@ function AvailabilityEditor({ s, spaceId, memberId, date }: { s: State; spaceId:
                 key={a.id}
                 startContent={<Badge variant={a.status === "free" ? "success" : "warning"} label={a.status === "free" ? tr("Free") : tr("Busy")} />}
                 label={<Text hasTabularNumbers>{fmtTime(a.start)}–{fmtTime(a.end)}</Text>}
-                description={imported.has(a.id) ? tr("Imported from your calendar") : undefined}
+                description={imported.has(a.id) ? tr("Imported") : undefined}
                 endContent={<IconButton label={tr("Remove")} variant="ghost" size="lg" icon={<Icon icon={glyph("x")} />} onClick={() => actions.deleteAvailability(a.id)} />}
               />
             ))}
