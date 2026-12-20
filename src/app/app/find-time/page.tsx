@@ -250,7 +250,7 @@ export default function FindTimePage() {
           <VStack gap={2}>{confirmed.map(windowCard)}</VStack>
         )}
         {pro && space.members.length >= 2 && (
-          <span><Button variant="secondary" size="md" label={tr("What if I take a shift or swap one?")} onClick={() => setWhatIf(true)} /></span>
+          <span><Button variant="secondary" size="md" label={tr("What if…?")} onClick={() => setWhatIf(true)} /></span>
         )}
       </VStack>
 

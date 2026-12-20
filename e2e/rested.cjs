@@ -81,7 +81,7 @@ async function run(b, opts, tag) {
   await shot(p, `rested-${tag}-find-time.png`, conf);
 
   // ---------- B2 what-if simulator (Pro) ----------
-  const wi = p.getByRole('button', { name: 'What if I take a shift or swap one?' });
+  const wi = p.getByRole('button', { name: 'What if…?' });
   if (await wi.count()) {
     const count = () => p.evaluate(() => JSON.parse(localStorage.getItem('wcw-data-v1')).availability.length);
     const n0 = await count();
@@ -94,9 +94,9 @@ async function run(b, opts, tag) {
     ok(/17:00\W*–\W*23:00/.test(wt), `${tag}: what-if shows the evening an extra shift would cost`);
     ok(await count() === n0, `${tag}: trying a change saves nothing`);
     await shot(p, `rested-${tag}-what-if.png`, sheet);
-    await sheet.getByRole('radio', { name: 'Swap it off' }).click();
+    await sheet.getByRole('radio', { name: 'Day off' }).click();
     await sheet.getByText(/No change to your time together|You’d gain/).first().waitFor();
-    await sheet.getByRole('radio', { name: 'Extra shift' }).click();
+    await sheet.getByRole('radio', { name: '+ Shift' }).click();
     await sheet.getByRole('button', { name: 'Make the change' }).click();
     await p.getByText('Changed. Everyone sees your new times.').first().waitFor();
     const confAfter = await conf.innerText();
