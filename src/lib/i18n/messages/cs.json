@@ -2454,7 +2454,7 @@
   "Choose a gift": "Vyber dárek",
   "Gift": "Dárek",
   "365 days of Pro from the day they use the code.": "365 dní Pro ode dne, kdy kód použijí.",
-  "Founding lifetime: Pro with no end date. Uses one of the 300 founding places.": "Zakladatelské navždy: Pro bez konce. Zabere jedno z 300 zakladatelských míst.",
+  "Founding lifetime: Pro with no end date. Uses one of the 300 founding places.": "Zakladatelské Pro navždy: bez konce. Zabere jedno z 300 zakladatelských míst.",
   "Sign in to give Pro": "Přihlas se a daruj Pro",
   "Payment is handled by Stripe. The final price, including any VAT, is shown before you pay. After paying you get a gift code to send.": "Platbu zajišťuje Stripe. Konečnou cenu včetně případného DPH uvidíš před zaplacením. Po zaplacení dostaneš dárkový kód k odeslání.",
   "Not used yet? Ask within 14 days and we refund it in full.": "Zatím nepoužitý? Napiš nám do 14 dnů a vrátíme celou částku.",
@@ -2672,5 +2672,6 @@
     "few": "V prostoru {space} zbývají {n} dny darovaného Pro",
     "many": "V prostoru {space} zbývá {n} dne darovaného Pro",
     "other": "V prostoru {space} zbývá {n} dní darovaného Pro"
-  }
+  },
+  "Skip to content": "Přeskočit na obsah"
 }

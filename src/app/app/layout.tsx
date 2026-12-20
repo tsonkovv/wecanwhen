@@ -19,6 +19,7 @@ import { LaunchCurtain } from "@/components/app/LaunchCurtain";
 import { JoinMoments } from "@/components/app/JoinMoments";
 import { ProMoments } from "@/components/app/ProMoments";
 import { RotaAutofill } from "@/components/app/RotaAutofill";
+import { SkipLink } from "@/components/app/SkipLink";
 import { Suspense } from "react";
 
 export const metadata: Metadata = {
@@ -32,7 +33,7 @@ export default function AppLayout({ children }: LayoutProps<"/app">) {
       <LaunchCurtain />
       <AddProvider>
         <div className="shell">
-          <a href="#main" className="sr-only">Skip to content</a>
+          <SkipLink />
           <Nav />
           <CloudSync />
           <StartScreen />
