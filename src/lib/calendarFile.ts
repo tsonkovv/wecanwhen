@@ -1,6 +1,7 @@
 "use client";
 import { icsFileName, planToIcs, type IcsPlan } from "./domain/ics";
 import type { CalEvent } from "./store";
+import { countImport } from "./importCount";
 
 /**
  * Saves a plan as an .ics file that Apple, Google and Outlook calendars can open
@@ -16,4 +17,6 @@ export function downloadPlanIcs(e: CalEvent | IcsPlan) {
   a.remove();
   // Safari may still be reading the blob right after click().
   setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
+  // WCW-198: one aggregate count, nothing about the plan.
+  countImport({ event: "ics_exported" });
 }

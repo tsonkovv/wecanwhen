@@ -422,7 +422,6 @@
   "Nothing to copy: add a time to this day first, or the later days are already filled in.": "Нічого копіювати: спершу додай час до цього дня, або наступні дні вже заповнені.",
   "Next day": "Наступний день",
   "Next: {who}": "Далі: {who}",
-  "No timed events in the next 4 weeks were found in that file.": "У файлі немає подій з часом на наступні 4 тижні.",
   "Plan it": "Запланувати",
   "“{title}” is in the calendar": "«{title}» у календарі",
   "View": "Переглянути",
@@ -432,12 +431,9 @@
   "Add poll": "Додати опитування",
   "That file is over 5 MB. Export a shorter date range and try again.": "Файл більший за 5 МБ. Експортуй коротший період і спробуй ще раз.",
   "This isn’t a calendar file. Export an .ics file from your calendar app and try again.": "Це не файл календаря. Експортуй файл .ics зі свого календаря і спробуй ще раз.",
-  "Couldn’t read that file. Export an .ics file from your calendar app and try again.": "Не вдалося прочитати файл. Експортуй файл .ics зі свого календаря і спробуй ще раз.",
-  "Pick an .ics file from Apple, Google or Outlook calendar. It’s read on this phone: only when you’re busy is saved for the next 4 weeks, never what the events are.": "Вибери файл .ics з календаря Apple, Google чи Outlook. Він читається на цьому телефоні: на наступні 4 тижні зберігається лише зайнятий час, ніколи не що це за події.",
   "Count the rest of 08:00–22:00 as free": "Решту часу 08:00–22:00 вважати вільним",
   "Skips days where you already said when you’re free.": "Пропускає дні, де вільний час уже вказано.",
   "Choose calendar file": "Вибрати файл календаря",
-  "Google: Settings → Import & export → Export. Apple: Calendar on a Mac → File → Export. Outlook: Save calendar.": "Google: Налаштування → Імпорт і експорт → Експорт. Apple: Календар на Mac → Файл → Експортувати. Outlook: Зберегти календар.",
   "Time together": "Час разом",
   "What’s the plan?": "Що плануєте?",
   "Dinner, walk, movie night…": "Вечеря, прогулянка, вечір кіно…",
@@ -477,30 +473,6 @@
     "few": "Створити опитування з {n} часами",
     "many": "Створити опитування з {n} часами",
     "other": "Створити опитування з {n} часу"
-  },
-  "{n} all-day": {
-    "one": "{n} на весь день",
-    "few": "{n} на весь день",
-    "many": "{n} на весь день",
-    "other": "{n} на весь день"
-  },
-  "{n} marked free": {
-    "one": "{n} позначена як вільна",
-    "few": "{n} позначені як вільні",
-    "many": "{n} позначених як вільні",
-    "other": "{n} позначених як вільні"
-  },
-  "Added {n} busy times for the next 4 weeks (skipped {skipped}). Only “busy” was saved.": {
-    "one": "Додано {n} зайнятий час на наступні 4 тижні (пропущено: {skipped}). Збережено лише «зайнято».",
-    "few": "Додано {n} зайняті часи на наступні 4 тижні (пропущено: {skipped}). Збережено лише «зайнято».",
-    "many": "Додано {n} зайнятих часів на наступні 4 тижні (пропущено: {skipped}). Збережено лише «зайнято».",
-    "other": "Додано {n} зайнятого часу на наступні 4 тижні (пропущено: {skipped}). Збережено лише «зайнято»."
-  },
-  "Added {n} busy times for the next 4 weeks. Only “busy” was saved.": {
-    "one": "Додано {n} зайнятий час на наступні 4 тижні. Збережено лише «зайнято».",
-    "few": "Додано {n} зайняті часи на наступні 4 тижні. Збережено лише «зайнято».",
-    "many": "Додано {n} зайнятих часів на наступні 4 тижні. Збережено лише «зайнято».",
-    "other": "Додано {n} зайнятого часу на наступні 4 тижні. Збережено лише «зайнято»."
   },
   "{n} times from Find time. The winner goes straight into the calendar.": {
     "one": "{n} час із Знайти час. Переможець одразу потрапить у календар.",
@@ -2678,5 +2650,199 @@
   "Pro in {space} is off because the payment didn’t go through": "Pro у просторі {space} вимкнено, бо оплата не пройшла",
   "Update your card and Pro comes back. Everything in {space} stays.": "Онови картку, і Pro повернеться. Усе в просторі {space} залишиться.",
   "Update card": "Оновити картку",
-  "Skip to content": "Перейти до вмісту"
+  "Skip to content": "Перейти до вмісту",
+  "Imported from your calendar": "Завантажено з твого календаря",
+  "That file has too many events or rows to read here. Export a shorter date range and try again.": "У файлі забагато подій або рядків. Експортуй коротший період і спробуй ще раз.",
+  "That file is empty. Export it again and try once more.": "Файл порожній. Експортуй його знову і спробуй ще раз.",
+  "We couldn’t find columns in that file. Use the rota template, or save it from your spreadsheet as .csv.": "Ми не знайшли стовпців у файлі. Скористайся шаблоном графіка або збережи таблицю як .csv.",
+  "Couldn’t read that file. Nothing was saved. Try exporting it again.": "Не вдалося прочитати файл. Нічого не збережено. Спробуй експортувати його знову.",
+  "Your busy times are in": "Твій зайнятий час уже тут",
+  "Your people see “busy”, never what it is. Each one is marked as imported in Find time, where you can change or remove it.": "Твої люди бачать «зайнято», але ніколи що саме. У «Знайти час» кожен такий запис позначено як завантажений, там його можна змінити або видалити.",
+  "Undo import": "Скасувати завантаження",
+  "Bring in your calendar": "Завантаж свій календар",
+  "Keep the calendar you already use. We read when you’re busy, so Find time can work around it.": "Залишайся зі своїм календарем. Ми прочитаємо, коли ти зайнятий, і «Знайти час» це врахує.",
+  "What we read and keep": "Що ми читаємо і зберігаємо",
+  "Read on this device: the file isn’t uploaded or saved.": "Читається на цьому пристрої: файл нікуди не надсилається і не зберігається.",
+  "Kept: when you’re busy (start and end), for the next 4 to 12 weeks.": "Зберігаємо: коли ти зайнятий (початок і кінець), на наступні 4–12 тижнів.",
+  "Never kept: titles, notes, places, people, links or calendar names.": "Ніколи не зберігаємо: назви, нотатки, місця, людей, посилання чи назви календарів.",
+  "Your people see “busy”. Delete all imported times here, any time.": "Твої люди бачать «зайнято». Увесь завантажений час можна будь-коли видалити тут.",
+  "What to bring in": "Що завантажити",
+  "Calendar app": "Календар",
+  "Shift rota": "Графік змін",
+  "Your calendar": "Твій календар",
+  "On a computer, open calendar.google.com → Settings → Import & export.": "На комп’ютері відкрий calendar.google.com → Налаштування → Імпорт і експорт.",
+  "Tap Export. You get a .zip: open it and pick the .ics file of your calendar.": "Натисни «Експортувати». Ти отримаєш .zip: відкрий його і вибери файл .ics свого календаря.",
+  "On a Mac, open Calendar and select the calendar on the left.": "На Mac відкрий «Календар» і вибери календар ліворуч.",
+  "Choose File → Export → Export… and save the .ics file.": "Вибери Файл → Експортувати → Експортувати… і збережи файл .ics.",
+  "In Outlook on a computer, open the calendar → File → Save Calendar.": "В Outlook на комп’ютері відкрий календар → Файл → Зберегти календар.",
+  "Pick a date range and Full details or Availability only, then save the .ics file.": "Вибери період і «Усі відомості» або «Лише доступність», потім збережи файл .ics.",
+  "Send the file to this phone (or open WeCanWhen on that computer) and choose it below.": "Надішли файл на цей телефон (або відкрий WeCanWhen на тому комп’ютері) і вибери його нижче.",
+  "A .csv with one row per shift: date, start, end and type. Semicolons, Czech dates like 4. 1. 2027 and Czech column names work too.": "Файл .csv, один рядок на зміну: дата, початок, кінець і тип. Крапки з комою, дати на кшталт 4. 1. 2027 і чеські назви стовпців теж працюють.",
+  "Download the rota template": "Завантажити шаблон графіка",
+  "Night shifts that end the next morning stay one block. Days off can say “off” or “volno”.": "Нічна зміна, що закінчується вранці, лишається одним блоком. Вихідні можна позначити «off» або «вихідний».",
+  "Choose a file": "Вибрати файл",
+  "Choose rota file": "Вибрати файл графіка",
+  "Nothing is saved until you check it and tap Keep. This is a copy, not a live link: import again when your calendar changes.": "Нічого не збережеться, доки ти не перевіриш і не натиснеш «Зберегти». Це копія, а не постійний зв’язок: завантаж знову, коли календар зміниться.",
+  "Imported times": "Завантажений час",
+  "Rota": "Графік",
+  "Imported {date}": "Завантажено {date}",
+  "Deleting removes only imported times, for everyone in your spaces. What you painted or added yourself stays.": "Видалення прибирає лише завантажений час, для всіх у твоїх просторах. Те, що ти розфарбував чи додав сам, лишається.",
+  "Date column": "Стовпець з датою",
+  "Start column": "Стовпець з початком",
+  "End column": "Стовпець з кінцем",
+  "Shift type column": "Стовпець з типом зміни",
+  "None": "Немає",
+  "Help us read your rota": "Допоможи нам прочитати твій графік",
+  "We don’t guess. Tell us what these mean once, then check the preview.": "Ми не вгадуємо. Скажи один раз, що це означає, і перевір попередній перегляд.",
+  "Which column is which?": "Який стовпець що означає?",
+  "First rows: {rows}": "Перші рядки: {rows}",
+  "How are the dates written?": "Як записані дати?",
+  "Date order": "Порядок у даті",
+  "Day first (31/12)": "Спочатку день (31/12)",
+  "Month first (12/31)": "Спочатку місяць (12/31)",
+  "What times are these shifts?": "О котрій ці зміни?",
+  "Show the preview": "Показати попередній перегляд",
+  "Some repeating events were too complex: only their first times were read. Check them in Find time.": "Деякі повторювані події були надто складні: ми прочитали лише їхній перший раз. Перевір їх у «Знайти час».",
+  "Check before keeping": "Перевір перед збереженням",
+  "Nothing is saved yet.": "Поки нічого не збережено.",
+  "{from} – {to}, from {source}": "{from} – {to}, з {source}",
+  "your calendar file": "твого файлу календаря",
+  "your rota": "твого графіка",
+  "No busy times in the next {n} weeks.": "Жодного зайнятого часу на найближчі тижні ({n}).",
+  "Calendars in the file: {names} (shown here only, not kept)": "Календарі у файлі: {names} (видно лише тут, не зберігаються)",
+  "From today to {date}: only busy times in these {n} weeks are kept.": "Від сьогодні до {date}: зберігаємо лише зайнятий час за цей період ({n} тиж.).",
+  "Per week": "По тижнях",
+  "Week of {date}": "Тиждень від {date}",
+  "free so far": "поки вільно",
+  "Also count as busy": "Також вважати зайнятим",
+  "All-day events": "Події на весь день",
+  "Maybe (tentative) events": "Можливі (попередні) події",
+  "Events marked “free”": "Події з позначкою «вільний»",
+  "Cancelled events are always left out.": "Скасовані події завжди пропускаємо.",
+  "Last import from this kind of file": "Попереднє завантаження з такого файлу",
+  "Replace it": "Замінити",
+  "Add to it": "Додати до нього",
+  "Nothing to keep": "Нічого зберігати",
+  "Only start, end and “busy” are kept, never what the events are. Your own painted times stay as they are.": "Зберігаємо лише початок, кінець і «зайнято», ніколи що це за події. Твій розфарбований час лишається як є.",
+  "Cancel and discard the file": "Скасувати й відкинути файл",
+  "I keep a calendar app: bring it in after setup": "У мене є календар: завантажу його після налаштування",
+  "Hidden. Import a calendar any time from Find time.": "Приховано. Календар можна будь-коли завантажити в «Знайти час».",
+  "Already use a calendar or a rota?": "Уже маєш календар або графік?",
+  "Bring in when you’re busy from Google, Apple, Outlook or a rota file. Only busy times are kept, never what they are.": "Завантаж, коли ти зайнятий, з Google, Apple, Outlook або файлу графіка. Зберігаємо лише зайнятий час, ніколи що саме.",
+  "Bring in my calendar": "Завантажити мій календар",
+  "Deleted {n} imported times. Your own times are untouched.": {
+    "one": "Видалено {n} завантажений запис. Твої власні не змінено.",
+    "few": "Видалено {n} завантажені записи. Твої власні не змінено.",
+    "many": "Видалено {n} завантажених записів. Твої власні не змінено.",
+    "other": "Видалено {n} завантаженого запису. Твої власні не змінено."
+  },
+  "{n} busy times kept": {
+    "one": "Збережено {n} зайнятий проміжок",
+    "few": "Збережено {n} зайняті проміжки",
+    "many": "Збережено {n} зайнятих проміжків",
+    "other": "Збережено {n} зайнятого проміжку"
+  },
+  "{n} times": {
+    "one": "{n} запис",
+    "few": "{n} записи",
+    "many": "{n} записів",
+    "other": "{n} запису"
+  },
+  "{n} were in your last import: they’re replaced, not doubled.": {
+    "one": "{n} був у попередньому завантаженні: його замінено, не продубльовано.",
+    "few": "{n} були в попередньому завантаженні: їх замінено, не продубльовано.",
+    "many": "{n} були в попередньому завантаженні: їх замінено, не продубльовано.",
+    "other": "{n} були в попередньому завантаженні: їх замінено, не продубльовано."
+  },
+  "{n} were in your last import already.": {
+    "one": "{n} уже був у попередньому завантаженні.",
+    "few": "{n} уже були в попередньому завантаженні.",
+    "many": "{n} уже були в попередньому завантаженні.",
+    "other": "{n} уже були в попередньому завантаженні."
+  },
+  "{n} duplicates merged.": {
+    "one": "Об’єднано {n} дублікат.",
+    "few": "Об’єднано {n} дублікати.",
+    "many": "Об’єднано {n} дублікатів.",
+    "other": "Об’єднано {n} дубліката."
+  },
+  "{n} events had no start time, so they were left out.": {
+    "one": "{n} подія не мала початку, тож її пропущено.",
+    "few": "{n} події не мали початку, тож їх пропущено.",
+    "many": "{n} подій не мали початку, тож їх пропущено.",
+    "other": "{n} події не мали початку, тож їх пропущено."
+  },
+  "{n} events had no end time, so they were left out.": {
+    "one": "{n} подія не мала кінця, тож її пропущено.",
+    "few": "{n} події не мали кінця, тож їх пропущено.",
+    "many": "{n} подій не мали кінця, тож їх пропущено.",
+    "other": "{n} події не мали кінця, тож їх пропущено."
+  },
+  "{n} times couldn’t be read, so they were left out.": {
+    "one": "{n} час не вдалося прочитати, тож його пропущено.",
+    "few": "{n} часи не вдалося прочитати, тож їх пропущено.",
+    "many": "{n} часів не вдалося прочитати, тож їх пропущено.",
+    "other": "{n} часу не вдалося прочитати, тож їх пропущено."
+  },
+  "{n} rows had a date we couldn’t read.": {
+    "one": "{n} рядок мав дату, яку ми не прочитали.",
+    "few": "{n} рядки мали дату, яку ми не прочитали.",
+    "many": "{n} рядків мали дату, яку ми не прочитали.",
+    "other": "{n} рядка мали дату, яку ми не прочитали."
+  },
+  "{n} rows had no start or end time.": {
+    "one": "{n} рядок не мав початку або кінця.",
+    "few": "{n} рядки не мали початку або кінця.",
+    "many": "{n} рядків не мали початку або кінця.",
+    "other": "{n} рядка не мали початку або кінця."
+  },
+  "{n} cancelled events left out.": {
+    "one": "Пропущено {n} скасовану подію.",
+    "few": "Пропущено {n} скасовані події.",
+    "many": "Пропущено {n} скасованих подій.",
+    "other": "Пропущено {n} скасованої події."
+  },
+  "{n} days off left free.": {
+    "one": "{n} вихідний лишається вільним.",
+    "few": "{n} вихідні лишаються вільними.",
+    "many": "{n} вихідних лишаються вільними.",
+    "other": "{n} вихідного лишаються вільними."
+  },
+  "{n} busy times": {
+    "one": "{n} зайнятий проміжок",
+    "few": "{n} зайняті проміжки",
+    "many": "{n} зайнятих проміжків",
+    "other": "{n} зайнятого проміжку"
+  },
+  "{n} busy": {
+    "one": "{n} зайнято",
+    "few": "{n} зайнято",
+    "many": "{n} зайнято",
+    "other": "{n} зайнято"
+  },
+  "{n} in this file, like birthdays or holidays": {
+    "one": "{n} у файлі, як-от дні народження чи свята",
+    "few": "{n} у файлі, як-от дні народження чи свята",
+    "many": "{n} у файлі, як-от дні народження чи свята",
+    "other": "{n} у файлі, як-от дні народження чи свята"
+  },
+  "{n} in this file": {
+    "one": "{n} у файлі",
+    "few": "{n} у файлі",
+    "many": "{n} у файлі",
+    "other": "{n} у файлі"
+  },
+  "Keep {n} busy times": {
+    "one": "Зберегти {n} зайнятий проміжок",
+    "few": "Зберегти {n} зайняті проміжки",
+    "many": "Зберегти {n} зайнятих проміжків",
+    "other": "Зберегти {n} зайнятого проміжку"
+  },
+  "Find time now works around them in {n} spaces.": {
+    "one": "«Знайти час» тепер враховує їх у {n} просторі.",
+    "few": "«Знайти час» тепер враховує їх у {n} просторах.",
+    "many": "«Знайти час» тепер враховує їх у {n} просторах.",
+    "other": "«Знайти час» тепер враховує їх у {n} простору."
+  },
+  "That’s a lot of events: only the first {n} are kept. Pick fewer weeks to see them all.": "Це багато подій: зберігаємо лише перші {n}. Вибери менше тижнів, щоб побачити всі."
 }

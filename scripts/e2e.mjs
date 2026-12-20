@@ -14,7 +14,8 @@
  *      e2e/keep-overlap.cjs  Keep it in WeCanWhen keeps the result's overlap and best bet in Find time (sender + partner, EN + CS)
  *   6. e2e/guide.cjs   first-run tour and What's new: spotlight, skip, replay, updates
  *   7. e2e/settings.cjs Settings: accent, text size, motion, clock, week start, features, start screen
- *   8. e2e/fill.cjs     Fast availability entry: copy a day, repeat last week, .ics busy import, shift patterns, /shifts, /promise
+ *   8. e2e/fill.cjs     Fast availability entry: copy a day, repeat last week, import button, shift patterns, /shifts, /promise
+ *      e2e/calendar-import.cjs  Calendar import v1: .ics/.csv preview, nothing saved before Keep, privacy, re-import, delete, errors, EN/CS phone+desktop
  *   9. e2e/whosin.cjs   Who's in on a plan: going/maybe/can't, cost split between the people going
  *      e2e/poll-card.cjs  Decided polls: Share the result, card preview, Light/Dark, initials, share sheet
  *  10. e2e/notify.cjs   Notifications: never asked on load or signed out; Notifications page
@@ -83,6 +84,7 @@ console.log("\n▶ Settings and personalisation");
 failed += (await run("e2e/settings.cjs")) ? 1 : 0;
 console.log("\n▶ Fast availability entry");
 failed += (await run("e2e/fill.cjs")) ? 1 : 0;
+failed += (await run("e2e/calendar-import.cjs")) ? 1 : 0;
 console.log("\n▶ Decided polls share as a card");
 failed += (await run("e2e/poll-card.cjs")) ? 1 : 0;
 console.log("\n▶ Who’s in on plans");

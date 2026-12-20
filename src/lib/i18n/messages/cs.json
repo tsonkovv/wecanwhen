@@ -422,7 +422,6 @@
   "Nothing to copy: add a time to this day first, or the later days are already filled in.": "Není co kopírovat: nejdřív k tomuto dni přidej čas, nebo jsou další dny už vyplněné.",
   "Next day": "Další den",
   "Next: {who}": "Další: {who}",
-  "No timed events in the next 4 weeks were found in that file.": "V souboru nejsou na příští 4 týdny žádné události s časem.",
   "Plan it": "Naplánovat",
   "“{title}” is in the calendar": "„{title}“ je v kalendáři",
   "View": "Zobrazit",
@@ -432,12 +431,9 @@
   "Add poll": "Přidat anketu",
   "That file is over 5 MB. Export a shorter date range and try again.": "Soubor má přes 5 MB. Vyexportuj kratší období a zkus to znovu.",
   "This isn’t a calendar file. Export an .ics file from your calendar app and try again.": "Tohle není soubor kalendáře. Vyexportuj z kalendáře soubor .ics a zkus to znovu.",
-  "Couldn’t read that file. Export an .ics file from your calendar app and try again.": "Soubor se nepodařilo načíst. Vyexportuj z kalendáře soubor .ics a zkus to znovu.",
-  "Pick an .ics file from Apple, Google or Outlook calendar. It’s read on this phone: only when you’re busy is saved for the next 4 weeks, never what the events are.": "Vyber soubor .ics z kalendáře Apple, Google nebo Outlook. Načte se v tomto telefonu: na příští 4 týdny se uloží jen to, kdy máš obsazeno, nikdy co to je za události.",
   "Count the rest of 08:00–22:00 as free": "Zbytek času 08:00–22:00 počítat jako volno",
   "Skips days where you already said when you’re free.": "Vynechá dny, kde už máš volno vyplněné.",
   "Choose calendar file": "Vybrat soubor kalendáře",
-  "Google: Settings → Import & export → Export. Apple: Calendar on a Mac → File → Export. Outlook: Save calendar.": "Google: Nastavení → Import a export → Export. Apple: Kalendář na Macu → Soubor → Exportovat. Outlook: Uložit kalendář.",
   "Time together": "Čas spolu",
   "What’s the plan?": "Co podniknete?",
   "Dinner, walk, movie night…": "Večeře, procházka, filmový večer…",
@@ -477,30 +473,6 @@
     "few": "Vytvořit anketu se {n} časy",
     "many": "Vytvořit anketu s {n} času",
     "other": "Vytvořit anketu s {n} časy"
-  },
-  "{n} all-day": {
-    "one": "{n} celodenní",
-    "few": "{n} celodenní",
-    "many": "{n} celodenní",
-    "other": "{n} celodenních"
-  },
-  "{n} marked free": {
-    "one": "{n} označená jako volno",
-    "few": "{n} označené jako volno",
-    "many": "{n} označené jako volno",
-    "other": "{n} označených jako volno"
-  },
-  "Added {n} busy times for the next 4 weeks (skipped {skipped}). Only “busy” was saved.": {
-    "one": "Přidán {n} obsazený čas na příští 4 týdny (vynecháno: {skipped}). Uložilo se jen „obsazeno“.",
-    "few": "Přidány {n} obsazené časy na příští 4 týdny (vynecháno: {skipped}). Uložilo se jen „obsazeno“.",
-    "many": "Přidáno {n} obsazeného času na příští 4 týdny (vynecháno: {skipped}). Uložilo se jen „obsazeno“.",
-    "other": "Přidáno {n} obsazených časů na příští 4 týdny (vynecháno: {skipped}). Uložilo se jen „obsazeno“."
-  },
-  "Added {n} busy times for the next 4 weeks. Only “busy” was saved.": {
-    "one": "Přidán {n} obsazený čas na příští 4 týdny. Uložilo se jen „obsazeno“.",
-    "few": "Přidány {n} obsazené časy na příští 4 týdny. Uložilo se jen „obsazeno“.",
-    "many": "Přidáno {n} obsazeného času na příští 4 týdny. Uložilo se jen „obsazeno“.",
-    "other": "Přidáno {n} obsazených časů na příští 4 týdny. Uložilo se jen „obsazeno“."
   },
   "{n} times from Find time. The winner goes straight into the calendar.": {
     "one": "{n} čas z Najít čas. Vítěz půjde rovnou do kalendáře.",
@@ -2678,5 +2650,199 @@
   "Pro in {space} is off because the payment didn’t go through": "Pro v prostoru {space} je vypnuté, protože platba neprošla",
   "Update your card and Pro comes back. Everything in {space} stays.": "Aktualizuj kartu a Pro se vrátí. Všechno v prostoru {space} zůstane.",
   "Update card": "Aktualizovat kartu",
-  "Skip to content": "Přeskočit na obsah"
+  "Skip to content": "Přeskočit na obsah",
+  "Imported from your calendar": "Načteno z tvého kalendáře",
+  "That file has too many events or rows to read here. Export a shorter date range and try again.": "Soubor má na načtení příliš mnoho událostí nebo řádků. Exportuj kratší období a zkus to znovu.",
+  "That file is empty. Export it again and try once more.": "Soubor je prázdný. Exportuj ho znovu a zkus to ještě jednou.",
+  "We couldn’t find columns in that file. Use the rota template, or save it from your spreadsheet as .csv.": "V souboru jsme nenašli sloupce. Použij šablonu rozpisu, nebo ho z tabulky ulož jako .csv.",
+  "Couldn’t read that file. Nothing was saved. Try exporting it again.": "Soubor se nepodařilo přečíst. Nic se neuložilo. Zkus ho exportovat znovu.",
+  "Your busy times are in": "Tvoje obsazené časy jsou tady",
+  "Your people see “busy”, never what it is. Each one is marked as imported in Find time, where you can change or remove it.": "Tvoji lidé vidí „obsazeno“, nikdy co to je. V Najít čas má každý z nich značku načteno, můžeš ho tam změnit nebo smazat.",
+  "Undo import": "Vrátit načtení",
+  "Bring in your calendar": "Načti svůj kalendář",
+  "Keep the calendar you already use. We read when you’re busy, so Find time can work around it.": "Zůstaň u kalendáře, který už používáš. Přečteme, kdy jsi obsazený, a Najít čas se tomu přizpůsobí.",
+  "What we read and keep": "Co čteme a co si necháme",
+  "Read on this device: the file isn’t uploaded or saved.": "Čte se v tomhle zařízení: soubor se nikam nenahrává ani neukládá.",
+  "Kept: when you’re busy (start and end), for the next 4 to 12 weeks.": "Necháme si: kdy jsi obsazený (začátek a konec), na příštích 4 až 12 týdnů.",
+  "Never kept: titles, notes, places, people, links or calendar names.": "Nikdy si nenecháme: názvy, poznámky, místa, lidi, odkazy ani názvy kalendářů.",
+  "Your people see “busy”. Delete all imported times here, any time.": "Tvoji lidé vidí „obsazeno“. Všechny načtené časy tu můžeš kdykoli smazat.",
+  "What to bring in": "Co načíst",
+  "Calendar app": "Kalendář",
+  "Shift rota": "Rozpis směn",
+  "Your calendar": "Tvůj kalendář",
+  "On a computer, open calendar.google.com → Settings → Import & export.": "Na počítači otevři calendar.google.com → Nastavení → Import a export.",
+  "Tap Export. You get a .zip: open it and pick the .ics file of your calendar.": "Klikni na Exportovat. Dostaneš .zip: otevři ho a vyber soubor .ics svého kalendáře.",
+  "On a Mac, open Calendar and select the calendar on the left.": "Na Macu otevři Kalendář a vlevo vyber kalendář.",
+  "Choose File → Export → Export… and save the .ics file.": "Zvol Soubor → Exportovat → Exportovat… a ulož soubor .ics.",
+  "In Outlook on a computer, open the calendar → File → Save Calendar.": "V Outlooku na počítači otevři kalendář → Soubor → Uložit kalendář.",
+  "Pick a date range and Full details or Availability only, then save the .ics file.": "Vyber období a Úplné podrobnosti nebo Pouze dostupnost, pak ulož soubor .ics.",
+  "Send the file to this phone (or open WeCanWhen on that computer) and choose it below.": "Pošli si soubor do tohohle telefonu (nebo otevři WeCanWhen na tom počítači) a vyber ho níže.",
+  "A .csv with one row per shift: date, start, end and type. Semicolons, Czech dates like 4. 1. 2027 and Czech column names work too.": "Soubor .csv s jedním řádkem na směnu: datum, začátek, konec a typ. Středníky, česká data jako 4. 1. 2027 i české názvy sloupců fungují taky.",
+  "Download the rota template": "Stáhnout šablonu rozpisu",
+  "Night shifts that end the next morning stay one block. Days off can say “off” or “volno”.": "Noční směna, která končí ráno, zůstane jedním blokem. Volné dny můžou mít „volno“ nebo „off“.",
+  "Choose a file": "Vybrat soubor",
+  "Choose rota file": "Vybrat soubor rozpisu",
+  "Nothing is saved until you check it and tap Keep. This is a copy, not a live link: import again when your calendar changes.": "Nic se neuloží, dokud to nezkontroluješ a neklepneš na Ponechat. Je to kopie, ne živé propojení: když se kalendář změní, načti ho znovu.",
+  "Imported times": "Načtené časy",
+  "Rota": "Rozpis",
+  "Imported {date}": "Načteno {date}",
+  "Deleting removes only imported times, for everyone in your spaces. What you painted or added yourself stays.": "Smazání odstraní jen načtené časy, pro všechny ve tvých prostorech. Co sis namaloval nebo přidal sám, zůstane.",
+  "Date column": "Sloupec s datem",
+  "Start column": "Sloupec se začátkem",
+  "End column": "Sloupec s koncem",
+  "Shift type column": "Sloupec s typem směny",
+  "None": "Žádný",
+  "Help us read your rota": "Pomoz nám přečíst tvůj rozpis",
+  "We don’t guess. Tell us what these mean once, then check the preview.": "Nehádáme. Jednou nám řekni, co to znamená, a pak zkontroluj náhled.",
+  "Which column is which?": "Který sloupec je který?",
+  "First rows: {rows}": "První řádky: {rows}",
+  "How are the dates written?": "Jak jsou zapsaná data?",
+  "Date order": "Pořadí v datu",
+  "Day first (31/12)": "Nejdřív den (31/12)",
+  "Month first (12/31)": "Nejdřív měsíc (12/31)",
+  "What times are these shifts?": "Kdy jsou tyhle směny?",
+  "Show the preview": "Zobrazit náhled",
+  "Some repeating events were too complex: only their first times were read. Check them in Find time.": "Některé opakované události byly moc složité: přečetli jsme jen jejich první termín. Zkontroluj je v Najít čas.",
+  "Check before keeping": "Zkontroluj, než si to necháš",
+  "Nothing is saved yet.": "Zatím se nic neuložilo.",
+  "{from} – {to}, from {source}": "{from} – {to}, z {source}",
+  "your calendar file": "tvého souboru kalendáře",
+  "your rota": "tvého rozpisu",
+  "No busy times in the next {n} weeks.": "V příštích týdnech ({n}) žádné obsazené časy.",
+  "Calendars in the file: {names} (shown here only, not kept)": "Kalendáře v souboru: {names} (jen tady v náhledu, neukládají se)",
+  "From today to {date}: only busy times in these {n} weeks are kept.": "Od dneška do {date}: necháme si jen obsazené časy v tomhle období ({n} týd.).",
+  "Per week": "Po týdnech",
+  "Week of {date}": "Týden od {date}",
+  "free so far": "zatím volno",
+  "Also count as busy": "Počítat taky jako obsazeno",
+  "All-day events": "Celodenní události",
+  "Maybe (tentative) events": "Nejisté (předběžné) události",
+  "Events marked “free”": "Události označené „volno“",
+  "Cancelled events are always left out.": "Zrušené události vynecháváme vždycky.",
+  "Last import from this kind of file": "Minulé načtení z tohoto druhu souboru",
+  "Replace it": "Nahradit",
+  "Add to it": "Přidat k němu",
+  "Nothing to keep": "Není co ponechat",
+  "Only start, end and “busy” are kept, never what the events are. Your own painted times stay as they are.": "Necháme si jen začátek, konec a „obsazeno“, nikdy co ty události jsou. Tvoje namalované časy zůstanou, jak jsou.",
+  "Cancel and discard the file": "Zrušit a zahodit soubor",
+  "I keep a calendar app: bring it in after setup": "Používám kalendář: načtu ho po nastavení",
+  "Hidden. Import a calendar any time from Find time.": "Skryto. Kalendář můžeš kdykoli načíst z Najít čas.",
+  "Already use a calendar or a rota?": "Už používáš kalendář nebo rozpis směn?",
+  "Bring in when you’re busy from Google, Apple, Outlook or a rota file. Only busy times are kept, never what they are.": "Načti, kdy jsi obsazený, z Googlu, Applu, Outlooku nebo z rozpisu. Necháme si jen obsazené časy, nikdy co to je.",
+  "Bring in my calendar": "Načíst můj kalendář",
+  "Deleted {n} imported times. Your own times are untouched.": {
+    "one": "Smazán {n} načtený čas. Tvoje vlastní časy zůstaly.",
+    "few": "Smazány {n} načtené časy. Tvoje vlastní časy zůstaly.",
+    "many": "Smazáno {n} načteného času. Tvoje vlastní časy zůstaly.",
+    "other": "Smazáno {n} načtených časů. Tvoje vlastní časy zůstaly."
+  },
+  "{n} busy times kept": {
+    "one": "{n} obsazený čas uložen",
+    "few": "{n} obsazené časy uloženy",
+    "many": "{n} obsazeného času uloženo",
+    "other": "{n} obsazených časů uloženo"
+  },
+  "{n} times": {
+    "one": "{n} čas",
+    "few": "{n} časy",
+    "many": "{n} času",
+    "other": "{n} časů"
+  },
+  "{n} were in your last import: they’re replaced, not doubled.": {
+    "one": "{n} byl v minulém načtení: nahradí se, nezdvojí.",
+    "few": "{n} byly v minulém načtení: nahradí se, nezdvojí.",
+    "many": "{n} bylo v minulém načtení: nahradí se, nezdvojí.",
+    "other": "{n} bylo v minulém načtení: nahradí se, nezdvojí."
+  },
+  "{n} were in your last import already.": {
+    "one": "{n} už byl v minulém načtení.",
+    "few": "{n} už byly v minulém načtení.",
+    "many": "{n} už bylo v minulém načtení.",
+    "other": "{n} už bylo v minulém načtení."
+  },
+  "{n} duplicates merged.": {
+    "one": "{n} duplicita sloučena.",
+    "few": "{n} duplicity sloučeny.",
+    "many": "{n} duplicity sloučeno.",
+    "other": "{n} duplicit sloučeno."
+  },
+  "{n} events had no start time, so they were left out.": {
+    "one": "{n} událost neměla začátek, tak jsme ji vynechali.",
+    "few": "{n} události neměly začátek, tak jsme je vynechali.",
+    "many": "{n} události nemělo začátek, tak jsme je vynechali.",
+    "other": "{n} událostí nemělo začátek, tak jsme je vynechali."
+  },
+  "{n} events had no end time, so they were left out.": {
+    "one": "{n} událost neměla konec, tak jsme ji vynechali.",
+    "few": "{n} události neměly konec, tak jsme je vynechali.",
+    "many": "{n} události nemělo konec, tak jsme je vynechali.",
+    "other": "{n} událostí nemělo konec, tak jsme je vynechali."
+  },
+  "{n} times couldn’t be read, so they were left out.": {
+    "one": "{n} čas nešel přečíst, tak jsme ho vynechali.",
+    "few": "{n} časy nešly přečíst, tak jsme je vynechali.",
+    "many": "{n} času nešlo přečíst, tak jsme je vynechali.",
+    "other": "{n} časů nešlo přečíst, tak jsme je vynechali."
+  },
+  "{n} rows had a date we couldn’t read.": {
+    "one": "{n} řádek měl datum, které jsme nepřečetli.",
+    "few": "{n} řádky měly datum, které jsme nepřečetli.",
+    "many": "{n} řádku mělo datum, které jsme nepřečetli.",
+    "other": "{n} řádků mělo datum, které jsme nepřečetli."
+  },
+  "{n} rows had no start or end time.": {
+    "one": "{n} řádek neměl začátek nebo konec.",
+    "few": "{n} řádky neměly začátek nebo konec.",
+    "many": "{n} řádku nemělo začátek nebo konec.",
+    "other": "{n} řádků nemělo začátek nebo konec."
+  },
+  "{n} cancelled events left out.": {
+    "one": "{n} zrušená událost vynechána.",
+    "few": "{n} zrušené události vynechány.",
+    "many": "{n} zrušené události vynecháno.",
+    "other": "{n} zrušených událostí vynecháno."
+  },
+  "{n} days off left free.": {
+    "one": "{n} volný den zůstal volný.",
+    "few": "{n} volné dny zůstaly volné.",
+    "many": "{n} volného dne zůstalo volných.",
+    "other": "{n} volných dnů zůstalo volných."
+  },
+  "{n} busy times": {
+    "one": "{n} obsazený čas",
+    "few": "{n} obsazené časy",
+    "many": "{n} obsazeného času",
+    "other": "{n} obsazených časů"
+  },
+  "{n} busy": {
+    "one": "{n} obsazeno",
+    "few": "{n} obsazeno",
+    "many": "{n} obsazeno",
+    "other": "{n} obsazeno"
+  },
+  "{n} in this file, like birthdays or holidays": {
+    "one": "{n} v souboru, třeba narozeniny nebo svátky",
+    "few": "{n} v souboru, třeba narozeniny nebo svátky",
+    "many": "{n} v souboru, třeba narozeniny nebo svátky",
+    "other": "{n} v souboru, třeba narozeniny nebo svátky"
+  },
+  "{n} in this file": {
+    "one": "{n} v souboru",
+    "few": "{n} v souboru",
+    "many": "{n} v souboru",
+    "other": "{n} v souboru"
+  },
+  "Keep {n} busy times": {
+    "one": "Ponechat {n} obsazený čas",
+    "few": "Ponechat {n} obsazené časy",
+    "many": "Ponechat {n} obsazeného času",
+    "other": "Ponechat {n} obsazených časů"
+  },
+  "Find time now works around them in {n} spaces.": {
+    "one": "Najít čas s nimi teď počítá v {n} prostoru.",
+    "few": "Najít čas s nimi teď počítá ve {n} prostorech.",
+    "many": "Najít čas s nimi teď počítá v {n} prostoru.",
+    "other": "Najít čas s nimi teď počítá v {n} prostorech."
+  },
+  "That’s a lot of events: only the first {n} are kept. Pick fewer weeks to see them all.": "To je hodně událostí: necháme si jen prvních {n}. Vyber méně týdnů, ať vidíš všechny."
 }

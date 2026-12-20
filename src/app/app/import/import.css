@@ -1,0 +1,17 @@
+/* Calendar import (WCW-198): provider steps as a plain numbered list in the card's type. */
+@layer app {
+  .import-steps {
+    margin: 0;
+    padding-inline-start: 1.25em;
+    display: grid;
+    gap: 8px;
+    color: var(--color-text-primary);
+    line-height: 1.45;
+  }
+  .import-steps li::marker { color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
+}
+@layer app {
+  /* The consent list's ticks: accent for what is read or kept, muted cross for what never is. */
+  .import-mark { display: inline-flex; padding-top: 3px; color: var(--color-text-secondary); flex-shrink: 0; }
+  .import-mark[data-yes] { color: var(--color-accent); }
+}
