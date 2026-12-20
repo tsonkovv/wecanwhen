@@ -12,6 +12,8 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
 
 async function ctxOf(b, opts) {
   const ctx = await quiet(b, { ...opts, locale: 'en-GB', timezoneId: 'Europe/Prague' });
+  // Copy and Send really reach the clipboard (the waiting card only starts once they do).
+  await ctx.grantPermissions(['clipboard-read', 'clipboard-write']);
   const counts = [];
   await ctx.route('**/rest/v1/rpc/count_together_step', (route) => { counts.push(route.request().postData() || ''); route.fulfill({ status: 204, body: '' }); });
   const p = await ctx.newPage();

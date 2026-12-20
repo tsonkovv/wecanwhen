@@ -6,14 +6,17 @@
  * Login Split pattern) with the screen and three reasons to sign up.
  */
 import { Icon, type IconName } from "@/components/Icon";
-import { msg, tr, trNode } from "@/lib/i18n";
+import { activeLang, msg, tr, trNode, useI18n } from "@/lib/i18n";
+import { screenSrc } from "@/components/landing/AppScreen";
 import "./auth.css";
 
 function Screen({ name, alt }: { name: string; alt: string }) {
+  useI18n(); // re-render when the app language arrives, so the screen matches it
+  const lang = activeLang();
   return (
     <figure className="auth-screen">
-      <img className="is-light" src={`/images/app/${name}.webp`} alt={alt} width={390} height={844} decoding="async" />
-      <img className="is-dark" src={`/images/app/${name}-dark.webp`} alt="" aria-hidden width={390} height={844} decoding="async" />
+      <img className="is-light" src={screenSrc(name, lang, false)} alt={alt} width={390} height={844} decoding="async" />
+      <img className="is-dark" src={screenSrc(name, lang, true)} alt="" aria-hidden width={390} height={844} decoding="async" />
     </figure>
   );
 }

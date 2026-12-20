@@ -60,7 +60,7 @@ export function HeroTour({ lang = "en", only }: { lang?: SiteLang; only?: string
           {tour.map((s, i) => (
             <li key={s.id} id={`tour-${s.id}`} className="lp-tour-slide" aria-label={t("{n} of {total}", { n: i + 1, total: tour.length })}>
               <p className="lp-tour-line">{t(s.line)}</p>
-              <AppScreen name={s.screen} alt={t(s.alt)} className="lp-screen-hero" eager={i === 0} />
+              <AppScreen name={s.screen} alt={t(s.alt)} className="lp-screen-hero" eager={i === 0} lang={lang} />
             </li>
           ))}
         </ul>

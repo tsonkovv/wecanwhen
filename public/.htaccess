@@ -13,6 +13,9 @@ DirectoryIndex index.html
   RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
   # Never serve dot-directories or dotfiles (.git if a Git deploy ever leaves one, .htaccess, …)
   RewriteRule (^|/)\.(?!well-known/) - [F,L]
+  # Legal pages exist in English only (WCW-D83/D88): /cs/terms etc. go to the English page, not a 404.
+  # 302, so a translated page can take the address later without browsers remembering the redirect.
+  RewriteRule ^(cs|pl|uk|bg)/(terms|privacy)/?$ /$2 [L,R=302]
   # Clean URLs: /app/calendar -> app/calendar.html
   RewriteCond %{REQUEST_FILENAME} !-f
   RewriteCond %{REQUEST_FILENAME}.html -f
