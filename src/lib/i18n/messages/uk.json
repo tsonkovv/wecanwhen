@@ -2896,6 +2896,27 @@
   },
   "Which space gets Pro?": "Який простір отримає Pro?",
   "Or join someone else’s space: joining is always free.": "Або приєднайся до чужого простору: приєднатися завжди безкоштовно.",
+  "Plan reminders are off.": "Нагадування про плани вимкнено.",
+  "Poll alerts are off.": "Сповіщення про опитування вимкнено.",
+  "Who’s in alerts are off.": "Сповіщення «Хто йде» вимкнено.",
+  "To-do alerts are off.": "Сповіщення про справи вимкнено.",
+  "Shopping list nudges are off.": "Нагадування про список покупок вимкнено.",
+  "Free together alerts are off.": "Сповіщення «Вільні разом» вимкнено.",
+  "Shifts and sleep": "Зміни та сон",
+  "Follow my sleep": "Зважати на мій сон",
+  "After a night shift, alerts wait until you’ve slept. Uses the shifts you marked.": "Після нічної зміни сповіщення чекатимуть, поки ти виспишся. На основі позначених тобою змін.",
+  "Next quiet stretch: {day}, {from} to {to}.": "Наступна тиша: {day}, з {from} до {to}.",
+  "No night shifts in the next two weeks, so the usual quiet hours apply.": "У найближчі два тижні нічних змін немає, тож діють звичайні години тиші.",
+  "At most": "Не більше ніж",
+  "When the day’s alerts are used up, the rest are skipped. Plans stay in the app.": "Коли денні сповіщення вичерпано, решту буде пропущено. Плани лишаються в застосунку.",
+  "Turn an alert off from the alert": "Вимкни сповіщення просто зі сповіщення",
+  "On Android and computers, “Turn these off” under an alert switches that kind off in one tap. Undo is on the screen that opens.": "На Android і комп’ютері «Turn these off» під сповіщенням вимикає цей вид одним дотиком. Скасувати можна на екрані, що відкриється.",
+  "{n} a day": {
+    "one": "{n} на день",
+    "few": "{n} на день",
+    "many": "{n} на день",
+    "other": "{n} на день"
+  },
   "Weeks ahead": "Тижнів наперед",
   "Imported": "Імпортовано"
 }

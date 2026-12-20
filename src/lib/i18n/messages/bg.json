@@ -2662,6 +2662,25 @@
   },
   "Which space gets Pro?": "Кое пространство получава Pro?",
   "Or join someone else’s space: joining is always free.": "Или се присъедини към пространство на някой друг: присъединяването винаги е безплатно.",
+  "Plan reminders are off.": "Напомнянията за планове са изключени.",
+  "Poll alerts are off.": "Известията за анкети са изключени.",
+  "Who’s in alerts are off.": "Известията „Кой идва“ са изключени.",
+  "To-do alerts are off.": "Известията за задачи са изключени.",
+  "Shopping list nudges are off.": "Напомнянията за списъка за пазаруване са изключени.",
+  "Free together alerts are off.": "Известията „Свободни заедно“ са изключени.",
+  "Shifts and sleep": "Смени и сън",
+  "Follow my sleep": "Съобразявай се със съня ми",
+  "After a night shift, alerts wait until you’ve slept. Uses the shifts you marked.": "След нощна смяна известията изчакват да се наспиш. Според отбелязаните ти смени.",
+  "Next quiet stretch: {day}, {from} to {to}.": "Следващо тихо време: {day}, от {from} до {to}.",
+  "No night shifts in the next two weeks, so the usual quiet hours apply.": "През следващите две седмици няма нощни смени, затова важат обичайните тихи часове.",
+  "At most": "Най-много",
+  "When the day’s alerts are used up, the rest are skipped. Plans stay in the app.": "Когато известията за деня свършат, останалите се пропускат. Плановете остават в приложението.",
+  "Turn an alert off from the alert": "Изключи известие направо от известието",
+  "On Android and computers, “Turn these off” under an alert switches that kind off in one tap. Undo is on the screen that opens.": "На Android и компютър „Turn these off“ под известието изключва този вид с едно докосване. Можеш да отмениш на екрана, който се отваря.",
+  "{n} a day": {
+    "one": "{n} на ден",
+    "other": "{n} на ден"
+  },
   "Weeks ahead": "Седмици напред",
   "Imported": "Внесено"
 }

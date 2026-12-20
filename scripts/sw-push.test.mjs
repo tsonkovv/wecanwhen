@@ -48,4 +48,21 @@ describe("sw.js notifications", () => {
     await w.fire("push", { data: null });
     expect(w.shown[0].title).toBe("WeCanWhen");
   });
+  it("one kind gets a one-tap Turn these off; a mix gets none (WCW-203)", async () => {
+    const w = worker();
+    await w.fire("push", push({ title: "New poll", url: "/app/spaces?wcwn=polls", types: ["polls"] }));
+    await w.fire("push", push({ title: "2 updates", url: "/app?wcwn=polls,plans", types: ["polls", "plans"] }));
+    await w.fire("push", push({ title: "x", types: ["<script>"] }));
+    expect(w.shown[0].actions).toEqual([{ action: "mute", title: "Turn these off" }]);
+    expect(w.shown[0].data).toEqual({ url: "/app/spaces?wcwn=polls", types: ["polls"] });
+    expect(w.shown[1].actions).toEqual([]);
+    expect(w.shown[2].actions).toEqual([]);
+    expect(w.shown[2].data.types).toEqual([]);
+  });
+  it("Turn these off opens Notifications with that kind, without counting an open", async () => {
+    const w = worker();
+    await w.fire("notificationclick", { action: "mute", notification: { close: () => {}, data: { url: "/app/spaces?wcwn=polls", types: ["polls"] } } });
+    await w.fire("notificationclick", { action: "mute", notification: { close: () => {}, data: { url: "/app", types: ["evil"] } } });
+    expect(w.opened).toEqual(["https://wecanwhen.app/app/notifications?mute=polls", "https://wecanwhen.app/app"]);
+  });
 });
