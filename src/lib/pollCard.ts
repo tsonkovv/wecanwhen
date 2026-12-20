@@ -698,3 +698,73 @@ export async function askCardFile(p: AskCardInput): Promise<File> {
   const blob = await new Promise<Blob>((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error("Could not make the picture."))), "image/png"));
   return new File([blob], "wecanwhen-vote.png", { type: "image/png" });
 }
+
+/** A month together as numbers (roadmap C1). No names: only the month and counts. */
+export interface RecapCardInput { title: string; rows: { big: string; label: string }[]; foot: string; dark: boolean }
+
+/**
+ * The monthly recap card (roadmap C1): the same paper slip, the month as a heading, three
+ * or four big numbers with what they count, and a kind line under a highlighter stroke.
+ */
+export async function drawRecapCard(p: RecapCardInput): Promise<HTMLCanvasElement> {
+  const W = 1080, H = 1350;
+  const pal = p.dark ? PALETTE.dark : PALETTE.light;
+  const display = fontOf("--font-display");
+  const ui = fontOf("--font-ui");
+  try {
+    await Promise.all([document.fonts.load(`800 96px ${display}`), document.fonts.load(`600 36px ${ui}`)]);
+  } catch {}
+  const rnd = seeded(p.title + p.rows.map((r) => r.big).join("|"));
+  const cardX = 72, cardW = W - 144, pad = 64;
+  const left = cardX + pad, inner = cardW - pad * 2;
+  const rowH = 168;
+  const cardH = 250 + p.rows.length * rowH + 130;
+  const cardY = Math.round((H - 110 - cardH) / 2) + 10;
+  const c = document.createElement("canvas");
+  c.width = W;
+  c.height = H;
+  const ctx = c.getContext("2d")!;
+  backdrop(ctx, pal, W, H);
+  slip(ctx, pal, p.dark, W, cardX, cardY, cardW, cardH);
+  ctx.textBaseline = "alphabetic";
+  ctx.textAlign = "left";
+  ctx.fillStyle = pal.ink;
+  ctx.font = `800 76px ${display}`;
+  const head = wrap(ctx, p.title, inner - 200).slice(0, 2).map((l) => ellipsize(ctx, l, inner - 200));
+  let y = cardY + 140;
+  for (const l of head) { ctx.fillText(l, left, y); y += 84; }
+  y = cardY + 250;
+  for (const r of p.rows) {
+    ctx.fillStyle = pal.accent;
+    ctx.font = `800 120px ${display}`;
+    ctx.fillText(r.big, left, y + 110);
+    const bw = ctx.measureText(r.big).width;
+    ctx.fillStyle = pal.ink;
+    ctx.font = `600 40px ${ui}`;
+    ctx.fillText(ellipsize(ctx, r.label, inner - bw - 36), left + bw + 36, y + 106);
+    ctx.strokeStyle = pal.rule;
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(left, y + rowH - 12); ctx.lineTo(left + inner, y + rowH - 12); ctx.stroke();
+    y += rowH;
+  }
+  y += 70;
+  ctx.font = `700 36px ${ui}`;
+  const foot = ellipsize(ctx, p.foot, inner);
+  highlighter(ctx, left, y - 34, ctx.measureText(foot).width, 46, pal.lime, rnd);
+  ctx.fillStyle = pal.onLime;
+  ctx.fillText(foot, left, y);
+  stamp(ctx, left + inner - 110, cardY + 96, tr("Kept").toLocaleUpperCase(formatLocale()), `800 40px ${display}`, pal.stamp, pal.paper, rnd);
+  ctx.restore();
+  ctx.fillStyle = pal.muted;
+  ctx.font = `600 30px ${ui}`;
+  ctx.textAlign = "center";
+  ctx.fillText("wecanwhen.app", W / 2, H - 62);
+  return c;
+}
+
+/** PNG of the monthly recap card. */
+export async function recapCardFile(p: RecapCardInput): Promise<File> {
+  const c = await drawRecapCard(p);
+  const blob = await new Promise<Blob>((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error("Could not make the picture."))), "image/png"));
+  return new File([blob], "wecanwhen-month.png", { type: "image/png" });
+}

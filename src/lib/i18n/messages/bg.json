@@ -2373,5 +2373,37 @@
   "You’d gain {n} times together": {
     "one": "Ще спечелите {n} общо време",
     "other": "Ще спечелите {n} общи времена"
+  },
+  "We moved it": "Преместихме го",
+  "Moved, not missed.": "Преместено, не пропуснато.",
+  "Put the new time in so it counts when it happens.": "Въведи новото време, за да се брои, когато се случи.",
+  "of time together": "общо време",
+  "Your {month} together": "{month}: вашето общо време",
+  "Time together, kept.": "Общо време, спазено.",
+  "Picture saved.": "Картинката е запазена.",
+  "Could not make the picture.": "Картинката не можа да се създаде.",
+  "Share the picture": "Сподели картинката",
+  "Step {n} of 3": "Стъпка {n} от 3",
+  "A quiet week. That’s fine.": "Спокойна седмица. Това е наред.",
+  "Pause this week": "Пауза тази седмица",
+  "Paused for this week": "На пауза за тази седмица",
+  "Your streak waits for you. See you next Sunday.": "Серията ти те чака. До следващата неделя.",
+  "One plan for this week": "Един план за тази седмица",
+  "Kept": "Спазено",
+  "plans together": {
+    "one": "общ план",
+    "other": "общи плана"
+  },
+  "kept": {
+    "one": "спазен",
+    "other": "спазени"
+  },
+  "weeks in a row": {
+    "one": "седмица подред",
+    "other": "седмици подред"
+  },
+  "This week: {n} plans kept.": {
+    "one": "Тази седмица: {n} спазен план.",
+    "other": "Тази седмица: {n} спазени плана."
   }
 }
