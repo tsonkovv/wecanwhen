@@ -2376,7 +2376,7 @@
   "On Sundays, Today asks you to pick one plan for the week. No alerts.": "W niedziele ekran Dziś poprosi cię o wybór jednego planu na tydzień. Bez powiadomień.",
   "A Sunday minute?": "Niedzielna minutka?",
   "Every Sunday, one minute here to pick one plan for the week with your people. No alerts.": "W każdą niedzielę jedna minuta tutaj, by wybrać jeden plan na tydzień z twoimi ludźmi. Bez powiadomień.",
-  "Yes, every Sunday": "Tak, w każdą niedzielę",
+  "Yes, every Sunday": "Tak, co niedzielę",
   "Your Sunday minute": "Twoja niedzielna minutka",
   "Make it the plan for this week?": "Zrobić z tego plan na ten tydzień?",
   "Pick one plan for this week. Find a time, or let everyone vote.": "Wybierz jeden plan na ten tydzień. Znajdź czas albo daj wszystkim zagłosować.",
@@ -2532,11 +2532,8 @@
   "Changed. Everyone sees your new times.": "Zmienione. Wszyscy widzą twoje nowe godziny.",
   "Try a change and see what it does to your time together. Nothing is saved until you make the change.": "Wypróbuj zmianę i zobacz, co zrobi z waszym wspólnym czasem. Nic nie zostanie zapisane, dopóki jej nie wprowadzisz.",
   "Change": "Zmiana",
-  "Extra shift": "Dodatkowa zmiana",
-  "Swap it off": "Zamienić na wolne",
   "No change to your time together.": "Wasz wspólny czas się nie zmieni.",
   "Make the change": "Wprowadź zmianę",
-  "What if I take a shift or swap one?": "A gdybym wziął zmianę albo ją zamienił?",
   "What if?": "A gdyby?",
   "You’d lose {n} times together": {
     "one": "Stracilibyście {n} wspólny czas",
@@ -2648,5 +2645,8 @@
   "Withdrawal and refunds": "Odstąpienie i zwroty",
   "Payment": "Płatność",
   "Already have an account? {link}": "Masz już konto? {link}",
-  "New here? {link}": "Pierwszy raz tutaj? {link}"
+  "New here? {link}": "Pierwszy raz tutaj? {link}",
+  "+ Shift": "+ Zmiana",
+  "Day off": "Wolne",
+  "What if…?": "A gdyby…?"
 }

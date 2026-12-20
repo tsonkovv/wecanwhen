@@ -2532,11 +2532,8 @@
   "Changed. Everyone sees your new times.": "Змінено. Усі бачать твій новий час.",
   "Try a change and see what it does to your time together. Nothing is saved until you make the change.": "Спробуй зміну й подивись, як вона вплине на ваш спільний час. Нічого не збережеться, поки ти не внесеш зміну.",
   "Change": "Зміна",
-  "Extra shift": "Додаткова зміна",
-  "Swap it off": "Обміняти на вихідний",
   "No change to your time together.": "Ваш спільний час не зміниться.",
   "Make the change": "Внести зміну",
-  "What if I take a shift or swap one?": "А якщо я візьму зміну чи поміняюсь?",
   "What if?": "А якщо?",
   "You’d lose {n} times together": {
     "one": "Ви втратите {n} спільний час",
@@ -2648,5 +2645,8 @@
   "Withdrawal and refunds": "Відмова і повернення коштів",
   "Payment": "Оплата",
   "Already have an account? {link}": "Уже маєш акаунт? {link}",
-  "New here? {link}": "Ти тут уперше? {link}"
+  "New here? {link}": "Ти тут уперше? {link}",
+  "+ Shift": "+ Зміна",
+  "Day off": "Вихідний",
+  "What if…?": "А якщо…?"
 }
