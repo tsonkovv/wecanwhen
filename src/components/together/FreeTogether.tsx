@@ -30,6 +30,8 @@ import { WeekGrid } from "./WeekGrid";
 import { chipsFor, draftKey, freeFrom, type AnswerChip } from "@/lib/domain/answerChips";
 import { clearDraft, loadDraft, saveDraft } from "@/lib/togetherDraft";
 import { InstallAfter } from "./InstallAfter";
+import { SIMPLIFY } from "@/lib/simplify";
+import { untilWords } from "@/lib/untilWords";
 import { msg, tr, trn, trNode, useI18n } from "@/lib/i18n";
 
 const NAME_KEY = "wcw-together-name";
@@ -525,6 +527,7 @@ function Result({ t, code, reveal, onAdd }: { t: Together; code: string; reveal:
     downloadPlanIcs({ id: `together-${t.week}-${w.first}`, spaceId: "", title: ranked[0]?.votes ? `${ranked[0].text}: ${namesLine(t)}` : tr("Together: {names}", { names: namesLine(t) }), start, end, allDay: false, note: tr("Found with {brand} Free Together", { brand: BRAND.name }) });
   };
   const [planned, setPlanned] = useState(false);
+  const [now] = useState(() => Date.now());
 
   useEffect(() => {
     if (!reveal) return;
@@ -562,6 +565,8 @@ function Result({ t, code, reveal, onAdd }: { t: Together; code: string; reveal:
         <section className="ft-bestbet" aria-labelledby="ft-best" data-testid="best-bet">
           <p className="ft-kicker" id="ft-best">{tr("Best bet")}</p>
           <p className="ft-bestbet-when">{windowLabel(days, best[0])}{ranked[0]?.votes ? ` · ${ranked[0].text}` : ""}</p>
+          {/* Simplify item 12 (WCW-185): the countdown lives on Today and here, nowhere else. */}
+          {SIMPLIFY && blockRange(days, best[0].last).end > now && <p className="ft-muted ft-bestbet-until" data-testid="best-until">{untilWords(blockRange(days, best[0].first).start, now)}</p>}
           <button type="button" className="btn block" onClick={() => { haptic("tap"); planIcs(best[0]); if (!planned) countStep("result_planned"); setPlanned(true); }}>
             <Icon name="calendar" size={18} /> {tr("Plan it: add to my calendar")}
           </button>

@@ -30,3 +30,21 @@ export function OpenAppLink({ className, fresh, short = false }: { className?: s
     </Link>
   );
 }
+
+/**
+ * Simplify ship-now item 1 (WCW-185): one main button on the page ("Make my free-time
+ * link"); the account door is a small line under it, still in plain sight for people
+ * who already have one. Returning visitors get "Open your planner" in the same place.
+ */
+export function AccountLine() {
+  const s = useAppState();
+  const { t } = useSiteT();
+  const returning = !!s?.profile.onboarded;
+  if (returning) return <p className="lp-account-line"><Link href="/app">{t("Open your planner")}</Link></p>;
+  if (!cloudEnabled) return <p className="lp-account-line"><Link href="/app">{t("Start planning — it’s free")}</Link></p>;
+  return (
+    <p className="lp-account-line">
+      {t("Already have an account?")} <Link href="/app?mode=signin">{t("Sign in")}</Link>
+    </p>
+  );
+}

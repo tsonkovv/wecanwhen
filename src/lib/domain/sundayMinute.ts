@@ -3,10 +3,19 @@
  * offers it once; with a yes, each Sunday it asks you to pick one plan for the
  * coming week, and steps aside once there is one. No framework imports.
  */
+import { weekSunday } from "./simplify";
 export type SundayStep = "offer" | "pick" | "set" | null;
 
-export function sundayStep(o: { today: string; weekday: number; pref: boolean | null; done: string | null; hasCompany: boolean; plansAhead: number }): SundayStep {
-  if (o.weekday !== 0 || !o.hasCompany || o.done === o.today || o.pref === false) return null;
+export function sundayStep(o: { today: string; weekday: number; pref: boolean | null; done: string | null; hasCompany: boolean; plansAhead: number; flexible?: boolean }): SundayStep {
+  if (!o.hasCompany || o.pref === false) return null;
+  // Shift workers (WCW-185, item 7): with a yes, the minute waits for their first open of
+  // the week instead of Sunday only. Once a week, and only while the week has no plan yet.
+  if (o.weekday !== 0) {
+    if (!o.flexible || o.pref !== true) return null;
+    if (o.done && o.done >= weekSunday(o.today, o.weekday)) return null;
+    return o.plansAhead > 0 ? null : "pick";
+  }
+  if (o.done === o.today) return null;
   if (o.pref === null) return "offer";
   return o.plansAhead > 0 ? "set" : "pick";
 }

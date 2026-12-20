@@ -33,6 +33,8 @@ async function run(b, opts, tag) {
   ok(/December together/.test(t), `${tag}: last month's recap on Today`);
   ok(/3 plans together/.test(t) && /2 kept/.test(t) && /6 h of time together/.test(t) , `${tag}: plans, kept, hours (${t.replace(/\n/g, ' ')})`);
   ok(!/Dinner|Cinema|Walk/.test(t), `${tag}: no plan titles in the recap`);
+  // Simplify item 7 (WCW-185): one weekly card. 3 Jan is a Sunday, so the minute waits for the next visit.
+  ok(!(await p.getByTestId('sunday-minute').count()) && !(await p.getByTestId('kept-prompt').count()), `${tag}: one weekly card on Today, not three`);
   if (SHOTS) { await p.waitForTimeout(1600); await card.evaluate((n) => n.scrollIntoView({ block: 'center' })); await p.screenshot({ path: `${SHOTS}/recap-${tag}.png` }); }
   const dl = p.waitForEvent('download', { timeout: 10000 }).catch(() => null);
   await card.getByRole('button', { name: 'Share the picture' }).click();
@@ -43,6 +45,7 @@ async function run(b, opts, tag) {
   await p.reload();
   await p.waitForSelector('main .today-widget');
   ok(!(await card.count()), `${tag}: closed, it stays away this month`);
+  ok(await p.getByTestId('sunday-minute').isVisible(), `${tag}: the Sunday minute takes the weekly card's place next visit`);
   ok(!errors.length, `${tag}: no page errors ${errors.join(' | ')}`);
   await ctx.close();
 }

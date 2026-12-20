@@ -21,8 +21,11 @@ import { MonthRecap } from "@/components/today/MonthRecap";
 import { RescuePrompt } from "@/components/today/Countdown";
 import { noteDaily } from "@/lib/funnel";
 import { SundayMinute } from "@/components/today/SundayMinute";
+import { WeeklyCard } from "@/components/today/WeeklyCard";
 import { hasCompany, hasMarkedTime, spaceToFill } from "@/lib/inviteFirst";
 import { budgetSpace } from "@/components/app/Budget";
+import { SIMPLIFY } from "@/lib/simplify";
+import { budgetInUse } from "@/lib/domain/simplify";
 import { TodayWidget, type WidgetCtx } from "@/components/today/Widgets";
 import "@/components/today/today.css";
 import { fmtDateLong, greeting, todayISO } from "@/lib/dates";
@@ -73,6 +76,9 @@ export default function TodayPage() {
   const unavailable: Widget[] = [
     // The budget is Pro-only: a card that is only a lock waits until the first marked time.
     ...(!budgetPro && !proAsks ? ["budget" as const] : []),
+    // Simplify ship-now item 5 (WCW-185): no budget card on Today until the space uses money
+    // (a budget set or a cost added). A space that already has either keeps its card.
+    ...(SIMPLIFY && !budgetInUse(s, budgetSpace(s)?.id) ? ["budget" as const] : []),
     ...(!isOn(prefs, "polls") ? ["polls" as const] : []),
     ...(!isOn(prefs, "shopping") ? ["shopping" as const] : []),
     ...(!isOn(prefs, "expenses") ? ["balances" as const] : []),
@@ -132,10 +138,19 @@ export default function TodayPage() {
       />
       <SpaceFilter s={s} />
       {toFill && <InviteFirst spaceId={toFill.id} spaceName={spaceLabel(toFill)} kind={toFill.kind} />}
-      <MonthRecap s={s} today={today} />
-      <KeptPrompt s={s} now={now} today={today} />
-      <RescuePrompt s={s} now={now} />
-      <SundayMinute s={s} now={now} today={today} />
+      {SIMPLIFY ? (
+        <>
+          <RescuePrompt s={s} now={now} />
+          <WeeklyCard s={s} now={now} today={today} />
+        </>
+      ) : (
+        <>
+          <MonthRecap s={s} today={today} />
+          <KeptPrompt s={s} now={now} today={today} />
+          <RescuePrompt s={s} now={now} />
+          <SundayMinute s={s} now={now} today={today} />
+        </>
+      )}
 
       {shown.map((w) => (
         <Fragment key={w}>

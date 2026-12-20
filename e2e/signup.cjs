@@ -78,8 +78,12 @@ const COUPLE = '00000000-0000-4000-8000-0000000000c2';
   const link = p.locator('.lp-poster .lp-cta-row a').first();
   ok((await link.textContent()).includes('Make my free-time link') && (await link.getAttribute('href')) === '/t', 'hero leads with "Make my free-time link" to /t');
   ok(await link.isVisible() && (await link.boundingBox()).y + 56 <= 844, 'that button is on the first phone screen, no scrolling');
-  const cta = p.locator('.lp-poster .lp-cta-row a').nth(1);
-  ok((await cta.textContent()).includes('Start free') && (await cta.getAttribute('href')) === '/app', 'then "Start free" to sign-up');
+  // Simplify item 1 (WCW-185): one main button; sign-in stays a small visible line under it; sign-up is Free in Pricing.
+  ok(await p.locator('.lp-poster .lp-cta-row a').count() === 1, 'one main button in the hero');
+  const signin = p.locator('.lp-poster .lp-account-line a');
+  ok(await signin.isVisible() && (await signin.textContent()).trim() === 'Sign in' && (await signin.getAttribute('href')) === '/app?mode=signin', 'small "Already have an account? Sign in" line under it');
+  const cta = p.locator('#pricing .lp-plan a:has-text("Start free")');
+  ok((await cta.getAttribute('href')) === '/app', 'sign-up is "Start free" on the Free plan');
   ok(await p.getByText('Try the demo').count() === 0, 'no "Try the demo" on the landing');
   ok((await p.locator('.lp-top').getByRole('link', { name: 'Sign in', exact: true }).getAttribute('href')) === '/app?mode=signin', 'the top bar is Sign in, not a second Sign up');
   ok(await p.locator('.lp-top').getByRole('link', { name: 'Sign up' }).count() === 0, 'one sign-up on the first screen');

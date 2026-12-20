@@ -23,14 +23,14 @@ import { Tile, useUndoToast } from "@/components/ui/kit";
 import { hueFor } from "@/components/ui/spaceHue";
 import { avatarSrc } from "@/lib/avatars";
 import { fmtDayShort, fmtTime, fmtTimeRange, hhmmFromMs, isoFromMs } from "@/lib/dates";
-import { nextTogether, untilText, type Part, type Together } from "@/lib/countdown";
+import { nextTogether, type Part, type Together } from "@/lib/countdown";
 import { noteDaily } from "@/lib/funnel";
 import { haptic } from "@/lib/prefs";
 import { clashes, clashKey, type Clash } from "@/lib/rescue";
 import { countStep } from "@/lib/togetherCount";
 import { actions, memberName, ME, type State } from "@/lib/store";
 import { spaceLabel } from "@/lib/spaceName";
-import { msg, tr, trn } from "@/lib/i18n";
+import { msg, tr } from "@/lib/i18n";
 
 const NEXT_LABEL: Record<Part, string> = {
   morning: msg("Next morning together"),
@@ -39,18 +39,8 @@ const NEXT_LABEL: Record<Part, string> = {
   night: msg("Next night together"),
 };
 
-/** "in 2 days", "tomorrow", "in 40 min"… the big line of the countdown. */
-export function untilWords(start: number, now: number): string {
-  const u = untilText(start, now);
-  switch (u.unit) {
-    case "now": return tr("Right now");
-    case "min": return trn(u.n, "In {n} minute", "In {n} minutes");
-    case "h": return trn(u.n, "In {n} hour", "In {n} hours");
-    case "today": return tr("Later today");
-    case "tomorrow": return tr("Tomorrow");
-    case "days": return trn(u.n, "In {n} day", "In {n} days");
-  }
-}
+import { untilWords } from "@/lib/untilWords";
+export { untilWords };
 
 /** The countdown card, or null when there is nothing shared to count down to (the old rows take over). */
 export function Countdown({ s, now }: { s: State; now: number }) {

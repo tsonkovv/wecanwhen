@@ -92,6 +92,9 @@ jobs:
       # Free 7-day Pro trial for every shared space at launch (WCW-065 / WCW-D73).
       # The server switch is private.pro_experiment.enabled; this only lets the app ask.
       NEXT_PUBLIC_PRO_EXPERIMENT: "true"
+      # Simplify ship-now (WCW-185, WCW-D109): on when unset. Rollback = repository variable
+      # NEXT_PUBLIC_SIMPLIFY=off, then release again (src/lib/simplify.ts).
+      NEXT_PUBLIC_SIMPLIFY: ${{ vars.NEXT_PUBLIC_SIMPLIFY }}
     steps:
       - uses: actions/checkout@v4
         with:

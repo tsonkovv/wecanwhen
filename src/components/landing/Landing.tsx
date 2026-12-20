@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { BRAND } from "@/lib/brand";
 import { Icon } from "@/components/Icon";
-import { OpenAppLink } from "@/components/landing/OpenAppLink";
+import { AccountLine, OpenAppLink } from "@/components/landing/OpenAppLink";
+import { SIMPLIFY } from "@/lib/simplify";
 import { HeroTour, HERO_SLIDES } from "@/components/landing/HeroTour";
 import { ExampleWeek, PrivacyControl, StoryFlow, SundayMinute } from "@/components/landing/StoryFlow";
 import { PricingPlans } from "@/components/landing/PricingPlans";
@@ -89,8 +90,9 @@ export function Landing({ lang }: { lang: SiteLang }) {
             <p className="lp-poster-lead">{t("WeCanWhen finds when you and your partner are both free, night shifts included. Send one link, no app, no account.")}</p>
             <div className="lp-cta-row">
               <Link href="/t" className="lp-btn lp-btn-lg lp-btn-light">{t("Make my free-time link")} <Icon name="arrowRight" size={18} /></Link>
-              <OpenAppLink className="lp-btn lp-btn-lg lp-btn-night" fresh={t("Start free")} />
+              {!SIMPLIFY && <OpenAppLink className="lp-btn lp-btn-lg lp-btn-night" fresh={t("Start free")} />}
             </div>
+            {SIMPLIFY && <AccountLine />}
             <p className="lp-poster-trust">{t("Private: only free/busy is shared. EU-hosted. No ads.")}</p>
           </div>
           <HeroTour lang={lang} only={HERO_SLIDES} />
@@ -126,8 +128,9 @@ export function Landing({ lang }: { lang: SiteLang }) {
           <h2>{t("Who are you making time for this week?")}</h2>
           <div className="lp-final-ctas">
             <Link href="/t" className="lp-btn lp-btn-lg lp-btn-light">{t("Make my free-time link")} <Icon name="arrowRight" size={18} /></Link>
-            <OpenAppLink className="lp-btn lp-btn-lg lp-btn-night" fresh={t("Start free")} />
+            {!SIMPLIFY && <OpenAppLink className="lp-btn lp-btn-lg lp-btn-night" fresh={t("Start free")} />}
           </div>
+          {SIMPLIFY && <AccountLine />}
         </section>
       </main>
 

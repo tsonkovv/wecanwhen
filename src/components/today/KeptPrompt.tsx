@@ -26,26 +26,32 @@ import { haptic } from "@/lib/prefs";
 import { ME, type State } from "@/lib/store";
 import type { SpaceKind } from "@/lib/domain/entitlements";
 import { tr, trn } from "@/lib/i18n";
+import { SIMPLIFY } from "@/lib/simplify";
+import { hasExpense } from "@/lib/domain/simplify";
 
 /** Kinds of space offered a shared monthly budget once a plan has been kept (it left setup). */
 const BUDGET_KINDS = new Set<SpaceKind>(["couple", "household", "family"]);
+
+/** The shared plan that just passed and hasn't been answered yet, or null (also used by the weekly card). */
+export function keptPlanFor(s: State, now: number) {
+  const shared = new Set(s.spaces.filter((sp) => sp.members.some((m) => m.id !== ME)).map((sp) => sp.id));
+  return planToAsk(s.events, shared, loadKept(), now, loadSkipped());
+}
 
 type Phase = "ask" | "kept" | "moved" | "missed" | "gone";
 
 export function KeptPrompt({ s, now, today }: { s: State; now: number; today: string }) {
   const add = useAdd();
   const yes = useRef<HTMLDivElement>(null);
-  const [plan] = useState(() => {
-    const shared = new Set(s.spaces.filter((sp) => sp.members.some((m) => m.id !== ME)).map((sp) => sp.id));
-    return planToAsk(s.events, shared, loadKept(), now, loadSkipped());
-  });
+  const [plan] = useState(() => keptPlanFor(s, now));
   const [phase, setPhase] = useState<Phase>("ask");
   const [streak, setStreak] = useState(0);
   const [total, setTotal] = useState(0);
   if (!plan || phase === "gone") return null;
   const space = s.spaces.find((sp) => sp.id === plan.spaceId);
   const day = isoFromMs(plan.start);
-  const offerBudget = !!space && BUDGET_KINDS.has(space.kind) && !s.budgets.some((b) => b.spaceId === space.id);
+  // Simplify item 5 (WCW-185): the budget nudge waits for the space's first cost.
+  const offerBudget = !!space && BUDGET_KINDS.has(space.kind) && !s.budgets.some((b) => b.spaceId === space.id) && (!SIMPLIFY || hasExpense(s, space.id));
 
   const kept = () => {
     const log = saveKept(plan.id, "kept", day);

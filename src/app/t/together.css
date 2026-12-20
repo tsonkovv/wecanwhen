@@ -229,6 +229,7 @@ a.ft-linkbtn { display: inline-flex; align-items: center; }
 .ft-promise li::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--primary); }
 .ft-bestbet { display: flex; flex-direction: column; gap: 10px; padding: 16px; border-radius: 20px; background: var(--lime-soft); box-shadow: var(--shadow-1, none); }
 .ft-bestbet-when { margin: 0; font-family: var(--font-display); font-weight: 800; font-size: 24px; line-height: 1.15; color: var(--ink); text-wrap: balance; }
+.ft-bestbet-until { margin: -4px 0 0; font-weight: 600; font-variant-numeric: tabular-nums; }
 .ft-steps { margin: 0; padding: 0; list-style: none; display: flex; gap: 8px; }
 .ft-steps li { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 12px; border-radius: 999px; border: 1.5px dashed color-mix(in srgb, var(--muted) 45%, transparent); color: var(--muted); font-size: 13px; font-weight: 800; }
 .ft-steps li.is-done { border-style: solid; border-color: transparent; background: var(--periwinkle); color: #2E1649; }

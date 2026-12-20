@@ -21,7 +21,7 @@ export default function CouplesPlanner() {
         you both see.
       </p>
       <div className="lp-cta-row">
-        <Link href="/app" className="lp-btn">Start our space</Link>
+        <Link href="/app?for=couple" className="lp-btn">Start our space</Link>
       </div>
 
       <h2>When you’re both actually free</h2>
@@ -42,7 +42,7 @@ export default function CouplesPlanner() {
       <h2>What it costs</h2>
       <p>Planning, chores, lists and cost splitting are free. Pro adds extras like the monthly budget and detailed to-dos; your space can try it free for 7 days, no card.</p>
       <div className="lp-cta-row">
-        <Link href="/app" className="lp-btn">Plan our week</Link>
+        <Link href="/app?for=couple" className="lp-btn">Plan our week</Link>
       </div>
     </LegalPage>
   );

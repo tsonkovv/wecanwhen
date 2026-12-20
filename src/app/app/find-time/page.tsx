@@ -41,6 +41,7 @@ import { DayTimeline } from "@/components/app/DayTimeline";
 import { formatLocale, msg, tr, trc, trn, trNode, list } from "@/lib/i18n";
 import { spaceLabel } from "@/lib/spaceName";
 import Link from "next/link";
+import { SIMPLIFY } from "@/lib/simplify";
 
 /** How far ahead a calendar import reads (WCW-041). */
 const IMPORT_DAYS = 28;
@@ -78,6 +79,12 @@ export default function FindTimePage() {
   const plan = space ? weekPlan(s, space, week, minHours) : [];
   // Golden hours (roadmap B1) are Pro; sleep after a night shift is left out for everyone.
   const pro = useSpacePro(space?.id);
+  // Deep link to the what-if (Simplify item 6, WCW-185): /app/find-time?whatif=1 opens it for Pro.
+  const [whatIfLink, setWhatIfLink] = useState(() => {
+    try { return typeof window !== "undefined" && new URLSearchParams(window.location.search).get("whatif") === "1"; } catch { return false; }
+  });
+  const whatIfOpen = whatIf || (pro && whatIfLink);
+  const openWhatIf = (o: boolean) => { setWhatIf(o); if (!o) setWhatIfLink(false); };
 
   if (!space) {
     return (
@@ -134,6 +141,13 @@ export default function FindTimePage() {
           />
           <span className="no-shrink"><Button variant={w.kind === "confirmed" ? "primary" : "secondary"} size="md" label={tr("Plan")} onClick={() => setPlanning({ ...w, start: startAt })} /></span>
         </HStack>
+        {/* Simplify item 6 (WCW-185): why it's the best bet and the what-if live on the best card, not as two more doors below. */}
+        {SIMPLIFY && pro && keyOf(w) === bestKey && (
+          <VStack gap={2} className="golden-why" data-testid="best-why">
+            <Text type="supporting" color="secondary">{tr("Golden hour: when everyone is rested and it is not too late.")}</Text>
+            {space.members.length >= 2 && <span><Button variant="ghost" size="sm" label={tr("What if…?")} onClick={() => setWhatIf(true)} /></span>}
+          </VStack>
+        )}
       </Card>
     );
   };
@@ -241,7 +255,7 @@ export default function FindTimePage() {
         {sleeps.length > 0 && (
           <Text type="supporting" color="secondary" data-testid="sleep-note">{tr("Sleep after a night shift is left out, so it is never offered as time together.")}</Text>
         )}
-        {pro && bestKey && (
+        {!SIMPLIFY && pro && bestKey && (
           <Text type="supporting" color="secondary">{tr("Golden hour: when everyone is rested and it is not too late.")}</Text>
         )}
         {confirmed.length === 0 ? (
@@ -249,7 +263,8 @@ export default function FindTimePage() {
         ) : (
           <VStack gap={2}>{confirmed.map(windowCard)}</VStack>
         )}
-        {pro && space.members.length >= 2 && (
+        {/* With Simplify on, the what-if is on the best bet; with no best bet yet it stays here so Pro never loses it. */}
+        {pro && space.members.length >= 2 && (!SIMPLIFY || !bestKey) && (
           <span><Button variant="secondary" size="md" label={tr("What if…?")} onClick={() => setWhatIf(true)} /></span>
         )}
       </VStack>
@@ -326,8 +341,8 @@ export default function FindTimePage() {
         )}
       </BottomSheet>
 
-      <BottomSheet isOpen={whatIf} onOpenChange={setWhatIf} label={tr("What if?")} height="hug" padding={4}>
-        {whatIf && <WhatIf s={s} space={space} days={days} minHours={minHours} onDone={() => setWhatIf(false)} />}
+      <BottomSheet isOpen={whatIfOpen} onOpenChange={openWhatIf} label={tr("What if?")} height="hug" padding={4}>
+        {whatIfOpen && <WhatIf s={s} space={space} days={days} minHours={minHours} onDone={() => openWhatIf(false)} />}
       </BottomSheet>
 
       <BottomSheet isOpen={importing} onOpenChange={setImporting} label={tr("Import my calendar")} height="hug" padding={4}>
