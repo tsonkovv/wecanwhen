@@ -10,9 +10,8 @@ const sql = readFileSync("supabase/migrations/20261220110000_full_funnel.sql", "
 const listIn = (col: string) => sql.match(new RegExp(`${col} text not null check \\(${col} in \\(([^)]*)\\)\\)`))![1].replace(/'/g, "").split(/,\s*/);
 
 describe("full-funnel segment counter (WCW-186)", () => {
-  it("is off in release builds until Plamen says yes", () => {
-    expect(process.env.NEXT_PUBLIC_FUNNEL_PREVIEW).toBeUndefined();
-    expect(FUNNEL_COUNT_ON).toBe(false);
+  it("is on since Plamen's yes (WCW-D110)", () => {
+    expect(FUNNEL_COUNT_ON).toBe(true);
   });
   it("posts only fixed-list values to the RPC", () => {
     const { url, init } = segmentRequest(cfg, "visit", seg);

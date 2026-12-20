@@ -104,9 +104,13 @@ const measure = (p) => p.evaluate(() => {
     await p.emulateMedia({ reducedMotion: 'reduce' });
     await p.locator('.nav .tab').nth(1).click();
     await p.waitForFunction(() => document.querySelectorAll('.nav .tab')[1].getAttribute('aria-current') === 'page');
-    await p.waitForTimeout(40);
+    // "At once" = whole well inside 150 ms; the animated pill takes 310 ms (--duration-medium-min). A fixed
+    // 40 ms wait failed about half the time on a fresh route render (label still being laid out), so
+    // poll for up to 150 ms instead.
+    const t0 = Date.now();
+    await p.waitForFunction(() => { const s = document.querySelectorAll('.nav .tab')[1].querySelector('.tab-label > span'); return s.scrollWidth <= s.clientWidth && s.clientWidth > 1; }, null, { timeout: 150, polling: 'raf' }).catch(() => {});
     const m = await measure(p);
-    ok(m.name === 'Calendar' && m.whole && m.shown === 1, 'reduced motion: the pill opens at once');
+    ok(m.name === 'Calendar' && m.whole && m.shown === 1, `reduced motion: the pill opens at once (${Date.now() - t0} ms) ${JSON.stringify(m)}`);
     await ctx.close();
   }
 
