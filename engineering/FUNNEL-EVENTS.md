@@ -21,9 +21,9 @@ Switches (in code, so a change is a reviewed PR):
 | `SIGNUP_COUNT_ON` | `src/lib/domain/signupSteps.ts` | **on** | signup_cta / code_sent / done / space |
 | `PLAN_COUNT_ON` | `src/lib/domain/planCount.ts` | **on** (Plamen 2026-12-20, PR 338) | pricing → checkout steps |
 | `CHANNEL_COUNT_ON` | `src/lib/domain/channels.ts` | off (waits on Plamen, WCW-D77 privacy paragraph) | from_/join_/page_ steps |
-| `FUNNEL_COUNT_ON` | `src/lib/domain/funnelCount.ts` | off (waits on Plamen, WCW-D110 privacy paragraph) | visit, plan_made, sunday_*, rota_saved and all segments |
+| `FUNNEL_COUNT_ON` | `src/lib/domain/funnelCount.ts` | **on** (Plamen 2026-12-20, WCW-D110; live from the next release) | visit, plan_made, sunday_*, rota_saved and all segments |
 
-`NEXT_PUBLIC_FUNNEL_PREVIEW=1` turns `FUNNEL_COUNT_ON` on in a preview build only (e2e/funnel.cjs). Release builds never set it.
+Setting `FUNNEL_COUNT_ON` back to false and releasing stops all new counting and hides its privacy paragraph (rollback).
 
 ## The funnel, step by step
 
@@ -32,7 +32,7 @@ it happened, not people (a person who opens a link twice in two tabs counts twic
 
 | # | Funnel stage (Muse) | Event | Source | When it fires | Status |
 | --- | --- | --- | --- | --- | --- |
-| 1 | Visitor | `visit` | together_counts + segments | first page of a browser tab (sessionStorage flag) | off |
+| 1 | Visitor | `visit` | together_counts + segments | first page of a browser tab (sessionStorage flag) | on |
 | 1a | Visitor by channel | `from_<channel>` / `join_<channel>` | together_counts | visit arrived via `?s=` / `utm_source` / search engine; sign-up finished in that visit | off (CHANNEL) |
 | 1b | Search pages | `page_groups` … `page_couples` | together_counts | intent page opened | off (CHANNEL) |
 | 2 | Link created | `link_made` (+ `shifts_link_made`) | together_counts + segments | Free Together link made | live |
@@ -40,7 +40,7 @@ it happened, not people (a person who opens a link twice in two tabs counts twic
 | 3 | Partner opens | `link_opened` | together_counts + segments | recipient opens a link | live |
 | 4 | Partner answer | `answered`; speed `answer_fast`, `answer_under_30s`, `answer_under_60s`, `answer_slow`; `answer_chips`, `answer_resumed` | together_counts (+ segments for `answered`) | recipient sends free times | live |
 | 5 | Overlap | `overlap_shown` (Today, once a day per device); result screen `result_shared`, `card_saved`, `result_planned` | together_counts | | live |
-| 6 | Plan made | `plan_made` (every new plan); `first_plan` (once per device, ever); `plan_from_overlap` | together_counts | plan added in any form / Find time | `plan_made` off; others live |
+| 6 | Plan made | `plan_made` (every new plan); `first_plan` (once per device, ever); `plan_from_overlap` | together_counts | plan added in any form / Find time | live |
 | 7 | Plan kept | `plan_kept` ("it happened" tap), `kept` (Free Together kept as a space) | together_counts | | live |
 | 8 | Sign-up | `signup_cta`, `signup_code_sent`, `signup_done`, `signup_space` | together_counts (+ segments for `signup_done`) | | live |
 | 9 | Paywall view | `paywall_shown`, `trial_offer_shown`, `see_pro_tapped`, `moment_*_shown` | pro_counts (by variant) | signed-in, Pro screen shown | live |
@@ -48,8 +48,8 @@ it happened, not people (a person who opens a link twice in two tabs counts twic
 | 10 | Trial start | rows in `private.space_trials`; also `trial_started` in pro_counts | server | trial started | live |
 | 10a | Checkout opened | `checkout_opened` (pro_counts), per moment in `pro_checkout_moments` | server-side count | | live |
 | 11 | Paid | new rows in `space_subscriptions` (not incomplete) + `space_lifetime_passes` | Stripe webhook → server | | live |
-| 12 | Sunday minute | `sunday_shown` (asked for a plan), `sunday_planned` (Plan it / Ask with a poll) | together_counts | Today, Sunday minute step 2 | off |
-| 13 | Rota change | `rota_saved` (pattern saved or changed), `rota_autofilled`, `plan_rescued` (shift change moved a plan) | together_counts | | `rota_saved` off; others live |
+| 12 | Sunday minute | `sunday_shown` (asked for a plan), `sunday_planned` (Plan it / Ask with a poll) | together_counts | Today, Sunday minute step 2 | on |
+| 13 | Rota change | `rota_saved` (pattern saved or changed), `rota_autofilled`, `plan_rescued` (shift change moved a plan) | together_counts | | live |
 | 14 | Gift redemption | `private.pro_gifts.paid_at` / `redeemed_at` | server | | live table; gifts themselves off (WCW-D100) |
 | — | Daily open | `today_open` | together_counts | once a day per device | live |
 
@@ -84,11 +84,11 @@ included) or lifetime pass. `app_funnel.paid` counts only a subscription that is
 
 ## Weekly export Muse can read
 
-Proposal (not running): a scheduled GitHub Action in the private brain repo runs
-`select private.funnel_export(8)` with the existing `SUPABASE_DB_URL` secret (the nightly backup
-already uses it), and commits `06-Reports/Funnel/<YYYY>-W<ww>.json` + `.md` every Monday 07:00
-Prague. Counts only, small cells merged. Turned on only after Plamen says yes. Sample with dummy
-data: `docs/funnel/sample-export.md`.
+A scheduled GitHub Action in the private brain repo (`.github/workflows/funnel-export.yml`, on
+since Plamen's yes 2026-12-20) runs `select private.funnel_export(8)` in a read-only transaction with
+the existing `SUPABASE_DB_URL` secret (the nightly backup already uses it), and commits
+`06-Reports/Funnel/<YYYY>-W<ww>.json` + `.md` every Monday 07:00 Prague. Counts only, small cells
+merged. Sample with dummy data: `docs/funnel/sample-export.md`.
 
 ## Adding a step
 

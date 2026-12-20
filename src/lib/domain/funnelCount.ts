@@ -8,13 +8,13 @@
  * device, the page they came from, or what they plan is ever sent.
  *
  * FUNNEL_COUNT_ON is the founder's switch: it changes what the privacy page says (the paragraph
- * follows this switch), so nothing new is sent until Plamen says yes. A preview build can turn it
- * on with NEXT_PUBLIC_FUNNEL_PREVIEW=1 to show the counters firing; release builds never set it.
+ * follows this switch). On since Plamen's yes on 2026-12-20 (WCW-D110); set it to false and
+ * release to stop all new counting at once.
  * No framework imports.
  */
 import { CHANNELS, type Channel } from "./channels";
 
-export const FUNNEL_COUNT_ON: boolean = false || process.env.NEXT_PUBLIC_FUNNEL_PREVIEW === "1";
+export const FUNNEL_COUNT_ON: boolean = true; // Plamen 2026-12-20 11:04 UTC (card): yes, with the privacy paragraph
 
 /** Steps that also get the segmented number. Keep in step with the table's check list. */
 export const SEGMENT_STEPS = ["visit", "link_made", "link_opened", "answered", "signup_done", "pricing_view", "checkout_view"] as const;
