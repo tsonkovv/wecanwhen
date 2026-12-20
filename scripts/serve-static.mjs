@@ -53,6 +53,12 @@ export function startServer(root, port = 0) {
       res.writeHead(403, SECURITY);
       return res.end("Forbidden");
     }
+    // Same as public/.htaccess: legal pages are English only, /cs/terms etc. redirect to them.
+    const legal = path.match(/^\/(cs|pl|uk|bg)\/(terms|privacy)\/?$/);
+    if (legal) {
+      res.writeHead(302, { ...SECURITY, Location: `/${legal[2]}` });
+      return res.end();
+    }
     if (path === "/" || path === "") return send(200, join(root, "index.html"));
     if (isFile(target)) return send(200, target);
     const clean = target.replace(/\/$/, "") + ".html";

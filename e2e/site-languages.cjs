@@ -57,6 +57,16 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
   ok(await p.evaluate(() => document.documentElement.lang) === 'cs', 'the page says it is Czech');
   ok(/^1\s190\sKč/.test(await p.locator('.lp-plan-pro .lp-price').innerText()), 'yearly price in koruna');
   ok(errors.length === 0, 'no script errors on /cs');
+  // Fix batch 2026-12-20, item 2: the app screens in the Czech hero are Czech captures.
+  const heroSrc = await p.locator('.lp-screen-hero img.is-light').first().getAttribute('src');
+  ok(/\/images\/app\/cs\//.test(heroSrc), `the hero shows a Czech app screen (${heroSrc})`);
+  // Fix batch 2026-12-20, item 3: legal pages are English only. /cs/terms goes there instead of a 404,
+  // and the English content says it is English even when the browser's language set <html lang> to cs.
+  for (const page of ['terms', 'privacy']) {
+    const r = await p.goto(B + '/cs/' + page, { waitUntil: 'networkidle' });
+    ok(r.ok() && new URL(p.url()).pathname === '/' + page, `/cs/${page} lands on /${page}, not a 404`);
+    ok(await p.locator('.lp[lang="en"]').count() === 1, `/${page} content is marked lang="en" (html lang: ${await p.evaluate(() => document.documentElement.lang)})`);
+  }
   // English from the footer is remembered.
   await p.goto(B + '/?lang=en', { waitUntil: 'networkidle' });
   await p.goto(B + '/', { waitUntil: 'networkidle' });

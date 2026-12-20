@@ -20,8 +20,10 @@
 /* Phones: a slice of the app, fading into the page above the card. */
 .auth-peek { position: relative; height: 150px; display: flex; justify-content: center; overflow: visible; }
 .auth-peek .auth-screen { --w: 210px; height: 150px; overflow: hidden; border-end-start-radius: 0; border-end-end-radius: 0; padding-bottom: 0; -webkit-mask-image: linear-gradient(#000 55%, transparent); mask-image: linear-gradient(#000 55%, transparent); }
-.auth-peek .auth-chip-1 { left: 0; top: 26px; }
-.auth-peek .auth-chip-2 { right: 0; top: 84px; }
+/* One chip, on the faded bottom edge of the screen, so it never sits on the screen's own text
+   (fix batch 2026-12-20, item 6: two chips covered the greeting and the space chips at 320–390 px). */
+.auth-peek .auth-chip-1 { inset-inline: 0; bottom: 6px; margin-inline: auto; width: max-content; }
+.auth-peek .auth-chip-2 { display: none; }
 @media (min-width: 960px) { .auth-peek { display: none; } }
 
 /* Wide screens: two columns, panel beside the card (Login Split). */

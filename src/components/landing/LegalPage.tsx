@@ -21,8 +21,10 @@ export function LegalPage({
   englishOnly?: boolean;
   children: ReactNode;
 }) {
+  // These pages are English only (WCW-D83/D88), so the content says so to screen readers and
+  // translators even when the app language has set <html lang> to cs/pl/uk/bg (fix batch 2026-12-20).
   return (
-    <div className="lp">
+    <div className="lp" lang="en">
       <header className="lp-top">
         <Link href="/" className="lp-logo" aria-label={`${BRAND.name} home`}>
           <img src="/brand/mark.svg" alt="" width={44} height={37} />
