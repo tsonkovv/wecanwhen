@@ -175,6 +175,10 @@
 @layer app {
   .budget-month { flex: 1; min-inline-size: 0; }
   .budget-month-name { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* At 320 px "Domov, prosinec" and Edit don't fit on one row: Edit moves under it instead of the month being cut (design gate 2026-12-20). */
+  .budget-head { flex-wrap: wrap; row-gap: 0; }
+  .budget-head > .budget-month { flex: 1 0 auto; max-inline-size: 100%; }
+  .budget-head > .budget-edit { margin-inline-start: auto; }
 }
 @layer app {
   .budget-pace { block-size: 112px; }

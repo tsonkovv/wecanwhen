@@ -350,13 +350,13 @@ export function BudgetBoard({ s, sp, place }: { s: State; sp: Space; place: "tod
     <Card padding={4} elevation="low" className="budget-board">
       {sheet}
       <VStack gap={4}>
-        <HStack justify="between" vAlign="center" gap={2}>
+        <HStack justify="between" vAlign="center" gap={2} className="budget-head">
           <HStack gap={0.5} vAlign="center" className="budget-month">
             {canBack && <Button label={tr("Earlier month")} variant="ghost" size="sm" isIconOnly icon={<Icon icon={glyph("arrowRight")} className="budget-back" />} onClick={() => step(1)} />}
             <Text type="label" color="secondary" className="budget-month-name">{place === "today" && !isPast ? `${spaceLabel(sp)}, ${month}` : isPast && sc.month.slice(0, 4) !== thisMonth.slice(0, 4) ? `${month} ${sc.month.slice(0, 4)}` : month}</Text>
             {back > 0 && <Button label={tr("Later month")} variant="ghost" size="sm" isIconOnly icon={<Icon icon={glyph("arrowRight")} />} onClick={() => step(-1)} />}
           </HStack>
-          {!isPast && <HStack gap={1}>
+          {!isPast && <HStack gap={1} className="budget-edit">
             <Button label={tr("Edit")} aria-label={tr("Edit budget")} variant="ghost" icon={<Icon icon={glyph("pencil")} />} onClick={open} />
           </HStack>}
         </HStack>
