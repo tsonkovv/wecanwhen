@@ -2527,6 +2527,31 @@
     "many": "Через {n} днів",
     "other": "Через {n} дня"
   },
+  "Best start {time}": "Найкраще почати о {time}",
+  "Golden hour": "Золота година",
+  "Sleep after a night shift is left out, so it is never offered as time together.": "Сон після нічної зміни ми пропускаємо, тож його ніколи не запропонує як спільний час.",
+  "Golden hour: when everyone is rested and it is not too late.": "Золота година: коли всі відпочили і ще не надто пізно.",
+  "Changed. Everyone sees your new times.": "Змінено. Усі бачать твій новий час.",
+  "Try a change and see what it does to your time together. Nothing is saved until you make the change.": "Спробуй зміну й подивись, як вона вплине на ваш спільний час. Нічого не збережеться, поки ти не внесеш зміну.",
+  "Change": "Зміна",
+  "Extra shift": "Додаткова зміна",
+  "Swap it off": "Обміняти на вихідний",
+  "No change to your time together.": "Ваш спільний час не зміниться.",
+  "Make the change": "Внести зміну",
+  "What if I take a shift or swap one?": "А якщо я візьму зміну чи поміняюсь?",
+  "What if?": "А якщо?",
+  "You’d lose {n} times together": {
+    "one": "Ви втратите {n} спільний час",
+    "few": "Ви втратите {n} спільні проміжки",
+    "many": "Ви втратите {n} спільних проміжків",
+    "other": "Ви втратите {n} спільного проміжку"
+  },
+  "You’d gain {n} times together": {
+    "one": "Ви отримаєте {n} спільний час",
+    "few": "Ви отримаєте {n} спільні проміжки",
+    "many": "Ви отримаєте {n} спільних проміжків",
+    "other": "Ви отримаєте {n} спільного проміжку"
+  },
   "When are we both free?": "Коли ми обоє вільні?",
   "Got a link from someone? Tap when you’re usually free and see your overlap.": "Отримав посилання? Торкнися, коли ти зазвичай вільний, і побачиш спільний час.",
   "Answer in 10 seconds": "Відповідь за 10 секунд",

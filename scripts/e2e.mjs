@@ -22,6 +22,7 @@
  *      e2e/kept.cjs     Did it happen? after a shared plan: kept count, no guilt + new time
  *      e2e/sunday.cjs   Sunday minute: opt-in on a Sunday, pick one plan, steps aside once there is one
  *      e2e/loop.cjs     Roadmap Batch A: countdown to together, a plan a shift killed moves to the new best bet, a rota that keeps going
+ *      e2e/rested.cjs   Roadmap B1: sleep after a night shift never offered (Today, Find time); Pro golden hour
  *      e2e/empty-examples.cjs  Empty lists in a space: one example added in one tap
  *      e2e/phone-fit.cjs    A new person's Today fits 320/375/390 px phones in every language
  *  13. e2e/todos.cjs    Detailed to-dos: details on the list, New for you, Calendar, Find time busy, Pro hint
@@ -92,6 +93,7 @@ failed += (await run("e2e/today-empty.cjs")) ? 1 : 0;
 failed += (await run("e2e/kept.cjs")) ? 1 : 0;
 failed += (await run("e2e/sunday.cjs")) ? 1 : 0;
 failed += (await run("e2e/loop.cjs")) ? 1 : 0;
+failed += (await run("e2e/rested.cjs")) ? 1 : 0;
 failed += (await run("e2e/empty-examples.cjs")) ? 1 : 0;
 failed += (await run("e2e/phone-fit.cjs")) ? 1 : 0;
 console.log("\n▶ Detailed shared to-dos");

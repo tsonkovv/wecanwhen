@@ -267,6 +267,8 @@
 @layer app {
   /* Actions that share a row with a growing field or title keep their full label. */
   .no-shrink { flex: none; display: inline-flex; }
+  /* Golden hour (roadmap B1): the best shared window wears its badge above the time. */
+  .golden-tag { display: flex; margin-block-end: var(--spacing-2, 0.5rem); }
   /* A page title takes the room beside its button or picture and wraps inside it;
      the row breaks only when less than 12rem is left (320 px phones keep the avatar up top). */
   .page-head-main { flex: 1 1 12rem; min-width: 0; }

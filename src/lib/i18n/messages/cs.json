@@ -2527,6 +2527,31 @@
     "many": "Za {n} dní",
     "other": "Za {n} dne"
   },
+  "Best start {time}": "Nejlépe začít v {time}",
+  "Golden hour": "Zlatá hodina",
+  "Sleep after a night shift is left out, so it is never offered as time together.": "Spánek po noční směně vynecháváme, takže se nikdy nenabídne jako společný čas.",
+  "Golden hour: when everyone is rested and it is not too late.": "Zlatá hodina: když jsou všichni odpočatí a není moc pozdě.",
+  "Changed. Everyone sees your new times.": "Změněno. Všichni vidí tvé nové časy.",
+  "Try a change and see what it does to your time together. Nothing is saved until you make the change.": "Vyzkoušej změnu a uvidíš, co udělá s vaším společným časem. Nic se neuloží, dokud změnu neprovedeš.",
+  "Change": "Změna",
+  "Extra shift": "Směna navíc",
+  "Swap it off": "Vyměnit za volno",
+  "No change to your time together.": "Váš společný čas se nezmění.",
+  "Make the change": "Provést změnu",
+  "What if I take a shift or swap one?": "Co když vezmu směnu nebo ji vyměním?",
+  "What if?": "Co kdyby?",
+  "You’d lose {n} times together": {
+    "one": "Přišli byste o {n} společný čas",
+    "few": "Přišli byste o {n} společné časy",
+    "many": "Přišli byste o {n} společného času",
+    "other": "Přišli byste o {n} společných časů"
+  },
+  "You’d gain {n} times together": {
+    "one": "Získali byste {n} společný čas",
+    "few": "Získali byste {n} společné časy",
+    "many": "Získali byste {n} společného času",
+    "other": "Získali byste {n} společných časů"
+  },
   "When are we both free?": "Kdy máme oba volno?",
   "Got a link from someone? Tap when you’re usually free and see your overlap.": "Přišel ti odkaz? Klepni, kdy míváš volno, a uvidíte, kdy se potkáte.",
   "Answer in 10 seconds": "Odpověď za 10 sekund",

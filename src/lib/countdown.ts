@@ -1,6 +1,6 @@
 import { findCandidateWindows } from "./domain/availability";
 import { addDays, isoFromMs, todayISO } from "./dates";
-import { participantsFor } from "./plan";
+import { participantsFor, restedWindows } from "./plan";
 import type { CalEvent, Space, State } from "./store";
 
 /**
@@ -30,7 +30,9 @@ const sharedSpaces = (s: State) => s.spaces.filter((x) => x.kind !== "personal" 
 /** The first stretch, starting before the cut-off, when everyone in the space is free for an hour or more (already running counts). */
 export function nextFree(s: State, space: Space, now: number): { start: number; end: number } | null {
   const rangeEnd = now + COUNTDOWN_DAYS * 86_400_000;
-  const ws = findCandidateWindows(participantsFor(s, space), { rangeStart: now, rangeEnd: rangeEnd + 12 * HOUR, minDurationMs: HOUR, includePossible: false })
+  const ps = participantsFor(s, space);
+  // Sleep after a night shift is never the next time together (roadmap B1).
+  const ws = restedWindows(ps, findCandidateWindows(ps, { rangeStart: now, rangeEnd: rangeEnd + 12 * HOUR, minDurationMs: HOUR, includePossible: false }), HOUR)
     .filter((w) => w.start < rangeEnd && w.end - Math.max(w.start, now) >= HOUR)
     .sort((a, b) => a.start - b.start);
   return ws[0] ? { start: ws[0].start, end: ws[0].end } : null;

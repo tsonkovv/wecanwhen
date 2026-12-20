@@ -2527,6 +2527,31 @@
     "many": "Za {n} dni",
     "other": "Za {n} dnia"
   },
+  "Best start {time}": "Najlepiej zacząć o {time}",
+  "Golden hour": "Złota godzina",
+  "Sleep after a night shift is left out, so it is never offered as time together.": "Sen po nocnej zmianie pomijamy, więc nigdy nie jest proponowany jako wspólny czas.",
+  "Golden hour: when everyone is rested and it is not too late.": "Złota godzina: gdy wszyscy są wypoczęci i nie jest za późno.",
+  "Changed. Everyone sees your new times.": "Zmienione. Wszyscy widzą twoje nowe godziny.",
+  "Try a change and see what it does to your time together. Nothing is saved until you make the change.": "Wypróbuj zmianę i zobacz, co zrobi z waszym wspólnym czasem. Nic nie zostanie zapisane, dopóki jej nie wprowadzisz.",
+  "Change": "Zmiana",
+  "Extra shift": "Dodatkowa zmiana",
+  "Swap it off": "Zamienić na wolne",
+  "No change to your time together.": "Wasz wspólny czas się nie zmieni.",
+  "Make the change": "Wprowadź zmianę",
+  "What if I take a shift or swap one?": "A gdybym wziął zmianę albo ją zamienił?",
+  "What if?": "A gdyby?",
+  "You’d lose {n} times together": {
+    "one": "Stracilibyście {n} wspólny czas",
+    "few": "Stracilibyście {n} wspólne terminy",
+    "many": "Stracilibyście {n} wspólnych terminów",
+    "other": "Stracilibyście {n} wspólnego terminu"
+  },
+  "You’d gain {n} times together": {
+    "one": "Zyskalibyście {n} wspólny czas",
+    "few": "Zyskalibyście {n} wspólne terminy",
+    "many": "Zyskalibyście {n} wspólnych terminów",
+    "other": "Zyskalibyście {n} wspólnego terminu"
+  },
   "When are we both free?": "Kiedy oboje mamy czas?",
   "Got a link from someone? Tap when you’re usually free and see your overlap.": "Dostałeś link? Stuknij, kiedy zwykle masz czas, i zobacz wspólne terminy.",
   "Answer in 10 seconds": "Odpowiedź w 10 sekund",
