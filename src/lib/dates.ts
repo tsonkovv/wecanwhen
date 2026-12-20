@@ -102,6 +102,13 @@ export const fmtDayShort = (ms: number) =>
   new Intl.DateTimeFormat(L(), { weekday: "short", day: "numeric", month: "short" }).format(ms);
 export const fmtDateLong = (iso: string) =>
   new Intl.DateTimeFormat(L(), { weekday: "long", day: "numeric", month: "long" }).format(parseISODate(iso));
+/**
+ * "26 December": a date after "until" ("Works until {date}"). No weekday, because Czech and
+ * Polish put a weekday after "do" in another case ("do soboty", not "do sobota") and a
+ * template can't decline it; the day and month read right there (fix batch 2026-12-20).
+ */
+export const fmtDateUntil = (iso: string) =>
+  new Intl.DateTimeFormat(L(), { day: "numeric", month: "long" }).format(parseISODate(iso));
 export const fmtDateShort = (iso: string) =>
   new Intl.DateTimeFormat(L(), { weekday: "short", day: "numeric", month: "short" }).format(parseISODate(iso));
 /** "Sat": a day within the coming week. */

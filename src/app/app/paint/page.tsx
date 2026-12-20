@@ -35,7 +35,7 @@ import { PageHeader, SectionHeader, useUndoToast } from "@/components/ui/kit";
 import { HoldMenu, MoreButton, holdKey, swipeFor, type ItemAction } from "@/components/ui/ItemMenu";
 import { TimelineCard } from "@/components/today/Timeline";
 import "@/components/today/today.css";
-import { addDays, atLocal, fmtDateLong, fmtTime, fmtTimeShort, parseISODate, todayISO } from "@/lib/dates";
+import { addDays, atLocal, fmtDateLong, fmtDateUntil, fmtTime, fmtTimeShort, parseISODate, todayISO } from "@/lib/dates";
 import { addMonths, bandsOn, liftStamp, stampsOn, repeatPattern, MAX_STAMP_NAME, MAX_STAMPS, monthGrid, overnight, paintDay, STAMP_HUES, stampOn, type Stamp, type StampHue, type Target } from "@/lib/paint";
 import { haptic, usePrefs, weekStartDay } from "@/lib/prefs";
 import { formatLocale, tr, trc, trn } from "@/lib/i18n";
@@ -514,7 +514,7 @@ function RotaRunning() {
         <HStack gap={2} justify="between" vAlign="center" wrap="wrap">
           <VStack gap={0}>
             <Text weight="semibold">{tr("{rota} keeps going", { rota: name(rota) })}</Text>
-            <Text type="supporting" color="secondary">{tr("The weeks ahead fill in by themselves, up to six weeks out. Filled to {date}.", { date: fmtDateLong(rota.filledTo) })}</Text>
+            <Text type="supporting" color="secondary">{tr("The weeks ahead fill in by themselves, up to six weeks out. Filled to {date}.", { date: fmtDateUntil(rota.filledTo) })}</Text>
           </VStack>
           <Button variant="ghost" size="md" label={tr("Stop")} onClick={() => { setRota(null); haptic("soft"); }} />
         </HStack>

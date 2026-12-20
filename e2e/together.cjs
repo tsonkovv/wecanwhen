@@ -13,6 +13,8 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
 
 async function phone(b, opts = {}) {
   const ctx = await quiet(b, { ...devices['iPhone 13'], ...opts });
+  // Copy and Send really reach the clipboard (the waiting card only starts once they do).
+  await ctx.grantPermissions(['clipboard-read', 'clipboard-write']);
   const p = await ctx.newPage();
   const errors = [];
   const requests = [];
@@ -88,7 +90,14 @@ const tap = (p, label) => p.getByRole('button', { name: label, exact: true }).cl
 
   // WCW-157 partner loop: the link this phone sent waits quietly, nudges after a day.
   ok(await A.p.getByText(/This link works until /).isVisible(), 'says how long the link works');
+  // Fix batch 2026-12-20, item 7: a link that was only made (not sent or copied) doesn't start the wait.
+  const peek = await A.ctx.newPage();
+  await peek.goto(B + '/t');
+  await peek.locator('form.ft-form').waitFor();
+  ok(!(await peek.getByRole('heading', { name: 'Waiting on your link' }).count()), 'Get my link alone does not show Waiting on your link');
+  await peek.close();
   await A.p.getByRole('button', { name: 'Copy', exact: true }).click();
+  await A.p.getByText('Link copied.').waitFor();
   await A.p.goto(B + '/t');
   await A.p.getByRole('heading', { name: 'Waiting on your link' }).waitFor();
   ok(await A.p.getByText(/Sent just now\./).isVisible(), 'fresh /t shows the link it is waiting on');
