@@ -26,7 +26,7 @@
   "Footer": "Patička",
   "For the first {count} groups. Then {price}.": "Pro prvních {count} skupin. Potom {price}.",
   "Founding lifetime": "Zakladatelské Pro navždy",
-  "Free": "Zdarma",
+  "Free": "Free",
   "Free for the things that matter": "Zdarma na všem podstatném",
   "Get founding lifetime": "Získat zakladatelské Pro navždy",
   "Groceries": "Nákupy",
@@ -172,6 +172,7 @@
   "Get Pro yearly": "Získat Pro ročně",
   "Get Pro monthly": "Získat Pro měsíčně",
   "Already have an account?": "Už máš účet?",
+<<<<<<< HEAD
   "47 messages. One link.": "47 zpráv. Jeden odkaz.",
   "Example": "Ukázka",
   "Example group chat": "Ukázkový skupinový chat",
@@ -194,4 +195,7 @@
   "hidden": "skryto",
   "{day}, {time}: you’re both free.": "{day}, {time}: oba máte volno.",
   "… 47 messages, still no plan.": "… 47 zpráv a pořád žádný plán."
+=======
+  "This page is only available in English.": "Tato stránka je jen v angličtině."
+>>>>>>> origin/main
 }

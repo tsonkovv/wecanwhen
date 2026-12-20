@@ -172,6 +172,7 @@
   "Get Pro yearly": "Вземи Pro годишно",
   "Get Pro monthly": "Вземи Pro ежемесечно",
   "Already have an account?": "Вече имате профил?",
+<<<<<<< HEAD
   "47 messages. One link.": "47 съобщения. Един линк.",
   "Example": "Пример",
   "Example group chat": "Примерен групов чат",
@@ -194,4 +195,7 @@
   "hidden": "скрито",
   "{day}, {time}: you’re both free.": "{day}, {time}: и двамата сте свободни.",
   "… 47 messages, still no plan.": "… 47 съобщения и все още няма план."
+=======
+  "This page is only available in English.": "Тази страница е достъпна само на английски."
+>>>>>>> origin/main
 }

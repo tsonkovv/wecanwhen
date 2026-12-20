@@ -47,5 +47,12 @@ describe("price ladder (WCW-D86)", () => {
     expect(primaryCurrency("en")).toBe("USD");
     expect(primaryCurrency("en", "PL")).toBe("EUR"); // WCW-D97: the whole EU, not only the euro area
     expect(primaryCurrency("en", "GB")).toBe("USD");
+    // WCW-190: an EU time zone beats the locale; Czech language still means koruna anywhere.
+    expect(primaryCurrency("en", "GB", "Europe/Prague")).toBe("CZK");
+    expect(primaryCurrency("en", "US", "Europe/Madrid")).toBe("EUR");
+    expect(primaryCurrency("en", "CZ", "Europe/Vienna")).toBe("EUR");
+    expect(primaryCurrency("cs", null, "America/Chicago")).toBe("CZK");
+    expect(primaryCurrency("en", "GB", "Europe/London")).toBe("USD");
+    expect(primaryCurrency("pl", null, "Asia/Tokyo")).toBe("EUR");
   });
 });

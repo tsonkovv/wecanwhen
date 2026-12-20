@@ -193,5 +193,6 @@
   "free": "вільно",
   "hidden": "приховано",
   "{day}, {time}: you’re both free.": "{day}, {time}: ви обидва вільні.",
-  "… 47 messages, still no plan.": "… 47 повідомлень, а плану досі немає."
+  "… 47 messages, still no plan.": "… 47 повідомлень, а плану досі немає.",
+  "This page is only available in English.": "Ця сторінка доступна лише англійською."
 }
