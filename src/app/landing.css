@@ -1025,8 +1025,8 @@
 @media (min-width: 860px) { .lp-ex-how { grid-template-columns: repeat(3, 1fr); gap: 14px; } }
 
 /* Simplify ship-now item 1 (WCW-185): the account door as one small line under the one main button. */
-.lp-account-line { margin: 0; font-size: 14px; font-weight: 600; line-height: 1.4; color: var(--muted, inherit); }
-.lp-account-line a { display: inline-block; min-height: 44px; line-height: 44px; padding-inline: 4px; color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.lp-account-line { margin: 0; padding-block: 12px; font-size: 14px; font-weight: 600; line-height: 1.4; text-wrap: balance; color: var(--muted, inherit); }
+.lp-account-line a { display: inline-block; padding: 12px 4px; margin-block: -12px; line-height: 1.4; color: inherit; text-decoration: underline; text-underline-offset: 3px; }
 .lp-poster .lp-account-line, .lp-final .lp-account-line { color: var(--lp-night-faint); }
 .lp-poster .lp-account-line a, .lp-final .lp-account-line a { color: var(--lp-night-ink); }
 .lp-poster .lp-account-line { margin-top: -6px; }
