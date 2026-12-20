@@ -1,12 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-// WCW-186: the new steps are sent only with FUNNEL_COUNT_ON, a new plan counts every time,
-// other steps once per page load. Fresh modules per case, since the switch is read at import.
-async function load(preview: boolean) {
+// WCW-186: a new plan counts every time, other funnel steps once per page load.
+async function load() {
   vi.resetModules();
   vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://example.supabase.co");
   vi.stubEnv("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", "sb_publishable_test");
-  if (preview) vi.stubEnv("NEXT_PUBLIC_FUNNEL_PREVIEW", "1");
   const fetch = vi.fn(() => Promise.resolve(new Response(null, { status: 204 })));
   vi.stubGlobal("fetch", fetch);
   vi.stubGlobal("window", { sessionStorage: new Map() });
@@ -17,15 +15,8 @@ async function load(preview: boolean) {
 afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
 
 describe("full-funnel steps in the browser", () => {
-  it("sends nothing new while the switch is off", async () => {
-    const { countFunnelStep, sent } = await load(false);
-    countFunnelStep("plan_made");
-    countFunnelStep("sunday_shown");
-    countFunnelStep("rota_saved");
-    expect(sent()).toEqual([]);
-  });
   it("counts every new plan, and other steps once per page load", async () => {
-    const { countFunnelStep, sent } = await load(true);
+    const { countFunnelStep, sent } = await load();
     countFunnelStep("plan_made");
     countFunnelStep("plan_made");
     countFunnelStep("sunday_shown");

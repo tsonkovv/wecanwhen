@@ -16,7 +16,7 @@ import { celebrate } from "@/lib/celebrate";
 import { downloadPlanIcs } from "@/lib/calendarFile";
 import { countStep } from "@/lib/togetherCount";
 import type { TogetherStep } from "@/lib/domain/togetherSteps";
-import { addDays, fmtDateLong, isoFromMs, parseISODate, todayISO } from "@/lib/dates";
+import { addDays, fmtDateLong, fmtDateUntil, isoFromMs, parseISODate, todayISO } from "@/lib/dates";
 import { answerBucket, lastDay, statusOf, type LinkStatus } from "@/lib/domain/togetherSent";
 import { forgetSent, loadSent, noteOpened, noteSent } from "@/lib/togetherSent";
 import { haptic } from "@/lib/prefs";
@@ -88,10 +88,12 @@ function showProblem(el: HTMLElement | null) {
 const sameName = (a: string, b: string) => !!a && a.toLowerCase() === b.toLowerCase();
 const linkFor = (code: string) => `${window.location.origin}/t#${code}`;
 
-async function shareLink(text: string, url: string): Promise<string> {
+/** Share sheet, else the clipboard. `onDone` runs only when the link really went to one of them (not on Cancel). */
+async function shareLink(text: string, url: string, onDone?: () => void): Promise<string> {
   if (navigator.share) {
     try {
       await navigator.share({ text, url });
+      onDone?.();
       return "";
     } catch (e) {
       if ((e as DOMException)?.name === "AbortError") return "";
@@ -99,6 +101,7 @@ async function shareLink(text: string, url: string): Promise<string> {
   }
   try {
     await navigator.clipboard.writeText(`${text} ${url}`);
+    onDone?.();
     return tr("Link copied. Paste it into your chat.");
   } catch {
     return tr("Couldn’t open sharing. Copy the link below instead.");
@@ -629,19 +632,20 @@ function ShareBox({ code, text, label, step, setStatus, onShared }: { code: stri
   const url = linkFor(code);
   return (
     <div className="ft-share">
-      <button type="button" className="btn block" onClick={async () => { countStep(step); onShared?.(); setStatus(await shareLink(text, url)); }}>
+      <button type="button" className="btn block" onClick={async () => { countStep(step); setStatus(await shareLink(text, url, onShared)); }}>
         <Icon name="share" size={18} /> {label}
       </button>
       <div className="ft-copy">
-        <input readOnly value={url} aria-label={tr("Link")} onFocus={(e) => e.currentTarget.select()} />
+        <input readOnly value={url} aria-label={tr("Link")} onFocus={(e) => e.currentTarget.select()} onCopy={() => onShared?.()} />
         <button
           type="button"
           className="chip"
           onClick={async () => {
             countStep(step);
-            onShared?.();
             try {
               await navigator.clipboard.writeText(url);
+              // Waiting on your link (WCW-157) starts only once the link really left this phone (fix batch 2026-12-20, item 7).
+              onShared?.();
               setStatus(tr("Link copied."));
             } catch {
               setStatus(tr("Select the link and copy it."));
@@ -760,7 +764,7 @@ function Summary({ t }: { t: Together }) {
 
 /** WCW-157: how long a link works, so nobody wonders whether an old one still counts. */
 function Until({ t }: { t: Together }) {
-  return <p className="ft-muted">{tr("This link works until {date}, then start a fresh one.", { date: fmtDateLong(lastDay(t)) })}</p>;
+  return <p className="ft-muted">{tr("This link works until {date}, then start a fresh one.", { date: fmtDateUntil(lastDay(t)) })}</p>;
 }
 
 /**
@@ -777,7 +781,7 @@ function LinkStatusCard() {
   const { link, nudge, hours, state } = s;
   const url = linkFor(link.code);
   const ago = hours < 1 ? tr("Sent just now.") : hours < 24 ? trn(hours, "Sent {n} hour ago.", "Sent {n} hours ago.") : trn(Math.floor(hours / 24), "Sent {n} day ago.", "Sent {n} days ago.");
-  const until = s.daysLeft === 0 ? tr("Works until tonight.") : tr("Works until {date}.", { date: fmtDateLong(link.until) });
+  const until = s.daysLeft === 0 ? tr("Works until tonight.") : tr("Works until {date}.", { date: fmtDateUntil(link.until) });
   const resend = async () => {
     haptic("tap");
     if (nudge) countStep("link_nudged");

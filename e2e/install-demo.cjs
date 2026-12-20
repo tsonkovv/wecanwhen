@@ -15,6 +15,8 @@ const SHOTS = process.env.SCREENSHOT_DIR;
   // Site brief 2026-12-19: install is no longer on the landing. It comes after the first bit of
   // value, under the Free Together link, closed, and picked for the phone in hand.
   const makeLink = async (pg) => {
+    // The install row waits for a real copy (WCW-188), so the clipboard write must succeed.
+    await pg.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: B });
     await pg.goto(B + '/t', { waitUntil: 'networkidle' });
     await pg.getByRole('button', { name: 'Evening every day' }).click();
     await pg.getByLabel('Your name').fill('Alex');
@@ -23,6 +25,7 @@ const SHOTS = process.env.SCREENSHOT_DIR;
     // Install comes only once the link went out (funnel brief 2026-12-19).
     if (await pg.locator('details.ft-install').count()) throw new Error('FAIL: install row shown before the link was sent');
     await pg.getByRole('button', { name: 'Copy', exact: true }).click();
+    await pg.getByText('Link copied.').first().waitFor();
   };
 
   const land = await (await b.newContext({ ...devices['iPhone 13'] })).newPage();

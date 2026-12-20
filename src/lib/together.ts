@@ -89,7 +89,10 @@ export function verdictText(v: Verdict, span: Span = "week"): string {
 /** "Thu evening", "Fri evening → night", "Sat morning → evening". A late night is named after the evening before it. */
 export function windowLabel(days: string[], w: Window): string {
   // Past one week a weekday alone is ambiguous, so the date comes with it (WCW-144).
-  const name = (iso: string) => (days.length > 7 ? `${weekdayShort(iso)} ${dayMonth(iso)}` : weekdayShort(iso));
+  // Within a week the weekday is written out outside English: short Czech/Polish ones read as
+  // words ("po večer" = "after evening"), so "pondělí večer" (fix batch 2026-12-20, item 5).
+  const one = (iso: string) => (L().startsWith("en") ? weekdayShort(iso) : weekdayLong(iso));
+  const name = (iso: string) => (days.length > 7 ? `${weekdayShort(iso)} ${dayMonth(iso)}` : one(iso));
   const day = name(days[dayOf(w.first)]);
   if (w.first === w.last) return `${day} ${partLabel(w.first)}`;
   const endDay = dayOf(w.last) === dayOf(w.first) ? "" : `${name(days[dayOf(w.last)])} `;
