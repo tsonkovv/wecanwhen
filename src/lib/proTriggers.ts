@@ -1,5 +1,5 @@
 /**
- * Contextual Pro offers (WCW-187, WCW-D111): the app calls `offerPro` right
+ * Contextual Pro offers (WCW-189, WCW-D111): the app calls `offerPro` right
  * after an aha moment; ProMoments (mounted once in the app shell) asks the
  * registry in src/lib/domain/proMoments.ts whether an offer may show.
  * Calling it never shows anything by itself, so callers don't need to know

@@ -1,4 +1,4 @@
-// Contextual Pro offers after the aha (WCW-187, WCW-D111, Muse queue item 5).
+// Contextual Pro offers after the aha (WCW-189, WCW-D111, Muse queue item 5).
 // Run against the accounts build (scripts/e2e-cloud.mjs) made with
 // NEXT_PUBLIC_PRO_EXPERIMENT=true and the triggers on (the default).
 // Supabase is intercepted: no real project, account or payment is used; the

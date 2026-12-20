@@ -124,7 +124,7 @@
   .pm-later { opacity: 0.45; transition: opacity 240ms ease-out; }
   .pm-later[data-ready] { opacity: 1; }
 
-  /* WCW-187: the refunds link under the quoted terms, a quiet text link with a full-size tap area. */
+  /* WCW-189: the refunds link under the quoted terms, a quiet text link with a full-size tap area. */
   .pm-terms {
     align-self: flex-start;
     display: inline-flex; align-items: center; min-height: 44px;

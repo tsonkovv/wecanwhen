@@ -61,7 +61,7 @@ export function KeptPrompt({ s, now, today }: { s: State; now: number; today: st
     countStep("plan_kept");
     setPhase("kept");
     celebrate(yes.current);
-    // WCW-187: after the celebration has played, the registry may offer the next step in Pro.
+    // WCW-189: after the celebration has played, the registry may offer the next step in Pro.
     offerPro("kept", plan.spaceId, 2600);
   };
   const missed = () => {

@@ -108,7 +108,7 @@ describe("parseMomentState", () => {
   });
 });
 
-describe("contextual triggers (WCW-187)", () => {
+describe("contextual triggers (WCW-189)", () => {
   const team = (o: Partial<SpaceFacts> = {}) => space({ hasCompany: true, joinedPeople: 2, ...o });
   const tin = (o: Partial<TriggerInput> = {}): TriggerInput => ({
     now: T0, state: freshState(T0), trigger: "kept", spaces: [team()], markedTime: true, shownThisVisit: false, busy: false, ...o,

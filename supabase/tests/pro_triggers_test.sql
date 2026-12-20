@@ -1,4 +1,4 @@
--- WCW-187 / WCW-D111: contextual Pro offers counted per trigger (shown,
+-- WCW-189 / WCW-D111: contextual Pro offers counted per trigger (shown,
 -- dismissed, started; opened checkouts per trigger). Aggregate only; unknown
 -- steps and moments refused; anon can't count; founder view runs. Same
 -- conventions as pro_experiment_test.sql: one aborting transaction ending in

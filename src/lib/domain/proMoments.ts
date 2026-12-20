@@ -18,7 +18,7 @@
 export type ProMoment = "welcome" | "joined" | "open" | "trial_ending" | "trial_ended" | ProTrigger;
 
 /**
- * Contextual triggers (WCW-187, WCW-D111, Muse queue item 5: "Free finds the
+ * Contextual triggers (WCW-189, WCW-D111, Muse queue item 5: "Free finds the
  * time, Pro handles the rest"). The app fires one right after an aha moment;
  * the registry below decides whether an offer may show:
  * - kept: the plan-kept celebration ("It happened").

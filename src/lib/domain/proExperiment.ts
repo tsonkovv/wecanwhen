@@ -27,7 +27,7 @@ export const PRO_STEPS = [
   "moment_joined_started",
   "moment_open_started",
   "pro_chip_tapped",
-  // Contextual triggers (WCW-187): paywall_view / dismiss / trial_start per trigger, and dismissals of every moment.
+  // Contextual triggers (WCW-189): paywall_view / dismiss / trial_start per trigger, and dismissals of every moment.
   "moment_kept_shown",
   "moment_rota_shown",
   "moment_sunday_shown",

@@ -1,4 +1,4 @@
--- WCW-187 / WCW-D111 (Muse queue item 5, T-081): contextual Pro offers after the
+-- WCW-189 / WCW-D111 (Muse queue item 5, T-081): contextual Pro offers after the
 -- aha (plan kept, rota set, Sunday minute, Free limit). Adds per-trigger steps
 -- to the aggregate daily counter (public.pro_counts): shown (paywall_view),
 -- dismissed (dismiss) and started (trial_start) for each trigger, plus

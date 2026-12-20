@@ -51,7 +51,7 @@ const SETTLE_MS = 2500;
 /** Anything already asking for attention. */
 const BUSY = ".guide, .tip-card, [role='dialog'], [role='menu'], .install-coach";
 
-// One unasked Pro sheet per app start at most, contextual triggers included (WCW-187: max 1 per session).
+// One unasked Pro sheet per app start at most, contextual triggers included (WCW-189: max 1 per session).
 let shownThisVisit = false;
 const ON = momentsFor(PRO_TRIGGERS_ON);
 
@@ -129,7 +129,7 @@ export function ProMoments() {
     return () => clearTimeout(t);
   }, [facts, langReady, onboarded, quietPage, path, states]);
 
-  // Contextual triggers (WCW-187): the app says an aha just happened; the registry decides.
+  // Contextual triggers (WCW-189): the app says an aha just happened; the registry decides.
   const marked = !!s && hasMarkedTime(s.availability, ME);
   const latest = useRef({ facts, marked, states, quietPage, langReady, onboarded });
   useEffect(() => { latest.current = { facts, marked, states, quietPage, langReady, onboarded }; });
@@ -251,7 +251,7 @@ function DayStrip({ days, today }: { days: number; today: number }) {
 }
 
 /**
- * What each contextual trigger says (WCW-187). The teaser already happened for
+ * What each contextual trigger says (WCW-189). The teaser already happened for
  * free (the plan was kept, the rota is in, the week has a plan, the space is
  * full); the sheet names the one Pro action that comes next and, once the
  * trial starts, takes them straight to it. No guilt, no countdowns, no

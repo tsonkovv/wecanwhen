@@ -52,7 +52,7 @@ export function SundayMinute({ s, now, today }: { s: State; now: number; today: 
   const { step, shared, ahead, weekday } = minuteFor(s, today, prefs);
   // WCW-186: the minute asked for a plan (once per page load; off until FUNNEL_COUNT_ON).
   useEffect(() => { if (step === "pick") countFunnelStep("sunday_shown"); }, [step]);
-  // WCW-187: the minute landed on "This week has a plan"; the registry may offer Pro's next step.
+  // WCW-189: the minute landed on "This week has a plan"; the registry may offer Pro's next step.
   const setSpace = step === "set" ? (ahead[0]?.spaceId ?? null) : null;
   useEffect(() => { if (step === "set") offerPro("sunday", setSpace, 1500); }, [step, setSpace]);
   if (!step) return null;
