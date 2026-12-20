@@ -29,19 +29,29 @@ export function blockRange(days: string[], block: number): { start: number; end:
 /**
  * One person's week as availability: runs of free blocks become "free", runs of
  * unmarked blocks "busy" (they answered for the whole week, so unmarked is not unknown).
- * Back-to-back blocks of the same status are merged.
+ * Back-to-back blocks of the same status are merged, except an unmarked late night:
+ * that is sleep, not a shift, so it stays on its own, cut in two at 03:00. Merged into
+ * the day around it, it read as a night shift and Find time took the next evening away
+ * as "sleep after a night shift" (fix batch 2026-12-20, item 1).
  */
 export function personIntervals(days: string[], person: Person): { start: number; end: number; status: AvailabilityStatus }[] {
-  const out: { start: number; end: number; status: AvailabilityStatus }[] = [];
+  const out: { start: number; end: number; status: AvailabilityStatus; night?: true }[] = [];
+  const push = (start: number, end: number, status: AvailabilityStatus, night?: true) => {
+    if (!(end > start)) return;
+    const last = out[out.length - 1];
+    if (last && last.status === status && last.end === start && !night && !last.night) last.end = end;
+    else out.push(night ? { start, end, status, night } : { start, end, status });
+  };
   for (let i = 0; i < days.length * 4; i++) {
     const status: AvailabilityStatus = person.free[i] ? "free" : "busy";
     const { start, end } = blockRange(days, i);
-    if (!(end > start)) continue;
-    const last = out[out.length - 1];
-    if (last && last.status === status && last.end === start) last.end = end;
-    else out.push({ start, end, status });
+    if (status === "busy" && partOf(i) === "late night") {
+      const three = Math.min(Math.max(at(days[dayOf(i)], "27:00"), start), end);
+      push(start, three, status, true);
+      push(three, end, status, true);
+    } else push(start, end, status);
   }
-  return out;
+  return out.map(({ start, end, status }) => ({ start, end, status }));
 }
 
 export const dayDate = (week: string, day: number) => addDays(week, day);

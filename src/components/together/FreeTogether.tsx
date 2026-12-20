@@ -16,7 +16,7 @@ import { celebrate } from "@/lib/celebrate";
 import { downloadPlanIcs } from "@/lib/calendarFile";
 import { countStep } from "@/lib/togetherCount";
 import type { TogetherStep } from "@/lib/domain/togetherSteps";
-import { fmtDateLong, parseISODate, todayISO } from "@/lib/dates";
+import { addDays, fmtDateLong, isoFromMs, parseISODate, todayISO } from "@/lib/dates";
 import { answerBucket, lastDay, statusOf, type LinkStatus } from "@/lib/domain/togetherSent";
 import { forgetSent, loadSent, noteOpened, noteSent } from "@/lib/togetherSent";
 import { haptic } from "@/lib/prefs";
@@ -702,7 +702,14 @@ function KeepIt({ t }: { t: Together }) {
     try {
       actions.importTogether(t, me);
       countStep("kept");
-      router.push("/app/find-time");
+      // Open Find time on the link's own days with its best bet named, not on today's next 7 (fix batch 2026-12-20).
+      const days = daysOf(t);
+      const best = topWindows(sharedBlocks(t.people), 1, days)[0];
+      const bestStart = best ? blockRange(days, best.first).start : 0;
+      const today = todayISO();
+      let from = days[0] > today ? days[0] : today;
+      if (bestStart && isoFromMs(bestStart) > addDays(from, 6)) from = isoFromMs(bestStart);
+      router.push(`/app/find-time?from=${from}${bestStart > Date.now() ? `&best=${bestStart}` : ""}`);
     } catch (e) {
       setError(e instanceof ActionError ? e.message : tr("Couldn’t save it on this device."));
     }
