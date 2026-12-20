@@ -146,12 +146,12 @@ export default function Terms() {
         the space or its content. The space sees that its Pro is a gift, not who paid for it or how much.
       </p>
       <p>
-        Not used yet? Ask within 14 days and we refund it in full. Only the person who paid can ask, as described under
-        Refunds. This is also the right of withdrawal: 14 days from the day you buy the gift. If the code was already used,
-        for a year gift we may keep a proportionate amount for the days the space already had Pro; for a lifetime gift
-        the founding lifetime rule applies. After the 14 days we don&apos;t refund a gift, used or not, except where the
-        law or these terms say so. A refunded gift stops working at once: an unused code can&apos;t be used, and Pro from
-        a used code ends that day, with the space&apos;s data kept.
+        Not used yet? Ask within 14 days and we refund it in full. This is also the right of withdrawal: 14 days from the
+        day you buy the gift. Because a gift starts only when the code is used, we refund it in full within those 14 days
+        even if it was already used. Only the person who paid can ask, as described under Refunds. After the 14 days we
+        don&apos;t refund a gift, used or not, except where the law or these terms say so. A refunded gift stops working
+        at once: an unused code can&apos;t be used, and Pro from a used code ends that day, with the space&apos;s data
+        kept.
       </p>
       <p>
         Keep the code private: anyone who has it can use it. If a code was used by someone you didn&apos;t send it to,
