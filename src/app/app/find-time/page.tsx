@@ -1,4 +1,5 @@
 "use client";
+import { countStep } from "@/lib/togetherCount";
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Badge } from "@astryxdesign/core/Badge";
@@ -327,6 +328,7 @@ export default function FindTimePage() {
             initialTitle={planTitle}
             onSubmit={(title, start, end) => {
               const id = actions.addEvent({ spaceId: space.id, title, start, end, allDay: false });
+              countStep("plan_from_overlap");
               setPlanning(null);
               setPlanTitle("");
               celebrate();

@@ -7,6 +7,7 @@
  * a quantity, amounts accept "12,50", "€ 1 234,50" or "1,234.50" and show what
  * was understood before saving.
  */
+import { countStep } from "@/lib/togetherCount";
 import { notifyMoment } from "@/lib/push";
 import { Fragment, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { Badge } from "@astryxdesign/core/Badge";
@@ -75,6 +76,8 @@ export type AddOptions = {
   /** Plan in a free stretch (Today by hour, WCW-066): start and end as HH:MM on `date`. */
   from?: string;
   to?: string;
+  /** Opened from a shown free time together (Today countdown, Timeline): saving counts overlap → plan (roadmap A3). */
+  fromOverlap?: boolean;
 };
 type FormProps = { s: State; opts: AddOptions; onDone: (a: Added) => void };
 
@@ -198,6 +201,7 @@ function EventForm({ s, opts, onDone }: FormProps) {
           return onDone({ message: tr("Saved “{title}”", { title: t }), href: `/app/calendar?date=${date}`, undo: () => actions.put("events", editing) });
         }
         const id = actions.addEvent({ spaceId, title: t, allDay, ...iv });
+        if (opts.fromOverlap) countStep("plan_from_overlap");
         notifyMoment("plan");
         onDone({ message: tr("“{title}” is in the calendar", { title: t }), href: `/app/calendar?date=${date}`, undo: () => actions.deleteEvent(id), celebrate: true });
       }}

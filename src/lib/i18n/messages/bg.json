@@ -1985,7 +1985,6 @@
     "other": "{n} дни Pro за всички в {space}. Без карта, нищо за отказване."
   },
   "Tap your free times, send one link, see your overlap. No sign-up.": "Отбележи кога имаш време, прати една връзка и вижте общото време. Без регистрация.",
-  "Tap your free times to see the overlap.": "Отбележи кога имаш време и виж общото време.",
   "Quick fill": "Бързо отбелязване",
   "Every evening": "Всяка вечер",
   "The weekend": "Уикендът",
@@ -2306,5 +2305,52 @@
   "This space is archived.": "Това пространство е архивирано.",
   "Too many tries. Try again in an hour.": "Твърде много опити. Опитай пак след час.",
   "Pro, a gift · until {date}": "Pro като подарък · до {date}",
-  "Lifetime Pro, a gift": "Pro завинаги като подарък"
+  "Lifetime Pro, a gift": "Pro завинаги като подарък",
+  "Keep it going: fill the weeks ahead by itself": "Продължавай: следващите седмици се попълват сами",
+  "Your {n}-day cycle": "Твоят {n}-дневен цикъл",
+  "{rota} keeps going": "{rota} продължава",
+  "The weeks ahead fill in by themselves, up to six weeks out. Filled to {date}.": "Следващите седмици се попълват сами, до шест седмици напред. Попълнено до {date}.",
+  "Stop": "Спри",
+  "Shift changed? Pick a button and tap that day. If it clashes with a plan, you’ll see a new best bet here and on Today.": "Смяната се промени? Избери бутон и докосни този ден. Ако се застъпва с план, ще видиш нов най-добър час тук и в „Днес“.",
+  "Fill and keep going": "Попълни и продължавай",
+  "Next morning together": "Следваща обща сутрин",
+  "Next afternoon together": "Следващ общ следобед",
+  "Next evening together": "Следваща обща вечер",
+  "Next night together": "Следваща обща нощ",
+  "Right now": "Точно сега",
+  "Later today": "По-късно днес",
+  "Next plan together": "Следващ общ план",
+  "Free together now": "Сега сте свободни заедно",
+  "Until {time}": "До {time}",
+  "Open plan": "Отвори плана",
+  "you": "ти",
+  "Moved “{plan}” to {when}": "„{plan}“ е преместено за {when}",
+  "“{plan}” clashes with a shift now": "„{plan}“ вече се застъпва със смяна",
+  "{when}: {who} marked busy.": "{when}: {who} – заето.",
+  "New best bet: {when}.": "Нов най-добър час: {when}.",
+  "No time everyone is free in the next two weeks yet.": "В следващите две седмици още няма време, когато всички са свободни.",
+  "Move it": "Премести",
+  "Keep as is": "Остави както е",
+  "Evenings": "Вечери",
+  "Mornings": "Сутрини",
+  "Afternoons": "Следобеди",
+  "Late nights": "Късни нощи",
+  "When are you usually free?": "Кога обикновено си свободен?",
+  "Pick any that fit.": "Избери каквото пасва.",
+  "Quick answer": "Бърз отговор",
+  "Pick exact days instead": "Избери точни дни",
+  "Tap when you’re usually free. It takes ten seconds.": "Докосни кога обикновено си свободен. Отнема десет секунди.",
+  "Picked up where you left off.": "Продължаваш оттам, където спря.",
+  "In {n} minutes": {
+    "one": "След {n} минута",
+    "other": "След {n} минути"
+  },
+  "In {n} hours": {
+    "one": "След {n} час",
+    "other": "След {n} часа"
+  },
+  "In {n} days": {
+    "one": "След {n} ден",
+    "other": "След {n} дни"
+  }
 }
