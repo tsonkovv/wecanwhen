@@ -20,9 +20,10 @@ import { useAdd } from "@/components/app/add/AddSheet";
 import { celebrate } from "@/lib/celebrate";
 import { offerPro } from "@/lib/proTriggers";
 import { fmtDayShort, isoFromMs } from "@/lib/dates";
-import { planToAsk, streakWeeks, keptCount } from "@/lib/domain/kept";
+import { planToAsk, keptCount, milestoneReached, repaired, streakState } from "@/lib/domain/kept";
 import { loadKept, loadPaused, loadSkipped, saveKept, skip } from "@/lib/kept";
-import { countStep } from "@/lib/togetherCount";
+import { countFunnelStep, countStep } from "@/lib/togetherCount";
+import { useToast } from "@/components/ui/toast";
 import { haptic } from "@/lib/prefs";
 import { ME, type State } from "@/lib/store";
 import type { SpaceKind } from "@/lib/domain/entitlements";
@@ -48,6 +49,11 @@ export function KeptPrompt({ s, now, today }: { s: State; now: number; today: st
   const [phase, setPhase] = useState<Phase>("ask");
   const [streak, setStreak] = useState(0);
   const [total, setTotal] = useState(0);
+  // WCW-199: a milestone (2/4/8/12 weeks) or a covered week carried on by this plan.
+  const [milestone, setMilestone] = useState<number | null>(null);
+  const [back, setBack] = useState(false);
+  const [thanked, setThanked] = useState(false);
+  const showToast = useToast();
   if (!plan || phase === "gone") return null;
   const space = s.spaces.find((sp) => sp.id === plan.spaceId);
   const day = isoFromMs(plan.start);
@@ -55,8 +61,15 @@ export function KeptPrompt({ s, now, today }: { s: State; now: number; today: st
   const offerBudget = !!space && BUDGET_KINDS.has(space.kind) && !s.budgets.some((b) => b.spaceId === space.id) && (!SIMPLIFY || hasExpense(s, space.id));
 
   const kept = () => {
+    const paused = loadPaused();
+    const before = streakState(loadKept(), today, paused);
     const log = saveKept(plan.id, "kept", day);
-    setStreak(streakWeeks(log, today, loadPaused()));
+    const after = streakState(log, today, paused);
+    setStreak(after.weeks);
+    const m = milestoneReached(before.weeks, after.weeks);
+    setMilestone(m);
+    if (m) countFunnelStep("streak_milestone");
+    if (repaired(before, after)) { setBack(true); countFunnelStep("streak_repaired"); }
     setTotal(keptCount(log));
     countStep("plan_kept");
     setPhase("kept");
@@ -74,6 +87,24 @@ export function KeptPrompt({ s, now, today }: { s: State; now: number; today: st
     saveKept(plan.id, "moved", day);
     haptic("soft");
     setPhase("moved");
+  };
+  // One-tap thanks to the others in the space (WCW-199): the phone's share sheet, else copied.
+  // No names, titles or times in the words: they know which evening it was.
+  const others = space?.members.filter((m) => m.id !== ME) ?? [];
+  const thanks = async () => {
+    haptic("tap");
+    const text = streak >= 2
+      ? trn(streak, "Thank you for our time together. {n} week in a row now.", "Thank you for our time together. {n} weeks in a row now.")
+      : tr("Thank you for our time together.");
+    try {
+      if (navigator.share) await navigator.share({ text });
+      else { await navigator.clipboard.writeText(text); showToast({ body: tr("Copied. Paste it in your chat.") }); }
+    } catch (e) {
+      if ((e as DOMException)?.name === "AbortError") return;
+      try { await navigator.clipboard.writeText(text); showToast({ body: tr("Copied. Paste it in your chat.") }); } catch { return; }
+    }
+    countFunnelStep("kudos");
+    setThanked(true);
   };
   const close = () => { if (phase === "ask") skip(plan.id); haptic("soft"); setPhase("gone"); };
 
@@ -98,10 +129,19 @@ export function KeptPrompt({ s, now, today }: { s: State; now: number; today: st
             )}
             {phase === "kept" && (
               <VStack gap={1} role="status">
-                <Text weight="semibold">{tr("Nice. Time together, kept.")}</Text>
+                <Text weight="semibold">{milestone ? trn(milestone, "{n} week in a row. That’s a milestone.", "{n} weeks in a row. That’s a milestone.") : tr("Nice. Time together, kept.")}</Text>
                 <Text type="supporting" color="secondary" textWrap="pretty">
-                  {streak >= 2 ? trn(streak, "{n} week in a row with a plan kept.", "{n} weeks in a row with a plan kept.") : trn(total, "{n} plan kept so far.", "{n} plans kept so far.")}
+                  {milestone
+                    ? trn(total, "{n} plan kept so far.", "{n} plans kept so far.")
+                    : back
+                    ? trn(streak, "Back on track: {n} week in a row with a plan kept.", "Back on track: {n} weeks in a row with a plan kept.")
+                    : streak >= 2 ? trn(streak, "{n} week in a row with a plan kept.", "{n} weeks in a row with a plan kept.") : trn(total, "{n} plan kept so far.", "{n} plans kept so far.")}
                 </Text>
+                {others.length > 0 && !thanked && (
+                  <HStack gap={2} wrap="wrap">
+                    <Button variant="secondary" label={tr("Say thanks")} icon={<Icon icon={glyph("heart")} />} onClick={thanks} />
+                  </HStack>
+                )}
                 {/* The budget left setup (funnel brief 2026-12-19): offered once there is a kept plan to build on. */}
                 {offerBudget && space && (
                   <HStack gap={2} wrap="wrap">

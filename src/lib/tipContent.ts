@@ -90,6 +90,7 @@ export const GOOD_TO_KNOW: GoodToKnow[] = [
   { id: "arrange", title: msg("Arrange Today"), body: msg("Choose which cards Today shows and in what order."), href: "/app/settings#home-h", icon: "sliders", pro: true },
   { id: "styles", title: msg("Styles"), body: msg("Give the app a different colour and paper, in light and dark."), href: "/app/settings#look-h", icon: "sun", pro: true },
   { id: "picture", title: msg("Your picture"), body: msg("Pick a drawn animal your spaces will see instead of your initials."), href: "/app/settings#picture", icon: "paw" },
+  { id: "streak", title: msg("A streak that forgives"), body: msg("Weeks in a row with a plan kept. Miss one week and it waits for you; keep a plan the week after and it carries on. Pause a week from the Sunday minute."), href: "/app", icon: "calendarCheck" },
   { id: "language", title: msg("Language"), body: msg("Pick the language the app speaks, in Settings."), href: "/app/settings#lang-h", icon: "book" },
 ];
 

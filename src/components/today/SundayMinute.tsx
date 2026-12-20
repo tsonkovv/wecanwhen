@@ -26,7 +26,7 @@ import { togetherLine } from "@/lib/togetherLine";
 import { haptic, setPrefs, usePrefs, type Prefs } from "@/lib/prefs";
 import { ME, type State } from "@/lib/store";
 import { tr, trn } from "@/lib/i18n";
-import { streakWeeks } from "@/lib/domain/kept";
+import { streakState } from "@/lib/domain/kept";
 import { loadKept, loadPaused, pauseWeek } from "@/lib/kept";
 import { SIMPLIFY } from "@/lib/simplify";
 import { countFunnelStep } from "@/lib/togetherCount";
@@ -59,8 +59,12 @@ export function SundayMinute({ s, now, today }: { s: State; now: number; today: 
 
   const weekStart = addDays(today, -6);
   const keptThisWeek = Object.values(log).filter((e) => e.a === "kept" && e.day >= weekStart && e.day <= today).length;
-  const streak = streakWeeks(log, today, paused);
-  const streakLine = streak >= 2 ? trn(streak, "{n} week in a row with a plan kept.", "{n} weeks in a row with a plan kept.") : null;
+  // WCW-199: a quiet week is covered, said kindly; the streak is never "lost" in words.
+  const st = streakState(log, today, paused);
+  const streak = st.weeks;
+  const streakLine = st.frozen
+    ? tr("Last week was quiet, so your streak waited.")
+    : streak >= 2 ? trn(streak, "{n} week in a row with a plan kept.", "{n} weeks in a row with a plan kept.") : null;
   const done = () => { haptic("soft"); setPrefs({ sundayDone: today }); };
   const next = step === "pick" ? nextSharedTime(s) : null;
   const line = next ? togetherLine(next.space.members.filter((m) => m.id !== ME).map((m) => m.name), next.window, now) : null;

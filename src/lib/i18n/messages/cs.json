@@ -2844,5 +2844,43 @@
     "many": "Najít čas s nimi teď počítá v {n} prostoru.",
     "other": "Najít čas s nimi teď počítá v {n} prostorech."
   },
-  "That’s a lot of events: only the first {n} are kept. Pick fewer weeks to see them all.": "To je hodně událostí: necháme si jen prvních {n}. Vyber méně týdnů, ať vidíš všechny."
+  "That’s a lot of events: only the first {n} are kept. Pick fewer weeks to see them all.": "To je hodně událostí: necháme si jen prvních {n}. Vyber méně týdnů, ať vidíš všechny.",
+  "Thank you for our time together.": "Díky za náš společný čas.",
+  "Copied. Paste it in your chat.": "Zkopírováno. Vlož to do chatu.",
+  "Say thanks": "Poděkovat",
+  "Last week was quiet, so your streak waited. Keep one plan this week and it carries on.": "Minulý týden byl klidný, tak tvoje série počkala. Dodrž tento týden jeden plán a pokračuje dál.",
+  "Time together, week after week.": "Čas spolu, týden za týdnem.",
+  "Last week was quiet, so your streak waited.": "Minulý týden byl klidný, tak tvoje série počkala.",
+  "A streak that forgives": "Série, která odpouští",
+  "Weeks in a row with a plan kept. Miss one week and it waits for you; keep a plan the week after and it carries on. Pause a week from the Sunday minute.": "Týdny v řadě s dodrženým plánem. Když jeden týden vynecháš, série na tebe počká; dodrž plán další týden a pokračuje. Týden můžeš pozastavit v nedělní minutě.",
+  "Thank you for our time together. {n} weeks in a row now.": {
+    "one": "Díky za náš společný čas. Už {n} týden v řadě.",
+    "few": "Díky za náš společný čas. Už {n} týdny v řadě.",
+    "many": "Díky za náš společný čas. Už {n} týdne v řadě.",
+    "other": "Díky za náš společný čas. Už {n} týdnů v řadě."
+  },
+  "{n} weeks in a row. That’s a milestone.": {
+    "one": "{n} týden v řadě. To je milník.",
+    "few": "{n} týdny v řadě. To je milník.",
+    "many": "{n} týdne v řadě. To je milník.",
+    "other": "{n} týdnů v řadě. To je milník."
+  },
+  "Back on track: {n} weeks in a row with a plan kept.": {
+    "one": "Zpátky v rytmu: {n} týden v řadě s dodrženým plánem.",
+    "few": "Zpátky v rytmu: {n} týdny v řadě s dodrženým plánem.",
+    "many": "Zpátky v rytmu: {n} týdne v řadě s dodrženým plánem.",
+    "other": "Zpátky v rytmu: {n} týdnů v řadě s dodrženým plánem."
+  },
+  "{n} more weeks to the next milestone.": {
+    "one": "Ještě {n} týden do dalšího milníku.",
+    "few": "Ještě {n} týdny do dalšího milníku.",
+    "many": "Ještě {n} týdne do dalšího milníku.",
+    "other": "Ještě {n} týdnů do dalšího milníku."
+  },
+  "{n} weeks in a row with time together": {
+    "one": "{n} týden v řadě s časem spolu",
+    "few": "{n} týdny v řadě s časem spolu",
+    "many": "{n} týdne v řadě s časem spolu",
+    "other": "{n} týdnů v řadě s časem spolu"
+  }
 }

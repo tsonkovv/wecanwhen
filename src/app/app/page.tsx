@@ -24,6 +24,7 @@ import { RescuePrompt } from "@/components/today/Countdown";
 import { noteDaily } from "@/lib/funnel";
 import { SundayMinute } from "@/components/today/SundayMinute";
 import { WeeklyCard } from "@/components/today/WeeklyCard";
+import { StreakRow } from "@/components/today/Streak";
 import { hasCompany, hasMarkedTime, spaceToFill } from "@/lib/inviteFirst";
 import { budgetSpace } from "@/components/app/Budget";
 import { SIMPLIFY } from "@/lib/simplify";
@@ -148,6 +149,7 @@ export default function TodayPage() {
         <>
           <RescuePrompt s={s} now={now} />
           <WeeklyCard s={s} now={now} today={today} />
+          <StreakRow s={s} now={now} today={today} />
         </>
       ) : (
         <>
@@ -155,6 +157,7 @@ export default function TodayPage() {
           <KeptPrompt s={s} now={now} today={today} />
           <RescuePrompt s={s} now={now} />
           <SundayMinute s={s} now={now} today={today} />
+          <StreakRow s={s} now={now} today={today} />
         </>
       )}
 

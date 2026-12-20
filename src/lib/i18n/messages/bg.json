@@ -2624,5 +2624,33 @@
     "one": "„Намери време“ вече ги съобразява в {n} пространство.",
     "other": "„Намери време“ вече ги съобразява в {n} пространства."
   },
-  "That’s a lot of events: only the first {n} are kept. Pick fewer weeks to see them all.": "Това са много събития: пазим само първите {n}. Избери по-малко седмици, за да ги видиш всички."
+  "That’s a lot of events: only the first {n} are kept. Pick fewer weeks to see them all.": "Това са много събития: пазим само първите {n}. Избери по-малко седмици, за да ги видиш всички.",
+  "Thank you for our time together.": "Благодаря за времето ни заедно.",
+  "Copied. Paste it in your chat.": "Копирано. Постави го в чата.",
+  "Say thanks": "Благодари",
+  "Last week was quiet, so your streak waited. Keep one plan this week and it carries on.": "Миналата седмица беше спокойна, затова серията ти изчака. Спази един план тази седмица и тя продължава.",
+  "Time together, week after week.": "Време заедно, седмица след седмица.",
+  "Last week was quiet, so your streak waited.": "Миналата седмица беше спокойна, затова серията ти изчака.",
+  "A streak that forgives": "Серия, която прощава",
+  "Weeks in a row with a plan kept. Miss one week and it waits for you; keep a plan the week after and it carries on. Pause a week from the Sunday minute.": "Поредни седмици със спазен план. Пропуснеш ли една седмица, серията те чака; спази план следващата седмица и тя продължава. Можеш да паузираш седмица от неделната минута.",
+  "Thank you for our time together. {n} weeks in a row now.": {
+    "one": "Благодаря за времето ни заедно. Вече {n} седмица поред.",
+    "other": "Благодаря за времето ни заедно. Вече {n} седмици поред."
+  },
+  "{n} weeks in a row. That’s a milestone.": {
+    "one": "{n} седмица поред. Това е важен момент.",
+    "other": "{n} седмици поред. Това е важен момент."
+  },
+  "Back on track: {n} weeks in a row with a plan kept.": {
+    "one": "Пак в ритъм: {n} седмица поред със спазен план.",
+    "other": "Пак в ритъм: {n} седмици поред със спазен план."
+  },
+  "{n} more weeks to the next milestone.": {
+    "one": "Още {n} седмица до следващата цел.",
+    "other": "Още {n} седмици до следващата цел."
+  },
+  "{n} weeks in a row with time together": {
+    "one": "{n} седмица поред с време заедно",
+    "other": "{n} седмици поред с време заедно"
+  }
 }
