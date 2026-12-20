@@ -1,7 +1,7 @@
 "use client";
 import { countStep } from "@/lib/togetherCount";
-import { useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { Suspense, useRef, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Badge } from "@astryxdesign/core/Badge";
 import { Banner } from "@astryxdesign/core/Banner";
 import { BottomSheet } from "@astryxdesign/core/BottomSheet";
@@ -56,13 +56,37 @@ const cellLabel: Record<CellState, string> = { confirmed: msg("everyone free"), 
  * Unknown never counts as free.
  */
 export default function FindTimePage() {
+  return (
+    <Suspense fallback={null}>
+      <FindTimeWithLink />
+    </Suspense>
+  );
+}
+
+/**
+ * A kept Free Together link (fix batch 2026-12-20, item 1) opens Find time on its own days with its
+ * best bet named: /app/find-time?from=YYYY-MM-DD&best=<epoch ms>. Read through the router, because
+ * on a client-side push the address bar changes only after the page first renders.
+ */
+function FindTimeWithLink() {
+  const q = useSearchParams();
+  const from = q.get("from") ?? "";
+  const best = Number(q.get("best"));
+  const carried = {
+    from: /^\d{4}-\d{2}-\d{2}$/.test(from) && from > todayISO() ? from : null,
+    best: Number.isFinite(best) && best > 0 ? best : null,
+  };
+  return <FindTime key={`${carried.from}-${carried.best}`} carried={carried} />;
+}
+
+function FindTime({ carried }: { carried: { from: string | null; best: number | null } }) {
   const s = useAppState()!;
   const router = useRouter();
   const showToast = useToast();
   const shared = s.spaces.filter((x) => x.kind !== "personal");
   const initial = shared.find((x) => x.id === s.activeSpaceId) ?? shared.find((x) => x.members.length > 1) ?? shared[0];
   const [spaceId, setSpaceId] = useState(initial?.id ?? "");
-  const [week, setWeek] = useState(todayISO()); // rolling: next 7 days from today
+  const [week, setWeek] = useState(() => carried.from ?? todayISO()); // rolling: next 7 days from today
   const [minHours, setMinHours] = useState(2);
   const [editing, setEditing] = useState<{ memberId: string; date: string } | null>(null);
   const [planning, setPlanning] = useState<CandidateWindow | null>(null);
@@ -111,6 +135,10 @@ export default function FindTimePage() {
   // Set, never flip: a card may report the same change more than once.
   const setPick = (k: string, on: boolean) => setPicked((p) => (on ? (p.includes(k) ? p : [...p, k]) : p.filter((x) => x !== k)));
   const allWindows = [...confirmed, ...possible];
+  // The best bet the link showed, when it is in these days and Pro hasn't named a golden hour.
+  const carriedKey = !bestKey && carried.best ? confirmed.find((w) => w.start <= carried.best! && carried.best! < w.end) : undefined;
+  // "Fill in the question-mark squares" only when there are question marks to fill in.
+  const hasUnknown = space.members.some((m) => days.some((d) => memberDay(s, space.id, m.id, d) === "unknown"));
   const who = (id: string) => (id === ME ? trc("person", "You") : memberName(s, id));
   const fill = (list: NewEntry[], body: string, empty: string) => fillWithUndo(showToast, list, body, empty);
   // The square after the one being edited: same person's next day, then the next person's first day.
@@ -132,6 +160,7 @@ export default function FindTimePage() {
     return (
       <Card key={keyOf(w)} variant={w.kind === "confirmed" ? "green" : "default"} padding={3} data-testid={keyOf(w) === bestKey ? "golden-best" : undefined}>
         {keyOf(w) === bestKey && <span className="golden-tag"><Badge variant="success" label={tr("Golden hour")} /></span>}
+        {w === carriedKey && <span className="golden-tag" data-testid="carried-best"><Badge variant="success" label={tr("Best bet")} /></span>}
         <HStack justify="between" vAlign="center" gap={2}>
           <CheckboxInput
             label={`${fmtDayShort(w.start)} · ${fmtTimeRange(w.start, w.end, true)}`}
@@ -259,7 +288,7 @@ export default function FindTimePage() {
           <Text type="supporting" color="secondary">{tr("Golden hour: when everyone is rested and it is not too late.")}</Text>
         )}
         {confirmed.length === 0 ? (
-          <Card variant="muted"><EmptyState isCompact title={tr("No {hours} h overlap yet", { hours: minHours })} description={tr("Fill in the question-mark squares above. Unknown never counts as free.")} /></Card>
+          <Card variant="muted"><EmptyState isCompact title={tr("No {hours} h overlap yet", { hours: minHours })} description={hasUnknown ? tr("Fill in the question-mark squares above. Unknown never counts as free.") : tr("Nobody is free at the same time on these days. Try a shorter length or the next week.")} /></Card>
         ) : (
           <VStack gap={2}>{confirmed.map(windowCard)}</VStack>
         )}

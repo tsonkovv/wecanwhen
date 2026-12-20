@@ -136,6 +136,21 @@ describe("keep a Free Together result as a space (WCW-032)", () => {
     expect((ws[0].end - ws[0].start) / 3_600_000).toBe(6);
   });
 
+  it("keeps every shared evening when each follows a busy day (fix batch 2026-12-20, item 1)", async () => {
+    const { actions, getState } = await import("./store");
+    const { weekPlan, recoveryOf, participantsFor } = await import("./plan");
+    // Mon, Wed and Sat evenings for both, nothing else: Find time showed "No 2 h overlap yet".
+    const both = { v: 1 as const, week: "2027-05-10", people: [{ name: "Ana", free: week([2, 10, 22]) }, { name: "Petr", free: week([2, 10, 22]) }] };
+    for (const me of [0, 1]) {
+      const id = actions.importTogether(both, me);
+      const s = getState();
+      const sp = s.spaces.find((x) => x.id === id)!;
+      const ws = weekPlan(s, sp, "2027-05-10", 2, undefined, 0).flatMap((d) => d.windows);
+      expect(ws.map((w) => [w.kind, (w.end - w.start) / 3_600_000])).toEqual([["confirmed", 6], ["confirmed", 6], ["confirmed", 6]]);
+      expect(recoveryOf(participantsFor(s, sp))).toEqual([]);
+    }
+  });
+
   it("adds a space for someone already set up, keeping their name", async () => {
     const { actions, getState } = await import("./store");
     actions.completeOnboarding("Me Myself", null);
