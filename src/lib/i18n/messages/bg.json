@@ -363,7 +363,7 @@
   "Day by day": "Ден по ден",
   "Pick one more time for a poll": "Избери още един час за анкета",
   "Free or busy": "Свободно или заето",
-  "Copy this day to the rest of the week": "Копирай този ден за останалата седмица",
+  "Copy to the rest of the week": "Копирай за останалите дни",
   "Nothing to copy: add a time to this day first, or the later days are already filled in.": "Няма какво да се копира: първо добави час към този ден или следващите дни вече са попълнени.",
   "Next day": "Следващ ден",
   "Next: {who}": "Следва: {who}",

@@ -347,7 +347,7 @@ function FindTime({ carried }: { carried: { from: string | null; best: number | 
               <Button
                 variant="ghost"
                 size="md"
-                label={tr("Copy this day to the rest of the week")}
+                label={tr("Copy to the rest of the week")}
                 onClick={() => {
                   const list = copyDayForward(s.availability, space.id, editing.memberId, editing.date, days);
                   // Done with this person's week: close so the toast (and its Undo) isn't over the sheet.
