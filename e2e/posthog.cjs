@@ -22,7 +22,9 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
 const builtJs = fs.readdirSync('out/_next/static/chunks', { recursive: true }).filter((f) => String(f).endsWith('.js'))
   .map((f) => fs.readFileSync(path.join('out/_next/static/chunks', String(f)), 'utf8')).join('\n');
 // On when the build carries a project key and either the founder's switch or the preview flag (set it for the run too).
+// A build without a key is the off case, whatever the switch says (posthogLive).
 const ON = /phc_[A-Za-z0-9]{8,}/.test(builtJs) && (!/POSTHOG_ON: boolean = false/.test(fs.readFileSync('src/lib/domain/posthog.ts', 'utf8')) || process.env.NEXT_PUBLIC_POSTHOG_PREVIEW === '1');
+console.log(`build: ${/phc_[A-Za-z0-9]{8,}/.test(builtJs) ? 'has a PostHog key' : 'no PostHog key (analytics cannot run)'}`);
 
 const ALLOWED = new Set(['surface', 'lang', 'device', 'channel', 'medium', 'campaign', 'app_version',
   'token', 'distinct_id', '$lib', '$lib_version', '$insert_id', '$time', '$session_id', '$window_id', '$device_id',

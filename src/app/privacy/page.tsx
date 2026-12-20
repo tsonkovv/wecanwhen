@@ -3,7 +3,7 @@ import { CHANNEL_COUNT_ON } from "@/lib/domain/channels";
 import { SIGNUP_COUNT_ON } from "@/lib/domain/signupSteps";
 import { PLAN_COUNT_ON } from "@/lib/domain/planCount";
 import { FUNNEL_COUNT_ON } from "@/lib/domain/funnelCount";
-import { POSTHOG_ON } from "@/lib/domain/posthog";
+import { posthogLive } from "@/lib/domain/posthog";
 import { AnalyticsChoice } from "@/components/growth/AnalyticsConsent";
 import Link from "next/link";
 import { BRAND, feedbackHref } from "@/lib/brand";
@@ -20,8 +20,9 @@ export const metadata: Metadata = {
   robots: { index: !legalNoIndex, follow: true },
 };
 
-// WCW-193: the PostHog paragraphs follow the founder's switch (preview builds show them for review only).
-const PH = POSTHOG_ON || process.env.NEXT_PUBLIC_POSTHOG_PREVIEW === "1";
+// WCW-193: the PostHog paragraphs show only where analytics can actually run: the founder's switch (or a
+// preview build) AND the project key in this build. No key = the page says no analytics, as before.
+const PH = posthogLive(process.env.NEXT_PUBLIC_POSTHOG_KEY, process.env.NEXT_PUBLIC_POSTHOG_PREVIEW === "1");
 
 export default function Privacy() {
   const company = fact("companyName");
@@ -231,7 +232,7 @@ export default function Privacy() {
             codes, what you type, the full page address or the page you came from. We do not record your screen, we do not
             create a profile of you, and we have asked PostHog not to keep your IP address or look up your location. If
             the app crashes, the error type and the code line are sent, with emails, numbers and link details removed.
-            PostHog keeps these events for [retention, to be confirmed] and then deletes them.
+            PostHog keeps these events for one year and then deletes them.
           </p>
           <AnalyticsChoice />
         </>
@@ -303,7 +304,7 @@ export default function Privacy() {
         We store your data in the EU. Supabase, Inc. is based in the United States, so its staff or sub-processors
         may in limited cases access data from outside the EU, for example to keep the service running. Such transfers
         are covered by Supabase’s data processing agreement, which includes the European Commission’s Standard
-        Contractual Clauses. Stripe, our payment provider, is covered the same way.{PH ? " So is PostHog, our analytics provider." : ""} Write to {mail} for a copy of the relevant
+        Contractual Clauses. Stripe, our payment provider, is covered the same way.{PH ? " So is PostHog, Inc., our analytics provider, which is also based in the United States: the data processing agreement we signed with it includes the same clauses." : ""} Write to {mail} for a copy of the relevant
         safeguards.
       </p>
 
