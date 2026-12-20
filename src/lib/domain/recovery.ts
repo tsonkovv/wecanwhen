@@ -12,6 +12,12 @@ import type { AvailabilityInterval } from "./availability";
 
 /** A busy stretch counts as a night shift when it runs at least this long across 03:00 local. */
 export const NIGHT_MIN_MS = 5 * 3_600_000;
+/**
+ * ...and at most this long. A longer busy stretch ("away all weekend", or the unmarked days
+ * of a kept Free Together link) is not one shift, so it leaves no sleep behind it (fix batch
+ * 2026-12-20: kept links lost every evening that followed a busy day).
+ */
+export const NIGHT_MAX_MS = 16 * 3_600_000;
 /** How long after a night shift ends someone is asleep or getting there. */
 export const RECOVERY_MS = 7 * 3_600_000;
 /** Quiet hours: never ranked golden, whoever is free. */
@@ -20,9 +26,9 @@ export const QUIET_TO = 8;
 
 export type HourOf = (ms: number) => number;
 
-/** True when [start, end) covers 03:00 local on some night and is long enough to be a shift. */
+/** True when [start, end) covers 03:00 local on some night and is as long as a shift (5–16 h). */
 export function isNightShift(iv: Pick<AvailabilityInterval, "start" | "end" | "status">, hourOf: HourOf): boolean {
-  if (iv.status !== "busy" || iv.end - iv.start < NIGHT_MIN_MS) return false;
+  if (iv.status !== "busy" || iv.end - iv.start < NIGHT_MIN_MS || iv.end - iv.start > NIGHT_MAX_MS) return false;
   // Walk the stretch hour by hour (shifts are at most a day or so): is 03:00 inside it?
   for (let t = iv.start; t < iv.end; t += 3_600_000) {
     const h = hourOf(t);
