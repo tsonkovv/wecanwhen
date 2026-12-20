@@ -1,6 +1,6 @@
 # Trial lifecycle, fair cancel, pause and failed-payment recovery (spec only)
 
-WCW-190 · decision WCW-D112 (proposed) · brain T-083 · Muse queue item 6 · 2026-12-20
+WCW-190 · decision WCW-D112 (accepted by Plamen 2026-12-20 12:17 UTC) · brain T-083 · Muse queue item 6 · 2026-12-20
 
 **Status: SPEC ONLY.** Nothing here changes the trial length, a price, a Stripe setting or payment code. Every build step below waits for Plamen's explicit yes (trial length, pricing and legal are red zone). Stripe, the Pro page and payments are Emilov's area: section 10 lists which parts are his.
 
