@@ -50,6 +50,10 @@ export const PRO_STEPS = [
   "moment_gift_ended_shown",
   "moment_gift_ending_dismissed",
   "moment_gift_ended_dismissed",
+  // Third shared space (WCW-202, WCW-D120 M3).
+  "moment_space_cap_shown",
+  "moment_space_cap_started",
+  "moment_space_cap_dismissed",
 ] as const;
 /** Steps a browser may count. "trial_started" is counted by the server. */
 export type ProStep = (typeof PRO_STEPS)[number];

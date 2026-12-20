@@ -3,7 +3,7 @@
  * step name to the aggregate counter: never a name, the week, the link, an ID
  * or anything else. Keep this list in step with
  * supabase/migrations/20261214070000_together_counter.sql, 20261215010000_together_shift_steps.sql
- * 20261215130000_channel_counts.sql, 20261215210000_signup_counts.sql, 20261219160100_app_funnel.sql, 20261220060000_loop_metrics.sql, 20261220070000_recipient_moment.sql, 20261220090000_plan_intent.sql, 20261220110000_full_funnel.sql and 20261220131349_landing_demo.sql and 20261220170000_weekly_streak.sql.
+ * 20261215130000_channel_counts.sql, 20261215210000_signup_counts.sql, 20261219160100_app_funnel.sql, 20261220060000_loop_metrics.sql, 20261220070000_recipient_moment.sql, 20261220090000_plan_intent.sql, 20261220110000_full_funnel.sql 20261220131349_landing_demo.sql, 20261220170000_weekly_streak.sql and 20261220190000_limit_hits.sql.
  * No framework imports.
  */
 export const TOGETHER_STEPS = ["link_made", "link_sent", "link_opened", "answered", "result_shared", "card_saved", "kept", "shifts_viewed", "shifts_link_made",
@@ -33,7 +33,10 @@ export const TOGETHER_STEPS = ["link_made", "link_sent", "link_opened", "answere
   // WCW-199 weekly streak (Muse item 9): the streak row seen (once a day), seen while a quiet week is covered,
   // a covered week repaired by a kept plan, a milestone (2/4/8/12) reached, thanks sent to the other person,
   // the month's recap picture shared. Off until FUNNEL_COUNT_ON.
-  "streak_view", "streak_frozen", "streak_repaired", "streak_milestone", "kudos", "recap_share"] as const;
+  "streak_view", "streak_frozen", "streak_repaired", "streak_milestone", "kudos", "recap_share",
+  // WCW-201 limit hits (WCW-D120, metered-limits spec PR 1): "New space" tapped while already running the Free
+  // shared spaces, a person not added because the Free space is full. Once per page load, off until FUNNEL_COUNT_ON.
+  "limit_hit_space_cap", "limit_hit_member_cap"] as const;
 export type TogetherStep = (typeof TOGETHER_STEPS)[number];
 
 export const isTogetherStep = (s: unknown): s is TogetherStep => typeof s === "string" && (TOGETHER_STEPS as readonly string[]).includes(s);

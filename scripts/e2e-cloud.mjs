@@ -30,6 +30,7 @@ for (const [name, file] of [
   ["photo of the day", "e2e/photos.cjs"],
   ["Pro at the right moments (WCW-D93, rollback build only)", "e2e/pro-moments.cjs"],
   ["Pro offers after the aha", "e2e/pro-triggers.cjs"],
+  ["third shared space: Pro offer and limit-hit count", "e2e/space-cap.cjs"],
   ["voting from a poll link", "e2e/guest-vote.cjs"],
   ["Gift Pro", "e2e/gift.cjs"],
   ["gifted Pro ending and ended notes", "e2e/gift-moments.cjs"],
@@ -42,7 +43,7 @@ for (const [name, file] of [
   // WCW-189: with the contextual triggers on (the default) the D93 welcome/open sheets are off;
   // pro-moments.cjs checks the rollback build (NEXT_PUBLIC_PRO_TRIGGERS=off), pro-triggers.cjs the default.
   const triggersOff = ["off", "0", "false"].includes((process.env.NEXT_PUBLIC_PRO_TRIGGERS ?? "").trim().toLowerCase());
-  if ((file === "e2e/pro-moments.cjs" && !triggersOff) || (file === "e2e/pro-triggers.cjs" && triggersOff)) {
+  if ((file === "e2e/pro-moments.cjs" && !triggersOff) || ((file === "e2e/pro-triggers.cjs" || file === "e2e/space-cap.cjs") && triggersOff)) {
     console.log(`\n▶ ${name}: skipped, not this build (NEXT_PUBLIC_PRO_TRIGGERS)`);
     continue;
   }

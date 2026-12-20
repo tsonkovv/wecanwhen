@@ -28,10 +28,12 @@ import { glyph } from "@/components/ui/glyph";
 import { Tile, useUndoToast } from "@/components/ui/kit";
 import { celebrate } from "@/lib/celebrate";
 import { proPrices, visitorCurrency } from "@/lib/billing";
-import { ENDING_DAYS, afterClosed, afterShown, closeWaitMs, isProTrigger, momentsFor, parseMomentState, pickMoment, pickTrigger, rememberGifts, type MomentPick, type MomentState, type ProTrigger, type SpaceFacts } from "@/lib/domain/proMoments";
+import { ENDING_DAYS, afterClosed, afterShown, closeWaitMs, isProTrigger, momentsFor, parseMomentState, pickMoment, pickTrigger, rememberGifts, spaceCapChoices, type MomentPick, type MomentState, type ProTrigger, type SpaceFacts } from "@/lib/domain/proMoments";
 import type { ProStep } from "@/lib/domain/proExperiment";
 import { QUOTE } from "@/lib/domain/checkoutTerms";
-import { memberCap } from "@/lib/domain/entitlements";
+import { memberCap, PLAN_LIMITS } from "@/lib/domain/entitlements";
+import { SelectableCard } from "@astryxdesign/core/SelectableCard";
+import { SelectableCardGroup } from "@astryxdesign/core/SelectableCardGroup";
 import { hasMarkedTime } from "@/lib/inviteFirst";
 import { PRO_TRIGGERS_ON, PRO_TRIGGER_EVENT, type ProTriggerDetail } from "@/lib/proTriggers";
 import { useAccount } from "@/lib/cloud/auth";
@@ -42,6 +44,7 @@ import { haptic } from "@/lib/prefs";
 import { activeLang, formatLocale, msg, useI18n, useLangReady } from "@/lib/i18n";
 import { ME, useAppState } from "@/lib/store";
 import { spaceLabel } from "@/lib/spaceName";
+import { peopleCount } from "@/lib/counts";
 import "./invite-card.css";
 import "./ProMoments.css";
 
@@ -78,6 +81,8 @@ export function ProMoments() {
   const proLines = useProLines();
   const langReady = useLangReady();
   const [pick, setPick] = useState<MomentPick | null>(null);
+  /** space_cap: the spaces Pro could go on, worked out when the offer opened. */
+  const [choiceIds, setChoiceIds] = useState<string[]>([]);
   const [open, setOpen] = useState(false);
   const loaded = useRef(new Set<string>());
   const uid = session?.user.id ?? null;
@@ -109,6 +114,7 @@ export function ProMoments() {
       joinedPeople: x.members.filter((m) => m.id === ME || m.account).length,
       hasCompany: x.members.some((m) => m.id !== ME),
       giftEndsAt: Number.isFinite(giftEnds) ? giftEnds : null,
+      owned: x.owner === ME,
     };
   }).filter((f) => states.has(f.id)), [shared, states, paid, proLines]);
 
@@ -155,6 +161,7 @@ export function ProMoments() {
         shownThisVisit = true;
         save(afterShown(state, p, now));
         countProStep(l.states.get(p.spaceId)?.variant, `moment_${p.moment}_shown` as ProStep);
+        setChoiceIds(p.moment === "space_cap" ? spaceCapChoices(l.facts, now).map((f) => f.id) : []);
         setPick(p);
         setOpen(true);
       }, Math.max(0, d.delayMs ?? 600));
@@ -173,10 +180,15 @@ export function ProMoments() {
   if (!pick) return null;
   const space = shared.find((x) => x.id === pick.spaceId);
   if (!space) return null;
+  // The third-space offer lets them pick which of their spaces gets Pro (WCW-202).
+  const choices = pick.moment === "space_cap"
+    ? choiceIds.flatMap((id) => { const x = shared.find((y) => y.id === id); return x ? [{ id: x.id, name: spaceLabel(x), people: x.members.length }] : []; })
+    : undefined;
   return (
     <MomentSheet
       isOpen={open}
       pick={pick}
+      choices={choices}
       spaceName={spaceLabel(space)}
       joiner={space.members.find((m) => m.id !== ME && m.account)?.name ?? null}
       trialDays={states.get(pick.spaceId)?.trial_days ?? 7}
@@ -267,11 +279,15 @@ const TRIGGER_COPY: Record<ProTrigger, { title: string; lead: string; row: numbe
   rota: { title: msg("Your rota is in"), lead: msg("With Pro, try a swap or an extra shift and see what it frees up in {space} before you ask for it."), row: 0, then: "/app/find-time?whatif=1" },
   sunday: { title: msg("This week has a plan"), lead: msg("Pro marks the golden hour each day in {space}, so next week’s minute is even quicker."), row: 0, then: "/app/find-time" },
   limit: { title: msg("{space} is full on Free"), lead: msg("Pro makes room for up to {n} people in {space}, and it no longer counts toward your free spaces."), row: -1, then: null },
+  // Title and lead need the number of spaces in the right plural form: written with trn in MomentSheet.
+  space_cap: { title: "", lead: "", row: -1, then: null },
 };
 
-function MomentSheet({ isOpen, pick, spaceName, joiner, trialDays, variant, onClose }: {
+function MomentSheet({ isOpen, pick: picked, choices, spaceName: pickedName, joiner, trialDays, variant, onClose }: {
   isOpen: boolean;
   pick: MomentPick;
+  /** space_cap: the spaces Pro could go on; the person picks one. */
+  choices?: { id: string; name: string; people: number }[];
   spaceName: string;
   joiner: string | null;
   trialDays: number;
@@ -279,6 +295,12 @@ function MomentSheet({ isOpen, pick, spaceName, joiner, trialDays, variant, onCl
   onClose: (outcome: "later" | "go") => void;
 }) {
   const { tr, trn } = useI18n();
+  const [chosen, setChosen] = useState(picked.spaceId);
+  const choice = choices?.find((c) => c.id === chosen);
+  const pick = choice ? { ...picked, spaceId: choice.id } : picked;
+  const spaceName = choice?.name ?? pickedName;
+  const spaceCap = pick.moment === "space_cap";
+  const capN = PLAN_LIMITS.free.ownedSharedSpaces;
   const toast = useUndoToast();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -297,6 +319,8 @@ function MomentSheet({ isOpen, pick, spaceName, joiner, trialDays, variant, onCl
   const title = pick.moment === "gift_ending"
     ? pick.daysLeft === 1 ? tr("Last day of gifted Pro in {space}", { space }) : trn(pick.daysLeft ?? 14, "{n} day of gifted Pro left in {space}", "{n} days of gifted Pro left in {space}", { space })
     : pick.moment === "gift_ended" ? tr("Your gifted Pro ended")
+    : spaceCap
+    ? trn(capN, "You already run {n} shared space", "You already run {n} shared spaces")
     : aha
     ? tr(aha.title, { space })
     : trial
@@ -345,7 +369,9 @@ function MomentSheet({ isOpen, pick, spaceName, joiner, trialDays, variant, onCl
             </HStack>
             <div className="pm-pass-space">{space}</div>
             <Text color="secondary" textWrap="pretty">
-              {aha
+              {spaceCap
+                ? trn(capN, "Free covers {n} shared space you run. Put Pro on one of them and it stops counting, so you can start this one. Everyone in that space gets Pro too.", "Free covers {n} shared spaces you run. Put Pro on one of them and it stops counting, so you can start this one. Everyone in that space gets Pro too.")
+                : aha
                 ? tr(aha.lead, { space, n: memberCap(true) })
                 : trial
                 ? trn(trialDays, "{n} day of Pro for everyone in {space}. No card, nothing to cancel.", "{n} days of Pro for everyone in {space}. No card, nothing to cancel.", { space })
@@ -384,6 +410,19 @@ function MomentSheet({ isOpen, pick, spaceName, joiner, trialDays, variant, onCl
           )}
         </div>
 
+        {spaceCap && choices && choices.length > 1 && (
+          <SelectableCardGroup label={tr("Which space gets Pro?")} value={chosen} onChange={(v: string) => { haptic("tap"); setChosen(v); }}>
+            {choices.map((c) => (
+              <SelectableCard key={c.id} value={c.id} label={c.name} padding={3}>
+                <VStack gap={0.5}>
+                  <Text weight="semibold">{c.name}</Text>
+                  <Text type="supporting" color="secondary">{peopleCount(c.people)}</Text>
+                </VStack>
+              </SelectableCard>
+            ))}
+          </SelectableCardGroup>
+        )}
+
         {/* Trial, renewal and refund terms in words from /terms (checkoutTerms.ts), never paraphrased. */}
         {aha && (
           <VStack gap={1}>
@@ -392,14 +431,14 @@ function MomentSheet({ isOpen, pick, spaceName, joiner, trialDays, variant, onCl
           </VStack>
         )}
 
-        <ul className="pm-rows">
+        {!spaceCap && <ul className="pm-rows">
           {(aha && aha.row > 0 ? [PRO_ROWS[aha.row], ...PRO_ROWS.filter((_, i) => i !== aha.row)] : PRO_ROWS).map((r) => (
             <li key={r.text}>
               <Tile hue={r.hue} size="sm"><Icon icon={glyph(r.icon as Parameters<typeof glyph>[0])} size="sm" /></Tile>
               <Text textWrap="pretty">{tr(r.text)}</Text>
             </li>
           ))}
-        </ul>
+        </ul>}
 
         {pick.moment === "gift_ending" ? (
           <Button variant="primary" size="lg" width="100%" label={tr("Got it")} onClick={() => { haptic("tap"); onClose("go"); }} />
@@ -411,6 +450,7 @@ function MomentSheet({ isOpen, pick, spaceName, joiner, trialDays, variant, onCl
         ) : (
           <Button variant="primary" size="lg" width="100%" label={pick.moment === "open" || aha ? tr("See Pro") : tr("Keep Pro")} href={href} onClick={() => { countProStep(variant, "see_pro_tapped"); onClose("go"); }} />
         )}
+        {spaceCap && <Text type="supporting" color="secondary" textWrap="pretty">{tr("Or join someone else’s space: joining is always free.")}</Text>}
         {pick.moment !== "gift_ending" && (
           <div className="pm-later" data-ready={canClose ? "" : undefined}>
             <Button variant="ghost" width="100%" label={tr("Not now")} isDisabled={!canClose} onClick={() => onClose("later")} />

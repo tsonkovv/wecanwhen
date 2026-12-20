@@ -3,7 +3,7 @@ import {
   AHA_ONLY, MOMENTS_ON, TRIGGER_GAP_MS, TRIGGER_PAUSE_MS, closeWaitMs, momentsFor, pickTrigger, proTriggersOn,
   type TriggerInput,
   ANY_GAP_MS, D93_MOMENTS, PAUSE_MS, afterClosed, afterShown, freshState, openAllowed, parseMomentState, pickMoment,
-  GIFT_ENDING_DAYS, rememberGifts,
+  GIFT_ENDING_DAYS, rememberGifts, ONE_PAID_SPACE_PER_PERSON, SPACE_CAP_KEY, spaceCapChoices,
   type MomentInput, type SpaceFacts,
 } from "./proMoments";
 
@@ -193,6 +193,53 @@ describe("contextual triggers (WCW-189)", () => {
     const st2 = parseMomentState(JSON.stringify({ firstSeen: T0, triggers: { "kept:g1": T0, bad: "x" }, triggerPaused: { kept: T0, nope: 1 } }), T0);
     expect(st2.triggers).toEqual({ "kept:g1": T0 });
     expect(st2.triggerPaused).toEqual({ kept: T0 });
+  });
+});
+
+describe("third shared space (WCW-202, WCW-D120 M3)", () => {
+  const mine = (o: Partial<SpaceFacts> = {}) => space({ owned: true, hasCompany: false, ...o });
+  const tin = (o: Partial<TriggerInput> = {}): TriggerInput => ({
+    now: T0, state: freshState(T0), trigger: "space_cap", spaces: [mine(), mine({ id: "g2" })], markedTime: true, shownThisVisit: false, busy: false, ...o,
+  });
+
+  it("offers Pro (never the trial: only paid Pro stops a space counting) on one of your Free spaces", () => {
+    expect(pickTrigger(tin())).toEqual({ moment: "space_cap", spaceId: "g1", offer: "plans" });
+    expect(MOMENTS_ON.space_cap).toBe(true);
+    expect(D93_MOMENTS.space_cap).toBe(false); // rollback flag: gone
+  });
+
+  it("choices: spaces you run, Free, not in a running trial; company not needed", () => {
+    const spaces = [mine(), mine({ id: "g2", trial: { endsAt: T0 + D } }), mine({ id: "g3", paid: true }), space({ id: "g4", owned: false }), mine({ id: "g5", shared: false }), mine({ id: "g6" })];
+    expect(spaceCapChoices(spaces, T0).map((x) => x.id)).toEqual(["g1", "g6"]);
+    expect(pickTrigger(tin({ spaces: [mine({ trial: { endsAt: T0 + D } })] }))).toBeNull();
+    expect(pickTrigger(tin({ spaces: [mine({ trial: { endsAt: T0 - D } })] }))?.spaceId).toBe("g1");
+  });
+
+  it("not while someone already has a paid space they run (one Pro space per payer until issue 370)", () => {
+    expect(ONE_PAID_SPACE_PER_PERSON).toBe(true);
+    expect(pickTrigger(tin({ spaces: [mine(), mine({ id: "g2", paid: true }), mine({ id: "g3" })] }))).toBeNull();
+    // A space someone else runs and pays for doesn't stop it.
+    expect(pickTrigger(tin({ spaces: [mine(), space({ id: "g2", owned: false, paid: true })] }))?.spaceId).toBe("g1");
+  });
+
+  it("usual rules: once a week whichever space was shown, two Not now pause it, one per visit, time marked first", () => {
+    const st = afterShown(freshState(T0), { moment: "space_cap", spaceId: "g1", offer: "plans" }, T0);
+    expect(st.triggers[SPACE_CAP_KEY]).toBe(T0);
+    expect(pickTrigger(tin({ state: st, now: T0 + D }))).toBeNull();
+    expect(pickTrigger(tin({ state: st, now: T0 + D, spaces: [mine({ id: "g9" })] }))).toBeNull();
+    expect(pickTrigger(tin({ state: st, now: T0 + TRIGGER_GAP_MS.space_cap }))?.moment).toBe("space_cap");
+    const pick = { moment: "space_cap" as const, spaceId: "g1", offer: "plans" as const };
+    const paused = afterClosed(afterClosed(freshState(T0), pick, "later", T0), pick, "later", T0);
+    expect(pickTrigger(tin({ state: paused, now: T0 + 20 * D }))).toBeNull();
+    expect(pickTrigger(tin({ shownThisVisit: true }))).toBeNull();
+    expect(pickTrigger(tin({ markedTime: false }))).toBeNull();
+    expect(pickTrigger(tin({ on: { ...MOMENTS_ON, space_cap: false } }))).toBeNull();
+  });
+
+  it("the device record keeps the space_cap pause and gap", () => {
+    const st = parseMomentState(JSON.stringify({ firstSeen: T0, triggers: { [SPACE_CAP_KEY]: T0 }, triggerPaused: { space_cap: T0 + D } }), T0);
+    expect(st.triggers[SPACE_CAP_KEY]).toBe(T0);
+    expect(st.triggerPaused.space_cap).toBe(T0 + D);
   });
 });
 

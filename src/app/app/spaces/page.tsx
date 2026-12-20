@@ -22,7 +22,10 @@ import { glyph } from "@/components/ui/glyph";
 import { PageHeader } from "@/components/ui/kit";
 import { canCreateSharedSpace, PLAN_LIMITS, type SpaceKind } from "@/lib/domain/entitlements";
 import { msg, useI18n } from "@/lib/i18n";
-import { ActionError, actions, memberAvatar, ownedSharedCount, spaceMemberCap, useAppState, ME } from "@/lib/store";
+import { ActionError, actions, memberAvatar, ownedSharedCount, spaceCapText, spaceMemberCap, useAppState, ME } from "@/lib/store";
+import { countFunnelStep } from "@/lib/togetherCount";
+import { offerPro } from "@/lib/proTriggers";
+import { Banner } from "@astryxdesign/core/Banner";
 import { metaLine } from "@/components/ui/MetaLine";
 import { spaceLabel } from "@/lib/spaceName";
 
@@ -45,6 +48,15 @@ export default function SpacesPage() {
   const cap = spaceMemberCap(s, null);
   const overCap = names.length + 1 > cap;
   const gate = canCreateSharedSpace(owned);
+  // At the Free cap "New" still works: it says why and what to do instead of sitting greyed out (WCW-201/202).
+  const [capHit, setCapHit] = useState(false);
+  const onNew = () => {
+    if (gate.allowed) { setOpen(true); return; }
+    countFunnelStep("limit_hit_space_cap");
+    setCapHit(true);
+    offerPro("space_cap", null, 300); // WCW-202: the registry decides whether the Pro way out may show
+
+  };
 
   const create = () => {
     try {
@@ -64,8 +76,9 @@ export default function SpacesPage() {
       <PageHeader
         title={tr("Spaces")}
         subtitle={tr("Each space is private. Nothing moves between spaces.")}
-        end={<Button variant="primary" label={tr("New")} icon={<Icon icon={glyph("plus")} />} isDisabled={!gate.allowed} onClick={() => setOpen(true)} />}
+        end={<Button variant="primary" label={tr("New")} icon={<Icon icon={glyph("plus")} />} onClick={onNew} />}
       />
+      {capHit && !gate.allowed && <div role="status"><Banner status="info" title={spaceCapText()} /></div>}
       <Card padding={0}>
         <List hasDividers>
           {s.spaces.map((sp) => {

@@ -2883,6 +2883,20 @@
     "many": "{n} týdne v řadě s časem spolu",
     "other": "{n} týdnů v řadě s časem spolu"
   },
+  "You already run {n} shared spaces": {
+    "one": "Už vedeš {n} sdílený prostor",
+    "few": "Už vedeš {n} sdílené prostory",
+    "many": "Už vedeš {n} sdíleného prostoru",
+    "other": "Už vedeš {n} sdílených prostorů"
+  },
+  "Free covers {n} shared spaces you run. Put Pro on one of them and it stops counting, so you can start this one. Everyone in that space gets Pro too.": {
+    "one": "Free pokrývá {n} sdílený prostor, který vedeš. Dej jednomu z nich Pro a přestane se počítat, takže můžeš založit tenhle. Pro pak má každý v tom prostoru.",
+    "few": "Free pokrývá {n} sdílené prostory, které vedeš. Dej jednomu z nich Pro a přestane se počítat, takže můžeš založit tenhle. Pro pak má každý v tom prostoru.",
+    "many": "Free pokrývá {n} sdíleného prostoru, které vedeš. Dej jednomu z nich Pro a přestane se počítat, takže můžeš založit tenhle. Pro pak má každý v tom prostoru.",
+    "other": "Free pokrývá {n} sdílených prostorů, které vedeš. Dej jednomu z nich Pro a přestane se počítat, takže můžeš založit tenhle. Pro pak má každý v tom prostoru."
+  },
+  "Which space gets Pro?": "Který prostor dostane Pro?",
+  "Or join someone else’s space: joining is always free.": "Nebo se přidej k prostoru někoho jiného: přidat se je vždycky zdarma.",
   "Plan reminders are off.": "Připomínky plánů jsou vypnuté.",
   "Poll alerts are off.": "Upozornění na ankety jsou vypnutá.",
   "Who’s in alerts are off.": "Upozornění „Kdo jde“ jsou vypnutá.",
