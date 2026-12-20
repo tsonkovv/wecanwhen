@@ -17,7 +17,6 @@
   "Create your free account": "Załóż darmowe konto",
   "Day by day: the hour you’re all free, nights included": "Dzień po dniu: godzina, kiedy wszyscy jesteście wolni, także w nocy",
   "Do I need to download it from an app store?": "Czy muszę ją pobierać ze sklepu z aplikacjami?",
-  "Early preview": "Wersja wstępna",
   "Ends {date}. No extension.": "Kończy się {date}. Bez przedłużenia.",
   "Everything in WeCanWhen": "Wszystko w WeCanWhen",
   "Expense splitting, by item too": "Dzielenie kosztów, także na pozycje",
@@ -169,5 +168,7 @@
   "Founding yearly: {price} / year": "Założycielski roczny: {price} / rok",
   "How it works": "Jak to działa",
   "Up to {pro} people, and it doesn’t count toward your {spaces} free spaces": "Do {pro} osób i nie wlicza się do twoich {spaces} darmowych przestrzeni",
-  "{spaces} shared spaces: one for up to {big} people, one for {small}. Free forever.": "{spaces} wspólne przestrzenie: jedna do {big} osób, druga dla {small}. Za darmo na zawsze."
+  "{spaces} shared spaces: one for up to {big} people, one for {small}. Free forever.": "{spaces} wspólne przestrzenie: jedna do {big} osób, druga dla {small}. Za darmo na zawsze.",
+  "Get Pro yearly": "Weź Pro rocznie",
+  "Get Pro monthly": "Weź Pro co miesiąc"
 }

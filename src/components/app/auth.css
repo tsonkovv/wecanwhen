@@ -46,3 +46,5 @@
   .auth-chip-2 { animation: auth-bob 6s 1s ease-in-out infinite; }
 }
 @keyframes auth-bob { 50% { transform: translateY(-4px); } }
+/* The plan picked on pricing, echoed on the sign-up card (WCW-184): a small paper stub, not a banner. */
+.intent-note { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 14px; border: 1.5px dashed color-mix(in oklab, var(--color-accent, #6B4FBB) 55%, transparent); background: color-mix(in oklab, var(--color-accent, #6B4FBB) 8%, transparent); }

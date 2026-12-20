@@ -30,6 +30,7 @@ for (const [name, file] of [
   ["Pro at the right moments", "e2e/pro-moments.cjs"],
   ["voting from a poll link", "e2e/guest-vote.cjs"],
   ["Gift Pro", "e2e/gift.cjs"],
+  ["plan kept from pricing to checkout", "e2e/plan-intent.cjs"],
 ]) {
   // Gift Pro exists only in a build made with NEXT_PUBLIC_GIFTS=true (CI sets it; the
   // release keeps gifts off until the founder switches them on, WCW-D100).

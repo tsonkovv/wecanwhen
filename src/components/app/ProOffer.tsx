@@ -26,7 +26,6 @@ import {
   foundingOffers,
   foundingPrices,
   getFoundingStatus,
-  linkedPlan,
   proPrices,
   stripeElementsKey,
   type BillingCurrency,
@@ -45,6 +44,10 @@ import { glyph } from "@/components/ui/glyph";
 import { countCheckoutOpened } from "@/lib/cloud/proExperiment";
 import { linkedMoment, type CheckoutMoment, type LinkedMoment } from "@/lib/domain/proCheckout";
 import { InPagePayment } from "./InPagePayment";
+import { CheckoutSummary } from "./CheckoutSummary";
+import { currentIntent, forgetIntent, markReturnToPro, rememberIntent } from "@/lib/planIntent";
+import { countStep } from "@/lib/togetherCount";
+import { PLAN_COUNT_ON } from "@/lib/domain/planCount";
 
 /** Set by the cloud sign-in (WCW-018). Until then the purchase form is not shown. */
 export interface CloudBillingSession {
@@ -99,6 +102,8 @@ export function ProOffer({ session = null, signedIn = !!session }: { session?: C
   const [exit, setExit] = useState<{ then: (() => void) | null } | null>(null);
   /** A `?plan=` link brings the plan picker into view once that plan can show. */
   const [linked, setLinked] = useState<CheckoutPlan | null>(null);
+  /** A plan came with the visit (link or this tab's note): counted as carried to checkout. */
+  const [carried, setCarried] = useState(false);
 
   useEffect(() => {
     const c = new URLSearchParams(window.location.search).get("checkout");
@@ -106,8 +111,11 @@ export function ProOffer({ session = null, signedIn = !!session }: { session?: C
     if (c === "success" || c === "cancelled") setReturned(c);
     const wanted = new URLSearchParams(window.location.search).get("space");
     if (wanted && c !== "success") setSpaceId(wanted); // "See Pro" from a full space
-    const linked = linkedPlan(window.location.search); // the landing's lifetime ticket (WCW-D92)
-    if (linked) { setPlan(linked); setLinked(linked); }
+    // The plan picked on the pricing section (WCW-D92 lifetime ticket, WCW-184 every plan):
+    // from the link, or kept for this tab through sign-up and setup (lib/planIntent.ts).
+    const linked = c === "success" ? null : currentIntent();
+    if (c === "success") forgetIntent();
+    if (linked) { setPlan(linked); setLinked(linked); setCarried(true); }
     setFrom(linkedMoment(window.location.search));
 
     setCurrency(visitorCurrency(activeLang())); // WCW-D89/D96: Kč for Czech, € in the rest of the EU, $ elsewhere
@@ -164,6 +172,13 @@ export function ProOffer({ session = null, signedIn = !!session }: { session?: C
     if (returned === "cancelled" && canBuy) offerExit(null);
   }, [returned, canBuy]); // eslint-disable-line react-hooks/exhaustive-deps -- offerExit only reads this render
 
+  // Aggregate funnel (WCW-184): the summary was seen by someone who can pay now, once per page load.
+  useEffect(() => {
+    if (!canBuy || !PLAN_COUNT_ON) return;
+    countStep("checkout_view");
+    if (carried) countStep("intent_checkout_view");
+  }, [canBuy, carried]);
+
   function startCheckout() {
     if (!session) return;
     countCheckoutOpened(spaceId, viaExit ? "exit" : (from ?? "direct") satisfies CheckoutMoment);
@@ -188,6 +203,13 @@ export function ProOffer({ session = null, signedIn = !!session }: { session?: C
     return (
       <VStack gap={4}>
         <Text type="label">{tr("Pay securely · {price}", { price: paying.price })}</Text>
+        <CheckoutSummary
+          plan={paying.plan === "foundingAnnual" ? "annual" : paying.plan}
+          foundingAnnual={paying.plan === "foundingAnnual"}
+          price={paying.price}
+          currency={paying.currency}
+          spaceName={spaceName}
+        />
         <InPagePayment
           publishableKey={elementsKey}
           clientSecret={() => createElementsCheckout(env, session.accessToken, paying.spaceId, paying.plan, paying.currency)}
@@ -217,7 +239,7 @@ export function ProOffer({ session = null, signedIn = !!session }: { session?: C
         </SegmentedControl>
       </HStack>
 
-      <SelectableCardGroup label={tr("Billing period")} isLabelHidden orientation="vertical" value={chosen} onChange={(v: string) => setPlan(v as CheckoutPlan)}>
+      <SelectableCardGroup label={tr("Billing period")} isLabelHidden orientation="vertical" value={chosen} onChange={(v: string) => { setPlan(v as CheckoutPlan); rememberIntent(v as "annual" | "monthly" | "lifetime"); }}>
         <SelectableCard value="annual" label={tr("Annual")} padding={3}>
           {offers.annual ? (
             <VStack gap={0.5}>
@@ -260,6 +282,14 @@ export function ProOffer({ session = null, signedIn = !!session }: { session?: C
         )}
       </SelectableCardGroup>
 
+      <CheckoutSummary
+        plan={checkoutPlan === "foundingAnnual" ? "annual" : checkoutPlan}
+        foundingAnnual={checkoutPlan === "foundingAnnual"}
+        price={price}
+        currency={currency}
+        spaceName={canBuy ? spaceName : ""}
+      />
+
       {canBuy && session.upgradableSpaces.length > 1 && (
         <Selector
           label={tr("Space to upgrade")}
@@ -280,7 +310,7 @@ export function ProOffer({ session = null, signedIn = !!session }: { session?: C
           onClick={startCheckout}
         />
       ) : env.enabled && !signedIn ? (
-        <Button variant="primary" size="lg" width="100%" label={tr("Sign in to get Pro")} href="/app/you" />
+        <Button variant="primary" size="lg" width="100%" label={tr("Sign in to get Pro")} href="/app/you" onClick={markReturnToPro} />
       ) : (
         <Button variant="primary" size="lg" width="100%" isDisabled label={disabledLabel(env.enabled, signedIn)} />
       )}
