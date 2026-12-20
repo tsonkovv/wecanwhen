@@ -71,6 +71,34 @@ const settle = (p) => p.waitForTimeout(800);
   // Every request carries only the six known fields, never the link, a name or a size.
   for (const s of [...A.segs, ...P.segs]) ok(Object.keys(s).every((k) => ALLOWED.has(k)) && !JSON.stringify(s).includes('Alex'), `only fixed fields in ${s.p_step}`);
 
+  // WCW-195 homepage demo A/B: the arm's visit, the demo's start and reveal, the tap on the
+  // button and the link made on /t are counted for that arm (Math.random pinned to the demo arm).
+  const D = await ctxOf(b, devices['iPhone 13']);
+  await D.p.addInitScript(() => { Math.random = () => 0.1; });
+  await D.p.goto(B + '/?lang=en');
+  await settle(D.p);
+  const demo = D.p.locator('#demo');
+  await demo.getByRole('button', { name: 'Thursday' }).click();
+  await demo.locator('button.lp-demo-cta').click();
+  await demo.locator('a.lp-demo-cta').click();
+  await D.p.locator('form.ft-form').waitFor();
+  await D.p.getByRole('button', { name: 'Evening every day' }).click();
+  await D.p.getByLabel('Your name').fill('Sam');
+  await D.p.getByRole('button', { name: /get my link/i }).click();
+  await D.p.getByRole('heading', { name: /now send it to your person/i }).waitFor();
+  await settle(D.p);
+  const want = ['demo_seen', 'demo_start', 'demo_complete', 'cta_demo', 'link_made_demo'];
+  if (ON) ok(want.every((s) => D.steps.includes(s)) && !D.steps.some((s) => /control/.test(s)), `demo arm counted end to end: ${D.steps.filter((s) => want.includes(s)).join(', ')}`);
+  else ok(!D.steps.some((s) => want.includes(s)), 'no demo steps while the switch is off');
+  // A forced arm (previews, audits) is never counted.
+  const F = await ctxOf(b, devices['iPhone 13']);
+  await F.p.goto(B + '/?lp=demo&lang=en');
+  await settle(F.p);
+  await F.p.locator('#demo').getByRole('button', { name: 'Thursday' }).click();
+  await F.p.locator('#demo button.lp-demo-cta').click();
+  await settle(F.p);
+  ok(!F.steps.some((s) => /demo|control/.test(s)), 'a forced ?lp= load counts nothing');
+
   // The privacy page follows the same switch.
   await A.p.goto(B + '/privacy');
   const has = await A.p.getByText(/split by the app’s language, the kind of device/).count();

@@ -76,7 +76,7 @@ const COUPLE = '00000000-0000-4000-8000-0000000000c2';
   // Landing (site brief 2026-12-19): the no-sign-up link first, sign-up second, no demo.
   await p.goto(B + '/', { waitUntil: 'networkidle' });
   const link = p.locator('.lp-poster .lp-cta-row a').first();
-  ok((await link.textContent()).includes('Make my free-time link') && (await link.getAttribute('href')) === '/t', 'hero leads with "Make my free-time link" to /t');
+  ok((await link.textContent()).includes('Make my free-time link') && /^\/t(\?ab=(demo|control))?$/.test(await link.getAttribute('href')), 'hero leads with "Make my free-time link" to /t');
   ok(await link.isVisible() && (await link.boundingBox()).y + 56 <= 844, 'that button is on the first phone screen, no scrolling');
   // Simplify item 1 (WCW-185): one main button; sign-in stays a small visible line under it; sign-up is Free in Pricing.
   ok(await p.locator('.lp-poster .lp-cta-row a').count() === 1, 'one main button in the hero');

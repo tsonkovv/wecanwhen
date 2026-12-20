@@ -15,6 +15,9 @@ import { useDocTitle } from "@/lib/useDocTitle";
 import { celebrate } from "@/lib/celebrate";
 import { downloadPlanIcs } from "@/lib/calendarFile";
 import { countStep } from "@/lib/togetherCount";
+import { landingArm } from "@/lib/landingArm";
+import { ARM_LINK } from "@/lib/domain/landingDemo";
+import { FUNNEL_COUNT_ON } from "@/lib/domain/funnelCount";
 import { holdConsent, trackEvent } from "@/lib/posthog";
 import type { TogetherStep } from "@/lib/domain/togetherSteps";
 import { addDays, fmtDateLong, fmtDateUntil, isoFromMs, parseISODate, todayISO } from "@/lib/dates";
@@ -210,6 +213,9 @@ function Create() {
     setBad(null);
     saveName(n);
     if (!draft) countStep("link_made");
+    // WCW-195 homepage demo A/B: the landing arm (demo or control) that sent this visitor here.
+    const arm = landingArm();
+    if (!draft && arm && FUNNEL_COUNT_ON) countStep(ARM_LINK[arm]);
     // WCW-050: links made after arriving from the /shifts landing test.
     if (new URLSearchParams(window.location.search).get("from") === "shifts") countStep("shifts_link_made");
     // The sender is in for every idea they put on the card.

@@ -5,6 +5,7 @@ import { AccountLine, OpenAppLink } from "@/components/landing/OpenAppLink";
 import { SIMPLIFY } from "@/lib/simplify";
 import { HeroTour, HERO_SLIDES } from "@/components/landing/HeroTour";
 import { ExampleWeek, PrivacyControl, StoryFlow, SundayMinute } from "@/components/landing/StoryFlow";
+import { DemoArmBoot, DemoArmCount, LandingDemo } from "@/components/landing/LandingDemo";
 import { PricingPlans } from "@/components/landing/PricingPlans";
 import { LifetimeBar } from "@/components/landing/LifetimeBar";
 import { StandaloneRedirect } from "@/components/landing/StandaloneRedirect";
@@ -62,6 +63,8 @@ export function Landing({ lang }: { lang: SiteLang }) {
     <div className="lp">
       <StandaloneRedirect />
       <SiteLangBoot lang={lang} />
+      <DemoArmBoot />
+      <DemoArmCount />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData).replace(/</g, "\\u003c") }} />
       <LifetimeBar />
       <header className="lp-top">
@@ -97,6 +100,9 @@ export function Landing({ lang }: { lang: SiteLang }) {
           </div>
           <HeroTour lang={lang} only={HERO_SLIDES} />
         </section>
+
+        {/* Homepage demo (Muse P0-3, WCW-195): only in the demo arm of the A/B (landing.css hides it in control). */}
+        <LandingDemo />
 
         <StoryFlow lang={lang} />
 

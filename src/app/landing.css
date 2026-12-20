@@ -1032,3 +1032,61 @@
 .lp-poster .lp-account-line a, .lp-final .lp-account-line a { color: var(--lp-night-ink); }
 .lp-poster .lp-account-line { margin-top: -6px; }
 .lp-final .lp-account-line { margin-top: -12px; }
+
+/* ---------- Homepage demo (Muse P0-3, WCW-195, LandingDemo.tsx) ----------
+   One night panel under the hero: example chat → one link → tap your evenings →
+   the partner's sealed answer opens and the shared evenings light up (lime, the
+   app's "confirmed shared time"). A/B per page load: <html data-lp-arm>. */
+html[data-lp-arm="control"] .lp-demo { display: none; }
+/* The demo already shows the before/after, so the shift section skips its static pair. */
+html[data-lp-arm="demo"] :is(.lp-ex-pair, .lp-ex-kicker, .lp-ex-cta) { display: none; }
+
+.lp .lp-demo {
+  position: relative; isolation: isolate; overflow: hidden;
+  max-width: min(var(--lp-max) - 40px, 980px); margin: 8px auto 0; padding: clamp(22px, 5vw, 48px);
+  border-radius: 32px; background: linear-gradient(160deg, var(--lp-night-3) 0%, var(--lp-night-2) 100%);
+  color: var(--lp-night-text); box-shadow: var(--lp-shadow-panel);
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; align-items: start;
+}
+@media (max-width: 1020px) { .lp .lp-demo { margin-inline: 12px; } }
+@media (min-width: 900px) { .lp .lp-demo { grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); column-gap: 40px; } .lp-demo-tag, .lp-demo h2 { grid-column: 1 / -1; } }
+.lp-demo-tag { justify-self: start; margin: 0; padding: 3px 10px; border-radius: 999px; background: var(--periwinkle); color: var(--on-pastel); font-size: 13px; font-weight: 800; letter-spacing: .02em; text-transform: uppercase; }
+.lp .lp-demo h2 { margin: 0; color: var(--lp-night-ink); text-wrap: balance; }
+
+.lp-demo-hook { display: grid; gap: 12px; min-width: 0; }
+.lp-demo-chat { display: grid; gap: 8px; margin: 0; padding: 14px; border-radius: 22px; background: rgba(255, 255, 255, .06); border: 1px solid rgba(255, 255, 255, .12); }
+.lp-demo-bubble { display: flex; gap: 8px; align-items: flex-end; margin: 0; max-width: 92%; }
+.lp-demo-bubble > i { flex: none; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-size: 11px; font-weight: 800; background: var(--periwinkle); color: var(--on-pastel); }
+.lp-demo-bubble.is-them > i { background: var(--lp-peach); }
+.lp-demo-bubble > span { padding: 7px 12px; border-radius: 16px 16px 16px 4px; background: rgba(255, 255, 255, .1); font-size: 15px; line-height: 1.35; }
+.lp-demo-count { margin: 2px 0 0; text-align: center; font-size: 13px; font-weight: 700; color: var(--lp-peach); }
+.lp-demo-link { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 0; padding: 10px 14px; border-radius: 16px; background: rgba(230, 242, 154, .12); border: 1px solid rgba(230, 242, 154, .35); color: var(--lp-night-ink); font-weight: 700; }
+.lp-demo-link span { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 14px; }
+.lp-demo-link b { margin-left: auto; color: var(--shared); font-size: 14px; }
+
+.lp-demo-try { display: grid; gap: 10px; min-width: 0; padding: 16px; border-radius: 24px; background: var(--surface); color: var(--ink); }
+.lp-demo-ask { margin: 0; font-family: var(--font-display); font-weight: 800; font-size: 19px; line-height: 1.2; }
+.lp-demo-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.lp-demo-who { grid-column: 1 / -1; font-size: 13px; font-weight: 700; color: var(--muted); }
+.lp-demo-day, .lp-demo-cell {
+  min-height: 44px; border-radius: 12px; display: grid; place-items: center; align-content: center; gap: 2px;
+  font: inherit; font-size: 13px; font-weight: 700; color: var(--ink); border: 0; padding: 4px 0;
+}
+.lp-demo-day { cursor: pointer; background: color-mix(in srgb, var(--ink) 7%, transparent); box-shadow: inset 0 0 0 1px var(--border); touch-action: manipulation; -webkit-tap-highlight-color: transparent; transition: transform 160ms cubic-bezier(.23, 1, .32, 1), background-color 160ms ease; }
+.lp-demo-day span { line-height: 1; }
+.lp-demo-day:active { transform: scale(.94); }
+.lp-demo-day:focus-visible { outline: 3px solid var(--lp-accent-text); outline-offset: 2px; }
+.lp-demo-day[aria-pressed="true"] { background: var(--periwinkle); color: var(--on-pastel); box-shadow: none; }
+.lp-demo-cell { background: color-mix(in srgb, var(--ink) 5%, transparent); color: var(--muted); }
+.lp-demo-cell[data-sealed] { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--ink) 8%, transparent) 0 6px, color-mix(in srgb, var(--ink) 4%, transparent) 6px 12px); }
+.lp-demo-cell[data-free] { background: var(--periwinkle); color: var(--on-pastel); }
+.lp-demo-cell i { font-style: normal; }
+.lp-demo-grid [data-both] { background: var(--shared); color: var(--on-pastel); box-shadow: 0 0 0 2px var(--lp-lime-deep), 0 0 18px -2px rgba(230, 242, 154, .8); }
+.lp-demo-sealed { margin: 0; min-height: 2.7em; font-size: 15px; line-height: 1.35; color: var(--muted); }
+.lp-demo-best { display: block; font-family: var(--font-display); font-size: 20px; line-height: 1.2; color: var(--ink); }
+.lp-demo-hint { color: var(--lp-accent-text); font-weight: 700; }
+.lp .lp-demo-cta { width: 100%; justify-content: center; white-space: normal; text-align: center; }
+.lp-demo-again { justify-self: center; min-height: 44px; padding: 0 14px; border: 0; background: none; font: inherit; font-weight: 700; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.lp-demo-note { margin: 0; font-size: 13px; color: var(--muted); }
+/* "Show our overlap" is a step inside the demo, not a second call to action: outlined, the lime button stays the only one. */
+.lp .lp-demo-try .lp-btn-ghost { border: 2px solid var(--ink); background: transparent; }

@@ -8,6 +8,7 @@
  *   3. e2e/update.cjs  PWA update + rollback keep on-device data
  *   4. e2e/contrast.cjs text contrast (WCAG AA) in light, system dark and Dark setting
  *      e2e/site-languages.cjs /cs /pl /uk /bg landing, browser-language redirect, hreflang, D86 prices, short page
+ *      e2e/landing-demo.cjs  P0-3 homepage demo: sealed partner, reveal, best bet, one CTA, A/B arms, Czech 320 px
  *   5. e2e/together.cjs Free Together link: sender, guest, card, plan, keep as a space
  *      e2e/recipient.cjs  P0-1: /t before scripts + link preview tags, answer/result phone+desktop, status card + extend
  *      e2e/keep-overlap.cjs  Keep it in WeCanWhen keeps the result's overlap and best bet in Find time (sender + partner, EN + CS)
@@ -71,6 +72,7 @@ console.log("\n▶ text contrast, light and dark");
 failed += (await run("e2e/contrast.cjs")) ? 1 : 0;
 console.log("\n▶ Website languages and the short landing");
 failed += (await run("e2e/site-languages.cjs")) ? 1 : 0;
+failed += (await run("e2e/landing-demo.cjs")) ? 1 : 0;
 console.log("\n▶ Free Together link");
 failed += (await run("e2e/together.cjs")) ? 1 : 0;
 failed += (await run("e2e/recipient.cjs")) ? 1 : 0;
