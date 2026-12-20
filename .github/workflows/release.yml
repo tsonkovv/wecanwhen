@@ -120,6 +120,7 @@ jobs:
           NEXT_PUBLIC_SUPABASE_URL: ""
           NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ""
           NEXT_PUBLIC_BILLING_ENABLED: ""
+          NEXT_PUBLIC_POSTHOG_KEY: ""
       - name: Database migrations are safe relative to the last release
         env:
           PREVIOUS: ${{ needs.prepare.outputs.previous }}
