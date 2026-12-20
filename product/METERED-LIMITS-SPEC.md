@@ -1,6 +1,6 @@
 # Metered limits and more than one Pro space (spec only)
 
-WCW-200 · decision WCW-D120 (proposed) · brain T-087 · Muse queue item 10 · 2026-12-20
+WCW-200 · decision WCW-D120 (accepted by Plamen 2026-12-20 18:58 UTC: M1 A, M2 b, M3 ii) · brain T-087 · Muse queue item 10 · 2026-12-20
 
 **Status: SPEC ONLY.** Nothing here changes a limit, a price, a plan, Stripe or app code. Plan caps, prices, bundles and the one-Pro-space rule are red zone: every build step below waits for Plamen's explicit yes. Stripe, checkout, the Pro page purchase flow and the You screen are Emilov's area (section 8).
 
