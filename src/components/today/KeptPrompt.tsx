@@ -18,6 +18,7 @@ import { Tile } from "@/components/ui/kit";
 import { hueFor } from "@/components/ui/spaceHue";
 import { useAdd } from "@/components/app/add/AddSheet";
 import { celebrate } from "@/lib/celebrate";
+import { offerPro } from "@/lib/proTriggers";
 import { fmtDayShort, isoFromMs } from "@/lib/dates";
 import { planToAsk, streakWeeks, keptCount } from "@/lib/domain/kept";
 import { loadKept, loadPaused, loadSkipped, saveKept, skip } from "@/lib/kept";
@@ -60,6 +61,8 @@ export function KeptPrompt({ s, now, today }: { s: State; now: number; today: st
     countStep("plan_kept");
     setPhase("kept");
     celebrate(yes.current);
+    // WCW-189: after the celebration has played, the registry may offer the next step in Pro.
+    offerPro("kept", plan.spaceId, 2600);
   };
   const missed = () => {
     saveKept(plan.id, "missed", day);

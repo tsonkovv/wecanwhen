@@ -14,7 +14,8 @@
  * Motion: the timeline rows settle in one by one (CSS, off with reduced motion).
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { usePathname } from "next/navigation";
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
 import { BottomSheet } from "@astryxdesign/core/BottomSheet";
 import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
@@ -27,7 +28,12 @@ import { glyph } from "@/components/ui/glyph";
 import { Tile, useUndoToast } from "@/components/ui/kit";
 import { celebrate } from "@/lib/celebrate";
 import { proPrices, visitorCurrency } from "@/lib/billing";
-import { ENDING_DAYS, afterClosed, afterShown, parseMomentState, pickMoment, type MomentPick, type MomentState, type SpaceFacts } from "@/lib/domain/proMoments";
+import { ENDING_DAYS, afterClosed, afterShown, closeWaitMs, isProTrigger, momentsFor, parseMomentState, pickMoment, pickTrigger, type MomentPick, type MomentState, type ProTrigger, type SpaceFacts } from "@/lib/domain/proMoments";
+import type { ProStep } from "@/lib/domain/proExperiment";
+import { QUOTE } from "@/lib/domain/checkoutTerms";
+import { memberCap } from "@/lib/domain/entitlements";
+import { hasMarkedTime } from "@/lib/inviteFirst";
+import { PRO_TRIGGERS_ON, PRO_TRIGGER_EVENT, type ProTriggerDetail } from "@/lib/proTriggers";
 import { useAccount } from "@/lib/cloud/auth";
 import { countProStep, loadExperimentState, proExperimentBuildFlag, startTrial } from "@/lib/cloud/proExperiment";
 import { experimentState, useExperimentStates } from "@/lib/proTrial";
@@ -45,8 +51,9 @@ const SETTLE_MS = 2500;
 /** Anything already asking for attention. */
 const BUSY = ".guide, .tip-card, [role='dialog'], [role='menu'], .install-coach";
 
-// One unasked Pro sheet per app start at most.
+// One unasked Pro sheet per app start at most, contextual triggers included (WCW-189: max 1 per session).
 let shownThisVisit = false;
+const ON = momentsFor(PRO_TRIGGERS_ON);
 
 function load(now: number): MomentState {
   try { return parseMomentState(localStorage.getItem(KEY), now); } catch { return parseMomentState(null, now); }
@@ -97,6 +104,7 @@ export function ProMoments() {
       canStartTrial: !!st?.enabled && !!st.can_start_trial,
       trial: Number.isFinite(ends) ? { endsAt: ends } : null,
       joinedPeople: x.members.filter((m) => m.id === ME || m.account).length,
+      hasCompany: x.members.some((m) => m.id !== ME),
     };
   }).filter((f) => states.has(f.id)), [shared, states, paid]);
 
@@ -110,7 +118,7 @@ export function ProMoments() {
       const now = Date.now();
       const state = load(now);
       if (!localStorage.getItem(KEY)) save(state); // start the first-day clock
-      const p = pickMoment({ now, state, spaces: facts, onboarded, busy: !!document.querySelector(BUSY) });
+      const p = pickMoment({ now, state, spaces: facts, onboarded, busy: !!document.querySelector(BUSY), on: ON });
       if (!p) return;
       shownThisVisit = true;
       save(afterShown(state, p, now));
@@ -121,10 +129,41 @@ export function ProMoments() {
     return () => clearTimeout(t);
   }, [facts, langReady, onboarded, quietPage, path, states]);
 
+  // Contextual triggers (WCW-189): the app says an aha just happened; the registry decides.
+  const marked = !!s && hasMarkedTime(s.availability, ME);
+  const latest = useRef({ facts, marked, states, quietPage, langReady, onboarded });
+  useEffect(() => { latest.current = { facts, marked, states, quietPage, langReady, onboarded }; });
+  useEffect(() => {
+    if (!proExperimentBuildFlag || !PRO_TRIGGERS_ON) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const onTrigger = (e: Event) => {
+      const d = (e as CustomEvent<ProTriggerDetail>).detail;
+      if (!d || !isProTrigger(d.trigger)) return;
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        const l = latest.current;
+        if (shownThisVisit || !l.langReady || !l.onboarded || l.quietPage) return;
+        const now = Date.now();
+        const state = load(now);
+        const p = pickTrigger({ now, state, trigger: d.trigger, spaceId: d.spaceId, spaces: l.facts, markedTime: l.marked, shownThisVisit, busy: !!document.querySelector(BUSY), on: ON });
+        if (!p) return;
+        shownThisVisit = true;
+        save(afterShown(state, p, now));
+        countProStep(l.states.get(p.spaceId)?.variant, `moment_${p.moment}_shown` as ProStep);
+        setPick(p);
+        setOpen(true);
+      }, Math.max(0, d.delayMs ?? 600));
+    };
+    window.addEventListener(PRO_TRIGGER_EVENT, onTrigger);
+    return () => { window.removeEventListener(PRO_TRIGGER_EVENT, onTrigger); clearTimeout(timer); };
+  }, []);
+
   const close = useCallback((outcome: "later" | "go") => {
     setOpen(false);
-    if (pick) save(afterClosed(load(Date.now()), pick, outcome, Date.now()));
-  }, [pick]);
+    if (!pick) return;
+    save(afterClosed(load(Date.now()), pick, outcome, Date.now()));
+    if (outcome === "later") countProStep(states.get(pick.spaceId)?.variant, `moment_${pick.moment}_dismissed` as ProStep);
+  }, [pick, states]);
 
   if (!pick) return null;
   const space = shared.find((x) => x.id === pick.spaceId);
@@ -142,8 +181,11 @@ export function ProMoments() {
   );
 }
 
-/** How long the close button waits before it works (Plamen 2026-12-16: "don't close it right away"). */
-export const CLOSE_AFTER_MS = 3000;
+/**
+ * How long the close button waits before it works. Plamen 2026-12-16 asked for 3 s;
+ * 2026-12-20 he chose "aha only", where it works at once (rollback flag brings the wait back).
+ */
+export const CLOSE_AFTER_MS = closeWaitMs(PRO_TRIGGERS_ON);
 
 /** Three things Pro adds, with the glyph each gets. Already in the Pro page's list (and translated there). */
 const PRO_ROWS: { text: string; icon: string; hue: "purple" | "orange" | "green" }[] = [
@@ -158,8 +200,9 @@ const PRO_ROWS: { text: string; icon: string; hue: "purple" | "orange" | "green"
  * not drawn and the X simply turns on after the same wait.
  */
 function TimedClose({ label, onClose, onReady }: { label: string; onClose: () => void; onReady: () => void }) {
-  const [ready, setReady] = useState(false);
+  const [ready, setReady] = useState(CLOSE_AFTER_MS === 0);
   useEffect(() => {
+    if (CLOSE_AFTER_MS === 0) { onReady(); return; }
     const t = setTimeout(() => { setReady(true); onReady(); }, CLOSE_AFTER_MS);
     return () => clearTimeout(t);
   }, [onReady]);
@@ -207,6 +250,20 @@ function DayStrip({ days, today }: { days: number; today: number }) {
   );
 }
 
+/**
+ * What each contextual trigger says (WCW-189). The teaser already happened for
+ * free (the plan was kept, the rota is in, the week has a plan, the space is
+ * full); the sheet names the one Pro action that comes next and, once the
+ * trial starts, takes them straight to it. No guilt, no countdowns, no
+ * discounts: price, trial and refund terms on the sheet itself.
+ */
+const TRIGGER_COPY: Record<ProTrigger, { title: string; lead: string; row: number; then: string | null }> = {
+  kept: { title: msg("Kept. Want the next one sooner?"), lead: msg("Pro marks the golden hour each day in {space}: when you’re all free and rested. The next plan is one tap."), row: 0, then: "/app/find-time" },
+  rota: { title: msg("Your rota is in"), lead: msg("With Pro, try a swap or an extra shift and see what it frees up in {space} before you ask for it."), row: 0, then: "/app/find-time?whatif=1" },
+  sunday: { title: msg("This week has a plan"), lead: msg("Pro marks the golden hour each day in {space}, so next week’s minute is even quicker."), row: 0, then: "/app/find-time" },
+  limit: { title: msg("{space} is full on Free"), lead: msg("Pro makes room for up to {n} people in {space}, and it no longer counts toward your free spaces."), row: -1, then: null },
+};
+
 function MomentSheet({ isOpen, pick, spaceName, joiner, trialDays, variant, onClose }: {
   isOpen: boolean;
   pick: MomentPick;
@@ -224,11 +281,16 @@ function MomentSheet({ isOpen, pick, spaceName, joiner, trialDays, variant, onCl
   const [canClose, setCanClose] = useState(false);
   const ready = useCallback(() => setCanClose(true), []);
   const space = spaceName;
+  const router = useRouter();
   const prices = proPrices(visitorCurrency(activeLang()));
-  const href = `/app/pro?space=${encodeURIComponent(pick.spaceId)}&from=${pick.moment}`;
+  const aha = isProTrigger(pick.moment) ? TRIGGER_COPY[pick.moment] : null;
+  // The chosen plan travels to checkout (WCW-184 ?plan=): yearly is the default the Pro page shows.
+  const href = `/app/pro?space=${encodeURIComponent(pick.spaceId)}&from=${pick.moment}${aha ? "&plan=annual" : ""}`;
   const trial = pick.offer === "trial";
 
-  const title = trial
+  const title = aha
+    ? tr(aha.title, { space })
+    : trial
     ? pick.moment === "joined"
       ? joiner ? tr("{name} joined. Try Pro together", { name: joiner }) : tr("Try Pro together")
       : tr("Try Pro free in {space}", { space })
@@ -241,11 +303,13 @@ function MomentSheet({ isOpen, pick, spaceName, joiner, trialDays, variant, onCl
     setError(null);
     try {
       await startTrial(pick.spaceId);
-      if (pick.moment === "welcome" || pick.moment === "joined" || pick.moment === "open") countProStep(variant, `moment_${pick.moment}_started`);
+      if (pick.moment !== "trial_ending" && pick.moment !== "trial_ended") countProStep(variant, `moment_${pick.moment}_started` as ProStep);
       haptic("success");
       celebrate();
       toast(trn(trialDays, "Pro is on in {space} for {n} day", "Pro is on in {space} for {n} days", { space }));
       onClose("go");
+      // Straight to the exact action the offer named.
+      if (aha?.then) router.push(aha.then);
     } catch (e) {
       setError(e instanceof Error ? e.message : tr("The trial could not start. Please try again."));
     } finally {
@@ -272,7 +336,9 @@ function MomentSheet({ isOpen, pick, spaceName, joiner, trialDays, variant, onCl
             </HStack>
             <div className="pm-pass-space">{space}</div>
             <Text color="secondary" textWrap="pretty">
-              {trial
+              {aha
+                ? tr(aha.lead, { space, n: memberCap(true) })
+                : trial
                 ? trn(trialDays, "{n} day of Pro for everyone in {space}. No card, nothing to cancel.", "{n} days of Pro for everyone in {space}. No card, nothing to cancel.", { space })
                 : pick.moment === "trial_ended"
                   ? tr("Everything in {space} is still here. Pro brings the extras back for everyone in it.", { space })
@@ -287,9 +353,9 @@ function MomentSheet({ isOpen, pick, spaceName, joiner, trialDays, variant, onCl
               <div className="pm-pass-stub"><DayStrip days={trialDays} today={today} /></div>
             </>
           )}
-          {!trial && (
+          {(!trial || aha) && (
             <>
-              {pick.moment !== "trial_ending" && <div className="pm-tear" aria-hidden />}
+              {pick.moment !== "trial_ending" && !(trial && aha) && <div className="pm-tear" aria-hidden />}
               <div className="pm-pass-stub pm-price">
                 <span className="pm-price-big">{tr("{price} / year", { price: prices.annual })}</span>
                 <Text type="supporting" color="secondary">{tr("{price} / month", { price: prices.monthly })}</Text>
@@ -298,8 +364,16 @@ function MomentSheet({ isOpen, pick, spaceName, joiner, trialDays, variant, onCl
           )}
         </div>
 
+        {/* Trial, renewal and refund terms in words from /terms (checkoutTerms.ts), never paraphrased. */}
+        {aha && (
+          <VStack gap={1}>
+            <Text type="supporting" color="secondary" textWrap="pretty">{tr(trial ? QUOTE.trial : QUOTE.cancel)}</Text>
+            <Link className="pm-terms" href="/terms#refunds">{tr("How refunds work")}</Link>
+          </VStack>
+        )}
+
         <ul className="pm-rows">
-          {PRO_ROWS.map((r) => (
+          {(aha && aha.row > 0 ? [PRO_ROWS[aha.row], ...PRO_ROWS.filter((_, i) => i !== aha.row)] : PRO_ROWS).map((r) => (
             <li key={r.text}>
               <Tile hue={r.hue} size="sm"><Icon icon={glyph(r.icon as Parameters<typeof glyph>[0])} size="sm" /></Tile>
               <Text textWrap="pretty">{tr(r.text)}</Text>
@@ -313,7 +387,7 @@ function MomentSheet({ isOpen, pick, spaceName, joiner, trialDays, variant, onCl
             {error && <div role="alert"><Banner status="error" title={error} /></div>}
           </>
         ) : (
-          <Button variant="primary" size="lg" width="100%" label={pick.moment === "open" ? tr("See Pro") : tr("Keep Pro")} href={href} onClick={() => { countProStep(variant, "see_pro_tapped"); onClose("go"); }} />
+          <Button variant="primary" size="lg" width="100%" label={pick.moment === "open" || aha ? tr("See Pro") : tr("Keep Pro")} href={href} onClick={() => { countProStep(variant, "see_pro_tapped"); onClose("go"); }} />
         )}
         <div className="pm-later" data-ready={canClose ? "" : undefined}>
           <Button variant="ghost" width="100%" label={tr("Not now")} isDisabled={!canClose} onClick={() => onClose("later")} />

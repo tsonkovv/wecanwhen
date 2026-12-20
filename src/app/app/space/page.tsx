@@ -74,6 +74,7 @@ import { momentFeel } from "@/lib/moments";
 import { asDate, asTime } from "@/components/ui/dateTypes";
 import { MAX_POLL_OPTIONS, timeLength } from "@/lib/domain/pollSuggest";
 import { spaceLabel } from "@/lib/spaceName";
+import { offerPro } from "@/lib/proTriggers";
 
 type TabKey = "shopping" | "tasks" | "polls" | "money" | "notes" | "people";
 const TAB_ICON = { shopping: "cart", tasks: "checkCircle", polls: "poll", money: "wallet", notes: "note", people: "users" } as const;
@@ -748,7 +749,7 @@ function People({ sp }: { sp: Space }) {
         label={tr("Add a person")}
         placeholder={tr("Add a person by name")}
         description={peopleLine}
-        onAdd={(v) => { try { actions.addMember(sp.id, v); setErr(""); } catch (x) { setErr(x instanceof ActionError ? x.message : tr("Couldn’t add.")); } }}
+        onAdd={(v) => { try { actions.addMember(sp.id, v); setErr(""); } catch (x) { setErr(x instanceof ActionError ? x.message : tr("Couldn’t add.")); if (showUpgrade) offerPro("limit", sp.id, 300); } }}
       />
       <ProStatusLine spaceId={sp.id} />
       {err && <Banner status="error" title={err} />}

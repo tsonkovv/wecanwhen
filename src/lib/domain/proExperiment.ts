@@ -27,6 +27,24 @@ export const PRO_STEPS = [
   "moment_joined_started",
   "moment_open_started",
   "pro_chip_tapped",
+  // Contextual triggers (WCW-189): paywall_view / dismiss / trial_start per trigger, and dismissals of every moment.
+  "moment_kept_shown",
+  "moment_rota_shown",
+  "moment_sunday_shown",
+  "moment_limit_shown",
+  "moment_kept_started",
+  "moment_rota_started",
+  "moment_sunday_started",
+  "moment_limit_started",
+  "moment_welcome_dismissed",
+  "moment_joined_dismissed",
+  "moment_open_dismissed",
+  "moment_trial_ending_dismissed",
+  "moment_trial_ended_dismissed",
+  "moment_kept_dismissed",
+  "moment_rota_dismissed",
+  "moment_sunday_dismissed",
+  "moment_limit_dismissed",
 ] as const;
 /** Steps a browser may count. "trial_started" is counted by the server. */
 export type ProStep = (typeof PRO_STEPS)[number];

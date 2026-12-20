@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
-  ANY_GAP_MS, PAUSE_MS, afterClosed, afterShown, freshState, openAllowed, parseMomentState, pickMoment,
+  AHA_ONLY, MOMENTS_ON, TRIGGER_GAP_MS, TRIGGER_PAUSE_MS, closeWaitMs, momentsFor, pickTrigger, proTriggersOn,
+  type TriggerInput,
+  ANY_GAP_MS, D93_MOMENTS, PAUSE_MS, afterClosed, afterShown, freshState, openAllowed, parseMomentState, pickMoment,
   type MomentInput, type SpaceFacts,
 } from "./proMoments";
 
@@ -12,7 +14,7 @@ const space = (o: Partial<SpaceFacts> = {}): SpaceFacts => ({
   id: "g1", shared: true, canBuy: true, paid: false, canStartTrial: true, trial: null, joinedPeople: 1, ...o,
 });
 const input = (o: Partial<MomentInput> = {}): MomentInput => ({
-  now: T0, state: freshState(T0), spaces: [space()], onboarded: true, busy: false, ...o,
+  now: T0, state: freshState(T0), spaces: [space()], onboarded: true, busy: false, on: D93_MOMENTS, ...o,
 });
 
 describe("pickMoment", () => {
@@ -59,7 +61,7 @@ describe("pickMoment", () => {
   });
 
   it("respects moments that are switched off", () => {
-    const off = { welcome: false, joined: true, open: false, trial_ending: true, trial_ended: true };
+    const off = { ...D93_MOMENTS, welcome: false, open: false };
     expect(pickMoment(input({ on: off }))).toBeNull();
   });
 });
@@ -102,6 +104,93 @@ describe("parseMomentState", () => {
     expect(parseMomentState(null, T0)).toEqual(freshState(T0));
     expect(parseMomentState("{", T0)).toEqual(freshState(T0));
     expect(parseMomentState(JSON.stringify({ firstSeen: 5, once: ["a", 3], opens: ["x", 7], notNows: -2 }), T0))
-      .toEqual({ firstSeen: 5, lastAt: null, once: ["a"], opens: [7], notNows: 0, pausedUntil: null });
+      .toEqual({ firstSeen: 5, lastAt: null, once: ["a"], opens: [7], notNows: 0, pausedUntil: null, triggers: {}, triggerNotNows: {}, triggerPaused: {} });
+  });
+});
+
+describe("contextual triggers (WCW-189)", () => {
+  const team = (o: Partial<SpaceFacts> = {}) => space({ hasCompany: true, joinedPeople: 2, ...o });
+  const tin = (o: Partial<TriggerInput> = {}): TriggerInput => ({
+    now: T0, state: freshState(T0), trigger: "kept", spaces: [team()], markedTime: true, shownThisVisit: false, busy: false, ...o,
+  });
+
+  it("offers the trial for the space where the aha happened", () => {
+    expect(pickTrigger(tin({ spaceId: "g1" }))).toEqual({ moment: "kept", spaceId: "g1", offer: "trial" });
+    expect(pickTrigger(tin({ trigger: "rota" }))).toEqual({ moment: "rota", spaceId: "g1", offer: "trial" });
+    expect(pickTrigger(tin({ spaces: [team({ canStartTrial: false, trial: { endsAt: T0 - D } })] }))?.offer).toBe("plans");
+  });
+
+  it("max one offer per visit, never while busy, never before time is marked", () => {
+    expect(pickTrigger(tin({ shownThisVisit: true }))).toBeNull();
+    expect(pickTrigger(tin({ busy: true }))).toBeNull();
+    expect(pickTrigger(tin({ markedTime: false }))).toBeNull();
+  });
+
+  it("grandfathered: paid spaces, running trials, members who can't buy and personal spaces never see it", () => {
+    expect(pickTrigger(tin({ spaces: [team({ paid: true })] }))).toBeNull();
+    expect(pickTrigger(tin({ spaces: [team({ trial: { endsAt: T0 + D } })] }))).toBeNull();
+    expect(pickTrigger(tin({ spaces: [team({ canBuy: false })] }))).toBeNull();
+    expect(pickTrigger(tin({ spaces: [team({ shared: false })] }))).toBeNull();
+  });
+
+  it("kept, rota and sunday need company; a limit doesn't", () => {
+    expect(pickTrigger(tin({ spaces: [team({ hasCompany: false })] }))).toBeNull();
+    expect(pickTrigger(tin({ trigger: "limit", spaces: [team({ hasCompany: false })] }))?.moment).toBe("limit");
+  });
+
+  it("a named space that can't take it gives nothing (no offer for another space)", () => {
+    expect(pickTrigger(tin({ spaceId: "g2", spaces: [team(), team({ id: "g2", paid: true })] }))).toBeNull();
+  });
+
+  it("the same trigger once per space per gap", () => {
+    const st = afterShown(freshState(T0), { moment: "kept", spaceId: "g1", offer: "trial" }, T0);
+    expect(pickTrigger(tin({ state: st, now: T0 + D }))).toBeNull();
+    expect(pickTrigger(tin({ state: st, now: T0 + D, trigger: "sunday" }))?.moment).toBe("sunday");
+    expect(pickTrigger(tin({ state: st, now: T0 + TRIGGER_GAP_MS.kept }))?.moment).toBe("kept");
+    // A trigger doesn't use up the daily slot of the scheduled sheets.
+    expect(st.lastAt).toBeNull();
+  });
+
+  it("two Not now in a row pause that trigger for 30 days; going on resets", () => {
+    const pick = { moment: "kept" as const, spaceId: "g1", offer: "trial" as const };
+    let st = afterClosed(freshState(T0), pick, "later", T0);
+    expect(st.triggerPaused.kept).toBeUndefined();
+    st = afterClosed(st, pick, "later", T0);
+    expect(st.triggerPaused.kept).toBe(T0 + TRIGGER_PAUSE_MS);
+    expect(pickTrigger(tin({ state: st, now: T0 + 20 * D }))).toBeNull();
+    expect(pickTrigger(tin({ state: st, now: T0 + 20 * D, trigger: "rota" }))?.moment).toBe("rota");
+    expect(pickTrigger(tin({ state: st, now: T0 + TRIGGER_PAUSE_MS }))?.moment).toBe("kept");
+    const once = afterClosed(freshState(T0), pick, "later", T0);
+    expect(afterClosed(once, pick, "go", T0).triggerNotNows.kept).toBe(0);
+  });
+
+  it("a trigger switched off stays quiet (kill rule)", () => {
+    expect(pickTrigger(tin({ on: { ...MOMENTS_ON, kept: false } }))).toBeNull();
+  });
+
+  it("aha only: early moments off, X works at once; rollback brings D93 back", () => {
+    expect(AHA_ONLY).toBe(true);
+    expect(momentsFor(true).welcome || momentsFor(true).open || momentsFor(true).joined).toBe(false);
+    expect(momentsFor(true).trial_ending && momentsFor(true).kept).toBe(true);
+    expect(momentsFor(false)).toEqual(D93_MOMENTS);
+    expect(momentsFor(false).kept).toBe(false);
+    expect(closeWaitMs(true)).toBe(0);
+    expect(closeWaitMs(false)).toBe(3000);
+    expect(pickMoment(input({ on: momentsFor(true) }))).toBeNull(); // no welcome sheet after setup
+  });
+
+  it("flag: on unless off", () => {
+    expect(proTriggersOn(undefined)).toBe(true);
+    expect(proTriggersOn("off")).toBe(false);
+    expect(proTriggersOn("0")).toBe(false);
+    expect(proTriggersOn("on")).toBe(true);
+  });
+
+  it("old device records load with empty trigger fields; junk is dropped", () => {
+    const st = parseMomentState(JSON.stringify({ firstSeen: T0, once: [] }), T0);
+    expect(st.triggers).toEqual({});
+    const st2 = parseMomentState(JSON.stringify({ firstSeen: T0, triggers: { "kept:g1": T0, bad: "x" }, triggerPaused: { kept: T0, nope: 1 } }), T0);
+    expect(st2.triggers).toEqual({ "kept:g1": T0 });
+    expect(st2.triggerPaused).toEqual({ kept: T0 });
   });
 });

@@ -27,12 +27,20 @@ for (const [name, file] of [
   ["account data", "e2e/privacy.cjs"],
   ["Pro purchase", "e2e/billing.cjs"],
   ["photo of the day", "e2e/photos.cjs"],
-  ["Pro at the right moments", "e2e/pro-moments.cjs"],
+  ["Pro at the right moments (WCW-D93, rollback build only)", "e2e/pro-moments.cjs"],
+  ["Pro offers after the aha", "e2e/pro-triggers.cjs"],
   ["voting from a poll link", "e2e/guest-vote.cjs"],
   ["Gift Pro", "e2e/gift.cjs"],
   ["plan kept from pricing to checkout", "e2e/plan-intent.cjs"],
   ["full-funnel counters", "e2e/funnel.cjs"],
 ]) {
+  // WCW-189: with the contextual triggers on (the default) the D93 welcome/open sheets are off;
+  // pro-moments.cjs checks the rollback build (NEXT_PUBLIC_PRO_TRIGGERS=off), pro-triggers.cjs the default.
+  const triggersOff = ["off", "0", "false"].includes((process.env.NEXT_PUBLIC_PRO_TRIGGERS ?? "").trim().toLowerCase());
+  if ((file === "e2e/pro-moments.cjs" && !triggersOff) || (file === "e2e/pro-triggers.cjs" && triggersOff)) {
+    console.log(`\n▶ ${name}: skipped, not this build (NEXT_PUBLIC_PRO_TRIGGERS)`);
+    continue;
+  }
   // Gift Pro exists only in a build made with NEXT_PUBLIC_GIFTS=true (CI sets it; the
   // release keeps gifts off until the founder switches them on, WCW-D100).
   if (file === "e2e/gift.cjs" && process.env.NEXT_PUBLIC_GIFTS !== "true") {

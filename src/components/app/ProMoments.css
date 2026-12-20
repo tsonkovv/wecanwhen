@@ -123,6 +123,15 @@
 
   .pm-later { opacity: 0.45; transition: opacity 240ms ease-out; }
   .pm-later[data-ready] { opacity: 1; }
+
+  /* WCW-189: the refunds link under the quoted terms, a quiet text link with a full-size tap area. */
+  .pm-terms {
+    align-self: flex-start;
+    display: inline-flex; align-items: center; min-height: 44px;
+    color: var(--color-text-secondary, inherit);
+    font-size: var(--font-size-sm, 0.875rem);
+    text-decoration: underline; text-underline-offset: 3px;
+  }
 }
 
 @keyframes pm-pass-in { from { opacity: 0; transform: translateY(10px) rotate(-1.2deg); } to { opacity: 1; transform: none; } }
