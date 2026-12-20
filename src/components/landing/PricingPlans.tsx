@@ -102,7 +102,7 @@ export function PricingPlans() {
           <p className="lp-who-pays">{t("One person pays, everyone in the space gets Pro. Cancel anytime; your data and Free features stay.")}</p>
           <p className="lp-muted">{t("Try it free for 7 days in any shared space. No card, nothing to cancel, and you keep everything you made.")}</p>
           <p className="lp-muted">{onSale ? t("Renews automatically until you cancel. Cancel any time; Pro stays on until the period ends.") : t("Buying Pro opens soon.")}</p>
-          <p className="lp-muted lp-refund"><Link href="/terms#withdrawal">{t("14-day refund terms")}</Link></p>
+          <p className="lp-muted lp-refund"><Link href="/terms#withdrawal">{t("Refund and withdrawal terms")}</Link></p>
         </article>
         <LifetimeTicket currency={main} />
       </div>

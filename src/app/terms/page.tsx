@@ -6,7 +6,7 @@ import { LegalPage } from "@/components/landing/LegalPage";
 
 // T-004 / T-015: EU consumer basics (Consumer Rights Directive, Digital Content Directive 2019/770).
 // Founder facts live in src/lib/legal.ts; a missing one is left out cleanly. Template, not legal advice.
-// Pro is on sale (WCW-124); withdrawal follows EU consumer law, lifetime refund per T-061.
+// Pro is on sale (WCW-124); withdrawal follows EU consumer law, lifetime refund per T-061, refund rules per WCW-183.
 export const metadata: Metadata = {
   title: "Terms of use",
   description: `The terms for using ${BRAND.name}.`,
@@ -24,7 +24,7 @@ export default function Terms() {
   const law = fact("governingLaw");
   const mail = <a href={`mailto:${BRAND.contactEmail}`}>{BRAND.contactEmail}</a>;
   return (
-    <LegalPage title="Terms of use" updated="19 December 2026" draft={false}>
+    <LegalPage title="Terms of use" updated="20 December 2026" draft={false}>
       <p>
         These terms are the agreement between you and {company ?? `the operator of ${BRAND.name}`}
         {address && `, ${address}`}
@@ -136,6 +136,24 @@ export default function Terms() {
         Pro starts as soon as you pay, because you ask for that at checkout. If you then withdraw within the 14 days, we
         may keep a proportionate amount for the days you already had Pro. For the founding lifetime, the refund rule in
         the section above applies: in full if you ask within 14 days and haven&apos;t used the Pro features yet.
+      </p>
+
+      <h2 id="refunds">Refunds</h2>
+      <p>
+        After the 14 days for withdrawal, we don&apos;t refund renewal charges, in full or for the unused part of the
+        period, except where the law or these terms say so (see the sections below). To avoid the next charge, cancel
+        before the renewal date in Manage billing. A charge taken twice, by mistake or without your permission is always
+        refunded in full.
+      </p>
+      <p>
+        To ask for a refund, email {mail} with the email of your account and the date of the payment. We decide within 5
+        business days. An approved refund goes back through Stripe to the payment method you used, within 14 days of our
+        decision; your bank may take a few more days to show it. A withdrawal is always refunded within 14 days of
+        receiving it, as described above.
+      </p>
+      <p>
+        We may refuse a refund that the law or these terms don&apos;t require if someone repeatedly buys and asks for
+        refunds. This never limits your rights under consumer law, including the right of withdrawal.
       </p>
 
       <h2>If something does not work</h2>
