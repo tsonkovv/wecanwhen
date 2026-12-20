@@ -7,7 +7,7 @@ import { LegalPage } from "@/components/landing/LegalPage";
 // T-004 / T-015: EU consumer basics (Consumer Rights Directive, Digital Content Directive 2019/770).
 // Founder facts live in src/lib/legal.ts; a missing one is left out cleanly. Template, not legal advice.
 // Pro is on sale (WCW-124); withdrawal follows EU consumer law, lifetime refund per T-061, refund rules per WCW-183,
-// Gift Pro per WCW-191 (D113).
+// Gift Pro per WCW-192 (D114).
 export const metadata: Metadata = {
   title: "Terms of use",
   description: `The terms for using ${BRAND.name}.`,
