@@ -36,9 +36,9 @@ const icsDate = (d, hh) => `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.ge
   await p.getByRole('button', { name: 'Next week' }).click();
   await youCells.nth(0).click();
   await p.getByRole('button', { name: /^Free evening/ }).click();
-  await p.getByRole('button', { name: 'Copy this day to the rest of the week' }).click();
+  await p.getByRole('button', { name: 'Copy to the rest of the week' }).click();
   await toast(/Copied to \d+ more days/);
-  ok(!(await p.getByRole('button', { name: 'Copy this day to the rest of the week' }).isVisible()), 'the day sheet closes after copying');
+  ok(!(await p.getByRole('button', { name: 'Copy to the rest of the week' }).isVisible()), 'the day sheet closes after copying');
   const after = await states();
   ok(after.every((s) => s !== 'unknown'), `whole week filled from one day (${after.join(' ')})`);
   await p.getByRole('button', { name: 'Undo' }).click();
