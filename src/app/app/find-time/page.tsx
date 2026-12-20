@@ -1,6 +1,6 @@
 "use client";
 import { countStep } from "@/lib/togetherCount";
-import { Suspense, useRef, useState } from "react";
+import { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Badge } from "@astryxdesign/core/Badge";
 import { Banner } from "@astryxdesign/core/Banner";
@@ -34,9 +34,10 @@ import { useSpacePro } from "@/lib/todayPro";
 import { WhatIf } from "@/components/app/WhatIf";
 import { ActionError, actions, memberName, useAppState, ME, type State } from "@/lib/store";
 import { celebrate } from "@/lib/celebrate";
-import { busyEntries, copyDayForward, freeAround, repeatLastWeek, type NewEntry } from "@/lib/fill";
+import { copyDayForward, repeatLastWeek, type NewEntry } from "@/lib/fill";
 import { usePrefs } from "@/lib/prefs";
-import { IcsImportError, parseIcsBusy } from "@/lib/domain/icsImport";
+import { CALENDAR_IMPORT } from "@/lib/calendarImportFlag";
+import { useImports } from "@/lib/importStore";
 import { DayTimeline } from "@/components/app/DayTimeline";
 import { formatLocale, msg, tr, trc, trn, trNode, list } from "@/lib/i18n";
 import { spaceLabel } from "@/lib/spaceName";
@@ -44,8 +45,6 @@ import Link from "next/link";
 import { SIMPLIFY } from "@/lib/simplify";
 
 /** How far ahead a calendar import reads (WCW-041). */
-const IMPORT_DAYS = 28;
-const MAX_ICS_BYTES = 5_000_000;
 
 type CellState = "confirmed" | "free" | "busy" | "mixed" | "unknown";
 const cellLabel: Record<CellState, string> = { confirmed: msg("everyone free"), free: msg("free"), busy: msg("busy"), mixed: msg("partly free"), unknown: msg("unknown") };
@@ -94,7 +93,6 @@ function FindTime({ carried }: { carried: { from: string | null; best: number | 
   const [picked, setPicked] = useState<string[]>([]);
   const [polling, setPolling] = useState(false);
   const [question, setQuestion] = useState(() => tr("When works for everyone?"));
-  const [importing, setImporting] = useState(false);
   const [whatIf, setWhatIf] = useState(false);
   const [now] = useState(() => Date.now());
 
@@ -258,8 +256,8 @@ function FindTime({ carried }: { carried: { from: string | null; best: number | 
                   fill(list, people > 1 ? trn(n, "Copied last week into {n} empty day for {people} people", "Copied last week into {n} empty days for {people} people", { people }) : trn(n, "Copied last week into {n} empty day", "Copied last week into {n} empty days"), tr("Nothing to repeat: last week is empty, or these days are already filled in."));
                 }}
               />
-              {space.members.some((m) => m.id === ME) && (
-                <Button variant="secondary" size="sm" label={tr("Import my calendar")} onClick={() => setImporting(true)} />
+              {CALENDAR_IMPORT && space.members.some((m) => m.id === ME) && (
+                <Button variant="secondary" size="sm" label={tr("Import my calendar")} href="/app/import" />
               )}
               <Button variant="primary" size="sm" label={tr("Paint my days")} href={`/app/paint?space=${space.id}`} />
             </HStack>
@@ -374,29 +372,6 @@ function FindTime({ carried }: { carried: { from: string | null; best: number | 
         {whatIfOpen && <WhatIf s={s} space={space} days={days} minHours={minHours} onDone={() => openWhatIf(false)} />}
       </BottomSheet>
 
-      <BottomSheet isOpen={importing} onOpenChange={setImporting} label={tr("Import my calendar")} height="hug" padding={4}>
-        {importing && (
-          <ImportCalendar
-            onDone={(text, markFree) => {
-              const from = todayISO();
-              const range = { start: dayBounds(from).rangeStart, end: dayBounds(addDays(from, IMPORT_DAYS - 1)).rangeEnd };
-              const r = parseIcsBusy(text, range.start, range.end);
-              const busy = busyEntries(s.availability, space.id, ME, r.busy);
-              const free = markFree ? freeAround([...s.availability, ...busy], space.id, ME, Array.from({ length: IMPORT_DAYS }, (_, i) => addDays(from, i))) : [];
-              setImporting(false);
-              const skipped = [r.skippedAllDay && trn(r.skippedAllDay, "{n} all-day", "{n} all-day"), r.skippedFree && trn(r.skippedFree, "{n} marked free", "{n} marked free")].filter(Boolean).join(", ");
-              fill(
-                [...busy, ...free],
-                skipped
-                  ? trn(busy.length, "Added {n} busy time for the next 4 weeks (skipped {skipped}). Only “busy” was saved.", "Added {n} busy times for the next 4 weeks (skipped {skipped}). Only “busy” was saved.", { skipped })
-                  : trn(busy.length, "Added {n} busy time for the next 4 weeks. Only “busy” was saved.", "Added {n} busy times for the next 4 weeks. Only “busy” was saved."),
-                tr("No timed events in the next 4 weeks were found in that file."),
-              );
-            }}
-          />
-        )}
-      </BottomSheet>
-
       <FormSheet isOpen={!!planning} onOpenChange={(o) => { if (!o) { setPlanning(null); setPlanTitle(""); } }} label={tr("Plan it")} height="hug" padding={4}>
         {planning && (
           <PlanForm
@@ -468,39 +443,6 @@ function fillWithUndo(showToast: ReturnType<typeof useToast>, list: NewEntry[], 
   const dismiss = showToast({ body, endContent: <Button label={tr("Undo")} variant="ghost" size="md" onClick={() => { actions.deleteAvailabilityMany(ids); dismiss(); }} /> });
 }
 
-/**
- * Pick an .ics file exported from Apple, Google or Outlook calendar. It is read on this
- * device; only busy start and end times are kept, never what the events are (WCW-041).
- */
-function ImportCalendar({ onDone }: { onDone: (text: string, markFree: boolean) => void }) {
-  const input = useRef<HTMLInputElement>(null);
-  const [markFree, setMarkFree] = useState(true);
-  const [err, setErr] = useState("");
-  const read = async (file: File | undefined) => {
-    if (!file) return;
-    if (file.size > MAX_ICS_BYTES) return setErr(tr("That file is over 5 MB. Export a shorter date range and try again."));
-    try {
-      onDone(await file.text(), markFree);
-    } catch (x) {
-      // IcsImportError has one message (domain/icsImport.ts), said here in the app language.
-      setErr(x instanceof IcsImportError ? tr("This isn’t a calendar file. Export an .ics file from your calendar app and try again.") : tr("Couldn’t read that file. Export an .ics file from your calendar app and try again."));
-    }
-  };
-  return (
-    <VStack gap={4}>
-      <VStack gap={0.5}>
-        <Heading level={2}>{tr("Import my calendar")}</Heading>
-        <Text color="secondary">{tr("Pick an .ics file from Apple, Google or Outlook calendar. It’s read on this phone: only when you’re busy is saved for the next 4 weeks, never what the events are.")}</Text>
-      </VStack>
-      <CheckboxInput label={tr("Count the rest of 08:00–22:00 as free")} description={tr("Skips days where you already said when you’re free.")} value={markFree} onChange={setMarkFree} />
-      <input ref={input} type="file" accept=".ics,text/calendar" hidden data-testid="ics-file" onChange={(e) => { void read(e.target.files?.[0]); e.target.value = ""; }} />
-      {err && <div role="alert"><Banner status="error" title={err} /></div>}
-      <Button variant="primary" size="lg" width="100%" label={tr("Choose calendar file")} onClick={() => input.current?.click()} />
-      <Text type="supporting" color="secondary">{tr("Google: Settings → Import & export → Export. Apple: Calendar on a Mac → File → Export. Outlook: Save calendar.")}</Text>
-    </VStack>
-  );
-}
-
 function PlanForm({ w, initialTitle = "", onSubmit }: { w: CandidateWindow; initialTitle?: string; onSubmit: (title: string, start: number, end: number) => void }) {
   const [title, setTitle] = useState(initialTitle);
   const [from, setFrom] = useState(hhmmFromMs(w.start));
@@ -547,6 +489,9 @@ function AvailabilityEditor({ s, spaceId, memberId, date }: { s: State; spaceId:
   const entries = s.availability
     .filter((a) => a.spaceId === spaceId && a.memberId === memberId && a.end > rangeStart && a.start < rangeEnd)
     .sort((a, b) => a.start - b.start);
+  // Busy times brought in from a calendar file or rota (WCW-198) are marked, so they can be told apart.
+  const imports = useImports();
+  const imported = new Set(imports.flatMap((r) => r.entryIds));
   const add = (f: string, t: string, st: "free" | "busy") => {
     try {
       actions.addAvailability({ spaceId, memberId, status: st, ...intervalFrom(date, f, t) });
@@ -587,6 +532,7 @@ function AvailabilityEditor({ s, spaceId, memberId, date }: { s: State; spaceId:
                 key={a.id}
                 startContent={<Badge variant={a.status === "free" ? "success" : "warning"} label={a.status === "free" ? tr("Free") : tr("Busy")} />}
                 label={<Text hasTabularNumbers>{fmtTime(a.start)}–{fmtTime(a.end)}</Text>}
+                description={imported.has(a.id) ? tr("Imported from your calendar") : undefined}
                 endContent={<IconButton label={tr("Remove")} variant="ghost" size="lg" icon={<Icon icon={glyph("x")} />} onClick={() => actions.deleteAvailability(a.id)} />}
               />
             ))}

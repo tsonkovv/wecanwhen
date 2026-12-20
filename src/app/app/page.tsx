@@ -17,6 +17,7 @@ import { ProChip } from "@/components/app/ProMoments";
 import { PaymentProblems } from "@/components/app/PaymentProblem";
 import { TodayProPrompt } from "@/components/today/ProPrompt";
 import { InviteFirst } from "@/components/today/InviteFirst";
+import { ImportPrompt } from "@/components/today/ImportPrompt";
 import { KeptPrompt } from "@/components/today/KeptPrompt";
 import { MonthRecap } from "@/components/today/MonthRecap";
 import { RescuePrompt } from "@/components/today/Countdown";
@@ -141,6 +142,8 @@ export default function TodayPage() {
       {/* A failed renewal, for the person who pays only (WCW-D117). */}
       <PaymentProblems />
       {toFill && <InviteFirst spaceId={toFill.id} spaceName={spaceLabel(toFill)} kind={toFill.kind} />}
+      {/* Calendar import (WCW-198): after the invite ask, never in front of it. */}
+      {!toFill && <ImportPrompt markedTime={proAsks} />}
       {SIMPLIFY ? (
         <>
           <RescuePrompt s={s} now={now} />

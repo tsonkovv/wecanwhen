@@ -367,7 +367,6 @@
   "Nothing to copy: add a time to this day first, or the later days are already filled in.": "Няма какво да се копира: първо добави час към този ден или следващите дни вече са попълнени.",
   "Next day": "Следващ ден",
   "Next: {who}": "Следва: {who}",
-  "No timed events in the next 4 weeks were found in that file.": "Във файла няма събития с час за следващите 4 седмици.",
   "Plan it": "Планирай",
   "“{title}” is in the calendar": "„{title}“ е в календара",
   "View": "Виж",
@@ -377,12 +376,9 @@
   "Add poll": "Добави анкета",
   "That file is over 5 MB. Export a shorter date range and try again.": "Файлът е над 5 MB. Експортирай по-кратък период и опитай пак.",
   "This isn’t a calendar file. Export an .ics file from your calendar app and try again.": "Това не е файл на календар. Експортирай .ics файл от календара си и опитай пак.",
-  "Couldn’t read that file. Export an .ics file from your calendar app and try again.": "Файлът не можа да се прочете. Експортирай .ics файл от календара си и опитай пак.",
-  "Pick an .ics file from Apple, Google or Outlook calendar. It’s read on this phone: only when you’re busy is saved for the next 4 weeks, never what the events are.": "Избери .ics файл от календара на Apple, Google или Outlook. Чете се на този телефон: за следващите 4 седмици се запазва само заетото време, никога какви са събитията.",
   "Count the rest of 08:00–22:00 as free": "Остатъкът от 08:00–22:00 да се брои за свободен",
   "Skips days where you already said when you’re free.": "Пропуска дните, в които свободното време вече е отбелязано.",
   "Choose calendar file": "Избери файл на календар",
-  "Google: Settings → Import & export → Export. Apple: Calendar on a Mac → File → Export. Outlook: Save calendar.": "Google: Настройки → Импортиране и експортиране → Експортиране. Apple: Календар на Mac → Файл → Експортиране. Outlook: Запазване на календара.",
   "Time together": "Време заедно",
   "What’s the plan?": "Какъв е планът?",
   "Dinner, walk, movie night…": "Вечеря, разходка, вечер на филми…",
@@ -414,22 +410,6 @@
   "Create a poll with {n} times": {
     "one": "Създай анкета с {n} час",
     "other": "Създай анкета с {n} часа"
-  },
-  "{n} all-day": {
-    "one": "{n} за цял ден",
-    "other": "{n} за цял ден"
-  },
-  "{n} marked free": {
-    "one": "{n} отбелязан като свободен",
-    "other": "{n} отбелязани като свободни"
-  },
-  "Added {n} busy times for the next 4 weeks (skipped {skipped}). Only “busy” was saved.": {
-    "one": "Добавен е {n} зает час за следващите 4 седмици (пропуснати: {skipped}). Запазено е само „заето“.",
-    "other": "Добавени са {n} заети часа за следващите 4 седмици (пропуснати: {skipped}). Запазено е само „заето“."
-  },
-  "Added {n} busy times for the next 4 weeks. Only “busy” was saved.": {
-    "one": "Добавен е {n} зает час за следващите 4 седмици. Запазено е само „заето“.",
-    "other": "Добавени са {n} заети часа за следващите 4 седмици. Запазено е само „заето“."
   },
   "{n} times from Find time. The winner goes straight into the calendar.": {
     "one": "{n} час от Намери време. Победителят отива направо в календара.",
@@ -2488,5 +2468,161 @@
   "Pro in {space} is off because the payment didn’t go through": "Pro в {space} е изключено, защото плащането не мина",
   "Update your card and Pro comes back. Everything in {space} stays.": "Обнови картата си и Pro ще се върне. Всичко в {space} остава.",
   "Update card": "Обнови картата",
-  "Skip to content": "Към съдържанието"
+  "Skip to content": "Към съдържанието",
+  "Imported from your calendar": "Внесено от календара ти",
+  "That file has too many events or rows to read here. Export a shorter date range and try again.": "Файлът има твърде много събития или редове. Експортирай по-кратък период и опитай пак.",
+  "That file is empty. Export it again and try once more.": "Файлът е празен. Експортирай го отново и опитай пак.",
+  "We couldn’t find columns in that file. Use the rota template, or save it from your spreadsheet as .csv.": "Не открихме колони във файла. Използвай шаблона за график или запази таблицата като .csv.",
+  "Couldn’t read that file. Nothing was saved. Try exporting it again.": "Файлът не можа да се прочете. Нищо не е запазено. Опитай да го експортираш отново.",
+  "Your busy times are in": "Заетите ти часове са вътре",
+  "Your people see “busy”, never what it is. Each one is marked as imported in Find time, where you can change or remove it.": "Хората ти виждат „зает“, никога какво е. В „Намери време“ всеки е отбелязан като внесен и там можеш да го промениш или изтриеш.",
+  "Undo import": "Отмени внасянето",
+  "Bring in your calendar": "Внеси календара си",
+  "Keep the calendar you already use. We read when you’re busy, so Find time can work around it.": "Остани с календара, който вече ползваш. Прочитаме кога си зает, за да го съобрази „Намери време“.",
+  "What we read and keep": "Какво четем и пазим",
+  "Read on this device: the file isn’t uploaded or saved.": "Чете се на това устройство: файлът не се качва и не се запазва.",
+  "Kept: when you’re busy (start and end), for the next 4 to 12 weeks.": "Пазим: кога си зает (начало и край), за следващите 4 до 12 седмици.",
+  "Never kept: titles, notes, places, people, links or calendar names.": "Никога не пазим: заглавия, бележки, места, хора, връзки или имена на календари.",
+  "Your people see “busy”. Delete all imported times here, any time.": "Хората ти виждат „зает“. Изтрий всички внесени часове оттук по всяко време.",
+  "What to bring in": "Какво да внесеш",
+  "Calendar app": "Календар",
+  "Shift rota": "График на смените",
+  "Your calendar": "Твоят календар",
+  "On a computer, open calendar.google.com → Settings → Import & export.": "На компютър отвори calendar.google.com → Настройки → Импортиране и експортиране.",
+  "Tap Export. You get a .zip: open it and pick the .ics file of your calendar.": "Натисни „Експортиране“. Ще получиш .zip: отвори го и избери .ics файла на календара си.",
+  "On a Mac, open Calendar and select the calendar on the left.": "На Mac отвори „Календар“ и избери календара вляво.",
+  "Choose File → Export → Export… and save the .ics file.": "Избери Файл → Експортиране → Експортиране… и запази .ics файла.",
+  "In Outlook on a computer, open the calendar → File → Save Calendar.": "В Outlook на компютър отвори календара → Файл → Запиши календара.",
+  "Pick a date range and Full details or Availability only, then save the .ics file.": "Избери период и „Всички подробности“ или „Само наличност“, после запази .ics файла.",
+  "Send the file to this phone (or open WeCanWhen on that computer) and choose it below.": "Изпрати файла на този телефон (или отвори WeCanWhen на онзи компютър) и го избери по-долу.",
+  "A .csv with one row per shift: date, start, end and type. Semicolons, Czech dates like 4. 1. 2027 and Czech column names work too.": "Файл .csv с по един ред на смяна: дата, начало, край и вид. Точка и запетая, дати като 4. 1. 2027 и чешки имена на колони също стават.",
+  "Download the rota template": "Изтегли шаблона за график",
+  "Night shifts that end the next morning stay one block. Days off can say “off” or “volno”.": "Нощна смяна, която свършва сутринта, остава един блок. Почивните дни може да са „off“ или „почивка“.",
+  "Choose a file": "Избери файл",
+  "Choose rota file": "Избери файл с график",
+  "Nothing is saved until you check it and tap Keep. This is a copy, not a live link: import again when your calendar changes.": "Нищо не се запазва, докато не провериш и не натиснеш „Запази“. Това е копие, не жива връзка: внеси отново, когато календарът ти се промени.",
+  "Imported times": "Внесени часове",
+  "Rota": "График",
+  "Imported {date}": "Внесено {date}",
+  "Deleting removes only imported times, for everyone in your spaces. What you painted or added yourself stays.": "Изтриването маха само внесените часове, за всички в пространствата ти. Каквото си оцветил или добавил сам, остава.",
+  "Date column": "Колона с дата",
+  "Start column": "Колона с начало",
+  "End column": "Колона с край",
+  "Shift type column": "Колона с вид смяна",
+  "None": "Няма",
+  "Help us read your rota": "Помогни ни да прочетем графика ти",
+  "We don’t guess. Tell us what these mean once, then check the preview.": "Не гадаем. Кажи ни веднъж какво значат, после провери прегледа.",
+  "Which column is which?": "Коя колона какво е?",
+  "First rows: {rows}": "Първи редове: {rows}",
+  "How are the dates written?": "Как са записани датите?",
+  "Date order": "Ред в датата",
+  "Day first (31/12)": "Първо денят (31/12)",
+  "Month first (12/31)": "Първо месецът (12/31)",
+  "What times are these shifts?": "В колко часа са тези смени?",
+  "Show the preview": "Покажи прегледа",
+  "Some repeating events were too complex: only their first times were read. Check them in Find time.": "Някои повтарящи се събития бяха твърде сложни: прочетохме само първия им път. Провери ги в „Намери време“.",
+  "Check before keeping": "Провери, преди да запазиш",
+  "Nothing is saved yet.": "Още нищо не е запазено.",
+  "{from} – {to}, from {source}": "{from} – {to}, от {source}",
+  "your calendar file": "файла на календара ти",
+  "your rota": "графика ти",
+  "No busy times in the next {n} weeks.": "Няма заети часове в следващите седмици ({n}).",
+  "Calendars in the file: {names} (shown here only, not kept)": "Календари във файла: {names} (виждат се само тук, не се пазят)",
+  "From today to {date}: only busy times in these {n} weeks are kept.": "От днес до {date}: пазим само заетите часове за този период ({n} седм.).",
+  "Per week": "По седмици",
+  "Week of {date}": "Седмицата от {date}",
+  "free so far": "засега свободно",
+  "Also count as busy": "Брой също като зает",
+  "All-day events": "Целодневни събития",
+  "Maybe (tentative) events": "Под въпрос (предварителни) събития",
+  "Events marked “free”": "Събития, отбелязани „свободен“",
+  "Cancelled events are always left out.": "Отменените събития винаги се пропускат.",
+  "Last import from this kind of file": "Предишно внасяне от такъв файл",
+  "Replace it": "Замени го",
+  "Add to it": "Добави към него",
+  "Nothing to keep": "Няма какво да се запази",
+  "Only start, end and “busy” are kept, never what the events are. Your own painted times stay as they are.": "Пазим само начало, край и „зает“, никога какви са събитията. Оцветените от теб часове остават както са.",
+  "Cancel and discard the file": "Откажи и изхвърли файла",
+  "I keep a calendar app: bring it in after setup": "Ползвам календар: ще го внеса след настройката",
+  "Hidden. Import a calendar any time from Find time.": "Скрито. Можеш да внесеш календар по всяко време от „Намери време“.",
+  "Already use a calendar or a rota?": "Вече ползваш календар или график?",
+  "Bring in when you’re busy from Google, Apple, Outlook or a rota file. Only busy times are kept, never what they are.": "Внеси кога си зает от Google, Apple, Outlook или файл с график. Пазим само заетите часове, никога какво са.",
+  "Bring in my calendar": "Внеси календара ми",
+  "Deleted {n} imported times. Your own times are untouched.": {
+    "one": "Изтрит е {n} внесен час. Твоите си часове са непокътнати.",
+    "other": "Изтрити са {n} внесени часа. Твоите си часове са непокътнати."
+  },
+  "{n} busy times kept": {
+    "one": "Запазен е {n} зает час",
+    "other": "Запазени са {n} заети часа"
+  },
+  "{n} times": {
+    "one": "{n} час",
+    "other": "{n} часа"
+  },
+  "{n} were in your last import: they’re replaced, not doubled.": {
+    "one": "{n} беше в предишното внасяне: заменя се, не се дублира.",
+    "other": "{n} бяха в предишното внасяне: заменят се, не се дублират."
+  },
+  "{n} were in your last import already.": {
+    "one": "{n} вече беше в предишното внасяне.",
+    "other": "{n} вече бяха в предишното внасяне."
+  },
+  "{n} duplicates merged.": {
+    "one": "Обединен е {n} дубликат.",
+    "other": "Обединени са {n} дубликата."
+  },
+  "{n} events had no start time, so they were left out.": {
+    "one": "{n} събитие нямаше начало, затова е пропуснато.",
+    "other": "{n} събития нямаха начало, затова са пропуснати."
+  },
+  "{n} events had no end time, so they were left out.": {
+    "one": "{n} събитие нямаше край, затова е пропуснато.",
+    "other": "{n} събития нямаха край, затова са пропуснати."
+  },
+  "{n} times couldn’t be read, so they were left out.": {
+    "one": "{n} час не можа да се прочете, затова е пропуснат.",
+    "other": "{n} часа не можаха да се прочетат, затова са пропуснати."
+  },
+  "{n} rows had a date we couldn’t read.": {
+    "one": "{n} ред имаше дата, която не прочетохме.",
+    "other": "{n} реда имаха дата, която не прочетохме."
+  },
+  "{n} rows had no start or end time.": {
+    "one": "{n} ред нямаше начало или край.",
+    "other": "{n} реда нямаха начало или край."
+  },
+  "{n} cancelled events left out.": {
+    "one": "Пропуснато е {n} отменено събитие.",
+    "other": "Пропуснати са {n} отменени събития."
+  },
+  "{n} days off left free.": {
+    "one": "{n} почивен ден остава свободен.",
+    "other": "{n} почивни дни остават свободни."
+  },
+  "{n} busy times": {
+    "one": "{n} зает час",
+    "other": "{n} заети часа"
+  },
+  "{n} busy": {
+    "one": "{n} зает",
+    "other": "{n} заети"
+  },
+  "{n} in this file, like birthdays or holidays": {
+    "one": "{n} във файла, напр. рождени дни или празници",
+    "other": "{n} във файла, напр. рождени дни или празници"
+  },
+  "{n} in this file": {
+    "one": "{n} във файла",
+    "other": "{n} във файла"
+  },
+  "Keep {n} busy times": {
+    "one": "Запази {n} зает час",
+    "other": "Запази {n} заети часа"
+  },
+  "Find time now works around them in {n} spaces.": {
+    "one": "„Намери време“ вече ги съобразява в {n} пространство.",
+    "other": "„Намери време“ вече ги съобразява в {n} пространства."
+  },
+  "That’s a lot of events: only the first {n} are kept. Pick fewer weeks to see them all.": "Това са много събития: пазим само първите {n}. Избери по-малко седмици, за да ги видиш всички."
 }

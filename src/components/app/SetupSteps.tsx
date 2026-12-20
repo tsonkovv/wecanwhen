@@ -7,6 +7,8 @@
  */
 import { useEffect, useState } from "react";
 import { SIMPLIFY } from "@/lib/simplify";
+import { CALENDAR_IMPORT } from "@/lib/calendarImportFlag";
+import { HINT_KEY, setFlag } from "@/lib/importStore";
 import { readEntryKind } from "@/lib/entryKind";
 import { Badge } from "@astryxdesign/core/Badge";
 import { Button } from "@astryxdesign/core/Button";
@@ -138,6 +140,11 @@ export function WeekStep({ mode, value, onChange, repeat, onRepeat, onDone, onSk
       </div>
       <CheckboxInput label={tr("Same again next week")} value={repeat} onChange={onRepeat} />
       <Button variant="primary" size="lg" width="100%" label={count ? tr("Continue") : tr("Continue without")} onClick={onDone} />
+      {/* Calendar import (WCW-198): never inside setup; Today offers it first once you're in. */}
+      {CALENDAR_IMPORT && !count && (
+        <Button variant="ghost" width="100%" label={tr("I keep a calendar app: bring it in after setup")} data-testid="setup-calendar"
+          onClick={() => { setFlag(HINT_KEY, true); onSkip(); }} />
+      )}
       <HStack gap={2} justify="between">
         <Button variant="ghost" label={tr("Back")} onClick={onBack} />
         <Button variant="ghost" label={tr("Skip")} onClick={onSkip} />

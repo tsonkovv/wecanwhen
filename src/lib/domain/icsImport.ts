@@ -341,14 +341,75 @@ function eachDay(rule: Rule, start: CivilTime, emit: (dayNum: number) => boolean
 
 // ---------------------------------------------------------------- import
 
+/** What one event says about the person: busy, maybe (tentative) or free (transparent). */
+export type IcsShow = "busy" | "tentative" | "free";
+
+/** One time an event happens, clipped to the range. Never carries what the event is. */
+export interface IcsInstance {
+  start: number;
+  end: number;
+  show: IcsShow;
+  allDay: boolean;
+  /** UID + the instance's original start, for dedupe; hashed before it leaves this module. */
+  key: string;
+}
+
+/** Why an event couldn't be read, in buckets the person can be told about. */
+export type IcsUnreadable = "no_start" | "bad_time" | "no_end";
+
+export interface IcsReadResult {
+  instances: IcsInstance[];
+  /** Series (or single events) with at least one time in the range, per kind. */
+  series: { busy: number; tentative: number; free: number; allDay: number };
+  cancelled: number;
+  unreadable: Record<IcsUnreadable, number>;
+  /** Repeating events whose rule wasn't understood (only their first time was used). */
+  unsupportedRepeats: number;
+  /** Series that hit the expansion limit (MAX_STEPS) before the range ended. */
+  capped: number;
+  /** X-WR-CALNAME values, shown in the preview only, never kept. */
+  calendarNames: string[];
+}
+
+/** Most VEVENTs one file may hold (a hostile file can't hang the page). */
+export const MAX_ICS_EVENTS = 20_000;
+
+/** "local" = the device's own clock; else an IANA zone used for floating times and all-day dates. */
+export interface IcsReadOptions {
+  floating?: string;
+}
+
+/** Wall-clock time in a zone → instant (exported for the CSV rota reader). */
+export function wallToInstant(t: { y: number; m: number; d: number; hh: number; mm: number }, zone?: string): number {
+  return toInstant({ ...t, ss: 0 }, zone && validZone(zone) ? { kind: "tz", tz: zone } : { kind: "local" });
+}
+
 /**
- * Reads busy times between rangeStart and rangeEnd from an .ics text.
- * Throws IcsImportError when the text isn't a calendar.
+ * Reads every time an event happens between rangeStart and rangeEnd, with whether it
+ * makes the person busy. Titles, places, people, notes, URLs and attachments are never
+ * read into the result. Throws IcsImportError when the text isn't a calendar.
  */
-export function parseIcsBusy(text: string, rangeStart: number, rangeEnd: number): IcsImportResult {
+export function readIcs(text: string, rangeStart: number, rangeEnd: number, opts: IcsReadOptions = {}): IcsReadResult {
   const events = readEvents(text);
-  const result: IcsImportResult = { busy: [], events: 0, skippedAllDay: 0, skippedFree: 0, unsupportedRepeats: 0 };
-  const raw: BusyInterval[] = [];
+  if (events.length > MAX_ICS_EVENTS) throw new IcsImportError("too_many");
+  const floating: Zone = opts.floating && validZone(opts.floating) ? { kind: "tz", tz: opts.floating } : { kind: "local" };
+  const zoneFor = (p: Prop, utc: boolean): Zone => {
+    const z = zoneOf(p, utc);
+    return z.kind === "local" ? floating : z;
+  };
+  const result: IcsReadResult = {
+    instances: [],
+    series: { busy: 0, tentative: 0, free: 0, allDay: 0 },
+    cancelled: 0,
+    unreadable: { no_start: 0, bad_time: 0, no_end: 0 },
+    unsupportedRepeats: 0,
+    capped: 0,
+    calendarNames: [],
+  };
+  for (const l of unfold(text)) {
+    const p = /^X-WR-CALNAME/i.test(l) ? parseProp(l.trim()) : null;
+    if (p?.value && !result.calendarNames.includes(p.value)) result.calendarNames.push(p.value.slice(0, 80));
+  }
 
   // Moved or cancelled single times of a series: UID → instants of the original times.
   const overridden = new Map<string, Set<number>>();
@@ -359,78 +420,138 @@ export function parseIcsBusy(text: string, rangeStart: number, rangeEnd: number)
     const c = parseCivil(rid.value);
     if (!c) continue;
     const set = overridden.get(uid) ?? new Set<number>();
-    set.add(c.dateOnly ? civilDay(c.t.y, c.t.m, c.t.d) : toInstant(c.t, zoneOf(rid, c.utc)));
+    set.add(c.dateOnly ? civilDay(c.t.y, c.t.m, c.t.d) : toInstant(c.t, zoneFor(rid, c.utc)));
     overridden.set(uid, set);
   }
 
+  let anon = 0;
   for (const e of events) {
-    if (first(e, "STATUS")?.value.toUpperCase() === "CANCELLED") continue;
+    if (first(e, "STATUS")?.value.toUpperCase() === "CANCELLED") {
+      result.cancelled++;
+      continue;
+    }
     const ds = first(e, "DTSTART");
-    const start = ds && parseCivil(ds.value);
-    if (!ds || !start) continue;
-    if (start.dateOnly || ds.params.VALUE?.toUpperCase() === "DATE") {
-      result.skippedAllDay++;
+    if (!ds) {
+      result.unreadable.no_start++;
       continue;
     }
-    if (first(e, "TRANSP")?.value.toUpperCase() === "TRANSPARENT") {
-      result.skippedFree++;
+    const start = parseCivil(ds.value);
+    if (!start) {
+      result.unreadable.bad_time++;
       continue;
     }
-    const zone = zoneOf(ds, start.utc);
-    const startMs = toInstant(start.t, zone);
+    const allDay = start.dateOnly || ds.params.VALUE?.toUpperCase() === "DATE";
+    // Outlook also writes its own busy status (FREE, TENTATIVE, BUSY, OOF, WORKINGELSEWHERE).
+    const ms = first(e, "X-MICROSOFT-CDO-BUSYSTATUS")?.value.toUpperCase();
+    const show: IcsShow =
+      first(e, "TRANSP")?.value.toUpperCase() === "TRANSPARENT" || ms === "FREE" ? "free"
+      : first(e, "STATUS")?.value.toUpperCase() === "TENTATIVE" || ms === "TENTATIVE" ? "tentative"
+      : "busy";
+    const zone = allDay ? floating : zoneFor(ds, start.utc);
+    const startMs = toInstant(allDay ? { ...start.t, hh: 0, mm: 0, ss: 0 } : start.t, zone);
+
+    // Length: exact for timed events; whole days for all-day ones (wall clock, so a clock change keeps midnight).
     let duration: number | null = null;
+    let days = 1;
     const de = first(e, "DTEND");
     const dEnd = de && parseCivil(de.value);
-    if (de && dEnd) duration = toInstant(dEnd.t, zoneOf(de, dEnd.utc)) - startMs;
+    if (de && !dEnd) {
+      result.unreadable.bad_time++;
+      continue;
+    }
+    if (allDay) {
+      if (dEnd) days = civilDay(dEnd.t.y, dEnd.t.m, dEnd.t.d) - civilDay(start.t.y, start.t.m, start.t.d);
+      else {
+        const du = first(e, "DURATION");
+        const ms = du ? parseDuration(du.value) : DAY;
+        days = ms === null ? 0 : Math.round(ms / DAY);
+      }
+      if (days <= 0) days = 1; // DTEND equal to DTSTART on a date: one day (RFC 5545 3.6.1)
+    } else if (de && dEnd) duration = toInstant(dEnd.t, zoneFor(de, dEnd.utc)) - startMs;
     else {
       const du = first(e, "DURATION");
       duration = du ? parseDuration(du.value) : null;
+      if (!du) {
+        result.unreadable.no_end++;
+        continue;
+      }
     }
-    if (!duration || duration <= 0) continue;
+    if (!allDay && (!duration || duration <= 0)) {
+      result.unreadable.bad_time++;
+      continue;
+    }
 
-    const uid = first(e, "UID")?.value;
+    const uid = first(e, "UID")?.value ?? `anon-${anon++}`;
     const isOverride = !!first(e, "RECURRENCE-ID");
     const rr = isOverride ? undefined : first(e, "RRULE");
     let put = false;
-    const add = (s: number) => {
-      const end = s + duration!;
+    const add = (s: number, dayNum: number, original: number) => {
+      let end: number;
+      if (allDay) {
+        const { y, m, d } = fromDayNumber(dayNum + days);
+        end = toInstant({ y, m, d, hh: 0, mm: 0, ss: 0 }, zone);
+      } else end = s + duration!;
       if (end > rangeStart && s < rangeEnd) {
-        raw.push({ start: Math.max(s, rangeStart), end: Math.min(end, rangeEnd) });
+        result.instances.push({ start: Math.max(s, rangeStart), end: Math.min(end, rangeEnd), show, allDay, key: `${uid}|${original}` });
         put = true;
       }
     };
 
     const rule = rr ? parseRule(rr.value, zone) : undefined;
+    const d0 = civilDay(start.t.y, start.t.m, start.t.d);
     if (!rule || rule === "unsupported") {
       if (rule === "unsupported") result.unsupportedRepeats++;
-      add(startMs);
+      // A moved instance keeps the key of the time it replaced, so a re-import matches it.
+      const rid = isOverride ? first(e, "RECURRENCE-ID")! : null;
+      const rc = rid ? parseCivil(rid.value) : null;
+      const original = rc ? (rc.dateOnly ? civilDay(rc.t.y, rc.t.m, rc.t.d) : toInstant(rc.t, zoneFor(rid!, rc.utc))) : startMs;
+      add(startMs, d0, original);
     } else {
       const skip = new Set<number>();
       for (const ex of all(e, "EXDATE")) {
         for (const v of ex.value.split(",")) {
           const c = parseCivil(v);
-          if (c) skip.add(c.dateOnly ? civilDay(c.t.y, c.t.m, c.t.d) : toInstant(c.t, zoneOf(ex, c.utc)));
+          if (c) skip.add(c.dateOnly ? civilDay(c.t.y, c.t.m, c.t.d) : toInstant(c.t, zoneFor(ex, c.utc)));
         }
       }
-      const moved = (uid && overridden.get(uid)) || new Set<number>();
+      const moved = overridden.get(uid) || new Set<number>();
       let n = 0;
+      let ended = false;
       eachDay(rule, start.t, (dayNum) => {
         const { y, m, d } = fromDayNumber(dayNum);
-        const s = toInstant({ ...start.t, y, m, d }, zone);
-        if (rule.until !== undefined && s > rule.until) return false;
-        if (rule.count !== undefined && n >= rule.count) return false;
+        const s = toInstant(allDay ? { y, m, d, hh: 0, mm: 0, ss: 0 } : { ...start.t, y, m, d }, zone);
+        if (rule.until !== undefined && s > rule.until) return (ended = true), false;
+        if (rule.count !== undefined && n >= rule.count) return (ended = true), false;
         n++;
-        if (s >= rangeEnd) return false;
+        if (s >= rangeEnd) return (ended = true), false;
         if (skip.has(s) || skip.has(dayNum) || moved.has(s) || moved.has(dayNum)) return true;
-        add(s);
+        add(s, dayNum, s);
         return true;
       }, Math.floor(rangeStart / DAY));
+      if (!ended) result.capped++;
     }
-    if (put) result.events++;
+    if (put) {
+      if (allDay) result.series.allDay++;
+      else result.series[show]++;
+    }
   }
-
-  result.busy = mergeIntervals(raw);
   return result;
+}
+
+/**
+ * Busy times between rangeStart and rangeEnd from an .ics text (WCW-041): timed events
+ * that aren't marked free, merged. Throws IcsImportError when the text isn't a calendar.
+ */
+export function parseIcsBusy(text: string, rangeStart: number, rangeEnd: number): IcsImportResult {
+  const r = readIcs(text, rangeStart, rangeEnd);
+  const timed = r.instances.filter((i) => !i.allDay && i.show !== "free");
+  return {
+    busy: mergeIntervals(timed),
+    events: r.series.busy + r.series.tentative,
+    skippedAllDay: r.series.allDay,
+    skippedFree: r.series.free,
+    unsupportedRepeats: r.unsupportedRepeats,
+  };
 }
 
 /** Sorts and joins overlapping or touching intervals. */
@@ -440,7 +561,7 @@ export function mergeIntervals(list: BusyInterval[]): BusyInterval[] {
   for (const iv of sorted) {
     const last = out[out.length - 1];
     if (last && iv.start <= last.end) last.end = Math.max(last.end, iv.end);
-    else out.push({ ...iv });
+    else out.push({ start: iv.start, end: iv.end });
   }
   return out;
 }

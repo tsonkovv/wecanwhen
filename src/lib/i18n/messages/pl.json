@@ -422,7 +422,6 @@
   "Nothing to copy: add a time to this day first, or the later days are already filled in.": "Nie ma czego kopiować: najpierw dodaj godziny do tego dnia albo kolejne dni są już wypełnione.",
   "Next day": "Następny dzień",
   "Next: {who}": "Dalej: {who}",
-  "No timed events in the next 4 weeks were found in that file.": "W tym pliku nie ma wydarzeń z godziną na najbliższe 4 tygodnie.",
   "Plan it": "Zaplanuj",
   "“{title}” is in the calendar": "„{title}” jest w kalendarzu",
   "View": "Pokaż",
@@ -432,12 +431,9 @@
   "Add poll": "Dodaj ankietę",
   "That file is over 5 MB. Export a shorter date range and try again.": "Plik ma ponad 5 MB. Wyeksportuj krótszy okres i spróbuj ponownie.",
   "This isn’t a calendar file. Export an .ics file from your calendar app and try again.": "To nie jest plik kalendarza. Wyeksportuj plik .ics z kalendarza i spróbuj ponownie.",
-  "Couldn’t read that file. Export an .ics file from your calendar app and try again.": "Nie udało się odczytać pliku. Wyeksportuj plik .ics z kalendarza i spróbuj ponownie.",
-  "Pick an .ics file from Apple, Google or Outlook calendar. It’s read on this phone: only when you’re busy is saved for the next 4 weeks, never what the events are.": "Wybierz plik .ics z kalendarza Apple, Google lub Outlook. Jest czytany na tym telefonie: na najbliższe 4 tygodnie zapisujemy tylko zajęte godziny, nigdy czego dotyczą wydarzenia.",
   "Count the rest of 08:00–22:00 as free": "Resztę 08:00–22:00 licz jako wolne",
   "Skips days where you already said when you’re free.": "Pomija dni, w których już zaznaczono wolne.",
   "Choose calendar file": "Wybierz plik kalendarza",
-  "Google: Settings → Import & export → Export. Apple: Calendar on a Mac → File → Export. Outlook: Save calendar.": "Google: Ustawienia → Import i eksport → Eksportuj. Apple: Kalendarz na Macu → Plik → Eksportuj. Outlook: Zapisz kalendarz.",
   "Time together": "Czas razem",
   "What’s the plan?": "Jaki plan?",
   "Dinner, walk, movie night…": "Kolacja, spacer, wieczór filmowy…",
@@ -477,30 +473,6 @@
     "few": "Utwórz ankietę z {n} terminami",
     "many": "Utwórz ankietę z {n} terminami",
     "other": "Utwórz ankietę z {n} terminu"
-  },
-  "{n} all-day": {
-    "one": "{n} całodniowe",
-    "few": "{n} całodniowe",
-    "many": "{n} całodniowych",
-    "other": "{n} całodniowego"
-  },
-  "{n} marked free": {
-    "one": "{n} oznaczone jako wolne",
-    "few": "{n} oznaczone jako wolne",
-    "many": "{n} oznaczonych jako wolne",
-    "other": "{n} oznaczonego jako wolne"
-  },
-  "Added {n} busy times for the next 4 weeks (skipped {skipped}). Only “busy” was saved.": {
-    "one": "Dodano {n} zajęty termin na najbliższe 4 tygodnie (pominięto: {skipped}). Zapisano tylko „zajęte”.",
-    "few": "Dodano {n} zajęte terminy na najbliższe 4 tygodnie (pominięto: {skipped}). Zapisano tylko „zajęte”.",
-    "many": "Dodano {n} zajętych terminów na najbliższe 4 tygodnie (pominięto: {skipped}). Zapisano tylko „zajęte”.",
-    "other": "Dodano {n} zajętego terminu na najbliższe 4 tygodnie (pominięto: {skipped}). Zapisano tylko „zajęte”."
-  },
-  "Added {n} busy times for the next 4 weeks. Only “busy” was saved.": {
-    "one": "Dodano {n} zajęty termin na najbliższe 4 tygodnie. Zapisano tylko „zajęte”.",
-    "few": "Dodano {n} zajęte terminy na najbliższe 4 tygodnie. Zapisano tylko „zajęte”.",
-    "many": "Dodano {n} zajętych terminów na najbliższe 4 tygodnie. Zapisano tylko „zajęte”.",
-    "other": "Dodano {n} zajętego terminu na najbliższe 4 tygodnie. Zapisano tylko „zajęte”."
   },
   "{n} times from Find time. The winner goes straight into the calendar.": {
     "one": "{n} termin ze Znajdź czas. Zwycięzca trafi prosto do kalendarza.",
@@ -2678,5 +2650,199 @@
   "Pro in {space} is off because the payment didn’t go through": "Pro w przestrzeni {space} jest wyłączone, bo płatność nie przeszła",
   "Update your card and Pro comes back. Everything in {space} stays.": "Zaktualizuj kartę, a Pro wróci. Wszystko w przestrzeni {space} zostaje.",
   "Update card": "Zaktualizuj kartę",
-  "Skip to content": "Przejdź do treści"
+  "Skip to content": "Przejdź do treści",
+  "Imported from your calendar": "Zaimportowane z twojego kalendarza",
+  "That file has too many events or rows to read here. Export a shorter date range and try again.": "Ten plik ma za dużo wydarzeń lub wierszy. Wyeksportuj krótszy okres i spróbuj ponownie.",
+  "That file is empty. Export it again and try once more.": "Ten plik jest pusty. Wyeksportuj go jeszcze raz i spróbuj ponownie.",
+  "We couldn’t find columns in that file. Use the rota template, or save it from your spreadsheet as .csv.": "Nie znaleźliśmy kolumn w tym pliku. Użyj szablonu grafiku albo zapisz arkusz jako .csv.",
+  "Couldn’t read that file. Nothing was saved. Try exporting it again.": "Nie udało się odczytać pliku. Nic nie zostało zapisane. Spróbuj wyeksportować go ponownie.",
+  "Your busy times are in": "Twoje zajęte godziny są już tutaj",
+  "Your people see “busy”, never what it is. Each one is marked as imported in Find time, where you can change or remove it.": "Twoi ludzie widzą „zajęte”, nigdy co to jest. W Znajdź czas każda pozycja ma oznaczenie importu i możesz ją tam zmienić lub usunąć.",
+  "Undo import": "Cofnij import",
+  "Bring in your calendar": "Zaimportuj swój kalendarz",
+  "Keep the calendar you already use. We read when you’re busy, so Find time can work around it.": "Zostań przy kalendarzu, którego już używasz. Odczytamy, kiedy jesteś zajęty, a Znajdź czas to uwzględni.",
+  "What we read and keep": "Co odczytujemy i zachowujemy",
+  "Read on this device: the file isn’t uploaded or saved.": "Odczyt na tym urządzeniu: plik nie jest nigdzie wysyłany ani zapisywany.",
+  "Kept: when you’re busy (start and end), for the next 4 to 12 weeks.": "Zachowujemy: kiedy jesteś zajęty (początek i koniec), na najbliższe 4 do 12 tygodni.",
+  "Never kept: titles, notes, places, people, links or calendar names.": "Nigdy nie zachowujemy: tytułów, notatek, miejsc, osób, linków ani nazw kalendarzy.",
+  "Your people see “busy”. Delete all imported times here, any time.": "Twoi ludzie widzą „zajęte”. Wszystkie zaimportowane godziny usuniesz tutaj w każdej chwili.",
+  "What to bring in": "Co zaimportować",
+  "Calendar app": "Kalendarz",
+  "Shift rota": "Grafik zmian",
+  "Your calendar": "Twój kalendarz",
+  "On a computer, open calendar.google.com → Settings → Import & export.": "Na komputerze otwórz calendar.google.com → Ustawienia → Importuj i eksportuj.",
+  "Tap Export. You get a .zip: open it and pick the .ics file of your calendar.": "Kliknij Eksportuj. Dostaniesz plik .zip: otwórz go i wybierz plik .ics swojego kalendarza.",
+  "On a Mac, open Calendar and select the calendar on the left.": "Na Macu otwórz Kalendarz i wybierz kalendarz po lewej.",
+  "Choose File → Export → Export… and save the .ics file.": "Wybierz Plik → Eksportuj → Eksportuj… i zapisz plik .ics.",
+  "In Outlook on a computer, open the calendar → File → Save Calendar.": "W Outlooku na komputerze otwórz kalendarz → Plik → Zapisz kalendarz.",
+  "Pick a date range and Full details or Availability only, then save the .ics file.": "Wybierz zakres dat i Pełne szczegóły lub Tylko dostępność, a potem zapisz plik .ics.",
+  "Send the file to this phone (or open WeCanWhen on that computer) and choose it below.": "Wyślij plik na ten telefon (albo otwórz WeCanWhen na tym komputerze) i wybierz go poniżej.",
+  "A .csv with one row per shift: date, start, end and type. Semicolons, Czech dates like 4. 1. 2027 and Czech column names work too.": "Plik .csv z jednym wierszem na zmianę: data, początek, koniec i typ. Średniki, daty w stylu 4. 1. 2027 i czeskie nazwy kolumn też działają.",
+  "Download the rota template": "Pobierz szablon grafiku",
+  "Night shifts that end the next morning stay one block. Days off can say “off” or “volno”.": "Nocna zmiana kończąca się rano zostaje jednym blokiem. Dni wolne mogą mieć „off” lub „wolne”.",
+  "Choose a file": "Wybierz plik",
+  "Choose rota file": "Wybierz plik grafiku",
+  "Nothing is saved until you check it and tap Keep. This is a copy, not a live link: import again when your calendar changes.": "Nic nie zostanie zapisane, dopóki tego nie sprawdzisz i nie stukniesz Zachowaj. To kopia, nie stałe połączenie: zaimportuj ponownie, gdy kalendarz się zmieni.",
+  "Imported times": "Zaimportowane godziny",
+  "Rota": "Grafik",
+  "Imported {date}": "Zaimportowano {date}",
+  "Deleting removes only imported times, for everyone in your spaces. What you painted or added yourself stays.": "Usunięcie kasuje tylko zaimportowane godziny, dla wszystkich w twoich przestrzeniach. To, co pomalowałeś lub dodałeś sam, zostaje.",
+  "Date column": "Kolumna z datą",
+  "Start column": "Kolumna z początkiem",
+  "End column": "Kolumna z końcem",
+  "Shift type column": "Kolumna z typem zmiany",
+  "None": "Brak",
+  "Help us read your rota": "Pomóż nam odczytać twój grafik",
+  "We don’t guess. Tell us what these mean once, then check the preview.": "Nie zgadujemy. Powiedz nam raz, co to znaczy, a potem sprawdź podgląd.",
+  "Which column is which?": "Która kolumna jest która?",
+  "First rows: {rows}": "Pierwsze wiersze: {rows}",
+  "How are the dates written?": "Jak zapisane są daty?",
+  "Date order": "Kolejność w dacie",
+  "Day first (31/12)": "Najpierw dzień (31/12)",
+  "Month first (12/31)": "Najpierw miesiąc (12/31)",
+  "What times are these shifts?": "W jakich godzinach są te zmiany?",
+  "Show the preview": "Pokaż podgląd",
+  "Some repeating events were too complex: only their first times were read. Check them in Find time.": "Niektóre powtarzające się wydarzenia były zbyt złożone: odczytaliśmy tylko ich pierwszy termin. Sprawdź je w Znajdź czas.",
+  "Check before keeping": "Sprawdź, zanim zachowasz",
+  "Nothing is saved yet.": "Na razie nic nie zostało zapisane.",
+  "{from} – {to}, from {source}": "{from} – {to}, z {source}",
+  "your calendar file": "twojego pliku kalendarza",
+  "your rota": "twojego grafiku",
+  "No busy times in the next {n} weeks.": "Brak zajętych godzin w najbliższych tygodniach ({n}).",
+  "Calendars in the file: {names} (shown here only, not kept)": "Kalendarze w pliku: {names} (widoczne tylko tutaj, nie są zapisywane)",
+  "From today to {date}: only busy times in these {n} weeks are kept.": "Od dziś do {date}: zachowujemy tylko zajęte godziny z tego okresu ({n} tyg.).",
+  "Per week": "Według tygodni",
+  "Week of {date}": "Tydzień od {date}",
+  "free so far": "na razie wolne",
+  "Also count as busy": "Licz też jako zajęte",
+  "All-day events": "Wydarzenia całodniowe",
+  "Maybe (tentative) events": "Wydarzenia „może” (wstępne)",
+  "Events marked “free”": "Wydarzenia oznaczone jako „wolny”",
+  "Cancelled events are always left out.": "Odwołane wydarzenia zawsze pomijamy.",
+  "Last import from this kind of file": "Poprzedni import z tego rodzaju pliku",
+  "Replace it": "Zastąp go",
+  "Add to it": "Dodaj do niego",
+  "Nothing to keep": "Nie ma czego zachować",
+  "Only start, end and “busy” are kept, never what the events are. Your own painted times stay as they are.": "Zachowujemy tylko początek, koniec i „zajęte”, nigdy czym są wydarzenia. Twoje pomalowane godziny zostają bez zmian.",
+  "Cancel and discard the file": "Anuluj i odrzuć plik",
+  "I keep a calendar app: bring it in after setup": "Używam kalendarza: zaimportuję go po konfiguracji",
+  "Hidden. Import a calendar any time from Find time.": "Ukryto. Kalendarz zaimportujesz w każdej chwili w Znajdź czas.",
+  "Already use a calendar or a rota?": "Masz już kalendarz albo grafik?",
+  "Bring in when you’re busy from Google, Apple, Outlook or a rota file. Only busy times are kept, never what they are.": "Zaimportuj, kiedy jesteś zajęty, z Google, Apple, Outlooka albo pliku grafiku. Zachowujemy tylko zajęte godziny, nigdy co to jest.",
+  "Bring in my calendar": "Zaimportuj mój kalendarz",
+  "Deleted {n} imported times. Your own times are untouched.": {
+    "one": "Usunięto {n} zaimportowaną godzinę. Twoje własne zostały.",
+    "few": "Usunięto {n} zaimportowane godziny. Twoje własne zostały.",
+    "many": "Usunięto {n} zaimportowanych godzin. Twoje własne zostały.",
+    "other": "Usunięto {n} zaimportowanej godziny. Twoje własne zostały."
+  },
+  "{n} busy times kept": {
+    "one": "Zachowano {n} zajęty termin",
+    "few": "Zachowano {n} zajęte terminy",
+    "many": "Zachowano {n} zajętych terminów",
+    "other": "Zachowano {n} zajętego terminu"
+  },
+  "{n} times": {
+    "one": "{n} termin",
+    "few": "{n} terminy",
+    "many": "{n} terminów",
+    "other": "{n} terminu"
+  },
+  "{n} were in your last import: they’re replaced, not doubled.": {
+    "one": "{n} był w poprzednim imporcie: zostanie zastąpiony, nie zdublowany.",
+    "few": "{n} były w poprzednim imporcie: zostaną zastąpione, nie zdublowane.",
+    "many": "{n} było w poprzednim imporcie: zostaną zastąpione, nie zdublowane.",
+    "other": "{n} było w poprzednim imporcie: zostaną zastąpione, nie zdublowane."
+  },
+  "{n} were in your last import already.": {
+    "one": "{n} był już w poprzednim imporcie.",
+    "few": "{n} były już w poprzednim imporcie.",
+    "many": "{n} było już w poprzednim imporcie.",
+    "other": "{n} było już w poprzednim imporcie."
+  },
+  "{n} duplicates merged.": {
+    "one": "Scalono {n} duplikat.",
+    "few": "Scalono {n} duplikaty.",
+    "many": "Scalono {n} duplikatów.",
+    "other": "Scalono {n} duplikatu."
+  },
+  "{n} events had no start time, so they were left out.": {
+    "one": "{n} wydarzenie nie miało początku, więc je pominęliśmy.",
+    "few": "{n} wydarzenia nie miały początku, więc je pominęliśmy.",
+    "many": "{n} wydarzeń nie miało początku, więc je pominęliśmy.",
+    "other": "{n} wydarzenia nie miało początku, więc je pominęliśmy."
+  },
+  "{n} events had no end time, so they were left out.": {
+    "one": "{n} wydarzenie nie miało końca, więc je pominęliśmy.",
+    "few": "{n} wydarzenia nie miały końca, więc je pominęliśmy.",
+    "many": "{n} wydarzeń nie miało końca, więc je pominęliśmy.",
+    "other": "{n} wydarzenia nie miało końca, więc je pominęliśmy."
+  },
+  "{n} times couldn’t be read, so they were left out.": {
+    "one": "{n} godziny nie dało się odczytać, więc ją pominęliśmy.",
+    "few": "{n} godzin nie dało się odczytać, więc je pominęliśmy.",
+    "many": "{n} godzin nie dało się odczytać, więc je pominęliśmy.",
+    "other": "{n} godziny nie dało się odczytać, więc je pominęliśmy."
+  },
+  "{n} rows had a date we couldn’t read.": {
+    "one": "{n} wiersz miał nieczytelną datę.",
+    "few": "{n} wiersze miały nieczytelną datę.",
+    "many": "{n} wierszy miało nieczytelną datę.",
+    "other": "{n} wiersza miało nieczytelną datę."
+  },
+  "{n} rows had no start or end time.": {
+    "one": "{n} wiersz nie miał początku ani końca.",
+    "few": "{n} wiersze nie miały początku ani końca.",
+    "many": "{n} wierszy nie miało początku ani końca.",
+    "other": "{n} wiersza nie miało początku ani końca."
+  },
+  "{n} cancelled events left out.": {
+    "one": "Pominięto {n} odwołane wydarzenie.",
+    "few": "Pominięto {n} odwołane wydarzenia.",
+    "many": "Pominięto {n} odwołanych wydarzeń.",
+    "other": "Pominięto {n} odwołanego wydarzenia."
+  },
+  "{n} days off left free.": {
+    "one": "{n} dzień wolny zostaje wolny.",
+    "few": "{n} dni wolne zostają wolne.",
+    "many": "{n} dni wolnych zostaje wolnych.",
+    "other": "{n} dnia wolnego zostaje wolne."
+  },
+  "{n} busy times": {
+    "one": "{n} zajęty termin",
+    "few": "{n} zajęte terminy",
+    "many": "{n} zajętych terminów",
+    "other": "{n} zajętego terminu"
+  },
+  "{n} busy": {
+    "one": "{n} zajęty",
+    "few": "{n} zajęte",
+    "many": "{n} zajętych",
+    "other": "{n} zajętego"
+  },
+  "{n} in this file, like birthdays or holidays": {
+    "one": "{n} w pliku, np. urodziny lub święta",
+    "few": "{n} w pliku, np. urodziny lub święta",
+    "many": "{n} w pliku, np. urodziny lub święta",
+    "other": "{n} w pliku, np. urodziny lub święta"
+  },
+  "{n} in this file": {
+    "one": "{n} w pliku",
+    "few": "{n} w pliku",
+    "many": "{n} w pliku",
+    "other": "{n} w pliku"
+  },
+  "Keep {n} busy times": {
+    "one": "Zachowaj {n} zajęty termin",
+    "few": "Zachowaj {n} zajęte terminy",
+    "many": "Zachowaj {n} zajętych terminów",
+    "other": "Zachowaj {n} zajętego terminu"
+  },
+  "Find time now works around them in {n} spaces.": {
+    "one": "Znajdź czas uwzględnia je teraz w {n} przestrzeni.",
+    "few": "Znajdź czas uwzględnia je teraz w {n} przestrzeniach.",
+    "many": "Znajdź czas uwzględnia je teraz w {n} przestrzeniach.",
+    "other": "Znajdź czas uwzględnia je teraz w {n} przestrzeni."
+  },
+  "That’s a lot of events: only the first {n} are kept. Pick fewer weeks to see them all.": "To dużo wydarzeń: zachowujemy tylko pierwsze {n}. Wybierz mniej tygodni, żeby zobaczyć wszystkie."
 }
