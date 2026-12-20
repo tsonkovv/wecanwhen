@@ -1,0 +1,100 @@
+# Funnel event dictionary (WCW-186, WCW-D110, brain T-080)
+
+One place that says what WeCanWhen counts, where each number comes from, and whether it is live.
+Everything here is **aggregate and first-party**: Supabase tables that hold a day, a step name and a
+number (plus, for seven steps, a few fixed-list labels). No cookies, no user, space, device id, IP,
+referrer, name, plan title, free text or time of day. No third-party tracker.
+
+## How counting works
+
+| Mechanism | Table | Sent by | Who can read |
+| --- | --- | --- | --- |
+| Step counter (WCW-D49) | `public.together_counts (day, step, n)` | browser, `count_together_step(step)` via `src/lib/togetherCount.ts` | founder only (SQL editor); RLS on, no policies |
+| Segment counter (new, WCW-186) | `public.funnel_segments (day, step, lang, device, channel, medium, campaign, n)` | browser, `count_funnel_segment(...)` via `src/lib/funnelCount.ts` | founder only |
+| Pro moments | `public.pro_counts (day, variant, step, n)` | signed-in browser, `count_pro_step` (`src/lib/cloud/proExperiment.ts`) | founder only |
+| Server records | `public.spaces`, `private.space_trials`, `private.space_subscriptions`, `private.space_lifetime_passes`, `private.pro_gifts` | app + Stripe webhook | views count rows only, never return ids |
+
+Switches (in code, so a change is a reviewed PR):
+
+| Switch | File | State | Covers |
+| --- | --- | --- | --- |
+| `SIGNUP_COUNT_ON` | `src/lib/domain/signupSteps.ts` | **on** | signup_cta / code_sent / done / space |
+| `PLAN_COUNT_ON` | `src/lib/domain/planCount.ts` | **on** (Plamen 2026-12-20, PR 338) | pricing → checkout steps |
+| `CHANNEL_COUNT_ON` | `src/lib/domain/channels.ts` | off (waits on Plamen, WCW-D77 privacy paragraph) | from_/join_/page_ steps |
+| `FUNNEL_COUNT_ON` | `src/lib/domain/funnelCount.ts` | off (waits on Plamen, WCW-D110 privacy paragraph) | visit, plan_made, sunday_*, rota_saved and all segments |
+
+`NEXT_PUBLIC_FUNNEL_PREVIEW=1` turns `FUNNEL_COUNT_ON` on in a preview build only (e2e/funnel.cjs). Release builds never set it.
+
+## The funnel, step by step
+
+"Live" = counted in production today. "Off" = built, waits on a switch. Counter steps count times
+it happened, not people (a person who opens a link twice in two tabs counts twice).
+
+| # | Funnel stage (Muse) | Event | Source | When it fires | Status |
+| --- | --- | --- | --- | --- | --- |
+| 1 | Visitor | `visit` | together_counts + segments | first page of a browser tab (sessionStorage flag) | off |
+| 1a | Visitor by channel | `from_<channel>` / `join_<channel>` | together_counts | visit arrived via `?s=` / `utm_source` / search engine; sign-up finished in that visit | off (CHANNEL) |
+| 1b | Search pages | `page_groups` … `page_couples` | together_counts | intent page opened | off (CHANNEL) |
+| 2 | Link created | `link_made` (+ `shifts_link_made`) | together_counts + segments | Free Together link made | live |
+| 2a | Link sent | `link_sent`, `link_nudged`, `link_extended` | together_counts | share tapped / re-sent / kept going a week | live |
+| 3 | Partner opens | `link_opened` | together_counts + segments | recipient opens a link | live |
+| 4 | Partner answer | `answered`; speed `answer_fast`, `answer_under_30s`, `answer_under_60s`, `answer_slow`; `answer_chips`, `answer_resumed` | together_counts (+ segments for `answered`) | recipient sends free times | live |
+| 5 | Overlap | `overlap_shown` (Today, once a day per device); result screen `result_shared`, `card_saved`, `result_planned` | together_counts | | live |
+| 6 | Plan made | `plan_made` (every new plan); `first_plan` (once per device, ever); `plan_from_overlap` | together_counts | plan added in any form / Find time | `plan_made` off; others live |
+| 7 | Plan kept | `plan_kept` ("it happened" tap), `kept` (Free Together kept as a space) | together_counts | | live |
+| 8 | Sign-up | `signup_cta`, `signup_code_sent`, `signup_done`, `signup_space` | together_counts (+ segments for `signup_done`) | | live |
+| 9 | Paywall view | `paywall_shown`, `trial_offer_shown`, `see_pro_tapped`, `moment_*_shown` | pro_counts (by variant) | signed-in, Pro screen shown | live |
+| 9a | Pricing → checkout | `pricing_view`, `plan_free/monthly/annual/lifetime`, `intent_gate`, `intent_signup_done`, `checkout_view`, `intent_checkout_view` | together_counts (+ segments for `pricing_view`, `checkout_view`) | | live (since release of PR 338) |
+| 10 | Trial start | rows in `private.space_trials`; also `trial_started` in pro_counts | server | trial started | live |
+| 10a | Checkout opened | `checkout_opened` (pro_counts), per moment in `pro_checkout_moments` | server-side count | | live |
+| 11 | Paid | new rows in `space_subscriptions` (not incomplete) + `space_lifetime_passes` | Stripe webhook → server | | live |
+| 12 | Sunday minute | `sunday_shown` (asked for a plan), `sunday_planned` (Plan it / Ask with a poll) | together_counts | Today, Sunday minute step 2 | off |
+| 13 | Rota change | `rota_saved` (pattern saved or changed), `rota_autofilled`, `plan_rescued` (shift change moved a plan) | together_counts | | `rota_saved` off; others live |
+| 14 | Gift redemption | `private.pro_gifts.paid_at` / `redeemed_at` | server | | live table; gifts themselves off (WCW-D100) |
+| — | Daily open | `today_open` | together_counts | once a day per device | live |
+
+## Segments (the split Muse asked for)
+
+Only for `visit`, `link_made`, `link_opened`, `answered`, `signup_done`, `pricing_view`, `checkout_view`.
+
+| Label | Values | Worked out on the device from |
+| --- | --- | --- |
+| `lang` | en, cs, pl, uk, bg | `<html lang>` (site or app language) |
+| `device` | phone, tablet, desktop | coarse pointer + shortest screen side < 600 px. Size never sent |
+| `channel` | direct, tiktok, instagram, facebook, reddit, youtube, search, plan, card | `?s=` / `utm_source` map / search-engine referrer (`domain/channels.ts`). Referrer never sent |
+| `medium` | none, paid, social, email, referral, other | `utm_medium` bucket (`mediumOf`). Raw value never sent |
+| `campaign` | none, other, or a tag matching `^[a-z0-9][a-z0-9_-]{0,31}$` | `utm_campaign`, lower-cased; anything else becomes `other` |
+
+Tags are kept for the tab only (sessionStorage `wcw-tags`), so a sign-up later in the same visit
+is credited to the ad it came from. They are removed from the address bar on arrival.
+
+## Founder views (SQL editor, project `wecanwhen`)
+
+| View | Grain | Use |
+| --- | --- | --- |
+| `private.funnel_weekly` | ISO week, last 12 | **the whole funnel** in one row per week + `answer_rate`, `visit_to_signup`, `paid_per_trial` |
+| `private.funnel_weekly_segments` | week × step × labels | splits; any cell under 5 merged into one `(small)` row per week and step |
+| `private.space_cohorts` | shared spaces by creation week | trial within 14 d, paid within 28 d, active in week 2 and week 4 |
+| `private.funnel_export(weeks)` | JSON | the three above in one document, for the weekly export |
+| older, still valid | | `together_funnel`, `signup_funnel`, `channel_funnel`, `app_funnel`, `loop_metrics`, `space_retention`, `plan_intent_funnel`, `pro_moments`, `checkout_by_moment` |
+
+Note: `paid` in `funnel_weekly` and `plan_intent_funnel` counts any new subscription row (trialing
+included) or lifetime pass. `app_funnel.paid` counts only a subscription that is past its trial. Use
+`space_cohorts.paid_28d` for "paid" in a cohort.
+
+## Weekly export Muse can read
+
+Proposal (not running): a scheduled GitHub Action in the private brain repo runs
+`select private.funnel_export(8)` with the existing `SUPABASE_DB_URL` secret (the nightly backup
+already uses it), and commits `06-Reports/Funnel/<YYYY>-W<ww>.json` + `.md` every Monday 07:00
+Prague. Counts only, small cells merged. Turned on only after Plamen says yes. Sample with dummy
+data: `docs/funnel/sample-export.md`.
+
+## Adding a step
+
+1. Add it to `TOGETHER_STEPS` (`src/lib/domain/togetherSteps.ts`) and a new migration that extends
+   the check list and `count_together_step` (copy the latest; the test reads the newest file).
+2. If it is new kind of counting, put it behind a switch with its privacy paragraph.
+3. Add a row here and, if it belongs in the funnel, a column in `funnel_weekly`.
+4. Never send a name, title, free text, time, id, URL or size. Kill rule (Muse): any privacy
+   complaint or identifiable data → aggregate further or remove the step.

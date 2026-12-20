@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { CHANNEL_COUNT_ON } from "@/lib/domain/channels";
 import { SIGNUP_COUNT_ON } from "@/lib/domain/signupSteps";
 import { PLAN_COUNT_ON } from "@/lib/domain/planCount";
+import { FUNNEL_COUNT_ON } from "@/lib/domain/funnelCount";
 import Link from "next/link";
 import { BRAND, feedbackHref } from "@/lib/brand";
 import { fact, legalNoIndex } from "@/lib/legal";
@@ -41,7 +42,7 @@ export default function Privacy() {
       <ul>
         <li>Without an account, your plans stay in your browser on your device. We never receive them.</li>
         <li>With an account, your spaces are stored in the EU (Frankfurt, Germany) and only their members see them.</li>
-        <li>No cookies, no analytics, no ad trackers. We count Free Together steps as plain daily totals, with nothing that identifies you.</li>
+        <li>No cookies, no analytics, no ad trackers. We count {FUNNEL_COUNT_ON ? "steps in the app" : "Free Together steps"} as plain daily totals, with nothing that identifies you.</li>
         <li>You can download your data or delete your account yourself, on the You tab.</li>
       </ul>
 
@@ -176,6 +177,18 @@ export default function Privacy() {
           “?s=tiktok” or “utm_source=instagram” in an ad, or the link on a shared plan card) or from whether you came from a search engine, and
           sends us only the source’s name. We never receive the page you came from, and the source is forgotten when you
           close the tab. We also count how often our help pages are opened, as one number per page per day.
+        </p>
+      )}
+      {FUNNEL_COUNT_ON && (
+        <p>
+          We also count, the same way, how the app is used: a visit starting, a plan being added, a plan being marked as
+          kept, Today and its next time together being shown, the Sunday minute being shown or used, and a shift pattern
+          being saved or filling the weeks ahead. For a few steps (a visit, a Free Together link made, opened or answered,
+          an account finished, the pricing section and the summary before payment being shown) we also keep the same
+          daily number split by the app’s language, the kind of device (phone, tablet or computer), where the visit came
+          from, and the type and name of our own campaign in the link (for example “paid” and “founding300”). Your browser
+          works these out on your device and sends only those names, never your screen size, browser, the page you came
+          from or anything you wrote. Small groups are merged before we look at them, so no single visit stands out.
         </p>
       )}
       <p>

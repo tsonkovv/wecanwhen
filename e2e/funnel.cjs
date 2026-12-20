@@ -1,0 +1,80 @@
+// WCW-186 full funnel (brain T-080, Muse queue item 4): the new counters fire only in a build with
+// FUNNEL_COUNT_ON (a preview build: NEXT_PUBLIC_FUNNEL_PREVIEW=1), carry only fixed-list values,
+// and a normal accounts build sends nothing new and keeps the privacy page as it is.
+// Needs a cloud-configured build (counters only run with Supabase settings), like e2e-cloud.
+//   NEXT_PUBLIC_SUPABASE_URL=https://e2e-test.supabase.co NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_test \
+//   [NEXT_PUBLIC_FUNNEL_PREVIEW=1] npm run build:release && BASE_URL=... node e2e/funnel.cjs
+const { chromium, devices } = require('playwright');
+const { quiet } = require('./quiet-guide.cjs');
+const B = process.env.BASE_URL || 'http://localhost:3000';
+const ON = process.env.NEXT_PUBLIC_FUNNEL_PREVIEW === '1';
+const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓', m); };
+const ALLOWED = new Set(['p_step', 'p_lang', 'p_device', 'p_channel', 'p_medium', 'p_campaign']);
+
+async function ctxOf(b, opts) {
+  const ctx = await quiet(b, { ...opts, locale: 'en-GB', timezoneId: 'Europe/Prague' });
+  const steps = [];
+  const segs = [];
+  await ctx.route('**/rest/v1/rpc/count_together_step', (r) => { steps.push(JSON.parse(r.request().postData() || '{}').p_step); r.fulfill({ status: 204, body: '' }); });
+  await ctx.route('**/rest/v1/rpc/count_funnel_segment', (r) => { segs.push(JSON.parse(r.request().postData() || '{}')); r.fulfill({ status: 204, body: '' }); });
+  const p = await ctx.newPage();
+  return { ctx, p, steps, segs };
+}
+const settle = (p) => p.waitForTimeout(800);
+
+(async () => {
+  const b = await chromium.launch();
+  console.log(ON ? 'mode: preview build, FUNNEL_COUNT_ON' : 'mode: normal build, funnel counting off');
+
+  // A phone visit from an Instagram ad with our campaign tag.
+  const A = await ctxOf(b, devices['iPhone 13']);
+  await A.p.goto(B + '/?utm_source=ig&utm_medium=paid_social&utm_campaign=founding300');
+  await settle(A.p);
+  ok(!/utm_/.test(A.p.url()), 'the link tags leave the address bar');
+  if (ON) {
+    ok(A.steps.filter((s) => s === 'visit').length === 1, 'a visit is counted once');
+    const v = A.segs.find((s) => s.p_step === 'visit');
+    ok(v && v.p_lang === 'en' && v.p_device === 'phone' && v.p_channel === 'instagram' && v.p_medium === 'paid' && v.p_campaign === 'founding300',
+      `visit segment: ${JSON.stringify(v)}`);
+  } else {
+    ok(!A.steps.includes('visit') && A.segs.length === 0, 'no visit and no segment is sent while the switch is off');
+  }
+  // A second page in the same tab is not a new visit, and keeps the tags it arrived with.
+  await A.p.goto(B + '/t');
+  await A.p.locator('form.ft-form').waitFor();
+  await A.p.getByRole('button', { name: 'Evening every day' }).click();
+  await A.p.getByLabel('Your name').fill('Alex');
+  await A.p.getByRole('button', { name: /get my link/i }).click();
+  await A.p.getByRole('heading', { name: /now send it to your person/i }).waitFor();
+  await settle(A.p);
+  ok(A.steps.includes('link_made'), 'link_made is counted as before');
+  const link = await A.p.getByRole('textbox', { name: 'Link' }).inputValue();
+  if (ON) {
+    ok(A.steps.filter((s) => s === 'visit').length === 1, 'a later page in the same tab is not another visit');
+    const m = A.segs.find((s) => s.p_step === 'link_made');
+    ok(m && m.p_channel === 'instagram' && m.p_campaign === 'founding300', `link_made segment keeps the tab's channel and campaign: ${JSON.stringify(m)}`);
+  } else {
+    ok(A.segs.length === 0, 'no segment for link_made while off');
+  }
+
+  // The partner opens the link on a computer, in Czech, with no tags: direct.
+  const P = await ctxOf(b, { viewport: { width: 1280, height: 800 } });
+  await P.p.addInitScript(() => { try { localStorage.setItem('wcw-site-lang', 'cs'); } catch {} });
+  await P.p.goto(link);
+  await settle(P.p);
+  ok(P.steps.includes('link_opened'), 'link_opened is counted as before');
+  if (ON) {
+    const o = P.segs.find((s) => s.p_step === 'link_opened');
+    ok(o && o.p_device === 'desktop' && o.p_channel === 'direct' && o.p_medium === 'none' && o.p_campaign === 'none', `link_opened segment: ${JSON.stringify(o)}`);
+  }
+
+  // Every request carries only the six known fields, never the link, a name or a size.
+  for (const s of [...A.segs, ...P.segs]) ok(Object.keys(s).every((k) => ALLOWED.has(k)) && !JSON.stringify(s).includes('Alex'), `only fixed fields in ${s.p_step}`);
+
+  // The privacy page follows the same switch.
+  await A.p.goto(B + '/privacy');
+  const has = await A.p.getByText(/split by the app’s language, the kind of device/).count();
+  ok(ON ? has === 1 : has === 0, ON ? 'the privacy page explains the new counting' : 'the privacy page is unchanged while off');
+
+  await b.close();
+})().catch((e) => { console.error(e); process.exit(1); });

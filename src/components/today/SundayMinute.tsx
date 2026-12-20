@@ -7,7 +7,7 @@
  * Roadmap C2: guided in three short screens (look back, pick one plan, done) with a
  * streak that never guilts: "Pause this week" skips the week without breaking it.
  */
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
 import { HStack } from "@astryxdesign/core/HStack";
@@ -29,6 +29,7 @@ import { tr, trn } from "@/lib/i18n";
 import { streakWeeks } from "@/lib/domain/kept";
 import { loadKept, loadPaused, pauseWeek } from "@/lib/kept";
 import { SIMPLIFY } from "@/lib/simplify";
+import { countFunnelStep } from "@/lib/togetherCount";
 
 /** Which screen of the minute is due today, or null; `ahead` = shared plans in the coming week (also used by the weekly card). */
 export function minuteFor(s: State, today: string, prefs: Prefs) {
@@ -48,6 +49,8 @@ export function SundayMinute({ s, now, today }: { s: State; now: number; today: 
   const [log] = useState(() => loadKept());
   const [paused, setPaused] = useState(() => loadPaused());
   const { step, shared, ahead, weekday } = minuteFor(s, today, prefs);
+  // WCW-186: the minute asked for a plan (once per page load; off until FUNNEL_COUNT_ON).
+  useEffect(() => { if (step === "pick") countFunnelStep("sunday_shown"); }, [step]);
   if (!step) return null;
 
   const weekStart = addDays(today, -6);
@@ -108,9 +111,9 @@ export function SundayMinute({ s, now, today }: { s: State; now: number; today: 
                 </VStack>
                 <HStack gap={2} wrap="wrap">
                   {next
-                    ? <Button variant="primary" label={tr("Plan it")} icon={<Icon icon={glyph("plus")} />} onClick={() => add("event", { date: isoFromMs(next.window.start), spaceId: next.space.id })} />
+                    ? <Button variant="primary" label={tr("Plan it")} icon={<Icon icon={glyph("plus")} />} onClick={() => { countFunnelStep("sunday_planned"); add("event", { date: isoFromMs(next.window.start), spaceId: next.space.id }); }} />
                     : <Button variant="primary" label={tr("Find time")} href="/app/find-time" />}
-                  <Button variant="secondary" label={tr("Ask with a poll")} icon={<Icon icon={glyph("poll")} />} onClick={() => add("poll", spaceId ? { spaceId } : undefined)} />
+                  <Button variant="secondary" label={tr("Ask with a poll")} icon={<Icon icon={glyph("poll")} />} onClick={() => { countFunnelStep("sunday_planned"); add("poll", spaceId ? { spaceId } : undefined); }} />
                 </HStack>
               </>
             )}

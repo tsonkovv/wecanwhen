@@ -1,4 +1,5 @@
 "use client";
+import { countFunnelStep } from "@/lib/togetherCount";
 import "./paint.css";
 import { Suspense, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
@@ -342,6 +343,7 @@ function PaintInner({ spaceId, memberId, openRotas = false }: { spaceId: string 
             onApply={(start, cycle, weeks, keep) => {
               const now = getState().availability;
               const step = repeatPattern(now, stamps, targets, start, cycle, weeks * 7);
+              if (keep) countFunnelStep("rota_saved"); // WCW-186 (off until FUNNEL_COUNT_ON)
               if (keep) setRota({ kind: "cycle", start, days: cycleOf((d) => stampsOn(now, stamps, shownFor, d).stamps, start, cycle), filledTo: addDays(start, weeks * 7 - 1) });
               setSheet(null);
               if (step) record(step.remove, step.add);
@@ -360,6 +362,7 @@ function PaintInner({ spaceId, memberId, openRotas = false }: { spaceId: string 
               // Kept going (roadmap A2): fill the full six weeks now; the app keeps that far ahead from then on.
               const ahead = keep ? ROTA_AHEAD_DAYS : 28;
               const days = Array.from({ length: ahead }, (_, i) => addDays(today, i));
+              if (keep) countFunnelStep("rota_saved");
               if (keep) setRota({ kind: "preset", id: rotationId, start, offFree, afterFree, filledTo: days[days.length - 1] });
               const list = targets.flatMap((t) => rotationEntries(getState().availability, t.spaceId, t.memberId, r, start, days, offFree, afterFree && (r.cycle.includes("D") || r.cycle.includes("W"))));
               setSheet(null);
