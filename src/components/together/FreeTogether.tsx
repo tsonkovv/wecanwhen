@@ -37,6 +37,13 @@ import { InstallAfter } from "./InstallAfter";
 import { SIMPLIFY } from "@/lib/simplify";
 import { untilWords } from "@/lib/untilWords";
 import { msg, tr, trn, trNode, useI18n } from "@/lib/i18n";
+import { rotationById } from "@/lib/domain/rotation";
+import { SAMPLE_PEOPLE, isTemplateId, sampleOverlap, searchIdeas, startOptions, templateFree, templates, type TemplateId } from "@/lib/domain/togetherTemplates";
+
+/** WCW-204 counter steps (sample, templates, ideas search): off until FUNNEL_COUNT_ON, once per page load. */
+const countSample = (step: "sample_view" | "sample_convert" | "template_use" | "idea_search") => {
+  if (FUNNEL_COUNT_ON) countStep(step);
+};
 
 const NAME_KEY = "wcw-together-name";
 
@@ -194,6 +201,16 @@ function Create() {
   const [bad, setBad] = useState<"name" | "times" | null>(null);
   const nameRef = useRef<HTMLInputElement>(null);
   const gridRef = useRef<HTMLDivElement>(null);
+  // WCW-204: the example overlap, before anything is marked (also opens from /t?example).
+  const [sample, setSample] = useState(() => !draft && new URLSearchParams(window.location.search).has("example"));
+  const openSample = () => { haptic("select"); setSample(true); window.scrollTo({ top: 0 }); };
+  const makeMine = () => {
+    haptic("tap");
+    countSample("sample_convert");
+    setSample(false);
+    // One tap from the example to your own (empty) week: nothing of the example is carried over.
+    requestAnimationFrame(() => gridRef.current?.scrollIntoView({ block: "start", behavior: "smooth" }));
+  };
   // Switching how far ahead keeps what was already marked on the days both spans share.
   const pickSpan = (next: Span) => {
     if (next === span) return;
@@ -223,11 +240,15 @@ function Create() {
     const t = withIdeas(base, ideas);
     setHash(encodeTogether({ ...t, people: t.people.map((p) => ({ ...p, votes: t.ideas?.map(() => true) })) }));
   };
+  if (sample) return <Sample days={days} onMine={makeMine} />;
   return (
     <Shell>
       <p className="ft-kicker">Free Together</p>
       <h1>{titleFor(span)}</h1>
       <p className="ft-lead">{tr("Tap your free times, send one link, see your overlap. No sign-up.")}</p>
+      {!draft && !free.some(Boolean) && (
+        <button type="button" className="ft-linkbtn ft-sample-open" onClick={openSample} data-testid="sample-open">{tr("See an example first")}</button>
+      )}
       <LinkStatusCard />
       <form className="ft-form" onSubmit={submit} noValidate>
         <div className="ft-span" role="radiogroup" aria-label={tr("How far ahead")}>
@@ -262,17 +283,98 @@ function WeekPicker({ days, free, onChange }: { days: string[]; free: boolean[];
     onChange(next);
   };
   const pressed = (blocks: number[]) => blocks.length > 0 && blocks.every((i) => free[i]);
+  const [rota, setRota] = useState(false);
   return (
     <fieldset className="ft-pick">
       <legend>{tr("When are you free?")} <span className="ft-muted">{tr("Tap a day or a column to fill it.")}</span></legend>
       <div className="ft-quick" role="group" aria-label={tr("Quick fill")}>
         <button type="button" className="chip" aria-pressed={pressed(evenings)} onClick={() => fill(evenings)}>{tr("Every evening")}</button>
         {weekend.length > 0 && <button type="button" className="chip" aria-pressed={pressed(weekend)} onClick={() => fill(weekend)}>{days.length > 7 ? tr("Weekends") : tr("The weekend")}</button>}
+        <button type="button" className="chip" aria-expanded={rota} aria-controls="ft-rota" onClick={() => { haptic("select"); setRota(!rota); }} data-testid="rota-open">
+          <Icon name="repeat" size={16} /> {tr("From my rota")}
+        </button>
         {free.some(Boolean) && <button type="button" className="chip" onClick={() => { haptic("select"); onChange(emptyWeek(free.length)); }}>{tr("Clear")}</button>}
       </div>
+      {rota && <RotaFill days={days} onFill={(f) => { onChange(f); setRota(false); }} />}
       <WeekGrid days={days} free={free} onChange={onChange} />
       {zoneName() && <p className="ft-muted ft-zone">{tr("Mornings and evenings are each person’s own local time. Yours: {zone}.", { zone: zoneName() })}</p>}
     </fieldset>
+  );
+}
+
+/**
+ * WCW-204 rota templates: pick your rota and the day this block of it started, and the week
+ * fills in (sleep-aware: no mornings after nights). Fills the grid only; every block stays
+ * tappable afterwards, and nothing about the rota is kept or sent.
+ */
+function RotaFill({ days, onFill }: { days: string[]; onFill: (free: boolean[]) => void }) {
+  const list = templates();
+  const [id, setId] = useState<TemplateId>("pitman");
+  const r = rotationById(id)!;
+  const starts = startOptions(r, days[0]);
+  const [start, setStart] = useState(days[0]);
+  const startOk = starts.includes(start) ? start : days[0];
+  const fill = () => {
+    haptic("tap");
+    countSample("template_use");
+    onFill(templateFree(r, startOk, days));
+  };
+  return (
+    <div className="ft-rota" id="ft-rota" data-testid="rota-fill">
+      <label className="ft-field">
+        <span>{tr("Your rota")}</span>
+        <select value={id} onChange={(e) => { if (isTemplateId(e.target.value)) setId(e.target.value); }}>
+          {list.map((t) => <option key={t.id} value={t.id}>{tr(t.label)}</option>)}
+        </select>
+      </label>
+      <p className="ft-muted">{tr(r.hint)}</p>
+      {starts.length > 0 && (
+        <label className="ft-field">
+          <span>{tr("First day of your current block")}</span>
+          <select value={startOk} onChange={(e) => setStart(e.target.value)}>
+            {starts.map((d) => <option key={d} value={d}>{fmtDateLong(d)}</option>)}
+          </select>
+        </label>
+      )}
+      <button type="button" className="btn block" onClick={fill}>{tr("Fill my week")}</button>
+      <p className="ft-muted">{tr("Free evenings after day shifts, afternoons before nights, no mornings after them. Change any block after.")}</p>
+    </div>
+  );
+}
+
+/**
+ * WCW-204 sample: what an overlap looks like, from two fictional rotas, before you mark anything.
+ * Clearly an example (kicker, label, note), never written to a link, a draft or a space.
+ */
+function Sample({ days, onMine }: { days: string[]; onMine: () => void }) {
+  const { counts } = sampleOverlap(days);
+  const shared = counts.map((n) => n === SAMPLE_PEOPLE.length);
+  const best = topWindows(shared, 1, days)[0];
+  const headRef = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    countSample("sample_view");
+    headRef.current?.focus();
+  }, []);
+  return (
+    <Shell>
+      <section className="ft-sample" aria-labelledby="ft-sample-h" data-testid="sample">
+        <p className="ft-kicker"><span className="ft-sample-badge">{tr("Example")}</span></p>
+        <h1 id="ft-sample-h" ref={headRef} tabIndex={-1}>{tr("This is what an overlap looks like")}</h1>
+        <p className="ft-lead">{tr("Two example weeks, not real people. Lime is when both are free.")}</p>
+        <ul className="ft-sample-who">
+          {SAMPLE_PEOPLE.map((p) => <li key={p.rota}>{tr(p.label)}</li>)}
+        </ul>
+        {best && (
+          <div className="ft-bestbet">
+            <p className="ft-kicker">{tr("Best bet")}</p>
+            <p className="ft-bestbet-when">{windowLabel(days, best)}</p>
+          </div>
+        )}
+        <WeekGrid days={days} counts={counts} total={SAMPLE_PEOPLE.length} reveal />
+        <button type="button" className="btn block" onClick={onMine} data-testid="sample-mine">{tr("Make my own link")} <Icon name="arrowRight" size={18} /></button>
+        <p className="ft-muted">{tr("Your link starts empty. Nothing from the example goes into it.")}</p>
+      </section>
+    </Shell>
   );
 }
 
@@ -329,6 +431,8 @@ function IdeasPicker({ ideas, votes, onVotes, added, onAdded }: { ideas: string[
     setDraft("");
   };
   const fresh = ideas.length === 0;
+  // WCW-204: while typing, ideas from the library that match (in the page's language).
+  const found = full ? [] : searchIdeas(draft, (k) => tr(k), [...ideas, ...added]);
   return (
     <fieldset className="ft-pick ft-ideas">
       <legend>
@@ -373,7 +477,14 @@ function IdeasPicker({ ideas, votes, onVotes, added, onAdded }: { ideas: string[
           </button>
         </div>
       )}
-      {total === 0 && (
+      {found.length > 0 && (
+        <div className="ft-quick" role="group" aria-label={tr("Matching ideas")} data-testid="idea-matches">
+          {found.map((text) => (
+            <button key={text} type="button" className="chip" onClick={() => { countSample("idea_search"); add(text); }}>{text}</button>
+          ))}
+        </div>
+      )}
+      {total === 0 && !found.length && (
         <div className="ft-quick" role="group" aria-label={tr("Ideas")}>
           {SUGGESTIONS.map((sg) => (
             <button key={sg} type="button" className="chip" onClick={() => add(tr(sg))}>{tr(sg)}</button>
