@@ -21,6 +21,11 @@ describe("recovery after a night shift", () => {
     expect(isNightShift({ status: "busy", ...intervalFrom("2026-12-21", "07:00", "19:00") }, localHour)).toBe(false);
     expect(isNightShift({ status: "free", ...intervalFrom("2026-12-21", "19:00", "07:00") }, localHour)).toBe(false);
   });
+  it("a busy stretch longer than a shift (a day and a night away) leaves no sleep behind (fix batch 2026-12-20)", () => {
+    const start = atLocal("2026-12-21", "18:00");
+    expect(isNightShift({ status: "busy", start, end: start + 24 * 3_600_000 }, localHour)).toBe(false);
+    expect(isNightShift({ status: "busy", start, end: start + 16 * 3_600_000 }, localHour)).toBe(true);
+  });
   it("sleep runs seven hours from the end of the shift", () => {
     const r = recoveryAfter([{ status: "busy", ...intervalFrom("2026-12-21", "22:00", "06:00") }], localHour);
     expect(r.map((x) => `${at(x.start)}–${at(x.end)}`)).toEqual(["2026-12-22 06:00–2026-12-22 13:00"]);
