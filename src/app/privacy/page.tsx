@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { CHANNEL_COUNT_ON } from "@/lib/domain/channels";
 import { SIGNUP_COUNT_ON } from "@/lib/domain/signupSteps";
+import { PLAN_COUNT_ON } from "@/lib/domain/planCount";
 import Link from "next/link";
 import { BRAND, feedbackHref } from "@/lib/brand";
 import { fact, legalNoIndex } from "@/lib/legal";
@@ -158,6 +159,14 @@ export default function Privacy() {
           We also count, the same way, four steps of creating an account: tapping “Create your free account”, asking for
           a sign-in code, finishing the account and starting a first shared space. Each is one number per day; we never
           receive who took the step, their email or anything about their device.
+        </p>
+      )}
+      {PLAN_COUNT_ON && (
+        <p>
+          We also count, the same way, steps on the way to Pro: the pricing section being shown, which plan button was
+          tapped, the sign-up screen being shown or finished with a paid plan picked, and the summary before payment being
+          shown. Each is one number per day; we never receive who took the step, which space it was for or anything
+          about their device.
         </p>
       )}
       {CHANNEL_COUNT_ON && (
