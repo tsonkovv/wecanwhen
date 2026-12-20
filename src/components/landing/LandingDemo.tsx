@@ -66,7 +66,7 @@ export function DemoArmCount() {
   return null;
 }
 
-function weekdays(tag: string, width: "short" | "long") {
+function weekdays(tag: string, width: "narrow" | "short" | "long") {
   const f = new Intl.DateTimeFormat(tag, { weekday: width, timeZone: "UTC" });
   return Array.from({ length: 7 }, (_, i) => f.format(new Date(Date.UTC(2026, 11, 14 + i))));
 }
@@ -80,6 +80,8 @@ export function LandingDemo() {
   const { lang, t } = useSiteT();
   const tag = SITE_LANG_INFO[lang].tag;
   const short = weekdays(tag, "short");
+  // Phones show one letter, like the app's own week grids: "Mon" and "niedz." don't fit a 1/7 column at 320 px.
+  const narrow = weekdays(tag, "narrow").map(cap);
   const long = weekdays(tag, "long");
   const [mine, setMine] = useState<boolean[]>(() => Array(7).fill(false));
   const [shown, setShown] = useState(false);
@@ -154,7 +156,7 @@ export function LandingDemo() {
           <span className="lp-demo-who">{t("Your evenings")}</span>
           {short.map((d, i) => (
             <button key={d + i} type="button" className="lp-demo-day" aria-pressed={mine[i]} aria-label={long[i]} data-both={shown && both.includes(i) ? "" : undefined} onClick={() => toggle(i)}>
-              <span>{d}</span>
+              <span className="lp-demo-d">{d}</span><span className="lp-demo-n" aria-hidden>{narrow[i]}</span>
               {mine[i] && <Icon name="check" size={14} />}
             </button>
           ))}

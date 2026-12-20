@@ -21,8 +21,12 @@
 import type { SegmentLang, Device, Medium } from "./funnelCount";
 import type { Channel } from "./channels";
 
-/** The founder's switch. false = no script, no consent card, no network call, privacy page unchanged. */
-export const POSTHOG_ON: boolean = false;
+/**
+ * The founder's switch. On since Plamen's legal yes 2026-12-20 13:46 UTC (retention 1 year, IP discard ON,
+ * DPA signed). It only takes effect in a build that also carries the project key (posthogLive): no key =
+ * no script, no consent card, no network call, privacy page unchanged. Rollback: false + release.
+ */
+export const POSTHOG_ON: boolean = true;
 
 /** EU cloud only (Frankfurt). Never the US host. */
 export const POSTHOG_HOST = "https://eu.i.posthog.com";
@@ -180,3 +184,6 @@ export const parseConsent = (raw: string | null): Consent => (raw === "yes" || r
 
 /** The key in the build must look like a PostHog project key; anything else keeps it off. */
 export const validKey = (k: string | undefined): k is string => typeof k === "string" && /^phc_[A-Za-z0-9]{8,64}$/.test(k);
+
+/** Analytics (card, events, privacy paragraphs) is live only with the switch (or a preview build) AND a key. */
+export const posthogLive = (key: string | undefined, preview: boolean, on: boolean = POSTHOG_ON): boolean => (on || preview) && validKey(key);

@@ -8,7 +8,7 @@
 import { APP_VERSION } from "./diagnostics";
 import { segmentNow } from "./funnelCount";
 import {
-  CONSENT_KEY, eventOfStep, parseConsent, POSTHOG_HOST, POSTHOG_ON, POSTHOG_REPLAY_ON, POSTHOG_UI_HOST, scrubEvent, surfaceOf, validKey,
+  CONSENT_KEY, eventOfStep, parseConsent, POSTHOG_HOST, POSTHOG_REPLAY_ON, POSTHOG_UI_HOST, posthogLive, scrubEvent, surfaceOf,
   type CaptureLike, type Consent, type PhEvent, type PhProps,
 } from "./domain/posthog";
 
@@ -23,7 +23,7 @@ const KEY = process.env.NEXT_PUBLIC_POSTHOG_KEY;
 /** Preview builds (e2e, Plamen's walkthrough) can turn it on without the founder's switch. */
 const PREVIEW = process.env.NEXT_PUBLIC_POSTHOG_PREVIEW === "1";
 
-export const analyticsEnabled = (): boolean => (POSTHOG_ON || PREVIEW) && validKey(KEY);
+export const analyticsEnabled = (): boolean => posthogLive(KEY, PREVIEW);
 
 // ---------- consent (this device only) ----------
 const listeners = new Set<() => void>();
@@ -108,7 +108,7 @@ function load(): Promise<PostHogLike | null> {
         person_profiles: "never",
         respect_dnt: true,
         // Bots are dropped on the live site; preview builds (e2e in a headless browser) keep them.
-        opt_out_useragent_filter: PREVIEW && !POSTHOG_ON,
+        opt_out_useragent_filter: PREVIEW,
         // Only the seven events we send by hand: no automatic clicks, page views, heatmaps or performance.
         autocapture: false,
         capture_pageview: false,

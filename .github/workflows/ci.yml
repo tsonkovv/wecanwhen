@@ -119,6 +119,14 @@ jobs:
           NEXT_PUBLIC_BILLING_ENABLED: "true"
           NEXT_PUBLIC_PRO_EXPERIMENT: "true"
           NEXT_PUBLIC_GIFTS: "true"
+      - name: End-to-end, PostHog EU on (WCW-193; preview build, dummy key, PostHog and Supabase intercepted)
+        run: npm run build:release && node scripts/e2e-posthog.mjs
+        env:
+          SCREENSHOT_DIR: ${{ runner.temp }}/screenshots
+          NEXT_PUBLIC_SUPABASE_URL: https://e2e-test.supabase.co
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_test
+          NEXT_PUBLIC_POSTHOG_PREVIEW: "1"
+          NEXT_PUBLIC_POSTHOG_KEY: phc_e2eDummyKey0000
       - uses: actions/upload-artifact@v4
         if: always()
         with:

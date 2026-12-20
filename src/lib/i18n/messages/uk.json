@@ -2677,5 +2677,6 @@
   "Update your card by {date} to keep Pro. Nothing else changes.": "Онови картку до {date}, щоб зберегти Pro. Більше нічого не змінюється.",
   "Pro in {space} is off because the payment didn’t go through": "Pro у просторі {space} вимкнено, бо оплата не пройшла",
   "Update your card and Pro comes back. Everything in {space} stays.": "Онови картку, і Pro повернеться. Усе в просторі {space} залишиться.",
-  "Update card": "Оновити картку"
+  "Update card": "Оновити картку",
+  "Skip to content": "Перейти до вмісту"
 }
