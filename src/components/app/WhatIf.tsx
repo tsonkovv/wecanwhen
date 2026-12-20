@@ -40,8 +40,8 @@ export function WhatIf({ s, space, days, minHours, onDone }: { s: State; space: 
     <VStack gap={4} data-testid="what-if">
       <Text type="supporting" color="secondary">{tr("Try a change and see what it does to your time together. Nothing is saved until you make the change.")}</Text>
       <SegmentedControl label={tr("Change")} value={kind} onChange={(v) => setKind(v as Change["kind"])} layout="fill">
-        <SegmentedControlItem value="extra" label={tr("Extra shift")} />
-        <SegmentedControlItem value="off" label={tr("Swap it off")} />
+        <SegmentedControlItem value="extra" label={tr("+ Shift")} />
+        <SegmentedControlItem value="off" label={tr("Day off")} />
       </SegmentedControl>
       <HStack gap={2} className="scroll-row" role="group" aria-label={tr("Day")}>
         {days.map((d) => <ToggleButton key={d} label={fmtDayShort(atLocal(d, "12:00"))} isPressed={d === day} onPressedChange={() => setDay(d)}>{fmtDayShort(atLocal(d, "12:00"))}</ToggleButton>)}
@@ -62,10 +62,10 @@ export function WhatIf({ s, space, days, minHours, onDone }: { s: State; space: 
           </VStack>
         )}
       </Card>
-      <HStack gap={2}>
+      <div className="whatif-actions">
         <Button variant="secondary" size="lg" width="100%" label={tr("Cancel")} onClick={onDone} />
         <Button variant="primary" size="lg" width="100%" label={tr("Make the change")} isDisabled={!r} onClick={apply} />
-      </HStack>
+      </div>
     </VStack>
   );
 }

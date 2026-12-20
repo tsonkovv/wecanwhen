@@ -145,7 +145,7 @@ export default function FindTimePage() {
         {SIMPLIFY && pro && keyOf(w) === bestKey && (
           <VStack gap={2} className="golden-why" data-testid="best-why">
             <Text type="supporting" color="secondary">{tr("Golden hour: when everyone is rested and it is not too late.")}</Text>
-            {space.members.length >= 2 && <span><Button variant="ghost" size="sm" label={tr("What if I take a shift or swap one?")} onClick={() => setWhatIf(true)} /></span>}
+            {space.members.length >= 2 && <span><Button variant="ghost" size="sm" label={tr("What if…?")} onClick={() => setWhatIf(true)} /></span>}
           </VStack>
         )}
       </Card>
@@ -265,7 +265,7 @@ export default function FindTimePage() {
         )}
         {/* With Simplify on, the what-if is on the best bet; with no best bet yet it stays here so Pro never loses it. */}
         {pro && space.members.length >= 2 && (!SIMPLIFY || !bestKey) && (
-          <span><Button variant="secondary" size="md" label={tr("What if I take a shift or swap one?")} onClick={() => setWhatIf(true)} /></span>
+          <span><Button variant="secondary" size="md" label={tr("What if…?")} onClick={() => setWhatIf(true)} /></span>
         )}
       </VStack>
 

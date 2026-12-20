@@ -2532,11 +2532,8 @@
   "Changed. Everyone sees your new times.": "Změněno. Všichni vidí tvé nové časy.",
   "Try a change and see what it does to your time together. Nothing is saved until you make the change.": "Vyzkoušej změnu a uvidíš, co udělá s vaším společným časem. Nic se neuloží, dokud změnu neprovedeš.",
   "Change": "Změna",
-  "Extra shift": "Směna navíc",
-  "Swap it off": "Vyměnit za volno",
   "No change to your time together.": "Váš společný čas se nezmění.",
   "Make the change": "Provést změnu",
-  "What if I take a shift or swap one?": "Co když vezmu směnu nebo ji vyměním?",
   "What if?": "Co kdyby?",
   "You’d lose {n} times together": {
     "one": "Přišli byste o {n} společný čas",
@@ -2649,5 +2646,8 @@
   "Payment": "Platba",
   "Already have an account? {link}": "Už máš účet? {link}",
   "New here? {link}": "Jsi tu nově? {link}",
-  "Your weekly minute": "Tvoje týdenní minutka"
+  "Your weekly minute": "Tvoje týdenní minutka",
+  "+ Shift": "+ Směna",
+  "Day off": "Volno",
+  "What if…?": "Co kdyby…?"
 }

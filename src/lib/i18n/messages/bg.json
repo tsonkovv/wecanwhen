@@ -2356,11 +2356,8 @@
   "Changed. Everyone sees your new times.": "Променено. Всички виждат новите ти часове.",
   "Try a change and see what it does to your time together. Nothing is saved until you make the change.": "Пробвай промяна и виж какво прави с общото ви време. Нищо не се запазва, докато не направиш промяната.",
   "Change": "Промяна",
-  "Extra shift": "Допълнителна смяна",
-  "Swap it off": "Смяна за почивка",
   "No change to your time together.": "Общото ви време не се променя.",
   "Make the change": "Направи промяната",
-  "What if I take a shift or swap one?": "Ами ако взема смяна или я сменя?",
   "What if?": "Ами ако?",
   "You’d lose {n} times together": {
     "one": "Ще загубите {n} общо време",
@@ -2461,5 +2458,8 @@
   "Payment": "Плащане",
   "Already have an account? {link}": "Вече имаш акаунт? {link}",
   "New here? {link}": "Нов си тук? {link}",
-  "Your weekly minute": "Твоята седмична минутка"
+  "Your weekly minute": "Твоята седмична минутка",
+  "+ Shift": "+ Смяна",
+  "Day off": "Почивка",
+  "What if…?": "Ами ако…?"
 }

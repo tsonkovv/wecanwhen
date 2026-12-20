@@ -576,3 +576,7 @@ html[data-motion="reduced"] .main.setup-grow { animation: none; }
     .setup-day:active { transform: scale(.94); transition-duration: 90ms; }
   }
 }
+
+/* What-if sheet actions: side by side, stacked (primary on top) under 360 px so neither label is cut. */
+.whatif-actions { display: flex; gap: var(--spacing-2, 8px); }
+@media (max-width: 359px) { .whatif-actions { flex-direction: column-reverse; } }
