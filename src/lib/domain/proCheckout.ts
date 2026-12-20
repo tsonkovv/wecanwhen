@@ -12,7 +12,7 @@ import type { ProExperimentState } from "./proExperiment";
  * Moments that link to the Pro page with `?from=`: the Pro-moment sheets
  * (proMoments.ts, WCW-140) and the header's Pro chip.
  */
-export const LINKED_MOMENTS = ["welcome", "joined", "open", "trial_ending", "trial_ended", "chip", "kept", "rota", "sunday", "limit", "gift_ended"] as const;
+export const LINKED_MOMENTS = ["welcome", "joined", "open", "trial_ending", "trial_ended", "chip", "kept", "rota", "sunday", "limit", "gift_ended", "space_cap"] as const;
 export type LinkedMoment = (typeof LINKED_MOMENTS)[number];
 /** What the server counts: a linked moment, the exit offer, or "direct" when nothing linked here. */
 export type CheckoutMoment = LinkedMoment | "exit" | "direct";

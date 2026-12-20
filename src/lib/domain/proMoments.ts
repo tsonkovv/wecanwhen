@@ -25,10 +25,12 @@ export type ProMoment = "welcome" | "joined" | "open" | "trial_ending" | "trial_
  * - rota: a rota kept going (new pattern or a change to it).
  * - sunday: the Sunday minute lands on "This week has a plan".
  * - limit: a Free limit was hit (the space is full).
+ * - space_cap: "New space" tapped while already running the Free shared spaces
+ *   (WCW-202, WCW-D120 M3): Pro on one of them stops it counting.
  * Never fired from the /t answer, the overlap reveal, the first plan or an invite.
  */
-export type ProTrigger = "kept" | "rota" | "sunday" | "limit";
-export const PRO_TRIGGERS: readonly ProTrigger[] = ["kept", "rota", "sunday", "limit"];
+export type ProTrigger = "kept" | "rota" | "sunday" | "limit" | "space_cap";
+export const PRO_TRIGGERS: readonly ProTrigger[] = ["kept", "rota", "sunday", "limit", "space_cap"];
 export const isProTrigger = (x: unknown): x is ProTrigger => (PRO_TRIGGERS as readonly unknown[]).includes(x);
 
 /**
@@ -52,6 +54,7 @@ export const REGISTRY: Readonly<Record<ProMoment, { kind: "early" | "lifecycle" 
   rota: { kind: "aha", label: "After a rota was set or changed" },
   sunday: { kind: "aha", label: "After the Sunday minute found this week's plan" },
   limit: { kind: "aha", label: "A Free limit was hit" },
+  space_cap: { kind: "aha", label: "New space tapped at the Free cap of shared spaces" },
 };
 
 /**
@@ -75,6 +78,7 @@ export const D93_MOMENTS: Readonly<Record<ProMoment, boolean>> = {
   rota: false,
   sunday: false,
   limit: false,
+  space_cap: false,
 };
 
 /** Moments switched on with the triggers. Kill rule (queue item 5): a trigger under 1% trial starts after 500 views, or with complaints rising, goes off here. */
@@ -90,6 +94,7 @@ export const MOMENTS_ON: Readonly<Record<ProMoment, boolean>> = {
   rota: true,
   sunday: true,
   limit: true,
+  space_cap: true,
 };
 
 /** Which moments run in this build. */
@@ -109,7 +114,16 @@ export const TRIGGER_GAP_MS: Readonly<Record<ProTrigger, number>> = {
   rota: 14 * 24 * 60 * 60 * 1000,
   sunday: 14 * 24 * 60 * 60 * 1000,
   limit: 7 * 24 * 60 * 60 * 1000,
+  space_cap: 7 * 24 * 60 * 60 * 1000,
 };
+
+/**
+ * Today one person can pay for Pro in one space only (billing_checkout_eligibility, "You already
+ * pay for Pro in another space"). Until Emilov lifts that (issue 370, WCW-D120 M2 b), the
+ * third-space offer stays away from someone who already has a paid space they run: it would end
+ * at that error. Set to false when the multi-space checkout ships.
+ */
+export const ONE_PAID_SPACE_PER_PERSON = true;
 /** Two "Not now" in a row on one trigger pause that trigger for 30 days. */
 export const TRIGGER_PAUSE_AFTER = 2;
 export const TRIGGER_PAUSE_MS = 30 * 24 * 60 * 60 * 1000;
@@ -178,6 +192,8 @@ export interface SpaceFacts {
   hasCompany?: boolean;
   /** A year gift gives this space Pro until then (status line kind "gift" with an end; WCW-194). */
   giftEndsAt?: number | null;
+  /** This person runs the space (owner), so it counts toward their Free shared spaces. */
+  owned?: boolean;
 }
 
 export interface MomentInput {
@@ -321,6 +337,14 @@ export function pickTrigger(i: TriggerInput): MomentPick | null {
   if (!on[t] || i.shownThisVisit || i.busy || !i.markedTime) return null;
   const until = s.triggerPaused[t];
   if (until !== undefined && i.now < until) return null;
+  if (t === "space_cap") {
+    // Which space gets Pro is picked on the sheet; the gap and pause apply to the offer as a whole.
+    if (ONE_PAID_SPACE_PER_PERSON && i.spaces.some((x) => x.shared && x.owned && x.paid)) return null;
+    const choices = spaceCapChoices(i.spaces, i.now);
+    if (!choices.length || (s.triggers[SPACE_CAP_KEY] ?? -Infinity) > i.now - TRIGGER_GAP_MS.space_cap) return null;
+    // Only paid Pro stops a space counting (private.active_owned_count): a free trial would not let them start the new one.
+    return { moment: t, spaceId: choices[0].id, offer: "plans" };
+  }
   const ok = (x: SpaceFacts) =>
     x.shared && x.canBuy && !x.paid
     && trialPhase(x.trial, i.now).phase !== "running"
@@ -331,12 +355,24 @@ export function pickTrigger(i: TriggerInput): MomentPick | null {
   return { moment: t, spaceId: x.id, offer: x.canStartTrial && !x.trial ? "trial" : "plans" };
 }
 
+/** The space_cap offer's record in `triggers` (one per person, not per space). */
+export const SPACE_CAP_KEY = "space_cap:*";
+
+/**
+ * Spaces the third-space offer can put Pro on: shared spaces this person runs, Free, not in a
+ * running trial (the same "not during a trial" rule as the other triggers). Company not needed.
+ */
+export function spaceCapChoices(spaces: readonly SpaceFacts[], now: number): SpaceFacts[] {
+  return spaces.filter((x) => x.shared && x.owned && x.canBuy && !x.paid && trialPhase(x.trial, now).phase !== "running");
+}
+
 /** Record that a sheet showed. Call once, when it opens. */
 export function afterShown(s: MomentState, pick: MomentPick, now: number): MomentState {
   const next: MomentState = { ...s, lastAt: now, once: s.once, opens: s.opens };
   if (isProTrigger(pick.moment)) {
     // A contextual offer doesn't restart the daily gap for the scheduled ones (it answered an action), but it is recorded per trigger.
-    return { ...s, triggers: { ...pruneTriggers(s.triggers, now), [`${pick.moment}:${pick.spaceId}`]: now } };
+    const key = pick.moment === "space_cap" ? SPACE_CAP_KEY : `${pick.moment}:${pick.spaceId}`;
+    return { ...s, triggers: { ...pruneTriggers(s.triggers, now), [key]: now } };
   }
   if (pick.moment === "open") next.opens = [...s.opens.filter((t) => now - t < OPEN_WINDOW_MS), now];
   else next.once = [...s.once, `${pick.moment}:${pick.spaceId}`].slice(-200);

@@ -2652,5 +2652,15 @@
   "{n} weeks in a row with time together": {
     "one": "{n} седмица поред с време заедно",
     "other": "{n} седмици поред с време заедно"
-  }
+  },
+  "You already run {n} shared spaces": {
+    "one": "Вече водиш {n} общо пространство",
+    "other": "Вече водиш {n} общи пространства"
+  },
+  "Free covers {n} shared spaces you run. Put Pro on one of them and it stops counting, so you can start this one. Everyone in that space gets Pro too.": {
+    "one": "Free покрива {n} общо пространство, което водиш. Включи Pro в едно от тях и то спира да се брои, така че можеш да създадеш това. Pro получава всеки в това пространство.",
+    "other": "Free покрива {n} общи пространства, които водиш. Включи Pro в едно от тях и то спира да се брои, така че можеш да създадеш това. Pro получава всеки в това пространство."
+  },
+  "Which space gets Pro?": "Кое пространство получава Pro?",
+  "Or join someone else’s space: joining is always free.": "Или се присъедини към пространство на някой друг: присъединяването винаги е безплатно."
 }

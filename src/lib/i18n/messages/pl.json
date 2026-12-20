@@ -2882,5 +2882,19 @@
     "few": "{n} tygodnie z rzędu ze wspólnym czasem",
     "many": "{n} tygodni z rzędu ze wspólnym czasem",
     "other": "{n} tygodnia z rzędu ze wspólnym czasem"
-  }
+  },
+  "You already run {n} shared spaces": {
+    "one": "Prowadzisz już {n} wspólną przestrzeń",
+    "few": "Prowadzisz już {n} wspólne przestrzenie",
+    "many": "Prowadzisz już {n} wspólnych przestrzeni",
+    "other": "Prowadzisz już {n} wspólnej przestrzeni"
+  },
+  "Free covers {n} shared spaces you run. Put Pro on one of them and it stops counting, so you can start this one. Everyone in that space gets Pro too.": {
+    "one": "Free obejmuje {n} wspólną przestrzeń, którą prowadzisz. Włącz Pro w jednej z nich, a przestanie się liczyć, więc założysz tę nową. Pro dostaje wtedy każdy w tej przestrzeni.",
+    "few": "Free obejmuje {n} wspólne przestrzenie, które prowadzisz. Włącz Pro w jednej z nich, a przestanie się liczyć, więc założysz tę nową. Pro dostaje wtedy każdy w tej przestrzeni.",
+    "many": "Free obejmuje {n} wspólnych przestrzeni, które prowadzisz. Włącz Pro w jednej z nich, a przestanie się liczyć, więc założysz tę nową. Pro dostaje wtedy każdy w tej przestrzeni.",
+    "other": "Free obejmuje {n} wspólnej przestrzeni, które prowadzisz. Włącz Pro w jednej z nich, a przestanie się liczyć, więc założysz tę nową. Pro dostaje wtedy każdy w tej przestrzeni."
+  },
+  "Which space gets Pro?": "Która przestrzeń dostanie Pro?",
+  "Or join someone else’s space: joining is always free.": "Albo dołącz do czyjejś przestrzeni: dołączanie jest zawsze za darmo."
 }
