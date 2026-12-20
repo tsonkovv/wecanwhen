@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
+<url>
+<loc>https://wecanwhen.app/</loc>
+<xhtml:link rel="alternate" hreflang="en" href="https://wecanwhen.app/" />
+<xhtml:link rel="alternate" hreflang="cs" href="https://wecanwhen.app/cs" />
+<xhtml:link rel="alternate" hreflang="pl" href="https://wecanwhen.app/pl" />
+<xhtml:link rel="alternate" hreflang="uk" href="https://wecanwhen.app/uk" />
+<xhtml:link rel="alternate" hreflang="bg" href="https://wecanwhen.app/bg" />
+<xhtml:link rel="alternate" hreflang="x-default" href="https://wecanwhen.app/" />
+<changefreq>weekly</changefreq>
+<priority>1</priority>
+</url>
+<url>
+<loc>https://wecanwhen.app/cs</loc>
+<xhtml:link rel="alternate" hreflang="en" href="https://wecanwhen.app/" />
+<xhtml:link rel="alternate" hreflang="cs" href="https://wecanwhen.app/cs" />
+<xhtml:link rel="alternate" hreflang="pl" href="https://wecanwhen.app/pl" />
+<xhtml:link rel="alternate" hreflang="uk" href="https://wecanwhen.app/uk" />
+<xhtml:link rel="alternate" hreflang="bg" href="https://wecanwhen.app/bg" />
+<xhtml:link rel="alternate" hreflang="x-default" href="https://wecanwhen.app/" />
+<changefreq>weekly</changefreq>
+<priority>0.8</priority>
+</url>
+<url>
+<loc>https://wecanwhen.app/pl</loc>
+<xhtml:link rel="alternate" hreflang="en" href="https://wecanwhen.app/" />
+<xhtml:link rel="alternate" hreflang="cs" href="https://wecanwhen.app/cs" />
+<xhtml:link rel="alternate" hreflang="pl" href="https://wecanwhen.app/pl" />
+<xhtml:link rel="alternate" hreflang="uk" href="https://wecanwhen.app/uk" />
+<xhtml:link rel="alternate" hreflang="bg" href="https://wecanwhen.app/bg" />
+<xhtml:link rel="alternate" hreflang="x-default" href="https://wecanwhen.app/" />
+<changefreq>weekly</changefreq>
+<priority>0.8</priority>
+</url>
+<url>
+<loc>https://wecanwhen.app/uk</loc>
+<xhtml:link rel="alternate" hreflang="en" href="https://wecanwhen.app/" />
+<xhtml:link rel="alternate" hreflang="cs" href="https://wecanwhen.app/cs" />
+<xhtml:link rel="alternate" hreflang="pl" href="https://wecanwhen.app/pl" />
+<xhtml:link rel="alternate" hreflang="uk" href="https://wecanwhen.app/uk" />
+<xhtml:link rel="alternate" hreflang="bg" href="https://wecanwhen.app/bg" />
+<xhtml:link rel="alternate" hreflang="x-default" href="https://wecanwhen.app/" />
+<changefreq>weekly</changefreq>
+<priority>0.8</priority>
+</url>
+<url>
+<loc>https://wecanwhen.app/bg</loc>
+<xhtml:link rel="alternate" hreflang="en" href="https://wecanwhen.app/" />
+<xhtml:link rel="alternate" hreflang="cs" href="https://wecanwhen.app/cs" />
+<xhtml:link rel="alternate" hreflang="pl" href="https://wecanwhen.app/pl" />
+<xhtml:link rel="alternate" hreflang="uk" href="https://wecanwhen.app/uk" />
+<xhtml:link rel="alternate" hreflang="bg" href="https://wecanwhen.app/bg" />
+<xhtml:link rel="alternate" hreflang="x-default" href="https://wecanwhen.app/" />
+<changefreq>weekly</changefreq>
+<priority>0.8</priority>
+</url>
+<url>
+<loc>https://wecanwhen.app/t</loc>
+<changefreq>weekly</changefreq>
+<priority>0.8</priority>
+</url>
+<url>
+<loc>https://wecanwhen.app/couples-planner</loc>
+<changefreq>monthly</changefreq>
+<priority>0.5</priority>
+</url>
+<url>
+<loc>https://wecanwhen.app/plan-with-friends</loc>
+<changefreq>monthly</changefreq>
+<priority>0.5</priority>
+</url>
+<url>
+<loc>https://wecanwhen.app/shared-grocery-list</loc>
+<changefreq>monthly</changefreq>
+<priority>0.5</priority>
+</url>
+<url>
+<loc>https://wecanwhen.app/split-trip-costs</loc>
+<changefreq>monthly</changefreq>
+<priority>0.5</priority>
+</url>
+<url>
+<loc>https://wecanwhen.app/shifts</loc>
+<changefreq>monthly</changefreq>
+<priority>0.5</priority>
+</url>
+</urlset>

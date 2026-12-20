@@ -1,0 +1,1 @@
+(globalThis.TURBOPACK||(globalThis.TURBOPACK=[])).push(["object"==typeof document?document.currentScript:void 0,83314,a=>{"use strict";var b=a.i(71645),c=a.i(10309);a.s(["CountView",0,function({step:a}){return(0,b.useEffect)(()=>(0,c.$)(a),[a]),null}])}]);

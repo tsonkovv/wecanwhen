@@ -1,76 +1,79 @@
 1:"$Sreact.fragment"
-2:"/_next/static/chunks/1pm23n2t3ol-l.js"
-3:"/_next/static/chunks/3pvyztnslioz7.js"
-4:I[39756,["$2","$3"],"default"]
-5:I[37457,["$2","$3"],"default"]
-6:"/_next/static/chunks/13__rakumtug0.js"
-7:I[22016,["$2","$3","$6"],""]
-8:I[74614,["$2","$3"],"ServiceWorker"]
-9:I[41660,["$2","$3"],"ErrorCapture"]
-a:I[49711,["$2","$3"],"ChannelArrival"]
-11:"/_next/static/chunks/3y449fdzhmekx.js"
-12:"/_next/static/chunks/2y57aiag_rig1.js"
-13:"/_next/static/chunks/2eoy-pg2j4p-z.js"
-14:"/_next/static/chunks/239y9uakcean3.js"
-15:I[47237,["$2","$3","$11","$12","$13","$14"],"FreeTogether"]
-1c:"ViewportBoundary"
-1d:I[97367,["$2","$3"],"$1c"]
-:HL["/_next/static/chunks/3ww011a9symsx.css","style"]
+2:"/_next/static/chunks/3vvd5s-5p6kl3.js"
+3:"/_next/static/chunks/2f0dp2kpdca68.js"
+4:"/_next/static/chunks/34yg28uw3759x.js"
+5:I[39756,["$2","$3","$4"],"default"]
+6:I[37457,["$2","$3","$4"],"default"]
+7:I[22016,["$2","$3","$4"],""]
+8:I[74614,["$2","$3","$4"],"ServiceWorker"]
+9:I[41660,["$2","$3","$4"],"ErrorCapture"]
+a:I[49711,["$2","$3","$4"],"ChannelArrival"]
+b:"AnalyticsConsent"
+c:I[7598,["$2","$3","$4"],"$b"]
+13:"/_next/static/chunks/24mhr1n-wwm73.js"
+14:"/_next/static/chunks/3ayxmq_8pjcz8.js"
+15:"/_next/static/chunks/40-mw8fjgycb0.js"
+16:"/_next/static/chunks/3t7xbval2vg36.js"
+17:I[47237,["$2","$3","$4","$13","$14","$15","$16"],"FreeTogether"]
+1f:"ViewportBoundary"
+20:I[97367,["$2","$3","$4"],"$1f"]
+:HL["/_next/static/chunks/381wffznxy0lc.css","style"]
 :HL["/brand/mark.svg","image"]
-:HL["/_next/static/chunks/1ae4ggo2yhe0e.css","style"]
+:HL["/_next/static/chunks/2q1dvqk0386db.css","style"]
 :HL["/_next/static/chunks/2yu1pfb29h9vq.css","style"]
+e:X
+11:X
+11:C
+12:[["children",{"s":"__PAGE__","h":160,"d":{"r":["$","$1","c",{"children":[["$","$L17",null,{}],[["$","link","0",{"rel":"stylesheet","href":"/_next/static/chunks/2yu1pfb29h9vq.css","precedence":"next"}],"$L18","$L19","$L1a","$L1b","$L1c"],"$L1d"]}],"p":"$@1e","v":null,"s":"$e"}}]]
+f:[["children",{"s":"t","h":96,"d":{"r":["$","$1","c",{"children":[null,["$","$L5",null,{"parallelRouterKey":"children","template":["$","$L6",null,{}]}]]}],"p":"$@10","v":"$11","s":"$e"},"c":"$Q12"}]]
+0:{"t":{"t":{"s":"","h":80,"d":{"r":["$","$1","c",{"children":[[["$","link","0",{"rel":"stylesheet","href":"/_next/static/chunks/381wffznxy0lc.css","precedence":"next"}],["$","script","script-0",{"src":"/_next/static/chunks/3vvd5s-5p6kl3.js","async":true}],["$","script","script-1",{"src":"/_next/static/chunks/2f0dp2kpdca68.js","async":true}],["$","script","script-2",{"src":"/_next/static/chunks/34yg28uw3759x.js","async":true}]],["$","html",null,{"lang":"en","className":"B89luW_variable LLy_Qq_variable _2NB1ZG_variable","suppressHydrationWarning":true,"children":[["$","head",null,{"children":[["$","style",null,{"dangerouslySetInnerHTML":{"__html":"html{background:#FFF7F3}@media (prefers-color-scheme:dark){html:not([data-theme=light]){background:#1A1225}}html[data-theme=dark]{background:#1A1225}"}}],["$","script",null,{"dangerouslySetInnerHTML":{"__html":"try{var d=document.documentElement,t=localStorage.getItem(\"wcw-theme\");if(t===\"light\"||t===\"dark\")d.setAttribute(\"data-theme\",t);var p=JSON.parse(localStorage.getItem(\"wcw-prefs\")||\"{}\")||{};if(/^(ocean|forest|coral|rose|graphite)$/.test(p.accent))d.setAttribute(\"data-accent\",p.accent);if(/^(dusk|meadow|sky|sand)$/.test(p.look))d.setAttribute(\"data-look\",p.look);if(/^(s|l|xl)$/.test(p.textSize))d.setAttribute(\"data-text\",p.textSize);if(p.motion===\"reduced\")d.setAttribute(\"data-motion\",\"reduced\")}catch(e){}"}}]]}],["$","body",null,{"children":[["$","$L5",null,{"parallelRouterKey":"children","template":["$","$L6",null,{}],"notFound":[["$","div",null,{"className":"lp","lang":"en","children":[["$","header",null,{"className":"lp-top","children":[["$","$L7",null,{"href":"/","className":"lp-logo","aria-label":"WeCanWhen home","children":[["$","img",null,{"src":"/brand/mark.svg","alt":"","width":44,"height":37}],["$","span",null,{"children":"WeCanWhen"}]]}],["$","$L7",null,{"href":"/app","className":"lp-btn lp-btn-sm","children":"Open app"}]]}],["$","main",null,{"className":"lp-legal","children":[["$","h1",null,{"children":"This page doesn’t exist"}],false,"$undefined",false,[["$","p",null,{"children":"The link may be old or mistyped. Your plans are safe: nothing on your device was changed."}],["$","p",null,{"children":[["$","$L7",null,{"href":"/","className":"lp-btn","children":"Go to the home page"}]," ",["$","$L7",null,{"href":"/app","className":"lp-btn lp-btn-ghost","children":"Open your planner"}]]}]]]}],["$","footer",null,{"className":"lp-foot","children":[["$","span",null,{"className":"lp-foot-brand","children":[["$","img",null,{"src":"/brand/mark.svg","alt":"","width":28,"height":23}]," ","WeCanWhen"]}],["$","nav",null,{"className":"lp-foot-links","aria-label":"Use it for","children":[["$","$L7","/couples-planner",{"href":"/couples-planner","hrefLang":"en","children":"Couples planner"}],["$","$L7","/plan-with-friends",{"href":"/plan-with-friends","hrefLang":"en","children":"Plan with friends"}],["$","$L7","/shared-grocery-list",{"href":"/shared-grocery-list","hrefLang":"en","children":"Shared grocery list"}],["$","$L7","/split-trip-costs",{"href":"/split-trip-costs","hrefLang":"en","children":"Split trip costs"}],["$","$L7","/shifts",{"href":"/shifts","hrefLang":"en","children":"Shift workers"}]]}],["$","nav",null,{"className":"lp-foot-links","aria-label":"Footer","children":[["$","$L7",null,{"href":"/privacy","children":"Privacy"}],["$","$L7",null,{"href":"/terms","children":"Terms"}],["$","a",null,{"href":"mailto:support@wecanwhen.app?subject=WeCanWhen%20feedback","children":"Send feedback"}]]}],["$","nav",null,{"className":"lp-foot-links","aria-label":"Language","children":[["$","a","en",{"href":"/?lang=en","hrefLang":"en-GB","lang":"en","aria-current":"page","children":"English"}],["$","a","cs",{"href":"/cs","hrefLang":"cs-CZ","lang":"cs","children":"Čeština"}],["$","a","pl",{"href":"/pl","hrefLang":"pl-PL","lang":"pl","children":"Polski"}],["$","a","uk",{"href":"/uk","hrefLang":"uk-UA","lang":"uk","children":"Українська"}],["$","a","bg",{"href":"/bg","hrefLang":"bg-BG","lang":"bg","children":"Български"}]]}],["$","span",null,{"className":"lp-muted","children":["© ","WeCanWhen"]}]]}]]}],[["$","link","0",{"rel":"stylesheet","href":"/_next/static/chunks/2q1dvqk0386db.css","precedence":"next"}]]]}],["$","$L8",null,{}],["$","$L9",null,{}],["$","$La",null,{}],["$","$Lc",null,{}]]}]]}]]}],"p":"$@d","v":null,"s":"$e"},"c":"$Qf"},"h":{"r":["$","$1","h",{"children":[null,["$","$L20",null,{"children":[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content"}],["$","meta","2",{"name":"theme-color","content":"#FFF7F3","media":"(prefers-color-scheme: light)"}],"$L21"]}],"$L22","$L23"]}],"p":"$@24","v":null,"s":"$e"}},"u":"$@25","b":"v8BLpxnCIol7LfxaQxGtA"}
+26:I[97367,["$2","$3","$4"],"OutletBoundary"]
+27:"$Sreact.suspense"
+29:"MetadataBoundary"
+2a:I[97367,["$2","$3","$4"],"$29"]
 :HL["/_next/static/chunks/3cr1ru-d3dkc5.css","style"]
-c:X
-f:X
-f:C
-10:[["children",{"s":"__PAGE__","h":160,"d":{"r":["$","$1","c",{"children":[["$","$L15",null,{}],[["$","link","0",{"rel":"stylesheet","href":"/_next/static/chunks/2yu1pfb29h9vq.css","precedence":"next"}],["$","link","1",{"rel":"stylesheet","href":"/_next/static/chunks/3cr1ru-d3dkc5.css","precedence":"next"}],"$L16","$L17","$L18","$L19"],"$L1a"]}],"p":"$@1b","v":null,"s":"$c"}}]]
-d:[["children",{"s":"t","h":96,"d":{"r":["$","$1","c",{"children":[null,["$","$L4",null,{"parallelRouterKey":"children","template":["$","$L5",null,{}]}]]}],"p":"$@e","v":"$f","s":"$c"},"c":"$Q10"}]]
-0:{"t":{"t":{"s":"","h":80,"d":{"r":["$","$1","c",{"children":[[["$","link","0",{"rel":"stylesheet","href":"/_next/static/chunks/3ww011a9symsx.css","precedence":"next"}],["$","script","script-0",{"src":"/_next/static/chunks/1pm23n2t3ol-l.js","async":true}],["$","script","script-1",{"src":"/_next/static/chunks/3pvyztnslioz7.js","async":true}]],["$","html",null,{"lang":"en","className":"B89luW_variable LLy_Qq_variable _2NB1ZG_variable","suppressHydrationWarning":true,"children":[["$","head",null,{"children":[["$","style",null,{"dangerouslySetInnerHTML":{"__html":"html{background:#FFF7F3}@media (prefers-color-scheme:dark){html:not([data-theme=light]){background:#1A1225}}html[data-theme=dark]{background:#1A1225}"}}],["$","script",null,{"dangerouslySetInnerHTML":{"__html":"try{var d=document.documentElement,t=localStorage.getItem(\"wcw-theme\");if(t===\"light\"||t===\"dark\")d.setAttribute(\"data-theme\",t);var p=JSON.parse(localStorage.getItem(\"wcw-prefs\")||\"{}\")||{};if(/^(ocean|forest|coral|rose|graphite)$/.test(p.accent))d.setAttribute(\"data-accent\",p.accent);if(/^(dusk|meadow|sky|sand)$/.test(p.look))d.setAttribute(\"data-look\",p.look);if(/^(s|l|xl)$/.test(p.textSize))d.setAttribute(\"data-text\",p.textSize);if(p.motion===\"reduced\")d.setAttribute(\"data-motion\",\"reduced\")}catch(e){}"}}]]}],["$","body",null,{"children":[["$","$L4",null,{"parallelRouterKey":"children","template":["$","$L5",null,{}],"notFound":[["$","div",null,{"className":"lp","children":[["$","header",null,{"className":"lp-top","children":[["$","$L7",null,{"href":"/","className":"lp-logo","aria-label":"WeCanWhen home","children":[["$","img",null,{"src":"/brand/mark.svg","alt":"","width":44,"height":37}],["$","span",null,{"children":"WeCanWhen"}]]}],["$","$L7",null,{"href":"/app","className":"lp-btn lp-btn-sm","children":"Open app"}]]}],["$","main",null,{"className":"lp-legal","children":[["$","h1",null,{"children":"This page doesn’t exist"}],"$undefined",false,[["$","p",null,{"children":"The link may be old or mistyped. Your plans are safe: nothing on your device was changed."}],["$","p",null,{"children":[["$","$L7",null,{"href":"/","className":"lp-btn","children":"Go to the home page"}]," ",["$","$L7",null,{"href":"/app","className":"lp-btn lp-btn-ghost","children":"Open your planner"}]]}]]]}],["$","footer",null,{"className":"lp-foot","children":[["$","span",null,{"className":"lp-foot-brand","children":[["$","img",null,{"src":"/brand/mark.svg","alt":"","width":28,"height":23}]," ","WeCanWhen"]}],["$","nav",null,{"className":"lp-foot-links","aria-label":"Use it for","children":[["$","$L7","/couples-planner",{"href":"/couples-planner","hrefLang":"en","children":"Couples planner"}],["$","$L7","/plan-with-friends",{"href":"/plan-with-friends","hrefLang":"en","children":"Plan with friends"}],["$","$L7","/shared-grocery-list",{"href":"/shared-grocery-list","hrefLang":"en","children":"Shared grocery list"}],["$","$L7","/split-trip-costs",{"href":"/split-trip-costs","hrefLang":"en","children":"Split trip costs"}],["$","$L7","/shifts",{"href":"/shifts","hrefLang":"en","children":"Shift workers"}]]}],["$","nav",null,{"className":"lp-foot-links","aria-label":"Footer","children":[["$","$L7",null,{"href":"/privacy","children":"Privacy"}],["$","$L7",null,{"href":"/terms","children":"Terms"}],["$","a",null,{"href":"mailto:support@wecanwhen.app?subject=WeCanWhen%20feedback","children":"Send feedback"}]]}],["$","nav",null,{"className":"lp-foot-links","aria-label":"Language","children":[["$","a","en",{"href":"/?lang=en","hrefLang":"en-GB","lang":"en","aria-current":"page","children":"English"}],["$","a","cs",{"href":"/cs","hrefLang":"cs-CZ","lang":"cs","children":"Čeština"}],["$","a","pl",{"href":"/pl","hrefLang":"pl-PL","lang":"pl","children":"Polski"}],["$","a","uk",{"href":"/uk","hrefLang":"uk-UA","lang":"uk","children":"Українська"}],["$","a","bg",{"href":"/bg","hrefLang":"bg-BG","lang":"bg","children":"Български"}]]}],["$","span",null,{"className":"lp-muted","children":["© ","WeCanWhen"]}]]}]]}],[["$","link","0",{"rel":"stylesheet","href":"/_next/static/chunks/1ae4ggo2yhe0e.css","precedence":"next"}]]]}],["$","$L8",null,{}],["$","$L9",null,{}],["$","$La",null,{}]]}]]}]]}],"p":"$@b","v":null,"s":"$c"},"c":"$Qd"},"h":{"r":["$","$1","h",{"children":[null,["$","$L1d",null,{"children":[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content"}],["$","meta","2",{"name":"theme-color","content":"#FFF7F3","media":"(prefers-color-scheme: light)"}],["$","meta","3",{"name":"theme-color","content":"#1A1225","media":"(prefers-color-scheme: dark)"}]]}],"$L1e","$L1f"]}],"p":"$@20","v":null,"s":"$c"}},"u":"$@21","b":"1qBGCToxLJlaq5KkUNOKK"}
-22:I[97367,["$2","$3"],"OutletBoundary"]
-23:"$Sreact.suspense"
-25:"MetadataBoundary"
-26:I[97367,["$2","$3"],"$25"]
-16:["$","script","script-0",{"src":"/_next/static/chunks/3y449fdzhmekx.js","async":true}]
-17:["$","script","script-1",{"src":"/_next/static/chunks/2y57aiag_rig1.js","async":true}]
-18:["$","script","script-2",{"src":"/_next/static/chunks/2eoy-pg2j4p-z.js","async":true}]
-19:["$","script","script-3",{"src":"/_next/static/chunks/239y9uakcean3.js","async":true}]
-1a:["$","$L22",null,{"children":["$","$23",null,{"name":"Next.MetadataOutlet","children":"$@24"}]}]
-1e:["$","$L26",null,{"children":[["$","div",null,{"hidden":true,"children":["$","$23",null,{"name":"Next.Metadata","children":[["$","title","0",{"children":"When are we free? · Free Together · WeCanWhen"}],["$","meta","1",{"name":"description","content":"Got a link? Tap when you’re usually free and see your overlap. Answer in 10 seconds, no account, no app. By WeCanWhen."}],["$","meta","2",{"name":"application-name","content":"WeCanWhen"}],["$","link","3",{"rel":"manifest","href":"/manifest.webmanifest"}],["$","link","4",{"rel":"canonical","href":"https://wecanwhen.app/t"}],["$","meta","5",{"name":"format-detection","content":"telephone=no"}],["$","meta","6",{"name":"mobile-web-app-capable","content":"yes"}],["$","meta","7",{"name":"apple-mobile-web-app-title","content":"WeCanWhen"}],["$","link","8",{"href":"/splash/splash-1320x2868-light.png","media":"(device-width: 440px) and (device-height: 956px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: light)","rel":"apple-touch-startup-image"}],["$","link","9",{"href":"/splash/splash-1320x2868-dark.png","media":"(device-width: 440px) and (device-height: 956px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: dark)","rel":"apple-touch-startup-image"}],["$","link","10",{"href":"/splash/splash-1206x2622-light.png","media":"(device-width: 402px) and (device-height: 874px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: light)","rel":"apple-touch-startup-image"}],["$","link","11",{"href":"/splash/splash-1206x2622-dark.png","media":"(device-width: 402px) and (device-height: 874px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: dark)","rel":"apple-touch-startup-image"}],["$","link","12",{"href":"/splash/splash-1290x2796-light.png","media":"(device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: light)","rel":"apple-touch-startup-image"}],["$","link","13",{"href":"/splash/splash-1290x2796-dark.png","media":"(device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: dark)","rel":"apple-touch-startup-image"}],["$","link","14",{"href":"/splash/splash-1179x2556-light.png","media":"(device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: light)","rel":"apple-touch-startup-image"}],["$","link","15",{"href":"/splash/splash-1179x2556-dark.png","media":"(device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: dark)","rel":"apple-touch-startup-image"}],["$","link","16",{"href":"/splash/splash-1284x2778-light.png","media":"(device-width: 428px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: light)","rel":"apple-touch-startup-image"}],["$","link","17",{"href":"/splash/splash-1284x2778-dark.png","media":"(device-width: 428px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: dark)","rel":"apple-touch-startup-image"}],["$","link","18",{"href":"/splash/splash-1170x2532-light.png","media":"(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: light)","rel":"apple-touch-startup-image"}],["$","link","19",{"href":"/splash/splash-1170x2532-dark.png","media":"(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: dark)","rel":"apple-touch-startup-image"}],"$L27","$L28","$L29","$L2a","$L2b","$L2c","$L2d","$L2e","$L2f","$L30","$L31","$L32","$L33","$L34","$L35","$L36","$L37","$L38","$L39","$L3a","$L3b","$L3c","$L3d","$L3e","$L3f","$L40","$L41"]}]}],"$L42"]}]
-1f:["$","meta",null,{"name":"next-size-adjust","content":""}]
-43:I[27201,["$2","$3"],"IconMark"]
-c:300
-24:null
-27:["$","link","20",{"href":"/splash/splash-1125x2436-light.png","media":"(device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: light)","rel":"apple-touch-startup-image"}]
-28:["$","link","21",{"href":"/splash/splash-1125x2436-dark.png","media":"(device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: dark)","rel":"apple-touch-startup-image"}]
-29:["$","link","22",{"href":"/splash/splash-1242x2688-light.png","media":"(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: light)","rel":"apple-touch-startup-image"}]
-2a:["$","link","23",{"href":"/splash/splash-1242x2688-dark.png","media":"(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: dark)","rel":"apple-touch-startup-image"}]
-2b:["$","link","24",{"href":"/splash/splash-828x1792-light.png","media":"(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait) and (prefers-color-scheme: light)","rel":"apple-touch-startup-image"}]
-2c:["$","link","25",{"href":"/splash/splash-828x1792-dark.png","media":"(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait) and (prefers-color-scheme: dark)","rel":"apple-touch-startup-image"}]
-2d:["$","link","26",{"href":"/splash/splash-750x1334-light.png","media":"(device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait) and (prefers-color-scheme: light)","rel":"apple-touch-startup-image"}]
-2e:["$","link","27",{"href":"/splash/splash-750x1334-dark.png","media":"(device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait) and (prefers-color-scheme: dark)","rel":"apple-touch-startup-image"}]
-2f:["$","meta","28",{"name":"apple-mobile-web-app-status-bar-style","content":"default"}]
-30:["$","meta","29",{"property":"og:title","content":"When are we both free this week?"}]
-31:["$","meta","30",{"property":"og:description","content":"Answer in 10 seconds. No account, no app. Their times stay hidden until you answer."}]
-32:["$","meta","31",{"property":"og:url","content":"https://wecanwhen.app/t"}]
-33:["$","meta","32",{"property":"og:site_name","content":"WeCanWhen"}]
-34:["$","meta","33",{"property":"og:image","content":"https://wecanwhen.app/og/together.png"}]
-35:["$","meta","34",{"property":"og:image:width","content":"1200"}]
-36:["$","meta","35",{"property":"og:image:height","content":"630"}]
-37:["$","meta","36",{"property":"og:image:alt","content":"When are we both free this week? Free Together by WeCanWhen"}]
-38:["$","meta","37",{"property":"og:type","content":"website"}]
-39:["$","meta","38",{"name":"twitter:card","content":"summary_large_image"}]
-3a:["$","meta","39",{"name":"twitter:title","content":"When are we both free this week?"}]
-3b:["$","meta","40",{"name":"twitter:description","content":"Answer in 10 seconds. No account, no app."}]
-3c:["$","meta","41",{"name":"twitter:image","content":"https://wecanwhen.app/og/together.png"}]
-3d:["$","link","42",{"rel":"icon","href":"/favicon.ico?favicon.0-cvxx1m1ti2u.ico","sizes":"48x48","type":"image/x-icon"}]
-3e:["$","link","43",{"rel":"icon","href":"/icons/icon.svg","type":"image/svg+xml"}]
-3f:["$","link","44",{"rel":"icon","href":"/icons/icon-192.png","sizes":"192x192"}]
-40:["$","link","45",{"rel":"apple-touch-icon","href":"/icons/apple-touch-icon.png","sizes":"180x180"}]
-41:["$","$L43","46",{}]
-42:null
-21:true
-c:C
-e:"$undefined"
-b:"$undefined"
-1b:"$undefined"
-20:"$undefined"
+18:["$","link","1",{"rel":"stylesheet","href":"/_next/static/chunks/3cr1ru-d3dkc5.css","precedence":"next"}]
+19:["$","script","script-0",{"src":"/_next/static/chunks/24mhr1n-wwm73.js","async":true}]
+1a:["$","script","script-1",{"src":"/_next/static/chunks/3ayxmq_8pjcz8.js","async":true}]
+1b:["$","script","script-2",{"src":"/_next/static/chunks/40-mw8fjgycb0.js","async":true}]
+1c:["$","script","script-3",{"src":"/_next/static/chunks/3t7xbval2vg36.js","async":true}]
+1d:["$","$L26",null,{"children":["$","$27",null,{"name":"Next.MetadataOutlet","children":"$@28"}]}]
+21:["$","meta","3",{"name":"theme-color","content":"#1A1225","media":"(prefers-color-scheme: dark)"}]
+22:["$","$L2a",null,{"children":[["$","div",null,{"hidden":true,"children":["$","$27",null,{"name":"Next.Metadata","children":[["$","title","0",{"children":"When are we free? · Free Together · WeCanWhen"}],["$","meta","1",{"name":"description","content":"Got a link? Tap when you’re usually free and see your overlap. Answer in 10 seconds, no account, no app. By WeCanWhen."}],["$","meta","2",{"name":"application-name","content":"WeCanWhen"}],["$","link","3",{"rel":"manifest","href":"/manifest.webmanifest"}],["$","link","4",{"rel":"canonical","href":"https://wecanwhen.app/t"}],["$","meta","5",{"name":"format-detection","content":"telephone=no"}],["$","meta","6",{"name":"mobile-web-app-capable","content":"yes"}],["$","meta","7",{"name":"apple-mobile-web-app-title","content":"WeCanWhen"}],["$","link","8",{"href":"/splash/splash-1320x2868-light.png","media":"(device-width: 440px) and (device-height: 956px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: light)","rel":"apple-touch-startup-image"}],["$","link","9",{"href":"/splash/splash-1320x2868-dark.png","media":"(device-width: 440px) and (device-height: 956px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: dark)","rel":"apple-touch-startup-image"}],["$","link","10",{"href":"/splash/splash-1206x2622-light.png","media":"(device-width: 402px) and (device-height: 874px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: light)","rel":"apple-touch-startup-image"}],["$","link","11",{"href":"/splash/splash-1206x2622-dark.png","media":"(device-width: 402px) and (device-height: 874px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: dark)","rel":"apple-touch-startup-image"}],["$","link","12",{"href":"/splash/splash-1290x2796-light.png","media":"(device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: light)","rel":"apple-touch-startup-image"}],["$","link","13",{"href":"/splash/splash-1290x2796-dark.png","media":"(device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: dark)","rel":"apple-touch-startup-image"}],["$","link","14",{"href":"/splash/splash-1179x2556-light.png","media":"(device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: light)","rel":"apple-touch-startup-image"}],["$","link","15",{"href":"/splash/splash-1179x2556-dark.png","media":"(device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: dark)","rel":"apple-touch-startup-image"}],["$","link","16",{"href":"/splash/splash-1284x2778-light.png","media":"(device-width: 428px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: light)","rel":"apple-touch-startup-image"}],["$","link","17",{"href":"/splash/splash-1284x2778-dark.png","media":"(device-width: 428px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: dark)","rel":"apple-touch-startup-image"}],["$","link","18",{"href":"/splash/splash-1170x2532-light.png","media":"(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: light)","rel":"apple-touch-startup-image"}],["$","link","19",{"href":"/splash/splash-1170x2532-dark.png","media":"(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: dark)","rel":"apple-touch-startup-image"}],"$L2b","$L2c","$L2d","$L2e","$L2f","$L30","$L31","$L32","$L33","$L34","$L35","$L36","$L37","$L38","$L39","$L3a","$L3b","$L3c","$L3d","$L3e","$L3f","$L40","$L41","$L42","$L43","$L44","$L45"]}]}],null]}]
+23:["$","meta",null,{"name":"next-size-adjust","content":""}]
+46:I[27201,["$2","$3","$4"],"IconMark"]
+e:300
+28:null
+2b:["$","link","20",{"href":"/splash/splash-1125x2436-light.png","media":"(device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: light)","rel":"apple-touch-startup-image"}]
+2c:["$","link","21",{"href":"/splash/splash-1125x2436-dark.png","media":"(device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: dark)","rel":"apple-touch-startup-image"}]
+2d:["$","link","22",{"href":"/splash/splash-1242x2688-light.png","media":"(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: light)","rel":"apple-touch-startup-image"}]
+2e:["$","link","23",{"href":"/splash/splash-1242x2688-dark.png","media":"(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: dark)","rel":"apple-touch-startup-image"}]
+2f:["$","link","24",{"href":"/splash/splash-828x1792-light.png","media":"(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait) and (prefers-color-scheme: light)","rel":"apple-touch-startup-image"}]
+30:["$","link","25",{"href":"/splash/splash-828x1792-dark.png","media":"(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait) and (prefers-color-scheme: dark)","rel":"apple-touch-startup-image"}]
+31:["$","link","26",{"href":"/splash/splash-750x1334-light.png","media":"(device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait) and (prefers-color-scheme: light)","rel":"apple-touch-startup-image"}]
+32:["$","link","27",{"href":"/splash/splash-750x1334-dark.png","media":"(device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait) and (prefers-color-scheme: dark)","rel":"apple-touch-startup-image"}]
+33:["$","meta","28",{"name":"apple-mobile-web-app-status-bar-style","content":"default"}]
+34:["$","meta","29",{"property":"og:title","content":"When are we both free this week?"}]
+35:["$","meta","30",{"property":"og:description","content":"Answer in 10 seconds. No account, no app. Their times stay hidden until you answer."}]
+36:["$","meta","31",{"property":"og:url","content":"https://wecanwhen.app/t"}]
+37:["$","meta","32",{"property":"og:site_name","content":"WeCanWhen"}]
+38:["$","meta","33",{"property":"og:image","content":"https://wecanwhen.app/og/together.png"}]
+39:["$","meta","34",{"property":"og:image:width","content":"1200"}]
+3a:["$","meta","35",{"property":"og:image:height","content":"630"}]
+3b:["$","meta","36",{"property":"og:image:alt","content":"When are we both free this week? Free Together by WeCanWhen"}]
+3c:["$","meta","37",{"property":"og:type","content":"website"}]
+3d:["$","meta","38",{"name":"twitter:card","content":"summary_large_image"}]
+3e:["$","meta","39",{"name":"twitter:title","content":"When are we both free this week?"}]
+3f:["$","meta","40",{"name":"twitter:description","content":"Answer in 10 seconds. No account, no app."}]
+40:["$","meta","41",{"name":"twitter:image","content":"https://wecanwhen.app/og/together.png"}]
+41:["$","link","42",{"rel":"icon","href":"/favicon.ico?favicon.0-cvxx1m1ti2u.ico","sizes":"48x48","type":"image/x-icon"}]
+42:["$","link","43",{"rel":"icon","href":"/icons/icon.svg","type":"image/svg+xml"}]
+43:["$","link","44",{"rel":"icon","href":"/icons/icon-192.png","sizes":"192x192"}]
+44:["$","link","45",{"rel":"apple-touch-icon","href":"/icons/apple-touch-icon.png","sizes":"180x180"}]
+45:["$","$L46","46",{}]
+25:true
+e:C
+10:"$undefined"
+d:"$undefined"
+1e:"$undefined"
+24:"$undefined"
