@@ -316,11 +316,21 @@ export function spaceMemberCap(s: State, spaceId: string | null): number {
   if (sp && sp.owner !== ME) return memberCap(false);
   return memberCap(false, ownedFree(s, spaceId ?? undefined).map((x) => x.members.length));
 }
-/** The ask when a Free space is full, naming the Pro size. */
-const fullOnFree = (cap: number) =>
+/**
+ * The ask when a Free space is full, naming the Pro size. Every time it is built a Free people
+ * cap was hit, so it also counts that (WCW-201: a plain daily total, once per page load, off
+ * until FUNNEL_COUNT_ON).
+ */
+const fullOnFree = (cap: number) => {
+  countFunnelStep("limit_hit_member_cap");
+  return fullOnFreeText(cap);
+};
+const fullOnFreeText = (cap: number) =>
   cap < PLAN_LIMITS.free.membersPerSharedSpace
     ? tr("Free includes one space of up to {big} people and one of up to {cap}, and this is the smaller one. Pro makes room for {pro}.", { big: PLAN_LIMITS.free.membersPerSharedSpace, cap, pro: memberCap(true) })
     : tr("Free spaces hold up to {cap} people. Pro makes room for {pro}.", { cap, pro: memberCap(true) });
+/** Why a third shared space can't be made on Free (WCW-D71), and the free way out. */
+export const spaceCapText = () => tr("Free includes {n} shared spaces you own. Delete one or join others’ spaces instead.", { n: PLAN_LIMITS.free.ownedSharedSpaces });
 export const spaceById = (s: State, id: string | null | undefined) => s.spaces.find((x) => x.id === id);
 /** Someone's drawn character key, or undefined for initials (WCW-107). */
 export const memberAvatar = (s: State, id: string): string | undefined =>
@@ -416,7 +426,10 @@ export const actions = {
     const s = get();
     if (kind === "personal") throw new ActionError(tr("You already have a personal space."));
     const gate = canCreateSharedSpace(ownedSharedCount(s));
-    if (!gate.allowed) throw new ActionError(tr("Free includes {n} shared spaces you own. Delete one or join others’ spaces instead.", { n: PLAN_LIMITS.free.ownedSharedSpaces }));
+    if (!gate.allowed) {
+      countFunnelStep("limit_hit_space_cap"); // WCW-201
+      throw new ActionError(spaceCapText());
+    }
     const sp: Space = {
       id: uid(),
       name: name.trim(),
