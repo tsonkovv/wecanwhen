@@ -2734,5 +2734,8 @@
   "Open wecanwhen.app in Chrome (this app’s browser can’t install it).": "Отвори wecanwhen.app в Chrome (браузърът на това приложение не може да го инсталира).",
   "Open wecanwhen.app in Chrome.": "Отвори wecanwhen.app в Chrome.",
   "In Safari, choose File, then Add to Dock.": "В Safari избери Файл, после „Добавяне в Dock“.",
-  "Open wecanwhen.app in Chrome or Edge, then click the install icon in the address bar.": "Отвори wecanwhen.app в Chrome или Edge и щракни иконата за инсталиране в адресната лента."
+  "Open wecanwhen.app in Chrome or Edge, then click the install icon in the address bar.": "Отвори wecanwhen.app в Chrome или Edge и щракни иконата за инсталиране в адресната лента.",
+  "Days to go on the app icon": "Дни до срещата на иконата на приложението",
+  "The icon shows how many days until you’re next together. Nothing on the day itself.": "Иконата показва след колко дни сте отново заедно. В самия ден нищо.",
+  "From the Home Screen app, the icon shows how many days until you’re next together. Switch it off under Notifications.": "В приложението от началния екран иконата показва след колко дни сте отново заедно. Изключва се от Известия."
 }

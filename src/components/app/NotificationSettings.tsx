@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Badge } from "@astryxdesign/core/Badge";
 import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
@@ -15,14 +15,18 @@ import { DoneButton, holdDone } from "@/components/ui/DoneButton";
 import { PageHeader, SectionHeader, Tile } from "@/components/ui/kit";
 import { INSTALL_STEPS } from "@/lib/guideContent";
 import { browserHere } from "@/lib/installAha";
-import { installPlatform } from "@/lib/installPrompt";
+import { badgeSupported, setBadgeOn, useBadgeOn } from "@/lib/iconBadge";
+import { ICON_BADGE } from "@/lib/domain/install";
+
+const noBadgeSub = () => () => {};
+import { installPlatform, isStandalone } from "@/lib/installPrompt";
 import { useAccount } from "@/lib/cloud/auth";
 import { useEntitledSpaces } from "@/lib/pro";
 import { fmtTime, atLocal, todayISO, addDays, fmtWeekdayShort, hhmmFromMs } from "@/lib/dates";
 import { showToast } from "@/components/ui/toast";
 import { isNotifyType, MAX_PER_DAY_OPTIONS, nextSleep, SLEEP_AWARE_FREE, type NotifyType } from "@/lib/domain/notifyCentre";
 import { myQuietDays } from "@/lib/notifySleep";
-import { useAppState } from "@/lib/store";
+import { getState, useAppState } from "@/lib/store";
 import { useSyncStatus } from "@/lib/cloud/sync";
 import { sameQuiet, type QuietDays } from "@/lib/domain/notifyCentre";
 import { haptic } from "@/lib/prefs";
@@ -172,6 +176,8 @@ export function NotificationSettings() {
   const sample = (t: string) => fmtTime(atLocal(todayISO(), t));
   const signedOut = ready && !session;
   const platform = typeof window === "undefined" ? "desktop" : installPlatform();
+  const badgeOn = useBadgeOn();
+  const badgeHere = useSyncExternalStore(noBadgeSub, () => ICON_BADGE && badgeSupported() && isStandalone(), () => false);
 
   return (
     <VStack gap={6}>
@@ -208,6 +214,11 @@ export function NotificationSettings() {
             </ol>
           )}
           {note && <Text type="supporting" color="secondary" role="alert">{note}</Text>}
+          {/* WCW-207: days to the next time together on the app icon (installed app, where the browser can). */}
+          {badgeHere && (
+            <Switch label={tr("Days to go on the app icon")} description={tr("The icon shows how many days until you’re next together. Nothing on the day itself.")}
+              value={badgeOn} onChange={(on) => setBadgeOn(on, getState())} />
+          )}
         </VStack>
       </Card>
 

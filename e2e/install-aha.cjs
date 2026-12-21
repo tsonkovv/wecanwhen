@@ -191,6 +191,50 @@ async function demoToday(p) {
   ok(await ip.evaluate(() => JSON.parse(localStorage.getItem('wcw-install')).installed === true), 'opening from the Home Screen marks this device installed');
   await I.ctx.close();
 
+  // ---------- WCW-207: days to the next time together on the app icon ----------
+  const G = await phone(b, { ...devices['iPhone 13'], locale: 'en-GB', timezoneId: 'Europe/Prague' });
+  await G.ctx.addInitScript(() => {
+    Object.defineProperty(navigator, 'standalone', { get: () => true });
+    window.__badge = [];
+    navigator.setAppBadge = (n) => { window.__badge.push(n); return Promise.resolve(); };
+    navigator.clearAppBadge = () => { window.__badge.push(0); return Promise.resolve(); };
+  });
+  const gp = await G.ctx.newPage();
+  gp.on('pageerror', (e) => G.errors.push(e.message));
+  await gp.goto(B + '/app');
+  await gp.getByRole('button', { name: /demo data/i }).click();
+  await gp.getByTestId('countdown').waitFor();
+  await gp.waitForTimeout(800);
+  const cd = await gp.getByTestId('countdown').innerText();
+  const want = /Tomorrow/.test(cd) ? 1 : null;
+  const last = await gp.evaluate(() => window.__badge.at(-1));
+  ok(want === null ? typeof last === 'number' : last === want, `installed app: the icon shows days to the next time together (${last}; Today says "${cd.split('\n')[1]}")`);
+  await gp.goto(B + '/app/notifications');
+  const sw = gp.getByRole('switch', { name: 'Days to go on the app icon' });
+  await sw.waitFor();
+  await gp.waitForTimeout(2600);
+  await sw.scrollIntoViewIfNeeded();
+  await gp.screenshot({ path: path.join(SHOTS, 'icon-badge-switch-en-390.png') });
+  await sw.click();
+  ok(await gp.evaluate(() => window.__badge.at(-1)) === 0 && await gp.evaluate(() => localStorage.getItem('wcw-badge')) === 'off', 'switched off: the icon is cleared and stays off');
+  await sw.click();
+  ok(await gp.evaluate(() => window.__badge.at(-1)) === last, 'switched on again: the number is back');
+  ok(G.errors.length === 0, `badge: no page errors ${JSON.stringify(G.errors)}`);
+  await G.ctx.close();
+
+  const Bw = await phone(b, { ...devices['iPhone 13'] });
+  await Bw.ctx.addInitScript(() => { window.__badge = []; navigator.setAppBadge = (n) => { window.__badge.push(n); return Promise.resolve(); }; });
+  const bp = await Bw.ctx.newPage();
+  await bp.goto(B + '/app');
+  await bp.getByRole('button', { name: /demo data/i }).click();
+  await bp.getByTestId('countdown').waitFor();
+  await bp.waitForTimeout(800);
+  ok(await bp.evaluate(() => window.__badge.length) === 0, 'in a browser tab: nothing is put on any icon');
+  await bp.goto(B + '/app/notifications');
+  await bp.waitForTimeout(1500);
+  ok(await bp.getByRole('switch', { name: 'Days to go on the app icon' }).count() === 0, 'in a browser tab: no badge switch');
+  await Bw.ctx.close();
+
   if (LOG) fs.writeFileSync(LOG, logLines.join('\n') + '\n');
   await b.close();
 })().catch((e) => { console.error(e); process.exit(1); });
