@@ -2972,5 +2972,8 @@
   "In Safari, choose File, then Add to Dock.": "У Safari вибери Файл, потім Додати в Dock.",
   "Open wecanwhen.app in Chrome or Edge, then click the install icon in the address bar.": "Відкрий wecanwhen.app у Chrome або Edge і натисни значок установлення в адресному рядку.",
   "You already have Pro in {other}. This is a separate Pro for {space}, at the same price.": "У тебе вже є Pro у просторі {other}. Це окреме Pro для простору {space} за тією ж ціною.",
-  "Each space has its own Pro. Cancel one any time; the others keep going.": "Кожен простір має власне Pro. Скасуй будь-яке будь-коли, інші працюють далі."
+  "Each space has its own Pro. Cancel one any time; the others keep going.": "Кожен простір має власне Pro. Скасуй будь-яке будь-коли, інші працюють далі.",
+  "Days to go on the app icon": "Дні до зустрічі на значку застосунку",
+  "The icon shows how many days until you’re next together. Nothing on the day itself.": "Значок показує, через скільки днів ви знову разом. У сам день нічого.",
+  "From the Home Screen app, the icon shows how many days until you’re next together. Switch it off under Notifications.": "У застосунку з початкового екрана значок показує, через скільки днів ви знову разом. Вимкнути можна в Сповіщеннях."
 }

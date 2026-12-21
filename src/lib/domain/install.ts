@@ -134,3 +134,20 @@ export function week4Return(s: InstallAhaState, today: string, standalone: boole
   if (d > 34) return { next: { ...s, w4: true }, step: null };
   return { next: { ...s, w4: true }, step: standalone || s.installed ? "w4_back_installed" : "w4_back_browser" };
 }
+
+/**
+ * Days-to-together on the app icon (WCW-207, Plamen's yes 2026-12-21: "try the icon badge").
+ * The Home Screen app's icon shows how many days until the next time together (Today's
+ * countdown): 1 = tomorrow. Nothing on the day itself (Today says it) or when there is none.
+ * Badging API: iPhone Home Screen apps (iOS 16.4+, alerts allowed), installed Chrome/Edge on
+ * computers; Android shows a dot. Set false + release to switch it off for everyone.
+ */
+export const ICON_BADGE: boolean = true;
+
+/** Whole calendar days from `now` to `start`, local clock. 0 = today (no badge). */
+export function badgeDays(start: number | null, now: number): number {
+  if (start == null) return 0;
+  const a = new Date(now), b = new Date(start);
+  const d = Math.round((Date.UTC(b.getFullYear(), b.getMonth(), b.getDate()) - Date.UTC(a.getFullYear(), a.getMonth(), a.getDate())) / 86_400_000);
+  return d > 0 && d <= 99 ? d : 0;
+}

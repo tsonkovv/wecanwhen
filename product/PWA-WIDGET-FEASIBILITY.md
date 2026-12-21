@@ -52,7 +52,18 @@ w4_back_browser), park the widget. Revisit D/E only when installs are a meaningf
 actives and the week-4 gap is real. B is the only zero-cost step that gets something onto the icon;
 it needs Plamen's yes because it uses the alerts permission and changes what the icon shows.
 
-## Plamen decision needed
+## Decision (WCW-D125, Plamen 2026-12-21: "Yes allowed all")
 
-1. Native widget (D or E, spending + store listing): **not now** recommended. Yes / no.
-2. Icon badge countdown (B, €0): try it behind a switch? Yes / no.
+1. Icon badge (B): built, WCW-207.
+2. Native widget: yes in principle. Order: Android first (D), then iPhone (E).
+
+## Native widget plan
+
+What only Plamen can do (accounts are in the company's name and take payment):
+- Android: create a Google Play developer account (one-time fee) and a signing key upload; verify identity (Google asks for ID; new personal accounts must also run a 14-day closed test with testers before going public).
+- iPhone: join the Apple Developer Program (yearly fee), and either a Mac with Xcode or paid cloud Mac build minutes.
+
+What Claude builds once the account exists (in this repo, `native/`):
+1. Android: Trusted Web Activity wrapper of wecanwhen.app (Bubblewrap), `/.well-known/assetlinks.json` on the site, a Glance home-screen widget "Next evening together · Tomorrow 19:00" fed by the web app writing one line through a small JS bridge each time Today renders; build in GitHub Actions; closed test track first.
+2. iPhone: Capacitor wrapper + WidgetKit extension reading the same line from an App Group; TestFlight first. App Store review risk for wrapper apps (minimum functionality) stays.
+Nothing is published to a store without Plamen's yes on the listing (public messaging).

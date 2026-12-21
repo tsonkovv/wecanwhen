@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { INSTALL_STEPS } from "../guideContent";
-import { EMPTY_INSTALL, MAX_NOT_NOW, installBrowser, isAhaStep, parseInstallState, platformOf, shouldOfferInstall, week4Return, withAha, withNotNow, type InstallBrowser } from "./install";
+import { EMPTY_INSTALL, MAX_NOT_NOW, badgeDays, installBrowser, isAhaStep, parseInstallState, platformOf, shouldOfferInstall, week4Return, withAha, withNotNow, type InstallBrowser } from "./install";
 
 const UA = {
   iosSafari: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Mobile/15E148 Safari/604.1",
@@ -96,5 +96,17 @@ describe("week-4 return", () => {
     const late = week4Return(a.next, "2027-01-05", false);
     expect(late.step).toBeNull();
     expect(late.next.w4).toBe(true);
+  });
+});
+
+describe("days to together on the icon (WCW-207)", () => {
+  const at = (d: string, h = 12) => new Date(`${d}T${String(h).padStart(2, "0")}:00:00`).getTime();
+  it("counts calendar days, nothing on the day or with none", () => {
+    expect(badgeDays(null, at("2026-12-21"))).toBe(0);
+    expect(badgeDays(at("2026-12-21", 19), at("2026-12-21", 9))).toBe(0);
+    expect(badgeDays(at("2026-12-22", 1), at("2026-12-21", 23))).toBe(1);
+    expect(badgeDays(at("2026-12-24", 19), at("2026-12-21", 9))).toBe(3);
+    expect(badgeDays(at("2027-01-04", 19), at("2026-12-21", 9))).toBe(14);
+    expect(badgeDays(at("2026-12-20", 19), at("2026-12-21", 9))).toBe(0);
   });
 });
