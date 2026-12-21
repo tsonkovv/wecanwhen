@@ -2970,5 +2970,7 @@
   "Open wecanwhen.app in Chrome (this app’s browser can’t install it).": "Otevři wecanwhen.app v Chromu (prohlížeč v této aplikaci ji nainstalovat neumí).",
   "Open wecanwhen.app in Chrome.": "Otevři wecanwhen.app v Chromu.",
   "In Safari, choose File, then Add to Dock.": "V Safari zvol Soubor a pak Přidat do Docku.",
-  "Open wecanwhen.app in Chrome or Edge, then click the install icon in the address bar.": "Otevři wecanwhen.app v Chromu nebo Edge a klikni na ikonu instalace v adresním řádku."
+  "Open wecanwhen.app in Chrome or Edge, then click the install icon in the address bar.": "Otevři wecanwhen.app v Chromu nebo Edge a klikni na ikonu instalace v adresním řádku.",
+  "You already have Pro in {other}. This is a separate Pro for {space}, at the same price.": "Pro už máš v prostoru {other}. Tohle je samostatné Pro pro prostor {space}, za stejnou cenu.",
+  "Each space has its own Pro. Cancel one any time; the others keep going.": "Každý prostor má vlastní Pro. Kterékoli můžeš kdykoli zrušit, ostatní běží dál."
 }

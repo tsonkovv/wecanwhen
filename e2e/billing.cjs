@@ -20,6 +20,8 @@ const json = (route, body, status = 200) => route.fulfill({ status, contentType:
   const jwt = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: user.id, role: 'authenticated', exp, email: user.email })}.sig`;
   const HOME = '10000000-0000-4000-8000-000000000001';
   const CLUB = '10000000-0000-4000-8000-000000000002';
+  const CLIMB = '10000000-0000-4000-8000-000000000003';
+  let climbRun = false; // WCW-D120 M2 b: Pat also runs a second shared space
   let foundingOn = false;
   const counts = [];
   let homePro = false;
@@ -40,6 +42,7 @@ const json = (route, body, status = 200) => route.fulfill({ status, contentType:
       return json(route, [
         { role: 'owner', spaces: { id: HOME, name: 'Home', kind: 'household', archived_at: null } },
         { role: 'member', spaces: { id: CLUB, name: 'Book club', kind: 'friends', archived_at: null } },
+        ...(climbRun ? [{ role: 'owner', spaces: { id: CLIMB, name: 'Climbing', kind: 'friends', archived_at: null } }] : []),
       ]);
     }
     if (u.pathname.endsWith('/rpc/count_checkout_opened')) {
@@ -195,6 +198,17 @@ const json = (route, body, status = 200) => route.fulfill({ status, contentType:
   await p.goto(B + '/app', { waitUntil: 'networkidle' });
   await p.waitForTimeout(500);
   ok(await p.getByTestId('payment-problem').count() === 0, 'once the card goes through the banner is gone');
+
+  // WCW-D120 M2 b: Pat pays for Home and runs a second space; that one is offered as its own Pro.
+  climbRun = true;
+  await p.goto(B + '/app/pro', { waitUntil: 'networkidle' });
+  const separate = p.locator('#pro-separate');
+  await separate.waitFor({ timeout: 10000 });
+  ok(/You already have Pro in Home\. This is a separate Pro for Climbing, at the same price\./.test(await separate.innerText()), 'a second space: the page says it is a separate Pro at the same price');
+  ok(await p.locator('#pro-each-space').count() === 1, 'and that each space has its own Pro to cancel on its own');
+  await p.getByRole('button', { name: /Continue to payment/ }).click();
+  await p.waitForURL('https://checkout.stripe.com/**', { timeout: 10000 });
+  ok(checkoutBodies.at(-1).body.space_id === CLIMB, 'checkout asks for the second space, not the one already on Pro');
 
   ok(errors.length === 0, 'no JavaScript errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
   await b.close();

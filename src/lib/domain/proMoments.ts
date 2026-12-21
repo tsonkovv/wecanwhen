@@ -118,12 +118,12 @@ export const TRIGGER_GAP_MS: Readonly<Record<ProTrigger, number>> = {
 };
 
 /**
- * Today one person can pay for Pro in one space only (billing_checkout_eligibility, "You already
- * pay for Pro in another space"). Until Emilov lifts that (issue 370, WCW-D120 M2 b), the
- * third-space offer stays away from someone who already has a paid space they run: it would end
- * at that error. Set to false when the multi-space checkout ships.
+ * Pro can be bought for each space a person runs (WCW-D120 M2 b, issue 370,
+ * migration 20261221153000_pro_each_space). While this was true, the third-space offer stayed
+ * away from someone who already had a paid space they run, because checkout refused a second
+ * paid space. Set back to true only if the one-paid-space rule ever returns on the server.
  */
-export const ONE_PAID_SPACE_PER_PERSON = true;
+export const ONE_PAID_SPACE_PER_PERSON = false;
 /** Two "Not now" in a row on one trigger pause that trigger for 30 days. */
 export const TRIGGER_PAUSE_AFTER = 2;
 export const TRIGGER_PAUSE_MS = 30 * 24 * 60 * 60 * 1000;

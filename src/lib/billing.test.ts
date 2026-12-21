@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { withdrawalRequestLine, billingEnv, money, visitorCurrency, createCheckout, createElementsCheckout, elementsKeyFrom, isCheckoutClientSecret, createPortal, foundingOffers, paymentProblemCopy, paymentProblems, foundingPrices, linkedPlan, getFoundingStatus, isStripeHostedUrl, proPrices, renewalSentence, trialOfferMoment, upgradableSpaces, type BillingEnv, type FoundingStatus, type SpaceBillingStatus } from "./billing";
+import { withdrawalRequestLine, billingEnv, money, visitorCurrency, createCheckout, createElementsCheckout, elementsKeyFrom, isCheckoutClientSecret, createPortal, foundingOffers, paymentProblemCopy, paymentProblems, foundingPrices, linkedPlan, getFoundingStatus, isStripeHostedUrl, proPrices, renewalSentence, trialOfferMoment, sponsoredSpaces, upgradableSpaces, type BillingEnv, type FoundingStatus, type SpaceBillingStatus } from "./billing";
 
 const env: BillingEnv = { enabled: true, supabaseUrl: "https://ref.supabase.co", anonKey: "anon" };
 
@@ -141,6 +141,21 @@ describe("billing setup", () => {
     ];
     const status = new Map([["h", free], ["q", pro]]);
     expect(upgradableSpaces(rows, status)).toEqual([{ id: "a", name: "Alps trip" }, { id: "h", name: "Home" }]);
+  });
+
+  it("lists every space the person pays Pro for (WCW-D120 M2 b: one Pro per space)", () => {
+    const paid = { pro: true, is_sponsor: true } as SpaceBillingStatus;
+    const someoneElse = { pro: true, is_sponsor: false } as SpaceBillingStatus;
+    const ended = { pro: false, is_sponsor: true } as SpaceBillingStatus;
+    const rows = [
+      { id: "h", name: "Home", kind: "household", archived: false, role: "owner" },
+      { id: "c", name: "Climbing", kind: "friends", archived: false, role: "admin" },
+      { id: "t", name: "Trip", kind: "travel", archived: false, role: "member" },
+      { id: "o", name: "Old", kind: "household", archived: false, role: "owner" },
+    ];
+    const status = new Map([["h", paid], ["c", paid], ["t", someoneElse], ["o", ended]]);
+    expect(sponsoredSpaces(rows, status)).toEqual([{ id: "c", name: "Climbing" }, { id: "h", name: "Home" }]);
+    expect(sponsoredSpaces(rows, new Map())).toEqual([]);
   });
 });
 

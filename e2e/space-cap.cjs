@@ -6,7 +6,8 @@
 // limit_hit_space_cap; the space_cap sheet names the cap, offers Pro (not the trial: only paid Pro
 // stops a space counting), lets you pick which space gets Pro, carries from=space_cap&plan=annual
 // for the picked space, says joining is free, counts shown/dismissed; it waits its cool-down; it
-// never shows while you already pay for a space you run (one Pro space per payer until issue 370).
+// also shows while you already pay for a space you run (Pro per space, WCW-D120 M2 b, issue 370),
+// offering only the spaces still on Free.
 // LANG_UI=cs Czech; DESKTOP=1 laptop viewport; DARK=1; SCREENSHOT_DIR saves shots.
 const { chromium, devices } = require('playwright');
 const path = require('path');
@@ -154,12 +155,14 @@ const T = {
   await p.waitForTimeout(1500);
   ok(await p.getByRole('dialog').count() === 0, 'waits its cool-down');
 
-  // 3. One Pro space per payer (until issue 370): you pay for Home, so no offer that would end at that error.
+  // 3. Pro per space (WCW-D120 M2 b, issue 370): you pay for Home, the offer still shows, for Family only.
   await p.evaluate(() => { const s = JSON.parse(localStorage.getItem('wcw-pro-moments')); s.triggers = {}; localStorage.setItem('wcw-pro-moments', JSON.stringify(s)); });
   states[HOME] = { ...states[HOME], paid_pro: true, can_start_trial: false };
   await tapNew();
-  await p.waitForTimeout(1500);
-  ok(await p.getByRole('dialog').count() === 0, 'already paying for a space you run: no third-space offer yet');
+  const again = sheet();
+  await again.waitFor({ timeout: 8000 });
+  const href2 = await again.locator('a[href^="/app/pro"]').getAttribute('href');
+  ok(href2.includes(FAM) && !href2.includes(HOME), 'already paying for Home: the offer still shows, for the space still on Free');
 
   ok(errors.length === 0, 'no JavaScript errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
   await b.close();

@@ -2734,5 +2734,7 @@
   "Open wecanwhen.app in Chrome (this app’s browser can’t install it).": "Отвори wecanwhen.app в Chrome (браузърът на това приложение не може да го инсталира).",
   "Open wecanwhen.app in Chrome.": "Отвори wecanwhen.app в Chrome.",
   "In Safari, choose File, then Add to Dock.": "В Safari избери Файл, после „Добавяне в Dock“.",
-  "Open wecanwhen.app in Chrome or Edge, then click the install icon in the address bar.": "Отвори wecanwhen.app в Chrome или Edge и щракни иконата за инсталиране в адресната лента."
+  "Open wecanwhen.app in Chrome or Edge, then click the install icon in the address bar.": "Отвори wecanwhen.app в Chrome или Edge и щракни иконата за инсталиране в адресната лента.",
+  "You already have Pro in {other}. This is a separate Pro for {space}, at the same price.": "Вече имаш Pro в пространството {other}. Това е отделно Pro за пространството {space}, на същата цена.",
+  "Each space has its own Pro. Cancel one any time; the others keep going.": "Всяко пространство има свое Pro. Можеш да откажеш едно по всяко време, другите продължават."
 }
