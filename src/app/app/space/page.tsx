@@ -75,6 +75,8 @@ import { asDate, asTime } from "@/components/ui/dateTypes";
 import { MAX_POLL_OPTIONS, timeLength } from "@/lib/domain/pollSuggest";
 import { spaceLabel } from "@/lib/spaceName";
 import { offerPro } from "@/lib/proTriggers";
+import { useProLine } from "@/lib/proSpaces";
+import { downloadSpace } from "@/lib/spaceExport";
 
 type TabKey = "shopping" | "tasks" | "polls" | "money" | "notes" | "people";
 const TAB_ICON = { shopping: "cart", tasks: "checkCircle", polls: "poll", money: "wallet", notes: "note", people: "users" } as const;
@@ -694,6 +696,13 @@ function People({ sp }: { sp: Space }) {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [removing, setRemoving] = useState<{ id: string; name: string } | null>(null);
   const leaving = linked && sp.owner !== ME;
+  const toast = useToast();
+  // The server refuses to delete a space with a live Pro subscription (billing
+  // trigger), so say so here instead of letting the space vanish and come back (WCW-206).
+  const proLine = useProLine(sp.id);
+  const subBlocksDelete = linked && !leaving && proLine?.kind === "subscription";
+  const lifetimeEnds = !leaving && proLine?.kind === "lifetime";
+  const saveCopy = () => { if (downloadSpace(getState(), sp.id)) { haptic("success"); toast({ body: tr("Space downloaded") }); } };
   const pro = useHasPro(sp.id); // paid or free trial: matches the cap above (spaceMemberCap)
   const cap = spaceMemberCap(s, sp.id);
   // Offer Pro to the owner once the Free limit is reached (only when Pro is on sale).
@@ -785,7 +794,20 @@ function People({ sp }: { sp: Space }) {
             {name.trim() && name.trim() !== sp.name && (
               <span className="quick-chip"><Button variant="primary" label={tr("Save name")} width="100%" onClick={() => { haptic("success"); actions.renameSpace(sp.id, name.trim()); }} /></span>
             )}
-            <Button variant="ghost" label={leaving ? tr("Leave space") : tr("Delete space")} icon={<Icon icon={glyph(leaving ? "x" : "trash")} />} onClick={() => setConfirmDelete(true)} />
+            {/* Download this space (WCW-206): JSON of what this device holds for it, nothing uploaded */}
+            <Button variant="secondary" label={tr("Download this space")} icon={<Icon icon={glyph("download")} />} onClick={saveCopy} />
+            {subBlocksDelete && (
+              <Banner
+                status="warning"
+                title={tr("Cancel Pro before deleting this space")}
+                description={proLine?.you_pay
+                  ? tr("Deleting a space doesn’t cancel its Pro. Cancel in Manage billing above; once Pro has ended, you can delete the space.")
+                  : proLine?.payer
+                    ? tr("{name} pays for Pro here. Pro has to end before the space can be deleted.", { name: proLine.payer })
+                    : tr("Pro has to end before the space can be deleted.")}
+              />
+            )}
+            <Button variant="ghost" label={leaving ? tr("Leave space") : tr("Delete space")} icon={<Icon icon={glyph(leaving ? "x" : "trash")} />} isDisabled={subBlocksDelete} onClick={() => setConfirmDelete(true)} />
           </VStack>
         </Collapsible>
       </Card>
@@ -794,7 +816,11 @@ function People({ sp }: { sp: Space }) {
         isOpen={confirmDelete}
         onOpenChange={setConfirmDelete}
         title={leaving ? tr("Leave “{space}”?", { space: spaceLabel(sp) }) : tr("Delete “{space}”?", { space: spaceLabel(sp) })}
-        description={leaving ? tr("You’ll need a new invite to come back.") : linked ? tr("Everything in it is deleted for everyone in it. This can’t be undone.") : tr("Everything in it is deleted from this device. This can’t be undone.")}
+        description={leaving ? tr("You’ll need a new invite to come back.") : [
+          linked ? tr("Everything in it is deleted for everyone in it. This can’t be undone.") : tr("Everything in it is deleted from this device. This can’t be undone."),
+          lifetimeEnds ? tr("Its founding lifetime Pro ends for good: it can’t be moved to another space.") : "",
+          tr("Download it first if you might want it."),
+        ].filter(Boolean).join(" ")}
         actionLabel={leaving ? tr("Leave") : tr("Delete space")}
         onAction={() => { actions.deleteSpace(sp.id); router.push("/app/spaces"); }}
       />

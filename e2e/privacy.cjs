@@ -68,6 +68,11 @@ const M_ME_P = '00000000-0000-4000-8000-0000000000b3';
       rpc.push(fn);
       // Photo of the day (WCW-064): the export adds your photos; none here.
       if (fn === 'export_my_photos') return json(route, { day_photos: [], day_photo_hearts: [], day_photo_reports: [] });
+      // WCW-206: Home has a live Pro subscription Pat pays for, so deleting it waits for Pro to end.
+      if (fn === 'space_billing_status') {
+        const id = JSON.parse(r.postData() || '{}').p_space;
+        return json(route, { space_id: id, pro: id === HOME, member_cap: 12, seats_used: 2, is_sponsor: id === HOME, subscription: null, line: id === HOME ? { kind: 'subscription', payer: 'Pat', you_pay: true, ends_at: '2027-01-21T10:00:00Z', renews: true } : null });
+      }
       if (fn === 'export_my_data') return json(route, { format: 'wecanwhen-export', version: 1, account: { id: U, email: user.email }, spaces: rows().spaces });
       if (fn === 'transfer_ownership') {
         const body = JSON.parse(r.postData() || '{}');
@@ -84,6 +89,9 @@ const M_ME_P = '00000000-0000-4000-8000-0000000000b3';
     if (path.startsWith('/rest/v1/')) {
       const table = path.split('/').pop();
       if (r.method() !== 'GET') return json(route, []);
+      if (table === 'space_members' && (url.searchParams.get('select') || '').includes('spaces!inner')) {
+        return json(route, [{ role: homeOwner === U ? 'owner' : 'admin', spaces: { id: HOME, name: 'Home', kind: 'household', archived_at: null } }]);
+      }
       const data = rows()[table];
       if (table === 'profiles') return json(route, (r.headers()['accept'] || '').includes('vnd.pgrst.object') ? data : [data]);
       return json(route, data ?? []);
@@ -104,6 +112,19 @@ const M_ME_P = '00000000-0000-4000-8000-0000000000b3';
   const exported = JSON.parse(require('fs').readFileSync(await dl.path(), 'utf8'));
   ok(exported.format === 'wecanwhen-export' && rpc.includes('export_my_data'), 'export comes from export_my_data()');
   ok(rpc.includes('export_my_photos') && Array.isArray(exported.day_photos) && Array.isArray(exported.day_photo_files), 'export includes your photos (export_my_photos)');
+
+  // 1b. One space (WCW-206): download it; Delete space waits while its Pro subscription runs
+  await p.goto(`${B}/app/space?id=${HOME}&tab=people`, { waitUntil: 'networkidle' });
+  await p.getByRole('button', { name: /Space settings/ }).click();
+  const [sdl] = await Promise.all([p.waitForEvent('download'), p.getByRole('button', { name: 'Download this space' }).click()]);
+  ok(/^wecanwhen-space-home-\d{4}-\d{2}-\d{2}\.json$/.test(sdl.suggestedFilename()), 'Download this space saves a dated JSON file');
+  const space = JSON.parse(require('fs').readFileSync(await sdl.path(), 'utf8'));
+  ok(space.format === 'wecanwhen-space' && space.space.name === 'Home' && space.space.members.some((m) => m.name === 'Jamie'), 'space file holds that space and its people');
+  ok(!JSON.stringify(space).includes('pat@example.com') && !JSON.stringify(space).includes(U), 'space file holds no email or account id');
+  await until(async () => (await p.getByText('Cancel Pro before deleting this space').count()) === 1, 'Pro warning shown in Space settings');
+  ok(await p.getByRole('button', { name: 'Delete space', exact: true }).isDisabled(), 'Delete space is off while Pro is running');
+  if (process.env.SCREENSHOT_DIR) { await p.waitForTimeout(2500); await p.getByText('Cancel Pro before deleting this space').scrollIntoViewIfNeeded(); await p.screenshot({ path: `${process.env.SCREENSHOT_DIR}/space-pro-delete-guard.png` }); }
+  await p.goto(B + '/app/you', { waitUntil: 'networkidle' });
 
   // 2. Delete is blocked until the shared space is handed over
   const handover = p.getByRole('button', { name: /Hand over Home to Jamie/ });

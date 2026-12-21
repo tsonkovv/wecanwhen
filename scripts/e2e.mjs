@@ -46,6 +46,7 @@
  *      e2e/install-demo.cjs Home Screen install, played: on the landing and in the app; steps, taps, reduced motion, 320 px
  *      e2e/install-aha.cjs  WCW-205: Home Screen only after an overlap/kept plan, each browser its own steps, Not now, offline Today (EN/CS)
  *  21. e2e/tips.cjs      Tips for hidden features: shown once beside the thing, tried counts, Tips page
+ *      e2e/help.cjs      WCW-206: Help by topic, search EN/CS (accents ignored), support email, Download this space (390/320 dark/desktop)
  * Set BASE_URL to run flow.cjs against an already running server instead.
  * Set SCREENSHOT_DIR to keep screenshots out of docs/ (CI does).
  */
@@ -133,6 +134,8 @@ console.log("\n▶ Tab bar with expanding labels");
 failed += (await run("e2e/tab-bar.cjs")) ? 1 : 0;
 console.log("\n▶ Tips for hidden features");
 failed += (await run("e2e/tips.cjs")) ? 1 : 0;
+console.log("\n▶ Help and space download");
+failed += (await run("e2e/help.cjs")) ? 1 : 0;
 console.log("\n▶ Home Screen install, played");
 failed += (await run("e2e/install-demo.cjs")) ? 1 : 0;
 failed += (await run("e2e/install-aha.cjs")) ? 1 : 0;
