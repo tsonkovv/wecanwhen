@@ -1,4 +1,5 @@
 import type { GuideStep, InstallPlatform, ReleaseNote } from "./domain/guide";
+import type { InstallBrowser } from "./domain/install";
 import { msg } from "./i18n/msg";
 
 /**
@@ -50,6 +51,56 @@ export const INSTALL_HOW: Record<InstallPlatform, string[]> = {
     msg("Tap Install app or Add to Home screen."),
   ],
   desktop: [msg("Click the install icon at the right of the address bar.")],
+};
+
+/**
+ * WCW-205: the steps of the browser in hand, so Safari's steps never show in Chrome and the
+ * other way round. The Install button replaces them where the browser offers its own prompt.
+ */
+export const INSTALL_STEPS: Record<InstallBrowser, string[]> = {
+  "ios-safari": INSTALL_HOW.ios,
+  "ios-chrome": [
+    msg("In Chrome, tap Share (the square with an arrow) in the address bar."),
+    msg("Scroll down and tap Add to Home Screen."),
+    msg("Tap Add."),
+  ],
+  "ios-edge": [
+    msg("In Edge, tap the ⋯ menu, then Share."),
+    msg("Tap Add to Home Screen."),
+    msg("Tap Add."),
+  ],
+  "ios-firefox": [
+    msg("In Firefox, tap the ☰ menu, then Share."),
+    msg("Tap Add to Home Screen."),
+    msg("Tap Add."),
+  ],
+  "ios-inapp": INSTALL_HOW["ios-inapp"],
+  "android-chrome": INSTALL_HOW.android,
+  "android-samsung": [
+    msg("In Samsung Internet, tap the ≡ menu."),
+    msg("Tap Add page to, then Home screen."),
+  ],
+  "android-firefox": [
+    msg("In Firefox, tap the ⋮ menu."),
+    msg("Tap Add app to Home screen (or Install)."),
+  ],
+  "android-edge": [
+    msg("In Edge, tap the ≡ menu."),
+    msg("Tap Add to phone."),
+  ],
+  "android-inapp": [
+    msg("Open wecanwhen.app in Chrome (this app’s browser can’t install it)."),
+    msg("In Chrome, tap the ⋮ menu."),
+    msg("Tap Install app or Add to Home screen."),
+  ],
+  "android-other": [
+    msg("Open wecanwhen.app in Chrome."),
+    msg("In Chrome, tap the ⋮ menu."),
+    msg("Tap Install app or Add to Home screen."),
+  ],
+  "mac-safari": [msg("In Safari, choose File, then Add to Dock.")],
+  "desktop-chromium": INSTALL_HOW.desktop,
+  "desktop-other": [msg("Open wecanwhen.app in Chrome or Edge, then click the install icon in the address bar.")],
 };
 
 /**

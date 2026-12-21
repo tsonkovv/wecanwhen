@@ -31,38 +31,20 @@ const guideState = (p) => p.evaluate(() => JSON.parse(localStorage.getItem('wcw-
   await p.getByRole('button', { name: /demo data/i }).click();
   const tour = p.getByRole('dialog', { name: 'Tour of WeCanWhen' });
   await tour.waitFor({ timeout: 5000 });
-  // Phone: the Home Screen card comes first, right after sign-up (WCW-131), drawn step by step.
-  ok(await tour.getByRole('heading', { name: 'Put it on your Home Screen' }).isVisible(), 'phone: first card after setup is put it on the Home Screen (WCW-131)');
+  // WCW-205 (Muse item 14): no Home Screen card in the tour any more; it comes on Today after the
+  // first overlap or kept plan (e2e/install-aha.cjs). The phone tour is Today, Add, Calendar.
+  ok(await tour.getByRole('heading', { name: 'Put it on your Home Screen' }).count() === 0, 'phone: the tour has no install card (WCW-205: install only after the aha)');
   ok(await tour.getByText(/^1 of 3$/).isVisible(), 'the tour is 3 cards at most (funnel brief 2026-12-19)');
   ok(await p.evaluate(() => document.activeElement?.classList.contains('guide-card')), 'focus moves into the card');
-  const how = tour.getByRole('list', { name: 'How to add it' });
-  ok(await how.locator('li').count() === 3, 'iPhone: three steps for screen readers');
-  // The played demo (WCW-131): it walks Share → Add to Home Screen → Add, ticking each step, then lands on the Home Screen.
-  const demo = p.locator('.guide-card .idm');
-  ok(await demo.getAttribute('data-frame') === '0' && /In Safari, tap/.test(await demo.locator('.idm-caption').textContent()), 'demo starts on Safari’s Share step');
-  await p.waitForFunction(() => document.querySelector('.guide-card .idm')?.getAttribute('data-frame') === '3', null, { timeout: 12000 });
-  ok(await demo.locator('.idm-step[data-done]').count() === 3, 'demo plays through and ticks all three steps');
-  ok(/sign in once/.test(await demo.locator('.idm-caption').textContent()), 'ends by saying to sign in once in the Home Screen app');
-  await demo.getByRole('button', { name: 'Step 2' }).click();
-  ok(await demo.getAttribute('data-frame') === '1' && /Add to Home Screen/.test(await demo.locator('.idm-caption').textContent()), 'a step number jumps to that step');
-  await demo.getByRole('button', { name: 'Show the next step' }).click();
-  ok(await demo.getAttribute('data-frame') === '2', 'a tap on the drawing shows the next step');
-  ok(await p.locator('.ic-pointer').isVisible(), 'points at Safari’s buttons');
-  const card0 = await p.locator('.guide-card').boundingBox();
-  const vp0 = p.viewportSize();
-  ok(card0.y >= 0 && card0.y + card0.height <= vp0.height, 'install card fits on the phone screen');
-  const ptr = await p.locator('.ic-pointer').boundingBox();
-  ok(ptr.y >= card0.y + card0.height, 'the pointer sits below the card, not over it');
-  if (SHOTS) { await p.waitForTimeout(500); await p.screenshot({ path: `${SHOTS}/guide-install.png` }); }
+  ok(await holeOn(p, '[data-tour="nav-today"]'), 'phone: the first card spotlights the Today tab');
+  if (SHOTS) await p.screenshot({ path: `${SHOTS}/guide-tour-today.png` });
   // Closing the app mid-tour: the next start offers the tour again, never "What's new".
   await p.reload();
   await tour.waitFor({ timeout: 5000 });
   ok(await p.getByRole('dialog', { name: 'What’s new' }).count() === 0, 'an unfinished tour comes back, not What’s new');
-  await tour.getByRole('button', { name: 'Not now' }).click();
-  ok(await holeOn(p, '[data-tour="nav-today"]'), 'Not now on the install card goes on to the Today tab');
-  if (SHOTS) await p.screenshot({ path: `${SHOTS}/guide-tour-today.png` });
+  ok(await holeOn(p, '[data-tour="nav-today"]'), 'it starts again on the Today tab');
   await tour.getByRole('button', { name: /^(Show me|Next)$/ }).click();
-  ok(await holeOn(p, '[data-tour="add"]'), 'step 3 spotlights the Add button');
+  ok(await holeOn(p, '[data-tour="add"]'), 'step 2 spotlights the Add button');
   await p.keyboard.press('ArrowLeft');
   ok(await holeOn(p, '[data-tour="nav-today"]'), 'left arrow goes back');
   await p.keyboard.press('ArrowRight');
@@ -70,6 +52,8 @@ const guideState = (p) => p.evaluate(() => JSON.parse(localStorage.getItem('wcw-
   const box = await p.locator('.guide-card').boundingBox();
   const vp = p.viewportSize();
   ok(box.x >= 0 && box.y >= 0 && box.x + box.width <= vp.width && box.y + box.height <= vp.height, 'card stays on screen');
+  await tour.getByRole('button', { name: 'Next' }).click();
+  ok(await holeOn(p, '[data-tour="nav-calendar"]'), 'step 3 spotlights Calendar');
   await tour.getByRole('button', { name: 'Done' }).click();
   ok(await tour.count() === 0, 'Done closes the tour');
   const st = await guideState(p);

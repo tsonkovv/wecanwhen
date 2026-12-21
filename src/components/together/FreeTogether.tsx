@@ -34,6 +34,7 @@ import { WeekGrid } from "./WeekGrid";
 import { chipsFor, draftKey, freeFrom, type AnswerChip } from "@/lib/domain/answerChips";
 import { clearDraft, loadDraft, saveDraft } from "@/lib/togetherDraft";
 import { InstallAfter } from "./InstallAfter";
+import { markAha } from "@/lib/installAha";
 import { SIMPLIFY } from "@/lib/simplify";
 import { untilWords } from "@/lib/untilWords";
 import { msg, tr, trn, trNode, useI18n } from "@/lib/i18n";
@@ -632,8 +633,6 @@ function Answer({ t, initialName, onDone, onSkip, preview = false, code = "" }: 
 
 function Result({ t, code, reveal, onAdd }: { t: Together; code: string; reveal: boolean; onAdd?: () => void }) {
   const [status, setStatus] = useState("");
-  // Install comes after the link went out (shared or copied), never before (funnel brief 2026-12-19).
-  const [sent, setSent] = useState(false);
   const headRef = useRef<HTMLHeadingElement>(null);
   const solo = t.people.length < 2;
   const days = daysOf(t);
@@ -655,7 +654,10 @@ function Result({ t, code, reveal, onAdd }: { t: Together; code: string; reveal:
   // WCW-193: the overlap itself on screen (PostHog only, after consent; the counter has result_* steps).
   const hasOverlap = v.kind !== "none" && v.kind !== "solo";
   useEffect(() => {
-    if (hasOverlap) trackEvent("overlap_shown");
+    if (!hasOverlap) return;
+    trackEvent("overlap_shown");
+    markAha(); // WCW-205: the Home Screen may be offered from here on
+
   }, [hasOverlap]);
 
   useEffect(() => {
@@ -675,11 +677,10 @@ function Result({ t, code, reveal, onAdd }: { t: Together; code: string; reveal:
         <h1 ref={headRef} tabIndex={-1}>{tr("Now send it to your person")}</h1>
         <p className="ft-lead">{tr("When they tap their times, you’ll both see when you’re free together. Open the link again any time to check.")}</p>
         <Summary t={t} />
-        <ShareBox code={code} text={text} label={tr("Send the link")} step="link_sent" setStatus={setStatus} onShared={() => { noteSent(t, code); setSent(true); }} />
+        <ShareBox code={code} text={text} label={tr("Send the link")} step="link_sent" setStatus={setStatus} onShared={() => noteSent(t, code)} />
         <p className="ft-status" aria-live="polite">{status}</p>
         <Until t={t} />
         <a className="ft-linkbtn" href={`/t?preview=1#${code}`}>{tr("See what they see")}</a>
-        {sent && <InstallAfter />}
         <button type="button" className="ft-linkbtn" onClick={() => setHash("")}>{tr("Start over")}</button>
       </Shell>
     );
@@ -743,13 +744,14 @@ function Result({ t, code, reveal, onAdd }: { t: Together; code: string; reveal:
       <section className="ft-section" aria-labelledby="ft-send">
         <h2 id="ft-send">{tr("Send it back")}</h2>
         <Until t={t} />
-        <ShareBox onShared={() => setSent(true)} code={code} text={span !== "week" ? tr("Here’s when we’re free together:") : t.people.length === 2 ? tr("Here’s when we’re free together this week:") : tr("Here’s when we’re all free this week. Not in yet? Add your times:")} label={tr("Share the result")} step="result_shared" setStatus={setStatus} />
+        <ShareBox code={code} text={span !== "week" ? tr("Here’s when we’re free together:") : t.people.length === 2 ? tr("Here’s when we’re free together this week:") : tr("Here’s when we’re all free this week. Not in yet? Add your times:")} label={tr("Share the result")} step="result_shared" setStatus={setStatus} />
         {onAdd && <button type="button" className="btn secondary block" onClick={onAdd}>{tr("Add someone else on this phone")}</button>}
       </section>
       <p className="ft-status" aria-live="polite">{status}</p>
 
       <KeepIt t={t} />
-      {sent && <InstallAfter />}
+      {/* WCW-205: only once there is an overlap to come back to, never on a link nobody answered yet. */}
+      {hasOverlap && <InstallAfter />}
     </Shell>
   );
 }

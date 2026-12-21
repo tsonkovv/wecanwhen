@@ -5,10 +5,14 @@
  * iOS has no prompt: the tour shows Safari's steps instead. No fake prompts.
  */
 import type { InstallPlatform } from "./domain/guide";
+import { platformOf } from "./domain/install";
+import { browserHere, getInstallState, markInstalled } from "./installAha";
+import { countFunnelStep } from "./togetherCount";
 
 type BIPEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: "accepted" | "dismissed" }> };
 
 let deferred: BIPEvent | null = null;
+
 const listeners = new Set<() => void>();
 const changed = () => listeners.forEach((f) => f());
 
@@ -18,7 +22,13 @@ if (typeof window !== "undefined") {
     deferred = e as BIPEvent;
     changed();
   });
-  window.addEventListener("appinstalled", () => { deferred = null; changed(); });
+  window.addEventListener("appinstalled", () => {
+    deferred = null;
+    // WCW-205: counted once per device (install rate after the aha).
+    if (!getInstallState().installed) countFunnelStep("app_installed");
+    markInstalled();
+    changed();
+  });
 }
 
 /** Called when the browser's install prompt arrives or is used up. Returns the unsubscribe. */
@@ -38,10 +48,7 @@ export function isStandalone(): boolean {
 }
 
 export function installPlatform(): InstallPlatform {
-  const ua = navigator.userAgent;
-  const ios = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-  if (ios) return /CriOS|FxiOS|EdgiOS|Safari\//.test(ua) ? "ios" : "ios-inapp";
-  return /Android/.test(ua) ? "android" : "desktop";
+  return platformOf(browserHere());
 }
 
 /** The browser offered its own install prompt on this visit. */

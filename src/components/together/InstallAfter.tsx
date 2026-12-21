@@ -1,29 +1,30 @@
 "use client";
-import { useState, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { Icon } from "@/components/Icon";
-import { InstallDemo } from "@/components/install/InstallDemo";
+import { InstallCoach } from "@/components/app/InstallCoach";
 import { BRAND } from "@/lib/brand";
-import type { InstallPlatform } from "@/lib/domain/guide";
-import { INSTALL_HOW } from "@/lib/guideContent";
-import { canPromptInstall, installPlatform, isStandalone, onInstallPromptChange, promptInstall } from "@/lib/installPrompt";
+import { canInstallHere, type InstallBrowser } from "@/lib/domain/install";
+import { browserHere } from "@/lib/installAha";
+import { canPromptInstall, isStandalone, onInstallPromptChange, promptInstall } from "@/lib/installPrompt";
+import { countFunnelStep } from "@/lib/togetherCount";
 import { tr } from "@/lib/i18n";
 
-type Kind = "none" | "prompt" | InstallPlatform;
+type Kind = "none" | "prompt" | InstallBrowser;
 
 /** What this device can do right now (Chrome's prompt can arrive after the first paint). */
 function deviceKind(): Kind {
   if (isStandalone()) return "none";
   if (canPromptInstall()) return "prompt";
-  return installPlatform();
+  const b = browserHere();
+  return canInstallHere(b, false) ? b : "none";
 }
 
 /**
- * "Put it on your phone", shown only after the first bit of value (Plamen's site
- * brief 2026-12-19: install is never a blocker in the hero; one three-step list,
- * picked for the phone in hand, after the link is made). Closed by default:
+ * "Put it on your phone" on the Free Together result, shown only once there is an overlap
+ * to come back to (WCW-205, Muse queue item 14: never before value). Closed by default:
  * - Chrome/Edge with the browser's prompt: one tap installs.
- * - iPhone Safari: the played three taps (the same drawn demo as the app's tour).
- * - iPhone in-app browsers, Android, computers: that platform's steps only.
+ * - iPhone Safari: the played three taps (the same drawn demo as the app).
+ * - Every other browser: that browser's own steps (no Safari steps in Chrome).
  * Never shown in the installed app.
  */
 export function InstallAfter() {
@@ -31,9 +32,13 @@ export function InstallAfter() {
   const [done, setDone] = useState(false);
   // The steps are drawn only once opened: nothing plays or takes taps while it is closed.
   const [open, setOpen] = useState(false);
-  if (kind === "none" || done) return null;
+  const shown = kind !== "none" && !done;
+  useEffect(() => {
+    if (shown) countFunnelStep("install_offer_shown");
+  }, [shown]);
+  if (!shown) return null;
   return (
-    <details className="ft-section ft-install" onToggle={(e) => setOpen(e.currentTarget.open)}>
+    <details className="ft-section ft-install" data-testid="install-after" onToggle={(e) => { const o = e.currentTarget.open; setOpen(o); if (o) countFunnelStep("install_offer_tap"); }}>
       <summary>
         <img src="/brand/icon.svg" alt="" width={36} height={36} />
         <span>
@@ -46,24 +51,8 @@ export function InstallAfter() {
         <button type="button" className="btn block" onClick={async () => { if (await promptInstall()) setDone(true); }}>
           {tr("Install {brand}", { brand: BRAND.name })}
         </button>
-      ) : kind === "ios" ? (
-        <InstallDemo
-          text={{
-            steps: INSTALL_HOW.ios.map((l) => tr(l)) as [string, string, string],
-            addToHome: tr("Add to Home Screen"),
-            add: tr("Add"),
-            webApp: tr("Open as Web App"),
-            landed: tr("There it is. Open it from the Home Screen and sign in once with an emailed code."),
-            again: tr("Play again"),
-            stepLabel: (n) => tr("Step {n}", { n }),
-            stage: tr("Show the next step"),
-            list: tr("How to add it"),
-          }}
-        />
       ) : (
-        <ol className="ft-install-steps" aria-label={tr("How to add it")}>
-          {INSTALL_HOW[kind].map((l) => <li key={l}>{tr(l)}</li>)}
-        </ol>
+        <InstallCoach browser={kind} className="ft-install-steps" />
       )}
     </details>
   );

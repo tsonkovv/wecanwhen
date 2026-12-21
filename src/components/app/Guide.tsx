@@ -5,6 +5,7 @@ import { afterGuide, planGuide, shortTour, tourStarted, unseenNotes, whatsNewSte
 import { loadGuideState, onGuideRequest, saveGuideState } from "@/lib/guide";
 import { INSTALL_STEP, RELEASE_NOTES, TOUR } from "@/lib/guideContent";
 import { canPromptInstall, installPlatform, isStandalone } from "@/lib/installPrompt";
+import { INSTALL_AFTER_AHA } from "@/lib/domain/install";
 import { APP_VERSION } from "@/lib/diagnostics";
 import { getState, useAppState } from "@/lib/store";
 import { firstPlanMade } from "@/lib/funnel";
@@ -24,7 +25,9 @@ const tourRun = (): Run => {
   const steps = TOUR.map((s) => ({ ...s, title: s.title.includes("{name}") && !name ? tr("Welcome") : tr(s.title, { name }) }));
   // Put it on the Home Screen (WCW-048), unless it's already there; at most 3 cards in all
   // (funnel brief 2026-12-19), and only after a first plan, so never before any value.
-  const all = shortTour(withInstallStep(steps, INSTALL_STEP, { standalone: isStandalone(), platform: installPlatform(), canPrompt: canPromptInstall() }));
+  // WCW-205 (Muse item 14): the Home Screen is offered on Today after the first overlap or kept
+  // plan instead, so the tour is about the app only. INSTALL_AFTER_AHA off restores the WCW-131 card.
+  const all = shortTour(INSTALL_AFTER_AHA ? steps : withInstallStep(steps, INSTALL_STEP, { standalone: isStandalone(), platform: installPlatform(), canPrompt: canPromptInstall() }));
   return { kind: "tour", label: tr("Tour of WeCanWhen"), notes: RELEASE_NOTES, steps: all };
 };
 // The count is worked out first: the key scanner (npm run i18n) reads trn(name, "…") calls.
