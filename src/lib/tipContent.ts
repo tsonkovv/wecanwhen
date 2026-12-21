@@ -93,6 +93,7 @@ export const GOOD_TO_KNOW: GoodToKnow[] = [
   { id: "streak", title: msg("A streak that forgives"), body: msg("Weeks in a row with a plan kept. Miss one week and it waits for you; keep a plan the week after and it carries on. Pause a week from the Sunday minute."), href: "/app", icon: "calendarCheck" },
   { id: "mute-alert", title: msg("Turn an alert off from the alert"), body: msg("On Android and computers, “Turn these off” under an alert switches that kind off in one tap. Undo is on the screen that opens."), href: "/app/notifications", icon: "bell" },
   { id: "rota-link", title: msg("Fill a link from your rota"), body: msg("On a Free Together link, “From my rota” marks your week from a 2-2-3, 12 h nights or another rota. “See an example first” shows what an overlap looks like."), href: "/t", icon: "repeat" },
+  { id: "icon-badge", title: msg("Days to go on the app icon"), body: msg("From the Home Screen app, the icon shows how many days until you’re next together. Switch it off under Notifications."), href: "/app/notifications", icon: "calendarCheck" },
   { id: "language", title: msg("Language"), body: msg("Pick the language the app speaks, in Settings."), href: "/app/settings#lang-h", icon: "book" },
 ];
 

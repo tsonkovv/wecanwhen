@@ -20,6 +20,7 @@ import { JoinMoments } from "@/components/app/JoinMoments";
 import { ProMoments } from "@/components/app/ProMoments";
 import { RotaAutofill } from "@/components/app/RotaAutofill";
 import { InstallWatch } from "@/components/today/InstallCard";
+import { BadgeWatch } from "@/components/app/BadgeWatch";
 import { SkipLink } from "@/components/app/SkipLink";
 import { Suspense } from "react";
 
@@ -49,6 +50,7 @@ export default function AppLayout({ children }: LayoutProps<"/app">) {
           <ProMoments />
           <RotaAutofill />
           <InstallWatch />
+          <BadgeWatch />
         </div>
       </AddProvider>
     </AstryxRoot>
