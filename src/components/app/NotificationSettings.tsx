@@ -13,7 +13,8 @@ import { glyph } from "@/components/ui/glyph";
 import "./guide.css";
 import { DoneButton, holdDone } from "@/components/ui/DoneButton";
 import { PageHeader, SectionHeader, Tile } from "@/components/ui/kit";
-import { INSTALL_HOW } from "@/lib/guideContent";
+import { INSTALL_STEPS } from "@/lib/guideContent";
+import { browserHere } from "@/lib/installAha";
 import { installPlatform } from "@/lib/installPrompt";
 import { useAccount } from "@/lib/cloud/auth";
 import { useEntitledSpaces } from "@/lib/pro";
@@ -202,7 +203,7 @@ export function NotificationSettings() {
           )}
           {device === "needs-install" && (
             <ol className="guide-how" aria-label={tr("How to add it")}>
-              {INSTALL_HOW[platform].map((l) => <li key={l}><Text>{tr(l)}</Text></li>)}
+              {INSTALL_STEPS[browserHere()].map((l) => <li key={l}><Text>{tr(l)}</Text></li>)}
               <li><Text>{tr("Open WeCanWhen from your Home Screen and come back here.")}</Text></li>
             </ol>
           )}

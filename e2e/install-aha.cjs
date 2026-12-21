@@ -1,0 +1,196 @@
+// Home Screen install after the aha (WCW-205, Muse queue item 14):
+//  - never before value: no card on Today and no row on a Free Together link nobody answered yet,
+//    and no install card in the first-run tour (e2e/guide.cjs);
+//  - after an overlap on a Free Together result: the row on /t, then one card on Today;
+//  - each browser gets its own steps (no Safari steps in Chrome, Safari's demo only in Safari);
+//  - Not now waits (Undo puts it back); computers that can't install never see it;
+//  - offline: Today opens from the phone with its next time together, no network at all.
+// EN + CS, iPhone 390 px, 320 px, dark. Dummy names only.
+//   BASE_URL=http://localhost:3000 node e2e/install-aha.cjs
+const { chromium, devices } = require('playwright');
+const fs = require('node:fs');
+const path = require('node:path');
+const B = process.env.BASE_URL || 'http://localhost:3000';
+const SHOTS = process.env.SCREENSHOT_DIR || 'docs/screenshots';
+const LOG = process.env.OFFLINE_LOG;
+const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓', m); };
+const logLines = [];
+const note = (m) => { logLines.push(`${new Date().toISOString()} ${m}`); console.log('  ·', m); };
+
+const CS = JSON.parse(fs.readFileSync(path.join(__dirname, '../src/lib/i18n/messages/cs.json'), 'utf8'));
+const EVENINGS = [1 * 4 + 2, 3 * 4 + 2, 6 * 4 + 2];
+const CHROME_IOS = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/131.0.6778.73 Mobile/15E148 Safari/604.1';
+
+async function phone(b, opts, { blockAha = false, aha = false } = {}) {
+  const ctx = await b.newContext(opts);
+  await ctx.route('**/rest/v1/rpc/count_together_step', (r) => r.fulfill({ status: 204, body: '' }));
+  await ctx.route('**/rest/v1/rpc/count_funnel_step', (r) => r.fulfill({ status: 204, body: '' }));
+  await ctx.addInitScript(([blockAha, aha]) => {
+    const d = new Date();
+    const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    try {
+      if (!localStorage.getItem('wcw-guide')) localStorage.setItem('wcw-guide', JSON.stringify({ tourDone: true, seen: '9999.0.0' }));
+      if (!localStorage.getItem('wcw-tips')) localStorage.setItem('wcw-tips', JSON.stringify({ seen: [], tried: [], lastAt: 0, off: true }));
+      // "Overlap seen today" already counted: Today's countdown then gives no aha, so the card must stay away.
+      if (blockAha && !localStorage.getItem('wcw-funnel-day')) localStorage.setItem('wcw-funnel-day', JSON.stringify({ overlap_shown: today }));
+      if (aha && !localStorage.getItem('wcw-install')) localStorage.setItem('wcw-install', JSON.stringify({ aha: today, notNow: 0 }));
+    } catch {}
+  }, [blockAha, aha]);
+  const p = await ctx.newPage();
+  const errors = [];
+  p.on('pageerror', (e) => errors.push(e.message));
+  return { ctx, p, errors };
+}
+
+async function demoToday(p) {
+  await p.goto(B + '/app');
+  await p.getByRole('button', { name: /demo data|ukázkov/i }).click();
+  await p.getByTestId('countdown').waitFor({ timeout: 10000 });
+  await p.waitForTimeout(800);
+}
+
+(async () => {
+  fs.mkdirSync(SHOTS, { recursive: true });
+  const b = await chromium.launch();
+
+  for (const [lang, locale] of [['en', 'en-GB'], ['cs', 'cs-CZ']]) {
+    const t = (k) => (lang === 'cs' && CS[k]) || k;
+    const brand = (k) => t(k).replace('{brand}', 'WeCanWhen');
+    const opts = { ...devices['iPhone 13'], locale, timezoneId: 'Europe/Prague' };
+
+    // ---------- before value ----------
+    const P = await phone(b, opts, { blockAha: true });
+    await demoToday(P.p);
+    ok(await P.p.getByTestId('install-card').count() === 0, `${lang}: no Home Screen card on Today before any aha`);
+
+    const A = await phone(b, opts);
+    await A.ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: B });
+    await A.p.goto(B + '/t');
+    await A.p.locator('form.ft-form').waitFor();
+    for (const i of EVENINGS) await A.p.locator('button.ft-cell').nth(i).click();
+    await A.p.getByLabel(t('Your name')).fill('Ana');
+    await A.p.getByRole('button', { name: t('Get my link') }).click();
+    const linkBox = A.p.getByRole('textbox', { name: t('Link'), exact: true });
+    await linkBox.waitFor();
+    await A.p.getByRole('button', { name: t('Copy'), exact: true }).click();
+    await A.p.waitForTimeout(500);
+    ok(await A.p.locator('details.ft-install').count() === 0, `${lang}: a link nobody answered yet shows no install row, even after copying it`);
+    ok(await A.p.evaluate(() => !JSON.parse(localStorage.getItem('wcw-install') || '{}').aha), `${lang}: making and sending a link is not the aha`);
+    const link = await linkBox.inputValue();
+
+    // ---------- the aha: an overlap on the result ----------
+    await P.p.goto(link);
+    await P.p.getByRole('button', { name: t('Pick exact days instead') }).click();
+    await P.p.getByLabel(t('Your name')).fill('Petr');
+    for (const i of EVENINGS) await P.p.locator('button.ft-cell').nth(i).click();
+    await P.p.getByRole('button', { name: t('Show our overlap') }).click();
+    await P.p.getByTestId('best-bet').waitFor();
+    const row = P.p.locator('details.ft-install');
+    await row.waitFor();
+    ok(await row.count() === 1 && !(await row.evaluate((d) => d.open)), `${lang}: with an overlap on screen, one closed "Put it on your phone" row`);
+    ok((await row.locator('summary').innerText()).includes(brand('Put {brand} on your phone')), `${lang}: row text in ${lang}`);
+
+    await P.p.goto(B + '/app');
+    const card = P.p.getByTestId('install-card');
+    await card.waitFor({ timeout: 8000 });
+    await P.p.waitForTimeout(2600); // the launch hello lifts
+    ok(true, `${lang}: after the overlap, Today offers the Home Screen`);
+    const cdBox = await P.p.getByTestId('countdown').boundingBox();
+    const cardBox = await card.boundingBox();
+    ok(cardBox.y > cdBox.y, `${lang}: the card sits under the time together, not above it`);
+    ok((await card.innerText()).includes(t('Keep your time together one tap away')), `${lang}: card title in ${lang}`);
+    await card.getByRole('button', { name: t('Show me how') }).click();
+    const demo = card.locator('.idm');
+    await demo.waitFor();
+    await P.p.waitForFunction(() => document.querySelector('[data-testid="install-card"] .idm')?.getAttribute('data-frame') === '1', null, { timeout: 12000 });
+    ok(await demo.count() === 1 && (await demo.locator('.idm-step').count()) === 3, `${lang}: iPhone Safari gets the played Safari steps`);
+    await card.scrollIntoViewIfNeeded();
+    await P.p.waitForTimeout(700);
+    await card.screenshot({ path: path.join(SHOTS, `install-aha-card-${lang}-390.png`) });
+    await P.p.screenshot({ path: path.join(SHOTS, `install-aha-today-${lang}-390.png`) });
+
+    // ---------- offline read ----------
+    note(`${lang}: going offline (Playwright context.setOffline(true)), iPhone 13, demo data on the device`);
+    await P.p.waitForFunction(() => navigator.serviceWorker?.controller != null, null, { timeout: 15000 }).catch(() => {});
+    await P.p.reload();
+    await P.p.getByTestId('countdown').waitFor();
+    await P.ctx.setOffline(true);
+    let failed = 0;
+    P.p.on('requestfailed', () => { failed += 1; });
+    await P.p.goto(B + '/app');
+    await P.p.getByTestId('countdown').waitFor({ timeout: 10000 });
+    const cdText = (await P.p.getByTestId('countdown').innerText()).replace(/\s+/g, ' ');
+    note(`${lang}: offline /app opened from the service worker cache; countdown reads "${cdText.slice(0, 80)}"`);
+    ok(await P.p.locator('h1').first().isVisible(), `${lang}: offline, Today opens with its greeting`);
+    ok(cdText.length > 10, `${lang}: offline, the next time together is readable`);
+    const lists = await P.p.getByText('Take the bins out').count();
+    note(`${lang}: offline, chores from the device are listed: ${lists > 0}`);
+    await P.p.waitForTimeout(2600);
+    await P.p.screenshot({ path: path.join(SHOTS, `install-aha-offline-${lang}-390.png`) });
+    await P.ctx.setOffline(false);
+    note(`${lang}: back online; requests that failed while offline (expected, e.g. counters): ${failed}`);
+
+    // ---------- Not now ----------
+    await P.p.reload();
+    await card.waitFor();
+    await P.p.getByTestId('install-card-hide').click();
+    ok(await card.count() === 0, `${lang}: Not now hides it at once`);
+    const st = await P.p.evaluate(() => JSON.parse(localStorage.getItem('wcw-install')));
+    ok(st.notNow === 1 && typeof st.until === 'string', `${lang}: Not now waits 14 days (${st.until})`);
+    await P.p.reload();
+    await P.p.getByTestId('countdown').waitFor();
+    ok(await card.count() === 0, `${lang}: still hidden after a reload`);
+    ok(P.errors.length === 0 && A.errors.length === 0, `${lang}: no page errors ${JSON.stringify([...P.errors, ...A.errors])}`);
+    await P.ctx.close();
+    await A.ctx.close();
+
+    // ---------- 320 px and dark ----------
+    const S = await phone(b, { viewport: { width: 320, height: 680 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2, userAgent: devices['iPhone SE'].userAgent, locale, timezoneId: 'Europe/Prague', colorScheme: 'dark' }, { aha: true });
+    await demoToday(S.p);
+    const c2 = S.p.getByTestId('install-card');
+    await c2.waitFor();
+    await S.p.waitForTimeout(2600);
+    ok(await S.p.evaluate(() => document.documentElement.scrollWidth) <= 320, `${lang}: 320 px, nothing overflows`);
+    await c2.scrollIntoViewIfNeeded();
+    await S.p.waitForTimeout(500);
+    await c2.screenshot({ path: path.join(SHOTS, `install-aha-card-${lang}-320-dark.png`) });
+    await S.ctx.close();
+  }
+
+  // ---------- each browser its own steps ----------
+  const C = await phone(b, { ...devices['iPhone 13'], userAgent: CHROME_IOS }, { aha: true });
+  await demoToday(C.p);
+  await C.p.getByTestId('install-card').getByRole('button', { name: 'Show me how' }).click();
+  await C.p.waitForTimeout(2600);
+  const steps = await C.p.getByTestId('install-card').locator('ol').innerText();
+  ok(/In Chrome, tap Share/.test(steps) && !/Safari|Open as Web App/.test(steps), 'Chrome on iPhone: Chrome’s steps, no Safari steps');
+  ok(await C.p.getByTestId('install-card').locator('.idm').count() === 0, 'Chrome on iPhone: no Safari demo');
+  await C.p.getByTestId('install-card').screenshot({ path: path.join(SHOTS, 'install-aha-card-ios-chrome.png') });
+  await C.ctx.close();
+
+  const Ad = await phone(b, { ...devices['Pixel 7'] }, { aha: true });
+  await demoToday(Ad.p);
+  await Ad.p.getByTestId('install-card').getByRole('button', { name: 'Show me how' }).click();
+  const as = await Ad.p.getByTestId('install-card').locator('ol').innerText();
+  ok(/In Chrome, tap the ⋮ menu/.test(as) && !/Safari/.test(as), 'Android Chrome (no browser prompt in a headless run): Chrome’s menu steps');
+  await Ad.ctx.close();
+
+  const D = await phone(b, { viewport: { width: 1280, height: 900 } }, { aha: true });
+  await demoToday(D.p);
+  ok(await D.p.getByTestId('install-card').count() === 0, 'a computer whose browser has not offered to install: no card');
+  await D.ctx.close();
+
+  const I = await phone(b, { ...devices['iPhone 13'] }, { aha: true });
+  await I.ctx.addInitScript(() => { Object.defineProperty(navigator, 'standalone', { get: () => true }); });
+  const ip = await I.ctx.newPage();
+  await ip.goto(B + '/app');
+  await ip.getByRole('button', { name: /demo data/i }).click();
+  await ip.getByTestId('countdown').waitFor();
+  await ip.waitForTimeout(800);
+  ok(await ip.getByTestId('install-card').count() === 0, 'in the installed app: no card');
+  ok(await ip.evaluate(() => JSON.parse(localStorage.getItem('wcw-install')).installed === true), 'opening from the Home Screen marks this device installed');
+  await I.ctx.close();
+
+  if (LOG) fs.writeFileSync(LOG, logLines.join('\n') + '\n');
+  await b.close();
+})().catch((e) => { console.error(e); process.exit(1); });

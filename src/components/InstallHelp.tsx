@@ -11,6 +11,8 @@ import { glyph } from "@/components/ui/glyph";
 import { InAppBrowserNotice } from "@/components/InAppBrowserNotice";
 import { PageHeader } from "@/components/ui/kit";
 import { tr, trNode, useI18n } from "@/lib/i18n";
+import { INSTALL_STEPS } from "@/lib/guideContent";
+import { browserHere } from "@/lib/installAha";
 import "@/components/ui/refine.css";
 
 type BIPEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: "accepted" | "dismissed" }> };
@@ -71,6 +73,10 @@ export function InstallHelp() {
   const [bip, setBip] = useState<BIPEvent | null>(null);
   const [installed, setInstalled] = useState<boolean | null>(null);
   const platform = picked ?? detected;
+  // WCW-205: on this phone's own tab, Chrome, Edge or Firefox on iPhone (and Samsung Internet,
+  // Firefox or Edge on Android) get their own browser's steps, not "open Safari / Chrome".
+  const browser = useSyncExternalStore(noop, browserHere, () => "desktop-other" as const);
+  const own = platform === detected && ["ios-chrome", "ios-edge", "ios-firefox", "android-samsung", "android-firefox", "android-edge"].includes(browser);
   useI18n();
 
   useEffect(() => {
@@ -123,7 +129,9 @@ export function InstallHelp() {
 
       <Card>
         <ol className="steps" aria-label={platform === "ios" ? tr("Install steps for iPhone") : platform === "android" ? tr("Install steps for Android") : tr("Install steps for a computer")}>
-          {steps(platform).map((s, i) => <li key={i}><Text>{s}</Text></li>)}
+          {own
+            ? [...INSTALL_STEPS[browser].map((l) => tr(l)), ...(platform === "ios" ? [steps("ios")[4]] : [])].map((s, i) => <li key={i}><Text>{s}</Text></li>)
+            : steps(platform).map((s, i) => <li key={i}><Text>{s}</Text></li>)}
         </ol>
       </Card>
       <Text type="supporting" color="secondary">{tr("Installing is optional. Invites, polls and RSVPs work in any browser.")}</Text>

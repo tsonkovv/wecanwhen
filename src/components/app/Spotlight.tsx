@@ -7,7 +7,8 @@ import { HStack } from "@astryxdesign/core/HStack";
 import { Text } from "@astryxdesign/core/Text";
 import type { GuideStep } from "@/lib/domain/guide";
 import { InstallCoach, InstallPointer } from "./InstallCoach";
-import { canPromptInstall, installPlatform, promptInstall } from "@/lib/installPrompt";
+import { canPromptInstall, promptInstall } from "@/lib/installPrompt";
+import { browserHere } from "@/lib/installAha";
 import { useI18n } from "@/lib/i18n";
 import "./guide.css";
 
@@ -51,7 +52,7 @@ export function Spotlight({ steps, label, onClose, onNotify }: { steps: GuideSte
   const next = useCallback(() => (last ? onClose(true) : setI((n) => n + 1)), [last, onClose]);
   // Install card (WCW-048): the browser's own prompt where there is one, the real steps elsewhere.
   const [canPrompt] = useState(canPromptInstall);
-  const [platform] = useState(installPlatform);
+  const [browser] = useState(browserHere);
   const install = useCallback(async () => {
     await promptInstall().catch(() => false);
     if (last) onClose(true);
@@ -146,7 +147,7 @@ export function Spotlight({ steps, label, onClose, onNotify }: { steps: GuideSte
   return (
     <div className="guide" role="dialog" aria-modal="true" aria-label={label} aria-describedby={`${ids}-b`} onKeyDown={onKey}>
       <div className="guide-hole" data-on={box ? "" : undefined} style={hole} aria-hidden />
-      {step.install && !canPrompt && platform === "ios" && ready && <InstallPointer />}
+      {step.install && !canPrompt && browser === "ios-safari" && ready && <InstallPointer />}
       <div
         key={i}
         ref={cardRef}
@@ -166,7 +167,7 @@ export function Spotlight({ steps, label, onClose, onNotify }: { steps: GuideSte
         </HStack>
         <Heading level={2} id={`${ids}-t`}>{tr(step.title)}</Heading>
         <Text color="secondary" textWrap="pretty" id={`${ids}-b`}>{tr(step.body)}</Text>
-        {step.install && !canPrompt && <InstallCoach platform={platform} />}
+        {step.install && !canPrompt && <InstallCoach browser={browser} />}
         <HStack gap={2} justify="between" vAlign="center">
           {last && !step.install && !step.notify ? <span /> : <Button variant="ghost" label={step.install || step.notify ? tr("Not now") : tr("Skip")} onClick={() => (step.install && !last ? next() : onClose(step.install === true))} />}
           <HStack gap={2}>

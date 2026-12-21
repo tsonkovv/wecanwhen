@@ -1,23 +1,23 @@
 "use client";
 import { Text } from "@astryxdesign/core/Text";
-import type { InstallPlatform } from "@/lib/domain/guide";
-import { INSTALL_HOW } from "@/lib/guideContent";
+import type { InstallBrowser } from "@/lib/domain/install";
+import { INSTALL_STEPS } from "@/lib/guideContent";
 import { InstallDemo } from "@/components/install/InstallDemo";
 import { useI18n } from "@/lib/i18n";
 
 /**
- * Home Screen install in the tour (WCW-131). iPhone has no install prompt, so the
- * card plays it: the same drawn Safari demo as the website (InstallDemo), with the
- * step words from INSTALL_HOW. Android and computers keep the short list (their
- * browsers offer an Install button where they can). InstallPointer shows where
- * Safari's buttons are.
+ * Home Screen install steps (WCW-131, WCW-205). iPhone Safari has no install prompt, so
+ * it is played: the same drawn Safari demo as the website (InstallDemo). Every other
+ * browser gets its own short list from INSTALL_STEPS, so Safari's steps never show in
+ * Chrome and the other way round. InstallPointer shows where Safari's buttons are.
+ * Used by the tour (when INSTALL_AFTER_AHA is off), Today's install card and /t.
  */
-export function InstallCoach({ platform }: { platform: InstallPlatform }) {
+export function InstallCoach({ browser, className = "guide-how" }: { browser: InstallBrowser; className?: string }) {
   const { tr } = useI18n();
-  const lines = INSTALL_HOW[platform];
-  if (platform !== "ios") {
+  const lines = INSTALL_STEPS[browser];
+  if (browser !== "ios-safari") {
     return (
-      <ol className="guide-how" aria-label={tr("How to add it")}>
+      <ol className={className} aria-label={tr("How to add it")}>
         {lines.map((l) => <li key={l}><Text>{tr(l)}</Text></li>)}
       </ol>
     );

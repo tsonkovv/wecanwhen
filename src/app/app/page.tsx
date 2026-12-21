@@ -24,6 +24,7 @@ import { RescuePrompt } from "@/components/today/Countdown";
 import { noteDaily } from "@/lib/funnel";
 import { SundayMinute } from "@/components/today/SundayMinute";
 import { WeeklyCard } from "@/components/today/WeeklyCard";
+import { InstallCard } from "@/components/today/InstallCard";
 import { StreakRow } from "@/components/today/Streak";
 import { hasCompany, hasMarkedTime, spaceToFill } from "@/lib/inviteFirst";
 import { budgetSpace } from "@/components/app/Budget";
@@ -160,13 +161,15 @@ export default function TodayPage() {
           <StreakRow s={s} now={now} today={today} />
         </>
       )}
-
-      {shown.map((w) => (
+      {shown.map((w, i) => (
         <Fragment key={w}>
           {w === promptBefore && <TodayProPrompt spaceId={locked[0].sp.id} spaceName={spaceLabel(locked[0].sp)} what={locked.filter((l) => l.sp.id === locked[0].sp.id).map((l) => l.what)} />}
           <TodayWidget w={w} ctx={ctx} />
+          {/* WCW-205: the Home Screen, right under the first card (the time together it keeps close), and only after an overlap or a plan from one. */}
+          {i === 0 && <InstallCard />}
         </Fragment>
       ))}
+      {shown.length === 0 && <InstallCard />}
 
       <VStack gap={3} className="today-arrange">
         <HStack justify="center">

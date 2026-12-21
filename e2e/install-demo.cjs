@@ -1,5 +1,5 @@
-// Home Screen install, played (WCW-131, moved by WCW-156): after a Free Together link is
-// made, a closed "Put it on your phone" row; on an iPhone it plays Share → Add to Home
+// Home Screen install, played (WCW-131, moved by WCW-156, WCW-205): on a Free Together result
+// with an overlap, a closed "Put it on your phone" row; on an iPhone it plays Share → Add to Home
 // Screen → Add, ticks each step, lands on the Home Screen; taps jump or step on; Android
 // gets only its own steps; reduced motion shows still pictures; nothing overflows at 320 px.
 //   BASE_URL=http://localhost:3000 node e2e/install-demo.cjs
@@ -12,20 +12,25 @@ const SHOTS = process.env.SCREENSHOT_DIR;
   const b = await chromium.launch();
   const errors = [];
 
-  // Site brief 2026-12-19: install is no longer on the landing. It comes after the first bit of
-  // value, under the Free Together link, closed, and picked for the phone in hand.
+  // WCW-205 (Muse item 14): install comes only once there is an overlap on screen. A sender makes a
+  // link on another phone (no install row there: nobody has answered), the tested phone answers it.
+  const EVENINGS = [1 * 4 + 2, 3 * 4 + 2, 6 * 4 + 2];
   const makeLink = async (pg) => {
-    // The install row waits for a real copy (WCW-188), so the clipboard write must succeed.
-    await pg.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: B });
-    await pg.goto(B + '/t', { waitUntil: 'networkidle' });
-    await pg.getByRole('button', { name: 'Evening every day' }).click();
-    await pg.getByLabel('Your name').fill('Alex');
-    await pg.getByRole('button', { name: /get my link/i }).click();
-    await pg.getByRole('heading', { name: /now send it to your person/i }).waitFor();
-    // Install comes only once the link went out (funnel brief 2026-12-19).
-    if (await pg.locator('details.ft-install').count()) throw new Error('FAIL: install row shown before the link was sent');
-    await pg.getByRole('button', { name: 'Copy', exact: true }).click();
-    await pg.getByText('Link copied.').first().waitFor();
+    const sender = await (await b.newContext({ ...devices['iPhone 13'] })).newPage();
+    await sender.goto(B + '/t', { waitUntil: 'networkidle' });
+    for (const i of EVENINGS) await sender.locator('button.ft-cell').nth(i).click();
+    await sender.getByLabel('Your name').fill('Alex');
+    await sender.getByRole('button', { name: /get my link/i }).click();
+    await sender.getByRole('heading', { name: /now send it to your person/i }).waitFor();
+    if (await sender.locator('details.ft-install').count()) throw new Error('FAIL: install row shown before anyone answered');
+    const link = await sender.getByRole('textbox', { name: 'Link', exact: true }).inputValue();
+    await sender.context().close();
+    await pg.goto(link);
+    await pg.getByRole('button', { name: 'Pick exact days instead' }).click();
+    await pg.getByLabel('Your name').fill('Sam');
+    for (const i of EVENINGS) await pg.locator('button.ft-cell').nth(i).click();
+    await pg.getByRole('button', { name: 'Show our overlap' }).click();
+    await pg.getByTestId('best-bet').waitFor();
   };
 
   const land = await (await b.newContext({ ...devices['iPhone 13'] })).newPage();
@@ -38,7 +43,7 @@ const SHOTS = process.env.SCREENSHOT_DIR;
   p.on('pageerror', (e) => errors.push(e.message));
   await makeLink(p);
   const box = p.locator('details.ft-install');
-  ok(await box.count() === 1 && !(await box.evaluate((d) => d.open)), 'after the link is sent or copied: one closed "Put it on your phone" row');
+  ok(await box.count() === 1 && !(await box.evaluate((d) => d.open)), 'with an overlap on screen: one closed "Put it on your phone" row');
   await box.locator('summary').click();
   const demo = box.locator('.idm');
   await demo.scrollIntoViewIfNeeded();
@@ -60,7 +65,7 @@ const SHOTS = process.env.SCREENSHOT_DIR;
   await and.locator('.ft-install-steps').waitFor();
   ok(await and.locator('.ft-install-steps li').count() === 2 && await and.locator('.ft-install .idm').count() === 0, 'Android: only the Android steps, no iPhone demo');
 
-  const cz = await (await b.newContext({ viewport: { width: 320, height: 640 }, isMobile: true, hasTouch: true })).newPage();
+  const cz = await (await b.newContext({ viewport: { width: 320, height: 640 }, isMobile: true, hasTouch: true, userAgent: devices['iPhone SE'].userAgent })).newPage();
   cz.on('pageerror', (e) => errors.push(e.message));
   await makeLink(cz);
   await cz.locator('details.ft-install summary').click();

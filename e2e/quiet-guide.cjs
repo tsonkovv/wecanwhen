@@ -7,6 +7,8 @@ module.exports.quiet = async (browser, opts) => {
   await ctx.addInitScript(() => {
     try { if (!localStorage.getItem('wcw-guide')) localStorage.setItem('wcw-guide', JSON.stringify({ tourDone: true, seen: '9999.0.0' })); } catch {}
     // Tips for hidden features (WCW-106, tested in e2e/tips.cjs) stay out of the way too.
+    // Home Screen card after the aha (WCW-205, tested in e2e/install-aha.cjs) stays out of the way too.
+    try { if (!localStorage.getItem('wcw-install')) localStorage.setItem('wcw-install', JSON.stringify({ notNow: 2 })); } catch {}
     try { if (!localStorage.getItem('wcw-tips')) localStorage.setItem('wcw-tips', JSON.stringify({ seen: [], tried: [], lastAt: 0, off: true })); } catch {}
   });
   return ctx;

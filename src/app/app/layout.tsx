@@ -19,6 +19,7 @@ import { LaunchCurtain } from "@/components/app/LaunchCurtain";
 import { JoinMoments } from "@/components/app/JoinMoments";
 import { ProMoments } from "@/components/app/ProMoments";
 import { RotaAutofill } from "@/components/app/RotaAutofill";
+import { InstallWatch } from "@/components/today/InstallCard";
 import { SkipLink } from "@/components/app/SkipLink";
 import { Suspense } from "react";
 
@@ -47,6 +48,7 @@ export default function AppLayout({ children }: LayoutProps<"/app">) {
           <Suspense fallback={null}><JoinMoments /></Suspense>
           <ProMoments />
           <RotaAutofill />
+          <InstallWatch />
         </div>
       </AddProvider>
     </AstryxRoot>
