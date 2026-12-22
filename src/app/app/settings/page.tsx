@@ -89,7 +89,7 @@ export default function SettingsPage() {
 
       {/* ---------- Notifications (WCW-059): account-wide, so they have their own page ---------- */}
       <Card padding={0}>
-        <List aria-label={tr("Notifications and tips")}>
+        <List aria-label={tr("Notifications, tips and help")}>
         <ListItem
           href="/app/notifications"
           startContent={<Tile hue="purple"><Icon icon={glyph("bell")} /></Tile>}
@@ -103,6 +103,14 @@ export default function SettingsPage() {
           startContent={<Tile hue="purple"><Icon icon={glyph("info")} /></Tile>}
           label={<Text weight="semibold">{tr("Tips")}</Text>}
           description={metaLine(tr("Hold, swipe, paint and other things worth knowing"))}
+          endContent={<Icon icon="chevronRight" color="secondary" />}
+        />
+        {/* Help (WCW-206): answers, search and the support email */}
+        <ListItem
+          href="/app/help"
+          startContent={<Tile hue="purple"><Icon icon={glyph("book")} /></Tile>}
+          label={<Text weight="semibold">{tr("Help")}</Text>}
+          description={metaLine(tr("Shifts, links, Pro, refunds, your data"))}
           endContent={<Icon icon="chevronRight" color="secondary" />}
         />
         </List>
