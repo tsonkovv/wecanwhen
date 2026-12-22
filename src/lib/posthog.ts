@@ -188,13 +188,14 @@ function flush(): void {
 
 /** Sends one of the seven events, or keeps it for this page until the person chooses. */
 const once = new Set<PhEvent>();
+const REPEATS = new Set<PhEvent>(["plan_created", "meal_planned", "list_generated", "cooked"]);
 
 export function trackEvent(event: PhEvent): void {
   if (typeof window === "undefined" || !analyticsEnabled()) return;
   const c = analyticsConsent();
   if (c === "no") return;
-  // Once per page load, except a plan: every new plan counts.
-  if (event !== "plan_created") {
+  // Once per page load, except things made: every new plan, meal and list counts.
+  if (!REPEATS.has(event)) {
     if (once.has(event)) return;
     once.add(event);
   }
