@@ -14,6 +14,9 @@ referrer, name, plan title, free text or time of day. No third-party tracker.
 | Pro moments | `public.pro_counts (day, variant, step, n)` | signed-in browser, `count_pro_step` (`src/lib/cloud/proExperiment.ts`) | founder only |
 | Server records | `public.spaces`, `private.space_trials`, `private.space_subscriptions`, `private.space_lifetime_passes`, `private.pro_gifts` | app + Stripe webhook | views count rows only, never return ids |
 
+Daily caps (WCW-208, `20261222120000_counter_row_cap.sql`): after 40 different campaign tags in a day a new tag counts as
+`other`, and after 2,000 rows in a day new combinations are not counted (same row cap for calendar import counts).
+
 Switches (in code, so a change is a reviewed PR):
 
 | Switch | File | State | Covers |

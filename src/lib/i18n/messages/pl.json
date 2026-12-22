@@ -2975,5 +2975,9 @@
   "Each space has its own Pro. Cancel one any time; the others keep going.": "Każda przestrzeń ma własne Pro. Możesz w każdej chwili anulować jedno, pozostałe działają dalej.",
   "Days to go on the app icon": "Dni do spotkania na ikonie aplikacji",
   "The icon shows how many days until you’re next together. Nothing on the day itself.": "Ikona pokazuje, za ile dni znów będziecie razem. W sam dzień nic.",
-  "From the Home Screen app, the icon shows how many days until you’re next together. Switch it off under Notifications.": "W aplikacji z ekranu początkowego ikona pokazuje, za ile dni znów będziecie razem. Wyłączysz to w Powiadomieniach."
+  "From the Home Screen app, the icon shows how many days until you’re next together. Switch it off under Notifications.": "W aplikacji z ekranu początkowego ikona pokazuje, za ile dni znów będziecie razem. Wyłączysz to w Powiadomieniach.",
+  "send a new code in {n} s": "wyślij nowy kod za {n} s",
+  "Send a new code in {n} s": "Wyślij nowy kod za {n} s",
+  "We just sent you a code. Wait a minute before asking for another.": "Właśnie wysłaliśmy ci kod. O kolejny poproś za minutę.",
+  "We can’t send more codes right now. Please try again in an hour.": "Nie możemy teraz wysłać więcej kodów. Spróbuj ponownie za godzinę."
 }

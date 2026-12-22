@@ -2975,5 +2975,9 @@
   "Each space has its own Pro. Cancel one any time; the others keep going.": "Každý prostor má vlastní Pro. Kterékoli můžeš kdykoli zrušit, ostatní běží dál.",
   "Days to go on the app icon": "Dny do setkání na ikoně aplikace",
   "The icon shows how many days until you’re next together. Nothing on the day itself.": "Ikona ukáže, za kolik dní budete zase spolu. V ten den samotný nic.",
-  "From the Home Screen app, the icon shows how many days until you’re next together. Switch it off under Notifications.": "V aplikaci z plochy ukazuje ikona, za kolik dní budete zase spolu. Vypneš to v Upozorněních."
+  "From the Home Screen app, the icon shows how many days until you’re next together. Switch it off under Notifications.": "V aplikaci z plochy ukazuje ikona, za kolik dní budete zase spolu. Vypneš to v Upozorněních.",
+  "send a new code in {n} s": "pošli nový kód za {n} s",
+  "Send a new code in {n} s": "Poslat nový kód za {n} s",
+  "We just sent you a code. Wait a minute before asking for another.": "Kód jsme ti právě poslali. O další si řekni za minutu.",
+  "We can’t send more codes right now. Please try again in an hour.": "Teď nemůžeme poslat další kódy. Zkus to prosím za hodinu."
 }
