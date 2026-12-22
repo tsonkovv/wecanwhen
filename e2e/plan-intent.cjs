@@ -56,7 +56,7 @@ async function context(b, lang, form) {
     if (path.startsWith('/auth/v1/')) return json(route, {}, 404);
     if (path === '/functions/v1/billing-checkout') { st.checkout++; return json(route, {}, 500); }
     if (path === '/rest/v1/rpc/create_space') { st.created = JSON.parse(r.postData()); return json(route, HOME); }
-    if (path === '/rest/v1/rpc/billing_founding_status') return json(route, { ends: '2027-03-31', annual_sold: 0, annual_cap: 1000, annual_open: true, lifetime_sold: 0, lifetime_cap: 300, lifetime_open: true, lifetime_early_cap: 100 });
+    if (path === '/rest/v1/rpc/billing_founding_status') return json(route, { ends: '2027-03-31', annual_sold: 0, annual_cap: 1000, annual_open: true, lifetime_sold: 3, lifetime_cap: 300, lifetime_open: true, lifetime_early_cap: 100 });
     if (path === '/rest/v1/rpc/space_billing_status') {
       const id = JSON.parse(r.postData()).p_space;
       return json(route, { space_id: id, pro: false, member_cap: 4, seats_used: 1, is_sponsor: false, line: null, subscription: null });
@@ -125,9 +125,7 @@ async function run(b, lang, form) {
   const pro = p.getByRole('link', { name: c.yearly });
   ok(await pro.getAttribute('href') === '/app/pro?plan=annual', `${tag} Pro card has its own button, carrying the yearly plan`);
   ok(await p.getByText('Early preview').count() === 0 && await p.getByText('Předběžná verze').count() === 0, `${tag} no "Early preview" in the footer`);
-  const count = { en: '0 of 100 founding lifetime claimed', cs: '0 z 100' }[lang];
-  await p.getByText(count).waitFor();
-  ok(await p.locator('.lp-ticket-count').count() === 1, `${tag} the founding counter shows the server's real count, 0 sold included ("${count}")`);
+  ok(await p.locator('.lp-ticket').count() === 1 && await p.locator('.lp-ticket-count').count() === 0, `${tag} 3 sold on the server: the founding ticket shows no claimed number (WCW-D129)`);
   const ticket = p.getByRole('link', { name: c.ticket });
   await ticket.scrollIntoViewIfNeeded();
   await p.locator('#pricing').scrollIntoViewIfNeeded();
