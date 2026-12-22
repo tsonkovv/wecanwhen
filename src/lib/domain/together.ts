@@ -93,12 +93,16 @@ export const blocksOf = (t: Pick<Together, "week" | "span">) => daysOf(t).length
 /** True when day `b` follows day `a` on the calendar with no day between (a weekend gap breaks a window). */
 export const nextDayOf = (a: string, b: string) => plusDays(a, 1) === b;
 
+// Control characters, and invisible ones that let a link show a blank name or text in reversed
+// order (WCW-208). U+200D stays: emoji such as families are built with it.
+const HIDDEN = /[\u0000-\u001f\u007f-\u009f\u00ad\u061c\u200b\u200e\u200f\u2028-\u202e\u2060-\u206f\ufeff]/g;
+
 export function cleanIdea(raw: string): string {
-  return raw.replace(/[\u0000-\u001f\u007f]/g, "").replace(/\s+/g, " ").trim().slice(0, MAX_IDEA).trim();
+  return raw.replace(HIDDEN, "").replace(/\s+/g, " ").trim().slice(0, MAX_IDEA).trim();
 }
 
 export function cleanName(raw: string): string {
-  return raw.replace(/[\u0000-\u001f\u007f]/g, "").replace(/\s+/g, " ").trim().slice(0, MAX_NAME).trim();
+  return raw.replace(HIDDEN, "").replace(/\s+/g, " ").trim().slice(0, MAX_NAME).trim();
 }
 
 // ---------- link encoding ----------

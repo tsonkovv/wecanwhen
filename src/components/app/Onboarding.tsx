@@ -19,7 +19,7 @@ import { glyph } from "@/components/ui/glyph";
 import { actions, ActionError, getState, ME, useAppState } from "@/lib/store";
 import { cloudEnabled } from "@/lib/cloud/client";
 import { AuthAside, AuthPeek } from "./AuthVisual";
-import { AuthError, sendCode, useAccount, verifyCode } from "@/lib/cloud/auth";
+import { AuthError, sendCode, useAccount, useResendWait, verifyCode } from "@/lib/cloud/auth";
 import { noteSignUp } from "@/lib/channelCount";
 import { noteSignupStep } from "@/lib/signupCount";
 import { CodeInput } from "@/components/ui/CodeInput";
@@ -160,6 +160,7 @@ function AuthCard({ mode, onMode, onSent }: { mode: "signup" | "signin"; onMode:
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [sentTo, setSentTo] = useState<string | null>(null);
+  const wait = useResendWait(sentTo);
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [nameErr, setNameErr] = useState("");
@@ -283,7 +284,7 @@ function AuthCard({ mode, onMode, onSent }: { mode: "signup" | "signin"; onMode:
               <Button type="submit" variant="primary" size="lg" width="100%" label={signup ? tr("Verify email") : tr("Sign in")} isLoading={busy} isDisabled={code.length < 6} />
               <VStack gap={2} hAlign="center">
                 <Text type="supporting" color="secondary" justify="center">
-                  {trNode("Nothing yet? Check spam, or {resend}", { resend: <button type="button" className="inline-link" disabled={busy} onClick={send}>{tr("send a new code")}</button> })}
+                  {trNode("Nothing yet? Check spam, or {resend}", { resend: <button type="button" className="inline-link tnum" disabled={busy || wait > 0} onClick={send}>{wait > 0 ? tr("send a new code in {n} s", { n: wait }) : tr("send a new code")}</button> })}
                 </Text>
                 <Text type="supporting" color="secondary" justify="center">
                   {trNode("Wrong address? {change}", { change: <button type="button" className="inline-link" disabled={busy} onClick={() => { setSentTo(null); setCode(""); setMsg(""); onSent(false); }}>{tr("Change email")}</button> })}
