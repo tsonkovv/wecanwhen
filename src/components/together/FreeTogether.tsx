@@ -835,6 +835,20 @@ function KeepIt({ t }: { t: Together }) {
   const router = useRouter();
   const [me, setMe] = useState(() => t.people.findIndex((p) => sameName(p.name, savedName())));
   const [error, setError] = useState("");
+  // WCW-214: while this part is on screen the analytics question steps aside, so it never lies over the button.
+  const section = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const el = section.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    let release: (() => void) | null = null;
+    const io = new IntersectionObserver((entries) => {
+      const onScreen = entries[entries.length - 1].isIntersecting;
+      if (onScreen && !release) release = holdConsent();
+      else if (!onScreen && release) { release(); release = null; }
+    });
+    io.observe(el);
+    return () => { io.disconnect(); release?.(); };
+  }, []);
   const keep = () => {
     if (me < 0) return setError(tr("Pick which one is you."));
     try {
@@ -853,7 +867,7 @@ function KeepIt({ t }: { t: Together }) {
     }
   };
   return (
-    <section className="ft-section ft-keep" aria-labelledby="ft-keep">
+    <section ref={section} className="ft-section ft-keep" aria-labelledby="ft-keep">
       <h2 id="ft-keep">{tr("Do this every week")}</h2>
       <p>{tr("Keep your times in {brand}: a private shared space with Find time, plans, lists and costs. Free, works offline, nothing to install.", { brand: BRAND.name })}</p>
       <div className="chips" role="group" aria-label={tr("Which one is you?")}>
