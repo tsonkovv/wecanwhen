@@ -30,6 +30,7 @@ import {
 import { blockRange, namesLine, topWindows, verdictText, windowLabel } from "@/lib/together";
 import { cardFile, shareOrSave, type CardShape } from "@/lib/togetherCard";
 import { ActionError, actions } from "@/lib/store";
+import { Waiting } from "./Waiting";
 import { WeekGrid } from "./WeekGrid";
 import { chipsFor, draftKey, freeFrom, type AnswerChip } from "@/lib/domain/answerChips";
 import { clearDraft, loadDraft, saveDraft } from "@/lib/togetherDraft";
@@ -122,7 +123,7 @@ async function shareLink(text: string, url: string, onDone?: () => void): Promis
 }
 
 /** Texts shown before the script runs on a page built in one language (/cs/t…). */
-export interface BeforeTexts { lang: string; title: string; lead: string; promises: string[]; loading: string }
+export interface BeforeTexts { lang: string; title: string; lead: string; promises: string[] }
 
 export function FreeTogether({ before }: { before?: BeforeTexts } = {}) {
   const hash = useHash();
@@ -142,7 +143,7 @@ export function FreeTogether({ before }: { before?: BeforeTexts } = {}) {
           <ul className="ft-promise">
             {(before?.promises ?? [tr("Answer in 10 seconds"), tr("No account, no app"), tr("Their times stay hidden until you answer")]).map((x) => <li key={x}>{x}</li>)}
           </ul>
-          <p className="ft-muted" aria-live="polite">{before?.loading ?? tr("Loading…")}</p>
+          <Waiting />
         </div>
       </Shell>
     );

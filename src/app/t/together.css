@@ -225,8 +225,16 @@ a.ft-linkbtn { display: inline-flex; align-items: center; }
 /* P0-1 recipient moment: the page before the script runs, the best bet first, the sender's status. */
 .ft-fallback { display: flex; flex-direction: column; gap: 12px; }
 .ft-promise { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }
-.ft-promise li { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 14px; border-radius: 14px; background: var(--lime-soft); color: var(--ink); font-weight: 700; font-size: 15px; }
+.ft-promise li { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 8px 14px; border-radius: 14px; background: var(--lime-soft); color: var(--ink); font-weight: 700; font-size: 15px; }
 .ft-promise li::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--primary); }
+.ft-dots { display: inline-flex; gap: 6px; padding: 6px 2px; }
+.ft-dots i { width: 8px; height: 8px; border-radius: 50%; background: var(--primary); opacity: 0.35; }
+@media (prefers-reduced-motion: no-preference) {
+  .ft-dots i { animation: ft-dot 1.1s ease-in-out infinite; }
+  .ft-dots i:nth-child(2) { animation-delay: 0.15s; }
+  .ft-dots i:nth-child(3) { animation-delay: 0.3s; }
+  @keyframes ft-dot { 0%, 60%, 100% { opacity: 0.35; } 30% { opacity: 1; } }
+}
 .ft-bestbet { display: flex; flex-direction: column; gap: 10px; padding: 16px; border-radius: 20px; background: var(--lime-soft); box-shadow: var(--shadow-1, none); }
 .ft-bestbet-when { margin: 0; font-family: var(--font-display); font-weight: 800; font-size: 24px; line-height: 1.15; color: var(--ink); text-wrap: balance; }
 .ft-bestbet-until { margin: -4px 0 0; font-weight: 600; font-variant-numeric: tabular-nums; }

@@ -115,6 +115,12 @@ async function main() {
   check(!!swVersion && swVersion !== "unstamped", "sw.js is stamped with a release version", swVersion);
   if (v.info?.swVersion) check(swVersion === v.info.swVersion, "sw.js matches version.json", `${swVersion} vs ${v.info.swVersion}`);
 
+  // www is not a second copy of the site (WCW-213): same page on the main address.
+  if (new URL(base).hostname === "wecanwhen.app") {
+    const www = await fetch("https://www.wecanwhen.app/t", { redirect: "manual" });
+    check(www.status === 301 && www.headers.get("location") === "https://wecanwhen.app/t", "www redirects to wecanwhen.app", `HTTP ${www.status} ${www.headers.get("location") ?? ""}`);
+  }
+
   // 6. Unknown paths 404; internal files are never public.
   const nf = await get(`/smoke-check-missing-${Date.now()}`);
   check(nf.status === 404, "unknown path returns 404", `HTTP ${nf.status}`);
