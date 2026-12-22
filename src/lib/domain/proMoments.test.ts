@@ -215,10 +215,12 @@ describe("third shared space (WCW-202, WCW-D120 M3)", () => {
     expect(pickTrigger(tin({ spaces: [mine({ trial: { endsAt: T0 - D } })] }))?.spaceId).toBe("g1");
   });
 
-  it("not while someone already has a paid space they run (one Pro space per payer until issue 370)", () => {
-    expect(ONE_PAID_SPACE_PER_PERSON).toBe(true);
-    expect(pickTrigger(tin({ spaces: [mine(), mine({ id: "g2", paid: true }), mine({ id: "g3" })] }))).toBeNull();
-    // A space someone else runs and pays for doesn't stop it.
+  it("also for someone who already pays for a space they run (Pro per space, WCW-D120 M2 b)", () => {
+    expect(ONE_PAID_SPACE_PER_PERSON).toBe(false);
+    // The paid space is not offered again; the free ones are.
+    expect(pickTrigger(tin({ spaces: [mine(), mine({ id: "g2", paid: true }), mine({ id: "g3" })] }))?.spaceId).toBe("g1");
+    expect(spaceCapChoices([mine(), mine({ id: "g2", paid: true }), mine({ id: "g3" })], T0).map((x) => x.id)).toEqual(["g1", "g3"]);
+    // A space someone else runs and pays for doesn't stop it either.
     expect(pickTrigger(tin({ spaces: [mine(), space({ id: "g2", owned: false, paid: true })] }))?.spaceId).toBe("g1");
   });
 

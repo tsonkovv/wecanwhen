@@ -301,7 +301,7 @@ describe.skipIf(!DB)("billing (Postgres + Stripe signatures)", () => {
       expect((await checkout(owner, { space_id: space, plan: "monthly", currency: "EUR" })).status).toBe(503);
     });
 
-    it("one sponsored space per person, and a Pro space cannot be bought twice", async () => {
+    it("Pro for each space a person runs (WCW-D120 M2 b), but a Pro space cannot be bought twice", async () => {
       const owner = await newUser("Ana");
       const a = await newSpace(owner);
       const b = await newSpace(owner);
@@ -309,9 +309,17 @@ describe.skipIf(!DB)("billing (Postgres + Stripe signatures)", () => {
       const again = await checkout(owner, { space_id: a, plan: "annual", currency: "EUR" });
       expect(again.status).toBe(409);
       expect(again.body.message).toMatch(/already has Pro/);
-      const other = await checkout(owner, { space_id: b, plan: "monthly", currency: "EUR" });
-      expect(other.status).toBe(409);
-      expect(other.body.message).toMatch(/another space/);
+      // a second space gets its own Pro at the same price, on its own subscription
+      await buyPro(owner, b);
+      expect(await isPro(a)).toBe(true);
+      expect(await isPro(b)).toBe(true);
+      expect(await status(owner, a)).toMatchObject({ pro: true, is_sponsor: true });
+      expect(await status(owner, b)).toMatchObject({ pro: true, is_sponsor: true });
+      const subs = (await pool.query("select space_id, unit_amount_minor from private.space_subscriptions where sponsor_id = $1 order by created_at", [owner])).rows;
+      expect(subs).toHaveLength(2);
+      expect(new Set(subs.map((r) => r.space_id))).toEqual(new Set([a, b]));
+      expect(subs[0].unit_amount_minor).toBe(subs[1].unit_amount_minor);
+      expect((await checkout(owner, { space_id: b, plan: "monthly", currency: "EUR" })).status).toBe(409);
     });
   });
 
@@ -679,13 +687,12 @@ describe.skipIf(!DB)("billing (Postgres + Stripe signatures)", () => {
       const row = (await pool.query("select amount_minor, currency, space_id from private.space_lifetime_passes where stripe_checkout_session_id = $1", [cs.id])).rows[0];
       expect(row).toMatchObject({ amount_minor: "9900", currency: "EUR", space_id: space }); // early-bird (WCW-D89)
 
-      // the same session again changes nothing; the space can't be bought twice; the sponsor has their one space
+      // the same session again changes nothing; the space can't be bought twice; another space can (WCW-D120 M2 b)
       expect((await deliver(event("checkout.session.completed", { id: cs.id, mode: "payment" }))).body.outcome).toBe("duplicate");
       expect((await checkout(owner, { space_id: space, plan: "monthly", currency: "EUR" }, ladder)).status).toBe(409);
       const other = await newSpace(owner);
       const again = await checkout(owner, { space_id: other, plan: "monthly", currency: "EUR" }, ladder);
-      expect(again.status).toBe(409);
-      expect(again.body.message).toMatch(/another space/);
+      expect(again.status).toBe(200);
     });
 
     it("lifetime: an unpaid (delayed) payment grants nothing until it succeeds", async () => {

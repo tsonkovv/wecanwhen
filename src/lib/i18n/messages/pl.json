@@ -2971,6 +2971,8 @@
   "Open wecanwhen.app in Chrome.": "Otwórz wecanwhen.app w Chrome.",
   "In Safari, choose File, then Add to Dock.": "W Safari wybierz Plik, a potem Dodaj do Docka.",
   "Open wecanwhen.app in Chrome or Edge, then click the install icon in the address bar.": "Otwórz wecanwhen.app w Chrome lub Edge i kliknij ikonę instalacji na pasku adresu.",
+  "You already have Pro in {other}. This is a separate Pro for {space}, at the same price.": "Masz już Pro w przestrzeni {other}. To osobne Pro dla przestrzeni {space}, w tej samej cenie.",
+  "Each space has its own Pro. Cancel one any time; the others keep going.": "Każda przestrzeń ma własne Pro. Możesz w każdej chwili anulować jedno, pozostałe działają dalej.",
   "Days to go on the app icon": "Dni do spotkania na ikonie aplikacji",
   "The icon shows how many days until you’re next together. Nothing on the day itself.": "Ikona pokazuje, za ile dni znów będziecie razem. W sam dzień nic.",
   "From the Home Screen app, the icon shows how many days until you’re next together. Switch it off under Notifications.": "W aplikacji z ekranu początkowego ikona pokazuje, za ile dni znów będziecie razem. Wyłączysz to w Powiadomieniach."

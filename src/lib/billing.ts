@@ -369,6 +369,17 @@ export interface SpaceRow {
 }
 
 /**
+ * Spaces where this person pays for a running Pro subscription (WCW-D120 M2 b: one per
+ * space, so there can be several). Sorted by name. No framework imports: tested.
+ */
+export function sponsoredSpaces(rows: SpaceRow[], status: Map<string, SpaceBillingStatus>): { id: string; name: string }[] {
+  return rows
+    .filter((r) => { const s = status.get(r.id); return !!s?.pro && s.is_sponsor; })
+    .sort((a, b) => a.name.localeCompare(b.name))
+    .map((r) => ({ id: r.id, name: r.name }));
+}
+
+/**
  * Which shared spaces the purchase form offers: owner/admin, not personal,
  * not archived, not already Pro. The server checks all of this again at
  * checkout; this only keeps the list honest. No framework imports: tested.
