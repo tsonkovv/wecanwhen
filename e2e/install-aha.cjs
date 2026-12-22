@@ -175,6 +175,45 @@ async function demoToday(p) {
   ok(/In Chrome, tap the ⋮ menu/.test(as) && !/Safari/.test(as), 'Android Chrome (no browser prompt in a headless run): Chrome’s menu steps');
   await Ad.ctx.close();
 
+  // ---------- WCW-209: Chrome offers its prompt once, on the page it first loads; every Install button keeps it ----------
+  const early = (outcome) => {
+    // Fires while the page is still being read, before the app's scripts have run.
+    const o = new MutationObserver(() => {
+      if (!document.body) return;
+      o.disconnect();
+      if (sessionStorage.getItem('fired')) return;
+      sessionStorage.setItem('fired', '1');
+      const e = new Event('beforeinstallprompt', { cancelable: true });
+      window.__prompts = 0;
+      e.prompt = async () => { window.__prompts += 1; };
+      e.userChoice = Promise.resolve({ outcome });
+      window.dispatchEvent(e);
+      window.__held = e.defaultPrevented;
+    });
+    o.observe(document, { childList: true, subtree: true });
+  };
+  for (const outcome of ['accepted', 'dismissed']) {
+    const E = await phone(b, { ...devices['Pixel 7'], locale: 'en-GB' }, { aha: true });
+    await E.ctx.addInitScript(early, outcome);
+    await demoToday(E.p);
+    ok(await E.p.evaluate(() => window.__held === true), `Android ${outcome}: the browser's prompt is held before the app has loaded`);
+    await E.p.getByTestId('install-card').getByRole('button', { name: 'Install', exact: true }).waitFor();
+    ok(true, `Android ${outcome}: Today's card has the one-tap Install button`);
+    await E.p.locator('a[href="/app/you"]').first().click();
+    await E.p.locator('a[href="/app/install"]').first().click();
+    await E.p.waitForURL('**/app/install');
+    const btn = E.p.getByRole('button', { name: 'Install WeCanWhen' });
+    await btn.waitFor({ timeout: 8000 });
+    ok(true, `Android ${outcome}: You → Install on your phone still has the one-tap button`);
+    await E.p.waitForTimeout(1200);
+    if (outcome === 'accepted') await E.p.screenshot({ path: path.join(SHOTS, 'install-page-android-390.png') });
+    await btn.click();
+    await E.p.getByText(outcome === 'accepted' ? 'Installed. Open WeCanWhen from your home screen.' : 'No problem, it works in the browser too.').waitFor();
+    ok(await E.p.evaluate(() => window.__prompts) === 1 && await btn.count() === 0, `Android ${outcome}: one tap opens the browser's prompt once, then the page says what happened`);
+    ok(E.errors.length === 0, `Android ${outcome}: no page errors ${JSON.stringify(E.errors)}`);
+    await E.ctx.close();
+  }
+
   const D = await phone(b, { viewport: { width: 1280, height: 900 } }, { aha: true });
   await demoToday(D.p);
   ok(await D.p.getByTestId('install-card').count() === 0, 'a computer whose browser has not offered to install: no card');

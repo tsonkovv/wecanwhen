@@ -1,7 +1,9 @@
 /**
  * Home Screen install (WCW-048): what this device can do and the browser's own
  * install prompt. Chrome and Edge fire `beforeinstallprompt` once, early, so it
- * is caught as soon as this module loads and kept for the tour's install step.
+ * is caught by a line in the page head (BIP_BOOT in lib/installBoot.ts), before any script
+ * has loaded, and kept here for every Install button (Today, /t, You → Install, the tour).
+ * Listen here only: a second listener on a page misses a prompt that came earlier (WCW-209).
  * iOS has no prompt: the tour shows Safari's steps instead. No fake prompts.
  */
 import type { InstallPlatform } from "./domain/guide";
@@ -11,19 +13,27 @@ import { countFunnelStep } from "./togetherCount";
 
 type BIPEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: "accepted" | "dismissed" }> };
 
+type BIPWindow = Window & { __wcwBip?: BIPEvent | null };
+
 let deferred: BIPEvent | null = null;
 
 const listeners = new Set<() => void>();
 const changed = () => listeners.forEach((f) => f());
+const drop = () => {
+  deferred = null;
+  (window as BIPWindow).__wcwBip = null;
+};
 
 if (typeof window !== "undefined") {
+  // The prompt may have come before this script did (a cached page, or the website before /app).
+  deferred = (window as BIPWindow).__wcwBip ?? null;
   window.addEventListener("beforeinstallprompt", (e) => {
     e.preventDefault();
     deferred = e as BIPEvent;
     changed();
   });
   window.addEventListener("appinstalled", () => {
-    deferred = null;
+    drop();
     // WCW-205: counted once per device (install rate after the aha).
     if (!getInstallState().installed) countFunnelStep("app_installed");
     markInstalled();
@@ -58,7 +68,7 @@ export const canPromptInstall = () => deferred !== null;
 export async function promptInstall(): Promise<boolean> {
   const e = deferred;
   if (!e) return false;
-  deferred = null; // a prompt can be shown only once
+  drop(); // a prompt can be shown only once
   changed();
   await e.prompt();
   return (await e.userChoice).outcome === "accepted";
