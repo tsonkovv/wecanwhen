@@ -46,6 +46,8 @@ create table public.expense_thanks (
 );
 create index expense_thanks_space_idx on public.expense_thanks (space_id);
 create index expense_thanks_member_idx on public.expense_thanks (member_id, space_id);
+create trigger expense_thanks_pin_space before update of space_id on public.expense_thanks
+  for each row execute function private.pin_space_id();
 alter table public.expense_thanks enable row level security;
 revoke all on public.expense_thanks from anon;
 create policy "members read" on public.expense_thanks for select to authenticated using (private.is_member(space_id));
