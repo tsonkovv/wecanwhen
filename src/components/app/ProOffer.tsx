@@ -56,6 +56,11 @@ export interface CloudBillingSession {
   upgradableSpaces: { id: string; name: string }[];
   /** True if this person already pays for Pro somewhere (shows Manage billing). */
   isSponsor: boolean;
+  /**
+   * Spaces where this person pays for a running Pro subscription (WCW-D120 M2 b: Pro is bought
+   * per space, so there can be several). Older sessions leave it out.
+   */
+  sponsoredSpaces?: { id: string; name: string }[];
   /** Account email, to prefill the receipt address in the in-page payment form (WCW-130). */
   email?: string | null;
 }
@@ -143,6 +148,9 @@ export function ProOffer({ session = null, signedIn = !!session }: { session?: C
   const router = useRouter();
   const offerSpace = session?.upgradableSpaces.find((s) => s.id === spaceId);
   const spaceName = offerSpace ? spaceLabelById(appState?.spaces, offerSpace) : "";
+  // WCW-D120 M2 b: a second (third…) paid space is its own Pro at the same price; say so before the price.
+  const sponsored = session?.sponsoredSpaces ?? [];
+  const paidElsewhere = sponsored.filter((s) => s.id !== spaceId).map((s) => spaceLabelById(appState?.spaces, s));
 
   /**
    * WCW-142 exit offer: when someone leaves the Pro page or comes back from a
@@ -282,6 +290,11 @@ export function ProOffer({ session = null, signedIn = !!session }: { session?: C
         )}
       </SelectableCardGroup>
 
+      {canBuy && spaceName && paidElsewhere.length > 0 && (
+        <Text type="supporting" color="secondary" textWrap="pretty" id="pro-separate">
+          {tr("You already have Pro in {other}. This is a separate Pro for {space}, at the same price.", { other: paidElsewhere.join(", "), space: spaceName })}
+        </Text>
+      )}
       <CheckoutSummary
         plan={checkoutPlan === "foundingAnnual" ? "annual" : checkoutPlan}
         foundingAnnual={checkoutPlan === "foundingAnnual"}
@@ -317,6 +330,11 @@ export function ProOffer({ session = null, signedIn = !!session }: { session?: C
       {canBuy && <Text type="supporting" color="secondary" textWrap="pretty" id="withdrawal-request">{withdrawalRequestLine(checkoutPlan)}</Text>}
       {env.enabled && session?.isSponsor && (
         <Button variant="secondary" width="100%" label={tr("Manage billing")} isDisabled={busy} onClick={() => go(() => createPortal(env, session.accessToken))} />
+      )}
+      {env.enabled && session?.isSponsor && (sponsored.length > 1 || (canBuy && paidElsewhere.length > 0)) && (
+        <Text type="supporting" color="secondary" textWrap="pretty" id="pro-each-space">
+          {tr("Each space has its own Pro. Cancel one any time; the others keep going.")}
+        </Text>
       )}
       {error && <div role="alert"><Banner status="error" title={error} /></div>}
 
