@@ -1,7 +1,7 @@
 // WCW-032 Free Together: link encoding, overlap and the card's verdict.
 import { describe, expect, it } from "vitest";
 import {
-  BLOCKS, MAX_IDEAS, MAX_PEOPLE, decodeTogether, emptyWeek, encodeTogether, isOver, rankIdeas, sharedBlocks, spanDays, verdict, windows, withIdeas, withPerson, type Together,
+  BLOCKS, MAX_IDEAS, MAX_PEOPLE, cleanIdea, cleanName, decodeTogether, emptyWeek, encodeTogether, isOver, rankIdeas, sharedBlocks, spanDays, verdict, windows, withIdeas, withPerson, type Together,
   type Person,
 } from "./together";
 
@@ -44,6 +44,13 @@ describe("link encoding", () => {
     expect(decodeTogether(code)).toBeNull();
   });
 
+  it("drops invisible and text-reversing characters, keeps joined emoji", () => {
+    expect(cleanName("A\u202Egnp.exe\u200B")).toBe("Agnp.exe");
+    expect(cleanIdea("Din\u2066ner\uFEFF")).toBe("Dinner");
+    expect(cleanName("Ann 👨‍👩‍👧")).toBe("Ann 👨‍👩‍👧");
+    const blank = `1${btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(["2026-12-16", [["\u200B", "zz"]]])))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "")}`;
+    expect(decodeTogether(blank)).toBeNull();
+  });
   it("trims names, drops control characters and caps length", () => {
     const t = decodeTogether(encodeTogether(link(person("  Al\u0007ex   the   Great and some more letters  ", [0]))));
     expect(t?.people[0].name).toBe("Alex the Great and some");
