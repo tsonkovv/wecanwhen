@@ -133,6 +133,26 @@ const COUPLE = '00000000-0000-4000-8000-0000000000c2';
   await p.reload({ waitUntil: 'networkidle' });
   ok(await p.getByRole('navigation', { name: 'Main' }).isVisible(), 'the space step is not shown again');
 
+  // WCW-208: "send a new code" waits the minute the server makes people wait, then works.
+  const w = await ctx.newPage();
+  w.on('pageerror', (e) => errors.push(e.message));
+  await w.clock.install();
+  await w.goto(B + '/', { waitUntil: 'networkidle' });
+  await w.evaluate(() => localStorage.clear());
+  await w.goto(B + '/app?mode=signin', { waitUntil: 'networkidle' });
+  await w.getByRole('textbox', { name: 'Email', exact: true }).fill('pat@example.com');
+  await w.click('button:has-text("Email me a code")');
+  const resend = w.getByRole('button', { name: /^send a new code/ });
+  await resend.waitFor();
+  ok(/^send a new code in \d+ s$/.test(await resend.textContent()) && await resend.isDisabled(), 'a new code can be asked for only after a countdown');
+  const otps = () => calls.filter((c) => c === 'POST /auth/v1/otp').length;
+  const before = otps();
+  await w.clock.runFor(61_000);
+  await w.getByRole('button', { name: 'send a new code', exact: true }).click();
+  await w.getByRole('button', { name: /^send a new code in \d+ s$/ }).waitFor();
+  ok(otps() === before + 1, 'after the minute it sends one new code and waits again');
+  await w.close();
+
   // A friend's link, as a guest, on a fresh phone.
   const g = await (await quiet(b, { ...devices['iPhone 13'] })).newPage();
   g.on('pageerror', (e) => errors.push(e.message));

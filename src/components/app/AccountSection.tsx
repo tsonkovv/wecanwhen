@@ -24,7 +24,7 @@ import { CodeInput } from "@/components/ui/CodeInput";
 import "@/components/ui/refine.css";
 import { SectionHeader } from "@/components/ui/kit";
 import { cloudEnabled } from "@/lib/cloud/client";
-import { AuthError, sendCode, signOut, useAccount, verifyCode } from "@/lib/cloud/auth";
+import { AuthError, sendCode, signOut, useAccount, useResendWait, verifyCode } from "@/lib/cloud/auth";
 import { useSyncStatus, syncNow } from "@/lib/cloud/sync";
 import { formatLocale, tr, trn, useI18n } from "@/lib/i18n";
 
@@ -38,6 +38,7 @@ export function AccountSection({ embedded = false, lead, beforeSend }: { embedde
   const sync = useSyncStatus();
   const [email, setEmail] = useState("");
   const [sentTo, setSentTo] = useState<string | null>(null);
+  const wait = useResendWait(sentTo);
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
@@ -149,7 +150,7 @@ export function AccountSection({ embedded = false, lead, beforeSend }: { embedde
               />
               {error}
               <Button type="submit" variant="primary" size="lg" width="100%" label={tr("Sign in")} isLoading={busy} isDisabled={code.length < 6} />
-              <Button variant="ghost" size="sm" label={tr("Send a new code")} isDisabled={busy} onClick={requestCode} />
+              <Button variant="ghost" size="sm" label={wait > 0 ? tr("Send a new code in {n} s", { n: wait }) : tr("Send a new code")} isDisabled={busy || wait > 0} onClick={requestCode} />
             </VStack>
           </form>
         )}
