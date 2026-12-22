@@ -99,8 +99,11 @@ const KINDS = [
     await p.waitForURL(/tab=money/);
     const list = p.getByRole('list', { name: 'All costs' });
     ok(await list.getByRole('listitem').count() === 1, 'the cost lands on the list');
-    const box = await list.getByText('Dinner').boundingBox();
-    ok(box.y > 0 && box.y + box.height < p.viewportSize().height - 84, `and the new row is on screen above the tab bar (y ${Math.round(box.y)})`);
+    // The row is drawn a moment before the page scrolls to it (longer on a slow machine), so give it time to arrive.
+    const inView = (x) => x.y > 0 && x.y + x.height < p.viewportSize().height - 84;
+    let box = await list.getByText('Dinner').boundingBox();
+    for (let i = 0; i < 50 && !inView(box); i++) { await p.waitForTimeout(100); box = await list.getByText('Dinner').boundingBox(); }
+    ok(inView(box), `and the new row is on screen above the tab bar (y ${Math.round(box.y)})`);
     ok(await p.locator('.astryx-toast').getByRole('button', { name: 'Undo' }).count() === 1 && await p.locator('.astryx-toast').getByRole('button', { name: 'View' }).count() === 0, 'the toast keeps Undo; View is gone, you are there');
     const sum = p.getByTestId('costs-summary');
     ok(/€25\.01/.test(await sum.innerText()), 'the total is on top');

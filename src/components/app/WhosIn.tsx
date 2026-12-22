@@ -18,6 +18,7 @@ import { fmtDateLong, isoFromMs, stampParts, fmtTimeRange } from "@/lib/dates";
 import { hueFor } from "@/components/ui/spaceHue";
 import { InviteCard } from "./InviteCard";
 import { ANSWER_LABEL, ANSWERS, goingIds, tally } from "@/lib/domain/whosIn";
+import { COSTS_TOGETHER } from "@/lib/domain/costsTogether";
 import { tr, useI18n } from "@/lib/i18n";
 import { actions, memberName, spaceById, type CalEvent, type State } from "@/lib/store";
 
@@ -84,7 +85,7 @@ export function WhosIn({ s, event, canSplit, onSplit }: { s: State; event: CalEv
           variant={going.length ? "primary" : "secondary"}
           size="lg"
           width="100%"
-          label={going.length ? tr("Split a cost between the {n} going", { n: going.length }) : tr("Split a cost")}
+          label={COSTS_TOGETHER ? tr("Add what it cost") : going.length ? tr("Split a cost between the {n} going", { n: going.length }) : tr("Split a cost")}
           onClick={() => onSplit(going)}
         />
       )}

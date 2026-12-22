@@ -128,11 +128,12 @@ jobs:
           NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_test
           NEXT_PUBLIC_POSTHOG_PREVIEW: "1"
           NEXT_PUBLIC_POSTHOG_KEY: phc_e2eDummyKey0000
-      - name: End-to-end, WeCanEat beta on (WCW-212; local-only build, English, Czech and Ukrainian phones)
+      - name: End-to-end, WeCanEat and costs-together betas on (WCW-212, WCW-217; local-only build, English, Czech and Ukrainian phones)
         run: npm run build:release && node scripts/e2e-meals.mjs
         env:
           SCREENSHOT_DIR: ${{ runner.temp }}/screenshots
           NEXT_PUBLIC_WECANEAT: beta
+          NEXT_PUBLIC_COSTS_TOGETHER: beta
       - uses: actions/upload-artifact@v4
         if: always()
         with:

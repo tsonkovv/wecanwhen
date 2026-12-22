@@ -49,7 +49,8 @@ export interface ResponseRow { space_id: string; event_id: string; member_id: st
 export interface PollVoteRow { space_id: string; option_id: string; member_id: string }
 /** A vote from the poll's link (WCW-153), by someone without an account. Read-only here. */
 export interface GuestVoteRow { space_id: string; option_id: string; guest_key: string; name: string }
-export interface ExpenseRow { id: string; space_id: string; title: string; paid_by: string; currency: string; total_minor: number; spent_on: string }
+export interface ExpenseRow { id: string; space_id: string; title: string; paid_by: string; currency: string; total_minor: number; spent_on: string; /** WCW-217; absent on a database without it. */ treat?: boolean; event_id?: string | null }
+export interface ThanksRow { space_id: string; expense_id: string; member_id: string }
 export interface ShareRow { space_id: string; expense_id: string; member_id: string; amount_minor: number }
 /** Shared monthly budget (WCW-077). Needs migration 20261215103000_space_budgets.sql. */
 export interface BudgetRow { space_id: string; currency: string; monthly_minor: number; updated_at?: string; /** WCW-082, migration 20261215124200_budget_categories.sql. */ categories?: BudgetCategory[] | null }
@@ -85,6 +86,8 @@ export interface CloudRows {
   activity?: ActivityRow[] | null;
   /** Votes from poll links (WCW-153). */
   guestVotes?: GuestVoteRow[];
+  /** Thanks for costs (WCW-217); null = not asked for, or the table isn't there yet. */
+  thanks?: ThanksRow[] | null;
   /** WeCanEat; null while the database doesn't have the tables yet. */
   meals?: MealRow[] | null;
   mealTemplates?: MealTemplateRow[] | null;
@@ -190,11 +193,14 @@ export function rowsToLocal(r: CloudRows, userId: string): { data: CloudData; me
 
   const sharesByExpense = new Map<string, ShareRow[]>();
   for (const s of r.shares) sharesByExpense.set(s.expense_id, [...(sharesByExpense.get(s.expense_id) ?? []), s]);
+  const thanksByExpense = new Map<string, string[]>();
+  for (const t of r.thanks ?? []) thanksByExpense.set(t.expense_id, [...(thanksByExpense.get(t.expense_id) ?? []), i(t.space_id, t.member_id)]);
   const expenses: Expense[] = r.expenses
     .map((e) => ({
       id: e.id, spaceId: e.space_id, title: e.title, paidBy: i(e.space_id, e.paid_by), currency: e.currency.trim() as Currency,
       totalMinor: Number(e.total_minor), date: e.spent_on,
       shares: (sharesByExpense.get(e.id) ?? []).map((s) => ({ memberId: i(e.space_id, s.member_id), amountMinor: Number(s.amount_minor) })),
+      ...(e.treat ? { treat: true } : {}), ...(e.event_id ? { eventId: e.event_id } : {}), ...(thanksByExpense.has(e.id) ? { thanks: thanksByExpense.get(e.id) } : {}),
     }))
     .sort((a, b) => b.date.localeCompare(a.date));
 
@@ -306,6 +312,9 @@ export const expenseArgs = (e: Expense, me: MeMap) => ({
   p_id: e.id, p_space: e.spaceId, p_title: e.title.slice(0, 80), p_paid_by: outId(me, e.spaceId, e.paidBy), p_currency: e.currency,
   p_total: e.totalMinor, p_spent_on: e.date, p_shares: e.shares.map((s) => ({ member_id: outId(me, e.spaceId, s.memberId), amount_minor: s.amountMinor })),
 });
+
+/** Arguments for save_cost (WCW-217): the same cost, plus "my treat" and the plan it came from. */
+export const costArgs = (e: Expense, me: MeMap) => ({ ...expenseArgs(e, me), p_treat: !!e.treat, p_event: e.eventId ?? null });
 
 export const settlementRow = (s: Settlement, me: MeMap): SettlementRow => ({
   id: s.id, space_id: s.spaceId, from_member: outId(me, s.spaceId, s.from), to_member: outId(me, s.spaceId, s.to), currency: s.currency, amount_minor: s.amountMinor, settled_on: s.date,

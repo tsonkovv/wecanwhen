@@ -15,6 +15,7 @@ import { VStack } from "@astryxdesign/core/VStack";
 import { BottomSheet } from "@astryxdesign/core/BottomSheet";
 import { useAdd } from "@/components/app/add/AddSheet";
 import { WhosIn } from "@/components/app/WhosIn";
+import { COSTS_TOGETHER } from "@/lib/domain/costsTogether";
 import { isOn } from "@/lib/prefs";
 import { tally } from "@/lib/domain/whosIn";
 import { useI18n, type Translator } from "@/lib/i18n";
@@ -224,7 +225,7 @@ function CalendarInner({ initial }: { initial: string }) {
             s={s}
             event={whosEvent}
             canSplit={isOn(prefs, "expenses")}
-            onSplit={(among) => { setWhos(null); add("expense", { spaceId: whosEvent.spaceId, title: whosEvent.title, ...(among.length ? { among } : {}) }); }}
+            onSplit={(among) => { setWhos(null); add("expense", { spaceId: whosEvent.spaceId, title: whosEvent.title, ...(among.length ? { among } : {}), ...(COSTS_TOGETHER ? { planId: whosEvent.id } : {}) }); }}
           />
         )}
       </BottomSheet>

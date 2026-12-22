@@ -109,6 +109,9 @@ jobs:
       # WeCanEat (WCW-212, WCW-D127): hidden when unset. Repository variable NEXT_PUBLIC_WECANEAT=beta shows it
       # (founder's call); clear it and release again to hide it (src/lib/domain/mealFlag.ts). Saved meals stay.
       NEXT_PUBLIC_WECANEAT: ${{ vars.NEXT_PUBLIC_WECANEAT }}
+      # Costs without the debt talk (WCW-217, WCW-D131): hidden when unset. Repository variable
+      # NEXT_PUBLIC_COSTS_TOGETHER=beta shows it (founder's call); clear it and release again to hide it.
+      NEXT_PUBLIC_COSTS_TOGETHER: ${{ vars.NEXT_PUBLIC_COSTS_TOGETHER }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -128,6 +131,7 @@ jobs:
           NEXT_PUBLIC_BILLING_ENABLED: ""
           NEXT_PUBLIC_POSTHOG_KEY: ""
           NEXT_PUBLIC_WECANEAT: ""
+          NEXT_PUBLIC_COSTS_TOGETHER: ""
       - name: Database migrations are safe relative to the last release
         env:
           PREVIOUS: ${{ needs.prepare.outputs.previous }}
@@ -154,6 +158,7 @@ jobs:
           # Test builds never carry the real PostHog key: no consent card in the suites, nothing sent (WCW-193).
           NEXT_PUBLIC_POSTHOG_KEY: ""
           NEXT_PUBLIC_WECANEAT: ""
+          NEXT_PUBLIC_COSTS_TOGETHER: ""
       - name: Pillow for the photo-of-the-day e2e (makes and measures test JPEGs)
         run: sudo apt-get install -y --no-install-recommends python3-pil
       - name: End-to-end, accounts build (sign-up, sign-in, join, account data, Pro, photo of the day; Supabase and Stripe intercepted)
@@ -165,7 +170,8 @@ jobs:
           NEXT_PUBLIC_BILLING_ENABLED: "true"
           NEXT_PUBLIC_POSTHOG_KEY: ""
           NEXT_PUBLIC_WECANEAT: ""
-      - name: End-to-end, WeCanEat beta on (local-only build)
+          NEXT_PUBLIC_COSTS_TOGETHER: ""
+      - name: End-to-end, WeCanEat and costs-together betas on (local-only build)
         run: npm run build:release && node scripts/e2e-meals.mjs
         env:
           SCREENSHOT_DIR: ${{ runner.temp }}/screenshots
@@ -174,6 +180,7 @@ jobs:
           NEXT_PUBLIC_BILLING_ENABLED: ""
           NEXT_PUBLIC_POSTHOG_KEY: ""
           NEXT_PUBLIC_WECANEAT: beta
+          NEXT_PUBLIC_COSTS_TOGETHER: beta
       - name: Build the shipped site, stamp version, run release guard
         run: npm run build:release
       - run: npm run typecheck

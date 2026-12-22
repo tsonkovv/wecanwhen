@@ -18,6 +18,8 @@ import { PaymentProblems } from "@/components/app/PaymentProblem";
 import { TodayProPrompt } from "@/components/today/ProPrompt";
 import { InviteFirst } from "@/components/today/InviteFirst";
 import { ImportPrompt } from "@/components/today/ImportPrompt";
+import { ThanksCard } from "@/components/app/costs/ThanksCard";
+import { COSTS_TOGETHER } from "@/lib/domain/costsTogether";
 import { KeptPrompt } from "@/components/today/KeptPrompt";
 import { MonthRecap } from "@/components/today/MonthRecap";
 import { RescuePrompt } from "@/components/today/Countdown";
@@ -146,6 +148,7 @@ export default function TodayPage() {
       {toFill && <InviteFirst spaceId={toFill.id} spaceName={spaceLabel(toFill)} kind={toFill.kind} />}
       {/* Calendar import (WCW-198): after the invite ask, never in front of it. */}
       {!toFill && <ImportPrompt markedTime={proAsks} />}
+      {COSTS_TOGETHER && <ThanksCard s={s} today={today} />}
       {SIMPLIFY ? (
         <>
           <RescuePrompt s={s} now={now} />

@@ -29,6 +29,7 @@ import { ME, type State } from "@/lib/store";
 import type { SpaceKind } from "@/lib/domain/entitlements";
 import { tr, trn } from "@/lib/i18n";
 import { SIMPLIFY } from "@/lib/simplify";
+import { COSTS_TOGETHER } from "@/lib/domain/costsTogether";
 import { hasExpense } from "@/lib/domain/simplify";
 
 /** Kinds of space offered a shared monthly budget once a plan has been kept (it left setup). */
@@ -140,6 +141,11 @@ export function KeptPrompt({ s, now, today }: { s: State; now: number; today: st
                 {others.length > 0 && !thanked && (
                   <HStack gap={2} wrap="wrap">
                     <Button variant="secondary" label={tr("Say thanks")} icon={<Icon icon={glyph("heart")} />} onClick={thanks} />
+                  </HStack>
+                )}
+                {COSTS_TOGETHER && others.length > 0 && !s.expenses.some((e) => e.eventId === plan.id) && (
+                  <HStack gap={2} wrap="wrap">
+                    <Button variant="secondary" label={tr("Add what it cost")} icon={<Icon icon={glyph("coins")} />} onClick={() => add("expense", { spaceId: plan.spaceId, planId: plan.id })} />
                   </HStack>
                 )}
                 {/* The budget left setup (funnel brief 2026-12-19): offered once there is a kept plan to build on. */}
