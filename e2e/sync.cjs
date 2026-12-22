@@ -136,7 +136,7 @@ async function device(b, session, errors) {
     p_shares: [{ member_id: members[0].id, amount_minor: 501 }, { member_id: members[1].id, amount_minor: 500 }],
   });
   ok(!expErr, 'expense + shares saved atomically');
-  await S.p.getByRole('button', { name: /^Expenses/ }).click();
+  await S.p.getByRole('button', { name: /^Costs/ }).click();
   await until(async () => (await S.p.locator('text=Groceries').count()) > 0, 'invitee sees expense');
   ok(true, 'expense reaches the other member');
 

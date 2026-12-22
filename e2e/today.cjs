@@ -10,7 +10,7 @@ const SHOTS = process.env.SCREENSHOT_DIR;
 const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓', m); };
 
 const cards = (p) => p.$$eval('main .today-widget', (els) => els.map((e) => e.getAttribute('data-widget')));
-const LABEL = { next: 'Next shared time', tonight: 'Who’s free tonight', upcoming: 'Coming up this week', polls: 'Polls to decide', tasks: 'To do', chores: 'Chores', shopping: 'Shopping', balances: 'Balances', together: 'Free Together link', shifts: 'Timeline', photos: 'Photo of the day', budget: 'Monthly budget' };
+const LABEL = { next: 'Next shared time', tonight: 'Who’s free tonight', upcoming: 'Coming up this week', polls: 'Polls to decide', tasks: 'To do', chores: 'Chores', shopping: 'Shopping', balances: 'Costs', together: 'Free Together link', shifts: 'Timeline', photos: 'Photo of the day', budget: 'Monthly budget' };
 const rows = (p) => p.$$eval('ul[aria-label="On Today, in order"] > li[data-astryx-item-key]', (els) => els.map((e) => e.getAttribute('data-astryx-item-key'))).then((k) => k.map((x) => LABEL[x]));
 
 (async () => {

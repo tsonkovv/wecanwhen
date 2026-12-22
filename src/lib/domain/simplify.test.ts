@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { budgetInUse, entryKindOf, hasExpense, weekSunday, weeklyQueue } from "./simplify";
+import { budgetInUse, budgetOnToday, entryKindOf, hasExpense, weekSunday, weeklyQueue } from "./simplify";
 import { sundayStep } from "./sundayMinute";
 import { simplifyOn } from "../simplify";
 
@@ -21,6 +21,10 @@ describe("Simplify ship-now (WCW-185)", () => {
     expect(budgetInUse({ budgets: [{ spaceId: "a", monthlyMinor: 0 }], expenses: [] }, "a")).toBe(false);
     expect(budgetInUse({ budgets: [], expenses: [{ spaceId: "a" }] }, "a")).toBe(true);
     expect(budgetInUse({ budgets: [], expenses: [{ spaceId: "b" }] }, "a")).toBe(false);
+    // Free: a cost alone never brings the locked card; a budget someone set stays visible.
+    expect(budgetOnToday({ budgets: [], expenses: [{ spaceId: "a" }] }, "a", false)).toBe(false);
+    expect(budgetOnToday({ budgets: [], expenses: [{ spaceId: "a" }] }, "a", true)).toBe(true);
+    expect(budgetOnToday({ budgets: [{ spaceId: "a", monthlyMinor: 1 }], expenses: [] }, "a", false)).toBe(true);
     expect(hasExpense({ expenses: [{ spaceId: "a" }] }, "a")).toBe(true);
     expect(hasExpense({ expenses: [] }, "a")).toBe(false);
   });

@@ -32,7 +32,7 @@ const DAY_NAME = { 0: msg("Sunday"), 1: msg("Monday"), 6: msg("Saturday") } as c
 const FEATURES: { f: Feature; label: string; description: string }[] = [
   { f: "shopping", label: msg("Shopping list"), description: msg("Things to buy, ticked off in the shop") },
   { f: "polls", label: msg("Polls"), description: msg("Vote on dates and ideas in shared spaces") },
-  { f: "expenses", label: msg("Expenses"), description: msg("Split costs and settle up") },
+  { f: "expenses", label: msg("Costs"), description: msg("Split costs and settle up") },
   { f: "notes", label: msg("Notes"), description: msg("Door codes, ideas, gift lists") },
 ];
 

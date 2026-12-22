@@ -12,7 +12,7 @@ const KINDS = [
   ['Task', 'task', async (s) => { await s.getByLabel('Task', { exact: true }).fill('Call the vet'); }],
   ['Shopping', 'shopping', async (s) => { await s.getByLabel('Items').fill('limes, bread'); }],
   ['Poll', 'poll', async (s) => { await s.getByLabel('Question').fill('Where should we eat?'); await s.getByLabel('Option 1').fill('Pizza'); await s.getByLabel('Option 2').fill('Ramen'); }],
-  ['Expense', 'expense', async (s) => { await s.getByLabel('What for').fill('Groceries'); await s.getByLabel('Amount').fill('24'); }],
+  ['Costs', 'expense', async (s) => { await s.getByLabel('What for').fill('Groceries'); await s.getByLabel('Amount').fill('24'); }],
   ['Note', 'note', async (s) => { await s.getByLabel('Note', { exact: true }).fill('Door code 4512'); }],
   ['Plan', 'event', async (s) => { await s.getByLabel('What', { exact: true }).fill('Picnic'); }],
 ];

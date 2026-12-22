@@ -44,6 +44,7 @@ import { ChipRow, ChipStrip, IdeaRows, QtyPicker, SpaceChoice } from "./Chips";
 import { countOf, withCount } from "@/lib/domain/qty";
 import { votesClearedBy, type OptionDraft } from "@/lib/domain/pollEdit";
 import { ActionError, actions, FORMER_MEMBER, spaceById, ME, parseQty, type Expense, type State } from "@/lib/store";
+import { spaceCurrency } from "@/lib/domain/costs";
 import { haptic, weekStartDay } from "@/lib/prefs";
 import { formatLocale, msg, tr, trc, trn } from "@/lib/i18n";
 import { repeatText } from "@/lib/repeatText";
@@ -56,7 +57,7 @@ const lengthText = (mins: number) => {
 };
 
 export type AddKind = "event" | "task" | "shopping" | "poll" | "expense" | "note";
-export type Added = { message: string; href: string; undo?: () => void; celebrate?: boolean };
+export type Added = { message: string; href: string; undo?: () => void; celebrate?: boolean; /** The new item's id, when saving takes you to its list (WCW-216). */ landOn?: string };
 export type AddOptions = {
   date?: string;
   spaceId?: string;
@@ -71,6 +72,8 @@ export type AddOptions = {
   shopId?: string;
   pollId?: string;
   noteId?: string;
+  /** Opened from a card that shows the result itself (the budget): saving stays there. */
+  stay?: boolean;
   /** Opened from inside a space (its tab): the space is given, so the form doesn't ask. */
   inSpace?: boolean;
   /** Plan in a free stretch (Today by hour, WCW-066): start and end as HH:MM on `date`. */
@@ -589,7 +592,7 @@ function NoteForm({ s, opts, onDone }: FormProps) {
           return onDone({ message: tr("Note saved"), href: `/app/space?id=${editing.spaceId}&tab=notes`, undo: () => { if (before) actions.editNote(before.id, before.text); } });
         }
         const id = actions.addNote(spaceId, text);
-        onDone({ message: tr("Note added"), href: `/app/space?id=${spaceId}&tab=notes`, undo: () => actions.deleteNote(id) });
+        onDone({ message: tr("Note added"), href: `/app/space?id=${spaceId}&tab=notes`, undo: () => actions.deleteNote(id), landOn: id });
       }}
     >
       <TextArea label={tr("Note")} rows={5} value={text} onChange={(v) => { setText(v); setErr(""); }} maxLength={2000} placeholder={tr("Wi-Fi password, door code, gift ideas…")} status={err ? { type: "error", message: err } : undefined} />
@@ -728,21 +731,29 @@ function splitOf(e: Expense): { byItem: false; among: string[] } | { byItem: tru
 }
 
 function ExpenseForm({ s, opts, onDone }: FormProps) {
-  const shared = s.spaces.filter((x) => x.kind !== "personal");
+  // Anyone can note a cost, also in their personal space; a shared one is offered first (WCW-216).
+  const spaces = [...s.spaces].sort((a, b) => Number(a.kind === "personal") - Number(b.kind === "personal"));
   // Changing a saved cost (WCW-069): everything comes back as it was split.
   const editing = opts.expenseId ? s.expenses.find((e) => e.id === opts.expenseId) : undefined;
   const was = editing ? splitOf(editing) : undefined;
-  const [spaceId, setSpaceId] = useState(editing?.spaceId ?? shared.find((x) => x.id === (opts.spaceId ?? s.activeSpaceId))?.id ?? shared[0]?.id ?? "");
+  const [spaceId, setSpaceId] = useState(editing?.spaceId ?? spaces.find((x) => x.id === (opts.spaceId ?? s.activeSpaceId))?.id ?? spaces[0]?.id ?? "");
   const sp = spaceById(s, spaceId);
   const [title, setTitle] = useState(editing?.title ?? opts.title ?? "");
   const [amount, setAmount] = useState(editing && !was?.byItem ? minorText(editing.totalMinor) : "");
-  const [currency, setCurrency] = useState<Currency>(editing?.currency ?? s.profile.currency);
+  // Starts in the currency this space already uses, else your own; a pick or a typed "Kč" wins.
+  const [pickedCurrency, setCurrency] = useState<Currency | null>(editing?.currency ?? null);
+  const currency = pickedCurrency ?? spaceCurrency(s.expenses, spaceId, s.profile.currency);
   const [paidBy, setPaidBy] = useState(editing?.paidBy ?? ME);
   const fromPlan = opts.among?.filter((id) => sp?.members.some((m) => m.id === id));
   const [among, setAmong] = useState<string[]>(was && !was.byItem ? was.among : fromPlan?.length ? fromPlan : sp?.members.map((m) => m.id) ?? []);
   const [err, setErr] = useState<{ field: "title" | "amount" | "split"; msg: string } | null>(null);
+  const alone = (sp?.members.length ?? 0) < 2;
+  // One switch for "is this shared?" (WCW-216): off means it belongs to whoever paid.
+  const [splitOn, setSplitOn] = useState(!(was && !was.byItem && was.among.length === 1 && was.among[0] === editing!.paidBy));
+  const split = splitOn && !alone;
   // Group order (WCW-077): who had what, plus delivery or tip shared by the people who ordered.
-  const [byItem, setByItem] = useState(!!was?.byItem);
+  const [byItemPicked, setByItem] = useState(!!was?.byItem);
+  const byItem = byItemPicked && split;
   const [items, setItems] = useState<Record<string, string>>(was?.byItem ? was.items : {});
   const [extra, setExtra] = useState("");
   const typedMinor = parseAmountMinor(amount);
@@ -757,7 +768,6 @@ function ExpenseForm({ s, opts, onDone }: FormProps) {
   // By item, the items are the bill unless an Amount was typed too.
   const minor = byItem && !amount.trim() ? order?.totalMinor ?? null : typedMinor;
   const leftover = byItem && order && typedMinor ? typedMinor - order.totalMinor : 0;
-  const alone = (sp?.members.length ?? 0) < 2;
   const fmt = (n: number) => formatMoney({ amountMinor: n, currency }, formatLocale());
   // "Pizza 24,50" in What for fills Amount (WCW-069); typing in Amount afterwards wins.
   const q = editing ? { title, span: undefined, amount: undefined, currency: undefined } : parseQuickExpense(title, parseAmountMinor);
@@ -769,16 +779,16 @@ function ExpenseForm({ s, opts, onDone }: FormProps) {
     setErr(null);
   };
   const name = (q.span ? q.title : title).trim();
-  const each = minor && among.length ? splitEqually(minor, among).map((x) => x.amountMinor) : [];
+  const each = split && minor && among.length ? splitEqually(minor, among).map((x) => x.amountMinor) : [];
   const eachText = each.length > 1 ? (Math.min(...each) === Math.max(...each) ? tr("{amount} each", { amount: fmt(each[0]) }) : tr("{low} or {high} each", { low: fmt(Math.min(...each)), high: fmt(Math.max(...each)) })) : "";
   const saved = (e: Omit<Expense, "id">) => {
     const id = actions.replaceExpense(editing!.id, e);
     onDone({ message: tr("Saved “{title}”, {amount}", { title: e.title, amount: fmt(e.totalMinor) }), href: `/app/space?id=${spaceId}&tab=money`, undo: () => actions.replaceExpense(id, editing!) });
   };
-  if (!sp) return <Text color="secondary">{tr("Costs are split inside a shared space. Create one in Spaces first.")}</Text>;
+  if (!sp) return null;
   return (
     <Form
-      submit={editing ? (minor && minor > 0 ? tr("Save {amount}", { amount: fmt(minor) }) : tr("Save")) : minor && minor > 0 ? tr("Add {amount}", { amount: fmt(minor) }) : tr("Add expense")}
+      submit={editing ? (minor && minor > 0 ? tr("Save {amount}", { amount: fmt(minor) }) : tr("Save")) : minor && minor > 0 ? tr("Add {amount}", { amount: fmt(minor) }) : tr("Add cost")}
       onSubmit={() => {
         if (!name) return setErr({ field: "title", msg: tr("What was it for?") });
         if (minor === null) return setErr({ field: "amount", msg: tr("Enter an amount like 12,50 or 12.50.") });
@@ -791,14 +801,15 @@ function ExpenseForm({ s, opts, onDone }: FormProps) {
           const e = { spaceId, title: t, paidBy, currency, totalMinor: order.totalMinor, shares: order.shares, date: editing?.date ?? todayISO() };
           if (editing) return saved(e);
           const id = actions.addExpense(e);
-          onDone({ message: tr("“{title}”, {amount}, by what each had", { title: t, amount: fmt(order.totalMinor) }), href: `/app/space?id=${spaceId}&tab=money`, undo: () => actions.deleteExpense(id) });
+          onDone({ message: tr("“{title}”, {amount}, by what each had", { title: t, amount: fmt(order.totalMinor) }), href: `/app/space?id=${spaceId}&tab=money`, undo: () => actions.deleteExpense(id), landOn: id });
           return;
         }
-        if (among.length === 0) return setErr({ field: "split", msg: tr("Pick at least one person.") });
-        const e = { spaceId, title: t, paidBy, currency, totalMinor: minor, shares: splitEqually(minor, among), date: editing?.date ?? todayISO() };
+        const between = split ? among : [paidBy];
+        if (between.length === 0) return setErr({ field: "split", msg: tr("Pick at least one person.") });
+        const e = { spaceId, title: t, paidBy, currency, totalMinor: minor, shares: splitEqually(minor, between), date: editing?.date ?? todayISO() };
         if (editing) return saved(e);
         const id = actions.addExpense(e);
-        onDone({ message: among.length === 1 ? tr("“{title}”, {amount}, not split", { title: t, amount: fmt(minor) }) : tr("“{title}”, {amount}, split between {n}", { title: t, amount: fmt(minor), n: among.length }), href: `/app/space?id=${spaceId}&tab=money`, undo: () => actions.deleteExpense(id) });
+        onDone({ message: between.length === 1 ? tr("“{title}”, {amount}, not split", { title: t, amount: fmt(minor) }) : tr("“{title}”, {amount}, split between {n}", { title: t, amount: fmt(minor), n: between.length }), href: `/app/space?id=${spaceId}&tab=money`, undo: () => actions.deleteExpense(id), landOn: id });
       }}
     >
       <VStack gap={2}>
@@ -813,7 +824,6 @@ function ExpenseForm({ s, opts, onDone }: FormProps) {
       </VStack>
       {!editing && !opts.inSpace && <SpaceChoice
         s={s}
-        sharedOnly
         value={spaceId}
         onChange={(id) => { setSpaceId(id); setAmong(spaceById(s, id)?.members.map((m) => m.id) ?? []); setPaidBy(ME); }}
       />}
@@ -823,7 +833,7 @@ function ExpenseForm({ s, opts, onDone }: FormProps) {
           <Selector label={tr("Currency")} value={currency} onChange={(v) => v && setCurrency(v as Currency)} options={CURRENCY_OPTIONS.map((o) => ({ ...o, description: tr(o.description) }))} renderValue={(o) => o.label} presentation="adaptive" width={112} />
         </span>
       </HStack>
-      {alone ? (
+      {sp.kind === "personal" ? null : alone ? (
         <Card variant="muted" padding={3}>
           <HStack gap={2} vAlign="start">
             <Icon icon={glyph("users")} color="secondary" />
@@ -845,15 +855,18 @@ function ExpenseForm({ s, opts, onDone }: FormProps) {
         <Selector label={tr("Paid by")} value={paidBy} onChange={(v) => v && setPaidBy(v)} options={sp.members.map((m) => ({ value: m.id, label: nameOf(s, m.id) }))} presentation="adaptive" />
       )}
       {!alone && (
+        <Switch label={tr("Split this cost")} description={split ? undefined : tr("It stays with whoever paid. Everyone here still sees it.")} value={splitOn} onChange={(on) => { haptic("tap"); setSplitOn(on); if (!on && byItem && !amount.trim() && order) setAmount(minorText(order.totalMinor)); if (on && among.length < 2) setAmong(sp.members.map((m) => m.id)); setErr(null); }} labelSpacing="spread" labelPosition="start" />
+      )}
+      {split && (
         <ChipRow
-          label={tr("Split")}
+          label={tr("How to split")}
           isLabelShown
           chips={[{ value: "equal", label: tr("Equally") }, { value: "item", label: tr("By what each had") }]}
           isPressed={(v) => (v === "item") === byItem}
           onPress={(v) => { setByItem(v === "item"); setErr(null); }}
         />
       )}
-      {!alone && byItem && (
+      {split && byItem && (
         <VStack gap={2}>
           <Text type="supporting" color="secondary">{tr("Ordering in? Put in each person’s own part. Delivery or tip is shared by everyone who had something.")}</Text>
           {sp.members.map((m) => (
@@ -882,7 +895,7 @@ function ExpenseForm({ s, opts, onDone }: FormProps) {
           {err?.field === "split" && <Text color="inherit" type="supporting" role="alert">{err.msg}</Text>}
         </VStack>
       )}
-      {!alone && !byItem && <VStack gap={2}>
+      {split && !byItem && <VStack gap={2}>
         <Text type="label" id="split-between">{tr("Split equally between")}</Text>
         {fromPlan?.length ? <Text type="supporting" color="secondary">{tr("The people going to “{title}”. Tap to change.", { title: opts.title ?? "" })}</Text> : null}
         <ChipStrip>
