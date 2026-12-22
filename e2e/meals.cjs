@@ -182,7 +182,7 @@ async function off(b) {
   await p.waitForTimeout(500);
   ok(await p.getByText(T.en.settings).count() === 0, 'normal build: no Meals switch in Settings');
   await p.goto(`${B}/app/meals`);
-  await p.getByText(T.en.off).waitFor();
+  await p.getByRole('heading', { name: T.en.off }).waitFor(); // the text is also announced to screen readers
   ok(true, 'normal build: the address says it isn’t available yet');
   await ctx.close();
 }
