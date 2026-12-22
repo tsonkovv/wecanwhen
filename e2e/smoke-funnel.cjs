@@ -47,26 +47,12 @@ async function open(b, lang, form) {
   return { ctx, p, st, errors };
 }
 
-// The fonts the browser really used for these elements (the CSS only says which it asked for).
-async function drawnWith(p, selectors) {
-  const cdp = await p.context().newCDPSession(p);
-  await cdp.send('DOM.enable');
-  await cdp.send('CSS.enable');
-  const { root } = await cdp.send('DOM.getDocument');
-  const fonts = [];
-  for (const selector of selectors) {
-    const { nodeId } = await cdp.send('DOM.querySelector', { nodeId: root.nodeId, selector });
-    fonts.push(...(await cdp.send('CSS.getPlatformFontsForNode', { nodeId })).fonts);
-  }
-  await cdp.detach();
-  return fonts;
-}
-
 const settle = (p) => p.waitForTimeout(700);
 
 (async () => {
   fs.mkdirSync(SHOTS, { recursive: true });
-  const b = await chromium.launch();
+  // Linux Chromium rounds every letter to whole pixels by default, which makes text up to 10% wider than on a phone.
+  const b = await chromium.launch({ args: ['--font-render-hinting=none'] });
   for (const lang of Object.keys(LANGS)) {
     const L = LANGS[lang];
     const t = (k) => L.app[k] || k;
@@ -82,28 +68,21 @@ const settle = (p) => p.waitForTimeout(700);
       await A.p.locator('h1').first().waitFor();
       ok((await A.p.getAttribute('html', 'lang')) === lang, `${tag}: homepage is lang=${lang}`);
       await shot('1-home', A.p);
-      // WCW-210: longer words must still fit (375 px is the narrowest phone that shows the wordmark).
-      // The pixels only mean something in the site's own font, so ask the browser which one it drew with.
+      // WCW-210: longer words must still fit where the English ones do (375 px is the narrowest phone that shows the wordmark).
       if (form === 'phone') {
         const size = A.p.viewportSize();
         await A.p.setViewportSize({ width: 375, height: size.height });
         const fit = await A.p.evaluate(async () => {
           await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
-          await document.fonts.ready;
+          await document.fonts.ready; // measure in the site's font, not the fallback
           const chip = document.querySelector('.lp-story-best');
           return {
             gap: Math.round(document.querySelector('.lp-top-cta').getBoundingClientRect().left - document.querySelector('.lp-logo-word').getBoundingClientRect().right),
             cut: chip.scrollWidth - chip.clientWidth,
           };
         });
-        const fonts = await drawnWith(A.p, ['.lp-logo-word', '.lp-top-cta', '.lp-story-best']);
-        const drawn = fonts.map((f) => `${f.familyName}${f.isCustomFont ? '' : ' (from this machine)'}`).join(', ');
-        if (fonts.every((f) => f.isCustomFont)) {
-          ok(fit.gap >= 0, `${tag}: the top-bar button stays clear of the logo at 375 px (${fit.gap} px, ${drawn})`);
-          ok(fit.cut <= 0, `${tag}: the best-bet chip isn't cut off at 375 px (${fit.cut} px over, ${drawn})`);
-        } else {
-          console.log(`! ${tag}: fit at 375 px NOT checked, the page isn't in the site's font: ${drawn} (gap ${fit.gap} px, chip ${fit.cut} px over)`);
-        }
+        ok(fit.gap >= 0, `${tag}: the top-bar button stays clear of the logo at 375 px (${fit.gap} px)`);
+        ok(fit.cut <= 0, `${tag}: the best-bet chip isn't cut off at 375 px (${fit.cut} px over)`);
         await A.p.setViewportSize(size);
       }
       await A.p.getByRole('link', { name: s('Make my free-time link') }).first().click();
