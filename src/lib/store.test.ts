@@ -151,6 +151,52 @@ describe("keep a Free Together result as a space (WCW-032)", () => {
     }
   });
 
+  it("never loses an overlap, whatever was marked: every span, 2 or 3 people, sparse to nearly free (2026-12-22)", async () => {
+    const { actions, getState } = await import("./store");
+    const { weekPlan } = await import("./plan");
+    const { addDays } = await import("./dates");
+    const { blockRange } = await import("./together");
+    const { daysOf, sharedBlocks, windows } = await import("./domain/together");
+    let seed = 7;
+    const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+    let checked = 0;
+    for (let k = 0; k < 120; k++) {
+      const link = { v: 1 as const, week: "2027-05-10", span: (["week", "fortnight", "weekends"] as const)[k % 3], people: [] as { name: string; free: boolean[] }[] };
+      const days = daysOf(link);
+      const chance = [0.1, 0.3, 0.6, 0.9][k % 4];
+      link.people = Array.from({ length: k % 5 === 0 ? 3 : 2 }, (_, i) => ({ name: `P${i}`, free: Array.from({ length: days.length * 4 }, () => rnd() < chance) }));
+      for (const old of getState().spaces.filter((x) => x.kind !== "personal")) actions.deleteSpace(old.id);
+      const id = actions.importTogether(link, k % 2);
+      const s = getState();
+      const sp = s.spaces.find((x) => x.id === id)!;
+      for (const w of windows(sharedBlocks(link.people), days)) {
+        // Block by block: a long overlap may be shown in two weeks' lists, but no hour of it may go missing.
+        for (let b = w.first; b <= w.last; b++) {
+          const { start, end } = blockRange(days, b);
+          const shown = [-7, -6, -5, -4, -3, -2, -1, 0].flatMap((d) => weekPlan(s, sp, addDays(days[Math.floor(b / 4)], d), 2, undefined, 0).flatMap((x) => x.windows));
+          expect(shown.some((x) => x.kind === "confirmed" && x.start <= start && x.end >= end), `link ${k}, block ${b}`).toBe(true);
+          checked++;
+        }
+      }
+    }
+    expect(checked).toBeGreaterThan(500);
+  });
+
+  it("still has the overlap after the space moved into an account and came back (2026-12-22)", async () => {
+    const { actions, getState, emptyState } = await import("./store");
+    const { weekPlan } = await import("./plan");
+    const { diffState } = await import("./cloud/diff");
+    const both = { v: 1 as const, week: "2027-05-10", people: [{ name: "Ana", free: week([2, 10, 22]) }, { name: "Petr", free: week([2, 10, 22]) }] };
+    const id = actions.importTogether(both, 0);
+    const s = getState();
+    const sp = s.spaces.find((x) => x.id === id)!;
+    // First sign-in uploads what is on the device: both people's times go, also the one without an account.
+    const sent = new Set(diffState(emptyState(), s).filter((o) => o.kind === "availability" && o.op === "put").map((o) => o.id));
+    const kept = { ...s, availability: s.availability.filter((a) => sent.has(a.id)) };
+    for (const m of sp.members) expect(kept.availability.filter((a) => a.memberId === m.id && a.status === "free")).toHaveLength(3);
+    expect(weekPlan(kept, sp, "2027-05-10", 2, undefined, 0).flatMap((d) => d.windows)).toHaveLength(3);
+  });
+
   it("adds a space for someone already set up, keeping their name", async () => {
     const { actions, getState } = await import("./store");
     actions.completeOnboarding("Me Myself", null);
