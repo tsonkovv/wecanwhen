@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { emptyState, type State } from "../store";
 import { diffState, enqueue, mergePending, remapSpace, sortForFlush } from "./diff";
-import { availabilityRow, expenseArgs, othersWithAccount, pollRows, rowsToLocal, taskRow, type CloudRows } from "./mapping";
+import { availabilityRow, expenseArgs, mealRow, mealTemplateRow, othersWithAccount, pollRows, rowsToLocal, taskRow, type CloudRows } from "./mapping";
 
 const U = "00000000-0000-0000-0000-0000000000a1"; // me (account)
 const S = "00000000-0000-0000-0000-00000000000s"; // space
@@ -47,6 +47,19 @@ describe("rows -> local", () => {
     ] }), U);
     expect(data.events[0].rsvp).toEqual({ me: "going", [JAMIE]: "maybe" });
     expect(rowsToLocal(rows({ events: [ev] }), U).data.events[0].rsvp).toBeUndefined();
+  });
+
+  it("meals go up with member rows and come back as 'me'; a row this app can't read is left out (WCW-212)", () => {
+    const me = { [S]: MY };
+    const meal = { id: "d1", spaceId: S, eventId: "e1", date: "2026-12-22", title: "Goulash", source: "gulas", portions: [{ memberId: "me", n: 1 }, { memberId: JAMIE, n: 1.5 }], ingredients: [{ k: "beef", name: "Beef", qty: 150, unit: "g" as const }], listed: 2.5, cooks: ["me"], cookedAt: Date.parse("2026-12-22T19:00:00Z"), kcal: 700, expenseId: "x1", createdAt: 0 };
+    const own = { id: "t1", spaceId: S, title: "Soup", ingredients: [], serves: 2, method: "Boil it.", createdAt: 0 };
+    const row = mealRow(meal, me);
+    expect(row.portions[0].memberId).toBe(MY);
+    expect(row.cooks).toEqual([MY]);
+    const at = { created_at: "1970-01-01T00:00:00Z" };
+    const { data } = rowsToLocal(rows({ meals: [{ ...row, ...at }, { ...row, id: "bad", portions: "two" as never }], mealTemplates: [{ ...mealTemplateRow(own), ...at }] }), U);
+    expect(data.meals).toEqual([meal]);
+    expect(data.mealTemplates).toEqual([own]);
   });
 
   it("translates my member row to 'me' and keeps me first", () => {
