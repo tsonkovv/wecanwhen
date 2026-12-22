@@ -67,6 +67,21 @@ const settle = (p) => p.waitForTimeout(700);
       await A.p.locator('h1').first().waitFor();
       ok((await A.p.getAttribute('html', 'lang')) === lang, `${tag}: homepage is lang=${lang}`);
       await shot('1-home', A.p);
+      // WCW-210: longer words must still fit where the English ones do (375 px is the narrowest phone that shows the wordmark).
+      if (form === 'phone') {
+        const size = A.p.viewportSize();
+        await A.p.setViewportSize({ width: 375, height: size.height });
+        const fit = await A.p.evaluate(() => {
+          const chip = document.querySelector('.lp-story-best');
+          return {
+            gap: document.querySelector('.lp-top-cta').getBoundingClientRect().left - document.querySelector('.lp-logo-word').getBoundingClientRect().right,
+            cut: chip.scrollWidth - chip.clientWidth,
+          };
+        });
+        ok(fit.gap >= 0, `${tag}: the top-bar button stays clear of the logo at 375 px (${Math.round(fit.gap)} px)`);
+        ok(fit.cut <= 0, `${tag}: the best-bet chip isn't cut off at 375 px`);
+        await A.p.setViewportSize(size);
+      }
       await A.p.getByRole('link', { name: s('Make my free-time link') }).first().click();
       await A.p.waitForURL(/\/t(\?|$)/);
       await A.p.locator('form.ft-form').waitFor();
