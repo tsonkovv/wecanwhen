@@ -14,6 +14,14 @@ export function budgetInUse(
   return s.budgets.some((b) => b.spaceId === spaceId && b.monthlyMinor > 0) || s.expenses.some((e) => e.spaceId === spaceId);
 }
 
+/**
+ * WCW-216: without Pro the budget card is only a lock, so a first cost on Free must not
+ * put it on Today (you wrote a cost and got an ad). It shows once a budget was really set.
+ */
+export function budgetOnToday(s: Parameters<typeof budgetInUse>[0], spaceId: string | undefined, pro: boolean): boolean {
+  return budgetInUse(pro ? s : { budgets: s.budgets, expenses: [] }, spaceId);
+}
+
 /** Item 5: the "Share a monthly budget too?" nudge waits for the first cost in that space. */
 export function hasExpense(s: { expenses: { spaceId: string }[] }, spaceId: string | undefined): boolean {
   return !!spaceId && s.expenses.some((e) => e.spaceId === spaceId);

@@ -21,7 +21,7 @@ import { msg } from "./i18n/msg";
 export const TOUR: GuideStep[] = [
   { title: msg("Welcome, {name}"), body: msg("Here’s where everything lives. It takes 20 seconds, and you can skip any time.") },
   { target: "nav-today", title: msg("Today"), body: msg("Your day at a glance: the next time you’re all free, what’s coming up and what’s due.") },
-  { target: "add", title: msg("Add anything"), body: msg("Plans, tasks, polls, notes and expenses. One tap, from any screen.") },
+  { target: "add", title: msg("Add anything"), body: msg("Plans, tasks, polls, notes and costs. One tap, from any screen.") },
   { target: "nav-calendar", title: msg("Calendar and Find time"), body: msg("See the week, then mark free and busy to find the hours that work for everyone.") },
   { target: "nav-spaces", title: msg("Your spaces"), body: msg("One for your partner, your home, your friends or a trip. Each keeps its own plans, lists and costs.") },
   { target: "nav-you", title: msg("You"), body: msg("Settings, backups, and this tour whenever you want it again.") },

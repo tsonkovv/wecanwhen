@@ -29,7 +29,7 @@ import { StreakRow } from "@/components/today/Streak";
 import { hasCompany, hasMarkedTime, spaceToFill } from "@/lib/inviteFirst";
 import { budgetSpace } from "@/components/app/Budget";
 import { SIMPLIFY } from "@/lib/simplify";
-import { budgetInUse } from "@/lib/domain/simplify";
+import { budgetOnToday } from "@/lib/domain/simplify";
 import { TodayWidget, type WidgetCtx } from "@/components/today/Widgets";
 import "@/components/today/today.css";
 import { fmtDateLong, greeting, todayISO } from "@/lib/dates";
@@ -82,7 +82,7 @@ export default function TodayPage() {
     ...(!budgetPro && !proAsks ? ["budget" as const] : []),
     // Simplify ship-now item 5 (WCW-185): no budget card on Today until the space uses money
     // (a budget set or a cost added). A space that already has either keeps its card.
-    ...(SIMPLIFY && !budgetInUse(s, budgetSpace(s)?.id) ? ["budget" as const] : []),
+    ...(SIMPLIFY && !budgetOnToday(s, budgetSpace(s)?.id, budgetPro) ? ["budget" as const] : []),
     ...(!isOn(prefs, "polls") ? ["polls" as const] : []),
     ...(!isOn(prefs, "shopping") ? ["shopping" as const] : []),
     ...(!isOn(prefs, "expenses") ? ["balances" as const] : []),

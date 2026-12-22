@@ -29,6 +29,7 @@ import type { IconName } from "@/components/Icon";
 import { tipDone } from "@/lib/tips";
 import { formatMoney, type Currency } from "@/lib/domain/money";
 import { haptic } from "@/lib/prefs";
+import { spaceCurrency } from "@/lib/domain/costs";
 import { actions, memberAvatar, memberName, ME, type Expense, type Space, type State } from "@/lib/store";
 import { useSpacePro } from "@/lib/todayPro";
 import { BudgetFields, draftFrom, readDraft, type BudgetDraft } from "@/components/app/BudgetFields";
@@ -52,11 +53,7 @@ export function budgetSpace(s: State): Space | undefined {
 const loc = () => formatLocale();
 
 /** Currency for a new budget: the one most of this space's costs use, else the profile's. */
-function likelyCurrency(s: State, spaceId: string): Currency {
-  const n = new Map<Currency, number>();
-  for (const e of s.expenses) if (e.spaceId === spaceId) n.set(e.currency, (n.get(e.currency) ?? 0) + 1);
-  return [...n].sort((a, b) => b[1] - a[1])[0]?.[0] ?? s.profile.currency;
-}
+const likelyCurrency = (s: State, spaceId: string): Currency => spaceCurrency(s.expenses, spaceId, s.profile.currency);
 
 function cats(s: State, sp: Space, currency: Currency, categories: readonly BudgetCategory[], month = monthOf(todayISO())): CategoryScore[] {
   try {
@@ -333,7 +330,7 @@ export function BudgetBoard({ s, sp, place }: { s: State; sp: Space; place: "tod
   const addTo = (c: { id: string; name: string }) => {
     haptic("tap");
     tipDone("budget-line");
-    add("expense", c.id === OTHER_ID ? { spaceId: sp.id } : { spaceId: sp.id, title: c.name });
+    add("expense", c.id === OTHER_ID ? { spaceId: sp.id, stay: true } : { spaceId: sp.id, title: c.name, stay: true });
   };
   const openCost = (e: Expense) => { haptic("tap"); add("expense", { spaceId: sp.id, expenseId: e.id }); };
 
@@ -478,7 +475,7 @@ export function BudgetBoard({ s, sp, place }: { s: State; sp: Space; place: "tod
         )}
 
         <HStack gap={2} wrap="wrap">
-          {!isPast && <Button label={tr("Add cost")} variant="secondary" icon={<Icon icon={glyph("plus")} />} onClick={() => add("expense", { spaceId: sp.id })} />}
+          {!isPast && <Button label={tr("Add cost")} variant="secondary" icon={<Icon icon={glyph("plus")} />} onClick={() => add("expense", { spaceId: sp.id, stay: true })} />}
           {categories.length === 0 && <Button variant="secondary" label={tr("Split into rent, bills, groceries")} onClick={open} />}
           {place === "today" && <Button variant="ghost" label={monthCosts.length > recent.length ? trn(monthCosts.length, "See all {n} cost", "See all {n} costs") : tr("All costs")} endContent={<Icon icon={glyph("arrowRight")} />} href={`/app/space?id=${sp.id}&tab=money`} />}
         </HStack>

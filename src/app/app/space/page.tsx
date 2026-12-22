@@ -54,6 +54,11 @@ import { atLocal, fmtDayShort, fmtTime, fmtTimeRange, hhmmFromMs, isoFromMs, sta
 import { InviteCard } from "@/components/app/InviteCard";
 import { hueFor } from "@/components/ui/spaceHue";
 import { balances, formatMoney, suggestSettlements, type Currency } from "@/lib/domain/money";
+import { costTotals, newestFirst } from "@/lib/domain/costs";
+import { monthOf } from "@/lib/domain/budget";
+import { useSpacePro } from "@/lib/todayPro";
+import { useShowJustAdded } from "@/lib/justAdded";
+import { RollingNumber } from "@/components/ui/RollingNumber";
 import { nudgeText, payBackText } from "@/lib/shareText";
 import { BudgetBoard } from "@/components/app/Budget";
 import { memberCap } from "@/lib/domain/entitlements";
@@ -62,7 +67,7 @@ import { votesHidden } from "@/lib/domain/pollEdit";
 import { billingEnv } from "@/lib/billing";
 import { useHasPro } from "@/lib/pro";
 import { TrialLine } from "@/components/app/ProExperiment";
-import { ActionError, actions, getState, memberAvatar, memberName, memberRemovalBlock, spaceById, spaceMemberCap, useAppState, ME, type Poll, type ShopItem, type Space, type State, type Task } from "@/lib/store";
+import { ActionError, actions, getState, memberAvatar, memberName, memberRemovalBlock, spaceById, spaceMemberCap, useAppState, ME, type Expense, type Poll, type Settlement, type ShopItem, type Space, type State, type Task } from "@/lib/store";
 import { createInviteLink, InviteError } from "@/lib/cloud/sync";
 import { withInviteNames } from "@/lib/domain/inviteLink";
 import { inviteMessage } from "@/lib/inviteText";
@@ -111,7 +116,9 @@ function SpaceInner({ id, requested }: { id: string | null; requested: TabKey | 
     ? [
         { k: "shopping", label: tr("Shopping"), feature: "shopping", end: count(s.shopping.filter((x) => x.spaceId === sp.id && !x.done).length) },
         { k: "tasks", label: tr("Tasks"), end: count(s.tasks.filter((x) => x.spaceId === sp.id && !x.done).length) },
-        ...(isShared ? [{ k: "polls" as TabKey, label: tr("Polls"), feature: "polls" as Feature, end: count(s.polls.filter((p) => p.spaceId === sp.id && !p.confirmedOptionId).length) }, { k: "money" as TabKey, label: tr("Expenses"), feature: "expenses" as Feature }] : []),
+        ...(isShared ? [{ k: "polls" as TabKey, label: tr("Polls"), feature: "polls" as Feature, end: count(s.polls.filter((p) => p.spaceId === sp.id && !p.confirmedOptionId).length) }] : []),
+        // Costs are free for everyone, also for one person on their own (WCW-216).
+        { k: "money", label: tr("Costs"), feature: "expenses" },
         { k: "notes", label: tr("Notes"), feature: "notes" },
         ...(isShared ? [{ k: "people" as TabKey, label: tr("People") }] : []),
       ]
@@ -121,6 +128,8 @@ function SpaceInner({ id, requested }: { id: string | null; requested: TabKey | 
   const preferred: TabKey = sp?.kind === "friends" ? "polls" : "shopping";
   const fallback: TabKey = tabs.some((t) => t.k === preferred) ? preferred : "tasks";
   const [tab, setTab] = useState<TabKey>(requested && tabs.some((t) => t.k === requested) ? requested : fallback);
+  // Added from the + sheet: the new cost or note is brought into view and tinted once (WCW-216).
+  useShowJustAdded();
   // Every tab shows its name until each has been opened once on this device (review 2026-12-16).
   const learning = useTabsLearning(tab, tabs.map((t) => t.k));
 
@@ -493,11 +502,47 @@ function pollStamp(p: Poll) {
   return { top: p.deadline ? tr("Closes") : tr("Sent"), big: d.day, bottom: d.month };
 }
 
+/** How many costs the list shows before "See all": the settle-up part stays within reach. */
+const COSTS_SHOWN = 8;
+
+/** The top of Costs, free for everyone: the total, this month's part, and where you stand. */
+function CostsSummary({ expenses, settlements, alone }: { expenses: Expense[]; settlements: Settlement[]; alone: boolean }) {
+  const loc = formatLocale();
+  const totals = costTotals(expenses, monthOf(todayISO()));
+  return (
+    <Card padding={4} data-testid="costs-summary" data-list-top="">
+      <VStack gap={3}>
+        {totals.map((t) => {
+          const fmt = (n: number) => formatMoney({ amountMinor: n, currency: t.currency }, loc);
+          let mine: number | null = null;
+          if (!alone) { try { mine = balances(t.currency, expenses, settlements).get(ME) ?? 0; } catch { /* a damaged split: the list still shows it */ } }
+          return (
+            <VStack key={t.currency} gap={1}>
+              <Text type="label" color="secondary">{tr("Total")}</Text>
+              <HStack gap={2} vAlign="end" justify="between" wrap="wrap">
+                <Heading level={2} type="display-3"><RollingNumber value={fmt(t.allMinor)} /></Heading>
+                <Text color="secondary" hasTabularNumbers>{tr("{amount} this month", { amount: fmt(t.monthMinor) })}</Text>
+              </HStack>
+              {mine !== null && <Text weight="semibold" hasTabularNumbers>{mine > 0 ? tr("You get back {amount}", { amount: fmt(mine) }) : mine < 0 ? tr("You owe {amount}", { amount: fmt(-mine) }) : tr("You’re even")}</Text>}
+            </VStack>
+          );
+        })}
+      </VStack>
+    </Card>
+  );
+}
+
 function Money({ s, sp }: { s: State; sp: Space }) {
   const add = useAdd();
   const undo = useUndoToast();
-  const expenses = s.expenses.filter((e) => e.spaceId === sp.id);
+  const expenses = newestFirst(s.expenses.filter((e) => e.spaceId === sp.id));
   const settlements = s.settlements.filter((e) => e.spaceId === sp.id);
+  const alone = sp.members.length < 2;
+  const [all, setAll] = useState(false);
+  const shown = all || expenses.length <= COSTS_SHOWN + 2 ? expenses : expenses.slice(0, COSTS_SHOWN);
+  // Free sees the list, the total and the balance first; the budget (Pro) leads only where one is set up and open.
+  const pro = useSpacePro(sp.id);
+  const budgetFirst = pro && s.budgets.some((b) => b.spaceId === sp.id && b.monthlyMinor > 0);
   const currencies = [...new Set([...expenses.map((e) => e.currency), ...settlements.map((x) => x.currency)])] as Currency[];
   const loc = formatLocale();
   const fmt = (n: number, c: Currency) => formatMoney({ amountMinor: n, currency: c }, loc);
@@ -528,12 +573,42 @@ function Money({ s, sp }: { s: State; sp: Space }) {
   const paymentActions = (id: string): ItemAction[] => [{ id: "delete", label: tr("Delete payment"), short: tr("Delete"), icon: "trash", isDestructive: true, onSelect: () => dropPayment(id) }];
   return (
     <>
-      <Button variant="primary" size="lg" width="100%" label={tr("Split a cost")} icon={<Icon icon={glyph("plus")} />} onClick={() => add("expense", { spaceId: sp.id, inSpace: true })} />
-      <BudgetBoard s={s} sp={sp} place="space" />
+      {expenses.length > 0 && <CostsSummary expenses={expenses} settlements={settlements} alone={alone} />}
+      <Button variant="primary" size="lg" width="100%" label={tr("Add a cost")} icon={<Icon icon={glyph("plus")} />} onClick={() => add("expense", { spaceId: sp.id, inSpace: true })} />
+      {budgetFirst && <BudgetBoard s={s} sp={sp} place="space" />}
       {expenses.length === 0 && (
-        <Card variant="muted"><EmptyState isCompact title={tr("No shared costs yet")} description={tr("WeCanWhen keeps track of who owes whom. It never moves money.")} /></Card>
+        <Card variant="muted"><EmptyState isCompact title={tr("No costs yet")} description={alone ? tr("Add what you spend: the list and the total build up here.") : tr("Add what you pay for: everyone here sees the list, the total and where each of you stands. WeCanWhen never moves money.")} /></Card>
       )}
-      {currencies.map((c) => {
+      {expenses.length > 0 && (
+        <VStack gap={3}>
+          <SectionHeader title={tr("All costs")} />
+          <Card padding={0}>
+            <HoldMenu actionsFor={expenseActions} label={(id) => tr("Actions for {title}", { title: expenses.find((e) => e.id === id)?.title ?? "" })}>
+            <List hasDividers aria-label={tr("All costs")}>
+              {shown.map((e) => (
+                <ListItem
+                  key={e.id}
+                  itemKey={e.id}
+                  {...holdKey(e.id)}
+                  swipe={swipeFor(e.id, expenseActions(e.id))}
+                  onClick={() => add("expense", { expenseId: e.id })}
+                  label={<Text weight="semibold">{e.title}</Text>}
+                  description={<Text type="supporting" color="secondary">{`${e.paidBy === ME ? tr("You paid") : tr("{name} paid", { name: nameOf(s, e.paidBy) })} · ${alone ? "" : `${splitWays(e.shares.length)} · `}${fmtDayShort(atLocal(e.date, "12:00"))}`}</Text>}
+                  endContent={
+                    <HStack gap={1} vAlign="center">
+                      <Text weight="semibold" hasTabularNumbers>{fmt(e.totalMinor, e.currency)}</Text>
+                      <MoreButton label={tr("More for {title}", { title: e.title })} actions={expenseActions(e.id)} />
+                    </HStack>
+                  }
+                />
+              ))}
+            </List>
+            </HoldMenu>
+          </Card>
+          {shown.length < expenses.length && <HStack><Button variant="ghost" label={trn(expenses.length, "See all {n} cost", "See all {n} costs")} onClick={() => { haptic("tap"); setAll(true); }} /></HStack>}
+        </VStack>
+      )}
+      {(!alone || settlements.length > 0) && currencies.map((c) => {
         const bal = balances(c, expenses, settlements);
         const sugg = suggestSettlements(c, bal);
         const settled = [...bal].every(([, v]) => v === 0);
@@ -587,34 +662,6 @@ function Money({ s, sp }: { s: State; sp: Space }) {
           </VStack>
         );
       })}
-      {expenses.length > 0 && (
-        <VStack gap={3}>
-          <SectionHeader title={tr("Expenses")} />
-          <Card padding={0}>
-            <HoldMenu actionsFor={expenseActions} label={(id) => tr("Actions for {title}", { title: expenses.find((e) => e.id === id)?.title ?? "" })}>
-            <List hasDividers>
-              {expenses.map((e) => (
-                <ListItem
-                  key={e.id}
-                  itemKey={e.id}
-                  {...holdKey(e.id)}
-                  swipe={swipeFor(e.id, expenseActions(e.id))}
-                  onClick={() => add("expense", { expenseId: e.id })}
-                  label={<Text weight="semibold">{e.title}</Text>}
-                  description={<Text type="supporting" color="secondary">{`${e.paidBy === ME ? tr("You paid") : tr("{name} paid", { name: nameOf(s, e.paidBy) })} · ${splitWays(e.shares.length)} · ${fmtDayShort(atLocal(e.date, "12:00"))}`}</Text>}
-                  endContent={
-                    <HStack gap={1} vAlign="center">
-                      <Text weight="semibold" hasTabularNumbers>{fmt(e.totalMinor, e.currency)}</Text>
-                      <MoreButton label={tr("More for {title}", { title: e.title })} actions={expenseActions(e.id)} />
-                    </HStack>
-                  }
-                />
-              ))}
-            </List>
-            </HoldMenu>
-          </Card>
-        </VStack>
-      )}
       {settlements.length > 0 && (
         <VStack gap={3}>
           <SectionHeader title={tr("Payments recorded")} />
@@ -637,6 +684,7 @@ function Money({ s, sp }: { s: State; sp: Space }) {
           </Card>
         </VStack>
       )}
+      {!budgetFirst && !(alone && sp.kind === "personal") && <BudgetBoard s={s} sp={sp} place="space" />}
       <AlertDialog
         isOpen={!!paying}
         onOpenChange={(o) => !o && setPaying(null)}

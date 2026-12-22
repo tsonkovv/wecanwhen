@@ -10,7 +10,7 @@ export const ADD_KINDS: { k: AddKind; label: string; title: string; hint: string
   { k: "task", label: msg("Task"), title: msg("New task"), hint: msg("Something to get done"), icon: "checkCircle", hue: "green" },
   { k: "shopping", label: msg("Shopping"), title: msg("Add to the list"), hint: msg("Things to buy"), icon: "cart", hue: "blue", feature: "shopping" },
   { k: "poll", label: msg("Poll"), title: msg("New poll"), hint: msg("Let everyone vote"), icon: "poll", hue: "orange", feature: "polls" },
-  { k: "expense", label: msg("Expense"), title: msg("Split a cost"), hint: msg("Who paid, who owes"), icon: "coins", hue: "yellow", feature: "expenses" },
+  { k: "expense", label: msg("Costs"), title: msg("Add a cost"), hint: msg("Who paid, and for what"), icon: "coins", hue: "yellow", feature: "expenses" },
   { k: "note", label: msg("Note"), title: msg("New note"), hint: msg("Codes, ideas, lists"), icon: "note", hue: "pink", feature: "notes" },
 ];
 

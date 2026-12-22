@@ -149,7 +149,7 @@ export default function JoinPage() {
                     status={msg ? { type: "error", message: msg } : undefined}
                   />
                   <Button type="submit" variant="primary" size="lg" width="100%" label={tr("Join space")} isLoading={busy} isDisabled={!name.trim()} />
-                  <Text type="supporting" color="secondary" textWrap="pretty">{tr("Members of a space see its calendar, lists, polls and expenses. Your personal space stays private.")}</Text>
+                  <Text type="supporting" color="secondary" textWrap="pretty">{tr("Members of a space see its calendar, lists, polls and costs. Your personal space stays private.")}</Text>
                 </VStack>
               </form>
             </Card>

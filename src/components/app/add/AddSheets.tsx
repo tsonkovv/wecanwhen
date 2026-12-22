@@ -19,6 +19,7 @@ import { momentFeel } from "@/lib/moments";
 import { withMark } from "@/components/ui/MomentMark";
 import { useAppState } from "@/lib/store";
 import { AddForm, type AddKind, type AddOptions, type Added } from "./AddForms";
+import { markJustAdded } from "@/lib/justAdded";
 import { ADD_KINDS, visibleKinds } from "./kinds";
 import { msg, tr, useI18n } from "@/lib/i18n";
 import { haptic, usePrefs } from "@/lib/prefs";
@@ -47,13 +48,21 @@ export default function AddSheets({ step, setStep, opts, nonce }: { step: "pick"
     const kind = step !== "pick" && step !== null && editingKind(opts) !== step ? step : null;
     if (kind) momentFeel(kind);
     setStep(null);
+    // A cost or a note isn't on the screen you came from, so you land on its list with the new
+    // row in view (WCW-216). The budget card shows its own costs, so adding from it stays put.
+    const lands = !!a.landOn && !opts.stay;
+    if (lands) {
+      const here = window.location.pathname.replace(/\/$/, "") + window.location.search;
+      if (here !== a.href) router.push(a.href);
+      markJustAdded(a.landOn!);
+    }
     const dismiss = showToast({
       body: withMark(kind, a.message),
       uniqueID: "added",
       endContent: (
         <HStack gap={1}>
           {a.undo && <Button label={tr("Undo")} variant="ghost" size="md" onClick={() => { a.undo?.(); dismiss(); }} />}
-          <Button label={tr("View")} variant="ghost" size="md" onClick={() => { dismiss(); router.push(a.href); }} />
+          {!lands && <Button label={tr("View")} variant="ghost" size="md" onClick={() => { dismiss(); router.push(a.href); }} />}
         </HStack>
       ),
     });

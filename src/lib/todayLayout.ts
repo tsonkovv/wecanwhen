@@ -24,7 +24,7 @@ export const WIDGET_META: Record<Widget, { label: string; hint: string }> = {
   tasks: { label: msg("To do"), hint: msg("One-off tasks, soonest first") },
   chores: { label: msg("Chores"), hint: msg("Repeating jobs and whose turn it is") },
   shopping: { label: msg("Shopping"), hint: msg("What’s left to buy") },
-  balances: { label: msg("Balances"), hint: msg("Who owes whom") },
+  balances: { label: msg("Costs"), hint: msg("What you spent and where you stand") },
   together: { label: msg("Free Together link"), hint: msg("Ask anyone, no app needed") },
   shifts: { label: msg("Timeline"), hint: msg("Your week, and today hour by hour") },
   photos: { label: msg("Photo of the day"), hint: msg("One photo a day from each of you") },
@@ -39,10 +39,10 @@ export type LayoutKind = "couple" | "household" | "friends" | "none";
 const D = (show: Widget[]): TodayLayout => ({ order: [...show, ...WIDGETS.filter((w) => !show.includes(w))], hidden: WIDGETS.filter((w) => !show.includes(w)) });
 
 export const DEFAULT_LAYOUTS: Record<LayoutKind, TodayLayout> = {
-  couple: D(["next", "shifts", "tonight", "budget", "photos", "upcoming", "polls", "tasks", "shopping"]),
+  couple: D(["next", "shifts", "tonight", "budget", "photos", "upcoming", "polls", "tasks", "shopping", "balances"]),
   household: D(["next", "shifts", "chores", "shopping", "budget", "photos", "tasks", "upcoming", "balances"]),
   friends: D(["next", "shifts", "polls", "photos", "tonight", "upcoming", "balances", "together"]),
-  none: D(["next", "shifts", "together", "upcoming", "tasks", "shopping"]),
+  none: D(["next", "shifts", "together", "upcoming", "tasks", "shopping", "balances"]),
 };
 
 /** couple → couple; household and family → household; friends, travel and custom → friends. */

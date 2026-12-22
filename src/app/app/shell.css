@@ -593,3 +593,10 @@ html[data-motion="reduced"] .main.setup-grow { animation: none; }
 /* What-if sheet actions: side by side, stacked (primary on top) under 360 px so neither label is cut. */
 .whatif-actions { display: flex; gap: var(--spacing-2, 8px); }
 @media (max-width: 359px) { .whatif-actions { flex-direction: column-reverse; } }
+
+@layer app {
+  /* The row you just added, tinted once when you land on its list (WCW-216). */
+  .is-just-added { animation: just-added 2.4s ease-out; }
+  @keyframes just-added { 0%, 45% { background: var(--color-background-green); } }
+}
+@media (prefers-reduced-motion: reduce) { .is-just-added { animation-timing-function: step-end !important; } }

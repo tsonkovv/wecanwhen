@@ -83,6 +83,10 @@ export interface CloudLink { userId: string; me: Record<string, string> }
 
 const KEY = "wcw-data-v1";
 
+/** Set once a currency was picked on this device (at setup or on You), so nothing changes it later (WCW-216). */
+const CURRENCY_CHOSEN = "wcw-currency-chosen";
+export const currencyChosen = (): boolean => { try { return localStorage.getItem(CURRENCY_CHOSEN) === "1"; } catch { return false; } };
+
 export const emptyState = (): State => ({
   v: CURRENT_SCHEMA,
   profile: { name: "", onboarded: false, currency: "EUR" },
@@ -422,6 +426,7 @@ export const actions = {
     update((s) => ({ profile: { ...s.profile, avatar } }));
   },
   setCurrency(currency: Currency) {
+    try { localStorage.setItem(CURRENCY_CHOSEN, "1"); } catch { /* blocked storage: asked again next time, harmless */ }
     update((s) => ({ profile: { ...s.profile, currency } }));
   },
   setActiveSpace(id: string | null) {
@@ -1023,6 +1028,7 @@ export const actions = {
     replaceState(emptyState());
     forgetBuys();
     forgetSeen();
+    try { localStorage.removeItem(CURRENCY_CHOSEN); } catch { /* nothing to clear */ }
   },
 
   /** Clearly labelled demo data: fictional people, current week. */

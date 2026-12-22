@@ -23,12 +23,14 @@ import { List, ListItem } from "@astryxdesign/core/List";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
 import { useAdd } from "@/components/app/add/AddSheet";
+import { costTotals } from "@/lib/domain/costs";
+import { monthOf } from "@/lib/domain/budget";
 import { BudgetBoard, budgetSpace } from "@/components/app/Budget";
 import { glyph } from "@/components/ui/glyph";
 import { SectionHeader, Tile, useShopMenu, useShopRows, useTaskMenu, useTaskRows } from "@/components/ui/kit";
 import { HoldMenu } from "@/components/ui/ItemMenu";
 import { hueFor } from "@/components/ui/spaceHue";
-import { addDays, atLocal, dayBounds, fmtDayShort, fmtHours, fmtTime, isoFromMs, parseISODate, fmtTimeRange } from "@/lib/dates";
+import { addDays, atLocal, dayBounds, fmtDayShort, fmtHours, fmtTime, isoFromMs, parseISODate, fmtTimeRange, todayISO } from "@/lib/dates";
 import { balances, formatMoney, type Currency } from "@/lib/domain/money";
 import { needsDecision } from "@/lib/domain/pollLoop";
 import { isRepeat } from "@/lib/domain/repeat";
@@ -272,63 +274,53 @@ function Shopping({ s }: WidgetCtx) {
   );
 }
 
-/** Your own net position per space and currency: positive = you get money back. */
-export function myBalances(s: State): { spaceId: string; currency: Currency; amountMinor: number }[] {
-  const out: { spaceId: string; currency: Currency; amountMinor: number }[] = [];
-  const spaces = s.spaces.filter((x) => x.kind !== "personal" && (!s.activeSpaceId || x.id === s.activeSpaceId));
-  for (const sp of spaces) {
+/** One line per space and currency with costs: where you stand (positive = you get money back) and this month's total. */
+export function costRows(s: State, month: string): { spaceId: string; currency: Currency; mineMinor: number; monthMinor: number; alone: boolean }[] {
+  const out: ReturnType<typeof costRows> = [];
+  for (const sp of s.spaces.filter((x) => !s.activeSpaceId || x.id === s.activeSpaceId)) {
     const ex = s.expenses.filter((e) => e.spaceId === sp.id);
     const st = s.settlements.filter((e) => e.spaceId === sp.id);
-    const currencies = new Set<Currency>([...ex.map((e) => e.currency), ...st.map((x) => x.currency)]);
-    for (const c of currencies) {
-      try {
-        const v = balances(c, ex, st).get(ME) ?? 0;
-        if (v !== 0) out.push({ spaceId: sp.id, currency: c, amountMinor: v });
-      } catch { /* a damaged split shows on the space's own Expenses tab */ }
+    for (const t of costTotals(ex, month)) {
+      let mineMinor = 0;
+      try { mineMinor = balances(t.currency, ex, st).get(ME) ?? 0; } catch { /* a damaged split shows on the space's own Costs tab */ }
+      out.push({ spaceId: sp.id, currency: t.currency, mineMinor, monthMinor: t.monthMinor, alone: sp.members.length < 2 });
     }
   }
-  return out.sort((a, b) => Math.abs(b.amountMinor) - Math.abs(a.amountMinor));
+  return out.sort((a, b) => Math.abs(b.mineMinor) - Math.abs(a.mineMinor) || b.monthMinor - a.monthMinor);
 }
 
 /** Balances count every cost not settled yet; the budget card counts this month only. Say so where both show. */
 export const BALANCE_SCOPE = msg("Everything not settled yet, from any month.");
 
+/** Costs on Today, free for everyone (WCW-216): your balance, or this month's total when you are even or alone. */
 function Balances({ s }: WidgetCtx) {
-  const anyCosts = s.expenses.some((e) => s.spaces.some((x) => x.id === e.spaceId && x.kind !== "personal" && (!s.activeSpaceId || x.id === s.activeSpaceId)));
-  if (!anyCosts) return null;
-  const rows = myBalances(s);
+  const rows = costRows(s, monthOf(todayISO()));
+  if (!rows.length) return null;
   const loc = formatLocale();
   const money = (n: number, c: Currency) => formatMoney({ amountMinor: Math.abs(n), currency: c }, loc);
   return (
-    <Section id="bal" title={tr("Balances")}>
-      {rows.length === 0 ? (
-        <Card variant="muted" padding={4}>
-          <HStack gap={3} vAlign="center">
-            <Tile hue="green"><Icon icon={glyph("check")} /></Tile>
-            <Text weight="semibold">{tr("You’re all settled up")}</Text>
-          </HStack>
-        </Card>
-      ) : (
-        <>
-        <Text type="supporting" color="secondary" className="balance-scope">{tr(BALANCE_SCOPE)}</Text>
-        <Card padding={0}>
-          <List hasDividers>
-            {rows.slice(0, 4).map((r) => (
+    <Section id="bal" title={tr("Costs")}>
+      {rows.some((r) => r.mineMinor !== 0) && <Text type="supporting" color="secondary" className="balance-scope">{tr(BALANCE_SCOPE)}</Text>}
+      <Card padding={0}>
+        <List hasDividers>
+          {rows.slice(0, 4).map((r) => {
+            const sp = spaceById(s, r.spaceId);
+            const open = r.mineMinor !== 0;
+            return (
               <ListItem
                 key={`${r.spaceId}-${r.currency}`}
                 href={`/app/space?id=${r.spaceId}&tab=money`}
-                startContent={<Tile hue={r.amountMinor > 0 ? "green" : "orange"}><Icon icon={glyph("coins")} /></Tile>}
-                label={<Text weight="semibold">{spaceById(s, r.spaceId)?.name ?? ""}</Text>}
+                startContent={<Tile hue={r.mineMinor < 0 ? "orange" : "green"}><Icon icon={glyph(open || r.alone ? "coins" : "check")} /></Tile>}
+                label={<Text weight="semibold">{sp ? spaceLabel(sp) : ""}</Text>}
                 // The name keeps the room: what it means goes under it, the amount alone on the right,
                 // so a long phrase ("dostaneš zpět …") never squeezes "Home" into "Ho / me" at 320 px.
-                description={<Text type="supporting" color="secondary">{r.amountMinor > 0 ? tr("you get back") : tr("you owe")}</Text>}
-                endContent={<Text weight="semibold" hasTabularNumbers className={`no-shrink ${r.amountMinor > 0 ? "money-pos" : "money-neg"}`}><RollingNumber value={money(r.amountMinor, r.currency)} /></Text>}
+                description={<Text type="supporting" color="secondary">{open ? (r.mineMinor > 0 ? tr("you get back") : tr("you owe")) : r.alone ? tr("spent this month") : tr("you’re even, spent this month")}</Text>}
+                endContent={<Text weight="semibold" hasTabularNumbers className={`no-shrink ${r.mineMinor > 0 ? "money-pos" : r.mineMinor < 0 ? "money-neg" : ""}`}><RollingNumber value={money(open ? r.mineMinor : r.monthMinor, r.currency)} /></Text>}
               />
-            ))}
-          </List>
-        </Card>
-        </>
-      )}
+            );
+          })}
+        </List>
+      </Card>
     </Section>
   );
 }
