@@ -24,7 +24,8 @@ export const guestVoteId = (key: string, name: string) => `${GUEST_PREFIX}${key}
 export const guestVoteName = (id: string) => id.slice(id.indexOf(":", GUEST_PREFIX.length) + 1);
 
 export const TOKEN = /^[A-Za-z0-9_-]{16,64}$/;
-export const voteLink = (origin: string, token: string) => `${origin}/vote#${token}`;
+/** `prefix` = the sharer's language ("/cs"), so the link preview is in it (WCW-211). */
+export const voteLink = (origin: string, token: string, prefix = "") => `${origin}${prefix}/vote#${token}`;
 
 export function rpcRequest(cfg: { url: string; key: string }, fn: "guest_poll" | "guest_poll_vote", args: Record<string, unknown>): { url: string; init: RequestInit } {
   const headers: Record<string, string> = { "Content-Type": "application/json", apikey: cfg.key };

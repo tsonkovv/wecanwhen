@@ -7,21 +7,25 @@ import { proHref } from "@/lib/domain/planIntent";
 import { getState, useAppState } from "@/lib/store";
 import { clearSetupPending, inSetup, setupPending } from "./setupFlag";
 import { growFromSetup } from "./setupGrow";
-import { tr, useLangReady } from "@/lib/i18n";
+import { tr, useI18n, useLangReady } from "@/lib/i18n";
 import { fullTitle, routeTitle } from "@/lib/routeTitle";
 import { useDocTitle } from "@/lib/useDocTitle";
 
 type OnboardingType = typeof import("./Onboarding").Onboarding;
 
 // Shaped like a screen (title, a line of text, cards) so the wait reads as "content is coming".
-const skeleton = (
-  <div className="skeleton-screen" aria-busy="true" aria-label="Loading">
-    <span className="skeleton skeleton-title" />
-    <span className="skeleton skeleton-line" />
-    <span className="skeleton skeleton-card" />
-    <span className="skeleton skeleton-card" />
-  </div>
-);
+function Skeleton() {
+  const { tr } = useI18n();
+  return (
+    <div className="skeleton-screen" aria-busy="true" aria-label={tr("Loading…")}>
+      <span className="skeleton skeleton-title" />
+      <span className="skeleton skeleton-line" />
+      <span className="skeleton skeleton-card" />
+      <span className="skeleton skeleton-card" />
+    </div>
+  );
+}
+const skeleton = <Skeleton />;
 
 // First run only: its forms, sign-in and dialogs stay out of every later app start.
 // Not React.lazy: Suspense holds revealed content back ~300 ms, which a first

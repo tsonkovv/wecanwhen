@@ -28,6 +28,7 @@ describe("guest poll (WCW-153)", () => {
 
   it("builds the link and requests without credentials", () => {
     expect(voteLink("https://wecanwhen.app", "abcDEF0123456789_-")).toBe("https://wecanwhen.app/vote#abcDEF0123456789_-");
+    expect(voteLink("https://wecanwhen.app", "abc", "/cs")).toBe("https://wecanwhen.app/cs/vote#abc");
     expect(TOKEN.test("abcDEF0123456789_-")).toBe(true);
     expect(TOKEN.test("short")).toBe(false);
     const r = rpcRequest({ url: "https://x.supabase.co", key: "sb_publishable_1" }, "guest_poll", { p_token: "t" });

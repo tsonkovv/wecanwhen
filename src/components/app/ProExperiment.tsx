@@ -100,7 +100,7 @@ export function ProLockedSheet({
         <VStack gap={1}>
           <HStack gap={2} vAlign="center" hAlign="between">
             <Heading level={2}>{feature}</Heading>
-            <IconButton size="lg" label="Close" variant="ghost" icon={<Icon icon={glyph("x")} />} onClick={() => { haptic("soft"); onOpenChange(false); }} />
+            <IconButton size="lg" label={tr("Close")} variant="ghost" icon={<Icon icon={glyph("x")} />} onClick={() => { haptic("soft"); onOpenChange(false); }} />
           </HStack>
           <Text color="secondary" textWrap="pretty">{what}</Text>
         </VStack>

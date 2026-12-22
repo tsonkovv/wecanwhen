@@ -5,6 +5,7 @@ import { ChannelArrival } from "@/components/growth/ChannelArrival";
 import { AnalyticsConsent } from "@/components/growth/AnalyticsConsent";
 import { ServiceWorker } from "@/components/ServiceWorker";
 import { BRAND } from "@/lib/brand";
+import { BIP_BOOT } from "@/lib/installBoot";
 import { splashLinks } from "@/lib/splash";
 import "./globals.css";
 
@@ -55,6 +56,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <head>
         <style dangerouslySetInnerHTML={{ __html: canvasBoot }} />
         <script dangerouslySetInnerHTML={{ __html: themeBoot }} />
+        <script dangerouslySetInnerHTML={{ __html: BIP_BOOT }} />
       </head>
       <body>
         {children}

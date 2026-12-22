@@ -37,7 +37,7 @@ import { InstallAfter } from "./InstallAfter";
 import { markAha } from "@/lib/installAha";
 import { SIMPLIFY } from "@/lib/simplify";
 import { untilWords } from "@/lib/untilWords";
-import { msg, tr, trn, trNode, useI18n } from "@/lib/i18n";
+import { activeLang, langPath, msg, tr, trn, trNode, useI18n } from "@/lib/i18n";
 import { rotationById } from "@/lib/domain/rotation";
 import { SAMPLE_PEOPLE, isTemplateId, sampleOverlap, searchIdeas, startOptions, templateFree, templates, type TemplateId } from "@/lib/domain/togetherTemplates";
 
@@ -98,7 +98,8 @@ function showProblem(el: HTMLElement | null) {
   if (el instanceof HTMLInputElement) el.focus({ preventScroll: true });
 }
 const sameName = (a: string, b: string) => !!a && a.toLowerCase() === b.toLowerCase();
-const linkFor = (code: string) => `${window.location.origin}/t#${code}`;
+/** In the sender's language, so the preview in the chat reads like the message around it (WCW-211). */
+const linkFor = (code: string) => `${window.location.origin}${langPath(activeLang())}/t#${code}`;
 
 /** Share sheet, else the clipboard. `onDone` runs only when the link really went to one of them (not on Cancel). */
 async function shareLink(text: string, url: string, onDone?: () => void): Promise<string> {
@@ -120,7 +121,10 @@ async function shareLink(text: string, url: string, onDone?: () => void): Promis
   }
 }
 
-export function FreeTogether() {
+/** Texts shown before the script runs on a page built in one language (/cs/t…). */
+export interface BeforeTexts { lang: string; title: string; lead: string; promises: string[]; loading: string }
+
+export function FreeTogether({ before }: { before?: BeforeTexts } = {}) {
   const hash = useHash();
   // Re-renders the page when its language arrives; English while hydrating (WCW-099).
   const { tr } = useI18n();
@@ -131,16 +135,14 @@ export function FreeTogether() {
   if (hash === null) {
     return (
       <Shell>
-        <div className="ft-fallback">
+        <div className="ft-fallback" lang={before?.lang}>
           <p className="ft-kicker">Free Together</p>
-          <h1>{tr("When are we both free?")}</h1>
-          <p className="ft-lead">{tr("Got a link from someone? Tap when you’re usually free and see your overlap.")}</p>
+          <h1>{before?.title ?? tr("When are we both free?")}</h1>
+          <p className="ft-lead">{before?.lead ?? tr("Got a link from someone? Tap when you’re usually free and see your overlap.")}</p>
           <ul className="ft-promise">
-            <li>{tr("Answer in 10 seconds")}</li>
-            <li>{tr("No account, no app")}</li>
-            <li>{tr("Their times stay hidden until you answer")}</li>
+            {(before?.promises ?? [tr("Answer in 10 seconds"), tr("No account, no app"), tr("Their times stay hidden until you answer")]).map((x) => <li key={x}>{x}</li>)}
           </ul>
-          <p className="ft-muted" aria-live="polite">{tr("Loading…")}</p>
+          <p className="ft-muted" aria-live="polite">{before?.loading ?? tr("Loading…")}</p>
         </div>
       </Shell>
     );
@@ -193,6 +195,9 @@ const titleFor = (span: Span) =>
 function Create() {
   const [draft] = useState(() => { const d = editDraft; editDraft = null; return d; });
   const [week] = useState(todayISO);
+  // No analytics question over the week being filled in: on a phone the card covered the grid and
+  // "Get my link" (live check 2026-12-22). It waits for the finished link, like it does for an answer.
+  useEffect(() => holdConsent(), []);
   const [span, setSpan] = useState<Span>(draft?.span ?? "week");
   const days = spanDays(week, span);
   const [name, setName] = useState(() => draft?.name ?? savedName());
