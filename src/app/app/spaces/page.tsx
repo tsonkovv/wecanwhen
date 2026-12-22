@@ -128,7 +128,7 @@ export default function SpacesPage() {
                 description={tr("Separate names with commas. You can add more later.")}
                 value={people}
                 onChange={(v) => { setPeople(v); setErr(""); }}
-                placeholder="Sam, Noor, Eli"
+                placeholder={tr("Sam, Noor, Eli")}
                 autoComplete="off"
                 status={overCap ? { type: "error", message: tr("Free spaces hold up to {cap} people, you included. Pro makes room for more.", { cap }) } : undefined}
               />

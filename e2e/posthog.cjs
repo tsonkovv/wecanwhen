@@ -213,6 +213,22 @@ async function sent(P, event) {
     await settle(N.p);
     ok(N.ph.urls.length === 0 && !(await N.p.evaluate(() => Object.keys(localStorage).some((k) => k.startsWith('ph_')))), '"No thanks": no request and no PostHog storage');
     await N.ctx.close();
+    // Straight to /t (live check 2026-12-22): the question used to cover the week and "Get my link" on a phone.
+    const S = await phone(b, 'cs-CZ');
+    const csT = JSON.parse(fs.readFileSync(path.join(__dirname, '../src/lib/i18n/messages/cs.json'), 'utf8'));
+    await S.p.goto(B + '/t');
+    await S.p.locator('form.ft-form').waitFor();
+    await settle(S.p, 1500);
+    ok(!(await S.p.getByTestId('analytics-consent').count()), 'no analytics question over the week being filled in');
+    await S.p.locator('button.ft-cell').nth(6).click();
+    await S.p.getByLabel(csT['Your name']).fill('Ana');
+    await S.p.getByRole('button', { name: csT['Get my link'] }).click();
+    await S.p.getByTestId('analytics-consent').waitFor();
+    ok(S.ph.urls.length === 0, 'it comes with the finished link, and nothing is sent before the answer');
+    await S.p.screenshot({ path: path.join(SHOTS, 'posthog-cs-9-consent-after-link.png') });
+    await S.p.getByTestId('analytics-consent').getByRole('button', { name: csT['Yes, that’s fine'] }).click();
+    ok(await sent(S, 'link_created'), 'link_created still counted after a yes');
+    await S.ctx.close();
     // An uncaught error is reported with the personal parts cut out
     const E = await phone(b, 'en-GB');
     await E.p.goto(B + '/');
