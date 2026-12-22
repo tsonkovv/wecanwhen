@@ -18,6 +18,7 @@
  *    runs, link fragments, query strings, tokens).
  * No framework imports.
  */
+import { MEAL_COUNT_ON } from "./mealFlag";
 import type { SegmentLang, Device, Medium } from "./funnelCount";
 import type { Channel } from "./channels";
 
@@ -37,7 +38,13 @@ export const POSTHOG_REPLAY_ON: boolean = false;
 
 /** The seven Phase 1a events. */
 export const PH_EVENTS = ["visitor_landing", "link_created", "partner_answered", "overlap_shown", "plan_created", "signup_started", "checkout_started"] as const;
-export type PhEvent = (typeof PH_EVENTS)[number];
+/**
+ * WeCanEat (WCW-212): only while MEAL_COUNT_ON, and like the seven only after a yes. The event says a
+ * meal was planned, never which one. offered/enabled (once per device) are what the kill rule reads.
+ */
+export const MEAL_EVENTS = ["meals_offered", "meals_enabled", "meal_planned", "list_generated", "cooked"] as const;
+export type MealEvent = (typeof MEAL_EVENTS)[number];
+export type PhEvent = (typeof PH_EVENTS)[number] | MealEvent;
 
 /**
  * Counter step (togetherSteps.ts) → PostHog event. Everything not listed is never sent to PostHog.
@@ -150,7 +157,7 @@ function scrubException(list: unknown): unknown {
 
 export type CaptureLike = { event: string; properties?: Record<string, unknown>; $set?: unknown; $set_once?: unknown; [k: string]: unknown };
 
-const ALLOWED_EVENTS = new Set<string>([...PH_EVENTS, "$exception"]);
+const ALLOWED_EVENTS = new Set<string>([...PH_EVENTS, ...(MEAL_COUNT_ON ? MEAL_EVENTS : []), "$exception"]);
 
 /**
  * The last word before anything leaves the browser (PostHog before_send). Returns null to drop.

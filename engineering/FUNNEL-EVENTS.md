@@ -63,6 +63,10 @@ Seven of these steps can also go to PostHog EU, only after a visitor taps Yes, s
 `plan_made`→`plan_created`, sign-up screen shown→`signup_started`, `checkout_view`→`checkout_started`. The counter above stays the
 number of record. Off until `POSTHOG_ON`; details and Plamen's steps in `engineering/POSTHOG.md`.
 
+### WeCanEat (WCW-212, off)
+
+Five more PostHog events exist in code but are dropped before sending until `COUNT_APPROVED` in `src/lib/domain/mealFlag.ts` is true (needs Plamen's yes to new privacy and consent wording): `meals_offered` and `meals_enabled` (once per device; their ratio is the kill rule, under 10 % after two pushes hides the module), `meal_planned`, `list_generated`, `cooked`. Never which meal. No first-party daily totals.
+
 ## Segments (the split Muse asked for)
 
 Only for `visit`, `link_made`, `link_opened`, `answered`, `signup_done`, `pricing_view`, `checkout_view`.

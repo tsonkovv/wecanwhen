@@ -17,7 +17,7 @@ const entry = (memberId: string, day: string, from: string, to: string, status: 
 const show = (e: { start: number; end: number; status: string }) => `${isoFromMs(e.start)} ${hhmmFromMs(e.start)}-${hhmmFromMs(e.end)} ${e.status}`;
 const space: Space = { id: "s", name: "Us", kind: "couple", createdAt: 0, owner: "me", members: [{ id: "me", name: "Me" }, { id: "p", name: "Sam" }] };
 const state = (availability: AvailabilityEntry[], events: CalEvent[] = []): State =>
-  ({ v: 1, profile: { name: "Me", onboarded: true, currency: "EUR" }, spaces: [space], events, availability, tasks: [], shopping: [], notes: [], polls: [], expenses: [], settlements: [], budgets: [], activity: [], activeSpaceId: null }) as State;
+  ({ v: 1, profile: { name: "Me", onboarded: true, currency: "EUR" }, spaces: [space], events, availability, tasks: [], shopping: [], notes: [], polls: [], expenses: [], settlements: [], budgets: [], activity: [], meals: [], mealTemplates: [], activeSpaceId: null }) as State;
 
 describe("rota that repeats by itself", () => {
   it("reads only well-formed saved rotas", () => {

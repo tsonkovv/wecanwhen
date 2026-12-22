@@ -47,6 +47,7 @@
  *      e2e/install-demo.cjs Home Screen install, played: on the landing and in the app; steps, taps, reduced motion, 320 px
  *      e2e/install-aha.cjs  WCW-205: Home Screen only after an overlap/kept plan, each browser its own steps, Not now, offline Today (EN/CS)
  *  21. e2e/tips.cjs      Tips for hidden features: shown once beside the thing, tried counts, Tips page
+ *      e2e/meals.cjs     WeCanEat beta (WCW-212) stays hidden in a normal build; the beta itself runs in scripts/e2e-meals.mjs
  * Set BASE_URL to run flow.cjs against an already running server instead.
  * Set SCREENSHOT_DIR to keep screenshots out of docs/ (CI does).
  */
@@ -63,8 +64,8 @@ let base = process.env.BASE_URL;
 if (!base) ({ server, url: base } = await startServer("out"));
 
 // Async spawn: the server above runs in this process and must keep serving.
-const run = (file, args = []) =>
-  new Promise((ok) => spawn(process.execPath, [file, ...args], { stdio: "inherit", env: { ...process.env, BASE_URL: base } }).on("exit", (code) => ok(code ?? 1)));
+const run = (file, args = [], env = {}) =>
+  new Promise((ok) => spawn(process.execPath, [file, ...args], { stdio: "inherit", env: { ...process.env, BASE_URL: base, ...env } }).on("exit", (code) => ok(code ?? 1)));
 let failed = 0;
 console.log(`\n▶ core flow against ${base}`);
 failed += (await run("e2e/flow.cjs")) ? 1 : 0;
@@ -138,6 +139,8 @@ failed += (await run("e2e/tips.cjs")) ? 1 : 0;
 console.log("\n▶ Home Screen install, played");
 failed += (await run("e2e/install-demo.cjs")) ? 1 : 0;
 failed += (await run("e2e/install-aha.cjs")) ? 1 : 0;
+console.log("\n▶ WeCanEat stays hidden in a normal build");
+failed += (await run("e2e/meals.cjs", [], { MEALS_OFF: "1" })) ? 1 : 0;
 server?.close();
 console.log(failed ? `\n✗ ${failed} e2e suite(s) failed` : "\n✓ e2e suites passed");
 process.exit(failed ? 1 : 0);

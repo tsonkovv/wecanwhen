@@ -1,0 +1,6 @@
+/* WeCanEat (WCW-212): the day tile stacks weekday over date; portion numbers keep their width so + and - stay put. */
+@layer components {
+  .meal-day { display: grid; justify-items: center; line-height: 1.05; }
+  .meal-day small { font-family: var(--font-family-body); font-size: 11px; font-weight: 600; }
+  .meal-n { min-width: var(--spacing-8); text-align: center; }
+}
