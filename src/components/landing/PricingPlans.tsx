@@ -11,6 +11,7 @@ import { endsLabel, LifetimeTicket } from "./LifetimeTicket";
 import { useLifetimeOffer, useSiteCurrency } from "./useLifetimeOffer";
 import { notePlanPick, usePricingSeen } from "./planPick";
 import { proHref } from "@/lib/domain/planIntent";
+import { giftsOn } from "@/lib/gift";
 
 /**
  * Pro prices from the D86 ladder (founder 2026-12-16, src/lib/domain/priceLadder.ts):
@@ -112,6 +113,16 @@ export function PricingPlans() {
           </Link>
         </article>
         <LifetimeTicket currency={main} />
+        {/* WCW-214: Gift Pro from the homepage. Follows the gift switch (NEXT_PUBLIC_GIFTS), so it never leads to a gift nobody can buy. */}
+        {giftsOn() && (
+          <aside className="lp-gift" aria-labelledby="lp-gift-title">
+            <div>
+              <h3 id="lp-gift-title">{t("Give Pro")}</h3>
+              <p>{t("Gift a year of time together. You pay once; they pick their shared space, and everyone in it gets Pro. Nothing renews, nothing to cancel.")}</p>
+            </div>
+            <Link href="/app/gift" className="lp-btn">{t("Give Pro as a gift")} <Icon name="arrowRight" size={18} /></Link>
+          </aside>
+        )}
       </div>
     </div>
   );

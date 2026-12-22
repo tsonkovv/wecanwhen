@@ -100,6 +100,16 @@ const json = (route, body, status = 200) => route.fulfill({ status, contentType:
   await p.fill('input[aria-label="Sign-in code"]', '12345678');
   await p.waitForSelector('text=Signed in as');
 
+  // 0. The homepage offers it under the plans, and the button leads to the gift page (WCW-214).
+  await p.goto(B + '/', { waitUntil: 'networkidle' });
+  const cta = p.locator('#pricing').getByRole('link', { name: 'Give Pro as a gift' });
+  await cta.scrollIntoViewIfNeeded();
+  if (SHOTS) await p.locator('.lp-gift').screenshot({ path: path.join(SHOTS, `gift-home${DARK ? '-dark' : ''}.png`) });
+  ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'the homepage gift row fits the phone');
+  await cta.click();
+  await p.waitForURL('**/app/gift');
+  ok(await p.getByRole('heading', { name: 'Give Pro' }).isVisible(), 'homepage "Give Pro as a gift" opens the gift page');
+
   // 1. The buy view: both gifts, euro by default for an EU browser, honest notes.
   await p.goto(B + '/app/gift', { waitUntil: 'networkidle' });
   await p.getByRole('heading', { name: 'Give Pro' }).waitFor();

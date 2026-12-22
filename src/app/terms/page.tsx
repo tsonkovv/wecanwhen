@@ -44,8 +44,6 @@ export default function Terms() {
         lists and costs. You can use it without an account (data stays on your device) or with an account (data syncs
         between your devices and the members of your spaces). The Free plan costs nothing; Pro is a paid upgrade, described below.
       </p>
-
-      <h2>Early preview</h2>
       <p>
         {BRAND.name} is new. Features may change, and things may break. Export a backup now and then on the You tab.
         Without an account your data lives only on your device, and we cannot recover it if the device or its browser

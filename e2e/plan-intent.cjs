@@ -125,6 +125,9 @@ async function run(b, lang, form) {
   const pro = p.getByRole('link', { name: c.yearly });
   ok(await pro.getAttribute('href') === '/app/pro?plan=annual', `${tag} Pro card has its own button, carrying the yearly plan`);
   ok(await p.getByText('Early preview').count() === 0 && await p.getByText('Předběžná verze').count() === 0, `${tag} no "Early preview" in the footer`);
+  const count = { en: '0 of 100 founding lifetime claimed', cs: '0 z 100' }[lang];
+  await p.getByText(count).waitFor();
+  ok(await p.locator('.lp-ticket-count').count() === 1, `${tag} the founding counter shows the server's real count, 0 sold included ("${count}")`);
   const ticket = p.getByRole('link', { name: c.ticket });
   await ticket.scrollIntoViewIfNeeded();
   await p.locator('#pricing').scrollIntoViewIfNeeded();

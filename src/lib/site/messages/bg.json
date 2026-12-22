@@ -194,5 +194,8 @@
   "hidden": "скрито",
   "{day}, {time}: you’re both free.": "{day}, {time}: и двамата сте свободни.",
   "… 47 messages, still no plan.": "… 47 съобщения и все още няма план.",
-  "This page is only available in English.": "Тази страница е достъпна само на английски."
+  "This page is only available in English.": "Тази страница е достъпна само на английски.",
+  "Give Pro": "Подари Pro",
+  "Gift a year of time together. You pay once; they pick their shared space, and everyone in it gets Pro. Nothing renews, nothing to cancel.": "Подари година общо време. Плащаш веднъж; те избират общото си пространство и всички в него получават Pro. Нищо не се подновява, нищо не се отказва.",
+  "Give Pro as a gift": "Подари Pro"
 }
