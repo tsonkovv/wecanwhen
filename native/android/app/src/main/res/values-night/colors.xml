@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="canvas">#1A1225</color>
+    <color name="widget_card">#261B36</color>
+    <color name="widget_ink">#FBF7FF</color>
+    <color name="widget_ink_soft">#CCFBF7FF</color>
+</resources>

@@ -6,6 +6,7 @@ import { AnalyticsConsent } from "@/components/growth/AnalyticsConsent";
 import { ServiceWorker } from "@/components/ServiceWorker";
 import { BRAND } from "@/lib/brand";
 import { splashLinks } from "@/lib/splash";
+import { APP_PORT_BOOT } from "@/lib/appPort";
 import "./globals.css";
 
 // Both fonts are SIL Open Font License; self-hosted at build by next/font.
@@ -55,6 +56,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <head>
         <style dangerouslySetInnerHTML={{ __html: canvasBoot }} />
         <script dangerouslySetInnerHTML={{ __html: themeBoot }} />
+        <script dangerouslySetInnerHTML={{ __html: APP_PORT_BOOT }} />
       </head>
       <body>
         {children}

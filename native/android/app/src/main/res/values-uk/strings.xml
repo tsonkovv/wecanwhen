@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Same words as Today's countdown (src/lib/i18n/messages); src/lib/widgetFeed.test.ts keeps them equal. -->
+<resources>
+    <string name="next_morning">Наступний спільний ранок</string>
+    <string name="next_afternoon">Наступний спільний день</string>
+    <string name="next_evening">Наступний спільний вечір</string>
+    <string name="next_night">Наступна спільна ніч</string>
+    <string name="next_plan">Наступний спільний план</string>
+    <string name="free_now">Зараз ви вільні разом</string>
+    <string name="right_now">Просто зараз</string>
+    <string name="later_today">Сьогодні пізніше</string>
+    <string name="tomorrow">Завтра</string>
+    <string name="all_day">Увесь день</string>
+    <string name="until">До %1$s</string>
+    <string name="find_time">Знайти час</string>
+    <string name="empty_line">Відкрий застосунок і знайди наступний спільний час</string>
+    <string name="widget_description">Ваш наступний спільний час на головному екрані</string>
+    <plurals name="in_days">
+        <item quantity="one">Через %1$d день</item>
+        <item quantity="few">Через %1$d дні</item>
+        <item quantity="many">Через %1$d днів</item>
+        <item quantity="other">Через %1$d дня</item>
+    </plurals>
+</resources>

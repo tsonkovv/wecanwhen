@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- docs/brand/BRAND-V2.md. The card is the lime of confirmed shared time, like Today's countdown. -->
+<resources>
+    <color name="plum">#3F2766</color>
+    <color name="canvas">#FFF7F3</color>
+    <color name="widget_card">#F2F8C9</color>
+    <color name="widget_ink">#2E1649</color>
+    <color name="widget_ink_soft">#CC2E1649</color>
+</resources>

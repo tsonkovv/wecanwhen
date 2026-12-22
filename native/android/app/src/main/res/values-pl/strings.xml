@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Same words as Today's countdown (src/lib/i18n/messages); src/lib/widgetFeed.test.ts keeps them equal. -->
+<resources>
+    <string name="next_morning">Następny wspólny poranek</string>
+    <string name="next_afternoon">Następne wspólne popołudnie</string>
+    <string name="next_evening">Następny wspólny wieczór</string>
+    <string name="next_night">Następna wspólna noc</string>
+    <string name="next_plan">Następny wspólny plan</string>
+    <string name="free_now">Teraz macie razem wolne</string>
+    <string name="right_now">Właśnie teraz</string>
+    <string name="later_today">Później dzisiaj</string>
+    <string name="tomorrow">Jutro</string>
+    <string name="all_day">Cały dzień</string>
+    <string name="until">Do %1$s</string>
+    <string name="find_time">Znajdź czas</string>
+    <string name="empty_line">Otwórz aplikację i znajdź następny wspólny czas</string>
+    <string name="widget_description">Wasz następny wspólny czas na ekranie głównym</string>
+    <plurals name="in_days">
+        <item quantity="one">Za %1$d dzień</item>
+        <item quantity="few">Za %1$d dni</item>
+        <item quantity="many">Za %1$d dni</item>
+        <item quantity="other">Za %1$d dnia</item>
+    </plurals>
+</resources>

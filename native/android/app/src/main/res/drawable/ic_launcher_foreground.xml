@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- public/brand/icon-maskable.svg (1024 viewport), background plum. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp" android:height="108dp" android:viewportWidth="1024" android:viewportHeight="1024">
+    <group android:translateX="305.6" android:translateY="342.2" android:scaleX="3.44" android:scaleY="3.44">
+        <path android:strokeWidth="22" android:strokeLineCap="round" android:strokeLineJoin="round"
+            android:pathData="M18,46 C20,72 30,84 42,82 C52,80 56,70 60,58 C64,70 68,80 78,82 C90,84 100,72 102,46">
+            <aapt:attr name="android:strokeColor">
+                <gradient android:type="linear" android:startX="18" android:startY="46" android:endX="102" android:endY="59">
+                    <item android:offset="0" android:color="#A98BF7" />
+                    <item android:offset="0.5" android:color="#E59BE0" />
+                    <item android:offset="1" android:color="#FFB38C" />
+                </gradient>
+            </aapt:attr>
+        </path>
+        <path android:fillColor="#B48FF4" android:pathData="M24.5,20a13.5,13.5 0,1 1,27 0a13.5,13.5 0,1 1,-27 0" />
+        <path android:fillColor="#F9A3A8" android:pathData="M68.5,20a13.5,13.5 0,1 1,27 0a13.5,13.5 0,1 1,-27 0" />
+    </group>
+</vector>

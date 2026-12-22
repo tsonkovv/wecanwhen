@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Same words as Today's countdown (src/lib/i18n/messages); src/lib/widgetFeed.test.ts keeps them equal. -->
+<resources>
+    <string name="app_name" translatable="false">WeCanWhen</string>
+    <string name="next_morning">Next morning together</string>
+    <string name="next_afternoon">Next afternoon together</string>
+    <string name="next_evening">Next evening together</string>
+    <string name="next_night">Next night together</string>
+    <string name="next_plan">Next plan together</string>
+    <string name="free_now">Free together now</string>
+    <string name="right_now">Right now</string>
+    <string name="later_today">Later today</string>
+    <string name="tomorrow">Tomorrow</string>
+    <string name="all_day">All day</string>
+    <string name="until">Until %1$s</string>
+    <string name="find_time">Find time</string>
+    <string name="empty_line">Open the app to find your next time together</string>
+    <string name="widget_description">Your next time together, on your home screen</string>
+    <plurals name="in_days">
+        <item quantity="one">In %1$d day</item>
+        <item quantity="other">In %1$d days</item>
+    </plurals>
+</resources>

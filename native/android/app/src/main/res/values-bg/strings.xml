@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Same words as Today's countdown (src/lib/i18n/messages); src/lib/widgetFeed.test.ts keeps them equal. -->
+<resources>
+    <string name="next_morning">Следваща обща сутрин</string>
+    <string name="next_afternoon">Следващ общ следобед</string>
+    <string name="next_evening">Следваща обща вечер</string>
+    <string name="next_night">Следваща обща нощ</string>
+    <string name="next_plan">Следващ общ план</string>
+    <string name="free_now">Сега сте свободни заедно</string>
+    <string name="right_now">Точно сега</string>
+    <string name="later_today">По-късно днес</string>
+    <string name="tomorrow">Утре</string>
+    <string name="all_day">Цял ден</string>
+    <string name="until">До %1$s</string>
+    <string name="find_time">Намери време</string>
+    <string name="empty_line">Отвори приложението и намери следващото общо време</string>
+    <string name="widget_description">Следващото ви общо време на началния екран</string>
+    <plurals name="in_days">
+        <item quantity="one">След %1$d ден</item>
+        <item quantity="other">След %1$d дни</item>
+    </plurals>
+</resources>
