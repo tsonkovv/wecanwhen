@@ -13,7 +13,7 @@ export function LegalPage({
   englishOnly = false,
   children,
 }: {
-  title: string;
+  title: ReactNode;
   updated?: string;
   /** Shows the "not checked by a lawyer yet" note. Off for plain marketing pages. */
   draft?: boolean;

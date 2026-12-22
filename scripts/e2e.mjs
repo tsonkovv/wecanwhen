@@ -13,6 +13,7 @@
  *      e2e/recipient.cjs  P0-1: /t before scripts + link preview tags, answer/result phone+desktop, status card + extend
  *      e2e/sample-templates.cjs  WCW-204: example overlap, From my rota templates, ideas search (EN + CS, 320 px, dark)
  *      e2e/keep-overlap.cjs  Keep it in WeCanWhen keeps the result's overlap and best bet in Find time (sender + partner, EN + CS)
+ *      e2e/share-lang.cjs    WCW-211: links and previews in the sender's language (/cs/t …), offline and 404 pages in Czech
  *   6. e2e/guide.cjs   first-run tour and What's new: spotlight, skip, replay, updates
  *   7. e2e/settings.cjs Settings: accent, text size, motion, clock, week start, features, start screen
  *   8. e2e/fill.cjs     Fast availability entry: copy a day, repeat last week, import button, shift patterns, /shifts, /promise
@@ -83,6 +84,7 @@ failed += (await run("e2e/together.cjs")) ? 1 : 0;
 failed += (await run("e2e/recipient.cjs")) ? 1 : 0;
 failed += (await run("e2e/sample-templates.cjs")) ? 1 : 0;
 failed += (await run("e2e/keep-overlap.cjs")) ? 1 : 0;
+failed += (await run("e2e/share-lang.cjs")) ? 1 : 0;
 console.log("\n▶ tour and What’s new");
 failed += (await run("e2e/guide.cjs")) ? 1 : 0;
 console.log("\n▶ Settings and personalisation");
