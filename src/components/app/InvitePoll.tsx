@@ -22,7 +22,7 @@ import { useToast } from "@/components/ui/toast";
 import { cloud } from "@/lib/cloud/client";
 import { isUuid } from "@/lib/cloud/mapping";
 import { voteLink } from "@/lib/guestPoll";
-import { useI18n } from "@/lib/i18n";
+import { activeLang, langPath, useI18n } from "@/lib/i18n";
 import { haptic } from "@/lib/prefs";
 import { spaceById, type Poll, type State } from "@/lib/store";
 
@@ -38,7 +38,7 @@ async function fetchLink(pollId: string): Promise<string> {
   if (!c) throw new Error("no cloud");
   const { data, error } = await c.rpc("poll_link", { p_poll: pollId });
   if (error || typeof data !== "string") throw new Error(error?.message ?? "no link");
-  return voteLink(window.location.origin, data);
+  return voteLink(window.location.origin, data, langPath(activeLang()));
 }
 
 export function InvitePoll({ s, poll, variant = "secondary" }: { s: State; poll: Poll; variant?: "primary" | "secondary" }) {

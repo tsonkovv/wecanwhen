@@ -70,7 +70,7 @@ const LANDINGS = new Set(["/", "/cs", "/pl", "/uk", "/bg"]);
 const INTENT = new Set(["/couples-planner", "/plan-with-friends", "/shared-grocery-list", "/split-trip-costs", "/shifts"]);
 
 export function surfaceOf(pathname: string): Surface {
-  const p = (pathname || "/").replace(/\.html$/, "").replace(/\/+$/, "") || "/";
+  const p = (pathname || "/").replace(/\.html$/, "").replace(/\/+$/, "").replace(/^\/(cs|pl|uk|bg)(?=\/(t|vote)$)/, "") || "/";
   if (LANDINGS.has(p)) return "landing";
   if (p === "/t") return "t";
   if (p === "/app/pro" || p.startsWith("/app/pro/")) return "pricing";
