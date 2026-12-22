@@ -226,27 +226,50 @@ async function sent(P, event) {
     await S.p.getByTestId('analytics-consent').waitFor();
     ok(S.ph.urls.length === 0, 'it comes with the finished link, and nothing is sent before the answer');
     await S.p.screenshot({ path: path.join(SHOTS, 'posthog-cs-9-consent-after-link.png') });
-    // Live check of 0.5.65: with the question open, "Keep it" under the result can be scrolled clear of the card.
+    // Live check of 0.5.65/0.5.66 (WCW-214): the question must never lie over "Keep it" under the result, wherever
+    // the scroll stops. Before the fix the button was fully under the card as soon as it came on screen.
     const answer = await S.p.getByRole('textbox', { name: csT['Link'], exact: true }).inputValue();
-    for (const [w, h] of [[1280, 900], [390, 664], [320, 568]]) for (const lang of ['cs', 'uk', 'bg']) {
-      const dict = JSON.parse(fs.readFileSync(path.join(__dirname, `../src/lib/i18n/messages/${lang}.json`), 'utf8'));
-      const K = await quiet(b, { viewport: { width: w, height: h }, locale: { cs: 'cs-CZ', uk: 'uk-UA', bg: 'bg-BG' }[lang], timezoneId: 'Europe/Prague' });
-      await K.route(/posthog\.com|supabase\.co/, (r) => r.fulfill({ status: 204, body: '' }));
+    for (const [w, h] of [[1280, 900], [768, 1024], [390, 664], [320, 568]]) for (const lang of ['en', 'cs', 'uk', 'bg']) {
+      const dict = lang === 'en' ? {} : JSON.parse(fs.readFileSync(path.join(__dirname, `../src/lib/i18n/messages/${lang}.json`), 'utf8'));
+      const kt = (x) => dict[x] || x;
+      const K = await quiet(b, { viewport: { width: w, height: h }, locale: { en: 'en-GB', cs: 'cs-CZ', uk: 'uk-UA', bg: 'bg-BG' }[lang], timezoneId: 'Europe/Prague' });
+      const sent = [];
+      await K.route(/posthog\.com|supabase\.co/, (r) => { if (r.request().url().includes('posthog.com')) sent.push(r.request().url()); return r.fulfill({ status: 204, body: '' }); });
       const k = await K.newPage();
       await k.goto(answer);
-      await k.getByRole('button', { name: dict['Pick exact days instead'] }).click();
-      await k.getByLabel(dict['Your name']).fill('Petr');
+      await k.getByRole('button', { name: kt('Pick exact days instead') }).click();
+      await k.getByLabel(kt('Your name')).fill('Petr');
       await k.locator('button.ft-cell').nth(6).click();
-      await k.getByRole('button', { name: dict['Show our overlap'] }).click();
+      await k.getByRole('button', { name: kt('Show our overlap') }).click();
       const card = k.getByTestId('analytics-consent');
       await card.waitFor();
       await settle(k, 500);
-      await k.evaluate(() => scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }));
-      await settle(k, 200);
-      const keep = await k.getByRole('button', { name: dict['Keep it in {brand}'].replace('{brand}', 'WeCanWhen') }).boundingBox();
-      const top = (await card.boundingBox()).y;
-      if (lang === 'cs') await k.screenshot({ path: path.join(SHOTS, `posthog-cs-10-keep-clear-${w}.png`) });
-      ok(keep.y + keep.height <= top, `${lang} ${w}x${h}: "Keep it" scrolls clear of the analytics card (${Math.round(top - keep.y - keep.height)} px)`);
+      const keep = k.getByRole('button', { name: kt('Keep it in {brand}').replace('{brand}', 'WeCanWhen') });
+      // Stop the scroll with the button at the bottom edge, in the middle, and at the very end of the page.
+      for (const stop of ['end', 'center', 'page end']) {
+        await k.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
+        await settle(k, 150);
+        if (stop === 'page end') await k.evaluate(() => scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }));
+        else await keep.evaluate((el, block) => el.scrollIntoView({ block, behavior: 'instant' }), stop);
+        await settle(k, 250);
+        const under = await keep.evaluate((el) => {
+          const r = el.getBoundingClientRect();
+          const pts = [0.05, 0.5, 0.95].flatMap((x) => [0.2, 0.5, 0.8].map((y) => [r.left + r.width * x, r.top + r.height * y]));
+          return pts.filter(([x, y]) => document.elementFromPoint(x, y)?.closest('.consent-card')).length;
+        });
+        if (stop === 'end' && (lang === 'cs' || lang === 'en')) await k.screenshot({ path: path.join(SHOTS, `posthog-${lang}-10-keep-clear-${w}.png`) });
+        ok(under === 0, `${lang} ${w}x${h}, scroll stops at ${stop}: nothing of the analytics card over "Keep it" (${under} of 9 points covered)`);
+      }
+      // The question only waits: it is back away from the button, still unanswered, with nothing sent.
+      await k.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
+      await card.waitFor();
+      await keep.evaluate((el) => el.scrollIntoView({ block: 'end', behavior: 'instant' }));
+      await settle(k, 250);
+      const box = await keep.boundingBox();
+      await k.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+      await k.waitForURL(/\/app\/find-time/);
+      await card.waitFor();
+      ok(sent.length === 0 && await k.evaluate(() => localStorage.getItem('wcw-analytics')) === null, `${lang} ${w}x${h}: the tap keeps the week; the question comes on the next page and nothing was sent`);
       await K.close();
     }
     await S.p.getByTestId('analytics-consent').getByRole('button', { name: csT['Yes, that’s fine'] }).click();

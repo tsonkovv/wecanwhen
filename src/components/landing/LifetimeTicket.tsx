@@ -11,17 +11,10 @@ import { notePlanPick } from "./planPick";
  * family as the invite cards). Facts only from WCW-D89 and the lifetime terms
  * Plamen approved (PR 257): one payment, Pro for one group while WeCanWhen runs,
  * new Pro features included, 300 groups, ends 31 March, 14-day refund if Pro unused.
- * The "places left" line appears only with the server's count, from COUNT_FROM sales on.
+ * The claimed line appears only with the server's count (billing_founding_status), never a made-up one.
  * The button opens the Pro page with lifetime picked (`/app/pro?plan=lifetime`,
  * WCW-D92: buyable any time; Pro page is Emilov's, PR 276).
  */
-/**
- * The claimed counter (site brief 2026-12-19: "x of 100 founding lifetime claimed",
- * real number only) shows from the first sale: "0 of 100 claimed" says nobody bought,
- * while "For the first 100 groups" already says it's limited.
- */
-const COUNT_FROM = 1;
-
 export function LifetimeTicket({ currency }: { currency: LadderCurrency }) {
   const { lang, t } = useSiteT();
   const o = useLifetimeOffer(currency);
@@ -43,7 +36,9 @@ export function LifetimeTicket({ currency }: { currency: LadderCurrency }) {
             ? t("For the first {count} groups. Then {price}.", { count: o.stepSize, price: later })
             : t("Only {cap} groups in all.", { cap: fmt(FOUNDING_LIFETIME_CAP) })}
         </p>
-        {o.sold !== null && o.stepSize - o.leftAtPrice >= COUNT_FROM && (
+        {/* WCW-214 (Plamen 2026-12-22, "honest founding counter, real count"): shown as soon as the server
+            answers, 0 included. No answer = no number. */}
+        {o.sold !== null && (
           <div className="lp-ticket-count">
             <span className="lp-ticket-meter" aria-hidden="true"><i style={{ transform: `scaleX(${filled})` }} /></span>
             <span>{t("{sold} of {count} founding lifetime claimed", { sold: fmt(o.stepSize - o.leftAtPrice), count: fmt(o.stepSize) })}</span>

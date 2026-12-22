@@ -194,5 +194,8 @@
   "hidden": "приховано",
   "{day}, {time}: you’re both free.": "{day}, {time}: ви обидва вільні.",
   "… 47 messages, still no plan.": "… 47 повідомлень, а плану досі немає.",
-  "This page is only available in English.": "Ця сторінка доступна лише англійською."
+  "This page is only available in English.": "Ця сторінка доступна лише англійською.",
+  "Give Pro": "Подаруй Pro",
+  "Gift a year of time together. You pay once; they pick their shared space, and everyone in it gets Pro. Nothing renews, nothing to cancel.": "Подаруй рік спільного часу. Ти платиш один раз; вони вибирають спільний простір, і всі в ньому отримують Pro. Нічого не поновлюється, нічого не треба скасовувати.",
+  "Give Pro as a gift": "Подарувати Pro"
 }

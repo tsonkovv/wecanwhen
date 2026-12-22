@@ -29,6 +29,9 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
   // 12.5 since the shift-couple section (sales dispatch E2, Plamen 2026-12-19); was 12.
   ok(screens < 12.5, `the landing is about ${screens.toFixed(1)} phone screens (was 23+, then 15)`);
   ok(await p.locator('main a[href="/app"]').count() <= 4, 'at most four ways to the app in the page body');
+  // WCW-214: without the server's count the founding ticket shows no number, and a build with gifts off never offers one.
+  ok(await p.locator('.lp-ticket').count() === 1 && await p.locator('.lp-ticket-count').count() === 0, 'no server count: the founding ticket shows no claimed number');
+  ok(await p.locator('a[href="/app/gift"]').count() === 0, 'gifts off in this build: no gift button on the homepage');
   ok(errors.length === 0, 'no script errors on /');
   await ctx.close();
 
@@ -105,6 +108,9 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
   }
   ({ ctx, p, errors } = await open('en-GB'));
   await p.goto(B + '/terms', { waitUntil: 'networkidle' });
+  // WCW-214 (Plamen approved the removal, nothing else): the label is gone, the backup and data-loss warning stays.
+  const termsText = (await p.locator('main').innerText()).replace(/\s+/g, ' ');
+  ok(!/early preview/i.test(termsText) && termsText.includes('Without an account your data lives only on your device, and we cannot recover it if the device or its browser data is lost.'), 'terms: no "Early preview", the data warning is still there');
   ok(await p.locator('.lp-english-only:visible').count() === 0, 'an English visitor gets no such line');
   await ctx.close();
 

@@ -636,6 +636,17 @@
 }
 @media (prefers-reduced-motion: reduce) { .lp-ticket-meter i { animation: none; } }
 
+/* Gift Pro under the plans (WCW-214): one quiet row, shown only while gifts are on. */
+.lp-gift { grid-column: 1 / -1; display: flex; flex-direction: column; align-items: flex-start; gap: 16px; padding: 24px 28px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); color: var(--ink); }
+.lp-gift h3 { margin: 0 0 4px; font-size: 20px; }
+.lp-gift p { margin: 0; font-size: 15px; line-height: 1.45; max-width: 60ch; }
+@media (max-width: 699px) {
+  .lp-gift .lp-btn { width: 100%; }
+  /* Long Ukrainian and Bulgarian button words pushed the plans past the edge of 320-360 px phones. */
+  .lp-plan .lp-btn { white-space: normal; text-align: center; }
+}
+@media (min-width: 900px) { .lp-gift { flex-direction: row; align-items: center; justify-content: space-between; padding: 24px 36px; } }
+
 /* Free Together's own door from the first screen and the menu (WCW-143). */
 .lp-top-nav a.lp-top-ft { color: var(--ink); }
 .lp-door {
