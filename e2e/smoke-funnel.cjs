@@ -71,7 +71,10 @@ const settle = (p) => p.waitForTimeout(700);
       if (form === 'phone') {
         const size = A.p.viewportSize();
         await A.p.setViewportSize({ width: 375, height: size.height });
-        const fit = await A.p.evaluate(() => {
+        const fit = await A.p.evaluate(async () => {
+          // Measure in the site's own font: the fallback one is wider and shows only until the font arrives.
+          await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+          await document.fonts.ready;
           const chip = document.querySelector('.lp-story-best');
           return {
             gap: document.querySelector('.lp-top-cta').getBoundingClientRect().left - document.querySelector('.lp-logo-word').getBoundingClientRect().right,
@@ -79,7 +82,7 @@ const settle = (p) => p.waitForTimeout(700);
           };
         });
         ok(fit.gap >= 0, `${tag}: the top-bar button stays clear of the logo at 375 px (${Math.round(fit.gap)} px)`);
-        ok(fit.cut <= 0, `${tag}: the best-bet chip isn't cut off at 375 px`);
+        ok(fit.cut <= 0, `${tag}: the best-bet chip isn't cut off at 375 px (${fit.cut} px over)`);
         await A.p.setViewportSize(size);
       }
       await A.p.getByRole('link', { name: s('Make my free-time link') }).first().click();
