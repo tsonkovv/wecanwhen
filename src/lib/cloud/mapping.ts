@@ -16,6 +16,8 @@ import { isRepeat, type Repeat } from "../domain/repeat";
 import { clean } from "../domain/taskDetails";
 import { isAnswer, type Answer } from "../domain/whosIn";
 import { ACTIONS, LISTS, type Activity, type ActivityAction, type ActivityList } from "../domain/activity";
+import type { Ingredient, Meal, MealTemplate } from "../domain/meals";
+import { ITEM_CHECKS } from "../domain/validate";
 import type { Budget, CalEvent, AvailabilityEntry, Expense, Note, Poll, Settlement, ShopItem, Space, State, Task } from "../store";
 
 export const LOCAL_ME = "me";
@@ -53,6 +55,13 @@ export interface ShareRow { space_id: string; expense_id: string; member_id: str
 export interface BudgetRow { space_id: string; currency: string; monthly_minor: number; updated_at?: string; /** WCW-082, migration 20261215124200_budget_categories.sql. */ categories?: BudgetCategory[] | null }
 export interface SettlementRow { id: string; space_id: string; from_member: string; to_member: string; currency: string; amount_minor: number; settled_on: string }
 
+/** WeCanEat (WCW-212), migration 20261222121200_meals.sql. Member ids inside portions and cooks are translated like any other. */
+export interface MealRow {
+  id: string; space_id: string; event_id: string | null; meal_date: string; title: string; source: string | null; portions: { memberId: string; n: number }[]; ingredients: Ingredient[];
+  listed: number; cooks: string[] | null; cooked_at: string | null; kcal: number | null; expense_id: string | null; created_at?: string;
+}
+export interface MealTemplateRow { id: string; space_id: string; title: string; ingredients: Ingredient[]; serves: number; method: string | null; created_at?: string }
+
 export interface CloudRows {
   profile: ProfileRow | null;
   spaces: SpaceRow[];
@@ -76,6 +85,9 @@ export interface CloudRows {
   activity?: ActivityRow[] | null;
   /** Votes from poll links (WCW-153). */
   guestVotes?: GuestVoteRow[];
+  /** WeCanEat; null while the database doesn't have the tables yet. */
+  meals?: MealRow[] | null;
+  mealTemplates?: MealTemplateRow[] | null;
 }
 
 export const iso = (ms: number) => new Date(ms).toISOString();
@@ -89,7 +101,7 @@ export const inId = (me: MeMap, spaceId: string, id: string) => (me[spaceId] && 
 
 /* ---------------- rows -> local ---------------- */
 
-export type CloudData = Pick<State, "spaces" | "events" | "availability" | "tasks" | "shopping" | "notes" | "polls" | "expenses" | "settlements" | "budgets" | "activity">;
+export type CloudData = Pick<State, "spaces" | "events" | "availability" | "tasks" | "shopping" | "notes" | "polls" | "expenses" | "settlements" | "budgets" | "activity" | "meals" | "mealTemplates">;
 
 export function rowsToLocal(r: CloudRows, userId: string): { data: CloudData; me: MeMap; profile: { name: string; currency: Currency; avatar?: string } | null } {
   const me: MeMap = {};
@@ -204,8 +216,19 @@ export function rowsToLocal(r: CloudRows, userId: string): { data: CloudData; me
       by: a.member_id ? i(a.space_id, a.member_id) : "", at: ms(a.at), ...(a.was ? { was: a.was } : {}),
     }));
 
+  // Another device may run a newer release: a row this one can't read is left out, never half-shown.
+  const meals: Meal[] = (r.meals ?? []).map((m) => ({
+    id: m.id, spaceId: m.space_id, date: m.meal_date, title: m.title, ingredients: m.ingredients, listed: Number(m.listed), createdAt: ms(m.created_at),
+    portions: Array.isArray(m.portions) ? m.portions.map((p) => ({ ...p, memberId: i(m.space_id, p.memberId) })) : m.portions,
+    ...(m.event_id ? { eventId: m.event_id } : {}), ...(m.source ? { source: m.source } : {}), ...(m.expense_id ? { expenseId: m.expense_id } : {}),
+    ...(m.cooks?.length ? { cooks: m.cooks.map((x) => i(m.space_id, x)) } : {}), ...(m.cooked_at ? { cookedAt: ms(m.cooked_at) } : {}), ...(m.kcal ? { kcal: m.kcal } : {}),
+  })).filter((m) => ITEM_CHECKS.meals(m as unknown as Record<string, unknown>));
+  const mealTemplates: MealTemplate[] = (r.mealTemplates ?? [])
+    .map((t) => ({ id: t.id, spaceId: t.space_id, title: t.title, ingredients: t.ingredients, serves: t.serves, ...(t.method ? { method: t.method } : {}), createdAt: ms(t.created_at) }))
+    .filter((t) => ITEM_CHECKS.mealTemplates(t as unknown as Record<string, unknown>));
+
   const profile = r.profile ? { name: r.profile.display_name, currency: (r.profile.currency?.trim() || "EUR") as Currency, avatar: cleanAvatar(r.profile.avatar) } : null;
-  return { data: { spaces, events, availability, tasks, shopping, notes, polls, expenses, settlements, budgets, activity }, me, profile };
+  return { data: { spaces, events, availability, tasks, shopping, notes, polls, expenses, settlements, budgets, activity, meals, mealTemplates }, me, profile };
 }
 
 /* ---------------- local -> rows ---------------- */
@@ -289,6 +312,15 @@ export const settlementRow = (s: Settlement, me: MeMap): SettlementRow => ({
 });
 
 export const budgetRow = (b: Budget): BudgetRow => ({ space_id: b.spaceId, currency: b.currency, monthly_minor: b.monthlyMinor, categories: b.categories ?? [] });
+
+export const mealRow = (m: Meal, me: MeMap): MealRow => ({
+  id: m.id, space_id: m.spaceId, event_id: m.eventId ?? null, meal_date: m.date, title: m.title.slice(0, 120), source: m.source ?? null,
+  portions: m.portions.map((p) => ({ ...p, memberId: outId(me, m.spaceId, p.memberId) })), ingredients: m.ingredients, listed: m.listed,
+  cooks: m.cooks?.map((x) => outId(me, m.spaceId, x)) ?? null, cooked_at: m.cookedAt ? iso(m.cookedAt) : null, kcal: m.kcal ?? null, expense_id: m.expenseId ?? null,
+});
+export const mealTemplateRow = (t: MealTemplate): MealTemplateRow => ({
+  id: t.id, space_id: t.spaceId, title: t.title.slice(0, 120), ingredients: t.ingredients, serves: t.serves, method: t.method?.slice(0, 2000) ?? null,
+});
 
 /** Categories from the cloud, kept only if well formed (another device may run an older or newer release). */
 function safeCategories(xs: unknown[]): BudgetCategory[] {

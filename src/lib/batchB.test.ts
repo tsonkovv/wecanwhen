@@ -13,7 +13,7 @@ const entry = (memberId: string, day: string, from: string, to: string, status: 
 const at = (ms: number) => `${isoFromMs(ms)} ${hhmmFromMs(ms)}`;
 const space: Space = { id: "s", name: "Us", kind: "couple", createdAt: 0, owner: "me", members: [{ id: "me", name: "Me" }, { id: "p", name: "Sam" }] };
 const state = (availability: AvailabilityEntry[]): State =>
-  ({ v: 1, profile: { name: "Me", onboarded: true, currency: "EUR" }, spaces: [space], events: [], availability, tasks: [], shopping: [], notes: [], polls: [], expenses: [], settlements: [], budgets: [], activity: [], activeSpaceId: null }) as State;
+  ({ v: 1, profile: { name: "Me", onboarded: true, currency: "EUR" }, spaces: [space], events: [], availability, tasks: [], shopping: [], notes: [], polls: [], expenses: [], settlements: [], budgets: [], activity: [], meals: [], mealTemplates: [], activeSpaceId: null }) as State;
 
 describe("recovery after a night shift", () => {
   it("knows a night shift from a long day", () => {

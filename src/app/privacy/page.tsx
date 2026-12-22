@@ -5,6 +5,7 @@ import { PLAN_COUNT_ON } from "@/lib/domain/planCount";
 import { FUNNEL_COUNT_ON } from "@/lib/domain/funnelCount";
 import { IMPORT_COUNT_ON } from "@/lib/domain/importCount";
 import { posthogLive } from "@/lib/domain/posthog";
+import { MEAL_COUNT_ON } from "@/lib/domain/mealFlag";
 import { AnalyticsChoice } from "@/components/growth/AnalyticsConsent";
 import Link from "next/link";
 import { BRAND, feedbackHref } from "@/lib/brand";
@@ -247,6 +248,14 @@ export default function Privacy() {
             the app crashes, the error type and the code line are sent, with emails, numbers and link details removed.
             PostHog keeps these events for one year and then deletes them.
           </p>
+          {/* WCW-212: follows MEAL_COUNT_ON, which waits for Plamen's yes to these words. */}
+          {MEAL_COUNT_ON && (
+            <p>
+              If you also turn on Meals (beta), your “Yes” covers five more steps: Meals offered, Meals turned on, a meal
+              planned, a shopping list made from meals, and a meal marked as cooked. We never send which meal it was, its
+              ingredients, portions, calories or cost.
+            </p>
+          )}
           <AnalyticsChoice />
         </>
       )}

@@ -22,6 +22,8 @@ import {
 import { AREA_MAX, WORK, cleanArea, type Work } from "@/lib/aboutYou";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import { useState } from "react";
+import { MEALS } from "@/lib/domain/mealFlag";
+import { enableMeals, mealCountNote } from "@/lib/meals";
 import { LANGUAGES, COMPLETE, langFromPhone, msg, useI18n, type Lang } from "@/lib/i18n";
 import { metaLine } from "@/components/ui/MetaLine";
 
@@ -304,6 +306,16 @@ export default function SettingsPage() {
                 />
               );
             })}
+            {MEALS && (
+              <Switch
+                label={tr("Meals (beta)")}
+                description={[tr("Plan dinners on evenings you share, with one shopping list"), mealCountNote()].filter(Boolean).join(" ")}
+                value={p.meals === true}
+                onChange={(on) => { if (on) enableMeals(); else change({ meals: false }, tr("{name} hidden", { name: tr("Meals") })); }}
+                labelPosition="start" labelSpacing="spread"
+                width="100%"
+              />
+            )}
           </VStack>
         </Card>
       </VStack>

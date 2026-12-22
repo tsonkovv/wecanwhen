@@ -77,6 +77,8 @@ import { spaceLabel } from "@/lib/spaceName";
 import { offerPro } from "@/lib/proTriggers";
 import { useProLine } from "@/lib/proSpaces";
 import { downloadSpace } from "@/lib/spaceExport";
+import { MEALS } from "@/lib/domain/mealFlag";
+import { MealsDoor } from "@/components/app/meals/MealsDoor";
 
 type TabKey = "shopping" | "tasks" | "polls" | "money" | "notes" | "people";
 const TAB_ICON = { shopping: "cart", tasks: "checkCircle", polls: "poll", money: "wallet", notes: "note", people: "users" } as const;
@@ -159,6 +161,8 @@ function SpaceInner({ id, requested }: { id: string | null; requested: TabKey | 
           </HStack>
         </ClickableCard>
       )}
+
+      {MEALS && isShared && <MealsDoor s={s} sp={sp} />}
 
       {/* Same move as the tab bar (WCW-109): icons, and the open tab shows its name in a pill (shell.css). */}
       <div className={learning ? "space-tabs is-learning" : "space-tabs"}>

@@ -39,6 +39,9 @@ const share = (x: unknown) => isRec(x) && rec({ memberId: str, amountMinor: int 
 const pollOption = (x: unknown) =>
   isRec(x) && rec({ id: str, label: str, start: opt(num), end: opt(num), votes: listOf(str) })(x);
 
+const ingredient = (x: unknown) => isRec(x) && rec({ k: opt(str), name: str, qty: num, unit: oneOf(["g", "ml", "pc"]) })(x);
+const portion = (x: unknown) => isRec(x) && rec({ memberId: str, n: num })(x);
+
 /** Required fields per list, mirroring the interfaces in ../store.ts. */
 export const ITEM_CHECKS: Record<string, Check> = {
   spaces: rec({ id: str, name: str, kind: oneOf(SPACE_KINDS), members: listOf(member), createdAt: num, owner: str }),
@@ -56,6 +59,12 @@ export const ITEM_CHECKS: Record<string, Check> = {
   budgets: rec({ id: str, spaceId: str, currency: oneOf(CURRENCIES), monthlyMinor: int, updatedAt: num, categories: opt(listOf(budgetCategory)) }),
   // Who did what on a list (WCW-103). `list` and `action` are plain text so a newer release may add kinds.
   activity: rec({ id: str, spaceId: str, list: str, itemId: str, title: str, action: str, by: str, at: num, was: opt(str) }),
+  // WeCanEat (WCW-212)
+  meals: rec({
+    id: str, spaceId: str, eventId: opt(str), date: str, title: str, source: opt(str), portions: listOf(portion), ingredients: listOf(ingredient), listed: num,
+    cooks: opt(listOf(str)), cookedAt: opt(num), kcal: opt(num), expenseId: opt(str), createdAt: num,
+  }),
+  mealTemplates: rec({ id: str, spaceId: str, title: str, ingredients: listOf(ingredient), serves: num, method: opt(str), createdAt: num }),
 };
 
 const PROFILE_DEFAULT = { name: "", onboarded: false, currency: "EUR" };
