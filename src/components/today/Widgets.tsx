@@ -32,6 +32,7 @@ import { HoldMenu } from "@/components/ui/ItemMenu";
 import { hueFor } from "@/components/ui/spaceHue";
 import { addDays, atLocal, dayBounds, fmtDayShort, fmtHours, fmtTime, isoFromMs, parseISODate, fmtTimeRange, todayISO } from "@/lib/dates";
 import { balances, formatMoney, type Currency } from "@/lib/domain/money";
+import { COSTS_TOGETHER } from "@/lib/domain/costsTogether";
 import { needsDecision } from "@/lib/domain/pollLoop";
 import { isRepeat } from "@/lib/domain/repeat";
 import { nextSharedTime } from "@/lib/plan";
@@ -310,12 +311,12 @@ function Balances({ s }: WidgetCtx) {
               <ListItem
                 key={`${r.spaceId}-${r.currency}`}
                 href={`/app/space?id=${r.spaceId}&tab=money`}
-                startContent={<Tile hue={r.mineMinor < 0 ? "orange" : "green"}><Icon icon={glyph(open || r.alone ? "coins" : "check")} /></Tile>}
+                startContent={<Tile hue={r.mineMinor < 0 && !COSTS_TOGETHER ? "orange" : "green"}><Icon icon={glyph(open || r.alone ? "coins" : "check")} /></Tile>}
                 label={<Text weight="semibold">{sp ? spaceLabel(sp) : ""}</Text>}
                 // The name keeps the room: what it means goes under it, the amount alone on the right,
                 // so a long phrase ("dostaneš zpět …") never squeezes "Home" into "Ho / me" at 320 px.
-                description={<Text type="supporting" color="secondary">{open ? (r.mineMinor > 0 ? tr("you get back") : tr("you owe")) : r.alone ? tr("spent this month") : tr("you’re even, spent this month")}</Text>}
-                endContent={<Text weight="semibold" hasTabularNumbers className={`no-shrink ${r.mineMinor > 0 ? "money-pos" : r.mineMinor < 0 ? "money-neg" : ""}`}><RollingNumber value={money(open ? r.mineMinor : r.monthMinor, r.currency)} /></Text>}
+                description={<Text type="supporting" color="secondary">{open ? (COSTS_TOGETHER ? (r.mineMinor > 0 ? tr("you’re ahead") : tr("evens out over time")) : r.mineMinor > 0 ? tr("you get back") : tr("you owe")) : r.alone ? tr("spent this month") : tr("you’re even, spent this month")}</Text>}
+                endContent={<Text weight="semibold" hasTabularNumbers className={`no-shrink ${COSTS_TOGETHER ? "" : r.mineMinor > 0 ? "money-pos" : r.mineMinor < 0 ? "money-neg" : ""}`}><RollingNumber value={money(open ? r.mineMinor : r.monthMinor, r.currency)} /></Text>}
               />
             );
           })}

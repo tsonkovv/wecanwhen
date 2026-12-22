@@ -7,6 +7,9 @@ import { Banner } from "@astryxdesign/core/Banner";
 import { BottomSheet } from "@astryxdesign/core/BottomSheet";
 import { FormSheet } from "@/components/ui/FormSheet";
 import { Button } from "@astryxdesign/core/Button";
+import { AffordableIdeas } from "@/components/app/costs/AffordableIdeas";
+import { COSTS_TOGETHER } from "@/lib/domain/costsTogether";
+import { spaceCurrency } from "@/lib/domain/costs";
 import { Card } from "@astryxdesign/core/Card";
 import { CheckboxInput } from "@astryxdesign/core/CheckboxInput";
 import { EmptyState } from "@astryxdesign/core/EmptyState";
@@ -295,6 +298,11 @@ function FindTime({ carried }: { carried: { from: string | null; best: number | 
           <span><Button variant="secondary" size="md" label={tr("What if…?")} onClick={() => setWhatIf(true)} /></span>
         )}
       </VStack>
+
+      {COSTS_TOGETHER && confirmed.length > 0 && space.members.length > 1 && (() => {
+        const w = confirmed.find((x) => keyOf(x) === bestKey) ?? confirmed[0];
+        return <AffordableIdeas w={w} people={space.members.length} currency={spaceCurrency(s.expenses, space.id, s.profile.currency)} onPick={(title, start, end) => { setPlanTitle(title); setPlanning({ ...w, start, end }); }} />;
+      })()}
 
       {possible.length > 0 && (
         <VStack gap={3} as="section" aria-labelledby="poss-h">

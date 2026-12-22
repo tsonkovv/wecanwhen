@@ -56,6 +56,10 @@ import { hueFor } from "@/components/ui/spaceHue";
 import { balances, formatMoney, suggestSettlements, type Currency } from "@/lib/domain/money";
 import { costTotals, newestFirst } from "@/lib/domain/costs";
 import { monthOf } from "@/lib/domain/budget";
+import { COSTS_TOGETHER } from "@/lib/domain/costsTogether";
+import { HoursCard } from "@/components/app/costs/HoursCard";
+import { PlanCostCard } from "@/components/app/costs/PlanCost";
+import { nameList } from "@/lib/costsText";
 import { useSpacePro } from "@/lib/todayPro";
 import { useShowJustAdded } from "@/lib/justAdded";
 import { RollingNumber } from "@/components/ui/RollingNumber";
@@ -523,7 +527,7 @@ function CostsSummary({ expenses, settlements, alone }: { expenses: Expense[]; s
                 <Heading level={2} type="display-3"><RollingNumber value={fmt(t.allMinor)} /></Heading>
                 <Text color="secondary" hasTabularNumbers>{tr("{amount} this month", { amount: fmt(t.monthMinor) })}</Text>
               </HStack>
-              {mine !== null && <Text weight="semibold" hasTabularNumbers>{mine > 0 ? tr("You get back {amount}", { amount: fmt(mine) }) : mine < 0 ? tr("You owe {amount}", { amount: fmt(-mine) }) : tr("You’re even")}</Text>}
+              {mine !== null && <Text weight="semibold" hasTabularNumbers>{mine === 0 ? tr("You’re even") : COSTS_TOGETHER ? (mine > 0 ? tr("You’re {amount} ahead", { amount: fmt(mine) }) : tr("{amount} evens out over the next costs", { amount: fmt(-mine) })) : mine > 0 ? tr("You get back {amount}", { amount: fmt(mine) }) : tr("You owe {amount}", { amount: fmt(-mine) })}</Text>}
             </VStack>
           );
         })}
@@ -563,18 +567,26 @@ function Money({ s, sp }: { s: State; sp: Space }) {
     x.from === ME ? tr("You paid {to} {amount}", { to: nameOf(s, x.to), amount: fmt(x.amountMinor, x.currency) })
     : x.to === ME ? tr("{from} paid you {amount}", { from: nameOf(s, x.from), amount: fmt(x.amountMinor, x.currency) })
     : tr("{from} paid {to} {amount}", { from: nameOf(s, x.from), to: nameOf(s, x.to), amount: fmt(x.amountMinor, x.currency) });
+  const thanksText = (e: Expense) => (COSTS_TOGETHER && e.thanks?.length ? ` · ${tr("Thanks from {names}", { names: nameList(e.thanks.map((id) => nameOf(s, id))) })}` : "");
   // One set of verbs per cost or payment: the hold menu, the three-dot button and the swipe (WCW-093, WCW-101).
   const dropExpense = (id: string) => { const e = getState().expenses.find((x) => x.id === id); if (!e) return; actions.deleteExpense(e.id); undo(tr("Deleted “{title}”", { title: e.title }), () => actions.restore("expenses", e)); };
   const dropPayment = (id: string) => { const x = getState().settlements.find((y) => y.id === id); if (!x) return; actions.deleteSettlement(x.id); undo(tr("Payment deleted"), () => actions.restore("settlements", x)); };
+  const thankable = (e: Expense | undefined) => COSTS_TOGETHER && !!e && e.paidBy !== ME && sp.members.some((m) => m.id === e.paidBy);
   const expenseActions = (id: string): ItemAction[] => [
+    ...(thankable(expenses.find((e) => e.id === id)) ? [thankAction(id)] : []),
     { id: "edit", label: tr("Edit"), icon: "pencil", onSelect: () => add("expense", { expenseId: id }) },
     { id: "delete", label: tr("Delete cost"), short: tr("Delete"), icon: "trash", isDestructive: true, onSelect: () => dropExpense(id) },
   ];
+  const thankAction = (id: string): ItemAction => {
+    const on = !!expenses.find((e) => e.id === id)?.thanks?.includes(ME);
+    return { id: "thanks", label: on ? tr("Take thanks back") : tr("Say thanks"), icon: "heart", onSelect: () => { haptic("success"); actions.thankFor(id, !on); } };
+  };
   const paymentActions = (id: string): ItemAction[] => [{ id: "delete", label: tr("Delete payment"), short: tr("Delete"), icon: "trash", isDestructive: true, onSelect: () => dropPayment(id) }];
   return (
     <>
       {expenses.length > 0 && <CostsSummary expenses={expenses} settlements={settlements} alone={alone} />}
       <Button variant="primary" size="lg" width="100%" label={tr("Add a cost")} icon={<Icon icon={glyph("plus")} />} onClick={() => add("expense", { spaceId: sp.id, inSpace: true })} />
+      {COSTS_TOGETHER && <PlanCostCard s={s} sp={sp} />}
       {budgetFirst && <BudgetBoard s={s} sp={sp} place="space" />}
       {expenses.length === 0 && (
         <Card variant="muted"><EmptyState isCompact title={tr("No costs yet")} description={alone ? tr("Add what you spend: the list and the total build up here.") : tr("Add what you pay for: everyone here sees the list, the total and where each of you stands. WeCanWhen never moves money.")} /></Card>
@@ -593,10 +605,11 @@ function Money({ s, sp }: { s: State; sp: Space }) {
                   swipe={swipeFor(e.id, expenseActions(e.id))}
                   onClick={() => add("expense", { expenseId: e.id })}
                   label={<Text weight="semibold">{e.title}</Text>}
-                  description={<Text type="supporting" color="secondary">{`${e.paidBy === ME ? tr("You paid") : tr("{name} paid", { name: nameOf(s, e.paidBy) })} · ${alone ? "" : `${splitWays(e.shares.length)} · `}${fmtDayShort(atLocal(e.date, "12:00"))}`}</Text>}
+                  description={<Text type="supporting" color="secondary">{COSTS_TOGETHER && e.treat ? `${e.paidBy === ME ? tr("Your treat") : tr("{name}’s treat", { name: nameOf(s, e.paidBy) })} · ${fmtDayShort(atLocal(e.date, "12:00"))}${thanksText(e)}` : `${e.paidBy === ME ? tr("You paid") : tr("{name} paid", { name: nameOf(s, e.paidBy) })} · ${alone ? "" : `${splitWays(e.shares.length)} · `}${fmtDayShort(atLocal(e.date, "12:00"))}${thanksText(e)}`}</Text>}
                   endContent={
                     <HStack gap={1} vAlign="center">
-                      <Text weight="semibold" hasTabularNumbers>{fmt(e.totalMinor, e.currency)}</Text>
+                      {/* A treat from someone else keeps its price to itself; it is in the cost if you open it. */}
+                      {COSTS_TOGETHER && e.treat && e.paidBy !== ME ? <Icon icon={glyph("heart")} color="secondary" /> : <Text weight="semibold" hasTabularNumbers>{fmt(e.totalMinor, e.currency)}</Text>}
                       <MoreButton label={tr("More for {title}", { title: e.title })} actions={expenseActions(e.id)} />
                     </HStack>
                   }
@@ -608,6 +621,7 @@ function Money({ s, sp }: { s: State; sp: Space }) {
           {shown.length < expenses.length && <HStack><Button variant="ghost" label={trn(expenses.length, "See all {n} cost", "See all {n} costs")} onClick={() => { haptic("tap"); setAll(true); }} /></HStack>}
         </VStack>
       )}
+      {COSTS_TOGETHER && <HoursCard s={s} sp={sp} />}
       {(!alone || settlements.length > 0) && currencies.map((c) => {
         const bal = balances(c, expenses, settlements);
         const sugg = suggestSettlements(c, bal);
@@ -627,7 +641,7 @@ function Money({ s, sp }: { s: State; sp: Space }) {
                       startContent={<Avatar name={id === ME ? s.profile.name : memberName(s, id)} src={avatarSrc(memberAvatar(s, id))} size="md" tooltip={false} />}
                       label={nameOf(s, id)}
                       // Under the name, not beside it: "має віддати 1 162,50 EUR" squeezed the name to "J…" at 320 px.
-                      description={<Text weight="semibold" hasTabularNumbers className={v > 0 ? "money-pos" : "money-neg"}>{v > 0 ? tr("gets back {amount}", { amount: fmt(v, c) }) : tr("owes {amount}", { amount: fmt(-v, c) })}</Text>}
+                      description={<Text weight="semibold" hasTabularNumbers className={COSTS_TOGETHER ? undefined : v > 0 ? "money-pos" : "money-neg"}>{COSTS_TOGETHER ? (v > 0 ? tr("{amount} ahead", { amount: fmt(v, c) }) : tr("{amount} to even out", { amount: fmt(-v, c) })) : v > 0 ? tr("gets back {amount}", { amount: fmt(v, c) }) : tr("owes {amount}", { amount: fmt(-v, c) })}</Text>}
                     />
                   ))}
                 </List>
@@ -635,7 +649,7 @@ function Money({ s, sp }: { s: State; sp: Space }) {
             )}
             {sugg.length > 0 && (
               <>
-              <Text type="label" color="secondary">{tr("To settle up")}</Text>
+              <Text type="label" color="secondary">{COSTS_TOGETHER ? tr("Even out now, if you like") : tr("To settle up")}</Text>
               <Card padding={0}>
                 <List hasDividers>
                   {sugg.map((x, i) => (
@@ -649,7 +663,7 @@ function Money({ s, sp }: { s: State; sp: Space }) {
                           <Text type="supporting" color="secondary" hasTabularNumbers>{fmt(x.amountMinor, c)}</Text>
                           <HStack gap={1} vAlign="center" wrap="wrap">
                             <Button variant="secondary" size="md" label={tr("Mark paid")} onClick={() => setPaying(x)} />
-                            {x.to === ME && <Button variant="ghost" size="md" label={tr("Remind")} onClick={() => void remind(x)} />}
+                            {x.to === ME && !COSTS_TOGETHER && <Button variant="ghost" size="md" label={tr("Remind")} onClick={() => void remind(x)} />}
                           </HStack>
                         </VStack>
                       }

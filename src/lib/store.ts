@@ -49,7 +49,10 @@ export interface Poll {
   /** Votes stay hidden until you vote yourself (WCW-069); the database holds this back too. */
   hidden?: boolean;
 }
-export interface Expense { id: string; spaceId: string; title: string; paidBy: string; currency: Currency; totalMinor: number; shares: Share[]; date: string }
+export interface Expense { id: string; spaceId: string; title: string; paidBy: string; currency: Currency; totalMinor: number; shares: Share[]; date: string;
+  /** "My treat" (WCW-217): a gift, so the whole share is the payer's and it never enters the balance. */ treat?: boolean;
+  /** The plan it came from. */ eventId?: string;
+  /** Members who said thanks. */ thanks?: string[] }
 export interface Settlement { id: string; spaceId: string; from: string; to: string; currency: Currency; amountMinor: number; date: string }
 /** Shared monthly budget (WCW-077): one per space, id = space id. 0 = no budget. */
 export interface Budget { id: string; spaceId: string; currency: Currency; monthlyMinor: number; updatedAt: number; /** Lines of the budget (WCW-082); when present, monthlyMinor is their sum. */ categories?: BudgetCategory[] }
@@ -828,6 +831,15 @@ export const actions = {
     const id = uid();
     update((s) => ({ expenses: [{ ...e, id }, ...s.expenses] }));
     return id;
+  },
+  /** One-tap thanks for a cost someone else covered (WCW-217); the same call takes it back. */
+  thankFor(id: string, on: boolean) {
+    update((s) => ({ expenses: s.expenses.map((x) => {
+      if (x.id !== id || !!x.thanks?.includes(ME) === on) return x;
+      const { thanks: was, ...rest } = x;
+      const thanks = on ? [...(was ?? []), ME] : (was ?? []).filter((m) => m !== ME);
+      return thanks.length ? { ...rest, thanks } : rest;
+    }) }));
   },
   deleteExpense(id: string) {
     update((s) => ({ expenses: s.expenses.filter((x) => x.id !== id) }));
