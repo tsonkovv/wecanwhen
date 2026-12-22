@@ -226,6 +226,29 @@ async function sent(P, event) {
     await S.p.getByTestId('analytics-consent').waitFor();
     ok(S.ph.urls.length === 0, 'it comes with the finished link, and nothing is sent before the answer');
     await S.p.screenshot({ path: path.join(SHOTS, 'posthog-cs-9-consent-after-link.png') });
+    // Live check of 0.5.65: with the question open, "Keep it" under the result can be scrolled clear of the card.
+    const answer = await S.p.getByRole('textbox', { name: csT['Link'], exact: true }).inputValue();
+    for (const [w, h] of [[1280, 900], [390, 664], [320, 568]]) for (const lang of ['cs', 'uk', 'bg']) {
+      const dict = JSON.parse(fs.readFileSync(path.join(__dirname, `../src/lib/i18n/messages/${lang}.json`), 'utf8'));
+      const K = await quiet(b, { viewport: { width: w, height: h }, locale: { cs: 'cs-CZ', uk: 'uk-UA', bg: 'bg-BG' }[lang], timezoneId: 'Europe/Prague' });
+      await K.route(/posthog\.com|supabase\.co/, (r) => r.fulfill({ status: 204, body: '' }));
+      const k = await K.newPage();
+      await k.goto(answer);
+      await k.getByRole('button', { name: dict['Pick exact days instead'] }).click();
+      await k.getByLabel(dict['Your name']).fill('Petr');
+      await k.locator('button.ft-cell').nth(6).click();
+      await k.getByRole('button', { name: dict['Show our overlap'] }).click();
+      const card = k.getByTestId('analytics-consent');
+      await card.waitFor();
+      await settle(k, 500);
+      await k.evaluate(() => scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }));
+      await settle(k, 200);
+      const keep = await k.getByRole('button', { name: dict['Keep it in {brand}'].replace('{brand}', 'WeCanWhen') }).boundingBox();
+      const top = (await card.boundingBox()).y;
+      if (lang === 'cs') await k.screenshot({ path: path.join(SHOTS, `posthog-cs-10-keep-clear-${w}.png`) });
+      ok(keep.y + keep.height <= top, `${lang} ${w}x${h}: "Keep it" scrolls clear of the analytics card (${Math.round(top - keep.y - keep.height)} px)`);
+      await K.close();
+    }
     await S.p.getByTestId('analytics-consent').getByRole('button', { name: csT['Yes, that’s fine'] }).click();
     ok(await sent(S, 'link_created'), 'link_created still counted after a yes');
     await S.ctx.close();
