@@ -76,6 +76,11 @@ export interface Prefs {
   sundayMinute: boolean | null;
   /** The Sunday ("YYYY-MM-DD") whose minute was done or put away. */
   sundayDone: string | null;
+  /** WeCanEat (WCW-212), a beta each person turns on for this device; null = not asked yet. */
+  meals: boolean | null;
+  /** Rough cost and rough energy on meals: both off until asked for. */
+  mealCost: boolean;
+  mealKcal: boolean;
 }
 
 export const DEFAULT_PREFS: Prefs = {
@@ -96,6 +101,9 @@ export const DEFAULT_PREFS: Prefs = {
   language: "auto",
   sundayMinute: null,
   sundayDone: null,
+  meals: null,
+  mealCost: false,
+  mealKcal: false,
 };
 
 const pick = <T extends string>(v: unknown, allowed: readonly T[], d: T): T => (allowed.includes(v as T) ? (v as T) : d);
@@ -132,6 +140,9 @@ export function parsePrefs(raw: string | null): Prefs {
     language: pick(o.language, ["auto", "en", "cs", "pl", "uk", "bg"] as const, d.language),
     sundayMinute: typeof o.sundayMinute === "boolean" ? o.sundayMinute : null,
     sundayDone: typeof o.sundayDone === "string" && /^\d{4}-\d{2}-\d{2}$/.test(o.sundayDone) ? o.sundayDone : null,
+    meals: typeof o.meals === "boolean" ? o.meals : null,
+    mealCost: o.mealCost === true,
+    mealKcal: o.mealKcal === true,
   };
 }
 

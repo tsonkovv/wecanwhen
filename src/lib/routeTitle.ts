@@ -21,6 +21,7 @@ const TITLES: [prefix: string, label: string][] = [
   ["/app/install", msg("Install")],
   ["/app/notifications", msg("Notifications")],
   ["/app/tips", msg("Tips")],
+  ["/app/meals", msg("Meals")],
   ["/app/import", msg("Bring in your calendar")],
 ];
 

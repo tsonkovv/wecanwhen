@@ -10,9 +10,9 @@ import { forgetBuys, recordBuys } from "./buys";
 import { forgetSeen } from "./seenLists";
 import { useSyncExternalStore } from "react";
 import type { AvailabilityStatus } from "./domain/availability";
-import { moneyInvolvement, splitEqually, type Currency, type Share } from "./domain/money";
+import { moneyInvolvement, splitByWeights, splitEqually, type Currency, type Share } from "./domain/money";
 import { canCreateSharedSpace, memberCap, PLAN_LIMITS, type SpaceKind } from "./domain/entitlements";
-import { addDays, atLocal, intervalFrom, todayISO } from "./dates";
+import { addDays, atLocal, intervalFrom, todayISO, toISODate } from "./dates";
 import { CURRENT_SCHEMA, migrate } from "./domain/schema";
 import { checkData } from "./domain/validate";
 import { isRepeat, nextAssignee, nextDue, type Repeat } from "./domain/repeat";
@@ -28,6 +28,7 @@ import { latestFor, logActivity, trimActivity, type Activity, type ActivityActio
 import { applyPollEdit, type OptionDraft } from "./domain/pollEdit";
 import { suggestOption } from "./domain/pollSuggest";
 import { guestVoteName, isGuestVote } from "./guestPoll";
+import { listSteps, portionWeights, shoppingLines, totalPortions, unlisted, type Ingredient, type Meal, type MealTemplate, type Portion } from "./domain/meals";
 import { noteOnce } from "./funnel";
 import { countFunnelStep } from "./togetherCount";
 
@@ -69,6 +70,9 @@ export interface State {
   budgets: Budget[];
   /** Short history of who did what on shared lists (WCW-103), capped by ./domain/activity.ts. */
   activity: Activity[];
+  /** WeCanEat (WCW-212): planned dinners and the space's own meals. Seen only by the people in the space. */
+  meals: Meal[];
+  mealTemplates: MealTemplate[];
   activeSpaceId: string | null; // null = all spaces
   /** Set when this device is linked to a cloud account (WCW-009). Never uploaded. */
   cloud?: CloudLink;
@@ -93,6 +97,8 @@ export const emptyState = (): State => ({
   settlements: [],
   budgets: [],
   activity: [],
+  meals: [],
+  mealTemplates: [],
   activeSpaceId: null,
 });
 
@@ -492,6 +498,8 @@ export const actions = {
       settlements: s.settlements.filter((x) => x.spaceId !== id),
       budgets: s.budgets.filter((x) => x.spaceId !== id),
       activity: s.activity.filter((x) => x.spaceId !== id),
+      meals: s.meals.filter((x) => x.spaceId !== id),
+      mealTemplates: s.mealTemplates.filter((x) => x.spaceId !== id),
       activeSpaceId: s.activeSpaceId === id ? null : s.activeSpaceId,
     }));
   },
@@ -512,6 +520,8 @@ export const actions = {
     update((s) => ({
       spaces: s.spaces.map((x) => (x.id === spaceId ? { ...x, members: x.members.filter((m) => m.id !== memberId) } : x)),
       availability: s.availability.filter((a) => !(a.spaceId === spaceId && a.memberId === memberId)),
+      // Nobody cooks for someone who left; dinners already eaten keep their record.
+      meals: s.meals.map((m) => (m.spaceId !== spaceId || m.cookedAt || !m.portions.some((p) => p.memberId === memberId) ? m : { ...m, portions: m.portions.filter((p) => p.memberId !== memberId) })),
     }));
   },
 
@@ -833,6 +843,118 @@ export const actions = {
     update((s) => ({
       budgets: [{ id: spaceId, spaceId, currency, monthlyMinor: total, updatedAt: Date.now(), ...(cats?.length ? { categories: cats } : {}) }, ...s.budgets.filter((x) => x.spaceId !== spaceId)],
     }));
+  },
+
+  /* ---------- WeCanEat (WCW-212) ---------- */
+
+  /** Plans a dinner: the meal and its plan in the calendar (so Who's in, alerts and .ics work as for any plan). */
+  planMeal(m: { spaceId: string; title: string; source?: string; ingredients: Ingredient[]; portions: Portion[]; start: number; end: number }): string {
+    const id = uid();
+    const eventId = actions.addEvent({ spaceId: m.spaceId, title: m.title, start: m.start, end: m.end, allDay: false });
+    const meal: Meal = { id, spaceId: m.spaceId, eventId, date: toISODate(new Date(m.start)), title: m.title, ...(m.source ? { source: m.source } : {}), portions: m.portions, ingredients: m.ingredients, listed: 0, createdAt: Date.now() };
+    update((s) => ({ meals: [...s.meals, meal] }));
+    return id;
+  },
+  editMeal(id: string, patch: Partial<Pick<Meal, "portions" | "cooks" | "cookedAt" | "kcal" | "listed" | "expenseId">>) {
+    update((s) => ({
+      meals: s.meals.map((m) => {
+        if (m.id !== id) return m;
+        const next = { ...m, ...patch };
+        for (const k of ["cooks", "cookedAt", "kcal", "expenseId"] as const) if (next[k] === undefined) delete next[k];
+        return next;
+      }),
+    }));
+  },
+  /** Takes a dinner and its plan away. Groceries and costs stay. Returns the Undo. */
+  deleteMeal(id: string): () => void {
+    const s = get();
+    const meal = s.meals.find((m) => m.id === id);
+    const event = s.events.find((e) => e.id === meal?.eventId);
+    update((st) => ({ meals: st.meals.filter((m) => m.id !== id), events: event ? st.events.filter((e) => e.id !== event.id) : st.events }));
+    return () => update((st) => ({
+      meals: meal && !st.meals.some((m) => m.id === id) ? [...st.meals, meal] : st.meals,
+      events: event && !st.events.some((e) => e.id === event.id) ? [...st.events, event] : st.events,
+    }));
+  },
+  /**
+   * Puts what these meals still need on the shopping list: one line per ingredient, amounts added
+   * to what is there. `skip` holds lines the person unticked. Returns how many lines changed and the Undo.
+   */
+  listMeals(spaceId: string, mealIds: string[], nameOf: (i: Ingredient) => string, skip: ReadonlySet<string> = new Set()): { count: number; undo: () => void } {
+    const s = get();
+    const now = Date.now();
+    const meals = s.meals.filter((m) => m.spaceId === spaceId && mealIds.includes(m.id) && unlisted(m) > 0);
+    const steps = listSteps(shoppingLines(meals, nameOf), s.shopping.filter((x) => x.spaceId === spaceId && !x.done), formatLocale()).filter((x) => x.kind !== "have" && !skip.has(x.line.key));
+    const added: ShopItem[] = [];
+    const raised = new Map<string, { before: ShopItem; after: ShopItem }>();
+    for (const x of steps) {
+      if (x.kind === "new") added.push({ id: uid(), spaceId, title: x.line.name, ...(x.qty ? { qty: x.qty } : {}), done: false, createdAt: now, addedBy: ME });
+      else if (x.kind === "more") {
+        const before = s.shopping.find((i) => i.id === x.itemId)!;
+        raised.set(before.id, { before, after: { ...before, qty: x.qty, editedBy: ME, editedAt: now } });
+      }
+    }
+    const had = new Set(s.activity.map((a) => a.id));
+    const wasListed = new Map(meals.map((m) => [m.id, m.listed]));
+    update((st) => ({
+      shopping: [...st.shopping.map((x) => raised.get(x.id)?.after ?? x), ...added],
+      activity: logShop(logShop(st.activity, added, "added", now), [...raised.values()].map((r) => r.after), "edited", now),
+      meals: st.meals.map((m) => (wasListed.has(m.id) ? { ...m, listed: totalPortions(m) } : m)),
+    }));
+    recordBuys(spaceId, added.map((x) => x.title));
+    const mine = new Set(get().activity.filter((a) => !had.has(a.id)).map((a) => a.id));
+    const gone = new Set(added.map((x) => x.id));
+    return {
+      count: added.length + raised.size,
+      undo: () => update((st) => ({
+        // someone may have changed the item since: only an amount we wrote goes back
+        shopping: st.shopping.filter((x) => !gone.has(x.id)).map((x) => { const r = raised.get(x.id); return r && x.qty === r.after.qty ? { ...r.before, done: x.done } : x; }),
+        activity: st.activity.filter((a) => !mine.has(a.id)),
+        meals: st.meals.map((m) => (wasListed.has(m.id) ? { ...m, listed: wasListed.get(m.id)! } : m)),
+      })),
+    };
+  },
+  /** Splits what a dinner cost by portions, as an ordinary cost in the space. Returns the Undo. */
+  splitMeal(id: string, totalMinor: number, paidBy: string, currency: Currency): () => void {
+    const m = get().meals.find((x) => x.id === id);
+    const here = new Set(spaceById(get(), m?.spaceId)?.members.map((x) => x.id)); // someone who left can't owe
+    const weights = m ? portionWeights(m).filter((w) => here.has(w.memberId)) : [];
+    if (!m || !weights.length) throw new ActionError(tr("Give at least one person a portion first."));
+    const expenseId = actions.addExpense({ spaceId: m.spaceId, title: m.title, paidBy, currency, totalMinor, shares: splitByWeights(totalMinor, weights), date: todayISO() });
+    actions.editMeal(id, { expenseId });
+    return () => { actions.deleteExpense(expenseId); actions.editMeal(id, { expenseId: undefined }); };
+  },
+  /** Adds or changes one of the space's own meals. Dinners already planned keep what they had. */
+  saveMealTemplate(t: Omit<MealTemplate, "id" | "createdAt"> & { id?: string }): string {
+    const old = t.id ? get().mealTemplates.find((x) => x.id === t.id) : undefined;
+    const next: MealTemplate = { ...t, id: old?.id ?? uid(), createdAt: old?.createdAt ?? Date.now() };
+    update((s) => ({ mealTemplates: old ? s.mealTemplates.map((x) => (x.id === next.id ? next : x)) : [...s.mealTemplates, next] }));
+    return next.id;
+  },
+  /** Returns the Undo. */
+  deleteMealTemplate(id: string): () => void {
+    const t = get().mealTemplates.find((x) => x.id === id);
+    update((s) => ({ mealTemplates: s.mealTemplates.filter((x) => x.id !== id) }));
+    return () => { if (t) update((s) => ({ mealTemplates: s.mealTemplates.some((x) => x.id === id) ? s.mealTemplates : [...s.mealTemplates, t] })); };
+  },
+  /** Deletes every meal and own recipe of a space, for everyone in it, with the dinners' plans. Groceries and costs stay. */
+  deleteFoodData(spaceId: string) {
+    const events = new Set(get().meals.filter((m) => m.spaceId === spaceId).map((m) => m.eventId));
+    update((s) => ({
+      meals: s.meals.filter((m) => m.spaceId !== spaceId),
+      mealTemplates: s.mealTemplates.filter((x) => x.spaceId !== spaceId),
+      events: s.events.filter((e) => !events.has(e.id)),
+    }));
+  },
+  /** This space's meals as a file, with people's names instead of ids. */
+  exportFoodJSON(spaceId: string): string {
+    const s = get();
+    const names = (ids: string[]) => ids.map((x) => memberName(s, x));
+    return JSON.stringify({
+      format: "wecanwhen-meals", version: 1, exportedAt: new Date().toISOString(), space: spaceById(s, spaceId)?.name,
+      meals: s.meals.filter((m) => m.spaceId === spaceId).map(({ spaceId: _s, portions, cooks, ...m }) => { void _s; return { ...m, portions: portions.map((p) => ({ name: memberName(s, p.memberId), n: p.n })), ...(cooks ? { cooks: names(cooks) } : {}) }; }),
+      ownMeals: s.mealTemplates.filter((x) => x.spaceId === spaceId).map(({ spaceId: _s, ...t }) => { void _s; return t; }),
+    }, null, 2);
   },
 
   /**
