@@ -2743,5 +2743,15 @@
   "send a new code in {n} s": "прати нов код след {n} с",
   "Send a new code in {n} s": "Прати нов код след {n} с",
   "We just sent you a code. Wait a minute before asking for another.": "Току-що ти изпратихме код. Поискай нов след минута.",
-  "We can’t send more codes right now. Please try again in an hour.": "В момента не можем да изпратим повече кодове. Опитай пак след час."
+  "We can’t send more codes right now. Please try again in an hour.": "В момента не можем да изпратим повече кодове. Опитай пак след час.",
+  "You’re offline": "Няма връзка",
+  "This page isn’t available offline. Your planner is: everything you’ve added is saved on this device.": "Тази страница не работи без връзка. Плановете ти са достъпни: всичко добавено е запазено на това устройство.",
+  "Open my planner": "Отвори плановете ми",
+  "This page doesn’t exist": "Тази страница не съществува",
+  "The link may be old or mistyped. Your plans are safe: nothing on your device was changed.": "Връзката може да е стара или сгрешена. Плановете ти са в безопасност: нищо на устройството не е променено.",
+  "Go to the home page": "Към началната страница",
+  "Open your planner": "Отвори плановете си",
+  "You’re invited to vote": "Имаш покана да гласуваш",
+  "Tap your answer and type your name. No app, no sign-up.": "Докосни отговора и напиши името си. Без приложение, без регистрация.",
+  "Sam, Noor, Eli": "Мария, Иван, Ели"
 }

@@ -2979,5 +2979,15 @@
   "send a new code in {n} s": "pošli nový kód za {n} s",
   "Send a new code in {n} s": "Poslat nový kód za {n} s",
   "We just sent you a code. Wait a minute before asking for another.": "Kód jsme ti právě poslali. O další si řekni za minutu.",
-  "We can’t send more codes right now. Please try again in an hour.": "Teď nemůžeme poslat další kódy. Zkus to prosím za hodinu."
+  "We can’t send more codes right now. Please try again in an hour.": "Teď nemůžeme poslat další kódy. Zkus to prosím za hodinu.",
+  "You’re offline": "Jsi offline",
+  "This page isn’t available offline. Your planner is: everything you’ve added is saved on this device.": "Tahle stránka offline nefunguje. Tvůj plánovač ano: všechno, co máš přidané, je uložené v tomhle zařízení.",
+  "Open my planner": "Otevřít můj plánovač",
+  "This page doesn’t exist": "Tahle stránka neexistuje",
+  "The link may be old or mistyped. Your plans are safe: nothing on your device was changed.": "Odkaz může být starý nebo s překlepem. Tvoje plány jsou v bezpečí: v tvém zařízení se nic nezměnilo.",
+  "Go to the home page": "Na úvodní stránku",
+  "Open your planner": "Otevřít plánovač",
+  "You’re invited to vote": "Máš pozvánku k hlasování",
+  "Tap your answer and type your name. No app, no sign-up.": "Klepni na odpověď a napiš své jméno. Bez aplikace, bez registrace.",
+  "Sam, Noor, Eli": "Petr, Jana, Eli"
 }

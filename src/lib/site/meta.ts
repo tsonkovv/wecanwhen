@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { BRAND } from "../brand";
+import { ogImage } from "../shareMeta";
 import { siteAlternates, siteT, SITE_LANG_INFO, type SiteLang } from ".";
 
 /** Title, description, social card and hreflang links of the landing in one language. */
@@ -18,8 +19,8 @@ export function landingMetadata(lang: SiteLang): Metadata {
       locale: SITE_LANG_INFO[lang].og,
       title,
       description: t("Find when you’re both free, night shifts included. One link, no app, no account. Free to start."),
-      images: [{ url: "/og/landing.png", width: 1200, height: 630, alt: `${BRAND.name}: ${t("Different shifts. Same life.")}` }],
+      images: [{ url: ogImage("landing", lang), width: 1200, height: 630, alt: `${BRAND.name}: ${t("Different shifts. Same life.")}` }],
     },
-    twitter: { card: "summary_large_image", images: ["/og/landing.png"] },
+    twitter: { card: "summary_large_image", images: [ogImage("landing", lang)] },
   };
 }

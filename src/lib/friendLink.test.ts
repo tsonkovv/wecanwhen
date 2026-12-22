@@ -7,6 +7,8 @@ describe("friendLinkTarget", () => {
   it("opens Free Together links as a guest", () => {
     expect(friendLinkTarget("https://wecanwhen.app/t#abc123", O)).toBe("/t#abc123");
     expect(friendLinkTarget("  wecanwhen.app/t/#abc123  ", O)).toBe("/t#abc123");
+    for (const l of ["cs", "pl", "uk", "bg"]) expect(friendLinkTarget(`https://wecanwhen.app/${l}/t#abc123`, O)).toBe("/t#abc123");
+    expect(friendLinkTarget("https://wecanwhen.app/de/t#abc123", O)).toBeNull();
   });
   it("opens invite links on the join page", () => {
     expect(friendLinkTarget("https://www.wecanwhen.app/app/join#t=tok%2Fx", O)).toBe("/app/join#t=tok%2Fx");

@@ -1,7 +1,7 @@
 /**
  * First run (WCW-043): someone pastes a link a friend sent them. Only our own
  * links are opened, and always on the current site (no open redirect):
- *   /t#CODE            Free Together: answer as a guest, no account
+ *   /t#CODE, /cs/t#CODE  Free Together: answer as a guest, no account
  *   /app/join#t=TOKEN  invite to a shared space (joining asks for an email)
  * Returns the path to open, or null when the text is not one of those links.
  */
@@ -24,7 +24,8 @@ function targetOf(text: string, origin: string): string | null {
     return null;
   }
   if (!HOSTS.has(u.hostname) && u.origin !== origin) return null;
-  const path = u.pathname.replace(/\/+$/, "") || "/";
+  // Links carry the sender's language (/cs/t, WCW-211); the page itself follows the reader's.
+  const path = u.pathname.replace(/\/+$/, "").replace(/^\/(cs|pl|uk|bg)(?=\/t$)/, "") || "/";
   const hash = u.hash.slice(1);
   if (path === "/t" && hash) return `/t#${hash}`;
   if (path === "/app/join") {

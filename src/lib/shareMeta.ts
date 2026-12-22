@@ -1,0 +1,39 @@
+/**
+ * Link previews of the two pages people send each other, in the sender's language (WCW-211).
+ * Messengers read only the HTML, never the #fragment or our script, so each language needs its own
+ * address: /t and /vote in English, /cs/t, /cs/vote and so on for the rest.
+ */
+import type { Metadata } from "next";
+import { BRAND } from "./brand";
+import { serverTr } from "./i18n/server";
+import { SITE_LANG_INFO, type SiteLang } from "./site/t";
+
+export const ogImage = (name: "landing" | "together", lang: SiteLang) => `/og/${name}${lang === "en" ? "" : `-${lang}`}.png`;
+
+export function togetherMetadata(lang: Exclude<SiteLang, "en">): Metadata {
+  const tr = serverTr(lang);
+  const title = tr("When are we both free this week?");
+  const description = `${tr("Answer in 10 seconds")}. ${tr("No account, no app")}. ${tr("Their times stay hidden until you answer")}.`;
+  const image = ogImage("together", lang);
+  return {
+    title: `${tr("When are we free?")} · Free Together`,
+    description,
+    alternates: { canonical: "/t" },
+    openGraph: { type: "website", url: `/${lang}/t`, siteName: BRAND.name, locale: SITE_LANG_INFO[lang].og, title, description, images: [{ url: image, width: 1200, height: 630, alt: title }] },
+    twitter: { card: "summary_large_image", title, description, images: [image] },
+  };
+}
+
+export function voteMetadata(lang: Exclude<SiteLang, "en">): Metadata {
+  const tr = serverTr(lang);
+  const title = tr("You’re invited to vote");
+  const description = tr("Tap your answer and type your name. No app, no sign-up.");
+  const image = ogImage("together", lang);
+  return {
+    title,
+    description,
+    robots: { index: false, follow: false },
+    openGraph: { type: "website", url: `/${lang}/vote`, siteName: BRAND.name, locale: SITE_LANG_INFO[lang].og, title, description, images: [{ url: image, width: 1200, height: 630, alt: title }] },
+    twitter: { card: "summary_large_image", title, description, images: [image] },
+  };
+}

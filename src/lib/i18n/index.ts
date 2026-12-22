@@ -126,6 +126,9 @@ const subscribe = (cb: () => void) => { listeners.add(cb); return () => { listen
 
 export const activeLang = (): Lang => active;
 
+/** Address prefix of the pages built per language (/cs/t); English has none. */
+export const langPath = (lang: Lang) => (lang === "en" ? "" : `/${lang}`);
+
 /**
  * BCP 47 tag for dates, times, numbers and money. The phone's own regional tag when
  * it speaks the active language (en-US keeps 12-hour clocks), else the language's
