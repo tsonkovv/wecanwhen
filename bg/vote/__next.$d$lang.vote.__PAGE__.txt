@@ -1,0 +1,94 @@
+1:"$Sreact.fragment"
+2:"/_next/static/chunks/3uavgr7aninqk.js"
+3:"/_next/static/chunks/3y5wnymg690tq.js"
+4:"/_next/static/chunks/1yjmgtpiro-xx.js"
+5:I[39756,["$2","$3","$4"],"default"]
+6:I[37457,["$2","$3","$4"],"default"]
+7:"/_next/static/chunks/27lf7k0km96nf.js"
+8:I[22016,["$2","$3","$4","$7"],""]
+9:I[45572,["$2","$3","$4","$7"],"NotFoundText"]
+a:I[74614,["$2","$3","$4"],"ServiceWorker"]
+b:I[41660,["$2","$3","$4"],"ErrorCapture"]
+c:I[49711,["$2","$3","$4"],"ChannelArrival"]
+d:"AnalyticsConsent"
+e:I[7598,["$2","$3","$4"],"$d"]
+17:"/_next/static/chunks/0_avkv1ojfm_e.js"
+18:I[51614,["$2","$3","$4","$17"],"GuestVote"]
+1c:"ViewportBoundary"
+1d:I[97367,["$2","$3","$4"],"$1c"]
+1e:"MetadataBoundary"
+1f:I[97367,["$2","$3","$4"],"$1e"]
+20:"$Sreact.suspense"
+:HL["/_next/static/chunks/381wffznxy0lc.css","style"]
+:HL["/brand/mark.svg","image"]
+:HL["/_next/static/chunks/2q1dvqk0386db.css","style"]
+:HL["/_next/static/chunks/2be3w_lf461c6.css","style"]
+:HL["/_next/static/chunks/1p8c2c_cwd6f6.css","style"]
+10:X
+13:X
+13:C
+16:[["children",{"s":"__PAGE__","h":160,"d":{"r":["$","$1","c",{"children":[["$","$L18",null,{}],[["$","link","0",{"rel":"stylesheet","href":"/_next/static/chunks/2be3w_lf461c6.css","precedence":"next"}],["$","link","1",{"rel":"stylesheet","href":"/_next/static/chunks/1p8c2c_cwd6f6.css","precedence":"next"}],"$L19"],"$L1a"]}],"p":"$@1b","v":null,"s":"$10"}}]]
+14:[["children",{"s":"vote","h":96,"d":{"r":["$","$1","c",{"children":[null,["$","$L5",null,{"parallelRouterKey":"children","template":["$","$L6",null,{}]}]]}],"p":"$@15","v":"$13","s":"$10"},"c":"$Q16"}]]
+11:[["children",{"s":{"n":"lang","t":"d","k":"bg","s":["app","couples-planner","offline","plan-with-friends","privacy","promise","shared-grocery-list","shifts","split-trip-costs","t","terms","vote"]},"h":131168,"d":{"r":["$","$1","c",{"children":[null,["$","$L5",null,{"parallelRouterKey":"children","template":["$","$L6",null,{}]}]]}],"p":"$@12","v":"$13","s":"$10"},"c":"$Q14"}]]
+0:{"t":{"t":{"s":"","h":262224,"d":{"r":["$","$1","c",{"children":[[["$","link","0",{"rel":"stylesheet","href":"/_next/static/chunks/381wffznxy0lc.css","precedence":"next"}],["$","script","script-0",{"src":"/_next/static/chunks/3uavgr7aninqk.js","async":true}],["$","script","script-1",{"src":"/_next/static/chunks/3y5wnymg690tq.js","async":true}],["$","script","script-2",{"src":"/_next/static/chunks/1yjmgtpiro-xx.js","async":true}]],["$","html",null,{"lang":"en","className":"B89luW_variable LLy_Qq_variable _2NB1ZG_variable","suppressHydrationWarning":true,"children":[["$","head",null,{"children":[["$","style",null,{"dangerouslySetInnerHTML":{"__html":"html{background:#FFF7F3}@media (prefers-color-scheme:dark){html:not([data-theme=light]){background:#1A1225}}html[data-theme=dark]{background:#1A1225}"}}],["$","script",null,{"dangerouslySetInnerHTML":{"__html":"try{var d=document.documentElement,t=localStorage.getItem(\"wcw-theme\");if(t===\"light\"||t===\"dark\")d.setAttribute(\"data-theme\",t);var p=JSON.parse(localStorage.getItem(\"wcw-prefs\")||\"{}\")||{};if(/^(ocean|forest|coral|rose|graphite)$/.test(p.accent))d.setAttribute(\"data-accent\",p.accent);if(/^(dusk|meadow|sky|sand)$/.test(p.look))d.setAttribute(\"data-look\",p.look);if(/^(s|l|xl)$/.test(p.textSize))d.setAttribute(\"data-text\",p.textSize);if(p.motion===\"reduced\")d.setAttribute(\"data-motion\",\"reduced\")}catch(e){}"}}]]}],["$","body",null,{"children":[["$","$L5",null,{"parallelRouterKey":"children","template":["$","$L6",null,{}],"notFound":[["$","div",null,{"className":"lp","lang":"en","children":[["$","header",null,{"className":"lp-top","children":[["$","$L8",null,{"href":"/","className":"lp-logo","aria-label":"WeCanWhen home","children":[["$","img",null,{"src":"/brand/mark.svg","alt":"","width":44,"height":37}],["$","span",null,{"children":"WeCanWhen"}]]}],["$","$L8",null,{"href":"/app","className":"lp-btn lp-btn-sm","children":"Open app"}]]}],["$","main",null,{"className":"lp-legal","children":[["$","h1",null,{"children":["$","$L9",null,{"part":"title"}]}],false,"$undefined",false,["$","$L9",null,{"part":"body"}]]}],["$","footer",null,{"className":"lp-foot","children":[["$","span",null,{"className":"lp-foot-brand","children":[["$","img",null,{"src":"/brand/mark.svg","alt":"","width":28,"height":23}]," ","WeCanWhen"]}],["$","nav",null,{"className":"lp-foot-links","aria-label":"Use it for","children":[["$","$L8","/couples-planner",{"href":"/couples-planner","hrefLang":"en","children":"Couples planner"}],["$","$L8","/plan-with-friends",{"href":"/plan-with-friends","hrefLang":"en","children":"Plan with friends"}],["$","$L8","/shared-grocery-list",{"href":"/shared-grocery-list","hrefLang":"en","children":"Shared grocery list"}],["$","$L8","/split-trip-costs",{"href":"/split-trip-costs","hrefLang":"en","children":"Split trip costs"}],["$","$L8","/shifts",{"href":"/shifts","hrefLang":"en","children":"Shift workers"}]]}],["$","nav",null,{"className":"lp-foot-links","aria-label":"Footer","children":[["$","$L8",null,{"href":"/privacy","children":"Privacy"}],["$","$L8",null,{"href":"/terms","children":"Terms"}],["$","a",null,{"href":"mailto:support@wecanwhen.app?subject=WeCanWhen%20feedback","children":"Send feedback"}]]}],["$","nav",null,{"className":"lp-foot-links","aria-label":"Language","children":[["$","a","en",{"href":"/?lang=en","hrefLang":"en-GB","lang":"en","aria-current":"page","children":"English"}],["$","a","cs",{"href":"/cs","hrefLang":"cs-CZ","lang":"cs","children":"Čeština"}],["$","a","pl",{"href":"/pl","hrefLang":"pl-PL","lang":"pl","children":"Polski"}],["$","a","uk",{"href":"/uk","hrefLang":"uk-UA","lang":"uk","children":"Українська"}],["$","a","bg",{"href":"/bg","hrefLang":"bg-BG","lang":"bg","children":"Български"}]]}],["$","span",null,{"className":"lp-muted","children":["© ","WeCanWhen"]}]]}]]}],[["$","link","0",{"rel":"stylesheet","href":"/_next/static/chunks/2q1dvqk0386db.css","precedence":"next"}]]]}],["$","$La",null,{}],["$","$Lb",null,{}],["$","$Lc",null,{}],["$","$Le",null,{}]]}]]}]]}],"p":"$@f","v":null,"s":"$10"},"c":"$Q11"},"h":{"r":["$","$1","h",{"children":[null,["$","$L1d",null,{"children":[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content"}],["$","meta","2",{"name":"theme-color","content":"#FFF7F3","media":"(prefers-color-scheme: light)"}],["$","meta","3",{"name":"theme-color","content":"#1A1225","media":"(prefers-color-scheme: dark)"}]]}],["$","$L1f",null,{"children":[["$","div",null,{"hidden":true,"children":["$","$20",null,{"name":"Next.Metadata","children":[["$","title","0",{"children":"Имаш покана да гласуваш · WeCanWhen"}],"$L21","$L22","$L23","$L24","$L25","$L26","$L27","$L28","$L29","$L2a","$L2b","$L2c","$L2d","$L2e","$L2f","$L30","$L31","$L32","$L33","$L34","$L35","$L36","$L37","$L38","$L39","$L3a","$L3b","$L3c","$L3d","$L3e","$L3f","$L40","$L41","$L42","$L43","$L44","$L45","$L46","$L47","$L48","$L49","$L4a","$L4b","$L4c","$L4d","$L4e","$L4f"]}]}],null]}],"$L50"]}],"p":"$@51","v":null,"s":"$10"}},"u":"$@52","b":"6rAvGt0asbLeHQ07fOsCV"}
+53:I[97367,["$2","$3","$4"],"OutletBoundary"]
+55:I[27201,["$2","$3","$4"],"IconMark"]
+19:["$","script","script-0",{"src":"/_next/static/chunks/0_avkv1ojfm_e.js","async":true}]
+1a:["$","$L53",null,{"children":["$","$20",null,{"name":"Next.MetadataOutlet","children":"$@54"}]}]
+21:["$","meta","1",{"name":"description","content":"Докосни отговора и напиши името си. Без приложение, без регистрация."}]
+22:["$","meta","2",{"name":"application-name","content":"WeCanWhen"}]
+23:["$","link","3",{"rel":"manifest","href":"/manifest.webmanifest"}]
+24:["$","meta","4",{"name":"robots","content":"noindex, nofollow"}]
+25:["$","meta","5",{"name":"format-detection","content":"telephone=no"}]
+26:["$","meta","6",{"name":"mobile-web-app-capable","content":"yes"}]
+27:["$","meta","7",{"name":"apple-mobile-web-app-title","content":"WeCanWhen"}]
+28:["$","link","8",{"href":"/splash/splash-1320x2868-light.png","media":"(device-width: 440px) and (device-height: 956px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: light)","rel":"apple-touch-startup-image"}]
+29:["$","link","9",{"href":"/splash/splash-1320x2868-dark.png","media":"(device-width: 440px) and (device-height: 956px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: dark)","rel":"apple-touch-startup-image"}]
+2a:["$","link","10",{"href":"/splash/splash-1206x2622-light.png","media":"(device-width: 402px) and (device-height: 874px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: light)","rel":"apple-touch-startup-image"}]
+2b:["$","link","11",{"href":"/splash/splash-1206x2622-dark.png","media":"(device-width: 402px) and (device-height: 874px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: dark)","rel":"apple-touch-startup-image"}]
+2c:["$","link","12",{"href":"/splash/splash-1290x2796-light.png","media":"(device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: light)","rel":"apple-touch-startup-image"}]
+2d:["$","link","13",{"href":"/splash/splash-1290x2796-dark.png","media":"(device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: dark)","rel":"apple-touch-startup-image"}]
+2e:["$","link","14",{"href":"/splash/splash-1179x2556-light.png","media":"(device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: light)","rel":"apple-touch-startup-image"}]
+2f:["$","link","15",{"href":"/splash/splash-1179x2556-dark.png","media":"(device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: dark)","rel":"apple-touch-startup-image"}]
+30:["$","link","16",{"href":"/splash/splash-1284x2778-light.png","media":"(device-width: 428px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: light)","rel":"apple-touch-startup-image"}]
+31:["$","link","17",{"href":"/splash/splash-1284x2778-dark.png","media":"(device-width: 428px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: dark)","rel":"apple-touch-startup-image"}]
+32:["$","link","18",{"href":"/splash/splash-1170x2532-light.png","media":"(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: light)","rel":"apple-touch-startup-image"}]
+33:["$","link","19",{"href":"/splash/splash-1170x2532-dark.png","media":"(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: dark)","rel":"apple-touch-startup-image"}]
+34:["$","link","20",{"href":"/splash/splash-1125x2436-light.png","media":"(device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: light)","rel":"apple-touch-startup-image"}]
+35:["$","link","21",{"href":"/splash/splash-1125x2436-dark.png","media":"(device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: dark)","rel":"apple-touch-startup-image"}]
+36:["$","link","22",{"href":"/splash/splash-1242x2688-light.png","media":"(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: light)","rel":"apple-touch-startup-image"}]
+37:["$","link","23",{"href":"/splash/splash-1242x2688-dark.png","media":"(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: dark)","rel":"apple-touch-startup-image"}]
+38:["$","link","24",{"href":"/splash/splash-828x1792-light.png","media":"(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait) and (prefers-color-scheme: light)","rel":"apple-touch-startup-image"}]
+39:["$","link","25",{"href":"/splash/splash-828x1792-dark.png","media":"(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait) and (prefers-color-scheme: dark)","rel":"apple-touch-startup-image"}]
+3a:["$","link","26",{"href":"/splash/splash-750x1334-light.png","media":"(device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait) and (prefers-color-scheme: light)","rel":"apple-touch-startup-image"}]
+3b:["$","link","27",{"href":"/splash/splash-750x1334-dark.png","media":"(device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait) and (prefers-color-scheme: dark)","rel":"apple-touch-startup-image"}]
+3c:["$","meta","28",{"name":"apple-mobile-web-app-status-bar-style","content":"default"}]
+3d:["$","meta","29",{"property":"og:title","content":"Имаш покана да гласуваш"}]
+3e:["$","meta","30",{"property":"og:description","content":"Докосни отговора и напиши името си. Без приложение, без регистрация."}]
+3f:["$","meta","31",{"property":"og:url","content":"https://wecanwhen.app/bg/vote"}]
+40:["$","meta","32",{"property":"og:site_name","content":"WeCanWhen"}]
+41:["$","meta","33",{"property":"og:locale","content":"bg_BG"}]
+42:["$","meta","34",{"property":"og:image","content":"https://wecanwhen.app/og/together-bg.png"}]
+43:["$","meta","35",{"property":"og:image:width","content":"1200"}]
+44:["$","meta","36",{"property":"og:image:height","content":"630"}]
+45:["$","meta","37",{"property":"og:image:alt","content":"Имаш покана да гласуваш"}]
+46:["$","meta","38",{"property":"og:type","content":"website"}]
+47:["$","meta","39",{"name":"twitter:card","content":"summary_large_image"}]
+48:["$","meta","40",{"name":"twitter:title","content":"Имаш покана да гласуваш"}]
+49:["$","meta","41",{"name":"twitter:description","content":"Докосни отговора и напиши името си. Без приложение, без регистрация."}]
+4a:["$","meta","42",{"name":"twitter:image","content":"https://wecanwhen.app/og/together-bg.png"}]
+4b:["$","link","43",{"rel":"icon","href":"/favicon.ico?favicon.0-cvxx1m1ti2u.ico","sizes":"48x48","type":"image/x-icon"}]
+4c:["$","link","44",{"rel":"icon","href":"/icons/icon.svg","type":"image/svg+xml"}]
+4d:["$","link","45",{"rel":"icon","href":"/icons/icon-192.png","sizes":"192x192"}]
+4e:["$","link","46",{"rel":"apple-touch-icon","href":"/icons/apple-touch-icon.png","sizes":"180x180"}]
+4f:["$","$L55","47",{}]
+50:["$","meta",null,{"name":"next-size-adjust","content":""}]
+10:300
+54:null
+52:true
+10:C
+15:"$undefined"
+12:"$undefined"
+f:"$undefined"
+1b:"$undefined"
+51:"$undefined"
