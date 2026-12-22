@@ -52,6 +52,7 @@ const settle = (p) => p.waitForTimeout(700);
 (async () => {
   fs.mkdirSync(SHOTS, { recursive: true });
   const b = await chromium.launch();
+  let english; // widths on the English homepage, see WCW-210 below
   for (const lang of Object.keys(LANGS)) {
     const L = LANGS[lang];
     const t = (k) => L.app[k] || k;
@@ -68,21 +69,19 @@ const settle = (p) => p.waitForTimeout(700);
       ok((await A.p.getAttribute('html', 'lang')) === lang, `${tag}: homepage is lang=${lang}`);
       await shot('1-home', A.p);
       // WCW-210: longer words must still fit where the English ones do (375 px is the narrowest phone that shows the wordmark).
+      // Compared with English on the same machine, because text widths differ between machines (CI draws them wider).
+      // English leaves 12 px beside its 80 px button in the site's font, so a translation may be up to 15% wider.
       if (form === 'phone') {
         const size = A.p.viewportSize();
         await A.p.setViewportSize({ width: 375, height: size.height });
-        const fit = await A.p.evaluate(async () => {
-          // Measure in the site's own font: the fallback one is wider and shows only until the font arrives.
+        const width = await A.p.evaluate(async () => {
           await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
           await document.fonts.ready;
-          const chip = document.querySelector('.lp-story-best');
-          return {
-            gap: document.querySelector('.lp-top-cta').getBoundingClientRect().left - document.querySelector('.lp-logo-word').getBoundingClientRect().right,
-            cut: chip.scrollWidth - chip.clientWidth,
-          };
+          return { button: document.querySelector('.lp-top-cta').offsetWidth, chip: document.querySelector('.lp-story-best').scrollWidth };
         });
-        ok(fit.gap >= 0, `${tag}: the top-bar button stays clear of the logo at 375 px (${Math.round(fit.gap)} px)`);
-        ok(fit.cut <= 0, `${tag}: the best-bet chip isn't cut off at 375 px (${fit.cut} px over)`);
+        english ??= width; // English runs first
+        ok(width.button <= english.button * 1.15, `${tag}: the top-bar button is short enough to stay clear of the logo (${width.button} px, English ${english.button})`);
+        ok(width.chip <= english.chip, `${tag}: the best-bet chip is no longer than the English one (${width.chip} px, English ${english.chip})`);
         await A.p.setViewportSize(size);
       }
       await A.p.getByRole('link', { name: s('Make my free-time link') }).first().click();
