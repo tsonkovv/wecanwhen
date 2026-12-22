@@ -8,6 +8,7 @@
  */
 import { useEffect, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
+import { Waiting } from "@/components/together/Waiting";
 import { BRAND } from "@/lib/brand";
 import { parseCloudConfig } from "@/lib/cloud/config";
 import { fmtDayShort, fmtTime, parseISODate } from "@/lib/dates";
@@ -50,10 +51,21 @@ async function call(fn: "guest_poll" | "guest_poll_vote", args: Record<string, u
   return body;
 }
 
-export function GuestVote() {
+/** Before the script runs, and what the HTML holds: what this link is (WCW-213). `before` = the link's language. */
+export function GuestVote({ before }: { before?: { lang: string; title: string; lead: string } } = {}) {
   const hash = useHash();
   const { tr } = useI18n();
-  if (hash === null) return <Shell><p className="ft-muted">{tr("Loading…")}</p></Shell>;
+  if (hash === null) {
+    return (
+      <Shell>
+        <div className="ft-fallback" lang={before?.lang}>
+          <h1>{before?.title ?? tr("You’re invited to vote")}</h1>
+          <p className="ft-lead">{before?.lead ?? tr("Tap your answer and type your name. No app, no sign-up.")}</p>
+          <Waiting />
+        </div>
+      </Shell>
+    );
+  }
   if (!TOKEN.test(hash)) return <Gone title={tr("This link looks damaged")} body={tr("Part of it may have been cut off when it was copied. Ask for the link again.")} />;
   return <Ballot key={hash} token={hash} />;
 }

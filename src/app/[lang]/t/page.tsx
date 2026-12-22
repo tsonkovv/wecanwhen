@@ -30,7 +30,6 @@ export default async function LocalFreeTogether({ params }: Props) {
         title: tr("When are we both free?"),
         lead: tr("Got a link from someone? Tap when you’re usually free and see your overlap."),
         promises: [tr("Answer in 10 seconds"), tr("No account, no app"), tr("Their times stay hidden until you answer")],
-        loading: tr("Loading…"),
       }}
     />
   );

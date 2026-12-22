@@ -34,6 +34,17 @@ async function phone(b, locale, width = 390) {
     for (const n of ['landing', 'together']) ok((await req.get(`${B}/og/${n}-${l}.png`)).status() === 200, `${l}: ${n} picture is served`);
   }
 
+  // What crawlers and messengers read: real words, never "Loading…" (WCW-213).
+  const words = (html) => html.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/g, ' ').replace(/<[^>]+>/g, ' ');
+  for (const l of ['', '/cs', '/pl', '/uk', '/bg']) {
+    const dict = l ? require(`../src/lib/i18n/messages${l}.json`) : {};
+    const say = (k) => dict[k] ?? k;
+    const t = words(await (await req.get(`${B}${l}/t`)).text());
+    ok(t.includes(say('Their times stay hidden until you answer')) && !t.includes(say('Loading…')), `${l || '/en'}/t: the promise is in the HTML, no "Loading…"`);
+    const v = words(await (await req.get(`${B}${l}/vote`)).text());
+    ok(v.includes(say('You’re invited to vote')) && !v.includes(say('Loading…')), `${l || '/en'}/vote: says what it is in the HTML, no "Loading…"`);
+  }
+
   // Czech sender -> English partner -> the same overlap
   const A = await phone(b, 'cs-CZ', 320);
   await A.p.goto(B + '/t');
