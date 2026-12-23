@@ -17,6 +17,8 @@ import { StackItem } from "@astryxdesign/core/Stack";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
 import { InstallCoach } from "@/components/app/InstallCoach";
+import { Fold } from "@/components/ui/Fold";
+import { Reflow } from "@/components/ui/Reflow";
 import { glyph } from "@/components/ui/glyph";
 import { Tile, useUndoToast } from "@/components/ui/kit";
 import { shouldOfferInstall, week4Return } from "@/lib/domain/install";
@@ -29,6 +31,11 @@ import { tr } from "@/lib/i18n";
 const noSub = () => () => {};
 
 export function InstallCard() {
+  return <Fold>{useCard()}</Fold>;
+}
+
+/** The card, or null when there is nothing to show; Fold sees to how it comes and goes. */
+function useCard() {
   const st = useInstallState();
   const canPrompt = useSyncExternalStore(onInstallPromptChange, canPromptInstall, () => false);
   const standalone = useSyncExternalStore(noSub, isStandalone, () => true);
@@ -67,6 +74,7 @@ export function InstallCard() {
       <HStack gap={3} vAlign="start">
         <Tile hue="green"><Icon icon={glyph("download")} /></Tile>
         <StackItem size="fill">
+          <Reflow isOpen>
           <VStack gap={2}>
             <VStack gap={0.5}>
               <Text weight="semibold">{tr("Keep your time together one tap away")}</Text>
@@ -77,6 +85,7 @@ export function InstallCard() {
             </HStack>
             {open && !canPrompt && <InstallCoach browser={browser} className="install-how" />}
           </VStack>
+          </Reflow>
         </StackItem>
         <IconButton size="md" variant="ghost" label={tr("Not now")} icon={<Icon icon={glyph("x")} />} onClick={notNow} data-testid="install-card-hide" />
       </HStack>

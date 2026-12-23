@@ -3,7 +3,8 @@
    transform / opacity / stroke-dashoffset only; ease-out, no bounce; the whole
    mark rises and fades at the end. Reduced motion never draws them (moments.ts). */
 @layer app {
-  .moment { position: fixed; left: 0; top: 0; width: 0; height: 0; pointer-events: none; z-index: 100; }
+  /* In the top layer (onTop.ts); the resets undo a popover's own box. */
+  .moment { position: fixed; inset: 0 auto auto 0; width: 0; height: 0; margin: 0; padding: 0; border: 0; overflow: visible; background: none; pointer-events: none; z-index: 100; }
   .moment svg {
     display: block; margin: -36px 0 0 -36px; overflow: visible;
     filter: drop-shadow(0 6px 14px rgb(0 0 0 / .14)) drop-shadow(0 1px 2px rgb(0 0 0 / .08));
@@ -62,9 +63,11 @@
   /* Done: an encouraging seal. It fills with a small give (a payoff), the tick draws in
      white, and short rays go out once. */
   .moment-done { color: var(--color-icon-green); }
-  .moment-done .m-seal { fill: currentColor; transform-origin: 50% 50%; animation: m-seal 320ms cubic-bezier(.34, 1.45, .64, 1) both; }
-  .moment-done .m-tick { stroke: var(--color-background-card, #fff); stroke-width: 3.5; animation-duration: 220ms; animation-delay: 200ms; }
-  .moment-done .m-ray { fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; opacity: 0; animation: m-ray 420ms cubic-bezier(.23, 1, .32, 1) 260ms; }
+  /* Its row waits under it for a beat (BEAT_MS, src/lib/ticking.ts), then leaves: the seal goes first. */
+  .moment.moment-done svg { animation: m-in 160ms cubic-bezier(.23, 1, .32, 1) both, m-out 180ms cubic-bezier(.4, 0, 1, 1) 440ms forwards; }
+  .moment-done .m-seal { fill: currentColor; transform-origin: 50% 50%; animation: m-seal 280ms cubic-bezier(.34, 1.45, .64, 1) both; }
+  .moment-done .m-tick { stroke: var(--color-background-card, #fff); stroke-width: 3.5; animation-duration: 200ms; animation-delay: 140ms; }
+  .moment-done .m-ray { fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; opacity: 0; animation: m-ray 360ms cubic-bezier(.23, 1, .32, 1) 200ms; }
 
   /* Photo: a print drops in at an angle and develops. */
   .moment-photo { color: var(--color-icon-purple); }

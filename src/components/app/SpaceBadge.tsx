@@ -13,7 +13,7 @@ import { spaceLabel } from "@/lib/spaceName";
 export function SpaceBadge({ space, large = false }: { space: Pick<Space, "id" | "name" | "kind">; large?: boolean }) {
   return (
     <ViewTransition name={`space-badge-${space.id}`} share="morph" default="none">
-      <Tile hue={hueFor(space.kind)} size={large ? "lg" : "md"}>{spaceLabel(space)[0]?.toUpperCase()}</Tile>
+      <Tile className="space-badge" hue={hueFor(space.kind)} size={large ? "lg" : "md"}>{spaceLabel(space)[0]?.toUpperCase()}</Tile>
     </ViewTransition>
   );
 }

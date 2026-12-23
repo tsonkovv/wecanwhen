@@ -23,6 +23,7 @@ import { cloud } from "@/lib/cloud/client";
 import { isUuid } from "@/lib/cloud/mapping";
 import { voteLink } from "@/lib/guestPoll";
 import { activeLang, langPath, useI18n } from "@/lib/i18n";
+import { pressable } from "@/lib/press";
 import { haptic } from "@/lib/prefs";
 import { spaceById, type Poll, type State } from "@/lib/store";
 
@@ -131,7 +132,7 @@ export function InvitePoll({ s, poll, variant = "secondary" }: { s: State; poll:
             options={[{ value: "light", label: tr("Light") }, { value: "dark", label: tr("Dark") }]}
           />
           {url ? (
-            <button type="button" className="vote-link" onClick={copy} aria-label={tr("Copy link")}>
+            <button type="button" className="vote-link" {...pressable} onClick={copy} aria-label={tr("Copy link")}>
               <span className="vote-link-url">{url.replace(/^https?:\/\//, "")}</span>
               <Icon icon={glyph("link")} size="sm" />
             </button>

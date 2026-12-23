@@ -4,7 +4,9 @@ import { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Badge } from "@astryxdesign/core/Badge";
 import { Banner } from "@astryxdesign/core/Banner";
-import { BottomSheet } from "@astryxdesign/core/BottomSheet";
+import { BottomSheet, Keep, useLeaving } from "@/components/ui/Sheet";
+import { Pager } from "@/components/ui/Pager";
+import { Swap } from "@/components/ui/Swap";
 import { FormSheet } from "@/components/ui/FormSheet";
 import { Button } from "@astryxdesign/core/Button";
 import { AffordableIdeas } from "@/components/app/costs/AffordableIdeas";
@@ -38,6 +40,7 @@ import { WhatIf } from "@/components/app/WhatIf";
 import { ActionError, actions, memberName, useAppState, ME, type State } from "@/lib/store";
 import { celebrate } from "@/lib/celebrate";
 import { copyDayForward, repeatLastWeek, type NewEntry } from "@/lib/fill";
+import { pressable } from "@/lib/press";
 import { usePrefs } from "@/lib/prefs";
 import { CALENDAR_IMPORT } from "@/lib/calendarImportFlag";
 import { useImports } from "@/lib/importStore";
@@ -94,6 +97,7 @@ function FindTime({ carried }: { carried: { from: string | null; best: number | 
   const [planning, setPlanning] = useState<CandidateWindow | null>(null);
   const [planTitle, setPlanTitle] = useState("");
   const [picked, setPicked] = useState<string[]>([]);
+  const pollBarLeaving = useLeaving(picked.length > 0, 200);
   const [polling, setPolling] = useState(false);
   const [question, setQuestion] = useState(() => tr("When works for everyone?"));
   const [whatIf, setWhatIf] = useState(false);
@@ -125,6 +129,7 @@ function FindTime({ carried }: { carried: { from: string | null; best: number | 
   const confirmed = plan.flatMap((d) => d.windows.filter((w) => w.kind === "confirmed"));
   const possible = plan.flatMap((d) => d.windows.filter((w) => w.kind === "possible"));
   const days = weekDays(week);
+  const shownFor = `${space.id} ${week} ${minHours}`;
   const keyOf = (w: CandidateWindow) => `${w.kind}-${w.start}`;
   // Sleep after someone's night shift inside the days shown: cut out of every window by weekPlan.
   const weekFrom = dayBounds(days[0]).rangeStart;
@@ -212,33 +217,42 @@ function FindTime({ carried }: { carried: { from: string | null; best: number | 
         <VStack gap={3} aria-label={tr("Week availability")}>
           <HStack justify="between" vAlign="center">
             <IconButton size="lg" label={tr("Previous week")} variant="ghost" icon={<Icon icon="chevronLeft" />} isDisabled={week <= todayISO()} onClick={() => { setWeek(addDays(week, -7)); setPicked([]); }} />
-            <Text weight="semibold" hasTabularNumbers>{week === todayISO() ? tr("Next 7 days") : fmtRange(days[0], days[6])}</Text>
+            <Swap id={week}><Text weight="semibold" hasTabularNumbers>{week === todayISO() ? tr("Next 7 days") : fmtRange(days[0], days[6])}</Text></Swap>
             <IconButton size="lg" label={tr("Next week")} variant="ghost" icon={<Icon icon="chevronRight" />} onClick={() => { setWeek(addDays(week, 7)); setPicked([]); }} />
           </HStack>
           {space.members.length < 2 ? (
             <EmptyState isCompact title={tr("Add one more person")} description={tr("Find time compares at least two people in {space}.", { space: spaceLabel(space) })} actions={<Button variant="secondary" label={tr("Add people")} href={`/app/space?id=${space.id}&tab=people`} />} />
           ) : (
-            <div className="avail" role="table" aria-label={tr("{space} availability", { space: spaceLabel(space) })}>
-              <div role="row" className="avail-row">
-                <span role="columnheader" />
-                {days.map((d) => (
-                  <span key={d} role="columnheader" className="avail-dh"><span>{fmtWeekdayNarrow(d)}</span><strong>{Number(d.slice(8))}</strong></span>
-                ))}
-              </div>
-              {space.members.map((m) => (
-                <div key={m.id} role="row" className="avail-row">
-                  <span role="rowheader" className="avail-who">{who(m.id)}</span>
-                  {days.map((d, i) => {
-                    const st: CellState = plan[i]?.confirmed ? "confirmed" : memberDay(s, space.id, m.id, d);
-                    return (
-                      <button key={d} type="button" role="cell" className={`avail-cell is-${st}`} aria-label={tr("{who}, {date}: {state}. Edit", { who: who(m.id), date: fmtDateLong(d), state: tr(cellLabel[st]) })} onClick={() => setEditing({ memberId: m.id, date: d })}>
-                        {st === "confirmed" ? <Icon icon={glyph("check")} size="sm" /> : st === "unknown" ? "?" : null}
-                      </button>
-                    );
-                  })}
-                </div>
-              ))}
-            </div>
+            // The arrows turn the week like a page (WCW-219). No swipe here: a finger on a square is a tap on it.
+            <Swap id={space.id}><Pager id={week}>
+              {(w) => {
+                const shown = weekDays(w);
+                const planned = w === week ? plan : weekPlan(s, space, w, minHours);
+                return (
+                  <div className="avail" role="table" aria-label={tr("{space} availability", { space: spaceLabel(space) })}>
+                    <div role="row" className="avail-row">
+                      <span role="columnheader" />
+                      {shown.map((d) => (
+                        <span key={d} role="columnheader" className="avail-dh"><span>{fmtWeekdayNarrow(d)}</span><strong>{Number(d.slice(8))}</strong></span>
+                      ))}
+                    </div>
+                    {space.members.map((m) => (
+                      <div key={m.id} role="row" className="avail-row">
+                        <span role="rowheader" className="avail-who">{who(m.id)}</span>
+                        {shown.map((d, i) => {
+                          const st: CellState = planned[i]?.confirmed ? "confirmed" : memberDay(s, space.id, m.id, d);
+                          return (
+                            <button key={d} type="button" role="cell" className={`avail-cell is-${st}`} {...pressable} aria-label={tr("{who}, {date}: {state}. Edit", { who: who(m.id), date: fmtDateLong(d), state: tr(cellLabel[st]) })} onClick={() => setEditing({ memberId: m.id, date: d })}>
+                              {st === "confirmed" ? <Icon icon={glyph("check")} size="sm" /> : st === "unknown" ? "?" : null}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    ))}
+                  </div>
+                );
+              }}
+            </Pager></Swap>
           )}
           <HStack gap={3} wrap="wrap" aria-hidden className="avail-legend">
             <span><i className="is-confirmed" />{tr("everyone free")}</span>
@@ -279,7 +293,8 @@ function FindTime({ carried }: { carried: { from: string | null; best: number | 
 
       <VStack gap={3} as="section" aria-labelledby="conf-h">
         <SectionHeader id="conf-h" title={tr("Everyone’s free")} action={confirmed.length ? <Badge variant="success" label={String(confirmed.length)} /> : undefined} />
-        {allWindows.length > 1 && picked.length === 0 && (
+        {/* It stays while you tick: the times under it mustn't move from under your thumb. */}
+        {allWindows.length > 1 && (
           <Text type="supporting" color="secondary">{tr("Tap Plan to put one in the calendar, or tick two or more to let everyone vote.")}</Text>
         )}
         {sleeps.length > 0 && (
@@ -288,11 +303,14 @@ function FindTime({ carried }: { carried: { from: string | null; best: number | 
         {!SIMPLIFY && pro && bestKey && (
           <Text type="supporting" color="secondary">{tr("Golden hour: when everyone is rested and it is not too late.")}</Text>
         )}
+        {/* Another week, length or space: the new times come in where the old ones were. */}
+        <Swap id={shownFor}>
         {confirmed.length === 0 ? (
           <Card variant="muted"><EmptyState isCompact title={tr("No {hours} h overlap yet", { hours: minHours })} description={hasUnknown ? tr("Fill in the question-mark squares above. Unknown never counts as free.") : tr("Nobody is free at the same time on these days. Try a shorter length or the next week.")} /></Card>
         ) : (
           <VStack gap={2}>{confirmed.map(windowCard)}</VStack>
         )}
+        </Swap>
         {/* With Simplify on, the what-if is on the best bet; with no best bet yet it stays here so Pro never loses it. */}
         {pro && space.members.length >= 2 && (!SIMPLIFY || !bestKey) && (
           <span><Button variant="secondary" size="md" label={tr("What if…?")} onClick={() => setWhatIf(true)} /></span>
@@ -307,7 +325,7 @@ function FindTime({ carried }: { carried: { from: string | null; best: number | 
       {possible.length > 0 && (
         <VStack gap={3} as="section" aria-labelledby="poss-h">
           <SectionHeader id="poss-h" title={tr("Possible, not confirmed")} />
-          <VStack gap={2}>{possible.map(windowCard)}</VStack>
+          <Swap id={shownFor}><VStack gap={2}>{possible.map(windowCard)}</VStack></Swap>
         </VStack>
       )}
 
@@ -326,17 +344,19 @@ function FindTime({ carried }: { carried: { from: string | null; best: number | 
         </VStack>
       )}
 
-      {picked.length > 0 && (
-        <div className="floating">
-          <Button
-            variant="primary"
-            size="lg"
-            width="100%"
-            elevation="high"
-            isDisabled={picked.length < 2}
-            label={picked.length < 2 ? tr("Pick one more time for a poll") : trn(picked.length, "Create a poll with {n} time", "Create a poll with {n} times")}
-            onClick={() => setPolling(true)}
-          />
+      {(picked.length > 0 || pollBarLeaving) && (
+        <div className="floating" data-leaving={picked.length ? undefined : ""} inert={!picked.length}>
+          <Keep frozen={!picked.length}>
+            <Button
+              variant="primary"
+              size="lg"
+              width="100%"
+              elevation="high"
+              isDisabled={picked.length < 2}
+              label={picked.length < 2 ? tr("Pick one more time for a poll") : trn(picked.length, "Create a poll with {n} time", "Create a poll with {n} times")}
+              onClick={() => setPolling(true)}
+            />
+          </Keep>
         </div>
       )}
 
@@ -513,7 +533,7 @@ function AvailabilityEditor({ s, spaceId, memberId, date }: { s: State; spaceId:
     <VStack gap={4}>
       <Grid columns={2} gap={2}>
         {presets.map((p) => (
-          <button key={p.label} type="button" className={`preset-tile is-${p.status}`} onClick={() => add(p.from, p.to, p.status)}>
+          <button key={p.label} type="button" className={`preset-tile is-${p.status}`} {...pressable} onClick={() => add(p.from, p.to, p.status)}>
             <strong>{tr(p.label)}</strong>
             <span>{fmtTime(atLocal(date, p.from))}–{fmtTime(atLocal(date, p.to))}</span>
           </button>

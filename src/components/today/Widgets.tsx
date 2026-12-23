@@ -29,6 +29,9 @@ import { BudgetBoard, budgetSpace } from "@/components/app/Budget";
 import { glyph } from "@/components/ui/glyph";
 import { SectionHeader, Tile, useShopMenu, useShopRows, useTaskMenu, useTaskRows } from "@/components/ui/kit";
 import { HoldMenu } from "@/components/ui/ItemMenu";
+import { useGlide } from "@/components/ui/Glide";
+import { GlideCard } from "@/components/ui/GlideCard";
+import { Swap } from "@/components/ui/Swap";
 import { hueFor } from "@/components/ui/spaceHue";
 import { addDays, atLocal, dayBounds, fmtDayShort, fmtHours, fmtTime, isoFromMs, parseISODate, fmtTimeRange, todayISO } from "@/lib/dates";
 import { balances, formatMoney, type Currency } from "@/lib/domain/money";
@@ -37,6 +40,7 @@ import { needsDecision } from "@/lib/domain/pollLoop";
 import { isRepeat } from "@/lib/domain/repeat";
 import { nextSharedTime } from "@/lib/plan";
 import { inScope, memberAvatar, spaceById, ME, type State } from "@/lib/store";
+import { drawn, sitsDone, useHeldRows } from "@/lib/ticking";
 import { tonight, type Evening } from "@/lib/tonight";
 import type { Widget } from "@/lib/todayLayout";
 import dynamic from "next/dynamic";
@@ -213,19 +217,28 @@ function Polls({ s, today }: WidgetCtx) {
 
 const bySoonest = (a: { due?: string }, b: { due?: string }) => (a.due ?? "9").localeCompare(b.due ?? "9");
 
+/** The rows still to do here, with a row you just ticked kept in its place for a beat (WCW-219). */
+function useStillToDo<T extends { id: string; done: boolean }>(items: T[]): T[] {
+  const waiting = useHeldRows();
+  return drawn(items, waiting).filter((x) => !sitsDone(x, waiting));
+}
+
 function Tasks({ s, choresShown }: WidgetCtx) {
   const add = useAdd();
   const row = useTaskRows(s, true);
   const menu = useTaskMenu();
+  const glide = useGlide();
   // With Chores on Today too, repeating jobs live there and To do keeps the one-offs.
-  const tasks = inScope(s, s.tasks).filter((t) => !t.done && !(choresShown && isRepeat(t.repeat))).sort(bySoonest).slice(0, 5);
+  const tasks = useStillToDo(inScope(s, s.tasks)).filter((t) => !(choresShown && isRepeat(t.repeat))).sort(bySoonest).slice(0, 5);
   return (
     <Section id="task" title={tr("To do")} action={tasks.length ? <Button variant="ghost" label={tr("Add task")} icon={<Icon icon={glyph("plus")} />} onClick={() => add("task")} /> : undefined}>
-      {tasks.length === 0 ? (
-        <QuickAdd kind="task" />
-      ) : (
-        <Card padding={0}><HoldMenu {...menu}><List hasDividers>{tasks.map(row)}</List></HoldMenu></Card>
-      )}
+      <Swap id={tasks.length ? "list" : "empty"}>
+        {tasks.length === 0 ? (
+          <QuickAdd kind="task" />
+        ) : (
+          <GlideCard padding={0}><HoldMenu {...menu}><List hasDividers animatedLayout={glide}>{tasks.map(row)}</List></HoldMenu></GlideCard>
+        )}
+      </Swap>
     </Section>
   );
 }
@@ -234,14 +247,17 @@ function Chores({ s }: WidgetCtx) {
   const add = useAdd();
   const row = useTaskRows(s, true);
   const menu = useTaskMenu();
-  const chores = inScope(s, s.tasks).filter((t) => !t.done && isRepeat(t.repeat)).sort(bySoonest).slice(0, 6);
+  const glide = useGlide();
+  const chores = useStillToDo(inScope(s, s.tasks)).filter((t) => isRepeat(t.repeat)).sort(bySoonest).slice(0, 6);
   return (
     <Section id="chore" title={tr("Chores")} action={chores.length ? <Button variant="ghost" label={tr("Add chore")} icon={<Icon icon={glyph("plus")} />} onClick={() => add("task")} /> : undefined}>
-      {chores.length === 0 ? (
-        <QuickAdd kind="chore" />
-      ) : (
-        <Card padding={0}><HoldMenu {...menu}><List hasDividers>{chores.map(row)}</List></HoldMenu></Card>
-      )}
+      <Swap id={chores.length ? "list" : "empty"}>
+        {chores.length === 0 ? (
+          <QuickAdd kind="chore" />
+        ) : (
+          <GlideCard padding={0}><HoldMenu {...menu}><List hasDividers animatedLayout={glide}>{chores.map(row)}</List></HoldMenu></GlideCard>
+        )}
+      </Swap>
     </Section>
   );
 }
@@ -250,27 +266,30 @@ function Shopping({ s }: WidgetCtx) {
   const add = useAdd();
   const row = useShopRows(s);
   const menu = useShopMenu();
-  const shopping = inScope(s, s.shopping).filter((x) => !x.done);
+  const glide = useGlide();
+  const shopping = useStillToDo(inScope(s, s.shopping));
   return (
     <Section id="shop" title={tr("Shopping")} action={shopping.length ? <Button variant="ghost" label={tr("Add items")} icon={<Icon icon={glyph("plus")} />} onClick={() => add("shopping")} /> : undefined}>
-      {shopping.length === 0 ? (
-        <QuickAdd kind="shopping" />
-      ) : shopping.length <= 4 ? (
-        <VStack gap={2}>
-          <Card padding={0}><HoldMenu {...menu}><List hasDividers>{shopping.map(row)}</List></HoldMenu></Card>
-          <QuickIdeas kind="shopping" max={5} />
-        </VStack>
-      ) : (
-        <ClickableCard label={trn(shopping.length, "{n} item to buy", "{n} items to buy")} href={`/app/space?id=${shopping[0].spaceId}&tab=shopping`} padding={4}>
-          <HStack gap={3} vAlign="center">
-            <Tile hue="blue"><Icon icon={glyph("cart")} /></Tile>
-            <VStack gap={0.5}>
-              <Text weight="semibold">{trn(shopping.length, "{n} item to buy", "{n} items to buy")}</Text>
-              <Text color="secondary" maxLines={1}>{shopping.slice(0, 5).map((x) => x.title).join(", ")}…</Text>
-            </VStack>
-          </HStack>
-        </ClickableCard>
-      )}
+      <Swap id={shopping.length === 0 ? "empty" : shopping.length <= 4 ? "list" : "count"}>
+        {shopping.length === 0 ? (
+          <QuickAdd kind="shopping" />
+        ) : shopping.length <= 4 ? (
+          <VStack gap={2}>
+            <GlideCard padding={0}><HoldMenu {...menu}><List hasDividers animatedLayout={glide}>{shopping.map(row)}</List></HoldMenu></GlideCard>
+            <QuickIdeas kind="shopping" max={5} />
+          </VStack>
+        ) : (
+          <ClickableCard label={trn(shopping.length, "{n} item to buy", "{n} items to buy")} href={`/app/space?id=${shopping[0].spaceId}&tab=shopping`} padding={4}>
+            <HStack gap={3} vAlign="center">
+              <Tile hue="blue"><Icon icon={glyph("cart")} /></Tile>
+              <VStack gap={0.5}>
+                <Text weight="semibold">{trn(shopping.length, "{n} item to buy", "{n} items to buy")}</Text>
+                <Text color="secondary" maxLines={1}>{shopping.slice(0, 5).map((x) => x.title).join(", ")}…</Text>
+              </VStack>
+            </HStack>
+          </ClickableCard>
+        )}
+      </Swap>
     </Section>
   );
 }

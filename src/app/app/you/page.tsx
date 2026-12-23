@@ -33,6 +33,7 @@ import { clearErrors } from "@/lib/diagnostics";
 import { requestGuide } from "@/lib/guide";
 import type { Currency } from "@/lib/domain/money";
 import { ActionError, ME, actions, useAppState } from "@/lib/store";
+import { pressable, pressableText } from "@/lib/press";
 import { clearAboutYou } from "@/lib/prefs";
 import { forgetTogether } from "@/lib/togetherSent";
 import { pushIsOn } from "@/lib/push";
@@ -166,7 +167,7 @@ export default function YouPage() {
           <HStack className="you-sync-now"><Button variant="secondary" size="sm" label={tr("Sync now")} onClick={() => void syncNow()} /></HStack>
         )}
         {!editing && spaces > 0 && (
-          <Link href="/app/spaces" className="you-stats">
+          <Link href="/app/spaces" className="you-stats" {...pressableText}>
             <strong className="tnum">{trn(spaces, "{n} space", "{n} spaces")}</strong>
             <span aria-hidden="true">·</span>
             <span className="you-stats-people">{people.length ? tr("with {names}", { names: listNames(people, tr) }) : tr("just you so far")}</span>
@@ -187,7 +188,7 @@ export default function YouPage() {
       <YourSetup {...setupFacts} />
 
       {/* ---------- Pro: one featured card ---------- */}
-      <Link href="/app/pro" className="you-pro">
+      <Link href="/app/pro" className="you-pro" {...pressable}>
         <Tile hue="purple"><Icon icon={glyph("star")} /></Tile>
         <span className="you-pro-text">
           <strong>WeCanWhen Pro</strong>

@@ -16,6 +16,8 @@ import { IconButton } from "@astryxdesign/core/IconButton";
 import { StackItem } from "@astryxdesign/core/Stack";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
+import { Fold } from "@/components/ui/Fold";
+import { Reflow } from "@/components/ui/Reflow";
 import { glyph } from "@/components/ui/glyph";
 import { Tile } from "@/components/ui/kit";
 import { useAdd } from "@/components/app/add/AddSheet";
@@ -43,7 +45,12 @@ export function minuteFor(s: State, today: string, prefs: Prefs) {
   return { step, shared, ahead, weekday };
 }
 
-export function SundayMinute({ s, now, today }: { s: State; now: number; today: string }) {
+export function SundayMinute(props: { s: State; now: number; today: string }) {
+  return <Fold>{useCard(props)}</Fold>;
+}
+
+/** The card, or null when there is nothing to show; Fold sees to how it comes and goes. */
+function useCard({ s, now, today }: { s: State; now: number; today: string }) {
   const prefs = usePrefs();
   const add = useAdd();
   const [screen, setScreen] = useState<"back" | "pick" | "paused">("back");
@@ -75,6 +82,7 @@ export function SundayMinute({ s, now, today }: { s: State; now: number; today: 
       <HStack gap={3} vAlign="start">
         <Tile hue="purple"><Icon icon={glyph(step === "set" ? "calendarCheck" : "clock")} /></Tile>
         <StackItem size="fill">
+          <Reflow isOpen>
           <VStack gap={3}>
             {step === "offer" && (
               <>
@@ -133,6 +141,7 @@ export function SundayMinute({ s, now, today }: { s: State; now: number; today: 
               </VStack>
             )}
           </VStack>
+          </Reflow>
         </StackItem>
         {step !== "offer" && <IconButton label={weekday === 0 ? tr("Done for this Sunday") : tr("Not now")} icon={<Icon icon={glyph("x")} />} variant="ghost" size="md" onClick={done} />}
       </HStack>

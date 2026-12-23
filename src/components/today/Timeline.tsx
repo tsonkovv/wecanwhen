@@ -27,6 +27,7 @@ import { useAdd } from "@/components/app/add/AddSheet";
 import { glyph } from "@/components/ui/glyph";
 import { Tile } from "@/components/ui/kit";
 import { fmtTime, fmtTimeShort, hhmmFromMs, isoFromMs } from "@/lib/dates";
+import { pressable } from "@/lib/press";
 import { haptic } from "@/lib/prefs";
 import { useEntitledSpaces } from "@/lib/pro";
 import { memberAvatar, ME } from "@/lib/store";
@@ -131,6 +132,7 @@ export function TimelineCard({ s, now, today, top, quietWhenEmpty = false }: Pic
                       key={p.id}
                       href={`/app/calendar?date=${isoFromMs(p.start)}`}
                       className="hrs-plan"
+                      {...pressable}
                       style={{ ...at(p.start, p.end), top: p.lane * ROW }}
                       aria-label={tr("{title}, {from} to {to}", { title: p.title, from: fmtTime(p.start), to: fmtTime(p.end) })}
                     >
@@ -156,6 +158,7 @@ export function TimelineCard({ s, now, today, top, quietWhenEmpty = false }: Pic
                       key={g.start}
                       type="button"
                       className="hrs-gap"
+                      {...pressable}
                       style={at(g.start, g.end)}
                       onClick={() => plan(g)}
                       aria-label={tr("Everyone’s free {from} to {to}. Plan something", { from: fmtTime(g.start), to: fmtTime(g.end) })}

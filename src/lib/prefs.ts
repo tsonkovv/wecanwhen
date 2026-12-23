@@ -180,6 +180,27 @@ export function applyPrefs(p: Prefs, root: HTMLElement = document.documentElemen
   });
   set("data-text", p.textSize === "m" ? null : p.textSize);
   set("data-motion", p.motion === "reduced" ? "reduced" : null);
+  // What Astryx moves from script (rows that glide, folds, sheets) follows the phone's setting only,
+  // unless it finds this mark around the thing it is about to move (WCW-219).
+  document.body?.toggleAttribute("data-astryx-reduced-motion", p.motion === "reduced");
+}
+
+let fades = 0;
+/**
+ * A new theme, accent or style fades over the screen as one picture instead of snapping, above
+ * all light to dark in a dark room (WCW-219). It is one cross-fade by the browser, not a
+ * transition on every element: words and what they stand on change together, and it costs the
+ * same on a slow phone. Only opacity, so it stays with reduced motion (html[data-recolour],
+ * globals.css). A browser that can't switches at once.
+ */
+export function easeColours(change: () => void) {
+  if (typeof document.startViewTransition !== "function") return change();
+  const root = document.documentElement;
+  const mine = ++fades;
+  root.dataset.recolour = "";
+  const fade = document.startViewTransition(change);
+  fade.ready.catch(() => {}); // skipped by the next one: the colours are right either way
+  fade.finished.catch(() => {}).then(() => { if (mine === fades) delete root.dataset.recolour; });
 }
 
 export function setPrefs(patch: Partial<Prefs>) {
@@ -190,7 +211,8 @@ export function setPrefs(patch: Partial<Prefs>) {
   } catch {
     memory = next;
   }
-  applyPrefs(next);
+  const recolours = "accent" in patch || "look" in patch;
+  if (recolours) easeColours(() => applyPrefs(next)); else applyPrefs(next);
   window.dispatchEvent(new Event(EVT));
 }
 
@@ -203,7 +225,7 @@ export function resetPrefs() {
     else localStorage.removeItem(PREFS_KEY);
   } catch { /* ignore */ }
   memory = null;
-  applyPrefs(DEFAULT_PREFS);
+  easeColours(() => applyPrefs(DEFAULT_PREFS));
   window.dispatchEvent(new Event(EVT));
 }
 

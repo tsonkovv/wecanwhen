@@ -24,6 +24,7 @@ import { avatarSrc } from "@/lib/avatars";
 import { fmtDayShort, fmtTime } from "@/lib/dates";
 import { useI18n } from "@/lib/i18n";
 import { pollShareText, verdictLine } from "@/lib/pollCardText";
+import { pressable } from "@/lib/press";
 import { haptic } from "@/lib/prefs";
 import { ME, memberAvatar, memberName, spaceById, type Poll, type State } from "@/lib/store";
 import type { PollCardInput, PollCardPerson, PollCardShape } from "@/lib/pollCard";
@@ -100,6 +101,7 @@ export function SharePollResult({ s, poll }: { s: State; poll: Poll }) {
       <button
         type="button"
         className="poll-mini"
+        {...pressable}
         data-plan={input.plan ? "" : undefined}
         aria-label={tr("Share the result: {winner}", { winner: input.result.winner.label })}
         onClick={() => { haptic("tap"); setDark(appIsDark()); setOpen(true); }}

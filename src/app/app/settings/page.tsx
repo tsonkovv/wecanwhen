@@ -11,6 +11,7 @@ import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
 import { ThemeControl } from "@/components/ThemeControl";
 import { AvatarPicker } from "@/components/app/AvatarPicker";
+import { pressable } from "@/lib/press";
 import { useTodayPro } from "@/lib/todayPro";
 import { glyph } from "@/components/ui/glyph";
 import { PageHeader, SectionHeader, Tile, useUndoToast } from "@/components/ui/kit";
@@ -141,6 +142,7 @@ export default function SettingsPage() {
                 aria-checked={p.accent === a.id}
                 aria-label={accentLabel(a)}
                 className="accent-swatch"
+                {...pressable}
                 data-swatch={a.id}
                 onClick={() => p.accent !== a.id && change({ accent: a.id }, tr("Accent: {name}", { name: accentLabel(a) }))}
               >
@@ -161,6 +163,7 @@ export default function SettingsPage() {
                 aria-checked={p.look === l.id}
                 aria-label={tr("{name} style", { name: tr(l.label) })}
                 className="accent-swatch"
+                {...pressable}
                 data-look-swatch={l.id}
                 onClick={() => p.look !== l.id && change({ look: l.id }, tr("{name} style", { name: tr(l.label) }))}
               >

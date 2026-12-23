@@ -1,10 +1,12 @@
 "use client";
 import { inSetup } from "@/components/app/setupFlag";
+import type { MouseEvent } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { BRAND } from "@/lib/brand";
 import { useAppState } from "@/lib/store";
-import { haptic } from "@/lib/prefs";
+import { haptic, prefersReducedMotion } from "@/lib/prefs";
+import { pressable } from "@/lib/press";
 import { useAdd } from "@/components/app/add/AddSheet";
 import { msg, useI18n } from "@/lib/i18n";
 import { IconAdd, IconCalendar, IconSpaces, IconToday, IconYou } from "./icons";
@@ -15,6 +17,13 @@ const items = [
   { href: "/app/spaces", label: msg("Spaces"), tour: "spaces", Icon: IconSpaces, match: (p: string) => p.startsWith("/app/spaces") || p.startsWith("/app/space") },
   { href: "/app/you", label: msg("You"), tour: "you", Icon: IconYou, match: (p: string) => ["/app/you", "/app/settings", "/app/install", "/app/pro"].some((x) => p.startsWith(x)) },
 ];
+
+/** The tab you are on, tapped again: the screen glides back to its top, like any iPhone app (WCW-219). */
+function backToTop(e: MouseEvent, isScreenItself: boolean) {
+  if (!isScreenItself || window.location.search || window.scrollY < 1 || e.metaKey || e.ctrlKey) return;
+  e.preventDefault();
+  window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? "auto" : "smooth" });
+}
 
 /**
  * Bottom tab bar on phones (thumb zone, Fitts), side bar on wide screens. The
@@ -34,7 +43,7 @@ export function Nav() {
     const on = match(pathname);
     return (
       <li key={href}>
-        <Link href={href} className="tab" aria-current={on ? "page" : undefined} data-tour={`nav-${tour}`} onClick={() => { if (!on) haptic("tap"); }}>
+        <Link href={href} className="tab" {...pressable} aria-current={on ? "page" : undefined} data-tour={`nav-${tour}`} onClick={(e) => (on ? backToTop(e, pathname === href) : haptic("tap"))}>
           <span className="nav-pill" aria-hidden />
           <Icon />
           {/* The tab can need a shorter word than the screen title (Bulgarian, WCW-099). */}
@@ -52,7 +61,7 @@ export function Nav() {
       <ul>
         {items.slice(0, 2).map(tab)}
         <li className="add-item">
-          <button type="button" className="add" data-tour="add" onClick={() => { haptic("select"); add(); }} aria-label={tr("Add")} aria-haspopup="dialog">
+          <button type="button" className="add" {...pressable} data-press="own" data-tour="add" onClick={() => { haptic("select"); add(); }} aria-label={tr("Add")} aria-haspopup="dialog">
             <IconAdd />
             <span className="label">{tr("Add")}</span>
           </button>

@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, type ReactNode } from "react";
 import { applyPrefs, getPrefs } from "@/lib/prefs";
+import { measurePresses } from "@/lib/press";
 import Link from "next/link";
 import { Theme } from "@astryxdesign/core/theme";
 import { LinkProvider } from "@astryxdesign/core/Link";
@@ -17,6 +18,8 @@ export function AstryxRoot({ children }: { children: ReactNode }) {
   const mode = useThemePreference();
   // The boot script sets the attributes; this also brings the status bar colour in step.
   useEffect(() => applyPrefs(getPrefs()), []);
+  // How deep each press goes, whatever its size (press.css).
+  useEffect(measurePresses, []);
   // Astryx's own words (Close, Optional, Clear…) in the app's language (WCW-099).
   const { lang } = useI18n();
   const { locale, catalog } = astryxCatalog(lang);

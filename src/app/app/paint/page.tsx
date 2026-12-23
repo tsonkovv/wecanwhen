@@ -4,6 +4,7 @@ import "./paint.css";
 import { Suspense, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { Banner } from "@astryxdesign/core/Banner";
+import { Swap } from "@/components/ui/Swap";
 import { FormSheet } from "@/components/ui/FormSheet";
 import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
@@ -38,6 +39,7 @@ import { TimelineCard } from "@/components/today/Timeline";
 import "@/components/today/today.css";
 import { addDays, atLocal, fmtDateLong, fmtDateUntil, fmtTime, fmtTimeShort, parseISODate, todayISO } from "@/lib/dates";
 import { addMonths, bandsOn, liftStamp, stampsOn, repeatPattern, MAX_STAMP_NAME, MAX_STAMPS, monthGrid, overnight, paintDay, STAMP_HUES, stampOn, type Stamp, type StampHue, type Target } from "@/lib/paint";
+import { pressable } from "@/lib/press";
 import { haptic, usePrefs, weekStartDay } from "@/lib/prefs";
 import { formatLocale, tr, trc, trn } from "@/lib/i18n";
 import { useProSpaces } from "@/lib/proSpaces";
@@ -89,6 +91,9 @@ function PaintInner({ spaceId, memberId, openRotas = false }: { spaceId: string 
   const today = todayISO();
   const [now] = useState(() => Date.now());
   const [month, setMonth] = useState(today.slice(0, 7));
+  // The side the next month comes in from; none until one is turned.
+  const [turned, setTurned] = useState<"end" | "start" | undefined>();
+  const turn = (n: 1 | -1) => { setTurned(n > 0 ? "end" : "start"); setMonth(addMonths(month, n)); };
   const [tool, setTool] = useState<Tool>({ kind: "stamp", id: stamps[0]?.id ?? "" });
   const [editing, setEditing] = useState<Stamp | null>(null);
   const [sheet, setSheet] = useState<"repeat" | "rota" | "shifts" | null>(openRotas ? "rota" : null);
@@ -237,12 +242,12 @@ function PaintInner({ spaceId, memberId, openRotas = false }: { spaceId: string 
         <Card padding={3}>
           <VStack gap={2}>
             <HStack justify="between" vAlign="center">
-              <IconButton size="lg" label={tr("Previous month")} variant="ghost" icon={<Icon icon="chevronLeft" />} onClick={() => setMonth(addMonths(month, -1))} />
-              <Text weight="semibold">{monthTitle(month)}</Text>
-              <IconButton size="lg" label={tr("Next month")} variant="ghost" icon={<Icon icon="chevronRight" />} onClick={() => setMonth(addMonths(month, 1))} />
+              <IconButton size="lg" label={tr("Previous month")} variant="ghost" icon={<Icon icon="chevronLeft" />} onClick={() => turn(-1)} />
+              <Swap id={month}><Text weight="semibold">{monthTitle(month)}</Text></Swap>
+              <IconButton size="lg" label={tr("Next month")} variant="ghost" icon={<Icon icon="chevronRight" />} onClick={() => turn(1)} />
             </HStack>
             <div className="paint-week" aria-hidden>{weekdays.map((w, i) => <span key={i}>{w}</span>)}</div>
-            <div className="paint-grid" role="group" aria-label={tr("{month}: tap or drag to paint", { month: monthTitle(month) })} {...pointer}>
+            <div key={month} className="paint-grid" data-from={turned} role="group" aria-label={tr("{month}: tap or drag to paint", { month: monthTitle(month) })} {...pointer}>
               {grid.map((d, i) => {
                 if (!d) return <span key={`b${i}`} />;
                 const on = shownFor ? stampsOn(s.availability, stamps, shownFor, d) : { stamps: [], other: false, labels: [] };
@@ -461,7 +466,7 @@ function StampEditor({ initial, canDelete, onSave, onDelete }: { initial: Stamp;
         <Text type="supporting" color="secondary">{overnight(st) ? (st.from === st.to ? tr("Runs a full 24 hours.") : tr("Ends the next morning: the night counts on the day it starts.")) : tr("An end before the start runs past midnight.")}</Text>
         <div className="paint-swatches" role="radiogroup" aria-label={tr("Colour")}>
           {STAMP_HUES.map((h) => (
-            <button key={h} type="button" role="radio" aria-checked={st.hue === h} aria-label={hueName[h]} className={`paint-swatch hue-${h}`} onClick={() => set({ hue: h })} />
+            <button key={h} type="button" role="radio" aria-checked={st.hue === h} aria-label={hueName[h]} className={`paint-swatch hue-${h}`} {...pressable} onClick={() => set({ hue: h })} />
           ))}
         </div>
         {err && <div role="alert"><Banner status="error" title={err} /></div>}

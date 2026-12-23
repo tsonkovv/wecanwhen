@@ -11,12 +11,13 @@
  *
  * Rows animate through Astryx's List `animatedLayout` (pass `animatedLayout`).
  */
-import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
-import { useAnimatedLayout } from "@astryxdesign/core/hooks";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useGlide } from "@/components/ui/Glide";
 import { diffSeen, MAX_STEPS, summary, type Change, type ReplayItem, type ReplayVerb, type Seen } from "@/lib/domain/replay";
 import { getSeen, setSeen } from "@/lib/seenLists";
 import { wireReplay } from "@/lib/replay";
 import { prefersReducedMotion } from "@/lib/prefs";
+import { drawn, sitsDone, useHeldRows } from "@/lib/ticking";
 
 /** A row ticks in place for this long before it moves. */
 const MARK_MS = 420;
@@ -28,7 +29,7 @@ const LEAD_MS = 450;
 type Verbs = { done: ReplayVerb; added: ReplayVerb; undone: ReplayVerb; removed: ReplayVerb };
 type Run = { seen: Seen; changes: Change[] };
 
-export function useListReplay<T extends ReplayItem>(key: string, items: T[], make: (ghost: ReplayItem) => T, verbs: Verbs) {
+export function useListReplay<T extends ReplayItem>(key: string, items: T[], make: (ghost: ReplayItem) => T, verbs: Verbs, order?: (a: T, b: T) => number) {
   // The snapshot is read once per visit (no side effects here: StrictMode may run it twice).
   const [run] = useState<Run | null>(() => {
     const seen = getSeen(key);
@@ -41,10 +42,9 @@ export function useListReplay<T extends ReplayItem>(key: string, items: T[], mak
   const [marking, setMarking] = useState(false);
   const playing = run != null && step < total;
 
-  // Main is the area the rows glide inside.
-  const container = useRef<HTMLElement | null>(null) as RefObject<HTMLElement | null>;
-  useEffect(() => { container.current = document.getElementById("main"); }, []);
-  const animatedLayout = useAnimatedLayout({ containerRef: container });
+  const animatedLayout = useGlide();
+  // A row you tick yourself waits a beat in its place before it glides (WCW-219).
+  const waiting = useHeldRows();
 
   useEffect(() => { wireReplay(); }, []);
 
@@ -89,7 +89,10 @@ export function useListReplay<T extends ReplayItem>(key: string, items: T[], mak
   const sections = useMemo(() => {
     const open: T[] = [], done: T[] = [];
     if (!run || !playing) {
-      for (const x of items) (x.done ? done : open).push(x);
+      const rows = drawn(items, waiting);
+      // A chore's next turn is already set while it waits: in order by its old day, it stays put.
+      if (order && waiting.size) rows.sort(order);
+      for (const x of rows) (sitsDone(x, waiting) ? done : open).push(x);
       return { open, done };
     }
     const at = new Map(run.changes.map((c, i) => [c.id, i]));
@@ -111,7 +114,7 @@ export function useListReplay<T extends ReplayItem>(key: string, items: T[], mak
       place(make({ id: c.id, title: c.title, done: was }), was);
     }
     return { open, done };
-  }, [items, run, playing, step, marking, make]);
+  }, [items, run, playing, step, marking, make, waiting, order]);
 
   const line = run ? summary(run.changes, verbs) : "";
   /** The row whose turn it is, to draw attention to it. */

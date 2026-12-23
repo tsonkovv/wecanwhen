@@ -23,6 +23,7 @@ import { VStack } from "@astryxdesign/core/VStack";
 import { CodeInput } from "@/components/ui/CodeInput";
 import "@/components/ui/refine.css";
 import { SectionHeader } from "@/components/ui/kit";
+import { pressableText } from "@/lib/press";
 import { cloudEnabled } from "@/lib/cloud/client";
 import { AuthError, sendCode, signOut, useAccount, useResendWait, verifyCode } from "@/lib/cloud/auth";
 import { useSyncStatus, syncNow } from "@/lib/cloud/sync";
@@ -136,7 +137,7 @@ export function AccountSection({ embedded = false, lead, beforeSend }: { embedde
               <StepLabel step={2} text={tr("Enter the code")} showCount={!embedded} />
               <Text type="supporting" textWrap="pretty">
                 {trNode("We sent a sign-in code to {email}. It expires in about an hour.", { email: <strong>{sentTo}</strong> })}{" "}
-                <button type="button" className="inline-link" disabled={busy} onClick={() => { setSentTo(null); setCode(""); setMsg(""); }}>{tr("Change email")}</button>
+                <button type="button" className="inline-link" {...pressableText} disabled={busy} onClick={() => { setSentTo(null); setCode(""); setMsg(""); }}>{tr("Change email")}</button>
               </Text>
               <CodeInput
                 label={tr("Sign-in code")}

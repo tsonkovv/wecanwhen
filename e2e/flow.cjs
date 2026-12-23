@@ -192,7 +192,10 @@ const tick = async (loc) => { await loc.evaluate((e) => e.scrollIntoView({ block
   const bins = p.getByRole('checkbox', { name: 'Done: Bins' });
   await bins.evaluate((e) => e.scrollIntoView({ block: 'center' })); await bins.click(); // stays unticked: check() would fail
   ok(await vis('text=/Done: Bins\\. Next: .*Robin’s turn/'), 'ticking it passes the turn to Robin, shown in the toast');
-  ok(!(await p.getByRole('checkbox', { name: 'Done: Bins' }).isChecked()), 'the chore stays open for the next turn');
+  // It shows its tick for a beat (WCW-219), then it is open again, for Robin.
+  let again = false;
+  for (let i = 0; i < 20 && !again; i++) { await p.waitForTimeout(150); again = !(await p.getByRole('checkbox', { name: 'Done: Bins' }).isChecked()); }
+  ok(again, 'the chore stays open for the next turn');
 
   // Expense
   await p.goto(B + '/app/add?type=expense');

@@ -19,13 +19,16 @@ import { Text } from "@astryxdesign/core/Text";
 import { glyph } from "@/components/ui/glyph";
 import { IdeaRows } from "@/components/app/add/Chips";
 import { withMark } from "@/components/ui/MomentMark";
+import { Keep } from "@/components/ui/Sheet";
 import { showToast } from "@/components/ui/toast";
 import { momentFeel } from "@/lib/moments";
 import { atLocal, fmtDateLong, fmtTimeShort, fmtWeekdayNarrow, parseISODate } from "@/lib/dates";
 import { rankDayButtons } from "@/lib/dayButtons";
 import { liftStamp, paintDay, stampsOn, type Stamp, type Target } from "@/lib/paint";
+import { pressable } from "@/lib/press";
 import { haptic, prefersReducedMotion } from "@/lib/prefs";
 import { useProSpaces } from "@/lib/proSpaces";
+import { EASE_OUT } from "@/lib/spring";
 import { adoptStamp, recordStampUse, useStampUses, useStamps } from "@/lib/stamps";
 import { actions, getState, ME, type State } from "@/lib/store";
 import { tr } from "@/lib/i18n";
@@ -61,7 +64,7 @@ function markDay(day: string, today: string, stamp: Stamp, pro: ReadonlySet<stri
 
 function MarkButton({ stamp, onClick, time = false }: { stamp: Stamp; onClick: () => void; time?: boolean }) {
   return (
-    <button type="button" className="tl-mark" onClick={onClick}>
+    <button type="button" className="tl-mark" {...pressable} onClick={onClick}>
       <i className={`tl-mark-swatch hue-${stamp.hue}`} data-status={stamp.status} aria-hidden />
       <span className="tl-mark-text">
         <span>{tr(stamp.name)}</span>
@@ -88,6 +91,7 @@ export function TimelineDays({ week, today, labelFor }: { week: { day: string; m
             <button
               type="button"
               className="week-day-btn"
+              {...pressable}
               aria-label={labelFor(day, mark)}
               aria-haspopup="dialog"
               onClick={(e) => { haptic("select"); tipDone("day-tap"); setOpen({ day, from: e.currentTarget }); }}
@@ -100,7 +104,7 @@ export function TimelineDays({ week, today, labelFor }: { week: { day: string; m
       </ol>
       <IdeaRows label={tr("Mark today")} rows={1} pinLast className="tl-marks">
         {ranked.slice(0, 6).map((st) => <MarkButton key={st.id} stamp={st} onClick={() => markDay(today, today, st, pro)} />)}
-        <button type="button" className="tl-mark tl-mark-more" aria-label={tr("More buttons for today")} onClick={(e) => setOpen({ day: today, from: e.currentTarget })}>
+        <button type="button" className="tl-mark tl-mark-more" {...pressable} aria-label={tr("More buttons for today")} onClick={(e) => setOpen({ day: today, from: e.currentTarget })}>
           <Icon icon={glyph("plus")} size="sm" />
         </button>
       </IdeaRows>
@@ -149,47 +153,58 @@ function placeFor(from: HTMLElement) {
   return { bottom: vh - r.top + 8, left, width, maxHeight: Math.min(vh * 0.55, r.top - 8 - 12) };
 }
 
+/** The day's own box, as a cut-out of the bubble: where the bubble grows from and goes back to. */
+function dayInside(el: HTMLElement, from: HTMLElement) {
+  const b = { left: el.offsetLeft, top: el.offsetTop, width: el.offsetWidth, height: el.offsetHeight }; // at rest, whatever is moving
+  const c = from.getBoundingClientRect();
+  return `inset(${c.top - b.top}px ${b.left + b.width - c.right}px ${b.top + b.height - c.bottom}px ${c.left - b.left}px round 12px)`;
+}
+
 /** A bubble that grows out of `from` to about half the screen and goes back into it. */
 function DayBubble({ from, title, closing, onRequestClose, onClosed, children }: { from: HTMLElement; title: string; closing: boolean; onRequestClose: () => void; onClosed: () => void; children: ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
   const scrim = useRef<HTMLDivElement>(null);
-  const anim = useRef<Animation | null>(null);
   const [place] = useState(() => placeFor(from));
 
   useLayoutEffect(() => {
     const el = box.current;
     if (!el) return;
-    const b = el.getBoundingClientRect();
-    const c = from.getBoundingClientRect();
     if (prefersReducedMotion()) {
-      anim.current = el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 150, fill: "both" });
+      el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 150, fill: "both" });
     } else {
       // Revealed from the day's own box (a clip, so the words never stretch): the bubble is that day, grown.
-      const t = c.top - b.top, l = c.left - b.left, r = b.right - c.right, btm = b.bottom - c.bottom;
-      anim.current = el.animate(
+      el.animate(
         [
-          { clipPath: `inset(${t}px ${r}px ${btm}px ${l}px round 12px)`, transform: "scale(0.98)" },
-          { clipPath: "inset(0px 0px 0px 0px round 24px)", transform: "none" },
+          { clipPath: dayInside(el, from), transform: "scale(0.98)" },
+          { clipPath: "inset(-64px -64px -64px -64px round 88px)", transform: "none" }, // past its edges, so its shadow is there too
         ],
-        { duration: 410, easing: "cubic-bezier(.24, 1, .4, 1)", fill: "both" },
+        { duration: 410, easing: EASE_OUT, fill: "both" },
       );
-      el.querySelector(".day-bubble-body")?.animate([{ opacity: 0 }, { opacity: 0, offset: 0.25 }, { opacity: 1 }], { duration: 410, easing: "ease-out" });
+      // Its words, the heading too, once there is room for them: in the first frames they'd be cut off by the edge.
+      for (const words of el.children) words.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220, delay: 60, easing: EASE_OUT, fill: "backwards" });
     }
     scrim.current?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300, fill: "both" });
     el.querySelector<HTMLElement>("button, a")?.focus({ preventScroll: true });
   }, [from]);
 
   useEffect(() => {
-    if (!closing) return;
+    const el = box.current;
+    if (!closing || !el) return;
     haptic("soft");
-    scrim.current?.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 250, fill: "both" });
-    const a = anim.current;
     const done = () => { onClosed(); from.focus({ preventScroll: true }); };
-    if (!a) return done();
-    // Back along the same path, from wherever it is right now.
-    a.updatePlaybackRate(prefersReducedMotion() ? 1 : 1.35);
-    a.reverse();
-    a.onfinish = done;
+    const quick = prefersReducedMotion();
+    scrim.current?.animate([{ opacity: getComputedStyle(scrim.current).opacity }, { opacity: 0 }], { duration: quick ? 150 : 200, easing: "ease-out", fill: "both" });
+    if (quick) { el.animate([{ opacity: 0 }], { duration: 150, fill: "both" }).onfinish = done; return; }
+    // Back into its day from wherever it is right now, and quicker than it came. Its own way out, not the
+    // way in played backwards: that begins with the slow end, so nothing seemed to happen at first (WCW-219).
+    const now = getComputedStyle(el);
+    const back = el.animate(
+      [{ clipPath: now.clipPath, transform: now.transform }, { clipPath: dayInside(el, from), transform: "scale(0.98)" }],
+      { duration: 260, easing: EASE_OUT, fill: "both" },
+    );
+    for (const words of el.children) words.animate([{ opacity: 0 }], { duration: 90, easing: "ease-out", fill: "both" });
+    el.animate([{ opacity: 1 }, { opacity: 1, offset: 0.4 }, { opacity: 0 }], { duration: 260, fill: "both" });
+    back.onfinish = done;
   }, [closing, from, onClosed]);
 
   useEffect(() => {
@@ -206,7 +221,8 @@ function DayBubble({ from, title, closing, onRequestClose, onClosed, children }:
           <Text weight="semibold">{title}</Text>
           <IconButton size="lg" label={tr("Close")} variant="ghost" icon={<Icon icon={glyph("x")} />} onClick={onRequestClose} />
         </div>
-        <div className="day-bubble-body">{children}</div>
+        {/* What you marked is on the day itself; the bubble leaves as it was. */}
+        <div className="day-bubble-body"><Keep frozen={closing}>{children}</Keep></div>
       </div>
     </>,
     document.body,

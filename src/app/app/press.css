@@ -1,0 +1,54 @@
+/* The press (WCW-219): what everything you can tap does under a finger. How it is decided and
+   how deep it goes is in src/lib/press.ts.
+
+   Down in 90 ms, back in about three times that, on the app's one ease-out: it answers at once
+   and lets go gently, never with a bounce (founder rule, WCW-072). The `scale` property is
+   its own, so a card that also sits a little crooked, or slides, keeps its `transform`. A
+   control's other changes (colour, shadow) ride along: add `var(--press-back)` to its own
+   `transition` list, and this file speeds the whole list up while it is held.
+
+   With Reduce Motion nothing moves; the colour and shadow of a press still answer. */
+
+/* How deep, set on the control itself (press.ts). Not handed down: with every press the browser
+   would otherwise look at everything inside the control again. */
+@property --press { syntax: "<number>"; inherits: false; initial-value: .97; }
+
+:root {
+  --dur-press: 90ms;
+  --press-back: scale 280ms var(--ease-out);
+}
+
+/* For a control with no transitions of its own; anything it does list wins. */
+@layer app { :where([data-press]) { transition: var(--press-back); } }
+
+@layer app-overrides {
+  /* Astryx's own buttons and cards. Its smaller built-in dip is switched off so the two don't add up. */
+  .astryx-button, .astryx-clickable-card, .astryx-selectable-card, .astryx-thumbnail {
+    --_astryx-press-scale: 1;
+    /* Everything a button changes between its states, so turning on, off or loading eases too. */
+    transition: var(--press-back), box-shadow 200ms var(--ease-out), background-color 150ms ease, color 150ms ease, border-color 150ms ease, opacity 150ms ease;
+  }
+  /* The link in a line of words dims and stays where it is. */
+  [data-press="text"] { transition: opacity 200ms ease; }
+
+  /* A finger: Astryx says when it is a press and not the start of a scroll. A control whose own menu
+     is open stays put, so the menu stays lined up with it. */
+  @media (pointer: coarse) {
+    :is([data-press]:not([data-press="text"]), .astryx-button, .astryx-clickable-card, .astryx-selectable-card, .astryx-thumbnail, .space-tabs .astryx-tab)[data-astryx-press="on"]:not(:disabled, [aria-disabled="true"], [aria-expanded="true"][aria-haspopup]) { scale: var(--press, .97); transition-duration: var(--dur-press); }
+    [data-press="text"][data-astryx-press="on"]:not(:disabled) { opacity: .5; transition-duration: var(--dur-press); }
+    /* The theme's own dip is for pages without this file. */
+    :is(.astryx-button, .astryx-clickable-card)[data-astryx-press="on"] { transform: none; }
+  }
+  /* A mouse: held down. A button inside a card presses itself, not the card. */
+  @media not all and (pointer: coarse) {
+    :is([data-press]:not([data-press="text"]), .astryx-button, .astryx-clickable-card, .astryx-selectable-card, .astryx-thumbnail, .space-tabs .astryx-tab):active:not(:disabled, [aria-disabled="true"], [aria-expanded="true"][aria-haspopup], :has(:is(a, button, input, select, textarea):active)) { scale: var(--press, .97); transition-duration: var(--dur-press); }
+    [data-press="text"]:active:not(:disabled) { opacity: .5; transition-duration: var(--dur-press); }
+    :is(.astryx-button, .astryx-clickable-card):active { transform: none; }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :is([data-press], .astryx-button, .astryx-clickable-card, .astryx-selectable-card, .astryx-thumbnail, .astryx-tab) { scale: none !important; }
+}
+html[data-motion="reduced"] [data-press], html[data-motion="reduced"] .astryx-button, html[data-motion="reduced"] .astryx-clickable-card,
+html[data-motion="reduced"] .astryx-selectable-card, html[data-motion="reduced"] .astryx-thumbnail, html[data-motion="reduced"] .astryx-tab { scale: none !important; }

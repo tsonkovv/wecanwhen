@@ -10,6 +10,7 @@ import { ProLock } from "@/components/today/ProPrompt";
 import { glyph } from "@/components/ui/glyph";
 import { DAY_PRINTS, avatarArt, avatarSrc, isProAvatar, type AvatarArt } from "@/lib/avatars";
 import { NIGHT_PRINTS } from "@/lib/avatarsNight";
+import { pressable } from "@/lib/press";
 import { haptic } from "@/lib/prefs";
 import { actions, useAppState } from "@/lib/store";
 import { useTodayPro } from "@/lib/todayPro";
@@ -51,7 +52,7 @@ export function AvatarPicker() {
   const tile = (a: AvatarArt) => {
     const locked = !pro && isProAvatar(a.id) && a.id !== current;
     return (
-      <button key={a.id} type="button" role="radio" aria-checked={current === a.id} className="avatar-option"
+      <button key={a.id} type="button" role="radio" aria-checked={current === a.id} className="avatar-option" {...pressable}
         aria-label={locked ? tr("Try on {name}, part of Pro", { name: tr(a.name) }) : tr(a.name)}
         data-locked={locked || undefined} data-trying={trying?.id === a.id || undefined}
         onClick={() => (locked ? preview(a.id) : pick(a.id))}>
@@ -73,7 +74,7 @@ export function AvatarPicker() {
         <Text type="supporting" color="secondary" textWrap="pretty">{tr("People in your spaces see this next to your name.")}</Text>
       </HStack>
       <div className="avatar-grid" role="radiogroup" aria-label={tr("Your picture")}>
-        <button type="button" role="radio" aria-checked={!current} className="avatar-option" onClick={() => pick(undefined)}>
+        <button type="button" role="radio" aria-checked={!current} className="avatar-option" {...pressable} onClick={() => pick(undefined)}>
           <span className="avatar-option-face"><Avatar name={name} size={48} tooltip={false} /></span>
           <small>{tr("Initials")}</small>
         </button>

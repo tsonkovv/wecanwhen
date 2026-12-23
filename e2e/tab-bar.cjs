@@ -59,7 +59,7 @@ const measure = (p) => p.evaluate(() => {
         await nav.getByRole('link', { name: 'Today' }).click();
         await p.waitForTimeout(900);
         const seen = await p.evaluate(() => [...window.__vt].join(' '));
-        ok(/view-transition-group\(page\)/.test(seen) && !/view-transition-old\(tab-bar\)/.test(seen), 'page cross-fades under a live bar (no ghost of the old bar)');
+        ok(/view-transition-new\(page-/.test(seen) && !/view-transition-old\(tab-bar\)/.test(seen), 'page cross-fades under a live bar (no ghost of the old bar)');
       }
     }
     if (SHOTS) await p.screenshot({ path: `${SHOTS}/tab-bar-${lang}.png` });

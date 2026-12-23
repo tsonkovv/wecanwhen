@@ -82,6 +82,7 @@ async function run(b, opts, tag) {
   await p.getByText(/Moved “Dinner” to/).first().waitFor();
   const moved = await p.evaluate(() => { const e = JSON.parse(localStorage.getItem('wcw-data-v1')).events.find((x) => x.id === 'plan-1'); const d = new Date(e.start); return [Math.round((new Date(d).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) / 864e5), d.getHours()]; });
   ok(moved[0] === 4 && moved[1] === 19, `${tag}: Move puts it on the free evening at 19:00`);
+  await rp.waitFor({ state: 'detached', timeout: 3000 }); // it folds away (WCW-219)
   ok(!(await rp.count()), `${tag}: and the alert goes`);
 
   // ---------- A2 rota keeps going ----------
