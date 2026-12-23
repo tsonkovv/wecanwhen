@@ -35,6 +35,7 @@ const included = () => [
     msg("To-dos with a time, place, notes or just for you"),
     msg("A shared monthly budget that updates live"),
     msg("Arrange Today your way"),
+    msg("Ten more profile pictures, printed in gold"),
     msg("More alerts: to-dos, free together, shopping, your own quiet hours"),
     msg("Everyone in the space benefits, not just you"),
   ].map((t) => tr(t)),
@@ -48,7 +49,7 @@ const planned = () => [msg("Advanced shift patterns and availability rules"), ms
 
 type View = "pro" | "free";
 /** How long the Pro rows take to fall off before Free's rows replace them (matches pro-compare.css). */
-const FALL_MS = 600;
+const FALL_MS = 640;
 
 /**
  * Pro / Free switch over "Included" (WCW-110): on Free the Pro rows tip and fall out
