@@ -5,7 +5,7 @@
  * Spaces show as chips with their colour while there are few; past that, a searchable menu.
  */
 import { peopleCount } from "@/lib/counts";
-import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 import { HStack } from "@astryxdesign/core/HStack";
 import { IconButton } from "@astryxdesign/core/IconButton";
 import { Icon } from "@astryxdesign/core/Icon";
@@ -18,6 +18,7 @@ import { hueFor } from "@/components/ui/spaceHue";
 import { haptic } from "@/lib/prefs";
 import type { State } from "@/lib/store";
 import { QTY_MAX, QTY_PRESETS } from "@/lib/domain/qty";
+import { leftOut } from "@/lib/fitRows";
 import { tr } from "@/lib/i18n";
 import { spaceLabel } from "@/lib/spaceName";
 
@@ -56,29 +57,36 @@ export function IdeaRows({ label, rows = 2, pinLast = false, className, children
   children: ReactNode;
 }) {
   const ref = useRef<HTMLSpanElement>(null);
-  useLayoutEffect(() => {
+  const fitted = useRef<{ kids: HTMLElement[]; words: string; width: number }>({ kids: [], words: "", width: -1 });
+  const fit = useCallback(() => {
     const box = ref.current;
     if (!box) return;
-    let width = -1;
-    const lines = (els: HTMLElement[]) => new Set(els.filter((k) => !k.hidden).map((k) => k.offsetTop)).size;
-    const fit = (force = false) => {
-      if (!force && box.clientWidth === width) return;
-      width = box.clientWidth;
-      const kids = [...box.children] as HTMLElement[];
-      kids.forEach((k) => { k.hidden = false; });
-      if (lines(kids) <= rows) return;
-      // Let go of ideas from the end (keeping the way out, when pinned) until the rest fit.
-      const last = pinLast ? kids.length - 2 : kids.length - 1;
-      for (let i = last; i > 0 && lines(kids) > rows; i--) kids[i].hidden = true;
-    };
-    fit(true);
-    const ro = new ResizeObserver(() => fit());
+    const kids = [...box.children] as HTMLElement[];
+    for (const k of kids) k.hidden = false;
+    const from = kids[0]?.offsetLeft ?? 0;
+    const room = { width: box.clientWidth, gap: parseFloat(getComputedStyle(box).columnGap) || 0 };
+    fitted.current = { kids, words: kids.map((k) => k.textContent).join("\n"), width: room.width };
+    const out = leftOut(kids.map((k) => ({ top: k.offsetTop, left: k.offsetLeft - from, width: k.offsetWidth })), room, rows, pinLast);
+    if (!out.includes(true)) return;
+    kids.forEach((k, i) => { k.hidden = out[i]; });
+    // Sizes are read in whole pixels: if the pinned one still lands a row lower, one more goes.
+    const lines = () => new Set(kids.filter((k) => !k.hidden).map((k) => k.offsetTop)).size;
+    if (pinLast) for (let i = out.indexOf(true) - 1; i > 0 && lines() > rows; i--) kids[i].hidden = true;
+  }, [rows, pinLast]);
+  // The same ideas still fit the way they did: a tap somewhere else on the screen doesn't measure them again.
+  useLayoutEffect(() => {
+    const kids = [...(ref.current?.children ?? [])], was = fitted.current;
+    if (kids.length !== was.kids.length || kids.some((k, i) => k !== was.kids[i]) || kids.map((k) => k.textContent).join("\n") !== was.words) fit();
+  });
+  useEffect(() => {
+    const box = ref.current;
+    if (!box) return;
+    const ro = new ResizeObserver(() => { if (box.clientWidth !== fitted.current.width) fit(); });
     ro.observe(box);
     // A web font (Inter for Cyrillic) changes chip widths without changing the box.
-    let live = true;
-    document.fonts?.ready.then(() => { if (live) fit(true); });
-    return () => { live = false; ro.disconnect(); };
-  });
+    document.fonts?.addEventListener?.("loadingdone", fit);
+    return () => { ro.disconnect(); document.fonts?.removeEventListener?.("loadingdone", fit); };
+  }, [fit]);
   return <span ref={ref} role="group" aria-label={label} className={`idea-rows${className ? ` ${className}` : ""}`}>{children}</span>;
 }
 

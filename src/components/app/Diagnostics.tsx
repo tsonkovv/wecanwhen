@@ -7,6 +7,7 @@ import { Collapsible } from "@astryxdesign/core/Collapsible";
 import { HStack } from "@astryxdesign/core/HStack";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
+import { useGlide } from "@/components/ui/Glide";
 import { useUndoToast } from "@/components/ui/kit";
 import { APP_VERSION, clearErrors, diagnosticsReport, readErrors, serviceWorkerVersion } from "@/lib/diagnostics";
 import { tr, trn } from "@/lib/i18n";
@@ -27,6 +28,7 @@ export function Diagnostics() {
     serviceWorkerVersion().then(setSw);
   }, []);
 
+  const glide = useGlide();
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(diagnosticsReport(sw));
@@ -40,6 +42,7 @@ export function Diagnostics() {
     <VStack gap={3} as="section" aria-label={tr("About this version")}>
       <Card>
         <Collapsible
+          animatedLayout={glide}
           key={count ? "open" : "closed"}
           defaultIsOpen={!!count}
           trigger={

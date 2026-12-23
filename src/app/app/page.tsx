@@ -1,5 +1,5 @@
 "use client";
-import { Fragment, useEffect, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { Avatar } from "@astryxdesign/core/Avatar";
 import { avatarSrc } from "@/lib/avatars";
 import { Button } from "@astryxdesign/core/Button";
@@ -9,6 +9,8 @@ import { Icon } from "@astryxdesign/core/Icon";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
 import { glyph } from "@/components/ui/glyph";
+import { Fold } from "@/components/ui/Fold";
+import { useSettle } from "@/components/ui/useSettle";
 import { PageHeader, SpaceFilter } from "@/components/ui/kit";
 import dynamic from "next/dynamic";
 // Arranging Today is Pro and rare: its drag-and-drop code loads only when it opens (page weight, review 2026-12-16).
@@ -36,7 +38,8 @@ import { TodayWidget, type WidgetCtx } from "@/components/today/Widgets";
 import "@/components/today/today.css";
 import { fmtDateLong, greeting, todayISO } from "@/lib/dates";
 import { nextSharedTime } from "@/lib/plan";
-import { haptic, isOn, setPrefs, usePrefs } from "@/lib/prefs";
+import { haptic, isOn, prefersReducedMotion, setPrefs, usePrefs } from "@/lib/prefs";
+import { pressable } from "@/lib/press";
 import { useSpacePro, useTodayPro } from "@/lib/todayPro";
 import { useEntitledSpaces } from "@/lib/pro";
 import { timelineUnlocked, todayHours } from "@/lib/timeline";
@@ -67,6 +70,16 @@ export default function TodayPage() {
   const [editState, setEditing] = useState<boolean | null>(() => (readArrangeFlag() ? null : false));
   const editing = (editState ?? false) || (editState === null && pro);
   const [hint, setHint] = useState(false);
+  const foot = useRef<HTMLDivElement>(null);
+  // The answer to "Arrange Today" unfolds under the last button on the page, behind the tab bar:
+  // the page comes up with it, or the tap would seem to do nothing (WCW-219).
+  useEffect(() => {
+    if (!hint) return;
+    const calm = prefersReducedMotion();
+    const t = setTimeout(() => foot.current?.scrollIntoView({ block: "nearest", behavior: calm ? "auto" : "smooth" }), calm ? 0 : 280);
+    return () => clearTimeout(t);
+  }, [hint]);
+  const cards = useSettle<HTMLDivElement>(s.activeSpaceId); // another space picked above: its cards settle in
   useEffect(() => { try { sessionStorage.removeItem(ARRANGE_FLAG); } catch { /* blocked storage */ } }, []);
   // Roadmap A3: daily opens, counted once a day per device.
   useEffect(() => { noteDaily("today_open", today); }, [today]);
@@ -138,7 +151,7 @@ export default function TodayPage() {
           <HStack gap={2} vAlign="center">
             {/* Pro in plain sight once you've marked time (value first, review 2026-12-16). */}
             <ProChip quiet={!proAsks} />
-            <Avatar name={s.profile.name} src={avatarSrc(s.profile.avatar)} size="lg" href="/app/you" tooltip={false} />
+            <Avatar name={s.profile.name} src={avatarSrc(s.profile.avatar)} size="lg" href="/app/you" tooltip={false} {...pressable} />
           </HStack>
         }
       />
@@ -164,6 +177,7 @@ export default function TodayPage() {
           <StreakRow s={s} now={now} today={today} />
         </>
       )}
+      <VStack gap={6} ref={cards}>
       {shown.map((w, i) => (
         <Fragment key={w}>
           {w === promptBefore && <TodayProPrompt spaceId={locked[0].sp.id} spaceName={spaceLabel(locked[0].sp)} what={locked.filter((l) => l.sp.id === locked[0].sp.id).map((l) => l.what)} />}
@@ -173,12 +187,13 @@ export default function TodayPage() {
         </Fragment>
       ))}
       {shown.length === 0 && <InstallCard />}
+      </VStack>
 
-      <VStack gap={3} className="today-arrange">
+      <VStack gap={3} className="today-arrange" ref={foot}>
         <HStack justify="center">
           <Button variant="ghost" label={tr("Arrange Today")} icon={<Icon icon={glyph("sliders")} />} onClick={arrange} aria-expanded={pro ? undefined : hint} />
         </HStack>
-        {hint && !pro && (
+        <Fold>{hint && !pro && (
           <Card variant="muted" padding={4}>
             <VStack gap={2}>
               <Text weight="semibold">{tr("Arranging Today comes with Pro")}</Text>
@@ -186,7 +201,7 @@ export default function TodayPage() {
               <HStack><Button variant="secondary" label={tr("About Pro")} href="/app/pro" /></HStack>
             </VStack>
           </Card>
-        )}
+        )}</Fold>
       </VStack>
     </VStack>
   );

@@ -13,6 +13,7 @@ import { IconButton } from "@astryxdesign/core/IconButton";
 import { StackItem } from "@astryxdesign/core/Stack";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
+import { Fold } from "@/components/ui/Fold";
 import { glyph } from "@/components/ui/glyph";
 import { Tile, useUndoToast } from "@/components/ui/kit";
 import { CALENDAR_IMPORT } from "@/lib/calendarImportFlag";
@@ -20,7 +21,12 @@ import { tr } from "@/lib/i18n";
 import { HIDDEN_KEY, HINT_KEY, setFlag, useFlag, useImports } from "@/lib/importStore";
 import { haptic } from "@/lib/prefs";
 
-export function ImportPrompt({ markedTime }: { markedTime: boolean }) {
+export function ImportPrompt(props: { markedTime: boolean }) {
+  return <Fold>{useCard(props)}</Fold>;
+}
+
+/** The card, or null when there is nothing to show; Fold sees to how it comes and goes. */
+function useCard({ markedTime }: { markedTime: boolean }) {
   const imports = useImports();
   const hidden = useFlag(HIDDEN_KEY);
   const hint = useFlag(HINT_KEY);

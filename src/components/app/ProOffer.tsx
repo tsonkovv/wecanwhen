@@ -40,6 +40,7 @@ import { spaceLabelById } from "@/lib/spaceName";
 import { useAppState } from "@/lib/store";
 import { activeLang, tr, trNode } from "@/lib/i18n";
 import { haptic, prefersReducedMotion } from "@/lib/prefs";
+import { useGlide } from "@/components/ui/Glide";
 import { glyph } from "@/components/ui/glyph";
 import { countCheckoutOpened } from "@/lib/cloud/proExperiment";
 import { linkedMoment, type CheckoutMoment, type LinkedMoment } from "@/lib/domain/proCheckout";
@@ -85,6 +86,7 @@ function disabledLabel(enabled: boolean, signedIn: boolean): string {
  * are open (WCW-D92); `/app/pro?plan=lifetime` opens with it picked.
  */
 export function ProOffer({ session = null, signedIn = !!session }: { session?: CloudBillingSession | null; signedIn?: boolean }) {
+  const glide = useGlide();
   const appState = useAppState();
   const env = billingEnv();
   const elementsKey = stripeElementsKey();
@@ -349,7 +351,7 @@ export function ProOffer({ session = null, signedIn = !!session }: { session?: C
         </Text>
       )}
       <Text type="supporting" color="secondary" textWrap="pretty">{tr("Payment is handled by Stripe. The final price, including any VAT, is shown before you pay. Renews automatically until you cancel; cancel any time.")}</Text>
-      <Collapsible defaultIsOpen={false} trigger={<Text weight="semibold">{tr("Billing and cancelling")}</Text>}>
+      <Collapsible animatedLayout={glide} defaultIsOpen={false} trigger={<Text weight="semibold">{tr("Billing and cancelling")}</Text>}>
         <VStack gap={2}>
           <Text type="supporting" color="secondary" textWrap="pretty">{tr("Cancel any time in Manage billing. Pro stays on until the end of the period you paid for, then the space returns to Free. Nobody is removed and nothing is deleted; you just can’t add new people while the space has more than Free allows (up to {big} in one space, up to {small} in the other).", { big: PLAN_LIMITS.free.membersPerSharedSpace, small: PLAN_LIMITS.free.smallSpaceMembers })}</Text>
           <Text type="supporting" color="secondary" textWrap="pretty">{tr("Pro covers one shared space you choose. Your personal space is always free.")}</Text>

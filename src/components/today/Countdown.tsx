@@ -18,6 +18,7 @@ import { StackItem } from "@astryxdesign/core/Stack";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
 import { useAdd } from "@/components/app/add/AddSheet";
+import { Fold } from "@/components/ui/Fold";
 import { glyph } from "@/components/ui/glyph";
 import { Tile, useUndoToast } from "@/components/ui/kit";
 import { hueFor } from "@/components/ui/spaceHue";
@@ -106,7 +107,12 @@ const saveSeen = (key: string) => {
 };
 
 /** "Dinner on Thu now clashes with Sam's shift. New best bet: Sat 19:00." */
-export function RescuePrompt({ s, now }: { s: State; now: number }) {
+export function RescuePrompt(props: { s: State; now: number }) {
+  return <Fold>{useCard(props)}</Fold>;
+}
+
+/** The card, or null when there is nothing to show; Fold sees to how it comes and goes. */
+function useCard({ s, now }: { s: State; now: number }) {
   const undoToast = useUndoToast();
   const [gone, setGone] = useState<Set<string>>(() => new Set());
   const [seen] = useState(loadSeen);

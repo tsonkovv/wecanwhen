@@ -3,7 +3,10 @@ import { OFFER } from "@/lib/domain/offer";
 import { peopleCount, splitWays } from "@/lib/counts";
 import { Suspense, useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { AlertDialog } from "@astryxdesign/core/AlertDialog";
+import { useGlide } from "@/components/ui/Glide";
+import { GlideCard } from "@/components/ui/GlideCard";
+import { Swap } from "@/components/ui/Swap";
+import { AlertDialog } from "@/components/ui/AlertDialog";
 import { Avatar } from "@astryxdesign/core/Avatar";
 import { avatarSrc } from "@/lib/avatars";
 import { AvatarGroup } from "@astryxdesign/core/AvatarGroup";
@@ -103,9 +106,9 @@ export default function SpacePage() {
 function SpaceRouter() {
   const params = useSearchParams();
   const id = params.get("id");
-  const tab = params.get("tab");
-  // Pages stay alive between visits: remount when a link targets another space or tab.
-  return <SpaceInner key={`${id}|${tab}`} id={id} requested={tab as TabKey | null} />;
+  // Pages stay alive between visits: remount when a link targets another space. Another tab of
+  // the same space is a change on this page, not a new one (see `requested` below).
+  return <SpaceInner key={id} id={id} requested={params.get("tab") as TabKey | null} />;
 }
 
 const nameOf = (s: State, id: string) => (id === ME ? trc("person", "You") : memberName(s, id));
@@ -131,7 +134,20 @@ function SpaceInner({ id, requested }: { id: string | null; requested: TabKey | 
   const tabs = all.filter((t) => !t.feature || isOn(prefs, t.feature));
   const preferred: TabKey = sp?.kind === "friends" ? "polls" : "shopping";
   const fallback: TabKey = tabs.some((t) => t.k === preferred) ? preferred : "tasks";
-  const [tab, setTab] = useState<TabKey>(requested && tabs.some((t) => t.k === requested) ? requested : fallback);
+  const wanted = requested && tabs.some((t) => t.k === requested) ? requested : fallback;
+  const [tab, setTab] = useState<TabKey>(wanted);
+  // A link to another tab opens it here. Tapping a tab writes it in the address too, so that
+  // lands here as well, already done. It used to rebuild the whole page on every tap: the tab
+  // pill was cut off mid-way and the space's badge blurred (WCW-219).
+  const [asked, setAsked] = useState(requested);
+  if (asked !== requested) {
+    setAsked(requested);
+    setTab(wanted);
+  }
+  // Which side the next tab's content comes in from: the side of the tab that was tapped.
+  const at = tabs.findIndex((t) => t.k === tab);
+  const [side, setSide] = useState<{ at: number; from: "start" | "end" | null }>({ at, from: null });
+  if (side.at !== at) setSide({ at, from: at > side.at ? "end" : "start" });
   // Added from the + sheet: the new cost or note is brought into view and tinted once (WCW-216).
   useShowJustAdded();
   // Every tab shows its name until each has been opened once on this device (review 2026-12-16).
@@ -184,7 +200,7 @@ function SpaceInner({ id, requested }: { id: string | null; requested: TabKey | 
         </TabList>
       </div>
 
-      <VStack gap={4} role="tabpanel" aria-label={tabs.find((t) => t.k === tab)?.label}>
+      <VStack key={tab} gap={4} role="tabpanel" aria-label={tabs[at]?.label} className="tab-content" data-from={side.from ?? undefined}>
         {tab === "shopping" && <Shopping s={s} sp={sp} />}
         {tab === "tasks" && <Tasks s={s} sp={sp} />}
         {tab === "polls" && <Polls s={s} sp={sp} />}
@@ -235,20 +251,22 @@ function Shopping({ s, sp }: { s: State; sp: Space }) {
       <QuickAdd label={tr("Add shopping items")} placeholder={tr("2 milk, bread, eggs…")} onAdd={(v) => actions.addShopping(sp.id, v.split(","))} />
       <BuyAgain spaceId={sp.id} onList={items.map((x) => x.title)} onPick={(t) => actions.addShopping(sp.id, [t])} />
       {line && <Text ref={lineRef} type="supporting" color="secondary" role="status">{tr("Since you last looked: {changes}", { changes: line })}</Text>}
+      <Swap id={open.length ? "list" : "empty"}>
       {open.length === 0 ? (
         <Card variant="muted"><EmptyState isCompact title={tr("Nothing to buy yet")} description={tr("Type it above. “Milk, eggs, limes” adds all three.")} actions={items.length === 0 ? <Button variant="secondary" label={tr("Try it: milk, bread, eggs")} onClick={() => actions.addShopping(sp.id, [tr("Milk"), tr("Bread"), tr("Eggs")])} /> : undefined} /></Card>
       ) : (
-        <Card padding={0}><HoldMenu {...menu}><List hasDividers animatedLayout={animatedLayout}>{open.map(row)}</List></HoldMenu></Card>
+        <GlideCard padding={0}><HoldMenu {...menu}><List hasDividers animatedLayout={animatedLayout}>{open.map(row)}</List></HoldMenu></GlideCard>
       )}
-      {bought.length > 0 && (
-        <>
+      </Swap>
+      <Swap id={bought.length ? "some" : "none"}>{bought.length > 0 && (
+        <VStack gap={4}>
           <SectionHeader
             title={tr("In the basket · {n}", { n: bought.length })}
             action={<Button variant="ghost" label={tr("Clear")} onClick={() => { actions.clearBought(sp.id); undo(trn(bought.length, "Cleared {n} bought item", "Cleared {n} bought items"), () => bought.forEach((x) => actions.restore("shopping", x))); }} />}
           />
-          <Card padding={0} variant="muted"><HoldMenu {...menu}><List hasDividers animatedLayout={animatedLayout}>{bought.map(row)}</List></HoldMenu></Card>
-        </>
-      )}
+          <GlideCard padding={0} variant="muted"><HoldMenu {...menu}><List hasDividers animatedLayout={animatedLayout}>{bought.map(row)}</List></HoldMenu></GlideCard>
+        </VStack>
+      )}</Swap>
       <ListHistory s={s} spaceId={sp.id} list="shopping" />
     </>
   );
@@ -269,24 +287,26 @@ function Tasks({ s, sp }: { s: State; sp: Space }) {
   const all = useMemo(() => s.tasks.filter((t) => t.spaceId === sp.id).sort(byWhen), [s.tasks, sp.id]);
   const ghost = useCallback((g: ReplayItem): Task => ({ ...g, spaceId: sp.id, createdAt: 0 }), [sp.id]);
   // What someone else finished or added since you last looked plays first (WCW-078).
-  const { open, done, line, lineRef, animatedLayout } = useListReplay(listKey(sp.id, "tasks"), all, ghost, TASK_VERBS);
+  const { open, done, line, lineRef, animatedLayout } = useListReplay(listKey(sp.id, "tasks"), all, ghost, TASK_VERBS, byWhen);
   const fresh = open.filter((t) => isNewFor(t, ME, seenAt)).length;
   return (
     <>
       <QuickAdd label={tr("Add task")} placeholder={tr("New task")} onAdd={(v) => actions.addTask(sp.id, v)} />
       {line && <Text ref={lineRef} type="supporting" color="secondary" role="status">{tr("Since you last looked: {changes}", { changes: line })}</Text>}
       {fresh > 0 && <Text type="supporting" color="secondary">{fresh === 1 ? tr("One to-do was added for you since you last looked. Tap it for the details.") : trn(fresh, "{n} to-do was added for you since you last looked. Tap one for the details.", "{n} to-dos were added for you since you last looked. Tap one for the details.")}</Text>}
+      <Swap id={open.length ? "list" : "empty"}>
       {open.length === 0 ? (
         <Card variant="muted"><EmptyState isCompact title={tr("Nothing on anyone’s plate")} description={tr("Tick one when it’s done. Swipe left to delete, right to edit.")} actions={all.length === 0 ? <Button variant="secondary" label={tr("Try it: take the bins out")} onClick={() => actions.addTask(sp.id, tr("Take the bins out"))} /> : undefined} /></Card>
       ) : (
-        <Card padding={0}><HoldMenu {...menu}><List hasDividers animatedLayout={animatedLayout}>{open.map(row)}</List></HoldMenu></Card>
+        <GlideCard padding={0}><HoldMenu {...menu}><List hasDividers animatedLayout={animatedLayout}>{open.map(row)}</List></HoldMenu></GlideCard>
       )}
-      {done.length > 0 && (
-        <>
+      </Swap>
+      <Swap id={done.length ? "some" : "none"}>{done.length > 0 && (
+        <VStack gap={4}>
           <SectionHeader title={tr("Done · {n}", { n: done.length })} />
-          <Card padding={0} variant="muted"><HoldMenu {...menu}><List hasDividers animatedLayout={animatedLayout}>{done.map(row)}</List></HoldMenu></Card>
-        </>
-      )}
+          <GlideCard padding={0} variant="muted"><HoldMenu {...menu}><List hasDividers animatedLayout={animatedLayout}>{done.map(row)}</List></HoldMenu></GlideCard>
+        </VStack>
+      )}</Swap>
       <ListHistory s={s} spaceId={sp.id} list="tasks" />
     </>
   );
@@ -753,6 +773,7 @@ function Notes({ s, sp }: { s: State; sp: Space }) {
 }
 
 function People({ sp }: { sp: Space }) {
+  const glide = useGlide();
   const router = useRouter();
   const s = useAppState()!;
   const linked = !!s.cloud;
@@ -853,8 +874,8 @@ function People({ sp }: { sp: Space }) {
       )}
 
       {/* Rarely needed, so out of the way like More details on the forms (WCW-069). */}
-      <Card padding={4}>
-        <Collapsible defaultIsOpen={false} trigger={<VStack gap={0.5}><Text weight="semibold">{tr("Space settings")}</Text><Text type="supporting" color="secondary">{leaving ? tr("Name, leave space") : tr("Name, delete space")}</Text></VStack>}>
+      <GlideCard padding={4}>
+        <Collapsible animatedLayout={glide} defaultIsOpen={false} trigger={<VStack gap={0.5}><Text weight="semibold">{tr("Space settings")}</Text><Text type="supporting" color="secondary">{leaving ? tr("Name, leave space") : tr("Name, delete space")}</Text></VStack>}>
           <VStack gap={4} paddingBlockStart={3}>
             <TextInput label={tr("Space name")} value={name} onChange={setName} width="100%" onEnter={() => name.trim() && name.trim() !== sp.name && actions.renameSpace(sp.id, name.trim())} />
             {name.trim() && name.trim() !== sp.name && (
@@ -876,7 +897,7 @@ function People({ sp }: { sp: Space }) {
             <Button variant="ghost" label={leaving ? tr("Leave space") : tr("Delete space")} icon={<Icon icon={glyph(leaving ? "x" : "trash")} />} isDisabled={subBlocksDelete} onClick={() => setConfirmDelete(true)} />
           </VStack>
         </Collapsible>
-      </Card>
+      </GlideCard>
 
       <AlertDialog
         isOpen={confirmDelete}

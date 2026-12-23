@@ -62,6 +62,7 @@ async function fresh(b, when) {
   ok(await card.getByText('Step 3 of 3').isVisible(), 'step 3: done once the week has a plan');
   ok(await card.getByText(/Dinner out/).isVisible(), 'names the plan the week already has');
   await card.getByRole('button', { name: 'Done for this Sunday' }).click();
+  await card.waitFor({ state: 'detached', timeout: 3000 }); // it folds away (WCW-219)
   ok(!(await card.count()), 'X puts it away for this Sunday');
   await p.reload();
   await p.waitForSelector('main .today-widget');

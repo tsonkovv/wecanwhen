@@ -6,9 +6,9 @@
  * no comments, no notifications. Earlier days stay for 30 days, then go.
  */
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { AlertDialog } from "@astryxdesign/core/AlertDialog";
+import { AlertDialog } from "@/components/ui/AlertDialog";
 import { AspectRatio } from "@astryxdesign/core/AspectRatio";
-import { BottomSheet } from "@astryxdesign/core/BottomSheet";
+import { BottomSheet, LEAVING_MS } from "@/components/ui/Sheet";
 import { FormSheet } from "@/components/ui/FormSheet";
 import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
@@ -35,6 +35,7 @@ import { cloudEnabled } from "@/lib/cloud/client";
 import {
   myMemberId, photoSpaces, postPhoto, refreshPhotos, removePhoto, reportPhoto, saveName, toggleHeartOn, useDayPhotos,
 } from "@/lib/cloud/dayPhotos";
+import { pressable } from "@/lib/press";
 import { haptic } from "@/lib/prefs";
 import { withMark } from "@/components/ui/MomentMark";
 import { DoneButton, holdDone } from "@/components/ui/DoneButton";
@@ -164,7 +165,7 @@ export function DayPhotos({ s }: { s: State }) {
       ) : (
         <Carousel label={tr("Today’s photos")} hasSnap={paging} hasEdgeFade padding={0.5} className="dp-strip">
           {openFor.length > 0 && (
-            <button type="button" className="dp-print dp-print-add" onClick={() => fileRef.current?.click()}>
+            <button type="button" className="dp-print dp-print-add" {...pressable} onClick={() => fileRef.current?.click()}>
               <span className="dp-add-in">
                 <Icon icon={glyph("camera")} />
                 <span>{tr("Add yours")}</span>
@@ -220,10 +221,11 @@ export function DayPhotos({ s }: { s: State }) {
 
       {draft && (
         <ShareSheet
+          key={draft.url}
           s={s}
           draft={draft}
           spaceIds={openFor.map((x) => x.id)}
-          onClose={() => { URL.revokeObjectURL(draft.url); setDraft(null); }}
+          onClosed={() => { URL.revokeObjectURL(draft.url); setDraft((d) => (d === draft ? null : d)); }}
         />
       )}
 
@@ -307,7 +309,7 @@ function Print({ s, p, i, url, who, onOpen, onSave, onRemove, onReport }: {
   const loves = lovesText(hearted, others);
   return (
     <figure className="dp-print" style={{ "--dp-tilt": `${[-1.2, 0.9, -0.5, 1.3][i % 4]}deg` } as CSSProperties}>
-      <button type="button" className="dp-photo" onClick={onOpen}
+      <button type="button" className="dp-photo" {...pressable} data-press="own" onClick={onOpen}
         aria-label={`${who}${p.caption ? `: ${p.caption}` : ""}${p.hearts.length ? `, ${heartsText(p.hearts.length)}` : ""}`}>
         <AspectRatio ratio={4 / 5} fit="cover">
           {url ? <img src={url} alt="" loading="lazy" decoding="async" /> : <span className="dp-blank" />}
@@ -353,16 +355,21 @@ function Print({ s, p, i, url, who, onOpen, onSave, onRemove, onReport }: {
   );
 }
 
-function ShareSheet({ s, draft, spaceIds, onClose }: { s: State; draft: { file: File; url: string }; spaceIds: string[]; onClose: () => void }) {
+function ShareSheet({ s, draft, spaceIds: open, onClosed }: { s: State; draft: { file: File; url: string }; spaceIds: string[]; onClosed: () => void }) {
+  // The spaces open for a photo as this sheet came up: sharing closes one, and the sheet is still leaving then.
+  const [spaceIds] = useState(open);
   const [spaceId, setSpaceId] = useState(spaceIds[0] ?? "");
   const [caption, setCaption] = useState("");
+  // Slides away first, and only then lets go of the photo (it used to vanish in one frame).
+  const [isOpen, setIsOpen] = useState(true);
+  const onClose = () => { setIsOpen(false); setTimeout(onClosed, LEAVING_MS); };
   const [busy, setBusy] = useState(false);
   const [shared, setShared] = useState(false);
   const [err, setErr] = useState("");
   const toast = useToast();
   const sp = spaceById(s, spaceId);
   return (
-    <FormSheet isOpen onOpenChange={(o) => !o && !busy && onClose()} label={tr("Share today’s photo")} height="hug" padding={4}>
+    <FormSheet isOpen={isOpen} onOpenChange={(o) => !o && !busy && onClose()} label={tr("Share today’s photo")} height="hug" padding={4}>
       <VStack gap={4}>
         <Heading level={2}>{tr("Today’s photo")}</Heading>
         <div className="dp-preview"><img src={draft.url} alt={tr("Your photo")} /></div>

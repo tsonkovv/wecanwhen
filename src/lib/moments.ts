@@ -9,11 +9,12 @@
  *
  * Drawn on a small paper disc: in the toast that says what landed (its leading
  * slot, <MomentMark>), or at the thing itself (a to-do's tick box, a painted day),
- * on <body> so it survives
+ * above everything and outside the page (onTop), so it survives
  * a navigation and never blocks input. Reduced motion: haptic only.
  * Styles: src/app/app/moments.css.
  */
 import { celebrate } from "./celebrate";
+import { onTop } from "./onTop";
 import { haptic, prefersReducedMotion, type HapticKind } from "./prefs";
 
 export type MomentKind = "event" | "task" | "shopping" | "poll" | "expense" | "note" | "shift" | "photo" | "done";
@@ -65,7 +66,7 @@ export function moment(kind: MomentKind, from: Element | null) {
   el.setAttribute("aria-hidden", "true");
   el.style.transform = `translate(${Math.round(r.left + r.width / 2)}px, ${Math.round(r.top + r.height / 2)}px)`;
   el.innerHTML = `<svg viewBox="-4 -4 56 56" width="72" height="72"><circle class="m-disc" cx="24" cy="24" r="27"/>${ART[kind]}</svg>`;
-  document.body.appendChild(el);
+  onTop(el);
   setTimeout(() => el.remove(), LIFE_MS);
 }
 
@@ -99,7 +100,7 @@ export function flyToMark(kind: Exclude<MomentKind, "event">, target: HTMLElemen
     const place = () => Math.max(BIG, toast.getBoundingClientRect().top - BIG / 2 - 16);
     let y = place();
     el.style.transform = `translate(${x}px, ${y}px)`;
-    document.body.appendChild(el);
+    onTop(el);
     let follow = 0;
     const track = () => {
       if (!toast.isConnected) return;
@@ -108,7 +109,17 @@ export function flyToMark(kind: Exclude<MomentKind, "event">, target: HTMLElemen
       follow = requestAnimationFrame(track);
     };
     follow = requestAnimationFrame(track);
-    const land = () => { target.style.visibility = ""; target.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 120, easing: "ease-out" }); el.remove(); };
+    // It lands on the very same drawing, waiting in its slot at the same size: one is taken for the other.
+    // A toast wears the theme the other way round (dark on a light page), so the colours come along.
+    const land = () => {
+      const slot = target.querySelectorAll<SVGElement>("svg *");
+      el.querySelectorAll("svg *").forEach((flown, i) => {
+        const { fill, stroke } = getComputedStyle(flown);
+        if (slot[i]) Object.assign(slot[i].style, { fill, stroke });
+      });
+      target.style.visibility = "";
+      el.remove();
+    };
     setTimeout(() => {
       cancelAnimationFrame(follow);
       if (!target.isConnected) return land();

@@ -134,6 +134,7 @@ async function demoToday(p) {
     await P.p.reload();
     await card.waitFor();
     await P.p.getByTestId('install-card-hide').click();
+    await card.waitFor({ state: 'detached', timeout: 3000 }); // it folds away (WCW-219)
     ok(await card.count() === 0, `${lang}: Not now hides it at once`);
     const st = await P.p.evaluate(() => JSON.parse(localStorage.getItem('wcw-install')));
     ok(st.notNow === 1 && typeof st.until === 'string', `${lang}: Not now waits 14 days (${st.until})`);

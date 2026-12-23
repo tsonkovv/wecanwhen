@@ -16,6 +16,8 @@ import { Icon } from "@astryxdesign/core/Icon";
 import { Text } from "@astryxdesign/core/Text";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import { VStack } from "@astryxdesign/core/VStack";
+import { useGlide } from "@/components/ui/Glide";
+import { GlideCard } from "@/components/ui/GlideCard";
 import { PageHeader, SectionHeader, Tile } from "@/components/ui/kit";
 import { glyph } from "@/components/ui/glyph";
 import { BRAND } from "@/lib/brand";
@@ -45,8 +47,10 @@ export function HelpCentre() {
 
   const mailHref = `mailto:${BRAND.contactEmail}?subject=${encodeURIComponent(tr("Help with WeCanWhen"))}&body=${encodeURIComponent(`\n\n—\n${tr("App version {version}", { version: APP_VERSION })}`)}`;
 
+  const glide = useGlide();
   const item = (a: HelpArticle, open = false) => (
     <Collapsible
+      animatedLayout={glide}
       key={a.id}
       value={a.id}
       defaultIsOpen={open}
@@ -60,7 +64,7 @@ export function HelpCentre() {
     </Collapsible>
   );
   const list = (items: HelpArticle[], openFirst = false) => (
-    <Card padding={4}>
+    <GlideCard padding={4}>
       <VStack gap={3}>
         {items.map((a, i) => (
           <VStack gap={3} key={a.id}>
@@ -69,7 +73,7 @@ export function HelpCentre() {
           </VStack>
         ))}
       </VStack>
-    </Card>
+    </GlideCard>
   );
 
   return (

@@ -31,6 +31,7 @@ import { markSetupPending } from "./setupFlag";
 import { noteSetupCard } from "./setupGrow";
 import { moment } from "@/lib/moments";
 import type { SpaceKind } from "@/lib/domain/entitlements";
+import { pressableText } from "@/lib/press";
 import { setPrefs } from "@/lib/prefs";
 import { AREA_MAX, cleanArea, type Work } from "@/lib/aboutYou";
 import { weekEntries, type WeekDraft } from "@/lib/setupWeek";
@@ -284,10 +285,10 @@ function AuthCard({ mode, onMode, onSent }: { mode: "signup" | "signin"; onMode:
               <Button type="submit" variant="primary" size="lg" width="100%" label={signup ? tr("Verify email") : tr("Sign in")} isLoading={busy} isDisabled={code.length < 6} />
               <VStack gap={2} hAlign="center">
                 <Text type="supporting" color="secondary" justify="center">
-                  {trNode("Nothing yet? Check spam, or {resend}", { resend: <button type="button" className="inline-link tnum" disabled={busy || wait > 0} onClick={send}>{wait > 0 ? tr("send a new code in {n} s", { n: wait }) : tr("send a new code")}</button> })}
+                  {trNode("Nothing yet? Check spam, or {resend}", { resend: <button type="button" className="inline-link tnum" {...pressableText} disabled={busy || wait > 0} onClick={send}>{wait > 0 ? tr("send a new code in {n} s", { n: wait }) : tr("send a new code")}</button> })}
                 </Text>
                 <Text type="supporting" color="secondary" justify="center">
-                  {trNode("Wrong address? {change}", { change: <button type="button" className="inline-link" disabled={busy} onClick={() => { setSentTo(null); setCode(""); setMsg(""); onSent(false); }}>{tr("Change email")}</button> })}
+                  {trNode("Wrong address? {change}", { change: <button type="button" className="inline-link" {...pressableText} disabled={busy} onClick={() => { setSentTo(null); setCode(""); setMsg(""); onSent(false); }}>{tr("Change email")}</button> })}
                 </Text>
               </VStack>
             </VStack>
@@ -305,8 +306,8 @@ function AuthCard({ mode, onMode, onSent }: { mode: "signup" | "signin"; onMode:
             <Text type="supporting" color="secondary" justify="center">
               {/* Two literal keys, so both reach the translators (they showed in English before, WCW-184). */}
               {signup
-                ? trNode("Already have an account? {link}", { link: <button type="button" className="inline-link" onClick={() => onMode("signin")}>{tr("Sign in")}</button> })
-                : trNode("New here? {link}", { link: <button type="button" className="inline-link" onClick={() => onMode("signup")}>{tr("Create a free account")}</button> })}
+                ? trNode("Already have an account? {link}", { link: <button type="button" className="inline-link" {...pressableText} onClick={() => onMode("signin")}>{tr("Sign in")}</button> })
+                : trNode("New here? {link}", { link: <button type="button" className="inline-link" {...pressableText} onClick={() => onMode("signup")}>{tr("Create a free account")}</button> })}
             </Text>
           </>
         )}

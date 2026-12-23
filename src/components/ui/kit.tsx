@@ -24,12 +24,13 @@ import { actions, getState, ME, memberName, spaceById, type ShopItem, type State
 import { clean, isNewFor } from "@/lib/domain/taskDetails";
 import { taskKindText } from "@/lib/kindText";
 import { useTasksSeenAt } from "@/lib/seenTasks";
+import { holdRow, letGo } from "@/lib/ticking";
 import { useAdd } from "@/components/app/add/AddSheet";
 import { KIND_ICON } from "@/components/app/add/kinds";
 import { haptic } from "@/lib/prefs";
 import { celebrate } from "@/lib/celebrate";
 import { moment } from "@/lib/moments";
-import { MoreButton, holdKey, swipeFor, type ItemAction } from "./ItemMenu";
+import { MoreButton, holdKey, swipeFor, HOLD_KEY, type ItemAction } from "./ItemMenu";
 import { tr, trc } from "@/lib/i18n";
 import { repeatShortText } from "@/lib/repeatText";
 import { spaceLabel } from "@/lib/spaceName";
@@ -58,8 +59,8 @@ export function SectionHeader({ id, title, action }: { id?: string; title: strin
 }
 
 /** A small rounded square in one of the brand pastels: date numbers, initials, icons. */
-export function Tile({ hue, children, size = "md", label }: { hue: Hue | "yellow" | "pink"; children: ReactNode; size?: "sm" | "md" | "lg"; label?: string }) {
-  return <span className={`tile tile-${size} hue-${hue}`} aria-hidden={label ? undefined : true} aria-label={label} role={label ? "img" : undefined}>{children}</span>;
+export function Tile({ hue, children, size = "md", label, className }: { hue: Hue | "yellow" | "pink"; children: ReactNode; size?: "sm" | "md" | "lg"; label?: string; className?: string }) {
+  return <span className={`tile tile-${size} hue-${hue}${className ? ` ${className}` : ""}`} aria-hidden={label ? undefined : true} aria-label={label} role={label ? "img" : undefined}>{children}</span>;
 }
 
 /** Filter by space: one tap, scrolls sideways, remembers your choice. */
@@ -95,6 +96,7 @@ export function useUndoToast() {
         uniqueID: "undo",
         endContent: undo ? <Button label={tr("Undo")} variant="ghost" size="md" onClick={() => { undo(); dismiss(); }} /> : undefined,
       });
+      return dismiss;
     },
     [showToast],
   );
@@ -106,26 +108,50 @@ const dueText = (due: string | undefined) => {
   return due < today ? tr("overdue") : due === today ? tr("today") : fmtDayShort(atLocal(due, "12:00"));
 };
 
+/** Takes the last "Done: …" message away again. */
+let doneToast: (() => void) | null = null;
+
+/** A row's tick box, when the row is on screen. Asked for by the row, not by focus: an iPhone doesn't focus the box you tap. */
+function boxOf(id: string): Element | null {
+  for (const row of document.querySelectorAll(`main [${HOLD_KEY}="${CSS.escape(id)}"]`)) {
+    const r = row.getBoundingClientRect();
+    if (r.height && r.bottom > 0 && r.top < window.innerHeight) return row.querySelector('input[type="checkbox"]');
+  }
+  return null;
+}
+
+/** A row's words, with a line drawn through them once they're done (the row itself waits for it). */
+function RowTitle({ done, children }: { done: boolean; children: ReactNode }) {
+  return <Text color={done ? "secondary" : "primary"} weight="medium" className="row-title"><span className="strike" data-on={done || undefined}>{children}</span></Text>;
+}
+
 /** What you can do to a to-do: one set for the tick, the swipe and the hold menu. */
 function useTaskVerbs() {
   const undoToast = useUndoToast();
   // Read the live store, never a stale render: swipe handlers are created once.
   function finish(id: string) {
+    // The same box again before the row has left: a slip. All of it goes back, its message too.
+    const slip = letGo(id);
+    if (slip?.done) return actions.toggleTask(id);
+    if (slip) { doneToast?.(); return actions.unfinishTask(slip as Task); }
+    const now = getState().tasks.find((x) => x.id === id);
+    if (now) holdRow(now); // it ticks where it is, then leaves (WCW-219)
     const r = actions.finishTask(id);
     if (!r || r.before.done) return;
     const { before, after } = r;
-    // An encouraging moment of its own (WCW-100), from the tick box when that's what was
-    // tapped. Clearing the last thing due in the space is the payoff: the full burst.
+    const undo = () => { letGo(id); actions.unfinishTask(before); };
+    // An encouraging moment of its own (WCW-100), at the row's tick box.
+    // Clearing the last thing due in the space is the payoff: the full burst.
     // A chore whose next turn is later doesn't count as left to do.
-    const at = document.activeElement instanceof HTMLInputElement ? document.activeElement : null;
+    const at = boxOf(id);
     const today = todayISO();
     const clear = !getState().tasks.some((t) => t.spaceId === before.spaceId && !t.done && (!t.repeat || !t.due || t.due <= today));
     if (clear) celebrate(at); else moment("done", at);
     // Say "done" once: the last one reads "Done: Call the vet. You're all caught up."
-    if (after.done) return undoToast(clear ? tr("Done: {title}. You’re all caught up.", { title: before.title }) : tr("Done: {title}", { title: before.title }), () => actions.unfinishTask(before));
+    if (after.done) { doneToast = undoToast(clear ? tr("Done: {title}. You’re all caught up.", { title: before.title }) : tr("Done: {title}", { title: before.title }), undo); return; }
     // repeating: it stays on the list, moved to the next turn
     const next = [dueText(after.due), after.assignee && after.assignee !== before.assignee ? tr("{name}’s turn", { name: memberName(getState(), after.assignee) }) : ""].filter(Boolean).join(", ");
-    undoToast(clear ? tr("Done: {title}. Next: {next}. You’re all caught up.", { title: before.title, next }) : tr("Done: {title}. Next: {next}", { title: before.title, next }), () => actions.unfinishTask(before));
+    doneToast = undoToast(clear ? tr("Done: {title}. Next: {next}. You’re all caught up.", { title: before.title, next }) : tr("Done: {title}. Next: {next}", { title: before.title, next }), undo);
   }
   function remove(id: string) {
     const t = getState().tasks.find((x) => x.id === id);
@@ -159,7 +185,7 @@ export function useTaskMenu() {
     return [
       { id: "edit", label: tr("Edit"), icon: "pencil", onSelect: () => add("task", { taskId: t.id }) },
       t.done
-        ? { id: "reopen", label: tr("Not done yet"), icon: "undo", onSelect: () => { actions.finishTask(t.id); } }
+        ? { id: "reopen", label: tr("Not done yet"), icon: "undo", onSelect: () => finish(t.id) }
         : { id: "done", label: tr("Done"), icon: "check", onSelect: () => finish(t.id) },
       ...(shared && !t.done && !d.private && t.assignee !== ME ? [{ id: "take", label: tr("I’ll do it"), icon: "users" as const, onSelect: () => take(t.id) }] : []),
       { id: "delete", label: tr("Delete"), icon: "trash", isDestructive: true, onSelect: () => remove(t.id) },
@@ -209,7 +235,7 @@ export function useTaskRows(s: State, showSpace: boolean) {
           <HStack gap={1.5} vAlign="center">
             {d.kind && <span className="task-kind" title={taskKindText(d.kind)}><AIcon icon={glyph(KIND_ICON[d.kind])} size="sm" color="secondary" /></span>}
             {d.private && <span className="task-kind" title={tr("Only you can see it")}><AIcon icon={glyph("lock")} size="sm" color="secondary" /></span>}
-            <Text hasStrikethrough={t.done} color={t.done ? "secondary" : "primary"} weight="medium">{t.title}</Text>
+            <RowTitle done={t.done}>{t.title}</RowTitle>
           </HStack>
         }
         description={wrapped(meta)}
@@ -260,7 +286,10 @@ function useShopVerbs() {
   const undoToast = useUndoToast();
   // In the basket gets a tick you can feel; taking it out again stays quiet.
   function tick(id: string) {
-    if (getState().shopping.find((i) => i.id === id)?.done === false) haptic("tap");
+    const x = getState().shopping.find((i) => i.id === id);
+    if (!x) return;
+    if (!x.done) haptic("tap");
+    if (!letGo(id)) holdRow(x); // ticks in place, then leaves; tapped again before that, it is simply back
     actions.toggleShopping(id);
   }
   function remove(id: string) {
@@ -283,7 +312,7 @@ export function useShopRows(s: State) {
       itemKey={x.id}
       {...holdKey(x.id)}
       swipe={swipeFor(x.id, actionsFor(x.id))}
-      label={<Text hasStrikethrough={x.done} color={x.done ? "secondary" : "primary"} weight="medium">{x.title}</Text>}
+      label={<RowTitle done={x.done}>{x.title}</RowTitle>}
       description={wrapped(shopTouchLine(s, x))}
       startContent={<CheckboxInput label={tr("In the basket: {title}", { title: x.title })} isLabelHidden value={x.done} onChange={(on) => { if (on !== x.done) tick(x.id); }} />}
       endContent={

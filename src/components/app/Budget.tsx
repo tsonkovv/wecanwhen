@@ -28,6 +28,7 @@ import { budgetNotes, categoryOf, categoryScores, daysInMonth, monthOf, monthSco
 import type { IconName } from "@/components/Icon";
 import { tipDone } from "@/lib/tips";
 import { formatMoney, type Currency } from "@/lib/domain/money";
+import { pressable } from "@/lib/press";
 import { haptic } from "@/lib/prefs";
 import { spaceCurrency } from "@/lib/domain/costs";
 import { actions, memberAvatar, memberName, ME, type Expense, type Space, type State } from "@/lib/store";
@@ -439,7 +440,7 @@ export function BudgetBoard({ s, sp, place }: { s: State; sp: Space; place: "tod
               const pct = c.plannedMinor ? Math.min(100, (100 * c.spentMinor) / c.plannedMinor) : c.spentMinor ? 100 : 0;
               return (
                 <span key={c.id} role="listitem" className="budget-cat-item">
-                <button type="button" className="budget-cat" data-hue={hueOf(c.id)} data-tip="budget-line" disabled={isPast} onClick={() => addTo({ id: c.id, name: catName(c.id) })} aria-label={tr("Add a cost to {name}, {spent} so far", { name: catName(c.id), spent: fmt(c.spentMinor) })}>
+                <button type="button" className="budget-cat" {...pressable} data-hue={hueOf(c.id)} data-tip="budget-line" disabled={isPast} onClick={() => addTo({ id: c.id, name: catName(c.id) })} aria-label={tr("Add a cost to {name}, {spent} so far", { name: catName(c.id), spent: fmt(c.spentMinor) })}>
                   <HStack gap={1.5} vAlign="center"><Swatch hue={hueOf(c.id)} /><Text type="supporting" weight="semibold">{catName(c.id)}</Text>{!isPast && <span className="budget-cat-plus" aria-hidden><Icon icon={glyph("plus")} size="sm" /></span>}</HStack>
                   <Text type="supporting" hasTabularNumbers className={out ? "money-neg" : undefined}>
                     <RollingNumber value={fmt(c.spentMinor)} />
@@ -460,7 +461,7 @@ export function BudgetBoard({ s, sp, place }: { s: State; sp: Space; place: "tod
               const when = e.date === todayISO() ? tr("Today") : new Date(`${e.date}T12:00:00Z`).toLocaleDateString(loc(), { day: "numeric", month: "short", timeZone: "UTC" });
               return (
                 <span key={e.id} role="listitem">
-                  <button type="button" className="budget-recent-row" onClick={() => openCost(e)} aria-label={tr("Change {title}, {amount}", { title: e.title, amount: fmt(e.totalMinor) })}>
+                  <button type="button" className="budget-recent-row" {...pressable} onClick={() => openCost(e)} aria-label={tr("Change {title}, {amount}", { title: e.title, amount: fmt(e.totalMinor) })}>
                     {categories.length > 0 && <Swatch hue={cat ? hueOf(cat) : "other"} />}
                     <VStack gap={0} className="budget-recent-what">
                       <Text weight="semibold" className="budget-recent-title">{e.title}</Text>

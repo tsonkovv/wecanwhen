@@ -40,6 +40,7 @@ import { useAccount } from "@/lib/cloud/auth";
 import { countProStep, loadExperimentState, proExperimentBuildFlag, startTrial } from "@/lib/cloud/proExperiment";
 import { experimentState, useExperimentStates } from "@/lib/proTrial";
 import { useProLines, useProSpaces } from "@/lib/proSpaces";
+import { pressable } from "@/lib/press";
 import { haptic } from "@/lib/prefs";
 import { activeLang, formatLocale, msg, useI18n, useLangReady } from "@/lib/i18n";
 import { ME, useAppState } from "@/lib/store";
@@ -227,6 +228,7 @@ function TimedClose({ label, onClose, onReady }: { label: string; onClose: () =>
     <button
       type="button"
       className="pm-close"
+      {...pressable}
       data-ready={ready ? "" : undefined}
       aria-label={label}
       aria-disabled={!ready}

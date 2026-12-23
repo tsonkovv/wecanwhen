@@ -13,6 +13,8 @@ import { IconButton } from "@astryxdesign/core/IconButton";
 import { StackItem } from "@astryxdesign/core/Stack";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
+import { Fold } from "@/components/ui/Fold";
+import { Reflow } from "@/components/ui/Reflow";
 import { glyph } from "@/components/ui/glyph";
 import { Tile } from "@/components/ui/kit";
 import { hueFor } from "@/components/ui/spaceHue";
@@ -43,7 +45,12 @@ export function keptPlanFor(s: State, now: number) {
 
 type Phase = "ask" | "kept" | "moved" | "missed" | "gone";
 
-export function KeptPrompt({ s, now, today }: { s: State; now: number; today: string }) {
+export function KeptPrompt(props: { s: State; now: number; today: string }) {
+  return <Fold>{useCard(props)}</Fold>;
+}
+
+/** The card, or null when there is nothing to show; Fold sees to how it comes and goes. */
+function useCard({ s, now, today }: { s: State; now: number; today: string }) {
   const add = useAdd();
   const yes = useRef<HTMLDivElement>(null);
   const [plan] = useState(() => keptPlanFor(s, now));
@@ -114,6 +121,7 @@ export function KeptPrompt({ s, now, today }: { s: State; now: number; today: st
       <HStack gap={3} vAlign="start">
         <Tile hue={hueFor(space?.kind ?? "couple")}><Icon icon={glyph(phase === "kept" ? "checkCircle" : "calendarCheck")} /></Tile>
         <StackItem size="fill">
+          <Reflow isOpen>
           <VStack gap={3}>
             {phase === "ask" && (
               <>
@@ -168,6 +176,7 @@ export function KeptPrompt({ s, now, today }: { s: State; now: number; today: st
               </>
             )}
           </VStack>
+          </Reflow>
         </StackItem>
         <IconButton label={phase === "ask" ? tr("Not now") : tr("Close")} icon={<Icon icon={glyph("x")} />} variant="ghost" size="md" onClick={close} />
       </HStack>

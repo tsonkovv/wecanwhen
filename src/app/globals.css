@@ -391,9 +391,17 @@ h1 { letter-spacing: -0.03em; }
    (--dur-tap), things that arrive or move take their full time on the theme's
    tokens, and only a payoff (a plan confirmed, a poll won, a tick) overshoots.
    Everyday motion decelerates without bounce, like iOS (critically damped).
-   State changes use transitions, not keyframes, so a second tap can interrupt them. */
+   State changes use transitions, not keyframes, so a second tap can interrupt them.
+
+   Who moves what (WCW-219): every press is press.ts and press.css (spread `pressable` on a new
+   control). Screens: PageTransition. In components/ui: Sheet (keeps its content until it has
+   left), Glide (lists and folds close the gap), Fold (a card that comes and goes), Reflow (rows
+   in a form), MakeRoom (a row of buttons), Swap (one thing for another on the same spot), Pager
+   (weeks). A row you tick waits a beat in lib/ticking.ts. */
 :root {
   --dur-tap: 110ms;
+  --dur-leave: 80ms; /* the screen you leave: gone before the next one is there to read */
+  --dur-screen: var(--duration-medium-min, 310ms); /* a screen, a week, a badge moving into place */
   --dur-quick: var(--duration-fast-max, 200ms);
   --dur-move: var(--duration-medium, 410ms);
   --ease-out: var(--ease-standard, cubic-bezier(.24, 1, .4, 1));
@@ -474,29 +482,60 @@ p, .caption, .lead { text-wrap: pretty; }
   .sheet[open]::backdrop { animation: fade-in var(--dur-quick) var(--ease-out); }
   @media (min-width: 640px) { .sheet[open] .sheet-inner { animation: dialog-in var(--dur-move) var(--ease-out); transform-origin: 50% 50%; } }
 
-  /* Page changes: like switching tabs on iOS, the screens simply cross-fade in place,
-     both at once (no wait, no rise); the tab you left folds while the new one opens. */
-  ::view-transition-old(.page) { animation: var(--duration-exit, 150ms) var(--ease-exit, ease-in) both fade-out; }
-  ::view-transition-new(.page) { animation: var(--duration-medium-min, 310ms) var(--ease-out) both fade-in; }
-  ::view-transition-group(.morph) { animation-duration: 360ms; animation-timing-function: var(--ease-in-out); }
-  ::view-transition-image-pair(.morph) { animation-name: via-blur; }
+  /* Page changes (PageTransition). The screen you leave goes at once, standing still wherever
+     it was scrolled to; the next one is already coming in over it (no wait). A tab changes in
+     place, like iOS; something you open comes in from the side; going back up returns it.
+
+     Two classes, not one, for Safari. It also makes the animations of the side that isn't there
+     (the "old" picture of a screen just opened), and never starts one of the same name again on
+     that side: with one class, a screen you came to earlier stayed solid under the next one. */
+  ::view-transition-old(.page-out) { animation: fade-out var(--dur-leave) linear both; }
+  ::view-transition-new(.page-in) { animation: fade-in var(--dur-quick) var(--ease-out) both; }
+  html[data-move="push"]::view-transition-old(.page-out) { animation: fade-out var(--dur-leave) linear both, page-to-left var(--dur-leave) linear both; }
+  html[data-move="push"]::view-transition-new(.page-in) { animation: fade-in var(--dur-quick) var(--ease-out) both, page-from-right var(--dur-screen) var(--ease-out) both; }
+  html[data-move="pop"]::view-transition-old(.page-out) { animation: fade-out var(--dur-leave) linear both, page-to-right var(--dur-leave) linear both; }
+  html[data-move="pop"]::view-transition-new(.page-in) { animation: fade-in var(--dur-quick) var(--ease-out) both, page-from-left var(--dur-screen) var(--ease-out) both; }
+  /* A space's badge travels with the screen it belongs to: same length, same curve. */
+  ::view-transition-group(.morph) { animation-duration: var(--dur-screen); animation-timing-function: var(--ease-out); }
+  ::view-transition-old(.morph), ::view-transition-new(.morph) { animation-duration: var(--dur-quick); }
 }
+/* A page change draws the screens above everything that has no layer of its own there. What
+   floats over them keeps its place: the badge, then the bar (shell.css), then messages. */
+::view-transition-group(.morph) { z-index: 1; }
+[popover="manual"]:has(.astryx-toast) { view-transition-name: toasts; }
+::view-transition-group(toasts) { z-index: 3; animation: none; }
+::view-transition-old(toasts):not(:only-child) { display: none; }
+::view-transition-new(toasts) { animation: none; }
+/* A sheet or dialog still on its way out is the thing that moves: the screen behind it just
+   changes, with nothing drawn over the sheet. By class, not by "anything with a name": the
+   browser looks at these again every time a sheet comes or goes, so they have to be few. */
+html:has(dialog[open]) .page-flow, html:has(dialog[open]) .nav, html:has(dialog[open]) .space-badge { view-transition-name: none !important; }
 @keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 @keyframes fade-in { from { opacity: 0; } }
 @keyframes fade-out { to { opacity: 0; } }
 @keyframes pop-in { 0% { transform: scale(.4); } 100% { transform: scale(1); } }
 @keyframes sheet-up { from { transform: translateY(100%); } to { transform: none; } }
 @keyframes dialog-in { from { opacity: 0; transform: scale(.94); } to { opacity: 1; transform: none; } }
-@keyframes via-blur { 30% { filter: blur(2px); } }
+@keyframes page-from-right { from { transform: translateX(28px); } }
+@keyframes page-from-left { from { transform: translateX(-28px); } }
+@keyframes page-to-left { to { transform: translateX(-10px); } }
+@keyframes page-to-right { to { transform: translateX(10px); } }
+
+/* A new theme, accent or style: the whole screen, bar and messages included, fades over as one
+   picture (easeColours in lib/prefs.ts). Opacity only, so reduced motion keeps it. */
+html[data-recolour] .nav, html[data-recolour] [popover] { view-transition-name: none !important; }
+html[data-recolour]::view-transition-old(root) { animation: fade-out 260ms ease both !important; }
+html[data-recolour]::view-transition-new(root) { animation: fade-in 260ms ease both !important; }
 
 /* Peak-end: a short celebration when a plan is confirmed. Pieces fly out from the
    button that was tapped (origin-aware) along arcs: x eases out, y eases in (gravity). */
 /* Taps during a page transition reach the live page instead of being swallowed. */
 ::view-transition { pointer-events: none; }
 
-.burst { position: fixed; left: 0; top: 0; width: 0; height: 0; pointer-events: none; z-index: 100; }
-.burst i { position: absolute; width: 8px; height: 8px; border-radius: 2px; animation: burst-x 1200ms cubic-bezier(.2, .8, .2, 1) forwards; }
-.burst i b { display: block; width: 100%; height: 100%; border-radius: inherit; background: inherit; animation: burst-y 1200ms cubic-bezier(.33, 0, .67, 1) forwards; }
+/* In the top layer (celebrate.ts), so it plays over a sheet, a toast or a dialog; the resets undo a popover's own box. */
+.burst { position: fixed; inset: 0 auto auto 0; width: 0; height: 0; margin: 0; padding: 0; border: 0; overflow: visible; background: none; pointer-events: none; z-index: 100; }
+.burst i { position: absolute; width: 8px; height: 8px; animation: burst-x 1200ms cubic-bezier(.2, .8, .2, 1) forwards; }
+.burst i b { display: block; width: 100%; height: 100%; border-radius: 2px; animation: burst-y 1200ms cubic-bezier(.33, 0, .67, 1) forwards; }
 @keyframes burst-x { 70% { opacity: 1; } to { transform: translateX(var(--dx)) rotate(var(--rot)); opacity: 0; } }
 @keyframes burst-y { 0% { transform: translateY(0); animation-timing-function: cubic-bezier(.2, .7, .3, 1); } 30% { transform: translateY(var(--up)); animation-timing-function: cubic-bezier(.5, 0, .9, .6); } 100% { transform: translateY(calc(var(--up) * -2)); } }
 

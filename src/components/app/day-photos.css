@@ -11,9 +11,12 @@
   background: var(--color-background-surface);
   box-shadow: 0 1px 2px var(--color-shadow), 0 6px 16px -10px var(--color-shadow);
   transform: rotate(var(--dp-tilt, 0deg));
-  transition: transform var(--duration-fast) var(--ease-standard);
+  transition: transform var(--duration-fast) var(--ease-standard), var(--press-back), border-color var(--duration-fast) ease, color var(--duration-fast) ease;
 }
-.dp-print:has(.dp-photo:active) { transform: rotate(0deg) scale(0.98); }
+/* The photo is what you tap; the print it is on answers: it straightens and dips. */
+.dp-photo { --press: 1; }
+@media (pointer: coarse) { .dp-print:has(.dp-photo[data-astryx-press="on"]) { transform: rotate(0deg); scale: .98; transition-duration: var(--dur-press); } }
+@media not all and (pointer: coarse) { .dp-print:has(.dp-photo:active) { transform: rotate(0deg); scale: .98; transition-duration: var(--dur-press); } }
 .dp-photo {
   display: block;
   width: 100%;
@@ -62,7 +65,8 @@
   cursor: pointer;
   --dp-tilt: 0deg;
 }
-.dp-print-add:hover { border-color: var(--color-accent); color: var(--color-accent); }
+.dp-print-add[data-astryx-press="on"] { transition-duration: var(--dur-press); }
+@media (hover: hover) and (pointer: fine) { .dp-print-add:hover { border-color: var(--color-accent); color: var(--color-accent); } }
 .dp-print-add:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
 .dp-add-in { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; font-size: 14px; text-align: center; padding: 8px; }
 .dp-add-in svg { font-size: 26px; }

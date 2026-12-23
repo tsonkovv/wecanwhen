@@ -99,7 +99,8 @@ const glass = {
   ],
   sheen: `linear-gradient(180deg, ${ld(lit(0.5), lit(0.07))}, ${ld(lit(0), lit(0))} 55%)`,
 };
-const press = "transform var(--duration-fast, 150ms) var(--ease-standard, ease), box-shadow var(--duration-fast, 150ms) var(--ease-standard, ease)";
+// The planner's press is in src/app/app/press.css (WCW-219); this is the same dip for pages without it.
+const press = "transform var(--duration-fast, 150ms) var(--ease-standard, ease), box-shadow var(--duration-fast, 150ms) var(--ease-standard, ease), background-color var(--duration-fast, 150ms) ease, color var(--duration-fast, 150ms) ease, opacity var(--duration-fast, 150ms) ease";
 
 export const wecanwhenTheme = defineTheme({
   name: "wecanwhen",
@@ -121,15 +122,15 @@ export const wecanwhenTheme = defineTheme({
     },
     // Tappable cards press into the page and come back up.
     "clickable-card": {
-      base: { boxShadow: "var(--shadow-low)", transition: press, ":active": { boxShadow: "var(--shadow-pressed)", transform: "translateY(1px) scale(0.99)" } },
+      base: { boxShadow: "var(--shadow-low)", transition: press, ":active": { boxShadow: "var(--shadow-pressed)", transform: "scale(0.98)" } },
       "variant:muted": { boxShadow: "var(--shadow-recessed)" },
       "variant:transparent": { boxShadow: "none" },
     },
     "bottom-sheet": { base: { boxShadow: "var(--shadow-high)", backgroundColor: "var(--glass-fill-thick)", backdropFilter: "var(--glass-filter)" } },
     popover: { base: { boxShadow: "var(--shadow-med)", backgroundColor: "var(--glass-fill-thick)", backdropFilter: "var(--glass-filter)" } },
     button: {
-      "variant:primary": { boxShadow: "var(--shadow-accent)", transition: press, ":active": { boxShadow: "var(--shadow-accent-pressed)", transform: "translateY(1px)" }, ":disabled": { boxShadow: "none", transform: "none" } },
-      "variant:secondary": { boxShadow: "var(--shadow-low)", transition: press, ":active": { boxShadow: "var(--shadow-pressed)", transform: "translateY(1px)" }, ":disabled": { boxShadow: "none", transform: "none" } },
+      "variant:primary": { boxShadow: "var(--shadow-accent)", transition: press, ":active": { boxShadow: "var(--shadow-accent-pressed)", transform: "scale(0.97)" }, ":disabled": { boxShadow: "none", transform: "none" } },
+      "variant:secondary": { boxShadow: "var(--shadow-low)", transition: press, ":active": { boxShadow: "var(--shadow-pressed)", transform: "scale(0.97)" }, ":disabled": { boxShadow: "none", transform: "none" } },
     },
     // The selected segment is a raised thumb on a recessed track.
     "segmented-control": { base: { boxShadow: "var(--shadow-recessed)" } },

@@ -1,10 +1,12 @@
 import "@astryxdesign/core/reset.css";
 import "@astryxdesign/core/astryx.css";
 import "./shell.css";
+import "./press.css";
 import "./moments.css";
 import "./launch.css";
 import type { Metadata } from "next";
 import { Nav } from "@/components/Nav";
+import { Main } from "@/components/ui/Glide";
 import { AppGate } from "@/components/app/AppGate";
 import { CloudSync } from "@/components/app/CloudSync";
 import { PageTransition } from "@/components/app/PageTransition";
@@ -40,10 +42,10 @@ export default function AppLayout({ children }: LayoutProps<"/app">) {
           <Nav />
           <CloudSync />
           <StartScreen />
-          <main id="main" className="main">
+          <Main>
             <SaveWarning />
             <AppGate><PageTransition>{children}</PageTransition></AppGate>
-          </main>
+          </Main>
           <Guide />
           <Tips />
           <NotifyAsk />

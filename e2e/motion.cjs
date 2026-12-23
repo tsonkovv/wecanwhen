@@ -43,7 +43,7 @@ async function demo(p) {
   await p.waitForTimeout(1300);
   const animated = await p.evaluate(() => [...window.__vt].join(' '));
   if (await p.evaluate(() => typeof document.startViewTransition === 'function')) {
-    ok(/view-transition-group\(page\)/.test(animated), 'page content transitions');
+    ok(/view-transition-old\(page-/.test(animated) && /view-transition-new\(page-/.test(animated), 'page content transitions');
     ok(/view-transition-group\(space-badge-/.test(animated), 'space badge travels from the list to the space page');
   }
 

@@ -5,7 +5,9 @@ import { Button } from "@astryxdesign/core/Button";
 import { HStack } from "@astryxdesign/core/HStack";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
+import { pressable } from "@/lib/press";
 import { fmtDateLong, fmtTimeShort, fmtWeekdayNarrow } from "@/lib/dates";
+import { SlidingPill } from "@/components/ui/SlidingPill";
 import { FitSegmented } from "@/components/ui/FitSegmented";
 import { useEntitledSpaces } from "@/lib/pro";
 import { dayTimeline, gapsTogether, timelineUnlocked, type Gap } from "@/lib/timeline";
@@ -54,8 +56,9 @@ export function DayTimeline({ s, space, days, who, onPlan }: { s: State; space: 
   return (
     <VStack gap={3}>
       <div className="weekstrip tl-days" role="group" aria-label={tr("Day")}>
+        <SlidingPill at={shownDay} />
         {days.map((d) => (
-          <button key={d} type="button" className="weekday" aria-pressed={d === shownDay} aria-label={fmtDateLong(d)} onClick={() => setDay(d)}>
+          <button key={d} type="button" className="weekday" {...pressable} aria-pressed={d === shownDay} aria-label={fmtDateLong(d)} onClick={() => setDay(d)}>
             <span className="weekday-name">{fmtWeekdayNarrow(d)}</span>
             <span className="weekday-num">{Number(d.slice(8))}</span>
           </button>

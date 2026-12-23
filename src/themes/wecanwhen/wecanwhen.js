@@ -376,10 +376,10 @@ export const wecanwhenTheme = {
       },
       "variant:primary": {
         "boxShadow": "var(--shadow-accent)",
-        "transition": "transform var(--duration-fast, 150ms) var(--ease-standard, ease), box-shadow var(--duration-fast, 150ms) var(--ease-standard, ease)",
+        "transition": "transform var(--duration-fast, 150ms) var(--ease-standard, ease), box-shadow var(--duration-fast, 150ms) var(--ease-standard, ease), background-color var(--duration-fast, 150ms) ease, color var(--duration-fast, 150ms) ease, opacity var(--duration-fast, 150ms) ease",
         ":active": {
           "boxShadow": "var(--shadow-accent-pressed)",
-          "transform": "translateY(1px)"
+          "transform": "scale(0.97)"
         },
         ":disabled": {
           "boxShadow": "none",
@@ -388,10 +388,10 @@ export const wecanwhenTheme = {
       },
       "variant:secondary": {
         "boxShadow": "var(--shadow-low)",
-        "transition": "transform var(--duration-fast, 150ms) var(--ease-standard, ease), box-shadow var(--duration-fast, 150ms) var(--ease-standard, ease)",
+        "transition": "transform var(--duration-fast, 150ms) var(--ease-standard, ease), box-shadow var(--duration-fast, 150ms) var(--ease-standard, ease), background-color var(--duration-fast, 150ms) ease, color var(--duration-fast, 150ms) ease, opacity var(--duration-fast, 150ms) ease",
         ":active": {
           "boxShadow": "var(--shadow-pressed)",
-          "transform": "translateY(1px)"
+          "transform": "scale(0.97)"
         },
         ":disabled": {
           "boxShadow": "none",
@@ -539,10 +539,10 @@ export const wecanwhenTheme = {
     "clickable-card": {
       "base": {
         "boxShadow": "var(--shadow-low)",
-        "transition": "transform var(--duration-fast, 150ms) var(--ease-standard, ease), box-shadow var(--duration-fast, 150ms) var(--ease-standard, ease)",
+        "transition": "transform var(--duration-fast, 150ms) var(--ease-standard, ease), box-shadow var(--duration-fast, 150ms) var(--ease-standard, ease), background-color var(--duration-fast, 150ms) ease, color var(--duration-fast, 150ms) ease, opacity var(--duration-fast, 150ms) ease",
         ":active": {
           "boxShadow": "var(--shadow-pressed)",
-          "transform": "translateY(1px) scale(0.99)"
+          "transform": "scale(0.98)"
         }
       },
       "variant:muted": {

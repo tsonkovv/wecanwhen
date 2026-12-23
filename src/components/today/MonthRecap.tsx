@@ -14,6 +14,7 @@ import { IconButton } from "@astryxdesign/core/IconButton";
 import { StackItem } from "@astryxdesign/core/Stack";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
+import { Fold } from "@/components/ui/Fold";
 import { glyph } from "@/components/ui/glyph";
 import { Tile } from "@/components/ui/kit";
 import { useToast } from "@/components/ui/toast";
@@ -52,7 +53,12 @@ export function recapFor(s: State, today: string): Recap | null {
   return r.plans > 0 ? r : null;
 }
 
-export function MonthRecap({ s, today }: { s: State; today: string }) {
+export function MonthRecap(props: { s: State; today: string }) {
+  return <Fold>{useCard(props)}</Fold>;
+}
+
+/** The card, or null when there is nothing to show; Fold sees to how it comes and goes. */
+function useCard({ s, today }: { s: State; today: string }) {
   const showToast = useToast();
   const [recap] = useState(() => recapFor(s, today));
   const [gone, setGone] = useState(false);

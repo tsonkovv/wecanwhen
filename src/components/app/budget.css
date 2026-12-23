@@ -102,7 +102,7 @@
 
 /* WCW-150: the card does more in fewer taps. Lines are buttons that add a cost
    to themselves, short notes say what the numbers mean, the latest costs open
-   to change. Press feedback is a small scale, never on hover alone. */
+   to change. They share the app's press (press.css). */
 @layer app {
   .budget-cat-item { display: contents; }
   button.budget-cat {
@@ -132,9 +132,7 @@
   .budget-recent-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
   @media (prefers-reduced-motion: no-preference) {
-    button.budget-cat, .budget-recent-row { transition: transform 160ms cubic-bezier(.23, 1, .32, 1); }
-    button.budget-cat:active { transform: scale(.97); }
-    .budget-recent-row:active { transform: scale(.985); }
+    button.budget-cat, .budget-recent-row { transition: var(--press-back); }
   }
 }
 

@@ -460,20 +460,20 @@
 
   .astryx-button[data-variant="primary"] {
     box-shadow: var(--shadow-accent);
-    transition: transform var(--duration-fast, 150ms) var(--ease-standard, ease), box-shadow var(--duration-fast, 150ms) var(--ease-standard, ease);
+    transition: transform var(--duration-fast, 150ms) var(--ease-standard, ease), box-shadow var(--duration-fast, 150ms) var(--ease-standard, ease), background-color var(--duration-fast, 150ms) ease, color var(--duration-fast, 150ms) ease, opacity var(--duration-fast, 150ms) ease;
   }
 
   @media not all and (pointer: coarse) {
   .astryx-button[data-variant="primary"]:active {
     box-shadow: var(--shadow-accent-pressed);
-    transform: translateY(1px);
+    transform: scale(0.97);
   }
   }
 
   @media (pointer: coarse) {
   .astryx-button[data-variant="primary"]:is([data-astryx-press="on"], [data-astryx-press="on"] :where(:not([data-astryx-pressable], [data-astryx-press="on"] [data-astryx-pressable] *)), :where(:not([data-astryx-pressable])):has([data-astryx-press="on"])) {
     box-shadow: var(--shadow-accent-pressed);
-    transform: translateY(1px);
+    transform: scale(0.97);
   }
   }
 
@@ -484,20 +484,20 @@
 
   .astryx-button[data-variant="secondary"] {
     box-shadow: var(--shadow-low);
-    transition: transform var(--duration-fast, 150ms) var(--ease-standard, ease), box-shadow var(--duration-fast, 150ms) var(--ease-standard, ease);
+    transition: transform var(--duration-fast, 150ms) var(--ease-standard, ease), box-shadow var(--duration-fast, 150ms) var(--ease-standard, ease), background-color var(--duration-fast, 150ms) ease, color var(--duration-fast, 150ms) ease, opacity var(--duration-fast, 150ms) ease;
   }
 
   @media not all and (pointer: coarse) {
   .astryx-button[data-variant="secondary"]:active {
     box-shadow: var(--shadow-pressed);
-    transform: translateY(1px);
+    transform: scale(0.97);
   }
   }
 
   @media (pointer: coarse) {
   .astryx-button[data-variant="secondary"]:is([data-astryx-press="on"], [data-astryx-press="on"] :where(:not([data-astryx-pressable], [data-astryx-press="on"] [data-astryx-pressable] *)), :where(:not([data-astryx-pressable])):has([data-astryx-press="on"])) {
     box-shadow: var(--shadow-pressed);
-    transform: translateY(1px);
+    transform: scale(0.97);
   }
   }
 
@@ -666,20 +666,20 @@
 
   .astryx-clickable-card {
     box-shadow: var(--shadow-low);
-    transition: transform var(--duration-fast, 150ms) var(--ease-standard, ease), box-shadow var(--duration-fast, 150ms) var(--ease-standard, ease);
+    transition: transform var(--duration-fast, 150ms) var(--ease-standard, ease), box-shadow var(--duration-fast, 150ms) var(--ease-standard, ease), background-color var(--duration-fast, 150ms) ease, color var(--duration-fast, 150ms) ease, opacity var(--duration-fast, 150ms) ease;
   }
 
   @media not all and (pointer: coarse) {
   .astryx-clickable-card:active {
     box-shadow: var(--shadow-pressed);
-    transform: translateY(1px) scale(0.99);
+    transform: scale(0.98);
   }
   }
 
   @media (pointer: coarse) {
   .astryx-clickable-card:is([data-astryx-press="on"], [data-astryx-press="on"] :where(:not([data-astryx-pressable], [data-astryx-press="on"] [data-astryx-pressable] *)), :where(:not([data-astryx-pressable])):has([data-astryx-press="on"])) {
     box-shadow: var(--shadow-pressed);
-    transform: translateY(1px) scale(0.99);
+    transform: scale(0.98);
   }
   }
 

@@ -29,6 +29,7 @@ import { glyph } from "@/components/ui/glyph";
 import { Tile } from "@/components/ui/kit";
 import { hueFor } from "@/components/ui/spaceHue";
 import { atLocal, fmtDateLong, fmtDateShort, fmtTimeShort, fmtWeekdayShort, greeting, parseISODate, todayISO } from "@/lib/dates";
+import { pressable } from "@/lib/press";
 import { haptic } from "@/lib/prefs";
 import type { Stamp } from "@/lib/paint";
 import { EVENING, nextDays, SETUP_STAMPS, type WeekDraft } from "@/lib/setupWeek";
@@ -130,7 +131,7 @@ export function WeekStep({ mode, value, onChange, repeat, onRepeat, onDone, onSk
           const st = id ? (id === EVENING.id ? EVENING : SETUP_STAMPS.find((x) => x.id === id)) : null;
           const word = st ? (st.id === EVENING.id ? tr("Free") : tr(STAMP_WORD[st.id] ?? st.name)) : "";
           return (
-            <button key={d} type="button" className={`setup-day${st ? ` is-set hue-${st.hue}` : ""}`} aria-pressed={!!st} aria-label={`${fmtDateShort(d)}${word ? `: ${word}` : ""}`} onClick={() => tap(d)}>
+            <button key={d} type="button" className={`setup-day${st ? ` is-set hue-${st.hue}` : ""}`} {...pressable} aria-pressed={!!st} aria-label={`${fmtDateShort(d)}${word ? `: ${word}` : ""}`} onClick={() => tap(d)}>
               <span>{fmtWeekdayShort(d)}</span>
               <strong>{parseISODate(d).getDate()}</strong>
               <small>{word || "\u00a0"}</small>
