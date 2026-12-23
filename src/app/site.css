@@ -38,12 +38,15 @@
   .site { --card: light-dark(#FFFFFF, #261B36); --card-thick: var(--card); --surface: var(--card); --button-glass: light-dark(#FFFFFF, #2E2240); --card-shared: light-dark(#F2F8C9, #12372A); }
 }
 
-.lp { --lp-max: 1180px; overflow-x: clip; }
+/* One column, as on a phone but no wider than a page of text, until there is room for two that no
+   language spills out of (WCW-221: at 860 px headings ran under the cards beside them). */
+.lp { --lp-max: 760px; overflow-x: clip; }
+@media (min-width: 1040px) { .lp { --lp-max: 1180px; } }
 .lp h1, .lp h2, .lp h3 { font-family: var(--font-display); color: var(--ink); font-weight: 700; letter-spacing: -.025em; text-wrap: balance; }
 .lp-muted { color: var(--muted); }
 /* anchor jumps land with air above them */
 .lp [id] { scroll-margin-top: calc(env(safe-area-inset-top) + 24px); }
-@media (min-width: 860px) { .lp [id] { scroll-margin-top: 96px; } }
+@media (min-width: 1040px) { .lp [id] { scroll-margin-top: 96px; } }
 
 /* ---------- top bar ---------- */
 .lp-top {
@@ -53,7 +56,7 @@
 .lp-logo { display: flex; align-items: center; gap: 9px; min-height: 48px; text-decoration: none; font-family: var(--font-display); font-weight: 700; font-size: 20px; color: var(--ink); letter-spacing: -.02em; }
 .lp-logo img { width: 36px; height: 30px; }
 .lp-top-nav { display: none; gap: 28px; }
-.lp-top-nav a { display: inline-flex; align-items: center; min-height: 44px; text-decoration: none; font-weight: 500; font-size: 15px; color: var(--ink); }
+.lp-top-nav a { display: inline-flex; align-items: center; min-height: 44px; text-decoration: none; font-weight: 500; font-size: 15px; white-space: nowrap; color: var(--ink); }
 .lp-top-cta { display: inline-flex; align-items: center; min-height: 48px; font-weight: 600; font-size: 15px; color: var(--ink); text-decoration: none; white-space: nowrap; transition: opacity 200ms ease; }
 .lp-top-cta:active { opacity: .5; transition-duration: 90ms; }
 /* 320 px (design QA 2026-12-16): keep the mark, hide the word when the bar runs out of room (the link keeps its name). */
@@ -61,7 +64,7 @@
   .lp-logo-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 }
 /* Wide: the bar stays, as glass, and only shows itself once something runs under it. */
-@media (min-width: 860px) {
+@media (min-width: 1040px) {
   .lp-top { position: sticky; top: 0; z-index: 30; padding-block: 12px; }
   .lp-top::before { content: ""; position: absolute; z-index: -1; inset: 0 calc(50% - 50vw); background: light-dark(rgba(255, 255, 255, .6), rgba(20, 14, 29, .62)); -webkit-backdrop-filter: blur(24px) saturate(1.8); backdrop-filter: blur(24px) saturate(1.8); box-shadow: 0 1px 0 var(--hair); }
   .lp-top-nav { display: flex; }
@@ -94,7 +97,7 @@
 .lp-card { border-radius: var(--radius); background: var(--card); box-shadow: var(--shadow-low); }
 .lp-section { max-width: var(--lp-max); margin: 0 auto; padding: 46px 20px 0; }
 .lp-section h2 { font-size: 30px; line-height: 1.12; margin: 0 0 14px; }
-@media (min-width: 860px) {
+@media (min-width: 1040px) {
   .lp-section { padding-top: 104px; }
   .lp-section h2 { font-size: clamp(36px, 3.7vw, 46px); line-height: 1.08; margin-bottom: 24px; }
 }
@@ -181,8 +184,8 @@ a.ac:active { scale: .985; transition-duration: 90ms; }
 .lp-foot-links.is-langs { gap: 0 14px; }
 .lp-foot > .lp-muted { grid-row: 1; grid-column: 2; }
 @media (hover: hover) and (pointer: fine) { .lp-foot-links a:hover { text-decoration: underline; text-underline-offset: 4px; } }
-@media (max-width: 859px) { .lp-foot-links.is-uses { display: grid; grid-template-columns: 1fr 1fr; } }
-@media (min-width: 860px) {
+@media (max-width: 1039px) { .lp-foot-links.is-uses { display: grid; grid-template-columns: 1fr 1fr; } }
+@media (min-width: 1040px) {
   .lp-foot { padding-top: 96px; padding-bottom: 32px; grid-template-columns: auto 1fr auto; gap: 0 48px; }
   .lp-foot-links { grid-column: auto; }
   .lp-foot-links.is-uses { grid-column: 2; }
@@ -208,7 +211,7 @@ a.ac:active { scale: .985; transition-duration: 90ms; }
 .lp-promise { padding-left: 24px; }
 .lp-promise li::marker { font-weight: 700; }
 .lp-promise h2 { font-size: 19px; margin: 24px 0 4px; }
-@media (min-width: 860px) {
+@media (min-width: 1040px) {
   .lp-legal { padding-top: 56px; }
   .lp-legal h1 { font-size: 52px; }
   .lp-lead { font-size: 19px; }
@@ -243,7 +246,7 @@ a.ac:active { scale: .985; transition-duration: 90ms; }
   .lp-rota-who { grid-column: 1 / -1; flex-direction: row; align-items: baseline; justify-content: flex-start; gap: 7px; }
   .lp-rota-who small { font-size: 13px; }
   .lp-rota-who:empty { display: none; }
-  .lp-rota-cell { font-size: 11.5px; }
+  .lp-rota-cell { padding-inline: 0; font-size: 11px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -10,7 +10,7 @@
 .lp-hero-trust { margin: 12px 0 0; text-align: center; font-size: 13.5px; line-height: 1.4; color: var(--muted); text-wrap: balance; }
 .lp-hero-app { margin-top: 26px; }
 .lp-hero-more { display: none; }
-@media (min-width: 860px) {
+@media (min-width: 1040px) {
   .lp-hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 480px); gap: clamp(32px, 5vw, 80px); align-items: center; padding-top: clamp(32px, 6vh, 72px); }
   .lp-hero h1 { font-size: clamp(48px, 6.1vw, 80px); line-height: 1; letter-spacing: -.035em; }
   .lp-hero-lead { margin-top: 24px; max-width: 30ch; font-size: clamp(18px, 1.7vw, 21px); }
@@ -76,9 +76,11 @@
 .lp-g-photo figcaption { font-size: 10.5px; font-weight: 700; line-height: 1.3; text-align: center; white-space: nowrap; }
 @media (max-width: 374px) {
   /* the smallest phones: the day sits over its name, so a long word has the whole column */
-  .lp-story-name { flex-direction: column-reverse; align-items: flex-start; justify-content: flex-end; gap: 0; }
+  .lp-story ol { padding-inline: 14px; }
+  .lp-story li { column-gap: 12px; }
+  .lp-story-name { flex-direction: column-reverse; align-items: flex-start; justify-content: flex-end; gap: 0; font-size: 16px; }
 }
-@media (min-width: 860px) {
+@media (min-width: 1040px) {
   /* five days in one strip, like the week in the app */
   .lp-story ol { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); padding: 24px 0 26px; }
   .lp-story li { position: relative; grid-template-columns: minmax(0, 1fr); grid-template-rows: 112px auto auto; align-content: start; gap: 4px; padding: 34px 22px 0; }
@@ -111,7 +113,7 @@
 .lp-ex-how b { color: var(--ink); font-weight: 600; }
 .lp-ex-how b::after { content: ". "; }
 .lp-ex-cta { width: 100%; margin-top: 20px; }
-@media (min-width: 860px) {
+@media (min-width: 1040px) {
   .lp-ex { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 520px); gap: 0 clamp(32px, 6vw, 96px); align-items: start; }
   .lp-ex > * { grid-column: 1; }
   .lp-ex-show { grid-column: 2; grid-row: 1 / 6; align-self: center; }
@@ -133,7 +135,7 @@
 .lp-tile { grid-row: 1 / 3; width: 36px; height: 36px; border-radius: 12px; display: grid; place-items: center; background: var(--lilac-soft); color: var(--ink); }
 .lp-sunday h2 { margin-bottom: 4px; }
 .lp-sunday-lead { margin: 0 0 14px; font-size: 16.5px; line-height: 1.45; }
-@media (min-width: 860px) {
+@media (min-width: 1040px) {
   .lp-two { max-width: var(--lp-max); margin: 0 auto; display: grid; grid-template-columns: 1fr 1fr; align-items: stretch; }
   .lp-two > .lp-section { width: 100%; margin: 0; display: grid; grid-template-rows: auto 1fr; padding-inline: 20px; }
   .lp-two > .lp-sunday { grid-template-rows: auto auto 1fr; }
@@ -184,10 +186,10 @@
 .lp-gift { display: grid; gap: 14px; padding: 20px; border-radius: var(--radius); background: var(--card); box-shadow: var(--shadow-low); }
 .lp-gift h3 { margin: 0 0 4px; font-size: 20px; }
 .lp-gift p { font-size: 15px; line-height: 1.45; max-width: 62ch; }
-@media (max-width: 859px) {
+@media (max-width: 1039px) {
   .lp-plan:not([data-open]) .lp-plan-body { grid-template-rows: 0fr; opacity: 0; visibility: hidden; transition: grid-template-rows 260ms var(--ease), opacity 120ms ease, visibility 0s 260ms; }
 }
-@media (min-width: 860px) {
+@media (min-width: 1040px) {
   /* Pro says the most, so it gets two columns and all three end together. */
   .lp-pricing { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
   .lp-plan-pro { grid-column: 1 / -1; order: -1; }
@@ -225,7 +227,7 @@
   .lp-faq details::details-content { block-size: 0; overflow: hidden; transition: block-size 280ms var(--ease), content-visibility 280ms allow-discrete; }
   .lp-faq details[open]::details-content { block-size: auto; }
 }
-@media (min-width: 860px) {
+@media (min-width: 1040px) {
   .lp-faq { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 720px); gap: 24px; align-items: start; }
   .lp-faq-list { padding: 8px 28px; }
   .lp-faq summary { min-height: 62px; font-size: 17.5px; }
@@ -238,7 +240,7 @@
 .lp-final .lp-btn { width: 100%; }
 .lp-account-line { margin: -10px 0 0; font-size: 15px; color: var(--muted); }
 .lp-account-line a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 600; color: var(--ink); text-underline-offset: 3px; }
-@media (min-width: 860px) {
+@media (min-width: 1040px) {
   .lp-final { padding-top: 128px; gap: 28px; }
   .lp-final h2 { font-size: clamp(44px, 4.8vw, 60px); }
   .lp-final .lp-btn { width: auto; min-width: 320px; }
@@ -250,7 +252,7 @@
 html[data-lp-arm="control"] .lp-demo { display: none; }
 /* The demo already shows the before/after, so the shift section skips its static pair. */
 html[data-lp-arm="demo"] :is(.lp-ex-show, .lp-ex-cta) { display: none; }
-@media (min-width: 860px) { html[data-lp-arm="demo"] .lp-ex-how { grid-column: 2; grid-row: 1 / 4; margin-top: 8px; } }
+@media (min-width: 1040px) { html[data-lp-arm="demo"] .lp-ex-how { grid-column: 2; grid-row: 1 / 4; margin-top: 8px; } }
 .lp-demo { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
 .lp-demo-title { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 .lp .lp-demo h2 { margin: 0; }
@@ -291,7 +293,7 @@ html[data-lp-arm="demo"] :is(.lp-ex-show, .lp-ex-cta) { display: none; }
 .lp-demo-cta { width: 100%; }
 .lp-demo-again { justify-self: center; min-height: 44px; margin-block: -4px; padding: 0 14px; border: 0; background: none; font: inherit; font-weight: 600; color: var(--ink); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .lp-demo-note { font-size: 13.5px; line-height: 1.4; color: var(--muted); }
-@media (min-width: 860px) {
+@media (min-width: 1040px) {
   .lp-demo { grid-template-columns: minmax(0, 1fr) minmax(0, 520px); column-gap: clamp(32px, 6vw, 96px); align-items: start; }
   .lp-demo-title { grid-column: 1; }
   .lp-demo-try { grid-column: 2; grid-row: 1 / 3; padding: 28px; }

@@ -40,7 +40,8 @@ Everything outside the app wears the app's look: the same four glows behind the 
 - Pictures are the app's own cards, drawn from the page's words (`src/components/landing/AppCards.tsx`), never screenshots: right in every language and in dark. Fictional people only.
 - Lime is only ever time you share. One main button per screen.
 - A drawing plays once, when you reach it, and always ends finished (`playOnce.ts`).
-- Check a change with `e2e/site-look.cjs`: it looks for words on top of words and over the edge of a card at 320 to 1280 px in five languages.
+- Check a change with `e2e/site-look.cjs`: it looks for words on top of words, over the edge of a card or hidden behind one, at 320 to 1280 px in five languages. GitHub's fonts are a little wider than a local copy: leave long words room to spare.
+- One column up to 1040 px, two from there.
 
 ## Photos
 Put licensed photos in `public/images/`: `hero.jpg`, `couples.jpg`, `households.jpg`, `friends.jpg`, `travel.jpg`. Landscape, at least 1600 px wide for the hero and 600 px for the cards, under 400 KB each. Until a photo is added, the brand gradient shows. No identifiable private people without consent.

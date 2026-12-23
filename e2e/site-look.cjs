@@ -152,8 +152,9 @@ const wide = { viewport: { width: 1440, height: 900 }, locale: 'en-GB', timezone
     await ctx.close();
   }
 
-  // Long names next to prices, a weekday beside a long word: no words on top of other words,
-  // and none that touch or leave the edge of their card, from the smallest phone to a wide screen.
+  // Long names next to prices, a weekday beside a long word, a heading beside a card: no words on
+  // top of other words, none that touch or leave the edge of their card, none hidden behind
+  // something, from the smallest phone to a wide screen.
   const clashes = (p) => p.evaluate(() => {
     const lines = []; const walk = document.createTreeWalker(document.querySelector('.site'), NodeFilter.SHOW_TEXT);
     for (let n; (n = walk.nextNode());) {
@@ -168,16 +169,34 @@ const wide = { viewport: { width: 1440, height: 900 }, locale: 'en-GB', timezone
       const box = a.e.closest('.lp-btn, .lp-plan, .lp-card, .ac-card, .lp-sheet, .lp-rota, .lp-g-poll, .lp-g-bill, .lp-gift')?.getBoundingClientRect();
       if (box && Math.min(a.l - box.left, box.right - a.r) < 3) bad.add(`"${a.t}" at the edge of its card`);
     });
+    // What a finger would hit where a word stands has to be that word, not something over it.
+    document.documentElement.style.scrollBehavior = 'auto';
+    const bar = document.querySelector('.lp-top'); if (bar) bar.style.display = 'none';
+    const words = [...document.querySelectorAll('.site :is(h1, h2, h3, p, b, i, em, span, small, a, button, summary, li)')]
+      .filter((e) => !e.closest('.sr-only') && [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()) && e.checkVisibility({ opacityProperty: true, visibilityProperty: true }));
+    for (let y = 0; y < document.documentElement.scrollHeight; y += innerHeight * .8) {
+      scrollTo(0, y);
+      for (const e of words) {
+        const r = document.createRange(); r.selectNodeContents(e);
+        for (const q of r.getClientRects()) {
+          if (q.width < 4 || q.top < 4 || q.bottom > innerHeight - 4) continue;
+          for (const x of [q.left + 2, (q.left + q.right) / 2, q.right - 2]) {
+            const hit = document.elementFromPoint(x, (q.top + q.bottom) / 2);
+            if (hit && !hit.contains(e) && !e.contains(hit)) bad.add(`"${e.textContent.trim().slice(0, 24)}" hidden behind ${(hit.className || hit.tagName).toString().slice(0, 24)}`);
+          }
+        }
+      }
+    }
     return [...bad];
   });
-  for (const width of [320, 360, 390, 860, 1100, 1280]) {
+  for (const width of [320, 360, 390, 768, 1024, 1040, 1280]) {
     const { ctx, p } = await open({ ...(width < 800 ? phone : wide), viewport: { width, height: 800 }, reducedMotion: 'reduce' });
     const bad = [];
     for (const at of ['/?lang=en&lp=demo', '/cs?lp=demo', '/pl?lp=demo', '/uk?lp=demo', '/bg?lp=demo', '/shifts', '/split-trip-costs']) {
       await p.goto(B + at, { waitUntil: 'networkidle' });
       const c = await clashes(p); if (c.length) bad.push(`${at}: ${c.slice(0, 3).join(', ')}`);
     }
-    ok(bad.length === 0, `${width} px, five languages: no words on top of others or over the edge of a card (${bad.join(' | ')})`);
+    ok(bad.length === 0, `${width} px, five languages: no words on top of others, over the edge of a card or hidden (${bad.join(' | ')})`);
     await ctx.close();
   }
 
