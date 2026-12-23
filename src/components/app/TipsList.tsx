@@ -77,7 +77,7 @@ export function TipsList() {
 
   return (
     <VStack gap={6}>
-      <PageHeader eyebrow={tr("Settings")} title={tr("Tips")} />
+      <PageHeader back title={tr("Tips")} />
       <Text color="secondary" textWrap="pretty">{tr("Small things that make WeCanWhen quicker. Each one shows once, right where you need it. Try them here any time.")}</Text>
 
       {steps.length > 0 && stepsDone < steps.length && (

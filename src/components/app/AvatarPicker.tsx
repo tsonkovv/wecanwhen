@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { Avatar } from "@astryxdesign/core/Avatar";
 import { Button } from "@astryxdesign/core/Button";
 import { HStack } from "@astryxdesign/core/HStack";
@@ -32,6 +32,14 @@ export function AvatarPicker() {
   const [bump, setBump] = useState(0);
   const [tries, setTries] = useState(0);
   const [tryOn, setTryOn] = useState<string>();
+  const box = useRef<HTMLDivElement>(null);
+  // The rows open on your own picture, wherever in them it is.
+  useLayoutEffect(() => {
+    box.current?.querySelectorAll<HTMLElement>(".avatar-grid").forEach((g) => {
+      const on = g.querySelector('[aria-checked="true"]');
+      if (on) g.scrollLeft += on.getBoundingClientRect().left - g.getBoundingClientRect().left - (g.clientWidth - on.clientWidth) / 2;
+    });
+  }, []);
   if (!s) return null;
   const current = s.profile.avatar;
   const name = s.profile.name.trim() || tr("You");
@@ -65,17 +73,17 @@ export function AvatarPicker() {
     );
   };
   return (
-    <VStack gap={4}>
+    <VStack gap={4} ref={box}>
       <HStack gap={3} vAlign="center">
         <span key={bump} className={bump ? "avatar-preview is-picked" : "avatar-preview"}>
-          <Avatar name={name} src={avatarSrc(current)} size={64} tooltip={false} />
+          <Avatar name={name} src={avatarSrc(current)} size={64} data-face="you" tooltip={false} />
         </span>
         {/* The ringed tile names the pick; the line here only says who sees it (QA gate: no repeated name). */}
         <Text type="supporting" color="secondary" textWrap="pretty">{tr("People in your spaces see this next to your name.")}</Text>
       </HStack>
       <div className="avatar-grid" role="radiogroup" aria-label={tr("Your picture")}>
         <button type="button" role="radio" aria-checked={!current} className="avatar-option" {...pressable} onClick={() => pick(undefined)}>
-          <span className="avatar-option-face"><Avatar name={name} size={48} tooltip={false} /></span>
+          <span className="avatar-option-face"><Avatar name={name} size={48} data-face="you" tooltip={false} /></span>
           <small>{tr("Initials")}</small>
         </button>
         {DAY_PRINTS.map(tile)}
@@ -89,7 +97,7 @@ export function AvatarPicker() {
         {!pro && (
           <HStack gap={3} vAlign="center">
             <span key={tries} className={tries ? "avatar-preview is-picked" : "avatar-preview"} data-testid="try-on">
-              <Avatar name={name} src={avatarSrc(trying?.id ?? current)} size={64} tooltip={false} />
+              <Avatar name={name} src={avatarSrc(trying?.id ?? current)} size={64} data-face="you" tooltip={false} />
             </span>
             <VStack gap={2}>
               <Text type="supporting" color="secondary" textWrap="pretty" role="status">

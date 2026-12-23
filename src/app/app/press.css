@@ -12,10 +12,20 @@
 /* How deep, set on the control itself (press.ts). Not handed down: with every press the browser
    would otherwise look at everything inside the control again. */
 @property --press { syntax: "<number>"; inherits: false; initial-value: .97; }
+/* Where the finger is in the control, how bright its light is and how far it reaches, and how much of
+   a chip is filled, and how strongly (WCW-220). Typed, so they ease; not handed down, for the same reason. */
+@property --px { syntax: "<length-percentage>"; inherits: false; initial-value: 50%; }
+@property --py { syntax: "<length-percentage>"; inherits: false; initial-value: 50%; }
+@property --light { syntax: "<number>"; inherits: false; initial-value: 0; }
+@property --reach { syntax: "<length>"; inherits: false; initial-value: 170px; }
+@property --fill { syntax: "<percentage>"; inherits: false; initial-value: -2%; }
+@property --fill-ink { syntax: "<percentage>"; inherits: false; initial-value: 0%; }
 
 :root {
   --dur-press: 90ms;
   --press-back: scale 280ms var(--ease-out);
+  /* The light under the finger, on the pressed control only (press.ts, data-lit). */
+  --light-back: --light 420ms var(--ease-out), --reach 420ms var(--ease-out);
 }
 
 /* For a control with no transitions of its own; anything it does list wins. */
@@ -28,20 +38,40 @@
     /* Everything a button changes between its states, so turning on, off or loading eases too. */
     transition: var(--press-back), box-shadow 200ms var(--ease-out), background-color 150ms ease, color 150ms ease, border-color 150ms ease, opacity 150ms ease;
   }
+  /* The app answers where you touch it (WCW-220): light gathers under the finger as the control goes
+     down, then spreads and goes out as it comes back. */
+  :is(.astryx-button, .astryx-clickable-card, .astryx-selectable-card, .nav .add)[data-lit] {
+    --glow: radial-gradient(circle var(--reach) at var(--px) var(--py), color-mix(in oklch, var(--light-ink, var(--color-accent)) calc(var(--light) * var(--light-most, 24%)), transparent), transparent);
+    background-image: var(--glow); background-origin: border-box; background-repeat: no-repeat;
+    transition: var(--press-back), var(--light-back), box-shadow 200ms var(--ease-out), background-color 150ms ease, color 150ms ease, border-color 150ms ease, opacity 150ms ease;
+  }
+  :is(.astryx-button:is([data-variant="primary"], [data-variant="destructive"], [aria-pressed="true"]), .nav .add)[data-lit] { --light-ink: white; --light-most: 42%; }
+  :is(.astryx-clickable-card, .astryx-selectable-card)[data-lit] { --light-most: 16%; }
+
+  /* A chip fills from the spot you touched. The one that was chosen just lets go of its colour: shrinking
+     back to a spot, it ended as a dark dot on its own word. The plain colour follows once the fill
+     has covered it, so what is under the words is always the real one. */
+  .astryx-button[data-variant="ghost"][aria-pressed] {
+    background-image: var(--glow, none), radial-gradient(circle farthest-corner at var(--px) var(--py), color-mix(in oklch, var(--color-accent) var(--fill-ink), transparent) var(--fill), transparent calc(var(--fill) + 1%));
+    background-origin: border-box; background-repeat: no-repeat;
+    transition: var(--press-back), var(--light-back), var(--chip, --fill-ink 180ms ease, --fill 0s 180ms), box-shadow 200ms var(--ease-out), color 140ms ease, border-color 200ms ease, opacity 150ms ease, background-color 0s var(--then, 0s);
+  }
+  .astryx-button[data-variant="ghost"][aria-pressed="true"] { --fill: 101%; --fill-ink: 100%; --then: 340ms; --chip: --fill 340ms var(--ease-out), --fill-ink 0s; }
+
   /* The link in a line of words dims and stays where it is. */
   [data-press="text"] { transition: opacity 200ms ease; }
 
   /* A finger: Astryx says when it is a press and not the start of a scroll. A control whose own menu
      is open stays put, so the menu stays lined up with it. */
   @media (pointer: coarse) {
-    :is([data-press]:not([data-press="text"]), .astryx-button, .astryx-clickable-card, .astryx-selectable-card, .astryx-thumbnail, .space-tabs .astryx-tab)[data-astryx-press="on"]:not(:disabled, [aria-disabled="true"], [aria-expanded="true"][aria-haspopup]) { scale: var(--press, .97); transition-duration: var(--dur-press); }
+    :is([data-press]:not([data-press="text"]), .astryx-button, .astryx-clickable-card, .astryx-selectable-card, .astryx-thumbnail, .space-tabs .astryx-tab)[data-astryx-press="on"]:not(:disabled, [aria-disabled="true"], [aria-expanded="true"][aria-haspopup]) { scale: var(--press, .97); --light: 1; --reach: 100px; transition-duration: var(--dur-press); }
     [data-press="text"][data-astryx-press="on"]:not(:disabled) { opacity: .5; transition-duration: var(--dur-press); }
     /* The theme's own dip is for pages without this file. */
     :is(.astryx-button, .astryx-clickable-card)[data-astryx-press="on"] { transform: none; }
   }
   /* A mouse: held down. A button inside a card presses itself, not the card. */
   @media not all and (pointer: coarse) {
-    :is([data-press]:not([data-press="text"]), .astryx-button, .astryx-clickable-card, .astryx-selectable-card, .astryx-thumbnail, .space-tabs .astryx-tab):active:not(:disabled, [aria-disabled="true"], [aria-expanded="true"][aria-haspopup], :has(:is(a, button, input, select, textarea):active)) { scale: var(--press, .97); transition-duration: var(--dur-press); }
+    :is([data-press]:not([data-press="text"]), .astryx-button, .astryx-clickable-card, .astryx-selectable-card, .astryx-thumbnail, .space-tabs .astryx-tab):active:not(:disabled, [aria-disabled="true"], [aria-expanded="true"][aria-haspopup], :has(:is(a, button, input, select, textarea):active)) { scale: var(--press, .97); --light: 1; --reach: 100px; transition-duration: var(--dur-press); }
     [data-press="text"]:active:not(:disabled) { opacity: .5; transition-duration: var(--dur-press); }
     :is(.astryx-button, .astryx-clickable-card):active { transform: none; }
   }
@@ -52,3 +82,20 @@
 }
 html[data-motion="reduced"] [data-press], html[data-motion="reduced"] .astryx-button, html[data-motion="reduced"] .astryx-clickable-card,
 html[data-motion="reduced"] .astryx-selectable-card, html[data-motion="reduced"] .astryx-thumbnail, html[data-motion="reduced"] .astryx-tab { scale: none !important; }
+
+/* Icons that act (src/lib/acts.ts): the point each part turns or grows around. */
+[data-p] { transform-box: fill-box; transform-origin: 50% 50%; }
+[data-i="trash"] [data-p] { transform-origin: 100% 100%; }
+[data-i="poll"] [data-p] { transform-origin: 50% 100%; }
+[data-i="clock"] [data-p] { transform-box: view-box; }
+svg[data-i="bell"] { transform-origin: 50% 12%; }
+svg[data-i="pencil"] { transform-origin: 18% 82%; }
+
+/* The + of a quick-add line turns into a tick for a moment: added (PlusTick.tsx). */
+.plus-tick { display: inline-grid; place-items: center; }
+.plus-tick > * { grid-area: 1 / 1; transition: opacity 140ms ease, transform 240ms var(--ease-out); }
+.plus-tick > :last-child { opacity: 0; transform: scale(.6); }
+.plus-tick[data-on] > :first-child { opacity: 0; transform: rotate(90deg) scale(.6); }
+.plus-tick[data-on] > :last-child { opacity: 1; transform: none; }
+.plus-tick [data-p="t"] { stroke-dasharray: 1 1.2; stroke-dashoffset: 1; }
+.plus-tick[data-on] [data-p="t"] { stroke-dashoffset: 0; transition: stroke-dashoffset 260ms var(--ease-out) 60ms; }

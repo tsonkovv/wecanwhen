@@ -15,7 +15,9 @@ import { Text } from "@astryxdesign/core/Text";
 import { ToggleButton } from "@astryxdesign/core/ToggleButton";
 import { VStack } from "@astryxdesign/core/VStack";
 import { useToast } from "@/components/ui/toast";
+import { BackLink } from "./BackLink";
 import { glyph } from "./glyph";
+import { metaLine } from "./MetaLine";
 import { hueFor, type Hue } from "./spaceHue";
 import { atLocal, fmtDayShort, fmtTime, todayISO } from "@/lib/dates";
 import { isRepeat } from "@/lib/domain/repeat";
@@ -35,25 +37,27 @@ import { tr, trc } from "@/lib/i18n";
 import { repeatShortText } from "@/lib/repeatText";
 import { spaceLabel } from "@/lib/spaceName";
 
-export function PageHeader({ title, subtitle, end, eyebrow }: { title: ReactNode; subtitle?: ReactNode; end?: ReactNode; eyebrow?: ReactNode }) {
-  return (
+/** A screen's name. `back`: a screen that isn't a tab, with the way back over its title (BackLink); an address is its home. */
+export function PageHeader({ title, subtitle, end, eyebrow, back = false }: { title: ReactNode; subtitle?: ReactNode; end?: ReactNode; eyebrow?: ReactNode; back?: boolean | string }) {
+  const head = (
     // Wraps rather than overflows: a long title or button word (Bulgarian, Ukrainian) on a 320 px phone.
     <HStack gap={3} vAlign="center" justify="between" wrap="wrap">
       <VStack gap={1} className="page-head-main">
         {eyebrow && <Text type="supporting" color="secondary">{eyebrow}</Text>}
         <Heading level={1} type="display-3" textWrap="balance">{title}</Heading>
-        {subtitle && <Text color="secondary">{subtitle}</Text>}
+        {subtitle && <Text color="secondary" textWrap="pretty">{subtitle}</Text>}
       </VStack>
       {end && <span className="no-shrink">{end}</span>}
     </HStack>
   );
+  return back ? <VStack gap={0}><BackLink home={back === true ? undefined : back} />{head}</VStack> : head;
 }
 
 export function SectionHeader({ id, title, action }: { id?: string; title: string; action?: ReactNode }) {
   return (
     <HStack justify="between" vAlign="center" gap={2} wrap="wrap">
-      <Heading level={2} id={id}>{title}</Heading>
-      {action && <span className="no-shrink">{action}</span>}
+      <Heading level={2} id={id} className="section-head-main" textWrap="balance">{title}</Heading>
+      {action && <span className="no-shrink section-action">{action}</span>}
     </HStack>
   );
 }
@@ -238,7 +242,7 @@ export function useTaskRows(s: State, showSpace: boolean) {
             <RowTitle done={t.done}>{t.title}</RowTitle>
           </HStack>
         }
-        description={wrapped(meta)}
+        description={metaLine(meta)}
         startContent={<CheckboxInput label={tr("Done: {title}", { title: t.title })} isLabelHidden value={t.done} onChange={(on) => { if (on !== t.done) finish(t.id); }} />}
         endContent={
           // The quiet three-dot sits on every row that has actions (WCW-101), same menu as a hold.
@@ -255,7 +259,6 @@ export function useTaskRows(s: State, showSpace: boolean) {
 }
 
 /** A row's quiet line as a node, so a long one wraps to a second line instead of ending in "…". */
-const wrapped = (line?: string) => (line ? <Text type="supporting" color="secondary">{line}</Text> : undefined);
 
 /** Hold a shopping item for its menu (WCW-093): wrap its rows in `<HoldMenu {...shopMenu}>`. */
 export function useShopMenu() {
@@ -313,7 +316,7 @@ export function useShopRows(s: State) {
       {...holdKey(x.id)}
       swipe={swipeFor(x.id, actionsFor(x.id))}
       label={<RowTitle done={x.done}>{x.title}</RowTitle>}
-      description={wrapped(shopTouchLine(s, x))}
+      description={metaLine(shopTouchLine(s, x))}
       startContent={<CheckboxInput label={tr("In the basket: {title}", { title: x.title })} isLabelHidden value={x.done} onChange={(on) => { if (on !== x.done) tick(x.id); }} />}
       endContent={
         <HStack gap={1} vAlign="center">

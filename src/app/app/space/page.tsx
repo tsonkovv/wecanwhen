@@ -7,8 +7,6 @@ import { useGlide } from "@/components/ui/Glide";
 import { GlideCard } from "@/components/ui/GlideCard";
 import { Swap } from "@/components/ui/Swap";
 import { AlertDialog } from "@/components/ui/AlertDialog";
-import { Avatar } from "@astryxdesign/core/Avatar";
-import { avatarSrc } from "@/lib/avatars";
 import { AvatarGroup } from "@astryxdesign/core/AvatarGroup";
 import { Badge } from "@astryxdesign/core/Badge";
 import { Banner } from "@astryxdesign/core/Banner";
@@ -37,6 +35,10 @@ import { SpaceBadge } from "@/components/app/SpaceBadge";
 import { ProStatusLine } from "@/components/app/ProStatusLine";
 import { ListHistory } from "@/components/app/ListWho";
 import { BuyAgain } from "@/components/app/add/BuyAgain";
+import { BackLink } from "@/components/ui/BackLink";
+import { Face } from "@/components/ui/Face";
+import { metaLine } from "@/components/ui/MetaLine";
+import { PlusTick } from "@/components/ui/PlusTick";
 import { glyph } from "@/components/ui/glyph";
 import { SectionHeader, Tile, useShopMenu, useShopRows, useTaskMenu, useTaskRows, useUndoToast } from "@/components/ui/kit";
 import { HoldMenu, MoreButton, holdKey, swipeFor, type ItemAction } from "@/components/ui/ItemMenu";
@@ -74,12 +76,12 @@ import { votesHidden } from "@/lib/domain/pollEdit";
 import { billingEnv } from "@/lib/billing";
 import { useHasPro } from "@/lib/pro";
 import { TrialLine } from "@/components/app/ProExperiment";
-import { ActionError, actions, getState, memberAvatar, memberName, memberRemovalBlock, spaceById, spaceMemberCap, useAppState, ME, type Expense, type Poll, type Settlement, type ShopItem, type Space, type State, type Task } from "@/lib/store";
+import { ActionError, actions, getState, memberName, memberRemovalBlock, spaceById, spaceMemberCap, useAppState, ME, type Expense, type Poll, type Settlement, type ShopItem, type Space, type State, type Task } from "@/lib/store";
 import { createInviteLink, InviteError } from "@/lib/cloud/sync";
 import { withInviteNames } from "@/lib/domain/inviteLink";
 import { inviteMessage } from "@/lib/inviteText";
 import { cloudEnabled } from "@/lib/cloud/client";
-import { haptic, isOn, usePrefs, weekStartDay, type Feature } from "@/lib/prefs";
+import { haptic, isOn, prefersReducedMotion, usePrefs, weekStartDay, type Feature } from "@/lib/prefs";
 import { useToast } from "@/components/ui/toast";
 import { withMark } from "@/components/ui/MomentMark";
 import { momentFeel } from "@/lib/moments";
@@ -162,31 +164,30 @@ function SpaceInner({ id, requested }: { id: string | null; requested: TabKey | 
   }
   return (
     <VStack gap={5}>
-      <VStack gap={3}>
-        <HStack><Button variant="ghost" label={tr("Spaces")} href="/app/spaces" icon={<Icon icon="chevronLeft" />} /></HStack>
-        <HStack gap={3} vAlign="center" justify="between">
-          <VStack gap={1}>
-            <Heading level={1} type="display-3">{spaceLabel(sp)}</Heading>
-            <Text color="secondary">{sp.kind === "personal" ? tr("Only you") : peopleCount(sp.members.length)} · {tr("Private space")}</Text>
-          </VStack>
-          <SpaceBadge space={sp} large />
-        </HStack>
+      <VStack gap={2}>
+        <VStack gap={0}>
+          <BackLink />
+          <HStack gap={3} vAlign="center" justify="between">
+            <VStack gap={1.5} className="page-head-main">
+              <Heading level={1} type="display-3" textWrap="balance">{spaceLabel(sp)}</Heading>
+              {/* Who is in it, on one line: the list itself is what people open a space for (WCW-220). */}
+              <HStack gap={2} vAlign="center" wrap="wrap">
+                {isShared && <AvatarGroup size="sm">{sp.members.map((m) => <Face key={m.id} s={s} id={m.id} />)}</AvatarGroup>}
+                <Text color="secondary">{sp.kind === "personal" ? tr("Only you") : peopleCount(sp.members.length)} · {tr("Private space")}</Text>
+              </HStack>
+            </VStack>
+            <SpaceBadge space={sp} large />
+          </HStack>
+        </VStack>
         {isShared && <TrialLine spaceId={sp.id} />}
-        {isShared && (
-          <AvatarGroup size="sm">
-            {sp.members.map((m) => <Avatar key={m.id} name={m.id === ME ? s.profile.name : m.name} src={avatarSrc(memberAvatar(s, m.id))} />)}
-          </AvatarGroup>
-        )}
       </VStack>
 
       {isShared && sp.members.length > 1 && (
-        <ClickableCard label={tr("Find time together")} href="/app/find-time" variant="green" padding={4} onClick={() => actions.setActiveSpace(sp.id)}>
+        <ClickableCard label={tr("Find time together")} href="/app/find-time" variant="green" padding={2} className="space-findtime" onClick={() => actions.setActiveSpace(sp.id)}>
           <HStack gap={3} vAlign="center">
-            <Tile hue="purple"><Icon icon={glyph("calendarCheck")} /></Tile>
-            <VStack gap={0.5}>
-              <Text weight="semibold">{tr("Find time together")}</Text>
-              <Text type="supporting" color="secondary">{tr("See when everyone is free")}</Text>
-            </VStack>
+            <Tile hue="purple" size="sm"><Icon icon={glyph("calendarCheck")} /></Tile>
+            <Text weight="semibold" className="grow">{tr("Find time together")}</Text>
+            <Icon icon={glyph("arrowRight")} />
           </HStack>
         </ClickableCard>
       )}
@@ -215,11 +216,12 @@ function SpaceInner({ id, requested }: { id: string | null; requested: TabKey | 
 /** Type and press Enter (or +): stays focused, so you can add several in a row. */
 function QuickAdd({ label, placeholder, onAdd, description }: { label: string; placeholder: string; onAdd: (v: string) => void; description?: string }) {
   const [v, setV] = useState("");
-  const submit = () => { if (v.trim()) { onAdd(v); setV(""); } };
+  const [added, setAdded] = useState(0);
+  const submit = () => { if (v.trim()) { onAdd(v); setV(""); setAdded((n) => n + 1); } };
   return (
     <HStack gap={2} vAlign="end">
       <TextInput label={label} isLabelHidden placeholder={placeholder} value={v} onChange={setV} onEnter={submit} enterKeyHint="done" width="100%" description={description} />
-      <span className="no-shrink"><IconButton size="lg" label={label} variant="primary" icon={<Icon icon={glyph("plus")} />} onClick={submit} /></span>
+      <span className="no-shrink"><IconButton size="lg" label={label} variant="primary" icon={<PlusTick added={added} />} onClick={submit} /></span>
     </HStack>
   );
 }
@@ -249,7 +251,7 @@ function Shopping({ s, sp }: { s: State; sp: Space }) {
   return (
     <>
       <QuickAdd label={tr("Add shopping items")} placeholder={tr("2 milk, bread, eggs…")} onAdd={(v) => actions.addShopping(sp.id, v.split(","))} />
-      <BuyAgain spaceId={sp.id} onList={items.map((x) => x.title)} onPick={(t) => actions.addShopping(sp.id, [t])} />
+      <BuyAgain rows={1} spaceId={sp.id} onList={items.map((x) => x.title)} onPick={(t) => actions.addShopping(sp.id, [t])} />
       {line && <Text ref={lineRef} type="supporting" color="secondary" role="status">{tr("Since you last looked: {changes}", { changes: line })}</Text>}
       <Swap id={open.length ? "list" : "empty"}>
       {open.length === 0 ? (
@@ -530,6 +532,15 @@ function pollStamp(p: Poll) {
 const COSTS_SHOWN = 8;
 
 /** The top of Costs, free for everyone: the total, this month's part, and where you stand. */
+/** Brings the payments that would even things out into view, and lights them for a moment. */
+function showSettling(c: Currency) {
+  const el = document.getElementById(`settle-${c}`);
+  if (!el) return;
+  el.scrollIntoView({ block: "center", behavior: prefersReducedMotion() ? "auto" : "smooth" });
+  el.setAttribute("data-found", "");
+  window.setTimeout(() => el.removeAttribute("data-found"), 1600);
+}
+
 function CostsSummary({ expenses, settlements, alone }: { expenses: Expense[]; settlements: Settlement[]; alone: boolean }) {
   const loc = formatLocale();
   const totals = costTotals(expenses, monthOf(todayISO()));
@@ -547,7 +558,13 @@ function CostsSummary({ expenses, settlements, alone }: { expenses: Expense[]; s
                 <Heading level={2} type="display-3"><RollingNumber value={fmt(t.allMinor)} /></Heading>
                 <Text color="secondary" hasTabularNumbers>{tr("{amount} this month", { amount: fmt(t.monthMinor) })}</Text>
               </HStack>
-              {mine !== null && <Text weight="semibold" hasTabularNumbers>{mine === 0 ? tr("You’re even") : COSTS_TOGETHER ? (mine > 0 ? tr("You’re {amount} ahead", { amount: fmt(mine) }) : tr("{amount} evens out over the next costs", { amount: fmt(-mine) })) : mine > 0 ? tr("You get back {amount}", { amount: fmt(mine) }) : tr("You owe {amount}", { amount: fmt(-mine) })}</Text>}
+              {mine !== null && (
+                <HStack gap={2} vAlign="center" justify="between" wrap="wrap">
+                  <Text weight="semibold" hasTabularNumbers>{mine === 0 ? tr("You’re even") : COSTS_TOGETHER ? (mine > 0 ? tr("You’re {amount} ahead", { amount: fmt(mine) }) : tr("{amount} evens out over the next costs", { amount: fmt(-mine) })) : mine > 0 ? tr("You get back {amount}", { amount: fmt(mine) }) : tr("You owe {amount}", { amount: fmt(-mine) })}</Text>
+                  {/* Who pays whom is under the whole list of costs: one tap from the sum it is about (WCW-220). */}
+                  {mine !== 0 && !COSTS_TOGETHER && <Button variant="secondary" size="md" label={tr("Settle up")} onClick={() => { haptic("tap"); showSettling(t.currency); }} />}
+                </HStack>
+              )}
             </VStack>
           );
         })}
@@ -625,7 +642,7 @@ function Money({ s, sp }: { s: State; sp: Space }) {
                   swipe={swipeFor(e.id, expenseActions(e.id))}
                   onClick={() => add("expense", { expenseId: e.id })}
                   label={<Text weight="semibold">{e.title}</Text>}
-                  description={<Text type="supporting" color="secondary">{COSTS_TOGETHER && e.treat ? `${e.paidBy === ME ? tr("Your treat") : tr("{name}’s treat", { name: nameOf(s, e.paidBy) })} · ${fmtDayShort(atLocal(e.date, "12:00"))}${thanksText(e)}` : `${e.paidBy === ME ? tr("You paid") : tr("{name} paid", { name: nameOf(s, e.paidBy) })} · ${alone ? "" : `${splitWays(e.shares.length)} · `}${fmtDayShort(atLocal(e.date, "12:00"))}${thanksText(e)}`}</Text>}
+                  description={metaLine(COSTS_TOGETHER && e.treat ? `${e.paidBy === ME ? tr("Your treat") : tr("{name}’s treat", { name: nameOf(s, e.paidBy) })} · ${fmtDayShort(atLocal(e.date, "12:00"))}${thanksText(e)}` : `${e.paidBy === ME ? tr("You paid") : tr("{name} paid", { name: nameOf(s, e.paidBy) })} · ${alone || e.shares.length === sp.members.length ? "" : `${splitWays(e.shares.length)} · `}${fmtDayShort(atLocal(e.date, "12:00"))}${thanksText(e)}`)}
                   endContent={
                     <HStack gap={1} vAlign="center">
                       {/* A treat from someone else keeps its price to itself; it is in the cost if you open it. */}
@@ -638,7 +655,7 @@ function Money({ s, sp }: { s: State; sp: Space }) {
             </List>
             </HoldMenu>
           </Card>
-          {shown.length < expenses.length && <HStack><Button variant="ghost" label={trn(expenses.length, "See all {n} cost", "See all {n} costs")} onClick={() => { haptic("tap"); setAll(true); }} /></HStack>}
+          {shown.length < expenses.length && <HStack className="edge-start"><Button variant="ghost" label={trn(expenses.length, "See all {n} cost", "See all {n} costs")} onClick={() => { haptic("tap"); setAll(true); }} /></HStack>}
         </VStack>
       )}
       {COSTS_TOGETHER && <HoursCard s={s} sp={sp} />}
@@ -658,10 +675,10 @@ function Money({ s, sp }: { s: State; sp: Space }) {
                   {[...bal].filter(([, v]) => v !== 0).sort((a, b) => b[1] - a[1]).map(([id, v]) => (
                     <ListItem
                       key={id}
-                      startContent={<Avatar name={id === ME ? s.profile.name : memberName(s, id)} src={avatarSrc(memberAvatar(s, id))} size="md" tooltip={false} />}
+                      startContent={<Face s={s} id={id} size="md" tooltip={false} />}
                       label={nameOf(s, id)}
                       // Under the name, not beside it: "має віддати 1 162,50 EUR" squeezed the name to "J…" at 320 px.
-                      description={<Text weight="semibold" hasTabularNumbers className={COSTS_TOGETHER ? undefined : v > 0 ? "money-pos" : "money-neg"}>{COSTS_TOGETHER ? (v > 0 ? tr("{amount} ahead", { amount: fmt(v, c) }) : tr("{amount} to even out", { amount: fmt(-v, c) })) : v > 0 ? tr("gets back {amount}", { amount: fmt(v, c) }) : tr("owes {amount}", { amount: fmt(-v, c) })}</Text>}
+                      description={<Text weight="semibold" hasTabularNumbers className={COSTS_TOGETHER ? undefined : v > 0 ? "money-pos" : "money-neg"}>{COSTS_TOGETHER ? (v > 0 ? tr("{amount} ahead", { amount: fmt(v, c) }) : tr("{amount} to even out", { amount: fmt(-v, c) })) : v > 0 ? (id === ME ? tr("get back {amount}", { amount: fmt(v, c) }) : tr("gets back {amount}", { amount: fmt(v, c) })) : id === ME ? tr("owe {amount}", { amount: fmt(-v, c) }) : tr("owes {amount}", { amount: fmt(-v, c) })}</Text>}
                     />
                   ))}
                 </List>
@@ -670,7 +687,7 @@ function Money({ s, sp }: { s: State; sp: Space }) {
             {sugg.length > 0 && (
               <>
               <Text type="label" color="secondary">{COSTS_TOGETHER ? tr("Even out now, if you like") : tr("To settle up")}</Text>
-              <Card padding={0}>
+              <Card padding={0} id={`settle-${c}`}>
                 <List hasDividers>
                   {sugg.map((x, i) => (
                     <ListItem
@@ -827,7 +844,7 @@ function People({ sp }: { sp: Space }) {
               itemKey={m.id}
               {...(m.id !== ME ? holdKey(m.id) : {})}
               swipe={m.id !== ME ? swipeFor(m.id, memberActions(m.id)) : undefined}
-              startContent={<Avatar name={m.id === ME ? s.profile.name : m.name} src={avatarSrc(memberAvatar(s, m.id))} tooltip={false} />}
+              startContent={<Face s={s} id={m.id} tooltip={false} />}
               label={<Text weight="semibold">{m.id === ME ? (s.profile.name.trim() ? tr("{name} (you)", { name: s.profile.name.trim() }) : trc("person", "You")) : m.name}</Text>}
               description={m.id === sp.owner ? tr("Owner") : m.account ? tr("Member") : linked ? tr("Not joined yet") : tr("Member")}
               endContent={

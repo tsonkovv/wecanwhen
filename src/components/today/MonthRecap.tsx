@@ -18,6 +18,7 @@ import { Fold } from "@/components/ui/Fold";
 import { glyph } from "@/components/ui/glyph";
 import { Tile } from "@/components/ui/kit";
 import { useToast } from "@/components/ui/toast";
+import { fmtHours } from "@/lib/dates";
 import { monthRecap, recapMonthFor, type MonthRecap as Recap } from "@/lib/domain/kept";
 import { loadKept, loadPaused } from "@/lib/kept";
 import { recapCardFile } from "@/lib/pollCard";
@@ -38,7 +39,7 @@ function rowsOf(r: Recap) {
   return [
     { big: String(r.plans), label: trn(r.plans, "plan together", "plans together") },
     { big: String(r.kept), label: trn(r.kept, "kept", "kept") },
-    { big: `${r.hours} h`, label: tr("of time together") },
+    { big: fmtHours(r.hours * 3_600_000), label: tr("of time together") },
     ...(r.streak >= 2 ? [{ big: String(r.streak), label: trn(r.streak, "week in a row", "weeks in a row") }] : []),
   ];
 }

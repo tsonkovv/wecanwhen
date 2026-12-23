@@ -58,7 +58,7 @@ function AddInner({ initial, date, title }: { initial: AddKind; date: string; ti
           <ClickableCard key={k.k} label={tr(k.label)} variant={kind === k.k ? k.hue : "default"} elevation={kind === k.k ? "low" : "none"} padding={3} onClick={() => setKind(k.k)}>
             <VStack gap={1.5} hAlign="center">
               <Icon icon={glyph(k.icon)} size="lg" color={k.hue} />
-              <Text weight="semibold">{tr(k.label)}</Text>
+              <Text weight="semibold" className="kind-word" data-long={visibleKinds(prefs).some((x) => tr(x.label).length > 9) || undefined}>{tr(k.label)}</Text>
             </VStack>
           </ClickableCard>
         ))}

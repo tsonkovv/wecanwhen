@@ -5,7 +5,7 @@
  * 7 days (shifts painted or free evenings tapped), then who it's for. No age
  * (funnel brief 2026-12-19). Answers about you go to device prefs only.
  */
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { SIMPLIFY } from "@/lib/simplify";
 import { CALENDAR_IMPORT } from "@/lib/calendarImportFlag";
 import { HINT_KEY, setFlag } from "@/lib/importStore";
@@ -54,6 +54,9 @@ const kindText = (k: (typeof kinds)[number]) => (k.kind === "household" ? trc("s
  */
 export type FirstSpace = { name: string; kind: SpaceKind; people: string[] } | null;
 
+/** On two lines, a hyphened word stays in one piece: not "free-" over "time link". */
+const wholeWords = (text: string) => text.split(" ").map((w, i) => <Fragment key={i}>{i > 0 && " "}{w.includes("-") ? <span className="nobr">{w}</span> : w}</Fragment>);
+
 /** When you work: a tap picks, Continue moves on (no jump on a mis-tap); Skip is always there. */
 const WORK_LOOK: Record<Work, { icon: IconName; hue: "orange" | "green" | "purple" | "blue" | "yellow" }> = {
   days: { icon: "sun", hue: "yellow" },
@@ -67,6 +70,7 @@ const WORK_LOOK: Record<Work, { icon: IconName; hue: "orange" | "green" | "purpl
 export const paintsShifts = (w: Work | null) => w === "shifts" || w === "nights" || w === "varies";
 
 export function WorkStep({ name, value, onPick, onContinue, onSkip, onBack }: { name: string; value: Work | null; onPick: (w: Work) => void; onContinue: () => void; onSkip: () => void; onBack?: () => void }) {
+  const skip = tr("Skip, I’ll send a free-time link instead");
   return (
     <VStack gap={4} className="onboard-step">
       <Heading level={1} type="display-3" textWrap="balance">{name ? tr("When do you work, {name}?", { name }) : tr("When do you work?")}</Heading>
@@ -85,7 +89,7 @@ export function WorkStep({ name, value, onPick, onContinue, onSkip, onBack }: { 
         ))}
       </SelectableCardGroup>
       <Button variant="primary" size="lg" width="100%" label={tr("Continue")} isDisabled={!value} onClick={onContinue} />
-      <Button variant="ghost" width="100%" label={tr("Skip, I’ll send a free-time link instead")} onClick={onSkip} />
+      <VStack className="btn-wrap"><Button variant="ghost" width="100%" label={skip} onClick={onSkip}>{wholeWords(skip)}</Button></VStack>
       {onBack && <Button variant="ghost" width="100%" label={tr("Back")} onClick={onBack} />}
     </VStack>
   );

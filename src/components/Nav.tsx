@@ -8,15 +8,18 @@ import { useAppState } from "@/lib/store";
 import { haptic, prefersReducedMotion } from "@/lib/prefs";
 import { pressable } from "@/lib/press";
 import { useAdd } from "@/components/app/add/AddSheet";
+import { homeOf } from "@/lib/domain/screenMove";
 import { msg, useI18n } from "@/lib/i18n";
 import { IconAdd, IconCalendar, IconSpaces, IconToday, IconYou } from "./icons";
 
 const items = [
-  { href: "/app", label: msg("Today"), tour: "today", Icon: IconToday, match: (p: string) => p === "/app" },
-  { href: "/app/calendar", label: msg("Calendar"), tour: "calendar", Icon: IconCalendar, match: (p: string) => p.startsWith("/app/calendar") || p.startsWith("/app/find-time") },
-  { href: "/app/spaces", label: msg("Spaces"), tour: "spaces", Icon: IconSpaces, match: (p: string) => p.startsWith("/app/spaces") || p.startsWith("/app/space") },
-  { href: "/app/you", label: msg("You"), tour: "you", Icon: IconYou, match: (p: string) => ["/app/you", "/app/settings", "/app/install", "/app/pro"].some((x) => p.startsWith(x)) },
+  { href: "/app", label: msg("Today"), tour: "today", Icon: IconToday },
+  { href: "/app/calendar", label: msg("Calendar"), tour: "calendar", Icon: IconCalendar },
+  { href: "/app/spaces", label: msg("Spaces"), tour: "spaces", Icon: IconSpaces },
+  { href: "/app/you", label: msg("You"), tour: "you", Icon: IconYou },
 ];
+/** Screens no tab leads to: nothing is lit there. */
+const ON_NO_TAB = ["/app/add", "/app/join"];
 
 /** The tab you are on, tapped again: the screen glides back to its top, like any iPhone app (WCW-219). */
 function backToTop(e: MouseEvent, isScreenItself: boolean) {
@@ -39,11 +42,15 @@ export function Nav() {
   const add = useAdd();
   const { tr, trc } = useI18n();
   if (inSetup(s)) return null; // setup is full-screen, the space step after sign-up too
-  const tab = ({ href, label, tour, Icon, match }: (typeof items)[number]) => {
-    const on = match(pathname);
+  const path = pathname.replace(/\/+$/, "") || "/app";
+  // The tab a screen lives under stays lit on it, so you always see where you are (WCW-220:
+  // Notifications, Tips, Help, Give Pro, Paint, Import and Meals lit nothing).
+  const lit = ON_NO_TAB.includes(path) ? null : homeOf(path);
+  const tab = ({ href, label, tour, Icon }: (typeof items)[number]) => {
+    const on = href === lit;
     return (
       <li key={href}>
-        <Link href={href} className="tab" {...pressable} aria-current={on ? "page" : undefined} data-tour={`nav-${tour}`} onClick={(e) => (on ? backToTop(e, pathname === href) : haptic("tap"))}>
+        <Link href={href} className="tab" {...pressable} aria-current={on ? "page" : undefined} data-tour={`nav-${tour}`} onClick={(e) => (on ? backToTop(e, path === href) : haptic("tap"))}>
           <span className="nav-pill" aria-hidden />
           <Icon />
           {/* The tab can need a shorter word than the screen title (Bulgarian, WCW-099). */}

@@ -24,12 +24,12 @@ import { getPrefs } from "../prefs";
  */
 
 export const LANGUAGES = [
-  { id: "en", name: "English", tag: "en-GB", astryx: "en" },
-  { id: "cs", name: "Čeština", tag: "cs-CZ", astryx: "cs-CZ" },
-  { id: "pl", name: "Polski", tag: "pl-PL", astryx: "pl-PL" },
-  { id: "uk", name: "Українська", tag: "uk-UA", astryx: "uk-UA" },
+  { id: "en", name: "English", tag: "en-GB" },
+  { id: "cs", name: "Čeština", tag: "cs-CZ" },
+  { id: "pl", name: "Polski", tag: "pl-PL" },
+  { id: "uk", name: "Українська", tag: "uk-UA" },
   // Astryx ships no Bulgarian catalog yet: its own control labels stay English (WCW-099).
-  { id: "bg", name: "Български", tag: "bg-BG", astryx: "bg-BG" },
+  { id: "bg", name: "Български", tag: "bg-BG" },
 ] as const;
 export type Lang = (typeof LANGUAGES)[number]["id"];
 export type LangChoice = "auto" | Lang;
@@ -141,8 +141,12 @@ export function formatLocale(lang: Lang = active): string {
   return LANGUAGES.find((l) => l.id === lang)!.tag;
 }
 
-/** Astryx's own control text (Close, Optional, Clear…) for the active language. */
-export const astryxCatalog = (lang: Lang = active) => ({ locale: LANGUAGES.find((l) => l.id === lang)!.astryx, catalog: loaded.get(lang)?.astryx });
+/**
+ * Astryx's own control text (Close, Optional, Clear…) for the active language, and the way its date
+ * fields write a day: the same region as the rest of the app. Plain "en" wrote "Wed, Dec 23, 2026"
+ * in a form whose other dates read "Wed 23 Dec" (WCW-220).
+ */
+export const astryxCatalog = (lang: Lang = active) => ({ locale: formatLocale(lang), catalog: loaded.get(lang)?.astryx });
 
 const fill = (s: string, vars?: Vars) =>
   vars ? s.replace(/\{(\w+)\}/g, (m, k: string) => (k in vars ? String(vars[k]) : m)) : s;

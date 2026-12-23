@@ -181,7 +181,7 @@ export function NotificationSettings() {
 
   return (
     <VStack gap={6}>
-      <PageHeader eyebrow={tr("You")} title={tr("Notifications")} />
+      <PageHeader back title={tr("Notifications")} />
       <Text color="secondary" textWrap="pretty">{tr("A few useful alerts about your shared plans, nothing else. Never at night, and never more than five a day.")}</Text>
 
       {/* ---------- This phone ---------- */}

@@ -9,8 +9,6 @@ import { votesHidden } from "@/lib/domain/pollEdit";
 import { useState, type ReactNode } from "react";
 import { nextTogether } from "@/lib/countdown";
 import { Countdown } from "./Countdown";
-import { Avatar } from "@astryxdesign/core/Avatar";
-import { avatarSrc } from "@/lib/avatars";
 import { AvatarGroup } from "@astryxdesign/core/AvatarGroup";
 import { Badge } from "@astryxdesign/core/Badge";
 import { Button } from "@astryxdesign/core/Button";
@@ -26,6 +24,7 @@ import { useAdd } from "@/components/app/add/AddSheet";
 import { costTotals } from "@/lib/domain/costs";
 import { monthOf } from "@/lib/domain/budget";
 import { BudgetBoard, budgetSpace } from "@/components/app/Budget";
+import { Face } from "@/components/ui/Face";
 import { glyph } from "@/components/ui/glyph";
 import { SectionHeader, Tile, useShopMenu, useShopRows, useTaskMenu, useTaskRows } from "@/components/ui/kit";
 import { HoldMenu } from "@/components/ui/ItemMenu";
@@ -39,7 +38,7 @@ import { COSTS_TOGETHER } from "@/lib/domain/costsTogether";
 import { needsDecision } from "@/lib/domain/pollLoop";
 import { isRepeat } from "@/lib/domain/repeat";
 import { nextSharedTime } from "@/lib/plan";
-import { inScope, memberAvatar, spaceById, ME, type State } from "@/lib/store";
+import { inScope, spaceById, ME, type State } from "@/lib/store";
 import { drawn, sitsDone, useHeldRows } from "@/lib/ticking";
 import { tonight, type Evening } from "@/lib/tonight";
 import type { Widget } from "@/lib/todayLayout";
@@ -85,13 +84,13 @@ function NextTime({ s, now }: WidgetCtx) {
           </VStack>
           <HStack gap={2} vAlign="center">
             <AvatarGroup size="sm">
-              {next.space.members.map((m) => <Avatar key={m.id} name={m.id === ME ? s.profile.name : m.name} src={avatarSrc(m.id === ME ? s.profile.avatar : m.avatar)} />)}
+              {next.space.members.map((m) => <Face key={m.id} s={s} id={m.id} />)}
             </AvatarGroup>
             <Text color="secondary">{spaceLabel(next.space)}</Text>
           </HStack>
           <HStack gap={2} wrap="wrap">
             <Button variant="primary" label={tr("Plan something")} icon={<Icon icon={glyph("plus")} />} onClick={() => add("event", { date: isoFromMs(next.window.start), spaceId: next.space.id })} />
-            <Button variant="ghost" label={tr("See all free times")} href="/app/find-time" />
+            <Button variant="ghost" label={tr("All free times")} href="/app/find-time" />
           </HStack>
         </VStack>
       </Card>
@@ -143,7 +142,7 @@ function Tonight({ s, now }: WidgetCtx) {
           {t.people.slice(0, 6).map((p) => (
             <ListItem
               key={p.key}
-              startContent={<Avatar name={p.name} src={avatarSrc(memberAvatar(s, p.memberId))} size="md" tooltip={false} />}
+              startContent={<Face s={s} id={p.memberId} size="md" tooltip={false} />}
               label={<Text weight="semibold">{p.name}</Text>}
               endContent={<Badge variant={EVENING_BADGE[p.status]} label={tr(EVENING_LABEL[p.status])} />}
             />

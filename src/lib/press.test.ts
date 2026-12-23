@@ -1,3 +1,4 @@
+import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { pressDepth } from "./press";
 
@@ -16,5 +17,18 @@ describe("how deep a press goes", () => {
     expect(pressDepth(12)).toBe(0.88);
     expect(pressDepth(0)).toBe(0.97);
     expect(pressDepth(Number.NaN)).toBe(0.97);
+  });
+});
+
+describe("the typed names in press.css", () => {
+  // `@property` changes what a name means on every page. One of them was nearly `--ink`, which is
+  // the app's text colour: every word would have lost it (WCW-220).
+  it("mean nothing else anywhere in the app", () => {
+    const files = readdirSync("src", { recursive: true, encoding: "utf8" }).filter((f) => f.endsWith(".css")).map((f) => `src/${f}`);
+    const press = readFileSync("src/app/app/press.css", "utf8");
+    const names = [...press.matchAll(/@property (--[\w-]+)/g)].map((m) => m[1]);
+    expect(names).toContain("--press");
+    const clash = names.filter((n) => n !== "--press" && files.some((f) => !f.endsWith("press.css") && new RegExp(`${n}\\s*:`).test(readFileSync(f, "utf8"))));
+    expect(clash).toEqual([]);
   });
 });

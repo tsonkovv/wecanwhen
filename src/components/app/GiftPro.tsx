@@ -19,6 +19,7 @@ import { Text } from "@astryxdesign/core/Text";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import { VStack } from "@astryxdesign/core/VStack";
 import "@/components/ui/refine.css";
+import { BackLink } from "@/components/ui/BackLink";
 import { billingEnv, foundingOffers, foundingPrices, getFoundingStatus, visitorCurrency, type BillingCurrency, type FoundingStatus } from "@/lib/billing";
 import { useBillingSession } from "@/lib/cloud/billingSession";
 import { cloud } from "@/lib/cloud/client";
@@ -170,7 +171,8 @@ export function GiftPro() {
   return (
     <VStack gap={5} className="gift-page">
       <VStack gap={1}>
-        <Heading level={1}>{tr("Give Pro")}</Heading>
+        <BackLink />
+        <Heading level={1} type="display-3">{tr("Give Pro")}</Heading>
         <Text color="secondary" textWrap="pretty">{tr("Gift a year of time together. You pay once; they pick their shared space, and everyone in it gets Pro. Nothing renews, nothing to cancel.")}</Text>
       </VStack>
 

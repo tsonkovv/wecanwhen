@@ -469,7 +469,6 @@
   "Switched off in Settings: {cards}.": "Изключено в Настройки: {cards}.",
   "Use the suggested order": "Върни предложения ред",
   "Confirmed": "Потвърдено",
-  "See all free times": "Всички свободни часове",
   "Find time: when are you all free?": "Намери време: кога всички сте свободни?",
   "When are you all free?": "Кога всички сте свободни?",
   "No confirmed shared time yet": "Още няма потвърдено общо време",
@@ -1015,7 +1014,6 @@
   "It may have been deleted, or it lives on another phone.": "Може да е изтрито или да е на друг телефон.",
   "Private space": "Лично пространство",
   "Find time together": "Намерете общо време",
-  "See when everyone is free": "Виж кога всички са свободни",
   "Add shopping items": "Добави за пазаруване",
   "2 milk, bread, eggs…": "2 мляка, хляб, яйца…",
   "Since you last looked: {changes}": "Откакто погледна последно: {changes}",
@@ -3078,5 +3076,9 @@
   "Pick a drawn animal your spaces will see instead of your initials. Tap a night print to try it on.": "Избери рисувано животно, което пространствата ти ще виждат вместо инициалите ти. Докосни нощен отпечатък, за да го пробваш.",
   "Only you see this for now.": "Засега виждаш това само ти.",
   "Tap one to try it on.": "Докосни един, за да го пробваш.",
-  "Ten more profile pictures, printed in gold": "Още десет профилни картинки, отпечатани в златно"
+  "Ten more profile pictures, printed in gold": "Още десет профилни картинки, отпечатани в златно",
+  "Back to {place}": "Назад: {place}",
+  "get back {amount}": "получаваш {amount}",
+  "owe {amount}": "дължиш {amount}",
+  "All free times": "Всички свободни часове"
 }

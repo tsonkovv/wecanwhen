@@ -119,10 +119,18 @@ const shot = async (pic, name) => {
   // ---- Small phone, every language
   for (const lang of ['en', 'cs', 'pl', 'uk', 'bg']) {
     const S = await open(b, { lang, width: 320, avatar: 'swan', dark: lang === 'cs' });
+    // On a phone the pictures are rows you swipe through (WCW-220): yours is in view, and the last one can be reached.
+    const inView = (el) => { const r = el.getBoundingClientRect(); return r.left >= -1 && r.right <= document.documentElement.clientWidth + 1; };
+    ok(await S.pic.locator('[role="radio"][aria-checked="true"]').evaluate(inView), `320 px ${lang}: the rows open on your own picture`);
     await S.pic.locator('[data-locked]').first().click();
-    const wide = await S.page.evaluate(() => { const w = document.documentElement.clientWidth; return document.documentElement.scrollWidth > w || [...document.querySelectorAll('#picture *')].some((x) => x.getBoundingClientRect().right > w + 1); });
+    const wide = await S.page.evaluate(() => { const w = document.documentElement.clientWidth; return document.documentElement.scrollWidth > w || [...document.querySelectorAll('#picture *')].some((x) => !x.parentElement.closest('.avatar-grid') && x.getBoundingClientRect().right > w + 1); });
     ok(!wide, `320 px ${lang}: nothing runs off the screen`);
     await shot(S.pic, `free-${lang}-320`);
+    for (const row of await S.pic.locator('.avatar-grid').all()) {
+      await row.evaluate((r) => { r.scrollLeft = r.scrollWidth; });
+      if (!await row.locator('> *').last().evaluate(inView)) throw new Error(`FAIL: 320 px ${lang}: the last picture can't be reached`);
+    }
+    ok(true, `320 px ${lang}: every row can be swiped to its last picture`);
     await S.ctx.close();
   }
   await b.close();

@@ -1059,7 +1059,7 @@ export const actions = {
     // Jamie added two of the groceries (WCW-103), so the list shows who put what on it.
     const demoShopping: ShopItem[] = [tr("2 oat milk"), tr("Bread"), tr("Tomatoes"), tr("Coffee beans")].map((t, i) => {
       const m = t.match(/^(\d+)\s+(.+)$/);
-      const item: ShopItem = { id: uid(), spaceId: home.id, title: m ? m[2] : t, done: false, createdAt: Date.now() - (4 - i) * 600_000, addedBy: i % 2 ? "demo-jamie" : ME };
+      const item: ShopItem = { id: uid(), spaceId: home.id, title: m ? m[2].charAt(0).toUpperCase() + m[2].slice(1) : t, done: false, createdAt: Date.now() - (4 - i) * 600_000, addedBy: i % 2 ? "demo-jamie" : ME };
       if (m) item.qty = m[1];
       return item;
     });

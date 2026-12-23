@@ -24,6 +24,7 @@ import { PageHeader, SectionHeader, SpaceFilter, useTaskMenu, useTaskRows, useUn
 import { HoldMenu, MoreButton, holdKey, swipeFor, type ItemAction } from "@/components/ui/ItemMenu";
 import { useGlide } from "@/components/ui/Glide";
 import { GlideCard } from "@/components/ui/GlideCard";
+import { metaLine } from "@/components/ui/MetaLine";
 import { MakeRoom } from "@/components/ui/MakeRoom";
 import { Pager } from "@/components/ui/Pager";
 import { SlidingPill } from "@/components/ui/SlidingPill";
@@ -34,7 +35,7 @@ import { hueFor } from "@/components/ui/spaceHue";
 import { downloadPlanIcs } from "@/lib/calendarFile";
 import { usePrefs, weekStartDay } from "@/lib/prefs";
 import { pressable } from "@/lib/press";
-import { addDays, atLocal, dayBounds, fmtDateLong, fmtRange, fmtTime, fmtWeekdayNarrow, startOfWeek, todayISO, weekDays, fmtTimeRange } from "@/lib/dates";
+import { addDays, atLocal, dayBounds, fmtDateLong, fmtDayTitle, fmtRange, fmtTime, fmtWeekdayNarrow, startOfWeek, todayISO, weekDays, fmtTimeRange } from "@/lib/dates";
 import { actions, getState, inScope, memberName, ME, spaceById, useAppState } from "@/lib/store";
 import { stampOn } from "@/lib/paint";
 import { useStamps } from "@/lib/stamps";
@@ -165,10 +166,10 @@ function CalendarInner({ initial }: { initial: string }) {
 
       <Swap id={`${selected} ${s.activeSpaceId}`}>
       <VStack gap={3} as="section" aria-labelledby="day-h">
-        <SectionHeader id="day-h" title={fmtDateLong(selected)} action={<Button variant="ghost" label={tr("Add plan")} icon={<Icon icon={glyph("plus")} />} onClick={() => add("event", { date: selected })} />} />
+        <SectionHeader id="day-h" title={fmtDayTitle(selected)} action={<Button variant="ghost" label={tr("Add plan")} icon={<Icon icon={glyph("plus")} />} onClick={() => add("event", { date: selected })} />} />
         {dayEvents.length === 0 && dayTasks.length > 0 ? null : dayEvents.length === 0 ? (
           <Card variant="muted">
-            <EmptyState isCompact title={selShift ? selShift.name : tr("A free day")} description={selShift ? tr("{from}–{to}. Nothing else booked.", { from: fmtTime(atLocal(selected, selShift.from)), to: fmtTime(atLocal(selected, selShift.to)) }) : tr("Nothing booked. Keep it that way, or don’t.")} actions={<Button variant="secondary" label={tr("Plan something")} onClick={() => add("event", { date: selected })} />} />
+            <EmptyState isCompact title={selShift ? selShift.name : tr("A free day")} description={selShift ? tr("{from}–{to}. Nothing else booked.", { from: fmtTime(atLocal(selected, selShift.from)), to: fmtTime(atLocal(selected, selShift.to)) }) : tr("Nothing booked. Keep it that way, or don’t.")} />
           </Card>
         ) : (
           <GlideCard padding={0}>
@@ -187,7 +188,7 @@ function CalendarInner({ initial }: { initial: string }) {
                     onClick={shared ? () => setWhos(e.id) : () => add("event", { eventId: e.id })}
                     startContent={<span className={`event-bar hue-${hueFor(sp?.kind)}`} aria-hidden />}
                     label={<Text weight="semibold">{e.title}</Text>}
-                    description={[e.allDay ? tr("All day") : fmtTimeRange(e.start, e.end), sp?.name ?? "", shared ? answers || tr("Who’s in?") : ""].filter(Boolean).join(" · ")}
+                    description={metaLine([e.allDay ? tr("All day") : fmtTimeRange(e.start, e.end), sp?.name ?? "", shared ? answers || tr("Who’s in?") : ""].filter(Boolean).join(" · "))}
                     endContent={
                       <HStack gap={1} vAlign="center">
                         {e.fromPollId && <Badge label={tr("From poll")} variant="purple" />}

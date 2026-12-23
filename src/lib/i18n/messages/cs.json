@@ -532,7 +532,6 @@
   "Switched off in Settings: {cards}.": "Vypnuto v Nastavení: {cards}.",
   "Use the suggested order": "Použít doporučené pořadí",
   "Confirmed": "Potvrzeno",
-  "See all free times": "Všechny volné časy",
   "Find time: when are you all free?": "Najít čas: kdy máte všichni volno?",
   "When are you all free?": "Kdy máte všichni volno?",
   "No confirmed shared time yet": "Zatím žádný potvrzený společný čas",
@@ -1108,7 +1107,6 @@
   "It may have been deleted, or it lives on another phone.": "Možná byl smazán, nebo je v jiném telefonu.",
   "Private space": "Soukromý prostor",
   "Find time together": "Najít společný čas",
-  "See when everyone is free": "Uvidíš, kdy mají všichni volno",
   "Add shopping items": "Přidat do nákupu",
   "2 milk, bread, eggs…": "2 mléka, chleba, vejce…",
   "Since you last looked: {changes}": "Od tvé poslední návštěvy: {changes}",
@@ -3328,5 +3326,9 @@
   "Pick a drawn animal your spaces will see instead of your initials. Tap a night print to try it on.": "Vyber si kreslené zvíře, které tvé prostory uvidí místo tvých iniciál. Klepnutím na noční tisk si ho vyzkoušíš.",
   "Only you see this for now.": "Zatím to vidíš jen ty.",
   "Tap one to try it on.": "Klepni na některý a vyzkoušej ho.",
-  "Ten more profile pictures, printed in gold": "Dalších deset profilových obrázků, tištěných zlatem"
+  "Ten more profile pictures, printed in gold": "Dalších deset profilových obrázků, tištěných zlatem",
+  "Back to {place}": "Zpět: {place}",
+  "get back {amount}": "dostaneš zpět {amount}",
+  "owe {amount}": "dlužíš {amount}",
+  "All free times": "Všechny volné časy"
 }

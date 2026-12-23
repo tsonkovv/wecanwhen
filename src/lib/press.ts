@@ -14,6 +14,9 @@
  * Styles: src/app/app/press.css.
  */
 
+import { act } from "./acts";
+import { prefersReducedMotion } from "./prefs";
+
 /** Spread on a control of our own (`<button {...pressable}>`) to give it the shared press. */
 export const pressable = { "data-astryx-pressable": "", "data-press": "" } as const;
 /** The same, for words you tap in a line of text: they dim instead of moving. */
@@ -29,22 +32,62 @@ export function pressDepth(width: number): number {
   return Math.round(Math.max(scale, 0.88) * 1000) / 1000;
 }
 
-/** After a press everything has settled: the size is there to read, at no cost to the tap. */
-const SETTLED_MS = 500;
+/** What has an icon that acts when it is used (acts.ts). The tab bar stays calm: it is used too often. */
+const ACTING = '.astryx-button, .astryx-clickable-card, .nav .add, [data-press=""]';
+const CALM = ".nav li:not(.add-item)";
+
+/** Longer than the light takes to go out (press.css). */
+const LIT_MS = 600;
 
 /**
- * Measures whatever is pressed. The first time that is while the finger comes down, which makes
- * the browser work out the page there and then; from then on a press uses the depth it knows and
- * looks again afterwards (a tab gets wider once you are on it). Returns a function that stops.
+ * Follows every press: how deep it goes and where in the control the finger is (its light, and a
+ * chip's fill, start there; press.css). Both are read in the next frame, not while the finger comes
+ * down: there the browser would have to work out the page twice before it could show the press.
+ * Only the control that is pressed carries the light (`data-lit`), and only until it is out: on
+ * every button of a screen it made each tap slower.
+ * When a control is used its icon acts (acts.ts); not for a key, and not with less motion.
+ * Returns a function that stops.
  */
 export function measurePresses(): () => void {
-  const measure = (el: HTMLElement) => { if (el.offsetWidth) el.style.setProperty("--press", String(pressDepth(el.offsetWidth))); };
+  let lit: HTMLElement | null = null;
+  const out = new WeakMap<HTMLElement, number>();
+  const up = () => {
+    if (!lit) return;
+    const el = lit;
+    lit = null;
+    out.set(el, window.setTimeout(() => el.removeAttribute("data-lit"), LIT_MS));
+  };
   const down = (e: PointerEvent) => {
     const el = e.target instanceof Element ? e.target.closest<HTMLElement>(MEASURED) : null;
     if (!el) return;
-    if (el.style.getPropertyValue("--press")) setTimeout(measure, SETTLED_MS, el);
-    else measure(el);
+    if (lit !== el) up(); // a second finger: the first one's light still goes out
+    window.clearTimeout(out.get(el));
+    el.setAttribute("data-lit", "");
+    lit = el;
+    requestAnimationFrame(() => {
+      const width = el.offsetWidth;
+      if (!width) return;
+      const box = el.getBoundingClientRect(), depth = String(pressDepth(width));
+      if (el.style.getPropertyValue("--press") !== depth) el.style.setProperty("--press", depth);
+      el.style.setProperty("--px", `${Math.round(e.clientX - box.left)}px`);
+      el.style.setProperty("--py", `${Math.round(e.clientY - box.top)}px`);
+    });
+  };
+  const used = (e: MouseEvent) => {
+    if (!e.detail || !(e.target instanceof Element)) return;
+    const el = e.target.closest(ACTING);
+    if (!el || el.closest(CALM) || el.getAttribute("aria-disabled") === "true" || prefersReducedMotion()) return;
+    // Once the screen has answered, not in that same frame: there it held the answer up (WCW-220).
+    requestAnimationFrame(() => setTimeout(() => act(el)));
   };
   document.addEventListener("pointerdown", down, { capture: true, passive: true });
-  return () => document.removeEventListener("pointerdown", down, { capture: true });
+  document.addEventListener("pointerup", up, { capture: true, passive: true });
+  document.addEventListener("pointercancel", up, { capture: true, passive: true });
+  document.addEventListener("click", used, { capture: true });
+  return () => {
+    document.removeEventListener("pointerdown", down, { capture: true });
+    document.removeEventListener("pointerup", up, { capture: true });
+    document.removeEventListener("pointercancel", up, { capture: true });
+    document.removeEventListener("click", used, { capture: true });
+  };
 }

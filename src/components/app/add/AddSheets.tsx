@@ -70,6 +70,8 @@ export default function AddSheets({ step, setStep, opts, nonce }: { step: "pick"
   const close = (isOpen: boolean) => { if (!isOpen) { haptic("soft"); setStep(null); } };
   const closeForm = (isOpen: boolean) => { if (!isOpen) setStep(stacked ? "pick" : null); };
 
+  // One long word ("Запланувати") and every tile's word steps down a size, so they still match.
+  const longWord = visibleKinds(prefs).some((k) => tr(k.label).length > 9);
   return (
     <>
       <BottomSheet isOpen={step === "pick" || stacked} onOpenChange={close} label={tr("Add")} height="hug" padding={4}>
@@ -80,7 +82,7 @@ export default function AddSheets({ step, setStep, opts, nonce }: { step: "pick"
               <ClickableCard key={k.k} label={`${tr(k.label)}: ${tr(k.hint)}`} variant={k.hue} padding={3} onClick={() => { haptic("select"); setStackedFor(nonce); setStep(k.k); }}>
                 <VStack gap={1.5} hAlign="center">
                   <Icon icon={glyph(k.icon)} size="lg" color={k.hue} />
-                  <Text weight="semibold">{tr(k.label)}</Text>
+                  <Text weight="semibold" className="kind-word" data-long={longWord || undefined}>{tr(k.label)}</Text>
                 </VStack>
               </ClickableCard>
             ))}

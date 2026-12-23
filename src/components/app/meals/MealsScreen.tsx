@@ -54,17 +54,14 @@ export function MealsScreen() {
   if (!space) {
     return (
       <VStack gap={5}>
-        <PageHeader title={tr("Meals")} />
+        <PageHeader back title={tr("Meals")} />
         <Card variant="muted"><EmptyState title={tr("You need a shared space first")} description={tr("Meals plans dinners with the people in a space.")} actions={<Button variant="primary" label={tr("Create a space")} href="/app/spaces" />} /></Card>
       </VStack>
     );
   }
   return (
     <VStack gap={5}>
-      <VStack gap={3}>
-        <HStack><Button variant="ghost" label={spaceLabel(space)} href={`/app/space?id=${space.id}`} icon={<Icon icon="chevronLeft" />} /></HStack>
-        <PageHeader eyebrow="WeCanEat · beta" title={tr("Meals")} subtitle={tr("Dinner on evenings you share")} />
-      </VStack>
+      <PageHeader back={`/app/space?id=${space.id}`} eyebrow="WeCanEat · beta" title={tr("Meals")} subtitle={tr("Dinner on evenings you share")} />
       {shared.length > 1 && (
         <HStack gap={2} className="scroll-row" role="group" aria-label={tr("Space")}>
           {shared.map((x) => <ToggleButton key={x.id} label={spaceLabel(x)} isPressed={x.id === space.id} onPressedChange={() => setPicked(x.id)}>{spaceLabel(x)}</ToggleButton>)}

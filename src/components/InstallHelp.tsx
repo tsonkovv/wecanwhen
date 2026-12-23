@@ -4,7 +4,7 @@ import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
 import { HStack } from "@astryxdesign/core/HStack";
 import { Icon } from "@astryxdesign/core/Icon";
-import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
+import { FitSegmented } from "@/components/ui/FitSegmented";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
 import { glyph } from "@/components/ui/glyph";
@@ -58,7 +58,7 @@ const steps = (p: Platform): React.ReactNode[] => ({
 /** The install page's title, here so it follows the app language (the page itself is static). */
 export function InstallHeader() {
   useI18n();
-  return <PageHeader title={tr("Put WeCanWhen on your home screen")} subtitle={tr("Opens full screen like any app. No app store, no download size, works offline.")} />;
+  return <PageHeader back title={tr("Put WeCanWhen on your home screen")} subtitle={tr("Opens full screen like any app. No app store, no download size, works offline.")} />;
 }
 
 export function InstallHelp() {
@@ -102,11 +102,7 @@ export function InstallHelp() {
       )}
       {installed === false && <Text role="status" color="secondary">{tr("No problem, it works in the browser too.")}</Text>}
 
-      <SegmentedControl label={tr("Device")} value={platform} onChange={(v) => setPicked(v as Platform)} layout="fill">
-        <SegmentedControlItem value="ios" label="iPhone" />
-        <SegmentedControlItem value="android" label="Android" />
-        <SegmentedControlItem value="desktop" label={tr("Computer")} />
-      </SegmentedControl>
+      <FitSegmented label={tr("Device")} value={platform} onChange={(v) => setPicked(v as Platform)} options={[{ value: "ios", label: "iPhone" }, { value: "android", label: "Android" }, { value: "desktop", label: tr("Computer") }]} />
 
       <Card>
         <ol className="steps" aria-label={platform === "ios" ? tr("Install steps for iPhone") : platform === "android" ? tr("Install steps for Android") : tr("Install steps for a computer")}>
