@@ -49,7 +49,7 @@ const planned = () => [msg("Advanced shift patterns and availability rules"), ms
 
 type View = "pro" | "free";
 /** How long the Pro rows take to fall off before Free's rows replace them (matches pro-compare.css). */
-const FALL_MS = 600;
+const FALL_MS = 640;
 
 /**
  * Pro / Free switch over "Included" (WCW-110): on Free the Pro rows tip and fall out
