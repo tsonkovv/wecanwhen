@@ -38,6 +38,7 @@ for (const [name, file] of [
   ["launch smoke EN/CS: homepage → link → partner → overlap → plan → keep → sign-up (stops before payment)", "e2e/smoke-funnel.cjs"],
   ["full-funnel counters", "e2e/funnel.cjs"],
   ["PostHog EU, consent first (off build: nothing loads)", "e2e/posthog.cjs"],
+  ["profile pictures: free set, night prints with Pro", "e2e/avatars.cjs"],
   ["notification preference centre: follow my sleep, at most, one-tap mute, per-type counts", "e2e/notify-centre.cjs"],
 ]) {
   // WCW-189: with the contextual triggers on (the default) the D93 welcome/open sheets are off;
