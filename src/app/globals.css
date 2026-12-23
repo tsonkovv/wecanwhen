@@ -669,8 +669,8 @@ html[data-look="sand"] [data-astryx-theme], [data-look-swatch="sand"] {
    spot where two glows overlap, under a card or straight on the page. contrast.cjs
    measures against the base colour, so the glows were checked by hand (WCW-152 PR).
    Under prefers-reduced-transparency everything goes solid again (below). */
-html:not([data-look]) body:has(.shell), html:not([data-look]):has(.shell) { background: light-dark(#F8F3F8, #140E1D); }
-html:not([data-look]) .shell, [data-look-swatch="paper"] {
+html:not([data-look]) body:has(.shell), html:not([data-look]):has(.shell), body:has(.site), html:has(.site) { background: light-dark(#F8F3F8, #140E1D); }
+html:not([data-look]) .shell, [data-look-swatch="paper"], .site {
   --look-pattern: radial-gradient(75% 60% at 0% 0%, light-dark(#B99BFFCC, #6A35C09E), transparent 70%), radial-gradient(70% 55% at 100% 30%, light-dark(#FFA987CC, #A0405F9E), transparent 70%), radial-gradient(80% 55% at 0% 78%, light-dark(#FF9ED8CC, #3B3FA89E), transparent 70%), radial-gradient(70% 50% at 100% 100%, light-dark(#A9C8FFCC, #8A35909E), transparent 70%);
   --look-size: auto;
 }
@@ -751,8 +751,9 @@ html[data-look="sand"] .shell .today-widget, html[data-look="sand"] .shell .week
   --color-background-green: light-dark(color-mix(in oklch, #EEE5FB 70%, transparent), color-mix(in oklch, #372552 76%, transparent));
 }
 /* The glass itself. Four layers each, like the theme's depth tokens, so presses still
-   interpolate: contact, lift, light-catching top-left edge, soft bottom-right edge. */
-.shell {
+   interpolate: contact, lift, light-catching top-left edge, soft bottom-right edge.
+   The website (.site, site.css) is made of the same sky and the same glass (WCW-D135). */
+.shell, .site {
   --shadow-low: 0 1px 2px light-dark(rgba(46, 22, 73, .06), rgba(8, 4, 14, .45)),
     0 12px 30px -12px light-dark(rgba(46, 22, 73, .26), rgba(8, 4, 14, .75)),
     inset 1.5px 1.5px 0 -.5px light-dark(rgba(255, 255, 255, .95), rgba(255, 255, 255, .26)),

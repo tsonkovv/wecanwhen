@@ -3,6 +3,8 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import Link from "next/link";
 import { Icon } from "@/components/Icon";
+import { Go } from "@/components/landing/Go";
+import { playOnce } from "@/components/landing/playOnce";
 import { useSiteT } from "@/components/landing/SiteLang";
 import { SITE_LANG_INFO } from "@/lib/site";
 import { countStep } from "@/lib/togetherCount";
@@ -11,8 +13,8 @@ import { FUNNEL_COUNT_ON } from "@/lib/domain/funnelCount";
 import { ARM_CTA, ARM_SEEN, DEMO_HOUR, PARTNER_FREE, bestBet, demoMode, isArm, overlap, withArm, type DemoArm } from "@/lib/domain/landingDemo";
 
 /*
- * The homepage demo (Muse queue item 8, P0-3, WCW-195). One night panel right under the
- * hero, in two beats:
+ * The homepage demo (Muse queue item 8, P0-3, WCW-195). Right under the first screen, in two
+ * beats, the chat on the sky and the try-out on glass (WCW-D135):
  * 1. Hook: an example group chat (labelled "Example"; "47 messages" is the example's
  *    number, never a measured claim) and then the one link that replaces it.
  * 2. Overlap reveal: the visitor taps the evenings they're free. The example partner has
@@ -21,7 +23,7 @@ import { ARM_CTA, ARM_SEEN, DEMO_HOUR, PARTNER_FREE, bestBet, demoMode, isArm, o
  *    button makes a real link (/t), no account.
  * Built from what the app does today (domain/landingDemo.ts holds the example week).
  * Motion: CSS only (motion.css "Homepage demo"); the chat plays once when it scrolls into
- * view and never hides anything already on screen; reduced motion shows it finished.
+ * view (playOnce.ts) and never hides anything already on screen; reduced motion shows it finished.
  */
 
 const MODE = demoMode(process.env.NEXT_PUBLIC_LANDING_DEMO);
@@ -90,26 +92,10 @@ export function LandingDemo() {
   const done = useRef(false);
   const ref = useRef<HTMLElement>(null);
 
-  // Hook 1 plays like a real chat, once, when it scrolls into view (HookPlay pattern, PR 271):
-  // armed only after a scroll while the panel is still fully below the screen, so a full-page
-  // capture, a deep link, reduced motion or no script all see it finished.
+  // Hook 1 plays like a real chat, once, when it scrolls into view.
   useEffect(() => {
     const root = ref.current;
-    if (!root || typeof IntersectionObserver === "undefined") return;
-    const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches || document.documentElement.dataset.motion === "reduced";
-    if (reduced()) return;
-    let io: IntersectionObserver | null = null;
-    const arm = () => {
-      window.removeEventListener("scroll", arm);
-      if (root.getBoundingClientRect().top < window.innerHeight || reduced()) return;
-      root.classList.add("is-armed");
-      io = new IntersectionObserver((e) => {
-        if (e.some((x) => x.isIntersecting)) { root.classList.add("is-play"); io?.disconnect(); }
-      }, { threshold: 0.3 });
-      io.observe(root.querySelector(".lp-demo-chat") ?? root);
-    };
-    window.addEventListener("scroll", arm, { passive: true });
-    return () => { window.removeEventListener("scroll", arm); io?.disconnect(); };
+    return root ? playOnce(root, root.querySelector(".lp-demo-chat") ?? root, 0.3) : undefined;
   }, []);
 
   const toggle = (i: number) => {
@@ -135,8 +121,10 @@ export function LandingDemo() {
 
   return (
     <section ref={ref} id="demo" className="lp-section lp-demo" aria-labelledby="lp-demo-h">
-      <p className="lp-demo-tag">{t("Example")}</p>
-      <h2 id="lp-demo-h">{t("47 messages. One link.")}</h2>
+      <div className="lp-demo-title">
+        <h2 id="lp-demo-h">{t("47 messages. One link.")}</h2>
+        <p className="lp-demo-tag">{t("Example")}</p>
+      </div>
 
       <div className="lp-demo-hook">
         <div className="lp-demo-chat" aria-label={t("Example group chat")}>
@@ -162,7 +150,7 @@ export function LandingDemo() {
           ))}
           <span className="lp-demo-who">{t("Your partner’s evenings")}</span>
           {PARTNER_FREE.map((free, i) => (
-            <span key={i} className="lp-demo-cell" data-sealed={shown ? undefined : ""} data-free={shown && free ? "" : undefined} data-both={shown && both.includes(i) ? "" : undefined}>
+            <span key={i} className="lp-demo-cell" style={{ "--i": i } as CSSProperties} data-sealed={shown ? undefined : ""} data-free={shown && free ? "" : undefined} data-both={shown && both.includes(i) ? "" : undefined}>
               {shown ? (free ? <Icon name="check" size={14} /> : <i aria-hidden>–</i>) : <Icon name="lock" size={13} />}
               <span className="sr-only">{shown ? (free ? t("free") : t("busy")) : t("hidden")}</span>
             </span>
@@ -178,7 +166,7 @@ export function LandingDemo() {
               : <span>{t("Your partner has answered. Their times stay hidden until you answer too.")}</span>}
         </p>
         {shown && best !== null
-          ? <Link href="/t" className="lp-btn lp-btn-lg lp-btn-light lp-demo-cta">{t("Make my free-time link")} <Icon name="arrowRight" size={18} /></Link>
+          ? <Link href="/t" className="lp-btn lp-btn-lg lp-btn-main lp-demo-cta"><Go>{t("Make my free-time link")}</Go></Link>
           : <button type="button" className="lp-btn lp-btn-lg lp-btn-ghost lp-demo-cta" onClick={reveal}>{t("Show our overlap")}</button>}
         {shown && <button type="button" className="lp-demo-again" onClick={reset}>{t("Try again")}</button>}
         <p className="lp-demo-note">{t("Example week, fictional partner. A real link works the same: no app, no account.")}</p>

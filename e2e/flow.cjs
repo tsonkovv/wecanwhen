@@ -27,10 +27,10 @@ const tick = async (loc) => { await loc.evaluate((e) => e.scrollIntoView({ block
   ok(await p.getByText('Try the demo').count() === 0, 'landing leads to the app, not a demo (WCW-043)');
 
   // Onboarding
-  // Simplify item 1 (WCW-185): one main button (the link); the planner door is the small line under it
-  // ("Start planning — it’s free" where accounts are off, "Already have an account? Sign in" where they are on).
-  ok(await p.locator('.lp-poster .lp-cta-row a').count() === 1, 'one main button in the hero');
-  await p.click('.lp-poster .lp-account-line a');
+  // One main button (the link, WCW-185); the planner door is the top bar ("Open app" where accounts
+  // are off, "Sign in" where they are on, WCW-D135).
+  ok(await p.locator('.lp-hero .lp-btn').count() === 1, 'one main button in the hero');
+  await p.click('.lp-top-cta');
   await p.waitForURL('**/app');
   await p.getByLabel('What should we call you?').fill('Pat');
   await p.waitForFunction(() => document.title === 'Welcome to WeCanWhen');

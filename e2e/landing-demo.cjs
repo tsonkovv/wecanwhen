@@ -25,7 +25,19 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
   ok(/at least one evening/.test(await demo.locator('.lp-demo-sealed').innerText()), 'revealing with nothing tapped asks for an evening first');
   await demo.getByRole('button', { name: 'Thursday' }).click();
   ok(await demo.getByRole('button', { name: 'Thursday' }).getAttribute('aria-pressed') === 'true', 'a tapped evening is pressed');
-  await demo.locator('button.lp-demo-cta').click();
+  // The answer, frame by frame: your own day stays where it is, and your partner's stay
+  // sealed until their turn (WCW-221).
+  const frames = await demo.evaluate((el) => new Promise((done) => {
+    const out = []; const t0 = performance.now(); el.querySelector('button.lp-demo-cta').click();
+    const look = () => {
+      const day = el.querySelector('.lp-demo-day[aria-pressed="true"]'), cell = [...el.querySelectorAll('.lp-demo-cell')][3];
+      out.push({ t: performance.now() - t0, day: getComputedStyle(day).opacity, seal: getComputedStyle(cell, '::after').opacity });
+      if (performance.now() - t0 < 1200) requestAnimationFrame(look); else done(out);
+    };
+    requestAnimationFrame(look);
+  }));
+  ok(frames.every((f) => f.day === '1'), `your own evening never blinks out while the answer opens (${frames.length} frames)`);
+  ok(frames[0].seal === '1' && frames.at(-1).seal === '0', 'the partner’s evenings come open, one after the other');
   ok(await demo.locator('.lp-demo-cell[data-sealed]').count() === 0, 'the reveal opens the partner row');
   ok((await demo.locator('.lp-demo-best').innerText()).trim() === 'Thursday, 19:00: you’re both free.', 'hook 2: Thursday, 19:00, both free');
   const cta = demo.locator('a.lp-demo-cta');
@@ -35,9 +47,9 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
   await demo.locator('button.lp-demo-cta').click();
   ok(/No evening in common/.test(await demo.locator('.lp-demo-sealed').innerText()), 'no overlap says so, no fake result');
   ok(await p.evaluate(() => [...document.querySelectorAll('.lp a[href^="/t?ab="]')].length) === 0, 'a forced load is never counted (no arm on its links)');
-  const primary = await p.locator('main .lp-btn-light').evaluateAll((l) => [...new Set(l.map((a) => a.textContent.trim()))]);
+  const primary = await p.locator('main .lp-btn-main').evaluateAll((l) => [...new Set(l.map((a) => a.textContent.trim()))]);
   ok(primary.length === 1, `one primary call to action on the page (${primary.join(' | ')})`);
-  ok(await p.locator('.lp-final .lp-btn-light').count() === 1, 'the closing call to action is there');
+  ok(await p.locator('.lp-final .lp-btn-main').count() === 1, 'the closing call to action is there');
   ok(errors.length === 0, 'no script errors');
   await ctx.close();
 

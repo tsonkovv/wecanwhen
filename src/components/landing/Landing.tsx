@@ -1,28 +1,35 @@
 import Link from "next/link";
 import { BRAND } from "@/lib/brand";
-import { Icon } from "@/components/Icon";
+import { Go } from "@/components/landing/Go";
 import { AccountLine, OpenAppLink } from "@/components/landing/OpenAppLink";
-import { SIMPLIFY } from "@/lib/simplify";
-import { HeroTour, HERO_SLIDES } from "@/components/landing/HeroTour";
+import { EveningCard, ListCard, PollCard } from "@/components/landing/AppCards";
+import { PlayOnce } from "@/components/landing/PlayOnce";
 import { ExampleWeek, PrivacyControl, StoryFlow, SundayMinute } from "@/components/landing/StoryFlow";
 import { DemoArmBoot, DemoArmCount, LandingDemo } from "@/components/landing/LandingDemo";
 import { PricingPlans } from "@/components/landing/PricingPlans";
-import { LifetimeBar } from "@/components/landing/LifetimeBar";
 import { StandaloneRedirect } from "@/components/landing/StandaloneRedirect";
 import { SiteLangBoot } from "@/components/landing/SiteLangBoot";
-import { MobileMenu } from "@/components/landing/MobileMenu";
 import { SiteFooter } from "@/components/landing/SiteFooter";
 import { SiteLangProvider } from "@/components/landing/SiteLang";
 import { siteDict, siteT, SITE_LANG_INFO, type SiteLang } from "@/lib/site";
 import { LADDER_PRICES, primaryCurrency } from "@/lib/domain/priceLadder";
 
+/** Saturday or Sunday evening, or Sunday lunch: the poll on the wide first screen. */
+function weekend(lang: SiteLang) {
+  const day = new Intl.DateTimeFormat(SITE_LANG_INFO[lang].tag, { weekday: "short", timeZone: "UTC" });
+  const [sat, sun] = [19, 20].map((d) => day.format(new Date(Date.UTC(2026, 11, d))));
+  return [{ when: `${sat} 19:00`, n: 4 }, { when: `${sun} 19:00`, n: 2 }, { when: `${sun} 13:00`, n: 1 }];
+}
+
 /**
  * The landing page in one language (English at /, the others at /cs, /pl, /uk,
  * /bg). Every visible string goes through `t`, English text as the key
- * (src/lib/site/messages/*.json). Short on purpose (Plamen 2026-12-18: a bored
- * visitor leaves in 3 seconds), with three clear messages after the poster:
- * what you get, how to put it on your phone, Free next to Pro. Then price,
- * try it with a link, questions.
+ * (src/lib/site/messages/*.json). It wears the app's look (WCW-D135, Plamen 2026-12-23:
+ * "C style I like as shown"): the app's sky, its glass, and on the first screen the app's own
+ * card with the next evening you share. Sections and their order are Website v2 (WCW-D98):
+ * first screen, one week, shift couples, the Sunday minute, privacy, prices, questions.
+ * One main button (WCW-D109): make a free-time link. The founding lifetime offer is with the
+ * prices, no longer a bar over the logo.
  */
 export function Landing({ lang }: { lang: SiteLang }) {
   const t = siteT(lang);
@@ -60,45 +67,46 @@ export function Landing({ lang }: { lang: SiteLang }) {
 
   return (
     <SiteLangProvider lang={lang} dict={siteDict(lang)}>
-    <div className="lp">
+    <div className="lp site">
       <StandaloneRedirect />
       <SiteLangBoot lang={lang} />
       <DemoArmBoot />
       <DemoArmCount />
+      <PlayOnce of=".lp-story li, .lp-ex-pair" />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData).replace(/</g, "\\u003c") }} />
-      <LifetimeBar />
       <header className="lp-top">
         <Link href={home} className="lp-logo" aria-label={t("{name} home", { name: BRAND.name })}>
-          <img src="/brand/mark.svg" alt="" width={44} height={37} />
+          <img src="/brand/mark.svg" alt="" width={36} height={30} />
           <span className="lp-logo-word">{BRAND.wordmark}</span>
         </Link>
+        {/* Wide screens only. On a phone the page is short and has one button (WCW-D135). */}
         <nav className="lp-top-nav" aria-label={t("Page")}>
-          <Link href="/t" className="lp-top-ft">Free Together</Link>
+          <Link href="/t">Free Together</Link>
           <a href="#inside">{t("How it works")}</a>
           <a href="#privacy">{t("Privacy")}</a>
           <a href="#pricing">{t("Pricing")}</a>
           <a href="#faq">{t("FAQ")}</a>
         </nav>
-        {/* Top bar = people who already have it (Sign in / Open app); the hero = new visitors. One door each, never two sign-ups. */}
-        <OpenAppLink className="lp-btn lp-btn-sm lp-top-cta" short />
-        <MobileMenu />
+        {/* Top bar = people who already have it (Sign in / Open app); the first screen = new visitors. */}
+        <OpenAppLink className="lp-top-cta" short />
       </header>
 
       <main>
-        {/* First screen (Plamen's site brief, 2026-12-19): the shift-worker wedge, the no-sign-up link
-            as the main button, sign-up second, one trust line, then three highlights playing. */}
-        <section id="features" className="lp-poster">
-          <div className="lp-poster-copy">
+        <section id="features" className="lp-hero">
+          <div className="lp-hero-copy">
             <h1>{t("Different shifts. Same life.")}</h1>
-            <p className="lp-poster-lead">{t("WeCanWhen finds when you and your partner are both free, night shifts included. Send one link, no app, no account.")}</p>
-            <div className="lp-cta-row">
-              <Link href="/t" className="lp-btn lp-btn-lg lp-btn-light">{t("Make my free-time link")} <Icon name="arrowRight" size={18} /></Link>
-              {!SIMPLIFY && <OpenAppLink className="lp-btn lp-btn-lg lp-btn-night" fresh={t("Start free")} />}
-            </div>
-            {SIMPLIFY && <AccountLine />}
-            <p className="lp-poster-trust">{t("Private: only free/busy is shared. EU-hosted. No ads.")}</p>
+            <p className="lp-hero-lead">{t("WeCanWhen finds when you and your partner are both free, night shifts included. Send one link, no app, no account.")}</p>
+            <Link href="/t" className="lp-btn lp-btn-lg lp-btn-main lp-hero-go"><Go>{t("Make my free-time link")}</Go></Link>
+            <p className="lp-hero-trust">{t("Only free or busy is shared. Stored in the EU. No ads.")}</p>
           </div>
-          <HeroTour lang={lang} only={HERO_SLIDES} />
+          <div className="lp-hero-app">
+            <EveningCard lang={lang} />
+            {/* Room for two more on a wide screen: there is more in it than finding time. */}
+            <div className="lp-hero-more">
+              <ListCard title={t("Groceries")} items={[{ name: t("Bread"), done: true }, { name: t("Tomatoes") }, { name: t("Coffee beans") }]} />
+              <PollCard title={t("Weekend dinner?")} most={5} votes={weekend(lang)} />
+            </div>
+          </div>
         </section>
 
         {/* Homepage demo (Muse P0-3, WCW-195): only in the demo arm of the A/B (landing.css hides it in control). */}
@@ -108,35 +116,32 @@ export function Landing({ lang }: { lang: SiteLang }) {
 
         <ExampleWeek lang={lang} />
 
-        <SundayMinute lang={lang} />
-
-        <PrivacyControl lang={lang} />
+        <div className="lp-two">
+          <SundayMinute lang={lang} />
+          <PrivacyControl lang={lang} />
+        </div>
 
         <section id="pricing" className="lp-section">
-          <div className="lp-section-head">
-            <h2>{t("Free for the things that matter")}</h2>
-          </div>
+          <h2>{t("Free for the things that matter")}</h2>
           <PricingPlans />
         </section>
 
         <section id="faq" className="lp-section lp-faq">
-          <div className="lp-section-head"><h2>{t("Questions")}</h2></div>
-          {faqs.map((f) => (
-            <details key={f.q} name="faq">
-              <summary>{f.q}</summary>
-              <p>{f.a}</p>
-            </details>
-          ))}
+          <h2>{t("Questions")}</h2>
+          <div className="lp-card lp-faq-list">
+            {faqs.map((f) => (
+              <details key={f.q} name="faq">
+                <summary>{f.q}</summary>
+                <p>{f.a}</p>
+              </details>
+            ))}
+          </div>
         </section>
 
         <section className="lp-final">
-          <img src="/brand/icon.svg" alt="" width={72} height={72} />
           <h2>{t("Who are you making time for this week?")}</h2>
-          <div className="lp-final-ctas">
-            <Link href="/t" className="lp-btn lp-btn-lg lp-btn-light">{t("Make my free-time link")} <Icon name="arrowRight" size={18} /></Link>
-            {!SIMPLIFY && <OpenAppLink className="lp-btn lp-btn-lg lp-btn-night" fresh={t("Start free")} />}
-          </div>
-          {SIMPLIFY && <AccountLine />}
+          <Link href="/t" className="lp-btn lp-btn-lg lp-btn-main"><Go>{t("Make my free-time link")}</Go></Link>
+          <AccountLine />
         </section>
       </main>
 

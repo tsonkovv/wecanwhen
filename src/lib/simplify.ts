@@ -8,6 +8,7 @@
  * On unless the build sets NEXT_PUBLIC_SIMPLIFY to "off" (or "0"/"false"). Rollback =
  * set the repository variable NEXT_PUBLIC_SIMPLIFY=off and release again: every part
  * goes back to how it was, no data changes either way. No framework imports.
+ * The landing left this switch with its new look (WCW-D135): one main button, always.
  */
 export function simplifyOn(flag: string | undefined = process.env.NEXT_PUBLIC_SIMPLIFY): boolean {
   const v = (flag ?? "").trim().toLowerCase();

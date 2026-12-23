@@ -4,6 +4,7 @@ import { serverTr } from "@/lib/i18n/server";
 import { togetherMetadata } from "@/lib/shareMeta";
 import { isSiteLang, SITE_LANGS } from "@/lib/site/t";
 import "../../t/together.css";
+import "../../site.css";
 
 // In Czech, Polish, Ukrainian and Bulgarian (WCW-211): same page, link preview in the sender's language.
 export const dynamicParams = false;

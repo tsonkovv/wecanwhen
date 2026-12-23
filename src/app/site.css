@@ -1,0 +1,269 @@
+/* ---------- The website wears the app's look (WCW-221, WCW-D135) ----------
+   One sky and one glass for the app and for every page outside it: the landing in five
+   languages, the pages made for search, the legal pages, Free Together (/t), guest votes
+   (/vote), 404 and offline. The sky (--look-pattern) and the depth (--shadow-low,
+   --shadow-accent) are the app's own, set in globals.css "Liquid Glass" for .shell and
+   .site together, so when the app's Paper style changes the website changes with it.
+   The rest are the same values the app's theme gives its cards, buttons and lines.
+
+   Cards here carry no backdrop-filter: the sky under them is one soft gradient that stays
+   put, so blurring it changes nothing you can see and costs a phone its smooth scroll. */
+.site {
+  --canvas: light-dark(#F8F3F8, #140E1D);
+  --muted: light-dark(#433A57, #D6CCE6);
+  --card: light-dark(rgba(255, 255, 255, .5), rgba(38, 27, 54, .5));
+  --card-thick: light-dark(rgba(255, 255, 255, .8), rgba(38, 27, 54, .84));
+  --surface: light-dark(rgba(255, 255, 255, .55), rgba(38, 27, 54, .55));
+  --border: light-dark(rgba(46, 22, 73, .13), rgba(251, 247, 255, .16));
+  --hair: light-dark(rgba(46, 22, 73, .09), rgba(251, 247, 255, .1));
+  /* Shared time, and nothing else (brand rule): the card it sits in and the block itself. */
+  --card-shared: light-dark(rgba(242, 248, 201, .7), rgba(18, 55, 42, .76));
+  --lime: light-dark(#C9D86A, #DDEB8A);
+  --on-lime: light-dark(#3B5000, #1A1225);
+  --lilac-soft: light-dark(#F1E8FC, #352752);
+  --unknown: light-dark(rgba(255, 255, 255, .34), rgba(38, 27, 54, .36));
+  --button-glass: light-dark(rgba(255, 255, 255, .78), rgba(255, 255, 255, .1));
+  --shadow: var(--shadow-low);
+  --shadow-button: 0 1px 2px light-dark(rgba(46, 22, 73, .08), rgba(8, 4, 14, .45)), 0 6px 14px -8px light-dark(rgba(46, 22, 73, .3), rgba(8, 4, 14, .7)),
+    inset 0 0 0 1px light-dark(rgba(46, 22, 73, .14), rgba(255, 255, 255, .16)), inset 0 1px 0 1px light-dark(rgba(255, 255, 255, .9), rgba(255, 255, 255, .08));
+  --color-accent: var(--primary);
+  --radius: 29px;
+  --radius-sm: 19px;
+  --ease: cubic-bezier(.24, 1, .4, 1);
+  position: relative; isolation: isolate; min-height: 100dvh; background: var(--canvas); color: var(--text);
+}
+/* 100lvh, not inset: 0: the phone's own bars slide away while you read, and the sky must not stretch with them. */
+.site::before { content: ""; position: fixed; inset: 0 0 auto; height: 100vh; height: 100lvh; z-index: -1; pointer-events: none; background-image: var(--look-pattern); }
+@media (prefers-reduced-transparency: reduce) {
+  .site { --card: light-dark(#FFFFFF, #261B36); --card-thick: var(--card); --surface: var(--card); --button-glass: light-dark(#FFFFFF, #2E2240); --card-shared: light-dark(#F2F8C9, #12372A); }
+}
+
+.lp { --lp-max: 1180px; overflow-x: clip; }
+.lp h1, .lp h2, .lp h3 { font-family: var(--font-display); color: var(--ink); font-weight: 700; letter-spacing: -.025em; text-wrap: balance; }
+.lp-muted { color: var(--muted); }
+/* anchor jumps land with air above them */
+.lp [id] { scroll-margin-top: calc(env(safe-area-inset-top) + 24px); }
+@media (min-width: 860px) { .lp [id] { scroll-margin-top: 96px; } }
+
+/* ---------- top bar ---------- */
+.lp-top {
+  display: flex; align-items: center; justify-content: space-between; gap: 24px;
+  max-width: var(--lp-max); margin: 0 auto; padding: calc(env(safe-area-inset-top) + 8px) 20px 0;
+}
+.lp-logo { display: flex; align-items: center; gap: 9px; min-height: 48px; text-decoration: none; font-family: var(--font-display); font-weight: 700; font-size: 20px; color: var(--ink); letter-spacing: -.02em; }
+.lp-logo img { width: 36px; height: 30px; }
+.lp-top-nav { display: none; gap: 28px; }
+.lp-top-nav a { display: inline-flex; align-items: center; min-height: 44px; text-decoration: none; font-weight: 500; font-size: 15px; color: var(--ink); }
+.lp-top-cta { display: inline-flex; align-items: center; min-height: 48px; font-weight: 600; font-size: 15px; color: var(--ink); text-decoration: none; white-space: nowrap; transition: opacity 200ms ease; }
+.lp-top-cta:active { opacity: .5; transition-duration: 90ms; }
+/* 320 px (design QA 2026-12-16): keep the mark, hide the word when the bar runs out of room (the link keeps its name). */
+@media (max-width: 339px) {
+  .lp-logo-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+}
+/* Wide: the bar stays, as glass, and only shows itself once something runs under it. */
+@media (min-width: 860px) {
+  .lp-top { position: sticky; top: 0; z-index: 30; padding-block: 12px; }
+  .lp-top::before { content: ""; position: absolute; z-index: -1; inset: 0 calc(50% - 50vw); background: light-dark(rgba(255, 255, 255, .6), rgba(20, 14, 29, .62)); -webkit-backdrop-filter: blur(24px) saturate(1.8); backdrop-filter: blur(24px) saturate(1.8); box-shadow: 0 1px 0 var(--hair); }
+  .lp-top-nav { display: flex; }
+  .lp-logo { font-size: 22px; }
+  .lp-top-cta { padding: 0 18px; min-height: 44px; border-radius: var(--radius-sm); background: var(--button-glass); box-shadow: var(--shadow-button); }
+  @supports (animation-timeline: scroll()) {
+    .lp-top::before { opacity: 0; animation: lp-top-in linear both; animation-timeline: scroll(); animation-range: 0 80px; }
+  }
+}
+@keyframes lp-top-in { to { opacity: 1; } }
+@media (hover: hover) and (pointer: fine) { .lp-top-nav a:hover { text-decoration: underline; text-underline-offset: 5px; text-decoration-thickness: 1.5px; } }
+
+/* ---------- buttons: the app's own ---------- */
+.lp-btn {
+  display: inline-block; padding: 13px 20px; border: 0; border-radius: var(--radius-sm); cursor: pointer;
+  background: var(--primary); color: var(--on-primary); font-family: inherit; font-weight: 600; font-size: 16px; line-height: 22px; text-align: center; text-decoration: none; text-wrap: balance;
+  box-shadow: var(--shadow-accent);
+  transition: scale 280ms var(--ease), box-shadow 200ms var(--ease), background-color 150ms ease;
+}
+.lp-btn svg { display: inline-block; vertical-align: -4px; margin-inline-start: 5px; }
+.lp-btn:active { scale: .97; transition-duration: 90ms; }
+.lp-btn-lg { padding: 17px 24px; border-radius: 20px; font-size: 17px; }
+.lp-btn-ghost { background: var(--button-glass); color: var(--ink); box-shadow: var(--shadow-button); }
+.lp :is(a, button, summary):focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+@media (hover: hover) and (pointer: fine) { .lp-btn svg { transition: translate 200ms var(--ease); } .lp-btn:hover svg { translate: 3px 0; } }
+.lp-cta-row { display: flex; flex-wrap: wrap; gap: 12px; }
+@media (max-width: 699px) { .lp-cta-row { flex-direction: column; align-items: stretch; } }
+
+/* ---------- glass card, sections ---------- */
+.lp-card { border-radius: var(--radius); background: var(--card); box-shadow: var(--shadow-low); }
+.lp-section { max-width: var(--lp-max); margin: 0 auto; padding: 46px 20px 0; }
+.lp-section h2 { font-size: 30px; line-height: 1.12; margin: 0 0 14px; }
+@media (min-width: 860px) {
+  .lp-section { padding-top: 104px; }
+  .lp-section h2 { font-size: clamp(36px, 3.7vw, 46px); line-height: 1.08; margin-bottom: 24px; }
+}
+
+/* ---------- pieces of the app, drawn (AppCards.tsx) ----------
+   The same card as in the app, in its own colours, light and dark. Drawn, not photographed:
+   a photo of the app goes out of date, these change with it. */
+.ac { display: block; position: relative; padding: 20px; border-radius: 32px; background: var(--card); box-shadow: var(--shadow-low); color: var(--ink); text-decoration: none; text-align: left; }
+.ac i, .ac em { font-style: normal; }
+a.ac { transition: scale 280ms var(--ease); }
+a.ac:active { scale: .985; transition-duration: 90ms; }
+.ac-evening { background: var(--card-shared); }
+.ac-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 15px; color: var(--muted); }
+.ac-space { display: flex; align-items: center; gap: 7px; }
+.ac-space i { width: 10px; height: 10px; border-radius: 50%; background: var(--lime); }
+.ac-space i.is-crew { background: #FF9F7F; }
+.ac-big { display: block; margin: 10px 0 2px; font-family: var(--font-display); font-weight: 700; font-size: 30px; line-height: 1.2; letter-spacing: -.02em; }
+.ac-when { display: block; font-size: 18px; font-variant-numeric: tabular-nums; }
+/* two evenings and the part they share (the app's Overlap.tsx) */
+.ac-ovl { position: relative; display: grid; gap: 4px; margin-top: 14px; }
+.ac-lane { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 10px; align-items: center; height: 28px; }
+.ac-face { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: 10px; font-weight: 700; line-height: 1; }
+.ac-face.is-a { background: light-dark(#D5CFE3, #55407A); color: light-dark(#3A2270, #E2D0FA); }
+.ac-face.is-j { background: light-dark(#FFE6DC, #4A2D2A); color: light-dark(#8A3517, #FFD3C4); }
+.ac-face.is-n { background: light-dark(#CFEEDD, #1D4A38); color: light-dark(#14523A, #BFEBD3); }
+.ac-face.is-e { background: light-dark(#FFC0D7, #572B3D); color: light-dark(#7A1F47, #FFC9DC); }
+.ac-face.is-m { background: light-dark(#FDEDC5, #45391F); color: light-dark(#6B4B00, #F6DFA4); }
+.ac-bar { height: 20px; border-radius: 10px; -webkit-mask-image: linear-gradient(90deg, transparent, #000 26%, #000 74%, transparent); mask-image: linear-gradient(90deg, transparent, #000 26%, #000 74%, transparent); }
+.is-a > .ac-bar { background: light-dark(#8A7BB0, #7A609F); }
+.is-j > .ac-bar { background: light-dark(#FF9F7F, #A2584A); }
+.ac-both { position: absolute; inset: 0 0 0 34px; }
+.ac-both > b {
+  position: absolute; inset-block: 0; left: 27%; width: 46%; border-radius: 11px; display: grid; place-items: center;
+  background: var(--lime); color: var(--on-lime); font-family: var(--font-display); font-size: 14px; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap;
+  box-shadow: inset 0 1px 0 light-dark(rgba(255, 255, 255, .55), rgba(255, 255, 255, .08)), inset 0 -1px 0 light-dark(rgba(46, 22, 73, .07), rgba(8, 4, 14, .3));
+}
+.ac-both > b::after { content: ""; position: absolute; inset: 3px; border-radius: 8px; border: 1px dashed currentColor; opacity: .38; }
+.ac-acts { display: flex; flex-wrap: wrap; gap: 0 14px; margin-top: 16px; font-size: 16px; font-weight: 600; }
+/* As in the app: side by side while both fit, under each other they are both the width of the card. */
+.ac-acts > * { flex: 1 1 auto; display: flex; align-items: center; justify-content: center; min-height: 48px; }
+.ac-go { gap: 8px; padding: 0 18px; border-radius: 18px; background: var(--primary); color: var(--on-primary); box-shadow: var(--shadow-accent); }
+/* a list, a poll, costs */
+.ac-title { display: flex; align-items: center; gap: 8px; font-family: var(--font-display); font-weight: 700; font-size: 18px; letter-spacing: -.02em; }
+.ac-title em { margin-left: auto; font-family: var(--font-ui); font-weight: 500; font-size: 14px; letter-spacing: 0; color: var(--muted); }
+.ac-rows { display: block; margin-top: 8px; }
+.ac-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 0 12px; min-height: 48px; padding: 7px 0; font-size: 16px; font-weight: 500; }
+.ac-row.is-cost { grid-template-columns: minmax(0, 1fr) auto; }
+.ac-row + .ac-row { border-top: 1px solid var(--hair); }
+.ac-row small { display: block; font-size: 13.5px; font-weight: 400; line-height: 1.3; color: var(--muted); }
+.ac-row > small, .ac-row > b { font-weight: 600; font-size: 15px; font-variant-numeric: tabular-nums; }
+.ac-row > small { font-weight: 400; }
+.ac-box { width: 22px; height: 22px; border-radius: 8px; display: grid; place-items: center; border: 1.5px solid light-dark(#B9ABCB, #6F5D8A); color: var(--on-primary); }
+.ac-row.is-done .ac-box { background: var(--primary); border-color: transparent; color: var(--on-primary); }
+.ac-row.is-done > span { color: var(--muted); text-decoration: line-through; text-decoration-thickness: 1.5px; }
+.ac-vote { display: block; padding: 9px 0; }
+.ac-vote-line { display: flex; justify-content: space-between; gap: 12px; font-size: 16px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.ac-vote-line b { font-weight: 600; }
+.ac-vote small { display: block; font-size: 13.5px; color: var(--muted); }
+.ac-meter { display: block; height: 6px; margin-top: 7px; border-radius: 6px; background: light-dark(rgba(46, 22, 73, .13), rgba(251, 247, 255, .16)); overflow: hidden; }
+.ac-meter i { display: block; height: 100%; border-radius: inherit; background: var(--primary); transform-origin: left; }
+.ac-stamp { float: right; margin: -2px 0 6px 12px; padding: 7px 12px; text-align: center; background: light-dark(#FFE6DC, #4A2D2A); color: light-dark(#8A3517, #FFD3C4); font-size: 11px; font-weight: 700; line-height: 1.2; rotate: 3deg; border-radius: 6px; outline: 1.5px dashed light-dark(rgba(138, 53, 23, .35), rgba(255, 211, 196, .35)); outline-offset: -4px; }
+.ac-stamp b { display: block; font-family: var(--font-display); font-size: 22px; line-height: 1.1; }
+.ac-sum { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.ac-sum > b { font-family: var(--font-display); font-size: 30px; line-height: 1.25; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.ac-sum > small { font-size: 14px; color: var(--muted); }
+
+/* The two evenings slide in from their own sides, and where they meet the shared part fills
+   outwards from the middle: the app's own first meeting (today.css), once, when the page opens. */
+@media (prefers-reduced-motion: no-preference) {
+  .ac-evening .ac-bar { animation: ac-in 620ms var(--ease) 180ms both; }
+  .ac-evening .is-a > .ac-bar { --from: -18%; }
+  .ac-evening .is-j > .ac-bar { --from: 18%; }
+  .ac-evening .ac-both > b { animation: ac-meet 460ms var(--ease) 520ms both; }
+}
+@keyframes ac-in { from { opacity: 0; transform: translateX(var(--from, 0)); } }
+@keyframes ac-meet { from { opacity: 0; clip-path: inset(0 46% round 11px); } to { opacity: 1; clip-path: inset(0 0 round 11px); } }
+
+/* ---------- footer ---------- */
+.lp-foot { max-width: var(--lp-max); margin: 0 auto; padding: 40px 20px calc(20px + env(safe-area-inset-bottom)); display: grid; grid-template-columns: 1fr auto; align-items: center; font-size: 14px; }
+.lp-foot-brand { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-family: var(--font-display); font-weight: 700; font-size: 17px; color: var(--ink); }
+.lp-foot-links { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 0 20px; }
+.lp-foot-links a { display: inline-flex; align-items: center; min-height: 44px; color: var(--ink); font-weight: 500; text-decoration: none; }
+.lp-foot-links a[aria-current="page"] { text-decoration: underline; text-underline-offset: 4px; }
+.lp-foot-links.is-langs { gap: 0 14px; }
+.lp-foot > .lp-muted { grid-row: 1; grid-column: 2; }
+@media (hover: hover) and (pointer: fine) { .lp-foot-links a:hover { text-decoration: underline; text-underline-offset: 4px; } }
+@media (max-width: 859px) { .lp-foot-links.is-uses { display: grid; grid-template-columns: 1fr 1fr; } }
+@media (min-width: 860px) {
+  .lp-foot { padding-top: 96px; padding-bottom: 32px; grid-template-columns: auto 1fr auto; gap: 0 48px; }
+  .lp-foot-links { grid-column: auto; }
+  .lp-foot-links.is-uses { grid-column: 2; }
+  .lp-foot > .lp-muted { grid-column: 3; }
+  .lp-foot-links.is-legal { grid-column: 2; grid-row: 2; }
+  .lp-foot-links.is-langs { grid-column: 3; grid-row: 2; }
+}
+
+/* ---------- pages of text: search pages, privacy, terms, promise, 404 (LegalPage.tsx) ---------- */
+.lp-legal { max-width: 760px; margin: 0 auto; padding: 26px 20px 0; line-height: 1.6; }
+.lp-legal h1 { margin: 0 0 10px; font-size: clamp(30px, 9.2vw, 38px); line-height: 1.08; letter-spacing: -.03em; }
+.lp-legal h2 { font-size: 21px; line-height: 1.25; margin: 30px 0 6px; }
+.lp-legal p, .lp-legal li { margin: 0 0 12px; }
+.lp-legal ul, .lp-legal ol { padding-left: 20px; }
+.lp-legal a:not(.lp-btn, .ac) { color: var(--ink); text-underline-offset: 3px; }
+.lp-lead { font-size: 17px; line-height: 1.5; text-wrap: pretty; }
+.lp-sheet { margin-top: 24px; padding: 24px 20px 14px; border-radius: var(--radius); background: var(--card-thick); box-shadow: var(--shadow-low); }
+.lp-sheet > :first-child, .lp-sheet > :first-child > h2:first-child { margin-top: 0; }
+.lp-intro .lp-cta-row { margin: 18px 0 0; }
+.lp-intro-pic { margin-top: 26px; }
+.lp-english-only { color: var(--muted); font-size: 15px; }
+.lp-legal-draft { padding: 12px 16px; border-radius: var(--radius-sm); background: var(--surface); font-weight: 600; }
+.lp-promise { padding-left: 24px; }
+.lp-promise li::marker { font-weight: 700; }
+.lp-promise h2 { font-size: 19px; margin: 24px 0 4px; }
+@media (min-width: 860px) {
+  .lp-legal { padding-top: 56px; }
+  .lp-legal h1 { font-size: 52px; }
+  .lp-lead { font-size: 19px; }
+  .lp-sheet { padding: 36px 40px 24px; margin-top: 40px; }
+  /* words and a button on the left, the piece of the app they talk about on the right */
+  .lp-legal:has(.lp-intro-pic) { max-width: var(--lp-max); }
+  .lp-intro:has(.lp-intro-pic) { display: grid; grid-template-columns: minmax(0, 1fr) 420px; gap: 0 72px; align-items: center; }
+  .lp-intro:has(.lp-intro-pic) > * { grid-column: 1; }
+  .lp-intro > .lp-intro-pic { grid-column: 2; grid-row: 1 / span 6; margin: 0; }
+  .lp-legal:has(.lp-intro-pic) .lp-sheet { columns: 2; column-gap: 56px; }
+  .lp-sheet > section { break-inside: avoid; }
+}
+
+/* /shifts: two rotas and the evenings in between (RotaOverlap.tsx) */
+.lp-rota { margin: 0; padding: 18px 16px 16px; border-radius: 32px; background: var(--card); box-shadow: var(--shadow-low); }
+.lp-rota-grid { display: grid; gap: 6px; }
+.lp-rota-row { display: grid; grid-template-columns: 76px repeat(7, minmax(0, 1fr)); gap: 3px; align-items: stretch; }
+.lp-rota-who { font-weight: 600; font-size: 14px; line-height: 1.25; display: flex; flex-direction: column; justify-content: center; }
+.lp-rota-who small { font-weight: 400; font-size: 11px; color: var(--muted); }
+.lp-rota-wd { text-align: center; font-size: 12px; font-weight: 600; color: var(--muted); }
+.lp-rota-cell { display: grid; place-items: center; min-height: 36px; border-radius: 10px; font-size: 10.5px; font-weight: 600; text-align: center; line-height: 1.1; padding: 2px; }
+.lp-rota-cell.is-off { background: light-dark(rgba(255, 255, 255, .6), rgba(251, 247, 255, .1)); }
+.lp-rota-cell.is-day, .lp-rota-cell.is-long { background: light-dark(#FFD9C9, #5C3A32); }
+.lp-rota-cell.is-night { background: light-dark(#3F2766, #0F0718); color: #fff; }
+.lp-rota-cell.is-both { background: var(--lime); color: var(--on-lime); font-weight: 700; }
+.lp-rota-cell.is-none { font-weight: 400; }
+.lp-rota figcaption { margin-top: 12px; font-size: 13px; line-height: 1.45; }
+@media (max-width: 519px) {
+  /* phones: each name over its week, so the days get the whole width */
+  .lp-rota-grid { gap: 10px; }
+  .lp-rota-row { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px 3px; }
+  .lp-rota-who { grid-column: 1 / -1; flex-direction: row; align-items: baseline; justify-content: flex-start; gap: 7px; }
+  .lp-rota-who small { font-size: 13px; }
+  .lp-rota-who:empty { display: none; }
+  .lp-rota-cell { font-size: 11.5px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lp *, .lp *::before, .lp *::after { animation: none !important; transition: none !important; scale: none !important; }
+}
+
+/* ---------- Free Together (/t) and guest votes (/vote) ----------
+   Their own page styles are in t/together.css and vote/vote.css; here the parts that meet the sky. */
+.ft.site { --lime-soft: var(--card-shared); --shared: var(--lime); }
+.site .ft-logo { font-weight: 700; letter-spacing: -.02em; }
+.site .ft-main :is(h1, h2) { font-weight: 700; letter-spacing: -.025em; }
+.site .btn { border-radius: var(--radius-sm); font-weight: 600; box-shadow: var(--shadow-accent); }
+.site :is(.btn.secondary, .chip) { background: var(--button-glass); border-color: transparent; box-shadow: var(--shadow-button); }
+.site .btn.secondary { color: var(--ink); }
+.site .chip:is([aria-pressed="true"], [aria-current="true"]) { background: var(--primary); box-shadow: var(--shadow-accent); }
+.site .btn.ghost { box-shadow: none; }
+.site :is(.ft-summary, .ft-wait, .ft-install, .ft-rota) { border-color: transparent; background: var(--card); box-shadow: var(--shadow-low); }
+.site .ft-promise li { background: var(--surface); }
+.site .ft-field :is(input, select), .site .ft-copy input { background: var(--card-thick); border-color: var(--border); }
+/* The send button stays in reach over the week: what runs under it goes soft, and where nothing
+   does you see no bar at all (no tint: the sky itself looks the same blurred). */
+.site .ft-bar { background: none; }
+.site .ft-bar::before { content: ""; position: absolute; inset: -8px 0 0; z-index: -1; pointer-events: none; -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); -webkit-mask-image: linear-gradient(to bottom, transparent, #000 38%); mask-image: linear-gradient(to bottom, transparent, #000 38%); }

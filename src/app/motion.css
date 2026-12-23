@@ -1,87 +1,56 @@
 /*
- * Landing motion (WCW-053), CSS only: no client JS, so the landing bundle is unchanged.
- * Imported after landing.css. Selectors use the .lp-* classes shared by main's landing
- * and the WCW-040/043 redesign, so it keeps working when those land.
- * Reduced motion: landing.css already turns every .lp animation off, and every base
- * style here is the finished, visible state.
+ * Landing motion, CSS only (WCW-053, redrawn for WCW-221). Two rules:
+ * 1. Each drawing plays once, when you scroll to it, and then rests: no loops, no bounce
+ *    (founder rule, WCW-072). playOnce.ts adds .is-armed to what is still below the screen
+ *    after the first scroll, and .is-play when it comes into view.
+ * 2. The base styles are always the finished picture. No script, reduced motion, a deep link
+ *    or a full-page capture never meets an empty gap.
+ * The first screen's own moment, two evenings meeting, is in site.css (.ac-evening).
  */
-
-/* Hero, on load: copy rises in a short stagger, the screen settles in, then the two
-   floating cards arrive in story order (Alex is free → Sat 19:00 confirmed) and
-   keep their gentle bob. */
 @media (prefers-reduced-motion: no-preference) {
-  .lp-poster-copy > * { animation: lp-m-rise 640ms cubic-bezier(.23, 1, .32, 1) both; }
-  .lp-poster-copy > :nth-child(2) { animation-delay: 60ms; }
-  .lp-poster-copy > :nth-child(3) { animation-delay: 120ms; }
-  .lp-poster-copy > :nth-child(4) { animation-delay: 180ms; }
-  .lp-poster-copy > :nth-child(5) { animation-delay: 240ms; }
-  .lp-poster-copy > :nth-child(n + 6) { animation-delay: 300ms; }
-  .lp-tour { animation: lp-m-settle 900ms cubic-bezier(.23, 1, .32, 1) 120ms both; }
-  .lp-float-2 { animation: lp-m-pop 520ms cubic-bezier(.34, 1.56, .64, 1) 700ms both, lp-bob 6s ease-in-out 1.3s infinite; }
-  .lp-float-1 { animation: lp-m-pop 520ms cubic-bezier(.34, 1.56, .64, 1) 1150ms both, lp-bob 5s ease-in-out 1.7s infinite; }
-  .lp-float-1 .lp-float-icon { animation: lp-m-tick 420ms cubic-bezier(.34, 1.56, .64, 1) 1450ms both; }
-  .lp-facts li { animation: lp-m-rise 560ms cubic-bezier(.23, 1, .32, 1) both; }
-  .lp-facts li:nth-child(2) { animation-delay: 60ms; }
-  .lp-facts li:nth-child(3) { animation-delay: 120ms; }
-  .lp-facts li:nth-child(n + 4) { animation-delay: 180ms; }
-}
+  .lp-g-poll p i, .lp-ex-week i, .lp-g-week i { transform-origin: left; }
 
-/* Problem panel, "Live chat → answer" (Plamen 2026-12-16): the group chat plays
-   like a real one, each message typing (dots) then growing into its bubble, your
-   "Sunday?" popping in, the "47 messages later" line, then the real Free Together
-   result lands as the answer. HookPlay.tsx sets the classes:
-   .is-armed hides the pieces (only after a scroll, while the panel is still below
-   the screen), .is-play runs the chat, .is-reveal lands the answer. Without those
-   classes (no JS, reduced motion, full-page capture, deep link) nothing is hidden. */
-@media (prefers-reduced-motion: no-preference) {
-  .lp-hook.is-armed:not(.is-play) :is(.lp-bubble, .lp-hook-count) { opacity: 0; }
-  .lp-hook.is-armed:not(.is-reveal) :is(.lp-hook-reveal, .lp-hook-answer) { opacity: 0; }
+  /* paint a rota, day by day */
+  .is-armed:not(.is-play) .lp-g-rota i { opacity: .2; }
+  .is-play .lp-g-rota i { animation: lp-paint 300ms var(--ease) calc(var(--i) * 26ms) both; }
+  /* the evenings you share light up */
+  .is-armed:not(.is-play) :is([data-on="both"], .lp-story-best) { opacity: 0; }
+  .is-play [data-on="both"] { animation: lp-lit 420ms var(--ease) calc(160ms + var(--n, 0) * 110ms) both; }
+  .is-play .lp-story-best { animation: lp-rise 360ms var(--ease) 460ms both; }
+  /* votes come in, the winner gets its tick */
+  .is-armed:not(.is-play) .lp-g-poll p i { transform: scaleX(0); }
+  .is-play .lp-g-poll p i { animation: lp-grow 520ms var(--ease) both; }
+  .is-play .lp-g-poll p:nth-child(2) i { animation-delay: 90ms; } .is-play .lp-g-poll p:nth-child(3) i { animation-delay: 180ms; }
+  .is-armed:not(.is-play) .is-win b { opacity: 0; }
+  .is-play .is-win b { animation: lp-lit 320ms var(--ease) 460ms both; }
+  /* the share goes over */
+  .is-armed:not(.is-play) .lp-g-owes span { opacity: 0; }
+  .is-play .lp-g-owes span { animation: lp-pay 480ms var(--ease) 200ms both; }
+  /* a print lands on the table */
+  .is-armed:not(.is-play) .lp-g-photo figure { opacity: 0; }
+  .is-play .lp-g-photo figure { animation: lp-print 520ms var(--ease) 100ms both; }
 
-  .lp-hook.is-play .lp-bubble:not(.is-me) {
-    animation: lp-c-in 220ms cubic-bezier(.23, 1, .32, 1) var(--d) both,
-      lp-c-grow 380ms cubic-bezier(.23, 1, .32, 1) calc(var(--d) + 640ms) both;
-  }
-  .lp-hook.is-play .lp-bubble:not(.is-me) .lp-bubble-body { animation: lp-c-text 240ms ease-out calc(var(--d) + 700ms) both; }
-  .lp-hook.is-play .lp-typing { animation: lp-c-dots 640ms linear var(--d); }
-  .lp-hook.is-play .lp-typing i { animation: lp-c-bounce 600ms ease-in-out var(--d) 2; }
-  .lp-hook.is-play .lp-typing i:nth-child(2) { animation-delay: calc(var(--d) + 120ms); }
-  .lp-hook.is-play .lp-typing i:nth-child(3) { animation-delay: calc(var(--d) + 240ms); }
-  .lp-hook.is-play .lp-bubble.is-me { transform-origin: 100% 100%; animation: lp-c-send 300ms cubic-bezier(.23, 1, .32, 1) var(--d) both; }
-  .lp-hook.is-play .lp-hook-count { animation: lp-m-rise 480ms cubic-bezier(.23, 1, .32, 1) 4700ms both; }
-
-  /* The payoff: the only overshoot in the panel. */
-  .lp-hook.is-reveal .lp-hook-reveal { animation: lp-c-boom 760ms cubic-bezier(.34, 1.56, .64, 1) both; }
-  .lp-hook.is-reveal .lp-hook-reveal::before { animation: lp-c-flash 1100ms cubic-bezier(.23, 1, .32, 1) both; }
-  .lp-hook.is-reveal .lp-hook-answer { animation: lp-m-rise 520ms cubic-bezier(.23, 1, .32, 1) 360ms both; }
-}
-
-@keyframes lp-c-in { from { opacity: 0; transform: translateY(8px); } }
-/* A small "typing" pill in the bubble's corner grows into the whole message. */
-@keyframes lp-c-grow { from { clip-path: inset(0 calc(100% - 64px) calc(100% - 33px) 0 round 16px); } to { clip-path: inset(0 0 0 0 round 0); } }
-@keyframes lp-c-text { from { opacity: 0; } }
-@keyframes lp-c-dots { from, to { opacity: 1; } }
-@keyframes lp-c-bounce { 0%, 60%, 100% { transform: translateY(0); } 30% { transform: translateY(-4px); } }
-@keyframes lp-c-send { from { opacity: 0; transform: translateY(10px) scale(.94); } }
-@keyframes lp-c-boom { from { opacity: 0; transform: translateY(56px) scale(.86); } }
-@keyframes lp-c-flash { from { opacity: 0; transform: scale(.4); } 40% { opacity: 1; transform: scale(1.25); } }
-
-/* No scroll-driven reveals (landing rework 2026-12-16): content off screen is
-   always painted, so full-page captures and anchor jumps never show gaps. */
-
-@keyframes lp-m-rise { from { opacity: 0; transform: translateY(16px); } }
-@keyframes lp-m-settle { from { opacity: 0; transform: translateY(24px) scale(.97); } }
-@keyframes lp-m-pop { from { opacity: 0; transform: translateY(8px) scale(.9); } }
-@keyframes lp-m-tick { from { transform: scale(.6) rotate(-12deg); } }
-
-/* Homepage demo (WCW-195, LandingDemo.tsx): the example chat plays once when it scrolls into
-   view, then the one link lands. Armed only after a scroll while the panel is still below the
-   screen (HookPlay pattern): no JS, reduced motion, deep links and full-page captures see it
-   finished. The reveal itself is a state change, with a small pop on the shared evenings. */
-@media (prefers-reduced-motion: no-preference) {
+  /* Homepage demo (LandingDemo.tsx): the example chat plays like a real one, then the one link lands. */
   .lp-demo.is-armed:not(.is-play) :is(.lp-demo-bubble, .lp-demo-count, .lp-demo-link) { opacity: 0; }
-  .lp-demo.is-play .lp-demo-bubble { animation: lp-c-send 320ms cubic-bezier(.23, 1, .32, 1) var(--d) both; }
-  .lp-demo.is-play .lp-demo-count { animation: lp-m-rise 420ms cubic-bezier(.23, 1, .32, 1) 2000ms both; }
-  .lp-demo.is-play .lp-demo-link { animation: lp-c-boom 640ms cubic-bezier(.34, 1.56, .64, 1) 2600ms both; }
-  .lp-demo-grid [data-both] { animation: lp-m-tick 380ms cubic-bezier(.34, 1.56, .64, 1) both; }
-  .lp-demo-best { animation: lp-m-rise 420ms cubic-bezier(.23, 1, .32, 1) both; }
+  .lp-demo.is-play .lp-demo-bubble { animation: lp-rise 340ms var(--ease) var(--d) both; }
+  .lp-demo.is-play .lp-demo-count { animation: lp-rise 380ms var(--ease) 2000ms both; }
+  .lp-demo.is-play .lp-demo-link { animation: lp-rise 420ms var(--ease) 2500ms both; }
+  /* The answer: your partner's days open one after the other, then lime spreads over the evening
+     you share, on your row and theirs (what was there stays under it), then the words. */
+  .lp-demo-grid .lp-demo-cell:not([data-sealed]) { transition: background-color 240ms ease calc(var(--i) * 45ms); }
+  .lp-demo-cell:not([data-sealed])::after { transition: opacity 240ms ease calc(var(--i) * 45ms); }
+  .lp-demo-cell:not([data-sealed]) > :is(svg, i) { animation: lp-open 260ms var(--ease) calc(var(--i) * 45ms + 60ms) both; }
+  .lp-demo-grid .lp-demo-cell[data-both] { background-color: light-dark(#FFC3AC, #7A4A3E); }
+  .lp-demo-day[data-both] { animation: lp-was 780ms linear both; }
+  .lp-demo-grid [data-both]::before { content: ""; position: absolute; inset: -.5px; z-index: -1; border-radius: inherit; background: var(--lime); animation: lp-spread 360ms var(--ease) 420ms both; }
+  .lp-demo-best { animation: lp-rise 420ms var(--ease) 560ms both; }
 }
+@keyframes lp-paint { from { opacity: .2; transform: scale(.72); } }
+@keyframes lp-lit { from { opacity: 0; transform: scale(.8); } }
+@keyframes lp-grow { from { transform: scaleX(0); } }
+@keyframes lp-pay { from { opacity: 0; transform: translateX(-16px); } }
+@keyframes lp-open { from { opacity: 0; scale: .5; } }
+@keyframes lp-was { from, 59% { background-color: var(--primary); color: var(--on-primary); } 60% { color: var(--on-lime); } 99% { background-color: var(--primary); } }
+@keyframes lp-spread { from { clip-path: circle(0 at 50% 50%); } to { clip-path: circle(72% at 50% 50%); } }
+@keyframes lp-print { from { opacity: 0; transform: rotate(-9deg) translateY(14px); } }
+@keyframes lp-rise { from { opacity: 0; transform: translateY(10px); } }

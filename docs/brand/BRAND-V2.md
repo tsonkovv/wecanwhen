@@ -35,5 +35,12 @@ One line-icon set, `src/components/Icon.tsx`: a 24 px grid, 1.75 px stroke, roun
 ## Voice
 Tagline: "Find time. Make plans. Do life together." Campaign line: "Finally out of the group chat."
 
+## Website (WCW-D135)
+Everything outside the app wears the app's look: the same four glows behind the page and glass cards on top. What the pages share lives in `src/app/site.css` (class `.site`); the home page's own parts in `src/app/landing.css`, its motion in `src/app/motion.css`.
+- Pictures are the app's own cards, drawn from the page's words (`src/components/landing/AppCards.tsx`), never screenshots: right in every language and in dark. Fictional people only.
+- Lime is only ever time you share. One main button per screen.
+- A drawing plays once, when you reach it, and always ends finished (`playOnce.ts`).
+- Check a change with `e2e/site-look.cjs`: it looks for words on top of words and over the edge of a card at 320 to 1280 px in five languages.
+
 ## Photos
 Put licensed photos in `public/images/`: `hero.jpg`, `couples.jpg`, `households.jpg`, `friends.jpg`, `travel.jpg`. Landscape, at least 1600 px wide for the hero and 600 px for the cards, under 400 KB each. Until a photo is added, the brand gradient shows. No identifiable private people without consent.
