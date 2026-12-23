@@ -36,7 +36,7 @@
 .lp-story-name { align-self: end; display: flex; align-items: baseline; justify-content: space-between; gap: 8px; font-family: var(--font-display); font-weight: 700; font-size: 17.5px; line-height: 1.2; letter-spacing: -.02em; color: var(--ink); }
 .lp-story-name small { font-family: var(--font-ui); font-weight: 500; font-size: 13px; letter-spacing: 0; color: var(--muted); }
 .lp-story-say { align-self: start; font-size: 14.5px; line-height: 1.35; color: var(--muted); text-wrap: pretty; }
-.lp-story-best { display: none; width: max-content; margin-top: 6px; padding: 3px 9px; border-radius: 999px; background: var(--lime); color: var(--on-lime); font-size: 12px; font-weight: 700; font-style: normal; white-space: nowrap; }
+.lp-story-best { display: none; width: max-content; margin-top: 6px; padding: 3px 9px; border-radius: 12px; max-width: 100%; background: var(--lime); color: var(--on-lime); font-size: 12px; font-weight: 700; font-style: normal; }
 .lp-g-scene { grid-row: 1 / 3; align-self: center; display: grid; align-content: center; min-width: 0; font-style: normal; }
 .lp-g-scene i { font-style: normal; }
 /* a painted rota: early, late, night, off */
@@ -55,17 +55,17 @@
 /* paper: a poll, a receipt, a print */
 .lp-g-poll, .lp-g-bill, .lp-g-photo figure { background: light-dark(#FFFFFF, #34264A); color: var(--ink); box-shadow: 0 1px 2px light-dark(rgba(46, 22, 73, .08), rgba(8, 4, 14, .45)), 0 8px 18px -12px light-dark(rgba(46, 22, 73, .5), rgba(8, 4, 14, .8)); }
 .lp-g-poll { gap: 5px; padding: 8px 10px; border-radius: 14px; }
-.lp-g-poll p { margin: 0; display: grid; grid-template-columns: auto minmax(12px, 1fr) 16px; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 600; line-height: 1.3; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.lp-g-poll p { margin: 0; display: grid; grid-template-columns: auto minmax(8px, 1fr) 16px; align-items: center; gap: 5px; font-size: 11.5px; font-weight: 600; line-height: 1.3; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .lp-g-poll p i { height: 8px; border-radius: 4px; background: light-dark(#E3D8F2, #56437A); }
 .lp-g-poll p b { width: 16px; height: 16px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; font-weight: 600; color: var(--muted); }
 .lp-g-poll .is-win i, .lp-g-poll .is-win b { background: var(--primary); }
 .lp-g-poll .is-win b { color: var(--on-primary); }
-.lp-g-bill { padding: 8px 10px 12px; gap: 6px; border-radius: 12px 12px 0 0;
+.lp-g-bill { padding: 8px 9px 12px; gap: 6px; border-radius: 12px 12px 0 0;
   -webkit-mask: linear-gradient(#000 0 0) top / 100% calc(100% - 6px) no-repeat, radial-gradient(circle at 50% 0, #000 5.6px, transparent 6.1px) bottom left / 12px 6px round no-repeat;
   mask: linear-gradient(#000 0 0) top / 100% calc(100% - 6px) no-repeat, radial-gradient(circle at 50% 0, #000 5.6px, transparent 6.1px) bottom left / 12px 6px round no-repeat; }
 .lp-g-bill p { margin: 0; display: flex; align-items: center; justify-content: space-between; gap: 4px; font-size: 12.5px; font-weight: 600; min-width: 0; }
-.lp-g-bill p:first-child { padding-bottom: 6px; border-bottom: 1.5px dashed var(--border); }
-.lp-g-bill p:first-child b { font-family: var(--font-display); font-weight: 700; font-size: 13.5px; letter-spacing: -.02em; white-space: nowrap; }
+.lp-g-bill p:first-child { flex-wrap: wrap; row-gap: 0; padding-bottom: 6px; border-bottom: 1.5px dashed var(--border); }
+.lp-g-bill p:first-child b { margin-left: auto; font-family: var(--font-display); font-weight: 700; font-size: 13.5px; letter-spacing: -.02em; white-space: nowrap; }
 .lp-g-bill .lp-g-owes { justify-content: center; gap: 4px; }
 .lp-g-owes i { flex: none; width: 21px; height: 21px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 11px; background: light-dark(#D5CFE3, #55407A); color: light-dark(#3A2270, #E2D0FA); }
 .lp-g-owes i:last-child { background: light-dark(#FFE6DC, #4A2D2A); color: light-dark(#8A3517, #FFD3C4); }

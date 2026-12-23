@@ -194,6 +194,8 @@ const wide = { viewport: { width: 1440, height: 900 }, locale: 'en-GB', timezone
     const bad = [];
     for (const at of ['/?lang=en&lp=demo', '/cs?lp=demo', '/pl?lp=demo', '/uk?lp=demo', '/bg?lp=demo', '/shifts', '/split-trip-costs']) {
       await p.goto(B + at, { waitUntil: 'networkidle' });
+      // measure the page's own fonts, not the wider stand-in shown until they arrive
+      await p.evaluate(async () => { await Promise.all([...document.fonts].filter((f) => f.status === 'loading').map((f) => f.loaded.catch(() => {}))); await document.fonts.ready; });
       const c = await clashes(p); if (c.length) bad.push(`${at}: ${c.slice(0, 3).join(', ')}`);
     }
     ok(bad.length === 0, `${width} px, five languages: no words on top of others, over the edge of a card or hidden (${bad.join(' | ')})`);
