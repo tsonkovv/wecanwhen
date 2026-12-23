@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Two-phone sync + invite e2e (e2e/sync.cjs) against a LOCAL Supabase stack (WCW-009).
+# Two-phone e2e (e2e/sync.cjs: sync + invite, e2e/costs-two.cjs: costs, WCW-217) against a LOCAL Supabase stack (WCW-009).
 # Never touches the live project. Needs Docker. Applies every migration in supabase/migrations,
 # makes two fictional password users, builds the site against the local stack, serves it and
 # runs the test. Leaves the stack running for re-runs; stop it with `npx supabase stop`.
-#   bash scripts/e2e-sync-local.sh
+#   bash scripts/e2e-sync-local.sh [sync] [costs-two]     (default: both)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -31,14 +31,16 @@ for u in alex sam; do
     -H 'content-type: application/json' -d "{\"email\":\"e2e-$u@example.test\",\"password\":\"$PASS\",\"email_confirm\":true}"
 done
 
-NEXT_PUBLIC_SUPABASE_URL="$API" NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY="$PUB" npm run build:release >/dev/null
+NEXT_PUBLIC_COSTS_TOGETHER=beta NEXT_PUBLIC_SUPABASE_URL="$API" NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY="$PUB" npm run build:release >/dev/null
 node scripts/serve-static.mjs out 3100 >/dev/null 2>&1 &
 SERVER=$!
 trap 'kill $SERVER 2>/dev/null' EXIT
 sleep 1
 
 # Local stack and site are on localhost: keep any HTTPS proxy out of the way.
-env -u HTTPS_PROXY -u https_proxy -u HTTP_PROXY -u http_proxy \
-  BASE_URL=http://localhost:3100 SB_URL="$API" SB_KEY="$PUB" \
-  E2E_A=e2e-alex@example.test E2E_B=e2e-sam@example.test E2E_PASSWORD="$PASS" \
-  node e2e/sync.cjs
+for t in ${@:-sync costs-two}; do
+  env -u HTTPS_PROXY -u https_proxy -u HTTP_PROXY -u http_proxy \
+    BASE_URL=http://localhost:3100 SB_URL="$API" SB_KEY="$PUB" \
+    E2E_A=e2e-alex@example.test E2E_B=e2e-sam@example.test E2E_PASSWORD="$PASS" \
+    node "e2e/$t.cjs"
+done

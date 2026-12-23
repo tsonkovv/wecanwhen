@@ -109,9 +109,9 @@ jobs:
       # WeCanEat (WCW-212, WCW-D127): hidden when unset. Repository variable NEXT_PUBLIC_WECANEAT=beta shows it
       # (founder's call); clear it and release again to hide it (src/lib/domain/mealFlag.ts). Saved meals stay.
       NEXT_PUBLIC_WECANEAT: ${{ vars.NEXT_PUBLIC_WECANEAT }}
-      # Costs without the debt talk (WCW-217, WCW-D131): hidden when unset. Repository variable
-      # NEXT_PUBLIC_COSTS_TOGETHER=beta shows it (founder's call); clear it and release again to hide it.
-      NEXT_PUBLIC_COSTS_TOGETHER: ${{ vars.NEXT_PUBLIC_COSTS_TOGETHER }}
+      # Costs without the debt talk (WCW-217, WCW-D131): on since Plamen's yes of 2026-12-23. Rollback =
+      # repository variable NEXT_PUBLIC_COSTS_TOGETHER=off, then release again.
+      NEXT_PUBLIC_COSTS_TOGETHER: ${{ vars.NEXT_PUBLIC_COSTS_TOGETHER || 'beta' }}
     steps:
       - uses: actions/checkout@v4
         with:

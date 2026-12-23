@@ -3,8 +3,8 @@
  * ideas that fit the free time and the money, and what an hour together cost.
  * Pure: callers pass the clock and the data. No framework imports.
  *
- * NEXT_PUBLIC_COSTS_TOGETHER=beta shows it; anything else (the default, so every release
- * build until the founder says otherwise) hides it. Costs already saved stay as they are.
+ * NEXT_PUBLIC_COSTS_TOGETHER=beta shows it (release.yml sets that since 2026-12-23); anything
+ * else hides it. Costs already saved stay as they are.
  */
 import { msg } from "../i18n/msg";
 import type { Currency } from "./money";
