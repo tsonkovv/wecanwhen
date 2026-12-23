@@ -89,6 +89,7 @@ const json = (route, body, status = 200) => route.fulfill({ status, contentType:
   // Pro / Free switch (WCW-110): Pro rows fall away, Free's take their place, and come back on Pro.
   const proRow = p.getByText('A shared monthly budget that updates live');
   ok(await proRow.isVisible(), 'Pro page lists what Pro includes');
+  ok(await p.getByText('Ten more profile pictures, printed in gold').isVisible(), 'and names the gold profile pictures (WCW-218)');
   await p.getByRole('radio', { name: 'Free' }).click({ force: true });
   ok(await p.locator('.pro-compare[data-falling]').count() === 1, 'switching to Free: the Pro rows fall away first');
   await p.getByText('Your personal space, always free').waitFor({ timeout: 3000 });
