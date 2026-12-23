@@ -2,8 +2,7 @@ import { notFound } from "next/navigation";
 import { Landing } from "@/components/landing/Landing";
 import { landingMetadata } from "@/lib/site/meta";
 import { isSiteLang, SITE_LANGS } from "@/lib/site/t";
-import "@astryxdesign/core/reset.css";
-import "@astryxdesign/core/astryx.css";
+import "../site.css";
 import "../landing.css";
 import "../motion.css";
 

@@ -13,15 +13,15 @@ export function SiteFooter({ lang = "en" }: { lang?: SiteLang }) {
   return (
     <footer className="lp-foot">
       <span className="lp-foot-brand"><img src="/brand/mark.svg" alt="" width={28} height={23} /> {BRAND.wordmark}</span>
-      <nav className="lp-foot-links" aria-label={t("Use it for")}>
+      <nav className="lp-foot-links is-uses" aria-label={t("Use it for")}>
         {INTENT_LINKS.map((l) => <Link key={l.href} href={l.href} hrefLang="en">{l.label}</Link>)}
       </nav>
-      <nav className="lp-foot-links" aria-label={t("Footer")}>
+      <nav className="lp-foot-links is-legal" aria-label={t("Footer")}>
         <Link href="/privacy">{t("Privacy")}</Link>
         <Link href="/terms">{t("Terms")}</Link>
         <a href={feedbackHref}>{t("Send feedback")}</a>
       </nav>
-      <nav className="lp-foot-links" aria-label={t("Language")}>
+      <nav className="lp-foot-links is-langs" aria-label={t("Language")}>
         {SITE_LANGS.map((l) => (
           <a key={l} href={l === "en" ? "/?lang=en" : SITE_LANG_INFO[l].path} hrefLang={SITE_LANG_INFO[l].tag} lang={l} aria-current={l === lang ? "page" : undefined}>{SITE_LANG_INFO[l].name}</a>
         ))}

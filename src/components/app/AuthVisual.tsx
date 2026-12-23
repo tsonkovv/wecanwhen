@@ -1,16 +1,16 @@
 /**
  * Visuals for the sign-up screen (WCW-043): real WeCanWhen screens (captured
- * from fictional demo data by scripts/landing-screens.mjs) plus small brand
+ * from fictional demo data by scripts/app-screens.mjs) plus small brand
  * chips, so the first screen shows what you get, not just a form.
  * Phones: a compact "peek" above the card. Wide screens: a side panel (Astryx
  * Login Split pattern) with the screen and three reasons to sign up.
  */
 import { Icon, type IconName } from "@/components/Icon";
 import { activeLang, msg, tr, trNode, useI18n } from "@/lib/i18n";
-import { screenSrc } from "@/components/landing/AppScreen";
+import { screenSrc, type APP_SCREENS } from "@/lib/appScreens";
 import "./auth.css";
 
-function Screen({ name, alt }: { name: string; alt: string }) {
+function Screen({ name, alt }: { name: (typeof APP_SCREENS)[number]; alt: string }) {
   useI18n(); // re-render when the app language arrives, so the screen matches it
   const lang = activeLang();
   return (

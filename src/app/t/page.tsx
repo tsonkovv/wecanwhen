@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { FreeTogether } from "@/components/together/FreeTogether";
 import { BRAND } from "@/lib/brand";
 import "./together.css";
+import "../site.css";
 
 // The week itself is in the link's #fragment, which browsers never send to the server,
 // so this prerendered page is the same for everyone and link previews show no names.

@@ -3,6 +3,7 @@ import { GuestVote } from "@/components/vote/GuestVote";
 import { BRAND } from "@/lib/brand";
 import "../t/together.css";
 import "./vote.css";
+import "../site.css";
 
 // The poll's token is in the link's #fragment, which browsers never send to the server,
 // so this prerendered page is the same for everyone and link previews show no question.

@@ -75,19 +75,19 @@ const COUPLE = '00000000-0000-4000-8000-0000000000c2';
 
   // Landing (site brief 2026-12-19): the no-sign-up link first, sign-up second, no demo.
   await p.goto(B + '/', { waitUntil: 'networkidle' });
-  const link = p.locator('.lp-poster .lp-cta-row a').first();
+  const link = p.locator('.lp-hero .lp-btn').first();
   ok((await link.textContent()).includes('Make my free-time link') && /^\/t(\?ab=(demo|control))?$/.test(await link.getAttribute('href')), 'hero leads with "Make my free-time link" to /t');
   ok(await link.isVisible() && (await link.boundingBox()).y + 56 <= 844, 'that button is on the first phone screen, no scrolling');
-  // Simplify item 1 (WCW-185): one main button; sign-in stays a small visible line under it; sign-up is Free in Pricing.
-  ok(await p.locator('.lp-poster .lp-cta-row a').count() === 1, 'one main button in the hero');
-  const signin = p.locator('.lp-poster .lp-account-line a');
-  ok(await signin.isVisible() && (await signin.textContent()).trim() === 'Sign in' && (await signin.getAttribute('href')) === '/app?mode=signin', 'small "Already have an account? Sign in" line under it');
+  // One main button (WCW-185); Sign in is the top bar on the first screen and a small line under the last button (WCW-D135); sign-up is Free in Pricing.
+  ok(await p.locator('.lp-hero .lp-btn').count() === 1, 'one main button in the hero');
+  const signin = p.locator('.lp-final .lp-account-line a');
+  ok((await signin.textContent()).trim() === 'Sign in' && (await signin.getAttribute('href')) === '/app?mode=signin', 'small "Already have an account? Sign in" line under the last button');
   const cta = p.locator('#pricing .lp-plan a:has-text("Start free")');
   ok((await cta.getAttribute('href')) === '/app', 'sign-up is "Start free" on the Free plan');
   ok(await p.getByText('Try the demo').count() === 0, 'no "Try the demo" on the landing');
   ok((await p.locator('.lp-top').getByRole('link', { name: 'Sign in', exact: true }).getAttribute('href')) === '/app?mode=signin', 'the top bar is Sign in, not a second Sign up');
   ok(await p.locator('.lp-top').getByRole('link', { name: 'Sign up' }).count() === 0, 'one sign-up on the first screen');
-  ok(await p.locator('.lp-poster .lp-get').count() === 0, 'no install prompt in the hero (it comes after the first link)');
+  ok(await p.locator('.lp-hero .lp-get').count() === 0, 'no install prompt in the hero (it comes after the first link)');
 
   // First run: sign-up is the focus.
   await cta.click();

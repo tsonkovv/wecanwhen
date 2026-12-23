@@ -5,10 +5,11 @@ import { SITE_LANG_INFO, sitePrice, type SiteLang } from "@/lib/site/t";
 import { useSiteT } from "./SiteLang";
 import { useLifetimeOffer } from "./useLifetimeOffer";
 import { notePlanPick } from "./planPick";
+import { PlanCard, type PlanId } from "./PlanCard";
 
 /**
- * The founding lifetime offer in Pricing, drawn as a paper ticket (the same paper
- * family as the invite cards). Facts only from WCW-D89 and the lifetime terms
+ * The founding lifetime offer in Pricing, the third plan, on cream glass (WCW-D135; it was a
+ * paper ticket). Facts only from WCW-D89 and the lifetime terms
  * Plamen approved (PR 257): one payment, Pro for one group while WeCanWhen runs,
  * new Pro features included, 300 groups, ends 31 March, 14-day refund if Pro unused.
  * No sales number is shown (WCW-D129); the server's count still sets the price step.
@@ -21,7 +22,7 @@ import { notePlanPick } from "./planPick";
  */
 const SHOW_COUNT: boolean = false;
 
-export function LifetimeTicket({ currency }: { currency: LadderCurrency }) {
+export function LifetimeTicket({ currency, more, open, onOpen }: { currency: LadderCurrency; more: string; open: boolean; onOpen: (id: PlanId | null) => void }) {
   const { lang, t } = useSiteT();
   const o = useLifetimeOffer(currency);
   if (!o.open) return null;
@@ -29,36 +30,30 @@ export function LifetimeTicket({ currency }: { currency: LadderCurrency }) {
   const price = keep(sitePrice(lang, currency, o.amount));
   const later = keep(sitePrice(lang, currency, LADDER_PRICES[currency].foundingLifetime));
   const fmt = (n: number) => new Intl.NumberFormat(SITE_LANG_INFO[lang].tag).format(n);
-  const filled = o.sold === null ? 0 : Math.min(1, Math.max(0, 1 - o.leftAtPrice / o.stepSize));
   return (
-    <article id="lifetime" className="lp-ticket" aria-labelledby="lp-ticket-title">
-      <div className="lp-ticket-stub">
+    <PlanCard id="life" more={more} anchor="lifetime" open={open} onOpen={onOpen} className="lp-plan-life lp-ticket"
+      head={<>
         {/* Pricing dispatch 2026-12-19: "Founding patron" framing; the plan stays the founding lifetime. */}
-        <p className="lp-ticket-kicker">{t("Founding lifetime")}</p>
-        <h3 id="lp-ticket-title">{t("Founding patron")}</h3>
-        <p className="lp-ticket-price"><span>{price}</span><small>{t("once")}</small></p>
+        <h3>{t("Founding patron")}</h3>
+        <p className="lp-price lp-ticket-price">{price}<small>{t("once")}</small></p>
         <p className="lp-ticket-step">
+          <b>{t("Founding lifetime")}.</b>{" "}
           {o.early
             ? t("For the first {count} groups. Then {price}.", { count: o.stepSize, price: later })
             : t("Only {cap} groups in all.", { cap: fmt(FOUNDING_LIFETIME_CAP) })}
         </p>
-        {SHOW_COUNT && o.sold !== null && o.stepSize > o.leftAtPrice && (
-          <div className="lp-ticket-count">
-            <span className="lp-ticket-meter" aria-hidden="true"><i style={{ transform: `scaleX(${filled})` }} /></span>
-            <span>{t("{sold} of {count} founding lifetime claimed", { sold: fmt(o.stepSize - o.leftAtPrice), count: fmt(o.stepSize) })}</span>
-          </div>
-        )}
-      </div>
-      <div className="lp-ticket-body">
-        <p className="lp-ticket-lead">{t("Pay once. Pro for your group for as long as WeCanWhen runs, new Pro features included.")}</p>
-        <p className="lp-ticket-ends">{t("Ends {date}. No extension.", { date: endsLabel(lang) })}</p>
-        <Link href="/app/pro?plan=lifetime" className="lp-btn lp-btn-ink" onClick={() => notePlanPick("lifetime")}>{t("Get founding lifetime")}</Link>
-        <p className="lp-ticket-small">
-          {t("Sign up free, pick your group and pay once. Or try Pro free for 7 days first. 14-day refund if you haven’t used Pro.")}{" "}
-          <Link href="/terms#lifetime">{t("Lifetime terms")}</Link>
-        </p>
-      </div>
-    </article>
+      </>}
+      go={<Link href="/app/pro?plan=lifetime" className="lp-btn lp-btn-ghost" onClick={() => notePlanPick("lifetime")}>{t("Get founding lifetime")}</Link>}>
+      {SHOW_COUNT && o.sold !== null && o.stepSize > o.leftAtPrice && (
+        <p className="lp-ticket-count">{t("{sold} of {count} founding lifetime claimed", { sold: fmt(o.stepSize - o.leftAtPrice), count: fmt(o.stepSize) })}</p>
+      )}
+      <p className="lp-ticket-lead">{t("Pay once. Pro for your group for as long as WeCanWhen runs, new Pro features included.")}</p>
+      <p className="lp-ticket-ends">{t("Ends {date}. No extension.", { date: endsLabel(lang) })}</p>
+      <p className="lp-ticket-small lp-muted">
+        {t("Sign up free, pick your group and pay once. Or try Pro free for 7 days first. 14-day refund if you haven’t used Pro.")}{" "}
+        <Link href="/terms#lifetime">{t("Lifetime terms")}</Link>
+      </p>
+    </PlanCard>
   );
 }
 

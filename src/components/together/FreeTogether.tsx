@@ -158,7 +158,7 @@ export function FreeTogether({ before }: { before?: BeforeTexts } = {}) {
 function Shell({ children }: { children: React.ReactNode }) {
   const { tr, trc, trNode } = useI18n();
   return (
-    <div className="ft">
+    <div className="ft site">
       <header className="ft-top">
         <Link href="/" className="ft-logo" aria-label={tr("{brand} home", { brand: BRAND.name })}>
           <img src="/brand/mark.svg" alt="" width={34} height={29} />

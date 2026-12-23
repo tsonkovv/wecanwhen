@@ -18,38 +18,46 @@ export const metadata: Metadata = {
 
 export default function Shifts() {
   return (
-    <LegalPage title="Opposite shifts? Find the hours you’re both off." draft={false}>
-      <CountView step="shifts_viewed" />
-      <p className="lp-lead">
-        Nurses, chefs, firefighters, warehouse and factory crews: when your rota and theirs never line up, “when are
-        we both free?” takes a week of messages. {BRAND.name} does it in a minute.
-      </p>
-      <RotaOverlap />
-      <div className="lp-cta-row">
-        <Link href="/app/find-time" className="lp-btn">Add my rota</Link>
-        <Link href="/t?from=shifts" className="lp-btn lp-btn-ghost">Send them a 30-second link</Link>
-      </div>
-
-      <h2>Pick your rota once</h2>
-      <p>Choose your pattern and the first day of your cycle. We fill the next four weeks of busy shifts and free days for you. Days you already filled in are left alone, and one tap undoes it.</p>
-      <ul>
-        {ROTATIONS.map((r) => <li key={r.id}><strong>{r.label}</strong>: {r.hint}.</li>)}
-      </ul>
-
-      <h2>Nights that cross midnight, done right</h2>
-      <p>A 19:00 to 07:00 night counts as busy into the next morning, including the nights the clocks change.</p>
-
-      <h2>They don’t need the app</h2>
-      <p>Send your partner one link. They tap when they’re free, no app and no sign-up, and you both see the overlap the moment they answer.</p>
-
-      <h2>Only free or busy is shared</h2>
-      <p>Your rota pattern isn’t saved anywhere: it only fills in your week. People in your space see free or busy, never where you work or what the shift is. Importing your work calendar reads only the times, never the titles.</p>
-
-      <h2>Free</h2>
-      <p>Rota templates, Find time and the link are free. No ads, ever.</p>
-      <div className="lp-cta-row">
-        <Link href="/app/find-time" className="lp-btn">Try it with your rota</Link>
-      </div>
+    <LegalPage title="Opposite shifts? Find the hours you’re both off." draft={false} intro={<>
+        <CountView step="shifts_viewed" />
+        <p className="lp-lead">
+          Nurses, chefs, firefighters, warehouse and factory crews: when your rota and theirs never line up, “when are
+          we both free?” takes a week of messages. {BRAND.name} does it in a minute.
+        </p>
+        <div className="lp-cta-row">
+          <Link href="/app/find-time" className="lp-btn">Add my rota</Link>
+          <Link href="/t?from=shifts" className="lp-btn lp-btn-ghost">Send them a 30-second link</Link>
+        </div>
+        <div className="lp-intro-pic">
+          <RotaOverlap />
+        </div>
+      </>}>
+      <section>
+        <h2>Pick your rota once</h2>
+        <p>Choose your pattern and the first day of your cycle. We fill the next four weeks of busy shifts and free days for you. Days you already filled in are left alone, and one tap undoes it.</p>
+        <ul>
+          {ROTATIONS.map((r) => <li key={r.id}><strong>{r.label}</strong>: {r.hint}.</li>)}
+        </ul>
+      </section>
+      <section>
+        <h2>Nights that cross midnight, done right</h2>
+        <p>A 19:00 to 07:00 night counts as busy into the next morning, including the nights the clocks change.</p>
+      </section>
+      <section>
+        <h2>They don’t need the app</h2>
+        <p>Send your partner one link. They tap when they’re free, no app and no sign-up, and you both see the overlap the moment they answer.</p>
+      </section>
+      <section>
+        <h2>Only free or busy is shared</h2>
+        <p>Your rota pattern isn’t saved anywhere: it only fills in your week. People in your space see free or busy, never where you work or what the shift is. Importing your work calendar reads only the times, never the titles.</p>
+      </section>
+      <section>
+        <h2>Free</h2>
+        <p>Rota templates, Find time and the link are free. No ads, ever.</p>
+        <div className="lp-cta-row">
+          <Link href="/app/find-time" className="lp-btn">Try it with your rota</Link>
+        </div>
+      </section>
     </LegalPage>
   );
 }

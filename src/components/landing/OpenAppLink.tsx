@@ -19,7 +19,7 @@ export function OpenAppLink({ className, fresh, short = false }: { className?: s
   // Top bar (Plamen 2026-12-17): new visitors already see "Create your free account" in the hero,
   // so the top bar is for people who have an account: Sign in, not a second Sign up.
   if (short && !returning && cloudEnabled && !fresh) {
-    return <Link href="/app?mode=signin" className={`${className ?? ""} lp-btn-ghost`}>{t("Sign in")}</Link>;
+    return <Link href="/app?mode=signin" className={className}>{t("Sign in")}</Link>;
   }
   const label = returning
     ? short ? t("Open app") : t("Open your planner")
@@ -32,9 +32,9 @@ export function OpenAppLink({ className, fresh, short = false }: { className?: s
 }
 
 /**
- * Simplify ship-now item 1 (WCW-185): one main button on the page ("Make my free-time
- * link"); the account door is a small line under it, still in plain sight for people
- * who already have one. Returning visitors get "Open your planner" in the same place.
+ * The account door as one small line under the last button (WCW-185), for people who already
+ * have one and are now far from the top bar. Returning visitors get "Open your planner" there.
+ * On the first screen the top bar's own Sign in is right above, so it isn't said twice (WCW-D135).
  */
 export function AccountLine() {
   const s = useAppState();

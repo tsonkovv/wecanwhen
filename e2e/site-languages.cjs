@@ -17,6 +17,8 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
   const alts = await p.locator('link[rel="alternate"][hreflang]').evaluateAll((l) => l.map((x) => x.getAttribute('hreflang')).sort());
   ok(['bg', 'cs', 'en', 'pl', 'uk', 'x-default'].every((h) => alts.includes(h)), `hreflang links for every language (${alts.join(' ')})`);
   const proPrice = (await p.locator('.lp-plan-pro .lp-price').innerText()).replace(/\s+/g, ' ');
+  // On a phone each plan shows its price and its button; "What you get" opens the rest (WCW-D135).
+  await p.locator('.lp-plan-pro .lp-plan-more').click();
   const founding = await p.locator('.lp-plan-pro .lp-founding').innerText();
   // WCW-D89: outside the euro area (here Britain) prices lead with US dollars.
   ok(proPrice.startsWith('$59.99') && /\$39\.99/.test(founding) && !(await p.locator('body').innerText()).includes('€4.99'), `D86/D89 prices: ${proPrice}, founding $39.99, no old €4.99`);
@@ -26,8 +28,8 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
   ok(Array.isArray(ld.offers) && ld.offers.some((o) => Number(o.price) > 0), `search data lists Pro's real price, not only 0 (${ld.offers?.map((o) => o.price + ' ' + o.priceCurrency).join(', ')})`);
   ok(await p.locator('.lp-sticky-cta').count() === 0, 'no sticky bottom bar over the sections');
   const screens = await p.evaluate(() => document.documentElement.scrollHeight / innerHeight);
-  // 12.5 since the shift-couple section (sales dispatch E2, Plamen 2026-12-19); was 12.
-  ok(screens < 12.5, `the landing is about ${screens.toFixed(1)} phone screens (was 23+, then 15)`);
+  // With one plan open and either arm of the demo test: 12.4 before the app's look (WCW-D135), about 7 since.
+  ok(screens < 8.8, `the landing is about ${screens.toFixed(1)} phone screens (was 23+, 15, then 12.4)`);
   ok(await p.locator('main a[href="/app"]').count() <= 4, 'at most four ways to the app in the page body');
   // WCW-214: without the server's count the founding ticket shows no number, and a build with gifts off never offers one.
   ok(await p.locator('.lp-ticket').count() === 1 && await p.locator('.lp-ticket-count').count() === 0, 'no server count: the founding ticket shows no claimed number');
@@ -60,9 +62,9 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
   ok(await p.evaluate(() => document.documentElement.lang) === 'cs', 'the page says it is Czech');
   ok(/^1\s190\sKč/.test(await p.locator('.lp-plan-pro .lp-price').innerText()), 'yearly price in koruna');
   ok(errors.length === 0, 'no script errors on /cs');
-  // Fix batch 2026-12-20, item 2: the app screens in the Czech hero are Czech captures.
-  const heroSrc = await p.locator('.lp-screen-hero img.is-light').first().getAttribute('src');
-  ok(/\/images\/app\/cs\//.test(heroSrc), `the hero shows a Czech app screen (${heroSrc})`);
+  // Fix batch 2026-12-20, item 2: a Czech visitor sees the app in Czech. Drawn now, not photographed (WCW-D135).
+  const card = (await p.locator('.ac-evening').innerText()).replace(/\s+/g, ' ');
+  ok(/Příští společný večer.*Domov.*Zítra.*17:00–21:00.*4 h.*Něco naplánovat.*Všechny volné časy/.test(card), `the first screen shows the app's card in Czech (${card})`);
   // Fix batch 2026-12-20, item 3: legal pages are English only. /cs/terms goes there instead of a 404,
   // and the English content says it is English even when the browser's language set <html lang> to cs.
   for (const page of ['terms', 'privacy']) {
@@ -80,7 +82,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
     ({ ctx, p, errors } = await open('en-GB'));
     await p.goto(B + '/' + lang, { waitUntil: 'networkidle' });
     ok((await p.locator('h1').innerText()).includes(h1) && errors.length === 0, `/${lang} renders in its language`);
-    const wide = await p.evaluate(() => [...document.querySelectorAll('main *')].filter((e) => e.getBoundingClientRect().right > innerWidth + 1 && !e.closest('.lp-show, .lp-walk, .lp-strip, .lp-hero-art, .lp-tour')).map((e) => e.className || e.tagName).slice(0, 3));
+    const wide = await p.evaluate(() => [...document.querySelectorAll('main *')].filter((e) => e.getBoundingClientRect().right > innerWidth + 1 && !e.closest('.sr-only')).map((e) => e.className || e.tagName).slice(0, 3));
     ok(wide.length === 0, `/${lang}: nothing wider than the phone (${wide.join(', ')})`);
     await ctx.close();
   }

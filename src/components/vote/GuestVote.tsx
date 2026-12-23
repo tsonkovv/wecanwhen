@@ -205,7 +205,7 @@ function Ballot({ token }: { token: string }) {
 function Shell({ children }: { children: React.ReactNode }) {
   const { tr, trc, trNode } = useI18n();
   return (
-    <div className="ft">
+    <div className="ft site">
       <header className="ft-top">
         <Link href="/" className="ft-logo" aria-label={tr("{brand} home", { brand: BRAND.name })}>
           {/* eslint-disable-next-line @next/next/no-img-element -- static brand mark */}

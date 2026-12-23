@@ -9,7 +9,7 @@
   :root:not([data-theme="light"]) .auth-screen .is-dark { display: block; }
 }
 
-.auth-chip { position: absolute; z-index: 2; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; background: var(--surface); color: var(--ink); border: 1px solid var(--border); padding: 7px 12px; border-radius: 999px; font-size: 13px; box-shadow: 0 14px 30px -16px rgba(46, 22, 73, .5); }
+.auth-chip { position: absolute; z-index: 2; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; background: var(--glass-fill-menu, var(--surface)); color: var(--ink); border: 1px solid var(--border); padding: 7px 12px; border-radius: 999px; font-size: 13px; box-shadow: 0 14px 30px -16px rgba(46, 22, 73, .5); }
 .auth-chip-dot { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; color: #2E1649; }
 .auth-chip-dot.lime { background: var(--shared); }
 .auth-people { display: inline-flex; }
@@ -35,8 +35,9 @@
   .auth-aside { display: grid; gap: 24px; justify-items: center; }
   .auth-aside-art { position: relative; padding: 0 56px; }
   .auth-aside .auth-screen { --w: 220px; transform: rotate(-3deg); }
-  .auth-aside .auth-chip-1 { left: 0; top: 8%; }
-  .auth-aside .auth-chip-2 { right: 0; bottom: 20%; }
+  /* the chips hold two corners of the phone, off the words on its screen */
+  .auth-aside .auth-chip-1 { left: 0; top: -10px; }
+  .auth-aside .auth-chip-2 { right: 0; bottom: -10px; }
   .auth-reasons { list-style: none; margin: 0; padding: 0; display: grid; gap: 16px; max-width: 380px; }
   .auth-reasons li { display: flex; gap: 12px; align-items: flex-start; color: var(--muted); font-size: 15px; line-height: 1.45; }
   .auth-reasons b { display: block; color: var(--ink); font-size: 16px; }
