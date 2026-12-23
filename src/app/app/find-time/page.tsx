@@ -29,6 +29,7 @@ import { ToggleButton } from "@astryxdesign/core/ToggleButton";
 import { VStack } from "@astryxdesign/core/VStack";
 import { useToast } from "@/components/ui/toast";
 import { glyph } from "@/components/ui/glyph";
+import { hueFor } from "@/components/ui/spaceHue";
 import { asTime } from "@/components/ui/dateTypes";
 import { PageHeader, SectionHeader } from "@/components/ui/kit";
 import type { CandidateWindow } from "@/lib/domain/availability";
@@ -118,7 +119,7 @@ function FindTime({ carried }: { carried: { from: string | null; best: number | 
   if (!space) {
     return (
       <VStack gap={5}>
-        <PageHeader title={tr("Find time")} />
+        <PageHeader back title={tr("Find time")} />
         <Card variant="purple">
           <EmptyState title={tr("You need a shared space first")} description={tr("Find time compares when people in a space are free.")} actions={<HStack gap={2} wrap="wrap"><Button variant="primary" label={tr("Create a space")} href="/app/spaces" /><Button variant="secondary" label={tr("Send a Free Together link")} href="/t" /></HStack>} />
         </Card>
@@ -189,13 +190,13 @@ function FindTime({ carried }: { carried: { from: string | null; best: number | 
 
   return (
     <VStack gap={5}>
-      <PageHeader title={tr("Find time")} subtitle={tr("Tap a square to say when someone is free or busy.")} end={<span data-tour="free-together"><Button variant="secondary" size="sm" label={tr("Send a link")} href="/t" /></span>} />
+      <PageHeader back title={tr("Find time")} subtitle={tr("Tap a square to say when someone is free or busy.")} end={<span data-tour="free-together"><Button variant="secondary" size="sm" label={tr("Send a link")} href="/t" /></span>} />
       <Text type="supporting" color="secondary">{trNode("Someone not in WeCanWhen yet? {link}: they tap their week in the browser, no app needed.", { link: <Link href="/t">{tr("Send them a Free Together link")}</Link> })}</Text>
 
       {shared.length > 1 && (
         <HStack gap={2} className="scroll-row" role="group" aria-label={tr("Space")}>
           {shared.map((sp) => (
-            <ToggleButton key={sp.id} label={spaceLabel(sp)} isPressed={sp.id === spaceId} onPressedChange={() => { setSpaceId(sp.id); setPicked([]); }}>{spaceLabel(sp)}</ToggleButton>
+            <ToggleButton key={sp.id} label={spaceLabel(sp)} isPressed={sp.id === spaceId} icon={<span className={`swatch-dot hue-${hueFor(sp.kind)}`} aria-hidden />} onPressedChange={() => { setSpaceId(sp.id); setPicked([]); }}>{spaceLabel(sp)}</ToggleButton>
           ))}
         </HStack>
       )}
@@ -255,13 +256,15 @@ function FindTime({ carried }: { carried: { from: string | null; best: number | 
             </Pager></Swap>
           )}
           <HStack gap={3} wrap="wrap" aria-hidden className="avail-legend">
-            <span><i className="is-confirmed" />{tr("everyone free")}</span>
+            <span><i className="is-confirmed"><Icon icon={glyph("check")} size="sm" /></i>{tr("everyone free")}</span>
             <span><i className="is-free" />{tr("free")}</span>
+            <span><i className="is-mixed" />{tr("partly free")}</span>
             <span><i className="is-busy" />{tr("busy")}</span>
-            <span><i className="is-unknown" />{tr("unknown")}</span>
+            <span><i className="is-unknown">?</i>{tr("unknown")}</span>
           </HStack>
           {space.members.length >= 2 && (
             <HStack gap={2} wrap="wrap" role="group" aria-label={tr("Fill in faster")}>
+              <Button variant="primary" size="sm" label={tr("Paint my days")} href={`/app/paint?space=${space.id}`} />
               <Button
                 variant="secondary"
                 size="sm"
@@ -276,7 +279,6 @@ function FindTime({ carried }: { carried: { from: string | null; best: number | 
               {CALENDAR_IMPORT && space.members.some((m) => m.id === ME) && (
                 <Button variant="secondary" size="sm" label={tr("Import my calendar")} href="/app/import" />
               )}
-              <Button variant="primary" size="sm" label={tr("Paint my days")} href={`/app/paint?space=${space.id}`} />
             </HStack>
           )}
         </VStack>
@@ -286,7 +288,7 @@ function FindTime({ carried }: { carried: { from: string | null; best: number | 
         <Text type="label">{tr("At least")}</Text>
         <span className="no-shrink">
           <SegmentedControl label={tr("Minimum length")} value={String(minHours)} onChange={(v) => setMinHours(Number(v))}>
-            {[1, 2, 3, 4].map((h) => <SegmentedControlItem key={h} value={String(h)} label={`${h} h`} />)}
+            {[1, 2, 3, 4].map((h) => <SegmentedControlItem key={h} value={String(h)} label={fmtHours(h * 3_600_000)} />)}
           </SegmentedControl>
         </span>
       </HStack>

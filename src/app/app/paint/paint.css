@@ -41,8 +41,9 @@
     bottom: calc(var(--nav-h, 72px) + 18px + env(safe-area-inset-bottom));
     display: flex; flex-direction: column; gap: 6px; padding: 8px;
     border-radius: 22px; border: 1px solid var(--color-border);
-    background: var(--color-background-surface);
-    box-shadow: 0 8px 24px -14px var(--color-shadow);
+    /* The month slides under it: nearly solid, like a menu, so its words don't mix with the days (WCW-220). */
+    background: var(--glass-fill-menu); -webkit-backdrop-filter: var(--glass-filter); backdrop-filter: var(--glass-filter);
+    box-shadow: var(--shadow-med), var(--glass-edge);
   }
   /* Each shift button's holdable box: pill-shaped so the hold spotlight matches it. */
   .paint-pot { display: inline-flex; border-radius: 999px; }

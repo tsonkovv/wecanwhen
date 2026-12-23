@@ -1,13 +1,12 @@
 "use client";
 import { Fragment, useEffect, useRef, useState } from "react";
-import { Avatar } from "@astryxdesign/core/Avatar";
-import { avatarSrc } from "@/lib/avatars";
 import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
 import { HStack } from "@astryxdesign/core/HStack";
 import { Icon } from "@astryxdesign/core/Icon";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
+import { Face } from "@/components/ui/Face";
 import { glyph } from "@/components/ui/glyph";
 import { Fold } from "@/components/ui/Fold";
 import { useSettle } from "@/components/ui/useSettle";
@@ -151,7 +150,7 @@ export default function TodayPage() {
           <HStack gap={2} vAlign="center">
             {/* Pro in plain sight once you've marked time (value first, review 2026-12-16). */}
             <ProChip quiet={!proAsks} />
-            <Avatar name={s.profile.name} src={avatarSrc(s.profile.avatar)} size="lg" href="/app/you" tooltip={false} {...pressable} />
+            <Face s={s} id={ME} size="lg" href="/app/you" tooltip={false} {...pressable} />
           </HStack>
         }
       />

@@ -4,7 +4,6 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { AvatarGroup } from "@astryxdesign/core/AvatarGroup";
 import { Avatar } from "@astryxdesign/core/Avatar";
-import { avatarSrc } from "@/lib/avatars";
 import { FormSheet } from "@/components/ui/FormSheet";
 import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
@@ -18,11 +17,13 @@ import { Text } from "@astryxdesign/core/Text";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import { VStack } from "@astryxdesign/core/VStack";
 import { SpaceBadge } from "@/components/app/SpaceBadge";
+import { Face } from "@/components/ui/Face";
+import { faceAt } from "@/lib/domain/faceHue";
 import { glyph } from "@/components/ui/glyph";
 import { PageHeader } from "@/components/ui/kit";
 import { canCreateSharedSpace, PLAN_LIMITS, type SpaceKind } from "@/lib/domain/entitlements";
 import { msg, useI18n } from "@/lib/i18n";
-import { ActionError, actions, memberAvatar, ownedSharedCount, spaceCapText, spaceMemberCap, useAppState, ME } from "@/lib/store";
+import { ActionError, actions, ownedSharedCount, spaceCapText, spaceMemberCap, useAppState } from "@/lib/store";
 import { countFunnelStep } from "@/lib/togetherCount";
 import { offerPro } from "@/lib/proTriggers";
 import { Banner } from "@astryxdesign/core/Banner";
@@ -92,7 +93,7 @@ export default function SpacesPage() {
                 description={metaLine([kindName(sp.kind), sp.kind === "personal" ? tr("only you") : peopleCount(sp.members.length), openItems ? trn(openItems, "{n} open", "{n} open") : ""].filter(Boolean).join(" · "))}
                 endContent={
                   sp.kind !== "personal" ? (
-                    <AvatarGroup size="sm">{sp.members.slice(0, 4).map((m) => <Avatar key={m.id} name={m.id === ME ? s.profile.name : m.name} src={avatarSrc(memberAvatar(s, m.id))} tooltip={false} />)}</AvatarGroup>
+                    <AvatarGroup size="sm">{sp.members.slice(0, 4).map((m) => <Face key={m.id} s={s} id={m.id} tooltip={false} />)}</AvatarGroup>
                   ) : undefined
                 }
               />
@@ -134,7 +135,7 @@ export default function SpacesPage() {
               />
               {names.length > 0 && (
                 <HStack gap={2} vAlign="center" aria-live="polite">
-                  <AvatarGroup size="sm">{[s.profile.name, ...names].slice(0, 6).map((n, i) => <Avatar key={`${i}-${n}`} name={n} tooltip={false} />)}</AvatarGroup>
+                  <AvatarGroup size="sm">{[s.profile.name, ...names].slice(0, 6).map((n, i) => <Avatar key={`${i}-${n}`} name={n} data-face={faceAt(i)} tooltip={false} />)}</AvatarGroup>
                   <Text type="supporting" color="secondary">{names.length === 1 ? tr("You and {name}", { name: names[0] }) : trn(names.length, "You and {n} other", "You and {n} others")}</Text>
                 </HStack>
               )}

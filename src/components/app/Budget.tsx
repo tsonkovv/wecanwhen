@@ -10,8 +10,6 @@
  * Pro per space (WCW-D76). Records money; never moves it.
  */
 import { useState } from "react";
-import { Avatar } from "@astryxdesign/core/Avatar";
-import { avatarSrc } from "@/lib/avatars";
 import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
 import { Heading } from "@astryxdesign/core/Heading";
@@ -20,6 +18,7 @@ import { Icon } from "@astryxdesign/core/Icon";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
 import { useAdd } from "@/components/app/add/AddSheet";
+import { Face } from "@/components/ui/Face";
 import { glyph } from "@/components/ui/glyph";
 import { Tile } from "@/components/ui/kit";
 import { ProLock } from "@/components/today/ProPrompt";
@@ -31,7 +30,7 @@ import { formatMoney, type Currency } from "@/lib/domain/money";
 import { pressable } from "@/lib/press";
 import { haptic } from "@/lib/prefs";
 import { spaceCurrency } from "@/lib/domain/costs";
-import { actions, memberAvatar, memberName, ME, type Expense, type Space, type State } from "@/lib/store";
+import { actions, memberName, ME, type Expense, type Space, type State } from "@/lib/store";
 import { useSpacePro } from "@/lib/todayPro";
 import { BudgetFields, draftFrom, readDraft, type BudgetDraft } from "@/components/app/BudgetFields";
 import { hues, Swatch, type Hue } from "@/components/app/BudgetChart";
@@ -314,7 +313,6 @@ export function BudgetBoard({ s, sp, place }: { s: State; sp: Space; place: "tod
   const members = sp.members.length ? sp.members : [{ id: ME, name: s.profile.name }];
   const shared = members.length > 1;
   const nameOf = (id: string) => (id === ME ? trc("person", "You") : memberName(s, id));
-  const fullName = (id: string) => (id === ME ? s.profile.name : memberName(s, id));
   const people = sc.people.filter((p) => members.some((m) => m.id === p.memberId));
   const month = monthName(sc.month);
   const catName = (id: string) => (id === OTHER_ID ? tr("Other") : categories.find((c) => c.id === id)?.name ?? "");
@@ -397,12 +395,12 @@ export function BudgetBoard({ s, sp, place }: { s: State; sp: Space; place: "tod
             <VStack gap={2}>
               <HStack justify="between" vAlign="center" gap={2}>
                 <HStack gap={2} vAlign="center">
-                  <Avatar name={fullName(a.memberId)} src={avatarSrc(memberAvatar(s, a.memberId))} size="sm" tooltip={false} />
+                  <Face s={s} id={a.memberId} size="sm" tooltip={false} />
                   <Text weight="semibold" hasTabularNumbers><RollingNumber value={fmt(a.paidMinor)} /></Text>
                 </HStack>
                 <HStack gap={2} vAlign="center">
                   <Text weight="semibold" hasTabularNumbers><RollingNumber value={fmt(b.paidMinor)} /></Text>
-                  <Avatar name={fullName(b.memberId)} src={avatarSrc(memberAvatar(s, b.memberId))} size="sm" tooltip={false} />
+                  <Face s={s} id={b.memberId} size="sm" tooltip={false} />
                 </HStack>
               </HStack>
               <span className="budget-tug" role="img" aria-label={tr("Paid this month: {a} {aPaid}, {b} {bPaid}", { a: nameOf(a.memberId), aPaid: fmt(a.paidMinor), b: nameOf(b.memberId), bPaid: fmt(b.paidMinor) })}>

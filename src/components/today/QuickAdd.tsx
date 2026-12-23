@@ -21,6 +21,7 @@ import { IdeaRows } from "@/components/app/add/Chips";
 import { useAdd } from "@/components/app/add/AddSheet";
 import { defaultSpaceId } from "@/components/app/SpaceSwitcher";
 import { glyph } from "@/components/ui/glyph";
+import { PlusTick } from "@/components/ui/PlusTick";
 import { showToast } from "@/components/ui/toast";
 import { fmtDateShort, hhmmFromMs, todayISO } from "@/lib/dates";
 import { parseQuickTask, type RepeatPick } from "@/lib/domain/quickEntry";
@@ -138,6 +139,7 @@ export function QuickAdd({ kind }: { kind: QuickKind }) {
   const ideas = useIdeas(kind, s, spaceId);
   const add = useAdd();
   const [line, setLine] = useState("");
+  const [added, setAdded] = useState(0);
   const box = useRef<HTMLSpanElement>(null);
   const copy = COPY[kind];
 
@@ -150,6 +152,7 @@ export function QuickAdd({ kind }: { kind: QuickKind }) {
     }
     setLine("");
     commit(text);
+    if (kind !== "plan") setAdded((n) => n + 1);
   };
 
   return (
@@ -169,7 +172,7 @@ export function QuickAdd({ kind }: { kind: QuickKind }) {
             />
           </span>
           <span className="no-shrink">
-            <Button variant={line.trim() ? "primary" : "secondary"} label={kind === "plan" ? tr("Plan it") : tr("Add")} icon={<Icon icon={glyph(kind === "plan" ? "arrowRight" : "plus")} />} onClick={submit} />
+            <Button variant={line.trim() ? "primary" : "secondary"} label={kind === "plan" ? tr("Plan it") : tr("Add")} icon={kind === "plan" ? <Icon icon={glyph("arrowRight")} /> : <PlusTick added={added} />} onClick={submit} />
           </span>
         </HStack>
       <IdeaChips kind={kind} ideas={ideas} commit={commit} />

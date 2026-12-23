@@ -14,8 +14,6 @@
 import "@/components/app/timeline.css";
 import Link from "next/link";
 import { useLayoutEffect, useRef, type CSSProperties, type ReactNode } from "react";
-import { Avatar } from "@astryxdesign/core/Avatar";
-import { avatarSrc } from "@/lib/avatars";
 import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
 import { Divider } from "@astryxdesign/core/Divider";
@@ -24,13 +22,15 @@ import { Icon } from "@astryxdesign/core/Icon";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
 import { useAdd } from "@/components/app/add/AddSheet";
+import { Face } from "@/components/ui/Face";
+import { useMoreEdges } from "@/components/ui/useMoreEdges";
 import { glyph } from "@/components/ui/glyph";
 import { Tile } from "@/components/ui/kit";
 import { fmtTime, fmtTimeShort, hhmmFromMs, isoFromMs } from "@/lib/dates";
 import { pressable } from "@/lib/press";
 import { haptic } from "@/lib/prefs";
 import { useEntitledSpaces } from "@/lib/pro";
-import { memberAvatar, ME } from "@/lib/store";
+import { ME } from "@/lib/store";
 import { hasMarkedTime } from "@/lib/inviteFirst";
 import { gapsTogether, timelineUnlocked, todayHours, type Gap } from "@/lib/timeline";
 import type { WidgetCtx } from "./Widgets";
@@ -75,12 +75,13 @@ export function TimelineCard({ s, now, today, top, quietWhenEmpty = false }: Pic
   const rows = unlocked ? h.rows : h.rows.filter((r) => r.memberId === ME);
   const group = unlocked && !!space && space.members.length > 1;
   const gaps: Gap[] = group ? gapsTogether(s, space, today, MIN_GAP_MS, now) : [];
-  const name = (id: string) => (id === ME ? s.profile.name : space?.members.find((m) => m.id === id)?.name ?? "");
   const ticks = Array.from({ length: Math.round((h.end - h.start) / HOUR_MS) }, (_, i) => h.start + i * HOUR_MS);
   const allMarked = rows.every((r) => r.segs.some((g) => g.state !== "unknown"));
   const planH = h.lanes * ROW - 4;
   // An empty Timeline leads with how to start; an hour ruler with nothing on it adds nothing.
   const quiet = quietWhenEmpty && h.plans.length === 0 && rows.every((r) => r.segs.every((g) => g.state === "unknown"));
+
+  useMoreEdges(scroller, !quiet);
 
   const plan = (g: Gap) => {
     haptic("tap");
@@ -114,7 +115,7 @@ export function TimelineCard({ s, now, today, top, quietWhenEmpty = false }: Pic
           <div className="hrs-faces" aria-hidden>
             <span className="hrs-face is-tick" />
             {h.plans.length > 0 && <span className="hrs-face" style={{ height: planH }}><Tile hue="blue" size="sm"><Icon icon={glyph("calendar")} /></Tile></span>}
-            {rows.map((r) => <span key={r.memberId} className="hrs-face"><Avatar name={name(r.memberId)} src={avatarSrc(memberAvatar(s, r.memberId))} size={32} tooltip={false} /></span>)}
+            {rows.map((r) => <span key={r.memberId} className="hrs-face"><Face s={s} id={r.memberId} size={32} tooltip={false} /></span>)}
             {group && <span className="hrs-face"><Tile hue="green" size="sm"><Icon icon={glyph("users")} /></Tile></span>}
           </div>
 

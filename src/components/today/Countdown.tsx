@@ -7,7 +7,6 @@
  *   one tap to move it. Nothing changes until Move is tapped; Keep hides it for that time.
  */
 import { useEffect, useState } from "react";
-import { Avatar } from "@astryxdesign/core/Avatar";
 import { AvatarGroup } from "@astryxdesign/core/AvatarGroup";
 import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
@@ -17,12 +16,13 @@ import { Icon } from "@astryxdesign/core/Icon";
 import { StackItem } from "@astryxdesign/core/Stack";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
+import { LANES_MAX, Overlap } from "./Overlap";
 import { useAdd } from "@/components/app/add/AddSheet";
 import { Fold } from "@/components/ui/Fold";
+import { Face } from "@/components/ui/Face";
 import { glyph } from "@/components/ui/glyph";
 import { Tile, useUndoToast } from "@/components/ui/kit";
 import { hueFor } from "@/components/ui/spaceHue";
-import { avatarSrc } from "@/lib/avatars";
 import { fmtDayShort, fmtTime, fmtTimeRange, hhmmFromMs, isoFromMs } from "@/lib/dates";
 import { nextTogether, type Part, type Together } from "@/lib/countdown";
 import { noteDaily } from "@/lib/funnel";
@@ -43,6 +43,10 @@ const NEXT_LABEL: Record<Part, string> = {
 import { untilWords } from "@/lib/untilWords";
 export { untilWords };
 
+/** Free already: the picture shows what is left of it, from the next half hour, not how long it was. */
+const HALF_HOUR = 1_800_000;
+const nextHalfHour = (ms: number) => Math.ceil(ms / HALF_HOUR) * HALF_HOUR;
+
 /** The countdown card, or null when there is nothing shared to count down to (the old rows take over). */
 export function Countdown({ s, now }: { s: State; now: number }) {
   const add = useAdd();
@@ -58,19 +62,23 @@ export function Countdown({ s, now }: { s: State; now: number }) {
   return (
     <Card variant="green" padding={5} elevation="low" data-testid="countdown">
       <VStack gap={3}>
-        <Text type="label" color="secondary">{label}</Text>
+        <HStack gap={2} vAlign="center" justify="between">
+          <Text type="label" color="secondary">{label}</Text>
+          <HStack gap={1.5} vAlign="center"><span className={`swatch-dot hue-${hueFor(t.space.kind)}`} aria-hidden /><Text type="label" color="secondary">{spaceLabel(t.space)}</Text></HStack>
+        </HStack>
         <VStack gap={1}>
           <Heading level={2} type="display-3">{t.kind === "free" && t.now ? tr("Right now") : untilWords(t.start, now)}</Heading>
           {t.kind === "plan" && <Text size="lg" weight="semibold">{t.event.title}</Text>}
           <Text size="lg" hasTabularNumbers>{when}</Text>
         </VStack>
-        <HStack gap={2} vAlign="center">
+        {t.kind === "free" && t.space.members.length <= LANES_MAX ? (
+          <Overlap s={s} space={t.space} start={t.now ? Math.min(nextHalfHour(now), t.end) : t.start} end={t.end} />
+        ) : (
           <AvatarGroup size="sm">
-            {t.space.members.map((m) => <Avatar key={m.id} name={m.id === ME ? s.profile.name : m.name} src={avatarSrc(m.id === ME ? s.profile.avatar : m.avatar)} />)}
+            {t.space.members.map((m) => <Face key={m.id} s={s} id={m.id} />)}
           </AvatarGroup>
-          <Text color="secondary">{spaceLabel(t.space)}</Text>
-        </HStack>
-        <HStack gap={2} wrap="wrap">
+        )}
+        <HStack gap={2} wrap="wrap" className="hero-actions">
           {t.kind === "free" ? (
             <Button
               variant="primary"
@@ -84,7 +92,7 @@ export function Countdown({ s, now }: { s: State; now: number }) {
           ) : (
             <Button variant="primary" label={tr("Open plan")} icon={<Icon icon={glyph("calendar")} />} href={`/app/calendar?date=${isoFromMs(t.start)}`} />
           )}
-          <Button variant="ghost" label={tr("See all free times")} href="/app/find-time" />
+          <Button variant="ghost" label={tr("All free times")} href="/app/find-time" />
         </HStack>
       </VStack>
     </Card>

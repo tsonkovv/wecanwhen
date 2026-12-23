@@ -532,7 +532,6 @@
   "Switched off in Settings: {cards}.": "Вимкнено в Налаштуваннях: {cards}.",
   "Use the suggested order": "Повернути запропонований порядок",
   "Confirmed": "Підтверджено",
-  "See all free times": "Усі вільні проміжки",
   "Find time: when are you all free?": "Знайти час: коли всі вільні?",
   "When are you all free?": "Коли всі вільні?",
   "No confirmed shared time yet": "Ще немає підтвердженого спільного часу",
@@ -1108,7 +1107,6 @@
   "It may have been deleted, or it lives on another phone.": "Можливо, його видалено, або він на іншому телефоні.",
   "Private space": "Приватний простір",
   "Find time together": "Знайти спільний час",
-  "See when everyone is free": "Подивись, коли всі вільні",
   "Add shopping items": "Додати покупки",
   "2 milk, bread, eggs…": "2 молока, хліб, яйця…",
   "Since you last looked: {changes}": "З твого останнього візиту: {changes}",
@@ -3328,5 +3326,9 @@
   "Pick a drawn animal your spaces will see instead of your initials. Tap a night print to try it on.": "Обери намальовану тварину, яку твої простори бачитимуть замість твоїх ініціалів. Торкнися нічного відбитка, щоб приміряти його.",
   "Only you see this for now.": "Поки що це бачиш лише ти.",
   "Tap one to try it on.": "Торкнися одного, щоб приміряти.",
-  "Ten more profile pictures, printed in gold": "Ще десять зображень профілю, надрукованих золотом"
+  "Ten more profile pictures, printed in gold": "Ще десять зображень профілю, надрукованих золотом",
+  "Back to {place}": "Назад: {place}",
+  "get back {amount}": "тобі повернуть {amount}",
+  "owe {amount}": "маєш віддати {amount}",
+  "All free times": "Усі вільні проміжки"
 }

@@ -31,6 +31,10 @@ function place(path: string): readonly [tab: string | null, steps: number] {
   return TABS.includes(p) ? [p, 0] : (UNDER[p] ?? [null, 1]);
 }
 
+export const isTab = (path: string) => TABS.includes(path);
+/** The tab a screen lives under: the one lit in the tab bar, and the way back when there is no other. */
+export const homeOf = (path: string) => place(path)[0] ?? TABS[0];
+
 export function screenMove(from: string, to: string): ScreenMove {
   const [fromTab, fromSteps] = place(from);
   const [toTab, toSteps] = place(to);

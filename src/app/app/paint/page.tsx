@@ -231,6 +231,7 @@ function PaintInner({ spaceId, memberId, openRotas = false }: { spaceId: string 
   return (
     <VStack gap={4}>
       <PageHeader
+        back
         title={tr("Paint your days")}
         subtitle={forOther && shownFor ? tr("For {name}. Pick a button, then tap or drag across days.", { name: memberName(s, memberId!) }) : tr("Pick a button, then tap or drag across days.")}
         end={<Button variant="secondary" size="sm" label={tr("Find time")} href="/app/find-time" />}

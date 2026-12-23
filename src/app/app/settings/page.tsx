@@ -76,7 +76,7 @@ export default function SettingsPage() {
 
   return (
     <VStack gap={6}>
-      <PageHeader eyebrow={tr("You")} title={tr("Settings")} />
+      <PageHeader back title={tr("Settings")} />
       <Text color="secondary" textWrap="pretty">{tr("Make WeCanWhen work the way you do. Changes apply straight away and stay on this phone.")}</Text>
 
       {/* ---------- Your picture (WCW-107) ---------- */}

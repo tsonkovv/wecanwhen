@@ -1,7 +1,8 @@
 "use client";
-import { ViewTransition, useLayoutEffect, useRef, type ReactNode } from "react";
+import { ViewTransition, useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { screenMove } from "@/lib/domain/screenMove";
+import { arrived, startTrail } from "@/lib/trail";
 
 /**
  * Page changes. The nav and its tab pill stay outside, as the fixed reference point.
@@ -19,10 +20,12 @@ import { screenMove } from "@/lib/domain/screenMove";
 export function PageTransition({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const before = useRef(pathname);
+  useEffect(startTrail, []);
   // A layout effect runs inside the transition, before the browser draws the first frame of it.
   useLayoutEffect(() => {
     if (before.current === pathname) return;
-    document.documentElement.dataset.move = screenMove(before.current, pathname);
+    // A back link leaves the way you came in, whichever tab the screen belongs to (WCW-220).
+    document.documentElement.dataset.move = arrived() ? "pop" : screenMove(before.current, pathname);
     before.current = pathname;
   }, [pathname]);
   return (

@@ -102,6 +102,9 @@ export const fmtDayShort = (ms: number) =>
   new Intl.DateTimeFormat(L(), { weekday: "short", day: "numeric", month: "short" }).format(ms);
 export const fmtDateLong = (iso: string) =>
   new Intl.DateTimeFormat(L(), { weekday: "long", day: "numeric", month: "long" }).format(parseISODate(iso));
+/** "Wednesday 23 Dec": a day as a title, short enough to share its line with a button (WCW-220). */
+export const fmtDayTitle = (iso: string) =>
+  new Intl.DateTimeFormat(L(), { weekday: "long", day: "numeric", month: "short" }).format(parseISODate(iso));
 /**
  * "26 December": a date after "until" ("Works until {date}"). No weekday, because Czech and
  * Polish put a weekday after "do" in another case ("do soboty", not "do sobota") and a
@@ -120,10 +123,8 @@ export const fmtRange = (a: string, b: string) => {
   const f = new Intl.DateTimeFormat(L(), { day: "numeric", month: "short" });
   return `${f.format(parseISODate(a))} – ${f.format(parseISODate(b))}`;
 };
-export const fmtHours = (ms: number) => {
-  const h = Math.round((ms / 3_600_000) * 10) / 10;
-  return `${h} h`;
-};
+/** "2.5 h", in the app's language: Ukrainian and Bulgarian screens said "h" too (WCW-220). */
+export const fmtHours = (ms: number) => tr("{h} h", { h: (Math.round((ms / 3_600_000) * 10) / 10).toLocaleString(L()) });
 export const isoFromMs = (ms: number) => toISODate(new Date(ms));
 export const hhmmFromMs = (ms: number) => {
   const d = new Date(ms);

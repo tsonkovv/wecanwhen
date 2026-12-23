@@ -660,7 +660,9 @@ html[data-look="sand"] [data-astryx-theme], [data-look-swatch="sand"] {
    behind text) and the app's surfaces are glass over it:
    - cards: a see-through fill, the backdrop saturated so the glow's colour comes through
      (vibrancy), a light-catching edge (bright top-left, soft bottom-right) and a lift;
-   - chips, fields and secondary buttons: thinner glass (the surface token);
+   - chips and fields: thinner glass (the surface token);
+   - secondary buttons: clear glass with an edge all round (--button-glass, WCW-220);
+   - menus: nearly solid (--glass-fill-menu): words over words don't read;
    - tab bar, sheets, popovers: their own blurred glass, a little thicker;
    - accent buttons: tinted glass with a gloss line and an inner shade.
    Grey and accent text are a step stronger per style so 4.5:1 holds on the brightest
@@ -798,10 +800,10 @@ html[data-accent="graphite"] [data-astryx-theme] {
 /* Liquid glass fallbacks (WCW-076): solid surfaces when the phone asks for less
    transparency, or where backdrop-filter isn't supported. */
 @media (prefers-reduced-transparency: reduce) {
-  [data-astryx-theme] { --glass-fill: var(--color-background-surface); --glass-fill-thick: var(--color-background-surface); --glass-filter: none; --glass-sheen: none; }
+  [data-astryx-theme] { --glass-fill: var(--color-background-surface); --glass-fill-thick: var(--color-background-surface); --glass-fill-menu: var(--color-background-popover); --button-glass: var(--color-background-popover); --glass-filter: none; --glass-sheen: none; }
 }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  [data-astryx-theme] { --glass-fill: var(--color-background-surface); --glass-fill-thick: var(--color-background-surface); --glass-filter: none; }
+  [data-astryx-theme] { --glass-fill: var(--color-background-surface); --glass-fill-thick: var(--color-background-surface); --glass-fill-menu: var(--color-background-popover); --glass-filter: none; }
 }
 
 /* Text size: the theme's type scale is in rem, so the root size scales every screen. */

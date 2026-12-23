@@ -73,6 +73,14 @@ const depth = {
     `inset 0 1px 0 ${ld(lit(0.55), lit(0.08))}`,
     `inset 0 -1px 0 ${ld(ink(0.07), night(0.3))}`,
   ],
+  // The second button on a screen: clear glass with an edge all the way round, so it reads as
+  // something to press over any part of the wallpaper (WCW-220).
+  button: [
+    `0 1px 2px ${ld(ink(0.08), night(0.45))}`,
+    `0 6px 14px -8px ${ld(ink(0.3), night(0.7))}`,
+    `inset 0 0 0 1px ${ld(ink(0.14), lit(0.16))}`,
+    `inset 0 1px 0 1px ${ld(lit(0.9), lit(0.08))}`,
+  ],
   // Wells (muted cards, tracks): pressed into the page.
   recessed: [
     `inset 0 1px 2px ${ld(ink(0.07), night(0.35))}`,
@@ -92,6 +100,9 @@ const shadow = (layers: string[]) => layers.join(", ");
 const glass = {
   fill: "color-mix(in oklch, var(--color-background-surface) 74%, transparent)",
   thick: "color-mix(in oklch, var(--color-background-surface) 86%, transparent)",
+  // Menus are words to read quickly, over other words: only a breath of glass (WCW-220). A menu sits
+  // inside its card, and a browser doesn't blur what is in the same pane, so rows showed through.
+  menu: "color-mix(in oklch, var(--color-background-popover) 97%, transparent)",
   filter: "blur(24px) saturate(1.8)",
   edge: [
     `inset 0 0 0 1px ${ld(lit(0.55), lit(0.1))}`,
@@ -127,10 +138,11 @@ export const wecanwhenTheme = defineTheme({
       "variant:transparent": { boxShadow: "none" },
     },
     "bottom-sheet": { base: { boxShadow: "var(--shadow-high)", backgroundColor: "var(--glass-fill-thick)", backdropFilter: "var(--glass-filter)" } },
-    popover: { base: { boxShadow: "var(--shadow-med)", backgroundColor: "var(--glass-fill-thick)", backdropFilter: "var(--glass-filter)" } },
+    popover: { base: { boxShadow: "var(--shadow-med)", backgroundColor: "var(--glass-fill-menu)", backdropFilter: "var(--glass-filter)" } },
     button: {
       "variant:primary": { boxShadow: "var(--shadow-accent)", transition: press, ":active": { boxShadow: "var(--shadow-accent-pressed)", transform: "scale(0.97)" }, ":disabled": { boxShadow: "none", transform: "none" } },
-      "variant:secondary": { boxShadow: "var(--shadow-low)", transition: press, ":active": { boxShadow: "var(--shadow-pressed)", transform: "scale(0.97)" }, ":disabled": { boxShadow: "none", transform: "none" } },
+      // Astryx's own fill is a thin grey: over the wallpaper it looked switched off (WCW-220).
+      "variant:secondary": { backgroundColor: "var(--button-glass)", boxShadow: "var(--shadow-button)", transition: press, ":active": { boxShadow: "var(--shadow-pressed)", transform: "scale(0.97)" }, ":disabled": { boxShadow: "none", transform: "none" } },
     },
     // The selected segment is a raised thumb on a recessed track.
     "segmented-control": { base: { boxShadow: "var(--shadow-recessed)" } },
@@ -142,6 +154,13 @@ export const wecanwhenTheme = defineTheme({
     },
   },
   tokens: {
+    // Titles of two lines sit together as one title (WCW-220): the scale's own leading is for reading text.
+    // Not tighter: Czech capitals carry marks (Č, Ž, Ů) that need the room.
+    "--text-display-1-leading": "1.12",
+    "--text-display-2-leading": "1.15",
+    "--text-display-3-leading": "1.2",
+    "--text-heading-1-leading": "1.2",
+    "--text-heading-2-leading": "1.28",
     // Touch-first control heights (Fitts): 44 px is the smallest comfortable thumb target.
     "--size-element-sm": "36px",
     "--size-element-md": "44px",
@@ -199,9 +218,10 @@ export const wecanwhenTheme = defineTheme({
     "--color-on-error-muted": ["#7A1610", "#FFDAD5"],
     // Brand pastels as Astryx hue families: soft fill, strong fill, readable text on both.
     // green = lime (confirmed shared time), purple = lilac, orange = coral, blue = sky, yellow = cream.
-    "--color-background-green": ["#F2F8C9", "#343C1C"],
-    "--color-border-green": ["#C9D86A", "#6B7A2E"],
-    "--color-icon-green": ["#4A6400", "#E6F29A"],
+    // At night lime on its own dark shade is a muddy olive: lime ink on pine, as Today has it (WCW-220).
+    "--color-background-green": ["#F2F8C9", "#12372A"],
+    "--color-border-green": ["#C9D86A", "#6D853F"],
+    "--color-icon-green": ["#4A6400", "#DDEB8A"],
     "--color-text-green": ["#3B5000", "#EEF6B8"],
     "--color-background-purple": ["#F1E8FC", "#352752"],
     "--color-border-purple": ["#C9A7F2", "#6E58A0"],
@@ -227,8 +247,11 @@ export const wecanwhenTheme = defineTheme({
     "--shadow-accent-pressed": shadow(depth.accentPressed),
     "--shadow-bevel": shadow(depth.bevel),
     "--shadow-recessed": shadow(depth.recessed),
+    "--shadow-button": shadow(depth.button),
+    "--button-glass": ld(lit(0.78), lit(0.1)),
     "--glass-fill": glass.fill,
     "--glass-fill-thick": glass.thick,
+    "--glass-fill-menu": glass.menu,
     "--glass-filter": glass.filter,
     "--glass-edge": shadow(glass.edge),
     "--glass-sheen": glass.sheen,

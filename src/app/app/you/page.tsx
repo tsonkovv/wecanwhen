@@ -3,7 +3,6 @@ import { OFFER } from "@/lib/domain/offer";
 import Link from "next/link";
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { AlertDialog } from "@astryxdesign/core/AlertDialog";
-import { Avatar } from "@astryxdesign/core/Avatar";
 import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
 import { Heading } from "@astryxdesign/core/Heading";
@@ -21,10 +20,10 @@ import { RowIcon, useAccountPrivacy } from "@/components/app/AccountPrivacy";
 import { AccountSection, syncLabel, syncVariant } from "@/components/app/AccountSection";
 import { Diagnostics } from "@/components/app/Diagnostics";
 import { readSetupRecord, setupCardShows, YourSetup } from "@/components/app/YourSetup";
+import { Face } from "@/components/ui/Face";
 import { glyph } from "@/components/ui/glyph";
 import { Tile, useUndoToast } from "@/components/ui/kit";
 import "@/components/ui/you.css";
-import { avatarSrc } from "@/lib/avatars";
 import { downloadBackup } from "@/lib/backup";
 import { signOut, useAccount } from "@/lib/cloud/auth";
 import { syncNow, useSyncStatus } from "@/lib/cloud/sync";
@@ -137,7 +136,7 @@ export default function YouPage() {
           </form>
         ) : (
           <HStack gap={4} vAlign="center">
-            <Avatar name={s.profile.name} src={avatarSrc(s.profile.avatar)} size={64} tooltip={false} />
+            <Face s={s} id={ME} size={64} tooltip={false} />
             <VStack gap={1} className="you-id">
               <Heading level={1} type="display-3" className="you-name">{s.profile.name}</Heading>
               {session ? (

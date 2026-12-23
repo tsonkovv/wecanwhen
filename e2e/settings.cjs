@@ -89,6 +89,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
 
   // A space opens on a tab that is still on (the personal space would open on Shopping)
   await p.goto(B + '/app/spaces');
+  await p.locator('a[href*="space?id="]').first().waitFor();
   const href = await p.$eval('a[href*="space?id="]', (a) => a.getAttribute('href'));
   await p.goto(B + href);
   await p.getByText('Tasks', { exact: true }).first().waitFor();

@@ -301,11 +301,13 @@
   .avail-cell.is-confirmed, .avail-legend .is-confirmed { background: var(--color-border-green); color: var(--color-text-green); }
   .avail-cell.is-free, .avail-legend .is-free { background: var(--color-background-purple); box-shadow: inset 0 0 0 2px var(--color-border-purple); }
   .avail-cell.is-busy, .avail-legend .is-busy { background: var(--color-background-orange); box-shadow: inset 0 0 0 2px var(--color-border-orange); }
-  .avail-cell.is-mixed { background: linear-gradient(135deg, var(--color-background-purple) 50%, var(--color-background-orange) 50%); }
-  .avail-cell.is-unknown, .avail-legend .is-unknown { background: var(--color-background-muted); color: var(--color-text-secondary); }
+  .avail-cell.is-mixed, .avail-legend .is-mixed { background: linear-gradient(135deg, var(--color-background-purple) 50%, var(--color-background-orange) 50%); }
+  /* Not known yet: an outline to fill in, not a pale fill that disappears on the glass (WCW-220). */
+  .avail-cell.is-unknown, .avail-legend .is-unknown { background: transparent; color: var(--color-text-secondary); border: 1.5px dashed var(--color-border-control, var(--color-border-emphasized)); }
   .avail-legend { font-size: 12px; color: var(--color-text-secondary); }
   .avail-legend span { display: inline-flex; gap: 6px; align-items: center; }
-  .avail-legend i { width: 14px; height: 14px; border-radius: 4px; display: inline-block; }
+  .avail-legend i { flex: none; box-sizing: border-box; width: 16px; height: 16px; border-radius: 5px; display: inline-grid; place-items: center; font: 800 10px/1 var(--font-family-body); }
+  .avail-legend svg { width: 11px; height: 11px; }
   .preset-tile { border: 0; border-radius: var(--radius-container); padding: 14px; text-align: start; display: flex; flex-direction: column; gap: 2px; cursor: pointer; font: inherit; min-height: 68px; color: var(--color-text-primary); }
   .preset-tile span { font-size: 13px; color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
   .preset-tile.is-free { background: var(--color-background-purple); }
@@ -329,8 +331,32 @@
   .golden-why { margin-block-start: var(--spacing-2, 0.5rem); padding-inline-start: 2.25rem; }
   .golden-why .astryx-button { margin-inline-start: calc(-1 * var(--spacing-3, 0.75rem)); }
   /* A page title takes the room beside its button or picture and wraps inside it;
-     the row breaks only when less than 12rem is left (320 px phones keep the avatar up top). */
-  .page-head-main { flex: 1 1 12rem; min-width: 0; }
+     the row breaks only when less than 10rem is left (320 px phones keep the avatar up top). */
+  .page-head-main { flex: 1 1 10rem; min-width: 0; }
+  /* The same for a section's title: a long day ("Wednesday 23 December") wraps beside its button
+     instead of sending the button to a line of its own (WCW-220). */
+  .section-head-main { flex: 1 1 9rem; min-width: 0; }
+
+  /* A row's second line (MetaLine.tsx): parts wrap whole. The box starts one dot's width early and
+     that strip is cut away, so the dot of a part that starts a line is out of sight. */
+  .meta-line { display: flex; flex-wrap: wrap; margin-inline-start: -.85em; clip-path: inset(-4px -4px -4px .85em); }
+  .meta-part { min-width: 0; }
+  .meta-part.is-whole { white-space: nowrap; }
+  .meta-part:first-child { margin-inline-start: .85em; }
+  .meta-dot { display: inline-block; width: .85em; text-align: center; white-space: pre-wrap; }
+  /* The way back (BackLink.tsx), over a screen's title. Its words start where the title does; the
+     44 px of thumb room reach up into the page's own top padding. */
+  .back-link { display: flex; margin-block: -12px -4px; }
+
+  /* People in colour (Face.tsx, WCW-220): you in the accent, everyone else in a pastel of their own. */
+  /* --face behind initials, --face-bold where the colour stands alone (a bar on the clock). */
+  [data-face="you"] { --face: color-mix(in oklch, var(--color-accent) 20%, var(--color-background-popover)); --face-bold: color-mix(in oklch, var(--color-accent) 52%, var(--color-background-popover)); --face-ink: var(--color-text-accent); }
+  [data-face="orange"] { --face: var(--color-background-orange); --face-bold: var(--color-border-orange); --face-ink: var(--color-text-orange); }
+  [data-face="blue"] { --face: var(--color-background-blue); --face-bold: var(--color-border-blue); --face-ink: var(--color-text-blue); }
+  /* Mint, not the lime of "free": on a card that says you are free, a lime person would disappear. */
+  [data-face="green"] { --face: light-dark(#CDEFE0, #17473A); --face-bold: light-dark(#7CCFB0, #3F8C73); --face-ink: light-dark(#0E4A37, #BDEBD8); }
+  [data-face="pink"] { --face: var(--color-background-pink); --face-bold: var(--color-border-pink); --face-ink: var(--color-text-pink); }
+  [data-face="yellow"] { --face: var(--color-background-yellow); --face-bold: var(--color-border-yellow); --face-ink: var(--color-text-yellow); }
 }
 
 /* The few places the app adjusts an Astryx component, above Astryx's own layers.
@@ -338,7 +364,29 @@
 @layer app-overrides {
   /* Long button labels wrap instead of ending in "…" (setup demo link, Bulgarian age chips at 320 px; design QA 2026-12-16). */
   .btn-wrap :is(button, a) { height: auto; min-height: 44px; max-width: 100%; }
-  .btn-wrap :is(button, a) * { white-space: normal; text-overflow: clip; overflow: visible; text-align: center; }
+  .btn-wrap :is(button, a) * { white-space: normal; text-overflow: clip; overflow: visible; text-align: center; text-wrap: balance; }
+
+  .back-link .astryx-button { min-height: 44px; padding-inline: 0 12px; margin-inline-start: -5px; gap: 2px; color: var(--color-text-accent); }
+  .astryx-avatar[data-face] .astryx-avatar-fallback { background: var(--face); color: var(--face-ink); font-weight: 700; }
+  /* A quiet button at the end of a heading, or alone on its line, keeps its words on the page's edge;
+     only its press reaches past it (WCW-220). */
+  .section-action > .astryx-button[data-variant="ghost"] { flex: none; max-width: none; margin-inline-end: calc(-1 * var(--spacing-3, 0.75rem)); }
+  .edge-start > .astryx-button[data-variant="ghost"] { flex: none; max-width: none; margin-inline-start: calc(-1 * var(--spacing-3, 0.75rem)); }
+  /* Brought into view for you ("Settle up", space page): lit for a moment, so the eye lands on it, then
+     it eases back. A colour, not an animation: with less motion it stays lit just as long (WCW-220). */
+  .shell .astryx-card[id^="settle-"] { transition: background-color 500ms ease; }
+  .shell .astryx-card[data-found] { background-color: var(--color-background-green); transition-duration: 150ms; }
+  /* A switch's knob is solid: cards are see-through here, and it took the card's fill with it, so a
+     switch that was on looked half off (WCW-220). */
+  .shell .astryx-switch-thumb { background-color: light-dark(var(--color-on-accent), var(--color-text-secondary)); }
+  .shell .astryx-switch-thumb[data-checked] { background-color: var(--color-on-accent); }
+
+  .btn-wrap .nobr { white-space: nowrap; }
+
+  /* The kinds in Add: a word longer than its tile ("Запланувати") steps down a size and keeps whole (WCW-220). */
+  .kind-word { white-space: nowrap; }
+  .kind-word[data-long] { margin-inline: -6px; font-size: .75rem; letter-spacing: -.01em; }
+  @media (max-width: 360px) { .kind-word { font-size: .75rem; letter-spacing: -.02em; } .kind-word[data-long] { font-size: .6875rem; } }
 
   /* Native date and time fields (they open the phone's own picker): let the input
      keep its natural height so the flex row centres the value in the taller box. */
@@ -387,8 +435,19 @@
 /* Settings (WCW-035): accent swatches, 48 px targets, a ring on the chosen one. */
 @layer app {
   .shell .grow { flex: 1 1 auto; }
-  /* Picture picker (WCW-107): a grid of drawn portraits, the chosen one ringed in the accent. */
-  .shell .avatar-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 12px 8px; }
+  /* Picture picker (WCW-107): drawn portraits, the chosen one ringed in the accent. On a phone they
+     are two rows you swipe through: 27 of them in a grid pushed the settings themselves a whole
+     screen down (WCW-220). The next column shows at the edge, so you can see there are more. */
+  .shell .avatar-grid {
+    display: grid; grid-auto-flow: column; grid-template-rows: repeat(2, auto); grid-auto-columns: 66px; gap: 12px 4px;
+    overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; scroll-snap-type: x proximity; scroll-padding-inline: var(--page-gutter, 20px);
+    margin-inline: calc(var(--page-gutter, 20px) * -1); padding: 6px var(--page-gutter, 20px);
+  }
+  .shell .avatar-grid::-webkit-scrollbar { display: none; }
+  .shell .avatar-grid > * { scroll-snap-align: start; }
+  @media (min-width: 700px) {
+    .shell .avatar-grid { grid-auto-flow: row; grid-template: none / repeat(auto-fill, minmax(64px, 1fr)); overflow: visible; margin-inline: 0; padding: 0; }
+  }
   .shell .avatar-option { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 0; border: 0; background: none; color: var(--color-text-secondary); font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
   .shell .avatar-option small { margin-inline: -4px; font-size: 0.75rem; line-height: 1.2; text-align: center; overflow-wrap: anywhere; }
   .shell .avatar-option { transition: var(--press-back); }
@@ -410,7 +469,7 @@
     display: grid; justify-items: center; gap: 6px; min-height: 48px; padding: 4px 0; border: 0; background: none;
     color: var(--color-text-secondary); font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent;
   }
-  .shell .accent-swatch small { font-size: 0.75rem; }
+  .shell .accent-swatch small { margin-inline: -4px; font-size: 0.75rem; letter-spacing: -.01em; }
   .shell .accent-swatch span {
     width: 40px; height: 40px; border-radius: 999px; background: var(--sw);
     box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--color-text-primary) 12%, transparent);

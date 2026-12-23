@@ -22,7 +22,8 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
   ok(await p.locator('.nav').getByRole('link', { name: 'Dnes' }).count() === 1, 'a Czech phone gets Czech from the first screen');
 
   await p.goto(B + '/app/settings');
-  ok(await p.getByRole('heading', { name: 'Nastavení' }).isVisible(), 'Settings in Czech on a Czech phone');
+  await p.getByRole('heading', { name: 'Nastavení' }).waitFor();
+  ok(true, 'Settings in Czech on a Czech phone');
   const auto = p.getByRole('combobox', { name: /Jazyk aplikace/ });
   ok(/Automaticky \(Čeština\)/.test(await auto.innerText()), 'Automatic says which language it uses');
 

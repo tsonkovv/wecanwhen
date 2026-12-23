@@ -199,7 +199,7 @@ export function CalendarImport() {
   if (step.at === "done") {
     return (
       <VStack gap={5}>
-        <PageHeader title={tr("Your busy times are in")} subtitle={trn(step.spaces, "Find time now works around them in {n} space.", "Find time now works around them in {n} spaces.")} />
+        <PageHeader back title={tr("Your busy times are in")} subtitle={trn(step.spaces, "Find time now works around them in {n} space.", "Find time now works around them in {n} spaces.")} />
         <Card padding={4} elevation="low" data-testid="import-done">
           <VStack gap={3}>
             <Text size="lg" weight="semibold">{trn(step.blocks, "{n} busy time kept", "{n} busy times kept")}</Text>
@@ -216,7 +216,7 @@ export function CalendarImport() {
 
   return (
     <VStack gap={5}>
-      <PageHeader title={tr("Bring in your calendar")} subtitle={tr("Keep the calendar you already use. We read when you’re busy, so Find time can work around it.")} />
+      <PageHeader back title={tr("Bring in your calendar")} subtitle={tr("Keep the calendar you already use. We read when you’re busy, so Find time can work around it.")} />
 
       <Card padding={4} elevation="low">
         <VStack gap={3}>

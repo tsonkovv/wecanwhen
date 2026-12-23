@@ -4,7 +4,6 @@
  * No amount and no "you owe": the exact share is in the cost itself.
  */
 import { useState } from "react";
-import { Avatar } from "@astryxdesign/core/Avatar";
 import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
 import { HStack } from "@astryxdesign/core/HStack";
@@ -13,14 +12,14 @@ import { IconButton } from "@astryxdesign/core/IconButton";
 import { StackItem } from "@astryxdesign/core/Stack";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
+import { Face } from "@/components/ui/Face";
 import { glyph } from "@/components/ui/glyph";
-import { avatarSrc } from "@/lib/avatars";
 import { personName } from "@/lib/costsText";
 import { loadSkippedThanks, skipThanks } from "@/lib/costsSeen";
 import { toThank } from "@/lib/domain/costsTogether";
 import { haptic } from "@/lib/prefs";
 import { tr } from "@/lib/i18n";
-import { actions, ME, memberAvatar, spaceById, type State } from "@/lib/store";
+import { actions, ME, spaceById, type State } from "@/lib/store";
 
 export function ThanksCard({ s, today }: { s: State; today: string }) {
   const [skipped, setSkipped] = useState(loadSkippedThanks);
@@ -33,7 +32,7 @@ export function ThanksCard({ s, today }: { s: State; today: string }) {
   return (
     <Card padding={4} elevation="low" data-testid="thanks-card">
       <HStack gap={3} vAlign="start">
-        <Avatar name={name} src={avatarSrc(memberAvatar(s, c.paidBy))} size="md" tooltip={false} />
+        <Face s={s} id={c.paidBy} size="md" tooltip={false} />
         <StackItem size="fill">
           <VStack gap={3}>
             <VStack gap={0.5} role="status">

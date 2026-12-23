@@ -78,7 +78,7 @@ export function HelpCentre() {
 
   return (
     <VStack gap={6}>
-      <PageHeader eyebrow={tr("Settings")} title={tr("Help")} />
+      <PageHeader back title={tr("Help")} />
       <TextInput
         label={tr("Search help")}
         isLabelHidden
