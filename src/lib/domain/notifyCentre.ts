@@ -12,8 +12,8 @@
 import { recoveryAfter, type HourOf } from "./recovery";
 import type { AvailabilityInterval } from "./availability";
 
-export type NotifyType = "plans" | "polls" | "whos_in" | "tasks" | "groceries" | "together";
-export const NOTIFY_TYPES: readonly NotifyType[] = ["plans", "polls", "whos_in", "tasks", "groceries", "together"];
+export type NotifyType = "plans" | "polls" | "whos_in" | "tasks" | "groceries" | "together" | "reminders";
+export const NOTIFY_TYPES: readonly NotifyType[] = ["plans", "polls", "whos_in", "tasks", "groceries", "together", "reminders"];
 export const isNotifyType = (v: unknown): v is NotifyType => typeof v === "string" && (NOTIFY_TYPES as readonly string[]).includes(v);
 
 /** Same switch as SLEEP_AWARE_FREE on the server: Follow my sleep without Pro. */

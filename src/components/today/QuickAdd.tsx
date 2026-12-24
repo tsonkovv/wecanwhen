@@ -69,8 +69,8 @@ function useIdeas(kind: QuickKind, s: State, spaceId: string | undefined, max = 
     const mine = <T extends { spaceId: string }>(xs: T[]) => xs.filter((x) => x.spaceId === spaceId);
     const t = now.getTime();
     const past = kind === "plan" ? mine(s.events).filter((e) => e.end < t).map((e) => ({ title: e.title, at: e.start, start: e.start }))
-      : kind === "task" ? mine(s.tasks).filter((x) => x.done && !x.repeat).map((x) => ({ title: x.title, at: x.createdAt }))
-      : kind === "chore" ? mine(s.tasks).filter((x) => x.repeat).map((x) => ({ title: x.title, at: x.createdAt }))
+      : kind === "task" ? mine(s.tasks).filter((x) => x.done && !x.repeat && !x.remind).map((x) => ({ title: x.title, at: x.createdAt }))
+      : kind === "chore" ? mine(s.tasks).filter((x) => x.repeat && !x.remind).map((x) => ({ title: x.title, at: x.createdAt }))
       : [];
     const open = kind === "shopping" ? openShop : mine(s.tasks).filter((x) => !x.done).map((x) => x.title);
     // In another language the list holds translated titles, so what's already there is checked again after.

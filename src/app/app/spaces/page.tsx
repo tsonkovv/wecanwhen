@@ -31,6 +31,7 @@ import { metaLine } from "@/components/ui/MetaLine";
 import { todayISO } from "@/lib/dates";
 import { spaceLabel } from "@/lib/spaceName";
 import { spaceNext } from "@/lib/spaceNext";
+import { resting } from "@/lib/domain/remind";
 
 const kindLabel: Record<SpaceKind, string> = { personal: msg("Personal"), couple: msg("Couple"), household: msg("Home"), family: msg("Family"), friends: msg("Friends"), travel: msg("Trip"), custom: msg("Custom") };
 const kindHint: Partial<Record<SpaceKind, string>> = { couple: msg("You and your partner"), household: msg("Flatmates, family home"), family: msg("Parents, kids, grandparents"), friends: msg("Your crew"), travel: msg("One trip, everyone going"), custom: msg("Anything else") };
@@ -86,7 +87,7 @@ export default function SpacesPage() {
       <Card padding={0}>
         <List hasDividers>
           {s.spaces.map((sp) => {
-            const openItems = s.tasks.filter((t) => t.spaceId === sp.id && !t.done).length + s.shopping.filter((t) => t.spaceId === sp.id && !t.done).length;
+            const openItems = s.tasks.filter((t) => t.spaceId === sp.id && !t.done && !resting(t, today)).length + s.shopping.filter((t) => t.spaceId === sp.id && !t.done).length;
             const label = spaceLabel(sp);
             const kind = kindName(sp.kind) === label ? "" : kindName(sp.kind);
             const who = sp.kind !== "personal" ? peopleCount(sp.members.length) : kind ? tr("only you") : tr("Only you");

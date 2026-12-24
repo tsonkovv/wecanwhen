@@ -117,7 +117,7 @@ export default function TodayPage() {
     : w === "budget" && bSpace && withCompany(bSpace.id) && !budgetPro ? [{ w, sp: bSpace, what: tr("a shared monthly budget") }]
     : []);
   const promptBefore = locked[0]?.w;
-  const ctx: WidgetCtx = { s, now, today, choresShown: shown.includes("chores") };
+  const ctx: WidgetCtx = { s, now, today, choresShown: shown.includes("chores"), remindersShown: shown.includes("reminders") };
 
   // What today holds. The next time you're all free has its own card right below; only when that
   // card is off does the line say it, and only from a confirmed window, never a guess (WCW-226).

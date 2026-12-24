@@ -28,6 +28,10 @@ const paths = {
   layers: <><path d="M12 4l8.5 4.5L12 13 3.5 8.5z" /><path d="M3.5 12.5L12 17l8.5-4.5M3.5 16.5L12 21l8.5-4.5" /></>,
   clock: <><circle cx="12" cy="12" r="8.5" /><path data-p="a" d="M12 7.5V12l3 2" /></>,
   bell: <><path d="M6.5 16.5V11a5.5 5.5 0 0 1 11 0v5.5l1.5 2H5z" /><path d="M10 20.5a2.2 2.2 0 0 0 4 0" /></>,
+  /* A label on a string: long-term reminders (WCW-224). */
+  tag: <><path d="M3.5 4.5c5 2.6 12 2.6 17 0" /><g data-p="a"><path d="M12 6.4v3.1" /><path d="M8.5 9.5h7l1.5 2v7.5a1.5 1.5 0 0 1-1.5 1.5h-7A1.5 1.5 0 0 1 7 19v-7.5z" /><path d="M10 14.5h4M10 17h2.5" /></g></>,
+  idCard: <><rect x="3.5" y="5.5" width="17" height="13" rx="3" /><circle cx="8.75" cy="10.75" r="1.75" /><path d="M6 15.5c.4-1.4 1.5-2 2.75-2s2.35.6 2.75 2M14 10h3.5M14 13.5h3.5" /></>,
+  gift: <><rect x="4.5" y="11" width="15" height="9.5" rx="2" /><path d="M3.5 7.5h17V11h-17zM12 7.5v13" /><path d="M12 7.5S11 3.5 8.75 3.5a2 2 0 0 0 0 4zM12 7.5s1-4 3.25-4a2 2 0 0 1 0 4z" /></>,
   mail: <><rect x="3.5" y="5.5" width="17" height="13" rx="3" /><path d="M4.5 7.5l7.5 5.5 7.5-5.5" /></>,
   logout: <><path d="M10 4.5H7A1.5 1.5 0 0 0 5.5 6v12A1.5 1.5 0 0 0 7 19.5h3" /><path d="M14 8l4 4-4 4M18 12H9.5" /></>,
   note: <><path d="M6 3.5h8.5L19 8v11.5a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-15a1 1 0 0 1 1-1z" /><path d="M14 3.5V8.5h5M8.5 13h7M8.5 16.5h4.5" /></>,

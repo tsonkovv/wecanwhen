@@ -129,6 +129,17 @@ describe("local -> rows", () => {
     expect(taskRow(data.tasks[0], me).repeat).toEqual(repeat);
   });
 
+  it("a long-term reminder keeps its rule both ways, and one that is no longer yearly says so (WCW-224)", () => {
+    const remind = { days: 30, about: "car" as const, last: "2026-03-14" };
+    const row = { id: "t", space_id: S, title: "Car insurance", due_on: "2027-03-14", assignee_id: null, done: false, remind, repeat: { every: "month" as const, interval: 12, start: "2026-03-14", fromDone: true } };
+    const { data } = rowsToLocal(rows({ tasks: [row, { ...row, id: "u", repeat: null, remind: { days: "soon" } as never }] }), U);
+    expect(data.tasks[0]).toMatchObject({ remind, repeat: { fromDone: true } });
+    expect(data.tasks[1]).not.toHaveProperty("remind"); // damaged: an ordinary to-do, not lost
+    expect(taskRow(data.tasks[0], me)).toMatchObject({ remind, repeat: { every: "month", interval: 12, start: "2026-03-14", fromDone: true } });
+    expect(taskRow({ ...data.tasks[0], repeat: undefined }, me)).toMatchObject({ remind, repeat: null });
+    expect("remind" in taskRow(data.tasks[1], me)).toBe(false);
+  });
+
   it("plain tasks send no repeat field, so they sync before the repeat column exists", () => {
     expect("repeat" in taskRow({ id: "t", spaceId: S, title: "Bins", done: false, createdAt: 0 }, me)).toBe(false);
     const { data } = rowsToLocal(rows({ tasks: [{ id: "t", space_id: S, title: "Bins", due_on: null, assignee_id: null, done: false, repeat: { every: "fortnight" } as never }] }), U);
@@ -524,6 +535,15 @@ describe("sync engine (WCW-036)", () => {
     expect(outbox()).toEqual([]);
     expect(db.rows("poll_options").map((o) => o.label)).toEqual(["Pizza", "Udon"]);
     expect(db.rows("poll_options").some((o) => o.id === ramen.id)).toBe(false);
+  });
+
+  it("a long-term reminder never goes up as a plain to-do: without its column it waits here, whole (WCW-224)", async () => {
+    await boot(linked());
+    db.hook = (c) => (c.table === "tasks" && c.action === "upsert" && JSON.stringify(c.payload).includes("remind") ? { error: { code: "PGRST204", message: "Could not find the 'remind' column of 'tasks'" }, status: 400 } : undefined);
+    const id = store.actions.addTask(S, "Renew the passport", "2027-06-01", undefined, undefined, {}, { days: 180, about: "papers" });
+    for (let i = 0; i < sync.UNKNOWN_CAP; i++) await sync.syncNow();
+    expect(db.rows("tasks").some((t) => t.id === id)).toBe(false);
+    expect(store.getState().tasks.find((t) => t.id === id)).toMatchObject({ due: "2027-06-01", remind: { days: 180, about: "papers" } });
   });
 
   it("a hidden poll still uploads to a database without the column yet", async () => {

@@ -31,12 +31,12 @@ import { useSyncStatus } from "@/lib/cloud/sync";
 import { sameQuiet, type QuietDays } from "@/lib/domain/notifyCentre";
 import { haptic } from "@/lib/prefs";
 import {
-  NOTIFY_DEFAULTS, centreReady, countNotify, disablePush, enablePush, loadNotifyPrefs, permission, pushIsOn, recordAsk, saveNotifyPrefs, support,
+  NOTIFY_DEFAULTS, centreReady, countNotify, disablePush, enablePush, loadNotifyPrefs, permission, pushIsOn, recordAsk, remindersReady, saveNotifyPrefs, support,
   type NotifyPrefs,
 } from "@/lib/push";
 import { msg, useI18n } from "@/lib/i18n";
 
-type Toggle = { k: keyof Pick<NotifyPrefs, "plans" | "polls" | "whos_in" | "tasks" | "groceries" | "together">; label: string; description: string; pro?: boolean };
+type Toggle = { k: keyof Pick<NotifyPrefs, "plans" | "polls" | "whos_in" | "tasks" | "groceries" | "together" | "reminders">; label: string; description: string; pro?: boolean };
 
 const BASICS: Toggle[] = [
   { k: "plans", label: msg("Plans"), description: msg("An hour before a plan starts. Not if you said you can’t make it.") },
@@ -44,6 +44,7 @@ const BASICS: Toggle[] = [
   { k: "whos_in", label: msg("Who’s in"), description: msg("When someone answers a plan you made.") },
 ];
 const SMART: Toggle[] = [
+  { k: "reminders", label: msg("Don’t forget"), description: msg("When a long-term reminder comes up, a week before, and on the day."), pro: true },
   { k: "tasks", label: msg("To-dos"), description: msg("When a to-do is given to you, and what’s due today in your round-up."), pro: true },
   { k: "together", label: msg("Free together"), description: msg("When everyone in a space is free for two hours this week."), pro: true },
   { k: "groceries", label: msg("Shopping list"), description: msg("Once a week, when the shared list is getting long."), pro: true },
@@ -57,8 +58,9 @@ const MUTED: Record<NotifyType, string> = {
   tasks: msg("To-do alerts are off."),
   groceries: msg("Shopping list nudges are off."),
   together: msg("Free together alerts are off."),
+  reminders: msg("Don’t forget alerts are off."),
 };
-const TYPE_KEYS = new Set<string>(["plans", "polls", "whos_in", "tasks", "groceries", "together"]);
+const TYPE_KEYS = new Set<string>(["plans", "polls", "whos_in", "tasks", "groceries", "together", "reminders"]);
 
 const HOURS = Array.from({ length: 48 }, (_, i) => `${String(Math.floor(i / 2)).padStart(2, "0")}:${i % 2 ? "30" : "00"}`);
 
@@ -241,7 +243,7 @@ export function NotificationSettings() {
                   <Text weight="semibold">{tr("Smart reminders")}</Text>
                   {!pro && <Badge variant="info" label="Pro" />}
                 </HStack>
-                {SMART.map((t) => (
+                {SMART.filter((t) => t.k !== "reminders" || remindersReady()).map((t) => (
                   <Switch key={t.k} label={tr(t.label)} description={tr(t.description)} value={pro && prefs[t.k]} isDisabled={!pro} onChange={(on) => change({ [t.k]: on })}
                     labelPosition="start" labelSpacing="spread" width="100%" />
                 ))}

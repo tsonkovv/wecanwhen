@@ -36,6 +36,7 @@ import { addDays, atLocal, dayBounds, fmtDayShort, fmtTime, isoFromMs, parseISOD
 import { balances, formatMoney, type Currency } from "@/lib/domain/money";
 import { COSTS_TOGETHER } from "@/lib/domain/costsTogether";
 import { needsDecision } from "@/lib/domain/pollLoop";
+import { remindOf, resting } from "@/lib/domain/remind";
 import { isRepeat } from "@/lib/domain/repeat";
 import { nextSharedTime } from "@/lib/plan";
 import { inScope, spaceById, ME, type State } from "@/lib/store";
@@ -45,6 +46,7 @@ import type { Widget } from "@/lib/todayLayout";
 import dynamic from "next/dynamic";
 import { QuickAdd, QuickIdeas } from "./QuickAdd";
 import { TimelineDays } from "./TimelineDays";
+import { TodayReminders } from "./TodayReminders";
 import { TimelineCard } from "./Timeline";
 import { BALANCE_SCOPE } from "@/lib/costsText";
 import { formatLocale, msg, tr, trn } from "@/lib/i18n";
@@ -53,7 +55,7 @@ import { spaceLabel } from "@/lib/spaceName";
 // Photo of the day pulls in the gallery and carousel; load it only when its card is on Today.
 const DayPhotos = dynamic(() => import("@/components/app/DayPhotos").then((m) => m.DayPhotos), { ssr: false });
 
-export interface WidgetCtx { s: State; now: number; today: string; choresShown: boolean }
+export interface WidgetCtx { s: State; now: number; today: string; choresShown: boolean; /** Long-term reminders have their card on Today, so To do leaves them to it. */ remindersShown: boolean }
 
 const Section = ({ id, title, action, children }: { id: string; title: string; action?: ReactNode; children: ReactNode }) => (
   <VStack gap={3} as="section" aria-labelledby={`${id}-h`}>
@@ -210,13 +212,14 @@ function useStillToDo<T extends { id: string; done: boolean }>(items: T[]): T[] 
   return drawn(items, waiting).filter((x) => !sitsDone(x, waiting));
 }
 
-function Tasks({ s, choresShown }: WidgetCtx) {
+function Tasks({ s, today, choresShown, remindersShown }: WidgetCtx) {
   const add = useAdd();
   const row = useTaskRows(s, true);
   const menu = useTaskMenu();
   const glide = useGlide();
   // With Chores on Today too, repeating jobs live there and To do keeps the one-offs.
-  const tasks = useStillToDo(inScope(s, s.tasks)).filter((t) => !(choresShown && isRepeat(t.repeat))).sort(bySoonest).slice(0, 5);
+  // A long-term reminder has its own card, and rests until its time (WCW-224).
+  const tasks = useStillToDo(inScope(s, s.tasks)).filter((t) => (remindOf(t) ? !remindersShown && !resting(t, today) : !(choresShown && isRepeat(t.repeat)))).sort(bySoonest).slice(0, 5);
   return (
     <Section id="task" title={tr("To do")} action={tasks.length ? <Button variant="ghost" label={tr("Add task")} icon={<Icon icon={glyph("plus")} />} onClick={() => add("task")} /> : undefined}>
       <Swap id={tasks.length ? "list" : "empty"}>
@@ -235,7 +238,7 @@ function Chores({ s }: WidgetCtx) {
   const row = useTaskRows(s, true);
   const menu = useTaskMenu();
   const glide = useGlide();
-  const chores = useStillToDo(inScope(s, s.tasks)).filter((t) => isRepeat(t.repeat)).sort(bySoonest).slice(0, 6);
+  const chores = useStillToDo(inScope(s, s.tasks)).filter((t) => isRepeat(t.repeat) && !remindOf(t)).sort(bySoonest).slice(0, 6);
   return (
     <Section id="chore" title={tr("Chores")} action={chores.length ? <Button variant="ghost" label={tr("Add chore")} icon={<Icon icon={glyph("plus")} />} onClick={() => add("task")} /> : undefined}>
       <Swap id={chores.length ? "list" : "empty"}>
@@ -410,6 +413,7 @@ const DRAW: Record<Widget, (c: WidgetCtx) => ReactNode> = {
   shifts: (c) => <Timeline {...c} />,
   photos: (c) => <DayPhotos s={c.s} />,
   budget: (c) => <BudgetCard {...c} />,
+  reminders: (c) => <TodayReminders s={c.s} today={c.today} />,
 };
 
 export function TodayWidget({ w, ctx }: { w: Widget; ctx: WidgetCtx }) {

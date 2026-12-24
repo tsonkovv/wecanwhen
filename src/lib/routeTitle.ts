@@ -15,6 +15,7 @@ const TITLES: [prefix: string, label: string][] = [
   ["/app/spaces", msg("Spaces")],
   ["/app/space", msg("Space")],
   ["/app/budget", msg("Budget")],
+  ["/app/reminders", msg("Don’t forget")],
   ["/app/you", msg("Settings")],
   ["/app/join", msg("Join a shared space")],
   ["/app/pro", msg("Pro")],

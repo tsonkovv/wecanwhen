@@ -17,6 +17,7 @@ import { DayPicker } from "@/components/app/calendar/DayPicker";
 import { WhosIn } from "@/components/app/WhosIn";
 import { COSTS_TOGETHER } from "@/lib/domain/costsTogether";
 import { isOn } from "@/lib/prefs";
+import { resting } from "@/lib/domain/remind";
 import { tally } from "@/lib/domain/whosIn";
 import { useI18n, type Translator } from "@/lib/i18n";
 import { glyph } from "@/components/ui/glyph";
@@ -29,6 +30,7 @@ import { Swap } from "@/components/ui/Swap";
 import { drawn, sitsDone, useHeldRows } from "@/lib/ticking";
 import { byWhen, weekPlan } from "@/lib/plan";
 import { hueFor } from "@/components/ui/spaceHue";
+import { RemindersDoor } from "@/components/app/remind/RemindersDoor";
 import { downloadPlanIcs } from "@/lib/calendarFile";
 import { usePrefs } from "@/lib/prefs";
 import { atLocal, dayBounds, fmtDayTitle, fmtTime, fmtTimeRange, hhmmFromMs, todayISO } from "@/lib/dates";
@@ -75,7 +77,8 @@ function CalendarInner({ initial }: { initial: string }) {
   const taskMenu = useTaskMenu();
   const glide = useGlide();
   const waiting = useHeldRows(); // a to-do just ticked stays in its place for a beat (WCW-219)
-  const dayTasks = drawn(inScope(s, s.tasks), waiting).filter((t) => t.due === selected && !sitsDone(t, waiting)).sort(byWhen);
+  // A reminder that rests until nearer its date (WCW-224) isn't a to-do of that day yet: the door below leads to it.
+  const dayTasks = drawn(inScope(s, s.tasks), waiting).filter((t) => t.due === selected && !sitsDone(t, waiting) && !resting(t, today)).sort(byWhen);
 
   // When everyone in a space is free that day: what the green date stands for, one tap from a plan (WCW-226).
   const together = s.spaces
@@ -196,6 +199,7 @@ function CalendarInner({ initial }: { initial: string }) {
         )}
       </VStack>
       </Swap>
+      <RemindersDoor tasks={inScope(s, s.tasks)} />
       <BottomSheet isOpen={!!whosEvent} onOpenChange={(o) => !o && setWhos(null)} label={tr("Who’s in")} height="hug" padding={4}>
         {whosEvent && (
           <WhosIn

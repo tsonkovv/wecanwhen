@@ -1,6 +1,6 @@
 "use client";
 /**
- * The six "Add" forms, built from Astryx inputs. Each saves straight to the
+ * The "Add" forms, built from Astryx inputs. Each saves straight to the
  * on-device store (optimistic: it is there the moment you tap) and reports what
  * it added so the sheet can confirm it with a toast that offers View and Undo.
  * Inputs are forgiving (Postel's law): "2 oat milk, bread" becomes two items with
@@ -9,7 +9,7 @@
  */
 import { countStep } from "@/lib/togetherCount";
 import { notifyMoment } from "@/lib/push";
-import { Fragment, useMemo, useState, type FormEvent, type ReactNode } from "react";
+import { Fragment, useMemo, useState, type ReactNode } from "react";
 import { Badge } from "@astryxdesign/core/Badge";
 import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
@@ -40,6 +40,8 @@ import { useCanAddDetails } from "@/lib/taskPro";
 import { downloadPlanIcs } from "@/lib/calendarFile";
 import { KIND_ICON } from "./kinds";
 import { BuyAgain } from "./BuyAgain";
+import { Form } from "./Form";
+import { ReminderForm } from "@/components/app/remind/ReminderForm";
 import { ChipRow, ChipStrip, IdeaRows, QtyPicker, SpaceChoice } from "./Chips";
 import { countOf, withCount } from "@/lib/domain/qty";
 import { votesClearedBy, type OptionDraft } from "@/lib/domain/pollEdit";
@@ -58,7 +60,7 @@ const lengthText = (mins: number) => {
   return mins < 60 ? tr("{m} min", { m }) : m ? tr("{h} h {m} min", { h, m }) : tr("{h} h", { h });
 };
 
-export type AddKind = "event" | "task" | "shopping" | "poll" | "expense" | "note";
+export type AddKind = "event" | "task" | "shopping" | "poll" | "expense" | "note" | "reminder";
 export type Added = { message: string; href: string; undo?: () => void; celebrate?: boolean; /** The new item's id, when saving takes you to its list (WCW-216). */ landOn?: string };
 export type AddOptions = {
   date?: string;
@@ -76,6 +78,8 @@ export type AddOptions = {
   noteId?: string;
   /** A cost from this plan (WCW-217): only the amount is asked; the plan knows the name, the day and who was there. */
   planId?: string;
+  /** A ready-made long-term reminder (REMINDER_IDEAS) to start the form from (WCW-224). */
+  idea?: string;
   /** Opened from a card that shows the result itself (the budget): saving stays there. */
   stay?: boolean;
   /** Opened from inside a space (its tab): the space is given, so the form doesn't ask. */
@@ -86,7 +90,7 @@ export type AddOptions = {
   /** Opened from a shown free time together (Today countdown, Timeline): saving counts overlap → plan (roadmap A3). */
   fromOverlap?: boolean;
 };
-type FormProps = { s: State; opts: AddOptions; onDone: (a: Added) => void };
+export type FormProps = { s: State; opts: AddOptions; onDone: (a: Added) => void };
 
 export function AddForm({ kind, ...p }: FormProps & { kind: AddKind }) {
   switch (kind) {
@@ -96,29 +100,9 @@ export function AddForm({ kind, ...p }: FormProps & { kind: AddKind }) {
     case "poll": return <PollForm {...p} />;
     case "expense": return COSTS_TOGETHER && p.opts.planId ? <PlanExpense {...p} /> : <ExpenseForm {...p} />;
     case "note": return <NoteForm {...p} />;
+    case "reminder": return <ReminderForm {...p} />;
   }
 }
-
-function Form({ onSubmit, children, submit }: { onSubmit: () => void; children: ReactNode; submit: string }) {
-  return (
-    <form
-      noValidate
-      onSubmit={(e: FormEvent<HTMLFormElement>) => {
-        e.preventDefault();
-        const form = e.currentTarget;
-        onSubmit();
-        // Refused (a field now says what's missing): three short knocks, felt before it's read.
-        requestAnimationFrame(() => { if (form.isConnected && form.querySelector('[aria-invalid="true"]')) haptic("error"); });
-      }}
-    >
-      <VStack gap={4}>
-        {children}
-        <Button type="submit" variant="primary" size="lg" label={submit} width="100%" />
-      </VStack>
-    </form>
-  );
-}
-
 
 const nameOf = (s: State, id: string) => (id === ME ? trc("person", "Me") : s.spaces.flatMap((x) => x.members).find((m) => m.id === id)?.name ?? FORMER_MEMBER);
 
