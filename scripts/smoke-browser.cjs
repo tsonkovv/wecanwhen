@@ -68,11 +68,29 @@ const ok = (c, m) => { console.log(`${c ? '✓' : '✗'} ${m}`); if (!c) failed+
   }
   if (expected) ok(typeof sw === 'string' && sw.startsWith(expected + '-'), `service worker is release ${expected}`);
 
+  // Opening the app (above) makes the worker cache all of it, and it answers once it has (WCW-225).
+  // A version from before that (a rollback) caches everything while installing and gives no answer.
+  const swText = await p.evaluate(() => fetch('/sw.js', { cache: 'no-store' }).then((r) => r.text(), () => ''));
+  if (swText.includes('APP_OPENED')) {
+    const cached = await p.evaluate(() => new Promise((res) => {
+      setTimeout(() => res(null), 60000);
+      navigator.serviceWorker.ready.then((reg) => {
+        const ch = new MessageChannel();
+        ch.port1.onmessage = (e) => res(e.data);
+        reg.active.postMessage({ type: 'APP_OPENED' }, [ch.port2]);
+      });
+    }));
+    ok(cached === true, `the app is cached for offline use (${cached})`);
+  }
+
   await ctx.setOffline(true);
   await p.goto(base + '/app/calendar').catch(() => {});
   // Wait for the heading instead of reading it at once: the cached page still has to start
   // its scripts, and on a slow runner an instant read failed although the page was fine (WCW-095).
-  ok(await p.locator('h1').first().waitFor({ state: 'visible', timeout: 10000 }).then(() => true, () => false), 'app shell opens offline');
+  // The offline page ("You're offline") has a heading too: it means the app was not cached.
+  const h1 = p.locator('h1').first();
+  const heading = await h1.waitFor({ state: 'visible', timeout: 10000 }).then(() => h1.innerText(), () => null);
+  ok(heading !== null && !/offline/i.test(heading), `app shell opens offline${heading ? ` ("${heading}")` : ''}`);
   await ctx.setOffline(false);
 
   ok(broken.length === 0, `no broken scripts, styles or pages${broken.length ? ': ' + broken.join(', ') : ''}`);

@@ -10,6 +10,7 @@
 const { chromium, devices } = require('playwright');
 const fs = require('node:fs');
 const path = require('node:path');
+const { appCached } = require('./offline-ready.cjs');
 const B = process.env.BASE_URL || 'http://localhost:3000';
 const SHOTS = process.env.SCREENSHOT_DIR || 'docs/screenshots';
 const LOG = process.env.OFFLINE_LOG;
@@ -112,6 +113,8 @@ async function demoToday(p) {
     // ---------- offline read ----------
     note(`${lang}: going offline (Playwright context.setOffline(true)), iPhone 13, demo data on the device`);
     await P.p.waitForFunction(() => navigator.serviceWorker?.controller != null, null, { timeout: 15000 }).catch(() => {});
+    // The partner came in through a link page; opening the app made the worker cache it (WCW-225).
+    ok(await appCached(P.p) === true, `${lang}: the app is cached for offline use`);
     await P.p.reload();
     await P.p.getByTestId('countdown').waitFor();
     await P.ctx.setOffline(true);

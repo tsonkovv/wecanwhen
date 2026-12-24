@@ -12,6 +12,7 @@
 //   Run:   BASE_URL=http://localhost:3000 node e2e/posthog.cjs
 const { chromium, devices } = require('playwright');
 const { quiet } = require('./quiet-guide.cjs');
+const { appCached } = require('./offline-ready.cjs');
 const fs = require('node:fs');
 const path = require('node:path');
 const zlib = require('node:zlib');
@@ -275,6 +276,21 @@ async function sent(P, event) {
     await S.p.getByTestId('analytics-consent').getByRole('button', { name: csT['Yes, that’s fine'] }).click();
     ok(await sent(S, 'link_created'), 'link_created still counted after a yes');
     await S.ctx.close();
+    // WCW-225: the analytics files are never downloaded before a Yes, by the page or the service worker,
+    // also once the worker has cached all of the app. After the Yes the page loads them itself.
+    const never = JSON.parse(/const NEVER = new Set\((\[[^\]]*\])\);/.exec(fs.readFileSync('out/sw.js', 'utf8'))?.[1] ?? '[]');
+    ok(never.length >= 2, `sw.js lists the analytics files it never caches (${never.length})`);
+    const W = await phone(b, 'en-GB');
+    const asked = [];
+    W.ctx.on('request', (r) => { const u = new URL(r.url()).pathname; if (never.includes(u)) asked.push(`${r.serviceWorker() ? 'worker' : 'page'} ${u}`); });
+    await W.p.goto(B + '/');
+    await W.p.getByTestId('analytics-consent').waitFor();
+    await W.p.goto(B + '/app');
+    ok(await appCached(W.p) === true, 'the worker has cached all of the app');
+    ok(asked.length === 0, 'before a Yes, no analytics file is requested, by the page or the worker');
+    await consent(W, (k) => k);
+    ok(asked.some((a) => a.startsWith('page ')), `after the Yes the page loads them (${[...new Set(asked)].join(', ')})`);
+    await W.ctx.close();
     // An uncaught error is reported with the personal parts cut out
     const E = await phone(b, 'en-GB');
     await E.p.goto(B + '/');

@@ -1,24 +1,36 @@
 // Service worker updates (WCW-095): a new version re-downloads only what changed.
 // Files under /_next/static/ are named by their content, so one the device already
 // holds from the previous version is copied over instead of fetched again.
+// What is cached ahead (WCW-225): a visit to a public page caches only the offline page;
+// the app is cached once it has been opened on the device; analytics never.
 import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
 import { describe, expect, it } from "vitest";
 
-const PAGES = ["/app", "/app/calendar", "/app/find-time", "/app/add", "/app/spaces", "/app/space", "/app/budget", "/app/you", "/app/settings", "/app/install", "/app/pro", "/app/notifications", "/", "/t", "/offline"];
+const SW = readFileSync("public/sw.js", "utf8");
+const list = (name) => JSON.parse(new RegExp(`const ${name} = (\\[[^\\]]*\\]);`).exec(SW)[1]);
+const APP = list("APP_PAGES"); // cached once the app is opened
+const PAGES = [...APP, ...list("SITE_PAGES")]; // SITE_PAGES: cached by every visit
+const FIXED = ["/icons/icon.svg", "/icons/icon-192.png", "/manifest.webmanifest"];
+const MAIN = "/_next/static/chunks/main-aaa.js";
+const LAZY = "/_next/static/chunks/lazy-bbb.js";
+const STATS = "/_next/static/chunks/ph-fff.js";
+const LEGACY = "/_next/static/chunks/polyfill-ggg.js";
 
 /** A release: every page loads main + one page chunk; main loads a lazy chunk on demand. */
-function site(files) {
-  const page = (chunks) => chunks.map((c) => `<script src="${c}"></script>`).join("");
+function site(files, { oldBrowsers = false } = {}) {
+  const page = (chunks) => chunks.map((c) => `<script src="${c}"></script>`).join("") + (oldBrowsers ? `<script src="${LEGACY}" noModule=""></script>` : "");
   const out = new Map(Object.entries(files));
-  const pageChunks = Object.keys(files).filter((f) => f.endsWith(".js") && !f.includes("lazy"));
+  const pageChunks = Object.keys(files).filter((f) => f.endsWith(".js") && !/lazy|ph-|polyfill/.test(f));
   for (const p of PAGES) out.set(p, page(pageChunks));
-  for (const f of ["/icons/icon.svg", "/icons/icon-192.png", "/manifest.webmanifest"]) if (!out.has(f)) out.set(f, `file ${f}`);
+  for (const f of FIXED) if (!out.has(f)) out.set(f, `file ${f}`);
   return out;
 }
 
 function device() {
   const stores = new Map(); // cache name -> Map(url -> body)
+  const workers = new Map(); // version -> worker
+  const down = new Set(); // URLs the network fails for
   const body = (text) => ({ ok: true, clone() { return body(text); }, text: async () => text });
   const caches = {
     keys: async () => [...stores.keys()],
@@ -29,54 +41,85 @@ function device() {
       return { put: async (u, res) => { m.set(typeof u === "string" ? u : u.url, await res.text()); }, match: async (u) => (m.has(u) ? body(m.get(u)) : undefined) };
     },
   };
-  /** Install one release and activate it; returns the URLs downloaded from the network. */
-  async function release(version, files, { firstInstall = false } = {}) {
+  /**
+   * Installs one release and, unless `activate` is false, activates it. `windows`: the pages open
+   * in the browser meanwhile; `never`: the analytics list the build stamps in.
+   * Returns the URLs downloaded from the network.
+   */
+  async function release(version, files, { firstInstall = false, windows = ["/app"], never = [], activate = true } = {}) {
     const fetched = [];
+    const modes = new Map();
     const handlers = {};
     const self = {
       addEventListener: (t, fn) => { handlers[t] = fn; },
       registration: { active: firstInstall ? null : {} },
       skipWaiting: async () => {},
-      clients: { claim: async () => {} },
+      clients: { claim: async () => {}, matchAll: async () => windows.map((p) => ({ url: `https://wecanwhen.app${p}` })) },
       location: { origin: "https://wecanwhen.app" },
     };
     const fetch = async (req) => {
       fetched.push(req.url);
-      return files.has(req.url) ? body(files.get(req.url)) : { ok: false, clone() { return this; }, text: async () => "" };
+      modes.set(req.url, req.cache);
+      return files.has(req.url) && !down.has(req.url) ? body(files.get(req.url)) : { ok: false, clone() { return this; }, text: async () => "" };
     };
     class Req { constructor(url, init) { this.url = url; this.cache = init?.cache; } }
-    const src = readFileSync("public/sw.js", "utf8").replace('const VERSION = "unstamped";', `const VERSION = ${JSON.stringify(version)};`);
+    const src = SW
+      .replace('const VERSION = "unstamped";', `const VERSION = ${JSON.stringify(version)};`)
+      .replace("const NEVER = new Set([]);", `const NEVER = new Set(${JSON.stringify(never)});`);
     runInNewContext(src, { self, caches, fetch, URL, Response, Request: Req, Set, Promise });
-    for (const type of ["install", "activate"]) {
+    const run = async (type, extra = {}) => {
       let p;
-      handlers[type]({ waitUntil: (x) => { p = x; } });
+      handlers[type]({ waitUntil: (x) => { p = x; }, ...extra });
       await p;
-    }
+    };
+    const worker = {
+      fetched,
+      modes,
+      open: (w) => { windows = w; },
+      activate: () => run("activate"),
+      /** Posts a message the way the page does; resolves to the answer on its port, if any. */
+      async message(data) {
+        let answer;
+        await run("message", { data, ports: [{ postMessage: (v) => { answer = v; } }] });
+        return answer;
+      },
+    };
+    workers.set(version, worker);
+    await run("install");
+    if (activate) await run("activate");
     return fetched;
   }
-  return { stores, release };
+  const entries = (name) => [...(stores.get(name)?.keys() ?? [])];
+  return { stores, release, entries, down, worker: (v) => workers.get(v) };
 }
 
 const V1 = site({
-  "/_next/static/chunks/main-aaa.js": 'load("static/chunks/lazy-bbb.js")',
+  [MAIN]: 'load("static/chunks/lazy-bbb.js")',
   "/_next/static/chunks/page-ccc.js": "page one",
-  "/_next/static/chunks/lazy-bbb.js": "lazy one",
+  [LAZY]: "lazy one",
   "/_next/static/chunks/app-ddd.css": "css one",
 });
 // The next release changes one page chunk; everything else keeps its name.
 const V2 = site({
-  "/_next/static/chunks/main-aaa.js": 'load("static/chunks/lazy-bbb.js")',
+  [MAIN]: 'load("static/chunks/lazy-bbb.js")',
   "/_next/static/chunks/page-eee.js": "page two",
-  "/_next/static/chunks/lazy-bbb.js": "lazy one",
+  [LAZY]: "lazy one",
   "/_next/static/chunks/app-ddd.css": "css one",
 });
+// posthog-js is loaded on demand like any lazy chunk; browsers without modules get a polyfill.
+const WITH_STATS = site({
+  [MAIN]: 'load("static/chunks/lazy-bbb.js");load("static/chunks/ph-fff.js")',
+  "/_next/static/chunks/page-ccc.js": "page one",
+  [LAZY]: "lazy one",
+  [STATS]: "__PosthogExtensions__",
+}, { oldBrowsers: true });
 
 describe("sw.js updates", () => {
   it("downloads everything on first install", async () => {
     const d = device();
     const got = await d.release("0.6.0-a", V1, { firstInstall: true });
-    expect(got).toEqual(expect.arrayContaining(["/_next/static/chunks/main-aaa.js", "/_next/static/chunks/page-ccc.js", "/_next/static/chunks/lazy-bbb.js", "/app"]));
-    expect([...d.stores.get("wcw-static-0.6.0-a").keys()]).toContain("/_next/static/chunks/lazy-bbb.js");
+    expect(got).toEqual(expect.arrayContaining([MAIN, "/_next/static/chunks/page-ccc.js", LAZY, "/app"]));
+    expect(d.entries("wcw-static-0.6.0-a")).toContain(LAZY);
   });
 
   it("an update downloads the pages and only the files that changed", async () => {
@@ -86,7 +129,7 @@ describe("sw.js updates", () => {
     const hashed = got.filter((u) => u.startsWith("/_next/static/"));
     expect(hashed).toEqual(["/_next/static/chunks/page-eee.js"]);
     // pages, icons and the manifest are not named by content: always fresh
-    expect(got).toEqual(expect.arrayContaining([...PAGES, "/icons/icon.svg", "/icons/icon-192.png", "/manifest.webmanifest"]));
+    expect(got).toEqual(expect.arrayContaining([...PAGES, ...FIXED]));
   });
 
   it("the new version still holds every file, so it works offline, and the old cache is gone", async () => {
@@ -95,8 +138,8 @@ describe("sw.js updates", () => {
     await d.release("0.6.1-b", V2);
     expect([...d.stores.keys()].sort()).toEqual(["wcw-shell-0.6.1-b", "wcw-static-0.6.1-b"]);
     const held = d.stores.get("wcw-static-0.6.1-b");
-    expect(held.get("/_next/static/chunks/main-aaa.js")).toBe(V2.get("/_next/static/chunks/main-aaa.js"));
-    expect(held.get("/_next/static/chunks/lazy-bbb.js")).toBe("lazy one"); // found by following main, without a download
+    expect(held.get(MAIN)).toBe(V2.get(MAIN));
+    expect(held.get(LAZY)).toBe("lazy one"); // found by following main, without a download
     expect(held.get("/_next/static/chunks/page-eee.js")).toBe("page two");
     expect(held.has("/_next/static/chunks/page-ccc.js")).toBe(false);
   });
@@ -108,5 +151,108 @@ describe("sw.js updates", () => {
     const got = await d.release("0.6.0-a2", V1);
     expect(got.filter((u) => u.startsWith("/_next/static/"))).toEqual(["/_next/static/chunks/page-ccc.js"]);
     expect(d.stores.get("wcw-static-0.6.0-a2").get("/_next/static/chunks/page-ccc.js")).toBe("page one");
+  });
+});
+
+describe("sw.js caches the app only once it is opened (WCW-225)", () => {
+  it("a visit to a public page caches only the offline page and the files it names", async () => {
+    const d = device();
+    const got = await d.release("1.0.0-a", V1, { firstInstall: true, windows: ["/"] });
+    expect(got.sort()).toEqual(["/_next/static/chunks/main-aaa.js", "/_next/static/chunks/page-ccc.js", "/offline"]);
+    expect(d.entries("wcw-shell-1.0.0-a")).toEqual(["/offline"]);
+    // the page just loaded those files: fetched through the browser's cache, not again from the server
+    expect(d.worker("1.0.0-a").modes.get(MAIN)).toBeUndefined();
+    expect(d.worker("1.0.0-a").modes.get("/offline")).toBe("reload");
+  });
+
+  it("opening the app caches all of it, once, and says when it is complete", async () => {
+    const d = device();
+    await d.release("1.0.0-a", V1, { firstInstall: true, windows: ["/"] });
+    const w = d.worker("1.0.0-a");
+    w.fetched.length = 0;
+    expect(await w.message({ type: "APP_OPENED" })).toBe(true);
+    expect(w.fetched).toEqual(expect.arrayContaining([...APP, ...FIXED, LAZY]));
+    expect(d.entries("wcw-shell-1.0.0-a")).toEqual(expect.arrayContaining([...PAGES, "/__wcw-app-ready"]));
+    expect(d.entries("wcw-static-1.0.0-a")).toContain(LAZY);
+    w.fetched.length = 0;
+    expect(await w.message({ type: "APP_OPENED" })).toBe(true);
+    expect(w.fetched).toEqual([]);
+  });
+
+  it("a file that failed is fetched the next time the app opens, and only that file", async () => {
+    const d = device();
+    await d.release("1.0.0-a", V1, { firstInstall: true, windows: ["/"] });
+    const w = d.worker("1.0.0-a");
+    d.down.add(LAZY);
+    expect(await w.message({ type: "APP_OPENED" })).toBe(false);
+    expect(d.entries("wcw-shell-1.0.0-a")).not.toContain("/__wcw-app-ready");
+    d.down.clear();
+    w.fetched.length = 0;
+    expect(await w.message({ type: "APP_OPENED" })).toBe(true);
+    expect(w.fetched.filter((u) => u.startsWith("/_next/static/"))).toEqual([LAZY]);
+  });
+
+  it("never asks for analytics, or for scripts only browsers without modules run", async () => {
+    const never = [STATS];
+    const pub = device();
+    const first = await pub.release("1.0.0-a", WITH_STATS, { firstInstall: true, windows: ["/"], never });
+    expect(first).not.toContain(STATS);
+    expect(first).not.toContain(LEGACY);
+    await pub.worker("1.0.0-a").message({ type: "APP_OPENED" });
+    const app = device();
+    const all = await app.release("1.0.0-a", WITH_STATS, { firstInstall: true, never });
+    for (const got of [pub.worker("1.0.0-a").fetched, all]) {
+      expect(got).toContain(LAZY);
+      expect(got).not.toContain(STATS);
+      expect(got).not.toContain(LEGACY);
+    }
+    expect(app.entries("wcw-shell-1.0.0-a")).toContain("/__wcw-app-ready");
+  });
+
+  it("an update keeps the app on a device whose last version held it, with no app page open", async () => {
+    const d = device();
+    await d.release("1.0.0-a", V1, { firstInstall: true });
+    const got = await d.release("1.0.1-b", V2, { windows: [] });
+    expect(got).toEqual(expect.arrayContaining(APP));
+    expect(d.entries("wcw-shell-1.0.1-b")).toEqual(expect.arrayContaining(["/app", "/__wcw-app-ready"]));
+    expect(got.filter((u) => u.startsWith("/_next/static/"))).toEqual(["/_next/static/chunks/page-eee.js"]);
+  });
+
+  it("an update on a device that only saw public pages stays small", async () => {
+    const d = device();
+    await d.release("1.0.0-a", V1, { firstInstall: true, windows: ["/"] });
+    const got = await d.release("1.0.1-b", V2, { windows: ["/"] });
+    // the offline page and its one changed file; the unchanged one is copied from the old cache
+    expect(got.sort()).toEqual(["/_next/static/chunks/page-eee.js", "/offline"]);
+    expect(d.entries("wcw-shell-1.0.1-b")).toEqual(["/offline"]);
+    expect([...d.stores.keys()].sort()).toEqual(["wcw-shell-1.0.1-b", "wcw-static-1.0.1-b"]);
+  });
+
+  it("the app opened while the next version waited: that version holds it when it takes over", async () => {
+    const d = device();
+    await d.release("1.0.0-a", V1, { firstInstall: true, windows: ["/"] });
+    await d.release("1.0.1-b", V2, { windows: ["/"], activate: false });
+    expect(d.entries("wcw-shell-1.0.1-b")).toEqual(["/offline"]);
+    // the app opens with a link from the home page: the window still reads as "/"
+    expect(await d.worker("1.0.0-a").message({ type: "APP_OPENED" })).toBe(true);
+    const next = d.worker("1.0.1-b");
+    next.fetched.length = 0;
+    await next.activate();
+    expect(d.entries("wcw-shell-1.0.1-b")).toEqual(expect.arrayContaining([...PAGES, "/__wcw-app-ready"]));
+    expect(d.entries("wcw-static-1.0.1-b")).toContain(LAZY);
+    // the files of the version it replaces are copied, not downloaded again
+    expect(next.fetched.filter((u) => u.startsWith("/_next/static/"))).toEqual([]);
+    expect([...d.stores.keys()].sort()).toEqual(["wcw-shell-1.0.1-b", "wcw-static-1.0.1-b"]);
+  });
+
+  it("the waiting version is told directly too, and still answers its version", async () => {
+    const d = device();
+    await d.release("1.0.0-a", V1, { firstInstall: true, windows: ["/"] });
+    await d.release("1.0.1-b", V2, { windows: ["/"], activate: false });
+    const next = d.worker("1.0.1-b");
+    expect(await next.message({ type: "APP_OPENED" })).toBe(true);
+    expect(d.entries("wcw-shell-1.0.1-b")).toContain("/__wcw-app-ready");
+    expect(await next.message({ type: "GET_VERSION" })).toBe("1.0.1-b");
+    expect(await next.message({ type: "SOMETHING_ELSE" })).toBeUndefined();
   });
 });

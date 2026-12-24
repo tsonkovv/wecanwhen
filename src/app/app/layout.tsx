@@ -26,6 +26,7 @@ import { InstallWatch } from "@/components/today/InstallCard";
 import { BadgeWatch } from "@/components/app/BadgeWatch";
 import { CurrencyStart } from "@/components/app/CurrencyStart";
 import { SkipLink } from "@/components/app/SkipLink";
+import { OfflineReady } from "@/components/app/OfflineReady";
 import { Suspense } from "react";
 
 export const metadata: Metadata = {
@@ -57,6 +58,7 @@ export default function AppLayout({ children }: LayoutProps<"/app">) {
           <InstallWatch />
           <BadgeWatch />
           <CurrencyStart />
+          <OfflineReady />
         </div>
       </AddProvider>
     </AstryxRoot>

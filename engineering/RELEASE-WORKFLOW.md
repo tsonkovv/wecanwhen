@@ -66,7 +66,7 @@ Whichever option deploys, the *live* job only goes green when the site serves th
 - `scripts/stamp-release.mjs` writes `VERSION` in `sw.js` as `<version>-<content hash>`. Any change to any shipped file produces a new service worker; an identical rebuild does not. Nobody has to remember to bump it.
 - `.htaccess` serves `sw.js` with `no-store` and HTML, the manifest and `version.json` with `no-cache`, so phones see new releases at once; hashed `/_next/static/*` files are immutable.
 - The app checks for a new release when it returns to the foreground (at most hourly) and shows “A new version of WeCanWhen is ready. Your plans stay on this device.” with **Update**. Nothing swaps mid-session.
-- The new worker precaches every app page and its scripts, so the app works offline straight after an update, then deletes only its own older `wcw-*` caches.
+- On a device where the app has been opened, the new worker precaches every app page and its scripts, so the app works offline straight after an update, then deletes only its own older `wcw-*` caches. A device that only visited public pages gets the offline page only; analytics files are never precached (WCW-225, WCW-D139).
 - The service worker never touches on-device data, and the guard fails a build whose `sw.js` mentions `localStorage` or deletes IndexedDB.
 - The manifest `id` (`/app`) and `scope` (`/`) must never change: changing them makes phones treat it as a different app (reinstall, data left behind). The guard and the smoke test enforce both.
 - `e2e/update.cjs` proves the whole path in CI on every PR: install, create data, publish a new worker, update, data byte-identical, old caches gone, an unvisited page works offline; then the same for a rollback.

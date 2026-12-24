@@ -8,6 +8,7 @@
  *      e2e/design-detail.cjs  WCW-220: a way back from every screen, menus under their button, controls that look like controls, the next time together in one row, buttons that answer where touched
  *      e2e/setup-payoff.cjs  a done moment per finished setup step, the card grows into Today; reduced motion cuts
  *   3. e2e/update.cjs  PWA update + rollback keep on-device data
+ *      e2e/first-visit.cjs  WCW-225: a first visit to a public page caches only the offline page (no app, no analytics); the app is cached once opened and works offline
  *   4. e2e/contrast.cjs text contrast (WCAG AA) in light, system dark and Dark setting
  *      e2e/site-languages.cjs /cs /pl /uk /bg landing, browser-language redirect, hreflang, D86 prices, short page
  *      e2e/site-look.cjs  WCW-221: the app's sky on every page outside it, first screen, lime only for shared time, three plans at a glance, drawings that play once, 320 px in five languages
@@ -83,6 +84,7 @@ failed += (await run("e2e/design-detail.cjs")) ? 1 : 0;
 failed += (await run("e2e/setup-payoff.cjs")) ? 1 : 0;
 console.log("\n▶ PWA update and rollback");
 failed += (await run("e2e/update.cjs", ["out"])) ? 1 : 0;
+failed += (await run("e2e/first-visit.cjs")) ? 1 : 0;
 console.log("\n▶ text contrast, light and dark");
 failed += (await run("e2e/contrast.cjs")) ? 1 : 0;
 console.log("\n▶ Website languages and the short landing");
