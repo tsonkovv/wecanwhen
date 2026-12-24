@@ -622,6 +622,126 @@ describe("sync engine (WCW-036)", () => {
     expect(store.getState().budgets).toMatchObject([{ spaceId: S, monthlyMinor: 120000 }]);
   });
 
+  /* ---- the line a cost is on, and spend goals (WCW-227) ---- */
+
+  const JAMIE_COST = "00000000-0000-0000-0000-0000000000c1";
+  /** save_expense as far as these tests need it: a cost is written once, its shares with it. */
+  const withCosts = (first?: (c: Call) => Res | void, column = true) => {
+    db.hook = (c) => {
+      const over = first?.(c);
+      if (over) return over;
+      if (c.table !== "save_expense") return;
+      const a = c.payload as Row;
+      if (!db.rows("expenses").some((r) => r.id === a.p_id)) {
+        db.rows("expenses").push({ id: a.p_id, space_id: a.p_space, title: a.p_title, paid_by: a.p_paid_by, currency: a.p_currency, total_minor: a.p_total, spent_on: a.p_spent_on, ...(column ? { category: null } : {}) });
+        for (const x of a.p_shares as Row[]) db.rows("expense_shares").push({ space_id: a.p_space, expense_id: a.p_id, ...x });
+      }
+      return { data: a.p_id };
+    };
+  };
+  const cost = (more: object = {}) => ({ spaceId: S, title: "Market", paidBy: "me", currency: "EUR" as const, totalMinor: 2_500, shares: [{ memberId: "me", amountMinor: 2_500 }], date: "2026-12-14", ...more });
+  const sorted = () => db.calls.filter((c) => c.table === "expenses" && c.action === "update").map((c) => c.payload);
+
+  it("sends the line of a cost once, right after the cost, and takes over the partner's", async () => {
+    await boot(linked());
+    withCosts();
+    const id = store.actions.addExpense(cost({ category: "groceries" }));
+    store.actions.addExpense(cost({ title: "Rent" }));
+    await sync.syncNow();
+    expect(sorted()).toEqual([{ category: "groceries" }]); // nothing about the one its title decides
+    expect(db.rows("expenses").find((r) => r.id === id)?.category).toBe("groceries");
+    db.rows("expenses").find((r) => r.id === id)!.category = "eating"; // the partner put it on another line
+    await sync.syncNow();
+    expect(store.getState().expenses.find((e) => e.id === id)?.category).toBe("eating");
+    store.actions.thankFor(id, true); // a later change to the cost leaves the line alone
+    await sync.syncNow();
+    expect(sorted()).toHaveLength(1);
+    store.actions.sortExpense(id, undefined);
+    await sync.syncNow();
+    expect(sorted()).toEqual([{ category: "groceries" }, { category: null }]);
+    expect(outbox()).toEqual([]);
+  });
+
+  it("anyone in the space can put a cost on a line, also one the other person paid", async () => {
+    db.tables.expenses = [{ id: JAMIE_COST, space_id: S, title: "Tesco", paid_by: JAMIE, currency: "EUR", total_minor: 900, spent_on: "2026-12-13", category: null }];
+    db.tables.expense_shares = [{ space_id: S, expense_id: JAMIE_COST, member_id: JAMIE, amount_minor: 900 }];
+    await boot(linked());
+    withCosts();
+    store.actions.sortExpense(JAMIE_COST, "groceries");
+    store.actions.thankFor(JAMIE_COST, true); // before the first change went up
+    await sync.syncNow();
+    expect(db.rows("expenses")[0]).toMatchObject({ title: "Tesco", category: "groceries" });
+    expect(outbox()).toEqual([]);
+  });
+
+  it("a cost goes up to a database without the column; its line stays on this device", async () => {
+    await boot(linked());
+    withCosts((c) => (c.table === "expenses" && c.action === "update" ? { error: { code: "PGRST204", message: "Could not find the 'category' column of 'expenses' in the schema cache" }, status: 400 } : undefined), false);
+    const id = store.actions.addExpense(cost({ category: "groceries" }));
+    await sync.syncNow();
+    await sync.syncNow(); // downloads again
+    expect(db.rows("expenses").map((r) => r.id)).toEqual([id]);
+    expect(store.getState().expenses[0].category).toBe("groceries");
+    expect(outbox()).toEqual([]);
+  });
+
+  it("a line picked for a cost that is held back goes up with its next change", async () => {
+    let closed = true;
+    await boot(linked());
+    withCosts((c) => (closed && c.table === "save_expense" ? { error: { message: "teapot" }, status: 418 } : undefined));
+    const id = store.actions.addExpense(cost({ category: "groceries" }));
+    for (let i = 0; i < sync.UNKNOWN_CAP; i++) {
+      await sync.syncNow();
+      vi.setSystemTime(Date.now() + 10 * 60_000);
+    }
+    expect(heldOps()).toMatchObject([{ kind: "expense", id }]);
+    closed = false;
+    store.actions.thankFor(id, true);
+    await sync.syncNow();
+    expect(db.rows("expenses")[0]).toMatchObject({ id, category: "groceries" });
+    expect(heldOps()).toEqual([]);
+  });
+
+  it("uploads spend goals with the budget, and never wipes goals it hasn't heard of", async () => {
+    const lines = [{ id: "g", name: "Groceries", plannedMinor: 40_000, preset: "groceries" as const }];
+    const goals = [{ id: "1", line: "groceries", capMinor: 35_000 }];
+    await boot(linked());
+    store.actions.setBudget(S, "EUR", 0, lines);
+    await sync.syncNow();
+    expect(db.rows("space_budgets")[0]).not.toHaveProperty("goals"); // this device has nothing to say about them
+    db.rows("space_budgets")[0].goals = goals; // the partner set one meanwhile
+    store.actions.setBudget(S, "EUR", 0, [{ ...lines[0], plannedMinor: 45_000 }]);
+    await sync.syncNow();
+    expect(db.rows("space_budgets")[0]).toMatchObject({ monthly_minor: 45_000, goals });
+    expect(store.getState().budgets[0].goals).toEqual(goals);
+    store.actions.setGoals(S, []);
+    await sync.syncNow();
+    expect(db.rows("space_budgets")[0].goals).toEqual([]);
+    expect(store.getState().budgets[0]).not.toHaveProperty("goals");
+    expect(outbox()).toEqual([]);
+  });
+
+  it("goals this app can't read are left out, the budget stays", async () => {
+    db.tables.space_budgets = [{ space_id: S, currency: "EUR", monthly_minor: 40_000, categories: [{ id: "g", name: "Groceries", plannedMinor: 40_000, preset: "groceries" }], goals: [{ id: "1", line: "groceries", capMinor: 35_000 }, { id: "2", capMinor: "lots" }, null, { id: "3", line: "gone", capMinor: 100 }] }];
+    await boot(linked());
+    expect(store.getState().budgets).toMatchObject([{ monthlyMinor: 40_000, goals: [{ id: "1", line: "groceries", capMinor: 35_000 }] }]);
+    expect(store.getState().budgets[0].goals).toHaveLength(1);
+  });
+
+  it("keeps goals on this device before the column exists, and the budget in sync", async () => {
+    const lines = [{ id: "g", name: "Groceries", plannedMinor: 40_000, preset: "groceries" as const }];
+    const goals = [{ id: "1", line: "groceries", capMinor: 35_000 }];
+    db.hook = (c) => (c.table === "space_budgets" && c.action === "upsert" && JSON.stringify(c.payload).includes("goals") ? { error: { code: "PGRST204", message: "Could not find the 'goals' column of 'space_budgets' in the schema cache" }, status: 400 } : undefined);
+    await boot(linked());
+    store.actions.setBudget(S, "EUR", 0, lines);
+    store.actions.setGoals(S, goals);
+    await sync.syncNow();
+    await sync.syncNow(); // downloads again
+    expect(db.rows("space_budgets")).toEqual([{ space_id: S, currency: "EUR", monthly_minor: 40_000, categories: lines }]);
+    expect(store.getState().budgets[0].goals).toEqual(goals);
+    expect(outbox()).toEqual([]);
+  });
+
   it("names its spaces in every read, so the database only looks at this account's rows (WCW-094)", async () => {
     await boot(linked());
     const reads = db.calls.filter((c) => c.action === "select");

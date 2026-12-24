@@ -8,7 +8,7 @@
  */
 import { cleanAvatar } from "../domain/avatars";
 import { guestVoteId, isGuestVote } from "../guestPoll";
-import { cleanCategories, type BudgetCategory } from "../domain/budget";
+import { cleanCategories, cleanGoals, type BudgetCategory, type SpendGoal } from "../domain/budget";
 import type { AvailabilityStatus } from "../domain/availability";
 import type { Currency } from "../domain/money";
 import type { SpaceKind } from "../domain/entitlements";
@@ -52,11 +52,11 @@ export interface ResponseRow { space_id: string; event_id: string; member_id: st
 export interface PollVoteRow { space_id: string; option_id: string; member_id: string }
 /** A vote from the poll's link (WCW-153), by someone without an account. Read-only here. */
 export interface GuestVoteRow { space_id: string; option_id: string; guest_key: string; name: string }
-export interface ExpenseRow { id: string; space_id: string; title: string; paid_by: string; currency: string; total_minor: number; spent_on: string; /** WCW-217; absent on a database without it. */ treat?: boolean; event_id?: string | null }
+export interface ExpenseRow { id: string; space_id: string; title: string; paid_by: string; currency: string; total_minor: number; spent_on: string; /** WCW-217; absent on a database without it. */ treat?: boolean; event_id?: string | null; /** WCW-227, migration 20261224220500_budget_goals.sql. */ category?: string | null }
 export interface ThanksRow { space_id: string; expense_id: string; member_id: string }
 export interface ShareRow { space_id: string; expense_id: string; member_id: string; amount_minor: number }
 /** Shared monthly budget (WCW-077). Needs migration 20261215103000_space_budgets.sql. */
-export interface BudgetRow { space_id: string; currency: string; monthly_minor: number; updated_at?: string; /** WCW-082, migration 20261215124200_budget_categories.sql. */ categories?: BudgetCategory[] | null }
+export interface BudgetRow { space_id: string; currency: string; monthly_minor: number; updated_at?: string; /** WCW-082, migration 20261215124200_budget_categories.sql. */ categories?: BudgetCategory[] | null; /** WCW-227, migration 20261224220500_budget_goals.sql. */ goals?: SpendGoal[] | null }
 export interface SettlementRow { id: string; space_id: string; from_member: string; to_member: string; currency: string; amount_minor: number; settled_on: string }
 
 /** WeCanEat (WCW-212), migration 20261222121200_meals.sql. Member ids inside portions and cooks are translated like any other. */
@@ -205,6 +205,7 @@ export function rowsToLocal(r: CloudRows, userId: string): { data: CloudData; me
       totalMinor: Number(e.total_minor), date: e.spent_on,
       shares: (sharesByExpense.get(e.id) ?? []).map((s) => ({ memberId: i(e.space_id, s.member_id), amountMinor: Number(s.amount_minor) })),
       ...(e.treat ? { treat: true } : {}), ...(e.event_id ? { eventId: e.event_id } : {}), ...(thanksByExpense.has(e.id) ? { thanks: thanksByExpense.get(e.id) } : {}),
+      ...(e.category ? { category: e.category } : {}),
     }))
     .sort((a, b) => b.date.localeCompare(a.date));
 
@@ -213,10 +214,14 @@ export function rowsToLocal(r: CloudRows, userId: string): { data: CloudData; me
     amountMinor: Number(s.amount_minor), date: s.settled_on,
   }));
 
-  const budgets: Budget[] = (r.budgets ?? []).map((b) => ({
-    id: b.space_id, spaceId: b.space_id, currency: b.currency.trim() as Currency, monthlyMinor: Number(b.monthly_minor), updatedAt: ms(b.updated_at),
-    ...(Array.isArray(b.categories) && b.categories.length ? { categories: safeCategories(b.categories) } : {}),
-  }));
+  const budgets: Budget[] = (r.budgets ?? []).map((b) => {
+    const categories = Array.isArray(b.categories) && b.categories.length ? safeCategories(b.categories) : undefined;
+    const goals = Array.isArray(b.goals) ? safeGoals(b.goals, categories ?? []) : [];
+    return {
+      id: b.space_id, spaceId: b.space_id, currency: b.currency.trim() as Currency, monthlyMinor: Number(b.monthly_minor), updatedAt: ms(b.updated_at),
+      ...(categories ? { categories } : {}), ...(goals.length ? { goals } : {}),
+    };
+  });
 
   // An entry whose person left the space keeps no name (FORMER_MEMBER in the app).
   const activity: Activity[] = (r.activity ?? [])
@@ -326,7 +331,13 @@ export const settlementRow = (s: Settlement, me: MeMap): SettlementRow => ({
   id: s.id, space_id: s.spaceId, from_member: outId(me, s.spaceId, s.from), to_member: outId(me, s.spaceId, s.to), currency: s.currency, amount_minor: s.amountMinor, settled_on: s.date,
 });
 
-export const budgetRow = (b: Budget): BudgetRow => ({ space_id: b.spaceId, currency: b.currency, monthly_minor: b.monthlyMinor, categories: b.categories ?? [] });
+export const budgetRow = (b: Budget): BudgetRow => ({
+  space_id: b.spaceId, currency: b.currency, monthly_minor: b.monthlyMinor, categories: b.categories ?? [],
+  // only once this device knows of goals (or took them away): a budget changed before the first download must not clear someone else's
+  ...(b.goals ? { goals: b.goals } : {}),
+});
+/** Columns a database without the later budget migrations doesn't have (WCW-227, WCW-082): dropped on upload there. */
+export const BUDGET_LATER_COLUMNS = ["goals", "categories"] as const;
 
 export const mealRow = (m: Meal, me: MeMap): MealRow => ({
   id: m.id, space_id: m.spaceId, event_id: m.eventId ?? null, meal_date: m.date, title: m.title.slice(0, 120), source: m.source ?? null,
@@ -342,6 +353,10 @@ function safeCategories(xs: unknown[]): BudgetCategory[] {
   const ok = xs.filter((c): c is BudgetCategory => !!c && typeof c === "object" && typeof (c as BudgetCategory).id === "string" && typeof (c as BudgetCategory).name === "string" && Number.isSafeInteger((c as BudgetCategory).plannedMinor) && (c as BudgetCategory).plannedMinor >= 0);
   try { return cleanCategories(ok); } catch { return []; }
 }
+
+/** The same for spend goals: what this app can't read, or whose line is gone, is left out. */
+const safeGoals = (xs: unknown[], lines: readonly BudgetCategory[]): SpendGoal[] =>
+  cleanGoals(xs.filter((g): g is SpendGoal => !!g && typeof g === "object" && typeof (g as SpendGoal).id === "string" && ["string", "undefined"].includes(typeof (g as SpendGoal).line)), lines);
 
 /* ---------------- ids ---------------- */
 

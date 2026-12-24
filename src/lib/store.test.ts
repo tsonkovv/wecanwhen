@@ -446,3 +446,68 @@ describe("who did what on to-dos and chores (WCW-103)", () => {
     expect(getState().activity).toEqual([]);
   });
 });
+
+describe("costs on budget lines, and spend goals (WCW-227)", () => {
+  const lines = [{ id: "r", name: "Rent", plannedMinor: 90_000, preset: "rent" as const }, { id: "g", name: "Groceries", plannedMinor: 40_000, preset: "groceries" as const }, { id: "own", name: "Dog", plannedMinor: 5_000 }];
+  async function setup() {
+    const store = await import("./store");
+    const sp = store.actions.createSpace("Home", "household", ["Jamie"]);
+    const cost = (title: string, totalMinor: number, category?: string) => ({ spaceId: sp, title, paidBy: store.ME, currency: "EUR" as const, totalMinor, shares: [{ memberId: store.ME, amountMinor: totalMinor }], date: "2026-12-10", ...(category ? { category } : {}) });
+    const budget = () => store.getState().budgets.find((b) => b.spaceId === sp);
+    return { ...store, sp, cost, budget };
+  }
+
+  it("puts a cost on another line in place: the same cost, thanks and all, and back to what its title says", async () => {
+    const { actions, getState, cost } = await setup();
+    const id = actions.addExpense(cost("Tesco", 2_500));
+    actions.thankFor(id, true);
+    actions.sortExpense(id, "groceries");
+    expect(getState().expenses).toEqual([{ ...cost("Tesco", 2_500), id, thanks: ["me"], category: "groceries" }]);
+    actions.sortExpense(id, undefined);
+    expect(getState().expenses).toEqual([{ ...cost("Tesco", 2_500), id, thanks: ["me"] }]);
+  });
+
+  it("adds several costs in one go and takes all of them back in one go", async () => {
+    const { actions, getState, cost } = await setup();
+    const before = actions.addExpense(cost("Rent", 90_000));
+    const ids = actions.addExpenses([cost("Groceries", 12_000, "groceries"), cost("Dog", 3_000, "own")]);
+    expect(getState().expenses.map((e) => [e.id, e.title])).toEqual([[ids[0], "Groceries"], [ids[1], "Dog"], [before, "Rent"]]);
+    actions.deleteExpenses(ids);
+    expect(getState().expenses.map((e) => e.id)).toEqual([before]);
+  });
+
+  it("keeps the goals when the plan changes, and lets go of the one whose line is gone", async () => {
+    const { actions, budget, sp } = await setup();
+    actions.setBudget(sp, "EUR", 0, lines);
+    expect(budget()).not.toHaveProperty("goals"); // nothing to say about goals until there is one
+    actions.setGoals(sp, [{ id: "1", capMinor: 120_000 }, { id: "2", line: "groceries", capMinor: 35_000 }, { id: "3", line: "own", capMinor: 4_000 }]);
+    actions.setBudget(sp, "EUR", 0, [{ ...lines[1], id: "new", plannedMinor: 45_000 }, lines[0]]);
+    expect(budget()).toMatchObject({ monthlyMinor: 135_000, goals: [{ id: "1", capMinor: 120_000 }, { id: "2", line: "groceries", capMinor: 35_000 }] });
+    expect(budget()!.goals).toHaveLength(2);
+  });
+
+  it("an amount in another currency is another goal: they go when the currency changes", async () => {
+    const { actions, budget, sp } = await setup();
+    actions.setBudget(sp, "EUR", 0, lines);
+    actions.setGoals(sp, [{ id: "2", line: "groceries", capMinor: 35_000 }]);
+    actions.setBudget(sp, "CZK", 0, lines);
+    expect(budget()!.goals).toEqual([]);
+  });
+
+  it("removing the budget removes its goals, and Undo brings both back", async () => {
+    const { actions, budget, sp } = await setup();
+    actions.setBudget(sp, "EUR", 0, lines);
+    actions.setGoals(sp, [{ id: "2", line: "groceries", capMinor: 35_000 }]);
+    const was = budget()!;
+    actions.setBudget(sp, "EUR", 0, []);
+    expect(budget()).toMatchObject({ monthlyMinor: 0, goals: [] });
+    actions.restoreBudget(was);
+    expect(budget()).toMatchObject({ monthlyMinor: 135_000, categories: lines, goals: was.goals });
+  });
+
+  it("no goals without a budget", async () => {
+    const { actions, budget, sp } = await setup();
+    actions.setGoals(sp, [{ id: "1", capMinor: 120_000 }]);
+    expect(budget()).toBeUndefined();
+  });
+});
