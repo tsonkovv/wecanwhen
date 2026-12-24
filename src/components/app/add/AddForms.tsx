@@ -34,6 +34,7 @@ import { nextWeekday, parseQuickExpense, parseQuickPlan, parseQuickTask, removeS
 import { amountText, formatMoney, parseAmountMinor, splitEqually, type Currency } from "@/lib/domain/money";
 import { costLine, lineByKey, monthOf, OTHER_ID, splitByItems, type BudgetCategory } from "@/lib/domain/budget";
 import { costsIn } from "@/lib/domain/budgetInsights";
+import { billOf, sameBill } from "@/lib/domain/bill";
 import { type RepeatUnit } from "@/lib/domain/repeat";
 import { clean, DEFAULT_MINS, LENGTHS, LIMITS, TASK_KINDS, type TaskKind } from "@/lib/domain/taskDetails";
 import { taskKindText } from "@/lib/kindText";
@@ -53,6 +54,7 @@ import { ActionError, actions, FORMER_MEMBER, spaceById, ME, parseQty, type Expe
 import { spaceCurrency } from "@/lib/domain/costs";
 import { COSTS_TOGETHER, wereThere } from "@/lib/domain/costsTogether";
 import { PlanCostForm, TurnHint } from "@/components/app/costs/PlanCost";
+import { MiniReceipt } from "@/components/app/costs/MiniReceipt";
 import { haptic, weekStartDay } from "@/lib/prefs";
 import { formatLocale, msg, tr, trc, trn } from "@/lib/i18n";
 import { repeatText } from "@/lib/repeatText";
@@ -65,7 +67,7 @@ const lengthText = (mins: number) => {
 };
 
 export type AddKind = "event" | "task" | "shopping" | "poll" | "expense" | "note" | "reminder";
-export type Added = { message: string; href: string; undo?: () => void; celebrate?: boolean; /** The new item's id, when saving takes you to its list (WCW-216). */ landOn?: string };
+export type Added = { message: string; href: string; undo?: () => void; celebrate?: boolean; /** The new item's id, when saving takes you to its list (WCW-216). */ landOn?: string; /** A cost that is split: its receipt can be shared from the message (WCW-228). */ receipt?: string };
 export type AddOptions = {
   date?: string;
   spaceId?: string;
@@ -809,12 +811,17 @@ function ExpenseForm({ s, opts, onDone, amount: given = "" }: FormProps & { amou
   const picked = lineByKey(category, lines);
   const name = typedName || (picked?.name ?? ""); // a cost for Groceries needs no other name
   const lineId = typedName || category ? costLine({ title: typedName, category }, lines) ?? OTHER_ID : null;
-  const each = split && minor && among.length ? splitEqually(minor, among).map((x) => x.amountMinor) : [];
+  const between = split ? among : [paidBy];
+  const shares = byItem ? order?.shares ?? [] : minor && between.length ? splitEqually(minor, between) : [];
+  const each = split && !byItem ? shares.map((x) => x.amountMinor) : [];
   const eachText = each.length > 1 ? (Math.min(...each) === Math.max(...each) ? tr("{amount} each", { amount: fmt(each[0]) }) : tr("{low} or {high} each", { low: fmt(Math.min(...each)), high: fmt(Math.max(...each)) })) : "";
   const saved = (e: Omit<Expense, "id">) => {
     const id = actions.replaceExpense(editing!.id, e);
-    onDone({ message: tr("Saved “{title}”, {amount}", { title: e.title, amount: fmt(e.totalMinor) }), href: `/app/space?id=${spaceId}&tab=money`, undo: () => actions.replaceExpense(id, editing!) });
+    onDone({ message: tr("Saved “{title}”, {amount}", { title: e.title, amount: fmt(e.totalMinor) }), href: `/app/space?id=${spaceId}&tab=money`, undo: () => actions.replaceExpense(id, editing!), receipt: billOf(e) ? id : undefined });
   };
+  // Its receipt (WCW-228) stands on a cost that was shared when it opened, and follows the form from there.
+  const savedBill = editing ? billOf(editing) : null;
+  const bill = savedBill ? billOf({ title: name, currency, totalMinor: minor ?? 0, paidBy, shares, date: day, treat }) : null;
   if (!sp) return null;
   return (
     <Form
@@ -831,17 +838,17 @@ function ExpenseForm({ s, opts, onDone, amount: given = "" }: FormProps & { amou
           const e = { spaceId, title: t, paidBy, currency, totalMinor: order.totalMinor, shares: order.shares, date: day, ...extras };
           if (editing) return saved(e);
           const id = actions.addExpense(e);
-          onDone({ message: tr("“{title}”, {amount}, by what each had", { title: t, amount: fmt(order.totalMinor) }), href: `/app/space?id=${spaceId}&tab=money`, undo: () => actions.deleteExpense(id), landOn: id });
+          onDone({ message: tr("“{title}”, {amount}, by what each had", { title: t, amount: fmt(order.totalMinor) }), href: `/app/space?id=${spaceId}&tab=money`, undo: () => actions.deleteExpense(id), landOn: id, receipt: billOf(e) ? id : undefined });
           return;
         }
-        const between = split ? among : [paidBy];
         if (between.length === 0) return setErr({ field: "split", msg: tr("Pick at least one person.") });
-        const e = { spaceId, title: t, paidBy, currency, totalMinor: minor, shares: splitEqually(minor, between), date: day, ...extras };
+        const e = { spaceId, title: t, paidBy, currency, totalMinor: minor, shares, date: day, ...extras };
         if (editing) return saved(e);
         const id = actions.addExpense(e);
-        onDone({ message: treat && paidBy === ME ? tr("“{title}” is your treat", { title: t }) : between.length === 1 ? tr("“{title}”, {amount}, not split", { title: t, amount: fmt(minor) }) : tr("“{title}”, {amount}, split between {n}", { title: t, amount: fmt(minor), n: between.length }), href: `/app/space?id=${spaceId}&tab=money`, undo: () => actions.deleteExpense(id), landOn: id });
+        onDone({ message: treat && paidBy === ME ? tr("“{title}” is your treat", { title: t }) : between.length === 1 ? tr("“{title}”, {amount}, not split", { title: t, amount: fmt(minor) }) : tr("“{title}”, {amount}, split between {n}", { title: t, amount: fmt(minor), n: between.length }), href: `/app/space?id=${spaceId}&tab=money`, undo: () => actions.deleteExpense(id), landOn: id, receipt: billOf(e) ? id : undefined });
       }}
     >
+      {savedBill && <MiniReceipt s={s} costId={editing!.id} title={name || tr("What for")} totalMinor={minor ?? 0} currency={currency} paidBy={paidBy} bill={bill} isSaved={sameBill(bill, savedBill)} />}
       <VStack gap={2}>
         <TextInput label={tr("What for")} isOptional={!!picked} value={title} onChange={typeTitle} placeholder={picked?.name ?? tr("Pizza night 36,50")} autoComplete="off" hasAutoFocus={!opts.title && !opts.category && !editing} status={err?.field === "title" ? { type: "error", message: err.msg } : undefined} />
         {q.span && minor ? (

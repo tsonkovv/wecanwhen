@@ -106,16 +106,34 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
   ok(await shown(btn(g, 'Edit')) && await shown(btn(g, 'More')), 'grocery: left to right uncovers Edit and More');
   await shut();
 
-  // Costs: Edit is the only other verb, so a long swipe right opens it.
+  // Costs: one you share can also go out as a receipt, so More stands beside Edit.
   await p.goto(`${B}/app/space?id=${home}&tab=money`);
   const cost = p.locator('li[data-hold-key]').first();
   await cost.waitFor();
   await drag(cost, -140);
   ok(await shown(btn(cost, 'Delete')), 'cost: right to left uncovers Delete');
   await shut();
-  await drag(cost, 300);
+  await drag(cost, 140);
+  ok(await shown(btn(cost, 'Edit')) && await shown(btn(cost, 'More')), 'shared cost: left to right uncovers Edit and More');
+  await tap(btn(cost, 'More'));
+  ok(await menu.getByRole('menuitem', { name: 'Share as a receipt' }).isVisible(), 'shared cost: More has its receipt');
+  await p.keyboard.press('Escape');
+  await p.waitForTimeout(500);
+  // One of your own has Edit alone, so a long swipe right opens it.
+  const own = await p.evaluate(([space, me]) => {
+    const d = JSON.parse(localStorage.getItem('wcw-data-v1'));
+    const e = d.expenses.filter((x) => x.spaceId === space).sort((a, b) => b.date.localeCompare(a.date))[0];
+    e.paidBy = me;
+    e.shares = [{ memberId: me, amountMinor: e.totalMinor }];
+    localStorage.setItem('wcw-data-v1', JSON.stringify(d));
+    return e.id;
+  }, [home, 'me']);
+  await p.reload();
+  const mine = p.locator(`li[data-hold-key="${own}"]`);
+  await mine.waitFor();
+  await drag(mine, 300);
   await p.getByRole('dialog').first().waitFor({ timeout: 3000 });
-  ok(await p.getByRole('dialog').first().isVisible(), 'cost: a long swipe right opens Edit');
+  ok(await p.getByRole('dialog').first().isVisible(), 'cost of your own: a long swipe right opens Edit');
   await p.keyboard.press('Escape');
   await p.waitForTimeout(500);
 

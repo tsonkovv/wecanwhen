@@ -25,6 +25,7 @@
  *      e2e/calendar-import.cjs  Calendar import v1: .ics/.csv preview, nothing saved before Keep, privacy, re-import, delete, errors, EN/CS phone+desktop
  *   9. e2e/whosin.cjs   Who's in on a plan: going/maybe/can't, cost split between the people going
  *      e2e/poll-card.cjs  Decided polls: Share the result, card preview, Light/Dark, initials, share sheet
+ *      e2e/receipt.cjs  WCW-228: a split bill as a small receipt: Share right after adding, the slip on the cost, a whole space evened out, 320 px in five languages
  *  10. e2e/notify.cjs   Notifications: never asked on load or signed out; Notifications page
  *  11. e2e/paint.cjs    Paint shifts: drag and finger-drag paint, tap off, eraser, Undo, own buttons
  *  12. e2e/today.cjs    Today cards: order by kind of space; Arrange Today (Pro, or NEXT_PUBLIC_PRO_PREVIEW=1)
@@ -108,6 +109,8 @@ failed += (await run("e2e/fill.cjs")) ? 1 : 0;
 failed += (await run("e2e/calendar-import.cjs")) ? 1 : 0;
 console.log("\n▶ Decided polls share as a card");
 failed += (await run("e2e/poll-card.cjs")) ? 1 : 0;
+console.log("\n▶ A split bill as a receipt");
+failed += (await run("e2e/receipt.cjs")) ? 1 : 0;
 console.log("\n▶ Who’s in on plans");
 failed += (await run("e2e/whosin.cjs")) ? 1 : 0;
 console.log("\n▶ Notifications");

@@ -58,7 +58,9 @@ import { atLocal, fmtDayShort, fmtTime, fmtTimeRange, hhmmFromMs, isoFromMs, sta
 import { InviteCard } from "@/components/app/InviteCard";
 import { hueFor } from "@/components/ui/spaceHue";
 import { formatMoney, type Currency, type SettlementRecord } from "@/lib/domain/money";
+import { billOf } from "@/lib/domain/bill";
 import { newestFirst, standing } from "@/lib/domain/costs";
+import { openReceipt } from "@/lib/receipt";
 import { COSTS_TOGETHER } from "@/lib/domain/costsTogether";
 import { HoursCard } from "@/components/app/costs/HoursCard";
 import { PlanCostCard } from "@/components/app/costs/PlanCost";
@@ -583,9 +585,11 @@ function Money({ s, sp }: { s: State; sp: Space }) {
   const dropExpense = (id: string) => { const e = getState().expenses.find((x) => x.id === id); if (!e) return; actions.deleteExpense(e.id); undo(tr("Deleted “{title}”", { title: e.title }), () => actions.restore("expenses", e)); };
   const dropPayment = (id: string) => { const x = getState().settlements.find((y) => y.id === id); if (!x) return; actions.deleteSettlement(x.id); undo(tr("Payment deleted"), () => actions.restore("settlements", x)); };
   const thankable = (e: Expense | undefined) => COSTS_TOGETHER && !!e && e.paidBy !== ME && sp.members.some((m) => m.id === e.paidBy);
+  const hasReceipt = (e: Expense | undefined) => !!e && !!billOf(e);
   const expenseActions = (id: string): ItemAction[] => [
     ...(thankable(expenses.find((e) => e.id === id)) ? [thankAction(id)] : []),
     { id: "edit", label: tr("Edit"), icon: "pencil", onSelect: () => add("expense", { expenseId: id }) },
+    ...(hasReceipt(expenses.find((e) => e.id === id)) ? [{ id: "receipt", label: tr("Share as a receipt"), short: tr("Share"), icon: "share" as const, onSelect: () => openReceipt({ costId: id }) }] : []),
     { id: "delete", label: tr("Delete cost"), short: tr("Delete"), icon: "trash", isDestructive: true, onSelect: () => dropExpense(id) },
   ];
   const thankAction = (id: string): ItemAction => {
@@ -599,6 +603,8 @@ function Money({ s, sp }: { s: State; sp: Space }) {
       <Button variant="secondary" size="md" label={tr("Mark paid")} onClick={() => setPaying(x)} />
     </>
   );
+  // What evens the whole space out, as one receipt for their chat (WCW-228).
+  const shareAll = (c: Currency) => <IconButton variant="ghost" size="md" label={tr("Share as a receipt")} icon={<Icon icon={glyph("share")} />} onClick={() => { haptic("tap"); openReceipt({ spaceId: sp.id, currency: c }); }} />;
   // Between two people there is one payment, and it stands with the balance on top (WCW-226): the same
   // amount used to come four times. A bigger group has its own part under the list, and so do two
   // people when someone who left is still in a cost.
@@ -609,7 +615,7 @@ function Money({ s, sp }: { s: State; sp: Space }) {
   };
   return (
     <>
-      {expenses.length > 0 && <CostsSummary expenses={expenses} settlements={settlements} alone={alone} pay={two ? payButtons : undefined} onSettle={showSettling} />}
+      {expenses.length > 0 && <CostsSummary expenses={expenses} settlements={settlements} alone={alone} pay={two ? (x) => <>{payButtons(x)}{shareAll(x.currency)}</> : undefined} onSettle={showSettling} />}
       <Button variant="primary" size="lg" width="100%" label={tr("Add a cost")} icon={<Icon icon={glyph("plus")} />} onClick={() => add("expense", { spaceId: sp.id, inSpace: true })} />
       {COSTS_TOGETHER && <PlanCostCard s={s} sp={sp} />}
       {budgetFirst && <BudgetGlance s={s} sp={sp} place="space" />}
@@ -654,7 +660,7 @@ function Money({ s, sp }: { s: State; sp: Space }) {
         return (
           <VStack key={c} gap={3}>
             <VStack gap={1}>
-              <SectionHeader title={currencies.length > 1 ? `${title} · ${c}` : title} />
+              <SectionHeader title={currencies.length > 1 ? `${title} · ${c}` : title} action={shareAll(c)} />
               <Text type="supporting" color="secondary" className="balance-scope">{tr(BALANCE_SCOPE)}</Text>
             </VStack>
             <GlideCard padding={0} id={`settle-${c}`}>
