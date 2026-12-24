@@ -2,7 +2,7 @@
 process.env.TZ = "Europe/Prague";
 
 import { describe, expect, it } from "vitest";
-import { icsEscape, icsFileName, icsFold, planToIcs } from "./ics";
+import { icsEscape, icsFileName, icsFold, planToIcs, reminderToIcs } from "./ics";
 import { intervalFrom } from "../dates";
 
 const NOW = Date.UTC(2027, 9, 1, 8, 0, 0);
@@ -116,5 +116,36 @@ describe("icsEscape and icsFileName", () => {
     expect(icsFileName("Večeře u babičky")).toBe("vecere-u-babicky.ics");
     expect(icsFileName("🎉🎉")).toBe("plan.ics");
     expect(icsFileName("../../etc/passwd")).toBe("etc-passwd.ics");
+  });
+});
+
+describe("reminderToIcs (WCW-224)", () => {
+  it("on a date shortened to fit its month it still comes round on the day it stands for", () => {
+    const l = lines(reminderToIcs({ id: "r1", title: "Boiler service", due: "2027-02-28", days: 14, months: 6, start: "2026-08-31" }, NOW));
+    expect(l).toContain("DTSTART;VALUE=DATE:20270228");
+    expect(l).toContain("RRULE:FREQ=MONTHLY;INTERVAL=6;BYMONTHDAY=28,29,30,31;BYSETPOS=-1");
+    // Moved to another day since: the first one no longer counts.
+    expect(lines(reminderToIcs({ id: "r1", title: "x", due: "2027-02-20", days: 14, months: 6, start: "2026-08-31" }, NOW))).toContain("RRULE:FREQ=MONTHLY;INTERVAL=6");
+  });
+  const of = (o: Partial<Parameters<typeof reminderToIcs>[0]>) => lines(reminderToIcs({ id: "r1", title: "Car insurance", due: "2028-03-14", days: 30, months: 12, ...o }, NOW));
+  it("is an all-day entry every year that speaks up at 9:00 its days before", () => {
+    const l = of({});
+    expect(l).toContain("DTSTART;VALUE=DATE:20280314");
+    expect(l).toContain("DTEND;VALUE=DATE:20280315");
+    expect(l).toContain("RRULE:FREQ=YEARLY;INTERVAL=1");
+    expect(l).toContain("SUMMARY:Car insurance");
+    expect(l).toContain("TRIGGER:-P29DT15H"); // 30 days before its midnight, plus 9 hours
+    expect(l.at(-2)).toBe("END:VCALENDAR");
+  });
+  it("on the day itself it is 9:00 that day; once has no rule", () => {
+    expect(of({ days: 0 })).toContain("TRIGGER:PT9H");
+    expect(of({ days: 1 })).toContain("TRIGGER:-P0DT15H");
+    expect(of({ months: 0 }).some((x) => x.startsWith("RRULE"))).toBe(false);
+  });
+  it("keeps to the end of the month where a month has no such day", () => {
+    expect(of({ months: 6, due: "2028-08-31" })).toContain("RRULE:FREQ=MONTHLY;INTERVAL=6;BYMONTHDAY=28,29,30,31;BYSETPOS=-1");
+    expect(of({ due: "2028-02-29" })).toContain("RRULE:FREQ=MONTHLY;INTERVAL=12;BYMONTHDAY=28,29;BYSETPOS=-1");
+    expect(of({ due: "2028-08-31", months: 24 })).toContain("RRULE:FREQ=YEARLY;INTERVAL=2");
+    expect(of({ months: 3 })).toContain("RRULE:FREQ=MONTHLY;INTERVAL=3");
   });
 });

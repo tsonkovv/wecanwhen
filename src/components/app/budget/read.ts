@@ -58,4 +58,8 @@ export function budgetSpace(s: State): Space | undefined {
 const inMonth = (month: string, options: Intl.DateTimeFormatOptions) => new Date(`${month}-15T12:00:00Z`).toLocaleDateString(formatLocale(), { ...options, timeZone: "UTC" });
 /** "December"; with its year once that isn't this one. */
 export const monthName = (month: string, now = monthOf(todayISO())) => inMonth(month, month.slice(0, 4) === now.slice(0, 4) ? { month: "long" } : { month: "long", year: "numeric" });
-export const monthShort = (month: string) => inMonth(month, { month: "short" }).replace(/\.$/, "");
+export const monthShort = (month: string) => {
+  const short = inMonth(month, { month: "short" }).replace(/\.$/, "");
+  // Bulgarian has no short month names, only "01": the first letters of the long one say more.
+  return /^\d/.test(short) ? inMonth(month, { month: "long" }).slice(0, 3) : short;
+};

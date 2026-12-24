@@ -505,6 +505,8 @@ async function apply(c: SupabaseClient, op: Op) {
         row = Object.fromEntries(Object.entries(row).filter(([k]) => !(TASK_WHO_COLUMNS as readonly string[]).includes(k)));
         r = await c.from(table).upsert(row);
       }
+      // Database without the reminder column yet (WCW-224): no plain copy goes up, or the next
+      // download would turn the reminder into one here too. It waits on this device instead.
       // Database without the repeat column yet (migration not applied): keep the task, upload it as a plain one.
       if (r.error && row.repeat && /repeat/.test(r.error.message ?? "")) {
         const { repeat: _r, ...plain } = row;

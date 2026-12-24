@@ -110,7 +110,9 @@ const crowding = (p) => p.getByTestId('profile-circle').evaluate((el) => {
   await p.getByRole('link', { name: 'Back to Settings' }).tap();
   await p.waitForURL('**/app/you');
   await list.getByText('Reset all settings').tap();
-  ok(await p.evaluate(() => !document.documentElement.dataset.accent), 'after a change, one row puts every setting back');
+  // Colours cross-fade (easeColours), so they change a frame or more after the tap: wait for it, don't read once.
+  await p.waitForFunction(() => !document.documentElement.dataset.accent);
+  ok(true, 'after a change, one row puts every setting back');
 
   // ---------- costs switched off ----------
   const nav = p.getByRole('navigation', { name: 'Main' });

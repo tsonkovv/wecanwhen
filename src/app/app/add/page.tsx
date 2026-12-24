@@ -12,6 +12,7 @@ import { useToast } from "@/components/ui/toast";
 import { AddForm, type AddKind } from "@/components/app/add/AddForms";
 import { ADD_KINDS } from "@/components/app/add/AddSheet";
 import { visibleKinds } from "@/components/app/add/kinds";
+import { WideKind } from "@/components/app/add/WideKind";
 import { tr, useI18n } from "@/lib/i18n";
 import { usePrefs } from "@/lib/prefs";
 import { glyph } from "@/components/ui/glyph";
@@ -23,7 +24,7 @@ import { useAppState } from "@/lib/store";
 
 /**
  * The full-page version of the Add sheet, for links like /app/add?type=task and
- * for people who arrive here directly. Same six choices, same forms.
+ * for people who arrive here directly. Same choices, same forms.
  */
 export default function AddPage() {
   return (
@@ -54,15 +55,16 @@ function AddInner({ initial, date, title }: { initial: AddKind; date: string; ti
     <VStack gap={5}>
       <PageHeader title={tr("Add")} />
       <Grid columns={3} gap={2} role="tablist" aria-label={tr("What to add")}>
-        {visibleKinds(prefs).map((k) => (
+        {visibleKinds(prefs).filter((k) => !k.wide).map((k) => (
           <ClickableCard key={k.k} label={tr(k.label)} variant={kind === k.k ? k.hue : "default"} elevation={kind === k.k ? "low" : "none"} padding={3} onClick={() => setKind(k.k)}>
             <VStack gap={1.5} hAlign="center">
               <Icon icon={glyph(k.icon)} size="lg" color={k.hue} />
-              <Text weight="semibold" className="kind-word" data-long={visibleKinds(prefs).some((x) => tr(x.label).length > 9) || undefined}>{tr(k.label)}</Text>
+              <Text weight="semibold" className="kind-word" data-long={visibleKinds(prefs).some((x) => !x.wide && tr(x.label).length > 9) || undefined}>{tr(k.label)}</Text>
             </VStack>
           </ClickableCard>
         ))}
       </Grid>
+      {visibleKinds(prefs).filter((k) => k.wide).map((k) => <WideKind key={k.k} k={k} isOn={kind === k.k} onPick={() => setKind(k.k)} />)}
       <Card padding={4} key={`${kind}-${nonce}`}>
         <AddForm
           kind={kind}

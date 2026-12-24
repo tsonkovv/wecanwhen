@@ -34,7 +34,7 @@ const STATIC = `wcw-static-${VERSION}`;
 /** Cached by every visit: the page shown when a page can't be opened offline. */
 const SITE_PAGES = ["/offline"];
 /** Cached once the app has been opened on this device (WCW-225). */
-const APP_PAGES = ["/app", "/app/calendar", "/app/find-time", "/app/add", "/app/spaces", "/app/space", "/app/budget", "/app/you", "/app/settings", "/app/install", "/app/pro", "/app/notifications", "/", "/t"];
+const APP_PAGES = ["/app", "/app/calendar", "/app/find-time", "/app/add", "/app/spaces", "/app/space", "/app/budget", "/app/reminders", "/app/you", "/app/settings", "/app/install", "/app/pro", "/app/notifications", "/", "/t"];
 const PAGE_PATHS = new Set([...APP_PAGES, ...SITE_PAGES]);
 /** Put in this version's page cache once every file of the app is in its caches. */
 const APP_READY = "/__wcw-app-ready";
@@ -302,7 +302,7 @@ self.addEventListener("fetch", (event) => {
  * WCW-203: a notification about one kind gets a "Turn these off" button (where the
  * phone shows buttons: Android, desktop) that opens the Notifications page and switches
  * that kind off in one tap, with Undo. */
-const NOTIFY_TYPES = ["plans", "polls", "whos_in", "tasks", "groceries", "together"];
+const NOTIFY_TYPES = ["plans", "polls", "whos_in", "tasks", "groceries", "together", "reminders"];
 self.addEventListener("push", (event) => {
   let d = {};
   try { d = event.data ? event.data.json() : {}; } catch { d = { body: event.data ? event.data.text() : "" }; }

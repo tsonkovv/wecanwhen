@@ -93,6 +93,81 @@ describe("repeating tasks (WCW-031)", () => {
     vi.useRealTimers();
   });
 
+  it("a long-term reminder moves to its next date when done, remembers the day and is no longer put off (WCW-224)", async () => {
+    const { actions, getState, sp } = await setup();
+    const at = (id: string) => getState().tasks.find((x) => x.id === id)!;
+    const ins = actions.addTask(sp, "Car insurance", "2026-12-30", undefined, { every: "month", interval: 12 }, {}, { days: 30, about: "car", later: "2026-12-22" });
+    const check = actions.addTask(sp, "Yearly check-up", "2026-12-30", undefined, { every: "month", interval: 12, fromDone: true }, {}, { days: 30 });
+    const r = actions.finishTask(ins)!;
+    actions.finishTask(check);
+    expect(at(ins)).toMatchObject({ done: false, due: "2027-12-30", remind: { days: 30, about: "car", last: "2026-12-15" } });
+    expect(at(ins).remind).not.toHaveProperty("later");
+    expect(at(check)).toMatchObject({ done: false, due: "2027-12-15" }); // counted from today
+    actions.unfinishTask(r.before);
+    expect(at(ins)).toMatchObject({ due: "2026-12-30", remind: { later: "2026-12-22" } });
+    const once = actions.addTask(sp, "Renew the passport", "2027-06-01", undefined, undefined, {}, { days: 180 });
+    actions.finishTask(once);
+    expect(at(once)).toMatchObject({ done: true, due: "2027-06-01" });
+    vi.useRealTimers();
+  });
+
+  it("changing a reminder: a new date or rhythm counts from there, yearly can become once, Undo brings all of it back", async () => {
+    const { actions, getState, sp, jamie } = await setup();
+    const id = actions.addTask(sp, "Dentist", "2027-02-01", undefined, { every: "month", interval: 6, fromDone: true }, {}, { days: 14, about: "health" });
+    const now = () => getState().tasks.find((x) => x.id === id)!;
+    const lines = getState().activity.length;
+    actions.editReminder(id, { title: "Dentist for Jamie", due: "2027-02-01", assignee: jamie, repeat: { every: "month", interval: 6 }, remind: { days: 30, about: "health" } });
+    expect(now()).toMatchObject({ title: "Dentist for Jamie", assignee: jamie, remind: { days: 30 }, repeat: { every: "month", interval: 6, start: "2027-02-01" } });
+    expect(now().repeat).not.toHaveProperty("fromDone");
+    const undo = actions.editReminder(id, { title: "Dentist", due: "2027-03-05", remind: { days: 7 } });
+    expect(now()).not.toHaveProperty("repeat");
+    expect(now()).toMatchObject({ due: "2027-03-05", remind: { days: 7 } });
+    undo();
+    expect(now()).toMatchObject({ title: "Dentist for Jamie", due: "2027-02-01", repeat: { interval: 6 }, remind: { days: 30 } });
+    expect(getState().activity.filter((a) => a.action === "edited")).toHaveLength(1);
+    expect(getState().activity.length).toBe(lines + 1);
+    vi.useRealTimers();
+  });
+
+  it("a new date opens a reminder that was over again and remembers when it was done; a new name leaves it over", async () => {
+    const { actions, getState, sp } = await setup();
+    const id = actions.addTask(sp, "Renew the passport", "2026-12-30", undefined, undefined, {}, { days: 180 });
+    const now = () => getState().tasks.find((x) => x.id === id)!;
+    actions.finishTask(id);
+    actions.editReminder(id, { title: "Renew my passport", due: "2026-12-30", remind: { days: 180 } });
+    expect(now()).toMatchObject({ title: "Renew my passport", done: true, doneBy: "me" });
+    const undo = actions.editReminder(id, { title: "Renew my passport", due: "2036-12-01", remind: { days: 180 } });
+    expect(now()).toMatchObject({ done: false, due: "2036-12-01", remind: { days: 180, last: "2026-12-15" } });
+    expect(now()).not.toHaveProperty("doneBy");
+    expect(now()).not.toHaveProperty("doneAt");
+    undo();
+    expect(now()).toMatchObject({ done: true, doneBy: "me", due: "2026-12-30" });
+    actions.editReminder(id, { title: "Renew my passport", due: "2026-12-30", repeat: { every: "month", interval: 12 }, remind: { days: 30 } });
+    expect(now()).toMatchObject({ done: false, repeat: { interval: 12, start: "2026-12-30" } });
+    vi.useRealTimers();
+  });
+
+  it("no longer counting from the day it's done: the next ones count from the date it has now, not the first one ever", async () => {
+    const { actions, getState, sp } = await setup();
+    const id = actions.addTask(sp, "Dentist", "2026-02-01", undefined, { every: "month", interval: 6, fromDone: true }, {}, { days: 14 });
+    const now = () => getState().tasks.find((x) => x.id === id)!;
+    actions.finishTask(id);
+    expect(now().due).toBe("2027-06-15");
+    actions.editReminder(id, { title: "Dentist", due: "2027-06-15", repeat: { every: "month", interval: 6 }, remind: { days: 14 } });
+    expect(now().repeat).toEqual({ every: "month", interval: 6, start: "2027-06-15" });
+    vi.useRealTimers();
+  });
+
+  it("a reminder known by its last date keeps that day: the 31st stays the 31st where the month has one", async () => {
+    const { actions, getState, sp } = await setup();
+    const id = actions.addTask(sp, "Boiler service", "2027-02-28", undefined, { every: "month", interval: 6, start: "2026-08-31" }, {}, { days: 14 });
+    const now = () => getState().tasks.find((x) => x.id === id)!;
+    expect(now().repeat!.start).toBe("2026-08-31");
+    actions.finishTask(id);
+    expect(now().due).toBe("2027-08-31");
+    vi.useRealTimers();
+  });
+
   it("plain tasks still just tick off", async () => {
     const { actions, getState, sp } = await setup();
     const id = actions.addTask(sp, "Return parcel");

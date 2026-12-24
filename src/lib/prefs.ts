@@ -83,6 +83,8 @@ export interface Prefs {
   mealKcal: boolean;
   /** The logging streak on Today (WCW-223). Off only hides it: the days still count. */
   logStreak: boolean;
+  /** The first ideas for long-term reminders on Today, put away (WCW-224). */
+  remindIdeasOff: boolean;
 }
 
 export const DEFAULT_PREFS: Prefs = {
@@ -107,6 +109,7 @@ export const DEFAULT_PREFS: Prefs = {
   mealCost: false,
   mealKcal: false,
   logStreak: true,
+  remindIdeasOff: false,
 };
 
 const pick = <T extends string>(v: unknown, allowed: readonly T[], d: T): T => (allowed.includes(v as T) ? (v as T) : d);
@@ -147,6 +150,7 @@ export function parsePrefs(raw: string | null): Prefs {
     mealCost: o.mealCost === true,
     mealKcal: o.mealKcal === true,
     logStreak: o.logStreak !== false,
+    remindIdeasOff: o.remindIdeasOff === true,
   };
 }
 

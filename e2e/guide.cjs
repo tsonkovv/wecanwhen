@@ -84,7 +84,7 @@ const guideState = (p) => p.evaluate(() => JSON.parse(localStorage.getItem('wcw-
   await news.waitFor({ timeout: 5000 });
   ok(true, 'an update shows What’s new on the next start');
   await news.getByRole('button', { name: 'Show me' }).click();
-  for (const [target, what] of [['settings', 'where Settings went'], ['nav-budget', 'the new Budget tab'], ['log-streak', 'the logging streak']]) {
+  for (const [target, what] of [['settings', 'where Settings went'], ['nav-budget', 'the new Budget tab'], ['log-streak', 'the logging streak'], ['year-ahead', 'the reminders page']]) {
     ok(await holeOn(p, `[data-tour="${target}"]`), `the newest highlights first: it spotlights ${what}`);
     if (SHOTS) await p.screenshot({ path: `${SHOTS}/guide-news-${target}.png` });
     await news.getByRole('button', { name: 'Next' }).click();
