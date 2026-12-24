@@ -14,7 +14,7 @@ import { PageHeader, SpaceFilter } from "@/components/ui/kit";
 import dynamic from "next/dynamic";
 // Arranging Today is Pro and rare: its drag-and-drop code loads only when it opens (page weight, review 2026-12-16).
 const TodayEditor = dynamic(() => import("@/components/today/TodayEditor").then((m) => m.TodayEditor), { ssr: false });
-import { ProChip } from "@/components/app/ProMoments";
+import { ProChip, useProChip } from "@/components/app/ProMoments";
 import { PaymentProblems } from "@/components/app/PaymentProblem";
 import { TodayProPrompt } from "@/components/today/ProPrompt";
 import { InviteFirst } from "@/components/today/InviteFirst";
@@ -66,6 +66,7 @@ export default function TodayPage() {
   const [now] = useState(() => Date.now());
   const prefs = usePrefs();
   const pro = useTodayPro();
+  const proChip = useProChip();
   // Settings → "Arrange Today" leaves a one-visit flag: null = open once Pro is known.
   const [editState, setEditing] = useState<boolean | null>(() => (readArrangeFlag() ? null : false));
   const editing = (editState ?? false) || (editState === null && pro);
@@ -147,13 +148,14 @@ export default function TodayPage() {
   return (
     <VStack gap={6}>
       <PageHeader
-        eyebrow={fmtDateLong(today)}
+        eyebrow={fmtDateLong(today).replace(/(\d\.?) /, "$1\u00a0")} // two lines beside "Try Pro": the day stays with its month
         title={greeting(s.profile.name.trim())}
         subtitle={line ?? undefined}
+        isEndAbove={proAsks && !!proChip}
         end={
           <HStack gap={2} vAlign="center">
             {/* Pro in plain sight once you've marked time (value first, review 2026-12-16). */}
-            <ProChip quiet={!proAsks} />
+            {proAsks && proChip && <ProChip {...proChip} />}
             {/* Your profile and every setting, one tap from here (WCW-223). */}
             <IconButton label={tr("Settings")} href="/app/you" variant="secondary" size="lg" elevation="low" icon={<Icon icon={glyph("gear")} />} data-tour="settings" />
           </HStack>

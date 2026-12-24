@@ -141,8 +141,11 @@
 /* Over Astryx's own heading and button. */
 @layer app-overrides {
   .next-big { font-size: 20px; line-height: 1.2; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
-  /* The smallest phones: the date is in the words too, so its picture gives way to them, and so does the button's +. */
-  @media (max-width: 359px) { .next-leaf, .next-go > span:first-child > span:first-child:not(:only-child) { display: none; } }
+  /* The smallest phones: the date is in the words too, so its picture gives way to them, and so do the button's + and the star of "Try Pro". */
+  @media (max-width: 359px) {
+    .next-leaf, :is(.next-go, .pro-chip) > span:first-child > span:first-child:not(:only-child) { display: none; }
+    .pro-chip { padding-inline: 9px; }
+  }
 }
 
 /* Outside the app layer, like the Add forms' chips in shell.css, so it wins over Astryx's

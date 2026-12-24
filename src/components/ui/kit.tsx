@@ -40,17 +40,22 @@ import { tr, trc } from "@/lib/i18n";
 import { repeatShortText } from "@/lib/repeatText";
 import { spaceLabel } from "@/lib/spaceName";
 
-/** A screen's name. `back`: a screen that isn't a tab, with the way back over its title (BackLink); an address is its home. */
-export function PageHeader({ title, subtitle, end, eyebrow, back = false }: { title: ReactNode; subtitle?: ReactNode; end?: ReactNode; eyebrow?: ReactNode; back?: boolean | string }) {
+/**
+ * A screen's name. `back`: a screen that isn't a tab, with the way back over its title (BackLink); an address is its home.
+ * `isEndAbove`: a wide `end` stands on the line of the eyebrow, so the title keeps the whole width.
+ */
+export function PageHeader({ title, subtitle, end, eyebrow, back = false, isEndAbove = false }: { title: ReactNode; subtitle?: ReactNode; end?: ReactNode; eyebrow?: ReactNode; back?: boolean | string; isEndAbove?: boolean }) {
+  const over = eyebrow && <Text type="supporting" color="secondary">{eyebrow}</Text>;
+  const beside = end && <span className="no-shrink">{end}</span>;
   const head = (
     // Wraps rather than overflows: a long title or button word (Bulgarian, Ukrainian) on a 320 px phone.
     <HStack gap={3} vAlign="center" justify="between" wrap="wrap">
       <VStack gap={1} className="page-head-main">
-        {eyebrow && <Text type="supporting" color="secondary">{eyebrow}</Text>}
+        {isEndAbove ? <HStack gap={2} vAlign="center" justify="between">{over}{beside}</HStack> : over}
         <Heading level={1} type="display-3" textWrap="balance">{title}</Heading>
         {subtitle && <Text color="secondary" textWrap="pretty">{subtitle}</Text>}
       </VStack>
-      {end && <span className="no-shrink">{end}</span>}
+      {!isEndAbove && beside}
     </HStack>
   );
   return back ? <VStack gap={0}><BackLink home={back === true ? undefined : back} />{head}</VStack> : head;

@@ -125,7 +125,22 @@ const T = {
   if (LANG === 'en') {
     const line = p.locator('.today-widget[data-widget="shifts"] .pro-line');
     ok(await line.getByRole('link', { name: 'Try Pro free for 7 days' }).count() === 1 && /No card needed\. Nothing to cancel\./.test(await line.innerText()), 'Today offers the trial in the timeline, with its terms');
-    ok(await p.locator('main a[href^="/app/pro"]').count() === 1, 'and nowhere else on Today');
+    ok(await p.locator('main .today-widget a[href^="/app/pro"]').count() === 1 && await p.getByTestId('today-pro').count() === 0, 'and on no other card of Today');
+    // "Try Pro" at the top took so much of the line that the greeting and the day under it stood in a narrow column.
+    const hi = await p.locator('main h1').boundingBox(), chip = await p.locator('.pro-chip').boundingBox();
+    ok(hi.width > 300 && hi.y >= chip.y + chip.height, `"Try Pro" stands on the line of the date, the greeting has the whole width (${Math.round(hi.width)} px)`);
+    const phone = p.viewportSize(), over = [];
+    await p.setViewportSize({ width: 320, height: 760 });
+    for (const lang of ['cs', 'pl', 'uk', 'bg', 'en']) {
+      await p.evaluate((l) => localStorage.setItem('wcw-prefs', JSON.stringify({ ...JSON.parse(localStorage.getItem('wcw-prefs') || '{}'), language: l })), lang);
+      await p.reload();
+      await p.locator('.pro-chip').waitFor();
+      await p.waitForFunction((l) => document.documentElement.lang === l, lang);
+      const m = await p.evaluate(() => { const row = document.querySelector('.page-head-main > :first-child'); return { past: Math.round(row.lastElementChild.getBoundingClientRect().right - row.getBoundingClientRect().right), high: Math.round(row.getBoundingClientRect().height) }; });
+      if (m.past > 0 || m.high > 50) over.push(`${lang} ${JSON.stringify(m)}`);
+    }
+    ok(!over.length, `320 px, five languages: the date, "Try Pro" and settings share one line ${over.join(' | ')}`);
+    await p.setViewportSize(phone);
   }
 
   // 2. Plan kept: the trial offer names the exact next step, terms quoted, X closes at once.
