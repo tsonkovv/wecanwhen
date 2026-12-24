@@ -14,4 +14,7 @@
 
 /* Outside the layer so it wins over Astryx's own button rules. */
 .fill-ways .astryx-button { justify-content: flex-start; text-align: start; width: 100%; max-width: none; height: auto; min-height: 44px; padding: 6px 10px; font-size: 14px; line-height: 1.2; white-space: normal; }
+/* A word too long to stand beside its picture (Ukrainian, 320 px) goes under it instead of being cut. */
+.fill-ways .astryx-button > :first-child { flex-wrap: wrap; gap: 4px 8px; }
+.fill-ways .astryx-button > :first-child > :last-child { flex: 1 1 min-content; }
 .at-least .astryx-segmented-control-item { padding-inline: 4px; }

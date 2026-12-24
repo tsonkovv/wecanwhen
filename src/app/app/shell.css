@@ -371,6 +371,7 @@
   .astryx-avatar[data-face] .astryx-avatar-fallback { background: var(--face); color: var(--face-ink); font-weight: 700; }
   /* A quiet button at the end of a heading, or alone on its line, keeps its words on the page's edge;
      only its press reaches past it (WCW-220). */
+  .section-action { margin-inline-start: auto; } /* on a line of its own (a long heading, a small phone) it keeps to the same edge */
   .section-action > .astryx-button[data-variant="ghost"] { flex: none; max-width: none; margin-inline-end: calc(-1 * var(--spacing-3, 0.75rem)); }
   .edge-start > .astryx-button[data-variant="ghost"] { flex: none; max-width: none; margin-inline-start: calc(-1 * var(--spacing-3, 0.75rem)); }
   /* Languages (Settings): rows you can hit without looking, with the same hairline as every list. */
@@ -433,8 +434,12 @@
   .space-tabs .astryx-tab[data-selected]::after, .space-tabs > .slide-pill::after { content: ""; position: absolute; inset: 3px; border-radius: 13px; border: 1px dashed color-mix(in oklch, var(--color-text-accent) 40%, transparent); pointer-events: none; }
   .space-tabs[data-sliding] .astryx-tab[data-selected] { background: transparent; box-shadow: none; }
   .space-tabs[data-sliding] .astryx-tab[data-selected]::after { opacity: 0; }
-  /* The smallest phones, in the longest languages: the same size as the phone's own tab bars. */
-  @media (max-width: 360px) { .space-tabs { margin-inline: -8px; } .space-tabs .astryx-tab { padding-inline: 2px; font-size: .625rem; letter-spacing: -.01em; } }
+  /* On a phone the names need the whole width in the longest languages (Ukrainian): no gaps between the tabs, on
+     smaller phones a little of the page's edge too, and on the smallest the size of the phone's own tab bars. */
+  @media (max-width: 767px) { .space-tabs .astryx-tab-strip { gap: 0; } }
+  @media (max-width: 380px) { .space-tabs { margin-inline: -8px; } }
+  @media (max-width: 360px) { .space-tabs .astryx-tab { padding-inline: 2px; font-size: .625rem; letter-spacing: -.01em; } }
+  @media (max-width: 340px) { .space-tabs { margin-inline: -16px; } }
   /* Room to spare: the name beside its icon. */
   @media (min-width: 768px) {
     .space-tabs .astryx-tab { flex: 0 0 auto; flex-direction: row; gap: 7px; min-height: 44px; padding: 0 14px; font-size: .875rem; }

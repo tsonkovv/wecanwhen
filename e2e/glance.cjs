@@ -7,7 +7,7 @@
 const { chromium, devices } = require('playwright');
 const fs = require('fs');
 const path = require('path');
-const { quiet } = require('./quiet-guide.cjs');
+const { quiet, WIDEST } = require('./quiet-guide.cjs');
 const B = process.env.BASE_URL || 'http://localhost:3000';
 const SHOTS = process.env.SCREENSHOT_DIR;
 const LANGS = ['en', ...fs.readdirSync(path.join(__dirname, '../src/lib/i18n/messages')).filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5)).sort()];
@@ -135,7 +135,7 @@ async function costs(p, { home, crew }) {
 }
 
 (async () => {
-  const b = await chromium.launch();
+  const b = await chromium.launch(WIDEST);
   const { ctx, p, errors, ids } = await open(b);
   await today(p, ids);
   await spaces(p, ids);
@@ -152,7 +152,7 @@ async function costs(p, { home, crew }) {
     const look = async (name) => {
       await p.waitForSelector('main h1');
       await p.waitForTimeout(400);
-      const m = await p.evaluate(() => ({ page: document.documentElement.scrollWidth, cut: [...document.querySelectorAll('main button, main [role="radio"]')].filter((e) => e.getClientRects().length).flatMap((e) => [...e.querySelectorAll('*')].filter((x) => !x.children.length && x.textContent.trim() && getComputedStyle(x).position !== 'absolute' && x.scrollWidth > x.clientWidth + 1 && x.clientWidth > 1).map((x) => x.textContent.trim())) }));
+      const m = await p.evaluate(() => ({ page: document.documentElement.scrollWidth, cut: [...document.querySelectorAll('main button, main a.astryx-button, main [role="radio"]')].filter((e) => e.getClientRects().length).flatMap((e) => [...e.querySelectorAll('*')].filter((x) => !x.children.length && x.textContent.trim() && getComputedStyle(x).position !== 'absolute' && x.scrollWidth > x.clientWidth + 1 && x.clientWidth > 1).map((x) => x.textContent.trim())) }));
       if (m.page > 320 || m.cut.length) wide.push(`${name}: ${m.page} px ${m.cut.join(', ')}`);
     };
     for (const [name, url] of [['Today', '/app'], ['Spaces', '/app/spaces'], ['Calendar', '/app/calendar'], ['Find time', '/app/find-time'], ['Costs of two', `/app/space?id=${ids.home}&tab=money`], ['Costs of a group', `/app/space?id=${ids.crew}&tab=money`], ['Language', '/app/settings?show=language']]) { await p.goto(B + url); await look(name); }

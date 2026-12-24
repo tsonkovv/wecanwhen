@@ -121,6 +121,12 @@ const T = {
   await settle();
   ok(await p.getByRole('dialog').count() === 0, 'aha only: no Pro sheet after setup or on a plain app open');
   ok(!counted.some((s) => /welcome|open|joined/.test(s)), 'no welcome / open / joined moment counted');
+  // The timeline is the one card Pro adds to here, so the trial is offered in it, once, with its terms (WCW-226).
+  if (LANG === 'en') {
+    const line = p.locator('.today-widget[data-widget="shifts"] .pro-line');
+    ok(await line.getByRole('link', { name: 'Try Pro free for 7 days' }).count() === 1 && /No card needed\. Nothing to cancel\./.test(await line.innerText()), 'Today offers the trial in the timeline, with its terms');
+    ok(await p.locator('main a[href^="/app/pro"]').count() === 1, 'and nowhere else on Today');
+  }
 
   // 2. Plan kept: the trial offer names the exact next step, terms quoted, X closes at once.
   await fire('kept');

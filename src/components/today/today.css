@@ -123,6 +123,8 @@
 
   .hrs-top { padding: 16px 16px 2px; }
   .hrs-foot { padding: 0 16px 16px; }
+  /* What Pro adds, and the way there: side by side where it fits, the button under the words where it is longer. */
+  .pro-line > :first-child { flex: 1 1 170px; }
 
   /* Arrival: each row draws in from the left, a beat apart; the strip is readable from the first frame. */
   @media (prefers-reduced-motion: no-preference) {

@@ -6,7 +6,7 @@
 // view at once in every language, and the highlight slides to the one you tap.
 //   BASE_URL=http://localhost:3000 node e2e/tab-bar.cjs
 const { chromium } = require('playwright');
-const { quiet } = require('./quiet-guide.cjs');
+const { quiet, WIDEST } = require('./quiet-guide.cjs');
 const fs = require('fs');
 const path = require('path');
 // Every app language, so a new one is checked the day it lands.
@@ -37,7 +37,7 @@ const measure = (p) => p.evaluate(() => {
 });
 
 (async () => {
-  const b = await chromium.launch();
+  const b = await chromium.launch(WIDEST);
   const errors = [];
 
   for (const lang of LANGS) {
@@ -68,7 +68,7 @@ const measure = (p) => p.evaluate(() => {
   }
 
   // Space page tabs (WCW-109, WCW-226): all six in view, each with its name, nothing to scroll to, in every language.
-  for (const lang of LANGS) for (const width of [390, 320]) {
+  for (const lang of LANGS) for (const width of [390, 375, 320]) {
     const { ctx, p } = await open(b, lang, { width, height: 760 });
     const home = await p.evaluate(() => JSON.parse(localStorage.getItem('wcw-data-v1')).spaces.find((s) => s.members.length > 1).id);
     await p.goto(`${B}/app/space?id=${home}`);
@@ -81,14 +81,14 @@ const measure = (p) => p.evaluate(() => {
       const names = all.map((t) => t.querySelector(':scope > :nth-child(3) > span:not([aria-hidden])'));
       return {
         n: all.length, size: Math.min(...boxes.map((r) => Math.min(r.width, r.height))),
-        inside: boxes.every((r) => r.left >= 0 && r.right <= innerWidth), apart: boxes.every((r, i) => !i || r.left >= boxes[i - 1].right - 0.5),
+        inside: boxes.every((r) => r.left >= 0 && r.right <= innerWidth), over: ((row) => row.scrollWidth - row.clientWidth)(all[0].parentElement), apart: boxes.every((r, i) => !i || r.left >= boxes[i - 1].right - 0.5),
         cut: names.filter((x) => !x || x.getBoundingClientRect().width < 2 || x.scrollWidth > x.clientWidth + 1).length,
         room: Math.min(...names.map((x, i) => boxes[i].width - x.getBoundingClientRect().width)),
         page: document.documentElement.scrollWidth <= innerWidth,
       };
     });
     const m = await fit();
-    ok(m.n === 6 && m.inside && m.apart && !m.cut && m.room >= 0 && m.size >= 44 && m.page, `${lang} ${width} px: six space tabs in view with whole names, targets ≥ 44 px ${JSON.stringify(m)}`);
+    ok(m.n === 6 && m.inside && m.over <= 0 && m.apart && !m.cut && m.room >= 0 && m.size >= 44 && m.page, `${lang} ${width} px: six space tabs in view with whole names, targets ≥ 44 px ${JSON.stringify(m)}`);
     if (lang === 'en') {
       ok(await p.getByRole('button', { name: /^Tasks/ }).count() === 1, 'a space tab is found by its name');
       // The highlight slides from the tab you were on to the one you tap, and then rests as that tab's own.

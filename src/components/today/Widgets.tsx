@@ -55,7 +55,7 @@ import { spaceLabel } from "@/lib/spaceName";
 // Photo of the day pulls in the gallery and carousel; load it only when its card is on Today.
 const DayPhotos = dynamic(() => import("@/components/app/DayPhotos").then((m) => m.DayPhotos), { ssr: false });
 
-export interface WidgetCtx { s: State; now: number; today: string; choresShown: boolean; /** Long-term reminders have their card on Today, so To do leaves them to it. */ remindersShown: boolean }
+export interface WidgetCtx { s: State; now: number; today: string; choresShown: boolean; /** Long-term reminders have their card on Today, so To do leaves them to it. */ remindersShown: boolean; /** The timeline is the one card Pro would unlock, so the way to Pro stands in it. */ proAsk: boolean }
 
 const Section = ({ id, title, action, children }: { id: string; title: string; action?: ReactNode; children: ReactNode }) => (
   <VStack gap={3} as="section" aria-labelledby={`${id}-h`}>
@@ -380,7 +380,7 @@ const MARK_LABEL: Record<DayMark, string> = { free: msg("free"), busy: msg("busy
  * Timeline (WCW-066): your week on top, today hour by hour under it, one card.
  * Its action is Paint my shifts, the one place to change anything about time.
  */
-function Timeline({ s, now, today }: WidgetCtx) {
+function Timeline({ s, now, today, proAsk }: WidgetCtx) {
   const week = myWeek(s, today);
   const marked = week.some((d) => d.mark !== "unknown");
   return (
@@ -390,6 +390,7 @@ function Timeline({ s, now, today }: WidgetCtx) {
         now={now}
         today={today}
         quietWhenEmpty={!marked}
+        proAsk={proAsk}
         top={
           <VStack gap={3}>
             <TimelineDays week={week} today={today} labelFor={(day, mark) => `${fmtDayShort(parseISODate(day).getTime())}: ${tr(MARK_LABEL[mark])}`} />

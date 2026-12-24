@@ -105,7 +105,8 @@ export default function TodayPage() {
     ...(!cloudEnabled ? ["photos" as const] : []),
   ])];
   const shown = visibleWidgets(layout, unavailable);
-  // Cards Pro would unlock, in Today's order: they stay quiet, one prompt above the first carries the ask.
+  // Cards Pro would unlock, in Today's order. More than one: they stay quiet and one prompt above the first carries the ask.
+  // The timeline alone says it itself, with the way there: a card above it said the same thing again (WCW-226).
   const entitled = useEntitledSpaces();
   const tlSpace = todayHours(s, today, now).space;
   const bSpace = budgetSpace(s);
@@ -116,8 +117,9 @@ export default function TodayPage() {
     w === "shifts" && tlSpace && withCompany(tlSpace.id) && !timelineUnlocked(tlSpace.id, (id) => entitled.has(id)) ? [{ w, sp: tlSpace, what: tr("everyone on one timeline") }]
     : w === "budget" && bSpace && withCompany(bSpace.id) && !budgetPro ? [{ w, sp: bSpace, what: tr("a shared monthly budget") }]
     : []);
-  const promptBefore = locked[0]?.w;
-  const ctx: WidgetCtx = { s, now, today, choresShown: shown.includes("chores"), remindersShown: shown.includes("reminders") };
+  const proAsk = locked.length === 1 && locked[0].w === "shifts";
+  const promptBefore = proAsk ? undefined : locked[0]?.w;
+  const ctx: WidgetCtx = { s, now, today, choresShown: shown.includes("chores"), remindersShown: shown.includes("reminders"), proAsk };
 
   // What today holds. The next time you're all free has its own card right below; only when that
   // card is off does the line say it, and only from a confirmed window, never a guess (WCW-226).
