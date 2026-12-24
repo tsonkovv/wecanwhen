@@ -32,17 +32,21 @@ import { addDays, atLocal, fmtDateShort, fmtWeekdayShort, fmtTime, hhmmFromMs, i
 import { asksForDate, optionIdeas, questionIdeas } from "@/lib/domain/pollIdeas";
 import { nextWeekday, parseQuickExpense, parseQuickPlan, parseQuickTask, removeSpans, stillAhead, usualSlot, type QuickPlan, type QuickSpan, type QuickTaskSpan } from "@/lib/domain/quickEntry";
 import { formatMoney, parseAmountMinor, splitEqually, type Currency } from "@/lib/domain/money";
-import { splitByItems } from "@/lib/domain/budget";
+import { costLine, lineByKey, monthOf, OTHER_ID, splitByItems, type BudgetCategory } from "@/lib/domain/budget";
+import { costsIn } from "@/lib/domain/budgetInsights";
 import { type RepeatUnit } from "@/lib/domain/repeat";
 import { clean, DEFAULT_MINS, LENGTHS, LIMITS, TASK_KINDS, type TaskKind } from "@/lib/domain/taskDetails";
 import { taskKindText } from "@/lib/kindText";
 import { useCanAddDetails } from "@/lib/taskPro";
+import { useSpacePro } from "@/lib/todayPro";
 import { downloadPlanIcs } from "@/lib/calendarFile";
 import { KIND_ICON } from "./kinds";
 import { BuyAgain } from "./BuyAgain";
 import { Form } from "./Form";
 import { ReminderForm } from "@/components/app/remind/ReminderForm";
 import { ChipRow, ChipStrip, IdeaRows, QtyPicker, SpaceChoice } from "./Chips";
+import { CategoryRow, PaidByRow, WhenRow } from "./CostParts";
+import { monthName } from "@/components/app/budget/read";
 import { countOf, withCount } from "@/lib/domain/qty";
 import { votesClearedBy, type OptionDraft } from "@/lib/domain/pollEdit";
 import { ActionError, actions, FORMER_MEMBER, spaceById, ME, parseQty, type Expense, type State } from "@/lib/store";
@@ -68,6 +72,8 @@ export type AddOptions = {
   /** Expense from a plan (WCW-052): what it was for, and who to split it between (the people going). */
   title?: string;
   among?: string[];
+  /** A cost for this category of the budget (a `categoryKey`, WCW-227): only the amount is still needed. */
+  category?: string;
   /** Open an existing to-do to see and change its details (WCW-058). */
   taskId?: string;
   /** Open an existing plan, cost or shopping item to change it (WCW-069). */
@@ -728,6 +734,20 @@ function PlanExpense(p: FormProps) {
   return <ExpenseForm {...p} amount={more} opts={{ ...p.opts, spaceId: plan.spaceId, title: plan.title, among: wereThere(plan.rsvp, ids) }} />;
 }
 
+/** What the category still holds once this cost is on it, before it is saved (WCW-227). */
+function CategoryNote({ s, spaceId, lines, id, day, minor, currency, except }: { s: State; spaceId: string; lines: readonly BudgetCategory[]; id: string | null; day: string; minor: number; currency: Currency; /** the cost being changed */ except?: string }) {
+  if (id === null) return <Text type="supporting" color="secondary">{tr("Read from the name, or pick one.")}</Text>;
+  if (id === OTHER_ID) return <Text type="supporting" color="secondary">{tr("Counts in the month, in no category.")}</Text>;
+  const plan = lines.find((c) => c.id === id)?.plannedMinor;
+  if (!plan) return null;
+  const others = costsIn(s.expenses.filter((e) => e.spaceId === spaceId && e.id !== except), currency, monthOf(day), { lines, id });
+  const left = plan - minor - others.reduce((n, e) => n + e.totalMinor, 0);
+  const fmt = (n: number) => formatMoney({ amountMinor: n, currency }, formatLocale());
+  const of = { plan: fmt(plan), month: monthName(monthOf(day)) };
+  const text = left < 0 ? tr("{over} over the {plan} for {month}.", { over: fmt(-left), ...of }) : minor ? tr("Leaves {left} of {plan} for {month}.", { left: fmt(left), ...of }) : tr("{left} of {plan} left for {month}.", { left: fmt(left), ...of });
+  return <Text type="supporting" color={left < 0 ? "inherit" : "secondary"} className={left < 0 ? "money-neg" : undefined} hasTabularNumbers aria-live="polite">{text}</Text>;
+}
+
 function ExpenseForm({ s, opts, onDone, amount: given = "" }: FormProps & { amount?: string }) {
   // Anyone can note a cost, also in their personal space; a shared one is offered first (WCW-216).
   const spaces = [...s.spaces].sort((a, b) => Number(a.kind === "personal") - Number(b.kind === "personal"));
@@ -754,8 +774,10 @@ function ExpenseForm({ s, opts, onDone, amount: given = "" }: FormProps & { amou
   const treat = treatPicked && !split && !alone;
   const plan = editing ? editing.eventId : opts.planId ? s.events.find((x) => x.id === opts.planId) : undefined;
   const planId = typeof plan === "string" ? plan : plan?.id;
-  const day = editing?.date ?? (plan && typeof plan !== "string" ? isoFromMs(plan.start) : todayISO());
-  const extras = { ...(treat ? { treat: true } : {}), ...(planId ? { eventId: planId } : {}) };
+  const [day, setDay] = useState(editing?.date ?? (plan && typeof plan !== "string" ? isoFromMs(plan.start) : todayISO()));
+  // The category it counts on (WCW-227): its name decides until someone taps one, and only that tap is kept.
+  const [category, setCategory] = useState(editing?.category ?? opts.category);
+  const extras = { ...(treat ? { treat: true } : {}), ...(planId ? { eventId: planId } : {}), ...(category ? { category } : {}) };
   // Group order (WCW-077): who had what, plus delivery or tip shared by the people who ordered.
   const [byItemPicked, setByItem] = useState(!!was?.byItem);
   const byItem = byItemPicked && split;
@@ -783,7 +805,12 @@ function ExpenseForm({ s, opts, onDone, amount: given = "" }: FormProps & { amou
     setTitle(v);
     setErr(null);
   };
-  const name = (q.span ? q.title : title).trim();
+  const typedName = (q.span ? q.title : title).trim();
+  const pro = useSpacePro(spaceId);
+  const lines = (pro && s.budgets.find((b) => b.spaceId === spaceId && b.monthlyMinor > 0 && b.currency === currency)?.categories) || [];
+  const picked = lineByKey(category, lines);
+  const name = typedName || (picked?.name ?? ""); // a cost for Groceries needs no other name
+  const lineId = typedName || category ? costLine({ title: typedName, category }, lines) ?? OTHER_ID : null;
   const each = split && minor && among.length ? splitEqually(minor, among).map((x) => x.amountMinor) : [];
   const eachText = each.length > 1 ? (Math.min(...each) === Math.max(...each) ? tr("{amount} each", { amount: fmt(each[0]) }) : tr("{low} or {high} each", { low: fmt(Math.min(...each)), high: fmt(Math.max(...each)) })) : "";
   const saved = (e: Omit<Expense, "id">) => {
@@ -818,7 +845,7 @@ function ExpenseForm({ s, opts, onDone, amount: given = "" }: FormProps & { amou
       }}
     >
       <VStack gap={2}>
-        <TextInput label={tr("What for")} value={title} onChange={typeTitle} placeholder={tr("Pizza night 36,50")} autoComplete="off" hasAutoFocus={!opts.title && !editing} status={err?.field === "title" ? { type: "error", message: err.msg } : undefined} />
+        <TextInput label={tr("What for")} isOptional={!!picked} value={title} onChange={typeTitle} placeholder={picked?.name ?? tr("Pizza night 36,50")} autoComplete="off" hasAutoFocus={!opts.title && !opts.category && !editing} status={err?.field === "title" ? { type: "error", message: err.msg } : undefined} />
         {q.span && minor ? (
           <HStack gap={2} aria-live="polite">
             <Fragment key={q.amount}>
@@ -830,14 +857,20 @@ function ExpenseForm({ s, opts, onDone, amount: given = "" }: FormProps & { amou
       {!editing && !opts.inSpace && <SpaceChoice
         s={s}
         value={spaceId}
-        onChange={(id) => { setSpaceId(id); setAmong(spaceById(s, id)?.members.map((m) => m.id) ?? []); setPaidBy(ME); }}
+        onChange={(id) => { setSpaceId(id); setAmong(spaceById(s, id)?.members.map((m) => m.id) ?? []); setPaidBy(ME); setCategory(undefined); }}
       />}
       <HStack gap={3}>
-        <TextInput label={byItem ? tr("Bill total") : tr("Amount")} isOptional={byItem} hasAutoFocus={!!opts.title && !editing} value={amount} onChange={(v) => { setAmount(v); setErr(null); }} inputMode="decimal" placeholder={byItem && order ? fmt(order.totalMinor) : "0.00"} width="100%" status={err?.field === "amount" ? { type: "error", message: err.msg } : undefined} />
+        <TextInput label={byItem ? tr("Bill total") : tr("Amount")} isOptional={byItem} hasAutoFocus={(!!opts.title || !!opts.category) && !editing} value={amount} onChange={(v) => { setAmount(v); setErr(null); }} inputMode="decimal" placeholder={byItem && order ? fmt(order.totalMinor) : "0.00"} width="100%" status={err?.field === "amount" ? { type: "error", message: err.msg } : undefined} />
         <span className="no-shrink">
           <Selector label={tr("Currency")} value={currency} onChange={(v) => v && setCurrency(v as Currency)} options={CURRENCY_OPTIONS.map((o) => ({ ...o, description: tr(o.description) }))} renderValue={(o) => o.label} presentation="adaptive" width={112} />
         </span>
       </HStack>
+      {lines.length > 0 && (
+        <CategoryRow lines={lines} value={lineId} onPick={(key) => { setCategory(key); setErr(null); }}>
+          <CategoryNote s={s} spaceId={spaceId} lines={lines} id={lineId} day={day} minor={minor ?? 0} currency={currency} except={editing?.id} />
+        </CategoryRow>
+      )}
+      <WhenRow day={day} onChange={setDay} />
       {sp.kind === "personal" ? null : alone ? (
         <Card variant="muted" padding={3}>
           <HStack gap={2} vAlign="start">
@@ -845,20 +878,7 @@ function ExpenseForm({ s, opts, onDone, amount: given = "" }: FormProps & { amou
             <Text type="supporting" color="secondary">{tr("Only you are in {space} so far, so this is noted as yours. Once others join, you can split it with them.", { space: spaceLabel(sp) })}</Text>
           </HStack>
         </Card>
-      ) : sp.members.length <= 6 ? (
-        <VStack gap={2}>
-          <Text type="label" id="paid-by">{tr("Paid by")}</Text>
-          <ChipStrip>
-            <HStack gap={2} role="group" aria-labelledby="paid-by">
-            {sp.members.map((m) => (
-              <ToggleButton key={m.id} label={nameOf(s, m.id)} isPressed={paidBy === m.id} onPressedChange={() => { haptic("tap"); setPaidBy(m.id); }} />
-            ))}
-            </HStack>
-          </ChipStrip>
-        </VStack>
-      ) : (
-        <Selector label={tr("Paid by")} value={paidBy} onChange={(v) => v && setPaidBy(v)} options={sp.members.map((m) => ({ value: m.id, label: nameOf(s, m.id) }))} presentation="adaptive" />
-      )}
+      ) : <PaidByRow s={s} sp={sp} value={paidBy} onChange={setPaidBy} />}
       {!alone && COSTS_TOGETHER && (
         <VStack gap={2}>
           {!editing && !split && <TurnHint s={s} sp={sp} />}

@@ -318,7 +318,7 @@ export function spentByDay(expenses: readonly BudgetExpense[], currency: Currenc
  * One short thing worth knowing about the month, beyond the headline. Ids are
  * category ids; the card turns them into names and sentences.
  *  - over-line: a line went past its plan (the biggest overrun).
- *  - unsorted: costs that match no line (shown when they matter: over budget, or a big share).
+ *  - unsorted: costs that match no line (shown when they matter: over budget, or a big share of the day-to-day money).
  *  - due: fixed lines (rent, bills) planned but not paid yet this month.
  *  - pace: where the month ends if day-to-day spending keeps its pace (vsPlan 0 = about on plan).
  *  - last-month: spent so far against the same day last month (0 never shows).
@@ -362,8 +362,9 @@ export function budgetNotes(input: {
     .sort((a, b) => b.spentMinor - b.plannedMinor - (a.spentMinor - a.plannedMinor))[0];
   if (overLine) out.push({ kind: "over-line", id: overLine.id, overMinor: overLine.spentMinor - overLine.plannedMinor });
 
+  const fixedSpent = cats.filter((c) => fixedIds.has(c.id)).reduce((s, c) => s + c.spentMinor, 0);
   const other = cats.find((c) => c.id === OTHER_ID)?.spentMinor ?? 0;
-  if (other > 0 && cats.length > 1 && (over || other * 4 >= spent)) out.push({ kind: "unsorted", minor: other });
+  if (other > 0 && cats.length > 1 && (over || other * 4 >= spent - fixedSpent)) out.push({ kind: "unsorted", minor: other });
 
   // Not paid yet: nothing or under half of the planned amount (a bill a little under plan is paid, not due).
   const due = cats.filter((c) => fixedIds.has(c.id) && c.spentMinor * 2 < c.plannedMinor);
@@ -371,7 +372,6 @@ export function budgetNotes(input: {
 
   // Pace: day-to-day spend so far, carried to the month's end, plus the fixed lines as planned (or as paid, if more).
   const fixedPlanned = cats.filter((c) => fixedIds.has(c.id)).reduce((s, c) => s + c.plannedMinor, 0);
-  const fixedSpent = cats.filter((c) => fixedIds.has(c.id)).reduce((s, c) => s + c.spentMinor, 0);
   const toDate = spentByDay(expenses, currency, month, day);
   const flexSpent = toDate - Math.min(fixedSpent, toDate);
   const endMinor = over ? null : paceEnd({ flexSpentMinor: flexSpent, fixedMinor: Math.max(fixedPlanned, fixedSpent), day, days });

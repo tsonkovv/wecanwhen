@@ -42,7 +42,7 @@ export function noteText(n: BudgetNote, { lineName, fmt, whole }: BudgetRead): {
     case "over-line":
       return { icon: "flag", warn: true, text: tr("{name} is {amount} over its plan.", { name: lineName(n.id), amount: fmt(n.overMinor) }) };
     case "unsorted":
-      return { icon: "info", warn: false, text: tr("{amount} matches no line yet. Add costs from a line below and they count there.", { amount: fmt(n.minor) }) };
+      return { icon: "info", warn: false, text: tr("{amount} has no category yet. Tap Other below to sort it.", { amount: fmt(n.minor) }) };
     case "due":
       return { icon: "calendar", warn: false, text: tr("Still to pay this month: {lines}.", { lines: list(n.lines.map((l) => `${lineName(l.id).toLocaleLowerCase()} ${fmt(l.minor)}`)) }) };
     case "last-month":

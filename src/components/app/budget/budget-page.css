@@ -73,6 +73,12 @@
   .budget-line-top > :last-child { margin-inline-start: auto; }
   .budget-line-name { min-inline-size: 0; overflow-wrap: anywhere; }
 
+  /* Several at once: what is on a category already, then what is being typed, in the same colour but lighter. */
+  .several-what { flex: 1 1 0; min-inline-size: 0; }
+  .budget-meter.several-meter { display: flex; }
+  .budget-meter.several-meter > span { flex: none; border-radius: 0; }
+  .budget-meter.several-meter > span + span { opacity: .55; }
+
   /* ---------- When you spend ---------- */
   .spend-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
   .spend-weekday { display: grid; place-items: center; }

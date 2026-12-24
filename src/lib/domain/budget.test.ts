@@ -170,6 +170,11 @@ describe("notes under the headline (WCW-150)", () => {
     const n = notes(xs, 4, 2);
     expect(n).toEqual([{ kind: "over-line", id: "g", overMinor: 50000 }, { kind: "unsorted", minor: 700000 }]);
   });
+  it("measures them against day-to-day money, not against the rent (WCW-227)", () => {
+    const month = (gift: number) => [ex("1", "Rent", "a", 600000, "2026-12-01"), ex("2", "Lidl", "a", 100000, "2026-12-02"), ex("3", "Gift", "a", gift, "2026-12-03")];
+    expect(notes(month(40000), 4)).toContainEqual({ kind: "unsorted", minor: 40000 });
+    expect(notes(month(20000), 4).find((x) => x.kind === "unsorted")).toBeUndefined();
+  });
   it("compares with the same day last month", () => {
     const xs = [ex("1", "Lidl", "a", 100000, "2026-11-05"), ex("2", "Lidl", "a", 900000, "2026-11-25"), ex("3", "Lidl", "a", 40000, "2026-12-04")];
     expect(notes(xs, 6).find((x) => x.kind === "last-month")).toEqual({ kind: "last-month", month: "2026-11", diffMinor: -60000 });

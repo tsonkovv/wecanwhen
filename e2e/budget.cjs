@@ -117,7 +117,7 @@ async function page(b, opts, tag) {
   await line.getByRole('button', { name: 'Add a cost to Bills' }).tap();
   const add = p.getByRole('dialog').filter({ has: p.getByRole('textbox', { name: 'What for' }) }).last();
   await add.waitFor();
-  ok(await add.getByRole('textbox', { name: 'What for' }).inputValue() === 'Bills', `${tag} adding from there names the cost after the line`);
+  ok(await add.getByRole('textbox', { name: 'What for' }).getAttribute('placeholder') === 'Bills', `${tag} adding from there names the cost after the category`);
   await p.waitForTimeout(700);
   ok(await add.getByRole('textbox', { name: 'Amount' }).evaluate((e) => e === document.activeElement), `${tag} and the amount is ready to type`);
   await p.keyboard.press('Escape');
@@ -161,6 +161,7 @@ async function editing(b, reduced) {
   await p.waitForTimeout(700);
   ok(await p.evaluate(() => window.__rolls.length) === 0, `${tag}money figures do not roll on first paint`);
   await p.getByRole('button', { name: 'Edit budget' }).tap();
+  await p.getByRole('dialog', { name: 'Edit' }).getByRole('button', { name: 'Change the budget' }).tap();
   const sheet = p.getByRole('dialog', { name: 'Monthly budget' });
   const amounts = sheet.getByRole('textbox', { name: /Amount/ });
   await amounts.first().waitFor();

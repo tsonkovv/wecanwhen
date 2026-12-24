@@ -11,6 +11,7 @@ import { useSearchParams } from "next/navigation";
 import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
+import { DropdownMenu } from "@astryxdesign/core/DropdownMenu";
 import { EmptyState } from "@astryxdesign/core/EmptyState";
 import { HStack } from "@astryxdesign/core/HStack";
 import { Icon } from "@astryxdesign/core/Icon";
@@ -19,6 +20,7 @@ import { Text } from "@astryxdesign/core/Text";
 import { ToggleButton } from "@astryxdesign/core/ToggleButton";
 import { VStack } from "@astryxdesign/core/VStack";
 import { useAdd } from "@/components/app/add/AddSheet";
+import { AddSeveral } from "@/components/app/budget/AddSeveral";
 import { BudgetHero } from "@/components/app/budget/BudgetHero";
 import { BudgetLines } from "@/components/app/budget/BudgetLines";
 import { BudgetSheet } from "@/components/app/budget/BudgetSheet";
@@ -79,29 +81,38 @@ function SpaceBudget({ s, sp, choice }: { s: State; sp: Space; choice: React.Rea
   const now = monthOf(todayISO());
   const [month, setMonth] = useState(now);
   const [editing, setEditing] = useState(false);
+  const [several, setSeveral] = useState({ isOpen: false, isFirst: false });
   const add = useAdd();
   const running = readBudget(s, sp); // what is usual is about now, whichever month you look at
   const b = pro && month !== now ? readBudget(s, sp, month) : running;
   const edit = () => { haptic("tap"); setEditing(true); };
-  const addCost = () => add("expense", { spaceId: sp.id, stay: true });
+  const addCost = () => add("expense", { spaceId: sp.id, inSpace: true, stay: true });
+  const addSeveral = (isFirst = false) => { haptic("tap"); setSeveral({ isOpen: true, isFirst }); };
   // Friends and trips mostly split what they do together, so a budget is offered there quietly, not as the first card.
   const shares = BUDGET_KINDS.has(sp.kind);
-  const change = b.saved ? <Button label={tr("Edit")} aria-label={tr("Edit budget")} variant="secondary" icon={<Icon icon={glyph("pencil")} />} onClick={edit} /> : shares ? undefined : <Button label={tr("Set a budget")} variant="secondary" onClick={edit} />;
+  const change = b.saved ? (
+    <DropdownMenu
+      button={{ label: tr("Edit"), "aria-label": tr("Edit budget"), variant: "secondary", icon: <Icon icon={glyph("pencil")} /> }}
+      items={[{ label: tr("Change the budget"), icon: <Icon icon={glyph("coins")} />, onClick: edit }]}
+      presentation="adaptive" alignment="end" hasChevron={false}
+    />
+  ) : shares ? undefined : <Button label={tr("Set a budget")} variant="secondary" onClick={edit} />;
   const head = <PageHeader title={tr("Budget")} end={pro ? change : undefined} />;
   if (!pro) return <VStack gap={5}>{head}{choice}<Free s={s} b={b} onAdd={addCost} /></VStack>;
   return (
     <VStack gap={5}>
-      <BudgetSheet sp={sp} currency={b.currency} saved={b.saved} isOpen={editing} onClose={() => setEditing(false)} />
+      <BudgetSheet sp={sp} currency={b.currency} saved={b.saved} isOpen={editing} onClose={() => setEditing(false)} onFirst={running.m?.spentMinor ? undefined : () => addSeveral(true)} />
+      <AddSeveral b={running} {...several} onClose={() => setSeveral((x) => ({ ...x, isOpen: false }))} />
       {head}
       {choice}
       {!b.saved && shares && <BudgetStart b={running} onSet={edit} isQuiet />}
-      {b.m && running.m ? <Insights b={b} running={running.m} onMonth={setMonth} onAdd={addCost} /> : <Banner status="info" title={tr("One of these costs has a split that doesn’t add up.")} description={tr("Open it under Costs in the space and save it again.")} />}
+      {b.m && running.m ? <Insights b={b} running={running.m} onMonth={setMonth} onAdd={addCost} onAddSeveral={() => addSeveral()} /> : <Banner status="info" title={tr("One of these costs has a split that doesn’t add up.")} description={tr("Open it under Costs in the space and save it again.")} />}
     </VStack>
   );
 }
 
 /** The month and everything that explains it. */
-function Insights({ b, running, onMonth, onAdd }: { b: BudgetRead; /** the month still going on */ running: BudgetMonth; onMonth: (month: string) => void; onAdd: () => void }) {
+function Insights({ b, running, onMonth, onAdd, onAddSeveral }: { b: BudgetRead; /** the month still going on */ running: BudgetMonth; onMonth: (month: string) => void; onAdd: () => void; onAddSeveral: () => void }) {
   const m = b.m!, now = running.month;
   const totals = monthTotals(b.costs, b.currency, now);
   const first = b.costs.reduce((at, e) => (monthOf(e.date) < at ? monthOf(e.date) : at), now);
@@ -113,16 +124,16 @@ function Insights({ b, running, onMonth, onAdd }: { b: BudgetRead; /** the month
   return (
     <div className="budget-parts">
       <BudgetHero b={b} earlier={first < m.month ? () => show(prevMonth(m.month)) : undefined} later={m.isPast ? () => show(nextMonth(m.month)) : undefined} onAdd={m.isPast ? undefined : onAdd} />
+      {m.rows.length > 0 && (
+        <VStack gap={3} className="budget-part-lines">
+          <SectionHeader title={named(tr("Where it goes"))} action={m.isPast ? undefined : <Button variant="ghost" size="sm" label={tr("Add several")} onClick={onAddSeveral} />} />
+          <BudgetLines b={b} now={now} />
+        </VStack>
+      )}
       {totals.length > 1 && (
         <VStack gap={3} className="budget-part-months">
           <SectionHeader title={tr("Month by month")} />
           <Months b={b} totals={totals} running={running} onShow={(month) => { tipDone("budget-month"); show(month); }} />
-        </VStack>
-      )}
-      {m.rows.length > 0 && (
-        <VStack gap={3} className="budget-part-lines">
-          <SectionHeader title={named(tr("Where it goes"))} />
-          <BudgetLines b={b} now={now} />
         </VStack>
       )}
       {m.spentMinor > 0 && (

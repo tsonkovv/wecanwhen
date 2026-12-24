@@ -18,7 +18,7 @@ import { formatMoney, parseAmountMinor, type Currency } from "@/lib/domain/money
 import { haptic } from "@/lib/prefs";
 import type { IconName } from "@/components/Icon";
 import { BudgetRing, hues } from "./BudgetChart";
-import { tr } from "@/lib/i18n";
+import { formatLocale, tr } from "@/lib/i18n";
 
 export interface DraftLine { id: string; name: string; amount: string; preset?: PresetId }
 export interface BudgetDraft { lines: DraftLine[] }
@@ -68,7 +68,7 @@ export function BudgetFields({ value, onChange, currency, people, kind, autoFocu
   autoFocus?: boolean;
   ringSize?: number;
 }) {
-  const fmt = (n: number) => formatMoney({ amountMinor: n, currency }, typeof navigator !== "undefined" ? navigator.language : "en");
+  const fmt = (n: number) => formatMoney({ amountMinor: n, currency }, formatLocale());
   const read = readDraft(value);
   const hue = hues(value.lines);
   const missing = [...suggestedPresets(kind), ...PRESETS.filter((p) => !suggestedPresets(kind).includes(p))].filter((p) => !value.lines.some((l) => l.preset === p));

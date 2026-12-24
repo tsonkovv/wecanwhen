@@ -102,7 +102,7 @@ export function SpaceFilter({ s, includeAll = true }: { s: State; includeAll?: b
 export function useUndoToast() {
   const showToast = useToast();
   return useCallback(
-    (message: string, undo?: () => void) => {
+    (message: ReactNode, undo?: () => void) => {
       const dismiss = showToast({
         body: message,
         uniqueID: "undo",
