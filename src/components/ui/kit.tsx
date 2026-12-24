@@ -240,8 +240,9 @@ export function useTaskRows(s: State, showSpace: boolean) {
     const d = clean(t as unknown as Record<string, unknown> & { due?: string });
     const remind = remindOf(t);
     const when = remind ? (t.done ? "" : upText(t.due, todayISO())) : [dueText(t.due), t.due && d.time ? fmtTime(atLocal(t.due, d.time)) : ""].filter(Boolean).join(", ");
+    const sp = spaceById(s, t.spaceId);
     const meta = [
-      showSpace ? spaceById(s, t.spaceId)?.name : "",
+      showSpace && sp ? spaceLabel(sp) : "",
       when,
       d.place ?? "",
       d.private ? tr("Only you") : t.assignee === ME ? trc("person", "You") : t.assignee ? memberName(s, t.assignee) : "",

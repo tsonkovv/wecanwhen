@@ -302,6 +302,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
     await n.evaluate(() => {
       const s = JSON.parse(localStorage.getItem('wcw-data-v1'));
       for (const [i, about] of ['car', 'health', 'home', 'papers', 'money', 'pets', 'people'].entries()) s.tasks.push({ id: `far-${i}`, spaceId: s.spaces[1].id, title: `A long name for number ${i}`, due: `2027-${String(3 + i).padStart(2, '0')}-22`, done: false, createdAt: 0, remind: { days: i ? 14 : 60, about }, repeat: { every: 'month', interval: 24, start: `2027-${String(3 + i).padStart(2, '0')}-22` } });
+      s.tasks.push({ id: 'far-late', spaceId: s.spaces[1].id, title: 'One that is late', due: '2027-01-22', done: false, createdAt: 0, remind: { days: 30, about: 'car' } });
       localStorage.setItem('wcw-data-v1', JSON.stringify(s));
     });
     await n.goto(B + '/app/reminders');
@@ -313,6 +314,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
         const r = el.getBoundingClientRect();
         if (r.width && !el.closest('.chip-strip') && el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).overflow !== 'visible') out.push(el.textContent);
       }
+      for (const el of document.querySelectorAll('main .meta-part')) if (el.scrollWidth > el.clientWidth + 1) out.push(el.textContent); // cut at the edge, no "…"
       return out;
     });
     const page = await cut();

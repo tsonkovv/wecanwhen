@@ -88,10 +88,10 @@ export function leadText(days: number): string {
   return trn(days, "{n} day before", "{n} days before");
 }
 
-/** How far away its day is: "in 12 days", "in 5 months", "2 days late". */
+/** How far away its day is: "in 12 days", "in 5 months". "" once it is past: the row says "Overdue" then. */
 export function awayText(due: string, today: string): string {
   const n = daysTo(today, due);
-  if (n < 0) return trn(-n, "{n} day late", "{n} days late");
+  if (n < 0) return "";
   if (n === 0) return tr("today");
   if (n === 1) return tr("tomorrow");
   if (n <= 45) return trn(n, "in {n} day", "in {n} days");
@@ -100,4 +100,4 @@ export function awayText(due: string, today: string): string {
 }
 
 /** A row's date: "in 12 days · 5 Jan", two parts so a narrow phone breaks the line between them. */
-export const upText = (due: string | undefined, today: string) => (due ? `${awayText(due, today)} · ${fmtFarDate(due, today)}` : "");
+export const upText = (due: string | undefined, today: string) => (due ? [awayText(due, today), fmtFarDate(due, today)].filter(Boolean).join(" · ") : "");

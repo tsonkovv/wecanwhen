@@ -3537,12 +3537,6 @@
     "many": "{n} dne předem",
     "other": "{n} dní předem"
   },
-  "{n} days late": {
-    "one": "{n} den po termínu",
-    "few": "{n} dny po termínu",
-    "many": "{n} dne po termínu",
-    "other": "{n} dní po termínu"
-  },
   "in {n} days": {
     "one": "za {n} den",
     "few": "za {n} dny",
