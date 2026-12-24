@@ -412,6 +412,9 @@
   /* Faces beside words that say how many people there are: on the smallest phones the words need the room. */
   @media (max-width: 360px) { .few-faces > :nth-child(n+3 of .astryx-avatar) { display: none; } }
 
+  /* The way to a time together keeps the green of time you share, edged like a day everyone is free (WCW-226). */
+  .space-findtime { --button-glass: var(--color-background-green); --shadow-button: inset 0 0 0 1.5px var(--color-border-green), var(--shadow-low); }
+
   /* Space page tabs (WCW-109, WCW-226): all of them on one screen, the icon over its name like a tab
      bar, with the count at the icon's corner; the open one is the stitched pill. Astryx's tab has
      five children: hover layer, icon, label, count, indicator (the label is the 3rd, the count the
