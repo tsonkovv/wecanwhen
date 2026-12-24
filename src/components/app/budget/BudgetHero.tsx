@@ -10,7 +10,7 @@ import { glyph } from "@/components/ui/glyph";
 import { RollingNumber } from "@/components/ui/RollingNumber";
 import { budgetNotes, prevMonth } from "@/lib/domain/budget";
 import { dailyMinor, readMonth } from "@/lib/domain/budgetMonth";
-import { tr } from "@/lib/i18n";
+import { capital, tr } from "@/lib/i18n";
 import { PaceChart } from "./PaceChart";
 import { monthName, type BudgetRead } from "./read";
 import { headline, noteText } from "./words";
@@ -39,7 +39,7 @@ export function BudgetHero({ b, earlier, later, onAdd }: { b: BudgetRead; earlie
         <VStack gap={1}>
           <HStack gap={0.5} vAlign="center" className={turns ? "budget-turn" : undefined}>
             {turns && <Button label={tr("Earlier month")} variant="ghost" size="sm" isIconOnly isDisabled={!earlier} icon={<Icon icon={glyph("arrowRight")} className="budget-back" />} onClick={earlier} />}
-            <Text type="label" color="secondary" aria-live="polite">{month}</Text>
+            <Text type="label" color="secondary" aria-live="polite">{capital(month)}</Text>
             {turns && <Button label={tr("Later month")} variant="ghost" size="sm" isIconOnly isDisabled={!later} icon={<Icon icon={glyph("arrowRight")} />} onClick={later} />}
           </HStack>
           <Heading level={2} type="display-3"><RollingNumber value={head.big} className={m.isOver ? "money-neg" : undefined} /></Heading>

@@ -36,7 +36,7 @@ import { todayISO } from "@/lib/dates";
 import { monthOf, prevMonth } from "@/lib/domain/budget";
 import { lineMonths, monthsUnder, monthTotals, usualMonth, type MonthTotal } from "@/lib/domain/budgetInsights";
 import { BUDGET_KINDS, budgetSpaces, startSpace } from "@/lib/domain/budgetMonth";
-import { list, tr, trn } from "@/lib/i18n";
+import { capital, list, tr, trn } from "@/lib/i18n";
 import { haptic } from "@/lib/prefs";
 import { spaceLabel } from "@/lib/spaceName";
 import { useAppState, type Space, type State } from "@/lib/store";
@@ -204,7 +204,7 @@ function Free({ s, b, onAdd }: { s: State; b: BudgetRead; onAdd: () => void }) {
       {locked}
       {!!b.m?.spentMinor && (
         <VStack gap={3}>
-          <SectionHeader title={monthName(b.m.month)} action={<Button variant="ghost" size="sm" label={tr("All costs")} href={inSpace} />} />
+          <SectionHeader title={capital(monthName(b.m.month))} action={<Button variant="ghost" size="sm" label={tr("All costs")} href={inSpace} />} />
           <MonthCosts b={b} />
         </VStack>
       )}

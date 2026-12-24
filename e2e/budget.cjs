@@ -208,6 +208,22 @@ async function starting(b) {
   await empty.ctx.close();
 }
 
+// ---------- a desktop window ----------
+async function sideBySide(b) {
+  const { ctx, p, errors, home } = await open(b, { viewport: { width: 1280, height: 860 }, isMobile: false, hasTouch: false });
+  await p.goto(`${B}/app/budget?space=${home}`);
+  await p.getByTestId('budget-days').waitFor();
+  const [months, people, lines, days] = await p.evaluate(() => ['months', 'people', 'lines', 'days'].map((n) => {
+    const part = document.querySelector(`.budget-part-${n}`); const card = part.querySelector('.astryx-card').getBoundingClientRect();
+    const middle = (e) => { const r = document.createRange(); r.selectNodeContents(e); const q = r.getBoundingClientRect(); return Math.round(q.top + q.height / 2); };
+    return { left: Math.round(card.left), heads: [...part.querySelectorAll('h2, .section-action')].map(middle), card: Math.round(card.top) };
+  }));
+  const level = (l, r) => l.left < r.left && l.card === r.card && [...l.heads, ...r.heads].every((y) => Math.abs(y - l.heads[0]) <= 1);
+  ok(level(months, people) && level(lines, days), `desktop: two columns, headings and cards side by side start on one line (${JSON.stringify([months, people, lines, days])})`);
+  ok(!errors.length, `desktop: no page errors ${errors.join(' | ')}`);
+  await ctx.close();
+}
+
 // ---------- 320 px, every language ----------
 async function narrow(b, lang, pro) {
   const { ctx, p, errors, home } = await open(b, { lang, viewport: { width: 320, height: 640 } });
@@ -223,9 +239,15 @@ async function narrow(b, lang, pro) {
       const kids = [...(row.matches('.section-head-main') ? row.parentElement : row).children].map((k) => k.getBoundingClientRect()).filter((r) => r.width);
       kids.forEach((a, i) => kids.slice(i + 1).forEach((c) => { if (a.right > c.left + 1 && c.right > a.left + 1 && a.bottom > c.top + 1 && c.bottom > a.top + 1) over.push(row.textContent); }));
     }
-    return { cut, over, wide: document.documentElement.scrollWidth - innerWidth };
+    // A heading that leaves room for its link keeps it beside it.
+    const wide = (e) => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect().width; };
+    const apart = [...document.querySelectorAll('main .section-action')].filter((a) => { const h = a.previousElementSibling; return a.getBoundingClientRect().top >= h.getBoundingClientRect().bottom && wide(h) + a.offsetWidth + 8 <= a.parentElement.clientWidth; }).map((a) => a.parentElement.textContent);
+    // Months are written small in Czech, Polish, Ukrainian and Bulgarian, but nothing that stands at the start of a line is.
+    const small = [...document.querySelectorAll('main h1, main h2, .budget-turn [aria-live="polite"]')].map((e) => e.textContent.trim()).filter((t) => t && t[0] !== t[0].toLocaleUpperCase());
+    return { cut, over, apart, small, wide: document.documentElement.scrollWidth - innerWidth };
   });
   ok(!read.cut.length && !read.over.length && read.wide <= 0, `${tag}: the Budget page holds all its words (${[...read.cut, ...read.over].join(' | ')})`);
+  ok(!read.apart.length && !read.small.length, `${tag}: headings start with a capital and keep their link beside them (${[...read.small, ...read.apart].join(' | ')})`);
   if (SHOTS) await p.screenshot({ path: `${SHOTS}/budget-320-${lang}${pro ? '-pro' : ''}.png`, fullPage: true });
 
   // Design gate (2026-12-16): Balances say they count every month, so they don't read as a clash with
@@ -302,6 +324,7 @@ async function orderAndReminder(b) {
     await editing(b, false);
     await editing(b, true);
     await starting(b);
+    await sideBySide(b);
   } else {
     await free(b);
     await orderAndReminder(b);

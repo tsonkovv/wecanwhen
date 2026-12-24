@@ -101,6 +101,7 @@ const crowding = (p) => p.getByTestId('profile-circle').evaluate((el) => {
     await p.waitForURL('**/app/you');
   }
   ok(await list.getByRole('link', { name: 'Notifications' }).getAttribute('href') === '/app/notifications', 'Notifications are in the same list');
+  ok(await p.locator('main a.you-pro').getAttribute('href') === '/app/pro', 'the Pro card still leads to the Pro page');
 
   // The usual way out of a setting you regret, only once there is something to put back.
   ok(await list.getByText('Reset all settings').count() === 0, 'nothing changed, nothing to reset');
@@ -120,6 +121,7 @@ const crowding = (p) => p.getByTestId('profile-circle').evaluate((el) => {
   ok(await nav.getByRole('link', { name: 'Budget' }).count() === 0 && await nav.locator('.tab').count() === 3, 'with Costs switched off its tab goes too');
   await p.goto(B + '/app/settings?show=home');
   await p.getByRole('combobox', { name: /Open the app on/ }).tap();
+  await p.getByRole('option', { name: 'Spaces' }).waitFor();
   ok(await p.getByRole('option', { name: 'Spaces' }).count() === 1 && await p.getByRole('option', { name: 'Budget' }).count() === 0, 'nor can the app open on it');
   await p.keyboard.press('Escape');
   await p.goto(B + '/app');

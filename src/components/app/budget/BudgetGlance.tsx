@@ -9,7 +9,7 @@ import { VStack } from "@astryxdesign/core/VStack";
 import { glyph } from "@/components/ui/glyph";
 import { RollingNumber } from "@/components/ui/RollingNumber";
 import { BUDGET_KINDS } from "@/lib/domain/budgetMonth";
-import { list, tr } from "@/lib/i18n";
+import { capital, list, tr } from "@/lib/i18n";
 import { haptic } from "@/lib/prefs";
 import { spaceLabel } from "@/lib/spaceName";
 import type { Space, State } from "@/lib/store";
@@ -50,7 +50,7 @@ export function BudgetGlance({ s, sp, place }: { s: State; sp: Space; place: "to
       <VStack gap={2}>
         <HStack gap={3} vAlign="center" justify="between">
           <VStack gap={0} className="grow">
-            <Text type="supporting" color="secondary">{place === "today" ? `${spaceLabel(sp)}, ${monthName(m.month)}` : monthName(m.month)}</Text>
+            <Text type="supporting" color="secondary">{place === "today" ? `${spaceLabel(sp)}, ${monthName(m.month)}` : capital(monthName(m.month))}</Text>
             <Text weight="bold" hasTabularNumbers className={`budget-glance-big${m.isOver ? " money-neg" : ""}`}><RollingNumber value={head.big} /></Text>
           </VStack>
           <Icon icon={glyph("arrowRight")} color="secondary" />

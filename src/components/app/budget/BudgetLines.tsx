@@ -15,7 +15,7 @@ import { RollingNumber } from "@/components/ui/RollingNumber";
 import { BottomSheet } from "@/components/ui/Sheet";
 import { OTHER_ID, type CategoryScore } from "@/lib/domain/budget";
 import { costsIn, lineMonths, monthTotals } from "@/lib/domain/budgetInsights";
-import { list, tr } from "@/lib/i18n";
+import { capital, list, tr } from "@/lib/i18n";
 import { haptic } from "@/lib/prefs";
 import { pressable } from "@/lib/press";
 import { tipDone } from "@/lib/tips";
@@ -93,7 +93,7 @@ function LineSheet({ b, id, now, onAdd }: { b: BudgetRead; id: string; now: stri
     <VStack gap={4}>
       <VStack gap={0.5}>
         <HStack gap={2} vAlign="center"><Swatch hue={hueOf(id)} /><Heading level={2}>{name}</Heading></HStack>
-        <Text color="secondary" hasTabularNumbers textWrap="pretty" aria-live="polite">{planned ? tr("{month}: spent {spent} of {plan}", { month: monthName(month), spent: fmt(spent), plan: fmt(planned) }) : tr("{month}: spent {spent}", { month: monthName(month), spent: fmt(spent) })}</Text>
+        <Text color="secondary" hasTabularNumbers textWrap="pretty" aria-live="polite">{capital(planned ? tr("{month}: spent {spent} of {plan}", { month: monthName(month), spent: fmt(spent), plan: fmt(planned) }) : tr("{month}: spent {spent}", { month: monthName(month), spent: fmt(spent) }))}</Text>
         {note && <Text type="supporting" color="secondary" hasTabularNumbers>{note}</Text>}
       </VStack>
       {months.length > 1 && (

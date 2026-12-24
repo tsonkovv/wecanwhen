@@ -1,5 +1,5 @@
 // Design in detail (WCW-220): a way back from every screen, menus that open under their button and
-// can be read, controls that look like controls, the evening you share drawn on Today, and buttons
+// can be read, controls that look like controls, the next time together in one row on Today, and buttons
 // that answer where you touch them.
 //   BASE_URL=http://localhost:3000 node e2e/design-detail.cjs
 const { chromium, devices } = require('playwright');

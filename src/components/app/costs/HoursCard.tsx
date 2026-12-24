@@ -17,7 +17,7 @@ import { hourRecap, perHour } from "@/lib/domain/costsTogether";
 import { monthOf } from "@/lib/domain/budget";
 import { formatMoney } from "@/lib/domain/money";
 import { loadKept } from "@/lib/kept";
-import { formatLocale, tr } from "@/lib/i18n";
+import { capital, formatLocale, tr } from "@/lib/i18n";
 import type { Space, State } from "@/lib/store";
 
 const SHOWN = 5;
@@ -36,7 +36,7 @@ export function HoursCard({ s, sp }: { s: State; sp: Space }) {
   const title = tr("Your {month} together", { month: name });
   return (
     <VStack gap={3} data-testid="hours-card">
-      <SectionHeader title={title.charAt(0).toLocaleUpperCase(formatLocale()) + title.slice(1)} />
+      <SectionHeader title={capital(title)} />
       <Card padding={4}>
         <VStack gap={4}>
           <VStack gap={1}>

@@ -5,7 +5,7 @@
  *   1. e2e/flow.cjs    core user journey, offline launch, installed launch
  *   2. e2e/motion.cjs  transitions, tap targets, celebration, reduced motion
  *      e2e/motion-detail.cjs  WCW-219: screens don't fly past, sheets keep their content until they've left, a ticked row waits, one press, weeks turn like pages; reduced motion
- *      e2e/design-detail.cjs  WCW-220: a way back from every screen, menus under their button, controls that look like controls, the shared evening drawn, buttons that answer where touched
+ *      e2e/design-detail.cjs  WCW-220: a way back from every screen, menus under their button, controls that look like controls, the next time together in one row, buttons that answer where touched
  *      e2e/setup-payoff.cjs  a done moment per finished setup step, the card grows into Today; reduced motion cuts
  *   3. e2e/update.cjs  PWA update + rollback keep on-device data
  *   4. e2e/contrast.cjs text contrast (WCAG AA) in light, system dark and Dark setting

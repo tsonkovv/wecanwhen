@@ -334,8 +334,9 @@
      the row breaks only when less than 10rem is left (320 px phones keep the avatar up top). */
   .page-head-main { flex: 1 1 10rem; min-width: 0; }
   /* The same for a section's title: a long day ("Wednesday 23 December") wraps beside its button
-     instead of sending the button to a line of its own (WCW-220). */
-  .section-head-main { flex: 1 1 9rem; min-width: 0; }
+     instead of sending the button to a line of its own (WCW-220). A short one asks for no more than
+     its own words, so "Costs" keeps its link beside it on the narrowest phone (WCW-223). */
+  .section-head-main { flex: 1 1 9rem; min-width: 0; max-width: max-content; }
 
   /* A row's second line (MetaLine.tsx): parts wrap whole. The box starts one dot's width early and
      that strip is cut away, so the dot of a part that starts a line is out of sight. */
