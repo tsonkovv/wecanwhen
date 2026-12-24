@@ -203,7 +203,7 @@ async function starting(b) {
 
   const empty = await open(b, { change: 'd.budgets = []; d.expenses = []; d.settlements = []' });
   await empty.p.goto(`${B}/app/budget?space=${empty.home}`);
-  await empty.p.getByText('No costs yet').waitFor();
+  await empty.p.getByRole('heading', { name: 'No costs yet' }).waitFor(); // by its heading: the same words are read out too, a moment later
   ok(await empty.p.locator('main').getByRole('button', { name: 'Add a cost' }).count() === 1 && await empty.p.getByTestId('budget-hero').count() === 0, 'nothing spent yet: one thing to do, no empty charts');
   await empty.ctx.close();
 }
