@@ -60,7 +60,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
   await p.getByRole('link', { name: /Tips/ }).click();
   await p.getByRole('heading', { name: 'Tips', level: 1 }).waitFor();
   await p.waitForTimeout(900);
-  ok(await p.getByText('2 of 7 tried').isVisible(), 'Tips counts what was tried');
+  ok(await p.getByText('2 of 8 tried').isVisible(), 'Tips counts what was tried');
   const row = p.locator('[data-hold-key="practice-hold"]');
   await row.evaluate((e) => e.scrollIntoView({ block: 'center' }));
   const r = await row.boundingBox();

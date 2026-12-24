@@ -84,7 +84,8 @@
   :where(.goal-bars, .month-bars) { --budget-over: light-dark(#E2502A, #F2643A); }
   .budget-swatch.is-month { background: var(--color-accent); }
   .budget-note.is-good { color: var(--color-icon-success); }
-  .budget-line-open.goal-row { grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 14px; }
+  .budget-line-open.goal-row { grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 14px; }
+  .goal-row > .budget-note { grid-column: 1 / -1; } /* how it is going gets the whole row: a sentence in Polish stays on one line */
   /* A row that sets a goal at one tap: the plus stands where the graph will. */
   .budget-line-open.goal-start { display: flex; align-items: center; gap: 10px; min-block-size: 48px; }
   .goal-start-words { flex: 1 1 0; min-inline-size: 0; }

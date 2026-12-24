@@ -48,7 +48,7 @@ export function BudgetLocked({ spaceId, place }: { spaceId: string; place: "toda
             <Text color="secondary" textWrap="pretty">
               {place === "today" ? tr("Rent, bills, groceries and the rest, each with its amount. See where the month goes and who has paid their part.")
                 : place === "space" ? tr("Rent, bills, groceries and the rest, each with its amount. See where the month goes and who has paid their part. Part of Pro.")
-                : tr("Rent, bills, groceries and the rest, each with its amount. See what you can spend a day, where the money goes, how months compare and who paid what. Part of Pro.")}
+                : tr("Rent, bills, groceries and the rest, each with its amount, and goals to stay under. See what you can spend a day, where the money goes, how months compare and who paid what. Part of Pro.")}
             </Text>
           </VStack>
           {place === "today" ? <ProLock /> : <HStack><Button variant="secondary" label={tr("See Pro")} href={`/app/pro?space=${encodeURIComponent(spaceId)}`} /></HStack>}

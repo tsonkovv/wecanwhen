@@ -50,7 +50,7 @@ export function PageHeader({ title, subtitle, end, eyebrow, back = false, isEndA
   const head = (
     // Wraps rather than overflows: a long title or button word (Bulgarian, Ukrainian) on a 320 px phone.
     <HStack gap={3} vAlign="center" justify="between" wrap="wrap">
-      <VStack gap={1} className="page-head-main">
+      <VStack gap={1} className={isEndAbove ? "page-head-main" : "page-head-main is-own-width"}>
         {isEndAbove ? <HStack gap={2} vAlign="center" justify="between">{over}{beside}</HStack> : over}
         <Heading level={1} type="display-3" textWrap="balance">{title}</Heading>
         {subtitle && <Text color="secondary" textWrap="pretty">{subtitle}</Text>}

@@ -232,6 +232,7 @@ async function goals(b) {
   await card.getByRole('button', { name: /^Eating out:/ }).tap();
   const goal = p.getByRole('dialog', { name: 'Eating out' });
   ok(/December: spent €40 of €100 On track, €60 left/.test(await text(goal)) && /Under it in 3 of the last 5 months/.test(await text(goal)), 'a goal says where the month stands and how the earlier ones did');
+  ok(await p.evaluate(() => JSON.parse(localStorage.getItem('wcw-tips') || '{}').tried?.includes('budget-goal')), 'and whoever has opened one needs no tip about it');
   const chart = goal.locator('.budget-pace[role="img"]');
   ok(/€100 goal/.test(await text(goal)) && /a usual month/.test(await text(goal)) && await chart.locator('.budget-pace-before').count() === 1, 'its graph: this month against the goal, with a usual month behind it');
   ok(await goal.getByRole('group', { name: 'Month by month' }).getByRole('button').count() === 6, 'and a bar for each month');
@@ -352,9 +353,71 @@ async function steady(b) {
   await done(o, 'steady');
 }
 
+// ---------- the smallest phone, every language ----------
+/** On the sheet that is open, or else on the page: words that are cut and words that stand outside the screen. Only a row made to scroll sideways may run on. */
+const misfits = () => {
+  const at = [...document.querySelectorAll('dialog[open]')].pop() ?? document.querySelector('main'), wrong = [];
+  const slides = (e) => { for (let x = e.parentElement; x && x !== at; x = x.parentElement) if (x.scrollWidth > x.clientWidth + 1 && /auto|scroll/.test(getComputedStyle(x).overflowX)) return true; return false; };
+  for (const e of at.querySelectorAll('*')) {
+    if (e.children.length || !e.textContent.trim() || !e.getClientRects().length || e.closest('svg, .sr-only, .roll, [aria-hidden="true"]') || slides(e)) continue;
+    const { left, right } = e.getBoundingClientRect();
+    if (e.clientWidth > 1 && e.scrollWidth > e.clientWidth + 1) wrong.push(`cut: ${e.textContent.trim()}`);
+    else if (left < 0 || right > innerWidth + 0.5) wrong.push(`outside: ${e.textContent.trim()}`);
+  }
+  // A headline with rolling digits is drawn in pieces: its own box says if they all have room.
+  for (const e of at.querySelectorAll('h1, h2, h3, .astryx-text')) if (e.querySelector('.roll') && e.clientWidth && e.scrollWidth > e.clientWidth + 1) wrong.push(`cut: ${e.querySelector('.sr-only').textContent}`);
+  if (document.documentElement.scrollWidth > innerWidth) wrong.push(`the page is ${document.documentElement.scrollWidth} px wide`);
+  return wrong;
+};
+
+async function fits(b) {
+  const setUp = `${HALF_A_YEAR} cost('2026-12-12', 'Zoo', 1240); d.budgets[0].goals = [{ id: 'g0', capMinor: 170000 }, { id: 'g1', line: 'groceries', capMinor: 27000 }, { id: 'g2', line: 'eating', capMinor: 3500 }];`;
+  await Promise.all(['en', 'cs', 'pl', 'uk', 'bg'].map(async (lang) => {
+    const o = await open(b, { lang, change: setUp, viewport: { width: 320, height: 640 }, colorScheme: 'dark' }), { p } = o, wrong = [], looked = [];
+    const said = lang === 'en' ? {} : require(`../src/lib/i18n/messages/${lang}.json`), say = (en) => said[en] ?? en;
+    const button = (en, at = p) => at.getByRole('button', { name: say(en), exact: true }).first();
+    const look = async (name) => {
+      await p.waitForTimeout(450);
+      looked.push(name);
+      wrong.push(...(await p.evaluate(misfits)).map((x) => `${name}, ${x}`));
+      if (SHOTS) await p.screenshot({ path: `${SHOTS}/spending-320-${name.replace(/\W+/g, '-')}-${lang}.png`, fullPage: !await p.locator('dialog[open]').count() });
+    };
+    const shut = async () => { await p.keyboard.press('Escape'); await p.waitForFunction(() => !document.querySelector('dialog[open]')); };
+
+    await p.locator('.goal-row').first().waitFor();
+    await look('page');
+    const rows = await p.locator('.goal-row').evaluateAll((els) => els.map((e) => [e.querySelector('.budget-note').getBoundingClientRect().height, e.getBoundingClientRect().height].map(Math.round).join(' of ')));
+    await button('Edit budget').tap();
+    await look('Edit menu');
+    await button('Add a spend goal').tap();
+    await p.locator('dialog[open] input').last().fill('1100');
+    await look('goal form');
+    await shut();
+    await p.locator('.goal-row').first().tap();
+    await look('goal');
+    await shut();
+    await button('Add several').tap();
+    for (const field of await p.locator('dialog[open] input[inputmode="decimal"]').all()) await field.fill('1240,50');
+    await look('add several');
+    await shut();
+    await button('Add a cost', p.getByTestId('budget-hero')).tap();
+    await costSheet(p).or(p.locator('dialog[open]')).last().locator('input').first().fill('Pizza 1240');
+    await look('add a cost');
+    await shut();
+    await p.getByTestId('budget-lines').getByRole('button', { name: new RegExp(`^${say('Other')}:`) }).tap();
+    await look('sort');
+    await shut();
+    await button('Arrange this page').tap();
+    await p.waitForFunction(() => !document.querySelector('.budget-parts'));
+    await look('arrange');
+    ok(!wrong.length, `${lang}: nothing is cut or outside a 320 px screen on ${looked.join(', ')} (goal rows ${rows.join(', ')} px) ${wrong.join(' | ')}`);
+    await done(o, `${lang} 320 px`);
+  }));
+}
+
 (async () => {
   const b = await chromium.launch(WIDEST);
-  const parts = { categories, several, sorting, goals, arranging, steady };
+  const parts = { categories, several, sorting, goals, arranging, steady, fits };
   for (const [name, part] of Object.entries(parts)) if (!ONLY || ONLY.includes(name)) await part(b);
   await b.close();
 })().catch((e) => { console.error(e.message); process.exit(1); });

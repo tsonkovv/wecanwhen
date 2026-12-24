@@ -31,7 +31,8 @@ const tourRun = (): Run => {
   const all = shortTour(INSTALL_AFTER_AHA ? steps : withInstallStep(steps, INSTALL_STEP, { standalone: isStandalone(), platform: installPlatform(), canPrompt: canPromptInstall() }));
   return { kind: "tour", label: tr("Tour of WeCanWhen"), notes: RELEASE_NOTES, steps: all };
 };
-const changes = (notes: ReleaseNote[]) => whatsNewSteps(notes, { uses: (f) => isOn(getPrefs(), f as Feature) });
+const uses = (f: string) => isOn(getPrefs(), f as Feature);
+const changes = (notes: ReleaseNote[]) => whatsNewSteps(notes, { uses });
 // The count is worked out first: the key scanner (npm run i18n) reads trn(name, "…") calls.
 const newsRun = (notes: ReleaseNote[], steps = changes(notes), count = steps.length): Run => ({
   kind: "whatsNew",
@@ -82,7 +83,7 @@ export function Guide() {
     const t = setTimeout(() => {
       autoDone = true;
       const state = loadGuideState();
-      const plan = planGuide({ state, freshUser: sawSetup, notes: RELEASE_NOTES });
+      const plan = planGuide({ state, freshUser: sawSetup, notes: RELEASE_NOTES, uses });
       if (plan?.kind === "tour" && !acted) { autoDone = false; return; }
       if (plan?.kind === "tour") {
         if (!state || !state.tourDone) saveGuideState(tourStarted(state, RELEASE_NOTES));
@@ -99,7 +100,7 @@ export function Guide() {
       autoDone = true;
       if (kind === "tour") open(tourRun());
       else {
-        const newest = unseenNotes(RELEASE_NOTES, null)[0];
+        const newest = unseenNotes(RELEASE_NOTES, null, uses)[0];
         if (newest) open(newsRun([newest]));
       }
     }),

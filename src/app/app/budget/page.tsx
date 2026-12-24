@@ -184,7 +184,7 @@ function Insights({ b, running, cards, onMonth, onAdd, onAddSeveral, onGoal, onA
       </VStack>
     ),
     goals: b.saved && (
-      <VStack gap={3} className="budget-part-goals">
+      <VStack gap={3} className="budget-part-goals" data-tour="spend-goals">
         <SectionHeader title={hasGoals ? named(tr("Spend goals")) : tr("Spend goals")} action={hasGoals && !m.isPast ? <Button variant="ghost" size="sm" label={tr("Add a goal")} onClick={() => onGoal()} /> : undefined} />
         <Goals b={b} running={running} onNew={() => onGoal()} onChange={onGoal} />
       </VStack>

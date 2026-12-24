@@ -2,7 +2,7 @@
 import type { IconName } from "@/components/Icon";
 import { notable, type BudgetNote } from "@/lib/domain/budget";
 import type { GoalScore } from "@/lib/domain/budgetGoals";
-import { list, tr, trn } from "@/lib/i18n";
+import { capital, list, tr, trn } from "@/lib/i18n";
 import { monthName, type BudgetRead } from "./read";
 
 /** The line under "€40 a day": the days left, the fixed costs set aside, and what is left overall once anything is spent. */
@@ -79,5 +79,5 @@ export function goalPast({ kept, months }: GoalScore, now: string): string {
   if (!kept.of) return "";
   if (kept.of > 1) return trn(kept.of, "Under it in {under} of the last {n} month", "Under it in {under} of the last {n} months", { under: kept.under });
   const month = monthName(months.find((x) => x.month < now && x.hasCosts)!.month);
-  return kept.under ? tr("{month} stayed under it", { month }) : tr("{month} went over it", { month });
+  return capital(kept.under ? tr("{month} stayed under it", { month }) : tr("{month} went over it", { month }));
 }

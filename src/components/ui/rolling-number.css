@@ -7,7 +7,8 @@
    only the band from the digit's top to its baseline (plus a hair, faded):
    --roll-asc/-desc/-digit are the font's metrics in em, set by the component;
    the fallbacks fit Inter. A digit rolling in or out stays inside that slot. */
-.roll { font-variant-numeric: tabular-nums; white-space: pre; }
+.roll { font-variant-numeric: tabular-nums; white-space: pre-wrap; }
+.roll-figure { white-space: pre; }
 .roll-c::before { content: attr(data-c) / ""; }
 .roll-col {
   position: relative; display: inline-block; vertical-align: bottom;

@@ -59,14 +59,25 @@ export const TIPS: TipDef[] = [
     demo: "drag",
   },
   {
-    // WCW-223: a line of the budget opens, and so does a month in the bars.
+    // WCW-223: a category of the budget opens, and so does a month in the bars.
     id: "budget-line",
-    at: ".budget-line-open",
+    at: ".budget-lines .budget-line-open",
     on: "/app/budget",
-    title: msg("Tap a line to open it"),
+    title: msg("Tap a category to open it"),
     body: msg("See its months side by side and what was bought in each. The + adds a cost to it."),
     done: msg("Tap a month in there to see what was bought in it."),
     demo: "tap",
+  },
+  {
+    // WCW-227: a spend goal opens too.
+    id: "budget-goal",
+    at: ".goal-row",
+    on: "/app/budget",
+    title: msg("Tap a goal to open it"),
+    body: msg("See the month run against it, next to a usual month, and how the months before did."),
+    done: msg("Tap an earlier month in there to see how that one ran."),
+    demo: "tap",
+    after: ["budget-line"],
   },
   {
     id: "budget-month",
@@ -107,7 +118,9 @@ export const GOOD_TO_KNOW: GoodToKnow[] = [
   { id: "polls", title: msg("Polls with hidden votes"), body: msg("Turn on “Hide votes until you vote” when you ask: nobody sees what others picked before choosing. Change a poll later from its menu."), href: "/app/spaces", icon: "poll" },
   { id: "history", title: msg("Who did what"), body: msg("Under a shared list, History shows who added, bought or finished what."), href: "/app/spaces", icon: "clock" },
   { id: "sheets", title: msg("Pull a sheet down to close it"), body: msg("Any sheet that slides up closes with a flick down, until you type in it."), href: "/app", icon: "layers" },
+  { id: "receipt", title: msg("A receipt for a split bill"), body: msg("Open a cost you share and tap the paper slip on top: a small picture with the amounts and who pays whom, ready for your chat."), href: "/app/spaces", icon: "share" },
   { id: "arrange", title: msg("Arrange Today"), body: msg("Choose which cards Today shows and in what order."), href: "/app/settings?show=home", icon: "sliders", pro: true },
+  { id: "arrange-budget", title: msg("Arrange Budget"), body: msg("Choose which cards Budget shows and in what order: Edit, then “Arrange this page”."), href: "/app/budget", icon: "sliders", pro: true },
   { id: "styles", title: msg("Styles"), body: msg("Give the app a different colour and paper, in light and dark."), href: "/app/settings?show=look", icon: "sun", pro: true },
   { id: "picture", title: msg("Your picture"), body: msg("Pick a drawn animal your spaces will see instead of your initials. Tap a night print to try it on."), href: "/app/settings?show=picture", icon: "paw" },
   { id: "streak", title: msg("A streak that forgives"), body: msg("Weeks in a row with a plan kept. Miss one week and it waits for you; keep a plan the week after and it carries on. Pause a week from the Sunday minute."), href: "/app", icon: "calendarCheck" },

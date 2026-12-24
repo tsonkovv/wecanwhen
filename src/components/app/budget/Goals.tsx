@@ -76,9 +76,9 @@ export function Goals({ b, running, onNew, onChange }: { b: BudgetRead; running:
                 <VStack gap={0.5}>
                   <HStack gap={2} vAlign="center" className="budget-line-name"><GoalSwatch g={g} b={b} /><Text weight="semibold">{goalName(g, b)}</Text></HStack>
                   <Text weight="semibold" hasTabularNumbers><RollingNumber value={fmt(g.spentMinor)} /><Text type="supporting" color="secondary" hasTabularNumbers>{` / ${fmt(g.capMinor)}`}</Text></Text>
-                  <Status g={g} b={b} />
                 </VStack>
                 <GoalBars g={g} month={m.month} />
+                <Status g={g} b={b} />
               </button>
             </HStack>
           ))}

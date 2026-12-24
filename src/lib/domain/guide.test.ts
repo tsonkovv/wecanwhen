@@ -80,6 +80,17 @@ describe("stored state and steps", () => {
     expect(whatsNewSteps(news, { uses: (f) => f !== "expenses" }).map((s) => s.title)).toEqual(["settings", "streak"]);
     expect(whatsNewSteps(news, { uses: () => true })).toHaveLength(3);
   });
+  it("shows nothing for a release that is only about parts you switched off", () => {
+    const news: ReleaseNote[] = [
+      { version: "0.7.0", highlights: [{ ...h("goals"), feature: "expenses" }] },
+      { version: "0.6.0", highlights: [h("settings"), { ...h("budget"), feature: "expenses" }] },
+    ];
+    const uses = (f: string) => f !== "expenses";
+    const state = { tourDone: true, seen: "0.6.0" };
+    expect(unseenNotes(news, null, uses).map((n) => n.version)).toEqual(["0.6.0"]);
+    expect(planGuide({ state, freshUser: false, notes: news, uses })).toBeNull();
+    expect(planGuide({ state, freshUser: false, notes: news })).toEqual({ kind: "whatsNew", notes: news.slice(0, 1) });
+  });
 });
 
 describe("content", () => {
