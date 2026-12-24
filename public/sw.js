@@ -11,7 +11,10 @@
  * visit. The app (every app page and the parts it loads on demand) is cached
  * once it has been opened on this device: the app says so when it opens
  * (APP_OPENED), and a worker that installs while an app page is open, or on a
- * device whose earlier version held the app, caches it while installing.
+ * device where an earlier version was told the app was opened, caches it while
+ * installing. A version that takes over without all of the app carries the
+ * earlier version's copy over from the device, never from the network, so a
+ * takeover is quick and the app still opens offline.
  * Analytics files (posthog-js and its add-ons, listed in NEVER at build time)
  * are never cached ahead: only the page downloads them, after a Yes.
  *
@@ -35,6 +38,8 @@ const APP_PAGES = ["/app", "/app/calendar", "/app/find-time", "/app/add", "/app/
 const PAGE_PATHS = new Set([...APP_PAGES, ...SITE_PAGES]);
 /** Put in this version's page cache once every file of the app is in its caches. */
 const APP_READY = "/__wcw-app-ready";
+/** Put in this version's page cache when it is told the app was opened, before it downloads anything. */
+const APP_OPENED_MARK = "/__wcw-app-opened";
 /** How long a page navigation waits for the network before opening the cached copy. */
 const SLOW_MS = 700;
 
@@ -49,9 +54,9 @@ async function olderCaches(kind) {
 /**
  * Whether the app has been opened on this device: a window is on an app page now
  * (the first visit went straight into the app, or an update came while it was open),
- * or an earlier version's page cache holds it. Workers before WCW-225 cached the app
- * for every visitor, so a device that ran one keeps the app: it can't be told apart
- * from a device whose installed app is opened only offline.
+ * or an earlier version was told so or holds the app. Workers before WCW-225 cached
+ * the app for every visitor, so a device that ran one keeps the app: it can't be told
+ * apart from a device whose installed app is opened only offline.
  */
 async function appOpened() {
   try {
@@ -59,17 +64,31 @@ async function appOpened() {
     if (wins.some((w) => isAppPath(new URL(w.url).pathname))) return true;
   } catch {}
   for (const k of await olderCaches("shell")) {
-    if (await (await caches.open(k)).match("/app")) return true;
+    if ((await caches.match(APP_OPENED_MARK, { cacheName: k })) || (await caches.match("/app", { cacheName: k }))) return true;
   }
   return false;
+}
+
+/**
+ * An earlier version's copy of a file, from caches of one kind ("shell" or "static"). Reads by name
+ * without opening: opening a cache that a takeover has just deleted would create it again, empty.
+ */
+async function olderCopy(kind, url) {
+  for (const k of await olderCaches(kind)) {
+    const hit = await caches.match(url, { cacheName: k });
+    if (hit && hit.ok) return hit;
+  }
+  return undefined;
 }
 
 /**
  * Caches pages and the files their HTML names; with `follow`, also the files those
  * scripts load on demand (first-run setup, toasts, sync, the Add sheet, languages),
  * so they work offline too. Resolves to true when every file is in this version's caches.
+ * With `local`, nothing is downloaded: what this version lacks is copied from earlier
+ * versions' caches on this device, and the result is never true.
  */
-async function precache(pages, follow) {
+async function precache(pages, follow, local = false) {
   const shell = await caches.open(SHELL);
   const statics = await caches.open(STATIC);
   const assets = new Set(follow ? ["/icons/icon.svg", "/icons/icon-192.png", "/manifest.webmanifest"] : []);
@@ -78,12 +97,23 @@ async function precache(pages, follow) {
   await Promise.all(
     pages.map(async (u) => {
       try {
-        const res = await fetch(new Request(u, { cache: "reload" }));
-        if (!res.ok) {
+        let res;
+        if (local) {
+          res = await shell.match(u);
+          if (!res) {
+            res = await olderCopy("shell", u);
+            if (res) await shell.put(u, res.clone());
+          }
           complete = false;
-          return;
+          if (!res) return;
+        } else {
+          res = await fetch(new Request(u, { cache: "reload" }));
+          if (!res.ok) {
+            complete = false;
+            return;
+          }
+          await shell.put(u, res.clone());
         }
-        await shell.put(u, res.clone());
         const html = await res.text();
         // Only a browser without modules runs a noModule script, and no such browser runs this worker.
         for (const tag of html.match(/<script\b[^>]*>/gi) || []) {
@@ -101,16 +131,8 @@ async function precache(pages, follow) {
   // instead of downloading it again, so an update costs only what changed (WCW-095).
   // Otherwise it is fetched through the browser's own cache, which has most of them
   // from the page just loaded (WCW-225). Icons and the manifest keep their names, so
-  // they are always fetched fresh.
-  const older = await olderCaches("static");
-  const held = async (a) => {
-    if (!a.startsWith("/_next/static/")) return undefined;
-    for (const k of older) {
-      const hit = await (await caches.open(k)).match(a);
-      if (hit && hit.ok) return hit;
-    }
-    return undefined;
-  };
+  // they are always fetched fresh, except by a `local` run, which takes what it can get.
+  const held = async (a) => (local || a.startsWith("/_next/static/") ? olderCopy("static", a) : undefined);
   const done = new Set();
   let batch = [...assets].filter((a) => !skip.has(a));
   while (batch.length) {
@@ -121,8 +143,8 @@ async function precache(pages, follow) {
         try {
           let res = await statics.match(a);
           if (!res || !res.ok) {
-            res = (await held(a)) || (await fetch(new Request(a, a.startsWith("/_next/static/") ? {} : { cache: "reload" })));
-            if (!res.ok) {
+            res = (await held(a)) || (local ? undefined : await fetch(new Request(a, a.startsWith("/_next/static/") ? {} : { cache: "reload" })));
+            if (!res || !res.ok) {
               complete = false;
               return;
             }
@@ -153,6 +175,8 @@ function cacheApp() {
     caching = (async () => {
       const shell = await caches.open(SHELL);
       if (await shell.match(APP_READY)) return true;
+      // First note that the app was opened, so a version that installs during the download caches it too.
+      await shell.put(APP_OPENED_MARK, new Response("")).catch(() => {});
       const complete = await precache(APP_PAGES, true);
       if (complete) await shell.put(APP_READY, new Response(VERSION));
       return complete;
@@ -176,11 +200,13 @@ self.addEventListener("install", (event) => {
 
 self.addEventListener("activate", (event) => {
   event.waitUntil(
-    // The app was first opened under the version this one replaces, after this one had installed
-    // without it: cache it now, mostly from that version's files, before they are deleted (WCW-225).
-    // An app cache that only missed a file is not retried here: the next APP_OPENED does it.
+    // The app has been opened on this device, but this version doesn't hold all of it (it installed
+    // before the app was first opened, or its own download was cut short): carry over the copy of the
+    // version it replaces before deleting it, so the app still opens offline. Only from this device:
+    // a takeover never waits for the network. The next opening of the app downloads this version's
+    // own copy (WCW-225).
     (async () => {
-      if (!(await (await caches.open(SHELL)).match("/app")) && (await appOpened())) await cacheApp();
+      if (!(await (await caches.open(SHELL)).match(APP_READY)) && (await appOpened())) await precache(APP_PAGES, true, true);
     })()
       .catch(() => {})
       .then(() => caches.keys())
@@ -197,14 +223,24 @@ self.addEventListener("activate", (event) => {
   );
 });
 
+/**
+ * Settles when the page asks the waiting version to take over (UPDATING). A takeover waits until
+ * the running version has no work left, so from then on its download no longer holds it up.
+ */
+let stepAside;
+const steppedAside = new Promise((r) => {
+  stepAside = r;
+});
+
 self.addEventListener("message", (event) => {
   if (event.data?.type === "SKIP_WAITING") self.skipWaiting();
+  if (event.data?.type === "UPDATING") stepAside();
   if (event.data?.type === "GET_VERSION") event.ports[0]?.postMessage(VERSION);
   // The app was opened on this device (WCW-225): cache all of it for offline use, once per
   // version. With a port, answers whether every file is in the cache.
   if (event.data?.type === "APP_OPENED") {
     const done = cacheApp().then((ok) => event.ports?.[0]?.postMessage(ok), () => event.ports?.[0]?.postMessage(false));
-    event.waitUntil?.(done);
+    event.waitUntil?.(Promise.race([done, steppedAside]));
   }
 });
 

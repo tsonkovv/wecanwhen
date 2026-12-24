@@ -92,7 +92,7 @@ Release order for schema changes (expand/contract): 1) apply the additive migrat
 1. Founder: **Actions → Rollback release branch → Run workflow** on `main`, with the tag to restore (e.g. `v0.3.1`) and a reason.
 2. It puts that tag's exact files on `release` as a new commit (nothing rebuilt, history kept), re-checks them with the guard, and waits for wecanwhen.app to serve that version.
 3. Installed apps update to the restored version the normal way; data stays.
-   Restoring a release from before WCW-225 also restores its service worker, which downloads the whole app, analytics files included, on every first visit until the next release: /privacy's "PostHog is not even loaded" is then not true for the files on the device. Prefer a tag from WCW-225 on, or fix forward.
+   Restoring a release from before WCW-225 also restores its service worker: every device that visits during the rollback, new or returning, downloads the whole app, analytics files included. Those files stay in the browser's own cache after the next release, and those devices keep the whole app on every later release. /privacy's "PostHog is not even loaded" is then not true for the files on those devices. Prefer a tag from WCW-225 on, or fix forward.
 4. Fix forward on `main`, then release a new version. The next Release continues from the highest tag, so it is always newer than anything served before.
 Without Hostinger auto-deploy, deploy the restored tag's archive from its GitHub Release (releases before 0.3.2 have none: `git archive vX.Y.Z` gives the same tree).
 Database migrations are not reverted; see expand/contract above.

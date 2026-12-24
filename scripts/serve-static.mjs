@@ -23,10 +23,11 @@ const SECURITY = {
   "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
 };
 
-export function startServer(root, port = 0) {
+/** `delay` (tests only): path -> milliseconds to hold the answer back, to stand in for a slow network. */
+export function startServer(root, port = 0, { delay } = {}) {
   root = resolve(root);
   const isFile = (p) => existsSync(p) && statSync(p).isFile();
-  const server = createServer((req, res) => {
+  const handle = (req, res) => {
     const url = new URL(req.url, "http://x");
     let path;
     try {
@@ -64,6 +65,11 @@ export function startServer(root, port = 0) {
     const clean = target.replace(/\/$/, "") + ".html";
     if (isFile(clean)) return send(200, clean);
     return send(404, join(root, "404.html"));
+  };
+  const server = createServer((req, res) => {
+    const ms = delay?.(new URL(req.url, "http://x").pathname) || 0;
+    if (ms) setTimeout(() => handle(req, res), ms);
+    else handle(req, res);
   });
   return new Promise((ok) => server.listen(port, "127.0.0.1", () => ok({ server, url: `http://127.0.0.1:${server.address().port}` })));
 }

@@ -3,8 +3,9 @@
 //     cache only the offline page and the files that page names. The visit has just loaded nearly
 //     all of them, so they come from the browser's cache: the server sees only the offline page and
 //     its own small script. No app page, no app file loaded on demand, no analytics.
-//  2. The app opened straight away, or with the home page's link (no page load): the worker then
-//     caches all of the app, and it opens offline, pages not visited included.
+//  2. The app opened straight away, or with the home page's link (no page load), launched from the
+//     Home Screen on a public page, or installed from one: the worker then caches all of the app by
+//     itself (the test sends it nothing first), and it opens offline, pages not visited included.
 //  3. The analytics files listed in sw.js are never requested, by a page or the worker (nobody says
 //     Yes here; after a Yes: e2e/posthog.cjs on the PostHog build).
 // Offline, a page the worker does not hold shows the offline page, which offers the planner only
@@ -23,6 +24,8 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
 const OUT = 'out';
 const sw = fs.readFileSync(path.join(OUT, 'sw.js'), 'utf8');
 const NEVER = JSON.parse(/const NEVER = new Set\((\[[^\]]*\])\);/.exec(sw)?.[1] ?? '[]');
+// The worker's own mark that this version holds all of the app.
+const APP_READY = /const APP_READY = "([^"]+)";/.exec(sw)?.[1];
 // What the worker may cache on a public visit: the offline page and the files it names, as sw.js reads them.
 const offlineHtml = fs.readFileSync(path.join(OUT, 'offline.html'), 'utf8');
 const legacy = new Set((offlineHtml.match(/<script\b[^>]*>/gi) || []).filter((t) => /\bnomodule\b/i.test(t)).map((t) => /\bsrc="([^"]+)"/.exec(t)?.[1]));
@@ -42,8 +45,10 @@ const PLANNER = 'Open my planner';
   const everything = [];
   const b = await chromium.launch();
 
-  async function visit(entry, locale = 'en-US') {
+  async function visit(entry, locale = 'en-US', { standalone = false } = {}) {
     const ctx = await quiet(b, { ...devices['Pixel 7'], locale });
+    // A Home Screen launch, as e2e/flow.cjs emulates it.
+    if (standalone) await ctx.addInitScript(() => { const mm = window.matchMedia.bind(window); window.matchMedia = (q) => q.includes('display-mode: standalone') ? { matches: true, media: q, addEventListener() {}, removeEventListener() {} } : mm(q); });
     // relayed: the page's own requests that went through the worker once it took over (it fetches
     // those for the page too); what is left of the worker's requests is what it asked for itself.
     const seen = { worker: [], relayed: new Set() };
@@ -72,6 +77,16 @@ const PLANNER = 'Open my planner';
     };
     check();
   })), 'the worker is installed and active');
+  // The app's own triggers only: no message from the test, just wait for the worker's mark.
+  const cachedByItself = (p, ms = 30000) => p.evaluate(({ mark, ms }) => new Promise((res) => {
+    const end = Date.now() + ms;
+    const check = async () => {
+      if (await caches.match(mark)) return res(true);
+      if (Date.now() > end) return res(false);
+      setTimeout(check, 250);
+    };
+    check();
+  }), { mark: APP_READY, ms });
   const cacheOf = async (p, kind) => p.evaluate(async (kind) => {
     for (const k of await caches.keys()) if (k.startsWith(`wcw-${kind}-`)) return (await (await caches.open(k)).keys()).map((r) => new URL(r.url).pathname);
     return [];
@@ -81,6 +96,9 @@ const PLANNER = 'Open my planner';
     await V.p.goto(B + '/privacy').catch(() => {});
     return V.p.getByText(NOT_OFFLINE).first().waitFor({ timeout: 10000 }).then(() => true, () => false);
   }
+  // What the offline page found on the device: 'yes' (the planner is there), 'no', or null (no answer).
+  const plannerFound = (V) => V.p.locator('[data-planner]').first().waitFor({ timeout: 10000 })
+    .then(() => V.p.locator('[data-planner]').first().getAttribute('data-planner'), () => null);
   async function opensOffline(V, label) {
     await V.ctx.setOffline(true);
     for (const u of ['/app/calendar', '/app/budget', '/app']) {
@@ -90,8 +108,7 @@ const PLANNER = 'Open my planner';
     }
     ok(await offlinePage(V), `${label}, offline: a page it does not hold shows the offline page`);
     const button = V.p.getByRole('link', { name: PLANNER });
-    await button.waitFor({ timeout: 5000 }).catch(() => {});
-    ok(await button.isVisible(), `${label}, offline: the offline page offers the planner`);
+    ok((await plannerFound(V)) === 'yes' && (await button.isVisible()), `${label}, offline: the offline page offers the planner`);
     await button.click();
     await V.p.waitForURL((u) => u.pathname === '/app', { timeout: 10000 }).catch(() => {});
     const h1 = await V.p.locator('h1').first().waitFor({ state: 'visible', timeout: 10000 }).then(() => true, () => false);
@@ -101,6 +118,7 @@ const PLANNER = 'Open my planner';
 
   try {
     ok(NEVER.length >= 2, `sw.js lists the analytics files it never caches (${NEVER.length})`);
+    ok(!!APP_READY, 'sw.js names the mark it sets once the app is cached');
 
     // 1. First visits to public pages
     for (const [entry, locale] of [['/', 'en-US'], ['/cs', 'cs-CZ'], ['/t', 'en-US']]) {
@@ -124,8 +142,9 @@ const PLANNER = 'Open my planner';
         // lead back to the offline page).
         await V.ctx.setOffline(true);
         ok(await offlinePage(V), `${entry}, offline: a page it does not hold shows the offline page`);
-        const gone = await V.p.getByRole('link', { name: PLANNER }).waitFor({ state: 'detached', timeout: 5000 }).then(() => true, () => false);
-        ok(gone && !(await V.p.getByText('Your planner is').count()), `${entry}, offline: the offline page offers no planner this device doesn't have`);
+        const found = await plannerFound(V);
+        ok(found === 'no' && !(await V.p.getByRole('link', { name: PLANNER }).count()) && !(await V.p.getByText('Your planner is').count()),
+          `${entry}, offline: the offline page offers no planner this device doesn't have (${found})`);
         await V.ctx.setOffline(false);
       }
       await V.ctx.close();
@@ -134,7 +153,8 @@ const PLANNER = 'Open my planner';
     // 2a. The app opened straight away (a full page load of /app)
     {
       const V = await visit('/app');
-      ok(await appCached(V.p) === true, '/app first: the worker caches all of the app');
+      ok(await cachedByItself(V.p), '/app first: the worker caches all of the app');
+      ok(await appCached(V.p) === true, '/app first: and says so when asked');
       const shell = await cacheOf(V.p, 'shell');
       ok(['/app', '/app/calendar', '/app/budget', '/offline'].every((u) => shell.includes(u)), `/app first: every app page is cached (${shell.length} entries)`);
       await opensOffline(V, '/app first');
@@ -151,9 +171,31 @@ const PLANNER = 'Open my planner';
       await V.p.waitForURL((u) => u.pathname === '/app');
       await V.p.locator('text=/Create your free account|Try it with demo data/').first().waitFor({ timeout: 15000 });
       ok(!V.served().some((h) => h.dest === 'document' && isApp(h.path)), 'home link: the app opened without a page load');
-      ok(await appCached(V.p) === true, 'home link: the worker caches all of the app');
+      ok(await cachedByItself(V.p), 'home link: the worker caches all of the app');
+      ok(await appCached(V.p) === true, 'home link: and says so when asked');
       await opensOffline(V, 'home link');
       ok(!V.errors.length, `home link: no page errors ${V.errors.join(' | ')}`);
+      await V.ctx.close();
+    }
+
+    // 2c. Launched from the Home Screen on a public page: iOS opens the page it was added from, with
+    //     its own storage and no install event (here /t, which has no redirect to the app)
+    {
+      const V = await visit('/t', 'en-US', { standalone: true });
+      ok(await cachedByItself(V.p), 'Home Screen launch on /t: the worker caches all of the app');
+      await opensOffline(V, 'Home Screen launch on /t');
+      ok(!V.errors.length, `Home Screen launch on /t: no page errors ${V.errors.join(' | ')}`);
+      await V.ctx.close();
+    }
+
+    // 2d. Installed from a public page (the browser's menu or prompt): the install event
+    {
+      const V = await visit('/');
+      await activated(V.p);
+      ok((await cacheOf(V.p, 'shell')).length === 1, 'installed from the home page: before, only the offline page is cached');
+      await V.p.evaluate(() => window.dispatchEvent(new Event('appinstalled')));
+      ok(await cachedByItself(V.p), 'installed from the home page: the worker caches all of the app');
+      ok(!V.errors.length, `installed from the home page: no page errors ${V.errors.join(' | ')}`);
       await V.ctx.close();
     }
 

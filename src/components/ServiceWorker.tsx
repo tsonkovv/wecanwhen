@@ -65,10 +65,17 @@ export function ServiceWorker() {
   }, []);
 
   if (!waiting) return null;
+  const update = () => {
+    updateRequested = true;
+    // The running version may still be saving the app for offline use: a new version takes over only
+    // once the running one has no work left, so it is told to stop holding the update up (WCW-225).
+    navigator.serviceWorker.controller?.postMessage({ type: "UPDATING" });
+    waiting.postMessage({ type: "SKIP_WAITING" });
+  };
   return (
     <div role="status" className="card" style={{ position: "fixed", left: 16, right: 16, bottom: "calc(var(--nav-h) + 24px)", zIndex: 20, display: "flex", gap: 12, alignItems: "center", justifyContent: "space-between" }}>
       <span>{tr("A new version of WeCanWhen is ready. Your plans stay on this device.")}</span>
-      <button className="btn" onClick={() => { updateRequested = true; waiting.postMessage({ type: "SKIP_WAITING" }); }}>{tr("Update")}</button>
+      <button className="btn" onClick={update}>{tr("Update")}</button>
     </div>
   );
 }

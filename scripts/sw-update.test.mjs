@@ -35,6 +35,8 @@ function device() {
   const caches = {
     keys: async () => [...stores.keys()],
     delete: async (k) => stores.delete(k),
+    // like the browser's: reading by cache name never creates the cache
+    match: async (u, { cacheName } = {}) => (stores.get(cacheName)?.has(u) ? body(stores.get(cacheName).get(u)) : undefined),
     open: async (name) => {
       if (!stores.has(name)) stores.set(name, new Map());
       const m = stores.get(name);
@@ -49,6 +51,7 @@ function device() {
   async function release(version, files, { firstInstall = false, windows = ["/app"], never = [], activate = true } = {}) {
     const fetched = [];
     const modes = new Map();
+    const holds = new Map(); // URL -> promise this worker's network answers it after
     const handlers = {};
     const self = {
       addEventListener: (t, fn) => { handlers[t] = fn; },
@@ -60,6 +63,7 @@ function device() {
     const fetch = async (req) => {
       fetched.push(req.url);
       modes.set(req.url, req.cache);
+      if (holds.has(req.url)) await holds.get(req.url);
       return files.has(req.url) && !down.has(req.url) ? body(files.get(req.url)) : { ok: false, clone() { return this; }, text: async () => "" };
     };
     class Req { constructor(url, init) { this.url = url; this.cache = init?.cache; } }
@@ -67,15 +71,22 @@ function device() {
       .replace('const VERSION = "unstamped";', `const VERSION = ${JSON.stringify(version)};`)
       .replace("const NEVER = new Set([]);", `const NEVER = new Set(${JSON.stringify(never)});`);
     runInNewContext(src, { self, caches, fetch, URL, Response, Request: Req, Set, Promise });
-    const run = async (type, extra = {}) => {
+    /** Dispatches an event; returns what it asked to be kept alive for (its waitUntil promise). */
+    const dispatch = (type, extra = {}) => {
       let p;
       handlers[type]({ waitUntil: (x) => { p = x; }, ...extra });
-      await p;
+      return p ?? Promise.resolve();
+    };
+    const run = async (type, extra = {}) => {
+      await dispatch(type, extra);
     };
     const worker = {
       fetched,
       modes,
+      holds,
       open: (w) => { windows = w; },
+      /** Posts a message; resolves when the worker no longer needs to be kept alive for it. */
+      busy: (data) => dispatch("message", { data, ports: [] }),
       activate: () => run("activate"),
       /** Posts a message the way the page does; resolves to the answer on its port, if any. */
       async message(data) {
@@ -228,21 +239,77 @@ describe("sw.js caches the app only once it is opened (WCW-225)", () => {
     expect([...d.stores.keys()].sort()).toEqual(["wcw-shell-1.0.1-b", "wcw-static-1.0.1-b"]);
   });
 
-  it("the app opened while the next version waited: that version holds it when it takes over", async () => {
+  it("a version that installs while the running one downloads the app caches the app too", async () => {
+    const d = device();
+    await d.release("1.0.0-a", V1, { firstInstall: true, windows: ["/"] });
+    const running = d.worker("1.0.0-a");
+    let go;
+    running.holds.set("/app", new Promise((r) => { go = r; }));
+    // the app opens with a link from the home page (the window still reads as "/"), and the running
+    // version is the only one to tell; the next one installs before "/app" has arrived
+    const opened = running.message({ type: "APP_OPENED" });
+    await new Promise((r) => setTimeout(r, 0));
+    expect(d.entries("wcw-shell-1.0.0-a")).not.toContain("/app");
+    const got = await d.release("1.0.1-b", V2, { windows: ["/"], activate: false });
+    expect(got).toEqual(expect.arrayContaining(APP));
+    expect(d.entries("wcw-shell-1.0.1-b")).toContain("/__wcw-app-ready");
+    go();
+    expect(await opened).toBe(true);
+  });
+
+  it("a version that takes over without all of the app carries it over from the device, not the network", async () => {
     const d = device();
     await d.release("1.0.0-a", V1, { firstInstall: true, windows: ["/"] });
     await d.release("1.0.1-b", V2, { windows: ["/"], activate: false });
     expect(d.entries("wcw-shell-1.0.1-b")).toEqual(["/offline"]);
-    // the app opens with a link from the home page: the window still reads as "/"
+    // only the running version holds the app (the waiting one missed the news, or its own download
+    // was cut short); the update then takes over, perhaps offline
     expect(await d.worker("1.0.0-a").message({ type: "APP_OPENED" })).toBe(true);
     const next = d.worker("1.0.1-b");
     next.fetched.length = 0;
     await next.activate();
-    expect(d.entries("wcw-shell-1.0.1-b")).toEqual(expect.arrayContaining([...PAGES, "/__wcw-app-ready"]));
-    expect(d.entries("wcw-static-1.0.1-b")).toContain(LAZY);
-    // the files of the version it replaces are copied, not downloaded again
-    expect(next.fetched.filter((u) => u.startsWith("/_next/static/"))).toEqual([]);
+    expect(next.fetched).toEqual([]);
+    expect(d.entries("wcw-shell-1.0.1-b")).toEqual(expect.arrayContaining(PAGES));
+    expect(d.entries("wcw-shell-1.0.1-b")).not.toContain("/__wcw-app-ready");
+    expect(d.entries("wcw-static-1.0.1-b")).toEqual(expect.arrayContaining([MAIN, LAZY, "/_next/static/chunks/page-ccc.js", ...FIXED]));
     expect([...d.stores.keys()].sort()).toEqual(["wcw-shell-1.0.1-b", "wcw-static-1.0.1-b"]);
+    // the next opening of the app downloads this version's own pages; its one new file came with
+    // the offline page when it installed
+    expect(await next.message({ type: "APP_OPENED" })).toBe(true);
+    expect(next.fetched).toEqual(expect.arrayContaining(APP));
+    expect(next.fetched.filter((u) => u.startsWith("/_next/static/"))).toEqual([]);
+    expect(d.stores.get("wcw-shell-1.0.1-b").get("/app")).toBe(V2.get("/app"));
+    expect(d.entries("wcw-shell-1.0.1-b")).toContain("/__wcw-app-ready");
+  });
+
+  it("a version still downloading the app as it takes over doesn't bring back the caches it removed", async () => {
+    const d = device();
+    await d.release("1.0.0-a", V1, { firstInstall: true, windows: ["/"] });
+    await d.release("1.0.1-b", V2, { windows: ["/"], activate: false });
+    const next = d.worker("1.0.1-b");
+    let go;
+    next.holds.set("/icons/icon.svg", new Promise((r) => { go = r; }));
+    const opened = next.message({ type: "APP_OPENED" });
+    await new Promise((r) => setTimeout(r, 0));
+    await next.activate(); // Update tapped mid-download
+    go();
+    expect(await opened).toBe(true);
+    expect([...d.stores.keys()].sort()).toEqual(["wcw-shell-1.0.1-b", "wcw-static-1.0.1-b"]);
+  });
+
+  it("an update is never held up by the running version's download", async () => {
+    const d = device();
+    await d.release("1.0.0-a", V1, { firstInstall: true, windows: ["/"] });
+    const running = d.worker("1.0.0-a");
+    running.holds.set("/app", new Promise(() => {})); // a download that never ends
+    let busy = true;
+    running.busy({ type: "APP_OPENED" }).then(() => { busy = false; });
+    await new Promise((r) => setTimeout(r, 0));
+    expect(busy).toBe(true);
+    // Update tapped: the page tells the running version before the waiting one takes over
+    await running.message({ type: "UPDATING" });
+    await new Promise((r) => setTimeout(r, 0));
+    expect(busy).toBe(false);
   });
 
   it("the waiting version is told directly too, and still answers its version", async () => {
