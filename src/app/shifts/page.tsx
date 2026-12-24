@@ -25,7 +25,7 @@ export default function Shifts() {
           we both free?” takes a week of messages. {BRAND.name} does it in a minute.
         </p>
         <div className="lp-cta-row">
-          <Link href="/app/find-time" className="lp-btn">Add my rota</Link>
+          <Link prefetch={false} href="/app/find-time" className="lp-btn">Add my rota</Link>
           <Link href="/t?from=shifts" className="lp-btn lp-btn-ghost">Send them a 30-second link</Link>
         </div>
         <div className="lp-intro-pic">
@@ -55,7 +55,7 @@ export default function Shifts() {
         <h2>Free</h2>
         <p>Rota templates, Find time and the link are free. No ads, ever.</p>
         <div className="lp-cta-row">
-          <Link href="/app/find-time" className="lp-btn">Try it with your rota</Link>
+          <Link prefetch={false} href="/app/find-time" className="lp-btn">Try it with your rota</Link>
         </div>
       </section>
     </LegalPage>

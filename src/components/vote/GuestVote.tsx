@@ -194,7 +194,7 @@ function Ballot({ token }: { token: string }) {
         <section className="gv-loop" aria-labelledby="gv-loop-h">
           <h2 id="gv-loop-h">{tr("Plan the next one yourself")}</h2>
           <p className="ft-muted">{tr("Polls, shared lists and a calendar for your people. Free, in your browser or on your Home Screen.")}</p>
-          <Link className="btn block" href="/app">{tr("Try {brand} free", { brand: BRAND.name })}</Link>
+          <Link prefetch={false} className="btn block" href="/app">{tr("Try {brand} free", { brand: BRAND.name })}</Link>
           <Link className="ft-linkbtn" href="/t">{tr("Or find when you’re free together")}</Link>
         </section>
       )}
@@ -212,7 +212,7 @@ function Shell({ children }: { children: React.ReactNode }) {
           <img src="/brand/mark.svg" alt="" width={34} height={29} />
           <span>{BRAND.wordmark}</span>
         </Link>
-        <Link href="/app" className="chip ft-open" aria-label={tr("Open app")}>
+        <Link prefetch={false} href="/app" className="chip ft-open" aria-label={tr("Open app")}>
           <span className="ft-open-long">{tr("Open app")}</span>
           <span className="ft-open-short">{trc("button, short for Open app", "Open")}</span>
         </Link>

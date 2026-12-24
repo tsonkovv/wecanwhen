@@ -165,7 +165,7 @@ function Shell({ children }: { children: React.ReactNode }) {
           <span>{BRAND.wordmark}</span>
         </Link>
         {/* Short label under 420 px: "Отвори приложението" pushed the page past 320 px (design gate 2026-12-16). */}
-        <Link href="/app" className="chip ft-open" aria-label={tr("Open app")}>
+        <Link prefetch={false} href="/app" className="chip ft-open" aria-label={tr("Open app")}>
           <span className="ft-open-long">{tr("Open app")}</span>
           <span className="ft-open-short">{trc("button, short for Open app", "Open")}</span>
         </Link>

@@ -43,7 +43,7 @@ export function LifetimeTicket({ currency, more, open, onOpen }: { currency: Lad
             : t("Only {cap} groups in all.", { cap: fmt(FOUNDING_LIFETIME_CAP) })}
         </p>
       </>}
-      go={<Link href="/app/pro?plan=lifetime" className="lp-btn lp-btn-ghost" onClick={() => notePlanPick("lifetime")}>{t("Get founding lifetime")}</Link>}>
+      go={<Link prefetch={false} href="/app/pro?plan=lifetime" className="lp-btn lp-btn-ghost" onClick={() => notePlanPick("lifetime")}>{t("Get founding lifetime")}</Link>}>
       {SHOW_COUNT && o.sold !== null && o.stepSize > o.leftAtPrice && (
         <p className="lp-ticket-count">{t("{sold} of {count} founding lifetime claimed", { sold: fmt(o.stepSize - o.leftAtPrice), count: fmt(o.stepSize) })}</p>
       )}
