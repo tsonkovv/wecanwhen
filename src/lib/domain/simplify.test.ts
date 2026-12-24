@@ -21,10 +21,12 @@ describe("Simplify ship-now (WCW-185)", () => {
     expect(budgetInUse({ budgets: [{ spaceId: "a", monthlyMinor: 0 }], expenses: [] }, "a")).toBe(false);
     expect(budgetInUse({ budgets: [], expenses: [{ spaceId: "a" }] }, "a")).toBe(true);
     expect(budgetInUse({ budgets: [], expenses: [{ spaceId: "b" }] }, "a")).toBe(false);
-    // Free: a cost alone never brings the locked card; a budget someone set stays visible.
+    // Free: Today never shows a card that is only a lock. The Budget tab says what a budget adds (WCW-226).
     expect(budgetOnToday({ budgets: [], expenses: [{ spaceId: "a" }] }, "a", false)).toBe(false);
+    expect(budgetOnToday({ budgets: [{ spaceId: "a", monthlyMinor: 1 }], expenses: [] }, "a", false)).toBe(false);
     expect(budgetOnToday({ budgets: [], expenses: [{ spaceId: "a" }] }, "a", true)).toBe(true);
-    expect(budgetOnToday({ budgets: [{ spaceId: "a", monthlyMinor: 1 }], expenses: [] }, "a", false)).toBe(true);
+    expect(budgetOnToday({ budgets: [{ spaceId: "a", monthlyMinor: 1 }], expenses: [] }, "a", true)).toBe(true);
+    expect(budgetOnToday(none, "a", true)).toBe(false);
     expect(hasExpense({ expenses: [{ spaceId: "a" }] }, "a")).toBe(true);
     expect(hasExpense({ expenses: [] }, "a")).toBe(false);
   });

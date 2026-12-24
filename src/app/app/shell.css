@@ -371,8 +371,18 @@
   .astryx-avatar[data-face] .astryx-avatar-fallback { background: var(--face); color: var(--face-ink); font-weight: 700; }
   /* A quiet button at the end of a heading, or alone on its line, keeps its words on the page's edge;
      only its press reaches past it (WCW-220). */
+  .section-action { margin-inline-start: auto; } /* on a line of its own (a long heading, a small phone) it keeps to the same edge */
   .section-action > .astryx-button[data-variant="ghost"] { flex: none; max-width: none; margin-inline-end: calc(-1 * var(--spacing-3, 0.75rem)); }
   .edge-start > .astryx-button[data-variant="ghost"] { flex: none; max-width: none; margin-inline-start: calc(-1 * var(--spacing-3, 0.75rem)); }
+  /* Languages (Settings): rows you can hit without looking, with the same hairline as every list. */
+  .lang-list { gap: 0; }
+  .lang-list > .astryx-radio-list-item { min-height: 52px; padding: 4px var(--spacing-4); border-radius: 0; }
+  .lang-list > .astryx-radio-list-item + .astryx-radio-list-item { border-block-start: 1px solid var(--color-border); }
+  .lang-list > [data-selected] { font-weight: var(--font-weight-semibold); }
+  /* A last row that folds open what is behind the others (everyone's balance, space page). */
+  .fold-row { border-block-start: 1px solid var(--color-border); }
+  .fold-row button { min-height: 48px; }
+  .fold-row [role="listitem"] > :last-child { text-align: end; }
   /* Brought into view for you ("Settle up", space page): lit for a moment, so the eye lands on it, then
      it eases back. A colour, not an animation: with less motion it stays lit just as long (WCW-220). */
   .shell .astryx-card[id^="settle-"] { transition: background-color 500ms ease; }
@@ -400,33 +410,44 @@
      body paints an opaque fill that no theme key reaches, so let the glass show. */
   .astryx-bottom-sheet > :not(.astryx-bottom-sheet-handle) { background-color: transparent; }
 
-  /* Space page tabs (WCW-109), the tab bar's move: each tab is its icon (and count);
-     the open one becomes the stitched pill with its name. The name sits in Astryx's
-     label grid (3rd child: hover layer, icon, label, count, indicator), which goes
-     0fr -> 1fr so it opens to its real width in any language. No :has() here: it is
-     re-checked whenever a sheet toggles aria-hidden across the page. */
-  .space-tabs .astryx-tab { gap: 0; border-radius: var(--radius-full); color: var(--color-text-secondary); }
-  .space-tabs .astryx-tab > :nth-child(3) { grid-template-columns: 0fr; overflow: hidden; }
-  .space-tabs .astryx-tab > :nth-child(3) > span { min-width: 0; opacity: 0; }
-  .space-tabs .astryx-tab[data-selected] { color: var(--color-text-primary); background: var(--color-accent-muted); box-shadow: var(--shadow-bevel); }
+  /* Faces beside words that say how many people there are: on the smallest phones the words need the room. */
+  @media (max-width: 360px) { .few-faces > :nth-child(n+3 of .astryx-avatar) { display: none; } }
+
+  /* The way to a time together keeps the green of time you share, edged like a day everyone is free (WCW-226). */
+  .space-findtime { --button-glass: var(--color-background-green); --shadow-button: inset 0 0 0 1.5px var(--color-border-green), var(--shadow-low); }
+
+  /* Space page tabs (WCW-109, WCW-226): all of them on one screen, the icon over its name like a tab
+     bar, with the count at the icon's corner; the open one is the stitched pill. Astryx's tab has
+     five children: hover layer, icon, label, count, indicator (the label is the 3rd, the count the
+     4th; no :has() here, it is re-checked whenever a sheet toggles aria-hidden across the page).
+     With large text the row scrolls sideways, as Astryx does it. */
+  .space-tabs { position: relative; }
+  .space-tabs .astryx-tab-strip { justify-content: space-between; }
+  .space-tabs .astryx-tab { flex: 1 0 auto; flex-direction: column; gap: 3px; min-width: 44px; min-height: 52px; padding: 7px 4px 6px; border-radius: 16px; font-size: .6875rem; line-height: 1.2; color: var(--color-text-secondary); }
+  .space-tabs .astryx-tab > :nth-child(4):not(.astryx-tab-indicator) { position: absolute; inset-block-start: 3px; inset-inline-start: calc(50% + 4px); }
+  .space-tabs .astryx-badge { min-width: 16px; height: 16px; padding: 0 4px; font-size: .625rem; line-height: 1; }
+  .space-tabs .astryx-tab[data-selected] { color: var(--color-text-primary); }
   .space-tabs .astryx-tab[data-selected] svg { color: var(--color-icon-accent); }
-  .space-tabs .astryx-tab[data-selected] > :nth-child(3) { grid-template-columns: 1fr; }
-  .space-tabs .astryx-tab[data-selected] > :nth-child(3) > span:not([aria-hidden]) { opacity: 1; padding-inline-start: 7px; }
-  .space-tabs .astryx-tab[data-selected] > :nth-child(3) > span[aria-hidden] { padding-inline-start: 7px; }
-  .space-tabs .astryx-tab > :nth-child(4):not(.astryx-tab-indicator) { margin-inline-start: 6px; }
-  .space-tabs .astryx-tab::after { content: ""; position: absolute; inset: 3px; border-radius: inherit; border: 1px dashed color-mix(in oklch, var(--color-text-accent) 40%, transparent); opacity: 0; pointer-events: none; }
-  .space-tabs .astryx-tab[data-selected]::after { opacity: 1; }
   .space-tabs .astryx-tab-indicator { display: none; }
-  /* Until each tab has been opened once, every tab shows its name (the row scrolls sideways). */
-  .space-tabs.is-learning .astryx-tab > :nth-child(3) { grid-template-columns: 1fr; }
-  .space-tabs.is-learning .astryx-tab > :nth-child(3) > span:not([aria-hidden]) { opacity: 1; padding-inline-start: 7px; }
-  .space-tabs.is-learning .astryx-tab > :nth-child(3) > span[aria-hidden] { padding-inline-start: 7px; }
+  .space-tabs .astryx-tab[data-selected], .space-tabs > .slide-pill { background: var(--color-accent-muted); box-shadow: var(--shadow-bevel); }
+  .space-tabs > .slide-pill { height: 100%; }
+  .space-tabs .astryx-tab[data-selected]::after, .space-tabs > .slide-pill::after { content: ""; position: absolute; inset: 3px; border-radius: 13px; border: 1px dashed color-mix(in oklch, var(--color-text-accent) 40%, transparent); pointer-events: none; }
+  .space-tabs[data-sliding] .astryx-tab[data-selected] { background: transparent; box-shadow: none; }
+  .space-tabs[data-sliding] .astryx-tab[data-selected]::after { opacity: 0; }
+  /* On a phone the names need the whole width in the longest languages (Ukrainian): no gaps between the tabs, on
+     smaller phones a little of the page's edge too, and on the smallest the size of the phone's own tab bars. */
+  @media (max-width: 767px) { .space-tabs .astryx-tab-strip { gap: 0; } }
+  @media (max-width: 380px) { .space-tabs { margin-inline: -8px; } }
+  @media (max-width: 360px) { .space-tabs .astryx-tab { padding-inline: 2px; font-size: .625rem; letter-spacing: -.01em; } }
+  @media (max-width: 340px) { .space-tabs { margin-inline: -16px; } }
+  /* Room to spare: the name beside its icon. */
+  @media (min-width: 768px) {
+    .space-tabs .astryx-tab { flex: 0 0 auto; flex-direction: row; gap: 7px; min-height: 44px; padding: 0 14px; font-size: .875rem; }
+    .space-tabs .astryx-tab-strip { justify-content: flex-start; }
+    .space-tabs .astryx-tab > :nth-child(4):not(.astryx-tab-indicator) { position: static; }
+  }
   @media (prefers-reduced-motion: no-preference) {
-    .space-tabs .astryx-tab { transition: var(--press-back), background-color var(--duration-fast) var(--ease-standard), color var(--duration-fast) var(--ease-standard), box-shadow var(--duration-fast) var(--ease-standard); }
-    .space-tabs .astryx-tab::after { transition: opacity var(--duration-fast) var(--ease-standard); }
-    .space-tabs .astryx-tab > :nth-child(3) { transition: grid-template-columns var(--duration-medium-min) var(--ease-move); }
-    .space-tabs .astryx-tab > :nth-child(3) > span { transition: opacity var(--duration-fast) var(--ease-standard), padding var(--duration-medium-min) var(--ease-move); }
-    .space-tabs .astryx-tab[data-selected] > :nth-child(3) > span:not([aria-hidden]) { transition-delay: 60ms, 0ms; }
+    .space-tabs .astryx-tab { transition: var(--press-back), color var(--duration-fast) var(--ease-standard); }
   }
 }
 

@@ -10,12 +10,12 @@ const WHOLE = 28;
  * It wraps between its parts, and a dot never starts or ends a line: "Sat 20 / Dec" left a month
  * on a line of its own (WCW-220). Each part brings its own dot; at the start of a line it sits
  * outside the box, which clips it (shell.css .meta-line).
- * Usage: `<ListItem description={metaLine(text)} />`.
+ * Usage: `<ListItem description={metaLine(text)} />`. `strong`: a line to read before the quiet ones.
  */
-export const metaLine = (line?: string) => {
+export const metaLine = (line?: string | null, strong = false) => {
   if (!line) return undefined;
   return (
-    <Text type="supporting" color="secondary">
+    <Text type="supporting" color={strong ? "primary" : "secondary"}>
       <span className="meta-line">
         {line.split(" · ").map((p, i) => (
           <span key={i} className={p.length <= WHOLE ? "meta-part is-whole" : "meta-part"}>{i > 0 && <span className="meta-dot"> · </span>}{p}</span>

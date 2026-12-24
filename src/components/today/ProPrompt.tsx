@@ -1,9 +1,10 @@
 "use client";
 /**
- * One Pro prompt for Today (audit 2026-12-15). Cards that Pro unlocks (the shared
- * timeline, the monthly budget) stay quiet with a "Part of Pro" lock; this single
- * card, placed just above the first of them, carries the one call to action. When
- * the space can start the free trial (WCW-D73) it offers that; otherwise it links to Pro.
+ * The one way to Pro on Today (audit 2026-12-15). When Pro unlocks one card there, the line in
+ * that card says what it adds and carries the button (WCW-226). When it unlocks more (the shared
+ * timeline and the monthly budget), they stay quiet with a "Part of Pro" lock and a single card
+ * above the first carries it. When the space can start the free trial (WCW-D73) it offers that;
+ * otherwise it links to Pro.
  */
 import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
@@ -21,10 +22,24 @@ export function joinWhat(items: string[]): string {
   return list(items);
 }
 
-export function TodayProPrompt({ spaceId, spaceName, what }: { spaceId: string; spaceName: string; what: string[] }) {
+function useOffer(spaceId: string) {
   const st = useExperimentStates().get(spaceId);
-  const trial = !!st?.can_start_trial;
-  const days = st?.trial_days ?? 7;
+  return { trial: !!st?.can_start_trial, days: st?.trial_days ?? 7, href: `/app/pro?space=${encodeURIComponent(spaceId)}` };
+}
+
+/** What Pro adds to a card, on one line of that card: with the way there, or only a lock. */
+export function ProLine({ spaceId, isAsk, children }: { spaceId: string; isAsk: boolean; children: string }) {
+  const { trial, days, href } = useOffer(spaceId);
+  return (
+    <HStack justify="between" vAlign="center" gap={3} wrap="wrap" className="pro-line btn-wrap">
+      <Text type="supporting" color="secondary" textWrap="pretty">{isAsk && trial ? `${children} ${tr("No card needed. Nothing to cancel.")}` : children}</Text>
+      {isAsk ? <Button variant="secondary" label={trial ? trn(days, "Try Pro free for {n} day", "Try Pro free for {n} days") : tr("See Pro")} href={href} /> : <ProLock />}
+    </HStack>
+  );
+}
+
+export function TodayProPrompt({ spaceId, spaceName, what }: { spaceId: string; spaceName: string; what: string[] }) {
+  const { trial, days, href } = useOffer(spaceId);
   return (
     <Card padding={4} className="today-pro" data-testid="today-pro">
       <HStack gap={3} vAlign="start">
@@ -37,7 +52,7 @@ export function TodayProPrompt({ spaceId, spaceName, what }: { spaceId: string; 
             </Text>
           </VStack>
           <HStack>
-            <Button variant="primary" label={trial ? trn(days, "Start {n} free day", "Start {n} free days") : tr("See Pro")} href={`/app/pro?space=${encodeURIComponent(spaceId)}`} />
+            <Button variant="primary" label={trial ? trn(days, "Start {n} free day", "Start {n} free days") : tr("See Pro")} href={href} />
           </HStack>
         </VStack>
       </HStack>

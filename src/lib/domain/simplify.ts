@@ -15,11 +15,12 @@ export function budgetInUse(
 }
 
 /**
- * WCW-216: without Pro the budget card is only a lock, so a first cost on Free must not
- * put it on Today (you wrote a cost and got an ad). It shows once a budget was really set.
+ * Without Pro the budget card is only a lock, so Today never shows it: a cost on Free must not
+ * bring an ad (WCW-216), and since the budget has its own tab, that is where what it adds is
+ * said, once (WCW-226). With Pro it waits until the space uses money.
  */
 export function budgetOnToday(s: Parameters<typeof budgetInUse>[0], spaceId: string | undefined, pro: boolean): boolean {
-  return budgetInUse(pro ? s : { budgets: s.budgets, expenses: [] }, spaceId);
+  return pro && budgetInUse(s, spaceId);
 }
 
 /** Item 5: the "Share a monthly budget too?" nudge waits for the first cost in that space. */

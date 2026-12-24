@@ -1,0 +1,20 @@
+/* Find time (WCW-226). The grid of squares itself is in shell.css. */
+@layer app {
+  /* What the squares mean, in lines of even length: one word never sits on a line of its own. */
+  .avail-legend.is-even { text-align: center; text-wrap: balance; line-height: 24px; }
+  .avail-legend.is-even span { margin-inline: 6px; vertical-align: middle; line-height: 1.2; }
+
+  /* Four ways to fill them, two by two in every language; a long name takes a second line. */
+  .fill-ways { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .fill-ways > span { display: grid; }
+
+  /* "At least 2 h": beside its label where it fits, a whole line under it where the words are longer (Polish). */
+  .at-least > :last-child { flex: 1 1 auto; max-width: 360px; margin-inline-start: auto; }
+}
+
+/* Outside the layer so it wins over Astryx's own button rules. */
+.fill-ways .astryx-button { justify-content: flex-start; text-align: start; width: 100%; max-width: none; height: auto; min-height: 44px; padding: 6px 10px; font-size: 14px; line-height: 1.2; white-space: normal; }
+/* A word too long to stand beside its picture (Ukrainian, 320 px) goes under it instead of being cut. */
+.fill-ways .astryx-button > :first-child { flex-wrap: wrap; gap: 4px 8px; }
+.fill-ways .astryx-button > :first-child > :last-child { flex: 1 1 min-content; }
+.at-least .astryx-segmented-control-item { padding-inline: 4px; }

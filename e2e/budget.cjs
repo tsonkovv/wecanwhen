@@ -41,11 +41,11 @@ async function open(b, { lang = 'en', change, ...opts } = {}) {
 // ---------- without Pro: the costs are yours, the budget is explained ----------
 async function free(b) {
   const { ctx, p, errors } = await open(b);
-  const card = p.locator('.today-widget[data-widget="budget"]');
-  ok(await card.getByText('One budget for the month').isVisible(), 'Free, Today: the card says what the budget does');
-  ok(await card.getByRole('link').count() === 0 && await card.getByText('Part of Pro').count() === 1, 'it stays quiet: a lock hint, no Pro button of its own');
-  const prompt = p.locator('[data-testid="today-pro"]');
-  ok(await prompt.count() === 1 && /\/app\/pro\?space=/.test(await prompt.getByRole('link').first().getAttribute('href')), 'Today has one combined Pro prompt, for that space');
+  ok(await p.locator('.today-widget[data-widget="balances"]').count() === 1 && await p.locator('.today-widget[data-widget="budget"]').count() === 0, 'Free, Today: one money card, where you stand (WCW-226); what a budget adds is on its own page');
+  // What Pro adds to Today is said once, in the card it adds to, with the way there (WCW-226): a card of its own said it again right above.
+  const ask = p.locator('.today-widget[data-widget="shifts"]').getByRole('link', { name: 'See Pro' });
+  ok(await ask.count() === 1 && /\/app\/pro\?space=/.test(await ask.getAttribute('href')) && await p.locator('main a[href^="/app/pro"]').count() === 1, 'Today says once what Pro adds: in the timeline it adds to, for that space');
+  ok(await p.getByTestId('today-pro').count() === 0 && (await ask.boundingBox()).height >= 44, 'and has no card only to sell, a button of 44 px or more does it');
 
   await p.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Budget' }).tap();
   await p.waitForURL('**/app/budget');

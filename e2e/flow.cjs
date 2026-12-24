@@ -205,7 +205,7 @@ const tick = async (loc) => { await loc.evaluate((e) => e.scrollIntoView({ block
   ok(await p.getByRole('button', { name: 'Add $45.50' }).count() === 1, 'messy amount "$ 45,50" understood (US phone: setup picked $, WCW-D97) and shown back on the button before saving');
   await p.getByRole('button', { name: 'Add $45.50' }).click();
   await p.waitForURL('**tab=money');
-  ok(await vis('text=owes $22.75') , 'expense split into balances (Robin owes $22.75)');
+  ok(await vis('text=You get back $22.75') , 'expense split into balances (Robin owes $22.75)');
   const money = p.url();
   await p.goto(money.replace('tab=money', 'tab=people'));
   await p.getByRole('button', { name: 'More for Robin' }).click();
@@ -219,7 +219,7 @@ const tick = async (loc) => { await loc.evaluate((e) => e.scrollIntoView({ block
   ok(await vis('text=Robin paid you $22.75'), 'recorded payment is listed');
   await p.getByRole('button', { name: /^More for payment:/ }).click();
   await p.getByRole('menuitem', { name: 'Delete payment' }).click();
-  ok(await vis('text=owes $22.75'), 'QA-08: deleting a payment reopens the balance');
+  ok(await vis('text=You get back $22.75'), 'QA-08: deleting a payment reopens the balance');
   await p.getByRole('button', { name: 'Undo' }).click();
   ok(await vis('text=All settled up'), 'undo puts the payment back');
 

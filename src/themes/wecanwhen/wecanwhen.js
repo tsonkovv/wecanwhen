@@ -628,6 +628,23 @@ export const wecanwhenTheme = {
             }
           }
         }
+      },
+      {
+        "when": {
+          "width": {
+            "below": "lg"
+          },
+          "pointer": "coarse"
+        },
+        "value": {
+          "tokens": {
+            "--text-display-1-leading": "1.12",
+            "--text-display-2-leading": "1.15",
+            "--text-display-3-leading": "1.2",
+            "--text-heading-1-leading": "1.2",
+            "--text-heading-2-leading": "1.28"
+          }
+        }
       }
     ]
   },

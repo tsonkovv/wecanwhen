@@ -1,0 +1,26 @@
+/* The calendar's days (WCW-226): a week, or the month that opens out of it. The week strip itself is in shell.css. */
+@layer app {
+  .days-title svg { transition: rotate var(--dur-quick) var(--ease-out); }
+  .days-title[aria-expanded="true"] svg { rotate: 180deg; }
+  /* Only while it makes room: at rest nothing that sticks out (a focus ring) is cut. */
+  .days-box[data-unfolding] { overflow-y: clip; }
+
+  .days-names { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; padding-block-end: 4px; text-align: center; font-size: 12px; font-weight: 600; color: var(--color-text-secondary); }
+  .weekstrip.is-month { gap: 2px 4px; }
+  .is-month .weekday { min-height: 46px; padding: 3px 0; gap: 1px; border-radius: 14px; }
+  .is-month .weekday-num { width: 30px; height: 30px; font-size: 16px; }
+
+  /* What a day holds: a dot for a plan, a ring for a to-do, a green date when everyone is free. */
+  .weekday-num.is-together, .days-legend i.is-together { background: var(--color-background-green); box-shadow: inset 0 0 0 1.5px var(--color-border-green); color: var(--color-text-primary); }
+  .weekday-pips i.is-todo { box-sizing: border-box; width: 6px; height: 6px; background: none; border: 1.5px solid currentColor; opacity: .85; }
+  .days-legend i.is-plan { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+  .days-legend i.is-todo { width: 7px; height: 7px; border-radius: 50%; border: 1.5px solid currentColor; }
+  .days-legend i.is-together { width: 14px; height: 14px; border-radius: 50%; }
+
+  .day-together { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 10px; background: var(--color-background-green); color: var(--color-text-green); }
+}
+
+/* The smallest phones: the longest month still stands whole between the arrows ("październik 2027"). */
+@layer app-overrides {
+  @media (max-width: 360px) { .days-title { gap: 4px; padding-inline: 2px; } }
+}

@@ -34,7 +34,7 @@ import { ME } from "@/lib/store";
 import { hasMarkedTime } from "@/lib/inviteFirst";
 import { gapsTogether, timelineUnlocked, todayHours, type Gap } from "@/lib/timeline";
 import type { WidgetCtx } from "./Widgets";
-import { ProLock } from "./ProPrompt";
+import { ProLine } from "./ProPrompt";
 import { tr, trn } from "@/lib/i18n";
 import { spaceLabel } from "@/lib/spaceName";
 
@@ -53,7 +53,7 @@ const span = (ms: number) => {
 };
 
 /** The timeline card. `top` (Today puts your week there) sits above the strip. */
-export function TimelineCard({ s, now, today, top, quietWhenEmpty = false }: Pick<WidgetCtx, "s" | "now" | "today"> & { top?: ReactNode; /** nothing on the hours: leave the empty ruler out */ quietWhenEmpty?: boolean }) {
+export function TimelineCard({ s, now, today, top, quietWhenEmpty = false, proAsk = false }: Pick<WidgetCtx, "s" | "now" | "today"> & { top?: ReactNode; /** nothing on the hours: leave the empty ruler out */ quietWhenEmpty?: boolean; /** the way to Pro instead of a quiet lock */ proAsk?: boolean }) {
   const add = useAdd();
   const pro = useEntitledSpaces();
   const scroller = useRef<HTMLDivElement>(null);
@@ -65,11 +65,6 @@ export function TimelineCard({ s, now, today, top, quietWhenEmpty = false }: Pic
   const nowX = now > h.start && now < h.end ? x(now) : null;
   const home = nowX === null ? 0 : Math.max(0, nowX - HOUR_PX);
 
-  // Open on the hour before now. Instant: it's where the strip starts, not a movement.
-  useLayoutEffect(() => {
-    if (scroller.current) scroller.current.scrollLeft = home;
-  }, [home]);
-
   const space = h.space;
   const unlocked = !!space && timelineUnlocked(space.id, (id) => pro.has(id));
   const rows = unlocked ? h.rows : h.rows.filter((r) => r.memberId === ME);
@@ -80,6 +75,18 @@ export function TimelineCard({ s, now, today, top, quietWhenEmpty = false }: Pic
   const planH = h.lanes * ROW - 4;
   // An empty Timeline leads with how to start; an hour ruler with nothing on it adds nothing.
   const quiet = quietWhenEmpty && h.plans.length === 0 && rows.every((r) => r.segs.every((g) => g.state === "unknown"));
+
+  // Open on the hour before now. Instant: it's where the strip starts, not a movement. On a slow first
+  // visit the page's styles come after the strip, and until they do it can't scroll: it starts there then.
+  useLayoutEffect(() => {
+    const el = scroller.current;
+    if (!el || home === 0) return;
+    const started = () => { el.scrollLeft = home; return el.scrollLeft > 0; };
+    if (started()) return;
+    const styled = new ResizeObserver(() => { if (started()) styled.disconnect(); });
+    styled.observe(el);
+    return () => styled.disconnect();
+  }, [home, quiet]);
 
   useMoreEdges(scroller, !quiet);
 
@@ -100,11 +107,8 @@ export function TimelineCard({ s, now, today, top, quietWhenEmpty = false }: Pic
     <Text type="supporting" color="secondary" textWrap="pretty">
       {allMarked ? tr("No free hour left today that you all share.") : tr("Once everyone marks today, the hours you share light up here.")}
     </Text>
-  ) : space && !unlocked && hasMarkedTime(s.availability, ME) ? (
-    <HStack justify="between" vAlign="center" gap={3}>
-      <Text type="supporting" color="secondary" textWrap="pretty">{tr("See everyone in {space} on the timeline, and when you’re all free.", { space: spaceLabel(space) })}</Text>
-      <span className="no-shrink"><ProLock /></span>
-    </HStack>
+  ) : space && space.members.length > 1 && !unlocked && hasMarkedTime(s.availability, ME) ? (
+    <ProLine spaceId={space.id} isAsk={proAsk}>{tr("See everyone in {space} on the timeline, and when you’re all free.", { space: spaceLabel(space) })}</ProLine>
   ) : null;
 
   return (
@@ -178,7 +182,7 @@ export function TimelineCard({ s, now, today, top, quietWhenEmpty = false }: Pic
         {(footer || h.allDay.length > 0) && (
           <VStack gap={3} className="hrs-foot">
             <Divider />
-            {h.allDay.length > 0 && <Text type="supporting" color="secondary">All day: {h.allDay.join(", ")}</Text>}
+            {h.allDay.length > 0 && <Text type="supporting" color="secondary">{tr("All day")}: {h.allDay.join(", ")}</Text>}
             {footer}
           </VStack>
         )}

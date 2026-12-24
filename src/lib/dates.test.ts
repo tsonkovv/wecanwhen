@@ -2,7 +2,7 @@
 process.env.TZ = "Europe/Prague";
 
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { todayISO, addDays, atLocal, dayBounds, intervalFrom, isoFromMs, hhmmFromMs } from "./dates";
+import { todayISO, addDays, atLocal, dayBounds, fmtMonth, intervalFrom, isoFromMs, hhmmFromMs } from "./dates";
 import { findCandidateWindows } from "./domain/availability";
 
 const H = 3_600_000;
@@ -182,5 +182,11 @@ describe("today in Prague (funnel brief P0.1)", () => {
   ])("%s is %s", (at, day) => {
     vi.useFakeTimers({ now: new Date(at) });
     expect(todayISO()).toBe(day);
+  });
+});
+
+describe("a month's name on top of a calendar (WCW-226)", () => {
+  it("is the month and the year, without the “y.” that Bulgarian and Ukrainian add in running text", () => {
+    expect(["en-GB", "cs", "pl", "uk", "bg"].map((l) => fmtMonth("2026-12", l))).toEqual(["December 2026", "prosinec 2026", "grudzień 2026", "грудень 2026", "декември 2026"]);
   });
 });

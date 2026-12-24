@@ -14,7 +14,7 @@ import { PageHeader, SpaceFilter } from "@/components/ui/kit";
 import dynamic from "next/dynamic";
 // Arranging Today is Pro and rare: its drag-and-drop code loads only when it opens (page weight, review 2026-12-16).
 const TodayEditor = dynamic(() => import("@/components/today/TodayEditor").then((m) => m.TodayEditor), { ssr: false });
-import { ProChip } from "@/components/app/ProMoments";
+import { ProChip, useProChip } from "@/components/app/ProMoments";
 import { PaymentProblems } from "@/components/app/PaymentProblem";
 import { TodayProPrompt } from "@/components/today/ProPrompt";
 import { InviteFirst } from "@/components/today/InviteFirst";
@@ -37,6 +37,7 @@ import { budgetOnToday } from "@/lib/domain/simplify";
 import { TodayWidget, type WidgetCtx } from "@/components/today/Widgets";
 import "@/components/today/today.css";
 import { fmtDateLong, greeting, todayISO } from "@/lib/dates";
+import { dayLine } from "@/lib/dayLine";
 import { nextSharedTime } from "@/lib/plan";
 import { haptic, isOn, prefersReducedMotion, setPrefs, usePrefs } from "@/lib/prefs";
 import { useSpacePro, useTodayPro } from "@/lib/todayPro";
@@ -65,6 +66,7 @@ export default function TodayPage() {
   const [now] = useState(() => Date.now());
   const prefs = usePrefs();
   const pro = useTodayPro();
+  const proChip = useProChip();
   // Settings → "Arrange Today" leaves a one-visit flag: null = open once Pro is known.
   const [editState, setEditing] = useState<boolean | null>(() => (readArrangeFlag() ? null : false));
   const editing = (editState ?? false) || (editState === null && pro);
@@ -95,7 +97,7 @@ export default function TodayPage() {
     // The budget is Pro-only: a card that is only a lock waits until the first marked time.
     ...(!budgetPro && !proAsks ? ["budget" as const] : []),
     // Simplify ship-now item 5 (WCW-185): no budget card on Today until the space uses money
-    // (a budget set or a cost added). A space that already has either keeps its card.
+    // (a budget set or a cost added), and none without Pro: the Budget tab has it (WCW-226).
     ...(SIMPLIFY && !budgetOnToday(s, budgetSpace(s)?.id, budgetPro) ? ["budget" as const] : []),
     ...(!isOn(prefs, "polls") ? ["polls" as const] : []),
     ...(!isOn(prefs, "shopping") ? ["shopping" as const] : []),
@@ -104,7 +106,8 @@ export default function TodayPage() {
     ...(!cloudEnabled ? ["photos" as const] : []),
   ])];
   const shown = visibleWidgets(layout, unavailable);
-  // Cards Pro would unlock, in Today's order: they stay quiet, one prompt above the first carries the ask.
+  // Cards Pro would unlock, in Today's order. More than one: they stay quiet and one prompt above the first carries the ask.
+  // The timeline alone says it itself, with the way there: a card above it said the same thing again (WCW-226).
   const entitled = useEntitledSpaces();
   const tlSpace = todayHours(s, today, now).space;
   const bSpace = budgetSpace(s);
@@ -115,12 +118,14 @@ export default function TodayPage() {
     w === "shifts" && tlSpace && withCompany(tlSpace.id) && !timelineUnlocked(tlSpace.id, (id) => entitled.has(id)) ? [{ w, sp: tlSpace, what: tr("everyone on one timeline") }]
     : w === "budget" && bSpace && withCompany(bSpace.id) && !budgetPro ? [{ w, sp: bSpace, what: tr("a shared monthly budget") }]
     : []);
-  const promptBefore = locked[0]?.w;
-  const ctx: WidgetCtx = { s, now, today, choresShown: shown.includes("chores"), remindersShown: shown.includes("reminders") };
+  const proAsk = locked.length === 1 && locked[0].w === "shifts";
+  const promptBefore = proAsk ? undefined : locked[0]?.w;
+  const ctx: WidgetCtx = { s, now, today, choresShown: shown.includes("chores"), remindersShown: shown.includes("reminders"), proAsk };
 
-  // "You and Mia are both free tonight": only from a confirmed window, never a guess.
-  const next = nextSharedTime(s);
-  const line = next ? togetherLine(next.space.members.filter((m) => m.id !== ME).map((m) => m.name), next.window, now) : null;
+  // What today holds. The next time you're all free has its own card right below; only when that
+  // card is off does the line say it, and only from a confirmed window, never a guess (WCW-226).
+  const next = shown.includes("next") ? null : nextSharedTime(s);
+  const line = (next && togetherLine(next.space.members.filter((m) => m.id !== ME).map((m) => m.name), next.window, now)) ?? dayLine(s, today, now);
 
   const arrange = () => {
     haptic("tap");
@@ -143,13 +148,14 @@ export default function TodayPage() {
   return (
     <VStack gap={6}>
       <PageHeader
-        eyebrow={fmtDateLong(today)}
+        eyebrow={fmtDateLong(today).replace(/(\d\.?) /, "$1\u00a0")} // two lines beside "Try Pro": the day stays with its month
         title={greeting(s.profile.name.trim())}
         subtitle={line ?? undefined}
+        isEndAbove={proAsks && !!proChip}
         end={
           <HStack gap={2} vAlign="center">
             {/* Pro in plain sight once you've marked time (value first, review 2026-12-16). */}
-            <ProChip quiet={!proAsks} />
+            {proAsks && proChip && <ProChip {...proChip} />}
             {/* Your profile and every setting, one tap from here (WCW-223). */}
             <IconButton label={tr("Settings")} href="/app/you" variant="secondary" size="lg" elevation="low" icon={<Icon icon={glyph("gear")} />} data-tour="settings" />
           </HStack>
