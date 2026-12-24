@@ -59,7 +59,7 @@ export const TIPS: TipDef[] = [
     demo: "drag",
   },
   {
-    // WCW-222: a line of the budget opens, and so does a month in the bars.
+    // WCW-223: a line of the budget opens, and so does a month in the bars.
     id: "budget-line",
     at: ".budget-line-open",
     on: "/app/budget",

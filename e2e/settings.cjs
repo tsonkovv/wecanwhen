@@ -17,11 +17,11 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
   await p.getByRole('button', { name: /demo data/i }).click();
   await p.waitForSelector('.nav');
 
-  // You → Settings
-  await p.goto(B + '/app/you');
-  await p.getByRole('link', { name: /Settings/ }).click();
-  await p.waitForURL('**/app/settings');
-  ok(await p.getByRole('heading', { name: 'Settings' }).isVisible(), 'You links to Settings');
+  // Every group under one another; Today's Settings button opens them one at a time (e2e/you.cjs).
+  await p.goto(B + '/app/settings');
+  await p.getByRole('heading', { level: 2, name: 'Features you use' }).waitFor();
+  const groups = await p.locator('main section[aria-labelledby] h2').allTextContents();
+  ok(groups.join() === 'Your picture,Language,Appearance,Calendar and time,Today and start screen,About you,Features you use', `every group is on one page as well (${groups.join(', ')})`);
   if (SHOTS) await p.screenshot({ path: `${SHOTS}/settings-default.png`, fullPage: true });
 
   // Accent colour

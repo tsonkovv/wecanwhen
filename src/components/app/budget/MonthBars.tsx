@@ -8,7 +8,7 @@ import { monthName, monthShort } from "./read";
 import "./budget-page.css";
 
 /**
- * Months side by side (WCW-222): a bar each, the plan as a dashed line across them. Day-to-day
+ * Months side by side (WCW-223): a bar each, the plan as a dashed line across them. Day-to-day
  * money stands on the ground and the rent and bills on top of it in a paler tone: the part that
  * changes is the part you can compare. A bar is a button that opens its month; the open one
  * carries its amount. The month still going on is read out as "so far".

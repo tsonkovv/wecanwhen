@@ -1,6 +1,6 @@
 /**
  * What the budget screens read from the app's data: one month of one space, with the words and
- * colours that go with it (WCW-222). The sums are in lib/domain/budgetMonth.ts.
+ * colours that go with it (WCW-223). The sums are in lib/domain/budgetMonth.ts.
  */
 import { todayISO } from "@/lib/dates";
 import { monthOf, OTHER_ID } from "@/lib/domain/budget";

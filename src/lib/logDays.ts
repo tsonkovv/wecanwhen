@@ -1,6 +1,6 @@
 "use client";
 /**
- * The days you logged something and the stamps that came with them (WCW-222): on this device only,
+ * The days you logged something and the stamps that came with them (WCW-223): on this device only,
  * per account, never synced or sent. They stay through a sign-out, so signing in again brings your
  * streak back; "Delete all data on this device" and deleting your account clear them
  * (actions.resetAll). The rules are in ./domain/logStreak.ts, what notes a day in ./logWatch.ts.

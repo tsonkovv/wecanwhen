@@ -1,6 +1,6 @@
 /**
  * One month of a space's money, read once for every part of the Budget page and for the short
- * version on Today and in the space (WCW-222), so no two places can disagree about a figure.
+ * version on Today and in the space (WCW-223), so no two places can disagree about a figure.
  * Pure, no framework imports; integer minor units, one currency at a time.
  */
 import { categoryOf, categoryScores, daysInMonth, monthOf, monthScore, type BudgetCategory, type BudgetExpense, type CategoryScore, type PersonScore } from "./budget";

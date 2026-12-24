@@ -3,7 +3,7 @@ import { circleOf, seats, type CircleSpace } from "./circle";
 
 const sp = (id: string, kind: CircleSpace["kind"], ...members: string[]): CircleSpace => ({ id, kind, members: ["me", ...members].map((x) => ({ id: x })) });
 
-describe("your circle: who stands around you on the profile (WCW-222)", () => {
+describe("your circle: who stands around you on the profile (WCW-223)", () => {
   it("gives each shared space a ring, the closest people nearest to you", () => {
     const c = circleOf([sp("p", "personal"), sp("crew", "friends", "sam", "noor"), sp("home", "household", "jamie"), sp("two", "couple", "lena")], "me");
     expect(c.rings.map((r) => r.id)).toEqual(["two", "home", "crew"]);

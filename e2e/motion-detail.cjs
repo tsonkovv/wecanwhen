@@ -167,7 +167,7 @@ async function presses(p, touch) {
     await p.waitForTimeout(450);
     return [s, await l.evaluate((e) => getComputedStyle(e).scale)];
   };
-  for (const [what, l] of [['a tab', nav(p, 'Calendar')], ['a day', p.locator('.week-day-btn').nth(1)], ['a button', p.getByRole('button', { name: 'Plan something' })], ['a chip', p.locator('.scroll-row button').nth(1)]]) {
+  for (const [what, l] of [['a tab', nav(p, 'Calendar')], ['a day', p.locator('.week-day-btn').nth(1)], ['a button', p.getByRole('button', { name: 'Arrange Today' })], ['a chip', p.locator('.scroll-row button').nth(1)]]) {
     await l.evaluate((e) => { if (!e.closest('.nav')) window.scrollTo(0, e.getBoundingClientRect().top + scrollY - 300); });
     await p.waitForTimeout(200);
     const [down, up] = await held(l);

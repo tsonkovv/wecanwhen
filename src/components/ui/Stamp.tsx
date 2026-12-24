@@ -1,5 +1,5 @@
 "use client";
-/** A stamp of the logging streak (WCW-222): a perforated edge, its print, and how many days it stands for. */
+/** A stamp of the logging streak (WCW-223): a perforated edge, its print, and how many days it stands for. */
 import { REWARDS, type RewardId } from "@/lib/domain/logStreak";
 import { STAMPS, stampSvg } from "@/lib/streakStamps";
 import "./stamp.css";

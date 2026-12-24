@@ -30,7 +30,7 @@ const lineNote = (r: CategoryScore, fmt: (n: number) => string) => [
   r.usualMinor && Math.abs(r.usualMinor - r.plannedMinor) * 20 >= r.usualMinor ? tr("usually {amount}", { amount: fmt(r.usualMinor) }) : "",
 ].filter(Boolean).join(" · ");
 
-/** Where it goes (WCW-222): the whole budget as one bar, then a row per line that opens to its costs and earlier months. */
+/** Where it goes (WCW-223): the whole budget as one bar, then a row per line that opens to its costs and earlier months. */
 export function BudgetLines({ b, now }: { b: BudgetRead; now: string }) {
   const add = useAdd();
   const [open, setOpen] = useState<string | null>(null);

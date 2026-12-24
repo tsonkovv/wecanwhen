@@ -21,7 +21,7 @@ describe("how one screen follows another", () => {
     expect(screenMove("/app/paint", "/app/find-time")).toBe("pop");
     expect(screenMove("/app/paint", "/app/calendar")).toBe("pop");
     expect(screenMove("/app/notifications", "/app/settings")).toBe("pop");
-    // Your profile and settings open from the button on Today (WCW-222), so closing them leads back there.
+    // Your profile and settings open from the button on Today (WCW-223), so closing them leads back there.
     expect(screenMove("/app/you", "/app")).toBe("pop");
     expect(screenMove("/app/settings", "/app/you")).toBe("pop");
   });

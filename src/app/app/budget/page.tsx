@@ -1,6 +1,6 @@
 "use client";
 /**
- * Budget, a tab of its own (WCW-222, Plamen 2026-12-24: "put monthly budget own page with even
+ * Budget, a tab of its own (WCW-223, Plamen 2026-12-24: "put monthly budget own page with even
  * more insights and details"). One month at a time, chosen at the top or on any bar, and every
  * part of the page follows it: what can still be spent, how months compare, where it goes, on
  * which days, who paid, and the costs themselves. The budget and its insights are Pro per space

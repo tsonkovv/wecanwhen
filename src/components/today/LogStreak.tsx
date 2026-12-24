@@ -1,6 +1,6 @@
 "use client";
 /**
- * Logging streak at the top of Today (WCW-222, Plamen 2026-12-24: "add also logging streak with
+ * Logging streak at the top of Today (WCW-223, Plamen 2026-12-24: "add also logging streak with
  * reward system"): the last seven days as a small ticket, and on its stub the next stamp, printed
  * a little further every day you log something. A tap opens the whole card: four weeks, every
  * stamp, days off and what counts. The rules, and why it never scolds, are in domain/logStreak.ts.
@@ -15,7 +15,7 @@ import { Switch } from "@astryxdesign/core/Switch";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
 import { glyph } from "@/components/ui/glyph";
-import { BottomSheet } from "@/components/ui/Sheet";
+import { BottomSheet, useLeaving } from "@/components/ui/Sheet";
 import { Stamp } from "@/components/ui/Stamp";
 import { celebrate } from "@/lib/celebrate";
 import { addDays, fmtDateShort, fmtWeekdayNarrow, startOfWeek } from "@/lib/dates";
@@ -46,6 +46,7 @@ export function LogStreak({ s, today }: { s: State; today: string }) {
   const who = logOwner(s);
   const st = useLogStreak(who, today);
   const [open, setOpen] = useState(false);
+  const leaving = useLeaving(open);
   const [landed, setLanded] = useState<Reward | undefined>();
   const box = useRef<HTMLSpanElement>(null);
   const { today: logged, fresh } = st;
@@ -57,7 +58,7 @@ export function LogStreak({ s, today }: { s: State; today: string }) {
     box.current?.setAttribute("data-just", "");
     if (fresh) celebrate(box.current?.querySelector(".stamp"));
   }, [show, logged, today, fresh]);
-  if (!show) return null;
+  if (!show && !open && !leaving) return null; // switched off in its own sheet: that stays until you close it
   const next = nextReward(st);
   const stamp = fresh ?? next ?? REWARDS[REWARDS.length - 1];
   const caption = fresh ? tr("New stamp") : next ? whenWords(st, next) : tr("All yours");
@@ -66,7 +67,7 @@ export function LogStreak({ s, today }: { s: State; today: string }) {
   const openSheet = () => { haptic("select"); setLanded(fresh); setOpen(true); looked(who); };
   return (
     <>
-      <ClickableCard label={label} onClick={openSheet} padding={0} elevation="low" data-testid="log-streak" data-tour="log-streak" data-days={st.days} data-today={logged || undefined}>
+      {show && <ClickableCard label={label} onClick={openSheet} padding={0} elevation="low" data-testid="log-streak" data-tour="log-streak" data-days={st.days} data-today={logged || undefined}>
         <span className="ls" ref={box}>
           <span className="ls-main">
             <Text weight="semibold">{title}</Text>
@@ -79,7 +80,7 @@ export function LogStreak({ s, today }: { s: State; today: string }) {
             <span className="ls-when">{caption}</span>
           </span>
         </span>
-      </ClickableCard>
+      </ClickableCard>}
       <LogSheet st={st} today={today} landed={landed} isOpen={open} onOpenChange={setOpen} />
     </>
   );

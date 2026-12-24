@@ -16,7 +16,7 @@ import "./budget-page.css";
 
 const weekdayLong = (weekday: number) => new Date(Date.UTC(2024, 8, 1 + weekday)).toLocaleDateString(formatLocale(), { weekday: "long", timeZone: "UTC" }); // 1 September 2024 is a Sunday
 
-/** When you spend (WCW-222): the month as a calendar, the darker the day the more it cost. A day opens to what it went on. */
+/** When you spend (WCW-223): the month as a calendar, the darker the day the more it cost. A day opens to what it went on. */
 export function SpendingDays({ b }: { b: BudgetRead }) {
   const [picked, setPicked] = useState<string | null>(null);
   const first = weekStartDay(usePrefs());

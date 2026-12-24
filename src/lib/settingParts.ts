@@ -1,7 +1,7 @@
 import { msg } from "./i18n/msg";
 
 /**
- * The groups of Settings (WCW-222). The list behind Today's Settings button opens one at a time
+ * The groups of Settings (WCW-223). The list behind Today's Settings button opens one at a time
  * (`/app/settings?show=look`), so a screen holds what you came for; without `show` they are all
  * there, one under the other.
  */

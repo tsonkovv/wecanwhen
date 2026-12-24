@@ -1,5 +1,5 @@
 /**
- * Logging streak (WCW-222, Plamen 2026-12-24: "add also logging streak with reward system"): the
+ * Logging streak (WCW-223, Plamen 2026-12-24: "add also logging streak with reward system"): the
  * days in a row you logged something in your planner, and the stamps that come with it. Pure, no
  * framework imports; unit-tested in logStreak.test.ts.
  *
@@ -106,9 +106,12 @@ export function logsSomething(prev: Lists, next: Lists): boolean {
 
 interface Stamped { createdAt?: number; by?: string; addedBy?: string; doneBy?: string; doneAt?: number; editedBy?: string; editedAt?: number }
 
+/** In the history, but nothing was put in the planner. */
+const TAKEN_OUT = ["removed", "cleared"];
+
 /** Days that carry your name in the planner already, so the streak starts from what you did, on a second device too. */
-export function daysFound(s: { tasks: readonly Stamped[]; shopping: readonly Stamped[]; activity: readonly { by: string; at: number }[] }, me: string, dayOf: (ms: number) => string): string[] {
-  const at: (number | undefined)[] = s.activity.filter((a) => a.by === me).map((a) => a.at);
+export function daysFound(s: { tasks: readonly Stamped[]; shopping: readonly Stamped[]; activity: readonly { by: string; at: number; action: string }[] }, me: string, dayOf: (ms: number) => string): string[] {
+  const at: (number | undefined)[] = s.activity.filter((a) => a.by === me && !TAKEN_OUT.includes(a.action)).map((a) => a.at);
   for (const x of [...s.tasks, ...s.shopping]) {
     if ((x.by ?? x.addedBy) === me) at.push(x.createdAt);
     if (x.doneBy === me) at.push(x.doneAt);

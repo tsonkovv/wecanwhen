@@ -65,7 +65,7 @@ describe("clock", () => {
   });
 });
 
-describe("settingsChanged (WCW-222)", () => {
+describe("settingsChanged (WCW-223)", () => {
   it("is quiet on a new phone, and about answers and the language, which a reset keeps", () => {
     expect(settingsChanged(DEFAULT_PREFS)).toBe(false);
     expect(settingsChanged({ ...DEFAULT_PREFS, work: "days", area: "Letná", language: "cs" })).toBe(false);

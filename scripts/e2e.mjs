@@ -19,6 +19,7 @@
  *      e2e/share-lang.cjs    WCW-211: links and previews in the sender's language (/cs/t …), offline and 404 pages in Czech
  *   6. e2e/guide.cjs   first-run tour and What's new: spotlight, skip, replay, updates
  *   7. e2e/settings.cjs Settings: accent, text size, motion, clock, week start, features, start screen
+ *      e2e/you.cjs      WCW-223: Today's Settings button, your circle, one group per screen, Costs off takes the Budget tab along
  *   8. e2e/fill.cjs     Fast availability entry: copy a day, repeat last week, import button, shift patterns, /shifts, /promise
  *      e2e/calendar-import.cjs  Calendar import v1: .ics/.csv preview, nothing saved before Keep, privacy, re-import, delete, errors, EN/CS phone+desktop
  *   9. e2e/whosin.cjs   Who's in on a plan: going/maybe/can't, cost split between the people going
@@ -33,16 +34,17 @@
  *      e2e/rested.cjs   Roadmap B1: sleep after a night shift never offered (Today, Find time); Pro golden hour
  *      e2e/recap.cjs    Roadmap C1: last month together on Today in the first week, share picture, no names
  *      e2e/streak.cjs   WCW-199: forgiving weekly streak on Today, covered week + repair, milestone, one-tap thanks, EN/CS
+ *      e2e/log-streak.cjs  WCW-223: days in a row you logged something, a new stamp, days off, off Today and back, 320 px in five languages
  *      e2e/empty-examples.cjs  Empty lists in a space: one example added in one tap
  *      e2e/phone-fit.cjs    A new person's Today fits 320/375/390 px phones in every language
  *  13. e2e/todos.cjs    Detailed to-dos: details on the list, New for you, Calendar, Find time busy, Pro hint
  *  15. e2e/replay.cjs   While you were away: others' list changes replay on open; own edits don't; tap skips; reduced motion
  *      e2e/moments.cjs  Small moments: each Add kind lands with its own drawn sign (plan keeps the burst); reduced motion draws none
- *      e2e/setup.cjs    Your setup on You: progress, a done moment per step since the last visit, the burst on the last, then gone
+ *      e2e/setup.cjs    Your setup, behind the Settings button: progress, a done moment per step since the last visit, the burst on the last, then gone
  *  14. e2e/sheets.cjs   Form sheets swipe away like iOS: flick, pull, change of mind; guarded once typed in
  *  15. e2e/quick.cjs    Smarter Add forms: plan and to-do typed as one line, chips read from it, day/time chips
  *      e2e/edit.cjs     Edit from a plan's, cost's or grocery item's menu: form comes back filled in, saves in place, Undo
- *  16. e2e/budget.cjs   Shared money: monthly budget card (Pro), order split by what each had, pay-back reminder
+ *  16. e2e/budget.cjs   WCW-223: the Budget page (Pro: month, lines, days, who paid; free: costs and total), its card on Today; order split, pay-back reminder
  *      e2e/costs.cjs    WCW-216: every Add kind reads back on Free; costs list, total, balance; solo; Kč in Czechia; EN/CS
  *  17. e2e/hold-menu.cjs Press and hold for an item's menu, three-dot button; tap, swipe and scroll unchanged
  *  18. e2e/swipe-rule.cjs One swipe rule on every list: right to left deletes, left to right Edit and More
@@ -97,6 +99,7 @@ console.log("\n▶ tour and What’s new");
 failed += (await run("e2e/guide.cjs")) ? 1 : 0;
 console.log("\n▶ Settings and personalisation");
 failed += (await run("e2e/settings.cjs")) ? 1 : 0;
+failed += (await run("e2e/you.cjs")) ? 1 : 0;
 console.log("\n▶ Fast availability entry");
 failed += (await run("e2e/fill.cjs")) ? 1 : 0;
 failed += (await run("e2e/calendar-import.cjs")) ? 1 : 0;
@@ -118,6 +121,7 @@ failed += (await run("e2e/loop.cjs")) ? 1 : 0;
 failed += (await run("e2e/rested.cjs")) ? 1 : 0;
 failed += (await run("e2e/recap.cjs")) ? 1 : 0;
 failed += (await run("e2e/streak.cjs")) ? 1 : 0;
+failed += (await run("e2e/log-streak.cjs")) ? 1 : 0;
 failed += (await run("e2e/empty-examples.cjs")) ? 1 : 0;
 failed += (await run("e2e/phone-fit.cjs")) ? 1 : 0;
 console.log("\n▶ Detailed shared to-dos");

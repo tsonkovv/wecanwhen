@@ -9,7 +9,7 @@ import { tr } from "@/lib/i18n";
  * dashed ceiling. Every mark carries its own label; the chart shares the
  * headline's basis. Lines are SVG stretched to the box (strokes keep their
  * width); labels are HTML so the text never stretches. `before` is the month
- * before on the same basis, as a thin line behind (WCW-222).
+ * before on the same basis, as a thin line behind (WCW-223).
  */
 export function PaceChart({ daily, before, day, isPast, ceiling, fmt, ceilingLabel, label }: {
   daily: number[]; before?: number[]; day: number; isPast: boolean; ceiling: number; fmt: (n: number) => string; ceilingLabel: string; label: string;

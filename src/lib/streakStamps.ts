@@ -3,7 +3,7 @@ import type { RewardId } from "./domain/logStreak";
 import { msg } from "./i18n";
 
 /**
- * The stamps a logging streak earns (WCW-222), printed like the profile pictures: a deep navy and a
+ * The stamps a logging streak earns (WCW-223), printed like the profile pictures: a deep navy and a
  * few spot colours on tinted paper, details cut out of the ink. They tell one small story, from a
  * sprout to the oak it grows into. Plain paths in a 100×100 box; no gold, which is Pro's (WCW-218).
  */

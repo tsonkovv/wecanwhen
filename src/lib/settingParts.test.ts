@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { SETTING_PARTS, partHref, partTitle, settingPart } from "./settingParts";
 
-describe("one group of settings at a time (WCW-222)", () => {
+describe("one group of settings at a time (WCW-223)", () => {
   it("opens the group its address names", () => {
     for (const p of SETTING_PARTS) expect(settingPart(new URL(partHref(p), "https://x.test").searchParams.get("show"))).toBe(p);
   });

@@ -331,7 +331,7 @@ function Balances({ s }: WidgetCtx) {
   );
 }
 
-/** Monthly budget (WCW-077) for the couple or household space, in short: the Budget page has the rest (WCW-222). Nothing when there is none. */
+/** Monthly budget (WCW-077) for the couple or household space, in short: the Budget page has the rest (WCW-223). Nothing when there is none. */
 function BudgetCard({ s }: WidgetCtx) {
   const sp = budgetSpace(s);
   if (!sp) return null;

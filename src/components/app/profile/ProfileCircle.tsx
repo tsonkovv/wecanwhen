@@ -1,6 +1,6 @@
 "use client";
 /**
- * Your circle (WCW-222, Plamen 2026-12-24: "better profile visualisation"): your picture with your
+ * Your circle (WCW-223, Plamen 2026-12-24: "better profile visualisation"): your picture with your
  * people standing around it, one half ring per shared space in that space's colour, the closest
  * nearest to you. Tap your picture to change it; the chips under it name the rings and open them.
  */

@@ -49,7 +49,7 @@ const isStandalone = () =>
 const chevron = <Icon icon="chevronRight" color="secondary" />;
 
 /**
- * You and every setting (WCW-038, T-041, WCW-222): the screen behind Today's Settings button, in the
+ * You and every setting (WCW-038, T-041, WCW-223): the screen behind Today's Settings button, in the
  * shape people already know from phone settings, TimeTree, Cozi and banking apps.
  *  - One top card: you among your people, account and sync state, your spaces and streak. No
  *    second Account card; the sync explanation sits behind a small info tip.
@@ -188,7 +188,7 @@ export default function YouPage() {
       {/* ---------- Sign-in form, only once chosen ---------- */}
       {cloudEnabled && ready && !session && signingIn && <AccountSection />}
 
-      {/* ---------- Settings: one row per group, each with what it is set to (WCW-222) ---------- */}
+      {/* ---------- Settings: one row per group, each with what it is set to (WCW-223) ---------- */}
       <Group id="settings" title={tr("Settings")}>
         <SettingRow part="look" icon="sun" value={{ system: tr("Automatic"), light: tr("Light"), dark: tr("Dark") }[theme]} />
         <SettingRow part="language" icon="book" value={LANGUAGES.find((l) => l.id === lang)?.name} />

@@ -30,8 +30,13 @@ async function run(b, reduced) {
   ok(await p.locator('.moment').count() === 0, `${tag}nothing plays on the first look`);
   ok(await p.getByRole('link', { name: 'Invite someone to a space' }).count() === 0 && await p.getByRole('link', { name: 'Install on your phone' }).count() === 1, `${tag}while the card shows, its steps are not repeated in the rows below`);
 
-  await edit(p, 'd.profile.avatar = "bear"');
-  await p.goto(B + '/app/you');
+  // From the card to the picture and back, the way a person does it: the card is still in view.
+  await card.getByRole('link', { name: /Choose your picture/ }).tap();
+  await p.waitForURL('**/app/settings?show=picture');
+  await p.getByRole('radio', { name: 'Bear' }).click();
+  await p.waitForFunction(() => JSON.parse(localStorage.getItem('wcw-data-v1')).profile.avatar === 'bear');
+  await p.locator('main').getByRole('link', { name: 'Settings' }).first().tap();
+  await p.waitForURL('**/app/you');
   await card.waitFor();
   if (reduced) { await p.waitForTimeout(500); ok(await p.locator('.moment').count() === 0, `${tag}no drawn moment`); }
   else { await p.waitForSelector('.moment', { state: 'attached', timeout: 2000 }); ok(true, 'a step done since the last visit gets the green done moment at its row'); }
@@ -43,7 +48,11 @@ async function run(b, reduced) {
   await p.addInitScript(() => { const m = window.matchMedia.bind(window); window.matchMedia = (q) => (q === '(display-mode: standalone)' ? { matches: true, media: q, addEventListener() {}, removeEventListener() {} } : m(q)); });
   await p.goto(B + '/app/you');
   await card.waitFor();
-  if (!reduced) { await p.waitForSelector('.burst', { state: 'attached', timeout: 2500 }); ok(true, 'the last step gets the full burst'); }
+  if (!reduced) {
+    const burst = await p.waitForSelector('.burst', { state: 'attached', timeout: 2500 });
+    const at = await burst.evaluate((e) => new DOMMatrix(getComputedStyle(e).transform).f / innerHeight);
+    ok(at > 0 && at < 1, `the last step gets the full burst, on the screen also when the card is further down (${at.toFixed(2)})`);
+  }
   await p.getByText('Your setup is done').last().waitFor();
   ok(true, `${tag}and says the setup is done`);
   await p.goto(B + '/app/you');

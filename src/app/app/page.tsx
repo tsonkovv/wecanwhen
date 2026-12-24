@@ -91,7 +91,7 @@ export default function TodayPage() {
   // Nothing about Pro until you've marked some time yourself: value first (review 2026-12-16).
   const proAsks = hasMarkedTime(s.availability, ME);
   const budgetPro = useSpacePro(budgetSpace(s)?.id);
-  const unavailable: Widget[] = [
+  const unavailable = [...new Set<Widget>([
     // The budget is Pro-only: a card that is only a lock waits until the first marked time.
     ...(!budgetPro && !proAsks ? ["budget" as const] : []),
     // Simplify ship-now item 5 (WCW-185): no budget card on Today until the space uses money
@@ -99,10 +99,10 @@ export default function TodayPage() {
     ...(SIMPLIFY && !budgetOnToday(s, budgetSpace(s)?.id, budgetPro) ? ["budget" as const] : []),
     ...(!isOn(prefs, "polls") ? ["polls" as const] : []),
     ...(!isOn(prefs, "shopping") ? ["shopping" as const] : []),
-    ...(!isOn(prefs, "expenses") ? ["balances" as const] : []),
+    ...(!isOn(prefs, "expenses") ? ["balances" as const, "budget" as const] : []),
     // Photos are shared through an account; builds without one have nothing to show.
     ...(!cloudEnabled ? ["photos" as const] : []),
-  ];
+  ])];
   const shown = visibleWidgets(layout, unavailable);
   // Cards Pro would unlock, in Today's order: they stay quiet, one prompt above the first carries the ask.
   const entitled = useEntitledSpaces();
@@ -150,7 +150,7 @@ export default function TodayPage() {
           <HStack gap={2} vAlign="center">
             {/* Pro in plain sight once you've marked time (value first, review 2026-12-16). */}
             <ProChip quiet={!proAsks} />
-            {/* Your profile and every setting, one tap from here (WCW-222). */}
+            {/* Your profile and every setting, one tap from here (WCW-223). */}
             <IconButton label={tr("Settings")} href="/app/you" variant="secondary" size="lg" elevation="low" icon={<Icon icon={glyph("gear")} />} data-tour="settings" />
           </HStack>
         }

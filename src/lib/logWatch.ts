@@ -1,5 +1,5 @@
 "use client";
-/** Notes the days you log something (WCW-222), as you do it. */
+/** Notes the days you log something (WCW-223), as you do it. */
 import { isoFromMs, todayISO } from "./dates";
 import { daysFound, logsSomething } from "./domain/logStreak";
 import { addLogDays, adoptLogDays, justLogged, logStore } from "./logDays";

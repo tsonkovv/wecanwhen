@@ -1,5 +1,5 @@
 "use client";
-/** Your logging streak on your profile (WCW-222): how long it runs and the stamps it earned, opening the whole card. */
+/** Your logging streak on your profile (WCW-223): how long it runs and the stamps it earned, opening the whole card. */
 import { useState } from "react";
 import { Icon } from "@astryxdesign/core/Icon";
 import { Text } from "@astryxdesign/core/Text";

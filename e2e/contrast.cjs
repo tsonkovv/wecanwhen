@@ -9,7 +9,7 @@ const { chromium, devices } = require('playwright');
 const { quiet } = require('./quiet-guide.cjs');
 const B = process.env.BASE_URL || 'http://localhost:3000';
 const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓', m); };
-const PAGES = ['/', '/privacy', '/terms', '/shifts', '/promise', '/t', '/app', '/app/calendar', '/app/find-time', '/app/add', '/app/spaces', '/app/you', '/app/settings', '/app/pro', '/app/install', '/app/join'];
+const PAGES = ['/', '/privacy', '/terms', '/shifts', '/promise', '/t', '/app', '/app/calendar', '/app/find-time', '/app/add', '/app/spaces', '/app/budget', '/app/you', '/app/settings', '/app/pro', '/app/install', '/app/join'];
 
 // Runs in the page: lists text below AA contrast.
 function lowContrast() {

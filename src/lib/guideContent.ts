@@ -24,7 +24,7 @@ export const TOUR: GuideStep[] = [
   { target: "add", title: msg("Add anything"), body: msg("Plans, tasks, polls, notes and costs. One tap, from any screen.") },
   { target: "nav-calendar", title: msg("Calendar and Find time"), body: msg("See the week, then mark free and busy to find the hours that work for everyone.") },
   { target: "nav-spaces", title: msg("Your spaces"), body: msg("One for your partner, your home, your friends or a trip. Each keeps its own plans, lists and costs.") },
-  { target: "nav-budget", title: msg("Budget"), body: msg("What you all spent, who paid for what, and a monthly budget to share.") },
+  { target: "nav-budget", title: msg("Budget"), body: msg("What you all spent, who paid for what and, with Pro, a monthly budget to share.") },
   { target: "settings", route: "/app", title: msg("Settings"), body: msg("Your profile, settings and backups, and this tour whenever you want it again.") },
 ];
 
@@ -113,7 +113,7 @@ export const RELEASE_NOTES: ReleaseNote[] = [
     version: "0.6.0",
     highlights: [
       { route: "/app", target: "settings", title: msg("Settings are here now"), body: msg("Your profile and every setting open from this button at the top of Today.") },
-      { target: "nav-budget", title: msg("A page for your budget"), body: msg("What you spent, how months compare, where the money goes and who paid what.") },
+      { target: "nav-budget", title: msg("A page for your budget"), body: msg("Every cost and the total have a page of their own. With Pro also a monthly budget, how months compare and where the money goes.") },
       { route: "/app", target: "log-streak", title: msg("A streak for logging"), body: msg("Add, change or tick off anything and the day counts. There are six stamps to collect.") },
     ],
   },

@@ -52,7 +52,7 @@ const measure = (p) => p.evaluate(() => {
     if (lang === 'en') {
       // Folded names still name their links for screen readers and tests.
       const nav = p.getByRole('navigation', { name: 'Main' });
-      for (const n of ['Today', 'Calendar', 'Spaces', 'You']) ok(await nav.getByRole('link', { name: n }).count() === 1, `link "${n}" keeps its name`);
+      for (const n of ['Today', 'Calendar', 'Spaces', 'Budget']) ok(await nav.getByRole('link', { name: n }).count() === 1, `link "${n}" keeps its name`);
       // During a page change the bar is its own layer, kept above the page.
       if (await p.evaluate(() => typeof document.startViewTransition === 'function')) {
         await p.evaluate(() => { window.__vt = new Set(); const t = setInterval(() => document.getAnimations().forEach((a) => a.effect?.pseudoElement && window.__vt.add(a.effect.pseudoElement)), 10); setTimeout(() => clearInterval(t), 800); });

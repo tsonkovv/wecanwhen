@@ -1,5 +1,5 @@
 /**
- * What the Budget page says beyond the month itself (WCW-222, Plamen 2026-12-24: "put monthly
+ * What the Budget page says beyond the month itself (WCW-223, Plamen 2026-12-24: "put monthly
  * budget own page with even more insights and details"): earlier months, the days and weekdays
  * money goes on, one line over time. Pure, no framework imports; integer minor units, one currency
  * at a time. Every answer is null when the costs can't carry it: no insight beats a guessed one.

@@ -16,7 +16,9 @@ export function celebrate(from?: Element | DOMRect | null) {
   // The feel comes first and stays with reduced motion: a haptic is not motion on screen.
   haptic("success");
   if (prefersReducedMotion()) return;
-  const r = from instanceof Element ? from.getBoundingClientRect() : from;
+  const box = from instanceof Element ? from.getBoundingClientRect() : from;
+  // Something further down the page: from the middle then, where it can be seen.
+  const r = box && box.bottom > 0 && box.top < window.innerHeight ? box : null;
   const x = r ? r.left + r.width / 2 : window.innerWidth / 2;
   const y = r ? r.top + r.height / 2 : window.innerHeight * 0.6;
   const burst = document.createElement("div");

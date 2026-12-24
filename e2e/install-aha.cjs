@@ -205,7 +205,7 @@ async function demoToday(p) {
     await E.p.waitForURL('**/app/install');
     const btn = E.p.getByRole('button', { name: 'Install WeCanWhen' });
     await btn.waitFor({ timeout: 8000 });
-    ok(true, `Android ${outcome}: You → Install on your phone still has the one-tap button`);
+    ok(true, `Android ${outcome}: Settings → Install on your phone still has the one-tap button`);
     await E.p.waitForTimeout(1200);
     if (outcome === 'accepted') await E.p.screenshot({ path: path.join(SHOTS, 'install-page-android-390.png') });
     await btn.click();

@@ -18,7 +18,7 @@ import { glyph } from "@/components/ui/glyph";
 import { PageHeader, SectionHeader, Tile, useUndoToast } from "@/components/ui/kit";
 import { addDays, fmtDateShort, fmtTime, startOfWeek, todayISO, atLocal } from "@/lib/dates";
 import {
-  ACCENTS, LOOKS, getPrefs, haptic, localeWeekStart, resetPrefs, setPrefs, settingsChanged, usePrefs, weekStartDay,
+  ACCENTS, LOOKS, getPrefs, haptic, isOn, localeWeekStart, resetPrefs, setPrefs, settingsChanged, usePrefs, weekStartDay,
   type Clock, type Feature, type Prefs, type StartScreen, type TextSize, type TodayCard, type WeekStart,
 } from "@/lib/prefs";
 import { partTitle, settingPart, type SettingPart } from "@/lib/settingParts";
@@ -52,7 +52,7 @@ const TODAY: { c: TodayCard; label: string }[] = [
  * Save button. These choices belong to this device and never leave it; they are
  * not part of backups or sync.
  * The list behind Today's Settings button (/app/you) opens one group at a time
- * (`?show=look`, WCW-222); without it every group is here, one under the other.
+ * (`?show=look`, WCW-223); without it every group is here, one under the other.
  */
 export default function SettingsPage() {
   return (
@@ -253,14 +253,14 @@ function Settings() {
       <Part is="home" only={only} id="home-h">
         <Selector
           label={tr("Open the app on")}
-          value={p.startScreen}
+          value={p.startScreen === "budget" && !isOn(p, "expenses") ? "today" : p.startScreen}
           onChange={(v) => v && change({ startScreen: v as StartScreen })}
           options={[
             { value: "today", label: tr("Today") },
             { value: "calendar", label: tr("Calendar") },
             { value: "find-time", label: tr("Find time") },
             { value: "spaces", label: tr("Spaces") },
-            { value: "budget", label: tr("Budget") },
+            ...(isOn(p, "expenses") ? [{ value: "budget", label: tr("Budget") }] : []),
           ]}
           presentation="adaptive"
         />

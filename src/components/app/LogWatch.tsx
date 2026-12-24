@@ -1,5 +1,5 @@
 "use client";
-/** Keeps your logging streak (WCW-222): notes the days you log something, and finds the ones the planner can tell. */
+/** Keeps your logging streak (WCW-223): notes the days you log something, and finds the ones the planner can tell. */
 import { useEffect } from "react";
 import { findLogDays, wireLog } from "@/lib/logWatch";
 import { useAppState } from "@/lib/store";

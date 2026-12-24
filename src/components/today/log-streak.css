@@ -1,4 +1,4 @@
-/* The logging streak on Today and its sheet (LogStreak.tsx, WCW-222): a ticket with the last seven
+/* The logging streak on Today and its sheet (LogStreak.tsx, WCW-223): a ticket with the last seven
    days, and a stub with the next stamp behind a tear line. */
 @layer app {
   .ls { display: grid; grid-template-columns: minmax(0, 1fr) auto; }

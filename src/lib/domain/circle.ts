@@ -1,7 +1,7 @@
 import type { SpaceKind } from "./entitlements";
 
 /**
- * Your circle (WCW-222): who stands around you on your profile. Every shared space is a half ring
+ * Your circle (WCW-223): who stands around you on your profile. Every shared space is a half ring
  * over your picture, the closest people on the closest ring, so the drawing is a map of your spaces
  * and not a decoration. Pure; drawn in components/app/ProfileCircle.tsx.
  */

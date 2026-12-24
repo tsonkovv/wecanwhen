@@ -24,7 +24,7 @@ const back = (p) => p.locator('.back-link a').filter({ visible: true }).first();
 
 async function wayBack(p) {
   await p.evaluate(() => window.scrollTo(0, 60));
-  await p.getByTestId('countdown').getByRole('link', { name: 'All free times' }).tap();
+  await p.getByTestId('countdown').tap({ position: { x: 36, y: 40 } });
   await p.waitForURL(/find-time/); await p.waitForTimeout(600);
   ok(await back(p).getAttribute('aria-label') === 'Back to Today', 'opened from Today, Find time says the way back is Today');
   const steps = await p.evaluate(() => history.length);
@@ -42,7 +42,7 @@ async function wayBack(p) {
   await back(p).tap(); await p.waitForURL(/find-time/); await p.waitForTimeout(500);
   await back(p).tap(); await p.waitForURL(/tab=money/);
   ok(true, 'two steps in, two steps out, onto the space’s Costs again');
-  for (const [path, tab, name] of [['/app/notifications', 'You', 'You'], ['/app/tips', 'You', 'You'], ['/app/help', 'You', 'You'], ['/app/gift', 'You', 'You'], ['/app/settings', 'You', 'You'], ['/app/install', 'You', 'You'], ['/app/pro', 'You', 'You'], ['/app/paint', 'Calendar', 'Calendar'], ['/app/import', 'Calendar', 'Calendar'], ['/app/find-time', 'Calendar', 'Calendar']]) {
+  for (const [path, tab, name] of [['/app/you', 'Today', 'Today'], ['/app/notifications', 'Today', 'Settings'], ['/app/tips', 'Today', 'Settings'], ['/app/help', 'Today', 'Settings'], ['/app/gift', 'Today', 'Settings'], ['/app/settings', 'Today', 'Settings'], ['/app/install', 'Today', 'Settings'], ['/app/pro', 'Today', 'Settings'], ['/app/paint', 'Calendar', 'Calendar'], ['/app/import', 'Calendar', 'Calendar'], ['/app/find-time', 'Calendar', 'Calendar']]) {
     await p.goto(B + path); await back(p).waitFor(); await p.waitForTimeout(150);
     if (await lit(p) !== tab || await back(p).innerText() !== name) throw new Error(`FAIL: ${path}: tab "${await lit(p)}", back "${await back(p).innerText()}"`);
   }

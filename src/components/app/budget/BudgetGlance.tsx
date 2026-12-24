@@ -21,7 +21,7 @@ import { headline } from "./words";
 import "./budget-page.css";
 
 /**
- * The budget in three lines, for Today and the space's Costs (WCW-222): the figure, the month
+ * The budget in three lines, for Today and the space's Costs (WCW-223): the figure, the month
  * filling up in its lines' colours, and what is left. The rest lives on the Budget page, which it
  * opens, so nothing is told twice.
  */

@@ -1,4 +1,4 @@
-/* The Budget page (WCW-222). Colours follow the line (budget.css, --cat) or the person
+/* The Budget page (WCW-223). Colours follow the line (budget.css, --cat) or the person
    (shell.css, --face), and the calendar is one hue from light to dark. Bars grow by their
    clip, so nothing on the page is laid out again while they move. */
 @layer app {

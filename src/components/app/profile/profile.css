@@ -1,4 +1,4 @@
-/* Your profile (WCW-222): your circle, your name, what you have earned. The rings are measured from
+/* Your profile (WCW-223): your circle, your name, what you have earned. The rings are measured from
    the card's width (cqi), so they reach its edges on every phone. */
 @layer app {
   .circle { container-type: inline-size; }

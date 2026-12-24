@@ -85,7 +85,7 @@
   }
   .budget-pace svg { position: absolute; inset: 0 10px; inline-size: calc(100% - 20px); block-size: 100%; overflow: visible; }
   .budget-pace-ceiling { stroke: var(--color-text-secondary); stroke-width: 1.5; stroke-dasharray: 4 4; opacity: .55; }
-  /* The month before, thin and behind (WCW-222). */
+  /* The month before, thin and behind (WCW-223). */
   .budget-pace-before { fill: none; stroke: var(--color-text-secondary); stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; opacity: .55; }
   .budget-pace-area { fill: color-mix(in oklch, var(--color-accent) 16%, transparent); }
   .budget-pace-line { fill: none; stroke: var(--color-accent); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }

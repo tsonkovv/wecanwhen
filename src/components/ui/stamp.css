@@ -1,4 +1,4 @@
-/* A stamp of the logging streak (Stamp.tsx, WCW-222): the scalloped paper of the invitation card's
+/* A stamp of the logging streak (Stamp.tsx, WCW-223): the scalloped paper of the invitation card's
    stamp, a print in it and its value under the print. Everything follows --w, its width. */
 @layer app {
   .stamp { --w: 64px; flex: none; display: inline-block; width: var(--w); filter: drop-shadow(0 1px 1.5px var(--color-shadow)); }

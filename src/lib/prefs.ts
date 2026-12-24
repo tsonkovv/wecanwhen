@@ -81,7 +81,7 @@ export interface Prefs {
   /** Rough cost and rough energy on meals: both off until asked for. */
   mealCost: boolean;
   mealKcal: boolean;
-  /** The logging streak on Today (WCW-222). Off only hides it: the days still count. */
+  /** The logging streak on Today (WCW-223). Off only hides it: the days still count. */
   logStreak: boolean;
 }
 

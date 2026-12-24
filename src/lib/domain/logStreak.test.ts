@@ -92,9 +92,15 @@ describe("days already in your planner", () => {
     const found = daysFound({
       tasks: [{ by: "me", createdAt: at(d(9)) }, { by: "jamie", createdAt: at(d(8)), doneBy: "me", doneAt: at(d(7)) }],
       shopping: [{ addedBy: "me", createdAt: at(d(6)), editedBy: "jamie", editedAt: at(d(5)) }, { createdAt: at(d(4)) }],
-      activity: [{ by: "me", at: at(d(3)) }, { by: "jamie", at: at(d(2)) }],
+      activity: [{ by: "me", at: at(d(3)), action: "edited" }, { by: "jamie", at: at(d(2)), action: "added" }],
     }, "me", day);
     expect(found).toEqual([d(9), d(7), d(6), d(3)]);
+  });
+  it("leave out the days you only took things away", () => {
+    const only = (action: string) => daysFound({ tasks: [], shopping: [], activity: [{ by: "me", at: at(d(1)), action }] }, "me", day);
+    expect(only("removed")).toEqual([]);
+    expect(only("cleared")).toEqual([]);
+    expect(only("bought")).toEqual([d(1)]);
   });
   it("join the ones this device noted, sorted, each once", () => {
     const have = [d(5), d(3)];
