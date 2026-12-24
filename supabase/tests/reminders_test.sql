@@ -107,11 +107,12 @@ insert into public.tasks (space_id, title) select home, 'An ordinary to-do' from
 select pg_temp.add('Put off until today', 20, jsonb_build_object('days', 30, 'later', (select today from day)));
 select pg_temp.add('Put off past the week', 7, jsonb_build_object('days', 30, 'later', (select today + 3 from day)));
 select pg_temp.add('Put off past the day', 0, jsonb_build_object('days', 30, 'later', (select today + 3 from day)));
+select pg_temp.add('Left over from its last turn', 200, jsonb_build_object('days', 30, 'later', (select today from day)));
 select pg_temp.add('A date that isn''t one', 20, '{"days": 30, "later": "2026-13-45"}');
 select private.push_scan();
 
 select pg_temp.check('told the day it comes up, everyone in the space', pg_temp.told('Comes up today', 'a1') = 1 and pg_temp.told('Comes up today', 'b2') = 1);
-select pg_temp.check('says how many days are left', (select min(detail) from private.push_queue where kind = 'remind' and subject = 'Comes up today') = '30');
+select pg_temp.check('carries its date, so the days left are counted when it is sent', (select min(detail) from private.push_queue where kind = 'remind' and subject = 'Comes up today') = (select (today + 30)::text from day));
 select pg_temp.check('opens the reminder', (select min(url) from private.push_queue where kind = 'remind' and subject = 'Comes up today') = '/app/reminders?r=' || (select id from public.tasks where title = 'Comes up today'));
 select pg_temp.check('not before', pg_temp.told('Not yet') = 0);
 select pg_temp.check('not every day', pg_temp.told('Up since yesterday') = 0);
@@ -128,6 +129,7 @@ select pg_temp.check('to-dos have their own alert', pg_temp.told('An ordinary to
 select pg_temp.check('put off: told when that is over', pg_temp.told('Put off until today', 'a1') = 1);
 select pg_temp.check('put off: quiet until then', pg_temp.told('Put off past the week') = 0);
 select pg_temp.check('put off never hides the day itself', pg_temp.told('Put off past the day', 'a1') = 1);
+select pg_temp.check('put off once, then done: nothing on that old day', pg_temp.told('Left over from its last turn') = 0);
 select pg_temp.check('a damaged date stops nothing', pg_temp.told('A date that isn''t one') = 0);
 
 create temp table before as select count(*) as n from private.push_queue where kind = 'remind';
@@ -140,13 +142,49 @@ select private.push_scan();
 select pg_temp.check('one alert on the day, not two',
   pg_temp.told('Ben, today', 'b2') = 1 and (select count(*) from private.push_queue where kind = 'task_due' and subject = 'Ben, today') = 0);
 
--- Changed later the same day, or done before nine.
-select pg_temp.add('Changed just now', 30, '{"days": 30}');
-set local session_replication_role = replica;
-update public.tasks set updated_at = now() where title = 'Changed just now';
-set local session_replication_role = origin;
+-- Changed later the same day: whoever did it knows, the others don't.
+select pg_temp.add('Changed just now', 31, '{"days": 30}');
+select pg_temp.act_as('00000000-0000-0000-0000-0000000224b2');
+update public.tasks set due_on = due_on - 1 where title = 'Changed just now';
+reset role;
 select private.push_scan();
-select pg_temp.check('changed today after nine: they know', pg_temp.told('Changed just now') = 0);
+select pg_temp.check('changed today after nine: they know', pg_temp.told('Changed just now', 'b2') = 0);
+select pg_temp.check('and the others are told', pg_temp.told('Changed just now', 'a1') = 1);
+
+-- Who last changed it
+select pg_temp.add('Who changed it', 100, '{"days": 30}');
+select pg_temp.act_as('00000000-0000-0000-0000-0000000224b2');
+update public.tasks set remind = remind || '{"later": "2030-01-01", "last": "2026-01-01"}' where title = 'Who changed it';
+select pg_temp.check('putting it off is not a change', (select edited_by is null from public.tasks where title = 'Who changed it'));
+update public.tasks set remind = remind || '{"days": 14}' where title = 'Who changed it';
+select pg_temp.check('how early it comes up is', (select edited_by from public.tasks where title = 'Who changed it') = (select ben_m from ids));
+reset role;
+
+-- Still waiting out quiet hours when something happens to it: it doesn't go out any more.
+select pg_temp.add(x, 30, '{"days": 30}') from unnest(array['Waits', 'Waits, done', 'Waits, put off', 'Waits, moved', 'Waits, later lead', 'Waits, deleted']) x;
+select pg_temp.add('Waits on its day', 0, '{"days": 30}');
+select private.push_scan();
+select pg_temp.check('all of them are queued', (select count(*) from private.push_queue where kind = 'remind' and subject like 'Waits%') = 14);
+update private.push_queue set done_at = now(), outcome = 'sent' where subject = 'Waits, deleted' and user_id::text like '%b2';
+select pg_temp.act_as('00000000-0000-0000-0000-0000000224a1');
+update public.tasks set done = true, done_at = now() where title = 'Waits, done';
+update public.tasks set remind = remind || jsonb_build_object('later', (select today + 7 from day)) where title in ('Waits, put off', 'Waits on its day');
+update public.tasks set due_on = due_on + 300 where title = 'Waits, moved';
+update public.tasks set remind = '{"days": 7}' where title = 'Waits, later lead';
+update public.tasks set deleted_at = now() where title = 'Waits, deleted';
+reset role;
+select private.push_scan();
+select pg_temp.check('done, put off, moved, later or deleted: gone from the queue',
+  (select count(*) from private.push_queue where done_at is null and subject like 'Waits,%') = 0);
+select pg_temp.check('the ones nothing happened to stay', pg_temp.told('Waits') = 2 and pg_temp.told('Waits on its day') = 2);
+select pg_temp.check('what was sent stays on record', (select count(*) from private.push_queue where subject = 'Waits, deleted' and outcome = 'sent') = 1);
+select pg_temp.act_as('00000000-0000-0000-0000-0000000224a1');
+update public.tasks set done = false where title = 'Waits, done';
+reset role;
+select private.push_scan();
+select pg_temp.check('ticked by mistake and undone: told after all', pg_temp.told('Waits, done') = 2);
+
+-- Before nine
 select pg_temp.act_as('00000000-0000-0000-0000-0000000224b2');
 update public.notification_prefs set tz = (select early from day);
 reset role;
@@ -161,8 +199,8 @@ insert into public.tasks (space_id, title, assignee_id, due_on, remind) select h
 reset role;
 select pg_temp.check('given to you: the alert opens its page',
   (select url from private.push_queue where kind = 'task_assigned' and subject = 'Vet check-up') like '/app/reminders?r=%');
-select pg_temp.check('and says how many days are left instead of a weekday',
-  (select detail from private.push_queue where kind = 'task_assigned' and subject = 'Vet check-up')::int between 199 and 201
+select pg_temp.check('and carries its date instead of a weekday and an hour',
+  (select detail from private.push_queue where kind = 'task_assigned' and subject = 'Vet check-up') = (current_date + 200)::text
   and (select at from private.push_queue where kind = 'task_assigned' and subject = 'Vet check-up') is null);
 
 -- Counts and the sender

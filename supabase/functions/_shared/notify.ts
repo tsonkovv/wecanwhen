@@ -181,7 +181,7 @@ export function decide(items: Item[], ctx: Ctx): Decision {
     // Over the cap: urgent things would be stale tomorrow, so let them go; round-up items wait.
     return { ...none, dropped: [...dropped, ...urgent.map((i) => ({ id: i.id, why: "capped" as const }))] };
   }
-  return { message: compose(out, prefs.tz, later.length > 0), sent: out.map((i) => i.id), dropped, roundup: later.length > 0, localDate: clock.date };
+  return { message: compose(out, prefs.tz, later.length > 0, clock.date), sent: out.map((i) => i.id), dropped, roundup: later.length > 0, localDate: clock.date };
 }
 
 // ---------------------------------------------------------------- words
@@ -200,18 +200,25 @@ const dayAndTime = (iso: string, tz: string) => {
     return "";
   }
 };
-/** How far off a long-term reminder is, from the days left the scan wrote down. */
-const away = (days: string) => {
-  const n = Number(days) || 0;
-  if (n <= 0) return "today";
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+/**
+ * How far off a long-term reminder's date is on the day it is sent, in the same steps as the
+ * app's awayText(). "" when there is no date.
+ */
+const away = (due: string, today: string) => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(due)) return "";
+  const n = Math.round((Date.parse(due) - Date.parse(today)) / 86_400_000);
+  if (n < 0) return `${plural(-n, "day", "days")} late`;
+  if (n === 0) return "today";
   if (n === 1) return "tomorrow";
-  return n < 45 ? `in ${n} days` : `in ${Math.round(n / 30.44)} months`;
+  if (n <= 45) return `in ${n} days`;
+  const months = Math.round(n / 30.44);
+  return months < 23 ? `in ${plural(months, "month", "months")}` : `in ${plural(Math.round(months / 12), "year", "years")}`;
 };
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 /** One line per item, used when several go out together. */
-export function line(it: Item, tz: string): string {
+export function line(it: Item, tz: string, today: string): string {
   switch (it.kind) {
     case "plan_soon": return `${it.subject} at ${time(it.at ?? it.due_at, tz)}`;
     case "poll_new": return `New poll: ${it.subject}`;
@@ -221,30 +228,33 @@ export function line(it: Item, tz: string): string {
     case "task_due": return it.at ? `${it.subject} at ${time(it.at, tz)}` : `${it.subject}, due today`;
     case "groceries": return `${plural(Number(it.detail) || 0, "thing", "things")} on the ${it.space_name} list`;
     case "together": return `Everyone in ${it.space_name} is free ${dayAndTime(it.at ?? it.due_at, tz)}`;
-    case "remind": return `${it.subject}, ${away(it.detail)}`;
+    case "remind": return [it.subject, away(it.detail, today)].filter(Boolean).join(", ");
   }
 }
 
-function single(it: Item, tz: string): Pick<Message, "title" | "body"> {
+function single(it: Item, tz: string, today: string): Pick<Message, "title" | "body"> {
   const where = it.space_name ? ` · ${it.space_name}` : "";
   switch (it.kind) {
     case "plan_soon": return { title: it.subject, body: `Starts at ${time(it.at ?? it.due_at, tz)}${where}` };
     case "poll_new": return { title: `New poll in ${it.space_name || "your space"}`, body: `${it.subject} Tap to vote.` };
     case "poll_closing": return { title: `Poll closes ${it.detail || "soon"}`, body: `${it.subject} You haven’t voted yet.` };
     case "whos_in": return { title: it.subject, body: it.detail };
-    case "task_assigned": return { title: "New to-do for you", body: `${it.subject}${it.at ? ` · ${dayAndTime(it.at, tz)}` : it.detail ? ` · ${capital(away(it.detail))}` : ""}${where}` };
-    case "task_due": return { title: "Due today", body: line(it, tz) };
-    case "groceries": return { title: "Shopping list", body: line(it, tz) };
+    case "task_assigned": {
+      const when = it.at ? dayAndTime(it.at, tz) : capital(away(it.detail, today));
+      return { title: "New to-do for you", body: `${it.subject}${when ? ` · ${when}` : ""}${where}` };
+    }
+    case "task_due": return { title: "Due today", body: line(it, tz, today) };
+    case "groceries": return { title: "Shopping list", body: line(it, tz, today) };
     case "together": return { title: "You’re all free", body: `${it.space_name}: ${dayAndTime(it.at ?? it.due_at, tz)}. Make a plan?` };
-    case "remind": return { title: it.subject, body: `${capital(away(it.detail))}${where}` };
+    case "remind": return { title: it.subject, body: [capital(away(it.detail, today)), it.space_name].filter(Boolean).join(" · ") };
   }
 }
 
-export function compose(items: Item[], tz: string, roundup = false): Message {
-  return { ...body(items, tz, roundup), types: [...new Set(items.map((i) => TYPE_OF[i.kind]))] };
+export function compose(items: Item[], tz: string, roundup = false, today = localClock(new Date(), tz).date): Message {
+  return { ...body(items, tz, roundup, today), types: [...new Set(items.map((i) => TYPE_OF[i.kind]))] };
 }
 
-function body(items: Item[], tz: string, roundup: boolean): Omit<Message, "types"> {
+function body(items: Item[], tz: string, roundup: boolean, today: string): Omit<Message, "types"> {
   const urgent = items.some((i) => i.kind === "plan_soon");
   const ttl = urgent ? 30 * 60 : roundup ? 6 * 60 * 60 : 12 * 60 * 60;
   const urgency = urgent ? "high" : "normal";
@@ -252,12 +262,12 @@ function body(items: Item[], tz: string, roundup: boolean): Omit<Message, "types
   const whos = items.filter((i) => i.kind === "whos_in");
   if (items.length === 1) {
     const it = items[0];
-    return { ...single(it, tz), url: it.url, tag: `wcw-${it.kind}`, ttl, urgency };
+    return { ...single(it, tz, today), url: it.url, tag: `wcw-${it.kind}`, ttl, urgency };
   }
   if (whos.length === items.length && new Set(whos.map((w) => w.subject)).size === 1) {
     return { title: whos[0].subject, body: whos.map((w) => w.detail).join(", "), url: whos[0].url, tag: "wcw-whos_in", ttl, urgency };
   }
-  const lines = items.map((i) => line(i, tz));
+  const lines = items.map((i) => line(i, tz, today));
   const shown = lines.slice(0, 4);
   if (lines.length > 4) shown.push(`and ${lines.length - 4} more`);
   const sameUrl = new Set(items.map((i) => i.url)).size === 1;

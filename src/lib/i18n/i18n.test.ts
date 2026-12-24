@@ -66,3 +66,16 @@ describe("capital", () => {
     expect(["prosinec", "грудень", "září", "December", "2026", ""].map(capital)).toEqual(["Prosinec", "Грудень", "Září", "December", "2026", ""]);
   });
 });
+
+describe("filling the holes", () => {
+  const { tr } = translator("en");
+  it("a date that ends in a full stop doesn't get a second one", () => {
+    expect(tr("Next time: {date}.", { date: "31. 12." })).toBe("Next time: 31. 12.");
+    expect(tr("Done: {title}. Next: {next}. You’re all caught up.", { title: "Boiler", next: "5.05.2027 г." })).toBe("Done: Boiler. Next: 5.05.2027 г. You’re all caught up.");
+    expect(tr("Next time: {date}.", { date: "10 May" })).toBe("Next time: 10 May.");
+  });
+  it("leaves unknown holes and an ellipsis alone", () => {
+    expect(tr("Hi {name}.", {})).toBe("Hi {name}.");
+    expect(tr("Hi {name}...", { name: "Jr." })).toBe("Hi Jr....");
+  });
+});

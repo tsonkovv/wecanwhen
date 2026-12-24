@@ -64,6 +64,12 @@ export function stageOf(t: Reminding, today: string): Stage {
 /** Held back from every list but its own page. */
 export const resting = (t: Reminding, today: string): boolean => !!remindOf(t) && stageOf(t, today) === "rest";
 
+/**
+ * Is a reminder that is over (a renewed passport) opened again by this change? A new date or a
+ * rhythm asks for the next one. Another name or person doesn't.
+ */
+export const reopens = (was: Reminding, now: { due: string; repeat?: unknown }): boolean => was.done && (now.due !== was.due || (!!now.repeat && !was.repeat));
+
 /** A week's peace, while more than a week is left. */
 export function snoozeTo(t: Reminding, today: string): string | null {
   const later = plusDays(today, 7);
@@ -132,16 +138,18 @@ export const leadChoices = (months: number, has?: number): number[] =>
 /**
  * What a typed line is about, in the five languages of the app. "word" is the whole word,
  * "stem*" any ending of it. The order matters: a vet is about a pet before it is a doctor, and
- * car insurance about the car before it is money.
+ * car insurance about the car before it is money. "Check-up" alone is the doctor's, but only
+ * when nothing else says what is checked: a chimney has one too.
  */
 const WORDS: [About, string][] = [
-  ["pets", "vet vets pet pets dog dogs cat cats puppy kitten flea* tick ticks veterin* pes psa psí psy kočk* zvíř* klíšť* weteryn* pies kot kota koty zwierz* kleszcz* ветеринар* пес песа собак* кіт кота кішк* куче* котка котк* кліщ* кърлеж* улюбл*"],
-  ["car", "car cars vehicle mot tyre tyres tire tires vignette toll auto auta autem autě vůz vozu stk pneu* dálniční* samoch* opon* winiet* авто автомобіл* автомобил* машин* шин* техогляд* осцпв віньєтк* кола колата гуми гумите винетк*"],
+  ["pets", "vet vets pet pets dog dogs cat cats puppy kitten flea* tick ticks veterin* pes psa psí psy kočk* zvíř* klíšť* weteryn* pies kot kota koty zwierz* kleszcz* ветеринар* пес песа собак* кіт кота кішк* куче* котка котк* кліщ* кърлеж* улюбл* любимец* любимц* mazlíč*"],
+  ["car", "car cars vehicle mot tyre tyres tire tires vignette toll auto auta autem autě vůz vozu stk pneu* dálniční* technick* samoch* opon* winiet* techniczn* авто автомобіл* автомобил* машин* шин* техогляд* технічн* технически* осцпв віньєтк* кола колата гуми гумите винетк*"],
   ["people", "birthday* anniversar* narozenin* výročí svátek* urodzin* rocznic* imienin* народження річниц* іменин* рожден* годишнин* именден*"],
   ["papers", "passport* visa residence permit id licence license pas pasu občan* průkaz* řidič* vízum víza pobyt* paszport* dowód dowodu prawo wiza wizy паспорт* віза візу посвідк* посвідчен* дозвіл водійськ* книжка шофьорск* виза разрешени* лична"],
-  ["health", "doctor* dentist* gp checkup check-up eye eyes glasses lens lenses vaccin* flu jab shot blood skin mammogram* gynaec* gynec* hygienist zubař* zuby zubní lékař* doktor* prohlíd* oči oční očkov* krev krve kožní dentyst* lekarz* badani* okulist* szczepi* krwi стоматолог* лікар* зуб зуби зубн* огляд окуліст* щеплен* аналіз* зъболекар* лекар* преглед* ваксин* очен очи кръв кръвн*"],
-  ["home", "boiler* chimney* smoke filter* gutter* heating home house flat rent lease kotel kotle kotlů komín* hlásič* filtr* domác* dům domu byt bytu nájem* piec pieca kocioł kotła komin* czujnik* dom mieszkan* котел котла димар* димох* датчик* фільтр* дім будин* квартир* оренд* комин* филтър филтр* жилищ* наем*"],
+  ["health", "doctor* dentist* gp eye eyes glasses lens lenses vaccin* flu jab shot blood skin mammogram* gynaec* gynec* hygienist zubař* zuby zubní lékař* doktor* oči oční očkov* krev krve kožní dentyst* lekarz* badani* okulist* szczepi* krwi стоматолог* лікар* зуб зуби зубн* окуліст* щеплен* аналіз* зъболекар* лекар* ваксин* очен очи кръв кръвн*"],
+  ["home", "boiler* chimney* smoke filter* gutter* heating home house flat rent lease kotel kotle kotlů komín* hlásič* filtr* domác* domov* dům domu byt bytu nájem* piec pieca kocioł kotła komin* czujnik* dom mieszkan* котел котла димар* димох* датчик* фільтр* дім будин* житл* квартир* оренд* комин* филтър филтр* жилищ* дом дома домът наем*"],
   ["money", "tax taxes insurance contract* subscription* trial warranty mortgage loan bank bill bills fee daň daně daňov* pojišt* pojist* smlouv* předplat* záruk* hypoték* poplat* podatk* podatek ubezpiecz* umow* subskryp* gwaranc* kredyt* opłat* подат* страхув* страховк* договір договор* підписк* гаранті* кредит* данък* данъч* застрахов* абонамент* гаранци* такс*"],
+  ["health", "checkup check-up prohlíd* огляд преглед*"],
 ];
 const TESTS = WORDS.map(([about, words]) => {
   const all = words.split(" ");
@@ -150,4 +158,13 @@ const TESTS = WORDS.map(([about, words]) => {
 export function guessAbout(line: string): About | undefined {
   const words = line.normalize("NFC").toLowerCase().replace(/[’']s\b/g, "").split(/[^\p{L}\p{N}-]+/u).filter(Boolean);
   return TESTS.find(({ whole, stems }) => words.some((w) => whole.has(w) || stems.some((x) => w.startsWith(x))))?.about;
+}
+
+/** A topic that came with the line, from an idea or a saved reminder, and what the words alone said then. */
+export interface GivenTopic { about: About; guess: About | undefined }
+export const givenTopic = (title: string, about: About | undefined): GivenTopic | undefined => (about ? { about, guess: guessAbout(title) } : undefined);
+/** The topic of the line as it reads now: the given one, until the words say something else than they did. */
+export function topicOf(line: string, given: GivenTopic | undefined): About | undefined {
+  const guess = guessAbout(line);
+  return given && (!guess || guess === given.guess) ? given.about : guess;
 }

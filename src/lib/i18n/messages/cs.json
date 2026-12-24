@@ -3429,7 +3429,14 @@
   "With Pro your phone tells you too. Free: save one to your calendar app from its menu.": "S Pro ti to řekne i telefon. Zdarma: ulož si připomínku do kalendáře z její nabídky.",
   "Topics": "Témata",
   "All of these are on your list.": "Tohle všechno už na seznamu máš.",
+  "A year ago": "Před rokem",
   "A year ago or more": "Před rokem nebo dřív",
+  "{n} years ago or more": {
+    "one": "Před {n} rokem nebo dřív",
+    "few": "Před {n} lety nebo dřív",
+    "many": "Před {n} roku nebo dřív",
+    "other": "Před {n} lety nebo dřív"
+  },
   "In a month": "Za měsíc",
   "In a year": "Za rok",
   "What shouldn’t be forgotten?": "Na co se nemá zapomenout?",

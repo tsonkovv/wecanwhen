@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { comesUp, firstDue, groupReminders, guessAbout, leadChoices, leadFor, nextDates, remindOf, resting, snoozeTo, stageOf, yearAhead, type Reminding } from "./remind";
+import { comesUp, firstDue, givenTopic, groupReminders, guessAbout, leadChoices, leadFor, nextDates, remindOf, reopens, resting, snoozeTo, stageOf, topicOf, yearAhead, type Reminding } from "./remind";
+import { REMINDER_IDEAS } from "../remindText";
+import bg from "../i18n/messages/bg.json";
+import cs from "../i18n/messages/cs.json";
+import pl from "../i18n/messages/pl.json";
+import uk from "../i18n/messages/uk.json";
 import { nextDue } from "./repeat";
 
 const today = "2026-12-24";
@@ -121,5 +126,35 @@ describe("what a line is about", () => {
     expect(guessAbout("Something odd")).toBeUndefined();
     expect(guessAbout("Card")).toBeUndefined(); // not a car
     expect(guessAbout("")).toBeUndefined();
+  });
+  // An idea's picture is never contradicted by its own words, in any language of the app.
+  it.each([["en", {}], ["cs", cs], ["pl", pl], ["uk", uk], ["bg", bg]] as [string, Record<string, unknown>][])("%s: every idea reads as its own topic, or as nothing", (_lang, messages) => {
+    const wrong = REMINDER_IDEAS.map((i) => ({ title: (messages[i.title] as string) ?? i.title, about: i.about, guess: guessAbout((messages[i.title] as string) ?? i.title) }))
+      .filter((x) => x.guess && x.guess !== x.about);
+    expect(wrong).toEqual([]);
+  });
+  it("a half-typed word leaves nothing behind", () => {
+    expect(topicOf("Car", undefined)).toBe("car");
+    expect(topicOf("Cardiologist", undefined)).toBeUndefined();
+  });
+  it("the topic of an idea or a saved reminder stays while the words say nothing else", () => {
+    const flu = givenTopic("Something odd", "health");
+    expect(topicOf("Something odd, again", flu)).toBe("health");
+    expect(topicOf("Something odd for the car", flu)).toBe("car");
+    // The words point elsewhere from the start (a home policy that reads as money): adding one changes nothing.
+    const policy = givenTopic("Insurance", "home");
+    expect(topicOf("Insurance, 2nd floor", policy)).toBe("home");
+    expect(topicOf("Passport", policy)).toBe("papers");
+    expect(givenTopic("Anything", undefined)).toBeUndefined();
+  });
+});
+
+describe("changing one that is over", () => {
+  const was: Reminding = { id: "p", title: "Renew the passport", done: true, due: "2026-12-30", remind: { days: 180 } };
+  it("a new date or a rhythm opens it again, a new name doesn't", () => {
+    expect(reopens(was, { due: "2036-12-01" })).toBe(true);
+    expect(reopens(was, { due: "2026-12-30", repeat: { every: "month", interval: 12 } })).toBe(true);
+    expect(reopens(was, { due: "2026-12-30" })).toBe(false);
+    expect(reopens({ ...was, done: false }, { due: "2036-12-01" })).toBe(false);
   });
 });

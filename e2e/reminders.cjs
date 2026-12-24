@@ -73,6 +73,11 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
   ok(await p.locator('section[aria-labelledby="remind-later"]').getByText('Car insurance').isVisible(), 'its page keeps it under Later');
   await p.getByRole('button', { name: 'May: Car insurance' }).click();
   ok(await p.locator('.year-tag').count() === 1, 'it hangs on its month of the string');
+  await visit(p, '/app/calendar?date=2027-05-10');
+  await p.getByTestId('reminders-door').waitFor();
+  ok(await p.getByRole('listitem').filter({ hasText: 'Car insurance' }).count() === 0, 'and Calendar doesn’t list it as a to-do of that day yet');
+  await visit(p, '/app/reminders');
+  await row.waitFor();
   ok(await p.getByText('With Pro your phone tells you too.', { exact: false }).isVisible(), 'phone alerts are said to be part of Pro, with the free way next to it');
   if (SHOTS) await p.screenshot({ path: `${SHOTS}/app-reminders.png`, fullPage: true });
 
@@ -193,6 +198,91 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
   ok(await sheet.getByRole('button', { name: '6 months before' }).count() === 0 && await sheet.getByRole('button', { name: 'A week before' }).getAttribute('aria-pressed') === 'true', 'a shorter rhythm drops a lead longer than itself');
   await sheet.getByRole('button', { name: 'Close' }).click();
   await m.context().close();
+
+  // 8b. Which space, which topic, which date.
+  const v = await open('2027-02-10T10:00:00+01:00');
+  const box = v.getByRole('textbox', { name: 'What' });
+  const setActive = (name) => v.evaluate((n) => { const s = JSON.parse(localStorage.getItem('wcw-data-v1')); s.activeSpaceId = n && s.spaces.find((x) => x.name === n).id; localStorage.setItem('wcw-data-v1', JSON.stringify(s)); }, name);
+  await setActive('Home');
+  await visit(v, '/app/add?type=reminder');
+  await v.getByText('Everyone in Home sees it.').waitFor();
+  await box.pressSequentially('Mammogram');
+  ok(await v.getByText('Only you see it.').isVisible(), 'health you type yourself goes to your own space too');
+  await v.getByRole('group', { name: 'Space' }).getByRole('button', { name: 'Home' }).click();
+  await box.fill('');
+  await v.getByRole('button', { name: 'Renew the passport' }).click();
+  ok(await v.getByText('Everyone in Home sees it.').isVisible(), 'a space you picked stays, whatever idea comes after it');
+  await box.fill('');
+  await box.pressSequentially('Cardiologist');
+  await v.getByRole('button', { name: 'In a year' }).click();
+  await v.getByRole('button', { name: 'Add reminder' }).click();
+  await v.waitForFunction(() => JSON.parse(localStorage.getItem('wcw-data-v1')).tasks.some((t) => t.title === 'Cardiologist'));
+  ok(!(await saved(v, 'Cardiologist')).remind.about, 'the start of a word doesn’t decide the topic');
+
+  await visit(v, '/app/reminders');
+  await v.getByRole('button', { name: 'Health' }).click();
+  await v.getByRole('button', { name: 'Eye test' }).click();
+  await v.getByRole('dialog').getByRole('button', { name: '2 years ago or more' }).click();
+  ok(await v.getByRole('dialog').getByText('On Today right away').isVisible(), 'every 2 years, last done 2 years ago or more: it is time now');
+  await v.getByRole('dialog').getByRole('button', { name: 'A year ago', exact: true }).click();
+  ok(await v.getByRole('dialog').getByText('Next time: 10 Feb 2028.').isVisible(), 'and a year ago means a year to go');
+
+  const vOther = await v.evaluate(() => {
+    const s = JSON.parse(localStorage.getItem('wcw-data-v1'));
+    const home = s.spaces.find((x) => x.name === 'Home'), other = s.spaces.find((x) => x.id !== home.id && x.kind !== 'personal');
+    s.tasks = [
+      { id: 'later', spaceId: home.id, title: 'Chimney sweep', due: '2027-02-28', done: false, createdAt: 0, remind: { days: 30, later: '2027-02-17' } },
+      { id: 'up', spaceId: home.id, title: 'Smoke alarm', due: '2027-02-20', done: false, createdAt: 0, remind: { days: 30 } },
+      { id: 'over', spaceId: home.id, title: 'Renew the ID card', due: '2027-02-01', done: true, doneBy: 'me', doneAt: Date.UTC(2027, 0, 20, 12), createdAt: 0, remind: { days: 90 } },
+      { id: 'there', spaceId: other.id, title: 'Trip insurance', due: '2027-06-01', done: false, createdAt: 0, remind: { days: 30 } },
+    ];
+    s.activeSpaceId = other.id;
+    localStorage.setItem('wcw-data-v1', JSON.stringify(s));
+    return { id: other.id, name: other.name, home: home.id };
+  });
+  const vRow = (t) => v.getByRole('listitem').filter({ hasText: t });
+  const vForm = v.getByRole('dialog');
+  // Changed on its own space's list while the filter is on another space: View still finds it.
+  await visit(v, `/app/space?id=${vOther.home}&tab=tasks`);
+  await press(vRow('Smoke alarm').getByRole('button', { name: /^Smoke alarm/ }));
+  await vForm.getByRole('button', { name: '2 months before' }).click();
+  await vForm.getByRole('button', { name: 'Save' }).click();
+  await v.getByRole('button', { name: 'View' }).click();
+  await v.waitForURL(/\/app\/reminders/);
+  await v.locator('.is-just-added').filter({ hasText: 'Smoke alarm' }).waitFor({ timeout: 4000 });
+  ok(true, 'View after a change shows the reminder, also when the page was on another space');
+
+  // Opened from an alert on All: the first space you pick is yours.
+  await setActive(null);
+  await visit(v, '/app/reminders?r=up');
+  await v.locator('.is-just-added').filter({ hasText: 'Smoke alarm' }).waitFor({ timeout: 4000 });
+  await v.locator('main').getByRole('button', { name: vOther.name }).first().click();
+  await vRow('Smoke alarm').waitFor({ state: 'detached' });
+  await v.waitForTimeout(300);
+  ok(await vRow('Trip insurance').count() === 1 && await vRow('Smoke alarm').count() === 0, 'after an alert, the first space you pick stays picked');
+  await setActive(null);
+  await visit(v, '/app/reminders');
+
+  // Two in one month: both light up.
+  await v.getByRole('button', { name: /^February: / }).click();
+  await v.waitForFunction(() => document.querySelectorAll('.is-just-added').length === 2);
+  ok(true, 'a tapped month lights up everything that hangs there');
+
+  await press(vRow('Chimney sweep').getByRole('button', { name: /^Chimney sweep/ }));
+  await vForm.getByText('Quiet until 17 Feb, then on Today until it’s done.').waitFor();
+  ok(true, 'put off for a week: changing it says the day it is back');
+  await vForm.getByRole('button', { name: 'Close' }).click();
+
+  // Over, then a new date: it comes round again.
+  await press(vRow('Renew the ID card').getByRole('button', { name: /^Renew the ID card/ }));
+  await vForm.getByRole('button', { name: 'Save' }).waitFor();
+  ok(await vForm.getByText(/on Today/i).count() === 0, 'one that is over promises nothing');
+  await vForm.getByRole('button', { name: 'In a year' }).click();
+  await vForm.getByRole('button', { name: 'Save' }).click();
+  await v.locator('section[aria-labelledby="remind-later"]').getByText('Renew the ID card').waitFor();
+  const card = await saved(v, 'Renew the ID card');
+  ok(!card.done && card.due === '2028-02-10' && card.remind.last === '2027-01-20', 'a new date opens it again and remembers when it was done');
+  await v.context().close();
 
   // 9. Before the first one, Today offers ideas; put away, they stay away.
   const q = await open('2027-02-10T10:00:00+01:00');

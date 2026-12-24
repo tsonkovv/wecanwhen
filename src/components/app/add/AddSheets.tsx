@@ -52,6 +52,8 @@ export default function AddSheets({ step, setStep, opts, nonce }: { step: "pick"
     // A cost or a note isn't on the screen you came from, so you land on its list with the new
     // row in view (WCW-216). The budget card shows its own costs, so adding from it stays put.
     const here = window.location.pathname.replace(/\/$/, "") + window.location.search;
+    // "?r=" only points at a row of a page (WCW-224): with or without it, that is the same page.
+    const page = (href: string) => href.replace(/\?r=[^&]*$/, "");
     // Already on its list: the row is in front of you, so it is pointed out there, and "View" has nowhere to go.
     const lands = !!a.landOn && (!opts.stay || here === a.href);
     if (lands) {
@@ -64,7 +66,7 @@ export default function AddSheets({ step, setStep, opts, nonce }: { step: "pick"
       endContent: (
         <HStack gap={1}>
           {a.undo && <Button label={tr("Undo")} variant="ghost" size="md" onClick={() => { a.undo?.(); dismiss(); }} />}
-          {!lands && here !== a.href && <Button label={tr("View")} variant="ghost" size="md" onClick={() => { dismiss(); router.push(a.href); }} />}
+          {!lands && page(here) !== page(a.href) && <Button label={tr("View")} variant="ghost" size="md" onClick={() => { dismiss(); router.push(a.href); }} />}
         </HStack>
       ),
     });

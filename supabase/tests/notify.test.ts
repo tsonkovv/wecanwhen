@@ -42,7 +42,9 @@ describe("free vs Pro", () => {
 });
 
 describe("long-term reminders (WCW-224)", () => {
-  const remind = (days: number) => item({ kind: "remind", subject: "Car insurance", detail: String(days), url: "/app/reminders?r=1" });
+  /** Its date, so many days from the 15th (the day of ctx). */
+  const on = (days: number) => new Date(Date.UTC(2026, 11, 15 + days)).toISOString().slice(0, 10);
+  const remind = (days: number) => item({ kind: "remind", subject: "Car insurance", detail: on(days), url: "/app/reminders?r=1" });
   it("are part of Pro, and one switch turns them off", () => {
     expect(decide([remind(30)], ctx()).dropped[0].why).toBe("off");
     expect(decide([remind(30)], ctx({ pro: true, prefs: { reminders: false } })).dropped[0].why).toBe("off");
@@ -55,14 +57,27 @@ describe("long-term reminders (WCW-224)", () => {
     expect(said(0)!.body).toBe("Today · Flat");
     expect(said(1)!.body).toBe("Tomorrow · Flat");
     expect(said(60)!.body).toBe("In 2 months · Flat");
+    // The same steps as the app: days up to 45, then months, never "1 months".
+    expect(said(45)!.body).toBe("In 45 days · Flat");
+    expect(said(46)!.body).toBe("In 2 months · Flat");
+    expect(said(366)!.body).toBe("In 12 months · Flat");
+    expect(said(3653)!.body).toBe("In 10 years · Flat");
   });
   it("given to you, it says how far off it is, not a weekday and an hour", () => {
     const given = (o: object) => decide([item({ kind: "task_assigned", subject: "Vet check-up", ...o })], ctx({ pro: true })).message!.body;
-    expect(given({ detail: "200", at: null })).toBe("Vet check-up · In 7 months · Flat");
+    expect(given({ detail: on(200), at: null })).toBe("Vet check-up · In 7 months · Flat");
+    expect(given({ detail: on(-1), at: null })).toBe("Vet check-up · 1 day late · Flat");
+    expect(given({ detail: on(-5), at: null })).toBe("Vet check-up · 5 days late · Flat");
     expect(given({ detail: "", at: null })).toBe("Vet check-up · Flat");
   });
+  it("held back overnight, it counts from the morning it goes out", () => {
+    const it = item({ kind: "task_assigned", subject: "Car insurance", detail: on(1), at: null, due_at: "2026-12-15T21:30:00Z" });
+    const night = ctx({ pro: true, now: at("2026-12-15T21:30:00Z") });
+    expect(decide([it], night).message).toBeNull();
+    expect(decide([it], { ...night, now: at("2026-12-16T07:05:00Z") }).message!.body).toBe("Car insurance · Today · Flat");
+  });
   it("read as a line among others", () => {
-    const m = compose([remind(7), item({ kind: "poll_new", subject: "Where?" })], "Europe/Prague");
+    const m = compose([remind(7), item({ kind: "poll_new", subject: "Where?" })], "Europe/Prague", false, on(0));
     expect(m.body).toBe("Car insurance, in 7 days\nNew poll: Where?");
   });
 });

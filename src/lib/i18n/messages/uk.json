@@ -3429,7 +3429,14 @@
   "With Pro your phone tells you too. Free: save one to your calendar app from its menu.": "З Pro нагадає й телефон. Безкоштовно: збережи нагадування в календар із його меню.",
   "Topics": "Теми",
   "All of these are on your list.": "Усе це вже є у твоєму списку.",
+  "A year ago": "Рік тому",
   "A year ago or more": "Рік тому або раніше",
+  "{n} years ago or more": {
+    "one": "{n} рік тому або раніше",
+    "few": "{n} роки тому або раніше",
+    "many": "{n} років тому або раніше",
+    "other": "{n} року тому або раніше"
+  },
   "In a month": "Через місяць",
   "In a year": "Через рік",
   "What shouldn’t be forgotten?": "Про що не можна забути?",
@@ -3463,7 +3470,7 @@
   "Put it here once. It stays quiet for months and shows up in time.": "Запиши сюди один раз. Воно мовчить місяцями й з’являється вчасно.",
   "“{title}” is back on {date}": "«{title}» повернеться {date}",
   "Done already": "Уже зроблено",
-  "Remind me in a week": "Нагадати за тиждень",
+  "Remind me in a week": "Нагадати через тиждень",
   "Make it a plan": "Перетворити на план",
   "Things easy to forget": "Те, що легко забути",
   "Car insurance, a yearly check-up, a passport: write it down once. It stays quiet for months and shows on Today in time.": "Страхування авто, щорічний огляд, паспорт: запиши один раз. Воно мовчить місяцями й вчасно з’являється на екрані Сьогодні.",
@@ -3531,10 +3538,10 @@
     "other": "За {n} дня"
   },
   "{n} days late": {
-    "one": "на {n} день пізніше",
-    "few": "на {n} дні пізніше",
-    "many": "на {n} днів пізніше",
-    "other": "на {n} дня пізніше"
+    "one": "прострочено на {n} день",
+    "few": "прострочено на {n} дні",
+    "many": "прострочено на {n} днів",
+    "other": "прострочено на {n} дня"
   },
   "in {n} days": {
     "one": "через {n} день",

@@ -3169,7 +3169,12 @@
   "With Pro your phone tells you too. Free: save one to your calendar app from its menu.": "С Pro ще ти каже и телефонът. Безплатно: запази напомнянето в календара от менюто му.",
   "Topics": "Теми",
   "All of these are on your list.": "Всичко това вече е в списъка ти.",
+  "A year ago": "Преди година",
   "A year ago or more": "Преди година или повече",
+  "{n} years ago or more": {
+    "one": "Преди {n} година или повече",
+    "other": "Преди {n} години или повече"
+  },
   "In a month": "След месец",
   "In a year": "След година",
   "What shouldn’t be forgotten?": "Какво не бива да се забрави?",

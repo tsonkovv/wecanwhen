@@ -61,8 +61,13 @@ function Page({ s, asked }: { s: State; asked: string | null }) {
   const hidden = !!asked && !!s.activeSpaceId && s.tasks.some((t) => t.id === asked && t.spaceId !== s.activeSpaceId);
   const opened = useRef<string | null>(null);
   useEffect(() => { if (asked) markJustAdded(asked); }, [asked]);
-  // Once: picking a space afterwards is yours to do.
-  useEffect(() => { if (hidden && opened.current !== asked) { opened.current = asked; actions.setActiveSpace(null); } }, [hidden, asked]);
+  // Once, as you arrive: picking a space afterwards is yours to do.
+  const known = !!asked && s.tasks.some((t) => t.id === asked);
+  useEffect(() => {
+    if (!known || opened.current === asked) return;
+    opened.current = asked;
+    if (hidden) actions.setActiveSpace(null);
+  }, [known, hidden, asked]);
   const rows = (items: Task[], draw: (t: Task) => ReactNode) => (
     <GlideCard padding={0}><HoldMenu {...menu}><List hasDividers animatedLayout={glide}>{items.map(draw)}</List></HoldMenu></GlideCard>
   );
@@ -84,7 +89,7 @@ function Page({ s, asked }: { s: State; asked: string | null }) {
       )}
       <Card padding={4} data-tour="year-ahead">
         <VStack gap={3}>
-          <YearLine list={list} today={today} onOpen={(id) => { haptic("tap"); tipDone("reminder-month"); markJustAdded(id); }} />
+          <YearLine list={list} today={today} onOpen={(ids) => { haptic("tap"); tipDone("reminder-month"); markJustAdded(ids); }} />
           {!open && <Text color="secondary" textWrap="pretty">{tr("Nothing on the string yet. Pick something below and it hangs here until its month.")}</Text>}
         </VStack>
       </Card>

@@ -8,6 +8,7 @@
 -- 3. The alert queue and the per-type counts know the new kind ('remind') and type ('reminders').
 -- 4. private.push_scan() also queues reminders; private.push_on_task() links to their page. Both are
 --    otherwise as in 20261215043000_push_notifications.sql.
+-- 5. private.stamp_task_who() (20261215194500_task_activity.sql) knows that a new lead is a change.
 --
 -- The sender (push-send) has to know the kind before it can word it: deploy it straight after this.
 
@@ -63,6 +64,42 @@ end $$;
 revoke execute on function public.count_notify(text, text) from public, anon;
 grant execute on function public.count_notify(text, text) to authenticated;
 
+-- Who last changed it: how early it comes up is something a person sets, so that counts. Putting it
+-- off and the day it was last done don't, like a tick. The rest is as it was.
+create or replace function private.stamp_task_who() returns trigger
+language plpgsql set search_path = '' as $$
+declare me uuid := private.my_member(new.space_id);
+declare finished boolean;
+declare turn boolean;
+begin
+  if tg_op = 'INSERT' then
+    if new.done or new.done_at is not null then new.done_by := me; new.done_at := private.device_time(new.done_at);
+    else new.done_by := null; new.done_at := null; end if;
+    new.edited_by := null; new.edited_at := null;
+    return new;
+  end if;
+  finished := (new.done and not old.done) or (new.done_at is not null and (old.done_at is null or new.done_at > old.done_at));
+  turn := finished or new.done_at is distinct from old.done_at or new.done is distinct from old.done;
+  if finished then
+    new.done_by := me; new.done_at := private.device_time(new.done_at);
+  elsif new.done_at is null or (not new.done and old.done and new.done_at is not distinct from old.done_at) then
+    new.done_by := null; new.done_at := null;
+  elsif new.done_at < old.done_at then
+    new.done_by := null; new.done_at := greatest(new.done_at, now() - interval '30 days');
+  else
+    new.done_by := old.done_by; new.done_at := old.done_at;
+  end if;
+  if (new.title, new.kind, new.due_time, new.minutes, new.place, new.note, new.is_private, new.repeat, new.remind - 'later' - 'last')
+       is distinct from (old.title, old.kind, old.due_time, old.minutes, old.place, old.note, old.is_private, old.repeat, old.remind - 'later' - 'last')
+     or (not turn and (new.due_on, new.assignee_id) is distinct from (old.due_on, old.assignee_id)) then
+    new.edited_by := me; new.edited_at := private.device_time(new.edited_at);
+  else
+    new.edited_by := old.edited_by; new.edited_at := old.edited_at;
+  end if;
+  return new;
+end $$;
+revoke execute on function private.stamp_task_who() from public, anon, authenticated;
+
 create or replace function private.push_on_task() returns trigger
 language plpgsql security definer set search_path = '' as $$
 declare j jsonb := to_jsonb(new); target uuid; actor uuid := coalesce((select auth.uid()), new.created_by);
@@ -74,10 +111,8 @@ begin
   if coalesce((j ->> 'is_private')::boolean, false) and target is distinct from new.created_by then return new; end if;
   if not exists (select 1 from public.push_subscriptions s where s.user_id = target) then return new; end if;
   perform private.push_enqueue(target, 'task_assigned', new.id || ':' || new.assignee_id, new.space_id, new.title,
-    -- a long-term reminder says how far off it is; a weekday and an hour would read as this week
-    case when new.remind is not null and new.due_on is not null
-         then (new.due_on - (now() at time zone coalesce((select tz from public.notification_prefs where user_id = target), 'Europe/Prague'))::date)::text
-         else '' end,
+    -- a long-term reminder says how far off its date is, counted when it is sent; a weekday and an hour would read as this week
+    case when new.remind is not null then coalesce(new.due_on::text, '') else '' end,
     case when new.due_on is null or new.remind is not null then null
          else (new.due_on + coalesce((j ->> 'due_time')::time, '09:00'::time))::timestamp at time zone
               coalesce((select tz from public.notification_prefs where user_id = target), 'Europe/Prague') end,
@@ -131,9 +166,20 @@ begin
   -- Pro: long-term reminders (WCW-224), from 09:00 on the person's own clock: the day one comes up,
   -- a week before its date when it came up long before that, and on the day. For the one it is given
   -- to, or everyone in the space when that is nobody with an account. Private ones only for their
-  -- creator. Not when it was added today, or changed today after 09:00: whoever did that knows.
+  -- creator. Not when it was added today, and not to whoever changed it today after 09:00: they know.
+  -- One still waiting out quiet hours goes first when it was done, put off or changed in between.
+  delete from private.push_queue q
+   where q.kind = 'remind' and q.done_at is null
+     and not exists (
+       select 1 from public.tasks t
+        where t.id::text = split_part(q.ref, ':', 1) and t.due_on::text = split_part(q.ref, ':', 2)
+          and t.remind is not null and t.deleted_at is null and not t.done
+          and (not t.is_private or t.created_by = q.user_id)
+          and (split_part(q.ref, ':', 3) = split_part(q.ref, ':', 2)
+               or ((t.due_on - (t.remind ->> 'days')::numeric::int)::text <= split_part(q.ref, ':', 3)
+                   and coalesce(t.remind ->> 'later', '') <= split_part(q.ref, ':', 3))));
   perform private.push_enqueue(a.user_id, 'remind', t.id || ':' || t.due_on || ':' || c.today, t.space_id, t.title,
-          (t.due_on - c.today)::text, null, '/app/reminders?r=' || t.id, now(), (c.today + 1)::timestamp at time zone c.tz)
+          t.due_on::text, null, '/app/reminders?r=' || t.id, now(), (c.today + 1)::timestamp at time zone c.tz)
      from public.tasks t
      join public.spaces sp on sp.id = t.space_id and sp.archived_at is null
      cross join lateral private.push_audience(t.space_id, null) a
@@ -148,10 +194,10 @@ begin
       and c.clock >= '09:00' and c.today <= t.due_on
       and (c.today = t.due_on
            or (c.today = t.due_on - r.days and r.later <= c.today::text)
-           or c.today::text = r.later
+           or (c.today::text = r.later and c.today > t.due_on - r.days) -- a leftover from before its last turn says nothing
            or (c.today = t.due_on - 7 and r.days >= 14 and r.later <= c.today::text))
       and (t.created_at at time zone c.tz)::date < c.today
-      and (t.updated_at at time zone c.tz) < c.today + '09:00'::time
+      and not coalesce(t.edited_by = a.member_id and (t.edited_at at time zone c.tz) >= c.today + '09:00'::time, false)
       and (not t.is_private or t.created_by = a.user_id)
       and (t.assignee_id is null or t.assignee_id = a.member_id
            or not exists (select 1 from public.space_members m where m.id = t.assignee_id and m.user_id is not null))

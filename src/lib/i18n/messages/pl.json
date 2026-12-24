@@ -3429,7 +3429,14 @@
   "With Pro your phone tells you too. Free: save one to your calendar app from its menu.": "Z Pro przypomni ci też telefon. Za darmo: zapisz przypomnienie w kalendarzu z jego menu.",
   "Topics": "Tematy",
   "All of these are on your list.": "To wszystko masz już na liście.",
+  "A year ago": "Rok temu",
   "A year ago or more": "Rok temu lub dawniej",
+  "{n} years ago or more": {
+    "one": "{n} rok temu lub dawniej",
+    "few": "{n} lata temu lub dawniej",
+    "many": "{n} lat temu lub dawniej",
+    "other": "{n} roku temu lub dawniej"
+  },
   "In a month": "Za miesiąc",
   "In a year": "Za rok",
   "What shouldn’t be forgotten?": "O czym nie można zapomnieć?",

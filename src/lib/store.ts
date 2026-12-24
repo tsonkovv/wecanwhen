@@ -13,11 +13,11 @@ import { useSyncExternalStore } from "react";
 import type { AvailabilityStatus } from "./domain/availability";
 import { moneyInvolvement, splitByWeights, splitEqually, type Currency, type Share } from "./domain/money";
 import { canCreateSharedSpace, memberCap, PLAN_LIMITS, type SpaceKind } from "./domain/entitlements";
-import { addDays, atLocal, intervalFrom, todayISO, toISODate } from "./dates";
+import { addDays, atLocal, intervalFrom, isoFromMs, todayISO, toISODate } from "./dates";
 import { CURRENT_SCHEMA, migrate } from "./domain/schema";
 import { checkData } from "./domain/validate";
 import { isRepeat, nextAssignee, nextDue, type Repeat } from "./domain/repeat";
-import { remindOf, type Remind } from "./domain/remind";
+import { remindOf, reopens, type Remind } from "./domain/remind";
 import { clean, type TaskDetails } from "./domain/taskDetails";
 import { recordError } from "./diagnostics";
 import { daysOf, type Together } from "./domain/together";
@@ -638,17 +638,21 @@ export const actions = {
   },
   /**
    * Changes a long-term reminder (WCW-224): what, when, how often, how early, who. A changed
-   * day or rhythm counts from the new date. Returns the Undo, like editTask.
+   * day or rhythm counts from the new date, and opens one that was over again. Returns the
+   * Undo, like editTask.
    */
   editReminder(id: string, patch: { title: string; due: string; assignee?: string; repeat?: Omit<Repeat, "start">; remind: Remind }): () => void {
     const before = get().tasks.find((t) => t.id === id);
     if (!before) return () => {};
-    const { repeat: was, ...base } = before;
+    const { repeat: was, doneBy, doneAt, ...rest } = before;
+    const again = reopens(before, patch);
+    const base = again ? { ...rest, done: false } : { ...rest, ...(doneBy ? { doneBy } : {}), ...(doneAt ? { doneAt } : {}) };
+    const remind = again && doneAt ? { ...patch.remind, last: isoFromMs(doneAt) } : patch.remind;
     const same = !!was && !!patch.repeat && before.due === patch.due && was.every === patch.repeat.every && was.interval === patch.repeat.interval && !was.fromDone === !patch.repeat.fromDone;
     const repeat = patch.repeat ? { ...was, ...patch.repeat, start: same ? was.start : patch.due } : undefined;
     if (repeat && !patch.repeat!.fromDone) delete repeat.fromDone;
     const now = Date.now();
-    const after: Task = { ...base, title: patch.title.trim() || before.title, due: patch.due, assignee: before.private ? ME : patch.assignee, remind: patch.remind, ...(repeat ? { repeat } : {}), editedBy: ME, editedAt: now };
+    const after: Task = { ...base, title: patch.title.trim() || before.title, due: patch.due, assignee: before.private ? ME : patch.assignee, remind, ...(repeat ? { repeat } : {}), editedBy: ME, editedAt: now };
     const activity = logTask(get().activity, after, "edited", now, before.title);
     const line = activity[activity.length - 1];
     update((s) => ({ tasks: s.tasks.map((t) => (t.id === id ? after : t)), activity }));

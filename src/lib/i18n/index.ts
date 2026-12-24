@@ -148,8 +148,13 @@ export function formatLocale(lang: Lang = active): string {
  */
 export const astryxCatalog = (lang: Lang = active) => ({ locale: formatLocale(lang), catalog: loaded.get(lang)?.astryx });
 
+/** Fills the holes. A date that ends in a full stop ("31. 12.", "2027 г.") doesn't get the sentence's as well. */
 const fill = (s: string, vars?: Vars) =>
-  vars ? s.replace(/\{(\w+)\}/g, (m, k: string) => (k in vars ? String(vars[k]) : m)) : s;
+  vars ? s.replace(/\{(\w+)\}(\.(?!\.))?/g, (m, k: string, stop = "") => {
+    if (!(k in vars)) return m;
+    const v = String(vars[k]);
+    return v + (v.endsWith(".") ? "" : stop);
+  }) : s;
 
 const rulesCache = new Map<string, Intl.PluralRules>();
 const rules = (lang: Lang) => {

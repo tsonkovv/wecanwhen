@@ -129,6 +129,24 @@ describe("repeating tasks (WCW-031)", () => {
     vi.useRealTimers();
   });
 
+  it("a new date opens a reminder that was over again and remembers when it was done; a new name leaves it over", async () => {
+    const { actions, getState, sp } = await setup();
+    const id = actions.addTask(sp, "Renew the passport", "2026-12-30", undefined, undefined, {}, { days: 180 });
+    const now = () => getState().tasks.find((x) => x.id === id)!;
+    actions.finishTask(id);
+    actions.editReminder(id, { title: "Renew my passport", due: "2026-12-30", remind: { days: 180 } });
+    expect(now()).toMatchObject({ title: "Renew my passport", done: true, doneBy: "me" });
+    const undo = actions.editReminder(id, { title: "Renew my passport", due: "2036-12-01", remind: { days: 180 } });
+    expect(now()).toMatchObject({ done: false, due: "2036-12-01", remind: { days: 180, last: "2026-12-15" } });
+    expect(now()).not.toHaveProperty("doneBy");
+    expect(now()).not.toHaveProperty("doneAt");
+    undo();
+    expect(now()).toMatchObject({ done: true, doneBy: "me", due: "2026-12-30" });
+    actions.editReminder(id, { title: "Renew my passport", due: "2026-12-30", repeat: { every: "month", interval: 12 }, remind: { days: 30 } });
+    expect(now()).toMatchObject({ done: false, repeat: { interval: 12, start: "2026-12-30" } });
+    vi.useRealTimers();
+  });
+
   it("no longer counting from the day it's done: the next ones count from the date it has now, not the first one ever", async () => {
     const { actions, getState, sp } = await setup();
     const id = actions.addTask(sp, "Dentist", "2026-02-01", undefined, { every: "month", interval: 6, fromDone: true }, {}, { days: 14 });

@@ -18,7 +18,7 @@ const FIT = 3;
 /** How far the string hangs down over a month, 0 at its ends to 1 in the middle. */
 const sagAt = (i: number) => { const x = (i + 0.5) / 6; return 4 * x * (1 - x); };
 
-export function YearLine({ list, today, onOpen }: { list: Reminding[]; today: string; /** the first reminder of the month you tapped */ onOpen: (id: string) => void }) {
+export function YearLine({ list, today, onOpen }: { list: Reminding[]; today: string; /** the reminders of the month you tapped, soonest first */ onOpen: (ids: string[]) => void }) {
   const months = yearAhead(list, today);
   return (
     <div className="year-line" role="group" aria-label={tr("The year ahead")}>
@@ -31,7 +31,7 @@ export function YearLine({ list, today, onOpen }: { list: Reminding[]; today: st
             if (!on.length) return <span className="year-month" key={month} style={style} aria-hidden="true">{name}</span>;
             const shown = on.slice(0, on.length > FIT ? FIT - 1 : FIT);
             return (
-              <button type="button" className="year-month" key={month} style={style} aria-label={`${capital(monthName(month))}: ${on.map((x) => x.t.title).join(", ")}`} onClick={() => onOpen(on[0].id)}>
+              <button type="button" className="year-month" key={month} style={style} aria-label={`${capital(monthName(month))}: ${on.map((x) => x.t.title).join(", ")}`} onClick={() => onOpen([...new Set(on.map((x) => x.id))])}>
                 {name}
                 <span className="year-hang">
                   {shown.map(({ id, date, t }) => (
