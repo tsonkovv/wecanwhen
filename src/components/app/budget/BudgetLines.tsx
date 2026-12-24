@@ -100,7 +100,7 @@ function LineSheet({ b, id, now, onAdd }: { b: BudgetRead; id: string; now: stri
         <MonthBars bars={months.map((x, i) => ({ month: x, minor: totals[i] }))} shown={month} running={now} planMinor={planned} hue={hueOf(id)} fmt={whole} onShow={(x) => { haptic("tap"); setMonth(x); }} label={tr("Month by month")} />
       )}
       {month === now && <Button variant="primary" size="lg" width="100%" label={id === OTHER_ID ? tr("Add a cost") : tr("Add a cost to {name}", { name })} icon={<Icon icon={glyph("plus")} />} onClick={onAdd} />}
-      {bought.length > 0 ? <CostRows b={b} costs={bought} label={tr("Costs")} /> : <Text color="secondary">{tr("Nothing spent that month.")}</Text>}
+      {bought.length > 0 ? <CostRows b={b} costs={bought} label={tr("Costs")} /> : <Text color="secondary">{month === now ? tr("Nothing spent yet this month.") : tr("Nothing spent that month.")}</Text>}
     </VStack>
   );
 }

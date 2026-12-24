@@ -29,7 +29,7 @@
   /* ---------- Month by month ---------- */
   .month-bars {
     --room: 26px; --plot: 100px; --bar: var(--cat, var(--color-accent)); --surface: var(--color-track, var(--color-background-muted));
-    position: relative; display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 2px; padding: 4px;
+    position: relative; display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 2px; padding: 4px; container-type: inline-size;
     border-radius: 16px; background: var(--surface); box-shadow: var(--shadow-recessed);
   }
   .month-bar {
@@ -46,8 +46,10 @@
     background: var(--bar); clip-path: inset(min(var(--cut), calc(100% - 3px)) 0 0 0 round 6px 6px 2px 2px);
   }
   .month-bar-fill.is-fixed { --cut: calc((1 - var(--h)) * 100%); background: color-mix(in oklch, var(--bar) 34%, var(--surface)); }
+  /* Over the middle of its bar, but a long amount stays inside the chart. --before: from there to the chart's start. */
   .month-bar-amount {
-    position: absolute; z-index: 2; inset-inline-start: 50%; translate: -50% 0; inset-block-end: calc(var(--h) * var(--plot) + 3px);
+    --before: calc((100cqi + 2px) * (var(--i) + .5) / var(--n) - 1px);
+    position: absolute; z-index: 2; inset-inline-start: 50%; translate: clamp(-1 * var(--before), -50%, 100cqi - var(--before) - 100%) 0; inset-block-end: calc(var(--h) * var(--plot) + 3px);
     padding-inline: 4px; border-radius: 6px; background: var(--color-background-popover); white-space: nowrap; line-height: 1.35;
   }
   .month-bars-plan {

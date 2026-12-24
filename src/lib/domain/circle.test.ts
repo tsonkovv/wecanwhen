@@ -32,6 +32,11 @@ describe("your circle: who stands around you on the profile (WCW-223)", () => {
     const c = circleOf(["a", "b", "c", "d", "e"].map((id) => sp(id, "friends", `with-${id}`)), "me");
     expect(c.rings).toHaveLength(3);
   });
+  it("keeps the rings for spaces with people in them when there are more than three", () => {
+    const c = circleOf([sp("two", "couple"), sp("home", "household"), sp("kin", "family"), sp("crew", "friends", "sam")], "me");
+    expect(c.rings.map((r) => r.id)).toEqual(["two", "home", "crew"]);
+    expect(c.isAlone).toBe(false);
+  });
   it("says when nobody is there yet", () => {
     expect(circleOf([sp("p", "personal")], "me")).toEqual({ rings: [], isAlone: true });
     const c = circleOf([sp("two", "couple")], "me");

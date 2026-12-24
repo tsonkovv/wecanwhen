@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { paceEnd, type BudgetCategory, type BudgetExpense } from "./budget";
-import { busiestWeekday, costsIn, lineMonths, monthTotals, monthsUnder, quietDays, spendDays, usualMonth } from "./budgetInsights";
+import { busiestWeekday, costsIn, lineMonths, monthTotals, monthsUnder, quietDays, spendDays } from "./budgetInsights";
 
 const cost = (title: string, date: string, euros: number, currency: "EUR" | "CZK" = "EUR"): BudgetExpense => ({
   id: `${title} ${date}`, title, date, currency, totalMinor: euros * 100, paidBy: "me", shares: [{ memberId: "me", amountMinor: euros * 100 }],
@@ -27,11 +27,6 @@ describe("month by month", () => {
   });
   it("keeps the month you are in, also before its first cost", () => {
     expect(monthTotals([cost("Rent", "2026-11-01", 5)], "EUR", "2026-12").map((m) => m.minor)).toEqual([500, 0]);
-  });
-  it("takes a usual month from the finished ones that had costs", () => {
-    const totals = monthTotals(costs, "EUR", "2026-12");
-    expect(usualMonth(totals, "2026-12")).toBe(120_000);
-    expect(usualMonth(totals.slice(2), "2026-12")).toBeNull();
   });
   it("counts the finished months in a row that stayed inside the budget", () => {
     const t = (month: string, euros: number) => ({ month, minor: euros * 100, count: euros ? 1 : 0 });

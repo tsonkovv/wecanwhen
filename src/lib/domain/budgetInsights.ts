@@ -28,12 +28,6 @@ export function monthTotals(costs: readonly BudgetExpense[], currency: Currency,
   return out;
 }
 
-/** What a month usually comes to: the average of the finished months shown that had costs. */
-export function usualMonth(totals: readonly MonthTotal[], now: string): number | null {
-  const past = totals.filter((t) => t.month < now && t.count > 0);
-  return past.length ? Math.round(past.reduce((sum, t) => sum + t.minor, 0) / past.length) : null;
-}
-
 /** Finished months in a row, back from the last one, that stayed inside today's budget. A month without costs ends the row. */
 export function monthsUnder(totals: readonly MonthTotal[], budgetMinor: number, now: string): number {
   const past = totals.filter((t) => t.month < now).reverse();

@@ -54,6 +54,14 @@ function manyCosts() {
   localStorage.setItem('wcw-data-v1', JSON.stringify(s));
 }
 
+// A page's own styles can arrive a moment after its words, and even with less motion a new colour
+// takes a millisecond to get there: read the colours once nothing moves any more.
+const settled = (p) => p.evaluate(async () => {
+  const frame = () => new Promise((r) => requestAnimationFrame(r));
+  await frame(); await frame();
+  await Promise.allSettled(document.getAnimations().filter((a) => a.playState === 'running' && a.effect.getComputedTiming().endTime < 2000).map((a) => a.finished));
+});
+
 async function check(b, label, colorScheme, setting, accent, only, look) {
   const p = await (await quiet(b, { ...devices['iPhone 13'], colorScheme, reducedMotion: 'reduce' })).newPage();
   await p.goto(B + '/app');
@@ -67,6 +75,7 @@ async function check(b, label, colorScheme, setting, accent, only, look) {
     await p.goto(B + pages[i], { waitUntil: 'networkidle' });
     await p.waitForTimeout(600);
     if (pages[i] === '/app/spaces') pages.push(...new Set(await p.$$eval('a[href*="space?id="]', (as) => as.map((a) => a.getAttribute('href')))));
+    await settled(p);
     const bad = await p.evaluate(lowContrast);
     ok(bad.length === 0, `${label} ${pages[i].replace(/\?id=.*/, '?id=…')}: text meets AA contrast${bad.length ? '\n    ' + bad.join('\n    ') : ''}`);
   }

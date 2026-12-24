@@ -24,7 +24,10 @@ const CLOSEST: readonly SpaceKind[] = ["couple", "household", "family", "friends
 /** A person stands on one ring only, the closest they share with you. */
 export function circleOf(spaces: readonly CircleSpace[], me: string): { rings: Ring[]; /** nobody has joined you yet */ isAlone: boolean } {
   const near = (k: SpaceKind) => { const at = CLOSEST.indexOf(k); return at < 0 ? CLOSEST.length : at; };
-  const shared = spaces.filter((x) => x.kind !== "personal").sort((a, b) => near(a.kind) - near(b.kind)).slice(0, MAX_RINGS);
+  const closest = (a: CircleSpace, b: CircleSpace) => near(a.kind) - near(b.kind);
+  const company = (x: CircleSpace) => Number(x.members.some((m) => m.id !== me));
+  // With more spaces than rings, the ones with people in them get the rings.
+  const shared = spaces.filter((x) => x.kind !== "personal").sort((a, b) => company(b) - company(a) || closest(a, b)).slice(0, MAX_RINGS).sort(closest);
   const placed = new Set([me]);
   const rings = shared.map((x, i) => {
     const people = x.members.map((m) => m.id).filter((id) => !placed.has(id) && placed.add(id));

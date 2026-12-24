@@ -33,9 +33,9 @@ import { glyph } from "@/components/ui/glyph";
 import { PageHeader, SectionHeader } from "@/components/ui/kit";
 import { hueFor } from "@/components/ui/spaceHue";
 import { todayISO } from "@/lib/dates";
-import { monthOf, prevMonth } from "@/lib/domain/budget";
-import { lineMonths, monthsUnder, monthTotals, usualMonth, type MonthTotal } from "@/lib/domain/budgetInsights";
-import { BUDGET_KINDS, budgetSpaces, startSpace } from "@/lib/domain/budgetMonth";
+import { monthOf, nextMonth, prevMonth } from "@/lib/domain/budget";
+import { lineMonths, monthsUnder, monthTotals, type MonthTotal } from "@/lib/domain/budgetInsights";
+import { BUDGET_KINDS, budgetSpaces, startSpace, type BudgetMonth } from "@/lib/domain/budgetMonth";
 import { capital, list, tr, trn } from "@/lib/i18n";
 import { haptic } from "@/lib/prefs";
 import { spaceLabel } from "@/lib/spaceName";
@@ -80,7 +80,8 @@ function SpaceBudget({ s, sp, choice }: { s: State; sp: Space; choice: React.Rea
   const [month, setMonth] = useState(now);
   const [editing, setEditing] = useState(false);
   const add = useAdd();
-  const b = readBudget(s, sp, pro ? month : now);
+  const running = readBudget(s, sp); // what is usual is about now, whichever month you look at
+  const b = pro && month !== now ? readBudget(s, sp, month) : running;
   const edit = () => { haptic("tap"); setEditing(true); };
   const addCost = () => add("expense", { spaceId: sp.id, stay: true });
   // Friends and trips mostly split what they do together, so a budget is offered there quietly, not as the first card.
@@ -93,30 +94,29 @@ function SpaceBudget({ s, sp, choice }: { s: State; sp: Space; choice: React.Rea
       <BudgetSheet sp={sp} currency={b.currency} saved={b.saved} isOpen={editing} onClose={() => setEditing(false)} />
       {head}
       {choice}
-      {!b.saved && shares && <BudgetStart b={b} onSet={edit} isQuiet />}
-      {b.m ? <Insights b={b} now={now} onMonth={setMonth} onAdd={addCost} /> : <Banner status="info" title={tr("One of these costs has a split that doesn’t add up.")} description={tr("Open it under Costs in the space and save it again.")} />}
+      {!b.saved && shares && <BudgetStart b={running} onSet={edit} isQuiet />}
+      {b.m && running.m ? <Insights b={b} running={running.m} onMonth={setMonth} onAdd={addCost} /> : <Banner status="info" title={tr("One of these costs has a split that doesn’t add up.")} description={tr("Open it under Costs in the space and save it again.")} />}
     </VStack>
   );
 }
 
 /** The month and everything that explains it. */
-function Insights({ b, now, onMonth, onAdd }: { b: BudgetRead; now: string; onMonth: (month: string) => void; onAdd: () => void }) {
-  const m = b.m!;
+function Insights({ b, running, onMonth, onAdd }: { b: BudgetRead; /** the month still going on */ running: BudgetMonth; onMonth: (month: string) => void; onAdd: () => void }) {
+  const m = b.m!, now = running.month;
   const totals = monthTotals(b.costs, b.currency, now);
   const first = b.costs.reduce((at, e) => (monthOf(e.date) < at ? monthOf(e.date) : at), now);
   const show = (month: string) => { if (month === m.month) return; haptic("tap"); onMonth(month); };
-  const next = totals.find((t) => t.month > m.month)?.month;
   // Past months say which one they are at every part: the switch may be a screen away.
   const named = (title: string) => (m.isPast ? `${title} · ${monthName(m.month)}` : title);
   const inSpace = `/app/space?id=${encodeURIComponent(b.sp.id)}&tab=money`;
   if (!b.costs.length && !b.saved) return <NoCosts alone={b.sp.members.length < 2} onAdd={onAdd} />;
   return (
     <div className="budget-parts">
-      <BudgetHero b={b} earlier={first < m.month ? () => show(prevMonth(m.month)) : undefined} later={next ? () => show(next) : undefined} onAdd={m.isPast ? undefined : onAdd} />
+      <BudgetHero b={b} earlier={first < m.month ? () => show(prevMonth(m.month)) : undefined} later={m.isPast ? () => show(nextMonth(m.month)) : undefined} onAdd={m.isPast ? undefined : onAdd} />
       {totals.length > 1 && (
         <VStack gap={3} className="budget-part-months">
           <SectionHeader title={tr("Month by month")} />
-          <Months b={b} totals={totals} now={now} onShow={(month) => { tipDone("budget-month"); show(month); }} />
+          <Months b={b} totals={totals} running={running} onShow={(month) => { tipDone("budget-month"); show(month); }} />
         </VStack>
       )}
       {m.rows.length > 0 && (
@@ -139,21 +139,20 @@ function Insights({ b, now, onMonth, onAdd }: { b: BudgetRead; now: string; onMo
       )}
       <VStack gap={3} className="budget-part-costs">
         <SectionHeader title={named(tr("Costs"))} action={<Button variant="ghost" size="sm" label={tr("All costs")} href={inSpace} />} />
-        {m.spentMinor > 0 ? <MonthCosts key={m.month} b={b} /> : <Text color="secondary">{tr("Nothing spent that month.")}</Text>}
+        {m.spentMinor > 0 ? <MonthCosts key={m.month} b={b} /> : <Text color="secondary">{m.isPast ? tr("Nothing spent that month.") : tr("Nothing spent yet this month.")}</Text>}
       </VStack>
     </div>
   );
 }
 
 /** How months compare: what a usual one comes to, and how much of it is the part that changes. */
-function Months({ b, totals, now, onShow }: { b: BudgetRead; totals: MonthTotal[]; now: string; onShow: (month: string) => void }) {
-  const m = b.m!;
+function Months({ b, totals, running, onShow }: { b: BudgetRead; totals: MonthTotal[]; running: BudgetMonth; onShow: (month: string) => void }) {
+  const m = b.m!, now = running.month;
   const fixed = m.lines.filter((c) => m.fixedIds.has(c.id));
   const months = totals.map((t) => t.month);
   const perLine = fixed.map((c) => lineMonths(b.costs, b.currency, m.lines, c.id, months));
   const bars = totals.map((t, i) => ({ ...t, fixedMinor: perLine.reduce((n, xs) => n + xs[i], 0) }));
-  const usual = usualMonth(bars, now);
-  const flex = fixed.length ? usualMonth(bars.map((t) => ({ ...t, minor: t.minor - t.fixedMinor })), now) : null;
+  const { usualMinor: usual, usualFlexMinor: flex } = running;
   const under = m.budgetMinor ? monthsUnder(totals, m.budgetMinor, now) : 0;
   return (
     <Card padding={4} data-testid="budget-months">
@@ -161,7 +160,7 @@ function Months({ b, totals, now, onShow }: { b: BudgetRead; totals: MonthTotal[
         {usual !== null && (
           <VStack gap={0.5}>
             <Text weight="semibold" hasTabularNumbers>{tr("A usual month comes to {amount}", { amount: b.whole(usual) })}</Text>
-            {!!flex && <Text type="supporting" color="secondary" hasTabularNumbers>{tr("About {amount} of it is day-to-day.", { amount: b.whole(flex) })}</Text>}
+            {flex !== null && flex >= 100 && <Text type="supporting" color="secondary" hasTabularNumbers>{tr("About {amount} of it is day-to-day.", { amount: b.whole(flex) })}</Text>}
             {under > 0 && <Text type="supporting" color="secondary">{under === 1 ? tr("Last month stayed inside the budget.") : trn(under, "The last {n} month stayed inside the budget.", "The last {n} months stayed inside the budget.")}</Text>}
           </VStack>
         )}

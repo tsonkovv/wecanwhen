@@ -79,8 +79,9 @@
 
 /* WCW-150 pace chart: running total, the pace on to the month's end, the plan as a ceiling. */
 @layer app {
+  /* --at: how far the month is, 0 to 1. What is written at that point stays inside the chart (WCW-223). */
   .budget-pace {
-    position: relative; display: block; block-size: 132px; border-radius: 14px; overflow: hidden;
+    position: relative; display: block; block-size: 132px; border-radius: 14px; overflow: hidden; container-type: inline-size;
     background: var(--color-track, var(--color-background-muted)); box-shadow: var(--shadow-recessed);
   }
   .budget-pace svg { position: absolute; inset: 0 10px; inline-size: calc(100% - 20px); block-size: 100%; overflow: visible; }
@@ -92,18 +93,23 @@
   .budget-pace-ahead { stroke: var(--color-accent); stroke-width: 2; stroke-dasharray: 5 5; stroke-linecap: round; opacity: .75; }
   .budget-pace.is-over .budget-pace-ahead { stroke: var(--color-text-orange); opacity: 1; }
   .budget-pace-dot {
-    position: absolute; inline-size: 11px; block-size: 11px; margin: -5.5px 0 0 -5.5px; border-radius: 50%;
+    position: absolute; inset-inline-start: calc(10px + (100% - 20px) * var(--at)); inline-size: 11px; block-size: 11px; margin: -5.5px 0 0 -5.5px; border-radius: 50%;
     background: var(--color-accent); box-shadow: 0 0 0 2.5px var(--color-track, var(--color-background-muted));
   }
   /* Its own ground, because last month's line may run behind it. */
   .budget-pace-note {
-    position: absolute; white-space: nowrap; line-height: 1; pointer-events: none; padding: 2px 5px; border-radius: 7px;
-    background: var(--color-track, var(--color-background-muted)); translate: -50% calc(-100% - 9px);
+    --x: clamp(4px, calc(10px + (100cqi - 20px) * var(--at) - 50%), calc(100cqi - 4px - 100%));
+    position: absolute; inset-inline-start: 0; white-space: nowrap; line-height: 1; pointer-events: none; padding: 2px 5px; border-radius: 7px;
+    background: var(--color-track, var(--color-background-muted)); translate: var(--x) calc(-100% - 9px);
   }
-  .budget-pace-note.is-below { translate: -50% 10px; }
+  .budget-pace-note.is-below { translate: var(--x) 10px; }
 
-  .budget-axis { position: relative; display: flex; justify-content: space-between; block-size: 18px; padding-inline: 6px; }
-  .budget-axis-today { position: absolute; inset-block-start: 0; transform: translateX(-50%); white-space: nowrap; }
+  .budget-axis { position: relative; display: flex; justify-content: space-between; block-size: 18px; padding-inline: 6px; container-type: inline-size; }
+  /* Right under its dot. */
+  .budget-axis-today {
+    --w: calc(100cqi + 12px); position: absolute; inset-block-start: 0; inset-inline-start: 0; white-space: nowrap; display: grid; /* on one line with the numbers */
+    translate: clamp(0px, calc(10px + (var(--w) - 20px) * var(--at) - 50%), calc(var(--w) - 100%)) 0;
+  }
   .budget-axis > :last-child:not(.budget-axis-today) { margin-inline-start: auto; }
 
   .budget-key-line { display: inline-block; inline-size: 18px; border-block-start: 2px dashed var(--color-text-secondary); opacity: .7; flex: none; }

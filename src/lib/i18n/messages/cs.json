@@ -3315,6 +3315,7 @@
   "When you spend": "Výdaje den po dni",
   "Balances": "Vyrovnání",
   "Nothing spent that month.": "Ten měsíc se nic neutratilo.",
+  "Nothing spent yet this month.": "Tento měsíc se zatím nic neutratilo.",
   "A usual month comes to {amount}": "Obvyklý měsíc vyjde na {amount}",
   "About {amount} of it is day-to-day.": "Asi {amount} z toho jsou běžné výdaje.",
   "Last month stayed inside the budget.": "Minulý měsíc se vešel do rozpočtu.",

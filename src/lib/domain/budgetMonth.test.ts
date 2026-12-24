@@ -59,6 +59,18 @@ describe("one month of a budget", () => {
     expect(m.isOver).toBe(false);
   });
 
+  it("knows what a usual month comes to, and how much of it is not rent or bills", () => {
+    // The last three months count, as for every "usually" on the page: August's sofa says nothing about them.
+    const before = [cost("Sofa", "me", 5000, "2026-08-02"), ...["2026-09", "2026-10", "2026-11"].flatMap((m, i) => [cost("Rent", "me", 1200, `${m}-01`), cost("Energy", "jamie", 150, `${m}-04`), cost("Groceries", "jamie", 300 + 30 * i, `${m}-09`)])];
+    const m = read({ expenses: [...before, ...DECEMBER] });
+    expect(m.usualMinor).toBe(168000);
+    expect(m.usualFlexMinor).toBe(33000);
+    expect(m.rows.reduce((n, r) => n + (r.usualMinor ?? 0), 0)).toBe(m.usualMinor);
+    // Without rent or bills in the budget there is nothing to tell apart, without earlier months nothing usual.
+    expect(read({ expenses: [...before, ...DECEMBER], lines: LINES.slice(2) }).usualFlexMinor).toBeNull();
+    expect(read()).toMatchObject({ usualMinor: null, usualFlexMinor: null });
+  });
+
   it("gives nothing for a cost whose split is damaged, instead of a wrong sum", () => {
     const broken = { ...DECEMBER[0], shares: [{ memberId: "me", amountMinor: 1 }] };
     expect(readMonth({ expenses: [broken], currency: "EUR", month: "2026-12", today: "2026-12-24", budgetMinor: 190000, lines: LINES, memberIds: PAIR })).toBeNull();

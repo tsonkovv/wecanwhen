@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import { HStack } from "@astryxdesign/core/HStack";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
@@ -27,13 +28,12 @@ export function PaceChart({ daily, before, day, isPast, ceiling, fmt, ceilingLab
   const pts = cum.slice(0, day + 1).map((v, d) => `${X(d).toFixed(2)},${Y(v).toFixed(2)}`);
   const area = `M0,96 L${pts.join(" L")} L${X(day).toFixed(2)},96 Z`;
   const paceOver = paceEnd > ceiling;
-  const nowX = Math.min(86, Math.max(14, X(day)));
   // Too close to the top, or the plan's line would run through it: the label goes under the dot.
   const nearCeiling = Y(now) < 40 || (Y(ceiling) < Y(now) && Y(ceiling) > Y(now) - 27);
-  const at = (x: number) => `calc(10px + (100% - 20px) * ${(x / 100).toFixed(4)})`; // the svg sits 10px in from each side
+  const at = { "--at": day / days } as CSSProperties;
   return (
     <VStack gap={1}>
-      <span className={`budget-pace${paceOver ? " is-over" : ""}`} role="img" aria-label={label}>
+      <span className={`budget-pace${paceOver ? " is-over" : ""}`} style={at} role="img" aria-label={label}>
         <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden>
           {then && <polyline className="budget-pace-before" points={then.map((v, d) => `${((100 * d) / (then.length - 1)).toFixed(2)},${Y(v).toFixed(2)}`).join(" ")} vectorEffect="non-scaling-stroke" />}
           <line className="budget-pace-ceiling" x1="0" x2="100" y1={Y(ceiling)} y2={Y(ceiling)} vectorEffect="non-scaling-stroke" />
@@ -41,15 +41,16 @@ export function PaceChart({ daily, before, day, isPast, ceiling, fmt, ceilingLab
           {showPace && <line className="budget-pace-ahead" x1={X(day)} y1={Y(now)} x2="100" y2={Y(paceEnd)} vectorEffect="non-scaling-stroke" />}
           <polyline className="budget-pace-line" points={pts.join(" ")} vectorEffect="non-scaling-stroke" />
         </svg>
-        <span className="budget-pace-dot" style={{ insetInlineStart: at(X(day)), insetBlockStart: `${Y(now)}%` }} aria-hidden />
-        <span className={`budget-pace-note${nearCeiling ? " is-below" : ""}`} style={{ insetInlineStart: at(nowX), insetBlockStart: `${Y(now)}%` }} aria-hidden>
+        <span className="budget-pace-dot" style={{ insetBlockStart: `${Y(now)}%` }} aria-hidden />
+        <span className={`budget-pace-note${nearCeiling ? " is-below" : ""}`} style={{ insetBlockStart: `${Y(now)}%` }} aria-hidden>
           <Text type="supporting" weight="semibold" hasTabularNumbers>{isPast ? tr("{amount} spent", { amount: fmt(now) }) : tr("{amount} so far", { amount: fmt(now) })}</Text>
         </span>
       </span>
-      <span className="budget-axis" aria-hidden>
-        {(isPast || day > 3) && <Text type="supporting" color="secondary">1</Text>}
-        {!isPast && <span className="budget-axis-today" style={{ insetInlineStart: `${(100 * (day - 0.5)) / days}%` }}><Text type="supporting" weight="semibold">{tr("Today")}</Text></span>}
-        {(isPast || day < days - 3) && <Text type="supporting" color="secondary">{days}</Text>}
+      <span className="budget-axis" style={at} aria-hidden>
+        {/* The ends give way to "Today" when it comes near them. */}
+        {(isPast || day > 4) && <Text type="supporting" color="secondary">1</Text>}
+        {!isPast && <span className="budget-axis-today"><Text type="supporting" weight="semibold">{tr("Today")}</Text></span>}
+        {(isPast || day < days - 6) && <Text type="supporting" color="secondary">{days}</Text>}
       </span>
       {/* The dashed lines are named in a key under the chart, so no label ever sits on another. */}
       <HStack gap={3} wrap="wrap" aria-hidden>

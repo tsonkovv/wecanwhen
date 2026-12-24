@@ -55,7 +55,7 @@ export function BudgetHero({ b, earlier, later, onAdd }: { b: BudgetRead; earlie
             ceiling={plan}
             fmt={whole}
             ceilingLabel={flexes ? tr("{amount} for day-to-day", { amount: whole(plan) }) : tr("{amount} budget", { amount: whole(plan) })}
-            label={flexes ? tr("{month}: {spent} of {plan} for day-to-day spent so far, about {amount} a day left", { month, spent: fmt(m.flexSpentMinor), plan: fmt(plan), amount: whole(m.perDayMinor ?? 0) }) : tr("{month}: spent {spent} of {plan}", { month, spent: fmt(m.spentMinor), plan: fmt(plan) })}
+            label={flexes ? tr("{month}: {spent} of {plan} for day-to-day spent so far, about {amount} a day left", { month, spent: fmt(m.flexSpentMinor), plan: fmt(plan), amount: whole(m.perDayMinor ?? Math.max(0, plan - m.flexSpentMinor)) }) : tr("{month}: spent {spent} of {plan}", { month, spent: fmt(m.spentMinor), plan: fmt(plan) })}
           />
         )}
         {notes.length > 0 && (

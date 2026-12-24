@@ -3067,6 +3067,7 @@
   "When you spend": "Разходи ден по ден",
   "Balances": "Баланс",
   "Nothing spent that month.": "През онзи месец не е похарчено нищо.",
+  "Nothing spent yet this month.": "Този месец още не е похарчено нищо.",
   "A usual month comes to {amount}": "Обичайният месец излиза {amount}",
   "About {amount} of it is day-to-day.": "Около {amount} от това са ежедневни разходи.",
   "Last month stayed inside the budget.": "Миналият месец се вмести в бюджета.",

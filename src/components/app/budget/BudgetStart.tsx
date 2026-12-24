@@ -16,7 +16,7 @@ import type { BudgetRead } from "./read";
 
 /** No budget yet: what it is for, and one tap to take over what the months so far came to. */
 export function BudgetStart({ b, onSet, isQuiet = false }: { b: BudgetRead; onSet: () => void; /** The screen's main action is another one (the page: Add a cost). */ isQuiet?: boolean }) {
-  const usual = b.m?.usualMinor;
+  const usual = Math.round((b.m?.usualMinor ?? 0) / 100) * 100; // a plan is a round figure: €1,347, not €1,346.67
   return (
     <Card padding={4}>
       <VStack gap={3}>
@@ -28,7 +28,7 @@ export function BudgetStart({ b, onSet, isQuiet = false }: { b: BudgetRead; onSe
           </VStack>
         </HStack>
         <HStack gap={2} wrap="wrap">
-          {usual ? <Button variant="secondary" label={tr("Use your usual {amount}", { amount: b.fmt(usual) })} onClick={() => { actions.setBudget(b.sp.id, b.currency, usual); haptic("success"); }} /> : null}
+          {usual > 0 ? <Button variant="secondary" label={tr("Use your usual {amount}", { amount: b.fmt(usual) })} onClick={() => { actions.setBudget(b.sp.id, b.currency, usual); haptic("success"); }} /> : null}
           <Button variant={isQuiet ? "secondary" : "primary"} label={tr("Set a budget")} onClick={onSet} />
         </HStack>
       </VStack>

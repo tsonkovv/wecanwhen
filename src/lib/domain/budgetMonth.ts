@@ -19,8 +19,10 @@ export interface BudgetMonth {
   /** Below 0 = over budget. */
   leftMinor: number;
   isOver: boolean;
-  /** A month here usually comes to this; null without earlier months. */
+  /** A month here usually comes to this (the last three that had costs); null without earlier months. */
   usualMinor: number | null;
+  /** The part of it that isn't rent or bills; null without earlier months, or without such lines to set aside. */
+  usualFlexMinor: number | null;
   /** The budget's own lines; `rows` is what went on each, with "Other" when a cost matches none. */
   lines: readonly BudgetCategory[];
   rows: CategoryScore[];
@@ -65,6 +67,7 @@ export function readMonth(input: {
     leftMinor: budgetMinor - spentMinor,
     isOver,
     usualMinor: score.usualSpentMinor,
+    usualFlexMinor: score.usualSpentMinor === null || !fixed.length ? null : Math.max(0, score.usualSpentMinor - fixed.reduce((n, r) => n + (r.usualMinor ?? 0), 0)),
     lines, rows, fixedIds, flexPlanMinor, flexSpentMinor,
     perDayMinor: flexes && daysLeft > 1 ? Math.max(0, Math.floor((flexPlanMinor - flexSpentMinor) / daysLeft)) : null,
     basis: flexes ? "day-to-day" : "whole",

@@ -208,6 +208,94 @@ async function starting(b) {
   await empty.ctx.close();
 }
 
+// ---------- with Pro: a longer history than the bars show, a month that has just begun, its last day ----------
+async function otherDays(b) {
+  // Costs since March, no budget yet.
+  const { ctx, p, errors, home } = await open(b, { change: `
+    const one = d.expenses.find((e) => e.title === 'Rent');
+    const groceries = (month, euros) => ({ ...one, id: 'old-' + month, title: 'Groceries', date: '2026-' + month + '-10', totalMinor: euros * 100, shares: one.shares.map((x) => ({ ...x, amountMinor: euros * 50 })) });
+    d.expenses.push(...['03', '04', '05', '06', '07', '08', '09'].map((month, i) => groceries(month, 100 + 100 * i)));
+    d.budgets = [];` });
+  await p.goto(`${B}/app/budget?space=${home}`);
+  const hero = p.getByTestId('budget-hero'), months = p.getByTestId('budget-months');
+  await hero.waitFor();
+  const usual = async () => (await text(p.getByRole('button', { name: /^Use your usual/ }))).match(/€[\d,]+/)[0];
+  const first = await usual();
+  ok((await text(months)).includes(`A usual month comes to ${first}`), `one usual month on the page, whoever says it (${first}; ${(await text(months)).slice(0, 60)})`);
+  const name = hero.locator('.budget-turn > .astryx-text');
+  const walk = async (label) => {
+    const button = hero.getByRole('button', { name: label }), seen = [];
+    while (await button.isEnabled()) {
+      const was = await name.innerText();
+      await button.tap();
+      await p.waitForFunction((w) => document.querySelector('.budget-turn > .astryx-text').textContent !== w, was);
+      seen.push(await name.innerText());
+    }
+    return seen.join(' ');
+  };
+  const back = await walk('Earlier month');
+  ok(back === 'November October September August July June May April March', `the arrows go back to the first month with a cost (${back})`);
+  ok(await usual() === first, 'what is usual is about now, whichever month you look at');
+  const on = await walk('Later month');
+  ok(on === 'April May June July August September October November December', `and come back a month at a time, also from before the bars (${on})`);
+  ok(!errors.length, `longer history: no page errors ${errors.join(' | ')}`);
+  await ctx.close();
+
+  // The last day of the month, then the first of the next.
+  const turn = await open(b);
+  const at = async (day) => { await turn.p.clock.setFixedTime(new Date(`${day}T10:00:00+01:00`)); await turn.p.goto(`${B}/app/budget?space=${turn.home}`); await turn.p.getByTestId('budget-hero').waitFor(); };
+  await at('2026-12-31');
+  const last = turn.p.getByTestId('budget-hero');
+  // How far "Today" under the chart is inside it, left and right, and its middle from the dot it names.
+  const mark = () => turn.p.evaluate(() => { const [t, c, d] = ['.budget-axis-today', '.budget-pace', '.budget-pace-dot'].map((x) => document.querySelector(x).getBoundingClientRect()); return [t.left - c.left, c.right - t.right, Math.abs(t.left + t.width / 2 - d.left - d.width / 2)].map(Math.round); });
+  const ends = [await mark()];
+  const spoken = await last.locator('.budget-pace[role="img"]').getAttribute('aria-label');
+  ok(/€365 left last day of December/.test(await text(last)) && /about €360 a day left/.test(spoken), `last day: the chart speaks of what today can still take (${spoken})`);
+  await at('2027-01-01');
+  ends.push(await mark());
+  await at('2026-12-15');
+  const middle = await mark();
+  ok(ends.flatMap((x) => x.slice(0, 2)).every((x) => x >= 0) && middle[2] <= 1, `"Today" stays under the chart on the first and the last day, and right under its dot in between (${JSON.stringify([...ends, middle])})`);
+  await at('2027-01-01');
+  ok(await turn.p.getByText('Nothing spent yet this month.').count() === 1 && await turn.p.getByText('Nothing spent that month.').count() === 0, 'first day: a month that has just begun is this month, not that one');
+  await turn.p.getByTestId('budget-lines').getByRole('button', { name: /^Groceries:/ }).tap();
+  const line = turn.p.getByRole('dialog', { name: 'Groceries' });
+  await line.getByRole('button', { name: 'Add a cost to Groceries' }).waitFor();
+  ok(await line.getByText('Nothing spent yet this month.').count() === 1, 'and so says a line with nothing on it');
+  await turn.p.waitForTimeout(500);
+  await line.getByRole('button', { name: /^November/ }).tap();
+  ok(await line.getByText(/^Nothing spent/).count() === 0, 'until a month with costs is opened');
+  ok(!turn.errors.length, `turn of the month: no page errors ${turn.errors.join(' | ')}`);
+  await turn.ctx.close();
+}
+
+// ---------- with Pro: five figures on the narrowest phone ----------
+async function bigMoney(b) {
+  const { ctx, p, errors, home } = await open(b, { lang: 'pl', viewport: { width: 320, height: 640 }, change: `
+    const czk = (x, ...keys) => { for (const k of keys) x[k] *= 25; };
+    d.expenses.forEach((e) => { e.currency = 'CZK'; czk(e, 'totalMinor'); e.shares.forEach((x) => czk(x, 'amountMinor')); });
+    d.budgets.forEach((x) => { x.currency = 'CZK'; czk(x, 'monthlyMinor'); x.categories.forEach((c) => czk(c, 'plannedMinor')); });` });
+  // How far an amount written on a chart is inside it, left and right.
+  const room = (label, chart) => p.evaluate(([l, c]) => { const a = document.querySelector(l).getBoundingClientRect(), r = document.querySelector(c).getBoundingClientRect(); return [Math.round(a.left - r.left), Math.round(r.right - a.right)]; }, [label, chart]);
+  const seen = [];
+  for (const day of ['01', '03', '15', '24', '29', '31']) {
+    await p.clock.setFixedTime(new Date(`2026-12-${day}T10:00:00+01:00`));
+    await p.goto(`${B}/app/budget?space=${home}`);
+    await p.getByTestId('budget-hero').waitFor();
+    seen.push([day, ...await room('.budget-pace-note', '.budget-pace')]);
+  }
+  ok(seen.every(([, l, r]) => l >= 0 && r >= 0), `the running total is written inside its chart on any day (${JSON.stringify(seen)})`);
+  const bars = p.getByTestId('budget-months').locator('.month-bar'), written = [];
+  for (let i = 0; i < await bars.count(); i++) {
+    await bars.nth(i).tap();
+    await p.waitForFunction((n) => document.querySelectorAll('.month-bar')[n].querySelector('.month-bar-amount'), i);
+    written.push(await room('.month-bar-amount', '.month-bars'));
+  }
+  ok(written.length > 1 && written.every(([l, r]) => l >= 0 && r >= 0), `and so is each month's amount above its bar (${JSON.stringify(written)})`);
+  ok(!errors.length, `big amounts: no page errors ${errors.join(' | ')}`);
+  await ctx.close();
+}
+
 // ---------- a desktop window ----------
 async function sideBySide(b) {
   const { ctx, p, errors, home } = await open(b, { viewport: { width: 1280, height: 860 }, isMobile: false, hasTouch: false });
@@ -324,6 +412,8 @@ async function orderAndReminder(b) {
     await editing(b, false);
     await editing(b, true);
     await starting(b);
+    await otherDays(b);
+    await bigMoney(b);
     await sideBySide(b);
   } else {
     await free(b);

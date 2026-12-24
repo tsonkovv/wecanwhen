@@ -28,10 +28,10 @@ export function MonthBars({ bars, shown, running, planMinor, hue, fmt, onShow, l
   return (
     <div className="month-bars" role="group" aria-label={label} data-hue={hue} style={{ "--n": bars.length, "--plan": planMinor / top } as CSSProperties}>
       {planMinor > 0 && <span className="month-bars-plan" aria-hidden />}
-      {bars.map((b) => {
+      {bars.map((b, i) => {
         const amount = b.month === running ? tr("{amount} so far", { amount: fmt(b.minor) }) : fmt(b.minor);
         return (
-          <button key={b.month} type="button" {...pressable} className="month-bar" aria-pressed={b.month === shown} aria-label={`${monthName(b.month)}: ${amount}`} style={{ "--h": b.minor / top, "--flex": (b.minor - (b.fixedMinor ?? 0)) / top } as CSSProperties} onClick={() => onShow(b.month)}>
+          <button key={b.month} type="button" {...pressable} className="month-bar" aria-pressed={b.month === shown} aria-label={`${monthName(b.month)}: ${amount}`} style={{ "--i": i, "--h": b.minor / top, "--flex": (b.minor - (b.fixedMinor ?? 0)) / top } as CSSProperties} onClick={() => onShow(b.month)}>
             <span className="month-bar-plot" aria-hidden>
               <span className="month-bar-fill is-fixed" />
               <span className="month-bar-fill" />
