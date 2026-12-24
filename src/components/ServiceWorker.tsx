@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { tr } from "@/lib/i18n";
-import { keepAppOffline } from "@/lib/offlineApp";
+import { keepAppOffline, keepInstalledAppOffline } from "@/lib/offlineApp";
 
 const UPDATE_CHECK_MS = 60 * 60 * 1000;
 let updateRequested = false;
@@ -41,6 +41,7 @@ export function ServiceWorker() {
     // Installed from a public page (browser menu or prompt): keep the app for its first launch,
     // which may be offline (WCW-225).
     window.addEventListener("appinstalled", keepAppOffline);
+    keepInstalledAppOffline();
 
     navigator.serviceWorker
       .register("/sw.js", { scope: "/", updateViaCache: "none" })

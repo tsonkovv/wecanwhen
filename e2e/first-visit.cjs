@@ -7,6 +7,8 @@
 //     caches all of the app, and it opens offline, pages not visited included.
 //  3. The analytics files listed in sw.js are never requested, by a page or the worker (nobody says
 //     Yes here; after a Yes: e2e/posthog.cjs on the PostHog build).
+// Offline, a page the worker does not hold shows the offline page, which offers the planner only
+// when this device has it (after 1, it does not; after 2, its button opens the cached app).
 // No request routing: it would turn off the browser's HTTP cache, which (1) relies on. The suite
 // serves out/ itself to see what reaches the server.
 //   Run: node e2e/first-visit.cjs   (after npm run build:release)
@@ -29,6 +31,7 @@ const size = (u) => { try { return fs.statSync(path.join(OUT, u === '/offline' ?
 const kb = (n) => `${(n / 1024).toFixed(1)} KB`;
 const isApp = (u) => u === '/app' || u.startsWith('/app/');
 const NOT_OFFLINE = 'isn’t available offline';
+const PLANNER = 'Open my planner';
 
 (async () => {
   const { startServer } = await import(pathToFileURL(path.resolve('scripts/serve-static.mjs')).href);
@@ -73,6 +76,11 @@ const NOT_OFFLINE = 'isn’t available offline';
     for (const k of await caches.keys()) if (k.startsWith(`wcw-${kind}-`)) return (await (await caches.open(k)).keys()).map((r) => new URL(r.url).pathname);
     return [];
   }, kind);
+  // Offline, a page the worker does not hold (the privacy page): the offline page.
+  async function offlinePage(V) {
+    await V.p.goto(B + '/privacy').catch(() => {});
+    return V.p.getByText(NOT_OFFLINE).first().waitFor({ timeout: 10000 }).then(() => true, () => false);
+  }
   async function opensOffline(V, label) {
     await V.ctx.setOffline(true);
     for (const u of ['/app/calendar', '/app/budget', '/app']) {
@@ -80,6 +88,14 @@ const NOT_OFFLINE = 'isn’t available offline';
       const h1 = await V.p.locator('h1').first().waitFor({ state: 'visible', timeout: 10000 }).then(() => true, () => false);
       ok(h1 && !(await V.p.getByText(NOT_OFFLINE).count()), `${label}, offline: ${u} opens from the cache`);
     }
+    ok(await offlinePage(V), `${label}, offline: a page it does not hold shows the offline page`);
+    const button = V.p.getByRole('link', { name: PLANNER });
+    await button.waitFor({ timeout: 5000 }).catch(() => {});
+    ok(await button.isVisible(), `${label}, offline: the offline page offers the planner`);
+    await button.click();
+    await V.p.waitForURL((u) => u.pathname === '/app', { timeout: 10000 }).catch(() => {});
+    const h1 = await V.p.locator('h1').first().waitFor({ state: 'visible', timeout: 10000 }).then(() => true, () => false);
+    ok(h1 && !(await V.p.getByText(NOT_OFFLINE).count()), `${label}, offline: its button opens the app from the cache`);
     await V.ctx.setOffline(false);
   }
 
@@ -103,6 +119,15 @@ const NOT_OFFLINE = 'isn’t available offline';
       ok(shell.length === 1 && shell[0] === '/offline', `${entry}: the page cache holds only the offline page`);
       ok(!(await cacheOf(V.p, 'static')).some((u) => NEVER.includes(u)), `${entry}: no analytics file in the cache`);
       ok(!V.errors.length, `${entry}: no page errors ${V.errors.join(' | ')}`);
+      if (locale === 'en-US') {
+        // The planner was never opened here: the offline page doesn't offer it (its button would
+        // lead back to the offline page).
+        await V.ctx.setOffline(true);
+        ok(await offlinePage(V), `${entry}, offline: a page it does not hold shows the offline page`);
+        const gone = await V.p.getByRole('link', { name: PLANNER }).waitFor({ state: 'detached', timeout: 5000 }).then(() => true, () => false);
+        ok(gone && !(await V.p.getByText('Your planner is').count()), `${entry}, offline: the offline page offers no planner this device doesn't have`);
+        await V.ctx.setOffline(false);
+      }
       await V.ctx.close();
     }
 

@@ -118,10 +118,22 @@ describe("analytics files the service worker never caches ahead (WCW-225)", () =
     expect(analyticsChunks(d)).toEqual(["/_next/static/chunks/ph-core.js", "/_next/static/chunks/ph-errors.js", "/_next/static/chunks/ph-part.js"]);
   });
 
-  it("the sw.js version does not depend on the list, only on the files", () => {
-    const a = site({ "_next/static/chunks/ph.js": MARK, "_next/static/chunks/boot.js": loader("ph.js") });
-    const b = site({ "_next/static/chunks/ph.js": MARK, "_next/static/chunks/boot.js": loader("ph.js") });
-    expect(stamp(a, { version: "1.2.3", commit: "x", builtAt: "t" }).swVersion).toBe(stamp(b, { version: "1.2.3", commit: "x", builtAt: "t" }).swVersion);
+  it("a chunk that analytics code loads is analytics too, whatever lists inside analytics chunks say", () => {
+    // posthog-js in parts that load more parts: the list inside ph-core.js runs only after a Yes.
+    const d = site({
+      "_next/static/chunks/boot.js": loader("ph-core.js", "ph-shared.js"),
+      "_next/static/chunks/ph-core.js": MARK + loader("ph-shared.js", "ph-lazy.js"),
+      "_next/static/chunks/ph-shared.js": "shared part",
+      "_next/static/chunks/ph-lazy.js": "lazy part",
+    });
+    expect(analyticsChunks(d)).toEqual(["/_next/static/chunks/ph-core.js", "/_next/static/chunks/ph-lazy.js", "/_next/static/chunks/ph-shared.js"]);
+  });
+
+  it("the sw.js version does not depend on the list: stamping again gives the same version", () => {
+    const d = site({ "_next/static/chunks/ph.js": MARK, "_next/static/chunks/boot.js": loader("ph.js") });
+    const first = stamp(d, { version: "1.2.3", commit: "x", builtAt: "t" });
+    expect(readFileSync(join(d, "sw.js"), "utf8")).toContain('const NEVER = new Set(["/_next/static/chunks/ph.js"]);');
+    expect(stamp(d, { version: "1.2.3", commit: "x", builtAt: "t" }).swVersion).toBe(first.swVersion);
   });
 
   it("stops the build when a page or a non-loader names one, or posthog-js changed", () => {

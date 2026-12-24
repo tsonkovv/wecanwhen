@@ -71,7 +71,8 @@ export function analyticsChunks(dir, { required = false } = {}) {
     grew = false;
     for (const list of lists.filter((l) => l.names.some((n) => marked.has(n)))) {
       for (const n of list.names) {
-        const elsewhere = namedBy(n) || lists.some((o) => o.names.includes(n) && !o.names.some((x) => marked.has(x)));
+        // A list inside an analytics chunk is analytics code too: it runs only after a Yes.
+        const elsewhere = namedBy(n) || lists.some((o) => !marked.has(o.in) && o.names.includes(n) && !o.names.some((x) => marked.has(x)));
         if (!marked.has(n) && !elsewhere) {
           marked.add(n);
           grew = true;

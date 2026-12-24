@@ -13,3 +13,15 @@ export function keepAppOffline(): void {
     })
     .catch(() => {});
 }
+
+/**
+ * Opened from the Home Screen: the app is installed, whichever page it was added from (iOS has no
+ * appinstalled event, and gives a Home Screen app its own storage), so keep it for offline launches.
+ */
+export function keepInstalledAppOffline(): void {
+  const standalone =
+    matchMedia("(display-mode: standalone)").matches ||
+    matchMedia("(display-mode: fullscreen)").matches ||
+    (navigator as Navigator & { standalone?: boolean }).standalone === true;
+  if (standalone) keepAppOffline();
+}

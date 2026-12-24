@@ -66,7 +66,7 @@ Whichever option deploys, the *live* job only goes green when the site serves th
 - `scripts/stamp-release.mjs` writes `VERSION` in `sw.js` as `<version>-<content hash>`. Any change to any shipped file produces a new service worker; an identical rebuild does not. Nobody has to remember to bump it.
 - `.htaccess` serves `sw.js` with `no-store` and HTML, the manifest and `version.json` with `no-cache`, so phones see new releases at once; hashed `/_next/static/*` files are immutable.
 - The app checks for a new release when it returns to the foreground (at most hourly) and shows “A new version of WeCanWhen is ready. Your plans stay on this device.” with **Update**. Nothing swaps mid-session.
-- On a device where the app has been opened, the new worker precaches every app page and its scripts, so the app works offline straight after an update, then deletes only its own older `wcw-*` caches. A device that only visited public pages gets the offline page only; analytics files are never precached (WCW-225, WCW-D139).
+- On a device where the app has been opened, the new worker precaches every app page and its scripts, so the app works offline straight after an update, then deletes only its own older `wcw-*` caches. A device that has only visited public pages since WCW-225 gets the offline page only; a device that ran an earlier version keeps the whole app. Analytics files are never precached (WCW-225, WCW-D139).
 - The service worker never touches on-device data, and the guard fails a build whose `sw.js` mentions `localStorage` or deletes IndexedDB.
 - The manifest `id` (`/app`) and `scope` (`/`) must never change: changing them makes phones treat it as a different app (reinstall, data left behind). The guard and the smoke test enforce both.
 - `e2e/update.cjs` proves the whole path in CI on every PR: install, create data, publish a new worker, update, data byte-identical, old caches gone, an unvisited page works offline; then the same for a rollback.
@@ -92,6 +92,7 @@ Release order for schema changes (expand/contract): 1) apply the additive migrat
 1. Founder: **Actions → Rollback release branch → Run workflow** on `main`, with the tag to restore (e.g. `v0.3.1`) and a reason.
 2. It puts that tag's exact files on `release` as a new commit (nothing rebuilt, history kept), re-checks them with the guard, and waits for wecanwhen.app to serve that version.
 3. Installed apps update to the restored version the normal way; data stays.
+   Restoring a release from before WCW-225 also restores its service worker, which downloads the whole app, analytics files included, on every first visit until the next release: /privacy's "PostHog is not even loaded" is then not true for the files on the device. Prefer a tag from WCW-225 on, or fix forward.
 4. Fix forward on `main`, then release a new version. The next Release continues from the highest tag, so it is always newer than anything served before.
 Without Hostinger auto-deploy, deploy the restored tag's archive from its GitHub Release (releases before 0.3.2 have none: `git archive vX.Y.Z` gives the same tree).
 Database migrations are not reverted; see expand/contract above.

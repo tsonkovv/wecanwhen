@@ -20,13 +20,20 @@ const ok = (c, m) => { console.log(`${c ? '✓' : '✗'} ${m}`); if (!c) failed+
   p.on('pageerror', (e) => errors.push(e.message));
   // Resource failures are judged by type below; the matching console line is not counted twice.
   p.on('console', (m) => { if (m.type() === 'error' && !m.text().startsWith('Failed to load resource')) errors.push(m.text()); });
-  // Requests the service worker makes while installing (it precaches every page and script).
+  // Requests the service worker makes: opening the app makes it cache every page and script
+  // (releases before WCW-225 did that while installing, on any page).
   const swPending = new Set();
   const swFailed = [];
   let swDone = 0;
   const swPath = (r) => new URL(r.url()).pathname;
   ctx.on('request', (r) => { if (r.serviceWorker()) swPending.add(swPath(r)); });
-  ctx.on('requestfinished', (r) => { if (r.serviceWorker()) { swPending.delete(swPath(r)); swDone++; } });
+  ctx.on('requestfinished', async (r) => {
+    if (!r.serviceWorker()) return;
+    swPending.delete(swPath(r));
+    swDone++;
+    const status = (await r.response().catch(() => null))?.status() ?? 0;
+    if (status >= 400) swFailed.push(`${swPath(r)} (${status})`);
+  });
   ctx.on('requestfailed', (r) => { if (r.serviceWorker()) { swPending.delete(swPath(r)); swFailed.push(`${swPath(r)} (${r.failure()?.errorText})`); } });
   const broken = [];
   const missingImages = [];
@@ -72,7 +79,7 @@ const ok = (c, m) => { console.log(`${c ? '✓' : '✗'} ${m}`); if (!c) failed+
   // A version from before that (a rollback) caches everything while installing and gives no answer.
   const swText = await p.evaluate(() => fetch('/sw.js', { cache: 'no-store' }).then((r) => r.text(), () => ''));
   if (swText.includes('APP_OPENED')) {
-    const cached = await p.evaluate(() => new Promise((res) => {
+    const appOpened = () => p.evaluate(() => new Promise((res) => {
       setTimeout(() => res(null), 60000);
       navigator.serviceWorker.ready.then((reg) => {
         const ch = new MessageChannel();
@@ -80,6 +87,14 @@ const ok = (c, m) => { console.log(`${c ? '✓' : '✗'} ${m}`); if (!c) failed+
         reg.active.postMessage({ type: 'APP_OPENED' }, [ch.port2]);
       });
     }));
+    let cached = await appOpened();
+    if (cached !== true) {
+      // A download that failed once (a dropped connection) is fetched again, alone, on the next ask.
+      console.log(`  the app was not cached on the first ask (${cached}); worker downloads: ${swDone} finished, ${swFailed.length} failed, ${swPending.size} still open`);
+      for (const f of swFailed.slice(0, 10)) console.log(`    failed: ${f}`);
+      cached = await appOpened();
+      if (cached === true) console.log('  cached on the second ask');
+    }
     ok(cached === true, `the app is cached for offline use (${cached})`);
   }
 
