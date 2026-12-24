@@ -1,6 +1,7 @@
 /** The budget's figures as sentences (WCW-089, WCW-150), shared by the page and its short version. */
 import type { IconName } from "@/components/Icon";
-import type { BudgetNote } from "@/lib/domain/budget";
+import { notable, type BudgetNote } from "@/lib/domain/budget";
+import type { GoalScore } from "@/lib/domain/budgetGoals";
 import { list, tr, trn } from "@/lib/i18n";
 import { monthName, type BudgetRead } from "./read";
 
@@ -52,4 +53,31 @@ export function noteText(n: BudgetNote, { lineName, fmt, whole }: BudgetRead): {
     case "pace":
       return null; // the chart draws the pace, labelled
   }
+}
+
+/** How a spend goal is doing (WCW-227), in words that stand on their own: colour only repeats them. */
+export function goalText(g: GoalScore, { fmt, whole }: BudgetRead): { icon: IconName; text: string; warn: boolean } {
+  switch (g.state) {
+    case "on-track": return { icon: "check", warn: false, text: tr("On track, {amount} left", { amount: fmt(g.leftMinor) }) };
+    case "fast": return { icon: "flag", warn: true, text: tr("Heading for about {amount}", { amount: whole(g.endMinor!) }) };
+    case "met": return { icon: "check", warn: false, text: g.leftMinor ? tr("Kept, {amount} under", { amount: fmt(g.leftMinor) }) : tr("Kept") };
+    case "none": return { icon: "minus", warn: false, text: tr("No costs that month") };
+    case "over": case "missed": return { icon: "flag", warn: true, text: tr("{amount} over the goal", { amount: fmt(-g.leftMinor) }) };
+  }
+}
+
+/** This month against a usual one by the same day; empty when there is nothing to compare with. */
+export function goalUsual(g: GoalScore, { whole }: BudgetRead): string {
+  if (g.usualByNowMinor === null || g.usualMinor === null) return "";
+  const off = g.spentMinor - g.usualByNowMinor;
+  if (!notable(off, g.usualMinor)) return tr("About as much as usual by now.");
+  return off > 0 ? tr("{amount} more than usual by now.", { amount: whole(off) }) : tr("{amount} less than usual by now.", { amount: whole(-off) });
+}
+
+/** How the finished months did against the goal, also those from before it was set; empty without any. */
+export function goalPast({ kept, months }: GoalScore, now: string): string {
+  if (!kept.of) return "";
+  if (kept.of > 1) return trn(kept.of, "Under it in {under} of the last {n} month", "Under it in {under} of the last {n} months", { under: kept.under });
+  const month = monthName(months.find((x) => x.month < now && x.hasCosts)!.month);
+  return kept.under ? tr("{month} stayed under it", { month }) : tr("{month} went over it", { month });
 }

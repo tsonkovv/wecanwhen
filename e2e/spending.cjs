@@ -11,6 +11,15 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
 const text = async (l) => (await l.innerText()).replace(/\s+/g, ' ').trim();
 const data = (p) => p.evaluate(() => JSON.parse(localStorage.getItem('wcw-data-v1')));
 
+/** Only the date is moved. With Playwright's clock what glides never arrives: rows of a list that is being arranged stay invisible. */
+const startAt = (time) => {
+  const Real = Date, ahead = time - Real.now();
+  globalThis.Date = class extends Real {
+    constructor(...given) { if (given.length) super(...given); else super(Real.now() + ahead); }
+    static now() { return Real.now() + ahead; }
+  };
+};
+
 /** The sample planner on Thursday 24 December 2026, 10:00 in Prague: Home with Jamie, a budget of €1,900 and three months of costs. */
 async function open(b, { lang = 'en', change, now = '2026-12-24T10:00:00+01:00', ...opts } = {}) {
   const ctx = await quiet(b, { ...devices['iPhone 13'], locale: 'en-GB', timezoneId: 'Europe/Prague', ...opts });
@@ -18,7 +27,7 @@ async function open(b, { lang = 'en', change, now = '2026-12-24T10:00:00+01:00',
   const p = await ctx.newPage();
   const errors = [];
   p.on('pageerror', (e) => errors.push(e.message));
-  await p.clock.setFixedTime(new Date(now));
+  await p.addInitScript(startAt, new Date(now).getTime());
   await p.goto(B + '/app');
   await p.getByRole('button', { name: /demo data/i }).click();
   await p.waitForSelector('main .today-widget');
@@ -183,9 +192,169 @@ async function sorting(b) {
   await done(o, 'sorting');
 }
 
+// ---------- spend goals ----------
+/** July to December: groceries €210, 330, 250, 320, 320 and €140 so far; eating out €90, 60, 130, 80, 110 and €40 so far. */
+const HALF_A_YEAR = `
+  for (const [month, food, out] of [['2026-07', 210, 90], ['2026-08', 330, 60], ['2026-09', 250, 130]]) { cost(month + '-01', 'Rent', 1200); cost(month + '-12', 'Groceries', food); cost(month + '-20', 'Pizza', out); }
+  cost('2026-10-20', 'Pizza', 80); cost('2026-11-20', 'Pizza', 110); cost('2026-12-06', 'Pizza', 40);`;
+const goalsOf = async (p) => (await data(p)).budgets[0].goals?.map((g) => `${g.line ?? 'month'} ${g.capMinor / 100}`).join(', ');
+
+async function goals(b) {
+  const o = await open(b, { change: HALF_A_YEAR }), { p } = o;
+  const card = p.getByTestId('budget-goals');
+  // Nothing to look at yet: where a goal would help, one tap each.
+  ok(await p.getByRole('heading', { level: 2, name: 'Spend goals' }).count() === 1 && /Groceries under €270 usually €297 Eating out under €95 usually €107/.test(await text(card)), `no goal yet: two to start with, a little under what is usual (${await text(card)})`);
+  await card.getByRole('button', { name: /^Groceries under €270/ }).tap();
+  ok(await goalsOf(p) === 'groceries 270' && /Groceries €140 \/ €270 On track, €130 left/.test(await text(card)), 'one tap sets it, and it says how the month is going');
+  await p.getByRole('button', { name: 'Undo' }).tap();
+  ok(!await goalsOf(p) && await card.getByRole('button', { name: /^Groceries under €270/ }).count() === 1, 'Undo takes it off again');
+  await card.getByRole('button', { name: /^Groceries under €270/ }).tap();
+
+  // Your own: the graph and its sentence follow the amount while you choose it.
+  await p.getByRole('button', { name: 'Add a goal' }).tap();
+  const form = p.getByRole('dialog', { name: 'New spend goal' }), amount = form.getByRole('textbox', { name: /^Stay under/ });
+  await form.getByRole('group', { name: 'Goal for' }).getByRole('button', { name: 'Eating out' }).tap();
+  ok((await form.getByRole('group', { name: 'Ideas' }).getByRole('button').allInnerTexts()).map((x) => x.replace(/\s+/g, ' ').trim()).join('; ') === 'A little less €95; As usual €110; As planned €100; Your best month €60', 'amounts to choose from: a little less, the usual, the plan, the best month');
+  await amount.fill('100');
+  ok(await form.getByText('Under it in 3 of the last 5 months').count() === 1, '€100 for eating out: three of the last five months stayed under it');
+  await form.getByRole('button', { name: /^A little less/ }).tap();
+  ok(await amount.inputValue() === '95' && await form.getByText('Under it in 3 of the last 5 months').count() === 1, 'a suggestion fills the amount in');
+  await amount.fill('70');
+  ok(await form.getByText('Under it in 1 of the last 5 months').count() === 1, 'and a tighter one would have held once');
+  await amount.fill('100');
+  if (SHOTS) { await p.waitForTimeout(600); await p.screenshot({ path: `${SHOTS}/spending-goal-form.png` }); }
+  await form.getByRole('button', { name: 'Set goal' }).tap();
+  await form.waitFor({ state: 'hidden' });
+  ok(await goalsOf(p) === 'groceries 270, eating 100' && /2 of 2 on track/.test(await text(card)), 'saved, and counted: 2 of 2 on track');
+  ok(await card.getByRole('button', { name: /^Eating out: €40 \/ €100, On track/ }).locator('.goal-bar').count() === 6, 'six months beside each goal');
+
+  // A goal opens: this month against the goal and a usual month, then the months.
+  await card.getByRole('button', { name: /^Eating out:/ }).tap();
+  const goal = p.getByRole('dialog', { name: 'Eating out' });
+  ok(/December: spent €40 of €100 On track, €60 left/.test(await text(goal)) && /Under it in 3 of the last 5 months/.test(await text(goal)), 'a goal says where the month stands and how the earlier ones did');
+  const chart = goal.locator('.budget-pace[role="img"]');
+  ok(/€100 goal/.test(await text(goal)) && /a usual month/.test(await text(goal)) && await chart.locator('.budget-pace-before').count() === 1, 'its graph: this month against the goal, with a usual month behind it');
+  ok(await goal.getByRole('group', { name: 'Month by month' }).getByRole('button').count() === 6, 'and a bar for each month');
+  await p.waitForTimeout(500);
+  await goal.getByRole('button', { name: /^November/ }).tap();
+  ok(/November: spent €110 of €100 €10 over the goal/.test(await text(goal)), 'a tap on a month tells how that one went');
+  await goal.getByRole('button', { name: /^December/ }).tap();
+
+  // Spending from there, until it is over.
+  await goal.getByRole('button', { name: 'Add a cost to Eating out' }).tap();
+  const cost = costSheet(p);
+  await cost.getByRole('textbox', { name: /^Amount/ }).fill('75');
+  await cost.getByRole('button', { name: /^Add €75/ }).tap();
+  await cost.waitFor({ state: 'hidden' });
+  ok(/1 of 2 on track/.test(await text(card)) && /Eating out €115 \/ €100 €15 over the goal/.test(await text(card)), 'over the goal: said in words, not only in a colour');
+
+  // Changed, then removed and brought back.
+  await card.getByRole('button', { name: /^Eating out:/ }).tap();
+  await goal.getByRole('button', { name: 'Change goal' }).tap();
+  const change = p.getByRole('dialog', { name: 'Change the goal' });
+  ok(await change.getByRole('textbox', { name: /^Stay under/ }).inputValue() === '100', 'changing it starts from what it is');
+  await change.getByRole('textbox', { name: /^Stay under/ }).fill('150');
+  await change.getByRole('button', { name: 'Save goal' }).tap();
+  await change.waitFor({ state: 'hidden' });
+  ok(await goalsOf(p) === 'groceries 270, eating 150' && /2 of 2 on track/.test(await text(card)), 'a goal can be changed');
+  await card.getByRole('button', { name: /^Eating out:/ }).tap();
+  await goal.getByRole('button', { name: 'Remove goal' }).tap();
+  await goal.waitFor({ state: 'hidden' });
+  ok(await goalsOf(p) === 'groceries 270', 'and removed');
+  await p.getByRole('button', { name: 'Undo' }).tap();
+  ok(await goalsOf(p) === 'groceries 270, eating 150', 'and Undo brings it back');
+
+  // The whole month, from the Edit menu; it comes first.
+  await edit(p, 'Add a spend goal');
+  await form.getByRole('group', { name: 'Goal for' }).getByRole('button', { name: 'Whole month' }).tap();
+  await form.getByRole('textbox', { name: /^Stay under/ }).fill('1700');
+  await form.getByRole('button', { name: 'Set goal' }).tap();
+  await form.waitFor({ state: 'hidden' });
+  ok((await card.getByRole('listitem').allInnerTexts())[0].includes('Whole month') && /3 of 3 on track/.test(await text(card)), 'a goal for the whole month comes first');
+  if (SHOTS) { await p.waitForTimeout(400); await card.screenshot({ path: `${SHOTS}/spending-goals.png` }); }
+
+  // The month before: kept or not.
+  await p.getByTestId('budget-hero').getByRole('button', { name: 'Earlier month' }).tap();
+  await p.getByRole('heading', { level: 2, name: 'Spend goals · November' }).waitFor();
+  ok(/1 of 3 kept/.test(await text(card)) && /Eating out €110 \/ €150 Kept, €40 under/.test(await text(card)) && await p.getByRole('button', { name: 'Add a goal' }).count() === 0, `a finished month: which goals held (${await text(card)})`);
+  await done(o, 'goals');
+}
+
+// ---------- the page as you want it ----------
+const shown = (p) => p.evaluate(() => [...document.querySelectorAll('.budget-parts > *')].map((e) => /budget-(?:part-)?(\w+)/.exec(e.className)[1]).join(' '));
+async function arranging(b) {
+  const o = await open(b, { change: HALF_A_YEAR }), { p } = o;
+  ok(await shown(p) === 'hero lines goals months days people costs', `the usual order (${await shown(p)})`);
+  await edit(p, 'Arrange this page');
+  const heading = p.getByRole('heading', { level: 1, name: 'Arrange this page' });
+  await heading.waitFor();
+  const on = p.getByRole('list', { name: 'On this page, in order' }), grips = on.locator('[data-astryx-list-reorder]');
+  const order = () => on.locator('> li[data-astryx-item-key]').evaluateAll((els) => els.map((e) => e.getAttribute('data-astryx-item-key')).join(' '));
+  ok(await order() === 'lines goals months days people costs' && await p.getByText('The month stays on top.', { exact: false }).count() === 1, 'every card can move; the month stays on top');
+  if (SHOTS) await p.screenshot({ path: `${SHOTS}/spending-arrange.png`, fullPage: true });
+  // By its handle, with the mouse here and a finger on a phone.
+  const [from, to] = [await grips.nth(1).boundingBox(), await grips.nth(0).boundingBox()];
+  await p.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await p.mouse.down();
+  for (let i = 1; i <= 8; i++) await p.mouse.move(from.x + from.width / 2, from.y + from.height / 2 - ((from.y - to.y + 20) * i) / 8);
+  await p.mouse.up();
+  await p.waitForTimeout(150);
+  ok(await order() === 'goals lines months days people costs', 'drag moves a card up');
+  await p.getByRole('button', { name: 'Remove When you spend' }).tap();
+  await p.waitForTimeout(700); // the row folds away
+  ok(await order() === 'goals lines months people costs' && await p.getByRole('list', { name: 'Not on this page' }).getByText('When you spend').count() === 1, 'one can come off, and waits below');
+  await p.getByRole('button', { name: 'Done', exact: true }).tap();
+  await p.getByTestId('budget-hero').waitFor();
+  ok(await shown(p) === 'hero goals lines months people costs', 'the page follows');
+  await p.reload();
+  await p.getByTestId('budget-hero').waitFor();
+  ok(await shown(p) === 'hero goals lines months people costs' && (await data(p)).budgets[0].categories.length === 4, 'and stays that way, on this device only');
+
+  // The way back is also at the foot of the page.
+  await p.getByRole('button', { name: 'Arrange this page' }).tap();
+  await p.getByRole('button', { name: 'Remove Spend goals' }).tap();
+  await p.waitForTimeout(700);
+  await p.getByRole('button', { name: 'Done', exact: true }).tap();
+  ok(!/goals/.test(await shown(p)), 'the goals can come off too');
+  // Asking for a goal brings their card back: otherwise it would seem to do nothing.
+  await edit(p, 'Add a spend goal');
+  const form = p.getByRole('dialog', { name: 'New spend goal' });
+  await form.getByRole('textbox', { name: /^Stay under/ }).fill('250');
+  await form.getByRole('button', { name: 'Set goal' }).tap();
+  await form.waitFor({ state: 'hidden' });
+  const row = p.getByTestId('budget-goals').getByRole('button', { name: /^Groceries:/ });
+  await row.waitFor();
+  await p.waitForTimeout(700);
+  const box = await row.boundingBox(), { height } = p.viewportSize();
+  ok(await shown(p) === 'hero lines months people costs goals' && box.y > 0 && box.y + box.height < height, `a new goal brings its card back, and into view (${await shown(p)}; ${Math.round(box.y)} to ${Math.round(box.y + box.height)} of ${height} px)`);
+
+  await p.getByRole('button', { name: 'Arrange this page' }).tap();
+  await p.getByRole('button', { name: 'Use the suggested order' }).tap();
+  await p.getByRole('button', { name: 'Done', exact: true }).tap();
+  ok(await shown(p) === 'hero lines goals months days people costs', 'and one tap brings the usual order back');
+  await done(o, 'arranging');
+}
+
+// ---------- the bar you tap stays under your finger ----------
+async function steady(b) {
+  const o = await open(b, { change: HALF_A_YEAR }), { p } = o;
+  await p.addStyleTag({ content: '* { overflow-anchor: none !important; }' }); // not every phone's browser holds the place by itself
+  const chart = p.getByTestId('budget-months').locator('.month-bars'), bars = chart.locator('.month-bar'), moved = []; // the chart, as a bar gives under the finger
+  await p.evaluate(() => { const c = document.querySelector('[data-testid="budget-months"]').getBoundingClientRect(); window.scrollBy(0, c.top - 200); });
+  for (const i of [3, 0, 5, 2]) {
+    const was = (await chart.boundingBox()).y;
+    await bars.nth(i).tap();
+    await p.waitForFunction((n) => document.querySelectorAll('[data-testid="budget-months"] .month-bar')[n].getAttribute('aria-pressed') === 'true', i);
+    moved.push(Math.round((await chart.boundingBox()).y - was));
+  }
+  ok(moved.every((y) => Math.abs(y) <= 1), `another month leaves the bars where they are (${moved.join(', ')} px)`);
+  ok(await p.getByTestId('budget-goals').count() === 1, 'the start of a first goal stays, whichever month is open');
+  await done(o, 'steady');
+}
+
 (async () => {
   const b = await chromium.launch(WIDEST);
-  const parts = { categories, several, sorting };
+  const parts = { categories, several, sorting, goals, arranging, steady };
   for (const [name, part] of Object.entries(parts)) if (!ONLY || ONLY.includes(name)) await part(b);
   await b.close();
 })().catch((e) => { console.error(e.message); process.exit(1); });

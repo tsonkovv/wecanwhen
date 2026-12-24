@@ -3,7 +3,8 @@
  * colours that go with it (WCW-223). The sums are in lib/domain/budgetMonth.ts.
  */
 import { todayISO } from "@/lib/dates";
-import { monthOf, OTHER_ID } from "@/lib/domain/budget";
+import { monthOf, OTHER_ID, type SpendGoal } from "@/lib/domain/budget";
+import { goalScores, type GoalScore } from "@/lib/domain/budgetGoals";
 import { BUDGET_KINDS, readMonth, type BudgetMonth } from "@/lib/domain/budgetMonth";
 import { spaceCurrency } from "@/lib/domain/costs";
 import { formatMoney, type Currency } from "@/lib/domain/money";
@@ -46,6 +47,13 @@ export function readBudget(s: State, sp: Space, month = monthOf(todayISO())): Bu
     person: (id) => (id === ME ? trc("person", "You") : memberName(s, id)),
   };
 }
+
+/** How the spend goals did in the month read (WCW-227); `goals`: others than the saved ones, such as one still being typed. */
+export const readGoals = ({ m, saved, costs, currency }: BudgetRead, goals: readonly SpendGoal[] = saved?.goals ?? []): GoalScore[] =>
+  m && saved && goals.length ? goalScores({ goals, costs, currency, m, now: monthOf(todayISO()) }) : [];
+
+/** What a goal is about, by name. */
+export const goalName = (g: GoalScore, b: BudgetRead) => (g.lineId ? b.lineName(g.lineId) : tr("Whole month"));
 
 /** The space Today's budget card is about: the one being looked at, else the first couple, then household. */
 export function budgetSpace(s: State): Space | undefined {

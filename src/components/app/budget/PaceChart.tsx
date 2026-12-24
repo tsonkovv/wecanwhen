@@ -10,24 +10,27 @@ import { tr } from "@/lib/i18n";
  * dashed ceiling. Every mark carries its own label; the chart shares the
  * headline's basis. Lines are SVG stretched to the box (strokes keep their
  * width); labels are HTML so the text never stretches. `before` is the month
- * before on the same basis, as a thin line behind (WCW-223).
+ * before on the same basis, as a thin line behind (WCW-223). A spend goal knows
+ * better where its month is heading (`end`; null = it can't be said) and whether
+ * that is too much (`isOver`), and has a usual month behind it (WCW-227).
  */
-export function PaceChart({ daily, before, day, isPast, ceiling, fmt, ceilingLabel, label }: {
-  daily: number[]; before?: number[]; day: number; isPast: boolean; ceiling: number; fmt: (n: number) => string; ceilingLabel: string; label: string;
+export function PaceChart({ daily, before, beforeLabel = tr("the month before"), day, isPast, end, isOver, endLabel = (amount) => tr("{amount} at this pace", { amount }), ceiling, fmt, ceilingLabel, label }: {
+  daily: number[]; before?: readonly number[]; beforeLabel?: string; day: number; isPast: boolean; end?: number | null; isOver?: boolean; endLabel?: (amount: string) => string;
+  ceiling: number; fmt: (n: number) => string; ceilingLabel: string; label: string;
 }) {
   const days = daily.length;
-  const running = (xs: number[]) => xs.reduce<number[]>((all, v) => [...all, all[all.length - 1] + v], [0]);
+  const running = (xs: readonly number[]) => xs.reduce<number[]>((all, v) => [...all, all[all.length - 1] + v], [0]);
   const cum = running(daily);
   const then = before?.some((v) => v > 0) ? running(before) : null;
   const now = cum[day];
-  const showPace = !isPast && day >= 3 && day < days - 4 && now > 0;
-  const paceEnd = showPace ? Math.round((now * days) / day) : now;
+  const showPace = !isPast && now > 0 && day < days && (end === undefined ? day >= 3 && day < days - 4 : end !== null);
+  const paceEnd = !showPace ? now : end ?? Math.round((now * days) / day);
   const yMax = Math.max(ceiling, paceEnd, now, then?.[then.length - 1] ?? 0, 1) * 1.12;
   const X = (d: number) => (100 * d) / days;
   const Y = (v: number) => 14 + (1 - v / yMax) * 82; // top 14 % kept for labels
   const pts = cum.slice(0, day + 1).map((v, d) => `${X(d).toFixed(2)},${Y(v).toFixed(2)}`);
   const area = `M0,96 L${pts.join(" L")} L${X(day).toFixed(2)},96 Z`;
-  const paceOver = paceEnd > ceiling;
+  const paceOver = isOver ?? paceEnd > ceiling;
   // Too close to the top, or the plan's line would run through it: the label goes under the dot.
   const nearCeiling = Y(now) < 40 || (Y(ceiling) < Y(now) && Y(ceiling) > Y(now) - 27);
   const at = { "--at": day / days } as CSSProperties;
@@ -53,10 +56,10 @@ export function PaceChart({ daily, before, day, isPast, ceiling, fmt, ceilingLab
         {(isPast || day < days - 6) && <Text type="supporting" color="secondary">{days}</Text>}
       </span>
       {/* The dashed lines are named in a key under the chart, so no label ever sits on another. */}
-      <HStack gap={3} wrap="wrap" aria-hidden>
+      <HStack gap={3} wrap="wrap" className="budget-pace-key" aria-hidden>
         <HStack gap={1.5} vAlign="center"><span className="budget-key-line" /><Text type="supporting" color="secondary" hasTabularNumbers>{ceilingLabel}</Text></HStack>
-        {showPace && <HStack gap={1.5} vAlign="center"><span className={`budget-key-line is-ahead${paceOver ? " is-over" : ""}`} /><Text type="supporting" weight="semibold" hasTabularNumbers className={paceOver ? "money-neg" : undefined}>{tr("{amount} at this pace", { amount: fmt(paceEnd) })}</Text></HStack>}
-        {then && <HStack gap={1.5} vAlign="center"><span className="budget-key-line is-before" /><Text type="supporting" color="secondary" hasTabularNumbers>{tr("the month before")}</Text></HStack>}
+        {then && <HStack gap={1.5} vAlign="center"><span className="budget-key-line is-before" /><Text type="supporting" color="secondary" hasTabularNumbers>{beforeLabel}</Text></HStack>}
+        {showPace && <HStack gap={1.5} vAlign="center"><span className={`budget-key-line is-ahead${paceOver ? " is-over" : ""}`} /><Text type="supporting" weight="semibold" hasTabularNumbers className={paceOver ? "money-neg" : undefined}>{endLabel(fmt(paceEnd))}</Text></HStack>}
       </HStack>
     </VStack>
   );

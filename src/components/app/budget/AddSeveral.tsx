@@ -25,7 +25,7 @@ export function AddSeveral({ b, isOpen, isFirst = false, onClose }: { b: BudgetR
   const title = isFirst ? tr("Already spent some of it?") : tr("Add to several categories");
   return (
     <FormSheet isOpen={isOpen} onOpenChange={(open) => !open && onClose()} label={title} height="capped" padding={4}>
-      <Several b={b} title={title} isFirst={isFirst} onClose={onClose} />
+      {isOpen && <Several b={b} title={title} isFirst={isFirst} onClose={onClose} />}
     </FormSheet>
   );
 }

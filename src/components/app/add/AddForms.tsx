@@ -31,7 +31,7 @@ import { defaultSpaceId } from "@/components/app/SpaceSwitcher";
 import { addDays, atLocal, fmtDateShort, fmtWeekdayShort, fmtTime, hhmmFromMs, intervalFrom, isoFromMs, todayISO } from "@/lib/dates";
 import { asksForDate, optionIdeas, questionIdeas } from "@/lib/domain/pollIdeas";
 import { nextWeekday, parseQuickExpense, parseQuickPlan, parseQuickTask, removeSpans, stillAhead, usualSlot, type QuickPlan, type QuickSpan, type QuickTaskSpan } from "@/lib/domain/quickEntry";
-import { formatMoney, parseAmountMinor, splitEqually, type Currency } from "@/lib/domain/money";
+import { amountText, formatMoney, parseAmountMinor, splitEqually, type Currency } from "@/lib/domain/money";
 import { costLine, lineByKey, monthOf, OTHER_ID, splitByItems, type BudgetCategory } from "@/lib/domain/budget";
 import { costsIn } from "@/lib/domain/budgetInsights";
 import { type RepeatUnit } from "@/lib/domain/repeat";
@@ -713,15 +713,13 @@ const CURRENCY_OPTIONS: { value: Currency; label: string; description: string }[
   { value: "USD", label: "$ USD", description: msg("US dollar") },
 ];
 
-/** "36.50" for 3650: how a saved amount goes back into the Amount field. */
-const minorText = (n: number) => (n % 100 ? (n / 100).toFixed(2) : String(n / 100));
 /** How a saved cost was split: equally between some people, or by what each had. */
 function splitOf(e: Expense): { byItem: false; among: string[] } | { byItem: true; items: Record<string, string> } {
   const among = e.shares.filter((x) => x.amountMinor > 0).map((x) => x.memberId);
   let equal: { memberId: string; amountMinor: number }[] = [];
   try { equal = among.length ? splitEqually(e.totalMinor, among) : []; } catch { /* odd data: show it by item */ }
   const same = equal.length > 0 && equal.every((x) => e.shares.find((y) => y.memberId === x.memberId)?.amountMinor === x.amountMinor);
-  return same ? { byItem: false, among } : { byItem: true, items: Object.fromEntries(e.shares.map((x) => [x.memberId, minorText(x.amountMinor)])) };
+  return same ? { byItem: false, among } : { byItem: true, items: Object.fromEntries(e.shares.map((x) => [x.memberId, amountText(x.amountMinor)])) };
 }
 
 /** A plan's cost starts with just the amount; "More options" opens the whole form with everything filled in. */
@@ -757,7 +755,7 @@ function ExpenseForm({ s, opts, onDone, amount: given = "" }: FormProps & { amou
   const [spaceId, setSpaceId] = useState(editing?.spaceId ?? spaces.find((x) => x.id === (opts.spaceId ?? s.activeSpaceId))?.id ?? spaces[0]?.id ?? "");
   const sp = spaceById(s, spaceId);
   const [title, setTitle] = useState(editing?.title ?? opts.title ?? "");
-  const [amount, setAmount] = useState(editing && !was?.byItem ? minorText(editing.totalMinor) : given);
+  const [amount, setAmount] = useState(editing && !was?.byItem ? amountText(editing.totalMinor) : given);
   // Starts in the currency this space already uses, else your own; a pick or a typed "Kč" wins.
   const [pickedCurrency, setCurrency] = useState<Currency | null>(editing?.currency ?? null);
   const currency = pickedCurrency ?? spaceCurrency(s.expenses, spaceId, s.profile.currency);
@@ -887,13 +885,13 @@ function ExpenseForm({ s, opts, onDone, amount: given = "" }: FormProps & { amou
             isLabelShown
             chips={[{ value: "split", label: tr("Shared") }, { value: "treat", label: paidBy === ME ? tr("My treat") : tr("{name}’s treat", { name: nameOf(s, paidBy) }) }, { value: "own", label: tr("Not shared") }]}
             isPressed={(v) => v === (split ? "split" : treat ? "treat" : "own")}
-            onPress={(v) => { if (v !== "split" && byItem && !amount.trim() && order) setAmount(minorText(order.totalMinor)); if (v === "split" && among.length < 2) setAmong(sp.members.map((m) => m.id)); setSplitOn(v === "split"); setTreat(v === "treat"); setErr(null); }}
+            onPress={(v) => { if (v !== "split" && byItem && !amount.trim() && order) setAmount(amountText(order.totalMinor)); if (v === "split" && among.length < 2) setAmong(sp.members.map((m) => m.id)); setSplitOn(v === "split"); setTreat(v === "treat"); setErr(null); }}
           />
           {!split && <Text type="supporting" color="secondary">{treat ? tr("A gift: it stays out of the balance.") : tr("It stays with whoever paid. Everyone here still sees it.")}</Text>}
         </VStack>
       )}
       {!alone && !COSTS_TOGETHER && (
-        <Switch label={tr("Split this cost")} description={split ? undefined : tr("It stays with whoever paid. Everyone here still sees it.")} value={splitOn} onChange={(on) => { haptic("tap"); setSplitOn(on); if (!on && byItem && !amount.trim() && order) setAmount(minorText(order.totalMinor)); if (on && among.length < 2) setAmong(sp.members.map((m) => m.id)); setErr(null); }} labelSpacing="spread" labelPosition="start" />
+        <Switch label={tr("Split this cost")} description={split ? undefined : tr("It stays with whoever paid. Everyone here still sees it.")} value={splitOn} onChange={(on) => { haptic("tap"); setSplitOn(on); if (!on && byItem && !amount.trim() && order) setAmount(amountText(order.totalMinor)); if (on && among.length < 2) setAmong(sp.members.map((m) => m.id)); setErr(null); }} labelSpacing="spread" labelPosition="start" />
       )}
       {split && (
         <ChipRow

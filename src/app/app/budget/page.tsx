@@ -6,7 +6,8 @@
  * which days, who paid, and the costs themselves. The budget and its insights are Pro per space
  * (WCW-D76); the costs, their total and where you stand are free (WCW-D130) and stay so here.
  */
-import { Suspense, useState } from "react";
+import { Fragment, Suspense, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
 import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
@@ -25,6 +26,8 @@ import { BudgetHero } from "@/components/app/budget/BudgetHero";
 import { BudgetLines } from "@/components/app/budget/BudgetLines";
 import { BudgetSheet } from "@/components/app/budget/BudgetSheet";
 import { BudgetLocked, BudgetStart } from "@/components/app/budget/BudgetStart";
+import { GoalForm } from "@/components/app/budget/GoalForm";
+import { Goals } from "@/components/app/budget/Goals";
 import { MonthBars } from "@/components/app/budget/MonthBars";
 import { MonthCosts } from "@/components/app/budget/MonthCosts";
 import { monthName, readBudget, type BudgetRead } from "@/components/app/budget/read";
@@ -34,16 +37,22 @@ import { CostsSummary } from "@/components/app/costs/CostsSummary";
 import { glyph } from "@/components/ui/glyph";
 import { PageHeader, SectionHeader } from "@/components/ui/kit";
 import { hueFor } from "@/components/ui/spaceHue";
+import { budgetCards, type BudgetCard } from "@/lib/budgetLayout";
+import { showCard } from "@/lib/cardLayout";
 import { todayISO } from "@/lib/dates";
-import { monthOf, nextMonth, prevMonth } from "@/lib/domain/budget";
+import { monthOf, nextMonth, prevMonth, type SpendGoal } from "@/lib/domain/budget";
 import { lineMonths, monthsUnder, monthTotals, type MonthTotal } from "@/lib/domain/budgetInsights";
 import { BUDGET_KINDS, budgetSpaces, startSpace, type BudgetMonth } from "@/lib/domain/budgetMonth";
 import { capital, list, tr, trn } from "@/lib/i18n";
-import { haptic } from "@/lib/prefs";
+import { markAfterSheet } from "@/lib/justAdded";
+import { haptic, setPrefs, usePrefs } from "@/lib/prefs";
 import { spaceLabel } from "@/lib/spaceName";
 import { useAppState, type Space, type State } from "@/lib/store";
 import { tipDone } from "@/lib/tips";
 import { useSpacePro } from "@/lib/todayPro";
+
+// Only for those who arrange the page, so it loads then.
+const ArrangeBudget = dynamic(() => import("@/components/app/budget/ArrangeBudget").then((m) => m.ArrangeBudget), { ssr: false });
 
 export default function BudgetPage() {
   return (
@@ -82,77 +91,137 @@ function SpaceBudget({ s, sp, choice }: { s: State; sp: Space; choice: React.Rea
   const [month, setMonth] = useState(now);
   const [editing, setEditing] = useState(false);
   const [several, setSeveral] = useState({ isOpen: false, isFirst: false });
+  const [goal, setGoal] = useState<{ isOpen: boolean; goal?: SpendGoal }>({ isOpen: false });
+  const [arranging, setArranging] = useState(false);
+  const { budgetLayout } = usePrefs();
   const add = useAdd();
   const running = readBudget(s, sp); // what is usual is about now, whichever month you look at
   const b = pro && month !== now ? readBudget(s, sp, month) : running;
   const edit = () => { haptic("tap"); setEditing(true); };
   const addCost = () => add("expense", { spaceId: sp.id, inSpace: true, stay: true });
+  const setGoalFor = (its?: SpendGoal) => { haptic("tap"); setGoal({ isOpen: true, goal: its }); };
+  const showGoal = (id: string) => {
+    if (budgetLayout?.hidden.includes("goals")) setPrefs({ budgetLayout: showCard(budgetLayout, "goals") }); // asked for: its card comes back
+    markAfterSheet(id);
+  };
   const addSeveral = (isFirst = false) => { haptic("tap"); setSeveral({ isOpen: true, isFirst }); };
+  const arrange = (on: boolean) => { haptic("tap"); setArranging(on); window.scrollTo({ top: 0 }); };
   // Friends and trips mostly split what they do together, so a budget is offered there quietly, not as the first card.
   const shares = BUDGET_KINDS.has(sp.kind);
   const change = b.saved ? (
     <DropdownMenu
       button={{ label: tr("Edit"), "aria-label": tr("Edit budget"), variant: "secondary", icon: <Icon icon={glyph("pencil")} /> }}
-      items={[{ label: tr("Change the budget"), icon: <Icon icon={glyph("coins")} />, onClick: edit }]}
+      items={[
+        { label: tr("Change the budget"), icon: <Icon icon={glyph("coins")} />, onClick: edit },
+        { label: tr("Add a spend goal"), icon: <Icon icon={glyph("flag")} />, onClick: () => setGoalFor() },
+        { label: tr("Arrange this page"), icon: <Icon icon={glyph("sliders")} />, onClick: () => arrange(true) },
+      ]}
       presentation="adaptive" alignment="end" hasChevron={false}
     />
   ) : shares ? undefined : <Button label={tr("Set a budget")} variant="secondary" onClick={edit} />;
   const head = <PageHeader title={tr("Budget")} end={pro ? change : undefined} />;
   if (!pro) return <VStack gap={5}>{head}{choice}<Free s={s} b={b} onAdd={addCost} /></VStack>;
+  if (arranging) return <ArrangeBudget onDone={() => arrange(false)} />;
   return (
     <VStack gap={5}>
       <BudgetSheet sp={sp} currency={b.currency} saved={b.saved} isOpen={editing} onClose={() => setEditing(false)} onFirst={running.m?.spentMinor ? undefined : () => addSeveral(true)} />
       <AddSeveral b={running} {...several} onClose={() => setSeveral((x) => ({ ...x, isOpen: false }))} />
+      <GoalForm b={running} {...goal} onClose={() => setGoal((x) => ({ ...x, isOpen: false }))} onSaved={showGoal} />
       {head}
       {choice}
       {!b.saved && shares && <BudgetStart b={running} onSet={edit} isQuiet />}
-      {b.m && running.m ? <Insights b={b} running={running.m} onMonth={setMonth} onAdd={addCost} onAddSeveral={() => addSeveral()} /> : <Banner status="info" title={tr("One of these costs has a split that doesn’t add up.")} description={tr("Open it under Costs in the space and save it again.")} />}
+      {b.m && running.m ? (
+        <Insights b={b} running={running} cards={budgetCards(budgetLayout)} onMonth={setMonth} onAdd={addCost} onAddSeveral={() => addSeveral()} onGoal={setGoalFor} onArrange={() => arrange(true)} />
+      ) : (
+        <Banner status="info" title={tr("One of these costs has a split that doesn’t add up.")} description={tr("Open it under Costs in the space and save it again.")} />
+      )}
     </VStack>
   );
 }
 
-/** The month and everything that explains it. */
-function Insights({ b, running, onMonth, onAdd, onAddSeveral }: { b: BudgetRead; /** the month still going on */ running: BudgetMonth; onMonth: (month: string) => void; onAdd: () => void; onAddSeveral: () => void }) {
-  const m = b.m!, now = running.month;
+/** The month, and the cards that explain it in the order you put them. */
+function Insights({ b, running, cards, onMonth, onAdd, onAddSeveral, onGoal, onArrange }: {
+  b: BudgetRead;
+  /** The month still going on. */
+  running: BudgetRead;
+  cards: BudgetCard[];
+  onMonth: (month: string) => void;
+  onAdd: () => void;
+  onAddSeveral: () => void;
+  /** A goal to change; none = a new one. */
+  onGoal: (goal?: SpendGoal) => void;
+  onArrange: () => void;
+}) {
+  const m = b.m!, now = running.m!.month;
+  // Another month makes the cards above taller or shorter. The bars you tapped stay where they were: not every browser sees to that itself.
+  const bars = useRef<HTMLDivElement>(null);
+  const barsAt = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    if (barsAt.current !== null && bars.current) window.scrollBy(0, bars.current.getBoundingClientRect().top - barsAt.current);
+    barsAt.current = null;
+  }, [m.month]);
+  if (!b.costs.length && !b.saved) return <NoCosts alone={b.sp.members.length < 2} onAdd={onAdd} />;
+
   const totals = monthTotals(b.costs, b.currency, now);
   const first = b.costs.reduce((at, e) => (monthOf(e.date) < at ? monthOf(e.date) : at), now);
-  const show = (month: string) => { if (month === m.month) return; haptic("tap"); onMonth(month); };
+  const show = (month: string) => { haptic("tap"); onMonth(month); };
+  const showBar = (month: string) => {
+    tipDone("budget-month");
+    if (month === m.month) return;
+    barsAt.current = bars.current?.getBoundingClientRect().top ?? null;
+    show(month);
+  };
   // Past months say which one they are at every part: the switch may be a screen away.
   const named = (title: string) => (m.isPast ? `${title} · ${monthName(m.month)}` : title);
   const inSpace = `/app/space?id=${encodeURIComponent(b.sp.id)}&tab=money`;
-  if (!b.costs.length && !b.saved) return <NoCosts alone={b.sp.members.length < 2} onAdd={onAdd} />;
-  return (
-    <div className="budget-parts">
-      <BudgetHero b={b} earlier={first < m.month ? () => show(prevMonth(m.month)) : undefined} later={m.isPast ? () => show(nextMonth(m.month)) : undefined} onAdd={m.isPast ? undefined : onAdd} />
-      {m.rows.length > 0 && (
-        <VStack gap={3} className="budget-part-lines">
-          <SectionHeader title={named(tr("Where it goes"))} action={m.isPast ? undefined : <Button variant="ghost" size="sm" label={tr("Add several")} onClick={onAddSeveral} />} />
-          <BudgetLines b={b} now={now} />
-        </VStack>
-      )}
-      {totals.length > 1 && (
-        <VStack gap={3} className="budget-part-months">
-          <SectionHeader title={tr("Month by month")} />
-          <Months b={b} totals={totals} running={running} onShow={(month) => { tipDone("budget-month"); show(month); }} />
-        </VStack>
-      )}
-      {m.spentMinor > 0 && (
-        <VStack gap={3} className="budget-part-days">
-          <SectionHeader title={named(tr("When you spend"))} />
-          <SpendingDays b={b} />
-        </VStack>
-      )}
-      {m.spentMinor > 0 && b.sp.members.length > 1 && (
-        <VStack gap={3} className="budget-part-people">
-          <SectionHeader title={named(tr("Who paid what"))} action={<Button variant="ghost" size="sm" label={tr("Balances")} href={inSpace} />} />
-          <WhoPaid b={b} />
-        </VStack>
-      )}
+  const hasGoals = !!b.saved?.goals?.length;
+  // A card with nothing to say yet stays away.
+  const parts: Record<BudgetCard, ReactNode> = {
+    lines: m.rows.length > 0 && (
+      <VStack gap={3} className="budget-part-lines">
+        <SectionHeader title={named(tr("Where it goes"))} action={m.isPast ? undefined : <Button variant="ghost" size="sm" label={tr("Add several")} onClick={onAddSeveral} />} />
+        <BudgetLines b={b} now={now} />
+      </VStack>
+    ),
+    goals: b.saved && (
+      <VStack gap={3} className="budget-part-goals">
+        <SectionHeader title={hasGoals ? named(tr("Spend goals")) : tr("Spend goals")} action={hasGoals && !m.isPast ? <Button variant="ghost" size="sm" label={tr("Add a goal")} onClick={() => onGoal()} /> : undefined} />
+        <Goals b={b} running={running} onNew={() => onGoal()} onChange={onGoal} />
+      </VStack>
+    ),
+    months: totals.length > 1 && (
+      <VStack gap={3} className="budget-part-months" ref={bars}>
+        <SectionHeader title={tr("Month by month")} />
+        <Months b={b} totals={totals} running={running.m!} onShow={showBar} />
+      </VStack>
+    ),
+    days: m.spentMinor > 0 && (
+      <VStack gap={3} className="budget-part-days">
+        <SectionHeader title={named(tr("When you spend"))} />
+        <SpendingDays b={b} />
+      </VStack>
+    ),
+    people: m.spentMinor > 0 && b.sp.members.length > 1 && (
+      <VStack gap={3} className="budget-part-people">
+        <SectionHeader title={named(tr("Who paid what"))} action={<Button variant="ghost" size="sm" label={tr("Balances")} href={inSpace} />} />
+        <WhoPaid b={b} />
+      </VStack>
+    ),
+    costs: (
       <VStack gap={3} className="budget-part-costs">
         <SectionHeader title={named(tr("Costs"))} action={<Button variant="ghost" size="sm" label={tr("All costs")} href={inSpace} />} />
         {m.spentMinor > 0 ? <MonthCosts key={m.month} b={b} /> : <Text color="secondary">{m.isPast ? tr("Nothing spent that month.") : tr("Nothing spent yet this month.")}</Text>}
       </VStack>
-    </div>
+    ),
+  };
+  return (
+    <>
+      <div className="budget-parts">
+        <BudgetHero b={b} earlier={first < m.month ? () => show(prevMonth(m.month)) : undefined} later={m.isPast ? () => show(nextMonth(m.month)) : undefined} onAdd={m.isPast ? undefined : onAdd} />
+        {cards.map((c) => <Fragment key={c}>{parts[c]}</Fragment>)}
+      </div>
+      <HStack justify="center"><Button variant="ghost" label={tr("Arrange this page")} icon={<Icon icon={glyph("sliders")} />} onClick={onArrange} /></HStack>
+    </>
   );
 }
 
