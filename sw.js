@@ -14,10 +14,10 @@
  * The worker only manages its own caches (wcw-*); it never touches on-device
  * data (the app's on-device store), so updates and rollbacks keep users' data.
  */
-const VERSION = "0.5.68-859ef2c7bcb88439";
+const VERSION = "0.6.0-558b02e4b5bb82bc";
 const SHELL = `wcw-shell-${VERSION}`;
 const STATIC = `wcw-static-${VERSION}`;
-const APP_PAGES = ["/app", "/app/calendar", "/app/find-time", "/app/add", "/app/spaces", "/app/space", "/app/you", "/app/settings", "/app/install", "/app/pro", "/app/notifications", "/", "/t", "/offline"];
+const APP_PAGES = ["/app", "/app/calendar", "/app/find-time", "/app/add", "/app/spaces", "/app/space", "/app/budget", "/app/reminders", "/app/you", "/app/settings", "/app/install", "/app/pro", "/app/notifications", "/", "/t", "/offline"];
 const PAGE_PATHS = new Set(APP_PAGES);
 /** How long a page navigation waits for the network before opening the cached copy. */
 const SLOW_MS = 700;
@@ -162,7 +162,7 @@ self.addEventListener("fetch", (event) => {
  * WCW-203: a notification about one kind gets a "Turn these off" button (where the
  * phone shows buttons: Android, desktop) that opens the Notifications page and switches
  * that kind off in one tap, with Undo. */
-const NOTIFY_TYPES = ["plans", "polls", "whos_in", "tasks", "groceries", "together"];
+const NOTIFY_TYPES = ["plans", "polls", "whos_in", "tasks", "groceries", "together", "reminders"];
 self.addEventListener("push", (event) => {
   let d = {};
   try { d = event.data ? event.data.json() : {}; } catch { d = { body: event.data ? event.data.text() : "" }; }
