@@ -151,6 +151,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
       return Date.now();
     });
     await Promise.all([q.waitForEvent('load', { timeout: 60000 }), q.click('button:has-text("Update")')]);
+    slow = 0;
     const took = Number(await q.evaluate(() => sessionStorage.getItem('wcw-test-takeover'))) - t0;
     ok(took >= 0 && took < 2500, `update while the running version saves the app: it takes over at once (${took} ms after the tap; each app page takes 5 s)`);
     await q.waitForFunction(() => !!navigator.serviceWorker.controller, null, { timeout: 15000 });
@@ -164,7 +165,6 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
       };
       check();
     }), v4);
-    slow = 0;
     ok(ready, 'busy update: the new version finishes saving the app');
     const left = await q.evaluate(() => caches.keys());
     ok(left.every((n) => !n.startsWith('wcw-') || n.endsWith(v4)), `busy update: only the new version's caches are left (${left.join(', ')})`);

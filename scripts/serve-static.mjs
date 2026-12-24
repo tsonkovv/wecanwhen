@@ -68,8 +68,9 @@ export function startServer(root, port = 0, { delay } = {}) {
   };
   const server = createServer((req, res) => {
     const ms = delay?.(new URL(req.url, "http://x").pathname) || 0;
-    if (ms) setTimeout(() => handle(req, res), ms);
-    else handle(req, res);
+    if (!ms) return handle(req, res);
+    // A held-back answer may fall due after the test has closed the server and removed its files.
+    setTimeout(() => (server.listening && !res.destroyed ? handle(req, res) : res.destroy()), ms);
   });
   return new Promise((ok) => server.listen(port, "127.0.0.1", () => ok({ server, url: `http://127.0.0.1:${server.address().port}` })));
 }
