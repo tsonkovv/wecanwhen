@@ -2,12 +2,12 @@
 // than the screen, or iOS zooms the whole app out. Checks 320, 375 and 390 px in every language.
 //   BASE_URL=http://localhost:3000 node e2e/phone-fit.cjs
 const { chromium, devices } = require('playwright');
-const { quiet } = require('./quiet-guide.cjs');
+const { quiet, WIDEST } = require('./quiet-guide.cjs');
 const B = process.env.BASE_URL || 'http://localhost:3000';
 const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓', m); };
 
 (async () => {
-  const b = await chromium.launch();
+  const b = await chromium.launch(WIDEST);
   for (const w of [320, 375, 390]) {
     const ctx = await quiet(b, { ...devices['iPhone 13'], viewport: { width: w, height: 760 }, locale: 'en-GB' });
     const p = await ctx.newPage();

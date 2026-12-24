@@ -129,7 +129,12 @@ async function answers(p) {
 }
 
 async function lists(p) {
+  // Between two people the one payment stands with the balance (WCW-226); in a group the way to them leads down.
   await p.locator('.space-tabs .astryx-tab', { hasText: 'Costs' }).tap(); await p.waitForTimeout(500);
+  const top = p.getByTestId('costs-summary');
+  ok(await top.getByRole('button', { name: 'Mark paid' }).count() === 1 && await p.getByRole('button', { name: 'Mark paid' }).count() === 1 && await p.locator('[id^="settle-"]').count() === 0, 'two people: the balance and what to do about it, once, on top');
+  const crew = await p.evaluate(() => JSON.parse(localStorage.getItem('wcw-data-v1')).spaces.find((s) => s.members.length > 2).id);
+  await p.goto(`${B}/app/space?id=${crew}&tab=money`); await p.waitForTimeout(700);
   await p.getByRole('button', { name: 'Settle up' }).first().tap(); await p.waitForTimeout(900);
   const settle = await p.locator('[id^="settle-"]').first().boundingBox();
   const view = p.viewportSize();

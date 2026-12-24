@@ -85,6 +85,8 @@ export interface Prefs {
   logStreak: boolean;
   /** The first ideas for long-term reminders on Today, put away (WCW-224). */
   remindIdeasOff: boolean;
+  /** The calendar shows the whole month (WCW-226): the way you left it, so not a setting. */
+  calendarMonth: boolean;
 }
 
 export const DEFAULT_PREFS: Prefs = {
@@ -110,6 +112,7 @@ export const DEFAULT_PREFS: Prefs = {
   mealKcal: false,
   logStreak: true,
   remindIdeasOff: false,
+  calendarMonth: false,
 };
 
 const pick = <T extends string>(v: unknown, allowed: readonly T[], d: T): T => (allowed.includes(v as T) ? (v as T) : d);
@@ -151,6 +154,7 @@ export function parsePrefs(raw: string | null): Prefs {
     mealKcal: o.mealKcal === true,
     logStreak: o.logStreak !== false,
     remindIdeasOff: o.remindIdeasOff === true,
+    calendarMonth: o.calendarMonth === true,
   };
 }
 
@@ -224,8 +228,8 @@ export function setPrefs(patch: Partial<Prefs>) {
   window.dispatchEvent(new Event(EVT));
 }
 
-/** Is anything set differently from a new phone? Setup answers and the language aren't settings: they survive a reset. */
-export const settingsChanged = (p: Prefs) => JSON.stringify({ ...p, work: null, area: null, language: DEFAULT_PREFS.language }) !== JSON.stringify(DEFAULT_PREFS);
+/** Is anything set differently from a new phone? Setup answers, the language and the open month aren't settings. */
+export const settingsChanged = (p: Prefs) => JSON.stringify({ ...p, work: null, area: null, language: DEFAULT_PREFS.language, calendarMonth: false }) !== JSON.stringify(DEFAULT_PREFS);
 
 /** Resets how the app looks and behaves; your setup answers (about you) and language stay. */
 export function resetPrefs() {

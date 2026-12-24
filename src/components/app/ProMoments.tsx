@@ -463,25 +463,27 @@ function MomentSheet({ isOpen, pick: picked, choices, spaceName: pickedName, joi
   );
 }
 
-/**
- * Pro in plain sight (WCW-140): a small chip at the top of Today for someone
- * who can buy Pro for a Free group. "Try Pro" while the free trial is unused,
- * "Pro" after. Hidden while a trial runs, for paid groups and for members.
- */
-export function ProChip({ quiet }: { quiet?: boolean }) {
+/** The Free group the chip at the top of Today is for: none while a trial runs, for paid groups and for members. */
+export function useProChip() {
   const s = useAppState();
   const states = useExperimentStates();
   const paid = useProSpaces();
-  const { tr } = useI18n();
   const [now] = useState(() => Date.now());
-  if (!proExperimentBuildFlag || quiet || !s) return null;
+  if (!proExperimentBuildFlag || !s) return null;
   const target = s.spaces
     .filter((x) => x.kind !== "personal" && (!s.activeSpaceId || x.id === s.activeSpaceId))
     .map((x) => ({ x, st: states.get(x.id) }))
     .find(({ x, st }) => st?.enabled && (x.owner === ME || st.can_start_trial) && !paid.has(x.id) && !st.paid_pro
       && !(st.trial && Date.parse(st.trial.ends_at) > now));
-  if (!target) return null;
-  const trial = !!target.st?.can_start_trial && !target.st.trial;
+  return target ? { spaceId: target.x.id, variant: target.st?.variant, trial: !!target.st?.can_start_trial && !target.st.trial } : null;
+}
+
+/**
+ * Pro in plain sight (WCW-140): a small chip at the top of Today for someone
+ * who can buy Pro for a Free group. "Try Pro" while the free trial is unused, "Pro" after.
+ */
+export function ProChip({ spaceId, variant, trial }: NonNullable<ReturnType<typeof useProChip>>) {
+  const { tr } = useI18n();
   return (
     <Button
       className="pro-chip"
@@ -489,8 +491,8 @@ export function ProChip({ quiet }: { quiet?: boolean }) {
       size="sm"
       icon={<Icon icon={glyph("star")} />}
       label={trial ? tr("Try Pro") : tr("Pro")}
-      href={`/app/pro?space=${encodeURIComponent(target.x.id)}&from=chip`}
-      onClick={() => { haptic("tap"); countProStep(target.st?.variant, "pro_chip_tapped"); }}
+      href={`/app/pro?space=${encodeURIComponent(spaceId)}&from=chip`}
+      onClick={() => { haptic("tap"); countProStep(variant, "pro_chip_tapped"); }}
     />
   );
 }

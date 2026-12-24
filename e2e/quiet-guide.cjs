@@ -13,3 +13,7 @@ module.exports.quiet = async (browser, opts) => {
   });
   return ctx;
 };
+
+// Suites that check whether words fit start their browser with this: letters in whole-pixel steps, up to 8 %
+// wider, as GitHub's machines draw them anyway. A name that fits there fits on every phone (WCW-226).
+module.exports.WIDEST = { args: ['--font-render-hinting=full'] };

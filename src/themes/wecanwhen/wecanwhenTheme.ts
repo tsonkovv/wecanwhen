@@ -113,6 +113,16 @@ const glass = {
 // The planner's press is in src/app/app/press.css (WCW-219); this is the same dip for pages without it.
 const press = "transform var(--duration-fast, 150ms) var(--ease-standard, ease), box-shadow var(--duration-fast, 150ms) var(--ease-standard, ease), background-color var(--duration-fast, 150ms) ease, color var(--duration-fast, 150ms) ease, opacity var(--duration-fast, 150ms) ease";
 
+// Titles of two lines sit together as one title (WCW-220): the scale's own leading is for reading text.
+// Not tighter: Czech capitals carry marks (Č, Ž, Ů) that need the room.
+const titleLeading = {
+  "--text-display-1-leading": "1.12",
+  "--text-display-2-leading": "1.15",
+  "--text-display-3-leading": "1.2",
+  "--text-heading-1-leading": "1.2",
+  "--text-heading-2-leading": "1.28",
+} as const;
+
 export const wecanwhenTheme = defineTheme({
   name: "wecanwhen",
   extends: neutralTheme,
@@ -122,6 +132,8 @@ export const wecanwhenTheme = defineTheme({
   },
   radius: { base: 6, multiplier: 1.6 },
   motion: { tempo: 1, character: "standard", fast: 150, medium: 410, slow: 975, ratio: 0.75 },
+  // Phones and tablets get a type scale of their own, which brings its reading leading back (WCW-226).
+  adaptations: { rules: [{ when: { width: { below: "lg" }, pointer: "coarse" }, value: { tokens: titleLeading } }] },
   components: {
     // Depth (WCW-070): cards sit just above the page; overlays float higher.
     card: {
@@ -154,13 +166,7 @@ export const wecanwhenTheme = defineTheme({
     },
   },
   tokens: {
-    // Titles of two lines sit together as one title (WCW-220): the scale's own leading is for reading text.
-    // Not tighter: Czech capitals carry marks (Č, Ž, Ů) that need the room.
-    "--text-display-1-leading": "1.12",
-    "--text-display-2-leading": "1.15",
-    "--text-display-3-leading": "1.2",
-    "--text-heading-1-leading": "1.2",
-    "--text-heading-2-leading": "1.28",
+    ...titleLeading,
     // Touch-first control heights (Fitts): 44 px is the smallest comfortable thumb target.
     "--size-element-sm": "36px",
     "--size-element-md": "44px",

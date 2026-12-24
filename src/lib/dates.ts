@@ -122,9 +122,16 @@ export const fmtWeekdayShort = (iso: string) =>
   new Intl.DateTimeFormat(L(), { weekday: "short" }).format(parseISODate(iso));
 export const fmtWeekdayNarrow = (iso: string) =>
   new Intl.DateTimeFormat(L(), { weekday: "narrow" }).format(parseISODate(iso));
+/** "21–27 Dec", "28 Dec – 3 Jan": what both ends share is said once, the way each language does it. */
 export const fmtRange = (a: string, b: string) => {
   const f = new Intl.DateTimeFormat(L(), { day: "numeric", month: "short" });
-  return `${f.format(parseISODate(a))} – ${f.format(parseISODate(b))}`;
+  const [from, to] = [parseISODate(a), parseISODate(b)];
+  return typeof f.formatRange === "function" ? f.formatRange(from, to) : `${f.format(from)} – ${f.format(to)}`;
+};
+/** "December 2026" for a "YYYY-MM"; a calendar's title needs no "г." / "р." after the year. */
+export const fmtMonth = (month: string, locale = L()) => {
+  const parts = new Intl.DateTimeFormat(locale, { month: "long", year: "numeric" }).formatToParts(parseISODate(`${month}-01`));
+  return (parts[parts.length - 1].type === "literal" ? parts.slice(0, -1) : parts).map((x) => x.value).join("");
 };
 /** "2.5 h", in the app's language: Ukrainian and Bulgarian screens said "h" too (WCW-220). */
 export const fmtHours = (ms: number) => tr("{h} h", { h: (Math.round((ms / 3_600_000) * 10) / 10).toLocaleString(L()) });

@@ -20,6 +20,7 @@
  *   6. e2e/guide.cjs   first-run tour and What's new: spotlight, skip, replay, updates
  *   7. e2e/settings.cjs Settings: accent, text size, motion, clock, week start, features, start screen
  *      e2e/you.cjs      WCW-223: Today's Settings button, your circle, one group per screen, Costs off takes the Budget tab along
+ *      e2e/glance.cjs   WCW-226: what today holds under the greeting, what's next per space, marks and the whole month in Calendar, times that aren't sure folded, settling up; 320 px in five languages
  *   8. e2e/fill.cjs     Fast availability entry: copy a day, repeat last week, import button, shift patterns, /shifts, /promise
  *      e2e/calendar-import.cjs  Calendar import v1: .ics/.csv preview, nothing saved before Keep, privacy, re-import, delete, errors, EN/CS phone+desktop
  *   9. e2e/whosin.cjs   Who's in on a plan: going/maybe/can't, cost split between the people going
@@ -101,6 +102,7 @@ failed += (await run("e2e/guide.cjs")) ? 1 : 0;
 console.log("\n▶ Settings and personalisation");
 failed += (await run("e2e/settings.cjs")) ? 1 : 0;
 failed += (await run("e2e/you.cjs")) ? 1 : 0;
+failed += (await run("e2e/glance.cjs")) ? 1 : 0;
 console.log("\n▶ Fast availability entry");
 failed += (await run("e2e/fill.cjs")) ? 1 : 0;
 failed += (await run("e2e/calendar-import.cjs")) ? 1 : 0;

@@ -52,7 +52,7 @@ async function device(b, session, errors) {
   await A.p.getByRole('button', { name: 'Continue' }).click();
   await A.p.getByRole('button', { name: 'Skip, I’ll send a free-time link instead' }).click();
   await A.p.getByRole('radio', { name: 'Couple' }).check({ force: true });
-  await A.p.fill('input[placeholder="Partner’s name"]', 'Robin');
+  await A.p.getByLabel('Your partner’s name').fill('Robin');
   await A.p.getByRole('button', { name: /^Create/ }).click();
   await A.p.getByRole('navigation', { name: 'Main' }).waitFor();
   await A.p.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Spaces' }).click();

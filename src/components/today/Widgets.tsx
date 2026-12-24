@@ -48,13 +48,14 @@ import { QuickAdd, QuickIdeas } from "./QuickAdd";
 import { TimelineDays } from "./TimelineDays";
 import { TodayReminders } from "./TodayReminders";
 import { TimelineCard } from "./Timeline";
+import { BALANCE_SCOPE } from "@/lib/costsText";
 import { formatLocale, msg, tr, trn } from "@/lib/i18n";
 import { metaLine } from "@/components/ui/MetaLine";
 import { spaceLabel } from "@/lib/spaceName";
 // Photo of the day pulls in the gallery and carousel; load it only when its card is on Today.
 const DayPhotos = dynamic(() => import("@/components/app/DayPhotos").then((m) => m.DayPhotos), { ssr: false });
 
-export interface WidgetCtx { s: State; now: number; today: string; choresShown: boolean; /** Long-term reminders have their card on Today, so To do leaves them to it. */ remindersShown: boolean }
+export interface WidgetCtx { s: State; now: number; today: string; choresShown: boolean; /** Long-term reminders have their card on Today, so To do leaves them to it. */ remindersShown: boolean; /** The timeline is the one card Pro would unlock, so the way to Pro stands in it. */ proAsk: boolean }
 
 const Section = ({ id, title, action, children }: { id: string; title: string; action?: ReactNode; children: ReactNode }) => (
   <VStack gap={3} as="section" aria-labelledby={`${id}-h`}>
@@ -298,9 +299,6 @@ export function costRows(s: State, month: string): { spaceId: string; currency: 
   return out.sort((a, b) => Math.abs(b.mineMinor) - Math.abs(a.mineMinor) || b.monthMinor - a.monthMinor);
 }
 
-/** Balances count every cost not settled yet; the budget card counts this month only. Say so where both show. */
-export const BALANCE_SCOPE = msg("Everything not settled yet, from any month.");
-
 /** Costs on Today, free for everyone (WCW-216): your balance, or this month's total when you are even or alone. */
 function Balances({ s }: WidgetCtx) {
   const rows = costRows(s, monthOf(todayISO()));
@@ -323,7 +321,11 @@ function Balances({ s }: WidgetCtx) {
                 label={<Text weight="semibold">{sp ? spaceLabel(sp) : ""}</Text>}
                 // The name keeps the room: what it means goes under it, the amount alone on the right,
                 // so a long phrase ("dostaneš zpět …") never squeezes "Home" into "Ho / me" at 320 px.
-                description={<Text type="supporting" color="secondary">{open ? (COSTS_TOGETHER ? (r.mineMinor > 0 ? tr("you’re ahead") : tr("evens out over time")) : r.mineMinor > 0 ? tr("you get back") : tr("you owe")) : r.alone ? tr("spent this month") : tr("you’re even, spent this month")}</Text>}
+                // The month's total stands next to it (WCW-226), so Today says both in one card.
+                description={metaLine(!open ? (r.alone ? tr("spent this month") : tr("you’re even, spent this month")) : [
+                  COSTS_TOGETHER ? (r.mineMinor > 0 ? tr("you’re ahead") : tr("evens out over time")) : r.mineMinor > 0 ? tr("you get back") : tr("you owe"),
+                  r.monthMinor > 0 ? tr("{amount} this month", { amount: money(r.monthMinor, r.currency) }) : "",
+                ].filter(Boolean).join(" · "))}
                 endContent={<Text weight="semibold" hasTabularNumbers className={`no-shrink ${COSTS_TOGETHER ? "" : r.mineMinor > 0 ? "money-pos" : r.mineMinor < 0 ? "money-neg" : ""}`}><RollingNumber value={money(open ? r.mineMinor : r.monthMinor, r.currency)} /></Text>}
               />
             );
@@ -378,7 +380,7 @@ const MARK_LABEL: Record<DayMark, string> = { free: msg("free"), busy: msg("busy
  * Timeline (WCW-066): your week on top, today hour by hour under it, one card.
  * Its action is Paint my shifts, the one place to change anything about time.
  */
-function Timeline({ s, now, today }: WidgetCtx) {
+function Timeline({ s, now, today, proAsk }: WidgetCtx) {
   const week = myWeek(s, today);
   const marked = week.some((d) => d.mark !== "unknown");
   return (
@@ -388,6 +390,7 @@ function Timeline({ s, now, today }: WidgetCtx) {
         now={now}
         today={today}
         quietWhenEmpty={!marked}
+        proAsk={proAsk}
         top={
           <VStack gap={3}>
             <TimelineDays week={week} today={today} labelFor={(day, mark) => `${fmtDayShort(parseISODate(day).getTime())}: ${tr(MARK_LABEL[mark])}`} />

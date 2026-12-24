@@ -116,6 +116,31 @@ const rows = (p) => p.$$eval('ul[aria-label="On Today, in order"] > li[data-astr
     ok(JSON.stringify(await cards(p)) === JSON.stringify(first), 'reset restores the suggested order');
   }
 
+  // The strip opens on the hour before now: also when the page's own styles come after it (a first
+  // visit on a slow line), and when your first marked time brings it onto the page (WCW-226).
+  {
+    const at2pm = { ...devices['iPhone 13'], locale: 'en-GB', timezoneId: 'Europe/Prague', serviceWorkers: 'block' };
+    const open = async (more = {}) => { const c = await quiet(b, { ...at2pm, ...more }); const q = await c.newPage(); await q.clock.setFixedTime(new Date('2026-12-23T14:00:00+01:00')); return { c, q }; };
+    const nearNow = (q) => q.waitForFunction(() => document.querySelector('.hrs-scroll')?.scrollLeft > 300, null, { timeout: 5000 }).then(() => true, () => false);
+    const { c, q } = await open();
+    await q.goto(B + '/app');
+    await q.getByRole('button', { name: /demo data/i }).click();
+    await q.waitForSelector('main .today-widget');
+    const slow = await open({ storageState: await c.storageState() });
+    await slow.q.route(/\.css(\?|$)/, async (r) => { const res = await r.fetch(); const body = await res.text(); if (body.includes('hrs-scroll')) await new Promise((k) => setTimeout(k, 800)); await r.fulfill({ response: res, body }); });
+    await slow.q.goto(B + '/app', { waitUntil: 'commit' });
+    await slow.q.waitForSelector('.hrs-scroll');
+    ok(await nearNow(slow.q), 'the strip opens near now, also when its styles come late');
+    await slow.c.close();
+    await q.evaluate(() => { const s = JSON.parse(localStorage.getItem('wcw-data-v1')); s.events = []; s.availability = []; localStorage.setItem('wcw-data-v1', JSON.stringify(s)); });
+    await q.reload();
+    await q.waitForSelector('main .week-strip');
+    ok(await q.locator('.hrs-scroll').count() === 0, 'nothing marked: no empty strip');
+    await q.getByRole('button', { name: 'Free tonight' }).tap();
+    ok(await nearNow(q), 'your first marked time brings the strip in, near now');
+    await c.close();
+  }
+
   // Invite first (WCW-084): a shared space with only you asks for its people before any Pro ask.
   {
     const c2 = await quiet(b, { ...devices['iPhone 13'], locale: 'en-GB' });
@@ -130,7 +155,7 @@ const rows = (p) => p.$$eval('ul[aria-label="On Today, in order"] > li[data-astr
     ok(await q.evaluate(() => window.scrollY) === 0, 'Today opens at the top after setup, not where the long setup step was scrolled');
     const card = q.locator('[data-testid="invite-first"]');
     ok(await card.getByText('Bring your people into Friends').isVisible(), 'a space with only you asks for its people first');
-    ok(await q.locator('[data-testid="today-pro"]').count() === 0, 'no Pro ask for a space nobody else is in yet');
+    ok(await q.locator('main a[href^="/app/pro"], main .pro-lock').count() === 0, 'no Pro ask and no lock for a space nobody else is in yet');
     if (SHOTS) await q.screenshot({ path: `${SHOTS}/today-invite-first.png` });
     // WCW-090: the X closes it for this space, Undo brings it back, and closed stays closed after reload.
     await q.getByTestId('invite-first-hide').click();
