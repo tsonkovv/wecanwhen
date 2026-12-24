@@ -43,7 +43,7 @@ export type TextSize = "s" | "m" | "l" | "xl";
 export type Motion = "auto" | "reduced";
 export type WeekStart = "auto" | "mon" | "sun" | "sat";
 export type Clock = "auto" | "12" | "24";
-export type StartScreen = "today" | "calendar" | "find-time" | "spaces";
+export type StartScreen = "today" | "calendar" | "find-time" | "spaces" | "budget";
 /** Optional modules. Plans and tasks are the core and are always on. */
 export type Feature = "shopping" | "polls" | "expenses" | "notes";
 /** A card on Today (./todayLayout.ts). */
@@ -81,6 +81,8 @@ export interface Prefs {
   /** Rough cost and rough energy on meals: both off until asked for. */
   mealCost: boolean;
   mealKcal: boolean;
+  /** The logging streak on Today (WCW-223). Off only hides it: the days still count. */
+  logStreak: boolean;
 }
 
 export const DEFAULT_PREFS: Prefs = {
@@ -104,6 +106,7 @@ export const DEFAULT_PREFS: Prefs = {
   meals: null,
   mealCost: false,
   mealKcal: false,
+  logStreak: true,
 };
 
 const pick = <T extends string>(v: unknown, allowed: readonly T[], d: T): T => (allowed.includes(v as T) ? (v as T) : d);
@@ -130,7 +133,7 @@ export function parsePrefs(raw: string | null): Prefs {
     haptics: typeof o.haptics === "boolean" ? o.haptics : d.haptics,
     weekStart: pick(o.weekStart, ["auto", "mon", "sun", "sat"] as const, d.weekStart),
     clock: pick(o.clock, ["auto", "12", "24"] as const, d.clock),
-    startScreen: pick(o.startScreen, ["today", "calendar", "find-time", "spaces"] as const, d.startScreen),
+    startScreen: pick(o.startScreen, ["today", "calendar", "find-time", "spaces", "budget"] as const, d.startScreen),
     hidden: list(o.hidden, ["shopping", "polls", "expenses", "notes"] as const),
     todayHidden: list(o.todayHidden, WIDGETS),
     todayLayout: parseLayout(o.todayLayout),
@@ -143,6 +146,7 @@ export function parsePrefs(raw: string | null): Prefs {
     meals: typeof o.meals === "boolean" ? o.meals : null,
     mealCost: o.mealCost === true,
     mealKcal: o.mealKcal === true,
+    logStreak: o.logStreak !== false,
   };
 }
 
@@ -215,6 +219,9 @@ export function setPrefs(patch: Partial<Prefs>) {
   if (recolours) easeColours(() => applyPrefs(next)); else applyPrefs(next);
   window.dispatchEvent(new Event(EVT));
 }
+
+/** Is anything set differently from a new phone? Setup answers and the language aren't settings: they survive a reset. */
+export const settingsChanged = (p: Prefs) => JSON.stringify({ ...p, work: null, area: null, language: DEFAULT_PREFS.language }) !== JSON.stringify(DEFAULT_PREFS);
 
 /** Resets how the app looks and behaves; your setup answers (about you) and language stay. */
 export function resetPrefs() {

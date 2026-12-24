@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_PREFS, hour12, localeWeekStart, parsePrefs, weekStartDay } from "./prefs";
+import { DEFAULT_PREFS, hour12, localeWeekStart, parsePrefs, settingsChanged, weekStartDay } from "./prefs";
 import { startOfWeek } from "./dates";
 
 describe("parsePrefs", () => {
@@ -62,5 +62,16 @@ describe("clock", () => {
     expect(hour12({ ...DEFAULT_PREFS, clock: "auto" })).toBeUndefined();
     expect(hour12({ ...DEFAULT_PREFS, clock: "12" })).toBe(true);
     expect(hour12({ ...DEFAULT_PREFS, clock: "24" })).toBe(false);
+  });
+});
+
+describe("settingsChanged (WCW-223)", () => {
+  it("is quiet on a new phone, and about answers and the language, which a reset keeps", () => {
+    expect(settingsChanged(DEFAULT_PREFS)).toBe(false);
+    expect(settingsChanged({ ...DEFAULT_PREFS, work: "days", area: "Letná", language: "cs" })).toBe(false);
+  });
+  it("sees a setting that differs", () => {
+    expect(settingsChanged({ ...DEFAULT_PREFS, clock: "24" })).toBe(true);
+    expect(settingsChanged({ ...DEFAULT_PREFS, logStreak: false })).toBe(true);
   });
 });

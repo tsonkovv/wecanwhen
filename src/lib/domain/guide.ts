@@ -17,6 +17,8 @@ export interface GuideStep {
   install?: boolean;
   /** The notifications card (WCW-059): its main button asks the browser for permission. */
   notify?: boolean;
+  /** The part of the app it is about (Settings → Features you use): left out for whoever switched that off. */
+  feature?: string;
 }
 
 /** Where the person is, for the install steps. "ios-inapp" is a browser inside another app (Instagram, Gmail…). */
@@ -133,7 +135,7 @@ export function afterGuide(state: GuideState | null, kind: "tour" | "whatsNew", 
   return { tourDone: kind === "tour" || (state?.tourDone ?? true), seen };
 }
 
-/** Highlights to walk through, newest release first, capped so a long absence stays a short tour. */
-export function whatsNewSteps(notes: readonly ReleaseNote[], max = 5): GuideStep[] {
-  return notes.flatMap((n) => n.highlights).slice(0, max);
+/** Highlights to walk through, newest release first, capped so a long absence stays a short tour. `uses`: is this part of the app switched on here? */
+export function whatsNewSteps(notes: readonly ReleaseNote[], { max = 5, uses = () => true }: { max?: number; uses?: (feature: string) => boolean } = {}): GuideStep[] {
+  return notes.flatMap((n) => n.highlights).filter((h) => !h.feature || uses(h.feature)).slice(0, max);
 }

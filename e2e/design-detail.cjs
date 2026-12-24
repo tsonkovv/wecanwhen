@@ -1,5 +1,5 @@
 // Design in detail (WCW-220): a way back from every screen, menus that open under their button and
-// can be read, controls that look like controls, the evening you share drawn on Today, and buttons
+// can be read, controls that look like controls, the next time together in one row on Today, and buttons
 // that answer where you touch them.
 //   BASE_URL=http://localhost:3000 node e2e/design-detail.cjs
 const { chromium, devices } = require('playwright');
@@ -24,7 +24,7 @@ const back = (p) => p.locator('.back-link a').filter({ visible: true }).first();
 
 async function wayBack(p) {
   await p.evaluate(() => window.scrollTo(0, 60));
-  await p.getByTestId('countdown').getByRole('link', { name: 'All free times' }).tap();
+  await p.getByTestId('countdown').tap({ position: { x: 36, y: 40 } });
   await p.waitForURL(/find-time/); await p.waitForTimeout(600);
   ok(await back(p).getAttribute('aria-label') === 'Back to Today', 'opened from Today, Find time says the way back is Today');
   const steps = await p.evaluate(() => history.length);
@@ -42,7 +42,7 @@ async function wayBack(p) {
   await back(p).tap(); await p.waitForURL(/find-time/); await p.waitForTimeout(500);
   await back(p).tap(); await p.waitForURL(/tab=money/);
   ok(true, 'two steps in, two steps out, onto the space’s Costs again');
-  for (const [path, tab, name] of [['/app/notifications', 'You', 'You'], ['/app/tips', 'You', 'You'], ['/app/help', 'You', 'You'], ['/app/gift', 'You', 'You'], ['/app/settings', 'You', 'You'], ['/app/install', 'You', 'You'], ['/app/pro', 'You', 'You'], ['/app/paint', 'Calendar', 'Calendar'], ['/app/import', 'Calendar', 'Calendar'], ['/app/find-time', 'Calendar', 'Calendar']]) {
+  for (const [path, tab, name] of [['/app/you', 'Today', 'Today'], ['/app/notifications', 'Today', 'Settings'], ['/app/tips', 'Today', 'Settings'], ['/app/help', 'Today', 'Settings'], ['/app/gift', 'Today', 'Settings'], ['/app/settings', 'Today', 'Settings'], ['/app/install', 'Today', 'Settings'], ['/app/pro', 'Today', 'Settings'], ['/app/paint', 'Calendar', 'Calendar'], ['/app/import', 'Calendar', 'Calendar'], ['/app/find-time', 'Calendar', 'Calendar']]) {
     await p.goto(B + path); await back(p).waitFor(); await p.waitForTimeout(150);
     if (await lit(p) !== tab || await back(p).innerText() !== name) throw new Error(`FAIL: ${path}: tab "${await lit(p)}", back "${await back(p).innerText()}"`);
   }
@@ -83,13 +83,16 @@ async function controls(p) {
 }
 
 async function hero(p) {
-  await p.goto(B + '/app'); await p.getByTestId('countdown').waitFor(); await p.waitForTimeout(800);
-  const pic = p.getByTestId('countdown').getByRole('img', { name: /You/ });
-  const said = await pic.getAttribute('aria-label');
-  ok(await pic.locator('.ovl-bar').count() === 2 && await pic.locator('.ovl-shared').isVisible(), 'the evening you share is drawn: a bar each, and the part you share');
-  ok(!/\d/.test(said), `on Free it says who, never anyone’s own hours, which are the timeline’s (Pro, WCW-D70): "${said}"`);
-  const hues = await pic.locator('.ovl-bar').evaluateAll((els) => els.map((e) => getComputedStyle(e).backgroundColor));
-  ok(new Set(hues).size === 2, 'two people, two colours');
+  await p.goto(B + '/app'); const cd = p.getByTestId('countdown'); await cd.waitFor(); await p.waitForTimeout(800);
+  const box = await cd.boundingBox();
+  ok(box.height <= 104, `the next time together is one row; the hours themselves are the Timeline’s (${Math.round(box.height)} px)`);
+  const said = (await cd.innerText()).replace(/\u2060/g, '').replace(/\s+/g, ' ');
+  ok(/Next evening together/.test(said) && /Tomorrow/.test(said) && /17:00–21:00/.test(said) && /Home/.test(said), `it says when and with whom ("${said}")`);
+  ok(!/14:00|22:00/.test(said), 'never anyone’s own hours, which are the timeline’s (Pro, WCW-D70)');
+  await cd.getByRole('button', { name: 'Plan it' }).tap();
+  const sheet = p.getByRole('dialog'); await sheet.waitFor(); await p.waitForTimeout(500);
+  ok(/17:00/.test(await sheet.innerText()) || await sheet.locator('input[type="time"]').first().inputValue() === '17:00', 'Plan it opens a plan at that time, without opening the free times behind it');
+  await p.keyboard.press('Escape'); await p.waitForTimeout(500);
 }
 
 async function answers(p) {

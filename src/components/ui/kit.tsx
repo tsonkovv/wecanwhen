@@ -55,7 +55,7 @@ export function PageHeader({ title, subtitle, end, eyebrow, back = false }: { ti
 
 export function SectionHeader({ id, title, action }: { id?: string; title: string; action?: ReactNode }) {
   return (
-    <HStack justify="between" vAlign="center" gap={2} wrap="wrap">
+    <HStack justify="between" vAlign="center" gap={2} wrap="wrap" className="section-head">
       <Heading level={2} id={id} className="section-head-main" textWrap="balance">{title}</Heading>
       {action && <span className="no-shrink section-action">{action}</span>}
     </HStack>

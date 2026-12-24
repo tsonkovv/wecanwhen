@@ -223,7 +223,7 @@ export function WhoForStep({ onCreate, onBack, onKind }: { onCreate: (first: Fir
             key={i}
             label={i === 0 ? (kind === "couple" ? tr("Your partner’s name") : tr("Who else is in it?")) : tr("Person {n}", { n: i + 1 })}
             isOptional
-            description={i === 0 ? (session ? tr("Just so the space shows their name. They join from an invite link you send next, on their own phone.") : tr("Just so the space shows their name. To have them join from their own phone, create a free account later on the You tab.")) : undefined}
+            description={i === 0 ? (session ? tr("Just so the space shows their name. They join from an invite link you send next, on their own phone.") : tr("Just so the space shows their name. To have them join from their own phone, create a free account later in Settings.")) : undefined}
             value={p}
             placeholder={tr("First name")}
             onChange={(v) => setPeople((ps) => ps.map((x, j) => (j === i ? v : x)))}

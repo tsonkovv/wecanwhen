@@ -108,7 +108,7 @@ export function Onboarding({ setupOnly = false, onDone }: { setupOnly?: boolean;
       <SetupFlow
         onFinish={(first, name) => { actions.completeOnboarding(name, first); }}
         onAccount={cloudEnabled ? () => setMode("signup") : undefined}
-        footer={cloudEnabled ? tr("Everything stays on this device. You can create an account later in You.") : tr("No account needed: without one, your data stays on this device. No tracking.")}
+        footer={cloudEnabled ? tr("Everything stays on this device. You can create an account later in Settings.") : tr("No account needed: without one, your data stays on this device. No tracking.")}
       />
     );
   }

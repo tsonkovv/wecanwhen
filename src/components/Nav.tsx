@@ -5,18 +5,19 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { BRAND } from "@/lib/brand";
 import { useAppState } from "@/lib/store";
-import { haptic, prefersReducedMotion } from "@/lib/prefs";
+import { haptic, isOn, prefersReducedMotion, usePrefs } from "@/lib/prefs";
 import { pressable } from "@/lib/press";
 import { useAdd } from "@/components/app/add/AddSheet";
 import { homeOf } from "@/lib/domain/screenMove";
 import { msg, useI18n } from "@/lib/i18n";
-import { IconAdd, IconCalendar, IconSpaces, IconToday, IconYou } from "./icons";
+import { IconAdd, IconBudget, IconCalendar, IconSpaces, IconToday } from "./icons";
 
 const items = [
   { href: "/app", label: msg("Today"), tour: "today", Icon: IconToday },
   { href: "/app/calendar", label: msg("Calendar"), tour: "calendar", Icon: IconCalendar },
   { href: "/app/spaces", label: msg("Spaces"), tour: "spaces", Icon: IconSpaces },
-  { href: "/app/you", label: msg("You"), tour: "you", Icon: IconYou },
+  // Your profile and settings moved behind the button on Today (WCW-223).
+  { href: "/app/budget", label: msg("Budget"), tour: "budget", Icon: IconBudget },
 ];
 /** Screens no tab leads to: nothing is lit there. */
 const ON_NO_TAB = ["/app/add", "/app/join"];
@@ -41,6 +42,7 @@ export function Nav() {
   const s = useAppState();
   const add = useAdd();
   const { tr, trc } = useI18n();
+  const costs = isOn(usePrefs(), "expenses"); // switched off in Settings: no tab about money either
   if (inSetup(s)) return null; // setup is full-screen, the space step after sign-up too
   const path = pathname.replace(/\/+$/, "") || "/app";
   // The tab a screen lives under stays lit on it, so you always see where you are (WCW-220:
@@ -73,7 +75,7 @@ export function Nav() {
             <span className="label">{tr("Add")}</span>
           </button>
         </li>
-        {items.slice(2).map(tab)}
+        {items.slice(2).filter((x) => costs || x.tour !== "budget").map(tab)}
       </ul>
     </nav>
   );

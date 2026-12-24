@@ -24,7 +24,7 @@ export type SetupStep = { id: SetupStepId; done: boolean; href: string };
 /** The steps that apply here, in the order they're shown. */
 export function setupSteps(f: SetupFacts): SetupStep[] {
   const steps: SetupStep[] = [
-    { id: "picture", done: f.picture, href: "/app/settings#picture" },
+    { id: "picture", done: f.picture, href: "/app/settings?show=picture" },
     { id: "invite", done: f.invited, href: "/app/spaces" },
   ];
   if (f.alerts !== undefined) steps.push({ id: "alerts", done: f.alerts === true, href: "/app/notifications" });

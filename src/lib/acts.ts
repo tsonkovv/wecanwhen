@@ -25,6 +25,7 @@ export const ACTS: Record<string, readonly Move[]> = {
   x: [{ to: turn(90), ms: 280 }],
   star: [{ to: turn(72), ms: 420 }],
   sun: [{ to: turn(45), ms: 420 }],
+  gear: [{ to: turn(60), ms: 420 }],
   repeat: [{ to: turn(180), ms: 420 }],
   minus: [{ to: there("scaleX(.55)"), ms: 300 }],
   check: [{ part: "t", to: draw, ms: 280 }],

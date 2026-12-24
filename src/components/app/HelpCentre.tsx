@@ -117,7 +117,7 @@ export function HelpCentre() {
           <Tile hue="purple"><Icon icon={glyph("mail")} /></Tile>
           <VStack gap={2}>
             <Text weight="semibold">{tr("Still stuck?")}</Text>
-            <Text type="supporting" color="secondary" textWrap="pretty">{tr("Write to {mail}. A person reads every message. If something broke, add the diagnostics from the You tab.", { mail: BRAND.contactEmail })}</Text>
+            <Text type="supporting" color="secondary" textWrap="pretty">{tr("Write to {mail}. A person reads every message. If something broke, add the diagnostics from Settings.", { mail: BRAND.contactEmail })}</Text>
             <HStack><Button variant="secondary" size="sm" label={tr("Email support")} href={mailHref} /></HStack>
             <Text type="supporting" color="secondary" hasTabularNumbers>{tr("App version {version}", { version: APP_VERSION })}</Text>
           </VStack>

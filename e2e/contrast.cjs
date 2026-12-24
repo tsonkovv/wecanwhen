@@ -5,11 +5,13 @@
 // Disabled controls are exempt (WCAG 1.4.3); text over images or gradients
 // can't be measured here and is skipped.
 //   BASE_URL=http://localhost:3000 node e2e/contrast.cjs
+// PRO_PREVIEW=1 (scripts/e2e-pro.mjs): the two screens Pro changes most instead, Today and Budget.
 const { chromium, devices } = require('playwright');
 const { quiet } = require('./quiet-guide.cjs');
 const B = process.env.BASE_URL || 'http://localhost:3000';
+const PRO = process.env.PRO_PREVIEW === '1';
 const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓', m); };
-const PAGES = ['/', '/privacy', '/terms', '/shifts', '/promise', '/t', '/app', '/app/calendar', '/app/find-time', '/app/add', '/app/spaces', '/app/you', '/app/settings', '/app/pro', '/app/install', '/app/join'];
+const PAGES = ['/', '/privacy', '/terms', '/shifts', '/promise', '/t', '/app', '/app/calendar', '/app/find-time', '/app/add', '/app/spaces', '/app/budget', '/app/you', '/app/settings', '/app/pro', '/app/install', '/app/join'];
 
 // Runs in the page: lists text below AA contrast.
 function lowContrast() {
@@ -44,6 +46,22 @@ function lowContrast() {
   return bad;
 }
 
+// Costs from small to big, a day each, so every shade of Budget's calendar is on the page.
+function manyCosts() {
+  const s = JSON.parse(localStorage.getItem('wcw-data-v1')); const home = s.spaces.find((x) => x.kind === 'household'); const now = new Date();
+  const day = (n) => { const d = new Date(now.getFullYear(), now.getMonth(), Math.max(1, now.getDate() - n)); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+  [900, 6000, 14000, 26000, 41000].forEach((n, i) => s.expenses.push({ id: `c${i}`, spaceId: home.id, title: 'Groceries', paidBy: 'me', currency: 'EUR', totalMinor: n, shares: [{ memberId: 'me', amountMinor: n / 2 }, { memberId: 'demo-jamie', amountMinor: n / 2 }], date: day(i) }));
+  localStorage.setItem('wcw-data-v1', JSON.stringify(s));
+}
+
+// A page's own styles can arrive a moment after its words, and even with less motion a new colour
+// takes a millisecond to get there: read the colours once nothing moves any more.
+const settled = (p) => p.evaluate(async () => {
+  const frame = () => new Promise((r) => requestAnimationFrame(r));
+  await frame(); await frame();
+  await Promise.allSettled(document.getAnimations().filter((a) => a.playState === 'running' && a.effect.getComputedTiming().endTime < 2000).map((a) => a.finished));
+});
+
 async function check(b, label, colorScheme, setting, accent, only, look) {
   const p = await (await quiet(b, { ...devices['iPhone 13'], colorScheme, reducedMotion: 'reduce' })).newPage();
   await p.goto(B + '/app');
@@ -51,11 +69,13 @@ async function check(b, label, colorScheme, setting, accent, only, look) {
   if (accent || look) await p.evaluate(([a, l]) => localStorage.setItem('wcw-prefs', JSON.stringify({ ...(a && { accent: a }), ...(l && { look: l }) })), [accent, look]);
   await p.getByRole('button', { name: /demo data/i }).click();
   await p.waitForSelector('.nav');
+  if (PRO) await p.evaluate(manyCosts);
   const pages = [...(only || PAGES)];
   for (let i = 0; i < pages.length; i++) {
     await p.goto(B + pages[i], { waitUntil: 'networkidle' });
     await p.waitForTimeout(600);
     if (pages[i] === '/app/spaces') pages.push(...new Set(await p.$$eval('a[href*="space?id="]', (as) => as.map((a) => a.getAttribute('href')))));
+    await settled(p);
     const bad = await p.evaluate(lowContrast);
     ok(bad.length === 0, `${label} ${pages[i].replace(/\?id=.*/, '?id=…')}: text meets AA contrast${bad.length ? '\n    ' + bad.join('\n    ') : ''}`);
   }
@@ -64,12 +84,19 @@ async function check(b, label, colorScheme, setting, accent, only, look) {
 
 (async () => {
   const b = await chromium.launch();
+  if (PRO) {
+    for (const mode of ['light', 'dark']) await check(b, `Pro ${mode}`, mode, null, null, ['/app', '/app/budget']);
+    for (const a of ['ocean', 'forest', 'coral', 'rose', 'graphite']) for (const mode of ['light', 'dark']) await check(b, `Pro ${a} ${mode}`, mode, null, a, ['/app/budget']);
+    for (const l of ['dusk', 'meadow', 'sky', 'sand']) for (const mode of ['light', 'dark']) await check(b, `Pro ${l} style ${mode}`, mode, null, null, ['/app/budget'], l);
+    await b.close();
+    return;
+  }
   await check(b, 'light', 'light');
   await check(b, 'system dark', 'dark');
   await check(b, 'Dark setting', 'light', 'dark');
   // Accent colours from Settings (WCW-035): the screens that use the accent most.
   for (const a of ['ocean', 'forest', 'coral', 'rose', 'graphite']) {
-    for (const mode of ['light', 'dark']) await check(b, `${a} ${mode}`, mode, null, a, ['/app', '/app/settings', '/app/calendar', '/app/spaces']);
+    for (const mode of ['light', 'dark']) await check(b, `${a} ${mode}`, mode, null, a, ['/app', '/app/settings', '/app/calendar', '/app/spaces', '/app/budget']);
   }
   // Styles from Settings (WCW-076): page tint and pattern, light and dark.
   for (const l of ['dusk', 'meadow', 'sky', 'sand']) {

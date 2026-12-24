@@ -5,7 +5,7 @@
  * lib/domain/install.ts), never in the installed app and never on a computer whose
  * browser can't install. One quiet card: the browser's own Install button where it has
  * one, otherwise this browser's steps (Safari's played demo only in Safari).
- * "Not now" waits 14 days, twice at most; the Install page in You is always there.
+ * "Not now" waits 14 days, twice at most; the Install page in Settings is always there.
  */
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { Button } from "@astryxdesign/core/Button";
@@ -54,7 +54,7 @@ function useCard() {
     haptic("soft");
     const before = getInstallState();
     installNotNow();
-    undoToast(tr("Hidden for now. It’s always in You, under Install on your phone."), () => setInstallState(before));
+    undoToast(tr("Hidden for now. It’s always in Settings, under Install on your phone."), () => setInstallState(before));
   };
   const install = async () => {
     countFunnelStep("install_offer_tap");

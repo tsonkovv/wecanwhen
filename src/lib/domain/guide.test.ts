@@ -73,7 +73,12 @@ describe("stored state and steps", () => {
     expect(parseGuideState('{"seen":"0.4.0"}')).toEqual({ tourDone: true, seen: "0.4.0" });
   });
   it("caps a long absence at a short walkthrough", () => {
-    expect(whatsNewSteps(unseenNotes(notes, null), 2).map((s) => s.title)).toEqual(["c", "a"]);
+    expect(whatsNewSteps(unseenNotes(notes, null), { max: 2 }).map((s) => s.title)).toEqual(["c", "a"]);
+  });
+  it("leaves out a part of the app you switched off", () => {
+    const news: ReleaseNote[] = [{ version: "0.6.0", highlights: [h("settings"), { ...h("budget"), feature: "expenses" }, h("streak")] }];
+    expect(whatsNewSteps(news, { uses: (f) => f !== "expenses" }).map((s) => s.title)).toEqual(["settings", "streak"]);
+    expect(whatsNewSteps(news, { uses: () => true })).toHaveLength(3);
   });
 });
 

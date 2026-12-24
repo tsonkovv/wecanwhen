@@ -52,30 +52,18 @@
   .tl-marks { gap: 6px; }
 
 
-  /* ---------- The evening you share, drawn (Overlap.tsx, WCW-220) ---------- */
-  .ovl { position: relative; display: grid; gap: 4px; }
-  .ovl-lane { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 10px; align-items: center; }
-  .ovl-track { position: relative; height: 28px; }
-  .ovl-bar {
-    position: absolute; inset: 4px 0; border-radius: 10px; background: var(--face-bold); color: var(--face-ink);
-    display: flex; align-items: center; justify-content: space-between; font-style: normal; font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums;
+  /* ---------- When you're next together: one row (Countdown.tsx) ---------- */
+  .next-leaf {
+    flex: none; width: 48px; display: grid; justify-items: center; overflow: hidden; border-radius: 12px;
+    background: var(--color-background-popover); color: var(--color-text-primary); box-shadow: var(--shadow-bevel), var(--shadow-low);
   }
-  /* Goes on past the picture: fades out there, so it never claims an end it doesn't have. */
-  .ovl-bar[data-more] { --before: 0%; --after: 100%; -webkit-mask-image: linear-gradient(90deg, transparent, #000 var(--before), #000 var(--after), transparent); mask-image: linear-gradient(90deg, transparent, #000 var(--before), #000 var(--after), transparent); }
-  .ovl-bar[data-more~="before"] { --before: 26%; }
-  .ovl-bar[data-more~="after"] { --after: 74%; }
-  .ovl-from { padding-inline-start: 8px; }
-  .ovl-to { margin-inline-start: auto; padding-inline-end: 8px; }
-  /* Everyone at once: one block through all the rows, with the stitched edge of the app's own pills. */
-  .ovl-both { position: absolute; inset: 0 0 0 34px; pointer-events: none; }
-  .ovl-shared {
-    position: absolute; inset-block: 0; display: grid; place-items: center; border-radius: 11px;
-    background: light-dark(var(--color-border-green), var(--color-icon-green)); color: light-dark(var(--color-text-green), var(--color-background-body));
-    font-family: var(--font-family-heading); font-size: 14px; font-weight: 800; font-variant-numeric: tabular-nums; box-shadow: var(--shadow-bevel);
-  }
-  .ovl-shared::after { content: ""; position: absolute; inset: 3px; border-radius: 8px; border: 1px dashed currentColor; opacity: .38; }
-  /* Side by side while both fit; under each other they are both the width of the card, not ragged. */
-  .hero-actions > * { flex: 1 1 auto; }
+  .next-leaf > span { width: 100%; padding: 3px 0; text-align: center; font-size: 11px; font-weight: 700; line-height: 1.35; background: light-dark(var(--color-border-green), var(--color-icon-green)); color: light-dark(var(--color-text-green), var(--color-background-body)); }
+  .next-leaf > strong { padding: 5px 0 7px; font-family: var(--font-family-heading); font-size: 23px; font-weight: 800; line-height: 1.1; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+  .next-words { flex: 1 1 0; min-width: 0; }
+  .next-space { flex: 0 1 auto; min-width: 0; display: inline-flex; align-items: center; gap: 6px; }
+  .next-dot { flex: none; width: 8px; height: 8px; }
+  /* "Tomorrow" and its hours: side by side where they fit, else one under the other, as tall as the button. */
+  .next-when { flex: 1 1 0; min-width: 0; min-height: 48px; margin-block-start: 3px; display: flex; flex-wrap: wrap; align-items: baseline; align-content: center; column-gap: 8px; }
 
   /* ---------- No shared time yet: one compact row ---------- */
   .today-findtime-go { color: var(--color-text-accent); flex: none; }
@@ -136,15 +124,6 @@
   .hrs-top { padding: 16px 16px 2px; }
   .hrs-foot { padding: 0 16px 16px; }
 
-  /* The first time you see a time you share: each evening comes in from its own side, and where they
-     meet the shared part fills outwards from the middle. A payoff, once; after that it is just there. */
-  @media (prefers-reduced-motion: no-preference) {
-    .ovl[data-fresh] .ovl-bar { animation: ovl-in 520ms var(--ease-out) both; }
-    .ovl[data-fresh] .ovl-bar[data-side="before"] { --from: -18%; }
-    .ovl[data-fresh] .ovl-bar[data-side="after"] { --from: 18%; }
-    .ovl[data-fresh] .ovl-shared { animation: ovl-meet 420ms var(--ease-out) 260ms both; }
-  }
-
   /* Arrival: each row draws in from the left, a beat apart; the strip is readable from the first frame. */
   @media (prefers-reduced-motion: no-preference) {
     .hrs-lane:not(.is-tick) > * { animation: hrs-in var(--duration-medium-min) var(--ease-entrance) both; }
@@ -154,10 +133,15 @@
     .hrs-now { animation: hrs-now-in var(--duration-medium-min) var(--ease-entrance) both; }
   }
 }
-@keyframes ovl-in { from { opacity: 0; transform: translateX(var(--from, 0)); } }
-@keyframes ovl-meet { from { opacity: 0; clip-path: inset(0 46% round 11px); } to { opacity: 1; clip-path: inset(0 0 round 11px); } }
 @keyframes hrs-in { from { opacity: 0; clip-path: inset(0 100% 0 0 round 10px); } to { opacity: 1; clip-path: inset(0 0 0 0 round 10px); } }
 @keyframes hrs-now-in { from { opacity: 0; transform: scaleY(.6); } }
+
+/* Over Astryx's own heading and button. */
+@layer app-overrides {
+  .next-big { font-size: 20px; line-height: 1.2; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+  /* The smallest phones: the date is in the words too, so its picture gives way to them, and so does the button's +. */
+  @media (max-width: 359px) { .next-leaf, .next-go > span:first-child > span:first-child:not(:only-child) { display: none; } }
+}
 
 /* Outside the app layer, like the Add forms' chips in shell.css, so it wins over Astryx's
    own ghost button style. One-tap ideas under a quick-add row (WCW-092): the same outline chip as the Add forms'

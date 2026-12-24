@@ -1,5 +1,5 @@
 // Highlight tour and What's new (WCW-034): the tour follows first-run setup and
-// spotlights the real tab-bar items, can be skipped and replayed from You, and an
+// spotlights the real tab-bar items, can be skipped and replayed from Settings, and an
 // update shows its highlights once. Also: reduced motion, desktop layout.
 //   BASE_URL=http://localhost:3000 node e2e/guide.cjs
 const { chromium, devices } = require('playwright');
@@ -63,18 +63,18 @@ const guideState = (p) => p.evaluate(() => JSON.parse(localStorage.getItem('wcw-
   await p.waitForTimeout(1600);
   ok(await p.getByRole('dialog').count() === 0, 'nothing shows again on the next start');
 
-  // 2. Replay from You; Escape skips.
-  await p.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'You' }).click();
+  // 2. Replay from Settings, the button on Today; Escape skips.
+  await p.locator('main').getByRole('link', { name: 'Settings', exact: true }).click();
   await p.waitForURL(/\/app\/you/);
   await p.getByRole('button', { name: /Take the tour/ }).click();
   await tour.waitFor();
-  ok(true, 'tour replays from You');
+  ok(true, 'tour replays from Settings');
   await p.keyboard.press('Escape');
   ok(await tour.count() === 0, 'Escape skips the tour');
   await p.getByRole('button', { name: /What’s new/ }).click();
   const news = p.getByRole('dialog', { name: 'What’s new' });
   await news.waitFor();
-  ok(await news.getByRole('heading', { name: /What’s new/ }).isVisible(), 'What’s new replays from You');
+  ok(await news.getByRole('heading', { name: /What’s new/ }).isVisible(), 'What’s new replays from Settings');
   await news.getByRole('button', { name: 'Skip' }).click();
   ok(await news.count() === 0, 'Skip closes What’s new');
 
@@ -84,6 +84,11 @@ const guideState = (p) => p.evaluate(() => JSON.parse(localStorage.getItem('wcw-
   await news.waitFor({ timeout: 5000 });
   ok(true, 'an update shows What’s new on the next start');
   await news.getByRole('button', { name: 'Show me' }).click();
+  for (const [target, what] of [['settings', 'where Settings went'], ['nav-budget', 'the new Budget tab'], ['log-streak', 'the logging streak']]) {
+    ok(await holeOn(p, `[data-tour="${target}"]`), `the newest highlights first: it spotlights ${what}`);
+    if (SHOTS) await p.screenshot({ path: `${SHOTS}/guide-news-${target}.png` });
+    await news.getByRole('button', { name: 'Next' }).click();
+  }
   await p.waitForURL(/\/app\/find-time/);
   ok(await holeOn(p, '[data-tour="free-together"]'), 'a highlight opens its page and spotlights the change');
   if (SHOTS) await p.screenshot({ path: `${SHOTS}/guide-whats-new.png` });

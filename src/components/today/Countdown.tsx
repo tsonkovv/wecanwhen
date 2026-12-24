@@ -1,35 +1,33 @@
 "use client";
 /**
  * Roadmap 2026-12-20 Batch A on Today:
- * - Countdown (A3): "Next evening together · in 2 days · Thu 24 Dec, 19:00", from the
+ * - Countdown (A3): "Next evening together, in 2 days, 19:00–23:00", one row, from the
  *   next shared plan or the next time everyone has marked free, whichever is first.
  * - RescuePrompt (A2): a plan someone's shift now runs into, with the new best bet and
  *   one tap to move it. Nothing changes until Move is tapped; Keep hides it for that time.
  */
 import { useEffect, useState } from "react";
-import { AvatarGroup } from "@astryxdesign/core/AvatarGroup";
 import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
+import { ClickableCard } from "@astryxdesign/core/ClickableCard";
 import { Heading } from "@astryxdesign/core/Heading";
 import { HStack } from "@astryxdesign/core/HStack";
 import { Icon } from "@astryxdesign/core/Icon";
 import { StackItem } from "@astryxdesign/core/Stack";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
-import { LANES_MAX, Overlap } from "./Overlap";
 import { useAdd } from "@/components/app/add/AddSheet";
 import { Fold } from "@/components/ui/Fold";
-import { Face } from "@/components/ui/Face";
 import { glyph } from "@/components/ui/glyph";
 import { Tile, useUndoToast } from "@/components/ui/kit";
 import { hueFor } from "@/components/ui/spaceHue";
-import { fmtDayShort, fmtTime, fmtTimeRange, hhmmFromMs, isoFromMs } from "@/lib/dates";
+import { fmtDayShort, fmtTime, fmtTimeRange, hhmmFromMs, isoFromMs, stampParts } from "@/lib/dates";
 import { nextTogether, type Part, type Together } from "@/lib/countdown";
 import { noteDaily } from "@/lib/funnel";
 import { haptic } from "@/lib/prefs";
 import { clashes, clashKey, type Clash } from "@/lib/rescue";
 import { countStep } from "@/lib/togetherCount";
-import { actions, memberName, ME, type State } from "@/lib/store";
+import { actions, memberName, ME, type Space, type State } from "@/lib/store";
 import { spaceLabel } from "@/lib/spaceName";
 import { msg, tr } from "@/lib/i18n";
 
@@ -43,9 +41,41 @@ const NEXT_LABEL: Record<Part, string> = {
 import { untilWords } from "@/lib/untilWords";
 export { untilWords };
 
-/** Free already: the picture shows what is left of it, from the next half hour, not how long it was. */
-const HALF_HOUR = 1_800_000;
-const nextHalfHour = (ms: number) => Math.ceil(ms / HALF_HOUR) * HALF_HOUR;
+/** A day as a leaf off the calendar: "Fri" over "25". What it says is in the card's own name too. */
+function Leaf({ at }: { at: number }) {
+  const { weekday, day } = stampParts(at);
+  return <span className="next-leaf" aria-hidden><span>{weekday}</span><strong>{day}</strong></span>;
+}
+
+/**
+ * When you're next together, in one row (2026-12-24, Plamen: the Timeline under it already draws
+ * the hours). The row leads to the rest of it; its button plans that very time.
+ */
+export function NextRow({ at, label, when, time, space, href, more, onPlan }: {
+  at: number; label: string; /** the big words: "Tomorrow", or the plan's name */ when: string; time?: string;
+  space: Space; href: string; /** where the row leads, for a screen reader */ more: string; onPlan?: () => void;
+}) {
+  const name = spaceLabel(space);
+  return (
+    <ClickableCard label={`${label}: ${[when, time, name].filter(Boolean).join(", ")}. ${more}`} href={href} variant="green" padding={3} elevation="low" className="next-row" data-testid="countdown">
+      <HStack gap={3} vAlign="center">
+        <Leaf at={at} />
+        <VStack gap={0} className="next-words">
+          <HStack gap={2} hAlign="between" vAlign="center">
+            <Text type="supporting" color="secondary">{label}</Text>
+            <span className="next-space"><span className={`swatch-dot next-dot hue-${hueFor(space.kind)}`} aria-hidden /><Text type="supporting" color="secondary" maxLines={1}>{name}</Text></span>
+          </HStack>
+          <HStack gap={3} hAlign="between" vAlign="center">
+            <span className="next-when"><Heading level={2} className="next-big">{when}</Heading>{time && <Text hasTabularNumbers>{time}</Text>}</span>
+            {onPlan
+              ? <Button variant="primary" label={tr("Plan it")} icon={<Icon icon={glyph("plus")} />} onClick={onPlan} className="next-go" />
+              : <Icon icon={glyph("arrowRight")} className="today-findtime-go" />}
+          </HStack>
+        </VStack>
+      </HStack>
+    </ClickableCard>
+  );
+}
 
 /** The countdown card, or null when there is nothing shared to count down to (the old rows take over). */
 export function Countdown({ s, now }: { s: State; now: number }) {
@@ -55,47 +85,22 @@ export function Countdown({ s, now }: { s: State; now: number }) {
     if (t?.kind === "free") noteDaily("overlap_shown", isoFromMs(now));
   }, [t, now]);
   if (!t) return null;
-  const label = t.kind === "plan" ? tr("Next plan together") : t.now ? tr("Free together now") : tr(NEXT_LABEL[t.part]);
-  const when = t.kind === "free" && t.now
-    ? tr("Until {time}", { time: fmtTime(t.end) })
-    : `${fmtDayShort(t.start)} · ${t.kind === "plan" && t.event.allDay ? tr("All day") : fmtTimeRange(t.start, t.end)}`;
+  if (t.kind === "plan") {
+    const hours = t.event.allDay ? tr("All day") : fmtTimeRange(t.start, t.end);
+    return <NextRow at={t.start} label={tr("Next plan together")} when={t.event.title} time={`${untilWords(t.start, now)} · ${hours}`} space={t.space} href={`/app/calendar?date=${isoFromMs(t.start)}`} more={tr("Open plan")} />;
+  }
+  const start = Math.max(t.start, now);
   return (
-    <Card variant="green" padding={5} elevation="low" data-testid="countdown">
-      <VStack gap={3}>
-        <HStack gap={2} vAlign="center" justify="between">
-          <Text type="label" color="secondary">{label}</Text>
-          <HStack gap={1.5} vAlign="center"><span className={`swatch-dot hue-${hueFor(t.space.kind)}`} aria-hidden /><Text type="label" color="secondary">{spaceLabel(t.space)}</Text></HStack>
-        </HStack>
-        <VStack gap={1}>
-          <Heading level={2} type="display-3">{t.kind === "free" && t.now ? tr("Right now") : untilWords(t.start, now)}</Heading>
-          {t.kind === "plan" && <Text size="lg" weight="semibold">{t.event.title}</Text>}
-          <Text size="lg" hasTabularNumbers>{when}</Text>
-        </VStack>
-        {t.kind === "free" && t.space.members.length <= LANES_MAX ? (
-          <Overlap s={s} space={t.space} start={t.now ? Math.min(nextHalfHour(now), t.end) : t.start} end={t.end} />
-        ) : (
-          <AvatarGroup size="sm">
-            {t.space.members.map((m) => <Face key={m.id} s={s} id={m.id} />)}
-          </AvatarGroup>
-        )}
-        <HStack gap={2} wrap="wrap" className="hero-actions">
-          {t.kind === "free" ? (
-            <Button
-              variant="primary"
-              label={tr("Plan something")}
-              icon={<Icon icon={glyph("plus")} />}
-              onClick={() => {
-                const start = Math.max(t.start, now);
-                add("event", { date: isoFromMs(start), spaceId: t.space.id, from: hhmmFromMs(start), to: hhmmFromMs(Math.min(t.end, start + 2 * 3_600_000)), fromOverlap: true });
-              }}
-            />
-          ) : (
-            <Button variant="primary" label={tr("Open plan")} icon={<Icon icon={glyph("calendar")} />} href={`/app/calendar?date=${isoFromMs(t.start)}`} />
-          )}
-          <Button variant="ghost" label={tr("All free times")} href="/app/find-time" />
-        </HStack>
-      </VStack>
-    </Card>
+    <NextRow
+      at={start}
+      label={t.now ? tr("Free together now") : tr(NEXT_LABEL[t.part])}
+      when={t.now ? tr("Until {time}", { time: fmtTime(t.end) }) : untilWords(t.start, now)}
+      time={t.now ? undefined : fmtTimeRange(t.start, t.end)}
+      space={t.space}
+      href="/app/find-time"
+      more={tr("All free times")}
+      onPlan={() => add("event", { date: isoFromMs(start), spaceId: t.space.id, from: hhmmFromMs(start), to: hhmmFromMs(Math.min(t.end, start + 2 * 3_600_000)), fromOverlap: true })}
+    />
   );
 }
 

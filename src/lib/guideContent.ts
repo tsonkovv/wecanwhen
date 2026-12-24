@@ -13,8 +13,8 @@ import { msg } from "./i18n/msg";
  *  3. Point at the change with `target` (a `data-tour="…"` attribute in the UI) and,
  *     if it lives on another page, `route`. If the target isn't on screen the card
  *     is simply centred, so a highlight never breaks.
- * Targets available today: nav-today, nav-calendar, nav-spaces, nav-you, add,
- * free-together (Find time page).
+ * Targets available today: nav-today, nav-calendar, nav-spaces, nav-budget, add,
+ * settings and log-streak (Today), free-together (Find time page).
  */
 
 /** First-run tour: one card per place in the tab bar. `{name}` is the person's first name. */
@@ -24,7 +24,8 @@ export const TOUR: GuideStep[] = [
   { target: "add", title: msg("Add anything"), body: msg("Plans, tasks, polls, notes and costs. One tap, from any screen.") },
   { target: "nav-calendar", title: msg("Calendar and Find time"), body: msg("See the week, then mark free and busy to find the hours that work for everyone.") },
   { target: "nav-spaces", title: msg("Your spaces"), body: msg("One for your partner, your home, your friends or a trip. Each keeps its own plans, lists and costs.") },
-  { target: "nav-you", title: msg("You"), body: msg("Settings, backups, and this tour whenever you want it again.") },
+  { target: "nav-budget", title: msg("Budget"), body: msg("What you all spent, who paid for what and, with Pro, a monthly budget to share.") },
+  { target: "settings", route: "/app", title: msg("Settings"), body: msg("Your profile, settings and backups, and this tour whenever you want it again.") },
 ];
 
 /** Last tour card (WCW-048): put the app on the Home Screen. Skipped when already installed. */
@@ -109,13 +110,21 @@ export const INSTALL_STEPS: Record<InstallBrowser, string[]> = {
  */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "0.6.0",
+    highlights: [
+      { route: "/app", target: "settings", title: msg("Settings are here now"), body: msg("Your profile and every setting open from this button at the top of Today.") },
+      { target: "nav-budget", feature: "expenses", title: msg("A page for your budget"), body: msg("Every cost and the total have a page of their own. With Pro also a monthly budget, how months compare and where the money goes.") },
+      { route: "/app", target: "log-streak", title: msg("A streak for logging"), body: msg("Add, change or tick off anything and the day counts. There are six stamps to collect.") },
+    ],
+  },
+  {
     version: "0.4.0",
     highlights: [
       { route: "/app/find-time", target: "free-together", title: "Free Together links", body: "Send a link to someone without the app. They tap their free times in the browser and you both see the overlap." },
       { target: "add", title: "Tasks that repeat", body: "“Bins every Tuesday”: a task can repeat and pass to the next person in the space when it’s done." },
       { target: "nav-calendar", title: "Add plans to your calendar", body: "In Calendar, tap the download button next to a plan to save it to Apple, Google or Outlook Calendar." },
-      { target: "nav-you", title: "Make it yours", body: "In You → Settings: accent colour, text size, motion, week start and which screen opens first." },
-      { target: "nav-you", title: "A quick tour", body: "New here, or curious? Replay the tour and these highlights from You." },
+      { route: "/app", target: "settings", title: "Make it yours", body: "In Settings: accent colour, text size, motion, week start and which screen opens first." },
+      { route: "/app", target: "settings", title: "A quick tour", body: "New here, or curious? Replay the tour and these highlights from Settings." },
     ],
   },
 ];

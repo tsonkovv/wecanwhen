@@ -8,6 +8,7 @@
 import { cleanCategories, type BudgetCategory } from "./domain/budget";
 import { forgetBuys, recordBuys } from "./buys";
 import { forgetSeen } from "./seenLists";
+import { forgetLog } from "./logDays";
 import { useSyncExternalStore } from "react";
 import type { AvailabilityStatus } from "./domain/availability";
 import { moneyInvolvement, splitByWeights, splitEqually, type Currency, type Share } from "./domain/money";
@@ -1040,6 +1041,7 @@ export const actions = {
     replaceState(emptyState());
     forgetBuys();
     forgetSeen();
+    forgetLog();
     try { localStorage.removeItem(CURRENCY_CHOSEN); } catch { /* nothing to clear */ }
   },
 

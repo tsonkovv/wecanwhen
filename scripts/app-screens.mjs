@@ -50,13 +50,10 @@ for (const lang of langs) {
     await p.getByLabel(t("What should we call you?")).fill("Emma");
     await p.getByRole("button", { name: t("Just exploring? Try it with demo data") }).click();
     await p.getByRole("heading", { level: 1, name: /Emma/ }).waitFor();
-    // No dates: not over the greeting, not in the card. They would look stale a day later.
+    // No dates: not over the greeting, not on the card's leaf off the calendar. They would look stale a day later.
     await p.evaluate(() => {
-      const day = document.querySelector("h1")?.previousElementSibling;
-      if (day instanceof HTMLElement) day.style.display = "none";
-      const card = document.querySelector('[data-testid="countdown"]');
-      const texts = card ? document.createTreeWalker(card, NodeFilter.SHOW_TEXT) : null;
-      for (let n = texts?.nextNode(); n; n = texts.nextNode()) if (/ · \d/.test(n.data)) n.data = n.data.replace(/^.* · /, "");
+      for (const el of [document.querySelector("h1")?.previousElementSibling, document.querySelector('[data-testid="countdown"] .next-leaf')])
+        if (el instanceof HTMLElement) el.style.display = "none";
     });
     await save("today");
     const home = await p.evaluate(() => JSON.parse(localStorage.getItem("wcw-data-v1")).spaces.find((s) => s.kind === "household").id);

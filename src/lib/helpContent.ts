@@ -125,14 +125,14 @@ export const HELP: HelpArticle[] = [
     id: "privacy-download",
     topic: "privacy",
     q: msg("How do I download my data?"),
-    a: msg("One space: open it, go to People, then Space settings, and tap Download this space. Everything in your account: on the You tab, tap Download account data. Both are files other apps can read (JSON)."),
+    a: msg("One space: open it, go to People, then Space settings, and tap Download this space. Everything in your account: in Settings, tap Download account data. Both are files other apps can read (JSON)."),
     words: msg("export download copy backup json gdpr data"),
   },
   {
     id: "privacy-delete",
     topic: "privacy",
     q: msg("How do I delete a space or my account?"),
-    a: msg("A space: People, then Space settings, then Delete space. It’s deleted for everyone in it, so download it first if you might want it. Your account: on the You tab, tap Delete my account. If you pay for Pro, cancel it in Manage billing first: while Pro is running, the space or account can’t be deleted."),
+    a: msg("A space: People, then Space settings, then Delete space. It’s deleted for everyone in it, so download it first if you might want it. Your account: in Settings, tap Delete my account. If you pay for Pro, cancel it in Manage billing first: while Pro is running, the space or account can’t be deleted."),
     words: msg("delete remove erase account space leave gdpr"),
   },
   {

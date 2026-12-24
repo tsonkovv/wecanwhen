@@ -30,7 +30,7 @@ export function SaveWarning() {
         title={tr("Your changes aren’t being saved")}
         description={
           retried
-            ? tr("Still can’t save. Download a backup now, then free up storage or leave private browsing and restore it from You.")
+            ? tr("Still can’t save. Download a backup now, then free up storage or leave private browsing and restore it from Settings.")
             : tr("This device’s storage is full or blocked, so anything you change will be lost when you close the app. Download a backup to keep it.")
         }
         endContent={

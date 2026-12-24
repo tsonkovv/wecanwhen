@@ -7,6 +7,7 @@ import { INSTALL_STEP, RELEASE_NOTES, TOUR } from "@/lib/guideContent";
 import { canPromptInstall, installPlatform, isStandalone } from "@/lib/installPrompt";
 import { INSTALL_AFTER_AHA } from "@/lib/domain/install";
 import { APP_VERSION } from "@/lib/diagnostics";
+import { getPrefs, isOn, type Feature } from "@/lib/prefs";
 import { getState, useAppState } from "@/lib/store";
 import { firstPlanMade } from "@/lib/funnel";
 import { inSetup } from "./setupFlag";
@@ -30,9 +31,9 @@ const tourRun = (): Run => {
   const all = shortTour(INSTALL_AFTER_AHA ? steps : withInstallStep(steps, INSTALL_STEP, { standalone: isStandalone(), platform: installPlatform(), canPrompt: canPromptInstall() }));
   return { kind: "tour", label: tr("Tour of WeCanWhen"), notes: RELEASE_NOTES, steps: all };
 };
+const changes = (notes: ReleaseNote[]) => whatsNewSteps(notes, { uses: (f) => isOn(getPrefs(), f as Feature) });
 // The count is worked out first: the key scanner (npm run i18n) reads trn(name, "…") calls.
-const changeCount = (notes: ReleaseNote[]) => notes.flatMap((n) => n.highlights).length;
-const newsRun = (notes: ReleaseNote[], count = changeCount(notes)): Run => ({
+const newsRun = (notes: ReleaseNote[], steps = changes(notes), count = steps.length): Run => ({
   kind: "whatsNew",
   label: tr("What’s new"),
   notes,
@@ -41,13 +42,13 @@ const newsRun = (notes: ReleaseNote[], count = changeCount(notes)): Run => ({
       title: /^\d/.test(APP_VERSION) ? tr("What’s new in {version}", { version: APP_VERSION }) : tr("What’s new"),
       body: trn(count, "WeCanWhen just updated. Here is the change worth knowing about.", "WeCanWhen just updated. Here are the changes worth knowing about."),
     },
-    ...whatsNewSteps(notes),
+    ...steps,
   ],
 });
 
 /**
  * Shows the first-run tour after setup and, after an update, the new release's
- * highlights once (WCW-034). Both can be replayed from You. The spotlight UI is
+ * highlights once (WCW-034). Both can be replayed from Settings. The spotlight UI is
  * loaded only when a guide actually opens, so it costs nothing on a normal start.
  */
 export function Guide() {
@@ -92,7 +93,7 @@ export function Guide() {
     return () => clearTimeout(t);
   }, [onboarded, acted, run, path, open]);
 
-  // Replay from You.
+  // Replay from Settings.
   useEffect(
     () => onGuideRequest((kind) => {
       autoDone = true;

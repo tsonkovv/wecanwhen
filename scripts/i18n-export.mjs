@@ -16,13 +16,15 @@ const where = (file) => {
   const f = file.replace(/^src\//, "");
   const page = f.match(/^app\/app\/([^/]+)\/page\.tsx$/);
   if (f === "app/app/page.tsx" || f.startsWith("components/today/")) return "Today";
+  if (f === "app/app/you/page.tsx" || f.startsWith("components/app/profile/")) return "Settings (profile and list)";
+  if (f.startsWith("components/app/budget/")) return "Budget";
   if (page) return page[1].replace(/-/g, " ").replace(/^./, (c) => c.toUpperCase());
   const name = f.replace(/\.(tsx?|mjs)$/, "").split("/").pop();
   return AREA[name] ?? "Shared (several screens)";
 };
 const AREA = {
-  Budget: "Monthly budget", BudgetFields: "Monthly budget", budget: "Monthly budget", BudgetChart: "Monthly budget",
-  togetherLine: "Today", todayLayout: "Today (Arrange)", dates: "Today", kit: "Lists (to-dos, shopping)", ListWho: "Lists (to-dos, shopping)",
+  BudgetFields: "Budget", budget: "Budget", CostsSummary: "Costs",
+  togetherLine: "Today", streakStamps: "Today", settingParts: "Settings", todayLayout: "Today (Arrange)", dates: "Today", kit: "Lists (to-dos, shopping)", ListWho: "Lists (to-dos, shopping)",
   repeatText: "Lists (to-dos, shopping)", taskDetails: "Lists (to-dos, shopping)", ItemMenu: "Lists (to-dos, shopping)",
   NotificationSettings: "Settings (notifications)", NotifyAsk: "Notifications prompt", prefs: "Settings", ThemeControl: "Settings", aboutYou: "Settings (about you)",
   guideContent: "Guide / tour", Guide: "Guide / tour", Spotlight: "Guide / tour", Nav: "Tab bar", store: "Messages and errors", error: "Messages and errors", counts: "Spaces",

@@ -59,7 +59,7 @@ const tick = async (loc) => { await loc.evaluate((e) => e.scrollIntoView({ block
   await p.getByRole('heading', { name: 'Who is it for?' }).waitFor();
   ok(await p.getByRole('radio', { checked: true }).count() === 0, 'nothing is picked for you on Who is it for');
   await p.getByRole('radio', { name: 'Couple' }).check({ force: true });
-  ok(await p.getByText('They join from an invite link').count() + await p.getByText('create a free account later on the You tab').count() === 1, 'the partner field says how they join');
+  ok(await p.getByText('They join from an invite link').count() + await p.getByText('create a free account later in Settings').count() === 1, 'the partner field says how they join');
   await p.getByLabel('Name your space').fill('Us two');
   await p.getByLabel('Your partner').fill('Robin');
   await p.screenshot({ path: `${out}/app-onboarding.png` });

@@ -59,14 +59,24 @@ export const TIPS: TipDef[] = [
     demo: "drag",
   },
   {
-    // WCW-150: a budget line is also its own Add button.
+    // WCW-223: a line of the budget opens, and so does a month in the bars.
     id: "budget-line",
-    at: ".budget-cat",
-    on: "/app",
-    title: msg("Tap a line to add to it"),
-    body: msg("Tap Groceries, Rent or any line of the budget to add a cost that counts there."),
-    done: msg("Put in the amount and it lands on that line."),
+    at: ".budget-line-open",
+    on: "/app/budget",
+    title: msg("Tap a line to open it"),
+    body: msg("See its months side by side and what was bought in each. The + adds a cost to it."),
+    done: msg("Tap a month in there to see what was bought in it."),
     demo: "tap",
+  },
+  {
+    id: "budget-month",
+    at: "[data-testid=\"budget-months\"] .month-bar",
+    on: "/app/budget",
+    title: msg("Tap a month"),
+    body: msg("The whole page turns to it: what it came to, where it went and who paid."),
+    done: msg("The arrows at the top do the same."),
+    demo: "tap",
+    after: ["budget-line"],
   },
 ];
 
@@ -87,14 +97,15 @@ export const GOOD_TO_KNOW: GoodToKnow[] = [
   { id: "polls", title: msg("Polls with hidden votes"), body: msg("Turn on “Hide votes until you vote” when you ask: nobody sees what others picked before choosing. Change a poll later from its menu."), href: "/app/spaces", icon: "poll" },
   { id: "history", title: msg("Who did what"), body: msg("Under a shared list, History shows who added, bought or finished what."), href: "/app/spaces", icon: "clock" },
   { id: "sheets", title: msg("Pull a sheet down to close it"), body: msg("Any sheet that slides up closes with a flick down, until you type in it."), href: "/app", icon: "layers" },
-  { id: "arrange", title: msg("Arrange Today"), body: msg("Choose which cards Today shows and in what order."), href: "/app/settings#home-h", icon: "sliders", pro: true },
-  { id: "styles", title: msg("Styles"), body: msg("Give the app a different colour and paper, in light and dark."), href: "/app/settings#look-h", icon: "sun", pro: true },
-  { id: "picture", title: msg("Your picture"), body: msg("Pick a drawn animal your spaces will see instead of your initials. Tap a night print to try it on."), href: "/app/settings#picture", icon: "paw" },
+  { id: "arrange", title: msg("Arrange Today"), body: msg("Choose which cards Today shows and in what order."), href: "/app/settings?show=home", icon: "sliders", pro: true },
+  { id: "styles", title: msg("Styles"), body: msg("Give the app a different colour and paper, in light and dark."), href: "/app/settings?show=look", icon: "sun", pro: true },
+  { id: "picture", title: msg("Your picture"), body: msg("Pick a drawn animal your spaces will see instead of your initials. Tap a night print to try it on."), href: "/app/settings?show=picture", icon: "paw" },
   { id: "streak", title: msg("A streak that forgives"), body: msg("Weeks in a row with a plan kept. Miss one week and it waits for you; keep a plan the week after and it carries on. Pause a week from the Sunday minute."), href: "/app", icon: "calendarCheck" },
+  { id: "log-streak", title: msg("Six stamps to collect"), body: msg("Every day you log something prints the next stamp a little further. Tap your streak on Today to see them all, and the days off you have saved up."), href: "/app", icon: "sparkles" },
   { id: "mute-alert", title: msg("Turn an alert off from the alert"), body: msg("On Android and computers, “Turn these off” under an alert switches that kind off in one tap. Undo is on the screen that opens."), href: "/app/notifications", icon: "bell" },
   { id: "rota-link", title: msg("Fill a link from your rota"), body: msg("On a Free Together link, “From my rota” marks your week from a 2-2-3, 12 h nights or another rota. “See an example first” shows what an overlap looks like."), href: "/t", icon: "repeat" },
   { id: "icon-badge", title: msg("Days to go on the app icon"), body: msg("From the Home Screen app, the icon shows how many days until you’re next together. Switch it off under Notifications."), href: "/app/notifications", icon: "calendarCheck" },
-  { id: "language", title: msg("Language"), body: msg("Pick the language the app speaks, in Settings."), href: "/app/settings#lang-h", icon: "book" },
+  { id: "language", title: msg("Language"), body: msg("Pick the language the app speaks, in Settings."), href: "/app/settings?show=language", icon: "book" },
 ];
 
 /** First steps on the Tips page: what each step says and where it opens. */

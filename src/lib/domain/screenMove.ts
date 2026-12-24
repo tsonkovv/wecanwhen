@@ -7,33 +7,43 @@
 export type ScreenMove = "tab" | "push" | "pop";
 
 /** The four tabs: the top of everything else. */
-const TABS = ["/app", "/app/calendar", "/app/spaces", "/app/you"];
+const TABS = ["/app", "/app/calendar", "/app/spaces", "/app/budget"];
 
-/** Every other screen: the tab it lives under, and how many steps in it is. */
-const UNDER: Record<string, readonly [tab: string, steps: number]> = {
-  "/app/find-time": ["/app/calendar", 1],
-  "/app/paint": ["/app/calendar", 2],
-  "/app/import": ["/app/calendar", 2],
-  "/app/space": ["/app/spaces", 1],
-  "/app/meals": ["/app/spaces", 2],
-  "/app/settings": ["/app/you", 1],
-  "/app/pro": ["/app/you", 1],
-  "/app/install": ["/app/you", 1],
-  "/app/notifications": ["/app/you", 2],
-  "/app/tips": ["/app/you", 2],
-  "/app/help": ["/app/you", 2],
-  "/app/gift": ["/app/you", 2],
+/** Every other screen: the one it opens from. Your profile and settings are behind the button on Today (WCW-223). */
+const UNDER: Record<string, string> = {
+  "/app/find-time": "/app/calendar",
+  "/app/paint": "/app/calendar",
+  "/app/import": "/app/calendar",
+  "/app/space": "/app/spaces",
+  "/app/meals": "/app/spaces",
+  "/app/you": "/app",
+  "/app/settings": "/app/you",
+  "/app/pro": "/app/you",
+  "/app/install": "/app/you",
+  "/app/notifications": "/app/you",
+  "/app/tips": "/app/you",
+  "/app/help": "/app/you",
+  "/app/gift": "/app/you",
 };
+/** These also open from a screen beside them, so they count as one step further in than that one. */
+const DEEPER = ["/app/paint", "/app/import", "/app/meals", "/app/notifications", "/app/tips", "/app/help", "/app/gift"];
+
+const clean = (path: string) => path.replace(/\/+$/, "");
 
 function place(path: string): readonly [tab: string | null, steps: number] {
-  const p = path.replace(/\/+$/, "");
+  const p = clean(path);
+  if (TABS.includes(p)) return [p, 0];
   // A screen not listed here still opens like one: from the side.
-  return TABS.includes(p) ? [p, 0] : (UNDER[p] ?? [null, 1]);
+  if (!UNDER[p]) return [null, 1];
+  const [tab, steps] = place(UNDER[p]);
+  return [tab, steps + (DEEPER.includes(p) ? 2 : 1)];
 }
 
 export const isTab = (path: string) => TABS.includes(path);
-/** The tab a screen lives under: the one lit in the tab bar, and the way back when there is no other. */
+/** The tab a screen lives under: the one lit in the tab bar. */
 export const homeOf = (path: string) => place(path)[0] ?? TABS[0];
+/** One screen up: the way back when you didn't come from anywhere (a link, a reload). */
+export const upFrom = (path: string) => UNDER[clean(path)] ?? homeOf(path);
 
 export function screenMove(from: string, to: string): ScreenMove {
   const [fromTab, fromSteps] = place(from);

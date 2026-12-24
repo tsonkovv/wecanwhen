@@ -211,6 +211,9 @@ export { msg } from "./msg";
 export const list = (items: string[]): string =>
   typeof Intl.ListFormat === "function" ? new Intl.ListFormat(formatLocale(), { type: "conjunction" }).format(items) : items.join(", ");
 
+/** "prosinec" → "Prosinec": month and day names are small in Czech, Polish, Ukrainian and Bulgarian, the start of a heading or a sentence isn't. */
+export const capital = (text: string): string => text.charAt(0).toLocaleUpperCase(formatLocale()) + text.slice(1);
+
 /** Translator for components: English while hydrating, then the active language. */
 export function useI18n(): Translator {
   const lang = useSyncExternalStore(subscribe, activeLang, () => "en" as Lang);

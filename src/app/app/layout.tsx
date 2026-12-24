@@ -20,6 +20,7 @@ import { StartScreen } from "@/components/app/StartScreen";
 import { LaunchCurtain } from "@/components/app/LaunchCurtain";
 import { JoinMoments } from "@/components/app/JoinMoments";
 import { ProMoments } from "@/components/app/ProMoments";
+import { LogWatch } from "@/components/app/LogWatch";
 import { RotaAutofill } from "@/components/app/RotaAutofill";
 import { InstallWatch } from "@/components/today/InstallCard";
 import { BadgeWatch } from "@/components/app/BadgeWatch";
@@ -51,6 +52,7 @@ export default function AppLayout({ children }: LayoutProps<"/app">) {
           <NotifyAsk />
           <Suspense fallback={null}><JoinMoments /></Suspense>
           <ProMoments />
+          <LogWatch />
           <RotaAutofill />
           <InstallWatch />
           <BadgeWatch />

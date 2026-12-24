@@ -57,7 +57,7 @@ async function run(b, opts, tag) {
   ok(await cd.getByRole('heading', { name: 'In 2 days' }).isVisible(), `${tag}: counted down in days`);
   ok(/19:00/.test(await cd.innerText()), `${tag}: from 19:00, when both are free (Prague time)`);
   await shot(p, `loop-${tag}-countdown.png`, cd);
-  await cd.getByRole('button', { name: 'Plan something' }).click();
+  await cd.getByRole('button', { name: 'Plan it' }).click();
   const dialog = p.getByRole('dialog');
   await dialog.getByRole('textbox').first().fill('Dinner');
   await dialog.getByRole('button', { name: 'Add plan' }).click();

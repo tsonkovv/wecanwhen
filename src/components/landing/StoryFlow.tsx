@@ -166,7 +166,7 @@ export function PrivacyControl({ lang = "en" }: { lang?: SiteLang }) {
     { icon: "lock" as const, b: t("Free or busy, nothing more"), s: t("Others see when, never what.") },
     { icon: "info" as const, b: t("Unknown is never free"), s: t("A time you haven’t shared is never counted as free.") },
     { icon: "shield" as const, b: t("Stored in the EU"), s: t("Frankfurt, Germany. No ads, never sold.") },
-    { icon: "download" as const, b: t("Yours to take or delete"), s: t("Export or delete everything yourself, on the You tab.") },
+    { icon: "download" as const, b: t("Yours to take or delete"), s: t("Export or delete everything yourself, in Settings.") },
   ];
   return (
     <section id="privacy" className="lp-section lp-ctl">

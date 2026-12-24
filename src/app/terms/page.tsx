@@ -45,7 +45,7 @@ export default function Terms() {
         between your devices and the members of your spaces). The Free plan costs nothing; Pro is a paid upgrade, described below.
       </p>
       <p>
-        {BRAND.name} is new. Features may change, and things may break. Export a backup now and then on the You tab.
+        {BRAND.name} is new. Features may change, and things may break. Export a backup now and then in Settings.
         Without an account your data lives only on your device, and we cannot recover it if the device or its browser
         data is lost.
       </p>
@@ -206,7 +206,7 @@ export default function Terms() {
 
       <h2>Ending</h2>
       <p>
-        You can stop using {BRAND.name} and delete your account at any time on the You tab. We may end your account for
+        You can stop using {BRAND.name} and delete your account at any time in Settings. We may end your account for
         a serious or repeated breach of these terms, after a warning where reasonable. If we ever shut the service down,
         we will give you at least 30 days’ notice and a way to export your data.
       </p>

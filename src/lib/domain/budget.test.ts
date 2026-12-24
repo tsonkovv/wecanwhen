@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { budgetNotes, categoryOf, categoryScores, spentByDay, cleanCategories, daysInMonth, monthScore, suggestedPresets, prevMonth, splitByItems, type BudgetExpense } from "./budget";
+import { budgetNotes, categoryOf, categoryScores, spentByDay, cleanCategories, daysInMonth, monthScore, suggestedPresets, nextMonth, prevMonth, splitByItems, type BudgetExpense } from "./budget";
 import { splitEqually } from "./money";
 
 const ex = (id: string, title: string, paidBy: string, total: number, date: string, among = ["a", "b"]): BudgetExpense => ({
@@ -11,6 +11,10 @@ describe("months", () => {
     expect(prevMonth("2026-01")).toBe("2025-12");
     expect(prevMonth("2026-12")).toBe("2026-11");
     expect(daysInMonth("2028-02")).toBe(29);
+  });
+  it("and forward over it", () => {
+    expect(nextMonth("2026-12")).toBe("2027-01");
+    expect(nextMonth("2026-03")).toBe("2026-04");
   });
 });
 
