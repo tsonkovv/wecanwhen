@@ -113,7 +113,7 @@ export const RELEASE_NOTES: ReleaseNote[] = [
     version: "0.6.0",
     highlights: [
       { route: "/app", target: "settings", title: msg("Settings are here now"), body: msg("Your profile and every setting open from this button at the top of Today.") },
-      { target: "nav-budget", title: msg("A page for your budget"), body: msg("Every cost and the total have a page of their own. With Pro also a monthly budget, how months compare and where the money goes.") },
+      { target: "nav-budget", feature: "expenses", title: msg("A page for your budget"), body: msg("Every cost and the total have a page of their own. With Pro also a monthly budget, how months compare and where the money goes.") },
       { route: "/app", target: "log-streak", title: msg("A streak for logging"), body: msg("Add, change or tick off anything and the day counts. There are six stamps to collect.") },
     ],
   },

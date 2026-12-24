@@ -3,7 +3,7 @@
 // themselves; without Pro the costs, their total and where you stand (WCW-D130), and what a
 // budget adds. Its short card on Today opens it (WCW-077, WCW-D76). Then a group order split by
 // what each person had with delivery shared, and the pay-back reminder.
-// Two builds, one file: a NEXT_PUBLIC_PRO_PREVIEW=1 build runs the Pro part (CI: scripts/e2e-meals.mjs).
+// Two builds, one file: a NEXT_PUBLIC_PRO_PREVIEW=1 build runs the Pro part (CI: scripts/e2e-pro.mjs).
 //   BASE_URL=http://localhost:3000 node e2e/budget.cjs
 const { chromium, devices } = require('playwright');
 const { quiet } = require('./quiet-guide.cjs');

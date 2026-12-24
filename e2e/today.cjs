@@ -52,7 +52,9 @@ const rows = (p) => p.$$eval('ul[aria-label="On Today, in order"] > li[data-astr
   await p.getByRole('button', { name: 'All spaces' }).click();
 
   await p.getByRole('button', { name: 'Arrange Today' }).click();
-  const editor = await p.getByRole('heading', { name: 'Arrange Today' }).isVisible().catch(() => false);
+  const heading = p.getByRole('heading', { name: 'Arrange Today' });
+  await heading.or(p.getByText('Arranging Today comes with Pro')).first().waitFor(); // the editor loads on demand
+  const editor = await heading.isVisible();
 
   if (!editor) {
     ok(await p.getByText('Arranging Today comes with Pro').isVisible(), 'without Pro: a short Pro note, Today unchanged');
