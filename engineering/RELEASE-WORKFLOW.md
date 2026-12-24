@@ -19,12 +19,14 @@ Scripts (`npm run …` where listed): `build:release` (next build → `stamp-rel
 
 ## Releasing (routine)
 1. Merge approved PRs to `main` (CI green, including e2e).
-2. Founder: **Actions → Release to release branch → Run workflow** on `main`. Leave *bump* on `patch` (or pick `minor`/`major`, or type an exact version). The optional one-line note is **public** (it goes into `RELEASE.txt`); the full notes are generated privately.
-3. The run tests everything again, publishes, tags, and writes the GitHub Release (notes + `wecanwhen-site-vX.Y.Z.zip`).
-4. The *live* job waits up to 15 minutes for https://wecanwhen.app/version.json to report the new version, then runs the smoke test and the browser check. Green = done.
-5. Founder phone check when the release touched install, icons or offline behaviour: open the installed app → “A new version of WeCanWhen is ready” → **Update** → data still there.
+2. List everything merged since the live version, not only your own work: `git log --first-parent --oneline "$(curl -s https://wecanwhen.app/version.json | jq -r .commit)"..origin/main`. A yes for the release covers that whole list, so name all of it when you ask and when you report, the website included.
+3. Founder: **Actions → Release to release branch → Run workflow** on `main`. Leave *bump* on `patch` (or pick `minor`/`major`, or type an exact version). The optional one-line note is **public** (it goes into `RELEASE.txt`); the full notes are generated privately.
+4. The run tests everything again (about 35 minutes), publishes, tags, and writes the GitHub Release (notes + `wecanwhen-site-vX.Y.Z.zip`).
+5. Put it on the site: Hostinger holds a Git clone of `release`, so run *Deploy website Git repository* (Hostinger connector `hosting_git_deploy-website-repository`: domain, this repository's HTTPS address, branch `release`, no directory). It pulls within seconds. Then run *Production monitor*.
+6. With `wait_for_live` on, the *live* job waits up to 15 minutes for https://wecanwhen.app/version.json to report the new version, then runs the smoke test and the browser check. Green = done.
+7. Founder phone check when the release touched install, icons or offline behaviour: open the installed app → “A new version of WeCanWhen is ready” → **Update** → data still there.
 
-Until Hostinger is connected to GitHub (below), add between 3 and 4: deploy the archive manually (*Manual deploy*), then re-run the failed *live* job.
+If the pull is not possible, deploy the archive (*Manual deploy*) instead.
 
 ### Versioning
 - Git tags `vX.Y.Z` are the source of truth. The workflow refuses an existing or older version, so a release is never overwritten.
@@ -47,13 +49,15 @@ Checked through the Hostinger API on 2026-12-13 for `wecanwhen.app` (account `u1
 - SSL active (Hostinger lifetime certificate), HTTPS redirect on, CDN off, server cache off.
 - **No Git auto-deployment is configured, no Git repository is linked, and no Git SSH key exists.** Every deploy so far was an archive upload.
 
+**Since then (checked 2026-12-24):** the document root is a Git clone of `release` over HTTPS, which works while this repository is public. A push to `release` does not deploy by itself (0.6.0 was still not live seven minutes after its push), so every release needs one pull (step 5 above). Before the repository goes private, set up option B, or the next pull fails.
+
 Hostinger supports three ways to get approved releases onto the site. No other host is needed.
 
 | Option | How it works | Founder steps | Trade-offs |
 |---|---|---|---|
 | **A. GitHub auto-deploy (recommended)** | Hostinger's GitHub integration deploys branch `release` as a static site on every push to it. The Release and Rollback workflows push `release`, so deploys become automatic. | hPanel → Websites → wecanwhen.app → **Git / Deploy from GitHub** → Connect GitHub, and in GitHub's app settings grant it **only `tsonkovv/wecanwhen`**. Then the agent (or founder) sets the site to static, branch `release` (Hostinger API `hosting_deploy`). | Hostinger's GitHub app can read the private repository (including `main`), not only `release`. The release guard still controls what is served. |
 | B. SSH deploy key | Hostinger clones `release` over SSH with a read-only deploy key and pulls on request. | Generate the Hostinger Git SSH key, add it as a read-only deploy key on the repository. | Not triggered by pushes without extra webhooks. Clones into `public_html`, so a `.git` folder sits in the web root. `.htaccess` now refuses every dot-directory and the smoke test checks `/.git/config`, but option A is cleaner. |
-| C. Archive upload (current fallback) | The exact `release` tree is uploaded and deployed with *Deploy static site archive*, which replaces the site. | none; an agent or the founder does it per release. | Manual step each release. |
+| C. Archive upload (fallback) | The exact `release` tree is uploaded and deployed with *Deploy static site archive*, which replaces the site. | none; an agent or the founder does it per release. | Manual step each release. |
 
 Whichever option deploys, the *live* job only goes green when the site serves the new `version.json`, so a silent deploy failure cannot be missed.
 
