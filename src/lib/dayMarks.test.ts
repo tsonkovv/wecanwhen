@@ -29,6 +29,13 @@ describe("dayMarks: what the calendar shows on each day (WCW-226)", () => {
     expect(m.get("2026-12-23")).toEqual({ plans: 0, todos: 0, together: false });
   });
 
+  it("has no ring for a long-term reminder that still rests: that day's list hasn't got it either (WCW-224)", () => {
+    const reminder = (id: string, due: string, days: number) => ({ id, spaceId: "home", title: "Car insurance", due, done: false, createdAt: 0, remind: { days } });
+    const m = dayMarks(state({ tasks: [reminder("rests", "2026-12-27", 1), reminder("up", "2026-12-26", 14)] }), week, now);
+    expect(m.get("2026-12-27")!.todos).toBe(0);
+    expect(m.get("2026-12-26")!.todos).toBe(1);
+  });
+
   it("marks a day once everyone in a shared space is free at the same time for an hour", () => {
     const s = { spaces: [space("home", [ME, "jamie"])], availability: [free("1", ME, 25, 17, 22), free("2", "jamie", 25, 18, 21), free("3", ME, 26, 9, 12), free("4", "jamie", 26, 14, 18)] };
     const m = dayMarks(state(s), week, now);
