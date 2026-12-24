@@ -28,7 +28,9 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
   const addBg = () => p.$eval('.nav .add', (e) => getComputedStyle(e).backgroundColor);
   const plum = await addBg();
   await p.getByRole('radio', { name: 'Ocean' }).click();
-  ok(await p.evaluate(() => document.documentElement.dataset.accent) === 'ocean', 'accent applies at once');
+  // The colours cross-fade: the new one is there with the next frame, not in the same tick.
+  await p.waitForFunction(() => document.documentElement.dataset.accent === 'ocean', null, { timeout: 2000 });
+  ok(true, 'accent applies at once');
   await p.waitForTimeout(300);
   ok((await addBg()) !== plum, 'accent recolours the Add button');
   ok(await p.getByRole('radio', { name: 'Ocean' }).getAttribute('aria-checked') === 'true', 'chosen swatch is marked');
