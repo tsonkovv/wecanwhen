@@ -12,7 +12,7 @@
  * page has to say, so nothing is sent until it is true (the privacy paragraph
  * follows the same switch). The ?s= tag is always removed from the address bar.
  */
-import { CHANNEL_COUNT_ON, CHANNELS, channelOf, withoutSource, type Channel } from "./domain/channels";
+import { CHANNEL_COUNT_ON, CHANNELS, KEPT_REFERRER_KEY, arrivalReferrer, channelOf, withoutSource, type Channel } from "./domain/channels";
 import { countFunnelStep, countStep } from "./togetherCount";
 import { FUNNEL_COUNT_ON, tagsOf } from "./domain/funnelCount";
 import { firstPageOfVisit, rememberTags } from "./funnelCount";
@@ -21,7 +21,6 @@ import type { TogetherStep } from "./domain/togetherSteps";
 let checked = false;
 let arrived: Channel | null = null;
 const TAB_KEY = "wcw-channel";
-const FROM_KEY = "wcw-from";
 
 function remember(ch: Channel | null): void {
   try {
@@ -29,20 +28,14 @@ function remember(ch: Channel | null): void {
     else window.sessionStorage.removeItem(TAB_KEY);
   } catch {}
 }
-/**
- * Where this page load came from. The language redirect on / (SiteLangBoot) makes our own page the
- * referrer of /cs, /pl, /uk and /bg, so it keeps the real referrer's origin for that page (WCW-222).
- * Read once and removed; otherwise the browser's own referrer.
- */
+/** Where this page load came from: the referrer the language redirect kept, read once, or the browser's (WCW-222). */
 function cameFrom(): string {
+  let kept: string | null = null;
   try {
-    const kept = window.sessionStorage.getItem(FROM_KEY);
-    if (kept !== null) {
-      window.sessionStorage.removeItem(FROM_KEY);
-      return kept;
-    }
+    kept = window.sessionStorage.getItem(KEPT_REFERRER_KEY);
+    if (kept !== null) window.sessionStorage.removeItem(KEPT_REFERRER_KEY);
   } catch {}
-  return document.referrer;
+  return arrivalReferrer(kept, document.referrer, window.location.origin);
 }
 function recalled(): Channel | null {
   try {

@@ -63,6 +63,17 @@ const same = (t) => !!t && t.channel === 'instagram' && t.medium === 'paid' && t
     ok(left === null && errors.length === 0, `${locale}: the kept referrer is read once and gone, no script errors`);
     await ctx.close();
   }
+  // A kept referrer left behind (a redirect whose page never ran) must not follow a later visit
+  // from elsewhere: it only counts on a page reached from our home page.
+  ({ ctx, p, errors } = await open('cs-CZ'));
+  await p.goto(`${B}/cs`, { waitUntil: 'networkidle' });
+  await visit(p);
+  await p.evaluate(() => sessionStorage.setItem('wcw-from', 'https://www.google.cz'));
+  await p.goto(`${B}/t`, { waitUntil: 'networkidle', referer: 'https://www.instagram.com/' });
+  await p.waitForFunction(() => sessionStorage.getItem('wcw-from') === null, null, { timeout: 10000 });
+  const after = await p.evaluate(() => sessionStorage.getItem('wcw-channel'));
+  ok(after === null && errors.length === 0, `a leftover kept referrer is dropped, not used, on a later page from Instagram (channel ${after})`);
+  await ctx.close();
   // No referrer stays direct after the redirect (nothing invented).
   ({ ctx, p, errors } = await open('cs-CZ'));
   await p.goto(`${B}/`, { waitUntil: 'networkidle' });
