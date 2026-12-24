@@ -8,8 +8,7 @@ import { RollingNumber } from "@/components/ui/RollingNumber";
 import { votesHidden } from "@/lib/domain/pollEdit";
 import { useState, type ReactNode } from "react";
 import { nextTogether } from "@/lib/countdown";
-import { Countdown } from "./Countdown";
-import { AvatarGroup } from "@astryxdesign/core/AvatarGroup";
+import { Countdown, NextRow } from "./Countdown";
 import { Badge } from "@astryxdesign/core/Badge";
 import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
@@ -23,7 +22,8 @@ import { VStack } from "@astryxdesign/core/VStack";
 import { useAdd } from "@/components/app/add/AddSheet";
 import { costTotals } from "@/lib/domain/costs";
 import { monthOf } from "@/lib/domain/budget";
-import { BudgetBoard, budgetSpace } from "@/components/app/Budget";
+import { BudgetGlance } from "@/components/app/budget/BudgetGlance";
+import { budgetSpace } from "@/components/app/budget/read";
 import { Face } from "@/components/ui/Face";
 import { glyph } from "@/components/ui/glyph";
 import { SectionHeader, Tile, useShopMenu, useShopRows, useTaskMenu, useTaskRows } from "@/components/ui/kit";
@@ -32,7 +32,7 @@ import { useGlide } from "@/components/ui/Glide";
 import { GlideCard } from "@/components/ui/GlideCard";
 import { Swap } from "@/components/ui/Swap";
 import { hueFor } from "@/components/ui/spaceHue";
-import { addDays, atLocal, dayBounds, fmtDayShort, fmtHours, fmtTime, isoFromMs, parseISODate, fmtTimeRange, todayISO } from "@/lib/dates";
+import { addDays, atLocal, dayBounds, fmtDayShort, fmtTime, isoFromMs, parseISODate, fmtTimeRange, todayISO } from "@/lib/dates";
 import { balances, formatMoney, type Currency } from "@/lib/domain/money";
 import { COSTS_TOGETHER } from "@/lib/domain/costsTogether";
 import { needsDecision } from "@/lib/domain/pollLoop";
@@ -69,31 +69,18 @@ function NextTime({ s, now }: WidgetCtx) {
   if (together) return <Countdown s={s} now={now} />;
   const sharedSpaces = s.spaces.filter((x) => x.kind !== "personal");
   if (next) {
+    const { window: w, space } = next;
     return (
-      <Card variant="green" padding={5} elevation="low">
-        <VStack gap={3}>
-          <HStack justify="between" vAlign="center" gap={2} wrap="wrap">
-            <Text type="label" color="secondary">{tr("Next shared time")}</Text>
-            <span className="no-shrink"><Badge variant="success" label={tr("Confirmed")} icon={<Icon icon={glyph("check")} />} /></span>
-          </HStack>
-          <VStack gap={1}>
-            <Heading level={2} type="display-3">{fmtDayShort(next.window.start)}</Heading>
-            <Text size="lg" hasTabularNumbers>
-              {fmtTimeRange(next.window.start, next.window.end)} · {fmtHours(next.window.end - next.window.start)}
-            </Text>
-          </VStack>
-          <HStack gap={2} vAlign="center">
-            <AvatarGroup size="sm">
-              {next.space.members.map((m) => <Face key={m.id} s={s} id={m.id} />)}
-            </AvatarGroup>
-            <Text color="secondary">{spaceLabel(next.space)}</Text>
-          </HStack>
-          <HStack gap={2} wrap="wrap">
-            <Button variant="primary" label={tr("Plan something")} icon={<Icon icon={glyph("plus")} />} onClick={() => add("event", { date: isoFromMs(next.window.start), spaceId: next.space.id })} />
-            <Button variant="ghost" label={tr("All free times")} href="/app/find-time" />
-          </HStack>
-        </VStack>
-      </Card>
+      <NextRow
+        at={w.start}
+        label={tr("Next shared time")}
+        when={fmtDayShort(w.start)}
+        time={fmtTimeRange(w.start, w.end)}
+        space={space}
+        href="/app/find-time"
+        more={tr("All free times")}
+        onPlan={() => add("event", { date: isoFromMs(w.start), spaceId: space.id })}
+      />
     );
   }
   if (sharedSpaces.length) {
@@ -344,11 +331,11 @@ function Balances({ s }: WidgetCtx) {
   );
 }
 
-/** Monthly budget (WCW-077) for the couple or household space; nothing when there is none. */
+/** Monthly budget (WCW-077) for the couple or household space, in short: the Budget page has the rest (WCW-222). Nothing when there is none. */
 function BudgetCard({ s }: WidgetCtx) {
   const sp = budgetSpace(s);
   if (!sp) return null;
-  return <Section id="budget" title={tr("Monthly budget")}><BudgetBoard s={s} sp={sp} place="today" /></Section>;
+  return <Section id="budget" title={tr("Monthly budget")}><BudgetGlance s={s} sp={sp} place="today" /></Section>;
 }
 
 function Together() {

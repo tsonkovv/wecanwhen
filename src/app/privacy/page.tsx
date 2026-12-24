@@ -59,7 +59,7 @@ export default function Privacy() {
         ) : (
           <li>No cookies, no analytics, no ad trackers. We count {FUNNEL_COUNT_ON ? "steps in the app" : "Free Together steps"} as plain daily totals, with nothing that identifies you.</li>
         )}
-        <li>You can download your data or delete your account yourself, on the You tab.</li>
+        <li>You can download your data or delete your account yourself, in Settings.</li>
       </ul>
 
       <h2>Who is responsible for your data</h2>
@@ -73,8 +73,8 @@ export default function Privacy() {
       <h2>Using {BRAND.name} without an account</h2>
       <p>
         Without an account, everything you add (spaces, plans, availability, tasks, lists, notes, polls and costs) is
-        saved only in your browser on your device. It is not sent to us. You can export a copy or delete it all on the
-        You tab at any time. Clearing your browser data also deletes it, and we cannot get it back.
+        saved only in your browser on your device. It is not sent to us. You can export a copy or delete it all in
+        Settings at any time. Clearing your browser data also deletes it, and we cannot get it back.
       </p>
 
       <h2>When you create an account</h2>
@@ -157,7 +157,7 @@ export default function Privacy() {
         in your browser on your device: they are not sent to us, not synced to your account and not shown to the people
         in your spaces. We use them only to set the app up for you, for example to put shift tools first or to
         work out your time zone and places to meet. You can change or clear them in Settings. They are included when
-        you export a copy on the You tab and deleted when you delete all data on this device or delete your account.
+        you export a copy in Settings and deleted when you delete all data on this device or delete your account.
       </p>
 
       <h2>Shopping suggestions</h2>
@@ -333,7 +333,7 @@ export default function Privacy() {
       <h2>How long we keep it</h2>
       <ul>
         <li>
-          Account data: while you have an account. When you delete your account (You tab, Delete my account), your
+          Account data: while you have an account. When you delete your account (Settings, Delete my account), your
           account and the spaces only you use are deleted straight away. If you own a shared space that others still
           use, or sponsor a Pro subscription, you are asked to hand the space over, delete it or cancel first.
         </li>
@@ -363,8 +363,8 @@ export default function Privacy() {
         <li>withdraw consent at any time, where we ever ask for it.</li>
       </ul>
       <p>
-        When signed in, you can download all your account data (as a JSON file, with the photos you shared) or delete your account yourself on the
-        You tab. For anything else, write to {mail} from the email address of your account, so we can check it is you.
+        When signed in, you can download all your account data (as a JSON file, with the photos you shared) or delete your account yourself in
+        Settings. For anything else, write to {mail} from the email address of your account, so we can check it is you.
         We reply within one month. If a request is complex we may need two more months, and we will tell you why within
         the first month. Using your rights is free.
       </p>

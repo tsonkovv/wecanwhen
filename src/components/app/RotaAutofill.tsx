@@ -9,6 +9,7 @@ import { useSyncStatus } from "@/lib/cloud/sync";
 import { todayISO } from "@/lib/dates";
 import { useProSpaces } from "@/lib/proSpaces";
 import { autofill } from "@/lib/rota";
+import { unlogged } from "@/lib/logWatch";
 import { getRota, setRota } from "@/lib/rotaStore";
 import { getStamps } from "@/lib/stamps";
 import { countStep } from "@/lib/togetherCount";
@@ -32,7 +33,7 @@ export function RotaAutofill() {
     const run = autofill(st.availability, rota, getStamps(), targets, today);
     if (!run) return;
     if (run.add.length) {
-      actions.swapAvailability([], run.add);
+      unlogged(() => actions.swapAvailability([], run.add));
       countStep("rota_autofilled");
     }
     setRota(run.rota);

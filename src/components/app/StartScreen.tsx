@@ -4,11 +4,11 @@ import { usePathname, useRouter } from "next/navigation";
 import { getPrefs } from "@/lib/prefs";
 import { useAppState } from "@/lib/store";
 
-const TARGET = { calendar: "/app/calendar", "find-time": "/app/find-time", spaces: "/app/spaces" } as const;
+const TARGET = { calendar: "/app/calendar", "find-time": "/app/find-time", spaces: "/app/spaces", budget: "/app/budget" } as const;
 const LAUNCHED = "wcw-launched";
 
 /**
- * Settings → Home → "Open the app on" (WCW-035). Only the first visit to /app in
+ * Settings → Today and start screen → "Open the app on" (WCW-035). Only the first visit to /app in
  * a browsing session moves on; tapping Today afterwards stays on Today.
  */
 export function StartScreen() {

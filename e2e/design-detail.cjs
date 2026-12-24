@@ -83,13 +83,16 @@ async function controls(p) {
 }
 
 async function hero(p) {
-  await p.goto(B + '/app'); await p.getByTestId('countdown').waitFor(); await p.waitForTimeout(800);
-  const pic = p.getByTestId('countdown').getByRole('img', { name: /You/ });
-  const said = await pic.getAttribute('aria-label');
-  ok(await pic.locator('.ovl-bar').count() === 2 && await pic.locator('.ovl-shared').isVisible(), 'the evening you share is drawn: a bar each, and the part you share');
-  ok(!/\d/.test(said), `on Free it says who, never anyone’s own hours, which are the timeline’s (Pro, WCW-D70): "${said}"`);
-  const hues = await pic.locator('.ovl-bar').evaluateAll((els) => els.map((e) => getComputedStyle(e).backgroundColor));
-  ok(new Set(hues).size === 2, 'two people, two colours');
+  await p.goto(B + '/app'); const cd = p.getByTestId('countdown'); await cd.waitFor(); await p.waitForTimeout(800);
+  const box = await cd.boundingBox();
+  ok(box.height <= 104, `the next time together is one row; the hours themselves are the Timeline’s (${Math.round(box.height)} px)`);
+  const said = (await cd.innerText()).replace(/\u2060/g, '').replace(/\s+/g, ' ');
+  ok(/Next evening together/.test(said) && /Tomorrow/.test(said) && /17:00–21:00/.test(said) && /Home/.test(said), `it says when and with whom ("${said}")`);
+  ok(!/14:00|22:00/.test(said), 'never anyone’s own hours, which are the timeline’s (Pro, WCW-D70)');
+  await cd.getByRole('button', { name: 'Plan it' }).tap();
+  const sheet = p.getByRole('dialog'); await sheet.waitFor(); await p.waitForTimeout(500);
+  ok(/17:00/.test(await sheet.innerText()) || await sheet.locator('input[type="time"]').first().inputValue() === '17:00', 'Plan it opens a plan at that time, without opening the free times behind it');
+  await p.keyboard.press('Escape'); await p.waitForTimeout(500);
 }
 
 async function answers(p) {

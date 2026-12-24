@@ -4,8 +4,8 @@ import { siteT, SITE_LANG_INFO, type SiteLang } from "@/lib/site";
 import { Tomorrow } from "./Tomorrow";
 
 /*
- * Pieces of the app on the website (WCW-221, WCW-D135): the same cards as in the app, drawn in
- * its own colours (site.css .ac), so a visitor meets on the first screen what they get after it.
+ * Pieces of the app on the website (WCW-221, WCW-D135): what the app shows, drawn in its own
+ * colours (site.css .ac), so a visitor meets on the first screen what they get after it.
  * Drawn, not photographed: the photos of the app had gone out of date without anyone noticing,
  * and a drawing follows light, dark and the page's language by itself.
  * Fictional people and things only; website rule: show only what the app does today.
@@ -15,7 +15,8 @@ import { Tomorrow } from "./Tomorrow";
 const HOURS = 4;
 
 /**
- * The card on Today with the next time you're both free. The drawn buttons aren't separate
+ * The next time you're both free, with the hours that make it: Today says it in one row and its
+ * Timeline draws the hours, here they are one picture. The drawn buttons aren't separate
  * controls: the whole card is one link to the place where you'd start, the free-time link.
  */
 export function EveningCard({ lang = "en", href = "/t" }: { lang?: SiteLang; href?: string }) {

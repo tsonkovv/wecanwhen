@@ -26,7 +26,7 @@ async function run(b, reduced) {
   const card = p.getByTestId('your-setup');
   await card.waitFor();
   ok(/1 of 3 done/.test(await card.innerText()), `${tag}the card counts what is done (demo spaces already have people)`);
-  ok(await card.getByRole('link', { name: /Choose your picture/ }).getAttribute('href') === '/app/settings#picture', `${tag}an open step links to where it is done`);
+  ok(await card.getByRole('link', { name: /Choose your picture/ }).getAttribute('href') === '/app/settings?show=picture', `${tag}an open step links to where it is done`);
   ok(await p.locator('.moment').count() === 0, `${tag}nothing plays on the first look`);
   ok(await p.getByRole('link', { name: 'Invite someone to a space' }).count() === 0 && await p.getByRole('link', { name: 'Install on your phone' }).count() === 1, `${tag}while the card shows, its steps are not repeated in the rows below`);
 
@@ -47,7 +47,7 @@ async function run(b, reduced) {
   await p.getByText('Your setup is done').last().waitFor();
   ok(true, `${tag}and says the setup is done`);
   await p.goto(B + '/app/you');
-  await p.getByRole('heading', { name: 'Preferences' }).waitFor();
+  await p.getByRole('heading', { name: 'Settings' }).waitFor();
   ok(await card.count() === 0, `${tag}the finished card is gone on the next visit`);
   ok(await p.getByRole('link', { name: 'Invite someone to a space' }).count() === 1, `${tag}and the Invite row is back in its group`);
   ok(errors.length === 0, `${tag}no page errors ${errors.join('; ')}`);

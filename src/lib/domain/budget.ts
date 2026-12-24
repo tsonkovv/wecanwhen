@@ -283,6 +283,12 @@ export type BudgetNote =
   | { kind: "pace"; endMinor: number; vsPlanMinor: number }
   | { kind: "last-month"; month: string; diffMinor: number };
 
+/** Where a month ends when day-to-day spending keeps its pace: from day five, and not on the last day. */
+export function paceEnd(m: { flexSpentMinor: number; fixedMinor: number; day: number; days: number }): number | null {
+  if (m.day < 5 || m.day >= m.days || m.flexSpentMinor <= 0) return null;
+  return Math.round((m.flexSpentMinor * m.days) / m.day) + m.fixedMinor;
+}
+
 /**
  * The notes for the card, most useful first, at most `max`. Pure: the card
  * passes this month's category scores and which lines are fixed (rent, bills).
@@ -321,8 +327,8 @@ export function budgetNotes(input: {
   const fixedSpent = cats.filter((c) => fixedIds.has(c.id)).reduce((s, c) => s + c.spentMinor, 0);
   const toDate = spentByDay(expenses, currency, month, day);
   const flexSpent = toDate - Math.min(fixedSpent, toDate);
-  if (!over && day >= 5 && day < days && flexSpent > 0) {
-    const endMinor = Math.round((flexSpent * days) / day) + Math.max(fixedPlanned, fixedSpent);
+  const endMinor = over ? null : paceEnd({ flexSpentMinor: flexSpent, fixedMinor: Math.max(fixedPlanned, fixedSpent), day, days });
+  if (endMinor !== null) {
     const d = endMinor - budgetMinor;
     out.push({ kind: "pace", endMinor, vsPlanMinor: notable(d, budgetMinor) ? d : 0 });
   }

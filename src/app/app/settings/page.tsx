@@ -6,6 +6,7 @@ import { List, ListItem } from "@astryxdesign/core/List";
 import { Icon } from "@astryxdesign/core/Icon";
 import { FitSegmented } from "@/components/ui/FitSegmented";
 import { Selector } from "@astryxdesign/core/Selector";
+import { Skeleton } from "@astryxdesign/core/Skeleton";
 import { Switch } from "@astryxdesign/core/Switch";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
@@ -17,12 +18,14 @@ import { glyph } from "@/components/ui/glyph";
 import { PageHeader, SectionHeader, Tile, useUndoToast } from "@/components/ui/kit";
 import { addDays, fmtDateShort, fmtTime, startOfWeek, todayISO, atLocal } from "@/lib/dates";
 import {
-  ACCENTS, DEFAULT_PREFS, LOOKS, getPrefs, haptic, localeWeekStart, resetPrefs, setPrefs, usePrefs, weekStartDay,
+  ACCENTS, LOOKS, getPrefs, haptic, localeWeekStart, resetPrefs, setPrefs, settingsChanged, usePrefs, weekStartDay,
   type Clock, type Feature, type Prefs, type StartScreen, type TextSize, type TodayCard, type WeekStart,
 } from "@/lib/prefs";
+import { partTitle, settingPart, type SettingPart } from "@/lib/settingParts";
 import { AREA_MAX, WORK, cleanArea, type Work } from "@/lib/aboutYou";
 import { TextInput } from "@astryxdesign/core/TextInput";
-import { useState } from "react";
+import { Suspense, useState, type ReactNode } from "react";
+import { useSearchParams } from "next/navigation";
 import { MEALS } from "@/lib/domain/mealFlag";
 import { enableMeals, mealCountNote } from "@/lib/meals";
 import { LANGUAGES, COMPLETE, langFromPhone, msg, useI18n, type Lang } from "@/lib/i18n";
@@ -48,8 +51,34 @@ const TODAY: { c: TodayCard; label: string }[] = [
  * settings, every change applies at once with a live preview, nothing needs a
  * Save button. These choices belong to this device and never leave it; they are
  * not part of backups or sync.
+ * The list behind Today's Settings button (/app/you) opens one group at a time
+ * (`?show=look`, WCW-222); without it every group is here, one under the other.
  */
 export default function SettingsPage() {
+  return (
+    <Suspense fallback={<Skeleton height={320} />}>
+      <Settings />
+    </Suspense>
+  );
+}
+
+/** Your picture is for the people in your spaces; About you and Features say it themselves. */
+const ON_PHONE = new Set<SettingPart>(["look", "language", "time", "home"]);
+
+/** One group. On a screen of its own its name is the screen's title, so it isn't said twice. */
+function Part({ is, only, id, anchor, children, gap = 3 }: { is: SettingPart; only: SettingPart | null; /** the heading's id, linked to from old addresses */ id: string; anchor?: string; children: ReactNode; gap?: 2 | 3 }) {
+  const { tr } = useI18n();
+  if (only && only !== is) return null;
+  return (
+    <VStack gap={gap} as="section" aria-labelledby={only ? undefined : id} id={anchor}>
+      {!only && <SectionHeader id={id} title={tr(partTitle(is))} />}
+      {children}
+    </VStack>
+  );
+}
+
+function Settings() {
+  const only = settingPart(useSearchParams().get("show"));
   const p = usePrefs();
   const { tr } = useI18n();
   const toast = useUndoToast();
@@ -68,28 +97,23 @@ export default function SettingsPage() {
   // With a style other than Paper, the first accent is that style's own colour.
   const accentLabel = (a: (typeof ACCENTS)[number]) => (a.id === "plum" && p.look !== "paper" ? tr("Style") : tr(a.label));
   const flip = <T extends string>(arr: T[], v: T) => (arr.includes(v) ? arr.filter((x) => x !== v) : [...arr, v]);
-  // Setup answers aren't settings: they don't count as changes and survive a reset.
-  const changed = JSON.stringify({ ...p, work: null, language: DEFAULT_PREFS.language }) !== JSON.stringify(DEFAULT_PREFS);
   const pro = useTodayPro();
   const arranged = pro && !!p.todayLayout;
   const openArrange = () => { try { sessionStorage.setItem("wcw-arrange", "1"); } catch { /* blocked storage */ } };
 
   return (
     <VStack gap={6}>
-      <PageHeader back title={tr("Settings")} />
-      <Text color="secondary" textWrap="pretty">{tr("Make WeCanWhen work the way you do. Changes apply straight away and stay on this phone.")}</Text>
+      <PageHeader back title={only ? tr(partTitle(only)) : tr("Settings")} subtitle={only && ON_PHONE.has(only) ? tr("Changes apply straight away and stay on this phone.") : undefined} />
+      {!only && <Text color="secondary" textWrap="pretty">{tr("Make WeCanWhen work the way you do. Changes apply straight away and stay on this phone.")}</Text>}
 
       {/* ---------- Your picture (WCW-107) ---------- */}
-      <VStack gap={3} as="section" aria-labelledby="pic-h" id="picture">
-        <SectionHeader id="pic-h" title={tr("Your picture")} />
-        <AvatarPicker />
-      </VStack>
+      <Part is="picture" only={only} id="pic-h" anchor="picture"><AvatarPicker /></Part>
 
       {/* ---------- Language (WCW-099) ---------- */}
-      <LanguagePicker />
+      <Part is="language" only={only} id="lang-h" gap={2}><LanguagePicker /></Part>
 
       {/* ---------- Notifications (WCW-059): account-wide, so they have their own page ---------- */}
-      <Card padding={0}>
+      {!only && <Card padding={0}>
         <List aria-label={tr("Notifications, tips and help")}>
         <ListItem
           href="/app/notifications"
@@ -115,20 +139,10 @@ export default function SettingsPage() {
           endContent={<Icon icon="chevronRight" color="secondary" />}
         />
         </List>
-      </Card>
-      {/* Sunday minute (WCW-160): opt-in, waits on Today, no alerts */}
-      <Switch
-        label={tr("Sunday minute")}
-        description={tr("On Sundays, Today asks you to pick one plan for the week. No alerts.")}
-        value={p.sundayMinute === true}
-        onChange={(on) => change({ sundayMinute: on })}
-        labelPosition="start" labelSpacing="spread"
-        width="100%"
-      />
+      </Card>}
 
       {/* ---------- Appearance ---------- */}
-      <VStack gap={3} as="section" aria-labelledby="look-h">
-        <SectionHeader id="look-h" title={tr("Appearance")} />
+      <Part is="look" only={only} id="look-h">
         <Text weight="semibold">{tr("Theme")}</Text>
         <ThemeControl />
         <VStack gap={2}>
@@ -207,11 +221,10 @@ export default function SettingsPage() {
           labelPosition="start" labelSpacing="spread"
           width="100%"
         />
-      </VStack>
+      </Part>
 
       {/* ---------- Calendar and time ---------- */}
-      <VStack gap={3} as="section" aria-labelledby="time-h">
-        <SectionHeader id="time-h" title={tr("Calendar and time")} />
+      <Part is="time" only={only} id="time-h">
         <Selector
           label={tr("Week starts on")}
           value={p.weekStart}
@@ -234,11 +247,10 @@ export default function SettingsPage() {
         <Text type="supporting" color="secondary" hasTabularNumbers>
           {tr("Next week starts {date}. Times look like {time}.", { date: fmtDateShort(weekFrom), time: fmtTime(sample) })}
         </Text>
-      </VStack>
+      </Part>
 
-      {/* ---------- Home ---------- */}
-      <VStack gap={3} as="section" aria-labelledby="home-h">
-        <SectionHeader id="home-h" title={tr("Home")} />
+      {/* ---------- Today and the start screen ---------- */}
+      <Part is="home" only={only} id="home-h">
         <Selector
           label={tr("Open the app on")}
           value={p.startScreen}
@@ -248,6 +260,7 @@ export default function SettingsPage() {
             { value: "calendar", label: tr("Calendar") },
             { value: "find-time", label: tr("Find time") },
             { value: "spaces", label: tr("Spaces") },
+            { value: "budget", label: tr("Budget") },
           ]}
           presentation="adaptive"
         />
@@ -273,11 +286,27 @@ export default function SettingsPage() {
             </VStack>
           </Card>
         )}
-      </VStack>
+        <Switch
+          label={tr("Logging streak")}
+          description={tr("At the top of Today: days in a row with something logged, and the stamps they earn.")}
+          value={p.logStreak}
+          onChange={(on) => change({ logStreak: on })}
+          labelPosition="start" labelSpacing="spread"
+          width="100%"
+        />
+        {/* Sunday minute (WCW-160): opt-in, waits on Today, no alerts */}
+        <Switch
+          label={tr("Sunday minute")}
+          description={tr("On Sundays, Today asks you to pick one plan for the week. No alerts.")}
+          value={p.sundayMinute === true}
+          onChange={(on) => change({ sundayMinute: on })}
+          labelPosition="start" labelSpacing="spread"
+          width="100%"
+        />
+      </Part>
 
       {/* ---------- About you (WCW-061) ---------- */}
-      <VStack gap={3} as="section" aria-labelledby="about-h">
-        <SectionHeader id="about-h" title={tr("About you")} />
+      <Part is="about" only={only} id="about-h">
         <Selector
           label={tr("When you work")}
           value={p.work ?? "unset"}
@@ -287,11 +316,10 @@ export default function SettingsPage() {
         />
         <AreaField value={p.area} onSave={(area) => change({ area })} />
         <Text type="supporting" color="secondary" textWrap="pretty">{tr("Only on this phone. Never uploaded or shown to people in your spaces.")}</Text>
-      </VStack>
+      </Part>
 
       {/* ---------- Features ---------- */}
-      <VStack gap={3} as="section" aria-labelledby="feat-h">
-        <SectionHeader id="feat-h" title={tr("Features you use")} />
+      <Part is="features" only={only} id="feat-h">
         <Text color="secondary" textWrap="pretty">{tr("Switch off what you don’t need. It disappears from Today, Add and your spaces. Nothing is deleted, and other people in your spaces still see it.")}</Text>
         <Card padding={4}>
           <VStack gap={3}>
@@ -321,9 +349,9 @@ export default function SettingsPage() {
             )}
           </VStack>
         </Card>
-      </VStack>
+      </Part>
 
-      {changed && (
+      {!only && settingsChanged(p) && (
         <HStack>
           <Button
             variant="secondary"
@@ -373,8 +401,7 @@ function LanguagePicker() {
   const phone = LANGUAGES.find((l) => l.id === langFromPhone())!;
   const partial = (id: Lang) => !COMPLETE.includes(id);
   return (
-    <VStack gap={2} as="section" aria-labelledby="lang-h">
-      <SectionHeader id="lang-h" title={tr("Language")} />
+    <>
       <Selector
         label={tr("App language")}
         value={p.language}
@@ -392,6 +419,6 @@ function LanguagePicker() {
       {p.language !== "auto" && partial(p.language) && (
         <Text type="supporting" color="secondary" textWrap="pretty">{tr("Some screens are still in English while we finish the translation.")}</Text>
       )}
-    </VStack>
+    </>
   );
 }

@@ -10,13 +10,14 @@ import { pressable } from "@/lib/press";
 import { useAdd } from "@/components/app/add/AddSheet";
 import { homeOf } from "@/lib/domain/screenMove";
 import { msg, useI18n } from "@/lib/i18n";
-import { IconAdd, IconCalendar, IconSpaces, IconToday, IconYou } from "./icons";
+import { IconAdd, IconBudget, IconCalendar, IconSpaces, IconToday } from "./icons";
 
 const items = [
   { href: "/app", label: msg("Today"), tour: "today", Icon: IconToday },
   { href: "/app/calendar", label: msg("Calendar"), tour: "calendar", Icon: IconCalendar },
   { href: "/app/spaces", label: msg("Spaces"), tour: "spaces", Icon: IconSpaces },
-  { href: "/app/you", label: msg("You"), tour: "you", Icon: IconYou },
+  // Your profile and settings moved behind the button on Today (WCW-222).
+  { href: "/app/budget", label: msg("Budget"), tour: "budget", Icon: IconBudget },
 ];
 /** Screens no tab leads to: nothing is lit there. */
 const ON_NO_TAB = ["/app/add", "/app/join"];

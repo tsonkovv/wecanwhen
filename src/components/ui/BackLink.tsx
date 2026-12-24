@@ -3,7 +3,7 @@ import { useSyncExternalStore, type MouseEvent } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { Button } from "@astryxdesign/core/Button";
 import { Icon } from "@astryxdesign/core/Icon";
-import { homeOf } from "@/lib/domain/screenMove";
+import { upFrom } from "@/lib/domain/screenMove";
 import { pathOf } from "@/lib/domain/trail";
 import { haptic } from "@/lib/prefs";
 import { spaceLabel } from "@/lib/spaceName";
@@ -19,7 +19,8 @@ const NAMES: Record<string, string> = {
   "/app/import": msg("Bring in your calendar"),
   "/app/spaces": msg("Spaces"),
   "/app/meals": msg("Meals"),
-  "/app/you": msg("You"),
+  "/app/budget": msg("Budget"),
+  "/app/you": msg("Settings"),
   "/app/settings": msg("Settings"),
   "/app/notifications": msg("Notifications"),
   "/app/tips": msg("Tips"),
@@ -43,7 +44,7 @@ function nameOf(at: string, s: State | null | undefined, tr: (t: string) => stri
  * The way back, over the title of every screen that isn't a tab: "‹ Today" (WCW-220). It names the
  * screen you came from and puts you back on the spot you left, not at its top. An app on the Home
  * Screen has no back button of its own, and most of these screens had no way out but the tab bar.
- * `home`: where it leads when you came by a link, if that is nearer than the tab.
+ * `home`: where it leads when you came by a link, if that is nearer than the screen this one opens from.
  */
 export function BackLink({ home }: { home?: string }) {
   const router = useRouter();
@@ -51,7 +52,7 @@ export function BackLink({ home }: { home?: string }) {
   const s = useAppState();
   const { tr } = useI18n();
   // A screen is kept between visits, so it asks again each time it is shown.
-  const at = useSyncExternalStore(onTrail, () => cameFrom(path, home).at, () => home ?? homeOf(path));
+  const at = useSyncExternalStore(onTrail, () => cameFrom(path, home).at, () => home ?? upFrom(path));
   const name = nameOf(at, s, tr);
   const go = (e: MouseEvent) => {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; // a new tab or window: the browser's own

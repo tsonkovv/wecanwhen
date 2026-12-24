@@ -14,6 +14,9 @@ describe("routeTitle (funnel brief P2: a title per screen)", () => {
     expect(routeTitle("/app/space")).toBe("Space");
     expect(routeTitle("/app/spaces")).toBe("Spaces");
     expect(routeTitle("/app/join")).toBe("Join a shared space");
+    expect(routeTitle("/app/budget")).toBe("Budget");
+    // Your profile and every setting are one place now (WCW-222).
+    expect(fullTitle(routeTitle("/app/you"))).toBe("Settings · WeCanWhen");
     expect(fullTitle(routeTitle("/app/settings"))).toBe("Settings · WeCanWhen");
   });
   it("falls back to Today for an unknown screen", () => {

@@ -25,10 +25,18 @@ describe("the way back", () => {
     expect(backFrom(t, "/app/find-time").at).toBe("/app");
   });
   it("starts over at a tab", () => {
-    expect(names(walk("/app", "/app/find-time", "/app/you", "/app/settings"))).toEqual(["/app/you", "/app/settings"]);
+    expect(names(walk("/app", "/app/find-time", "/app/spaces", "/app/space?id=home"))).toEqual(["/app/spaces", "/app/space?id=home"]);
+    expect(names(walk("/app/spaces", "/app/space?id=home", "/app/budget"))).toEqual(["/app/budget"]);
   });
-  it("falls back to the screen's own tab after a link or a reload", () => {
+  it("walks out of the settings one screen at a time", () => {
+    const t = walk("/app", "/app/you", "/app/settings");
+    expect(names(t)).toEqual(["/app", "/app/you", "/app/settings"]);
+    expect(backFrom(t, "/app/settings").at).toBe("/app/you");
+    expect(backFrom(visit(t, "/app/you"), "/app/you").at).toBe("/app");
+  });
+  it("falls back to the screen this one lives under after a link or a reload", () => {
     expect(backFrom([], "/app/settings").at).toBe("/app/you");
+    expect(backFrom([], "/app/you").at).toBe("/app");
     expect(backFrom(walk("/app/paint"), "/app/paint").at).toBe("/app/calendar");
     expect(backFrom([], "/app/something-new").at).toBe("/app");
   });

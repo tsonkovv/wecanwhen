@@ -59,24 +59,23 @@ import { atLocal, fmtDayShort, fmtTime, fmtTimeRange, hhmmFromMs, isoFromMs, sta
 import { InviteCard } from "@/components/app/InviteCard";
 import { hueFor } from "@/components/ui/spaceHue";
 import { balances, formatMoney, suggestSettlements, type Currency } from "@/lib/domain/money";
-import { costTotals, newestFirst } from "@/lib/domain/costs";
-import { monthOf } from "@/lib/domain/budget";
+import { newestFirst } from "@/lib/domain/costs";
 import { COSTS_TOGETHER } from "@/lib/domain/costsTogether";
 import { HoursCard } from "@/components/app/costs/HoursCard";
 import { PlanCostCard } from "@/components/app/costs/PlanCost";
 import { nameList } from "@/lib/costsText";
 import { useSpacePro } from "@/lib/todayPro";
 import { useShowJustAdded } from "@/lib/justAdded";
-import { RollingNumber } from "@/components/ui/RollingNumber";
 import { nudgeText, payBackText } from "@/lib/shareText";
-import { BudgetBoard } from "@/components/app/Budget";
+import { BudgetGlance } from "@/components/app/budget/BudgetGlance";
+import { CostsSummary } from "@/components/app/costs/CostsSummary";
 import { memberCap } from "@/lib/domain/entitlements";
 import { pollState } from "@/lib/domain/pollLoop";
 import { votesHidden } from "@/lib/domain/pollEdit";
 import { billingEnv } from "@/lib/billing";
 import { useHasPro } from "@/lib/pro";
 import { TrialLine } from "@/components/app/ProExperiment";
-import { ActionError, actions, getState, memberName, memberRemovalBlock, spaceById, spaceMemberCap, useAppState, ME, type Expense, type Poll, type Settlement, type ShopItem, type Space, type State, type Task } from "@/lib/store";
+import { ActionError, actions, getState, memberName, memberRemovalBlock, spaceById, spaceMemberCap, useAppState, ME, type Expense, type Poll, type ShopItem, type Space, type State, type Task } from "@/lib/store";
 import { createInviteLink, InviteError } from "@/lib/cloud/sync";
 import { withInviteNames } from "@/lib/domain/inviteLink";
 import { inviteMessage } from "@/lib/inviteText";
@@ -531,7 +530,6 @@ function pollStamp(p: Poll) {
 /** How many costs the list shows before "See all": the settle-up part stays within reach. */
 const COSTS_SHOWN = 8;
 
-/** The top of Costs, free for everyone: the total, this month's part, and where you stand. */
 /** Brings the payments that would even things out into view, and lights them for a moment. */
 function showSettling(c: Currency) {
   const el = document.getElementById(`settle-${c}`);
@@ -539,38 +537,6 @@ function showSettling(c: Currency) {
   el.scrollIntoView({ block: "center", behavior: prefersReducedMotion() ? "auto" : "smooth" });
   el.setAttribute("data-found", "");
   window.setTimeout(() => el.removeAttribute("data-found"), 1600);
-}
-
-function CostsSummary({ expenses, settlements, alone }: { expenses: Expense[]; settlements: Settlement[]; alone: boolean }) {
-  const loc = formatLocale();
-  const totals = costTotals(expenses, monthOf(todayISO()));
-  return (
-    <Card padding={4} data-testid="costs-summary" data-list-top="">
-      <VStack gap={3}>
-        {totals.map((t) => {
-          const fmt = (n: number) => formatMoney({ amountMinor: n, currency: t.currency }, loc);
-          let mine: number | null = null;
-          if (!alone) { try { mine = balances(t.currency, expenses, settlements).get(ME) ?? 0; } catch { /* a damaged split: the list still shows it */ } }
-          return (
-            <VStack key={t.currency} gap={1}>
-              <Text type="label" color="secondary">{tr("Total")}</Text>
-              <HStack gap={2} vAlign="end" justify="between" wrap="wrap">
-                <Heading level={2} type="display-3"><RollingNumber value={fmt(t.allMinor)} /></Heading>
-                <Text color="secondary" hasTabularNumbers>{tr("{amount} this month", { amount: fmt(t.monthMinor) })}</Text>
-              </HStack>
-              {mine !== null && (
-                <HStack gap={2} vAlign="center" justify="between" wrap="wrap">
-                  <Text weight="semibold" hasTabularNumbers>{mine === 0 ? tr("You’re even") : COSTS_TOGETHER ? (mine > 0 ? tr("You’re {amount} ahead", { amount: fmt(mine) }) : tr("{amount} evens out over the next costs", { amount: fmt(-mine) })) : mine > 0 ? tr("You get back {amount}", { amount: fmt(mine) }) : tr("You owe {amount}", { amount: fmt(-mine) })}</Text>
-                  {/* Who pays whom is under the whole list of costs: one tap from the sum it is about (WCW-220). */}
-                  {mine !== 0 && !COSTS_TOGETHER && <Button variant="secondary" size="md" label={tr("Settle up")} onClick={() => { haptic("tap"); showSettling(t.currency); }} />}
-                </HStack>
-              )}
-            </VStack>
-          );
-        })}
-      </VStack>
-    </Card>
-  );
 }
 
 function Money({ s, sp }: { s: State; sp: Space }) {
@@ -621,10 +587,10 @@ function Money({ s, sp }: { s: State; sp: Space }) {
   const paymentActions = (id: string): ItemAction[] => [{ id: "delete", label: tr("Delete payment"), short: tr("Delete"), icon: "trash", isDestructive: true, onSelect: () => dropPayment(id) }];
   return (
     <>
-      {expenses.length > 0 && <CostsSummary expenses={expenses} settlements={settlements} alone={alone} />}
+      {expenses.length > 0 && <CostsSummary expenses={expenses} settlements={settlements} alone={alone} onSettle={showSettling} />}
       <Button variant="primary" size="lg" width="100%" label={tr("Add a cost")} icon={<Icon icon={glyph("plus")} />} onClick={() => add("expense", { spaceId: sp.id, inSpace: true })} />
       {COSTS_TOGETHER && <PlanCostCard s={s} sp={sp} />}
-      {budgetFirst && <BudgetBoard s={s} sp={sp} place="space" />}
+      {budgetFirst && <BudgetGlance s={s} sp={sp} place="space" />}
       {expenses.length === 0 && (
         <Card variant="muted"><EmptyState isCompact title={tr("No costs yet")} description={alone ? tr("Add what you spend: the list and the total build up here.") : tr("Add what you pay for: everyone here sees the list, the total and where each of you stands. WeCanWhen never moves money.")} /></Card>
       )}
@@ -735,7 +701,7 @@ function Money({ s, sp }: { s: State; sp: Space }) {
           </Card>
         </VStack>
       )}
-      {!budgetFirst && !(alone && sp.kind === "personal") && <BudgetBoard s={s} sp={sp} place="space" />}
+      {!budgetFirst && !(alone && sp.kind === "personal") && <BudgetGlance s={s} sp={sp} place="space" />}
       <AlertDialog
         isOpen={!!paying}
         onOpenChange={(o) => !o && setPaying(null)}
@@ -878,7 +844,7 @@ function People({ sp }: { sp: Space }) {
       {linked ? (
         sp.owner === ME && <Button variant="secondary" label={tr("Invite someone new")} onClick={() => invite()} />
       ) : cloudEnabled ? (
-        <Text type="supporting" color="secondary">{tr("Sign in on the You tab to send invite links, so people can join from their own phones.")}</Text>
+        <Text type="supporting" color="secondary">{tr("Sign in under Settings to send invite links, so people can join from their own phones.")}</Text>
       ) : null}
       {link && (
         <Card variant="green" padding={4}>

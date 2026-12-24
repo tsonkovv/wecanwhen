@@ -4,9 +4,9 @@ import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
 import { HStack } from "@astryxdesign/core/HStack";
 import { Icon } from "@astryxdesign/core/Icon";
+import { IconButton } from "@astryxdesign/core/IconButton";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
-import { Face } from "@/components/ui/Face";
 import { glyph } from "@/components/ui/glyph";
 import { Fold } from "@/components/ui/Fold";
 import { useSettle } from "@/components/ui/useSettle";
@@ -28,9 +28,10 @@ import { noteDaily } from "@/lib/funnel";
 import { SundayMinute } from "@/components/today/SundayMinute";
 import { WeeklyCard } from "@/components/today/WeeklyCard";
 import { InstallCard } from "@/components/today/InstallCard";
+import { LogStreak } from "@/components/today/LogStreak";
 import { StreakRow } from "@/components/today/Streak";
 import { hasCompany, hasMarkedTime, spaceToFill } from "@/lib/inviteFirst";
-import { budgetSpace } from "@/components/app/Budget";
+import { budgetSpace } from "@/components/app/budget/read";
 import { SIMPLIFY } from "@/lib/simplify";
 import { budgetOnToday } from "@/lib/domain/simplify";
 import { TodayWidget, type WidgetCtx } from "@/components/today/Widgets";
@@ -38,7 +39,6 @@ import "@/components/today/today.css";
 import { fmtDateLong, greeting, todayISO } from "@/lib/dates";
 import { nextSharedTime } from "@/lib/plan";
 import { haptic, isOn, prefersReducedMotion, setPrefs, usePrefs } from "@/lib/prefs";
-import { pressable } from "@/lib/press";
 import { useSpacePro, useTodayPro } from "@/lib/todayPro";
 import { useEntitledSpaces } from "@/lib/pro";
 import { timelineUnlocked, todayHours } from "@/lib/timeline";
@@ -150,10 +150,12 @@ export default function TodayPage() {
           <HStack gap={2} vAlign="center">
             {/* Pro in plain sight once you've marked time (value first, review 2026-12-16). */}
             <ProChip quiet={!proAsks} />
-            <Face s={s} id={ME} size="lg" href="/app/you" tooltip={false} {...pressable} />
+            {/* Your profile and every setting, one tap from here (WCW-222). */}
+            <IconButton label={tr("Settings")} href="/app/you" variant="secondary" size="lg" elevation="low" icon={<Icon icon={glyph("gear")} />} data-tour="settings" />
           </HStack>
         }
       />
+      <LogStreak s={s} today={today} />
       <SpaceFilter s={s} />
       {/* A failed renewal, for the person who pays only (WCW-D117). */}
       <PaymentProblems />

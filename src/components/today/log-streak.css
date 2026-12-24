@@ -1,0 +1,57 @@
+/* The logging streak on Today and its sheet (LogStreak.tsx, WCW-222): a ticket with the last seven
+   days, and a stub with the next stamp behind a tear line. */
+@layer app {
+  .ls { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+  .ls-main { min-width: 0; display: grid; align-content: center; gap: 8px; padding: 12px 14px; }
+  .ls-week { display: flex; gap: 6px; }
+  .ls-week .ls-day { flex: 1 1 0; max-width: 30px; }
+  .ls-stub {
+    min-width: 72px; max-width: 112px; display: grid; justify-items: center; align-content: center; gap: 3px; padding: 8px 12px 8px;
+    border-inline-start: 1.5px dashed color-mix(in oklch, var(--color-text-secondary) 45%, transparent);
+  }
+  .ls-stub .stamp { --w: 42px; }
+  .ls-when { font-size: 12px; line-height: 1.25; font-weight: 600; color: var(--color-text-secondary); text-align: center; text-wrap: balance; }
+  .ls-stub[data-new] .ls-when { color: var(--color-text-accent); }
+
+  /* A day: filled = logged (today in full ink), a ring = covered by a day off, dashed = today, still open. */
+  .ls-day {
+    position: relative; display: grid; place-items: center; aspect-ratio: 1; border-radius: 50%; isolation: isolate;
+    font-size: 12px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; color: var(--color-text-secondary);
+  }
+  .ls-day::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; }
+  .ls-day[data-mark="logged"] { color: var(--color-text-accent); }
+  .ls-day[data-mark="logged"]::before { background: var(--color-accent-muted); }
+  .ls-day[data-now][data-mark="logged"] { color: var(--color-on-accent); }
+  .ls-day[data-now][data-mark="logged"]::before { background: var(--color-accent); box-shadow: var(--shadow-bevel); }
+  .ls-day[data-mark="off"]::before { border: 2px solid color-mix(in oklch, var(--color-accent) 55%, transparent); }
+  .ls-day[data-mark="open"] { color: var(--color-text-accent); }
+  .ls-day[data-mark="open"]::before { border: 1.5px dashed var(--color-text-accent); }
+  .ls-day[data-mark="ahead"] { opacity: .55; }
+
+  /* The smallest phones: the stub gives way to the days. */
+  @media (max-width: 359px) { .ls-main { padding-inline: 12px 8px; } .ls-week { gap: 3px; } .ls-stub { min-width: 60px; max-width: 74px; padding-inline: 8px; } }
+
+  .ls-count { font-family: var(--font-family-heading); font-size: 28px; font-weight: 800; line-height: 1.15; letter-spacing: -.025em; color: var(--color-text-primary); font-variant-numeric: tabular-nums; }
+
+  /* Four weeks, a row each. */
+  .ls-month { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px 6px; justify-items: center; }
+  .ls-month .ls-day { width: 100%; max-width: 38px; font-size: 13px; }
+  .ls-letter { font-size: 12px; font-weight: 700; color: var(--color-text-secondary); }
+  .ls-key { display: inline-flex; align-items: center; gap: 8px; }
+  .ls-key .ls-day { width: 16px; }
+
+  .ls-stamps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px 8px; }
+  .ls-stamps li { display: grid; justify-items: center; align-content: start; gap: 2px; min-width: 0; scroll-margin-block: 24px; }
+  .ls-stamps .stamp { --w: 80px; margin-block-end: 6px; }
+  .ls-stamps li:nth-child(odd) .stamp[data-done] { rotate: -2deg; }
+  .ls-stamps li:nth-child(even) .stamp[data-done] { rotate: 1.6deg; }
+
+  /* Today's stamp, pressed in front of you once: down from a little larger, no bounce. */
+  @media (prefers-reduced-motion: no-preference) {
+    .ls[data-just] .ls-week .ls-day:last-child::before { animation: ls-press 260ms var(--ease-out) both; }
+    .ls-stamps li[data-land="true"] .stamp { opacity: 0; }
+    .ls-stamps li[data-land="now"] .stamp { animation: ls-land 280ms var(--ease-out) both; }
+  }
+}
+@keyframes ls-press { from { opacity: 0; transform: scale(1.7); } }
+@keyframes ls-land { from { opacity: 0; transform: scale(1.45) rotate(-7deg); } }
