@@ -13,8 +13,9 @@ import { useSiteT } from "./SiteLang";
  * data: the landing is a public page.
  */
 // WCW-222: links into the app from public pages never prefetch it (prefetch={false}, here and on every
-// public page). A prefetch pulled the whole app, about 470 KB, onto a phone right after the landing
-// loaded; it now loads when the link is tapped. e2e/ad-landing.cjs checks every public page.
+// page a visitor can land on; /offline keeps it, as it only shows without a connection). A prefetch pulled
+// the whole app, about 470 KB, onto a phone right after the landing loaded; it now loads when the link is
+// tapped. e2e/ad-landing.cjs checks 13 public pages.
 export function OpenAppLink({ className, fresh, short = false }: { className?: string; fresh?: string; short?: boolean }) {
   const s = useAppState();
   const { t } = useSiteT();

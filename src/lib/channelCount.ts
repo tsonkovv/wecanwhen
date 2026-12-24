@@ -21,12 +21,28 @@ import type { TogetherStep } from "./domain/togetherSteps";
 let checked = false;
 let arrived: Channel | null = null;
 const TAB_KEY = "wcw-channel";
+const FROM_KEY = "wcw-from";
 
 function remember(ch: Channel | null): void {
   try {
     if (ch) window.sessionStorage.setItem(TAB_KEY, ch);
     else window.sessionStorage.removeItem(TAB_KEY);
   } catch {}
+}
+/**
+ * Where this page load came from. The language redirect on / (SiteLangBoot) makes our own page the
+ * referrer of /cs, /pl, /uk and /bg, so it keeps the real referrer's origin for that page (WCW-222).
+ * Read once and removed; otherwise the browser's own referrer.
+ */
+function cameFrom(): string {
+  try {
+    const kept = window.sessionStorage.getItem(FROM_KEY);
+    if (kept !== null) {
+      window.sessionStorage.removeItem(FROM_KEY);
+      return kept;
+    }
+  } catch {}
+  return document.referrer;
 }
 function recalled(): Channel | null {
   try {
@@ -41,7 +57,7 @@ export function noteArrival(): void {
   if (checked || typeof window === "undefined") return;
   checked = true;
   const { search, hostname, pathname, hash } = window.location;
-  const fresh = channelOf(search, document.referrer, hostname);
+  const fresh = channelOf(search, cameFrom(), hostname);
   // A page load later in the same tab keeps the channel it arrived with; it was counted then.
   arrived = fresh ?? recalled();
   remember(arrived);

@@ -1,7 +1,8 @@
 // WCW-222 (T-099): ad landings, before any paid ads.
 // 1. An ad's tags survive the language redirect: a phone set to Czech, Polish, Ukrainian or
 //    Bulgarian that opens /?utm_… lands on its language page with the same tags, and the visit is
-//    remembered with the same channel, medium and campaign as on an English phone.
+//    remembered with the same channel, medium and campaign as on an English phone; a visit from a
+//    search engine keeps its source the same way.
 // 2. Public pages never prefetch the app: no /app route payload is fetched after load, even with
 //    every link scrolled into view (service worker blocked, so only the page itself counts).
 // 3. The app still opens from the landing's top bar; it loads on the tap.
@@ -50,6 +51,23 @@ const same = (t) => !!t && t.channel === 'instagram' && t.medium === 'paid' && t
   await p.goto(`${B}/?s=tiktok#pricing`, { waitUntil: 'networkidle' });
   v = await visit(p);
   ok(v.path === '/cs' && v.hash === '#pricing' && v.channel === 'tiktok', `/?s=tiktok#pricing on a Czech phone lands on ${v.path}${v.hash}, channel ${v.channel}`);
+  await ctx.close();
+  // A visit from a search engine keeps its source as well: the redirect makes our own page the
+  // referrer, so / keeps the real one's origin for the next page, which reads it once.
+  for (const [locale, path] of [['en-GB', '/'], ['cs-CZ', '/cs'], ['uk-UA', '/uk']]) {
+    ({ ctx, p, errors } = await open(locale));
+    await p.goto(`${B}/`, { waitUntil: 'networkidle', referer: 'https://www.google.cz/' });
+    v = await visit(p);
+    const left = await p.evaluate(() => sessionStorage.getItem('wcw-from'));
+    ok(v.path === path && v.channel === 'search' && v.tags?.channel === 'search', `${locale}: a visit from Google search lands on ${v.path} as ${v.channel}, as on the en phone`);
+    ok(left === null && errors.length === 0, `${locale}: the kept referrer is read once and gone, no script errors`);
+    await ctx.close();
+  }
+  // No referrer stays direct after the redirect (nothing invented).
+  ({ ctx, p, errors } = await open('cs-CZ'));
+  await p.goto(`${B}/`, { waitUntil: 'networkidle' });
+  v = await visit(p);
+  ok(v.path === '/cs' && v.channel === null && v.tags?.channel === null, `cs-CZ with no referrer and no tags lands on /cs as direct (${v.channel})`);
   await ctx.close();
 
   // 2. No prefetch of the app from public pages.
