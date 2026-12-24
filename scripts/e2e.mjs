@@ -38,6 +38,7 @@
  *      e2e/empty-examples.cjs  Empty lists in a space: one example added in one tap
  *      e2e/phone-fit.cjs    A new person's Today fits 320/375/390 px phones in every language
  *  13. e2e/todos.cjs    Detailed to-dos: details on the list, New for you, Calendar, Find time busy, Pro hint
+ *      e2e/reminders.cjs  WCW-224: long-term reminders: added from Add, quiet for months, up on Today, ticked to next year; menu, calendar file, 320 px in five languages
  *  15. e2e/replay.cjs   While you were away: others' list changes replay on open; own edits don't; tap skips; reduced motion
  *      e2e/moments.cjs  Small moments: each Add kind lands with its own drawn sign (plan keeps the burst); reduced motion draws none
  *      e2e/setup.cjs    Your setup, behind the Settings button: progress, a done moment per step since the last visit, the burst on the last, then gone
@@ -126,6 +127,8 @@ failed += (await run("e2e/empty-examples.cjs")) ? 1 : 0;
 failed += (await run("e2e/phone-fit.cjs")) ? 1 : 0;
 console.log("\n▶ Detailed shared to-dos");
 failed += (await run("e2e/todos.cjs")) ? 1 : 0;
+console.log("\n▶ long-term reminders");
+failed += (await run("e2e/reminders.cjs")) ? 1 : 0;
 console.log("\n▶ Sheets swipe away like iOS");
 failed += (await run("e2e/sheets.cjs")) ? 1 : 0;
 console.log("\n▶ While you were away: list replay");

@@ -12,7 +12,7 @@
  *  - with "follow my sleep" on (WCW-203), the hours after a night shift are quiet too.
  */
 
-export type Kind = "plan_soon" | "poll_new" | "poll_closing" | "whos_in" | "task_assigned" | "task_due" | "groceries" | "together";
+export type Kind = "plan_soon" | "poll_new" | "poll_closing" | "whos_in" | "task_assigned" | "task_due" | "groceries" | "together" | "remind";
 
 export interface Item {
   id: number;
@@ -34,6 +34,8 @@ export interface Prefs {
   tasks: boolean;
   groceries: boolean;
   together: boolean;
+  /** Long-term reminders (WCW-224). */
+  reminders: boolean;
   quiet_from: string; // "22:00" or "22:00:00"
   quiet_to: string;
   digest_at: string;
@@ -57,19 +59,19 @@ export const FREE_QUIET = { from: "22:00", to: "08:00" } as const;
  */
 export const SLEEP_AWARE_FREE = true; // Plamen 2026-12-20 20:15 UTC (card): Follow my sleep for everyone
 const DEFAULTS: Prefs = {
-  plans: true, polls: true, whos_in: true, tasks: true, groceries: false, together: true,
+  plans: true, polls: true, whos_in: true, tasks: true, groceries: false, together: true, reminders: true,
   quiet_from: FREE_QUIET.from, quiet_to: FREE_QUIET.to, digest_at: "18:00", tz: DEFAULT_TZ,
   max_per_day: DAILY_CAP, sleep_aware: false, quiet_days: {},
 };
 
 /** The switch on the Notifications page each kind belongs to: counts, mute and kill rules go by it. */
-export type NotifyType = keyof Pick<Prefs, "plans" | "polls" | "whos_in" | "tasks" | "groceries" | "together">;
-export const NOTIFY_TYPES: readonly NotifyType[] = ["plans", "polls", "whos_in", "tasks", "groceries", "together"];
+export type NotifyType = keyof Pick<Prefs, "plans" | "polls" | "whos_in" | "tasks" | "groceries" | "together" | "reminders">;
+export const NOTIFY_TYPES: readonly NotifyType[] = ["plans", "polls", "whos_in", "tasks", "groceries", "together", "reminders"];
 export const TYPE_OF: Record<Kind, NotifyType> = {
   plan_soon: "plans", poll_new: "polls", poll_closing: "polls", whos_in: "whos_in",
-  task_assigned: "tasks", task_due: "tasks", groceries: "groceries", together: "together",
+  task_assigned: "tasks", task_due: "tasks", groceries: "groceries", together: "together", remind: "reminders",
 };
-export const PRO_KINDS: ReadonlySet<Kind> = new Set(["task_assigned", "task_due", "groceries", "together"]);
+export const PRO_KINDS: ReadonlySet<Kind> = new Set(["task_assigned", "task_due", "groceries", "together", "remind"]);
 /** Kinds that wait for the daily round-up instead of going out straight away. */
 export const ROUNDUP_KINDS: ReadonlySet<Kind> = new Set(["task_due", "groceries", "together"]);
 
@@ -82,7 +84,7 @@ export function effectivePrefs(stored: Partial<Prefs> | null | undefined, pro: b
   p.sleep_aware = p.sleep_aware === true;
   if (pro) return p;
   return {
-    ...p, tasks: false, groceries: false, together: false, quiet_from: FREE_QUIET.from, quiet_to: FREE_QUIET.to, digest_at: DEFAULTS.digest_at,
+    ...p, tasks: false, groceries: false, together: false, reminders: false, quiet_from: FREE_QUIET.from, quiet_to: FREE_QUIET.to, digest_at: DEFAULTS.digest_at,
     sleep_aware: SLEEP_AWARE_FREE && p.sleep_aware,
   };
 }
@@ -198,6 +200,14 @@ const dayAndTime = (iso: string, tz: string) => {
     return "";
   }
 };
+/** How far off a long-term reminder is, from the days left the scan wrote down. */
+const away = (days: string) => {
+  const n = Number(days) || 0;
+  if (n <= 0) return "today";
+  if (n === 1) return "tomorrow";
+  return n < 45 ? `in ${n} days` : `in ${Math.round(n / 30.44)} months`;
+};
+const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 /** One line per item, used when several go out together. */
@@ -211,6 +221,7 @@ export function line(it: Item, tz: string): string {
     case "task_due": return it.at ? `${it.subject} at ${time(it.at, tz)}` : `${it.subject}, due today`;
     case "groceries": return `${plural(Number(it.detail) || 0, "thing", "things")} on the ${it.space_name} list`;
     case "together": return `Everyone in ${it.space_name} is free ${dayAndTime(it.at ?? it.due_at, tz)}`;
+    case "remind": return `${it.subject}, ${away(it.detail)}`;
   }
 }
 
@@ -221,10 +232,11 @@ function single(it: Item, tz: string): Pick<Message, "title" | "body"> {
     case "poll_new": return { title: `New poll in ${it.space_name || "your space"}`, body: `${it.subject} Tap to vote.` };
     case "poll_closing": return { title: `Poll closes ${it.detail || "soon"}`, body: `${it.subject} You haven’t voted yet.` };
     case "whos_in": return { title: it.subject, body: it.detail };
-    case "task_assigned": return { title: "New to-do for you", body: `${it.subject}${it.at ? ` · ${dayAndTime(it.at, tz)}` : ""}${where}` };
+    case "task_assigned": return { title: "New to-do for you", body: `${it.subject}${it.at ? ` · ${dayAndTime(it.at, tz)}` : it.detail ? ` · ${capital(away(it.detail))}` : ""}${where}` };
     case "task_due": return { title: "Due today", body: line(it, tz) };
     case "groceries": return { title: "Shopping list", body: line(it, tz) };
     case "together": return { title: "You’re all free", body: `${it.space_name}: ${dayAndTime(it.at ?? it.due_at, tz)}. Make a plan?` };
+    case "remind": return { title: it.subject, body: `${capital(away(it.detail))}${where}` };
   }
 }
 

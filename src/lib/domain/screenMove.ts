@@ -14,6 +14,7 @@ const UNDER: Record<string, string> = {
   "/app/find-time": "/app/calendar",
   "/app/paint": "/app/calendar",
   "/app/import": "/app/calendar",
+  "/app/reminders": "/app/calendar",
   "/app/space": "/app/spaces",
   "/app/meals": "/app/spaces",
   "/app/you": "/app",

@@ -18,11 +18,13 @@ const where = (file) => {
   if (f === "app/app/page.tsx" || f.startsWith("components/today/")) return "Today";
   if (f === "app/app/you/page.tsx" || f.startsWith("components/app/profile/")) return "Settings (profile and list)";
   if (f.startsWith("components/app/budget/")) return "Budget";
+  if (f.startsWith("components/app/remind/")) return "Reminders";
   if (page) return page[1].replace(/-/g, " ").replace(/^./, (c) => c.toUpperCase());
   const name = f.replace(/\.(tsx?|mjs)$/, "").split("/").pop();
   return AREA[name] ?? "Shared (several screens)";
 };
 const AREA = {
+  remindText: "Reminders",
   BudgetFields: "Budget", budget: "Budget", CostsSummary: "Costs",
   togetherLine: "Today", streakStamps: "Today", settingParts: "Settings", todayLayout: "Today (Arrange)", dates: "Today", kit: "Lists (to-dos, shopping)", ListWho: "Lists (to-dos, shopping)",
   repeatText: "Lists (to-dos, shopping)", taskDetails: "Lists (to-dos, shopping)", ItemMenu: "Lists (to-dos, shopping)",

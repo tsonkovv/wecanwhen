@@ -14,7 +14,7 @@ import { msg } from "./i18n/msg";
  *     if it lives on another page, `route`. If the target isn't on screen the card
  *     is simply centred, so a highlight never breaks.
  * Targets available today: nav-today, nav-calendar, nav-spaces, nav-budget, add,
- * settings and log-streak (Today), free-together (Find time page).
+ * settings and log-streak (Today), free-together (Find time page), year-ahead (Don't forget page).
  */
 
 /** First-run tour: one card per place in the tab bar. `{name}` is the person's first name. */
@@ -115,6 +115,7 @@ export const RELEASE_NOTES: ReleaseNote[] = [
       { route: "/app", target: "settings", title: msg("Settings are here now"), body: msg("Your profile and every setting open from this button at the top of Today.") },
       { target: "nav-budget", feature: "expenses", title: msg("A page for your budget"), body: msg("Every cost and the total have a page of their own. With Pro also a monthly budget, how months compare and where the money goes.") },
       { route: "/app", target: "log-streak", title: msg("A streak for logging"), body: msg("Add, change or tick off anything and the day counts. There are six stamps to collect.") },
+      { route: "/app/reminders", target: "year-ahead", title: msg("Things easy to forget"), body: msg("Car insurance, a yearly check-up, a passport: write it down once. It stays quiet for months and shows on Today in time.") },
     ],
   },
   {

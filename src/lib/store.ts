@@ -17,6 +17,7 @@ import { addDays, atLocal, intervalFrom, todayISO, toISODate } from "./dates";
 import { CURRENT_SCHEMA, migrate } from "./domain/schema";
 import { checkData } from "./domain/validate";
 import { isRepeat, nextAssignee, nextDue, type Repeat } from "./domain/repeat";
+import { remindOf, type Remind } from "./domain/remind";
 import { clean, type TaskDetails } from "./domain/taskDetails";
 import { recordError } from "./diagnostics";
 import { daysOf, type Together } from "./domain/together";
@@ -40,7 +41,7 @@ export interface Space { id: string; name: string; kind: SpaceKind; members: Mem
 export interface CalEvent { id: string; spaceId: string; title: string; start: number; end: number; allDay: boolean; note?: string; fromPollId?: string; /** Who's in (WCW-052): member id -> going, maybe or can't. */ rsvp?: Record<string, Answer> }
 export interface AvailabilityEntry { id: string; spaceId: string; memberId: string; start: number; end: number; status: AvailabilityStatus; /** What it is ("Gym", "Night"), written only in Pro spaces, where the group sees it (WCW-056). */ label?: string }
 /** Who ticked it (or did the last turn of a chore) and who last changed it (WCW-103); who added it is TaskDetails.by. */
-export interface Task extends TaskDetails, Omit<Attribution, "addedBy"> { id: string; spaceId: string; title: string; due?: string; assignee?: string; done: boolean; createdAt: number; /** Repeating chore: ticking it off moves it to the next turn (./domain/repeat.ts). */ repeat?: Repeat }
+export interface Task extends TaskDetails, Omit<Attribution, "addedBy"> { id: string; spaceId: string; title: string; due?: string; assignee?: string; done: boolean; createdAt: number; /** Repeating chore: ticking it off moves it to the next turn (./domain/repeat.ts). */ repeat?: Repeat; /** Long-term reminder (WCW-224): rests until this many days before `due`. Read it with remindOf() (./domain/remind.ts). */ remind?: Remind }
 /** Who added, ticked and last changed it (WCW-103) ride along in Attribution; older items have none. */
 export interface ShopItem extends Attribution { id: string; spaceId: string; title: string; qty?: string; done: boolean; createdAt: number }
 export interface Note { id: string; spaceId: string; text: string; createdAt: number }
@@ -586,15 +587,16 @@ export const actions = {
     update((s) => ({ availability: s.availability.filter((x) => !gone.has(x.id)) }));
   },
 
-  addTask(spaceId: string, title: string, due?: string, assignee?: string, repeat?: Omit<Repeat, "start">, details: Omit<TaskDetails, "by"> = {}) {
+  addTask(spaceId: string, title: string, due?: string, assignee?: string, repeat?: Omit<Repeat, "start"> & { start?: string }, details: Omit<TaskDetails, "by"> = {}, remind?: Remind) {
     const id = uid();
     // a repeating task always has a due date: its first turn is today unless one was picked
     const first = repeat ? due ?? todayISO() : due;
-    const rep: Repeat | undefined = repeat ? { ...repeat, start: first! } : undefined;
+    // (a reminder known by its last date counts from that one, so the 31st stays the 31st)
+    const rep: Repeat | undefined = repeat ? { ...repeat, start: repeat.start ?? first! } : undefined;
     // only-me to-dos are never someone else's job (WCW-D65)
     const owner = details.private ? ME : assignee;
     const extra = clean({ ...details, due: first, by: ME });
-    const task: Task = { id, spaceId, title: title.trim(), due: first, assignee: owner, done: false, createdAt: Date.now(), ...extra, ...(rep ? { repeat: rep } : {}) };
+    const task: Task = { id, spaceId, title: title.trim(), due: first, assignee: owner, done: false, createdAt: Date.now(), ...extra, ...(rep ? { repeat: rep } : {}), ...(remind ? { remind } : {}) };
     update((s) => ({ tasks: [...s.tasks, task], activity: logTask(s.activity, task, "added") }));
     return id;
   },
@@ -634,6 +636,27 @@ export const actions = {
       if (logged) { const lid = logged.id; update((s) => ({ activity: s.activity.filter((a) => a.id !== lid) })); }
     };
   },
+  /**
+   * Changes a long-term reminder (WCW-224): what, when, how often, how early, who. A changed
+   * day or rhythm counts from the new date. Returns the Undo, like editTask.
+   */
+  editReminder(id: string, patch: { title: string; due: string; assignee?: string; repeat?: Omit<Repeat, "start">; remind: Remind }): () => void {
+    const before = get().tasks.find((t) => t.id === id);
+    if (!before) return () => {};
+    const { repeat: was, ...base } = before;
+    const same = !!was && !!patch.repeat && before.due === patch.due && was.every === patch.repeat.every && was.interval === patch.repeat.interval && !was.fromDone === !patch.repeat.fromDone;
+    const repeat = patch.repeat ? { ...was, ...patch.repeat, start: same ? was.start : patch.due } : undefined;
+    if (repeat && !patch.repeat!.fromDone) delete repeat.fromDone;
+    const now = Date.now();
+    const after: Task = { ...base, title: patch.title.trim() || before.title, due: patch.due, assignee: before.private ? ME : patch.assignee, remind: patch.remind, ...(repeat ? { repeat } : {}), editedBy: ME, editedAt: now };
+    const activity = logTask(get().activity, after, "edited", now, before.title);
+    const line = activity[activity.length - 1];
+    update((s) => ({ tasks: s.tasks.map((t) => (t.id === id ? after : t)), activity }));
+    return () => {
+      actions.putTask(before);
+      if (line && line.itemId === id && line.action === "edited" && line.at === now) update((s) => ({ activity: s.activity.filter((a) => a.id !== line.id) }));
+    };
+  },
   toggleTask(id: string) {
     const now = Date.now();
     update((s) => {
@@ -662,6 +685,9 @@ export const actions = {
     const now = Date.now();
     // the turn is done: it stays open for the next one, and remembers who did this one (WCW-103)
     const after: Task = { ...t, due: nextDue(t.repeat, t.due, todayISO()), assignee: nextAssignee(t.repeat, t.assignee, members), doneBy: ME, doneAt: now };
+    // A long-term reminder rests again until its next date, and says when it was last done (WCW-224).
+    const remind = remindOf(t);
+    if (remind) after.remind = { days: remind.days, ...(remind.about ? { about: remind.about } : {}), last: todayISO() };
     update((st) => ({ tasks: st.tasks.map((x) => (x.id === id ? after : x)), activity: logTask(st.activity, t, "done", now) }));
     return { before: t, after };
   },

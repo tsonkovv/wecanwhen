@@ -9,6 +9,7 @@ export function repeatText(r: Pick<Repeat, "every" | "interval">): string {
   const n = r.interval;
   if (r.every === "day") return n === 1 ? tr("Every day") : trn(n, "Every {n} day", "Every {n} days");
   if (r.every === "week") return n === 1 ? tr("Every week") : trn(n, "Every {n} week", "Every {n} weeks");
+  if (n % 12 === 0) return n === 12 ? tr("Every year") : trn(n / 12, "Every {n} year", "Every {n} years");
   return n === 1 ? tr("Every month") : trn(n, "Every {n} month", "Every {n} months");
 }
 

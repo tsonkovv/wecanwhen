@@ -32,6 +32,7 @@ import { Swap } from "@/components/ui/Swap";
 import { drawn, sitsDone, useHeldRows } from "@/lib/ticking";
 import { byWhen } from "@/lib/plan";
 import { hueFor } from "@/components/ui/spaceHue";
+import { RemindersDoor } from "@/components/app/remind/RemindersDoor";
 import { downloadPlanIcs } from "@/lib/calendarFile";
 import { usePrefs, weekStartDay } from "@/lib/prefs";
 import { pressable } from "@/lib/press";
@@ -233,6 +234,7 @@ function CalendarInner({ initial }: { initial: string }) {
         )}
       </VStack>
       </Swap>
+      <RemindersDoor tasks={inScope(s, s.tasks)} />
       <BottomSheet isOpen={!!whosEvent} onOpenChange={(o) => !o && setWhos(null)} label={tr("Who’s in")} height="hug" padding={4}>
         {whosEvent && (
           <WhosIn

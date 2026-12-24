@@ -36,7 +36,7 @@ const included = () => [
     msg("A shared monthly budget that updates live"),
     msg("Arrange Today your way"),
     msg("Ten more profile pictures, printed in gold"),
-    msg("More alerts: to-dos, free together, shopping, your own quiet hours"),
+    msg("More alerts: to-dos, long-term reminders, free together, shopping, your own quiet hours"),
     msg("Everyone in the space benefits, not just you"),
   ].map((t) => tr(t)),
 ];

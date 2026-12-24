@@ -41,6 +41,32 @@ describe("free vs Pro", () => {
   });
 });
 
+describe("long-term reminders (WCW-224)", () => {
+  const remind = (days: number) => item({ kind: "remind", subject: "Car insurance", detail: String(days), url: "/app/reminders?r=1" });
+  it("are part of Pro, and one switch turns them off", () => {
+    expect(decide([remind(30)], ctx()).dropped[0].why).toBe("off");
+    expect(decide([remind(30)], ctx({ pro: true, prefs: { reminders: false } })).dropped[0].why).toBe("off");
+    expect(effectivePrefs({ reminders: true }, false).reminders).toBe(false);
+    expect(effectivePrefs({}, true).reminders).toBe(true);
+  });
+  it("go out on their own, not in the evening round-up, and say what and how long", () => {
+    const said = (days: number) => decide([remind(days)], ctx({ pro: true, digestOn: "2026-12-15" })).message;
+    expect(said(30)).toMatchObject({ title: "Car insurance", body: "In 30 days · Flat", url: "/app/reminders?r=1", types: ["reminders"] });
+    expect(said(0)!.body).toBe("Today · Flat");
+    expect(said(1)!.body).toBe("Tomorrow · Flat");
+    expect(said(60)!.body).toBe("In 2 months · Flat");
+  });
+  it("given to you, it says how far off it is, not a weekday and an hour", () => {
+    const given = (o: object) => decide([item({ kind: "task_assigned", subject: "Vet check-up", ...o })], ctx({ pro: true })).message!.body;
+    expect(given({ detail: "200", at: null })).toBe("Vet check-up · In 7 months · Flat");
+    expect(given({ detail: "", at: null })).toBe("Vet check-up · Flat");
+  });
+  it("read as a line among others", () => {
+    const m = compose([remind(7), item({ kind: "poll_new", subject: "Where?" })], "Europe/Prague");
+    expect(m.body).toBe("Car insurance, in 7 days\nNew poll: Where?");
+  });
+});
+
 describe("decide", () => {
   it("sends one reminder for a plan", () => {
     const d = decide([item({ at: "2026-12-15T16:00:00Z", expires_at: "2026-12-15T16:00:00Z" })], ctx());

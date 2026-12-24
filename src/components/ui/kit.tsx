@@ -19,7 +19,10 @@ import { BackLink } from "./BackLink";
 import { glyph } from "./glyph";
 import { metaLine } from "./MetaLine";
 import { hueFor, type Hue } from "./spaceHue";
-import { atLocal, fmtDayShort, fmtTime, todayISO } from "@/lib/dates";
+import { atLocal, fmtDayShort, fmtFarDate, fmtTime, todayISO } from "@/lib/dates";
+import { downloadReminderIcs } from "@/lib/calendarFile";
+import { remindOf, resting, snoozeTo } from "@/lib/domain/remind";
+import { lookOf, upText } from "@/lib/remindText";
 import { isRepeat } from "@/lib/domain/repeat";
 import { shopTouchLine, shopWhoDetail, taskTouchLine, taskWhoDetail } from "@/components/app/ListWho";
 import { actions, getState, ME, memberName, spaceById, type ShopItem, type State, type Task } from "@/lib/store";
@@ -146,15 +149,15 @@ function useTaskVerbs() {
     const undo = () => { letGo(id); actions.unfinishTask(before); };
     // An encouraging moment of its own (WCW-100), at the row's tick box.
     // Clearing the last thing due in the space is the payoff: the full burst.
-    // A chore whose next turn is later doesn't count as left to do.
+    // A chore whose next turn is later doesn't count as left to do; a reminder that has come up does.
     const at = boxOf(id);
     const today = todayISO();
-    const clear = !getState().tasks.some((t) => t.spaceId === before.spaceId && !t.done && (!t.repeat || !t.due || t.due <= today));
+    const clear = !getState().tasks.some((t) => t.spaceId === before.spaceId && !t.done && !resting(t, today) && (remindOf(t) || !t.repeat || !t.due || t.due <= today));
     if (clear) celebrate(at); else moment("done", at);
     // Say "done" once: the last one reads "Done: Call the vet. You're all caught up."
     if (after.done) { doneToast = undoToast(clear ? tr("Done: {title}. You’re all caught up.", { title: before.title }) : tr("Done: {title}", { title: before.title }), undo); return; }
     // repeating: it stays on the list, moved to the next turn
-    const next = [dueText(after.due), after.assignee && after.assignee !== before.assignee ? tr("{name}’s turn", { name: memberName(getState(), after.assignee) }) : ""].filter(Boolean).join(", ");
+    const next = [remindOf(after) && after.due ? fmtFarDate(after.due, today) : dueText(after.due), after.assignee && after.assignee !== before.assignee ? tr("{name}’s turn", { name: memberName(getState(), after.assignee) }) : ""].filter(Boolean).join(", ");
     doneToast = undoToast(clear ? tr("Done: {title}. Next: {next}. You’re all caught up.", { title: before.title, next }) : tr("Done: {title}. Next: {next}", { title: before.title, next }), undo);
   }
   function remove(id: string) {
@@ -170,7 +173,16 @@ function useTaskVerbs() {
     haptic("tap");
     undoToast(tr("You’re on “{title}”", { title: t.title }), () => actions.putTask(t));
   }
-  return { finish, remove, take };
+  function snooze(id: string) {
+    const t = getState().tasks.find((x) => x.id === id);
+    const r = t && remindOf(t);
+    const later = t && snoozeTo(t, todayISO());
+    if (!r || !later) return;
+    actions.putTask({ ...t, remind: { ...r, later } });
+    haptic("soft");
+    undoToast(tr("“{title}” is back on {date}", { title: t.title, date: fmtDayShort(atLocal(later, "12:00")) }), () => actions.putTask(t));
+  }
+  return { finish, remove, take, snooze };
 }
 
 /**
@@ -179,18 +191,26 @@ function useTaskVerbs() {
  */
 export function useTaskMenu() {
   const add = useAdd();
-  const { finish, remove, take } = useTaskVerbs();
+  const { finish, remove, take, snooze } = useTaskVerbs();
   const actionsFor = (id: string): ItemAction[] => {
     const s = getState();
     const t = s.tasks.find((x) => x.id === id);
     if (!t) return [];
     const shared = (spaceById(s, t.spaceId)?.members.length ?? 0) > 1;
     const d = clean(t as unknown as Record<string, unknown> & { due?: string });
+    const remind = remindOf(t);
+    const today = todayISO();
     return [
-      { id: "edit", label: tr("Edit"), icon: "pencil", onSelect: () => add("task", { taskId: t.id }) },
+      { id: "edit", label: tr("Edit"), icon: "pencil", onSelect: () => add(remind ? "reminder" : "task", { taskId: t.id }) },
       t.done
         ? { id: "reopen", label: tr("Not done yet"), icon: "undo", onSelect: () => finish(t.id) }
-        : { id: "done", label: tr("Done"), icon: "check", onSelect: () => finish(t.id) },
+        : { id: "done", label: remind && resting(t, today) ? tr("Done already") : tr("Done"), icon: "check", onSelect: () => finish(t.id) },
+      // A long-term reminder (WCW-224): not this week, a day booked for it, or in the phone's own calendar too.
+      ...(remind && !t.done ? [
+        ...(snoozeTo(t, today) ? [{ id: "later", label: tr("Remind me in a week"), icon: "clock" as const, onSelect: () => snooze(t.id) }] : []),
+        { id: "plan", label: tr("Make it a plan"), icon: "calendar" as const, onSelect: () => add("event", { title: t.title, spaceId: t.spaceId, ...(t.due && t.due >= today ? { date: t.due } : {}) }) },
+        ...(t.due ? [{ id: "ics", label: tr("Save to your calendar app"), icon: "download" as const, onSelect: () => downloadReminderIcs(t) }] : []),
+      ] : []),
       ...(shared && !t.done && !d.private && t.assignee !== ME ? [{ id: "take", label: tr("I’ll do it"), icon: "users" as const, onSelect: () => take(t.id) }] : []),
       { id: "delete", label: tr("Delete"), icon: "trash", isDestructive: true, onSelect: () => remove(t.id) },
     ];
@@ -218,7 +238,8 @@ export function useTaskRows(s: State, showSpace: boolean) {
   return function taskRow(t: Task) {
     const repeat = isRepeat(t.repeat) ? (t.repeat.rotate?.length ? tr("{repeat}, in turns", { repeat: repeatShortText(t.repeat) }) : repeatShortText(t.repeat)) : "";
     const d = clean(t as unknown as Record<string, unknown> & { due?: string });
-    const when = [dueText(t.due), t.due && d.time ? fmtTime(atLocal(t.due, d.time)) : ""].filter(Boolean).join(", ");
+    const remind = remindOf(t);
+    const when = remind ? (t.done ? "" : upText(t.due, todayISO())) : [dueText(t.due), t.due && d.time ? fmtTime(atLocal(t.due, d.time)) : ""].filter(Boolean).join(", ");
     const meta = [
       showSpace ? spaceById(s, t.spaceId)?.name : "",
       when,
@@ -234,9 +255,10 @@ export function useTaskRows(s: State, showSpace: boolean) {
         itemKey={t.id}
         {...holdKey(t.id)}
         swipe={swipeFor(t.id, actionsFor(t.id))}
-        onClick={() => add("task", { taskId: t.id })}
+        onClick={() => add(remind ? "reminder" : "task", { taskId: t.id })}
         label={
           <HStack gap={1.5} vAlign="center">
+            {remind && <span className="task-kind"><AIcon icon={glyph(lookOf(remind.about).icon)} size="sm" color="secondary" /></span>}
             {d.kind && <span className="task-kind" title={taskKindText(d.kind)}><AIcon icon={glyph(KIND_ICON[d.kind])} size="sm" color="secondary" /></span>}
             {d.private && <span className="task-kind" title={tr("Only you can see it")}><AIcon icon={glyph("lock")} size="sm" color="secondary" /></span>}
             <RowTitle done={t.done}>{t.title}</RowTitle>

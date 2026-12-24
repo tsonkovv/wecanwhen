@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import * as server from "../../../supabase/functions/_shared/notify";
 import { actionDue, DAILY_CAP, NOTIFY_TYPES, nextSleep, openTypes, sameQuiet, SLEEP_AWARE_FREE, sleepQuietDays, withoutTag, type Clock } from "./notifyCentre";
@@ -15,6 +16,9 @@ const t = (s: string) => Date.parse(`${s}Z`);
 describe("app and server agree", () => {
   it("same types, cap and free switch", () => {
     expect([...NOTIFY_TYPES]).toEqual([...server.NOTIFY_TYPES]);
+    // The service worker keeps its own list for the "Turn these off" button.
+    const sw = /const NOTIFY_TYPES = (\[.*?\]);/.exec(readFileSync("public/sw.js", "utf8"))![1];
+    expect(JSON.parse(sw)).toEqual([...server.NOTIFY_TYPES]);
     expect(DAILY_CAP).toBe(server.DAILY_CAP);
     expect(SLEEP_AWARE_FREE).toBe(server.SLEEP_AWARE_FREE);
   });

@@ -55,6 +55,13 @@
   .moment-note .m-line:nth-of-type(2) { animation-delay: 340ms; }
   .moment-note .m-line:nth-of-type(3) { animation-delay: 460ms; }
 
+  /* Reminder: a string is pulled across, a label is hung on it and swings still. */
+  .moment-reminder { color: var(--color-icon-purple); }
+  .moment-reminder .m-line { stroke-width: 2.5; }
+  .moment-reminder .m-tag { transform-origin: 50% 0; animation: m-hang 620ms cubic-bezier(.23, 1, .32, 1) 160ms both; }
+  .moment-reminder :is(.m-thread, .m-word) { fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; }
+  .moment-reminder .m-label { fill: var(--color-background-card, #fff); stroke: currentColor; stroke-width: 2.5; stroke-linejoin: round; }
+
   /* Shifts: a stamp presses down and leaves its ink. */
   .moment-shift { color: var(--color-icon-purple); }
   .moment-shift .m-ring { fill: none; stroke: currentColor; stroke-width: 3; transform-origin: 50% 50%; animation: m-press 220ms cubic-bezier(.55, 0, 1, .45) both; }
@@ -95,6 +102,7 @@ html[data-motion="reduced"] .moment { display: none; }
 @keyframes m-part-r { to { transform: translateX(5px); } }
 @keyframes m-lift { from { opacity: 0; transform: translateY(6px); } }
 @keyframes m-settle { to { transform: rotate(-3deg); } }
+@keyframes m-hang { from { opacity: 0; transform: translateY(-6px) rotate(14deg); } 35% { opacity: 1; transform: rotate(-9deg); } 68% { transform: rotate(4deg); } to { transform: none; } }
 @keyframes m-press { from { opacity: 0; transform: scale(1.35); } }
 @keyframes m-ink { from { opacity: 0; transform: scale(.6); } to { opacity: .3; transform: none; } }
 @keyframes m-print { from { opacity: 0; transform: translateY(-10px) rotate(-9deg); } to { transform: rotate(-3deg); } }

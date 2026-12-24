@@ -21,6 +21,11 @@ export interface Repeat {
   start: string;
   /** Member ids that take turns, in order. Absent = the owner stays the same. */
   rotate?: string[];
+  /**
+   * Count the next one from the day this one was done (a check-up, a boiler service) instead of
+   * from its date (insurance). An older app ignores it and keeps the date (WCW-224).
+   */
+  fromDone?: boolean;
 }
 
 export const REPEAT_UNITS: RepeatUnit[] = ["day", "week", "month"];
@@ -63,9 +68,11 @@ export function occurrence(r: Repeat, k: number): string {
  * Next due date after ticking the task off on `today`: the first occurrence
  * after both the current due date and today. Ticking early (Monday for
  * Tuesday's bins) moves to next Tuesday; ticking late skips the missed weeks
- * instead of leaving a pile of overdue copies.
+ * instead of leaving a pile of overdue copies. With `fromDone` it is one whole
+ * interval from today, whatever the old date was.
  */
 export function nextDue(r: Repeat, due: string | undefined, today: string): string {
+  if (r.fromDone) return occurrence({ ...r, start: today }, 1);
   const after = due && due > today ? due : today;
   const gap = dayNumber(after) - dayNumber(r.start);
   if (gap < 0) return r.start; // first occurrence is still ahead

@@ -66,6 +66,8 @@ import { PlanCostCard } from "@/components/app/costs/PlanCost";
 import { nameList } from "@/lib/costsText";
 import { useSpacePro } from "@/lib/todayPro";
 import { useShowJustAdded } from "@/lib/justAdded";
+import { remindOf, resting } from "@/lib/domain/remind";
+import { RemindersDoor } from "@/components/app/remind/RemindersDoor";
 import { nudgeText, payBackText } from "@/lib/shareText";
 import { BudgetGlance } from "@/components/app/budget/BudgetGlance";
 import { CostsSummary } from "@/components/app/costs/CostsSummary";
@@ -123,7 +125,7 @@ function SpaceInner({ id, requested }: { id: string | null; requested: TabKey | 
   const all: { k: TabKey; label: string; end?: React.ReactNode; feature?: Feature }[] = sp
     ? [
         { k: "shopping", label: tr("Shopping"), feature: "shopping", end: count(s.shopping.filter((x) => x.spaceId === sp.id && !x.done).length) },
-        { k: "tasks", label: tr("Tasks"), end: count(s.tasks.filter((x) => x.spaceId === sp.id && !x.done).length) },
+        { k: "tasks", label: tr("Tasks"), end: count(s.tasks.filter((x) => x.spaceId === sp.id && !x.done && !resting(x, todayISO())).length) },
         ...(isShared ? [{ k: "polls" as TabKey, label: tr("Polls"), feature: "polls" as Feature, end: count(s.polls.filter((p) => p.spaceId === sp.id && !p.confirmedOptionId).length) }] : []),
         // Costs are free for everyone, also for one person on their own (WCW-216).
         { k: "money", label: tr("Costs"), feature: "expenses" },
@@ -285,10 +287,15 @@ function Tasks({ s, sp }: { s: State; sp: Space }) {
     window.addEventListener("pagehide", leave);
     return () => { document.removeEventListener("visibilitychange", away); window.removeEventListener("pagehide", leave); markTasksSeen(); };
   }, []);
-  const all = useMemo(() => s.tasks.filter((t) => t.spaceId === sp.id).sort(byWhen), [s.tasks, sp.id]);
+  // A long-term reminder joins the list when its time comes; until then it is behind the door below (WCW-224).
+  const today = todayISO();
+  const all = useMemo(() => s.tasks.filter((t) => t.spaceId === sp.id).map((t): Task & { quiet?: boolean } => (resting(t, today) ? { ...t, quiet: true } : t)).sort(byWhen), [s.tasks, sp.id, today]);
+  const reminders = s.tasks.filter((t) => t.spaceId === sp.id && remindOf(t));
   const ghost = useCallback((g: ReplayItem): Task => ({ ...g, spaceId: sp.id, createdAt: 0 }), [sp.id]);
   // What someone else finished or added since you last looked plays first (WCW-078).
-  const { open, done, line, lineRef, animatedLayout } = useListReplay(listKey(sp.id, "tasks"), all, ghost, TASK_VERBS, byWhen);
+  const { open: rows, done, line, lineRef, animatedLayout } = useListReplay<Task & { quiet?: boolean }>(listKey(sp.id, "tasks"), all, ghost, TASK_VERBS, byWhen);
+  // Filtered last: a reminder you tick waits its beat here, ticked, before it rests until next year (WCW-219).
+  const open = rows.filter((t) => !t.quiet);
   const fresh = open.filter((t) => isNewFor(t, ME, seenAt)).length;
   return (
     <>
@@ -297,7 +304,7 @@ function Tasks({ s, sp }: { s: State; sp: Space }) {
       {fresh > 0 && <Text type="supporting" color="secondary">{fresh === 1 ? tr("One to-do was added for you since you last looked. Tap it for the details.") : trn(fresh, "{n} to-do was added for you since you last looked. Tap one for the details.", "{n} to-dos were added for you since you last looked. Tap one for the details.")}</Text>}
       <Swap id={open.length ? "list" : "empty"}>
       {open.length === 0 ? (
-        <Card variant="muted"><EmptyState isCompact title={tr("Nothing on anyone’s plate")} description={tr("Tick one when it’s done. Swipe left to delete, right to edit.")} actions={all.length === 0 ? <Button variant="secondary" label={tr("Try it: take the bins out")} onClick={() => actions.addTask(sp.id, tr("Take the bins out"))} /> : undefined} /></Card>
+        <Card variant="muted"><EmptyState isCompact title={tr("Nothing on anyone’s plate")} description={tr("Tick one when it’s done. Swipe left to delete, right to edit.")} actions={all.every((t) => t.quiet) ? <Button variant="secondary" label={tr("Try it: take the bins out")} onClick={() => actions.addTask(sp.id, tr("Take the bins out"))} /> : undefined} /></Card>
       ) : (
         <GlideCard padding={0}><HoldMenu {...menu}><List hasDividers animatedLayout={animatedLayout}>{open.map(row)}</List></HoldMenu></GlideCard>
       )}
@@ -308,6 +315,7 @@ function Tasks({ s, sp }: { s: State; sp: Space }) {
           <GlideCard padding={0} variant="muted"><HoldMenu {...menu}><List hasDividers animatedLayout={animatedLayout}>{done.map(row)}</List></HoldMenu></GlideCard>
         </VStack>
       )}</Swap>
+      <RemindersDoor tasks={reminders} onOpen={() => { if (s.activeSpaceId && s.activeSpaceId !== sp.id) actions.setActiveSpace(sp.id); }} />
       <ListHistory s={s} spaceId={sp.id} list="tasks" />
     </>
   );
