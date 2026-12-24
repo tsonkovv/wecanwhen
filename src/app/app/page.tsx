@@ -37,6 +37,7 @@ import { budgetOnToday } from "@/lib/domain/simplify";
 import { TodayWidget, type WidgetCtx } from "@/components/today/Widgets";
 import "@/components/today/today.css";
 import { fmtDateLong, greeting, todayISO } from "@/lib/dates";
+import { dayLine } from "@/lib/dayLine";
 import { nextSharedTime } from "@/lib/plan";
 import { haptic, isOn, prefersReducedMotion, setPrefs, usePrefs } from "@/lib/prefs";
 import { useSpacePro, useTodayPro } from "@/lib/todayPro";
@@ -95,7 +96,7 @@ export default function TodayPage() {
     // The budget is Pro-only: a card that is only a lock waits until the first marked time.
     ...(!budgetPro && !proAsks ? ["budget" as const] : []),
     // Simplify ship-now item 5 (WCW-185): no budget card on Today until the space uses money
-    // (a budget set or a cost added). A space that already has either keeps its card.
+    // (a budget set or a cost added), and none without Pro: the Budget tab has it (WCW-226).
     ...(SIMPLIFY && !budgetOnToday(s, budgetSpace(s)?.id, budgetPro) ? ["budget" as const] : []),
     ...(!isOn(prefs, "polls") ? ["polls" as const] : []),
     ...(!isOn(prefs, "shopping") ? ["shopping" as const] : []),
@@ -118,9 +119,10 @@ export default function TodayPage() {
   const promptBefore = locked[0]?.w;
   const ctx: WidgetCtx = { s, now, today, choresShown: shown.includes("chores") };
 
-  // "You and Mia are both free tonight": only from a confirmed window, never a guess.
-  const next = nextSharedTime(s);
-  const line = next ? togetherLine(next.space.members.filter((m) => m.id !== ME).map((m) => m.name), next.window, now) : null;
+  // What today holds. The next time you're all free has its own card right below; only when that
+  // card is off does the line say it, and only from a confirmed window, never a guess (WCW-226).
+  const next = shown.includes("next") ? null : nextSharedTime(s);
+  const line = (next && togetherLine(next.space.members.filter((m) => m.id !== ME).map((m) => m.name), next.window, now)) ?? dayLine(s, today, now);
 
   const arrange = () => {
     haptic("tap");

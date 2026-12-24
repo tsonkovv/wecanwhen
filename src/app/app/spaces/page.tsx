@@ -28,7 +28,9 @@ import { countFunnelStep } from "@/lib/togetherCount";
 import { offerPro } from "@/lib/proTriggers";
 import { Banner } from "@astryxdesign/core/Banner";
 import { metaLine } from "@/components/ui/MetaLine";
+import { todayISO } from "@/lib/dates";
 import { spaceLabel } from "@/lib/spaceName";
+import { spaceNext } from "@/lib/spaceNext";
 
 const kindLabel: Record<SpaceKind, string> = { personal: msg("Personal"), couple: msg("Couple"), household: msg("Home"), family: msg("Family"), friends: msg("Friends"), travel: msg("Trip"), custom: msg("Custom") };
 const kindHint: Partial<Record<SpaceKind, string>> = { couple: msg("You and your partner"), household: msg("Flatmates, family home"), family: msg("Parents, kids, grandparents"), friends: msg("Your crew"), travel: msg("One trip, everyone going"), custom: msg("Anything else") };
@@ -49,6 +51,7 @@ export default function SpacesPage() {
   const cap = spaceMemberCap(s, null);
   const overCap = names.length + 1 > cap;
   const gate = canCreateSharedSpace(owned);
+  const today = todayISO();
   // At the Free cap "New" still works: it says why and what to do instead of sitting greyed out (WCW-201/202).
   const [capHit, setCapHit] = useState(false);
   const onNew = () => {
@@ -84,16 +87,25 @@ export default function SpacesPage() {
         <List hasDividers>
           {s.spaces.map((sp) => {
             const openItems = s.tasks.filter((t) => t.spaceId === sp.id && !t.done).length + s.shopping.filter((t) => t.spaceId === sp.id && !t.done).length;
+            const label = spaceLabel(sp);
+            const kind = kindName(sp.kind) === label ? "" : kindName(sp.kind);
+            const who = sp.kind !== "personal" ? peopleCount(sp.members.length) : kind ? tr("only you") : tr("Only you");
             return (
               <ListItem
                 key={sp.id}
                 href={`/app/space?id=${sp.id}`}
                 startContent={<SpaceBadge space={sp} />}
-                label={<Text weight="semibold">{spaceLabel(sp)}</Text>}
-                description={metaLine([kindName(sp.kind), sp.kind === "personal" ? tr("only you") : peopleCount(sp.members.length), openItems ? trn(openItems, "{n} open", "{n} open") : ""].filter(Boolean).join(" · "))}
+                label={<Text weight="semibold">{label}</Text>}
+                // What comes next in it, then who and how much (WCW-226). "Home" isn't said twice.
+                description={
+                  <VStack gap={0.5}>
+                    {metaLine(spaceNext(s, sp.id, today), true)}
+                    {metaLine([kind, who, openItems > 0 && trn(openItems, "{n} open", "{n} open")].filter(Boolean).join(" · "))}
+                  </VStack>
+                }
                 endContent={
                   sp.kind !== "personal" ? (
-                    <AvatarGroup size="sm">{sp.members.slice(0, 4).map((m) => <Face key={m.id} s={s} id={m.id} tooltip={false} />)}</AvatarGroup>
+                    <AvatarGroup size="sm" className="few-faces">{sp.members.slice(0, 4).map((m) => <Face key={m.id} s={s} id={m.id} tooltip={false} />)}</AvatarGroup>
                   ) : undefined
                 }
               />

@@ -1,9 +1,10 @@
 "use client";
 import { OFFER } from "@/lib/domain/offer";
 import { peopleCount, splitWays } from "@/lib/counts";
-import { Suspense, useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useGlide } from "@/components/ui/Glide";
+import { SlidingPill } from "@/components/ui/SlidingPill";
 import { GlideCard } from "@/components/ui/GlideCard";
 import { Swap } from "@/components/ui/Swap";
 import { AlertDialog } from "@/components/ui/AlertDialog";
@@ -16,7 +17,6 @@ import { Collapsible } from "@astryxdesign/core/Collapsible";
 import { DateInput } from "@astryxdesign/core/DateInput";
 import { TimeInput } from "@astryxdesign/core/TimeInput";
 import { CheckboxInput } from "@astryxdesign/core/CheckboxInput";
-import { ClickableCard } from "@astryxdesign/core/ClickableCard";
 import { EmptyState } from "@astryxdesign/core/EmptyState";
 import { Heading } from "@astryxdesign/core/Heading";
 import { HStack } from "@astryxdesign/core/HStack";
@@ -40,7 +40,7 @@ import { Face } from "@/components/ui/Face";
 import { metaLine } from "@/components/ui/MetaLine";
 import { PlusTick } from "@/components/ui/PlusTick";
 import { glyph } from "@/components/ui/glyph";
-import { SectionHeader, Tile, useShopMenu, useShopRows, useTaskMenu, useTaskRows, useUndoToast } from "@/components/ui/kit";
+import { SectionHeader, useShopMenu, useShopRows, useTaskMenu, useTaskRows, useUndoToast } from "@/components/ui/kit";
 import { HoldMenu, MoreButton, holdKey, swipeFor, type ItemAction } from "@/components/ui/ItemMenu";
 import { celebrate } from "@/lib/celebrate";
 import { isNewFor } from "@/lib/domain/taskDetails";
@@ -49,7 +49,6 @@ import { listKey } from "@/lib/seenLists";
 import type { ReplayItem } from "@/lib/domain/replay";
 import { useListReplay } from "@/components/app/useListReplay";
 import { formatLocale, tr, trc, trn } from "@/lib/i18n";
-import { BALANCE_SCOPE as SCOPE } from "@/components/today/Widgets";
 import { byWhen } from "@/lib/plan";
 import { SharePlanButton } from "@/components/app/SharePlanButton";
 import { SharePollResult } from "@/components/app/SharePollResult";
@@ -58,12 +57,12 @@ import { downloadPlanIcs } from "@/lib/calendarFile";
 import { atLocal, fmtDayShort, fmtTime, fmtTimeRange, hhmmFromMs, isoFromMs, stampParts, todayISO } from "@/lib/dates";
 import { InviteCard } from "@/components/app/InviteCard";
 import { hueFor } from "@/components/ui/spaceHue";
-import { balances, formatMoney, suggestSettlements, type Currency } from "@/lib/domain/money";
-import { newestFirst } from "@/lib/domain/costs";
+import { formatMoney, type Currency, type SettlementRecord } from "@/lib/domain/money";
+import { newestFirst, standing } from "@/lib/domain/costs";
 import { COSTS_TOGETHER } from "@/lib/domain/costsTogether";
 import { HoursCard } from "@/components/app/costs/HoursCard";
 import { PlanCostCard } from "@/components/app/costs/PlanCost";
-import { nameList } from "@/lib/costsText";
+import { BALANCE_SCOPE, nameList } from "@/lib/costsText";
 import { useSpacePro } from "@/lib/todayPro";
 import { useShowJustAdded } from "@/lib/justAdded";
 import { nudgeText, payBackText } from "@/lib/shareText";
@@ -122,8 +121,8 @@ function SpaceInner({ id, requested }: { id: string | null; requested: TabKey | 
   const prefs = usePrefs();
   const all: { k: TabKey; label: string; end?: React.ReactNode; feature?: Feature }[] = sp
     ? [
-        { k: "shopping", label: tr("Shopping"), feature: "shopping", end: count(s.shopping.filter((x) => x.spaceId === sp.id && !x.done).length) },
-        { k: "tasks", label: tr("Tasks"), end: count(s.tasks.filter((x) => x.spaceId === sp.id && !x.done).length) },
+        { k: "shopping", label: trc("tab", "Shopping"), feature: "shopping", end: count(s.shopping.filter((x) => x.spaceId === sp.id && !x.done).length) },
+        { k: "tasks", label: trc("tab", "Tasks"), end: count(s.tasks.filter((x) => x.spaceId === sp.id && !x.done).length) },
         ...(isShared ? [{ k: "polls" as TabKey, label: tr("Polls"), feature: "polls" as Feature, end: count(s.polls.filter((p) => p.spaceId === sp.id && !p.confirmedOptionId).length) }] : []),
         // Costs are free for everyone, also for one person on their own (WCW-216).
         { k: "money", label: tr("Costs"), feature: "expenses" },
@@ -151,8 +150,6 @@ function SpaceInner({ id, requested }: { id: string | null; requested: TabKey | 
   if (side.at !== at) setSide({ at, from: at > side.at ? "end" : "start" });
   // Added from the + sheet: the new cost or note is brought into view and tinted once (WCW-216).
   useShowJustAdded();
-  // Every tab shows its name until each has been opened once on this device (review 2026-12-16).
-  const learning = useTabsLearning(tab, tabs.map((t) => t.k));
 
   if (!sp) {
     return (
@@ -166,35 +163,34 @@ function SpaceInner({ id, requested }: { id: string | null; requested: TabKey | 
       <VStack gap={2}>
         <VStack gap={0}>
           <BackLink />
-          <HStack gap={3} vAlign="center" justify="between">
-            <VStack gap={1.5} className="page-head-main">
-              <Heading level={1} type="display-3" textWrap="balance">{spaceLabel(sp)}</Heading>
-              {/* Who is in it, on one line: the list itself is what people open a space for (WCW-220). */}
-              <HStack gap={2} vAlign="center" wrap="wrap">
-                {isShared && <AvatarGroup size="sm">{sp.members.map((m) => <Face key={m.id} s={s} id={m.id} />)}</AvatarGroup>}
-                <Text color="secondary">{sp.kind === "personal" ? tr("Only you") : peopleCount(sp.members.length)} · {tr("Private space")}</Text>
+          <VStack gap={3}>
+            {/* The badge stands where it stood in the list you came from, and travels here. */}
+            <HStack gap={3} vAlign="center">
+              <SpaceBadge space={sp} large />
+              <Heading level={1} type="display-3" textWrap="balance" className="page-head-main">{spaceLabel(sp)}</Heading>
+            </HStack>
+            {/* Who is in it and the way to a time together, on one line: the lists are what people open a space for (WCW-220, WCW-226). */}
+            <HStack gap={2} vAlign="center" justify="between" wrap="wrap">
+              <HStack gap={2} vAlign="center">
+                {isShared && <AvatarGroup size="sm" className="few-faces">{sp.members.slice(0, 4).map((m) => <Face key={m.id} s={s} id={m.id} />)}</AvatarGroup>}
+                <Text color="secondary">{isShared ? peopleCount(sp.members.length) : tr("Only you")}</Text>
               </HStack>
-            </VStack>
-            <SpaceBadge space={sp} large />
-          </HStack>
+              {isShared && sp.members.length > 1 && (
+                <span className="space-findtime no-shrink">
+                  <Button variant="secondary" size="lg" label={tr("Find time")} icon={<Icon icon={glyph("calendarCheck")} />} href="/app/find-time" onClick={() => actions.setActiveSpace(sp.id)} />
+                </span>
+              )}
+            </HStack>
+          </VStack>
         </VStack>
         {isShared && <TrialLine spaceId={sp.id} />}
       </VStack>
 
-      {isShared && sp.members.length > 1 && (
-        <ClickableCard label={tr("Find time together")} href="/app/find-time" variant="green" padding={2} className="space-findtime" onClick={() => actions.setActiveSpace(sp.id)}>
-          <HStack gap={3} vAlign="center">
-            <Tile hue="purple" size="sm"><Icon icon={glyph("calendarCheck")} /></Tile>
-            <Text weight="semibold" className="grow">{tr("Find time together")}</Text>
-            <Icon icon={glyph("arrowRight")} />
-          </HStack>
-        </ClickableCard>
-      )}
-
       {MEALS && isShared && <MealsDoor s={s} sp={sp} />}
 
-      {/* Same move as the tab bar (WCW-109): icons, and the open tab shows its name in a pill (shell.css). */}
-      <div className={learning ? "space-tabs is-learning" : "space-tabs"}>
+      {/* Every tab with its name, all on one screen; the open one's pill slides over (WCW-226, shell.css). */}
+      <div className="space-tabs">
+        <SlidingPill at={tab} of=".astryx-tab[data-selected]" />
         <TabList size="lg" value={tab} onChange={(v) => { if (v !== tab) haptic("tap"); setTab(v as TabKey); window.history.replaceState(null, "", `/app/space?id=${sp.id}&tab=${v}`); }} overflow="scroll" edge="outset">
           {tabs.map((t) => <Tab key={t.k} value={t.k} label={t.label} icon={<Icon icon={glyph(TAB_ICON[t.k])} />} endContent={t.end} />)}
         </TabList>
@@ -329,7 +325,10 @@ function Polls({ s, sp }: { s: State; sp: Space }) {
       {/* Same add as every other tab (WCW-069): type the question here, the poll sheet opens with it. */}
       <QuickAdd label={tr("Ask a question")} placeholder={tr("Where should we eat?")} onAdd={(v) => add("poll", { spaceId: sp.id, inSpace: true, title: v.trim() })} />
       {sp.members.length > 1 && polls.length > 0 && (
-        <HStack><Selector label={tr("Voting as")} value={voter} onChange={(v) => v && setVoter(v)} options={sp.members.map((m) => ({ value: m.id, label: nameOf(s, m.id) }))} presentation="adaptive" variant="secondary" /></HStack>
+        <HStack gap={3} vAlign="center" wrap="wrap">
+          <Text color="secondary" aria-hidden>{tr("Voting as")}</Text>
+          <Selector label={tr("Voting as")} isLabelHidden value={voter} onChange={(v) => v && setVoter(v)} options={sp.members.map((m) => ({ value: m.id, label: nameOf(s, m.id) }))} presentation="adaptive" variant="secondary" />
+        </HStack>
       )}
       {polls.length === 0 && (
         <Card variant="muted"><EmptyState isCompact title={tr("No polls yet")} description={tr("Ask anything, or pick dates from Find time: date polls turn into plans.")} actions={<Button variant="secondary" label={tr("Try it: where should we eat?")} onClick={() => add("poll", { spaceId: sp.id, inSpace: true, title: tr("Where should we eat on Friday?") })} />} /></Card>
@@ -553,7 +552,8 @@ function Money({ s, sp }: { s: State; sp: Space }) {
   const currencies = [...new Set([...expenses.map((e) => e.currency), ...settlements.map((x) => x.currency)])] as Currency[];
   const loc = formatLocale();
   const fmt = (n: number, c: Currency) => formatMoney({ amountMinor: n, currency: c }, loc);
-  const [paying, setPaying] = useState<{ from: string; to: string; currency: Currency; amountMinor: number } | null>(null);
+  const [paying, setPaying] = useState<SettlementRecord | null>(null);
+  const glide = useGlide();
   const toast = useToast();
   // A nudge through their own chat (WCW-077). Never a payment: WeCanWhen doesn't move money.
   const remind = async (x: { from: string; currency: Currency; amountMinor: number }) => {
@@ -585,9 +585,19 @@ function Money({ s, sp }: { s: State; sp: Space }) {
     return { id: "thanks", label: on ? tr("Take thanks back") : tr("Say thanks"), icon: "heart", onSelect: () => { haptic("success"); actions.thankFor(id, !on); } };
   };
   const paymentActions = (id: string): ItemAction[] => [{ id: "delete", label: tr("Delete payment"), short: tr("Delete"), icon: "trash", isDestructive: true, onSelect: () => dropPayment(id) }];
+  const payButtons = (x: SettlementRecord) => (
+    <>
+      {x.to === ME && !COSTS_TOGETHER && <Button variant="ghost" size="md" label={tr("Remind")} onClick={() => void remind(x)} />}
+      <Button variant="secondary" size="md" label={tr("Mark paid")} onClick={() => setPaying(x)} />
+    </>
+  );
+  // Between two people there is one payment, and it stands with the balance on top (WCW-226): the same
+  // amount used to come four times. A bigger group has its own part under the list.
+  const two = sp.members.length === 2;
+  const onTop = (c: Currency) => two && expenses.some((e) => e.currency === c);
   return (
     <>
-      {expenses.length > 0 && <CostsSummary expenses={expenses} settlements={settlements} alone={alone} onSettle={showSettling} />}
+      {expenses.length > 0 && <CostsSummary expenses={expenses} settlements={settlements} alone={alone} pay={two ? payButtons : undefined} onSettle={showSettling} />}
       <Button variant="primary" size="lg" width="100%" label={tr("Add a cost")} icon={<Icon icon={glyph("plus")} />} onClick={() => add("expense", { spaceId: sp.id, inSpace: true })} />
       {COSTS_TOGETHER && <PlanCostCard s={s} sp={sp} />}
       {budgetFirst && <BudgetGlance s={s} sp={sp} place="space" />}
@@ -625,57 +635,48 @@ function Money({ s, sp }: { s: State; sp: Space }) {
         </VStack>
       )}
       {COSTS_TOGETHER && <HoursCard s={s} sp={sp} />}
-      {(!alone || settlements.length > 0) && currencies.map((c) => {
-        const bal = balances(c, expenses, settlements);
-        const sugg = suggestSettlements(c, bal);
-        const settled = [...bal].every(([, v]) => v === 0);
+      {(!alone || settlements.length > 0) && currencies.filter((c) => !onTop(c)).map((c) => {
+        const now = standing(c, expenses, settlements, ME);
+        if (!now || now.settled) return null;
+        const title = COSTS_TOGETHER ? tr("Even out now, if you like") : tr("To settle up");
         return (
           <VStack key={c} gap={3}>
-            <SectionHeader title={tr("Balances · {currency}", { currency: c })} />
-            {!settled && <Text type="supporting" color="secondary" className="balance-scope">{tr(SCOPE)}</Text>}
-            {settled ? (
-              <Banner status="success" title={tr("All settled up")} />
-            ) : (
-              <Card padding={0}>
-                <List hasDividers>
-                  {[...bal].filter(([, v]) => v !== 0).sort((a, b) => b[1] - a[1]).map(([id, v]) => (
-                    <ListItem
-                      key={id}
-                      startContent={<Face s={s} id={id} size="md" tooltip={false} />}
-                      label={nameOf(s, id)}
-                      // Under the name, not beside it: "має віддати 1 162,50 EUR" squeezed the name to "J…" at 320 px.
-                      description={<Text weight="semibold" hasTabularNumbers className={COSTS_TOGETHER ? undefined : v > 0 ? "money-pos" : "money-neg"}>{COSTS_TOGETHER ? (v > 0 ? tr("{amount} ahead", { amount: fmt(v, c) }) : tr("{amount} to even out", { amount: fmt(-v, c) })) : v > 0 ? (id === ME ? tr("get back {amount}", { amount: fmt(v, c) }) : tr("gets back {amount}", { amount: fmt(v, c) })) : id === ME ? tr("owe {amount}", { amount: fmt(-v, c) }) : tr("owes {amount}", { amount: fmt(-v, c) })}</Text>}
-                    />
-                  ))}
-                </List>
-              </Card>
-            )}
-            {sugg.length > 0 && (
-              <>
-              <Text type="label" color="secondary">{COSTS_TOGETHER ? tr("Even out now, if you like") : tr("To settle up")}</Text>
-              <Card padding={0} id={`settle-${c}`}>
-                <List hasDividers>
-                  {sugg.map((x, i) => (
-                    <ListItem
-                      key={i}
-                      label={<HStack gap={1} vAlign="center"><Text weight="semibold">{nameOf(s, x.from)}</Text><Icon icon={glyph("arrowRight")} size="sm" color="secondary" /><Text weight="semibold">{nameOf(s, x.to)}</Text></HStack>}
-                      // Buttons sit under the amount: beside it, longer words ("Позначити сплаченим") pushed
-                      // the amount into a one-character column at 320 px.
-                      description={
-                        <VStack gap={2}>
+            <VStack gap={1}>
+              <SectionHeader title={currencies.length > 1 ? `${title} · ${c}` : title} />
+              <Text type="supporting" color="secondary" className="balance-scope">{tr(BALANCE_SCOPE)}</Text>
+            </VStack>
+            <GlideCard padding={0} id={`settle-${c}`}>
+              <List hasDividers>
+                {now.payments.map((x) => (
+                  <ListItem
+                    key={`${x.from}-${x.to}`}
+                    // One line where the words fit; longer ones ("Позначити сплаченим") go under the names by themselves.
+                    label={
+                      <HStack gap={2} vAlign="center" justify="between" wrap="wrap" width="100%">
+                        <VStack gap={0}>
+                          <HStack gap={1} vAlign="center"><Text weight="semibold">{nameOf(s, x.from)}</Text><Icon icon={glyph("arrowRight")} size="sm" color="secondary" /><Text weight="semibold">{nameOf(s, x.to)}</Text></HStack>
                           <Text type="supporting" color="secondary" hasTabularNumbers>{fmt(x.amountMinor, c)}</Text>
-                          <HStack gap={1} vAlign="center" wrap="wrap">
-                            <Button variant="secondary" size="md" label={tr("Mark paid")} onClick={() => setPaying(x)} />
-                            {x.to === ME && !COSTS_TOGETHER && <Button variant="ghost" size="md" label={tr("Remind")} onClick={() => void remind(x)} />}
-                          </HStack>
                         </VStack>
-                      }
-                    />
-                  ))}
-                </List>
-              </Card>
-              </>
-            )}
+                        <HStack gap={1} vAlign="center">{payButtons(x)}</HStack>
+                      </HStack>
+                    }
+                  />
+                ))}
+              </List>
+              <VStack paddingInline={2} className="fold-row">
+                <Collapsible animatedLayout={glide} defaultIsOpen={false} trigger={<Text weight="semibold">{tr("Balances")}</Text>}>
+                  <VStack gap={2} paddingBlock={2} role="list">
+                    {now.people.map(([id, v]) => (
+                      <HStack key={id} gap={2} vAlign="center" role="listitem">
+                        <Face s={s} id={id} size="sm" tooltip={false} />
+                        <Text className="grow">{nameOf(s, id)}</Text>
+                        <Text weight="semibold" hasTabularNumbers className={COSTS_TOGETHER ? undefined : v > 0 ? "money-pos" : "money-neg"}>{COSTS_TOGETHER ? (v > 0 ? tr("{amount} ahead", { amount: fmt(v, c) }) : tr("{amount} to even out", { amount: fmt(-v, c) })) : v > 0 ? (id === ME ? tr("get back {amount}", { amount: fmt(v, c) }) : tr("gets back {amount}", { amount: fmt(v, c) })) : id === ME ? tr("owe {amount}", { amount: fmt(-v, c) }) : tr("owes {amount}", { amount: fmt(-v, c) })}</Text>
+                      </HStack>
+                    ))}
+                  </VStack>
+                </Collapsible>
+              </VStack>
+            </GlideCard>
           </VStack>
         );
       })}
@@ -932,23 +933,4 @@ async function share(url: string, text: string) {
   } catch {
     /* cancelled or not allowed: the link stays visible to copy */
   }
-}
-
-const TABS_SEEN = "wcw-space-tabs-seen";
-const TABS_EVENT = "wcw-space-tabs-seen";
-const readSeen = (): string => { try { return localStorage.getItem(TABS_SEEN) ?? "[]"; } catch { return "[]"; } };
-const onSeen = (cb: () => void) => { window.addEventListener(TABS_EVENT, cb); return () => window.removeEventListener(TABS_EVENT, cb); };
-
-/** True while some tab here hasn't been opened yet on this device; the open tab counts as seen. */
-function useTabsLearning(open: string, all: readonly string[]): boolean {
-  // null while prerendering and hydrating: labels stay folded until the device is read.
-  const raw = useSyncExternalStore(onSeen, readSeen, () => null);
-  let seen: string[] = [];
-  try { const v = JSON.parse(raw ?? "[]"); if (Array.isArray(v)) seen = v; } catch { /* broken value: start over */ }
-  useEffect(() => {
-    if (raw === null || seen.includes(open)) return;
-    try { localStorage.setItem(TABS_SEEN, JSON.stringify([...seen, open])); } catch { /* blocked storage */ }
-    window.dispatchEvent(new Event(TABS_EVENT));
-  });
-  return raw !== null && all.some((k) => k !== open && !seen.includes(k));
 }

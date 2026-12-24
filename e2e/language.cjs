@@ -24,17 +24,22 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
   await p.goto(B + '/app/settings');
   await p.getByRole('heading', { name: 'Nastavení' }).waitFor();
   ok(true, 'Settings in Czech on a Czech phone');
-  const auto = p.getByRole('combobox', { name: /Jazyk aplikace/ });
-  ok(/Automaticky \(Čeština\)/.test(await auto.innerText()), 'Automatic says which language it uses');
+  // The languages are a list you see at once (WCW-226): one tap anywhere on a row, no menu to open first.
+  const languages = (label) => p.getByRole('radiogroup', { name: label }).getByRole('radio');
+  const pick = async (label, name) => {
+    const row = p.locator('.lang-list > *').filter({ has: p.getByRole('radio', { name, exact: true }) });
+    const { width, height } = await row.boundingBox();
+    ok(height >= 44 && await languages(label).count() === 6, `${name}: in view with the others, ${Math.round(height)} px tall`);
+    await row.click({ position: { x: width - 14, y: height / 2 } });
+  };
+  ok(await p.getByRole('radio', { name: 'Automaticky (Čeština)' }).isChecked(), 'Automatic is chosen, and says which language it uses');
 
-  await auto.click();
-  await p.getByRole('option', { name: /^English/ }).click();
+  await pick('Jazyk aplikace', 'English');
   await p.getByRole('heading', { name: 'Settings' }).waitFor({ timeout: 5000 });
   ok(true, 'English can still be chosen on a Czech phone');
-  const picker = p.getByRole('combobox', { name: /App language/ });
-  await picker.click();
-  ok(await p.getByRole('option', { name: /partly translated/ }).count() === 0, 'no language is marked partly translated');
-  await p.getByRole('option', { name: /^Čeština/ }).click();
+  ok(await p.getByRole('radio', { name: 'English', exact: true }).isChecked(), 'and it is the one marked');
+  ok(await p.getByRole('radio', { name: /partly translated/ }).count() === 0, 'no language is marked partly translated');
+  await pick('App language', 'Čeština');
   await p.getByRole('heading', { name: 'Nastavení' }).waitFor({ timeout: 5000 });
   ok(true, 'choosing Čeština translates the screen at once');
   ok(await p.evaluate(() => document.documentElement.lang) === 'cs', '<html lang> follows');
@@ -49,8 +54,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
   ok(firstHeading === 'Nastavení', `reload shows Czech first (saw "${firstHeading}")`);
 
   // Polish plural-free strings and Ukrainian font
-  await p.getByRole('combobox', { name: /Jazyk aplikace/ }).click();
-  await p.getByRole('option', { name: /Українська/ }).click();
+  await pick('Jazyk aplikace', 'Українська');
   await p.getByRole('heading', { name: 'Налаштування' }).waitFor({ timeout: 5000 });
   ok(true, 'Ukrainian applies');
   const font = await p.$eval('main h1', (e) => getComputedStyle(e).fontFamily);
@@ -58,8 +62,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
   ok(await p.evaluate(() => document.fonts.check('700 20px Inter', 'Налаштування')), 'the Cyrillic Inter face has loaded');
   if (SHOTS) await p.screenshot({ path: `${SHOTS}/language-uk.png`, fullPage: true });
 
-  await p.getByRole('combobox', { name: /Мова застосунку/ }).click();
-  await p.getByRole('option', { name: /Polski/ }).click();
+  await pick('Мова застосунку', 'Polski');
   await p.getByRole('heading', { name: 'Ustawienia' }).waitFor({ timeout: 5000 });
   ok(true, 'Polish applies');
 
@@ -94,8 +97,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
   await p.getByRole('heading', { name: 'Ustawienia' }).waitFor({ timeout: 5000 });
 
   // Bulgarian: Cyrillic in Inter, like Ukrainian
-  await p.getByRole('combobox', { name: /Język aplikacji/ }).click();
-  await p.getByRole('option', { name: /Български/ }).click();
+  await pick('Język aplikacji', 'Български');
   await p.getByRole('heading', { name: 'Настройки' }).waitFor({ timeout: 5000 });
   ok(/^"?Inter/.test(await p.getByRole('heading', { name: 'Настройки' }).evaluate((h) => getComputedStyle(h).fontFamily)), 'Bulgarian headings use Inter with Cyrillic');
   await p.goto(B + '/app');
@@ -103,8 +105,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
   ok(true, 'Today greets in Bulgarian');
   await p.goto(B + '/app/settings');
   await p.getByRole('heading', { name: 'Настройки' }).waitFor({ timeout: 5000 });
-  await p.getByRole('combobox', { name: /Език на приложението/ }).click();
-  await p.getByRole('option', { name: /Polski/ }).click();
+  await pick('Език на приложението', 'Polski');
   await p.getByRole('heading', { name: 'Ustawienia' }).waitFor({ timeout: 5000 });
 
   // Reset keeps the language
@@ -132,8 +133,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
   await p.getByRole('heading', { name: 'Ustawienia' }).waitFor({ timeout: 5000 });
 
   // Back to automatic: the phone's Czech
-  await p.getByRole('combobox', { name: /Język aplikacji/ }).click();
-  await p.getByRole('option', { name: /Automatycznie/ }).click();
+  await pick('Język aplikacji', 'Automatycznie (Čeština)');
   await p.getByRole('heading', { name: 'Nastavení' }).waitFor({ timeout: 5000 });
   ok(await p.evaluate(() => document.documentElement.lang) === 'cs', 'Automatic goes back to the phone language');
 

@@ -5,6 +5,7 @@ import { HStack } from "@astryxdesign/core/HStack";
 import { List, ListItem } from "@astryxdesign/core/List";
 import { Icon } from "@astryxdesign/core/Icon";
 import { FitSegmented } from "@/components/ui/FitSegmented";
+import { RadioList, RadioListItem } from "@astryxdesign/core/RadioList";
 import { Selector } from "@astryxdesign/core/Selector";
 import { Skeleton } from "@astryxdesign/core/Skeleton";
 import { Switch } from "@astryxdesign/core/Switch";
@@ -391,9 +392,9 @@ function AreaField({ value, onSave }: { value: string | null; onSave: (area: str
 }
 
 /**
- * App language (WCW-099). "Automatic" follows the phone, but only to a language
- * that is translated in full; the others can be chosen here and say they're partial.
- * Names stay in their own language, so anyone can find theirs.
+ * App language (WCW-099), every one in view and picked with one tap (WCW-226). "Automatic" follows
+ * the phone, but only to a language that is translated in full; the others can be chosen here and
+ * say they're partial. Names stay in their own language, so anyone can find theirs.
  */
 function LanguagePicker() {
   const p = usePrefs();
@@ -402,20 +403,23 @@ function LanguagePicker() {
   const partial = (id: Lang) => !COMPLETE.includes(id);
   return (
     <>
-      <Selector
-        label={tr("App language")}
-        value={p.language}
-        onChange={(v) => {
-          if (!v || v === p.language) return;
-          setPrefs({ language: v as Prefs["language"] });
-          haptic("tap");
-        }}
-        options={[
-          { value: "auto", label: tr("Automatic ({language})", { language: phone.name }) },
-          ...LANGUAGES.map((l) => ({ value: l.id, label: partial(l.id) ? `${l.name} · ${tr("partly translated")}` : l.name })),
-        ]}
-        presentation="adaptive"
-      />
+      <Card padding={0}>
+        <RadioList
+          controlClassName="lang-list"
+          label={tr("App language")}
+          isLabelHidden
+          value={p.language}
+          onChange={(v) => {
+            setPrefs({ language: v as Prefs["language"] });
+            haptic("tap");
+          }}
+        >
+          <RadioListItem value="auto" label={tr("Automatic ({language})", { language: phone.name })} />
+          {LANGUAGES.map((l) => (
+            <RadioListItem key={l.id} value={l.id} label={partial(l.id) ? `${l.name} · ${tr("partly translated")}` : l.name} />
+          ))}
+        </RadioList>
+      </Card>
       {p.language !== "auto" && partial(p.language) && (
         <Text type="supporting" color="secondary" textWrap="pretty">{tr("Some screens are still in English while we finish the translation.")}</Text>
       )}

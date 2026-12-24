@@ -22,6 +22,7 @@ import { Icon } from "@astryxdesign/core/Icon";
 import { IconButton } from "@astryxdesign/core/IconButton";
 import { List, ListItem } from "@astryxdesign/core/List";
 import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
+import { FitSegmented } from "@/components/ui/FitSegmented";
 import { Text } from "@astryxdesign/core/Text";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import { TimeInput } from "@astryxdesign/core/TimeInput";
@@ -42,16 +43,17 @@ import { ActionError, actions, memberName, useAppState, ME, type State } from "@
 import { celebrate } from "@/lib/celebrate";
 import { copyDayForward, repeatLastWeek, type NewEntry } from "@/lib/fill";
 import { pressable } from "@/lib/press";
-import { usePrefs } from "@/lib/prefs";
+import { haptic, usePrefs } from "@/lib/prefs";
 import { CALENDAR_IMPORT } from "@/lib/calendarImportFlag";
 import { useImports } from "@/lib/importStore";
 import { DayTimeline } from "@/components/app/DayTimeline";
-import { formatLocale, msg, tr, trc, trn, trNode, list } from "@/lib/i18n";
+import { formatLocale, msg, tr, trc, trn } from "@/lib/i18n";
 import { spaceLabel } from "@/lib/spaceName";
-import Link from "next/link";
 import { SIMPLIFY } from "@/lib/simplify";
+import "./find-time.css";
 
-/** How far ahead a calendar import reads (WCW-041). */
+/** Times that still wait for someone's answer: this many before "Show more". */
+const FIRST_POSSIBLE = 2;
 
 type CellState = "confirmed" | "free" | "busy" | "mixed" | "unknown";
 const cellLabel: Record<CellState, string> = { confirmed: msg("everyone free"), free: msg("free"), busy: msg("busy"), mixed: msg("partly free"), unknown: msg("unknown") };
@@ -102,6 +104,7 @@ function FindTime({ carried }: { carried: { from: string | null; best: number | 
   const [polling, setPolling] = useState(false);
   const [question, setQuestion] = useState(() => tr("When works for everyone?"));
   const [whatIf, setWhatIf] = useState(false);
+  const [openFor, setOpenFor] = useState("");
   const [now] = useState(() => Date.now());
 
   const prefs = usePrefs();
@@ -131,6 +134,9 @@ function FindTime({ carried }: { carried: { from: string | null; best: number | 
   const possible = plan.flatMap((d) => d.windows.filter((w) => w.kind === "possible"));
   const days = weekDays(week);
   const shownFor = `${space.id} ${week} ${minHours}`;
+  // Times that wait for someone's answer: the first two, the rest on a tap (WCW-226). One more isn't worth a tap.
+  const rest = possible.length > FIRST_POSSIBLE + 1 ? possible.length - FIRST_POSSIBLE : 0;
+  const restShown = rest === 0 || openFor === shownFor;
   const keyOf = (w: CandidateWindow) => `${w.kind}-${w.start}`;
   // Sleep after someone's night shift inside the days shown: cut out of every window by weekPlan.
   const weekFrom = dayBounds(days[0]).rangeStart;
@@ -145,7 +151,8 @@ function FindTime({ carried }: { carried: { from: string | null; best: number | 
   // The best bet the link showed, when it is in these days and Pro hasn't named a golden hour.
   const carriedKey = !bestKey && carried.best ? confirmed.find((w) => w.start <= carried.best! && carried.best! < w.end) : undefined;
   // "Fill in the question-mark squares" only when there are question marks to fill in.
-  const hasUnknown = space.members.some((m) => days.some((d) => memberDay(s, space.id, m.id, d) === "unknown"));
+  const cells = new Set<CellState>(space.members.flatMap((m) => days.map((d, i): CellState => (plan[i]?.confirmed ? "confirmed" : memberDay(s, space.id, m.id, d)))));
+  const hasUnknown = cells.has("unknown");
   const who = (id: string) => (id === ME ? trc("person", "You") : memberName(s, id));
   const fill = (list: NewEntry[], body: string, empty: string) => fillWithUndo(showToast, list, body, empty);
   // The square after the one being edited: same person's next day, then the next person's first day.
@@ -190,8 +197,7 @@ function FindTime({ carried }: { carried: { from: string | null; best: number | 
 
   return (
     <VStack gap={5}>
-      <PageHeader back title={tr("Find time")} subtitle={tr("Tap a square to say when someone is free or busy.")} end={<span data-tour="free-together"><Button variant="secondary" size="sm" label={tr("Send a link")} href="/t" /></span>} />
-      <Text type="supporting" color="secondary">{trNode("Someone not in WeCanWhen yet? {link}: they tap their week in the browser, no app needed.", { link: <Link href="/t">{tr("Send them a Free Together link")}</Link> })}</Text>
+      <PageHeader back title={tr("Find time")} subtitle={tr("Tap a square to say when someone is free or busy.")} />
 
       {shared.length > 1 && (
         <HStack gap={2} className="scroll-row" role="group" aria-label={tr("Space")}>
@@ -255,20 +261,24 @@ function FindTime({ carried }: { carried: { from: string | null; best: number | 
               }}
             </Pager></Swap>
           )}
-          <HStack gap={3} wrap="wrap" aria-hidden className="avail-legend">
-            <span><i className="is-confirmed"><Icon icon={glyph("check")} size="sm" /></i>{tr("everyone free")}</span>
-            <span><i className="is-free" />{tr("free")}</span>
-            <span><i className="is-mixed" />{tr("partly free")}</span>
-            <span><i className="is-busy" />{tr("busy")}</span>
-            <span><i className="is-unknown">?</i>{tr("unknown")}</span>
-          </HStack>
           {space.members.length >= 2 && (
-            <HStack gap={2} wrap="wrap" role="group" aria-label={tr("Fill in faster")}>
-              <Button variant="primary" size="sm" label={tr("Paint my days")} href={`/app/paint?space=${space.id}`} />
+            <>
+            {/* What the squares mean: only the kinds that are on the page (WCW-226). */}
+            <div aria-hidden className="avail-legend is-even">
+              {cells.has("confirmed") && <span><i className="is-confirmed"><Icon icon={glyph("check")} size="sm" /></i>{tr("everyone free")}</span>}
+              {cells.has("free") && <span><i className="is-free" />{tr("free")}</span>}
+              {cells.has("mixed") && <span><i className="is-mixed" />{tr("partly free")}</span>}
+              {cells.has("busy") && <span><i className="is-busy" />{tr("busy")}</span>}
+              {cells.has("unknown") && <span><i className="is-unknown">?</i>{tr("unknown")}</span>}
+            </div>
+            {/* Four ways to fill the squares, side by side. The last one is for someone without the app:
+                it stood in the header and in a paragraph of its own (WCW-226). */}
+            <div className="fill-ways" role="group" aria-label={tr("Fill in faster")}>
+              <Button variant="primary" label={tr("Paint my days")} icon={<Icon icon={glyph("pencil")} />} href={`/app/paint?space=${space.id}`} />
               <Button
                 variant="secondary"
-                size="sm"
                 label={tr("Repeat last week")}
+                icon={<Icon icon={glyph("repeat")} />}
                 onClick={() => {
                   const list = repeatLastWeek(s.availability, space.id, space.members.map((m) => m.id), days);
                   const people = new Set(list.map((e) => e.memberId)).size;
@@ -277,20 +287,18 @@ function FindTime({ carried }: { carried: { from: string | null; best: number | 
                 }}
               />
               {CALENDAR_IMPORT && space.members.some((m) => m.id === ME) && (
-                <Button variant="secondary" size="sm" label={tr("Import my calendar")} href="/app/import" />
+                <Button variant="secondary" label={tr("Import my calendar")} icon={<Icon icon={glyph("download")} />} href="/app/import" />
               )}
-            </HStack>
+              <span data-tour="free-together"><Button variant="secondary" label={tr("Ask with a link")} icon={<Icon icon={glyph("link")} />} href="/t" /></span>
+            </div>
+            </>
           )}
         </VStack>
       </Card>
 
-      <HStack gap={3} vAlign="center" justify="between" wrap="wrap">
+      <HStack gap={3} vAlign="center" wrap="wrap" className="at-least">
         <Text type="label">{tr("At least")}</Text>
-        <span className="no-shrink">
-          <SegmentedControl label={tr("Minimum length")} value={String(minHours)} onChange={(v) => setMinHours(Number(v))}>
-            {[1, 2, 3, 4].map((h) => <SegmentedControlItem key={h} value={String(h)} label={fmtHours(h * 3_600_000)} />)}
-          </SegmentedControl>
-        </span>
+        <FitSegmented label={tr("Minimum length")} value={String(minHours)} onChange={(v) => setMinHours(Number(v))} options={[1, 2, 3, 4].map((h) => ({ value: String(h), label: fmtHours(h * 3_600_000) }))} />
       </HStack>
 
       <VStack gap={3} as="section" aria-labelledby="conf-h">
@@ -298,9 +306,6 @@ function FindTime({ carried }: { carried: { from: string | null; best: number | 
         {/* It stays while you tick: the times under it mustn't move from under your thumb. */}
         {allWindows.length > 1 && (
           <Text type="supporting" color="secondary">{tr("Tap Plan to put one in the calendar, or tick two or more to let everyone vote.")}</Text>
-        )}
-        {sleeps.length > 0 && (
-          <Text type="supporting" color="secondary" data-testid="sleep-note">{tr("Sleep after a night shift is left out, so it is never offered as time together.")}</Text>
         )}
         {!SIMPLIFY && pro && bestKey && (
           <Text type="supporting" color="secondary">{tr("Golden hour: when everyone is rested and it is not too late.")}</Text>
@@ -313,6 +318,9 @@ function FindTime({ carried }: { carried: { from: string | null; best: number | 
           <VStack gap={2}>{confirmed.map(windowCard)}</VStack>
         )}
         </Swap>
+        {sleeps.length > 0 && (
+          <Text type="supporting" color="secondary" data-testid="sleep-note">{tr("Sleep after a night shift is left out, so it is never offered as time together.")}</Text>
+        )}
         {/* With Simplify on, the what-if is on the best bet; with no best bet yet it stays here so Pro never loses it. */}
         {pro && space.members.length >= 2 && (!SIMPLIFY || !bestKey) && (
           <span><Button variant="secondary" size="md" label={tr("What if…?")} onClick={() => setWhatIf(true)} /></span>
@@ -327,7 +335,13 @@ function FindTime({ carried }: { carried: { from: string | null; best: number | 
       {possible.length > 0 && (
         <VStack gap={3} as="section" aria-labelledby="poss-h">
           <SectionHeader id="poss-h" title={tr("Possible, not confirmed")} />
-          <Swap id={shownFor}><VStack gap={2}>{possible.map(windowCard)}</VStack></Swap>
+          <Swap id={shownFor}>
+            <VStack gap={2}>
+              {possible.slice(0, FIRST_POSSIBLE).map(windowCard)}
+              {restShown && <VStack gap={2} className="swap-in">{possible.slice(FIRST_POSSIBLE).map(windowCard)}</VStack>}
+            </VStack>
+          </Swap>
+          {!restShown && <HStack className="edge-start"><Button variant="ghost" label={trn(rest, "Show {n} more", "Show {n} more")} onClick={() => { haptic("tap"); setOpenFor(shownFor); }} /></HStack>}
         </VStack>
       )}
 

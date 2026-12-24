@@ -74,4 +74,9 @@ describe("settingsChanged (WCW-223)", () => {
     expect(settingsChanged({ ...DEFAULT_PREFS, clock: "24" })).toBe(true);
     expect(settingsChanged({ ...DEFAULT_PREFS, logStreak: false })).toBe(true);
   });
+  it("is quiet about the month view, which is where you left the calendar and not a setting (WCW-226)", () => {
+    expect(parsePrefs(JSON.stringify({ calendarMonth: true })).calendarMonth).toBe(true);
+    expect(parsePrefs(JSON.stringify({ calendarMonth: "yes" })).calendarMonth).toBe(false);
+    expect(settingsChanged({ ...DEFAULT_PREFS, calendarMonth: true })).toBe(false);
+  });
 });

@@ -3,7 +3,7 @@
  * currency a new cost starts in. Reading costs is free (WCW-D130); the monthly
  * budget is the Pro part. No framework imports.
  */
-import type { Currency } from "./money";
+import { balances, suggestSettlements, type Currency, type ExpenseEntry, type SettlementRecord } from "./money";
 import { monthOf } from "./budget";
 
 type Dated = { currency: Currency; totalMinor: number; date: string };
@@ -32,6 +32,20 @@ export function costTotals(costs: readonly Dated[], month: string): CostTotal[] 
 /** Newest day first; the same day keeps the order given (new costs are put at the front). */
 export function newestFirst<T extends { date: string }>(costs: readonly T[]): T[] {
   return [...costs].sort((a, b) => b.date.localeCompare(a.date));
+}
+
+/**
+ * Where everyone is in one currency (WCW-226): my own balance, the payments that would even it
+ * all out with mine first, and everyone who isn't even, ahead first. Null when the shares of a
+ * cost don't add up (damaged data): then nothing is claimed about anyone's balance.
+ */
+export function standing(currency: Currency, costs: ExpenseEntry[], settlements: SettlementRecord[], me: string) {
+  let all: Map<string, number>;
+  try { all = balances(currency, costs, settlements); } catch { return null; }
+  const people = [...all].filter(([, n]) => n !== 0).sort((a, b) => b[1] - a[1]);
+  const isMine = (p: SettlementRecord) => p.from === me || p.to === me;
+  const pays = suggestSettlements(currency, all);
+  return { mine: all.get(me) ?? 0, settled: people.length === 0, people, payments: [...pays.filter(isMine), ...pays.filter((p) => !isMine(p))] };
 }
 
 /** The currency a new cost or budget starts in: what this space already uses most, else the person's own. */

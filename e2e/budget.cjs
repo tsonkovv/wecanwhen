@@ -41,9 +41,7 @@ async function open(b, { lang = 'en', change, ...opts } = {}) {
 // ---------- without Pro: the costs are yours, the budget is explained ----------
 async function free(b) {
   const { ctx, p, errors } = await open(b);
-  const card = p.locator('.today-widget[data-widget="budget"]');
-  ok(await card.getByText('One budget for the month').isVisible(), 'Free, Today: the card says what the budget does');
-  ok(await card.getByRole('link').count() === 0 && await card.getByText('Part of Pro').count() === 1, 'it stays quiet: a lock hint, no Pro button of its own');
+  ok(await p.locator('.today-widget[data-widget="balances"]').count() === 1 && await p.locator('.today-widget[data-widget="budget"]').count() === 0, 'Free, Today: one money card, where you stand (WCW-226); what a budget adds is on its own page');
   const prompt = p.locator('[data-testid="today-pro"]');
   ok(await prompt.count() === 1 && /\/app\/pro\?space=/.test(await prompt.getByRole('link').first().getAttribute('href')), 'Today has one combined Pro prompt, for that space');
 

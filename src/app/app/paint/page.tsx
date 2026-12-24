@@ -37,7 +37,7 @@ import { PageHeader, SectionHeader, useUndoToast } from "@/components/ui/kit";
 import { HoldMenu, MoreButton, holdKey, swipeFor, type ItemAction } from "@/components/ui/ItemMenu";
 import { TimelineCard } from "@/components/today/Timeline";
 import "@/components/today/today.css";
-import { addDays, atLocal, fmtDateLong, fmtDateUntil, fmtTime, fmtTimeShort, parseISODate, todayISO } from "@/lib/dates";
+import { addDays, atLocal, fmtDateLong, fmtDateUntil, fmtMonth, fmtTime, fmtTimeShort, todayISO } from "@/lib/dates";
 import { addMonths, bandsOn, liftStamp, stampsOn, repeatPattern, MAX_STAMP_NAME, MAX_STAMPS, monthGrid, overnight, paintDay, STAMP_HUES, stampOn, type Stamp, type StampHue, type Target } from "@/lib/paint";
 import { pressable } from "@/lib/press";
 import { haptic, usePrefs, weekStartDay } from "@/lib/prefs";
@@ -77,7 +77,6 @@ function targetsFor(s: State, spaceId: string | null, memberId: string | null, p
 type Tool = { kind: "stamp"; id: string } | { kind: "erase" };
 interface Stroke { removed: AvailabilityEntry[]; added: string[]; days: number }
 
-const monthTitle = (month: string) => new Intl.DateTimeFormat(formatLocale(), { month: "long", year: "numeric" }).format(parseISODate(`${month}-01`));
 const timeRange = (st: Stamp) => `${fmtTime(atLocal("2026-01-05", st.from))}–${fmtTime(atLocal("2026-01-05", st.to))}`;
 /** Short form for the buttons: "22–6" or "10 PM–6 AM", minutes only when they aren't :00. */
 const shortTime = (hhmm: string) => fmtTimeShort(atLocal("2026-01-05", hhmm));
@@ -244,11 +243,11 @@ function PaintInner({ spaceId, memberId, openRotas = false }: { spaceId: string 
           <VStack gap={2}>
             <HStack justify="between" vAlign="center">
               <IconButton size="lg" label={tr("Previous month")} variant="ghost" icon={<Icon icon="chevronLeft" />} onClick={() => turn(-1)} />
-              <Swap id={month}><Text weight="semibold">{monthTitle(month)}</Text></Swap>
+              <Swap id={month}><Text weight="semibold">{fmtMonth(month)}</Text></Swap>
               <IconButton size="lg" label={tr("Next month")} variant="ghost" icon={<Icon icon="chevronRight" />} onClick={() => turn(1)} />
             </HStack>
             <div className="paint-week" aria-hidden>{weekdays.map((w, i) => <span key={i}>{w}</span>)}</div>
-            <div key={month} className="paint-grid" data-from={turned} role="group" aria-label={tr("{month}: tap or drag to paint", { month: monthTitle(month) })} {...pointer}>
+            <div key={month} className="paint-grid" data-from={turned} role="group" aria-label={tr("{month}: tap or drag to paint", { month: fmtMonth(month) })} {...pointer}>
               {grid.map((d, i) => {
                 if (!d) return <span key={`b${i}`} />;
                 const on = shownFor ? stampsOn(s.availability, stamps, shownFor, d) : { stamps: [], other: false, labels: [] };

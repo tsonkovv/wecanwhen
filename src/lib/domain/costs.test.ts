@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { costTotals, newestFirst, spaceCurrency, startsInKoruna } from "./costs";
+import { costTotals, newestFirst, spaceCurrency, standing, startsInKoruna } from "./costs";
 import { balances, splitEqually } from "./money";
 
 const c = (totalMinor: number, date: string, currency: "EUR" | "CZK" = "CZK") => ({ totalMinor, date, currency, spaceId: "a" });
@@ -44,4 +44,33 @@ it("split maths: every amount from 0.01 to 20 between 2 to 8 people adds up, nob
       expect([...bal.values()].reduce((n, x) => n + x, 0)).toBe(0);
     }
   }
+});
+
+describe("standing: where everyone is in one currency (WCW-226)", () => {
+  const cost = (paidBy: string, totalMinor: number, among: string[], currency: "EUR" | "CZK" = "EUR") =>
+    ({ id: "c", paidBy, currency, totalMinor, shares: splitEqually(totalMinor, among) });
+  const four = ["me", "noor", "sam", "eli"];
+
+  it("puts the payments that are mine before the ones between others", () => {
+    const now = standing("EUR", [cost("noor", 8400, four), cost("me", 800, ["me", "eli"])], [], "me")!;
+    expect(now.mine).toBe(-1700);
+    expect(now.settled).toBe(false);
+    expect(now.payments.map((p) => [p.from, p.to, p.amountMinor])).toEqual([["me", "noor", 1700], ["eli", "noor", 2500], ["sam", "noor", 2100]]);
+  });
+  it("lists who is ahead first and leaves out who is even", () => {
+    const now = standing("EUR", [cost("noor", 6000, ["noor", "sam"]), cost("me", 1000, ["me"])], [], "me")!;
+    expect(now.people).toEqual([["noor", 3000], ["sam", -3000]]);
+    expect(now.mine).toBe(0);
+    expect(now.settled).toBe(false); // I am even, the others aren't
+  });
+  it("is settled once a payment evens it out", () => {
+    const costs = [cost("me", 2000, ["me", "sam"])];
+    expect(standing("EUR", costs, [{ from: "sam", to: "me", currency: "EUR", amountMinor: 1000 }], "me")).toMatchObject({ mine: 0, settled: true, payments: [], people: [] });
+  });
+  it("keeps currencies apart", () => {
+    expect(standing("CZK", [cost("me", 2000, ["me", "sam"])], [], "me")).toMatchObject({ mine: 0, settled: true });
+  });
+  it("says nothing about a cost whose shares don't add up", () => {
+    expect(standing("EUR", [{ id: "c", paidBy: "me", currency: "EUR", totalMinor: 1000, shares: [{ memberId: "sam", amountMinor: 1 }] }], [], "me")).toBeNull();
+  });
 });
