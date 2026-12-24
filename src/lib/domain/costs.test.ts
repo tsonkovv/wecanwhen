@@ -67,6 +67,13 @@ describe("standing: where everyone is in one currency (WCW-226)", () => {
     const costs = [cost("me", 2000, ["me", "sam"])];
     expect(standing("EUR", costs, [{ from: "sam", to: "me", currency: "EUR", amountMinor: 1000 }], "me")).toMatchObject({ mine: 0, settled: true, payments: [], people: [] });
   });
+  it("names the one payment when it is the only one and mine", () => {
+    expect(standing("EUR", [cost("me", 2000, ["me", "sam"])], [], "me")!.only).toMatchObject({ from: "sam", to: "me", amountMinor: 1000 });
+    // Someone who left the space is still part of a cost: two payments, so none stands alone.
+    expect(standing("EUR", [cost("me", 3000, ["me", "sam", "left"])], [], "me")!.only).toBeNull();
+    // One payment, but between two others.
+    expect(standing("EUR", [cost("noor", 6000, ["noor", "sam"])], [], "me")!.only).toBeNull();
+  });
   it("keeps currencies apart", () => {
     expect(standing("CZK", [cost("me", 2000, ["me", "sam"])], [], "me")).toMatchObject({ mine: 0, settled: true });
   });

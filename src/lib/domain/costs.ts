@@ -36,8 +36,10 @@ export function newestFirst<T extends { date: string }>(costs: readonly T[]): T[
 
 /**
  * Where everyone is in one currency (WCW-226): my own balance, the payments that would even it
- * all out with mine first, and everyone who isn't even, ahead first. Null when the shares of a
- * cost don't add up (damaged data): then nothing is claimed about anyone's balance.
+ * all out with mine first, and everyone who isn't even, ahead first. `only` is the one payment
+ * when there is just one and it is mine: the usual case for two people, unless someone who left
+ * the space is still part of a cost. Null when the shares of a cost don't add up (damaged data):
+ * then nothing is claimed about anyone's balance.
  */
 export function standing(currency: Currency, costs: ExpenseEntry[], settlements: SettlementRecord[], me: string) {
   let all: Map<string, number>;
@@ -45,7 +47,13 @@ export function standing(currency: Currency, costs: ExpenseEntry[], settlements:
   const people = [...all].filter(([, n]) => n !== 0).sort((a, b) => b[1] - a[1]);
   const isMine = (p: SettlementRecord) => p.from === me || p.to === me;
   const pays = suggestSettlements(currency, all);
-  return { mine: all.get(me) ?? 0, settled: people.length === 0, people, payments: [...pays.filter(isMine), ...pays.filter((p) => !isMine(p))] };
+  return {
+    mine: all.get(me) ?? 0,
+    settled: people.length === 0,
+    people,
+    payments: [...pays.filter(isMine), ...pays.filter((p) => !isMine(p))],
+    only: pays.length === 1 && isMine(pays[0]) ? pays[0] : null,
+  };
 }
 
 /** The currency a new cost or budget starts in: what this space already uses most, else the person's own. */

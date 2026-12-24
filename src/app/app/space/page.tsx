@@ -592,9 +592,13 @@ function Money({ s, sp }: { s: State; sp: Space }) {
     </>
   );
   // Between two people there is one payment, and it stands with the balance on top (WCW-226): the same
-  // amount used to come four times. A bigger group has its own part under the list.
+  // amount used to come four times. A bigger group has its own part under the list, and so do two
+  // people when someone who left is still in a cost.
   const two = sp.members.length === 2;
-  const onTop = (c: Currency) => two && expenses.some((e) => e.currency === c);
+  const onTop = (c: Currency) => {
+    const now = two && expenses.some((e) => e.currency === c) ? standing(c, expenses, settlements, ME) : null;
+    return !!now && (now.settled || !!now.only);
+  };
   return (
     <>
       {expenses.length > 0 && <CostsSummary expenses={expenses} settlements={settlements} alone={alone} pay={two ? payButtons : undefined} onSettle={showSettling} />}

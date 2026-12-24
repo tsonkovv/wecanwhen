@@ -52,11 +52,11 @@ export function CostsSummary({ expenses, settlements, alone, pay, onSettle, sett
                     <Text weight="semibold" hasTabularNumbers>{paidOff ? tr("All settled up") : balanceText(now.mine, fmt)}</Text>
                   </HStack>
                   {/* Who pays whom in a bigger group is under the list of costs: one tap from the sum it is about (WCW-220). */}
-                  {pay && now.payments[0] ? <HStack gap={1} vAlign="center">{pay(now.payments[0])}</HStack>
+                  {pay && now.only ? <HStack gap={1} vAlign="center">{pay(now.only)}</HStack>
                     : now.mine !== 0 && !COSTS_TOGETHER && <Button variant="secondary" size="md" label={tr("Settle up")} href={settleHref} onClick={() => { haptic("tap"); onSettle?.(t.currency); }} />}
                 </HStack>
               )}
-              {pay && !!now?.mine && <Text type="supporting" color="secondary" className="balance-scope">{tr(BALANCE_SCOPE)}</Text>}
+              {pay && now?.only && <Text type="supporting" color="secondary" className="balance-scope">{tr(BALANCE_SCOPE)}</Text>}
             </VStack>
           );
         })}
