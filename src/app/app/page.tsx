@@ -116,7 +116,7 @@ export default function TodayPage() {
     : w === "budget" && bSpace && withCompany(bSpace.id) && !budgetPro ? [{ w, sp: bSpace, what: tr("a shared monthly budget") }]
     : []);
   const promptBefore = locked[0]?.w;
-  const ctx: WidgetCtx = { s, now, today, choresShown: shown.includes("chores") };
+  const ctx: WidgetCtx = { s, now, today, choresShown: shown.includes("chores"), remindersShown: shown.includes("reminders") };
 
   // "You and Mia are both free tonight": only from a confirmed window, never a guess.
   const next = nextSharedTime(s);

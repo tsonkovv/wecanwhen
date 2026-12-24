@@ -12,7 +12,7 @@
 import { msg } from "./i18n/msg";
 
 export const WIDGETS = [
-  "next", "tonight", "upcoming", "polls", "tasks", "chores", "shopping", "balances", "together", "shifts", "photos", "budget",
+  "next", "tonight", "upcoming", "polls", "tasks", "chores", "shopping", "balances", "together", "shifts", "photos", "budget", "reminders",
 ] as const;
 export type Widget = (typeof WIDGETS)[number];
 
@@ -29,6 +29,7 @@ export const WIDGET_META: Record<Widget, { label: string; hint: string }> = {
   shifts: { label: msg("Timeline"), hint: msg("Your week, and today hour by hour") },
   photos: { label: msg("Photo of the day"), hint: msg("One photo a day from each of you") },
   budget: { label: msg("Monthly budget"), hint: msg("What you share this month and who paid what") },
+  reminders: { label: msg("Don’t forget"), hint: msg("Insurance, check-ups and papers, when it’s time") },
 };
 
 export interface TodayLayout { order: Widget[]; hidden: Widget[] }
@@ -39,10 +40,10 @@ export type LayoutKind = "couple" | "household" | "friends" | "none";
 const D = (show: Widget[]): TodayLayout => ({ order: [...show, ...WIDGETS.filter((w) => !show.includes(w))], hidden: WIDGETS.filter((w) => !show.includes(w)) });
 
 export const DEFAULT_LAYOUTS: Record<LayoutKind, TodayLayout> = {
-  couple: D(["next", "shifts", "tonight", "budget", "photos", "upcoming", "polls", "tasks", "shopping", "balances"]),
-  household: D(["next", "shifts", "chores", "shopping", "budget", "photos", "tasks", "upcoming", "balances"]),
-  friends: D(["next", "shifts", "polls", "photos", "tonight", "upcoming", "balances", "together"]),
-  none: D(["next", "shifts", "together", "upcoming", "tasks", "shopping", "balances"]),
+  couple: D(["next", "shifts", "reminders", "tonight", "budget", "photos", "upcoming", "polls", "tasks", "shopping", "balances"]),
+  household: D(["next", "shifts", "reminders", "chores", "shopping", "budget", "photos", "tasks", "upcoming", "balances"]),
+  friends: D(["next", "shifts", "reminders", "polls", "photos", "tonight", "upcoming", "balances", "together"]),
+  none: D(["next", "shifts", "reminders", "together", "upcoming", "tasks", "shopping", "balances"]),
 };
 
 /** couple → couple; household and family → household; friends, travel and custom → friends. */
@@ -70,7 +71,7 @@ export function dominantKind(spaces: { id: string; kind: string; createdAt: numb
 }
 
 /** New cards that start shown in a Today someone already arranged, placed after the first of these cards found. */
-const SHOWN_WHEN_NEW: Partial<Record<Widget, readonly Widget[]>> = { budget: ["shifts", "next"] };
+const SHOWN_WHEN_NEW: Partial<Record<Widget, readonly Widget[]>> = { budget: ["shifts", "next"], reminders: ["shifts", "next"] };
 
 const isWidget = (v: unknown): v is Widget => WIDGETS.includes(v as Widget);
 

@@ -5,7 +5,7 @@
  * or a browser-level block. No framework imports: unit-tested.
  */
 /** "install": the first launch from the Home Screen, where iPhones can show alerts at all. */
-export type Moment = "plan" | "poll" | "answer" | "task" | "install";
+export type Moment = "plan" | "poll" | "answer" | "task" | "reminder" | "install";
 
 export interface AskState {
   asks: number;

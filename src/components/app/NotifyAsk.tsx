@@ -20,12 +20,15 @@ const TITLE: Record<Moment, string> = {
   poll: msg("Know when a poll needs you"),
   answer: msg("Hear back when people answer"),
   task: msg("Know when a to-do is yours"),
+  reminder: msg("Get a nudge when it’s time"),
   install: msg("Now it can remind you"),
 };
 const WHAT = msg("An hour before a plan, when a poll needs your vote, and when someone answers Who’s in. Quiet at night, and only a few a day.");
 
+const WHAT_REMINDER = msg("Your phone tells you when a reminder comes up, a week before its date and on the day. Quiet at night, and only a few alerts a day.");
+
 const asked = (m: Moment, signedIn: boolean): GuideStep[] => [
-  { notify: true, title: TITLE[m], body: WHAT },
+  { notify: true, title: TITLE[m], body: m === "reminder" ? WHAT_REMINDER : WHAT },
   signedIn
     ? { title: msg("Alerts are on"), body: msg("Choose which ones you get in Settings, under Notifications. You can switch them off there any time.") }
     : { title: msg("Alerts are on"), body: msg("They start once you sign in, so your shared plans can reach this phone. Choose which ones in Settings, under Notifications.") },

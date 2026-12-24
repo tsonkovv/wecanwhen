@@ -20,6 +20,7 @@ const NAMES: Record<string, string> = {
   "/app/spaces": msg("Spaces"),
   "/app/meals": msg("Meals"),
   "/app/budget": msg("Budget"),
+  "/app/reminders": msg("Don’t forget"),
   "/app/you": msg("Settings"),
   "/app/settings": msg("Settings"),
   "/app/notifications": msg("Notifications"),

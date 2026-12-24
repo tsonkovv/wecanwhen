@@ -150,6 +150,8 @@ export interface NotifyPrefs {
   tasks: boolean;
   groceries: boolean;
   together: boolean;
+  /** WCW-224: long-term reminders. */
+  reminders: boolean;
   quiet_from: string;
   quiet_to: string;
   digest_at: string;
@@ -162,7 +164,7 @@ export interface NotifyPrefs {
 }
 
 export const NOTIFY_DEFAULTS: NotifyPrefs = {
-  plans: true, polls: true, whos_in: true, tasks: true, groceries: false, together: true,
+  plans: true, polls: true, whos_in: true, tasks: true, groceries: false, together: true, reminders: true,
   quiet_from: "22:00", quiet_to: "08:00", digest_at: "18:00",
   max_per_day: DAILY_CAP, sleep_aware: false, quiet_days: {},
 };
@@ -173,11 +175,15 @@ const CENTRE_COLS = "max_per_day, sleep_aware, quiet_days";
 type CentreKey = "max_per_day" | "sleep_aware" | "quiet_days";
 // Until the WCW-203 migration is on the server, the page still loads and saves the older choices.
 let centreOnServer = true;
+// The same for the WCW-224 switch (migration 20261224151500_reminders.sql).
+let remindersOnServer = true;
 
 export async function loadNotifyPrefs(): Promise<NotifyPrefs | null> {
   const c = await cloud();
   if (!c) return null;
-  let res = await c.from("notification_prefs").select(`${BASE_COLS}, ${CENTRE_COLS}`).maybeSingle();
+  let res = await c.from("notification_prefs").select(`${BASE_COLS}, ${CENTRE_COLS}, reminders`).maybeSingle();
+  remindersOnServer = !res.error;
+  if (res.error) res = await c.from("notification_prefs").select(`${BASE_COLS}, ${CENTRE_COLS}`).maybeSingle();
   if (res.error) {
     centreOnServer = false;
     res = await c.from("notification_prefs").select(BASE_COLS).maybeSingle();
@@ -198,6 +204,8 @@ export async function loadNotifyPrefs(): Promise<NotifyPrefs | null> {
 
 /** Whether the server knows the WCW-203 choices yet (the page hides them until it does). */
 export const centreReady = () => centreOnServer;
+/** The same for the reminders switch (WCW-224). */
+export const remindersReady = () => remindersOnServer;
 
 export async function saveNotifyPrefs(p: NotifyPrefs): Promise<boolean> {
   const c = await cloud();
@@ -206,6 +214,7 @@ export async function saveNotifyPrefs(p: NotifyPrefs): Promise<boolean> {
   if (!u.user) return false;
   const row: Partial<NotifyPrefs> & Record<string, unknown> = { user_id: u.user.id, ...p, tz: Intl.DateTimeFormat().resolvedOptions().timeZone ?? "Europe/Prague" };
   if (!centreOnServer) for (const k of ["max_per_day", "sleep_aware", "quiet_days"] as CentreKey[]) delete row[k];
+  if (!remindersOnServer) delete row.reminders;
   const { error } = await c.from("notification_prefs").upsert(row);
   return !error;
 }

@@ -3,7 +3,7 @@
  * landed, drawn for what it is, instead of one burst copied everywhere.
  * A plan stays the big payoff (celebrate(), the confetti). The rest are quiet:
  * a to-do box ticks itself, groceries drop into a basket, poll bars rise, a coin
- * splits in two, a note writes its lines, a shift stamp presses down, a photo
+ * splits in two, a note writes its lines, a reminder is hung on a string, a shift stamp presses down, a photo
  * develops; a finished to-do or chore gets a green seal that ticks and glows
  * outward (the last one cleared in a space gets the full burst). ~0.9 s each, ease-out, no bounce (overshoot is kept for payoffs).
  *
@@ -17,7 +17,7 @@ import { celebrate } from "./celebrate";
 import { onTop } from "./onTop";
 import { haptic, prefersReducedMotion, type HapticKind } from "./prefs";
 
-export type MomentKind = "event" | "task" | "shopping" | "poll" | "expense" | "note" | "shift" | "photo" | "done";
+export type MomentKind = "event" | "task" | "shopping" | "poll" | "expense" | "note" | "reminder" | "shift" | "photo" | "done";
 
 // Static artwork only: nothing typed by a person ever goes into this markup.
 const ART: Record<Exclude<MomentKind, "event">, string> = {
@@ -26,6 +26,8 @@ const ART: Record<Exclude<MomentKind, "event">, string> = {
   poll: `<path class="m-draw m-base" d="M9 38h30" pathLength="1"/><rect class="m-bar" x="12" y="24" width="6" height="14" rx="2"/><rect class="m-bar" x="21" y="12" width="6" height="26" rx="2"/><rect class="m-bar" x="30" y="19" width="6" height="19" rx="2"/>`,
   expense: `<path class="m-half m-left" d="M24 13a11 11 0 0 0 0 22z"/><path class="m-half m-right" d="M24 13a11 11 0 0 1 0 22z"/><path class="m-draw m-cut" d="M24 9v30" pathLength="1"/>`,
   note: `<g class="m-paper"><path class="m-sheet" d="M13 8h16l7 7v23a2 2 0 0 1-2 2H13a2 2 0 0 1-2-2V10a2 2 0 0 1 2-2z"/><path class="m-draw m-line" d="M16 22h14" pathLength="1"/><path class="m-draw m-line" d="M16 28h16" pathLength="1"/><path class="m-draw m-line" d="M16 34h9" pathLength="1"/></g>`,
+  // A label hung on a string: it swings once and hangs still.
+  reminder: `<path class="m-draw m-line" d="M7 12q17 9 34 0" pathLength="1"/><g class="m-tag"><path class="m-thread" d="M24 16.5v5"/><path class="m-label" d="M18 21.5h12l3 4v12a2.5 2.5 0 0 1-2.5 2.5h-13a2.5 2.5 0 0 1-2.5-2.5v-12z"/><path class="m-word" d="M20 30h8M20 34.5h5"/></g>`,
   shift: `<circle class="m-ink" cx="24" cy="24" r="13"/><circle class="m-ring" cx="24" cy="24" r="15"/>`,
   // Done (a to-do or chore finished): a green seal fills, a white tick draws, short rays go out.
   done: `<g class="m-rays">${[0, 45, 90, 135, 180, 225, 270, 315].map((a) => `<g transform="rotate(${a} 24 24)"><path class="m-ray" d="M24 4.5v5"/></g>`).join("")}</g><circle class="m-seal" cx="24" cy="24" r="14"/><path class="m-draw m-tick" d="M17.5 24.5l4.5 4.5 8.5-9" pathLength="1"/>`,
@@ -33,7 +35,7 @@ const ART: Record<Exclude<MomentKind, "event">, string> = {
 };
 
 const FEEL: Record<Exclude<MomentKind, "event">, HapticKind> = {
-  task: "select", shopping: "tap", poll: "select", expense: "tap", note: "soft", shift: "success", photo: "success", done: "success",
+  task: "select", shopping: "tap", poll: "select", expense: "tap", note: "soft", reminder: "soft", shift: "success", photo: "success", done: "success",
 };
 
 /** Long enough for the whole drawing plus its exit (moments.css). */

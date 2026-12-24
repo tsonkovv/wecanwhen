@@ -29,6 +29,8 @@ import { offerPro } from "@/lib/proTriggers";
 import { Banner } from "@astryxdesign/core/Banner";
 import { metaLine } from "@/components/ui/MetaLine";
 import { spaceLabel } from "@/lib/spaceName";
+import { todayISO } from "@/lib/dates";
+import { resting } from "@/lib/domain/remind";
 
 const kindLabel: Record<SpaceKind, string> = { personal: msg("Personal"), couple: msg("Couple"), household: msg("Home"), family: msg("Family"), friends: msg("Friends"), travel: msg("Trip"), custom: msg("Custom") };
 const kindHint: Partial<Record<SpaceKind, string>> = { couple: msg("You and your partner"), household: msg("Flatmates, family home"), family: msg("Parents, kids, grandparents"), friends: msg("Your crew"), travel: msg("One trip, everyone going"), custom: msg("Anything else") };
@@ -83,7 +85,7 @@ export default function SpacesPage() {
       <Card padding={0}>
         <List hasDividers>
           {s.spaces.map((sp) => {
-            const openItems = s.tasks.filter((t) => t.spaceId === sp.id && !t.done).length + s.shopping.filter((t) => t.spaceId === sp.id && !t.done).length;
+            const openItems = s.tasks.filter((t) => t.spaceId === sp.id && !t.done && !resting(t, todayISO())).length + s.shopping.filter((t) => t.spaceId === sp.id && !t.done).length;
             return (
               <ListItem
                 key={sp.id}

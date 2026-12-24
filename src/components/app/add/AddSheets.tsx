@@ -21,6 +21,7 @@ import { useAppState } from "@/lib/store";
 import { AddForm, type AddKind, type AddOptions, type Added } from "./AddForms";
 import { markJustAdded } from "@/lib/justAdded";
 import { ADD_KINDS, visibleKinds } from "./kinds";
+import { WideKind } from "./WideKind";
 import { msg, tr, useI18n } from "@/lib/i18n";
 import { haptic, usePrefs } from "@/lib/prefs";
 
@@ -45,14 +46,17 @@ export default function AddSheets({ step, setStep, opts, nonce }: { step: "pick"
   const done = (a: Added) => {
     // Each new thing lands with its own small moment, drawn in the toast that says
     // what landed (WCW-100). A plan keeps the big burst; an edit stays quiet.
-    const kind = step !== "pick" && step !== null && editingKind(opts) !== step ? step : null;
+    const kind = step !== "pick" && step !== null && editingKind(opts, step) !== step ? step : null;
     if (kind) momentFeel(kind);
     setStep(null);
     // A cost or a note isn't on the screen you came from, so you land on its list with the new
     // row in view (WCW-216). The budget card shows its own costs, so adding from it stays put.
-    const lands = !!a.landOn && !opts.stay;
+    const here = window.location.pathname.replace(/\/$/, "") + window.location.search;
+    // "?r=" only points at a row of a page (WCW-224): with or without it, that is the same page.
+    const page = (href: string) => href.replace(/\?r=[^&]*$/, "");
+    // Already on its list: the row is in front of you, so it is pointed out there, and "View" has nowhere to go.
+    const lands = !!a.landOn && (!opts.stay || here === a.href);
     if (lands) {
-      const here = window.location.pathname.replace(/\/$/, "") + window.location.search;
       if (here !== a.href) router.push(a.href);
       markJustAdded(a.landOn!);
     }
@@ -62,7 +66,7 @@ export default function AddSheets({ step, setStep, opts, nonce }: { step: "pick"
       endContent: (
         <HStack gap={1}>
           {a.undo && <Button label={tr("Undo")} variant="ghost" size="md" onClick={() => { a.undo?.(); dismiss(); }} />}
-          {!lands && <Button label={tr("View")} variant="ghost" size="md" onClick={() => { dismiss(); router.push(a.href); }} />}
+          {!lands && page(here) !== page(a.href) && <Button label={tr("View")} variant="ghost" size="md" onClick={() => { dismiss(); router.push(a.href); }} />}
         </HStack>
       ),
     });
@@ -71,14 +75,14 @@ export default function AddSheets({ step, setStep, opts, nonce }: { step: "pick"
   const closeForm = (isOpen: boolean) => { if (!isOpen) setStep(stacked ? "pick" : null); };
 
   // One long word ("Запланувати") and every tile's word steps down a size, so they still match.
-  const longWord = visibleKinds(prefs).some((k) => tr(k.label).length > 9);
+  const longWord = visibleKinds(prefs).some((k) => !k.wide && tr(k.label).length > 9);
   return (
     <>
       <BottomSheet isOpen={step === "pick" || stacked} onOpenChange={close} label={tr("Add")} height="hug" padding={4}>
         <VStack gap={4}>
           <Heading level={2}>{tr("Add something")}</Heading>
           <Grid columns={3} gap={2}>
-            {visibleKinds(prefs).map((k) => (
+            {visibleKinds(prefs).filter((k) => !k.wide).map((k) => (
               <ClickableCard key={k.k} label={`${tr(k.label)}: ${tr(k.hint)}`} variant={k.hue} padding={3} onClick={() => { haptic("select"); setStackedFor(nonce); setStep(k.k); }}>
                 <VStack gap={1.5} hAlign="center">
                   <Icon icon={glyph(k.icon)} size="lg" color={k.hue} />
@@ -87,6 +91,7 @@ export default function AddSheets({ step, setStep, opts, nonce }: { step: "pick"
               </ClickableCard>
             ))}
           </Grid>
+          {visibleKinds(prefs).filter((k) => k.wide).map((k) => <WideKind key={k.k} k={k} onPick={() => { haptic("select"); setStackedFor(nonce); setStep(k.k); }} />)}
         </VStack>
       </BottomSheet>
       {ADD_KINDS.map((k) => (
@@ -97,7 +102,7 @@ export default function AddSheets({ step, setStep, opts, nonce }: { step: "pick"
             <HStack gap={2} vAlign="center" hAlign="between">
               <HStack gap={1} vAlign="center">
                 {stacked && step === k.k && <IconButton size="lg" label={tr("Back to all choices")} variant="ghost" icon={<Icon icon="chevronLeft" />} onClick={() => setStep("pick")} />}
-                <Heading level={2}>{editingKind(opts) === k.k ? tr(EDIT_TITLE[k.k]) : tr(k.title)}</Heading>
+                <Heading level={2}>{editingKind(opts, k.k) === k.k ? tr(EDIT_TITLE[k.k]) : tr(k.title)}</Heading>
               </HStack>
               <IconButton size="lg" label={tr("Close")} variant="ghost" icon={<Icon icon={glyph("x")} />} onClick={() => { haptic("soft"); setStep(null); }} />
             </HStack>
@@ -110,6 +115,6 @@ export default function AddSheets({ step, setStep, opts, nonce }: { step: "pick"
 }
 
 /** Which form an existing item opens in: there is no "all choices" to go back to then. */
-const editingKind = (o: AddOptions): AddKind | null =>
-  o.taskId ? "task" : o.eventId ? "event" : o.expenseId ? "expense" : o.shopId ? "shopping" : o.pollId ? "poll" : o.noteId ? "note" : null;
-const EDIT_TITLE: Record<AddKind, string> = { task: msg("Change to-do"), event: msg("Change plan"), expense: msg("Change cost"), shopping: msg("Change item"), poll: msg("Change poll"), note: msg("Change note") };
+const editingKind = (o: AddOptions, step: AddKind): AddKind | null =>
+  o.taskId ? (step === "reminder" ? "reminder" : "task") : o.eventId ? "event" : o.expenseId ? "expense" : o.shopId ? "shopping" : o.pollId ? "poll" : o.noteId ? "note" : null;
+const EDIT_TITLE: Record<AddKind, string> = { task: msg("Change to-do"), event: msg("Change plan"), expense: msg("Change cost"), shopping: msg("Change item"), poll: msg("Change poll"), note: msg("Change note"), reminder: msg("Change reminder") };

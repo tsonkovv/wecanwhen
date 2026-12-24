@@ -13,6 +13,7 @@ import type { AvailabilityStatus } from "../domain/availability";
 import type { Currency } from "../domain/money";
 import type { SpaceKind } from "../domain/entitlements";
 import { isRepeat, type Repeat } from "../domain/repeat";
+import { remindOf, type Remind } from "../domain/remind";
 import { clean } from "../domain/taskDetails";
 import { isAnswer, type Answer } from "../domain/whosIn";
 import { ACTIONS, LISTS, type Activity, type ActivityAction, type ActivityList } from "../domain/activity";
@@ -33,7 +34,9 @@ export interface EventRow { id: string; space_id: string; title: string; starts_
 export interface AvailabilityRow { id: string; space_id: string; member_id: string; starts_at: string; ends_at: string; status: AvailabilityStatus; label?: string | null }
 export interface TaskRow { id: string; space_id: string; title: string; due_on: string | null; assignee_id: string | null; done: boolean; created_at?: string; /** Needs migration 20261214060000_task_repeat.sql. */ repeat?: Repeat | null; /** Detail columns (WCW-058), need migration 20261215054500_task_details.sql. */ kind?: string | null; due_time?: string | null; minutes?: number | null; place?: string | null; note?: string | null; is_private?: boolean; created_by?: string | null;
   /** Who-did-what (WCW-103), migration 20261215194500_task_activity.sql; *_by stamped by the database. */
-  done_by?: string | null; done_at?: string | null; edited_by?: string | null; edited_at?: string | null }
+  done_by?: string | null; done_at?: string | null; edited_by?: string | null; edited_at?: string | null;
+  /** Long-term reminder (WCW-224), migration 20261224151500_reminders.sql. */
+  remind?: Remind | null }
 export interface ShopRow {
   id: string; space_id: string; title: string; qty: string | null; done: boolean; created_at?: string; created_by?: string | null;
   /** Who-did-what (WCW-103), migration 20261215191500_list_activity.sql. The database stamps the *_by columns; clients send only the times. */
@@ -156,6 +159,7 @@ export function rowsToLocal(r: CloudRows, userId: string): { data: CloudData; me
     id: t.id, spaceId: t.space_id, title: t.title, due: orUndef(t.due_on), assignee: t.assignee_id ? i(t.space_id, t.assignee_id) : undefined,
     done: t.done, createdAt: ms(t.created_at),
     ...(isRepeat(t.repeat) ? { repeat: { ...t.repeat, rotate: t.repeat.rotate?.map((id) => i(t.space_id, id)) ?? undefined } } : {}),
+    ...(remindOf(t) ? { remind: remindOf(t) } : {}),
     ...clean({
       kind: t.kind, time: t.due_time?.slice(0, 5), mins: t.minutes, place: t.place, note: t.note, private: t.is_private, due: orUndef(t.due_on),
       by: t.created_by ? byMember(t.space_id, t.created_by) : undefined,
@@ -257,6 +261,8 @@ export const taskRow = (t: Task, me: MeMap): TaskRow => ({
   id: t.id, space_id: t.spaceId, title: t.title.slice(0, 120), due_on: t.due ?? null, assignee_id: t.assignee ? outId(me, t.spaceId, t.assignee) : null, done: t.done,
   // only sent for repeating tasks, so plain tasks keep syncing before the repeat column exists
   ...(t.repeat ? { repeat: { ...t.repeat, ...(t.repeat.rotate ? { rotate: t.repeat.rotate.map((id) => outId(me, t.spaceId, id)) } : {}) } } : {}),
+  // a reminder can turn from yearly into once, so it always says which (WCW-224)
+  ...(remindOf(t) ? { remind: remindOf(t), ...(t.repeat ? {} : { repeat: null }) } : {}),
   ...detailColumns(t),
   done_at: t.doneAt ? iso(t.doneAt) : null, edited_at: t.editedAt ? iso(t.editedAt) : null,
 });
