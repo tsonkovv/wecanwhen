@@ -21,5 +21,6 @@ Generic AI UI (purple gradients, identical rounded cards, emoji headers, no poin
 
 ## Before you deliver
 - Run `npx astryx doctor --built out` after `npm run build:release`; don't deliver if it fails.
+- Today or Find time look different? Their pictures beside the sign-up card do too: `npm run build:release && node scripts/app-screens.mjs`, look at them, commit them.
 - Compare against the brand guide: right tokens, type, icon set, voice. Name anything you couldn't match in the PR.
 - `npm run e2e` when UI changed (CLAUDE.md workflow).
