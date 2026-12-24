@@ -39,7 +39,7 @@ export default function Privacy() {
   const sender = fact("emailSender");
   const mail = <a href={`mailto:${BRAND.contactEmail}`}>{BRAND.contactEmail}</a>;
   return (
-    <LegalPage title="Privacy policy" updated="20 December 2026" draft={false} englishOnly>
+    <LegalPage title="Privacy policy" updated="24 December 2026" draft={false} englishOnly>
       <p>
         {BRAND.name} is a private planner for the people you share life with. We collect as little as we can, we
         never sell your data, and we show no ads. This page explains what we keep, where, why, and what you can do
@@ -264,7 +264,7 @@ export default function Privacy() {
       <p>
         {BRAND.name} sets no cookies. It uses your browser’s own storage only for what you asked it to do: your plans
         when you have no account, your sign-in session, changes waiting to sync while you are offline, your settings and setup answers (age range, working time, town or area),
-        a pending invite while you sign in, and the name you use on Free Together. This is strictly necessary to provide
+        the days you logged something and the stamps you earned, a pending invite while you sign in, and the name you use on Free Together. This is strictly necessary to provide
         the service, so it needs no consent banner. Nothing in it is read by anyone else. Clearing your browser data
         removes all of it.
       </p>
