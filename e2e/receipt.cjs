@@ -77,6 +77,8 @@ async function adding(b) {
   ok(first.alt === 'Receipt: Dinner, €25. Jamie to Alex €12.50.', `the receipt says what it was, what it came to and what goes to whom: ${first.alt}`);
   ok(first.size[0] === 1080 && first.size[1] > 700 && first.size[1] < 1100, `the picture is as tall as the bill needs (${first.size.join('×')})`);
   const sheet = sheetOf(p);
+  const round = await sheet.locator('.poll-card-preview img').evaluate((el) => { const [r, box] = [el, el.parentElement].map((x) => x.getBoundingClientRect()); return { gap: Math.round(r.left - box.left), radius: parseFloat(getComputedStyle(el).borderTopLeftRadius) }; });
+  ok(round.radius > 8, `its corners are its own, so they are round also when it is narrower than its place (${JSON.stringify(round)})`);
   await toast.waitFor({ state: 'hidden' });
   ok(!(await sheet.getByRole('radio', { name: 'Story' }).count()), 'a receipt has one shape');
   if (SHOTS) await p.screenshot({ path: `${SHOTS}/receipt-sheet.png` });
