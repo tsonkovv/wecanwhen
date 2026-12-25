@@ -1,6 +1,7 @@
 // Costs without the debt talk on two signed-in phones (WCW-217), against a LOCAL Supabase stack:
 // a plan's cost and a treat reach the other person, their thanks comes back, the balances agree,
-// and taking thanks back reaches the payer too. Runs from scripts/e2e-sync-local.sh, after sync.cjs.
+// and taking thanks back reaches the payer too. A bill split with somebody who isn't in the space yet
+// is there for them once they join (WCW-244). Runs from scripts/e2e-sync-local.sh, after sync.cjs.
 const { chromium, devices } = require('playwright');
 const { quiet } = require('./quiet-guide.cjs');
 const { createClient } = require('@supabase/supabase-js');
@@ -70,6 +71,28 @@ async function login(email) {
     await R.getByRole('button', { name: 'More for Ramen night' }).click();
     await R.getByText('Take thanks back').filter({ visible: true }).first().click();
     await until(async () => !/Thanks from Robin/.test(await A.locator('main').innerText()), 'taking it back reaches the payer');
+
+    // Alex alone in a second space splits a bill with somebody who isn't in it yet (WCW-244). Robin comes in with the cost, and finds it after joining.
+    const trip = must(await alex.c.rpc('create_space', { p_name: 'Trip test', p_kind: 'couple', p_people: [] }));
+    const openTrip = async (p) => {
+      await p.goto(`${B}/app/spaces`);
+      await p.locator('main').getByText('Trip test').first().waitFor(); // it is on this phone now
+      await p.goto(`${B}/app/space?id=${trip}&tab=money`);
+    };
+    await openTrip(A);
+    await A.getByRole('button', { name: 'Split a bill', exact: true }).click();
+    await sheet(A).getByLabel('What for').fill('Cabin');
+    await sheet(A).getByLabel('Amount').fill('800');
+    await sheet(A).getByRole('group', { name: 'Who with?' }).getByRole('textbox').fill('Robin');
+    await sheet(A).locator('button[type=submit]').click();
+    const typed = async () => must(await alex.c.from('space_members').select('id, user_id').eq('space_id', trip).eq('display_name', 'Robin'))[0];
+    await until(async () => {
+      const who = await typed(), [cost] = must(await alex.c.from('expenses').select('expense_shares(member_id, amount_minor)').eq('space_id', trip).eq('title', 'Cabin'));
+      return who && !who.user_id && cost.expense_shares.length === 2 && cost.expense_shares.some((x) => x.member_id === who.id && x.amount_minor === 40000);
+    }, 'somebody typed into a cost reaches the account with it, as a person who hasn’t joined');
+    must(await robin.c.rpc('claim_invitation', { p_token: must(await alex.c.rpc('create_invitation', { p_space: trip, p_member: (await typed()).id })) }));
+    await openTrip(R);
+    await until(async () => /Cabin/.test(await R.locator('main').innerText()) && /400/.test(await R.getByTestId('costs-summary').innerText()), 'invited later, they find the cost and their part of it');
     ok(!errors.length, `no page errors ${errors.join(' | ')}`);
     console.log('COSTS ON TWO PHONES PASSED');
   } catch (e) {
