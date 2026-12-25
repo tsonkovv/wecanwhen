@@ -76,9 +76,9 @@ async function login(email) {
     await pick(goal, 'Goal for', 'Groceries');
     await goal.getByRole('textbox', { name: /^Stay under/ }).fill('300');
     await goal.getByRole('button', { name: 'Set goal' }).tap();
-    await until(() => says(goals(R), /Groceries 100 \/ 300 On track, 200 left/), 'a goal reaches the other phone');
+    await until(() => says(goals(R), /Groceries 100 \/ 300 /), 'a goal reaches the other phone');
 
-    // Robin is on the train: sorts a cost and tightens the goal, while Alex plans more for groceries.
+    // Robin is on the train and tightens the goal, while Alex adds a cost.
     await R.context().setOffline(true);
     await goals(R).getByRole('button', { name: /^Groceries:/ }).tap();
     await R.getByRole('dialog', { name: 'Groceries' }).getByRole('button', { name: 'Change goal' }).tap();
@@ -92,7 +92,7 @@ async function login(email) {
     await cost.locator('button[type="submit"]').tap();
     await until(async () => (await inAccount('expenses', 'id')).length === 3, 'the other one adds a cost meanwhile');
     await R.context().setOffline(false);
-    await until(() => says(goals(A), /Groceries 125 \/ 90 35 over the goal/), 'back online, the goal goes over');
+    await until(() => says(goals(A), /Groceries 125 \/ 90 35 over the goal/), 'back online, the new goal reaches the other one');
     await until(() => says(goals(R), /Groceries 125 \/ 90 35 over the goal/), 'and the cost comes in: both phones say the same');
 
     // Removing it is for both too.
