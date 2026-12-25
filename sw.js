@@ -26,7 +26,7 @@
  * The worker only manages its own caches (wcw-*); it never touches on-device
  * data (the app's on-device store), so updates and rollbacks keep users' data.
  */
-const VERSION = "0.7.3-7f5434ab9d09c02d";
+const VERSION = "0.7.4-399c2c461709c02d";
 /** Analytics files by path, written in by scripts/stamp-release.mjs: never cached ahead (WCW-225). */
 const NEVER = new Set(["/_next/static/chunks/0ubz4r7fa4qtg.js","/_next/static/chunks/21ool0cs92kd-.js","/_next/static/chunks/2c0ipre7hcadl.js"]);
 const SHELL = `wcw-shell-${VERSION}`;
