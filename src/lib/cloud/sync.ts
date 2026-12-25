@@ -401,9 +401,22 @@ async function knowMyRows(c: SupabaseClient) {
   const { cloud: link, spaces } = getState();
   if (!link || spaces.every((x) => link.me[x.id] || isHere(x.id))) return;
   const rows = await all<{ id: string; space_id: string }>(c, "space_members", "id, space_id", undefined, "id", { col: "user_id", ids: [link.userId] });
+  if (getState().cloud?.userId === link.userId) foundMe(Object.fromEntries(rows.map((r) => [r.space_id, r.id]))); // else signed out meanwhile
+}
+
+/** These are my rows. */
+function foundMe(me: MeMap) {
+  bringContents(me);
   const cur = getState();
-  if (cur.cloud?.userId !== link.userId) return; // signed out meanwhile
-  replaceState({ ...cur, cloud: { ...cur.cloud, me: { ...cur.cloud.me, ...Object.fromEntries(rows.map((r) => [r.space_id, r.id])) } } });
+  if (cur.cloud) replaceState({ ...cur, cloud: { ...cur.cloud, me: { ...cur.cloud.me, ...me } } });
+}
+
+/**
+ * The account has a new space of this device now, whether the answer to its upload arrived or not:
+ * everything in it goes up too. While the space waited, nothing in it did (WCW-235, WCW-237).
+ */
+function bringContents(me: MeMap) {
+  for (const o of [...held, ...queue]) if (isNewSpace(o) && me[o.id]) add(contentsOf(getState(), o.id));
 }
 
 const isHere = (spaceId: string | undefined) => heldSpaces().some((h) => h.id === spaceId);
@@ -493,20 +506,12 @@ async function apply(c: SupabaseClient, op: Op) {
     }
     const sp = s.spaces.find((x) => x.id === op.id);
     if (!sp) return;
-    const { data } = check(await c.from("spaces").update({ name: sp.name.slice(0, 60) }).eq("id", sp.id).select("id"));
-    if (data?.length || sp.kind === "personal") return;
-    const created = check(await c.rpc("create_space", { p_name: sp.name.slice(0, 60), p_kind: sp.kind, p_people: [] }));
-    const newId = created.data as string;
-    const mine = check(await c.from("space_members").select("id").eq("space_id", newId).eq("user_id", userId!).single());
-    const cur = getState();
-    replaceState({
-      ...cur,
-      ...remapSpace(cur, sp.id, newId),
-      activeSpaceId: cur.activeSpaceId === sp.id ? newId : cur.activeSpaceId,
-      cloud: { userId: userId!, me: { ...(cur.cloud?.me ?? {}), [newId]: (mine.data as { id: string }).id } },
-    });
-    // Nothing in it can have gone up before the space itself did: all of it goes now.
-    add(contentsOf(getState(), newId));
+    const name = sp.name.slice(0, 60);
+    // Only a new name. No such row: somebody deleted the space, or only its admins name it. The download that follows says which.
+    if (op.edit || sp.kind === "personal") { check(await c.from("spaces").update({ name }).eq("id", sp.id)); return; }
+    // A new space goes up under the id it has here: when the answer gets lost, the next try finds it there (WCW-235).
+    const mine = check(await c.rpc("save_space", { p_id: sp.id, p_name: name, p_kind: sp.kind })).data as string;
+    foundMe({ [sp.id]: mine });
     return;
   }
   if (op.kind === "member") {
@@ -852,6 +857,7 @@ async function pull(c: SupabaseClient) {
     const said = new Map(cur.expenses.filter((e) => e.thanks).map((e) => [e.id, e.thanks!]));
     if (said.size) data.expenses = data.expenses.map((e) => (said.has(e.id) ? { ...e, thanks: said.get(e.id) } : e));
   }
+  bringContents(me);
   // held changes keep their local rows like pending ones (queued ops last: they are newer)
   const merged = mergePending(data, cur, [...held, ...queue]);
   merged.activity = trimActivity(merged.activity, Date.now());

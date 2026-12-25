@@ -26,6 +26,11 @@ export interface Op {
    * it the upload leaves the line alone, so a thank-you never undoes what someone else just sorted.
    */
   sorted?: boolean;
+  /**
+   * spaces only: the space was there before this change. If somebody deleted it meanwhile, the new
+   * name doesn't bring it back (WCW-235). Without it: a new space, or a change from an older version.
+   */
+  edit?: boolean;
 }
 
 /** What a change still has to say when a newer one to the same row takes its place in the queue. */
@@ -63,7 +68,7 @@ export function diffState(prev: State, next: State): Op[] {
   const nextSpaces = new Map(next.spaces.map((s) => [s.id, s]));
   for (const [id, s] of nextSpaces) {
     const p = prevSpaces.get(id);
-    if (!p || p.name !== s.name) ops.push({ kind: "space", id, op: "put" });
+    if (!p || p.name !== s.name) ops.push({ kind: "space", id, op: "put", ...(p ? { edit: true } : {}) });
     const before = new Map((p?.members ?? []).map((m) => [m.id, m]));
     for (const m of s.members) {
       if (m.id === LOCAL_ME) continue; // my own row is created by the server
@@ -127,10 +132,17 @@ export function enqueue(queue: Op[], ops: Op[]): Op[] {
     const k = opKey(o);
     const was = byKey.get(k);
     byKey.delete(k); // re-insert at the end to keep causal order
-    // a poll edit still waiting to upload keeps its removals when a vote follows it
-    byKey.set(k, was && o.op === "put" ? { ...Object.fromEntries(LASTING.filter((f) => was[f]).map((f) => [f, true])), ...o } : o);
+    byKey.set(k, was && o.op === "put" ? follow(was, o) : o);
   }
   return [...byKey.values()];
+}
+
+/** A put on top of a change to the same row that still waits. */
+function follow(was: Op, o: Op): Op {
+  // a poll edit still waiting to upload keeps its removals when a vote follows it
+  const both: Op = { ...Object.fromEntries(LASTING.filter((f) => was[f]).map((f) => [f, true])), ...o };
+  if (was.op === "put" && !was.edit) delete both.edit; // new, and not up yet: a new name makes it no older
+  return both;
 }
 
 export function sortForFlush(queue: Op[]): Op[] {

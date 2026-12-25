@@ -205,6 +205,16 @@ describe("diff and outbox", () => {
     expect(q).toEqual([{ kind: "poll", id: "p1", op: "put", prune: true }]);
   });
 
+  it("a new name for a space is an edit, but a new space stays new until it is up (WCW-235)", () => {
+    const base = withData({ spaces: [{ id: S, name: "Home", kind: "household", owner: "me", createdAt: 0, members: [{ id: "me", name: "Alex" }] }] });
+    const renamed = { ...base, spaces: [{ ...base.spaces[0], name: "Flat" }] };
+    expect(diffState(base, renamed)).toEqual([{ kind: "space", id: S, op: "put", edit: true }]);
+    const made = diffState(withData({}), base);
+    expect(made).toEqual([{ kind: "space", id: S, op: "put" }]);
+    expect(enqueue(made, diffState(base, renamed))).toEqual([{ kind: "space", id: S, op: "put" }]);
+    expect(enqueue(diffState(base, renamed), diffState(renamed, base))).toEqual([{ kind: "space", id: S, op: "put", edit: true }]);
+  });
+
   it("export of the whole device becomes an import queue", () => {
     const ops = diffState(emptyState(), base);
     expect(ops).toContainEqual({ kind: "space", id: S, op: "put" });
@@ -344,17 +354,18 @@ class Query {
   then<A, B>(ok: (r: Res) => A, bad?: (e: unknown) => B) { return Promise.resolve().then(() => this.db.run(this)).then(ok, bad); }
 }
 
-/** The server's side of a new space: it gives it an id and its maker a row in it, and has room for two on Free. */
+/** save_space() as the database does it: a new space under the id it has on the device, once, and with room for two on Free (WCW-235). */
 function makesSpaces(db: FakeDb) {
-  let n = 0;
   db.hook = (c) => {
-    if (c.table !== "create_space") return;
+    if (c.table !== "save_space") return;
+    const { p_id: id, p_name: name, p_kind: kind } = c.payload as { p_id: string; p_name: string; p_kind: string };
+    const mine = db.rows("space_members").find((m) => m.space_id === id && m.user_id === U);
+    if (mine) { Object.assign(db.rows("spaces").find((x) => x.id === id)!, { name }); return { data: mine.id }; }
     if (db.rows("spaces").filter((x) => x.kind !== "personal").length >= 2) return { error: { code: "P0001", message: "Free includes 2 shared spaces you own: one of up to 4 people and one of up to 2" }, status: 400 };
-    const { p_name: name, p_kind: kind } = c.payload as { p_name: string; p_kind: string };
-    const id = `00000000-0000-4000-8000-0000000000c${++n}`;
+    const row = { id: crypto.randomUUID(), space_id: id, user_id: U, display_name: "Alex", role: "owner" };
     db.rows("spaces").push({ id, name, kind, owner_id: U, created_at: "2026-12-25T09:00:00Z" });
-    db.rows("space_members").push({ id: `00000000-0000-4000-8000-0000000000d${n}`, space_id: id, user_id: U, display_name: "Alex", role: "owner" });
-    return { data: id };
+    db.rows("space_members").push(row);
+    return { data: row.id };
   };
 }
 
@@ -951,13 +962,13 @@ describe("sync engine (WCW-036)", () => {
 
   it("a space of the account that may not be renamed here is no space to keep: the shared copy wins", async () => {
     db.hook = (c) => (c.table === "spaces" && c.action === "update" ? { error: { code: "42501", message: "permission denied" }, status: 403 } : undefined);
-    await boot(linked({ spaces: [{ ...space, kind: "household", name: "Mine" }] }), [{ kind: "space", id: S, op: "put" }]);
+    await boot(linked({ spaces: [{ ...space, kind: "household", name: "Mine" }] }), [{ kind: "space", id: S, op: "put", edit: true }]);
     expect([outbox(), heldOps(), names()]).toEqual([[], [], ["Home"]]);
   });
 
   it("a new name the server keeps refusing is held, but nothing else in that space is", async () => {
     db.hook = (c) => (c.table === "spaces" && c.action === "update" ? { error: { code: "XX000", message: "internal error" }, status: 400 } : undefined);
-    await boot(linked({ spaces: [{ ...space, kind: "household", name: "Mine" }] }), [{ kind: "space", id: S, op: "put" }]);
+    await boot(linked({ spaces: [{ ...space, kind: "household", name: "Mine" }] }), [{ kind: "space", id: S, op: "put", edit: true }]);
     for (let i = 1; i < sync.UNKNOWN_CAP; i++) {
       vi.setSystemTime(Date.now() + 10 * 60_000);
       await sync.syncNow();
@@ -977,6 +988,118 @@ describe("sync engine (WCW-036)", () => {
     expect([outbox(), heldOps()]).toEqual([[], []]);
     await sync.onSession(null);
     expect(store.getState().spaces).toEqual([]);
+  });
+
+  /* ---- a space keeps the id it has on the device (WCW-235) ---- */
+
+  it("an answer that gets lost on the way makes no second space", async () => {
+    makesSpaces(db);
+    const save = db.hook!;
+    let lost = 0;
+    db.hook = (c) => {
+      const done = save(c);
+      return done && ++lost === 1 ? { error: { message: "TypeError: Failed to fetch" }, status: 0 } : done;
+    };
+    await boot(withData(inFlat));
+    stillHere();
+    await sync.syncNow();
+    expect([lost, db.rows("spaces").map((x) => x.name).sort()]).toEqual([2, ["Flat", "Home"]]);
+    inTheAccount();
+    stillHere();
+  });
+
+  it("deleted here while the server is making it: it's gone there too", async () => {
+    makesSpaces(db);
+    const save = db.hook!;
+    db.hook = (c) => {
+      const done = save(c);
+      if (done) store.actions.deleteSpace(FLAT);
+      return done;
+    };
+    await boot(withData(inFlat));
+    await vi.advanceTimersByTimeAsync(1000);
+    expect([db.rows("spaces").map((x) => x.name), names(), outbox()]).toEqual([["Home"], ["Home"], []]);
+  });
+
+  it("an invite right after a space was made finds it", async () => {
+    makesSpaces(db);
+    const save = db.hook!;
+    db.hook = (c) => (c.table === "create_invitation" ? { data: "token" } : save(c));
+    await boot(linked());
+    const id = store.actions.createSpace("Flat", "household", []);
+    expect(await sync.createInviteLink(id)).toMatch(/token$/);
+    expect(store.getState().spaces.some((x) => x.id === id)).toBe(true);
+  });
+
+  const shared = { id: FLAT, name: "Flat", kind: "household", owner_id: "00000000-0000-0000-0000-0000000000b1", created_at: "2026-12-01T10:00:00Z" };
+  const inShared = { id: "00000000-0000-4000-8000-0000000000e4", space_id: FLAT, user_id: U, display_name: "Alex", role: "member" };
+
+  it("a new name for a space somebody deleted meanwhile doesn't bring it back", async () => {
+    makesSpaces(db);
+    db.rows("spaces").push(shared);
+    db.rows("space_members").push(inShared);
+    await boot(linked());
+    expect(names()).toEqual(["Flat", "Home"]);
+    store.actions.renameSpace(FLAT, "Our flat");
+    db.tables.spaces = db.rows("spaces").filter((x) => x.id !== FLAT);
+    db.tables.space_members = db.rows("space_members").filter((x) => x.space_id !== FLAT);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect([db.rows("spaces").map((x) => x.name), names(), outbox()]).toEqual([["Home"], ["Home"], []]);
+  });
+
+  it("whoever may not rename a space gets no space of their own for it", async () => {
+    makesSpaces(db);
+    const save = db.hook!;
+    db.hook = (c) => (c.table === "spaces" && c.action === "update" ? { data: [] } : save(c)); // the database lets only admins
+    db.rows("spaces").push(shared);
+    db.rows("space_members").push(inShared);
+    await boot(linked());
+    store.actions.renameSpace(FLAT, "Mine");
+    await vi.advanceTimersByTimeAsync(1000);
+    expect([db.rows("spaces").map((x) => x.name), names(), outbox()]).toEqual([["Home", "Flat"], ["Flat", "Home"], []]);
+  });
+
+  /** The space waited on this device for lack of room, and now there is some. */
+  async function waitedForRoom() {
+    makesSpaces(db);
+    isFull();
+    await boot(withData(inFlat));
+    expect([outbox(), heldOps().length]).toEqual([[], 1]);
+    db.tables.spaces = db.rows("spaces").filter((x) => x.name !== "Crew");
+    db.tables.space_members = db.rows("space_members").filter((m) => db.rows("spaces").some((x) => x.id === m.space_id));
+  }
+
+  it.each([
+    ["the line drops", { error: { message: "TypeError: Failed to fetch" }, status: 0 }],
+    ["the server is too slow to answer", { error: { message: "upstream request timeout" }, status: 504 }],
+  ])("%s right after a space that had waited was made: everything in it still arrives", async (_, lost) => {
+    await waitedForRoom();
+    const save = db.hook!;
+    let tries = 0;
+    db.hook = (c) => {
+      const done = save(c);
+      return done && ++tries === 1 ? lost : done;
+    };
+    await sync.syncNow();
+    stillHere();
+    await sync.syncNow(); // too early for another upload in the second case: only a download
+    stillHere();
+    vi.setSystemTime(Date.now() + 60_000);
+    await sync.syncNow();
+    expect(tries).toBe(2);
+    inTheAccount();
+    stillHere();
+  });
+
+  it("a new name an older version of the app wrote down is only a new name too", async () => {
+    makesSpaces(db);
+    db.rows("spaces").push({ ...shared, owner_id: U });
+    db.rows("space_members").push({ ...inShared, role: "owner" });
+    const local = { ...flat, name: "Our flat" };
+    await boot(linked({ spaces: [space, local], cloud: { userId: U, me: { [S]: MY, [FLAT]: inShared.id } } }), [{ kind: "space", id: FLAT, op: "put" }]);
+    expect(db.rows("spaces").map((x) => x.name)).toEqual(["Home", "Our flat"]);
+    expect(db.calls.some((c) => c.table === "space_members" && c.action !== "select")).toBe(false); // and nothing in it goes up again
+    expect([names(), outbox(), heldOps()]).toEqual([["Home", "Our flat"], [], []]);
   });
 
   it("names its spaces in every read, so the database only looks at this account's rows (WCW-094)", async () => {

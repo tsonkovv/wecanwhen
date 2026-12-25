@@ -13,7 +13,6 @@ const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
 
 const U = '00000000-0000-4000-8000-000000000001'; // Pat, new account
 const PERSONAL = '00000000-0000-4000-8000-0000000000c1';
-const COUPLE = '00000000-0000-4000-8000-0000000000c2';
 
 (async () => {
   const b = await chromium.launch();
@@ -29,11 +28,11 @@ const COUPLE = '00000000-0000-4000-8000-0000000000c2';
     profiles: { id: U, display_name: 'Pat', currency: 'EUR' },
     spaces: [
       { id: PERSONAL, name: 'Personal', kind: 'personal', owner_id: U, created_at: '2026-12-14T10:00:00Z' },
-      ...(created ? [{ id: COUPLE, name: created.p_name, kind: created.p_kind, owner_id: U, created_at: '2026-12-14T10:01:00Z' }] : []),
+      ...(created ? [{ id: created.p_id, name: created.p_name, kind: created.p_kind, owner_id: U, created_at: '2026-12-14T10:01:00Z' }] : []),
     ],
     space_members: [
       { id: '00000000-0000-4000-8000-0000000000d1', space_id: PERSONAL, user_id: U, display_name: 'Pat', role: 'owner' },
-      ...(created ? [{ id: '00000000-0000-4000-8000-0000000000d2', space_id: COUPLE, user_id: U, display_name: 'Pat', role: 'owner' }] : []),
+      ...(created ? [{ id: '00000000-0000-4000-8000-0000000000d2', space_id: created.p_id, user_id: U, display_name: 'Pat', role: 'owner' }] : []),
     ],
   });
   const cors = { 'access-control-allow-origin': '*' };
@@ -52,7 +51,7 @@ const COUPLE = '00000000-0000-4000-8000-0000000000c2';
     }
     if (path === '/auth/v1/user') return json(route, user);
     if (path.startsWith('/auth/v1/')) return json(route, {}, 404);
-    if (path === '/rest/v1/rpc/create_space') { created = JSON.parse(r.postData()); return json(route, COUPLE); }
+    if (path === '/rest/v1/rpc/save_space') { created = JSON.parse(r.postData()); return json(route, rows().space_members[1].id); }
     if (path.startsWith('/rest/v1/rpc/')) return json(route, null);
     if (path.startsWith('/rest/v1/')) {
       const table = path.split('/').pop();
