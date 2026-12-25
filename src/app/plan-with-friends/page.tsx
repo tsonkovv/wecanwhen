@@ -22,7 +22,7 @@ export default function PlanWithFriends() {
         </p>
         <div className="lp-cta-row">
           <Link href="/t" className="lp-btn">Make a free-time link</Link>
-          <Link href="/app?for=friends" className="lp-btn lp-btn-ghost">Plan with your group</Link>
+          <Link prefetch={false} href="/app?for=friends" className="lp-btn lp-btn-ghost">Plan with your group</Link>
         </div>
         <div className="lp-intro-pic">
           <PollCard

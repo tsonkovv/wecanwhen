@@ -78,7 +78,7 @@ export function PricingPlans() {
               The pricing dispatch (2026-12-19) said "2 shared spaces up to 4": the second holds 2, so both sizes are named. */}
           <p className="lp-free-line">{t("{spaces} shared spaces: one for up to {big} people, one for {small}. Free forever.", FREE)}</p>
         </>}
-        go={<Link href="/app" className="lp-btn lp-btn-ghost" onClick={() => notePlanPick("free")}>{t("Start free")}</Link>}>
+        go={<Link prefetch={false} href="/app" className="lp-btn lp-btn-ghost" onClick={() => notePlanPick("free")}>{t("Start free")}</Link>}>
         <Inside of={[t("Shared calendar & Find time"), t("Paint your shifts on the calendar"), t("Polls & plans, with who’s in"), t("Shopping lists, to-dos, chores & notes"), t("Expense splitting, by item too"), t("Photo of the day")]} />
       </PlanCard>
 
@@ -96,7 +96,7 @@ export function PricingPlans() {
           </p>
         </>}
         /* WCW-184: the plan picked here travels through sign-up to checkout (?plan=, domain/planIntent.ts). */
-        go={<Link href={proHref(annual ? "annual" : "monthly")} className="lp-btn lp-btn-pro" onClick={() => notePlanPick(annual ? "annual" : "monthly")}>
+        go={<Link prefetch={false} href={proHref(annual ? "annual" : "monthly")} className="lp-btn lp-btn-pro" onClick={() => notePlanPick(annual ? "annual" : "monthly")}>
           {annual ? t("Get Pro yearly") : t("Get Pro monthly")}
         </Link>}>
         <div className="lp-toggle" role="group" aria-label={t("Billing period")}>
@@ -135,7 +135,7 @@ export function PricingPlans() {
             <h3 id="lp-gift-title">{t("Give Pro")}</h3>
             <p>{t("Gift a year of time together. You pay once; they pick their shared space, and everyone in it gets Pro. Nothing renews, nothing to cancel.")}</p>
           </div>
-          <Link href="/app/gift" className="lp-btn lp-btn-ghost"><Go>{t("Give Pro as a gift")}</Go></Link>
+          <Link prefetch={false} href="/app/gift" className="lp-btn lp-btn-ghost"><Go>{t("Give Pro as a gift")}</Go></Link>
         </aside>
       )}
     </div>
