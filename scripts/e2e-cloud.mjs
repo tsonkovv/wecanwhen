@@ -7,7 +7,7 @@
  * Each suite intercepts Supabase and Stripe: no real project, account or payment is used.
  * `npm run e2e` covers the on-device build; this covers what only exists with accounts on
  * (sign-up first run, sign-in, joining, account data, Pro purchase, photo of the day, voting from a poll link,
- * notification choices).
+ * notification choices, the app open in two windows).
  */
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
@@ -40,6 +40,7 @@ for (const [name, file] of [
   ["PostHog EU, consent first (off build: nothing loads)", "e2e/posthog.cjs"],
   ["profile pictures: free set, night prints with Pro", "e2e/avatars.cjs"],
   ["notification preference centre: follow my sleep, at most, one-tap mute, per-type counts", "e2e/notify-centre.cjs"],
+  ["two windows on one device: nothing gets lost, everything goes up once", "e2e/two-windows.cjs"],
 ]) {
   // WCW-189: with the contextual triggers on (the default) the D93 welcome/open sheets are off;
   // pro-moments.cjs checks the rollback build (NEXT_PUBLIC_PRO_TRIGGERS=off), pro-triggers.cjs the default.

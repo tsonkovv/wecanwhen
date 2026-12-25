@@ -18,19 +18,22 @@ fi
 eval "$($SB status -o env | sed 's/^/export SB_/')"
 API="$SB_API_URL"; PUB="$SB_PUBLISHABLE_KEY"; SECRET="$SB_SERVICE_ROLE_KEY"
 
-# Fresh fictional test users each run (no real people or data).
-PGOPTIONS="-c client_min_messages=warning" PGPASSWORD=postgres psql -q -h 127.0.0.1 -p 54322 -U postgres postgres -c "
-  do \$\$ declare r record; begin
-    for r in select tablename from pg_tables where schemaname = 'public' loop
-      execute format('truncate public.%I cascade', r.tablename);
-    end loop;
-  end \$\$;
-  delete from auth.users where email like 'e2e-%@example.test';" >/dev/null
+# Fresh fictional test users for each test (no real people or data): the spaces one of them leaves behind
+# would use up the two shared spaces Free has room for.
 PASS="local-only-$RANDOM$RANDOM"
-for u in alex sam; do
-  curl -sf -o /dev/null -X POST "$API/auth/v1/admin/users" -H "apikey: $SECRET" -H "Authorization: Bearer $SECRET" \
-    -H 'content-type: application/json' -d "{\"email\":\"e2e-$u@example.test\",\"password\":\"$PASS\",\"email_confirm\":true}"
-done
+fresh_users() {
+  PGOPTIONS="-c client_min_messages=warning" PGPASSWORD=postgres psql -q -h 127.0.0.1 -p 54322 -U postgres postgres -c "
+    do \$\$ declare r record; begin
+      for r in select tablename from pg_tables where schemaname = 'public' loop
+        execute format('truncate public.%I cascade', r.tablename);
+      end loop;
+    end \$\$;
+    delete from auth.users where email like 'e2e-%@example.test';" >/dev/null
+  for u in alex sam; do
+    curl -sf -o /dev/null -X POST "$API/auth/v1/admin/users" -H "apikey: $SECRET" -H "Authorization: Bearer $SECRET" \
+      -H 'content-type: application/json' -d "{\"email\":\"e2e-$u@example.test\",\"password\":\"$PASS\",\"email_confirm\":true}"
+  done
+}
 
 # Pro shows as on (display only: the server still checks what a space may do), as the budget is part of it.
 NEXT_PUBLIC_PRO_PREVIEW=1 NEXT_PUBLIC_COSTS_TOGETHER=beta NEXT_PUBLIC_SUPABASE_URL="$API" NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY="$PUB" npm run build:release >/dev/null
@@ -41,6 +44,7 @@ sleep 1
 
 # Local stack and site are on localhost: keep any HTTPS proxy out of the way.
 for t in ${@:-sync costs-two budget-two}; do
+  fresh_users
   env -u HTTPS_PROXY -u https_proxy -u HTTP_PROXY -u http_proxy \
     BASE_URL=http://localhost:3100 SB_URL="$API" SB_KEY="$PUB" \
     E2E_A=e2e-alex@example.test E2E_B=e2e-sam@example.test E2E_PASSWORD="$PASS" \

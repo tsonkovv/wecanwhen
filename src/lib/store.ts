@@ -114,6 +114,8 @@ export const emptyState = (): State => ({
 });
 
 let state: State | null = null;
+/** The stored copy as this window last read or wrote it. Anything else in storage came from another window (WCW-233). */
+let known: string | null = null;
 const listeners = new Set<() => void>();
 
 /**
@@ -128,6 +130,7 @@ function load(): State {
   try {
     raw = localStorage.getItem(KEY);
   } catch {}
+  known = raw;
   if (!raw) return emptyState();
   let parsed: unknown;
   try {
@@ -167,6 +170,26 @@ function load(): State {
 
 function get(): State {
   if (!state) state = load();
+  return state;
+}
+
+let othersSaved: (() => void) | null = null;
+/** Runs when another window's save was read, before anything is built on it (sync.ts puts back what it lacks). */
+export function onOthersSave(fn: () => void) { othersSaved = fn; }
+
+/**
+ * The data, with what another window of the app saved a moment ago. Windows hear of each other's saves
+ * only a little later, so whoever is about to write reads it this way first (WCW-233).
+ */
+export function latestState(): State {
+  const here = get();
+  if (stateSaveFailed) return here; // newer than what is stored
+  let raw: string | null = null;
+  try { raw = localStorage.getItem(KEY); } catch {}
+  if (raw === null || raw === known) return here;
+  state = load();
+  othersSaved?.();
+  listeners.forEach((l) => l());
   return state;
 }
 
@@ -220,7 +243,9 @@ export function onRetrySave(fn: () => void) {
 /** Tries to save the current state again. Returns true when it is now stored. */
 function persist(next: State): boolean {
   try {
-    localStorage.setItem(KEY, JSON.stringify(next));
+    const json = JSON.stringify(next);
+    localStorage.setItem(KEY, json);
+    known = json;
     setSaveFailed(false);
     return true;
   } catch (err) {
@@ -290,17 +315,14 @@ export function getState(): State {
 }
 
 function update(fn: (s: State) => Partial<State>) {
-  const s = get();
+  const s = latestState();
   set({ ...s, ...fn(s) });
 }
 
-function subscribe(cb: () => void) {
+export function subscribe(cb: () => void) {
   listeners.add(cb);
   const onStorage = (e: StorageEvent) => {
-    if (e.key === KEY) {
-      state = load();
-      cb();
-    }
+    if (e.key === KEY) latestState(); // tells every screen, this one too
   };
   window.addEventListener("storage", onStorage);
   return () => {

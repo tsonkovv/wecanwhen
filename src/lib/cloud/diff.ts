@@ -31,6 +31,11 @@ export interface Op {
    * name doesn't bring it back (WCW-235). Without it: a new space, or a change from an older version.
    */
   edit?: boolean;
+  /**
+   * Tells this change from an earlier or a later one to the same row, in every window of the app (WCW-233).
+   * Later ones sort last. Changes left waiting by an older version have none.
+   */
+  n?: string;
 }
 
 /** What a change still has to say when a newer one to the same row takes its place in the queue. */
@@ -59,6 +64,8 @@ export const COLLECTIONS: Record<ItemKind, keyof CloudData> = {
 export const ORDER: OpKind[] = ["profile", "space", "member", "poll", "event", "availability", "task", "shopping", "note", "expense", "settlement", "budget", "activity", "mealTemplate", "meal"];
 
 export const opKey = (o: Pick<Op, "kind" | "id">) => `${o.kind}:${o.id}`;
+/** Names this very change, not only its row. */
+export const opMark = (o: Op) => `${opKey(o)} ${o.n ?? ""}`;
 
 export function diffState(prev: State, next: State): Op[] {
   const ops: Op[] = [];
@@ -184,11 +191,13 @@ export function mergePending(cloud: CloudData, local: State, queue: Op[]): Cloud
     ...localOnlySpaces,
   ];
 
+  // a space deleted here goes with everything in it, also while the deletion waits to go up
+  const gone = (spaceId: string) => pending.get(opKey({ kind: "space", id: spaceId }))?.op === "del";
   for (const kind of Object.keys(COLLECTIONS) as ItemKind[]) {
     const key = COLLECTIONS[kind];
     const cloudItems = cloud[key] as { id: string; spaceId: string }[];
     const localItems = local[key] as { id: string; spaceId: string }[];
-    const merged = cloudItems.filter((x) => pending.get(opKey({ kind, id: x.id }))?.op !== "del");
+    const merged = cloudItems.filter((x) => pending.get(opKey({ kind, id: x.id }))?.op !== "del" && !gone(x.spaceId));
     const index = new Map(merged.map((x, i) => [x.id, i]));
     for (const x of localItems) {
       const p = pending.get(opKey({ kind, id: x.id }));
