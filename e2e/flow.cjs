@@ -1,5 +1,6 @@
 const { chromium, devices } = require('playwright');
 const { quiet } = require('./quiet-guide.cjs');
+const { appCached } = require('./offline-ready.cjs');
 const B = process.env.BASE_URL || 'http://localhost:3100';
 const out = process.env.SCREENSHOT_DIR || require('path').join(__dirname, '../docs/screenshots');
 require('fs').mkdirSync(out, { recursive: true });
@@ -227,9 +228,8 @@ const tick = async (loc) => { await loc.evaluate((e) => e.scrollIntoView({ block
   ok(await vis('h1:has-text("Pat")'), 'data persists after reload');
   await p.screenshot({ path: `${out}/app-today.png`, fullPage: true });
 
-  // Offline
-  await p.evaluate(() => navigator.serviceWorker.ready);
-  await p.waitForTimeout(1000);
+  // Offline: the app was opened on this device, so the worker keeps all of it (WCW-225)
+  ok(await appCached(p) === true, 'the app is cached for offline use');
   await ctx.setOffline(true);
   await p.goto(B + '/app/calendar');
   ok(await vis('h1:has-text("Calendar")'), 'offline: calendar opens from cache');
