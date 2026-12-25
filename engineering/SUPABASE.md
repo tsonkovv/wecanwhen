@@ -36,7 +36,9 @@ The app works on its own copy and syncs when it can. Every window of the app on 
 | `wcw-outbox-done-v1` | ids of what was dealt with in the last minute, so that no window sends it again (WCW-D146) |
 | `wcw-sync-awake` | a time: the window that syncs just now is awake (WCW-D146) |
 
-Before you change any of them in code, read what is stored (`latestState()`, `reread()`, `catchUp()`): another window may have been there. The rules are WCW-D52, D144, D145 and D146; two windows are tested in `src/lib/cloud/sync.test.ts` and `e2e/two-windows.cjs`.
+Before you change any of them in code, read what is stored (`latestState()`, `reread()`, `catchUp()`): another window may have been there. The rules are WCW-D52, D144, D145, D146 and D149; two windows are tested in `src/lib/cloud/sync.test.ts` and `e2e/two-windows.cjs`.
+
+A waiting change says whether its row was there before (`edit`) and which cost it corrects (`corrects`). An `edit` goes up as an update, never as an upsert: an upsert would make again what somebody deleted meanwhile (WCW-D149). So a new kind of thing writes its row with `write()` in `apply()`, and gets a line in `CHANGES` in `sync.test.ts`.
 
 ## Sign-in (client: PR #10, `src/lib/cloud/`)
 Email **one-time code** (`signInWithOtp` → `verifyOtp`, type `email`). We use a code rather than a magic link because a link opens in Safari, outside the installed iPhone app, so the person would not end up signed in inside the app.

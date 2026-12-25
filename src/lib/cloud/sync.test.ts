@@ -170,9 +170,9 @@ describe("diff and outbox", () => {
     tasks: [{ id: "t1", spaceId: S, title: "Bins", done: false, createdAt: 0 }],
   });
 
-  it("emits a put for changed rows and a del for removed rows", () => {
+  it("emits a put for changed rows, saying which were there before, and a del for removed rows", () => {
     const next = { ...base, tasks: [{ ...base.tasks[0], done: true }, { id: "t2", spaceId: S, title: "Dishes", done: false, createdAt: 0 }] };
-    expect(diffState(base, next)).toEqual([{ kind: "task", id: "t1", op: "put" }, { kind: "task", id: "t2", op: "put" }]);
+    expect(diffState(base, next)).toEqual([{ kind: "task", id: "t1", op: "put", edit: true }, { kind: "task", id: "t2", op: "put" }]);
     expect(diffState(next, { ...next, tasks: [] })).toEqual([{ kind: "task", id: "t1", op: "del" }, { kind: "task", id: "t2", op: "del" }]);
   });
 
@@ -199,12 +199,12 @@ describe("diff and outbox", () => {
     const added = { ...withPoll, polls: [{ ...poll, options: [...poll.options, { id: "c", label: "Thai", votes: ["me"] }] }] };
     const voted = { ...withPoll, polls: [{ ...poll, options: [{ ...poll.options[0], votes: ["me"] }, poll.options[1]] }] };
     const edited = { ...withPoll, polls: [{ ...poll, options: [poll.options[0]] }] };
-    expect(diffState(withPoll, added)).toEqual([{ kind: "poll", id: "p1", op: "put" }]);
-    expect(diffState(withPoll, voted)).toEqual([{ kind: "poll", id: "p1", op: "put" }]);
-    expect(diffState(withPoll, edited)).toEqual([{ kind: "poll", id: "p1", op: "put", prune: true }]);
+    const put = { kind: "poll", id: "p1", op: "put", edit: true } as const;
+    expect(diffState(withPoll, added)).toEqual([put]);
+    expect(diffState(withPoll, voted)).toEqual([put]);
+    expect(diffState(withPoll, edited)).toEqual([{ ...put, prune: true }]);
     // a vote after an edit that hasn't uploaded yet keeps the removal
-    const q = enqueue(enqueue([], diffState(withPoll, edited)), [{ kind: "poll", id: "p1", op: "put" }]);
-    expect(q).toEqual([{ kind: "poll", id: "p1", op: "put", prune: true }]);
+    expect(enqueue(diffState(withPoll, edited), [put])).toEqual([{ ...put, prune: true }]);
   });
 
   it("a new name for a space is an edit, but a new space stays new until it is up (WCW-235)", () => {
@@ -215,6 +215,17 @@ describe("diff and outbox", () => {
     expect(made).toEqual([{ kind: "space", id: S, op: "put" }]);
     expect(enqueue(made, diffState(base, renamed))).toEqual([{ kind: "space", id: S, op: "put" }]);
     expect(enqueue(diffState(base, renamed), diffState(renamed, base))).toEqual([{ kind: "space", id: S, op: "put", edit: true }]);
+  });
+
+  it("one cost gone and one new in the same step is a correction, and nothing else is (WCW-234)", () => {
+    const has = (key: "expenses" | "notes", ...ids: string[]) => ({ ...base, [key]: ids.map((id) => ({ id, spaceId: S })) });
+    const corrected = (a: State, b: State) => diffState(a, b).flatMap((o) => (o.corrects ? [[o.id, o.corrects]] : []));
+    expect(corrected(has("expenses", "a"), has("expenses", "b"))).toEqual([["b", "a"]]);
+    for (const [a, b] of [[["a", "b"], ["c"]], [["a"], ["b", "c"]]]) expect(corrected(has("expenses", ...a), has("expenses", ...b))).toEqual([]); // a backup put back
+    expect(corrected(has("notes", "a"), has("notes", "b"))).toEqual([]);
+    const list = diffState(has("expenses", "a"), has("expenses", "b"));
+    expect(enqueue(list, list)).toEqual(list); // read once more from another window, it says the same
+    expect(enqueue([list[1]], [list[0]])).toEqual([list[1], list[0]]);
   });
 
   it("export of the whole device becomes an import queue", () => {
@@ -269,7 +280,12 @@ interface Call { table: string; action: string; payload?: unknown; filters: [str
 /** True when this text stands anywhere in what is sent. */
 const says = (v: unknown, text: string): boolean => v === text || (!!v && typeof v === "object" && Object.values(v).some((x) => says(x, text)));
 
-/** Just enough of supabase-js for sync.ts: tables in memory, the two poll/event foreign keys enforced. */
+/** What a row belongs to, as the database knows it: its column, and the table that has to have it. */
+const BELONGS: Record<string, [string, string]> = {
+  events: ["from_poll_id", "polls"], polls: ["event_id", "events"], poll_options: ["poll_id", "polls"], poll_votes: ["option_id", "poll_options"], event_responses: ["event_id", "events"], expense_thanks: ["expense_id", "expenses"],
+};
+
+/** Just enough of supabase-js for sync.ts: tables in memory, the foreign keys of polls and plans enforced. */
 class FakeDb {
   tables: Record<string, Row[]> = {};
   calls: Call[] = [];
@@ -291,10 +307,9 @@ class FakeDb {
 
   rows(table: string) { return (this.tables[table] ??= []); }
   fkError(table: string, row: Row): Res | null {
-    const fail = { error: { code: "23503", message: `insert or update on table "${table}" violates foreign key constraint` }, status: 409 };
-    if (table === "events" && row.from_poll_id && !this.rows("polls").some((p) => p.id === row.from_poll_id)) return fail;
-    if (table === "polls" && row.event_id && !this.rows("events").some((e) => e.id === row.event_id)) return fail;
-    return null;
+    const [column, parent] = BELONGS[table] ?? [];
+    if (!column || !row[column] || this.rows(parent).some((x) => x.id === row[column])) return null;
+    return { error: { code: "23503", message: `insert or update on table "${table}" violates foreign key constraint` }, status: 409 };
   }
   run(q: Query): Res {
     const call: Call = { table: q.table, action: q.action, payload: q.payload, filters: q.filters };
@@ -701,6 +716,7 @@ describe("sync engine (WCW-036)", () => {
     store.actions.sortExpense(id, undefined);
     await sync.syncNow();
     expect(sorted()).toEqual([{ category: "groceries" }, { category: null }]);
+    expect(db.calls.filter((c) => c.table === "save_expense")).toHaveLength(2); // each cost is written once
     expect(outbox()).toEqual([]);
   });
 
@@ -1127,6 +1143,311 @@ describe("sync engine (WCW-036)", () => {
     expect([names(), outbox(), heldOps()]).toEqual([["Home", "Our flat"], [], []]);
   });
 
+  /* ---- what somebody deleted stays deleted (WCW-234) ---- */
+
+  const X = "00000000-0000-4000-8000-0000000000d1";
+  const HIS_VERSION = "00000000-0000-4000-8000-0000000000d2";
+  const online = (is: boolean) => vi.stubGlobal("navigator", { onLine: is });
+  const evening = { starts_at: "2026-12-20T18:00:00Z", ends_at: "2026-12-20T20:00:00Z" };
+  const dinner = (more: Row = {}): Row => ({ id: X, space_id: S, title: "Dinner", paid_by: JAMIE, currency: "EUR", total_minor: 5_000, spent_on: "2026-12-13", category: null, ...more });
+  /** Somebody else deletes it, in the cloud, with what belongs to it. */
+  const somebodyDeletes = (table: string, id = X) => {
+    db.tables[table] = db.rows(table).filter((r) => r.id !== id);
+    for (const t of ["poll_options", "event_responses"]) db.tables[t] = db.rows(t).filter((r) => r.poll_id !== id && r.event_id !== id);
+  };
+  /** The device has what is in the cloud, and then no connection. */
+  async function bootThenOffline() {
+    await boot(linked({ tasks: [] }));
+    withCosts();
+    online(false);
+  }
+  const status = () => {
+    let now!: ReturnType<typeof sync.useSyncStatus>;
+    renderToString(createElement(() => { now = sync.useSyncStatus(); return null; }));
+    return now;
+  };
+  async function backOnline() {
+    online(true);
+    await sync.syncNow();
+    const first = status();
+    await sync.syncNow(); // and nothing is left for later
+    expect([outbox(), heldOps()]).toEqual([[], []]);
+    return first;
+  }
+
+  const CHANGES = [
+    ["a plan", "events", "events", { title: "Cinema", all_day: false, ...evening }, () => store.actions.put("events", { ...store.getState().events[0], title: "Theatre" })],
+    ["free time", "availability", "availability", { member_id: MY, status: "free", ...evening }, () => { const a = store.getState().availability[0]; store.actions.swapAvailability([X], [{ ...a, status: "busy" }]); }],
+    ["a to-do", "tasks", "tasks", { title: "Bins", done: false }, () => store.actions.toggleTask(X)],
+    ["something on the list", "shopping", "shopping_items", { title: "Milk", done: false }, () => store.actions.toggleShopping(X)],
+    ["a note", "notes", "notes", { body: "Passports" }, () => store.actions.editNote(X, "Passports are in the drawer")],
+    ["a poll", "polls", "polls", { question: "Pizza?" }, () => store.actions.toggleVote(X, "o1", "me")],
+    ["an answer to a plan", "events", "events", { title: "Cinema", all_day: false, ...evening }, () => store.actions.answerEvent(X, "me", "going")],
+    ["a planned dinner", "meals", "meals", mealRow({ id: X, spaceId: S, eventId: HIS_VERSION, date: "2026-12-20", title: "Goulash", portions: [{ memberId: "me", n: 1 }], ingredients: [], listed: 0, createdAt: 0 }, { [S]: MY }), () => store.actions.editMeal(X, { kcal: 600 })],
+    ["a dish of our own", "mealTemplates", "meal_templates", mealTemplateRow({ id: X, spaceId: S, title: "Soup", ingredients: [], serves: 2, createdAt: 0 }), () => { store.actions.saveMealTemplate({ ...store.getState().mealTemplates[0], title: "Fish soup" }); }],
+    ["a cost", "expenses", "expenses", dinner(), () => { store.actions.sortExpense(X, "groceries"); store.actions.thankFor(X, true); }],
+  ] as const;
+  /** It is there, and then changed on this device without a connection. */
+  async function changeOffline(key: (typeof CHANGES)[number][1], table: string, row: object, change: () => void) {
+    db.tables[table] = [{ created_at: "2026-12-10T10:00:00Z", ...row, id: X, space_id: S }];
+    db.tables.poll_options = [{ id: "o1", poll_id: X, space_id: S, label: "Fri", position: 0 }, { id: "o2", poll_id: X, space_id: S, label: "Sat", position: 1 }];
+    vi.stubEnv("NEXT_PUBLIC_WECANEAT", "beta"); // or planned dinners stay on the device, and
+    vi.stubEnv("NEXT_PUBLIC_COSTS_TOGETHER", "beta"); // a thank-you too
+    await bootThenOffline();
+    vi.unstubAllEnvs();
+    expect(store.getState()[key].map((x) => x.id)).toEqual([X]);
+    const before = store.getState()[key][0];
+    change();
+    expect(store.getState()[key][0]).not.toEqual(before);
+  }
+
+  it.each(CHANGES)("%s changed offline while somebody deletes it: it doesn't come back", async (_, key, table, row, change) => {
+    await changeOffline(key, table, row, change);
+    somebodyDeletes(table);
+    expect(await backOnline()).toMatchObject({ phase: "synced", error: undefined }); // nothing to complain about
+    expect([db.rows(table), store.getState()[key]]).toEqual([[], []]);
+  });
+
+  it.each(CHANGES)("%s changed, and deleted by somebody a moment before that gets there: it doesn't come back either", async (_, key, table, row, change) => {
+    await changeOffline(key, table, row, change);
+    let isGone = false;
+    withCosts((c) => {
+      if (isGone || c.table !== table || c.action === "select") return;
+      isGone = true;
+      somebodyDeletes(table);
+    });
+    await backOnline();
+    expect([db.rows(table), store.getState()[key]]).toEqual([[], []]);
+  });
+
+  it.each(CHANGES)("%s changed offline, and still there: the change gets there, and nothing else of its kind changes", async (_, key, table, row, change) => {
+    await changeOffline(key, table, row, change);
+    const { doneBy: _who, doneAt: _when, ...mine } = store.getState()[key][0] as object & { doneBy?: string; doneAt?: number }; // the database writes who and when itself
+    void [_who, _when];
+    const neighbour = { ...db.rows(table)[0], id: HIS_VERSION };
+    db.rows(table).push({ ...neighbour });
+    await backOnline();
+    expect(store.getState()[key].find((x) => x.id === X)).toEqual(mine);
+    expect(db.rows(table).filter((r) => r.id !== X)).toEqual([neighbour]);
+  });
+
+  it("a change the database refuses for what it says isn't sent once more another way", async () => {
+    db.tables.notes = [{ id: X, space_id: S, body: "Passports", created_at: "2026-12-10T10:00:00Z" }];
+    await boot(linked({ tasks: [] }));
+    db.hook = (c) => (c.table === "notes" && c.action !== "select" ? { error: { code: "23514", message: "Too long" }, status: 400 } : undefined);
+    store.actions.editNote(X, "Passports are in the drawer");
+    await sync.syncNow();
+    expect(db.calls.filter((c) => c.table === "notes" && c.action !== "select").map((c) => c.action)).toEqual(["update"]);
+    expect(status()).toMatchObject({ phase: "error", error: "Too long" });
+  });
+
+  it("a change this account may not make is refused aloud, and the shared version comes back", async () => {
+    db.tables.notes = [{ id: X, space_id: S, body: "Passports", created_at: "2026-12-10T10:00:00Z" }];
+    await boot(linked({ tasks: [] }));
+    // the database changes nothing, and says why only when it is asked to write the whole row
+    db.hook = (c) => (c.table !== "notes" ? undefined : c.action === "update" ? { data: [] } : c.action === "upsert" ? { error: { code: "42501", message: "Not yours to change" }, status: 403 } : undefined);
+    store.actions.editNote(X, "Passports are in the drawer");
+    await sync.syncNow();
+    expect(status()).toMatchObject({ phase: "error", error: "Not yours to change", pending: 0 });
+    expect(store.getState().notes.map((x) => x.text)).toEqual(["Passports"]);
+  });
+
+  it("a vote waits when the answers of its poll can't be reached", async () => {
+    db.tables.polls = [{ id: X, space_id: S, question: "Pizza?", created_at: "2026-12-10T10:00:00Z" }];
+    db.tables.poll_options = [{ id: "o1", poll_id: X, space_id: S, label: "Fri", position: 0 }, { id: "o2", poll_id: X, space_id: S, label: "Sat", position: 1 }];
+    await boot(linked({ tasks: [] }));
+    db.hook = (c) => (c.table === "poll_options" && c.action === "upsert" ? { error: { message: "TypeError: Failed to fetch" }, status: 0 } : undefined);
+    store.actions.toggleVote(X, "o1", "me");
+    await sync.syncNow();
+    expect([outbox().map((o) => o.id), db.rows("poll_votes")]).toEqual([[X], []]);
+    db.hook = null;
+    await backOnline();
+    expect(db.rows("poll_votes")).toMatchObject([{ option_id: "o1", member_id: MY }]);
+  });
+
+  it("a correction waits when nobody answers whether the old cost is still there", async () => {
+    db.tables.expenses = [dinner()];
+    await boot(linked());
+    withCosts((c) => (c.table === "expenses" && c.action === "select" && c.filters.some(([, col]) => col === "id") ? { error: { message: "TypeError: Failed to fetch" }, status: 0 } : undefined));
+    store.actions.replaceExpense(X, cost({ title: "Dinner", totalMinor: 5_500 }));
+    await sync.syncNow();
+    expect([outbox().length, store.getState().expenses.map((x) => x.totalMinor)]).toEqual([2, [5_500]]);
+    withCosts();
+    await backOnline();
+    expect(db.rows("expenses").map((x) => x.total_minor)).toEqual([5_500]);
+  });
+
+  it("what was made and changed without a connection goes up as it is now", async () => {
+    await bootThenOffline();
+    const id = store.actions.addTask(S, "Bins");
+    store.actions.toggleTask(id);
+    await backOnline();
+    expect(db.rows("tasks")).toMatchObject([{ id, title: "Bins", done: true }]);
+  });
+
+  it("Undo brings back what was deleted here, also when that had gone up already", async () => {
+    db.tables.tasks = [{ id: X, space_id: S, title: "Bins", done: false, created_at: "2026-12-10T10:00:00Z" }];
+    await boot(linked({ tasks: [] }));
+    const task = store.getState().tasks[0];
+    store.actions.deleteTask(X);
+    await sync.syncNow();
+    expect(db.rows("tasks")).toEqual([]);
+    store.actions.restore("tasks", task);
+    store.actions.toggleTask(X); // before it went up again
+    await sync.syncNow();
+    expect(db.rows("tasks")).toMatchObject([{ id: X, title: "Bins", done: true }]);
+  });
+
+  it("a plan made from a poll that somebody deleted meanwhile is still made", async () => {
+    const start = Date.parse("2026-12-19T18:00:00Z");
+    await boot(linked());
+    const pollId = store.actions.addPoll(S, "Dinner?", [{ label: "Fri", start, end: start + 3_600_000 }, { label: "Sat" }]);
+    await sync.syncNow();
+    online(false);
+    store.actions.confirmPoll(pollId, store.getState().polls[0].options[0].id);
+    somebodyDeletes("polls", pollId);
+    await backOnline();
+    expect(db.rows("polls")).toEqual([]);
+    expect(db.rows("events")).toMatchObject([{ title: "Dinner", from_poll_id: null }]);
+    expect(store.getState().events.map((e) => e.title)).toEqual(["Dinner"]);
+  });
+
+  it("a plan keeps the poll it was made from when its upload gets lost once", async () => {
+    const start = Date.parse("2026-12-19T18:00:00Z");
+    await boot(linked());
+    const pollId = store.actions.addPoll(S, "Dinner?", [{ label: "Fri", start, end: start + 3_600_000 }, { label: "Sat" }]);
+    let tries = 0;
+    db.hook = (c) => (c.table === "events" && c.action === "upsert" && ++tries === 1 ? { error: { message: "TypeError: Failed to fetch" }, status: 0 } : undefined);
+    store.actions.confirmPoll(pollId, store.getState().polls[0].options[0].id);
+    await sync.syncNow();
+    expect(db.rows("events")).toEqual([]);
+    await backOnline();
+    expect(db.rows("events")).toMatchObject([{ title: "Dinner", from_poll_id: pollId }]);
+  });
+
+  it.each([["", false], [", its category picked before and after that", true]])("a cost corrected offline%s, while somebody deletes it: it doesn't come back as the corrected one", async (_, sorts) => {
+    db.tables.expenses = [dinner()];
+    await bootThenOffline();
+    if (sorts) store.actions.sortExpense(X, "eating");
+    const corrected = store.actions.replaceExpense(X, cost({ title: "Dinner", totalMinor: 5_500 }))!;
+    if (sorts) store.actions.sortExpense(corrected, "groceries");
+    somebodyDeletes("expenses");
+    await backOnline();
+    expect([db.rows("expenses"), store.getState().expenses]).toEqual([[], []]);
+  });
+
+  it("nor when the phone slept over the answer whether the old one is still there", async () => {
+    db.tables.expenses = [dinner()];
+    await bootThenOffline();
+    store.actions.replaceExpense(X, cost({ title: "Dinner", totalMinor: 5_500 }));
+    db.wait = (c) => {
+      if (c.table !== "expenses" || c.action !== "select" || !c.filters.some(([, col]) => col === "id")) return;
+      db.wait = null;
+      vi.setSystemTime(Date.now() + 60 * 60_000);
+      somebodyDeletes("expenses");
+    };
+    await backOnline();
+    expect([db.rows("expenses"), store.getState().expenses]).toEqual([[], []]);
+  });
+
+  it("two people correct the same cost: it counts once", async () => {
+    db.tables.expenses = [dinner()];
+    await bootThenOffline();
+    store.actions.replaceExpense(X, cost({ title: "Dinner", totalMinor: 5_500 }));
+    db.tables.expenses = [dinner({ id: HIS_VERSION, total_minor: 5_600 })];
+    await backOnline();
+    expect(db.rows("expenses").map((x) => x.total_minor)).toEqual([5_600]);
+    expect(store.getState().expenses.map((x) => x.totalMinor)).toEqual([5_600]);
+  });
+
+  it("a cost corrected more than once before it goes up is there once, as it is now", async () => {
+    db.tables.expenses = [dinner()];
+    await bootThenOffline();
+    const second = store.actions.replaceExpense(X, cost({ title: "Dinner", totalMinor: 5_500 }))!;
+    store.actions.sortExpense(second, "eating");
+    store.actions.replaceExpense(second, cost({ title: "Dinner", totalMinor: 5_700 }));
+    await backOnline();
+    expect(db.rows("expenses").map((x) => x.total_minor)).toEqual([5_700]);
+  });
+
+  it("the same for a cost that never went up before", async () => {
+    await bootThenOffline();
+    const first = store.actions.addExpense(cost({ title: "Dinner", totalMinor: 5_000 }));
+    store.actions.replaceExpense(first, cost({ title: "Dinner", totalMinor: 5_500 }));
+    await backOnline();
+    expect(db.rows("expenses").map((x) => x.total_minor)).toEqual([5_500]);
+  });
+
+  it("a correction taken back leaves the cost as it was, and gone if somebody deleted it", async () => {
+    db.tables.expenses = [dinner()];
+    await bootThenOffline();
+    const before = store.getState().expenses[0];
+    const second = store.actions.replaceExpense(X, cost({ title: "Dinner", totalMinor: 5_500 }))!;
+    store.actions.replaceExpense(second, before);
+    await backOnline();
+    expect(db.rows("expenses").map((x) => x.id)).toEqual([X]);
+    online(false);
+    const third = store.actions.replaceExpense(X, cost({ title: "Dinner", totalMinor: 5_500 }))!;
+    store.actions.replaceExpense(third, before);
+    somebodyDeletes("expenses");
+    await backOnline();
+    expect(db.rows("expenses")).toEqual([]);
+  });
+
+  it("a correction the server refuses takes nothing away: the cost stays as it was", async () => {
+    db.tables.expenses = [dinner()];
+    db.tables.expense_shares = [{ space_id: S, expense_id: X, member_id: MY, amount_minor: 5_000 }];
+    await boot(linked());
+    withCosts((c) => (c.table === "save_expense" ? { error: { code: "42501", message: 'new row violates row-level security policy "archived spaces: no new content" for table "expenses"' }, status: 403 } : undefined));
+    store.actions.replaceExpense(X, cost({ title: "Dinner", totalMinor: 5_500 }));
+    await sync.syncNow();
+    expect(outbox()).toEqual([]);
+    expect(db.rows("expenses").map((x) => x.total_minor)).toEqual([5_000]);
+    expect(store.getState().expenses.map((x) => x.totalMinor)).toEqual([5_000]);
+  });
+
+  it("a correction the server refuses leaves another window's change to the old cost alone", async () => {
+    db.tables.expenses = [dinner()];
+    withCosts((c) => (c.table === "save_expense" ? { error: { code: "42501", message: "No" }, status: 403 } : undefined));
+    const both = [{ ...cost({ title: "Dinner", totalMinor: 5_500 }), id: HIS_VERSION }, { ...cost({ title: "Dinner", totalMinor: 5_000, category: "eating" }), id: X }];
+    await boot(linked({ expenses: both }), [{ kind: "expense", id: HIS_VERSION, op: "put", corrects: X }, { kind: "expense", id: X, op: "put", edit: true, sorted: true }]);
+    expect(db.rows("expenses")).toMatchObject([{ id: X, category: "eating" }]);
+    expect(outbox()).toEqual([]);
+  });
+
+  it("a correction the server can't take for now leaves the old cost in the account, and both steps follow later", async () => {
+    db.tables.expenses = [dinner()];
+    await boot(linked());
+    withCosts((c) => (c.table === "save_expense" ? { error: { code: "XX000", message: "internal error" }, status: 400 } : undefined));
+    store.actions.replaceExpense(X, cost({ title: "Dinner", totalMinor: 5_500 }));
+    for (let i = 0; i < sync.UNKNOWN_CAP; i++) {
+      vi.setSystemTime(Date.now() + 10 * 60_000);
+      await sync.syncNow();
+    }
+    expect([outbox().length, heldOps().length]).toEqual([0, 2]);
+    expect(db.rows("expenses").map((x) => x.total_minor)).toEqual([5_000]);
+    expect(store.getState().expenses.map((x) => x.totalMinor)).toEqual([5_500]);
+    withCosts();
+    await backOnline();
+    expect(db.rows("expenses").map((x) => x.total_minor)).toEqual([5_500]);
+  });
+
+  it("a correction that is held back takes the old cost along when it is changed again", async () => {
+    db.tables.expenses = [dinner()];
+    await boot(linked());
+    withCosts((c) => (c.table === "save_expense" ? { error: { code: "XX000", message: "internal error" }, status: 400 } : undefined));
+    const corrected = store.actions.replaceExpense(X, cost({ title: "Dinner", totalMinor: 5_500 }))!;
+    for (let i = 0; i < sync.UNKNOWN_CAP; i++) {
+      vi.setSystemTime(Date.now() + 10 * 60_000);
+      await sync.syncNow();
+    }
+    expect(heldOps()).toHaveLength(2);
+    withCosts();
+    store.actions.sortExpense(corrected, "eating");
+    await vi.waitFor(() => expect([outbox(), heldOps()]).toEqual([[], []])); // on its own, nobody pressed Sync now
+    expect(db.rows("expenses")).toMatchObject([{ id: corrected, total_minor: 5_500, category: "eating" }]);
+  });
+
   it("names its spaces in every read, so the database only looks at this account's rows (WCW-094)", async () => {
     await boot(linked());
     const reads = db.calls.filter((c) => c.action === "select");
@@ -1268,6 +1589,8 @@ describe("two windows on one device (WCW-233)", () => {
   const stored = () => (JSON.parse(storage.get(DATA)!) as State).shopping.map((x) => x.title).sort();
   const up = () => db.rows("shopping_items").map((x) => x.title).sort();
   const tick = (ms = 0) => vi.advanceTimersByTimeAsync(ms);
+  /** The clock moves on, and nobody has heard of anything yet. */
+  const aMomentLater = () => vi.setSystemTime(Date.now() + 1);
   /** Browsers tell the other windows about a save a moment later. */
   const tell = (key: string) => setTimeout(() => windows.forEach((w) => (w.hears.storage ?? []).forEach((f) => f({ key }))), 1);
 
@@ -1662,6 +1985,19 @@ describe("two windows on one device (WCW-233)", () => {
     expect([db.rows("spaces").length, sent("shopping_items", "upsert"), sent("space_members", "insert"), outbox()]).toEqual([1, 0, 0, []]);
   });
 
+  it("nor is it when this window had only just made that space: both windows agree, and stop saving", async () => {
+    const a = await openWindow(), b = await openWindow();
+    offline();
+    const flat = a.store.actions.createSpace("Flat", "household", []);
+    a.store.actions.addShopping(flat, ["Milk"]);
+    await tick(5);
+    b.store.actions.deleteSpace(flat);
+    await tick(10);
+    const saves = vi.spyOn(localStorage, "setItem");
+    await tick(20);
+    expect([spaces(), stored(), list(a), list(b), saves.mock.calls]).toEqual([["Home"], [], [], [], []]);
+  });
+
   it("a sent change that another window's save brings back onto the list is not sent again", async () => {
     const a = await openWindow();
     a.store.actions.addShopping(HOME, ["Milk"]);
@@ -1748,6 +2084,42 @@ describe("two windows on one device (WCW-233)", () => {
     online();
     await tick(1000);
     expect([db.rows("shopping_items")[0].qty, a.store.getState().shopping[0].qty]).toEqual(["8", "8"]);
+  });
+
+  it("something new that another window changes, before it has heard that it isn't up yet, still goes up (WCW-234)", async () => {
+    const a = await openWindow(), b = await openWindow();
+    a.store.actions.addShopping(HOME, ["Milk"]);
+    aMomentLater();
+    storage.set(OUTBOX, "[]"); // the data has reached the other window, the list not yet
+    b.store.actions.toggleShopping(a.store.getState().shopping[0].id);
+    await tick(5000);
+    expect(db.rows("shopping_items")).toMatchObject([{ title: "Milk", done: true }]);
+    expect([list(a), list(b), outbox()]).toEqual([["Milk"], ["Milk"], []]);
+  });
+
+  it("also when that window saves its list once more, before it has heard that it is corrected", async () => {
+    const a = await openWindow(), b = await openWindow();
+    a.store.actions.addShopping(HOME, ["Milk"]);
+    aMomentLater();
+    storage.set(OUTBOX, "[]");
+    b.store.actions.toggleShopping(a.store.getState().shopping[0].id);
+    const unheard = storage.get(OUTBOX)!;
+    await tick(5);
+    expect(storage.get(OUTBOX)).not.toBe(unheard);
+    storage.set(OUTBOX, unheard);
+    void tell(OUTBOX);
+    await tick(5000);
+    expect(db.rows("shopping_items")).toMatchObject([{ title: "Milk", done: true }]);
+  });
+
+  it("something new that is changed right after another window's save left it off the list goes up as new", async () => {
+    const a = await openWindow();
+    await openWindow();
+    a.store.actions.addShopping(HOME, ["Milk"]);
+    storage.set(OUTBOX, "[]");
+    a.store.actions.toggleShopping(a.store.getState().shopping[0].id);
+    await tick(5000);
+    expect(db.rows("shopping_items")).toMatchObject([{ title: "Milk", done: true }]);
   });
 
   it("a new space is made once, whichever window makes it, with everything in it", async () => {

@@ -1072,9 +1072,11 @@ export const actions = {
   /**
    * A changed cost (WCW-069). The database keeps a cost as written (save_expense ignores an id
    * it has), so a change is the old cost taken away and the new one added, in one step.
-   * Returns the new id; Undo is replaceExpense(newId, old) back.
+   * Returns the new id; Undo is replaceExpense(newId, old) back. Undefined when the cost is gone:
+   * somebody changed or deleted it meanwhile, and a new one beside theirs would count twice (WCW-234).
    */
-  replaceExpense(id: string, next: Omit<Expense, "id"> & { id?: string }) {
+  replaceExpense(id: string, next: Omit<Expense, "id"> & { id?: string }): string | undefined {
+    if (!latestState().expenses.some((x) => x.id === id)) return undefined;
     const e = { ...next, id: next.id ?? uid() };
     update((s) => ({ expenses: [...s.expenses.filter((x) => x.id !== id), e] }));
     return e.id;

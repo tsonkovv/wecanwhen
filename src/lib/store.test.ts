@@ -505,6 +505,14 @@ describe("costs on budget lines, and spend goals (WCW-227)", () => {
     expect(budget()).toMatchObject({ monthlyMinor: 135_000, categories: lines, goals: was.goals });
   });
 
+  it("a cost somebody changed or deleted while its form was open is not added a second time (WCW-234)", async () => {
+    const { actions, getState, cost } = await setup();
+    const id = actions.addExpense(cost("Dinner", 5_000));
+    storage.setItem(KEY, JSON.stringify({ ...getState(), expenses: [{ ...cost("Dinner", 5_600), id: "theirs" }] })); // saved by another window a moment ago
+    expect(actions.replaceExpense(id, cost("Dinner", 5_500))).toBeUndefined();
+    expect(getState().expenses.map((e) => [e.id, e.totalMinor])).toEqual([["theirs", 5_600]]);
+  });
+
   it("no goals without a budget", async () => {
     const { actions, budget, sp } = await setup();
     actions.setGoals(sp, [{ id: "1", capMinor: 120_000 }]);

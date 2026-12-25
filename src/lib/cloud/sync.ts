@@ -87,9 +87,10 @@ function reread() {
   latestState();
   let now = known;
   try { if (outboxSaved) now = [QKEY, HKEY, DKEY].map((k) => localStorage.getItem(k)); } catch { /* only this window knows it */ }
-  if (now[0] !== known[0]) queue = parseList(now[0]);
-  if (now[1] !== known[1]) held = parseList(now[1]);
   if (now[2] !== known[2]) done = parseList(now[2]);
+  made = notDone(made.filter(isFresh));
+  if (now[0] !== known[0]) queue = afterMine(parseList(now[0]));
+  if (now[1] !== known[1]) held = parseList(now[1]);
   known = now;
   queue = notDone(queue);
   held = notDone(held);
@@ -99,10 +100,18 @@ function reread() {
  * Two windows can save within the same few milliseconds, and the later save brings back what the earlier one
  * took off the outbox. So nothing that was dealt with goes up again.
  */
-function notDone(ops: Op[]): Op[] {
+function notDone<T extends Op>(ops: T[]): T[] {
   const upTo = new Map<string, string>();
   for (const d of done) if (d.n > (upTo.get(d.key) ?? "")) upTo.set(d.key, d.n);
   return ops.filter((o) => !o.n || o.n > (upTo.get(opKey(o)) ?? ""));
+}
+/**
+ * Another window may change a row before it has heard of a change made here. Its change follows mine all the
+ * same: or something new would count as there already, and never go up (WCW-234).
+ */
+function afterMine(ops: Op[]): Op[] {
+  const mine = new Map(made.map((o) => [opKey(o), o]));
+  return ops.map((o) => { const was = mine.get(opKey(o)); return was ? enqueue([was], [o])[0] : o; });
 }
 /** Says that changes were dealt with. */
 function settle(ops: Op[]) {
@@ -135,10 +144,13 @@ function add(ops: Op[]) {
   if (!ops.length) return;
   reread();
   const n = newMark(), keys = new Set(ops.map(opKey));
-  queue = enqueue(enqueue(queue, held.filter((h) => keys.has(opKey(h)))), ops.map((o) => ({ ...o, n })));
-  held = held.filter((h) => !keys.has(opKey(h)));
+  const isAbout = (o: Op) => keys.has(opKey(o));
+  const again = held.filter((h) => isAbout(h) || held.some((o) => isAbout(o) && isOldOf(o, h)));
+  const before = made.filter(isAbout); // another window's save may have left these off a moment ago
+  queue = enqueue(enqueue(queue, [...again, ...before]), ops.map((o) => ({ ...o, n })));
+  held = held.filter((h) => !again.includes(h));
   saveQueue();
-  made = [...made.filter(isFresh), ...queue.filter((o) => keys.has(opKey(o)))];
+  made = enqueue(made, queue.filter(isAbout));
   left = getState();
 }
 
@@ -228,8 +240,11 @@ function newMark(): string {
 const madeAt = (mark?: string) => parseInt(mark ?? "0", 36) || 0;
 const isWithin = (ms: number, o: Op) => Math.abs(Date.now() - madeAt(o.n)) < ms; // the clock may have been set back
 
-/** Changes made in this window a moment ago, and the data as the last of them left it. */
-let made: Op[] = [];
+/**
+ * Changes made in this window a moment ago, and the data as the last of them left it. One that was changed
+ * again in another window (`past`) doesn't come back.
+ */
+let made: (Op & { past?: boolean })[] = [];
 let left: State | null = null;
 const JUST_NOW = 30_000;
 const isFresh = (o: Op) => isWithin(JUST_NOW, o);
@@ -259,12 +274,13 @@ function catchUp(): State {
     const mine = left;
     const waiting = new Map([...held, ...queue].map((o) => [opKey(o), o.n ?? ""]));
     // the later change to the same thing counts, whichever window made it
-    made = notDone(made.filter(isFresh)).filter((o) => o.n! >= (waiting.get(opKey(o)) ?? ""));
+    made = made.map((o) => (o.n! < (waiting.get(opKey(o)) ?? "") ? { ...o, past: true } : o));
     // and what is in a space that is gone meanwhile went with it
-    const spaces = new Set([...stored.spaces.map((s) => s.id), ...made.filter((o) => o.kind === "space" && o.op === "put").map((o) => o.id)]);
+    const spaces = new Set([...stored.spaces.map((s) => s.id), ...made.filter((o) => o.kind === "space" && o.op === "put" && !o.past).map((o) => o.id)]);
     made = made.filter((o) => { const at = spaceOf(o, mine); return !at || spaces.has(at); });
-    if (made.length) next = { ...stored, ...mergePending(stored, mine, made), ...(made.some((o) => o.kind === "profile") ? { profile: mine.profile } : {}) };
-    lost = made.filter((o) => waiting.get(opKey(o)) !== o.n);
+    const last = made.filter((o) => !o.past);
+    if (last.length) next = { ...stored, ...mergePending(stored, mine, last), ...(last.some((o) => o.kind === "profile") ? { profile: mine.profile } : {}) };
+    lost = last.filter((o) => waiting.get(opKey(o)) !== o.n);
   }
   if (next !== stored && !sameState(stored, next)) replaceState(next);
   queue = enqueue(queue, lost);
@@ -646,11 +662,12 @@ async function flush(c: SupabaseClient): Promise<string | undefined> {
     if (!op || overtaken) break;
     if (isSettling(op)) { schedule(SETTLE); break; }
     const mark = opMark(op);
-    let isHeld = false;
+    let isUp = true, isHeld = false;
     tried.add(mark);
     try {
       if (!isInside(op)) await apply(c, op);
     } catch (e) {
+      isUp = false;
       const err = asSyncError(e);
       reread();
       if (err.kind === "network") throw err;
@@ -681,8 +698,10 @@ async function flush(c: SupabaseClient): Promise<string | undefined> {
     }
     // remove exactly this op: a newer change to the same row queued meanwhile stays
     reread();
-    if (!isHeld) settle([op]);
-    queue = queue.filter((q) => opMark(q) !== mark);
+    const along = isUp ? [] : queue.filter((q) => isOldOf(op, q));
+    if (isHeld) held = enqueue(held, along);
+    else settle([op, ...along]);
+    queue = queue.filter((q) => opMark(q) !== mark && !along.includes(q));
     saveQueue();
   }
   backoffUntil = 0;
@@ -690,14 +709,31 @@ async function flush(c: SupabaseClient): Promise<string | undefined> {
   return refused;
 }
 
+/**
+ * Taking away the cost that `op` corrects. When the correction doesn't go up, neither does this: or the
+ * cost would be gone for everybody (WCW-234).
+ */
+const isOldOf = (op: Op, q: Op) => q.op === "del" && q.id === op.corrects;
+
 /** The database has no such table yet (a migration not applied): PostgREST PGRST205, Postgres 42P01. */
 const missingTable = (e: { message?: string; code?: string } | null, table: string) =>
   !!e && (e.code === "PGRST205" || e.code === "42P01" || (e.message ?? "").includes(table));
 
-const check = <T extends { error: { message?: string; code?: string } | null; status?: number }>(r: T): T => {
+interface Sent { error: { message?: string; code?: string } | null; status?: number }
+const check = <T extends Sent>(r: T): T => {
   if (r.error) throw toError(r.error, r.status);
   return r;
 };
+
+/** What this row belongs to is gone. */
+const isWithoutParent = (r: Sent) => r.error?.code === "23503";
+/** Is it still there? Asked once more when the answer took long: the phone may have slept over it (WCW-234). */
+async function isThere(c: SupabaseClient, table: string, id: string): Promise<boolean> {
+  const ask = async () => !!check(await c.from(table).select("id").eq("id", id)).data?.length;
+  const asked = Date.now();
+  const there = await ask();
+  return there && Date.now() - asked > TURN_WAIT ? ask() : there;
+}
 
 async function apply(c: SupabaseClient, op: Op) {
   const s = getState();
@@ -755,10 +791,28 @@ async function apply(c: SupabaseClient, op: Op) {
   if (op.op === "del") { check(await c.from(table).delete().eq("id", op.id)); return; }
   const item = (s[COLLECTIONS[op.kind]] as { id: string }[]).find((x) => x.id === op.id);
   if (!item) return;
+  /**
+   * Writes the row. A change to what was there before goes up as just that, so it can't bring back what
+   * somebody deleted meanwhile (WCW-234).
+   */
+  let isGone = false;
+  const write = async (row: object): Promise<Sent> => {
+    if (op.edit) {
+      const r = await c.from(table).update(row).eq("id", op.id).select("id");
+      if (r.error || r.data.length) return r;
+      isGone = !(await isThere(c, table, op.id));
+      if (isGone) return r;
+    }
+    return c.from(table).upsert(row); // something new, or not mine to change: then the answer says why
+  };
   switch (op.kind) {
     case "event": {
       const row = eventRow(item as never);
-      check(await c.from(table).upsert(row));
+      const r = await write(row);
+      // The poll it was made from is gone: the plan stands without it.
+      if (isWithoutParent(r)) check(await write({ ...row, from_poll_id: null }));
+      else check(r);
+      if (isGone) return;
       await syncResponses(c, item as CalEvent, me, s);
       // made from a poll: link the poll back now that the event exists (the poll was uploaded first)
       if (row.from_poll_id && s.polls.find((p) => p.id === row.from_poll_id)?.eventId === row.id) {
@@ -768,29 +822,29 @@ async function apply(c: SupabaseClient, op: Op) {
     }
     case "availability": {
       const row = availabilityRow(item as never, me);
-      const r = await c.from(table).upsert(row);
+      const r = await write(row);
       // Database without the label column yet: the free/busy still goes, the name stays here.
       if (r.error && row.label && /label/.test(r.error.message ?? "")) {
         const { label: _l, ...plain } = row;
         void _l;
-        check(await c.from(table).upsert(plain));
+        check(await write(plain));
       } else check(r);
       break;
     }
     case "task": {
       let row: Partial<TaskRow> = taskRow(item as never, me);
-      let r = await c.from(table).upsert(row);
+      let r = await write(row);
       // Database without the detail columns yet (WCW-058 migration not applied). An only-me
       // to-do must never reach the space as a plain, visible one: it waits on this device.
       if (r.error && DETAIL_COLUMNS.some((k) => (r.error?.message ?? "").includes(k))) {
         if (row.is_private) throw new Error("Only-me to-dos wait until the database supports them");
         row = Object.fromEntries(Object.entries(row).filter(([k]) => !(DETAIL_COLUMNS as readonly string[]).includes(k)));
-        r = await c.from(table).upsert(row);
+        r = await write(row);
       }
       // Database without the to-do who-did-what columns yet (WCW-103): the to-do still goes up.
       if (r.error && TASK_WHO_COLUMNS.some((k) => (r.error?.message ?? "").includes(k))) {
         row = Object.fromEntries(Object.entries(row).filter(([k]) => !(TASK_WHO_COLUMNS as readonly string[]).includes(k)));
-        r = await c.from(table).upsert(row);
+        r = await write(row);
       }
       // Database without the reminder column yet (WCW-224): no plain copy goes up, or the next
       // download would turn the reminder into one here too. It waits on this device instead.
@@ -798,17 +852,17 @@ async function apply(c: SupabaseClient, op: Op) {
       if (r.error && row.repeat && /repeat/.test(r.error.message ?? "")) {
         const { repeat: _r, ...plain } = row;
         void _r;
-        check(await c.from(table).upsert(plain));
+        check(await write(plain));
       } else check(r);
       break;
     }
     case "shopping": {
       let row: Partial<ShopRow> = shopRow(item as never);
-      let r = await c.from(table).upsert(row);
+      let r = await write(row);
       // Database without the who-did-what columns yet (WCW-103 migration not applied): the item still goes up.
       if (r.error && SHOP_WHO_COLUMNS.some((k) => (r.error?.message ?? "").includes(k))) {
         row = Object.fromEntries(Object.entries(row).filter(([k]) => !(SHOP_WHO_COLUMNS as readonly string[]).includes(k)));
-        r = await c.from(table).upsert(row);
+        r = await write(row);
       }
       check(r);
       break;
@@ -831,27 +885,38 @@ async function apply(c: SupabaseClient, op: Op) {
     }
     case "meal":
     case "mealTemplate": {
-      const r = op.kind === "meal" ? await c.from("meals").upsert(mealRow(item as never, me)) : await c.from("meal_templates").upsert(mealTemplateRow(item as never));
+      const r = await write(op.kind === "meal" ? mealRow(item as never, me) : mealTemplateRow(item as never));
       if (r.error && (r.error.code === "PGRST205" || r.error.code === "42P01")) throw new Error("Meals wait until the database supports them");
       check(r);
       break;
     }
-    case "note": check(await c.from(table).upsert(noteRow(item as never))); break;
-    case "settlement": check(await c.from(table).upsert(settlementRow(item as never, me))); break;
-    case "expense": await saveExpense(c, item as never, me, !!op.sorted); break;
+    case "note": check(await write(noteRow(item as never))); break;
+    case "settlement": check(await write(settlementRow(item as never, me))); break;
+    case "expense": {
+      // It corrects a cost that is gone: somebody deleted or corrected that one meanwhile.
+      if (op.corrects && !(await isThere(c, table, op.corrects))) return;
+      await saveExpense(c, item as never, me, op);
+      break;
+    }
     case "poll": {
       const { poll, options, votes: allVotes } = pollRows(item as never, me);
       // other account-holders' votes are theirs to change (QA-03): never send or remove them
       const theirs = othersWithAccount(s.spaces.find((x) => x.id === poll.space_id));
       const votes = allVotes.filter((v) => !theirs.has(v.member_id));
-      const first = await c.from("polls").upsert({ ...poll, confirmed_option_id: null, event_id: null }, { ignoreDuplicates: true });
-      // Database without hidden polls yet: the poll still goes up, and this device keeps it hidden.
-      if (first.error && poll.hide_votes && /hide_votes/.test(first.error.message ?? "")) {
-        const { hide_votes: _h, ...plain } = poll;
-        void _h;
-        check(await c.from("polls").upsert({ ...plain, confirmed_option_id: null, event_id: null }, { ignoreDuplicates: true }));
-      } else check(first);
-      if (options.length) check(await c.from("poll_options").upsert(options));
+      if (!op.edit) {
+        const first = await c.from("polls").upsert({ ...poll, confirmed_option_id: null, event_id: null }, { ignoreDuplicates: true });
+        // Database without hidden polls yet: the poll still goes up, and this device keeps it hidden.
+        if (first.error && poll.hide_votes && /hide_votes/.test(first.error.message ?? "")) {
+          const { hide_votes: _h, ...plain } = poll;
+          void _h;
+          check(await c.from("polls").upsert({ ...plain, confirmed_option_id: null, event_id: null }, { ignoreDuplicates: true }));
+        } else check(first);
+      }
+      if (options.length) {
+        const r = await c.from("poll_options").upsert(options);
+        if (isWithoutParent(r)) return; // somebody deleted the poll meanwhile
+        check(r);
+      }
       // A changed poll (WCW-069): options reworded or taken out go, and their votes with them.
       // Only after an edit here: otherwise an answer someone else added meanwhile would go too (WCW-145).
       if (options.length && op.prune) check(await c.from("poll_options").delete().eq("poll_id", poll.id).not("id", "in", `(${options.map((o) => o.id).join(",")})`));
@@ -928,13 +993,13 @@ async function mealsOrNull<T>(c: SupabaseClient, table: "meals" | "meal_template
  * line is the one thing that changes afterwards (WCW-227): written on its own, and only when this
  * device changed it (`sorted`), so nothing else overwrites a line someone else picked meanwhile.
  */
-async function saveExpense(c: SupabaseClient, e: Expense, me: MeMap, sorted: boolean) {
-  if (e.treat || (COSTS_TOGETHER && e.eventId && isUuid(e.eventId))) {
+async function saveExpense(c: SupabaseClient, e: Expense, me: MeMap, op: Op) {
+  if (op.edit) { /* it is there as it was written */ } else if (e.treat || (COSTS_TOGETHER && e.eventId && isUuid(e.eventId))) {
     const r = await c.rpc("save_cost", costArgs(e, me));
     if (r.error && r.error.code === "PGRST202") throw new Error("Treats wait until the database supports them");
     check(r);
   } else check(await c.rpc("save_expense", expenseArgs(e, me)));
-  if (sorted) {
+  if (op.sorted) {
     const r = await c.from("expenses").update({ category: e.category?.slice(0, 64) ?? null }).eq("id", e.id);
     // Database without the column yet: the cost is there, its line stays on this device.
     if (!/category/.test(r.error?.message ?? "")) check(r);
