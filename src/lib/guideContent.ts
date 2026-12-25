@@ -14,7 +14,8 @@ import { msg } from "./i18n/msg";
  *     if it lives on another page, `route`. If the target isn't on screen the card
  *     is simply centred, so a highlight never breaks.
  * Targets available today: nav-today, nav-calendar, nav-spaces, nav-budget, add,
- * settings and log-streak (Today), free-together (Find time page), year-ahead (Don't forget page).
+ * settings and log-streak (Today), free-together (Find time page), year-ahead (Don't forget page),
+ * spend-goals (Budget page: the goals, or the card that says what they come with).
  */
 
 /** First-run tour: one card per place in the tab bar. `{name}` is the person's first name. */
@@ -109,6 +110,14 @@ export const INSTALL_STEPS: Record<InstallBrowser, string[]> = {
  * translation in the language files is used when there is one; new notes may stay English.
  */
 export const RELEASE_NOTES: ReleaseNote[] = [
+  {
+    version: "0.7.0",
+    highlights: [
+      { target: "add", feature: "expenses", title: msg("A receipt for a split bill"), body: msg("Split a cost, then tap Share: a small picture with the amounts and who pays whom, ready for your chat.") },
+      { target: "nav-budget", feature: "expenses", title: msg("A category for every cost"), body: msg("With Pro, a cost finds its category by its name, or you pick one. Add to several at once to catch up with the month.") },
+      { route: "/app/budget", target: "spend-goals", feature: "expenses", title: msg("Spend goals"), body: msg("With Pro, pick an amount to stay under each month. A graph shows how it is going and how earlier months did.") },
+    ],
+  },
   {
     version: "0.6.0",
     highlights: [

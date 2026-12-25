@@ -80,10 +80,14 @@ export function compareVersions(a: string, b: string): number {
   return 0;
 }
 
-/** Release notes newer than `seen`, newest first. */
-export function unseenNotes(notes: readonly ReleaseNote[], seen: string | null): ReleaseNote[] {
+/** Is this part of the app (Settings → Features you use) switched on here? */
+type Uses = (feature: string) => boolean;
+const isFor = (uses: Uses) => (h: GuideStep) => !h.feature || uses(h.feature);
+
+/** Release notes newer than `seen`, newest first. A release that is only about parts switched off here has nothing to show. */
+export function unseenNotes(notes: readonly ReleaseNote[], seen: string | null, uses: Uses = () => true): ReleaseNote[] {
   return notes
-    .filter((n) => n.highlights.length && (seen === null || compareVersions(n.version, seen) > 0))
+    .filter((n) => n.highlights.some(isFor(uses)) && (seen === null || compareVersions(n.version, seen) > 0))
     .sort((a, b) => compareVersions(b.version, a.version));
 }
 
@@ -109,7 +113,7 @@ export function parseGuideState(raw: string | null): GuideState | null {
  *    (one of which points at the tour), never a backlog of every release.
  *  - Everyone else gets the highlights of releases they haven't seen yet.
  */
-export function planGuide({ state, freshUser, notes }: { state: GuideState | null; freshUser: boolean; notes: readonly ReleaseNote[] }): GuidePlan {
+export function planGuide({ state, freshUser, notes, uses }: { state: GuideState | null; freshUser: boolean; notes: readonly ReleaseNote[]; uses?: Uses }): GuidePlan {
   if (freshUser && !state?.tourDone) return { kind: "tour" };
   // A tour that opened but was never finished or skipped (the app was closed mid-way):
   // offer the tour again, never a "What's new" list of releases older than this user.
@@ -119,7 +123,7 @@ export function planGuide({ state, freshUser, notes }: { state: GuideState | nul
     // no record is a new person, who gets the short tour, never a "What's new" list.
     return freshUser || notes.length ? { kind: "tour" } : null;
   }
-  const unseen = unseenNotes(notes, state.seen);
+  const unseen = unseenNotes(notes, state.seen, uses);
   return unseen.length ? { kind: "whatsNew", notes: unseen } : null;
 }
 
@@ -135,7 +139,7 @@ export function afterGuide(state: GuideState | null, kind: "tour" | "whatsNew", 
   return { tourDone: kind === "tour" || (state?.tourDone ?? true), seen };
 }
 
-/** Highlights to walk through, newest release first, capped so a long absence stays a short tour. `uses`: is this part of the app switched on here? */
-export function whatsNewSteps(notes: readonly ReleaseNote[], { max = 5, uses = () => true }: { max?: number; uses?: (feature: string) => boolean } = {}): GuideStep[] {
-  return notes.flatMap((n) => n.highlights).filter((h) => !h.feature || uses(h.feature)).slice(0, max);
+/** Highlights to walk through, newest release first, capped so a long absence stays a short tour. */
+export function whatsNewSteps(notes: readonly ReleaseNote[], { max = 5, uses = () => true }: { max?: number; uses?: Uses } = {}): GuideStep[] {
+  return notes.flatMap((n) => n.highlights).filter(isFor(uses)).slice(0, max);
 }

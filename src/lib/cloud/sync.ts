@@ -19,7 +19,7 @@ import { pickProfileName } from "./displayName";
 import { KEEP_DAYS, trimActivity } from "../domain/activity";
 import { COLLECTIONS, diffState, enqueue, mergePending, opKey, remapSpace, sortForFlush, type ItemKind, type Op } from "./diff";
 import {
-  activityRow, availabilityRow, budgetRow, costArgs, eventRow, expenseArgs, isUuid, LOCAL_ME, noteRow, othersWithAccount, pollRows, responseRows, rowsToLocal, settlementRow, shopRow, taskRow, DETAIL_COLUMNS, SHOP_WHO_COLUMNS, TASK_WHO_COLUMNS, type ActivityRow, type BudgetRow, type ShopRow, type TaskRow,
+  activityRow, availabilityRow, budgetRow, costArgs, eventRow, expenseArgs, isUuid, LOCAL_ME, noteRow, othersWithAccount, pollRows, responseRows, rowsToLocal, settlementRow, shopRow, taskRow, BUDGET_LATER_COLUMNS, DETAIL_COLUMNS, SHOP_WHO_COLUMNS, TASK_WHO_COLUMNS, type ActivityRow, type BudgetRow, type ShopRow, type TaskRow,
   type CloudRows, type GuestVoteRow, type MeMap, type ResponseRow, mealRow, mealTemplateRow, type MealRow, type MealTemplateRow, type ThanksRow,
 } from "./mapping";
 
@@ -117,9 +117,9 @@ function wire() {
     if (!next.cloud) return;
     const ops = diffState(prev, next);
     if (!ops.length) return;
-    queue = enqueue(queue, ops);
-    // a newer change to a held row replaces the held one
+    // a newer change to a held row replaces the held one, and carries what that one still had to say
     const keys = new Set(ops.map(opKey));
+    queue = enqueue(enqueue(queue, held.filter((h) => keys.has(opKey(h)))), ops);
     held = held.filter((h) => !keys.has(opKey(h)));
     saveQueue();
     schedule(300);
@@ -453,12 +453,15 @@ async function apply(c: SupabaseClient, op: Op) {
     // one row per space; never deleted on its own (0 = no budget), goes with its space
     const b = s.budgets.find((x) => x.id === op.id);
     if (op.op === "del" || !b) return;
-    let r = await c.from("space_budgets").upsert(budgetRow(b));
-    // Database without the categories column yet (WCW-082 migration not applied): keep the total in sync.
-    if (r.error && /categories/.test(r.error.message ?? "")) {
-      const { categories: _c, ...plain } = budgetRow(b);
-      void _c;
-      r = await c.from("space_budgets").upsert(plain);
+    let row: Partial<BudgetRow> = budgetRow(b);
+    let r = await c.from("space_budgets").upsert(row);
+    // Database without the goals or the categories column yet (migration not applied): keep the rest in sync.
+    for (let left: string[] = [...BUDGET_LATER_COLUMNS]; r.error && left.length;) {
+      const gone = left.find((k) => k in row && (r.error?.message ?? "").includes(k));
+      if (!gone) break;
+      left = left.filter((k) => k !== gone);
+      row = Object.fromEntries(Object.entries(row).filter(([k]) => k !== gone));
+      r = await c.from("space_budgets").upsert(row);
     }
     if (r.error && missingTable(r.error, "space_budgets")) throw new Error("Budgets wait until the database supports them");
     check(r);
@@ -551,7 +554,7 @@ async function apply(c: SupabaseClient, op: Op) {
     }
     case "note": check(await c.from(table).upsert(noteRow(item as never))); break;
     case "settlement": check(await c.from(table).upsert(settlementRow(item as never, me))); break;
-    case "expense": await saveExpense(c, item as never, me); break;
+    case "expense": await saveExpense(c, item as never, me, !!op.sorted); break;
     case "poll": {
       const { poll, options, votes: allVotes } = pollRows(item as never, me);
       // other account-holders' votes are theirs to change (QA-03): never send or remove them
@@ -637,14 +640,21 @@ async function mealsOrNull<T>(c: SupabaseClient, table: "meals" | "meal_template
 
 /**
  * A cost (written once, never edited in place) and my own thanks for someone else's. A plain cost
- * goes up exactly as before; a treat or a cost from a plan needs the WCW-217 database.
+ * goes up exactly as before; a treat or a cost from a plan needs the WCW-217 database. The budget
+ * line is the one thing that changes afterwards (WCW-227): written on its own, and only when this
+ * device changed it (`sorted`), so nothing else overwrites a line someone else picked meanwhile.
  */
-async function saveExpense(c: SupabaseClient, e: Expense, me: MeMap) {
+async function saveExpense(c: SupabaseClient, e: Expense, me: MeMap, sorted: boolean) {
   if (e.treat || (COSTS_TOGETHER && e.eventId && isUuid(e.eventId))) {
     const r = await c.rpc("save_cost", costArgs(e, me));
     if (r.error && r.error.code === "PGRST202") throw new Error("Treats wait until the database supports them");
     check(r);
   } else check(await c.rpc("save_expense", expenseArgs(e, me)));
+  if (sorted) {
+    const r = await c.from("expenses").update({ category: e.category?.slice(0, 64) ?? null }).eq("id", e.id);
+    // Database without the column yet: the cost is there, its line stays on this device.
+    if (!/category/.test(r.error?.message ?? "")) check(r);
+  }
   const mine = me[e.spaceId];
   if (!COSTS_TOGETHER || e.paidBy === LOCAL_ME || !mine) return;
   const r = e.thanks?.includes(LOCAL_ME)
@@ -759,6 +769,11 @@ async function pull(c: SupabaseClient) {
   }
   // Database without the budgets table yet: keep this device's budgets.
   if (budgets === null) data.budgets = cur.budgets;
+  // ...or without spend goals (WCW-227): keep this device's goals, and the lines its costs are on.
+  const goalsHere = new Map(cur.budgets.filter((b) => b.goals?.length).map((b) => [b.id, b.goals!]));
+  if (goalsHere.size && budgets?.length && !("goals" in budgets[0])) data.budgets = data.budgets.map((b) => (goalsHere.has(b.id) ? { ...b, goals: goalsHere.get(b.id) } : b));
+  const lineHere = new Map(cur.expenses.filter((e) => e.category).map((e) => [e.id, e.category!]));
+  if (lineHere.size && rows.expenses.length && !("category" in rows.expenses[0])) data.expenses = data.expenses.map((e) => (lineHere.has(e.id) ? { ...e, category: lineHere.get(e.id) } : e));
   // Database without the list history yet: keep this device's.
   if (activity === null) data.activity = cur.activity;
   // Database without the meals tables yet, or the module off here: keep this device's.

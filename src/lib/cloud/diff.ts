@@ -21,7 +21,15 @@ export interface Op {
    * longer has. Without it nothing is removed, so an answer someone else just added stays (WCW-145).
    */
   prune?: boolean;
+  /**
+   * expenses only: this device put the cost on a budget line, or took it off one (WCW-227). Without
+   * it the upload leaves the line alone, so a thank-you never undoes what someone else just sorted.
+   */
+  sorted?: boolean;
 }
+
+/** What a change still has to say when a newer one to the same row takes its place in the queue. */
+const LASTING = ["prune", "sorted"] as const;
 
 export const COLLECTIONS: Record<ItemKind, keyof CloudData> = {
   event: "events",
@@ -77,7 +85,11 @@ export function diffState(prev: State, next: State): Op[] {
       nextIds.add(x.id);
       const was = prevById.get(x.id);
       if (was === x) continue;
-      ops.push(kind === "poll" && was && droppedOption(was as never, x as never) ? { kind, id: x.id, op: "put", prune: true } : { kind, id: x.id, op: "put" });
+      ops.push({
+        kind, id: x.id, op: "put",
+        ...(kind === "poll" && was && droppedOption(was as never, x as never) ? { prune: true } : {}),
+        ...(kind === "expense" && lineOf(was) !== lineOf(x) ? { sorted: true } : {}),
+      });
     }
     // History lines leave a device when they age out of its short window; that is not a delete for everyone.
     if (kind === "activity") continue;
@@ -91,6 +103,9 @@ function droppedOption(before: { options: { id: string }[] }, after: { options: 
   const now = new Set(after.options.map((o) => o.id));
   return before.options.some((o) => !now.has(o.id));
 }
+
+/** The budget line someone put a cost on. */
+const lineOf = (x: object | undefined) => (x as { category?: string } | undefined)?.category;
 
 /** Items removed because their whole space was deleted are removed by the database cascade. */
 function spaceStillExists(x: { id: string }, spaces: Map<string, unknown>) {
@@ -106,7 +121,7 @@ export function enqueue(queue: Op[], ops: Op[]): Op[] {
     const was = byKey.get(k);
     byKey.delete(k); // re-insert at the end to keep causal order
     // a poll edit still waiting to upload keeps its removals when a vote follows it
-    byKey.set(k, was?.prune && o.op === "put" && !o.prune ? { ...o, prune: true } : o);
+    byKey.set(k, was && o.op === "put" ? { ...Object.fromEntries(LASTING.filter((f) => was[f]).map((f) => [f, true])), ...o } : o);
   }
   return [...byKey.values()];
 }

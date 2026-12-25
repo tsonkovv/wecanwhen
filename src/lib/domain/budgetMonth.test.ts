@@ -83,6 +83,11 @@ describe("one month of a budget", () => {
     expect(dailyMinor(DECEMBER, "EUR", m)[8]).toBe(14000);
     expect(dailyMinor(DECEMBER, "EUR", read({ budgetMinor: 0, lines: [] }))[0]).toBe(120000);
   });
+  it("keeps a cost someone put under rent or bills off the day-to-day chart", () => {
+    const deposit = { ...cost("Deposit", "me", 300, "2026-12-10"), category: "rent" };
+    const costs = [...DECEMBER, deposit];
+    expect(dailyMinor(costs, "EUR", read({ expenses: costs }))[9]).toBe(0);
+  });
 });
 
 const sp = (id: string, kind: string, members = 2) => ({ id, kind, members: Array.from({ length: members }, (_, i) => ({ id: `${id}-${i}` })) });

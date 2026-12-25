@@ -206,12 +206,13 @@ async function weeks(p, touch, reduced = false) {
   await p.getByRole('button', { name: 'Back to today' }).click();
   await p.waitForTimeout(800);
   ok(await first() === here, '“Back to today” turns back');
-  // The chosen day: its fill slides, then the day wears its own again.
-  await p.locator('.weekday').nth(5).click();
+  // The chosen day: its fill slides, then the day wears its own again. (Not a fixed day: on a Friday the sixth one is today, and chosen already.)
+  const day = p.locator('.weekday').nth(await p.locator('.weekday').evaluateAll((els) => els.findLastIndex((el) => el.getAttribute('aria-pressed') !== 'true')));
+  await day.click();
   await p.waitForTimeout(60);
   ok(await p.locator('.weekstrip[data-sliding]').count() === 1, 'the chosen day’s fill slides over');
   await p.waitForTimeout(600);
-  ok(await p.locator('.weekstrip[data-sliding]').count() === 0 && await p.locator('.weekday').nth(5).getAttribute('aria-pressed') === 'true', 'and rests on the day');
+  ok(await p.locator('.weekstrip[data-sliding]').count() === 0 && await day.getAttribute('aria-pressed') === 'true', 'and rests on the day');
 }
 
 async function answers(p, touch) {

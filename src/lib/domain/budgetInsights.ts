@@ -4,7 +4,7 @@
  * money goes on, one line over time. Pure, no framework imports; integer minor units, one currency
  * at a time. Every answer is null when the costs can't carry it: no insight beats a guessed one.
  */
-import { categoryOf, daysInMonth, monthOf, OTHER_ID, prevMonth, type BudgetCategory, type BudgetExpense } from "./budget";
+import { costLine, daysInMonth, monthOf, OTHER_ID, prevMonth, type BudgetCategory, type BudgetExpense } from "./budget";
 import { newestFirst } from "./costs";
 import type { Currency } from "./money";
 
@@ -88,7 +88,7 @@ export function busiestWeekday(input: { expenses: readonly BudgetExpense[]; curr
   return { weekday: top.weekday, averageMinor: top.averageMinor };
 }
 
-const lineOf = (e: BudgetExpense, lines: readonly BudgetCategory[]) => categoryOf(e.title, lines) ?? OTHER_ID;
+const lineOf = (e: BudgetExpense, lines: readonly BudgetCategory[]) => costLine(e, lines) ?? OTHER_ID;
 
 /** One line of the budget in each of `months`. */
 export function lineMonths(costs: readonly BudgetExpense[], currency: Currency, lines: readonly BudgetCategory[], id: string, months: readonly string[]): number[] {

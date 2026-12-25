@@ -9,6 +9,7 @@
  * friends their polls and the link to rope in someone new.
  */
 
+import type { CardLayout } from "./cardLayout";
 import { msg } from "./i18n/msg";
 
 export const WIDGETS = [
@@ -32,7 +33,7 @@ export const WIDGET_META: Record<Widget, { label: string; hint: string }> = {
   reminders: { label: msg("Don’t forget"), hint: msg("Insurance, check-ups and papers, when it’s time") },
 };
 
-export interface TodayLayout { order: Widget[]; hidden: Widget[] }
+export type TodayLayout = CardLayout<Widget>;
 
 /** Which default to start from. "none" = no shared space yet. */
 export type LayoutKind = "couple" | "household" | "friends" | "none";
@@ -120,33 +121,8 @@ export function effectiveLayout(saved: TodayLayout | null, kind: LayoutKind, leg
   return { order: d.order, hidden: d.order.filter((w) => hidden.includes(w)) };
 }
 
-/** Widgets to draw, in order, minus hidden ones and those whose feature is off. */
-export function visibleWidgets(l: TodayLayout, unavailable: readonly Widget[] = []): Widget[] {
-  return l.order.filter((w) => !l.hidden.includes(w) && !unavailable.includes(w));
-}
-
-/** Move a shown card from one position to another among the shown cards. */
-export function moveShown(l: TodayLayout, shown: Widget[], from: number, to: number): TodayLayout {
-  if (from === to || from < 0 || to < 0 || from >= shown.length || to >= shown.length) return l;
-  const next = [...shown];
-  const [w] = next.splice(from, 1);
-  next.splice(to, 0, w);
-  // Rebuild the full order: shown cards in their new order, the rest after them as they were.
-  const rest = l.order.filter((x) => !next.includes(x));
-  return { order: [...next, ...rest], hidden: l.hidden };
-}
-
-export function hideWidget(l: TodayLayout, w: Widget): TodayLayout {
-  return l.hidden.includes(w) ? l : { order: l.order, hidden: [...l.hidden, w] };
-}
-
-/** Show a card again, at the bottom of the shown ones. */
-export function showWidget(l: TodayLayout, w: Widget): TodayLayout {
-  if (!l.hidden.includes(w)) return l;
-  const shown = l.order.filter((x) => !l.hidden.includes(x));
-  const rest = l.order.filter((x) => l.hidden.includes(x) && x !== w);
-  return { order: [...shown, w, ...rest], hidden: l.hidden.filter((x) => x !== w) };
-}
+/** The same moves on any page of cards (./cardLayout.ts), under Today's own names. */
+export { hideCard as hideWidget, moveShown, showCard as showWidget, visibleCards as visibleWidgets } from "./cardLayout";
 
 /** Where a dragged card lands: how many other cards' centres it has passed. */
 export function dropIndex(centres: number[], from: number, draggedCentre: number): number {

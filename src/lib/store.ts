@@ -5,7 +5,7 @@
  * backend (T07/T08); the shapes below mirror the planned tables so data can
  * be uploaded later.
  */
-import { cleanCategories, type BudgetCategory } from "./domain/budget";
+import { cleanCategories, cleanGoals, type BudgetCategory, type SpendGoal } from "./domain/budget";
 import { forgetBuys, recordBuys } from "./buys";
 import { forgetSeen } from "./seenLists";
 import { forgetLog } from "./logDays";
@@ -54,10 +54,12 @@ export interface Poll {
 export interface Expense { id: string; spaceId: string; title: string; paidBy: string; currency: Currency; totalMinor: number; shares: Share[]; date: string;
   /** "My treat" (WCW-217): a gift, so the whole share is the payer's and it never enters the balance. */ treat?: boolean;
   /** The plan it came from. */ eventId?: string;
-  /** Members who said thanks. */ thanks?: string[] }
+  /** Members who said thanks. */ thanks?: string[];
+  /** The budget line someone put it on (WCW-227): a `categoryKey`, or OTHER_ID for none of them. Not set: the title decides (costLine). */ category?: string }
 export interface Settlement { id: string; spaceId: string; from: string; to: string; currency: Currency; amountMinor: number; date: string }
 /** Shared monthly budget (WCW-077): one per space, id = space id. 0 = no budget. */
-export interface Budget { id: string; spaceId: string; currency: Currency; monthlyMinor: number; updatedAt: number; /** Lines of the budget (WCW-082); when present, monthlyMinor is their sum. */ categories?: BudgetCategory[] }
+export interface Budget { id: string; spaceId: string; currency: Currency; monthlyMinor: number; updatedAt: number; /** Lines of the budget (WCW-082); when present, monthlyMinor is their sum. */ categories?: BudgetCategory[];
+  /** Amounts to stay under (WCW-227). Not there until this device knows of any, so an upload never clears someone else's; [] = cleared here. */ goals?: SpendGoal[] }
 
 export interface State {
   /** Schema version, see ./domain/schema.ts. May be newer than CURRENT_SCHEMA after a rollback. */
@@ -863,6 +865,21 @@ export const actions = {
     update((s) => ({ expenses: [{ ...e, id }, ...s.expenses] }));
     return id;
   },
+  /** Several costs in one step, newest list first; deleteExpenses takes them all back (WCW-227). */
+  addExpenses(xs: Omit<Expense, "id">[]): string[] {
+    const added = xs.map((e) => ({ ...e, id: uid() }));
+    update((s) => ({ expenses: [...added, ...s.expenses] }));
+    return added.map((e) => e.id);
+  },
+  /** Puts a cost on a line of the budget, or (undefined) back on the one its title says. The cost itself stays, thanks and all. */
+  sortExpense(id: string, category: string | undefined) {
+    update((s) => ({ expenses: s.expenses.map((x) => {
+      if (x.id !== id || x.category === category) return x;
+      const { category: _was, ...rest } = x;
+      void _was;
+      return category ? { ...rest, category } : rest;
+    }) }));
+  },
   /** One-tap thanks for a cost someone else covered (WCW-217); the same call takes it back. */
   thankFor(id: string, on: boolean) {
     update((s) => ({ expenses: s.expenses.map((x) => {
@@ -875,6 +892,9 @@ export const actions = {
   deleteExpense(id: string) {
     update((s) => ({ expenses: s.expenses.filter((x) => x.id !== id) }));
   },
+  deleteExpenses(ids: readonly string[]) {
+    update((s) => ({ expenses: s.expenses.filter((x) => !ids.includes(x.id)) }));
+  },
   addSettlement(x: Omit<Settlement, "id">) {
     const id = uid();
     update((s) => ({ settlements: [{ ...x, id }, ...s.settlements] }));
@@ -883,14 +903,25 @@ export const actions = {
   deleteSettlement(id: string) {
     update((s) => ({ settlements: s.settlements.filter((x) => x.id !== id) }));
   },
-  /** Sets the space's monthly budget (0 clears it). Everyone in the space sees the same one. */
+  /** Sets the space's monthly budget (0 clears it, goals included). Everyone in the space sees the same one. */
   setBudget(spaceId: string, currency: Currency, monthlyMinor: number, categories?: BudgetCategory[]) {
     const cats = categories ? cleanCategories(categories) : undefined;
     const total = cats?.length ? cats.reduce((n, c) => n + c.plannedMinor, 0) : monthlyMinor;
     if (!Number.isSafeInteger(total) || total < 0 || total > 100_000_000_00) throw new ActionError(tr("Enter a budget between 0 and 100,000,000."));
-    update((s) => ({
-      budgets: [{ id: spaceId, spaceId, currency, monthlyMinor: total, updatedAt: Date.now(), ...(cats?.length ? { categories: cats } : {}) }, ...s.budgets.filter((x) => x.spaceId !== spaceId)],
-    }));
+    update((s) => {
+      const was = s.budgets.find((x) => x.spaceId === spaceId);
+      // Goals stay with the lines that stay; an amount in another currency is another goal.
+      const goals = was?.goals && (total > 0 && was.currency === currency ? cleanGoals(was.goals, cats ?? []) : []);
+      return { budgets: [{ id: spaceId, spaceId, currency, monthlyMinor: total, updatedAt: Date.now(), ...(cats?.length ? { categories: cats } : {}), ...(goals ? { goals } : {}) }, ...s.budgets.filter((x) => x.spaceId !== spaceId)] };
+    });
+  },
+  /** The space's spend goals (WCW-227), all of them at once: withGoal() makes the next list, Undo hands back the last one. */
+  setGoals(spaceId: string, goals: readonly SpendGoal[]) {
+    update((s) => ({ budgets: s.budgets.map((b) => (b.spaceId === spaceId ? { ...b, goals: cleanGoals(goals, b.categories ?? []), updatedAt: Date.now() } : b)) }));
+  },
+  /** Undo for a removed budget: plan and goals as they were. */
+  restoreBudget(b: Budget) {
+    update((s) => ({ budgets: [{ ...b, updatedAt: Date.now() }, ...s.budgets.filter((x) => x.spaceId !== b.spaceId)] }));
   },
 
   /* ---------- WeCanEat (WCW-212) ---------- */

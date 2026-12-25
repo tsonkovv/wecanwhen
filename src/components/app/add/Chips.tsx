@@ -5,7 +5,7 @@
  * Spaces show as chips with their colour while there are few; past that, a searchable menu.
  */
 import { peopleCount } from "@/lib/counts";
-import { useCallback, useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, type ReactNode } from "react";
 import { HStack } from "@astryxdesign/core/HStack";
 import { IconButton } from "@astryxdesign/core/IconButton";
 import { Icon } from "@astryxdesign/core/Icon";
@@ -102,7 +102,7 @@ export function ChipRow({ label, isLabelShown = false, chips, isPressed, onPress
   isMulti?: boolean;
   description?: ReactNode;
 }) {
-  const id = `chips-${label.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
+  const id = useId(); // made from the label it was the same for every row in Ukrainian and Bulgarian
   return (
     <VStack gap={2}>
       {isLabelShown && <Text type="label" id={id}>{label}</Text>}

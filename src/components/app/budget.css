@@ -59,7 +59,7 @@
 @layer app {
   .budget-note { color: var(--color-text-secondary); }
   .budget-note > :first-child { flex: none; margin-block-start: 2px; }
-  .budget-note.is-warn > :first-child { color: var(--color-text-orange); }
+  .budget-note.is-warn { color: var(--color-text-orange); } /* the icon takes it over, the words have a colour of their own */
 
   .budget-recent { border-radius: 14px; background: var(--color-track, var(--color-background-muted)); box-shadow: var(--shadow-recessed); padding-block: 4px; }
   .budget-recent > [role="listitem"] + [role="listitem"] .budget-recent-row { border-block-start: 1px solid color-mix(in oklch, var(--color-text-secondary) 14%, transparent); }
@@ -126,4 +126,9 @@
   }
   @keyframes budget-fade { from { opacity: 0; } }
   @keyframes budget-draw { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+}
+
+/* Over Astryx's own gap: the key's rows belong together. */
+@layer app-overrides {
+  .budget-pace-key { row-gap: 2px; }
 }

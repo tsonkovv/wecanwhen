@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { budgetNotes, categoryOf, categoryScores, spentByDay, cleanCategories, daysInMonth, monthScore, suggestedPresets, nextMonth, prevMonth, splitByItems, type BudgetExpense } from "./budget";
+import { budgetNotes, categoryKey, categoryOf, categoryScores, costLine, spentByDay, cleanCategories, daysInMonth, monthScore, OTHER_ID, suggestedPresets, nextMonth, prevMonth, splitByItems, type BudgetExpense } from "./budget";
 import { splitEqually } from "./money";
 
 const ex = (id: string, title: string, paidBy: string, total: number, date: string, among = ["a", "b"]): BudgetExpense => ({
@@ -108,6 +108,36 @@ describe("categories (WCW-082)", () => {
   });
 });
 
+describe("the category a person picked for a cost (WCW-227)", () => {
+  const cats = [
+    { id: "g1", name: "Groceries", plannedMinor: 200000, preset: "groceries" as const },
+    { id: "e1", name: "Eating out", plannedMinor: 100000, preset: "eating" as const },
+    { id: "d1", name: "Dog", plannedMinor: 30000 },
+  ];
+  it("goes before what the title says", () => {
+    expect(costLine({ title: "Lidl" }, cats)).toBe("g1");
+    expect(costLine({ title: "Lidl", category: "eating" }, cats)).toBe("e1");
+    expect(costLine({ title: "Lidl", category: "d1" }, cats)).toBe("d1");
+  });
+  it("stays with a built-in category that was renamed, or set up a second time", () => {
+    const again = [{ id: "new", name: "Restaurants", plannedMinor: 5, preset: "eating" as const }];
+    expect(costLine({ title: "Birthday", category: categoryKey(cats[1]) }, again)).toBe("new");
+    expect(categoryKey(cats[2])).toBe("d1");
+  });
+  it("keeps a cost under Other when that is where someone put it", () => {
+    expect(costLine({ title: "Lidl", category: OTHER_ID }, cats)).toBeNull();
+  });
+  it("falls back to the title once the category is gone", () => {
+    expect(costLine({ title: "Lidl", category: "kids" }, cats)).toBe("g1");
+    expect(costLine({ title: "Birthday", category: "kids" }, cats)).toBeNull();
+  });
+  it("counts in the month's sums", () => {
+    const now = [{ ...ex("1", "Lidl", "a", 1000, "2026-12-02"), category: "eating" }, ex("2", "Lidl", "a", 500, "2026-12-03"), { ...ex("3", "Lidl", "a", 70, "2026-12-04"), category: OTHER_ID }];
+    const r = categoryScores({ expenses: now, currency: "CZK", month: "2026-12", categories: cats });
+    expect(r.map((c) => [c.id, c.spentMinor])).toEqual([["g1", 500], ["e1", 1000], ["d1", 0], [OTHER_ID, 70]]);
+  });
+});
+
 describe("notes under the headline (WCW-150)", () => {
   const cats = [
     { id: "r", name: "Rent", plannedMinor: 600000, preset: "rent" as const },
@@ -139,6 +169,11 @@ describe("notes under the headline (WCW-150)", () => {
     const xs = [ex("1", "Lidl", "a", 250000, "2026-12-02"), ex("2", "Gift", "a", 700000, "2026-12-03")];
     const n = notes(xs, 4, 2);
     expect(n).toEqual([{ kind: "over-line", id: "g", overMinor: 50000 }, { kind: "unsorted", minor: 700000 }]);
+  });
+  it("measures them against day-to-day money, not against the rent (WCW-227)", () => {
+    const month = (gift: number) => [ex("1", "Rent", "a", 600000, "2026-12-01"), ex("2", "Lidl", "a", 100000, "2026-12-02"), ex("3", "Gift", "a", gift, "2026-12-03")];
+    expect(notes(month(40000), 4)).toContainEqual({ kind: "unsorted", minor: 40000 });
+    expect(notes(month(20000), 4).find((x) => x.kind === "unsorted")).toBeUndefined();
   });
   it("compares with the same day last month", () => {
     const xs = [ex("1", "Lidl", "a", 100000, "2026-11-05"), ex("2", "Lidl", "a", 900000, "2026-11-25"), ex("3", "Lidl", "a", 40000, "2026-12-04")];

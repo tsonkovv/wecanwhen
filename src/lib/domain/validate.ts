@@ -35,6 +35,7 @@ const member = (x: unknown) => isRec(x) && rec({ id: str, name: str, account: op
 /** Who's in answers (WCW-052): member id -> going | maybe | no. */
 const rsvpMap = (x: unknown) => isRec(x) && Object.values(x).every(oneOf(["going", "maybe", "no"]));
 const budgetCategory = (x: unknown) => isRec(x) && rec({ id: str, name: str, plannedMinor: int, preset: opt(str) })(x);
+const spendGoal = (x: unknown) => isRec(x) && rec({ id: str, line: opt(str), capMinor: int })(x);
 const share = (x: unknown) => isRec(x) && rec({ memberId: str, amountMinor: int })(x);
 const pollOption = (x: unknown) =>
   isRec(x) && rec({ id: str, label: str, start: opt(num), end: opt(num), votes: listOf(str) })(x);
@@ -54,9 +55,9 @@ export const ITEM_CHECKS: Record<string, Check> = {
     id: str, spaceId: str, question: str, options: listOf(pollOption), deadline: opt(str),
     confirmedOptionId: opt(str), eventId: opt(str), createdAt: num, hidden: opt(bool),
   }),
-  expenses: rec({ id: str, spaceId: str, title: str, paidBy: str, currency: oneOf(CURRENCIES), totalMinor: int, shares: listOf(share), date: str, treat: opt(bool), eventId: opt(str), thanks: opt(listOf(str)) }),
+  expenses: rec({ id: str, spaceId: str, title: str, paidBy: str, currency: oneOf(CURRENCIES), totalMinor: int, shares: listOf(share), date: str, treat: opt(bool), eventId: opt(str), thanks: opt(listOf(str)), category: opt(str) }),
   settlements: rec({ id: str, spaceId: str, from: str, to: str, currency: oneOf(CURRENCIES), amountMinor: int, date: str }),
-  budgets: rec({ id: str, spaceId: str, currency: oneOf(CURRENCIES), monthlyMinor: int, updatedAt: num, categories: opt(listOf(budgetCategory)) }),
+  budgets: rec({ id: str, spaceId: str, currency: oneOf(CURRENCIES), monthlyMinor: int, updatedAt: num, categories: opt(listOf(budgetCategory)), goals: opt(listOf(spendGoal)) }),
   // Who did what on a list (WCW-103). `list` and `action` are plain text so a newer release may add kinds.
   activity: rec({ id: str, spaceId: str, list: str, itemId: str, title: str, action: str, by: str, at: num, was: opt(str) }),
   // WeCanEat (WCW-212)
