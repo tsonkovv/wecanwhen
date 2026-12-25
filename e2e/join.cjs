@@ -102,7 +102,8 @@ const HOME = '00000000-0000-4000-8000-0000000000a1';
       spaces: [{ id: HOME, name: 'Couple', kind: 'couple', owner_id: A, created_at: '2026-12-01T10:00:00Z' }],
       space_members: [
         { id: '00000000-0000-4000-8000-0000000000b1', space_id: HOME, user_id: A, display_name: 'Alex', role: 'owner' },
-        ...(robinIn ? [{ id: '00000000-0000-4000-8000-0000000000b2', space_id: HOME, user_id: U, display_name: 'Robin', role: 'member' }] : []),
+        // Alex typed Robin's name at sign-up: in the list from the start, joined only once there is an account behind it.
+        { id: '00000000-0000-4000-8000-0000000000b2', space_id: HOME, user_id: robinIn ? U : null, display_name: 'Robin', role: 'member' },
       ],
     });
     await c2.route(`${SB}/**`, async (route) => {
@@ -133,10 +134,19 @@ const HOME = '00000000-0000-4000-8000-0000000000a1';
     await q.waitForSelector('.nav', { timeout: 20000 });
     await q.waitForTimeout(800);
     ok(await q.getByText(/joined Couple/).count() === 0, 'the inviter sees nothing on a first look');
+    // WCW-242: a typed name used to take the invite card away, so nothing on Today asked to send the link.
+    const invite = q.getByTestId('invite-first');
+    ok(await invite.getByText('Bring your people into Couple').isVisible(), 'Today asks to invite while Robin is there by name only');
+    await invite.getByRole('link', { name: 'Invite people' }).click();
+    await q.waitForURL(/tab=people/);
+    ok(await q.getByText('Not joined yet').isVisible() && await q.getByRole('button', { name: 'Invite', exact: true }).isVisible(), 'and leads to Invite beside Robin');
+    await q.goto(B + '/app', { waitUntil: 'networkidle' });
     robinIn = true;
     await q.reload({ waitUntil: 'networkidle' });
     await q.getByText('Robin joined Couple').last().waitFor({ timeout: 8000 });
     ok(true, 'the inviter gets "Robin joined Couple" once Robin is in');
+    await invite.waitFor({ state: 'detached', timeout: 8000 });
+    ok(true, 'and the invite card is gone');
     await q.reload({ waitUntil: 'networkidle' });
     await q.waitForTimeout(800);
     ok(await q.getByText(/joined Couple/).count() === 0, 'and only once');
