@@ -36,7 +36,7 @@ concurrency:
 
 jobs:
   verify:
-    if: ${{ !true || github.event_name != 'push' }}
+    if: ${{ !github.event.repository.private || github.event_name != 'push' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
@@ -90,7 +90,7 @@ jobs:
           name: site-preview-${{ github.sha }}
           path: out/
           include-hidden-files: true
-          retention-days: ${{ true && 1 || 14 }}
+          retention-days: ${{ github.event.repository.private && 1 || 14 }}
       - name: Preview instructions
         run: |
           {
@@ -105,7 +105,7 @@ jobs:
   browser:
     name: browser, ${{ matrix.part }}
     needs: verify
-    if: ${{ !true || github.event_name == 'workflow_dispatch' }}
+    if: ${{ !github.event.repository.private || github.event_name == 'workflow_dispatch' }}
     runs-on: ubuntu-latest
     # One part takes 6 to 10 minutes; in a row they took 39 (2026-12-25). The three app parts share
     # out the suites of scripts/e2e.mjs by how long each takes (scripts/lib/parts.mjs).
@@ -181,11 +181,11 @@ jobs:
           SCREENSHOT_DIR: ${{ runner.temp }}/screenshots
           NEXT_PUBLIC_PRO_PREVIEW: "1"
       - uses: actions/upload-artifact@v4
-        if: ${{ failure() || (always() && !true) }}
+        if: ${{ failure() || (always() && !github.event.repository.private) }}
         with:
           name: e2e-screenshots-${{ strategy.job-index }}
           path: ${{ runner.temp }}/screenshots
-          retention-days: ${{ true && 1 || 14 }}
+          retention-days: ${{ github.event.repository.private && 1 || 14 }}
 
   e2e:
     needs: browser
@@ -199,7 +199,7 @@ jobs:
   database:
     # Migrations + RLS/account SQL tests on a throwaway Postgres (fictional data).
     needs: verify
-    if: ${{ !cancelled() && (!true || github.event_name == 'workflow_dispatch' || needs.verify.outputs.database == 'true') }}
+    if: ${{ !cancelled() && (!github.event.repository.private || github.event_name == 'workflow_dispatch' || needs.verify.outputs.database == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     services:
