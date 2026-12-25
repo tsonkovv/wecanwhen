@@ -37,7 +37,7 @@ The founder approves production deploys, billing activation, spending/purchases,
 ## Workflow for every task
 1. Pick or open a GitHub issue tied to a backlog ID; say in it who is working on it (Claude / ChatGPT) to avoid collisions.
 2. Branch from latest `main`. Keep PRs small and single-purpose.
-3. Run before proposing: `npm run verify` (lint, tests, release build, typecheck, migration guard) and `npm run e2e` if UI, service worker or data code changed (see README). Changing the stored data shape needs a migration in `src/lib/domain/schema.ts`.
+3. Run before proposing: `npm run verify` (lint, tests, release build, typecheck, migration guard) and `npm run e2e` if UI, service worker or data code changed (see README). While the repository is private, GitHub runs no browser tests on a pull request (WCW-D148), so this run is the only one before the release. Changing the stored data shape needs a migration in `src/lib/domain/schema.ts`.
 4. A hidden feature (gesture, hold, drag, typed shortcut) ships with its tip in the same PR: `engineering/TIPS.md`.
 5. Update `RELEASE-STATUS.md`, `operations/BACKLOG.md` and, if a choice was made, `operations/DECISIONS.md` in the same PR.
 6. In the PR, separate *built and tested* / *mocked* / *blocked* and list founder decisions needed. Never claim results you did not observe.
