@@ -12,7 +12,7 @@
  * page has to say, so nothing is sent until it is true (the privacy paragraph
  * follows the same switch). The ?s= tag is always removed from the address bar.
  */
-import { CHANNEL_COUNT_ON, CHANNELS, channelOf, withoutSource, type Channel } from "./domain/channels";
+import { CHANNEL_COUNT_ON, CHANNELS, KEPT_REFERRER_KEY, arrivalReferrer, channelOf, withoutSource, type Channel } from "./domain/channels";
 import { countFunnelStep, countStep } from "./togetherCount";
 import { FUNNEL_COUNT_ON, tagsOf } from "./domain/funnelCount";
 import { firstPageOfVisit, rememberTags } from "./funnelCount";
@@ -28,6 +28,15 @@ function remember(ch: Channel | null): void {
     else window.sessionStorage.removeItem(TAB_KEY);
   } catch {}
 }
+/** Where this page load came from: the referrer the language redirect kept, read once, or the browser's (WCW-222). */
+function cameFrom(): string {
+  let kept: string | null = null;
+  try {
+    kept = window.sessionStorage.getItem(KEPT_REFERRER_KEY);
+    if (kept !== null) window.sessionStorage.removeItem(KEPT_REFERRER_KEY);
+  } catch {}
+  return arrivalReferrer(kept, document.referrer, window.location.origin);
+}
 function recalled(): Channel | null {
   try {
     const v = window.sessionStorage.getItem(TAB_KEY);
@@ -41,7 +50,7 @@ export function noteArrival(): void {
   if (checked || typeof window === "undefined") return;
   checked = true;
   const { search, hostname, pathname, hash } = window.location;
-  const fresh = channelOf(search, document.referrer, hostname);
+  const fresh = channelOf(search, cameFrom(), hostname);
   // A page load later in the same tab keeps the channel it arrived with; it was counted then.
   arrived = fresh ?? recalled();
   remember(arrived);

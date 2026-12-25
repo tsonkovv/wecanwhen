@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { campaignOf, channelOrDirect, deviceOf, DEVICES, FUNNEL_COUNT_ON, langOf, mediumOf, MEDIUMS, SEGMENT_LANGS, SEGMENT_STEPS, segmentRequest, tagsOf } from "./funnelCount";
+import { campaignOf, channelOrDirect, deviceOf, DEVICES, followsReader, FUNNEL_COUNT_ON, langOf, mediumOf, MEDIUMS, SEGMENT_LANGS, SEGMENT_STEPS, segmentRequest, tagsOf } from "./funnelCount";
 import { CHANNELS } from "./channels";
 import { TOGETHER_STEPS } from "./togetherSteps";
 
@@ -36,6 +36,10 @@ describe("full-funnel segment counter (WCW-186)", () => {
     expect(langOf("uk")).toBe("uk");
     expect(langOf("de")).toBe("en");
     expect(langOf(null)).toBe("en");
+  });
+  it("knows the pages that follow the reader's phone, whatever their address says (WCW-239)", () => {
+    for (const p of ["/t", "/cs/t", "/bg/t", "/vote", "/uk/vote", "/app", "/app/join"]) expect(followsReader(p)).toBe(true);
+    for (const p of ["/", "/cs", "/shifts", "/terms", "/de/t", "/together", "/cs/split-trip-costs"]) expect(followsReader(p)).toBe(false);
   });
   it("sends a device class, never a size", () => {
     expect(deviceOf(390, true)).toBe("phone");

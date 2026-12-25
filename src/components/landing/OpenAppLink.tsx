@@ -12,6 +12,10 @@ import { useSiteT } from "./SiteLang";
  * open their planner. `short` is the top-bar size. Never shows personal
  * data: the landing is a public page.
  */
+// WCW-222: links into the app from public pages never prefetch it (prefetch={false}, here and on every
+// page a visitor can land on; /offline keeps it, as it only shows without a connection). The prefetch pulled
+// about 470 KB of the app onto a phone right after the landing loaded; the page now fetches it on the tap,
+// unless the service worker has cached it already (public/sw.js). e2e/ad-landing.cjs checks 13 public pages.
 export function OpenAppLink({ className, fresh, short = false }: { className?: string; fresh?: string; short?: boolean }) {
   const s = useAppState();
   const { t } = useSiteT();
@@ -19,13 +23,13 @@ export function OpenAppLink({ className, fresh, short = false }: { className?: s
   // Top bar (Plamen 2026-12-17): new visitors already see "Create your free account" in the hero,
   // so the top bar is for people who have an account: Sign in, not a second Sign up.
   if (short && !returning && cloudEnabled && !fresh) {
-    return <Link href="/app?mode=signin" className={className}>{t("Sign in")}</Link>;
+    return <Link prefetch={false} href="/app?mode=signin" className={className}>{t("Sign in")}</Link>;
   }
   const label = returning
     ? short ? t("Open app") : t("Open your planner")
     : fresh ?? (cloudEnabled ? (short ? t("Sign up") : t("Create your free account")) : short ? t("Open app") : t("Start planning — it’s free"));
   return (
-    <Link href="/app" className={className} onClick={returning || !cloudEnabled ? undefined : () => noteSignupStep("signup_cta")}>
+    <Link prefetch={false} href="/app" className={className} onClick={returning || !cloudEnabled ? undefined : () => noteSignupStep("signup_cta")}>
       {label}{!short && <> <Icon name="arrowRight" size={18} /></>}
     </Link>
   );
@@ -40,11 +44,11 @@ export function AccountLine() {
   const s = useAppState();
   const { t } = useSiteT();
   const returning = !!s?.profile.onboarded;
-  if (returning) return <p className="lp-account-line"><Link href="/app">{t("Open your planner")}</Link></p>;
-  if (!cloudEnabled) return <p className="lp-account-line"><Link href="/app">{t("Start planning — it’s free")}</Link></p>;
+  if (returning) return <p className="lp-account-line"><Link prefetch={false} href="/app">{t("Open your planner")}</Link></p>;
+  if (!cloudEnabled) return <p className="lp-account-line"><Link prefetch={false} href="/app">{t("Start planning — it’s free")}</Link></p>;
   return (
     <p className="lp-account-line">
-      {t("Already have an account?")} <Link href="/app?mode=signin">{t("Sign in")}</Link>
+      {t("Already have an account?")} <Link prefetch={false} href="/app?mode=signin">{t("Sign in")}</Link>
     </p>
   );
 }

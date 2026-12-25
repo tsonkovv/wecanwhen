@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CHANNELS, channelOf, tagged, withoutSource } from "./channels";
+import { CHANNELS, arrivalReferrer, channelOf, tagged, withoutSource } from "./channels";
 import { TOGETHER_STEPS } from "./togetherSteps";
 
 const host = "wecanwhen.app";
@@ -56,5 +56,29 @@ describe("links", () => {
       expect(TOGETHER_STEPS).toContain(`from_${c}`);
       expect(TOGETHER_STEPS).toContain(`join_${c}`);
     }
+  });
+});
+
+describe("the referrer the language redirect keeps (WCW-222)", () => {
+  const origin = "https://wecanwhen.app";
+  it("counts it only when the page was reached from our home page", () => {
+    expect(arrivalReferrer("https://www.google.cz", "https://wecanwhen.app/", origin)).toBe("https://www.google.cz");
+    expect(arrivalReferrer("https://www.google.cz", "https://wecanwhen.app/?utm_source=ig#pricing", origin)).toBe("https://www.google.cz");
+    expect(channelOf("", arrivalReferrer("https://www.google.cz", "https://wecanwhen.app/", origin), host)).toBe("search");
+  });
+  it("keeps a visit without a referrer direct", () => {
+    expect(arrivalReferrer("", "https://wecanwhen.app/", origin)).toBe("");
+    expect(channelOf("", arrivalReferrer("", "https://wecanwhen.app/", origin), host)).toBeNull();
+  });
+  it("never lets a leftover value follow a later visit from somewhere else", () => {
+    expect(arrivalReferrer("https://www.google.cz", "https://www.instagram.com/", origin)).toBe("https://www.instagram.com/");
+    expect(arrivalReferrer("", "https://www.google.cz/", origin)).toBe("https://www.google.cz/");
+    expect(arrivalReferrer("https://www.google.cz", "https://wecanwhen.app/shifts", origin)).toBe("https://wecanwhen.app/shifts");
+    expect(arrivalReferrer("https://www.google.cz", "https://example.com/", origin)).toBe("https://example.com/");
+    expect(arrivalReferrer("https://www.google.cz", "", origin)).toBe("");
+  });
+  it("uses the browser's referrer when nothing was kept", () => {
+    expect(arrivalReferrer(null, "https://www.google.cz/", origin)).toBe("https://www.google.cz/");
+    expect(arrivalReferrer(null, "", origin)).toBe("");
   });
 });

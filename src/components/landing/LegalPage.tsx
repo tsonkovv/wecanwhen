@@ -36,7 +36,7 @@ export function LegalPage({
           <img src="/brand/mark.svg" alt="" width={36} height={30} />
           <span className="lp-logo-word">{BRAND.wordmark}</span>
         </Link>
-        <Link href="/app" className="lp-top-cta">Open app</Link>
+        <Link prefetch={false} href="/app" className="lp-top-cta">Open app</Link>
       </header>
       <main className="lp-legal">
         <div className="lp-intro">
