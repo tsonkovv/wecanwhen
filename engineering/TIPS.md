@@ -23,8 +23,9 @@ feature has a way to learn it, and trying it should feel rewarding.
 ## Adding a tip (three lines)
 1. An entry in `TIPS` in `src/lib/tipContent.ts`: `id`, `at` (CSS selector of the thing;
    add a `data-tip="…"` attribute when nothing stable exists), `title`, `body`, `done`,
-   optional `demo` ("hold" | "swipe" | "type" | "drag"), `on` (path prefix),
-   `touchOnly`, `englishOnly`, `after` (tip ids that must come first). Words in `msg()`.
+   optional `demo` ("hold" | "swipe" | "type" | "drag" | "tap"), `on` (path prefix) with
+   `place` (that screen's name, said before the words on the Tips page), `touchOnly`,
+   `englishOnly`, `after` (tip ids that must come first). Words in `msg()`.
 2. `tipDone("your-id")` from `@/lib/tips` at the moment the feature is used.
 3. Translations for the new strings (engineering/I18N.md), and a line in e2e if the
    gesture is new.

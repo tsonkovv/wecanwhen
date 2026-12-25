@@ -132,7 +132,7 @@ export function TipsList() {
                   href={t.on ?? "/app"}
                   startContent={art(t)}
                   label={<Text weight="semibold">{tr(t.title)}</Text>}
-                  description={<Text type="supporting" color="secondary" textWrap="pretty">{bodyOf(t)}</Text>}
+                  description={<Text type="supporting" color="secondary" textWrap="pretty">{t.place && `${tr(t.place)} · `}{bodyOf(t)}</Text>}
                   aria-description={state(t)}
                   endContent={<Icon icon="chevronRight" color="secondary" />}
                 />
