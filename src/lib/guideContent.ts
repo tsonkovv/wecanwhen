@@ -111,6 +111,13 @@ export const INSTALL_STEPS: Record<InstallBrowser, string[]> = {
  */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "0.7.4",
+    highlights: [
+      { target: "add", feature: "expenses", title: msg("A name is enough to split a bill"), body: msg("Add a cost and tap Split. Nobody else in the space yet? Type a name. They don’t need the app, and you can send them the receipt.") },
+      { target: "nav-budget", feature: "expenses", title: msg("Your own budget categories"), body: msg("With Pro, tap New category right where you add a cost. Pick a usual one or use your own words.") },
+    ],
+  },
+  {
     version: "0.7.0",
     highlights: [
       { target: "add", feature: "expenses", title: msg("A receipt for a split bill"), body: msg("Split a cost, then tap Share: a small picture with the amounts and who pays whom, ready for your chat.") },

@@ -1,8 +1,9 @@
 // Highlight tour and What's new (WCW-034): the tour follows first-run setup and
 // spotlights the real tab-bar items, can be skipped and replayed from Settings, and an
-// update shows its highlights once. Also: reduced motion, desktop layout.
+// update shows its highlights once. Also: reduced motion, desktop layout, 320 px in five languages.
 //   BASE_URL=http://localhost:3000 node e2e/guide.cjs
 const { chromium, devices } = require('playwright');
+const { WIDEST } = require('./quiet-guide.cjs');
 const B = process.env.BASE_URL || 'http://localhost:3000';
 const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓', m); };
 const SHOTS = process.env.SCREENSHOT_DIR;
@@ -17,6 +18,11 @@ const holeOn = async (p, selector) => {
     return Math.abs(cx(h) - cx(t)) < 3 && Math.abs(cy(h) - cy(t)) < 3 && h.width > t.width;
   }, selector);
 };
+/** The tip of the card's arrow, 3 px inside it: there for the eye, not cut off with the card's edge. */
+const arrowShows = (p) => p.evaluate(() => {
+  const card = document.querySelector('.guide-card').getBoundingClientRect(), a = document.querySelector('.guide-caret').getBoundingClientRect();
+  return document.elementFromPoint(a.left + a.width / 2, a.top < card.top ? a.top + 3 : a.bottom - 3)?.classList.contains('guide-caret') === true;
+});
 const guideState = (p) => p.evaluate(() => JSON.parse(localStorage.getItem('wcw-guide') || 'null'));
 
 (async () => {
@@ -53,6 +59,7 @@ const guideState = (p) => p.evaluate(() => JSON.parse(localStorage.getItem('wcw-
   const box = await p.locator('.guide-card').boundingBox();
   const vp = p.viewportSize();
   ok(box.x >= 0 && box.y >= 0 && box.x + box.width <= vp.width && box.y + box.height <= vp.height, 'card stays on screen');
+  ok(await arrowShows(p), 'its little arrow points at the button, whole');
   await tour.getByRole('button', { name: 'Next' }).click();
   ok(await holeOn(p, '[data-tour="nav-calendar"]'), 'step 3 spotlights Calendar');
   await tour.getByRole('button', { name: 'Done' }).click();
@@ -85,18 +92,21 @@ const guideState = (p) => p.evaluate(() => JSON.parse(localStorage.getItem('wcw-
   await news.waitFor({ timeout: 5000 });
   ok(true, 'an update shows What’s new on the next start');
   await news.getByRole('button', { name: 'Show me' }).click();
-  for (const [target, what] of [['add', 'where a receipt starts'], ['nav-budget', 'where categories are']]) {
-    ok(await holeOn(p, `[data-tour="${target}"]`), `the newest highlights first: it spotlights ${what}`);
-    if (SHOTS) await p.screenshot({ path: `${SHOTS}/guide-news-${target}.png` });
+  // The newest first (0.7.4), then what the release before brought (0.7.0).
+  for (const [target, title] of [
+    ['add', 'A name is enough to split a bill'],
+    ['nav-budget', 'Your own budget categories'],
+    ['add', 'A receipt for a split bill'],
+    ['nav-budget', 'A category for every cost'],
+  ]) {
+    ok(await holeOn(p, `[data-tour="${target}"]`) && await news.getByRole('heading', { name: title }).isVisible(), `newest first: “${title}” spotlights where it starts`);
+    if (SHOTS) await p.screenshot({ path: `${SHOTS}/guide-news-${title.toLowerCase().replace(/[^a-z]+/g, '-')}.png` });
     await news.getByRole('button', { name: 'Next' }).click();
   }
   await p.waitForURL(/\/app\/budget/);
   ok(await holeOn(p, '[data-tour="spend-goals"]') && await news.getByRole('heading', { name: 'Spend goals' }).isVisible(), 'a highlight opens its page and spotlights the change (without Pro: where it would be)');
   if (SHOTS) await p.screenshot({ path: `${SHOTS}/guide-news-spend-goals.png` });
-  await news.getByRole('button', { name: 'Next' }).click();
-  await p.waitForURL((u) => u.pathname === '/app' || u.pathname === '/app/');
-  ok(await holeOn(p, '[data-tour="settings"]'), 'then what the release before brought, and it spotlights it');
-  if (SHOTS) await p.screenshot({ path: `${SHOTS}/guide-whats-new.png` });
+  ok(await news.getByRole('button', { name: 'Done' }).isVisible(), 'however long the app was away, five changes are the most');
   await p.keyboard.press('Escape');
   await p.goto(B + '/app');
   await p.waitForSelector('.nav');
@@ -157,6 +167,46 @@ const guideState = (p) => p.evaluate(() => JSON.parse(localStorage.getItem('wcw-
   await n.getByRole('dialog', { name: 'Tour of WeCanWhen' }).waitFor({ timeout: 5000 });
   ok(true, 'after the first plan the short tour comes');
   await n.context().close();
+
+  // 8. What's new on the smallest phone in every language: on the screen, every word whole, nothing to scroll.
+  const narrow = await chromium.launch(WIDEST);
+  const planner = JSON.stringify({
+    v: 1, profile: { name: 'Alex', onboarded: true, currency: 'EUR' },
+    spaces: [{ id: 'p1', name: 'Personal', kind: 'personal', createdAt: 1, owner: 'me', members: [{ id: 'me', name: 'Alex' }] }],
+    events: [], availability: [], tasks: [], shopping: [], notes: [], polls: [], expenses: [], settlements: [], budgets: [], activity: [], meals: [], mealTemplates: [], activeSpaceId: null,
+  });
+  for (const lang of ['en', 'cs', 'pl', 'uk', 'bg']) {
+    const c = await narrow.newContext({ viewport: { width: 320, height: 568 }, isMobile: true, hasTouch: true });
+    await c.addInitScript(([d, l]) => {
+      localStorage.setItem('wcw-data-v1', d);
+      localStorage.setItem('wcw-prefs', JSON.stringify({ language: l }));
+      if (!localStorage.getItem('wcw-guide')) localStorage.setItem('wcw-guide', JSON.stringify({ tourDone: true, seen: '0.0.1' }));
+    }, [planner, lang]);
+    const q = await c.newPage();
+    q.on('pageerror', (e) => errors.push(e.message));
+    await q.goto(B + '/app');
+    const card = q.locator('.guide-card');
+    await card.waitFor();
+    const out = [];
+    let cards = 0;
+    for (; await card.count(); cards++) {
+      await q.waitForTimeout(650);
+      if (SHOTS) await q.screenshot({ path: `${SHOTS}/guide-news-320-${lang}-${cards}.png` });
+      out.push(...await card.evaluate((el, n) => {
+        const r = el.getBoundingClientRect(), all = [el, ...el.querySelectorAll('*')];
+        return [
+          ...(r.left < 0 || r.top < 0 || r.right > innerWidth || r.bottom > innerHeight ? [`${n}: off the screen`] : []),
+          ...all.filter((x) => x.matches('button, button *') && x.scrollWidth > x.clientWidth + 1 && x.clientWidth).map((x) => `${n}: “${x.textContent}” is cut`),
+          ...all.filter((x) => /auto|scroll/.test(getComputedStyle(x).overflowY) && x.scrollHeight > x.clientHeight).map(() => `${n}: scrolls`),
+        ];
+      }, cards + 1));
+      await card.getByRole('button').last().click();
+      await q.waitForTimeout(100);
+    }
+    ok(cards === 6 && !out.length, `${lang}: ${cards} cards fit at 320 px ${[...new Set(out)].join(' | ')}`);
+    await c.close();
+  }
+  await narrow.close();
 
   ok(errors.length === 0, `no page errors ${JSON.stringify(errors)}`);
   await b.close();
