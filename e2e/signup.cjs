@@ -133,6 +133,8 @@ const PERSONAL = '00000000-0000-4000-8000-0000000000c1';
   ok(await p.getByRole('navigation', { name: 'Main' }).isVisible(), 'the space step is not shown again');
 
   // WCW-208: "send a new code" waits the minute the server makes people wait, then works.
+  // The signed-in window is closed first: still open, it can save its sign-in again after the clear below.
+  await p.close();
   const w = await ctx.newPage();
   w.on('pageerror', (e) => errors.push(e.message));
   await w.clock.install();
