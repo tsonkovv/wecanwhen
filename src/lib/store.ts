@@ -234,6 +234,12 @@ export function reportOutboxSaved(ok: boolean) {
   refreshSaveFailed();
 }
 
+/** Ids of what the account has no place for yet, people without a seat among them (WCW-245). The upload keeps this current. */
+let waitingHere: readonly string[] = [];
+export function reportWaiting(ids: readonly string[]) {
+  waitingHere = ids;
+}
+
 /** Runs when the user retries saving, so the sync outbox is retried too. */
 export function onRetrySave(fn: () => void) {
   retryHooks.add(fn);
@@ -721,7 +727,8 @@ export const actions = {
       actions.toggleTask(id);
       return { before: t, after: { ...t, done: !t.done } };
     }
-    const members = s.spaces.find((x) => x.id === t.spaceId)?.members.map((m) => m.id) ?? [];
+    // (somebody the account has no seat for is passed by: a turn of theirs couldn't go up, and the tick with it, WCW-245)
+    const members = (s.spaces.find((x) => x.id === t.spaceId)?.members ?? []).map((m) => m.id).filter((x) => !waitingHere.includes(x));
     const now = Date.now();
     // the turn is done: it stays open for the next one, and remembers who did this one (WCW-103)
     const after: Task = { ...t, due: nextDue(t.repeat, t.due, todayISO()), assignee: nextAssignee(t.repeat, t.assignee, members), doneBy: ME, doneAt: now };

@@ -119,7 +119,7 @@ export default function AddSheets({ step, setStep, opts, nonce }: { step: "pick"
               </HStack>
               <IconButton size="lg" label={tr("Close")} variant="ghost" icon={<Icon icon={glyph("x")} />} onClick={() => { haptic("soft"); setStep(null); }} />
             </HStack>
-            {step === k.k && <AddForm key={nonce} kind={k.k} s={s} opts={opts} onDone={done} />}
+            {step === k.k && <AddForm key={nonce} kind={k.k} s={s} opts={opts} onDone={done} onLeave={() => setStep(null)} />}
           </VStack>
         </FormSheet>
         );

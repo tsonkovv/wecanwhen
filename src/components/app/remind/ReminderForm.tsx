@@ -16,6 +16,7 @@ import { ToggleButton } from "@astryxdesign/core/ToggleButton";
 import { VStack } from "@astryxdesign/core/VStack";
 import type { FormProps } from "@/components/app/add/AddForms";
 import { ChipRow, ChipStrip, IdeaRows, SpaceChoice } from "@/components/app/add/Chips";
+import { useTakers } from "@/components/app/add/CostParts";
 import { Form } from "@/components/app/add/Form";
 import { defaultSpaceId } from "@/components/app/SpaceSwitcher";
 import { asDate } from "@/components/ui/dateTypes";
@@ -24,13 +25,13 @@ import { glyph } from "@/components/ui/glyph";
 import { fmtFarDate, todayISO } from "@/lib/dates";
 import { comesUp, firstDue, givenTopic, leadChoices, leadFor, monthsOf, remindOf, reopens, topicOf } from "@/lib/domain/remind";
 import { occurrence, type Repeat } from "@/lib/domain/repeat";
-import { tr, trc, trn } from "@/lib/i18n";
+import { tr, trn } from "@/lib/i18n";
 import { haptic, weekStartDay } from "@/lib/prefs";
 import { useEntitledSpaces } from "@/lib/pro";
 import { notifyMoment } from "@/lib/push";
 import { everyText, FIRST_IDEAS, ideaById, ideaLead, leadText, lookOf, openIdeas, type ReminderIdea } from "@/lib/remindText";
 import { spaceLabel } from "@/lib/spaceName";
-import { actions, ME, memberName, spaceById, type State } from "@/lib/store";
+import { actions, spaceById, type State } from "@/lib/store";
 
 /** The usual first: most things here come round once a year. */
 const EVERY = [12, 6, 3, 24, 0];
@@ -82,6 +83,7 @@ export function ReminderForm({ s, opts, onDone }: FormProps) {
   const sp = spaceById(s, spaceId);
   const shared = !!sp && sp.kind !== "personal" && sp.members.length > 1;
   const who = editing || sp?.members.some((m) => m.id === whoSet) ? whoSet : ""; // the space moved on without that person
+  const takers = useTakers(s, sp?.members ?? [], editing);
   const ideas = editing || title.trim() ? [] : openIdeas(s.tasks.filter((t) => remindOf(t) && !t.done).map((t) => t.title), FIRST_IDEAS.map((id) => ideaById(id)!));
 
   const take = (i: ReminderIdea) => {
@@ -191,7 +193,7 @@ export function ReminderForm({ s, opts, onDone }: FormProps) {
         </VStack>
       )}
       {shared && (
-        <ChipRow label={tr("Who")} isLabelShown chips={[{ value: "", label: tr("Anyone") }, ...sp.members.map((m) => ({ value: m.id, label: m.id === ME ? trc("person", "Me") : memberName(s, m.id) }))]} isPressed={(v) => v === who} onPress={setWho} />
+        <ChipRow label={tr("Who")} isLabelShown chips={[{ value: "", label: tr("Anyone") }, ...takers]} isPressed={(v) => v === who} onPress={setWho} />
       )}
 
       {up && due && (

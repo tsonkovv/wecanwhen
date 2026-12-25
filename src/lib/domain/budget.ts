@@ -333,9 +333,10 @@ export function suggestedPresets(kind: string): PresetId[] {
   return ["groceries", "eating", "transport", "fun"];
 }
 
-/** The usual categories a budget doesn't have yet, the ones for its kind of space first. */
-export function missingPresets(lines: readonly { preset?: PresetId }[], kind: string): PresetId[] {
-  return [...new Set([...suggestedPresets(kind), ...PRESETS])].filter((p) => !lines.some((l) => l.preset === p));
+/** The usual categories a budget doesn't have yet, the ones for its kind of space first. With `nameOf` (the names as they are shown) also without those a line of its own is called like: that one would be the same line. */
+export function missingPresets(lines: readonly { preset?: PresetId; name?: string }[], kind: string, nameOf?: (p: PresetId) => string): PresetId[] {
+  const called = new Set(nameOf && lines.map((l) => fold(l.name ?? "")));
+  return [...new Set([...suggestedPresets(kind), ...PRESETS])].filter((p) => !lines.some((l) => l.preset === p) && !(nameOf && called.has(fold(nameOf(p)))));
 }
 
 /** A name somebody typed that is one of these usual categories' (in the language they see): it is that one then, with the words costs find it by. */

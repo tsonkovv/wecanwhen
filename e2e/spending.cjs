@@ -217,9 +217,19 @@ async function several(b) {
   const transport = (await data(p)).budgets.find((x) => x.spaceId === o.home).categories.at(-1);
   ok(transport.preset === 'transport' && (await data(p)).expenses.length === before, 'the budget has it, and “transport” is the usual Transport, so taxis and fuel find it by their names');
 
+  // One that was typed by hand under a usual one's name, or is being typed right now, is that one: it isn't offered a second time.
+  const put = async (...names) => { await p.evaluate(([id, xs]) => { const d = JSON.parse(localStorage.getItem('wcw-data-v1')); const x = d.budgets.find((b) => b.spaceId === id); x.categories.push(...xs.map((name) => ({ id: name, name, plannedMinor: 0 }))); localStorage.setItem('wcw-data-v1', JSON.stringify(d)); }, [o.home, names]); await p.reload(); };
+  await put('fun');
+  await again();
+  ok(await offered() === 'Your own, Kids', `a “fun” typed by hand is the usual Fun (${await offered()})`);
+  await more.getByRole('button', { name: 'Your own' }).tap();
+  await p.keyboard.type('kids');
+  ok(await offered() === 'Your own' && await text(save) === 'Add 1 category', 'and one that is being typed leaves the choice at once');
+  await p.keyboard.press('Escape');
+  await sheet.waitFor({ state: 'hidden' });
+
   // Eight is the most.
-  await p.evaluate((id) => { const d = JSON.parse(localStorage.getItem('wcw-data-v1')); const x = d.budgets.find((b) => b.spaceId === id); x.categories.push(...['A', 'B', 'C'].map((name) => ({ id: name, name, plannedMinor: 0 }))); localStorage.setItem('wcw-data-v1', JSON.stringify(d)); }, o.home);
-  await p.reload();
+  await put('A', 'B');
   await p.getByRole('button', { name: 'Add several' }).tap();
   await sheet.getByText('A budget holds up to 8 categories. Change them under Edit.').waitFor();
   ok(await more.count() === 0, 'with eight there it says that this is the most, and where to change one');
@@ -275,7 +285,12 @@ async function sorting(b) {
   await p.getByTestId('budget-lines').getByRole('button', { name: /^Other:/ }).tap();
   await zoo.waitFor();
   await sheet.getByRole('button', { name: 'New category' }).tap();
-  await sheet.getByRole('textbox', { name: 'New category' }).fill('Days out');
+  const called = sheet.getByRole('textbox', { name: 'New category' }), had = (await data(p)).budgets.find((x) => x.spaceId === o.home).categories.length;
+  await called.fill('groceries');
+  ok(await sheet.getByText('The budget has this one already.').isVisible() && await sheet.getByRole('button', { name: 'Add', exact: true }).isDisabled(), 'a name the budget has: it says so');
+  await p.keyboard.press('Enter');
+  ok(await called.inputValue() === 'groceries' && (await data(p)).budgets.find((x) => x.spaceId === o.home).categories.length === had, 'and stays open, instead of closing as if it had been added');
+  await called.fill('Days out');
   await sheet.getByRole('button', { name: 'Add', exact: true }).tap();
   await zoo.getByRole('button', { name: 'Days out' }).tap();
   const fresh = (await data(p)).budgets.find((x) => x.spaceId === o.home).categories.at(-1);

@@ -159,26 +159,28 @@ export function Spotlight({ steps, label, onClose, onNotify }: { steps: GuideSte
         aria-labelledby={`${ids}-t`}
       >
         {caret && <span className={`guide-caret ${caret.up ? "is-up" : "is-down"}`} style={{ left: caret.x }} aria-hidden />}
-        <HStack justify="between" vAlign="center">
-          <span className="guide-dots" aria-hidden>
-            {steps.map((_, n) => <i key={n} data-on={n === i ? "" : undefined} data-done={n < i ? "" : undefined} />)}
-          </span>
-          <Text type="supporting" color="secondary" hasTabularNumbers>{tr("{n} of {total}", { n: i + 1, total: steps.length })}</Text>
-        </HStack>
-        <Heading level={2} id={`${ids}-t`}>{tr(step.title)}</Heading>
-        <Text color="secondary" textWrap="pretty" id={`${ids}-b`}>{tr(step.body)}</Text>
-        {step.install && !canPrompt && <InstallCoach browser={browser} />}
-        <HStack gap={2} justify="between" vAlign="center">
-          {last && !step.install && !step.notify ? <span /> : <Button variant="ghost" label={step.install || step.notify ? tr("Not now") : tr("Skip")} onClick={() => (step.install && !last ? next() : onClose(step.install === true))} />}
-          <HStack gap={2}>
-            {i > 0 && !step.notify && !steps[i - 1]?.notify && <Button variant="secondary" label={tr("Back")} onClick={back} />}
-            {step.notify
-              ? <Button variant="primary" label={tr("Turn on")} onClick={notify} isLoading={asking} />
-              : step.install && canPrompt
-              ? <Button variant="primary" label={tr("Install")} onClick={install} />
-              : <Button variant="primary" label={step.install ? tr("Got it") : last ? tr("Done") : i === 0 || steps[i - 1]?.install ? tr("Show me") : tr("Next")} onClick={next} />}
+        <div className="guide-body">
+          <HStack justify="between" vAlign="center">
+            <span className="guide-dots" aria-hidden>
+              {steps.map((_, n) => <i key={n} data-on={n === i ? "" : undefined} data-done={n < i ? "" : undefined} />)}
+            </span>
+            <Text type="supporting" color="secondary" hasTabularNumbers>{tr("{n} of {total}", { n: i + 1, total: steps.length })}</Text>
           </HStack>
-        </HStack>
+          <Heading level={2} id={`${ids}-t`}>{tr(step.title)}</Heading>
+          <Text color="secondary" textWrap="pretty" id={`${ids}-b`}>{tr(step.body)}</Text>
+          {step.install && !canPrompt && <InstallCoach browser={browser} />}
+          <HStack gap={2} justify="between" vAlign="center" className="edge-start">
+            {last && !step.install && !step.notify ? <span /> : <Button variant="ghost" label={step.install || step.notify ? tr("Not now") : tr("Skip")} onClick={() => (step.install && !last ? next() : onClose(step.install === true))} />}
+            <HStack gap={2}>
+              {i > 0 && !step.notify && !steps[i - 1]?.notify && <Button variant="secondary" label={tr("Back")} onClick={back} />}
+              {step.notify
+                ? <Button variant="primary" label={tr("Turn on")} onClick={notify} isLoading={asking} />
+                : step.install && canPrompt
+                ? <Button variant="primary" label={tr("Install")} onClick={install} />
+                : <Button variant="primary" label={step.install ? tr("Got it") : last ? tr("Done") : i === 0 || steps[i - 1]?.install ? tr("Show me") : tr("Next")} onClick={next} />}
+            </HStack>
+          </HStack>
+        </div>
       </div>
     </div>
   );

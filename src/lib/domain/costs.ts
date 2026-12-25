@@ -16,6 +16,16 @@ export interface CostTotal {
   monthMinor: number;
 }
 
+/**
+ * Who a cost is split between until somebody says otherwise: everybody in the space. Somebody who is on this
+ * device only (`waiting`) is left out once others have joined: a cost with them in it would stay here too, and
+ * nobody else would see it (WCW-245).
+ */
+export function splitBetween(members: readonly { id: string; account?: boolean }[], me: string, waiting: readonly string[]): string[] {
+  const isSeen = members.some((m) => m.account && m.id !== me);
+  return members.map((m) => m.id).filter((id) => !(isSeen && waiting.includes(id)));
+}
+
 /** One total per currency, never added across currencies. The currency used most comes first. */
 export function costTotals(costs: readonly Dated[], month: string): CostTotal[] {
   const by = new Map<Currency, CostTotal & { n: number }>();

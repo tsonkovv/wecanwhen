@@ -966,6 +966,11 @@
   "Some changes couldn’t be uploaded": "Някои промени не се качиха",
   "Only on this device": "Само на това устройство",
   "Only on this device: {names}": "Само на това устройство: {names}",
+  "{name} (only on this device)": "{name} (само на това устройство)",
+  "{space} is full": "{space} е пълно",
+  "{space} is full: an unused invite link counts as a person for 7 days": "{space} е пълно: неизползвана връзка за покана се брои за човек 7 дни",
+  "Until there is room, this cost is on this device only.": "Докато не се освободи място, този разход е само на това устройство.",
+  "Have they joined since? Tap their other name instead, and everyone sees it.": "Вече са се присъединили? Докосни името им без бележката в скоби и всички ще виждат разхода.",
   "{n} changes couldn’t be uploaded and stay on this device only": {
     "one": "{n} промяна не се качи и остава само на това устройство",
     "other": "{n} промени не се качиха и остават само на това устройство"
@@ -3391,6 +3396,10 @@
   "Split a cost, then tap Share: a small picture with the amounts and who pays whom, ready for your chat.": "Раздели разход и докосни „Сподели“: малка картинка със сумите и кой на кого плаща, готова за чата.",
   "A category for every cost": "Категория за всеки разход",
   "With Pro, a cost finds its category by its name, or you pick one. Add to several at once to catch up with the month.": "С Pro разходът намира категорията си по името или я избираш ти. Наваксваш месеца? Добави в няколко наведнъж.",
+  "A name is enough to split a bill": "За да разделиш сметка, стига име",
+  "Add a cost and tap Split. Nobody else in the space yet? Type a name. They don’t need the app, and you can send them the receipt.": "Добави разход и докосни „Раздели“. В пространството още няма друг? Напиши име. Приложението не е нужно, а сметката споделяш веднага.",
+  "Your own budget categories": "Свои категории в бюджета",
+  "With Pro, tap New category right where you add a cost. Pick a usual one or use your own words.": "С Pro докосни „Нова категория“ там, където добавяш разход. Избери някоя от обичайните или напиши своя.",
   "With Pro, pick an amount to stay under each month. A graph shows how it is going and how earlier months did.": "С Pro избираш сума, която да не надхвърляш всеки месец. Графиката показва как върви и как минаха по-ранните месеци.",
   "Tap a category to open it": "Докосни категория, за да я отвориш",
   "Tap a goal to open it": "Докосни цел, за да я отвориш",

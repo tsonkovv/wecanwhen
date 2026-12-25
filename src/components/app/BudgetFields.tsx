@@ -13,9 +13,10 @@ import { Text } from "@astryxdesign/core/Text";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import { VStack } from "@astryxdesign/core/VStack";
 import { glyph } from "@/components/ui/glyph";
-import { MAX_LINES, missingPresets, PRESET_NAME, suggestedPresets, type BudgetCategory, type PresetId } from "@/lib/domain/budget";
+import { MAX_LINES, PRESET_NAME, suggestedPresets, type BudgetCategory, type PresetId } from "@/lib/domain/budget";
 import { amountText, formatMoney, parseAmountMinor, type Currency } from "@/lib/domain/money";
 import { haptic } from "@/lib/prefs";
+import { toOffer } from "./add/NewCategory";
 import { BudgetRing, hues, PRESET_ICON } from "./BudgetChart";
 import { formatLocale, tr } from "@/lib/i18n";
 
@@ -64,7 +65,7 @@ export function BudgetFields({ value, onChange, currency, people, kind, autoFocu
   const fmt = (n: number) => formatMoney({ amountMinor: n, currency }, formatLocale());
   const read = readDraft(value);
   const hue = hues(value.lines);
-  const missing = missingPresets(value.lines, kind);
+  const missing = toOffer(value.lines, kind);
   const full = value.lines.length >= MAX_LINES;
   const setLine = (id: string, patch: Partial<DraftLine>) => onChange({ lines: value.lines.map((l) => (l.id === id ? { ...l, ...patch } : l)) });
   const addLine = (line: DraftLine) => { haptic("tap"); onChange({ lines: [...value.lines, line] }); };
