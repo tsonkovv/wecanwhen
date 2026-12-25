@@ -10,7 +10,7 @@ The architecture is unchanged (ADR-005): `main` holds everything, `release` hold
 ## Pieces
 | Workflow | When | What |
 |---|---|---|
-| `ci.yml` | every PR, every push to `main` | lint · unit tests · stamped static build · release guard · typecheck · migration guard · **e2e** (core journey, offline, installed launch, PWA update and rollback), in five parts side by side, each on its own machine · smoke + browser check against the build · **preview artifact** + screenshots |
+| `ci.yml` | every PR, every push to `main` (fewer checks while the repository is private: *Going private* below) | lint · unit tests · stamped static build · release guard · typecheck · migration guard · **e2e** (core journey, offline, installed launch, PWA update and rollback), in five parts side by side, each on its own machine · smoke + browser check against the build · **preview artifact** + screenshots |
 | `release.yml` | founder: *Run workflow* | next version from tags → the same gate again → publish the exact tested build to `release`, tag `vX.Y.Z` → private **GitHub Release** with notes and the site archive → wait until wecanwhen.app serves it → HTTP smoke test and real-browser check |
 | `rollback.yml` | founder: *Run workflow* | restores an earlier tag's exact files on `release` as a new commit → live check |
 | `production-monitor.yml` | every 6 h, or on demand | smoke-tests wecanwhen.app; opens a `production-alert` issue on failure, closes it when healthy |
@@ -113,8 +113,23 @@ Database migrations are not reverted; see expand/contract above.
 3. Internal file public: treat as an incident; remove it from the server, find how it got there, fix the guard.
 4. Record what happened in the issue; close it (the monitor also closes it when healthy).
 
+## Going private (WCW-241)
+The repository has been public since 2026-12-13 although WCW-D16 says private. In this order, or the next release does not reach the site:
+1. **Hostinger's key.** The founder adds the hosting account's public key (Hostinger connector `hosting_git_ssh-public-key`) as a read-only deploy key: repository → Settings → Deploy keys. Hostinger can then read the repository over SSH. The address it has now (HTTPS) only works while the repository is public.
+2. **Prove it** while the repository is still public: pull `release` over SSH with nothing new on it; `version.json` stays the same and *Production monitor* is green.
+3. **Room for build files.** Free storage for private repositories is 500 MB, and the test runs of the last two weeks hold about 43 GB. GitHub does not say if files from the public time count. If they do, uploads are refused and a release cannot finish, so delete them first or wait until they expire (14 days).
+4. **The founder switches it:** Settings → General → Danger Zone → Change visibility.
+5. **Prove it again:** the same pull, *Production monitor*, and one pull request.
+
+While it is private (WCW-D148):
+- GitHub Free pays for 2,000 minutes a month for all private repositories together, the brain's nightly database backup included. When they are used up, nothing starts any more until the next month: no release, no backup. See what is left under the account's Settings → Billing.
+- A pull request runs `verify` (about 3 minutes), and `database` (about 2) only when it touches the database. A push to `main` runs nothing.
+- Every browser test runs in *Release* (about 50 minutes), before anything is published. A failure there costs a whole run, so run `npm run e2e` before you merge a change to UI, service worker or data code, and write the result in the PR.
+- To run everything on GitHub for one branch (about 51 minutes): Actions → CI → *Run workflow* → the branch.
+- Secret scanning and push protection by GitHub are for public repositories only on the Free plan. Nothing secret goes into the repository, private or not.
+
 ## One-time setup (founder)
-1. Done: repository private (WCW-D16).
+1. Repository private (WCW-D16): see *Going private* above.
 2. Optional but recommended: Hostinger option A above (WCW-D38).
 3. Optional: GitHub Pro (about $4/month) adds required reviewers on the `production` environment and branch protection on private repositories. Without it, the owner-only check in the workflows is the gate.
 

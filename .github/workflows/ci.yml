@@ -11,10 +11,21 @@ name: CI
 #            exact build, plus the smoke test; uploads screenshots. In parts side by
 #            side, so a pull request waits for the longest one (WCW-232).
 #  e2e:      green when every part of browser is.
+#
+# While the repository is private, GitHub's free plan pays for 2,000 minutes a month for all
+# private repositories together, the nightly database backup included, and one full run takes
+# about 51. So then (WCW-241, WCW-D148):
+#  - a pull request runs verify, and database only when it touches the database;
+#  - a push to main runs nothing: Release tests everything again before it publishes;
+#  - the browser tests run in Release, and here for a branch on request
+#    (Actions, CI, Run workflow);
+#  - screenshots are kept only from a failed run.
+# While the repository is public, everything runs every time, as before.
 on:
   pull_request:
   push:
     branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -25,12 +36,26 @@ concurrency:
 
 jobs:
   verify:
+    if: ${{ !github.event.repository.private || github.event_name != 'push' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    env:
+      BASE_REF: ${{ github.event_name == 'push' && github.event.before || format('origin/{0}', github.base_ref || 'main') }}
+    outputs:
+      database: ${{ steps.changes.outputs.database }}
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+      - name: Does this change touch the database?
+        id: changes
+        # Anything git can't compare counts as a yes.
+        run: |
+          if git diff --quiet "$BASE_REF...HEAD" -- supabase scripts/test-db.sh .github/workflows/ci.yml; then
+            echo "database=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "database=true" >> "$GITHUB_OUTPUT"
+          fi
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -56,8 +81,6 @@ jobs:
       - name: Typecheck (after build generates route types)
         run: npm run typecheck
       - name: Database migrations are append-only, RLS-enabled and founder-approved if destructive
-        env:
-          BASE_REF: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || github.event.before }}
         run: node scripts/check-migrations.mjs "$BASE_REF"
       - name: No backlog or decision ID used twice (T-031)
         run: node scripts/check-ids.mjs
@@ -67,7 +90,7 @@ jobs:
           name: site-preview-${{ github.sha }}
           path: out/
           include-hidden-files: true
-          retention-days: 14
+          retention-days: ${{ github.event.repository.private && 1 || 14 }}
       - name: Preview instructions
         run: |
           {
@@ -82,6 +105,7 @@ jobs:
   browser:
     name: browser, ${{ matrix.part }}
     needs: verify
+    if: ${{ !github.event.repository.private || github.event_name == 'workflow_dispatch' }}
     runs-on: ubuntu-latest
     # One part takes 6 to 10 minutes; in a row they took 39 (2026-12-25). The three app parts share
     # out the suites of scripts/e2e.mjs by how long each takes (scripts/lib/parts.mjs).
@@ -157,11 +181,11 @@ jobs:
           SCREENSHOT_DIR: ${{ runner.temp }}/screenshots
           NEXT_PUBLIC_PRO_PREVIEW: "1"
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: ${{ failure() || (always() && !github.event.repository.private) }}
         with:
           name: e2e-screenshots-${{ strategy.job-index }}
           path: ${{ runner.temp }}/screenshots
-          retention-days: 14
+          retention-days: ${{ github.event.repository.private && 1 || 14 }}
 
   e2e:
     needs: browser
@@ -174,6 +198,8 @@ jobs:
 
   database:
     # Migrations + RLS/account SQL tests on a throwaway Postgres (fictional data).
+    needs: verify
+    if: ${{ !cancelled() && (!github.event.repository.private || github.event_name == 'workflow_dispatch' || needs.verify.outputs.database == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     services:

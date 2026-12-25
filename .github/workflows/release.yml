@@ -72,7 +72,7 @@ jobs:
   verify:
     needs: prepare
     runs-on: ubuntu-latest
-    timeout-minutes: 60 # the browser tests alone take about 36 minutes by now (24 Dec 2026)
+    timeout-minutes: 75 # about 40 minutes (25 Dec 2026), a few more while the repository is private
     env:
       APP_VERSION: ${{ needs.prepare.outputs.version }}
       NEXT_PUBLIC_SITE_URL: https://wecanwhen.app
@@ -181,6 +181,38 @@ jobs:
           NEXT_PUBLIC_POSTHOG_KEY: ""
           NEXT_PUBLIC_WECANEAT: beta
           NEXT_PUBLIC_COSTS_TOGETHER: beta
+      # CI runs these two on every pull request while the repository is public. While it is
+      # private it doesn't (WCW-D148), so here is the only place left that does.
+      - name: End-to-end, what only shows with Pro (preview build with every Pro gate open)
+        if: github.event.repository.private
+        run: npm run build:release && node scripts/e2e-pro.mjs
+        env:
+          SCREENSHOT_DIR: ${{ runner.temp }}/screenshots
+          NEXT_PUBLIC_SUPABASE_URL: ""
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ""
+          NEXT_PUBLIC_BILLING_ENABLED: ""
+          NEXT_PUBLIC_PRO_EXPERIMENT: ""
+          NEXT_PUBLIC_STRIPE_ELEMENTS: ""
+          NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: ""
+          NEXT_PUBLIC_POSTHOG_KEY: ""
+          NEXT_PUBLIC_WECANEAT: ""
+          NEXT_PUBLIC_COSTS_TOGETHER: ""
+          NEXT_PUBLIC_PRO_PREVIEW: "1"
+      - name: End-to-end, PostHog EU on (preview build, dummy key, PostHog and Supabase intercepted)
+        if: github.event.repository.private
+        run: npm run build:release && node scripts/e2e-posthog.mjs
+        env:
+          SCREENSHOT_DIR: ${{ runner.temp }}/screenshots
+          NEXT_PUBLIC_SUPABASE_URL: https://e2e-test.supabase.co
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_test
+          NEXT_PUBLIC_BILLING_ENABLED: ""
+          NEXT_PUBLIC_PRO_EXPERIMENT: ""
+          NEXT_PUBLIC_STRIPE_ELEMENTS: ""
+          NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: ""
+          NEXT_PUBLIC_POSTHOG_PREVIEW: "1"
+          NEXT_PUBLIC_POSTHOG_KEY: phc_e2eDummyKey0000
+          NEXT_PUBLIC_WECANEAT: ""
+          NEXT_PUBLIC_COSTS_TOGETHER: ""
       - name: Build the shipped site, stamp version, run release guard
         run: npm run build:release
       - run: npm run typecheck
@@ -189,7 +221,7 @@ jobs:
           name: release-site
           path: out/
           include-hidden-files: true
-          retention-days: 7
+          retention-days: ${{ github.event.repository.private && 1 || 7 }} # the GitHub Release keeps its own copy
 
   publish:
     needs: [prepare, verify]
