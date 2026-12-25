@@ -27,10 +27,15 @@ export interface Op {
    */
   sorted?: boolean;
   /**
-   * spaces only: the space was there before this change. If somebody deleted it meanwhile, the new
-   * name doesn't bring it back (WCW-235). Without it: a new space, or a change from an older version.
+   * It was there before this change. If somebody deleted it meanwhile, the change doesn't bring it
+   * back (WCW-234, WCW-235). Without it: something new, or a change from an older version.
    */
   edit?: boolean;
+  /**
+   * expenses only: the cost this one corrects. A cost is never changed in place: the old one goes and a
+   * new one comes. If the old one is gone, somebody deleted or corrected it meanwhile (WCW-234).
+   */
+  corrects?: string;
   /**
    * Tells this change from an earlier or a later one to the same row, in every window of the app (WCW-233).
    * Later ones sort last. Changes left waiting by an older version have none.
@@ -39,7 +44,7 @@ export interface Op {
 }
 
 /** What a change still has to say when a newer one to the same row takes its place in the queue. */
-const LASTING = ["prune", "sorted"] as const;
+const LASTING = ["prune", "sorted", "corrects"] as const;
 
 export const COLLECTIONS: Record<ItemKind, keyof CloudData> = {
   event: "events",
@@ -92,13 +97,16 @@ export function diffState(prev: State, next: State): Op[] {
     const after = next[key] as { id: string }[];
     if (before === after) continue;
     const prevById = new Map(before.map((x) => [x.id, x]));
-    const nextIds = new Set<string>();
+    const nextIds = new Set(after.map((x) => x.id));
+    // One cost gone and one new in the same step: that is a correction (see replaceExpense in the store).
+    const old = kind === "expense" ? before.filter((x) => !nextIds.has(x.id)) : [];
+    const isCorrection = old.length === 1 && after.filter((x) => !prevById.has(x.id)).length === 1;
     for (const x of after) {
-      nextIds.add(x.id);
       const was = prevById.get(x.id);
       if (was === x) continue;
       ops.push({
         kind, id: x.id, op: "put",
+        ...(was ? { edit: true } : isCorrection ? { corrects: old[0].id } : {}),
         ...(kind === "poll" && was && droppedOption(was as never, x as never) ? { prune: true } : {}),
         ...(kind === "expense" && lineOf(was) !== lineOf(x) ? { sorted: true } : {}),
       });
@@ -135,7 +143,8 @@ export function contentsOf(s: State, spaceId: string): Op[] {
 /** Adds ops to the queue; a later op on the same row replaces the earlier one. */
 export function enqueue(queue: Op[], ops: Op[]): Op[] {
   const byKey = new Map(queue.map((o) => [opKey(o), o]));
-  for (const o of ops) {
+  for (const next of ops) {
+    const o = next.corrects ? inPlaceOf(byKey.get(opKey({ kind: next.kind, id: next.corrects })), next) : next;
     const k = opKey(o);
     const was = byKey.get(k);
     byKey.delete(k); // re-insert at the end to keep causal order
@@ -144,10 +153,18 @@ export function enqueue(queue: Op[], ops: Op[]): Op[] {
   return [...byKey.values()];
 }
 
+/** A cost that corrects one still waiting itself: nobody else has seen that one, so it corrects what that one did, if anything. */
+function inPlaceOf(waiting: Op | undefined, o: Op): Op {
+  if (waiting?.op !== "put" || waiting.edit) return o;
+  const { corrects: _unseen, ...rest } = o;
+  void _unseen;
+  return waiting.corrects ? { ...rest, corrects: waiting.corrects } : rest;
+}
+
 /** A put on top of a change to the same row that still waits. */
 function follow(was: Op, o: Op): Op {
   // a poll edit still waiting to upload keeps its removals when a vote follows it
-  const both: Op = { ...Object.fromEntries(LASTING.filter((f) => was[f]).map((f) => [f, true])), ...o };
+  const both: Op = { ...Object.fromEntries(LASTING.filter((f) => was[f]).map((f) => [f, was[f]])), ...o };
   if (was.op === "put" && !was.edit) delete both.edit; // new, and not up yet: a new name makes it no older
   return both;
 }
