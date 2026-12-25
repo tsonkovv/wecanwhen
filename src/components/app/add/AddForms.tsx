@@ -11,6 +11,7 @@ import { countStep } from "@/lib/togetherCount";
 import { notifyMoment } from "@/lib/push";
 import { Fragment, useMemo, useState, type ReactNode } from "react";
 import { Badge } from "@astryxdesign/core/Badge";
+import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
 import { Collapsible } from "@astryxdesign/core/Collapsible";
@@ -752,8 +753,11 @@ function CategoryNote({ s, spaceId, lines, id, day, minor, currency, except }: {
 function ExpenseForm({ s, opts, onDone, amount: given = "" }: FormProps & { amount?: string }) {
   // Anyone can note a cost, also in their personal space; a shared one is offered first (WCW-216).
   const spaces = [...s.spaces].sort((a, b) => Number(a.kind === "personal") - Number(b.kind === "personal"));
-  // Changing a saved cost (WCW-069): everything comes back as it was split.
-  const editing = opts.expenseId ? s.expenses.find((e) => e.id === opts.expenseId) : undefined;
+  // Changing a saved cost (WCW-069): everything comes back as it was split. Gone while the form is open
+  // (somebody changed or deleted it): this stays the form of that cost, not one for a new cost (WCW-234).
+  const saved = opts.expenseId ? s.expenses.find((e) => e.id === opts.expenseId) : undefined;
+  const [opened] = useState(saved);
+  const editing = saved ?? opened;
   const was = editing ? splitOf(editing) : undefined;
   const [spaceId, setSpaceId] = useState(editing?.spaceId ?? spaces.find((x) => x.id === (opts.spaceId ?? s.activeSpaceId))?.id ?? spaces[0]?.id ?? "");
   const sp = spaceById(s, spaceId);
@@ -765,7 +769,7 @@ function ExpenseForm({ s, opts, onDone, amount: given = "" }: FormProps & { amou
   const [paidBy, setPaidBy] = useState(editing?.paidBy ?? ME);
   const fromPlan = opts.among?.filter((id) => sp?.members.some((m) => m.id === id));
   const [among, setAmong] = useState<string[]>(was && !was.byItem ? was.among : fromPlan?.length ? fromPlan : sp?.members.map((m) => m.id) ?? []);
-  const [err, setErr] = useState<{ field: "title" | "amount" | "split"; msg: string } | null>(null);
+  const [err, setErr] = useState<{ field: "title" | "amount" | "split" | "gone"; msg: string } | null>(null);
   const alone = (sp?.members.length ?? 0) < 2;
   // One switch for "is this shared?" (WCW-216): off means it belongs to whoever paid.
   const [splitOn, setSplitOn] = useState(!(was && !was.byItem && was.among.length === 1 && was.among[0] === editing!.paidBy));
@@ -816,8 +820,9 @@ function ExpenseForm({ s, opts, onDone, amount: given = "" }: FormProps & { amou
   const shares = byItem ? order?.shares ?? [] : minor && between.length ? splitEqually(minor, between) : [];
   const each = split && !byItem ? shares.map((x) => x.amountMinor) : [];
   const eachText = each.length > 1 ? (Math.min(...each) === Math.max(...each) ? tr("{amount} each", { amount: fmt(each[0]) }) : tr("{low} or {high} each", { low: fmt(Math.min(...each)), high: fmt(Math.max(...each)) })) : "";
-  const saved = (e: Omit<Expense, "id">) => {
+  const change = (e: Omit<Expense, "id">) => {
     const id = actions.replaceExpense(editing!.id, e);
+    if (!id) return setErr({ field: "gone", msg: tr("Someone changed or deleted this cost while you had it open. Close this to see how it is now.") });
     onDone({ message: tr("Saved “{title}”, {amount}", { title: e.title, amount: fmt(e.totalMinor) }), href: `/app/space?id=${spaceId}&tab=money`, undo: () => actions.replaceExpense(id, editing!), receipt: billOf(e) ? id : undefined });
   };
   // Its receipt (WCW-228) stands on a cost that was shared when it opened, and follows the form from there.
@@ -837,14 +842,14 @@ function ExpenseForm({ s, opts, onDone, amount: given = "" }: FormProps & { amou
           if (!order) return setErr({ field: "split", msg: tr("Put in what at least one person had.") });
           if (leftover !== 0) return setErr({ field: "split", msg: leftover > 0 ? tr("{amount} of the bill isn't anyone's yet.", { amount: fmt(leftover) }) : tr("The items come to {amount} more than the bill.", { amount: fmt(-leftover) }) });
           const e = { spaceId, title: t, paidBy, currency, totalMinor: order.totalMinor, shares: order.shares, date: day, ...extras };
-          if (editing) return saved(e);
+          if (editing) return change(e);
           const id = actions.addExpense(e);
           onDone({ message: tr("“{title}”, {amount}, by what each had", { title: t, amount: fmt(order.totalMinor) }), href: `/app/space?id=${spaceId}&tab=money`, undo: () => actions.deleteExpense(id), landOn: id, receipt: billOf(e) ? id : undefined });
           return;
         }
         if (between.length === 0) return setErr({ field: "split", msg: tr("Pick at least one person.") });
         const e = { spaceId, title: t, paidBy, currency, totalMinor: minor, shares, date: day, ...extras };
-        if (editing) return saved(e);
+        if (editing) return change(e);
         const id = actions.addExpense(e);
         onDone({ message: treat && paidBy === ME ? tr("“{title}” is your treat", { title: t }) : between.length === 1 ? tr("“{title}”, {amount}, not split", { title: t, amount: fmt(minor) }) : tr("“{title}”, {amount}, split between {n}", { title: t, amount: fmt(minor), n: between.length }), href: `/app/space?id=${spaceId}&tab=money`, undo: () => actions.deleteExpense(id), landOn: id, receipt: billOf(e) ? id : undefined });
       }}
@@ -960,6 +965,7 @@ function ExpenseForm({ s, opts, onDone, amount: given = "" }: FormProps & { amou
         {eachText && <Text type="supporting" color="secondary" hasTabularNumbers aria-live="polite"><span key={eachText} className="quick-chip">{eachText}</span></Text>}
         {err?.field === "split" && <Text color="inherit" type="supporting" role="alert">{err.msg}</Text>}
       </VStack>}
+      {err?.field === "gone" && <div role="alert"><Banner status="error" title={tr("Not saved")} description={err.msg} /></div>}
     </Form>
   );
 }
