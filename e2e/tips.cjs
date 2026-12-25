@@ -29,7 +29,12 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
   await p.click('text=Try it with demo data');
   await p.getByRole('link', { name: /Spaces/ }).first().waitFor();
   const home = await p.evaluate(() => JSON.parse(localStorage.getItem('wcw-data-v1')).spaces.find((s) => s.name === 'Home').id);
-  await p.goto(`${B}/app/space?id=${home}&tab=tasks`);
+  // The People tab is where somebody invites: a tip there lay over "Sign in with email" (WCW-243). It waits for the next tab.
+  await p.goto(`${B}/app/space?id=${home}&tab=people`);
+  await p.locator('[data-hold-key]').first().waitFor();
+  await p.waitForTimeout(3500);
+  ok(await card.count() === 0 && !(await tips())?.seen.includes('hold'), 'no tip where somebody is inviting, and it does not count as shown');
+  await p.locator('.space-tabs .astryx-tab', { hasText: 'Tasks' }).click();
   await card.waitFor({ timeout: 10000 });
   ok(await card.getByText('Press and hold an item').isVisible(), 'hold tip shows on a list of items');
   const ring = await p.locator('.tip-ring').boundingBox();

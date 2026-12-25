@@ -11,6 +11,7 @@ import { TIPS } from "@/lib/tipContent";
 import { getTips, onTipDone, tipShown, touchScreen } from "@/lib/tips";
 import { activeLang, useI18n } from "@/lib/i18n";
 import { momentFeel } from "@/lib/moments";
+import { consentHeld } from "@/lib/posthog";
 import { MomentMark } from "@/components/ui/MomentMark";
 import { TipDemo } from "./TipDemo";
 
@@ -39,8 +40,8 @@ function firstOnScreen(selector: string): HTMLElement | null {
   return null;
 }
 
-/** Something else is talking to the person right now: the tour, a menu, the hold spotlight. */
-const busy = () => [...document.querySelectorAll<HTMLElement>(".guide, [role=menu], .item-spotlight, .notify-ask")].some((el) => el.getClientRects().length > 0 && getComputedStyle(el).visibility !== "hidden");
+/** Something else is talking to the person right now: the tour, a menu, the hold spotlight, the analytics question (WCW-243). */
+const busy = () => [...document.querySelectorAll<HTMLElement>(".guide, [role=menu], .item-spotlight, .notify-ask, .consent-card")].some((el) => el.getClientRects().length > 0 && getComputedStyle(el).visibility !== "hidden");
 
 /**
  * Shows each hidden feature's tip once, the first time the feature is on screen
@@ -67,7 +68,9 @@ export function Tips() {
   useEffect(() => {
     if (tip || holdOff || path.startsWith("/app/tips")) return;
     const id = setInterval(() => {
-      if (document.hidden || Date.now() - lastInput.current < IDLE_MS || busy()) return;
+      // Where a screen holds the analytics question back, somebody is in the middle of something: a tip waits too.
+      // On the People tab it lay over "Sign in with email", the step to an invite (WCW-243).
+      if (document.hidden || Date.now() - lastInput.current < IDLE_MS || consentHeld() || busy()) return;
       const found = new Map<string, HTMLElement>();
       const def = pickTip(TIPS, getTips(), {
         path,
