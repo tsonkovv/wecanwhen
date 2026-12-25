@@ -93,9 +93,11 @@ export function IdeaRows({ label, rows = 2, pinLast = false, className, children
 export type Chip = { value: string; label: string; icon?: ReactNode };
 
 /** A labelled single row of chips. `label` is shown when `isLabelShown`, always given to screen readers. */
-export function ChipRow({ label, isLabelShown = false, chips, isPressed, onPress, isMulti = false, description }: {
+export function ChipRow({ label, isLabelShown = false, labelEnd, chips, isPressed, onPress, isMulti = false, description }: {
   label: string;
   isLabelShown?: boolean;
+  /** A small button at the end of the label's line: a way out of these choices. */
+  labelEnd?: ReactNode;
   chips: Chip[];
   isPressed: (value: string) => boolean;
   onPress: (value: string, on: boolean) => void;
@@ -105,7 +107,12 @@ export function ChipRow({ label, isLabelShown = false, chips, isPressed, onPress
   const id = useId(); // made from the label it was the same for every row in Ukrainian and Bulgarian
   return (
     <VStack gap={2}>
-      {isLabelShown && <Text type="label" id={id}>{label}</Text>}
+      {isLabelShown && (
+        <HStack gap={2} vAlign="center" justify="between">
+          <Text type="label" id={id}>{label}</Text>
+          {labelEnd && <span className="no-shrink section-action">{labelEnd}</span>}
+        </HStack>
+      )}
       <ChipStrip>
         <HStack gap={2} role="group" {...(isLabelShown ? { "aria-labelledby": id } : { "aria-label": label })}>
           {chips.map((c) => (

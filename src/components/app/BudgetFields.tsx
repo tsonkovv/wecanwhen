@@ -13,20 +13,14 @@ import { Text } from "@astryxdesign/core/Text";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import { VStack } from "@astryxdesign/core/VStack";
 import { glyph } from "@/components/ui/glyph";
-import { PRESET_NAME, PRESETS, suggestedPresets, type BudgetCategory, type PresetId } from "@/lib/domain/budget";
+import { MAX_LINES, missingPresets, PRESET_NAME, suggestedPresets, type BudgetCategory, type PresetId } from "@/lib/domain/budget";
 import { amountText, formatMoney, parseAmountMinor, type Currency } from "@/lib/domain/money";
 import { haptic } from "@/lib/prefs";
-import type { IconName } from "@/components/Icon";
-import { BudgetRing, hues } from "./BudgetChart";
+import { BudgetRing, hues, PRESET_ICON } from "./BudgetChart";
 import { formatLocale, tr } from "@/lib/i18n";
 
 export interface DraftLine { id: string; name: string; amount: string; preset?: PresetId }
 export interface BudgetDraft { lines: DraftLine[] }
-
-export const PRESET_ICON: Record<PresetId, IconName> = { rent: "home", bills: "bolt", groceries: "cart", eating: "utensils", transport: "car", kids: "heart", fun: "star" };
-
-/** The most lines a budget holds: the chart's eight colours. */
-export const MAX_LINES = 8;
 
 const newId = () => (typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : `c${Date.now()}${Math.random().toString(36).slice(2, 7)}`);
 
@@ -70,7 +64,7 @@ export function BudgetFields({ value, onChange, currency, people, kind, autoFocu
   const fmt = (n: number) => formatMoney({ amountMinor: n, currency }, formatLocale());
   const read = readDraft(value);
   const hue = hues(value.lines);
-  const missing = [...suggestedPresets(kind), ...PRESETS.filter((p) => !suggestedPresets(kind).includes(p))].filter((p) => !value.lines.some((l) => l.preset === p));
+  const missing = missingPresets(value.lines, kind);
   const full = value.lines.length >= MAX_LINES;
   const setLine = (id: string, patch: Partial<DraftLine>) => onChange({ lines: value.lines.map((l) => (l.id === id ? { ...l, ...patch } : l)) });
   const addLine = (line: DraftLine) => { haptic("tap"); onChange({ lines: [...value.lines, line] }); };

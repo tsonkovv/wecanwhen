@@ -902,7 +902,6 @@
   "Pizza night 36,50": "Pizza 36,50",
   "Bill total": "Suma rachunku",
   "Currency": "Waluta",
-  "Only you are in {space} so far, so this is noted as yours. Once others join, you can split it with them.": "W {space} jesteś na razie tylko ty, więc zapisze się to jako twoje. Gdy dołączą inni, podzielicie to.",
   "Paid by": "Kto zapłacił",
   "Equally": "Po równo",
   "By what each had": "Według tego, co kto miał",
@@ -3221,7 +3220,6 @@
   "No costs yet": "Na razie brak kosztów",
   "Add what you spend: the list and the total build up here.": "Dodawaj swoje wydatki: tu zbiera się lista i suma.",
   "Add what you pay for: everyone here sees the list, the total and where each of you stands. WeCanWhen never moves money.": "Dodawaj to, za co płacisz: wszyscy tutaj widzą listę, sumę i jak kto stoi. WeCanWhen nigdy nie przesyła pieniędzy.",
-  "Split this cost": "Podziel ten koszt",
   "It stays with whoever paid. Everyone here still sees it.": "Zostaje przy osobie, która zapłaciła. Inni nadal go widzą.",
   "How to split": "Jak podzielić",
   "Who paid, and for what": "Kto płacił i za co",
@@ -3241,7 +3239,6 @@
   "Add what it cost": "Dodaj, ile to kosztowało",
   "“{title}” is your treat": "Ty stawiasz: „{title}”",
   "My treat": "Ja stawiam",
-  "Not shared": "Bez podziału",
   "A gift: it stays out of the balance.": "Prezent: nie wchodzi do rozliczeń.",
   "What you could do": "Co możecie zrobić",
   "Rough prices for {n} people.": "Ceny orientacyjne, liczba osób: {n}.",
@@ -3689,5 +3686,32 @@
   "Arrange Budget": "Ułóż Budżet",
   "Choose which cards Budget shows and in what order: Edit, then “Arrange this page”.": "Wybierz, które karty pokazuje Budżet i w jakiej kolejności: Edytuj, potem „Ułóż tę stronę”.",
   "Not saved": "Nie zapisano",
-  "Someone changed or deleted this cost while you had it open. Close this to see how it is now.": "Ktoś w międzyczasie zmienił lub usunął ten koszt. Zamknij to, aby zobaczyć, jak jest teraz."
+  "Someone changed or deleted this cost while you had it open. Close this to see how it is now.": "Ktoś w międzyczasie zmienił lub usunął ten koszt. Zamknij to, aby zobaczyć, jak jest teraz.",
+  "New category": "Nowa kategoria",
+  "Give the category a name.": "Nazwij kategorię.",
+  "The budget has this one already.": "Budżet już ma tę kategorię.",
+  "It joins the budget with this cost.": "Trafi do budżetu razem z kosztem.",
+  "A budget holds up to {n} categories. Change them under Edit.": "Budżet mieści do {n} kategorii. Zmienisz je przyciskiem Edytuj.",
+  "{n} categories added": {
+    "one": "Dodano {n} kategorię",
+    "few": "Dodano {n} kategorie",
+    "many": "Dodano {n} kategorii",
+    "other": "Dodano {n} kategorii"
+  },
+  "Add {n} categories": {
+    "one": "Dodaj {n} kategorię",
+    "few": "Dodaj {n} kategorie",
+    "many": "Dodaj {n} kategorii",
+    "other": "Dodaj {n} kategorii"
+  },
+  "Split a bill": "Podziel rachunek",
+  "Split the bill?": "Podzielić rachunek?",
+  "Split": "Podziel",
+  "Not split": "Bez podziału",
+  "Who with?": "Z kim?",
+  "Type who you split it with.": "Wpisz, z kim dzielisz rachunek.",
+  "A name is enough, they don’t need the app. We’ll add them to {space}.": "Wystarczy imię, aplikacja nie jest potrzebna. Dodamy je do przestrzeni {space}.",
+  "Add and share the receipt": "Dodaj i wyślij paragon",
+  "Pick the space to split it in.": "Wybierz przestrzeń, w której podzielisz koszt.",
+  "To split a bill, make a space for the two of you or your group first.": "Aby podzielić rachunek, utwórz najpierw przestrzeń dla pary lub grupy."
 }

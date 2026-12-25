@@ -902,7 +902,6 @@
   "Pizza night 36,50": "Піца 36,50",
   "Bill total": "Сума рахунку",
   "Currency": "Валюта",
-  "Only you are in {space} so far, so this is noted as yours. Once others join, you can split it with them.": "У {space} поки тільки ти, тож це запишеться як твоє. Коли приєднаються інші, зможете поділити.",
   "Paid by": "Хто сплатив",
   "Equally": "Порівну",
   "By what each had": "За тим, хто що мав",
@@ -3221,7 +3220,6 @@
   "No costs yet": "Поки немає витрат",
   "Add what you spend: the list and the total build up here.": "Додавай, що витрачаєш: тут збираються список і сума.",
   "Add what you pay for: everyone here sees the list, the total and where each of you stands. WeCanWhen never moves money.": "Додавай, за що платиш: усі тут бачать список, суму й хто як стоїть. WeCanWhen ніколи не переказує гроші.",
-  "Split this cost": "Поділити цю витрату",
   "It stays with whoever paid. Everyone here still sees it.": "Лишається за тим, хто платив. Інші все одно її бачать.",
   "How to split": "Як поділити",
   "Who paid, and for what": "Хто платив і за що",
@@ -3241,7 +3239,6 @@
   "Add what it cost": "Додати, скільки це коштувало",
   "“{title}” is your treat": "Ти пригощаєш: «{title}»",
   "My treat": "Я пригощаю",
-  "Not shared": "Не ділити",
   "A gift: it stays out of the balance.": "Подарунок: у розрахунки не входить.",
   "What you could do": "Що можна зробити",
   "Rough prices for {n} people.": "Ціни приблизні, людей: {n}.",
@@ -3689,5 +3686,32 @@
   "Arrange Budget": "Упорядкувати Бюджет",
   "Choose which cards Budget shows and in what order: Edit, then “Arrange this page”.": "Обери, які картки показує Бюджет і в якому порядку: «Змінити», потім «Упорядкувати сторінку».",
   "Not saved": "Не збережено",
-  "Someone changed or deleted this cost while you had it open. Close this to see how it is now.": "Хтось тим часом змінив або видалив цю витрату. Закрий це, щоб побачити, як є зараз."
+  "Someone changed or deleted this cost while you had it open. Close this to see how it is now.": "Хтось тим часом змінив або видалив цю витрату. Закрий це, щоб побачити, як є зараз.",
+  "New category": "Нова категорія",
+  "Give the category a name.": "Дай категорії назву.",
+  "The budget has this one already.": "Така категорія в бюджеті вже є.",
+  "It joins the budget with this cost.": "З’явиться в бюджеті разом із витратою.",
+  "A budget holds up to {n} categories. Change them under Edit.": "У бюджеті може бути до {n} категорій. Керувати ними можна через «Змінити».",
+  "{n} categories added": {
+    "one": "Додано {n} категорію",
+    "few": "Додано {n} категорії",
+    "many": "Додано {n} категорій",
+    "other": "Додано {n} категорії"
+  },
+  "Add {n} categories": {
+    "one": "Додати {n} категорію",
+    "few": "Додати {n} категорії",
+    "many": "Додати {n} категорій",
+    "other": "Додати {n} категорії"
+  },
+  "Split a bill": "Поділити рахунок",
+  "Split the bill?": "Поділити рахунок?",
+  "Split": "Поділити",
+  "Not split": "Не ділити",
+  "Who with?": "З ким?",
+  "Type who you split it with.": "Напиши, з ким ділиш рахунок.",
+  "A name is enough, they don’t need the app. We’ll add them to {space}.": "Достатньо імені, застосунок їм не потрібен. Додамо їх до простору {space}.",
+  "Add and share the receipt": "Додати й надіслати чек",
+  "Pick the space to split it in.": "Обери простір, у якому поділиш витрату.",
+  "To split a bill, make a space for the two of you or your group first.": "Щоб поділити рахунок, спершу створи простір для двох або для групи."
 }

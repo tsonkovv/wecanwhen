@@ -902,7 +902,6 @@
   "Pizza night 36,50": "Pizza 36,50",
   "Bill total": "Celkem za účet",
   "Currency": "Měna",
-  "Only you are in {space} so far, so this is noted as yours. Once others join, you can split it with them.": "V {space} jsi zatím jen ty, takže se to zapíše jako tvoje. Až se přidají další, můžete si to rozdělit.",
   "Paid by": "Kdo platil",
   "Equally": "Rovným dílem",
   "By what each had": "Podle toho, co kdo měl",
@@ -3221,7 +3220,6 @@
   "No costs yet": "Zatím žádné výdaje",
   "Add what you spend: the list and the total build up here.": "Zapisuj, co utratíš: tady se to skládá do seznamu a součtu.",
   "Add what you pay for: everyone here sees the list, the total and where each of you stands. WeCanWhen never moves money.": "Zapisuj, co platíš: všichni tady uvidí seznam, součet i kdo jak stojí. WeCanWhen nikdy nepřevádí peníze.",
-  "Split this cost": "Rozdělit tento výdaj",
   "It stays with whoever paid. Everyone here still sees it.": "Zůstane tomu, kdo platil. Ostatní ho tu pořád uvidí.",
   "How to split": "Jak rozdělit",
   "Who paid, and for what": "Kdo platil a za co",
@@ -3241,7 +3239,6 @@
   "Add what it cost": "Přidat, kolik to stálo",
   "“{title}” is your treat": "Zveš: „{title}“",
   "My treat": "Zvu já",
-  "Not shared": "Nesdílet",
   "A gift: it stays out of the balance.": "Dárek: do vyrovnání se nepočítá.",
   "What you could do": "Co byste mohli podniknout",
   "Rough prices for {n} people.": "Ceny jsou odhad, počet lidí: {n}.",
@@ -3689,5 +3686,32 @@
   "Arrange Budget": "Uspořádat Rozpočet",
   "Choose which cards Budget shows and in what order: Edit, then “Arrange this page”.": "Vyber, které karty Rozpočet ukazuje a v jakém pořadí: Upravit a pak „Uspořádat stránku“.",
   "Not saved": "Neuloženo",
-  "Someone changed or deleted this cost while you had it open. Close this to see how it is now.": "Někdo tento výdaj mezitím změnil nebo smazal. Zavři to a uvidíš, jak to je teď."
+  "Someone changed or deleted this cost while you had it open. Close this to see how it is now.": "Někdo tento výdaj mezitím změnil nebo smazal. Zavři to a uvidíš, jak to je teď.",
+  "New category": "Nová kategorie",
+  "Give the category a name.": "Pojmenuj kategorii.",
+  "The budget has this one already.": "Tuhle už rozpočet má.",
+  "It joins the budget with this cost.": "Do rozpočtu se přidá spolu s výdajem.",
+  "A budget holds up to {n} categories. Change them under Edit.": "Rozpočet má nejvýš {n} kategorií. Změnit je můžeš přes Upravit.",
+  "{n} categories added": {
+    "one": "Přidána {n} kategorie",
+    "few": "Přidány {n} kategorie",
+    "many": "Přidáno {n} kategorie",
+    "other": "Přidáno {n} kategorií"
+  },
+  "Add {n} categories": {
+    "one": "Přidat {n} kategorii",
+    "few": "Přidat {n} kategorie",
+    "many": "Přidat {n} kategorie",
+    "other": "Přidat {n} kategorií"
+  },
+  "Split a bill": "Rozdělit účet",
+  "Split the bill?": "Rozdělit účet?",
+  "Split": "Rozdělit",
+  "Not split": "Nedělit",
+  "Who with?": "S kým?",
+  "Type who you split it with.": "Napiš, s kým účet dělíš.",
+  "A name is enough, they don’t need the app. We’ll add them to {space}.": "Stačí jméno, aplikaci nepotřebují. Přidáme je do prostoru {space}.",
+  "Add and share the receipt": "Přidat a poslat účtenku",
+  "Pick the space to split it in.": "Vyber prostor, ve kterém výdaj rozdělíš.",
+  "To split a bill, make a space for the two of you or your group first.": "Aby šel účet rozdělit, vytvoř nejdřív prostor pro dvojici nebo skupinu."
 }

@@ -20,6 +20,7 @@ import { Skeleton } from "@astryxdesign/core/Skeleton";
 import { Text } from "@astryxdesign/core/Text";
 import { ToggleButton } from "@astryxdesign/core/ToggleButton";
 import { VStack } from "@astryxdesign/core/VStack";
+import { SplitBillButton } from "@/components/app/add/SplitBillButton";
 import { useAdd } from "@/components/app/add/AddSheet";
 import { BudgetHero } from "@/components/app/budget/BudgetHero";
 import { BudgetLines } from "@/components/app/budget/BudgetLines";
@@ -160,7 +161,7 @@ function Insights({ b, running, cards, onMonth, onAdd, onAddSeveral, onGoal, onA
     if (barsAt.current !== null && bars.current) window.scrollBy(0, bars.current.getBoundingClientRect().top - barsAt.current);
     barsAt.current = null;
   }, [m.month]);
-  if (!b.costs.length && !b.saved) return <NoCosts alone={b.sp.members.length < 2} onAdd={onAdd} />;
+  if (!b.costs.length && !b.saved) return <NoCosts sp={b.sp} onAdd={onAdd} />;
 
   const totals = monthTotals(b.costs, b.currency, now);
   const first = b.costs.reduce((at, e) => (monthOf(e.date) < at ? monthOf(e.date) : at), now);
@@ -257,11 +258,22 @@ function Months({ b, totals, running, onShow }: { b: BudgetRead; totals: MonthTo
   );
 }
 
-function NoCosts({ alone, onAdd }: { alone: boolean; onAdd: () => void }) {
+function NoCosts({ sp, onAdd }: { sp: Space; onAdd: () => void }) {
+  const alone = sp.members.length < 2;
   return (
     <VStack gap={4}>
       <Card variant="muted"><EmptyState isCompact headingLevel={2} title={tr("No costs yet")} description={alone ? tr("Add what you spend: the list and the total build up here.") : tr("Add what you pay for: everyone here sees the list, the total and where each of you stands.")} /></Card>
+      <AddCost sp={sp} onAdd={onAdd} />
+    </VStack>
+  );
+}
+
+/** The way in to a cost: alone in a space there are two (WCW-244). */
+function AddCost({ sp, onAdd }: { sp: Space; onAdd: () => void }) {
+  return (
+    <VStack gap={2}>
       <Button variant="primary" size="lg" width="100%" label={tr("Add a cost")} icon={<Icon icon={glyph("plus")} />} onClick={onAdd} />
+      <SplitBillButton sp={sp} stay />
     </VStack>
   );
 }
@@ -275,11 +287,11 @@ function Free({ s, b, onAdd }: { s: State; b: BudgetRead; onAdd: () => void }) {
   const locked = sp.kind === "personal"
     ? <Text color="secondary" textWrap="pretty" data-tour="spend-goals">{tr("A monthly budget belongs to a space you share.")}</Text>
     : <BudgetLocked spaceId={sp.id} place="page" />;
-  if (!costs.length) return <><NoCosts alone={alone} onAdd={onAdd} />{locked}</>;
+  if (!costs.length) return <><NoCosts sp={sp} onAdd={onAdd} />{locked}</>;
   return (
     <>
       <CostsSummary expenses={costs} settlements={s.settlements.filter((x) => x.spaceId === sp.id)} alone={alone} settleHref={inSpace} />
-      <Button variant="primary" size="lg" width="100%" label={tr("Add a cost")} icon={<Icon icon={glyph("plus")} />} onClick={onAdd} />
+      <AddCost sp={sp} onAdd={onAdd} />
       {locked}
       {!!b.m?.spentMinor && (
         <VStack gap={3}>
