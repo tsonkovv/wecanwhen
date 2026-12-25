@@ -12,8 +12,8 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
 const H = 3_600_000, D = 24 * H;
 
 const T = {
-  en: { opts: { locale: 'en-GB', timezoneId: 'Europe/Prague' }, plan: 'Ramen night', walk: 'Walk up the hill', dinner: 'Dinner', add: 'Add what it cost', amount: 'What did it come to?', covered: 'I covered it', treat: 'My treat', more: 'Add a cost', hint: 'Robin might like to get this one', thanks: 'Say thanks', free: 'For free', upTo: 'Up to CZK\\s1,', bad: /\bowes?\b|\bdebt|remind/i, dinnerCard: /“Dinner” is Robin’s treat/, whatFor: 'What for', amt: 'Amount', forWho: 'Who is it for?', save: /^Add CZK/ },
-  cs: { opts: { locale: 'cs-CZ', timezoneId: 'Europe/Prague' }, plan: 'Večer na ramenu', walk: 'Procházka na kopec', dinner: 'Večeře', add: 'Přidat, kolik to stálo', amount: 'Kolik to dělalo?', covered: 'Platím to já', treat: 'Zvu já', more: 'Přidat výdaj', hint: 'Tentokrát možná Robin', thanks: 'Poděkovat', free: 'Zdarma', upTo: 'Do 1', bad: /dluž|dluh|připomen/i, dinnerCard: /Robin tě zve: „Večeře“/, whatFor: 'Za co', amt: 'Částka', forWho: 'Pro koho je?', save: /^Přidat .*Kč/ },
+  en: { opts: { locale: 'en-GB', timezoneId: 'Europe/Prague' }, plan: 'Ramen night', walk: 'Walk up the hill', dinner: 'Dinner', add: 'Add what it cost', amount: 'What did it come to?', covered: 'I covered it', treat: 'My treat', more: 'Add a cost', hint: 'Robin might like to get this one', thanks: 'Say thanks', free: 'For free', upTo: 'Up to CZK\\s1,', bad: /\bowes?\b|\bdebt|remind/i, dinnerCard: /“Dinner” is Robin’s treat/, whatFor: 'What for', amt: 'Amount', split: 'Split the bill?', save: /^Add CZK/ },
+  cs: { opts: { locale: 'cs-CZ', timezoneId: 'Europe/Prague' }, plan: 'Večer na ramenu', walk: 'Procházka na kopec', dinner: 'Večeře', add: 'Přidat, kolik to stálo', amount: 'Kolik to dělalo?', covered: 'Platím to já', treat: 'Zvu já', more: 'Přidat výdaj', hint: 'Tentokrát možná Robin', thanks: 'Poděkovat', free: 'Zdarma', upTo: 'Do 1', bad: /dluž|dluh|připomen/i, dinnerCard: /Robin tě zve: „Večeře“/, whatFor: 'Za co', amt: 'Částka', split: 'Rozdělit účet?', save: /^Přidat .*Kč/ },
 };
 
 function state(t) {
@@ -101,8 +101,8 @@ async function run(b, lang) {
   await p.getByRole('button', { name: t.more, exact: true }).first().click();
   await sheet(p).getByLabel(t.whatFor).fill('Tea');
   await sheet(p).getByLabel(t.amt).fill('120');
-  await sheet(p).getByRole('group', { name: t.forWho }).getByRole('button', { name: t.treat }).click();
-  await sheet(p).getByRole('group', { name: t.forWho }).scrollIntoViewIfNeeded();
+  await sheet(p).getByRole('group', { name: t.split }).getByRole('button', { name: t.treat }).click();
+  await sheet(p).getByRole('group', { name: t.split }).scrollIntoViewIfNeeded();
   await shot('4-my-treat');
   await sheet(p).getByRole('button', { name: t.save }).click();
   await p.waitForTimeout(600);

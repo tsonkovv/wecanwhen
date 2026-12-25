@@ -6,6 +6,7 @@ import { HStack } from "@astryxdesign/core/HStack";
 import { Icon } from "@astryxdesign/core/Icon";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
+import { SplitBillButton } from "@/components/app/add/SplitBillButton";
 import { glyph } from "@/components/ui/glyph";
 import { RollingNumber } from "@/components/ui/RollingNumber";
 import { budgetNotes, prevMonth } from "@/lib/domain/budget";
@@ -68,7 +69,12 @@ export function BudgetHero({ b, canSort, earlier, later, onAdd }: { b: BudgetRea
             ))}
           </VStack>
         )}
-        {onAdd && <Button label={tr("Add a cost")} variant="primary" size="lg" width="100%" icon={<Icon icon={glyph("plus")} />} onClick={onAdd} />}
+        {onAdd && (
+          <VStack gap={2}>
+            <Button label={tr("Add a cost")} variant="primary" size="lg" width="100%" icon={<Icon icon={glyph("plus")} />} onClick={onAdd} />
+            <SplitBillButton sp={b.sp} stay />
+          </VStack>
+        )}
       </VStack>
     </Card>
   );

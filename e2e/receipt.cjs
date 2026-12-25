@@ -101,8 +101,7 @@ async function adding(b) {
   // Not split: nothing to share.
   await p.getByRole('button', { name: 'Add a cost' }).first().tap();
   await form.getByRole('textbox', { name: /^What for/ }).fill('Haircut 30');
-  const own = form.getByRole('button', { name: 'Not shared' });
-  await ((await own.count()) ? own : form.getByRole('switch', { name: 'Split this cost' })).tap();
+  await form.getByRole('group', { name: 'Split the bill?' }).getByRole('button', { name: 'Not split' }).tap();
   await form.locator('button[type="submit"]').tap();
   await toast.filter({ hasText: 'Haircut' }).waitFor();
   ok(!(await toast.getByRole('button', { name: 'Share' }).count()), 'a cost that isn’t split has no receipt to share');
@@ -141,8 +140,7 @@ async function budget(b) {
   await closeSheet(p);
 
   await addCost('Haircut 30');
-  const own = form.getByRole('button', { name: 'Not shared' });
-  await ((await own.count()) ? own : form.getByRole('switch', { name: 'Split this cost' })).tap();
+  await form.getByRole('group', { name: 'Split the bill?' }).getByRole('button', { name: 'Not split' }).tap();
   const alone = await offers('Haircut');
   ok(alone.startsWith('Undo, View'), `a cost that isn’t split has no receipt: its message leads to it, as before (${alone})`);
   await done(o, 'budget');
@@ -241,7 +239,8 @@ async function fits(b) {
     await sheetGone(p);
     await p.keyboard.press('Escape');
     await p.waitForFunction(() => !document.querySelector('dialog[open]'));
-    await p.locator('main button.astryx-button.primary, main [data-testid="costs-summary"] ~ button').first().tap();
+    const add = lang === 'en' ? 'Add a cost' : require(`../src/lib/i18n/messages/${lang}.json`)['Add a cost'];
+    await p.locator('main').getByRole('button', { name: add, exact: true }).first().tap();
     const form = p.getByRole('dialog').last();
     await form.locator('input').first().fill('Dinner 25');
     await form.locator('button[type="submit"]').tap();

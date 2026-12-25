@@ -5,7 +5,7 @@
  * backend (T07/T08); the shapes below mirror the planned tables so data can
  * be uploaded later.
  */
-import { cleanCategories, cleanGoals, type BudgetCategory, type SpendGoal } from "./domain/budget";
+import { categoryKey, cleanCategories, cleanGoals, joinLines, type BudgetCategory, type NewLine, type SpendGoal } from "./domain/budget";
 import { forgetBuys, recordBuys } from "./buys";
 import { forgetSeen } from "./seenLists";
 import { forgetLog } from "./logDays";
@@ -379,6 +379,17 @@ export const memberName = (s: State, id: string) =>
 /** Shown for an id whose member was removed before removal was blocked (QA-08). */
 export const FORMER_MEMBER = "Former member";
 
+/** Why this many more people don't fit into a space, or null while there is room. Ask it when somebody wants to add them: a full Free space is counted. */
+export function memberBlock(s: State, spaceId: string, more = 1): string | null {
+  const sp = spaceById(s, spaceId);
+  if (!sp) return null;
+  if (sp.kind === "personal") return tr("Your personal space is just for you.");
+  // Spaces already over the limit keep everyone; only new people are refused.
+  const cap = spaceMemberCap(s, spaceId);
+  if (sp.members.length + more <= cap) return null;
+  return hasPro(spaceId) ? tr("This space is full ({cap} people on Pro).", { cap }) : fullOnFree(cap);
+}
+
 /** Why a member can't be removed from a space yet, or null when they can. */
 export function memberRemovalBlock(s: State, spaceId: string, memberId: string): string | null {
   const who = spaceById(s, spaceId)?.members.find((m) => m.id === memberId)?.name ?? tr("This person");
@@ -537,15 +548,16 @@ export const actions = {
       activeSpaceId: s.activeSpaceId === id ? null : s.activeSpaceId,
     }));
   },
-  addMember(spaceId: string, name: string) {
+  /** `id` when something already knows them by it: a cost split with somebody typed into its form (WCW-244). */
+  addMember(spaceId: string, name: string, id = uid()): string | undefined {
     const s = get();
     const sp = spaceById(s, spaceId);
-    if (!sp) return;
-    if (sp.kind === "personal") throw new ActionError(tr("Your personal space is just for you."));
-    // Spaces already over the limit keep everyone; only new people are refused.
-    const cap = spaceMemberCap(s, spaceId);
-    if (sp.members.length >= cap) throw new ActionError(hasPro(spaceId) ? tr("This space is full ({cap} people on Pro).", { cap }) : fullOnFree(cap));
-    update((st) => ({ spaces: st.spaces.map((x) => (x.id === spaceId ? { ...x, members: [...x.members, { id: uid(), name: name.trim() }] } : x)) }));
+    if (!sp) return undefined;
+    if (sp.members.some((m) => m.id === id)) return id;
+    const block = memberBlock(s, spaceId);
+    if (block) throw new ActionError(block);
+    update((st) => ({ spaces: st.spaces.map((x) => (x.id === spaceId ? { ...x, members: [...x.members, { id, name: name.trim() }] } : x)) }));
+    return id;
   },
   removeMember(spaceId: string, memberId: string) {
     if (memberId === ME) return;
@@ -936,6 +948,27 @@ export const actions = {
       const goals = was?.goals && (total > 0 && was.currency === currency ? cleanGoals(was.goals, cats ?? []) : []);
       return { budgets: [{ id: spaceId, spaceId, currency, monthlyMinor: total, updatedAt: Date.now(), ...(cats?.length ? { categories: cats } : {}), ...(goals ? { goals } : {}) }, ...s.budgets.filter((x) => x.spaceId !== spaceId)] };
     });
+  },
+  /**
+   * Categories made up while adding a cost (WCW-244). `keys`: what a cost remembers of each, in the
+   * same order (null: there is no budget with categories to put it in, or no room). `added`: the new ones, for Undo.
+   */
+  addCategories(spaceId: string, more: readonly Omit<NewLine, "id">[]): { keys: (string | null)[]; added: string[] } {
+    const was = latestState().budgets.find((x) => x.spaceId === spaceId)?.categories;
+    if (!was?.length) return { keys: more.map(() => null), added: [] };
+    const { lines, keys } = joinLines(was, more.map((n) => ({ ...n, id: uid() })));
+    const added = lines.slice(was.length).map((c) => c.id);
+    if (added.length) update((s) => ({ budgets: s.budgets.map((b) => (b.spaceId === spaceId ? { ...b, categories: lines, updatedAt: Date.now() } : b)) }));
+    return { keys, added };
+  },
+  /** Undo for them. One that has got an amount or another cost since then stays. */
+  removeCategories(spaceId: string, ids: readonly string[]) {
+    if (!ids.length) return;
+    update((s) => ({ budgets: s.budgets.map((b) => {
+      if (b.spaceId !== spaceId || !b.categories) return b;
+      const lines = b.categories.filter((c) => !ids.includes(c.id) || c.plannedMinor > 0 || s.expenses.some((e) => e.spaceId === spaceId && e.category === categoryKey(c)));
+      return lines.length === b.categories.length ? b : { ...b, categories: lines, ...(b.goals ? { goals: cleanGoals(b.goals, lines) } : {}), updatedAt: Date.now() };
+    }) }));
   },
   /** The space's spend goals (WCW-227), all of them at once: withGoal() makes the next list, Undo hands back the last one. */
   setGoals(spaceId: string, goals: readonly SpendGoal[]) {

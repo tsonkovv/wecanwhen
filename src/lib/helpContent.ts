@@ -2,8 +2,8 @@ import { msg } from "./i18n/msg";
 
 /**
  * In-app help (WCW-206, Muse queue item 15). Short answers to what people ask
- * most: shifts and rota, a partner who hasn't answered, Pro, cancelling and
- * refunds, privacy and your data, signing in. Every answer must say what the
+ * most: shifts and rota, a partner who hasn't answered, splitting a bill, Pro,
+ * cancelling and refunds, privacy and your data, signing in. Every answer must say what the
  * terms, privacy page and Pro screens say; the full text stays on /terms and
  * /privacy, linked from the answer. Numbers come from OFFER (offer.ts) and the
  * email from BRAND, never written into the text.
@@ -13,7 +13,7 @@ import { msg } from "./i18n/msg";
  * Text goes through msg() here and tr() where shown, like every UI string.
  * `words` are extra search words people type that the answer doesn't use.
  */
-export type HelpTopic = "rota" | "link" | "pro" | "privacy" | "account";
+export type HelpTopic = "rota" | "link" | "costs" | "pro" | "privacy" | "account";
 
 export interface HelpArticle {
   id: string;
@@ -26,9 +26,10 @@ export interface HelpArticle {
   when?: "calendarImport";
 }
 
-export const HELP_TOPICS: { id: HelpTopic; title: string; icon: "calendar" | "link" | "star" | "lock" | "phone" }[] = [
+export const HELP_TOPICS: { id: HelpTopic; title: string; icon: "calendar" | "link" | "coins" | "star" | "lock" | "phone" }[] = [
   { id: "rota", title: msg("Shifts and rota"), icon: "calendar" },
   { id: "link", title: msg("Free Together links"), icon: "link" },
+  { id: "costs", title: msg("Costs and budget"), icon: "coins" },
   { id: "pro", title: msg("Pro, cancelling and refunds"), icon: "star" },
   { id: "privacy", title: msg("Privacy and your data"), icon: "lock" },
   { id: "account", title: msg("Signing in and the app"), icon: "phone" },
@@ -74,6 +75,21 @@ export const HELP: HelpArticle[] = [
     q: msg("What can someone with my link see?"),
     a: msg("Anyone with the link can see the names and free times in it, nothing else. They don’t need the app or an account, and your times stay hidden from them until they add theirs."),
     words: msg("privacy link share who sees"),
+  },
+  {
+    id: "costs-split",
+    topic: "costs",
+    q: msg("How do I split a bill?"),
+    a: msg("Open the space, then Costs, and tap Add a cost. Under “Split the bill?” tap Split. If nobody else is in the space yet, type who with: a name is enough. Once it’s added, tap Share for a small receipt with the amounts and who pays whom."),
+    words: msg("split bill share receipt owe pay back dinner restaurant"),
+    link: { href: "/app/add?type=expense", label: msg("Add a cost") },
+  },
+  {
+    id: "costs-category",
+    topic: "costs",
+    q: msg("How do I add my own budget category?"),
+    a: msg("The budget is part of Pro. On the Budget page tap Add several, or add a cost, and then New category: one of your own or a usual one. The month’s total stays as it was. Under Edit you can rename it or take it out."),
+    words: msg("budget category own new spending groceries"),
   },
   {
     id: "pro-what",

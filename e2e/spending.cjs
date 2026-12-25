@@ -58,7 +58,7 @@ async function categories(b) {
   const o = await open(b), { p } = o;
   await p.getByTestId('budget-hero').getByRole('button', { name: 'Add a cost' }).tap();
   const form = costSheet(p), what = form.getByRole('textbox', { name: /^What for/ }), amount = form.getByRole('textbox', { name: /^Amount/ });
-  const category = form.getByRole('group', { name: 'Category' }), when = form.getByRole('group', { name: 'When' });
+  const category = form.getByRole('group', { name: 'Category', exact: true }), when = form.getByRole('group', { name: 'When' });
   await category.waitFor();
   ok((await category.getByRole('button').allInnerTexts()).map((x) => x.trim()).join(', ') === 'Rent, Bills, Groceries, Eating out, Other', 'the form offers the budget’s categories, and Other');
   ok(await pressed(category) === '' && await form.getByText('Read from the name, or pick one.').count() === 1, 'none is chosen for you before there is a name');
@@ -108,6 +108,37 @@ async function categories(b) {
   const [out] = await costs(p, 'Eating out');
   ok(out.category === 'eating' && out.totalMinor === 1250, 'a cost without a name takes the category’s');
 
+  // One the budget doesn't have yet, right in the form (WCW-244).
+  const budget = async () => (await data(p)).budgets.find((x) => x.spaceId === o.home), lines = async () => (await budget()).categories.map((c) => c.name).join(', ');
+  const own = form.getByRole('textbox', { name: 'New category' }), usual = form.getByRole('group', { name: 'New category' });
+  await p.getByTestId('budget-hero').getByRole('button', { name: 'Add a cost' }).tap();
+  await p.waitForTimeout(700); // the sheet puts the cursor in its first field once it stands
+  await form.getByRole('button', { name: 'New category' }).tap();
+  ok(await own.evaluate((e) => e === document.activeElement) && await category.count() === 0, '“New category” asks for its name where the others stood');
+  ok((await usual.getByRole('button').allInnerTexts()).map((x) => x.trim()).join(', ') === 'Transport, Kids, Fun', 'with the usual ones the budget doesn’t have to tap');
+  await own.fill('Garden');
+  ok(await usual.count() === 0 && await form.getByText('It joins the budget with this cost.').count() === 1, 'a name of your own, and it says when the budget gets it');
+  await amount.fill('30');
+  if (SHOTS) { await p.waitForTimeout(600); await p.screenshot({ path: `${SHOTS}/spending-form-new.png` }); }
+  ok(await lines() === 'Rent, Bills, Groceries, Eating out', 'nothing is in the budget before the cost is saved');
+  await form.getByRole('button', { name: /^Add €30/ }).tap();
+  await form.waitFor({ state: 'hidden' });
+  const garden = (await budget()).categories.at(-1), [plants] = await costs(p, 'Garden');
+  ok(garden.name === 'Garden' && garden.plannedMinor === 0 && (await budget()).monthlyMinor === 190000 && plants.category === garden.id, 'saved: the cost and its category, named the same, and the month’s total is what it was');
+  await p.getByRole('button', { name: 'Undo' }).tap();
+  ok(await lines() === 'Rent, Bills, Groceries, Eating out' && !(await costs(p, 'Garden')).length, 'one Undo takes back both');
+  // Changing a cost offers it as well; a usual one takes one tap, and the x brings the others back.
+  await p.getByTestId('budget-costs').getByRole('button', { name: /^Change Lidl/ }).tap();
+  await form.getByRole('button', { name: 'New category' }).tap();
+  await form.getByRole('button', { name: 'Remove New category' }).tap();
+  ok(await pressed(category) === 'Other', 'the x brings back the categories as they were');
+  await form.getByRole('button', { name: 'New category' }).tap();
+  await usual.getByRole('button', { name: 'Kids' }).tap();
+  ok(await own.inputValue() === 'Kids', 'a usual one is one tap');
+  await form.getByRole('button', { name: /^Save €20/ }).tap();
+  await form.waitFor({ state: 'hidden' });
+  ok((await costs(p, 'Lidl'))[0].category === 'kids' && (await budget()).categories.at(-1).preset === 'kids', 'a cost that was there already moves to the new category');
+
   // Another space, another budget: its categories go with it.
   await p.getByRole('button', { name: /^Add$/ }).first().tap();
   const tiles = p.getByRole('dialog').filter({ hasText: 'Add something' });
@@ -143,6 +174,56 @@ async function several(b) {
   await p.getByText('2 costs added, €105.50').first().waitFor();
   await p.getByRole('button', { name: 'Undo' }).tap();
   ok((await data(p)).expenses.length === before, 'one Undo takes them all back');
+
+  // A category the budget doesn't have yet, made right there (WCW-244): one of the usual ones, or your own words.
+  const lines = async () => (await data(p)).budgets.find((x) => x.spaceId === o.home).categories.map((c) => `${c.name} ${c.plannedMinor}`).join(', ');
+  const as = await lines(), here = () => p.evaluate(() => document.activeElement?.labels?.[0]?.textContent);
+  const again = async () => { await p.getByRole('button', { name: 'Add several' }).tap(); await sheet.getByRole('group', { name: 'New category' }).waitFor(); };
+  const more = sheet.getByRole('group', { name: 'New category' }), offered = async () => (await more.getByRole('button').allInnerTexts()).map((x) => x.trim()).join(', ');
+  await again();
+  ok(await offered() === 'Your own, Transport, Kids, Fun', `under the rows: a new category, your own or one of the usual ones the budget doesn’t have (${await offered()})`);
+  await more.getByRole('button', { name: 'Kids' }).tap();
+  ok(await here() === 'Amount for Kids' && await offered() === 'Your own, Transport, Fun', 'a usual one gets its row at once, with the cursor in its amount, and is not offered twice');
+  await p.keyboard.type('25');
+  await more.getByRole('button', { name: 'Your own' }).tap();
+  ok(await here() === 'Name', 'your own asks for its name first');
+  await more.getByRole('button', { name: 'Your own' }).tap();
+  ok(await sheet.getByRole('textbox', { name: 'Name' }).count() === 1 && await here() === 'Name', 'one blank row at a time: a second tap goes back to it');
+  await sheet.getByRole('textbox', { name: 'Amount for New category' }).fill('40');
+  ok(await text(save) === 'Add 2 costs, €65', 'the button counts the new ones too');
+  await save.tap();
+  ok(await sheet.getByText('Give the category a name.').first().isVisible() && await here() === 'Name' && await lines() === as, 'an amount without a name: said at the name, and nothing is saved yet');
+  await p.keyboard.type('Garden');
+  if (SHOTS) { await p.waitForTimeout(600); await p.screenshot({ path: `${SHOTS}/spending-new-category.png` }); }
+  await sheet.getByRole('textbox', { name: 'Amount for Garden' }).waitFor();
+  await save.tap();
+  await sheet.waitFor({ state: 'hidden' });
+  ok(await lines() === `${as}, Kids 0, Garden 0` && (await data(p)).budgets.find((x) => x.spaceId === o.home).monthlyMinor === 190000, `both are in the budget now, and the month’s total is what it was (${await lines()})`);
+  ok(/Kids €25/.test(await text(p.getByTestId('budget-lines'))) && /Garden €40/.test(await text(p.getByTestId('budget-lines'))), 'with their costs on them');
+  await p.getByRole('button', { name: 'Undo' }).tap();
+  ok(await lines() === as && (await data(p)).expenses.length === before, 'one Undo takes back the costs and the categories');
+
+  // A name alone is enough, a wrong tap is taken back, and a usual one that is typed out is that one.
+  await again();
+  await more.getByRole('button', { name: 'Fun' }).tap();
+  await sheet.getByRole('button', { name: 'Remove Fun' }).tap();
+  ok(await offered() === 'Your own, Transport, Kids, Fun' && await save.isDisabled(), 'a row can be taken away again');
+  await more.getByRole('button', { name: 'Your own' }).tap();
+  await p.keyboard.type('transport');
+  ok(await text(save) === 'Add 1 category', 'without an amount it is only the category');
+  await save.tap();
+  await sheet.waitFor({ state: 'hidden' });
+  await p.getByText('1 category added').first().waitFor();
+  const transport = (await data(p)).budgets.find((x) => x.spaceId === o.home).categories.at(-1);
+  ok(transport.preset === 'transport' && (await data(p)).expenses.length === before, 'the budget has it, and “transport” is the usual Transport, so taxis and fuel find it by their names');
+
+  // Eight is the most.
+  await p.evaluate((id) => { const d = JSON.parse(localStorage.getItem('wcw-data-v1')); const x = d.budgets.find((b) => b.spaceId === id); x.categories.push(...['A', 'B', 'C'].map((name) => ({ id: name, name, plannedMinor: 0 }))); localStorage.setItem('wcw-data-v1', JSON.stringify(d)); }, o.home);
+  await p.reload();
+  await p.getByRole('button', { name: 'Add several' }).tap();
+  await sheet.getByText('A budget holds up to 8 categories. Change them under Edit.').waitFor();
+  ok(await more.count() === 0, 'with eight there it says that this is the most, and where to change one');
+  await p.keyboard.press('Escape');
   await done(o, 'several at once');
 
   // A first budget with an empty month: what was spent already comes next.
@@ -190,6 +271,16 @@ async function sorting(b) {
   await p.keyboard.press('Escape');
   await sheet.waitFor({ state: 'hidden' });
   ok(/Groceries €440 \/ €400/.test(await text(p.getByTestId('budget-lines'))), 'and the page counts it there');
+  // Where none of them fits: a new one, there and then (WCW-244).
+  await p.getByTestId('budget-lines').getByRole('button', { name: /^Other:/ }).tap();
+  await zoo.waitFor();
+  await sheet.getByRole('button', { name: 'New category' }).tap();
+  await sheet.getByRole('textbox', { name: 'New category' }).fill('Days out');
+  await sheet.getByRole('button', { name: 'Add', exact: true }).tap();
+  await zoo.getByRole('button', { name: 'Days out' }).tap();
+  const fresh = (await data(p)).budgets.find((x) => x.spaceId === o.home).categories.at(-1);
+  ok(fresh.name === 'Days out' && await pressed(zoo) === 'Days out' && (await costs(p, 'Zoo'))[0].category === fresh.id, 'a new category stands with the others at once, and the cost goes on it');
+  await p.keyboard.press('Escape');
   await done(o, 'sorting');
 }
 
@@ -413,13 +504,22 @@ async function fits(b) {
     await amounts.first().waitFor();
     for (const field of await amounts.all()) await field.fill('1240,50');
     await look('add several');
+    await button('Transport', p.locator('dialog[open]').last()).tap();
+    await p.locator('dialog[open] input:focus').fill('1240,50');
+    await button('Your own', p.locator('dialog[open]').last()).tap();
+    await p.locator('dialog[open] input:focus').fill('Garden');
+    await look('add several to new ones');
     await shut();
     await button('Add a cost', p.getByTestId('budget-hero')).tap();
     await costSheet(p).or(p.locator('dialog[open]')).last().locator('input').first().fill('Pizza 1240');
     await look('add a cost');
+    await button('New category', p.locator('dialog[open]').last()).tap();
+    await look('add a cost to a new one');
     await shut();
     await p.getByTestId('budget-lines').getByRole('button', { name: new RegExp(`^${say('Other')}:`) }).tap();
     await look('sort');
+    await button('New category', p.locator('dialog[open]').last()).tap();
+    await look('sort into a new one');
     await shut();
     await button('Arrange this page').tap();
     await p.waitForFunction(() => !document.querySelector('.budget-parts'));

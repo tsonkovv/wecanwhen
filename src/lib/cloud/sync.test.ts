@@ -760,6 +760,44 @@ describe("sync engine (WCW-036)", () => {
     expect(heldOps()).toEqual([]);
   });
 
+  it("a cost split with somebody typed into its form: the person goes up first, then the cost; Undo takes the cost first (WCW-244)", async () => {
+    db.tables.spaces = [{ ...db.tables.spaces[0], kind: "couple" }];
+    await boot(linked({ spaces: [{ ...space, kind: "couple" }] }));
+    withCosts();
+    online(false);
+    const sam = store.actions.addMember(S, "Sam")!;
+    const id = store.actions.addExpense(cost({ shares: [{ memberId: "me", amountMinor: 1_250 }, { memberId: sam, amountMinor: 1_250 }] }));
+    await backOnline();
+    const steps = (...what: string[]) => db.calls.map((c) => `${c.table} ${c.action}`).filter((x) => what.some((w) => x.startsWith(w)));
+    expect(steps("space_members insert", "save_expense").map((x) => x.split(" ")[0])).toEqual(["space_members", "save_expense"]);
+    expect(db.rows("space_members")).toContainEqual(expect.objectContaining({ id: sam, space_id: S, display_name: "Sam" }));
+    expect(db.rows("expense_shares").map((r) => [r.member_id, r.amount_minor])).toEqual([[MY, 1_250], [sam, 1_250]]);
+    store.actions.deleteExpense(id);
+    store.actions.removeMember(S, sam);
+    await backOnline();
+    expect(steps("expenses delete", "space_members delete")).toEqual(["expenses delete", "space_members delete"]);
+    expect(store.getState().spaces[0].members.map((m) => m.id)).toEqual(["me"]);
+  });
+
+  it("a category made up with its cost goes up with it, and Undo takes both back (WCW-244)", async () => {
+    const lines = [{ id: "g", name: "Groceries", plannedMinor: 40_000, preset: "groceries" as const }];
+    await boot(linked());
+    withCosts();
+    store.actions.setBudget(S, "EUR", 0, lines);
+    await sync.syncNow();
+    online(false);
+    const { keys, added } = store.actions.addCategories(S, [{ name: "Garden" }]);
+    const id = store.actions.addExpense(cost({ category: keys[0]! }));
+    await backOnline();
+    expect(db.rows("space_budgets")[0]).toMatchObject({ monthly_minor: 40_000, categories: [...lines, { id: added[0], name: "Garden", plannedMinor: 0 }] });
+    expect(db.rows("expenses")).toMatchObject([{ id, category: added[0] }]);
+    store.actions.deleteExpense(id);
+    store.actions.removeCategories(S, added);
+    await backOnline();
+    expect(db.rows("space_budgets")[0].categories).toEqual(lines);
+    expect(store.getState().budgets).toMatchObject([{ monthlyMinor: 40_000, categories: lines }]);
+  });
+
   it("uploads spend goals with the budget, and never wipes goals it hasn't heard of", async () => {
     const lines = [{ id: "g", name: "Groceries", plannedMinor: 40_000, preset: "groceries" as const }];
     const goals = [{ id: "1", line: "groceries", capMinor: 35_000 }];

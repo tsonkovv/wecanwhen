@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { budgetNotes, categoryKey, categoryOf, categoryScores, costLine, spentByDay, cleanCategories, daysInMonth, monthScore, OTHER_ID, suggestedPresets, nextMonth, prevMonth, splitByItems, type BudgetExpense } from "./budget";
+import { budgetNotes, categoryKey, categoryOf, categoryScores, costLine, spentByDay, cleanCategories, daysInMonth, joinLines, MAX_LINES, missingPresets, monthScore, OTHER_ID, suggestedPresets, nextMonth, prevMonth, splitByItems, presetNamed, PRESET_NAME, PRESETS, type BudgetExpense } from "./budget";
 import { splitEqually } from "./money";
 
 const ex = (id: string, title: string, paidBy: string, total: number, date: string, among = ["a", "b"]): BudgetExpense => ({
@@ -105,6 +105,45 @@ describe("categories (WCW-082)", () => {
     expect(r).toEqual([{ id: "1", name: "Rent", plannedMinor: 1 }]);
     expect(() => cleanCategories([{ id: "1", name: "x", plannedMinor: -1 }])).toThrow();
     expect(suggestedPresets("couple")).toEqual(["rent", "bills", "groceries", "eating"]);
+  });
+});
+
+describe("a category made up while adding a cost (WCW-244)", () => {
+  const lines = [
+    { id: "g1", name: "Groceries", plannedMinor: 200000, preset: "groceries" as const },
+    { id: "d1", name: "Dog", plannedMinor: 30000 },
+  ];
+  it("comes after the lines there are, with nothing planned for it, and says what a cost remembers of it", () => {
+    const r = joinLines(lines, [{ id: "n1", name: "  Garden   tools " }, { id: "n2", name: "Fun", preset: "fun" }]);
+    expect(r.lines).toEqual([...lines, { id: "n1", name: "Garden tools", plannedMinor: 0 }, { id: "n2", name: "Fun", plannedMinor: 0, preset: "fun" }]);
+    expect(r.keys).toEqual(["n1", "fun"]);
+  });
+  it("is the line the budget has already when the name says so, whatever the capitals and accents, or when it is the same built-in one", () => {
+    const r = joinLines(lines, [{ id: "n1", name: "DÓG" }, { id: "n2", name: "Food", preset: "groceries" }]);
+    expect(r).toEqual({ lines, keys: ["d1", "groceries"] });
+  });
+  it("typed twice is one line", () => {
+    const r = joinLines(lines, [{ id: "n1", name: "Garden" }, { id: "n2", name: "garden" }]);
+    expect(r.lines.map((c) => c.id)).toEqual(["g1", "d1", "n1"]);
+    expect(r.keys).toEqual(["n1", "n1"]);
+  });
+  it("offers the usual ones the budget doesn't have, those that suit the space first", () => {
+    expect(missingPresets(lines, "family")).toEqual(["rent", "bills", "kids", "eating", "transport", "fun"]);
+    expect(missingPresets([], "couple").slice(0, 4)).toEqual(suggestedPresets("couple"));
+  });
+  it("typed out, a usual one is that one, in the language on screen", () => {
+    const czech = { ...PRESET_NAME, fun: "Zábava" };
+    expect(presetNamed(" zabava ", PRESETS, (p) => czech[p])).toBe("fun");
+    expect(presetNamed("Zahrada", PRESETS, (p) => czech[p])).toBeUndefined();
+    // The budget has that one under another name: then this is a new one of its own.
+    expect(presetNamed("Zábava", missingPresets([{ preset: "fun" }], "couple"), (p) => czech[p])).toBeUndefined();
+  });
+  it("without a name is nothing, and a ninth finds no room", () => {
+    expect(joinLines(lines, [{ id: "n1", name: "   " }])).toEqual({ lines, keys: [null] });
+    const more = Array.from({ length: MAX_LINES - 1 }, (_, i) => ({ id: `n${i}`, name: `Line ${i}` }));
+    const r = joinLines(lines, more);
+    expect(r.lines).toHaveLength(MAX_LINES);
+    expect(r.keys.slice(-2)).toEqual([`n${MAX_LINES - 3}`, null]);
   });
 });
 
