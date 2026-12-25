@@ -47,6 +47,7 @@ function decode(req) {
 
 async function phone(b, locale) {
   const ctx = await quiet(b, { ...devices['iPhone 13'], locale, timezoneId: 'Europe/Prague' });
+  await ctx.grantPermissions(['clipboard-read', 'clipboard-write']);
   // PostHog drops events from automated browsers (navigator.webdriver); look like a person's phone.
   await ctx.addInitScript(() => Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false }));
   const ph = { events: [], urls: [] };
@@ -131,6 +132,12 @@ async function sent(P, event) {
     for (const i of [6, 14, 26]) await pc.nth(i).click();
     await P.p.getByRole('button', { name: t('Show our overlap') }).click();
     await P.p.getByTestId('best-bet').waitFor();
+    if (ON) {
+      // WCW-239: the answer goes back to the sender first; the question waits until the link has gone.
+      await settle(P.p, 600);
+      ok(!(await P.p.getByTestId('analytics-consent').count()), `${lang}: no analytics question over Send it back`);
+      await P.p.getByRole('button', { name: t('Copy'), exact: true }).click();
+    }
     if (ON) await consent(P, t, `posthog-${lang}-4-consent-partner-result.png`);
     await settle(P.p);
     await P.p.screenshot({ path: path.join(SHOTS, `posthog-${lang}-5-overlap.png`) });
@@ -224,8 +231,12 @@ async function sent(P, event) {
     await S.p.locator('button.ft-cell').nth(6).click();
     await S.p.getByLabel(csT['Your name']).fill('Ana');
     await S.p.getByRole('button', { name: csT['Get my link'] }).click();
+    await S.p.getByRole('button', { name: csT['Send the link'] }).waitFor();
+    await settle(S.p, 800);
+    ok(!(await S.p.getByTestId('analytics-consent').count()), 'nor over Send the link (WCW-239)');
+    await S.p.getByRole('button', { name: csT['Copy'], exact: true }).click();
     await S.p.getByTestId('analytics-consent').waitFor();
-    ok(S.ph.urls.length === 0, 'it comes with the finished link, and nothing is sent before the answer');
+    ok(S.ph.urls.length === 0, 'it comes once the link has gone, and nothing is sent before the answer');
     await S.p.screenshot({ path: path.join(SHOTS, 'posthog-cs-9-consent-after-link.png') });
     // Live check of 0.5.65/0.5.66 (WCW-214): the question must never lie over "Keep it" under the result, wherever
     // the scroll stops. Before the fix the button was fully under the card as soon as it came on screen.
@@ -243,6 +254,7 @@ async function sent(P, event) {
       await k.locator('button.ft-cell').nth(6).click();
       await k.getByRole('button', { name: kt('Show our overlap') }).click();
       const card = k.getByTestId('analytics-consent');
+      await k.getByRole('textbox', { name: kt('Link'), exact: true }).evaluate((el) => el.dispatchEvent(new ClipboardEvent('copy', { bubbles: true })));
       await card.waitFor();
       await settle(k, 500);
       const keep = k.getByRole('button', { name: kt('Keep it in {brand}').replace('{brand}', 'WeCanWhen') });
@@ -272,6 +284,17 @@ async function sent(P, event) {
       await card.waitFor();
       ok(sent.length === 0 && await k.evaluate(() => localStorage.getItem('wcw-analytics')) === null, `${lang} ${w}x${h}: the tap keeps the week; the question comes on the next page and nothing was sent`);
       await K.close();
+    }
+    // WCW-239: signing up and joining by an invite are never under the question either.
+    for (const [w, h] of [[390, 664], [320, 553]]) for (const [url, what] of [['/app', 'sign-up'], ['/app/join#t=testtoken123', 'joining']]) {
+      const J = await quiet(b, { ...devices['iPhone 13'], viewport: { width: w, height: h }, locale: 'cs-CZ', timezoneId: 'Europe/Prague' });
+      await J.route(/posthog\.com|supabase\.co/, (r) => r.fulfill({ status: 200, contentType: 'application/json', body: 'null' }));
+      const j = await J.newPage();
+      await j.goto(B + url);
+      await j.locator('input[type="email"]').first().waitFor();
+      await settle(j, 900);
+      ok(!(await j.getByTestId('analytics-consent').count()), `${url} at ${w}x${h}: no analytics question over ${what}`);
+      await J.close();
     }
     await S.p.getByTestId('analytics-consent').getByRole('button', { name: csT['Yes, that’s fine'] }).click();
     ok(await sent(S, 'link_created'), 'link_created still counted after a yes');
