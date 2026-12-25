@@ -2,7 +2,7 @@
 //   Today: the line under the greeting is what today holds. Spaces: each space says what is next in it.
 //   Calendar: marks on the days, and the whole month one tap away, remembered. Find time: times that
 //   aren't sure are folded. Costs: a group settles up in one line each, balances behind one row.
-//   Nothing runs off a 320 px phone in any language.
+//   On a computer the side bar stays on the screen. Nothing runs off a 320 px phone in any language.
 //   BASE_URL=http://localhost:3000 node e2e/glance.cjs
 const { chromium, devices } = require('playwright');
 const fs = require('fs');
@@ -134,8 +134,28 @@ async function costs(p, { home, crew }) {
   ok(await p.getByRole('button', { name: 'Mark paid' }).count() === 0, 'two people: paid from the top card, which then says all settled up');
 }
 
+/** On a computer the menu is a side bar: always there, however far down the page you are. */
+async function computer(b) {
+  const ctx = await quiet(b, { viewport: { width: 1280, height: 640 }, locale: 'en-GB', timezoneId: 'Europe/Prague' });
+  const p = await ctx.newPage();
+  p.setDefaultTimeout(15000);
+  await p.goto(B + '/app');
+  await p.getByRole('button', { name: /demo data/i }).click();
+  await p.waitForSelector('main .today-widget');
+  const menu = p.getByRole('navigation', { name: 'Main' });
+  const top = async () => Math.round((await menu.boundingBox()).y);
+  await p.evaluate(() => scrollTo({ top: 400, behavior: 'instant' }));
+  await p.waitForFunction(() => scrollY > 300);
+  ok(await top() === 0, `a computer, 400 px down the page: the side bar is still there (its top at ${await top()})`);
+  await menu.getByRole('button', { name: 'Add' }).click();
+  await p.locator('dialog[open]').waitFor();
+  ok(await top() === 0 && await p.evaluate(() => scrollY > 300), 'and behind an open sheet, with the page where it was');
+  await ctx.close();
+}
+
 (async () => {
   const b = await chromium.launch(WIDEST);
+  await computer(b);
   const { ctx, p, errors, ids } = await open(b);
   await today(p, ids);
   await spaces(p, ids);
