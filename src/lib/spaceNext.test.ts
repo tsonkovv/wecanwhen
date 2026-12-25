@@ -40,6 +40,11 @@ describe("spaceNext: what comes next in a space, on the Spaces list (WCW-226)", 
     const polls = [poll("a", []), poll("b", []), poll("mine", [ME]), poll("decided", [], { confirmedOptionId: "a" }), poll("closed", [], { deadline: "2026-12-23" }), { ...poll("other", []), spaceId: "crew" }];
     expect(next({ polls })).toBe("2 polls are waiting for your vote");
   });
+  it("signed in, a space the account doesn't have says so before anything else (WCW-237)", () => {
+    const events = [plan("Dinner", at(25, 19), at(25, 20))];
+    expect(next({ events, cloud: { userId: "u", me: {} } })).toBe("Only on this device");
+    expect(next({ events, cloud: { userId: "u", me: { home: "m" } } })).toBe(`Tomorrow, ${t(25, 19)} · Dinner`);
+  });
   it("says nothing when nothing comes next", () => {
     expect(next({})).toBeNull();
   });

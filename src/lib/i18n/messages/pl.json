@@ -1050,6 +1050,14 @@
   "Offline: changes are saved here and upload when you’re back online": "Offline: zmiany zapisują się tutaj i wyślą się, gdy wrócisz do sieci",
   "Couldn’t sync yet: {error}.": "Nie udało się jeszcze zsynchronizować: {error}.",
   "Some changes couldn’t be uploaded": "Nie udało się wysłać części zmian",
+  "Only on this device": "Tylko na tym urządzeniu",
+  "Only on this device: {names}": "Tylko na tym urządzeniu: {names}",
+  "{n} changes couldn’t be uploaded and stay on this device only": {
+    "one": "{n} zmiana nie została wysłana i jest tylko na tym urządzeniu",
+    "few": "{n} zmiany nie zostały wysłane i są tylko na tym urządzeniu",
+    "many": "{n} zmian nie zostało wysłanych i są tylko na tym urządzeniu",
+    "other": "{n} zmiany nie zostały wysłane i są tylko na tym urządzeniu"
+  },
   "Some changes couldn’t be saved: {error}. The shared copy was kept.": "Nie udało się zapisać części zmian: {error}. Wspólna wersja została zachowana.",
   "unknown error": "nieznany błąd",
   "Connecting…": "Łączenie…",

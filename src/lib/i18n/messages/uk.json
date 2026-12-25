@@ -1050,6 +1050,14 @@
   "Offline: changes are saved here and upload when you’re back online": "Офлайн: зміни зберігаються тут і завантажаться, коли повернешся в мережу",
   "Couldn’t sync yet: {error}.": "Поки не вдалося синхронізувати: {error}.",
   "Some changes couldn’t be uploaded": "Деякі зміни не вдалося завантажити",
+  "Only on this device": "Лише на цьому пристрої",
+  "Only on this device: {names}": "Лише на цьому пристрої: {names}",
+  "{n} changes couldn’t be uploaded and stay on this device only": {
+    "one": "{n} зміну не вдалося завантажити, вона лише на цьому пристрої",
+    "few": "{n} зміни не вдалося завантажити, вони лише на цьому пристрої",
+    "many": "{n} змін не вдалося завантажити, вони лише на цьому пристрої",
+    "other": "{n} зміни не вдалося завантажити, вони лише на цьому пристрої"
+  },
   "Some changes couldn’t be saved: {error}. The shared copy was kept.": "Деякі зміни не вдалося зберегти: {error}. Спільну версію збережено.",
   "unknown error": "невідома помилка",
   "Connecting…": "З’єднання…",

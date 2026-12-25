@@ -113,6 +113,13 @@ function spaceStillExists(x: { id: string }, spaces: Map<string, unknown>) {
   return !spaceId || spaces.has(spaceId);
 }
 
+/** Everything in one space, as changes to upload. */
+export function contentsOf(s: State, spaceId: string): Op[] {
+  const rest = { ...s, spaces: s.spaces.filter((x) => x.id !== spaceId) };
+  for (const key of Object.values(COLLECTIONS)) Object.assign(rest, { [key]: (s[key] as { spaceId?: string }[]).filter((x) => x.spaceId !== spaceId) });
+  return diffState(rest, s).filter((o) => o.kind !== "space");
+}
+
 /** Adds ops to the queue; a later op on the same row replaces the earlier one. */
 export function enqueue(queue: Op[], ops: Op[]): Op[] {
   const byKey = new Map(queue.map((o) => [opKey(o), o]));
