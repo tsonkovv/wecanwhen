@@ -10,6 +10,7 @@ import { growFromSetup } from "./setupGrow";
 import { tr, useI18n, useLangReady } from "@/lib/i18n";
 import { fullTitle, routeTitle } from "@/lib/routeTitle";
 import { useDocTitle } from "@/lib/useDocTitle";
+import { holdConsent } from "@/lib/posthog";
 
 type OnboardingType = typeof import("./Onboarding").Onboarding;
 
@@ -46,6 +47,8 @@ if (typeof window !== "undefined") {
 
 function OnboardingGate({ setupOnly, onDone }: { setupOnly?: boolean; onDone?: () => void }) {
   const [Comp, setComp] = useState<OnboardingType | null>(() => loaded);
+  // No analytics question over sign-up and setup: on a phone it covered the email field (WCW-239). Today asks.
+  useEffect(() => holdConsent(), []);
   useEffect(() => {
     if (Comp) return;
     let live = true;

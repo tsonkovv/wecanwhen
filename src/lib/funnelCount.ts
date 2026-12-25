@@ -7,8 +7,9 @@
  * (sessionStorage), like the channel (src/lib/channelCount.ts); nothing outlives the tab.
  * Failures are ignored so no feature ever depends on it.
  */
+import { wantedLang } from "./i18n";
 import { parseCloudConfig } from "./cloud/config";
-import { channelOrDirect, deviceOf, FUNNEL_COUNT_ON, isSegmentStep, langOf, MEDIUMS, segmentRequest, type Medium, type Segment } from "./domain/funnelCount";
+import { channelOrDirect, deviceOf, followsReader, FUNNEL_COUNT_ON, isSegmentStep, langOf, MEDIUMS, segmentRequest, type Medium, type Segment } from "./domain/funnelCount";
 
 const config = parseCloudConfig(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY);
 const TAGS_KEY = "wcw-tags";
@@ -52,7 +53,9 @@ export function segmentNow(): Segment {
   const t = recalledTags();
   const coarse = typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse)").matches;
   return {
-    lang: langOf(document.documentElement.lang),
+    // The free-time link and the app follow the reader's phone, and count before their words have arrived
+    // (html still says "en" then); the website's own pages say their language in the html (WCW-239).
+    lang: langOf(followsReader(window.location.pathname) ? wantedLang() : document.documentElement.lang),
     device: deviceOf(Math.min(window.screen?.width ?? 1024, window.screen?.height ?? 1024), coarse),
     channel: channelOrDirect(t.channel),
     medium: t.medium,

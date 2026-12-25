@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { BRAND } from "@/lib/brand";
 import { intentMeta } from "@/lib/intentPages";
 import { LegalPage } from "@/components/landing/LegalPage";
 import { PollCard } from "@/components/landing/AppCards";
@@ -8,8 +7,8 @@ import { PageView } from "@/components/growth/PageView";
 // WCW-080: search intent page for "find a time with friends" / group scheduling. indexed since 2026-12-16 (WCW-D78 approved).
 export const metadata = intentMeta(
   "/plan-with-friends",
-  "Find a day the whole group can make",
-  `Send one link, everyone taps when they’re free, and ${BRAND.name} shows the overlap. No app or account needed to answer.`,
+  "Find a date that works for the whole group",
+  "Up to 8 people on one link. Everyone taps when they’re free and you see which times work. No app or account to answer, and polls for close calls.",
 );
 
 export default function PlanWithFriends() {
@@ -22,7 +21,7 @@ export default function PlanWithFriends() {
         </p>
         <div className="lp-cta-row">
           <Link href="/t" className="lp-btn">Make a free-time link</Link>
-          <Link href="/app?for=friends" className="lp-btn lp-btn-ghost">Plan with your group</Link>
+          <Link prefetch={false} href="/app?for=friends" className="lp-btn lp-btn-ghost">Plan with your group</Link>
         </div>
         <div className="lp-intro-pic">
           <PollCard

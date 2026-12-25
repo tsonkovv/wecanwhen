@@ -8,8 +8,8 @@ import { PageView } from "@/components/growth/PageView";
 // WCW-080: search intent page for couples (shared calendar, chores, money). indexed since 2026-12-16 (WCW-D78 approved).
 export const metadata = intentMeta(
   "/couples-planner",
-  "A planner for two: your time, chores and money together",
-  `See when you’re both free, share the chores and the shopping, and keep money fair. ${BRAND.name} is a private planner for couples.`,
+  "Shared planner for couples: time, chores, money",
+  "See when you’re both free, take turns with chores, share one shopping list and split costs. The core is free, with no ads. The monthly budget is part of Pro.",
 );
 
 export default function CouplesPlanner() {
@@ -22,7 +22,7 @@ export default function CouplesPlanner() {
           you both see.
         </p>
         <div className="lp-cta-row">
-          <Link href="/app?for=couple" className="lp-btn">Start our space</Link>
+          <Link prefetch={false} href="/app?for=couple" className="lp-btn">Start our space</Link>
         </div>
         <div className="lp-intro-pic">
           <EveningCard />
@@ -52,7 +52,7 @@ export default function CouplesPlanner() {
         <h2>What it costs</h2>
         <p>Planning, chores, lists and cost splitting are free. Pro adds extras like the monthly budget and detailed to-dos; your space can try it free for 7 days, no card.</p>
         <div className="lp-cta-row">
-          <Link href="/app?for=couple" className="lp-btn">Plan our week</Link>
+          <Link prefetch={false} href="/app?for=couple" className="lp-btn">Plan our week</Link>
         </div>
       </section>
     </LegalPage>

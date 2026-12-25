@@ -88,7 +88,7 @@
   "Free or busy, nothing more": "Свободен или зает. Нищо повече.",
   "Keep the day": "Запазете деня",
   "Keep the moment": "Запазете момента",
-  "Nothing is lost. The link keeps working: open it again any time to check, or send it again. Until they tap their times, nothing of theirs counts as free.": "Нищо не се губи. Линкът продължава да работи: отворете го отново по всяко време или го изпратете пак. Докато партньорът не отбележи своите часове, нищо от неговата седмица не се брои за свободно.",
+  "Nothing is lost. The link keeps working, so send it again any time. When they answer, they send it back to you with your overlap in it. Until they tap their times, nothing of theirs counts as free.": "Нищо не се губи. Линкът продължава да работи и можете да го изпратите пак по всяко време. Когато партньорът отговори, ще ви го върне заедно с общото ви свободно време. Докато не отбележи своите часове, нищо от неговата седмица не се брои за свободно.",
   "One minute, once a week. Enough to stop drifting apart.": "Една минута веднъж седмично. Достатъчно, за да не се отчуждавате.",
   "One photo of the day, just for your group.": "Една снимка на деня, само за вашата група.",
   "One week, start to finish": "Една седмица от начало до край",
@@ -170,5 +170,7 @@
   "Home": "Дом",
   "See when you’re both off": "Вижте кога и двамата сте свободни",
   "Only free or busy is shared. Stored in the EU. No ads.": "Споделя се само свободен или зает. Данни в ЕС. Без реклами.",
-  "What you get": "Какво получаваш"
+  "What you get": "Какво получаваш",
+  "Find when you’re both free, even on shifts": "Различни смени? Вижте кога и двамата сте свободни",
+  "Different shifts? Tap your free times and send one link. Your partner taps theirs, sends it back and you both see the overlap. No app, no account.": "Отбележете кога сте свободни и изпратете един линк. Партньорът ви отбелязва своето, връща го и двамата виждате общото си време. Без приложение и акаунт."
 }

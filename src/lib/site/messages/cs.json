@@ -88,7 +88,7 @@
   "Free or busy, nothing more": "Volno, nebo obsazeno. Nic víc.",
   "Keep the day": "Uchovej si den",
   "Keep the moment": "Uchovej si chvíli",
-  "Nothing is lost. The link keeps working: open it again any time to check, or send it again. Until they tap their times, nothing of theirs counts as free.": "Nic se neztratí. Odkaz dál funguje: kdykoli ho znovu otevři a podívej se, nebo ho pošli znovu. Dokud partner neoznačí své časy, nic z jeho týdne se nepočítá jako volno.",
+  "Nothing is lost. The link keeps working, so send it again any time. When they answer, they send it back to you with your overlap in it. Until they tap their times, nothing of theirs counts as free.": "Nic se neztratí. Odkaz dál funguje, kdykoli ho můžeš poslat znovu. Až partner odpoví, pošle ti ho zpátky i s vaším společným volnem. Dokud neoznačí své časy, nic z jeho týdne se nepočítá jako volno.",
   "One minute, once a week. Enough to stop drifting apart.": "Jedna minuta jednou týdně. Stačí, abyste se neodcizili.",
   "One photo of the day, just for your group.": "Jedna fotka dne, jen pro vaši skupinu.",
   "One week, start to finish": "Jeden týden od začátku do konce",
@@ -170,5 +170,7 @@
   "Home": "Domov",
   "See when you’re both off": "Uvidíš, kdy máte oba volno",
   "Only free or busy is shared. Stored in the EU. No ads.": "Sdílí se jen volno, nebo obsazeno. Uloženo v EU. Bez reklam.",
-  "What you get": "Co získáš"
+  "What you get": "Co získáš",
+  "Find when you’re both free, even on shifts": "Různé směny? Zjisti, kdy máte oba volno",
+  "Different shifts? Tap your free times and send one link. Your partner taps theirs, sends it back and you both see the overlap. No app, no account.": "Naklikej, kdy máš volno, a pošli partnerovi odkaz. Naklikne svoje, pošle ho zpátky a oba vidíte, kdy se potkáte. Bez aplikace, bez účtu."
 }

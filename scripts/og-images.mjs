@@ -6,8 +6,10 @@
  * the offer in words, not just the logo.
  *
  * Uses the built site for the brand fonts: run `npm run build:release`, then
- *   node scripts/og-images.mjs
- * and commit the PNGs. Fictional content only.
+ *   node scripts/og-images.mjs           (everything)
+ *   node scripts/og-images.mjs guides    (only the guides' pictures, WCW-240)
+ * and commit the pictures. Fictional content only. A guide's card is its title and the week it
+ * draws, taken from the built page, so the two never differ.
  */
 import { mkdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -82,7 +84,7 @@ mkdirSync("public/og", { recursive: true });
 const { server, url } = await startServer("out");
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1200, height: 630 }, deviceScaleFactor: 1 });
-for (const [name, html, lang] of cards) {
+for (const [name, html, lang] of process.argv[2] === "guides" ? [] : cards) {
   await page.goto(url + "/", { waitUntil: "networkidle" });
   await page.evaluate(({ html, css, lang }) => {
     document.documentElement.lang = lang;
@@ -96,6 +98,34 @@ for (const [name, html, lang] of cards) {
   await page.evaluate(() => document.fonts.ready);
   await page.screenshot({ path: `public/og/${name}.png`, clip: { x: 0, y: 0, width: 1200, height: 630 } });
   console.log(`✓ public/og/${name}.png`);
+}
+
+const guideCss = `
+  .og.guide { padding: 60px 56px 60px 64px; display: grid; grid-template: auto 1fr / 470px 1fr; gap: 0 52px; }
+  .guide h1 { max-width: none; align-self: center; font-size: 54px; line-height: 1.06; text-wrap: balance; }
+  .guide .weeks { position: relative; margin: 0; grid-column: 2; grid-row: 1 / 3; align-self: center; display: grid; gap: 26px; padding: 26px 26px 24px 18px; border-radius: 40px; background: #ffffffa8; box-shadow: 0 18px 44px -26px #2E164959; }
+  .guide .gd-week-name { margin: 0 0 8px 26px; font: 700 21px var(--font-display-face); color: #2E1649; }
+  .guide .gd-lanes { height: 390px; } .guide .is-two .gd-lanes { height: 168px; }
+`;
+// How a guide's page is found: the two lists of guides link to all of them.
+for (const [list, lang] of [["/guides", "en"], ["/cs/navody", "cs"]]) {
+  await page.goto(url + list, { waitUntil: "load" });
+  const paths = await page.locator(".lp-sheet section h2 a").evaluateAll((l) => l.map((a) => new URL(a.href).pathname));
+  for (const path of paths) {
+    await page.emulateMedia({ colorScheme: "light" });
+    await page.goto(url + path, { waitUntil: "networkidle" });
+    const file = await page.evaluate(({ css, mark }) => {
+      const h1 = document.querySelector("h1").textContent;
+      const weeks = [...document.querySelectorAll(".gd-week")].map((w) => { w.querySelector(".sr-only").remove(); return w.outerHTML; });
+      const name = new URL(document.querySelector('meta[property="og:image"]').content).pathname;
+      document.body.innerHTML = `<div class="site" style="min-height:0"><div class="og guide"><div class="glow"></div><div class="brand">${mark}WeCanWhen</div><h1>${h1}</h1><div class="gd-pic weeks ${weeks.length > 1 ? "is-two" : ""}">${weeks.join("")}</div></div></div>`;
+      const s = document.createElement("style"); s.textContent = css; document.head.append(s);
+      return name;
+    }, { css: css + guideCss, mark });
+    await page.evaluate(() => document.fonts.ready);
+    await page.screenshot({ path: `public${file}`, type: "jpeg", quality: 88, clip: { x: 0, y: 0, width: 1200, height: 630 } });
+    console.log(`✓ public${file}`);
+  }
 }
 await browser.close();
 server.close();

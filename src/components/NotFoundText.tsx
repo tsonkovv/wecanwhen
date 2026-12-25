@@ -11,7 +11,7 @@ export function NotFoundText({ part }: { part: "title" | "body" }) {
       <p>{tr("The link may be old or mistyped. Your plans are safe: nothing on your device was changed.")}</p>
       <p style={{ display: "flex", flexWrap: "wrap", gap: 12 }}>
         <Link href="/" className="lp-btn">{tr("Go to the home page")}</Link>
-        <Link href="/app" className="lp-btn lp-btn-ghost">{tr("Open your planner")}</Link>
+        <Link prefetch={false} href="/app" className="lp-btn lp-btn-ghost">{tr("Open your planner")}</Link>
       </p>
     </div>
   );

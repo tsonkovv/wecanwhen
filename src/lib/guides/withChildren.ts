@@ -5,7 +5,7 @@ export const withChildren: Guide = {
   en: {
     slug: "opposite-shifts-with-children",
     title: "Opposite shifts with children: finding time for two",
-    description: "One of you on earlies, the other on lates: a filled-in example week, the hour when nobody is home, a handover that takes five minutes, and one evening that stays yours.",
+    description: "One of you on earlies, the other on lates: an example week, the hour when nobody is home, a five-minute handover and one evening that stays yours.",
     h1: "Opposite shifts with children: finding time for two",
     lead: "One of you leaves, the other comes home, and somebody is always with the children. It works, and it’s often the reason you do it. What disappears is the two of you. So plan three things: the gap, the handover and one time that is only yours.",
     caption: "Example: Lucy works 14:00 to 22:00, Mark 6:00 to 14:00. Left half of a day is Lucy, right half is Mark.",
@@ -68,7 +68,7 @@ export const withChildren: Guide = {
   cs: {
     slug: "prace-na-smeny-s-detmi",
     title: "Práce na směny s dětmi: kde najít čas pro dva",
-    description: "Jeden má ranní, druhý odpolední: vyplněný příklad týdne, hodina, kdy není nikdo doma, předávka za pět minut a jeden večer, který zůstane vám dvěma.",
+    description: "Jeden má ranní, druhý odpolední: příklad týdne, hodina, kdy není nikdo doma, předávka za pět minut a jeden večer, který zůstane vám dvěma.",
     h1: "Práce na směny s dětmi: kde najít čas pro dva",
     lead: "Jeden odchází, druhý přichází a u dětí je vždycky někdo. Funguje to a často je to přesně ten důvod, proč to tak máte. Co zmizí, jste vy dva. Naplánujte si proto tři věci: mezeru, předávku a jeden čas jen pro sebe.",
     caption: "Příklad: Lucie má odpolední od 14:00 do 22:00, Marek ranní od 6:00 do 14:00. Levá půlka dne je Lucie, pravá Marek.",
@@ -90,7 +90,7 @@ export const withChildren: Guide = {
           ["po 22:30", "oba, jeden už spí"],
           ["sobota a neděle", "oba, celý den"],
         ] } },
-        { p: "Pět dní se míjíte a dva dny jste spolu. Není to známka, že je mezi vámi něco špatně. Je to počítání a pomáhá ho vidět." },
+        { p: "Pět dní se míjíte a dva dny jste spolu. Neznamená to, že je mezi vámi něco špatně. Je to obyčejná matematika a je dobré ji vidět." },
       ] },
       { h: "Nejdřív hodina, kdy není nikdo doma", body: [
         { p: "V příkladu je to od 13:30 do 14:30. V běžný den ji často pokryje škola nebo školka. Problém jsou prázdniny, nemoc a zpožděný autobus. Mějte proto dvě řešení: to obvyklé a člověka, kterému se dá zavolat." },

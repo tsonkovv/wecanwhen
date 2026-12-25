@@ -11,7 +11,7 @@ const { quiet } = require('./quiet-guide.cjs');
 const B = process.env.BASE_URL || 'http://localhost:3000';
 const PRO = process.env.PRO_PREVIEW === '1';
 const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓', m); };
-const PAGES = ['/', '/privacy', '/terms', '/shifts', '/promise', '/t', '/app', '/app/calendar', '/app/find-time', '/app/add', '/app/spaces', '/app/budget', '/app/reminders', '/app/you', '/app/settings', '/app/pro', '/app/install', '/app/join'];
+const PAGES = ['/', '/privacy', '/terms', '/shifts', '/guides/one-of-you-works-nights', '/cs/navody/kratky-a-dlouhy-tyden-kdy-mate-oba-volno', '/promise', '/t', '/app', '/app/calendar', '/app/find-time', '/app/add', '/app/spaces', '/app/budget', '/app/reminders', '/app/you', '/app/settings', '/app/pro', '/app/install', '/app/join'];
 
 // Runs in the page: lists text below AA contrast.
 function lowContrast() {

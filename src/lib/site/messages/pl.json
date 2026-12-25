@@ -88,7 +88,7 @@
   "Free or busy, nothing more": "Wolny albo zajęty. Nic więcej.",
   "Keep the day": "Zachowaj ten dzień",
   "Keep the moment": "Zachowaj chwilę",
-  "Nothing is lost. The link keeps working: open it again any time to check, or send it again. Until they tap their times, nothing of theirs counts as free.": "Nic nie przepada. Link dalej działa: otwórz go w każdej chwili, żeby sprawdzić, albo wyślij jeszcze raz. Dopóki druga osoba nie zaznaczy swoich godzin, nic z jej tygodnia nie liczy się jako wolne.",
+  "Nothing is lost. The link keeps working, so send it again any time. When they answer, they send it back to you with your overlap in it. Until they tap their times, nothing of theirs counts as free.": "Nic nie przepada. Link dalej działa, możesz wysłać go ponownie w każdej chwili. Gdy druga osoba odpowie, odeśle ci go razem z waszym wspólnym czasem. Dopóki nie zaznaczy swoich godzin, nic z jej tygodnia nie liczy się jako wolne.",
   "One minute, once a week. Enough to stop drifting apart.": "Minuta raz w tygodniu. Wystarczy, żeby się nie oddalać.",
   "One photo of the day, just for your group.": "Jedno zdjęcie dnia, tylko dla twojej grupy.",
   "One week, start to finish": "Jeden tydzień od początku do końca",
@@ -170,5 +170,7 @@
   "Home": "Dom",
   "See when you’re both off": "Zobacz, kiedy oboje macie wolne",
   "Only free or busy is shared. Stored in the EU. No ads.": "Widać tylko wolny albo zajęty czas. Dane w UE. Bez reklam.",
-  "What you get": "Co dostajesz"
+  "What you get": "Co dostajesz",
+  "Find when you’re both free, even on shifts": "Różne zmiany? Sprawdź, kiedy oboje macie wolne",
+  "Different shifts? Tap your free times and send one link. Your partner taps theirs, sends it back and you both see the overlap. No app, no account.": "Zaznacz, kiedy masz wolne, i wyślij partnerowi link. Zaznaczy swoje, odeśle go i oboje zobaczycie wspólny czas. Bez aplikacji, bez konta."
 }

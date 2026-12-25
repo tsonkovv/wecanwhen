@@ -8,8 +8,8 @@ import { PageView } from "@/components/growth/PageView";
 // WCW-080: search intent page for group trip planning and splitting trip costs. indexed since 2026-12-16 (WCW-D78 approved).
 export const metadata = intentMeta(
   "/split-trip-costs",
-  "Plan a group trip: dates, who’s in, who owes what",
-  `Pick dates everyone can do, see who’s really coming and split the costs between them, in one place. ${BRAND.name} is free.`,
+  "Split trip costs with friends, free",
+  "Agree on dates, see who’s coming and split the costs between the people who went. Balances show who owes whom. Free, no ads.",
 );
 
 export default function SplitTripCosts() {
@@ -21,7 +21,7 @@ export default function SplitTripCosts() {
           another to split the bill afterwards. {BRAND.name} keeps the dates, the people and the money together.
         </p>
         <div className="lp-cta-row">
-          <Link href="/app?for=trip" className="lp-btn">Start a trip</Link>
+          <Link prefetch={false} href="/app?for=trip" className="lp-btn">Start a trip</Link>
           <Link href="/t" className="lp-btn lp-btn-ghost">First, find dates</Link>
         </div>
         <div className="lp-intro-pic">
@@ -52,7 +52,7 @@ export default function SplitTripCosts() {
         <h2>What it costs</h2>
         <p>Planning, polls, lists and cost splitting are free, with no ads. Pro adds bigger groups and extras; every shared group can try it free for 7 days, no card.</p>
         <div className="lp-cta-row">
-          <Link href="/app?for=trip" className="lp-btn">Plan our trip</Link>
+          <Link prefetch={false} href="/app?for=trip" className="lp-btn">Plan our trip</Link>
         </div>
       </section>
     </LegalPage>
