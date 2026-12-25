@@ -18,7 +18,7 @@ import type { BudgetRead } from "./read";
 export function BudgetStart({ b, onSet, isQuiet = false }: { b: BudgetRead; onSet: () => void; /** The screen's main action is another one (the page: Add a cost). */ isQuiet?: boolean }) {
   const usual = Math.round((b.m?.usualMinor ?? 0) / 100) * 100; // a plan is a round figure: €1,347, not €1,346.67
   return (
-    <Card padding={4}>
+    <Card padding={4} data-tour={isQuiet ? "spend-goals" : undefined}>
       <VStack gap={3}>
         <HStack gap={3} vAlign="center">
           <Tile hue="green"><Icon icon={glyph("coins")} /></Tile>
@@ -39,7 +39,7 @@ export function BudgetStart({ b, onSet, isQuiet = false }: { b: BudgetRead; onSe
 /** Without Pro (WCW-D76): what the budget adds. Today has one Pro prompt for all its locked cards, so there only a quiet lock. */
 export function BudgetLocked({ spaceId, place }: { spaceId: string; place: "today" | "space" | "page" }) {
   return (
-    <Card padding={4} data-testid="budget-locked">
+    <Card padding={4} data-testid="budget-locked" data-tour={place === "page" ? "spend-goals" : undefined}>
       <HStack gap={3} vAlign="start">
         <Tile hue="green"><Icon icon={glyph("coins")} /></Tile>
         <VStack gap={2}>
@@ -48,7 +48,7 @@ export function BudgetLocked({ spaceId, place }: { spaceId: string; place: "toda
             <Text color="secondary" textWrap="pretty">
               {place === "today" ? tr("Rent, bills, groceries and the rest, each with its amount. See where the month goes and who has paid their part.")
                 : place === "space" ? tr("Rent, bills, groceries and the rest, each with its amount. See where the month goes and who has paid their part. Part of Pro.")
-                : tr("Rent, bills, groceries and the rest, each with its amount. See what you can spend a day, where the money goes, how months compare and who paid what. Part of Pro.")}
+                : tr("Rent, bills, groceries and the rest, each with its amount, and goals to stay under. See what you can spend a day, where the money goes, how months compare and who paid what. Part of Pro.")}
             </Text>
           </VStack>
           {place === "today" ? <ProLock /> : <HStack><Button variant="secondary" label={tr("See Pro")} href={`/app/pro?space=${encodeURIComponent(spaceId)}`} /></HStack>}

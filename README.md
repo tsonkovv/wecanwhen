@@ -17,11 +17,15 @@ npm run build:release       # static export to out/ + version stamp + public-rel
 npm run typecheck           # after a build (uses generated route types)
 npm run verify              # all of the above + migration guard (what CI runs first)
 npx playwright install chromium   # once
-npm run e2e                 # core journey + PWA update/rollback + light/dark contrast against out/
+npm run e2e                 # core journey + PWA update/rollback + light/dark contrast against out/ (all in a row: about 25 minutes)
 npm run serve:out           # serve out/ like Hostinger at http://localhost:3000
 npm run smoke -- https://wecanwhen.app   # post-deploy smoke test
 ```
 Cloud accounts (optional, off by default): set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (publishable key only, never a secret key) in `.env.local` or the build environment. Without them the app is local-only. Account e2e: build with `NEXT_PUBLIC_SUPABASE_URL=https://e2e-test.supabase.co` and any key, serve `out/`, then `BASE_URL=… node e2e/account.cjs` (and `e2e/signup.cjs`, `e2e/join.cjs`, `e2e/privacy.cjs`). Two-phone sync and partner invites: `npm run e2e:sync:local` (needs Docker; starts a local Supabase stack with every migration, never touches the live project).
+
+On GitHub these suites run in three parts side by side, plus one for the accounts build and one for the betas and Pro (WCW-232). `E2E_PART=2/3 npm run e2e` runs the second part here, `node scripts/e2e.mjs --list` names the suites of a part without running them. A new suite needs nothing but its line in `scripts/e2e.mjs`: it goes to the part with the least to do. Each suite prints its seconds; when the parts drift apart, bring the numbers in `scripts/lib/parts.mjs` up to date.
+
+A suite that is red only on GitHub: CI runs the Chromium that Playwright downloads for the version in `package.json`, which can be older than yours, so run that one first. In it a full-page picture, or one of an element taller than the screen, ends phone emulation until the next page load: a suite takes those last. CI also sets `SCREENSHOT_DIR`; set it too when you compare.
 
 Database tests: `npm run test:db` (needs PostgreSQL installed locally).
 

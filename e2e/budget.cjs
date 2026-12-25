@@ -117,7 +117,7 @@ async function page(b, opts, tag) {
   await line.getByRole('button', { name: 'Add a cost to Bills' }).tap();
   const add = p.getByRole('dialog').filter({ has: p.getByRole('textbox', { name: 'What for' }) }).last();
   await add.waitFor();
-  ok(await add.getByRole('textbox', { name: 'What for' }).inputValue() === 'Bills', `${tag} adding from there names the cost after the line`);
+  ok(await add.getByRole('textbox', { name: 'What for' }).getAttribute('placeholder') === 'Bills', `${tag} adding from there names the cost after the category`);
   await p.waitForTimeout(700);
   ok(await add.getByRole('textbox', { name: 'Amount' }).evaluate((e) => e === document.activeElement), `${tag} and the amount is ready to type`);
   await p.keyboard.press('Escape');
@@ -161,6 +161,7 @@ async function editing(b, reduced) {
   await p.waitForTimeout(700);
   ok(await p.evaluate(() => window.__rolls.length) === 0, `${tag}money figures do not roll on first paint`);
   await p.getByRole('button', { name: 'Edit budget' }).tap();
+  await p.getByRole('dialog', { name: 'Edit' }).getByRole('button', { name: 'Change the budget' }).tap();
   const sheet = p.getByRole('dialog', { name: 'Monthly budget' });
   const amounts = sheet.getByRole('textbox', { name: /Amount/ });
   await amounts.first().waitFor();
@@ -301,13 +302,14 @@ async function sideBySide(b) {
   const { ctx, p, errors, home } = await open(b, { viewport: { width: 1280, height: 860 }, isMobile: false, hasTouch: false });
   await p.goto(`${B}/app/budget?space=${home}`);
   await p.getByTestId('budget-days').waitFor();
-  const [months, people, lines, days] = await p.evaluate(() => ['months', 'people', 'lines', 'days'].map((n) => {
-    const part = document.querySelector(`.budget-part-${n}`); const card = part.querySelector('.astryx-card').getBoundingClientRect();
+  // Two by two in the page's own order (WCW-227).
+  const [lines, goals, months, days, people, costs] = await p.evaluate(() => ['lines', 'goals', 'months', 'days', 'people', 'costs'].map((n) => {
+    const part = document.querySelector(`.budget-part-${n}`); const card = part.children[1].getBoundingClientRect(); // what stands under its heading
     const middle = (e) => { const r = document.createRange(); r.selectNodeContents(e); const q = r.getBoundingClientRect(); return Math.round(q.top + q.height / 2); };
     return { left: Math.round(card.left), heads: [...part.querySelectorAll('h2, .section-action')].map(middle), card: Math.round(card.top) };
   }));
   const level = (l, r) => l.left < r.left && l.card === r.card && [...l.heads, ...r.heads].every((y) => Math.abs(y - l.heads[0]) <= 1);
-  ok(level(months, people) && level(lines, days), `desktop: two columns, headings and cards side by side start on one line (${JSON.stringify([months, people, lines, days])})`);
+  ok(level(lines, goals) && level(months, days) && level(people, costs), `desktop: two columns, headings and cards side by side start on one line (${JSON.stringify([lines, goals, months, days, people, costs])})`);
   ok(!errors.length, `desktop: no page errors ${errors.join(' | ')}`);
   await ctx.close();
 }

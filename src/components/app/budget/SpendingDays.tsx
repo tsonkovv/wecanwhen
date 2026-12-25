@@ -5,7 +5,7 @@ import { HStack } from "@astryxdesign/core/HStack";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
 import { fmtDateShort, fmtWeekdayNarrow, parseISODate, startOfWeek, todayISO, weekDays } from "@/lib/dates";
-import { categoryOf } from "@/lib/domain/budget";
+import { costLine } from "@/lib/domain/budget";
 import { busiestWeekday, quietDays, spendDays } from "@/lib/domain/budgetInsights";
 import { formatLocale, tr, trn } from "@/lib/i18n";
 import { haptic, usePrefs, weekStartDay } from "@/lib/prefs";
@@ -27,7 +27,7 @@ export function SpendingDays({ b }: { b: BudgetRead }) {
   const lead = (parseISODate(iso(1)).getDay() - first + 7) % 7;
   const quiet = quietDays(days, m.day);
   // Rent and bills leave on their own date; the habit worth seeing is the day-to-day one.
-  const habit = m.isPast ? null : busiestWeekday({ expenses: costs, currency, today: todayISO(), skip: (e) => m.fixedIds.has(categoryOf(e.title, m.lines) ?? "") });
+  const habit = m.isPast ? null : busiestWeekday({ expenses: costs, currency, today: todayISO(), skip: (e) => m.fixedIds.has(costLine(e, m.lines) ?? "") });
   const day = picked?.startsWith(m.month) ? days[Number(picked.slice(8, 10)) - 1] : undefined;
   return (
     <Card padding={4} data-testid="budget-days">

@@ -1,5 +1,6 @@
 "use client";
 import { useState, type CSSProperties } from "react";
+import dynamic from "next/dynamic";
 import { Button } from "@astryxdesign/core/Button";
 import { ClickableCard } from "@astryxdesign/core/ClickableCard";
 import { HStack } from "@astryxdesign/core/HStack";
@@ -16,9 +17,12 @@ import type { Space, State } from "@/lib/store";
 import { useSpacePro } from "@/lib/todayPro";
 import { BudgetSheet } from "./BudgetSheet";
 import { BudgetLocked, BudgetStart } from "./BudgetStart";
-import { monthName, readBudget } from "./read";
+import { monthName, readBudget, type BudgetRead } from "./read";
 import { headline } from "./words";
 import "./budget-page.css";
+
+// Once per budget, and it brings a date field: not something Today should wait for.
+const AddSeveral = dynamic(() => import("./AddSeveral").then((m) => m.AddSeveral), { ssr: false });
 
 /**
  * The budget in three lines, for Today and the space's Costs (WCW-223): the figure, the month
@@ -28,19 +32,24 @@ import "./budget-page.css";
 export function BudgetGlance({ s, sp, place }: { s: State; sp: Space; place: "today" | "space" }) {
   const pro = useSpacePro(sp.id);
   const [editing, setEditing] = useState(false);
+  const [asking, setAsking] = useState<boolean | null>(null); // after a first budget: what the month has cost already
   const b = readBudget(s, sp);
   const offered = place === "today" || BUDGET_KINDS.has(sp.kind);
   if (!pro) return offered ? <BudgetLocked spaceId={sp.id} place={place} /> : null;
-  if (!b.saved) {
-    const open = () => { haptic("tap"); setEditing(true); };
-    return (
-      <>
-        <BudgetSheet sp={sp} currency={b.currency} saved={undefined} isOpen={editing} onClose={() => setEditing(false)} />
-        {offered ? <BudgetStart b={b} onSet={open} /> : <HStack><Button variant="ghost" label={tr("Set a monthly budget")} icon={<Icon icon={glyph("coins")} />} onClick={open} /></HStack>}
-      </>
-    );
-  }
-  const head = headline(b), { m, fmt } = b;
+  const open = () => { haptic("tap"); setEditing(true); };
+  return (
+    <>
+      <BudgetSheet sp={sp} currency={b.currency} saved={b.saved} isOpen={editing} onClose={() => setEditing(false)} onFirst={b.m?.spentMinor ? undefined : () => setAsking(true)} />
+      {asking !== null && <AddSeveral b={b} isOpen={asking} isFirst onClose={() => setAsking(false)} />}
+      {b.saved ? <Glance b={b} place={place} />
+        : offered ? <BudgetStart b={b} onSet={open} />
+        : <HStack><Button variant="ghost" label={tr("Set a monthly budget")} icon={<Icon icon={glyph("coins")} />} onClick={open} /></HStack>}
+    </>
+  );
+}
+
+function Glance({ b, place }: { b: BudgetRead; place: "today" | "space" }) {
+  const head = headline(b), { sp, m, fmt } = b;
   if (!m || !head) return null;
   const full = Math.max(m.budgetMinor, m.spentMinor, 1);
   const parts = m.rows.length ? m.rows.filter((r) => r.spentMinor > 0) : [{ id: "all", spentMinor: m.spentMinor }];

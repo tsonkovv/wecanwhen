@@ -6,19 +6,10 @@
  * Nothing is uploaded; the card holds only what everyone in the space already
  * sees on the poll.
  */
-import { useEffect, useMemo, useState } from "react";
-import { BottomSheet } from "@astryxdesign/core/BottomSheet";
-import { Button } from "@astryxdesign/core/Button";
-import { Heading } from "@astryxdesign/core/Heading";
-import { HStack } from "@astryxdesign/core/HStack";
+import { useCallback, useMemo, useState } from "react";
 import { Icon } from "@astryxdesign/core/Icon";
-import { IconButton } from "@astryxdesign/core/IconButton";
-import { Switch } from "@astryxdesign/core/Switch";
-import { Text } from "@astryxdesign/core/Text";
-import { VStack } from "@astryxdesign/core/VStack";
-import { FitSegmented } from "@/components/ui/FitSegmented";
+import { ShareCardSheet, type CardLook } from "@/components/app/ShareCardSheet";
 import { glyph } from "@/components/ui/glyph";
-import { useToast } from "@/components/ui/toast";
 import { initialsOf, pollResult, type PollResult } from "@/lib/domain/pollResult";
 import { avatarSrc } from "@/lib/avatars";
 import { fmtDayShort, fmtTime } from "@/lib/dates";
@@ -27,12 +18,7 @@ import { pollShareText, verdictLine } from "@/lib/pollCardText";
 import { pressable } from "@/lib/press";
 import { haptic } from "@/lib/prefs";
 import { ME, memberAvatar, memberName, spaceById, type Poll, type State } from "@/lib/store";
-import type { PollCardInput, PollCardPerson, PollCardShape } from "@/lib/pollCard";
-
-const appIsDark = () => {
-  const root = document.documentElement;
-  return root.dataset.theme === "dark" || (root.dataset.theme !== "light" && window.matchMedia("(prefers-color-scheme: dark)").matches);
-};
+import type { PollCardInput, PollCardPerson } from "@/lib/pollCard";
 
 const MINI_DOTS = ["#C9A7F2", "#FFB38C", "#9FD8F5", "#E6F29A", "#F5A9C9", "#B9E3C6"];
 
@@ -43,14 +29,7 @@ function miniWinner(r: PollResult): string {
 
 export function SharePollResult({ s, poll }: { s: State; poll: Poll }) {
   const { tr, trc } = useI18n();
-  const showToast = useToast();
   const [open, setOpen] = useState(false);
-  const [dark, setDark] = useState(false);
-  const [shape, setShape] = useState<PollCardShape>("post");
-  const [initials, setInitials] = useState(false);
-  const [preview, setPreview] = useState<{ key: string; url: string; file: File } | null>(null);
-  const [failed, setFailed] = useState(false);
-  const [busy, setBusy] = useState(false);
 
   const input = useMemo((): Omit<PollCardInput, "dark" | "initialsOnly" | "shape"> | null => {
     const result = pollResult(poll);
@@ -71,29 +50,13 @@ export function SharePollResult({ s, poll }: { s: State; poll: Poll }) {
     return { result, plan, space: sp?.name ?? "", people, me: ME };
   }, [s, poll, trc]);
 
-  const key = `${dark}|${initials}|${shape}|${tr("Decided")}`;
-  useEffect(() => {
-    if (!open || !input) return;
-    let gone = false;
-    (async () => {
-      try {
-        const { pollCardFile } = await import("@/lib/pollCard");
-        const file = await pollCardFile({ ...input, dark, initialsOnly: initials, shape });
-        if (gone) return;
-        setFailed(false);
-        setPreview({ key, url: URL.createObjectURL(file), file });
-      } catch {
-        if (!gone) setFailed(true);
-      }
-    })();
-    return () => { gone = true; };
-  }, [open, input, dark, initials, shape, key]);
-  // The previous picture's URL is let go once a new one shows (and when the poll leaves the screen).
-  useEffect(() => () => { if (preview) URL.revokeObjectURL(preview.url); }, [preview]);
-
+  const draw = useCallback(async (look: CardLook) => {
+    if (!input) throw new Error("not decided");
+    const { pollCardFile } = await import("@/lib/pollCard");
+    return pollCardFile({ ...input, ...look });
+  }, [input]);
   if (!input) return null;
-  const ready = preview?.key === key ? preview : null;
-  const close = (o: boolean) => { if (!o) haptic("soft"); setOpen(o); };
+  const { question, winner } = input.result;
 
   return (
     <>
@@ -103,11 +66,11 @@ export function SharePollResult({ s, poll }: { s: State; poll: Poll }) {
         className="poll-mini"
         {...pressable}
         data-plan={input.plan ? "" : undefined}
-        aria-label={tr("Share the result: {winner}", { winner: input.result.winner.label })}
-        onClick={() => { haptic("tap"); setDark(appIsDark()); setOpen(true); }}
+        aria-label={tr("Share the result: {winner}", { winner: winner.label })}
+        onClick={() => { haptic("tap"); setOpen(true); }}
       >
         <span className="poll-mini-stamp" aria-hidden>{input.plan ? tr("It’s a plan") : tr("Decided")}</span>
-        <span className="poll-mini-q">{input.plan?.title ?? input.result.question}</span>
+        <span className="poll-mini-q">{input.plan?.title ?? question}</span>
         <span className="poll-mini-win"><span className="poll-mini-mark">{miniWinner(input.result)}</span></span>
         <span className="poll-mini-verdict">{verdictLine(input.result)}</span>
         <span className="poll-mini-foot">
@@ -122,59 +85,16 @@ export function SharePollResult({ s, poll }: { s: State; poll: Poll }) {
           <span className="poll-mini-share"><Icon icon={glyph("share")} size="sm" /> {tr("Share")}</span>
         </span>
       </button>
-      <BottomSheet isOpen={open} onOpenChange={close} label={tr("Share the result")} height="hug" padding={4}>
-        <VStack gap={3}>
-          <HStack gap={2} vAlign="center" hAlign="between">
-            <Heading level={2}>{tr("Share the result")}</Heading>
-            <IconButton size="lg" label={tr("Close")} variant="ghost" icon={<Icon icon={glyph("x")} />} onClick={() => close(false)} />
-          </HStack>
-          <div className="poll-card-preview" aria-busy={!ready}>
-            {ready ? (
-              // eslint-disable-next-line @next/next/no-img-element -- a blob drawn on this device, not a remote image
-              <img src={ready.url} alt={tr("Card: {question} {winner}", { question: input.result.question, winner: input.result.winner.label })} />
-            ) : failed ? (
-              <Text type="supporting" color="secondary">{tr("Couldn’t make the picture on this device.")}</Text>
-            ) : null}
-          </div>
-          <FitSegmented
-            label={tr("Card colours")}
-            value={dark ? "dark" : "light"}
-            onChange={(v) => { haptic("select"); setDark(v === "dark"); }}
-            options={[{ value: "light", label: tr("Light") }, { value: "dark", label: tr("Dark") }]}
-          />
-          <FitSegmented
-            label={tr("Card size")}
-            value={shape}
-            onChange={(v) => { haptic("select"); setShape(v === "story" ? "story" : "post"); }}
-            options={[{ value: "post", label: tr("Chat or post") }, { value: "story", label: tr("Story") }]}
-          />
-          <Switch label={tr("Show initials instead of names")} value={initials} onChange={(on) => setInitials(on)} />
-          <Button
-            variant="primary"
-            width="100%"
-            label={tr("Share")}
-            icon={<Icon icon={glyph("share")} />}
-            isLoading={busy}
-            isDisabled={!ready}
-            onClick={async () => {
-              if (!ready) return;
-              haptic("tap");
-              setBusy(true);
-              try {
-                const { shareOrSave } = await import("@/lib/togetherCard");
-                const how = await shareOrSave(ready.file, pollShareText(input.result.question, input.result.winner.label));
-                if (how === "saved") showToast({ body: tr("Picture saved. Drop it in the group chat.") });
-                if (how !== "cancelled") close(false);
-              } catch {
-                showToast({ body: tr("Couldn’t make the picture on this device.") });
-              } finally {
-                setBusy(false);
-              }
-            }}
-          />
-          <Text type="supporting" color="secondary">{tr("Made on this phone. Only what the poll shows: the question, the answers and who voted.")}</Text>
-        </VStack>
-      </BottomSheet>
+      <ShareCardSheet
+        isOpen={open}
+        onClose={() => setOpen(false)}
+        title={tr("Share the result")}
+        draw={draw}
+        alt={() => tr("Card: {question} {winner}", { question, winner: winner.label })}
+        text={pollShareText(question, winner.label)}
+        note={tr("Made on this phone. Only what the poll shows: the question, the answers and who voted.")}
+        hasStory
+      />
     </>
   );
 }

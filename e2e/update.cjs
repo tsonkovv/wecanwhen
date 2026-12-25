@@ -10,6 +10,7 @@
  *  - WCW-225: on a device that first opened the app while an update waited, still opens the app
  *    offline after taking the update offline, and takes an update at once even while the running
  *    version is still saving the app (slow network).
+ * That is a page that was left open. One that is opened after a release: e2e/update-fresh.cjs.
  * Usage: node e2e/update.cjs [outDir]
  */
 const { chromium, devices } = require('playwright');
@@ -29,7 +30,11 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
   const { server, url: B } = await startServer(dir, 0, { delay: (path) => (slow && /^\/app(\/|$)/.test(path) ? slow : 0) });
   const swFile = path.join(dir, 'sw.js');
   const original = fs.readFileSync(swFile, 'utf8');
-  const v1 = original.match(/const VERSION = "([^"]+)";/)[1];
+  // Every page here is this build's, and a page isn't offered the release it already is (WCW-231). So the
+  // releases that come and go have names of their own, as they have for a page that was left open.
+  const release = (version) => original.replace(/const VERSION = "[^"]+";/, `const VERSION = "${version}";`);
+  const v1 = '0.0.1-1111111111111111', v2 = '0.0.2-2222222222222222';
+  fs.writeFileSync(swFile, release(v1));
 
   const b = await chromium.launch();
   const ctx = await quiet(b, { ...devices['iPhone 13'] });
@@ -77,9 +82,8 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
     await ctx.setOffline(false);
   }
 
-  const v2 = `${v1}-next`;
-  await publishAndUpdate(original.replace(`"${v1}"`, `"${v2}"`), v2, 'release 2');
-  await publishAndUpdate(original, v1, 'rollback to release 1');
+  await publishAndUpdate(release(v2), v2, 'release 2');
+  await publishAndUpdate(release(v1), v1, 'rollback to release 1');
 
   // You → About this version shows the release.
   await p.goto(B + '/app/you');
@@ -97,7 +101,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
     return { c, q };
   }
   async function offerUpdate(q, version) {
-    fs.writeFileSync(swFile, original.replace(`"${v1}"`, `"${version}"`));
+    fs.writeFileSync(swFile, release(version));
     await q.evaluate(() => navigator.serviceWorker.getRegistration().then((r) => r.update()));
     await q.locator('text=A new version of WeCanWhen is ready').waitFor({ timeout: 15000 });
   }

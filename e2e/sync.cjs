@@ -60,6 +60,18 @@ async function device(b, session, errors) {
   await A.p.getByRole('textbox', { name: 'Add shopping items', exact: true }).fill('2 oat milk, bread');
   await A.p.getByRole('textbox', { name: 'Add shopping items', exact: true }).press('Enter');
   ok(await A.p.locator('text=oat milk').count() > 0, 'device A works offline-first before sign-in');
+  // Kept for myself, in the Personal space: a cost, and a shift painted on the calendar (it lands in every space I'm in).
+  const onDevice = () => A.p.evaluate(() => { const s = JSON.parse(localStorage.getItem('wcw-data-v1')); const own = s.spaces.find((x) => x.kind === 'personal').id; return { own, costs: s.expenses.filter((x) => x.spaceId === own).map((x) => x.title), times: s.availability.filter((x) => x.spaceId === own).length }; });
+  await A.p.goto(`${B}/app/space?id=${(await onDevice()).own}&tab=money`, { waitUntil: 'networkidle' });
+  await A.p.getByRole('button', { name: 'Add a cost', exact: true }).first().click();
+  const form = A.p.getByRole('dialog').filter({ has: A.p.getByRole('textbox', { name: /^What for/ }) }).last();
+  await form.getByRole('textbox', { name: /^What for/ }).fill('Coffee');
+  await form.getByLabel('Amount').fill('4');
+  await form.locator('button[type=submit]').click();
+  await A.p.goto(B + '/app/paint', { waitUntil: 'networkidle' });
+  await A.p.getByRole('button', { name: /^Night/ }).click();
+  await A.p.locator('.paint-day.is-today').click();
+  await until(async () => { const x = await onDevice(); return x.costs.join() === 'Coffee' && x.times === 1; }, 'a cost and a shift are kept in Personal on the device');
   await A.ctx.addInitScript((s) => { if (!localStorage.getItem('wcw-auth')) localStorage.setItem('wcw-auth', s); }, JSON.stringify(alex.session));
   await A.p.goto(B + '/app/you', { waitUntil: 'networkidle' });
   await until(async () => (await A.p.getByRole('status').allTextContents()).some((t) => t.trim().startsWith('Synced')), 'device A reports Synced');
@@ -68,6 +80,12 @@ async function device(b, session, errors) {
   const { data: spaces } = await alex.c.from('spaces').select('id, name, kind');
   const couple = spaces.find((s) => s.kind === 'couple');
   ok(couple && spaces.filter((s) => s.kind === 'personal').length === 1, 'import: one personal space (merged) + the couple space in the account');
+  const personal = spaces.find((s) => s.kind === 'personal');
+  const { data: myRow } = await alex.c.from('space_members').select('id').eq('space_id', personal.id).single();
+  const { data: ownCosts } = await alex.c.from('expenses').select('title, paid_by, expense_shares(member_id)').eq('space_id', personal.id);
+  const { data: ownTimes } = await alex.c.from('availability').select('member_id').eq('space_id', personal.id);
+  ok(ownCosts.length === 1 && ownCosts[0].title === 'Coffee' && ownCosts[0].paid_by === myRow.id && ownCosts[0].expense_shares[0].member_id === myRow.id, 'import: a cost of my own is in the account, paid by me');
+  ok(ownTimes.length === 1 && ownTimes[0].member_id === myRow.id, 'import: a shift of my own is in the account, as mine');
   const { data: items } = await alex.c.from('shopping_items').select('title, qty').eq('space_id', couple.id);
   ok(items.length === 2 && items.some((i) => i.title === 'oat milk' && i.qty === '2'), 'import: shopping items uploaded with quantities');
   const { data: people } = await alex.c.from('space_members').select('display_name, user_id').eq('space_id', couple.id);
@@ -139,6 +157,45 @@ async function device(b, session, errors) {
   await S.p.getByRole('button', { name: /^Costs/ }).click();
   await until(async () => (await S.p.locator('text=Groceries').count()) > 0, 'invitee sees expense');
   ok(true, 'expense reaches the other member');
+
+  // A third phone made a space of its own first, and the account has no room for one more (WCW-237).
+  const { data: flatId, error: flatErr } = await alex.c.rpc('create_space', { p_name: 'Flat', p_kind: 'household', p_people: [] });
+  ok(!flatErr, 'the account now runs its two shared spaces');
+  const C = await device(b, null, errors);
+  await C.p.goto(B + '/app', { waitUntil: 'networkidle' });
+  await C.p.click('button:has-text("Try it without an account")');
+  await C.p.fill('input[autocomplete="given-name"]', 'Alex');
+  await C.p.getByRole('button', { name: 'Continue' }).click();
+  await C.p.getByRole('button', { name: 'Skip, I’ll send a free-time link instead' }).click();
+  await C.p.getByRole('radio', { name: 'Friends' }).check({ force: true });
+  await C.p.getByRole('button', { name: /^Create/ }).click();
+  const spacesOf = (p) => p.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Spaces' });
+  await spacesOf(C.p).click();
+  await C.p.getByRole('link', { name: /Friends/ }).first().click();
+  await C.p.getByRole('button', { name: /^Shopping/ }).click();
+  await C.p.getByRole('textbox', { name: 'Add shopping items', exact: true }).fill('climbing chalk');
+  await C.p.getByRole('textbox', { name: 'Add shopping items', exact: true }).press('Enter');
+  await C.ctx.addInitScript((s) => { if (!localStorage.getItem('wcw-auth')) localStorage.setItem('wcw-auth', s); }, JSON.stringify(alex.session));
+  await C.p.goto(B + '/app/you', { waitUntil: 'networkidle' });
+  await until(async () => (await C.p.getByRole('status').allTextContents()).some((t) => /^Only on this device: Friends\. Free includes 2 shared spaces/.test(t.trim())), 'Settings says which space stays on this device, and why');
+  const shot = async (name) => { if (process.env.E2E_SHOTS) { await C.p.waitForTimeout(2500); await C.p.screenshot({ path: `${process.env.E2E_SHOTS}/${name}.png` }); } };
+  await shot('sync-only-here-settings');
+  await spacesOf(C.p).click();
+  const kept = C.p.getByRole('link', { name: /Friends.*Only on this device/ });
+  await kept.waitFor();
+  ok(await C.p.getByRole('link', { name: /Only on this device/ }).count() === 1 && await C.p.getByRole('link', { name: /Flat|Couple/ }).count() === 2, 'no room for a third shared space: it stays on this phone, next to the two from the account');
+  await shot('sync-only-here');
+  await kept.click();
+  await C.p.getByRole('button', { name: /^Shopping/ }).click();
+  await C.p.getByText('climbing chalk', { exact: true }).waitFor();
+  ok((await alex.c.from('shopping_items').select('id').eq('title', 'climbing chalk')).data.length === 0, 'with everything in it, and nothing of it in the account');
+  await C.p.goto(`${B}/app/space?id=${flatId}&tab=people`, { waitUntil: 'networkidle' });
+  await C.p.getByRole('button', { name: /Space settings/ }).click();
+  await C.p.getByRole('button', { name: 'Delete space', exact: true }).click();
+  await C.p.getByRole('alertdialog').getByRole('button', { name: 'Delete space' }).click();
+  await until(async () => (await alex.c.from('shopping_items').select('id, spaces(name)').eq('title', 'climbing chalk')).data[0]?.spaces?.name === 'Friends', 'the space goes up once another one is gone');
+  await until(async () => (await C.p.getByRole('link', { name: /Friends/ }).count()) === 1 && (await C.p.getByText('Only on this device').count()) === 0, 'the list no longer says it is only on this device');
+  ok(true, 'once another shared space is deleted it goes into the account by itself, with everything in it');
 
   ok(errors.length === 0, `no page errors (${errors.join(' | ')})`);
   await b.close();

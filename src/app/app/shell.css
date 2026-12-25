@@ -132,7 +132,7 @@
     .shell > .nav { grid-column: 1; grid-row: 1 / span 2; }
     .shell > .main { grid-column: 2; grid-row: 1 / span 2; width: 100%; }
     .shell .nav {
-      position: sticky; top: 0; inset: auto; height: 100dvh; border-radius: 0; border: 0;
+      position: sticky; inset: 0 auto auto; height: 100dvh; border-radius: 0; border: 0;
       border-inline-end: 1px solid var(--color-border); padding: 24px 14px;
       background: var(--color-background-surface); backdrop-filter: none; box-shadow: none;
     }
@@ -333,6 +333,7 @@
   /* A page title takes the room beside its button or picture and wraps inside it;
      the row breaks only when less than 10rem is left (320 px phones keep the avatar up top). */
   .page-head-main { flex: 1 1 10rem; min-width: 0; }
+  .page-head-main.is-own-width { max-width: max-content; } /* "Бюджет" asks for no more than its own words, so "Редактирай" stays beside it (WCW-227) */
   /* The same for a section's title: a long day ("Wednesday 23 December") wraps beside its button
      instead of sending the button to a line of its own (WCW-220). A short one asks for no more than
      its own words, so "Costs" keeps its link beside it on the narrowest phone (WCW-223). */
@@ -606,8 +607,12 @@ html[data-motion="reduced"] .main.setup-grow { animation: none; }
 .astryx-toast .astryx-stack { gap: 0; }
 .astryx-toast .moment-mark svg { width: 30px; height: 30px; }
 .astryx-toast .toast-with-mark { display: flex; gap: 8px; }
-/* The words, the mark and Undo/View share one middle line, on one line of text or three. */
-.astryx-toast > * > * > div { align-items: center; }
+/* The words, the mark and Undo/View share one middle line, on one line of text or three. Where two
+   long buttons ("Скасувати", "Поділитися") would leave the words a letter a line, the buttons go
+   under them instead (WCW-228). */
+.astryx-toast > * > * > div { align-items: center; flex-wrap: wrap; row-gap: 0; }
+.astryx-toast > * > * > div > :first-child { flex-basis: 150px; }
+.astryx-toast > * > * > div > :last-child { margin-inline-start: auto; }
 @media (pointer: coarse) {
   .astryx-toast .astryx-toast-close { display: none; }
 }
@@ -617,16 +622,16 @@ html[data-motion="reduced"] .main.setup-grow { animation: none; }
 .floating .astryx-button[aria-disabled="true"] { opacity: 1; background-color: var(--color-background-popover); color: var(--color-text-primary); box-shadow: var(--shadow-med), var(--glass-edge); }
 
 @layer app {
-  /* WCW-146: the poll result card's preview in its share sheet. The picture keeps its own
-     shape (square for a short poll, up to 4:5); the box holds its place while it's drawn. */
+  /* WCW-146: the poll result card's preview in its share sheet. The picture keeps its own shape
+     (square for a short poll, up to 4:5) and its own round corners, because it is often narrower
+     than its place; the place only shows while there is nothing in it yet. */
   .poll-card-preview {
     display: grid; place-items: center;
     min-block-size: 200px; max-block-size: 46vh;
     border-radius: var(--radius-container);
-    background: var(--color-background-muted, rgba(0,0,0,.04));
-    overflow: hidden;
   }
-  .poll-card-preview img { display: block; max-inline-size: 100%; max-block-size: 46vh; inline-size: auto; block-size: auto; object-fit: contain; }
+  .poll-card-preview:empty { background: var(--color-background-muted, rgba(0,0,0,.04)); }
+  .poll-card-preview img { display: block; max-inline-size: 100%; max-block-size: 46vh; inline-size: auto; block-size: auto; object-fit: contain; border-radius: var(--radius-container); }
   @media (prefers-reduced-motion: no-preference) {
     .poll-card-preview img { animation: chip-in var(--dur-move, 240ms) cubic-bezier(.23, 1, .32, 1); }
   }
@@ -678,6 +683,43 @@ html[data-motion="reduced"] .main.setup-grow { animation: none; }
   @media (prefers-reduced-motion: no-preference) {
     .poll-mini { transition: var(--press-back); }
   }
+}
+
+@layer app {
+  /* WCW-228: a split bill as a small paper receipt on top of its form, cut off at the bottom like
+     a till's. The whole slip is the button to the picture. The paper is a layer inside it, so its
+     cut edge doesn't cut the focus ring or the shadow too. */
+  .bill-mini {
+    display: block;
+    inline-size: min(100%, 340px);
+    margin-inline: auto; padding: 0;
+    border: 0; background: none;
+    color: var(--color-text-primary);
+    font: inherit; text-align: start; cursor: pointer;
+    filter: drop-shadow(0 0 0.5px light-dark(rgba(46, 22, 73, 0.4), rgba(255, 255, 255, 0.25))) drop-shadow(0 8px 10px light-dark(rgba(46, 22, 73, 0.16), rgba(0, 0, 0, 0.45)));
+    transform: rotate(-1deg);
+    -webkit-tap-highlight-color: transparent;
+  }
+  .bill-mini:disabled { cursor: default; }
+  .bill-mini:focus-visible { outline: 2px solid var(--color-text-accent); outline-offset: 4px; border-radius: 16px; }
+  .bill-mini-paper {
+    display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px;
+    padding: 14px 16px 20px;
+    border-radius: 16px 16px 0 0;
+    background: light-dark(#FFFDF9, #34264A);
+    mask: linear-gradient(#000 0 0) top / 100% calc(100% - 8px) no-repeat, radial-gradient(circle at 50% 0, #000 7.6px, transparent 8.1px) bottom left / 16px 8px round no-repeat;
+  }
+  .bill-mini-top { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding-block-end: 11px; border-block-end: 2px dashed light-dark(#D5C9DD, #5C4A79); }
+  .bill-mini-what { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 16px; font-weight: 600; }
+  .bill-mini-total { font-family: var(--font-family-heading); font-size: 22px; font-weight: 800; line-height: 1.15; letter-spacing: -0.02em; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .bill-mini-parts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; min-block-size: 32px; }
+  .bill-mini-faces { display: flex; }
+  .bill-mini-faces > * + * { margin-inline-start: -8px; }
+  .bill-mini-faces > * { border-radius: 50%; box-shadow: 0 0 0 2px light-dark(#FFFDF9, #34264A); }
+  .bill-mini-more { display: grid; place-items: center; min-inline-size: 28px; block-size: 28px; background: light-dark(#ECE3EE, #4A3A66); font-size: 11px; font-weight: 800; }
+  .bill-mini-sum { display: inline-flex; align-items: center; gap: 4px; font-size: 15px; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .bill-mini-share { margin-inline-start: auto; }
+  .bill-mini-share[data-off] { visibility: hidden; }
 }
 
 @layer app {

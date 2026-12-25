@@ -11,7 +11,8 @@ const holeOn = async (p, selector) => {
   await p.waitForTimeout(600); // the window glides to its target
   return p.evaluate((sel) => {
     const h = document.querySelector('.guide-hole').getBoundingClientRect();
-    const t = [...document.querySelectorAll(sel)].find((e) => e.getBoundingClientRect().width > 0).getBoundingClientRect();
+    const t = [...document.querySelectorAll(sel)].find((e) => e.getBoundingClientRect().width > 0)?.getBoundingClientRect();
+    if (!t) return false;
     const cx = (r) => r.left + r.width / 2, cy = (r) => r.top + r.height / 2;
     return Math.abs(cx(h) - cx(t)) < 3 && Math.abs(cy(h) - cy(t)) < 3 && h.width > t.width;
   }, selector);
@@ -84,13 +85,17 @@ const guideState = (p) => p.evaluate(() => JSON.parse(localStorage.getItem('wcw-
   await news.waitFor({ timeout: 5000 });
   ok(true, 'an update shows What’s new on the next start');
   await news.getByRole('button', { name: 'Show me' }).click();
-  for (const [target, what] of [['settings', 'where Settings went'], ['nav-budget', 'the new Budget tab'], ['log-streak', 'the logging streak'], ['year-ahead', 'the reminders page']]) {
+  for (const [target, what] of [['add', 'where a receipt starts'], ['nav-budget', 'where categories are']]) {
     ok(await holeOn(p, `[data-tour="${target}"]`), `the newest highlights first: it spotlights ${what}`);
     if (SHOTS) await p.screenshot({ path: `${SHOTS}/guide-news-${target}.png` });
     await news.getByRole('button', { name: 'Next' }).click();
   }
-  await p.waitForURL(/\/app\/find-time/);
-  ok(await holeOn(p, '[data-tour="free-together"]'), 'a highlight opens its page and spotlights the change');
+  await p.waitForURL(/\/app\/budget/);
+  ok(await holeOn(p, '[data-tour="spend-goals"]') && await news.getByRole('heading', { name: 'Spend goals' }).isVisible(), 'a highlight opens its page and spotlights the change (without Pro: where it would be)');
+  if (SHOTS) await p.screenshot({ path: `${SHOTS}/guide-news-spend-goals.png` });
+  await news.getByRole('button', { name: 'Next' }).click();
+  await p.waitForURL((u) => u.pathname === '/app' || u.pathname === '/app/');
+  ok(await holeOn(p, '[data-tour="settings"]'), 'then what the release before brought, and it spotlights it');
   if (SHOTS) await p.screenshot({ path: `${SHOTS}/guide-whats-new.png` });
   await p.keyboard.press('Escape');
   await p.goto(B + '/app');

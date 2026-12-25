@@ -249,6 +249,9 @@ type Row = Record<string, unknown>;
 type Res = { data?: unknown; error?: { message: string; code?: string } | null; status?: number };
 interface Call { table: string; action: string; payload?: unknown; filters: [string, string, unknown][] }
 
+/** True when this text stands anywhere in what is sent. */
+const says = (v: unknown, text: string): boolean => v === text || (!!v && typeof v === "object" && Object.values(v).some((x) => says(x, text)));
+
 /** Just enough of supabase-js for sync.ts: tables in memory, the two poll/event foreign keys enforced. */
 class FakeDb {
   tables: Record<string, Row[]> = {};
@@ -277,6 +280,8 @@ class FakeDb {
   run(q: Query): Res {
     const call: Call = { table: q.table, action: q.action, payload: q.payload, filters: q.filters };
     this.calls.push(call);
+    // "me" is a word of this app, no id: Postgres refuses it, and inside a JSON column everybody would read it as themselves (WCW-236)
+    if (says(q.payload, "me")) return { data: null, error: { code: "22P02", message: 'invalid input syntax for type uuid: "me"' }, status: 400 };
     const over = this.hook?.(call);
     if (over) return { data: null, error: null, status: 200, ...over };
     const match = (r: Row) => q.filters.every(([op, col, v]) => (op === "eq" ? r[col] === v : op === "is" ? (r[col] ?? null) === v : op === "in" ? (v as unknown[]).includes(r[col]) : op === "notin" ? !(v as unknown[]).includes(r[col]) : true));
@@ -286,7 +291,7 @@ class FakeDb {
       case "rpc": return { data: null, error: null, status: 200 };
       case "select": {
         const found = t.filter(match);
-        return { data: q.single ? found[0] ?? null : found, error: null, status: 200 };
+        return { data: q.one ? found[0] ?? null : found, error: null, status: 200 };
       }
       case "upsert": case "insert": {
         for (const row of [q.payload].flat() as Row[]) {
@@ -319,7 +324,7 @@ class FakeDb {
 
 class Query {
   filters: [string, string, unknown][] = [];
-  single = false;
+  one = false;
   ignoreDuplicates = false;
   constructor(private db: FakeDb, public table: string, public action = "", public payload?: unknown) {}
   select() { if (!this.action) this.action = "select"; return this; }
@@ -334,8 +339,23 @@ class Query {
   gt() { return this; }
   order() { return this; }
   range() { return this; }
-  maybeSingle() { this.single = true; return this; }
+  maybeSingle() { this.one = true; return this; }
+  single() { this.one = true; return this; }
   then<A, B>(ok: (r: Res) => A, bad?: (e: unknown) => B) { return Promise.resolve().then(() => this.db.run(this)).then(ok, bad); }
+}
+
+/** The server's side of a new space: it gives it an id and its maker a row in it, and has room for two on Free. */
+function makesSpaces(db: FakeDb) {
+  let n = 0;
+  db.hook = (c) => {
+    if (c.table !== "create_space") return;
+    if (db.rows("spaces").filter((x) => x.kind !== "personal").length >= 2) return { error: { code: "P0001", message: "Free includes 2 shared spaces you own: one of up to 4 people and one of up to 2" }, status: 400 };
+    const { p_name: name, p_kind: kind } = c.payload as { p_name: string; p_kind: string };
+    const id = `00000000-0000-4000-8000-0000000000c${++n}`;
+    db.rows("spaces").push({ id, name, kind, owner_id: U, created_at: "2026-12-25T09:00:00Z" });
+    db.rows("space_members").push({ id: `00000000-0000-4000-8000-0000000000d${n}`, space_id: id, user_id: U, display_name: "Alex", role: "owner" });
+    return { data: id };
+  };
 }
 
 const h = vi.hoisted(() => ({ db: null as unknown }));
@@ -620,6 +640,343 @@ describe("sync engine (WCW-036)", () => {
     await sync.syncNow().catch(() => {});
     await sync.syncNow().catch(() => {});
     expect(store.getState().budgets).toMatchObject([{ spaceId: S, monthlyMinor: 120000 }]);
+  });
+
+  /* ---- the line a cost is on, and spend goals (WCW-227) ---- */
+
+  const JAMIE_COST = "00000000-0000-0000-0000-0000000000c1";
+  /** save_expense as far as these tests need it: a cost is written once, its shares with it. */
+  const withCosts = (first?: (c: Call) => Res | void, column = true) => {
+    db.hook = (c) => {
+      const over = first?.(c);
+      if (over) return over;
+      if (c.table !== "save_expense") return;
+      const a = c.payload as Row;
+      if (!db.rows("expenses").some((r) => r.id === a.p_id)) {
+        db.rows("expenses").push({ id: a.p_id, space_id: a.p_space, title: a.p_title, paid_by: a.p_paid_by, currency: a.p_currency, total_minor: a.p_total, spent_on: a.p_spent_on, ...(column ? { category: null } : {}) });
+        for (const x of a.p_shares as Row[]) db.rows("expense_shares").push({ space_id: a.p_space, expense_id: a.p_id, ...x });
+      }
+      return { data: a.p_id };
+    };
+  };
+  const cost = (more: object = {}) => ({ spaceId: S, title: "Market", paidBy: "me", currency: "EUR" as const, totalMinor: 2_500, shares: [{ memberId: "me", amountMinor: 2_500 }], date: "2026-12-14", ...more });
+  const sorted = () => db.calls.filter((c) => c.table === "expenses" && c.action === "update").map((c) => c.payload);
+
+  it("sends the line of a cost once, right after the cost, and takes over the partner's", async () => {
+    await boot(linked());
+    withCosts();
+    const id = store.actions.addExpense(cost({ category: "groceries" }));
+    store.actions.addExpense(cost({ title: "Rent" }));
+    await sync.syncNow();
+    expect(sorted()).toEqual([{ category: "groceries" }]); // nothing about the one its title decides
+    expect(db.rows("expenses").find((r) => r.id === id)?.category).toBe("groceries");
+    db.rows("expenses").find((r) => r.id === id)!.category = "eating"; // the partner put it on another line
+    await sync.syncNow();
+    expect(store.getState().expenses.find((e) => e.id === id)?.category).toBe("eating");
+    store.actions.thankFor(id, true); // a later change to the cost leaves the line alone
+    await sync.syncNow();
+    expect(sorted()).toHaveLength(1);
+    store.actions.sortExpense(id, undefined);
+    await sync.syncNow();
+    expect(sorted()).toEqual([{ category: "groceries" }, { category: null }]);
+    expect(outbox()).toEqual([]);
+  });
+
+  it("anyone in the space can put a cost on a line, also one the other person paid", async () => {
+    db.tables.expenses = [{ id: JAMIE_COST, space_id: S, title: "Tesco", paid_by: JAMIE, currency: "EUR", total_minor: 900, spent_on: "2026-12-13", category: null }];
+    db.tables.expense_shares = [{ space_id: S, expense_id: JAMIE_COST, member_id: JAMIE, amount_minor: 900 }];
+    await boot(linked());
+    withCosts();
+    store.actions.sortExpense(JAMIE_COST, "groceries");
+    store.actions.thankFor(JAMIE_COST, true); // before the first change went up
+    await sync.syncNow();
+    expect(db.rows("expenses")[0]).toMatchObject({ title: "Tesco", category: "groceries" });
+    expect(outbox()).toEqual([]);
+  });
+
+  it("a cost goes up to a database without the column; its line stays on this device", async () => {
+    await boot(linked());
+    withCosts((c) => (c.table === "expenses" && c.action === "update" ? { error: { code: "PGRST204", message: "Could not find the 'category' column of 'expenses' in the schema cache" }, status: 400 } : undefined), false);
+    const id = store.actions.addExpense(cost({ category: "groceries" }));
+    await sync.syncNow();
+    await sync.syncNow(); // downloads again
+    expect(db.rows("expenses").map((r) => r.id)).toEqual([id]);
+    expect(store.getState().expenses[0].category).toBe("groceries");
+    expect(outbox()).toEqual([]);
+  });
+
+  it("a line picked for a cost that is held back goes up with its next change", async () => {
+    let closed = true;
+    await boot(linked());
+    withCosts((c) => (closed && c.table === "save_expense" ? { error: { message: "teapot" }, status: 418 } : undefined));
+    const id = store.actions.addExpense(cost({ category: "groceries" }));
+    for (let i = 0; i < sync.UNKNOWN_CAP; i++) {
+      await sync.syncNow();
+      vi.setSystemTime(Date.now() + 10 * 60_000);
+    }
+    expect(heldOps()).toMatchObject([{ kind: "expense", id }]);
+    closed = false;
+    store.actions.thankFor(id, true);
+    await sync.syncNow();
+    expect(db.rows("expenses")[0]).toMatchObject({ id, category: "groceries" });
+    expect(heldOps()).toEqual([]);
+  });
+
+  it("uploads spend goals with the budget, and never wipes goals it hasn't heard of", async () => {
+    const lines = [{ id: "g", name: "Groceries", plannedMinor: 40_000, preset: "groceries" as const }];
+    const goals = [{ id: "1", line: "groceries", capMinor: 35_000 }];
+    await boot(linked());
+    store.actions.setBudget(S, "EUR", 0, lines);
+    await sync.syncNow();
+    expect(db.rows("space_budgets")[0]).not.toHaveProperty("goals"); // this device has nothing to say about them
+    db.rows("space_budgets")[0].goals = goals; // the partner set one meanwhile
+    store.actions.setBudget(S, "EUR", 0, [{ ...lines[0], plannedMinor: 45_000 }]);
+    await sync.syncNow();
+    expect(db.rows("space_budgets")[0]).toMatchObject({ monthly_minor: 45_000, goals });
+    expect(store.getState().budgets[0].goals).toEqual(goals);
+    store.actions.setGoals(S, []);
+    await sync.syncNow();
+    expect(db.rows("space_budgets")[0].goals).toEqual([]);
+    expect(store.getState().budgets[0]).not.toHaveProperty("goals");
+    expect(outbox()).toEqual([]);
+  });
+
+  it("goals this app can't read are left out, the budget stays", async () => {
+    db.tables.space_budgets = [{ space_id: S, currency: "EUR", monthly_minor: 40_000, categories: [{ id: "g", name: "Groceries", plannedMinor: 40_000, preset: "groceries" }], goals: [{ id: "1", line: "groceries", capMinor: 35_000 }, { id: "2", capMinor: "lots" }, null, { id: "3", line: "gone", capMinor: 100 }] }];
+    await boot(linked());
+    expect(store.getState().budgets).toMatchObject([{ monthlyMinor: 40_000, goals: [{ id: "1", line: "groceries", capMinor: 35_000 }] }]);
+    expect(store.getState().budgets[0].goals).toHaveLength(1);
+  });
+
+  it("keeps goals on this device before the column exists, and the budget in sync", async () => {
+    const lines = [{ id: "g", name: "Groceries", plannedMinor: 40_000, preset: "groceries" as const }];
+    const goals = [{ id: "1", line: "groceries", capMinor: 35_000 }];
+    db.hook = (c) => (c.table === "space_budgets" && c.action === "upsert" && JSON.stringify(c.payload).includes("goals") ? { error: { code: "PGRST204", message: "Could not find the 'goals' column of 'space_budgets' in the schema cache" }, status: 400 } : undefined);
+    await boot(linked());
+    store.actions.setBudget(S, "EUR", 0, lines);
+    store.actions.setGoals(S, goals);
+    await sync.syncNow();
+    await sync.syncNow(); // downloads again
+    expect(db.rows("space_budgets")).toEqual([{ space_id: S, currency: "EUR", monthly_minor: 40_000, categories: lines }]);
+    expect(store.getState().budgets[0].goals).toEqual(goals);
+    expect(outbox()).toEqual([]);
+  });
+
+  /* ---- the first upload after a sign-in (WCW-236) ---- */
+
+  const OWN = "00000000-0000-0000-0000-0000000000b1"; // the personal space this device made before there was an account
+  const [A1, X1, E1, P1, O1, O2, M1] = ["01", "02", "03", "04", "05", "06", "07"].map((n) => `00000000-0000-0000-0000-0000000001${n}`);
+  const at = Date.parse("2026-12-15T08:00:00Z");
+  /** One of everything that names me, kept for myself. */
+  const mine = (spaceId: string): Partial<State> => ({
+    tasks: [{ id: T1, spaceId, title: "Passport", assignee: "me", done: false, createdAt: 0, repeat: { every: "week", interval: 1, start: "2026-12-15", rotate: ["me"] } }],
+    availability: [{ id: A1, spaceId, memberId: "me", start: at, end: at + 3_600_000, status: "busy" }],
+    expenses: [{ ...cost(), id: X1, spaceId }],
+    events: [{ id: E1, spaceId, title: "Dentist", start: at, end: at + 3_600_000, allDay: false, rsvp: { me: "going" } }],
+    polls: [{ id: P1, spaceId, question: "Which day?", createdAt: 0, options: [{ id: O1, label: "Sat", votes: ["me"] }, { id: O2, label: "Sun", votes: [] }] }],
+    meals: [{ id: M1, spaceId, date: "2026-12-15", title: "Soup", portions: [{ memberId: "me", n: 1 }], ingredients: [], listed: 0, cooks: ["me"], createdAt: 0 }],
+  });
+  const arrived = () => {
+    expect(db.rows("tasks")).toMatchObject([{ id: T1, space_id: S, assignee_id: MY, repeat: { rotate: [MY] } }]);
+    expect(db.rows("availability")).toMatchObject([{ id: A1, space_id: S, member_id: MY }]);
+    expect(db.rows("expenses")).toMatchObject([{ id: X1, space_id: S, paid_by: MY }]);
+    expect(db.rows("expense_shares")).toMatchObject([{ expense_id: X1, member_id: MY, amount_minor: 2_500 }]);
+    expect(db.rows("event_responses")).toMatchObject([{ event_id: E1, member_id: MY, answer: "going" }]);
+    expect(db.rows("poll_votes")).toMatchObject([{ option_id: O1, member_id: MY }]);
+    expect(db.rows("meals")).toMatchObject([{ id: M1, space_id: S, portions: [{ memberId: MY }], cooks: [MY] }]);
+    expect([outbox(), heldOps()]).toEqual([[], []]);
+    // and it is all still here
+    const s = store.getState();
+    expect(s.availability).toMatchObject([{ id: A1, spaceId: S, memberId: "me" }]);
+    expect(s.expenses).toMatchObject([{ id: X1, spaceId: S, paidBy: "me", shares: [{ memberId: "me", amountMinor: 2_500 }] }]);
+    expect([s.tasks, s.events, s.polls, s.meals].map((x) => x.length)).toEqual([1, 1, 1, 1]);
+  };
+
+  it("what I kept for myself before I had an account goes up as mine", async () => {
+    withCosts();
+    await boot(withData({ spaces: [{ ...space, id: OWN }], ...mine(OWN) }));
+    arrived();
+    await sync.syncNow();
+    arrived();
+  });
+
+  it("the same when the sign-in was cut off before anything went up, also by an older version of the app", async () => {
+    const local = linked({ ...mine(S), cloud: { userId: U, me: {} } });
+    withCosts();
+    await boot(local, diffState(emptyState(), local));
+    arrived();
+  });
+
+  it("while it can't ask which rows are mine, nothing goes up and nothing is lost", async () => {
+    const here = { spaces: [{ ...space, id: OWN }], ...mine(OWN) };
+    let line = false;
+    withCosts((c) => (!line && c.table === "space_members" ? { error: { message: "TypeError: Failed to fetch" }, status: 0 } : undefined));
+    await boot(withData(here));
+    expect(db.calls.filter((c) => c.action !== "select")).toEqual([]);
+    expect(store.getState().availability).toHaveLength(1);
+    expect(store.getState().expenses).toHaveLength(1);
+    line = true;
+    await sync.syncNow();
+    arrived();
+  });
+
+  it("asks only when it doesn't know: an ordinary change goes up at once", async () => {
+    await boot(linked(), [{ kind: "task", id: T1, op: "put" }]);
+    expect(db.calls[0]).toMatchObject({ table: "tasks", action: "upsert" });
+  });
+
+  it("a value the server can't read is this app's mistake: the row stays on this device", async () => {
+    db.hook = (c) => (c.table === "tasks" && c.action === "upsert" ? { error: { code: "22P02", message: "invalid input syntax for type uuid" }, status: 400 } : undefined);
+    await boot(linked(), [{ kind: "task", id: T1, op: "put" }]);
+    for (let i = 1; i < sync.UNKNOWN_CAP; i++) {
+      vi.setSystemTime(Date.now() + 10 * 60_000);
+      await sync.syncNow();
+    }
+    expect(outbox()).toEqual([]);
+    expect(heldOps()).toMatchObject([{ kind: "task", id: T1 }]);
+    expect(store.getState().tasks.map((t) => t.id)).toEqual([T1]);
+  });
+
+  /* ---- shared spaces made on this device before there was an account (WCW-236, WCW-237) ---- */
+
+  const FLAT = "00000000-0000-4000-8000-0000000000e1", ROBIN = "00000000-0000-4000-8000-0000000000e2", MILK = "00000000-0000-4000-8000-0000000000e3";
+  const flat = { id: FLAT, name: "Flat", kind: "household" as const, owner: "me", createdAt: 0, members: [{ id: "me", name: "Alex" }, { id: ROBIN, name: "Robin" }] };
+  /** A shared space this device made, with something of everybody's in it. */
+  const inFlat: Partial<State> = {
+    spaces: [{ ...space, id: OWN }, flat],
+    shopping: [{ id: MILK, spaceId: FLAT, title: "Milk", done: false, createdAt: 0 }],
+    availability: [{ id: A1, spaceId: FLAT, memberId: ROBIN, start: at, end: at + 3_600_000, status: "free" }],
+    budgets: [{ id: FLAT, spaceId: FLAT, currency: "EUR", monthlyMinor: 90_000, updatedAt: 0 }],
+  };
+  /** The account runs two shared spaces already, all there is room for on Free. */
+  const isFull = () => ["Family", "Crew"].forEach((name, i) => {
+    db.rows("spaces").push({ id: `00000000-0000-4000-8000-0000000000a${i + 1}`, name, kind: "friends", owner_id: U, created_at: "2026-12-01T10:00:00Z" });
+    db.rows("space_members").push({ id: `00000000-0000-4000-8000-0000000000b${i + 1}`, space_id: `00000000-0000-4000-8000-0000000000a${i + 1}`, user_id: U, display_name: "Alex", role: "owner" });
+  });
+  const names = () => store.getState().spaces.map((x) => x.name).sort();
+  const inTheAccount = () => {
+    const id = db.rows("spaces").find((x) => x.name === "Flat")?.id;
+    expect(db.rows("space_members").filter((m) => m.space_id === id).map((m) => m.display_name).sort()).toEqual(["Alex", "Robin"]);
+    expect(db.rows("shopping_items")).toMatchObject([{ id: MILK, space_id: id }]);
+    expect(db.rows("availability")).toMatchObject([{ id: A1, space_id: id, member_id: ROBIN }]);
+    expect(db.rows("space_budgets")).toMatchObject([{ space_id: id, monthly_minor: 90_000 }]);
+    expect([outbox(), heldOps()]).toEqual([[], []]);
+  };
+  const stillHere = () => {
+    const s = store.getState();
+    expect(s.spaces.find((x) => x.name === "Flat")?.members.map((m) => m.name)).toEqual(["Alex", "Robin"]);
+    expect([s.shopping.map((x) => x.title), s.availability.length, s.budgets.map((x) => x.monthlyMinor)]).toEqual([["Milk"], 1, [90_000]]);
+  };
+
+  it("a shared space goes into the account with everything in it, its budget too", async () => {
+    makesSpaces(db);
+    await boot(withData(inFlat));
+    inTheAccount();
+    stillHere();
+  });
+
+  it("no room for one more: the space stays on this device with everything in it, next to the account's own", async () => {
+    makesSpaces(db);
+    isFull();
+    await boot(withData(inFlat));
+    expect(names()).toEqual(["Crew", "Family", "Flat", "Home"]);
+    stillHere();
+    expect([outbox(), heldOps()]).toMatchObject([[], [{ kind: "space", id: FLAT, op: "put" }]]);
+    await sync.syncNow();
+    expect(names()).toEqual(["Crew", "Family", "Flat", "Home"]);
+    stillHere();
+    expect(db.rows("shopping_items")).toEqual([]);
+  });
+
+  it("what is changed in it then stays here too, and bothers nobody", async () => {
+    makesSpaces(db);
+    isFull();
+    await boot(withData(inFlat));
+    db.calls = [];
+    store.actions.addShopping(FLAT, ["Bread"]);
+    store.actions.toggleShopping(MILK);
+    store.actions.setBudget(FLAT, "EUR", 80_000);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(store.getState().shopping.map((x) => [x.title, x.done])).toEqual([["Milk", true], ["Bread", false]]);
+    expect(store.getState().budgets.map((x) => x.monthlyMinor)).toEqual([80_000]);
+    expect(db.calls.filter((c) => c.action !== "select")).toEqual([]);
+    expect(db.calls.filter((c) => c.table === "space_members" && c.filters.some(([, col]) => col === "user_id"))).toHaveLength(1); // the download's own
+    expect([outbox(), heldOps().length]).toEqual([[], 1]);
+  });
+
+  it("deleting another space makes room: it goes up with everything in it, also what was added meanwhile", async () => {
+    makesSpaces(db);
+    isFull();
+    await boot(withData(inFlat));
+    store.actions.addShopping(FLAT, ["Bread"]);
+    await vi.advanceTimersByTimeAsync(1000);
+    store.actions.deleteSpace(store.getState().spaces.find((x) => x.name === "Crew")!.id);
+    await vi.advanceTimersByTimeAsync(1000);
+    const bread = db.rows("shopping_items").find((x) => x.title === "Bread")!;
+    expect(bread.space_id).toBe(db.rows("spaces").find((x) => x.name === "Flat")!.id);
+    db.tables.shopping_items = db.rows("shopping_items").filter((x) => x !== bread);
+    inTheAccount();
+    expect(names()).toEqual(["Family", "Flat", "Home"]);
+  });
+
+  it("the same when the other space was deleted offline: both are settled in one go", async () => {
+    makesSpaces(db);
+    isFull();
+    await boot(withData(inFlat));
+    vi.stubGlobal("navigator", { onLine: false });
+    store.actions.deleteSpace(store.getState().spaces.find((x) => x.name === "Crew")!.id);
+    vi.stubGlobal("navigator", { onLine: true });
+    await sync.syncNow();
+    inTheAccount();
+  });
+
+  it("room made on another device is found at the next start, or with Sync now", async () => {
+    makesSpaces(db);
+    isFull();
+    await boot(withData(inFlat));
+    db.tables.spaces = db.rows("spaces").filter((x) => x.name !== "Crew");
+    db.tables.space_members = db.rows("space_members").filter((m) => db.rows("spaces").some((x) => x.id === m.space_id));
+    await sync.syncNow();
+    inTheAccount();
+    stillHere();
+  });
+
+  it("an invite into a space there is no room for says so", async () => {
+    makesSpaces(db);
+    isFull();
+    await boot(withData(inFlat));
+    await expect(sync.createInviteLink(FLAT)).rejects.toThrow(store.spaceCapText());
+    expect(db.calls.some((c) => c.table === "create_invitation")).toBe(false);
+  });
+
+  it("a space of the account that may not be renamed here is no space to keep: the shared copy wins", async () => {
+    db.hook = (c) => (c.table === "spaces" && c.action === "update" ? { error: { code: "42501", message: "permission denied" }, status: 403 } : undefined);
+    await boot(linked({ spaces: [{ ...space, kind: "household", name: "Mine" }] }), [{ kind: "space", id: S, op: "put" }]);
+    expect([outbox(), heldOps(), names()]).toEqual([[], [], ["Home"]]);
+  });
+
+  it("a new name the server keeps refusing is held, but nothing else in that space is", async () => {
+    db.hook = (c) => (c.table === "spaces" && c.action === "update" ? { error: { code: "XX000", message: "internal error" }, status: 400 } : undefined);
+    await boot(linked({ spaces: [{ ...space, kind: "household", name: "Mine" }] }), [{ kind: "space", id: S, op: "put" }]);
+    for (let i = 1; i < sync.UNKNOWN_CAP; i++) {
+      vi.setSystemTime(Date.now() + 10 * 60_000);
+      await sync.syncNow();
+    }
+    expect(heldOps()).toMatchObject([{ kind: "space", id: S, op: "put" }]);
+    store.actions.addShopping(S, ["Bread"]);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(db.rows("shopping_items").map((x) => x.title)).toEqual(["Bread"]);
+    expect(store.getState().shopping.map((x) => x.title)).toEqual(["Bread"]);
+  });
+
+  it("after the account is deleted nothing waits any more, also not what was held", async () => {
+    makesSpaces(db);
+    isFull();
+    await boot(withData(inFlat));
+    sync.discardOutbox();
+    expect([outbox(), heldOps()]).toEqual([[], []]);
+    await sync.onSession(null);
+    expect(store.getState().spaces).toEqual([]);
   });
 
   it("names its spaces in every read, so the database only looks at this account's rows (WCW-094)", async () => {

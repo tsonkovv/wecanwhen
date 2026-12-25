@@ -147,6 +147,9 @@ export function formatMoney(m: Money, locale: string): string {
   }).format(m.amountMinor / 10 ** digits);
 }
 
+/** "36.50" for 3650: how a saved amount goes back into its field. */
+export const amountText = (minor: number) => (minor % 100 ? (minor / 100).toFixed(2) : String(minor / 100));
+
 /**
  * Reads an amount the way people type it (Postel's law) into integer minor units,
  * or null when it can't be read without guessing. Accepts "12,50", "12.5",

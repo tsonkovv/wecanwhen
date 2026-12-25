@@ -21,6 +21,7 @@ import { useAdd } from "@/components/app/add/AddSheet";
 import { nameList, personName, turnText } from "@/lib/costsText";
 import { fmtDayShort, isoFromMs } from "@/lib/dates";
 import { planWithoutCost, wereThere, whoseTurn } from "@/lib/domain/costsTogether";
+import { billOf } from "@/lib/domain/bill";
 import { spaceCurrency } from "@/lib/domain/costs";
 import { formatMoney, parseAmountMinor, splitEqually } from "@/lib/domain/money";
 import { loadSkippedCosts, skipCost } from "@/lib/costsSeen";
@@ -52,14 +53,15 @@ export function PlanCostForm({ s, plan, onDone, onMore }: { s: State; plan: CalE
   const minor = parseAmountMinor(amount);
   const save = (treat: boolean) => {
     if (minor === null || minor <= 0) { haptic("error"); return setErr(minor === null ? tr("Enter an amount like 12,50 or 12.50.") : tr("Enter an amount above zero.")); }
-    const id = actions.addExpense({
+    const cost = {
       spaceId: sp.id, title: plan.title.slice(0, 80), paidBy: ME, currency, totalMinor: minor, date: isoFromMs(plan.start), eventId: plan.id,
       shares: splitEqually(minor, treat ? [ME] : there), ...(treat ? { treat: true } : {}),
-    });
+    };
+    const id = actions.addExpense(cost);
     const a = formatMoney({ amountMinor: minor, currency }, formatLocale());
     onDone({
       message: treat ? tr("“{title}” is your treat", { title: plan.title }) : trn(there.length, "You covered {amount} for {n}", "You covered {amount} for {n}", { amount: a }),
-      href: `/app/space?id=${sp.id}&tab=money`, undo: () => actions.deleteExpense(id), landOn: id,
+      href: `/app/space?id=${sp.id}&tab=money`, undo: () => actions.deleteExpense(id), landOn: id, receipt: billOf(cost) ? id : undefined,
     });
   };
   return (

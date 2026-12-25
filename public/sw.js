@@ -233,6 +233,13 @@ const steppedAside = new Promise((r) => {
 });
 
 self.addEventListener("message", (event) => {
+  // The page that asks came fresh from the network after a release, so it is this version already and
+  // there is nothing to offer (WCW-231): this version takes over at once, and offline is the new one too.
+  // Not with another window open: that one may still run the older version, and a takeover loads it again.
+  if (event.data?.type === "TAKE_OVER") {
+    const alone = self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((wins) => wins.length <= 1, () => false);
+    event.waitUntil(alone.then((yes) => { event.ports[0]?.postMessage(yes); return yes ? self.skipWaiting() : undefined; }));
+  }
   if (event.data?.type === "SKIP_WAITING") self.skipWaiting();
   if (event.data?.type === "UPDATING") stepAside();
   if (event.data?.type === "GET_VERSION") event.ports[0]?.postMessage(VERSION);

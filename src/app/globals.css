@@ -134,7 +134,7 @@ p { margin: 0; }
 @media (min-width: 900px) {
   .shell { display: grid; grid-template-columns: 240px 1fr; }
   .nav {
-    position: sticky; top: 0; height: 100dvh; inset: auto; border-top: 0; border-right: 1px solid var(--border);
+    position: sticky; inset: 0 auto auto; height: 100dvh; border-top: 0; border-right: 1px solid var(--border);
     padding: 24px 16px; background: var(--surface); backdrop-filter: none;
   }
   .nav .brand { display: flex; align-items: center; gap: 10px; margin: 0 8px 24px; text-decoration: none; font-family: var(--font-display); font-weight: 800; font-size: 22px; color: var(--ink); letter-spacing: -0.03em; }

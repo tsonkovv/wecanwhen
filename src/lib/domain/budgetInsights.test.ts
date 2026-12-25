@@ -98,6 +98,11 @@ describe("one line of the budget", () => {
     expect(costsIn(costs, "EUR", "2026-12", { lines: LINES, id: "g" }).map((e) => e.title)).toEqual(["Groceries", "Lidl"]);
     expect(costsIn(costs, "EUR", "2026-12", { lines: LINES, id: "other" }).map((e) => e.title)).toEqual(["Taxi"]);
   });
+  it("follows the category picked for a cost", () => {
+    const picked = [{ ...cost("Taxi", "2026-12-20", 10), category: "groceries" }, cost("Lidl", "2026-12-05", 40)];
+    expect(lineMonths(picked, "EUR", LINES, "g", ["2026-12"])).toEqual([5_000]);
+    expect(costsIn(picked, "EUR", "2026-12", { lines: LINES, id: "other" })).toEqual([]);
+  });
   it("keeps the order given within a day: a new cost is put at the front", () => {
     const twice = [cost("Second", "2026-12-05", 2), cost("First", "2026-12-05", 1)];
     expect(costsIn(twice, "EUR", "2026-12").map((e) => e.title)).toEqual(["Second", "First"]);

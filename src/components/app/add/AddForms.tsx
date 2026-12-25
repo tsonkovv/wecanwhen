@@ -31,24 +31,31 @@ import { defaultSpaceId } from "@/components/app/SpaceSwitcher";
 import { addDays, atLocal, fmtDateShort, fmtWeekdayShort, fmtTime, hhmmFromMs, intervalFrom, isoFromMs, todayISO } from "@/lib/dates";
 import { asksForDate, optionIdeas, questionIdeas } from "@/lib/domain/pollIdeas";
 import { nextWeekday, parseQuickExpense, parseQuickPlan, parseQuickTask, removeSpans, stillAhead, usualSlot, type QuickPlan, type QuickSpan, type QuickTaskSpan } from "@/lib/domain/quickEntry";
-import { formatMoney, parseAmountMinor, splitEqually, type Currency } from "@/lib/domain/money";
-import { splitByItems } from "@/lib/domain/budget";
+import { amountText, formatMoney, parseAmountMinor, splitEqually, type Currency } from "@/lib/domain/money";
+import { costLine, lineByKey, monthOf, OTHER_ID, splitByItems, type BudgetCategory } from "@/lib/domain/budget";
+import { costsIn } from "@/lib/domain/budgetInsights";
+import { billOf, sameBill } from "@/lib/domain/bill";
 import { type RepeatUnit } from "@/lib/domain/repeat";
 import { clean, DEFAULT_MINS, LENGTHS, LIMITS, TASK_KINDS, type TaskKind } from "@/lib/domain/taskDetails";
 import { taskKindText } from "@/lib/kindText";
 import { useCanAddDetails } from "@/lib/taskPro";
+import { useSpacePro } from "@/lib/todayPro";
 import { downloadPlanIcs } from "@/lib/calendarFile";
 import { KIND_ICON } from "./kinds";
 import { BuyAgain } from "./BuyAgain";
 import { Form } from "./Form";
 import { ReminderForm } from "@/components/app/remind/ReminderForm";
 import { ChipRow, ChipStrip, IdeaRows, QtyPicker, SpaceChoice } from "./Chips";
+import { CategoryRow } from "./CategoryRow";
+import { PaidByRow, WhenRow } from "./CostParts";
+import { monthName } from "@/components/app/budget/read";
 import { countOf, withCount } from "@/lib/domain/qty";
 import { votesClearedBy, type OptionDraft } from "@/lib/domain/pollEdit";
 import { ActionError, actions, FORMER_MEMBER, spaceById, ME, parseQty, type Expense, type State } from "@/lib/store";
 import { spaceCurrency } from "@/lib/domain/costs";
 import { COSTS_TOGETHER, wereThere } from "@/lib/domain/costsTogether";
 import { PlanCostForm, TurnHint } from "@/components/app/costs/PlanCost";
+import { MiniReceipt } from "@/components/app/costs/MiniReceipt";
 import { haptic, weekStartDay } from "@/lib/prefs";
 import { formatLocale, msg, tr, trc, trn } from "@/lib/i18n";
 import { repeatText } from "@/lib/repeatText";
@@ -61,13 +68,15 @@ const lengthText = (mins: number) => {
 };
 
 export type AddKind = "event" | "task" | "shopping" | "poll" | "expense" | "note" | "reminder";
-export type Added = { message: string; href: string; undo?: () => void; celebrate?: boolean; /** The new item's id, when saving takes you to its list (WCW-216). */ landOn?: string };
+export type Added = { message: string; href: string; undo?: () => void; celebrate?: boolean; /** The new item's id, when saving takes you to its list (WCW-216). */ landOn?: string; /** A cost that is split: its receipt can be shared from the message (WCW-228). */ receipt?: string };
 export type AddOptions = {
   date?: string;
   spaceId?: string;
   /** Expense from a plan (WCW-052): what it was for, and who to split it between (the people going). */
   title?: string;
   among?: string[];
+  /** A cost for this category of the budget (a `categoryKey`, WCW-227): only the amount is still needed. */
+  category?: string;
   /** Open an existing to-do to see and change its details (WCW-058). */
   taskId?: string;
   /** Open an existing plan, cost or shopping item to change it (WCW-069). */
@@ -707,15 +716,13 @@ const CURRENCY_OPTIONS: { value: Currency; label: string; description: string }[
   { value: "USD", label: "$ USD", description: msg("US dollar") },
 ];
 
-/** "36.50" for 3650: how a saved amount goes back into the Amount field. */
-const minorText = (n: number) => (n % 100 ? (n / 100).toFixed(2) : String(n / 100));
 /** How a saved cost was split: equally between some people, or by what each had. */
 function splitOf(e: Expense): { byItem: false; among: string[] } | { byItem: true; items: Record<string, string> } {
   const among = e.shares.filter((x) => x.amountMinor > 0).map((x) => x.memberId);
   let equal: { memberId: string; amountMinor: number }[] = [];
   try { equal = among.length ? splitEqually(e.totalMinor, among) : []; } catch { /* odd data: show it by item */ }
   const same = equal.length > 0 && equal.every((x) => e.shares.find((y) => y.memberId === x.memberId)?.amountMinor === x.amountMinor);
-  return same ? { byItem: false, among } : { byItem: true, items: Object.fromEntries(e.shares.map((x) => [x.memberId, minorText(x.amountMinor)])) };
+  return same ? { byItem: false, among } : { byItem: true, items: Object.fromEntries(e.shares.map((x) => [x.memberId, amountText(x.amountMinor)])) };
 }
 
 /** A plan's cost starts with just the amount; "More options" opens the whole form with everything filled in. */
@@ -728,6 +735,20 @@ function PlanExpense(p: FormProps) {
   return <ExpenseForm {...p} amount={more} opts={{ ...p.opts, spaceId: plan.spaceId, title: plan.title, among: wereThere(plan.rsvp, ids) }} />;
 }
 
+/** What the category still holds once this cost is on it, before it is saved (WCW-227). */
+function CategoryNote({ s, spaceId, lines, id, day, minor, currency, except }: { s: State; spaceId: string; lines: readonly BudgetCategory[]; id: string | null; day: string; minor: number; currency: Currency; /** the cost being changed */ except?: string }) {
+  if (id === null) return <Text type="supporting" color="secondary">{tr("Read from the name, or pick one.")}</Text>;
+  if (id === OTHER_ID) return <Text type="supporting" color="secondary">{tr("Counts in the month, in no category.")}</Text>;
+  const plan = lines.find((c) => c.id === id)?.plannedMinor;
+  if (!plan) return null;
+  const others = costsIn(s.expenses.filter((e) => e.spaceId === spaceId && e.id !== except), currency, monthOf(day), { lines, id });
+  const left = plan - minor - others.reduce((n, e) => n + e.totalMinor, 0);
+  const fmt = (n: number) => formatMoney({ amountMinor: n, currency }, formatLocale());
+  const of = { plan: fmt(plan), month: monthName(monthOf(day)) };
+  const text = left < 0 ? tr("{over} over the {plan} for {month}.", { over: fmt(-left), ...of }) : minor ? tr("Leaves {left} of {plan} for {month}.", { left: fmt(left), ...of }) : tr("{left} of {plan} left for {month}.", { left: fmt(left), ...of });
+  return <Text type="supporting" color={left < 0 ? "inherit" : "secondary"} className={left < 0 ? "money-neg" : undefined} hasTabularNumbers aria-live="polite">{text}</Text>;
+}
+
 function ExpenseForm({ s, opts, onDone, amount: given = "" }: FormProps & { amount?: string }) {
   // Anyone can note a cost, also in their personal space; a shared one is offered first (WCW-216).
   const spaces = [...s.spaces].sort((a, b) => Number(a.kind === "personal") - Number(b.kind === "personal"));
@@ -737,7 +758,7 @@ function ExpenseForm({ s, opts, onDone, amount: given = "" }: FormProps & { amou
   const [spaceId, setSpaceId] = useState(editing?.spaceId ?? spaces.find((x) => x.id === (opts.spaceId ?? s.activeSpaceId))?.id ?? spaces[0]?.id ?? "");
   const sp = spaceById(s, spaceId);
   const [title, setTitle] = useState(editing?.title ?? opts.title ?? "");
-  const [amount, setAmount] = useState(editing && !was?.byItem ? minorText(editing.totalMinor) : given);
+  const [amount, setAmount] = useState(editing && !was?.byItem ? amountText(editing.totalMinor) : given);
   // Starts in the currency this space already uses, else your own; a pick or a typed "Kč" wins.
   const [pickedCurrency, setCurrency] = useState<Currency | null>(editing?.currency ?? null);
   const currency = pickedCurrency ?? spaceCurrency(s.expenses, spaceId, s.profile.currency);
@@ -754,8 +775,10 @@ function ExpenseForm({ s, opts, onDone, amount: given = "" }: FormProps & { amou
   const treat = treatPicked && !split && !alone;
   const plan = editing ? editing.eventId : opts.planId ? s.events.find((x) => x.id === opts.planId) : undefined;
   const planId = typeof plan === "string" ? plan : plan?.id;
-  const day = editing?.date ?? (plan && typeof plan !== "string" ? isoFromMs(plan.start) : todayISO());
-  const extras = { ...(treat ? { treat: true } : {}), ...(planId ? { eventId: planId } : {}) };
+  const [day, setDay] = useState(editing?.date ?? (plan && typeof plan !== "string" ? isoFromMs(plan.start) : todayISO()));
+  // The category it counts on (WCW-227): its name decides until someone taps one, and only that tap is kept.
+  const [category, setCategory] = useState(editing?.category ?? opts.category);
+  const extras = { ...(treat ? { treat: true } : {}), ...(planId ? { eventId: planId } : {}), ...(category ? { category } : {}) };
   // Group order (WCW-077): who had what, plus delivery or tip shared by the people who ordered.
   const [byItemPicked, setByItem] = useState(!!was?.byItem);
   const byItem = byItemPicked && split;
@@ -783,13 +806,23 @@ function ExpenseForm({ s, opts, onDone, amount: given = "" }: FormProps & { amou
     setTitle(v);
     setErr(null);
   };
-  const name = (q.span ? q.title : title).trim();
-  const each = split && minor && among.length ? splitEqually(minor, among).map((x) => x.amountMinor) : [];
+  const typedName = (q.span ? q.title : title).trim();
+  const pro = useSpacePro(spaceId);
+  const lines = (pro && s.budgets.find((b) => b.spaceId === spaceId && b.monthlyMinor > 0 && b.currency === currency)?.categories) || [];
+  const picked = lineByKey(category, lines);
+  const name = typedName || (picked?.name ?? ""); // a cost for Groceries needs no other name
+  const lineId = typedName || category ? costLine({ title: typedName, category }, lines) ?? OTHER_ID : null;
+  const between = split ? among : [paidBy];
+  const shares = byItem ? order?.shares ?? [] : minor && between.length ? splitEqually(minor, between) : [];
+  const each = split && !byItem ? shares.map((x) => x.amountMinor) : [];
   const eachText = each.length > 1 ? (Math.min(...each) === Math.max(...each) ? tr("{amount} each", { amount: fmt(each[0]) }) : tr("{low} or {high} each", { low: fmt(Math.min(...each)), high: fmt(Math.max(...each)) })) : "";
   const saved = (e: Omit<Expense, "id">) => {
     const id = actions.replaceExpense(editing!.id, e);
-    onDone({ message: tr("Saved “{title}”, {amount}", { title: e.title, amount: fmt(e.totalMinor) }), href: `/app/space?id=${spaceId}&tab=money`, undo: () => actions.replaceExpense(id, editing!) });
+    onDone({ message: tr("Saved “{title}”, {amount}", { title: e.title, amount: fmt(e.totalMinor) }), href: `/app/space?id=${spaceId}&tab=money`, undo: () => actions.replaceExpense(id, editing!), receipt: billOf(e) ? id : undefined });
   };
+  // Its receipt (WCW-228) stands on a cost that was shared when it opened, and follows the form from there.
+  const savedBill = editing ? billOf(editing) : null;
+  const bill = savedBill ? billOf({ title: name, currency, totalMinor: minor ?? 0, paidBy, shares, date: day, treat }) : null;
   if (!sp) return null;
   return (
     <Form
@@ -806,19 +839,19 @@ function ExpenseForm({ s, opts, onDone, amount: given = "" }: FormProps & { amou
           const e = { spaceId, title: t, paidBy, currency, totalMinor: order.totalMinor, shares: order.shares, date: day, ...extras };
           if (editing) return saved(e);
           const id = actions.addExpense(e);
-          onDone({ message: tr("“{title}”, {amount}, by what each had", { title: t, amount: fmt(order.totalMinor) }), href: `/app/space?id=${spaceId}&tab=money`, undo: () => actions.deleteExpense(id), landOn: id });
+          onDone({ message: tr("“{title}”, {amount}, by what each had", { title: t, amount: fmt(order.totalMinor) }), href: `/app/space?id=${spaceId}&tab=money`, undo: () => actions.deleteExpense(id), landOn: id, receipt: billOf(e) ? id : undefined });
           return;
         }
-        const between = split ? among : [paidBy];
         if (between.length === 0) return setErr({ field: "split", msg: tr("Pick at least one person.") });
-        const e = { spaceId, title: t, paidBy, currency, totalMinor: minor, shares: splitEqually(minor, between), date: day, ...extras };
+        const e = { spaceId, title: t, paidBy, currency, totalMinor: minor, shares, date: day, ...extras };
         if (editing) return saved(e);
         const id = actions.addExpense(e);
-        onDone({ message: treat && paidBy === ME ? tr("“{title}” is your treat", { title: t }) : between.length === 1 ? tr("“{title}”, {amount}, not split", { title: t, amount: fmt(minor) }) : tr("“{title}”, {amount}, split between {n}", { title: t, amount: fmt(minor), n: between.length }), href: `/app/space?id=${spaceId}&tab=money`, undo: () => actions.deleteExpense(id), landOn: id });
+        onDone({ message: treat && paidBy === ME ? tr("“{title}” is your treat", { title: t }) : between.length === 1 ? tr("“{title}”, {amount}, not split", { title: t, amount: fmt(minor) }) : tr("“{title}”, {amount}, split between {n}", { title: t, amount: fmt(minor), n: between.length }), href: `/app/space?id=${spaceId}&tab=money`, undo: () => actions.deleteExpense(id), landOn: id, receipt: billOf(e) ? id : undefined });
       }}
     >
+      {savedBill && <MiniReceipt s={s} costId={editing!.id} title={name || tr("What for")} totalMinor={minor ?? 0} currency={currency} paidBy={paidBy} bill={bill} isSaved={sameBill(bill, savedBill)} />}
       <VStack gap={2}>
-        <TextInput label={tr("What for")} value={title} onChange={typeTitle} placeholder={tr("Pizza night 36,50")} autoComplete="off" hasAutoFocus={!opts.title && !editing} status={err?.field === "title" ? { type: "error", message: err.msg } : undefined} />
+        <TextInput label={tr("What for")} isOptional={!!picked} value={title} onChange={typeTitle} placeholder={picked?.name ?? tr("Pizza night 36,50")} autoComplete="off" hasAutoFocus={!opts.title && !opts.category && !editing} status={err?.field === "title" ? { type: "error", message: err.msg } : undefined} />
         {q.span && minor ? (
           <HStack gap={2} aria-live="polite">
             <Fragment key={q.amount}>
@@ -830,14 +863,20 @@ function ExpenseForm({ s, opts, onDone, amount: given = "" }: FormProps & { amou
       {!editing && !opts.inSpace && <SpaceChoice
         s={s}
         value={spaceId}
-        onChange={(id) => { setSpaceId(id); setAmong(spaceById(s, id)?.members.map((m) => m.id) ?? []); setPaidBy(ME); }}
+        onChange={(id) => { setSpaceId(id); setAmong(spaceById(s, id)?.members.map((m) => m.id) ?? []); setPaidBy(ME); setCategory(undefined); }}
       />}
       <HStack gap={3}>
-        <TextInput label={byItem ? tr("Bill total") : tr("Amount")} isOptional={byItem} hasAutoFocus={!!opts.title && !editing} value={amount} onChange={(v) => { setAmount(v); setErr(null); }} inputMode="decimal" placeholder={byItem && order ? fmt(order.totalMinor) : "0.00"} width="100%" status={err?.field === "amount" ? { type: "error", message: err.msg } : undefined} />
+        <TextInput label={byItem ? tr("Bill total") : tr("Amount")} isOptional={byItem} hasAutoFocus={(!!opts.title || !!opts.category) && !editing} value={amount} onChange={(v) => { setAmount(v); setErr(null); }} inputMode="decimal" placeholder={byItem && order ? fmt(order.totalMinor) : "0.00"} width="100%" status={err?.field === "amount" ? { type: "error", message: err.msg } : undefined} />
         <span className="no-shrink">
           <Selector label={tr("Currency")} value={currency} onChange={(v) => v && setCurrency(v as Currency)} options={CURRENCY_OPTIONS.map((o) => ({ ...o, description: tr(o.description) }))} renderValue={(o) => o.label} presentation="adaptive" width={112} />
         </span>
       </HStack>
+      {lines.length > 0 && (
+        <CategoryRow lines={lines} value={lineId} onPick={(key) => { setCategory(key); setErr(null); }}>
+          <CategoryNote s={s} spaceId={spaceId} lines={lines} id={lineId} day={day} minor={minor ?? 0} currency={currency} except={editing?.id} />
+        </CategoryRow>
+      )}
+      <WhenRow day={day} onChange={setDay} />
       {sp.kind === "personal" ? null : alone ? (
         <Card variant="muted" padding={3}>
           <HStack gap={2} vAlign="start">
@@ -845,20 +884,7 @@ function ExpenseForm({ s, opts, onDone, amount: given = "" }: FormProps & { amou
             <Text type="supporting" color="secondary">{tr("Only you are in {space} so far, so this is noted as yours. Once others join, you can split it with them.", { space: spaceLabel(sp) })}</Text>
           </HStack>
         </Card>
-      ) : sp.members.length <= 6 ? (
-        <VStack gap={2}>
-          <Text type="label" id="paid-by">{tr("Paid by")}</Text>
-          <ChipStrip>
-            <HStack gap={2} role="group" aria-labelledby="paid-by">
-            {sp.members.map((m) => (
-              <ToggleButton key={m.id} label={nameOf(s, m.id)} isPressed={paidBy === m.id} onPressedChange={() => { haptic("tap"); setPaidBy(m.id); }} />
-            ))}
-            </HStack>
-          </ChipStrip>
-        </VStack>
-      ) : (
-        <Selector label={tr("Paid by")} value={paidBy} onChange={(v) => v && setPaidBy(v)} options={sp.members.map((m) => ({ value: m.id, label: nameOf(s, m.id) }))} presentation="adaptive" />
-      )}
+      ) : <PaidByRow s={s} sp={sp} value={paidBy} onChange={setPaidBy} />}
       {!alone && COSTS_TOGETHER && (
         <VStack gap={2}>
           {!editing && !split && <TurnHint s={s} sp={sp} />}
@@ -867,13 +893,13 @@ function ExpenseForm({ s, opts, onDone, amount: given = "" }: FormProps & { amou
             isLabelShown
             chips={[{ value: "split", label: tr("Shared") }, { value: "treat", label: paidBy === ME ? tr("My treat") : tr("{name}’s treat", { name: nameOf(s, paidBy) }) }, { value: "own", label: tr("Not shared") }]}
             isPressed={(v) => v === (split ? "split" : treat ? "treat" : "own")}
-            onPress={(v) => { if (v !== "split" && byItem && !amount.trim() && order) setAmount(minorText(order.totalMinor)); if (v === "split" && among.length < 2) setAmong(sp.members.map((m) => m.id)); setSplitOn(v === "split"); setTreat(v === "treat"); setErr(null); }}
+            onPress={(v) => { if (v !== "split" && byItem && !amount.trim() && order) setAmount(amountText(order.totalMinor)); if (v === "split" && among.length < 2) setAmong(sp.members.map((m) => m.id)); setSplitOn(v === "split"); setTreat(v === "treat"); setErr(null); }}
           />
           {!split && <Text type="supporting" color="secondary">{treat ? tr("A gift: it stays out of the balance.") : tr("It stays with whoever paid. Everyone here still sees it.")}</Text>}
         </VStack>
       )}
       {!alone && !COSTS_TOGETHER && (
-        <Switch label={tr("Split this cost")} description={split ? undefined : tr("It stays with whoever paid. Everyone here still sees it.")} value={splitOn} onChange={(on) => { haptic("tap"); setSplitOn(on); if (!on && byItem && !amount.trim() && order) setAmount(minorText(order.totalMinor)); if (on && among.length < 2) setAmong(sp.members.map((m) => m.id)); setErr(null); }} labelSpacing="spread" labelPosition="start" />
+        <Switch label={tr("Split this cost")} description={split ? undefined : tr("It stays with whoever paid. Everyone here still sees it.")} value={splitOn} onChange={(on) => { haptic("tap"); setSplitOn(on); if (!on && byItem && !amount.trim() && order) setAmount(amountText(order.totalMinor)); if (on && among.length < 2) setAmong(sp.members.map((m) => m.id)); setErr(null); }} labelSpacing="spread" labelPosition="start" />
       )}
       {split && (
         <ChipRow

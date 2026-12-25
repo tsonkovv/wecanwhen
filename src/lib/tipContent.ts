@@ -13,6 +13,7 @@ import type { IconName } from "@/components/Icon";
  *  - Title: the action, a few words. Body: one sentence on what happens.
  *    `done`: one short line said when they do it. Text goes through msg()
  *    here and tr() where shown, like every UI string.
+ *  - A tip for one screen (`on`) names it in `place`, for the list on the Tips page.
  *  - Order is priority: earlier tips show first, one at a time, at most one
  *    every 90 seconds. `after` holds a tip back until another was shown.
  *
@@ -25,6 +26,7 @@ export const TIPS: TipDef[] = [
     id: "day-tap",
     at: ".week-strip",
     on: "/app",
+    place: msg("Today"),
     title: msg("Tap a day"),
     body: msg("Your buttons open for that day. Pick one and it’s marked, so the others see when you’re free."),
     done: msg("Marked. The buttons under your week mark today in one tap."),
@@ -53,25 +55,40 @@ export const TIPS: TipDef[] = [
     id: "paint-drag",
     at: ".paint-grid",
     on: "/app/paint",
+    place: msg("Paint your days"),
     title: msg("Drag across days"),
     body: msg("Pick a button, then drag over a run of days to paint them in one go."),
     done: msg("Painted. Tap a painted day to take it off again."),
     demo: "drag",
   },
   {
-    // WCW-223: a line of the budget opens, and so does a month in the bars.
+    // WCW-223: a category of the budget opens, and so does a month in the bars.
     id: "budget-line",
-    at: ".budget-line-open",
+    at: ".budget-lines .budget-line-open",
     on: "/app/budget",
-    title: msg("Tap a line to open it"),
+    place: msg("Budget"),
+    title: msg("Tap a category to open it"),
     body: msg("See its months side by side and what was bought in each. The + adds a cost to it."),
     done: msg("Tap a month in there to see what was bought in it."),
     demo: "tap",
   },
   {
+    // WCW-227: a spend goal opens too.
+    id: "budget-goal",
+    at: ".goal-row",
+    on: "/app/budget",
+    place: msg("Budget"),
+    title: msg("Tap a goal to open it"),
+    body: msg("See the month run against it, next to a usual month, and how the months before did."),
+    done: msg("Tap an earlier month in there to see how that one ran."),
+    demo: "tap",
+    after: ["budget-line"],
+  },
+  {
     id: "budget-month",
     at: "[data-testid=\"budget-months\"] .month-bar",
     on: "/app/budget",
+    place: msg("Budget"),
     title: msg("Tap a month"),
     body: msg("The whole page turns to it: what it came to, where it went and who paid."),
     done: msg("The arrows at the top do the same."),
@@ -83,6 +100,7 @@ export const TIPS: TipDef[] = [
     id: "reminder-month",
     at: "button.year-month",
     on: "/app/reminders",
+    place: msg("Don’t forget"),
     title: msg("Tap a month"),
     body: msg("What hangs there lights up in the list."),
     done: msg("An outlined label is a later turn of the same thing."),
@@ -107,7 +125,9 @@ export const GOOD_TO_KNOW: GoodToKnow[] = [
   { id: "polls", title: msg("Polls with hidden votes"), body: msg("Turn on “Hide votes until you vote” when you ask: nobody sees what others picked before choosing. Change a poll later from its menu."), href: "/app/spaces", icon: "poll" },
   { id: "history", title: msg("Who did what"), body: msg("Under a shared list, History shows who added, bought or finished what."), href: "/app/spaces", icon: "clock" },
   { id: "sheets", title: msg("Pull a sheet down to close it"), body: msg("Any sheet that slides up closes with a flick down, until you type in it."), href: "/app", icon: "layers" },
+  { id: "receipt", title: msg("A receipt for a split bill"), body: msg("Open a cost you share and tap the paper slip on top: a small picture with the amounts and who pays whom, ready for your chat."), href: "/app/spaces", icon: "share" },
   { id: "arrange", title: msg("Arrange Today"), body: msg("Choose which cards Today shows and in what order."), href: "/app/settings?show=home", icon: "sliders", pro: true },
+  { id: "arrange-budget", title: msg("Arrange Budget"), body: msg("Choose which cards Budget shows and in what order: Edit, then “Arrange this page”."), href: "/app/budget", icon: "sliders", pro: true },
   { id: "styles", title: msg("Styles"), body: msg("Give the app a different colour and paper, in light and dark."), href: "/app/settings?show=look", icon: "sun", pro: true },
   { id: "picture", title: msg("Your picture"), body: msg("Pick a drawn animal your spaces will see instead of your initials. Tap a night print to try it on."), href: "/app/settings?show=picture", icon: "paw" },
   { id: "streak", title: msg("A streak that forgives"), body: msg("Weeks in a row with a plan kept. Miss one week and it waits for you; keep a plan the week after and it carries on. Pause a week from the Sunday minute."), href: "/app", icon: "calendarCheck" },

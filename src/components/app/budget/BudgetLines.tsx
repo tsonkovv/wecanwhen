@@ -13,7 +13,7 @@ import { Swatch } from "@/components/app/BudgetChart";
 import { glyph } from "@/components/ui/glyph";
 import { RollingNumber } from "@/components/ui/RollingNumber";
 import { BottomSheet } from "@/components/ui/Sheet";
-import { OTHER_ID, type CategoryScore } from "@/lib/domain/budget";
+import { categoryKey, OTHER_ID, type CategoryScore } from "@/lib/domain/budget";
 import { costsIn, lineMonths, monthTotals } from "@/lib/domain/budgetInsights";
 import { capital, list, tr } from "@/lib/i18n";
 import { haptic } from "@/lib/prefs";
@@ -21,6 +21,7 @@ import { pressable } from "@/lib/press";
 import { tipDone } from "@/lib/tips";
 import { CostRows } from "./CostRows";
 import { MonthBars } from "./MonthBars";
+import { SortCosts } from "./SortCosts";
 import { monthName, readBudget, type BudgetRead } from "./read";
 import "./budget-page.css";
 
@@ -38,7 +39,7 @@ export function BudgetLines({ b, now }: { b: BudgetRead; now: string }) {
   if (!m || !m.rows.length) return null;
   const full = Math.max(m.budgetMinor, m.spentMinor, 1);
   const spent = m.rows.filter((r) => r.spentMinor > 0);
-  const addTo = (id: string) => { haptic("tap"); add("expense", id === OTHER_ID ? { spaceId: b.sp.id, stay: true } : { spaceId: b.sp.id, title: lineName(id), stay: true }); };
+  const addTo = (id: string) => { haptic("tap"); const line = m.lines.find((c) => c.id === id); add("expense", { spaceId: b.sp.id, inSpace: true, category: line && categoryKey(line), stay: true }); };
   return (
     <Card padding={4} data-testid="budget-lines">
       <VStack gap={3}>
@@ -100,7 +101,7 @@ function LineSheet({ b, id, now, onAdd }: { b: BudgetRead; id: string; now: stri
         <MonthBars bars={months.map((x, i) => ({ month: x, minor: totals[i] }))} shown={month} running={now} planMinor={planned} hue={hueOf(id)} fmt={whole} onShow={(x) => { haptic("tap"); setMonth(x); }} label={tr("Month by month")} />
       )}
       {month === now && <Button variant="primary" size="lg" width="100%" label={id === OTHER_ID ? tr("Add a cost") : tr("Add a cost to {name}", { name })} icon={<Icon icon={glyph("plus")} />} onClick={onAdd} />}
-      {bought.length > 0 ? <CostRows b={b} costs={bought} label={tr("Costs")} /> : <Text color="secondary">{month === now ? tr("Nothing spent yet this month.") : tr("Nothing spent that month.")}</Text>}
+      {id === OTHER_ID && lines.length > 0 ? <SortCosts key={month} b={b} costs={bought} /> : bought.length > 0 ? <CostRows b={b} costs={bought} label={tr("Costs")} /> : <Text color="secondary">{month === now ? tr("Nothing spent yet this month.") : tr("Nothing spent that month.")}</Text>}
     </VStack>
   );
 }

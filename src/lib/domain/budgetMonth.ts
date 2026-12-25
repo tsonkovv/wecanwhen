@@ -3,7 +3,7 @@
  * version on Today and in the space (WCW-223), so no two places can disagree about a figure.
  * Pure, no framework imports; integer minor units, one currency at a time.
  */
-import { categoryOf, categoryScores, daysInMonth, monthOf, monthScore, type BudgetCategory, type BudgetExpense, type CategoryScore, type PersonScore } from "./budget";
+import { categoryScores, costLine, daysInMonth, monthOf, monthScore, type BudgetCategory, type BudgetExpense, type CategoryScore, type PersonScore } from "./budget";
 import type { Currency } from "./money";
 
 export interface BudgetMonth {
@@ -80,7 +80,7 @@ export function dailyMinor(costs: readonly BudgetExpense[], currency: Currency, 
   const out = Array.from({ length: m.days }, () => 0);
   for (const e of costs) {
     if (e.currency !== currency || monthOf(e.date) !== m.month) continue;
-    const line = m.basis === "day-to-day" ? categoryOf(e.title, m.lines) : null;
+    const line = m.basis === "day-to-day" ? costLine(e, m.lines) : null;
     if (line && m.fixedIds.has(line)) continue;
     out[Number(e.date.slice(8, 10)) - 1] += e.totalMinor;
   }

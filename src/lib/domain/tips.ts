@@ -18,6 +18,8 @@ export interface TipDef {
   at: string;
   /** Only on paths starting with this. */
   on?: string;
+  /** The name of that screen, as its own heading says it: the Tips page puts it before the words. */
+  place?: string;
   title: string;
   body: string;
   /** Said instead of `body` with a mouse (no touch screen), e.g. "Right-click…". */

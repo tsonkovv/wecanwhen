@@ -2,16 +2,12 @@
    (shell.css, --face), and the calendar is one hue from light to dark. Bars grow by their
    clip, so nothing on the page is laid out again while they move. */
 @layer app {
-  /* One part under the other on a phone; two columns where they fit, parts of a like height side by side. */
+  /* One part under the other on a phone; two columns where they fit, in the order each person puts them (WCW-227). */
   .budget-parts { display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px; }
   @media (min-width: 900px) {
     .budget-parts { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px 20px; align-items: start; }
-    .budget-parts > .budget-hero, .budget-part-costs { grid-column: 1 / -1; }
-    .budget-part-months { order: 1; }
-    .budget-part-people { order: 2; }
-    .budget-part-lines { order: 3; }
-    .budget-part-days { order: 4; }
-    .budget-part-costs { order: 5; }
+    /* The month takes the whole width; a card that would end up alone in the last row does too. */
+    .budget-parts > :first-child, .budget-parts > :last-child:nth-child(even) { grid-column: 1 / -1; }
     /* A heading beside one with a button stands on the same line, and so do their cards. */
     .budget-parts .section-head { min-block-size: var(--size-element-sm); }
   }
@@ -53,8 +49,13 @@
     padding-inline: 4px; border-radius: 6px; background: var(--color-background-popover); white-space: nowrap; line-height: 1.35;
   }
   .month-bars-plan {
-    position: absolute; z-index: 1; inset-inline: 8px; inset-block-start: calc(4px + var(--room) + (1 - var(--plan)) * var(--plot));
+    position: absolute; z-index: 1; inset-inline: 8px; inset-block-start: calc(4px + var(--room)); translate: 0 calc((1 - var(--plan)) * var(--plot));
     border-block-start: 1.5px dashed var(--color-text-secondary); opacity: .6; pointer-events: none;
+  }
+  /* With a goal the plan is a line to stay under: what stands above it (WCW-227). */
+  .month-bar-fill.is-above {
+    --cut: calc((1 - var(--h)) * 100%);
+    background: var(--budget-over); clip-path: inset(var(--cut) 0 calc(var(--plan) * 100%) 0 round 6px 6px 0 0);
   }
   .month-key { inline-size: 11px; block-size: 11px; border-radius: 4px; background: var(--color-accent); flex: none; }
   .month-key.is-fixed { background: color-mix(in oklch, var(--color-accent) 34%, var(--color-track, var(--color-background-muted))); }
@@ -72,6 +73,36 @@
   .budget-line-top { row-gap: 0; } /* a long name in a narrow phone: the amount goes under it */
   .budget-line-top > :last-child { margin-inline-start: auto; }
   .budget-line-name { min-inline-size: 0; overflow-wrap: anywhere; }
+
+  /* Several at once: what is on a category already, then what is being typed, in the same colour but lighter. */
+  .several-what { flex: 1 1 0; min-inline-size: 0; }
+  .budget-meter.several-meter { display: flex; }
+  .budget-meter.several-meter > span { flex: none; border-radius: 0; }
+  .budget-meter.several-meter > span + span { opacity: .55; }
+
+  /* ---------- Spend goals (WCW-227) ---------- */
+  :where(.goal-bars, .month-bars) { --budget-over: light-dark(#E2502A, #F2643A); }
+  .budget-swatch.is-month { background: var(--color-accent); }
+  .budget-note.is-good { color: var(--color-icon-success); }
+  .budget-line-open.goal-row { grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 14px; }
+  .goal-row > .budget-note { grid-column: 1 / -1; } /* how it is going gets the whole row: a sentence in Polish stays on one line */
+  /* A row that sets a goal at one tap: the plus stands where the graph will. */
+  .budget-line-open.goal-start { display: flex; align-items: center; gap: 10px; min-block-size: 48px; }
+  .goal-start-words { flex: 1 1 0; min-inline-size: 0; }
+  /* Six months in the space of a name. A bar changes colour where it crosses the goal. */
+  .goal-bars { position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 3px; inline-size: 92px; block-size: 46px; }
+  .goal-bars::after {
+    content: ""; position: absolute; inset-inline: -3px; inset-block-end: calc(var(--goal) * 100% - .75px);
+    border-block-start: 1.5px dashed var(--color-text-secondary); opacity: .75;
+  }
+  .goal-bar { --bar: color-mix(in oklch, var(--color-accent) 46%, var(--color-background-card)); position: relative; }
+  .goal-bar[data-shown] { --bar: var(--color-accent); }
+  .goal-bar::before, .goal-bar::after {
+    content: ""; position: absolute; inset: 0; background: linear-gradient(to top, var(--bar) calc(var(--goal) * 100%), var(--budget-over) 0);
+    clip-path: inset(min(calc((1 - var(--h)) * 100%), calc(100% - 2px)) 0 0 0 round 3px 3px 1px 1px);
+  }
+  /* Where this month is heading, at the pace so far. */
+  .goal-bar::after { opacity: .34; clip-path: inset(calc((1 - var(--end)) * 100%) 0 calc(var(--h) * 100%) 0 round 3px 3px 0 0); }
 
   /* ---------- When you spend ---------- */
   .spend-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
@@ -112,7 +143,8 @@
   }
 
   @media (prefers-reduced-motion: no-preference) {
-    .month-bar-fill { transition: clip-path var(--dur-move) var(--ease-out); }
+    .month-bar-fill, .goal-bar::before, .goal-bar::after { transition: clip-path var(--dur-move) var(--ease-out); }
+    .month-bars-plan { transition: translate var(--dur-move) var(--ease-out); }
     .month-bar-amount { animation: budget-fade var(--dur-quick) ease-out both; }
     .who-bar > span { transition: clip-path var(--dur-move) var(--ease-out); }
     .budget-whole > span { transition: flex-basis var(--dur-move) var(--ease-out); }

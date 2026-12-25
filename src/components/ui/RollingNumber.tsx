@@ -69,17 +69,23 @@ export function RollingNumber({ value, className }: { value: string; className?:
     document.fonts?.ready.then(fit);
     return () => { live = false; };
   }, []);
-  const runs = value.match(/\d|\D+/g) ?? [];
+  // Words around it may wrap ("Przekroczono o 915 €" on a small phone); the figure with its sign stays in one piece.
+  const pieces = value.split(/([^ ]*\d[^ ]*)/); // words, figure, words…
   let place = 0;
   let fixed = 0;
   const parts: React.ReactNode[] = [];
-  for (let i = runs.length - 1; i >= 0; i--) {
-    const run = runs[i];
-    parts.unshift(
-      /\d/.test(run)
-        ? <span key={`d${place}`} className="roll-col" data-c={run} style={{ ["--d" as string]: run, ["--n" as string]: place++ }} />
-        : <span key={`c${fixed++}`} className="roll-c" data-c={run} />,
-    );
+  for (let i = pieces.length - 1; i >= 0; i--) {
+    if (!pieces[i]) continue;
+    if (i % 2 === 0) { parts.unshift(<span key={i} className="roll-c" data-c={pieces[i]} />); continue; }
+    const figure: React.ReactNode[] = [];
+    for (const run of (pieces[i].match(/\d|\D+/g) ?? []).reverse()) {
+      figure.unshift(
+        /\d/.test(run)
+          ? <span key={`d${place}`} className="roll-col" data-c={run} style={{ ["--d" as string]: run, ["--n" as string]: place++ }} />
+          : <span key={`c${fixed++}`} className="roll-c" data-c={run} />,
+      );
+    }
+    parts.unshift(<span key={i} className="roll-figure">{figure}</span>);
   }
   // New words around the figure ("a day" to "over") change the layout: start fresh.
   const shape = value.replace(/\d+/g, "0");

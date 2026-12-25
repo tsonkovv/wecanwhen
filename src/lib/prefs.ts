@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { msg } from "./i18n/msg";
+import { parseBudgetLayout, type BudgetLayout } from "./budgetLayout";
 import { parseLayout, WIDGETS, type TodayLayout, type Widget } from "./todayLayout";
 import { WORK_IDS, cleanArea, type Work } from "./aboutYou";
 
@@ -64,6 +65,8 @@ export interface Prefs {
   todayHidden: TodayCard[];
   /** Today as this person arranged it; null = the default for their kind of space. */
   todayLayout: TodayLayout | null;
+  /** The Budget page as this person arranged it (WCW-227); null = everything, in the usual order. */
+  budgetLayout: BudgetLayout | null;
   /** About you, from first-run setup (WCW-061). On this device only; null = not answered. */
   work: Work | null;
   /** Town or area, typed by you (optional). */
@@ -101,6 +104,7 @@ export const DEFAULT_PREFS: Prefs = {
   hidden: [],
   todayHidden: [],
   todayLayout: null,
+  budgetLayout: null,
   work: null,
   area: null,
   inviteHidden: [],
@@ -143,6 +147,7 @@ export function parsePrefs(raw: string | null): Prefs {
     hidden: list(o.hidden, ["shopping", "polls", "expenses", "notes"] as const),
     todayHidden: list(o.todayHidden, WIDGETS),
     todayLayout: parseLayout(o.todayLayout),
+    budgetLayout: parseBudgetLayout(o.budgetLayout),
     work: WORK_IDS.includes(o.work as Work) ? (o.work as Work) : null,
     area: cleanArea(o.area),
     inviteHidden: idList(o.inviteHidden),

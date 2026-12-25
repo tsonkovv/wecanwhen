@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import { askWorker, isThisRelease, serviceWorkerVersion } from "@/lib/diagnostics";
 import { tr } from "@/lib/i18n";
 import { keepAppOffline, keepInstalledAppOffline } from "@/lib/offlineApp";
 
@@ -9,6 +10,10 @@ let updateRequested = false;
 /**
  * Registers /sw.js in production and offers an explicit reload when a new
  * version is waiting (no silent swap mid-session).
+ *
+ * After a release the first page usually comes fresh from the network, so it is
+ * the new version already and What's new says so. It isn't asked to update: the
+ * new worker takes over by itself, and nothing is loaded again (WCW-231).
  *
  * Installed apps can stay open for days, so besides the browser's own checks
  * we look for a new release whenever the app comes back to the foreground
@@ -23,8 +28,10 @@ export function ServiceWorker() {
     // Only an update (not the very first install) should reload the page.
     const hadController = !!navigator.serviceWorker.controller;
     let reloading = false;
-    const onControllerChange = () => {
-      if ((!hadController && !updateRequested) || reloading) return;
+    const onControllerChange = async () => {
+      if (!hadController && !updateRequested) return;
+      if (isThisRelease(await serviceWorkerVersion())) return setWaiting(null);
+      if (reloading) return;
       reloading = true;
       window.location.reload();
     };
@@ -43,15 +50,21 @@ export function ServiceWorker() {
     window.addEventListener("appinstalled", keepAppOffline);
     keepInstalledAppOffline();
 
+    // The worker says no while another window is open, which may still run the older version: then the
+    // update is offered as before.
+    const offer = async (sw: ServiceWorker) => {
+      if (isThisRelease(await serviceWorkerVersion(sw)) && (await askWorker(sw, "TAKE_OVER"))) return;
+      setWaiting(sw);
+    };
     navigator.serviceWorker
       .register("/sw.js", { scope: "/", updateViaCache: "none" })
       .then((r) => {
         reg = r;
-        if (r.waiting && navigator.serviceWorker.controller) setWaiting(r.waiting);
+        if (r.waiting && navigator.serviceWorker.controller) offer(r.waiting);
         r.addEventListener("updatefound", () => {
           const sw = r.installing;
           sw?.addEventListener("statechange", () => {
-            if (sw.state === "installed" && navigator.serviceWorker.controller) setWaiting(sw);
+            if (sw.state === "installed" && navigator.serviceWorker.controller) offer(sw);
           });
         });
       })

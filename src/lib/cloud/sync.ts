@@ -11,15 +11,17 @@ import type { RealtimeChannel, Session, SupabaseClient } from "@supabase/supabas
 import { AUTH_KEY, cloud } from "./client";
 import { MEALS } from "../domain/mealFlag";
 import { COSTS_TOGETHER } from "../domain/costsTogether";
-import { tr } from "../i18n";
+import { tr, trn } from "../i18n";
 import { forgetBuys } from "../buys";
 import { forgetSeen } from "../seenLists";
-import { emptyState, getState, onLocalChange, onRetrySave, replaceState, reportOutboxSaved, saveFailedNow, type CalEvent, type Expense, type State } from "../store";
+import { canCreateSharedSpace } from "../domain/entitlements";
+import { spaceLabel } from "../spaceName";
+import { emptyState, getState, onLocalChange, onRetrySave, ownedSharedCount, replaceState, reportOutboxSaved, saveFailedNow, spaceCapText, type CalEvent, type Expense, type State } from "../store";
 import { pickProfileName } from "./displayName";
 import { KEEP_DAYS, trimActivity } from "../domain/activity";
-import { COLLECTIONS, diffState, enqueue, mergePending, opKey, remapSpace, sortForFlush, type ItemKind, type Op } from "./diff";
+import { COLLECTIONS, contentsOf, diffState, enqueue, mergePending, opKey, remapSpace, sortForFlush, type ItemKind, type Op } from "./diff";
 import {
-  activityRow, availabilityRow, budgetRow, costArgs, eventRow, expenseArgs, isUuid, LOCAL_ME, noteRow, othersWithAccount, pollRows, responseRows, rowsToLocal, settlementRow, shopRow, taskRow, DETAIL_COLUMNS, SHOP_WHO_COLUMNS, TASK_WHO_COLUMNS, type ActivityRow, type BudgetRow, type ShopRow, type TaskRow,
+  activityRow, availabilityRow, budgetRow, costArgs, eventRow, expenseArgs, isUuid, LOCAL_ME, noteRow, othersWithAccount, pollRows, responseRows, rowsToLocal, settlementRow, shopRow, taskRow, BUDGET_LATER_COLUMNS, DETAIL_COLUMNS, SHOP_WHO_COLUMNS, TASK_WHO_COLUMNS, type ActivityRow, type BudgetRow, type ShopRow, type TaskRow,
   type CloudRows, type GuestVoteRow, type MeMap, type ResponseRow, mealRow, mealTemplateRow, type MealRow, type MealTemplateRow, type ThanksRow,
 } from "./mapping";
 
@@ -28,7 +30,7 @@ import {
 export interface SyncStatus {
   phase: "off" | "syncing" | "synced" | "offline" | "error";
   pending: number;
-  /** Changes the server kept refusing for an unknown reason: kept on this device, not uploaded (WCW-036). */
+  /** Changes the server kept refusing for an unknown reason, and spaces it has no room for: kept on this device, not uploaded (WCW-036, WCW-237). */
   held: number;
   lastSync?: number;
   error?: string;
@@ -50,7 +52,10 @@ export function useSyncStatus(): SyncStatus {
 /* ---------------- outbox ---------------- */
 
 const QKEY = "wcw-outbox-v1";
-/** Dead letters: ops given up on after repeated unexplained failures. Their local rows are kept. */
+/**
+ * Dead letters: ops given up on after repeated unexplained failures, and new spaces the account has no
+ * room for (WCW-237). Their local rows are kept. They get another try at each start and with "Sync now".
+ */
 const HKEY = "wcw-outbox-held-v1";
 let queue: Op[] = [];
 let held: Op[] = [];
@@ -75,6 +80,27 @@ function saveQueue(): boolean {
   setStatus({});
   return ok;
 }
+
+/** Queues changes. A newer change to a held row replaces the held one, and carries what that one still had to say. */
+function add(ops: Op[]) {
+  const keys = new Set(ops.map(opKey));
+  queue = enqueue(enqueue(queue, held.filter((h) => keys.has(opKey(h)))), ops);
+  held = held.filter((h) => !keys.has(opKey(h)));
+  saveQueue();
+}
+
+/** What was held back gets another try, also in an upload that has tried it already (so as a new op). */
+function tryAgain(ops: Op[]) {
+  if (!ops.length) return;
+  held = held.filter((h) => !ops.includes(h));
+  queue = enqueue(ops.map((o) => ({ ...o })), queue);
+  saveQueue();
+}
+
+/** Makes a space the account doesn't have yet (not a new name for one it has). */
+const isNewSpace = (op: Op) => op.kind === "space" && op.op === "put" && !getState().cloud?.me[op.id];
+/** New spaces the account didn't take: they are on this device only, with everything in them (WCW-237). */
+const heldSpaces = () => held.filter(isNewSpace);
 
 /** Signed-in account (from the session). */
 let sessionUid: string | null = null;
@@ -117,11 +143,7 @@ function wire() {
     if (!next.cloud) return;
     const ops = diffState(prev, next);
     if (!ops.length) return;
-    queue = enqueue(queue, ops);
-    // a newer change to a held row replaces the held one
-    const keys = new Set(ops.map(opKey));
-    held = held.filter((h) => !keys.has(opKey(h)));
-    saveQueue();
+    add(ops);
     schedule(300);
   });
   onRetrySave(() => { if (!outboxSaved && saveQueue()) schedule(0); });
@@ -133,11 +155,17 @@ function wire() {
 export function schedule(delay = 0) {
   if (!sessionUid) return;
   if (timer) clearTimeout(timer);
-  timer = setTimeout(() => { timer = null; void syncNow(); }, delay);
+  timer = setTimeout(() => { timer = null; void runCycles(); }, delay);
+}
+
+/** One upload + download now: at a start, and when the person asks. What was held back gets another try too. */
+export function syncNow(): Promise<void> {
+  tryAgain(held);
+  return runCycles();
 }
 
 /** Runs one upload + download cycle (serialized). */
-export async function syncNow(): Promise<void> {
+async function runCycles(): Promise<void> {
   if (running) { rerun = true; return running; }
   running = (async () => {
     do {
@@ -148,9 +176,19 @@ export async function syncNow(): Promise<void> {
   return running;
 }
 
+/** What stays on this device only, and why, for the line about syncing (it ends the sentence itself). */
 function heldNote(): string | undefined {
-  return held.length ? `${held.length} change${held.length === 1 ? "" : "s"} could not be uploaded and stay on this device only` : undefined;
+  if (!held.length) return undefined;
+  const s = getState();
+  const here = s.spaces.filter((x) => heldSpaces().some((h) => h.id === x.id));
+  if (!here.length) return trn(held.length, "{n} change couldn’t be uploaded and stays on this device only", "{n} changes couldn’t be uploaded and stay on this device only");
+  const said = tr("Only on this device: {names}", { names: here.map(spaceLabel).join(", ") });
+  return hasRoom() ? said : `${said}. ${sentence(spaceCapText())}`;
 }
+/** Is there room in the account for one more shared space? The ones waiting here don't take any. */
+const hasRoom = () => canCreateSharedSpace(ownedSharedCount(getState()) - heldSpaces().length).allowed;
+/** Texts about syncing are put into a sentence, which brings its own full stop. */
+const sentence = (text: string) => text.replace(/\.$/, "");
 
 async function cycle() {
   const c = await cloud()?.catch(() => null);
@@ -330,6 +368,8 @@ export function classify(e: { message?: string; code?: string } | null, status?:
   const code = e?.code ?? "";
   if (!code && (status === 0 || /fetch|network|load failed/i.test(msg))) return "network";
   if (status === 401 || /^PGRST3/.test(code) || /jwt expired/i.test(msg)) return "auth";
+  // The database can't read a value: this app sent nonsense, the person did nothing wrong. Never drop their row for it (WCW-236).
+  if (code === "22P02") return "unknown";
   if (/^2[23]/.test(code) || PERMANENT_CODES.has(code)) return "permanent";
   if (RETRY_CODES.has(code) || /^(08|53)/.test(code)) return "retry";
   if (status !== undefined && (status >= 500 || status === 429)) return "retry";
@@ -337,7 +377,7 @@ export function classify(e: { message?: string; code?: string } | null, status?:
 }
 
 function toError(e: { message?: string; code?: string } | null, status?: number): SyncError {
-  return new SyncError(classify(e, status), e?.message || "Request failed");
+  return new SyncError(classify(e, status), sentence(e?.message || "Request failed"));
 }
 
 function asSyncError(e: unknown): SyncError {
@@ -352,21 +392,45 @@ const TABLE: Record<ItemKind, string> = {
 };
 
 /**
+ * The database knows no "me": what names me goes up with the id of my member row in that space.
+ * Every download says which rows those are, but the upload comes first. So right after a sign-in,
+ * when this device brings a personal space the account already has, it asks once before it sends
+ * anything. A space the server doesn't have yet is no answer: making it says which row is mine.
+ */
+async function knowMyRows(c: SupabaseClient) {
+  const { cloud: link, spaces } = getState();
+  if (!link || spaces.every((x) => link.me[x.id] || isHere(x.id))) return;
+  const rows = await all<{ id: string; space_id: string }>(c, "space_members", "id, space_id", undefined, "id", { col: "user_id", ids: [link.userId] });
+  const cur = getState();
+  if (cur.cloud?.userId !== link.userId) return; // signed out meanwhile
+  replaceState({ ...cur, cloud: { ...cur.cloud, me: { ...cur.cloud.me, ...Object.fromEntries(rows.map((r) => [r.space_id, r.id])) } } });
+}
+
+const isHere = (spaceId: string | undefined) => heldSpaces().some((h) => h.id === spaceId);
+/** Things in a space that is on this device only: they go up when the space does. */
+function isInside(op: Op) {
+  if (op.kind === "space" || op.kind === "profile") return false;
+  return isHere(op.kind === "member" ? op.spaceId : (getState()[COLLECTIONS[op.kind]] as { id: string; spaceId: string }[]).find((x) => x.id === op.id)?.spaceId);
+}
+
+/**
  * Uploads the outbox in order. Returns a message if some changes were refused:
  * refused for good (dropped, the cloud copy wins) or held after repeated failures
- * (kept on this device). A failure that may pass stops the upload, keeps the
- * change and retries after a backoff, so later changes never overtake it.
+ * (kept on this device). A new space refused for good has no cloud copy: it is held
+ * too, with everything in it (WCW-237). A failure that may pass stops the upload, keeps
+ * the change and retries after a backoff, so later changes never overtake it.
  */
 async function flush(c: SupabaseClient): Promise<string | undefined> {
   let refused: string | undefined;
   const tried = new Set<Op>();
+  if (queue.length) await knowMyRows(c);
   for (;;) {
     // re-read every step: creating a space rewrites the queued ops that belong to it
     const op = sortForFlush(queue).find((o) => !tried.has(o));
     if (!op) break;
     tried.add(op);
     try {
-      await apply(c, op);
+      if (!isInside(op)) await apply(c, op);
     } catch (e) {
       const err = asSyncError(e);
       if (err.kind === "network") throw err;
@@ -375,8 +439,10 @@ async function flush(c: SupabaseClient): Promise<string | undefined> {
         backoff(1);
         throw err;
       }
-      if (err.kind === "permanent") {
-        refused = err.message;
+      if (err.kind === "permanent" && isNewSpace(op)) {
+        held = enqueue(held, [op]);
+      } else if (err.kind === "permanent") {
+        refused ??= err.message;
       } else {
         const attempts = (op.attempts ?? 0) + 1;
         if (attempts < (err.kind === "retry" ? RETRY_CAP : UNKNOWN_CAP)) {
@@ -422,6 +488,7 @@ async function apply(c: SupabaseClient, op: Op) {
     if (op.op === "del") {
       const { data } = check(await c.from("spaces").delete().eq("id", op.id).select("id"));
       if (!data?.length) check(await c.from("space_members").delete().eq("space_id", op.id).eq("user_id", userId!)); // not the owner: leave
+      tryAgain(heldSpaces()); // that may have made room
       return;
     }
     const sp = s.spaces.find((x) => x.id === op.id);
@@ -438,7 +505,8 @@ async function apply(c: SupabaseClient, op: Op) {
       activeSpaceId: cur.activeSpaceId === sp.id ? newId : cur.activeSpaceId,
       cloud: { userId: userId!, me: { ...(cur.cloud?.me ?? {}), [newId]: (mine.data as { id: string }).id } },
     });
-    queue = queue.map((q) => (q.spaceId === sp.id ? { ...q, spaceId: newId } : q));
+    // Nothing in it can have gone up before the space itself did: all of it goes now.
+    add(contentsOf(getState(), newId));
     return;
   }
   if (op.kind === "member") {
@@ -453,12 +521,15 @@ async function apply(c: SupabaseClient, op: Op) {
     // one row per space; never deleted on its own (0 = no budget), goes with its space
     const b = s.budgets.find((x) => x.id === op.id);
     if (op.op === "del" || !b) return;
-    let r = await c.from("space_budgets").upsert(budgetRow(b));
-    // Database without the categories column yet (WCW-082 migration not applied): keep the total in sync.
-    if (r.error && /categories/.test(r.error.message ?? "")) {
-      const { categories: _c, ...plain } = budgetRow(b);
-      void _c;
-      r = await c.from("space_budgets").upsert(plain);
+    let row: Partial<BudgetRow> = budgetRow(b);
+    let r = await c.from("space_budgets").upsert(row);
+    // Database without the goals or the categories column yet (migration not applied): keep the rest in sync.
+    for (let left: string[] = [...BUDGET_LATER_COLUMNS]; r.error && left.length;) {
+      const gone = left.find((k) => k in row && (r.error?.message ?? "").includes(k));
+      if (!gone) break;
+      left = left.filter((k) => k !== gone);
+      row = Object.fromEntries(Object.entries(row).filter(([k]) => k !== gone));
+      r = await c.from("space_budgets").upsert(row);
     }
     if (r.error && missingTable(r.error, "space_budgets")) throw new Error("Budgets wait until the database supports them");
     check(r);
@@ -551,7 +622,7 @@ async function apply(c: SupabaseClient, op: Op) {
     }
     case "note": check(await c.from(table).upsert(noteRow(item as never))); break;
     case "settlement": check(await c.from(table).upsert(settlementRow(item as never, me))); break;
-    case "expense": await saveExpense(c, item as never, me); break;
+    case "expense": await saveExpense(c, item as never, me, !!op.sorted); break;
     case "poll": {
       const { poll, options, votes: allVotes } = pollRows(item as never, me);
       // other account-holders' votes are theirs to change (QA-03): never send or remove them
@@ -637,14 +708,21 @@ async function mealsOrNull<T>(c: SupabaseClient, table: "meals" | "meal_template
 
 /**
  * A cost (written once, never edited in place) and my own thanks for someone else's. A plain cost
- * goes up exactly as before; a treat or a cost from a plan needs the WCW-217 database.
+ * goes up exactly as before; a treat or a cost from a plan needs the WCW-217 database. The budget
+ * line is the one thing that changes afterwards (WCW-227): written on its own, and only when this
+ * device changed it (`sorted`), so nothing else overwrites a line someone else picked meanwhile.
  */
-async function saveExpense(c: SupabaseClient, e: Expense, me: MeMap) {
+async function saveExpense(c: SupabaseClient, e: Expense, me: MeMap, sorted: boolean) {
   if (e.treat || (COSTS_TOGETHER && e.eventId && isUuid(e.eventId))) {
     const r = await c.rpc("save_cost", costArgs(e, me));
     if (r.error && r.error.code === "PGRST202") throw new Error("Treats wait until the database supports them");
     check(r);
   } else check(await c.rpc("save_expense", expenseArgs(e, me)));
+  if (sorted) {
+    const r = await c.from("expenses").update({ category: e.category?.slice(0, 64) ?? null }).eq("id", e.id);
+    // Database without the column yet: the cost is there, its line stays on this device.
+    if (!/category/.test(r.error?.message ?? "")) check(r);
+  }
   const mine = me[e.spaceId];
   if (!COSTS_TOGETHER || e.paidBy === LOCAL_ME || !mine) return;
   const r = e.thanks?.includes(LOCAL_ME)
@@ -759,6 +837,11 @@ async function pull(c: SupabaseClient) {
   }
   // Database without the budgets table yet: keep this device's budgets.
   if (budgets === null) data.budgets = cur.budgets;
+  // ...or without spend goals (WCW-227): keep this device's goals, and the lines its costs are on.
+  const goalsHere = new Map(cur.budgets.filter((b) => b.goals?.length).map((b) => [b.id, b.goals!]));
+  if (goalsHere.size && budgets?.length && !("goals" in budgets[0])) data.budgets = data.budgets.map((b) => (goalsHere.has(b.id) ? { ...b, goals: goalsHere.get(b.id) } : b));
+  const lineHere = new Map(cur.expenses.filter((e) => e.category).map((e) => [e.id, e.category!]));
+  if (lineHere.size && rows.expenses.length && !("category" in rows.expenses[0])) data.expenses = data.expenses.map((e) => (lineHere.has(e.id) ? { ...e, category: lineHere.get(e.id) } : e));
   // Database without the list history yet: keep this device's.
   if (activity === null) data.activity = cur.activity;
   // Database without the meals tables yet, or the module off here: keep this device's.
@@ -810,6 +893,7 @@ export async function createInviteLink(spaceId: string, memberId?: string): Prom
   const c = await cloud()?.catch(() => null);
   if (!c || !sessionUid) throw new InviteError(tr("Sign in to invite people."));
   await syncNow();
+  if (isHere(spaceId) && !hasRoom()) throw new InviteError(spaceCapText());
   if (!userId || [...queue, ...held].some((q) => q.spaceId === spaceId || (q.kind === "space" && q.id === spaceId))) throw new InviteError(tr("This space is still syncing. Try again when you’re online."));
   const sp = getState().spaces.find((x) => x.id === spaceId);
   if (!sp) throw new InviteError(tr("This space is no longer available."));
@@ -838,5 +922,6 @@ export const _test = { normalizeIds };
  */
 export function discardOutbox() {
   queue = [];
+  held = [];
   saveQueue();
 }
