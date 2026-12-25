@@ -75,7 +75,7 @@ export function surfaceOf(pathname: string): Surface {
   if (p === "/t") return "t";
   if (p === "/app/pro" || p.startsWith("/app/pro/")) return "pricing";
   if (p === "/app" || p.startsWith("/app/")) return "app";
-  if (INTENT.has(p)) return "intent_page";
+  if (INTENT.has(p) || /^\/(guides|cs\/navody)(\/|$)/.test(p)) return "intent_page";
   if (p === "/vote") return "vote";
   if (p === "/privacy" || p === "/terms") return "legal";
   return "other";
