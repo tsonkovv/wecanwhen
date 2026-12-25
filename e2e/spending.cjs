@@ -293,7 +293,7 @@ async function arranging(b) {
   const on = p.getByRole('list', { name: 'On this page, in order' }), grips = on.locator('[data-astryx-list-reorder]');
   const order = () => on.locator('> li[data-astryx-item-key]').evaluateAll((els) => els.map((e) => e.getAttribute('data-astryx-item-key')).join(' '));
   ok(await order() === 'lines goals months days people costs' && await p.getByText('The month stays on top.', { exact: false }).count() === 1, 'every card can move; the month stays on top');
-  if (SHOTS) await p.screenshot({ path: `${SHOTS}/spending-arrange.png`, fullPage: true });
+  if (SHOTS) await p.screenshot({ path: `${SHOTS}/spending-arrange.png` });
   // By its handle, with the mouse here and a finger on a phone.
   const [from, to] = [await grips.nth(1).boundingBox(), await grips.nth(0).boundingBox()];
   await p.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
@@ -385,16 +385,19 @@ async function fits(b) {
     const o = await open(b, { lang, change: setUp, viewport: { width: 320, height: 640 }, colorScheme: 'dark' }), { p } = o, wrong = [], looked = [];
     const said = lang === 'en' ? {} : require(`../src/lib/i18n/messages/${lang}.json`), say = (en) => said[en] ?? en;
     const button = (en, at = p) => at.getByRole('button', { name: say(en), exact: true }).first();
-    const look = async (name) => {
+    // Waits for the sheet itself: on a slow machine it needs longer than the pause that lets it come to rest.
+    // The picture is of the screen, not of the full page: until the next page load, Chromium 153 stops counting as a phone after a full-page one, and Edit would open the computer's menu.
+    const look = async (name, isSheet = true) => {
+      if (isSheet) await p.locator('dialog[open]').last().waitFor();
       await p.waitForTimeout(450);
       looked.push(name);
       wrong.push(...(await p.evaluate(misfits)).map((x) => `${name}, ${x}`));
-      if (SHOTS) await p.screenshot({ path: `${SHOTS}/spending-320-${name.replace(/\W+/g, '-')}-${lang}.png`, fullPage: !await p.locator('dialog[open]').count() });
+      if (SHOTS) await p.screenshot({ path: `${SHOTS}/spending-320-${name.replace(/\W+/g, '-')}-${lang}.png` });
     };
     const shut = async () => { await p.keyboard.press('Escape'); await p.waitForFunction(() => !document.querySelector('dialog[open]')); };
 
     await p.locator('.goal-row').first().waitFor();
-    await look('page');
+    await look('page', false);
     const rows = await p.locator('.goal-row').evaluateAll((els) => els.map((e) => [e.querySelector('.budget-note').getBoundingClientRect().height, e.getBoundingClientRect().height].map(Math.round).join(' of ')));
     await button('Edit budget').tap();
     await look('Edit menu');
@@ -406,7 +409,9 @@ async function fits(b) {
     await look('goal');
     await shut();
     await button('Add several').tap();
-    for (const field of await p.locator('dialog[open] input[inputmode="decimal"]').all()) await field.fill('1240,50');
+    const amounts = p.locator('dialog[open] input[inputmode="decimal"]');
+    await amounts.first().waitFor();
+    for (const field of await amounts.all()) await field.fill('1240,50');
     await look('add several');
     await shut();
     await button('Add a cost', p.getByTestId('budget-hero')).tap();
@@ -418,7 +423,7 @@ async function fits(b) {
     await shut();
     await button('Arrange this page').tap();
     await p.waitForFunction(() => !document.querySelector('.budget-parts'));
-    await look('arrange');
+    await look('arrange', false);
     ok(!wrong.length, `${lang}: nothing is cut or outside a 320 px screen on ${looked.join(', ')} (goal rows ${rows.join(', ')} px) ${wrong.join(' | ')}`);
     await done(o, `${lang} 320 px`);
   }));
