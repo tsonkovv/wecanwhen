@@ -28,7 +28,7 @@ export function CostRows({ b, costs, label, withDay = true }: { b: BudgetRead; c
         const under = [shared ? b.person(e.paidBy) : "", withDay ? (e.date === todayISO() ? tr("Today") : fmtDateShort(e.date)) : ""].filter(Boolean).join(" · ");
         return (
           <span key={e.id} role="listitem">
-            <button type="button" className="budget-recent-row" {...pressable} aria-label={quiet ? tr("Change {title}", { title: e.title }) : tr("Change {title}, {amount}", { title: e.title, amount })} onClick={() => { haptic("tap"); add("expense", { spaceId: b.sp.id, expenseId: e.id }); }}>
+            <button type="button" className="budget-recent-row" {...pressable} aria-label={quiet ? tr("Change {title}", { title: e.title }) : tr("Change {title}, {amount}", { title: e.title, amount })} onClick={() => { haptic("tap"); add("expense", { spaceId: b.sp.id, expenseId: e.id, stay: true }); }}>
               {lines.length > 0 && <Swatch hue={b.hueOf(costLine(e, lines) ?? OTHER_ID)} />}
               <VStack gap={0} className="budget-recent-what">
                 <Text weight="semibold" className="budget-recent-title">{e.title}</Text>

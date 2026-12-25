@@ -109,6 +109,45 @@ async function adding(b) {
   await done(o, 'adding');
 }
 
+// ---------- on the Budget page, which shows its costs itself ----------
+async function budget(b) {
+  const o = await open(b), { p } = o;
+  await p.goto(`${B}/app/budget?space=${o.home}`);
+  await p.locator('main h1').waitFor();
+  const form = p.getByRole('dialog').filter({ has: p.getByRole('textbox', { name: /^What for/ }) }).last();
+  /** Saves the form; what the message about `title` offers. */
+  const offers = async (title) => {
+    await form.locator('button[type="submit"]').tap();
+    const toast = p.locator('.astryx-toast').filter({ hasText: title }).last();
+    await toast.waitFor();
+    return (await toast.getByRole('button').allInnerTexts()).map((x) => x.trim()).filter(Boolean).join(', ');
+  };
+  const addCost = async (words) => { await p.getByRole('main').getByRole('button', { name: 'Add a cost' }).first().tap(); await form.getByRole('textbox', { name: /^What for/ }).fill(words); };
+  const share = () => p.locator('.astryx-toast').last().getByRole('button', { name: 'Share' }).tap();
+
+  await addCost('Dinner 25');
+  const added = await offers('Dinner');
+  ok(added.startsWith('Undo, Share') && new URL(p.url()).pathname === '/app/budget', `a split cost added here stays here, and its message shares it: ${added}`);
+  await share();
+  ok((await picture(p)).alt === 'Receipt: Dinner, €25. Jamie to Alex €12.50.', 'with the same receipt');
+  await closeSheet(p);
+
+  await p.getByRole('main').getByRole('button', { name: /^Change Dinner/ }).first().tap();
+  await form.getByRole('textbox', { name: /^Amount/ }).fill('30');
+  const changed = await offers('€30');
+  ok(changed.startsWith('Undo, Share'), `so does one that was changed here: ${changed}`);
+  await share();
+  ok((await picture(p)).alt === 'Receipt: Dinner, €30. Jamie to Alex €15.', 'with its new amounts');
+  await closeSheet(p);
+
+  await addCost('Haircut 30');
+  const own = form.getByRole('button', { name: 'Not shared' });
+  await ((await own.count()) ? own : form.getByRole('switch', { name: 'Split this cost' })).tap();
+  const alone = await offers('Haircut');
+  ok(alone.startsWith('Undo, View'), `a cost that isn’t split has no receipt: its message leads to it, as before (${alone})`);
+  await done(o, 'budget');
+}
+
 // ---------- from the cost itself ----------
 async function slip(b) {
   const o = await open(b), { p } = o;
@@ -215,7 +254,7 @@ async function fits(b) {
   }
 }
 
-const PARTS = { adding, slip, space, fits };
+const PARTS = { adding, budget, slip, space, fits };
 (async () => {
   const b = await chromium.launch(WIDEST);
   for (const [name, part] of Object.entries(PARTS)) if (!ONLY || ONLY.includes(name)) { console.log(`\n${name}`); await part(b); }

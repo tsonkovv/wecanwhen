@@ -62,6 +62,8 @@ export default function AddSheets({ step, setStep, opts, nonce }: { step: "pick"
       markJustAdded(a.landOn!);
     }
     const elsewhere = !lands && page(here) !== page(a.href);
+    // In front of you: on its own list, or on the page that shows it too (the budget).
+    const receipt = !elsewhere || opts.stay ? a.receipt : undefined;
     const dismiss = showToast({
       body: withMark(kind, a.message),
       uniqueID: "added",
@@ -69,8 +71,8 @@ export default function AddSheets({ step, setStep, opts, nonce }: { step: "pick"
         <HStack gap={1}>
           {a.undo && <Button label={tr("Undo")} variant="ghost" size="md" onClick={() => { a.undo?.(); dismiss(); }} />}
           {/* One thing besides Undo: go to it, or with a split bill in front of you, send its receipt (WCW-228). */}
-          {elsewhere ? <Button label={tr("View")} variant="ghost" size="md" onClick={() => { dismiss(); router.push(a.href); }} />
-            : a.receipt && <Button label={tr("Share")} variant="ghost" size="md" onClick={() => { haptic("tap"); openReceipt({ costId: a.receipt! }); }} />}
+          {receipt ? <Button label={tr("Share")} variant="ghost" size="md" onClick={() => { haptic("tap"); openReceipt({ costId: receipt }); }} />
+            : elsewhere && <Button label={tr("View")} variant="ghost" size="md" onClick={() => { dismiss(); router.push(a.href); }} />}
         </HStack>
       ),
     });
