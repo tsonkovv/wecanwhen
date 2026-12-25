@@ -1050,6 +1050,14 @@
   "Offline: changes are saved here and upload when you’re back online": "Offline: změny se ukládají tady a nahrají se, až budeš zase online",
   "Couldn’t sync yet: {error}.": "Synchronizace se zatím nepovedla: {error}.",
   "Some changes couldn’t be uploaded": "Některé změny se nepodařilo nahrát",
+  "Only on this device": "Jen na tomto zařízení",
+  "Only on this device: {names}": "Jen na tomto zařízení: {names}",
+  "{n} changes couldn’t be uploaded and stay on this device only": {
+    "one": "{n} změnu se nepodařilo nahrát a zůstává jen na tomto zařízení",
+    "few": "{n} změny se nepodařilo nahrát a zůstávají jen na tomto zařízení",
+    "many": "{n} změny se nepodařilo nahrát a zůstávají jen na tomto zařízení",
+    "other": "{n} změn se nepodařilo nahrát a zůstává jen na tomto zařízení"
+  },
   "Some changes couldn’t be saved: {error}. The shared copy was kept.": "Některé změny se nepodařilo uložit: {error}. Sdílená verze zůstala.",
   "unknown error": "neznámá chyba",
   "Connecting…": "Připojování…",

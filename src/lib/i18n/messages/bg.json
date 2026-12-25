@@ -965,6 +965,12 @@
   "Offline: changes are saved here and upload when you’re back online": "Офлайн: промените се пазят тук и ще се качат, когато си пак онлайн",
   "Couldn’t sync yet: {error}.": "Синхронизацията още не става: {error}.",
   "Some changes couldn’t be uploaded": "Някои промени не се качиха",
+  "Only on this device": "Само на това устройство",
+  "Only on this device: {names}": "Само на това устройство: {names}",
+  "{n} changes couldn’t be uploaded and stay on this device only": {
+    "one": "{n} промяна не се качи и остава само на това устройство",
+    "other": "{n} промени не се качиха и остават само на това устройство"
+  },
   "Some changes couldn’t be saved: {error}. The shared copy was kept.": "Някои промени не се запазиха: {error}. Общото копие е запазено.",
   "unknown error": "неизвестна грешка",
   "Connecting…": "Свързване…",
