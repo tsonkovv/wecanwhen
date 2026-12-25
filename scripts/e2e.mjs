@@ -58,25 +58,41 @@
  *  21. e2e/tips.cjs      Tips for hidden features: shown once beside the thing, tried counts, Tips page
  *      e2e/help.cjs      WCW-206: Help by topic, search EN/CS (accents ignored), support email, Download this space (390/320 dark/desktop)
  *      e2e/meals.cjs     WeCanEat beta (WCW-212) stays hidden in a normal build; the beta itself runs in scripts/e2e-meals.mjs
+ * GitHub runs them in parts side by side (WCW-232): E2E_PART="2/3" runs the second of three (scripts/lib/parts.mjs).
+ * With --list it only names the suites it would run.
  * Set BASE_URL to run flow.cjs against an already running server instead.
  * Set SCREENSHOT_DIR to keep screenshots out of docs/ (CI does).
  */
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
+import { readPart, shareOut } from "./lib/parts.mjs";
 import { startServer } from "./serve-static.mjs";
 
-if (!existsSync("out/index.html")) {
+const listOnly = process.argv.includes("--list");
+const { part, parts } = readPart(process.env.E2E_PART);
+const partOf = shareOut(parts);
+if (!listOnly && !existsSync("out/index.html")) {
   console.error("✗ out/ not found: run `npm run build:release` first");
   process.exit(1);
 }
 let server;
 let base = process.env.BASE_URL;
-if (!base) ({ server, url: base } = await startServer("out"));
+if (!base && !listOnly) ({ server, url: base } = await startServer("out"));
 
+let failed = 0, ran = 0;
 // Async spawn: the server above runs in this process and must keep serving.
-const run = (file, args = [], env = {}) =>
-  new Promise((ok) => spawn(process.execPath, [file, ...args], { stdio: "inherit", env: { ...process.env, BASE_URL: base, ...env } }).on("exit", (code) => ok(code ?? 1)));
-let failed = 0;
+const run = (file, args = [], env = {}) => {
+  if (partOf(file) !== part) return 0;
+  ran++;
+  if (listOnly) return console.log(file);
+  const from = Date.now();
+  return new Promise((ok) =>
+    spawn(process.execPath, [file, ...args], { stdio: "inherit", env: { ...process.env, BASE_URL: base, ...env } }).on("exit", (code) => {
+      console.log(`  ${file}: ${Math.round((Date.now() - from) / 1000)} s`);
+      ok(code ?? 1);
+    }),
+  );
+};
 console.log(`\n▶ core flow against ${base}`);
 failed += (await run("e2e/flow.cjs")) ? 1 : 0;
 console.log("\n▶ motion and UX");
@@ -165,5 +181,5 @@ failed += (await run("e2e/install-aha.cjs")) ? 1 : 0;
 console.log("\n▶ WeCanEat stays hidden in a normal build");
 failed += (await run("e2e/meals.cjs", [], { MEALS_OFF: "1" })) ? 1 : 0;
 server?.close();
-console.log(failed ? `\n✗ ${failed} e2e suite(s) failed` : "\n✓ e2e suites passed");
+console.log(failed ? `\n✗ ${failed} e2e suite(s) failed` : `\n✓ e2e suites passed (${ran}${parts > 1 ? `, part ${part} of ${parts}` : ""})`);
 process.exit(failed ? 1 : 0);
