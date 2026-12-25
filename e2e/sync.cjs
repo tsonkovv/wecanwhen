@@ -135,6 +135,19 @@ async function device(b, session, errors) {
   await until(async () => (await A.p.locator('text=Book train').count()) > 0, 'owner sees invitee task');
   ok(true, "invitee's change reaches the owner");
 
+  // The space is Alex's: its name and who is in it are Alex's to change, and nobody else is offered that (WCW-238).
+  const settings = async (p) => { await p.getByRole('button', { name: /^People/ }).click(); await p.getByRole('button', { name: /Space settings/ }).click(); await p.getByRole('button', { name: 'Download this space' }).waitFor(); };
+  await settings(S.p);
+  const offered = (p) => Promise.all([p.getByLabel('Space name', { exact: true }), p.getByPlaceholder('Add a person by name'), p.getByRole('button', { name: /^More for / })].map((l) => l.count()));
+  ok((await offered(S.p)).join() === '0,0,0' && await S.p.getByText('2 of 4 people on Free').isVisible() && await S.p.getByRole('button', { name: 'Leave space', exact: true }).isVisible(), 'the invited person sees who is in the space and can leave it; its name and its people are not theirs to change');
+  await settings(A.p);
+  ok((await offered(A.p)).join() === '1,1,1', 'the owner can change both');
+  await A.p.getByLabel('Space name', { exact: true }).fill('Couple at home');
+  await A.p.getByRole('button', { name: 'Save name' }).click();
+  await until(async () => (await S.p.getByRole('heading', { name: 'Couple at home' }).count()) > 0, 'the new name reaches the other person');
+  ok((await alex.c.from('spaces').select('id').eq('id', couple.id).eq('name', 'Couple at home')).data.length === 1, 'the owner gives the same space a new name, and it reaches the other person');
+  await A.p.getByRole('button', { name: /^Tasks/ }).click();
+
   // Offline queue: A goes offline, edits, comes back.
   await A.ctx.setOffline(true);
   await A.p.getByRole('textbox', { name: 'Add task', exact: true }).fill('Water plants');
@@ -188,12 +201,24 @@ async function device(b, session, errors) {
   await kept.click();
   await C.p.getByRole('button', { name: /^Shopping/ }).click();
   await C.p.getByText('climbing chalk', { exact: true }).waitFor();
+  const friends = C.p.url();
   ok((await alex.c.from('shopping_items').select('id').eq('title', 'climbing chalk')).data.length === 0, 'with everything in it, and nothing of it in the account');
+  // The line drops right after the server made the space: the answer never arrives (WCW-235).
+  let answers = 0;
+  await C.ctx.route('**/rest/v1/rpc/save_space', async (route) => {
+    const response = await route.fetch();
+    if (response.ok() && ++answers === 1) return route.abort('connectionreset');
+    return route.fulfill({ response });
+  });
   await C.p.goto(`${B}/app/space?id=${flatId}&tab=people`, { waitUntil: 'networkidle' });
   await C.p.getByRole('button', { name: /Space settings/ }).click();
   await C.p.getByRole('button', { name: 'Delete space', exact: true }).click();
   await C.p.getByRole('alertdialog').getByRole('button', { name: 'Delete space' }).click();
-  await until(async () => (await alex.c.from('shopping_items').select('id, spaces(name)').eq('title', 'climbing chalk')).data[0]?.spaces?.name === 'Friends', 'the space goes up once another one is gone');
+  const made = async () => (await alex.c.from('spaces').select('id').eq('name', 'Friends')).data;
+  await until(async () => (await made()).length === 1 && answers === 1, 'the space goes up once another one is gone');
+  await C.p.evaluate(() => window.dispatchEvent(new Event('online'))); // the line is back
+  await until(async () => (await alex.c.from('shopping_items').select('id, spaces(name)').eq('title', 'climbing chalk')).data[0]?.spaces?.name === 'Friends', 'with everything in it');
+  ok(answers === 2 && (await made()).length === 1 && (await made())[0].id === new URL(friends).searchParams.get('id'), 'the answer got lost: the next try finds the space, there is no second one, and it is at the address it had on this phone');
   await until(async () => (await C.p.getByRole('link', { name: /Friends/ }).count()) === 1 && (await C.p.getByText('Only on this device').count()) === 0, 'the list no longer says it is only on this device');
   ok(true, 'once another shared space is deleted it goes into the account by itself, with everything in it');
 

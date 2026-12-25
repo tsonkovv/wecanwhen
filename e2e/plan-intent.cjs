@@ -14,7 +14,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
 const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
 const U = '00000000-0000-4000-8000-000000000001';
 const PERSONAL = '00000000-0000-4000-8000-0000000000c1';
-const HOME = '00000000-0000-4000-8000-0000000000c2';
+const PAT_THERE = '00000000-0000-4000-8000-0000000000d2'; // Pat's row in the new space
 
 const COPY = {
   en: {
@@ -55,7 +55,7 @@ async function context(b, lang, form) {
     if (path === '/auth/v1/user') return json(route, user);
     if (path.startsWith('/auth/v1/')) return json(route, {}, 404);
     if (path === '/functions/v1/billing-checkout') { st.checkout++; return json(route, {}, 500); }
-    if (path === '/rest/v1/rpc/create_space') { st.created = JSON.parse(r.postData()); return json(route, HOME); }
+    if (path === '/rest/v1/rpc/save_space') { st.created = JSON.parse(r.postData()); return json(route, PAT_THERE); }
     if (path === '/rest/v1/rpc/billing_founding_status') return json(route, { ends: '2027-03-31', annual_sold: 0, annual_cap: 1000, annual_open: true, lifetime_sold: 3, lifetime_cap: 300, lifetime_open: true, lifetime_early_cap: 100 });
     if (path === '/rest/v1/rpc/space_billing_status') {
       const id = JSON.parse(r.postData()).p_space;
@@ -67,17 +67,17 @@ async function context(b, lang, form) {
       const table = path.split('/').pop();
       if (r.method() !== 'GET') return json(route, []);
       if (table === 'space_members' && u.searchParams.get('select')?.includes('spaces!inner')) {
-        return json(route, st.created ? [{ role: 'owner', spaces: { id: HOME, name: spaceName(), kind: st.created.p_kind, archived_at: null } }] : []);
+        return json(route, st.created ? [{ role: 'owner', spaces: { id: st.created.p_id, name: spaceName(), kind: st.created.p_kind, archived_at: null } }] : []);
       }
       const rows = {
         profiles: { id: U, display_name: 'Pat', currency: 'EUR' },
         spaces: [
           { id: PERSONAL, name: 'Personal', kind: 'personal', owner_id: U, created_at: '2026-12-20T08:00:00Z' },
-          ...(st.created ? [{ id: HOME, name: spaceName(), kind: st.created.p_kind, owner_id: U, created_at: '2026-12-20T08:01:00Z' }] : []),
+          ...(st.created ? [{ id: st.created.p_id, name: spaceName(), kind: st.created.p_kind, owner_id: U, created_at: '2026-12-20T08:01:00Z' }] : []),
         ],
         space_members: [
           { id: '00000000-0000-4000-8000-0000000000d1', space_id: PERSONAL, user_id: U, display_name: 'Pat', role: 'owner' },
-          ...(st.created ? [{ id: '00000000-0000-4000-8000-0000000000d2', space_id: HOME, user_id: U, display_name: 'Pat', role: 'owner' }] : []),
+          ...(st.created ? [{ id: PAT_THERE, space_id: st.created.p_id, user_id: U, display_name: 'Pat', role: 'owner' }] : []),
         ],
       };
       const data = rows[table];

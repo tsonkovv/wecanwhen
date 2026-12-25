@@ -784,6 +784,7 @@ function People({ sp }: { sp: Space }) {
   const [name, setName] = useState(sp.name);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [removing, setRemoving] = useState<{ id: string; name: string } | null>(null);
+  /** Somebody else runs this space: its name and who is in it are theirs to change (the database refuses anybody else), I can leave (WCW-238). */
   const leaving = linked && sp.owner !== ME;
   const toast = useToast();
   // The server refuses to delete a space with a live Pro subscription (billing
@@ -812,10 +813,11 @@ function People({ sp }: { sp: Space }) {
       setErr(x instanceof InviteError ? x.message : tr("Couldn’t create an invite link. Check your connection."));
     }
   };
+  const mayRemove = (id: string) => id !== ME && !leaving;
   // Same menu as every other row (WCW-069): no loose remove icon.
   const memberActions = (id: string): ItemAction[] => {
     const m = sp.members.find((x) => x.id === id);
-    if (!m || m.id === ME) return [];
+    if (!m || !mayRemove(m.id)) return [];
     return [{ id: "remove", label: tr("Remove from space"), short: tr("Remove"), confirms: true, icon: "x", isDestructive: true, onSelect: () => { const why = memberRemovalBlock(s, sp.id, m.id); setErr(why ?? ""); if (!why) setRemoving({ id: m.id, name: m.name }); } }];
   };
   return (
@@ -827,15 +829,15 @@ function People({ sp }: { sp: Space }) {
             <ListItem
               key={m.id}
               itemKey={m.id}
-              {...(m.id !== ME ? holdKey(m.id) : {})}
-              swipe={m.id !== ME ? swipeFor(m.id, memberActions(m.id)) : undefined}
+              {...(mayRemove(m.id) ? holdKey(m.id) : {})}
+              swipe={mayRemove(m.id) ? swipeFor(m.id, memberActions(m.id)) : undefined}
               startContent={<Face s={s} id={m.id} tooltip={false} />}
               label={<Text weight="semibold">{m.id === ME ? (s.profile.name.trim() ? tr("{name} (you)", { name: s.profile.name.trim() }) : trc("person", "You")) : m.name}</Text>}
               description={m.id === sp.owner ? tr("Owner") : m.account ? tr("Member") : linked ? tr("Not joined yet") : tr("Member")}
               endContent={
                 <HStack gap={1}>
                   {linked && m.id !== ME && !m.account && sp.owner === ME && <Button variant="secondary" label={tr("Invite")} onClick={() => invite(m.id, m.name)} />}
-                  {m.id !== ME && <MoreButton label={tr("More for {title}", { title: m.name })} actions={memberActions(m.id)} />}
+                  {mayRemove(m.id) && <MoreButton label={tr("More for {title}", { title: m.name })} actions={memberActions(m.id)} />}
                 </HStack>
               }
             />
@@ -843,12 +845,14 @@ function People({ sp }: { sp: Space }) {
         </List>
         </HoldMenu>
       </Card>
-      <QuickAdd
-        label={tr("Add a person")}
-        placeholder={tr("Add a person by name")}
-        description={peopleLine}
-        onAdd={(v) => { try { actions.addMember(sp.id, v); setErr(""); } catch (x) { setErr(x instanceof ActionError ? x.message : tr("Couldn’t add.")); if (showUpgrade) offerPro("limit", sp.id, 300); } }}
-      />
+      {leaving ? <Text type="supporting" color="secondary">{peopleLine}</Text> : (
+        <QuickAdd
+          label={tr("Add a person")}
+          placeholder={tr("Add a person by name")}
+          description={peopleLine}
+          onAdd={(v) => { try { actions.addMember(sp.id, v); setErr(""); } catch (x) { setErr(x instanceof ActionError ? x.message : tr("Couldn’t add.")); if (showUpgrade) offerPro("limit", sp.id, 300); } }}
+        />
+      )}
       <ProStatusLine spaceId={sp.id} />
       {err && <Banner status="error" title={err} />}
       {showUpgrade && (
@@ -877,10 +881,12 @@ function People({ sp }: { sp: Space }) {
 
       {/* Rarely needed, so out of the way like More details on the forms (WCW-069). */}
       <GlideCard padding={4}>
-        <Collapsible animatedLayout={glide} defaultIsOpen={false} trigger={<VStack gap={0.5}><Text weight="semibold">{tr("Space settings")}</Text><Text type="supporting" color="secondary">{leaving ? tr("Name, leave space") : tr("Name, delete space")}</Text></VStack>}>
+        <Collapsible animatedLayout={glide} defaultIsOpen={false} trigger={<VStack gap={0.5}><Text weight="semibold">{tr("Space settings")}</Text><Text type="supporting" color="secondary">{leaving ? tr("Leave space") : tr("Name, delete space")}</Text></VStack>}>
           <VStack gap={4} paddingBlockStart={3}>
-            <TextInput label={tr("Space name")} value={name} onChange={setName} width="100%" onEnter={() => name.trim() && name.trim() !== sp.name && actions.renameSpace(sp.id, name.trim())} />
-            {name.trim() && name.trim() !== sp.name && (
+            {!leaving && (
+              <TextInput label={tr("Space name")} value={name} onChange={setName} width="100%" onEnter={() => name.trim() && name.trim() !== sp.name && actions.renameSpace(sp.id, name.trim())} />
+            )}
+            {!leaving && name.trim() && name.trim() !== sp.name && (
               <span className="quick-chip"><Button variant="primary" label={tr("Save name")} width="100%" onClick={() => { haptic("success"); actions.renameSpace(sp.id, name.trim()); }} /></span>
             )}
             {/* Download this space (WCW-206): JSON of what this device holds for it, nothing uploaded */}

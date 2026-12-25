@@ -22,15 +22,14 @@ function latestConstant(fn: string): { value: number; file: string } {
   return found;
 }
 
-/** Every `active_owned_count(...) >= N` in the newest migration that has any. */
-function latestOwnedCaps(): { values: number[]; file: string } {
-  let found: { values: number[]; file: string } | null = null;
-  for (const f of files) {
-    const values = [...strip(readFileSync(`${DIR}/${f}`, "utf8")).matchAll(/active_owned_count\([^)]*\)\s*>=\s*(\d+)/g)].map((m) => Number(m[1]));
-    if (values.length) found = { values, file: f };
-  }
-  if (!found) throw new Error("no owned-space check found");
-  return found;
+/** Every `active_owned_count(...) >= N`, by function: only the newest definition of each counts. */
+function ownedCaps(): Record<string, number[]> {
+  const bodies = new Map<string, string>();
+  for (const f of files)
+    for (const m of strip(readFileSync(`${DIR}/${f}`, "utf8")).matchAll(/create\s+(?:or\s+replace\s+)?function\s+([\w.]+)\s*\([\s\S]*?\$\$([\s\S]*?)\$\$/gi)) bodies.set(m[1], m[2]);
+  return Object.fromEntries([...bodies]
+    .map(([fn, body]) => [fn, [...body.matchAll(/active_owned_count\([^)]*\)\s*>=\s*(\d+)/g)].map((m) => Number(m[1]))] as const)
+    .filter(([, values]) => values.length));
 }
 
 describe("PLAN_LIMITS matches the server", () => {
@@ -44,8 +43,7 @@ describe("PLAN_LIMITS matches the server", () => {
     expect(latestConstant("pro_cap").value).toBe(PLAN_LIMITS.pro.membersPerSharedSpace);
   });
   it("Free: shared spaces you run = every active_owned_count check", () => {
-    const { values, file } = latestOwnedCaps();
-    expect(values.length, file).toBeGreaterThanOrEqual(3); // create, insert trigger, restore
-    for (const v of values) expect(v, file).toBe(PLAN_LIMITS.free.ownedSharedSpaces);
+    const own = [PLAN_LIMITS.free.ownedSharedSpaces];
+    expect(ownedCaps()).toEqual({ "public.save_space": own, "private.guard_unarchive": own, "public.transfer_ownership": own });
   });
 });
