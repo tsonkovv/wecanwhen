@@ -3713,5 +3713,12 @@
   "A name is enough, they don’t need the app. We’ll add them to {space}.": "Stačí jméno, aplikaci nepotřebují. Přidáme je do prostoru {space}.",
   "Add and share the receipt": "Přidat a poslat účtenku",
   "Pick the space to split it in.": "Vyber prostor, ve kterém výdaj rozdělíš.",
-  "To split a bill, make a space for the two of you or your group first.": "Aby šel účet rozdělit, vytvoř nejdřív prostor pro dvojici nebo skupinu."
+  "To split a bill, make a space for the two of you or your group first.": "Aby šel účet rozdělit, vytvoř nejdřív prostor pro dvojici nebo skupinu.",
+  "Costs and budget": "Výdaje a rozpočet",
+  "How do I split a bill?": "Jak rozdělím účet?",
+  "Open the space, then Costs, and tap Add a cost. Under “Split the bill?” tap Split. If nobody else is in the space yet, type who with: a name is enough. Once it’s added, tap Share for a small receipt with the amounts and who pays whom.": "Otevři prostor, pak Výdaje a klepni na Přidat výdaj. U „Rozdělit účet?“ klepni na Rozdělit. Když v prostoru ještě nikdo další není, napiš, s kým: stačí jméno. Po přidání klepni na Sdílet a dostaneš malou účtenku s částkami a tím, kdo komu platí.",
+  "split bill share receipt owe pay back dinner restaurant": "rozdělit účet sdílet účtenka dluh vrátit večeře restaurace útrata",
+  "How do I add my own budget category?": "Jak přidám do rozpočtu vlastní kategorii?",
+  "The budget is part of Pro. On the Budget page tap Add several, or add a cost, and then New category: one of your own or a usual one. The month’s total stays as it was. Under Edit you can rename it or take it out.": "Rozpočet je součástí Pro. Na stránce Rozpočet klepni na Přidat více, nebo přidej výdaj, a pak na Nová kategorie: vlastní, nebo jedna z obvyklých. Celková částka na měsíc zůstane stejná. Přes Upravit ji můžeš přejmenovat nebo odebrat.",
+  "budget category own new spending groceries": "rozpočet kategorie vlastní nová útrata potraviny"
 }

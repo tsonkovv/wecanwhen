@@ -3423,5 +3423,12 @@
   "A name is enough, they don’t need the app. We’ll add them to {space}.": "Стига името, приложението не им трябва. Ще ги добавим в пространството {space}.",
   "Add and share the receipt": "Добави и сподели сметката",
   "Pick the space to split it in.": "Избери в кое пространство да разделиш разхода.",
-  "To split a bill, make a space for the two of you or your group first.": "За да разделиш сметка, първо създай пространство за двама или за групата."
+  "To split a bill, make a space for the two of you or your group first.": "За да разделиш сметка, първо създай пространство за двама или за групата.",
+  "Costs and budget": "Разходи и бюджет",
+  "How do I split a bill?": "Как да разделя сметка?",
+  "Open the space, then Costs, and tap Add a cost. Under “Split the bill?” tap Split. If nobody else is in the space yet, type who with: a name is enough. Once it’s added, tap Share for a small receipt with the amounts and who pays whom.": "Отвори пространството, после „Разходи“ и докосни „Добави разход“. При „Делим ли сметката?“ докосни „Раздели“. Ако в пространството още няма друг, напиши с кого: стига името. Щом разходът е добавен, докосни „Сподели“ и получаваш малка сметка със сумите и кой на кого плаща.",
+  "split bill share receipt owe pay back dinner restaurant": "раздели сметка сподели бележка дълг връщане вечеря ресторант",
+  "How do I add my own budget category?": "Как да добавя своя категория в бюджета?",
+  "The budget is part of Pro. On the Budget page tap Add several, or add a cost, and then New category: one of your own or a usual one. The month’s total stays as it was. Under Edit you can rename it or take it out.": "Бюджетът е част от Pro. На страницата „Бюджет“ докосни „Добави няколко“ или добави разход, а после „Нова категория“: своя или някоя от обичайните. Общата сума за месеца остава същата. През „Редактирай“ можеш да я преименуваш или махнеш.",
+  "budget category own new spending groceries": "бюджет категория своя нова разходи храна"
 }

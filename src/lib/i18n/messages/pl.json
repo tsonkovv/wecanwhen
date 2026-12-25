@@ -3713,5 +3713,12 @@
   "A name is enough, they don’t need the app. We’ll add them to {space}.": "Wystarczy imię, aplikacja nie jest potrzebna. Dodamy je do przestrzeni {space}.",
   "Add and share the receipt": "Dodaj i wyślij paragon",
   "Pick the space to split it in.": "Wybierz przestrzeń, w której podzielisz koszt.",
-  "To split a bill, make a space for the two of you or your group first.": "Aby podzielić rachunek, utwórz najpierw przestrzeń dla pary lub grupy."
+  "To split a bill, make a space for the two of you or your group first.": "Aby podzielić rachunek, utwórz najpierw przestrzeń dla pary lub grupy.",
+  "Costs and budget": "Koszty i budżet",
+  "How do I split a bill?": "Jak podzielić rachunek?",
+  "Open the space, then Costs, and tap Add a cost. Under “Split the bill?” tap Split. If nobody else is in the space yet, type who with: a name is enough. Once it’s added, tap Share for a small receipt with the amounts and who pays whom.": "Otwórz przestrzeń, potem Koszty i stuknij Dodaj koszt. Przy „Podzielić rachunek?” stuknij Podziel. Jeśli w przestrzeni nie ma jeszcze nikogo innego, wpisz, z kim: wystarczy imię. Po dodaniu stuknij Udostępnij, a dostaniesz mały paragon z kwotami i tym, kto komu płaci.",
+  "split bill share receipt owe pay back dinner restaurant": "podzielić rachunek udostępnić paragon dług oddać kolacja restauracja",
+  "How do I add my own budget category?": "Jak dodać własną kategorię do budżetu?",
+  "The budget is part of Pro. On the Budget page tap Add several, or add a cost, and then New category: one of your own or a usual one. The month’s total stays as it was. Under Edit you can rename it or take it out.": "Budżet jest częścią Pro. Na stronie Budżet stuknij Dodaj kilka albo dodaj koszt, a potem Nowa kategoria: własna albo jedna z typowych. Kwota na miesiąc się nie zmienia. Przez Edytuj zmienisz jej nazwę albo ją usuniesz.",
+  "budget category own new spending groceries": "budżet kategoria własna nowa wydatki zakupy"
 }

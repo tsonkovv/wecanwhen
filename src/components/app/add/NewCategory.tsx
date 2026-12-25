@@ -61,7 +61,7 @@ export function NewCategoryField({ value, onChange, onClose, onEnter, lines, kin
     <VStack gap={2}>
       <HStack gap={2} vAlign="end">
         <TextInput label={tr("New category")} value={value.name} onChange={(name) => onChange({ name })} placeholder={tr("Name")} autoComplete="off" enterKeyHint="done" onKeyDown={(e) => { if (e.key !== "Enter") return; e.preventDefault(); if (onEnter) onEnter(); else e.currentTarget.blur(); }} width="100%" hasAutoFocus />
-        {end}
+        {end && <span className="no-shrink">{end}</span>}
         <IconButton label={tr("Remove {card}", { card: tr("New category") })} variant="ghost" icon={<Icon icon={glyph("x")} />} onClick={() => { haptic("tap"); onClose(); }} />
       </HStack>
       {isBlank && missing.length > 0 && <UsualCategories missing={missing} onPick={onChange} />}

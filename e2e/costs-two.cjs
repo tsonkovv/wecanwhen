@@ -57,7 +57,7 @@ async function login(email) {
     await A.getByRole('button', { name: 'Add a cost', exact: true }).first().click();
     await sheet(A).getByLabel('What for').fill('Tea');
     await sheet(A).getByLabel('Amount').fill('120');
-    await sheet(A).getByRole('group', { name: 'Who is it for?' }).getByRole('button', { name: 'My treat' }).click();
+    await sheet(A).getByRole('group', { name: 'Split the bill?' }).getByRole('button', { name: 'My treat' }).click();
     await sheet(A).locator('button[type=submit]').click();
     await until(async () => { const e = await row('Tea'); return e?.treat && e.expense_shares.length === 1; }, 'the treat is saved as a treat, all of it the payer’s');
 
