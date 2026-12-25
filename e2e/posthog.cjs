@@ -311,6 +311,7 @@ async function sent(P, event) {
     await W.p.goto(B + '/app');
     ok(await appCached(W.p) === true, 'the worker has cached all of the app');
     ok(asked.length === 0, 'before a Yes, no analytics file is requested, by the page or the worker');
+    await W.p.goto(B + '/'); // sign-up never asks (WCW-239), the website does
     await consent(W, (k) => k);
     ok(asked.some((a) => a.startsWith('page ')), `after the Yes the page loads them (${[...new Set(asked)].join(', ')})`);
     await W.ctx.close();
