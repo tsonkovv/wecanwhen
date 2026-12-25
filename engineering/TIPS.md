@@ -9,6 +9,10 @@ feature has a way to learn it, and trying it should feel rewarding.
 - Shows once per device, the first time its target is fully on screen and the person
   has paused (1.5 s without a tap or scroll). One tip at a time, at most one every
   90 seconds. Never during the tour, an open menu or the hold spotlight.
+- It waits while the person has something else to do (WCW-243): on a screen that calls
+  `holdConsent()` (`src/lib/posthog.ts`; the People tab, where somebody signs in to invite)
+  and while the analytics question is open. Not shown there means not used up: it comes on
+  the next screen that has the thing.
 - A small card beside the thing, never over it, no scrim: the page stays usable.
   It draws the gesture (TipDemo) and says it in one line. "Got it" or Escape closes it.
 - When the person does it, the feature calls `tipDone(id)`. If the tip is open it says
