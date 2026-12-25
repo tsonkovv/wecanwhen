@@ -91,12 +91,13 @@ describe.skipIf(!DB)("hardening under concurrency (Postgres)", () => {
 
     const joining = await begin(dee);
     await joining.query("select public.claim_invitation($1)", [tok]); // not committed yet
-    const deleting = as(cy, "select public.delete_my_account()");
+    // Expected from the start: the refusal can reach us before the answer to the commit does.
+    const refused = expect(as(cy, "select public.delete_my_account()")).rejects.toThrow(/others use/);
     await sleep(300);
     await joining.query("commit");
     joining.release();
 
-    await expect(deleting).rejects.toThrow(/others use/);
+    await refused;
     expect((await pool.query("select count(*)::int n from public.spaces where id = $1", [space])).rows[0].n).toBe(1);
     expect((await pool.query("select user_id from public.space_members where id = $1", [dee_m])).rows[0].user_id).toBe(dee);
   });
