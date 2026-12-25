@@ -62,8 +62,9 @@ select pg_temp.check('subscription: a member sees who pays and that it renews',
   (select l->>'kind' = 'subscription' and l->>'payer' = 'Ana' and (l->>'renews')::boolean
      and not (l->>'you_pay')::boolean and (l->>'ends_at')::timestamptz > now() + interval '19 days'
    from (select pg_temp.line_as('00000000-0000-0000-0000-0000000001b6')->'line' l) x));
+-- By value: the digits alone can also stand in the end date or in an id.
 select pg_temp.check('subscription: a member never sees the price',
-  (select r->'subscription' = 'null'::jsonb and r::text not like '%499%'
+  (select r->'subscription' = 'null'::jsonb and not jsonb_path_exists(r, '$.** ? (@ == 499)')
    from (select pg_temp.line_as('00000000-0000-0000-0000-0000000001b6') r) x));
 select pg_temp.check('subscription: the payer sees it is theirs and the price',
   (select (r->'line'->>'you_pay')::boolean and (r->'subscription'->>'unit_amount_minor')::int = 499
