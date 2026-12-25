@@ -1,8 +1,10 @@
 /**
  * Who joined a shared space since this device last looked (brain T-056 step 3):
  * the inviter gets a moment when someone accepts. Pure: the caller keeps `seen`
- * (member ids per space) on the device. A space seen for the first time is only
- * recorded, so joining someone else's space never announces the people already in it.
+ * (ids of the members with an account, per space) on the device. A space seen for the
+ * first time is only recorded, so joining someone else's space never announces the people
+ * already in it. A name typed for somebody isn't kept: it would hide them the day they
+ * take that place over from their own phone (WCW-242).
  */
 export type SeenMembers = Record<string, string[]>;
 type SpaceLike = { id: string; name: string; kind: string; members: { id: string; name: string; account?: boolean }[] };
@@ -14,7 +16,7 @@ export function newJoiners(spaces: SpaceLike[], seen: SeenMembers | null, me: st
   const joined: Joined[] = [];
   for (const sp of spaces) {
     if (sp.kind === "personal") continue;
-    next[sp.id] = sp.members.map((m) => m.id);
+    next[sp.id] = sp.members.filter((m) => m.account).map((m) => m.id);
     const before = seen?.[sp.id];
     if (!before) continue;
     const names = sp.members.filter((m) => m.account && !before.includes(m.id) && !me.includes(m.id)).map((m) => m.name.trim()).filter(Boolean);

@@ -1,7 +1,7 @@
 "use client";
 import { OFFER } from "@/lib/domain/offer";
 import { peopleCount, splitWays } from "@/lib/counts";
-import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useGlide } from "@/components/ui/Glide";
 import { SlidingPill } from "@/components/ui/SlidingPill";
@@ -30,6 +30,7 @@ import { Tab, TabList } from "@astryxdesign/core/TabList";
 import { Text } from "@astryxdesign/core/Text";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import { VStack } from "@astryxdesign/core/VStack";
+import { AccountSection } from "@/components/app/AccountSection";
 import { useAdd } from "@/components/app/add/AddSheet";
 import { SpaceBadge } from "@/components/app/SpaceBadge";
 import { ProStatusLine } from "@/components/app/ProStatusLine";
@@ -79,6 +80,7 @@ import { billingEnv } from "@/lib/billing";
 import { useHasPro } from "@/lib/pro";
 import { TrialLine } from "@/components/app/ProExperiment";
 import { ActionError, actions, getState, memberName, memberRemovalBlock, spaceById, spaceMemberCap, useAppState, ME, type Expense, type Poll, type ShopItem, type Space, type State, type Task } from "@/lib/store";
+import { useAccount } from "@/lib/cloud/auth";
 import { createInviteLink, InviteError } from "@/lib/cloud/sync";
 import { withInviteNames } from "@/lib/domain/inviteLink";
 import { inviteMessage } from "@/lib/inviteText";
@@ -90,6 +92,7 @@ import { momentFeel } from "@/lib/moments";
 import { asDate, asTime } from "@/components/ui/dateTypes";
 import { MAX_POLL_OPTIONS, timeLength } from "@/lib/domain/pollSuggest";
 import { spaceLabel } from "@/lib/spaceName";
+import { holdConsent } from "@/lib/posthog";
 import { offerPro } from "@/lib/proTriggers";
 import { useProLine } from "@/lib/proSpaces";
 import { downloadSpace } from "@/lib/spaceExport";
@@ -787,6 +790,8 @@ function People({ sp }: { sp: Space }) {
   /** Somebody else runs this space: its name and who is in it are theirs to change (the database refuses anybody else), I can leave (WCW-238). */
   const leaving = linked && sp.owner !== ME;
   const toast = useToast();
+  // The analytics question waits on this tab: it lay over the sign-in and the invite buttons (WCW-242).
+  useEffect(() => holdConsent(), []);
   // The server refuses to delete a space with a live Pro subscription (billing
   // trigger), so say so here instead of letting the space vanish and come back (WCW-206).
   const proLine = useProLine(sp.id);
@@ -866,9 +871,7 @@ function People({ sp }: { sp: Space }) {
       )}
       {linked ? (
         sp.owner === ME && <Button variant="secondary" label={tr("Invite someone new")} onClick={() => invite()} />
-      ) : cloudEnabled ? (
-        <Text type="supporting" color="secondary">{tr("Sign in under Settings to send invite links, so people can join from their own phones.")}</Text>
-      ) : null}
+      ) : cloudEnabled ? <SignInToInvite /> : null}
       {link && (
         <Card variant="green" padding={4}>
           <VStack gap={2} role="status">
@@ -928,6 +931,30 @@ function People({ sp }: { sp: Space }) {
         onAction={() => { if (removing) { try { actions.removeMember(sp.id, removing.id); } catch (x) { setErr(x instanceof ActionError ? x.message : tr("Couldn’t remove.")); } } setRemoving(null); }}
       />
     </>
+  );
+}
+
+/**
+ * Inviting needs an account, so the sign-in is right here (WCW-242): Today's invite card leads to this
+ * tab, and a sentence that pointed to Settings was where people stopped. Once the account has the space,
+ * the invite buttons take this place.
+ */
+function SignInToInvite() {
+  const { ready, session } = useAccount();
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  // The form opens low on a phone, half under the tab bar: bring it up, ready to type.
+  useEffect(() => {
+    if (!open) return;
+    box.current?.scrollIntoView({ block: "center", behavior: prefersReducedMotion() ? "auto" : "smooth" });
+    box.current?.querySelector<HTMLInputElement>('input[type="email"]')?.focus({ preventScroll: true });
+  }, [open]);
+  if (!ready) return null;
+  return (
+    <VStack gap={3} ref={box}>
+      {!session && <Text type="supporting" color="secondary" textWrap="pretty">{tr("Sign in to send invite links, so people can join from their own phones.")}</Text>}
+      {open || session ? <AccountSection embedded /> : <Button variant="primary" width="100%" label={tr("Sign in with email")} onClick={() => setOpen(true)} />}
+    </VStack>
   );
 }
 
