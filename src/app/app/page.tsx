@@ -112,7 +112,7 @@ export default function TodayPage() {
   const tlSpace = todayHours(s, today, now).space;
   const bSpace = budgetSpace(s);
   // A space nobody has joined yet asks for its people first, also when their name is there already (WCW-242).
-  // Pro for it waits until there is someone to share it with.
+  // Pro for it waits until somebody else is in it, by name or joined.
   const toFill = spaceToFill(s.spaces, ME, s.activeSpaceId, prefs.inviteHidden, cloudEnabled);
   const withCompany = (id: string) => hasCompany(s.spaces.find((x) => x.id === id)?.members ?? []);
   const locked = !proAsks ? [] : shown.flatMap((w): { w: Widget; sp: { id: string; name: string; kind: string }; what: string }[] =>
@@ -166,9 +166,10 @@ export default function TodayPage() {
       <SpaceFilter s={s} />
       {/* A failed renewal, for the person who pays only (WCW-D117). */}
       <PaymentProblems />
-      {toFill && <InviteFirst spaceId={toFill.id} spaceName={spaceLabel(toFill)} kind={toFill.kind} />}
-      {/* Calendar import (WCW-198): after the invite ask, never in front of it. */}
-      {!toFill && <ImportPrompt markedTime={proAsks} />}
+      {toFill && <InviteFirst key={toFill.id} spaceId={toFill.id} spaceName={spaceLabel(toFill)} kind={toFill.kind} />}
+      {/* Calendar import (WCW-198): after the invite ask, never in front of it. A name in the space is enough for it:
+          setup promises it "after setup", not once the other person has joined (WCW-242). */}
+      {(!toFill || withCompany(toFill.id)) && <ImportPrompt markedTime={proAsks} />}
       {COSTS_TOGETHER && <ThanksCard s={s} today={today} />}
       {SIMPLIFY ? (
         <>

@@ -952,7 +952,7 @@ function SignInToInvite() {
   if (!ready) return null;
   return (
     <VStack gap={3} ref={box}>
-      <Text type="supporting" color="secondary" textWrap="pretty">{tr("Sign in to send invite links, so people can join from their own phones.")}</Text>
+      {!session && <Text type="supporting" color="secondary" textWrap="pretty">{tr("Sign in to send invite links, so people can join from their own phones.")}</Text>}
       {open || session ? <AccountSection embedded /> : <Button variant="primary" width="100%" label={tr("Sign in with email")} onClick={() => setOpen(true)} />}
     </VStack>
   );

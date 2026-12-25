@@ -92,8 +92,21 @@ const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
     const card = q.getByTestId('invite-first');
     await card.getByText('Bring your people into Couple').waitFor();
     ok(true, 'without an account: Today asks to invite, also with the partner there by name');
+    await q.getByTestId('import-prompt').waitFor();
+    const order = await q.evaluate(() => !!(document.querySelector('[data-testid=invite-first]').compareDocumentPosition(document.querySelector('[data-testid=import-prompt]')) & Node.DOCUMENT_POSITION_FOLLOWING));
+    ok(order, 'and the calendar import that setup promises is still there, below it');
+    // Two spaces nobody has joined: closing the first card shows the second one, and Undo brings the first back.
+    await q.evaluate(() => { const d = JSON.parse(localStorage.getItem('wcw-data-v1')); d.spaces.push({ id: 'flat', name: 'Flat', kind: 'household', owner: 'me', createdAt: Date.now() + 1000, members: [{ id: 'me', name: 'Pat' }, { id: 'noor', name: 'Noor' }] }); localStorage.setItem('wcw-data-v1', JSON.stringify(d)); });
+    await q.reload({ waitUntil: 'networkidle' });
+    const open = (space) => q.waitForFunction((n) => { const el = document.querySelector('[data-testid=invite-first]'); if (!el?.textContent.includes(n)) return false; const r = el.getBoundingClientRect(); return el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)); }, `Bring your people into ${space}`, { timeout: 8000 }).then(() => true, () => false);
+    ok(await open('Couple'), 'two spaces nobody has joined: the older one asks first');
+    await card.getByRole('button', { name: 'Hide this card' }).click();
+    ok(await open('Flat'), 'closed with the X: the other space asks, in full view');
+    await q.getByRole('button', { name: 'Undo' }).last().click();
+    ok(await open('Couple'), 'and Undo brings the first one back');
     await card.getByRole('link', { name: 'Invite people' }).click();
     await q.waitForURL(/tab=people/);
+    await q.waitForTimeout(700); // the page change has settled: a click during it scrolls the page by itself
     await q.getByRole('button', { name: 'Sign in with email' }).click();
     const email = q.locator('main input[type="email"]');
     await email.waitFor();

@@ -5,13 +5,15 @@
  * for that space until there is someone to share Pro with.
  * Pure: no React, no storage.
  */
-type SpaceLike = { id: string; name: string; kind: string; owner: string; members: readonly { id: string; /** has joined with an account */ account?: boolean }[]; createdAt: number };
+type SpaceLike = { id: string; name: string; kind: string; owner: string; members: readonly { id: string; name?: string; /** has joined with an account */ account?: boolean }[]; createdAt: number };
 
 /**
  * The shared space Today should ask you to fill, or null. Follows the space filter when one is picked.
  * Spaces in `hidden` were closed with the card's X (WCW-090) and are skipped.
  * With `canJoin` (a build with accounts) a name you typed for somebody isn't enough: they are in once
  * they have joined from their own phone (WCW-242). Without accounts, names are all a planner can have.
+ * When both of you kept the same week, each has a space with the other's name in it. Whoever joined the
+ * other's space is together with them already, so their own copy asks for nobody.
  */
 export function spaceToFill<S extends SpaceLike>(
   spaces: readonly S[],
@@ -21,8 +23,11 @@ export function spaceToFill<S extends SpaceLike>(
   canJoin = false,
 ): S | null {
   const others = (x: S) => x.members.filter((m) => m.id !== me && (!canJoin || m.account)).length;
+  const key = (name = "") => name.trim().toLowerCase();
+  const withMe = new Set(canJoin ? spaces.filter((x) => x.kind !== "personal" && x.owner !== me).flatMap((x) => x.members.filter((m) => m.id !== me && m.account).map((m) => key(m.name))) : []);
+  const leftOver = (x: S) => x.members.length > 1 && x.members.every((m) => m.id === me || withMe.has(key(m.name)));
   const lone = spaces
-    .filter((x) => x.kind !== "personal" && x.owner === me && !others(x) && !hidden.includes(x.id))
+    .filter((x) => x.kind !== "personal" && x.owner === me && !others(x) && !leftOver(x) && !hidden.includes(x.id))
     .sort((a, b) => a.createdAt - b.createdAt);
   if (activeId) return lone.find((x) => x.id === activeId) ?? null;
   return lone[0] ?? null;

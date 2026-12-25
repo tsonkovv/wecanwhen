@@ -685,6 +685,10 @@ function Result({ t, code, reveal, onAdd }: { t: Together; code: string; reveal:
   const [owes] = useState(() => t.people.findIndex((p) => sameName(p.name, savedName())) > 0 && !loadSent().some((x) => x.key === linkKey(t)));
   const [sentBack, setSentBack] = useState(false);
   const [backStatus, setBackStatus] = useState("");
+  // For whoever sent the link the one step here is the calendar: on a small phone the analytics question lay over it (WCW-242).
+  // The answer opened in the tab the link was made in keeps this component: it starts once there is a best bet.
+  const bestRef = useRef<HTMLElement>(null);
+  useConsentAside(bestRef, !solo && best.length > 0 && !owes && !planned);
 
   // WCW-193: the overlap itself on screen (PostHog only, after consent; the counter has result_* steps).
   const hasOverlap = v.kind !== "none" && v.kind !== "solo";
@@ -738,7 +742,7 @@ function Result({ t, code, reveal, onAdd }: { t: Together; code: string; reveal:
       <h1 ref={headRef} tabIndex={-1} className={reveal ? "ft-pop" : undefined}>{verdictText(v, span)}</h1>
       {best.length > 0 && (
         // P0-1: the best bet comes first, with the one tap that makes it a plan; sign-up waits until after.
-        <section className="ft-bestbet" aria-labelledby="ft-best" data-testid="best-bet">
+        <section ref={bestRef} className="ft-bestbet" aria-labelledby="ft-best" data-testid="best-bet">
           <p className="ft-kicker" id="ft-best">{tr("Best bet")}</p>
           <p className="ft-bestbet-when">{windowLabel(days, best[0])}{ranked[0]?.votes ? ` · ${ranked[0].text}` : ""}</p>
           {/* Simplify item 12 (WCW-185): the countdown lives on Today and here, nowhere else. */}

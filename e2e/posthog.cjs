@@ -241,6 +241,7 @@ async function sent(P, event) {
     // Live check of 0.5.65/0.5.66 (WCW-214): the question must never lie over "Keep it" under the result, wherever
     // the scroll stops. Before the fix the button was fully under the card as soon as it came on screen.
     const answer = await S.p.getByRole('textbox', { name: csT['Link'], exact: true }).inputValue();
+    let back = '';
     for (const [w, h] of [[1280, 900], [768, 1024], [390, 664], [320, 568]]) for (const lang of ['en', 'cs', 'uk', 'bg']) {
       const dict = lang === 'en' ? {} : JSON.parse(fs.readFileSync(path.join(__dirname, `../src/lib/i18n/messages/${lang}.json`), 'utf8'));
       const kt = (x) => dict[x] || x;
@@ -254,6 +255,7 @@ async function sent(P, event) {
       await k.locator('button.ft-cell').nth(6).click();
       await k.getByRole('button', { name: kt('Show our overlap') }).click();
       const card = k.getByTestId('analytics-consent');
+      back ||= await k.getByRole('textbox', { name: kt('Link'), exact: true }).inputValue();
       await k.getByRole('textbox', { name: kt('Link'), exact: true }).evaluate((el) => el.dispatchEvent(new ClipboardEvent('copy', { bubbles: true })));
       await card.waitFor();
       await settle(k, 500);
@@ -292,6 +294,27 @@ async function sent(P, event) {
       await settle(k, 900);
       ok(!(await card.count()), `${lang} ${w}x${h}: no analytics question over the sign-in where you invite`);
       await K.close();
+    }
+    // WCW-242 (live check of 0.7.2): the sender opens what came back. On a phone of 320 px the question covered the
+    // calendar button. In the tab the link was made in only the # changes; from a chat it is a new page.
+    for (const [width, height] of [[320, 553], [390, 664]]) {
+      const A = await phone(b, 'en-GB');
+      await A.p.setViewportSize({ width, height });
+      await A.p.goto(B + '/t');
+      await A.p.locator('form.ft-form').waitFor();
+      await A.p.locator('button.ft-cell').nth(6).click();
+      await A.p.getByLabel('Your name').fill('Ana');
+      await A.p.getByRole('button', { name: 'Get my link' }).click();
+      await A.p.getByRole('button', { name: 'Send the link' }).waitFor();
+      for (const way of ['the same tab', 'a new page']) {
+        if (way === 'a new page') await A.p.goto('about:blank');
+        await A.p.goto(back);
+        const plan = A.p.getByRole('button', { name: 'Plan it: add to my calendar' });
+        await plan.waitFor();
+        await settle(A.p, 1200);
+        ok(await plan.evaluate((el) => { const r = el.getBoundingClientRect(); return el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)); }), `the sender's result at ${width}x${height}, ${way}: nothing lies over the calendar button`);
+      }
+      await A.ctx.close();
     }
     // WCW-239: signing up and joining by an invite are never under the question either.
     for (const [w, h] of [[390, 664], [320, 553]]) for (const [url, what] of [['/app', 'sign-up'], ['/app/join#t=testtoken123', 'joining']]) {
