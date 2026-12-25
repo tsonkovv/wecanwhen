@@ -24,7 +24,7 @@ Scripts (`npm run …` where listed): `build:release` (next build → `stamp-rel
 4. The run tests everything again (about 35 minutes), publishes, tags, and writes the GitHub Release (notes + `wecanwhen-site-vX.Y.Z.zip`).
 5. Put it on the site: Hostinger holds a Git clone of `release`, so run *Deploy website Git repository* (Hostinger connector `hosting_git_deploy-website-repository`: domain, this repository's HTTPS address, branch `release`, no directory). It pulls within seconds. Then run *Production monitor*.
 6. With `wait_for_live` on, the *live* job waits up to 15 minutes for https://wecanwhen.app/version.json to report the new version, then runs the smoke test and the browser check. Green = done.
-7. Founder phone check when the release touched install, icons or offline behaviour: open the installed app → “A new version of WeCanWhen is ready” → **Update** → data still there.
+7. Founder phone check when the release touched install, icons or offline behaviour: open the installed app → data still there, and the new version's number at the foot of Settings. If “A new version of WeCanWhen is ready” shows (the app was still open, or the connection slow), tap **Update** first.
 
 If the pull is not possible, deploy the archive (*Manual deploy*) instead.
 
@@ -74,6 +74,7 @@ Whichever option deploys, the *live* job only goes green when the site serves th
 - The service worker never touches on-device data, and the guard fails a build whose `sw.js` mentions `localStorage` or deletes IndexedDB.
 - The manifest `id` (`/app`) and `scope` (`/`) must never change: changing them makes phones treat it as a different app (reinstall, data left behind). The guard and the smoke test enforce both.
 - `e2e/update.cjs` proves the whole path in CI on every PR: install, create data, publish a new worker, update, data byte-identical, old caches gone, an unvisited page works offline; then the same for a rollback.
+- Opened after a release, the app is usually the new version already, because pages come from the network first. Then there is nothing to offer: the page sees that the waiting worker is of its own release, and that worker takes over by itself, without the card and without loading anything again (WCW-231, `e2e/update-fresh.cjs`). The card is for a page that still is the older version (left open, or opened from the device's own copy on a slow connection), and for two open windows, because a takeover loads an older window again.
 
 ## Data safety
 ### On-device data (today)

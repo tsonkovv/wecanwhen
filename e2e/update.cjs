@@ -7,6 +7,7 @@
  *  - drops the previous release's caches and still works offline afterwards,
  *    including pages never opened before the update;
  *  - does the same when the server rolls back to the earlier sw.js.
+ * That is a page that was left open. One that is opened after a release: e2e/update-fresh.cjs.
  * Usage: node e2e/update.cjs [outDir]
  */
 const { chromium, devices } = require('playwright');
@@ -25,7 +26,11 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
   const { server, url: B } = await startServer(dir);
   const swFile = path.join(dir, 'sw.js');
   const original = fs.readFileSync(swFile, 'utf8');
-  const v1 = original.match(/const VERSION = "([^"]+)";/)[1];
+  // Every page here is this build's, and a page isn't offered the release it already is (WCW-231). So the
+  // releases that come and go have names of their own, as they have for a page that was left open.
+  const release = (version) => original.replace(/const VERSION = "[^"]+";/, `const VERSION = "${version}";`);
+  const v1 = '0.0.1-1111111111111111', v2 = '0.0.2-2222222222222222';
+  fs.writeFileSync(swFile, release(v1));
 
   const b = await chromium.launch();
   const ctx = await quiet(b, { ...devices['iPhone 13'] });
@@ -73,9 +78,8 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
     await ctx.setOffline(false);
   }
 
-  const v2 = `${v1}-next`;
-  await publishAndUpdate(original.replace(`"${v1}"`, `"${v2}"`), v2, 'release 2');
-  await publishAndUpdate(original, v1, 'rollback to release 1');
+  await publishAndUpdate(release(v2), v2, 'release 2');
+  await publishAndUpdate(release(v1), v1, 'rollback to release 1');
 
   // You → About this version shows the release.
   await p.goto(B + '/app/you');

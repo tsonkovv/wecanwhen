@@ -64,17 +64,29 @@ export function diagnosticsReport(swVersion: string | null): string {
   ].join("\n");
 }
 
-/** Asks the active service worker for its version (stamped at build time). */
-export function serviceWorkerVersion(): Promise<string | null> {
-  const ctl = typeof navigator !== "undefined" ? navigator.serviceWorker?.controller : null;
-  if (!ctl) return Promise.resolve(null);
+/** Asks a service worker something it answers on a port; null when it hasn't after a second. */
+export function askWorker(worker: ServiceWorker, type: string): Promise<unknown> {
   return new Promise((resolve) => {
     const ch = new MessageChannel();
     const t = setTimeout(() => resolve(null), 1000);
     ch.port1.onmessage = (ev) => {
       clearTimeout(t);
-      resolve(String(ev.data));
+      resolve(ev.data);
     };
-    ctl.postMessage({ type: "GET_VERSION" }, [ch.port2]);
+    worker.postMessage({ type }, [ch.port2]);
   });
 }
+
+/** Asks a service worker, the active one if none is given, for its version (stamped at build time). */
+export async function serviceWorkerVersion(worker?: ServiceWorker): Promise<string | null> {
+  const sw = worker ?? (typeof navigator !== "undefined" ? navigator.serviceWorker?.controller : null);
+  const version = sw ? await askWorker(sw, "GET_VERSION") : null;
+  return version == null ? null : String(version);
+}
+
+/**
+ * Whether a service worker is of the release this page runs. The worker's version is the
+ * release's own plus what its files add up to: "0.7.0-9896da63b6bb82bc" (scripts/stamp-release.mjs).
+ */
+export const isThisRelease = (worker: string | null, page: string = APP_VERSION) =>
+  !!worker && /-[0-9a-f]{16}$/.test(worker) && worker.slice(0, -17) === page;
