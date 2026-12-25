@@ -25,6 +25,19 @@ Billing lifecycle tests (Vitest, `supabase/tests/*.test.ts`) need a running data
 
 Security advisor: intentional warnings for `create_space`, `save_space`, `create_invitation` and `claim_invitation`. These are `SECURITY DEFINER` functions callable by signed-in users. Each checks the caller's rights itself, and the test suite covers each one.
 
+## What the app keeps in the browser (`src/lib/store.ts`, `src/lib/cloud/sync.ts`)
+The app works on its own copy and syncs when it can. Every window of the app on the device shares these:
+
+| Key | What is in it |
+| --- | --- |
+| `wcw-data-v1` | the data |
+| `wcw-outbox-v1` | changes that wait to go up, each marked with when and in which window it was made |
+| `wcw-outbox-held-v1` | changes the server didn't take, kept on this device (WCW-D144) |
+| `wcw-outbox-done-v1` | ids of what was dealt with in the last minute, so that no window sends it again (WCW-D146) |
+| `wcw-sync-awake` | a time: the window that syncs just now is awake (WCW-D146) |
+
+Before you change any of them in code, read what is stored (`latestState()`, `reread()`, `catchUp()`): another window may have been there. The rules are WCW-D52, D144, D145 and D146; two windows are tested in `src/lib/cloud/sync.test.ts` and `e2e/two-windows.cjs`.
+
 ## Sign-in (client: PR #10, `src/lib/cloud/`)
 Email **one-time code** (`signInWithOtp` → `verifyOtp`, type `email`). We use a code rather than a magic link because a link opens in Safari, outside the installed iPhone app, so the person would not end up signed in inside the app.
 

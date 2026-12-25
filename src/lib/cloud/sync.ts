@@ -5,6 +5,8 @@
  * outbox, uploaded in order when online, and the device then pulls the
  * spaces it belongs to. Realtime changes from other members trigger a pull.
  * Row-level security in the database decides what each account may see/do.
+ * Several windows of the app on one device share the data and the outbox and
+ * take turns, one cycle at a time (WCW-233).
  */
 import { useSyncExternalStore } from "react";
 import type { RealtimeChannel, Session, SupabaseClient } from "@supabase/supabase-js";
@@ -16,10 +18,10 @@ import { forgetBuys } from "../buys";
 import { forgetSeen } from "../seenLists";
 import { canCreateSharedSpace } from "../domain/entitlements";
 import { spaceLabel } from "../spaceName";
-import { emptyState, getState, onLocalChange, onRetrySave, ownedSharedCount, replaceState, reportOutboxSaved, saveFailedNow, spaceCapText, type CalEvent, type Expense, type State } from "../store";
+import { emptyState, getState, latestState, onLocalChange, onOthersSave, onRetrySave, ownedSharedCount, replaceState, reportOutboxSaved, saveFailedNow, spaceCapText, uid as makeId, type CalEvent, type Expense, type State } from "../store";
 import { pickProfileName } from "./displayName";
 import { KEEP_DAYS, trimActivity } from "../domain/activity";
-import { COLLECTIONS, contentsOf, diffState, enqueue, mergePending, opKey, remapSpace, sortForFlush, type ItemKind, type Op } from "./diff";
+import { COLLECTIONS, contentsOf, diffState, enqueue, mergePending, opKey, opMark, remapSpace, sortForFlush, type ItemKind, type Op } from "./diff";
 import {
   activityRow, availabilityRow, budgetRow, costArgs, eventRow, expenseArgs, isUuid, LOCAL_ME, noteRow, othersWithAccount, pollRows, responseRows, rowsToLocal, settlementRow, shopRow, taskRow, BUDGET_LATER_COLUMNS, DETAIL_COLUMNS, SHOP_WHO_COLUMNS, TASK_WHO_COLUMNS, type ActivityRow, type BudgetRow, type ShopRow, type TaskRow,
   type CloudRows, type GuestVoteRow, type MeMap, type ResponseRow, mealRow, mealTemplateRow, type MealRow, type MealTemplateRow, type ThanksRow,
@@ -61,19 +63,66 @@ let queue: Op[] = [];
 let held: Op[] = [];
 /** False while the outbox exists only in memory (storage full or blocked). */
 let outboxSaved = true;
-function loadOps(key: string): Op[] {
+/**
+ * What was dealt with in the last minute, sent or refused for good, and with it every earlier change to the
+ * same row. Tells the window that made a change that it is not lost (see catchUp).
+ */
+const DKEY = "wcw-outbox-done-v1";
+interface Done { key: string; n: string; at: number }
+let done: Done[] = [];
+/** The three lists as this window last read or wrote them. Anything else in storage came from another window. */
+let known: (string | null)[] = [null, null, null];
+function parseList<T>(raw: string | null): T[] {
   try {
-    const v = JSON.parse(localStorage.getItem(key) ?? "[]") as unknown;
-    return Array.isArray(v) ? (v as Op[]) : [];
+    const v = JSON.parse(raw ?? "[]") as unknown;
+    return Array.isArray(v) ? (v as T[]) : [];
   } catch { return []; }
 }
+/**
+ * Every window of the app on this device works with the same data and the same outbox, each from its own copy
+ * in memory. So whoever is about to change them looks again first: another window may have added something, or
+ * sent something (WCW-233).
+ */
+function reread() {
+  latestState();
+  let now = known;
+  try { if (outboxSaved) now = [QKEY, HKEY, DKEY].map((k) => localStorage.getItem(k)); } catch { /* only this window knows it */ }
+  if (now[0] !== known[0]) queue = parseList(now[0]);
+  if (now[1] !== known[1]) held = parseList(now[1]);
+  if (now[2] !== known[2]) done = parseList(now[2]);
+  known = now;
+  queue = notDone(queue);
+  held = notDone(held);
+  for (const { n } of [...queue, ...done]) lastMark = Math.max(lastMark, madeAt(n)); // what is done here next comes later
+}
+/**
+ * Two windows can save within the same few milliseconds, and the later save brings back what the earlier one
+ * took off the outbox. So nothing that was dealt with goes up again.
+ */
+function notDone(ops: Op[]): Op[] {
+  const upTo = new Map<string, string>();
+  for (const d of done) if (d.n > (upTo.get(d.key) ?? "")) upTo.set(d.key, d.n);
+  return ops.filter((o) => !o.n || o.n > (upTo.get(opKey(o)) ?? ""));
+}
+/** Says that changes were dealt with. */
+function settle(ops: Op[]) {
+  const at = Date.now();
+  done = [...done.filter((d) => at - d.at < 2 * JUST_NOW), ...ops.map((op) => ({ key: opKey(op), n: op.n ?? "", at }))].slice(-1000);
+  try {
+    const json = JSON.stringify(done);
+    put(DKEY, json);
+    known[2] = json;
+  } catch { /* storage full: saveQueue() says so */ }
+}
+const put = (key: string, value: string | null) => (value === null ? localStorage.removeItem(key) : localStorage.setItem(key, value));
 /** Persists the outbox. Returns false (and raises the QA-07 warning) when it could not be stored. */
 function saveQueue(): boolean {
   let ok = true;
+  const now = [JSON.stringify(queue), held.length ? JSON.stringify(held) : null];
   try {
-    localStorage.setItem(QKEY, JSON.stringify(queue));
-    if (held.length) localStorage.setItem(HKEY, JSON.stringify(held));
-    else localStorage.removeItem(HKEY);
+    put(QKEY, now[0]);
+    put(HKEY, now[1]);
+    known = [...now, known[2]];
   } catch { ok = false; }
   outboxSaved = ok;
   reportOutboxSaved(ok);
@@ -81,19 +130,27 @@ function saveQueue(): boolean {
   return ok;
 }
 
-/** Queues changes. A newer change to a held row replaces the held one, and carries what that one still had to say. */
+/** Queues changes made here. A newer change to a held row replaces the held one, and carries what that one still had to say. */
 function add(ops: Op[]) {
-  const keys = new Set(ops.map(opKey));
-  queue = enqueue(enqueue(queue, held.filter((h) => keys.has(opKey(h)))), ops);
+  if (!ops.length) return;
+  reread();
+  const n = newMark(), keys = new Set(ops.map(opKey));
+  queue = enqueue(enqueue(queue, held.filter((h) => keys.has(opKey(h)))), ops.map((o) => ({ ...o, n })));
   held = held.filter((h) => !keys.has(opKey(h)));
   saveQueue();
+  made = [...made.filter(isFresh), ...queue.filter((o) => keys.has(opKey(o)))];
+  left = getState();
 }
 
-/** What was held back gets another try, also in an upload that has tried it already (so as a new op). */
-function tryAgain(ops: Op[]) {
-  if (!ops.length) return;
-  held = held.filter((h) => !ops.includes(h));
-  queue = enqueue(ops.map((o) => ({ ...o })), queue);
+/** The changes this upload has tried. */
+let tried = new Set<string>();
+/** What was held back gets another try, also in an upload that has tried it already. */
+function tryAgain() {
+  reread();
+  if (!held.length) return;
+  for (const o of held) tried.delete(opMark(o));
+  queue = enqueue(held, queue);
+  held = [];
   saveQueue();
 }
 
@@ -137,8 +194,7 @@ const backoffDelay = (attempts: number) => Math.min(1000 * 2 ** Math.max(attempt
 function wire() {
   if (wired || typeof window === "undefined") return;
   wired = true;
-  queue = loadOps(QKEY);
-  held = loadOps(HKEY);
+  reread();
   onLocalChange((prev, next) => {
     if (!next.cloud) return;
     const ops = diffState(prev, next);
@@ -146,11 +202,86 @@ function wire() {
     add(ops);
     schedule(300);
   });
+  onOthersSave(catchUp);
+  window.addEventListener("storage", (e) => {
+    if (e.key === QKEY) catchUp();
+  });
   onRetrySave(() => { if (!outboxSaved && saveQueue()) schedule(0); });
   window.addEventListener("online", () => schedule(0));
-  document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && schedule(0));
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState !== "visible") return;
+    catchUp(); // a sleeping window isn't told what others saved
+    schedule(0);
+  });
   setInterval(() => schedule(0), 60_000);
 }
+
+/* ---------------- several windows ---------------- */
+
+/** The mark of a change made now: when, and in which window. A later one sorts after an earlier one. */
+const HERE = makeId().slice(0, 8);
+let lastMark = 0;
+function newMark(): string {
+  lastMark = Math.max(Date.now(), lastMark + 1);
+  return `${lastMark.toString(36)}-${HERE}`;
+}
+const madeAt = (mark?: string) => parseInt(mark ?? "0", 36) || 0;
+const isWithin = (ms: number, o: Op) => Math.abs(Date.now() - madeAt(o.n)) < ms; // the clock may have been set back
+
+/** Changes made in this window a moment ago, and the data as the last of them left it. */
+let made: Op[] = [];
+let left: State | null = null;
+const JUST_NOW = 30_000;
+const isFresh = (o: Op) => isWithin(JUST_NOW, o);
+/** Another window's change of a moment ago: that one may still be putting it back, and sends it itself. */
+const SETTLE = 2000;
+const isSettling = (o: Op) => !!o.n && !o.n.endsWith(HERE) && isWithin(SETTLE, o);
+
+function forgetMade() {
+  made = [];
+  left = null;
+}
+
+/**
+ * The data as it is now, with what other windows did and with nothing lost that was done in this one.
+ *
+ * When two windows save within the same few milliseconds, the later save lacks the change of the earlier
+ * one. Browsers tell each window about the other's saves, so the one that made the change puts it back:
+ * as soon as it hears of the save, or reads it for another reason.
+ */
+function catchUp(): State {
+  reread();
+  const stored = getState();
+  let next = stored;
+  let lost: Op[] = [];
+  if (left && left.cloud?.userId !== stored.cloud?.userId) forgetMade(); // signed out over there, or another account
+  if (left) {
+    const mine = left;
+    const waiting = new Map([...held, ...queue].map((o) => [opKey(o), o.n ?? ""]));
+    // the later change to the same thing counts, whichever window made it
+    made = notDone(made.filter(isFresh)).filter((o) => o.n! >= (waiting.get(opKey(o)) ?? ""));
+    // and what is in a space that is gone meanwhile went with it
+    const spaces = new Set([...stored.spaces.map((s) => s.id), ...made.filter((o) => o.kind === "space" && o.op === "put").map((o) => o.id)]);
+    made = made.filter((o) => { const at = spaceOf(o, mine); return !at || spaces.has(at); });
+    if (made.length) next = { ...stored, ...mergePending(stored, mine, made), ...(made.some((o) => o.kind === "profile") ? { profile: mine.profile } : {}) };
+    lost = made.filter((o) => waiting.get(opKey(o)) !== o.n);
+  }
+  if (next !== stored && !sameState(stored, next)) replaceState(next);
+  queue = enqueue(queue, lost);
+  if (JSON.stringify(queue) !== (known[0] ?? "[]")) saveQueue();
+  else if (status.pending !== queue.length || status.held !== held.length) setStatus({});
+  if (lost.length) schedule(300);
+  return getState();
+}
+
+/** The space a change belongs to, if it is about something in one. */
+function spaceOf(op: Op, s: State): string | undefined {
+  if (op.kind === "space" || op.kind === "profile") return undefined;
+  if (op.kind === "member") return op.spaceId;
+  return (s[COLLECTIONS[op.kind]] as { id: string; spaceId: string }[]).find((x) => x.id === op.id)?.spaceId;
+}
+
+/* ---------------- cycles ---------------- */
 
 export function schedule(delay = 0) {
   if (!sessionUid) return;
@@ -160,7 +291,7 @@ export function schedule(delay = 0) {
 
 /** One upload + download now: at a start, and when the person asks. What was held back gets another try too. */
 export function syncNow(): Promise<void> {
-  tryAgain(held);
+  tryAgain();
   return runCycles();
 }
 
@@ -196,19 +327,74 @@ async function cycle() {
   if (!c || !uid) return;
   if (typeof navigator !== "undefined" && navigator.onLine === false) return setStatus({ phase: "offline" });
   setStatus({ phase: "syncing" });
-  try {
-    if (userId !== uid && !(await ensureLinked(c, uid))) return;
-    const err = Date.now() < backoffUntil ? retryNote : await flush(c);
-    if (!outboxSaved) {
-      // Pending changes exist only in memory: don't overwrite this device's data until they are stored.
-      return setStatus({ phase: "error", error: "Changes waiting to upload could not be saved on this device" });
+  await inTurn(async () => {
+    if (sessionUid !== uid) return; // signed out while waiting
+    try {
+      if (userId !== uid && !(await ensureLinked(c, uid))) return;
+      const err = Date.now() < backoffUntil ? retryNote : await flush(c);
+      if (!outboxSaved) {
+        // Pending changes exist only in memory: don't overwrite this device's data until they are stored.
+        return setStatus({ phase: "error", error: "Changes waiting to upload could not be saved on this device" });
+      }
+      await pull(c);
+      if (overtaken) return schedule(1000);
+      const note = err ?? heldNote();
+      setStatus({ phase: note ? "error" : "synced", lastSync: Date.now(), error: note });
+    } catch (e) {
+      reportFailure(e);
     }
-    await pull(c);
-    const note = err ?? heldNote();
-    setStatus({ phase: note ? "error" : "synced", lastSync: Date.now(), error: note });
-  } catch (e) {
-    reportFailure(e);
+  });
+}
+
+/* ---------------- one window at a time ---------------- */
+
+const TURN = "wcw-sync";
+/** How long a window waits for its turn before it looks whether the one that has it is still awake. */
+export const TURN_WAIT = 15_000;
+/** The window at work says so every few seconds. One that fell asleep in the middle (a phone does that) can't. */
+const AWAKE = "wcw-sync-awake";
+const BEAT = 3000;
+/** Another window took over because this one seemed asleep: it stops at its next step. */
+let overtaken = false;
+
+/**
+ * Windows of the app on one device take turns to upload and download (WCW-233). Two at once would make
+ * a new space twice, or drop what the other one has just sent. Browsers without locks go ahead as before.
+ */
+async function inTurn(run: () => Promise<void>): Promise<void> {
+  const locks = typeof navigator === "undefined" ? undefined : navigator.locks;
+  if (!locks) return run();
+  let work: Promise<void> | undefined;
+  const go = () => (work = atWork(run));
+  for (let steal = false; ;) {
+    const patience = new AbortController();
+    const timer = steal ? undefined : setTimeout(() => patience.abort(), TURN_WAIT);
+    try {
+      return await locks.request(TURN, steal ? { steal } : { signal: patience.signal }, () => { clearTimeout(timer); return go(); });
+    } catch {
+      clearTimeout(timer);
+      if (work) { overtaken = true; return work; }
+      if (!patience.signal.aborted) return go(); // no locks to be had here
+      steal = !someoneAwake();
+    }
   }
+}
+
+async function atWork(run: () => Promise<void>) {
+  overtaken = false;
+  const say = (awake: boolean) => { try { if (!overtaken) put(AWAKE, awake ? String(Date.now()) : null); } catch { /* then the others wait TURN_WAIT at most */ } };
+  say(true);
+  const beat = setInterval(() => say(true), BEAT);
+  try {
+    await run();
+  } finally {
+    clearInterval(beat);
+    say(false);
+  }
+}
+
+function someoneAwake() {
+  try { return Math.abs(Date.now() - Number(localStorage.getItem(AWAKE))) < 3 * BEAT; } catch { return false; } // the clock may have been set back
 }
 
 function reportFailure(e: unknown) {
@@ -292,8 +478,9 @@ async function detach() {
 async function stop() {
   await detach();
   // Signed out: remove the account's data from this device unless changes are still waiting to upload.
-  if (queue.length === 0 && held.length === 0 && getState().cloud) {
+  if (catchUp().cloud && queue.length === 0 && held.length === 0) {
     replaceState(emptyState());
+    forgetSettled();
     forgetBuys();
     forgetSeen();
   }
@@ -312,20 +499,30 @@ export function forgetEndedAccount(storage: Pick<Storage, "getItem"> = localStor
   if (!getState().cloud || queue.length || held.length) return false;
   try { if (storage.getItem(AUTH_KEY) !== null) return false; } catch { return false; }
   replaceState(emptyState());
+  forgetSettled();
   forgetBuys();
   forgetSeen();
   return true;
 }
 
+/** Nothing of the account is left here: no trace of its last changes either. */
+function forgetSettled() {
+  forgetMade();
+  done = [];
+  try { put(DKEY, null); known[2] = null; } catch { /* nothing to forget */ }
+}
+
 async function link(c: SupabaseClient, uid: string) {
-  const s = getState();
-  if (s.cloud?.userId === uid) return;
+  reread();
+  let s = getState();
+  if (s.cloud?.userId === uid) return; // also when another window did it
   if (s.cloud && s.cloud.userId !== uid) {
     // Another account was used on this device: its data lives in that account.
+    replaceState({ ...emptyState(), cloud: { userId: uid, me: {} } }); // first, so that no other window puts anything back
     queue = [];
     held = [];
     saveQueue();
-    replaceState({ ...emptyState(), cloud: { userId: uid, me: {} } });
+    forgetSettled();
     return;
   }
   if (!s.profile.onboarded || s.spaces.length === 0) {
@@ -336,11 +533,14 @@ async function link(c: SupabaseClient, uid: string) {
   const r = await c.from("spaces").select("id").eq("kind", "personal").eq("owner_id", uid).maybeSingle();
   if (r.error) throw toError(r.error, r.status);
   const data = r.data as { id: string } | null;
+  reread();
+  s = getState(); // with what was added while the answer was on its way
+  if (s.cloud) return;
   let local = normalizeIds(s);
   const localPersonal = local.spaces.find((x) => x.kind === "personal");
   if (data?.id && localPersonal) local = { ...local, ...remapSpace(local, localPersonal.id, data.id) };
-  queue = enqueue(queue, diffState(emptyState(), local));
-  saveQueue();
+  // The list first: if the app is closed between the two, the next start does this again. The other way round it would take everything for uploaded.
+  add(diffState(emptyState(), local));
   replaceState({ ...local, cloud: { userId: uid, me: {} } });
 }
 
@@ -401,14 +601,16 @@ async function knowMyRows(c: SupabaseClient) {
   const { cloud: link, spaces } = getState();
   if (!link || spaces.every((x) => link.me[x.id] || isHere(x.id))) return;
   const rows = await all<{ id: string; space_id: string }>(c, "space_members", "id, space_id", undefined, "id", { col: "user_id", ids: [link.userId] });
-  if (getState().cloud?.userId === link.userId) foundMe(Object.fromEntries(rows.map((r) => [r.space_id, r.id]))); // else signed out meanwhile
+  foundMe(Object.fromEntries(rows.map((r) => [r.space_id, r.id])));
 }
 
 /** These are my rows. */
 function foundMe(me: MeMap) {
+  reread();
+  const { cloud: link } = getState();
+  if (!link || link.userId !== userId) return; // signed out meanwhile
   bringContents(me);
-  const cur = getState();
-  if (cur.cloud) replaceState({ ...cur, cloud: { ...cur.cloud, me: { ...cur.cloud.me, ...me } } });
+  replaceState({ ...getState(), cloud: { ...link, me: { ...link.me, ...me } } });
 }
 
 /**
@@ -435,17 +637,22 @@ function isInside(op: Op) {
  */
 async function flush(c: SupabaseClient): Promise<string | undefined> {
   let refused: string | undefined;
-  const tried = new Set<Op>();
-  if (queue.length) await knowMyRows(c);
+  tried = new Set();
+  await knowMyRows(c);
   for (;;) {
-    // re-read every step: creating a space rewrites the queued ops that belong to it
-    const op = sortForFlush(queue).find((o) => !tried.has(o));
-    if (!op) break;
-    tried.add(op);
+    // look again every step: a new space brings what is in it, and another window may have added something
+    reread();
+    const op = sortForFlush(queue).find((o) => !tried.has(opMark(o)));
+    if (!op || overtaken) break;
+    if (isSettling(op)) { schedule(SETTLE); break; }
+    const mark = opMark(op);
+    let isHeld = false;
+    tried.add(mark);
     try {
       if (!isInside(op)) await apply(c, op);
     } catch (e) {
       const err = asSyncError(e);
+      reread();
       if (err.kind === "network") throw err;
       if (err.kind === "auth") {
         retryNote = `${err.message}. Retrying shortly`;
@@ -453,25 +660,29 @@ async function flush(c: SupabaseClient): Promise<string | undefined> {
         throw err;
       }
       if (err.kind === "permanent" && isNewSpace(op)) {
+        isHeld = true;
         held = enqueue(held, [op]);
       } else if (err.kind === "permanent") {
         refused ??= err.message;
       } else {
         const attempts = (op.attempts ?? 0) + 1;
         if (attempts < (err.kind === "retry" ? RETRY_CAP : UNKNOWN_CAP)) {
-          queue = queue.map((q) => (q === op ? { ...op, attempts } : q));
+          queue = queue.map((q) => (opMark(q) === mark ? { ...q, attempts } : q));
           saveQueue();
           retryNote = `${err.message}. Retrying shortly`;
           backoff(attempts);
           throw err;
         }
         // give up uploading it, but keep the local row (unless a newer change to it is already queued)
-        if (!queue.some((q) => q !== op && opKey(q) === opKey(op))) held = enqueue(held, [{ ...op, attempts }]);
+        isHeld = !queue.some((q) => opMark(q) !== mark && opKey(q) === opKey(op));
+        if (isHeld) held = enqueue(held, [{ ...op, attempts }]);
         refused = `${err.message}. The change stays on this device only`;
       }
     }
     // remove exactly this op: a newer change to the same row queued meanwhile stays
-    queue = queue.filter((q) => q !== op);
+    reread();
+    if (!isHeld) settle([op]);
+    queue = queue.filter((q) => opMark(q) !== mark);
     saveQueue();
   }
   backoffUntil = 0;
@@ -501,7 +712,7 @@ async function apply(c: SupabaseClient, op: Op) {
     if (op.op === "del") {
       const { data } = check(await c.from("spaces").delete().eq("id", op.id).select("id"));
       if (!data?.length) check(await c.from("space_members").delete().eq("space_id", op.id).eq("user_id", userId!)); // not the owner: leave
-      tryAgain(heldSpaces()); // that may have made room
+      tryAgain(); // that may have made room for a new one
       return;
     }
     const sp = s.spaces.find((x) => x.id === op.id);
@@ -831,10 +1042,13 @@ async function pull(c: SupabaseClient) {
     COSTS_TOGETHER ? thanksOrNull(c, here) : null,
   ]);
   if (uid !== userId) return; // signed out meanwhile
+  if (overtaken) return; // another window downloads now
   if (!outboxSaved) return; // pending changes only in memory: keep this device's data as it is
   const rows = { profile, spaces, members, events, availability, tasks, shopping, notes, polls, pollOptions, pollVotes, expenses, shares, settlements, responses, budgets, activity, guestVotes, meals, mealTemplates, thanks } as CloudRows;
   const { data, me, profile: p } = rowsToLocal(rows, uid);
-  const cur = getState();
+  // From here to the save nothing else runs in this window: what is waiting and what is here, as they are now.
+  const cur = catchUp();
+  if (cur.cloud?.userId !== uid) { userId = null; return schedule(1000); } // signed out or cleared in another window meanwhile
   // Database without the who's-in table yet: keep this device's answers instead of dropping them.
   if (responses === null) {
     const local = new Map(cur.events.map((e) => [e.id, e.rsvp]));
@@ -884,8 +1098,7 @@ async function pull(c: SupabaseClient) {
   if (saveFailedNow() || !sameState(cur, next)) replaceState(next);
   // The account only had the email fallback as its name: send the one chosen on this device.
   if (chosen.push) {
-    queue = enqueue(queue, [{ kind: "profile", id: "me", op: "put" }]);
-    saveQueue();
+    add([{ kind: "profile", id: "me", op: "put" }]);
     schedule(300);
   }
 }
@@ -927,6 +1140,8 @@ export const _test = { normalizeIds };
  * was deleted (WCW-013): those changes have nowhere to go.
  */
 export function discardOutbox() {
+  reread();
+  settle([...queue, ...held]); // or another window would put its own back
   queue = [];
   held = [];
   saveQueue();
