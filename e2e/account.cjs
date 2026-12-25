@@ -72,6 +72,44 @@ const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
   await p.click('button:has-text("Sign out on this device")');
   await p.waitForSelector('button:has-text("Sign in with email")');
   ok(await p.evaluate(() => localStorage.getItem('wcw-auth') === null && !!localStorage.getItem('wcw-data-v1')), 'sign-out clears the session and keeps device data');
+
+  // WCW-242: no account yet and the partner there by name (as after "Keep it" on a free-time link): Today asks to
+  // invite, and the sign-in that needs is on the tab it leads to.
+  {
+    const c2 = await quiet(b, { ...devices['iPhone 13'] });
+    const sent = [];
+    await c2.route(`${AUTH}/**`, (route) => { sent.push(new URL(route.request().url()).pathname); return route.fulfill({ status: 200, contentType: 'application/json', body: '{}' }); });
+    const q = await c2.newPage();
+    q.on('pageerror', (e) => errors.push(e.message));
+    await q.goto(B + '/app', { waitUntil: 'networkidle' });
+    await q.click('button:has-text("Try it without an account")');
+    await q.fill('input[autocomplete="given-name"]', 'Pat');
+    await q.click('button:has-text("Continue")');
+    await q.click('button:has-text("Skip, I’ll send a free-time link instead")');
+    await q.getByRole('radio', { name: 'Couple' }).check({ force: true });
+    await q.getByLabel('Your partner’s name').fill('Robin');
+    await q.getByRole('button', { name: /^Create/ }).click();
+    const card = q.getByTestId('invite-first');
+    await card.getByText('Bring your people into Couple').waitFor();
+    ok(true, 'without an account: Today asks to invite, also with the partner there by name');
+    await card.getByRole('link', { name: 'Invite people' }).click();
+    await q.waitForURL(/tab=people/);
+    await q.getByRole('button', { name: 'Sign in with email' }).click();
+    const email = q.locator('main input[type="email"]');
+    await email.waitFor();
+    await q.waitForTimeout(700);
+    const at = await q.evaluate(() => {
+      const f = document.querySelector('main input[type="email"]'), go = f.closest('form').querySelector('button[type="submit"]');
+      const nav = document.querySelector('.nav').getBoundingClientRect().top;
+      return { typing: document.activeElement === f, clear: [f, go].every((el) => { const r = el.getBoundingClientRect(); return r.top >= 0 && r.bottom <= nav; }) };
+    });
+    ok(at.typing && at.clear, `the sign-in opens on that tab, ready to type and clear of the tab bar ${JSON.stringify(at)}`);
+    await email.fill('pat@example.com');
+    await q.getByRole('button', { name: 'Email me a code' }).click();
+    await q.waitForSelector('text=We sent a sign-in code');
+    ok(sent.some((x) => x.endsWith('/otp')) && /tab=people/.test(q.url()), 'and the code comes without leaving it');
+    await c2.close();
+  }
   ok(errors.length === 0, 'no page errors: ' + JSON.stringify(errors));
   await b.close();
 })().catch((e) => { console.error(e); process.exit(1); });

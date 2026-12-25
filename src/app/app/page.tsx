@@ -111,8 +111,9 @@ export default function TodayPage() {
   const entitled = useEntitledSpaces();
   const tlSpace = todayHours(s, today, now).space;
   const bSpace = budgetSpace(s);
-  // A space with only you in it asks for its people first; Pro for it waits until there is someone to share it with.
-  const toFill = spaceToFill(s.spaces, ME, s.activeSpaceId, prefs.inviteHidden);
+  // A space nobody has joined yet asks for its people first, also when their name is there already (WCW-242).
+  // Pro for it waits until there is someone to share it with.
+  const toFill = spaceToFill(s.spaces, ME, s.activeSpaceId, prefs.inviteHidden, cloudEnabled);
   const withCompany = (id: string) => hasCompany(s.spaces.find((x) => x.id === id)?.members ?? []);
   const locked = !proAsks ? [] : shown.flatMap((w): { w: Widget; sp: { id: string; name: string; kind: string }; what: string }[] =>
     w === "shifts" && tlSpace && withCompany(tlSpace.id) && !timelineUnlocked(tlSpace.id, (id) => entitled.has(id)) ? [{ w, sp: tlSpace, what: tr("everyone on one timeline") }]

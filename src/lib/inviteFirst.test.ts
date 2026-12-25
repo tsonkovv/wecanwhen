@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { hasCompany, hasMarkedTime, spaceToFill, withHidden, withoutHidden } from "./inviteFirst";
 
-const sp = (id: string, kind: string, members: number, owner = "me", createdAt = 1) => ({ id, name: id, kind, owner, members: Array.from({ length: members }, (_, i) => ({ id: `m${i}` })), createdAt });
+const sp = (id: string, kind: string, members: number, owner = "me", createdAt = 1) => ({ id, name: id, kind, owner, members: Array.from({ length: members }, (_, i) => ({ id: i ? `m${i}` : "me" })), createdAt });
 
 describe("spaceToFill", () => {
   it("asks for people in a shared space you made alone", () => {
@@ -15,6 +15,17 @@ describe("spaceToFill", () => {
     expect(spaceToFill(list, "me", null)?.id).toBe("a");
     expect(spaceToFill(list, "me", "b")?.id).toBe("b");
     expect(spaceToFill(list, "me", "c")).toBeNull();
+  });
+  it("where people can join, a name you typed isn't company yet: only who joined counts (WCW-242)", () => {
+    const named = { ...sp("c", "couple", 0), members: [{ id: "me" }, { id: "petr" }] };
+    const joined = { ...named, members: [{ id: "me", account: true }, { id: "petr", account: true }] };
+    const withKid = { ...named, members: [{ id: "me" }, { id: "petr", account: true }, { id: "kid" }] };
+    expect(spaceToFill([named], "me", null, [], true)?.id).toBe("c");
+    expect(spaceToFill([named], "me", "c", [], true)?.id).toBe("c");
+    expect(spaceToFill([joined], "me", null, [], true)).toBeNull();
+    expect(spaceToFill([withKid], "me", null, [], true)).toBeNull();
+    expect(spaceToFill([named], "me", null, ["c"], true), "closed with the X").toBeNull();
+    expect(spaceToFill([named], "me", null), "a build without accounts: names are all it has").toBeNull();
   });
   it("company means at least two people", () => {
     expect(hasCompany([1])).toBe(false);

@@ -283,6 +283,14 @@ async function sent(P, event) {
       await k.waitForURL(/\/app\/find-time/);
       await card.waitFor();
       ok(sent.length === 0 && await k.evaluate(() => localStorage.getItem('wcw-analytics')) === null, `${lang} ${w}x${h}: the tap keeps the week; the question comes on the next page and nothing was sent`);
+      // WCW-242: Today asks to invite the other person; the tab it leads to has the sign-in, never under the question.
+      await k.goto(B + '/app');
+      await k.getByTestId('invite-first').getByRole('link').evaluate((el) => el.click());
+      await k.waitForURL(/tab=people/);
+      const signIn = k.getByRole('button', { name: kt('Sign in with email') });
+      await signIn.waitFor();
+      await settle(k, 900);
+      ok(!(await card.count()), `${lang} ${w}x${h}: no analytics question over the sign-in where you invite`);
       await K.close();
     }
     // WCW-239: signing up and joining by an invite are never under the question either.

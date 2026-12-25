@@ -1,10 +1,11 @@
 "use client";
 /**
- * The first thing Today asks when a shared space has only you in it (WCW-084).
- * With an account it leads to the invite link; on a device-only planner it adds
- * people by name, which is what that build can do. It goes away by itself once
- * someone is in, and the X in the corner closes it for that space (WCW-090):
- * the card folds away, the toast offers Undo and says where inviting lives.
+ * The first thing Today asks when nobody else is in a shared space yet (WCW-084).
+ * It leads to the invite link, and to the sign-in it needs; a build without accounts
+ * adds people by name, which is what it can do. It goes away by itself once someone
+ * is in (joined from their own phone: a typed name isn't that yet, WCW-242), and the
+ * X in the corner closes it for that space (WCW-090): the card folds away, the toast
+ * offers Undo and says where inviting lives.
  * Closed spaces are kept in device prefs (inviteHidden).
  */
 import { useEffect, useRef, useState } from "react";
