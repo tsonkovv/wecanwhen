@@ -14,7 +14,7 @@
  * The worker only manages its own caches (wcw-*); it never touches on-device
  * data (the app's on-device store), so updates and rollbacks keep users' data.
  */
-const VERSION = "0.7.0-9896da63b6bb82bc";
+const VERSION = "0.7.1-389821aa686b9e2f";
 const SHELL = `wcw-shell-${VERSION}`;
 const STATIC = `wcw-static-${VERSION}`;
 const APP_PAGES = ["/app", "/app/calendar", "/app/find-time", "/app/add", "/app/spaces", "/app/space", "/app/budget", "/app/reminders", "/app/you", "/app/settings", "/app/install", "/app/pro", "/app/notifications", "/", "/t", "/offline"];
@@ -100,6 +100,13 @@ self.addEventListener("activate", (event) => {
 });
 
 self.addEventListener("message", (event) => {
+  // The page that asks came fresh from the network after a release, so it is this version already and
+  // there is nothing to offer (WCW-231): this version takes over at once, and offline is the new one too.
+  // Not with another window open: that one may still run the older version, and a takeover loads it again.
+  if (event.data?.type === "TAKE_OVER") {
+    const alone = self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((wins) => wins.length <= 1, () => false);
+    event.waitUntil(alone.then((yes) => { event.ports[0]?.postMessage(yes); return yes ? self.skipWaiting() : undefined; }));
+  }
   if (event.data?.type === "SKIP_WAITING") self.skipWaiting();
   if (event.data?.type === "GET_VERSION") event.ports[0]?.postMessage(VERSION);
 });

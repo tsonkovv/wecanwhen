@@ -1,6 +1,6 @@
-:HL["/_next/static/chunks/3v4il75rzjpo0.css","style"]
+:HL["/_next/static/chunks/06wbiwd-_57i_.css","style"]
 :HL["/_next/static/chunks/3t-66ltujbkvr.css","style"]
 :HL["/brand/mark.svg","image"]
 2:[["children",{"s":"__PAGE__","h":160}]]
 1:[["children",{"s":"/_not-found","h":96,"c":"$Q2"}]]
-0:{"b":"i3pjSF9LfU6xLrDMxdFq8","t":{"t":{"s":"","h":80,"c":"$Q1"}}}
+0:{"b":"ju2K3OKSIfI6Qu4lw1KV8","t":{"t":{"s":"","h":80,"c":"$Q1"}}}
