@@ -12,12 +12,13 @@ const HOURS = [6, 9, 12, 15, 18, 21, 24];
 const at = (from: number, to: number): CSSProperties => ({ top: `${((Math.max(from, TOP) - TOP) / (24 - TOP)) * 100}%`, height: `${((to - Math.max(from, TOP)) / (24 - TOP)) * 100}%` });
 const seen = (b: Bar) => b.to > TOP;
 
-/** "17:30 to 18:15", "all day" */
+/** "17:30 to 18:15, both free", "all day, both free, one tired" */
 export function sharedWords(d: Day, lang: GuideLang): string {
   const w = GUIDE_WORDS[lang];
   const spans = sharedOn(d);
   if (!spans.length) return w.none;
-  return spans.map((s) => (s.from === AWAKE.from && s.to === AWAKE.to ? w.allDay : `${clock(s.from)} ${w.to} ${clock(s.to)}`)).join(", ");
+  const when = spans.map((s) => (s.from === AWAKE.from && s.to === AWAKE.to ? w.allDay : `${clock(s.from)} ${w.to} ${clock(s.to)}`)).join(", ");
+  return `${when}, ${(d.slow ? w.slow : w.both).toLowerCase()}`;
 }
 
 export function WeekPicture({ week, lang, label }: { week: Day[]; lang: GuideLang; label?: string }) {
@@ -42,7 +43,7 @@ export function WeekPicture({ week, lang, label }: { week: Day[]; lang: GuideLan
         ))}
       </div>
       <ul className="sr-only">
-        {week.map((d, i) => <li key={w.days[i]}>{`${w.days[i]}: ${w.both.toLowerCase()} ${sharedWords(d, lang)}`}</li>)}
+        {week.map((d, i) => <li key={w.days[i]}>{`${w.days[i]}: ${sharedWords(d, lang)}`}</li>)}
       </ul>
     </div>
   );

@@ -9,7 +9,6 @@ export const nights: Guide = {
     h1: "How to plan a week when one of you works nights",
     lead: "One of you gets home as the other gets up. You don’t need a perfect calendar for that. You need to know which hours of this week belong to both of you, and to decide about two of them before the week fills up.",
     caption: "Example: Anna works three nights, Tom works in an office. Left half of a day is Anna, right half is Tom.",
-    people: ["Anna", "Tom"],
     sections: [
       { h: "The short version", body: [{ ol: [
         "Both of you write down your shifts for the next seven days.",
@@ -65,7 +64,7 @@ export const nights: Guide = {
     },
     cta: "Find our free evening",
     faq: [
-      { q: "How much time do we really share on four nights on, four off?", a: "With a partner in an office from 9:00 to 17:00, on average 14 evenings and 4 days off together in four weeks, and one of those days starts with the morning after a night. We count an evening as 18:00 to 22:00 with no shift on either side. The longest stretch without a shared evening is four evenings." },
+      { q: "How much time do we really share on four nights on, four off?", a: "With a partner in an office from 9:00 to 17:00, on average 14 evenings in four weeks. On 4 of those days you’re both off during the day too, and one of the 4 starts with the morning after a night. We count an evening as 18:00 to 22:00 with no shift on either side. The longest stretch without a shared evening is four evenings." },
       { q: "Should we plan something for the day after the last night?", a: "Yes, but only what you can cancel without losing money or anyone sulking. Dinner at home, yes. Theatre tickets, better the day after." },
       { q: "What if my partner won’t install another app?", a: "Then don’t ask them to. A photo of the rota, a sheet of paper on the fridge or a link that opens in the browser is enough." },
     ],
@@ -73,21 +72,20 @@ export const nights: Guide = {
   cs: {
     slug: "kdyz-jeden-chodi-na-nocni",
     title: "Jak si naplánovat týden, když jeden chodí na noční",
-    description: "Vyplněný příklad týdne, čtyři druhy času, který spolu při nočních máte, a deset minut v neděli pro páry na různých směnách.",
+    description: "Vyplněný příklad týdne, čtyři druhy společného času při nočních a deset minut v neděli. Pro páry s různými směnami.",
     h1: "Jak si naplánovat týden, když jeden z vás chodí na noční",
     lead: "Jeden se vrací domů, když druhý vstává. Dokonalý kalendář na to nepotřebujete. Potřebujete vědět, které hodiny tohoto týdne patří vám oběma, a na dvou z nich se domluvit dřív, než se týden zaplní.",
-    caption: "Příklad: Jana má tři noční, Petr pracuje v kanceláři. Levá půlka dne je Jana, pravá Petr.",
-    people: ["Jana", "Petr"],
+    caption: "Příklad: Jana má tři noční, Petr pracuje v kanceláři. U každého dne je vlevo Jana, vpravo Petr.",
     sections: [
       { h: "Ve zkratce", body: [{ ol: [
         "Oba si zapište směny na příštích sedm dní.",
         "Po každé noční zapište i spánek, jako by patřil ke směně.",
         "Označte, co zbývá, a porovnejte to.",
-        "Vyberte dva společné časy a řekněte si, na co budou.",
+        "Vyberte dva společné termíny a řekněte si, na co budou.",
         "Když se směna změní, čas ještě ten den přesuňte. Nerušte ho.",
       ] }] },
       { h: "Proč se ráno po noční nepočítá", body: [
-        { p: "Na papíře má člověk po noční od sedmi volno. Ve skutečnosti přijde domů, něco sní a jde spát. Když si na to ráno něco naplánujete, jeden bude unavený a druhý zklamaný. Proto ho rovnou zablokujte. Na jak dlouho, to ví nejlíp ten, kdo byl v práci. Zeptejte se, nehádejte." },
+        { p: "Na papíře má člověk po noční od sedmi volno. Ve skutečnosti přijde domů, něco sní a jde spát. Když si na to ráno něco naplánujete, jeden bude unavený a druhý zklamaný. Proto ho rovnou zablokujte. Na jak dlouho, to ví nejlíp ten, kdo byl v práci. Neodhadujte to, zeptejte se." },
       ] },
       { h: "Příklad jednoho týdne", body: [
         { p: "Jana má v pondělí, úterý a středu noční od 19:00 do 7:00. Petr pracuje od pondělí do pátku od 9:00 do 17:00. Petr je doma v 17:30, Jana odchází v 18:15." },
@@ -99,42 +97,42 @@ export const nights: Guide = {
           ["pátek", "volno", "večer od 17:30"],
           ["sobota a neděle", "volno", "celý den"],
         ] } },
-        { p: "Třikrát 45 minut, dva večery a víkend. Když v takovém týdnu žijete, můžete mít pocit, že se vůbec nevidíte. Na papíře je vidět, co si hlídat." },
+        { p: "Třikrát 45 minut, dva večery a víkend. Uprostřed takového týdne můžete mít pocit, že se vůbec nevidíte. Na papíře je vidět, co si hlídat." },
       ] },
       { h: "Čtyři druhy společného času", body: [{ ul: [
         "**Předávka.** Půlhodina mezi příchodem jednoho a odchodem druhého. Najezte se spolu a řekněte si, co bylo dnes. Účty a plány nechte na jindy.",
         "**Klidný večer.** Večer po poslední noční. Jídlo doma, film. Návštěvu nezvěte.",
-        "**Celý večer.** Oba jste odpočatí. Tenhle si plánujte: ven, za přáteli, nebo si konečně promluvit o tom, co odkládáte.",
+        "**Celý večer.** Oba jste odpočatí. Na tenhle si něco naplánujte: jděte ven, za přáteli, nebo si konečně promluvte o tom, co odkládáte.",
         "**Společný den volna.** Půlku si nechte pro sebe. Domácí práce jinak zaberou celý den.",
       ] }] },
-      { h: "Vyberte dva, než se týden zaplní", body: [
+      { h: "Vyberte dva termíny, než se týden zaplní", body: [
         { p: "Jeden celý večer a kus společného dne volna. Zapište si je oba do kalendáře a pojmenujte je: „večeře, jen my dva“, ne „volno“. Kdo bude ten čas chtít na něco jiného, musí se zeptat vás obou." },
-        { p: "Některé týdny žádný společný večer nemají. Pak vezměte předávku a dejte do ní jednu věc, třeba snídani, když se jeden vrací a druhý odchází. A podívejte se o týden dál, ať aspoň víte, kdy ten večer přijde." },
+        { p: "Některý týden společný večer nevyjde. Pak si na předávku naplánujte jednu věc, třeba snídani, když se jeden vrací a druhý odchází. A podívejte se o týden dál, ať aspoň víte, kdy ten večer přijde." },
       ] },
       { h: "Co s hodinami, kdy je každý sám", body: [
-        { p: "Dejte jim práci. Kdo je večer sám doma, nakoupí, vypere a zaplatí, co je potřeba. Společný čas pak nepadne na seznam úkolů. Pomůže jeden seznam, do kterého vidíte oba." },
+        { p: "Využijte je na domácnost. Kdo je večer sám doma, nakoupí, vypere a zaplatí, co je potřeba. Společný čas pak nepadne na seznam úkolů. Pomůže jeden seznam, do kterého vidíte oba." },
       ] },
       { h: "Když se rozpis změní", body: [
-        { p: "Změní se. Domluvte se proto dopředu na jednom pravidle: komu se směna posunula, ten ještě týž den navrhne nový čas. „Čtvrtek nevyjde, co oběd v sobotu?“ je plán. „Promiň, jsem v práci“ je zrušený večer." },
+        { p: "Změní se. Domluvte se proto dopředu na jednom pravidle: komu se posunula směna, navrhne ještě ten den nový termín. „Čtvrtek nevyjde, co oběd v sobotu?“ je plán. „Promiň, jsem v práci“ je zrušený večer." },
       ] },
       { h: "Deset minut v neděli", body: [
         { p: "Každý týden ve stejnou dobu, telefony na stole:" },
         { ol: [
           "Změnilo se někomu něco v rozpisu?",
           "Kdy máme oba volno?",
-          "Které dva časy si necháme?",
+          "Které dva termíny si necháme pro sebe?",
           "Kdo co zařídí, když bude druhý v práci?",
         ] },
       ] },
     ],
     own: {
       h: "Nebo jedním odkazem",
-      body: "WeCanWhen děláme my, takže tuhle část berte jako reklamu na vlastní nástroj. Všechno výš zvládnete i na papíře. Jestli nechcete každý týden kreslit tabulku: naklikejte, kdy máte volno, nebo vyberte typ rozpisu a týden se vyplní sám. Pošlete odkaz. Druhý naklikne svoje časy v prohlížeči, pošle ho zpátky a oba vidíte, kdy se potkáte. Bez aplikace, bez účtu.",
+      body: "WeCanWhen děláme my, takže tuhle část berte jako reklamu na vlastní nástroj. Všechno výš zvládnete i na papíře. Jestli nechcete každý týden kreslit tabulku: naklikejte, kdy máte volno, nebo vyberte typ rozpisu a týden se vyplní sám. Pošlete odkaz. Druhý ho otevře v prohlížeči, naklikne svoje časy, pošle ho zpátky a oba vidíte, kdy se potkáte. Bez aplikace, bez účtu.",
     },
     cta: "Najít náš společný večer",
     faq: [
-      { q: "Kolik času spolu opravdu máme, když má jeden čtyři noční a čtyři dny volna?", a: "S partnerem v kanceláři od 9:00 do 17:00 je to v průměru 14 večerů a 4 společné volné dny za čtyři týdny, a jeden z těch dnů začíná ránem po noční. Večer počítáme od 18:00 do 22:00 bez směny na obou stranách. Nejdelší pauza bez společného večera jsou čtyři večery." },
-      { q: "Máme něco plánovat na den po poslední noční?", a: "Ano, ale jen něco, co se dá zrušit bez peněz a bez výčitek. Večeře doma ano, lístky do divadla radši na další den." },
+      { q: "Kolik času spolu opravdu máme, když má jeden čtyři noční a čtyři dny volna?", a: "Když je druhý v kanceláři od 9:00 do 17:00, je to v průměru 14 večerů za čtyři týdny. Ve 4 z těch dnů máte oba volno i přes den a jeden z nich začíná ránem po noční. Večer počítáme od 18:00 do 22:00, když ani jeden nemá směnu. Nejdéle jste bez společného večera čtyři dny po sobě." },
+      { q: "Máme něco plánovat na den po poslední noční?", a: "Ano, ale jen něco, co se dá zrušit zadarmo a bez výčitek. Večeře doma ano, lístky do divadla radši na další den." },
       { q: "Co když druhý nechce instalovat další aplikaci?", a: "Tak to po něm nechtějte. Stačí fotka rozpisu, papír na lednici nebo odkaz, který se otevře v prohlížeči." },
     ],
   },

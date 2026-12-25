@@ -8,7 +8,7 @@ import { PageView } from "@/components/growth/PageView";
 export const metadata = intentMeta(
   "/plan-with-friends",
   "Find a date that works for the whole group",
-  "Up to 8 people on one link. Everyone taps when they’re free and you see which times work. No app or account to answer, and polls for close calls.",
+  "Pass one link round up to 8 people. Each one taps when they’re free and sends it on, and you see which times work. No app or account needed to answer.",
 );
 
 export default function PlanWithFriends() {
@@ -33,7 +33,7 @@ export default function PlanWithFriends() {
       </>}>
       <section>
         <h2>One link instead of a long thread</h2>
-        <p>Tap the parts of the week you’re free and send the link to the chat. Each friend opens it, taps their free times and sees straight away where you overlap. Nobody installs anything or makes an account to answer.</p>
+        <p>Tap the parts of the week you’re free and send the link to one friend. They tap theirs and pass it on to the next. Each of them sees where everyone so far overlaps, and the last link has the whole group in it. Nobody installs anything or makes an account to answer.</p>
       </section>
       <section>
         <h2>Then turn it into a plan</h2>

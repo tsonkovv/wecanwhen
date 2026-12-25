@@ -85,8 +85,10 @@ export function GuidePage({ guide, lang }: { guide: Guide; lang: GuideLang }) {
         <h2>{w.name}</h2>
         <ul>
           {GUIDES.filter((g) => g.id !== guide.id).map((g) => <li key={g.id}><Link href={guidePath(g, lang)}>{tidy(g[lang].h1, lang)}</Link></li>)}
+          <li><Link href={w.path}>{w.all}</Link></li>
         </ul>
-        <p><Link href={guidePath(guide, other)} lang={other} hrefLang={other}>{w.other}</Link></p>
+        {/* A full page load, like the footer's languages: <html lang> is set by a script that a <Link> would not run. */}
+        <p><a href={guidePath(guide, other)} lang={other} hrefLang={other}>{w.other}</a></p>
       </nav>
     </Shell>
   );
@@ -103,9 +105,9 @@ export function GuideList({ lang }: { lang: GuideLang }) {
           <p>{tidy(g[lang].description, lang)}</p>
         </section>
       ))}
-      <nav className="gd-more" aria-label={w.other}>
-        <p><Link href={GUIDE_WORDS[other].path} lang={other} hrefLang={other}>{w.other}</Link></p>
-      </nav>
+      <div className="gd-more">
+        <p><a href={GUIDE_WORDS[other].path} lang={other} hrefLang={other}>{w.other}</a></p>
+      </div>
     </Shell>
   );
 }

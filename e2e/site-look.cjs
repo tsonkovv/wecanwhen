@@ -9,7 +9,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
 const phone = { ...devices['iPhone 13'], viewport: { width: 390, height: 844 }, locale: 'en-GB', timezoneId: 'Europe/Prague' };
 // WCW-240: the guides, in both languages, and their two lists.
 const GUIDES = ['/guides', '/guides/one-of-you-works-nights', '/guides/2-2-3-schedule-days-off-together', '/guides/share-your-shifts-with-your-partner', '/guides/opposite-shifts-with-children',
-  '/cs/navody', '/cs/navody/kdyz-jeden-chodi-na-nocni', '/cs/navody/kratky-a-dlouhy-tyden-kdy-mate-oba-volno', '/cs/navody/jak-sdilet-smeny-s-partnerem', '/cs/navody/prace-na-smeny-s-detmi'];
+  '/cs/navody', '/cs/navody/kdyz-jeden-chodi-na-nocni', '/cs/navody/kratky-a-dlouhy-tyden-kdy-mate-oba-volno', '/cs/navody/jak-sdilet-smeny-s-partnerem', '/cs/navody/opacne-smeny-s-detmi'];
 const wide = { viewport: { width: 1440, height: 900 }, locale: 'en-GB', timezoneId: 'Europe/Prague' };
 
 (async () => {
@@ -230,10 +230,15 @@ const wide = { viewport: { width: 1440, height: 900 }, locale: 'en-GB', timezone
       ok(d.days === 7 * d.weeks && d.shared >= 2, `${path}: ${d.weeks} week(s) drawn, ${d.days} days in words`);
       ok(await p.locator('.lp-intro .lp-btn').count() === 1, `${path}: one button at the top`);
     }
-    await p.locator('.lp-intro .lp-btn').click();
-    await p.waitForURL(/\/cs\/t$/);
-    ok(await p.locator('.ft-main').count() === 1, 'the button opens the free-time link, in Czech');
     await ctx.close();
+    // /cs/t follows the reader's phone (WCW-211), so this needs a Czech one
+    const czech = await open({ ...phone, locale: 'cs-CZ' });
+    await czech.p.goto(B + '/cs/navody/kdyz-jeden-chodi-na-nocni', { waitUntil: 'networkidle' });
+    await czech.p.locator('.lp-intro .lp-btn').click();
+    await czech.p.waitForURL(/\/cs\/t$/);
+    await czech.p.getByText('Kdy máme tento týden oba volno?').first().waitFor({ timeout: 10000 });
+    ok(true, 'the button opens the free-time link, in Czech on a Czech phone');
+    await czech.ctx.close();
   }
 
   // 8. Keyboard: every control on the landing can be reached and shows it.

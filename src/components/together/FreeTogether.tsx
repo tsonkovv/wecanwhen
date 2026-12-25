@@ -360,7 +360,7 @@ function RotaFill({ days, onFill }: { days: string[]; onFill: (free: boolean[]) 
       <p className="ft-muted">{tr(r.hint)}</p>
       {starts.length > 0 && (
         <label className="ft-field">
-          <span>{tr("First day of your current block")}</span>
+          <span>{tr("Day this pattern last started")}</span>
           <select value={startOk} onChange={(e) => setStart(e.target.value)}>
             {starts.map((d) => <option key={d} value={d}>{fmtDateLong(d)}</option>)}
           </select>

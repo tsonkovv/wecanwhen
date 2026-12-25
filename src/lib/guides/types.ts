@@ -20,8 +20,6 @@ export interface GuideText {
   lead: string;
   /** Under the picture: whose week it is. */
   caption: string;
-  /** Whose half of a day is whose, left then right. */
-  people: [string, string];
   /** Labels over the pictures when there are two weeks. */
   weeks?: string[];
   sections: { h: string; body: Block[] }[];

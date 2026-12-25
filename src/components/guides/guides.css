@@ -4,6 +4,8 @@
 .lp-legal .gd-key { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0 4px 14px; font-size: 13px; font-weight: 600; }
 .gd-key span { display: inline-flex; align-items: center; gap: 7px; }
 .gd-key i { width: 14px; height: 14px; border-radius: 5px; }
+/* the picture is only colour: keep it in high contrast mode and on paper */
+.gd-pic i { forced-color-adjust: none; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 .gd-weeks { display: grid; gap: 22px; }
 .lp-legal .gd-week-name { margin: 0 4px 8px; font-family: var(--font-display); font-weight: 700; font-size: 16px; }
 
@@ -19,7 +21,8 @@
 .gd-lanes i { position: absolute; inset-inline: 0; border-radius: 6px; background-clip: padding-box; border-block: 1px solid transparent; }
 .gd-lanes > i { inset-inline: 2px; }
 .gd-pic i[data-kind="work"] { background-color: light-dark(#F6A28C, #8A4E40); }
-.gd-pic i[data-kind="night"] { background-color: light-dark(#3F2766, #0B0512); }
+/* dark: darker than the card it lies on, so a hairline keeps the bar and its key visible */
+.gd-pic i[data-kind="night"] { background-color: light-dark(#3F2766, #0B0512); box-shadow: inset 0 0 0 1px light-dark(transparent, rgba(251, 247, 255, .34)); }
 .gd-pic i[data-kind="asleep"] { background-color: light-dark(#CDB6F4, #54407A); }
 .gd-pic i[data-both] { background-color: var(--lime); }
 /* still shared time, so still lime, but not an evening to plan on */
@@ -35,9 +38,10 @@
 .gd-table tbody th { font-weight: 600; }
 .gd-table tbody tr:last-child > * { border-bottom: 0; }
 
-.lp-legal h3 { margin: 20px 0 4px; font-size: 17px; line-height: 1.35; }
+.gd-q h3 { margin: 20px 0 4px; font-size: 17px; line-height: 1.35; }
 .gd-more { margin-top: 30px; padding-top: 4px; border-top: 1px solid var(--hair); }
 .gd-more li { margin-bottom: 8px; }
+.gd-more > p a { display: inline-flex; align-items: center; min-height: 44px; }
 
 @media (min-width: 640px) {
   .gd-pic { padding: 24px 24px 20px; }

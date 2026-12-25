@@ -16,8 +16,8 @@ export function SiteFooter({ lang = "en" }: { lang?: SiteLang }) {
     <footer className="lp-foot">
       <span className="lp-foot-brand"><img src="/brand/mark.svg" alt="" width={28} height={23} /> {BRAND.wordmark}</span>
       <nav className="lp-foot-links is-uses" aria-label={t("Use it for")}>
-        {INTENT_LINKS.map((l) => <Link key={l.href} href={l.href} hrefLang="en">{l.label}</Link>)}
-        <Link href={GUIDE_WORDS[guides].path} hrefLang={guides}>{GUIDE_WORDS[guides].name}</Link>
+        {INTENT_LINKS.map((l) => <Link key={l.href} href={l.href} hrefLang="en" lang="en">{l.label}</Link>)}
+        <Link href={GUIDE_WORDS[guides].path} hrefLang={guides} lang={guides}>{GUIDE_WORDS[guides].name}</Link>
       </nav>
       <nav className="lp-foot-links is-legal" aria-label={t("Footer")}>
         <Link href="/privacy">{t("Privacy")}</Link>

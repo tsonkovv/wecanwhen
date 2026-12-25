@@ -37,7 +37,7 @@ export function LegalPage({
   return (
     <div className="lp site" lang={lang}>
       <header className="lp-top">
-        <Link href={SITE_LANG_INFO[lang].path} className="lp-logo" aria-label={`${BRAND.name} home`}>
+        <Link href={SITE_LANG_INFO[lang].path} className="lp-logo" aria-label={t("{name} home", { name: BRAND.name })}>
           <img src="/brand/mark.svg" alt="" width={36} height={30} />
           <span className="lp-logo-word">{BRAND.wordmark}</span>
         </Link>
