@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<style>
+@font-face{font-family:F;src:url(fonts/figtree-latin-600-normal.woff2);font-weight:600}
+@font-face{font-family:F;src:url(fonts/figtree-latin-700-normal.woff2);font-weight:700}
+@font-face{font-family:F;src:url(fonts/figtree-latin-800-normal.woff2);font-weight:800}
+@font-face{font-family:F;src:url(fonts/figtree-latin-ext-700-normal.woff2);font-weight:700;unicode-range:U+0100-024F}
+@font-face{font-family:F;src:url(fonts/figtree-latin-ext-800-normal.woff2);font-weight:800;unicode-range:U+0100-024F}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:1080px;height:1920px;overflow:hidden}
+#stage{position:relative;width:1080px;height:1920px;overflow:hidden;font-family:F,Inter,sans-serif;-webkit-font-smoothing:antialiased}
+.light{background:#FFF7F3;color:#2E1649}
+.dark{background:#1A1225;color:#FBF7FF}
+.glow{position:absolute;border-radius:50%;filter:blur(90px);opacity:.55}
+.layer{position:absolute;inset:0;will-change:transform,opacity}
+.text{z-index:5;text-wrap:balance;position:absolute;left:90px;right:90px;top:300px;text-align:center;font-weight:800;font-size:84px;line-height:1.04;letter-spacing:-1.5px}
+.text.small{font-size:64px;letter-spacing:-1px}
+.w{display:inline-block;white-space:pre}
+.kicker{position:absolute;left:0;right:0;top:250px;text-align:center;font-weight:700;font-size:34px;letter-spacing:4px;text-transform:uppercase;color:#7C5CEB}
+.dark .kicker{color:#C9A7F2}
+.phone{position:absolute;left:224px;top:540px;width:632px;padding:16px;border-radius:86px;background:#120c1a;box-shadow:0 60px 120px rgba(46,22,73,.35),0 0 0 3px rgba(255,255,255,.06) inset}
+.screen{position:relative;width:600px;height:1298px;border-radius:70px;overflow:hidden;background:#fff}
+.screen img{position:absolute;left:0;top:0;width:600px;height:1298px}
+.tap{position:absolute;width:120px;height:120px;margin:-60px 0 0 -60px;border-radius:50%;background:rgba(124,92,235,.35);border:5px solid rgba(124,92,235,.9)}
+.pill{display:inline-block;padding:22px 44px;border-radius:999px;font-weight:800;font-size:48px}
+.bubble{position:absolute;max-width:640px;padding:30px 40px;border-radius:44px;font-weight:700;font-size:50px;line-height:1.15}
+.card{position:absolute;border-radius:48px;overflow:hidden;box-shadow:0 50px 120px rgba(46,22,73,.4)}
+.status{position:absolute;left:0;right:0;text-align:center;font-weight:700;font-size:36px;opacity:.75}
+.num{position:absolute;font-weight:800;font-size:300px;line-height:1;letter-spacing:-10px}
+</style></head>
+<body><div id="stage"></div>
+<script>
+const S=600/780; // screenshot px -> screen px
+const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
+const seg=(t,a,b)=>clamp((t-a)/(b-a));
+const eo=x=>1-Math.pow(1-x,3);
+const eio=x=>x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2;
+const back=x=>{const c=1.5;return 1+(c+1)*Math.pow(x-1,3)+c*Math.pow(x-1,2)};
+const lerp=(a,b,x)=>a+(b-a)*x;
+const el=(tag,cls,html,parent)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(html!=null)e.innerHTML=html;(parent||stage).appendChild(e);return e};
+const P=new URLSearchParams(location.search);
+const LANG=P.get('lang')||'en';
+const stage=document.getElementById('stage');
+
+// animated words
+function words(parent,text,cls){const box=el('div',cls||'text','',parent);const ws=text.split(' ');const spans=ws.map((w,i)=>el('span','w',w+(i<ws.length-1?' ':''),box));return{box,update(t,t0,t1){spans.forEach((s,i)=>{const k=eo(seg(t,t0+i*.07,t0+i*.07+.45));const out=t1?seg(t,t1,t1+.3):0;s.style.opacity=k*(1-out);s.style.transform=`translateY(${(1-k)*40-out*30}px)`})}}}
+function bg(theme){stage.className=theme;const a=el('div','glow');Object.assign(a.style,{width:'900px',height:'900px',left:'-300px',top:'-250px',background:theme==='dark'?'#7C5CEB':'#C9A7F2'});const b=el('div','glow');Object.assign(b.style,{width:'800px',height:'800px',right:'-300px',bottom:'-200px',background:theme==='dark'?'#E59BE0':'#FFB38C',opacity:theme==='dark'?.3:.45});return t=>{a.style.transform=`translate(${Math.sin(t*.5)*60}px,${Math.cos(t*.4)*40}px)`;b.style.transform=`translate(${Math.cos(t*.45)*50}px,${Math.sin(t*.35)*50}px)`}}
+function phone(){const p=el('div','phone');const sc=el('div','screen','',p);return{p,sc}}
+function shot(ph,name){const i=el('img','',null,ph.sc);i.src='assets/'+name+'.webp';i.style.opacity=0;return i}
+function tap(ph){const d=el('div','tap','',ph.sc);d.style.opacity=0;return{d,at(t,t0,x,y){const k=seg(t,t0,t0+.45);d.style.left=x*S+'px';d.style.top=(y*S-(ph.scroll||0))+'px';d.style.opacity=k>0&&k<1?(1-k):0;d.style.transform=`scale(${.4+k*.9})`}}}
+// phone transform: enter, zoom to point
+function phoneT(ph,t,{enter=0,exit=null,zoom=null}){const k=back(seg(t,enter,enter+.7));let ty0=0,scr=0,ty=(1-k)*900,sc=1,ox=316,oy=665,op=seg(t,enter,enter+.25);if(zoom){for(const z of zoom){const zk=eio(seg(t,z.t,z.t+.6))*(1-eio(seg(t,z.t2||99,(z.t2||99)+.6)));if(zk>0){sc=lerp(1,z.s,zk);ox=16+z.x*S;oy=0;const vis=Math.min(1298,1364/z.s);scr=clamp(z.y*S-.45*vis,0,1298-vis)*zk}}}
+ ty+=ty0;if(exit!=null){const x=eio(seg(t,exit,exit+.5));ty-=x*200;op*=1-x}
+ ph.scroll=scr;ph.sc.querySelectorAll('img').forEach(i=>i.style.transform=`translateY(${-scr}px)`);ph.p.style.transformOrigin=`${ox}px ${oy}px`;ph.p.style.transform=`translateY(${ty}px) scale(${sc})`;ph.p.style.opacity=op}
+function xfade(imgs,t,times){imgs.forEach((im,i)=>{const a=times[i],b=times[i+1]??99;im.style.opacity=seg(t,a,a+.25)*(1-seg(t,b,b+.25))})}
+function endCard(t0,{theme,cta,line2}){const L=el('div','layer');L.style.opacity=0;
+ const mark=el('img','',null,L);mark.src='assets/mark.svg';Object.assign(mark.style,{position:'absolute',left:'390px',top:'560px',width:'300px'});
+ const name=el('div','',`WeCanWhen`,L);Object.assign(name.style,{position:'absolute',left:0,right:0,top:'840px',textAlign:'center',fontWeight:800,fontSize:'96px',letterSpacing:'-2px'});
+ const tag=el('div','',LANG==='cs'?'Najděte čas. Udělejte plány.':'Find time. Make plans.<br>Do life together.',L);Object.assign(tag.style,{position:'absolute',left:0,right:0,top:'970px',textAlign:'center',fontWeight:700,fontSize:'54px',lineHeight:1.15,opacity:.85});
+ const pill=el('div','pill',cta,L);Object.assign(pill.style,{position:'absolute',left:'50%',top:'1170px',background:theme==='dark'?'#C9A7F2':'#3F2766',color:theme==='dark'?'#1A1225':'#fff',whiteSpace:'nowrap'});
+ const st=el('div','status',line2,L);st.style.top='1310px';
+ return t=>{const k=seg(t,t0,t0+.4);L.style.opacity=k;mark.style.transform=`scale(${back(seg(t,t0,t0+.7))}) rotate(${(1-eo(seg(t,t0,t0+.8)))*-12}deg)`;pill.style.transform=`translateX(-50%) scale(${back(seg(t,t0+.35,t0+.9))})`;tag.style.transform=`translateY(${(1-eo(seg(t,t0+.15,t0+.7)))*30}px)`;st.style.opacity=.75*seg(t,t0+.6,t0+1)}}
+function progress(dur,theme){const b=el('div','');Object.assign(b.style,{position:'absolute',left:'90px',right:'90px',top:'200px',height:'8px',borderRadius:'8px',background:theme==='dark'?'rgba(255,255,255,.12)':'rgba(46,22,73,.1)'});const f=el('div','',null,b);Object.assign(f.style,{height:'100%',borderRadius:'8px',background:'linear-gradient(90deg,#A98BF7,#E59BE0,#FFB38C)',width:'0'});return t=>{f.style.width=(100*clamp(t/dur))+'%';b.style.opacity=1-seg(t,dur-3,dur-2.6)}}
+
+
+// Generic reel: hook, then screen cuts (each with caption, optional zoom and taps), then end card.
+function seqVideo({theme,hook,cuts,cta,line2}){const u=[bg(theme)];let t=1.4;const plan=cuts.map(c=>{const o={...c,t0:t};t+=c.dur;return o});const endT=t+.2,dur=endT+2.6;u.push(progress(dur,theme));
+ const hk=words(stage,hook);const ph=phone();const ims=plan.map(c=>shot(ph,c.img));const caps=plan.map(c=>words(stage,c.cap,'text small'));const tp=tap(ph);
+ const zooms=plan.filter(c=>c.zoom).map(c=>({t:c.t0+c.zoom[3],t2:c.t0+c.dur-.6,s:c.zoom[0],x:c.zoom[1],y:c.zoom[2]}));
+ const taps=plan.flatMap(c=>(c.taps||[]).map(([dt,x,y])=>[c.t0+dt,x,y]));
+ const end=endCard(endT,{theme,cta,line2});
+ const f=t=>{u.forEach(g=>g(t));hk.update(t,.1,1.3);caps.forEach((w,i)=>w.update(t,plan[i].t0+.25,plan[i].t0+plan[i].dur-.35));
+  phoneT(ph,t,{enter:1.1,exit:endT-.4,zoom:zooms});xfade(ims,t,plan.map(c=>c.t0));
+  const tt=taps.find(([a])=>t>=a&&t<a+.45);if(tt)tp.at(t,...tt);else tp.d.style.opacity=0;end(t)};f.dur=dur;return f}
+
+const T=(en,cs)=>LANG==='cs'?cs:en;
+const VIDEOS={
+// V-FT1: shift couple, dark
+ft1(){const theme='dark',dur=16;const u=[bg(theme),progress(dur,theme)];
+ const hook=words(stage,T('One on nights. One on days.','Jeden na noční, druhý na denní.'));
+ const c1=words(stage,T('Tap the times you’re free.','Označte, kdy máte volno.'),'text small');
+ const c2=words(stage,T('Send one link. No app, no sign-up.','Pošlete jeden odkaz. Bez aplikace.'),'text small');
+ const c3=words(stage,T('See when you’re both free.','Uvidíte, kdy máte volno oba.'),'text small');
+ const c4=words(stage,T('Even after a night shift.','I po noční směně.'),'text small');
+ const ph=phone();const ims=['together-pick-dark','together-link-dark','together-result-dark'].map(n=>shot(ph,n));const tp=tap(ph);
+ const card=el('img','card');card.src='assets/together-card.webp';Object.assign(card.style,{width:'560px',left:'260px',top:'560px',opacity:0});
+ const end=endCard(13.4,{theme,cta:'wecanwhen.app/t',line2:T('Free · no app · no sign-up','Zdarma · bez aplikace · bez registrace')});
+ const taps=[[1,525,981],[1.35,525,1086],[1.7,525,1191],[2.05,225,1521],[2.4,525,1611]];
+ return t=>{u.forEach(f=>f(t));hook.update(t,.1,2.3);c1.update(t,2.6,5.4);c2.update(t,5.7,8.2);c3.update(t,8.5,10.6);c4.update(t,10.8,13);
+  phoneT(ph,t,{enter:1.2,exit:11.3,zoom:[{t:8.9,t2:10.6,s:1.35,x:528,y:900}]});xfade(ims,t,[1.2,5.6,8.4]);
+  // taps on pick screen (screen shows from 1.2; taps start ~3.0)
+  const tt=taps.find(([a])=>t>=a+2&&t<a+2.45);if(tt)tp.at(t,tt[0]+2,tt[1],tt[2]);else if(t>=6.6&&t<7.05)tp.at(t,6.6,390,534);else tp.d.style.opacity=0;
+  const ck=back(seg(t,11.3,12.1));card.style.opacity=seg(t,11.3,11.6)*(1-seg(t,13.1,13.4));card.style.transform=`translateY(${(1-ck)*500}px) rotate(${(1-ck)*8-2}deg) scale(${1-seg(t,13.1,13.4)*.1})`;
+  end(t)}},
+// V-FT2: friends, group chat -> one link, light
+ft2(){const theme='light',dur=17;const u=[bg(theme),progress(dur,theme)];
+ const msgs=T(['We should hang out soon!','yes!! when?','next week?','I’m off Tue… maybe','let’s just say soon then'],['Musíme se brzy vidět!','jasně!! kdy?','příští týden?','v úterý mám volno… možná','tak prostě někdy']);
+ const bs=msgs.map((m,i)=>{const b=el('div','bubble',m);const me=i%2===0;Object.assign(b.style,{top:(560+i*170)+'px',[me?'left':'right']:'90px',background:me?'#fff':'#7C5CEB',color:me?'#2E1649':'#fff',boxShadow:'0 20px 50px rgba(46,22,73,.12)',opacity:0});return b});
+ const hook=words(stage,T('The group chat said “soon”. Again.','Chat zase skončil na „někdy“.'));
+ const c0=words(stage,T('Skip the chat. Send one link.','Místo chatu jeden odkaz.'),'text small');
+ const c1=words(stage,T('Tap your free week.','Označte volný týden.'),'text small');
+ const c2=words(stage,T('They tap theirs in the browser.','Kamarád označí ten svůj v prohlížeči.'),'text small');
+ const c3=words(stage,T('Now “soon” is Tuesday evening.','Z „někdy“ je úterní večer.'),'text small');
+ const ph=phone();const ims=['together-pick','together-link','together-result'].map(n=>shot(ph,n));const tp=tap(ph);
+ const end=endCard(14.4,{theme,cta:'wecanwhen.app/t',line2:T('Free · no app · no sign-up','Zdarma · bez aplikace · bez registrace')});
+ return t=>{u.forEach(f=>f(t));
+  bs.forEach((b,i)=>{const k=back(seg(t,.2+i*.42,.2+i*.42+.45));const out=eio(seg(t,3.2,3.7));b.style.opacity=seg(t,.2+i*.42,.4+i*.42)*(1-out);b.style.transform=`translateY(${(1-k)*60+out*-120}px) scale(${.9+.1*k})`;if(i===4){b.style.textDecoration=t>2.6?'line-through':'none'}});
+  hook.update(t,.1,3.2);c0.update(t,3.5,5.6);c1.update(t,5.9,8);c2.update(t,8.3,10.8);c3.update(t,11.1,14);
+  phoneT(ph,t,{enter:3.5,exit:14.0,zoom:[{t:11.3,t2:13.4,s:1.3,x:390,y:420}]});xfade(ims,t,[3.5,8.2,10.9]);
+  const tps=[[6.1,525,981],[6.5,525,1086],[6.9,225,1521],[7.3,525,1611],[8.7,390,534]];const tt=tps.find(([a])=>t>=a&&t<a+.45);if(tt)tp.at(t,...tt);else tp.d.style.opacity=0;
+  end(t)}},
+// V-FT3: three steps, light
+ft3(){const theme='light',dur=13;const u=[bg(theme)];
+ const hook=words(stage,T('Pick. Send. See.','Označit. Poslat. Vidět.'));
+ const steps=[[T('Pick your free week','Označte volný týden'),'together-pick'],[T('Send one link','Pošlete jeden odkaz'),'together-link'],[T('See when you’re both free','Uvidíte, kdy máte volno oba'),'together-result']];
+ const ph=phone();const ims=steps.map(s=>shot(ph,s[1]));
+ const nums=steps.map((s,i)=>{const n=el('div','num',String(i+1));Object.assign(n.style,{left:'70px',top:'250px',color:'#7C5CEB',opacity:0});return n});
+ const caps=steps.map(s=>{const c=el('div','',s[0]);Object.assign(c.style,{position:'absolute',left:'280px',right:'60px',top:'300px',fontWeight:800,fontSize:'70px',lineHeight:1.05,letterSpacing:'-1px',opacity:0});return c});
+ const end=endCard(10.2,{theme,cta:'wecanwhen.app/t',line2:T('No app · no sign-up · free','Bez aplikace · bez registrace · zdarma')});
+ return t=>{u.forEach(f=>f(t));hook.update(t,.1,1.6);
+  phoneT(ph,t,{enter:1.5,exit:9.8,zoom:[{t:8,t2:9.5,s:1.3,x:390,y:700}]});xfade(ims,t,[1.5,4.3,7.0]);
+  [1.8,4.5,7.2].forEach((a,i)=>{const b=i<2?a+2.35:9.8;const k=back(seg(t,a,a+.5));const o=seg(t,a,a+.2)*(1-seg(t,b,b+.25));nums[i].style.opacity=o;nums[i].style.transform=`scale(${k})`;caps[i].style.opacity=o;caps[i].style.transform=`translateX(${(1-eo(seg(t,a+.1,a+.6)))*60}px)`});
+  end(t)}},
+// V-APP1: one app for every us, light, quick cuts
+app1(){const theme='light',dur=15;const u=[bg(theme),progress(dur,theme)];
+ const hook=words(stage,T('One app for every “us”.','Jedna aplikace pro každé „my“.'));
+ const cuts=[['today',T('Your next shared time, first.','Váš další společný čas.')],['find-time',T('Find time. Even past midnight.','Najděte čas. I přes půlnoc.')],['poll',T('Polls that actually end.','Hlasování, které skončí.')],['chores',T('Chores that take turns.','Úkoly, které se střídají.')],['split',T('Costs split to the cent.','Výdaje rozdělené přesně.')]];
+ const ph=phone();const ims=cuts.map(c=>shot(ph,c[0]));const ws=cuts.map(c=>words(stage,c[1],'text small'));
+ const end=endCard(12.2,{theme,cta:'wecanwhen.app',line2:T('Free core · no ads · guests never pay','Základ zdarma · bez reklam')});
+ const t0=[1.6,3.7,5.8,7.9,10.0];
+ return t=>{u.forEach(f=>f(t));hook.update(t,.1,1.3);ws.forEach((w,i)=>w.update(t,t0[i]+.25,i<4?t0[i+1]-.35:11.8));
+  phoneT(ph,t,{enter:1.4,exit:11.9,zoom:[{t:4.0,t2:5.4,s:1.25,x:390,y:330},{t:10.2,t2:11.5,s:1.2,x:390,y:300}]});xfade(ims,t,t0);
+  end(t)}},
+poll1(){return seqVideo({theme:'light',hook:T('Five friends. One vote. A closing date.','Pět přátel. Jedno hlasování. Uzávěrka.'),cuts:[
+ {img:'poll',cap:T('Everyone votes on a few dates.','Každý hlasuje o pár termínech.'),dur:2.6,zoom:[1.3,390,700,.3]},
+ {img:'poll',cap:T('It closes on Thursday. Then it’s decided.','Ve čtvrtek se uzavře. A je rozhodnuto.'),dur:2.6,taps:[[1.4,390,942]]},
+ {img:'today',cap:T('Saturday is in everyone’s calendar.','Sobota je v kalendáři.'),dur:2.6,zoom:[1.25,390,1000,.3]}],
+ cta:'wecanwhen.app',line2:T('Free core · no ads · guests never pay','Základ zdarma · bez reklam')})},
+split1(){return seqVideo({theme:'light',hook:T('Dinner for five. Who owes who?','Večeře pro pět. Kdo komu kolik?'),cuts:[
+ {img:'split',cap:T('Log who paid. Split it exactly.','Zapište, kdo platil. Rozdělte přesně.'),dur:2.6,zoom:[1.3,390,500,.3]},
+ {img:'split',cap:T('The fewest payments to settle up.','Co nejméně plateb k vyrovnání.'),dur:2.8,zoom:[1.3,390,1050,.2],taps:[[1.6,621,1089]]},
+ {img:'split-dark',cap:T('No spreadsheet. No awkward maths.','Žádná tabulka. Žádné počítání.'),dur:2.3}],
+ cta:'wecanwhen.app',line2:T('Free core · no ads · guests never pay','Základ zdarma · bez reklam')})},
+chores1(){return seqVideo({theme:'light',hook:T('Bins. Whose week is it?','Koše. Kdo je má tenhle týden?'),cuts:[
+ {img:'chores',cap:T('Repeating chores that take turns.','Opakované úkoly, které se střídají.'),dur:2.7,zoom:[1.45,390,450,.3]},
+ {img:'chores',cap:T('Tick it off. It passes to the next person.','Odškrtnete a jde na dalšího.'),dur:2.5,zoom:[1.45,390,450,0],taps:[[.9,81,495]]},
+ {img:'home',cap:T('One shopping list for the whole home.','Jeden nákupní seznam pro celý byt.'),dur:2.5,zoom:[1.3,390,450,.3]}],
+ cta:'wecanwhen.app',line2:T('Free core · no ads · guests never pay','Základ zdarma · bez reklam')})},
+night1(){return seqVideo({theme:'dark',hook:T('Both off at 22:00. Is that a date?','Oba volno od 22:00. Je to rande?'),cuts:[
+ {img:'find-time-dark',cap:T('Add both rotas. Night shifts too.','Zadejte obě směny. I noční.'),dur:2.6,zoom:[1.35,390,830,.3]},
+ {img:'find-time-dark',cap:T('Past midnight counts as one window.','I přes půlnoc je to jedno okno.'),dur:2.6,zoom:[1.3,390,1300,.2],taps:[[1.6,654,1491]]},
+ {img:'together-pick-dark',cap:T('Partner not in the app? Send a link.','Partner nemá aplikaci? Pošlete odkaz.'),dur:2.6,zoom:[1.3,600,1100,.3]}],
+ cta:'wecanwhen.app/t',line2:T('Free · no app · no sign-up','Zdarma · bez aplikace · bez registrace')})},
+};
+window.build=k=>{window.update=VIDEOS[k]();};
+</script></body></html>
