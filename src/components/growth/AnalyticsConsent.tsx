@@ -5,19 +5,22 @@ import { usePathname } from "next/navigation";
 import { useI18n } from "@/lib/i18n";
 import { analyticsConsent, analyticsEnabled, consentHeld, setAnalyticsConsent, startAnalytics, subscribeConsent } from "@/lib/posthog";
 
+const QUIET = ["/app/install", "/app/join"];
+
 /**
  * The analytics question (WCW-193). Shown only when PostHog is switched on in this build and this
  * browser has not chosen yet. "Yes" and "No" are the same size and the card never comes back once
  * answered; the choice can be changed on the privacy page. Renders nothing when analytics is off.
- * Waits on the install page, where it covered the iPhone steps (WCW-209): the next page asks.
+ * Waits on the install page, where it covered the iPhone steps (WCW-209), and where somebody joins by an
+ * invite, where it covered "Email me a code" (WCW-239): the next page asks.
  */
 export function AnalyticsConsent() {
   const { tr } = useI18n();
   const choice = useSyncExternalStore(subscribeConsent, () => (analyticsEnabled() ? analyticsConsent() : "off"), () => "off");
   const held = useSyncExternalStore(subscribeConsent, consentHeld, () => true);
   useEffect(() => startAnalytics(), []);
-  const installing = usePathname() === "/app/install";
-  if (choice !== null || held || installing) return null;
+  const quiet = QUIET.includes(usePathname() ?? "");
+  if (choice !== null || held || quiet) return null;
   return (
     <section className="consent-card" role="region" aria-labelledby="consent-h" data-testid="analytics-consent">
       <h2 id="consent-h">{tr("Help us make WeCanWhen better?")}</h2>

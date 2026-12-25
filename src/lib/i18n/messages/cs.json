@@ -1443,13 +1443,15 @@
   "Already answered? See the result": "Už máš odpovězeno? Zobrazit výsledek",
   "Your link is ready": "Tvůj odkaz je připravený",
   "Now send it to your person": "Teď ho pošli svému člověku",
-  "When they tap their times, you’ll both see when you’re free together. Open the link again any time to check.": "Až druhý označí své časy, oba uvidíte, kdy máte společně volno. Odkaz můžeš kdykoli znovu otevřít a podívat se.",
+  "They tap their times and send the link back to you. That link shows when you’re both free.": "Druhý si označí svoje časy a pošle ti odkaz zpátky. V něm uvidíš, kdy máte oba volno.",
   "Send the link": "Poslat odkaz",
   "Start over": "Začít znovu",
   "Best bet: {window}": "Nejlepší šance: {window}",
   "Not one shared block this week. Compare next week, or send this to prove a point.": "Tento týden ani jeden společný úsek. Porovnej příští týden, nebo to pošli jako důkaz.",
   "Together: {names}": "Spolu: {names}",
   "Found with {brand} Free Together": "Nalezeno přes {brand} Free Together",
+  "{who} can’t see this until you send it back.": "{who} to neuvidí, dokud to nepošleš zpátky.",
+  "The others can’t see this until you send it back.": "Ostatní to neuvidí, dokud to nepošleš zpátky.",
   "Send it back": "Pošli to zpátky",
   "Here’s when we’re free together this week:": "Tady vidíš, kdy máme tento týden společně volno:",
   "Here’s when we’re all free this week. Not in yet? Add your times:": "Tady vidíš, kdy máme tento týden všichni volno. Ještě tam nejsi? Přidej své časy:",
@@ -2070,7 +2072,7 @@
     "many": "{n} dne Pro pro všechny v prostoru {space}. Bez karty, nic se neruší.",
     "other": "{n} dní Pro pro všechny v prostoru {space}. Bez karty, nic se neruší."
   },
-  "Tap your free times, send one link, see your overlap. No sign-up.": "Naklikej, kdy máš volno, pošli jeden odkaz a uvidíte společný čas. Bez registrace.",
+  "Tap your free times, send the link, get your overlap back. No sign-up.": "Naklikej, kdy máš volno, pošli odkaz a zpátky ti přijde společný čas. Bez registrace.",
   "Quick fill": "Rychlé vyplnění",
   "Every evening": "Každý večer",
   "The weekend": "Víkend",
@@ -2443,20 +2445,20 @@
   "In {n} minutes": {
     "one": "Za {n} minutu",
     "few": "Za {n} minuty",
-    "many": "Za {n} minut",
-    "other": "Za {n} minuty"
+    "many": "Za {n} minuty",
+    "other": "Za {n} minut"
   },
   "In {n} hours": {
     "one": "Za {n} hodinu",
     "few": "Za {n} hodiny",
-    "many": "Za {n} hodin",
-    "other": "Za {n} hodiny"
+    "many": "Za {n} hodiny",
+    "other": "Za {n} hodin"
   },
   "In {n} days": {
     "one": "Za {n} den",
     "few": "Za {n} dny",
-    "many": "Za {n} dní",
-    "other": "Za {n} dne"
+    "many": "Za {n} dne",
+    "other": "Za {n} dní"
   },
   "Best start {time}": "Nejlépe začít v {time}",
   "Golden hour": "Zlatá hodina",

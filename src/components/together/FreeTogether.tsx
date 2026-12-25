@@ -21,7 +21,7 @@ import { FUNNEL_COUNT_ON } from "@/lib/domain/funnelCount";
 import { holdConsent, trackEvent } from "@/lib/posthog";
 import type { TogetherStep } from "@/lib/domain/togetherSteps";
 import { addDays, fmtDateLong, fmtDateUntil, isoFromMs, parseISODate, todayISO } from "@/lib/dates";
-import { answerBucket, lastDay, statusOf, type LinkStatus } from "@/lib/domain/togetherSent";
+import { answerBucket, lastDay, linkKey, statusOf, type LinkStatus } from "@/lib/domain/togetherSent";
 import { forgetSent, loadSent, noteOpened, noteSent } from "@/lib/togetherSent";
 import { haptic } from "@/lib/prefs";
 import {
@@ -55,9 +55,14 @@ const subscribeHash = (cb: () => void) => {
 };
 const useHash = () => useSyncExternalStore(subscribeHash, () => window.location.hash.slice(1), () => null as string | null);
 
+/** Set by setHash: the next screen came from a tap here, not from opening a link. */
+let moved = false;
+/** Another code is another screen, so it starts at its top: after a long week, "Get my link" left "Now send it" above the fold (WCW-239). */
 function setHash(code: string) {
+  moved = true;
   history.replaceState(null, "", code ? `#${code}` : window.location.pathname);
   window.dispatchEvent(new HashChangeEvent("hashchange"));
+  window.scrollTo(0, 0);
 }
 function savedName(): string {
   try {
@@ -99,6 +104,24 @@ function showProblem(el: HTMLElement | null) {
   if (el instanceof HTMLInputElement) el.focus({ preventScroll: true });
 }
 const sameName = (a: string, b: string) => !!a && a.toLowerCase() === b.toLowerCase();
+/**
+ * While this part is on screen the analytics question steps aside, so it never lies over the button
+ * in it (WCW-214, WCW-239). Held from the first moment: the observer only answers a frame later.
+ */
+function useConsentAside(part: React.RefObject<HTMLElement | null>, on = true) {
+  useEffect(() => {
+    const el = part.current;
+    if (!on || !el || typeof IntersectionObserver === "undefined") return;
+    let release: (() => void) | null = holdConsent();
+    const io = new IntersectionObserver((entries) => {
+      const onScreen = entries[entries.length - 1].isIntersecting;
+      if (onScreen && !release) release = holdConsent();
+      else if (!onScreen && release) { release(); release = null; }
+    });
+    io.observe(el);
+    return () => { io.disconnect(); release?.(); };
+  }, [part, on]);
+}
 /** In the sender's language, so the preview in the chat reads like the message around it (WCW-211). */
 const linkFor = (code: string) => `${window.location.origin}${langPath(activeLang())}/t#${code}`;
 
@@ -123,7 +146,7 @@ async function shareLink(text: string, url: string, onDone?: () => void): Promis
 }
 
 /** Texts shown before the script runs on a page built in one language (/cs/t…). */
-export interface BeforeTexts { lang: string; title: string; lead: string; promises: string[] }
+export interface BeforeTexts { lang: string; title: string; lead: string; promises: string[]; open: string; openShort: string; foot: string; privacy: string }
 
 export function FreeTogether({ before }: { before?: BeforeTexts } = {}) {
   const hash = useHash();
@@ -135,7 +158,7 @@ export function FreeTogether({ before }: { before?: BeforeTexts } = {}) {
   // who this is for, how long it takes, that no account is needed. The privacy line is the footer.
   if (hash === null) {
     return (
-      <Shell>
+      <Shell before={before}>
         <div className="ft-fallback" lang={before?.lang}>
           <p className="ft-kicker">Free Together</p>
           <h1>{before?.title ?? tr("When are we both free?")}</h1>
@@ -155,7 +178,7 @@ export function FreeTogether({ before }: { before?: BeforeTexts } = {}) {
   return <Linked t={t} code={hash} />;
 }
 
-function Shell({ children }: { children: React.ReactNode }) {
+function Shell({ children, before }: { children: React.ReactNode; before?: BeforeTexts }) {
   const { tr, trc, trNode } = useI18n();
   return (
     <div className="ft site">
@@ -165,14 +188,14 @@ function Shell({ children }: { children: React.ReactNode }) {
           <span>{BRAND.wordmark}</span>
         </Link>
         {/* Short label under 420 px: "Отвори приложението" pushed the page past 320 px (design gate 2026-12-16). */}
-        <Link prefetch={false} href="/app" className="chip ft-open" aria-label={tr("Open app")}>
-          <span className="ft-open-long">{tr("Open app")}</span>
-          <span className="ft-open-short">{trc("button, short for Open app", "Open")}</span>
+        <Link prefetch={false} href="/app" className="chip ft-open" aria-label={before?.open ?? tr("Open app")}>
+          <span className="ft-open-long">{before?.open ?? tr("Open app")}</span>
+          <span className="ft-open-short">{before?.openShort ?? trc("button, short for Open app", "Open")}</span>
         </Link>
       </header>
       <main className="ft-main" id="main">{children}</main>
       <footer className="ft-foot">
-        {trNode("Your week stays inside the link. {brand} stores nothing about it. {privacy}", { brand: BRAND.name, privacy: <Link href="/privacy">{tr("Privacy")}</Link> })}
+        {before ? <>{before.foot} <Link href="/privacy">{before.privacy}</Link></> : trNode("Your week stays inside the link. {brand} stores nothing about it. {privacy}", { brand: BRAND.name, privacy: <Link href="/privacy">{tr("Privacy")}</Link> })}
       </footer>
     </div>
   );
@@ -252,7 +275,7 @@ function Create() {
     <Shell>
       <p className="ft-kicker">Free Together</p>
       <h1>{titleFor(span)}</h1>
-      <p className="ft-lead">{tr("Tap your free times, send one link, see your overlap. No sign-up.")}</p>
+      <p className="ft-lead">{tr("Tap your free times, send the link, get your overlap back. No sign-up.")}</p>
       {!draft && !free.some(Boolean) && (
         <button type="button" className="ft-linkbtn ft-sample-open" onClick={openSample} data-testid="sample-open">{tr("See an example first")}</button>
       )}
@@ -616,6 +639,8 @@ function Answer({ t, initialName, onDone, onSkip, preview = false, code = "" }: 
       <p className="ft-lead">
         {tr("Tap when you’re usually free. It takes ten seconds.")} {tr("No account, no app.")} {one ? tr("{who}’s times stay hidden until you answer.", { who }) : tr("Their times stay hidden until you answer.")}
       </p>
+      {/* The sender in another browser (a chat app's own) isn't known here: their result is one tap away, before the questions (WCW-239). */}
+      {onSkip && <button type="button" className="ft-linkbtn ft-sample-open" onClick={onSkip}>{tr("Already answered? See the result")}</button>}
       {draft && <p className="ft-muted ft-resumed" role="status">{tr("Picked up where you left off.")}</p>}
       <form className="ft-form" onSubmit={submit} noValidate>
         {exact ? (
@@ -631,7 +656,6 @@ function Answer({ t, initialName, onDone, onSkip, preview = false, code = "" }: 
           <input ref={nameRef} value={name} onChange={(e) => { setName(e.target.value); if (bad) { setBad(false); setError(""); } }} maxLength={24} autoComplete="given-name" placeholder={tr("e.g. Sam")} aria-invalid={bad || undefined} />
         </label>
         <SubmitBar free={free} error={error} label={tr("Show our overlap")} icon="sparkles" disabled={preview} />
-        {onSkip && <button type="button" className="ft-linkbtn" onClick={onSkip}>{tr("Already answered? See the result")}</button>}
       </form>
     </Shell>
   );
@@ -656,6 +680,11 @@ function Result({ t, code, reveal, onAdd }: { t: Together; code: string; reveal:
   };
   const [planned, setPlanned] = useState(false);
   const [now] = useState(() => Date.now());
+  // WCW-239: the week lives only in the link, so whoever answered has to send it back: until then the
+  // sender sees nothing. That comes first for them, the calendar second. Not on the phone that sent the link.
+  const [owes] = useState(() => t.people.findIndex((p) => sameName(p.name, savedName())) > 0 && !loadSent().some((x) => x.key === linkKey(t)));
+  const [sentBack, setSentBack] = useState(false);
+  const [backStatus, setBackStatus] = useState("");
 
   // WCW-193: the overlap itself on screen (PostHog only, after consent; the counter has result_* steps).
   const hasOverlap = v.kind !== "none" && v.kind !== "solo";
@@ -667,8 +696,12 @@ function Result({ t, code, reveal, onAdd }: { t: Together; code: string; reveal:
   }, [hasOverlap]);
 
   useEffect(() => {
+    if (!moved) return;
+    moved = false;
+    headRef.current?.focus({ preventScroll: true });
+  }, []);
+  useEffect(() => {
     if (!reveal) return;
-    headRef.current?.focus();
     if (v.kind !== "none" && v.kind !== "solo") setTimeout(() => celebrate(headRef.current), 450);
   }, [reveal, v.kind]);
 
@@ -681,17 +714,24 @@ function Result({ t, code, reveal, onAdd }: { t: Together; code: string; reveal:
       <Shell>
         <p className="ft-kicker">{tr("Your link is ready")}</p>
         <h1 ref={headRef} tabIndex={-1}>{tr("Now send it to your person")}</h1>
-        <p className="ft-lead">{tr("When they tap their times, you’ll both see when you’re free together. Open the link again any time to check.")}</p>
-        <Summary t={t} />
+        <p className="ft-lead">{tr("They tap their times and send the link back to you. That link shows when you’re both free.")}</p>
         <ShareBox code={code} text={text} label={tr("Send the link")} step="link_sent" setStatus={setStatus} onShared={() => noteSent(t, code)} />
         <p className="ft-status" aria-live="polite">{status}</p>
         <Until t={t} />
+        <Summary t={t} />
         <a className="ft-linkbtn" href={`/t?preview=1#${code}`}>{tr("See what they see")}</a>
         <button type="button" className="ft-linkbtn" onClick={() => setHash("")}>{tr("Start over")}</button>
       </Shell>
     );
   }
 
+  const backText = span !== "week" ? tr("Here’s when we’re free together:") : t.people.length === 2 ? tr("Here’s when we’re free together this week:") : tr("Here’s when we’re all free this week. Not in yet? Add your times:");
+  const sendBack = owes && (
+    <ShareBox
+      code={code} text={backText} label={tr("Send it back")} step="result_shared" setStatus={setBackStatus} onShared={() => setSentBack(true)}
+      note={backStatus || (sentBack ? tr("Sent just now.") : t.people.length === 2 ? tr("{who} can’t see this until you send it back.", { who: t.people[0].name }) : tr("The others can’t see this until you send it back."))}
+    />
+  );
   return (
     <Shell>
       <p className="ft-kicker">{namesLine(t)}</p>
@@ -703,13 +743,15 @@ function Result({ t, code, reveal, onAdd }: { t: Together; code: string; reveal:
           <p className="ft-bestbet-when">{windowLabel(days, best[0])}{ranked[0]?.votes ? ` · ${ranked[0].text}` : ""}</p>
           {/* Simplify item 12 (WCW-185): the countdown lives on Today and here, nowhere else. */}
           {SIMPLIFY && blockRange(days, best[0].last).end > now && <p className="ft-muted ft-bestbet-until" data-testid="best-until">{untilWords(blockRange(days, best[0].first).start, now)}</p>}
-          <button type="button" className="btn block" onClick={() => { haptic("tap"); planIcs(best[0]); if (!planned) countStep("result_planned"); setPlanned(true); }}>
+          {sendBack}
+          <button type="button" className={owes ? "btn secondary block" : "btn block"} onClick={() => { haptic("tap"); planIcs(best[0]); if (!planned) countStep("result_planned"); setPlanned(true); }}>
             <Icon name="calendar" size={18} /> {tr("Plan it: add to my calendar")}
           </button>
-          {planned && <p className="ft-muted" role="status">{tr("Added. Send the result back so they have it too.")}</p>}
+          {planned && !sentBack && <p className="ft-muted" role="status">{tr("Added. Send the result back so they have it too.")}</p>}
         </section>
       )}
       {v.kind === "none" && <p className="ft-lead">{span === "week" ? tr("Not one shared block this week. Compare next week, or send this to prove a point.") : tr("Not one shared block. Try other days, or send this to prove a point.")}</p>}
+      {best.length === 0 && sendBack}
 
       {ranked.length > 0 && (
         <section className="ft-section" aria-labelledby="ft-what">
@@ -747,10 +789,10 @@ function Result({ t, code, reveal, onAdd }: { t: Together; code: string; reveal:
 
       <CardMaker t={t} setStatus={setStatus} />
 
-      <section className="ft-section" aria-labelledby="ft-send">
-        <h2 id="ft-send">{tr("Send it back")}</h2>
+      <section className="ft-section" aria-labelledby={owes ? undefined : "ft-send"}>
+        {!owes && <h2 id="ft-send">{tr("Send it back")}</h2>}
         <Until t={t} />
-        <ShareBox code={code} text={span !== "week" ? tr("Here’s when we’re free together:") : t.people.length === 2 ? tr("Here’s when we’re free together this week:") : tr("Here’s when we’re all free this week. Not in yet? Add your times:")} label={tr("Share the result")} step="result_shared" setStatus={setStatus} />
+        {!owes && <ShareBox code={code} text={backText} label={tr("Share the result")} step="result_shared" setStatus={setStatus} />}
         {onAdd && <button type="button" className="btn secondary block" onClick={onAdd}>{tr("Add someone else on this phone")}</button>}
       </section>
       <p className="ft-status" aria-live="polite">{status}</p>
@@ -762,15 +804,21 @@ function Result({ t, code, reveal, onAdd }: { t: Together; code: string; reveal:
   );
 }
 
-function ShareBox({ code, text, label, step, setStatus, onShared }: { code: string; text: string; label: string; step: TogetherStep; setStatus: (s: string) => void; onShared?: () => void }) {
+function ShareBox({ code, text, label, step, setStatus, onShared, note }: { code: string; text: string; label: string; step: TogetherStep; setStatus: (s: string) => void; onShared?: () => void; note?: string }) {
   const url = linkFor(code);
+  // The one step this screen is for: the analytics question waits until the link has gone (WCW-239).
+  const box = useRef<HTMLDivElement>(null);
+  const [gone, setGone] = useState(false);
+  useConsentAside(box, !gone);
+  const shared = () => { setGone(true); onShared?.(); };
   return (
-    <div className="ft-share">
-      <button type="button" className="btn block" onClick={async () => { countStep(step); setStatus(await shareLink(text, url, onShared)); }}>
+    <div className="ft-share" ref={box}>
+      <button type="button" className="btn block" onClick={async () => { countStep(step); setStatus(await shareLink(text, url, shared)); }}>
         <Icon name="share" size={18} /> {label}
       </button>
+      {note && <p className="ft-status" aria-live="polite" data-testid="send-note">{note}</p>}
       <div className="ft-copy">
-        <input readOnly value={url} aria-label={tr("Link")} onFocus={(e) => e.currentTarget.select()} onCopy={() => onShared?.()} />
+        <input readOnly value={url} aria-label={tr("Link")} onFocus={(e) => e.currentTarget.select()} onCopy={shared} />
         <button
           type="button"
           className="chip"
@@ -779,7 +827,7 @@ function ShareBox({ code, text, label, step, setStatus, onShared }: { code: stri
             try {
               await navigator.clipboard.writeText(url);
               // Waiting on your link (WCW-157) starts only once the link really left this phone (fix batch 2026-12-20, item 7).
-              onShared?.();
+              shared();
               setStatus(tr("Link copied."));
             } catch {
               setStatus(tr("Select the link and copy it."));
@@ -835,20 +883,8 @@ function KeepIt({ t }: { t: Together }) {
   const router = useRouter();
   const [me, setMe] = useState(() => t.people.findIndex((p) => sameName(p.name, savedName())));
   const [error, setError] = useState("");
-  // WCW-214: while this part is on screen the analytics question steps aside, so it never lies over the button.
   const section = useRef<HTMLElement>(null);
-  useEffect(() => {
-    const el = section.current;
-    if (!el || typeof IntersectionObserver === "undefined") return;
-    let release: (() => void) | null = null;
-    const io = new IntersectionObserver((entries) => {
-      const onScreen = entries[entries.length - 1].isIntersecting;
-      if (onScreen && !release) release = holdConsent();
-      else if (!onScreen && release) { release(); release = null; }
-    });
-    io.observe(el);
-    return () => { io.disconnect(); release?.(); };
-  }, []);
+  useConsentAside(section);
   const keep = () => {
     if (me < 0) return setError(tr("Pick which one is you."));
     try {

@@ -36,6 +36,9 @@ export function langOf(tag: string | null | undefined): SegmentLang {
   return (SEGMENT_LANGS as readonly string[]).includes(base) ? (base as SegmentLang) : "en";
 }
 
+/** Pages shown in the reader's own language whatever the address says: /t and /cs/t, /vote, the app. */
+export const followsReader = (pathname: string): boolean => /^\/(?:(?:cs|pl|uk|bg)\/)?(?:t|vote|app)(?:\/|$)/.test(pathname);
+
 /**
  * Device class from the shortest screen side and whether the main pointer is a finger. Only the
  * class leaves the device, never the size or the browser.

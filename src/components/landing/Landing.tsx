@@ -61,7 +61,7 @@ export function Landing({ lang }: { lang: SiteLang }) {
     { q: t("How do my friends join?"), a: t("Send them a Free Together link: they answer in their browser, with no app and no account. To share a whole space and keep it in sync, sign in with your email and a one-time code (no password) and send an invite link from the space. Each invite works once and expires after 7 days.") },
     { q: t("Where is my data stored?"), a: t("With a free account, your spaces are stored in the EU (Frankfurt) and only the members of each space can see them. You can also use WeCanWhen on one device without an account: then nothing is uploaded. You can export a backup any time. Our privacy policy has the details.") },
     { q: t("What do other people see about my schedule?"), a: t("Only “free” or “busy” for the times you choose to share. Never what you’re doing. And if you haven’t shared a time, it shows as unknown. It is never treated as free.") },
-    { q: t("What if my partner hasn’t answered the link yet?"), a: t("Nothing is lost. The link keeps working: open it again any time to check, or send it again. Until they tap their times, nothing of theirs counts as free.") },
+    { q: t("What if my partner hasn’t answered the link yet?"), a: t("Nothing is lost. The link keeps working, so send it again any time. When they answer, they send it back to you with your overlap in it. Until they tap their times, nothing of theirs counts as free.") },
     { q: t("What happens to our group if I cancel Pro?"), a: t("Pro stays on until the end of the period you paid for. Then the space goes back to Free: nobody is removed and nothing is deleted. You just can’t add new people while the space has more than Free allows.") },
   ];
 
