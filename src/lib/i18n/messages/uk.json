@@ -1055,7 +1055,7 @@
   "{space} is full": "Простір {space} заповнено",
   "{space} is full: an unused invite link counts as a person for 7 days": "Простір {space} заповнено: невикористане посилання-запрошення 7 днів рахується як людина",
   "Until there is room, this cost is on this device only.": "Доки місце не звільниться, ця витрата лише на цьому пристрої.",
-  "Have they joined since? Tap their other name instead, and everyone sees it.": "Вони вже приєдналися? Торкнися натомість їхнього другого імені, і витрату побачать усі.",
+  "Have they joined since? Tap their other name instead, and everyone sees it.": "Вони вже приєдналися? Торкнися їхнього імені без примітки в дужках, і витрату побачать усі.",
   "{n} changes couldn’t be uploaded and stay on this device only": {
     "one": "{n} зміну не вдалося завантажити, вона лише на цьому пристрої",
     "few": "{n} зміни не вдалося завантажити, вони лише на цьому пристрої",

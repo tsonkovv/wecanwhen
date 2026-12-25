@@ -18,7 +18,7 @@ import { forgetBuys } from "../buys";
 import { forgetSeen } from "../seenLists";
 import { canCreateSharedSpace } from "../domain/entitlements";
 import { spaceLabel } from "../spaceName";
-import { emptyState, getState, latestState, onLocalChange, onOthersSave, onRetrySave, ownedSharedCount, replaceState, reportOutboxSaved, saveFailedNow, spaceCapText, spaceMemberCap, uid as makeId, type CalEvent, type Expense, type State } from "../store";
+import { emptyState, getState, latestState, onLocalChange, onOthersSave, onRetrySave, ownedSharedCount, replaceState, reportOutboxSaved, reportWaiting, saveFailedNow, spaceCapText, spaceMemberCap, uid as makeId, type CalEvent, type Expense, type State } from "../store";
 import { pickProfileName } from "./displayName";
 import { KEEP_DAYS, trimActivity } from "../domain/activity";
 import { COLLECTIONS, contentsOf, diffState, enqueue, mergePending, opKey, opMark, remapSpace, sortForFlush, type ItemKind, type Op } from "./diff";
@@ -42,7 +42,9 @@ export interface SyncStatus {
 let status: SyncStatus = { phase: "off", pending: 0, held: 0, onlyHere: [] };
 const statusListeners = new Set<() => void>();
 function setStatus(p: Partial<SyncStatus>) {
-  status = { ...status, ...p, pending: queue.length, held: held.length, onlyHere: refusedOnce().filter(isNew).map((o) => o.id) };
+  const onlyHere = refusedOnce().filter(isNew).map((o) => o.id);
+  status = { ...status, ...p, pending: queue.length, held: held.length, onlyHere };
+  reportWaiting(onlyHere);
   statusListeners.forEach((l) => l());
 }
 export function useSyncStatus(): SyncStatus {
@@ -896,6 +898,12 @@ async function apply(c: SupabaseClient, op: Op) {
       // Database without the to-do who-did-what columns yet (WCW-103): the to-do still goes up.
       if (r.error && TASK_WHO_COLUMNS.some((k) => (r.error?.message ?? "").includes(k))) {
         row = Object.fromEntries(Object.entries(row).filter(([k]) => !(TASK_WHO_COLUMNS as readonly string[]).includes(k)));
+        r = await write(row);
+      }
+      // For somebody the account doesn't have in this space: taken out meanwhile, or waiting for a seat (WCW-245). The rest
+      // of the to-do counts all the same, and is for anyone then. Only a new one waits together with whom it is for.
+      if (isWithoutParent(r) && row.assignee_id && (op.edit || !heldPeople().some((o) => o.id === row.assignee_id))) {
+        row = { ...row, assignee_id: null };
         r = await write(row);
       }
       // Database without the reminder column yet (WCW-224): no plain copy goes up, or the next

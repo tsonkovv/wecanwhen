@@ -325,8 +325,12 @@ async function plan(b) {
   await p.goto(`${B}/app/calendar`);
   await tap(p.locator('main').getByText('Dinner').first());
   await tap(p.getByRole('dialog').last().getByRole('button', { name: /^Split a cost|^Add what it cost/ }));
-  const f = formOf(p);
-  await tap(question(f).getByRole('button', { name: 'Split', exact: true }));
+  const f = formOf(p), split = question(f).getByRole('button', { name: 'Split', exact: true });
+  // With "Costs together" on (as on the live app) a plan's cost asks for the amount only, and the whole form is behind "More options".
+  const more = p.getByRole('button', { name: 'More options', exact: true });
+  await split.or(more).first().waitFor();
+  if (await more.count()) await tap(more);
+  await tap(split);
   await withWhom(f).getByRole('textbox').fill('Petra');
   await f.getByRole('textbox', { name: /^Amount/ }).fill('40');
   await f.getByText('€20 each').waitFor();

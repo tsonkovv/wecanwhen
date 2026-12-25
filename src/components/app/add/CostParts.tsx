@@ -14,7 +14,7 @@ import { addDays, fmtDateShort, todayISO } from "@/lib/dates";
 import { useSyncStatus } from "@/lib/cloud/sync";
 import { tr, trc } from "@/lib/i18n";
 import { haptic, weekStartDay } from "@/lib/prefs";
-import { ME, memberName, type Space, type State } from "@/lib/store";
+import { ME, memberName, type Member, type Space, type State, type Task } from "@/lib/store";
 import { ChipRow, ChipStrip } from "./Chips";
 
 /** Today, yesterday or any other day. */
@@ -43,6 +43,13 @@ export function WhenRow({ day, onChange }: { day: string; onChange: (day: string
 export function usePersonLabel(s: State) {
   const { onlyHere } = useSyncStatus();
   return (id: string) => (id === ME ? trc("person", "Me") : onlyHere.includes(id) ? tr("{name} (only on this device)", { name: memberName(s, id) }) : memberName(s, id));
+}
+
+/** Who a to-do can be given to. One the others have already can't go to somebody the account has no seat for (WCW-245); a new one waits with them. */
+export function useTakers(s: State, members: Member[], editing?: Task) {
+  const { onlyHere } = useSyncStatus(), labelOf = usePersonLabel(s);
+  const isShared = !!editing && !onlyHere.includes(editing.id);
+  return members.filter((m) => !isShared || m.id === editing.assignee || !onlyHere.includes(m.id)).map((m) => ({ value: m.id, label: labelOf(m.id) }));
 }
 
 /** Whoever put the money down; the person using the app is "Me". */

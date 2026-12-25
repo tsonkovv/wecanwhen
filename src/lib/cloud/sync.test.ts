@@ -1488,6 +1488,52 @@ describe("sync engine (WCW-036)", () => {
     expect([here().costs, there().costs]).toEqual([["Dinner for two"], ["Dinner"]]);
   });
 
+  it("turns pass by somebody who waits for a seat: every tick goes up, and once they are in it is their turn too", async () => {
+    const open = await bootWithInvites(3);
+    const { ids: [petra] } = splitWith("Dinner", "Petra");
+    await vi.advanceTimersByTimeAsync(1000);
+    const bins = store.actions.addTask(S, "Bins", "2026-12-15", "me", { every: "week", interval: 1, rotate: ["me", petra] });
+    await vi.advanceTimersByTimeAsync(1000);
+    for (const due of ["2026-12-22", "2026-12-29"]) {
+      store.actions.finishTask(bins);
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(db.rows("tasks")).toMatchObject([{ title: "Bins", due_on: due, assignee_id: MY }]);
+      expect(store.getState().tasks).toMatchObject([{ title: "Bins", due, assignee: "me" }]);
+      expect(status().error).toMatch(/^Only on this device: Petra, Dinner\. /);
+    }
+    expect(store.getState().activity.filter((x) => x.action === "done")).toHaveLength(2);
+    open.invites = 0;
+    await backOnline();
+    store.actions.finishTask(bins);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(db.rows("tasks")).toMatchObject([{ due_on: "2027-01-05", assignee_id: petra }]);
+  });
+
+  it("a to-do the others have, given to somebody who turns out to have no seat: all but the name goes up", async () => {
+    db.tables.tasks = [{ id: T1, space_id: S, title: "Bins", due_on: null, assignee_id: null, done: false, created_at: "2026-12-01T10:00:00Z" }];
+    await bootWithInvites(3);
+    const petra = store.actions.addMember(S, "Petra")!;
+    store.actions.editTask(T1, { title: "Bins and glass", due: "2026-12-18", assignee: petra });
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(db.rows("tasks")).toMatchObject([{ title: "Bins and glass", due_on: "2026-12-18", assignee_id: null }]);
+    expect(store.getState().tasks).toMatchObject([{ title: "Bins and glass", due: "2026-12-18" }]);
+    expect(store.getState().tasks[0].assignee).toBeUndefined();
+    expect([outbox(), heldOps(), status().error]).toMatchObject([[], [{ kind: "member", id: petra }], expect.stringMatching(/^Only on this device: Petra\. /)]);
+  });
+
+  it("a to-do for somebody who waited and was taken out again goes up for anyone", async () => {
+    await bootWithInvites(3);
+    const petra = store.actions.addMember(S, "Petra")!;
+    store.actions.addTask(S, "Water plants", undefined, petra);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(db.rows("tasks")).toEqual([]);
+    store.actions.removeMember(S, petra);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(db.rows("tasks")).toMatchObject([{ title: "Water plants", assignee_id: null }]);
+    expect(store.getState().tasks.map((t) => [t.title, t.assignee])).toEqual([["Water plants", undefined]]);
+    expect([outbox(), heldOps(), status().phase]).toEqual([[], [], "synced"]);
+  });
+
   it("a payment, a to-do and free times of somebody there is no seat for wait with them", async () => {
     const open = await bootWithInvites(3);
     const eva = store.actions.addMember(S, "Eva")!;

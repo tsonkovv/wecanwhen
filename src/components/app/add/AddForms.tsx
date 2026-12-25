@@ -50,7 +50,7 @@ import { ChipRow, ChipStrip, IdeaRows, QtyPicker, SpaceChoice } from "./Chips";
 import { CategoryRow } from "./CategoryRow";
 import { fullText, NewCategoryField, readNew, type NewCategory } from "./NewCategory";
 import { nobodyYet, SplitWith, withPeople, type Newcomer } from "./SplitWith";
-import { PaidByRow, usePersonLabel, WhenRow } from "./CostParts";
+import { PaidByRow, usePersonLabel, useTakers, WhenRow } from "./CostParts";
 import { monthName } from "@/components/app/budget/read";
 import { countOf, withCount } from "@/lib/domain/qty";
 import { votesClearedBy, type OptionDraft } from "@/lib/domain/pollEdit";
@@ -271,6 +271,7 @@ function TaskForm({ s, opts, onDone }: FormProps) {
   const editing = opts.taskId ? s.tasks.find((t) => t.id === opts.taskId) : undefined;
   const d = editing ? clean(editing as unknown as Record<string, unknown> & { due?: string }) : {};
   const [spaceId, setSpaceId] = useState(editing?.spaceId ?? opts.spaceId ?? defaultSpaceId(s));
+  const labelOf = usePersonLabel(s);
   const [{ today, now }] = useState(() => ({ today: todayISO(), now: hhmmFromMs(Date.now()) }));
   // A line handed in (a suggestion chip, "Bins every Tue Sam") fills in like a typed one.
   const [given] = useState(() => {
@@ -302,6 +303,7 @@ function TaskForm({ s, opts, onDone }: FormProps) {
   // Only the person who added a to-do can make it theirs alone (the database checks too).
   const canHide = shared && (!editing || !editing.by || editing.by === ME);
   const canTakeTurns = !editing && repeat !== "never" && members.length > 1;
+  const takers = useTakers(s, members, editing);
   // A new to-do reads its line (WCW-069): "Bins every Tue Sam" sets repeat, day and who.
   const people = members.filter((m) => m.id !== ME).map((m) => ({ id: m.id, name: nameOf(s, m.id) }));
   const read = (v: string) => parseQuickTask(v, today, now, people, pro);
@@ -399,8 +401,8 @@ function TaskForm({ s, opts, onDone }: FormProps) {
           <Text type="label" id="task-who">{tr("Who")}</Text>
           <ChipStrip>
             <HStack gap={2} role="group" aria-labelledby="task-who">
-            {[{ id: "", label: tr("Anyone") }, ...members.map((m) => ({ id: m.id, label: nameOf(s, m.id) }))].map((o) => (
-              <ToggleButton key={o.id || "anyone"} label={o.label} isPressed={who === o.id} onPressedChange={() => { haptic("tap"); setWho(o.id); }} />
+            {[{ value: "", label: tr("Anyone") }, ...takers].map((o) => (
+              <ToggleButton key={o.value || "anyone"} label={o.label} isPressed={who === o.value} onPressedChange={() => { haptic("tap"); setWho(o.value); }} />
             ))}
             </HStack>
           </ChipStrip>
@@ -413,11 +415,11 @@ function TaskForm({ s, opts, onDone }: FormProps) {
           value={who || "anyone"}
           onChange={(v) => setWho(!v || v === "anyone" ? "" : v)}
           description={shared && who && who !== ME ? tr("No alerts go out. It shows as new on their list until they look.") : undefined}
-          options={[{ value: "anyone", label: tr("Anyone") }, ...members.map((m) => ({ value: m.id, label: nameOf(s, m.id) }))]}
+          options={[{ value: "anyone", label: tr("Anyone") }, ...takers]}
         />
       ))}
       {canTakeTurns && (
-        <Switch label={tr("Take turns")} description={tr("Passes to the next person each time it’s done: {people}", { people: members.map((m) => nameOf(s, m.id)).join(", ") })} value={turns} onChange={setTurns} labelSpacing="spread" labelPosition="start" />
+        <Switch label={tr("Take turns")} description={tr("Passes to the next person each time it’s done: {people}", { people: members.map((m) => labelOf(m.id)).join(", ") })} value={turns} onChange={setTurns} labelSpacing="spread" labelPosition="start" />
       )}
       {pro && (
         <Collapsible
@@ -1029,7 +1031,7 @@ function ExpenseForm({ s: stored, opts, onDone, onLeave, amount: given = "" }: F
       </VStack>}
       {isWaiting && (
         <Text type="supporting" color="secondary" role="status" textWrap="pretty">
-          {noSeatText(spaceId)}. {tr("Until there is room, this cost is on this device only.")}{isTwice && ` ${tr("Have they joined since? Tap their other name instead, and everyone sees it.")}`}
+          {noSeatText(spaceId)}. {tr("Until there is room, this cost is on this device only.")}{isTwice && !byItem && ` ${tr("Have they joined since? Tap their other name instead, and everyone sees it.")}`}
         </Text>
       )}
       {lines.length > 0 && (newCategory ? (

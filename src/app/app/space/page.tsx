@@ -79,6 +79,7 @@ import { pollState } from "@/lib/domain/pollLoop";
 import { votesHidden } from "@/lib/domain/pollEdit";
 import { billingEnv } from "@/lib/billing";
 import { useHasPro } from "@/lib/pro";
+import { OnlyHere } from "@/components/app/OnlyHere";
 import { TrialLine } from "@/components/app/ProExperiment";
 import { ActionError, actions, getState, memberName, memberRemovalBlock, spaceById, spaceMemberCap, useAppState, ME, type Expense, type Poll, type ShopItem, type Space, type State, type Task } from "@/lib/store";
 import { useAccount } from "@/lib/cloud/auth";
@@ -586,6 +587,7 @@ function Money({ s, sp }: { s: State; sp: Space }) {
     : x.to === ME ? tr("{from} paid you {amount}", { from: nameOf(s, x.from), amount: fmt(x.amountMinor, x.currency) })
     : tr("{from} paid {to} {amount}", { from: nameOf(s, x.from), to: nameOf(s, x.to), amount: fmt(x.amountMinor, x.currency) });
   const thanksText = (e: Expense) => (COSTS_TOGETHER && e.thanks?.length ? ` · ${tr("Thanks from {names}", { names: nameList(e.thanks.map((id) => nameOf(s, id))) })}` : "");
+  const about = (e: Expense) => metaLine(COSTS_TOGETHER && e.treat ? `${e.paidBy === ME ? tr("Your treat") : tr("{name}’s treat", { name: nameOf(s, e.paidBy) })} · ${fmtDayShort(atLocal(e.date, "12:00"))}${thanksText(e)}` : `${e.paidBy === ME ? tr("You paid") : tr("{name} paid", { name: nameOf(s, e.paidBy) })} · ${alone || e.shares.length === sp.members.length ? "" : `${splitWays(e.shares.length)} · `}${fmtDayShort(atLocal(e.date, "12:00"))}${thanksText(e)}`);
   // One set of verbs per cost or payment: the hold menu, the three-dot button and the swipe (WCW-093, WCW-101).
   const dropExpense = (id: string) => { const e = getState().expenses.find((x) => x.id === id); if (!e) return; actions.deleteExpense(e.id); undo(tr("Deleted “{title}”", { title: e.title }), () => actions.restore("expenses", e)); };
   const dropPayment = (id: string) => { const x = getState().settlements.find((y) => y.id === id); if (!x) return; actions.deleteSettlement(x.id); undo(tr("Payment deleted"), () => actions.restore("settlements", x)); };
@@ -644,7 +646,7 @@ function Money({ s, sp }: { s: State; sp: Space }) {
                   swipe={swipeFor(e.id, expenseActions(e.id))}
                   onClick={() => add("expense", { expenseId: e.id })}
                   label={<Text weight="semibold">{e.title}</Text>}
-                  description={metaLine((onlyHere.includes(e.id) ? `${tr("Only on this device")} · ` : "") + (COSTS_TOGETHER && e.treat ? `${e.paidBy === ME ? tr("Your treat") : tr("{name}’s treat", { name: nameOf(s, e.paidBy) })} · ${fmtDayShort(atLocal(e.date, "12:00"))}${thanksText(e)}` : `${e.paidBy === ME ? tr("You paid") : tr("{name} paid", { name: nameOf(s, e.paidBy) })} · ${alone || e.shares.length === sp.members.length ? "" : `${splitWays(e.shares.length)} · `}${fmtDayShort(atLocal(e.date, "12:00"))}${thanksText(e)}`))}
+                  description={onlyHere.includes(e.id) ? <OnlyHere>{about(e)}</OnlyHere> : about(e)}
                   endContent={
                     <HStack gap={1} vAlign="center">
                       {/* A treat from someone else keeps its price to itself; it is in the cost if you open it. */}
@@ -844,7 +846,7 @@ function People({ sp }: { sp: Space }) {
               swipe={mayRemove(m.id) ? swipeFor(m.id, memberActions(m.id)) : undefined}
               startContent={<Face s={s} id={m.id} tooltip={false} />}
               label={<Text weight="semibold">{m.id === ME ? (s.profile.name.trim() ? tr("{name} (you)", { name: s.profile.name.trim() }) : trc("person", "You")) : m.name}</Text>}
-              description={m.id === sp.owner ? tr("Owner") : onlyHere.includes(m.id) ? tr("Only on this device") : m.account ? tr("Member") : linked ? tr("Not joined yet") : tr("Member")}
+              description={m.id === sp.owner ? tr("Owner") : onlyHere.includes(m.id) ? <OnlyHere /> : m.account ? tr("Member") : linked ? tr("Not joined yet") : tr("Member")}
               endContent={
                 <HStack gap={1}>
                   {linked && m.id !== ME && !m.account && sp.owner === ME && <Button variant="secondary" label={tr("Invite")} onClick={() => invite(m.id, m.name)} />}

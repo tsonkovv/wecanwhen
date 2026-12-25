@@ -970,7 +970,7 @@
   "{space} is full": "{space} е пълно",
   "{space} is full: an unused invite link counts as a person for 7 days": "{space} е пълно: неизползвана връзка за покана се брои за човек 7 дни",
   "Until there is room, this cost is on this device only.": "Докато не се освободи място, този разход е само на това устройство.",
-  "Have they joined since? Tap their other name instead, and everyone sees it.": "Вече са се присъединили? Докосни вместо това другото им име и всички ще виждат разхода.",
+  "Have they joined since? Tap their other name instead, and everyone sees it.": "Вече са се присъединили? Докосни името им без бележката в скоби и всички ще виждат разхода.",
   "{n} changes couldn’t be uploaded and stay on this device only": {
     "one": "{n} промяна не се качи и остава само на това устройство",
     "other": "{n} промени не се качиха и остават само на това устройство"

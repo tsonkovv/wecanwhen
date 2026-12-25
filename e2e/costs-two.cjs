@@ -70,7 +70,10 @@ async function login(email) {
     const mine = must(await robin.c.from('expense_thanks').select('expense_id').eq('space_id', home));
     ok(mine.length === 1, 'one thanks in the account');
     await R.getByRole('button', { name: 'More for Ramen night' }).click();
-    await R.getByText('Take thanks back').filter({ visible: true }).first().click();
+    const back = R.getByText('Take thanks back').filter({ visible: true }).first();
+    await back.waitFor();
+    await R.waitForTimeout(600); // the menu is still opening: a tap now lands beside it and closes it
+    await back.click();
     await until(async () => !/Thanks from Robin/.test(await A.locator('main').innerText()), 'taking it back reaches the payer');
 
     // Alex alone in a second space splits a bill with somebody who isn't in it yet (WCW-244). Robin comes in with the cost, and finds it after joining.
@@ -104,25 +107,70 @@ async function login(email) {
     const link = must(await alex.c.rpc('create_invitation', { p_space: flat, p_member: null }));
     const shot = async (name) => { if (process.env.E2E_SHOTS) { await A.waitForTimeout(900); await A.screenshot({ path: `${process.env.E2E_SHOTS}/costs-two-${name}.png` }); } };
     const said = (p) => p.locator('main').innerText(), onlyHere = async (p) => ((await said(p)).match(/Only on this device/g) ?? []).length;
+    // On the smallest phone every word of it is there too: beside a long amount, and beside the button to invite.
+    const small = async (where) => {
+      const { width, height } = A.viewportSize();
+      await A.setViewportSize({ width: 320, height });
+      await until(() => A.locator('main').getByText('Only on this device', { exact: true }).first().evaluate((el) => {
+        const text = document.createRange(); text.selectNodeContents(el);
+        const words = text.getBoundingClientRect();
+        for (let box = el; box.tagName !== 'MAIN'; box = box.parentElement) {
+          const edge = box.getBoundingClientRect(), css = getComputedStyle(box);
+          if ((css.overflowX !== 'visible' || css.clipPath !== 'none') && (words.left < edge.left - 1 || words.right > edge.right + 1)) return false;
+        }
+        return words.width > 0;
+      }), `on the smallest phone the words aren’t cut ${where}`, 6000);
+      await A.setViewportSize({ width, height });
+    };
     const there = async () => ({ people: must(await alex.c.from('space_members').select('id, user_id, display_name').eq('space_id', flat)), costs: must(await alex.c.from('expenses').select('title, expense_shares(member_id, amount_minor)').eq('space_id', flat)) });
     await openSpace(A, 'Flat test', flat);
     await A.getByRole('button', { name: 'Split a bill', exact: true }).click();
     await sheet(A).getByLabel('What for').fill('Sofa');
-    await sheet(A).getByLabel('Amount').fill('600');
+    await sheet(A).getByLabel('Amount').fill('12480.50');
     await sheet(A).getByRole('group', { name: 'Who with?' }).getByRole('textbox').fill('Robin');
     await sheet(A).locator('button[type=submit]').click();
     await until(async () => await onlyHere(A) === 1 && /Sofa/.test(await said(A)), 'no seat for the typed name: the bill stays, and says that it is on this phone only');
     await A.reload();
-    await until(async () => await onlyHere(A) === 1 && /Sofa/.test(await said(A)) && /300/.test(await A.getByTestId('costs-summary').innerText()), 'also after opening the app again, with what is to be paid back');
+    await until(async () => await onlyHere(A) === 1 && /Sofa/.test(await said(A)) && /6,240\.25/.test(await A.getByTestId('costs-summary').innerText()), 'also after opening the app again, with what is to be paid back');
     ok(await there().then((x) => x.people.length === 1 && !x.costs.length), 'the account has neither of them');
     await shot('only-here');
+    await small('in the list of costs');
+    await A.goto(`${B}/app/budget?space=${flat}`);
+    await until(async () => await onlyHere(A) === 1 && /Sofa/.test(await said(A)), 'the Budget page says it as well');
+    ok(await A.getByRole('button', { name: /^Change Sofa, .*12,480\.50\. Only on this device$/ }).count() === 1, 'also to a screen reader');
+    await small('on the Budget page');
     await A.goto(`${B}/app/you`);
     await until(async () => (await A.getByRole('status').allTextContents()).some((t) => t.trim().startsWith('Only on this device: Robin, Sofa. Flat test is full: an unused invite link counts as a person for 7 days')), 'Settings says what waits, and why');
     await openSpace(A, 'Flat test', flat, 'people');
     await until(async () => await onlyHere(A) === 1, 'their name says it too');
+    await small('beside their name');
     await A.getByRole('button', { name: 'Invite', exact: true }).click();
     await A.getByText('Flat test is full: an unused invite link counts as a person for 7 days.').waitFor();
     ok(true, 'and why they can’t be invited by name');
+
+    // A to-do that takes turns passes by the name that waits: every tick counts, for the others too.
+    await A.goto(`${B}/app/add?type=task&title=${encodeURIComponent('Bins weekly')}`);
+    const form = A.locator('main');
+    await form.getByRole('button', { name: 'Flat test', exact: true }).click();
+    await form.getByRole('switch', { name: /Take turns/ }).click();
+    ok(await form.getByRole('group', { name: 'Who' }).getByRole('button', { name: 'Robin (only on this device)' }).count() === 1, 'who does it: the name that waits says so');
+    await form.locator('button[type=submit]').click();
+    const bins = async () => must(await alex.c.from('tasks').select('title, due_on, assignee_id, repeat').eq('space_id', flat))[0];
+    let was;
+    await until(async () => (was = await bins())?.repeat?.rotate?.length === 2, 'a weekly to-do with turns is in the account');
+    await openSpace(A, 'Flat test', flat, 'tasks');
+    for (const n of ['once', 'twice']) {
+      const before = was;
+      await A.locator('main').getByRole('checkbox', { name: 'Done: Bins' }).click();
+      await until(async () => (was = await bins()).due_on > before.due_on && was.assignee_id === before.assignee_id, `ticked off ${n}: it moves on in the account`);
+      await A.waitForTimeout(2500); // the row leaves, the next download comes
+      ok((await bins()).due_on === was.due_on && !(await said(A)).includes('Robin’s turn'), `and stays there (${was.due_on})`);
+    }
+    await A.locator('main .row-title').filter({ hasText: 'Bins' }).first().click();
+    await sheet(A).getByRole('group', { name: 'Who' }).getByRole('button', { name: 'Me', exact: true }).waitFor();
+    ok(!(await sheet(A).getByRole('group', { name: 'Who' }).getByRole('button', { name: /Robin/ }).count()), 'a to-do the others have can’t go to the name that waits');
+    await A.goto(`${B}/app/you`);
+    await until(async () => (await A.getByRole('status').allTextContents()).some((t) => t.trim().startsWith('Only on this device: Robin, Sofa.')), 'and the account line says no more than before');
 
     must(await robin.c.rpc('claim_invitation', { p_token: link }));
     await openSpace(R, 'Flat test', flat);
@@ -137,15 +185,20 @@ async function login(email) {
     ok(true, 'the cost says why it is only here, and what to do now that they are in');
     await between.scrollIntoViewIfNeeded();
     await shot('both-names');
+    await sheet(A).getByRole('button', { name: 'By what each had', exact: true }).click();
+    await sheet(A).getByLabel('Robin (only on this device) had').fill('100');
+    await sheet(A).getByText(/Until there is room, this cost is on this device only\.$/).waitFor();
+    ok(true, 'by what each had there is no name to tap, so it doesn’t say to tap one');
+    await sheet(A).getByRole('button', { name: 'Equally', exact: true }).click();
     await between.getByRole('button', { name: 'Robin (only on this device)' }).click();
     await between.getByRole('button', { name: 'Robin', exact: true }).click();
     ok(!(await sheet(A).getByText(/Until there is room/).count()), 'with the other name the note goes');
     await sheet(A).locator('button[type=submit]').click();
     await until(async () => {
       const x = await there(), me = x.people.find((m) => m.user_id === robin.session.user.id);
-      return x.people.length === 2 && x.costs.length === 1 && x.costs[0].expense_shares.length === 2 && x.costs[0].expense_shares.some((y) => y.member_id === me.id && y.amount_minor === 30000);
+      return x.people.length === 2 && x.costs.length === 1 && x.costs[0].expense_shares.length === 2 && x.costs[0].expense_shares.some((y) => y.member_id === me.id && Math.abs(y.amount_minor - 624025) <= 1);
     }, 'the bill goes up, with Robin’s half on the Robin who joined');
-    await until(async () => /Sofa/.test(await said(R)) && /300/.test(await R.getByTestId('costs-summary').innerText()), 'and is on their phone');
+    await until(async () => /Sofa/.test(await said(R)) && /6,240\.2/.test(await R.getByTestId('costs-summary').innerText()), 'and is on their phone');
     ok(await onlyHere(A) === 0, 'the bill no longer says that it is only here');
     // The next one is between the two who are there, without a thought.
     await A.getByRole('button', { name: 'Add a cost', exact: true }).first().click();
@@ -156,6 +209,7 @@ async function login(email) {
     await openSpace(A, 'Flat test', flat, 'people');
     const waiting = A.getByRole('listitem').filter({ hasText: 'Only on this device' });
     await waiting.getByRole('button', { name: 'More for Robin' }).click();
+    await A.waitForTimeout(600); // the menu slides in
     await A.getByText('Remove from space').filter({ visible: true }).first().click();
     await A.getByRole('alertdialog').getByRole('button', { name: /^Remove/ }).click();
     await until(async () => await onlyHere(A) === 0 && (await A.getByRole('listitem').filter({ hasText: 'Robin' }).count()) === 1, 'the typed name can go, now that nothing needs it');

@@ -1055,7 +1055,7 @@
   "{space} is full": "Przestrzeń {space} jest pełna",
   "{space} is full: an unused invite link counts as a person for 7 days": "Przestrzeń {space} jest pełna: niewykorzystany link z zaproszeniem liczy się przez 7 dni jako osoba",
   "Until there is room, this cost is on this device only.": "Dopóki nie zwolni się miejsce, ten koszt jest tylko na tym urządzeniu.",
-  "Have they joined since? Tap their other name instead, and everyone sees it.": "Dołączyli w międzyczasie? Stuknij zamiast tego ich drugie imię, a koszt zobaczą wszyscy.",
+  "Have they joined since? Tap their other name instead, and everyone sees it.": "Dołączyli w międzyczasie? Stuknij ich imię bez dopisku w nawiasie, a koszt zobaczą wszyscy.",
   "{n} changes couldn’t be uploaded and stay on this device only": {
     "one": "{n} zmiana nie została wysłana i jest tylko na tym urządzeniu",
     "few": "{n} zmiany nie zostały wysłane i są tylko na tym urządzeniu",
