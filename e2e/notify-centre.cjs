@@ -24,6 +24,15 @@ const until = async (fn, what, ms = 15000) => {
   }
 };
 
+/** A sheet that stands still. While it slides in, a press can land on one row and the release on the next: nothing is chosen then. */
+const arrived = (row) => row.evaluate(async (el) => {
+  for (let was = NaN, now; ; was = now) {
+    now = el.getBoundingClientRect().top;
+    if (now === was && now < innerHeight) return;
+    await new Promise((r) => setTimeout(r, 100));
+  }
+});
+
 const U = '00000000-0000-4000-8000-000000000203';
 const HOME = '00000000-0000-4000-8000-0000000002a1';
 const M = '00000000-0000-4000-8000-0000000002b1';
@@ -118,7 +127,10 @@ const shot = async (page, name) => {
   // At most: 2 a day.
   const atMost = A.page.getByRole('combobox', { name: 'At most' });
   await atMost.click();
-  await A.page.getByRole('option', { name: '2 a day' }).click();
+  const two = A.page.getByRole('option', { name: '2 a day' });
+  await arrived(two);
+  await two.click();
+  await until(async () => /2 a day/.test(await atMost.innerText()), 'the field shows the choice');
   await until(() => A.st.saves.some((s) => s.max_per_day === 2), 'At most 2 saved');
   ok(true, 'At most saves to the account');
 
