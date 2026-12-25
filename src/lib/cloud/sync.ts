@@ -18,7 +18,7 @@ import { forgetBuys } from "../buys";
 import { forgetSeen } from "../seenLists";
 import { canCreateSharedSpace } from "../domain/entitlements";
 import { spaceLabel } from "../spaceName";
-import { emptyState, getState, latestState, onLocalChange, onOthersSave, onRetrySave, ownedSharedCount, replaceState, reportOutboxSaved, saveFailedNow, spaceCapText, uid as makeId, type CalEvent, type Expense, type State } from "../store";
+import { emptyState, getState, latestState, onLocalChange, onOthersSave, onRetrySave, ownedSharedCount, replaceState, reportOutboxSaved, saveFailedNow, spaceCapText, spaceMemberCap, uid as makeId, type CalEvent, type Expense, type State } from "../store";
 import { pickProfileName } from "./displayName";
 import { KEEP_DAYS, trimActivity } from "../domain/activity";
 import { COLLECTIONS, contentsOf, diffState, enqueue, mergePending, opKey, opMark, remapSpace, sortForFlush, type ItemKind, type Op } from "./diff";
@@ -32,15 +32,17 @@ import {
 export interface SyncStatus {
   phase: "off" | "syncing" | "synced" | "offline" | "error";
   pending: number;
-  /** Changes the server kept refusing for an unknown reason, and spaces it has no room for: kept on this device, not uploaded (WCW-036, WCW-237). */
+  /** Changes the server kept refusing for an unknown reason, and new things it has no place for: kept on this device, not uploaded (WCW-036, WCW-237, WCW-245). */
   held: number;
+  /** What nobody else can see: ids of new spaces, people, costs and so on that wait here. */
+  onlyHere: string[];
   lastSync?: number;
   error?: string;
 }
-let status: SyncStatus = { phase: "off", pending: 0, held: 0 };
+let status: SyncStatus = { phase: "off", pending: 0, held: 0, onlyHere: [] };
 const statusListeners = new Set<() => void>();
 function setStatus(p: Partial<SyncStatus>) {
-  status = { ...status, ...p, pending: queue.length, held: held.length };
+  status = { ...status, ...p, pending: queue.length, held: held.length, onlyHere: refusedOnce().filter(isNew).map((o) => o.id) };
   statusListeners.forEach((l) => l());
 }
 export function useSyncStatus(): SyncStatus {
@@ -50,13 +52,15 @@ export function useSyncStatus(): SyncStatus {
     () => status,
   );
 }
+/** This device has what the account has. Something that waits here because there is no place for it doesn't change that. */
+export const isUpToDate = (s: SyncStatus) => !!s.lastSync && (s.phase === "synced" || (s.phase === "error" && s.held > 0));
 
 /* ---------------- outbox ---------------- */
 
 const QKEY = "wcw-outbox-v1";
 /**
- * Dead letters: ops given up on after repeated unexplained failures, and new spaces the account has no
- * room for (WCW-237). Their local rows are kept. They get another try at each start and with "Sync now".
+ * Dead letters: ops given up on after repeated unexplained failures, and new things the account has no
+ * place for (WCW-237, WCW-245). Their local rows are kept. They get another try at each start and with "Sync now".
  */
 const HKEY = "wcw-outbox-held-v1";
 let queue: Op[] = [];
@@ -147,7 +151,7 @@ function add(ops: Op[]) {
   const isAbout = (o: Op) => keys.has(opKey(o));
   const again = held.filter((h) => isAbout(h) || held.some((o) => isAbout(o) && isOldOf(o, h)));
   const before = made.filter(isAbout); // another window's save may have left these off a moment ago
-  queue = enqueue(enqueue(queue, [...again, ...before]), ops.map((o) => ({ ...o, n })));
+  queue = enqueue(enqueue(queue, [...again.map(retried), ...before]), ops.map((o) => ({ ...o, n })));
   held = held.filter((h) => !again.includes(h));
   saveQueue();
   made = enqueue(made, queue.filter(isAbout));
@@ -161,15 +165,35 @@ function tryAgain() {
   reread();
   if (!held.length) return;
   for (const o of held) tried.delete(opMark(o));
-  queue = enqueue(held, queue);
+  queue = enqueue(held.map(retried), queue);
   held = [];
   saveQueue();
 }
+const retried = (o: Op): Op => ({ ...o, again: true });
+/** What the account didn't take the last time: held back, or on its way once more. */
+const refusedOnce = () => [...held, ...queue.filter((o) => o.again)];
 
 /** Makes a space the account doesn't have yet (not a new name for one it has). */
 const isNewSpace = (op: Op) => op.kind === "space" && op.op === "put" && !getState().cloud?.me[op.id];
 /** New spaces the account didn't take: they are on this device only, with everything in them (WCW-237). */
 const heldSpaces = () => held.filter(isNewSpace);
+/** Something new: while it waits, nobody else can see it. */
+const isNew = (op: Op) => (op.kind === "space" ? isNewSpace(op) : op.kind !== "profile" && op.op === "put" && !op.edit);
+/** People the account didn't take: their space has no seat for them (WCW-245). */
+const heldPeople = () => held.filter((o) => o.kind === "member" && o.op === "put");
+/** Goes up in one step, so a refusal means that nothing of it is there. */
+const IN_ONE_STEP = new Set<Op["kind"]>(["space", "member", "availability", "task", "shopping", "note", "expense", "settlement", "meal", "mealTemplate"]);
+/**
+ * The account refused it for good: does it stay on this device, or does the shared copy win? Something new has no
+ * shared copy: a space there is no room for (WCW-237), somebody a space has no seat for, and what names them
+ * (WCW-245). A corrected cost has one, the cost as it was. It stays only when it waits for somebody as well.
+ */
+function staysHere(op: Op): boolean {
+  if (!isNew(op) || !IN_ONE_STEP.has(op.kind)) return false;
+  if (!op.corrects) return true;
+  const cost = getState().expenses.find((x) => x.id === op.id);
+  return !!cost && heldPeople().some((o) => o.id === cost.paidBy || cost.shares.some((x) => x.memberId === o.id));
+}
 
 /** Signed-in account (from the session). */
 let sessionUid: string | null = null;
@@ -327,10 +351,31 @@ async function runCycles(): Promise<void> {
 function heldNote(): string | undefined {
   if (!held.length) return undefined;
   const s = getState();
-  const here = s.spaces.filter((x) => heldSpaces().some((h) => h.id === x.id));
+  const here = held.filter(isNew).map((o) => nameOf(o, s)).filter((x) => !!x);
   if (!here.length) return trn(held.length, "{n} change couldn’t be uploaded and stays on this device only", "{n} changes couldn’t be uploaded and stay on this device only");
-  const said = tr("Only on this device: {names}", { names: here.map(spaceLabel).join(", ") });
-  return hasRoom() ? said : `${said}. ${sentence(spaceCapText())}`;
+  const rest = here.length - 3, list = here.slice(0, 3).join(", ");
+  const said = tr("Only on this device: {names}", { names: rest > 0 ? trn(rest, "{list} and {n} more", "{list} and {n} more", { list }) : list });
+  const why = heldSpaces().length && !hasRoom() ? sentence(spaceCapText()) : noSeatText(heldPeople()[0]?.spaceId);
+  return why ? `${said}. ${why}` : said;
+}
+/** What a change is about, by its name. */
+function nameOf(op: Op, s: State): string | undefined {
+  if (op.kind === "profile") return undefined;
+  const sp = s.spaces.find((x) => x.id === (op.kind === "member" ? op.spaceId : op.id));
+  if (op.kind === "space") return sp && spaceLabel(sp);
+  if (op.kind === "member") return sp?.members.find((m) => m.id === op.id)?.name;
+  const item = (s[COLLECTIONS[op.kind]] as { id: string; title?: string; question?: string }[]).find((x) => x.id === op.id);
+  return item?.title ?? item?.question;
+}
+/**
+ * Why the account has no seat for somebody in this space (WCW-245). It counts what this device doesn't
+ * know of: an invite link for somebody new counts as a person until it is used or runs out.
+ */
+export function noSeatText(spaceId: string | undefined): string | undefined {
+  const s = getState(), sp = s.spaces.find((x) => x.id === spaceId);
+  if (!sp) return undefined;
+  const seated = sp.members.length - refusedOnce().filter((o) => o.kind === "member" && o.op === "put" && o.spaceId === sp.id).length;
+  return seated < spaceMemberCap(s, sp.id) ? tr("{space} is full: an unused invite link counts as a person for 7 days", { space: spaceLabel(sp) }) : tr("{space} is full", { space: spaceLabel(sp) });
 }
 /** Is there room in the account for one more shared space? The ones waiting here don't take any. */
 const hasRoom = () => canCreateSharedSpace(ownedSharedCount(getState()) - heldSpaces().length).allowed;
@@ -647,9 +692,10 @@ function isInside(op: Op) {
 /**
  * Uploads the outbox in order. Returns a message if some changes were refused:
  * refused for good (dropped, the cloud copy wins) or held after repeated failures
- * (kept on this device). A new space refused for good has no cloud copy: it is held
- * too, with everything in it (WCW-237). A failure that may pass stops the upload, keeps
- * the change and retries after a backoff, so later changes never overtake it.
+ * (kept on this device). Something new refused for good has no cloud copy: it is held
+ * too, a space with everything in it (WCW-237), somebody without a seat with the costs they
+ * have a part in (WCW-245). A failure that may pass stops the upload, keeps the change and
+ * retries after a backoff, so later changes never overtake it.
  */
 async function flush(c: SupabaseClient): Promise<string | undefined> {
   let refused: string | undefined;
@@ -662,6 +708,7 @@ async function flush(c: SupabaseClient): Promise<string | undefined> {
     if (!op || overtaken) break;
     if (isSettling(op)) { schedule(SETTLE); break; }
     const mark = opMark(op);
+    const isChangedSince = () => queue.some((q) => opMark(q) !== mark && opKey(q) === opKey(op));
     let isUp = true, isHeld = false;
     tried.add(mark);
     try {
@@ -676,9 +723,9 @@ async function flush(c: SupabaseClient): Promise<string | undefined> {
         backoff(1);
         throw err;
       }
-      if (err.kind === "permanent" && isNewSpace(op)) {
-        isHeld = true;
-        held = enqueue(held, [op]);
+      if (err.kind === "permanent" && staysHere(op)) {
+        isHeld = !isChangedSince();
+        if (isHeld) held = enqueue(held, [op]);
       } else if (err.kind === "permanent") {
         refused ??= err.message;
       } else {
@@ -691,14 +738,14 @@ async function flush(c: SupabaseClient): Promise<string | undefined> {
           throw err;
         }
         // give up uploading it, but keep the local row (unless a newer change to it is already queued)
-        isHeld = !queue.some((q) => opMark(q) !== mark && opKey(q) === opKey(op));
+        isHeld = !isChangedSince();
         if (isHeld) held = enqueue(held, [{ ...op, attempts }]);
         refused = `${err.message}. The change stays on this device only`;
       }
     }
     // remove exactly this op: a newer change to the same row queued meanwhile stays
     reread();
-    const along = isUp ? [] : queue.filter((q) => isOldOf(op, q));
+    const along = isUp || isChangedSince() ? [] : queue.filter((q) => isOldOf(op, q));
     if (isHeld) held = enqueue(held, along);
     else settle([op, ...along]);
     queue = queue.filter((q) => opMark(q) !== mark && !along.includes(q));
@@ -762,11 +809,16 @@ async function apply(c: SupabaseClient, op: Op) {
     return;
   }
   if (op.kind === "member") {
-    if (op.op === "del") { check(await c.from("space_members").delete().eq("id", op.id)); return; }
+    if (op.op === "del") {
+      check(await c.from("space_members").delete().eq("id", op.id));
+      tryAgain(); // that may have made room for somebody
+      return;
+    }
     const m = s.spaces.find((x) => x.id === op.spaceId)?.members.find((x) => x.id === op.id);
     if (!m || !op.spaceId) return;
     const { data } = check(await c.from("space_members").update({ display_name: m.name.slice(0, 60) }).eq("id", m.id).select("id"));
     if (!data?.length) check(await c.from("space_members").insert({ id: m.id, space_id: op.spaceId, display_name: m.name.slice(0, 60) }));
+    await bringAnswers(c, m.id, me, s);
     return;
   }
   if (op.kind === "budget") {
@@ -902,7 +954,8 @@ async function apply(c: SupabaseClient, op: Op) {
       const { poll, options, votes: allVotes } = pollRows(item as never, me);
       // other account-holders' votes are theirs to change (QA-03): never send or remove them
       const theirs = othersWithAccount(s.spaces.find((x) => x.id === poll.space_id));
-      const votes = allVotes.filter((v) => !theirs.has(v.member_id));
+      const waiting = new Set(heldPeople().map((o) => o.id));
+      const votes = allVotes.filter((v) => !theirs.has(v.member_id) && !waiting.has(v.member_id));
       if (!op.edit) {
         const first = await c.from("polls").upsert({ ...poll, confirmed_option_id: null, event_id: null }, { ignoreDuplicates: true });
         // Database without hidden polls yet: the poll still goes up, and this device keeps it hidden.
@@ -945,8 +998,8 @@ async function apply(c: SupabaseClient, op: Op) {
  * Skipped while the database doesn't have the table yet, so plans keep syncing.
  */
 async function syncResponses(c: SupabaseClient, e: CalEvent, me: MeMap, s: ReturnType<typeof getState>) {
-  const theirs = othersWithAccount(s.spaces.find((x) => x.id === e.spaceId));
-  const rows = responseRows(e, me).filter((r) => !theirs.has(r.member_id));
+  const theirs = othersWithAccount(s.spaces.find((x) => x.id === e.spaceId)), waiting = new Set(heldPeople().map((o) => o.id));
+  const rows = responseRows(e, me).filter((r) => !theirs.has(r.member_id) && !waiting.has(r.member_id));
   const existing = await c.from("event_responses").select("member_id").eq("event_id", e.id);
   if (existing.error && missingTable(existing.error, "event_responses")) return;
   check(existing);
@@ -955,6 +1008,23 @@ async function syncResponses(c: SupabaseClient, e: CalEvent, me: MeMap, s: Retur
     if (!theirs.has(x.member_id) && !want.has(x.member_id)) check(await c.from("event_responses").delete().eq("event_id", e.id).eq("member_id", x.member_id));
   }
   if (rows.length) check(await c.from("event_responses").upsert(rows));
+}
+
+/**
+ * What somebody said in plans and votes while they were on this device only: it stayed here when those went up,
+ * and goes up with them (WCW-245). A plan or a vote that still waits itself brings it along.
+ */
+async function bringAnswers(c: SupabaseClient, memberId: string, me: MeMap, s: State) {
+  const isUp = (kind: ItemKind) => (x: { id: string }) => ![...queue, ...held].some((q) => q.kind === kind && q.id === x.id);
+  const theirs = (x: { member_id: string }) => x.member_id === memberId;
+  const send = async (table: string, rows: object[]) => {
+    for (const row of rows) {
+      const r: Sent = await c.from(table).upsert([row], { ignoreDuplicates: true });
+      if (!isWithoutParent(r) && !missingTable(r.error, table)) check(r);
+    }
+  };
+  await send("event_responses", s.events.filter(isUp("event")).flatMap((e) => responseRows(e, me)).filter(theirs));
+  await send("poll_votes", s.polls.filter(isUp("poll")).flatMap((p) => pollRows(p, me).votes).filter(theirs));
 }
 
 /** Who's in answers, or null while the table doesn't exist yet. */
@@ -1137,6 +1207,14 @@ async function pull(c: SupabaseClient) {
     if (said.size) data.expenses = data.expenses.map((e) => (said.has(e.id) ? { ...e, thanks: said.get(e.id) } : e));
   }
   bringContents(me);
+  // what waits in a space that is gone meanwhile goes with it (WCW-245)
+  const isGone = (at: string | undefined) => !!at && !me[at] && ![...held, ...queue].some((o) => o.id === at && isNewSpace(o));
+  const without = held.filter((o) => isGone(spaceOf(o, cur)));
+  if (without.length) {
+    settle(without);
+    held = held.filter((o) => !without.includes(o));
+    saveQueue();
+  }
   // held changes keep their local rows like pending ones (queued ops last: they are newer)
   const merged = mergePending(data, cur, [...held, ...queue]);
   merged.activity = trimActivity(merged.activity, Date.now());
@@ -1178,7 +1256,9 @@ export async function createInviteLink(spaceId: string, memberId?: string): Prom
   if (!c || !sessionUid) throw new InviteError(tr("Sign in to invite people."));
   await syncNow();
   if (isHere(spaceId) && !hasRoom()) throw new InviteError(spaceCapText());
-  if (!userId || [...queue, ...held].some((q) => q.spaceId === spaceId || (q.kind === "space" && q.id === spaceId))) throw new InviteError(tr("This space is still syncing. Try again when you’re online."));
+  if (!userId || isHere(spaceId) || queue.some((q) => q.spaceId === spaceId || (q.kind === "space" && q.id === spaceId))) throw new InviteError(tr("This space is still syncing. Try again when you’re online."));
+  // They wait for a seat themselves (WCW-245). One for somebody new is the server's to answer.
+  if (heldPeople().some((o) => o.id === memberId)) throw new InviteError(`${noSeatText(spaceId)}.`);
   const sp = getState().spaces.find((x) => x.id === spaceId);
   if (!sp) throw new InviteError(tr("This space is no longer available."));
   const { data, error } = await c.rpc("create_invitation", { p_space: sp.id, p_member: memberId && memberId !== LOCAL_ME ? memberId : null });

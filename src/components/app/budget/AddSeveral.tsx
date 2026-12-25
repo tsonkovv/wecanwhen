@@ -8,14 +8,16 @@ import { Text } from "@astryxdesign/core/Text";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import { VStack } from "@astryxdesign/core/VStack";
 import { PaidByRow, WhenRow } from "@/components/app/add/CostParts";
-import { fullText, readNew, UsualCategories } from "@/components/app/add/NewCategory";
+import { fullText, readNew, toOffer, UsualCategories } from "@/components/app/add/NewCategory";
 import { hues, Swatch } from "@/components/app/BudgetChart";
 import { FormSheet } from "@/components/ui/FormSheet";
 import { glyph } from "@/components/ui/glyph";
 import { useUndoToast } from "@/components/ui/kit";
 import { withMark } from "@/components/ui/MomentMark";
 import { SheetHead } from "@/components/ui/SheetHead";
+import { useSyncStatus } from "@/lib/cloud/sync";
 import { todayISO } from "@/lib/dates";
+import { splitBetween } from "@/lib/domain/costs";
 import { categoryKey, MAX_LINES, missingPresets, monthOf, sameLine, type NewLine } from "@/lib/domain/budget";
 import { parseAmountMinor, splitEqually } from "@/lib/domain/money";
 import { tr, trn } from "@/lib/i18n";
@@ -48,13 +50,14 @@ function Several({ b, title, isFirst, onClose }: { b: BudgetRead; title: string;
   const [paidBy, setPaidBy] = useState(ME);
   const [day, setDay] = useState(todayISO);
   const undo = useUndoToast();
+  const { onlyHere } = useSyncStatus();
   const { s, sp, currency, fmt } = b;
   const m = readBudget(s, sp, monthOf(day)).m;
   const isShared = sp.members.length > 1;
   const lines = b.saved?.categories ?? [];
   const rows = lines.map((line) => ({ line, minor: minorOf(amounts[line.id]), spent: m?.rows.find((r) => r.id === line.id)?.spentMinor ?? 0 }));
 
-  const missing = missingPresets([...lines, ...fresh], sp.kind);
+  const missing = missingPresets([...lines, ...fresh], sp.kind); // a usual one that is typed out is that one
   const hue = hues([...lines, ...fresh]);
   const mine = fresh.map((f) => {
     const minor = minorOf(f.amount), asked = readNew(f, missing);
@@ -78,7 +81,7 @@ function Several({ b, title, isFirst, onClose }: { b: BudgetRead; title: string;
     const costs = [...rows.map(({ line, minor }) => ({ title: line.name, category: categoryKey(line), minor })), ...named.map(({ asked, minor }, i) => ({ title: asked.name, category: keys[i] ?? undefined, minor }))];
     const ids = actions.addExpenses(costs.flatMap(({ title, category, minor }) => (minor ? [{
       spaceId: sp.id, title, category, paidBy, currency, totalMinor: minor, date: day,
-      shares: splitEqually(minor, sp.members.map((x) => x.id)),
+      shares: splitEqually(minor, splitBetween(sp.members, ME, onlyHere)),
     }] : [])));
     if (ids.length) momentFeel("expense"); else haptic("success");
     onClose();
@@ -168,7 +171,7 @@ function Several({ b, title, isFirst, onClose }: { b: BudgetRead; title: string;
         {lines.length + fresh.length < MAX_LINES ? (
           <VStack gap={2}>
             <Text type="label">{tr("New category")}</Text>
-            <UsualCategories missing={missing} onPick={start}>
+            <UsualCategories missing={toOffer([...lines, ...fresh], sp.kind)} onPick={start}>
               <Button variant="secondary" label={tr("Your own")} icon={<Icon icon={glyph("plus")} />} onClick={startOwn} />
             </UsualCategories>
           </VStack>

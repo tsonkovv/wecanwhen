@@ -1,7 +1,8 @@
 // Costs without the debt talk on two signed-in phones (WCW-217), against a LOCAL Supabase stack:
 // a plan's cost and a treat reach the other person, their thanks comes back, the balances agree,
 // and taking thanks back reaches the payer too. A bill split with somebody who isn't in the space yet
-// is there for them once they join (WCW-244). Runs from scripts/e2e-sync-local.sh, after sync.cjs.
+// is there for them once they join (WCW-244), also when an open invite link holds the last seat (WCW-245).
+// Runs from scripts/e2e-sync-local.sh, after sync.cjs.
 const { chromium, devices } = require('playwright');
 const { quiet } = require('./quiet-guide.cjs');
 const { createClient } = require('@supabase/supabase-js');
@@ -74,11 +75,12 @@ async function login(email) {
 
     // Alex alone in a second space splits a bill with somebody who isn't in it yet (WCW-244). Robin comes in with the cost, and finds it after joining.
     const trip = must(await alex.c.rpc('create_space', { p_name: 'Trip test', p_kind: 'couple', p_people: [] }));
-    const openTrip = async (p) => {
+    const openSpace = async (p, name, id, tab = 'money') => {
       await p.goto(`${B}/app/spaces`);
-      await p.locator('main').getByText('Trip test').first().waitFor(); // it is on this phone now
-      await p.goto(`${B}/app/space?id=${trip}&tab=money`);
+      await p.locator('main').getByText(name).first().waitFor(); // it is on this phone now
+      await p.goto(`${B}/app/space?id=${id}&tab=${tab}`);
     };
+    const openTrip = (p) => openSpace(p, 'Trip test', trip);
     await openTrip(A);
     await A.getByRole('button', { name: 'Split a bill', exact: true }).click();
     await sheet(A).getByLabel('What for').fill('Cabin');
@@ -93,6 +95,73 @@ async function login(email) {
     must(await robin.c.rpc('claim_invitation', { p_token: must(await alex.c.rpc('create_invitation', { p_space: trip, p_member: (await typed()).id })) }));
     await openTrip(R);
     await until(async () => /Cabin/.test(await R.locator('main').innerText()) && /400/.test(await R.getByTestId('costs-summary').innerText()), 'invited later, they find the cost and their part of it');
+
+    // The usual way round: the invite link went out first and nobody has opened it yet. It holds the last seat, so the
+    // account has none for a name typed into a bill (WCW-245). Both wait on this phone, and go over to whoever comes in by the link.
+    must(await alex.c.from('spaces').delete().eq('id', trip));
+    must(await robin.c.from('profiles').update({ display_name: 'Robin' }).eq('id', robin.session.user.id));
+    const flat = must(await alex.c.rpc('create_space', { p_name: 'Flat test', p_kind: 'couple', p_people: [] }));
+    const link = must(await alex.c.rpc('create_invitation', { p_space: flat, p_member: null }));
+    const shot = async (name) => { if (process.env.E2E_SHOTS) { await A.waitForTimeout(900); await A.screenshot({ path: `${process.env.E2E_SHOTS}/costs-two-${name}.png` }); } };
+    const said = (p) => p.locator('main').innerText(), onlyHere = async (p) => ((await said(p)).match(/Only on this device/g) ?? []).length;
+    const there = async () => ({ people: must(await alex.c.from('space_members').select('id, user_id, display_name').eq('space_id', flat)), costs: must(await alex.c.from('expenses').select('title, expense_shares(member_id, amount_minor)').eq('space_id', flat)) });
+    await openSpace(A, 'Flat test', flat);
+    await A.getByRole('button', { name: 'Split a bill', exact: true }).click();
+    await sheet(A).getByLabel('What for').fill('Sofa');
+    await sheet(A).getByLabel('Amount').fill('600');
+    await sheet(A).getByRole('group', { name: 'Who with?' }).getByRole('textbox').fill('Robin');
+    await sheet(A).locator('button[type=submit]').click();
+    await until(async () => await onlyHere(A) === 1 && /Sofa/.test(await said(A)), 'no seat for the typed name: the bill stays, and says that it is on this phone only');
+    await A.reload();
+    await until(async () => await onlyHere(A) === 1 && /Sofa/.test(await said(A)) && /300/.test(await A.getByTestId('costs-summary').innerText()), 'also after opening the app again, with what is to be paid back');
+    ok(await there().then((x) => x.people.length === 1 && !x.costs.length), 'the account has neither of them');
+    await shot('only-here');
+    await A.goto(`${B}/app/you`);
+    await until(async () => (await A.getByRole('status').allTextContents()).some((t) => t.trim().startsWith('Only on this device: Robin, Sofa. Flat test is full: an unused invite link counts as a person for 7 days')), 'Settings says what waits, and why');
+    await openSpace(A, 'Flat test', flat, 'people');
+    await until(async () => await onlyHere(A) === 1, 'their name says it too');
+    await A.getByRole('button', { name: 'Invite', exact: true }).click();
+    await A.getByText('Flat test is full: an unused invite link counts as a person for 7 days.').waitFor();
+    ok(true, 'and why they can’t be invited by name');
+
+    must(await robin.c.rpc('claim_invitation', { p_token: link }));
+    await openSpace(R, 'Flat test', flat);
+    await openSpace(A, 'Flat test', flat);
+    await until(async () => (await there()).people.length === 2, 'Robin opens the link and takes the seat');
+    await until(async () => await onlyHere(A) === 1 && /Sofa/.test(await said(A)), 'the bill is with the typed Robin still');
+    ok(!/Sofa/.test(await said(R)), 'so the one who joined doesn’t see it');
+    await A.getByText('Sofa').first().click();
+    const between = sheet(A).getByRole('group', { name: 'Split equally between' });
+    await between.getByRole('button', { name: 'Robin', exact: true }).waitFor();
+    await sheet(A).getByText('Flat test is full. Until there is room, this cost is on this device only. Have they joined since? Tap their other name instead, and everyone sees it.').waitFor();
+    ok(true, 'the cost says why it is only here, and what to do now that they are in');
+    await between.scrollIntoViewIfNeeded();
+    await shot('both-names');
+    await between.getByRole('button', { name: 'Robin (only on this device)' }).click();
+    await between.getByRole('button', { name: 'Robin', exact: true }).click();
+    ok(!(await sheet(A).getByText(/Until there is room/).count()), 'with the other name the note goes');
+    await sheet(A).locator('button[type=submit]').click();
+    await until(async () => {
+      const x = await there(), me = x.people.find((m) => m.user_id === robin.session.user.id);
+      return x.people.length === 2 && x.costs.length === 1 && x.costs[0].expense_shares.length === 2 && x.costs[0].expense_shares.some((y) => y.member_id === me.id && y.amount_minor === 30000);
+    }, 'the bill goes up, with Robin’s half on the Robin who joined');
+    await until(async () => /Sofa/.test(await said(R)) && /300/.test(await R.getByTestId('costs-summary').innerText()), 'and is on their phone');
+    ok(await onlyHere(A) === 0, 'the bill no longer says that it is only here');
+    // The next one is between the two who are there, without a thought.
+    await A.getByRole('button', { name: 'Add a cost', exact: true }).first().click();
+    await sheet(A).getByLabel('What for').fill('Lamp');
+    await sheet(A).getByLabel('Amount').fill('80');
+    await sheet(A).locator('button[type=submit]').click();
+    await until(async () => (await there()).costs.some((x) => x.title === 'Lamp' && x.expense_shares.length === 2 && x.expense_shares.every((y) => y.amount_minor === 4000)), 'the next cost is split between the two who are there, not with the name that waits');
+    await openSpace(A, 'Flat test', flat, 'people');
+    const waiting = A.getByRole('listitem').filter({ hasText: 'Only on this device' });
+    await waiting.getByRole('button', { name: 'More for Robin' }).click();
+    await A.getByText('Remove from space').filter({ visible: true }).first().click();
+    await A.getByRole('alertdialog').getByRole('button', { name: /^Remove/ }).click();
+    await until(async () => await onlyHere(A) === 0 && (await A.getByRole('listitem').filter({ hasText: 'Robin' }).count()) === 1, 'the typed name can go, now that nothing needs it');
+    await A.goto(`${B}/app/you`);
+    await until(async () => { const all = await A.getByRole('status').allTextContents(); return all.length && !all.some((t) => /Only on this device|couldn’t/.test(t)); }, 'and Settings has nothing left that waits');
+    ok((await there()).people.length === 2, 'both are still in the space');
     ok(!errors.length, `no page errors ${errors.join(' | ')}`);
     console.log('COSTS ON TWO PHONES PASSED');
   } catch (e) {

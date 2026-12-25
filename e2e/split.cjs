@@ -10,7 +10,7 @@ const ONLY = process.env.ONLY?.split(',');
 const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓', m); };
 
 /** Somebody past setup, on Free. `people` are in "Home" with them: a name, or { name, account }. */
-function state({ people = [], shared = true, expenses = [] } = {}) {
+function state({ people = [], shared = true, expenses = [], events = [] } = {}) {
   const now = Date.now(), me = { id: 'me', name: 'Alex' };
   return {
     v: 1, profile: { name: 'Alex', onboarded: true, currency: 'EUR' },
@@ -18,7 +18,7 @@ function state({ people = [], shared = true, expenses = [] } = {}) {
       { id: 'p1', name: 'Personal', kind: 'personal', createdAt: now - 9e6, owner: 'me', members: [me] },
       ...(shared ? [{ id: 'h1', name: 'Home', kind: 'couple', createdAt: now - 8e6, owner: 'me', members: [me, ...people.map((x, i) => ({ id: `m${i}`, ...(typeof x === 'string' ? { name: x } : x) }))] }] : []),
     ],
-    events: [], availability: [], tasks: [], shopping: [], notes: [], polls: [], expenses, settlements: [], budgets: [], activity: [], meals: [], mealTemplates: [], activeSpaceId: null,
+    events, availability: [], tasks: [], shopping: [], notes: [], polls: [], expenses, settlements: [], budgets: [], activity: [], meals: [], mealTemplates: [], activeSpaceId: null,
   };
 }
 
@@ -200,7 +200,10 @@ async function personal(b) {
   await tap(question(g).getByRole('button', { name: 'Split', exact: true }));
   await tap(g.getByRole('link', { name: 'Create a space' }));
   await r.waitForURL(/\/app\/spaces/);
-  ok(true, 'without a shared space it leads to where one is made');
+  await noSheet(r);
+  await tap(r.locator('main').getByRole('button', { name: 'New', exact: true }));
+  await r.getByRole('dialog').last().getByRole('textbox').first().waitFor();
+  ok(true, 'without a shared space it leads to where one is made, and the form is out of the way there');
   await done(q, 'no shared space');
 }
 
@@ -238,6 +241,18 @@ async function others(b) {
   await shot(p, 'others');
   await tap(f.getByRole('group', { name: 'Split equally between' }).getByRole('button', { name: 'Sam' }));
   ok(!(await share.count()), 'between two who both have the app there is nothing to send');
+  // By what each had: a bill needs somebody who has to pay somebody else.
+  const how = f.getByRole('group', { name: 'How to split' }), paid = f.getByRole('group', { name: 'Paid by' });
+  await tap(how.getByRole('button', { name: 'By what each had' }));
+  await tap(paid.getByRole('button', { name: 'Sam' }));
+  await f.getByRole('textbox', { name: 'Sam had' }).fill('60');
+  ok(!(await share.count()), 'Sam paid for what only Sam had: there is no bill between people, so no receipt');
+  await f.getByRole('textbox', { name: 'You had' }).fill('20');
+  ok(await share.count() === 1, 'as soon as you had something too, there is');
+  await f.getByRole('textbox', { name: 'You had' }).fill('');
+  await f.getByRole('textbox', { name: 'Sam had' }).fill('');
+  await tap(paid.getByRole('button', { name: 'Me', exact: true }));
+  await tap(how.getByRole('button', { name: 'Equally' }));
   await tap(question(f).getByRole('button', { name: 'Not split' }));
   ok(!(await f.getByRole('group', { name: 'Split equally between' }).count()) && !(await share.count()), 'Not split: the rest about splitting goes');
   await f.getByText('It stays with whoever paid. Everyone here still sees it.').waitFor();
@@ -264,6 +279,16 @@ async function page(b) {
   await tap(f.getByRole('button', { name: 'Add and share the receipt' }));
   await receipt(p).waitFor();
   ok(await receipt(p).getAttribute('alt') === 'Receipt: Tea, €8. Petra to Alex €4.', 'the page version of Add does the same');
+  await tap(p.getByRole('dialog').last().getByRole('button', { name: 'Close' }));
+  await noSheet(p);
+  // Added without it: the message has Share, as Help says ("How do I split a bill?" opens this page).
+  await p.goto(`${B}/app/add?type=expense`);
+  await f.getByRole('textbox', { name: /^What for/ }).fill('Cake 12');
+  await tap(space.getByRole('button', { name: 'Home' }));
+  await tap(f.locator('button[type="submit"]'));
+  await tap(p.locator('.astryx-toast').filter({ hasText: 'Cake' }).getByRole('button', { name: 'Share' }));
+  await receipt(p).waitFor();
+  ok(await receipt(p).getAttribute('alt') === 'Receipt: Cake, €12. Petra to Alex €6.', 'and its message has the receipt one tap away');
   await done(o, 'page');
 }
 
@@ -293,7 +318,23 @@ async function fits(b) {
   }));
 }
 
-const PARTS = { alone, form, full, personal, budget, others, page, fits };
+// ---------- a plan's cost, alone in the space ----------
+async function plan(b) {
+  const start = new Date(); start.setHours(20, 0, 0, 0);
+  const o = await open(b, state({ events: [{ id: 'e1', spaceId: 'h1', title: 'Dinner', start: start.getTime(), end: start.getTime() + 36e5, allDay: false, rsvp: { me: 'going' } }] })), { p } = o;
+  await p.goto(`${B}/app/calendar`);
+  await tap(p.locator('main').getByText('Dinner').first());
+  await tap(p.getByRole('dialog').last().getByRole('button', { name: /^Split a cost|^Add what it cost/ }));
+  const f = formOf(p);
+  await tap(question(f).getByRole('button', { name: 'Split', exact: true }));
+  await withWhom(f).getByRole('textbox').fill('Petra');
+  await f.getByRole('textbox', { name: /^Amount/ }).fill('40');
+  await f.getByText('€20 each').waitFor();
+  ok(!(await f.getByText(/^The people going to/).count()), 'nothing about “the people going” over an empty place: only you are there');
+  await done(o, 'plan');
+}
+
+const PARTS = { alone, form, full, personal, budget, others, page, plan, fits };
 (async () => {
   const b = await chromium.launch(WIDEST);
   for (const [name, part] of Object.entries(PARTS)) if (!ONLY || ONLY.includes(name)) { console.log(`\n${name}`); await part(b); }

@@ -22,7 +22,8 @@ import { nameList, personName, turnText } from "@/lib/costsText";
 import { fmtDayShort, isoFromMs } from "@/lib/dates";
 import { planWithoutCost, wereThere, whoseTurn } from "@/lib/domain/costsTogether";
 import { billOf } from "@/lib/domain/bill";
-import { spaceCurrency } from "@/lib/domain/costs";
+import { useSyncStatus } from "@/lib/cloud/sync";
+import { spaceCurrency, splitBetween } from "@/lib/domain/costs";
 import { formatMoney, parseAmountMinor, splitEqually } from "@/lib/domain/money";
 import { loadSkippedCosts, skipCost } from "@/lib/costsSeen";
 import { haptic } from "@/lib/prefs";
@@ -43,12 +44,17 @@ export function TurnHint({ s, sp, among }: { s: State; sp: Space; /** Only these
   );
 }
 
+/** Who shares what a plan cost: the people going, else whoever a cost is split between here. Going counts also for somebody who is on this device only. */
+export const planSplit = (plan: CalEvent, sp: Space | undefined, onlyHere: readonly string[]) =>
+  wereThere(plan.rsvp, splitBetween(sp?.members ?? [], ME, onlyHere.filter((id) => plan.rsvp?.[id] !== "going")));
+
 export function PlanCostForm({ s, plan, onDone, onMore }: { s: State; plan: CalEvent; onDone: (a: Added) => void; onMore: (amount: string) => void }) {
   const [amount, setAmount] = useState("");
   const [err, setErr] = useState("");
+  const { onlyHere } = useSyncStatus();
   const sp = spaceById(s, plan.spaceId);
   if (!sp) return null;
-  const there = wereThere(plan.rsvp, sp.members.map((m) => m.id));
+  const there = planSplit(plan, sp, onlyHere);
   const currency = spaceCurrency(s.expenses, sp.id, s.profile.currency);
   const minor = parseAmountMinor(amount);
   const save = (treat: boolean) => {

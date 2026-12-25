@@ -1051,6 +1051,11 @@
   "Some changes couldn’t be uploaded": "Některé změny se nepodařilo nahrát",
   "Only on this device": "Jen na tomto zařízení",
   "Only on this device: {names}": "Jen na tomto zařízení: {names}",
+  "{name} (only on this device)": "{name} (jen na tomto zařízení)",
+  "{space} is full": "Prostor {space} je plný",
+  "{space} is full: an unused invite link counts as a person for 7 days": "Prostor {space} je plný: nevyužitý odkaz s pozvánkou se 7 dní počítá jako člověk",
+  "Until there is room, this cost is on this device only.": "Dokud se místo neuvolní, je tenhle výdaj jen na tomto zařízení.",
+  "Have they joined since? Tap their other name instead, and everyone sees it.": "Už se mezitím připojili? Klepni místo toho na jejich druhé jméno a výdaj uvidí všichni.",
   "{n} changes couldn’t be uploaded and stay on this device only": {
     "one": "{n} změnu se nepodařilo nahrát a zůstává jen na tomto zařízení",
     "few": "{n} změny se nepodařilo nahrát a zůstávají jen na tomto zařízení",

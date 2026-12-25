@@ -50,14 +50,15 @@ import { ChipRow, ChipStrip, IdeaRows, QtyPicker, SpaceChoice } from "./Chips";
 import { CategoryRow } from "./CategoryRow";
 import { fullText, NewCategoryField, readNew, type NewCategory } from "./NewCategory";
 import { nobodyYet, SplitWith, withPeople, type Newcomer } from "./SplitWith";
-import { PaidByRow, WhenRow } from "./CostParts";
+import { PaidByRow, usePersonLabel, WhenRow } from "./CostParts";
 import { monthName } from "@/components/app/budget/read";
 import { countOf, withCount } from "@/lib/domain/qty";
 import { votesClearedBy, type OptionDraft } from "@/lib/domain/pollEdit";
 import { ActionError, actions, FORMER_MEMBER, getState, memberBlock, memberRemovalBlock, spaceById, ME, parseQty, type Expense, type State } from "@/lib/store";
-import { spaceCurrency } from "@/lib/domain/costs";
-import { COSTS_TOGETHER, wereThere } from "@/lib/domain/costsTogether";
-import { PlanCostForm, TurnHint } from "@/components/app/costs/PlanCost";
+import { noSeatText, useSyncStatus } from "@/lib/cloud/sync";
+import { spaceCurrency, splitBetween } from "@/lib/domain/costs";
+import { COSTS_TOGETHER } from "@/lib/domain/costsTogether";
+import { PlanCostForm, planSplit, TurnHint } from "@/components/app/costs/PlanCost";
 import { MiniReceipt } from "@/components/app/costs/MiniReceipt";
 import { haptic, weekStartDay } from "@/lib/prefs";
 import { formatLocale, msg, tr, trc, trn } from "@/lib/i18n";
@@ -103,7 +104,7 @@ export type AddOptions = {
   /** Opened from a shown free time together (Today countdown, Timeline): saving counts overlap → plan (roadmap A3). */
   fromOverlap?: boolean;
 };
-export type FormProps = { s: State; opts: AddOptions; onDone: (a: Added) => void };
+export type FormProps = { s: State; opts: AddOptions; onDone: (a: Added) => void; /** Puts the form away when a button in it leads to another page. Not needed where the form is the page. */ onLeave?: () => void };
 
 export function AddForm({ kind, ...p }: FormProps & { kind: AddKind }) {
   switch (kind) {
@@ -732,11 +733,11 @@ function splitOf(e: Expense): { byItem: false; among: string[] } | { byItem: tru
 /** A plan's cost starts with just the amount; "More options" opens the whole form with everything filled in. */
 function PlanExpense(p: FormProps) {
   const [more, setMore] = useState<string | null>(null);
+  const { onlyHere } = useSyncStatus();
   const plan = p.s.events.find((e) => e.id === p.opts.planId);
   if (!plan) return <ExpenseForm {...p} />;
   if (more === null) return <PlanCostForm s={p.s} plan={plan} onDone={p.onDone} onMore={setMore} />;
-  const ids = spaceById(p.s, plan.spaceId)?.members.map((m) => m.id) ?? [];
-  return <ExpenseForm {...p} amount={more} opts={{ ...p.opts, spaceId: plan.spaceId, title: plan.title, among: wereThere(plan.rsvp, ids) }} />;
+  return <ExpenseForm {...p} amount={more} opts={{ ...p.opts, spaceId: plan.spaceId, title: plan.title, among: planSplit(plan, spaceById(p.s, plan.spaceId), onlyHere) }} />;
 }
 
 /** What the category still holds once this cost is on it, before it is saved (WCW-227). */
@@ -753,7 +754,8 @@ function CategoryNote({ s, spaceId, lines, id, day, minor, currency, except }: {
   return <Text type="supporting" color={left < 0 ? "inherit" : "secondary"} className={left < 0 ? "money-neg" : undefined} hasTabularNumbers aria-live="polite">{text}</Text>;
 }
 
-function ExpenseForm({ s: stored, opts, onDone, amount: given = "" }: FormProps & { amount?: string }) {
+function ExpenseForm({ s: stored, opts, onDone, onLeave, amount: given = "" }: FormProps & { amount?: string }) {
+  const { onlyHere } = useSyncStatus();
   // Anyone can note a cost, also in their personal space; a shared one is offered first (WCW-216).
   const spaces = [...stored.spaces].sort((a, b) => Number(a.kind === "personal") - Number(b.kind === "personal"));
   // Changing a saved cost (WCW-069): everything comes back as it was split. Gone while the form is open
@@ -785,7 +787,7 @@ function ExpenseForm({ s: stored, opts, onDone, amount: given = "" }: FormProps 
   // Someone typed in who isn't there any more (no name, not split) didn't pay either.
   const paidBy = people.some((x) => x.id === payer) && !joining.some((x) => x.id === payer) ? ME : payer;
   const fromPlan = opts.among?.filter((id) => here?.members.some((m) => m.id === id));
-  const [chosen, setAmong] = useState<string[]>(was && !was.byItem ? was.among : fromPlan?.length ? fromPlan : here?.members.map((m) => m.id) ?? []);
+  const [chosen, setAmong] = useState<string[]>(was && !was.byItem ? was.among : fromPlan?.length ? fromPlan : splitBetween(here?.members ?? [], ME, onlyHere));
   const among = joining.length ? [ME, ...joining.map((x) => x.id)] : chosen;
   const [err, setErr] = useState<{ field: "title" | "amount" | "who" | "split" | "gone"; msg: string } | null>(null);
   // "My treat" (WCW-217): not split, and a gift.
@@ -863,7 +865,7 @@ function ExpenseForm({ s: stored, opts, onDone, amount: given = "" }: FormProps 
   const bill = savedBill ? billOf({ title: name, currency, totalMinor: minor ?? 0, paidBy, shares, date: day, treat }) : null;
   const moveTo = (id: string) => {
     setSpaceId(id);
-    setAmong(spaceById(stored, id)?.members.map((m) => m.id) ?? []);
+    setAmong(splitBetween(spaceById(stored, id)?.members ?? [], ME, onlyHere));
     setPaidBy(ME);
     setPeople(nobodyYet());
     setCategory(undefined);
@@ -873,7 +875,7 @@ function ExpenseForm({ s: stored, opts, onDone, amount: given = "" }: FormProps 
   };
   const reply = (v: string) => {
     if (v !== "split" && byItem && !amount.trim() && order) setAmount(amountText(order.totalMinor));
-    if (v === "split" && among.length < 2) setAmong(sp?.members.map((m) => m.id) ?? []);
+    if (v === "split" && among.length < 2) setAmong(splitBetween(sp?.members ?? [], ME, onlyHere));
     setAnswer(v === "split");
     setTreat(v === "treat");
     setAsked(true);
@@ -899,9 +901,16 @@ function ExpenseForm({ s: stored, opts, onDone, amount: given = "" }: FormProps 
       : between.length === 1 ? tr("“{title}”, {amount}, not split", said)
       : tr("“{title}”, {amount}, split between {n}", { ...said, n: between.length }), share);
   };
+  const labelOf = usePersonLabel(s);
   if (!sp) return null;
-  // Somebody in it won't see it in the app: the receipt is offered with the button itself.
-  const canShare = !editing && split && sp.members.some((m) => m.id !== ME && !m.account && (byItem || among.includes(m.id)));
+  /** Has a part in it, or paid. */
+  const isIn = (id: string) => id === paidBy || (byItem ? !!itemMinor(id) : between.includes(id));
+  // Somebody in it won't see it in the app: the receipt is offered with the button itself, once there is something between people.
+  const isBill = sp.members.some((m) => m.id !== paidBy && isIn(m.id));
+  const canShare = !editing && split && isBill && sp.members.some((m) => m.id !== ME && !m.account && isIn(m.id));
+  // With somebody the account has no room for (WCW-245), nobody else can see it. Somebody who isn't in it may be the same person, with their own account by now.
+  const isWaiting = sp.members.some((m) => onlyHere.includes(m.id) && isIn(m.id));
+  const isTwice = isWaiting && sp.members.some((m) => m.account && m.id !== ME && !isIn(m.id));
   const spaceChoice = <SpaceChoice s={stored} value={spaceId} onChange={moveTo} />;
   const isMoved = !editing && !!opts.inSpace && spaceId !== opts.spaceId;
   return (
@@ -954,7 +963,7 @@ function ExpenseForm({ s: stored, opts, onDone, amount: given = "" }: FormProps 
               {tr("Your personal space is just for you.")} {spaces.length > 1 ? tr("Pick the space to split it in.") : tr("To split a bill, make a space for the two of you or your group first.")}
             </Text>
           )}
-          {spaces.length > 1 ? spaceChoice : <HStack><Button variant="secondary" label={tr("Create a space")} href="/app/spaces" /></HStack>}
+          {spaces.length > 1 ? spaceChoice : <HStack><Button variant="secondary" label={tr("Create a space")} href="/app/spaces" onClick={onLeave} /></HStack>}
         </VStack>
       )}
       {wantsSplit && alone && !isPersonal && <SplitWith sp={sp} people={people} onChange={(next) => { setPeople(next); setErr(null); }} error={err?.field === "who" ? err.msg : undefined} hasAutoFocus={wasAsked} full={(n) => memberBlock(stored, spaceId, n)} />}
@@ -974,7 +983,7 @@ function ExpenseForm({ s: stored, opts, onDone, amount: given = "" }: FormProps 
           {sp.members.map((m) => (
             <TextInput
               key={m.id}
-              label={m.id === ME ? tr("You had") : tr("{name} had", { name: nameOf(s, m.id) })}
+              label={m.id === ME ? tr("You had") : tr("{name} had", { name: labelOf(m.id) })}
               value={items[m.id] ?? ""}
               onChange={(v) => { setItems((x) => ({ ...x, [m.id]: v })); setErr(null); }}
               inputMode="decimal"
@@ -999,18 +1008,18 @@ function ExpenseForm({ s: stored, opts, onDone, amount: given = "" }: FormProps 
       )}
       {split && !byItem && <VStack gap={2}>
         {!alone && <Text type="label" id="split-between">{tr("Split equally between")}</Text>}
-        {fromPlan?.length ? <Text type="supporting" color="secondary">{tr("The people going to “{title}”. Tap to change.", { title: opts.title ?? "" })}</Text> : null}
+        {fromPlan?.length && !alone ? <Text type="supporting" color="secondary">{tr("The people going to “{title}”. Tap to change.", { title: opts.title ?? "" })}</Text> : null}
         {!alone && <ChipStrip>
           <HStack gap={2} role="group" aria-labelledby="split-between">
           {sp.members.map((m) => (
             <ToggleButton
               key={m.id}
-              label={nameOf(s, m.id)}
+              label={labelOf(m.id)}
               pressedIcon={<Icon icon={glyph("check")} />}
               isPressed={among.includes(m.id)}
               onPressedChange={(on) => { haptic("tap"); setAmong((a) => (on ? [...a, m.id] : a.filter((x) => x !== m.id))); setErr(null); }}
             >
-              {nameOf(s, m.id)}
+              {labelOf(m.id)}
             </ToggleButton>
           ))}
           </HStack>
@@ -1018,6 +1027,11 @@ function ExpenseForm({ s: stored, opts, onDone, amount: given = "" }: FormProps 
         {eachText && <Text type="supporting" color="secondary" hasTabularNumbers aria-live="polite"><span key={eachText} className="quick-chip">{eachText}</span></Text>}
         {err?.field === "split" && <Text color="inherit" type="supporting" role="alert">{err.msg}</Text>}
       </VStack>}
+      {isWaiting && (
+        <Text type="supporting" color="secondary" role="status" textWrap="pretty">
+          {noSeatText(spaceId)}. {tr("Until there is room, this cost is on this device only.")}{isTwice && ` ${tr("Have they joined since? Tap their other name instead, and everyone sees it.")}`}
+        </Text>
+      )}
       {lines.length > 0 && (newCategory ? (
         <NewCategoryField value={newCategory} onChange={(n) => { setNewCategory(n); setErr(null); }} onClose={() => setNewCategory(null)} lines={lines} kind={sp.kind} note={asked && sameLine(asked, lines) ? tr("The budget has this one already.") : tr("It joins the budget with this cost.")} />
       ) : (

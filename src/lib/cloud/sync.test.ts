@@ -504,11 +504,20 @@ describe("sync engine (WCW-036)", () => {
     expect(db.rows("tasks").map((t) => t.id)).toEqual([T1]);
   });
 
-  it("drops a change the server refuses for good (fix 2)", async () => {
-    db.hook = (c) => (c.table === "tasks" && c.action === "upsert" ? { error: { code: "23514", message: "violates check constraint" }, status: 400 } : undefined);
+  const refusesTasks = (c: Call) => (c.table === "tasks" && ["update", "upsert"].includes(c.action) ? { error: { code: "23514", message: "violates check constraint" }, status: 400 } : undefined);
+  it("drops a change the server refuses for good: the shared copy wins (fix 2)", async () => {
+    db.tables.tasks = [{ id: T1, space_id: S, title: "Bins (cloud)", due_on: null, assignee_id: null, done: false }];
+    db.hook = refusesTasks;
+    await boot(linked(), [{ kind: "task", id: T1, op: "put", edit: true }]);
+    expect([outbox(), heldOps(), store.getState().tasks.map((t) => t.title)]).toEqual([[], [], ["Bins (cloud)"]]);
+  });
+
+  it("something new the server refuses for good has no shared copy: it stays on this device (WCW-245)", async () => {
+    db.hook = refusesTasks;
     await boot(linked(), [{ kind: "task", id: T1, op: "put" }]);
     expect(outbox()).toEqual([]);
-    expect(heldOps()).toEqual([]);
+    expect(heldOps()).toMatchObject([{ kind: "task", id: T1 }]);
+    expect(store.getState().tasks.map((t) => t.id)).toEqual([T1]);
   });
 
   it("holds an unexplained failure after a few attempts without blocking the queue, keeping the local row (fix 2)", async () => {
@@ -1313,6 +1322,236 @@ describe("sync engine (WCW-036)", () => {
     withCosts();
     await backOnline();
     expect(db.rows("expenses").map((x) => x.total_minor)).toEqual([5_500]);
+  });
+
+  /* ---- somebody a space has no seat for (WCW-245) ---- */
+
+  const seat = (n: number) => `00000000-0000-4000-8000-0000000000f${n}`;
+  const inHome = (id: string) => db.rows("space_members").some((m) => m.id === id);
+  const FULL = "This space is full: it holds up to 4 people on Free. Pro makes room for 8.";
+  /** The database counts everybody in the space and every open invite, and takes nothing that names somebody it doesn't have. */
+  const withSeats = (open: { invites: number }, cap = 4) => withCosts((c) => {
+    const nobody = { error: { code: "23503", message: `insert or update on table "${c.table}" violates foreign key constraint` }, status: 409 };
+    const row = c.payload as Row;
+    if (c.table === "space_members" && c.action === "insert" && db.rows("space_members").length + open.invites >= cap) return { error: { code: "P0001", message: FULL }, status: 400 };
+    if (c.table === "save_expense" && [row.p_paid_by, ...(row.p_shares as Row[]).map((x) => x.member_id)].some((id) => !inHome(id as string))) return nobody;
+    if (["event_responses", "poll_votes"].includes(c.table) && c.action === "upsert" && (row as unknown as Row[]).some((x) => !inHome(x.member_id as string))) return nobody;
+    if (c.table === "tasks" && row?.assignee_id && !inHome(row.assignee_id as string)) return nobody;
+  });
+  /** A shared space of mine with nobody else in it yet, and this many invites that nobody has opened. */
+  async function bootWithInvites(invites: number, cap = 4) {
+    db.tables.spaces = [{ ...db.tables.spaces[0], kind: "couple" }];
+    await boot(linked({ spaces: [{ ...space, kind: "couple" }], tasks: [] }));
+    const open = { invites };
+    withSeats(open, cap);
+    return open;
+  }
+  /** What the cost form does when somebody is typed into it: everybody in the space, and the cost between all of them. */
+  function splitWith(title: string, ...names: string[]) {
+    const ids = names.map((name) => store.actions.addMember(S, name)!);
+    return { ids, id: store.actions.addExpense(cost({ title, totalMinor: 1_200 * (ids.length + 1), shares: ["me", ...ids].map((memberId) => ({ memberId, amountMinor: 1_200 })) })) };
+  }
+  const here = () => { const s = store.getState(); return { people: s.spaces[0].members.map((m) => m.name), costs: s.expenses.map((e) => e.title) }; };
+  const there = () => ({ people: db.rows("space_members").map((m) => m.display_name), costs: db.rows("expenses").map((e) => e.title) });
+
+  it("a bill split with somebody there is no seat for stays on this device, and so does that person", async () => {
+    await bootWithInvites(3);
+    const { ids: [petra], id } = splitWith("Dinner", "Petra");
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(here()).toEqual({ people: ["Alex", "Petra"], costs: ["Dinner"] });
+    expect(there()).toEqual({ people: ["Alex"], costs: [] });
+    expect([outbox(), heldOps()]).toMatchObject([[], [{ kind: "member", id: petra }, { kind: "expense", id }]]);
+    db.calls = [];
+    await vi.advanceTimersByTimeAsync(3 * 60_000); // the minutes go by
+    expect(here()).toEqual({ people: ["Alex", "Petra"], costs: ["Dinner"] });
+    expect(db.calls.filter((c) => c.action !== "select")).toEqual([]); // and nobody is bothered with it
+    await sync.syncNow();
+    expect(here()).toEqual({ people: ["Alex", "Petra"], costs: ["Dinner"] });
+  });
+
+  it("both go up by themselves once there is a seat", async () => {
+    const open = await bootWithInvites(3);
+    const { ids: [petra] } = splitWith("Dinner", "Petra");
+    await vi.advanceTimersByTimeAsync(1000);
+    open.invites = 0; // they ran out
+    expect(await backOnline()).toMatchObject({ phase: "synced", error: undefined });
+    expect(there()).toEqual({ people: ["Alex", "Petra"], costs: ["Dinner"] });
+    expect(db.rows("expense_shares").map((x) => x.member_id)).toEqual([MY, petra]);
+    expect(store.getState().spaces[0].members[1]).toEqual({ id: petra, name: "Petra" });
+  });
+
+  it("whoever there is a seat for goes up at once, only the bill waits for the last one", async () => {
+    const open = await bootWithInvites(1);
+    splitWith("Dinner", "Petra", "Tom", "Eva");
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(there()).toEqual({ people: ["Alex", "Petra", "Tom"], costs: [] });
+    expect(here()).toEqual({ people: ["Alex", "Petra", "Tom", "Eva"], costs: ["Dinner"] });
+    open.invites = 0;
+    await backOnline();
+    expect(there()).toEqual({ people: ["Alex", "Petra", "Tom", "Eva"], costs: ["Dinner"] });
+  });
+
+  it("removing somebody makes room at once", async () => {
+    await bootWithInvites(1);
+    const tom = store.actions.addMember(S, "Tom")!;
+    store.actions.addMember(S, "Kai");
+    await vi.advanceTimersByTimeAsync(1000);
+    splitWith("Dinner", "Eva");
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(there()).toEqual({ people: ["Alex", "Tom", "Kai"], costs: [] });
+    store.actions.removeMember(S, tom);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(there()).toEqual({ people: ["Alex", "Kai", "Eva"], costs: ["Dinner"] });
+    expect([outbox(), heldOps()]).toEqual([[], []]);
+  });
+
+  it("the one who was invited joins and takes the last seat: the bill moves over to them, and the typed name can go", async () => {
+    const open = await bootWithInvites(1, 2);
+    const { ids: [typed], id } = splitWith("Dinner", "Petra");
+    await vi.advanceTimersByTimeAsync(1000);
+    db.rows("space_members").push({ id: seat(1), space_id: S, user_id: "00000000-0000-0000-0000-0000000000b2", display_name: "Petra", role: "member" });
+    open.invites = 0;
+    await sync.syncNow();
+    expect(here()).toEqual({ people: ["Alex", "Petra", "Petra"], costs: ["Dinner"] });
+    expect(there().costs).toEqual([]);
+    expect(store.memberRemovalBlock(store.getState(), S, typed)).toMatch(/still owes/);
+    store.actions.replaceExpense(id, cost({ title: "Dinner", totalMinor: 2_400, shares: ["me", seat(1)].map((memberId) => ({ memberId, amountMinor: 1_200 })) }));
+    store.actions.removeMember(S, typed);
+    expect(await backOnline()).toMatchObject({ phase: "synced", error: undefined });
+    expect(there()).toEqual({ people: ["Alex", "Petra"], costs: ["Dinner"] });
+    expect(db.rows("expense_shares").map((x) => x.member_id)).toEqual([MY, seat(1)]);
+    expect(here()).toEqual({ people: ["Alex", "Petra"], costs: ["Dinner"] });
+  });
+
+  it("says who and what is on this device only, and why", async () => {
+    const open = await bootWithInvites(3);
+    const { ids: [petra], id } = splitWith("Dinner", "Petra");
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(status()).toMatchObject({ phase: "error", held: 2, onlyHere: [petra, id], error: "Only on this device: Petra, Dinner. Home is full: an unused invite link counts as a person for 7 days" });
+    expect(sync.isUpToDate(status())).toBe(true); // it has everything the account has
+    for (const n of [1, 2, 3]) db.rows("space_members").push({ id: seat(n), space_id: S, user_id: null, display_name: `Guest ${n}`, role: "member" });
+    open.invites = 0;
+    splitWith("Pizza", "Tom");
+    splitWith("Tea");
+    await sync.syncNow();
+    expect(status().error).toBe("Only on this device: Petra, Tom, Dinner and 1 more. Home is full");
+  });
+
+  it("also while they get another try without a connection: a new cost would take them in otherwise", async () => {
+    const open = await bootWithInvites(3);
+    const { ids: [petra], id } = splitWith("Dinner", "Petra");
+    await vi.advanceTimersByTimeAsync(1000);
+    const answers = db.hook!;
+    db.hook = () => ({ error: { message: "TypeError: Failed to fetch" }, status: 0 });
+    await sync.syncNow();
+    expect([outbox().map((o) => o.id), heldOps(), status().phase]).toEqual([[petra, id], [], "offline"]);
+    expect(status().onlyHere).toEqual([petra, id]);
+    expect(sync.noSeatText(S)).toBe("Home is full: an unused invite link counts as a person for 7 days");
+    store.actions.sortExpense(id, "other"); // a change to one of them makes it no less so
+    expect(status().onlyHere.sort()).toEqual([petra, id].sort());
+    db.hook = answers;
+    open.invites = 0;
+    await backOnline();
+    expect(status().onlyHere).toEqual([]);
+    expect(there()).toEqual({ people: ["Alex", "Petra"], costs: ["Dinner"] });
+  });
+
+  it("inviting somebody there is no seat for says so, instead of asking to wait", async () => {
+    await bootWithInvites(3);
+    const { ids: [petra] } = splitWith("Dinner", "Petra");
+    await vi.advanceTimersByTimeAsync(1000);
+    await expect(sync.createInviteLink(S, petra)).rejects.toThrow("Home is full: an unused invite link counts as a person for 7 days.");
+    expect(db.calls.some((c) => c.table === "create_invitation")).toBe(false);
+    // one for somebody new is the server's to answer, as ever
+    const seats = db.hook!;
+    db.hook = (c) => (c.table === "create_invitation" ? { data: "token" } : seats(c));
+    expect(await sync.createInviteLink(S)).toMatch(/token$/);
+  });
+
+  it("Undo takes a bill back that never left this device, and nothing waits any more", async () => {
+    await bootWithInvites(3);
+    const { ids: [petra], id } = splitWith("Dinner", "Petra");
+    await vi.advanceTimersByTimeAsync(1000);
+    store.actions.deleteExpense(id);
+    store.actions.removeMember(S, petra);
+    expect(await backOnline()).toMatchObject({ phase: "synced", error: undefined });
+    expect([here(), there()]).toEqual([{ people: ["Alex"], costs: [] }, { people: ["Alex"], costs: [] }]);
+  });
+
+  it("a bill everybody has, corrected to include somebody there is no seat for: the others keep the one they have", async () => {
+    db.tables.expenses = [dinner({ paid_by: MY })];
+    await bootWithInvites(3);
+    const eva = store.actions.addMember(S, "Eva")!;
+    store.actions.replaceExpense(X, cost({ title: "Dinner for two", shares: [{ memberId: "me", amountMinor: 1_250 }, { memberId: eva, amountMinor: 1_250 }] }));
+    await vi.advanceTimersByTimeAsync(1000);
+    await sync.syncNow();
+    expect([here().costs, there().costs]).toEqual([["Dinner for two"], ["Dinner"]]);
+  });
+
+  it("a payment, a to-do and free times of somebody there is no seat for wait with them", async () => {
+    const open = await bootWithInvites(3);
+    const eva = store.actions.addMember(S, "Eva")!;
+    store.actions.addSettlement({ spaceId: S, from: eva, to: "me", currency: "EUR", amountMinor: 500, date: "2026-12-14" });
+    store.actions.addTask(S, "Bins", undefined, eva);
+    db.hook = ((before) => (c: Call) => (["settlements", "availability"].includes(c.table) && c.action === "upsert" && !inHome(eva) ? { error: { code: "23503", message: "violates foreign key constraint" }, status: 409 } : before!(c)))(db.hook);
+    store.actions.addAvailability({ spaceId: S, memberId: eva, start: at, end: at + 3_600_000, status: "free" });
+    await vi.advanceTimersByTimeAsync(1000);
+    const kept = () => { const s = store.getState(); return [s.settlements.length, s.tasks.length, s.availability.length]; };
+    expect([kept(), db.rows("settlements"), db.rows("tasks"), db.rows("availability")]).toEqual([[1, 1, 1], [], [], []]);
+    open.invites = 0;
+    await backOnline();
+    expect([kept(), db.rows("settlements").length, db.rows("tasks").length, db.rows("availability").length]).toEqual([[1, 1, 1], 1, 1, 1]);
+  });
+
+  it("my own answer to a plan and my vote still get there, and theirs stay on this device until they go up", async () => {
+    const open = await bootWithInvites(3);
+    const eva = store.actions.addMember(S, "Eva")!;
+    await vi.advanceTimersByTimeAsync(1000);
+    const plan = store.actions.addEvent({ spaceId: S, title: "Cinema", start: at, end: at + 3_600_000, allDay: false });
+    const poll = store.actions.addPoll(S, "Which day?", [{ label: "Sat" }, { label: "Sun" }]);
+    const sat = store.getState().polls[0].options[0].id;
+    for (const who of ["me", eva]) { store.actions.answerEvent(plan, who, "going"); store.actions.toggleVote(poll, sat, who); }
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(status().error).not.toMatch(/foreign key/);
+    expect([db.rows("event_responses").map((x) => x.member_id), db.rows("poll_votes").map((x) => x.member_id)]).toEqual([[MY], [MY]]);
+    const said = () => { const s = store.getState(); return [Object.keys(s.events[0].rsvp ?? {}), s.polls[0].options[0].votes]; };
+    expect(said()).toEqual([["me", eva], ["me", eva]]);
+    db.rows("events")[0].title = "Theatre"; // what somebody else changes still arrives
+    await sync.syncNow();
+    expect([store.getState().events[0].title, said()]).toEqual(["Theatre", [["me", eva], ["me", eva]]]);
+    open.invites = 0;
+    await backOnline();
+    expect([db.rows("event_responses").map((x) => x.member_id), db.rows("poll_votes").map((x) => x.member_id)]).toEqual([[MY, eva], [MY, eva]]);
+    expect(said()).toEqual([["me", eva], ["me", eva]]);
+  });
+
+  it("a bill that names somebody removed on another phone meanwhile isn't lost either", async () => {
+    db.tables.spaces = [{ ...db.tables.spaces[0], kind: "couple" }];
+    db.rows("space_members").push({ id: JAMIE, space_id: S, user_id: null, display_name: "Jamie", role: "member" });
+    await boot(linked({ tasks: [] }));
+    withSeats({ invites: 0 });
+    online(false);
+    store.actions.addExpense(cost({ title: "Dinner", totalMinor: 2_400, shares: ["me", JAMIE].map((memberId) => ({ memberId, amountMinor: 1_200 })) }));
+    db.tables.space_members = db.rows("space_members").filter((m) => m.id !== JAMIE);
+    online(true);
+    await sync.syncNow();
+    expect([here().costs, there().costs, outbox(), heldOps().length]).toEqual([["Dinner"], [], [], 1]);
+  });
+
+  it("what waits in a space that is gone goes with the space", async () => {
+    db.rows("spaces").push(shared);
+    db.rows("space_members").push(inShared);
+    await boot(linked({ tasks: [] }));
+    withCosts((c) => (c.table === "space_members" && c.action === "insert" ? { error: { code: "P0001", message: FULL }, status: 400 } : c.table === "save_expense" ? { error: { code: "23503", message: "violates foreign key constraint" }, status: 409 } : undefined));
+    const eva = store.actions.addMember(FLAT, "Eva")!;
+    store.actions.addExpense(cost({ spaceId: FLAT, shares: [{ memberId: eva, amountMinor: 2_500 }] }));
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(heldOps()).toHaveLength(2);
+    db.tables.spaces = db.rows("spaces").filter((x) => x.id !== FLAT);
+    db.tables.space_members = db.rows("space_members").filter((x) => x.space_id !== FLAT);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect([names(), store.getState().expenses, heldOps(), outbox()]).toEqual([["Home"], [], [], []]);
+    expect(status()).toMatchObject({ phase: "synced", held: 0 });
   });
 
   it("what was made and changed without a connection goes up as it is now", async () => {

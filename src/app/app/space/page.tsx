@@ -82,7 +82,7 @@ import { useHasPro } from "@/lib/pro";
 import { TrialLine } from "@/components/app/ProExperiment";
 import { ActionError, actions, getState, memberName, memberRemovalBlock, spaceById, spaceMemberCap, useAppState, ME, type Expense, type Poll, type ShopItem, type Space, type State, type Task } from "@/lib/store";
 import { useAccount } from "@/lib/cloud/auth";
-import { createInviteLink, InviteError } from "@/lib/cloud/sync";
+import { createInviteLink, InviteError, useSyncStatus } from "@/lib/cloud/sync";
 import { withInviteNames } from "@/lib/domain/inviteLink";
 import { inviteMessage } from "@/lib/inviteText";
 import { cloudEnabled } from "@/lib/cloud/client";
@@ -553,6 +553,7 @@ function showSettling(c: Currency) {
 }
 
 function Money({ s, sp }: { s: State; sp: Space }) {
+  const { onlyHere } = useSyncStatus();
   const add = useAdd();
   const undo = useUndoToast();
   const expenses = newestFirst(s.expenses.filter((e) => e.spaceId === sp.id));
@@ -643,7 +644,7 @@ function Money({ s, sp }: { s: State; sp: Space }) {
                   swipe={swipeFor(e.id, expenseActions(e.id))}
                   onClick={() => add("expense", { expenseId: e.id })}
                   label={<Text weight="semibold">{e.title}</Text>}
-                  description={metaLine(COSTS_TOGETHER && e.treat ? `${e.paidBy === ME ? tr("Your treat") : tr("{name}’s treat", { name: nameOf(s, e.paidBy) })} · ${fmtDayShort(atLocal(e.date, "12:00"))}${thanksText(e)}` : `${e.paidBy === ME ? tr("You paid") : tr("{name} paid", { name: nameOf(s, e.paidBy) })} · ${alone || e.shares.length === sp.members.length ? "" : `${splitWays(e.shares.length)} · `}${fmtDayShort(atLocal(e.date, "12:00"))}${thanksText(e)}`)}
+                  description={metaLine((onlyHere.includes(e.id) ? `${tr("Only on this device")} · ` : "") + (COSTS_TOGETHER && e.treat ? `${e.paidBy === ME ? tr("Your treat") : tr("{name}’s treat", { name: nameOf(s, e.paidBy) })} · ${fmtDayShort(atLocal(e.date, "12:00"))}${thanksText(e)}` : `${e.paidBy === ME ? tr("You paid") : tr("{name} paid", { name: nameOf(s, e.paidBy) })} · ${alone || e.shares.length === sp.members.length ? "" : `${splitWays(e.shares.length)} · `}${fmtDayShort(atLocal(e.date, "12:00"))}${thanksText(e)}`))}
                   endContent={
                     <HStack gap={1} vAlign="center">
                       {/* A treat from someone else keeps its price to itself; it is in the cost if you open it. */}
@@ -782,6 +783,7 @@ function Notes({ s, sp }: { s: State; sp: Space }) {
 }
 
 function People({ sp }: { sp: Space }) {
+  const { onlyHere } = useSyncStatus();
   const glide = useGlide();
   const router = useRouter();
   const s = useAppState()!;
@@ -842,7 +844,7 @@ function People({ sp }: { sp: Space }) {
               swipe={mayRemove(m.id) ? swipeFor(m.id, memberActions(m.id)) : undefined}
               startContent={<Face s={s} id={m.id} tooltip={false} />}
               label={<Text weight="semibold">{m.id === ME ? (s.profile.name.trim() ? tr("{name} (you)", { name: s.profile.name.trim() }) : trc("person", "You")) : m.name}</Text>}
-              description={m.id === sp.owner ? tr("Owner") : m.account ? tr("Member") : linked ? tr("Not joined yet") : tr("Member")}
+              description={m.id === sp.owner ? tr("Owner") : onlyHere.includes(m.id) ? tr("Only on this device") : m.account ? tr("Member") : linked ? tr("Not joined yet") : tr("Member")}
               endContent={
                 <HStack gap={1}>
                   {linked && m.id !== ME && !m.account && sp.owner === ME && <Button variant="secondary" label={tr("Invite")} onClick={() => invite(m.id, m.name)} />}

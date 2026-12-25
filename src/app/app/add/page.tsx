@@ -1,6 +1,7 @@
 "use client";
 import { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
 import { ClickableCard } from "@astryxdesign/core/ClickableCard";
 import { Grid } from "@astryxdesign/core/Grid";
@@ -14,7 +15,7 @@ import { ADD_KINDS } from "@/components/app/add/AddSheet";
 import { visibleKinds } from "@/components/app/add/kinds";
 import { WideKind } from "@/components/app/add/WideKind";
 import { tr, useI18n } from "@/lib/i18n";
-import { usePrefs } from "@/lib/prefs";
+import { haptic, usePrefs } from "@/lib/prefs";
 import { glyph } from "@/components/ui/glyph";
 import { PageHeader } from "@/components/ui/kit";
 import { momentFeel } from "@/lib/moments";
@@ -75,7 +76,8 @@ function AddInner({ initial, date, title }: { initial: AddKind; date: string; ti
             setNonce((n) => n + 1);
             momentFeel(kind);
             router.push(a.href);
-            const say = () => { showToast({ body: withMark(kind, a.message) }); };
+            // A bill that was split: its receipt is one tap away here too (WCW-228), as Help says.
+            const say = () => { showToast({ body: withMark(kind, a.message), ...(a.receipt ? { uniqueID: "added", endContent: <Button label={tr("Share")} variant="ghost" size="md" onClick={() => { haptic("tap"); openReceipt({ costId: a.receipt! }); }} /> } : {}) }); };
             if (a.share && a.receipt) openReceipt({ costId: a.receipt }, say);
             else say();
           }}

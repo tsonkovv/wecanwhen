@@ -6,7 +6,7 @@ import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
 import { CategoryRow } from "@/components/app/add/CategoryRow";
 import { fullText, NewCategoryButton, NewCategoryField, readNew, type NewCategory } from "@/components/app/add/NewCategory";
-import { costLine, MAX_LINES, missingPresets, OTHER_ID } from "@/lib/domain/budget";
+import { costLine, MAX_LINES, missingPresets, OTHER_ID, sameLine } from "@/lib/domain/budget";
 import { tr } from "@/lib/i18n";
 import { haptic } from "@/lib/prefs";
 import { actions, type Expense } from "@/lib/store";
@@ -22,8 +22,9 @@ export function SortCosts({ b, costs }: { b: BudgetRead; costs: readonly Expense
   const shown = b.costs.filter((e) => sorted.includes(e.id) || costs.some((x) => x.id === e.id)).sort((x, y) => y.date.localeCompare(x.date));
   const isFull = lines.length >= MAX_LINES;
   const asked = typed && readNew(typed, missingPresets(lines, b.sp.kind));
+  const isThere = !!asked && !!sameLine(asked, lines); // it says so, instead of closing as if it had been added
   const add = () => {
-    if (!asked) return;
+    if (!asked || isThere) return;
     actions.addCategories(b.sp.id, [asked]);
     haptic("success");
     setTyped(null);
@@ -35,7 +36,7 @@ export function SortCosts({ b, costs }: { b: BudgetRead; costs: readonly Expense
         {!typed && <span className="no-shrink section-action"><NewCategoryButton onPress={() => setTyped({ name: "" })} /></span>}
       </HStack>
       {typed && (isFull ? <Text type="supporting" color="secondary" role="status" textWrap="pretty">{fullText()}</Text>
-        : <NewCategoryField value={typed} onChange={setTyped} onClose={() => setTyped(null)} onEnter={add} lines={lines} kind={b.sp.kind} end={<Button variant="primary" label={tr("Add")} isDisabled={!asked} onClick={add} />} />)}
+        : <NewCategoryField value={typed} onChange={setTyped} onClose={() => setTyped(null)} onEnter={add} lines={lines} kind={b.sp.kind} note={isThere ? tr("The budget has this one already.") : undefined} end={<Button variant="primary" label={tr("Add")} isDisabled={!asked || isThere} onClick={add} />} />)}
       {shown.map((e) => (
         <VStack key={e.id} gap={2}>
           <CostRows b={b} costs={[e]} label={e.title} />

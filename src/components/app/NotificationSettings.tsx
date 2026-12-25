@@ -27,7 +27,7 @@ import { showToast } from "@/components/ui/toast";
 import { isNotifyType, MAX_PER_DAY_OPTIONS, nextSleep, SLEEP_AWARE_FREE, type NotifyType } from "@/lib/domain/notifyCentre";
 import { myQuietDays } from "@/lib/notifySleep";
 import { getState, useAppState } from "@/lib/store";
-import { useSyncStatus } from "@/lib/cloud/sync";
+import { isUpToDate, useSyncStatus } from "@/lib/cloud/sync";
 import { sameQuiet, type QuietDays } from "@/lib/domain/notifyCentre";
 import { haptic } from "@/lib/prefs";
 import {
@@ -93,7 +93,7 @@ export function NotificationSettings() {
   // This device's shifts, once synced: the source of Follow my sleep's quiet stretches.
   const state = useAppState();
   const sync = useSyncStatus();
-  const synced = !!state && !!session && sync.phase === "synced" && !!sync.lastSync;
+  const synced = !!state && !!session && isUpToDate(sync);
   const live = useMemo<QuietDays | null>(() => (state && synced ? myQuietDays(state, opened.at) : null), [state, synced, opened.at]);
   const liveQuiet = useRef<QuietDays | null>(null);
   useEffect(() => {
