@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { TIPS as WRITTEN } from "../tipContent";
 import { EMPTY_TIPS, markSeen, markTried, parseTipState, pickTip, replayAll, startSteps, TIP_GAP_MS, triedCount, type TipContext, type TipDef } from "./tips";
 
 const T = (id: string, extra: Partial<TipDef> = {}): TipDef => ({ id, at: `#${id}`, title: id, body: id, done: id, ...extra });
@@ -57,5 +58,13 @@ describe("startSteps", () => {
   it("ticks each step from the person's own data", () => {
     expect(startSteps({ marked: 0, plans: 0, joined: false, listed: 0 }).filter((s) => s.done)).toEqual([]);
     expect(startSteps({ marked: 3, plans: 1, joined: false, listed: 2 }).map((s) => s.done)).toEqual([true, false, true, true]);
+  });
+});
+
+describe("the tips as written", () => {
+  it("each one that lives on one screen names it, so no two read the same on the Tips page", () => {
+    for (const t of WRITTEN.filter((x) => x.on)) expect(t.place, t.id).toBeTruthy();
+    const read = WRITTEN.map((t) => `${t.place ?? ""} · ${t.title}`);
+    expect(new Set(read).size, read.join("; ")).toBe(read.length);
   });
 });

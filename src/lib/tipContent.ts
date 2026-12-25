@@ -13,6 +13,7 @@ import type { IconName } from "@/components/Icon";
  *  - Title: the action, a few words. Body: one sentence on what happens.
  *    `done`: one short line said when they do it. Text goes through msg()
  *    here and tr() where shown, like every UI string.
+ *  - A tip for one screen (`on`) names it in `place`, for the list on the Tips page.
  *  - Order is priority: earlier tips show first, one at a time, at most one
  *    every 90 seconds. `after` holds a tip back until another was shown.
  *
@@ -25,6 +26,7 @@ export const TIPS: TipDef[] = [
     id: "day-tap",
     at: ".week-strip",
     on: "/app",
+    place: msg("Today"),
     title: msg("Tap a day"),
     body: msg("Your buttons open for that day. Pick one and it’s marked, so the others see when you’re free."),
     done: msg("Marked. The buttons under your week mark today in one tap."),
@@ -53,6 +55,7 @@ export const TIPS: TipDef[] = [
     id: "paint-drag",
     at: ".paint-grid",
     on: "/app/paint",
+    place: msg("Paint your days"),
     title: msg("Drag across days"),
     body: msg("Pick a button, then drag over a run of days to paint them in one go."),
     done: msg("Painted. Tap a painted day to take it off again."),
@@ -63,6 +66,7 @@ export const TIPS: TipDef[] = [
     id: "budget-line",
     at: ".budget-lines .budget-line-open",
     on: "/app/budget",
+    place: msg("Budget"),
     title: msg("Tap a category to open it"),
     body: msg("See its months side by side and what was bought in each. The + adds a cost to it."),
     done: msg("Tap a month in there to see what was bought in it."),
@@ -73,6 +77,7 @@ export const TIPS: TipDef[] = [
     id: "budget-goal",
     at: ".goal-row",
     on: "/app/budget",
+    place: msg("Budget"),
     title: msg("Tap a goal to open it"),
     body: msg("See the month run against it, next to a usual month, and how the months before did."),
     done: msg("Tap an earlier month in there to see how that one ran."),
@@ -83,6 +88,7 @@ export const TIPS: TipDef[] = [
     id: "budget-month",
     at: "[data-testid=\"budget-months\"] .month-bar",
     on: "/app/budget",
+    place: msg("Budget"),
     title: msg("Tap a month"),
     body: msg("The whole page turns to it: what it came to, where it went and who paid."),
     done: msg("The arrows at the top do the same."),
@@ -94,6 +100,7 @@ export const TIPS: TipDef[] = [
     id: "reminder-month",
     at: "button.year-month",
     on: "/app/reminders",
+    place: msg("Don’t forget"),
     title: msg("Tap a month"),
     body: msg("What hangs there lights up in the list."),
     done: msg("An outlined label is a later turn of the same thing."),
