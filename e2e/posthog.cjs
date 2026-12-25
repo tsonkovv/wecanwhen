@@ -324,6 +324,9 @@ async function sent(P, event) {
       await A.p.getByLabel('Your name').fill('Ana');
       await A.p.getByRole('button', { name: 'Get my link' }).click();
       await A.p.getByRole('button', { name: 'Send the link' }).waitFor();
+      // The router writes the address once more just after the link is made (about 15 ms). An answer opened
+      // before that was put back to the own link: open it at a person's pace.
+      await settle(A.p);
       for (const way of ['the same tab', 'a new page']) {
         if (way === 'a new page') await A.p.goto('about:blank');
         await A.p.goto(back);
