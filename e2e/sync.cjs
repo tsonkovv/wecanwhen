@@ -171,6 +171,45 @@ async function device(b, session, errors) {
   await until(async () => (await S.p.locator('text=Groceries').count()) > 0, 'invitee sees expense');
   ok(true, 'expense reaches the other member');
 
+  // One phone changes something without a connection while the other person deletes it: it stays deleted (WCW-234).
+  const offline = (d) => d.ctx.setOffline(true);
+  const backOnline = async (d) => {
+    await d.ctx.setOffline(false);
+    await d.p.evaluate(() => window.dispatchEvent(new Event('online')));
+    await until(() => d.p.evaluate(() => JSON.parse(localStorage.getItem('wcw-outbox-v1') || '[]').length === 0), 'nothing waits on the phone any more');
+  };
+  await offline(A);
+  await A.p.getByRole('checkbox', { name: 'Water plants' }).check();
+  ok(!(await sam.c.from('tasks').delete().eq('title', 'Water plants')).error, 'the other person deletes a to-do');
+  await backOnline(A);
+  await until(async () => (await A.p.getByText('Water plants', { exact: true }).count()) === 0, 'the deleted to-do leaves the phone that ticked it');
+  ok((await alex.c.from('tasks').select('id').eq('title', 'Water plants')).data.length === 0, 'and ticking it offline does not bring it back for everybody');
+
+  // Both correct the same cost, one of them without a connection: it counts once, as it got there first.
+  const correct = async (p, amount) => {
+    await p.getByRole('button', { name: 'More for Groceries' }).first().click();
+    await p.getByRole('menu').getByRole('menuitem', { name: 'Edit' }).click();
+    const cost = p.getByRole('dialog').filter({ has: p.getByRole('heading', { name: 'Change cost' }) });
+    await cost.getByRole('button', { name: 'Equally' }).click();
+    await cost.getByRole('textbox', { name: 'Amount' }).fill(amount);
+    await cost.getByRole('button', { name: /^Save/ }).click();
+    await cost.waitFor({ state: 'hidden' });
+  };
+  const groceries = async () => (await alex.c.from('expenses').select('total_minor').eq('title', 'Groceries')).data.map((x) => x.total_minor).join();
+  const counted = (p) => p.evaluate(() => JSON.parse(localStorage.getItem('wcw-data-v1')).expenses.filter((x) => x.title === 'Groceries').map((x) => x.totalMinor).join());
+  await A.p.getByRole('button', { name: /^Costs/ }).click();
+  await A.p.getByRole('button', { name: 'More for Groceries' }).first().waitFor();
+  await offline(A);
+  await correct(A.p, '12');
+  await correct(S.p, '11');
+  await until(async () => (await groceries()) === '1100', 'the correction made with a connection is in the account');
+  await backOnline(A);
+  await until(async () => (await counted(A.p)) === '1100', 'the phone that was offline takes it over');
+  ok((await groceries()) === '1100' && (await counted(S.p)) === '1100', 'a cost two people corrected counts once');
+  await correct(A.p, '13');
+  await until(async () => (await groceries()) === '1300' && (await counted(S.p)) === '1300', 'the next correction reaches everybody');
+  ok(true, 'and it can still be corrected');
+
   // A third phone made a space of its own first, and the account has no room for one more (WCW-237).
   const { data: flatId, error: flatErr } = await alex.c.rpc('create_space', { p_name: 'Flat', p_kind: 'household', p_people: [] });
   ok(!flatErr, 'the account now runs its two shared spaces');
