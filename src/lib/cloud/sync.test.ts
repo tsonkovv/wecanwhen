@@ -1,3 +1,5 @@
+import { createElement } from "react";
+import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { emptyState, type State } from "../store";
 import { diffState, enqueue, mergePending, remapSpace, sortForFlush } from "./diff";
@@ -245,6 +247,11 @@ describe("merging a pull with unsent changes", () => {
     expect(merged.notes.map((n) => n.id)).toEqual(["n"]);
   });
 
+  it("a space deleted here goes with everything in it, also while the deletion waits (WCW-233)", () => {
+    const merged = mergePending(cloud, withData({}), [{ kind: "space", id: S, op: "del" }]);
+    expect([merged.spaces, merged.tasks]).toEqual([[], []]);
+  });
+
   it("remaps a space id everywhere once the server assigns it", () => {
     const local = withData({ spaces: [{ id: "tmp", name: "Trip", kind: "travel", owner: "me", createdAt: 0, members: [] }], notes: [{ id: "n", spaceId: "tmp", text: "x", createdAt: 0 }] });
     const out = remapSpace(local, "tmp", S);
@@ -268,6 +275,8 @@ class FakeDb {
   calls: Call[] = [];
   /** Return a result to override the default behaviour of one request. */
   hook: ((call: Call) => Res | void) | null = null;
+  /** Holds one answer back: what the request found stays, only the answer comes later. */
+  wait: ((call: Call) => Promise<void> | void) | null = null;
   channels: { name: string }[] = [];
   removed: unknown[] = [];
 
@@ -351,7 +360,7 @@ class Query {
   range() { return this; }
   maybeSingle() { this.one = true; return this; }
   single() { this.one = true; return this; }
-  then<A, B>(ok: (r: Res) => A, bad?: (e: unknown) => B) { return Promise.resolve().then(() => this.db.run(this)).then(ok, bad); }
+  then<A, B>(ok: (r: Res) => A, bad?: (e: unknown) => B) { return Promise.resolve().then(async () => { const res = this.db.run(this); await this.db.wait?.({ table: this.table, action: this.action, payload: this.payload, filters: this.filters }); return res; }).then(ok, bad); }
 }
 
 /** save_space() as the database does it: a new space under the id it has on the device, once, and with room for two on Free (WCW-235). */
@@ -431,7 +440,9 @@ describe("sync engine (WCW-036)", () => {
   }
 
   it("removes an account's copy when the app opens and its session has ended elsewhere", async () => {
+    storage.set("wcw-outbox-done-v1", JSON.stringify([{ key: `task:${T1}`, n: "1", at: Date.now() }]));
     await bootSignedOut(linked());
+    expect(storage.has("wcw-outbox-done-v1")).toBe(false);
     expect(store.getState().cloud).toBeUndefined();
     expect(store.getState().spaces).toEqual([]);
     expect(store.getState().profile.onboarded).toBe(false);
@@ -836,6 +847,20 @@ describe("sync engine (WCW-036)", () => {
     expect(db.calls[0]).toMatchObject({ table: "tasks", action: "upsert" });
   });
 
+  it("a newer change to something that is just failing to go up has all its tries ahead", async () => {
+    let edited = false;
+    db.hook = (c) => {
+      if (c.table !== "tasks" || c.action !== "upsert" || edited) return;
+      edited = true;
+      store.actions.toggleTask(T1);
+      return { error: { code: "57014", message: "canceling statement due to statement timeout" }, status: 500 };
+    };
+    await boot(linked(), [{ kind: "task", id: T1, op: "put", attempts: 3 }]);
+    const waiting = outbox().filter((o) => o.kind === "task");
+    expect(waiting).toHaveLength(1);
+    expect(waiting[0]).not.toHaveProperty("attempts");
+  });
+
   it("a value the server can't read is this app's mistake: the row stays on this device", async () => {
     db.hook = (c) => (c.table === "tasks" && c.action === "upsert" ? { error: { code: "22P02", message: "invalid input syntax for type uuid" }, status: 400 } : undefined);
     await boot(linked(), [{ kind: "task", id: T1, op: "put" }]);
@@ -1214,3 +1239,901 @@ describe("who did what on to-dos (WCW-103)", () => {
     expect(row).not.toHaveProperty("done_by");
   });
 });
+
+/**
+ * The app open twice on one device (WCW-233): each window has its own memory, both use the same storage.
+ * What one of them has not sent yet must never be lost because the other one downloads.
+ */
+describe("two windows on one device (WCW-233)", () => {
+  const session = { user: { id: U } } as never;
+  const HOME = "00000000-0000-4000-8000-0000000000b1";
+  interface Win { store: typeof import("../store"); sync: typeof import("./sync"); hears: Record<string, ((e: unknown) => void)[]> }
+  let db: FakeDb;
+  let storage: Map<string, string>;
+  let windows: Win[];
+  /** Runs once, right before the next save of this key lands: what another window does at that very moment. */
+  let meanwhile: { key: string; act: () => void } | null;
+  /** The same right after a save. */
+  let afterwards: { key: string; when: (v: string) => boolean; act: () => void } | null;
+  /** A window that looks after every single save, the moment it lands: windows run at the same time. */
+  let witness: Win | null;
+
+  /** What can't be saved now because the storage is full. */
+  let full: string | null;
+
+  const DATA = "wcw-data-v1", OUTBOX = "wcw-outbox-v1", HELD = "wcw-outbox-held-v1", DONE = "wcw-outbox-done-v1", AWAKE = "wcw-sync-awake";
+  const outbox = () => JSON.parse(storage.get(OUTBOX) ?? "[]") as { kind: string; id: string; op: string }[];
+  const waiting = () => outbox().filter((o) => o.kind === "shopping").length;
+  const list = (w: Win) => w.store.getState().shopping.map((x) => x.title).sort();
+  const stored = () => (JSON.parse(storage.get(DATA)!) as State).shopping.map((x) => x.title).sort();
+  const up = () => db.rows("shopping_items").map((x) => x.title).sort();
+  const tick = (ms = 0) => vi.advanceTimersByTimeAsync(ms);
+  /** Browsers tell the other windows about a save a moment later. */
+  const tell = (key: string) => setTimeout(() => windows.forEach((w) => (w.hears.storage ?? []).forEach((f) => f({ key }))), 1);
+
+  async function openWindow(signedIn = true): Promise<Win> {
+    vi.resetModules();
+    const hears: Win["hears"] = {};
+    const listen = { addEventListener: (t: string, f: (e: unknown) => void) => { (hears[t] ??= []).push(f); }, removeEventListener() {} };
+    vi.stubGlobal("window", { ...listen, location: { origin: "https://example.test" } });
+    vi.stubGlobal("document", { ...listen, visibilityState: "visible" });
+    const w = { store: await import("../store"), sync: await import("./sync"), hears };
+    windows.push(w);
+    w.store.subscribe(() => {}); // a screen is open
+    if (signedIn) await w.sync.onSession(session);
+    return w;
+  }
+  /** Holds back the answer to one window's download of the shopping list until told to go on. */
+  function slowDownload() {
+    let go!: () => void;
+    const until = new Promise<void>((r) => { go = r; });
+    let asked!: () => void;
+    const reached = new Promise<void>((r) => { asked = r; });
+    db.wait = (q) => { if (q.table !== "shopping_items" || q.action !== "select") return; db.wait = null; asked(); return until; };
+    return { go, reached };
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "Date"] });
+    vi.setSystemTime(new Date("2026-12-25T09:00:00Z"));
+    storage = new Map();
+    windows = [];
+    meanwhile = null;
+    afterwards = null;
+    witness = null;
+    full = null;
+    const look = (key: string) => {
+      const w = witness;
+      if (!w) return;
+      witness = null; // its own saves are no news to it
+      w.hears.storage.forEach((f) => f({ key }));
+      witness = w;
+    };
+    vi.stubGlobal("localStorage", {
+      getItem: (k: string) => storage.get(k) ?? null,
+      setItem: (k: string, v: string) => {
+        if (full === k) throw new DOMException("full", "QuotaExceededError");
+        if (meanwhile?.key === k) { const { act } = meanwhile; meanwhile = null; act(); }
+        if (storage.get(k) === v) return;
+        storage.set(k, v);
+        tell(k);
+        look(k);
+        if (afterwards?.key === k && afterwards.when(v)) { const { act } = afterwards; afterwards = null; act(); }
+      },
+      removeItem: (k: string) => { if (storage.delete(k)) { tell(k); look(k); } },
+    });
+    vi.stubGlobal("navigator", { onLine: true, locks: fakeLocks() });
+    vi.stubGlobal("location", { pathname: "/app" });
+    db = new FakeDb();
+    db.tables.spaces = [{ id: HOME, name: "Home", kind: "personal", owner_id: U, created_at: "2026-12-01T10:00:00Z" }];
+    db.tables.space_members = [{ id: MY, space_id: HOME, user_id: U, display_name: "Alex", role: "owner" }];
+    db.tables.profiles = [{ id: U, display_name: "Alex", currency: "EUR" }];
+    h.db = db;
+    storage.set(DATA, JSON.stringify(withData({ spaces: [{ id: HOME, name: "Home", kind: "personal", owner: "me", createdAt: 0, members: [{ id: "me", name: "Alex" }] }], cloud: { userId: U, me: { [HOME]: MY } } })));
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  /** A device before its first sign-in. */
+  const onlyHere = () => withData({
+    spaces: [{ id: HOME, name: "Home", kind: "personal", owner: "me", createdAt: 0, members: [{ id: "me", name: "Alex" }] }],
+    shopping: [{ id: crypto.randomUUID(), spaceId: HOME, title: "Milk", done: false, createdAt: 0 }],
+  });
+  /** Every answer takes a moment, so what two windows do overlaps. */
+  const slowNetwork = () => { db.wait = () => new Promise((r) => setTimeout(r, 20)); };
+  /** Everything waiting for an answer from now on gets none until told to go on. */
+  function holdBack(test: (q: Call) => boolean) {
+    let go!: () => void;
+    const until = new Promise<void>((r) => { go = r; });
+    db.wait = (q) => (test(q) ? until : undefined);
+    return () => { db.wait = null; go(); };
+  }
+  const sent = (table: string, action: string) => db.calls.filter((c) => c.table === table && c.action === action).length;
+  const partnerAdds = (title: string) => db.rows("shopping_items").push({ id: crypto.randomUUID(), space_id: HOME, title, qty: null, done: false, created_at: "2026-12-25T09:00:00Z" });
+  const spaces = () => (JSON.parse(storage.get(DATA)!) as State).spaces.map((x) => x.name).sort();
+  const name = () => (JSON.parse(storage.get(DATA)!) as State).profile.name;
+  /** What this window's screen says about syncing. */
+  function status(w: Win) {
+    let s!: ReturnType<Win["sync"]["useSyncStatus"]>;
+    renderToString(createElement(() => { s = w.sync.useSyncStatus(); return null; }));
+    return s;
+  }
+  /** A closed or sleeping window does nothing on its own any more. Every timer goes, so only what is started after this runs. */
+  const sleep = () => { const now = Date.now(); vi.clearAllTimers(); vi.setSystemTime(now); };
+  /** One window falls asleep: nobody tells it anything until it is looked at again. */
+  function asleep(w: Win) {
+    const hears = w.hears.storage;
+    w.hears.storage = [];
+    return () => { w.hears.storage = hears; w.hears.visibilitychange.forEach((f) => f({})); };
+  }
+  const offline = () => vi.stubGlobal("navigator", { ...navigator, onLine: false });
+  const online = () => { vi.stubGlobal("navigator", { ...navigator, onLine: true }); windows.forEach((w) => (w.hears.online ?? []).forEach((f) => f({}))); };
+
+  it("something added in one window while the other downloads stays, and goes up", async () => {
+    const a = await openWindow(), b = await openWindow();
+    const { go, reached } = slowDownload();
+    const down = b.sync.syncNow();
+    await reached;
+    a.store.actions.addShopping(HOME, ["Milk"]);
+    await tick(5);
+    go();
+    await down;
+    expect(stored()).toEqual(["Milk"]);
+    await tick(1000);
+    expect(up()).toEqual(["Milk"]);
+    expect(outbox()).toEqual([]);
+    expect([list(a), stored()]).toEqual([["Milk"], ["Milk"]]);
+  });
+
+  it("two changes right after each other, before one window has heard of the other's, are both kept", async () => {
+    const a = await openWindow(), b = await openWindow();
+    b.store.actions.addShopping(HOME, ["Bread"]);
+    a.store.actions.addShopping(HOME, ["Milk"]);
+    expect([stored(), waiting()]).toEqual([["Bread", "Milk"], 2]);
+    await tick(3000);
+    expect([up(), list(b), outbox()]).toEqual([["Bread", "Milk"], ["Bread", "Milk"], []]);
+  });
+
+  it("something added while the other window's upload is on its way stays on the list, and goes up too", async () => {
+    const a = await openWindow(), b = await openWindow();
+    b.store.actions.addShopping(HOME, ["Bread"]);
+    db.hook = (q) => { if (q.table === "shopping_items" && q.action === "upsert") { db.hook = null; a.store.actions.addShopping(HOME, ["Milk"]); } };
+    await b.sync.syncNow(); // no window has heard of anything yet
+    expect([up(), waiting()]).toEqual([["Bread"], 1]);
+    await tick(3000);
+    expect([up(), outbox()]).toEqual([["Bread", "Milk"], []]);
+  });
+
+  it("something added at the very moment the other window saves its download is put back", async () => {
+    const a = await openWindow(), b = await openWindow();
+    partnerAdds("Eggs");
+    meanwhile = { key: DATA, act: () => a.store.actions.addShopping(HOME, ["Milk"]) };
+    await b.sync.syncNow();
+    expect(stored()).toEqual(["Eggs"]); // the later save won
+    await tick(5);
+    expect(stored()).toEqual(["Eggs", "Milk"]);
+    await tick(1000);
+    expect(up()).toEqual(["Eggs", "Milk"]);
+    expect([list(a), list(b), outbox()]).toEqual([["Eggs", "Milk"], ["Eggs", "Milk"], []]);
+  });
+
+  it("something added at the very moment the other window saves the outbox still goes up", async () => {
+    const a = await openWindow(), b = await openWindow();
+    b.store.actions.addShopping(HOME, ["Bread"]);
+    meanwhile = { key: OUTBOX, act: () => a.store.actions.addShopping(HOME, ["Milk"]) };
+    await b.sync.syncNow(); // sends Bread and takes it off the list, without having seen Milk on it
+    await tick(1000);
+    expect(up()).toEqual(["Bread", "Milk"]);
+    expect([list(a), list(b), outbox()]).toEqual([["Bread", "Milk"], ["Bread", "Milk"], []]);
+  });
+
+  it("something added between the two saves of another window's change: both wait to go up", async () => {
+    const a = await openWindow(), b = await openWindow();
+    offline();
+    afterwards = { key: DATA, when: () => true, act: () => b.store.actions.addShopping(HOME, ["Bread"]) };
+    a.store.actions.addShopping(HOME, ["Milk"]);
+    expect([stored(), waiting()]).toEqual([["Bread", "Milk"], 2]);
+  });
+
+  it("what another window's save left off the list is back on it at once, also offline: the app may be closed next", async () => {
+    const a = await openWindow();
+    offline();
+    a.store.actions.addShopping(HOME, ["Milk"]);
+    localStorage.setItem(OUTBOX, "[]");
+    await tick(5);
+    expect(waiting()).toBe(1);
+  });
+
+  it("something added while the other window's upload fails stays on the list", async () => {
+    const a = await openWindow(), b = await openWindow();
+    b.store.actions.addShopping(HOME, ["Bread"]);
+    db.hook = (q) => {
+      if (q.table !== "shopping_items" || q.action !== "upsert") return;
+      db.hook = null;
+      a.store.actions.addShopping(HOME, ["Milk"]);
+      return { error: { code: "57014", message: "canceling statement due to statement timeout" }, status: 500 };
+    };
+    await b.sync.syncNow();
+    expect([up(), waiting()]).toEqual([[], 2]);
+    await tick(10_000);
+    expect([up(), outbox()]).toEqual([["Bread", "Milk"], []]);
+  });
+
+  it("several things one after the other, all left out by another window's save: all are put back", async () => {
+    makesSpaces(db);
+    const a = await openWindow(), b = await openWindow();
+    partnerAdds("Eggs");
+    meanwhile = { key: DATA, act: () => {
+      a.store.actions.addShopping(HOME, ["Milk"]);
+      const flat = a.store.actions.createSpace("Flat", "household", []);
+      a.store.actions.addShopping(flat, ["Paint"]);
+      storage.set(OUTBOX, "[]");
+    } };
+    await b.sync.syncNow();
+    expect([spaces(), stored()]).toEqual([["Home"], ["Eggs"]]);
+    await tick(5);
+    expect([spaces(), stored(), waiting()]).toEqual([["Flat", "Home"], ["Eggs", "Milk", "Paint"], 2]);
+    await tick(3000);
+    expect([db.rows("spaces").map((x) => x.name).sort(), up(), outbox()]).toEqual([["Flat", "Home"], ["Eggs", "Milk", "Paint"], []]);
+  });
+
+  it("a new name of one's own is put back too, and nothing else that is put back changes the name", async () => {
+    const a = await openWindow(), b = await openWindow();
+    partnerAdds("Eggs");
+    meanwhile = { key: DATA, act: () => a.store.actions.setName("Alexandra") };
+    await b.sync.syncNow();
+    expect(name()).toBe("Alex");
+    await tick(1000);
+    expect([name(), db.rows("profiles")[0].display_name]).toEqual(["Alexandra", "Alexandra"]);
+    await tick(60_000);
+    meanwhile = { key: DATA, act: () => a.store.actions.addShopping(HOME, ["Milk"]) };
+    b.store.actions.setName("Sasha");
+    expect(stored()).toEqual(["Eggs"]);
+    await tick(1000);
+    expect([stored(), name(), db.rows("profiles")[0].display_name]).toEqual([["Eggs", "Milk"], "Sasha", "Sasha"]);
+  });
+
+  it("two quick changes to one thing that both got lost: the last one counts", async () => {
+    const a = await openWindow(), b = await openWindow();
+    a.store.actions.addShopping(HOME, ["Milk"]);
+    await tick(1000);
+    partnerAdds("Eggs");
+    const milk = a.store.getState().shopping[0];
+    meanwhile = { key: DATA, act: () => { a.store.actions.editShopping({ ...milk, qty: "1" }); a.store.actions.editShopping({ ...milk, qty: "2" }); storage.set(OUTBOX, "[]"); } };
+    await b.sync.syncNow();
+    await tick(1000);
+    expect(db.rows("shopping_items").find((x) => x.id === milk.id)?.qty).toBe("2");
+    expect(b.store.getState().shopping.find((x) => x.id === milk.id)?.qty).toBe("2");
+  });
+
+  it("something deleted at that moment stays deleted", async () => {
+    const a = await openWindow(), b = await openWindow();
+    a.store.actions.addShopping(HOME, ["Milk"]);
+    await tick(1000);
+    partnerAdds("Eggs");
+    meanwhile = { key: DATA, act: () => a.store.actions.deleteShopping(a.store.getState().shopping[0].id) };
+    await b.sync.syncNow();
+    await tick(1000);
+    expect([up(), stored(), list(b)]).toEqual([["Eggs"], ["Eggs"], ["Eggs"]]);
+  });
+
+  it("something added and deleted again stays deleted, also when only the deleting got lost", async () => {
+    const a = await openWindow(), b = await openWindow();
+    offline();
+    a.store.actions.addShopping(HOME, ["Milk"]);
+    const before = storage.get(OUTBOX)!;
+    meanwhile = { key: DATA, act: () => a.store.actions.deleteShopping(a.store.getState().shopping[0].id) };
+    b.store.actions.addShopping(HOME, ["Bread"]);
+    storage.set(OUTBOX, before); // b saved the outbox as it was before the deleting
+    await tick(5);
+    expect(outbox().filter((o) => o.kind === "shopping").map((o) => o.op)).toContain("del");
+    online();
+    await tick(1000);
+    expect([up(), stored()].map((x) => x.includes("Milk"))).toEqual([false, false]);
+  });
+
+  it("a change the other window has sent is not put back, also when somebody deletes the thing right after", async () => {
+    const a = await openWindow(), b = await openWindow();
+    a.store.actions.addShopping(HOME, ["Milk"]);
+    sleep(); // a has no connection of its own for a while
+    await tick(2500);
+    witness = a;
+    await b.sync.syncNow(); // so b sends it
+    expect(up()).toEqual(["Milk"]);
+    db.tables.shopping_items = []; // on somebody else's phone
+    await b.sync.syncNow();
+    await tick(2000);
+    expect([up(), stored(), list(a)]).toEqual([[], [], []]);
+    expect(sent("shopping_items", "upsert")).toBe(1);
+  });
+
+  it("nor when the window that made it slept meanwhile and wakes much later", async () => {
+    const a = await openWindow(), b = await openWindow();
+    a.store.actions.addShopping(HOME, ["Milk"]);
+    await tick(5);
+    const wake = asleep(a);
+    sleep();
+    await tick(2500);
+    await b.sync.syncNow();
+    expect(up()).toEqual(["Milk"]);
+    db.tables.shopping_items = []; // on somebody else's phone
+    await tick(90_000);
+    b.store.actions.addShopping(HOME, ["Bread"]);
+    await b.sync.syncNow();
+    wake();
+    await tick(5000);
+    expect([up(), stored(), list(a), list(b)]).toEqual([["Bread"], ["Bread"], ["Bread"], ["Bread"]]);
+  });
+
+  it("both windows say how much waits, and that nothing does any more once one of them has sent it", async () => {
+    const a = await openWindow(), b = await openWindow();
+    a.store.actions.addShopping(HOME, ["Milk"]);
+    await tick(5);
+    expect([status(a).pending, status(b).pending]).toEqual([2, 2]); // the milk, and its line in the list's history
+    await tick(1000);
+    expect([status(a).pending, status(b).pending]).toEqual([0, 0]);
+  });
+
+  it.each([["changes waiting to go up", OUTBOX], ["the data", DATA]])("no room to save %s in one window while the other one can: nothing gets lost", async (_, key) => {
+    const a = await openWindow(), b = await openWindow();
+    offline();
+    full = key;
+    a.store.actions.addShopping(HOME, ["Milk"]);
+    await tick(60_000);
+    full = null;
+    b.store.actions.addShopping(HOME, ["Bread"]);
+    await tick(5);
+    expect(list(a)).toContain("Milk");
+    a.store.retrySave();
+    await tick(5);
+    online();
+    await tick(5000);
+    expect([up(), stored(), outbox()]).toEqual([["Bread", "Milk"], ["Bread", "Milk"], []]);
+  });
+
+  it("what a closed window had not sent goes up from the other one, with that one's own changes", async () => {
+    const a = await openWindow(), b = await openWindow();
+    offline();
+    a.store.actions.addShopping(HOME, ["Milk"]);
+    await tick(400);
+    sleep();
+    windows.shift();
+    b.store.actions.addShopping(HOME, ["Bread"]);
+    await tick(400);
+    expect(up()).toEqual([]);
+    online();
+    await tick(3000);
+    expect([up(), stored(), outbox()]).toEqual([["Bread", "Milk"], ["Bread", "Milk"], []]);
+  });
+
+  it("a window uploads its change whole, also before it has heard that another one's save just left it out", async () => {
+    const a = await openWindow(), b = await openWindow();
+    partnerAdds("Eggs");
+    meanwhile = { key: DATA, act: () => a.store.actions.addShopping(HOME, ["Milk"]) };
+    await b.sync.syncNow();
+    expect(stored()).toEqual(["Eggs"]);
+    await a.sync.syncNow();
+    expect([up(), stored(), outbox()]).toEqual([["Eggs", "Milk"], ["Eggs", "Milk"], []]);
+  });
+
+  it("the next change in a window doesn't bury the one before that another window's save just left out", async () => {
+    const a = await openWindow(), b = await openWindow();
+    partnerAdds("Eggs");
+    meanwhile = { key: DATA, act: () => a.store.actions.addShopping(HOME, ["Milk"]) };
+    await b.sync.syncNow();
+    a.store.actions.addShopping(HOME, ["Bread"]);
+    expect(stored()).toEqual(["Bread", "Eggs", "Milk"]);
+  });
+
+  it.each(["still waits", "has gone up"])("deleted in one window while the one that added it sleeps: it stays deleted when that one wakes, and the deletion %s", async (when) => {
+    const a = await openWindow(), b = await openWindow();
+    offline();
+    a.store.actions.addShopping(HOME, ["Milk"]);
+    await tick(5);
+    const wake = asleep(a);
+    b.store.actions.deleteShopping(b.store.getState().shopping[0].id);
+    if (when === "has gone up") online();
+    await tick(5000);
+    wake();
+    expect([stored(), list(a)]).toEqual([[], []]);
+    online();
+    await tick(3000);
+    expect([up(), stored(), outbox()]).toEqual([[], [], []]);
+  });
+
+  it("something in a space the other window deleted is not put back", async () => {
+    makesSpaces(db);
+    const a = await openWindow(), b = await openWindow();
+    const flat = a.store.actions.createSpace("Flat", "household", []);
+    await tick(3000);
+    offline();
+    a.store.actions.addShopping(flat, ["Milk"]);
+    a.store.actions.addMember(flat, "Jamie");
+    await tick(5);
+    const wake = asleep(a);
+    b.store.actions.deleteSpace(flat);
+    await tick(5000);
+    wake();
+    expect([spaces(), stored()]).toEqual([["Home"], []]);
+    online();
+    await tick(3000);
+    expect([db.rows("spaces").length, sent("shopping_items", "upsert"), sent("space_members", "insert"), outbox()]).toEqual([1, 0, 0, []]);
+  });
+
+  it("a sent change that another window's save brings back onto the list is not sent again", async () => {
+    const a = await openWindow();
+    a.store.actions.addShopping(HOME, ["Milk"]);
+    const before = storage.get(OUTBOX)!;
+    await a.sync.syncNow();
+    db.tables.shopping_items = []; // somebody else deletes it right after
+    localStorage.setItem(OUTBOX, before);
+    await tick(3000);
+    expect([up(), stored(), outbox()]).toEqual([[], [], []]);
+    expect(sent("shopping_items", "upsert")).toBe(1);
+  });
+
+  it("nor is it shown as held back again", async () => {
+    let refuse = true;
+    db.hook = (q) => (refuse && q.table === "shopping_items" && q.action === "upsert" ? { error: { message: "something odd" }, status: 400 } : undefined);
+    const a = await openWindow();
+    a.store.actions.addShopping(HOME, ["Milk"]);
+    await tick(120_000);
+    expect(status(a)).toMatchObject({ pending: 0, held: 1 });
+    const before = storage.get(HELD)!;
+    refuse = false;
+    await a.sync.syncNow();
+    expect([up(), status(a).held]).toEqual([["Milk"], 0]);
+    localStorage.setItem(HELD, before);
+    a.store.actions.addShopping(HOME, ["Bread"]);
+    await tick(3000);
+    expect([up(), status(a).held, storage.has(HELD)]).toEqual([["Bread", "Milk"], 0, false]);
+  });
+
+  it("Sync now also tries again what another window held back, before this one has heard of it", async () => {
+    let refuse = true;
+    db.hook = (q) => (refuse && q.table === "shopping_items" && q.action === "upsert" ? { error: { message: "something odd" }, status: 400 } : undefined);
+    const a = await openWindow(), b = await openWindow();
+    asleep(a);
+    b.store.actions.addShopping(HOME, ["Milk"]);
+    await tick(40_000); // before the minute is over, when a would look by itself
+    expect([status(a).held, status(b).held]).toEqual([0, 1]);
+    refuse = false;
+    await a.sync.syncNow();
+    expect([up(), storage.has(HELD)]).toEqual([["Milk"], false]);
+  });
+
+  it("two changes within one millisecond: the one made later counts", async () => {
+    const a = await openWindow(), b = await openWindow();
+    a.store.actions.addShopping(HOME, ["Milk"]);
+    await tick(1000);
+    const milk = a.store.getState().shopping[0];
+    offline();
+    for (const [first, then, qty] of [[a, b, "1"], [b, a, "2"]] as const) {
+      first.store.actions.editShopping({ ...milk, qty: "not this" });
+      then.store.actions.editShopping({ ...milk, qty });
+      await tick(5);
+      expect([waiting(), a.store.getState().shopping[0].qty, b.store.getState().shopping[0].qty]).toEqual([1, qty, qty]);
+    }
+  });
+
+  it.each(["slow", "faster than windows hear of each other"])("back online, a waiting change goes up once, not once per window: the network is %s", async (network) => {
+    const a = await openWindow();
+    await openWindow();
+    if (network === "slow") slowNetwork();
+    offline();
+    a.store.actions.addShopping(HOME, ["Milk"]);
+    await tick(2500);
+    online();
+    await tick(1000);
+    expect(up()).toEqual(["Milk"]);
+    expect(sent("shopping_items", "upsert")).toBe(1);
+  });
+
+  it("the later change to one thing wins, whichever window it was made in", async () => {
+    const a = await openWindow(), b = await openWindow();
+    a.store.actions.addShopping(HOME, ["Milk"]);
+    await tick(1000);
+    const milk = a.store.getState().shopping[0];
+    offline();
+    for (let i = 1; i <= 8; i++) {
+      const [first, then] = i % 2 ? [a, b] : [b, a];
+      first.store.actions.editShopping({ ...milk, qty: `not ${i}` });
+      await tick(5);
+      then.store.actions.editShopping({ ...milk, qty: `${i}` });
+      await tick(5);
+      expect([waiting(), first.store.getState().shopping[0].qty]).toEqual([1, `${i}`]);
+    }
+    online();
+    await tick(1000);
+    expect([db.rows("shopping_items")[0].qty, a.store.getState().shopping[0].qty]).toEqual(["8", "8"]);
+  });
+
+  it("a new space is made once, whichever window makes it, with everything in it", async () => {
+    makesSpaces(db);
+    const a = await openWindow(), b = await openWindow();
+    const flat = a.store.actions.createSpace("Flat", "household", ["Jamie"]);
+    a.store.actions.addShopping(flat, ["Milk"]);
+    a.store.actions.setBudget(flat, "EUR", 90000);
+    sleep(); // a has no connection of its own for a while
+    await tick(2500);
+    await b.sync.syncNow();
+    await tick(3000);
+    expect(sent("save_space", "rpc")).toBe(1);
+    expect(db.rows("shopping_items")).toMatchObject([{ title: "Milk", space_id: flat }]);
+    expect(db.rows("space_budgets")).toMatchObject([{ space_id: flat, monthly_minor: 90000 }]);
+    expect(db.rows("space_members").filter((m) => m.space_id === flat).map((m) => m.display_name).sort()).toEqual(["Alex", "Jamie"]);
+    expect([spaces(), outbox()]).toEqual([["Flat", "Home"], []]);
+    expect(a.store.getState().shopping).toMatchObject([{ title: "Milk", spaceId: flat }]);
+  });
+
+  it.each(["added to", "renamed", "deleted"])("a space %s in one window at the moment the other one is making it", async (how) => {
+    makesSpaces(db);
+    const a = await openWindow(), b = await openWindow();
+    const flat = a.store.actions.createSpace("Flat", "household", []);
+    sleep(); // a has no connection of its own for a while
+    await tick(2500);
+    const go = holdBack((q) => q.table === "save_space");
+    void b.sync.syncNow();
+    await tick(10);
+    if (how === "added to") a.store.actions.addShopping(flat, ["Milk"]);
+    if (how === "renamed") a.store.actions.renameSpace(flat, "Loft");
+    if (how === "deleted") a.store.actions.deleteSpace(flat);
+    await tick(10);
+    go();
+    await tick(5000);
+    const is = { "added to": [["Flat", "Home"], ["Milk"]], renamed: [["Home", "Loft"], []], deleted: [["Home"], []] }[how];
+    expect([spaces(), stored()]).toEqual(is);
+    expect([db.rows("spaces").map((x) => x.name).sort(), up()]).toEqual(is);
+    expect(outbox()).toEqual([]);
+  });
+
+  it("what is in a new space goes up, also when another window saves its own list at that very moment", async () => {
+    makesSpaces(db);
+    const rooms = ["Cabin", "Crew"].map((name) => ({ id: crypto.randomUUID(), name, kind: "friends", owner_id: U, created_at: "2026-12-01T10:00:00Z" }));
+    const a = await openWindow();
+    await openWindow();
+    const flat = a.store.actions.createSpace("Flat", "household", []);
+    a.store.actions.addShopping(flat, ["Milk"]);
+    db.rows("spaces").push(...rooms); // no room for it: made on another device
+    await tick(1000);
+    expect([db.rows("spaces").length, outbox(), stored()]).toEqual([3, [], ["Milk"]]);
+    db.tables.spaces = db.rows("spaces").filter((x) => !rooms.includes(x as never));
+    afterwards = { key: OUTBOX, when: (v) => v.includes("shopping"), act: () => localStorage.setItem(OUTBOX, "[]") };
+    await a.sync.syncNow();
+    await tick(3000);
+    expect([up(), stored(), outbox()]).toEqual([["Milk"], ["Milk"], []]);
+  });
+
+  it("a space the account has no room for is tried once, however often the windows hear of each other", async () => {
+    makesSpaces(db);
+    const a = await openWindow(), b = await openWindow();
+    a.store.actions.createSpace("Flat", "household", []);
+    db.rows("spaces").push(...["Cabin", "Crew"].map((name) => ({ id: crypto.randomUUID(), name, kind: "friends", owner_id: U, created_at: "2026-12-01T10:00:00Z" })));
+    await tick(1000);
+    for (const w of [a, b, a]) { w.store.actions.addShopping(HOME, ["Milk"]); await tick(3000); }
+    expect(sent("save_space", "rpc")).toBe(1);
+    expect([spaces(), outbox()]).toEqual([["Flat", "Home"], []]);
+  });
+
+  it("signing in with two windows open brings the device's spaces into the account once", async () => {
+    makesSpaces(db);
+    db.tables.spaces = [{ id: HOME, name: "Personal", kind: "personal", owner_id: U, created_at: "2026-12-25T09:00:00Z" }];
+    const flat = crypto.randomUUID(), own = crypto.randomUUID();
+    storage.set(DATA, JSON.stringify(withData({
+      spaces: [
+        { id: own, name: "Personal", kind: "personal", owner: "me", createdAt: 0, members: [{ id: "me", name: "Alex" }] },
+        { id: flat, name: "Flat", kind: "household", owner: "me", createdAt: 0, members: [{ id: "me", name: "Alex" }] },
+      ],
+      shopping: [{ id: crypto.randomUUID(), spaceId: flat, title: "Milk", done: false, createdAt: 0 }],
+    })));
+    const both = [await openWindow(false), await openWindow(false)];
+    slowNetwork();
+    both.forEach((w) => void w.sync.onSession(session));
+    await tick(5000);
+    expect(sent("save_space", "rpc")).toBe(1);
+    expect(db.rows("spaces").map((x) => x.name).sort()).toEqual(["Flat", "Personal"]);
+    expect([spaces(), up(), stored(), outbox()]).toEqual([["Flat", "Personal"], ["Milk"], ["Milk"], []]);
+  });
+
+  it("a window that fell asleep during the first sign-in sends nothing a second time when it wakes", async () => {
+    storage.set(DATA, JSON.stringify(onlyHere()));
+    const a = await openWindow(false), b = await openWindow(false);
+    const go = holdBack((q) => q.table === "spaces" && q.action === "select");
+    void b.sync.onSession(session);
+    await tick(10);
+    sleep();
+    db.wait = null;
+    void a.sync.onSession(session);
+    await tick(a.sync.TURN_WAIT + 2000);
+    expect(up()).toEqual(["Milk"]);
+    go();
+    await tick(5000);
+    expect([sent("shopping_items", "upsert"), stored(), outbox()]).toEqual([1, ["Milk"], []]);
+  });
+
+  it.each(["spaces", "space_members"])("something added in a window that is closed right after, while the first sign-in asks for %s in the other one", async (table) => {
+    storage.set(DATA, JSON.stringify(onlyHere()));
+    const a = await openWindow(false), b = await openWindow(false);
+    db.hook = (q) => {
+      if (q.table !== table || q.action !== "select") return;
+      db.hook = null;
+      a.store.actions.addShopping(HOME, ["Bread"]);
+      windows.shift();
+    };
+    await b.sync.onSession(session);
+    await tick(3000);
+    expect([up(), stored(), outbox()]).toEqual([["Bread", "Milk"], ["Bread", "Milk"], []]);
+  });
+
+  it("something added while the first sign-in is on its way goes into the account too", async () => {
+    storage.set(DATA, JSON.stringify(withData({ spaces: [{ id: HOME, name: "Home", kind: "personal", owner: "me", createdAt: 0, members: [{ id: "me", name: "Alex" }] }] })));
+    const go = holdBack((q) => q.table === "spaces" && q.action === "select");
+    const opening = openWindow();
+    await tick(10);
+    const [a] = windows;
+    a.store.actions.addShopping(HOME, ["Milk"]);
+    go();
+    await opening;
+    await tick(1000);
+    expect([up(), stored(), outbox()]).toEqual([["Milk"], ["Milk"], []]);
+  });
+
+  it("the app closed at any moment of the first sign-in: everything is in the account in the end, once", async () => {
+    makesSpaces(db);
+    const flat = crypto.randomUUID(), own = crypto.randomUUID();
+    db.tables.spaces = [{ id: HOME, name: "Personal", kind: "personal", owner_id: U, created_at: "2026-12-25T09:00:00Z" }];
+    storage.set(DATA, JSON.stringify(withData({
+      spaces: [
+        { id: own, name: "Personal", kind: "personal", owner: "me", createdAt: 0, members: [{ id: "me", name: "Alex" }] },
+        { id: flat, name: "Flat", kind: "household", owner: "me", createdAt: 0, members: [{ id: "me", name: "Alex" }] },
+      ],
+      shopping: [["Milk", own], ["Paint", flat]].map(([title, spaceId]) => ({ id: crypto.randomUUID(), spaceId, title, done: false, createdAt: 0 })),
+    })));
+    /** What is on the device and in the account after each save. */
+    const moments: { device: [string, string][]; account: string }[] = [];
+    const save = localStorage.setItem;
+    vi.stubGlobal("localStorage", { ...localStorage, setItem: (k: string, v: string) => { save(k, v); moments.push({ device: [...storage], account: JSON.stringify(db.tables) }); } });
+    await openWindow();
+    const all = [["Flat", "Personal"], ["Milk", "Paint"], ["Milk", "Paint"], []];
+    expect([db.rows("spaces").map((x) => x.name).sort(), up(), stored(), outbox()]).toEqual(all);
+    const upTo = moments.length;
+    expect(upTo).toBeGreaterThan(5);
+    for (const { device, account } of moments.slice(0, upTo)) {
+      sleep();
+      vi.setSystemTime(Date.now() + 60_000);
+      windows = [];
+      storage = new Map(device);
+      db.tables = JSON.parse(account);
+      await openWindow();
+      await tick(3000);
+      expect([db.rows("spaces").map((x) => x.name).sort(), up(), stored(), outbox()]).toEqual(all);
+    }
+  });
+
+  it("a space deleted while the server was making it does not come back", async () => {
+    makesSpaces(db);
+    const a = await openWindow();
+    const id = a.store.actions.createSpace("Flat", "household", []);
+    const go = holdBack((q) => q.table === "save_space");
+    void a.sync.syncNow();
+    await tick(10);
+    a.store.actions.deleteSpace(id);
+    go();
+    await tick(2000);
+    expect(db.rows("spaces").map((x) => x.name)).toEqual(["Home"]);
+    expect([spaces(), outbox()]).toEqual([["Home"], []]);
+  });
+
+  it("another account in the other window gets nothing of the one before", async () => {
+    const a = await openWindow(), b = await openWindow();
+    a.store.actions.addShopping(HOME, ["Bread"]);
+    await tick(1000);
+    expect([outbox(), storage.has(DONE)]).toEqual([[], true]);
+    offline();
+    a.store.actions.addShopping(HOME, ["Milk"]);
+    a.store.actions.setName("Alexandra");
+    a.store.actions.createSpace("Flat", "household", []);
+    await tick(5);
+    vi.stubGlobal("navigator", { ...navigator, onLine: true });
+    robinsAccount();
+    witness = a;
+    await b.sync.onSession(robin);
+    witness = null;
+    await tick(5);
+    const now = JSON.parse(storage.get(DATA)!) as State;
+    expect([now.cloud?.userId, now.profile.name, spaces(), stored(), outbox(), storage.has(DONE)]).toEqual([ROBIN, "Robin", ["Mine"], [], [], false]);
+  });
+
+  const ROBIN = "00000000-0000-0000-0000-0000000000a2", THEIRS = "00000000-0000-4000-8000-0000000000b2";
+  const robin = { user: { id: ROBIN } } as never;
+  function robinsAccount() {
+    db.tables.spaces = [{ id: THEIRS, name: "Mine", kind: "personal", owner_id: ROBIN, created_at: "2026-12-01T10:00:00Z" }];
+    db.tables.space_members = [{ id: JAMIE, space_id: THEIRS, user_id: ROBIN, display_name: "Robin", role: "owner" }];
+    db.tables.profiles = [{ id: ROBIN, display_name: "Robin", currency: "EUR" }];
+  }
+
+  it("both windows change to another account: what the first one adds there stays, also when it is closed right after", async () => {
+    const a = await openWindow(), b = await openWindow();
+    robinsAccount();
+    afterwards = { key: DATA, when: (v) => v.includes("Mine"), act: () => { a.store.actions.addShopping(THEIRS, ["Milk"]); sleep(); windows.shift(); } };
+    void a.sync.onSession(robin);
+    await b.sync.onSession(robin); // its turn comes before it has heard of anything
+    await tick(3000);
+    expect([spaces(), up(), stored(), outbox()]).toEqual([["Mine"], ["Milk"], ["Milk"], []]);
+  });
+
+  it("another account came in while a window slept in the middle of a question: the answer is about the one before", async () => {
+    storage.set(DATA, JSON.stringify(onlyHere()));
+    const a = await openWindow(false), b = await openWindow(false);
+    const go = holdBack((q) => q.table === "space_members" && q.action === "select");
+    void b.sync.onSession(session);
+    await tick(10);
+    sleep();
+    db.wait = null;
+    const mine = db.rows("space_members");
+    robinsAccount();
+    void a.sync.onSession(robin);
+    await tick(a.sync.TURN_WAIT + 2000);
+    const account = () => (JSON.parse(storage.get(DATA)!) as State).cloud;
+    expect(account()).toEqual({ userId: ROBIN, me: { [THEIRS]: JAMIE } });
+    db.tables.space_members = mine;
+    go();
+    await tick(10);
+    expect(account()).toEqual({ userId: ROBIN, me: { [THEIRS]: JAMIE } });
+  });
+
+  it("an account deleted in one window leaves nothing of it in the other", async () => {
+    const a = await openWindow(), b = await openWindow();
+    offline();
+    b.store.actions.addShopping(HOME, ["Milk"]);
+    a.sync.discardOutbox(); // before it has heard of the milk
+    await tick(5);
+    expect(outbox()).toEqual([]);
+    await a.sync.onSession(null);
+    await tick(5);
+    expect([spaces(), stored(), list(b)]).toEqual([[], [], []]);
+    expect([...storage.keys()].filter((k) => /outbox/.test(k) && storage.get(k) !== "[]")).toEqual([]);
+  });
+
+  it("a slow window is waited for", async () => {
+    const a = await openWindow(), b = await openWindow();
+    partnerAdds("Eggs");
+    const go = holdBack((q) => q.table === "events" && q.action === "select");
+    void b.sync.syncNow();
+    await tick(10);
+    a.store.actions.addShopping(HOME, ["Milk"]);
+    await tick(60_000);
+    expect(up()).toEqual(["Eggs"]);
+    go();
+    await tick(10);
+    expect(list(b)).toEqual(["Eggs", "Milk"]); // its download counts
+    await tick(1000);
+    expect([up(), outbox()]).toEqual([["Eggs", "Milk"], []]);
+  });
+
+  it("a window that fell asleep in the middle holds the other one up for a moment only, and does no harm when it wakes", async () => {
+    const a = await openWindow(), b = await openWindow();
+    const go = holdBack((q) => q.table === "events" && q.action === "select");
+    void b.sync.syncNow();
+    await tick(10);
+    sleep();
+    db.wait = null; // only its own request hangs
+    a.store.actions.addShopping(HOME, ["Milk"]);
+    await tick(a.sync.TURN_WAIT + 2000);
+    expect([up(), stored(), outbox()]).toEqual([["Milk"], ["Milk"], []]);
+    go(); // it wakes with a list from before the milk
+    await tick(10);
+    expect(stored()).toEqual(["Milk"]);
+    await tick(3000);
+    expect([up(), stored(), list(b), status(b).phase]).toEqual([["Milk"], ["Milk"], ["Milk"], "synced"]);
+  });
+
+  it("a window that wakes up in the middle of its upload leaves the rest to the one that took over", async () => {
+    const a = await openWindow(), b = await openWindow();
+    b.store.actions.addShopping(HOME, ["Bread", "Milk"]);
+    const uploads = (title: string) => db.calls.filter((c) => c.table === "shopping_items" && c.action === "upsert" && (c.payload as { title: string }).title === title).length;
+    let first!: () => void, second!: () => void;
+    const asleep = new Promise<void>((r) => { first = r; }), slow = new Promise<void>((r) => { second = r; });
+    db.wait = (q) => (q.table !== "shopping_items" || q.action !== "upsert" ? undefined : uploads("Bread") === 1 && !uploads("Milk") ? asleep : uploads("Milk") ? slow : undefined);
+    void b.sync.syncNow();
+    await tick(10);
+    sleep();
+    void a.sync.syncNow();
+    await tick(a.sync.TURN_WAIT + 1000); // a sends the bread again, and is now sending the milk
+    first();
+    await tick(10);
+    expect([storage.has(AWAKE), status(b).phase]).toEqual([true, "syncing"]); // the one that took over is still at work
+    await tick(490);
+    second();
+    await tick(3000);
+    expect([up(), uploads("Milk"), outbox()]).toEqual([["Bread", "Milk"], 1, []]);
+  });
+
+  it("without the browser's locks nothing gets lost either", async () => {
+    vi.stubGlobal("navigator", { onLine: true });
+    const a = await openWindow(), b = await openWindow();
+    const { go, reached } = slowDownload();
+    const down = b.sync.syncNow();
+    await reached;
+    a.store.actions.addShopping(HOME, ["Milk"]);
+    await tick(5);
+    go();
+    await down;
+    await tick(1000);
+    expect([up(), stored(), outbox()]).toEqual([["Milk"], ["Milk"], []]);
+  });
+
+  it("signing out in one window keeps the data while a change made in the other one waits", async () => {
+    const a = await openWindow(), b = await openWindow();
+    offline();
+    a.store.actions.addShopping(HOME, ["Milk"]);
+    await b.sync.onSession(null); // before it has heard of the milk
+    await a.sync.onSession(null);
+    expect([stored(), waiting()]).toEqual([["Milk"], 1]);
+  });
+
+  it("signed out in one window while the other one downloads: the account's data does not come back", async () => {
+    const a = await openWindow(), b = await openWindow();
+    partnerAdds("Eggs");
+    const go = holdBack((q) => q.table === "events" && q.action === "select");
+    void b.sync.syncNow();
+    await tick(10);
+    await a.sync.onSession(null);
+    go();
+    await tick(10);
+    const left = JSON.parse(storage.get(DATA)!) as State;
+    expect([left.spaces, left.shopping, left.cloud]).toEqual([[], [], undefined]);
+  });
+
+  it("signed out while one window waits for the other one to finish: nothing of the account comes back", async () => {
+    const a = await openWindow(), b = await openWindow();
+    partnerAdds("Eggs");
+    const go = holdBack((q) => q.table === "events" && q.action === "select");
+    void b.sync.syncNow();
+    await tick(10);
+    void a.sync.syncNow();
+    await tick(10);
+    await Promise.all([a, b].map((w) => w.sync.onSession(null)));
+    go();
+    await tick(3000);
+    const left = JSON.parse(storage.get(DATA)!) as State;
+    expect([left.spaces, left.shopping, left.cloud]).toEqual([[], [], undefined]);
+  });
+
+  it("a window that missed the news shows them when it is looked at again", async () => {
+    const a = await openWindow(), b = await openWindow();
+    const wake = asleep(b);
+    offline();
+    a.store.actions.addShopping(HOME, ["Milk"]);
+    await tick(400);
+    expect(list(b)).toEqual([]);
+    let told = false;
+    b.store.subscribe(() => { told = true; });
+    wake();
+    expect([list(b), told]).toEqual([["Milk"], true]);
+  });
+});
+
+/** A small stand-in for the browser's Web Locks: whoever asks waits for the ones before, or takes over. */
+function fakeLocks() {
+  let holder: { lose: (e: unknown) => void } | null = null;
+  const waiting: (() => void)[] = [];
+  const abort = () => new DOMException("the lock is gone", "AbortError");
+  return {
+    request(_name: string, opts: { signal?: AbortSignal; steal?: boolean }, run: () => Promise<unknown>) {
+      return new Promise((ok, no) => {
+        const take = () => {
+          const me = { lose: no };
+          holder = me;
+          Promise.resolve().then(run).then(ok, no).finally(() => { if (holder === me) { holder = null; waiting.shift()?.(); } });
+        };
+        if (opts.steal) { holder?.lose(abort()); return take(); }
+        if (!holder) return take();
+        waiting.push(take);
+        opts.signal?.addEventListener("abort", () => { const i = waiting.indexOf(take); if (i >= 0) { waiting.splice(i, 1); no(abort()); } });
+      });
+    },
+  };
+}

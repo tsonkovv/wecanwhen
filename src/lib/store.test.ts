@@ -511,3 +511,22 @@ describe("costs on budget lines, and spend goals (WCW-227)", () => {
     expect(budget()).toBeUndefined();
   });
 });
+
+describe("another window of the app (WCW-233)", () => {
+  it("a change here builds on what another window saved a moment ago, and the screens hear of it once", async () => {
+    vi.stubGlobal("window", { addEventListener() {}, removeEventListener() {} });
+    const { actions, getState, latestState, subscribe } = await import("./store");
+    actions.importJSON(JSON.stringify({ v: 1, profile, spaces: [{ id: "s1", name: "Home", kind: "personal", owner: "me", members: [{ id: "me", name: "X" }], createdAt: 0 }] }));
+    let told = 0;
+    subscribe(() => { told++; });
+    const here = getState();
+    expect([latestState() === here, told]).toEqual([true, 0]); // nothing new: the same copy, and no screen draws again
+    storage.setItem(KEY, JSON.stringify({ ...here, profile: { ...here.profile, name: "Alex" } }));
+    expect([latestState().profile.name, told]).toEqual(["Alex", 1]);
+    expect([latestState().profile.name, told]).toEqual(["Alex", 1]);
+    actions.addShopping("s1", ["Milk"]);
+    const { profile: p, shopping } = JSON.parse(storage.getItem(KEY)!) as ReturnType<typeof getState>;
+    expect([p.name, shopping.map((x) => x.title)]).toEqual(["Alex", ["Milk"]]);
+    vi.unstubAllGlobals();
+  });
+});
