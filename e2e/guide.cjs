@@ -11,7 +11,8 @@ const holeOn = async (p, selector) => {
   await p.waitForTimeout(600); // the window glides to its target
   return p.evaluate((sel) => {
     const h = document.querySelector('.guide-hole').getBoundingClientRect();
-    const t = [...document.querySelectorAll(sel)].find((e) => e.getBoundingClientRect().width > 0).getBoundingClientRect();
+    const t = [...document.querySelectorAll(sel)].find((e) => e.getBoundingClientRect().width > 0)?.getBoundingClientRect();
+    if (!t) return false;
     const cx = (r) => r.left + r.width / 2, cy = (r) => r.top + r.height / 2;
     return Math.abs(cx(h) - cx(t)) < 3 && Math.abs(cy(h) - cy(t)) < 3 && h.width > t.width;
   }, selector);
@@ -90,7 +91,7 @@ const guideState = (p) => p.evaluate(() => JSON.parse(localStorage.getItem('wcw-
     await news.getByRole('button', { name: 'Next' }).click();
   }
   await p.waitForURL(/\/app\/budget/);
-  ok(await news.getByRole('heading', { name: 'Spend goals' }).isVisible(), 'a highlight opens its page');
+  ok(await holeOn(p, '[data-tour="spend-goals"]') && await news.getByRole('heading', { name: 'Spend goals' }).isVisible(), 'a highlight opens its page and spotlights the change (without Pro: where it would be)');
   if (SHOTS) await p.screenshot({ path: `${SHOTS}/guide-news-spend-goals.png` });
   await news.getByRole('button', { name: 'Next' }).click();
   await p.waitForURL((u) => u.pathname === '/app' || u.pathname === '/app/');

@@ -3305,6 +3305,7 @@
   "Category": "Категория",
   "Already spent some of it?": "Вече е похарчена част от него?",
   "Add to several categories": "Добави в няколко категории",
+  "Put in what {month} has cost so far. Each amount is shared equally.": "Въведи колко е похарчено досега за {month}. Всяка сума се дели поравно.",
   "Put in what {month} has cost so far. Leave the rest empty.": "Въведи колко е похарчено досега за {month}. Останалото остави празно.",
   "Each amount becomes a cost of its own, shared equally.": "Всяка сума става отделен разход, разделен поравно.",
   "Each amount becomes a cost of its own.": "Всяка сума става отделен разход.",

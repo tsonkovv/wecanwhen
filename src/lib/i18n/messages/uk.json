@@ -3583,6 +3583,7 @@
   "Category": "Категорія",
   "Already spent some of it?": "Частину вже витрачено?",
   "Add to several categories": "Додати до кількох категорій",
+  "Put in what {month} has cost so far. Each amount is shared equally.": "Впиши, скільки вже пішло за {month}. Кожна сума ділиться порівну.",
   "Put in what {month} has cost so far. Leave the rest empty.": "Впиши, скільки вже пішло за {month}. Решту лиши порожньою.",
   "Each amount becomes a cost of its own, shared equally.": "Кожна сума стане окремою витратою, поділеною порівну.",
   "Each amount becomes a cost of its own.": "Кожна сума стане окремою витратою.",

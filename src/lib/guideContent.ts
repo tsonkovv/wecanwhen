@@ -15,7 +15,7 @@ import { msg } from "./i18n/msg";
  *     is simply centred, so a highlight never breaks.
  * Targets available today: nav-today, nav-calendar, nav-spaces, nav-budget, add,
  * settings and log-streak (Today), free-together (Find time page), year-ahead (Don't forget page),
- * spend-goals (Budget page, with Pro and a budget).
+ * spend-goals (Budget page: the goals, or the card that says what they come with).
  */
 
 /** First-run tour: one card per place in the tab bar. `{name}` is the person's first name. */

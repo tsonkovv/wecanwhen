@@ -56,7 +56,7 @@ function Several({ b, title, isFirst, onClose }: { b: BudgetRead; title: string;
       <VStack gap={5}>
         <SheetHead title={title} onClose={onClose}>
           <Text color="secondary" textWrap="pretty">
-            {isFirst ? tr("Put in what {month} has cost so far. Leave the rest empty.", { month: monthName(monthOf(day)) })
+            {isFirst ? (isShared ? tr("Put in what {month} has cost so far. Each amount is shared equally.", { month: monthName(monthOf(day)) }) : tr("Put in what {month} has cost so far. Leave the rest empty.", { month: monthName(monthOf(day)) }))
               : isShared ? tr("Each amount becomes a cost of its own, shared equally.") : tr("Each amount becomes a cost of its own.")}
           </Text>
         </SheetHead>

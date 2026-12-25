@@ -155,6 +155,7 @@ async function several(b) {
   const next = first.p.getByRole('dialog', { name: 'Already spent some of it?' });
   await next.getByRole('heading', { name: 'Already spent some of it?' }).waitFor();
   ok(/€0 of €400/.test(await text(next)), 'right after a first budget: what has this month cost so far?');
+  ok(/what December has cost so far\. Each amount is shared equally\./.test(await text(next)), 'and it says that these amounts are split, as they change who owes what');
   if (SHOTS) { await first.p.waitForTimeout(600); await first.p.screenshot({ path: `${SHOTS}/spending-first.png` }); }
   await next.getByRole('button', { name: 'Not now' }).tap();
   await next.waitFor({ state: 'hidden' });
@@ -284,7 +285,7 @@ async function goals(b) {
 // ---------- the page as you want it ----------
 const shown = (p) => p.evaluate(() => [...document.querySelectorAll('.budget-parts > *')].map((e) => /budget-(?:part-)?(\w+)/.exec(e.className)[1]).join(' '));
 async function arranging(b) {
-  const o = await open(b, { change: HALF_A_YEAR }), { p } = o;
+  const o = await open(b, { change: `${HALF_A_YEAR} cost('2026-12-12', 'Zoo', 400);` }), { p } = o;
   ok(await shown(p) === 'hero lines goals months days people costs', `the usual order (${await shown(p)})`);
   await edit(p, 'Arrange this page');
   const heading = p.getByRole('heading', { level: 1, name: 'Arrange this page' });
@@ -328,6 +329,14 @@ async function arranging(b) {
   await p.waitForTimeout(700);
   const box = await row.boundingBox(), { height } = p.viewportSize();
   ok(await shown(p) === 'hero lines months people costs goals' && box.y > 0 && box.y + box.height < height, `a new goal brings its card back, and into view (${await shown(p)}; ${Math.round(box.y)} to ${Math.round(box.y + box.height)} of ${height} px)`);
+
+  // What has no category is sorted in "Where it goes": without that card nothing sends you there.
+  ok(/€400 has no category yet\. Tap Other below/.test(await text(p.getByTestId('budget-hero'))), 'a cost without a category is pointed out');
+  await p.getByRole('button', { name: 'Arrange this page' }).tap();
+  await p.getByRole('button', { name: 'Remove Where it goes' }).tap();
+  await p.waitForTimeout(700);
+  await p.getByRole('button', { name: 'Done', exact: true }).tap();
+  ok(!/Other below/.test(await text(p.getByTestId('budget-hero'))), 'but not once the card where you would sort it is off the page');
 
   await p.getByRole('button', { name: 'Arrange this page' }).tap();
   await p.getByRole('button', { name: 'Use the suggested order' }).tap();

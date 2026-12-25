@@ -21,7 +21,6 @@ import { Text } from "@astryxdesign/core/Text";
 import { ToggleButton } from "@astryxdesign/core/ToggleButton";
 import { VStack } from "@astryxdesign/core/VStack";
 import { useAdd } from "@/components/app/add/AddSheet";
-import { AddSeveral } from "@/components/app/budget/AddSeveral";
 import { BudgetHero } from "@/components/app/budget/BudgetHero";
 import { BudgetLines } from "@/components/app/budget/BudgetLines";
 import { BudgetSheet } from "@/components/app/budget/BudgetSheet";
@@ -51,8 +50,9 @@ import { useAppState, type Space, type State } from "@/lib/store";
 import { tipDone } from "@/lib/tips";
 import { useSpacePro } from "@/lib/todayPro";
 
-// Only for those who arrange the page, so it loads then.
+// Only for those who arrange the page or add several costs (that sheet brings a date field), so they load then.
 const ArrangeBudget = dynamic(() => import("@/components/app/budget/ArrangeBudget").then((m) => m.ArrangeBudget), { ssr: false });
+const AddSeveral = dynamic(() => import("@/components/app/budget/AddSeveral").then((m) => m.AddSeveral), { ssr: false });
 
 export default function BudgetPage() {
   return (
@@ -90,7 +90,7 @@ function SpaceBudget({ s, sp, choice }: { s: State; sp: Space; choice: React.Rea
   const now = monthOf(todayISO());
   const [month, setMonth] = useState(now);
   const [editing, setEditing] = useState(false);
-  const [several, setSeveral] = useState({ isOpen: false, isFirst: false });
+  const [several, setSeveral] = useState<{ isOpen: boolean; isFirst: boolean } | null>(null);
   const [goal, setGoal] = useState<{ isOpen: boolean; goal?: SpendGoal }>({ isOpen: false });
   const [arranging, setArranging] = useState(false);
   const { budgetLayout } = usePrefs();
@@ -125,7 +125,7 @@ function SpaceBudget({ s, sp, choice }: { s: State; sp: Space; choice: React.Rea
   return (
     <VStack gap={5}>
       <BudgetSheet sp={sp} currency={b.currency} saved={b.saved} isOpen={editing} onClose={() => setEditing(false)} onFirst={running.m?.spentMinor ? undefined : () => addSeveral(true)} />
-      <AddSeveral b={running} {...several} onClose={() => setSeveral((x) => ({ ...x, isOpen: false }))} />
+      {several && <AddSeveral b={running} {...several} onClose={() => setSeveral({ ...several, isOpen: false })} />}
       <GoalForm b={running} {...goal} onClose={() => setGoal((x) => ({ ...x, isOpen: false }))} onSaved={showGoal} />
       {head}
       {choice}
@@ -217,7 +217,7 @@ function Insights({ b, running, cards, onMonth, onAdd, onAddSeveral, onGoal, onA
   return (
     <>
       <div className="budget-parts">
-        <BudgetHero b={b} earlier={first < m.month ? () => show(prevMonth(m.month)) : undefined} later={m.isPast ? () => show(nextMonth(m.month)) : undefined} onAdd={m.isPast ? undefined : onAdd} />
+        <BudgetHero b={b} canSort={cards.includes("lines")} earlier={first < m.month ? () => show(prevMonth(m.month)) : undefined} later={m.isPast ? () => show(nextMonth(m.month)) : undefined} onAdd={m.isPast ? undefined : onAdd} />
         {cards.map((c) => <Fragment key={c}>{parts[c]}</Fragment>)}
       </div>
       <HStack justify="center"><Button variant="ghost" label={tr("Arrange this page")} icon={<Icon icon={glyph("sliders")} />} onClick={onArrange} /></HStack>
@@ -273,7 +273,7 @@ function Free({ s, b, onAdd }: { s: State; b: BudgetRead; onAdd: () => void }) {
   const inSpace = `/app/space?id=${encodeURIComponent(sp.id)}&tab=money`;
   const alone = sp.members.length < 2;
   const locked = sp.kind === "personal"
-    ? <Text color="secondary" textWrap="pretty">{tr("A monthly budget belongs to a space you share.")}</Text>
+    ? <Text color="secondary" textWrap="pretty" data-tour="spend-goals">{tr("A monthly budget belongs to a space you share.")}</Text>
     : <BudgetLocked spaceId={sp.id} place="page" />;
   if (!costs.length) return <><NoCosts alone={alone} onAdd={onAdd} />{locked}</>;
   return (

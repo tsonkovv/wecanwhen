@@ -3583,6 +3583,7 @@
   "Category": "Kategorie",
   "Already spent some of it?": "Už je z něj něco utraceno?",
   "Add to several categories": "Přidat do více kategorií",
+  "Put in what {month} has cost so far. Each amount is shared equally.": "Zadej, kolik se za {month} zatím utratilo. Každá částka se dělí rovným dílem.",
   "Put in what {month} has cost so far. Leave the rest empty.": "Zadej, kolik se za {month} zatím utratilo. Zbytek nech prázdný.",
   "Each amount becomes a cost of its own, shared equally.": "Z každé částky bude samostatný výdaj rozdělený rovným dílem.",
   "Each amount becomes a cost of its own.": "Z každé částky bude samostatný výdaj.",

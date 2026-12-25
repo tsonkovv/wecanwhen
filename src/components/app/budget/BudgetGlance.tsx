@@ -1,5 +1,6 @@
 "use client";
 import { useState, type CSSProperties } from "react";
+import dynamic from "next/dynamic";
 import { Button } from "@astryxdesign/core/Button";
 import { ClickableCard } from "@astryxdesign/core/ClickableCard";
 import { HStack } from "@astryxdesign/core/HStack";
@@ -14,12 +15,14 @@ import { haptic } from "@/lib/prefs";
 import { spaceLabel } from "@/lib/spaceName";
 import type { Space, State } from "@/lib/store";
 import { useSpacePro } from "@/lib/todayPro";
-import { AddSeveral } from "./AddSeveral";
 import { BudgetSheet } from "./BudgetSheet";
 import { BudgetLocked, BudgetStart } from "./BudgetStart";
 import { monthName, readBudget, type BudgetRead } from "./read";
 import { headline } from "./words";
 import "./budget-page.css";
+
+// Once per budget, and it brings a date field: not something Today should wait for.
+const AddSeveral = dynamic(() => import("./AddSeveral").then((m) => m.AddSeveral), { ssr: false });
 
 /**
  * The budget in three lines, for Today and the space's Costs (WCW-223): the figure, the month
@@ -29,7 +32,7 @@ import "./budget-page.css";
 export function BudgetGlance({ s, sp, place }: { s: State; sp: Space; place: "today" | "space" }) {
   const pro = useSpacePro(sp.id);
   const [editing, setEditing] = useState(false);
-  const [asking, setAsking] = useState(false); // after a first budget: what the month has cost already
+  const [asking, setAsking] = useState<boolean | null>(null); // after a first budget: what the month has cost already
   const b = readBudget(s, sp);
   const offered = place === "today" || BUDGET_KINDS.has(sp.kind);
   if (!pro) return offered ? <BudgetLocked spaceId={sp.id} place={place} /> : null;
@@ -37,7 +40,7 @@ export function BudgetGlance({ s, sp, place }: { s: State; sp: Space; place: "to
   return (
     <>
       <BudgetSheet sp={sp} currency={b.currency} saved={b.saved} isOpen={editing} onClose={() => setEditing(false)} onFirst={b.m?.spentMinor ? undefined : () => setAsking(true)} />
-      <AddSeveral b={b} isOpen={asking} isFirst onClose={() => setAsking(false)} />
+      {asking !== null && <AddSeveral b={b} isOpen={asking} isFirst onClose={() => setAsking(false)} />}
       {b.saved ? <Glance b={b} place={place} />
         : offered ? <BudgetStart b={b} onSet={open} />
         : <HStack><Button variant="ghost" label={tr("Set a monthly budget")} icon={<Icon icon={glyph("coins")} />} onClick={open} /></HStack>}

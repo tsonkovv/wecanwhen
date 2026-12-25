@@ -3583,6 +3583,7 @@
   "Category": "Kategoria",
   "Already spent some of it?": "Część już wydana?",
   "Add to several categories": "Dodaj do kilku kategorii",
+  "Put in what {month} has cost so far. Each amount is shared equally.": "Wpisz, ile dotąd wyszło za {month}. Każda kwota dzieli się po równo.",
   "Put in what {month} has cost so far. Leave the rest empty.": "Wpisz, ile dotąd wyszło za {month}. Resztę zostaw pustą.",
   "Each amount becomes a cost of its own, shared equally.": "Każda kwota będzie osobnym kosztem, podzielonym po równo.",
   "Each amount becomes a cost of its own.": "Każda kwota będzie osobnym kosztem.",

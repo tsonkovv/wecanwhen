@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
-import { CategoryRow } from "@/components/app/add/CostParts";
+import { CategoryRow } from "@/components/app/add/CategoryRow";
 import { costLine, OTHER_ID } from "@/lib/domain/budget";
 import { tr } from "@/lib/i18n";
 import { actions, type Expense } from "@/lib/store";
