@@ -39,7 +39,7 @@ export default function Privacy() {
   const sender = fact("emailSender");
   const mail = <a href={`mailto:${BRAND.contactEmail}`}>{BRAND.contactEmail}</a>;
   return (
-    <LegalPage title="Privacy policy" updated="24 December 2026" draft={false} englishOnly>
+    <LegalPage title="Privacy policy" updated="25 December 2026" draft={false} englishOnly>
       <p>
         {BRAND.name} is a private planner for the people you share life with. We collect as little as we can, we
         never sell your data, and we show no ads. This page explains what we keep, where, why, and what you can do
@@ -83,8 +83,13 @@ export default function Privacy() {
         <li>your email address, to send you sign-in codes and, rarely, messages about your account or these terms;</li>
         <li>the name you give and your currency choice, so people in your spaces know who you are;</li>
         <li>
-          the spaces you sync and what you and other members add to them: plans and who is going, availability, tasks,
-          shopping lists, notes, polls and votes, costs, shares and payments between members;
+          the spaces you sync and what you and other members add to them: plans and who is going, availability, tasks
+          and reminders, shopping lists and who added or bought what, notes, polls and votes, costs, shares and
+          payments between members, monthly budgets and spend goals;
+        </li>
+        <li>
+          if you turn on alerts: the address your browser gives us to reach your device, which alerts you want, your
+          quiet hours and your time zone;
         </li>
         <li>
           photos you share as the photo of the day in a shared space, with an optional caption, and who hearted or
@@ -220,7 +225,11 @@ export default function Privacy() {
         </p>
       )}
       <p>
-        We may compare two ways of offering it in shared spaces: Pro features locked with an
+        We also count alerts the same way: how often each kind is sent or held back by your daily limit, opened, acted
+        on, and switched on or off, as one number per kind and day, with no names, spaces or IDs.
+      </p>
+      <p>
+        We may compare two ways of offering Pro in shared spaces: Pro features locked with an
         upgrade option, or a short free Pro trial with no card. Each shared space is put in one group the first time
         its owner or an admin opens a Pro screen, and stays there. We store that group and, if a trial is started, its
         start and end date, with the space on our servers; nothing is stored in your browser for it. We also count how
@@ -319,6 +328,12 @@ export default function Privacy() {
         <li><strong>Stripe</strong>: payments for Pro.</li>
         {PH && <li><strong>PostHog</strong> (PostHog Inc.): anonymous usage analytics, only with your yes. Stored in its EU region (Frankfurt, Germany).</li>}
       </ul>
+      <p>
+        If you turn on alerts, they reach your device through the service your browser’s maker runs for them, such as
+        Apple, Google, Mozilla or Microsoft. It works for the browser’s maker, not for us. It sees which device an
+        alert goes to, when, and what kind it is, such as a plan or a poll. It cannot read what the alert says, because
+        we encrypt that for your browser.
+      </p>
       <p>We will update this list before we add a provider that handles your personal data.</p>
 
       <h2>Transfers outside the EU</h2>
