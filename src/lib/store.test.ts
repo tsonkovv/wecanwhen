@@ -298,6 +298,23 @@ describe("people per space follow Pro (WCW-010, WCW-D71)", () => {
     expect(() => store.actions.addMember(sp, "Extra")).toThrow(/Free spaces hold up to 4/);
   });
 
+  it("somebody added while splitting a cost keeps the id the cost knows them by, and the room is asked about first (WCW-244)", async () => {
+    const store = await import("./store");
+    const sp = store.actions.createSpace("Home", "couple", []);
+    expect(store.memberBlock(store.getState(), sp, 3)).toBeNull();
+    expect(store.memberBlock(store.getState(), sp, 4)).toMatch(/Free spaces hold up to 4 people\. Pro makes room for 8/);
+    expect(store.actions.addMember(sp, " Sam ", "sam-1")).toBe("sam-1");
+    expect(store.getState().spaces.find((x) => x.id === sp)!.members[1]).toEqual({ id: "sam-1", name: "Sam" });
+    // The same tap twice adds nobody twice.
+    store.actions.addMember(sp, "Sam", "sam-1");
+    expect(store.getState().spaces.find((x) => x.id === sp)!.members).toHaveLength(2);
+    store.actions.addMember(sp, "Kim");
+    store.actions.addMember(sp, "Robin");
+    expect(store.memberBlock(store.getState(), sp)).toMatch(/Free spaces hold up to 4/);
+    const s = store.getState();
+    expect(store.memberBlock({ ...s, spaces: [{ ...s.spaces[0], kind: "personal" }] }, s.spaces[0].id)).toMatch(/just for you/);
+  });
+
   it("Free is one space of up to 4 and one of up to 2; a Pro space doesn't count", async () => {
     const store = await import("./store");
     const { setProSpaces } = await import("./proSpaces");
@@ -511,6 +528,53 @@ describe("costs on budget lines, and spend goals (WCW-227)", () => {
     storage.setItem(KEY, JSON.stringify({ ...getState(), expenses: [{ ...cost("Dinner", 5_600), id: "theirs" }] })); // saved by another window a moment ago
     expect(actions.replaceExpense(id, cost("Dinner", 5_500))).toBeUndefined();
     expect(getState().expenses.map((e) => [e.id, e.totalMinor])).toEqual([["theirs", 5_600]]);
+  });
+
+  it("a category made up while adding a cost joins the budget: the month's total and its goals stay, and Undo takes only it (WCW-244)", async () => {
+    const { actions, budget, sp } = await setup();
+    actions.setBudget(sp, "EUR", 0, lines);
+    actions.setGoals(sp, [{ id: "1", capMinor: 120_000 }, { id: "2", line: "own", capMinor: 4_000 }]);
+    const made = actions.addCategories(sp, [{ name: "Garden" }, { name: "Fun", preset: "fun" }, { name: "dog" }]);
+    expect(made).toEqual({ keys: [expect.any(String), "fun", "own"], added: [made.keys[0], expect.any(String)] });
+    expect(budget()).toMatchObject({ monthlyMinor: 135_000, categories: [...lines, { id: made.added[0], name: "Garden", plannedMinor: 0 }, { id: made.added[1], name: "Fun", plannedMinor: 0, preset: "fun" }] });
+    expect(budget()!.goals).toHaveLength(2);
+    // What somebody else changed in the meantime stays.
+    actions.setBudget(sp, "EUR", 0, [...budget()!.categories!.slice(1), { id: "new", name: "Trips", plannedMinor: 20_000 }]);
+    actions.removeCategories(sp, made.added);
+    expect(budget()).toMatchObject({ monthlyMinor: 65_000, categories: [lines[1], lines[2], { id: "new", name: "Trips", plannedMinor: 20_000 }] });
+    expect(budget()!.goals).toEqual([{ id: "1", capMinor: 120_000 }, { id: "2", line: "own", capMinor: 4_000 }]);
+  });
+
+  it("a category somebody planned an amount for in the meantime stays when the cost is undone (WCW-244)", async () => {
+    const { actions, budget, sp } = await setup();
+    actions.setBudget(sp, "EUR", 0, lines);
+    const { added } = actions.addCategories(sp, [{ name: "Garden" }]);
+    actions.setBudget(sp, "EUR", 0, budget()!.categories!.map((c) => (c.id === added[0] ? { ...c, plannedMinor: 7_000 } : c)));
+    actions.removeCategories(sp, added);
+    expect(budget()).toMatchObject({ monthlyMinor: 142_000 });
+    expect(budget()!.categories).toHaveLength(4);
+  });
+
+  it("a category another cost has found its way to stays as well (WCW-244)", async () => {
+    const { actions, budget, sp, cost } = await setup();
+    actions.setBudget(sp, "EUR", 0, lines);
+    const { keys, added } = actions.addCategories(sp, [{ name: "Garden" }]);
+    const other = actions.addExpense(cost("Seeds", 900, keys[0]!));
+    actions.removeCategories(sp, added);
+    expect(budget()!.categories).toHaveLength(4);
+    actions.deleteExpense(other);
+    actions.removeCategories(sp, added);
+    expect(budget()!.categories).toEqual(lines);
+  });
+
+  it("no category without a budget to put it in, and none beyond eight (WCW-244)", async () => {
+    const { actions, budget, sp } = await setup();
+    expect(actions.addCategories(sp, [{ name: "Garden" }])).toEqual({ keys: [null], added: [] });
+    expect(budget()).toBeUndefined();
+    actions.setBudget(sp, "EUR", 0, Array.from({ length: 8 }, (_, i) => ({ id: `l${i}`, name: `Line ${i}`, plannedMinor: 100 })));
+    const before = budget();
+    expect(actions.addCategories(sp, [{ name: "Garden" }])).toEqual({ keys: [null], added: [] });
+    expect(budget()).toBe(before); // nothing to save, nothing to send
   });
 
   it("no goals without a budget", async () => {

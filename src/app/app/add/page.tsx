@@ -20,6 +20,7 @@ import { PageHeader } from "@/components/ui/kit";
 import { momentFeel } from "@/lib/moments";
 import { withMark } from "@/components/ui/MomentMark";
 import { todayISO } from "@/lib/dates";
+import { openReceipt } from "@/lib/receipt";
 import { useAppState } from "@/lib/store";
 
 /**
@@ -73,8 +74,10 @@ function AddInner({ initial, date, title }: { initial: AddKind; date: string; ti
           onDone={(a) => {
             setNonce((n) => n + 1);
             momentFeel(kind);
-            showToast({ body: withMark(kind, a.message) });
             router.push(a.href);
+            const say = () => { showToast({ body: withMark(kind, a.message) }); };
+            if (a.share && a.receipt) openReceipt({ costId: a.receipt }, say);
+            else say();
           }}
         />
       </Card>

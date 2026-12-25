@@ -8,13 +8,15 @@ import type { Currency } from "./domain/money";
 /** One cost, or everything in a space that isn't even yet in one currency. */
 export type ReceiptOf = { costId: string } | { spaceId: string; currency: Currency };
 
-let show: ((of: ReceiptOf) => void) | null = null;
+let show: ((of: ReceiptOf, then?: () => void) => void) | null = null;
 
 /** Called by the place that shows it. */
-export function connectReceipt(fn: ((of: ReceiptOf) => void) | null) {
+export function connectReceipt(fn: typeof show) {
   show = fn;
 }
 
-export function openReceipt(of: ReceiptOf) {
-  show?.(of);
+/** `then`: once it is closed again, or couldn't open. */
+export function openReceipt(of: ReceiptOf, then?: () => void) {
+  if (show) show(of, then);
+  else then?.();
 }

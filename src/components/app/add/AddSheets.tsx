@@ -64,18 +64,23 @@ export default function AddSheets({ step, setStep, opts, nonce }: { step: "pick"
     const elsewhere = !lands && page(here) !== page(a.href);
     // In front of you: on its own list, or on the page that shows it too (the budget).
     const receipt = !elsewhere || opts.stay ? a.receipt : undefined;
-    const dismiss = showToast({
-      body: withMark(kind, a.message),
-      uniqueID: "added",
-      endContent: (
-        <HStack gap={1}>
-          {a.undo && <Button label={tr("Undo")} variant="ghost" size="md" onClick={() => { a.undo?.(); dismiss(); }} />}
-          {/* One thing besides Undo: go to it, or with a split bill in front of you, send its receipt (WCW-228). */}
-          {receipt ? <Button label={tr("Share")} variant="ghost" size="md" onClick={() => { haptic("tap"); openReceipt({ costId: receipt }); }} />
-            : elsewhere && <Button label={tr("View")} variant="ghost" size="md" onClick={() => { dismiss(); router.push(a.href); }} />}
-        </HStack>
-      ),
-    });
+    const say = () => {
+      const dismiss = showToast({
+        body: withMark(kind, a.message),
+        uniqueID: "added",
+        endContent: (
+          <HStack gap={1}>
+            {a.undo && <Button label={tr("Undo")} variant="ghost" size="md" onClick={() => { a.undo?.(); dismiss(); }} />}
+            {/* One thing besides Undo: go to it, or with a split bill in front of you, send its receipt (WCW-228). */}
+            {receipt ? <Button label={tr("Share")} variant="ghost" size="md" onClick={() => { haptic("tap"); openReceipt({ costId: receipt }); }} />
+              : elsewhere && <Button label={tr("View")} variant="ghost" size="md" onClick={() => { dismiss(); router.push(a.href); }} />}
+          </HStack>
+        ),
+      });
+    };
+    // "Add and share the receipt" (WCW-244): the receipt first, and what was added once it is closed.
+    if (a.share && a.receipt) openReceipt({ costId: a.receipt }, say);
+    else say();
   };
   const close = (isOpen: boolean) => { if (!isOpen) { haptic("soft"); setStep(null); } };
   const closeForm = (isOpen: boolean) => { if (!isOpen) setStep(stacked ? "pick" : null); };
@@ -100,22 +105,25 @@ export default function AddSheets({ step, setStep, opts, nonce }: { step: "pick"
           {visibleKinds(prefs).filter((k) => k.wide).map((k) => <WideKind key={k.k} k={k} onPick={() => { haptic("select"); setStackedFor(nonce); setStep(k.k); }} />)}
         </VStack>
       </BottomSheet>
-      {ADD_KINDS.map((k) => (
-        <FormSheet key={k.k} isOpen={step === k.k} onOpenChange={closeForm} label={tr(k.title)} height="hug" padding={4}>
+      {ADD_KINDS.map((k) => {
+        const title = editingKind(opts, k.k) === k.k ? tr(EDIT_TITLE[k.k]) : k.k === "expense" && opts.split ? tr("Split a bill") : tr(k.title);
+        return (
+        <FormSheet key={k.k} isOpen={step === k.k} onOpenChange={closeForm} label={title} height="hug" padding={4}>
           <VStack gap={4}>
             {/* One header everywhere: title, X at the end. A form pushed over "Add something" also
                 gets a back chevron to it; a form opened straight from a screen has nothing behind it. */}
             <HStack gap={2} vAlign="center" hAlign="between">
               <HStack gap={1} vAlign="center">
                 {stacked && step === k.k && <IconButton size="lg" label={tr("Back to all choices")} variant="ghost" icon={<Icon icon="chevronLeft" />} onClick={() => setStep("pick")} />}
-                <Heading level={2}>{editingKind(opts, k.k) === k.k ? tr(EDIT_TITLE[k.k]) : tr(k.title)}</Heading>
+                <Heading level={2}>{title}</Heading>
               </HStack>
               <IconButton size="lg" label={tr("Close")} variant="ghost" icon={<Icon icon={glyph("x")} />} onClick={() => { haptic("soft"); setStep(null); }} />
             </HStack>
             {step === k.k && <AddForm key={nonce} kind={k.k} s={s} opts={opts} onDone={done} />}
           </VStack>
         </FormSheet>
-      ))}
+        );
+      })}
     </>
   );
 }

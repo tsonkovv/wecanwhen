@@ -260,18 +260,44 @@ export function categoryScores(input: {
     .filter((r) => r.id !== OTHER_ID || r.spentMinor > 0);
 }
 
-/** Checks and cleans categories typed by a person: names trimmed and unique, amounts whole minor units, at most 8 (the chart's colours). */
+/** A budget holds this many categories: the chart's colours. */
+export const MAX_LINES = 8;
+const cleanName = (name: string) => name.trim().replace(/\s+/g, " ").slice(0, 40);
+
+/** Checks and cleans categories typed by a person: names trimmed and unique, amounts whole minor units, at most 8. */
 export function cleanCategories(cats: readonly BudgetCategory[]): BudgetCategory[] {
   const seen = new Set<string>();
   const out: BudgetCategory[] = [];
   for (const c of cats) {
-    const name = c.name.trim().replace(/\s+/g, " ").slice(0, 40);
+    const name = cleanName(c.name);
     if (!name || seen.has(fold(name))) continue;
     if (!Number.isSafeInteger(c.plannedMinor) || c.plannedMinor < 0) throw new RangeError("amounts must be non-negative integers");
     seen.add(fold(name));
     out.push({ id: c.id, name, plannedMinor: c.plannedMinor, ...(c.preset && PRESETS.includes(c.preset) ? { preset: c.preset } : {}) });
   }
-  return out.slice(0, 8);
+  return out.slice(0, MAX_LINES);
+}
+
+/** A category made up while adding a cost (WCW-244): what it is called, or which built-in one it is. */
+export interface NewLine { id: string; name: string; preset?: PresetId }
+
+/** The line that is already this one: the same built-in category, or the same name whatever its capitals and accents. */
+export const sameLine = (n: Omit<NewLine, "id">, lines: readonly BudgetCategory[]) => lines.find((c) => (n.preset && c.preset === n.preset) || fold(c.name) === fold(n.name));
+
+/**
+ * The budget's lines with new ones after them, and what a cost remembers of each new one (its
+ * `categoryKey`), in the order they came. Nothing is planned for a new line, so the month's total
+ * stays what it was. One the budget has already is that line. Without a name, or as a ninth: null.
+ */
+export function joinLines(lines: readonly BudgetCategory[], more: readonly NewLine[]): { lines: BudgetCategory[]; keys: (string | null)[] } {
+  const out = [...lines];
+  const keys = more.map((n) => {
+    const name = cleanName(n.name);
+    let line = name ? sameLine({ name, preset: n.preset }, out) : undefined;
+    if (name && !line && out.length < MAX_LINES) out.push((line = { id: n.id, name, plannedMinor: 0, ...(n.preset ? { preset: n.preset } : {}) }));
+    return line ? categoryKey(line) : null;
+  });
+  return { lines: out, keys };
 }
 
 /** An amount to stay under each month (WCW-227), on one line of the budget or on the whole month. What it comes to: ./budgetGoals.ts. */
@@ -306,6 +332,14 @@ export function suggestedPresets(kind: string): PresetId[] {
   if (kind === "household") return ["rent", "bills", "groceries"];
   return ["groceries", "eating", "transport", "fun"];
 }
+
+/** The usual categories a budget doesn't have yet, the ones for its kind of space first. */
+export function missingPresets(lines: readonly { preset?: PresetId }[], kind: string): PresetId[] {
+  return [...new Set([...suggestedPresets(kind), ...PRESETS])].filter((p) => !lines.some((l) => l.preset === p));
+}
+
+/** A name somebody typed that is one of these usual categories' (in the language they see): it is that one then, with the words costs find it by. */
+export const presetNamed = (name: string, among: readonly PresetId[], nameOf: (p: PresetId) => string): PresetId | undefined => among.find((p) => fold(nameOf(p)) === fold(name));
 
 /* ---------------- notes under the headline (WCW-150) ---------------- */
 

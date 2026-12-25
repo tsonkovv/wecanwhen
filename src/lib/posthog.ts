@@ -47,7 +47,7 @@ export function subscribeConsent(fn: () => void): () => void {
 /**
  * A screen can hold the question back while someone is in the middle of something (the partner's
  * 10-second answer on /t, "Keep it" on screen under the result): the card waits, the events of
- * this page wait with it.
+ * this page wait with it, and so do the tips of the app (WCW-243, components/app/Tips.tsx).
  */
 let held = 0;
 export const consentHeld = (): boolean => held > 0;

@@ -2,7 +2,8 @@
 //   1. Every kind in "Add something" can be read back afterwards, on Free, alone and with a partner
 //      (the write-without-read audit: plan, task, shopping, poll, costs, note).
 //   2. Costs: the list, the total and your balance are free; the budget is the only Pro part and sits last.
-//   3. One name ("Costs" / "Výdaje"), a split switch only with two or more people, koruna in Czechia,
+//   3. One name ("Costs" / "Výdaje"), "Split the bill?" starts on Split with others there and on Not
+//      split alone (typing somebody in: e2e/split.cjs), koruna in Czechia,
 //      and adding a cost lands on the list with the new row in view.
 //   BASE_URL=http://localhost:3000 node e2e/costs.cjs     (SCREENSHOT_DIR keeps EN + CS phone pictures)
 const { chromium, devices } = require('playwright');
@@ -39,6 +40,8 @@ async function open(b, opts, st) {
 }
 const saved = (p) => p.evaluate(() => JSON.parse(localStorage.getItem('wcw-data-v1')));
 const sheet = (p) => p.getByRole('dialog').filter({ visible: true }).last();
+const split = (p) => sheet(p).getByRole('group', { name: 'Split the bill?' });
+const chosen = async (p) => (await split(p).getByRole('button', { pressed: true }).innerText()).trim();
 async function pick(p, label, add = 'Add') {
   await p.getByRole('navigation').getByRole('button', { name: add, exact: true }).first().click();
   await p.waitForTimeout(450);
@@ -90,8 +93,7 @@ const KINDS = [
     const p = await open(b, EN, state({ people: ['Robin'] }));
     await pick(p, 'Costs');
     ok(await sheet(p).getByRole('heading', { name: 'Add a cost' }).count() === 1, 'the form is called Add a cost');
-    const split = sheet(p).getByRole('switch', { name: 'Split this cost' });
-    ok(await split.isChecked(), 'two people: the split switch is there, on');
+    ok(await chosen(p) === 'Split', 'two people: “Split the bill?” starts on Split');
     await sheet(p).getByLabel('What for').fill('Dinner');
     await sheet(p).getByLabel('Amount').fill('25,01');
     await shot(p, 'form-en');
@@ -118,8 +120,8 @@ const KINDS = [
     // Not split: only the payer's, no balance moves.
     await p.getByRole('button', { name: 'Add a cost' }).click();
     await p.waitForTimeout(450);
-    await sheet(p).getByRole('switch', { name: 'Split this cost' }).click();
-    ok(await sheet(p).getByRole('group', { name: 'Split equally between' }).count() === 0, 'split off: the questions about splitting go away');
+    await split(p).getByRole('button', { name: 'Not split' }).click();
+    ok(await sheet(p).getByRole('group', { name: 'Split equally between' }).count() === 0, 'not split: the questions about splitting go away');
     await sheet(p).getByLabel('What for').fill('My shoes');
     await sheet(p).getByLabel('Amount').fill('60');
     await sheet(p).locator('button[type=submit]').click();
@@ -127,10 +129,10 @@ const KINDS = [
     const mine = (await saved(p)).expenses.find((x) => x.title === 'My shoes');
     ok(mine.shares.length === 1 && mine.shares[0].memberId === mine.paidBy, 'a cost that is not split belongs to who paid');
     ok(/€85\.01/.test(await sum.innerText()) && /You get back €12\.50/.test(await sum.innerText()), 'the total grows, the balance does not');
-    // Edit brings the switch back as saved.
+    // Editing it brings the answer back as saved.
     await list.getByText('My shoes').click();
     await p.waitForTimeout(450);
-    ok(!(await sheet(p).getByRole('switch', { name: 'Split this cost' }).isChecked()), 'editing it, the switch is still off');
+    ok(await chosen(p) === 'Not split', 'editing it, it is still not split');
     await p.keyboard.press('Escape');
 
     // Today: the cost is there for Free too, and no locked card took its place.
@@ -150,7 +152,7 @@ const KINDS = [
   {
     const p = await open(b, EN, state({ shared: false }));
     await pick(p, 'Costs');
-    ok(await sheet(p).getByRole('switch', { name: 'Split this cost' }).count() === 0 && await sheet(p).getByText('Paid by').count() === 0, 'alone: no split switch, no Paid by');
+    ok(await chosen(p) === 'Not split' && await sheet(p).getByText('Paid by').count() === 0, 'alone: it starts on Not split, and nobody asks who paid');
     await sheet(p).getByLabel('What for').fill('Bus ticket');
     await sheet(p).getByLabel('Amount').fill('3');
     await sheet(p).locator('button[type=submit]').click();

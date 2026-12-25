@@ -20,8 +20,8 @@ const fits = (p) => p.evaluate(() => document.documentElement.scrollWidth <= win
     const p = await ctx.newPage();
     p.on('pageerror', (e) => errors.push(e.message));
     const t = lang === 'en'
-      ? { help: 'Help', search: 'Search help', refundQ: 'Can I get a refund?', cancelQ: 'How do I cancel Pro?', fold: 'unsubscribe', none: 'No answer for that yet', email: 'Email support', settings: 'Space settings', dl: 'Download this space', people: 'People' }
-      : { help: 'Nápověda', search: 'Hledat v nápovědě', refundQ: 'Můžu dostat peníze zpět?', cancelQ: 'Jak zruším Pro?', fold: 'zrusit', none: 'Na tohle zatím odpověď nemáme', email: 'Napsat podpoře', settings: 'Nastavení prostoru', dl: 'Stáhnout tento prostor', people: 'Lidé' };
+      ? { help: 'Help', search: 'Search help', refundQ: 'Can I get a refund?', cancelQ: 'How do I cancel Pro?', fold: 'unsubscribe', splitWords: 'split bill', splitQ: 'How do I split a bill?', none: 'No answer for that yet', email: 'Email support', settings: 'Space settings', dl: 'Download this space', people: 'People' }
+      : { help: 'Nápověda', search: 'Hledat v nápovědě', refundQ: 'Můžu dostat peníze zpět?', cancelQ: 'Jak zruším Pro?', fold: 'zrusit', splitWords: 'rozdelit ucet', splitQ: 'Jak rozdělím účet?', none: 'Na tohle zatím odpověď nemáme', email: 'Napsat podpoře', settings: 'Nastavení prostoru', dl: 'Stáhnout tento prostor', people: 'Lidé' };
 
     // A device with demo data (fictional), then Settings → Help
     await p.goto(B + '/app');
@@ -47,6 +47,10 @@ const fits = (p) => p.evaluate(() => document.documentElement.scrollWidth <= win
     ok(await p.getByTestId('help-pro-cancel').isVisible(), `${lang}: "${t.fold}" finds the cancel answer, opened`);
     if (SHOTS) await p.waitForTimeout(800);
     if (SHOTS) await p.screenshot({ path: `${SHOTS}/help-${lang}-search-390.png`, fullPage: true });
+    // Splitting a bill (WCW-244): Plamen looked for it everywhere, so Help knows it too.
+    await box.fill(t.splitWords);
+    await p.getByText(t.splitQ).waitFor();
+    ok(await p.getByTestId('help-costs-split').isVisible(), `${lang}: "${t.splitWords}" finds how to split a bill, opened`);
     await box.fill('zzqx');
     await p.getByText(t.none).waitFor();
     const mail = await p.getByRole('link', { name: t.email }).first().getAttribute('href');

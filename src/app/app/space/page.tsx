@@ -31,6 +31,7 @@ import { Text } from "@astryxdesign/core/Text";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import { VStack } from "@astryxdesign/core/VStack";
 import { AccountSection } from "@/components/app/AccountSection";
+import { SplitBillButton } from "@/components/app/add/SplitBillButton";
 import { useAdd } from "@/components/app/add/AddSheet";
 import { SpaceBadge } from "@/components/app/SpaceBadge";
 import { ProStatusLine } from "@/components/app/ProStatusLine";
@@ -619,7 +620,10 @@ function Money({ s, sp }: { s: State; sp: Space }) {
   return (
     <>
       {expenses.length > 0 && <CostsSummary expenses={expenses} settlements={settlements} alone={alone} pay={two ? (x) => <>{payButtons(x)}{shareAll(x.currency)}</> : undefined} onSettle={showSettling} />}
-      <Button variant="primary" size="lg" width="100%" label={tr("Add a cost")} icon={<Icon icon={glyph("plus")} />} onClick={() => add("expense", { spaceId: sp.id, inSpace: true })} />
+      <VStack gap={2}>
+        <Button variant="primary" size="lg" width="100%" label={tr("Add a cost")} icon={<Icon icon={glyph("plus")} />} onClick={() => add("expense", { spaceId: sp.id, inSpace: true })} />
+        <SplitBillButton sp={sp} />
+      </VStack>
       {COSTS_TOGETHER && <PlanCostCard s={s} sp={sp} />}
       {budgetFirst && <BudgetGlance s={s} sp={sp} place="space" />}
       {expenses.length === 0 && (

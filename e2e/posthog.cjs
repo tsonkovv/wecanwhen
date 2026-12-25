@@ -293,6 +293,24 @@ async function sent(P, event) {
       await signIn.waitFor();
       await settle(k, 900);
       ok(!(await card.count()), `${lang} ${w}x${h}: no analytics question over the sign-in where you invite`);
+      if (w === 390 && lang === 'en') {
+        // WCW-243: one thing at a time. A tip waits while the question is open (on a small phone it lay over both answers).
+        const list = await k.evaluate(() => {
+          const d = JSON.parse(localStorage.getItem('wcw-data-v1')), sp = d.spaces.find((x) => x.kind !== 'personal');
+          for (const [i, title] of ['Milk', 'Bread', 'Eggs'].entries()) d.shopping.push({ id: `tip-${i}`, spaceId: sp.id, title, done: false, createdAt: Date.now() + i, addedBy: 'me' });
+          localStorage.setItem('wcw-data-v1', JSON.stringify(d));
+          localStorage.setItem('wcw-tips', JSON.stringify({ seen: [], tried: [], lastAt: 0, off: false }));
+          return `/app/space?id=${sp.id}&tab=shopping`;
+        });
+        await k.goto(B + list);
+        await card.waitFor();
+        await k.locator('[data-hold-key]').first().waitFor();
+        await settle(k, 3500);
+        ok(!(await k.locator('.tip-card').count()), 'no tip while the analytics question is open');
+        await card.getByRole('button', { name: 'No thanks' }).click();
+        await k.locator('.tip-card').waitFor({ timeout: 10000 });
+        ok(true, 'and it comes once the question is answered');
+      }
       await K.close();
     }
     // WCW-242 (live check of 0.7.2): the sender opens what came back. On a phone of 320 px the question covered the
@@ -306,6 +324,9 @@ async function sent(P, event) {
       await A.p.getByLabel('Your name').fill('Ana');
       await A.p.getByRole('button', { name: 'Get my link' }).click();
       await A.p.getByRole('button', { name: 'Send the link' }).waitFor();
+      // The router writes the address once more just after the link is made (about 15 ms). An answer opened
+      // before that was put back to the own link: open it at a person's pace.
+      await settle(A.p);
       for (const way of ['the same tab', 'a new page']) {
         if (way === 'a new page') await A.p.goto('about:blank');
         await A.p.goto(back);
