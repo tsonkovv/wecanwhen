@@ -103,7 +103,7 @@ function FindTime({ carried }: { carried: { from: string | null; best: number | 
   const week = weekAt < today ? today : weekAt; // left open overnight, the seven days move on (WCW-251)
   const [minHours, setMinHours] = useState(2);
   const [editing, setEditing] = useState<{ memberId: string; date: string } | null>(null);
-  const [planning, setPlanning] = useState<CandidateWindow | null>(null);
+  const [planning, setPlanning] = useState<Offer | null>(null);
   const [planTitle, setPlanTitle] = useState("");
   // A week kept from a link knows what it is for already, until that is planned (WCW-249).
   const [idea, setIdea] = useState(keptIdea);
@@ -209,7 +209,7 @@ function FindTime({ carried }: { carried: { from: string | null; best: number | 
             value={isPicked(w)}
             onChange={(on) => setPick(w, on)}
           />
-          <span className="no-shrink"><Button variant={w.kind === "confirmed" ? "primary" : "secondary"} size="md" label={tr("Plan")} onClick={() => setPlanning({ ...w, start: startAt })} /></span>
+          <span className="no-shrink"><Button variant={w.kind === "confirmed" ? "primary" : "secondary"} size="md" label={tr("Plan")} onClick={() => setPlanning({ start: startAt, end: w.end, within: w })} /></span>
         </HStack>
         {/* Simplify item 6 (WCW-185): why it's the best bet and the what-if live on the best card, not as two more doors below. */}
         {SIMPLIFY && pro && keyOf(w) === bestKey && (
@@ -356,7 +356,7 @@ function FindTime({ carried }: { carried: { from: string | null; best: number | 
 
       {COSTS_TOGETHER && confirmed.length > 0 && space.members.length > 1 && (() => {
         const w = confirmed.find((x) => keyOf(x) === bestKey) ?? confirmed[0];
-        return <AffordableIdeas w={w} people={space.members.length} currency={spaceCurrency(s.expenses, space.id, s.profile.currency)} onPick={(title, start, end) => { setPlanTitle(title); setPlanning({ ...w, start, end }); }} />;
+        return <AffordableIdeas w={w} people={space.members.length} currency={spaceCurrency(s.expenses, space.id, s.profile.currency)} onPick={(title, start, end) => { setPlanTitle(title); setPlanning({ start, end, within: w }); }} />;
       })()}
 
       {possible.length > 0 && (
@@ -381,7 +381,7 @@ function FindTime({ carried }: { carried: { from: string | null; best: number | 
               space={space}
               days={days}
               who={who}
-              onPlan={(title, start, end) => { setPlanTitle(title); setPlanning({ start, end, kind: "confirmed", unknownParticipants: [] }); }}
+              onPlan={(title, start, end, within) => { setPlanTitle(title); setPlanning({ start, end, within }); }}
             />
           </Card>
         </VStack>
@@ -520,17 +520,20 @@ function pollWithUndo(showToast: ReturnType<typeof useToast>, id: string, view: 
   });
 }
 
-function PlanForm({ s, spaceId, w, initialTitle = "", onSubmit }: { s: State; spaceId: string; w: CandidateWindow; initialTitle?: string; onSubmit: (title: string, start: number, end: number) => void }) {
+/** Hours to plan, and the free ones they were suggested in: those can be longer on both sides. */
+interface Offer { start: number; end: number; within: { start: number; end: number } }
+
+function PlanForm({ s, spaceId, w, initialTitle = "", onSubmit }: { s: State; spaceId: string; w: Offer; initialTitle?: string; onSubmit: (title: string, start: number, end: number) => void }) {
   const [title, setTitle] = useState(initialTitle);
   const [from, setFrom] = useState(hhmmFromMs(w.start));
   const [to, setTo] = useState(hhmmFromMs(Math.min(w.end, w.start + 2 * 3_600_000)));
   const [endPicked, setEndPicked] = useState(false);
   const [err, setErr] = useState("");
-  const iso = dayInside(w, from), after = iso !== isoFromMs(w.start);
+  const iso = dayInside(w.within, from, w.start), after = iso !== isoFromMs(w.start);
   // The offered hours are open; moved ones may run into a plan (WCW-247). Nothing to say while the end is before the start.
   const iv = intervalFrom(iso, from, to);
   // Hours that were offered can be planned to their end, also when that is in the morning. Moving only From past To means no such night (WCW-251).
-  const early = endsTooEarly(from, to) && !(endPicked && iv.end <= w.end && iv.end - iv.start <= LONGEST_NIGHT * 3_600_000);
+  const early = endsTooEarly(from, to) && !(endPicked && iv.end <= w.within.end && iv.end - iv.start <= LONGEST_NIGHT * 3_600_000);
   const over = early ? [] : plansDuring(s, spaceId, iv.start, iv.end);
   return (
     <form

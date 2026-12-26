@@ -559,8 +559,16 @@ async function night(b) {
   await change.getByRole('button', { name: 'Save' }).click();
   await change.waitFor({ state: 'hidden' });
   ok((await plans(P)).join() === 'Night train 2026-12-29 18:00-06:00', 'a new name for it is saved, its hours stay');
+  await row.getByRole('button', { name: 'More for Night train' }).or(p.getByRole('button', { name: 'More for Night train' })).first().click();
+  await p.getByRole('menuitem', { name: 'Edit' }).click();
+  await change.getByRole('button', { name: 'Evening', exact: true }).click();
+  await typeIn(change, 'From', '20:00');
+  await typeIn(change, 'To', '08:00');
+  await change.getByRole('button', { name: 'Save' }).click();
+  await change.waitFor({ state: 'hidden' });
+  ok((await plans(P)).join() === 'Night train 2026-12-29 20:00-08:00', 'a time chip tapped on the way doesn’t stop the night from being put back');
   // A poll over a free weekend can make a plan of two nights.
-  await p.evaluate(() => { const s = JSON.parse(localStorage.getItem('wcw-data-v1')); s.events[0].end = new Date('2026-12-31T18:00:00+01:00').getTime(); localStorage.setItem('wcw-data-v1', JSON.stringify(s)); });
+  await p.evaluate(() => { const s = JSON.parse(localStorage.getItem('wcw-data-v1')); s.events[0].start = new Date('2026-12-29T18:00:00+01:00').getTime(); s.events[0].end = new Date('2026-12-31T18:00:00+01:00').getTime(); localStorage.setItem('wcw-data-v1', JSON.stringify(s)); });
   await p.reload();
   await p.getByRole('listitem').filter({ hasText: 'Night train' }).first().getByRole('button', { name: 'More for Night train' }).click();
   await p.getByRole('menuitem', { name: 'Edit' }).click();

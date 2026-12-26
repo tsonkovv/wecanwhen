@@ -181,7 +181,7 @@ function EventForm({ s, opts, onDone }: FormProps) {
   const from = pick.from ?? q.from ?? fallback.from;
   const to = pick.to ?? q.to ?? fallback.to;
   const title = (q.title || line).trim();
-  // A plan over midnight keeps the day it ends on; a time chip means its own hours (WCW-251).
+  // A plan over midnight keeps the day it ends on; on one of a day and more a time chip means its own hours (WCW-251).
   const [oneDay, setOneDay] = useState(false);
   const moved = useMemo(() => (allDay || oneDay || !editing || editing.allDay ? undefined : movedPlan(editing, date, from, to)), [allDay, oneDay, editing, date, from, to]);
   const days = moved && moved.end - moved.start >= 24 * 3_600_000 ? moved : undefined;
@@ -273,7 +273,7 @@ function EventForm({ s, opts, onDone }: FormProps) {
         <ChipStrip>
           <HStack gap={2} role="group" aria-label={tr("Quick times")}>
           {slotChips.map((c) => (
-            <ToggleButton key={c.label} label={tr(c.label)} isPressed={!allDay && !days && from === c.from && to === c.to} onPressedChange={() => { haptic("tap"); setOneDay(true); setPick((p) => ({ ...p, from: c.from, to: c.to, allDay: false })); }} />
+            <ToggleButton key={c.label} label={tr(c.label)} isPressed={!allDay && !days && from === c.from && to === c.to} onPressedChange={() => { haptic("tap"); if (days) setOneDay(true); setPick((p) => ({ ...p, from: c.from, to: c.to, allDay: false })); }} />
           ))}
           <ToggleButton label={tr("All day")} isPressed={allDay} onPressedChange={(on) => { haptic("tap"); setPick((p) => ({ ...p, allDay: on })); }} />
           </HStack>

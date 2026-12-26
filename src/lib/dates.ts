@@ -101,9 +101,10 @@ export function movedPlan(was: { start: number; end: number }, iso: string, from
 /**
  * The day of a start picked for hours that are offered (WCW-251): 0:30 for an evening that is free until 6:00 is
  * after midnight, not the night before. One a little before the offered hours stays on their day.
+ * `at`: the start that was suggested, which can lie well inside them.
  */
-export function dayInside(w: { start: number; end: number }, from: string): string {
-  const iso = isoFromMs(w.start), next = addDays(iso, 1);
+export function dayInside(w: { start: number; end: number }, from: string, at = w.start): string {
+  const iso = isoFromMs(at), next = addDays(iso, 1);
   return w.start - atLocal(iso, from) > 6 * 3_600_000 && atLocal(next, from) < w.end ? next : iso;
 }
 

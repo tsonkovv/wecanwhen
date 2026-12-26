@@ -99,6 +99,9 @@ const THIRD = {
     await tap(A.p, 'Show our overlap');
     await A.p.locator('.ft-keep').waitFor();
     ok(await get(A.p, 'wcw-together-name') === 'Ana', 'Ben answers on Ana’s phone before she does: the phone stays Ana’s');
+    await A.p.reload();
+    await A.p.locator('.ft-keep').waitFor();
+    ok(await A.p.getByText('The others can’t see this until you send it back.').isVisible(), 'and after a reload his answer is still there to be sent');
     await A.ctx.close();
   },
   // An answer in progress belongs to its link.

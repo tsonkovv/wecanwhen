@@ -31,7 +31,7 @@ const LABEL_MIN_MS = 3 * 3_600_000;
  * Day timeline (WCW-062): everyone's day on one track, 06:00 to 06:00, with the
  * stretches where all are free marked on top. Pick what you'd do, tap a gap, plan it.
  */
-export function DayTimeline({ s, space, days, who, onPlan }: { s: State; space: Space; days: string[]; who: (id: string) => string; onPlan: (title: string, start: number, end: number) => void }) {
+export function DayTimeline({ s, space, days, who, onPlan }: { s: State; space: Space; days: string[]; who: (id: string) => string; onPlan: (title: string, start: number, end: number, within: { start: number; end: number }) => void }) {
   useI18n();
   const pro = useEntitledSpaces();
   const [day, setDay] = useState(days[0]);
@@ -51,7 +51,7 @@ export function DayTimeline({ s, space, days, who, onPlan }: { s: State; space: 
   const h = Math.floor(act.minutes / 60);
   const needs = act.minutes % 60 ? tr("{h}½ hours", { h }) : act.minutes === 60 ? tr("an hour") : tr("{h} hours", { h });
   const none = act.minutes >= 120 ? tr("{h} hours", { h }) : act.minutes === 90 ? tr("hour and a half") : tr("hour");
-  const plan = (g: Gap) => onPlan(what, g.start, Math.min(g.end, g.start + act.minutes * 60_000));
+  const plan = (g: Gap) => onPlan(what, g.start, Math.min(g.end, g.start + act.minutes * 60_000), g);
 
   return (
     <VStack gap={3}>
