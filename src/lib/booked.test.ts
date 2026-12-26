@@ -5,9 +5,10 @@ import { describe, expect, it } from "vitest";
 import { atLocal, hhmmFromMs, intervalFrom, isoFromMs } from "./dates";
 import { nextTogether } from "./countdown";
 import { dayMarks } from "./dayMarks";
-import { plansDuring, recoveryOf, participantsFor, weekPlan } from "./plan";
+import { plansDuring, recoveryOf, participantsFor, sameWindow, takenByPlans, weekPlan } from "./plan";
 import { bestBetFor, clashes } from "./rescue";
 import { gapsTogether } from "./timeline";
+import { simulate } from "./whatIf";
 import type { Answer } from "./domain/whosIn";
 import type { AvailabilityEntry, CalEvent, Space, State } from "./store";
 
@@ -102,5 +103,49 @@ describe("what a new plan would lie over (WCW-247)", () => {
     const e = s.events[0];
     expect(over(s, "18:00", "21:00", e.id)).toEqual([]);
     expect(over(state([plan("Dinner", "18:00", "20:00", { rsvp: { me: "no", p: "no" } })]), "18:00", "20:00")).toEqual([]);
+  });
+});
+
+describe("a shift over a booked evening costs that evening (WCW-251)", () => {
+  const evening = [free("me", WED, "18:00", "22:00"), free("p", WED, "18:00", "22:00")];
+  const lost = (events: CalEvent[]) => simulate(state(events, evening), us, { kind: "extra", ...intervalFrom(WED, "17:00", "23:00") }, 2, NOW).lost.map((w) => `${isoFromMs(w.start)} ${hhmmFromMs(w.start)}-${hhmmFromMs(w.end)}`);
+
+  it("the dinner you both go to is time together too", () => {
+    expect(lost([])).toEqual([`${WED} 18:00-22:00`]);
+    expect(lost([plan("Dinner", "18:00", "21:30", { rsvp: { me: "going", p: "going" } })])).toEqual([`${WED} 18:00-22:00`]);
+    expect(lost([plan("Dinner", "18:00", "20:00")])).toEqual([`${WED} 18:00-22:00`]);
+  });
+  it("what my own plan elsewhere takes was never time together", () => {
+    expect(lost([plan("Gym", "18:00", "19:00", { spaceId: "own" })])).toEqual([`${WED} 19:00-22:00`]);
+  });
+});
+
+describe("times ticked for a poll (WCW-251)", () => {
+  const windows = (s: State, now = NOW) => weekPlan(s, us, "2026-12-26", 2, undefined, now).flatMap((d) => d.windows);
+  const today = [free("me", "2026-12-26", "15:00", "20:00"), free("p", "2026-12-26", "15:00", "20:00")];
+
+  it("a time a plan was put in is not the one that was ticked", () => {
+    const [ticked] = windows(state([]));
+    expect(windows(state([])).some((w) => sameWindow(ticked, w, NOW))).toBe(true);
+    expect(windows(state([plan("Dinner", "18:00", "20:00")])).some((w) => sameWindow(ticked, w, NOW))).toBe(false);
+  });
+  it("one that is running stays ticked while its first quarter hours go by, not when a plan takes them", () => {
+    const [ticked] = windows(state([], today));
+    const later = atLocal("2026-12-26", "16:10");
+    expect(windows(state([], today), later).map((w) => [hhmmFromMs(w.start), sameWindow(ticked, w, later)])).toEqual([["16:15", true]]);
+    expect(windows(state([plan("Walk", "16:00", "17:00", {}, "2026-12-26")], today), later).map((w) => [hhmmFromMs(w.start), sameWindow(ticked, w, later)])).toEqual([["17:00", false]]);
+  });
+});
+
+describe("why there is no time together (WCW-251)", () => {
+  const evening = [free("me", WED, "18:00", "20:00"), free("p", WED, "18:00", "20:00")];
+  const taken = (events: CalEvent[], availability = evening, now = NOW) => takenByPlans(state(events, availability), us, "2026-12-26", 2, now);
+
+  it("it is taken by a plan, or there was none", () => {
+    expect(taken([plan("Dinner", "18:00", "20:00")])).toBe(true);
+    expect(taken([plan("Dinner", "18:00", "20:00")], [free("me"), free("p", WED, "18:00", "00:00", "busy")])).toBe(false);
+  });
+  it("a time that has passed isn't the reason", () => {
+    expect(taken([plan("Dinner", "18:00", "20:00")], evening, atLocal(WED, "21:00"))).toBe(false);
   });
 });

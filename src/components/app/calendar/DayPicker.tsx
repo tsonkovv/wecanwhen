@@ -29,6 +29,8 @@ import "./calendar.css";
 
 type Props = {
   s: State;
+  /** The clock: "everyone's free" goes when that time has passed. */
+  now: number;
   today: string;
   selected: string;
   onSelect: (day: string) => void;
@@ -38,7 +40,7 @@ type Props = {
 
 const daysOf = (page: string): string[] => (page.length === 7 ? monthGrid(page, 1).filter((d): d is string => !!d) : weekDays(page));
 
-export function DayPicker({ s, today, selected, onSelect, shiftOn }: Props) {
+export function DayPicker({ s, now, today, selected, onSelect, shiftOn }: Props) {
   const { tr } = useI18n();
   const prefs = usePrefs();
   const first = weekStartDay(prefs);
@@ -79,7 +81,7 @@ export function DayPicker({ s, today, selected, onSelect, shiftOn }: Props) {
         <div id={id} ref={box} className="days-box">
           <Pager key={month ? "month" : "week"} id={page} before={next(-1)} after={next(1)} onSwipe={go}>
             {(p, live) => (
-              <Days key={p} s={s} page={p} first={first} today={today} on={live ? selected : left?.page === p ? left.day : opensOn(p)} onSelect={onSelect} shiftOn={shiftOn} />
+              <Days key={p} s={s} now={now} page={p} first={first} today={today} on={live ? selected : left?.page === p ? left.day : opensOn(p)} onSelect={onSelect} shiftOn={shiftOn} />
             )}
           </Pager>
         </div>
@@ -95,11 +97,11 @@ export function DayPicker({ s, today, selected, onSelect, shiftOn }: Props) {
 }
 
 /** One page of days, with what its marks mean under it: only the marks that are on it. */
-function Days({ s, page, first, today, on, onSelect, shiftOn }: Pick<Props, "s" | "today" | "onSelect" | "shiftOn"> & { page: string; first: 0 | 1 | 6; on: string }) {
+function Days({ s, now, page, first, today, on, onSelect, shiftOn }: Pick<Props, "s" | "now" | "today" | "onSelect" | "shiftOn"> & { page: string; first: 0 | 1 | 6; on: string }) {
   const { tr, trn } = useI18n();
   const month = page.length === 7;
   const days = useMemo(() => daysOf(page), [page]);
-  const marks = useMemo(() => dayMarks(s, days), [s, days]);
+  const marks = useMemo(() => dayMarks(s, days, now), [s, days, now]);
   const has = { plans: false, todos: false, together: false };
   for (const m of marks.values()) { has.plans ||= m.plans > 0; has.todos ||= m.todos > 0; has.together ||= m.together; }
   const lead = month ? weekDays(startOfWeek(days[0], first)).indexOf(days[0]) : 0;

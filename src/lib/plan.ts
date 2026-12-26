@@ -78,6 +78,16 @@ export interface DayPlan {
   confirmed?: CandidateWindow & { cut?: boolean };
 }
 
+/** "Now" for a time that is running: rounded up to the next quarter hour, so it reads as 8:45, not 8:38. */
+const nextQuarter = (now: number) => Math.ceil(now / 900_000) * 900_000;
+
+/**
+ * Whether `w` is still the time that was ticked for a poll (WCW-251). A plan put in it makes it another
+ * time; one that is running only starts a quarter later with every quarter hour that passes.
+ */
+export const sameWindow = (ticked: CandidateWindow, w: CandidateWindow, now: number) =>
+  ticked.kind === w.kind && (ticked.start === w.start || (ticked.end === w.end && ticked.start < w.start && w.start === nextQuarter(now)));
+
 /** Local hour of an instant, with minutes as a fraction (device clock). */
 export const localHour = (ms: number) => { const d = new Date(ms); return d.getHours() + d.getMinutes() / 60; };
 
@@ -110,11 +120,9 @@ export function weekPlan(s: State, space: Space, weekStart: string, minHours: nu
   // window already running at the week's first midnight is seen whole (then dropped below).
   const rangeEnd = dayBounds(isoFromMs(weekEnd)).rangeEnd;
   const lookBack = dayBounds(addDays(days[0], -1)).rangeStart;
-  // Never suggest the past. "Now" is rounded up to the next quarter hour, so a
-  // window that starts now keeps the same start (and the same tick on the Find
-  // time page) from one render to the next, and reads as 8:45, not 8:38.
-  const QUARTER = 15 * 60_000;
-  const rangeStart = Math.max(lookBack, Math.min(Math.ceil(now / QUARTER) * QUARTER, weekEnd));
+  // Never suggest the past. "Now" is rounded up, so a window that starts now keeps
+  // the same start from one render to the next.
+  const rangeStart = Math.max(lookBack, Math.min(nextQuarter(now), weekEnd));
   const minMs = minHours * 3_600_000;
   // Sleep after a night shift is never offered (roadmap B1): those hours are cut out of every window.
   const all = ps.length < 2 && space.kind !== "personal"
@@ -126,6 +134,10 @@ export function weekPlan(s: State, space: Space, weekStart: string, minHours: nu
     return { date, windows, confirmed: windows.find((w) => w.kind === "confirmed") };
   });
 }
+
+/** For a week with nothing left that everybody shares: is that because plans are in it (WCW-251)? */
+export const takenByPlans = (s: State, space: Space, weekStart: string, minHours: number, now = Date.now()) =>
+  weekPlan({ ...s, events: [] }, space, weekStart, minHours, undefined, now).some((d) => d.confirmed);
 
 /** Next confirmed shared window across shared spaces in scope, within 14 days. */
 export function nextSharedTime(s: State): { space: Space; window: CandidateWindow } | null {

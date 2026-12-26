@@ -355,6 +355,8 @@
   "No {hours} h overlap yet": "Още няма общи {hours} ч",
   "Fill in the question-mark squares above. Unknown never counts as free.": "Попълни квадратчетата с въпросителен знак горе. Неизвестното никога не се брои за свободно.",
   "Nobody is free at the same time on these days. Try a shorter length or the next week.": "В тези дни никой не е свободен по едно и също време. Опитай с по-кратко време или следващата седмица.",
+  "The time you share is already planned": "Общото ви време вече е планирано",
+  "Try a shorter length or the next week.": "Опитай с по-кратко време или следващата седмица.",
   "Possible, not confirmed": "Възможно, непотвърдено",
   "Day by day": "Ден по ден",
   "Pick one more time for a poll": "Избери още един час за анкета",

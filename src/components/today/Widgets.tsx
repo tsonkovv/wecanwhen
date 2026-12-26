@@ -6,7 +6,7 @@
  */
 import { RollingNumber } from "@/components/ui/RollingNumber";
 import { votesHidden } from "@/lib/domain/pollEdit";
-import { useState, type ReactNode } from "react";
+import { useMemo, type ReactNode } from "react";
 import { nextTogether } from "@/lib/countdown";
 import { Countdown, NextRow } from "./Countdown";
 import { Badge } from "@astryxdesign/core/Badge";
@@ -67,9 +67,10 @@ const Section = ({ id, title, action, children }: { id: string; title: string; a
 function NextTime({ s, now }: WidgetCtx) {
   const add = useAdd();
   // Roadmap A3: a countdown to the next plan or free time together comes first.
-  const [together] = useState(() => nextTogether(s, now));
+  // Read again with every change to the calendar: a plan just made here is the answer now, not the same offer again (WCW-251).
+  const together = useMemo(() => nextTogether(s, now), [s, now]);
   const next = nextSharedTime(s);
-  if (together) return <Countdown s={s} now={now} />;
+  if (together) return <Countdown t={together} now={now} />;
   const sharedSpaces = s.spaces.filter((x) => x.kind !== "personal");
   if (next) {
     const { window: w, space } = next;
@@ -120,13 +121,15 @@ function Tonight({ s, now }: WidgetCtx) {
   const t = tonight(s, now);
   if (!t.people.length) return null;
   const free = t.people.filter((p) => p.status === "free").length;
+  // Planned with somebody already: their row says what, and there is nothing to add about nobody being free (WCW-251).
+  const planned = t.people.find((p) => p.plan)?.plan;
   const total = t.people.length;
   const summary = t.tomorrow
     ? (free === 0 ? tr("Nobody has marked tomorrow evening free yet.") : free === total ? tr("Everyone is free tomorrow evening.") : trn(total, "{free} of {n} free tomorrow evening.", "{free} of {n} free tomorrow evening.", { free }))
     : (free === 0 ? tr("Nobody has marked tonight free yet.") : free === total ? tr("Everyone is free tonight.") : trn(total, "{free} of {n} free tonight.", "{free} of {n} free tonight.", { free }));
   return (
     <Section id="tonight" title={t.tomorrow ? tr("Tomorrow evening") : tr("Tonight")}>
-      <Text color="secondary">{summary}</Text>
+      {(free > 0 || !planned) && <Text color="secondary">{summary}</Text>}
       <Card padding={0}>
         <List hasDividers aria-label={t.tomorrow ? tr("Who’s free tomorrow evening") : tr("Who’s free tonight")}>
           {t.people.slice(0, 6).map((p) => (
@@ -134,7 +137,8 @@ function Tonight({ s, now }: WidgetCtx) {
               key={p.key}
               startContent={<Face s={s} id={p.memberId} size="md" tooltip={false} />}
               label={<Text weight="semibold">{p.name}</Text>}
-              endContent={<Badge variant={EVENING_BADGE[p.status]} label={tr(EVENING_LABEL[p.status])} />}
+              description={p.plan ? metaLine(`${p.plan.title} · ${fmtTimeRange(p.plan.start, p.plan.end)}`) : undefined}
+              endContent={p.plan ? undefined : <Badge variant={EVENING_BADGE[p.status]} label={tr(EVENING_LABEL[p.status])} />}
             />
           ))}
         </List>
@@ -142,6 +146,7 @@ function Tonight({ s, now }: WidgetCtx) {
       <HStack gap={2} wrap="wrap">
         {free > 0 && t.spaceId
           ? <Button variant="primary" label={t.tomorrow ? tr("Plan tomorrow") : tr("Plan tonight")} icon={<Icon icon={glyph("plus")} />} onClick={() => add("event", { date: t.day, spaceId: t.spaceId! })} />
+          : planned ? <Button variant="secondary" label={tr("Open plan")} href={`/app/calendar?date=${isoFromMs(planned.start)}`} />
           : <Button variant="secondary" label={tr("Mark free times")} href="/app/find-time" />}
       </HStack>
     </Section>

@@ -82,6 +82,9 @@ export function intervalFrom(iso: string, from: string, to: string) {
   return { start, end };
 }
 
+/** An end no plan can have: at or before its start, unless it is the small hours after it. The same for every plan form (WCW-251). */
+export const endsTooEarly = (from: string, to: string) => to <= from && !(to < "06:00");
+
 /** Dates follow the app language (./i18n), in the phone's regional style when it matches. */
 const L = () => formatLocale();
 
