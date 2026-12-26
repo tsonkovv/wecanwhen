@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { atLocal } from "./dates";
 import { emptyWeek, isOver, marksOf, spanDays, verdict, withMarks, type Person, type Together } from "./domain/together";
-import { ahead, blockRange, datesOf, endedBlocks, namesLine, personIntervals, topWindows, windowLabel, windowTimes } from "./together";
+import { ahead, blockRange, datesOf, endedBlocks, lastAhead, namesLine, personIntervals, topWindows, untilWindow, windowLabel, windowTimes } from "./together";
 import { sharedBlocks } from "./domain/together";
 import { chipBlocks, chipsFor } from "./domain/answerChips";
 import { isNightShift } from "./domain/recovery";
@@ -69,6 +69,29 @@ describe("labels", () => {
     expect(windowLabel(spanDays(w), { first: 2, last: 3, blocks: 2 })).toBe("Mon evening → night");
     expect(windowLabel(spanDays(w), { first: 3, last: 4, blocks: 2 })).toBe("Mon night → Tue morning");
   }));
+  it("a week that hasn't started is named with its dates, so Sunday isn't tomorrow (WCW-251)", () => run("Europe/Prague", () => {
+    const next = spanDays("2027-01-02"); // Saturday; seen on Saturday 26 December
+    const sat = atLocal("2026-12-26", "10:00");
+    expect(windowLabel(next, { first: 6, last: 6, blocks: 1 }, sat)).toBe("Sun Jan 3 evening");
+    expect(windowLabel(next, { first: 6, last: 8, blocks: 3 }, sat)).toBe("Sun Jan 3 evening → Mon Jan 4 morning");
+    // On Sunday the 27th, "Sun evening" would be tonight.
+    expect(windowLabel(next, { first: 6, last: 6, blocks: 1 }, atLocal("2026-12-27", "10:00"))).toBe("Sun Jan 3 evening");
+    // Once it runs, the weekday is enough, as in any other week.
+    expect(windowLabel(next, { first: 6, last: 6, blocks: 1 }, atLocal("2027-01-02", "09:00"))).toBe("Sun evening");
+  }));
+  it("a night belongs to the evening before it, also in how far off it is (WCW-251)", () => run("Europe/Prague", () => {
+    const days = spanDays("2026-12-31"); // Thursday
+    const night = (d: number) => ({ first: d * 4 + 3, last: d * 4 + 3, blocks: 1 });
+    expect(untilWindow(days, night(0), atLocal("2026-12-31", "23:20"))).toBe("In 40 minutes");
+    expect(untilWindow(days, night(0), atLocal("2026-12-31", "20:00"))).toBe("In 4 hours");
+    expect(untilWindow(days, night(0), atLocal("2026-12-31", "14:00"))).toBe("Later today");
+    expect(untilWindow(days, night(0), atLocal("2027-01-01", "00:30"))).toBe("Right now");
+    expect(untilWindow(days, night(1), atLocal("2026-12-31", "14:00"))).toBe("Tomorrow");
+    expect(untilWindow(days, night(2), atLocal("2026-12-31", "14:00"))).toBe("In 2 days");
+    // The other parts of a day are what they were.
+    expect(untilWindow(days, { first: 6, last: 7, blocks: 2 }, atLocal("2026-12-31", "23:20"))).toBe("Tomorrow");
+    expect(untilWindow(days, { first: 2, last: 3, blocks: 2 }, atLocal("2026-12-31", "10:00"))).toBe("Later today");
+  }));
   it("joins names for the card", () => {
     const t = (n: number): Together => ({ v: 1, week: "2027-05-10", people: Array.from({ length: n }, (_, i) => person(["Alex", "Sam", "Robin", "Kim", "Jo"][i], [])) });
     expect(namesLine(t(2))).toBe("Alex & Sam");
@@ -120,6 +143,17 @@ describe("times that are over", () => {
     const w = topWindows(sharedBlocks(both([1, 2]).people), 1, days)[0];
     expect(windowTimes(days, w, at(SAT, "09:00"))).toEqual({ start: at(SAT, "12:00"), end: at("2026-12-27", "00:00") });
     expect(windowTimes(days, w, at(SAT, "15:32"))).toEqual({ start: at(SAT, "15:45"), end: at("2026-12-27", "00:00") });
+  }));
+
+  it("a link works until its last marked time, not until its last day (WCW-251)", () => run("Europe/Prague", () => {
+    const one = (blocks: number[]): Together => ({ v: 1, week: SAT, people: [person("Ana", blocks)] });
+    expect(lastAhead(one([2]), at(SAT, "10:00"))).toBe(SAT);
+    expect(lastAhead(one([2]), at("2026-12-27", "11:00"))).toBeNull();
+    expect(lastAhead(one([2, 14]), at(SAT, "10:00"))).toBe("2026-12-29");
+    // Saturday's night is Saturday's until six in the morning.
+    expect(lastAhead(one([3]), at("2026-12-27", "02:00"))).toBe(SAT);
+    // In an answered link, everybody's times count.
+    expect(lastAhead({ ...one([2]), people: [person("Ana", [2]), person("Sam", [6])] }, at("2026-12-27", "11:00"))).toBe("2026-12-27");
   }));
 
   it("the link itself keeps every time: only what is shown changes", () => run("Europe/Prague", () => {
