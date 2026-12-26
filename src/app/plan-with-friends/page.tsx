@@ -23,6 +23,10 @@ export default function PlanWithFriends() {
           <Link href="/t" className="lp-btn">Make a free-time link</Link>
           <Link prefetch={false} href="/app?for=friends" className="lp-btn lp-btn-ghost">Plan with your group</Link>
         </div>
+        <p className="lp-lead">
+          <strong>No date yet?</strong> The link shows when everyone is free. <strong>A few dates to choose from?</strong>{" "}
+          Start a poll with your group.
+        </p>
         <div className="lp-intro-pic">
           <PollCard
             label="A poll in WeCanWhen: Weekend dinner? Saturday 19:00 leads with 4 votes, Sunday 19:00 has 2, Sunday 13:00 has 1. It closes on Friday."
@@ -37,7 +41,14 @@ export default function PlanWithFriends() {
       </section>
       <section>
         <h2>Then turn it into a plan</h2>
-        <p>Pick the slot, call it a plan, and everyone says Going, Maybe or Can’t. If there are a few good options, put them in a poll with a closing date: when it closes, the app points at the winner and you confirm it in one tap.</p>
+        <p>Pick the slot, call it a plan, and everyone says Going, Maybe or Can’t. If there are a few good options, let the group vote.</p>
+      </section>
+      <section>
+        <h2>Link or poll: which one collects votes?</h2>
+        <ul>
+          <li><strong>The free-time link</strong> compares when people are free; it doesn’t take votes on dates. You can put a few ideas on it, like dinner or a film, and each person ticks the ones they’re up for.</li>
+          <li><strong>A poll</strong> collects the votes. It lives in your group’s space and asks everyone which dates or places work for them. With a free account the poll gets its own link: friends open it, type their name and vote, with no app and no account. Give it a closing day, and after that the app shows which answer has the most votes. You confirm it, and a date goes straight into the calendar.</li>
+        </ul>
       </section>
       <section>
         <h2>Send the plan where people already are</h2>

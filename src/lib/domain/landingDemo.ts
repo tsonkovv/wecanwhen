@@ -53,13 +53,10 @@ export function withArm(href: string, arm: DemoArm): string {
 
 /**
  * The example partner's free evenings, Monday to Sunday (fictional). Thursday is free so the
- * hook line ("Thursday, 19:00") is what most visitors land on; Tuesday and Saturday give other
+ * hook line ("Thursday evening") is what most visitors land on; Tuesday and Saturday give other
  * picks an overlap too; Monday, Wednesday, Friday and Sunday are their shifts.
  */
 export const PARTNER_FREE: readonly boolean[] = [false, true, false, true, false, true, false];
-
-/** The hour the demo proposes for an evening together. */
-export const DEMO_HOUR = "19:00";
 
 /** Days both are free (indexes 0 = Monday … 6 = Sunday). */
 export function overlap(mine: readonly boolean[], theirs: readonly boolean[] = PARTNER_FREE): number[] {

@@ -40,7 +40,7 @@ describe("homepage demo switch and arms (WCW-195)", () => {
 });
 
 describe("the example week", () => {
-  it("has Thursday free for the partner, so the hook's Thursday 19:00 is reachable", () => {
+  it("has Thursday free for the partner, so the hook's Thursday evening is reachable", () => {
     expect(PARTNER_FREE[3]).toBe(true);
     expect(bestBet(pick([3]))).toBe(3);
   });

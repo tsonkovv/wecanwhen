@@ -50,7 +50,7 @@ const wide = { viewport: { width: 1440, height: 900 }, locale: 'en-GB', timezone
     const y = (s) => p.locator(s).first().boundingBox();
     const [h1, go, card] = [await y('h1'), await y('.lp-hero .lp-btn'), await y('.ac-evening')];
     ok(h1.y < go.y && go.y + go.height < card.y && card.y + card.height <= 844, `headline, button and the whole card are on the first screen (card ends at ${Math.round(card.y + card.height)})`);
-    ok(/Tomorrow\s*Sun,? 28 Mar · 17:00–21:00/.test(await p.locator('.ac-evening').innerText()), 'the card says tomorrow, with tomorrow’s date');
+    ok(/Example\s*Tomorrow\s*Sun,? 28 Mar · 18:00–24:00/.test(await p.locator('.ac-evening').innerText()), 'the card is an example, with tomorrow’s date and an evening as the link counts it');
     ok(await p.locator('.lp-hero a').count() === 2 && await p.locator('.lp-hero button').count() === 0, 'nothing drawn pretends to be a button: the card is one link');
     ok((await p.locator('.lp-hero a').evaluateAll((l) => l.every((a) => /^\/t(\?|$)/.test(a.getAttribute('href'))))), 'the button and the card lead to the same place, /t');
     ok(await p.locator('.lp-lifebar, .lp-menu').count() === 0, 'no price bar over the logo, no menu to open');
@@ -73,7 +73,7 @@ const wide = { viewport: { width: 1440, height: 900 }, locale: 'en-GB', timezone
     const stray = await p.evaluate(() => {
       const probe = document.createElement('i'); probe.style.background = 'var(--lime)'; document.querySelector('.site').append(probe);
       const lime = getComputedStyle(probe).backgroundColor; probe.remove();
-      return [...document.querySelectorAll('.site *')].filter((e) => getComputedStyle(e).backgroundColor === lime && !e.matches('.ac-both > b, .ac-space i, [data-on="both"], [data-both], .lp-story-best')).map((e) => e.className || e.tagName);
+      return [...document.querySelectorAll('.site *')].filter((e) => getComputedStyle(e).backgroundColor === lime && !e.matches('.ac-both > b, [data-on="both"], [data-both], .lp-story-best')).map((e) => e.className || e.tagName);
     });
     ok(stray.length === 0, `${colorScheme}: lime only marks shared time (${stray.join(', ') || 'nothing else'})`);
     await ctx.close();

@@ -23,6 +23,7 @@ export default function CouplesPlanner() {
         </p>
         <div className="lp-cta-row">
           <Link prefetch={false} href="/app?for=couple" className="lp-btn">Start our space</Link>
+          <Link href="/t" className="lp-btn lp-btn-ghost">Make a free-time link</Link>
         </div>
         <div className="lp-intro-pic">
           <EveningCard />
