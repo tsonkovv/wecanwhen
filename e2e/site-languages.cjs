@@ -57,7 +57,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
   ({ ctx, p, errors } = await open('cs-CZ'));
   await p.goto(B + '/', { waitUntil: 'networkidle' });
   ok(new URL(p.url()).pathname === '/cs', 'a Czech browser goes to /cs');
-  ok((await p.locator('h1').innerText()).includes('Jiné směny'), 'the Czech headline');
+  ok((await p.locator('h1').innerText()).includes('Bydlíte spolu'), 'the Czech headline');
   ok(!/€|\$/.test(await p.locator('#pricing').innerText()), 'koruna only, no euro or dollars beside it');
   ok(await p.evaluate(() => document.documentElement.lang) === 'cs', 'the page says it is Czech');
   ok(/^1\s190\sKč/.test(await p.locator('.lp-plan-pro .lp-price').innerText()), 'yearly price in koruna');
@@ -78,7 +78,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
   ok(new URL(p.url()).pathname === '/', 'after choosing English, / stays English');
   await ctx.close();
 
-  for (const [lang, h1] of [['pl', 'Różne zmiany'], ['uk', 'Різні зміни'], ['bg', 'Различни смени']]) {
+  for (const [lang, h1] of [['pl', 'Mieszkacie razem'], ['uk', 'Живете разом'], ['bg', 'Живеете заедно']]) {
     ({ ctx, p, errors } = await open('en-GB'));
     await p.goto(B + '/' + lang, { waitUntil: 'networkidle' });
     ok((await p.locator('h1').innerText()).includes(h1) && errors.length === 0, `/${lang} renders in its language`);

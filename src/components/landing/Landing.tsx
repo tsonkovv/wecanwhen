@@ -94,8 +94,8 @@ export function Landing({ lang }: { lang: SiteLang }) {
       <main>
         <section id="features" className="lp-hero">
           <div className="lp-hero-copy">
-            <h1>{t("Different shifts. Same life.")}</h1>
-            <p className="lp-hero-lead">{t("WeCanWhen finds when you and your partner are both free, night shifts included. Send one link, no app, no account.")}</p>
+            <h1>{t("You live together. You pass in the doorway.")}</h1>
+            <p className="lp-hero-lead">{t("You can’t change the rota. You can keep the evenings you both have. One link shows you which ones, with no app and no account.")}</p>
             <Link href="/t" className="lp-btn lp-btn-lg lp-btn-main lp-hero-go"><Go>{t("Make my free-time link")}</Go></Link>
             <p className="lp-hero-trust">{t("Only free or busy is shared. Stored in the EU. No ads.")}</p>
           </div>
