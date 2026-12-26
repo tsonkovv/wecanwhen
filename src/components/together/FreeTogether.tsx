@@ -23,17 +23,18 @@ import type { TogetherStep } from "@/lib/domain/togetherSteps";
 import { addDays, fmtDateLong, fmtDateUntil, isoFromMs, parseISODate, todayISO } from "@/lib/dates";
 import { answerBucket, lastDay, linkKey, statusOf, type LinkStatus, type Went } from "@/lib/domain/togetherSent";
 import { forgetSent, loadSent, noteOpened, noteSent } from "@/lib/togetherSent";
-import { haptic } from "@/lib/prefs";
+import { haptic, prefersReducedMotion } from "@/lib/prefs";
 import {
   MAX_IDEA, MAX_IDEAS, MAX_PEOPLE, SPANS, cleanIdea, extendTogether, cleanName, daysOf, marksOf, rankIdeas, spanDays, withIdeas, withMarks, type DayMarks, type Span, decodeTogether, emptyWeek, encodeTogether, isOver, sharedBlocks, verdict, withPerson, type Person, type Together,
 } from "@/lib/domain/together";
-import { ahead, blockRange, endedBlocks, isThisWeek, namesLine, spanWords, topWindows, verdictText, windowLabel, windowTimes } from "@/lib/together";
+import { ahead, blockRange, datesOf, endedBlocks, isThisWeek, namesLine, spanWords, topWindows, verdictText, windowLabel, windowTimes } from "@/lib/together";
 import { cardFile, shareOrSave, type CardShape } from "@/lib/togetherCard";
 import { ActionError, actions } from "@/lib/store";
 import { Waiting } from "./Waiting";
 import { WeekGrid } from "./WeekGrid";
-import { chipsFor, draftKey, freeFrom, type AnswerChip } from "@/lib/domain/answerChips";
+import { chipBlocks, chipsFor, draftKey, freeFrom, type AnswerChip } from "@/lib/domain/answerChips";
 import { clearDraft, loadDraft, saveDraft } from "@/lib/togetherDraft";
+import { keepIdea } from "@/lib/keptIdea";
 import { InstallAfter } from "./InstallAfter";
 import { markAha } from "@/lib/installAha";
 import { SIMPLIFY } from "@/lib/simplify";
@@ -333,11 +334,12 @@ function Create({ now }: { now: number }) {
         <div ref={gridRef} className={bad === "times" ? "ft-needs" : undefined}>
           <WeekPicker days={days} free={free} ended={ended} onChange={(f) => { setFree(f); if (bad === "times") { setBad(null); setError(""); } }} />
         </div>
-        <IdeasPicker ideas={[]} votes={[]} onVotes={() => {}} added={ideas} onAdded={setIdeas} />
+        {/* What the link needs comes first; what it is for is optional and stood between the week and the name (WCW-249). */}
         <label className={bad === "name" ? "ft-field ft-needs" : "ft-field"}>
           <span>{tr("Your name")}</span>
           <input ref={nameRef} value={name} onChange={(e) => { setName(e.target.value); if (bad === "name") { setBad(null); setError(""); } }} maxLength={24} autoComplete="given-name" placeholder={tr("e.g. Alex")} aria-invalid={bad === "name" || undefined} />
         </label>
+        <IdeasPicker ideas={[]} votes={[]} onVotes={() => {}} added={ideas} onAdded={setIdeas} />
         <SubmitBar free={free} ended={ended} error={error} label={draft && !draft.fresh ? tr("Update my link") : tr("Get my link")} icon="arrowRight" />
       </form>
     </Shell>
@@ -389,13 +391,16 @@ function RotaFill({ days, onFill }: { days: string[]; onFill: (free: boolean[]) 
   const starts = startOptions(r, days[0]);
   const [start, setStart] = useState(days[0]);
   const startOk = starts.includes(start) ? start : days[0];
+  // It opens clear of the button that stays at the bottom, which lay over its last lines (WCW-249).
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => { box.current?.scrollIntoView({ block: "nearest", behavior: prefersReducedMotion() ? "auto" : "smooth" }); }, []);
   const fill = () => {
     haptic("tap");
     countSample("template_use");
     onFill(templateFree(r, startOk, days));
   };
   return (
-    <div className="ft-rota" id="ft-rota" data-testid="rota-fill">
+    <div ref={box} className="ft-rota" id="ft-rota" data-testid="rota-fill">
       <label className="ft-field">
         <span>{tr("Your rota")}</span>
         <select value={id} onChange={(e) => { if (isTemplateId(e.target.value)) setId(e.target.value); }}>
@@ -478,7 +483,7 @@ function QuickAnswer({ days, ended, chips, onChange, onExact }: { days: string[]
       <div className="ft-answer-chips" role="group" aria-label={tr("Quick answer")}>
         {offered.map((c) => (
           <button key={c} type="button" className="ft-answer-chip" aria-pressed={on(c)} onClick={() => toggle(c)}>
-            <span>{tr(CHIP_LABEL[c])}</span>
+            <span>{tr(CHIP_LABEL[c])} <small>{datesOf(days, chipBlocks(days, c).filter((i) => !ended[i]))}</small></span>
             {on(c) && <Tick />}
           </button>
         ))}
@@ -930,7 +935,7 @@ function ShareBox({ code, text, label, step, setStatus, onShared, note, second =
           <Icon name="link" size={16} /> {tr("Copy")}
         </button>
       </div>
-      <p className="ft-muted">{tr("Anyone with this link can see the names and free times in it, nothing else.")}</p>
+      <p className="ft-muted">{tr("Anyone with this link can see the names, free times, ideas and votes in it, nothing else.")}</p>
     </div>
   );
 }
@@ -981,7 +986,10 @@ function KeepIt({ t, now }: { t: Together; now: number }) {
   const keep = () => {
     if (me < 0) return setError(tr("Pick which one is you."));
     try {
-      actions.importTogether(t, me);
+      const spaceId = actions.importTogether(t, me);
+      // What they picked goes along, so the plan doesn't ask for it again (WCW-249).
+      const top = rankIdeas(t)[0];
+      keepIdea(top?.votes ? { spaceId, title: top.text } : null);
       countStep("kept");
       // Open Find time on the link's own days with its best bet named, not on today's next 7 (fix batch 2026-12-20).
       const days = daysOf(t);

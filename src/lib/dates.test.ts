@@ -2,7 +2,7 @@
 process.env.TZ = "Europe/Prague";
 
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { todayISO, addDays, atLocal, dayBounds, fmtMonth, intervalFrom, isoFromMs, hhmmFromMs } from "./dates";
+import { todayISO, addDays, atLocal, clockFormat, dayBounds, fmtMonth, fmtRange, fmtTime, intervalFrom, isoFromMs, hhmmFromMs } from "./dates";
 import { findCandidateWindows } from "./domain/availability";
 
 const H = 3_600_000;
@@ -188,5 +188,16 @@ describe("today in Prague (funnel brief P0.1)", () => {
 describe("a month's name on top of a calendar (WCW-226)", () => {
   it("is the month and the year, without the “y.” that Bulgarian and Ukrainian add in running text", () => {
     expect(["en-GB", "cs", "pl", "uk", "bg"].map((l) => fmtMonth("2026-12", l))).toEqual(["December 2026", "prosinec 2026", "grudzień 2026", "грудень 2026", "декември 2026"]);
+  });
+});
+
+describe("a week over New Year, and one clock (WCW-249)", () => {
+  it("a range over New Year stays as short as any other: no years", () => {
+    expect(fmtRange("2026-12-28", "2027-01-03")).toMatch(/^Dec 28\s*–\s*Jan 3$/);
+    expect(fmtRange("2026-12-21", "2026-12-27")).toMatch(/^Dec 21\s*–\s*27$/);
+  });
+  it("the fields for a time use the clock the times are written in", () => {
+    const pm = /PM$/.test(fmtTime(atLocal("2026-12-26", "18:00")));
+    expect(clockFormat()).toBe(pm ? "12h" : "24h");
   });
 });

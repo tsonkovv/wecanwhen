@@ -29,7 +29,7 @@ import { VStack } from "@astryxdesign/core/VStack";
 import { glyph } from "@/components/ui/glyph";
 import { asDate, asTime } from "@/components/ui/dateTypes";
 import { defaultSpaceId } from "@/components/app/SpaceSwitcher";
-import { addDays, atLocal, fmtDateShort, fmtWeekdayShort, fmtTime, hhmmFromMs, intervalFrom, isoFromMs, todayISO } from "@/lib/dates";
+import { addDays, atLocal, clockFormat, fmtDateShort, fmtWeekdayShort, fmtTime, hhmmFromMs, intervalFrom, isoFromMs, todayISO } from "@/lib/dates";
 import { asksForDate, optionIdeas, questionIdeas } from "@/lib/domain/pollIdeas";
 import { dayOf, nextWeekday, parseQuickExpense, parseQuickPlan, parseQuickTask, removeSpans, stillAhead, usualSlot, type QuickPlan, type QuickSpan, type QuickTask, type QuickTaskSpan } from "@/lib/domain/quickEntry";
 import { amountText, formatMoney, parseAmountMinor, splitEqually, type Currency } from "@/lib/domain/money";
@@ -271,8 +271,8 @@ function EventForm({ s, opts, onDone }: FormProps) {
         </ChipStrip>
         {!allDay && (
           <HStack gap={3}>
-            <TimeInput label={tr("From")} value={asTime(from)} onChange={(v) => v && setPick((p) => ({ ...p, from: v, to: p.to ?? to, allDay: false }))} width="100%" hourFormat="24h" />
-            <TimeInput label={tr("To")} value={asTime(to)} onChange={(v) => v && setPick((p) => ({ ...p, to: v, from: p.from ?? from, allDay: false }))} width="100%" hourFormat="24h" />
+            <TimeInput label={tr("From")} value={asTime(from)} onChange={(v) => v && setPick((p) => ({ ...p, from: v, to: p.to ?? to, allDay: false }))} width="100%" hourFormat={clockFormat()} />
+            <TimeInput label={tr("To")} value={asTime(to)} onChange={(v) => v && setPick((p) => ({ ...p, to: v, from: p.from ?? from, allDay: false }))} width="100%" hourFormat={clockFormat()} />
           </HStack>
         )}
       </VStack>
@@ -465,7 +465,7 @@ function TaskForm({ s, opts, onDone }: FormProps) {
                 <Switch label={tr("At a set time")} value={timed} onChange={setTimed} labelSpacing="spread" labelPosition="start" />
                 {timed && (
                   <HStack gap={3}>
-                    <TimeInput label={tr("Starts")} value={asTime(time)} onChange={(v) => v && setTime(v)} width="100%" hourFormat="24h" />
+                    <TimeInput label={tr("Starts")} value={asTime(time)} onChange={(v) => v && setTime(v)} width="100%" hourFormat={clockFormat()} />
                     <Selector label={tr("Takes")} presentation="adaptive" width="100%" value={String(mins)} onChange={(v) => v && setMins(Number(v))} options={LENGTHS.map((m) => ({ value: String(m), label: lengthText(m) }))} />
                   </HStack>
                 )}

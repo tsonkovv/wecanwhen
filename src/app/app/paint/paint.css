@@ -45,17 +45,28 @@
     background: var(--glass-fill-menu); -webkit-backdrop-filter: var(--glass-filter); backdrop-filter: var(--glass-filter);
     box-shadow: var(--shadow-med), var(--glass-edge);
   }
-  /* Each shift button's holdable box: pill-shaped so the hold spotlight matches it. */
-  .paint-pot { display: inline-flex; border-radius: 999px; }
+  /* Each shift button's holdable box: shaped like the button so the hold spotlight matches it. */
+  .paint-pot { display: grid; border-radius: 16px; }
   /* Eraser, add, edit and Undo stay in view however many shifts there are. */
   /* Wraps on a 320 px phone (and in longer languages) instead of pushing the page sideways. */
   .paint-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding-inline: 2px; }
   .paint-actions > * { flex: none; }
-  .paint-tools { display: flex; align-items: center; gap: 8px; overflow-x: auto; scrollbar-width: none; padding: 2px; scroll-snap-type: x proximity; }
+  /* Four shifts side by side: colour, name, hours. Two by two where a phone is too narrow for their words (WCW-249). */
+  .paint-tools { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; padding: 2px; }
+  .paint-tools[data-more] { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: calc((100% - 24px) / 4.4); overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity; }
   .paint-tools::-webkit-scrollbar { display: none; }
-  .paint-tools > * { flex: none; scroll-snap-align: start; }
-  .paint-pot-text strong { font-weight: 700; }
-  .paint-pot-text span { font-weight: 500; opacity: .75; font-variant-numeric: tabular-nums; }
+  .paint-tools > * { min-width: 0; scroll-snap-align: start; }
+  .paint-pot-text { display: grid; justify-items: center; min-width: 0; line-height: 1.25; }
+  .paint-pot-text .paint-drop { margin-block-end: 4px; }
+  .paint-pot-text strong { max-width: 100%; overflow: hidden; text-overflow: ellipsis; font-size: 12.5px; font-weight: 700; }
+  .paint-pot-text span { font-size: 11px; font-weight: 500; opacity: .75; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  @media (max-width: 384px) {
+    .paint-tools { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .paint-tools[data-more] { grid-template-rows: auto auto; grid-auto-columns: calc((100% - 12px) / 2.2); }
+    .paint-pot-text { grid-template-columns: auto minmax(0, 1fr); column-gap: 8px; align-items: center; justify-items: start; }
+    .paint-pot-text .paint-drop { grid-row: span 2; margin: 0; }
+  }
+
   /* The ink drop on each shift button: its colour on the calendar. */
   .paint-drop { display: inline-block; width: 11px; height: 11px; border-radius: 50% 50% 50% 12%; transform: rotate(-45deg); background: var(--ink-line, currentColor); }
   .paint-drop.hue-orange { --ink-line: var(--color-border-orange); }
@@ -97,3 +108,11 @@
    (QA gate on PR 216: uk dropped Undo to a row of its own). */
 .paint-actions { gap: 4px; }
 .paint-actions > button:not(:last-child) { padding-inline: 8px; }
+/* On a narrow phone the worded tools go by their words alone: with Undo in the same row the days keep the room (WCW-249). */
+@media (max-width: 384px) { .paint-actions > button:not(:last-child) span:has(> :is(svg, .paint-drop)) { display: none; } }
+/* A shift button is a tile here: the control's own pill has no room for a name over its hours (WCW-249). */
+@layer app-overrides {
+  .paint-pot > .astryx-button { width: 100%; min-width: 0; height: auto; min-height: 58px; padding: 6px 1px; }
+  @media (max-width: 384px) { .paint-pot > .astryx-button { min-height: 44px; } }
+}
+.paint-pot > .astryx-button[data-variant="ghost"][aria-pressed] { border-radius: 16px; }

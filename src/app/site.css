@@ -263,6 +263,9 @@ a.ac:active { scale: .985; transition-duration: 90ms; }
 .site :is(.ft-summary, .ft-wait, .ft-install, .ft-rota) { border-color: transparent; background: var(--card); box-shadow: var(--shadow-low); }
 .site .ft-promise li { background: var(--surface); }
 .site .ft-field :is(input, select), .site .ft-copy input { background: var(--card-thick); border-color: var(--border); }
+/* The column heads stay over the week the same way: soft where a day runs under them, else only sky. */
+.site .ft-head { background: none; }
+.site .ft-head::before { content: ""; position: absolute; inset: 0 0 -6px; z-index: -1; pointer-events: none; -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); -webkit-mask-image: linear-gradient(to top, transparent, #000 30%); mask-image: linear-gradient(to top, transparent, #000 30%); }
 /* The send button stays in reach over the week: what runs under it goes soft, and where nothing
    does you see no bar at all (no tint: the sky itself looks the same blurred). */
 .site .ft-bar { background: none; }

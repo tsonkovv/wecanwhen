@@ -73,7 +73,7 @@ export const HELP: HelpArticle[] = [
     id: "link-see",
     topic: "link",
     q: msg("What can someone with my link see?"),
-    a: msg("Anyone with the link can see the names and free times in it, nothing else. They don’t need the app or an account, and your times stay hidden from them until they add theirs."),
+    a: msg("Anyone with the link can see the names, free times, ideas and votes in it, nothing else. They don’t need the app or an account, and your times stay hidden from them until they add theirs."),
     words: msg("privacy link share who sees"),
   },
   {

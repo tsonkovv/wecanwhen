@@ -133,12 +133,12 @@ async function passed(b) {
   const { p } = P;
   await p.goto(B + '/t');
   await p.locator('form.ft-form').waitFor();
-  ok(await cells(P).nth(0).isDisabled() && await cells(P).nth(0).getAttribute('aria-label') === 'Saturday, Morning: over', 'Saturday 15:30: Saturday morning can’t be picked, and says it is over');
+  ok(await cells(P).nth(0).isDisabled() && await cells(P).nth(0).getAttribute('aria-label') === 'Saturday 26 December, Morning 6–12: over', 'Saturday 15:30: Saturday morning can’t be picked, and says it is over');
   ok(await cells(P).nth(1).isEnabled() && await cells(P).nth(4).isEnabled(), 'this afternoon and Sunday morning can');
   await button(P, 'Morning every day').click();
   ok(/^6 of 27 /.test(await count(P)), 'a whole column marks the six mornings still to come');
   await button(P, 'Clear').click();
-  await button(P, 'All of Saturday').click();
+  await button(P, 'All of Saturday 26 December').click();
   ok(/^3 of 27 /.test(await count(P)), 'a whole day marks what is left of it');
   await shot(P, 'grid');
 

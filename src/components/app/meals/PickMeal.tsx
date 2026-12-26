@@ -13,7 +13,7 @@ import { VStack } from "@astryxdesign/core/VStack";
 import { asTime } from "@/components/ui/dateTypes";
 import { useUndoToast } from "@/components/ui/kit";
 import { celebrate } from "@/lib/celebrate";
-import { fmtDateLong, fmtTimeRange, hhmmFromMs, intervalFrom } from "@/lib/dates";
+import { clockFormat, fmtDateLong, fmtTimeRange, hhmmFromMs, intervalFrom } from "@/lib/dates";
 import { defaultPortions, kcalEstimate, normName, totalPortions } from "@/lib/domain/meals";
 import { useI18n } from "@/lib/i18n";
 import { builtIn, countMeal, foodName, ownMeals, type MealChoice } from "@/lib/meals";
@@ -86,8 +86,8 @@ export function PickMeal({ s, space, date, slot, onDone }: { s: State; space: Sp
         <Text color="secondary">{fmtDateLong(date)}</Text>
       </VStack>
       <HStack gap={3}>
-        <TimeInput label={tr("From")} value={asTime(from)} onChange={(v) => { if (v) { setFrom(v); setErr(""); } }} width="100%" hourFormat="24h" />
-        <TimeInput label={tr("To")} value={asTime(to)} onChange={(v) => { if (v) { setTo(v); setErr(""); } }} width="100%" hourFormat="24h" />
+        <TimeInput label={tr("From")} value={asTime(from)} onChange={(v) => { if (v) { setFrom(v); setErr(""); } }} width="100%" hourFormat={clockFormat()} />
+        <TimeInput label={tr("To")} value={asTime(to)} onChange={(v) => { if (v) { setTo(v); setErr(""); } }} width="100%" hourFormat={clockFormat()} />
       </HStack>
       <Portions s={s} space={space} value={portions} onChange={(p) => { setPortions(p); setErr(""); }} />
       {choice.ingredients.length === 0 && <Text type="supporting" color="secondary">{tr("No ingredients yet, so it adds nothing to the shopping list. Save it under Your own meals to add them.")}</Text>}

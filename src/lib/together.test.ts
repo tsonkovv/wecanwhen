@@ -2,9 +2,9 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { atLocal } from "./dates";
 import { emptyWeek, isOver, marksOf, spanDays, verdict, withMarks, type Person, type Together } from "./domain/together";
-import { ahead, blockRange, endedBlocks, namesLine, personIntervals, topWindows, windowLabel, windowTimes } from "./together";
+import { ahead, blockRange, datesOf, endedBlocks, namesLine, personIntervals, topWindows, windowLabel, windowTimes } from "./together";
 import { sharedBlocks } from "./domain/together";
-import { chipsFor } from "./domain/answerChips";
+import { chipBlocks, chipsFor } from "./domain/answerChips";
 import { isNightShift } from "./domain/recovery";
 import { localHour } from "./plan";
 
@@ -161,5 +161,23 @@ describe("marks are kept per day, whatever range is on screen", () => {
     let marks = withMarks({}, week, evenings(week));
     marks = withMarks(marks, weekends, emptyWeek(weekends.length * 4));
     expect(count(marksOf(marks, week))).toBe(5);
+  });
+});
+
+describe("the days a shortcut marks, in words (WCW-249)", () => {
+  const plain = (x: string) => x.replace(/[\u2009\u202f\u00a0]/g, " ").replace(/\s*–\s*/g, "–");
+  const week = spanDays("2026-12-26");
+  it("says one stretch once, and names the days that stand apart", () => {
+    expect(plain(datesOf(week, chipBlocks(week, "evenings")))).toBe("Dec 26–Jan 1");
+    expect(plain(datesOf(week, chipBlocks(week, "weekend")))).toBe("Dec 26–27, Jan 1");
+  });
+  it("leaves out what has passed", () => {
+    const left = chipBlocks(week, "mornings").filter((i) => i >= 4);
+    expect(plain(datesOf(week, left))).toBe("Dec 27–Jan 1");
+    expect(datesOf(week, [])).toBe("");
+  });
+  it("many weekends are the stretch from the first to the last", () => {
+    const days = spanDays("2027-01-02", "weekends");
+    expect(plain(datesOf(days, chipBlocks(days, "evenings")))).toBe("Jan 2–24");
   });
 });

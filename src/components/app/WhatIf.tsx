@@ -14,7 +14,7 @@ import { ToggleButton } from "@astryxdesign/core/ToggleButton";
 import { VStack } from "@astryxdesign/core/VStack";
 import { asTime } from "@/components/ui/dateTypes";
 import { useToast } from "@/components/ui/toast";
-import { atLocal, fmtDayShort, fmtTimeRange, intervalFrom } from "@/lib/dates";
+import { atLocal, clockFormat, fmtDayShort, fmtTimeRange, intervalFrom } from "@/lib/dates";
 import { tr, trn } from "@/lib/i18n";
 import { actions, type Space, type State } from "@/lib/store";
 import { simulate, type Span, type WhatIf as Change, type WhatIfResult } from "@/lib/whatIf";
@@ -47,8 +47,8 @@ export function WhatIf({ s, space, days, minHours, onDone }: { s: State; space: 
         {days.map((d) => <ToggleButton key={d} label={fmtDayShort(atLocal(d, "12:00"))} isPressed={d === day} onPressedChange={() => setDay(d)}>{fmtDayShort(atLocal(d, "12:00"))}</ToggleButton>)}
       </HStack>
       <HStack gap={2}>
-        <TimeInput label={tr("From")} value={asTime(from)} onChange={(v) => v && setFrom(v)} width="100%" hourFormat="24h" />
-        <TimeInput label={tr("To")} value={asTime(to)} onChange={(v) => v && setTo(v)} width="100%" hourFormat="24h" />
+        <TimeInput label={tr("From")} value={asTime(from)} onChange={(v) => v && setFrom(v)} width="100%" hourFormat={clockFormat()} />
+        <TimeInput label={tr("To")} value={asTime(to)} onChange={(v) => v && setTo(v)} width="100%" hourFormat={clockFormat()} />
       </HStack>
       <Card variant={r && r.lost.length ? "orange" : r && r.gained.length ? "green" : "muted"} padding={3} aria-live="polite">
         {!r || (!r.lost.length && !r.gained.length) ? (

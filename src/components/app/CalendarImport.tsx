@@ -43,7 +43,7 @@ import {
 import { IcsImportError } from "@/lib/domain/icsImport";
 import type { ImportReason } from "@/lib/domain/importCount";
 import { CSV_TEMPLATE, RotaCsvError, type CodeTimes, type Field, type RotaMapping, type RotaRead } from "@/lib/domain/rotaCsv";
-import { addDays, dayBounds, fmtHours, isoFromMs, todayISO } from "@/lib/dates";
+import { addDays, clockFormat, dayBounds, fmtHours, isoFromMs, todayISO } from "@/lib/dates";
 import { busyEntries, freeAround, type NewEntry } from "@/lib/fill";
 import { formatLocale, tr, trn } from "@/lib/i18n";
 import { countImport } from "@/lib/importCount";
@@ -390,8 +390,8 @@ function MappingStep({ ask, onDone, onCancel }: { ask: Mapping; onDone: (m: Rota
                   <CheckboxInput label={tr("Day off")} value={off} onChange={(on) => setCodes((x) => ({ ...x, [c]: on ? "off" : { from: "", to: "" } }))} />
                   {!off && (
                     <HStack gap={2}>
-                      <TimeInput label={tr("From")} value={v.from ? asTime(v.from) : undefined} onChange={(t) => setCodes((x) => ({ ...x, [c]: { from: t ?? "", to: (x[c] as { to: string }).to } }))} width="100%" hourFormat="24h" placeholder="--:--" />
-                      <TimeInput label={tr("To")} value={v.to ? asTime(v.to) : undefined} onChange={(t) => setCodes((x) => ({ ...x, [c]: { from: (x[c] as { from: string }).from, to: t ?? "" } }))} width="100%" hourFormat="24h" placeholder="--:--" />
+                      <TimeInput label={tr("From")} value={v.from ? asTime(v.from) : undefined} onChange={(t) => setCodes((x) => ({ ...x, [c]: { from: t ?? "", to: (x[c] as { to: string }).to } }))} width="100%" hourFormat={clockFormat()} placeholder="--:--" />
+                      <TimeInput label={tr("To")} value={v.to ? asTime(v.to) : undefined} onChange={(t) => setCodes((x) => ({ ...x, [c]: { from: (x[c] as { from: string }).from, to: t ?? "" } }))} width="100%" hourFormat={clockFormat()} placeholder="--:--" />
                     </HStack>
                   )}
                 </VStack>

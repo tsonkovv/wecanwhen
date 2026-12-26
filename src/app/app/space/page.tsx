@@ -56,7 +56,7 @@ import { SharePlanButton } from "@/components/app/SharePlanButton";
 import { SharePollResult } from "@/components/app/SharePollResult";
 import { InvitePoll } from "@/components/app/InvitePoll";
 import { downloadPlanIcs } from "@/lib/calendarFile";
-import { atLocal, fmtDayShort, fmtTime, fmtTimeRange, hhmmFromMs, isoFromMs, stampParts, todayISO } from "@/lib/dates";
+import { atLocal, clockFormat, fmtDayShort, fmtTime, fmtTimeRange, hhmmFromMs, isoFromMs, stampParts, todayISO } from "@/lib/dates";
 import { InviteCard } from "@/components/app/InviteCard";
 import { hueFor } from "@/components/ui/spaceHue";
 import { formatMoney, type Currency, type SettlementRecord } from "@/lib/domain/money";
@@ -554,7 +554,7 @@ function SuggestAnswer({ p, voter }: { p: Poll; voter: string }) {
         {len ? (
           <VStack gap={2}>
             <DateInput label={tr("Day")} value={asDate(day)} onChange={(v) => { if (v) { setDay(v); setErr(""); } }} format="date_weekday" weekStartsOn={weekStartDay()} width="100%" />
-            <TimeInput label={tr("Starts")} value={asTime(from)} onChange={(v) => { if (v) { setFrom(v); setErr(""); } }} width="100%" hourFormat="24h" />
+            <TimeInput label={tr("Starts")} value={asTime(from)} onChange={(v) => { if (v) { setFrom(v); setErr(""); } }} width="100%" hourFormat={clockFormat()} />
           </VStack>
         ) : (
           <TextInput label={tr("Your answer")} placeholder={tr("Something else")} value={text} onChange={(v) => { setText(v); setErr(""); }} onEnter={submit} enterKeyHint="done" hasAutoFocus autoComplete="off" width="100%" status={err ? { type: "error", message: err } : undefined} />
