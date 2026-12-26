@@ -25,7 +25,7 @@ export default function Terms() {
   const law = fact("governingLaw");
   const mail = <a href={`mailto:${BRAND.contactEmail}`}>{BRAND.contactEmail}</a>;
   return (
-    <LegalPage title="Terms of use" updated="20 December 2026" draft={false} englishOnly>
+    <LegalPage title="Terms of use" updated="26 December 2026" draft={false} englishOnly>
       <p>
         These terms are the agreement between you and {company ?? `the operator of ${BRAND.name}`}
         {address && `, ${address}`}
@@ -76,8 +76,8 @@ export default function Terms() {
       <h2>Shared spaces</h2>
       <p>
         Everyone in a space can see what is in it. The owner and admins manage the space, and you can leave any space at any time. Invite only
-        people who want to be invited. A Free Together link shows the names and free times in it to anyone who has the
-        link, so send it only to the people you mean.
+        people who want to be invited. A Free Together link shows the names, free times, ideas and votes in it to anyone
+        who has the link, so send it only to the people you mean.
       </p>
 
       <h2>Costs and balances</h2>

@@ -39,7 +39,7 @@ export default function Privacy() {
   const sender = fact("emailSender");
   const mail = <a href={`mailto:${BRAND.contactEmail}`}>{BRAND.contactEmail}</a>;
   return (
-    <LegalPage title="Privacy policy" updated="25 December 2026" draft={false} englishOnly>
+    <LegalPage title="Privacy policy" updated="26 December 2026" draft={false} englishOnly>
       <p>
         {BRAND.name} is a private planner for the people you share life with. We collect as little as we can, we
         never sell your data, and we show no ads. This page explains what we keep, where, why, and what you can do
@@ -125,9 +125,9 @@ export default function Privacy() {
 
       <h2>Free Together links</h2>
       <p>
-        On <Link href="/t">Free Together</Link> you tap the times you are free and share a link. Your name and your
-        free times are written into the part of the link after the “#”, which browsers never send to a server. We do
-        not receive or store them. Anyone you send the link to can read what is in it, so share it only with the
+        On <Link href="/t">Free Together</Link> you tap the times you are free and share a link. Your name, your free
+        times, and any ideas and votes you add are written into the part of the link after the “#”, which browsers
+        never send to a server. We do not receive or store them. Anyone you send the link to can read what is in it, so share it only with the
         people you mean. Your browser remembers the name you typed, on your device only, so you do not have to type it
         again.
       </p>
