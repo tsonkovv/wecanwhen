@@ -21,13 +21,13 @@ import { FUNNEL_COUNT_ON } from "@/lib/domain/funnelCount";
 import { holdConsent, trackEvent } from "@/lib/posthog";
 import type { TogetherStep } from "@/lib/domain/togetherSteps";
 import { addDays, fmtDateLong, fmtDateUntil, isoFromMs, parseISODate, todayISO } from "@/lib/dates";
-import { answerBucket, lastDay, linkKey, statusOf, type LinkStatus, type Went } from "@/lib/domain/togetherSent";
-import { forgetSent, loadSent, noteOpened, noteSent } from "@/lib/togetherSent";
+import { answerBucket, lastDay, type Went } from "@/lib/domain/togetherSent";
+import { forgetSent, loadSent, madeHere, noteCorrected, noteMade, noteOpened, noteSent, noteWent, sentHere, sentStatus } from "@/lib/togetherSent";
 import { haptic, prefersReducedMotion } from "@/lib/prefs";
 import {
   MAX_IDEA, MAX_IDEAS, MAX_PEOPLE, SPANS, cleanIdea, extendTogether, cleanName, daysOf, marksOf, rankIdeas, spanDays, withIdeas, withMarks, type DayMarks, type Span, decodeTogether, emptyWeek, encodeTogether, isOver, sharedBlocks, verdict, withPerson, type Person, type Together,
 } from "@/lib/domain/together";
-import { ahead, blockRange, datesOf, endedBlocks, isThisWeek, namesLine, spanWords, topWindows, verdictText, windowLabel, windowTimes } from "@/lib/together";
+import { ahead, datesOf, endedBlocks, isThisWeek, lastAhead, namesLine, spanWords, topWindows, untilWindow, verdictText, windowLabel, windowTimes } from "@/lib/together";
 import { cardFile, shareOrSave, type CardShape } from "@/lib/togetherCard";
 import { ActionError, actions } from "@/lib/store";
 import { Waiting } from "./Waiting";
@@ -38,7 +38,6 @@ import { keepIdea } from "@/lib/keptIdea";
 import { InstallAfter } from "./InstallAfter";
 import { markAha } from "@/lib/installAha";
 import { SIMPLIFY } from "@/lib/simplify";
-import { untilWords } from "@/lib/untilWords";
 import { useNow } from "@/lib/useNow";
 import { activeLang, langPath, msg, tr, trn, trNode, useI18n } from "@/lib/i18n";
 import { rotationById } from "@/lib/domain/rotation";
@@ -51,18 +50,25 @@ const countSample = (step: "sample_view" | "sample_convert" | "template_use" | "
 
 const NAME_KEY = "wcw-together-name";
 
+/** Links opened in this tab. A step on a screen (setHash below) isn't one: only the browser's own event is trusted. */
+let opened = 0;
 const subscribeHash = (cb: () => void) => {
-  window.addEventListener("hashchange", cb);
-  return () => window.removeEventListener("hashchange", cb);
+  const on = (e: HashChangeEvent) => { if (e.isTrusted) opened++; cb(); };
+  window.addEventListener("hashchange", on);
+  return () => window.removeEventListener("hashchange", on);
 };
-const useHash = () => useSyncExternalStore(subscribeHash, () => window.location.hash.slice(1), () => null as string | null);
+/** The code in the address, after the number of the opened link it belongs to: "2#1W10…". */
+const useHash = () => useSyncExternalStore(subscribeHash, () => `${opened}${window.location.hash || "#"}`, () => null as string | null);
 
 /** Set by setHash: the next screen came from a tap here, not from opening a link. */
 let moved = false;
-/** Another code is another screen, so it starts at its top: after a long week, "Get my link" left "Now send it" above the fold (WCW-239). */
-function setHash(code: string) {
+/**
+ * Another code is another screen, so it starts at its top: after a long week, "Get my link" left "Now send it" above the fold (WCW-239).
+ * `keep`: the screen before stays one Back away (WCW-251).
+ */
+function setHash(code: string, keep = false) {
   moved = true;
-  history.replaceState(null, "", code ? `#${code}` : window.location.pathname);
+  history[keep ? "pushState" : "replaceState"](null, "", code ? `#${code}` : window.location.pathname);
   window.dispatchEvent(new HashChangeEvent("hashchange"));
   window.scrollTo(0, 0);
 }
@@ -82,7 +88,17 @@ function saveName(name: string) {
  * "Edit times" (funnel brief 2026-12-19): the link screen goes back to the grid with
  * everything still marked. Kept in memory only, for the one hop back to Create.
  */
-let editDraft: { span: Span; week: string; marks: DayMarks; ideas: string[]; name: string; fresh?: true } | null = null;
+let editDraft: {
+  span: Span; week: string; marks: DayMarks; name: string;
+  /** ideas of one's own, and those that came along with one's vote on each (WCW-251) */
+  ideas: string[]; asked?: { ideas: string[]; votes: boolean[] };
+  /** a link of its own about later days; `back`: there is a result to go back to */
+  fresh?: true; back?: true;
+  /** the link that is being corrected */
+  was?: Together;
+} | null = null;
+/** The result somebody left for later days without being in it: Back shows it again, not the questions (WCW-251). */
+let leftResult = "";
 /** Everything marked before the link was made, on the days outside it too (WCW-247). */
 let markedDays: DayMarks = {};
 const keepMarked = (marks: DayMarks) => { markedDays = marks; };
@@ -91,19 +107,24 @@ function editAgain(t: Together) {
   const p = t.people[0];
   // The days outside this link come back too, when it is the one that was just made here.
   const mine = marksOf(markedDays, days).every((f, i) => f === p.free[i]);
-  editDraft = { span: t.span ?? "week", week: t.week, marks: withMarks(mine ? markedDays : {}, days, p.free), ideas: (t.ideas ?? []).slice(), name: p.name };
+  const ideas = t.ideas ?? [], votes = ideas.map((_, i) => !!p.votes?.[i]);
+  editDraft = { span: t.span ?? "week", week: t.week, marks: withMarks(mine ? markedDays : {}, days, p.free), ...(votes.every(Boolean) ? { ideas: ideas.slice() } : { ideas: [], asked: { ideas, votes } }), name: p.name, was: t };
 }
 /**
  * "Compare next week" when nothing matched (WCW-248): the days after this link's, with your own
  * times carried over by weekday, on the grid first: nothing is sent before you have looked at them.
+ * `result`: the link on screen. It may hold an answer nobody has seen yet, so it stays one step back (WCW-251).
  */
-function compareNext(t: Together, me: Person | undefined) {
+function compareNext(t: Together, me: Person | undefined, result = "") {
   const today = todayISO(), after = addDays(lastDay(t), 1);
   const next = extendTogether(t, after > today ? after : today, me ?? null);
-  editDraft = { span: next.span ?? "week", week: next.week, marks: me ? withMarks({}, daysOf(next), next.people[0].free) : {}, ideas: next.ideas ?? [], name: me?.name ?? savedName(), fresh: true };
+  const ideas = next.ideas ?? [];
+  editDraft = { span: next.span ?? "week", week: next.week, marks: me ? withMarks({}, daysOf(next), next.people[0].free) : {}, ideas: [], asked: { ideas, votes: ideas.map((_, i) => !!me?.votes?.[i]) }, name: me?.name ?? savedName(), fresh: true, ...(result ? { back: true } : {}) };
+  leftResult = result;
   haptic("tap");
-  setHash("");
+  setHash("", !!result);
 }
+const nextLabel = (t: Together) => ((t.span ?? "week") === "week" ? tr("Compare next week") : tr("Compare later days"));
 /** /t?preview=1#… shows the sender exactly what the person they send it to will see. */
 const isPreview = () => {
   try {
@@ -172,7 +193,9 @@ async function shareLink(text: string, url: string, onDone?: (how: Went) => void
 export interface BeforeTexts { lang: string; title: string; lead: string; promises: string[]; open: string; openShort: string; foot: string; privacy: string }
 
 export function FreeTogether({ before }: { before?: BeforeTexts } = {}) {
-  const hash = useHash();
+  const at = useHash();
+  const [link, hash] = at === null ? ["", null] : [at.slice(0, at.indexOf("#")), at.slice(at.indexOf("#") + 1)];
+  const [round, setRound] = useState(0);
   const now = useNow();
   // Re-renders the page when its language arrives; English while hydrating (WCW-099).
   const { tr } = useI18n();
@@ -195,16 +218,18 @@ export function FreeTogether({ before }: { before?: BeforeTexts } = {}) {
       </Shell>
     );
   }
-  if (!hash) return <Create now={now} />;
+  if (!hash) return <Create key={round} now={now} onNext={() => setRound(round + 1)} />;
   const t = decodeTogether(hash);
   if (!t) return <Problem title={tr("This link looks damaged")} body={tr("Part of it may have been cut off when it was copied. Ask for the link again, or start your own.")} />;
   if (isOver(t, todayISO())) return <Problem title={tr("This week is over")} body={tr("Free time changes every week, so these links do too. Start a fresh one for the week ahead.")} />;
   // Nobody has answered and every time in it has passed: an answer could find nothing any more (WCW-247).
   if (t.people.length === 1 && t.people[0].free.some(Boolean) && !ahead(t, now).people[0].free.some(Boolean)) {
+    // Whoever sent it has nobody to ask for a fresh one, but times to go on with (WCW-251).
+    if (sameName(t.people[0].name, savedName())) return <Problem title={tr("These times have passed")} body={tr("Every free time in this link is over by now. Look at new days: your own times come along.")} label={nextLabel(t)} onNext={() => compareNext(t, t.people[0])} />;
     return <Problem title={tr("These times have passed")} body={tr("Every free time in this link is over by now. Ask for a fresh link, or start your own.")} />;
   }
-  // Another conversation opened in the same tab starts from its own beginning, not on this one's result (WCW-248).
-  return <Linked key={linkKey(t)} t={t} code={hash} now={now} />;
+  // Every link opened in this tab starts from its own beginning, also another one of the same conversation (WCW-248, WCW-251).
+  return <Linked key={link} t={t} code={hash} now={now} />;
 }
 
 function Shell({ children, before }: { children: React.ReactNode; before?: BeforeTexts }) {
@@ -230,12 +255,12 @@ function Shell({ children, before }: { children: React.ReactNode; before?: Befor
   );
 }
 
-function Problem({ title, body }: { title: string; body: string }) {
+function Problem({ title, body, label = tr("Start a new link"), onNext = () => setHash("") }: { title: string; body: string; label?: string; onNext?: () => void }) {
   return (
     <Shell>
       <h1>{title}</h1>
       <p className="ft-lead">{body}</p>
-      <button type="button" className="btn block" onClick={() => setHash("")}>{tr("Start a new link")}</button>
+      <button type="button" className="btn block" onClick={onNext}>{label}</button>
     </Shell>
   );
 }
@@ -245,7 +270,8 @@ const SUGGESTIONS = [msg("Dinner"), msg("Drinks"), msg("Cinema"), msg("A walk")]
 const titleFor = (span: Span, later: string) =>
   later ? tr("When are we both free, {days}?", { days: later }) : span === "weekends" ? tr("Which weekend works for us?") : span === "fortnight" ? tr("When are we both free in the next two weeks?") : tr("When are we both free this week?");
 
-function Create({ now }: { now: number }) {
+/** `onNext`: the card moved on to later days, so this screen starts again with them. */
+function Create({ now, onNext }: { now: number; onNext: () => void }) {
   const [draft] = useState(() => { const d = editDraft; editDraft = null; return d; });
   // A link about days to come keeps them when its times are edited (WCW-248).
   const [week] = useState(() => { const today = todayISO(); return draft && draft.week > today ? draft.week : today; });
@@ -261,6 +287,9 @@ function Create({ now }: { now: number }) {
   const free = marksOf(marks, days).map((f, i) => f && !ended[i]);
   const setFree = (f: boolean[]) => setMarks((m) => withMarks(m, days, f));
   const [ideas, setIdeas] = useState<string[]>(draft?.ideas ?? []);
+  const asked = draft?.asked?.ideas ?? [];
+  const [votes, setVotes] = useState<boolean[]>(draft?.asked?.votes ?? []);
+  const [typed, setTyped] = useState("");
   const [error, setError] = useState("");
   const [bad, setBad] = useState<"name" | "times" | null>(null);
   const nameRef = useRef<HTMLInputElement>(null);
@@ -296,21 +325,23 @@ function Create({ now }: { now: number }) {
     if (newLink && arm && FUNNEL_COUNT_ON) countStep(ARM_LINK[arm]);
     // WCW-050: links made after arriving from the /shifts landing test.
     if (new URLSearchParams(window.location.search).get("from") === "shifts") countStep("shifts_link_made");
-    // The sender is in for every idea they put on the card.
-    const base: Together = { v: 1, week, span, people: [{ name: n, free }] };
-    const t = withIdeas(base, ideas);
-    setHash(encodeTogether({ ...t, people: t.people.map((p) => ({ ...p, votes: t.ideas?.map(() => true) })) }));
+    // The sender is in for every idea they put on the card, also the one still in the box. Those that came along keep their own vote (WCW-251).
+    const base = withIdeas({ v: 1, week, span, people: [{ name: n, free }] }, [...asked, ...ideas, typed]);
+    const t: Together = { ...base, people: base.people.map((p) => ({ ...p, votes: base.ideas?.map((_, i) => (i < asked.length ? !!votes[i] : true)) })) };
+    if (draft?.was) noteCorrected(draft.was, t);
+    setHash(encodeTogether(t));
   };
   if (sample) return <Sample days={days} ended={ended} onMine={makeMine} />;
   return (
     <Shell>
       <p className="ft-kicker">Free Together</p>
       <h1>{titleFor(span, later)}</h1>
+      {draft?.back && <button type="button" className="ft-linkbtn ft-sample-open" onClick={() => { moved = true; history.back(); }}>{tr("Back to the result")}</button>}
       <p className="ft-lead">{draft?.fresh && free.some(Boolean) ? tr("Your free times are copied over by weekday. Check them, then get the new link.") : tr("Tap your free times, send the link, get your overlap back. No sign-up.")}</p>
       {!draft && !free.some(Boolean) && (
         <button type="button" className="ft-linkbtn ft-sample-open" onClick={openSample} data-testid="sample-open">{tr("See an example first")}</button>
       )}
-      {!draft?.fresh && <LinkStatusCard />}
+      {!draft?.fresh && <LinkStatusCard now={now} onNext={onNext} />}
       <form className="ft-form" onSubmit={submit} noValidate>
         <div className="ft-span" role="radiogroup" aria-label={tr("How far ahead")}>
           {SPANS.map((sp) => (
@@ -325,7 +356,7 @@ function Create({ now }: { now: number }) {
           <span>{tr("Your name")}</span>
           <input ref={nameRef} value={name} onChange={(e) => { setName(e.target.value); if (bad === "name") { setBad(null); setError(""); } }} maxLength={24} autoComplete="given-name" placeholder={tr("e.g. Alex")} aria-invalid={bad === "name" || undefined} />
         </label>
-        <IdeasPicker ideas={[]} votes={[]} onVotes={() => {}} added={ideas} onAdded={setIdeas} />
+        <IdeasPicker ideas={asked} votes={votes} onVotes={setVotes} added={ideas} onAdded={setIdeas} typed={typed} onTyped={setTyped} />
         <SubmitBar free={free} ended={ended} error={error} label={draft && !draft.fresh ? tr("Update my link") : tr("Get my link")} icon="arrowRight" />
       </form>
     </Shell>
@@ -485,8 +516,7 @@ function QuickAnswer({ days, ended, chips, onChange, onExact }: { days: string[]
  * everyone who answers taps the ones they're up for and can add their own. All of it rides
  * in the link like the times, so there is still no sign-up and no group-chat back and forth.
  */
-function IdeasPicker({ ideas, votes, onVotes, added, onAdded }: { ideas: string[]; votes: boolean[]; onVotes: (v: boolean[]) => void; added: string[]; onAdded: (a: string[]) => void }) {
-  const [draft, setDraft] = useState("");
+function IdeasPicker({ ideas, votes, onVotes, added, onAdded, typed: draft, onTyped: setDraft }: { ideas: string[]; votes: boolean[]; onVotes: (v: boolean[]) => void; added: string[]; onAdded: (a: string[]) => void; /** still in the box: the form takes it along, "Add" or not (WCW-251) */ typed: string; onTyped: (s: string) => void }) {
   const total = ideas.length + added.length;
   const full = total >= MAX_IDEAS;
   const add = (raw: string) => {
@@ -585,11 +615,12 @@ function Linked({ t, code, now }: { t: Together; code: string; now: number }) {
   const [me] = useState(savedName);
   const [preview] = useState(isPreview);
   const inLink = t.people.some((p) => sameName(p.name, me));
-  const [view, setView] = useState<"answer" | "edit" | "result">(inLink && !preview ? "result" : "answer");
+  const [view, setView] = useState<"answer" | "add" | "edit" | "result">((inLink || leftResult === code) && !preview ? "result" : "answer");
   const [reveal, setReveal] = useState(false);
   // How this very link left the phone, if it did: kept here, so looking at the times again doesn't forget it (WCW-248).
-  const [went, setWent] = useState<{ code: string; how: Went } | null>(null);
-  const [edited, setEdited] = useState(false);
+  const [went, setWent] = useState<{ code: string; how: Went } | null>(() => { const m = madeHere(code); return m?.went ? { code, how: m.went } : null; });
+  // The answer or the changed times made on this phone that hadn't gone back when this screen began: nobody else has them (WCW-251).
+  const [unsent, setUnsent] = useState(() => { const m = madeHere(code); return m && !m.went ? code : ""; });
   useEffect(() => {
     if (!inLink && !preview) countStep("link_opened");
   }, [inLink, preview]);
@@ -598,17 +629,25 @@ function Linked({ t, code, now }: { t: Together; code: string; now: number }) {
     if (!preview) noteOpened(t, code);
   }, [t, code, preview]);
   if (preview) return <Answer t={t} now={now} initialName="" preview code={code} onDone={() => {}} />;
-  if (view === "answer") {
+  const made = (next: Together, news: boolean) => {
+    const c = encodeTogether(next);
+    noteCorrected(t, next);
+    if ((news || unsent === code) && c !== code) { noteMade(c, code); setUnsent(c); }
+    setHash(c);
+    setReveal(true);
+    setView("result");
+  };
+  if (view === "answer" || view === "add") {
     return (
       <Answer
         t={t}
         now={now}
         initialName={inLink ? "" : me}
+        other={view === "add"}
         onDone={(next) => {
           countStep("answered");
-          setHash(encodeTogether(next));
-          setReveal(true);
-          setView("result");
+          // Somebody added on the phone that sent the link: it is where it belongs (WCW-239).
+          made(next, !sentHere(t));
         }}
         onSkip={t.people.length >= 2 ? () => setView("result") : undefined}
       />
@@ -621,21 +660,20 @@ function Linked({ t, code, now }: { t: Together; code: string; now: number }) {
         now={now}
         initialName={savedName()}
         editing
-        onDone={(next) => {
-          setHash(encodeTogether(next));
-          setEdited(true);
-          setReveal(true);
-          setView("result");
-        }}
+        // Times changed on this phone are news for the others too, whoever made the link (WCW-248).
+        onDone={(next) => made(next, true)}
         onSkip={() => { setReveal(false); setView("result"); }}
       />
     );
   }
-  return <Result t={t} code={code} now={now} reveal={reveal} edited={edited} went={went?.code === code ? went.how : null} onWent={(how) => setWent({ code, how })} onEdit={() => { window.scrollTo(0, 0); setView("edit"); }} onAdd={t.people.length < MAX_PEOPLE ? () => { setReveal(false); setView("answer"); } : undefined} />;
+  return <Result t={t} code={code} now={now} reveal={reveal} owes={unsent === code} went={went?.code === code ? went.how : null} onWent={(how) => { noteWent(code, how); setWent({ code, how }); }} onEdit={() => { window.scrollTo(0, 0); setView("edit"); }} onAdd={t.people.length < MAX_PEOPLE ? () => { setReveal(false); setView("add"); } : undefined} />;
 }
 
-/** The answer to a link; `editing`: the times this person already has in it, open to change (WCW-248). */
-function Answer({ t, now, initialName, onDone, onSkip, preview = false, editing = false, code = "" }: { t: Together; now: number; initialName: string; onDone: (t: Together) => void; onSkip?: () => void; preview?: boolean; editing?: boolean; code?: string }) {
+/**
+ * The answer to a link; `editing`: the times this person already has in it, open to change (WCW-248).
+ * `other`: somebody else on this phone, which stays its owner's: their name isn't kept as "me" (WCW-251).
+ */
+function Answer({ t, now, initialName, onDone, onSkip, preview = false, editing = false, other = false, code = "" }: { t: Together; now: number; initialName: string; onDone: (t: Together) => void; onSkip?: () => void; preview?: boolean; editing?: boolean; other?: boolean; code?: string }) {
   const nameRef = useRef<HTMLInputElement>(null);
   const [bad, setBad] = useState(false);
   const days = daysOf(t);
@@ -652,6 +690,7 @@ function Answer({ t, now, initialName, onDone, onSkip, preview = false, editing 
   const free = freeFrom(days, chips, taps).map((f, i) => f && !ended[i]);
   const [votes, setVotes] = useState<boolean[]>(() => (t.ideas ?? []).map((_, i) => !!(before?.votes ?? draft?.votes)?.[i]));
   const [added, setAdded] = useState<string[]>(() => draft?.added ?? []);
+  const [typed, setTyped] = useState("");
   const [error, setError] = useState("");
   // Chips first; the day-by-day grid is one tap away (and open if the saved answer used it).
   const [exact, setExact] = useState(editing);
@@ -675,16 +714,16 @@ function Answer({ t, now, initialName, onDone, onSkip, preview = false, editing 
     const mine = savedName();
     if (t.people.some((p) => sameName(p.name, n)) && !sameName(n, mine)) return setError(tr("Someone in this link is already called {name}. Add an initial, like “{name} B.”", { name: n }));
     if (!t.people.some((p) => sameName(p.name, n)) && t.people.length >= MAX_PEOPLE) return setError(tr("This link already has {n} people, the most it can hold.", { n: MAX_PEOPLE }));
-    saveName(n);
+    if (!other) saveName(n);
     if (!editing) {
       clearDraft(link);
       // Time to answer, as a bucket only (P0-1): under 10 s stays "answer_fast".
       countStep(answerBucket(Date.now() - startedAt));
       if (!exact) countStep("answer_chips");
     }
-    // New ideas first (others get a "no" for them), then this person's votes: theirs plus every idea they added.
-    const withNew = withIdeas(t, added);
-    const allVotes = (withNew.ideas ?? []).map((idea, i) => (i < votes.length ? votes[i] : added.some((a) => a.toLowerCase() === idea.toLowerCase())));
+    // New ideas first (others get a "no" for them), then this person's votes: theirs plus every idea they added, also the one still in the box.
+    const withNew = withIdeas(t, [...added, typed]);
+    const allVotes = (withNew.ideas ?? []).map((_, i) => (i < votes.length ? votes[i] : true));
     onDone(withPerson(withNew, { name: n, free, votes: allVotes }));
   };
   return (
@@ -710,8 +749,8 @@ function Answer({ t, now, initialName, onDone, onSkip, preview = false, editing 
           // Opening the grid carries everything the chips marked over as taps, so nothing is lost.
           <QuickAnswer days={days} ended={ended} chips={chips} onChange={setChips} onExact={() => { haptic("select"); setTaps(free); setChips([]); setExact(true); }} />
         )}
-        {(t.ideas?.length ?? 0) > 0 && <IdeasPicker ideas={t.ideas!} votes={votes} onVotes={setVotes} added={added} onAdded={setAdded} />}
-        {!t.ideas?.length && exact && <IdeasPicker ideas={[]} votes={[]} onVotes={() => {}} added={added} onAdded={setAdded} />}
+        {(t.ideas?.length ?? 0) > 0 && <IdeasPicker ideas={t.ideas!} votes={votes} onVotes={setVotes} added={added} onAdded={setAdded} typed={typed} onTyped={setTyped} />}
+        {!t.ideas?.length && exact && <IdeasPicker ideas={[]} votes={[]} onVotes={() => {}} added={added} onAdded={setAdded} typed={typed} onTyped={setTyped} />}
         {!editing && (
           <label className={bad ? "ft-field ft-needs" : "ft-field"}>
             <span>{tr("Your name")}</span>
@@ -724,7 +763,7 @@ function Answer({ t, now, initialName, onDone, onSkip, preview = false, editing 
   );
 }
 
-function Result({ t, code, now, reveal, edited, went, onWent, onEdit, onAdd }: { t: Together; code: string; now: number; reveal: boolean; edited: boolean; went: Went | null; onWent: (how: Went) => void; onEdit: () => void; onAdd?: () => void }) {
+function Result({ t, code, now, reveal, owes, went, onWent, onEdit, onAdd }: { t: Together; code: string; now: number; reveal: boolean; owes: boolean; went: Went | null; onWent: (how: Went) => void; onEdit: () => void; onAdd?: () => void }) {
   const [status, setStatus] = useState("");
   const headRef = useRef<HTMLHeadingElement>(null);
   const solo = t.people.length < 2;
@@ -746,10 +785,8 @@ function Result({ t, code, now, reveal, edited, went, onWent, onEdit, onAdd }: {
   };
   const [planned, setPlanned] = useState(false);
   // WCW-239: the week lives only in the link, so whoever answered has to send it back: until then the
-  // sender sees nothing. That comes first for them, the calendar second. Not on the phone that sent the link.
-  // Times changed on this phone are news for the others too, whoever made the link (WCW-248).
+  // sender sees nothing. That comes first for them, the calendar second (`owes`). Not on the phone that sent the link.
   const me = t.people.findIndex((p) => sameName(p.name, savedName()));
-  const [owes] = useState(() => edited || (me > 0 && !loadSent().some((x) => x.key === linkKey(t))));
   const [backStatus, setBackStatus] = useState("");
   // For whoever sent the link the one step here is the calendar: on a small phone the analytics question lay over it (WCW-242).
   // The answer opened in the tab the link was made in keeps this component: it starts once there is a best bet.
@@ -776,7 +813,7 @@ function Result({ t, code, now, reveal, edited, went, onWent, onEdit, onAdd }: {
   }, [reveal, v.kind]);
 
   if (solo) {
-    const idea = t.ideas?.[0];
+    const idea = t.ideas?.find((_, i) => t.people[0].votes?.[i]);
     const text = idea
       ? tr("{idea}? Tap when you’re free and vote, no app:", { idea })
       : thisWeek ? tr("When are we both free this week? Tap yours, it takes 10 seconds, no app:")
@@ -789,7 +826,7 @@ function Result({ t, code, now, reveal, edited, went, onWent, onEdit, onAdd }: {
         <p className="ft-lead">{tr("They tap their times and send the link back to you. That link shows when you’re both free.")}</p>
         <ShareBox code={code} text={text} label={tr("Send the link")} step="link_sent" setStatus={setStatus} onShared={(how) => noteSent(t, code, how)} />
         <p className="ft-status" aria-live="polite">{status}</p>
-        <Until t={t} />
+        <Until t={t} now={now} />
         <Summary t={t} now={now} />
         <a className="ft-linkbtn" href={`/t?preview=1#${code}`}>{tr("See what they see")}</a>
         <button type="button" className="ft-linkbtn" onClick={() => setHash("")}>{tr("Start over")}</button>
@@ -797,7 +834,8 @@ function Result({ t, code, now, reveal, edited, went, onWent, onEdit, onAdd }: {
     );
   }
 
-  const backText = !thisWeek ? tr("Here’s when we’re free together:") : t.people.length === 2 ? tr("Here’s when we’re free together this week:") : tr("Here’s when we’re all free this week. Not in yet? Add your times:");
+  // Without a time together it doesn't promise one (WCW-251).
+  const backText = v.kind === "none" ? tr("No time together yet. Here’s when each of us is free:") : !thisWeek ? tr("Here’s when we’re free together:") : t.people.length === 2 ? tr("Here’s when we’re free together this week:") : tr("Here’s when we’re all free this week. Not in yet? Add your times:");
   const sendBack = owes && (
     <ShareBox
       code={code} text={backText} label={tr("Send it back")} step="result_shared" setStatus={setBackStatus} onShared={onWent} second={best.length === 0}
@@ -812,9 +850,9 @@ function Result({ t, code, now, reveal, edited, went, onWent, onEdit, onAdd }: {
         // P0-1: the best bet comes first, with the one tap that makes it a plan; sign-up waits until after.
         <section ref={bestRef} className="ft-bestbet" aria-labelledby="ft-best" data-testid="best-bet">
           <p className="ft-kicker" id="ft-best">{tr("Best bet")}</p>
-          <p className="ft-bestbet-when">{windowLabel(days, best[0])}{ranked[0]?.votes ? ` · ${ranked[0].text}` : ""}</p>
+          <p className="ft-bestbet-when">{windowLabel(days, best[0], now)}{ranked[0]?.votes ? ` · ${ranked[0].text}` : ""}</p>
           {/* Simplify item 12 (WCW-185): the countdown lives on Today and here, nowhere else. */}
-          {SIMPLIFY && <p className="ft-muted ft-bestbet-until" data-testid="best-until">{untilWords(blockRange(days, best[0].first).start, now)}</p>}
+          {SIMPLIFY && <p className="ft-muted ft-bestbet-until" data-testid="best-until">{untilWindow(days, best[0], now)}</p>}
           {sendBack}
           <button type="button" className={owes ? "btn secondary block" : "btn block"} onClick={() => { haptic("tap"); planIcs(best[0]); if (!planned) countStep("result_planned"); setPlanned(true); }}>
             <Icon name="calendar" size={18} /> {tr("Plan it: add to my calendar")}
@@ -827,7 +865,7 @@ function Result({ t, code, now, reveal, edited, went, onWent, onEdit, onAdd }: {
       {/* Nothing to plan here, so the step is on to other days, looked at before anything is sent (WCW-248). */}
       {best.length === 0 && (
         <div className="ft-cardbtns ft-next" data-testid="no-overlap">
-          <button type="button" className="btn" onClick={() => compareNext(t, t.people[me])}><Icon name="calendar" size={18} /> {week ? tr("Compare next week") : tr("Compare later days")}</button>
+          <button type="button" className="btn" onClick={() => compareNext(t, t.people[me], code)}><Icon name="calendar" size={18} /> {nextLabel(t)}</button>
           {me >= 0 && <button type="button" className="btn secondary" onClick={onEdit}>{tr("Edit my times")}</button>}
         </div>
       )}
@@ -857,7 +895,7 @@ function Result({ t, code, now, reveal, edited, went, onWent, onEdit, onAdd }: {
           <ul className="ft-windows">
             {best.slice(1).map((w) => (
               <li key={w.first}>
-                <span>{windowLabel(days, w)}</span>
+                <span>{windowLabel(days, w, now)}</span>
                 <button type="button" className="chip" onClick={() => planIcs(w)}>
                   <Icon name="calendar" size={16} /> {tr("Add to calendar")}
                 </button>
@@ -871,7 +909,7 @@ function Result({ t, code, now, reveal, edited, went, onWent, onEdit, onAdd }: {
 
       <section className="ft-section" aria-labelledby={owes ? undefined : "ft-send"}>
         {!owes && <h2 id="ft-send">{tr("Send it back")}</h2>}
-        <Until t={t} />
+        <Until t={t} now={now} />
         {!owes && <ShareBox code={code} text={backText} label={tr("Share the result")} step="result_shared" setStatus={setStatus} />}
         {onAdd && <button type="button" className="btn secondary block" onClick={onAdd}>{tr("Add someone else on this phone")}</button>}
       </section>
@@ -1024,7 +1062,7 @@ function Summary({ t, now }: { t: Together; now: number }) {
     <section className="ft-section ft-summary" aria-labelledby="ft-sum">
       <h2 id="ft-sum">{tr("Your free times in this link")}</h2>
       <ul>
-        {runs.slice(0, 6).map((w) => <li key={w.first}>{windowLabel(days, w)}</li>)}
+        {runs.slice(0, 6).map((w) => <li key={w.first}>{windowLabel(days, w, now)}</li>)}
         {runs.length > 6 && <li className="ft-muted">{trn(runs.length - 6, "and {n} more", "and {n} more")}</li>}
       </ul>
       {(t.ideas?.length ?? 0) > 0 && <p className="ft-muted">{tr("Ideas: {list}", { list: t.ideas!.join(", ") })}</p>}
@@ -1033,23 +1071,27 @@ function Summary({ t, now }: { t: Together; now: number }) {
   );
 }
 
-/** WCW-157: how long a link works, so nobody wonders whether an old one still counts. */
-function Until({ t }: { t: Together }) {
-  return <p className="ft-muted">{tr("This link works until {date}, then start a fresh one.", { date: fmtDateUntil(lastDay(t)) })}</p>;
+/** WCW-157: how long a link works, so nobody wonders whether an old one still counts: until its last time has passed (WCW-251). */
+function Until({ t, now }: { t: Together; now: number }) {
+  const last = lastAhead(t, now);
+  return last && <p className="ft-muted">{tr("This link works until {date}, then start a fresh one.", { date: fmtDateUntil(last) })}</p>;
 }
 
 /**
  * Creator status card (WCW-157, P0-1 recipient moment): the newest link this phone sent that
  * still runs. Sent or answered, a resend through the share sheet at any time (a nudge after a
- * day), how long the link works, and near its end one tap to keep it going another week.
+ * day), how long the link works, and near its end one tap to keep it going another week. Once every
+ * time in it has passed, the way on is new days with one's own times (WCW-251).
  * Device only.
  */
-function LinkStatusCard() {
+function LinkStatusCard({ now, onNext }: { now: number; onNext: () => void }) {
   // Create only renders in the browser (after the hash is read), so reading the device here is safe.
-  const [s, setS] = useState<LinkStatus | null>(() => statusOf(loadSent(), Date.now(), todayISO()));
+  const [sent, setSent] = useState(loadSent);
   const [status, setStatus] = useState("");
+  const s = sentStatus(sent, now);
   if (!s) return null;
   const { link, hours, state } = s;
+  const passed = s.passed ? decodeTogether(link.code) : null;
   // Copied is all this phone knows: it doesn't claim the link was sent, nor nudge about one that may still wait to be pasted (WCW-248).
   const copied = state === "waiting" && !!link.copied, nudge = s.nudge && !copied;
   const url = linkFor(link.code);
@@ -1057,10 +1099,10 @@ function LinkStatusCard() {
   const ago = copied
     ? hours < 1 ? tr("Copied just now.") : hours < 24 ? trn(hours, "Copied {n} hour ago.", "Copied {n} hours ago.") : trn(days, "Copied {n} day ago.", "Copied {n} days ago.")
     : hours < 1 ? tr("Sent just now.") : hours < 24 ? trn(hours, "Sent {n} hour ago.", "Sent {n} hours ago.") : trn(days, "Sent {n} day ago.", "Sent {n} days ago.");
-  const until = s.daysLeft === 0 ? tr("Works until tonight.") : tr("Works until {date}.", { date: fmtDateUntil(link.until) });
+  const until = s.daysLeft === 0 ? tr("Works until tonight.") : tr("Works until {date}.", { date: fmtDateUntil(s.until) });
   const note = (t: Together, code: string) => (how: Went) => {
     noteSent(t, code, how);
-    setS(statusOf(loadSent(), Date.now(), todayISO()));
+    setSent(loadSent());
   };
   const resend = async () => {
     haptic("tap");
@@ -1081,25 +1123,26 @@ function LinkStatusCard() {
   };
   return (
     <section className={nudge ? "ft-wait is-nudge" : "ft-wait"} aria-labelledby="ft-wait-h" data-testid="link-status">
-      <h2 id="ft-wait-h">{state === "answered" ? tr("They answered") : nudge ? tr("No answer yet?") : copied ? tr("Your link is ready") : tr("Waiting on your link")}</h2>
+      <h2 id="ft-wait-h">{passed ? tr("These times have passed") : state === "answered" ? tr("They answered") : nudge ? tr("No answer yet?") : copied ? tr("Your link is ready") : tr("Waiting on your link")}</h2>
       <ol className="ft-steps" aria-label={tr("Your link")}>
         <li className="is-done">{copied ? tr("Copied") : tr("Sent")}</li>
         <li className={state === "answered" ? "is-done" : undefined}>{tr("Answered")}</li>
       </ol>
       <p className="ft-muted">
-        {ago} {state === "answered" ? tr("Open your link to see when you’re both free.") : copied ? tr("Paste it into your chat if you haven’t yet. The answer comes back as a link.") : nudge ? tr("Links get buried in busy chats. A short nudge usually does it.") : tr("When they answer, open the link they send back to see your overlap.")}
+        {ago} {passed ? tr("Every free time in this link is over by now. Look at new days: your own times come along.") : state === "answered" ? tr("Open your link to see when you’re both free.") : copied ? tr("Paste it into your chat if you haven’t yet. The answer comes back as a link.") : nudge ? tr("Links get buried in busy chats. A short nudge usually does it.") : tr("When they answer, open the link they send back to see your overlap.")}
       </p>
-      <p className="ft-muted" data-testid="link-until">{until}</p>
-      <div className="ft-cardbtns">
-        {state === "answered"
-          ? <a className="btn" href={url}>{tr("See our overlap")}</a>
+      {!passed && <p className="ft-muted" data-testid="link-until">{until}</p>}
+      <div className={passed ? "ft-cardbtns ft-next" : "ft-cardbtns"}>
+        {passed
+          ? <button type="button" className="btn" onClick={() => { compareNext(passed, passed.people[0]); onNext(); }}><Icon name="calendar" size={18} /> {nextLabel(passed)}</button>
+          : state === "answered" ? <a className="btn" href={url}>{tr("See our overlap")}</a>
           : <button type="button" className="btn" onClick={resend}><Icon name="share" size={18} /> {nudge ? tr("Nudge them") : copied ? tr("Send the link") : tr("Send again")}</button>}
         {s.canExtend
           ? <button type="button" className="btn secondary" onClick={extend}>{tr("Keep it going another week")}</button>
-          : state !== "answered" && <a className="btn secondary" href={url}>{tr("Open my link")}</a>}
+          : state !== "answered" && !passed && <a className="btn secondary" href={url}>{tr("Open my link")}</a>}
       </div>
       <p className="ft-status" aria-live="polite">{status}</p>
-      <button type="button" className="ft-linkbtn" onClick={() => { forgetSent(link.key); setS(null); }}>{tr("Stop reminding me")}</button>
+      <button type="button" className="ft-linkbtn" onClick={() => { forgetSent(link.key); setSent([]); }}>{tr("Stop reminding me")}</button>
     </section>
   );
 }
