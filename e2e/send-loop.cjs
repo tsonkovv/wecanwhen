@@ -93,8 +93,8 @@ async function answer(P, link, name, cells = [6, 14]) {
     const backLink = await linkBox(P).inputValue();
     if (has) {
       await button(P, 'Copy').click();
-      await P.p.getByText(P.t('Link copied.')).waitFor();
-      ok(!(await P.p.getByText(P.t('{who} can’t see this until you send it back.', { who: 'Ana' })).count()), `${tag}: once it is sent the reminder is gone`);
+      await P.p.getByText(P.t('Link copied. Paste it into your chat.')).waitFor();
+      ok(!(await P.p.getByText(P.t('{who} can’t see this until you send it back.', { who: 'Ana' })).count()), `${tag}: once it is copied the reminder makes way for what is left: paste it`);
     }
 
     // The sender opens what came back: straight to the result, nobody left to send it to first.

@@ -4,8 +4,8 @@
  * days and windows for the result screen and the card.
  * Everyone in a link is assumed to share one time zone (v0).
  */
-import { addDays, atLocal, parseISODate } from "./dates";
-import { PART_HOURS, dayOf, daysOf, partOf, windows, type Person, type Span, type Together, type Verdict, type Window } from "./domain/together";
+import { addDays, atLocal, isoFromMs, parseISODate } from "./dates";
+import { PART_HOURS, dayOf, daysOf, partOf, windows, type Person, type Together, type Verdict, type Window } from "./domain/together";
 import type { AvailabilityStatus } from "./domain/availability";
 import { formatLocale, tr, trn } from "./i18n";
 
@@ -24,6 +24,14 @@ export function blockRange(days: string[], block: number): { start: number; end:
   const [from, to] = PART_HOURS[partOf(block)];
   const date = days[dayOf(block)];
   return { start: at(date, from), end: at(date, to) };
+}
+
+/** Whether the link is about the seven days people call "this week": not the longer spans, and not a week that is still to come. */
+export const isThisWeek = (t: Together, now: number): boolean => (t.span ?? "week") === "week" && t.week <= isoFromMs(now);
+
+/** "2 Jan – 8 Jan": which days a link asks about. */
+export function spanWords(days: string[]): string {
+  return `${dayMonth(days[0])} – ${dayMonth(days[days.length - 1])}`;
 }
 
 /** A block is still worth offering while an hour of it is left, the shortest time Find time looks for. */
@@ -90,10 +98,11 @@ const partLabel = (block: number) => {
 };
 
 /** The verdict's headline in the app's language (the domain keeps the English one for tests). */
-export function verdictText(v: Verdict, span: Span = "week"): string {
-  // Longer spans (WCW-144) drop "this week".
-  if (span !== "week") {
+export function verdictText(v: Verdict, thisWeek: boolean): string {
+  // Longer spans (WCW-144) and a week still to come (WCW-248) drop "this week".
+  if (!thisWeek) {
     switch (v.kind) {
+      case "none": return tr("No time together on these days");
       case "all-week": return tr("Free the whole time. Suspicious.");
       case "evenings": return v.count === 1 ? tr("One evening together") : trn(v.count, "{n} evening together", "{n} evenings together");
       case "some": return v.count === 1 ? tr("One time slot together") : trn(v.count, "{n} time slot together", "{n} time slots together");
@@ -101,7 +110,7 @@ export function verdictText(v: Verdict, span: Span = "week"): string {
   }
   switch (v.kind) {
     case "solo": return tr("Waiting for the others");
-    case "none": return tr("Zero overlap. Send help.");
+    case "none": return tr("No time together this week");
     case "all-week": return tr("Free all week. Suspicious.");
     case "nights-only": return v.count === 1 ? tr("One night together. Night owls only.") : trn(v.count, "{n} night together. Night owls only.", "{n} nights together. Night owls only.");
     case "evenings": return v.count === 1 ? tr("One evening together this week") : trn(v.count, "{n} evening together this week", "{n} evenings together this week");

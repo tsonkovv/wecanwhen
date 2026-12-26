@@ -64,6 +64,7 @@
  *      e2e/help.cjs      WCW-206: Help by topic, search EN/CS (accents ignored), support email, Download this space (390/320 dark/desktop)
  *      e2e/meals.cjs     WeCanEat beta (WCW-212) stays hidden in a normal build; the beta itself runs in scripts/e2e-meals.mjs
  *      e2e/booked.cjs    WCW-247: booked time isn't offered again, passed time can't be picked, marks survive a look at another range, + starts on the day in view (5 languages at 320 px)
+ *      e2e/recover.cjs   WCW-248: a copied link isn't called sent, no time together leads on to next week or your own times, a poll is closed knowingly and opened again (5 languages at 320 px)
  * GitHub runs them in parts side by side (WCW-232): E2E_PART="2/3" runs the second of three (scripts/lib/parts.mjs).
  * With --list it only names the suites it would run.
  * Set BASE_URL to run flow.cjs against an already running server instead.
@@ -126,6 +127,7 @@ failed += (await run("e2e/keep-overlap.cjs")) ? 1 : 0;
 failed += (await run("e2e/share-lang.cjs")) ? 1 : 0;
 console.log("\n▶ Booked and passed time, nothing marked is lost, the day in view");
 failed += (await run("e2e/booked.cjs")) ? 1 : 0;
+failed += (await run("e2e/recover.cjs")) ? 1 : 0;
 console.log("\n▶ tour and What’s new");
 failed += (await run("e2e/guide.cjs")) ? 1 : 0;
 console.log("\n▶ Settings and personalisation");

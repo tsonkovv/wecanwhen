@@ -199,7 +199,7 @@ describe("diff and outbox", () => {
     const added = { ...withPoll, polls: [{ ...poll, options: [...poll.options, { id: "c", label: "Thai", votes: ["me"] }] }] };
     const voted = { ...withPoll, polls: [{ ...poll, options: [{ ...poll.options[0], votes: ["me"] }, poll.options[1]] }] };
     const edited = { ...withPoll, polls: [{ ...poll, options: [poll.options[0]] }] };
-    const put = { kind: "poll", id: "p1", op: "put", edit: true } as const;
+    const put = { kind: "poll", id: "p1", op: "put", edit: true, undecided: true } as const;
     expect(diffState(withPoll, added)).toEqual([put]);
     expect(diffState(withPoll, voted)).toEqual([put]);
     expect(diffState(withPoll, edited)).toEqual([{ ...put, prune: true }]);
@@ -588,6 +588,57 @@ describe("sync engine (WCW-036)", () => {
     expect(db.rows("events")).toMatchObject([{ id: eventId, from_poll_id: pollId }]);
     expect(db.rows("polls")).toMatchObject([{ id: pollId, event_id: eventId, confirmed_option_id: optionId }]);
     expect(store.getState().events.map((e) => e.id)).toEqual([eventId]);
+  });
+
+  it("a poll opened again is open for everyone, its plan is gone, and Undo puts both back (WCW-248)", async () => {
+    await boot(linked());
+    const start = Date.parse("2026-12-19T18:00:00Z");
+    const pollId = store.actions.addPoll(S, "Dinner?", [{ label: "Fri", start, end: start + 3_600_000 }, { label: "Sat" }]);
+    const optionId = store.getState().polls[0].options[0].id;
+    store.actions.toggleVote(pollId, optionId, "me");
+    store.actions.confirmPoll(pollId, optionId);
+    await sync.syncNow();
+    const eventId = store.getState().polls[0].eventId;
+    expect(db.rows("polls")).toMatchObject([{ confirmed_option_id: optionId, event_id: eventId }]);
+
+    const back = store.actions.reopenPoll(pollId)!;
+    await sync.syncNow();
+    expect(db.rows("polls")).toMatchObject([{ id: pollId, confirmed_option_id: null, event_id: null }]);
+    expect(db.rows("events")).toEqual([]);
+    expect(db.rows("poll_votes")).toHaveLength(1);
+    expect(store.getState().polls[0]).not.toHaveProperty("confirmedOptionId");
+    expect(store.actions.reopenPoll(pollId)).toBeUndefined();
+
+    back();
+    await sync.syncNow();
+    expect(db.rows("polls")).toMatchObject([{ id: pollId, confirmed_option_id: optionId, event_id: eventId }]);
+    expect(db.rows("events")).toMatchObject([{ id: eventId, from_poll_id: pollId }]);
+  });
+
+  it("a vote from a phone that hasn't heard the poll is closed doesn't open it again (WCW-248)", async () => {
+    await boot(linked());
+    const pollId = store.actions.addPoll(S, "Dinner?", [{ label: "Pizza" }, { label: "Ramen" }]);
+    await sync.syncNow();
+    const [pizza, ramen] = store.getState().polls[0].options;
+    online(false);
+    store.actions.toggleVote(pollId, ramen.id, "me");
+    db.tables.polls = db.rows("polls").map((p) => ({ ...p, confirmed_option_id: pizza.id })); // somebody closed it meanwhile
+    await backOnline();
+    expect(outbox()).toEqual([]);
+    expect(db.rows("polls")).toMatchObject([{ id: pollId, confirmed_option_id: pizza.id }]);
+    expect(store.getState().polls[0].confirmedOptionId).toBe(pizza.id);
+  });
+
+  it("closed and voted on in one go offline: it is closed when it goes up (WCW-248)", async () => {
+    await boot(linked());
+    const pollId = store.actions.addPoll(S, "Dinner?", [{ label: "Pizza" }, { label: "Ramen" }]);
+    await sync.syncNow();
+    const [pizza] = store.getState().polls[0].options;
+    online(false);
+    store.actions.confirmPoll(pollId, pizza.id);
+    store.actions.put("polls", { ...store.getState().polls[0], question: "Dinner on Friday?" });
+    await backOnline();
+    expect(db.rows("polls")).toMatchObject([{ question: "Dinner on Friday?", confirmed_option_id: pizza.id }]);
   });
 
   it("a changed poll drops reworded options from the database; hidden goes up only when on (WCW-069)", async () => {

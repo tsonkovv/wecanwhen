@@ -70,7 +70,8 @@ const data = (p) => p.evaluate(() => JSON.parse(localStorage.getItem('wcw-data-v
 
   // Nothing to suggest on a decided poll.
   await eat.getByRole('checkbox', { name: 'Tapas' }).waitFor();
-  await p.getByRole('button', { name: /^Confirm/ }).first().click();
+  await p.getByRole('button', { name: 'Close poll', exact: true }).first().click();
+  await p.getByRole('alertdialog').getByRole('button', { name: 'Close poll' }).click(); // votes are missing: it asks first (WCW-248)
   await p.waitForTimeout(500);
   ok(!(await eat.getByRole('button', { name: 'Suggest another answer' }).count()), 'a decided poll takes no new answers');
 

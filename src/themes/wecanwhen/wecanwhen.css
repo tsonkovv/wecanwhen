@@ -701,6 +701,12 @@
     backdrop-filter: var(--glass-filter);
   }
 
+  .astryx-dialog {
+    box-shadow: var(--shadow-high);
+    background-color: var(--glass-fill-menu);
+    backdrop-filter: var(--glass-filter);
+  }
+
   .astryx-popover {
     box-shadow: var(--shadow-med);
     background-color: var(--glass-fill-menu);

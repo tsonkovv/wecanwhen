@@ -10,7 +10,7 @@ describe("creator status card", () => {
     let list = rememberSent([], t, "code", 0);
     const s = statusOf(list, 3_600_000 * 5, "2026-12-22")!;
     expect(s).toMatchObject({ state: "waiting", hours: 5, nudge: false, daysLeft: 5, canExtend: false });
-    list = markAnswered(list, { ...t, people: [...t.people, { name: "Kim", free: t.people[0].free }] }, 10);
+    list = markAnswered(list, { ...t, people: [...t.people, { name: "Kim", free: t.people[0].free }] }, "answered", 10);
     expect(statusOf(list, 20, "2026-12-26")).toMatchObject({ state: "answered", daysLeft: 1, canExtend: true });
     expect(statusOf(list, 20, "2026-12-28")).toBeNull();
   });
@@ -30,6 +30,14 @@ describe("extend a link", () => {
     // Mon 21 Dec evening (block 2) and Thu 24 Dec evening (block 14) → Mon 28 and Thu 31 in the new link.
     const freeDays = days.filter((_, i) => next.people[0].free[i * 4 + 2]);
     expect(freeDays).toEqual(["2026-12-28", "2026-12-31"]);
+  });
+  it("whoever compares the next week is its sender, with their own times (WCW-248)", () => {
+    const kim = { name: "Kim", free: Array.from({ length: 28 }, (_, i) => i === 0), votes: [true] };
+    const both = { ...t, people: [...t.people, kim], ideas: ["Dinner"] };
+    const next = extendTogether(both, "2026-12-28", kim);
+    expect(next.people.map((p) => [p.name, p.free.indexOf(true), p.free.filter(Boolean).length])).toEqual([["Kim", 0, 1]]);
+    // Somebody who only looked: the days and ideas, nobody's times.
+    expect(extendTogether(both, "2026-12-28", null)).toMatchObject({ week: "2026-12-28", people: [], ideas: ["Dinner"] });
   });
 });
 
