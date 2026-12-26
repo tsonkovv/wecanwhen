@@ -66,7 +66,9 @@ function CalendarInner({ initial }: { initial: string }) {
   const events = inScope(s, s.events);
   const avail = inScope(s, s.availability);
   const { rangeStart, rangeEnd } = dayBounds(selected);
-  const dayAvail = avail.filter((a) => a.end > rangeStart && a.start < rangeEnd).sort((a, b) => a.start - b.start);
+  // Painted hours are kept once per space: with all spaces in view they are still one line (WCW-251).
+  const hoursOf = (a: (typeof avail)[number]) => `${a.memberId} ${a.status} ${a.start} ${a.end}`;
+  const dayAvail = [...new Map(avail.filter((a) => a.end > rangeStart && a.start < rangeEnd).map((a) => [hoursOf(a), a])).values()].sort((a, b) => a.start - b.start);
   // "A free day" right over somebody's "Busy" was wrong (WCW-249).
   const busyDay = dayAvail.some((a) => a.status === "busy");
   const dayEvents = events.filter((e) => e.end > rangeStart && e.start < rangeEnd).sort((a, b) => a.start - b.start);
