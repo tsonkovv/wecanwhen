@@ -296,7 +296,7 @@ async function pair(P, free, { events = [], alone = [] } = {}) {
     const [home] = s.spaces;
     home.kind = 'couple';
     home.members = home.members.slice(0, 2);
-    const mark = (m, i) => ([d, from, to]) => ({ id: `f${i}-${d}-${from}`, spaceId: home.id, memberId: m.id, status: 'free', start: at(d, from), end: at(d, to) });
+    const mark = (m, i) => ([d, from, to]) => ({ id: `f${i}-${d}-${from}`, spaceId: home.id, memberId: m.id, status: 'free', start: at(d, from), end: at(to > from ? d : d + 1, to) });
     s.availability = [...home.members.flatMap((m, i) => free.map(mark(m, i))), ...alone.map(mark(home.members[0], 0))];
     s.events = events.map(([title, d, from, to], i) => ({ id: `p${i}`, spaceId: home.id, title, allDay: false, start: at(d, from), end: at(d, to) }));
     localStorage.setItem('wcw-data-v1', JSON.stringify(s));
@@ -388,6 +388,7 @@ async function ticks(b) {
   await sheet.waitFor({ state: 'hidden' });
   ok(await pollBar(P).innerText() === 'Pick one more time for a poll' && await pollBar(P).isDisabled(), 'Tuesday is planned: one time is left, and the button counts one');
   ok(!(await box(/Tue 29 Dec/).isChecked()) && await box(/Wed 30 Dec/).isChecked(), 'what is left of Tuesday isn’t ticked, Wednesday is');
+  ok(/Tue 29 Dec · 20:00/.test(await said(free)), 'Tuesday has two hours left, from 20:00');
   await box(/Tue 29 Dec/).click();
   await pollBar(P).click();
   const poll = p.getByRole('dialog', { name: 'New date poll' });
@@ -408,6 +409,19 @@ async function ticks(b) {
   await poll.getByRole('button', { name: 'Add poll' }).click();
   ok(/Add at least two options\./.test(await poll.getByRole('alert').innerText()), 'one of the two has passed under the open sheet: it says why there is no poll');
   await shot(P, 'poll-error');
+
+  // A plan takes the first hours of a ticked time that is running, and is over: what is left was never ticked.
+  await pair(P, [[26, '15:30', '22:00'], EVENING]);
+  await p.clock.setFixedTime(SAT('15:30'));
+  await p.goto(B + '/app/find-time');
+  await box(/Sat 26 Dec/).click();
+  await box(/Wed 30 Dec/).click();
+  await free.getByRole('button', { name: 'Plan', exact: true }).first().click();
+  await sheet.getByRole('button', { name: 'Add to calendar' }).click();
+  await sheet.waitFor({ state: 'hidden' });
+  ok((await plans(P)).join() === 'Time together 2026-12-26 15:30-17:30', 'two hours of today are planned');
+  await later(P, SAT('17:35'));
+  ok(await box(/Sat 26 Dec · 17:45/).count() === 1 && !(await box(/Sat 26 Dec/).isChecked()) && await pollBar(P).innerText() === 'Pick one more time for a poll', 'the plan is over: what is left of today is on offer, and not ticked by itself');
   ok(!P.errors.length, `no page errors (${P.errors.join('; ')})`);
   await P.ctx.close();
 }
@@ -520,6 +534,51 @@ async function twelve(b) {
   await P.ctx.close();
 }
 
+/** Free from the evening into the morning: every hour that is offered can be planned, and changed later. */
+async function night(b) {
+  const P = await phone(b, { hasTouch: false, isMobile: false }); // typed times, not the wheels
+  const { p } = P;
+  await pair(P, [[29, '18:00', '06:00'], [30, '22:00', '08:00']]);
+  await p.goto(B + '/app/find-time');
+  const free = p.locator('section[aria-labelledby="conf-h"]');
+  const typeIn = async (sheet, name, v) => { const f = sheet.getByRole('combobox', { name }).or(sheet.getByRole('textbox', { name, exact: true })).first(); await f.fill(v); await f.press('Tab'); };
+  ok(/Tue 29 Dec · 18:00–6:00/.test((await said(free)).replace(/06:00/g, '6:00')), 'Tuesday 18:00 to 6:00 is offered');
+  await free.getByRole('button', { name: 'Plan', exact: true }).first().click();
+  const sheet = p.getByRole('dialog', { name: 'Plan it' });
+  await typeIn(sheet, 'To', '06:00');
+  await sheet.getByRole('button', { name: 'Add to calendar' }).click();
+  await sheet.waitFor({ state: 'hidden' });
+  ok((await plans(P)).join() === 'Time together 2026-12-29 18:00-06:00', 'and planned to its end');
+
+  await p.goto(B + '/app/calendar?date=2026-12-29');
+  const row = p.getByRole('listitem').filter({ hasText: 'Time together' }).first();
+  await row.getByRole('button', { name: 'More for Time together' }).click();
+  await p.getByRole('menuitem', { name: 'Edit' }).click();
+  const change = p.getByRole('dialog', { name: 'Change plan' });
+  await change.getByRole('textbox', { name: 'What' }).fill('Night train');
+  await change.getByRole('button', { name: 'Save' }).click();
+  await change.waitFor({ state: 'hidden' });
+  ok((await plans(P)).join() === 'Night train 2026-12-29 18:00-06:00', 'a new name for it is saved, its hours stay');
+
+  await p.goto(B + '/app/calendar?date=2026-12-30');
+  await p.getByRole('button', { name: /^Plan something 22:00 to 0?8:00$/ }).click();
+  await newPlan(P).getByRole('textbox', { name: 'What' }).fill('Late film');
+  await newPlan(P).getByRole('button', { name: 'Add plan' }).click();
+  await newPlan(P).waitFor({ state: 'hidden' });
+  ok((await plans(P))[1] === 'Late film 2026-12-30 22:00-00:00', 'Plan in the calendar fills in hours it takes: the first two');
+
+  // Two times on one day stand by the clock, also while the first one gets shorter than the second.
+  await pair(P, [[26, '14:00', '18:00'], [26, '19:00', '22:00']]);
+  await p.clock.setFixedTime(SAT('14:50'));
+  await p.goto(B + '/app/find-time');
+  const starts = async () => (await said(free)).match(/Sat 26 Dec · \d+:\d+/g)?.map((x) => x.split('· ')[1]).join();
+  ok(await starts() === '15:00,19:00', `the running time first, then the evening (${await starts()})`);
+  await later(P, SAT('15:05'));
+  ok(await starts() === '15:15,19:00', `they don't swap under a thumb when the clock moves on (${await starts()})`);
+  ok(!P.errors.length, `no page errors (${P.errors.join('; ')})`);
+  await P.ctx.close();
+}
+
 // ---------- what these say, in every language ----------
 
 async function words(b, lang) {
@@ -570,6 +629,7 @@ async function words(b, lang) {
   await step('form', () => planForm(b));
   await step('open', () => leftOpen(b));
   await step('twelve', () => twelve(b));
+  await step('night', () => night(b));
   for (const lang of Object.keys(DICT)) await step('words', () => words(b, lang));
   await b.close();
   console.log(`\n${n} checks passed`);

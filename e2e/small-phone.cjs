@@ -63,6 +63,16 @@ async function paint(b, o) {
   ok(rows === 1, `${P.at}: Eraser to Undo take one row (${rows})`);
   ok(await fits(P), `${P.at}: nothing is wider than the phone`);
   await shot(P, 'paint');
+  if (/^en 3[26]0$/.test(P.at)) {
+    // The longest hours there are, on a 12-hour clock: they stay inside their buttons (WCW-251).
+    await P.p.evaluate(() => localStorage.setItem('wcw-stamps', JSON.stringify([['early', '06:15', '14:45'], ['late', '10:30', '22:45'], ['night', '22:15', '06:30'], ['off', '08:00', '22:00'], ['gym', '18:15', '19:45']].map(([id, from, to]) => ({ id, name: id, status: 'busy', from, to, hue: 'blue' })))));
+    await P.p.reload();
+    await pots.nth(4).waitFor();
+    const words = [...await cut(P.p.locator('.paint-pot-text strong')), ...await out(P.p.locator('.paint-pot > button'), '.paint-pot-text > *')];
+    ok(!words.length, `${P.at}: five buttons with long hours stand whole (${words.join(', ')})`);
+    ok(await fits(P), `${P.at}: and the page doesn't move sideways`);
+    await shot(P, 'paint5');
+  }
   if (/ 390$/.test(P.at)) {
     // A fifth button doesn't push the others off: it peeks in from the side.
     const names = [...new Set(await P.p.locator('.paint-pot-text strong').allTextContents())];
@@ -207,6 +217,7 @@ async function calendar(b, o) {
   const sizes = [...langs.map((lang) => ({ lang, width: 320, height: 568 })), ...(langs.includes('en') ? [{ lang: 'en' }] : []), ...langs.filter((l) => l !== 'en').map((lang) => ({ lang, width: 390 }))];
   for (const o of sizes) {
     if (only.includes('paint')) await paint(b, o);
+    if (only.includes('paint') && o.lang === 'en' && !o.width) await paint(b, { ...o, width: 360 });
     if (only.includes('link') && (o.width === 320 || o.lang === 'en')) await link(b, o);
     if (only.includes('calendar') && (o.width === 320 || o.lang === 'en')) await calendar(b, o);
   }

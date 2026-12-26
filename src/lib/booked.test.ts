@@ -127,7 +127,12 @@ describe("times ticked for a poll (WCW-251)", () => {
   it("a time a plan was put in is not the one that was ticked", () => {
     const [ticked] = windows(state([]));
     expect(windows(state([])).some((w) => sameWindow(ticked, w, NOW))).toBe(true);
-    expect(windows(state([plan("Dinner", "18:00", "20:00")])).some((w) => sameWindow(ticked, w, NOW))).toBe(false);
+    for (const [from, to] of [["18:00", "20:00"], ["20:00", "22:00"]]) expect(windows(state([plan("Dinner", from, to)])).some((w) => sameWindow(ticked, w, NOW))).toBe(false);
+  });
+  it("nor is what is left of it once that plan is over", () => {
+    const [ticked] = windows(state([], today)), later = atLocal("2026-12-26", "17:05");
+    const s = state([plan("Walk", "15:30", "17:15", {}, "2026-12-26")], today);
+    expect(windows(s, later).map((w) => [hhmmFromMs(w.start), sameWindow(ticked, w, later, plansDuring(s, us.id, ticked.start, w.start))])).toEqual([["17:15", false]]);
   });
   it("one that is running stays ticked while its first quarter hours go by, not when a plan takes them", () => {
     const [ticked] = windows(state([], today));

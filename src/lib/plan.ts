@@ -83,10 +83,11 @@ const nextQuarter = (now: number) => Math.ceil(now / 900_000) * 900_000;
 
 /**
  * Whether `w` is still the time that was ticked for a poll (WCW-251). A plan put in it makes it another
- * time; one that is running only starts a quarter later with every quarter hour that passes.
+ * time, also once that plan is over (`between`: the plans from its old start to its new one); one that
+ * is running only starts a quarter later with every quarter hour that passes.
  */
-export const sameWindow = (ticked: CandidateWindow, w: CandidateWindow, now: number) =>
-  ticked.kind === w.kind && (ticked.start === w.start || (ticked.end === w.end && ticked.start < w.start && w.start === nextQuarter(now)));
+export const sameWindow = (ticked: CandidateWindow, w: CandidateWindow, now: number, between: CalEvent[] = []) =>
+  ticked.kind === w.kind && ticked.end === w.end && (ticked.start === w.start || (ticked.start < w.start && w.start === nextQuarter(now) && !between.length));
 
 /** Local hour of an instant, with minutes as a fraction (device clock). */
 export const localHour = (ms: number) => { const d = new Date(ms); return d.getHours() + d.getMinutes() / 60; };

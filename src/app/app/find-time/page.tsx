@@ -118,7 +118,8 @@ function FindTime({ carried }: { carried: { from: string | null; best: number | 
   const space = shared.find((x) => x.id === spaceId);
   const plan = space ? weekPlan(s, space, week, minHours, undefined, now) : [];
   // What is ticked for a poll and still on offer: a time that was planned or moved meanwhile is out, and counted out (WCW-251).
-  const isPicked = (w: CandidateWindow) => picked.some((p) => sameWindow(p, w, now));
+  const isSame = (p: CandidateWindow, w: CandidateWindow) => sameWindow(p, w, now, plansDuring(s, spaceId, p.start, w.start));
+  const isPicked = (w: CandidateWindow) => picked.some((p) => isSame(p, w));
   const chosen = plan.flatMap((d) => d.windows).filter(isPicked);
   const pollBarLeaving = useLeaving(chosen.length > 0, 200);
   // Golden hours (roadmap B1) are Pro; sleep after a night shift is left out for everyone.
@@ -157,8 +158,10 @@ function FindTime({ carried }: { carried: { from: string | null; best: number | 
   const golden = new Map(pro ? confirmed.map((w) => [keyOf(w), goldenStart(w, minHours * 3_600_000, localHour, sleeps)] as const) : []);
   const bestKey = [...golden.entries()].reduce<[string, number] | null>((b, [k, g]) => (g.score > 0 && (!b || g.score > b[1]) ? [k, g.score] : b), null)?.[0];
   // Set, never flip: a card may report the same change more than once.
-  const setPick = (w: CandidateWindow, on: boolean) => setPicked((p) => [...p.filter((x) => !sameWindow(x, w, now)), ...(on ? [w] : [])]);
+  const setPick = (w: CandidateWindow, on: boolean) => setPicked((p) => [...p.filter((x) => !isSame(x, w)), ...(on ? [w] : [])]);
   const allWindows = [...confirmed, ...possible];
+  // By the clock: longest first, two times of one day would swap places while the first one runs out (WCW-251).
+  const inOrder = (list: CandidateWindow[]) => [...list].sort((a, b) => a.start - b.start);
   /** Puts the ticked times to a vote. The times under an open sheet can pass, or be planned on another phone: then it says so (WCW-251). */
   const addPoll = () => {
     const opts = [...chosen]
@@ -339,7 +342,7 @@ function FindTime({ carried }: { carried: { from: string | null; best: number | 
         {confirmed.length === 0 ? (
           <Card variant="muted"><EmptyState isCompact title={taken ? tr("The time you share is already planned") : tr("No {hours} h overlap yet", { hours: minHours })} description={hasUnknown ? tr("Fill in the question-mark squares above. Unknown never counts as free.") : taken ? tr("Try a shorter length or the next week.") : tr("Nobody is free at the same time on these days. Try a shorter length or the next week.")} /></Card>
         ) : (
-          <VStack gap={2}>{confirmed.map(windowCard)}</VStack>
+          <VStack gap={2}>{inOrder(confirmed).map(windowCard)}</VStack>
         )}
         </Swap>
         {sleeps.length > 0 && (
@@ -361,8 +364,8 @@ function FindTime({ carried }: { carried: { from: string | null; best: number | 
           <SectionHeader id="poss-h" title={tr("Possible, not confirmed")} />
           <Swap id={shownFor}>
             <VStack gap={2}>
-              {possible.slice(0, FIRST_POSSIBLE).map(windowCard)}
-              {restShown && <VStack gap={2} className="swap-in">{possible.slice(FIRST_POSSIBLE).map(windowCard)}</VStack>}
+              {inOrder(possible).slice(0, FIRST_POSSIBLE).map(windowCard)}
+              {restShown && <VStack gap={2} className="swap-in">{inOrder(possible).slice(FIRST_POSSIBLE).map(windowCard)}</VStack>}
             </VStack>
           </Swap>
           {!restShown && <HStack className="edge-start"><Button variant="ghost" label={trn(rest, "Show {n} more", "Show {n} more")} onClick={() => { haptic("tap"); setOpenFor(shownFor); }} /></HStack>}
@@ -525,7 +528,8 @@ function PlanForm({ s, spaceId, w, initialTitle = "", onSubmit }: { s: State; sp
   const iso = isoFromMs(w.start);
   // The offered hours are open; moved ones may run into a plan (WCW-247). Nothing to say while the end is before the start.
   const iv = intervalFrom(iso, from, to);
-  const early = endsTooEarly(from, to);
+  // Hours that were offered can be planned to their end, also when that is in the morning; moving only From is no day-long plan (WCW-251).
+  const early = endsTooEarly(from, to) && !(iv.end <= w.end && iv.end - iv.start <= 16 * 3_600_000);
   const over = early ? [] : plansDuring(s, spaceId, iv.start, iv.end);
   return (
     <form

@@ -181,12 +181,14 @@ function EventForm({ s, opts, onDone }: FormProps) {
   const from = pick.from ?? q.from ?? fallback.from;
   const to = pick.to ?? q.to ?? fallback.to;
   const title = (q.title || line).trim();
+  // A plan that runs into the morning already may keep its end, whatever else changes (WCW-251).
+  const early = !allDay && endsTooEarly(from, to) && !(editing && to === hhmmFromMs(editing.end) && isoFromMs(editing.end) > isoFromMs(editing.start));
   // What is in the calendar at that time already (WCW-247). Nothing to say while the end is before the start.
   const over = useMemo(() => {
-    if (allDay || endsTooEarly(from, to)) return [];
+    if (allDay || early) return [];
     const iv = intervalFrom(date, from, to);
     return plansDuring(s, spaceId, iv.start, iv.end, opts.eventId);
-  }, [s, spaceId, date, from, to, allDay, opts.eventId]);
+  }, [s, spaceId, date, from, to, allDay, early, opts.eventId]);
 
   const type = (v: string) => {
     const next = editing ? q : parseQuickPlan(v, today, now);
@@ -214,7 +216,7 @@ function EventForm({ s, opts, onDone }: FormProps) {
       submit={over.length ? (editing ? tr("Save anyway") : tr("Add anyway")) : editing ? tr("Save") : tr("Add plan")}
       onSubmit={() => {
         if (!title) return setErr(line.trim() ? tr("Add what the plan is, like “Dinner”.") : tr("Give the plan a name."));
-        if (!allDay && endsTooEarly(from, to)) return setErr(tr("End after it starts (or before 06:00 for overnight)."));
+        if (early) return setErr(tr("End after it starts (or before 06:00 for overnight)."));
         const iv = allDay ? intervalFrom(date, "00:00", "00:00") : intervalFrom(date, from, to);
         const t = title.charAt(0).toUpperCase() + title.slice(1);
         if (editing) {
