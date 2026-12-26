@@ -1,0 +1,373 @@
+// WCW-248: the three high findings of the mobile audit of 26 December 2026, as somebody meets them.
+//   1. A copied link says "Copied", never "Sent": on the link screen, after an answer, and on /t later on. Sharing it
+//      says "Sent". Once they answered, "See our overlap" opens the link that came back.
+//   2. No time together leads on: "Compare next week" with your own times on the grid, looked at before anything is
+//      sent, or "Edit my times"; the picture to post is further down.
+//   3. Closing a poll asks when votes are missing or something is planned then, can be undone at once and opened
+//      again later; the plan it made goes and comes back with it.
+//   What these say fits a 320 px phone in five languages.
+//   BASE_URL=http://localhost:3000 node e2e/recover.cjs   (ONLY=copied,none,polls,words)
+const { chromium, devices } = require('playwright');
+const fs = require('fs');
+const path = require('path');
+const { quiet, WIDEST } = require('./quiet-guide.cjs');
+const B = process.env.BASE_URL || 'http://localhost:3000';
+const SHOTS = process.env.SCREENSHOT_DIR;
+const DICT = { en: {} };
+for (const l of ['cs', 'pl', 'uk', 'bg']) DICT[l] = JSON.parse(fs.readFileSync(path.join(__dirname, `../src/lib/i18n/messages/${l}.json`), 'utf8'));
+let n = 0;
+const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); n++; console.log('✓', m); };
+if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
+
+// Saturday 26 December 2026, ten in the morning in Prague.
+const at = (day, time = '10:00') => new Date(`2026-12-${day}T${time}:00+01:00`);
+async function phone(b, { lang = 'en', width = 390, height = 780, when = at(26), share = false, runs = false } = {}) {
+  const ctx = await quiet(b, { ...devices['iPhone 13'], viewport: { width, height }, locale: 'en-GB', timezoneId: 'Europe/Prague' });
+  await ctx.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await ctx.route(/supabase\.co|posthog\.com|stripe\.com/, (r) => r.abort());
+  await ctx.addInitScript(([lang, share]) => {
+    if (!localStorage.getItem('wcw-prefs')) localStorage.setItem('wcw-prefs', JSON.stringify({ language: lang }));
+    window.__shared = [];
+    // A share sheet that takes what it is given, or none at all, as on a desktop.
+    Object.defineProperty(navigator, 'share', { configurable: true, value: share ? async (d) => { window.__shared.push(d); } : undefined });
+  }, [lang, share]);
+  const p = await ctx.newPage();
+  p.setDefaultTimeout(15000);
+  const errors = [];
+  p.on('pageerror', (e) => errors.push(e.message));
+  // A clock that isn't the real one stops a dialog on its way in: polls, where no day matters, go by the real one.
+  if (!runs) await p.clock.setFixedTime(when);
+  const t = (k, v = {}) => Object.entries(v).reduce((s, [x, y]) => s.replace(`{${x}}`, y), DICT[lang][k] ?? k);
+  return { ctx, p, errors, t };
+}
+const button = (P, k, v) => P.p.getByRole('button', { name: P.t(k, v), exact: true });
+const text = (P, k, v) => P.p.getByText(P.t(k, v), { exact: true });
+const h1 = (P) => P.p.locator('h1').innerText();
+const cells = (P) => P.p.locator('button.ft-cell');
+const pressed = (P) => cells(P).evaluateAll((all) => all.flatMap((c, i) => (c.getAttribute('aria-pressed') === 'true' ? [i] : [])));
+const linkBox = (P) => P.p.getByRole('textbox', { name: P.t('Link'), exact: true });
+const said = async (loc) => (await loc.innerText()).replace(/\u2060/g, '').replace(/\s+/g, ' ');
+const shot = async (P, name) => { if (SHOTS) { await P.p.waitForTimeout(400); await P.p.screenshot({ path: `${SHOTS}/recover-${name}.png` }); } };
+const fits = (P) => P.p.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
+const quietEnd = (P) => { ok(!P.errors.length, `no page errors (${P.errors.join('; ')})`); return P.ctx.close(); };
+const inLink = (url) => {
+  const [v, body] = [url.split('#')[1][0], JSON.parse(Buffer.from(url.split('#')[1].slice(1), 'base64url').toString('utf8'))];
+  return v === '1' ? { week: body[0], people: body[1] } : { week: body[0], span: body[1], people: body[2] };
+};
+
+async function makeLink(P, name, marks) {
+  await P.p.goto(B + '/t');
+  await P.p.locator('form.ft-form').waitFor();
+  for (const i of marks) await cells(P).nth(i).click();
+  await P.p.getByLabel(P.t('Your name')).fill(name);
+  await button(P, 'Get my link').click();
+  await linkBox(P).waitFor();
+  return linkBox(P).inputValue();
+}
+async function answer(P, link, name, marks) {
+  await P.p.goto(link);
+  await button(P, 'Pick exact days instead').click();
+  for (const i of marks) await cells(P).nth(i).click();
+  await P.p.getByLabel(P.t('Your name')).fill(name);
+  await button(P, 'Show our overlap').click();
+  await P.p.locator('.ft-keep').waitFor();
+}
+
+// ---------- 1. copied ----------
+
+async function copied(b) {
+  const A = await phone(b);
+  const link = await makeLink(A, 'Ana', [6, 14]);
+  await button(A, 'Copy').click();
+  await text(A, 'Link copied. Paste it into your chat.').waitFor();
+  ok(!(await A.p.getByText(/\bSent\b/).count()), 'a copied link: “Link copied. Paste it into your chat.”, nothing about sent');
+  const card = A.p.getByTestId('link-status');
+  await A.p.goto(B + '/t');
+  await card.waitFor();
+  const first = await said(card);
+  ok(/^Your link is ready Copied Answered Copied just now\. Paste it into your chat if you haven’t yet\./.test(first) && !/Sent|Send again/.test(first), `later on /t: ${first}`);
+  ok(await card.locator('li.is-done').innerText() === 'Copied' && await button(A, 'Send the link').isVisible(), 'its one done step is Copied, and the button sends it');
+  await shot(A, 'copied');
+  await A.p.clock.setFixedTime(at(27, '11:30'));
+  await A.p.reload();
+  await card.waitFor();
+  const day = await said(card);
+  ok(/Copied 1 day ago\./.test(day) && !/No answer yet|Nudge|Sent/.test(day), 'a day later: no nudge about a link that may never have been pasted');
+
+  // Through the share sheet it is sent, from then on.
+  await A.p.evaluate(() => Object.defineProperty(navigator, 'share', { configurable: true, value: async (d) => { window.__shared.push(d); } }));
+  await button(A, 'Send the link').click();
+  await A.p.getByRole('heading', { name: 'Waiting on your link' }).waitFor();
+  const sent = await said(card);
+  ok(/Sent just now\./.test(sent) && !/Copied/.test(sent) && await button(A, 'Send again').isVisible(), 'shared: “Sent just now.”, Send again');
+  ok((await A.p.evaluate(() => window.__shared[0].url)) === link, 'and it was the same link');
+
+  // Closing the sheet sends nothing, and says nothing.
+  const X = await phone(b);
+  await makeLink(X, 'Ana', [6]);
+  await X.p.evaluate(() => Object.defineProperty(navigator, 'share', { configurable: true, value: async () => { throw new DOMException('no', 'AbortError'); } }));
+  await button(X, 'Send the link').click();
+  await X.p.goto(B + '/t');
+  await X.p.locator('form.ft-form').waitFor();
+  ok(!(await X.p.getByTestId('link-status').count()), 'a share sheet that was closed leaves no “Sent” behind');
+  await quietEnd(X);
+
+  // Whoever answers: the same words.
+  const S = await phone(b);
+  await answer(S, link, 'Sam', [6]);
+  const note = S.p.getByTestId('send-note');
+  ok(await note.innerText() === 'Ana can’t see this until you send it back.', 'an answer isn’t back until it is sent');
+  await button(S, 'Copy').click();
+  await S.p.waitForFunction(() => /copied/i.test(document.querySelector('[data-testid="send-note"]').textContent));
+  ok(await note.innerText() === 'Link copied. Paste it into your chat.' && !(await S.p.getByText('Sent just now.').count()), 'copied: pasting it is still to do');
+  await S.p.evaluate(() => Object.defineProperty(navigator, 'share', { configurable: true, value: async () => {} }));
+  await button(S, 'Send it back').click();
+  await S.p.waitForFunction(() => /Sent just now/.test(document.querySelector('[data-testid="send-note"]').textContent));
+  ok(true, 'shared: “Sent just now.”');
+  const back = await linkBox(S).inputValue();
+  await quietEnd(S);
+
+  // Once the answer was opened, the card leads to it, not to the link as it went out.
+  await A.p.goto(back);
+  await A.p.getByTestId('best-bet').waitFor();
+  await A.p.goto(B + '/t');
+  await A.p.getByRole('link', { name: 'See our overlap' }).click();
+  await A.p.getByTestId('best-bet').waitFor();
+  ok(/Sun evening/.test(await A.p.getByTestId('best-bet').innerText()), 'See our overlap shows the overlap');
+  await quietEnd(A);
+}
+
+// ---------- 2. no time together ----------
+
+async function none(b) {
+  const A = await phone(b);
+  const link = await makeLink(A, 'Ana', [6, 14]); // Sunday and Tuesday evening
+  const S = await phone(b, { share: true });
+  const { p } = S;
+  await answer(S, link, 'Sam', [9, 18]); // Monday afternoon, Wednesday evening
+  ok(await h1(S) === 'No time together this week' && await text(S, 'That’s okay. Let’s see if next week works better.').isVisible(), 'no time together: said kindly, and what comes next');
+  const y = async (loc) => Math.round((await loc.boundingBox()).y);
+  const next = button(S, 'Compare next week');
+  ok(await y(next) < await y(button(S, 'Send it back')) && await y(button(S, 'Send it back')) < await y(p.getByRole('heading', { name: 'Post your result' })), 'Compare next week comes first, sending it back second, a picture to post last');
+  ok(await y(p.getByRole('button', { name: 'Send it back' })) < 700, 'both on the first screen');
+  ok((await p.locator('main .btn:not(.secondary)').allInnerTexts())[0].trim() === 'Compare next week', 'one main button at the top');
+  await shot(S, 'none');
+
+  // A tap that was missed: change it, and nothing else is lost.
+  await button(S, 'Edit my times').click();
+  ok(await h1(S) === 'Change your times' && (await pressed(S)).join() === '9,18', 'Edit my times shows what was marked');
+  await cells(S).nth(20).click();
+  await button(S, 'Back to the result').click();
+  ok(await h1(S) === 'No time together this week', 'Back to the result changes nothing');
+  await button(S, 'Send it back').click();
+  await text(S, 'Sent just now.').waitFor();
+  await button(S, 'Edit my times').click();
+  await button(S, 'Back to the result').click();
+  ok(await p.getByTestId('send-note').innerText() === 'Sent just now.', 'and what was sent is still sent');
+  await button(S, 'Edit my times').click();
+  await cells(S).nth(14).click();
+  await button(S, 'Show our overlap').click();
+  await p.getByTestId('best-bet').waitFor();
+  ok(await h1(S) === 'One evening together this week' && /Tue evening/.test(await p.getByTestId('best-bet').innerText()), 'Tuesday evening added: that is the best bet');
+  ok(await p.getByTestId('send-note').innerText() === 'Ana can’t see this until you send it back.', 'the changed times are news again');
+  const changed = inLink(await linkBox(S).inputValue());
+  ok(changed.people.map((x) => x[0]).join() === 'Ana,Sam', 'still two people in the link, not three');
+
+  // Next week: your own times come along by weekday and are looked at before anything is sent.
+  await p.goto(link.replace(/#.*/, '#') + (await (async () => { const Z = await phone(b); await answer(Z, link, 'Sam', [9, 18]); const u = await linkBox(Z).inputValue(); await Z.ctx.close(); return u.split('#')[1]; })()));
+  await button(S, 'Compare next week').waitFor();
+  await p.evaluate(() => { window.__shared = []; });
+  await button(S, 'Compare next week').click();
+  await p.locator('form.ft-form').waitFor();
+  ok(await h1(S) === 'When are we both free, 2 Jan – 8 Jan?', `the days are named: ${await h1(S)}`);
+  ok((await pressed(S)).join() === '9,18' && await cells(S).nth(9).getAttribute('aria-label') === 'Monday, Afternoon: free', 'Monday afternoon and Wednesday evening are marked in the new week too');
+  ok(await text(S, 'Your free times are copied over by weekday. Check them, then get the new link.').isVisible() && await p.getByLabel('Your name').inputValue() === 'Sam', 'it says so, and knows the name');
+  ok(!(await p.evaluate(() => window.__shared.length)) && !(await linkBox(S).count()), 'nothing is sent yet, and there is no link before you have looked');
+  await shot(S, 'next-week');
+  await cells(S).nth(9).click();
+  await button(S, 'Get my link').click();
+  await linkBox(S).waitFor();
+  const made = inLink(await linkBox(S).inputValue());
+  ok(made.week === '2027-01-02' && made.people.map((x) => x[0]).join() === 'Sam', 'the new link: from 2 January, with Sam’s times alone');
+  await button(S, 'Send the link').click();
+  ok(await p.evaluate(() => window.__shared[0].text) === 'When are we both free, 2 Jan – 8 Jan? Tap yours, it takes 10 seconds, no app:', 'the message names the days');
+  await button(S, 'Edit times').click();
+  ok(await h1(S) === 'When are we both free, 2 Jan – 8 Jan?' && (await pressed(S)).join() === '18', 'Edit times stays in that week');
+  await button(S, 'Update my link').click();
+  await linkBox(S).waitFor();
+  const second = await linkBox(S).inputValue();
+
+  // The other one answers about the next week: nobody calls it "this week".
+  await answer(A, second, 'Ana', [18]);
+  ok(await h1(A) === 'One evening together', 'a match next week isn’t “this week”');
+
+  // The one who made the link, when it came back without a match: the same way on, and their change is news too.
+  const C = await phone(b);
+  const own = await makeLink(C, 'Ana', [6]);
+  const D = await phone(b);
+  await answer(D, own, 'Sam', [9]);
+  await C.p.goto(await linkBox(D).inputValue());
+  await button(C, 'Compare next week').waitFor();
+  ok(!(await C.p.getByTestId('send-note').count()), 'the sender has nothing to send back');
+  await button(C, 'Edit my times').click();
+  await cells(C).nth(9).click();
+  await button(C, 'Show our overlap').click();
+  await C.p.getByTestId('best-bet').waitFor();
+  ok(await C.p.getByTestId('send-note').innerText() === 'Sam can’t see this until you send it back.', 'until their times change: then Sam needs the new link');
+  for (const P of [A, S, C, D]) await quietEnd(P);
+
+  // Two weeks and weekends: "next week" would be wrong there.
+  const W = await phone(b);
+  await W.p.goto(`${B}/t#2${Buffer.from(JSON.stringify(['2026-12-26', 'f', [['Ana', '04000000000000', '0'], ['Sam', '00400000000000', '0']], ['Dinner']])).toString('base64url')}`);
+  await button(W, 'Already answered? See the result').click();
+  ok(await h1(W) === 'No time together on these days' && await button(W, 'Compare later days').isVisible() && !(await button(W, 'Edit my times').count()), 'two weeks: “Compare later days”; somebody who only looks has no times to edit');
+  await button(W, 'Compare later days').click();
+  ok(await h1(W) === 'When are we both free, 9 Jan – 22 Jan?' && !(await pressed(W)).length, 'the two weeks after, with nobody else’s times on the grid');
+  await quietEnd(W);
+}
+
+// ---------- 3. polls ----------
+
+/** A space with Robin, one poll about food and one about a time that is already taken. */
+async function space(P) {
+  await P.p.goto(B + '/app');
+  await P.p.getByRole('button', { name: /demo data/i }).click();
+  await P.p.waitForSelector('main .today-widget');
+  const id = await P.p.evaluate(() => {
+    const s = JSON.parse(localStorage.getItem('wcw-data-v1'));
+    const t = (hhmm) => Date.parse(`2026-12-30T${hhmm}:00+01:00`);
+    s.spaces = [{ ...s.spaces[0], id: 'sp1', name: 'Home', kind: 'couple', members: [{ id: 'me', name: '' }, { id: 'robin', name: 'Robin' }] }];
+    s.activeSpaceId = undefined;
+    for (const k of ['tasks', 'shopping', 'notes', 'availability', 'expenses', 'settlements', 'activity']) s[k] = [];
+    s.events = [{ id: 'ev1', spaceId: 'sp1', title: 'Cinema', start: t('19:00'), end: t('21:00'), allDay: false }];
+    s.polls = [
+      { id: 'food', spaceId: 'sp1', question: 'Where should we eat?', createdAt: 2, options: [{ id: 'o1', label: 'Pizza', votes: ['me'] }, { id: 'o2', label: 'Ramen', votes: [] }] },
+      { id: 'when', spaceId: 'sp1', question: 'Dinner?', createdAt: 1, options: [{ id: 'd1', label: 'Wed 30 Dec', votes: ['me', 'robin'], start: t('18:00'), end: t('20:00') }, { id: 'd2', label: 'Thu 31 Dec', votes: [] }] },
+    ];
+    localStorage.setItem('wcw-data-v1', JSON.stringify(s));
+    return 'sp1';
+  });
+  await P.p.goto(`${B}/app/space?id=${id}&tab=polls`);
+  await P.p.locator('.ic').first().waitFor();
+}
+const state = (P) => P.p.evaluate(() => {
+  const s = JSON.parse(localStorage.getItem('wcw-data-v1'));
+  return { polls: Object.fromEntries(s.polls.map((p) => [p.id, p])), events: s.events.map((e) => e.title).sort().join() };
+});
+
+async function polls(b) {
+  const P = await phone(b, { runs: true });
+  const { p } = P;
+  await space(P);
+  const food = p.locator('.ic').filter({ hasText: 'Where should we eat?' });
+  const when = p.locator('.ic').filter({ hasText: 'Dinner?' });
+  const ask = p.getByRole('alertdialog');
+  const undo = p.getByRole('button', { name: 'Undo', exact: true }).last();
+
+  await food.getByRole('button', { name: 'Close poll', exact: true }).click();
+  await ask.waitFor();
+  ok(/Choose “Pizza” and close voting\?/.test(await said(ask)) && /1 of 2 voted\./.test(await said(ask)), 'one vote in: it asks first, “1 of 2 voted.”');
+  await shot(P, 'close-poll');
+  await ask.getByRole('button', { name: 'Cancel' }).click();
+  await ask.waitFor({ state: 'hidden' });
+  ok(!(await state(P)).polls.food.confirmedOptionId, 'Cancel leaves it open');
+  await food.getByRole('button', { name: 'Close poll', exact: true }).click();
+  await ask.getByRole('button', { name: 'Close poll' }).click();
+  await p.getByText('Poll closed: Pizza').first().waitFor();
+  ok((await state(P)).polls.food.confirmedOptionId === 'o1' && !(await food.getByRole('checkbox').count()), 'Close poll closes it with Pizza');
+  await undo.click();
+  await food.getByRole('checkbox').first().waitFor();
+  const open = (await state(P)).polls.food;
+  ok(!open.confirmedOptionId && open.options[0].votes.join() === 'me', 'Undo opens it again, the vote still there');
+
+  // Everyone has voted: no question, one tap.
+  await food.getByRole('button', { name: 'Close poll', exact: true }).waitFor();
+  await p.getByRole('combobox', { name: 'Voting as' }).click();
+  await p.getByRole('option', { name: 'Robin' }).click();
+  await food.getByRole('checkbox').first().check();
+  await food.getByRole('button', { name: 'Close poll', exact: true }).click();
+  await p.getByText('Poll closed: Pizza').first().waitFor();
+  ok(!(await ask.count()), 'both voted: it closes at once');
+
+  // Days later it can still be opened again.
+  await p.reload();
+  await food.getByRole('button', { name: 'More for “Where should we eat?”' }).click();
+  await p.getByRole('menu').getByRole('menuitem', { name: /Open/ }).click();
+  await p.getByText('The poll is open again.').first().waitFor();
+  ok((await state(P)).polls.food.options[0].votes.length === 2 && await food.getByRole('checkbox').first().isVisible(), 'opened again from its menu, both votes kept');
+
+  // A date that is taken already.
+  await when.getByRole('button', { name: 'Close poll', exact: true }).click();
+  await ask.waitFor();
+  ok(/There’s already a plan then: Cinema, 19:00–21:00\./.test(await said(ask)) && !/voted/.test(await said(ask)), 'both voted for Wednesday, but there is a film then: it says so');
+  await ask.getByRole('button', { name: 'Close poll' }).click();
+  await when.getByRole('button', { name: 'Add to calendar' }).waitFor();
+  ok((await state(P)).events === 'Cinema,Dinner', 'closing it anyway makes the plan');
+  await when.getByRole('button', { name: 'More for “Dinner?”' }).click();
+  await p.getByRole('menu').getByRole('menuitem', { name: /Open/ }).click();
+  await p.getByText('The poll is open again. Its plan left the calendar.').first().waitFor();
+  const gone = await state(P);
+  ok(gone.events === 'Cinema' && !gone.polls.when.confirmedOptionId && !gone.polls.when.eventId, 'opened again: the plan it made is gone, the film isn’t');
+  await undo.click();
+  await when.getByRole('button', { name: 'Add to calendar' }).waitFor();
+  const back = await state(P);
+  ok(back.events === 'Cinema,Dinner' && back.polls.when.confirmedOptionId === 'd1', 'Undo brings back both');
+  await quietEnd(P);
+}
+
+// ---------- the words ----------
+
+async function words(b) {
+  for (const lang of (process.env.LANGS || 'en,cs,pl,uk,bg').split(',')) {
+    const A = await phone(b, { lang, width: 320, height: 640 });
+    const link = await makeLink(A, 'Ana', [6]);
+    await button(A, 'Copy').click();
+    await text(A, 'Link copied. Paste it into your chat.').waitFor();
+    await A.p.goto(B + '/t');
+    const card = A.p.getByTestId('link-status');
+    await card.waitFor();
+    ok(await card.getByText(A.t('Copied'), { exact: true }).isVisible() && await fits(A), `${lang} 320 px: the copied link`);
+    await shot(A, `${lang}-copied`);
+    const S = await phone(b, { lang, width: 320, height: 640 });
+    await answer(S, link, 'Sam', [9]);
+    ok(await h1(S) === S.t('No time together this week') && await button(S, 'Compare next week').isVisible() && await fits(S), `${lang}: no time together`);
+    const low = await button(S, 'Send it back').evaluate((el) => Math.round(el.getBoundingClientRect().bottom));
+    ok(low <= 640, `${lang}: Send it back is on the first screen (${low})`);
+    await shot(S, `${lang}-none`);
+    await button(S, 'Edit my times').click();
+    ok(await h1(S) === S.t('Change your times') && await fits(S), `${lang}: editing`);
+    await button(S, 'Back to the result').click();
+    await button(S, 'Compare next week').click();
+    await S.p.locator('form.ft-form').waitFor();
+    ok(await fits(S), `${lang}: ${await h1(S)}`);
+    await shot(S, `${lang}-next`);
+    await quietEnd(A);
+    await quietEnd(S);
+
+    const P = await phone(b, { lang, width: 320, height: 640, runs: true });
+    await P.p.goto(B + '/app');
+    await P.p.evaluate(() => localStorage.setItem('wcw-prefs', JSON.stringify({ language: 'en' })));
+    await P.p.reload();
+    await space(P);
+    await P.p.evaluate((lang) => localStorage.setItem('wcw-prefs', JSON.stringify({ language: lang })), lang);
+    await P.p.reload();
+    const food = P.p.locator('.ic').filter({ hasText: 'Where should we eat?' });
+    await food.getByRole('button', { name: P.t('Close poll'), exact: true }).click();
+    const ask = P.p.getByRole('alertdialog');
+    await ask.waitFor();
+    await P.p.waitForTimeout(400);
+    const box = await ask.boundingBox();
+    const cut = await ask.locator('button').evaluateAll((all) => all.filter((x) => x.scrollWidth > x.clientWidth + 1).map((x) => x.textContent));
+    ok(box.x >= 0 && box.x + box.width <= 320 && !cut.length && await fits(P), `${lang}: ${await said(ask)}`);
+    await shot(P, `${lang}-close`);
+    await quietEnd(P);
+  }
+}
+
+(async () => {
+  const b = await chromium.launch(WIDEST);
+  const parts = { copied, none, polls, words };
+  for (const k of (process.env.ONLY || Object.keys(parts).join()).split(',')) { console.log(`— ${k}`); await parts[k](b); }
+  await b.close();
+  console.log(`recover: ${n} checks passed`);
+})().catch((e) => { console.error(e); process.exit(1); });

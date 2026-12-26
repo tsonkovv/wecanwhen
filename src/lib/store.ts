@@ -873,6 +873,24 @@ export const actions = {
     update((st) => ({ polls: st.polls.map((x) => (x.id === pollId ? { ...x, confirmedOptionId: optionId, eventId } : x)) }));
   },
   /**
+   * Opens a closed poll again (WCW-248): the votes are as they were, and the plan made from it leaves
+   * the calendar, because it isn't agreed any more. Returns how to put both back, for Undo.
+   */
+  reopenPoll(pollId: string): (() => void) | undefined {
+    const s = get();
+    const p = s.polls.find((x) => x.id === pollId);
+    if (!p?.confirmedOptionId) return undefined;
+    const plan = p.eventId ? s.events.find((e) => e.id === p.eventId) : undefined;
+    const { confirmedOptionId: _option, eventId: _event, ...open } = p;
+    void _option; void _event;
+    update((st) => ({ polls: st.polls.map((x) => (x.id === pollId ? open : x)), ...(plan ? { events: st.events.filter((e) => e.id !== plan.id) } : {}) }));
+    return () => {
+      if (plan) actions.restore("events", plan);
+      // Votes that came in meanwhile stay.
+      update((st) => ({ polls: st.polls.map((x) => (x.id === pollId ? { ...x, confirmedOptionId: p.confirmedOptionId, ...(p.eventId ? { eventId: p.eventId } : {}) } : x)) }));
+    };
+  },
+  /**
    * A changed poll (WCW-069): reworded or removed options lose their votes (people voted for
    * the old words); the rest keep them. Decided polls stay as they are. Returns votes cleared.
    */

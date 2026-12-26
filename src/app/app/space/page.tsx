@@ -51,7 +51,7 @@ import { listKey } from "@/lib/seenLists";
 import type { ReplayItem } from "@/lib/domain/replay";
 import { useListReplay } from "@/components/app/useListReplay";
 import { formatLocale, tr, trc, trn } from "@/lib/i18n";
-import { byWhen } from "@/lib/plan";
+import { byWhen, plansDuring } from "@/lib/plan";
 import { SharePlanButton } from "@/components/app/SharePlanButton";
 import { SharePollResult } from "@/components/app/SharePollResult";
 import { InvitePoll } from "@/components/app/InvitePoll";
@@ -75,13 +75,13 @@ import { nudgeText, payBackText } from "@/lib/shareText";
 import { BudgetGlance } from "@/components/app/budget/BudgetGlance";
 import { CostsSummary } from "@/components/app/costs/CostsSummary";
 import { memberCap } from "@/lib/domain/entitlements";
-import { pollState } from "@/lib/domain/pollLoop";
+import { pollState, type PollState } from "@/lib/domain/pollLoop";
 import { votesHidden } from "@/lib/domain/pollEdit";
 import { billingEnv } from "@/lib/billing";
 import { useHasPro } from "@/lib/pro";
 import { OnlyHere } from "@/components/app/OnlyHere";
 import { TrialLine } from "@/components/app/ProExperiment";
-import { ActionError, actions, getState, memberName, memberRemovalBlock, spaceById, spaceMemberCap, useAppState, ME, type Expense, type Poll, type ShopItem, type Space, type State, type Task } from "@/lib/store";
+import { ActionError, actions, getState, memberName, memberRemovalBlock, spaceById, spaceMemberCap, useAppState, ME, type Expense, type Poll, type PollOption, type ShopItem, type Space, type State, type Task } from "@/lib/store";
 import { useAccount } from "@/lib/cloud/auth";
 import { createInviteLink, InviteError, useSyncStatus } from "@/lib/cloud/sync";
 import { withInviteNames } from "@/lib/domain/inviteLink";
@@ -331,8 +331,35 @@ function Polls({ s, sp }: { s: State; sp: Space }) {
   const [voter, setVoter] = useState(ME);
   // Only the poll confirmed in this visit gets the "it's decided" moment, not every decided poll on load.
   const [justWon, setJustWon] = useState<string | null>(null);
+  // Closing a poll is asked once when it would surprise somebody: votes still to come, or a plan at that time already (WCW-248).
+  const [closing, setClosing] = useState<{ p: Poll; o: PollOption; words: string; at: DOMRect } | null>(null);
+  const close = (p: Poll, o: PollOption, at: DOMRect) => {
+    actions.confirmPoll(p.id, o.id);
+    setJustWon(p.id);
+    celebrate(at);
+    undo(tr("Poll closed: {option}", { option: o.label }), () => { actions.reopenPoll(p.id); setJustWon(null); });
+  };
+  const askToClose = (p: Poll, o: PollOption, st: PollState, at: DOMRect) => {
+    const booked = o.start && o.end ? plansDuring(s, p.spaceId, o.start, o.end)[0] : undefined;
+    const missing = !st.closed && st.notVoted.length > 0;
+    if (!missing && !booked) return close(p, o, at);
+    const words = [
+      missing ? tr("{n} of {total} voted.", { n: sp.members.length - st.notVoted.length, total: sp.members.length }) : "",
+      booked ? tr("There’s already a plan then: {title}, {time}.", { title: booked.title, time: fmtTimeRange(booked.start, booked.end) }) : "",
+      o.start ? tr("It goes into the calendar. You can open the poll again later.") : tr("You can open the poll again later."),
+    ].filter(Boolean).join(" ");
+    setClosing({ p, o, words, at });
+  };
+  const reopen = (p: Poll) => {
+    const plan = !!p.eventId && s.events.some((e) => e.id === p.eventId);
+    const back = actions.reopenPoll(p.id);
+    setJustWon(null);
+    if (back) undo(plan ? tr("The poll is open again. Its plan left the calendar.") : tr("The poll is open again."), back);
+  };
   const pollActions = (p: Poll): ItemAction[] => [
-    ...(p.confirmedOptionId ? [] : [{ id: "edit", label: tr("Edit"), icon: "pencil", onSelect: () => add("poll", { pollId: p.id }) } as ItemAction]),
+    p.confirmedOptionId
+      ? { id: "reopen", label: tr("Open the poll again"), short: tr("Open again"), icon: "undo", onSelect: () => reopen(p) }
+      : { id: "edit", label: tr("Edit"), icon: "pencil", onSelect: () => add("poll", { pollId: p.id }) },
     { id: "delete", label: tr("Delete poll"), short: tr("Delete"), icon: "trash", isDestructive: true, onSelect: () => { actions.deletePoll(p.id); undo(tr("Poll deleted"), () => actions.restore("polls", p)); } },
   ];
   return (
@@ -378,7 +405,7 @@ function Polls({ s, sp }: { s: State; sp: Space }) {
                 <Banner
                   status={st.winner ? "success" : "warning"}
                   title={st.winner ? tr("Time to decide: “{option}” has the most votes", { option: winnerLabel ?? "" }) : st.leaders.length > 1 ? tr("Time to decide: it’s a tie") : tr("Voting has closed with no votes")}
-                  description={st.winner ? tr("Confirm it below to book it for everyone.") : st.leaders.length > 1 ? tr("Pick one of the tied options below.") : tr("Nudge people below, or delete the poll.")}
+                  description={st.winner ? tr("Close the poll below to settle it for everyone.") : st.leaders.length > 1 ? tr("Pick one of the tied options below.") : tr("Nudge people below, or delete the poll.")}
                 />
               )}
               {p.options.map((o) => {
@@ -416,7 +443,7 @@ function Polls({ s, sp }: { s: State; sp: Space }) {
                 );
               })}
               {!decided && <SuggestAnswer key={`${p.id}:${voter}`} p={p} voter={voter} />}
-              {/* One action row under the whole list (WCW-069): Confirm, then Nudge. Nothing to do, no row. */}
+              {/* One action row under the whole list (WCW-069): Close poll, then Nudge. Nothing to do, no row. */}
               {(leaders.length > 0 || nudging || (!decided && !st.closed)) && (
               <HStack gap={2} vAlign="center" wrap="wrap">
                 {leaders.map((o) => (
@@ -425,9 +452,9 @@ function Polls({ s, sp }: { s: State; sp: Space }) {
                     variant="primary"
                     size="md"
                     // A time goes into the calendar: the icon says so, the label stays short enough for 320 px in every language.
-                    label={leaders.length > 1 ? tr("Confirm “{option}”", { option: o.label }) : tr("Confirm")}
+                    label={leaders.length > 1 ? tr("Choose “{option}”", { option: o.label }) : tr("Close poll")}
                     icon={o.start ? <Icon icon={glyph("calendar")} /> : undefined}
-                    onClick={(e) => { const at = e.currentTarget.getBoundingClientRect(); actions.confirmPoll(p.id, o.id); setJustWon(p.id); celebrate(at); }}
+                    onClick={(e) => askToClose(p, o, st, e.currentTarget.getBoundingClientRect())}
                   />
                 ))}
                 {nudging && (
@@ -462,6 +489,15 @@ function Polls({ s, sp }: { s: State; sp: Space }) {
           </InviteCard>
         );
       })}
+      <AlertDialog
+        isOpen={!!closing}
+        onOpenChange={(o) => !o && setClosing(null)}
+        title={tr("Choose “{option}” and close voting?", { option: closing?.o.label ?? "" })}
+        description={closing?.words ?? ""}
+        actionLabel={tr("Close poll")}
+        actionVariant="primary"
+        onAction={() => { if (closing) close(closing.p, closing.o, closing.at); setClosing(null); }}
+      />
     </>
   );
 }

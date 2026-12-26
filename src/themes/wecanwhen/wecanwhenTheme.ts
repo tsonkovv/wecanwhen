@@ -150,6 +150,8 @@ export const wecanwhenTheme = defineTheme({
       "variant:transparent": { boxShadow: "none" },
     },
     "bottom-sheet": { base: { boxShadow: "var(--shadow-high)", backgroundColor: "var(--glass-fill-thick)", backdropFilter: "var(--glass-filter)" } },
+    // A question over the screen reads like a menu, not like a card: the words under it showed through (WCW-248).
+    dialog: { base: { boxShadow: "var(--shadow-high)", backgroundColor: "var(--glass-fill-menu)", backdropFilter: "var(--glass-filter)" } },
     popover: { base: { boxShadow: "var(--shadow-med)", backgroundColor: "var(--glass-fill-menu)", backdropFilter: "var(--glass-filter)" } },
     button: {
       "variant:primary": { boxShadow: "var(--shadow-accent)", transition: press, ":active": { boxShadow: "var(--shadow-accent-pressed)", transform: "scale(0.97)" }, ":disabled": { boxShadow: "none", transform: "none" } },

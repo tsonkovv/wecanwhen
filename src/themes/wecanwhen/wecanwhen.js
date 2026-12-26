@@ -566,6 +566,13 @@ export const wecanwhenTheme = {
         "backdropFilter": "var(--glass-filter)"
       }
     },
+    "dialog": {
+      "base": {
+        "boxShadow": "var(--shadow-high)",
+        "backgroundColor": "var(--glass-fill-menu)",
+        "backdropFilter": "var(--glass-filter)"
+      }
+    },
     "popover": {
       "base": {
         "boxShadow": "var(--shadow-med)",

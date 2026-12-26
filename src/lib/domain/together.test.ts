@@ -94,7 +94,7 @@ describe("verdict", () => {
   });
   it("calls out zero overlap", () => {
     const v = verdict([person("A", [b(0, E)]), person("B", [b(1, E)])]);
-    expect(v).toMatchObject({ kind: "none", headline: "Zero overlap. Send help." });
+    expect(v).toMatchObject({ kind: "none", headline: "No time together" });
   });
   it("counts evenings", () => {
     const v = verdict([person("A", [b(1, E), b(3, E), b(3, N), b(4, M)]), person("B", [b(1, E), b(3, E), b(3, N), b(5, M)])]);

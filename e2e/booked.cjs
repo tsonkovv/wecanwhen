@@ -148,7 +148,7 @@ async function passed(b) {
   await S.p.getByRole('button', { name: 'Already answered? See the result' }).click();
   await S.p.locator('.ft-grid').waitFor();
   ok(await S.p.locator('h1').innerText() === 'Your time together has passed' && !(await S.p.getByTestId('best-bet').count()), 'an old link: Saturday morning is no best bet any more, and the page says so');
-  ok(!(await button(S, 'Plan it: add to my calendar').count()) && !(await S.p.getByText(/Zero overlap/).count()), 'nothing to put in a calendar, and it isn’t called zero overlap');
+  ok(!(await button(S, 'Plan it: add to my calendar').count()) && !(await S.p.getByText(/No time together/).count()), 'nothing to put in a calendar, and it isn’t called no time together');
   await shot(S, 'result-passed');
 
   // With a later time in it, that one wins, however long the morning and afternoon were.
