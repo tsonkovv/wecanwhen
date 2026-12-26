@@ -39,6 +39,7 @@ import { InstallAfter } from "./InstallAfter";
 import { markAha } from "@/lib/installAha";
 import { SIMPLIFY } from "@/lib/simplify";
 import { untilWords } from "@/lib/untilWords";
+import { useNow } from "@/lib/useNow";
 import { activeLang, langPath, msg, tr, trn, trNode, useI18n } from "@/lib/i18n";
 import { rotationById } from "@/lib/domain/rotation";
 import { SAMPLE_PEOPLE, isTemplateId, sampleOverlap, searchIdeas, startOptions, templateFree, templates, type TemplateId } from "@/lib/domain/togetherTemplates";
@@ -111,21 +112,6 @@ const isPreview = () => {
     return false;
   }
 };
-/**
- * The clock, read again every minute and whenever the page comes back into view: a tab or a link
- * that was left open never offers a time that has passed meanwhile (WCW-247).
- */
-function useNow(): number {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const read = () => { if (document.visibilityState === "visible") setNow(Date.now()); };
-    const id = window.setInterval(read, 60_000);
-    document.addEventListener("visibilitychange", read);
-    window.addEventListener("pageshow", read);
-    return () => { window.clearInterval(id); document.removeEventListener("visibilitychange", read); window.removeEventListener("pageshow", read); };
-  }, []);
-  return now;
-}
 /** "Europe/Prague": the grid's mornings and evenings are the viewer's own clock. */
 const zoneName = () => {
   try {

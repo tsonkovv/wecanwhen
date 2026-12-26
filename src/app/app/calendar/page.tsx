@@ -33,11 +33,12 @@ import { hueFor } from "@/components/ui/spaceHue";
 import { RemindersDoor } from "@/components/app/remind/RemindersDoor";
 import { downloadPlanIcs } from "@/lib/calendarFile";
 import { usePrefs } from "@/lib/prefs";
-import { atLocal, dayBounds, fmtDayTitle, fmtTime, fmtTimeRange, hhmmFromMs, todayISO } from "@/lib/dates";
+import { atLocal, dayBounds, fmtDayTitle, fmtTime, fmtTimeRange, hhmmFromMs, isoFromMs } from "@/lib/dates";
 import { actions, getState, inScope, memberName, ME, spaceById, useAppState } from "@/lib/store";
 import { spaceLabel } from "@/lib/spaceName";
 import { stampOn } from "@/lib/paint";
 import { useStamps } from "@/lib/stamps";
+import { useNow } from "@/lib/useNow";
 
 export default function CalendarPage() {
   return (
@@ -49,16 +50,20 @@ export default function CalendarPage() {
 
 function CalendarRouter() {
   const date = useSearchParams().get("date");
-  return <CalendarInner key={date ?? "today"} initial={date && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : todayISO()} />;
+  return <CalendarInner key={date ?? "today"} initial={date && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : null} />;
 }
 
-function CalendarInner({ initial }: { initial: string }) {
+function CalendarInner({ initial }: { initial: string | null }) {
   const s = useAppState()!;
   const add = useAdd();
   const undo = useUndoToast();
   const { tr, trn } = useI18n();
-  const today = todayISO();
-  const [selected, setSelected] = useState(initial);
+  const now = useNow();
+  const today = isoFromMs(now);
+  // null = today: left open overnight, it is the new day that is on show (WCW-251). A day you chose stays.
+  const [day, setDay] = useState(initial);
+  const selected = day ?? today;
+  const setSelected = (d: string) => setDay(d === today ? null : d);
   useDayInView(selected === today ? null : selected);
   const [whos, setWhos] = useState<string | null>(null);
   const prefs = usePrefs();
@@ -88,7 +93,7 @@ function CalendarInner({ initial }: { initial: string }) {
   // When everyone in a space is free that day: what the green date stands for, one tap from a plan (WCW-226).
   const together = s.spaces
     .filter((sp) => sp.kind !== "personal" && sp.members.length > 1 && (!s.activeSpaceId || sp.id === s.activeSpaceId))
-    .flatMap((sp) => weekPlan(s, sp, selected, 1)[0].windows.filter((w) => w.kind === "confirmed").map((w) => ({ sp, w })))
+    .flatMap((sp) => weekPlan(s, sp, selected, 1, undefined, now)[0].windows.filter((w) => w.kind === "confirmed").map((w) => ({ sp, w })))
     .sort((a, b) => a.w.start - b.w.start);
 
   const dropEvent = useCallback((id: string) => {
@@ -117,7 +122,7 @@ function CalendarInner({ initial }: { initial: string }) {
       <PageHeader title={tr("Calendar")} end={<Button variant="secondary" label={tr("Find time")} href="/app/find-time" icon={<Icon icon={glyph("calendarCheck")} />} />} />
       <SpaceFilter s={s} />
 
-      <DayPicker s={s} today={today} selected={selected} onSelect={setSelected} shiftOn={shiftOn} />
+      <DayPicker s={s} now={now} today={today} selected={selected} onSelect={setSelected} shiftOn={shiftOn} />
 
       <Swap id={`${selected} ${s.activeSpaceId}`}>
       <VStack gap={3} as="section" aria-labelledby="day-h">

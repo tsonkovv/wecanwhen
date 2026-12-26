@@ -411,6 +411,8 @@
   "No {hours} h overlap yet": "Ще немає спільних {hours} год",
   "Fill in the question-mark squares above. Unknown never counts as free.": "Заповни квадрати зі знаком питання вгорі. Невідоме ніколи не рахується як вільне.",
   "Nobody is free at the same time on these days. Try a shorter length or the next week.": "У ці дні ніхто не вільний одночасно. Спробуй коротшу тривалість або наступний тиждень.",
+  "The time you share is already planned": "Ваш спільний час уже заплановано",
+  "Try a shorter length or the next week.": "Спробуй коротшу тривалість або наступний тиждень.",
   "Possible, not confirmed": "Можливо, не підтверджено",
   "Day by day": "День за днем",
   "Pick one more time for a poll": "Для опитування вибери ще один час",

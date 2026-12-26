@@ -22,7 +22,7 @@ import { glyph } from "@/components/ui/glyph";
 import { Tile, useUndoToast } from "@/components/ui/kit";
 import { hueFor } from "@/components/ui/spaceHue";
 import { fmtDayShort, fmtTime, fmtTimeRange, hhmmFromMs, isoFromMs, stampParts } from "@/lib/dates";
-import { nextTogether, type Part, type Together } from "@/lib/countdown";
+import type { Part, Together } from "@/lib/countdown";
 import { noteDaily } from "@/lib/funnel";
 import { haptic } from "@/lib/prefs";
 import { clashes, clashKey, type Clash } from "@/lib/rescue";
@@ -77,14 +77,13 @@ export function NextRow({ at, label, when, time, space, href, more, onPlan }: {
   );
 }
 
-/** The countdown card, or null when there is nothing shared to count down to (the old rows take over). */
-export function Countdown({ s, now }: { s: State; now: number }) {
+/** The countdown card, to what `nextTogether` found. */
+export function Countdown({ t, now }: { t: Together; now: number }) {
   const add = useAdd();
-  const [t] = useState<Together | null>(() => nextTogether(s, now));
+  const day = isoFromMs(now);
   useEffect(() => {
-    if (t?.kind === "free") noteDaily("overlap_shown", isoFromMs(now));
-  }, [t, now]);
-  if (!t) return null;
+    if (t.kind === "free") noteDaily("overlap_shown", day);
+  }, [t.kind, day]);
   if (t.kind === "plan") {
     const hours = t.event.allDay ? tr("All day") : fmtTimeRange(t.start, t.end);
     return <NextRow at={t.start} label={tr("Next plan together")} when={t.event.title} time={`${untilWords(t.start, now)} · ${hours}`} space={t.space} href={`/app/calendar?date=${isoFromMs(t.start)}`} more={tr("Open plan")} />;

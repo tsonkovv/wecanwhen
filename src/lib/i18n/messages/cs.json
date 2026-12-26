@@ -411,6 +411,8 @@
   "No {hours} h overlap yet": "Zatím žádný společný čas na {hours} h",
   "Fill in the question-mark squares above. Unknown never counts as free.": "Vyplň čtverce s otazníkem nahoře. Neznámé se nikdy nepočítá jako volno.",
   "Nobody is free at the same time on these days. Try a shorter length or the next week.": "V tyto dny nemáte společné volno. Zkus kratší délku nebo další týden.",
+  "The time you share is already planned": "Společný čas už máte naplánovaný",
+  "Try a shorter length or the next week.": "Zkus kratší délku nebo další týden.",
   "Possible, not confirmed": "Možné, nepotvrzené",
   "Day by day": "Den po dni",
   "Pick one more time for a poll": "Pro anketu vyber ještě jeden čas",
