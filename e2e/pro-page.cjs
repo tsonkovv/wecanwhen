@@ -11,11 +11,11 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
 const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
 const cors = { 'access-control-allow-origin': '*' };
 const json = (route, body, status = 200) => route.fulfill({ status, contentType: 'application/json', headers: cors, body: JSON.stringify(body) });
-const U = '00000000-0000-4000-8000-000000000001', HOME = '10000000-0000-4000-8000-000000000001', PAT = '00000000-0000-4000-8000-0000000000d1';
+const U = '00000000-0000-4000-8000-000000000001', HOME = '10000000-0000-4000-8000-000000000001', CLIMB = '10000000-0000-4000-8000-000000000003', PAT = '00000000-0000-4000-8000-0000000000d1';
 const FOUNDING = { ends: '2027-03-31', annual_sold: 0, annual_cap: 1000, annual_open: true, lifetime_sold: 0, lifetime_cap: 300, lifetime_open: true, lifetime_early_cap: 100 };
 
 /** Pat runs Home with Sam. `st` can be changed while the test runs. */
-async function open(b, { signIn = true, width = 390, height = 664 } = {}) {
+async function open(b, { signIn = true, two = false, width = 390, height = 664 } = {}) {
   const ctx = await quiet(b, { viewport: { width, height }, isMobile: true, hasTouch: true, locale: 'cs-CZ', timezoneId: 'Europe/Prague', reducedMotion: 'reduce', serviceWorkers: 'block' });
   const exp = Math.floor(Date.now() / 1000) + 3600;
   const user = { id: U, aud: 'authenticated', role: 'authenticated', email: 'pat@example.com', app_metadata: {}, user_metadata: { display_name: 'Pat' }, created_at: '2026-12-14T10:00:00Z' };
@@ -31,6 +31,11 @@ async function open(b, { signIn = true, width = 390, height = 664 } = {}) {
     spaces: [{ id: HOME, name: 'Home', kind: 'couple', owner_id: U, created_at: '2026-12-14T10:00:00Z' }],
     space_members: [{ id: PAT, space_id: HOME, user_id: U, display_name: 'Pat', role: 'owner' }, { id: '00000000-0000-4000-8000-0000000000d2', space_id: HOME, user_id: '00000000-0000-4000-8000-000000000002', display_name: 'Sam', role: 'member' }],
   };
+  // A second space of Pat's own, which comes first by name.
+  if (two) {
+    rows.spaces.push({ ...rows.spaces[0], id: CLIMB, name: 'Climbing', kind: 'friends' });
+    rows.space_members.push({ id: '00000000-0000-4000-8000-0000000000d3', space_id: CLIMB, user_id: U, display_name: 'Pat', role: 'owner' });
+  }
   await ctx.route(`${SB}/**`, async (route) => {
     const r = route.request();
     if (r.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: { ...cors, 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' } });
@@ -47,7 +52,7 @@ async function open(b, { signIn = true, width = 390, height = 664 } = {}) {
     if (path.startsWith('/rest/v1/')) {
       const table = path.split('/').pop();
       if (r.method() !== 'GET') return json(route, []);
-      if (table === 'space_members' && u.searchParams.get('select')?.includes('spaces!inner')) return json(route, [{ role: 'owner', spaces: { id: HOME, name: 'Home', kind: 'couple', archived_at: null } }]);
+      if (table === 'space_members' && u.searchParams.get('select')?.includes('spaces!inner')) return json(route, rows.spaces.map((x) => ({ role: 'owner', spaces: { id: x.id, name: x.name, kind: x.kind, archived_at: null } })));
       const data = rows[table], one = (r.headers()['accept'] || '').includes('vnd.pgrst.object');
       if (table === 'profiles') return json(route, one ? data : [data]);
       return json(route, one && table === 'space_members' ? data[0] : data ?? []);
@@ -207,5 +212,28 @@ async function small(b) {
   const b = await chromium.launch(WIDEST);
   await Promise.all([firstScreen(b), signedOut(b)]);
   await small(b);
+  // Two spaces: the one open in the app is meant, not the first by name. With all of them open, the page asks
+  // before anybody pays, because Pro can't be moved to another space afterwards.
+  {
+    const { ctx, p, errors } = await open(b, { two: true });
+    const show = async (id) => {
+      await p.goto(B + '/app', { waitUntil: 'networkidle' });
+      await p.evaluate(([open, ids]) => {
+        const d = JSON.parse(localStorage.getItem('wcw-data-v1'));
+        const here = ids.map(([id, name]) => ({ id, name, kind: 'friends', owner: 'me', createdAt: 1, members: [{ id: 'me', name: 'Pat', account: true }] }));
+        localStorage.setItem('wcw-data-v1', JSON.stringify({ ...d, spaces: [...d.spaces.filter((x) => !ids.some(([id]) => id === x.id)), ...here], activeSpaceId: open }));
+      }, [id, [[CLIMB, 'Climbing'], [HOME, 'Home']]]);
+      await p.goto(B + '/app/pro', { waitUntil: 'networkidle' });
+    };
+    await show(HOME);
+    const sum = p.locator('#checkout-summary');
+    await sum.waitFor({ timeout: 10000 });
+    ok(/Everyone in Home gets Pro/.test(await sum.innerText()) && await p.getByRole('button', { name: /Continue to payment/ }).isEnabled(), 'two spaces, Home open in the app: Home is picked and named before paying');
+    await show(null);
+    ok(await p.getByRole('button', { name: 'Pick a space first' }).isDisabled(), 'all spaces open: nothing to pay before one is picked');
+    ok(errors.length === 0, 'no script errors with two spaces');
+    await ctx.close();
+  }
+
   await b.close();
 })().catch((e) => { console.error(e.message); process.exit(1); });
