@@ -1,5 +1,5 @@
 /** Device store for links this phone shared on /t (WCW-157). Never leaves the device. */
-import { entryOf, markAnswered, readSent, rememberSent, sameLink, prune, statusOf, type LinkStatus, type SentLink, type Went } from "@/lib/domain/togetherSent";
+import { entryOf, linkKey, markAnswered, readSent, rememberSent, sameLink, prune, statusOf, type LinkStatus, type SentLink, type Went } from "@/lib/domain/togetherSent";
 import { decodeTogether, isOver, type Together } from "@/lib/domain/together";
 import { lastAhead, nightDay } from "@/lib/together";
 
@@ -53,6 +53,15 @@ export const madeHere = (code: string): Made | null => loadMade().find((m) => m.
 /** `before`: the link it was made from, which it takes the place of. */
 export const noteMade = (code: string, before: string, came?: number) => saveMade([{ code, ...(came === undefined ? {} : { came }) }, ...loadMade().filter((m) => m.code !== code && m.code !== before)]);
 export const noteWent = (code: string, how: Went) => saveMade(loadMade().map((m) => (m.code === code ? { ...m, went: how } : m)));
+
+/** The answer to this link that was made here and hasn't gone back, with everybody who is in the link already: its code (WCW-253). */
+export function waitingAnswer(t: Together, code: string): string {
+  const key = linkKey(t);
+  return loadMade().find((m) => {
+    const x = m.went || m.code === code ? null : decodeTogether(m.code);
+    return !!x && x.people.length > t.people.length && linkKey(x) === key && t.people.every((p) => x.people.some((q) => q.name === p.name && q.free.join() === p.free.join()));
+  })?.code ?? "";
+}
 
 /**
  * Forgets everything Free Together keeps on this phone: the name you answer with

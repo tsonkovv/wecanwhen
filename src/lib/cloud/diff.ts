@@ -24,6 +24,11 @@ export interface Op {
   /** polls only: what this change touched. Without it, as for something new or in changes from an older version, all of it goes up. */
   change?: PollChange;
   /**
+   * polls only: the answers it was closed with here when it was opened again. Only a poll closed with one of them
+   * opens for everyone (WCW-253): an older version's vote, or a closing undone before it went up, opens nothing.
+   */
+  opened?: string[];
+  /**
    * expenses only: this device put the cost on a budget line, or took it off one (WCW-227). Without
    * it the upload leaves the line alone, so a thank-you never undoes what someone else just sorted.
    */
@@ -130,6 +135,7 @@ export function diffState(prev: State, next: State): Op[] {
         ...(was ? { edit: true } : isCorrection ? { corrects: old[0].id } : {}),
         ...(kind === "poll" && was && droppedOption(was as never, x as never) ? { prune: true } : {}),
         ...(kind === "poll" && was ? { change: pollChange(was as Poll, x as Poll) } : {}),
+        ...(kind === "poll" ? openedFrom(was as Poll | undefined, x as Poll) : {}),
         ...(kind === "expense" && lineOf(was) !== lineOf(x) ? { sorted: true } : {}),
       });
     }
@@ -145,6 +151,9 @@ function droppedOption(before: { options: { id: string }[] }, after: { options: 
   const now = new Set(after.options.map((o) => o.id));
   return before.options.some((o) => !now.has(o.id));
 }
+
+/** Opened again: which answer it was closed with. */
+const openedFrom = (was: Poll | undefined, now: Poll) => (was?.confirmedOptionId && !now.confirmedOptionId ? { opened: [was.confirmedOptionId] } : {});
 
 function pollChange(was: Poll, now: Poll): PollChange {
   const before = new Set(was.options.map((o) => o.id)), after = new Set(now.options.map((o) => o.id));
@@ -204,6 +213,7 @@ function follow(was: Op, o: Op): Op {
   // a poll edit still waiting to upload keeps its removals when a vote follows it
   const next: Op = { ...Object.fromEntries(LASTING.filter((f) => was[f]).map((f) => [f, was[f]])), ...o };
   if (was.op === "put" && !was.edit) delete next.edit; // new, and not up yet: a new name makes it no older
+  if (was.opened) next.opened = both(was.opened, o.opened ?? []);
   // Closed and then voted on, both still waiting: it is closed all the same. On top of something new, or of a change from an older version, all of it goes up.
   if (was.op === "put") {
     if (was.change && o.change) next.change = { ...was.change, ...o.change, added: both(was.change.added, o.change.added), removed: both(was.change.removed, o.change.removed), voters: both(was.change.voters, o.change.voters) };

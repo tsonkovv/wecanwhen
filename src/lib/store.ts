@@ -27,7 +27,7 @@ import { hasPro } from "./pro";
 import { answer as answerRsvp, type Answer } from "./domain/whosIn";
 import { formatLocale, tr, trc } from "./i18n";
 import { latestFor, logActivity, trimActivity, type Activity, type ActivityAction, type Attribution } from "./domain/activity";
-import { applyPollEdit, type OptionDraft } from "./domain/pollEdit";
+import { applyPollEdit, undoPollEdit, type OptionDraft } from "./domain/pollEdit";
 import { suggestOption } from "./domain/pollSuggest";
 import { guestVoteName, isGuestVote } from "./guestPoll";
 import { listSteps, portionWeights, shoppingLines, totalPortions, unlisted, type Ingredient, type Meal, type MealTemplate, type Portion } from "./domain/meals";
@@ -903,7 +903,8 @@ export const actions = {
    */
   editPoll(id: string, question: string, drafts: OptionDraft[], deadline?: string) {
     const p = get().polls.find((x) => x.id === id);
-    if (!p || p.confirmedOptionId) throw new ActionError(tr("A decided poll can’t be changed."));
+    if (!p) throw new ActionError(tr("This poll is gone."));
+    if (p.confirmedOptionId) throw new ActionError(tr("A decided poll can’t be changed."));
     if (!question.trim()) throw new ActionError(tr("Ask a question."));
     const { poll, cleared } = applyPollEdit(p, question, drafts, deadline, uid);
     if (poll.options.length < 2) throw new ActionError(tr("Add at least two options."));
@@ -922,10 +923,14 @@ export const actions = {
     update((s) => ({ polls: s.polls.map((x) => (x.id === pollId ? r.poll : x)) }));
     return r.added;
   },
-  /** Undo of a changed poll and of a suggested answer. Not once it was closed: only opening it again changes that (WCW-251). */
-  putPollBack(before: Poll) {
+  /**
+   * Undo of a changed poll and of a suggested answer: `after` is the poll as that left it. Only what it changed goes
+   * back, so an answer or a vote that came in meanwhile stays (WCW-253). Not once the poll was closed: only opening
+   * it again changes that (WCW-251).
+   */
+  putPollBack(before: Poll, after: Poll) {
     const now = get().polls.find((x) => x.id === before.id);
-    if (now && !now.confirmedOptionId) actions.put("polls", before);
+    if (now && !now.confirmedOptionId) actions.put("polls", undoPollEdit(before, after, now));
   },
   deletePoll(id: string) {
     update((s) => ({ polls: s.polls.filter((p) => p.id !== id) }));

@@ -8,6 +8,8 @@
 //   4. + on the calendar starts on the day in view, like the screen's own "Add plan", across a month too.
 //   5. The plans you make and the clock reach every screen at once (WCW-251): Today, the Tonight card, the times
 //      ticked for a poll, and a page that was left open until the evening or the next day.
+//   6. What the last reading before the release found (WCW-253): + never lands on a day gone by, a tick for a poll stays
+//      while you look at another week, and free time over several days is offered day by day.
 //   What these say fits a 320 px phone in five languages.
 //   BASE_URL=http://localhost:3000 node e2e/booked.cjs
 const { chromium, devices } = require('playwright');
@@ -426,6 +428,75 @@ async function ticks(b) {
   await P.ctx.close();
 }
 
+async function lastReading(b) {
+  // A link to today, left open overnight, and a day looked back at.
+  const P = await phone(b);
+  const { p } = P;
+  await pair(P, [[26, '18:00', '23:00'], EVENING]);
+  const plus = async () => { await p.locator('nav.nav .add').click(); await p.locator('.kind-word').filter({ hasText: /^Plan$/ }).click(); await newPlan(P).waitFor(); };
+  const close = async () => { await p.keyboard.press('Escape'); await p.waitForTimeout(500); await p.keyboard.press('Escape'); await p.waitForTimeout(500); };
+  await p.goto(B + '/app/calendar?date=2026-12-26');
+  await p.waitForSelector('.weekstrip');
+  await later(P, new Date('2026-12-27T09:00:00+01:00'));
+  ok(/27 Dec/.test(await p.locator('#day-h').innerText()), 'opened from Today and left open overnight: the calendar is on the new day');
+  await plus();
+  ok(await dayIn(P) === '2026-12-27', 'and + adds to it, not to yesterday');
+  await close();
+  await p.goto(B + '/app/calendar?date=2026-12-26');
+  await p.waitForFunction(() => /26 Dec/.test(document.querySelector('#day-h')?.textContent ?? ''));
+  await plus();
+  ok(await dayIn(P) === '2026-12-27', 'yesterday looked back at: + still adds today');
+  await close();
+  await p.getByRole('button', { name: 'Add plan' }).first().click();
+  ok(await dayIn(P) === '2026-12-26', 'its own "Add plan" is for that day');
+  await close();
+
+  // Two weeks, one poll.
+  await p.clock.setFixedTime(SAT('15:30'));
+  await pair(P, [[29, '18:00', '22:00'], EVENING]);
+  await p.evaluate(() => {
+    const s = JSON.parse(localStorage.getItem('wcw-data-v1'));
+    const [home] = s.spaces;
+    for (const m of home.members) s.availability.push({ id: `n${m.id}`, spaceId: home.id, memberId: m.id, status: 'free', start: new Date('2027-01-05T18:00:00+01:00').getTime(), end: new Date('2027-01-05T22:00:00+01:00').getTime() });
+    localStorage.setItem('wcw-data-v1', JSON.stringify(s));
+  });
+  await p.goto(B + '/app/find-time');
+  const free = p.locator('section[aria-labelledby="conf-h"]');
+  const box = (words) => free.getByRole('checkbox', { name: words });
+  await box(/Wed 30 Dec/).click();
+  await p.getByRole('button', { name: 'Next week' }).click();
+  await box(/Tue 5 Jan/).click();
+  ok(await pollBar(P).innerText() === 'Create a poll with 2 times', 'one time ticked this week and one next week: a poll with 2 times');
+  await shot(P, 'two-weeks');
+  await p.getByRole('button', { name: 'Previous week' }).click();
+  await box(/Wed 30 Dec/).waitFor();
+  ok(await box(/Wed 30 Dec/).isChecked() && await pollBar(P).innerText() === 'Create a poll with 2 times', 'back in this week its tick is still there');
+  await pollBar(P).click();
+  const poll = p.getByRole('dialog', { name: 'New date poll' });
+  await poll.getByRole('button', { name: 'Add poll' }).click();
+  await p.getByText('Poll created. Everyone can vote now.').first().waitFor();
+  ok(await p.evaluate(() => JSON.parse(localStorage.getItem('wcw-data-v1')).polls[0].options.map((o) => new Date(o.start).toLocaleDateString('en-CA')).join()) === '2026-12-30,2027-01-05', 'and the poll asks about both, the earlier one first');
+
+  // Both free from Sunday evening to Wednesday evening: a day each, never "the whole weekend" as one time.
+  await p.evaluate(() => {
+    const s = JSON.parse(localStorage.getItem('wcw-data-v1'));
+    const [home] = s.spaces;
+    s.polls = [];
+    s.availability = home.members.map((m) => ({ id: `w${m.id}`, spaceId: home.id, memberId: m.id, status: 'free', start: new Date('2026-12-27T18:00:00+01:00').getTime(), end: new Date('2026-12-30T18:00:00+01:00').getTime() }));
+    localStorage.setItem('wcw-data-v1', JSON.stringify(s));
+  });
+  await p.goto(B + '/app/find-time');
+  await box(/Sun 27 Dec/).waitFor();
+  const days = await free.getByRole('checkbox').evaluateAll((x) => x.map((e) => (e.getAttribute('aria-label') || e.labels?.[0]?.textContent || '').replace(/\u2060/g, '')));
+  ok(days.length === 4 && ['Sun 27 Dec', 'Mon 28 Dec', 'Tue 29 Dec', 'Wed 30 Dec'].every((d) => days.filter((x) => x.includes(d)).length === 1), `free for three days on end: one time a day to choose from (${days.join(' | ')})`);
+  await shot(P, 'day-by-day');
+  await box(/Mon 28 Dec/).click();
+  await box(/Wed 30 Dec/).click();
+  ok(await pollBar(P).innerText() === 'Create a poll with 2 times', 'and a poll can ask about two of them');
+  ok(!P.errors.length, `no page errors (${P.errors.join('; ')})`);
+  await P.ctx.close();
+}
+
 async function planForm(b) {
   const P = await phone(b, { hasTouch: false, isMobile: false }); // typed times, not the wheels
   const { p } = P;
@@ -672,6 +743,7 @@ async function words(b, lang) {
   await step('typed', () => typed(b));
   await step('today', () => today(b));
   await step('ticks', () => ticks(b));
+  await step('last', () => lastReading(b));
   await step('form', () => planForm(b));
   await step('open', () => leftOpen(b));
   await step('twelve', () => twelve(b));

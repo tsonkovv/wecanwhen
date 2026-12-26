@@ -39,21 +39,20 @@ function useCard({ markedTime }: { markedTime: boolean }) {
   };
   return (
     <Card padding={4} elevation="low" data-testid="import-prompt">
-      <HStack gap={3} vAlign="start">
-        <Tile hue="blue"><Icon icon={glyph("calendar")} /></Tile>
-        <StackItem size="fill">
-          <VStack gap={2}>
+      {/* The button has the whole width of the card: between the tile and the X its words were cut (WCW-253). */}
+      <VStack gap={3}>
+        <HStack gap={3} vAlign="start">
+          <Tile hue="blue"><Icon icon={glyph("calendar")} /></Tile>
+          <StackItem size="fill">
             <VStack gap={0.5}>
               <Text weight="semibold">{tr("Already use a calendar or a rota?")}</Text>
               <Text color="secondary" textWrap="pretty">{tr("Bring in when you’re busy from Google, Apple, Outlook or a rota file. Only busy times are kept, never what they are.")}</Text>
             </VStack>
-            <HStack>
-              <Button variant="secondary" label={tr("Bring in my calendar")} href="/app/import" />
-            </HStack>
-          </VStack>
-        </StackItem>
-        <IconButton size="md" variant="ghost" label={tr("Hide this card")} icon={<Icon icon={glyph("x")} />} onClick={close} data-testid="import-prompt-hide" />
-      </HStack>
+          </StackItem>
+          <IconButton size="md" variant="ghost" label={tr("Hide this card")} icon={<Icon icon={glyph("x")} />} onClick={close} data-testid="import-prompt-hide" />
+        </HStack>
+        <Button variant="secondary" width="100%" label={tr("Bring in my calendar")} href="/app/import" />
+      </VStack>
     </Card>
   );
 }

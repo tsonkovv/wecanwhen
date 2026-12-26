@@ -98,10 +98,22 @@ export function restedWindows<T extends CandidateWindow>(ps: ParticipantAvailabi
 }
 
 /**
+ * Free together for days on end: one time for each day, from 6:00 to 6:00, so the night stays with its evening
+ * (WCW-253). As one long line it stood under its first day only, and the days after it looked taken. One of up to a
+ * day stays whole, also from an evening through the morning after it, to noon. Parts shorter than `minMs` are left out.
+ */
+function byDay<T extends CandidateWindow>(w: T, minMs: number): T[] {
+  const iso = isoFromMs(w.start), isNight = w.start < atLocal(iso, "06:00");
+  const next = isNight ? iso : addDays(iso, 1), cut = atLocal(next, "06:00");
+  if (w.end <= cut || (w.end - w.start <= 24 * 3_600_000 && (isNight || w.end <= atLocal(next, "12:00")))) return [w];
+  return [{ ...w, end: cut }, ...byDay({ ...w, start: cut }, minMs)].filter((x) => x.end - x.start >= minMs);
+}
+
+/**
  * Windows for each day of a week. The intersection runs once over the whole
  * week (plus the night after its last day), so a shared window that crosses
  * midnight, like an overnight shift, stays one window instead of being cut
- * in two at 00:00. Each window is listed under the local day it starts on,
+ * in two at 00:00; one of several days is cut in the morning (byDay). Each window is listed under the local day it starts on,
  * so one that began the night before the week belongs to the previous week.
  */
 export function weekPlan(s: State, space: Space, weekStart: string, minHours: number, memberIds?: string[], now = Date.now()): DayPlan[] {
@@ -121,6 +133,7 @@ export function weekPlan(s: State, space: Space, weekStart: string, minHours: nu
   const all = ps.length < 2 && space.kind !== "personal"
     ? []
     : restedWindows(ps, findCandidateWindows(ps, { rangeStart, rangeEnd, minDurationMs: minMs }), minMs)
+        .flatMap((w) => byDay(w, minMs))
         .filter((w) => w.start < weekEnd && w.start >= weekStart0);
   return days.map((date) => {
     const windows = all.filter((w) => isoFromMs(w.start) === date);

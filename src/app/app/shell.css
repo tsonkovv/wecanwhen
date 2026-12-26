@@ -141,6 +141,9 @@
     .shell .nav .tab svg { width: 24px; height: 24px; }
     .shell .nav .tab[aria-current="page"] { color: var(--color-text-accent); }
     .shell .nav-pill::after { content: none; }
+    /* Nothing slides here: a tablet just turned from upright drew it as tall as the whole bar (WCW-253). */
+    .shell .nav > .slide-pill { display: none; }
+    .shell .nav[data-sliding] .tab[aria-current="page"] .nav-pill { opacity: 1; }
     .shell .nav li.add-item { order: -1; margin-bottom: 14px; }
     .shell .nav .add { width: 100%; height: 48px; margin: 0; border-radius: 14px; display: flex; gap: 8px; justify-content: center; font: inherit; font-weight: 700; }
     .shell .nav .add .label { display: inline; }
