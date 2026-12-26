@@ -49,7 +49,7 @@ export default function Shifts() {
         <p>Send your partner one link. They tap when they’re free, no app and no sign-up, and send it back. Then you both see the overlap.</p>
       </section>
       <section>
-        <h2>Only free or busy is shared</h2>
+        <h2>What other people see</h2>
         <p>Your rota pattern stays on your device: it only fills in your free and busy times. People in your space see free or busy, never where you work. Shifts filled in from a pattern carry no name; a day you paint by hand shows its button’s name only in a Pro space. Importing your work calendar reads only the times, never the titles.</p>
       </section>
       <section>

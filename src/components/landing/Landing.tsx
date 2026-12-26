@@ -97,7 +97,7 @@ export function Landing({ lang }: { lang: SiteLang }) {
             <h1>{t("You live together. You pass in the doorway.")}</h1>
             <p className="lp-hero-lead">{t("You can’t change your shifts. You can keep the evenings you both have. You each tap your free evenings, and one link shows the ones you share. No app, no account.")}</p>
             <Link href="/t" className="lp-btn lp-btn-lg lp-btn-main lp-hero-go"><Go>{t("Make my free-time link")}</Go></Link>
-            <p className="lp-hero-trust">{t("Only free or busy is shared. Stored in the EU. No ads.")}</p>
+            <p className="lp-hero-trust">{t("The link shows only what you put in it. We don’t store it. No ads.")}</p>
           </div>
           <div className="lp-hero-app">
             <EveningCard lang={lang} />
