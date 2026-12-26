@@ -71,6 +71,8 @@ export interface ProExperimentState {
 const DAY = 24 * 60 * 60 * 1000;
 /** The days-left line appears from this many days before the end. */
 export const TRIAL_ENDING_DAYS = 3;
+/** Free days said before the server has told us (signed out); the server's own number wins. */
+export const TRIAL_DAYS = 7;
 
 export type TrialPhase =
   | { phase: "none" }
@@ -93,21 +95,6 @@ export function trialActive(s: ProExperimentState | null | undefined, now: numbe
   if (!s?.trial) return false;
   const p = trialPhase(s.trial, now).phase;
   return p === "active" || p === "ending";
-}
-
-/**
- * What a locked Pro feature shows in this space.
- * - "open": the space has Pro (paid or trial), nothing to show.
- * - "trial_offer": variant B, an owner/admin can start the trial.
- * - "paywall": everything else (variant A, a member who can't start it,
- *   a trial already used, or the experiment off).
- */
-export type LockedFeatureView = "open" | "trial_offer" | "paywall";
-
-export function lockedFeatureView(s: ProExperimentState | null | undefined, paidPro: boolean, now: number): LockedFeatureView {
-  if (paidPro || s?.paid_pro || trialActive(s, now)) return "open";
-  if (s?.enabled && s.variant === "trial" && s.can_start_trial) return "trial_offer";
-  return "paywall";
 }
 
 /** The quiet status line for a space: only for trials that are ending or have ended, never paid Pro. */

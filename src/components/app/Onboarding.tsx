@@ -40,7 +40,7 @@ import { isStandalone } from "@/lib/installPrompt";
 import { paintsShifts, SetupPreview, WeekStep, WhoForStep, WorkStep, type FirstSpace } from "./SetupSteps";
 import { activeLang, msg, tr, trNode } from "@/lib/i18n";
 import { visitorCurrency } from "@/lib/billing";
-import { intentPrice, useFoundingStatus, useIntent } from "@/lib/planIntent";
+import { intentPrice, useFounding, useIntent } from "@/lib/planIntent";
 import { planHeadline } from "./CheckoutSummary";
 import { countStep } from "@/lib/togetherCount";
 import { trackEvent } from "@/lib/posthog";
@@ -552,7 +552,7 @@ function FriendLink() {
  * plan name only, never a guessed price.
  */
 function IntentNote({ plan }: { plan: PaidIntent }) {
-  const status = useFoundingStatus();
+  const { status } = useFounding();
   const [currency] = useState(() => visitorCurrency(activeLang()));
   const p = intentPrice(plan, currency, status);
   return (

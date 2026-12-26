@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { foundingOpen, LADDER_ON, lifetimePrice, offerMoment, primaryCurrency, priceLabel, yearlySavingPct } from "./priceLadder";
+import { foundingOpen, LADDER_ON, LADDER_PRICES, lifetimePrice, offerMoment, perMonth, primaryCurrency, priceLabel, yearlySaving } from "./priceLadder";
 
 describe("price ladder (WCW-D86)", () => {
   it("is on now that live checkout sells the ladder (WCW-124)", () => expect(LADDER_ON).toBe(true));
@@ -9,9 +9,11 @@ describe("price ladder (WCW-D86)", () => {
     expect(priceLabel("CZK", "annual")).toBe("1 190 Kč");
     expect(priceLabel("CZK", "monthly")).toBe("139 Kč");
   });
-  it("shows the yearly saving", () => {
-    expect(yearlySavingPct("EUR")).toBe(28);
-    expect(yearlySavingPct("CZK")).toBe(28);
+  it("spreads a year over twelve months, never cheaper than it is, and saves against twelve monthly payments (WCW-252)", () => {
+    expect(perMonth("CZK", 799)).toBe(67);
+    expect(perMonth("EUR", 39.99)).toBe(3.34);
+    for (const p of Object.values(LADDER_PRICES)) expect(yearlySaving(p.monthly, p.foundingAnnual) + p.foundingAnnual).toBeCloseTo(p.monthly * 12, 2);
+    expect(yearlySaving(139, 799)).toBe(869);
   });
   it("closes founding offers by date or count", () => {
     const before = new Date("2027-03-31T12:00:00Z");
@@ -29,7 +31,7 @@ describe("price ladder (WCW-D86)", () => {
   it("labels and saves in dollars (WCW-D89)", () => {
     expect(priceLabel("USD", "annual")).toBe("$59.99");
     expect(priceLabel("USD", "foundingLifetime")).toBe("$149");
-    expect(yearlySavingPct("USD")).toBe(28);
+    expect(yearlySaving(6.99, 39.99)).toBe(43.89);
   });
   it("sells the first 100 lifetime places at the early-bird price", () => {
     expect(lifetimePrice("EUR", 0)).toEqual({ amount: 99, step: "early", leftAtThisPrice: 100 });

@@ -6,10 +6,10 @@
  * account, email, space or device data and is gone when the tab closes.
  */
 import { useEffect, useState } from "react";
-import { billingEnv, foundingOffers, foundingPrices, getFoundingStatus, proPrices, type BillingCurrency, type FoundingStatus } from "./billing";
+import { billingEnv, foundingOffers, foundingPrices, getFoundingStatus, proPrices, yearlyDeal, type BillingCurrency, type FoundingStatus, type YearlyDeal } from "./billing";
 import type { Lang } from "./i18n";
 import { LADDER_ON } from "./domain/priceLadder";
-import { intentFromSearch, isPaidIntent, type PaidIntent, type PlanIntent } from "./domain/planIntent";
+import { intentFromSearch, isPaidIntent, proHref, type PaidIntent, type PlanIntent } from "./domain/planIntent";
 
 const KEY = "wcw.planIntent";
 
@@ -34,21 +34,24 @@ export function forgetIntent(): void {
 }
 
 /**
- * "Sign in to get Pro" goes to You (Emilov's sign-in); this note brings the
- * person back to the Pro page with their plan once they are signed in. One trip only.
+ * "Sign in to get Pro" and "Sign in to try Pro free" go to You (Emilov's sign-in); this note brings
+ * the person back to the Pro page once they are signed in, with the plan if they picked one. Without
+ * one they were left on You (WCW-252). One trip only.
  */
 const RETURN_KEY = "wcw.planIntent.return";
 export function markReturnToPro(): void {
   try { window.sessionStorage.setItem(RETURN_KEY, "1"); } catch {}
 }
-export function takeReturnToPro(): PaidIntent | null {
+/** Where to go now, or null when nobody asked to be brought back. */
+export function takeReturnToPro(): string | null {
   try {
     if (window.sessionStorage.getItem(RETURN_KEY) !== "1") return null;
     window.sessionStorage.removeItem(RETURN_KEY);
   } catch {
     return null;
   }
-  return storedIntent();
+  const plan = storedIntent();
+  return plan ? proHref(plan) : "/app/pro";
 }
 
 /** The paid plan this visit is about: the link's `?plan=` first (and remembered), else the tab's note. */
@@ -71,21 +74,56 @@ export function useIntent(): PaidIntent | null {
 }
 
 let pending: Promise<FoundingStatus | null> | null = null;
+/** After this long the count is treated as "couldn't load": a price that comes in later would jump under the thumb. */
+const COUNT_WAIT_MS = 8000;
+
+/** The count, asked once per page. A failed one is asked again the next time somebody needs it. */
+function askFounding(): Promise<FoundingStatus | null> {
+  pending ??= Promise.race([
+    getFoundingStatus(billingEnv()).catch(() => null),
+    new Promise<null>((r) => setTimeout(() => r(null), COUNT_WAIT_MS)),
+  ]).then((s) => { if (!s) pending = null; return s; });
+  return pending;
+}
+
+/** A build without a server (nothing can be bought there): the regular prices, no founding offer. */
+const NO_SERVER: FoundingStatus = { ends: "", annual_sold: 0, annual_cap: 0, annual_open: false, lifetime_sold: 0, lifetime_cap: 0, lifetime_open: false };
+const asksServer = () => LADDER_ON && !!billingEnv().supabaseUrl;
+
+export interface Founding {
+  status: FoundingStatus | null;
+  /** "loading" until the server has answered; "failed" when it can't: then nobody guesses a yearly price. */
+  state: "loading" | "ready" | "failed";
+  /** Ask once more after "failed". */
+  retry: () => void;
+}
+
 /**
- * The server's founding count (billing_founding_status), one request per page.
- * Null while it loads or if it can't: callers then show no founding price or count.
+ * The server's founding count (billing_founding_status), one request per page for every price on it.
+ * WCW-252: the Pro page showed 1 190 Kč first and 799 Kč a moment later, because a price was drawn
+ * before the count was there. Now a price waits for it.
  */
-export function useFoundingStatus(): FoundingStatus | null {
-  const [status, setStatus] = useState<FoundingStatus | null>(null);
+export function useFounding(): Founding {
+  const asks = asksServer();
+  const [got, setGot] = useState<{ status: FoundingStatus | null } | null>(null);
+  const [round, setRound] = useState(0);
   useEffect(() => {
-    const env = billingEnv();
-    if (!LADDER_ON || !env.supabaseUrl) return;
+    if (!asks) return;
     let live = true;
-    pending ??= getFoundingStatus(env).catch(() => null);
-    pending.then((s) => { if (live) setStatus(s); });
+    askFounding().then((status) => { if (live) setGot({ status }); });
     return () => { live = false; };
-  }, []);
-  return status;
+  }, [asks, round]);
+  return {
+    status: asks ? got?.status ?? null : NO_SERVER,
+    state: !asks ? "ready" : !got ? "loading" : got.status ? "ready" : "failed",
+    retry: () => { setGot(null); setRound((n) => n + 1); },
+  };
+}
+
+/** What a year costs right now in this visitor's currency, and whether that is known yet. */
+export function useYearlyDeal(currency: BillingCurrency): { deal: YearlyDeal | null; state: Founding["state"] } {
+  const { status, state } = useFounding();
+  return { deal: yearlyDeal(currency, status), state };
 }
 
 /**
@@ -95,10 +133,7 @@ export function useFoundingStatus(): FoundingStatus | null {
  */
 export function intentPrice(plan: PaidIntent, currency: BillingCurrency, status: FoundingStatus | null, lang?: Lang): { foundingAnnual: boolean; price: string | null } {
   if (plan === "monthly") return { foundingAnnual: false, price: proPrices(currency, undefined, lang).monthly };
-  const counted = !!status || !billingEnv().supabaseUrl;
-  const offers = foundingOffers(status);
-  const fp = foundingPrices(currency, lang, status?.lifetime_sold ?? 0);
-  if (plan === "lifetime") return { foundingAnnual: false, price: offers.lifetime ? fp.lifetime : null };
-  if (!counted) return { foundingAnnual: false, price: null };
-  return offers.annual ? { foundingAnnual: true, price: fp.annual } : { foundingAnnual: false, price: proPrices(currency, undefined, lang).annual };
+  if (plan === "lifetime") return { foundingAnnual: false, price: foundingOffers(status).lifetime ? foundingPrices(currency, lang, status?.lifetime_sold ?? 0).lifetime : null };
+  const deal = yearlyDeal(currency, asksServer() ? status : NO_SERVER, lang);
+  return { foundingAnnual: !!deal?.founding, price: deal?.price ?? null };
 }

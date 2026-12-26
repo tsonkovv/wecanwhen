@@ -149,6 +149,9 @@ export const fmtDateShort = (iso: string) =>
 /** "14 Mar", and "14 Mar 2028" when it isn't this year: a date months or years away (WCW-224). */
 export const fmtFarDate = (iso: string, today: string) =>
   new Intl.DateTimeFormat(L(), { day: "numeric", month: "short", ...(iso.slice(0, 4) === today.slice(0, 4) ? {} : { year: "numeric" }) }).format(parseISODate(iso));
+/** "31 March 2027": a date where the year matters, like the end of an offer. */
+export const fmtDateWithYear = (iso: string) =>
+  new Intl.DateTimeFormat(L(), { day: "numeric", month: "long", year: "numeric" }).format(parseISODate(iso));
 /** "Sat": a day within the coming week. */
 export const fmtWeekdayShort = (iso: string) =>
   new Intl.DateTimeFormat(L(), { weekday: "short" }).format(parseISODate(iso));

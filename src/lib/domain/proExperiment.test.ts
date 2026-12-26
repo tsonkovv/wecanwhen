@@ -1,11 +1,21 @@
 import { describe, expect, it } from "vitest";
-import { lockedFeatureView, parseExperimentState, trialActive, trialLine, trialPhase, type ProExperimentState } from "./proExperiment";
+import { parseExperimentState, trialActive, trialLine, trialPhase, type ProExperimentState } from "./proExperiment";
 
 const DAY = 86_400_000;
 const T0 = Date.parse("2026-12-15T10:00:00Z");
 const trialFrom = (start: number, days = 7) => ({ started_at: new Date(start).toISOString(), ends_at: new Date(start + days * DAY).toISOString(), active: true });
 const state = (over: Partial<ProExperimentState> = {}): ProExperimentState => ({
   space_id: "s1", enabled: true, variant: "trial", trial_days: 7, paid_pro: false, can_start_trial: true, trial: null, ...over,
+});
+
+describe("trialActive", () => {
+  it("while the trial runs, also after the experiment is switched off; not once it ended", () => {
+    const s = state({ can_start_trial: false, trial: trialFrom(T0) });
+    expect(trialActive(s, T0 + DAY)).toBe(true);
+    expect(trialActive({ ...s, enabled: false }, T0 + DAY)).toBe(true);
+    expect(trialActive(s, T0 + 8 * DAY)).toBe(false);
+    expect(trialActive(state(), T0)).toBe(false);
+  });
 });
 
 describe("trialPhase", () => {
@@ -15,26 +25,6 @@ describe("trialPhase", () => {
   it("ending in the last 3 days", () => expect(trialPhase(trialFrom(T0), T0 + 6 * DAY)).toMatchObject({ phase: "ending", daysLeft: 1 }));
   it("ended exactly at ends_at", () => expect(trialPhase(trialFrom(T0), T0 + 7 * DAY).phase).toBe("ended"));
   it("bad dates read as none", () => expect(trialPhase({ started_at: "x", ends_at: "y", active: true }, T0).phase).toBe("none"));
-});
-
-describe("lockedFeatureView", () => {
-  it("off or missing state shows the plain paywall", () => {
-    expect(lockedFeatureView(null, false, T0)).toBe("paywall");
-    expect(lockedFeatureView(state({ enabled: false }), false, T0)).toBe("paywall");
-  });
-  it("paid Pro opens", () => expect(lockedFeatureView(state(), true, T0)).toBe("open"));
-  it("trial group owner gets the offer", () => expect(lockedFeatureView(state(), false, T0)).toBe("trial_offer"));
-  it("paywall group gets the paywall", () => expect(lockedFeatureView(state({ variant: "paywall", can_start_trial: false }), false, T0)).toBe("paywall"));
-  it("member who can't start sees the paywall", () => expect(lockedFeatureView(state({ can_start_trial: false }), false, T0)).toBe("paywall"));
-  it("running trial opens, ended trial falls back to paywall (no second trial)", () => {
-    const s = state({ can_start_trial: false, trial: trialFrom(T0) });
-    expect(lockedFeatureView(s, false, T0 + DAY)).toBe("open");
-    expect(trialActive(s, T0 + DAY)).toBe(true);
-    expect(lockedFeatureView(s, false, T0 + 8 * DAY)).toBe("paywall");
-    expect(trialActive(s, T0 + 8 * DAY)).toBe(false);
-  });
-  it("trial still counts after the experiment is switched off", () =>
-    expect(lockedFeatureView(state({ enabled: false, can_start_trial: false, trial: trialFrom(T0) }), false, T0 + DAY)).toBe("open"));
 });
 
 describe("trialLine", () => {

@@ -7,7 +7,7 @@
 
 import { parseCloudConfig } from "./cloud/config";
 import { PLAN_LIMITS, pastDueGraceEnds } from "./domain/entitlements";
-import { LADDER_ON, LADDER_PRICES, lifetimePrice, offerMoment, primaryCurrency, yearlySavingPct } from "./domain/priceLadder";
+import { LADDER_ON, LADDER_PRICES, lifetimePrice, offerMoment, perMonth, primaryCurrency, yearlySaving } from "./domain/priceLadder";
 import { trialPhase, type ProExperimentState } from "./domain/proExperiment";
 import { activeLang, tr, type Lang } from "./i18n";
 import type { ProLine } from "./proStatusLine";
@@ -20,8 +20,8 @@ export type BillingCurrency = "EUR" | "CZK" | "USD";
 
 export const PRO_MEMBER_CAP = PLAN_LIMITS.pro.membersPerSharedSpace;
 
-/** What the Pro page shows for one currency: prices, the yearly price per month and the yearly saving. */
-export interface ProPrices { monthly: string; annual: string; perMonth: string; savePct: number }
+/** The two plain prices for one currency. What a year costs right now is `yearlyDeal`: it needs the server's count. */
+export interface ProPrices { monthly: string; annual: string }
 
 /**
  * The approved D34 prices, shown until the ladder is switched on. There is no
@@ -65,12 +65,6 @@ export function money(c: BillingCurrency, amount: number, lang: Lang = activeLan
   return `${grouped}${dec ? `,${dec}` : ""}\u00a0${sign}`;
 }
 
-/** Yearly price spread over twelve months, rounded down so it never promises less than it costs. */
-function perMonthLabel(c: BillingCurrency, annual: number, lang?: Lang): string {
-  const m = annual / 12;
-  return `≈ ${money(c, c === "CZK" ? Math.floor(m) : Math.floor(m * 100) / 100, lang)}`;
-}
-
 /**
  * Prices for the Pro page (T-061). With the price ladder switched on (WCW-D86,
  * `LADDER_ON` in domain/priceLadder.ts) they come from the ladder; until then
@@ -78,12 +72,40 @@ function perMonthLabel(c: BillingCurrency, annual: number, lang?: Lang): string 
  * this: they need the server's count of places left.
  */
 export function proPrices(c: BillingCurrency, ladder = LADDER_ON, lang?: Lang): ProPrices {
-  if (!ladder) {
-    const p = D34_PRICES[c];
-    return { monthly: money(c, p.monthly, lang), annual: money(c, p.annual, lang), perMonth: `≈ ${money(c, c === "CZK" ? 67 : 3.33, lang)}`, savePct: 33 };
-  }
-  const p = LADDER_PRICES[c];
-  return { monthly: money(c, p.monthly, lang), annual: money(c, p.annual, lang), perMonth: perMonthLabel(c, p.annual, lang), savePct: yearlySavingPct(c) };
+  const p = (ladder ? LADDER_PRICES : D34_PRICES)[c];
+  return { monthly: money(c, p.monthly, lang), annual: money(c, p.annual, lang) };
+}
+
+/** What a year of Pro costs right now, in the words every screen uses. */
+export interface YearlyDeal {
+  /** The founding price is open: the yearly button buys that one. */
+  founding: boolean;
+  /** What is charged today. */
+  price: string;
+  perMonth: string;
+  /** Against twelve monthly payments: both can be bought today. */
+  saving: string;
+  /** The yearly price after the founding places or date; null when it is already that. */
+  later: string | null;
+}
+
+/**
+ * The one yearly price (WCW-252). The Pro page, the locked-feature sheet and the offers after a
+ * kept plan each worked it out for themselves, and said 1 190, 799 and "from 66" Kč for the same
+ * thing. Null while the server's count is unknown: then no yearly price is said at all.
+ */
+export function yearlyDeal(c: BillingCurrency, f: FoundingStatus | null, lang?: Lang): YearlyDeal | null {
+  if (LADDER_ON && !f) return null;
+  const founding = foundingOffers(f).annual;
+  const p = LADDER_ON ? LADDER_PRICES[c] : D34_PRICES[c];
+  const now = founding ? LADDER_PRICES[c].foundingAnnual : p.annual;
+  return {
+    founding,
+    price: money(c, now, lang),
+    perMonth: money(c, perMonth(c, now), lang),
+    saving: money(c, yearlySaving(p.monthly, now), lang),
+    later: founding ? money(c, p.annual, lang) : null,
+  };
 }
 
 /**
@@ -148,10 +170,10 @@ export function trialOfferMoment(state: ProExperimentState | null | undefined, n
  * follows the server's count (WCW-D89): early-bird for the first 100 places.
  * Checkout picks the same step on the server, so the two agree.
  */
-export function foundingPrices(c: BillingCurrency, lang?: Lang, lifetimeSold = 0): { annual: string; perMonth: string; lifetime: string; lifetimeEarly: boolean; lifetimeLeftAtPrice: number } {
+export function foundingPrices(c: BillingCurrency, lang?: Lang, lifetimeSold = 0): { annual: string; lifetime: string; lifetimeEarly: boolean; lifetimeLeftAtPrice: number } {
   const p = LADDER_PRICES[c];
   const l = lifetimePrice(c, lifetimeSold);
-  return { annual: money(c, p.foundingAnnual, lang), perMonth: perMonthLabel(c, p.foundingAnnual, lang), lifetime: money(c, l.amount, lang), lifetimeEarly: l.step === "early", lifetimeLeftAtPrice: l.leftAtThisPrice };
+  return { annual: money(c, p.foundingAnnual, lang), lifetime: money(c, l.amount, lang), lifetimeEarly: l.step === "early", lifetimeLeftAtPrice: l.leftAtThisPrice };
 }
 
 /**

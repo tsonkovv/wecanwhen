@@ -1,5 +1,6 @@
 "use client";
 import { Card } from "@astryxdesign/core/Card";
+import { Collapsible } from "@astryxdesign/core/Collapsible";
 import { Divider } from "@astryxdesign/core/Divider";
 import { HStack } from "@astryxdesign/core/HStack";
 import { Icon } from "@astryxdesign/core/Icon";
@@ -7,6 +8,7 @@ import { Link } from "@astryxdesign/core/Link";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
 import { Fragment } from "react";
+import { useGlide } from "@/components/ui/Glide";
 import { glyph } from "@/components/ui/glyph";
 import type { BillingCurrency } from "@/lib/billing";
 import { checkoutTerms, QUOTE } from "@/lib/domain/checkoutTerms";
@@ -46,7 +48,7 @@ export function planHeadline(plan: PaidIntent, foundingAnnual: boolean, price: s
  * the words of /terms (domain/checkoutTerms.ts). Shown above the pay button and
  * on the pay step, before any card details. Adds no claim of its own.
  */
-export function CheckoutSummary({ plan, foundingAnnual, price, currency, spaceName }: {
+export function CheckoutSummary({ plan, foundingAnnual, price, currency, spaceName, brief = false }: {
   plan: PaidIntent;
   /** The yearly plan sells at the founding price right now (server count). */
   foundingAnnual: boolean;
@@ -54,9 +56,35 @@ export function CheckoutSummary({ plan, foundingAnnual, price, currency, spaceNa
   currency: BillingCurrency;
   /** The space Pro is bought for; empty before sign-in. */
   spaceName: string;
+  /**
+   * On the plans, when the pay step follows on this page and says all of it again before any card
+   * detail: the facts stay in view, the quoted terms open with a tap (WCW-252).
+   */
+  brief?: boolean;
 }) {
   useI18n();
+  const glide = useGlide();
   const rows = checkoutTerms(plan, foundingAnnual);
+  const quoted = (label: string, quotes: string[]) => (
+    <Fragment key={label}>
+      <dt>{tr(label)}</dt>
+      <dd><Text type="supporting" color="secondary" textWrap="pretty">{quotes.map((q) => tr(q)).join(" ")}</Text></dd>
+    </Fragment>
+  );
+  const terms = (
+    <>
+      <dt>{tr("Currency")}</dt>
+      <dd><Text>{tr(CURRENCY_NAME[currency])}</Text></dd>
+      {quoted(msg("Free trial"), [QUOTE.trial])}
+      {rows.map((r) => quoted(r.label, r.quotes))}
+    </>
+  );
+  const source = (
+    <Text type="supporting" color="secondary" textWrap="pretty">
+      {tr("Quoted from our terms, which are in English.")}{" "}
+      <Link href={plan === "lifetime" ? "/terms#lifetime" : "/terms#refunds"} type="supporting">{tr("Read the full terms")}</Link>
+    </Text>
+  );
   return (
     <Card padding={4} id="checkout-summary" className="checkout-summary">
       <VStack gap={3}>
@@ -69,8 +97,6 @@ export function CheckoutSummary({ plan, foundingAnnual, price, currency, spaceNa
           <dd><Text weight="semibold">{tr(PLAN_NAME[intentLabel(plan, foundingAnnual)])}</Text></dd>
           <dt>{tr("Price")}</dt>
           <dd><Text weight="semibold" className="tnum">{priceLine(plan, price)}</Text></dd>
-          <dt>{tr("Currency")}</dt>
-          <dd><Text>{tr(CURRENCY_NAME[currency])}</Text></dd>
           <dt>{tr("Who pays")}</dt>
           <dd>
             <Text textWrap="pretty">
@@ -79,22 +105,15 @@ export function CheckoutSummary({ plan, foundingAnnual, price, currency, spaceNa
                 : tr("One person pays. Everyone in the shared space gets Pro.")}
             </Text>
           </dd>
-          <dt>{tr("Free trial")}</dt>
-          <dd><Text type="supporting" color="secondary" textWrap="pretty">{tr(QUOTE.trial)}</Text></dd>
-          {rows.map((r) => (
-            <Fragment key={r.label}>
-              <dt>{tr(r.label)}</dt>
-              <dd>
-                <Text type="supporting" color="secondary" textWrap="pretty">{r.quotes.map((q) => tr(q)).join(" ")}</Text>
-              </dd>
-            </Fragment>
-          ))}
+          {/* What the money does by itself is never behind a tap. */}
+          {brief ? quoted(rows[0].label, rows[0].quotes.slice(0, 1)) : terms}
         </dl>
         <Divider />
-        <Text type="supporting" color="secondary" textWrap="pretty">
-          {tr("Quoted from our terms, which are in English.")}{" "}
-          <Link href={plan === "lifetime" ? "/terms#lifetime" : "/terms#refunds"} type="supporting">{tr("Read the full terms")}</Link>
-        </Text>
+        {brief ? (
+          <Collapsible animatedLayout={glide} defaultIsOpen={false} trigger={<Text weight="semibold">{plan === "lifetime" ? tr("Trial and refunds, in full") : tr("Cancelling, trial and refunds, in full")}</Text>}>
+            <VStack gap={3}><dl className="checkout-facts">{terms}</dl>{source}</VStack>
+          </Collapsible>
+        ) : source}
       </VStack>
     </Card>
   );

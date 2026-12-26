@@ -22,14 +22,19 @@ import { Button } from "@astryxdesign/core/Button";
 import { Heading } from "@astryxdesign/core/Heading";
 import { HStack } from "@astryxdesign/core/HStack";
 import { Icon } from "@astryxdesign/core/Icon";
+import { Skeleton } from "@astryxdesign/core/Skeleton";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
 import { glyph } from "@/components/ui/glyph";
-import { Tile, useUndoToast } from "@/components/ui/kit";
-import { celebrate } from "@/lib/celebrate";
+import { DayStrip } from "@/components/app/DayStrip";
+import { useStartTrial } from "@/components/app/useStartTrial";
+import { Tile } from "@/components/ui/kit";
 import { proPrices, visitorCurrency } from "@/lib/billing";
-import { ENDING_DAYS, afterClosed, afterShown, closeWaitMs, isProTrigger, momentsFor, parseMomentState, pickMoment, pickTrigger, rememberGifts, spaceCapChoices, type MomentPick, type MomentState, type ProTrigger, type SpaceFacts } from "@/lib/domain/proMoments";
-import type { ProStep } from "@/lib/domain/proExperiment";
+import { afterClosed, afterShown, closeWaitMs, isProTrigger, momentsFor, parseMomentState, pickMoment, pickTrigger, rememberGifts, spaceCapChoices, type MomentPick, type MomentState, type ProTrigger, type SpaceFacts } from "@/lib/domain/proMoments";
+import { trialDays } from "@/lib/domain/proCheckout";
+import { TRIAL_DAYS, type ProExperimentState, type ProStep } from "@/lib/domain/proExperiment";
+import { useYearlyDeal } from "@/lib/planIntent";
+import { PRO_TIME } from "@/lib/proList";
 import { QUOTE } from "@/lib/domain/checkoutTerms";
 import { memberCap, PLAN_LIMITS } from "@/lib/domain/entitlements";
 import { SelectableCard } from "@astryxdesign/core/SelectableCard";
@@ -37,7 +42,7 @@ import { SelectableCardGroup } from "@astryxdesign/core/SelectableCardGroup";
 import { hasMarkedTime } from "@/lib/inviteFirst";
 import { PRO_TRIGGERS_ON, PRO_TRIGGER_EVENT, type ProTriggerDetail } from "@/lib/proTriggers";
 import { useAccount } from "@/lib/cloud/auth";
-import { countProStep, loadExperimentState, proExperimentBuildFlag, startTrial } from "@/lib/cloud/proExperiment";
+import { countProStep, loadExperimentState, proExperimentBuildFlag } from "@/lib/cloud/proExperiment";
 import { experimentState, useExperimentStates } from "@/lib/proTrial";
 import { useProLines, useProSpaces } from "@/lib/proSpaces";
 import { pressable } from "@/lib/press";
@@ -65,13 +70,6 @@ function load(now: number): MomentState {
 function save(s: MomentState) {
   try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* the caps reset on this device; the daily limit still holds per visit */ }
 }
-
-/** Three things Pro adds, already in the Pro page's list (and translated there). */
-const PRO_THREE = [
-  msg("Day by day: the hour you’re all free, nights included"),
-  msg("A shared monthly budget that updates live"),
-  msg("Arrange Today your way"),
-];
 
 export function ProMoments() {
   const s = useAppState();
@@ -192,7 +190,7 @@ export function ProMoments() {
       choices={choices}
       spaceName={spaceLabel(space)}
       joiner={space.members.find((m) => m.id !== ME && m.account)?.name ?? null}
-      trialDays={states.get(pick.spaceId)?.trial_days ?? 7}
+      state={states.get(pick.spaceId) ?? null}
       variant={states.get(pick.spaceId)?.variant ?? null}
       onClose={close}
     />
@@ -205,12 +203,8 @@ export function ProMoments() {
  */
 export const CLOSE_AFTER_MS = closeWaitMs(PRO_TRIGGERS_ON);
 
-/** Three things Pro adds, with the glyph each gets. Already in the Pro page's list (and translated there). */
-const PRO_ROWS: { text: string; icon: string; hue: "purple" | "orange" | "green" }[] = [
-  { text: PRO_THREE[0], icon: "clock", hue: "purple" },
-  { text: PRO_THREE[1], icon: "coins", hue: "orange" },
-  { text: PRO_THREE[2], icon: "sliders", hue: "green" },
-];
+/** What Pro adds to the time together, the first three of the Pro page's own list (WCW-252). */
+const PRO_ROWS = PRO_TIME.slice(0, 3);
 
 /**
  * The close ring: a thin circle that draws itself round the X while the sheet
@@ -242,34 +236,6 @@ function TimedClose({ label, onClose, onReady }: { label: string; onClose: () =>
 }
 
 /**
- * The trial as a ticket strip: one box per day. Days gone are inked, today is
- * stamped, the reminder day carries a bell, the last day says Free again.
- */
-function DayStrip({ days, today }: { days: number; today: number }) {
-  const { tr } = useI18n();
-  const remind = Math.max(1, days - ENDING_DAYS + 1);
-  return (
-    <div className="pm-strip" role="img" aria-label={tr("How the free days work")}>
-      <ol className="pm-days" style={{ ["--pm-n" as string]: days }}>
-        {Array.from({ length: days }, (_, i) => i + 1).map((d) => (
-          <li key={d} className="pm-day" data-past={d < today ? "" : undefined} data-today={d === today ? "" : undefined} data-remind={d === remind ? "" : undefined} data-last={d === days ? "" : undefined}>
-            {d === remind && d > today ? <Icon icon={glyph("bell")} size="sm" /> : d < today || d === today ? <Icon icon={glyph("check")} size="sm" /> : <span>{d}</span>}
-          </li>
-        ))}
-      </ol>
-      {/* Words under the strip only at the start; later the stamp on today says enough. */}
-      {today === 1 && (
-        <ul className="pm-legend" aria-hidden>
-          <li><span className="pm-key" data-today /> {tr("Today")}</li>
-          <li><span className="pm-key" data-remind /> {tr("Reminder")}</li>
-          <li><span className="pm-key" data-last /> {tr("Free again")}</li>
-        </ul>
-      )}
-    </div>
-  );
-}
-
-/**
  * What each contextual trigger says (WCW-189). The teaser already happened for
  * free (the plan was kept, the rota is in, the week has a plan, the space is
  * full); the sheet names the one Pro action that comes next and, once the
@@ -285,14 +251,14 @@ const TRIGGER_COPY: Record<ProTrigger, { title: string; lead: string; row: numbe
   space_cap: { title: "", lead: "", row: -1, then: null },
 };
 
-function MomentSheet({ isOpen, pick: picked, choices, spaceName: pickedName, joiner, trialDays, variant, onClose }: {
+function MomentSheet({ isOpen, pick: picked, choices, spaceName: pickedName, joiner, state, variant, onClose }: {
   isOpen: boolean;
   pick: MomentPick;
   /** space_cap: the spaces Pro could go on; the person picks one. */
   choices?: { id: string; name: string; people: number }[];
   spaceName: string;
   joiner: string | null;
-  trialDays: number;
+  state: ProExperimentState | null;
   variant: "paywall" | "trial" | null;
   onClose: (outcome: "later" | "go") => void;
 }) {
@@ -303,15 +269,18 @@ function MomentSheet({ isOpen, pick: picked, choices, spaceName: pickedName, joi
   const spaceName = choice?.name ?? pickedName;
   const spaceCap = pick.moment === "space_cap";
   const capN = PLAN_LIMITS.free.ownedSharedSpaces;
-  const toast = useUndoToast();
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [now] = useState(() => Date.now());
+  const strip = trialDays(state, false, now);
+  const freeDays = state?.trial_days ?? TRIAL_DAYS;
+  const { busy, error, start: startFree } = useStartTrial(pick.spaceId, spaceName, freeDays);
   // Swipe, backdrop and Not now wait for the close ring too.
   const [canClose, setCanClose] = useState(false);
   const ready = useCallback(() => setCanClose(true), []);
   const space = spaceName;
   const router = useRouter();
-  const prices = proPrices(visitorCurrency(activeLang()));
+  const [currency] = useState(() => visitorCurrency(activeLang()));
+  const yearly = useYearlyDeal(currency);
+  const monthly = tr("{price} / month", { price: proPrices(currency).monthly });
   const aha = isProTrigger(pick.moment) ? TRIGGER_COPY[pick.moment] : null;
   // The chosen plan travels to checkout (WCW-184 ?plan=): yearly is the default the Pro page shows.
   const href = `/app/pro?space=${encodeURIComponent(pick.spaceId)}&from=${pick.moment}${aha ? "&plan=annual" : ""}`;
@@ -333,26 +302,12 @@ function MomentSheet({ isOpen, pick: picked, choices, spaceName: pickedName, joi
       ? pick.daysLeft === 1 ? tr("Last day of Pro in {space}", { space }) : trn(pick.daysLeft ?? 2, "{n} day of Pro left in {space}", "{n} days of Pro left in {space}", { space })
       : pick.moment === "trial_ended" ? tr("Your Pro trial ended") : tr("More with Pro in {space}", { space });
 
-  const start = async () => {
-    setBusy(true);
-    setError(null);
-    try {
-      await startTrial(pick.spaceId);
-      if (pick.moment !== "trial_ending" && pick.moment !== "trial_ended") countProStep(variant, `moment_${pick.moment}_started` as ProStep);
-      haptic("success");
-      celebrate();
-      toast(trn(trialDays, "Pro is on in {space} for {n} day", "Pro is on in {space} for {n} days", { space }));
-      onClose("go");
-      // Straight to the exact action the offer named.
-      if (aha?.then) router.push(aha.then);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : tr("The trial could not start. Please try again."));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const today = pick.moment === "trial_ending" ? Math.max(1, trialDays - (pick.daysLeft ?? 2) + 1) : 1;
+  const start = () => startFree(() => {
+    if (pick.moment !== "trial_ending" && pick.moment !== "trial_ended") countProStep(variant, `moment_${pick.moment}_started` as ProStep);
+    onClose("go");
+    // Straight to the exact action the offer named.
+    if (aha?.then) router.push(aha.then);
+  });
 
   return (
     <BottomSheet isOpen={isOpen} onOpenChange={(o) => { if (!o && canClose) onClose("later"); }} label={title} height="hug" padding={4}>
@@ -376,7 +331,7 @@ function MomentSheet({ isOpen, pick: picked, choices, spaceName: pickedName, joi
                 : aha
                 ? tr(aha.lead, { space, n: memberCap(true) })
                 : trial
-                ? trn(trialDays, "{n} day of Pro for everyone in {space}. No card, nothing to cancel.", "{n} days of Pro for everyone in {space}. No card, nothing to cancel.", { space })
+                ? trn(freeDays, "{n} day of Pro for everyone in {space}. No card, nothing to cancel.", "{n} days of Pro for everyone in {space}. No card, nothing to cancel.", { space })
                 : pick.moment === "gift_ending"
                   ? tr("On {date}, {space} goes back to Free. You keep everything you made; only the Pro extras pause. You can get Pro again from that day.", { date: giftDate, space })
                 : pick.moment === "trial_ended" || pick.moment === "gift_ended"
@@ -386,10 +341,10 @@ function MomentSheet({ isOpen, pick: picked, choices, spaceName: pickedName, joi
                     : tr("Pro is for the whole space, not per person.")}
             </Text>
           </div>
-          {(trial || pick.moment === "trial_ending") && (
+          {(trial || pick.moment === "trial_ending") && strip && (
             <>
               <div className="pm-tear" aria-hidden />
-              <div className="pm-pass-stub"><DayStrip days={trialDays} today={today} /></div>
+              <div className="pm-pass-stub"><DayStrip t={strip} /></div>
             </>
           )}
           {pick.moment === "gift_ending" && (
@@ -405,8 +360,9 @@ function MomentSheet({ isOpen, pick: picked, choices, spaceName: pickedName, joi
             <>
               {pick.moment !== "trial_ending" && !(trial && aha) && <div className="pm-tear" aria-hidden />}
               <div className="pm-pass-stub pm-price">
-                <span className="pm-price-big">{tr("{price} / year", { price: prices.annual })}</span>
-                <Text type="supporting" color="secondary">{tr("{price} / month", { price: prices.monthly })}</Text>
+                {/* The yearly price of the Pro page, or none until the server has said which one it is (WCW-252). */}
+                {yearly.state === "loading" ? <Skeleton width={140} height={26} radius={1} /> : yearly.deal && <span className="pm-price-big">{tr("{price} / year", { price: yearly.deal.price })}</span>}
+                {yearly.state !== "loading" && !yearly.deal ? <span className="pm-price-big">{monthly}</span> : <Text type="supporting" color="secondary">{monthly}</Text>}
               </div>
             </>
           )}
@@ -446,7 +402,7 @@ function MomentSheet({ isOpen, pick: picked, choices, spaceName: pickedName, joi
           <Button variant="primary" size="lg" width="100%" label={tr("Got it")} onClick={() => { haptic("tap"); onClose("go"); }} />
         ) : trial ? (
           <>
-            <Button variant="primary" size="lg" width="100%" label={busy ? tr("Starting…") : trn(trialDays, "Start {n} free day", "Start {n} free days")} isLoading={busy} onClick={start} />
+            <Button variant="primary" size="lg" width="100%" label={busy ? tr("Starting…") : trn(freeDays, "Start {n} free day", "Start {n} free days")} isLoading={busy} onClick={start} />
             {error && <div role="alert"><Banner status="error" title={error} /></div>}
           </>
         ) : (
