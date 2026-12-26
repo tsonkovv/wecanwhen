@@ -26,7 +26,7 @@ export function EveningCard({ lang = "en", href = "/t" }: { lang?: SiteLang; hre
     <Link href={href} className="ac ac-evening" aria-label={`${t("Next evening together")}. ${t("Example")}: ${t("Tomorrow")}, ${EVENING}. ${t("You pick the exact time together.")} ${t("Make my free-time link")}`}>
       <span className="ac-top"><span>{t("Next evening together")}</span><span className="ac-space">{t("Example")}</span></span>
       <span className="ac-big">{t("Tomorrow")}</span>
-      <span className="ac-when"><Tomorrow tag={SITE_LANG_INFO[lang].tag} />{EVENING}</span>
+      <span className="ac-when"><Tomorrow tag={SITE_LANG_INFO[lang].tag} /><span className="ac-hours">{EVENING}</span></span>
       <span className="ac-ovl">
         <span className="ac-lane is-a"><span className="ac-face is-a">A</span><span className="ac-bar" /></span>
         <span className="ac-lane is-j"><span className="ac-face is-j">J</span><span className="ac-bar" /></span>

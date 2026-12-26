@@ -115,6 +115,7 @@ a.ac:active { scale: .985; transition-duration: 90ms; }
 .ac-space i { width: 10px; height: 10px; border-radius: 50%; background: #FF9F7F; }
 .ac-big { display: block; margin: 10px 0 2px; font-family: var(--font-display); font-weight: 700; font-size: 30px; line-height: 1.2; letter-spacing: -.02em; }
 .ac-when { display: block; font-size: 18px; font-variant-numeric: tabular-nums; }
+.ac-hours { white-space: nowrap; }
 /* two evenings and the part they share (the app's Overlap.tsx) */
 .ac-ovl { position: relative; display: grid; gap: 4px; margin-top: 14px; }
 .ac-lane { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 10px; align-items: center; height: 28px; }

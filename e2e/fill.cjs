@@ -111,7 +111,7 @@ const icsDate = (d, hh) => `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.ge
   ok(new URL(p.url()).pathname === '/app/paint', 'Add my rota opens the shift pattern on Paint your days');
   await p.waitForFunction(() => !location.search.includes('open='));
   await p.reload();
-  await p.getByRole('button', { name: /Shift pattern/ }).first().waitFor();
+  await p.getByRole('button', { name: 'Common rotas' }).waitFor();
   ok(await p.getByRole('heading', { name: 'Shift pattern' }).count() === 0, 'a reload, or coming back, does not open the shift pattern again');
   await p.goto(B + '/promise');
   ok(await p.getByRole('heading', { level: 1, name: 'Our promise' }).isVisible(), '/promise page renders');
