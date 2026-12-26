@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { atLocal } from "./dates";
 import { emptyWeek, isOver, marksOf, spanDays, verdict, withMarks, type Person, type Together } from "./domain/together";
-import { ahead, blockRange, datesOf, endedBlocks, lastAhead, namesLine, personIntervals, topWindows, untilWindow, windowLabel, windowTimes } from "./together";
+import { ahead, blockRange, datesOf, endedBlocks, endsTonight, lastAhead, namesLine, nightDay, personIntervals, topWindows, untilWindow, windowLabel, windowTimes } from "./together";
 import { sharedBlocks } from "./domain/together";
 import { chipBlocks, chipsFor } from "./domain/answerChips";
 import { isNightShift } from "./domain/recovery";
@@ -154,6 +154,21 @@ describe("times that are over", () => {
     expect(lastAhead(one([3]), at("2026-12-27", "02:00"))).toBe(SAT);
     // In an answered link, everybody's times count.
     expect(lastAhead({ ...one([2]), people: [person("Ana", [2]), person("Sam", [6])] }, at("2026-12-27", "11:00"))).toBe("2026-12-27");
+  }));
+
+  it("works until tonight only when the evening or the night is marked (WCW-251)", () => run("Europe/Prague", () => {
+    const one = (blocks: number[]): Together => ({ v: 1, week: SAT, people: [person("Ana", blocks)] });
+    expect([[0], [1], [2], [3], [0, 2]].map((b) => endsTonight(one(b), at(SAT, "08:00")))).toEqual([false, false, true, true, true]);
+    expect(endsTonight({ ...one([0]), people: [person("Ana", [0]), person("Sam", [2])] }, at(SAT, "08:00"))).toBe(true);
+  }));
+
+  it("the last night of a link is part of its last day (WCW-251)", () => run("Europe/Prague", () => {
+    const t = both([27]); // Friday 1 January, the night
+    expect([nightDay(at("2027-01-01", "23:20")), nightDay(at("2027-01-02", "00:30"))]).toEqual(["2027-01-01", "2027-01-01"]);
+    expect(isOver(t, nightDay(at("2027-01-02", "04:59")))).toBe(false);
+    expect(isOver(t, nightDay(at("2027-01-02", "05:01")))).toBe(true);
+    // The night of the clock change as well: its morning comes at five by the clock, not five hours after midnight.
+    expect([nightDay(at("2027-03-28", "04:59")), nightDay(at("2027-03-28", "05:01"))]).toEqual(["2027-03-27", "2027-03-28"]);
   }));
 
   it("the link itself keeps every time: only what is shown changes", () => run("Europe/Prague", () => {

@@ -1,7 +1,7 @@
 // WCW-032 Free Together: link encoding, overlap and the card's verdict.
 import { describe, expect, it } from "vitest";
 import {
-  BLOCKS, MAX_IDEAS, MAX_PEOPLE, cleanIdea, cleanName, decodeTogether, emptyWeek, encodeTogether, isOver, rankIdeas, sharedBlocks, spanDays, verdict, windows, withIdeas, withPerson, type Together,
+  BLOCKS, MAX_IDEAS, MAX_PEOPLE, cleanIdea, cleanName, decodeTogether, emptyWeek, encodeTogether, isOver, rankIdeas, sharedBlocks, spanDays, verdict, votesWith, windows, withIdeas, withPerson, type Together,
   type Person,
 } from "./together";
 
@@ -154,6 +154,11 @@ describe("spans, ideas and votes (WCW-144)", () => {
   it("ranks ideas by votes, ties in the order added", () => {
     const t: Together = { v: 1, week: "2026-12-16", people: [p("A", 7, [], [true, true, false]), p("B", 7, [], [false, true, false])], ideas: ["X", "Y", "Z"] };
     expect(rankIdeas(t).map((r) => [r.text, r.votes])).toEqual([["Y", 2], ["X", 1], ["Z", 0]]);
+  });
+  it("an idea typed though it is on the list is a yes to that one (WCW-251)", () => {
+    expect(votesWith(["Dinner", "Cinema"], [false, true], ["  dinner "])).toEqual([true, true]);
+    // One's own new ones are a yes too, the others stay as they were tapped.
+    expect(votesWith(["Dinner", "Cinema", "Bowling"], [false, true], ["Bowling", ""])).toEqual([false, true, true]);
   });
   it("caps ideas and refuses a damaged v2 link", () => {
     const t = withIdeas({ v: 1, week: "2026-12-16", people: [p("A", 7, [1])] }, ["1", "2", "3", "4", "5", "6", "7"]);
