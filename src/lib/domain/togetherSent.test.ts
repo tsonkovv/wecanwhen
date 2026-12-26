@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { entryOf, forget, linkKey, markAnswered, NUDGE_AFTER_MS, readSent, rememberSent, sameLink, waitingOn } from "./togetherSent";
+import { entryOf, linkKey, markAnswered, NUDGE_AFTER_MS, readSent, rememberSent, sameLink, waitingOn } from "./togetherSent";
 import { emptyWeek, encodeTogether, withIdeas, withPerson, type Together } from "./together";
 
 const solo: Together = { v: 1, week: "2026-12-21", people: [{ name: "Alex", free: emptyWeek() }] };
@@ -54,10 +54,9 @@ describe("togetherSent", () => {
     expect(markAnswered(answered, both, "ghi", T0 + 3)[0]).toMatchObject({ code: "ghi", answeredAt: T0 + 1 });
   });
 
-  it("forgets links whose week is over, and on request", () => {
+  it("forgets links whose week is over", () => {
     const list = rememberSent([], solo, "abc", T0);
     expect(waitingOn(list, T0, "2026-12-28")).toBeNull();
-    expect(forget(list, linkKey(solo))).toEqual([]);
   });
 
   it("reads only well-formed entries", () => {
@@ -88,7 +87,6 @@ describe("two links made on one day", () => {
     const robins = answered(forRobin, "Robin");
     list = markAnswered(list, robins, code(robins), T0 + 6 * H);
     expect(list.map((s) => s.code)).toEqual([code(robins), code(sams)]);
-    expect(forget(list, list[0].key).map((s) => s.code)).toEqual([code(sams)]);
   });
 
   it("also with the same times and another idea", () => {

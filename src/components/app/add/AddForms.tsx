@@ -29,7 +29,7 @@ import { VStack } from "@astryxdesign/core/VStack";
 import { glyph } from "@/components/ui/glyph";
 import { asDate, asTime } from "@/components/ui/dateTypes";
 import { defaultSpaceId } from "@/components/app/SpaceSwitcher";
-import { addDays, atLocal, clockFormat, endsTooEarly, fmtDateShort, fmtWeekdayShort, fmtTime, hhmmFromMs, intervalFrom, isoFromMs, movedPlan, todayISO } from "@/lib/dates";
+import { addDays, atLocal, clockFormat, endsTooEarly, fmtDateShort, fmtDayShort, fmtWeekdayShort, fmtTime, hhmmFromMs, intervalFrom, isoFromMs, movedPlan, todayISO } from "@/lib/dates";
 import { asksForDate, optionIdeas, questionIdeas } from "@/lib/domain/pollIdeas";
 import { dayOf, nextWeekday, parseQuickExpense, parseQuickPlan, parseQuickTask, removeSpans, stillAhead, usualSlot, type QuickPlan, type QuickSpan, type QuickTask, type QuickTaskSpan } from "@/lib/domain/quickEntry";
 import { amountText, formatMoney, parseAmountMinor, splitEqually, type Currency } from "@/lib/domain/money";
@@ -181,7 +181,10 @@ function EventForm({ s, opts, onDone }: FormProps) {
   const from = pick.from ?? q.from ?? fallback.from;
   const to = pick.to ?? q.to ?? fallback.to;
   const title = (q.title || line).trim();
-  const moved = useMemo(() => (allDay || !editing || editing.allDay ? undefined : movedPlan(editing, date, from, to)), [allDay, editing, date, from, to]);
+  // A plan over midnight keeps the day it ends on; a time chip means its own hours (WCW-251).
+  const [oneDay, setOneDay] = useState(false);
+  const moved = useMemo(() => (allDay || oneDay || !editing || editing.allDay ? undefined : movedPlan(editing, date, from, to)), [allDay, oneDay, editing, date, from, to]);
+  const days = moved && moved.end - moved.start >= 24 * 3_600_000 ? moved : undefined;
   const early = !allDay && !moved && endsTooEarly(from, to);
   // What is in the calendar at that time already (WCW-247). Nothing to say while the end is before the start.
   const over = useMemo(() => {
@@ -270,7 +273,7 @@ function EventForm({ s, opts, onDone }: FormProps) {
         <ChipStrip>
           <HStack gap={2} role="group" aria-label={tr("Quick times")}>
           {slotChips.map((c) => (
-            <ToggleButton key={c.label} label={tr(c.label)} isPressed={!allDay && from === c.from && to === c.to} onPressedChange={() => { haptic("tap"); setPick((p) => ({ ...p, from: c.from, to: c.to, allDay: false })); }} />
+            <ToggleButton key={c.label} label={tr(c.label)} isPressed={!allDay && !days && from === c.from && to === c.to} onPressedChange={() => { haptic("tap"); setOneDay(true); setPick((p) => ({ ...p, from: c.from, to: c.to, allDay: false })); }} />
           ))}
           <ToggleButton label={tr("All day")} isPressed={allDay} onPressedChange={(on) => { haptic("tap"); setPick((p) => ({ ...p, allDay: on })); }} />
           </HStack>
@@ -281,6 +284,7 @@ function EventForm({ s, opts, onDone }: FormProps) {
             <TimeInput label={tr("To")} value={asTime(to)} onChange={(v) => v && setPick((p) => ({ ...p, to: v, from: p.from ?? from, allDay: false }))} width="100%" hourFormat={clockFormat()} />
           </HStack>
         )}
+        {days && <Text color="secondary" hasTabularNumbers data-testid="plan-days">{`${fmtDayShort(days.start)} ${fmtTime(days.start)} – ${fmtDayShort(days.end)} ${fmtTime(days.end)}`}</Text>}
       </VStack>
       <BookedNote plans={over} />
     </Form>

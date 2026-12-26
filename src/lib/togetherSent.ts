@@ -1,5 +1,5 @@
 /** Device store for links this phone shared on /t (WCW-157). Never leaves the device. */
-import { entryOf, markAnswered, readSent, rememberSent, sameLink, forget, prune, statusOf, type LinkStatus, type SentLink, type Went } from "@/lib/domain/togetherSent";
+import { entryOf, markAnswered, readSent, rememberSent, sameLink, prune, statusOf, type LinkStatus, type SentLink, type Went } from "@/lib/domain/togetherSent";
 import { decodeTogether, isOver, type Together } from "@/lib/domain/together";
 import { lastAhead, nightDay } from "@/lib/together";
 
@@ -22,7 +22,8 @@ function save(list: SentLink[]) {
 export const noteSent = (t: Together, code: string, how: Went) => save(rememberSent(loadSent(), t, code, Date.now(), how));
 export const noteOpened = (t: Together, code: string) => save(markAnswered(loadSent(), t, code, Date.now()));
 export const noteCorrected = (from: Together, to: Together) => save(sameLink(loadSent(), from, to));
-export const forgetSent = (key: string) => save(forget(loadSent(), key));
+/** "Stop reminding me" means every link: the card of the next one can read word for word the same (WCW-251). */
+export const forgetAllSent = () => save([]);
 /** Whether this very link, or a version of it, went out from this phone. */
 export const sentHere = (t: Together) => !!entryOf(loadSent(), t);
 /** The card on /t, by the times that are in the links and this phone's clock (WCW-251). */
@@ -33,7 +34,7 @@ export const sentStatus = (list: SentLink[], now: number): LinkStatus | null =>
  * Links, answers and changed times made on this phone, by the link that holds them, and how that link went back once
  * it did. Until then nobody else can see them; on any other phone, and for any other link, that isn't so (WCW-251).
  */
-export interface Made { code: string; went?: Went }
+export interface Made { code: string; went?: Went; /** how many of its ideas came along from the link before it */ came?: number }
 const loadMade = (): Made[] => {
   try {
     const v: unknown = JSON.parse(localStorage.getItem(MADE_KEY) ?? "[]");
@@ -50,8 +51,8 @@ const saveMade = (list: Made[]) => {
 };
 export const madeHere = (code: string): Made | null => loadMade().find((m) => m.code === code) ?? null;
 /** `before`: the link it was made from, which it takes the place of. */
-export const noteMade = (code: string, before: string) => saveMade([{ code }, ...loadMade().filter((m) => m.code !== code && m.code !== before)]);
-export const noteWent = (code: string, how: Went) => saveMade(loadMade().map((m) => (m.code === code ? { code, went: how } : m)));
+export const noteMade = (code: string, before: string, came?: number) => saveMade([{ code, ...(came === undefined ? {} : { came }) }, ...loadMade().filter((m) => m.code !== code && m.code !== before)]);
+export const noteWent = (code: string, how: Went) => saveMade(loadMade().map((m) => (m.code === code ? { ...m, went: how } : m)));
 
 /**
  * Forgets everything Free Together keeps on this phone: the name you answer with

@@ -22,7 +22,7 @@ import { holdConsent, trackEvent } from "@/lib/posthog";
 import type { TogetherStep } from "@/lib/domain/togetherSteps";
 import { addDays, fmtDateLong, fmtDateUntil, isoFromMs, parseISODate, todayISO } from "@/lib/dates";
 import { answerBucket, lastDay, linkKey, type Went } from "@/lib/domain/togetherSent";
-import { forgetSent, loadSent, madeHere, noteCorrected, noteMade, noteOpened, noteSent, noteWent, sentHere, sentStatus } from "@/lib/togetherSent";
+import { forgetAllSent, loadSent, madeHere, noteCorrected, noteMade, noteOpened, noteSent, noteWent, sentHere, sentStatus } from "@/lib/togetherSent";
 import { haptic, prefersReducedMotion } from "@/lib/prefs";
 import {
   MAX_IDEA, MAX_IDEAS, MAX_PEOPLE, SPANS, cleanIdea, extendTogether, cleanName, daysOf, marksOf, rankIdeas, spanDays, withIdeas, withMarks, type DayMarks, type Span, decodeTogether, emptyWeek, encodeTogether, isOver, sharedBlocks, verdict, votesWith, withPerson, type Person, type Together,
@@ -108,7 +108,7 @@ function holdDraft(d: EditDraft) {
 let leftResult = "";
 /** Everything marked before the link was made, on the days outside it too (WCW-247). */
 let markedDays: DayMarks = {};
-/** How many of its ideas came along from the link before it: those after them are one's own, to take back (WCW-251). */
+/** How many of its ideas came along from the link before it: those after them are one's own, to take back. The link remembers it too, for after a reload (WCW-251). */
 let cameAlong = 0;
 const keepMarked = (marks: DayMarks, along: number) => { markedDays = marks; cameAlong = along; };
 function editAgain(t: Together) {
@@ -117,7 +117,7 @@ function editAgain(t: Together) {
   // The days outside this link come back too, when it is the one that was just made here.
   const mine = marksOf(markedDays, days).every((f, i) => f === p.free[i]);
   const ideas = t.ideas ?? [], votes = ideas.map((_, i) => !!p.votes?.[i]);
-  const first = mine ? cameAlong : 0, along = votes.slice(first).every(Boolean) ? first : ideas.length;
+  const first = madeHere(encodeTogether(t))?.came ?? (mine ? cameAlong : 0), along = votes.slice(first).every(Boolean) ? first : ideas.length;
   editDraft = { span: t.span ?? "week", week: t.week, marks: withMarks(mine ? markedDays : {}, days, p.free), ideas: ideas.slice(along), asked: { ideas: ideas.slice(0, along), votes: votes.slice(0, along) }, name: p.name, was: t };
 }
 /**
@@ -343,7 +343,7 @@ function Create({ now, onNext }: { now: number; onNext: () => void }) {
     const t: Together = { ...base, people: base.people.map((p) => ({ ...p, votes: base.ideas && votesWith(base.ideas, votes, [...ideas, typed]) })) };
     if (draft?.was) noteCorrected(draft.was, t);
     const code = encodeTogether(t);
-    noteMade(code, draft?.was ? encodeTogether(draft.was) : "");
+    noteMade(code, draft?.was ? encodeTogether(draft.was) : "", asked.length);
     setHash(code);
   };
   if (sample) return <Sample days={days} ended={ended} onMine={makeMine} />;
@@ -664,6 +664,7 @@ function Linked({ t, code, now }: { t: Together; code: string; now: number }) {
         now={now}
         initialName={inLink ? "" : me}
         other={other}
+        guest={view === "add"}
         onDone={(next) => {
           countStep("answered");
           // Somebody added on the phone that sent the link: it is where it belongs (WCW-239).
@@ -692,8 +693,9 @@ function Linked({ t, code, now }: { t: Together; code: string; now: number }) {
 /**
  * The answer to a link; `editing`: the times this person already has in it, open to change (WCW-248).
  * `other`: somebody else on this phone, which stays its owner's: their name isn't kept as "me" (WCW-251).
+ * `guest`: came by "Add someone else", so a new name isn't the owner's either, as long as the phone knows one.
  */
-function Answer({ t, now, initialName, onDone, onSkip, preview = false, editing = false, other = false, code = "" }: { t: Together; now: number; initialName: string; onDone: (t: Together) => void; onSkip?: () => void; preview?: boolean; editing?: boolean; other?: boolean; code?: string }) {
+function Answer({ t, now, initialName, onDone, onSkip, preview = false, editing = false, other = false, guest = false, code = "" }: { t: Together; now: number; initialName: string; onDone: (t: Together) => void; onSkip?: () => void; preview?: boolean; editing?: boolean; other?: boolean; guest?: boolean; code?: string }) {
   const nameRef = useRef<HTMLInputElement>(null);
   const [bad, setBad] = useState(false);
   const days = daysOf(t);
@@ -736,7 +738,8 @@ function Answer({ t, now, initialName, onDone, onSkip, preview = false, editing 
     // Also the name this phone knows: whoever answers here isn't in the link yet, and would take the other one's place (WCW-251).
     if (!editing && t.people.some((p) => sameName(p.name, n))) return setError(tr("Someone in this link is already called {name}. Add an initial, like “{name} B.”", { name: n }));
     if (!t.people.some((p) => sameName(p.name, n)) && t.people.length >= MAX_PEOPLE) return setError(tr("This link already has {n} people, the most it can hold.", { n: MAX_PEOPLE }));
-    if (!other) saveName(n);
+    const owner = savedName();
+    if (!other && !(guest && owner && !sameName(n, owner))) saveName(n);
     if (!editing) {
       clearDraft(link);
       // Time to answer, as a bucket only (P0-1): under 10 s stays "answer_fast".
@@ -1168,7 +1171,7 @@ function LinkStatusCard({ now, onNext }: { now: number; onNext: () => void }) {
           : state !== "answered" && !passed && <a className="btn secondary" href={url}>{tr("Open my link")}</a>}
       </div>
       <p className="ft-status" aria-live="polite">{status}</p>
-      <button type="button" className="ft-linkbtn" onClick={() => { forgetSent(link.key); setStatus(""); setSent(loadSent()); }}>{tr("Stop reminding me")}</button>
+      <button type="button" className="ft-linkbtn" onClick={() => { forgetAllSent(); setStatus(""); setSent(loadSent()); }}>{tr("Stop reminding me")}</button>
     </section>
   );
 }

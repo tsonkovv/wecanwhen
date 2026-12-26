@@ -839,6 +839,17 @@ describe("sync engine (WCW-036)", () => {
     expect(db.rows("poll_votes")).toMatchObject([{ option_id: fri.id, member_id: MY }]);
   });
 
+  it("one vote that isn't allowed any more doesn't cost the next person theirs (WCW-251)", async () => {
+    db.rows("space_members").push({ id: X, space_id: S, user_id: null, display_name: "Ann", role: "member" });
+    const { pollId, fri, sat, now } = await dinnerWithJamie();
+    store.actions.toggleVote(pollId, fri.id, JAMIE);
+    store.actions.toggleVote(pollId, sat.id, X);
+    db.hook = (c) => (c.table === "poll_votes" && c.action === "upsert" && (c.payload as Row[]).some((v) => v.member_id === JAMIE) ? { error: { code: "42501", message: "new row violates row-level security policy" }, status: 403 } : undefined);
+    expect((await backOnline()).error).toBeTruthy(); // the refused one is said, as with every change
+    expect(db.rows("poll_votes")).toMatchObject([{ option_id: sat.id, member_id: X }]);
+    expect(now().slice(2)).toEqual(["Fri()", `Sat(${X})`, "Sun()"]);
+  });
+
   it("a late suggestion adds its answer and nothing else (WCW-251)", async () => {
     const { pollId, reworded, now } = await dinnerWithJamie();
     store.actions.suggestPollOption(pollId, "Mon", "me");

@@ -82,25 +82,33 @@ export function intervalFrom(iso: string, from: string, to: string) {
   return { start, end };
 }
 
-/**
- * The hours of a saved plan after a change in its form (WCW-251). The form has one day, a start and an end, so a
- * plan that runs over midnight keeps the day it ends on while its end is left alone: also one of a day and a night.
- * Undefined where that would make it a day longer than anybody means; then the start and the end are read as usual.
- */
-export function movedPlan(was: { start: number; end: number }, iso: string, from: string, to: string) {
-  const day = isoFromMs(was.start), last = isoFromMs(was.end);
-  if (day === last || to !== hhmmFromMs(was.end)) return undefined;
-  const nights = Math.round((Date.parse(last) - Date.parse(day)) / 86_400_000);
-  const start = atLocal(iso, from), end = atLocal(addDays(iso, nights), to);
-  const hours = (was.end - was.start) / 3_600_000;
-  return hours >= 24 || (end - start) / 3_600_000 <= Math.max(LONGEST_NIGHT, hours) ? { start, end } : undefined;
-}
-
 /** Hours: from an evening into the next morning, not a whole day somebody got by moving only one end. */
 export const LONGEST_NIGHT = 16;
 
+/**
+ * The hours of a saved plan after a change in its form (WCW-251). The form has one day, a start and an end, so a
+ * plan that runs over midnight keeps the day it ends on: a night for as long as that makes a night, one of a day
+ * and more always (the form says then until when). Undefined where the start and the end are read as usual.
+ */
+export function movedPlan(was: { start: number; end: number }, iso: string, from: string, to: string) {
+  const nights = Math.round((Date.parse(isoFromMs(was.end)) - Date.parse(isoFromMs(was.start))) / 86_400_000);
+  if (!nights) return undefined;
+  const start = atLocal(iso, from), end = atLocal(addDays(iso, nights), to);
+  const had = (was.end - was.start) / 3_600_000, has = (end - start) / 3_600_000;
+  return had >= 24 || (has < 24 && has <= Math.max(LONGEST_NIGHT, had + 4)) ? { start, end } : undefined;
+}
+
+/**
+ * The day of a start picked for hours that are offered (WCW-251): 0:30 for an evening that is free until 6:00 is
+ * after midnight, not the night before. One a little before the offered hours stays on their day.
+ */
+export function dayInside(w: { start: number; end: number }, from: string): string {
+  const iso = isoFromMs(w.start), next = addDays(iso, 1);
+  return w.start - atLocal(iso, from) > 6 * 3_600_000 && atLocal(next, from) < w.end ? next : iso;
+}
+
 /** An end no plan can have: at or before its start, unless it is the small hours after it. The same for every plan form (WCW-251). */
-export const endsTooEarly = (from: string, to: string) => to <= from && !(to < "06:00");
+export const endsTooEarly = (from: string, to: string) => to <= from && (from < "06:00" || to >= "06:00");
 
 /** Dates follow the app language (./i18n), in the phone's regional style when it matches. */
 const L = () => formatLocale();

@@ -89,6 +89,17 @@ const THIRD = {
     ok(await get(p, 'wcw-together-name') === 'Robin' && (await inside(p)).people.length === 4, 'and it stays Robin’s');
     ok(!errors.length, `no page errors ${errors.join('; ')}`);
     await ctx.close();
+    // Ana hands her phone over before she has answered herself: it stays hers.
+    const A = await then(b, { store: { 'wcw-together-name': 'Ana' } });
+    await open(A.p, linkOf([['Cleo', '4040000', '0'], ['Dan', '4000000', '0']]));
+    await tap(A.p, 'Already answered? See the result');
+    await tap(A.p, 'Add someone else on this phone');
+    await evenings(A.p).click();
+    await A.p.getByLabel('Your name').fill('Ben');
+    await tap(A.p, 'Show our overlap');
+    await A.p.locator('.ft-keep').waitFor();
+    ok(await get(A.p, 'wcw-together-name') === 'Ana', 'Ben answers on Ana’s phone before she does: the phone stays Ana’s');
+    await A.ctx.close();
   },
   // An answer in progress belongs to its link.
   async drafts(b) {
@@ -181,9 +192,7 @@ const THIRD = {
     await open(p, B + '/t');
     ok(/Sent just now\. .*Works until tonight\./.test(await cardText(p)), 'this evening is: until tonight');
     await tap(p, 'Stop reminding me');
-    ok(/Sent 1 hour ago\./.test(await cardText(p)), 'Stop reminding me: the other link of that day shows at once');
-    await tap(p, 'Stop reminding me');
-    ok(!(await p.getByTestId('link-status').count()), 'and can be stopped too');
+    ok(!(await p.getByTestId('link-status').count()), 'Stop reminding me: one tap, also with two links of that day');
     await open(p, B + '/t');
     ok(!(await p.getByTestId('link-status').count()), 'nothing comes back on the next visit');
     await ctx.close();
@@ -209,6 +218,10 @@ const THIRD = {
     await p.getByLabel('Add an idea').fill('Bwoling');
     await tap(p, 'Add');
     await tap(p, 'Get my link');
+    // Looked at as the others see it first, which opens the page anew.
+    await p.getByRole('link', { name: 'See what they see' }).or(p.getByRole('button', { name: 'See what they see' })).click();
+    await p.getByText('Preview: this is what they see.').waitFor();
+    await p.getByRole('link', { name: 'Back to my link' }).or(p.getByRole('button', { name: 'Back to my link' })).click();
     await tap(p, 'Edit times');
     ok(await ticked(p, 'button.ft-idea') === 'Dinner', 'Edit times on a next-week link: the votes as they were');
     await tap(p, 'Remove Bwoling');

@@ -2,7 +2,7 @@
 process.env.TZ = "Europe/Prague";
 
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { todayISO, addDays, atLocal, clockFormat, dayBounds, endsTooEarly, fmtMonth, fmtRange, fmtTime, intervalFrom, isoFromMs, hhmmFromMs, movedPlan } from "./dates";
+import { todayISO, addDays, atLocal, clockFormat, dayBounds, endsTooEarly, fmtMonth, fmtRange, fmtTime, intervalFrom, isoFromMs, dayInside, hhmmFromMs, movedPlan } from "./dates";
 import { findCandidateWindows } from "./domain/availability";
 
 const H = 3_600_000;
@@ -201,10 +201,29 @@ describe("a saved plan over midnight, changed in its form (WCW-251)", () => {
     ["two nights, a day later", plan("2026-12-29T18:00", "2026-12-31T12:00"), "2026-12-30", "18:00", "12:00", "2026-12-30 18:00 2027-01-01 12:00"],
     ["starts later", plan("2026-12-29T18:00", "2026-12-30T08:00"), "2026-12-29", "22:00", "08:00", "2026-12-29 22:00 2026-12-30 08:00"],
     ["starts in the morning: 22 hours is nobody's plan", plan("2026-12-29T22:00", "2026-12-30T08:00"), "2026-12-29", "10:00", "08:00", undefined],
-    ["another end", plan("2026-12-29T22:00", "2026-12-30T08:00"), "2026-12-29", "22:00", "23:00", undefined],
+    ["another end the same evening", plan("2026-12-29T22:00", "2026-12-30T08:00"), "2026-12-29", "22:00", "23:00", undefined],
+    ["ends an hour earlier", plan("2026-12-29T22:00", "2026-12-30T08:00"), "2026-12-29", "22:00", "07:00", "2026-12-29 22:00 2026-12-30 07:00"],
+    ["starts an hour earlier", plan("2026-12-29T18:00", "2026-12-30T14:00"), "2026-12-29", "17:00", "14:00", "2026-12-29 17:00 2026-12-30 14:00"],
+    ["never a day by moving one end of a night", plan("2026-12-29T18:00", "2026-12-30T17:00"), "2026-12-29", "18:00", "20:00", undefined],
+    ["two nights, ends an hour later", plan("2026-12-29T18:00", "2026-12-31T12:00"), "2026-12-29", "18:00", "19:00", "2026-12-29 18:00 2026-12-31 19:00"],
+    ["a night and a day, ends an hour later", plan("2026-12-29T18:00", "2026-12-30T20:00"), "2026-12-29", "18:00", "21:00", "2026-12-29 18:00 2026-12-30 21:00"],
     ["one evening", plan("2026-12-29T18:00", "2026-12-29T20:00"), "2026-12-29", "21:00", "20:00", undefined],
     ["over the night the clocks change", plan("2027-03-27T22:00", "2027-03-28T08:00"), "2027-03-27", "22:00", "08:00", "2027-03-27 22:00 2027-03-28 08:00"],
   ] as const)("%s", (_, was, iso, from, to, want) => expect(said(movedPlan(was, iso, from, to))).toBe(want));
+});
+
+describe("the day of a start picked for offered hours (WCW-251)", () => {
+  const w = (from: string, to: string) => ({ start: new Date(from).getTime(), end: new Date(to).getTime() });
+  const eve = w("2026-12-31T18:00", "2027-01-01T06:00");
+  it.each([
+    ["the evening itself", eve, "20:00", "2026-12-31"],
+    ["after midnight", eve, "00:30", "2027-01-01"],
+    ["an hour before it", eve, "17:00", "2026-12-31"],
+    ["in the morning, when it is over", eve, "07:00", "2026-12-31"],
+    ["its last hours", w("2026-12-31T22:00", "2027-01-01T08:00"), "06:00", "2027-01-01"],
+    ["an hour before a free day and a half", w("2026-12-31T18:00", "2027-01-02T00:00"), "17:00", "2026-12-31"],
+    ["the morning in that day and a half", w("2026-12-31T18:00", "2027-01-02T00:00"), "09:00", "2027-01-01"],
+  ] as const)("%s", (_, offered, from, iso) => expect(dayInside(offered, from)).toBe(iso));
 });
 
 describe("when a plan may end (WCW-251)", () => {
@@ -214,6 +233,8 @@ describe("when a plan may end (WCW-251)", () => {
     ["20:00", "18:00", true],
     ["22:00", "01:00", false], // over midnight
     ["22:00", "06:00", true],
+    ["01:00", "00:00", true], // 23 hours: only the start was moved
+    ["05:00", "03:00", true],
   ])("%s to %s: too early is %s", (from, to, early) => expect(endsTooEarly(from, to)).toBe(early));
 });
 
