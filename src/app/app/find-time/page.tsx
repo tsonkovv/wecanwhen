@@ -35,7 +35,7 @@ import { hueFor } from "@/components/ui/spaceHue";
 import { asTime } from "@/components/ui/dateTypes";
 import { PageHeader, SectionHeader } from "@/components/ui/kit";
 import type { CandidateWindow } from "@/lib/domain/availability";
-import { addDays, atLocal, clockFormat, dayBounds, endsTooEarly, fmtDateLong, fmtDayShort, fmtHours, fmtRange, fmtTime, fmtWeekdayNarrow, hhmmFromMs, intervalFrom, isoFromMs, todayISO, weekDays, fmtTimeRange, LONGEST_NIGHT } from "@/lib/dates";
+import { addDays, atLocal, clockFormat, dayBounds, dayInside, endsTooEarly, fmtDateLong, fmtDayShort, fmtHours, fmtRange, fmtTime, fmtWeekdayNarrow, hhmmFromMs, intervalFrom, isoFromMs, todayISO, weekDays, fmtTimeRange, LONGEST_NIGHT } from "@/lib/dates";
 import { localHour, memberDay, participantsFor, plansDuring, recoveryOf, stillTicked, takenByPlans, weekPlan } from "@/lib/plan";
 import { goldenStart } from "@/lib/domain/recovery";
 import { useSpacePro } from "@/lib/todayPro";
@@ -526,7 +526,7 @@ function PlanForm({ s, spaceId, w, initialTitle = "", onSubmit }: { s: State; sp
   const [to, setTo] = useState(hhmmFromMs(Math.min(w.end, w.start + 2 * 3_600_000)));
   const [endPicked, setEndPicked] = useState(false);
   const [err, setErr] = useState("");
-  const iso = isoFromMs(w.start);
+  const iso = dayInside(w, from), after = iso !== isoFromMs(w.start);
   // The offered hours are open; moved ones may run into a plan (WCW-247). Nothing to say while the end is before the start.
   const iv = intervalFrom(iso, from, to);
   // Hours that were offered can be planned to their end, also when that is in the morning. Moving only From past To means no such night (WCW-251).
@@ -551,6 +551,8 @@ function PlanForm({ s, spaceId, w, initialTitle = "", onSubmit }: { s: State; sp
           <TimeInput label={tr("From")} value={asTime(from)} onChange={(v) => { if (v) { setFrom(v); setErr(""); } }} width="100%" hourFormat={clockFormat()} />
           <TimeInput label={tr("To")} value={asTime(to)} onChange={(v) => { if (v) { setTo(v); setEndPicked(true); setErr(""); } }} width="100%" hourFormat={clockFormat()} />
         </HStack>
+        {/* The sheet names the evening; hours after midnight are on the day after it. */}
+        {after && !early && <Text color="secondary" hasTabularNumbers data-testid="plan-day">{`${fmtDayShort(iv.start)} · ${fmtTimeRange(iv.start, iv.end)}`}</Text>}
         {err && <div role="alert"><Banner status="error" title={err} /></div>}
         <BookedNote plans={over} />
         <Button type="submit" variant="primary" size="lg" width="100%" label={over.length ? tr("Add anyway") : tr("Add to calendar")} />

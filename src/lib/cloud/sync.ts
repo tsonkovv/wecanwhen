@@ -1016,14 +1016,17 @@ async function apply(c: SupabaseClient, op: Op) {
       const send = (v: typeof votes) => c.from("poll_votes").upsert(v, { ignoreDuplicates: true });
       // One person at a time, me first: somebody who has an account by now, or has left, doesn't cost the others their votes (WCW-251).
       const my = outId(me, poll.space_id, LOCAL_ME);
+      let refused: Sent | undefined;
       for (const who of [...new Set(votes.map((v) => v.member_id))].sort((a, b) => Number(b === my) - Number(a === my))) {
         const picks = votes.filter((v) => v.member_id === who), r = await send(picks);
+        if (r.error && !isWithoutParent(r) && classify(r.error, r.status) === "permanent") { refused ??= r; continue; }
         if (!isWithoutParent(r)) { check(r); continue; }
         // An answer went this very moment, or the whole poll: the other votes still count.
         const still = await answers(), left = picks.filter((v) => still.includes(v.option_id));
         if (left.length === picks.length) check(r);
         if (left.length) check(await send(left));
       }
+      if (refused) check(refused);
       break;
     }
   }

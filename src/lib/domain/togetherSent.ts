@@ -88,8 +88,6 @@ export function markAnswered(list: SentLink[], t: Together, code: string, now: n
   return list.map((s) => (s === hit ? { ...(s.key === key ? s : withKey({ ...s, key }, s.key)), code, answeredAt: s.answeredAt ?? now } : s));
 }
 
-export const forget = (list: SentLink[], key: string) => list.filter((s) => s.key !== key);
-
 /** Drops links whose days are all over. */
 export const prune = (list: SentLink[], today: string) => list.filter((s) => today <= s.until);
 

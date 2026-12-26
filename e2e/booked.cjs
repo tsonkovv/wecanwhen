@@ -568,7 +568,35 @@ async function night(b) {
   await change.getByRole('button', { name: 'Save' }).click();
   await change.waitFor({ state: 'hidden' });
   ok(await p.evaluate(() => { const [e] = JSON.parse(localStorage.getItem('wcw-data-v1')).events; return e.title === 'Cabin' && e.end - e.start === 48 * 3600e3; }), 'two nights stay two nights');
+  const span = () => p.evaluate(() => { const [e] = JSON.parse(localStorage.getItem('wcw-data-v1')).events; return [e.start, e.end].map((t) => new Date(t).toLocaleString('sv').slice(5, 16)).join(' to '); });
+  const edit = async (how) => {
+    await p.getByRole('button', { name: 'More for Cabin' }).first().click();
+    await p.getByRole('menuitem', { name: 'Edit' }).click();
+    await how();
+    await change.getByRole('button', { name: 'Save' }).click();
+    await change.waitFor({ state: 'hidden' });
+    return span();
+  };
+  ok(await edit(async () => {
+    await typeIn(change, 'To', '19:00');
+    ok(/^Tue 29 Dec 18:00 – Thu 31 Dec 19:00$/.test(await said(change.getByTestId('plan-days'))), 'the form says until which day');
+  }) === '12-29 18:00 to 12-31 19:00', 'an hour longer is an hour longer, not one evening');
+  ok(await edit(() => change.getByRole('button', { name: 'Evening', exact: true }).click()) === '12-29 19:00 to 12-29 21:00', 'and Evening means one evening');
   await p.evaluate(() => { const s = JSON.parse(localStorage.getItem('wcw-data-v1')); s.events[0].end = new Date('2026-12-30T06:00:00+01:00').getTime(); localStorage.setItem('wcw-data-v1', JSON.stringify(s)); });
+
+  // Hours after midnight are on the day after the evening they belong to.
+  await p.goto(B + '/app/find-time');
+  await free.getByText(/Wed 30 Dec/).first().waitFor();
+  await free.getByRole('button', { name: 'Plan', exact: true }).first().click();
+  const offered = await said(sheet);
+  await typeIn(sheet, 'From', '00:30');
+  await typeIn(sheet, 'To', '03:00');
+  const next = /Wed 30 Dec/.test(offered) ? ['Thu 31 Dec', '12-31'] : ['Wed 30 Dec', '12-30'];
+  ok((await said(sheet.getByTestId('plan-day'))).replace(/[\u2060]/g, '').replace(/ 0?0:30/, ' 0:30').replace('03:00', '3:00') === `${next[0]} · 0:30–3:00`, 'From 0:30 in an evening until the morning: the sheet names the day after it');
+  await sheet.getByRole('button', { name: /^Add/ }).click();
+  await sheet.waitFor({ state: 'hidden' });
+  ok((await plans(P)).at(-1) === `Time together 2026-${next[1]} 00:30-03:00`, 'and it is planned on that day, not the night before');
+  await p.evaluate(() => { const s = JSON.parse(localStorage.getItem('wcw-data-v1')); s.events.pop(); localStorage.setItem('wcw-data-v1', JSON.stringify(s)); });
 
   await p.goto(B + '/app/calendar?date=2026-12-30');
   await p.getByRole('button', { name: /^Plan something 22:00 to 0?8:00$/ }).click();
