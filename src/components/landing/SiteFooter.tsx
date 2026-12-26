@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { BRAND, feedbackHref } from "@/lib/brand";
+import { GUIDE_WORDS } from "@/lib/guides/words";
 import { INTENT_LINKS } from "@/lib/intentPages";
 import { siteT, SITE_LANG_INFO, SITE_LANGS, type SiteLang } from "@/lib/site";
 
@@ -10,11 +11,13 @@ import { siteT, SITE_LANG_INFO, SITE_LANGS, type SiteLang } from "@/lib/site";
  */
 export function SiteFooter({ lang = "en" }: { lang?: SiteLang }) {
   const t = siteT(lang);
+  const guides = lang === "cs" ? "cs" : "en"; // written in these two languages
   return (
     <footer className="lp-foot">
       <span className="lp-foot-brand"><img src="/brand/mark.svg" alt="" width={28} height={23} /> {BRAND.wordmark}</span>
       <nav className="lp-foot-links is-uses" aria-label={t("Use it for")}>
-        {INTENT_LINKS.map((l) => <Link key={l.href} href={l.href} hrefLang="en">{l.label}</Link>)}
+        {INTENT_LINKS.map((l) => <Link key={l.href} href={l.href} hrefLang="en" lang="en">{l.label}</Link>)}
+        <Link href={GUIDE_WORDS[guides].path} hrefLang={guides} lang={guides}>{GUIDE_WORDS[guides].name}</Link>
       </nav>
       <nav className="lp-foot-links is-legal" aria-label={t("Footer")}>
         <Link href="/privacy">{t("Privacy")}</Link>

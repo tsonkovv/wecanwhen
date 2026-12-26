@@ -112,10 +112,10 @@ a.ac:active { scale: .985; transition-duration: 90ms; }
 .ac-evening { background: var(--card-shared); }
 .ac-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 15px; color: var(--muted); }
 .ac-space { display: flex; align-items: center; gap: 7px; }
-.ac-space i { width: 10px; height: 10px; border-radius: 50%; background: var(--lime); }
-.ac-space i.is-crew { background: #FF9F7F; }
+.ac-space i { width: 10px; height: 10px; border-radius: 50%; background: #FF9F7F; }
 .ac-big { display: block; margin: 10px 0 2px; font-family: var(--font-display); font-weight: 700; font-size: 30px; line-height: 1.2; letter-spacing: -.02em; }
 .ac-when { display: block; font-size: 18px; font-variant-numeric: tabular-nums; }
+.ac-hours { white-space: nowrap; }
 /* two evenings and the part they share (the app's Overlap.tsx) */
 .ac-ovl { position: relative; display: grid; gap: 4px; margin-top: 14px; }
 .ac-lane { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 10px; align-items: center; height: 28px; }
@@ -135,10 +135,7 @@ a.ac:active { scale: .985; transition-duration: 90ms; }
   box-shadow: inset 0 1px 0 light-dark(rgba(255, 255, 255, .55), rgba(255, 255, 255, .08)), inset 0 -1px 0 light-dark(rgba(46, 22, 73, .07), rgba(8, 4, 14, .3));
 }
 .ac-both > b::after { content: ""; position: absolute; inset: 3px; border-radius: 8px; border: 1px dashed currentColor; opacity: .38; }
-.ac-acts { display: flex; flex-wrap: wrap; gap: 0 14px; margin-top: 16px; font-size: 16px; font-weight: 600; }
-/* As in the app: side by side while both fit, under each other they are both the width of the card. */
-.ac-acts > * { flex: 1 1 auto; display: flex; align-items: center; justify-content: center; min-height: 48px; }
-.ac-go { gap: 8px; padding: 0 18px; border-radius: 18px; background: var(--primary); color: var(--on-primary); box-shadow: var(--shadow-accent); }
+.ac-hour { display: block; margin-top: 14px; font-size: 16px; font-weight: 600; }
 /* a list, a poll, costs */
 .ac-title { display: flex; align-items: center; gap: 8px; font-family: var(--font-display); font-weight: 700; font-size: 18px; letter-spacing: -.02em; }
 .ac-title em { margin-left: auto; font-family: var(--font-ui); font-weight: 500; font-size: 14px; letter-spacing: 0; color: var(--muted); }
@@ -205,6 +202,7 @@ a.ac:active { scale: .985; transition-duration: 90ms; }
 .lp-sheet { margin-top: 24px; padding: 24px 20px 14px; border-radius: var(--radius); background: var(--card-thick); box-shadow: var(--shadow-low); }
 .lp-sheet > :first-child, .lp-sheet > :first-child > h2:first-child { margin-top: 0; }
 .lp-intro .lp-cta-row { margin: 18px 0 0; }
+.lp-intro .lp-cta-row + .lp-lead { margin-top: 20px; }
 .lp-intro-pic { margin-top: 26px; }
 .lp-english-only { color: var(--muted); font-size: 15px; }
 .lp-legal-draft { padding: 12px 16px; border-radius: var(--radius-sm); background: var(--surface); font-weight: 600; }

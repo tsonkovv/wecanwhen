@@ -8,8 +8,8 @@ import { PageView } from "@/components/growth/PageView";
 // WCW-080: search intent page for group trip planning and splitting trip costs. indexed since 2026-12-16 (WCW-D78 approved).
 export const metadata = intentMeta(
   "/split-trip-costs",
-  "Plan a group trip: dates, who’s in, who owes what",
-  `Pick dates everyone can do, see who’s really coming and split the costs between them, in one place. ${BRAND.name} is free.`,
+  "Split trip costs with friends, free",
+  "Agree on dates, see who’s coming and split the costs between the people who went. Balances show who owes whom. Free for up to 4 people, no ads.",
 );
 
 export default function SplitTripCosts() {
@@ -34,7 +34,7 @@ export default function SplitTripCosts() {
       </>}>
       <section>
         <h2>Dates everyone can do</h2>
-        <p>Send one link and each person taps the days they’re free, no account needed to answer. You see the overlap as answers come in. If two weekends both work, put them in a poll with a closing date.</p>
+        <p>Pass one link round the group. Each person taps when they’re free and sends it on, no account needed, and the last link shows the overlap. If two weekends both work, put them in a poll with a closing date.</p>
       </section>
       <section>
         <h2>Who’s in, for real</h2>

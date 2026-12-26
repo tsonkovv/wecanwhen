@@ -7,6 +7,9 @@ const { chromium, devices } = require('playwright');
 const B = process.env.BASE_URL || 'http://localhost:3000';
 const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓', m); };
 const phone = { ...devices['iPhone 13'], viewport: { width: 390, height: 844 }, locale: 'en-GB', timezoneId: 'Europe/Prague' };
+// WCW-240: the guides, in both languages, and their two lists.
+const GUIDES = ['/guides', '/guides/one-of-you-works-nights', '/guides/2-2-3-schedule-days-off-together', '/guides/share-your-shifts-with-your-partner', '/guides/opposite-shifts-with-children',
+  '/cs/navody', '/cs/navody/kdyz-jeden-chodi-na-nocni', '/cs/navody/kratky-a-dlouhy-tyden-kdy-mate-oba-volno', '/cs/navody/jak-sdilet-smeny-s-partnerem', '/cs/navody/opacne-smeny-s-detmi'];
 const wide = { viewport: { width: 1440, height: 900 }, locale: 'en-GB', timezoneId: 'Europe/Prague' };
 
 (async () => {
@@ -17,7 +20,7 @@ const wide = { viewport: { width: 1440, height: 900 }, locale: 'en-GB', timezone
     if (at) await p.clock.setFixedTime(new Date(at));
     return { ctx, p, errors };
   };
-  const PAGES = ['/', '/cs', '/couples-planner', '/plan-with-friends', '/shared-grocery-list', '/split-trip-costs', '/shifts', '/privacy', '/terms', '/promise', '/t', '/vote', '/offline', '/no-such-page'];
+  const PAGES = ['/', '/cs', '/couples-planner', '/plan-with-friends', '/shared-grocery-list', '/split-trip-costs', '/shifts', ...GUIDES, '/privacy', '/terms', '/promise', '/t', '/vote', '/offline', '/no-such-page'];
 
   // 1. The same sky as the app, on every page, light and dark.
   for (const colorScheme of ['light', 'dark']) {
@@ -47,7 +50,7 @@ const wide = { viewport: { width: 1440, height: 900 }, locale: 'en-GB', timezone
     const y = (s) => p.locator(s).first().boundingBox();
     const [h1, go, card] = [await y('h1'), await y('.lp-hero .lp-btn'), await y('.ac-evening')];
     ok(h1.y < go.y && go.y + go.height < card.y && card.y + card.height <= 844, `headline, button and the whole card are on the first screen (card ends at ${Math.round(card.y + card.height)})`);
-    ok(/Tomorrow\s*Sun,? 28 Mar · 17:00–21:00/.test(await p.locator('.ac-evening').innerText()), 'the card says tomorrow, with tomorrow’s date');
+    ok(/Example\s*Tomorrow\s*Sun,? 28 Mar · 18:00–24:00/.test(await p.locator('.ac-evening').innerText()), 'the card is an example, with tomorrow’s date and an evening as the link counts it');
     ok(await p.locator('.lp-hero a').count() === 2 && await p.locator('.lp-hero button').count() === 0, 'nothing drawn pretends to be a button: the card is one link');
     ok((await p.locator('.lp-hero a').evaluateAll((l) => l.every((a) => /^\/t(\?|$)/.test(a.getAttribute('href'))))), 'the button and the card lead to the same place, /t');
     ok(await p.locator('.lp-lifebar, .lp-menu').count() === 0, 'no price bar over the logo, no menu to open');
@@ -70,7 +73,7 @@ const wide = { viewport: { width: 1440, height: 900 }, locale: 'en-GB', timezone
     const stray = await p.evaluate(() => {
       const probe = document.createElement('i'); probe.style.background = 'var(--lime)'; document.querySelector('.site').append(probe);
       const lime = getComputedStyle(probe).backgroundColor; probe.remove();
-      return [...document.querySelectorAll('.site *')].filter((e) => getComputedStyle(e).backgroundColor === lime && !e.matches('.ac-both > b, .ac-space i, [data-on="both"], [data-both], .lp-story-best')).map((e) => e.className || e.tagName);
+      return [...document.querySelectorAll('.site *')].filter((e) => getComputedStyle(e).backgroundColor === lime && !e.matches('.ac-both > b, [data-on="both"], [data-both], .lp-story-best')).map((e) => e.className || e.tagName);
     });
     ok(stray.length === 0, `${colorScheme}: lime only marks shared time (${stray.join(', ') || 'nothing else'})`);
     await ctx.close();
@@ -192,7 +195,7 @@ const wide = { viewport: { width: 1440, height: 900 }, locale: 'en-GB', timezone
   for (const width of [320, 360, 390, 768, 1024, 1040, 1280]) {
     const { ctx, p } = await open({ ...(width < 800 ? phone : wide), viewport: { width, height: 800 }, reducedMotion: 'reduce' });
     const bad = [];
-    for (const at of ['/?lang=en&lp=demo', '/cs?lp=demo', '/pl?lp=demo', '/uk?lp=demo', '/bg?lp=demo', '/shifts', '/split-trip-costs']) {
+    for (const at of ['/?lang=en&lp=demo', '/cs?lp=demo', '/pl?lp=demo', '/uk?lp=demo', '/bg?lp=demo', '/shifts', '/split-trip-costs', ...GUIDES.filter((g) => width < 400 || /2-2-3|kratky/.test(g))]) {
       await p.goto(B + at, { waitUntil: 'networkidle' });
       // measure the page's own fonts, not the wider stand-in shown until they arrive
       await p.evaluate(async () => { await Promise.all([...document.fonts].filter((f) => f.status === 'loading').map((f) => f.loaded.catch(() => {}))); await document.fonts.ready; });
@@ -212,6 +215,30 @@ const wide = { viewport: { width: 1440, height: 900 }, locale: 'en-GB', timezone
       ok(await p.locator('.lp-intro .lp-btn:not(.lp-btn-ghost)').count() === 1, `${path}: one main button at the top`);
     }
     await ctx.close();
+  }
+
+  // 7b. The guides (WCW-240): in the page's language, the same week in words for screen readers, one
+  // way on, and the button opens the free-time link in that language.
+  {
+    const { ctx, p } = await open(phone);
+    for (const path of GUIDES.filter((g) => !/(guides|navody)$/.test(g))) {
+      const cs = path.startsWith('/cs');
+      await p.goto(B + path, { waitUntil: 'networkidle' });
+      const d = await p.evaluate(() => ({ lang: document.documentElement.lang, days: document.querySelectorAll('.gd-pic .sr-only li').length, weeks: document.querySelectorAll('.gd-week').length, shared: document.querySelectorAll('.gd-lanes [data-both]').length,
+        twin: document.querySelector(`link[rel="alternate"][hreflang="${document.documentElement.lang === 'cs' ? 'en' : 'cs'}"]`)?.href ?? '', self: document.querySelector('link[rel="canonical"]')?.href ?? '' }));
+      ok(d.lang === (cs ? 'cs' : 'en') && d.self.endsWith(path) && d.twin.includes(cs ? '/guides/' : '/cs/navody/'), `${path}: its own language, itself and its twin named for search`);
+      ok(d.days === 7 * d.weeks && d.shared >= 2, `${path}: ${d.weeks} week(s) drawn, ${d.days} days in words`);
+      ok(await p.locator('.lp-intro .lp-btn').count() === 1, `${path}: one button at the top`);
+    }
+    await ctx.close();
+    // /cs/t follows the reader's phone (WCW-211), so this needs a Czech one
+    const czech = await open({ ...phone, locale: 'cs-CZ' });
+    await czech.p.goto(B + '/cs/navody/kdyz-jeden-chodi-na-nocni', { waitUntil: 'networkidle' });
+    await czech.p.locator('.lp-intro .lp-btn').click();
+    await czech.p.waitForURL(/\/cs\/t$/);
+    await czech.p.getByText('Kdy máme tento týden oba volno?').first().waitFor({ timeout: 10000 });
+    ok(true, 'the button opens the free-time link, in Czech on a Czech phone');
+    await czech.ctx.close();
   }
 
   // 8. Keyboard: every control on the landing can be reached and shows it.

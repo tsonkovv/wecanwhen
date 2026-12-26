@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { BRAND } from "@/lib/brand";
+import { siteT, SITE_LANG_INFO, type SiteLang } from "@/lib/site";
 import { SiteFooter } from "./SiteFooter";
 import { EnglishOnlyNote } from "./EnglishOnlyNote";
 import "@/app/site.css";
@@ -16,6 +17,7 @@ export function LegalPage({
   draft = false,
   englishOnly = false,
   intro,
+  lang = "en",
   children,
 }: {
   title: ReactNode;
@@ -25,18 +27,21 @@ export function LegalPage({
   /** Terms and privacy: a one-line "only in English" note in the visitor's language (WCW-190). */
   englishOnly?: boolean;
   intro?: ReactNode;
+  /** The guides are also in Czech (WCW-D147); everything else here is English. */
+  lang?: SiteLang;
   children: ReactNode;
 }) {
-  // These pages are English only (WCW-D83/D88), so the content says so to screen readers and
+  // Most of these pages are English only (WCW-D83/D88), so the content says so to screen readers and
   // translators even when the app language has set <html lang> to cs/pl/uk/bg (fix batch 2026-12-20).
+  const t = siteT(lang);
   return (
-    <div className="lp site" lang="en">
+    <div className="lp site" lang={lang}>
       <header className="lp-top">
-        <Link href="/" className="lp-logo" aria-label={`${BRAND.name} home`}>
+        <Link href={SITE_LANG_INFO[lang].path} className="lp-logo" aria-label={t("{name} home", { name: BRAND.name })}>
           <img src="/brand/mark.svg" alt="" width={36} height={30} />
           <span className="lp-logo-word">{BRAND.wordmark}</span>
         </Link>
-        <Link prefetch={false} href="/app" className="lp-top-cta">Open app</Link>
+        <Link prefetch={false} href="/app" className="lp-top-cta">{t("Open app")}</Link>
       </header>
       <main className="lp-legal">
         <div className="lp-intro">
@@ -52,7 +57,7 @@ export function LegalPage({
         </div>
         <div className="lp-sheet">{children}</div>
       </main>
-      <SiteFooter />
+      <SiteFooter lang={lang} />
     </div>
   );
 }

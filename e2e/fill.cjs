@@ -105,6 +105,14 @@ const icsDate = (d, hh) => `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.ge
   ok(await p.locator('a[href="/t?from=shifts"]').count() === 1, '/shifts hands over to Free Together with from=shifts');
   const robots = await p.locator('meta[name="robots"]').getAttribute('content');
   ok(!robots || !robots.includes('noindex'), '/shifts is open to search (WCW-127)');
+  // Mobile audit 2026-12-26: "Add my rota" opened Find time, where there is no rota to add.
+  await p.getByRole('link', { name: 'Add my rota' }).click();
+  await p.getByRole('heading', { name: 'Shift pattern' }).waitFor();
+  ok(new URL(p.url()).pathname === '/app/paint', 'Add my rota opens the shift pattern on Paint your days');
+  await p.waitForFunction(() => !location.search.includes('open='));
+  await p.reload();
+  await p.getByRole('button', { name: 'Common rotas' }).waitFor();
+  ok(await p.getByRole('heading', { name: 'Shift pattern' }).count() === 0, 'a reload, or coming back, does not open the shift pattern again');
   await p.goto(B + '/promise');
   ok(await p.getByRole('heading', { level: 1, name: 'Our promise' }).isVisible(), '/promise page renders');
   ok(await p.getByRole('note').filter({ hasText: /not been checked by a lawyer/ }).isVisible(), '/promise still says it is a draft');

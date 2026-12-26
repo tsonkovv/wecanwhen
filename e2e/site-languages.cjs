@@ -57,14 +57,14 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
   ({ ctx, p, errors } = await open('cs-CZ'));
   await p.goto(B + '/', { waitUntil: 'networkidle' });
   ok(new URL(p.url()).pathname === '/cs', 'a Czech browser goes to /cs');
-  ok((await p.locator('h1').innerText()).includes('Jiné směny'), 'the Czech headline');
+  ok((await p.locator('h1').innerText()).includes('Bydlíte spolu'), 'the Czech headline');
   ok(!/€|\$/.test(await p.locator('#pricing').innerText()), 'koruna only, no euro or dollars beside it');
   ok(await p.evaluate(() => document.documentElement.lang) === 'cs', 'the page says it is Czech');
   ok(/^1\s190\sKč/.test(await p.locator('.lp-plan-pro .lp-price').innerText()), 'yearly price in koruna');
   ok(errors.length === 0, 'no script errors on /cs');
   // Fix batch 2026-12-20, item 2: a Czech visitor sees the app in Czech. Drawn now, not photographed (WCW-D135).
   const card = (await p.locator('.ac-evening').innerText()).replace(/\s+/g, ' ');
-  ok(/Příští společný večer.*Domov.*Zítra.*17:00–21:00.*4 h.*Něco naplánovat.*Všechny volné časy/.test(card), `the first screen shows the app's card in Czech (${card})`);
+  ok(/Příští společný večer.*Ukázka.*Zítra.*18:00–24:00.*Večer.*Na přesném čase se domluvíte spolu/.test(card), `the first screen shows the app's card in Czech (${card})`);
   // Fix batch 2026-12-20, item 3: legal pages are English only. /cs/terms goes there instead of a 404,
   // and the English content says it is English even when the browser's language set <html lang> to cs.
   for (const page of ['terms', 'privacy']) {
@@ -78,7 +78,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
   ok(new URL(p.url()).pathname === '/', 'after choosing English, / stays English');
   await ctx.close();
 
-  for (const [lang, h1] of [['pl', 'Różne zmiany'], ['uk', 'Різні зміни'], ['bg', 'Различни смени']]) {
+  for (const [lang, h1] of [['pl', 'Mieszkacie razem'], ['uk', 'Живете разом'], ['bg', 'Живеете заедно']]) {
     ({ ctx, p, errors } = await open('en-GB'));
     await p.goto(B + '/' + lang, { waitUntil: 'networkidle' });
     ok((await p.locator('h1').innerText()).includes(h1) && errors.length === 0, `/${lang} renders in its language`);

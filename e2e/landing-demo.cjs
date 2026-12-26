@@ -39,7 +39,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
   ok(frames.every((f) => f.day === '1'), `your own evening never blinks out while the answer opens (${frames.length} frames)`);
   ok(frames[0].seal === '1' && frames.at(-1).seal === '0', 'the partner’s evenings come open, one after the other');
   ok(await demo.locator('.lp-demo-cell[data-sealed]').count() === 0, 'the reveal opens the partner row');
-  ok((await demo.locator('.lp-demo-best').innerText()).trim() === 'Thursday, 19:00: you’re both free.', 'hook 2: Thursday, 19:00, both free');
+  ok((await demo.locator('.lp-demo-best').innerText()).trim() === 'Thursday evening: you’re both free.', 'hook 2: an evening, as the real link says it, not an hour');
   const cta = demo.locator('a.lp-demo-cta');
   ok(/^\/t(\?|$)/.test(await cta.getAttribute('href')) && /Make my free-time link/.test(await cta.innerText()), 'then one button: Make my free-time link → /t');
   await demo.locator('.lp-demo-again').click();
@@ -74,7 +74,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
   ok(/47 zpráv/.test(await p.locator('#demo h2').innerText()), 'Czech hook');
   await p.locator('#demo').getByRole('button', { name: 'čtvrtek' }).click();
   await p.locator('#demo button.lp-demo-cta').click();
-  ok(/^Čtvrtek, 19:00/.test((await p.locator('.lp-demo-best').innerText()).trim()), 'Czech result starts with a capital day');
+  ok(/^Čtvrtek večer: oba máte volno/.test((await p.locator('.lp-demo-best').innerText()).trim()), 'Czech result starts with a capital day');
   ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'nothing wider than a 320 px screen');
   ok(await p.locator('#demo .lp-demo-bubble').first().evaluate((e) => getComputedStyle(e).opacity) === '1', 'reduced motion: the chat is shown finished');
   ok(errors.length === 0, 'no script errors on /cs');

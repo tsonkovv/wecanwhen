@@ -43,7 +43,7 @@ export function ShiftPattern({ members, onApply, canKeep = false }: { members: {
           <Selector label={tr("Whose shifts")} presentation="adaptive" value={memberId} onChange={(v) => v && setMemberId(v)} options={members.map((m) => ({ value: m.id, label: m.name }))} />
         )}
         <Selector label={tr("Pattern")} presentation="adaptive" value={rotationId} onChange={(v) => v && setRotationId(v)} options={ROTATIONS.map((x) => ({ value: x.id, label: tr(x.label), description: tr(x.hint) }))} />
-        {!r.weekly && <DateInput label={tr("First day of the cycle")} description={tr("The first working day of your current block.")} value={asDate(start)} onChange={(v) => v && setStart(v)} format="date_weekday" weekStartsOn={weekStartDay()} />}
+        {!r.weekly && <DateInput label={tr("First day of the cycle")} description={tr("The day this whole pattern last started.")} value={asDate(start)} onChange={(v) => v && setStart(v)} format="date_weekday" weekStartsOn={weekStartDay()} />}
         <HStack gap={1} wrap="wrap" aria-label={tr("This week")}>
           {preview.map(({ d, sh }) => (
             <span key={d} className={`rota-day is-${sh.kind}`}><span>{fmtWeekdayNarrow(d)}</span><strong>{word[sh.kind]}</strong></span>

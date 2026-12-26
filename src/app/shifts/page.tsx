@@ -5,13 +5,14 @@ import { LegalPage } from "@/components/landing/LegalPage";
 import { RotaOverlap } from "@/components/landing/RotaOverlap";
 import { CountView } from "@/components/landing/CountView";
 import { ROTATIONS } from "@/lib/domain/rotation";
+import { GUIDES, guidePath } from "@/lib/guides";
 
 // WCW-050 / WCW-D63: landing page for shift-worker couples. Indexed and linked from the
 // footer since the new-user review (2026-12-16, Plamen: fix the search pages); the
 // counter only adds 1 to "shifts_viewed" and, from /t?from=shifts, "shifts_link_made".
 export const metadata: Metadata = {
-  title: "Opposite shifts? Find the hours you’re both off",
-  description: `Pick your rota once and ${BRAND.name} fills weeks of free and busy for you. Nights over midnight handled. Your partner answers from one link, no app.`,
+  title: "Opposite shifts? See when you’re both off",
+  description: "Pick your pattern (4 on 4 off, 2-2-3, DuPont, 24/48, nights) and see your free days for the next four weeks. Your partner answers from one link, no app.",
   alternates: { canonical: "/shifts" },
   robots: { index: true, follow: true },
 };
@@ -25,7 +26,7 @@ export default function Shifts() {
           we both free?” takes a week of messages. {BRAND.name} does it in a minute.
         </p>
         <div className="lp-cta-row">
-          <Link prefetch={false} href="/app/find-time" className="lp-btn">Add my rota</Link>
+          <Link prefetch={false} href="/app/paint?open=rota" className="lp-btn">Add my rota</Link>
           <Link href="/t?from=shifts" className="lp-btn lp-btn-ghost">Send them a 30-second link</Link>
         </div>
         <div className="lp-intro-pic">
@@ -34,7 +35,7 @@ export default function Shifts() {
       </>}>
       <section>
         <h2>Pick your rota once</h2>
-        <p>Choose your pattern and the first day of your cycle. We fill the next four weeks of busy shifts and free days for you. Days you already filled in are left alone, and one tap undoes it.</p>
+        <p>Choose your pattern and the first day of your cycle. We fill the weeks ahead with busy shifts and free days for you. Days you already filled in are left alone, and you can undo it or stop it any time.</p>
         <ul>
           {ROTATIONS.map((r) => <li key={r.id}><strong>{r.label}</strong>: {r.hint}.</li>)}
         </ul>
@@ -45,18 +46,24 @@ export default function Shifts() {
       </section>
       <section>
         <h2>They don’t need the app</h2>
-        <p>Send your partner one link. They tap when they’re free, no app and no sign-up, and you both see the overlap the moment they answer.</p>
+        <p>Send your partner one link. They tap when they’re free, no app and no sign-up, and send it back. Then you both see the overlap.</p>
       </section>
       <section>
-        <h2>Only free or busy is shared</h2>
-        <p>Your rota pattern isn’t saved anywhere: it only fills in your week. People in your space see free or busy, never where you work or what the shift is. Importing your work calendar reads only the times, never the titles.</p>
+        <h2>What other people see</h2>
+        <p>Your rota pattern stays on your device: it only fills in your free and busy times. People in your space see free or busy, never where you work. Shifts filled in from a pattern carry no name; a day you paint by hand shows its button’s name only in a Pro space. Importing your work calendar reads only the times, never the titles.</p>
       </section>
       <section>
         <h2>Free</h2>
         <p>Rota templates, Find time and the link are free. No ads, ever.</p>
         <div className="lp-cta-row">
-          <Link prefetch={false} href="/app/find-time" className="lp-btn">Try it with your rota</Link>
+          <Link prefetch={false} href="/app/paint?open=rota" className="lp-btn">Try it with your rota</Link>
         </div>
+      </section>
+      <section>
+        <h2>Guides</h2>
+        <ul>
+          {GUIDES.map((g) => <li key={g.id}><Link href={guidePath(g, "en")}>{g.en.h1}</Link></li>)}
+        </ul>
       </section>
     </LegalPage>
   );

@@ -7,8 +7,9 @@ import "../site.css";
 // The week itself is in the link's #fragment, which browsers never send to the server,
 // so this prerendered page is the same for everyone and link previews show no names.
 export const metadata: Metadata = {
-  title: "When are we free? · Free Together",
-  description: `Got a link? Tap when you’re usually free and see your overlap. Answer in 10 seconds, no account, no app. By ${BRAND.name}.`,
+  // For somebody searching, who has no link yet. A shared link previews the openGraph words below.
+  title: "When are we both free? One link, no app",
+  description: "Tap when you’re free and send one link. They tap their times in the browser, send it back, and you both see the overlap. Made for couples on shifts. No account.",
   alternates: { canonical: "/t" },
   openGraph: {
     type: "website",

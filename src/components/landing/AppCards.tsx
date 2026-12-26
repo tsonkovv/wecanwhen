@@ -11,27 +11,28 @@ import { Tomorrow } from "./Tomorrow";
  * Fictional people and things only; website rule: show only what the app does today.
  */
 
-/** "4 h", "4 godz.": how the app writes the hours you share. */
-const HOURS = 4;
+/** An evening as the free-time link counts it (PART_HOURS in domain/together.ts): the card leads there. */
+const EVENING = "18:00–24:00";
 
 /**
- * The next time you're both free, with the hours that make it: Today says it in one row and its
- * Timeline draws the hours, here they are one picture. The drawn buttons aren't separate
- * controls: the whole card is one link to the place where you'd start, the free-time link.
+ * The next time you're both free: two people's evenings and the part they share. The link works
+ * in mornings, afternoons and evenings, so the card shows an evening and not made-up hours
+ * (WCW-240), and says who picks the time. No drawn buttons: the whole card is one link to the
+ * place where you'd start, the free-time link.
  */
 export function EveningCard({ lang = "en", href = "/t" }: { lang?: SiteLang; href?: string }) {
   const t = siteT(lang);
   return (
-    <Link href={href} className="ac ac-evening" aria-label={`${t("Make my free-time link")}. ${t("Example")}: ${t("Next evening together")}, ${t("Tomorrow")}, 17:00–21:00`}>
-      <span className="ac-top"><span>{t("Next evening together")}</span><span className="ac-space"><i />{t("Home")}</span></span>
+    <Link href={href} className="ac ac-evening" aria-label={`${t("Next evening together")}. ${t("Example")}: ${t("Tomorrow")}, ${EVENING}. ${t("You pick the exact time together.")} ${t("Make my free-time link")}`}>
+      <span className="ac-top"><span>{t("Next evening together")}</span><span className="ac-space">{t("Example")}</span></span>
       <span className="ac-big">{t("Tomorrow")}</span>
-      <span className="ac-when"><Tomorrow tag={SITE_LANG_INFO[lang].tag} />17:00–21:00</span>
+      <span className="ac-when"><Tomorrow tag={SITE_LANG_INFO[lang].tag} /><span className="ac-hours">{EVENING}</span></span>
       <span className="ac-ovl">
         <span className="ac-lane is-a"><span className="ac-face is-a">A</span><span className="ac-bar" /></span>
         <span className="ac-lane is-j"><span className="ac-face is-j">J</span><span className="ac-bar" /></span>
-        <span className="ac-both"><b>{t("{h} h", { h: HOURS })}</b></span>
+        <span className="ac-both"><b>{t("Evening")}</b></span>
       </span>
-      <span className="ac-acts"><span className="ac-go"><Icon name="plus" size={18} />{t("Plan something")}</span><span>{t("All free times")}</span></span>
+      <span className="ac-hour">{t("You pick the exact time together.")}</span>
     </Link>
   );
 }
@@ -63,7 +64,7 @@ export function PollCard({ title, votes, most, from, closes, label }: { title: s
   return (
     <div className="ac" role={label ? "img" : undefined} aria-label={label} aria-hidden={label ? undefined : true}>
       {closes && <span className="ac-stamp">{closes.label}<b>{closes.day}</b></span>}
-      {from && <span className="ac-top"><span className="ac-space"><i className="is-crew" />{from}</span></span>}
+      {from && <span className="ac-top"><span className="ac-space"><i />{from}</span></span>}
       <span className="ac-title">{!from && <Icon name="poll" size={20} />}{title}</span>
       <span className="ac-rows">
         {votes.map((v) => (
@@ -84,7 +85,7 @@ type Cost = { what: string; who: string; amount: string };
 export function CostsCard({ total, back, costs, label }: { total: string; back: string; costs: Cost[]; label: string }) {
   return (
     <div className="ac" role="img" aria-label={label}>
-      <span className="ac-top"><span>Total</span><span className="ac-space"><i className="is-crew" />Lisbon trip</span></span>
+      <span className="ac-top"><span>Total</span><span className="ac-space"><i />Lisbon trip</span></span>
       <span className="ac-sum"><b>{total}</b><small>{back}</small></span>
       <span className="ac-rows">
         {costs.map((c) => (

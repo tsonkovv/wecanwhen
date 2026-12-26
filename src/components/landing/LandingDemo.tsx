@@ -10,7 +10,7 @@ import { SITE_LANG_INFO } from "@/lib/site";
 import { countStep } from "@/lib/togetherCount";
 import { setLandingArm } from "@/lib/landingArm";
 import { FUNNEL_COUNT_ON } from "@/lib/domain/funnelCount";
-import { ARM_CTA, ARM_SEEN, DEMO_HOUR, PARTNER_FREE, bestBet, demoMode, isArm, overlap, withArm, type DemoArm } from "@/lib/domain/landingDemo";
+import { ARM_CTA, ARM_SEEN, PARTNER_FREE, bestBet, demoMode, isArm, overlap, withArm, type DemoArm } from "@/lib/domain/landingDemo";
 
 /*
  * The homepage demo (Muse queue item 8, P0-3, WCW-195). Right under the first screen, in two
@@ -139,7 +139,7 @@ export function LandingDemo() {
       </div>
 
       <div className="lp-demo-try">
-        <p className="lp-demo-ask">{t("Your turn: tap the evenings you’re free.")}</p>
+        <p className="lp-demo-ask">{t("Try the example: tap the evenings you’re free.")}</p>
         <div className="lp-demo-grid" role="group" aria-label={t("Example week")}>
           <span className="lp-demo-who">{t("Your evenings")}</span>
           {short.map((d, i) => (
@@ -159,7 +159,7 @@ export function LandingDemo() {
         <p className="lp-demo-sealed" aria-live="polite">
           {shown
             ? best !== null
-              ? <b className="lp-demo-best">{t("{day}, {time}: you’re both free.", { day: cap(long[best]), time: DEMO_HOUR })}</b>
+              ? <b className="lp-demo-best">{t("{day} evening: you’re both free.", { day: cap(long[best]) })}</b>
               : <span>{t("No evening in common this week. Tap another day.")}</span>
             : hint
               ? <span className="lp-demo-hint">{t("Tap at least one evening first.")}</span>
