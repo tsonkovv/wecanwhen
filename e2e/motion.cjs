@@ -63,6 +63,7 @@ async function demo(p) {
   await box.evaluate((e) => e.scrollIntoView({ block: 'center' }));
   await box.check();
   await p.getByRole('button', { name: 'Close poll', exact: true }).first().click();
+  await p.getByRole('alertdialog').getByRole('button', { name: 'Close poll' }).click(); // votes are missing: it asks first (WCW-248)
   await p.waitForTimeout(120);
   ok(await p.locator('.burst i').count() > 0, 'confirming a poll starts the celebration');
   await p.waitForTimeout(1500); // the payoff plays its full 1.2 s (WCW-072)
