@@ -107,9 +107,10 @@ export function ProOffer({ session = null, signedIn = !!session, selling, picked
   const [plan, setPlan] = useState<CheckoutPlan>("annual");
   /** Founding places are counted on the server. Until it has answered, no yearly price is drawn (WCW-252). */
   const { status: founding, state: counted, retry } = useFounding();
-  // One space: that one. Several: Pro can't be moved to another afterwards, so nobody pays before picking (WCW-252).
+  // The space the person came for or picked, else the one open in the app, else the only one. With several and
+  // none of these, nobody pays before picking: Pro can't be moved to another space afterwards (WCW-252).
   const options = session?.upgradableSpaces ?? [];
-  const spaceId = options.some((s) => s.id === picked) ? picked! : options.length === 1 ? options[0].id : "";
+  const spaceId = [picked, appState?.activeSpaceId].find((id) => options.some((s) => s.id === id)) ?? (options.length === 1 ? options[0].id : "");
   const mustPick = env.enabled && options.length > 1 && !spaceId;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);

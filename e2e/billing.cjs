@@ -222,6 +222,14 @@ const json = (route, body, status = 200) => route.fulfill({ status, contentType:
   await p.getByRole('button', { name: /Continue to payment/ }).waitFor({ timeout: 10000 });
   ok(/Everyone in Climbing gets Pro/.test(await p.locator('#checkout-summary').innerText()), 'coming from a space, that one is picked and named');
 
+  // With one of them open in the app, that is the one meant; the summary names it and it can be changed.
+  const open = (id) => p.evaluate((x) => { const d = JSON.parse(localStorage.getItem('wcw-data-v1')); d.activeSpaceId = x; localStorage.setItem('wcw-data-v1', JSON.stringify(d)); }, id);
+  await open(CLIMB);
+  await p.goto(B + '/app/pro', { waitUntil: 'networkidle' });
+  await p.getByRole('button', { name: /Continue to payment/ }).waitFor({ timeout: 10000 });
+  ok(/Everyone in Climbing gets Pro/.test(await p.locator('#checkout-summary').innerText()) && await p.getByText('Space to upgrade').count() === 1, 'the space open in the app is picked, not the first by name, and the picker is there');
+  await open(null);
+
   // Everything this person runs has Pro: the page is about what they have.
   climbRun = false; homePro = true;
   await p.goto(B + '/app/pro', { waitUntil: 'networkidle' });

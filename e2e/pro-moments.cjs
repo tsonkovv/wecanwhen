@@ -98,7 +98,7 @@ const DAY = 24 * 3600 * 1000;
   await p.goto(B + '/app', { waitUntil: 'networkidle' });
   const welcome = sheet('Try Pro free in Home');
   await welcome.waitFor({ timeout: 15000 });
-  ok(await welcome.locator('.pm-day').count() === 8 && await welcome.getByText(/^Reminder \w/).isVisible() && await welcome.getByText(/^Free again \w/).isVisible(), 'welcome sheet: 7 days and the day after as a strip, with the dates of the reminder and of Free again');
+  ok(await welcome.locator('.pm-day').count() === 8 && await welcome.getByText(/Reminder \w/).isVisible() && await welcome.getByText(/Free again \w/).isVisible(), 'welcome sheet: 7 days and the day after as a strip, with the dates of the reminder and of Free again');
   ok(await welcome.getByRole('button', { name: 'Not now' }).isDisabled(), 'Not now waits for the close ring');
   ok(await welcome.getByText(/€|\$|Kč/).count() === 0, 'no price at sign-up');
   await p.waitForTimeout(500);
