@@ -2,7 +2,7 @@
 process.env.TZ = "Europe/Prague";
 
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { todayISO, addDays, atLocal, clockFormat, dayBounds, fmtMonth, fmtRange, fmtTime, intervalFrom, isoFromMs, hhmmFromMs } from "./dates";
+import { todayISO, addDays, atLocal, clockFormat, dayBounds, endsTooEarly, fmtMonth, fmtRange, fmtTime, intervalFrom, isoFromMs, hhmmFromMs } from "./dates";
 import { findCandidateWindows } from "./domain/availability";
 
 const H = 3_600_000;
@@ -189,6 +189,16 @@ describe("a month's name on top of a calendar (WCW-226)", () => {
   it("is the month and the year, without the “y.” that Bulgarian and Ukrainian add in running text", () => {
     expect(["en-GB", "cs", "pl", "uk", "bg"].map((l) => fmtMonth("2026-12", l))).toEqual(["December 2026", "prosinec 2026", "grudzień 2026", "грудень 2026", "декември 2026"]);
   });
+});
+
+describe("when a plan may end (WCW-251)", () => {
+  it.each([
+    ["18:00", "20:00", false],
+    ["20:00", "20:00", true], // was read as a whole day and a night
+    ["20:00", "18:00", true],
+    ["22:00", "01:00", false], // over midnight
+    ["22:00", "06:00", true],
+  ])("%s to %s: too early is %s", (from, to, early) => expect(endsTooEarly(from, to)).toBe(early));
 });
 
 describe("a week over New Year, and one clock (WCW-249)", () => {

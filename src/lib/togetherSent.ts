@@ -1,9 +1,11 @@
 /** Device store for links this phone shared on /t (WCW-157). Never leaves the device. */
-import { markAnswered, readSent, rememberSent, forget, prune, type SentLink, type Went } from "@/lib/domain/togetherSent";
-import type { Together } from "@/lib/domain/together";
-import { todayISO } from "@/lib/dates";
+import { entryOf, markAnswered, readSent, rememberSent, sameLink, forget, prune, statusOf, type LinkStatus, type SentLink, type Went } from "@/lib/domain/togetherSent";
+import { decodeTogether, isOver, type Together } from "@/lib/domain/together";
+import { isoFromMs, todayISO } from "@/lib/dates";
+import { lastAhead } from "@/lib/together";
 
 const KEY = "wcw-together-sent";
+const MADE_KEY = "wcw-together-made";
 
 export function loadSent(): SentLink[] {
   try {
@@ -20,7 +22,37 @@ function save(list: SentLink[]) {
 }
 export const noteSent = (t: Together, code: string, how: Went) => save(rememberSent(loadSent(), t, code, Date.now(), how));
 export const noteOpened = (t: Together, code: string) => save(markAnswered(loadSent(), t, code, Date.now()));
+export const noteCorrected = (from: Together, to: Together) => save(sameLink(loadSent(), from, to));
 export const forgetSent = (key: string) => save(forget(loadSent(), key));
+/** Whether this very link, or a version of it, went out from this phone. */
+export const sentHere = (t: Together) => !!entryOf(loadSent(), t);
+/** The card on /t, by the times that are in the links and this phone's clock (WCW-251). */
+export const sentStatus = (list: SentLink[], now: number): LinkStatus | null =>
+  statusOf(list, now, isoFromMs(now), (s) => { const t = decodeTogether(s.code); return t ? lastAhead(t, now) : s.until; });
+
+/**
+ * Answers and changed times made on this phone, by the link that holds them, and how that link went back once
+ * it did. Until then nobody else can see them; on any other phone, and for any other link, that isn't so (WCW-251).
+ */
+export interface Made { code: string; went?: Went }
+const loadMade = (): Made[] => {
+  try {
+    const v: unknown = JSON.parse(localStorage.getItem(MADE_KEY) ?? "[]");
+    return (Array.isArray(v) ? v as Made[] : []).filter((m) => { const t = typeof m?.code === "string" ? decodeTogether(m.code) : null; return !!t && !isOver(t, todayISO()); });
+  } catch {
+    return [];
+  }
+};
+const saveMade = (list: Made[]) => {
+  try {
+    if (list.length) localStorage.setItem(MADE_KEY, JSON.stringify(list.slice(0, 5)));
+    else localStorage.removeItem(MADE_KEY);
+  } catch {}
+};
+export const madeHere = (code: string): Made | null => loadMade().find((m) => m.code === code) ?? null;
+/** `before`: the link it was made from, which it takes the place of. */
+export const noteMade = (code: string, before: string) => saveMade([{ code }, ...loadMade().filter((m) => m.code !== code && m.code !== before)]);
+export const noteWent = (code: string, how: Went) => saveMade(loadMade().map((m) => (m.code === code ? { code, went: how } : m)));
 
 /**
  * Forgets everything Free Together keeps on this phone: the name you answer with
@@ -32,5 +64,6 @@ export function forgetTogether(): void {
     localStorage.removeItem(KEY);
     localStorage.removeItem("wcw-together-name");
     localStorage.removeItem("wcw-together-drafts");
+    localStorage.removeItem(MADE_KEY);
   } catch {}
 }

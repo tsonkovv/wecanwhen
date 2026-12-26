@@ -5,9 +5,10 @@
  * Everyone in a link is assumed to share one time zone (v0).
  */
 import { addDays, atLocal, fmtRange, isoFromMs, parseISODate } from "./dates";
-import { PART_HOURS, dayOf, daysOf, nextDayOf, partOf, windows, type Person, type Together, type Verdict, type Window } from "./domain/together";
+import { PARTS, PART_HOURS, dayOf, daysOf, nextDayOf, partOf, windows, type Person, type Together, type Verdict, type Window } from "./domain/together";
 import type { AvailabilityStatus } from "./domain/availability";
 import { formatLocale, tr, trn } from "./i18n";
+import { untilWords } from "./untilWords";
 
 /** Dates follow the app language (./i18n), in the phone's regional style when it matches. */
 const L = () => formatLocale();
@@ -65,6 +66,19 @@ export function ahead(t: Together, now: number): Together {
   const ended = endedBlocks(daysOf(t), now);
   return { ...t, people: t.people.map((p) => ({ ...p, free: p.free.map((f, i) => f && !ended[i]) })) };
 }
+
+/**
+ * How long a link works: the last day with a time somebody marked that is still ahead, null once all of
+ * them have passed. The last day of its range says nothing about that (WCW-251).
+ */
+export function lastAhead(t: Together, now: number): string | null {
+  const { people } = ahead(t, now);
+  return daysOf(t).filter((_, d) => people.some((p) => PARTS.some((_, k) => p.free[d * PARTS.length + k]))).pop() ?? null;
+}
+
+/** How far off a window is. A night is named after the evening before it, so the one that starts at midnight is tonight's, not tomorrow's (WCW-251). */
+export const untilWindow = (days: string[], w: Window, now: number): string =>
+  untilWords(blockRange(days, w.first).start, now, addDays(isoFromMs(now), partOf(w.first) === "late night" ? 1 : 0));
 
 /** A shared window as instants. One that is running starts at the next quarter hour, not back when it began. */
 export function windowTimes(days: string[], w: Window, now: number): { start: number; end: number } {
@@ -135,12 +149,14 @@ export function verdictText(v: Verdict, thisWeek: boolean): string {
 }
 
 /** "Thu evening", "Fri evening → night", "Sat morning → evening". A late night is named after the evening before it. */
-export function windowLabel(days: string[], w: Window): string {
-  // Past one week a weekday alone is ambiguous, so the date comes with it (WCW-144).
+export function windowLabel(days: string[], w: Window, now?: number): string {
+  // Past one week a weekday alone is ambiguous, so the date comes with it (WCW-144). In a week that is still
+  // to come it is too: "Sun evening" would be tomorrow, not the Sunday after (WCW-251).
+  const dated = days.length > 7 || (now !== undefined && days[0] > isoFromMs(now));
   // Within a week the weekday is written out outside English: short Czech/Polish ones read as
   // words ("po večer" = "after evening"), so "pondělí večer" (fix batch 2026-12-20, item 5).
   const one = (iso: string) => (L().startsWith("en") ? weekdayShort(iso) : weekdayLong(iso));
-  const name = (iso: string) => (days.length > 7 ? `${weekdayShort(iso)} ${dayMonth(iso)}` : one(iso));
+  const name = (iso: string) => (dated ? `${weekdayShort(iso)} ${dayMonth(iso)}` : one(iso));
   const day = name(days[dayOf(w.first)]);
   if (w.first === w.last) return `${day} ${partLabel(w.first)}`;
   const endDay = dayOf(w.last) === dayOf(w.first) ? "" : `${name(days[dayOf(w.last)])} `;

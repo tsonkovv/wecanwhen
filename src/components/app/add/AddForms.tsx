@@ -29,7 +29,7 @@ import { VStack } from "@astryxdesign/core/VStack";
 import { glyph } from "@/components/ui/glyph";
 import { asDate, asTime } from "@/components/ui/dateTypes";
 import { defaultSpaceId } from "@/components/app/SpaceSwitcher";
-import { addDays, atLocal, clockFormat, fmtDateShort, fmtWeekdayShort, fmtTime, hhmmFromMs, intervalFrom, isoFromMs, todayISO } from "@/lib/dates";
+import { addDays, atLocal, clockFormat, endsTooEarly, fmtDateShort, fmtWeekdayShort, fmtTime, hhmmFromMs, intervalFrom, isoFromMs, todayISO } from "@/lib/dates";
 import { asksForDate, optionIdeas, questionIdeas } from "@/lib/domain/pollIdeas";
 import { dayOf, nextWeekday, parseQuickExpense, parseQuickPlan, parseQuickTask, removeSpans, stillAhead, usualSlot, type QuickPlan, type QuickSpan, type QuickTask, type QuickTaskSpan } from "@/lib/domain/quickEntry";
 import { amountText, formatMoney, parseAmountMinor, splitEqually, type Currency } from "@/lib/domain/money";
@@ -135,6 +135,9 @@ function ReadChip({ icon, label, from, onRemove }: { icon: ReactNode; label: str
   );
 }
 
+/** A time in these forms, on the clock the app writes in, like the fields under it (WCW-251). Any winter day will do: no clock skips an hour then. */
+const clockText = (hhmm: string) => fmtTime(atLocal("2026-01-05", hhmm));
+
 const typedTime = (x: QuickPlan) => (x.allDay ? "all day" : x.timeGuessed || !x.from ? "" : `${x.from}-${x.to}`);
 const typedDay = (x: QuickPlan) => (x.dateGuessed ? undefined : x.date);
 type Pick = { date?: string; from?: string; to?: string; allDay?: boolean };
@@ -157,11 +160,12 @@ function EventForm({ s, opts, onDone }: FormProps) {
   // Changing a saved plan: its name is not read for days and times, its day and time are picks.
   const editing = opts.eventId ? s.events.find((e) => e.id === opts.eventId) : undefined;
   const [spaceId, setSpaceId] = useState(editing?.spaceId ?? opts.spaceId ?? defaultSpaceId(s));
-  // A free stretch picked on Today (WCW-066) arrives as a day, a from and a to: kept as picks.
+  // A free stretch picked on Today (WCW-066) arrives as a day, a from and a to: kept as picks. Today itself is
+  // only where the form starts: a time typed there that has passed still means tomorrow, as with + (WCW-251).
   const [line, setLine] = useState(editing?.title ?? opts.title ?? "");
   const [pick, setPick] = useState<Pick>(() => editing
     ? { date: isoFromMs(editing.start), ...(editing.allDay ? { allDay: true } : { from: hhmmFromMs(editing.start), to: hhmmFromMs(editing.end), allDay: false }) }
-    : { date: opts.date, ...(opts.from && opts.to ? { from: opts.from, to: opts.to } : {}) });
+    : { date: opts.date === today ? undefined : opts.date, ...(opts.from && opts.to ? { from: opts.from, to: opts.to } : {}) });
   const [err, setErr] = useState("");
   const parsed = useMemo(() => parseQuickPlan(line, today, now), [line, today, now]);
   const q: QuickPlan = editing ? { title: line, spans: [] } : parsed;
@@ -179,7 +183,7 @@ function EventForm({ s, opts, onDone }: FormProps) {
   const title = (q.title || line).trim();
   // What is in the calendar at that time already (WCW-247). Nothing to say while the end is before the start.
   const over = useMemo(() => {
-    if (allDay || (to <= from && !(to < "06:00"))) return [];
+    if (allDay || endsTooEarly(from, to)) return [];
     const iv = intervalFrom(date, from, to);
     return plansDuring(s, spaceId, iv.start, iv.end, opts.eventId);
   }, [s, spaceId, date, from, to, allDay, opts.eventId]);
@@ -199,7 +203,7 @@ function EventForm({ s, opts, onDone }: FormProps) {
   const unread = (span: QuickSpan) => type(removeSpans(line, [span]).trim());
   // Today, slots that are already over drop out; a household habit gets its own chip.
   const slotChips = [
-    ...(usual.from !== "18:00" && !SLOT_CHIPS.some((c) => c.from === usual.from && c.to === usual.to) ? [{ label: tr("Usual {time}", { time: usual.from }), ...usual }] : []),
+    ...(usual.from !== "18:00" && !SLOT_CHIPS.some((c) => c.from === usual.from && c.to === usual.to) ? [{ label: tr("Usual {time}", { time: clockText(usual.from) }), ...usual }] : []),
     ...SLOT_CHIPS,
   ].filter((c) => date !== today || c.to > now || (from === c.from && to === c.to));
   const dayChips = [today, addDays(today, 1), ...[6, 0].map((wd) => nextWeekday(today, wd))].filter((d, i, a) => a.indexOf(d) === i);
@@ -210,7 +214,7 @@ function EventForm({ s, opts, onDone }: FormProps) {
       submit={over.length ? (editing ? tr("Save anyway") : tr("Add anyway")) : editing ? tr("Save") : tr("Add plan")}
       onSubmit={() => {
         if (!title) return setErr(line.trim() ? tr("Add what the plan is, like “Dinner”.") : tr("Give the plan a name."));
-        if (!allDay && to <= from && !(to < "06:00")) return setErr(tr("End after it starts (or before 06:00 for overnight)."));
+        if (!allDay && endsTooEarly(from, to)) return setErr(tr("End after it starts (or before 06:00 for overnight)."));
         const iv = allDay ? intervalFrom(date, "00:00", "00:00") : intervalFrom(date, from, to);
         const t = title.charAt(0).toUpperCase() + title.slice(1);
         if (editing) {
@@ -240,11 +244,11 @@ function EventForm({ s, opts, onDone }: FormProps) {
           <HStack gap={2} wrap="wrap" vAlign="center" aria-live="polite">
             {q.spans.map((sp) => (
               <Fragment key={`${sp.kind}-${line.slice(sp.start, sp.end)}`}>
-                <ReadChip icon={<Icon icon={glyph(sp.kind === "day" ? "calendar" : "clock")} />} label={sp.kind === "day" ? fmtDateShort(q.date!) : sp.kind === "allDay" ? tr("All day") : `${q.from}–${q.to}`} from={line.slice(sp.start, sp.end)} onRemove={() => unread(sp)} />
+                <ReadChip icon={<Icon icon={glyph(sp.kind === "day" ? "calendar" : "clock")} />} label={sp.kind === "day" ? fmtDateShort(q.date!) : sp.kind === "allDay" ? tr("All day") : `${clockText(q.from!)}–${clockText(q.to!)}`} from={line.slice(sp.start, sp.end)} onRemove={() => unread(sp)} />
               </Fragment>
             ))}
             {q.timeGuessed && pick.from === undefined && (
-              <span className="quick-chip"><Text type="supporting" color="secondary" hasTabularNumbers>{tr("Usually {from}–{to}", { from: q.from!, to: q.to! })}</Text></span>
+              <span className="quick-chip"><Text type="supporting" color="secondary" hasTabularNumbers>{tr("Usually {from}–{to}", { from: clockText(q.from!), to: clockText(q.to!) })}</Text></span>
             )}
           </HStack>
         )}
@@ -338,12 +342,12 @@ function TaskForm({ s, opts, onDone }: FormProps) {
   };
   const name = (q?.title || title).trim();
   const spanLabel = (k: QuickTaskSpan["kind"]) =>
-    k === "day" ? (due ? fmtDateShort(due) : "") : k === "time" ? time : k === "repeat" ? (repeat === "week" && due ? tr("Every {day}", { day: fmtWeekdayShort(due) }) : tr(REPEATS.find((r) => r.value === repeat)?.label ?? "")) : k === "who" ? (who ? nameOf(s, who) : "") : "";
+    k === "day" ? (due ? fmtDateShort(due) : "") : k === "time" ? clockText(time) : k === "repeat" ? (repeat === "week" && due ? tr("Every {day}", { day: fmtWeekdayShort(due) }) : tr(REPEATS.find((r) => r.value === repeat)?.label ?? "")) : k === "who" ? (who ? nameOf(s, who) : "") : "";
   // Two days and "Pick day" fit one row on a phone; any other day is one tap away.
   const dueChips: [string, string][] = [[today, tr("Today")], [addDays(today, 1), tr("Tomorrow")]];
   // A day none of the chips name (typed "every Thu", picked, or an edit) shows in the last chip.
   const offChip = !!due && !dueChips.some(([x]) => x === due);
-  const moreSummary = [kind && taskKindText(kind), due && timed && time, place.trim(), note.trim() && tr("Note"), canHide && onlyMe && tr("Only me")].filter(Boolean).join(" · ");
+  const moreSummary = [kind && taskKindText(kind), due && timed && clockText(time), place.trim(), note.trim() && tr("Note"), canHide && onlyMe && tr("Only me")].filter(Boolean).join(" · ");
   const details = pro
     ? { kind, ...(due && timed ? { time, mins } : {}), place, note, private: canHide && onlyMe }
     : editing ? { kind: d.kind, time: d.time, mins: d.mins, place: d.place, note: d.note, private: d.private } : {};

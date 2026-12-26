@@ -868,9 +868,11 @@ async function apply(c: SupabaseClient, op: Op) {
       else check(r);
       if (isGone) return;
       await syncResponses(c, item as CalEvent, me, s);
-      // made from a poll: link the poll back now that the event exists (the poll was uploaded first)
-      if (row.from_poll_id && s.polls.find((p) => p.id === row.from_poll_id)?.eventId === row.id) {
-        check(await c.from("polls").update({ event_id: row.id }).eq("id", row.from_poll_id).is("event_id", null));
+      // made from a poll: link the poll back now that the event exists (the poll was uploaded first). A poll that has
+      // no plan any more, because this one was deleted for a moment, takes the one on the day it was closed with (WCW-251).
+      const poll = s.polls.find((p) => p.id === row.from_poll_id), won = poll?.options.find((o) => o.id === poll.confirmedOptionId);
+      if (won && (poll!.eventId ? poll!.eventId === row.id : won.start === (item as CalEvent).start)) {
+        check(await c.from("polls").update({ event_id: row.id }).eq("id", poll!.id).eq("confirmed_option_id", won.id).is("event_id", null));
       }
       break;
     }
@@ -980,12 +982,19 @@ async function apply(c: SupabaseClient, op: Op) {
       }
       // A changed poll (WCW-069): options reworded or taken out go, and their votes with them.
       // Only after an edit here: otherwise an answer someone else added meanwhile would go too (WCW-145).
-      if (options.length && op.prune) check(await c.from("poll_options").delete().eq("poll_id", poll.id).not("id", "in", `(${options.map((o) => o.id).join(",")})`));
-      // an event still waiting to upload can't be pointed at yet: the event's upload sets the link
+      if (options.length && op.prune) {
+        const keep = options.map((o) => o.id);
+        // Closed meanwhile with an answer this edit took out: that one stays, or the poll would be open again (WCW-251).
+        const now = op.undecided ? (check(await c.from("polls").select("confirmed_option_id").eq("id", poll.id)).data as { confirmed_option_id: string | null }[]) : [];
+        if (now[0]?.confirmed_option_id) keep.push(now[0].confirmed_option_id);
+        check(await c.from("poll_options").delete().eq("poll_id", poll.id).not("id", "in", `(${keep.join(",")})`));
+      }
+      // An event still waiting to upload can't be pointed at yet: the event's upload sets the link, where there is
+      // none. So the one to a plan from before goes now, or the new plan would never get its place (WCW-251).
       const eventPending = poll.event_id !== null && queue.some((q) => q.kind === "event" && q.id === poll.event_id && q.op === "put");
       check(await c.from("polls").update({
         question: poll.question, closes_on: poll.closes_on,
-        ...(op.undecided ? {} : { confirmed_option_id: poll.confirmed_option_id, ...(eventPending ? {} : { event_id: poll.event_id }) }),
+        ...(op.undecided ? {} : { confirmed_option_id: poll.confirmed_option_id, event_id: eventPending ? null : poll.event_id }),
       }).eq("id", poll.id));
       const ids = options.map((o) => o.id);
       if (!ids.length) break;

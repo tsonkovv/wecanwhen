@@ -584,6 +584,73 @@ describe("costs on budget lines, and spend goals (WCW-227)", () => {
   });
 });
 
+describe("closing a poll and opening it again (WCW-251)", () => {
+  const start = Date.parse("2026-12-18T18:00:00Z"), hour = 3_600_000;
+  async function setup(deadline?: string) {
+    const { actions, getState } = await import("./store");
+    actions.importJSON(JSON.stringify({ v: 1, profile, spaces: [{ id: "s1", name: "Us", kind: "couple", owner: "me", members: [{ id: "me", name: "X" }, { id: "sam", name: "Sam" }], createdAt: 0 }] }));
+    const id = actions.addPoll("s1", "Dinner?", [{ label: "Fri", start, end: start + hour }, { label: "Pizza" }], deadline);
+    const [fri, pizza] = getState().polls[0].options;
+    return { actions, getState, id, fri, pizza, poll: () => getState().polls[0], plans: () => getState().events.map((e) => e.title) };
+  }
+
+  it("takes away every plan made from it, also when the poll has forgotten which one was its own; other plans stay", async () => {
+    const { actions, getState, id, fri, poll, plans } = await setup();
+    actions.addEvent({ spaceId: "s1", title: "Cinema", start, end: start + hour, allDay: false });
+    actions.confirmPoll(id, fri.id);
+    const { eventId: _lost, ...rest } = poll();
+    void _lost;
+    actions.put("polls", rest as ReturnType<typeof poll>);
+    actions.restore("events", { ...getState().events[1], id: "second" });
+    expect(plans()).toEqual(["Cinema", "Dinner", "Dinner"]);
+    const back = actions.reopenPoll(id)!;
+    expect(plans()).toEqual(["Cinema"]);
+    back();
+    expect(plans()).toEqual(["Cinema", "Dinner", "Dinner"]);
+    expect(poll()).toEqual(rest);
+  });
+
+  it("says whether this closed it: somebody may have been faster", async () => {
+    const { actions, id, fri, pizza, poll, plans } = await setup();
+    expect(actions.confirmPoll(id, pizza.id)).toBe(true);
+    expect(actions.confirmPoll(id, fri.id)).toBe(false);
+    expect([poll().confirmedOptionId, plans()]).toEqual([pizza.id, []]);
+  });
+
+  it("Undo of opening it leaves alone what somebody closed it with meanwhile", async () => {
+    const { actions, id, fri, pizza, poll, plans } = await setup();
+    actions.confirmPoll(id, fri.id);
+    const back = actions.reopenPoll(id)!;
+    actions.confirmPoll(id, pizza.id);
+    back();
+    expect([poll().confirmedOptionId, plans()]).toEqual([pizza.id, []]);
+  });
+
+  it("a closing date that has passed goes, or nobody could vote; one still to come stays", async () => {
+    const { todayISO } = await import("./dates");
+    const past = await setup("2020-01-01");
+    past.actions.confirmPoll(past.id, past.pizza.id);
+    const closed = past.poll();
+    const back = past.actions.reopenPoll(past.id)!;
+    expect(past.poll()).not.toHaveProperty("deadline");
+    back();
+    expect(past.poll()).toEqual(closed);
+
+    vi.resetModules();
+    const today = await setup(todayISO());
+    today.actions.confirmPoll(today.id, today.pizza.id);
+    today.actions.reopenPoll(today.id);
+    expect(today.poll().deadline).toBe(todayISO());
+
+    vi.resetModules();
+    const slip = await setup("2020-01-01");
+    const before = slip.poll();
+    slip.actions.confirmPoll(slip.id, slip.pizza.id);
+    slip.actions.reopenPoll(slip.id, true); // Undo of closing it: as it was, its date too
+    expect(slip.poll()).toEqual(before);
+  });
+});
+
 describe("another window of the app (WCW-233)", () => {
   it("a change here builds on what another window saved a moment ago, and the screens hear of it once", async () => {
     vi.stubGlobal("window", { addEventListener() {}, removeEventListener() {} });

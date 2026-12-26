@@ -82,6 +82,8 @@ span.ft-cell.is-shared { background: var(--shared); color: #2E1649; }
   background: linear-gradient(to bottom, transparent, var(--canvas) 22%);
 }
 .ft-bar .ft-muted { text-align: center; }
+/* It says what to do next and stands where the page runs under the bar: on a ground of its own (WCW-251). */
+.ft-bar .error { margin: 0; padding: 8px 12px; border-radius: 14px; background: var(--canvas); }
 /* What gets the focus, or opens, stops short of the bar and of the pinned column heads (WCW-249). */
 .ft-form :is(input, select, button) { scroll-margin-block: 64px 116px; }
 .ft-rota { scroll-margin-block: 8px 116px; }

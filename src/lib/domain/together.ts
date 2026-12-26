@@ -354,10 +354,16 @@ const weekdayOf = (iso: string) => new Date(Date.UTC(+iso.slice(0, 4), +iso.slic
 export function extendTogether(t: Together, from: string, sender: Person | null | undefined = t.people[0]): Together {
   const oldDays = daysOf(t);
   const next: Together = { v: 1, week: from, ...(t.span ? { span: t.span } : {}), people: [], ...(t.ideas?.length ? { ideas: t.ideas.slice() } : {}) };
-  const free = daysOf(next).flatMap((d) => {
-    const i = oldDays.findIndex((o) => weekdayOf(o) === weekdayOf(d));
-    return PARTS.map((_, p) => (i >= 0 ? !!sender?.free[i * PARTS.length + p] : false));
+  const days = daysOf(next);
+  // Each old day is used once, in order: the second Saturday goes to the second one, not to every one. A day
+  // that is in both (another week from today, while the link still runs) keeps what was marked on it (WCW-251).
+  const rest = oldDays.filter((o) => !days.includes(o));
+  const source = days.map((d) => {
+    if (oldDays.includes(d)) return oldDays.indexOf(d);
+    const k = rest.findIndex((o) => weekdayOf(o) === weekdayOf(d));
+    return k < 0 ? -1 : oldDays.indexOf(rest.splice(k, 1)[0]);
   });
+  const free = source.flatMap((i) => PARTS.map((_, p) => (i >= 0 ? !!sender?.free[i * PARTS.length + p] : false)));
   next.people = sender ? [{ ...sender, free }] : [];
   return next;
 }
