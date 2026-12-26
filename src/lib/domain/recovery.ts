@@ -26,9 +26,9 @@ export const QUIET_TO = 8;
 
 export type HourOf = (ms: number) => number;
 
-/** True when [start, end) covers 03:00 local on some night and is as long as a shift (5–16 h). */
-export function isNightShift(iv: Pick<AvailabilityInterval, "start" | "end" | "status">, hourOf: HourOf): boolean {
-  if (iv.status !== "busy" || iv.end - iv.start < NIGHT_MIN_MS || iv.end - iv.start > NIGHT_MAX_MS) return false;
+/** True when [start, end) covers 03:00 local on some night and is as long as a shift (5–16 h). A long night out is a plan, not a shift. */
+export function isNightShift(iv: Pick<AvailabilityInterval, "start" | "end" | "status" | "plan">, hourOf: HourOf): boolean {
+  if (iv.status !== "busy" || iv.plan || iv.end - iv.start < NIGHT_MIN_MS || iv.end - iv.start > NIGHT_MAX_MS) return false;
   // Walk the stretch hour by hour (shifts are at most a day or so): is 03:00 inside it?
   for (let t = iv.start; t < iv.end; t += 3_600_000) {
     const h = hourOf(t);

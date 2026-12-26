@@ -5,7 +5,7 @@
  * Everyone in a link is assumed to share one time zone (v0).
  */
 import { addDays, atLocal, parseISODate } from "./dates";
-import { PART_HOURS, dayOf, partOf, windows, type Person, type Span, type Together, type Verdict, type Window } from "./domain/together";
+import { PART_HOURS, dayOf, daysOf, partOf, windows, type Person, type Span, type Together, type Verdict, type Window } from "./domain/together";
 import type { AvailabilityStatus } from "./domain/availability";
 import { formatLocale, tr, trn } from "./i18n";
 
@@ -24,6 +24,29 @@ export function blockRange(days: string[], block: number): { start: number; end:
   const [from, to] = PART_HOURS[partOf(block)];
   const date = days[dayOf(block)];
   return { start: at(date, from), end: at(date, to) };
+}
+
+/** A block is still worth offering while an hour of it is left, the shortest time Find time looks for. */
+const LEFT_MS = 3_600_000;
+
+/**
+ * Blocks that are over on this phone's clock (WCW-247). A link lives for days and is opened late:
+ * what has passed can't be picked, isn't anyone's best bet and never goes into a calendar.
+ */
+export const endedBlocks = (days: string[], now: number): boolean[] =>
+  Array.from({ length: days.length * 4 }, (_, i) => blockRange(days, i).end - now < LEFT_MS);
+
+/** The link as it counts now: everyone's times that are still to come. The link itself keeps them all. */
+export function ahead(t: Together, now: number): Together {
+  const ended = endedBlocks(daysOf(t), now);
+  return { ...t, people: t.people.map((p) => ({ ...p, free: p.free.map((f, i) => f && !ended[i]) })) };
+}
+
+/** A shared window as instants. One that is running starts at the next quarter hour, not back when it began. */
+export function windowTimes(days: string[], w: Window, now: number): { start: number; end: number } {
+  const QUARTER = 15 * 60_000;
+  const start = blockRange(days, w.first).start;
+  return { start: start < now ? Math.ceil(now / QUARTER) * QUARTER : start, end: blockRange(days, w.last).end };
 }
 
 /**

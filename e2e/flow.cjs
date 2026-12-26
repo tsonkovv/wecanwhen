@@ -153,7 +153,10 @@ const tick = async (loc) => { await loc.evaluate((e) => e.scrollIntoView({ block
   // Plan directly from find time
   await p.goto(B + '/app/find-time');
   await p.getByRole('button', { name: 'Next week' }).click();
-  await p.locator('section[aria-labelledby="conf-h"]').getByRole('button', { name: 'Plan' }).first().click();
+  await poss.waitFor();
+  ok((await conf.getByRole('button', { name: 'Plan', exact: true }).count()) === 0, 'the Wednesday that is a plan now isn’t offered again (WCW-247)');
+  await setDay('Robin', 'Friday', 'Free evening');
+  await conf.getByRole('button', { name: 'Plan', exact: true }).first().click();
   await sheet().getByLabel('What’s the plan?').fill('Picnic in the park');
   await sheet().getByRole('button', { name: 'Add to calendar' }).click();
   await p.getByRole('button', { name: 'View' }).click();

@@ -3729,5 +3729,14 @@
   "split bill share receipt owe pay back dinner restaurant": "rozdělit účet sdílet účtenka dluh vrátit večeře restaurace útrata",
   "How do I add my own budget category?": "Jak přidám do rozpočtu vlastní kategorii?",
   "The budget is part of Pro. On the Budget page tap Add several, or add a cost, and then New category: one of your own or a usual one. The month’s total stays as it was. Under Edit you can rename it or take it out.": "Rozpočet je součástí Pro. Na stránce Rozpočet klepni na Přidat více, nebo přidej výdaj, a pak na Nová kategorie: vlastní, nebo jedna z obvyklých. Celková částka na měsíc zůstane stejná. Přes Upravit ji můžeš přejmenovat nebo odebrat.",
-  "budget category own new spending groceries": "rozpočet kategorie vlastní nová útrata potraviny"
+  "budget category own new spending groceries": "rozpočet kategorie vlastní nová útrata potraviny",
+  "There’s already a plan then": "V tu dobu už je něco v plánu",
+  "Add anyway": "Přesto přidat",
+  "Save anyway": "Přesto uložit",
+  "These times have passed": "Tyhle časy už jsou pryč",
+  "Every free time in this link is over by now. Ask for a fresh link, or start your own.": "Všechny volné časy v tomhle odkazu už jsou pryč. Řekni si o nový odkaz, nebo založ vlastní.",
+  "Your time together has passed": "Váš společný čas už je pryč",
+  "You were both free then: {when}. Compare the days ahead with a fresh link.": "Oběma se hodilo: {when}. Porovnejte další dny s novým odkazem.",
+  "You were all free then: {when}. Compare the days ahead with a fresh link.": "Všem se hodilo: {when}. Porovnejte další dny s novým odkazem.",
+  "a time that has passed|over": "už pryč"
 }

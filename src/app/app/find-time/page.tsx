@@ -6,6 +6,7 @@ import { Badge } from "@astryxdesign/core/Badge";
 import { Banner } from "@astryxdesign/core/Banner";
 import { BottomSheet, Keep, useLeaving } from "@/components/ui/Sheet";
 import { Pager } from "@/components/ui/Pager";
+import { BookedNote } from "@/components/app/add/BookedNote";
 import { Swap } from "@/components/ui/Swap";
 import { FormSheet } from "@/components/ui/FormSheet";
 import { Button } from "@astryxdesign/core/Button";
@@ -35,7 +36,7 @@ import { asTime } from "@/components/ui/dateTypes";
 import { PageHeader, SectionHeader } from "@/components/ui/kit";
 import type { CandidateWindow } from "@/lib/domain/availability";
 import { addDays, atLocal, dayBounds, fmtDateLong, fmtDayShort, fmtHours, fmtRange, fmtTime, fmtWeekdayNarrow, hhmmFromMs, intervalFrom, isoFromMs, todayISO, weekDays, fmtTimeRange } from "@/lib/dates";
-import { localHour, memberDay, participantsFor, recoveryOf, weekPlan } from "@/lib/plan";
+import { localHour, memberDay, participantsFor, plansDuring, recoveryOf, weekPlan } from "@/lib/plan";
 import { goldenStart } from "@/lib/domain/recovery";
 import { useSpacePro } from "@/lib/todayPro";
 import { WhatIf } from "@/components/app/WhatIf";
@@ -420,6 +421,8 @@ function FindTime({ carried }: { carried: { from: string | null; best: number | 
         {planning && (
           <PlanForm
             key={`${planning.start}-${planTitle}`}
+            s={s}
+            spaceId={space.id}
             w={planning}
             initialTitle={planTitle}
             onSubmit={(title, start, end) => {
@@ -487,18 +490,20 @@ function fillWithUndo(showToast: ReturnType<typeof useToast>, list: NewEntry[], 
   const dismiss = showToast({ body, endContent: <Button label={tr("Undo")} variant="ghost" size="md" onClick={() => { actions.deleteAvailabilityMany(ids); dismiss(); }} /> });
 }
 
-function PlanForm({ w, initialTitle = "", onSubmit }: { w: CandidateWindow; initialTitle?: string; onSubmit: (title: string, start: number, end: number) => void }) {
+function PlanForm({ s, spaceId, w, initialTitle = "", onSubmit }: { s: State; spaceId: string; w: CandidateWindow; initialTitle?: string; onSubmit: (title: string, start: number, end: number) => void }) {
   const [title, setTitle] = useState(initialTitle);
   const [from, setFrom] = useState(hhmmFromMs(w.start));
   const [to, setTo] = useState(hhmmFromMs(Math.min(w.end, w.start + 2 * 3_600_000)));
   const iso = isoFromMs(w.start);
+  // The offered hours are open; moved ones may run into a plan (WCW-247).
+  const iv = intervalFrom(iso, from, to);
+  const over = plansDuring(s, spaceId, iv.start, iv.end);
   return (
     <form
       noValidate
       onSubmit={(e) => {
         e.preventDefault();
-        const { start, end } = intervalFrom(iso, from, to);
-        onSubmit(title.trim() || tr("Time together"), start, end);
+        onSubmit(title.trim() || tr("Time together"), iv.start, iv.end);
       }}
     >
       <VStack gap={4}>
@@ -511,7 +516,8 @@ function PlanForm({ w, initialTitle = "", onSubmit }: { w: CandidateWindow; init
           <TimeInput label={tr("From")} value={asTime(from)} onChange={(v) => v && setFrom(v)} width="100%" hourFormat="24h" />
           <TimeInput label={tr("To")} value={asTime(to)} onChange={(v) => v && setTo(v)} width="100%" hourFormat="24h" />
         </HStack>
-        <Button type="submit" variant="primary" size="lg" width="100%" label={tr("Add to calendar")} />
+        <BookedNote plans={over} />
+        <Button type="submit" variant="primary" size="lg" width="100%" label={over.length ? tr("Add anyway") : tr("Add to calendar")} />
       </VStack>
     </form>
   );

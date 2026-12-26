@@ -2,7 +2,7 @@ import { findCandidateWindows, type CandidateWindow, type ParticipantAvailabilit
 import { recoveryAfter, rested } from "./domain/recovery";
 import { addDays, atLocal, dayBounds, isoFromMs, todayISO, weekDays } from "./dates";
 import { clean, DEFAULT_MINS } from "./domain/taskDetails";
-import type { Space, State, Task } from "./store";
+import { ME, type CalEvent, type Space, type State, type Task } from "./store";
 
 /** When a timed to-do happens (WCW-058): its day and start time, for its length (default 1 h). */
 export function taskWhen(t: Task): { start: number; end: number } | null {
@@ -28,7 +28,37 @@ export function taskBusy(s: State, spaceId: string, memberId: string) {
 export const byWhen = (a: Task, b: Task) =>
   (a.due ?? "9").localeCompare(b.due ?? "9") || (clean(a as never).time ?? "99").localeCompare(clean(b as never).time ?? "99");
 
-export function participantsFor(s: State, space: Space, memberIds?: string[]): ParticipantAvailability[] {
+/**
+ * Time a plan already takes (WCW-247): booked is booked, so it is never offered again.
+ * A timed plan takes the time of everyone in its space who hasn't said they can't. On my own
+ * phone my plans elsewhere count too: personal ones, and those I said I'm going to. Nobody
+ * else's phone knows about those, and nothing about them is shared. An all-day plan (a
+ * birthday, a trip together) takes no hours.
+ */
+export function planBusy(s: State, spaceId: string, memberId: string, exceptId?: string) {
+  const personal = new Set(s.spaces.filter((x) => x.kind === "personal").map((x) => x.id));
+  const takes = (e: CalEvent) =>
+    e.spaceId === spaceId ? e.rsvp?.[memberId] !== "no" : memberId === ME && (personal.has(e.spaceId) || e.rsvp?.[ME] === "going");
+  return (s.events ?? [])
+    .filter((e) => !e.allDay && e.id !== exceptId && e.end > e.start && takes(e))
+    .map(({ start, end }) => ({ start, end, status: "busy" as const, plan: true as const }));
+}
+
+/**
+ * Plans a new one from `start` to `end` in this space would lie over (WCW-247), first to last:
+ * those in the space that somebody still comes to, and mine in every other space unless I said
+ * I can't. `exceptId` is the plan being changed.
+ */
+export function plansDuring(s: State, spaceId: string, start: number, end: number, exceptId?: string): CalEvent[] {
+  const members = s.spaces.find((x) => x.id === spaceId)?.members ?? [];
+  const on = (e: CalEvent) => (e.spaceId === spaceId ? members.some((m) => e.rsvp?.[m.id] !== "no") : e.rsvp?.[ME] !== "no");
+  return s.events
+    .filter((e) => !e.allDay && e.id !== exceptId && e.start < end && e.end > start && on(e))
+    .sort((a, b) => a.start - b.start);
+}
+
+/** What everyone in the list said, to-dos with a time and plans already made included. `exceptId`: a plan that is being moved. */
+export function participantsFor(s: State, space: Space, memberIds?: string[], exceptId?: string): ParticipantAvailability[] {
   const ids = memberIds ?? space.members.map((m) => m.id);
   return ids.map((id) => ({
     participantId: id,
@@ -37,6 +67,7 @@ export function participantsFor(s: State, space: Space, memberIds?: string[]): P
         .filter((a) => a.spaceId === space.id && a.memberId === id)
         .map(({ start, end, status }) => ({ start, end, status })),
       ...taskBusy(s, space.id, id),
+      ...planBusy(s, space.id, id, exceptId),
     ],
   }));
 }

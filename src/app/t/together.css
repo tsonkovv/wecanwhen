@@ -66,6 +66,8 @@ button.ft-cell[aria-pressed="true"] {
 span.ft-cell { border: 1.5px solid transparent; background: var(--unknown); color: var(--text); }
 span.ft-cell.is-some { background: var(--lilac-soft); }
 span.ft-cell.is-shared { background: var(--shared); color: #2E1649; }
+/* Over already (WCW-247): it keeps its place in the day, and nothing about it invites a tap. */
+.ft-cell.is-over, button.ft-cell.is-over { border: 1.5px solid transparent; background: color-mix(in srgb, var(--unknown) 45%, transparent); cursor: default; transform: none; }
 .ft-cell:focus-visible, .ft-colhead:focus-visible, .ft-day:focus-visible { outline: 2px solid var(--violet); outline-offset: 2px; z-index: 1; }
 
 /* quick fills */

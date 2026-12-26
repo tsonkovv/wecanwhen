@@ -12,7 +12,7 @@ import { Skeleton } from "@astryxdesign/core/Skeleton";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
 import { BottomSheet } from "@/components/ui/Sheet";
-import { useAdd } from "@/components/app/add/AddSheet";
+import { useAdd, useDayInView } from "@/components/app/add/AddSheet";
 import { DayPicker } from "@/components/app/calendar/DayPicker";
 import { WhosIn } from "@/components/app/WhosIn";
 import { COSTS_TOGETHER } from "@/lib/domain/costsTogether";
@@ -59,6 +59,7 @@ function CalendarInner({ initial }: { initial: string }) {
   const { tr, trn } = useI18n();
   const today = todayISO();
   const [selected, setSelected] = useState(initial);
+  useDayInView(selected === today ? null : selected);
   const [whos, setWhos] = useState<string | null>(null);
   const prefs = usePrefs();
   const whosEvent = whos ? s.events.find((e) => e.id === whos) : undefined;

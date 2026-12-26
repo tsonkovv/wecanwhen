@@ -31,7 +31,7 @@ import { asDate, asTime } from "@/components/ui/dateTypes";
 import { defaultSpaceId } from "@/components/app/SpaceSwitcher";
 import { addDays, atLocal, fmtDateShort, fmtWeekdayShort, fmtTime, hhmmFromMs, intervalFrom, isoFromMs, todayISO } from "@/lib/dates";
 import { asksForDate, optionIdeas, questionIdeas } from "@/lib/domain/pollIdeas";
-import { nextWeekday, parseQuickExpense, parseQuickPlan, parseQuickTask, removeSpans, stillAhead, usualSlot, type QuickPlan, type QuickSpan, type QuickTaskSpan } from "@/lib/domain/quickEntry";
+import { dayOf, nextWeekday, parseQuickExpense, parseQuickPlan, parseQuickTask, removeSpans, stillAhead, usualSlot, type QuickPlan, type QuickSpan, type QuickTask, type QuickTaskSpan } from "@/lib/domain/quickEntry";
 import { amountText, formatMoney, parseAmountMinor, splitEqually, type Currency } from "@/lib/domain/money";
 import { costLine, lineByKey, MAX_LINES, missingPresets, monthOf, OTHER_ID, sameLine, splitByItems, type BudgetCategory } from "@/lib/domain/budget";
 import { costsIn } from "@/lib/domain/budgetInsights";
@@ -43,8 +43,10 @@ import { useCanAddDetails } from "@/lib/taskPro";
 import { useSpacePro } from "@/lib/todayPro";
 import { downloadPlanIcs } from "@/lib/calendarFile";
 import { KIND_ICON } from "./kinds";
+import { BookedNote } from "./BookedNote";
 import { BuyAgain } from "./BuyAgain";
 import { Form } from "./Form";
+import { plansDuring } from "@/lib/plan";
 import { ReminderForm } from "@/components/app/remind/ReminderForm";
 import { ChipRow, ChipStrip, IdeaRows, QtyPicker, SpaceChoice } from "./Chips";
 import { CategoryRow } from "./CategoryRow";
@@ -98,6 +100,8 @@ export type AddOptions = {
   stay?: boolean;
   /** Opened from inside a space (its tab): the space is given, so the form doesn't ask. */
   inSpace?: boolean;
+  /** The day in view when the sheet opened (the calendar, WCW-247): where a new plan or to-do starts, until another day is typed or picked. */
+  day?: string;
   /** Plan in a free stretch (Today by hour, WCW-066): start and end as HH:MM on `date`. */
   from?: string;
   to?: string;
@@ -132,6 +136,7 @@ function ReadChip({ icon, label, from, onRemove }: { icon: ReactNode; label: str
 }
 
 const typedTime = (x: QuickPlan) => (x.allDay ? "all day" : x.timeGuessed || !x.from ? "" : `${x.from}-${x.to}`);
+const typedDay = (x: QuickPlan) => (x.dateGuessed ? undefined : x.date);
 type Pick = { date?: string; from?: string; to?: string; allDay?: boolean };
 const SLOT_CHIPS: { label: string; from: string; to: string }[] = [
   { label: msg("Morning"), from: "09:00", to: "12:00" },
@@ -164,19 +169,27 @@ function EventForm({ s, opts, onDone }: FormProps) {
     () => usualSlot([...s.events].filter((e) => !e.allDay).sort((a, b) => b.start - a.start).map((e) => ({ from: hhmmFromMs(e.start), to: hhmmFromMs(e.end) }))),
     [s.events],
   );
-  const date = pick.date ?? q.date ?? today;
+  // The day it was opened for: a time typed on its own leaves it alone, a typed day replaces it, and taken out again it is back.
+  const dayIn = (x: QuickPlan) => dayOf(x, opts.date ?? opts.day, today);
+  const date = pick.date ?? dayIn(q) ?? today;
   const allDay = pick.allDay ?? q.allDay ?? false;
   const fallback = stillAhead(usual, date === today, now);
   const from = pick.from ?? q.from ?? fallback.from;
   const to = pick.to ?? q.to ?? fallback.to;
   const title = (q.title || line).trim();
+  // What is in the calendar at that time already (WCW-247). Nothing to say while the end is before the start.
+  const over = useMemo(() => {
+    if (allDay || (to <= from && !(to < "06:00"))) return [];
+    const iv = intervalFrom(date, from, to);
+    return plansDuring(s, spaceId, iv.start, iv.end, opts.eventId);
+  }, [s, spaceId, date, from, to, allDay, opts.eventId]);
 
   const type = (v: string) => {
     const next = editing ? q : parseQuickPlan(v, today, now);
     // Typing a new day or time takes over from an earlier pick; the pickers win otherwise.
     setPick((p) => ({
       ...p,
-      ...(next.date !== q.date ? { date: undefined } : {}),
+      ...(typedDay(next) !== typedDay(q) ? { date: undefined } : {}),
       // A guessed slot ("dinner" → 19:00) never overrides a time you picked.
       ...(typedTime(next) !== typedTime(q) ? { from: undefined, to: undefined, allDay: undefined } : {}),
     }));
@@ -194,7 +207,7 @@ function EventForm({ s, opts, onDone }: FormProps) {
 
   return (
     <Form
-      submit={editing ? tr("Save") : tr("Add plan")}
+      submit={over.length ? (editing ? tr("Save anyway") : tr("Add anyway")) : editing ? tr("Save") : tr("Add plan")}
       onSubmit={() => {
         if (!title) return setErr(line.trim() ? tr("Add what the plan is, like “Dinner”.") : tr("Give the plan a name."));
         if (!allDay && to <= from && !(to < "06:00")) return setErr(tr("End after it starts (or before 06:00 for overnight)."));
@@ -263,6 +276,7 @@ function EventForm({ s, opts, onDone }: FormProps) {
           </HStack>
         )}
       </VStack>
+      <BookedNote plans={over} />
     </Form>
   );
 }
@@ -280,7 +294,9 @@ function TaskForm({ s, opts, onDone }: FormProps) {
     return parseQuickTask(opts.title, today, now, ppl, true);
   });
   const [title, setTitle] = useState(editing?.title ?? opts.title ?? "");
-  const [due, setDue] = useState<string | undefined>(editing ? editing.due : given?.due ?? opts.date);
+  // Like a plan's day: a time typed on its own leaves the day it was opened for alone (WCW-247).
+  const dueOf = (x?: QuickTask) => dayOf({ date: x?.due, dateGuessed: x?.dueGuessed }, opts.date ?? opts.day, today);
+  const [due, setDue] = useState<string | undefined>(editing ? editing.due : dueOf(given));
   const [who, setWho] = useState(editing?.assignee ?? given?.who ?? "");
   const [repeat, setRepeat] = useState(given?.repeat ?? "never");
   const [turns, setTurns] = useState(false);
@@ -314,7 +330,8 @@ function TaskForm({ s, opts, onDone }: FormProps) {
     if (editing) return;
     const next = read(v);
     // Only what the line changed moves a field, so a chip or picker tapped earlier stays.
-    if (next.due !== q?.due) setDue(next.due ?? opts.date);
+    // A day that is only a guess for the typed time doesn't move one that was picked.
+    if (dueOf(next) !== dueOf(q) && !(next.dueGuessed && due !== dueOf(q))) setDue(dueOf(next));
     if (next.repeat !== q?.repeat) setRepeat(next.repeat ?? "never");
     if (next.who !== q?.who) setWho(next.who ?? "");
     if (next.time !== q?.time && next.time) { setTimed(true); setTime(next.time); setMore(true); }
