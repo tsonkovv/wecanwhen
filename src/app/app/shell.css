@@ -75,32 +75,30 @@
   ::view-transition-old(tab-bar) { display: none; }
   ::view-transition-new(tab-bar) { animation: none; }
   .shell .nav::before { content: ""; position: absolute; inset: 0; border-radius: inherit; background: var(--glass-sheen); pointer-events: none; }
-  /* Expanding labels (WCW-104): tabs are icons; the one you are on opens into a pill
-     with its name and the others make room. Each label sits in a grid track that
-     goes 0fr -> 1fr, so the pill grows to the label's real width in any language. */
-  .shell .nav ul { position: relative; list-style: none; margin: 0 auto; padding: 0; max-width: 520px; display: flex; align-items: center; gap: 2px; }
-  .shell .nav li { flex: 1 1 auto; min-width: 44px; display: flex; justify-content: center; }
+  /* Every tab says its name under its icon (WCW-250, Plamen's audit of 2026-12-26: a newcomer can't
+     read bare icons), the way a space's own tabs do; the pill slides to the one you are on. */
+  .shell .nav ul { position: relative; list-style: none; margin: 0 auto; padding: 0; max-width: 520px; display: flex; align-items: center; }
+  .shell .nav li { flex: 1 1 0; min-width: 44px; display: flex; justify-content: center; }
   .shell .nav li.add-item { flex: none; padding-inline: 4px; }
   .shell .nav .tab {
     position: relative; isolation: isolate;
-    display: flex; flex-direction: row; align-items: center; justify-content: center;
-    width: 100%; min-width: 44px; height: 48px; padding-inline: 12px; border-radius: var(--radius-full); text-decoration: none;
-    font-size: 13.5px; font-weight: 650; letter-spacing: .005em; white-space: nowrap; color: var(--color-text-secondary);
+    display: flex; flex-direction: column; gap: 3px; align-items: center; justify-content: center;
+    width: 100%; min-width: 44px; height: 52px; padding-inline: 2px; border-radius: 20px; text-decoration: none;
+    font-size: .6875rem; line-height: 1.2; font-weight: 650; white-space: nowrap; color: var(--color-text-secondary);
   }
   .shell .nav .tab svg { flex: none; width: 22px; height: 22px; }
-  .shell .nav .tab-label { display: grid; grid-template-columns: 0fr; min-width: 0; }
-  .shell .nav .tab-label > span { overflow: hidden; min-width: 0; opacity: 0; }
   /* Name in body text (AA on the tint in every style), icon in the accent. */
   .shell .nav .tab[aria-current="page"] { color: var(--color-text-primary); background: transparent; }
   .shell .nav .tab[aria-current="page"] svg { color: var(--color-icon-accent); }
-  .shell .nav .tab[aria-current="page"] .tab-label { grid-template-columns: 1fr; }
-  .shell .nav .tab[aria-current="page"] .tab-label > span { opacity: 1; padding-inline-start: 7px; }
   /* The pill: every tab has one; it shows on the tab you are on. Tinted, not solid, so
      + stays the one solid key in the bar. A thin stitched line inside its edge is the
      handmade touch. */
-  .shell .nav-pill { position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: var(--color-accent-muted); box-shadow: var(--shadow-bevel); opacity: 0; transform: scale(.92); }
-  .shell .nav-pill::after { content: ""; position: absolute; inset: 3px; border-radius: inherit; border: 1px dashed color-mix(in oklch, var(--color-text-accent) 40%, transparent); }
-  .shell .nav .tab[aria-current="page"] .nav-pill { opacity: 1; transform: none; }
+  .shell .nav-pill { position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: var(--color-accent-muted); box-shadow: var(--shadow-bevel); opacity: 0; }
+  .shell .nav-pill::after, .shell .nav > .slide-pill::after { content: ""; position: absolute; inset: 3px; border-radius: 17px; border: 1px dashed color-mix(in oklch, var(--color-text-accent) 40%, transparent); }
+  .shell .nav .tab[aria-current="page"] .nav-pill { opacity: 1; }
+  /* On its way from one tab to the next (SlidingPill.tsx) it is this one, behind the icons and +. */
+  .shell .nav > .slide-pill { inset-block: 6px; border-radius: 20px; background: var(--color-accent-muted); box-shadow: var(--shadow-bevel); }
+  .shell .nav[data-sliding] .tab[aria-current="page"] .nav-pill { opacity: 0; }
   .shell .nav .add {
     width: 56px; height: 56px; margin: -22px auto 0; border: 0; border-radius: 20px; cursor: pointer;
     display: grid; place-items: center; color: var(--color-on-accent); background: var(--color-accent);
@@ -112,12 +110,11 @@
   .shell .nav .add:is(:active, [data-astryx-press="on"]) { box-shadow: var(--shadow-accent-pressed); }
   .shell .nav .add .label { display: none; }
   .shell .nav .brand { display: none; }
-  /* Small phones (320-360 px): a little less air so the longest name (Polish "Przestrzenie") fits whole. */
+  /* Small phones (320-360 px): a little less air so the longest names fit whole. */
   @media (max-width: 360px) {
     .shell .nav { inset-inline: max(8px, env(safe-area-inset-left)) max(8px, env(safe-area-inset-right)); padding: 4px 3px; }
-    .shell .nav ul { gap: 0; }
-    .shell .nav .tab { padding-inline: 8px; font-size: 12px; letter-spacing: -.01em; }
-    .shell .nav .tab[aria-current="page"] .tab-label > span { padding-inline-start: 4px; }
+    .shell .nav > .slide-pill { inset-block: 4px; }
+    .shell .nav .tab { padding-inline: 0; font-size: .65rem; letter-spacing: -.01em; }
     .shell .nav li.add-item { padding-inline: 0; }
     .shell .nav .add { width: 48px; height: 48px; margin-top: -18px; }
   }
@@ -140,12 +137,9 @@
     .shell .nav ul { grid-template-columns: 1fr; gap: 4px; }
     .shell .nav ul { display: grid; }
     .shell .nav li { display: block; }
-    .shell .nav .tab { justify-content: flex-start; gap: 12px; height: 48px; padding: 0 14px; font-size: 15px; border-radius: 14px; color: var(--color-text-secondary); }
+    .shell .nav .tab { flex-direction: row; justify-content: flex-start; gap: 12px; height: 48px; padding: 0 14px; font-size: 15px; border-radius: 14px; color: var(--color-text-secondary); }
     .shell .nav .tab svg { width: 24px; height: 24px; }
-    .shell .nav .tab-label { grid-template-columns: 1fr; }
-    .shell .nav .tab-label > span, .shell .nav .tab[aria-current="page"] .tab-label > span { opacity: 1; padding: 0; }
     .shell .nav .tab[aria-current="page"] { color: var(--color-text-accent); }
-    .shell .nav-pill { transform: none; }
     .shell .nav-pill::after { content: none; }
     .shell .nav li.add-item { order: -1; margin-bottom: 14px; }
     .shell .nav .add { width: 100%; height: 48px; margin: 0; border-radius: 14px; display: flex; gap: 8px; justify-content: center; font: inherit; font-weight: 700; }
@@ -156,14 +150,6 @@
 
   @media (prefers-reduced-motion: no-preference) {
     .shell .nav .tab, .shell .nav .add { transition: var(--press-back), color var(--duration-fast) var(--ease-standard), box-shadow var(--duration-fast-max) var(--ease-standard); }
-    /* Opening and folding share one length and curve, so the pill you leave and the one
-       you open trade width evenly; the name fades in behind the growing edge. */
-    @media (max-width: 899px) {
-      .shell .nav .tab-label { transition: grid-template-columns var(--duration-medium-min) var(--ease-move); }
-      .shell .nav .tab-label > span { transition: opacity var(--duration-fast) var(--ease-standard), padding var(--duration-medium-min) var(--ease-move); }
-      .shell .nav .tab[aria-current="page"] .tab-label > span { transition-delay: 60ms, 0ms; }
-      .shell .nav-pill { transition: opacity var(--duration-fast) var(--ease-standard), transform var(--duration-medium-min) var(--ease-move); }
-    }
     /* A mouse resting on + turns it. Not on a phone, where a tap leaves "hover" behind: the plus
        stayed turned long after the sheet had closed (WCW-219). */
     @media (hover: hover) and (pointer: fine) {

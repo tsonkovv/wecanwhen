@@ -30,6 +30,11 @@ const rows = (p) => p.$$eval('ul[aria-label="On Today, in order"] > li[data-astr
   ok(await p.getByRole('heading', { name: 'Chores' }).isVisible(), 'Chores card shows repeating jobs');
   if (SHOTS) await p.screenshot({ path: `${SHOTS}/today-default.png`, fullPage: true });
 
+  // What to do together and your own days come first; streaks and suggestions stand below them (WCW-250).
+  const at = await p.evaluate(() => Object.fromEntries([['next', '[data-widget="next"]'], ['days', '[data-widget="shifts"]'], ['streak', '[data-testid="log-streak"]'], ['chores', '[data-widget="chores"]'], ['ideas', '[data-testid="remind-start"]']].map(([k, q]) => [k, Math.round(document.querySelector('main ' + q).getBoundingClientRect().top + scrollY)])));
+  const lastCard = await p.evaluate(() => Math.max(...[...document.querySelectorAll('main .today-widget')].map((e) => e.getBoundingClientRect().top + scrollY)));
+  ok(at.next < at.days && at.days < at.streak && at.streak < at.chores && at.ideas > lastCard, `the streak stands under your days, the ideas after every card ${JSON.stringify(at)}`);
+
   // Timeline (WCW-066): second card, your week over a strip that swipes sideways and opens near now.
   ok(first[1] === 'shifts', 'the Timeline sits under the next shared time');
   ok(await p.getByRole('heading', { name: 'Timeline' }).isVisible(), 'the card is called Timeline');

@@ -289,7 +289,7 @@ function Settings() {
         )}
         <Switch
           label={tr("Logging streak")}
-          description={tr("At the top of Today: days in a row with something logged, and the stamps they earn.")}
+          description={tr("On Today: days in a row with something logged, and the stamps they earn.")}
           value={p.logStreak}
           onChange={(on) => change({ logStreak: on })}
           labelPosition="start" labelSpacing="spread"

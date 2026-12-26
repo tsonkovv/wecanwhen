@@ -54,9 +54,13 @@ async function aNewStamp(b, opts, tag) {
   ok(await ticket.locator('[data-now]').getAttribute('data-mark') === 'logged' && /3 days in a row/.test(await says(ticket)), `${tag}: ticking a to-do off logs the day`);
   ok(/New stamp/.test(await says(ticket)), `${tag}: the third day brings a stamp, said on the ticket`);
   await p.waitForTimeout(300);
+  // The ticket stands under your days (WCW-250): the stamp waits until you see it.
+  ok(await p.evaluate(() => window.__bursts) === 0, `${tag}: nothing is celebrated out of view`);
+  await ticket.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+  await p.waitForTimeout(500);
   ok(await p.evaluate(() => window.__bursts) === (calm ? 0 : 1), `${tag}: ${calm ? 'nothing flies with less motion' : 'celebrated once'}`);
   ok((await kept(p)).includes('2026-12-24'), `${tag}: the day is kept on the device`);
-  if (SHOTS) { await p.waitForTimeout(1500); await p.evaluate(() => scrollTo(0, 0)); await p.screenshot({ path: `${SHOTS}/log-streak-${tag}.png` }); }
+  if (SHOTS) { await p.waitForTimeout(1500); await p.screenshot({ path: `${SHOTS}/log-streak-${tag}.png` }); }
 
   await tapTicket(ticket);
   const sheet = p.getByTestId('log-sheet');

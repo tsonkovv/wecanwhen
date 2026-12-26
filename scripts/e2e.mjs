@@ -57,7 +57,7 @@
  *  17. e2e/hold-menu.cjs Press and hold for an item's menu, three-dot button; tap, swipe and scroll unchanged
  *  18. e2e/swipe-rule.cjs One swipe rule on every list: right to left deletes, left to right Edit and More
  *  19. e2e/language.cjs  App languages: Settings → Language, no English flash on reload, Cyrillic font
- *  20. e2e/tab-bar.cjs   Tab bar: the tab you are on opens to show its name, fits at 320 px in every language
+ *  20. e2e/tab-bar.cjs   Tab bar: every tab shows its name, the highlight slides to the open one, fits at 320 px in every language
  *      e2e/install-demo.cjs Home Screen install, played: on the landing and in the app; steps, taps, reduced motion, 320 px
  *      e2e/install-aha.cjs  WCW-205: Home Screen only after an overlap/kept plan, each browser its own steps, Not now, offline Today (EN/CS)
  *  21. e2e/tips.cjs      Tips for hidden features: shown once beside the thing, tried counts, Tips page
@@ -186,7 +186,7 @@ console.log("\n▶ One swipe rule on every list");
 failed += (await run("e2e/swipe-rule.cjs")) ? 1 : 0;
 console.log("\n▶ App languages");
 failed += (await run("e2e/language.cjs")) ? 1 : 0;
-console.log("\n▶ Tab bar with expanding labels");
+console.log("\n▶ Tab bar with a name under every icon");
 failed += (await run("e2e/tab-bar.cjs")) ? 1 : 0;
 console.log("\n▶ Tips for hidden features");
 failed += (await run("e2e/tips.cjs")) ? 1 : 0;

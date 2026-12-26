@@ -1,8 +1,7 @@
-// Tab bar with expanding labels (WCW-104): on phones the tabs are icons and the one
-// you are on opens into a pill with its name; the name fits whole at 320 px in every
-// language, the others stay reachable by name, every target is at least 44 px, the
-// bar keeps its place above the page during a page change, and the side bar on wide
-// screens shows every name. The six tabs of a space (WCW-226) all show their names, in
+// Tab bar (WCW-104, WCW-250): on phones every tab says its name under its icon, whole at
+// 320 px in every language and apart from its neighbours, the highlight slides to the one
+// you tap, every target is at least 44 px, the bar keeps its place above the page during a
+// page change, and the side bar on wide screens shows every name too. The six tabs of a space (WCW-226) all show their names, in
 // view at once in every language, and the highlight slides to the one you tap.
 //   BASE_URL=http://localhost:3000 node e2e/tab-bar.cjs
 const { chromium } = require('playwright');
@@ -28,12 +27,19 @@ async function open(b, lang, viewport) {
 const measure = (p) => p.evaluate(() => {
   const tabs = [...document.querySelectorAll('.nav .tab')];
   const on = tabs.find((t) => t.getAttribute('aria-current') === 'page');
-  const name = on.querySelector('.tab-label > span');
-  const shown = tabs.filter((t) => t.querySelector('.tab-label > span').getBoundingClientRect().width > 1).length;
-  const targets = [...tabs, document.querySelector('.nav .add')].map((e) => e.getBoundingClientRect()).map((r) => Math.min(r.width, r.height));
+  // The words themselves, not their box: a name wider than its tab spills out of it without being "cut".
+  const words = tabs.map((t) => { const r = document.createRange(); r.selectNodeContents(t.querySelector('.tab-label')); return r.getBoundingClientRect(); });
+  const boxes = tabs.map((t) => t.getBoundingClientRect());
+  const add = document.querySelector('.nav .add').getBoundingClientRect();
+  const targets = [...boxes, add].map((r) => Math.min(r.width, r.height));
   const bar = document.querySelector('.nav').getBoundingClientRect();
-  const last = document.querySelector('.nav li:last-child').getBoundingClientRect();
-  return { name: name.textContent, whole: name.scrollWidth <= name.clientWidth, shown, smallest: Math.min(...targets), inside: last.right <= bar.right };
+  return {
+    name: on.querySelector('.tab-label').textContent,
+    whole: words.every((w, i) => w.width > 1 && w.left >= boxes[i].left - 0.5 && w.right <= boxes[i].right + 0.5 && w.bottom <= bar.bottom),
+    gap: Math.min(...words.slice(1).map((w, i) => w.left - words[i].right)),
+    lit: tabs.filter((t) => getComputedStyle(t.querySelector('.nav-pill')).opacity === '1').length,
+    smallest: Math.min(...targets), inside: boxes[boxes.length - 1].right <= bar.right,
+  };
 });
 
 (async () => {
@@ -48,10 +54,10 @@ const measure = (p) => p.evaluate(() => {
       await p.waitForFunction((i) => document.querySelectorAll('.nav .tab')[i].getAttribute('aria-current') === 'page', i);
       await p.waitForTimeout(500);
       const m = await measure(p);
-      ok(m.whole && m.shown === 1 && m.smallest >= 44 && m.inside, `${lang} 320 px: "${m.name}" shown whole, the others icons only, targets ≥ 44 px (${m.smallest})`);
+      ok(m.whole && m.gap >= 3 && m.lit === 1 && m.smallest >= 44 && m.inside, `${lang} 320 px: on "${m.name}" all four names are whole and apart (${m.gap.toFixed(1)} px), one is lit, targets ≥ 44 px ${JSON.stringify(m)}`);
     }
     if (lang === 'en') {
-      // Folded names still name their links for screen readers and tests.
+      // The names name their links for screen readers and tests.
       const nav = p.getByRole('navigation', { name: 'Main' });
       for (const n of ['Today', 'Calendar', 'Spaces', 'Budget']) ok(await nav.getByRole('link', { name: n }).count() === 1, `link "${n}" keeps its name`);
       // During a page change the bar is its own layer, kept above the page.
@@ -111,13 +117,16 @@ const measure = (p) => p.evaluate(() => {
     await p.emulateMedia({ reducedMotion: 'reduce' });
     await p.locator('.nav .tab').nth(1).click();
     await p.waitForFunction(() => document.querySelectorAll('.nav .tab')[1].getAttribute('aria-current') === 'page');
-    // "At once" = whole well inside 150 ms; the animated pill takes 310 ms (--duration-medium-min). A fixed
-    // 40 ms wait failed about half the time on a fresh route render (label still being laid out), so
-    // poll for up to 150 ms instead.
-    const t0 = Date.now();
-    await p.waitForFunction(() => { const s = document.querySelectorAll('.nav .tab')[1].querySelector('.tab-label > span'); return s.scrollWidth <= s.clientWidth && s.clientWidth > 1; }, null, { timeout: 150, polling: 'raf' }).catch(() => {});
+    ok(await p.locator('.nav[data-sliding]').count() === 0, 'reduced motion: the highlight is simply there');
     const m = await measure(p);
-    ok(m.name === 'Calendar' && m.whole && m.shown === 1, `reduced motion: the pill opens at once (${Date.now() - t0} ms) ${JSON.stringify(m)}`);
+    ok(m.name === 'Calendar' && m.whole && m.lit === 1, `reduced motion: one tab is lit ${JSON.stringify(m)}`);
+    // With motion it slides, and hands over to the tab's own when it lands.
+    await p.emulateMedia({ reducedMotion: 'no-preference' });
+    await p.evaluate(() => { window.__slid = false; new MutationObserver(() => { if (document.querySelector('.nav').hasAttribute('data-sliding')) window.__slid = true; }).observe(document.querySelector('.nav'), { attributes: true }); });
+    await p.locator('.nav .tab').nth(3).click();
+    await p.waitForFunction(() => window.__slid);
+    await p.waitForFunction(() => !document.querySelector('.nav').hasAttribute('data-sliding'));
+    ok((await measure(p)).lit === 1, 'the highlight slides to the tab you tap');
     await ctx.close();
   }
 
@@ -125,7 +134,7 @@ const measure = (p) => p.evaluate(() => {
   {
     const { ctx, p } = await open(b, 'pl', { width: 1100, height: 800 });
     const m = await measure(p);
-    ok(m.shown === 4 && m.whole, 'side bar shows all four names');
+    ok(m.whole && m.lit === 1, 'side bar shows all four names');
     await ctx.close();
   }
 
