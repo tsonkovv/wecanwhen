@@ -224,6 +224,10 @@ describe("the day of a start picked for offered hours (WCW-251)", () => {
     ["an hour before a free day and a half", w("2026-12-31T18:00", "2027-01-02T00:00"), "17:00", "2026-12-31"],
     ["the morning in that day and a half", w("2026-12-31T18:00", "2027-01-02T00:00"), "09:00", "2027-01-01"],
   ] as const)("%s", (_, offered, from, iso) => expect(dayInside(offered, from)).toBe(iso));
+  it("two free days, the evening of the first suggested: its morning is offered too", () => {
+    const days = w("2026-12-30T06:00", "2027-01-01T00:00"), at = new Date("2026-12-30T18:00").getTime();
+    expect([dayInside(days, "10:00", at), dayInside(days, "00:30", at)]).toEqual(["2026-12-30", "2026-12-30"]);
+  });
 });
 
 describe("when a plan may end (WCW-251)", () => {

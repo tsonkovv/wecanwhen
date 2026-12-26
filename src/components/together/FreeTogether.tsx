@@ -633,12 +633,12 @@ function Linked({ t, code, now }: { t: Together; code: string; now: number }) {
   const [me] = useState(savedName);
   const [preview] = useState(isPreview);
   const inLink = t.people.some((p) => sameName(p.name, me));
-  const [view, setView] = useState<"answer" | "add" | "edit" | "result">((inLink || leftResult === code) && !preview ? "result" : "answer");
+  // The answer or the changed times made on this phone that hadn't gone back when this screen began: nobody else has them (WCW-251).
+  const [unsent, setUnsent] = useState(() => { const m = madeHere(code); return m && !m.went && t.people.length > 1 ? code : ""; });
+  const [view, setView] = useState<"answer" | "add" | "edit" | "result">((inLink || unsent || leftResult === code) && !preview ? "result" : "answer");
   const [reveal, setReveal] = useState(false);
   // How this very link left the phone, if it did: kept here, so looking at the times again doesn't forget it (WCW-248).
   const [went, setWent] = useState<{ code: string; how: Went } | null>(() => { const m = madeHere(code); return m?.went ? { code, how: m.went } : null; });
-  // The answer or the changed times made on this phone that hadn't gone back when this screen began: nobody else has them (WCW-251).
-  const [unsent, setUnsent] = useState(() => { const m = madeHere(code); return m && !m.went && t.people.length > 1 ? code : ""; });
   useEffect(() => {
     if (!inLink && !preview) countStep("link_opened");
   }, [inLink, preview]);
