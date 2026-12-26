@@ -17,8 +17,10 @@ export type Verdict =
   | "unanimous"
   /** Won by a single vote. */
   | "close"
-  /** The winner had no more votes than another answer: a person broke the tie. */
+  /** The winner had as many votes as another answer: a person broke the tie. */
   | "tie"
+  /** Another answer has more: somebody picked the smaller one, or votes came in after it was closed (WCW-251). */
+  | "behind"
   /** Nobody voted; someone simply decided. */
   | "picked"
   /** A clear win by two or more. */
@@ -58,7 +60,8 @@ export function pollResult(p: ResultPoll, maxRows = 4): PollResult | null {
   const voters = new Set(p.options.flatMap((o) => o.votes)).size;
   let verdict: Verdict;
   if (winner.count === 0) verdict = "picked";
-  else if (winner.count <= runnerUp) verdict = "tie";
+  else if (winner.count === runnerUp) verdict = "tie";
+  else if (winner.count < runnerUp) verdict = "behind";
   else if (voters >= 2 && winner.count === voters) verdict = "unanimous";
   else if (winner.count - runnerUp === 1 && runnerUp > 0) verdict = "close";
   else verdict = "clear";

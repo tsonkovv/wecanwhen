@@ -285,6 +285,9 @@ const BELONGS: Record<string, [string, string]> = {
   events: ["from_poll_id", "polls"], polls: ["event_id", "events"], poll_options: ["poll_id", "polls"], poll_votes: ["option_id", "poll_options"], event_responses: ["event_id", "events"], expense_thanks: ["expense_id", "expenses"],
 };
 
+/** Columns that are emptied when what they point at is deleted; every other row in BELONGS goes with it. */
+const EMPTIED: [string, string, string][] = [["events", "from_poll_id", "polls"], ["polls", "event_id", "events"], ["polls", "confirmed_option_id", "poll_options"]];
+
 /** Just enough of supabase-js for sync.ts: tables in memory, the foreign keys of polls and plans enforced. */
 class FakeDb {
   tables: Record<string, Row[]> = {};
@@ -348,11 +351,19 @@ class FakeDb {
       }
       case "delete": {
         const found = t.filter(match);
-        this.tables[q.table] = t.filter((r) => !found.includes(r));
+        this.drop(q.table, found);
         return { data: found, error: null, status: 200 };
       }
     }
     return { data: null, error: null, status: 200 };
+  }
+  /** Deletes rows, and does with what points at them what the schema says (on delete set null, on delete cascade). */
+  drop(table: string, gone: Row[]) {
+    if (!gone.length) return;
+    this.tables[table] = this.rows(table).filter((r) => !gone.includes(r));
+    const at = (column: string) => (r: Row) => gone.some((x) => x.id !== undefined && x.id === r[column]);
+    for (const [child, column, parent] of EMPTIED) if (parent === table) for (const r of this.rows(child).filter(at(column))) r[column] = null;
+    for (const [child, [column, parent]] of Object.entries(BELONGS)) if (parent === table && !EMPTIED.some(([c, k]) => c === child && k === column)) this.drop(child, this.rows(child).filter(at(column)));
   }
 }
 
@@ -639,6 +650,126 @@ describe("sync engine (WCW-036)", () => {
     store.actions.put("polls", { ...store.getState().polls[0], question: "Dinner on Friday?" });
     await backOnline();
     expect(db.rows("polls")).toMatchObject([{ question: "Dinner on Friday?", confirmed_option_id: pizza.id }]);
+  });
+
+  /** "Dinner?" closed on Friday, and up. */
+  async function closedOnFriday() {
+    await boot(linked());
+    const start = Date.parse("2026-12-18T18:00:00Z"), day = 86_400_000, hour = 3_600_000;
+    const pollId = store.actions.addPoll(S, "Dinner?", [{ label: "Fri", start, end: start + hour }, { label: "Sat", start: start + day, end: start + day + hour }]);
+    const [fri, sat] = store.getState().polls[0].options;
+    store.actions.toggleVote(pollId, fri.id, "me");
+    store.actions.confirmPoll(pollId, fri.id);
+    await sync.syncNow();
+    return { pollId, fri, sat };
+  }
+  const dinners = () => [store.getState().events.map((e) => new Date(e.start).getUTCDate()), db.rows("events").map((e) => new Date(e.starts_at as string).getUTCDate())];
+
+  it("a plan deleted by mistake and brought back is the poll's plan again, and goes when the poll is opened (WCW-251)", async () => {
+    const { pollId, fri } = await closedOnFriday();
+    const plan = store.getState().events[0];
+    store.actions.deleteEvent(plan.id);
+    await sync.syncNow();
+    expect(store.getState().polls[0].eventId).toBeUndefined(); // the database forgets the link with the plan
+    store.actions.restore("events", plan);
+    await sync.syncNow();
+    expect([db.rows("polls")[0].event_id, store.getState().polls[0].eventId]).toEqual([plan.id, plan.id]);
+
+    const back = store.actions.reopenPoll(pollId)!;
+    await sync.syncNow();
+    expect(dinners()).toEqual([[], []]);
+    back();
+    await sync.syncNow();
+    expect(dinners()).toEqual([[18], [18]]);
+    expect(db.rows("polls")).toMatchObject([{ confirmed_option_id: fri.id, event_id: plan.id }]);
+  });
+
+  it("two phones closed the poll at once: opening it takes both plans away, for everyone, and Undo brings both back (WCW-251)", async () => {
+    const { pollId, sat } = await closedOnFriday();
+    db.rows("events").push({ ...db.rows("events")[0], id: X, starts_at: new Date(sat.start!).toISOString(), ends_at: new Date(sat.end!).toISOString() });
+    await sync.syncNow();
+    expect(dinners()).toEqual([[18, 19], [18, 19]]);
+    const linkedTo = store.getState().polls[0].eventId;
+    const back = store.actions.reopenPoll(pollId)!;
+    await sync.syncNow();
+    expect(dinners()).toEqual([[], []]);
+    back();
+    await sync.syncNow();
+    expect(dinners().map((x) => x.sort())).toEqual([[18, 19], [18, 19]]);
+    expect(db.rows("polls")[0].event_id).toBe(linkedTo);
+  });
+
+  it("opened again and closed with another day offline: the poll has its new plan, on every phone (WCW-251)", async () => {
+    const { pollId, sat } = await closedOnFriday();
+    online(false);
+    store.actions.reopenPoll(pollId);
+    store.actions.confirmPoll(pollId, sat.id);
+    const eventId = store.getState().polls[0].eventId;
+    await backOnline();
+    expect(db.rows("polls")).toMatchObject([{ confirmed_option_id: sat.id, event_id: eventId }]);
+    expect(store.getState().polls[0]).toMatchObject({ confirmedOptionId: sat.id, eventId });
+    expect(dinners()).toEqual([[19], [19]]);
+    store.actions.reopenPoll(pollId);
+    await sync.syncNow();
+    expect(dinners()).toEqual([[], []]);
+  });
+
+  it("the poll goes up and its plan only a while later: they still find each other (WCW-251)", async () => {
+    const { pollId, sat } = await closedOnFriday();
+    store.actions.reopenPoll(pollId);
+    store.actions.confirmPoll(pollId, sat.id);
+    const eventId = store.getState().polls[0].eventId;
+    let tries = 0;
+    db.hook = (c) => (c.table === "events" && c.action === "upsert" && ++tries === 1 ? { error: { message: "busy" }, status: 503 } : undefined);
+    await sync.syncNow();
+    await sync.syncNow(); // it waits before the next try, and downloads meanwhile
+    expect(tries).toBe(1);
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(db.rows("polls")).toMatchObject([{ confirmed_option_id: sat.id, event_id: eventId }]);
+    expect(store.getState().polls[0].eventId).toBe(eventId);
+  });
+
+  it("a plan on another day than the poll was closed with is not taken for its plan (WCW-251)", async () => {
+    const { sat } = await closedOnFriday();
+    db.rows("events").push({ ...db.rows("events")[0], id: X, starts_at: new Date(sat.start!).toISOString(), ends_at: new Date(sat.end!).toISOString() });
+    db.rows("polls")[0].event_id = null;
+    await sync.syncNow();
+    store.actions.answerEvent(X, "me", "going");
+    await sync.syncNow();
+    expect(db.rows("polls")[0].event_id).toBeNull();
+  });
+
+  it.each([["taken out", [1]], ["reworded", [0, 1]]])("an answer %s offline while somebody closes the poll with it: it stays closed with it (WCW-251)", async (_, left) => {
+    await boot(linked());
+    const pollId = store.actions.addPoll(S, "Dinner?", [{ label: "Fri" }, { label: "Sat" }, { label: "Sun" }]);
+    await sync.syncNow();
+    const [fri, sat, sun] = store.getState().polls[0].options;
+    db.rows("poll_votes").push({ space_id: S, option_id: fri.id, member_id: JAMIE });
+    online(false);
+    store.actions.editPoll(pollId, "Dinner?", [...(left.includes(0) ? [{ from: fri.id, label: "Friday evening" }] : []), { from: sat.id, label: "Sat" }, { label: "Mon" }]);
+    db.rows("polls")[0].confirmed_option_id = fri.id;
+    await backOnline();
+    expect(db.rows("polls")[0].confirmed_option_id).toBe(fri.id);
+    expect(store.getState().polls[0].confirmedOptionId).toBe(fri.id);
+    expect(db.rows("poll_votes")).toMatchObject([{ option_id: fri.id, member_id: JAMIE }]);
+    expect(db.rows("poll_options").some((o) => o.id === sun.id)).toBe(false); // the rest of the edit counts
+    expect(db.rows("poll_options").map((o) => o.label).sort()).toEqual(["Fri", ...(left.includes(0) ? ["Friday evening"] : []), "Mon", "Sat"]);
+  });
+
+  it("a poll opened again after its closing date has none, also for the vote link, and Undo puts it back (WCW-251)", async () => {
+    await boot(linked());
+    const pollId = store.actions.addPoll(S, "Dinner?", [{ label: "Pizza" }, { label: "Ramen" }], "2026-12-12");
+    store.actions.confirmPoll(pollId, store.getState().polls[0].options[0].id);
+    await sync.syncNow();
+    expect(db.rows("polls")[0].closes_on).toBe("2026-12-12");
+    const back = store.actions.reopenPoll(pollId)!;
+    await sync.syncNow();
+    expect(db.rows("polls")).toMatchObject([{ closes_on: null, confirmed_option_id: null }]);
+    expect(store.getState().polls[0].deadline).toBeUndefined();
+    back();
+    await sync.syncNow();
+    expect(db.rows("polls")[0]).toMatchObject({ closes_on: "2026-12-12" });
+    expect(store.getState().polls[0].deadline).toBe("2026-12-12");
   });
 
   it("a changed poll drops reworded options from the database; hidden goes up only when on (WCW-069)", async () => {
