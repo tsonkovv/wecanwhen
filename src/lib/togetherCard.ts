@@ -6,7 +6,7 @@
  * where to find your own. Never shows anything the link doesn't already hold.
  */
 import { PARTS, daysOf, rankIdeas, sharedBlocks, verdict, type Together } from "./domain/together";
-import { dayMonth, namesLine, topWindows, verdictText, weekdayShort, windowLabel } from "./together";
+import { dayMonth, isThisWeek, namesLine, topWindows, verdictText, weekdayShort, windowLabel } from "./together";
 import { formatLocale, msg, tr } from "./i18n";
 
 export type CardShape = "story" | "square";
@@ -110,7 +110,7 @@ export async function drawCard(t: Together, opts: { shape: CardShape; dark: bool
   const headSize = story ? 112 : 84;
   ctx.font = `800 ${headSize}px ${display}`;
   ctx.fillStyle = p.ink;
-  const lines = wrap(ctx, verdictText(v, t.span), W - pad * 2);
+  const lines = wrap(ctx, verdictText(v, isThisWeek(t, Date.now())), W - pad * 2);
   y += story ? 60 : 36;
   for (const line of lines) {
     y += headSize * 1.05;

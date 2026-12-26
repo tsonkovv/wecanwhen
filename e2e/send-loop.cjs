@@ -16,7 +16,7 @@ const LOCALE = { en: 'en-GB', cs: 'cs-CZ', pl: 'pl-PL', uk: 'uk-UA', bg: 'bg-BG'
 const dictOf = (l) => (l === 'en' ? {} : require(`../src/lib/i18n/messages/${l}.json`));
 
 async function phone(b, lang, [width, height] = [390, 664], more = {}) {
-  const ctx = await quiet(b, { ...devices['iPhone 13'], viewport: { width, height }, locale: LOCALE[lang], timezoneId: 'Europe/Prague', ...more });
+  const ctx = await quiet(b, { ...devices['iPhone 13'], viewport: { width, height }, locale: LOCALE[lang], timezoneId: 'Europe/Prague', ...more }, { early: true });
   await ctx.grantPermissions(['clipboard-read', 'clipboard-write']);
   // Counters never reach a real project; a look at PostHog has its own suite.
   const counts = [];
@@ -93,8 +93,8 @@ async function answer(P, link, name, cells = [6, 14]) {
     const backLink = await linkBox(P).inputValue();
     if (has) {
       await button(P, 'Copy').click();
-      await P.p.getByText(P.t('Link copied.')).waitFor();
-      ok(!(await P.p.getByText(P.t('{who} can’t see this until you send it back.', { who: 'Ana' })).count()), `${tag}: once it is sent the reminder is gone`);
+      await P.p.getByText(P.t('Link copied. Paste it into your chat.')).waitFor();
+      ok(!(await P.p.getByText(P.t('{who} can’t see this until you send it back.', { who: 'Ana' })).count()), `${tag}: once it is copied the reminder makes way for what is left: paste it`);
     }
 
     // The sender opens what came back: straight to the result, nobody left to send it to first.

@@ -13,8 +13,10 @@ export interface SentLink {
   code: string;
   /** first day, span and sender: an answered link keeps these, so it matches */
   key: string;
-  /** when it was shared (ms) */
+  /** when it was shared, or copied (ms) */
   at: number;
+  /** only copied so far: whether it was pasted anywhere, this phone can't know (WCW-248) */
+  copied?: true;
   /** last day the link asks about, "YYYY-MM-DD" */
   until: string;
   /** set once the sender has seen an answer */
@@ -31,19 +33,29 @@ export function linkKey(t: Pick<Together, "week" | "span" | "people">): string {
 
 export const lastDay = (t: Pick<Together, "week" | "span">) => daysOf(t).slice(-1)[0];
 
-/** Remember a link that was just shared. Re-sharing the same link keeps its first time. */
-export function rememberSent(list: SentLink[], t: Together, code: string, now: number): SentLink[] {
+/** How a link left this phone: through the share sheet, or only onto the clipboard. */
+export type Went = "shared" | "copied";
+
+/**
+ * Remember a link that was just shared or copied. Re-sharing the same link keeps its first time,
+ * except that a copied one counts as sent from its first share on; a sent one that is copied stays sent.
+ */
+export function rememberSent(list: SentLink[], t: Together, code: string, now: number, how: Went = "shared"): SentLink[] {
   const key = linkKey(t);
   const old = list.find((s) => s.key === key);
-  const entry: SentLink = old ? { ...old, code, until: lastDay(t) } : { code, key, at: now, until: lastDay(t) };
+  const { copied, ...rest } = old ?? { code, key, at: now, until: lastDay(t), copied: true as const };
+  const entry: SentLink = { ...rest, ...(copied && how === "shared" ? { at: now } : {}), ...(copied && how === "copied" ? { copied } : {}), code: old?.answeredAt && t.people.length < 2 ? old.code : code, until: lastDay(t) };
   return [entry, ...list.filter((s) => s.key !== key)].slice(0, MAX_KEPT);
 }
 
-/** Opening a link with someone else's answer in it settles the wait for that link. */
-export function markAnswered(list: SentLink[], t: Together, now: number): SentLink[] {
+/**
+ * Opening a link with someone else's answer in it settles the wait for that link. The answers are only
+ * in the link that came back, so "See our overlap" opens that one, not the one that went out (WCW-248).
+ */
+export function markAnswered(list: SentLink[], t: Together, code: string, now: number): SentLink[] {
   if (t.people.length < 2) return list;
   const key = linkKey(t);
-  return list.map((s) => (s.key === key && !s.answeredAt ? { ...s, answeredAt: now } : s));
+  return list.map((s) => (s.key === key ? { ...s, code, answeredAt: s.answeredAt ?? now } : s));
 }
 
 export const forget = (list: SentLink[], key: string) => list.filter((s) => s.key !== key);

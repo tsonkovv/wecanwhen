@@ -984,8 +984,8 @@ async function apply(c: SupabaseClient, op: Op) {
       // an event still waiting to upload can't be pointed at yet: the event's upload sets the link
       const eventPending = poll.event_id !== null && queue.some((q) => q.kind === "event" && q.id === poll.event_id && q.op === "put");
       check(await c.from("polls").update({
-        question: poll.question, closes_on: poll.closes_on, confirmed_option_id: poll.confirmed_option_id,
-        ...(eventPending ? {} : { event_id: poll.event_id }),
+        question: poll.question, closes_on: poll.closes_on,
+        ...(op.undecided ? {} : { confirmed_option_id: poll.confirmed_option_id, ...(eventPending ? {} : { event_id: poll.event_id }) }),
       }).eq("id", poll.id));
       const ids = options.map((o) => o.id);
       if (!ids.length) break;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseQuickPlan, removeSpans } from "./quickEntry";
+import { dayOf, parseQuickPlan, parseQuickTask, removeSpans } from "./quickEntry";
 
 // Monday 14 December 2026
 const TODAY = "2026-12-14";
@@ -45,6 +45,21 @@ describe("parseQuickPlan", () => {
     expect(p("Call 6pm", "12:00").date).toBe(TODAY);
     expect(p("Call 9am", "12:00").date).toBe("2026-12-15");
   });
+  it("a time alone doesn't move the day you are on (WCW-247)", () => {
+    expect(dayOf(p("Cinema 19:00-21:00"), "2026-12-30", TODAY)).toBe("2026-12-30");
+    expect(dayOf(p("Call 9am", "12:00"), "2026-12-30", TODAY)).toBe("2026-12-30");
+    expect(dayOf(p("Cinema 19:00-21:00"), undefined, TODAY)).toBe(TODAY);
+    // A day in the name does, "tonight" included.
+    expect(dayOf(p("Cinema Fri 19:00"), "2026-12-30", TODAY)).toBe("2026-12-18");
+    expect(dayOf(p("Cinema tonight"), "2026-12-30", TODAY)).toBe(TODAY);
+    expect(dayOf(p("Cinema"), "2026-12-30", TODAY)).toBe("2026-12-30");
+    expect(dayOf(p("Cinema"), undefined, TODAY)).toBeUndefined();
+    expect(dayOf(p("Call 9am", "12:00"), TODAY, TODAY)).toBe("2026-12-15"); // today at noon: 9:00 is tomorrow
+    const task = (line: string) => { const q = parseQuickTask(line, TODAY, "08:00", [], true); return dayOf({ date: q.due, dateGuessed: q.dueGuessed }, "2026-12-30", TODAY); };
+    expect(task("Vet 9am")).toBe("2026-12-30");
+    expect(task("Vet Tue 9am")).toBe("2026-12-15");
+    expect(task("Bins every Tue 9am")).toBe("2026-12-15");
+  });
   it("reads dates, day first, rolling into next year", () => {
     expect(p("Party 24/12").date).toBe("2026-12-24");
     expect(p("Party 24.12.").date).toBe("2026-12-24");
@@ -87,7 +102,6 @@ describe("usualSlot", () => {
   });
 });
 
-import { parseQuickTask } from "./quickEntry";
 const people = [{ id: "me", name: "Alex" }, { id: "s", name: "Sam Novak" }, { id: "m", name: "Mark" }];
 const t = (line: string, withTime = false) => parseQuickTask(line, TODAY, "08:00", people, withTime);
 describe("parseQuickTask", () => {

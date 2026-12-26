@@ -29,7 +29,9 @@ const data = (p) => p.evaluate(() => JSON.parse(localStorage.getItem('wcw-data-v
   const card = p.locator('.ic').filter({ hasText: 'Weekend dinner?' }).first();
   ok(!(await card.getByRole('button', { name: /^Share the result/ }).count()), 'an open poll has no result to share');
 
-  await card.getByRole('button', { name: /^Confirm/ }).first().click();
+  await card.getByRole('button', { name: 'Close poll', exact: true }).click();
+  // One of the five hasn't voted, so it asks first (WCW-248).
+  await p.getByRole('alertdialog').getByRole('button', { name: 'Close poll' }).click();
   await card.getByRole('button', { name: /^Share the result/ }).click();
   const sheet = p.getByRole('dialog').filter({ has: p.getByRole('heading', { name: 'Share the result' }) });
   const img = sheet.locator('.poll-card-preview img');

@@ -41,9 +41,9 @@ export function chipBlocks(days: string[], chip: AnswerChip): number[] {
   return out;
 }
 
-/** Chips worth offering for these days: on a weekends-only link "The weekend" says nothing. */
-export function chipsFor(days: string[]): AnswerChip[] {
-  return ANSWER_CHIPS.filter((c) => chipBlocks(days, c).length > 0 && !(c === "weekend" && days.every(isWeekend)));
+/** Chips worth offering for these days: on a weekends-only link "The weekend" says nothing, and one whose times are all `ended` neither (WCW-247). */
+export function chipsFor(days: string[], ended: boolean[] = []): AnswerChip[] {
+  return ANSWER_CHIPS.filter((c) => chipBlocks(days, c).some((i) => !ended[i]) && !(c === "weekend" && days.every(isWeekend)));
 }
 
 /** The free blocks the picked chips give, on top of exact taps made in the grid. */

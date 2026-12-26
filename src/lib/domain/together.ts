@@ -93,6 +93,17 @@ export const blocksOf = (t: Pick<Together, "week" | "span">) => daysOf(t).length
 /** True when day `b` follows day `a` on the calendar with no day between (a weekend gap breaks a window). */
 export const nextDayOf = (a: string, b: string) => plusDays(a, 1) === b;
 
+/**
+ * What someone marked, kept per day (WCW-247): looking at Weekends and going back to 1 week
+ * loses nothing, and a link still holds only the days of the range it was made for.
+ */
+export type DayMarks = Record<string, boolean[]>;
+export const marksOf = (marks: DayMarks, days: string[]): boolean[] => days.flatMap((d) => PARTS.map((_, k) => !!marks[d]?.[k]));
+export const withMarks = (marks: DayMarks, days: string[], free: boolean[]): DayMarks => ({
+  ...marks,
+  ...Object.fromEntries(days.map((d, i) => [d, free.slice(i * PARTS.length, (i + 1) * PARTS.length)])),
+});
+
 // Control characters, and invisible ones that let a link show a blank name or text in reversed
 // order (WCW-208). U+200D stays: emoji such as families are built with it.
 const HIDDEN = /[\u0000-\u001f\u007f-\u009f\u00ad\u061c\u200b\u200e\u200f\u2028-\u202e\u2060-\u206f\ufeff]/g;
@@ -303,14 +314,14 @@ export interface Verdict {
 
 /**
  * The card's one-line verdict. Pure: day names are added by the caller.
- * Zero overlap is a result too, and the most shareable one.
+ * No overlap is a result too: the screen goes on from it to other days (WCW-248).
  */
 export function verdict(people: Person[], days?: string[]): Verdict {
   if (people.length < 2) return { kind: "solo", headline: "Waiting for the others", count: 0 };
   const shared = sharedBlocks(people);
   const ws = windows(shared, days);
   const total = shared.filter(Boolean).length;
-  if (total === 0) return { kind: "none", headline: "Zero overlap. Send help.", count: 0 };
+  if (total === 0) return { kind: "none", headline: "No time together", count: 0 };
   const best = [...ws].sort((a, b) => b.blocks - a.blocks || a.first - b.first)[0];
   if (total >= Math.ceil(shared.length * 6 / 7)) return { kind: "all-week", headline: "Free all week. Suspicious.", count: total, best };
   const late = shared.filter((f, i) => f && partOf(i) === "late night").length;
@@ -337,10 +348,11 @@ const weekdayOf = (iso: string) => new Date(Date.UTC(+iso.slice(0, 4), +iso.slic
  * P0-1 recipient moment: a link running out gets a fresh one starting `from`, with only the
  * sender's own times, carried over by weekday (Tuesday evening stays Tuesday evening).
  * Answers from others are not carried: they answered about other dates.
+ * Whoever compares other days after "no time together" is the sender of the new link (WCW-248);
+ * `null` for somebody who isn't in it: the days alone.
  */
-export function extendTogether(t: Together, from: string): Together {
+export function extendTogether(t: Together, from: string, sender: Person | null | undefined = t.people[0]): Together {
   const oldDays = daysOf(t);
-  const sender = t.people[0];
   const next: Together = { v: 1, week: from, ...(t.span ? { span: t.span } : {}), people: [], ...(t.ideas?.length ? { ideas: t.ideas.slice() } : {}) };
   const free = daysOf(next).flatMap((d) => {
     const i = oldDays.findIndex((o) => weekdayOf(o) === weekdayOf(d));

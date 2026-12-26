@@ -22,6 +22,12 @@ export interface Op {
    */
   prune?: boolean;
   /**
+   * polls only: this change neither closed nor reopened it (a vote, a reworded question), so the upload
+   * leaves that alone. Somebody may have closed it meanwhile, and a vote from a phone that didn't know
+   * would open it again (WCW-248). Without it, as in changes from an older version, the upload says both.
+   */
+  undecided?: boolean;
+  /**
    * expenses only: this device put the cost on a budget line, or took it off one (WCW-227). Without
    * it the upload leaves the line alone, so a thank-you never undoes what someone else just sorted.
    */
@@ -110,6 +116,7 @@ export function diffState(prev: State, next: State): Op[] {
         kind, id: x.id, op: "put",
         ...(was ? { edit: true } : isCorrection ? { corrects: old[0].id } : {}),
         ...(kind === "poll" && was && droppedOption(was as never, x as never) ? { prune: true } : {}),
+        ...(kind === "poll" && was && decisionOf(was) === decisionOf(x) ? { undecided: true } : {}),
         ...(kind === "expense" && lineOf(was) !== lineOf(x) ? { sorted: true } : {}),
       });
     }
@@ -125,6 +132,9 @@ function droppedOption(before: { options: { id: string }[] }, after: { options: 
   const now = new Set(after.options.map((o) => o.id));
   return before.options.some((o) => !now.has(o.id));
 }
+
+/** What a poll was closed with, and the plan made of it. */
+const decisionOf = (x: object) => { const p = x as { confirmedOptionId?: string; eventId?: string }; return `${p.confirmedOptionId ?? ""}|${p.eventId ?? ""}`; };
 
 /** The budget line someone put a cost on. */
 const lineOf = (x: object | undefined) => (x as { category?: string } | undefined)?.category;
@@ -168,6 +178,7 @@ function follow(was: Op, o: Op): Op {
   // a poll edit still waiting to upload keeps its removals when a vote follows it
   const both: Op = { ...Object.fromEntries(LASTING.filter((f) => was[f]).map((f) => [f, was[f]])), ...o };
   if (was.op === "put" && !was.edit) delete both.edit; // new, and not up yet: a new name makes it no older
+  if (was.op === "put" && !was.undecided) delete both.undecided; // closed and then voted on, both still waiting: it is closed all the same
   return both;
 }
 

@@ -11,7 +11,7 @@ const SHOTS = process.env.SCREENSHOT_DIR || 'docs/screenshots';
 const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓', m); };
 
 async function ctxOf(b, opts) {
-  const ctx = await quiet(b, { ...opts, locale: 'en-GB', timezoneId: 'Europe/Prague' });
+  const ctx = await quiet(b, { ...opts, locale: 'en-GB', timezoneId: 'Europe/Prague' }, { early: true });
   // Copy and Send really reach the clipboard (the waiting card only starts once they do).
   await ctx.grantPermissions(['clipboard-read', 'clipboard-write']);
   const counts = [];

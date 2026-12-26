@@ -26,10 +26,32 @@ describe("togetherSent", () => {
     expect(b[0]).toMatchObject({ at: T0, code: "abc2" });
   });
 
+  it("a copied link is copied, not sent, until it goes through the share sheet (WCW-248)", () => {
+    const copied = rememberSent([], solo, "abc", T0, "copied");
+    expect(copied[0]).toMatchObject({ at: T0, copied: true });
+    // Copied once more: still copied, since the first time.
+    expect(rememberSent(copied, solo, "abc", T0 + 9_000, "copied")[0]).toMatchObject({ at: T0, copied: true });
+    // Shared now: sent, from now on.
+    const sent = rememberSent(copied, solo, "abc", T0 + 60_000, "shared");
+    expect(sent[0]).toMatchObject({ at: T0 + 60_000 });
+    expect(sent[0].copied).toBeUndefined();
+    // Copying a link that was sent doesn't take that back.
+    expect(rememberSent(sent, solo, "abc", T0 + 90_000, "copied")[0]).toEqual(sent[0]);
+    // It is kept, and one from before this version was "sent".
+    expect(readSent(JSON.stringify(copied))[0].copied).toBe(true);
+  });
+
   it("stops waiting once an answer is opened, and ignores the sender's own link", () => {
     const list = rememberSent([], solo, "abc", T0);
-    expect(markAnswered(list, solo, T0)).toEqual(list);
-    expect(waitingOn(markAnswered(list, both, T0 + 1), T0 + NUDGE_AFTER_MS, "2026-12-22")).toBeNull();
+    expect(markAnswered(list, solo, "abc", T0)).toEqual(list);
+    expect(waitingOn(markAnswered(list, both, "def", T0 + 1), T0 + NUDGE_AFTER_MS, "2026-12-22")).toBeNull();
+  });
+
+  it("an answered link is the one that came back, also after its first version is sent to one more person (WCW-248)", () => {
+    const answered = markAnswered(rememberSent([], solo, "abc", T0), both, "def", T0 + 1);
+    expect(answered[0]).toMatchObject({ code: "def", answeredAt: T0 + 1 });
+    expect(rememberSent(answered, solo, "abc", T0 + 2)[0].code).toBe("def");
+    expect(markAnswered(answered, both, "ghi", T0 + 3)[0]).toMatchObject({ code: "ghi", answeredAt: T0 + 1 });
   });
 
   it("forgets links whose week is over, and on request", () => {

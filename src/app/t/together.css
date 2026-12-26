@@ -66,6 +66,8 @@ button.ft-cell[aria-pressed="true"] {
 span.ft-cell { border: 1.5px solid transparent; background: var(--unknown); color: var(--text); }
 span.ft-cell.is-some { background: var(--lilac-soft); }
 span.ft-cell.is-shared { background: var(--shared); color: #2E1649; }
+/* Over already (WCW-247): it keeps its place in the day, and nothing about it invites a tap. */
+.ft-cell.is-over, button.ft-cell.is-over { border: 1.5px solid transparent; background: color-mix(in srgb, var(--unknown) 45%, transparent); cursor: default; transform: none; }
 .ft-cell:focus-visible, .ft-colhead:focus-visible, .ft-day:focus-visible { outline: 2px solid var(--violet); outline-offset: 2px; z-index: 1; }
 
 /* quick fills */
@@ -92,6 +94,8 @@ span.ft-cell.is-shared { background: var(--shared); color: #2E1649; }
 /* Each button keeps its label on one line; they stack when both don't fit. */
 .ft-cardbtns { display: flex; flex-wrap: wrap; gap: 8px; }
 .ft-cardbtns .btn { flex: 1 1 auto; white-space: nowrap; }
+/* What helps after "no time together": long words break onto a second line rather than off a 320 px phone. */
+.ft-next .btn { white-space: normal; }
 .ft-check { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 15px; color: var(--text); }
 .ft-check input { width: 20px; height: 20px; accent-color: var(--violet); }
 .ft-keep { margin-top: 8px; padding: 16px; border-radius: var(--radius); background: var(--lilac-soft); }

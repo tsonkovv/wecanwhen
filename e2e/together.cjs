@@ -12,7 +12,7 @@ const SHOTS = process.env.SCREENSHOT_DIR || 'docs/screenshots';
 const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓', m); };
 
 async function phone(b, opts = {}) {
-  const ctx = await quiet(b, { ...devices['iPhone 13'], ...opts });
+  const ctx = await quiet(b, { ...devices['iPhone 13'], ...opts }, { early: true });
   // Copy and Send really reach the clipboard (the waiting card only starts once they do).
   await ctx.grantPermissions(['clipboard-read', 'clipboard-write']);
   const p = await ctx.newPage();
@@ -97,8 +97,17 @@ const tap = (p, label) => p.getByRole('button', { name: label, exact: true }).cl
   ok(!(await peek.getByRole('heading', { name: 'Waiting on your link' }).count()), 'Get my link alone does not show Waiting on your link');
   await peek.close();
   await A.p.getByRole('button', { name: 'Copy', exact: true }).click();
-  await A.p.getByText('Link copied.').waitFor();
+  await A.p.getByText('Link copied. Paste it into your chat.').waitFor();
   await A.p.goto(B + '/t');
+  await A.p.getByRole('heading', { name: 'Your link is ready' }).waitFor();
+  ok(await A.p.getByText(/Copied just now\./).isVisible(), 'fresh /t shows the link that was copied, and says copied, not sent (WCW-248)');
+  // From here on it was sent, as through the share sheet (e2e/recover.cjs walks that).
+  await A.p.evaluate(() => {
+    const list = JSON.parse(localStorage.getItem('wcw-together-sent'));
+    delete list[0].copied;
+    localStorage.setItem('wcw-together-sent', JSON.stringify(list));
+  });
+  await A.p.reload();
   await A.p.getByRole('heading', { name: 'Waiting on your link' }).waitFor();
   ok(await A.p.getByText(/Sent just now\./).isVisible(), 'fresh /t shows the link it is waiting on');
   ok(!(await A.p.getByRole('button', { name: 'Nudge them' }).count()), 'no nudge in the first day');
@@ -229,8 +238,8 @@ const tap = (p, label) => p.getByRole('button', { name: label, exact: true }).cl
   await Z.p.getByRole('button', { name: 'Pick exact days instead' }).click();
   await Z.p.locator('button.ft-cell').nth(0).click();
   await Z.p.getByRole('button', { name: /show our overlap/i }).click();
-  await Z.p.getByRole('heading', { level: 1, name: 'Zero overlap. Send help.' }).waitFor();
-  ok(true, 'zero overlap gets its own verdict');
+  await Z.p.getByRole('heading', { level: 1, name: 'No time together this week' }).waitFor();
+  ok(true, 'no overlap gets its own verdict');
   await Z.p.waitForTimeout(800);
   await Z.p.screenshot({ path: path.join(SHOTS, 'together-5-zero-dark.png') });
 
