@@ -21,7 +21,7 @@
  *      e2e/sample-templates.cjs  WCW-204: example overlap, From my rota templates, ideas search (EN + CS, 320 px, dark)
  *      e2e/keep-overlap.cjs  Keep it in WeCanWhen keeps the result's overlap and best bet in Find time (sender + partner, EN + CS)
  *      e2e/share-lang.cjs    WCW-211: links and previews in the sender's language (/cs/t …), offline and 404 pages in Czech
- *   6. e2e/guide.cjs   first-run tour and What's new: spotlight, skip, replay, updates
+ *   6. e2e/guide.cjs   first-run tour and What's new: spotlight, skip, replay, updates, 320 px in five languages
  *   7. e2e/settings.cjs Settings: accent, text size, motion, clock, week start, features, start screen
  *      e2e/you.cjs      WCW-223: Today's Settings button, your circle, one group per screen, Costs off takes the Budget tab along
  *      e2e/glance.cjs   WCW-226: what today holds under the greeting, what's next per space, marks and the whole month in Calendar, times that aren't sure folded, settling up; 320 px in five languages

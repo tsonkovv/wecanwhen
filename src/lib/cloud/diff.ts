@@ -36,6 +36,8 @@ export interface Op {
    * new one comes. If the old one is gone, somebody deleted or corrected it meanwhile (WCW-234).
    */
   corrects?: string;
+  /** The account refused it before, and it gets another try (WCW-245). Until it goes up nobody else can see it, the same as while it was held back. */
+  again?: boolean;
   /**
    * Tells this change from an earlier or a later one to the same row, in every window of the app (WCW-233).
    * Later ones sort last. Changes left waiting by an older version have none.
@@ -44,7 +46,7 @@ export interface Op {
 }
 
 /** What a change still has to say when a newer one to the same row takes its place in the queue. */
-const LASTING = ["prune", "sorted", "corrects"] as const;
+const LASTING = ["prune", "sorted", "corrects", "again"] as const;
 
 export const COLLECTIONS: Record<ItemKind, keyof CloudData> = {
   event: "events",
@@ -225,6 +227,18 @@ export function mergePending(cloud: CloudData, local: State, queue: Op[]): Cloud
       }
     }
     (out as unknown as Record<string, unknown>)[key] = merged;
+  }
+
+  // What somebody who is on this device only said in plans and votes is here only too (WCW-245).
+  const people = new Set(queue.filter((o) => o.kind === "member" && o.op === "put").map((o) => o.id));
+  if (people.size) {
+    const events = new Map(local.events.map((e) => [e.id, e]));
+    out.events = out.events.map((e) => {
+      const said = Object.entries(events.get(e.id)?.rsvp ?? {}).filter(([id]) => people.has(id));
+      return said.length ? { ...e, rsvp: { ...e.rsvp, ...Object.fromEntries(said) } } : e;
+    });
+    const votes = new Map(local.polls.flatMap((p) => p.options.map((o) => [o.id, o.votes.filter((id) => people.has(id))])));
+    out.polls = out.polls.map((p) => (p.options.some((o) => votes.get(o.id)?.length) ? { ...p, options: p.options.map((o) => ({ ...o, votes: [...new Set([...o.votes, ...(votes.get(o.id) ?? [])])] })) } : p));
   }
   return out;
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { costTotals, newestFirst, spaceCurrency, standing, startsInKoruna } from "./costs";
+import { costTotals, newestFirst, spaceCurrency, splitBetween, standing, startsInKoruna } from "./costs";
 import { balances, splitEqually } from "./money";
 
 const c = (totalMinor: number, date: string, currency: "EUR" | "CZK" = "CZK") => ({ totalMinor, date, currency, spaceId: "a" });
@@ -12,6 +12,13 @@ describe("costTotals", () => {
     ]);
   });
   it("is empty without costs", () => expect(costTotals([], "2026-12")).toEqual([]));
+});
+
+describe("who a cost is split between until somebody says otherwise (WCW-245)", () => {
+  const me = { id: "me", account: true }, typed = { id: "petra" }, joined = { id: "petra-2", account: true };
+  it("is everybody, also somebody without an account", () => expect(splitBetween([me, typed, joined], "me", [])).toEqual(["me", "petra", "petra-2"]));
+  it("is me and whoever has no place in the account yet, while nobody else is there to see it", () => expect(splitBetween([me, typed], "me", ["petra"])).toEqual(["me", "petra"]));
+  it("leaves them out once somebody else is there, who would never see the cost", () => expect(splitBetween([me, joined, typed], "me", ["petra"])).toEqual(["me", "petra-2"]));
 });
 
 it("newest day first, the same day keeps its order", () => {

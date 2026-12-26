@@ -5,7 +5,7 @@
  * is marked yet. With an account it waits for the first sync, so it sees what's there.
  */
 import { useEffect } from "react";
-import { useSyncStatus } from "@/lib/cloud/sync";
+import { isUpToDate, useSyncStatus } from "@/lib/cloud/sync";
 import { todayISO } from "@/lib/dates";
 import { useProSpaces } from "@/lib/proSpaces";
 import { autofill } from "@/lib/rota";
@@ -21,7 +21,7 @@ export function RotaAutofill() {
   const s = useAppState();
   const sync = useSyncStatus();
   const pro = useProSpaces();
-  const ready = !!s && (!s.cloud || (sync.phase === "synced" && !!sync.lastSync));
+  const ready = !!s && (!s.cloud || isUpToDate(sync));
   useEffect(() => {
     const today = todayISO();
     if (!ready || ranOn === today) return;

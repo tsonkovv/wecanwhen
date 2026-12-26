@@ -10,7 +10,7 @@ import { enablePush, loadAskState, noteOpened, onNotifyMoment, permission, recor
 import { openTypes, withoutTag } from "@/lib/domain/notifyCentre";
 import { syncSleepQuiet } from "@/lib/notifySleep";
 import { getState, useAppState } from "@/lib/store";
-import { useSyncStatus } from "@/lib/cloud/sync";
+import { isUpToDate, useSyncStatus } from "@/lib/cloud/sync";
 import { msg, tr } from "@/lib/i18n";
 
 type SpotlightType = typeof import("./Spotlight").Spotlight;
@@ -71,7 +71,7 @@ export function NotifyAsk() {
   // visit, after the first sync (before it, this device may not have them yet).
   const state = useAppState();
   const sync = useSyncStatus();
-  const synced = signedIn && !!state && sync.phase === "synced" && !!sync.lastSync;
+  const synced = signedIn && !!state && isUpToDate(sync);
   useEffect(() => {
     if (!synced || sleepSynced) return;
     sleepSynced = true;

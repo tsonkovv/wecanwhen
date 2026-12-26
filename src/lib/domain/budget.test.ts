@@ -130,6 +130,9 @@ describe("a category made up while adding a cost (WCW-244)", () => {
   it("offers the usual ones the budget doesn't have, those that suit the space first", () => {
     expect(missingPresets(lines, "family")).toEqual(["rent", "bills", "kids", "eating", "transport", "fun"]);
     expect(missingPresets([], "couple").slice(0, 4)).toEqual(suggestedPresets("couple"));
+    // one it has under the usual name, typed by hand or renamed to it, isn't offered a second time
+    const czech = { fun: "Zábava", groceries: "Potraviny" } as Record<string, string>;
+    expect(missingPresets([{ name: "zabava" }, { name: "Potraviny", preset: "eating" }], "family", (p) => czech[p] ?? p)).toEqual(["rent", "bills", "kids", "transport"]);
   });
   it("typed out, a usual one is that one, in the language on screen", () => {
     const czech = { ...PRESET_NAME, fun: "Zábava" };

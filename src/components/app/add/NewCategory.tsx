@@ -24,6 +24,9 @@ export function readNew(typed: NewCategory, missing: readonly PresetId[]): NewCa
   return name ? { name, preset: typed.preset ?? presetNamed(name, missing, (p) => tr(PRESET_NAME[p])) } : null;
 }
 
+/** The usual ones there are to offer: none the budget has, and none that is called like one of its lines. */
+export const toOffer = (lines: readonly { preset?: PresetId; name?: string }[], kind: string) => missingPresets(lines, kind, (p) => tr(PRESET_NAME[p]));
+
 export const fullText = () => tr("A budget holds up to {n} categories. Change them under Edit.", { n: MAX_LINES });
 
 export function NewCategoryButton({ onPress }: { onPress: () => void }) {
@@ -47,7 +50,7 @@ export function NewCategoryField({ value, onChange, onClose, onEnter, lines, kin
   onClose: () => void;
   /** Return on the keyboard. Without it Return only puts the keyboard away: the rest of the form may not be filled in yet. */
   onEnter?: () => void;
-  lines: readonly { preset?: PresetId }[];
+  lines: readonly { preset?: PresetId; name?: string }[];
   /** The space's kind: its usual ones come first. */
   kind: string;
   /** What happens with it, once it has a name. */
@@ -55,7 +58,7 @@ export function NewCategoryField({ value, onChange, onClose, onEnter, lines, kin
   /** The button that adds it, where nothing else is saved with it. */
   end?: ReactNode;
 }) {
-  const missing = missingPresets(lines, kind);
+  const missing = toOffer(lines, kind);
   const isBlank = !value.name.trim();
   return (
     <VStack gap={2}>
@@ -65,7 +68,7 @@ export function NewCategoryField({ value, onChange, onClose, onEnter, lines, kin
         <IconButton label={tr("Remove {card}", { card: tr("New category") })} variant="ghost" icon={<Icon icon={glyph("x")} />} onClick={() => { haptic("tap"); onClose(); }} />
       </HStack>
       {isBlank && missing.length > 0 && <UsualCategories missing={missing} onPick={onChange} />}
-      {!isBlank && note && <Text type="supporting" color="secondary" textWrap="pretty">{note}</Text>}
+      {!isBlank && note && <Text type="supporting" color="secondary" role="status" textWrap="pretty">{note}</Text>}
     </VStack>
   );
 }
