@@ -29,6 +29,7 @@ import { SundayMinute } from "@/components/today/SundayMinute";
 import { WeeklyCard } from "@/components/today/WeeklyCard";
 import { InstallCard } from "@/components/today/InstallCard";
 import { LogStreak } from "@/components/today/LogStreak";
+import { RemindIdeas } from "@/components/today/TodayReminders";
 import { StreakRow } from "@/components/today/Streak";
 import { hasCompany, hasMarkedTime, spaceToFill } from "@/lib/inviteFirst";
 import { budgetSpace } from "@/components/app/budget/read";
@@ -146,6 +147,7 @@ export default function TodayPage() {
     );
   }
 
+  const streaks = <><LogStreak s={s} today={today} /><StreakRow s={s} now={now} today={today} /></>;
   return (
     <VStack gap={6}>
       <PageHeader
@@ -162,7 +164,6 @@ export default function TodayPage() {
           </HStack>
         }
       />
-      <LogStreak s={s} today={today} />
       <SpaceFilter s={s} />
       {/* A failed renewal, for the person who pays only (WCW-D117). */}
       <PaymentProblems />
@@ -175,7 +176,6 @@ export default function TodayPage() {
         <>
           <RescuePrompt s={s} now={now} />
           <WeeklyCard s={s} now={now} today={today} />
-          <StreakRow s={s} now={now} today={today} />
         </>
       ) : (
         <>
@@ -183,7 +183,6 @@ export default function TodayPage() {
           <KeptPrompt s={s} now={now} today={today} />
           <RescuePrompt s={s} now={now} />
           <SundayMinute s={s} now={now} today={today} />
-          <StreakRow s={s} now={now} today={today} />
         </>
       )}
       <VStack gap={6} ref={cards}>
@@ -193,9 +192,12 @@ export default function TodayPage() {
           <TodayWidget w={w} ctx={ctx} />
           {/* WCW-205: the Home Screen, right under the first card (the time together it keeps close), and only after an overlap or a plan from one. */}
           {i === 0 && <InstallCard />}
+          {/* Your streaks come after the time together and your own days, not in front of them (WCW-250). */}
+          {i === Math.min(1, shown.length - 1) && streaks}
         </Fragment>
       ))}
-      {shown.length === 0 && <InstallCard />}
+      {shown.length === 0 && <><InstallCard />{streaks}</>}
+      {shown.includes("reminders") && <RemindIdeas s={s} />}
       </VStack>
 
       <VStack gap={3} className="today-arrange" ref={foot}>

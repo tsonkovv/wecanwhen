@@ -2,7 +2,8 @@
 /**
  * Long-term reminders on Today (WCW-224): only the ones whose time has come, with their box to
  * tick. While all of them rest there is nothing here, which is the point of putting them away.
- * Until there is a first one, a single row says what this is for, with ideas to tap.
+ * Until there is a first one, a single row says what this is for, with ideas to tap: a suggestion,
+ * so it stands after everything that is already yours (WCW-250).
  */
 import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
@@ -40,11 +41,11 @@ export function TodayReminders({ s, today }: { s: State; today: string }) {
       </VStack>
     );
   }
-  return <Start s={s} />;
+  return null;
 }
 
 /** The first ideas, for someone already using the app who has none yet. Put away, it stays away. */
-function Start({ s }: { s: State }) {
+export function RemindIdeas({ s }: { s: State }) {
   const { remindIdeasOff } = usePrefs();
   const undo = useUndoToast();
   if (remindIdeasOff || !hasMarkedTime(s.availability, ME) || s.tasks.some((t) => remindOf(t))) return null;
