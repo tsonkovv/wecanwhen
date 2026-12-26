@@ -626,6 +626,47 @@ describe("closing a poll and opening it again (WCW-251)", () => {
     expect([poll().confirmedOptionId, plans()]).toEqual([pizza.id, []]);
   });
 
+  it("Undo of opening it brings no plan back without its poll, or without the answer it was closed with", async () => {
+    const { actions, getState, id, fri, plans } = await setup();
+    actions.confirmPoll(id, fri.id);
+    const back = actions.reopenPoll(id)!;
+    actions.editPoll(id, "Dinner?", [{ from: getState().polls[0].options[1].id, label: "Pizza" }, { label: "Pasta" }]);
+    const edited = getState().polls;
+    back();
+    expect([getState().polls, plans()]).toEqual([edited, []]);
+    actions.deletePoll(id);
+    back();
+    expect([getState().polls, plans()]).toEqual([[], []]);
+  });
+
+  it("closing it takes away a plan left from before, with a time or without", async () => {
+    for (const pick of [0, 1]) {
+      vi.resetModules();
+      const { actions, getState, id, fri, poll } = await setup();
+      actions.confirmPoll(id, fri.id);
+      const plan = getState().events[0];
+      actions.reopenPoll(id);
+      actions.restore("events", { ...plan, id: "left" }); // a phone that hadn't heard sent it up again
+      expect(actions.confirmPoll(id, poll().options[pick].id)).toBe(true);
+      expect(getState().events.map((e) => e.id)).toEqual(pick === 0 ? [poll().eventId] : []);
+    }
+  });
+
+  it("Undo of a changed poll does nothing once somebody closed it, or deleted it", async () => {
+    const { actions, getState, id, fri, poll, plans } = await setup();
+    const before = poll();
+    actions.suggestPollOption(id, "Pasta", "me");
+    actions.putPollBack(before);
+    expect(poll()).toEqual(before);
+    actions.confirmPoll(id, fri.id);
+    const closed = poll();
+    actions.putPollBack(before);
+    expect([poll(), plans()]).toEqual([closed, ["Dinner"]]);
+    actions.deletePoll(id);
+    actions.putPollBack(before);
+    expect(getState().polls).toEqual([]);
+  });
+
   it("a closing date that has passed goes, or nobody could vote; one still to come stays", async () => {
     const { todayISO } = await import("./dates");
     const past = await setup("2020-01-01");

@@ -679,7 +679,7 @@ function PollForm({ s, opts, onDone }: FormProps) {
         try {
           if (editing) {
             const cleared = actions.editPoll(editing.id, q, options, deadline);
-            onDone({ message: cleared ? trn(cleared, "Poll saved. {n} vote cleared.", "Poll saved. {n} votes cleared.") : tr("Poll saved"), href: `/app/space?id=${editing.spaceId}&tab=polls`, undo: () => actions.put("polls", editing) });
+            onDone({ message: cleared ? trn(cleared, "Poll saved. {n} vote cleared.", "Poll saved. {n} votes cleared.") : tr("Poll saved"), href: `/app/space?id=${editing.spaceId}&tab=polls`, undo: () => actions.putPollBack(editing) });
             return;
           }
           const id = actions.addPoll(spaceId, q, options.map((o) => ({ label: o.label })), deadline, hidden);

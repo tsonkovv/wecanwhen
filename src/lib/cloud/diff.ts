@@ -28,6 +28,11 @@ export interface Op {
    */
   undecided?: boolean;
   /**
+   * polls only: nothing but votes changed, so nothing but votes goes up. The question, the closing date
+   * and the answers here may be older than what somebody else made of them meanwhile (WCW-251).
+   */
+  votes?: boolean;
+  /**
    * expenses only: this device put the cost on a budget line, or took it off one (WCW-227). Without
    * it the upload leaves the line alone, so a thank-you never undoes what someone else just sorted.
    */
@@ -117,6 +122,7 @@ export function diffState(prev: State, next: State): Op[] {
         ...(was ? { edit: true } : isCorrection ? { corrects: old[0].id } : {}),
         ...(kind === "poll" && was && droppedOption(was as never, x as never) ? { prune: true } : {}),
         ...(kind === "poll" && was && decisionOf(was) === decisionOf(x) ? { undecided: true } : {}),
+        ...(kind === "poll" && was && besideVotes(was) === besideVotes(x) ? { votes: true } : {}),
         ...(kind === "expense" && lineOf(was) !== lineOf(x) ? { sorted: true } : {}),
       });
     }
@@ -135,6 +141,9 @@ function droppedOption(before: { options: { id: string }[] }, after: { options: 
 
 /** What a poll was closed with, and the plan made of it. */
 const decisionOf = (x: object) => { const p = x as { confirmedOptionId?: string; eventId?: string }; return `${p.confirmedOptionId ?? ""}|${p.eventId ?? ""}`; };
+
+/** Everything about a poll except who voted. */
+const besideVotes = (x: object) => JSON.stringify(x, (k, v) => (k === "votes" ? undefined : v));
 
 /** The budget line someone put a cost on. */
 const lineOf = (x: object | undefined) => (x as { category?: string } | undefined)?.category;
@@ -179,6 +188,7 @@ function follow(was: Op, o: Op): Op {
   const both: Op = { ...Object.fromEntries(LASTING.filter((f) => was[f]).map((f) => [f, was[f]])), ...o };
   if (was.op === "put" && !was.edit) delete both.edit; // new, and not up yet: a new name makes it no older
   if (was.op === "put" && !was.undecided) delete both.undecided; // closed and then voted on, both still waiting: it is closed all the same
+  if (was.op === "put" && !was.votes) delete both.votes; // reworded and then voted on: the words go up too
   return both;
 }
 

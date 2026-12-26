@@ -866,13 +866,10 @@ export const actions = {
     const p = s.polls.find((x) => x.id === pollId);
     const o = p?.options.find((x) => x.id === optionId);
     if (!p || !o || p.confirmedOptionId) return false;
-    let eventId: string | undefined;
-    if (o.start && o.end) {
-      eventId = uid();
-      const ev: CalEvent = { id: eventId, spaceId: p.spaceId, title: p.question.replace(/\?$/, ""), start: o.start, end: o.end, allDay: false, fromPollId: p.id };
-      update((st) => ({ events: [...st.events, ev] }));
-    }
-    update((st) => ({ polls: st.polls.map((x) => (x.id === pollId ? { ...x, confirmedOptionId: optionId, eventId } : x)) }));
+    const plan: CalEvent[] = o.start && o.end ? [{ id: uid(), spaceId: p.spaceId, title: p.question.replace(/\?$/, ""), start: o.start, end: o.end, allDay: false, fromPollId: p.id }] : [];
+    // A plan can be left from an earlier closing, when a phone opened the poll without hearing of it: this one takes its place (WCW-251).
+    if (plan.length || s.events.some((e) => isPlanOf(e, p))) update((st) => ({ events: [...st.events.filter((e) => !isPlanOf(e, p)), ...plan] }));
+    update((st) => ({ polls: st.polls.map((x) => (x.id === pollId ? { ...x, confirmedOptionId: optionId, eventId: plan[0]?.id } : x)) }));
     return true;
   },
   /**
@@ -892,8 +889,9 @@ export const actions = {
     const open: Poll = { ...rest, ...(deadline && !isOver ? { deadline } : {}) };
     update((st) => ({ polls: st.polls.map((x) => (x.id === pollId ? open : x)), ...(plans.length ? { events: st.events.filter((e) => !isPlanOf(e, p)) } : {}) }));
     return () => {
-      // Closed by somebody else meanwhile: that counts, with the plan made of it (WCW-251).
-      if (get().polls.find((x) => x.id === pollId)?.confirmedOptionId) return;
+      // Closed by somebody else meanwhile: that counts, with the plan made of it. And no plan without its poll or its answer (WCW-251).
+      const now = get().polls.find((x) => x.id === pollId);
+      if (!now || now.confirmedOptionId || !now.options.some((o) => o.id === p.confirmedOptionId)) return;
       for (const e of plans) actions.restore("events", e);
       // Votes that came in meanwhile stay.
       update((st) => ({ polls: st.polls.map((x) => (x.id === pollId ? { ...x, confirmedOptionId: p.confirmedOptionId, ...(p.eventId ? { eventId: p.eventId } : {}), ...(isOver ? { deadline } : {}) } : x)) }));
@@ -923,6 +921,11 @@ export const actions = {
     if (!r.ok) throw new ActionError(r.reason === "decided" ? tr("A decided poll can’t be changed.") : r.reason === "full" ? tr("This poll has all the answers it can take.") : tr("Type an answer."));
     update((s) => ({ polls: s.polls.map((x) => (x.id === pollId ? r.poll : x)) }));
     return r.added;
+  },
+  /** Undo of a changed poll and of a suggested answer. Not once it was closed: only opening it again changes that (WCW-251). */
+  putPollBack(before: Poll) {
+    const now = get().polls.find((x) => x.id === before.id);
+    if (now && !now.confirmedOptionId) actions.put("polls", before);
   },
   deletePoll(id: string) {
     update((s) => ({ polls: s.polls.filter((p) => p.id !== id) }));
