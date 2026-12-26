@@ -620,10 +620,10 @@
   "tomorrow evening": "завтра ввечері",
   "tomorrow": "завтра",
   "Try Pro free for {n} days": {
-    "one": "Спробуй Pro безкоштовно {n} день",
-    "few": "Спробуй Pro безкоштовно {n} дні",
-    "many": "Спробуй Pro безкоштовно {n} днів",
-    "other": "Спробуй Pro безкоштовно {n} дня"
+    "one": "{n} день Pro безкоштовно",
+    "few": "{n} дні Pro безкоштовно",
+    "many": "{n} днів Pro безкоштовно",
+    "other": "{n} дня Pro безкоштовно"
   },
   "Start {n} free days": {
     "one": "Почати {n} безкоштовний день",
@@ -3776,7 +3776,7 @@
   "One payment covers everyone in the space, not one per person.": "Один платіж за всіх у просторі, а не за кожного окремо.",
   "To keep it after that: {price} a year, about {month} a month. One payment covers everyone in the space.": "Щоб лишити його потім: {price} на рік, приблизно {month} на місяць. Один платіж за всіх у просторі.",
   "{price} a year, about {month} a month. One payment covers everyone in the space.": "{price} на рік, приблизно {month} на місяць. Один платіж за всіх у просторі.",
-  "Stay on Free": "Лишитися на безкоштовній версії",
+  "Stay on Free": "Лишитися безкоштовно",
   "Sign in to try Pro free": "Увійди й спробуй Pro безкоштовно",
   "Free for {n} days in any shared space. No card.": {
     "one": "{n} день безкоштовно в кожному спільному просторі. Без картки.",

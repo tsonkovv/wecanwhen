@@ -339,7 +339,7 @@ export function ProOffer({ session = null, signedIn = !!session, currency, onCur
       ) : (
         <Button variant="primary" size="lg" width="100%" isDisabled label={disabledLabel(env.enabled, signedIn)} />
       )}
-      {canBuy && <Text type="supporting" color="secondary" textWrap="pretty" id="withdrawal-request">{withdrawalRequestLine(checkoutPlan)}</Text>}
+      {canBuy && price && <Text type="supporting" color="secondary" textWrap="pretty" id="withdrawal-request">{withdrawalRequestLine(checkoutPlan)}</Text>}
       {env.enabled && session?.isSponsor && (
         <Button variant="secondary" width="100%" label={tr("Manage billing")} isDisabled={busy} onClick={() => go(() => createPortal(env, session.accessToken))} />
       )}

@@ -21,7 +21,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
   await p.locator('.lp-plan-pro .lp-plan-more').click();
   const founding = await p.locator('.lp-plan-pro .lp-founding').innerText();
   // WCW-D89: outside the euro area (here Britain) prices lead with US dollars.
-  ok(proPrice.startsWith('$59.99') && /\$39\.99/.test(founding) && !(await p.locator('body').innerText()).includes('€4.99'), `D86/D89 prices: ${proPrice}, founding $39.99, no old €4.99`);
+  ok(proPrice.startsWith('$39.99') && /\$59\.99/.test(await p.locator('.lp-plan-pro .lp-founding-price').innerText()) && /\$43\.89 less than twelve monthly payments/.test(founding) && !(await p.locator('body').innerText()).includes('€4.99'), `D86/D89 prices: ${proPrice}, the price of today first, the later one named, one saving, no old €4.99`);
   // WCW-D97: one currency per visitor, never two.
   ok(!(await p.locator('#pricing').innerText()).includes('€'), 'pricing shows dollars only, no euro next to them');
   const ld = JSON.parse(await p.locator('script[type="application/ld+json"]').first().textContent());
@@ -40,17 +40,17 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
   // An English browser in the euro area (Ireland) sees euro (WCW-D89).
   ({ ctx, p, errors } = await open('en-IE'));
   await p.goto(B + '/', { waitUntil: 'networkidle' });
-  await p.waitForFunction(() => document.querySelector('.lp-plan-pro .lp-price')?.textContent?.startsWith('€59.99'), null, { timeout: 5000 }).catch(() => {});
+  await p.waitForFunction(() => document.querySelector('.lp-plan-pro .lp-price')?.textContent?.startsWith('€39.99'), null, { timeout: 5000 }).catch(() => {});
   const ie = (await p.locator('.lp-plan-pro .lp-price').innerText()).replace(/\s+/g, ' ');
-  ok(ie.startsWith('€59.99'), `an Irish browser sees euro: ${ie}`);
+  ok(ie.startsWith('€39.99'), `an Irish browser sees euro: ${ie}`);
   await ctx.close();
 
   // WCW-D97: every EU country sees euro, not only the euro area (Poland here), and only euro.
   ({ ctx, p, errors } = await open('en-PL'));
   await p.goto(B + '/', { waitUntil: 'networkidle' });
-  await p.waitForFunction(() => document.querySelector('.lp-plan-pro .lp-price')?.textContent?.startsWith('€59.99'), null, { timeout: 5000 }).catch(() => {});
+  await p.waitForFunction(() => document.querySelector('.lp-plan-pro .lp-price')?.textContent?.startsWith('€39.99'), null, { timeout: 5000 }).catch(() => {});
   const plp = (await p.locator('.lp-plan-pro .lp-price').innerText()).replace(/\s+/g, ' ');
-  ok(plp.startsWith('€59.99') && !(await p.locator('#pricing').innerText()).includes('$'), `a browser in Poland sees euro only: ${plp}`);
+  ok(plp.startsWith('€39.99') && !(await p.locator('#pricing').innerText()).includes('$'), `a browser in Poland sees euro only: ${plp}`);
   await ctx.close();
 
   // A Czech browser lands on the Czech page; prices in koruna, the Czech way.
@@ -60,7 +60,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
   ok((await p.locator('h1').innerText()).includes('Jiné směny'), 'the Czech headline');
   ok(!/€|\$/.test(await p.locator('#pricing').innerText()), 'koruna only, no euro or dollars beside it');
   ok(await p.evaluate(() => document.documentElement.lang) === 'cs', 'the page says it is Czech');
-  ok(/^1\s190\sKč/.test(await p.locator('.lp-plan-pro .lp-price').innerText()), 'yearly price in koruna');
+  ok(/^799\sKč/.test(await p.locator('.lp-plan-pro .lp-price').innerText()), 'yearly price in koruna');
   ok(errors.length === 0, 'no script errors on /cs');
   // Fix batch 2026-12-20, item 2: a Czech visitor sees the app in Czech. Drawn now, not photographed (WCW-D135).
   const card = (await p.locator('.ac-evening').innerText()).replace(/\s+/g, ' ');

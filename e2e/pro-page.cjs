@@ -1,0 +1,211 @@
+// The Pro page's first screen (WCW-252): the question first, a real example day, the free week and one
+// price, before anybody scrolls. What it promises must hold in every state: signed out, able to try,
+// trying, tried, Pro everywhere; the price of today is never guessed while the server is still counting.
+// Build as e2e/billing.cjs, with NEXT_PUBLIC_PRO_EXPERIMENT=true. Supabase is answered here, fictional data only.
+const { chromium } = require('playwright');
+const { quiet, WIDEST } = require('./quiet-guide.cjs');
+const B = process.env.BASE_URL || 'http://localhost:3100';
+const SB = 'https://e2e-test.supabase.co';
+const DAY = 864e5;
+const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓', m); };
+const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
+const cors = { 'access-control-allow-origin': '*' };
+const json = (route, body, status = 200) => route.fulfill({ status, contentType: 'application/json', headers: cors, body: JSON.stringify(body) });
+const U = '00000000-0000-4000-8000-000000000001', HOME = '10000000-0000-4000-8000-000000000001', PAT = '00000000-0000-4000-8000-0000000000d1';
+const FOUNDING = { ends: '2027-03-31', annual_sold: 0, annual_cap: 1000, annual_open: true, lifetime_sold: 0, lifetime_cap: 300, lifetime_open: true, lifetime_early_cap: 100 };
+
+/** Pat runs Home with Sam. `st` can be changed while the test runs. */
+async function open(b, { signIn = true, width = 390, height = 664 } = {}) {
+  const ctx = await quiet(b, { viewport: { width, height }, isMobile: true, hasTouch: true, locale: 'cs-CZ', timezoneId: 'Europe/Prague', reducedMotion: 'reduce', serviceWorkers: 'block' });
+  const exp = Math.floor(Date.now() / 1000) + 3600;
+  const user = { id: U, aud: 'authenticated', role: 'authenticated', email: 'pat@example.com', app_metadata: {}, user_metadata: { display_name: 'Pat' }, created_at: '2026-12-14T10:00:00Z' };
+  const jwt = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: U, role: 'authenticated', exp, email: user.email })}.sig`;
+  const st = {
+    counting: 0, count: FOUNDING, started: 0, paid: false,
+    trial: { space_id: HOME, enabled: true, variant: 'trial', trial_days: 7, paid_pro: false, can_start_trial: true, trial: null },
+  };
+  /** The free week as the server says it: started `ago` days ago. */
+  st.tried = (ago) => { const from = Date.now() - ago * DAY; st.trial = { ...st.trial, can_start_trial: false, trial: { started_at: new Date(from).toISOString(), ends_at: new Date(from + 7 * DAY).toISOString(), active: ago < 7 } }; };
+  const rows = {
+    profiles: { id: U, display_name: 'Pat', currency: 'CZK' },
+    spaces: [{ id: HOME, name: 'Home', kind: 'couple', owner_id: U, created_at: '2026-12-14T10:00:00Z' }],
+    space_members: [{ id: PAT, space_id: HOME, user_id: U, display_name: 'Pat', role: 'owner' }, { id: '00000000-0000-4000-8000-0000000000d2', space_id: HOME, user_id: '00000000-0000-4000-8000-000000000002', display_name: 'Sam', role: 'member' }],
+  };
+  await ctx.route(`${SB}/**`, async (route) => {
+    const r = route.request();
+    if (r.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: { ...cors, 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' } });
+    const u = new URL(r.url()), path = u.pathname;
+    if (path === '/auth/v1/user') return json(route, user);
+    if (path === '/auth/v1/verify' || path === '/auth/v1/token') return json(route, { access_token: jwt, token_type: 'bearer', expires_in: 3600, expires_at: exp, refresh_token: 'r1', user });
+    if (path === '/auth/v1/otp') return json(route, {});
+    if (path.startsWith('/auth/v1/')) return json(route, {}, 404);
+    if (path.endsWith('/rpc/pro_experiment_state')) return json(route, st.trial);
+    if (path.endsWith('/rpc/start_space_trial')) { st.started++; st.tried(0); return json(route, st.trial); }
+    if (path.endsWith('/rpc/billing_founding_status')) { if (st.counting) await new Promise((x) => setTimeout(x, st.counting)); return st.count ? json(route, st.count) : json(route, {}, 500); }
+    if (path.endsWith('/rpc/space_billing_status')) return json(route, { space_id: HOME, pro: st.paid, member_cap: st.paid ? 8 : 4, seats_used: 2, is_sponsor: st.paid, line: st.paid ? { kind: 'subscription', payer: 'Pat', you_pay: true, ends_at: '2027-12-19T12:00:00Z', renews: true } : null, subscription: null });
+    if (path.startsWith('/rest/v1/rpc/')) return json(route, null);
+    if (path.startsWith('/rest/v1/')) {
+      const table = path.split('/').pop();
+      if (r.method() !== 'GET') return json(route, []);
+      if (table === 'space_members' && u.searchParams.get('select')?.includes('spaces!inner')) return json(route, [{ role: 'owner', spaces: { id: HOME, name: 'Home', kind: 'couple', archived_at: null } }]);
+      const data = rows[table], one = (r.headers()['accept'] || '').includes('vnd.pgrst.object');
+      if (table === 'profiles') return json(route, one ? data : [data]);
+      return json(route, one && table === 'space_members' ? data[0] : data ?? []);
+    }
+    return json(route, {}, 404);
+  });
+  const p = await ctx.newPage();
+  const errors = [];
+  p.on('pageerror', (e) => errors.push(e.message));
+  await p.goto(B + '/app', { waitUntil: 'networkidle' });
+  await language(p, 'en');
+  await p.reload({ waitUntil: 'networkidle' });
+  await p.click('button:has-text("Try it without an account")');
+  await p.fill('input[autocomplete="given-name"]', 'Pat');
+  await p.click('button:has-text("Continue")');
+  await p.click('button:has-text("Skip, I’ll send a free-time link instead")');
+  await p.getByRole('radio', { name: 'Just me' }).check({ force: true });
+  await p.click('button:has-text("Start planning")');
+  await p.waitForSelector('h1:has-text("Pat")');
+  if (signIn) { await p.goto(B + '/app/you', { waitUntil: 'networkidle' }); await enter(p); await p.waitForSelector('text=Signed in as'); }
+  return { ctx, p, st, errors };
+}
+async function enter(p) {
+  await p.click('button:has-text("Sign in with email")');
+  await p.getByRole('textbox', { name: 'Email', exact: true }).fill('pat@example.com');
+  await p.click('button:has-text("Email me a code")');
+  await p.fill('input[aria-label="Sign-in code"]', '12345678');
+}
+const language = (p, l) => p.evaluate((x) => localStorage.setItem('wcw-prefs', JSON.stringify({ ...JSON.parse(localStorage.getItem('wcw-prefs') || '{}'), language: x })), l);
+const text = async (l) => (await l.innerText()).replace(/\s+/g, ' ');
+const pro = (p, q = '') => p.goto(B + '/app/pro' + q, { waitUntil: 'load' });
+const page = (p) => new URL(p.url()).pathname.replace(/\/$/, '');
+/** Above the tab bar without scrolling. */
+const inView = (p, l) => l.evaluate((e) => { const r = e.getBoundingClientRect(), bar = document.querySelector('nav.nav')?.getBoundingClientRect().top ?? innerHeight; return scrollY === 0 && r.top >= 0 && r.bottom <= bar; });
+const plansAtTop = (p) => p.waitForFunction(() => { const y = document.getElementById('pro-plans').getBoundingClientRect().top; return y > -20 && y < 160; }, null, { timeout: 5000 });
+
+async function firstScreen(b) {
+  const { ctx, p, st, errors } = await open(b);
+  // The count takes a while: no yearly price is guessed, and what is under the thumb stays where it is.
+  st.counting = 1500;
+  await pro(p);
+  const start = p.getByRole('button', { name: 'Try Pro free for 7 days' });
+  await start.waitFor({ timeout: 10000 });
+  ok(await p.getByRole('heading', { level: 1 }).innerText() === 'When’s our next evening?', 'the page opens with the question');
+  ok(await inView(p, start), 'the free week starts from the first screen, no scrolling');
+  ok(!/799|1.190/.test(await text(p.locator('main'))) && await p.getByRole('button', { name: 'Loading…' }).count() === 1, 'while places are counted: no yearly price, neither the right one nor the wrong one');
+  const stay = p.getByRole('button', { name: 'Stay on Free' });
+  const before = (await stay.boundingBox()).y;
+  const line = p.locator('p.pro-price-line, span.pro-price-line');
+  await line.waitFor({ timeout: 8000 });
+  ok(/799 Kč a year, about 67 Kč a month\. One payment covers everyone/.test(await text(line)), 'then the price of today, said once: ' + await text(line));
+  ok(Math.abs((await stay.boundingBox()).y - before) < 1, 'and nothing has moved');
+  const all = await text(p.locator('main'));
+  ok((all.match(/1 190/g) || []).length === 1 && /after that it is 1 190 Kč a year/.test(all), 'the later price is named once, as the later price');
+  ok(/869 Kč less than twelve monthly payments/.test(all) && !/%/.test(all), 'one saving, in money, against twelve monthly payments');
+  ok(await p.getByRole('button', { name: 'Continue to payment · 799 Kč' }).isEnabled(), 'the pay button asks for the same price');
+
+  // The day in the picture is said in words for whoever can't see it.
+  ok(await p.getByRole('img', { name: /Both are free from 16:00 to 21:00, and 18:00 is marked/ }).count() === 1, 'the example day has a name that says what it shows');
+  // The week with its dates: 7 days, a reminder, Free again on the day after.
+  const free = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Europe/Prague' }).format(new Date(Date.now() + 7 * DAY)).replace(',', '');
+  ok(await p.locator('.pm-day').count() === 8 && (await text(p.locator('.pm-legend'))).replace(/,/g, '').includes(`Free again ${free}`), `the free week names its last day: Free again ${free}`);
+
+  await start.click();
+  await p.waitForURL('**/app/find-time*', { timeout: 10000 });
+  ok(st.started === 1, 'one tap starts it, once, and opens Find time, where the question is answered');
+
+  await pro(p);
+  await p.getByText(/^Pro is on in Home until/).waitFor({ timeout: 10000 });
+  ok(await start.count() === 0 && await p.locator('.pm-day[data-today]').count() === 1, 'while it runs: until when, and today on the strip; no second free week');
+  await p.getByRole('button', { name: 'Keep Pro' }).click();
+  await plansAtTop(p);
+  ok(true, 'Keep Pro goes to the plans');
+
+  st.tried(9);
+  await pro(p);
+  const see = p.getByRole('button', { name: 'See the plans' });
+  await see.waitFor({ timeout: 10000 });
+  ok(await start.count() === 0 && await p.locator('.pm-day').count() === 0, 'afterwards: no free week is offered again');
+  await see.click();
+  await plansAtTop(p);
+  await p.evaluate(() => scrollTo(0, 0));
+  await stay.click();
+  await p.waitForURL((u) => u.pathname.replace(/\/$/, '') === '/app', { timeout: 10000 });
+  ok(true, 'Stay on Free leaves for Today');
+
+  // The count can't be read: say so, keep monthly buyable, and let people ask again.
+  st.counting = 0; st.count = null;
+  await pro(p);
+  const again = p.getByRole('button', { name: 'Try again' });
+  await again.waitFor({ timeout: 10000 });
+  ok(!/799|1.190/.test(await text(p.locator('main'))) && await p.locator('#withdrawal-request').count() === 0, 'no count: no yearly price, nothing to pay by mistake');
+  await p.getByRole('radio', { name: /^Monthly/ }).check({ force: true });
+  ok(await p.getByRole('button', { name: 'Continue to payment · 139 Kč' }).isEnabled(), 'monthly needs no count and can be bought');
+  await p.getByRole('radio', { name: /^Annual/ }).check({ force: true });
+  st.count = { ...FOUNDING, annual_sold: 1000, annual_open: false };
+  await again.click();
+  await p.getByRole('button', { name: 'Continue to payment · 1 190 Kč' }).waitFor({ timeout: 10000 });
+  const sold = await text(p.locator('main'));
+  ok(!/799|Founding price/.test(sold) && /about 100 Kč a month/.test(sold), 'asked again; the founding places are gone: 1 190 Kč everywhere');
+
+  // Pro on everything Pat runs: the page is about what Pat has.
+  st.paid = true; st.trial = { ...st.trial, paid_pro: true };
+  await pro(p);
+  await p.getByText('You have Pro').waitFor({ timeout: 10000 });
+  ok(await p.getByText('When’s our next evening?').count() === 0 && await stay.count() === 0, 'with Pro: no offer, no "Stay on Free"');
+  ok(errors.length === 0, 'no page errors: ' + JSON.stringify(errors));
+  await ctx.close();
+}
+
+async function signedOut(b) {
+  const { ctx, p, errors } = await open(b, { signIn: false });
+  await pro(p);
+  const go = p.getByRole('link', { name: 'Sign in to try Pro free' });
+  await go.waitFor({ timeout: 10000 });
+  ok(await inView(p, go) && await p.getByText('Free for 7 days in any shared space. No card.').isVisible(), 'signed out: the free week is on the first screen too');
+  await go.click();
+  await p.waitForURL('**/app/you*');
+  await enter(p);
+  await p.waitForFunction(() => location.pathname.replace(/\/$/, '') === '/app/pro', null, { timeout: 15000 });
+  await p.getByRole('button', { name: 'Try Pro free for 7 days' }).waitFor({ timeout: 10000 });
+  ok(page(p) === '/app/pro', 'signed in: back on the Pro page, one tap from the free week');
+  await p.goto(B + '/app', { waitUntil: 'networkidle' });
+  await p.waitForTimeout(500);
+  ok(page(p) === '/app', 'one trip only: Today stays Today');
+  ok(errors.length === 0, 'no page errors: ' + JSON.stringify(errors));
+  await ctx.close();
+}
+
+/** 320 px, five languages, letters as wide as they get: nothing runs out of its box or is cut. */
+async function small(b) {
+  const { ctx, p, st } = await open(b, { width: 320, height: 568 });
+  const seen = [];
+  for (const l of ['en', 'cs', 'pl', 'uk', 'bg']) for (const running of [false, true]) {
+    if (running) st.tried(2); else st.trial = { ...st.trial, can_start_trial: true, trial: null };
+    await language(p, l);
+    await pro(p);
+    await p.locator('.pm-day').first().waitFor({ timeout: 10000 });
+    await p.locator('p.pro-price-line, span.pro-price-line').waitFor({ timeout: 10000 });
+    seen.push(...(await p.evaluate(() => {
+      const bad = [];
+      if (document.documentElement.scrollWidth > innerWidth) bad.push('page wider than the screen');
+      for (const e of document.querySelectorAll('main h1, main h2, main p, main span, main strong, main button, main li')) {
+        const r = e.getBoundingClientRect();
+        if (r.width && (r.right > innerWidth + 1 || r.left < -1) && getComputedStyle(e).position !== 'absolute') bad.push('out: ' + e.textContent.slice(0, 30));
+        const s = getComputedStyle(e);
+        if (r.width > 1 && s.overflowX !== 'visible' && s.overflowX !== 'auto' && e.scrollWidth > e.clientWidth + 1 && e.clientWidth) bad.push('cut: ' + e.textContent.slice(0, 30));
+      }
+      return bad;
+    })).map((x) => `${l}${running ? ' running' : ''} ${x}`));
+  }
+  ok(!seen.length, `320 px, five languages, before and during the free week: everything fits ${[...new Set(seen)].slice(0, 8).join(' | ')}`);
+  await ctx.close();
+}
+
+(async () => {
+  const b = await chromium.launch(WIDEST);
+  await Promise.all([firstScreen(b), signedOut(b)]);
+  await small(b);
+  await b.close();
+})().catch((e) => { console.error(e.message); process.exit(1); });

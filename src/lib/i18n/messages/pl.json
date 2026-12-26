@@ -620,10 +620,10 @@
   "tomorrow evening": "jutro wieczorem",
   "tomorrow": "jutro",
   "Try Pro free for {n} days": {
-    "one": "Wypróbuj Pro za darmo przez {n} dzień",
-    "few": "Wypróbuj Pro za darmo przez {n} dni",
-    "many": "Wypróbuj Pro za darmo przez {n} dni",
-    "other": "Wypróbuj Pro za darmo przez {n} dnia"
+    "one": "Wypróbuj Pro {n} dzień za darmo",
+    "few": "Wypróbuj Pro {n} dni za darmo",
+    "many": "Wypróbuj Pro {n} dni za darmo",
+    "other": "Wypróbuj Pro {n} dnia za darmo"
   },
   "Start {n} free days": {
     "one": "Zacznij {n} darmowy dzień",

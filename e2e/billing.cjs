@@ -49,8 +49,9 @@ const json = (route, body, status = 200) => route.fulfill({ status, contentType:
       counts.push(JSON.parse(route.request().postData()));
       return json(route, null);
     }
-    if (u.pathname.endsWith('/rpc/billing_founding_status') && foundingOn) {
-      return json(route, { ends: '2027-03-31', annual_sold: 0, annual_cap: 1000, annual_open: false, lifetime_sold: 3, lifetime_cap: 300, lifetime_open: true, lifetime_early_cap: 100 });
+    if (u.pathname.endsWith('/rpc/billing_founding_status')) {
+      // Every founding place of the year taken; lifetime opens for the second half of the walk.
+      return json(route, { ends: '2027-03-31', annual_sold: 1000, annual_cap: 1000, annual_open: false, lifetime_sold: 3, lifetime_cap: 300, lifetime_open: foundingOn, lifetime_early_cap: 100 });
     }
     if (u.pathname.endsWith('/rpc/space_billing_status')) {
       const id = JSON.parse(route.request().postData()).p_space;

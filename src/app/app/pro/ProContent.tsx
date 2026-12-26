@@ -140,7 +140,7 @@ export function ProContent() {
       )}
 
       <VStack gap={3}>
-        <HStack gap={3} vAlign="center" justify="between">
+        <HStack gap={3} vAlign="center" justify="between" wrap="wrap">
           <Heading level={2}>{compare.shown === "pro" ? tr("What Pro adds") : tr("On Free")}</Heading>
           <SegmentedControl label={tr("Compare plans")} value={compare.view} onChange={(v) => compare.pick(v as View)}>
             <SegmentedControlItem value="pro" label="Pro" />

@@ -5,7 +5,7 @@
  * sign-in on You all lead back to the same plan on the Pro page. It holds no
  * account, email, space or device data and is gone when the tab closes.
  */
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { billingEnv, foundingOffers, foundingPrices, getFoundingStatus, proPrices, yearlyDeal, type BillingCurrency, type FoundingStatus, type YearlyDeal } from "./billing";
 import type { Lang } from "./i18n";
 import { LADDER_ON } from "./domain/priceLadder";
@@ -73,51 +73,53 @@ export function useIntent(): PaidIntent | null {
   return plan;
 }
 
-let pending: Promise<FoundingStatus | null> | null = null;
 /** After this long the count is treated as "couldn't load": a price that comes in later would jump under the thumb. */
 const COUNT_WAIT_MS = 8000;
-
-/** The count, asked once per page. A failed one is asked again the next time somebody needs it. */
-function askFounding(): Promise<FoundingStatus | null> {
-  pending ??= Promise.race([
-    getFoundingStatus(billingEnv()).catch(() => null),
-    new Promise<null>((r) => setTimeout(() => r(null), COUNT_WAIT_MS)),
-  ]).then((s) => { if (!s) pending = null; return s; });
-  return pending;
-}
-
 /** A build without a server (nothing can be bought there): the regular prices, no founding offer. */
 const NO_SERVER: FoundingStatus = { ends: "", annual_sold: 0, annual_cap: 0, annual_open: false, lifetime_sold: 0, lifetime_cap: 0, lifetime_open: false };
 const asksServer = () => LADDER_ON && !!billingEnv().supabaseUrl;
 
-export interface Founding {
-  status: FoundingStatus | null;
-  /** "loading" until the server has answered; "failed" when it can't: then nobody guesses a yearly price. */
-  state: "loading" | "ready" | "failed";
+/** "loading" until the server has answered; "failed" when it can't: then nobody guesses a yearly price. */
+interface Count { status: FoundingStatus | null; state: "loading" | "ready" | "failed" }
+const LOADING: Count = { status: null, state: "loading" };
+const REGULAR: Count = { status: NO_SERVER, state: "ready" };
+
+// One count for every price on screen: the first screen, the plans and an offer sheet can't disagree,
+// and "Try again" in one place answers all of them.
+let count: Count = LOADING;
+let asking = false;
+const watchers = new Set<() => void>();
+const say = (next: Count) => { count = next; watchers.forEach((w) => w()); };
+
+function askFounding(): void {
+  if (asking || count.state === "ready") return;
+  asking = true;
+  if (count.state === "failed") say(LOADING);
+  void Promise.race([
+    getFoundingStatus(billingEnv()).catch(() => null),
+    new Promise<null>((r) => setTimeout(() => r(null), COUNT_WAIT_MS)),
+  ]).then((status) => { asking = false; say(status ? { status, state: "ready" } : { status: null, state: "failed" }); });
+}
+
+function watchCount(cb: () => void): () => void {
+  watchers.add(cb);
+  if (asksServer()) askFounding();
+  return () => { watchers.delete(cb); };
+}
+
+export interface Founding extends Count {
   /** Ask once more after "failed". */
   retry: () => void;
 }
 
 /**
- * The server's founding count (billing_founding_status), one request per page for every price on it.
+ * The server's founding count (billing_founding_status), one request per visit for every price.
  * WCW-252: the Pro page showed 1 190 Kč first and 799 Kč a moment later, because a price was drawn
  * before the count was there. Now a price waits for it.
  */
 export function useFounding(): Founding {
-  const asks = asksServer();
-  const [got, setGot] = useState<{ status: FoundingStatus | null } | null>(null);
-  const [round, setRound] = useState(0);
-  useEffect(() => {
-    if (!asks) return;
-    let live = true;
-    askFounding().then((status) => { if (live) setGot({ status }); });
-    return () => { live = false; };
-  }, [asks, round]);
-  return {
-    status: asks ? got?.status ?? null : NO_SERVER,
-    state: !asks ? "ready" : !got ? "loading" : got.status ? "ready" : "failed",
-    retry: () => { setGot(null); setRound((n) => n + 1); },
-  };
+  const seen = useSyncExternalStore(watchCount, () => count, () => LOADING);
+  return { ...(asksServer() ? seen : REGULAR), retry: askFounding };
 }
 
 /** What a year costs right now in this visitor's currency, and whether that is known yet. */

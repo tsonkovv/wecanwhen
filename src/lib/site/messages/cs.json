@@ -28,7 +28,7 @@
   "Lifetime terms": "Podmínky Pro navždy",
   "Make my free-time link": "Vytvořit můj odkaz na volno",
   "Monthly": "Měsíčně",
-  "More alerts: to-dos, free together, shopping, your own quiet hours": "Víc upozornění: úkoly, společné volno, nákupy, vlastní klidné hodiny",
+  "Alerts for to-dos and shopping, in your own quiet hours": "Upozornění na úkoly a nákupy, s vlastními klidnými hodinami",
   "No. WeCanWhen runs in your browser. On iPhone, open it in Safari, tap Share, then Add to Home Screen. On Android, open it in Chrome, tap the ⋮ menu, then Install app. It opens full screen, like any other app, even offline.": "Ne. WeCanWhen běží v prohlížeči. Na iPhonu ho otevři v Safari, klepni na Sdílet a pak na Přidat na plochu. Na Androidu ho otevři v Chromu, klepni na menu ⋮ a pak na Nainstalovat aplikaci. Otevře se přes celou obrazovku jako každá jiná aplikace, i offline.",
   "Only {cap} groups in all.": "Celkem jen {cap} skupin.",
   "Only “free” or “busy” for the times you choose to share. Never what you’re doing. And if you haven’t shared a time, it shows as unknown. It is never treated as free.": "Jen „volno“ nebo „obsazeno“ v časech, které se rozhodneš sdílet. Nikdy co děláš. A když nějaký čas nesdílíš, ukáže se jako neznámý. Nikdy se nepočítá jako volno.",
@@ -113,8 +113,8 @@
   "Yours to take or delete": "Tvoje data, tvoje rozhodnutí",
   "Together": "Spolu",
   "Together, handled": "Spolu, vyřešeně",
-  "(about {month} / month). Save {save} a year.": "(asi {month} / měsíc). Ušetříš {save} ročně.",
-  "Kept while you stay subscribed. For the first {cap} groups, until {date}.": "Platí, dokud předplatné trvá. Pro prvních {cap} skupin, do {date}.",
+  "Yearly: about {month} a month, {save} less than twelve monthly payments.": "Ročně: asi {month} měsíčně, o {save} méně než dvanáct měsíčních plateb.",
+  "For the first {cap} groups, until {date}. Yours stays {price} while you stay subscribed.": "Pro prvních {cap} skupin, do {date}. Dokud máš předplatné, zůstane ti {price}.",
   "One person pays, everyone in the space gets Pro. Cancel anytime; your data and Free features stay.": "Platí jeden, Pro mají všichni v prostoru. Zrušit jde kdykoli; data i funkce Free zůstanou.",
   "Founding patron": "Zakladatelský patron",
   "When your rotas never line up": "Když se vaše směny nikdy nepotkají",
@@ -125,7 +125,7 @@
   "Find time lights up the evenings you share. Pro shows the exact hour, nights included.": "Najít čas rozsvítí večery, které máte společné. Pro ukáže přesnou hodinu, i v noci.",
   "Send one link": "Pošli jeden odkaz",
   "They mark their free time without an account.": "Druhý si označí volno bez účtu.",
-  "Founding yearly: {price} / year": "Zakladatelské Pro ročně: {price} / rok",
+  "Founding price. Later {price} a year.": "Zakladatelská cena. Později {price} ročně.",
   "How it works": "Jak to funguje",
   "Up to {pro} people, and it doesn’t count toward your {spaces} free spaces": "Až {pro} lidí a nepočítá se do tvých {spaces} prostorů zdarma",
   "{spaces} shared spaces: one for up to {big} people, one for {small}. Free forever.": "{spaces} sdílené prostory: jeden až pro {big} lidi, druhý pro {small}. Navždy zdarma.",
@@ -170,5 +170,7 @@
   "Home": "Domov",
   "See when you’re both off": "Uvidíš, kdy máte oba volno",
   "Only free or busy is shared. Stored in the EU. No ads.": "Sdílí se jen volno, nebo obsazeno. Uloženo v EU. Bez reklam.",
-  "What you get": "Co získáš"
+  "What you get": "Co získáš",
+  "An alert when you’re all free for two hours this week": "Upozornění, když máte všichni tento týden dvě hodiny volno",
+  "Before you swap a shift: see what time together you’d lose or gain": "Než si vyměníš směnu: uvidíš, kolik společného času ztratíš nebo získáš"
 }

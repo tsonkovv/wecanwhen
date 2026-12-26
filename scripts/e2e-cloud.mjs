@@ -27,6 +27,7 @@ for (const [name, file] of [
   ["joining by invite", "e2e/join.cjs"],
   ["account data", "e2e/privacy.cjs"],
   ["Pro purchase", "e2e/billing.cjs"],
+  ["Pro page: the question, the free week and one price on the first screen", "e2e/pro-page.cjs"],
   ["photo of the day", "e2e/photos.cjs"],
   ["Pro at the right moments (WCW-D93, rollback build only)", "e2e/pro-moments.cjs"],
   ["Pro offers after the aha", "e2e/pro-triggers.cjs"],

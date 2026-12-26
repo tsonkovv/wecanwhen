@@ -53,6 +53,7 @@ const DAY = 24 * 3600 * 1000;
     }
     if (pth === '/rest/v1/rpc/count_pro_step') { counted.push(JSON.parse(r.postData()).p_step); return json(route, null); }
     if (pth === '/rest/v1/rpc/space_billing_status') return json(route, { space_id: HOME, pro: false, member_cap: 4, seats_used: 1, is_sponsor: false, subscription: null });
+    if (pth === '/rest/v1/rpc/billing_founding_status') return json(route, { ends: '2027-03-31', annual_sold: 0, annual_cap: 1000, annual_open: true, lifetime_sold: 0, lifetime_cap: 300, lifetime_open: true, lifetime_early_cap: 100 });
     if (pth.startsWith('/rest/v1/rpc/')) return json(route, null);
     if (pth.startsWith('/rest/v1/')) {
       const table = pth.split('/').pop();
@@ -97,7 +98,7 @@ const DAY = 24 * 3600 * 1000;
   await p.goto(B + '/app', { waitUntil: 'networkidle' });
   const welcome = sheet('Try Pro free in Home');
   await welcome.waitFor({ timeout: 15000 });
-  ok(await welcome.locator('.pm-day').count() === 7 && await welcome.getByText('Reminder').isVisible() && await welcome.getByText('Free again').isVisible(), 'welcome sheet shows the 7 days as a strip: today, reminder, free again');
+  ok(await welcome.locator('.pm-day').count() === 8 && await welcome.getByText(/^Reminder \w/).isVisible() && await welcome.getByText(/^Free again \w/).isVisible(), 'welcome sheet: 7 days and the day after as a strip, with the dates of the reminder and of Free again');
   ok(await welcome.getByRole('button', { name: 'Not now' }).isDisabled(), 'Not now waits for the close ring');
   ok(await welcome.getByText(/€|\$|Kč/).count() === 0, 'no price at sign-up');
   await p.waitForTimeout(500);
@@ -120,7 +121,7 @@ const DAY = 24 * 3600 * 1000;
   const ending = sheet('2 days of Pro left in Home');
   await ending.waitFor({ timeout: 15000 });
   ok(/\/app\/pro\?space=.*&from=trial_ending/.test(await ending.getByRole('link', { name: 'Keep Pro' }).getAttribute('href')), 'day 5: Keep Pro opens the Pro page for Home');
-  ok(await ending.getByText(/\/ year/).isVisible() && await ending.locator('.pm-day[data-today]').count() === 1, 'day 5: the price per year and today stamped on the strip');
+  ok(await ending.getByText(/(39[.,]99|799)\D{0,3}\/ (year|rok)/).isVisible() && await ending.locator('.pm-day[data-today]').count() === 1, 'day 5: the price per year and today stamped on the strip');
   await p.waitForTimeout(500);
   await shot('trial-day5');
   await ending.getByRole('button', { name: 'Not now' }).click();

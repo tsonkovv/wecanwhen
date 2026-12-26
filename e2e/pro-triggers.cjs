@@ -72,6 +72,7 @@ const T = {
     }
     if (pth === '/rest/v1/rpc/count_pro_step') { counted.push(JSON.parse(r.postData()).p_step); return json(route, null); }
     if (pth === '/rest/v1/rpc/space_billing_status') return json(route, { space_id: HOME, pro: false, member_cap: 4, seats_used: 2, is_sponsor: false, subscription: null });
+    if (pth === '/rest/v1/rpc/billing_founding_status') return json(route, { ends: '2027-03-31', annual_sold: 0, annual_cap: 1000, annual_open: true, lifetime_sold: 0, lifetime_cap: 300, lifetime_open: true, lifetime_early_cap: 100 });
     if (pth.startsWith('/rest/v1/rpc/')) return json(route, null);
     if (pth.startsWith('/rest/v1/')) {
       const table = pth.split('/').pop();
@@ -147,7 +148,7 @@ const T = {
   await fire('kept');
   const kept = sheet(T.kept);
   await kept.waitFor({ timeout: 8000 });
-  ok(await kept.locator('.pm-day').count() === 7, 'kept: the 7 free days as a strip');
+  ok(await kept.locator('.pm-day').count() === 8, 'kept: the 7 free days as a strip, and the day the space is Free again');
   ok(await kept.getByText(/€|\$|Kč/).count() > 0, 'kept: the price is on the sheet');
   ok(await kept.getByRole('link', { name: T.refunds }).getAttribute('href') === '/terms#refunds', 'kept: refunds link to /terms#refunds');
   if (LANG === 'en') ok(await kept.getByText('Every shared space can try Pro free for 7 days, without a card; when the trial ends, nothing is charged and the space goes back to Free.').isVisible(), 'kept: trial sentence quoted from /terms');
@@ -201,7 +202,7 @@ const T = {
   const href = await limit.locator('a[href^="/app/pro"]').getAttribute('href');
   ok(/from=limit/.test(href) && /plan=annual/.test(href) && href.includes(HOME), 'limit: See Pro carries from=limit&plan=annual for Home (intent kept to checkout)');
   if (LANG === 'en') ok(await limit.getByText('You can cancel at any time in Manage billing; Pro stays on until the end of the period you paid for and is not charged again.').isVisible(), 'limit: cancel sentence quoted from /terms');
-  ok(await limit.getByText(/\/ (year|rok)/).count() > 0, 'limit: price per year on the sheet');
+  ok(await limit.getByText(/(39[.,]99|799)\D{0,3}\/ (year|rok)/).count() > 0, 'limit: the price of a year today is on the sheet, the same as on the Pro page');
   await p.waitForTimeout(500);
   await shot('limit');
   await limit.getByRole('button', { name: T.notNow || 'Teď ne' }).click();
