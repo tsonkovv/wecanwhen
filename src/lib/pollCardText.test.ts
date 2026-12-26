@@ -14,6 +14,7 @@ describe("verdictLine", () => {
     expect(verdictLine(result([["a", "b"], ["c", "d"]]))).toBe("Tie, settled · 2 to 2");
     expect(verdictLine(result([[], []]))).toBe("Decided without a vote");
     expect(verdictLine(result([["a", "b", "c"], ["d"]]))).toBe("3 of 4 votes");
+    expect(verdictLine(result([["a"], ["b", "c"]]))).toBe("1 of 3 votes"); // no tie, only the counts (WCW-251)
   });
 });
 

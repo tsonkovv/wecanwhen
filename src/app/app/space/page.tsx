@@ -81,7 +81,7 @@ import { billingEnv } from "@/lib/billing";
 import { useHasPro } from "@/lib/pro";
 import { OnlyHere } from "@/components/app/OnlyHere";
 import { TrialLine } from "@/components/app/ProExperiment";
-import { ActionError, actions, getState, memberName, memberRemovalBlock, spaceById, spaceMemberCap, useAppState, ME, type Expense, type Poll, type PollOption, type ShopItem, type Space, type State, type Task } from "@/lib/store";
+import { ActionError, actions, getState, isPlanOf, memberName, memberRemovalBlock, spaceById, spaceMemberCap, useAppState, ME, type Expense, type Poll, type PollOption, type ShopItem, type Space, type State, type Task } from "@/lib/store";
 import { useAccount } from "@/lib/cloud/auth";
 import { createInviteLink, InviteError, useSyncStatus } from "@/lib/cloud/sync";
 import { withInviteNames } from "@/lib/domain/inviteLink";
@@ -332,12 +332,18 @@ function Polls({ s, sp }: { s: State; sp: Space }) {
   // Only the poll confirmed in this visit gets the "it's decided" moment, not every decided poll on load.
   const [justWon, setJustWon] = useState<string | null>(null);
   // Closing a poll is asked once when it would surprise somebody: votes still to come, or a plan at that time already (WCW-248).
-  const [closing, setClosing] = useState<{ p: Poll; o: PollOption; words: string; at: DOMRect } | null>(null);
+  const [closing, setClosing] = useState<{ p: Poll; o: PollOption; words: string; isOver: boolean; at: DOMRect } | null>(null);
+  const pickOf = (id: string) => { const p = getState().polls.find((x) => x.id === id); return p?.options.find((x) => x.id === p.confirmedOptionId); };
   const close = (p: Poll, o: PollOption, at: DOMRect) => {
-    actions.confirmPoll(p.id, o.id);
+    // Somebody was faster while the question stood open: their choice counts, and it isn't ours to undo (WCW-251).
+    if (!actions.confirmPoll(p.id, o.id)) {
+      const theirs = pickOf(p.id);
+      if (theirs) undo(tr("Decided: {answer}", { answer: theirs.label }));
+      return;
+    }
     setJustWon(p.id);
     celebrate(at);
-    undo(tr("Poll closed: {option}", { option: o.label }), () => { actions.reopenPoll(p.id); setJustWon(null); });
+    undo(tr("Poll closed: {option}", { option: o.label }), () => { if (pickOf(p.id)?.id === o.id) actions.reopenPoll(p.id, true); setJustWon(null); });
   };
   const askToClose = (p: Poll, o: PollOption, st: PollState, at: DOMRect) => {
     const booked = o.start && o.end ? plansDuring(s, p.spaceId, o.start, o.end)[0] : undefined;
@@ -348,10 +354,10 @@ function Polls({ s, sp }: { s: State; sp: Space }) {
       booked ? tr("There’s already a plan then: {title}, {time}.", { title: booked.title, time: fmtTimeRange(booked.start, booked.end) }) : "",
       o.start ? tr("It goes into the calendar. You can open the poll again later.") : tr("You can open the poll again later."),
     ].filter(Boolean).join(" ");
-    setClosing({ p, o, words, at });
+    setClosing({ p, o, words, isOver: st.closed, at });
   };
   const reopen = (p: Poll) => {
-    const plan = !!p.eventId && s.events.some((e) => e.id === p.eventId);
+    const plan = s.events.some((e) => isPlanOf(e, p));
     const back = actions.reopenPoll(p.id);
     setJustWon(null);
     if (back) undo(plan ? tr("The poll is open again. Its plan left the calendar.") : tr("The poll is open again."), back);
@@ -394,7 +400,8 @@ function Polls({ s, sp }: { s: State; sp: Space }) {
             hue={hueFor(sp.kind)}
             stamp={pollStamp(p)}
             title={p.question}
-            when={decided ? winnerLabel : undefined}
+            // What it was closed with, not what has the most votes: another answer may have as many, or more by now (WCW-251).
+            when={p.options.find((o) => o.id === p.confirmedOptionId)?.label}
             isDecided={decided}
             aside={<MoreButton label={tr("More for “{title}”", { title: p.question })} actions={pollActions(p)} />}
             // The stamp already says when voting closes; the line keeps to the votes, with the menu at its end.
@@ -492,7 +499,8 @@ function Polls({ s, sp }: { s: State; sp: Space }) {
       <AlertDialog
         isOpen={!!closing}
         onOpenChange={(o) => !o && setClosing(null)}
-        title={tr("Choose “{option}” and close voting?", { option: closing?.o.label ?? "" })}
+        // After its closing date voting is over by itself: then it asks about the choice alone (WCW-251).
+        title={closing?.isOver ? tr("Choose “{option}”?", { option: closing.o.label }) : tr("Choose “{option}” and close voting?", { option: closing?.o.label ?? "" })}
         description={closing?.words ?? ""}
         actionLabel={tr("Close poll")}
         actionVariant="primary"
