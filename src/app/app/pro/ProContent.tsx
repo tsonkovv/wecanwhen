@@ -74,14 +74,17 @@ function useConfirmPoll(): { key: number; waitingFor: string | null } {
   return { key, waitingFor };
 }
 
-/** The space the trial card offers: the one "See Pro" came from, else the first the person can upgrade. */
-function useTrialCandidate(spaces: { id: string; name: string }[] | undefined) {
-  const [wanted, setWanted] = useState<string | null>(null);
+/**
+ * The space this page is about: the one "See Pro" came from, or the one picked here. Null while a person
+ * with several spaces hasn't said which (WCW-252: the first by the alphabet was paid for).
+ */
+function usePickedSpace(): [string | null, (id: string) => void] {
+  const [picked, setPicked] = useState<string | null>(null);
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- read once after hydration (static export has no request)
-    setWanted(new URLSearchParams(window.location.search).get("space"));
+    setPicked(new URLSearchParams(window.location.search).get("space"));
   }, []);
-  return spaces?.find((s) => s.id === wanted) ?? spaces?.[0] ?? null;
+  return [picked, setPicked];
 }
 
 export function ProContent() {
@@ -101,8 +104,10 @@ export function ProContent() {
     const t = window.setTimeout(() => setRetry((r) => r + 1), 2000);
     return () => window.clearTimeout(t);
   }, [notListed, retry]);
-  const trialSpace = useTrialCandidate(billing.session?.upgradableSpaces ?? owned);
-  const space = trialSpace && { id: trialSpace.id, name: spaceLabelById(s?.spaces, trialSpace) };
+  const [picked, setPicked] = usePickedSpace();
+  const spaces = (billing.session?.upgradableSpaces ?? owned ?? []).map((x) => ({ id: x.id, name: spaceLabelById(s?.spaces, x) }));
+  // The free week costs nothing, so it starts from the space on screen; paying asks which one (ProOffer).
+  const space = spaces.find((x) => x.id === picked) ?? spaces.find((x) => x.id === s?.activeSpaceId) ?? spaces[0] ?? null;
   // WCW-D89/D96: Kč for Czech, € in the rest of the EU, $ elsewhere. One for the whole page.
   const [currency, setCurrency] = useState<BillingCurrency>(() => visitorCurrency(activeLang()));
   const compare = useCompare();
@@ -132,7 +137,7 @@ export function ProContent() {
       {selling ? (
         <>
           <ProPitch />
-          {billing.error ? <Banner status="error" title={billing.error} /> : <ProStart ready={billing.ready} signedIn={billing.signedIn} space={space} currency={currency} />}
+          {billing.error ? <Banner status="error" title={billing.error} /> : <ProStart ready={billing.ready} signedIn={billing.signedIn} space={space} spaces={spaces} onSpace={setPicked} currency={currency} />}
           {space && <ProFreeWeek space={space} />}
         </>
       ) : (
@@ -169,7 +174,7 @@ export function ProContent() {
         )}
       </VStack>
 
-      <ProOffer session={billing.session} signedIn={billing.signedIn} currency={currency} onCurrency={setCurrency} />
+      <ProOffer session={billing.session} signedIn={billing.signedIn} selling={selling} picked={picked} onPick={setPicked} currency={currency} onCurrency={setCurrency} />
       {/* Gift Pro (WCW-165): off until NEXT_PUBLIC_GIFTS=true after Plamen's OK. */}
       {giftsOn() && <Button variant="ghost" width="100%" label={tr("Give Pro as a gift")} href="/app/gift" />}
     </VStack>

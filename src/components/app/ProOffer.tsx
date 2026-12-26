@@ -86,9 +86,14 @@ function disabledLabel(enabled: boolean, signedIn: boolean): string {
  * The plan picker and pay button. The lifetime pass shows whenever its places
  * are open (WCW-D92); `/app/pro?plan=lifetime` opens with it picked.
  */
-export function ProOffer({ session = null, signedIn = !!session, currency, onCurrency: setCurrency }: {
+export function ProOffer({ session = null, signedIn = !!session, selling, picked, onPick: setSpaceId, currency, onCurrency: setCurrency }: {
   session?: CloudBillingSession | null;
   signedIn?: boolean;
+  /** False when everything this person runs has Pro: no plans, no pay button, only what billing needs. */
+  selling: boolean;
+  /** The space the person came for or picked on this page; null while they haven't said. */
+  picked: string | null;
+  onPick: (id: string) => void;
   /** Shared with the price on the first screen: the page speaks one currency. */
   currency: BillingCurrency;
   onCurrency: (c: BillingCurrency) => void;
@@ -102,9 +107,10 @@ export function ProOffer({ session = null, signedIn = !!session, currency, onCur
   const [plan, setPlan] = useState<CheckoutPlan>("annual");
   /** Founding places are counted on the server. Until it has answered, no yearly price is drawn (WCW-252). */
   const { status: founding, state: counted, retry } = useFounding();
-  const [picked, setSpaceId] = useState("");
-  // The session arrives after the first render; default to its first space until one is picked.
-  const spaceId = session?.upgradableSpaces.some((s) => s.id === picked) ? picked : (session?.upgradableSpaces[0]?.id ?? "");
+  // One space: that one. Several: Pro can't be moved to another afterwards, so nobody pays before picking (WCW-252).
+  const options = session?.upgradableSpaces ?? [];
+  const spaceId = options.some((s) => s.id === picked) ? picked! : options.length === 1 ? options[0].id : "";
+  const mustPick = env.enabled && options.length > 1 && !spaceId;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [returned, setReturned] = useState<"success" | "cancelled" | null>(null);
@@ -123,8 +129,6 @@ export function ProOffer({ session = null, signedIn = !!session, currency, onCur
     const c = new URLSearchParams(window.location.search).get("checkout");
     // eslint-disable-next-line react-hooks/set-state-in-effect -- read once after hydration (static export has no request)
     if (c === "success" || c === "cancelled") setReturned(c);
-    const wanted = new URLSearchParams(window.location.search).get("space");
-    if (wanted && c !== "success") setSpaceId(wanted); // "See Pro" from a full space
     // The plan picked on the pricing section (WCW-D92 lifetime ticket, WCW-184 every plan):
     // from the link, or kept for this tab through sign-up and setup (lib/planIntent.ts).
     const linked = c === "success" ? null : currentIntent();
@@ -239,109 +243,116 @@ export function ProOffer({ session = null, signedIn = !!session, currency, onCur
       )}
       {returned === "cancelled" && <Banner status="info" title={tr("Checkout was cancelled")} description={tr("You have not been charged.")} />}
 
-      <HStack gap={3} vAlign="center" justify="between" id="pro-plans">
-        <Text type="label">{tr("Choose a plan")}</Text>
-        <SegmentedControl label={tr("Currency")} value={currency} onChange={(v) => setCurrency(v as BillingCurrency)}>
-          <SegmentedControlItem value="EUR" label="€" />
-          <SegmentedControlItem value="CZK" label="Kč" />
-          <SegmentedControlItem value="USD" label="$" />
-        </SegmentedControl>
-      </HStack>
+      {selling && (
+        <VStack gap={4}>
+          <HStack gap={3} vAlign="center" justify="between" id="pro-plans">
+            <Text type="label">{tr("Choose a plan")}</Text>
+            <SegmentedControl label={tr("Currency")} value={currency} onChange={(v) => setCurrency(v as BillingCurrency)}>
+              <SegmentedControlItem value="EUR" label="€" />
+              <SegmentedControlItem value="CZK" label="Kč" />
+              <SegmentedControlItem value="USD" label="$" />
+            </SegmentedControl>
+          </HStack>
 
-      <SelectableCardGroup label={tr("Billing period")} isLabelHidden orientation="vertical" value={chosen} onChange={(v: string) => { setPlan(v as CheckoutPlan); rememberIntent(v as "annual" | "monthly" | "lifetime"); }}>
-        <SelectableCard value="annual" label={tr("Annual")} padding={3}>
-          <VStack gap={0.5}>
-            <HStack gap={2} vAlign="center" justify="between" wrap="wrap">
-              <HStack gap={2} vAlign="center"><Text weight="semibold">{tr("Annual")}</Text>{deal?.founding && <Badge variant="success" label={tr("Founding price")} />}</HStack>
-              {deal ? <Text weight="semibold" className="tnum"><span style={{ whiteSpace: "nowrap" }}>{tr("{price} / year", { price: deal.price })}</span></Text>
-                : counted === "loading" && <Skeleton width={96} height={20} radius={1} />}
-            </HStack>
-            {deal ? (
-              <>
-                <Text type="supporting" color="secondary" textWrap="pretty" className="tnum">{tr("About {month} a month, charged once a year until you cancel. {saving} less than twelve monthly payments.", { month: deal.perMonth, saving: deal.saving })}</Text>
-                {deal.founding && founding && deal.later && (
-                  <Text type="supporting" color="secondary" textWrap="pretty" className="tnum">
-                    {tr("For the first {cap} groups, until {date}. Yours stays {price} while you stay subscribed; after that it is {later} a year.", {
-                      cap: new Intl.NumberFormat(formatLocale()).format(founding.annual_cap), date: fmtDateWithYear(founding.ends), price: deal.price, later: deal.later,
-                    })}
-                  </Text>
+          <SelectableCardGroup label={tr("Billing period")} isLabelHidden orientation="vertical" value={chosen} onChange={(v: string) => { setPlan(v as CheckoutPlan); rememberIntent(v as "annual" | "monthly" | "lifetime"); }}>
+            <SelectableCard value="annual" label={tr("Annual")} padding={3}>
+              <VStack gap={0.5}>
+                <HStack gap={2} vAlign="center" justify="between" wrap="wrap">
+                  <HStack gap={2} vAlign="center"><Text weight="semibold">{tr("Annual")}</Text>{deal?.founding && <Badge variant="success" label={tr("Founding price")} />}</HStack>
+                  {deal ? <Text weight="semibold" className="tnum"><span style={{ whiteSpace: "nowrap" }}>{tr("{price} / year", { price: deal.price })}</span></Text>
+                    : counted === "loading" && <Skeleton width={96} height={20} radius={1} />}
+                </HStack>
+                {deal ? (
+                  <>
+                    <Text type="supporting" color="secondary" textWrap="pretty" className="tnum">{tr("About {month} a month, charged once a year until you cancel. {saving} less than twelve monthly payments.", { month: deal.perMonth, saving: deal.saving })}</Text>
+                    {deal.founding && founding && deal.later && (
+                      <Text type="supporting" color="secondary" textWrap="pretty" className="tnum">
+                        {tr("For the first {cap} groups, until {date}. Yours stays {price} while you stay subscribed; after that it is {later} a year.", {
+                          cap: new Intl.NumberFormat(formatLocale()).format(founding.annual_cap), date: fmtDateWithYear(founding.ends), price: deal.price, later: deal.later,
+                        })}
+                      </Text>
+                    )}
+                  </>
+                ) : counted === "failed" ? (
+                  <Text type="supporting" color="secondary" textWrap="pretty">{tr("Today’s yearly price couldn’t load. Check your connection.")}</Text>
+                ) : (
+                  <><Skeleton width="80%" height={16} radius={1} /><Skeleton width="100%" height={48} radius={1} index={1} /></>
                 )}
-              </>
-            ) : counted === "failed" ? (
-              <Text type="supporting" color="secondary" textWrap="pretty">{tr("Today’s yearly price couldn’t load. Check your connection.")}</Text>
-            ) : (
-              <><Skeleton width="80%" height={16} radius={1} /><Skeleton width="100%" height={48} radius={1} index={1} /></>
+              </VStack>
+            </SelectableCard>
+            <SelectableCard value="monthly" label={tr("Monthly")} padding={3}>
+              <VStack gap={0.5}>
+                <HStack gap={2} vAlign="center" justify="between" wrap="wrap">
+                  <Text weight="semibold">{tr("Monthly")}</Text>
+                  <Text weight="semibold" className="tnum"><span style={{ whiteSpace: "nowrap" }}>{tr("{price} / month", { price: p.monthly })}</span></Text>
+                </HStack>
+                <Text type="supporting" color="secondary">{tr("Charged every month until you cancel.")}</Text>
+              </VStack>
+            </SelectableCard>
+            {offers.lifetime && (
+              <SelectableCard value="lifetime" label={tr("Lifetime")} padding={3}>
+                <VStack gap={0.5}>
+                  <HStack gap={2} vAlign="center" justify="between" wrap="wrap">
+                    <Text weight="semibold">{tr("Lifetime")}</Text>
+                    <Text weight="semibold" className="tnum"><span style={{ whiteSpace: "nowrap" }}>{tr("{price} once", { price: fp.lifetime })}</span></Text>
+                  </HStack>
+                  <Text type="supporting" color="secondary" textWrap="pretty">{tr("One payment, no renewals. Pro stays on for this space.")}</Text>
+                  {fp.lifetimeEarly && <Text type="supporting" color="secondary" textWrap="pretty">{tr("Early-bird price for the first {count} groups.", { count: founding?.lifetime_early_cap ?? OFFER.founding.lifetimeEarlyCap })}</Text>}
+                </VStack>
+              </SelectableCard>
             )}
-          </VStack>
-        </SelectableCard>
-        <SelectableCard value="monthly" label={tr("Monthly")} padding={3}>
-          <VStack gap={0.5}>
-            <HStack gap={2} vAlign="center" justify="between" wrap="wrap">
-              <Text weight="semibold">{tr("Monthly")}</Text>
-              <Text weight="semibold" className="tnum"><span style={{ whiteSpace: "nowrap" }}>{tr("{price} / month", { price: p.monthly })}</span></Text>
-            </HStack>
-            <Text type="supporting" color="secondary">{tr("Charged every month until you cancel.")}</Text>
-          </VStack>
-        </SelectableCard>
-        {offers.lifetime && (
-          <SelectableCard value="lifetime" label={tr("Lifetime")} padding={3}>
-            <VStack gap={0.5}>
-              <HStack gap={2} vAlign="center" justify="between" wrap="wrap">
-                <Text weight="semibold">{tr("Lifetime")}</Text>
-                <Text weight="semibold" className="tnum"><span style={{ whiteSpace: "nowrap" }}>{tr("{price} once", { price: fp.lifetime })}</span></Text>
-              </HStack>
-              <Text type="supporting" color="secondary" textWrap="pretty">{tr("One payment, no renewals. Pro stays on for this space.")}</Text>
-              {fp.lifetimeEarly && <Text type="supporting" color="secondary" textWrap="pretty">{tr("Early-bird price for the first {count} groups.", { count: founding?.lifetime_early_cap ?? OFFER.founding.lifetimeEarlyCap })}</Text>}
-            </VStack>
-          </SelectableCard>
-        )}
-      </SelectableCardGroup>
+          </SelectableCardGroup>
 
-      {canBuy && spaceName && paidElsewhere.length > 0 && (
-        <Text type="supporting" color="secondary" textWrap="pretty" id="pro-separate">
-          {tr("You already have Pro in {other}. This is a separate Pro for {space}, at the same price.", { other: paidElsewhere.join(", "), space: spaceName })}
-        </Text>
-      )}
-      {price && (
-        <CheckoutSummary
-          plan={checkoutPlan === "foundingAnnual" ? "annual" : checkoutPlan}
-          foundingAnnual={checkoutPlan === "foundingAnnual"}
-          price={price}
-          currency={currency}
-          spaceName={canBuy ? spaceName : ""}
-          brief={!!elementsKey}
-        />
-      )}
+          {env.enabled && options.length > 1 && (
+            <Selector
+              label={tr("Space to upgrade")}
+              value={spaceId || undefined}
+              placeholder={tr("Pick a space")}
+              onChange={(v) => v && setSpaceId(v)}
+              options={options.map((s) => ({ value: s.id, label: spaceLabelById(appState?.spaces, s) }))}
+              presentation="adaptive"
+            />
+          )}
+          {canBuy && spaceName && paidElsewhere.length > 0 && (
+            <Text type="supporting" color="secondary" textWrap="pretty" id="pro-separate">
+              {tr("You already have Pro in {other}. This is a separate Pro for {space}, at the same price.", { other: paidElsewhere.join(", "), space: spaceName })}
+            </Text>
+          )}
+          {price && (
+            <CheckoutSummary
+              plan={checkoutPlan === "foundingAnnual" ? "annual" : checkoutPlan}
+              foundingAnnual={checkoutPlan === "foundingAnnual"}
+              price={price}
+              currency={currency}
+              spaceName={canBuy ? spaceName : ""}
+              brief={!!elementsKey}
+            />
+          )}
 
-      {canBuy && session.upgradableSpaces.length > 1 && (
-        <Selector
-          label={tr("Space to upgrade")}
-          value={spaceId}
-          onChange={(v) => v && setSpaceId(v)}
-          options={session.upgradableSpaces.map((s) => ({ value: s.id, label: spaceLabelById(appState?.spaces, s) }))}
-          presentation="adaptive"
-        />
-      )}
 
-      {canBuy && !price ? (
-        <Button variant="primary" size="lg" width="100%" label={counted === "failed" ? tr("Try again") : tr("Loading…")} isLoading={counted === "loading"} onClick={retry} />
-      ) : canBuy && price ? (
-        <Button
-          variant="primary"
-          size="lg"
-          width="100%"
-          label={busy ? tr("Opening secure checkout…") : tr("Continue to payment · {price}", { price })}
-          isLoading={busy}
-          onClick={startCheckout}
-        />
-      ) : env.enabled && !signedIn ? (
-        <Button variant="primary" size="lg" width="100%" label={tr("Sign in to get Pro")} href="/app/you" onClick={markReturnToPro} />
-      ) : (
-        <Button variant="primary" size="lg" width="100%" isDisabled label={disabledLabel(env.enabled, signedIn)} />
-      )}
-      {canBuy && price && <Text type="supporting" color="secondary" textWrap="pretty" id="withdrawal-request">{withdrawalRequestLine(checkoutPlan)}</Text>}
-      {env.enabled && session?.isSponsor && (
-        <Button variant="secondary" width="100%" label={tr("Manage billing")} isDisabled={busy} onClick={() => go(() => createPortal(env, session.accessToken))} />
+          {canBuy && !price ? (
+            <Button variant="primary" size="lg" width="100%" label={counted === "failed" ? tr("Try again") : tr("Loading…")} isLoading={counted === "loading"} onClick={retry} />
+          ) : canBuy && price ? (
+            <Button
+              variant="primary"
+              size="lg"
+              width="100%"
+              label={busy ? tr("Opening secure checkout…") : tr("Continue to payment · {price}", { price })}
+              isLoading={busy}
+              onClick={startCheckout}
+            />
+          ) : mustPick ? (
+            <Button variant="primary" size="lg" width="100%" isDisabled label={tr("Pick a space first")} />
+          ) : env.enabled && !signedIn ? (
+            <Button variant="primary" size="lg" width="100%" label={tr("Sign in to get Pro")} href="/app/you" onClick={markReturnToPro} />
+          ) : (
+            <Button variant="primary" size="lg" width="100%" isDisabled label={disabledLabel(env.enabled, signedIn)} />
+          )}
+          {canBuy && price && <Text type="supporting" color="secondary" textWrap="pretty" id="withdrawal-request">{withdrawalRequestLine(checkoutPlan)}</Text>}
+          {env.enabled && session?.isSponsor && (
+            <Button variant="secondary" width="100%" label={tr("Manage billing")} isDisabled={busy} onClick={() => go(() => createPortal(env, session.accessToken))} />
+          )}
+        </VStack>
       )}
       {env.enabled && session?.isSponsor && (sponsored.length > 1 || (canBuy && paidElsewhere.length > 0)) && (
         <Text type="supporting" color="secondary" textWrap="pretty" id="pro-each-space">
@@ -355,7 +366,7 @@ export function ProOffer({ session = null, signedIn = !!session, currency, onCur
           {tr("Buying Pro opens soon. Until then, every shared space can try it free for 7 days, no card. The basics stay free: shared spaces, Find time, polls, shopping, to-dos and splitting costs.")}
         </Text>
       )}
-      <Text type="supporting" color="secondary" textWrap="pretty">{tr("Payment is handled by Stripe. The final price, including any VAT, is shown before you pay. Renews automatically until you cancel; cancel any time.")}</Text>
+      {selling && <Text type="supporting" color="secondary" textWrap="pretty">{tr("Payment is handled by Stripe. The final price, including any VAT, is shown before you pay. Renews automatically until you cancel; cancel any time.")}</Text>}
       <Collapsible animatedLayout={glide} defaultIsOpen={false} trigger={<Text weight="semibold">{tr("Billing and cancelling")}</Text>}>
         <VStack gap={2}>
           <Text type="supporting" color="secondary" textWrap="pretty">{tr("Cancel any time in Manage billing. Pro stays on until the end of the period you paid for, then the space returns to Free. Nobody is removed and nothing is deleted; you just can’t add new people while the space has more than Free allows (up to {big} in one space, up to {small} in the other).", { big: PLAN_LIMITS.free.membersPerSharedSpace, small: PLAN_LIMITS.free.smallSpaceMembers })}</Text>

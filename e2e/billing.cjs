@@ -212,6 +212,22 @@ const json = (route, body, status = 200) => route.fulfill({ status, contentType:
   await p.waitForURL('https://checkout.stripe.com/**', { timeout: 10000 });
   ok(checkoutBodies.at(-1).body.space_id === CLIMB, 'checkout asks for the second space, not the one already on Pro');
 
+  // WCW-252: two spaces without Pro. Pro can't move afterwards, so the page asks which one before anybody pays.
+  homePro = false;
+  await p.goto(B + '/app/pro', { waitUntil: 'networkidle' });
+  const first = p.getByRole('button', { name: 'Pick a space first' });
+  await first.waitFor({ timeout: 10000 });
+  ok(await first.isDisabled() && await p.getByRole('button', { name: /Continue to payment/ }).count() === 0, 'two spaces: nothing to pay before one is picked');
+  await p.goto(B + `/app/pro?space=${CLIMB}`, { waitUntil: 'networkidle' });
+  await p.getByRole('button', { name: /Continue to payment/ }).waitFor({ timeout: 10000 });
+  ok(/Everyone in Climbing gets Pro/.test(await p.locator('#checkout-summary').innerText()), 'coming from a space, that one is picked and named');
+
+  // Everything this person runs has Pro: the page is about what they have.
+  climbRun = false; homePro = true;
+  await p.goto(B + '/app/pro', { waitUntil: 'networkidle' });
+  await p.getByTestId('pro-status-line').waitFor({ timeout: 10000 });
+  ok(await p.locator('#pro-plans').count() === 0 && await p.locator('#checkout-summary').count() === 0 && await p.getByRole('button', { name: 'Manage billing' }).count() === 1, 'nothing left to buy: no plans, one Manage billing');
+
   ok(errors.length === 0, 'no JavaScript errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
   await b.close();
 })().catch((e) => { console.error(e.message); process.exit(1); });

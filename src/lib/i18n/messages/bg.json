@@ -771,7 +771,6 @@
   "Everyone in the space can see it.": "Всички в пространството го виждат.",
   "Details": "Подробности",
   "Vet, doctor and school visits": "Ветеринар, лекар и училище",
-  "Add a time, place, notes and to-dos only you can see. Pro opens soon. Tasks and chores stay free.": "Добави час, място, бележки и задачи само за теб. Pro идва скоро. Задачите и домакинската работа остават безплатни.",
   "Doesn’t repeat": "Не се повтаря",
   "Every 2 weeks": "На всеки 2 седмици",
   "This item is no longer on the list.": "Този артикул вече не е в списъка.",
@@ -3505,5 +3504,8 @@
   "Everyone in {space} gets Pro for {n} days. When it ends you keep everything you made; only the Pro extras pause.": {
     "one": "Всички в {space} получават Pro за {n} ден. Когато свърши, всичко създадено остава; спират само екстрите на Pro.",
     "other": "Всички в {space} получават Pro за {n} дни. Когато свърши, всичко създадено остава; спират само екстрите на Pro."
-  }
+  },
+  "Pick a space": "Избери пространство",
+  "Pick a space first": "Първо избери пространство",
+  "Add a time, place, notes and to-dos only you can see. Tasks and chores stay free.": "Добави час, място, бележки и задачи само за теб. Задачите и домакинската работа остават безплатни."
 }

@@ -12,6 +12,7 @@ import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
 import { Heading } from "@astryxdesign/core/Heading";
 import { HStack } from "@astryxdesign/core/HStack";
+import { Selector } from "@astryxdesign/core/Selector";
 import { Skeleton } from "@astryxdesign/core/Skeleton";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
@@ -82,12 +83,15 @@ function PriceLine({ currency, after }: { currency: BillingCurrency; /** After a
  * What can be done right now, one button: start the free week, sign in for it, make a space for it,
  * or see the plans. While the free week runs: until when, and how to keep it.
  */
-export function ProStart({ ready, signedIn, space, currency }: {
+export function ProStart({ ready, signedIn, space, spaces, onSpace, currency }: {
   /** The account and its spaces have been read. */
   ready: boolean;
   signedIn: boolean;
   /** The shared space Pro would be for; null when this person runs none. */
   space: { id: string; name: string } | null;
+  /** All of them: with more than one, the person sees and picks which. */
+  spaces: { id: string; name: string }[];
+  onSpace: (id: string) => void;
   currency: BillingCurrency;
 }) {
   const { tr, trn } = useI18n();
@@ -105,6 +109,9 @@ export function ProStart({ ready, signedIn, space, currency }: {
 
   // The button would change under the thumb: wait until it is known which one it is.
   if (!ready || (signedIn && space && !asked)) return <Skeleton width="100%" height={52} radius={4} />;
+  const which = space && spaces.length > 1 && (
+    <Selector label={tr("Space")} value={space.id} onChange={(v) => v && onSpace(v)} options={spaces.map((x) => ({ value: x.id, label: x.name }))} presentation="adaptive" />
+  );
 
   const stay = <Button variant="ghost" width="100%" label={tr("Stay on Free")} onClick={() => router.push("/app")} />;
   if (!signedIn) {
@@ -129,6 +136,7 @@ export function ProStart({ ready, signedIn, space, currency }: {
     return (
       <Card padding={4}>
         <VStack gap={3}>
+          {which}
           <Text weight="semibold">{tr("Pro is on in {space} until {date}", { space: space.name, date: fmtDateUntil(isoFromMs(t.endsAt)) })}</Text>
           <DayStrip t={t} />
           <Text type="supporting" color="secondary" textWrap="pretty">{tr("Then {space} goes back to Free. You keep everything you made; only the Pro extras pause.", { space: space.name })}</Text>
@@ -140,6 +148,7 @@ export function ProStart({ ready, signedIn, space, currency }: {
   }
   return (
     <VStack gap={2}>
+      {which}
       {t ? (
         <>
           <Button variant="primary" size="lg" width="100%" label={trial.busy ? tr("Starting…") : trn(t.days, "Try Pro free for {n} day", "Try Pro free for {n} days")} isLoading={trial.busy}

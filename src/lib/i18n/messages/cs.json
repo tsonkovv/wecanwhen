@@ -846,7 +846,6 @@
   "Everyone in the space can see it.": "Uvidí to všichni v prostoru.",
   "Details": "Podrobnosti",
   "Vet, doctor and school visits": "Veterinář, lékař a škola",
-  "Add a time, place, notes and to-dos only you can see. Pro opens soon. Tasks and chores stay free.": "Přidej čas, místo, poznámky a úkoly jen pro sebe. Pro brzy spustíme. Úkoly a domácí práce zůstanou zdarma.",
   "Doesn’t repeat": "Neopakuje se",
   "Every 2 weeks": "Každé 2 týdny",
   "This item is no longer on the list.": "Tahle položka už v seznamu není.",
@@ -3805,5 +3804,8 @@
     "few": "Všichni v prostoru {space} dostanou Pro na {n} dny. Až skončí, všechno vytvořené zůstane; pozastaví se jen funkce Pro.",
     "many": "Všichni v prostoru {space} dostanou Pro na {n} dne. Až skončí, všechno vytvořené zůstane; pozastaví se jen funkce Pro.",
     "other": "Všichni v prostoru {space} dostanou Pro na {n} dní. Až skončí, všechno vytvořené zůstane; pozastaví se jen funkce Pro."
-  }
+  },
+  "Pick a space": "Vyber prostor",
+  "Pick a space first": "Nejdřív vyber prostor",
+  "Add a time, place, notes and to-dos only you can see. Tasks and chores stay free.": "Přidej čas, místo, poznámky a úkoly jen pro sebe. Úkoly a domácí práce zůstanou zdarma."
 }

@@ -846,7 +846,6 @@
   "Everyone in the space can see it.": "Widzą to wszyscy w przestrzeni.",
   "Details": "Szczegóły",
   "Vet, doctor and school visits": "Weterynarz, lekarz i szkoła",
-  "Add a time, place, notes and to-dos only you can see. Pro opens soon. Tasks and chores stay free.": "Dodaj godzinę, miejsce, notatki i zadania widoczne tylko dla ciebie. Pro wkrótce. Zadania i obowiązki zostają za darmo.",
   "Doesn’t repeat": "Bez powtarzania",
   "Every 2 weeks": "Co 2 tygodnie",
   "This item is no longer on the list.": "Tej pozycji nie ma już na liście.",
@@ -3805,5 +3804,8 @@
     "few": "Wszyscy w przestrzeni {space} dostają Pro na {n} dni. Gdy się skończy, wszystko, co stworzyliście, zostaje; wstrzymują się tylko dodatki Pro.",
     "many": "Wszyscy w przestrzeni {space} dostają Pro na {n} dni. Gdy się skończy, wszystko, co stworzyliście, zostaje; wstrzymują się tylko dodatki Pro.",
     "other": "Wszyscy w przestrzeni {space} dostają Pro na {n} dnia. Gdy się skończy, wszystko, co stworzyliście, zostaje; wstrzymują się tylko dodatki Pro."
-  }
+  },
+  "Pick a space": "Wybierz przestrzeń",
+  "Pick a space first": "Najpierw wybierz przestrzeń",
+  "Add a time, place, notes and to-dos only you can see. Tasks and chores stay free.": "Dodaj godzinę, miejsce, notatki i zadania widoczne tylko dla ciebie. Zadania i obowiązki zostają za darmo."
 }
