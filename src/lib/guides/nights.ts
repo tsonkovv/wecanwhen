@@ -82,7 +82,7 @@ export const nights: Guide = {
         "Po každé noční zapište i spánek, jako by patřil ke směně.",
         "Označte, co zbývá, a porovnejte to.",
         "Vyberte dva společné termíny a řekněte si, na co budou.",
-        "Když se směna změní, čas ještě ten den přesuňte. Nerušte ho.",
+        "Když se směna změní, společný termín ještě ten den přesuňte. Nerušte ho.",
       ] }] },
       { h: "Proč se ráno po noční nepočítá", body: [
         { p: "Na papíře má člověk po noční od sedmi volno. Ve skutečnosti přijde domů, něco sní a jde spát. Když si na to ráno něco naplánujete, jeden bude unavený a druhý zklamaný. Proto ho rovnou zablokujte. Na jak dlouho, to ví nejlíp ten, kdo byl v práci. Neodhadujte to, zeptejte se." },
@@ -127,7 +127,7 @@ export const nights: Guide = {
     ],
     own: {
       h: "Nebo jedním odkazem",
-      body: "WeCanWhen děláme my, takže tuhle část berte jako reklamu na vlastní nástroj. Všechno výš zvládnete i na papíře. Jestli nechcete každý týden kreslit tabulku: naklikejte, kdy máte volno, nebo vyberte typ rozpisu a týden se vyplní sám. Pošlete odkaz. Druhý ho otevře v prohlížeči, naklikne svoje časy, pošle ho zpátky a oba vidíte, kdy se potkáte. Bez aplikace, bez účtu.",
+      body: "WeCanWhen děláme my, takže tuhle část berte jako reklamu na vlastní nástroj. Všechno, co jste tu zatím četli, zvládnete i na papíře. Jestli nechcete každý týden kreslit tabulku: naklikejte, kdy máte volno, nebo vyberte typ rozpisu a týden se vyplní sám. Pošlete odkaz. Druhý ho otevře v prohlížeči, naklikne svoje časy, pošle ho zpátky a oba vidíte, kdy se potkáte. Bez aplikace, bez účtu.",
     },
     cta: "Najít náš společný večer",
     faq: [

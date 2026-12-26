@@ -64,7 +64,7 @@ const cardsIn = (lang, t = words(lang)) => ({
   landing: `<div class="og night"><div class="glow"></div>
     <div class="brand">${mark}WeCanWhen</div>
     <div style="position:relative;display:flex;flex-direction:column;gap:22px">
-      <h1>${t("Different shifts. Same life.")}</h1>
+      <h1 style="font-size:${lang === "bg" ? 72 : 78}px;max-width:1040px">${t("You live together. You pass in the doorway.").replace(". ", ".<br>")}</h1>
       <p>${lang === "en" ? "See when you’re both free, night shifts included. One link, no app, no account." : t("Find when you’re both free, night shifts included. One link, no app, no account. Free to start.")}</p>
     </div>
     ${lang === "en" ? "" : `<div class="chips"><span class="chip lime">${t("Find time")}</span><span class="chip lilac">${t("Polls")}</span><span class="chip coral">${t("Groceries")}</span></div>`}${lang !== "en" ? "" : `<div class="chips"><span class="chip lime">Find time</span><span class="chip lilac">Plans &amp; polls</span><span class="chip coral">Groceries &amp; chores</span><span class="chip sky">EU-hosted · no ads</span></div>`}
