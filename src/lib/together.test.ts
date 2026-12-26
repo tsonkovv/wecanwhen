@@ -1,8 +1,10 @@
 // WCW-032: a Free Together week at the wall clock, incl. clock-change nights.
 import { afterEach, describe, expect, it } from "vitest";
 import { atLocal } from "./dates";
-import { emptyWeek, spanDays, type Person, type Together } from "./domain/together";
-import { blockRange, namesLine, personIntervals, windowLabel } from "./together";
+import { emptyWeek, isOver, marksOf, spanDays, verdict, withMarks, type Person, type Together } from "./domain/together";
+import { ahead, blockRange, endedBlocks, namesLine, personIntervals, topWindows, windowLabel, windowTimes } from "./together";
+import { sharedBlocks } from "./domain/together";
+import { chipsFor } from "./domain/answerChips";
 import { isNightShift } from "./domain/recovery";
 import { localHour } from "./plan";
 
@@ -73,5 +75,91 @@ describe("labels", () => {
     expect(namesLine(t(3))).toBe("Alex, Sam & Robin");
     expect(namesLine(t(5))).toBe("Alex, Sam + 3");
     expect(namesLine(t(2), true)).toBe("A. & S.");
+  });
+});
+
+// WCW-247 (mobile audit 2026-12-26, critical 2): a time that is over can't be picked, offered or exported.
+describe("times that are over", () => {
+  const SAT = "2026-12-26"; // the audit's own day, a Saturday
+  const days = spanDays(SAT);
+  const at = (day: string, time: string) => atLocal(day, time);
+  const both = (blocks: number[], week = SAT): Together => ({ v: 1, week, people: [person("Alex", blocks), person("Sam", blocks)] });
+  const bestOf = (t: Together, now: number) => { const live = ahead(t, now); const d = spanDays(t.week, t.span); const w = topWindows(sharedBlocks(live.people), 1, d)[0]; return w ? windowLabel(d, w) : null; };
+
+  it("the audit's own case: on Saturday afternoon, Saturday morning can't win", () => run("Europe/Prague", () => {
+    const t = both([0]);
+    expect(bestOf(t, at(SAT, "08:00"))).toBe("Sat morning");
+    expect(bestOf(t, at(SAT, "15:30"))).toBeNull();
+    expect(verdict(ahead(t, at(SAT, "15:30")).people, days).kind).toBe("none");
+    // With a later time in the link, that one is the best bet, however long the morning was.
+    expect(bestOf(both([0, 1, 10]), at(SAT, "19:00"))).toBe("Mon evening");
+  }));
+
+  it("a block counts while an hour of it is left", () => run("Europe/Prague", () => {
+    expect(endedBlocks(days, at(SAT, "11:00")).slice(0, 4)).toEqual([false, false, false, false]);
+    expect(endedBlocks(days, at(SAT, "11:01")).slice(0, 4)).toEqual([true, false, false, false]);
+    expect(endedBlocks(days, at(SAT, "15:30")).slice(0, 5)).toEqual([true, false, false, false, false]);
+    expect(endedBlocks(days, at(SAT, "23:30")).slice(0, 5)).toEqual([true, true, true, false, false]);
+    expect(endedBlocks(days, at("2026-12-25", "10:00")).some(Boolean)).toBe(false);
+  }));
+
+  it("a night belongs to the evening before it and runs past midnight", () => run("Europe/Prague", () => {
+    // Saturday's night is Sunday 0:00 to 6:00.
+    expect(endedBlocks(days, at("2026-12-27", "02:00")).slice(0, 8)).toEqual([true, true, true, false, false, false, false, false]);
+    expect(endedBlocks(days, at("2026-12-27", "05:30")).slice(0, 8)).toEqual([true, true, true, true, false, false, false, false]);
+    expect(bestOf(both([2, 3]), at("2026-12-27", "01:00"))).toBe("Sat night");
+  }));
+
+  it("the short night of the clock change still ends at 6:00", () => run("Europe/Prague", () => {
+    const d = spanDays("2027-03-27");
+    expect(endedBlocks(d, at("2027-03-28", "04:59"))[3]).toBe(false);
+    expect(endedBlocks(d, at("2027-03-28", "05:01"))[3]).toBe(true);
+  }));
+
+  it("what goes into a calendar never starts in the past", () => run("Europe/Prague", () => {
+    const w = topWindows(sharedBlocks(both([1, 2]).people), 1, days)[0];
+    expect(windowTimes(days, w, at(SAT, "09:00"))).toEqual({ start: at(SAT, "12:00"), end: at("2026-12-27", "00:00") });
+    expect(windowTimes(days, w, at(SAT, "15:32"))).toEqual({ start: at(SAT, "15:45"), end: at("2026-12-27", "00:00") });
+  }));
+
+  it("the link itself keeps every time: only what is shown changes", () => run("Europe/Prague", () => {
+    const t = both([0, 6]);
+    ahead(t, at(SAT, "15:30"));
+    expect(t.people[0].free[0]).toBe(true);
+    expect(isOver(t, "2026-12-26")).toBe(false);
+  }));
+
+  it("a quick answer isn't offered when every time it stands for is over", () => run("Europe/Prague", () => {
+    // The last day of a link, in the evening.
+    expect(chipsFor(["2026-12-28"])).toEqual(["evenings", "mornings", "afternoons", "late"]);
+    expect(chipsFor(["2026-12-28"], endedBlocks(["2026-12-28"], at("2026-12-28", "19:00")))).toEqual(["evenings", "late"]);
+  }));
+});
+
+// WCW-247 (critical 3): looking at another range never loses what was marked.
+describe("marks are kept per day, whatever range is on screen", () => {
+  const week = spanDays("2026-12-26");
+  const weekends = spanDays("2026-12-26", "weekends");
+  const evenings = (days: string[]) => days.flatMap(() => [false, false, true, false]);
+  const count = (free: boolean[]) => free.filter(Boolean).length;
+
+  it("the audit's own case: seven evenings, a look at Weekends, seven evenings again", () => {
+    const marks = withMarks({}, week, evenings(week));
+    expect(count(marksOf(marks, weekends))).toBe(2);
+    expect(count(marksOf(marks, week))).toBe(7);
+  });
+  it("a weekend link holds only its own days, and what is marked there joins the rest", () => {
+    let marks = withMarks({}, week, evenings(week));
+    const free = marksOf(marks, weekends);
+    expect(free).toHaveLength(weekends.length * 4);
+    free[0] = true; // Saturday morning too
+    marks = withMarks(marks, weekends, free);
+    expect(count(marksOf(marks, week))).toBe(8);
+    expect(count(marksOf(marks, spanDays("2026-12-26", "fortnight")))).toBe(8);
+  });
+  it("clearing the days on screen leaves the others", () => {
+    let marks = withMarks({}, week, evenings(week));
+    marks = withMarks(marks, weekends, emptyWeek(weekends.length * 4));
+    expect(count(marksOf(marks, week))).toBe(5);
   });
 });

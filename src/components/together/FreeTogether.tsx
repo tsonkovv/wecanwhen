@@ -25,9 +25,9 @@ import { answerBucket, lastDay, linkKey, statusOf, type LinkStatus } from "@/lib
 import { forgetSent, loadSent, noteOpened, noteSent } from "@/lib/togetherSent";
 import { haptic } from "@/lib/prefs";
 import {
-  MAX_IDEA, MAX_IDEAS, MAX_PEOPLE, SPANS, cleanIdea, extendTogether, cleanName, daysOf, rankIdeas, spanDays, withIdeas, type Span, decodeTogether, emptyWeek, encodeTogether, isOver, sharedBlocks, verdict, withPerson, type Together,
+  MAX_IDEA, MAX_IDEAS, MAX_PEOPLE, SPANS, cleanIdea, extendTogether, cleanName, daysOf, marksOf, rankIdeas, spanDays, withIdeas, withMarks, type DayMarks, type Span, decodeTogether, emptyWeek, encodeTogether, isOver, sharedBlocks, verdict, withPerson, type Together,
 } from "@/lib/domain/together";
-import { blockRange, namesLine, topWindows, verdictText, windowLabel } from "@/lib/together";
+import { ahead, blockRange, endedBlocks, namesLine, topWindows, verdictText, windowLabel, windowTimes } from "@/lib/together";
 import { cardFile, shareOrSave, type CardShape } from "@/lib/togetherCard";
 import { ActionError, actions } from "@/lib/store";
 import { Waiting } from "./Waiting";
@@ -80,7 +80,17 @@ function saveName(name: string) {
  * "Edit times" (funnel brief 2026-12-19): the link screen goes back to the grid with
  * everything still marked. Kept in memory only, for the one hop back to Create.
  */
-let editDraft: { span: Span; free: boolean[]; ideas: string[]; name: string } | null = null;
+let editDraft: { span: Span; marks: DayMarks; ideas: string[]; name: string } | null = null;
+/** Everything marked before the link was made, on the days outside it too (WCW-247). */
+let markedDays: DayMarks = {};
+const keepMarked = (marks: DayMarks) => { markedDays = marks; };
+function editAgain(t: Together) {
+  const days = daysOf(t);
+  const p = t.people[0];
+  // The days outside this link come back too, when it is the one that was just made here.
+  const mine = marksOf(markedDays, days).every((f, i) => f === p.free[i]);
+  editDraft = { span: t.span ?? "week", marks: withMarks(mine ? markedDays : {}, days, p.free), ideas: (t.ideas ?? []).slice(), name: p.name };
+}
 /** /t?preview=1#… shows the sender exactly what the person they send it to will see. */
 const isPreview = () => {
   try {
@@ -89,6 +99,21 @@ const isPreview = () => {
     return false;
   }
 };
+/**
+ * The clock, read again every minute and whenever the page comes back into view: a tab or a link
+ * that was left open never offers a time that has passed meanwhile (WCW-247).
+ */
+function useNow(): number {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const read = () => { if (document.visibilityState === "visible") setNow(Date.now()); };
+    const id = window.setInterval(read, 60_000);
+    document.addEventListener("visibilitychange", read);
+    window.addEventListener("pageshow", read);
+    return () => { window.clearInterval(id); document.removeEventListener("visibilitychange", read); window.removeEventListener("pageshow", read); };
+  }, []);
+  return now;
+}
 /** "Europe/Prague": the grid's mornings and evenings are the viewer's own clock. */
 const zoneName = () => {
   try {
@@ -150,6 +175,7 @@ export interface BeforeTexts { lang: string; title: string; lead: string; promis
 
 export function FreeTogether({ before }: { before?: BeforeTexts } = {}) {
   const hash = useHash();
+  const now = useNow();
   // Re-renders the page when its language arrives; English while hydrating (WCW-099).
   const { tr } = useI18n();
   // Tab title in the page language (funnel brief P2: a title per screen).
@@ -171,11 +197,15 @@ export function FreeTogether({ before }: { before?: BeforeTexts } = {}) {
       </Shell>
     );
   }
-  if (!hash) return <Create />;
+  if (!hash) return <Create now={now} />;
   const t = decodeTogether(hash);
   if (!t) return <Problem title={tr("This link looks damaged")} body={tr("Part of it may have been cut off when it was copied. Ask for the link again, or start your own.")} />;
   if (isOver(t, todayISO())) return <Problem title={tr("This week is over")} body={tr("Free time changes every week, so these links do too. Start a fresh one for the week ahead.")} />;
-  return <Linked t={t} code={hash} />;
+  // Nobody has answered and every time in it has passed: an answer could find nothing any more (WCW-247).
+  if (t.people.length === 1 && t.people[0].free.some(Boolean) && !ahead(t, now).people[0].free.some(Boolean)) {
+    return <Problem title={tr("These times have passed")} body={tr("Every free time in this link is over by now. Ask for a fresh link, or start your own.")} />;
+  }
+  return <Linked t={t} code={hash} now={now} />;
 }
 
 function Shell({ children, before }: { children: React.ReactNode; before?: BeforeTexts }) {
@@ -216,7 +246,7 @@ const SUGGESTIONS = [msg("Dinner"), msg("Drinks"), msg("Cinema"), msg("A walk")]
 const titleFor = (span: Span) =>
   span === "weekends" ? tr("Which weekend works for us?") : span === "fortnight" ? tr("When are we both free in the next two weeks?") : tr("When are we both free this week?");
 
-function Create() {
+function Create({ now }: { now: number }) {
   const [draft] = useState(() => { const d = editDraft; editDraft = null; return d; });
   const [week] = useState(todayISO);
   // No analytics question over the week being filled in: on a phone the card covered the grid and
@@ -225,7 +255,10 @@ function Create() {
   const [span, setSpan] = useState<Span>(draft?.span ?? "week");
   const days = spanDays(week, span);
   const [name, setName] = useState(() => draft?.name ?? savedName());
-  const [free, setFree] = useState(() => (draft && draft.free.length === days.length * 4 ? draft.free : emptyWeek(days.length * 4)));
+  const ended = endedBlocks(days, now);
+  const [marks, setMarks] = useState<DayMarks>(() => draft?.marks ?? {});
+  const free = marksOf(marks, days).map((f, i) => f && !ended[i]);
+  const setFree = (f: boolean[]) => setMarks((m) => withMarks(m, days, f));
   const [ideas, setIdeas] = useState<string[]>(draft?.ideas ?? []);
   const [error, setError] = useState("");
   const [bad, setBad] = useState<"name" | "times" | null>(null);
@@ -241,14 +274,9 @@ function Create() {
     // One tap from the example to your own (empty) week: nothing of the example is carried over.
     requestAnimationFrame(() => gridRef.current?.scrollIntoView({ block: "start", behavior: "smooth" }));
   };
-  // Switching how far ahead keeps what was already marked on the days both spans share.
+  // Another range shows other days; what is marked stays with its day (WCW-247).
   const pickSpan = (next: Span) => {
     if (next === span) return;
-    const nextDays = spanDays(week, next);
-    setFree(nextDays.flatMap((date) => {
-      const d = days.indexOf(date);
-      return [0, 1, 2, 3].map((k) => d >= 0 && free[d * 4 + k]);
-    }));
     setSpan(next);
     haptic("select");
   };
@@ -259,6 +287,7 @@ function Create() {
     if (!n) { setBad("name"); showProblem(nameRef.current); return setError(tr("Add your name (or a nickname) so they know who it’s from.")); }
     setBad(null);
     saveName(n);
+    keepMarked(withMarks(marks, days, free));
     if (!draft) countStep("link_made");
     // WCW-195 homepage demo A/B: the landing arm (demo or control) that sent this visitor here.
     const arm = landingArm();
@@ -270,7 +299,7 @@ function Create() {
     const t = withIdeas(base, ideas);
     setHash(encodeTogether({ ...t, people: t.people.map((p) => ({ ...p, votes: t.ideas?.map(() => true) })) }));
   };
-  if (sample) return <Sample days={days} onMine={makeMine} />;
+  if (sample) return <Sample days={days} ended={ended} onMine={makeMine} />;
   return (
     <Shell>
       <p className="ft-kicker">Free Together</p>
@@ -287,24 +316,25 @@ function Create() {
           ))}
         </div>
         <div ref={gridRef} className={bad === "times" ? "ft-needs" : undefined}>
-          <WeekPicker days={days} free={free} onChange={(f) => { setFree(f); if (bad === "times") { setBad(null); setError(""); } }} />
+          <WeekPicker days={days} free={free} ended={ended} onChange={(f) => { setFree(f); if (bad === "times") { setBad(null); setError(""); } }} />
         </div>
         <IdeasPicker ideas={[]} votes={[]} onVotes={() => {}} added={ideas} onAdded={setIdeas} />
         <label className={bad === "name" ? "ft-field ft-needs" : "ft-field"}>
           <span>{tr("Your name")}</span>
           <input ref={nameRef} value={name} onChange={(e) => { setName(e.target.value); if (bad === "name") { setBad(null); setError(""); } }} maxLength={24} autoComplete="given-name" placeholder={tr("e.g. Alex")} aria-invalid={bad === "name" || undefined} />
         </label>
-        <SubmitBar free={free} error={error} label={draft ? tr("Update my link") : tr("Get my link")} icon="arrowRight" />
+        <SubmitBar free={free} ended={ended} error={error} label={draft ? tr("Update my link") : tr("Get my link")} icon="arrowRight" />
       </form>
     </Shell>
   );
 }
 
-function WeekPicker({ days, free, onChange }: { days: string[]; free: boolean[]; onChange: (f: boolean[]) => void }) {
+function WeekPicker({ days, free, ended, onChange }: { days: string[]; free: boolean[]; ended: boolean[]; onChange: (f: boolean[]) => void }) {
   // One-tap fills for the usual answers; tapping again clears them. A day or a column name fills it too.
-  const evenings = days.map((_, d) => d * 4 + 2);
+  const open = (blocks: number[]) => blocks.filter((i) => !ended[i]);
+  const evenings = open(days.map((_, d) => d * 4 + 2));
   const allWeekend = days.every((iso) => [0, 6].includes(parseISODate(iso).getDay()));
-  const weekend = allWeekend ? [] : days.flatMap((iso, d) => ([0, 6].includes(parseISODate(iso).getDay()) ? [0, 1, 2, 3].map((k) => d * 4 + k) : []));
+  const weekend = allWeekend ? [] : open(days.flatMap((iso, d) => ([0, 6].includes(parseISODate(iso).getDay()) ? [0, 1, 2, 3].map((k) => d * 4 + k) : [])));
   const fill = (blocks: number[]) => {
     const on = !blocks.every((i) => free[i]);
     const next = free.slice();
@@ -318,15 +348,15 @@ function WeekPicker({ days, free, onChange }: { days: string[]; free: boolean[];
     <fieldset className="ft-pick">
       <legend>{tr("When are you free?")} <span className="ft-muted">{tr("Tap a day or a column to fill it.")}</span></legend>
       <div className="ft-quick" role="group" aria-label={tr("Quick fill")}>
-        <button type="button" className="chip" aria-pressed={pressed(evenings)} onClick={() => fill(evenings)}>{tr("Every evening")}</button>
+        {evenings.length > 0 && <button type="button" className="chip" aria-pressed={pressed(evenings)} onClick={() => fill(evenings)}>{tr("Every evening")}</button>}
         {weekend.length > 0 && <button type="button" className="chip" aria-pressed={pressed(weekend)} onClick={() => fill(weekend)}>{days.length > 7 ? tr("Weekends") : tr("The weekend")}</button>}
         <button type="button" className="chip" aria-expanded={rota} aria-controls="ft-rota" onClick={() => { haptic("select"); setRota(!rota); }} data-testid="rota-open">
           <Icon name="repeat" size={16} /> {tr("From my rota")}
         </button>
         {free.some(Boolean) && <button type="button" className="chip" onClick={() => { haptic("select"); onChange(emptyWeek(free.length)); }}>{tr("Clear")}</button>}
       </div>
-      {rota && <RotaFill days={days} onFill={(f) => { onChange(f); setRota(false); }} />}
-      <WeekGrid days={days} free={free} onChange={onChange} />
+      {rota && <RotaFill days={days} onFill={(f) => { onChange(f.map((on, i) => on && !ended[i])); setRota(false); }} />}
+      <WeekGrid days={days} free={free} ended={ended} onChange={onChange} />
       {zoneName() && <p className="ft-muted ft-zone">{tr("Mornings and evenings are each person’s own local time. Yours: {zone}.", { zone: zoneName() })}</p>}
     </fieldset>
   );
@@ -376,9 +406,9 @@ function RotaFill({ days, onFill }: { days: string[]; onFill: (free: boolean[]) 
  * WCW-204 sample: what an overlap looks like, from two fictional rotas, before you mark anything.
  * Clearly an example (kicker, label, note), never written to a link, a draft or a space.
  */
-function Sample({ days, onMine }: { days: string[]; onMine: () => void }) {
+function Sample({ days, ended, onMine }: { days: string[]; ended: boolean[]; onMine: () => void }) {
   const { counts } = sampleOverlap(days);
-  const shared = counts.map((n) => n === SAMPLE_PEOPLE.length);
+  const shared = counts.map((n, i) => n === SAMPLE_PEOPLE.length && !ended[i]);
   const best = topWindows(shared, 1, days)[0];
   const headRef = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
@@ -400,7 +430,7 @@ function Sample({ days, onMine }: { days: string[]; onMine: () => void }) {
             <p className="ft-bestbet-when">{windowLabel(days, best)}</p>
           </div>
         )}
-        <WeekGrid days={days} counts={counts} total={SAMPLE_PEOPLE.length} reveal />
+        <WeekGrid days={days} counts={counts} total={SAMPLE_PEOPLE.length} ended={ended} reveal />
         <button type="button" className="btn block" onClick={onMine} data-testid="sample-mine">{tr("Make my own link")} <Icon name="arrowRight" size={18} /></button>
         <p className="ft-muted">{tr("Your link starts empty. Nothing from the example goes into it.")}</p>
       </section>
@@ -420,8 +450,8 @@ const CHIP_LABEL: Record<AnswerChip, string> = {
  * The 10-second answer (roadmap A1): big chips for when you're usually free, any mix of
  * them; the grid ("Pick exact days") is there for anyone who wants to be precise.
  */
-function QuickAnswer({ days, chips, onChange, onExact }: { days: string[]; chips: AnswerChip[]; onChange: (c: AnswerChip[]) => void; onExact: () => void }) {
-  const offered = chipsFor(days);
+function QuickAnswer({ days, ended, chips, onChange, onExact }: { days: string[]; ended: boolean[]; chips: AnswerChip[]; onChange: (c: AnswerChip[]) => void; onExact: () => void }) {
+  const offered = chipsFor(days, ended);
   const on = (c: AnswerChip) => chips.includes(c);
   const toggle = (c: AnswerChip) => {
     haptic(on(c) ? "select" : "tap");
@@ -534,18 +564,18 @@ function Tick() {
 }
 
 /** Stays at the bottom of the screen while you tap down the week, with how many times are marked. */
-function SubmitBar({ free, error, label, icon, disabled = false }: { free: boolean[]; error: string; label: string; icon: "arrowRight" | "sparkles"; disabled?: boolean }) {
+function SubmitBar({ free, ended, error, label, icon, disabled = false }: { free: boolean[]; ended: boolean[]; error: string; label: string; icon: "arrowRight" | "sparkles"; disabled?: boolean }) {
   const marked = free.filter(Boolean).length;
   return (
     <div className="ft-bar">
       {error && <p className="error" role="alert">{error}</p>}
       <button type="submit" className="btn block ft-go" disabled={disabled}>{label} <Icon name={icon} size={18} /></button>
-      <p className="ft-muted" aria-live="polite">{marked === 0 ? tr("Nothing marked yet.") : tr("{n} of {total} times marked free.", { n: marked, total: free.length })}</p>
+      <p className="ft-muted" aria-live="polite">{marked === 0 ? tr("Nothing marked yet.") : tr("{n} of {total} times marked free.", { n: marked, total: ended.filter((x) => !x).length })}</p>
     </div>
   );
 }
 
-function Linked({ t, code }: { t: Together; code: string }) {
+function Linked({ t, code, now }: { t: Together; code: string; now: number }) {
   const [me] = useState(savedName);
   const [preview] = useState(isPreview);
   const inLink = t.people.some((p) => sameName(p.name, me));
@@ -558,11 +588,12 @@ function Linked({ t, code }: { t: Together; code: string }) {
   useEffect(() => {
     if (!preview) noteOpened(t);
   }, [t, preview]);
-  if (preview) return <Answer t={t} initialName="" preview code={code} onDone={() => {}} />;
+  if (preview) return <Answer t={t} now={now} initialName="" preview code={code} onDone={() => {}} />;
   if (view === "answer") {
     return (
       <Answer
         t={t}
+        now={now}
         initialName={inLink ? "" : me}
         onDone={(next) => {
           countStep("answered");
@@ -574,10 +605,10 @@ function Linked({ t, code }: { t: Together; code: string }) {
       />
     );
   }
-  return <Result t={t} code={code} reveal={reveal} onAdd={t.people.length < MAX_PEOPLE ? () => { setReveal(false); setView("answer"); } : undefined} />;
+  return <Result t={t} code={code} now={now} reveal={reveal} onAdd={t.people.length < MAX_PEOPLE ? () => { setReveal(false); setView("answer"); } : undefined} />;
 }
 
-function Answer({ t, initialName, onDone, onSkip, preview = false, code = "" }: { t: Together; initialName: string; onDone: (t: Together) => void; onSkip?: () => void; preview?: boolean; code?: string }) {
+function Answer({ t, now, initialName, onDone, onSkip, preview = false, code = "" }: { t: Together; now: number; initialName: string; onDone: (t: Together) => void; onSkip?: () => void; preview?: boolean; code?: string }) {
   const nameRef = useRef<HTMLInputElement>(null);
   const [bad, setBad] = useState(false);
   const days = daysOf(t);
@@ -589,7 +620,8 @@ function Answer({ t, initialName, onDone, onSkip, preview = false, code = "" }: 
   // What was tapped: chips (each a set of blocks) and, once "Pick exact days" is open, the grid.
   const [chips, setChips] = useState<AnswerChip[]>(() => draft?.chips ?? []);
   const [taps, setTaps] = useState(() => (draft && draft.taps.length === blocks ? draft.taps : emptyWeek(blocks)));
-  const free = freeFrom(days, chips, taps);
+  const ended = endedBlocks(days, now);
+  const free = freeFrom(days, chips, taps).map((f, i) => f && !ended[i]);
   const [votes, setVotes] = useState<boolean[]>(() => (t.ideas ?? []).map((_, i) => !!draft?.votes[i]));
   const [added, setAdded] = useState<string[]>(() => draft?.added ?? []);
   const [error, setError] = useState("");
@@ -644,10 +676,10 @@ function Answer({ t, initialName, onDone, onSkip, preview = false, code = "" }: 
       {draft && <p className="ft-muted ft-resumed" role="status">{tr("Picked up where you left off.")}</p>}
       <form className="ft-form" onSubmit={submit} noValidate>
         {exact ? (
-          <WeekPicker days={days} free={free} onChange={setTaps} />
+          <WeekPicker days={days} free={free} ended={ended} onChange={setTaps} />
         ) : (
           // Opening the grid carries everything the chips marked over as taps, so nothing is lost.
-          <QuickAnswer days={days} chips={chips} onChange={setChips} onExact={() => { haptic("select"); setTaps(free); setChips([]); setExact(true); }} />
+          <QuickAnswer days={days} ended={ended} chips={chips} onChange={setChips} onExact={() => { haptic("select"); setTaps(free); setChips([]); setExact(true); }} />
         )}
         {(t.ideas?.length ?? 0) > 0 && <IdeasPicker ideas={t.ideas!} votes={votes} onVotes={setVotes} added={added} onAdded={setAdded} />}
         {!t.ideas?.length && exact && <IdeasPicker ideas={[]} votes={[]} onVotes={() => {}} added={added} onAdded={setAdded} />}
@@ -655,31 +687,33 @@ function Answer({ t, initialName, onDone, onSkip, preview = false, code = "" }: 
           <span>{tr("Your name")}</span>
           <input ref={nameRef} value={name} onChange={(e) => { setName(e.target.value); if (bad) { setBad(false); setError(""); } }} maxLength={24} autoComplete="given-name" placeholder={tr("e.g. Sam")} aria-invalid={bad || undefined} />
         </label>
-        <SubmitBar free={free} error={error} label={tr("Show our overlap")} icon="sparkles" disabled={preview} />
+        <SubmitBar free={free} ended={ended} error={error} label={tr("Show our overlap")} icon="sparkles" disabled={preview} />
       </form>
     </Shell>
   );
 }
 
-function Result({ t, code, reveal, onAdd }: { t: Together; code: string; reveal: boolean; onAdd?: () => void }) {
+function Result({ t, code, now, reveal, onAdd }: { t: Together; code: string; now: number; reveal: boolean; onAdd?: () => void }) {
   const [status, setStatus] = useState("");
   const headRef = useRef<HTMLHeadingElement>(null);
   const solo = t.people.length < 2;
   const days = daysOf(t);
   const span = t.span ?? "week";
-  const v = verdict(t.people, days);
-  const shared = sharedBlocks(t.people);
-  const counts = shared.map((_, i) => t.people.filter((p) => p.free[i]).length);
+  // Only what is still to come counts, also when an old link is opened again (WCW-247).
+  const live = ahead(t, now);
+  const ended = endedBlocks(days, now);
+  const v = verdict(live.people, days);
+  const shared = sharedBlocks(live.people);
+  const counts = shared.map((_, i) => live.people.filter((p) => p.free[i]).length);
   const best = topWindows(shared, 3, days);
+  // There was a time, and it is over: that isn't "zero overlap".
+  const missed = v.kind === "none" ? topWindows(sharedBlocks(t.people), 1, days)[0] : undefined;
   const ranked = rankIdeas(t);
   // One tap from the result to a plan in their own calendar, no account (P0-1).
   const planIcs = (w: (typeof best)[number]) => {
-    const start = blockRange(days, w.first).start;
-    const end = blockRange(days, w.last).end;
-    downloadPlanIcs({ id: `together-${t.week}-${w.first}`, spaceId: "", title: ranked[0]?.votes ? `${ranked[0].text}: ${namesLine(t)}` : tr("Together: {names}", { names: namesLine(t) }), start, end, allDay: false, note: tr("Found with {brand} Free Together", { brand: BRAND.name }) });
+    downloadPlanIcs({ id: `together-${t.week}-${w.first}`, spaceId: "", title: ranked[0]?.votes ? `${ranked[0].text}: ${namesLine(t)}` : tr("Together: {names}", { names: namesLine(t) }), ...windowTimes(days, w, now), allDay: false, note: tr("Found with {brand} Free Together", { brand: BRAND.name }) });
   };
   const [planned, setPlanned] = useState(false);
-  const [now] = useState(() => Date.now());
   // WCW-239: the week lives only in the link, so whoever answered has to send it back: until then the
   // sender sees nothing. That comes first for them, the calendar second. Not on the phone that sent the link.
   const [owes] = useState(() => t.people.findIndex((p) => sameName(p.name, savedName())) > 0 && !loadSent().some((x) => x.key === linkKey(t)));
@@ -722,7 +756,7 @@ function Result({ t, code, reveal, onAdd }: { t: Together; code: string; reveal:
         <ShareBox code={code} text={text} label={tr("Send the link")} step="link_sent" setStatus={setStatus} onShared={() => noteSent(t, code)} />
         <p className="ft-status" aria-live="polite">{status}</p>
         <Until t={t} />
-        <Summary t={t} />
+        <Summary t={t} now={now} />
         <a className="ft-linkbtn" href={`/t?preview=1#${code}`}>{tr("See what they see")}</a>
         <button type="button" className="ft-linkbtn" onClick={() => setHash("")}>{tr("Start over")}</button>
       </Shell>
@@ -739,14 +773,14 @@ function Result({ t, code, reveal, onAdd }: { t: Together; code: string; reveal:
   return (
     <Shell>
       <p className="ft-kicker">{namesLine(t)}</p>
-      <h1 ref={headRef} tabIndex={-1} className={reveal ? "ft-pop" : undefined}>{verdictText(v, span)}</h1>
+      <h1 ref={headRef} tabIndex={-1} className={reveal ? "ft-pop" : undefined}>{missed ? tr("Your time together has passed") : verdictText(v, span)}</h1>
       {best.length > 0 && (
         // P0-1: the best bet comes first, with the one tap that makes it a plan; sign-up waits until after.
         <section ref={bestRef} className="ft-bestbet" aria-labelledby="ft-best" data-testid="best-bet">
           <p className="ft-kicker" id="ft-best">{tr("Best bet")}</p>
           <p className="ft-bestbet-when">{windowLabel(days, best[0])}{ranked[0]?.votes ? ` · ${ranked[0].text}` : ""}</p>
           {/* Simplify item 12 (WCW-185): the countdown lives on Today and here, nowhere else. */}
-          {SIMPLIFY && blockRange(days, best[0].last).end > now && <p className="ft-muted ft-bestbet-until" data-testid="best-until">{untilWords(blockRange(days, best[0].first).start, now)}</p>}
+          {SIMPLIFY && <p className="ft-muted ft-bestbet-until" data-testid="best-until">{untilWords(blockRange(days, best[0].first).start, now)}</p>}
           {sendBack}
           <button type="button" className={owes ? "btn secondary block" : "btn block"} onClick={() => { haptic("tap"); planIcs(best[0]); if (!planned) countStep("result_planned"); setPlanned(true); }}>
             <Icon name="calendar" size={18} /> {tr("Plan it: add to my calendar")}
@@ -754,7 +788,8 @@ function Result({ t, code, reveal, onAdd }: { t: Together; code: string; reveal:
           {planned && !sentBack && <p className="ft-muted" role="status">{tr("Added. Send the result back so they have it too.")}</p>}
         </section>
       )}
-      {v.kind === "none" && <p className="ft-lead">{span === "week" ? tr("Not one shared block this week. Compare next week, or send this to prove a point.") : tr("Not one shared block. Try other days, or send this to prove a point.")}</p>}
+      {missed && <p className="ft-lead">{t.people.length === 2 ? tr("You were both free then: {when}. Compare the days ahead with a fresh link.", { when: windowLabel(days, missed) }) : tr("You were all free then: {when}. Compare the days ahead with a fresh link.", { when: windowLabel(days, missed) })}</p>}
+      {v.kind === "none" && !missed && <p className="ft-lead">{span === "week" ? tr("Not one shared block this week. Compare next week, or send this to prove a point.") : tr("Not one shared block. Try other days, or send this to prove a point.")}</p>}
       {best.length === 0 && sendBack}
 
       {ranked.length > 0 && (
@@ -773,7 +808,7 @@ function Result({ t, code, reveal, onAdd }: { t: Together; code: string; reveal:
         </section>
       )}
 
-      <WeekGrid days={days} counts={counts} total={t.people.length} reveal={reveal} />
+      <WeekGrid days={days} counts={counts} total={t.people.length} ended={ended} reveal={reveal} />
 
       {best.length > 1 && (
         <section className="ft-section" aria-labelledby="ft-plan">
@@ -791,7 +826,7 @@ function Result({ t, code, reveal, onAdd }: { t: Together; code: string; reveal:
         </section>
       )}
 
-      <CardMaker t={t} setStatus={setStatus} />
+      {!missed && <CardMaker t={live} setStatus={setStatus} />}
 
       <section className="ft-section" aria-labelledby={owes ? undefined : "ft-send"}>
         {!owes && <h2 id="ft-send">{tr("Send it back")}</h2>}
@@ -801,7 +836,7 @@ function Result({ t, code, reveal, onAdd }: { t: Together; code: string; reveal:
       </section>
       <p className="ft-status" aria-live="polite">{status}</p>
 
-      <KeepIt t={t} />
+      <KeepIt t={t} now={now} />
       {/* WCW-205: only once there is an overlap to come back to, never on a link nobody answered yet. */}
       {hasOverlap && <InstallAfter />}
     </Shell>
@@ -883,7 +918,7 @@ function CardMaker({ t, setStatus }: { t: Together; setStatus: (s: string) => vo
   );
 }
 
-function KeepIt({ t }: { t: Together }) {
+function KeepIt({ t, now }: { t: Together; now: number }) {
   const router = useRouter();
   const [me, setMe] = useState(() => t.people.findIndex((p) => sameName(p.name, savedName())));
   const [error, setError] = useState("");
@@ -896,8 +931,8 @@ function KeepIt({ t }: { t: Together }) {
       countStep("kept");
       // Open Find time on the link's own days with its best bet named, not on today's next 7 (fix batch 2026-12-20).
       const days = daysOf(t);
-      const best = topWindows(sharedBlocks(t.people), 1, days)[0];
-      const bestStart = best ? blockRange(days, best.first).start : 0;
+      const best = topWindows(sharedBlocks(ahead(t, now).people), 1, days)[0];
+      const bestStart = best ? windowTimes(days, best, now).start : 0;
       const today = todayISO();
       let from = days[0] > today ? days[0] : today;
       if (bestStart && isoFromMs(bestStart) > addDays(from, 6)) from = isoFromMs(bestStart);
@@ -928,12 +963,12 @@ function KeepIt({ t }: { t: Together }) {
  * What the link says before it goes (funnel brief 2026-12-19): the times marked,
  * in order, and the ideas, with one tap back to the grid to change them.
  */
-function Summary({ t }: { t: Together }) {
+function Summary({ t, now }: { t: Together; now: number }) {
   const days = daysOf(t);
   const p = t.people[0];
-  const runs = topWindows(p.free, p.free.length, days).sort((a, b) => a.first - b.first);
+  const runs = topWindows(ahead(t, now).people[0].free, p.free.length, days).sort((a, b) => a.first - b.first);
   const edit = () => {
-    editDraft = { span: t.span ?? "week", free: p.free.slice(), ideas: (t.ideas ?? []).slice(), name: p.name };
+    editAgain(t);
     haptic("select");
     setHash("");
   };

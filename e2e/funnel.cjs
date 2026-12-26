@@ -12,7 +12,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
 const ALLOWED = new Set(['p_step', 'p_lang', 'p_device', 'p_channel', 'p_medium', 'p_campaign']);
 
 async function ctxOf(b, opts) {
-  const ctx = await quiet(b, { ...opts, locale: 'en-GB', timezoneId: 'Europe/Prague' });
+  const ctx = await quiet(b, { ...opts, locale: 'en-GB', timezoneId: 'Europe/Prague' }, { early: true });
   const steps = [];
   const segs = [];
   await ctx.route('**/rest/v1/rpc/count_together_step', (r) => { steps.push(JSON.parse(r.request().postData() || '{}').p_step); r.fulfill({ status: 204, body: '' }); });

@@ -23,6 +23,7 @@ export function WeekGrid({
   counts,
   total,
   reveal,
+  ended = [],
 }: {
   /** the link's days, in order (7, 14, or the weekend days) */
   days: string[];
@@ -33,6 +34,8 @@ export function WeekGrid({
   counts?: number[];
   total?: number;
   reveal?: boolean;
+  /** blocks that are over (WCW-247): shown, never picked or counted */
+  ended?: boolean[];
 }) {
   const editable = !!(free && onChange);
   const set = (blocks: number[], on: boolean) => {
@@ -42,7 +45,10 @@ export function WeekGrid({
     haptic(on ? "tap" : "select");
     onChange(next);
   };
-  const toggleAll = (blocks: number[]) => set(blocks, !blocks.every((i) => free?.[i]));
+  const toggleAll = (all: number[]) => {
+    const blocks = all.filter((i) => !ended[i]);
+    set(blocks, !blocks.every((i) => free?.[i]));
+  };
   let revealIndex = 0;
   const today = todayISO();
   return (
@@ -88,6 +94,12 @@ export function WeekGrid({
             )}
             {blocks.map((i, k) => {
               const label = `${weekdayLong(date)}, ${tr(PART_LABEL[k])}`;
+              if (ended[i]) {
+                const over = `${label}: ${trc("a time that has passed", "over")}`;
+                return editable
+                  ? <button key={i} type="button" className="ft-cell is-over" disabled aria-label={over} />
+                  : <span key={i} role="cell" className="ft-cell is-over" aria-label={over} />;
+              }
               if (editable) {
                 const on = !!free![i];
                 return (

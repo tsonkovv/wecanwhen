@@ -93,6 +93,17 @@ export const blocksOf = (t: Pick<Together, "week" | "span">) => daysOf(t).length
 /** True when day `b` follows day `a` on the calendar with no day between (a weekend gap breaks a window). */
 export const nextDayOf = (a: string, b: string) => plusDays(a, 1) === b;
 
+/**
+ * What someone marked, kept per day (WCW-247): looking at Weekends and going back to 1 week
+ * loses nothing, and a link still holds only the days of the range it was made for.
+ */
+export type DayMarks = Record<string, boolean[]>;
+export const marksOf = (marks: DayMarks, days: string[]): boolean[] => days.flatMap((d) => PARTS.map((_, k) => !!marks[d]?.[k]));
+export const withMarks = (marks: DayMarks, days: string[], free: boolean[]): DayMarks => ({
+  ...marks,
+  ...Object.fromEntries(days.map((d, i) => [d, free.slice(i * PARTS.length, (i + 1) * PARTS.length)])),
+});
+
 // Control characters, and invisible ones that let a link show a blank name or text in reversed
 // order (WCW-208). U+200D stays: emoji such as families are built with it.
 const HIDDEN = /[\u0000-\u001f\u007f-\u009f\u00ad\u061c\u200b\u200e\u200f\u2028-\u202e\u2060-\u206f\ufeff]/g;

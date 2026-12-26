@@ -3729,5 +3729,14 @@
   "split bill share receipt owe pay back dinner restaurant": "podzielić rachunek udostępnić paragon dług oddać kolacja restauracja",
   "How do I add my own budget category?": "Jak dodać własną kategorię do budżetu?",
   "The budget is part of Pro. On the Budget page tap Add several, or add a cost, and then New category: one of your own or a usual one. The month’s total stays as it was. Under Edit you can rename it or take it out.": "Budżet jest częścią Pro. Na stronie Budżet stuknij Dodaj kilka albo dodaj koszt, a potem Nowa kategoria: własna albo jedna z typowych. Kwota na miesiąc się nie zmienia. Przez Edytuj zmienisz jej nazwę albo ją usuniesz.",
-  "budget category own new spending groceries": "budżet kategoria własna nowa wydatki zakupy"
+  "budget category own new spending groceries": "budżet kategoria własna nowa wydatki zakupy",
+  "There’s already a plan then": "W tym czasie jest już inny plan",
+  "Add anyway": "Dodaj mimo to",
+  "Save anyway": "Zapisz mimo to",
+  "These times have passed": "Te terminy już minęły",
+  "Every free time in this link is over by now. Ask for a fresh link, or start your own.": "Wszystkie wolne terminy z tego linku już minęły. Poproś o nowy link albo utwórz własny.",
+  "Your time together has passed": "Wasz wspólny czas już minął",
+  "You were both free then: {when}. Compare the days ahead with a fresh link.": "Obu osobom pasowało: {when}. Porównajcie kolejne dni z nowym linkiem.",
+  "You were all free then: {when}. Compare the days ahead with a fresh link.": "Wszystkim pasowało: {when}. Porównajcie kolejne dni z nowym linkiem.",
+  "a time that has passed|over": "już minęło"
 }

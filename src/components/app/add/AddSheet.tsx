@@ -7,7 +7,7 @@
  * The sheets load on the first tap of +, so every screen opens faster; the
  * service worker precaches them with /app/add, so Add also works offline.
  */
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import dynamic from "next/dynamic";
 import type { AddKind, AddOptions } from "./AddForms";
 export { ADD_KINDS } from "./kinds";
@@ -20,12 +20,27 @@ const AddContext = createContext<Open>(() => {});
 /** Opens the Add sheet: with a kind, straight to that form. */
 export const useAdd = () => useContext(AddContext);
 
+const DayContext = createContext<(day: string | null) => void>(() => {});
+/**
+ * A screen that shows one day (the calendar) says which, so + starts there too, like the
+ * screen's own "Add plan" (WCW-247). `null` while the day is today: then nothing is chosen.
+ */
+export function useDayInView(day: string | null) {
+  const say = useContext(DayContext);
+  useEffect(() => {
+    say(day);
+    return () => say(null);
+  }, [say, day]);
+}
+
 export function AddProvider({ children }: { children: ReactNode }) {
   const [step, setStep] = useState<"pick" | AddKind | null>(null);
   const [opts, setOpts] = useState<AddOptions>({});
   const [nonce, setNonce] = useState(0);
+  const inView = useRef<string | null>(null);
+  const say = useCallback((day: string | null) => { inView.current = day; }, []);
   const open = useCallback<Open>((kind, o = {}) => {
-    setOpts(o);
+    setOpts(inView.current ? { day: inView.current, ...o } : o);
     setNonce((n) => n + 1); // every opening starts with an empty form
     setStep(kind ?? "pick");
   }, []);
@@ -39,7 +54,7 @@ export function AddProvider({ children }: { children: ReactNode }) {
   }, []);
   return (
     <AddContext.Provider value={value}>
-      {children}
+      <DayContext.Provider value={say}>{children}</DayContext.Provider>
       {nonce > 0 && <AddSheets step={step} setStep={setStep} opts={opts} nonce={nonce} />}
     </AddContext.Provider>
   );

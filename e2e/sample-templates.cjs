@@ -15,7 +15,7 @@ const cs = JSON.parse(fs.readFileSync(path.join(__dirname, '../src/lib/i18n/mess
 const LANGS = [['en', 'en-GB', (k) => k], ['cs', 'cs-CZ', (k) => cs[k] || k]];
 
 async function open(b, opts, locale) {
-  const ctx = await quiet(b, { ...opts, locale, timezoneId: 'Europe/Prague' });
+  const ctx = await quiet(b, { ...opts, locale, timezoneId: 'Europe/Prague' }, { early: true });
   const counts = [];
   await ctx.route('**/rest/v1/rpc/count_together_step', (route) => { counts.push(JSON.parse(route.request().postData() || '{}').p_step); route.fulfill({ status: 204, body: '' }); });
   const p = await ctx.newPage();

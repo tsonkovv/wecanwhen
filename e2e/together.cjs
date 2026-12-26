@@ -12,7 +12,7 @@ const SHOTS = process.env.SCREENSHOT_DIR || 'docs/screenshots';
 const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓', m); };
 
 async function phone(b, opts = {}) {
-  const ctx = await quiet(b, { ...devices['iPhone 13'], ...opts });
+  const ctx = await quiet(b, { ...devices['iPhone 13'], ...opts }, { early: true });
   // Copy and Send really reach the clipboard (the waiting card only starts once they do).
   await ctx.grantPermissions(['clipboard-read', 'clipboard-write']);
   const p = await ctx.newPage();

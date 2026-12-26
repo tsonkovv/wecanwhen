@@ -3439,5 +3439,14 @@
   "split bill share receipt owe pay back dinner restaurant": "раздели сметка сподели бележка дълг връщане вечеря ресторант",
   "How do I add my own budget category?": "Как да добавя своя категория в бюджета?",
   "The budget is part of Pro. On the Budget page tap Add several, or add a cost, and then New category: one of your own or a usual one. The month’s total stays as it was. Under Edit you can rename it or take it out.": "Бюджетът е част от Pro. На страницата „Бюджет“ докосни „Добави няколко“ или добави разход, а после „Нова категория“: своя или някоя от обичайните. Общата сума за месеца остава същата. През „Редактирай“ можеш да я преименуваш или махнеш.",
-  "budget category own new spending groceries": "бюджет категория своя нова разходи храна"
+  "budget category own new spending groceries": "бюджет категория своя нова разходи храна",
+  "There’s already a plan then": "По това време вече има план",
+  "Add anyway": "Добави въпреки това",
+  "Save anyway": "Запази въпреки това",
+  "These times have passed": "Тези часове вече минаха",
+  "Every free time in this link is over by now. Ask for a fresh link, or start your own.": "Всички свободни часове в тази връзка вече минаха. Поискай нова връзка или направи своя.",
+  "Your time together has passed": "Общото ви време вече мина",
+  "You were both free then: {when}. Compare the days ahead with a fresh link.": "И двамата бяхте свободни: {when}. Сравнете следващите дни с нова връзка.",
+  "You were all free then: {when}. Compare the days ahead with a fresh link.": "Всички бяхте свободни: {when}. Сравнете следващите дни с нова връзка.",
+  "a time that has passed|over": "вече мина"
 }

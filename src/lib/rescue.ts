@@ -38,7 +38,8 @@ export function bestBetFor(s: State, space: Space, ev: CalEvent, now: number): {
   if (going.length < 2) return null;
   const rangeStart = Math.ceil(now / 900_000) * 900_000;
   const rangeEnd = rangeStart + RESCUE_DAYS * 86_400_000;
-  const ps = participantsFor(s, space, going);
+  // The plan itself is in the calendar at its old time: it doesn't stand in its own way (WCW-247).
+  const ps = participantsFor(s, space, going, ev.id);
   // Never into someone's sleep after a night shift (roadmap B1).
   const windows = restedWindows(ps, findCandidateWindows(ps, { rangeStart, rangeEnd, minDurationMs: len, includePossible: false }), len)
     .filter((w) => !(w.start < ev.end && w.end > ev.start))

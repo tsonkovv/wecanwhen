@@ -12,6 +12,8 @@ export type QuickPlan = {
   /** The line with the day and time words taken out. */
   title: string;
   date?: string;
+  /** Only a time was typed: `date` is the next day that has it, a guess that gives way to a day you are on. */
+  dateGuessed?: boolean;
   from?: string;
   to?: string;
   allDay?: boolean;
@@ -220,7 +222,8 @@ export function parseQuickPlan(line: string, today: string, now = "00:00"): Quic
   }
 
   // A time with no day: today if it is still ahead, otherwise tomorrow.
-  if (!date && fromMin !== undefined && !allDay) date = hhmm(fromMin) > now ? today : plusDays(today, 1);
+  const dateGuessed = !date && fromMin !== undefined && !allDay;
+  if (dateGuessed) date = hhmm(fromMin!) > now ? today : plusDays(today, 1);
 
   let timeGuessed = false;
   if (fromMin === undefined && !allDay) {
@@ -240,11 +243,19 @@ export function parseQuickPlan(line: string, today: string, now = "00:00"): Quic
   return {
     title,
     ...(date ? { date } : {}),
+    ...(dateGuessed ? { dateGuessed } : {}),
     ...(allDay ? { allDay: true } : fromMin !== undefined ? { from: hhmm(fromMin), to: hhmm(toMin!) } : {}),
     ...(timeGuessed ? { timeGuessed } : {}),
     spans,
   };
 }
+
+/**
+ * The day a line is for: the one typed in it, otherwise the day you are on (`inView`), otherwise the guess for
+ * its time (WCW-247). On today the guess may still say tomorrow: "Call 9am" at noon.
+ */
+export const dayOf = (q: { date?: string; dateGuessed?: boolean }, inView: string | undefined, today: string): string | undefined =>
+  q.dateGuessed && inView && inView !== today ? inView : q.date ?? inView;
 
 /** The line without these spans, spaces collapsed. */
 export function removeSpans(line: string, spans: { start: number; end: number }[]): string {
@@ -290,7 +301,7 @@ export function stillAhead(slot: { from: string; to: string }, isToday: boolean,
 
 export type RepeatPick = "day" | "week" | "2week" | "month";
 export type QuickTaskSpan = { kind: QuickSpan["kind"] | "repeat" | "who"; start: number; end: number };
-export type QuickTask = { title: string; due?: string; time?: string; repeat?: RepeatPick; who?: string; spans: QuickTaskSpan[] };
+export type QuickTask = { title: string; due?: string; /** Like `dateGuessed`: only a time was typed. */ dueGuessed?: boolean; time?: string; repeat?: RepeatPick; who?: string; spans: QuickTaskSpan[] };
 
 const REPEAT_WORDS: [RegExp, RepeatPick][] = [
   [/\b(every\s+day|each\s+day|daily)\b/i, "day"],
@@ -349,10 +360,11 @@ export function parseQuickTask(line: string, today: string, now: string, people:
   for (const s of q.spans) if (s.kind === "day" || (withTime && s.kind === "time")) spans.push(s);
   if (q.date && q.spans.some((s) => s.kind === "day")) due = q.date;
   const time = withTime && q.from && !q.timeGuessed && q.spans.some((s) => s.kind === "time") ? q.from : undefined;
-  if (time && !due) due = q.date;
+  const dueGuessed = !!time && !due;
+  if (dueGuessed) due = q.date;
   spans.sort((a, b) => a.start - b.start);
   const title = tidy(removeSpans(line, spans).replace(/\s+(for)$/i, ""));
-  return { title, ...(due ? { due } : {}), ...(time ? { time } : {}), ...(repeat ? { repeat } : {}), ...(who ? { who } : {}), spans };
+  return { title, ...(due ? { due } : {}), ...(dueGuessed ? { dueGuessed } : {}), ...(time ? { time } : {}), ...(repeat ? { repeat } : {}), ...(who ? { who } : {}), spans };
 }
 
 const CUR: Record<string, "EUR" | "CZK" | "GBP" | "USD"> = { "€": "EUR", eur: "EUR", "$": "USD", usd: "USD", "£": "GBP", gbp: "GBP", kč: "CZK", kc: "CZK", czk: "CZK" };

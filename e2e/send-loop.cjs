@@ -16,7 +16,7 @@ const LOCALE = { en: 'en-GB', cs: 'cs-CZ', pl: 'pl-PL', uk: 'uk-UA', bg: 'bg-BG'
 const dictOf = (l) => (l === 'en' ? {} : require(`../src/lib/i18n/messages/${l}.json`));
 
 async function phone(b, lang, [width, height] = [390, 664], more = {}) {
-  const ctx = await quiet(b, { ...devices['iPhone 13'], viewport: { width, height }, locale: LOCALE[lang], timezoneId: 'Europe/Prague', ...more });
+  const ctx = await quiet(b, { ...devices['iPhone 13'], viewport: { width, height }, locale: LOCALE[lang], timezoneId: 'Europe/Prague', ...more }, { early: true });
   await ctx.grantPermissions(['clipboard-read', 'clipboard-write']);
   // Counters never reach a real project; a look at PostHog has its own suite.
   const counts = [];
