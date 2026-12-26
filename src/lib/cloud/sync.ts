@@ -23,7 +23,7 @@ import { pickProfileName } from "./displayName";
 import { KEEP_DAYS, trimActivity } from "../domain/activity";
 import { COLLECTIONS, contentsOf, diffState, enqueue, mergePending, opKey, opMark, remapSpace, sortForFlush, type ItemKind, type Op } from "./diff";
 import {
-  activityRow, availabilityRow, budgetRow, costArgs, eventRow, expenseArgs, isUuid, LOCAL_ME, noteRow, othersWithAccount, pollRows, responseRows, rowsToLocal, settlementRow, shopRow, taskRow, BUDGET_LATER_COLUMNS, DETAIL_COLUMNS, SHOP_WHO_COLUMNS, TASK_WHO_COLUMNS, type ActivityRow, type BudgetRow, type ShopRow, type TaskRow,
+  activityRow, availabilityRow, budgetRow, costArgs, eventRow, expenseArgs, isUuid, LOCAL_ME, noteRow, othersWithAccount, outId, pollRows, responseRows, rowsToLocal, settlementRow, shopRow, taskRow, BUDGET_LATER_COLUMNS, DETAIL_COLUMNS, SHOP_WHO_COLUMNS, TASK_WHO_COLUMNS, type ActivityRow, type BudgetRow, type ShopRow, type TaskRow,
   type CloudRows, type GuestVoteRow, type MeMap, type ResponseRow, mealRow, mealTemplateRow, type MealRow, type MealTemplateRow, type ThanksRow,
 } from "./mapping";
 
@@ -868,9 +868,11 @@ async function apply(c: SupabaseClient, op: Op) {
       else check(r);
       if (isGone) return;
       await syncResponses(c, item as CalEvent, me, s);
-      // made from a poll: link the poll back now that the event exists (the poll was uploaded first)
-      if (row.from_poll_id && s.polls.find((p) => p.id === row.from_poll_id)?.eventId === row.id) {
-        check(await c.from("polls").update({ event_id: row.id }).eq("id", row.from_poll_id).is("event_id", null));
+      // made from a poll: link the poll back now that the event exists (the poll was uploaded first). A poll that has
+      // no plan any more, because this one was deleted for a moment, takes the one on the day it was closed with (WCW-251).
+      const poll = s.polls.find((p) => p.id === row.from_poll_id), won = poll?.options.find((o) => o.id === poll.confirmedOptionId);
+      if (won && (poll!.eventId ? poll!.eventId === row.id : won.start === (item as CalEvent).start)) {
+        check(await c.from("polls").update({ event_id: row.id }).eq("id", poll!.id).eq("confirmed_option_id", won.id).is("event_id", null));
       }
       break;
     }
@@ -963,7 +965,9 @@ async function apply(c: SupabaseClient, op: Op) {
       // other account-holders' votes are theirs to change (QA-03): never send or remove them
       const theirs = othersWithAccount(s.spaces.find((x) => x.id === poll.space_id));
       const waiting = new Set(heldPeople().map((o) => o.id));
-      const votes = allVotes.filter((v) => !theirs.has(v.member_id) && !waiting.has(v.member_id));
+      // What this change touched; the rest stays as somebody else may have made it meanwhile (WCW-251).
+      const ch = op.change, voters = ch && new Set(ch.voters.map((id) => outId(me, poll.space_id, id)));
+      const isMine = (id: string) => !theirs.has(id) && (!voters || voters.has(id));
       if (!op.edit) {
         const first = await c.from("polls").upsert({ ...poll, confirmed_option_id: null, event_id: null }, { ignoreDuplicates: true });
         // Database without hidden polls yet: the poll still goes up, and this device keeps it hidden.
@@ -973,28 +977,53 @@ async function apply(c: SupabaseClient, op: Op) {
           check(await c.from("polls").upsert({ ...plain, confirmed_option_id: null, event_id: null }, { ignoreDuplicates: true }));
         } else check(first);
       }
-      if (options.length) {
-        const r = await c.from("poll_options").upsert(options);
+      const answers = async () => (check(await c.from("poll_options").select("id").eq("poll_id", poll.id)).data as { id: string }[]).map((o) => o.id);
+      // An answer somebody took out doesn't come back, unless the poll was closed with it here. The others go along when their order changed.
+      const there = ch ? await answers() : [];
+      const up = options.filter((o) => !ch || ch.added.includes(o.id) || (ch.decision && o.id === poll.confirmed_option_id) || (ch.added.length + ch.removed.length > 0 && there.includes(o.id)));
+      if (up.length) {
+        const r = await c.from("poll_options").upsert(up);
         if (isWithoutParent(r)) return; // somebody deleted the poll meanwhile
         check(r);
       }
       // A changed poll (WCW-069): options reworded or taken out go, and their votes with them.
       // Only after an edit here: otherwise an answer someone else added meanwhile would go too (WCW-145).
-      if (options.length && op.prune) check(await c.from("poll_options").delete().eq("poll_id", poll.id).not("id", "in", `(${options.map((o) => o.id).join(",")})`));
-      // an event still waiting to upload can't be pointed at yet: the event's upload sets the link
-      const eventPending = poll.event_id !== null && queue.some((q) => q.kind === "event" && q.id === poll.event_id && q.op === "put");
+      if (options.length && op.prune) {
+        // Closed meanwhile with an answer this edit took out: that one stays, or the poll would be open again (WCW-251).
+        const now = ch && !ch.decision ? (check(await c.from("polls").select("confirmed_option_id").eq("id", poll.id)).data as { confirmed_option_id: string | null }[]) : [];
+        const gone = (ch?.removed ?? []).filter((id) => id !== now[0]?.confirmed_option_id && !options.some((o) => o.id === id));
+        if (!ch) check(await c.from("poll_options").delete().eq("poll_id", poll.id).not("id", "in", `(${options.map((o) => o.id).join(",")})`));
+        else if (gone.length) check(await c.from("poll_options").delete().in("id", gone));
+      }
+      // An event still waiting to upload can't be pointed at yet: the event's upload sets the link, where there is
+      // none. So the one to a plan from before goes now, or the new plan would never get its place (WCW-251).
+      // Nor can one that was deleted here before it ever went up: the database would refuse the closing with it.
+      const isUp = s.events.some((e) => e.id === poll.event_id) && !queue.some((q) => q.kind === "event" && q.id === poll.event_id && q.op === "put");
       check(await c.from("polls").update({
-        question: poll.question, closes_on: poll.closes_on,
-        ...(op.undecided ? {} : { confirmed_option_id: poll.confirmed_option_id, ...(eventPending ? {} : { event_id: poll.event_id }) }),
+        space_id: poll.space_id, // always the same: a vote alone is a sign of life too, and the weekly numbers read that from the poll's own row
+        ...(!ch || ch.question ? { question: poll.question } : {}),
+        ...(!ch || ch.date ? { closes_on: poll.closes_on } : {}),
+        ...(!ch || ch.decision ? { confirmed_option_id: poll.confirmed_option_id, event_id: isUp ? poll.event_id : null } : {}),
       }).eq("id", poll.id));
-      const ids = options.map((o) => o.id);
-      if (!ids.length) break;
+      const ids = options.map((o) => o.id).filter((id) => !ch || there.includes(id) || up.some((o) => o.id === id));
+      if (!ids.length || voters?.size === 0) break;
+      const votes = allVotes.filter((v) => isMine(v.member_id) && !waiting.has(v.member_id) && ids.includes(v.option_id));
       const existing = check(await c.from("poll_votes").select("option_id, member_id").in("option_id", ids)).data as { option_id: string; member_id: string }[];
       const want = new Set(votes.map((v) => `${v.option_id}|${v.member_id}`));
       for (const v of existing ?? []) {
-        if (!theirs.has(v.member_id) && !want.has(`${v.option_id}|${v.member_id}`)) check(await c.from("poll_votes").delete().eq("option_id", v.option_id).eq("member_id", v.member_id));
+        if (isMine(v.member_id) && !want.has(`${v.option_id}|${v.member_id}`)) check(await c.from("poll_votes").delete().eq("option_id", v.option_id).eq("member_id", v.member_id));
       }
-      if (votes.length) check(await c.from("poll_votes").upsert(votes, { ignoreDuplicates: true }));
+      const send = (v: typeof votes) => c.from("poll_votes").upsert(v, { ignoreDuplicates: true });
+      // One person at a time, me first: somebody who has an account by now, or has left, doesn't cost the others their votes (WCW-251).
+      const my = outId(me, poll.space_id, LOCAL_ME);
+      for (const who of [...new Set(votes.map((v) => v.member_id))].sort((a, b) => Number(b === my) - Number(a === my))) {
+        const picks = votes.filter((v) => v.member_id === who), r = await send(picks);
+        if (!isWithoutParent(r)) { check(r); continue; }
+        // An answer went this very moment, or the whole poll: the other votes still count.
+        const still = await answers(), left = picks.filter((v) => still.includes(v.option_id));
+        if (left.length === picks.length) check(r);
+        if (left.length) check(await send(left));
+      }
       break;
     }
   }
@@ -1023,7 +1052,8 @@ async function syncResponses(c: SupabaseClient, e: CalEvent, me: MeMap, s: Retur
  * and goes up with them (WCW-245). A plan or a vote that still waits itself brings it along.
  */
 async function bringAnswers(c: SupabaseClient, memberId: string, me: MeMap, s: State) {
-  const isUp = (kind: ItemKind) => (x: { id: string }) => ![...queue, ...held].some((q) => q.kind === kind && q.id === x.id);
+  // (a changed poll brings only the votes that changed)
+  const isUp = (kind: ItemKind) => (x: { id: string }) => ![...queue, ...held].some((q) => q.kind === kind && q.id === x.id && !q.change);
   const theirs = (x: { member_id: string }) => x.member_id === memberId;
   const send = async (table: string, rows: object[]) => {
     for (const row of rows) {

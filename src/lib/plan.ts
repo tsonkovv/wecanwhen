@@ -78,6 +78,9 @@ export interface DayPlan {
   confirmed?: CandidateWindow & { cut?: boolean };
 }
 
+/** "Now" for a time that is running: rounded up to the next quarter hour, so it reads as 8:45, not 8:38. */
+const nextQuarter = (now: number) => Math.ceil(now / 900_000) * 900_000;
+
 /** Local hour of an instant, with minutes as a fraction (device clock). */
 export const localHour = (ms: number) => { const d = new Date(ms); return d.getHours() + d.getMinutes() / 60; };
 
@@ -110,11 +113,9 @@ export function weekPlan(s: State, space: Space, weekStart: string, minHours: nu
   // window already running at the week's first midnight is seen whole (then dropped below).
   const rangeEnd = dayBounds(isoFromMs(weekEnd)).rangeEnd;
   const lookBack = dayBounds(addDays(days[0], -1)).rangeStart;
-  // Never suggest the past. "Now" is rounded up to the next quarter hour, so a
-  // window that starts now keeps the same start (and the same tick on the Find
-  // time page) from one render to the next, and reads as 8:45, not 8:38.
-  const QUARTER = 15 * 60_000;
-  const rangeStart = Math.max(lookBack, Math.min(Math.ceil(now / QUARTER) * QUARTER, weekEnd));
+  // Never suggest the past. "Now" is rounded up, so a window that starts now keeps
+  // the same start from one render to the next.
+  const rangeStart = Math.max(lookBack, Math.min(nextQuarter(now), weekEnd));
   const minMs = minHours * 3_600_000;
   // Sleep after a night shift is never offered (roadmap B1): those hours are cut out of every window.
   const all = ps.length < 2 && space.kind !== "personal"
@@ -126,6 +127,21 @@ export function weekPlan(s: State, space: Space, weekStart: string, minHours: nu
     return { date, windows, confirmed: windows.find((w) => w.kind === "confirmed") };
   });
 }
+
+/**
+ * Whether `w` is still the time that was ticked for a poll (WCW-251). One that is running starts a quarter later
+ * with every quarter hour that passes. A plan, a to-do or busy hours put in it make it another time, also once
+ * they are over: then the time that was ticked isn't free as a whole any more.
+ */
+export function stillTicked(s: State, space: Space, minHours: number, ticked: CandidateWindow, w: CandidateWindow): boolean {
+  if (ticked.kind !== w.kind || ticked.end !== w.end || w.start < ticked.start) return false;
+  return w.start === ticked.start || weekPlan(s, space, isoFromMs(ticked.start), minHours, undefined, ticked.start - (ticked.start % 900_000))
+    .some((d) => d.windows.some((x) => x.kind === ticked.kind && x.start === ticked.start && x.end === ticked.end));
+}
+
+/** For a week with nothing left that everybody shares: is that because plans are in it (WCW-251)? */
+export const takenByPlans = (s: State, space: Space, weekStart: string, minHours: number, now = Date.now()) =>
+  weekPlan({ ...s, events: [] }, space, weekStart, minHours, undefined, now).some((d) => d.confirmed);
 
 /** Next confirmed shared window across shared spaces in scope, within 14 days. */
 export function nextSharedTime(s: State): { space: Space; window: CandidateWindow } | null {

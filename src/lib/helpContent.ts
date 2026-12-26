@@ -65,7 +65,7 @@ export const HELP: HelpArticle[] = [
     id: "link-no-answer",
     topic: "link",
     q: msg("My partner hasn’t answered my link"),
-    a: msg("Links get buried in busy chats. Open Free Together: while there’s no answer, Nudge them sends your link again in one tap. Each link shows the date it works until; after that, keep it going another week or start a fresh one."),
+    a: msg("Links get buried in busy chats. Open Free Together: while there’s no answer, Nudge them sends your link again in one tap. If you’ve only copied it so far, the button says Send the link. Each link shows the date it works until; after that, compare next week or start a fresh one."),
     words: msg("partner no reply answer waiting nudge resend expired"),
     link: { href: "/t", label: msg("Open Free Together") },
   },

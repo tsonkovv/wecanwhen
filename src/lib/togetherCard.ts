@@ -120,7 +120,7 @@ export async function drawCard(t: Together, opts: { shape: CardShape; dark: bool
     y += story ? 92 : 64;
     ctx.font = `700 ${story ? 44 : 34}px ${ui}`;
     ctx.fillStyle = p.ink;
-    ctx.fillText(tr("Best bet: {window}", { window: windowLabel(days, best) }), pad, y);
+    ctx.fillText(tr("Best bet: {window}", { window: windowLabel(days, best, Date.now()) }), pad, y);
   }
   // The plan people voted for (WCW-144): "Bowling · 3 in".
   if (idea && idea.votes > 0) {

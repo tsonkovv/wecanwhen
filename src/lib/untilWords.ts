@@ -2,8 +2,8 @@ import { untilText } from "./countdown";
 import { tr, trn } from "./i18n";
 
 /** "in 2 days", "tomorrow", "in 40 min"… the big line of the countdown. */
-export function untilWords(start: number, now: number): string {
-  const u = untilText(start, now);
+export function untilWords(start: number, now: number, today?: string): string {
+  const u = untilText(start, now, today);
   switch (u.unit) {
     case "now": return tr("Right now");
     case "min": return trn(u.n, "In {n} minute", "In {n} minutes");

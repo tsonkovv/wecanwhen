@@ -53,17 +53,22 @@
   .paint-actions > * { flex: none; }
   /* Four shifts side by side: colour, name, hours. Two by two where a phone is too narrow for their words (WCW-249). */
   .paint-tools { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; padding: 2px; }
-  .paint-tools[data-more] { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: calc((100% - 24px) / 4.4); overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity; }
+  /* More of them: the fifth peeks in, and none is narrower than its hours (WCW-251). */
+  .paint-tools[data-more] { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity; }
   .paint-tools::-webkit-scrollbar { display: none; }
   .paint-tools > * { min-width: 0; scroll-snap-align: start; }
+  .paint-tools[data-more] > * { flex: 0 0 calc((100% - 16px) / 4.4); min-width: max-content; }
   .paint-pot-text { display: grid; justify-items: center; min-width: 0; line-height: 1.25; }
   .paint-pot-text .paint-drop { margin-block-end: 4px; }
-  .paint-pot-text strong { max-width: 100%; overflow: hidden; text-overflow: ellipsis; font-size: 12.5px; font-weight: 700; }
+  .paint-pot-text strong { max-width: min(100%, 9em); overflow: hidden; text-overflow: ellipsis; font-size: 12.5px; font-weight: 700; }
   .paint-pot-text span { font-size: 11px; font-weight: 500; opacity: .75; font-variant-numeric: tabular-nums; white-space: nowrap; }
   @media (max-width: 384px) {
     .paint-tools { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .paint-tools[data-more] { grid-template-rows: auto auto; grid-auto-columns: calc((100% - 12px) / 2.2); }
+    .paint-tools[data-more] { display: grid; gap: 6px; grid-template: auto auto / none; grid-auto-flow: column; grid-auto-columns: max-content; }
+    /* The third column peeks in; 74px is what stands beside the row: the page, the dock and two gaps. */
+    .paint-tools[data-more] > * { min-width: calc((100vw - 74px) / 2.2); }
     .paint-pot-text { grid-template-columns: auto minmax(0, 1fr); column-gap: 8px; align-items: center; justify-items: start; }
+    .paint-tools[data-more] .paint-pot-text { padding-inline: 3px; column-gap: 5px; }
     .paint-pot-text .paint-drop { grid-row: span 2; margin: 0; }
   }
 

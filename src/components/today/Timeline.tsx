@@ -78,15 +78,20 @@ export function TimelineCard({ s, now, today, top, quietWhenEmpty = false, proAs
 
   // Open on the hour before now. Instant: it's where the strip starts, not a movement. On a slow first
   // visit the page's styles come after the strip, and until they do it can't scroll: it starts there then.
+  // Once for a day: the clock moves on every minute, and the strip stays where a thumb left it (WCW-251).
+  const opensAt = useRef(home);
+  useLayoutEffect(() => { opensAt.current = home; });
   useLayoutEffect(() => {
     const el = scroller.current;
-    if (!el || home === 0) return;
-    const started = () => { el.scrollLeft = home; return el.scrollLeft > 0; };
+    if (!el) return;
+    const at = opensAt.current;
+    if (at === 0) { el.scrollLeft = 0; return; }
+    const started = () => { el.scrollLeft = at; return el.scrollLeft > 0; };
     if (started()) return;
     const styled = new ResizeObserver(() => { if (started()) styled.disconnect(); });
     styled.observe(el);
     return () => styled.disconnect();
-  }, [home, quiet]);
+  }, [h.start, quiet]);
 
   useMoreEdges(scroller, !quiet);
 

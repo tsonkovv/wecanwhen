@@ -27,7 +27,8 @@ describe("pollResult", () => {
     expect(pollResult(poll([["a", "b", "c"], []]))!.verdict).toBe("unanimous");
     expect(pollResult(poll([["a", "b", "c"], ["d", "e"]]))!.verdict).toBe("close");
     expect(pollResult(poll([["a", "b"], ["c", "d"]]))!.verdict).toBe("tie");
-    expect(pollResult(poll([["a"], ["b", "c"]]))!.verdict).toBe("tie"); // a person picked the smaller answer
+    expect(pollResult(poll([["a"], ["b"], ["c"]]))!.verdict).toBe("tie");
+    expect(pollResult(poll([["a"], ["b", "c"]]))!.verdict).toBe("behind"); // a vote that came in after it was closed: no tie (WCW-251)
     expect(pollResult(poll([[], []]))!.verdict).toBe("picked");
     expect(pollResult(poll([["a", "b", "c"], ["d"]]))!.verdict).toBe("clear");
     expect(pollResult(poll([["a", "b", "c"], ["a"]]))!.verdict).toBe("unanimous"); // everyone who voted is on it, some ticked more
