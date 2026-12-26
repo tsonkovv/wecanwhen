@@ -67,8 +67,8 @@
     .paint-tools[data-more] { display: grid; gap: 6px; grid-template: auto auto / none; grid-auto-flow: column; grid-auto-columns: max-content; }
     /* The third column peeks in; 74px is what stands beside the row: the page, the dock and two gaps. */
     .paint-tools[data-more] > * { min-width: calc((100vw - 74px) / 2.2); }
-    .paint-tools[data-more] .paint-pot-text { padding-inline: 6px; }
     .paint-pot-text { grid-template-columns: auto minmax(0, 1fr); column-gap: 8px; align-items: center; justify-items: start; }
+    .paint-tools[data-more] .paint-pot-text { padding-inline: 3px; column-gap: 5px; }
     .paint-pot-text .paint-drop { grid-row: span 2; margin: 0; }
   }
 

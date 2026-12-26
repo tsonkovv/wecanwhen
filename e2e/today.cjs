@@ -127,7 +127,8 @@ const rows = (p) => p.$$eval('ul[aria-label="On Today, in order"] > li[data-astr
     await q.getByRole('button', { name: /demo data/i }).click();
     await q.waitForSelector('main .today-widget');
     const slow = await open({ storageState: await c.storageState() });
-    await slow.q.route(/\.css(\?|$)/, async (r) => { const res = await r.fetch(); const body = await res.text(); if (body.includes('hrs-scroll')) await new Promise((k) => setTimeout(k, 800)); await r.fulfill({ response: res, body }); });
+    // One still under way when the phone closes is nobody's failure.
+    await slow.q.route(/\.css(\?|$)/, (r) => (async () => { const res = await r.fetch(); const body = await res.text(); if (body.includes('hrs-scroll')) await new Promise((k) => setTimeout(k, 800)); await r.fulfill({ response: res, body }); })().catch(() => {}));
     await slow.q.goto(B + '/app', { waitUntil: 'commit' });
     await slow.q.waitForSelector('.hrs-scroll');
     ok(await nearNow(slow.q), 'the strip opens near now, also when its styles come late');

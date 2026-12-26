@@ -108,7 +108,7 @@ async function booked(b) {
   ok(await form.getByRole('button', { name: 'Add plan', exact: true }).isVisible(), 'at 20:00, when dinner is over, nothing stands in the way');
   await form.getByLabel('What').first().fill('Cinema 19:00-21:00');
   await form.getByRole('button', { name: 'Add anyway' }).click();
-  await p.getByText('“Cinema” is in the calendar').waitFor();
+  await p.getByText('“Cinema” is in the calendar').first().waitFor();
   ok((await plans(P)).join() === 'Dinner 2026-12-30 18:00-20:00,Cinema 2026-12-30 19:00-21:00', 'Add anyway adds it: two at once can be meant');
 
   // Changing a plan: it doesn't clash with itself.
@@ -272,7 +272,7 @@ async function dayInView(b) {
   ok(await dayField() === '2027-01-01', '+ says the same');
   await p.getByRole('dialog', { name: 'New plan' }).getByLabel('What').first().fill('Brunch');
   await p.getByRole('dialog', { name: 'New plan' }).getByRole('button', { name: 'Add plan', exact: true }).click();
-  await p.getByText('“Brunch” is in the calendar').waitFor();
+  await p.getByText('“Brunch” is in the calendar').first().waitFor();
   ok((await plans(P)).some((x) => x.startsWith('Brunch 2027-01-01')) && /1 Jan/.test(await p.locator('#day-h').innerText()) && await p.locator('section[aria-labelledby="day-h"]').getByText('Brunch').first().isVisible(), 'saved on that day, and that day is still on the screen');
   // Another screen: nothing is left of the calendar's day.
   await p.locator('nav.nav [data-tour="nav-spaces"]').click();
