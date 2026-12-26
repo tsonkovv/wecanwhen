@@ -135,7 +135,7 @@ async function answer(P, link, name, cells = [6, 14]) {
   await button(A, 'Copy').click();
   await A.p.goto(await linkBox(P).inputValue());
   await button(A, 'Add someone else on this phone').click();
-  await button(A, 'Evenings').click();
+  await A.p.getByRole('button', { name: /^Evenings/ }).click();
   await A.p.getByLabel('Your name').fill('Lea');
   await button(A, 'Show our overlap').click();
   await A.p.getByTestId('best-bet').waitFor();

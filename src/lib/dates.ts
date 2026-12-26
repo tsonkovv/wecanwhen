@@ -88,6 +88,9 @@ const L = () => formatLocale();
 /** Clock follows the locale unless the person picked 12 h or 24 h in Settings. */
 export const fmtTime = (ms: number) =>
   new Intl.DateTimeFormat(L(), { hour: "numeric", minute: "2-digit", hour12: hour12() }).format(ms);
+/** The clock fmtTime writes in, for the fields where a time is picked: 18:00 in one and 6 PM in the other read like two times (WCW-249). */
+export const clockFormat = (): "12h" | "24h" =>
+  new Intl.DateTimeFormat(L(), { hour: "numeric", hour12: hour12() }).resolvedOptions().hour12 ? "12h" : "24h";
 /** fmtTime for tight rows: "6 PM" instead of "6:00 PM"; a 24-hour clock keeps "18:00". */
 export const fmtTimeShort = (ms: number) => fmtTime(ms).replace(/:00(?=\s)/, "");
 /**
@@ -126,7 +129,8 @@ export const fmtWeekdayNarrow = (iso: string) =>
 export const fmtRange = (a: string, b: string) => {
   const f = new Intl.DateTimeFormat(L(), { day: "numeric", month: "short" });
   const [from, to] = [parseISODate(a), parseISODate(b)];
-  return typeof f.formatRange === "function" ? f.formatRange(from, to) : `${f.format(from)} – ${f.format(to)}`;
+  // Over New Year the browser adds both years by itself, and a phone cut "28 Dec 2026 – 3 Jan 2027" off (WCW-249).
+  return typeof f.formatRange === "function" && a.slice(0, 4) === b.slice(0, 4) ? f.formatRange(from, to) : `${f.format(from)} – ${f.format(to)}`;
 };
 /** "December 2026" for a "YYYY-MM"; a calendar's title needs no "г." / "р." after the year. */
 export const fmtMonth = (month: string, locale = L()) => {

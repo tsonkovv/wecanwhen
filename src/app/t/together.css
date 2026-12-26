@@ -31,7 +31,8 @@
 /* week grid (WCW-143: cells that invite a tap, runs that read as one stretch of free time) */
 .ft-grid { display: flex; flex-direction: column; gap: 6px; }
 .ft-row { display: grid; grid-template-columns: 52px repeat(4, minmax(0, 1fr)); gap: 6px; align-items: stretch; }
-.ft-head { align-items: end; }
+/* Which column is the evening stays in view down two weeks of days (WCW-249). */
+.ft-head { align-items: end; position: sticky; top: 0; z-index: 2; margin-inline: -16px; padding: 4px 16px; background: var(--canvas); }
 .ft-row.is-break { margin-top: 10px; }
 .ft-colhead, .ft-day {
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
@@ -81,6 +82,9 @@ span.ft-cell.is-shared { background: var(--shared); color: #2E1649; }
   background: linear-gradient(to bottom, transparent, var(--canvas) 22%);
 }
 .ft-bar .ft-muted { text-align: center; }
+/* What gets the focus, or opens, stops short of the bar and of the pinned column heads (WCW-249). */
+.ft-form :is(input, select, button) { scroll-margin-block: 64px 116px; }
+.ft-rota { scroll-margin-block: 8px 116px; }
 
 /* result */
 .ft-section { display: flex; flex-direction: column; gap: 10px; padding-top: 8px; }
@@ -121,7 +125,9 @@ span.ft-cell.is-shared { background: var(--shared); color: #2E1649; }
 @media (max-width: 400px) {
   .ft-part-long { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .ft-part-short { display: inline; }
+  .ft-colhead { padding-inline: 0; }
 }
+@media (max-width: 340px) { .ft-colhead { font-size: 11px; } }
 
 /* How far ahead (WCW-144): one segmented control, the chosen part filled. */
 .ft-span { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; padding: 4px; border-radius: 16px; background: var(--unknown); }
@@ -212,12 +218,13 @@ a.ft-linkbtn { display: inline-flex; align-items: center; }
 /* 10-second answer (roadmap A1): big two-up chips in the grid's language, dashed until picked. */
 .ft-answer-chips { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .ft-answer-chip {
-  display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 56px; padding: 0 16px; border-radius: 16px;
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 56px; padding: 6px 16px; border-radius: 16px;
   border: 1.5px dashed color-mix(in srgb, var(--muted) 55%, transparent); background: color-mix(in srgb, var(--surface) 70%, transparent);
   color: var(--ink); font: inherit; font-size: 16px; font-weight: 700; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent;
 }
 .ft-answer-chip[aria-pressed="true"] { background: var(--periwinkle); border: 1.5px solid transparent; color: #2E1649; }
 .ft-answer-chip:focus-visible { outline: 2px solid var(--violet); outline-offset: 2px; }
+.ft-answer-chip small { display: block; font-size: 12px; font-weight: 500; line-height: 1.3; opacity: 0.8; }
 .ft-answer .ft-exact { align-self: flex-start; }
 .ft-resumed { margin: -4px 0 0; }
 @media (prefers-reduced-motion: no-preference) {

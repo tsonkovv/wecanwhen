@@ -67,6 +67,8 @@ function CalendarInner({ initial }: { initial: string }) {
   const avail = inScope(s, s.availability);
   const { rangeStart, rangeEnd } = dayBounds(selected);
   const dayAvail = avail.filter((a) => a.end > rangeStart && a.start < rangeEnd).sort((a, b) => a.start - b.start);
+  // "A free day" right over somebody's "Busy" was wrong (WCW-249).
+  const busyDay = dayAvail.some((a) => a.status === "busy");
   const dayEvents = events.filter((e) => e.end > rangeStart && e.start < rangeEnd).sort((a, b) => a.start - b.start);
   // Your painted shift on a day (WCW-056), so the week reads like a rota at a glance.
   const stamps = useStamps();
@@ -120,7 +122,7 @@ function CalendarInner({ initial }: { initial: string }) {
         <SectionHeader id="day-h" title={fmtDayTitle(selected)} action={<Button variant="ghost" label={tr("Add plan")} icon={<Icon icon={glyph("plus")} />} onClick={() => add("event", { date: selected })} />} />
         {dayEvents.length === 0 && dayTasks.length > 0 ? null : dayEvents.length === 0 ? (
           <Card variant="muted">
-            <EmptyState isCompact title={selShift ? selShift.name : tr("A free day")} description={selShift ? tr("{from}–{to}. Nothing else booked.", { from: fmtTime(atLocal(selected, selShift.from)), to: fmtTime(atLocal(selected, selShift.to)) }) : tr("Nothing booked. Keep it that way, or don’t.")} />
+            <EmptyState isCompact title={selShift ? selShift.name : busyDay ? tr("No plans yet") : tr("A free day")} description={selShift ? tr("{from}–{to}. Nothing else booked.", { from: fmtTime(atLocal(selected, selShift.from)), to: fmtTime(atLocal(selected, selShift.to)) }) : busyDay ? tr("Nothing booked. Busy times are below.") : tr("Nothing booked. Keep it that way, or don’t.")} />
           </Card>
         ) : (
           <GlideCard padding={0}>
