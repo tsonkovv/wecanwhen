@@ -7,7 +7,7 @@
  * one, otherwise this browser's steps (Safari's played demo only in Safari).
  * "Not now" waits 14 days, twice at most; the Install page in Settings is always there.
  */
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
 import { HStack } from "@astryxdesign/core/HStack";
@@ -25,7 +25,7 @@ import { shouldOfferInstall, week4Return } from "@/lib/domain/install";
 import { browserHere, getInstallState, installNotNow, markInstalled, setInstallState, today, useInstallState } from "@/lib/installAha";
 import { canPromptInstall, isStandalone, onInstallPromptChange, promptInstall } from "@/lib/installPrompt";
 import { countFunnelStep } from "@/lib/togetherCount";
-import { haptic } from "@/lib/prefs";
+import { haptic, prefersReducedMotion } from "@/lib/prefs";
 import { tr } from "@/lib/i18n";
 
 const noSub = () => () => {};
@@ -48,6 +48,15 @@ function useCard() {
   useEffect(() => {
     if (show) countFunnelStep("install_offer_shown");
   }, [show]);
+  // The steps unfold under the button, behind the tab bar when the card is low on the screen: the page comes up with
+  // them, or the tap would seem to do nothing and the played steps would wait unseen (WCW-250).
+  const card = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const calm = prefersReducedMotion();
+    const t = setTimeout(() => card.current?.scrollIntoView({ block: "nearest", behavior: calm ? "auto" : "smooth" }), calm ? 0 : 280);
+    return () => clearTimeout(t);
+  }, [open]);
   if (!show) return null;
 
   const notNow = () => {
@@ -70,7 +79,7 @@ function useCard() {
   };
 
   return (
-    <Card padding={4} elevation="low" data-testid="install-card">
+    <Card ref={card} padding={4} elevation="low" data-testid="install-card">
       <HStack gap={3} vAlign="start">
         <Tile hue="green"><Icon icon={glyph("download")} /></Tile>
         <StackItem size="fill">
