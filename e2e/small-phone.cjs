@@ -63,14 +63,30 @@ async function paint(b, o) {
   ok(rows === 1, `${P.at}: Eraser to Undo take one row (${rows})`);
   ok(await fits(P), `${P.at}: nothing is wider than the phone`);
   await shot(P, 'paint');
-  if (P.at === 'en 390') {
-    // A fifth button doesn't push the others off: it peeks in from the side.
-    await P.p.evaluate(() => localStorage.setItem('wcw-stamps', JSON.stringify([['early', 'Early', 'yellow'], ['late', 'Late', 'orange'], ['night', 'Night', 'blue'], ['off', 'Off', 'green'], ['gym', 'Gym', 'pink']].map(([id, name, hue], i) => ({ id, name, status: 'busy', from: `0${i + 1}:00`, to: `1${i}:00`, hue })))));
+  if (/^en 3[26]0$/.test(P.at)) {
+    // The longest hours there are, on a 12-hour clock: they stay inside their buttons (WCW-251).
+    await P.p.evaluate(() => localStorage.setItem('wcw-stamps', JSON.stringify([['early', '06:15', '14:45'], ['late', '10:30', '22:45'], ['night', '22:15', '06:30'], ['off', '08:00', '22:00'], ['gym', '18:15', '19:45']].map(([id, from, to]) => ({ id, name: id, status: 'busy', from, to, hue: 'blue' })))));
     await P.p.reload();
     await pots.nth(4).waitFor();
+    const words = [...await cut(P.p.locator('.paint-pot-text strong')), ...await out(P.p.locator('.paint-pot > button'), '.paint-pot-text > *')];
+    ok(!words.length, `${P.at}: five buttons with long hours stand whole (${words.join(', ')})`);
+    ok(await fits(P), `${P.at}: and the page doesn't move sideways`);
+    const third = await P.p.locator('.paint-tools').evaluate((row) => { const r = row.children[4].getBoundingClientRect(), q = row.getBoundingClientRect(); return q.right - r.left; });
+    ok(third > 12 || P.at === 'en 320', `${P.at}: and the third column shows there is more (${Math.round(third)} px)`);
+    await shot(P, 'paint5');
+  }
+  if (/ 390$/.test(P.at)) {
+    // A fifth button doesn't push the others off: it peeks in from the side.
+    const names = [...new Set(await P.p.locator('.paint-pot-text strong').allTextContents())];
+    await P.p.evaluate((names) => localStorage.setItem('wcw-stamps', JSON.stringify([['early', '06:00', '14:00', 'yellow'], ['late', '14:00', '22:00', 'orange'], ['night', '22:00', '06:00', 'blue'], ['off', '08:00', '22:00', 'green'], ['gym', '17:00', '18:00', 'pink']].map(([id, from, to, hue], i) => ({ id, name: names[i] ?? 'Gym', status: 'busy', from, to, hue })))), names);
+    await P.p.reload();
+    await pots.nth(4).waitFor();
+    const words = [...await cut(P.p.locator('.paint-pot-text strong')), ...await out(P.p.locator('.paint-pot > button'), '.paint-pot-text > *')];
+    ok(!words.length, `${P.at}: with five buttons name and hours stand whole too (${words.join(', ')})`);
+    await shot(P, 'paint5');
     const x = await pots.evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return [r.left, r.right]; }));
     const right = await P.p.locator('.paint-tools').evaluate((e) => e.getBoundingClientRect().right);
-    ok(x[3][1] <= right && x[4][0] < right - 12 && x[4][1] > right, 'with five, four are whole and the fifth shows there is more');
+    ok(x[3][1] <= right && x[4][0] < right - 12 && x[4][1] > right, `with five, four are whole and the fifth shows there is more (${JSON.stringify(x.map(([l, r]) => [Math.round(l), Math.round(r)]))} in ${Math.round(right)})`);
   }
   return quietEnd(P);
 }
@@ -104,6 +120,13 @@ async function link(b, o) {
   await p.getByRole('radio', { name: t('1 week'), exact: true }).click();
 
   for (const i of [6, 10, 14]) await p.locator('button.ft-cell').nth(i).click();
+  // What to do next stands on a ground of its own: the ideas run under the bar at 320 px (WCW-251).
+  await p.getByRole('button', { name: t('Get my link') }).click();
+  const said = p.locator('.ft-bar .error');
+  await said.waitFor();
+  const [ink, ground] = await said.evaluate((e) => { const c = getComputedStyle(e); return [c.color, c.backgroundColor]; });
+  ok(/^rgb\(/.test(ground) && ink !== ground, `${P.at}: “${await said.innerText()}” can be read over the ideas (${ink} on ${ground})`);
+  await shot(P, 'name');
   await p.getByLabel(t('Your name')).fill('Ana');
   await p.getByRole('button', { name: t('Dinner'), exact: true }).click();
   await p.getByRole('button', { name: t('Get my link') }).click();
@@ -167,12 +190,16 @@ async function calendar(b, o) {
   await p.evaluate(() => {
     const s = JSON.parse(localStorage.getItem('wcw-data-v1'));
     const at = (h) => new Date(`2027-02-10T${h}:00:00+01:00`).getTime();
-    s.availability.push({ id: 'busy-1', spaceId: s.activeSpaceId ?? s.spaces[0].id, memberId: 'me', status: 'busy', start: at('09'), end: at('13') });
+    // As Paint your days keeps it: once in each of your spaces, and all of them in view.
+    s.activeSpaceId = null;
+    s.spaces.forEach((x, i) => s.availability.push({ id: `busy-${i}`, spaceId: x.id, memberId: 'me', status: 'busy', start: at('09'), end: at('13') }));
     localStorage.setItem('wcw-data-v1', JSON.stringify(s));
   });
   await p.reload();
   await p.getByText(t('No plans yet'), { exact: true }).waitFor();
   ok(!await free.count() && await p.getByText(t('Nothing booked. Busy times are below.'), { exact: true }).isVisible(), `${P.at}: a day somebody is busy isn’t called a free day`);
+  const busy = await p.getByText(t('Busy'), { exact: true }).count();
+  ok(busy === 1, `${P.at}: the same hours in every space are one line (${busy})`);
   ok(await fits(P), `${P.at}: nothing is wider than the phone`);
   await shot(P, 'busy');
   return quietEnd(P);
@@ -192,6 +219,7 @@ async function calendar(b, o) {
   const sizes = [...langs.map((lang) => ({ lang, width: 320, height: 568 })), ...(langs.includes('en') ? [{ lang: 'en' }] : []), ...langs.filter((l) => l !== 'en').map((lang) => ({ lang, width: 390 }))];
   for (const o of sizes) {
     if (only.includes('paint')) await paint(b, o);
+    if (only.includes('paint') && o.lang === 'en' && !o.width) await paint(b, { ...o, width: 360 });
     if (only.includes('link') && (o.width === 320 || o.lang === 'en')) await link(b, o);
     if (only.includes('calendar') && (o.width === 320 || o.lang === 'en')) await calendar(b, o);
   }

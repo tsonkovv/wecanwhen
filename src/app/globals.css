@@ -239,6 +239,7 @@ a.card { text-decoration: none; color: inherit; }
 .empty a { color: var(--ink); font-weight: 700; }
 .error { color: #b3261e; font-weight: 600; font-size: 14px; }
 :root[data-theme="dark"] .error { color: #ffb4ab; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .error { color: #ffb4ab; } }
 .pos { color: #3f7a00; } .neg { color: #b3401e; }
 :root[data-theme="dark"] .pos { color: var(--shared); } :root[data-theme="dark"] .neg { color: var(--social); }
 .back { font-size: 14px; font-weight: 700; color: var(--muted); text-decoration: none; }

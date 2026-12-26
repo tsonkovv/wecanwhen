@@ -36,7 +36,7 @@ import { SIMPLIFY } from "@/lib/simplify";
 import { budgetOnToday } from "@/lib/domain/simplify";
 import { TodayWidget, type WidgetCtx } from "@/components/today/Widgets";
 import "@/components/today/today.css";
-import { fmtDateLong, greeting, todayISO } from "@/lib/dates";
+import { fmtDateLong, greeting, isoFromMs } from "@/lib/dates";
 import { dayLine } from "@/lib/dayLine";
 import { nextSharedTime } from "@/lib/plan";
 import { haptic, isOn, prefersReducedMotion, setPrefs, usePrefs } from "@/lib/prefs";
@@ -46,6 +46,7 @@ import { timelineUnlocked, todayHours } from "@/lib/timeline";
 import { cloudEnabled } from "@/lib/cloud/client";
 import { useAppState, ME } from "@/lib/store";
 import { togetherLine } from "@/lib/togetherLine";
+import { useNow } from "@/lib/useNow";
 import { tr } from "@/lib/i18n";
 import { dominantKind, effectiveLayout, visibleWidgets, type Widget } from "@/lib/todayLayout";
 import { spaceLabel } from "@/lib/spaceName";
@@ -62,8 +63,8 @@ function readArrangeFlag(): boolean {
  */
 export default function TodayPage() {
   const s = useAppState()!;
-  const today = todayISO();
-  const [now] = useState(() => Date.now());
+  const now = useNow();
+  const today = isoFromMs(now);
   const prefs = usePrefs();
   const pro = useTodayPro();
   const proChip = useProChip();
@@ -174,8 +175,9 @@ export default function TodayPage() {
       {SIMPLIFY ? (
         <>
           <RescuePrompt s={s} now={now} />
-          <WeeklyCard s={s} now={now} today={today} />
-          <StreakRow s={s} now={now} today={today} />
+          {/* Both are decided once per visit; another day is another visit, also with the app left open (WCW-251). */}
+          <WeeklyCard key={`week ${today}`} s={s} now={now} today={today} />
+          <StreakRow key={`streak ${today}`} s={s} now={now} today={today} />
         </>
       ) : (
         <>

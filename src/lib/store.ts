@@ -377,6 +377,8 @@ const fullOnFreeText = (cap: number) =>
 /** Why a third shared space can't be made on Free (WCW-D71), and the free way out. */
 export const spaceCapText = () => tr("Free includes {n} shared spaces you own. Delete one or join others’ spaces instead.", { n: PLAN_LIMITS.free.ownedSharedSpaces });
 export const spaceById = (s: State, id: string | null | undefined) => s.spaces.find((x) => x.id === id);
+/** The plan was made by closing this poll. The poll names one plan at most, and none once that was deleted and brought back; the plan always knows (WCW-251). */
+export const isPlanOf = (e: CalEvent, p: Poll) => e.id === p.eventId || e.fromPollId === p.id;
 /** Someone's drawn character key, or undefined for initials (WCW-107). */
 export const memberAvatar = (s: State, id: string): string | undefined =>
   id === ME ? s.profile.avatar : s.spaces.flatMap((x) => x.members).find((m) => m.id === id)?.avatar;
@@ -858,36 +860,41 @@ export const actions = {
       ),
     }));
   },
-  /** Confirm once: creates exactly one event and locks the poll. */
-  confirmPoll(pollId: string, optionId: string) {
+  /** Confirm once: creates exactly one event and locks the poll. False when there was nothing to close, as somebody was faster (WCW-251). */
+  confirmPoll(pollId: string, optionId: string): boolean {
     const s = get();
     const p = s.polls.find((x) => x.id === pollId);
     const o = p?.options.find((x) => x.id === optionId);
-    if (!p || !o || p.confirmedOptionId) return;
-    let eventId: string | undefined;
-    if (o.start && o.end) {
-      eventId = uid();
-      const ev: CalEvent = { id: eventId, spaceId: p.spaceId, title: p.question.replace(/\?$/, ""), start: o.start, end: o.end, allDay: false, fromPollId: p.id };
-      update((st) => ({ events: [...st.events, ev] }));
-    }
-    update((st) => ({ polls: st.polls.map((x) => (x.id === pollId ? { ...x, confirmedOptionId: optionId, eventId } : x)) }));
+    if (!p || !o || p.confirmedOptionId) return false;
+    const plan: CalEvent[] = o.start && o.end ? [{ id: uid(), spaceId: p.spaceId, title: p.question.replace(/\?$/, ""), start: o.start, end: o.end, allDay: false, fromPollId: p.id }] : [];
+    // A plan can be left from an earlier closing, when a phone opened the poll without hearing of it: this one takes its place (WCW-251).
+    if (plan.length || s.events.some((e) => isPlanOf(e, p))) update((st) => ({ events: [...st.events.filter((e) => !isPlanOf(e, p)), ...plan] }));
+    update((st) => ({ polls: st.polls.map((x) => (x.id === pollId ? { ...x, confirmedOptionId: optionId, eventId: plan[0]?.id } : x)) }));
+    return true;
   },
   /**
    * Opens a closed poll again (WCW-248): the votes are as they were, and the plan made from it leaves
-   * the calendar, because it isn't agreed any more. Returns how to put both back, for Undo.
+   * the calendar, because it isn't agreed any more. Two phones that closed it at once made two (WCW-251).
+   * A closing date that has passed goes too, or nobody could vote; not when this only undoes the closing (`isUndo`).
+   * Returns how to put it all back, for Undo.
    */
-  reopenPoll(pollId: string): (() => void) | undefined {
+  reopenPoll(pollId: string, isUndo = false): (() => void) | undefined {
     const s = get();
     const p = s.polls.find((x) => x.id === pollId);
     if (!p?.confirmedOptionId) return undefined;
-    const plan = p.eventId ? s.events.find((e) => e.id === p.eventId) : undefined;
-    const { confirmedOptionId: _option, eventId: _event, ...open } = p;
+    const plans = s.events.filter((e) => isPlanOf(e, p));
+    const { confirmedOptionId: _option, eventId: _event, deadline, ...rest } = p;
     void _option; void _event;
-    update((st) => ({ polls: st.polls.map((x) => (x.id === pollId ? open : x)), ...(plan ? { events: st.events.filter((e) => e.id !== plan.id) } : {}) }));
+    const isOver = !isUndo && !!deadline && deadline < todayISO();
+    const open: Poll = { ...rest, ...(deadline && !isOver ? { deadline } : {}) };
+    update((st) => ({ polls: st.polls.map((x) => (x.id === pollId ? open : x)), ...(plans.length ? { events: st.events.filter((e) => !isPlanOf(e, p)) } : {}) }));
     return () => {
-      if (plan) actions.restore("events", plan);
+      // Closed by somebody else meanwhile: that counts, with the plan made of it. And no plan without its poll or its answer (WCW-251).
+      const now = get().polls.find((x) => x.id === pollId);
+      if (!now || now.confirmedOptionId || !now.options.some((o) => o.id === p.confirmedOptionId)) return;
+      for (const e of plans) actions.restore("events", e);
       // Votes that came in meanwhile stay.
-      update((st) => ({ polls: st.polls.map((x) => (x.id === pollId ? { ...x, confirmedOptionId: p.confirmedOptionId, ...(p.eventId ? { eventId: p.eventId } : {}) } : x)) }));
+      update((st) => ({ polls: st.polls.map((x) => (x.id === pollId ? { ...x, confirmedOptionId: p.confirmedOptionId, ...(p.eventId ? { eventId: p.eventId } : {}), ...(isOver ? { deadline } : {}) } : x)) }));
     };
   },
   /**
@@ -914,6 +921,11 @@ export const actions = {
     if (!r.ok) throw new ActionError(r.reason === "decided" ? tr("A decided poll can’t be changed.") : r.reason === "full" ? tr("This poll has all the answers it can take.") : tr("Type an answer."));
     update((s) => ({ polls: s.polls.map((x) => (x.id === pollId ? r.poll : x)) }));
     return r.added;
+  },
+  /** Undo of a changed poll and of a suggested answer. Not once it was closed: only opening it again changes that (WCW-251). */
+  putPollBack(before: Poll) {
+    const now = get().polls.find((x) => x.id === before.id);
+    if (now && !now.confirmedOptionId) actions.put("polls", before);
   },
   deletePoll(id: string) {
     update((s) => ({ polls: s.polls.filter((p) => p.id !== id) }));

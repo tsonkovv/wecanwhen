@@ -34,6 +34,7 @@ import { momentFeel } from "@/lib/moments";
 import { withMark } from "@/components/ui/MomentMark";
 import { actions, memberName, ME, spaceById, useAppState, type State } from "@/lib/store";
 import { activeLang, msg, tr, trn } from "@/lib/i18n";
+import { useNow } from "@/lib/useNow";
 import { repeatText } from "@/lib/repeatText";
 
 export type QuickKind = "task" | "chore" | "shopping" | "plan";
@@ -59,7 +60,8 @@ const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 
 /** Ideas for this kind of row in this space, best first. */
 function useIdeas(kind: QuickKind, s: State, spaceId: string | undefined, max = 6): Idea[] {
-  const [now] = useState(() => new Date());
+  const at = useNow();
+  const now = useMemo(() => new Date(at), [at]);
   const space = spaceId ? spaceById(s, spaceId) : undefined;
   const openShop = useMemo(() => s.shopping.filter((x) => x.spaceId === spaceId && !x.done).map((x) => x.title), [s.shopping, spaceId]);
   const bought = useBuySuggestions(spaceId ?? "", openShop, max);

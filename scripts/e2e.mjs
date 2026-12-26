@@ -63,8 +63,8 @@
  *  21. e2e/tips.cjs      Tips for hidden features: shown once beside the thing, tried counts, Tips page
  *      e2e/help.cjs      WCW-206: Help by topic, search EN/CS (accents ignored), support email, Download this space (390/320 dark/desktop)
  *      e2e/meals.cjs     WeCanEat beta (WCW-212) stays hidden in a normal build; the beta itself runs in scripts/e2e-meals.mjs
- *      e2e/booked.cjs    WCW-247: booked time isn't offered again, passed time can't be picked, marks survive a look at another range, + starts on the day in view (5 languages at 320 px)
- *      e2e/recover.cjs   WCW-248: a copied link isn't called sent, no time together leads on to next week or your own times, a poll is closed knowingly and opened again (5 languages at 320 px)
+ *      e2e/booked.cjs    WCW-247: booked time isn't offered again, passed time can't be picked, marks survive a look at another range, + starts on the day in view; WCW-251: screens left open follow the clock, ticks and the next time together follow the calendar (5 languages at 320 px)
+ *      e2e/recover.cjs   WCW-248: a copied link isn't called sent, no time together leads on to next week or your own times, a poll is closed knowingly and opened again; WCW-251: a link works until its last time, an unsent answer is one step back, two links of a day are two (5 languages at 320 px)
  *      e2e/small-phone.cjs  WCW-249: every shift in view on Paint your days, the name before the ideas and pinned column heads on /t, dates on the quick answers, a kept week that knows what it is for, the week over New Year (5 languages at 320 px)
  * GitHub runs them in parts side by side (WCW-232): E2E_PART="2/3" runs the second of three (scripts/lib/parts.mjs).
  * With --list it only names the suites it would run.
