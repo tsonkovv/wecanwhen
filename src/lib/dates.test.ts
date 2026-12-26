@@ -2,7 +2,7 @@
 process.env.TZ = "Europe/Prague";
 
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { todayISO, addDays, atLocal, clockFormat, dayBounds, endsTooEarly, fmtMonth, fmtRange, fmtTime, intervalFrom, isoFromMs, hhmmFromMs } from "./dates";
+import { todayISO, addDays, atLocal, clockFormat, dayBounds, endsTooEarly, fmtMonth, fmtRange, fmtTime, intervalFrom, isoFromMs, hhmmFromMs, movedPlan } from "./dates";
 import { findCandidateWindows } from "./domain/availability";
 
 const H = 3_600_000;
@@ -189,6 +189,22 @@ describe("a month's name on top of a calendar (WCW-226)", () => {
   it("is the month and the year, without the “y.” that Bulgarian and Ukrainian add in running text", () => {
     expect(["en-GB", "cs", "pl", "uk", "bg"].map((l) => fmtMonth("2026-12", l))).toEqual(["December 2026", "prosinec 2026", "grudzień 2026", "грудень 2026", "декември 2026"]);
   });
+});
+
+describe("a saved plan over midnight, changed in its form (WCW-251)", () => {
+  const plan = (from: string, to: string) => ({ start: new Date(from).getTime(), end: new Date(to).getTime() });
+  const said = (iv?: { start: number; end: number }) => iv && `${isoFromMs(iv.start)} ${hhmmFromMs(iv.start)} ${isoFromMs(iv.end)} ${hhmmFromMs(iv.end)}`;
+  it.each([
+    ["only renamed", plan("2026-12-29T18:00", "2026-12-30T06:00"), "2026-12-29", "18:00", "06:00", "2026-12-29 18:00 2026-12-30 06:00"],
+    ["two nights, only renamed", plan("2026-12-29T18:00", "2026-12-31T18:00"), "2026-12-29", "18:00", "18:00", "2026-12-29 18:00 2026-12-31 18:00"],
+    ["a night and a day, only renamed", plan("2026-12-29T18:00", "2026-12-30T20:00"), "2026-12-29", "18:00", "20:00", "2026-12-29 18:00 2026-12-30 20:00"],
+    ["two nights, a day later", plan("2026-12-29T18:00", "2026-12-31T12:00"), "2026-12-30", "18:00", "12:00", "2026-12-30 18:00 2027-01-01 12:00"],
+    ["starts later", plan("2026-12-29T18:00", "2026-12-30T08:00"), "2026-12-29", "22:00", "08:00", "2026-12-29 22:00 2026-12-30 08:00"],
+    ["starts in the morning: 22 hours is nobody's plan", plan("2026-12-29T22:00", "2026-12-30T08:00"), "2026-12-29", "10:00", "08:00", undefined],
+    ["another end", plan("2026-12-29T22:00", "2026-12-30T08:00"), "2026-12-29", "22:00", "23:00", undefined],
+    ["one evening", plan("2026-12-29T18:00", "2026-12-29T20:00"), "2026-12-29", "21:00", "20:00", undefined],
+    ["over the night the clocks change", plan("2027-03-27T22:00", "2027-03-28T08:00"), "2027-03-27", "22:00", "08:00", "2027-03-27 22:00 2027-03-28 08:00"],
+  ] as const)("%s", (_, was, iso, from, to, want) => expect(said(movedPlan(was, iso, from, to))).toBe(want));
 });
 
 describe("when a plan may end (WCW-251)", () => {

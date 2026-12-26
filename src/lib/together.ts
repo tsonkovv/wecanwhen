@@ -76,6 +76,13 @@ export function lastAhead(t: Together, now: number): string | null {
   return daysOf(t).filter((_, d) => people.some((p) => PARTS.some((_, k) => p.free[d * PARTS.length + k]))).pop() ?? null;
 }
 
+/** Whether the last marked time ahead is an evening or a night: only then a link works "until tonight" on its last day (WCW-251). */
+export const endsTonight = (t: Together, now: number): boolean =>
+  Math.max(...ahead(t, now).people.map((p) => p.free.lastIndexOf(true))) % PARTS.length >= 2;
+
+/** Which day it still is for a link: the night after a day belongs to it until five, as long as it is offered (WCW-251). */
+export const nightDay = (now: number): string => addDays(isoFromMs(now), new Date(now).getHours() < 5 ? -1 : 0);
+
 /** How far off a window is. A night is named after the evening before it, so the one that starts at midnight is tonight's, not tomorrow's (WCW-251). */
 export const untilWindow = (days: string[], w: Window, now: number): string =>
   untilWords(blockRange(days, w.first).start, now, addDays(isoFromMs(now), partOf(w.first) === "late night" ? 1 : 0));

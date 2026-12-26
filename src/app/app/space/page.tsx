@@ -346,7 +346,7 @@ function Polls({ s, sp }: { s: State; sp: Space }) {
     undo(tr("Poll closed: {option}", { option: o.label }), () => { if (pickOf(p.id)?.id === o.id) actions.reopenPoll(p.id, true); setJustWon(null); });
   };
   const askToClose = (p: Poll, o: PollOption, st: PollState, at: DOMRect) => {
-    const booked = o.start && o.end ? plansDuring(s, p.spaceId, o.start, o.end)[0] : undefined;
+    const booked = o.start && o.end ? plansDuring(s, p.spaceId, o.start, o.end).find((e) => !isPlanOf(e, p)) : undefined;
     const missing = !st.closed && st.notVoted.length > 0;
     if (!missing && !booked) return close(p, o, at);
     const words = [
@@ -542,7 +542,7 @@ function SuggestAnswer({ p, voter }: { p: Poll; voter: string }) {
       const dismiss = toast({
         body: withMark("poll", added ? tr("Added “{option}” with your vote.", { option: label.trim() }) : tr("“{option}” was already there. Your vote is on it.", { option: label.trim() })),
         uniqueID: "undo",
-        endContent: <Button label={tr("Undo")} variant="ghost" size="md" onClick={() => { actions.put("polls", before); dismiss(); }} />,
+        endContent: <Button label={tr("Undo")} variant="ghost" size="md" onClick={() => { actions.putPollBack(before); dismiss(); }} />,
       });
       close();
     } catch (x) {

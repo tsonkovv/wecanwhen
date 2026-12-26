@@ -249,6 +249,15 @@ export function withIdeas(t: Together, add: string[]): Together {
   return { ...t, ideas, people };
 }
 
+/**
+ * One person's votes on the ideas in the link: what they ticked, and every idea they wrote themselves (`said`),
+ * also when it was on the list already (WCW-251).
+ */
+export const votesWith = (ideas: string[], votes: boolean[], said: string[]): boolean[] => {
+  const own = said.map((s) => cleanIdea(s).toLowerCase());
+  return ideas.map((idea, i) => !!votes[i] || own.includes(idea.toLowerCase()));
+};
+
 export interface IdeaScore { index: number; text: string; votes: number; names: string[] }
 
 /** Ideas by votes, most first; ties keep the order they were added. */

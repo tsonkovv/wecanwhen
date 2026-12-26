@@ -29,7 +29,7 @@ import { VStack } from "@astryxdesign/core/VStack";
 import { glyph } from "@/components/ui/glyph";
 import { asDate, asTime } from "@/components/ui/dateTypes";
 import { defaultSpaceId } from "@/components/app/SpaceSwitcher";
-import { addDays, atLocal, clockFormat, endsTooEarly, fmtDateShort, fmtWeekdayShort, fmtTime, hhmmFromMs, intervalFrom, isoFromMs, todayISO } from "@/lib/dates";
+import { addDays, atLocal, clockFormat, endsTooEarly, fmtDateShort, fmtWeekdayShort, fmtTime, hhmmFromMs, intervalFrom, isoFromMs, movedPlan, todayISO } from "@/lib/dates";
 import { asksForDate, optionIdeas, questionIdeas } from "@/lib/domain/pollIdeas";
 import { dayOf, nextWeekday, parseQuickExpense, parseQuickPlan, parseQuickTask, removeSpans, stillAhead, usualSlot, type QuickPlan, type QuickSpan, type QuickTask, type QuickTaskSpan } from "@/lib/domain/quickEntry";
 import { amountText, formatMoney, parseAmountMinor, splitEqually, type Currency } from "@/lib/domain/money";
@@ -181,12 +181,14 @@ function EventForm({ s, opts, onDone }: FormProps) {
   const from = pick.from ?? q.from ?? fallback.from;
   const to = pick.to ?? q.to ?? fallback.to;
   const title = (q.title || line).trim();
+  const moved = useMemo(() => (allDay || !editing || editing.allDay ? undefined : movedPlan(editing, date, from, to)), [allDay, editing, date, from, to]);
+  const early = !allDay && !moved && endsTooEarly(from, to);
   // What is in the calendar at that time already (WCW-247). Nothing to say while the end is before the start.
   const over = useMemo(() => {
-    if (allDay || endsTooEarly(from, to)) return [];
-    const iv = intervalFrom(date, from, to);
+    if (allDay || early) return [];
+    const iv = moved ?? intervalFrom(date, from, to);
     return plansDuring(s, spaceId, iv.start, iv.end, opts.eventId);
-  }, [s, spaceId, date, from, to, allDay, opts.eventId]);
+  }, [s, spaceId, date, from, to, allDay, early, moved, opts.eventId]);
 
   const type = (v: string) => {
     const next = editing ? q : parseQuickPlan(v, today, now);
@@ -214,8 +216,8 @@ function EventForm({ s, opts, onDone }: FormProps) {
       submit={over.length ? (editing ? tr("Save anyway") : tr("Add anyway")) : editing ? tr("Save") : tr("Add plan")}
       onSubmit={() => {
         if (!title) return setErr(line.trim() ? tr("Add what the plan is, like “Dinner”.") : tr("Give the plan a name."));
-        if (!allDay && endsTooEarly(from, to)) return setErr(tr("End after it starts (or before 06:00 for overnight)."));
-        const iv = allDay ? intervalFrom(date, "00:00", "00:00") : intervalFrom(date, from, to);
+        if (early) return setErr(tr("End after it starts (or before 06:00 for overnight)."));
+        const iv = allDay ? intervalFrom(date, "00:00", "00:00") : moved ?? intervalFrom(date, from, to);
         const t = title.charAt(0).toUpperCase() + title.slice(1);
         if (editing) {
           // Same plan, same id: who's in and where it came from stay with it.
@@ -679,7 +681,7 @@ function PollForm({ s, opts, onDone }: FormProps) {
         try {
           if (editing) {
             const cleared = actions.editPoll(editing.id, q, options, deadline);
-            onDone({ message: cleared ? trn(cleared, "Poll saved. {n} vote cleared.", "Poll saved. {n} votes cleared.") : tr("Poll saved"), href: `/app/space?id=${editing.spaceId}&tab=polls`, undo: () => actions.put("polls", editing) });
+            onDone({ message: cleared ? trn(cleared, "Poll saved. {n} vote cleared.", "Poll saved. {n} votes cleared.") : tr("Poll saved"), href: `/app/space?id=${editing.spaceId}&tab=polls`, undo: () => actions.putPollBack(editing) });
             return;
           }
           const id = actions.addPoll(spaceId, q, options.map((o) => ({ label: o.label })), deadline, hidden);

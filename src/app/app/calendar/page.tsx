@@ -184,7 +184,7 @@ function CalendarInner({ initial }: { initial: string | null }) {
                         variant="secondary"
                         label={tr("Plan")}
                         aria-label={tr("Plan something {from} to {to}", { from: fmtTime(w.start), to: fmtTime(w.end) })}
-                        onClick={() => add("event", { date: selected, spaceId: sp.id, from: hhmmFromMs(w.start), to: hhmmFromMs(w.end), fromOverlap: true })}
+                        onClick={() => add("event", { date: selected, spaceId: sp.id, from: hhmmFromMs(w.start), to: hhmmFromMs(Math.min(w.end, w.start + 2 * 3_600_000)), fromOverlap: true })}
                       />
                     }
                   />

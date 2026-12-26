@@ -82,6 +82,23 @@ export function intervalFrom(iso: string, from: string, to: string) {
   return { start, end };
 }
 
+/**
+ * The hours of a saved plan after a change in its form (WCW-251). The form has one day, a start and an end, so a
+ * plan that runs over midnight keeps the day it ends on while its end is left alone: also one of a day and a night.
+ * Undefined where that would make it a day longer than anybody means; then the start and the end are read as usual.
+ */
+export function movedPlan(was: { start: number; end: number }, iso: string, from: string, to: string) {
+  const day = isoFromMs(was.start), last = isoFromMs(was.end);
+  if (day === last || to !== hhmmFromMs(was.end)) return undefined;
+  const nights = Math.round((Date.parse(last) - Date.parse(day)) / 86_400_000);
+  const start = atLocal(iso, from), end = atLocal(addDays(iso, nights), to);
+  const hours = (was.end - was.start) / 3_600_000;
+  return hours >= 24 || (end - start) / 3_600_000 <= Math.max(LONGEST_NIGHT, hours) ? { start, end } : undefined;
+}
+
+/** Hours: from an evening into the next morning, not a whole day somebody got by moving only one end. */
+export const LONGEST_NIGHT = 16;
+
 /** An end no plan can have: at or before its start, unless it is the small hours after it. The same for every plan form (WCW-251). */
 export const endsTooEarly = (from: string, to: string) => to <= from && !(to < "06:00");
 
