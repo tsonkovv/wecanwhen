@@ -1,15 +1,14 @@
 /** Device store for links this phone shared on /t (WCW-157). Never leaves the device. */
 import { entryOf, markAnswered, readSent, rememberSent, sameLink, forget, prune, statusOf, type LinkStatus, type SentLink, type Went } from "@/lib/domain/togetherSent";
 import { decodeTogether, isOver, type Together } from "@/lib/domain/together";
-import { isoFromMs, todayISO } from "@/lib/dates";
-import { lastAhead } from "@/lib/together";
+import { lastAhead, nightDay } from "@/lib/together";
 
 const KEY = "wcw-together-sent";
 const MADE_KEY = "wcw-together-made";
 
 export function loadSent(): SentLink[] {
   try {
-    return prune(readSent(localStorage.getItem(KEY)), todayISO());
+    return prune(readSent(localStorage.getItem(KEY)), nightDay(Date.now()));
   } catch {
     return [];
   }
@@ -28,17 +27,17 @@ export const forgetSent = (key: string) => save(forget(loadSent(), key));
 export const sentHere = (t: Together) => !!entryOf(loadSent(), t);
 /** The card on /t, by the times that are in the links and this phone's clock (WCW-251). */
 export const sentStatus = (list: SentLink[], now: number): LinkStatus | null =>
-  statusOf(list, now, isoFromMs(now), (s) => { const t = decodeTogether(s.code); return t ? lastAhead(t, now) : s.until; });
+  statusOf(list, now, nightDay(now), (s) => { const t = decodeTogether(s.code); return t ? lastAhead(t, now) : s.until; });
 
 /**
- * Answers and changed times made on this phone, by the link that holds them, and how that link went back once
+ * Links, answers and changed times made on this phone, by the link that holds them, and how that link went back once
  * it did. Until then nobody else can see them; on any other phone, and for any other link, that isn't so (WCW-251).
  */
 export interface Made { code: string; went?: Went }
 const loadMade = (): Made[] => {
   try {
     const v: unknown = JSON.parse(localStorage.getItem(MADE_KEY) ?? "[]");
-    return (Array.isArray(v) ? v as Made[] : []).filter((m) => { const t = typeof m?.code === "string" ? decodeTogether(m.code) : null; return !!t && !isOver(t, todayISO()); });
+    return (Array.isArray(v) ? v as Made[] : []).filter((m) => { const t = typeof m?.code === "string" ? decodeTogether(m.code) : null; return !!t && !isOver(t, nightDay(Date.now())); });
   } catch {
     return [];
   }
