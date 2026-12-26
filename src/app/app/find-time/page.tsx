@@ -35,7 +35,7 @@ import { hueFor } from "@/components/ui/spaceHue";
 import { asTime } from "@/components/ui/dateTypes";
 import { PageHeader, SectionHeader } from "@/components/ui/kit";
 import type { CandidateWindow } from "@/lib/domain/availability";
-import { addDays, atLocal, dayBounds, fmtDateLong, fmtDayShort, fmtHours, fmtRange, fmtTime, fmtWeekdayNarrow, hhmmFromMs, intervalFrom, isoFromMs, todayISO, weekDays, fmtTimeRange } from "@/lib/dates";
+import { addDays, atLocal, clockFormat, dayBounds, fmtDateLong, fmtDayShort, fmtHours, fmtRange, fmtTime, fmtWeekdayNarrow, hhmmFromMs, intervalFrom, isoFromMs, todayISO, weekDays, fmtTimeRange } from "@/lib/dates";
 import { localHour, memberDay, participantsFor, plansDuring, recoveryOf, weekPlan } from "@/lib/plan";
 import { goldenStart } from "@/lib/domain/recovery";
 import { useSpacePro } from "@/lib/todayPro";
@@ -50,6 +50,7 @@ import { useImports } from "@/lib/importStore";
 import { DayTimeline } from "@/components/app/DayTimeline";
 import { formatLocale, msg, tr, trc, trn } from "@/lib/i18n";
 import { spaceLabel } from "@/lib/spaceName";
+import { keepIdea, keptIdea } from "@/lib/keptIdea";
 import { SIMPLIFY } from "@/lib/simplify";
 import "./find-time.css";
 
@@ -100,6 +101,8 @@ function FindTime({ carried }: { carried: { from: string | null; best: number | 
   const [editing, setEditing] = useState<{ memberId: string; date: string } | null>(null);
   const [planning, setPlanning] = useState<CandidateWindow | null>(null);
   const [planTitle, setPlanTitle] = useState("");
+  // A week kept from a link knows what it is for already, until that is planned (WCW-249).
+  const [idea, setIdea] = useState(keptIdea);
   const [picked, setPicked] = useState<string[]>([]);
   const pollBarLeaving = useLeaving(picked.length > 0, 200);
   const [polling, setPolling] = useState(false);
@@ -424,12 +427,13 @@ function FindTime({ carried }: { carried: { from: string | null; best: number | 
             s={s}
             spaceId={space.id}
             w={planning}
-            initialTitle={planTitle}
+            initialTitle={planTitle || (idea?.spaceId === space.id ? idea.title : "")}
             onSubmit={(title, start, end) => {
               const id = actions.addEvent({ spaceId: space.id, title, start, end, allDay: false });
               countStep("plan_from_overlap");
               setPlanning(null);
               setPlanTitle("");
+              if (idea?.spaceId === space.id) { keepIdea(null); setIdea(null); }
               celebrate();
               const dismiss = showToast({
                 body: tr("“{title}” is in the calendar", { title }),
@@ -513,8 +517,8 @@ function PlanForm({ s, spaceId, w, initialTitle = "", onSubmit }: { s: State; sp
         </VStack>
         <TextInput label={tr("What’s the plan?")} value={title} onChange={setTitle} placeholder={tr("Dinner, walk, movie night…")} hasAutoFocus />
         <HStack gap={3}>
-          <TimeInput label={tr("From")} value={asTime(from)} onChange={(v) => v && setFrom(v)} width="100%" hourFormat="24h" />
-          <TimeInput label={tr("To")} value={asTime(to)} onChange={(v) => v && setTo(v)} width="100%" hourFormat="24h" />
+          <TimeInput label={tr("From")} value={asTime(from)} onChange={(v) => v && setFrom(v)} width="100%" hourFormat={clockFormat()} />
+          <TimeInput label={tr("To")} value={asTime(to)} onChange={(v) => v && setTo(v)} width="100%" hourFormat={clockFormat()} />
         </HStack>
         <BookedNote plans={over} />
         <Button type="submit" variant="primary" size="lg" width="100%" label={over.length ? tr("Add anyway") : tr("Add to calendar")} />
@@ -567,8 +571,8 @@ function AvailabilityEditor({ s, spaceId, memberId, date }: { s: State; spaceId:
           <SegmentedControlItem value="busy" label={tr("Busy")} />
         </SegmentedControl>
         <HStack gap={2} vAlign="end">
-          <TimeInput label={tr("From")} value={asTime(from)} onChange={(v) => v && setFrom(v)} width="100%" hourFormat="24h" />
-          <TimeInput label={tr("To")} value={asTime(to)} onChange={(v) => v && setTo(v)} width="100%" hourFormat="24h" />
+          <TimeInput label={tr("From")} value={asTime(from)} onChange={(v) => v && setFrom(v)} width="100%" hourFormat={clockFormat()} />
+          <TimeInput label={tr("To")} value={asTime(to)} onChange={(v) => v && setTo(v)} width="100%" hourFormat={clockFormat()} />
           <span className="no-shrink"><Button variant="primary" label={tr("Add")} onClick={() => add(from, to, status)} /></span>
         </HStack>
         {err && <div role="alert"><Banner status="error" title={err} /></div>}

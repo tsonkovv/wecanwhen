@@ -4,8 +4,8 @@
  * days and windows for the result screen and the card.
  * Everyone in a link is assumed to share one time zone (v0).
  */
-import { addDays, atLocal, isoFromMs, parseISODate } from "./dates";
-import { PART_HOURS, dayOf, daysOf, partOf, windows, type Person, type Together, type Verdict, type Window } from "./domain/together";
+import { addDays, atLocal, fmtRange, isoFromMs, parseISODate } from "./dates";
+import { PART_HOURS, dayOf, daysOf, nextDayOf, partOf, windows, type Person, type Together, type Verdict, type Window } from "./domain/together";
 import type { AvailabilityStatus } from "./domain/availability";
 import { formatLocale, tr, trn } from "./i18n";
 
@@ -32,6 +32,22 @@ export const isThisWeek = (t: Together, now: number): boolean => (t.span ?? "wee
 /** "2 Jan – 8 Jan": which days a link asks about. */
 export function spanWords(days: string[]): string {
   return `${dayMonth(days[0])} – ${dayMonth(days[days.length - 1])}`;
+}
+
+/**
+ * The days a shortcut marks, as they'd be said: "26 Dec – 1 Jan", "26–27 Dec, 1 Jan" (WCW-249). Weekends
+ * a month long are one stretch from the first to the last.
+ */
+export function datesOf(days: string[], blocks: number[]): string {
+  const on = days.filter((_, d) => blocks.some((i) => Math.floor(i / 4) === d));
+  const runs: string[][] = [];
+  for (const iso of on) {
+    const run = runs[runs.length - 1];
+    if (run && nextDayOf(run[run.length - 1], iso)) run.push(iso);
+    else runs.push([iso]);
+  }
+  if (runs.length > 3) return fmtRange(on[0], on[on.length - 1]);
+  return runs.map((r) => (r.length > 1 ? fmtRange(r[0], r[r.length - 1]) : dayMonth(r[0]))).join(", ");
 }
 
 /** A block is still worth offering while an hour of it is left, the shortest time Find time looks for. */

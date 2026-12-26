@@ -1,13 +1,17 @@
 "use client";
 import { nextDayOf } from "@/lib/domain/together";
-import { dayMonth, weekdayLong, weekdayShort } from "@/lib/together";
+import { dayMonth, weekdayShort } from "@/lib/together";
 import { haptic } from "@/lib/prefs";
-import { todayISO } from "@/lib/dates";
+import { atLocal, clockFormat, fmtDateLong, fmtTimeShort, todayISO } from "@/lib/dates";
 import { msg, tr, trc } from "@/lib/i18n";
 
 const PART_LABEL = [msg("Morning"), msg("Afternoon"), msg("Evening"), msg("Night")];
-// matches PART_HOURS in the domain module
-const PART_HINT = ["6–12", "12–18", "18–24", "0–6"];
+/** The hours of each part (PART_HOURS in the domain module), by the clock this phone reads: "18–24", or "6 PM–12". */
+const partHint = (k: number) => {
+  if (clockFormat() === "24h") return ["6–12", "12–18", "18–24", "0–6"][k];
+  const six = fmtTimeShort(atLocal("2026-01-05", k === 0 || k === 3 ? "06:00" : "18:00"));
+  return k % 2 ? `12–${six}` : `${six}–12`;
+};
 /** Column names short enough for a 320 px phone (review 2026-12-16: "PopołudnieWieczór" ran together). */
 const partShort = () => [trc("part of day, short", "Morn."), trc("part of day, short", "Aft."), trc("part of day, short", "Eve."), trc("part of day, short", "Night")];
 
@@ -59,12 +63,12 @@ export function WeekGrid({
           editable ? (
             <button key={label} type="button" className="ft-colhead" onClick={() => toggleAll(days.map((_, d) => d * 4 + k))} aria-label={tr("{part} every day", { part: tr(label) })}>
               <PartName label={label} k={k} />
-              <small>{PART_HINT[k]}</small>
+              <small>{partHint(k)}</small>
             </button>
           ) : (
             <span key={label} className="ft-colhead" role="columnheader">
               <PartName label={label} k={k} />
-              <small>{PART_HINT[k]}</small>
+              <small>{partHint(k)}</small>
             </span>
           ),
         )}
@@ -82,7 +86,7 @@ export function WeekGrid({
             role={editable ? undefined : "row"}
           >
             {editable ? (
-              <button type="button" className="ft-day" onClick={() => toggleAll(blocks)} aria-label={tr("All of {day}", { day: weekdayLong(date) })}>
+              <button type="button" className="ft-day" onClick={() => toggleAll(blocks)} aria-label={tr("All of {day}", { day: fmtDateLong(date) })}>
                 <b>{weekdayShort(date)}</b>
                 <small>{date === today ? tr("Today") : dayMonth(date)}</small>
               </button>
@@ -93,7 +97,8 @@ export function WeekGrid({
               </span>
             )}
             {blocks.map((i, k) => {
-              const label = `${weekdayLong(date)}, ${tr(PART_LABEL[k])}`;
+              // Said in full: two weeks have two Sundays, and only the column heads say when an evening is (WCW-249).
+              const label = `${fmtDateLong(date)}, ${tr(PART_LABEL[k])} ${partHint(k)}`;
               if (ended[i]) {
                 const over = `${label}: ${trc("a time that has passed", "over")}`;
                 return editable

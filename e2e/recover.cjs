@@ -180,7 +180,7 @@ async function none(b) {
   await button(S, 'Compare next week').click();
   await p.locator('form.ft-form').waitFor();
   ok(await h1(S) === 'When are we both free, 2 Jan – 8 Jan?', `the days are named: ${await h1(S)}`);
-  ok((await pressed(S)).join() === '9,18' && await cells(S).nth(9).getAttribute('aria-label') === 'Monday, Afternoon: free', 'Monday afternoon and Wednesday evening are marked in the new week too');
+  ok((await pressed(S)).join() === '9,18' && await cells(S).nth(9).getAttribute('aria-label') === 'Monday 4 January, Afternoon 12–18: free', 'Monday afternoon and Wednesday evening are marked in the new week too');
   ok(await text(S, 'Your free times are copied over by weekday. Check them, then get the new link.').isVisible() && await p.getByLabel('Your name').inputValue() === 'Sam', 'it says so, and knows the name');
   ok(!(await p.evaluate(() => window.__shared.length)) && !(await linkBox(S).count()), 'nothing is sent yet, and there is no link before you have looked');
   await shot(S, 'next-week');

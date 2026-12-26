@@ -37,7 +37,7 @@ import { PageHeader, SectionHeader, useUndoToast } from "@/components/ui/kit";
 import { HoldMenu, MoreButton, holdKey, swipeFor, type ItemAction } from "@/components/ui/ItemMenu";
 import { TimelineCard } from "@/components/today/Timeline";
 import "@/components/today/today.css";
-import { addDays, atLocal, fmtDateLong, fmtDateUntil, fmtMonth, fmtTime, fmtTimeShort, todayISO } from "@/lib/dates";
+import { addDays, atLocal, clockFormat, fmtDateLong, fmtDateUntil, fmtMonth, fmtTime, fmtTimeShort, todayISO } from "@/lib/dates";
 import { addMonths, bandsOn, liftStamp, stampsOn, repeatPattern, MAX_STAMP_NAME, MAX_STAMPS, monthGrid, overnight, paintDay, STAMP_HUES, stampOn, type Stamp, type StampHue, type Target } from "@/lib/paint";
 import { pressable } from "@/lib/press";
 import { haptic, usePrefs, weekStartDay } from "@/lib/prefs";
@@ -304,7 +304,8 @@ function PaintInner({ spaceId, memberId, openRotas = false }: { spaceId: string 
 
       <div className="paint-dock">
         <HoldMenu actionsFor={stampActions} label={stampLabel}>
-          <div className="paint-tools" role="group" aria-label={tr("What to paint")}>
+          {/* Every shift is in view as you come in, Night and Off too (WCW-249); a fifth one peeks in from the side. */}
+          <div className="paint-tools" data-more={stamps.length > 4 || undefined} role="group" aria-label={tr("What to paint")}>
             {stamps.map((st) => {
               const on = tool.kind === "stamp" && tool.id === st.id;
               return (
@@ -313,10 +314,9 @@ function PaintInner({ spaceId, memberId, openRotas = false }: { spaceId: string 
                     size="lg"
                     label={[st.name, st.status === "free" ? tr("free {time}", { time: timeRange(st) }) : timeRange(st)].join(", ") + (on ? `. ${tr("Tap again to edit")}` : "")}
                     isPressed={on}
-                    icon={<i className={`paint-drop hue-${st.hue}`} aria-hidden />}
                     onPressedChange={() => { if (on) setEditing(st); else { setTool({ kind: "stamp", id: st.id }); haptic("tap"); } }}
                   >
-                    <span className="paint-pot-text"><strong>{st.name}</strong> <span>{shortRange(st)}</span></span>
+                    <span className="paint-pot-text"><i className={`paint-drop hue-${st.hue}`} aria-hidden /><strong>{st.name}</strong> <span>{shortRange(st)}</span></span>
                   </ToggleButton>
                 </span>
               );
@@ -460,8 +460,8 @@ function StampEditor({ initial, canDelete, onSave, onDelete }: { initial: Stamp;
           <SegmentedControlItem value="free" label={tr("Free")} />
         </SegmentedControl>
         <HStack gap={3}>
-          <TimeInput label={tr("From")} value={asTime(st.from)} onChange={(v) => v && set({ from: v })} width="100%" hourFormat="24h" />
-          <TimeInput label={tr("To")} value={asTime(st.to)} onChange={(v) => v && set({ to: v })} width="100%" hourFormat="24h" />
+          <TimeInput label={tr("From")} value={asTime(st.from)} onChange={(v) => v && set({ from: v })} width="100%" hourFormat={clockFormat()} />
+          <TimeInput label={tr("To")} value={asTime(st.to)} onChange={(v) => v && set({ to: v })} width="100%" hourFormat={clockFormat()} />
         </HStack>
         <Text type="supporting" color="secondary">{overnight(st) ? (st.from === st.to ? tr("Runs a full 24 hours.") : tr("Ends the next morning: the night counts on the day it starts.")) : tr("An end before the start runs past midnight.")}</Text>
         <div className="paint-swatches" role="radiogroup" aria-label={tr("Colour")}>
