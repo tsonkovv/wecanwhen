@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { atLocal, hhmmFromMs, intervalFrom, isoFromMs } from "./dates";
 import { nextTogether } from "./countdown";
 import { dayMarks } from "./dayMarks";
-import { plansDuring, recoveryOf, participantsFor, sameWindow, takenByPlans, weekPlan } from "./plan";
+import { plansDuring, recoveryOf, participantsFor, stillTicked, takenByPlans, weekPlan } from "./plan";
 import { bestBetFor, clashes } from "./rescue";
 import { gapsTogether } from "./timeline";
 import { simulate } from "./whatIf";
@@ -122,23 +122,29 @@ describe("a shift over a booked evening costs that evening (WCW-251)", () => {
 
 describe("times ticked for a poll (WCW-251)", () => {
   const windows = (s: State, now = NOW) => weekPlan(s, us, "2026-12-26", 2, undefined, now).flatMap((d) => d.windows);
-  const today = [free("me", "2026-12-26", "15:00", "20:00"), free("p", "2026-12-26", "15:00", "20:00")];
+  const SAT = "2026-12-26", today = [free("me", SAT, "15:00", "20:00"), free("p", SAT, "15:00", "20:00")];
+  /** What is on offer at that time, and whether each of it is the time that was ticked at three. */
+  const at = (time: string, s: State) => {
+    const [ticked] = windows(state([], today));
+    return windows(s, atLocal(SAT, time)).map((w) => [hhmmFromMs(w.start), stillTicked(s, us, 2, ticked, w)]);
+  };
 
   it("a time a plan was put in is not the one that was ticked", () => {
     const [ticked] = windows(state([]));
-    expect(windows(state([])).some((w) => sameWindow(ticked, w, NOW))).toBe(true);
-    for (const [from, to] of [["18:00", "20:00"], ["20:00", "22:00"]]) expect(windows(state([plan("Dinner", from, to)])).some((w) => sameWindow(ticked, w, NOW))).toBe(false);
+    const still = (s: State) => windows(s).some((w) => stillTicked(s, us, 2, ticked, w));
+    expect(still(state([]))).toBe(true);
+    for (const [from, to] of [["18:00", "20:00"], ["20:00", "22:00"]]) expect(still(state([plan("Dinner", from, to)]))).toBe(false);
   });
-  it("nor is what is left of it once that plan is over", () => {
-    const [ticked] = windows(state([], today)), later = atLocal("2026-12-26", "17:05");
-    const s = state([plan("Walk", "15:30", "17:15", {}, "2026-12-26")], today);
-    expect(windows(s, later).map((w) => [hhmmFromMs(w.start), sameWindow(ticked, w, later, plansDuring(s, us.id, ticked.start, w.start))])).toEqual([["17:15", false]]);
+  it("one that is running stays ticked while its first quarter hours go by, not when something takes them", () => {
+    expect(at("16:10", state([], today))).toEqual([["16:15", true]]);
+    expect(at("16:10", state([plan("Walk", "16:00", "17:00", {}, SAT)], today))).toEqual([["17:00", false]]);
   });
-  it("one that is running stays ticked while its first quarter hours go by, not when a plan takes them", () => {
-    const [ticked] = windows(state([], today));
-    const later = atLocal("2026-12-26", "16:10");
-    expect(windows(state([], today), later).map((w) => [hhmmFromMs(w.start), sameWindow(ticked, w, later)])).toEqual([["16:15", true]]);
-    expect(windows(state([plan("Walk", "16:00", "17:00", {}, "2026-12-26")], today), later).map((w) => [hhmmFromMs(w.start), sameWindow(ticked, w, later)])).toEqual([["17:00", false]]);
+  it("nor is what is left of it ticked by itself once that is over: a plan, a to-do or busy hours", () => {
+    expect(at("17:05", state([plan("Walk", "15:30", "17:15", {}, SAT)], today))).toEqual([["17:15", false]]);
+    expect(at("17:05", state([], [...today, { ...free("p", SAT, "15:30", "17:15"), status: "busy" }]))).toEqual([["17:15", false]]);
+  });
+  it("a plan in another space that takes nobody's hours leaves it ticked", () => {
+    expect(at("17:05", state([plan("Quiz", "15:30", "18:00", { spaceId: "crew" }, SAT)], today))).toEqual([["17:15", true]]);
   });
 });
 

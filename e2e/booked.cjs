@@ -559,6 +559,16 @@ async function night(b) {
   await change.getByRole('button', { name: 'Save' }).click();
   await change.waitFor({ state: 'hidden' });
   ok((await plans(P)).join() === 'Night train 2026-12-29 18:00-06:00', 'a new name for it is saved, its hours stay');
+  // A poll over a free weekend can make a plan of two nights.
+  await p.evaluate(() => { const s = JSON.parse(localStorage.getItem('wcw-data-v1')); s.events[0].end = new Date('2026-12-31T18:00:00+01:00').getTime(); localStorage.setItem('wcw-data-v1', JSON.stringify(s)); });
+  await p.reload();
+  await p.getByRole('listitem').filter({ hasText: 'Night train' }).first().getByRole('button', { name: 'More for Night train' }).click();
+  await p.getByRole('menuitem', { name: 'Edit' }).click();
+  await change.getByRole('textbox', { name: 'What' }).fill('Cabin');
+  await change.getByRole('button', { name: 'Save' }).click();
+  await change.waitFor({ state: 'hidden' });
+  ok(await p.evaluate(() => { const [e] = JSON.parse(localStorage.getItem('wcw-data-v1')).events; return e.title === 'Cabin' && e.end - e.start === 48 * 3600e3; }), 'two nights stay two nights');
+  await p.evaluate(() => { const s = JSON.parse(localStorage.getItem('wcw-data-v1')); s.events[0].end = new Date('2026-12-30T06:00:00+01:00').getTime(); localStorage.setItem('wcw-data-v1', JSON.stringify(s)); });
 
   await p.goto(B + '/app/calendar?date=2026-12-30');
   await p.getByRole('button', { name: /^Plan something 22:00 to 0?8:00$/ }).click();

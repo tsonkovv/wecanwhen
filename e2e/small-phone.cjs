@@ -71,6 +71,8 @@ async function paint(b, o) {
     const words = [...await cut(P.p.locator('.paint-pot-text strong')), ...await out(P.p.locator('.paint-pot > button'), '.paint-pot-text > *')];
     ok(!words.length, `${P.at}: five buttons with long hours stand whole (${words.join(', ')})`);
     ok(await fits(P), `${P.at}: and the page doesn't move sideways`);
+    const third = await P.p.locator('.paint-tools').evaluate((row) => { const r = row.children[4].getBoundingClientRect(), q = row.getBoundingClientRect(); return q.right - r.left; });
+    ok(third > 12 || P.at === 'en 320', `${P.at}: and the third column shows there is more (${Math.round(third)} px)`);
     await shot(P, 'paint5');
   }
   if (/ 390$/.test(P.at)) {

@@ -35,8 +35,8 @@ import { hueFor } from "@/components/ui/spaceHue";
 import { asTime } from "@/components/ui/dateTypes";
 import { PageHeader, SectionHeader } from "@/components/ui/kit";
 import type { CandidateWindow } from "@/lib/domain/availability";
-import { addDays, atLocal, clockFormat, dayBounds, endsTooEarly, fmtDateLong, fmtDayShort, fmtHours, fmtRange, fmtTime, fmtWeekdayNarrow, hhmmFromMs, intervalFrom, isoFromMs, todayISO, weekDays, fmtTimeRange } from "@/lib/dates";
-import { localHour, memberDay, participantsFor, plansDuring, recoveryOf, sameWindow, takenByPlans, weekPlan } from "@/lib/plan";
+import { addDays, atLocal, clockFormat, dayBounds, endsTooEarly, fmtDateLong, fmtDayShort, fmtHours, fmtRange, fmtTime, fmtWeekdayNarrow, hhmmFromMs, intervalFrom, isoFromMs, todayISO, weekDays, fmtTimeRange, LONGEST_NIGHT } from "@/lib/dates";
+import { localHour, memberDay, participantsFor, plansDuring, recoveryOf, stillTicked, takenByPlans, weekPlan } from "@/lib/plan";
 import { goldenStart } from "@/lib/domain/recovery";
 import { useSpacePro } from "@/lib/todayPro";
 import { WhatIf } from "@/components/app/WhatIf";
@@ -118,7 +118,7 @@ function FindTime({ carried }: { carried: { from: string | null; best: number | 
   const space = shared.find((x) => x.id === spaceId);
   const plan = space ? weekPlan(s, space, week, minHours, undefined, now) : [];
   // What is ticked for a poll and still on offer: a time that was planned or moved meanwhile is out, and counted out (WCW-251).
-  const isSame = (p: CandidateWindow, w: CandidateWindow) => sameWindow(p, w, now, plansDuring(s, spaceId, p.start, w.start));
+  const isSame = (p: CandidateWindow, w: CandidateWindow) => !!space && stillTicked(s, space, minHours, p, w);
   const isPicked = (w: CandidateWindow) => picked.some((p) => isSame(p, w));
   const chosen = plan.flatMap((d) => d.windows).filter(isPicked);
   const pollBarLeaving = useLeaving(chosen.length > 0, 200);
@@ -524,12 +524,13 @@ function PlanForm({ s, spaceId, w, initialTitle = "", onSubmit }: { s: State; sp
   const [title, setTitle] = useState(initialTitle);
   const [from, setFrom] = useState(hhmmFromMs(w.start));
   const [to, setTo] = useState(hhmmFromMs(Math.min(w.end, w.start + 2 * 3_600_000)));
+  const [endPicked, setEndPicked] = useState(false);
   const [err, setErr] = useState("");
   const iso = isoFromMs(w.start);
   // The offered hours are open; moved ones may run into a plan (WCW-247). Nothing to say while the end is before the start.
   const iv = intervalFrom(iso, from, to);
-  // Hours that were offered can be planned to their end, also when that is in the morning; moving only From is no day-long plan (WCW-251).
-  const early = endsTooEarly(from, to) && !(iv.end <= w.end && iv.end - iv.start <= 16 * 3_600_000);
+  // Hours that were offered can be planned to their end, also when that is in the morning. Moving only From past To means no such night (WCW-251).
+  const early = endsTooEarly(from, to) && !(endPicked && iv.end <= w.end && iv.end - iv.start <= LONGEST_NIGHT * 3_600_000);
   const over = early ? [] : plansDuring(s, spaceId, iv.start, iv.end);
   return (
     <form
@@ -548,7 +549,7 @@ function PlanForm({ s, spaceId, w, initialTitle = "", onSubmit }: { s: State; sp
         <TextInput label={tr("What’s the plan?")} value={title} onChange={setTitle} placeholder={tr("Dinner, walk, movie night…")} hasAutoFocus />
         <HStack gap={3}>
           <TimeInput label={tr("From")} value={asTime(from)} onChange={(v) => { if (v) { setFrom(v); setErr(""); } }} width="100%" hourFormat={clockFormat()} />
-          <TimeInput label={tr("To")} value={asTime(to)} onChange={(v) => { if (v) { setTo(v); setErr(""); } }} width="100%" hourFormat={clockFormat()} />
+          <TimeInput label={tr("To")} value={asTime(to)} onChange={(v) => { if (v) { setTo(v); setEndPicked(true); setErr(""); } }} width="100%" hourFormat={clockFormat()} />
         </HStack>
         {err && <div role="alert"><Banner status="error" title={err} /></div>}
         <BookedNote plans={over} />

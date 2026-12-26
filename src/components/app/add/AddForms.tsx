@@ -29,7 +29,7 @@ import { VStack } from "@astryxdesign/core/VStack";
 import { glyph } from "@/components/ui/glyph";
 import { asDate, asTime } from "@/components/ui/dateTypes";
 import { defaultSpaceId } from "@/components/app/SpaceSwitcher";
-import { addDays, atLocal, clockFormat, endsTooEarly, fmtDateShort, fmtWeekdayShort, fmtTime, hhmmFromMs, intervalFrom, isoFromMs, todayISO } from "@/lib/dates";
+import { addDays, atLocal, clockFormat, endsTooEarly, fmtDateShort, fmtWeekdayShort, fmtTime, hhmmFromMs, intervalFrom, isoFromMs, movedPlan, todayISO } from "@/lib/dates";
 import { asksForDate, optionIdeas, questionIdeas } from "@/lib/domain/pollIdeas";
 import { dayOf, nextWeekday, parseQuickExpense, parseQuickPlan, parseQuickTask, removeSpans, stillAhead, usualSlot, type QuickPlan, type QuickSpan, type QuickTask, type QuickTaskSpan } from "@/lib/domain/quickEntry";
 import { amountText, formatMoney, parseAmountMinor, splitEqually, type Currency } from "@/lib/domain/money";
@@ -181,14 +181,14 @@ function EventForm({ s, opts, onDone }: FormProps) {
   const from = pick.from ?? q.from ?? fallback.from;
   const to = pick.to ?? q.to ?? fallback.to;
   const title = (q.title || line).trim();
-  // A plan that runs into the morning already may keep its end, whatever else changes (WCW-251).
-  const early = !allDay && endsTooEarly(from, to) && !(editing && to === hhmmFromMs(editing.end) && isoFromMs(editing.end) > isoFromMs(editing.start));
+  const moved = useMemo(() => (allDay || !editing || editing.allDay ? undefined : movedPlan(editing, date, from, to)), [allDay, editing, date, from, to]);
+  const early = !allDay && !moved && endsTooEarly(from, to);
   // What is in the calendar at that time already (WCW-247). Nothing to say while the end is before the start.
   const over = useMemo(() => {
     if (allDay || early) return [];
-    const iv = intervalFrom(date, from, to);
+    const iv = moved ?? intervalFrom(date, from, to);
     return plansDuring(s, spaceId, iv.start, iv.end, opts.eventId);
-  }, [s, spaceId, date, from, to, allDay, early, opts.eventId]);
+  }, [s, spaceId, date, from, to, allDay, early, moved, opts.eventId]);
 
   const type = (v: string) => {
     const next = editing ? q : parseQuickPlan(v, today, now);
@@ -217,7 +217,7 @@ function EventForm({ s, opts, onDone }: FormProps) {
       onSubmit={() => {
         if (!title) return setErr(line.trim() ? tr("Add what the plan is, like “Dinner”.") : tr("Give the plan a name."));
         if (early) return setErr(tr("End after it starts (or before 06:00 for overnight)."));
-        const iv = allDay ? intervalFrom(date, "00:00", "00:00") : intervalFrom(date, from, to);
+        const iv = allDay ? intervalFrom(date, "00:00", "00:00") : moved ?? intervalFrom(date, from, to);
         const t = title.charAt(0).toUpperCase() + title.slice(1);
         if (editing) {
           // Same plan, same id: who's in and where it came from stay with it.
