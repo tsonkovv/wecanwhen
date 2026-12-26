@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { Icon } from "@/components/Icon";
 import { cloudEnabled } from "@/lib/cloud/client";
-import { useAppState } from "@/lib/store";
+import { usePlannerHere } from "@/lib/hasPlanner";
 import { noteSignupStep } from "@/lib/signupCount";
 import { useSiteT } from "./SiteLang";
 
@@ -17,9 +17,8 @@ import { useSiteT } from "./SiteLang";
 // about 470 KB of the app onto a phone right after the landing loaded; the page now fetches it on the tap,
 // unless the service worker has cached it already (public/sw.js). e2e/ad-landing.cjs checks 13 public pages.
 export function OpenAppLink({ className, fresh, short = false }: { className?: string; fresh?: string; short?: boolean }) {
-  const s = useAppState();
+  const returning = usePlannerHere();
   const { t } = useSiteT();
-  const returning = !!s?.profile.onboarded;
   // Top bar (Plamen 2026-12-17): new visitors already see "Create your free account" in the hero,
   // so the top bar is for people who have an account: Sign in, not a second Sign up.
   if (short && !returning && cloudEnabled && !fresh) {
@@ -41,9 +40,8 @@ export function OpenAppLink({ className, fresh, short = false }: { className?: s
  * On the first screen the top bar's own Sign in is right above, so it isn't said twice (WCW-D135).
  */
 export function AccountLine() {
-  const s = useAppState();
+  const returning = usePlannerHere();
   const { t } = useSiteT();
-  const returning = !!s?.profile.onboarded;
   if (returning) return <p className="lp-account-line"><Link prefetch={false} href="/app">{t("Open your planner")}</Link></p>;
   if (!cloudEnabled) return <p className="lp-account-line"><Link prefetch={false} href="/app">{t("Start planning — it’s free")}</Link></p>;
   return (

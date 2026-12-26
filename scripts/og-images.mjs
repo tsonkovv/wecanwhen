@@ -35,8 +35,8 @@ const css = `
   .night h1 { color: #fff; font-size: 92px; }
   .night .chip { font-size: 24px; padding: 10px 20px; }
   .night .chip { color: #2E1649; }
-  /* Figtree and the first Inter files have no Cyrillic. */
-  :root:lang(uk) :is(body, p, h1, .chip), :root:lang(bg) :is(body, p, h1, .chip) { font-family: var(--font-inter-cyrillic), system-ui, sans-serif; }
+  /* Figtree has no Cyrillic. */
+  :root:lang(uk) :is(body, p, h1, .chip), :root:lang(bg) :is(body, p, h1, .chip) { font-family: var(--font-inter), system-ui, sans-serif; }
   .grid { position: absolute; right: 80px; top: 200px; display: grid; grid-template-columns: repeat(7, 44px); gap: 10px; }
   .grid i { display: block; width: 44px; height: 44px; border-radius: 12px; background: #EFE6F7; }
   .grid i.a { background: #C9A7F2; } .grid i.b { background: #FFB38C; } .grid i.both { background: linear-gradient(135deg, #A98BF7, #FFB38C); box-shadow: 0 0 0 3px #2E1649 inset; }

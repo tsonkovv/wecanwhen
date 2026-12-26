@@ -45,12 +45,13 @@ DirectoryIndex index.html
   # Stripe.js and Link (WCW-130, in-page payment): the directives Stripe lists in docs.stripe.com/security/guide (Content Security Policy).
   Header always set Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline' https://js.stripe.com https://*.js.stripe.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://edfmfuavmqmrdsjeqjsu.supabase.co https://*.stripe.com https://*.link.com; font-src 'self' data:; connect-src 'self' https://eu.i.posthog.com https://edfmfuavmqmrdsjeqjsu.supabase.co wss://edfmfuavmqmrdsjeqjsu.supabase.co https://api.stripe.com https://link.com https://*.link.com; frame-src 'self' https://js.stripe.com https://*.js.stripe.com https://hooks.stripe.com https://link.com https://*.link.com; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
 
-  # Service worker and HTML must revalidate so updates reach users.
+  # Service worker and HTML must revalidate so updates reach users, and so do the .txt copies of the pages
+  # that a tap on a link inside the site loads (WCW-252): they had no rule, so a cache could keep an old one.
   <FilesMatch "^sw\.js$">
     Header set Cache-Control "no-cache, no-store, must-revalidate"
     Header set Service-Worker-Allowed "/"
   </FilesMatch>
-  <FilesMatch "(\.(html|webmanifest)|^version\.json|^RELEASE\.txt)$">
+  <FilesMatch "(\.(html|txt|webmanifest)|^version\.json)$">
     Header set Cache-Control "no-cache"
   </FilesMatch>
 </IfModule>

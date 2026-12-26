@@ -1,7 +1,9 @@
 "use client";
 import { useEffect, useState } from "react";
+import { usePathname } from "next/navigation";
 import { askWorker, isThisRelease, serviceWorkerVersion } from "@/lib/diagnostics";
-import { tr } from "@/lib/i18n";
+import type { InEveryLang, UpdateWords } from "@/components/rootWords";
+import { usePageLang } from "@/lib/i18n";
 import { keepAppOffline, keepInstalledAppOffline } from "@/lib/offlineApp";
 
 const UPDATE_CHECK_MS = 60 * 60 * 1000;
@@ -20,7 +22,8 @@ let updateRequested = false;
  * (at most hourly). Updating swaps cached files only; data on the device is
  * untouched and the app does not need to be reinstalled.
  */
-export function ServiceWorker() {
+export function ServiceWorker({ words }: { words: InEveryLang<UpdateWords> }) {
+  const w = words[usePageLang(usePathname() ?? "")];
   const [waiting, setWaiting] = useState<ServiceWorker | null>(null);
 
   useEffect(() => {
@@ -87,8 +90,8 @@ export function ServiceWorker() {
   };
   return (
     <div role="status" className="card" style={{ position: "fixed", left: 16, right: 16, bottom: "calc(var(--nav-h) + 24px)", zIndex: 20, display: "flex", gap: 12, alignItems: "center", justifyContent: "space-between" }}>
-      <span>{tr("A new version of WeCanWhen is ready. Your plans stay on this device.")}</span>
-      <button className="btn" onClick={update}>{tr("Update")}</button>
+      <span>{w.ready}</span>
+      <button className="btn" onClick={update}>{w.update}</button>
     </div>
   );
 }

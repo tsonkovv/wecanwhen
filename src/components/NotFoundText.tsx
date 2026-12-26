@@ -1,10 +1,12 @@
 "use client";
+import { useEffect } from "react";
 import Link from "next/link";
 import { useI18n } from "@/lib/i18n";
 
 /** Words of the 404 page in the visitor's language (WCW-211). LegalPage around it is marked English. */
 export function NotFoundText({ part }: { part: "title" | "body" }) {
   const { lang, tr } = useI18n();
+  useEffect(() => { document.documentElement.lang = lang; }, [lang]);
   if (part === "title") return <span lang={lang}>{tr("This page doesn’t exist")}</span>;
   return (
     <div lang={lang}>

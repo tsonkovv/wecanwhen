@@ -9,7 +9,8 @@ import { useI18n } from "@/lib/i18n";
  * and a button to a planner that isn't there would lead back here (WCW-225).
  */
 export function OfflineText() {
-  const { tr } = useI18n();
+  const { lang, tr } = useI18n();
+  useEffect(() => { document.documentElement.lang = lang; }, [lang]);
   // null until the lookup answers; data-planner says what it found (the e2e tests wait for it).
   const [planner, setPlanner] = useState<boolean | null>(null);
   useEffect(() => {

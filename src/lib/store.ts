@@ -8,6 +8,7 @@
 import { categoryKey, cleanCategories, cleanGoals, joinLines, type BudgetCategory, type NewLine, type SpendGoal } from "./domain/budget";
 import { forgetBuys, recordBuys } from "./buys";
 import { forgetSeen } from "./seenLists";
+import { DATA_KEY } from "./hasPlanner";
 import { forgetLog } from "./logDays";
 import { useSyncExternalStore } from "react";
 import type { AvailabilityStatus } from "./domain/availability";
@@ -88,7 +89,7 @@ export interface State {
 /** userId: the signed-in account. me: this account's member row id in each cloud space. */
 export interface CloudLink { userId: string; me: Record<string, string> }
 
-const KEY = "wcw-data-v1";
+const KEY = DATA_KEY;
 
 /** Set once a currency was picked on this device (at setup or on You), so nothing changes it later (WCW-216). */
 const CURRENCY_CHOSEN = "wcw-currency-chosen";

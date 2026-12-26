@@ -1,11 +1,13 @@
 import { createElement, Fragment, useMemo, useSyncExternalStore, type ReactNode } from "react";
+import { followsReader } from "../domain/funnelCount";
 import { getPrefs } from "../prefs";
 
 /**
  * App languages (WCW-099, WCW-D83). English text is the key: a screen writes
  * `tr("Settings")` and gets the active language's version, or the English when a
  * string has no translation yet. Each language lives in its own file under
- * ./messages and is fetched only by people who use it, so English pays nothing.
+ * ./messages and is fetched only by people who use it, so English pays nothing, and
+ * only on pages that speak the reader's language, so the website pays nothing either.
  *
  * Writing UI text:
  * - `tr("Synced at {time}", { time })` for text, with {placeholders}.
@@ -108,21 +110,32 @@ export function syncLang(): Promise<void> {
     const next = loaded.has(want) ? want : "en";
     if (next === active) { emit(); return; }
     active = next;
-    if (typeof document !== "undefined") document.documentElement.lang = next;
+    if (inReadersLanguage()) document.documentElement.lang = next;
     emit();
   });
 }
 
-if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
-  // Start fetching straight away, while the app boots: the planner waits for it (useLangReady).
+/** The app, /t and /vote speak the reader's language; a website page keeps its own, whatever the phone's is. */
+const inReadersLanguage = () => typeof window !== "undefined" && !!window.location && followsReader(window.location.pathname);
+
+let started = false;
+/**
+ * Fetches the reader's language and follows their choice from then on. Nothing on a website page asks for
+ * it, so a visitor there no longer downloads the whole app's texts for the few words of one card (WCW-252).
+ */
+function start() {
+  if (started || typeof window === "undefined" || typeof window.addEventListener !== "function") return;
+  started = true;
   void syncLang();
   const again = () => { void syncLang(); emit(); };
   window.addEventListener("wcw-prefs-change", again);
   window.addEventListener("languagechange", again);
   window.addEventListener("storage", (e) => { if (e.key === "wcw-prefs" || e.key === null) again(); });
 }
+// Straight away while the app boots: the planner waits for it (useLangReady).
+if (inReadersLanguage()) start();
 
-const subscribe = (cb: () => void) => { listeners.add(cb); return () => { listeners.delete(cb); }; };
+const subscribe = (cb: () => void) => { start(); listeners.add(cb); return () => { listeners.delete(cb); }; };
 
 export const activeLang = (): Lang => active;
 
@@ -228,4 +241,15 @@ export function useI18n(): Translator {
 /** False while the wanted language's file is still on its way (the app shows its skeleton). */
 export function useLangReady(): boolean {
   return useSyncExternalStore(subscribe, () => wantedLang() === active || failed.has(wantedLang()), () => true);
+}
+
+const never = () => () => {};
+/**
+ * The language of the page itself, for the few words the root layout shows on every page: the reader's in the
+ * app, on /t and on /vote, else the one the website page is written in (/cs is Czech, /shifts English).
+ */
+export function usePageLang(pathname: string): Lang {
+  const readers = followsReader(pathname);
+  const own = LANG_IDS.find((l) => l === pathname.split("/")[1]) ?? "en";
+  return useSyncExternalStore(readers ? subscribe : never, readers ? activeLang : () => own, () => "en" as Lang);
 }
