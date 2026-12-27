@@ -895,7 +895,7 @@ function People({ sp }: { sp: Space }) {
               swipe={mayRemove(m.id) ? swipeFor(m.id, memberActions(m.id)) : undefined}
               startContent={<Face s={s} id={m.id} tooltip={false} />}
               label={<Text weight="semibold">{m.id === ME ? (s.profile.name.trim() ? tr("{name} (you)", { name: s.profile.name.trim() }) : trc("person", "You")) : m.name}</Text>}
-              description={m.id === sp.owner ? tr("Owner") : onlyHere.includes(m.id) ? <OnlyHere /> : m.account ? tr("Member") : linked ? tr("Not joined yet") : tr("Member")}
+              description={m.id === sp.owner ? tr("Owner") : onlyHere.includes(m.id) ? <OnlyHere /> : m.account || !cloudEnabled ? tr("Member") : tr("Not joined yet")}
               endContent={
                 <HStack gap={1}>
                   {linked && m.id !== ME && !m.account && sp.owner === ME && <Button variant="secondary" label={tr("Invite")} onClick={() => invite(m.id, m.name)} />}
