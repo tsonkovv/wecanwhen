@@ -37,6 +37,41 @@ export function applyPollEdit<P extends EditablePoll>(
   return { poll: { ...p, question: question.trim(), deadline, options }, cleared };
 }
 
+/**
+ * What the edit form says, on the poll as it is now (WCW-253). While the form was open somebody else may have added
+ * an answer, taken one out or reworded something: only what was changed in the form changes, as with a late edit.
+ */
+export function sinceOpened(opened: EditablePoll, now: EditablePoll, question: string, drafts: OptionDraft[], deadline: string | undefined) {
+  const had = new Map(opened.options.map((o) => [o.id, o.label.trim()]));
+  const here = new Set(now.options.map((o) => o.id));
+  return {
+    question: question.trim() === opened.question.trim() ? now.question : question,
+    deadline: deadline === opened.deadline ? now.deadline : deadline,
+    drafts: [
+      ...drafts.filter((d) => !d.from || here.has(d.from) || had.get(d.from) !== d.label.trim()),
+      ...now.options.filter((o) => !had.has(o.id)).map((o): OptionDraft => ({ from: o.id, label: o.label })),
+    ],
+  };
+}
+
+/** Takes one change of a poll back, from `before` to `after`, and leaves what others did to it since (WCW-253). */
+export function undoPollEdit<P extends EditablePoll>(before: P, after: P, now: P): P {
+  const byId = (p: EditablePoll) => new Map(p.options.map((o) => [o.id, o]));
+  const was = byId(before), made = byId(after), here = byId(now);
+  const options = [
+    // One this change took out comes back whole. On the others only the votes it gave or took go back.
+    ...before.options.filter((o) => here.has(o.id) || !made.has(o.id)).map((o) => {
+      const h = here.get(o.id), m = made.get(o.id)?.votes ?? [];
+      return h ? { ...o, votes: [...h.votes.filter((v) => o.votes.includes(v) || !m.includes(v)), ...o.votes.filter((v) => !m.includes(v) && !h.votes.includes(v))] } : o;
+    }),
+    ...now.options.filter((o) => !was.has(o.id) && !made.has(o.id)),
+  ];
+  const { deadline: _now, ...rest } = now;
+  void _now;
+  const deadline = now.deadline === after.deadline ? before.deadline : now.deadline;
+  return { ...rest, question: now.question === after.question ? before.question : now.question, ...(deadline ? { deadline } : {}), options } as P;
+}
+
 /** Votes on the options a draft rewords or removes: what saving it would clear. */
 export function votesClearedBy(p: EditablePoll, drafts: OptionDraft[]): number {
   return applyPollEdit(p, p.question, drafts, p.deadline, () => "").cleared;

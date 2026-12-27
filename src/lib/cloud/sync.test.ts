@@ -221,6 +221,18 @@ describe("diff and outbox", () => {
     expect([enqueue(vote, words), enqueue(words, vote), enqueue(made, vote), enqueue([{ kind: "poll", id: "p1", op: "put", edit: true }], vote)].map(([o]) => o.change)).toEqual([{ ...none, question: true, voters: ["me"] }, { ...none, question: true, voters: ["me"] }, undefined, undefined]);
   });
 
+  it("says what a poll was closed with when it is opened again, also on top of a change that still waits (WCW-253)", () => {
+    const poll = { id: "p1", spaceId: S, question: "Dinner?", createdAt: 0, options: [{ id: "a", label: "Pizza", votes: [] }, { id: "b", label: "Sushi", votes: [] }] };
+    const at = (p: object) => ({ ...base, polls: [{ ...poll, ...p }] }), from = (a: object, b: object) => diffState(at(a), at(b));
+    const [a, b] = [{ confirmedOptionId: "a" }, { confirmedOptionId: "b" }], old = [{ kind: "poll", id: "p1", op: "put", edit: true }] as const;
+    expect([from({}, a), from(a, b), from({}, { question: "Lunch?" })].map(([o]) => o.opened)).toEqual([undefined, undefined, undefined]);
+    expect(from(a, {})[0].opened).toEqual(["a"]);
+    const queued = (...changes: ReturnType<typeof from>[]) => changes.reduce((q, c) => enqueue(q, c))[0].opened;
+    expect(queued(from(a, {}), from({}, b), from(b, {}), from({}, { question: "Lunch?" }))).toEqual(["a", "b"]);
+    expect(queued([...old], from(a, {}))).toEqual(["a"]);
+    expect(queued([...old], from({}, { question: "Lunch?" }))).toBeUndefined();
+  });
+
   it("a new name for a space is an edit, but a new space stays new until it is up (WCW-235)", () => {
     const base = withData({ spaces: [{ id: S, name: "Home", kind: "household", owner: "me", createdAt: 0, members: [{ id: "me", name: "Alex" }] }] });
     const renamed = { ...base, spaces: [{ ...base.spaces[0], name: "Flat" }] };
@@ -780,6 +792,60 @@ describe("sync engine (WCW-036)", () => {
     expect(await backOnline()).toMatchObject({ phase: "synced", error: undefined });
     expect(db.rows("polls")).toMatchObject([{ confirmed_option_id: sat.id, event_id: null }]);
     expect(store.getState().polls[0].confirmedOptionId).toBe(sat.id);
+    expect(dinners()).toEqual([[], []]);
+  });
+
+  it.each([[false], [true]])("a vote left waiting by an older version opens no poll that somebody closed; opened here on top of it: %s (WCW-253)", async (opened) => {
+    await boot(linked());
+    const pollId = store.actions.addPoll(S, "Dinner?", [{ label: "Fri" }, { label: "Sat" }]);
+    await sync.syncNow();
+    const [fri, sat] = store.getState().polls[0].options;
+    online(false);
+    store.actions.toggleVote(pollId, fri.id, "me");
+    if (opened) store.actions.confirmPoll(pollId, sat.id);
+    const was = store.getState();
+    db.rows("polls")[0].confirmed_option_id = sat.id;
+    vi.resetModules();
+    await boot(was, [{ kind: "poll", id: pollId, op: "put", edit: true }]); // as 0.7.4 wrote it down: only that the poll changed
+    if (opened) store.actions.reopenPoll(pollId);
+    await backOnline();
+    expect(db.rows("poll_votes")).toMatchObject([{ option_id: fri.id, member_id: MY }]);
+    expect(db.rows("polls")[0].confirmed_option_id).toBe(opened ? null : sat.id);
+    expect(store.getState().polls[0].confirmedOptionId).toBe(opened ? undefined : sat.id);
+  });
+
+  it("closed and undone offline while somebody else closes it: theirs counts, with its plan (WCW-253)", async () => {
+    const { pollId, fri, sat } = await closedOnFriday();
+    store.actions.reopenPoll(pollId);
+    await sync.syncNow();
+    online(false);
+    store.actions.confirmPoll(pollId, fri.id);
+    store.actions.reopenPoll(pollId, true);
+    db.rows("polls")[0].confirmed_option_id = sat.id;
+    expect(await backOnline()).toMatchObject({ phase: "synced", error: undefined });
+    expect([db.rows("polls")[0].confirmed_option_id, store.getState().polls[0].confirmedOptionId]).toEqual([sat.id, sat.id]);
+  });
+
+  it("opened and changed offline while somebody closes it with an answer the change took out: it stays closed with it (WCW-253)", async () => {
+    const { pollId, fri, sat } = await closedOnFriday();
+    online(false);
+    store.actions.reopenPoll(pollId);
+    store.actions.editPoll(pollId, "Dinner?", [{ label: "Sun" }, { label: "Mon" }]);
+    db.rows("polls")[0].confirmed_option_id = sat.id;
+    await backOnline();
+    expect(store.getState().polls[0]).toMatchObject({ confirmedOptionId: sat.id });
+    expect(db.rows("poll_options").map((o) => o.label).sort()).toEqual(["Mon", "Sat", "Sun"]);
+    expect(db.rows("poll_options").some((o) => o.id === fri.id)).toBe(false);
+  });
+
+  it("opened and changed offline, the answer it was closed with taken out: it is open for everyone, without that answer (WCW-253)", async () => {
+    const { pollId, sat } = await closedOnFriday();
+    online(false);
+    store.actions.reopenPoll(pollId);
+    store.actions.editPoll(pollId, "Dinner?", [{ from: sat.id, label: "Sat" }, { label: "Sun" }]);
+    await backOnline();
+    expect(db.rows("polls")).toMatchObject([{ confirmed_option_id: null, event_id: null }]);
+    expect(db.rows("poll_options").map((o) => o.label).sort()).toEqual(["Sat", "Sun"]);
     expect(dinners()).toEqual([[], []]);
   });
 

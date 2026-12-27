@@ -656,14 +656,15 @@ describe("closing a poll and opening it again (WCW-251)", () => {
     const { actions, getState, id, fri, poll, plans } = await setup();
     const before = poll();
     actions.suggestPollOption(id, "Pasta", "me");
-    actions.putPollBack(before);
+    const after = poll();
+    actions.putPollBack(before, after);
     expect(poll()).toEqual(before);
     actions.confirmPoll(id, fri.id);
     const closed = poll();
-    actions.putPollBack(before);
+    actions.putPollBack(before, after);
     expect([poll(), plans()]).toEqual([closed, ["Dinner"]]);
     actions.deletePoll(id);
-    actions.putPollBack(before);
+    actions.putPollBack(before, after);
     expect(getState().polls).toEqual([]);
   });
 

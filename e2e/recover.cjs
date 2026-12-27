@@ -12,7 +12,7 @@
 //      "can't see this until you send it back" and "me" belong to the phone that answered (mine); an idea still in its box
 //      goes along, and tonight's night isn't tomorrow (small).
 //   What these say fits a 320 px phone in five languages.
-//   BASE_URL=http://localhost:3000 node e2e/recover.cjs   (ONLY=copied,none,over,later,pair,mine,small,polls,again,words)
+//   BASE_URL=http://localhost:3000 node e2e/recover.cjs   (ONLY=copied,none,over,later,pair,last,mine,small,polls,again,words)
 const { chromium, devices } = require('playwright');
 const fs = require('fs');
 const path = require('path');
@@ -139,7 +139,7 @@ async function copied(b) {
   await A.p.goto(B + '/t');
   await A.p.getByRole('link', { name: 'See our overlap' }).click();
   await A.p.getByTestId('best-bet').waitFor();
-  ok(/Sun evening/.test(await A.p.getByTestId('best-bet').innerText()), 'See our overlap shows the overlap');
+  ok(/Mon evening/.test(await A.p.getByTestId('best-bet').innerText()), 'See our overlap shows the overlap');
   await quietEnd(A);
 }
 
@@ -402,9 +402,90 @@ async function pair(b) {
   await A.p.waitForFunction(() => /Robin/.test(document.querySelector('.ft-kicker').textContent));
   ok(!(await A.p.getByText(/^Added\./).count()), 'Robin’s answer in the same tab: nothing is “Added” yet');
   await S.p.goto(first);
+  await S.p.getByTestId('best-bet').waitFor();
+  ok(await note(S).innerText() === 'Ana can’t see this until you send it back.' && await linkBox(S).inputValue() === sams, 'the first link opened again where it was answered, and not sent back yet: Sam’s own answer, still to be sent (WCW-253)');
+  await button(S, 'Send it back').click();
+  await text(S, 'Sent just now.').waitFor();
+  await S.p.goto(first);
   await S.p.waitForFunction(() => /Ana/.test(document.querySelector('h1').textContent));
-  ok(await h1(S) === 'Ana wants to know when you’re both free', 'the first link opened again where it was answered: the question, not the sender’s screen');
+  ok(await h1(S) === 'Ana wants to know when you’re both free', 'and once it went back: the question, not the sender’s screen');
   for (const P of [A, S, R]) await quietEnd(P);
+}
+
+/** What the last reading before the release found on /t (WCW-253): nobody has to start again, and nothing is out of sight. */
+async function last(b) {
+  const A = await phone(b, { share: true });
+  const link = await makeLink(A, 'Ana', [6, 14]);
+  await send(A);
+  const S = await phone(b);
+  await answer(S, link, 'Ben', [6, 10]);
+  // Ana has a match, and changes her own times: they take the place of the old ones.
+  await A.p.goto(await linkBox(S).inputValue());
+  await A.p.getByTestId('best-bet').waitFor();
+  await button(A, 'Edit my times').click();
+  ok((await pressed(A)).join() === '6,14', 'with a match too: “Edit my times” opens one’s own');
+  await cells(A).nth(6).click();
+  await cells(A).nth(10).click();
+  await button(A, 'Show our overlap').click();
+  await A.p.waitForFunction(() => /can’t see this/.test(document.querySelector('[data-testid="send-note"]')?.textContent ?? ''));
+  const changed = inLink(await linkBox(A).inputValue()).people.map((x) => x[0]);
+  ok(changed.join() === 'Ana,Ben' && /Mon evening/.test(await A.p.locator('.ft-bestbet-when').innerText()) && await button(A, 'Send it back').isVisible(), `once each in the link, the new time is the best bet, and it is still to be sent: ${changed.join()}`);
+  await shot(A, 'edit-with-match');
+
+  // Exact days, and a reload before the answer is given: they are on the screen again.
+  const T = await phone(b);
+  await T.p.goto(link);
+  await button(T, 'Pick exact days instead').click();
+  for (const i of [5, 9, 14]) await cells(T).nth(i).click();
+  await T.p.reload();
+  await cells(T).first().waitFor();
+  ok((await pressed(T)).join() === '5,9,14', 'exact days are still open after a reload, with what was marked');
+  await cells(T).nth(9).click();
+  await T.p.getByLabel('Your name').fill('Tom');
+  await button(T, 'Show our overlap').click();
+  await T.p.locator('.ft-keep').waitFor();
+  await T.p.reload();
+  await T.p.getByTestId('best-bet').waitFor();
+  await button(T, 'Edit my times').click();
+  ok((await pressed(T)).join() === '5,14', 'and one taken off is not in the answer');
+  const Q = await phone(b);
+  await Q.p.goto(link);
+  await Q.p.locator('.ft-form').getByRole('button', { name: /Evenings/ }).first().click();
+  await Q.p.reload();
+  await button(Q, 'Pick exact days instead').waitFor();
+  ok(await Q.p.locator('.ft-form [aria-pressed="true"]').count() === 1, 'a quick answer comes back as one');
+
+  // A first week is there after a reload, and still a first one.
+  const F = await phone(b);
+  await F.p.goto(B + '/t');
+  await F.p.locator('form.ft-form').waitFor();
+  for (const i of [2, 6, 11]) await cells(F).nth(i).click();
+  await F.p.getByLabel('Your name').fill('Fay');
+  await F.p.reload();
+  await F.p.locator('form.ft-form').waitFor();
+  ok((await pressed(F)).join() === '2,6,11' && await F.p.getByLabel('Your name').inputValue() === 'Fay' && await button(F, 'Get my link').isVisible(), 'a week being filled in is there after a reload, with the name');
+  await button(F, 'Get my link').click();
+  await linkBox(F).waitFor();
+  await button(F, 'Start over').click();
+  await F.p.locator('form.ft-form').waitFor();
+  ok((await pressed(F)).length === 0, '“Start over” starts with an empty one');
+
+  // The phone lets a page neither share nor copy: the link opens where it can be copied by hand.
+  const D = await phone(b, { share: true });
+  await makeLink(D, 'Dan', [6, 26]);
+  await send(D);
+  await D.p.clock.setFixedTime(at(31, '10:00'));
+  await D.p.goto(B + '/t');
+  await D.p.getByTestId('link-status').waitFor();
+  await D.p.evaluate(() => {
+    Object.defineProperty(navigator, 'share', { configurable: true, value: async () => { throw new DOMException('no', 'NotAllowedError'); } });
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async () => { throw new DOMException('no', 'NotAllowedError'); } } });
+  });
+  await button(D, 'Keep it going another week').click();
+  await linkBox(D).waitFor();
+  const next = inLink(await linkBox(D).inputValue());
+  ok(next.week === '2026-12-31' && next.people.length === 1 && await h1(D) === 'Now send it to your person', 'neither share sheet nor clipboard: the new week’s own screen, with the link to copy by hand');
+  for (const P of [A, S, T, Q, F, D]) await quietEnd(P);
 }
 
 async function mine(b) {
@@ -721,7 +802,7 @@ async function words(b) {
 
 (async () => {
   const b = await chromium.launch(WIDEST);
-  const parts = { copied, none, over, later, pair, mine, small, polls, again, words };
+  const parts = { copied, none, over, later, pair, last, mine, small, polls, again, words };
   for (const k of (process.env.ONLY || Object.keys(parts).join()).split(',')) { console.log(`— ${k}`); await parts[k](b); }
   await b.close();
   console.log(`recover: ${n} checks passed`);

@@ -5,8 +5,9 @@
 //      and the note under a link says everything it shows.
 //   3. A kept week: the plan starts with what they picked, and a time reads the same in the form and around it.
 //   4. Calendar: the week over New Year stands whole in its heading; a day somebody is busy isn't "a free day".
+//   5. Today: "Plan it" never lies on the hours it would plan, and the calendar card's button says all of its words.
 //   All of it in five languages at 320 px, and in English at 390.
-//   BASE_URL=http://localhost:3000 node e2e/small-phone.cjs   (ONLY=paint,link,kept,calendar  LANGS=en,cs,…)
+//   BASE_URL=http://localhost:3000 node e2e/small-phone.cjs   (ONLY=paint,link,kept,calendar,today  LANGS=en,cs,…)
 const { chromium, devices } = require('playwright');
 const fs = require('fs');
 const path = require('path');
@@ -76,8 +77,16 @@ async function paint(b, o) {
     await shot(P, 'paint5');
   }
   if (/ 390$/.test(P.at)) {
-    // A fifth button doesn't push the others off: it peeks in from the side.
     const names = [...new Set(await P.p.locator('.paint-pot-text strong').allTextContents())];
+    // Four side by side with quarter hours, on a 12-hour clock in English: the hours go on two lines, none is cut (WCW-253).
+    await P.p.evaluate((names) => localStorage.setItem('wcw-stamps', JSON.stringify([['early', '06:45', '14:45', 'yellow'], ['late', '10:15', '22:45', 'orange'], ['night', '22:15', '06:45', 'blue'], ['off', '08:00', '22:00', 'green']].map(([id, from, to, hue], i) => ({ id, name: names[i], status: 'busy', from, to, hue })))), names);
+    await P.p.reload();
+    await pots.nth(3).waitFor();
+    await P.p.waitForTimeout(400);
+    const long = [...await cut(P.p.locator('.paint-pot-text strong, .paint-pot-text span')), ...await out(P.p.locator('.paint-pot > button'), '.paint-pot-text > *')];
+    ok(!long.length, `${P.at}: four buttons with quarter hours stand whole (${long.join(', ')})`);
+    await shot(P, 'paint4');
+    // A fifth button doesn't push the others off: it peeks in from the side.
     await P.p.evaluate((names) => localStorage.setItem('wcw-stamps', JSON.stringify([['early', '06:00', '14:00', 'yellow'], ['late', '14:00', '22:00', 'orange'], ['night', '22:00', '06:00', 'blue'], ['off', '08:00', '22:00', 'green'], ['gym', '17:00', '18:00', 'pink']].map(([id, from, to, hue], i) => ({ id, name: names[i] ?? 'Gym', status: 'busy', from, to, hue })))), names);
     await P.p.reload();
     await pots.nth(4).waitFor();
@@ -173,6 +182,46 @@ async function kept(G) {
   ok(await what.inputValue() === '', 'the next plan is a new one');
 }
 
+/** Today's first card, with an evening both have free: the longest words and hours beside its button (WCW-253). */
+async function today(b, o) {
+  const P = await phone(b, o);
+  const { p, t } = P;
+  await p.goto(B + '/app');
+  await p.waitForSelector('main .today-widget');
+  await p.evaluate(() => localStorage.setItem('wcw-import-hint', '1')); // said in setup: "I use a calendar app"
+  for (const day of ['26', '27', '30']) {
+    await p.evaluate((day) => {
+      const s = JSON.parse(localStorage.getItem('wcw-data-v1'));
+      const home = s.spaces.find((x) => x.kind === 'household');
+      s.spaces = [home];
+      s.activeSpaceId = home.id;
+      for (const k of ['tasks', 'polls', 'events']) s[k] = [];
+      home.members = home.members.slice(0, 2);
+      const at = (h, m = '00') => new Date(`2026-12-${day}T${h}:${m}:00+01:00`).getTime();
+      s.availability = home.members.map((m, i) => ({ id: `a${i}`, spaceId: home.id, memberId: m.id, status: 'free', start: at('18', '15'), end: at('22', '45') }));
+      localStorage.setItem('wcw-data-v1', JSON.stringify(s));
+    }, day);
+    await p.reload();
+    const card = p.getByTestId('countdown');
+    const go = card.getByRole('button', { name: t('Plan it'), exact: true });
+    await go.waitFor();
+    const [over, inside] = await go.evaluate((el) => {
+      const r = el.getBoundingClientRect(), box = el.closest('[data-testid="countdown"]').getBoundingClientRect();
+      const words = [...el.closest('[data-testid="countdown"]').querySelectorAll('.next-when *')].filter((e) => !e.children.length).map((e) => { const g = document.createRange(); g.selectNodeContents(e); return g.getBoundingClientRect(); });
+      return [words.some((q) => q.left < r.right - 0.5 && q.right > r.left + 0.5 && q.top < r.bottom - 0.5 && q.bottom > r.top + 0.5), words.every((q) => q.left >= box.left && q.right <= box.right) && r.left >= box.left && r.right <= box.right];
+    });
+    ok(!over && inside, `${P.at}: ${day} December: “${t('Plan it')}” stands clear of the day and its hours (${(await card.locator('.next-when').innerText()).replace(/\s+/g, ' ')})`);
+    if (day === '27') await shot(P, 'today');
+  }
+  const bring = p.getByRole('link', { name: t('Bring in my calendar'), exact: true });
+  await bring.waitFor();
+  ok(!(await cut(bring.locator('span, div'))).length && !(await cut(bring)).length, `${P.at}: “${t('Bring in my calendar')}” stands whole`);
+  ok(await fits(P), `${P.at}: nothing is wider than the phone`);
+  await bring.scrollIntoViewIfNeeded();
+  await shot(P, 'bring');
+  return quietEnd(P);
+}
+
 async function calendar(b, o) {
   const P = await phone(b, o);
   const { p, t } = P;
@@ -207,7 +256,7 @@ async function calendar(b, o) {
 
 (async () => {
   const b = await chromium.launch(WIDEST);
-  const only = (process.env.ONLY || 'paint,link,calendar').split(',');
+  const only = (process.env.ONLY || 'paint,link,calendar,today').split(',');
   const langs = (process.env.LANGS || 'en,cs,pl,uk,bg').split(',');
   // The demo is made once, by the button a new person sees, and carried to the other phones.
   const first = await phone(b);
@@ -221,6 +270,8 @@ async function calendar(b, o) {
     if (only.includes('paint')) await paint(b, o);
     if (only.includes('paint') && o.lang === 'en' && !o.width) await paint(b, { ...o, width: 360 });
     if (only.includes('link') && (o.width === 320 || o.lang === 'en')) await link(b, o);
+    if (only.includes('today')) await today(b, o);
+    if (only.includes('today') && o.width === 390) await today(b, { ...o, width: 360 });
     if (only.includes('calendar') && (o.width === 320 || o.lang === 'en')) await calendar(b, o);
   }
   await b.close();

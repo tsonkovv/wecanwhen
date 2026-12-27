@@ -2,7 +2,7 @@
 process.env.TZ = "Europe/Prague";
 
 import { describe, expect, it } from "vitest";
-import { atLocal, hhmmFromMs, intervalFrom, isoFromMs } from "./dates";
+import { addDays, atLocal, hhmmFromMs, intervalFrom, isoFromMs } from "./dates";
 import { nextTogether } from "./countdown";
 import { dayMarks } from "./dayMarks";
 import { plansDuring, recoveryOf, participantsFor, stillTicked, takenByPlans, weekPlan } from "./plan";
@@ -158,5 +158,55 @@ describe("why there is no time together (WCW-251)", () => {
   });
   it("a time that has passed isn't the reason", () => {
     expect(taken([plan("Dinner", "18:00", "20:00")], evening, atLocal(WED, "21:00"))).toBe(false);
+  });
+});
+
+describe("free together for days on end is one time a day (WCW-253)", () => {
+  const span = (memberId: string, a: number, b: number): AvailabilityEntry => ({ id: `a${++n}`, spaceId: "s", memberId, status: "free", start: a, end: b });
+  const both = (a: number, b: number) => [span("me", a, b), span("p", a, b)];
+  const from = (week: string, availability: AvailabilityEntry[], minHours = 2, events: CalEvent[] = [], now = NOW) =>
+    weekPlan(state(events, availability), us, week, minHours, undefined, now).flatMap((d) => d.windows.map((w) => `${d.date} ${hhmmFromMs(w.start)}-${hhmmFromMs(w.end)} ${(w.end - w.start) / 3_600_000}`)).sort();
+
+  it("a fortnight off: every day of both weeks has its own", () => {
+    const off = both(atLocal("2026-12-26", "00:00"), atLocal("2027-01-09", "00:00"));
+    const one = from("2026-12-26", off), two = from("2027-01-02", off);
+    expect(one).toEqual(["2026-12-26 15:30-06:00 14.5", ...["27", "28", "29", "30", "31"].map((d) => `2026-12-${d} 06:00-06:00 24`), "2027-01-01 06:00-06:00 24"]);
+    expect(two).toHaveLength(7);
+    expect(two.at(-1)).toBe("2027-01-08 06:00-00:00 18");
+    // seen from any day in it, a day has the same hours: a tick in one week is the same time in the next
+    expect(from("2026-12-30", off).filter((x) => x.startsWith("2027-01-0"))).toEqual([one.at(-1), ...two.slice(0, 4)]);
+    const days = Array.from({ length: 21 }, (_, i) => addDays("2026-12-26", i));
+    expect([...dayMarks(state([], off), days, NOW)].filter(([, m]) => m.together).map(([d]) => d)).toEqual(days.slice(0, 14));
+  });
+
+  it("a weekend from Friday evening: Friday with its night, Saturday, Sunday", () => {
+    const weekend = both(atLocal("2027-01-01", "18:00"), atLocal("2027-01-04", "06:00"));
+    expect(from("2026-12-26", weekend)).toEqual(["2027-01-01 18:00-06:00 12"]);
+    expect(from("2027-01-02", weekend)).toEqual(["2027-01-02 06:00-06:00 24", "2027-01-03 06:00-06:00 24"]);
+  });
+
+  it("an evening and the morning after it stay one, to noon", () => {
+    expect(from("2026-12-26", both(atLocal(WED, "22:00"), atLocal("2026-12-31", "10:00")))).toEqual([`${WED} 22:00-10:00 12`]);
+    expect(from("2026-12-26", both(atLocal(WED, "22:00"), atLocal("2026-12-31", "12:00")))).toEqual([`${WED} 22:00-12:00 14`]);
+    expect(from("2026-12-26", both(atLocal(WED, "22:00"), atLocal("2026-12-31", "13:00")))).toEqual([`${WED} 22:00-06:00 8`, "2026-12-31 06:00-13:00 7"]);
+  });
+
+  it("no part is shorter than the length asked for, and a plan still takes its hours out", () => {
+    const early = both(atLocal(WED, "04:30"), atLocal("2026-12-31", "20:00"));
+    expect(from("2026-12-26", early)).toEqual([`${WED} 06:00-06:00 24`, "2026-12-31 06:00-20:00 14"]);
+    expect(from("2026-12-26", early, 1)).toEqual([`${WED} 04:30-06:00 1.5`, `${WED} 06:00-06:00 24`, "2026-12-31 06:00-20:00 14"]);
+    expect(from("2026-12-26", early, 2, [plan("Lunch", "12:00", "14:00")])).toEqual([`${WED} 04:30-12:00 7.5`, `${WED} 14:00-06:00 16`, "2026-12-31 06:00-20:00 14"]);
+  });
+
+  it("one of a day or less stays whole, whenever it starts", () => {
+    for (const [a, b, h] of [["04:00", "14:00", 10], ["03:00", "02:00", 23], ["06:00", "06:00", 24], ["09:00", "09:00", 24]] as const) {
+      expect(from("2026-12-26", both(atLocal(WED, a), atLocal(b <= a ? "2026-12-31" : WED, b)))).toEqual([`${WED} ${a}-${b} ${h}`]);
+    }
+  });
+
+  it.each([1, 2, 4])("the days the clocks change are 23 and 25 hours, no hour is lost or doubled (at least %i h)", (min) => {
+    const at = atLocal("2027-03-26", "12:00"), autumn = atLocal("2027-10-29", "12:00");
+    expect(from("2027-03-26", both(atLocal("2027-03-26", "18:00"), atLocal("2027-03-29", "11:00")), min, [], at)).toEqual(["2027-03-26 18:00-06:00 12", "2027-03-27 06:00-06:00 23", "2027-03-28 06:00-06:00 24", "2027-03-29 06:00-11:00 5"]);
+    expect(from("2027-10-29", both(atLocal("2027-10-29", "18:00"), atLocal("2027-11-01", "11:00")), min, [], autumn)).toEqual(["2027-10-29 18:00-06:00 12", "2027-10-30 06:00-06:00 25", "2027-10-31 06:00-06:00 24", "2027-11-01 06:00-11:00 5"]);
   });
 });

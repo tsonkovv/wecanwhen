@@ -22,7 +22,7 @@ import { holdConsent, trackEvent } from "@/lib/posthog";
 import type { TogetherStep } from "@/lib/domain/togetherSteps";
 import { addDays, fmtDateLong, fmtDateUntil, isoFromMs, parseISODate, todayISO } from "@/lib/dates";
 import { answerBucket, lastDay, linkKey, type Went } from "@/lib/domain/togetherSent";
-import { forgetAllSent, loadSent, madeHere, noteCorrected, noteMade, noteOpened, noteSent, noteWent, sentHere, sentStatus } from "@/lib/togetherSent";
+import { forgetAllSent, loadSent, madeHere, noteCorrected, noteMade, noteOpened, noteSent, noteWent, sentHere, sentStatus, waitingAnswer } from "@/lib/togetherSent";
 import { haptic, prefersReducedMotion } from "@/lib/prefs";
 import {
   MAX_IDEA, MAX_IDEAS, MAX_PEOPLE, SPANS, cleanIdea, extendTogether, cleanName, daysOf, marksOf, rankIdeas, spanDays, withIdeas, withMarks, type DayMarks, type Span, decodeTogether, emptyWeek, encodeTogether, isOver, sharedBlocks, verdict, votesWith, withPerson, type Person, type Together,
@@ -96,6 +96,8 @@ interface EditDraft {
   fresh?: true; back?: true;
   /** the link that is being corrected */
   was?: Together;
+  /** a first week, no link yet: held only so that a reload doesn't lose it (WCW-253) */
+  begun?: true;
 }
 let editDraft: EditDraft | null = null;
 /** That grid as it is filled in, held in its entry of the browser's history: Forward or a reload shows it again, not an empty week (WCW-251). */
@@ -179,8 +181,11 @@ function useConsentAside(part: React.RefObject<HTMLElement | null>, on = true) {
 /** In the sender's language, so the preview in the chat reads like the message around it (WCW-211). */
 const linkFor = (code: string) => `${window.location.origin}${langPath(activeLang())}/t#${code}`;
 
-/** Share sheet, else the clipboard. `onDone` runs only when the link really went to one of them (not on Cancel), and says which. */
-async function shareLink(text: string, url: string, onDone?: (how: Went) => void): Promise<string> {
+/**
+ * Share sheet, else the clipboard. `onDone` runs only when the link really went to one of them (not on Cancel), and says which.
+ * `onRefused`: the phone allowed neither, and there is no link on this screen to copy by hand.
+ */
+async function shareLink(text: string, url: string, onDone?: (how: Went) => void, onRefused?: () => void): Promise<string> {
   if (navigator.share) {
     try {
       await navigator.share({ text, url });
@@ -195,7 +200,8 @@ async function shareLink(text: string, url: string, onDone?: (how: Went) => void
     onDone?.("copied");
     return tr("Link copied. Paste it into your chat.");
   } catch {
-    return tr("Couldn’t open sharing. Copy the link below instead.");
+    onRefused?.();
+    return onRefused ? "" : tr("Couldn’t open sharing. Copy the link below instead.");
   }
 }
 
@@ -245,8 +251,16 @@ export function FreeTogether({ before }: { before?: BeforeTexts } = {}) {
     if (sameName(t.people[0].name, savedName())) return <Problem title={tr("These times have passed")} body={tr("Every free time in this link is over by now. Look at new days: your own times come along.")} label={nextLabel(t)} onNext={() => compareNext(t, t.people[0])} />;
     return <Problem title={tr("These times have passed")} body={tr("Every free time in this link is over by now. Ask for a fresh link, or start your own.")} />;
   }
+  // Answered here and not sent back yet: the friend's link leads to that answer, not to the empty questions (WCW-253).
+  const waiting = isPreview() ? "" : waitingAnswer(t, hash);
+  if (waiting) return <Onward code={waiting} />;
   // Every link opened in this tab starts from its own beginning, also another one of the same conversation (WCW-248, WCW-251).
   return <Linked key={link} t={t} code={hash} now={now} />;
+}
+
+function Onward({ code }: { code: string }) {
+  useEffect(() => setHash(code), [code]);
+  return <Shell><Waiting /></Shell>;
 }
 
 function Shell({ children, before, quiet }: { children: React.ReactNode; before?: BeforeTexts; quiet?: boolean }) {
@@ -290,33 +304,35 @@ const titleFor = (span: Span, later: string) =>
 
 /** `onNext`: the card moved on to later days, so this screen starts again with them. */
 function Create({ now, onNext }: { now: number; onNext: () => void }) {
-  const [draft] = useState(() => { const d = editDraft ?? heldDraft(); editDraft = null; return d; });
+  const [held] = useState(() => { const d = editDraft ?? heldDraft(); editDraft = null; return d; });
+  const draft = held?.begun ? null : held;
   // A link about days to come keeps them when its times are edited (WCW-248).
   const [week] = useState(() => { const today = todayISO(); return draft && draft.week > today ? draft.week : today; });
   // No analytics question over the week being filled in: on a phone the card covered the grid and
   // "Get my link" (live check 2026-12-22). It waits for the finished link, like it does for an answer.
   useEffect(() => holdConsent(), []);
-  const [span, setSpan] = useState<Span>(draft?.span ?? "week");
+  const [span, setSpan] = useState<Span>(held?.span ?? "week");
   const days = spanDays(week, span);
   const later = week > isoFromMs(now) ? spanWords(days) : "";
-  const [name, setName] = useState(() => draft?.name ?? savedName());
+  const [name, setName] = useState(() => held?.name ?? savedName());
   const ended = endedBlocks(days, now);
-  const [marks, setMarks] = useState<DayMarks>(() => draft?.marks ?? {});
+  const [marks, setMarks] = useState<DayMarks>(() => held?.marks ?? {});
   const free = marksOf(marks, days).map((f, i) => f && !ended[i]);
   const setFree = (f: boolean[]) => setMarks((m) => withMarks(m, days, f));
-  const [ideas, setIdeas] = useState<string[]>(draft?.ideas ?? []);
+  const [ideas, setIdeas] = useState<string[]>(held?.ideas ?? []);
   const asked = draft?.asked?.ideas ?? [];
   const [votes, setVotes] = useState<boolean[]>(draft?.asked?.votes ?? []);
   const [typed, setTyped] = useState("");
   useEffect(() => {
     if (draft) holdDraft({ ...draft, span, week, marks, name, ideas, ...(draft.asked ? { asked: { ...draft.asked, votes } } : {}) });
-  }, [draft, span, week, marks, name, ideas, votes]);
+    else if (held || span !== "week" || Object.keys(marks).length || ideas.length || name !== savedName()) holdDraft({ span, week, marks, name, ideas, begun: true });
+  }, [held, draft, span, week, marks, name, ideas, votes]);
   const [error, setError] = useState("");
   const [bad, setBad] = useState<"name" | "times" | null>(null);
   const nameRef = useRef<HTMLInputElement>(null);
   const gridRef = useRef<HTMLDivElement>(null);
   // WCW-204: the example overlap, before anything is marked (also opens from /t?example).
-  const [sample, setSample] = useState(() => !draft && new URLSearchParams(window.location.search).has("example"));
+  const [sample, setSample] = useState(() => !held && new URLSearchParams(window.location.search).has("example"));
   const openSample = () => { haptic("select"); setSample(true); window.scrollTo({ top: 0 }); };
   const makeMine = () => {
     haptic("tap");
@@ -716,8 +732,9 @@ function Answer({ t, now, initialName, onDone, onSkip, preview = false, editing 
   const blocks = days.length * 4;
   const [name, setName] = useState(() => draft?.name || initialName);
   // What was tapped: chips (each a set of blocks) and, once "Pick exact days" is open, the grid.
-  const [chips, setChips] = useState<AnswerChip[]>(() => draft?.chips ?? []);
-  const [taps, setTaps] = useState(() => before?.free ?? (draft && draft.taps.length === blocks ? draft.taps : emptyWeek(blocks)));
+  const usedGrid = !!draft?.taps.some(Boolean) && draft.taps.length === blocks;
+  const [chips, setChips] = useState<AnswerChip[]>(() => (usedGrid ? [] : draft?.chips ?? []));
+  const [taps, setTaps] = useState(() => before?.free ?? (draft && usedGrid ? freeFrom(days, draft.chips, draft.taps) : emptyWeek(blocks)));
   const ended = endedBlocks(days, now);
   const free = freeFrom(days, chips, taps).map((f, i) => f && !ended[i]);
   const [votes, setVotes] = useState<boolean[]>(() => asked.map((idea, i) => (before ? !!before.votes?.[i] : !!draft?.votes.includes(idea))));
@@ -725,7 +742,8 @@ function Answer({ t, now, initialName, onDone, onSkip, preview = false, editing 
   const [typed, setTyped] = useState("");
   const [error, setError] = useState("");
   // Chips first; the day-by-day grid is one tap away (and open if the saved answer used it).
-  const [exact, setExact] = useState(editing);
+  // An idea of one's own on a link without any is there as well: marks that count are never out of sight (WCW-253).
+  const [exact, setExact] = useState(editing || usedGrid || (!asked.length && !!draft?.added.length));
   const [startedAt] = useState(() => Date.now());
   useEffect(() => {
     if (draft) countStep("answer_resumed");
@@ -945,6 +963,8 @@ function Result({ t, code, now, reveal, owes, went, onWent, onEdit, onAnswer, on
         {!owes && <h2 id="ft-send">{tr("Send it back")}</h2>}
         <Until t={t} now={now} />
         {!owes && <ShareBox code={code} text={backText} label={tr("Share the result")} step="result_shared" setStatus={setStatus} />}
+        {/* With a time together too: adding oneself once more made a second person of the same name (WCW-253). */}
+        {best.length > 0 && me >= 0 && <button type="button" className="btn secondary block" onClick={onEdit}>{tr("Edit my times")}</button>}
         {onAdd && <button type="button" className="btn secondary block" onClick={onAdd}>{tr("Add someone else on this phone")}</button>}
       </section>
       <p className="ft-status" aria-live="polite">{status}</p>
@@ -1145,7 +1165,7 @@ function LinkStatusCard({ now, onNext }: { now: number; onNext: () => void }) {
     haptic("tap");
     if (nudge) countStep("link_nudged");
     const t = decodeTogether(link.code);
-    setStatus(await shareLink(nudge ? tr("Quick one: when are you free? Tap yours, it takes 10 seconds:") : tr("When are we both free? Tap yours, it takes 10 seconds, no app:"), url, t ? note(t, link.code) : undefined));
+    setStatus(await shareLink(nudge ? tr("Quick one: when are you free? Tap yours, it takes 10 seconds:") : tr("When are we both free? Tap yours, it takes 10 seconds, no app:"), url, t ? note(t, link.code) : undefined, () => setHash(link.code)));
   };
   // Another week from today, with the sender's own times kept by weekday; a new link to send.
   const extend = async () => {
@@ -1156,7 +1176,11 @@ function LinkStatusCard({ now, onNext }: { now: number; onNext: () => void }) {
     haptic("tap");
     countStep("link_extended");
     // The card follows the new link only once it left this phone: closing the share sheet sends nothing.
-    setStatus(await shareLink(tr("New week, same question: when are you free? Tap yours, it takes 10 seconds:"), linkFor(code), note(next, code)));
+    setStatus(await shareLink(tr("New week, same question: when are you free? Tap yours, it takes 10 seconds:"), linkFor(code), note(next, code), () => {
+      // The new week opens on its own screen, where its link can be copied by hand (WCW-253).
+      noteMade(code, "");
+      setHash(code);
+    }));
   };
   return (
     <section className={nudge ? "ft-wait is-nudge" : "ft-wait"} aria-labelledby="ft-wait-h" data-testid="link-status">
