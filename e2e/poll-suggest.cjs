@@ -1,5 +1,6 @@
 // Anyone can add an answer to an open poll (WCW-145): another idea, or on a date poll
 // another time. Whoever adds it votes for it; the same answer twice only moves the vote.
+// Somebody changing the poll meanwhile takes none of them away (WCW-253).
 //   BASE_URL=http://localhost:3000 node e2e/poll-suggest.cjs
 const { chromium, devices } = require('playwright');
 const { quiet } = require('./quiet-guide.cjs');
@@ -67,6 +68,42 @@ const data = (p) => p.evaluate(() => JSON.parse(localStorage.getItem('wcw-data-v
   await p.getByRole('button', { name: 'Undo' }).last().click();
   await p.waitForTimeout(400);
   ok(!(await eat.getByRole('checkbox', { name: 'Ramen' }).count()), 'Undo takes the suggested answer back out');
+
+  // A poll that grew to ten answers, changed in one window while an eleventh comes in from another (WCW-253).
+  const ten = ['Tacos', 'Curry', 'Pho', 'Pasta', 'Falafel', 'Gyros', 'Bibimbap'];
+  await p.evaluate(({ ten }) => {
+    const s = JSON.parse(localStorage.getItem('wcw-data-v1'));
+    const poll = s.polls.find((x) => x.question === 'Where should we eat?');
+    poll.options.push(...ten.map((label, i) => ({ id: `ten${i}`, label, votes: [] })));
+    localStorage.setItem('wcw-data-v1', JSON.stringify(s));
+  }, { ten });
+  await p.reload();
+  const eaten = async () => (await data(p)).polls.find((x) => x.question === 'Where should we eat?' || x.question === 'Where do we eat?');
+  ok((await eaten()).options.length === 10, 'a poll with ten answers');
+  await p.getByRole('button', { name: 'More for “Where should we eat?”' }).click();
+  await p.locator('[role="menuitem"]:visible, dialog[open] button:visible').filter({ hasText: /^Edit$/ }).first().click();
+  const edit = sheet('Change poll');
+  await edit.waitFor();
+  ok((await edit.locator('input').evaluateAll((x) => x.map((i) => i.value))).filter((v) => ten.includes(v)).length === 7, 'the form shows every one of them');
+  const other = await ctx.newPage();
+  await other.goto(`${B}/app/space?id=${home}&tab=polls`);
+  const there = other.locator('.ic').filter({ hasText: 'Where should we eat?' }).first();
+  await there.getByRole('button', { name: 'Suggest another answer' }).click();
+  await there.getByRole('textbox', { name: 'Your answer' }).fill('Dumplings');
+  await there.getByRole('button', { name: 'Add', exact: true }).click();
+  await there.getByRole('checkbox', { name: 'Dumplings' }).waitFor();
+  await p.bringToFront();
+  await edit.getByLabel('Question').fill('Where do we eat?');
+  await edit.locator('button[type=submit]').click();
+  await edit.waitFor({ state: 'hidden' });
+  const saved = await eaten();
+  ok(saved.question === 'Where do we eat?' && saved.options.length === 11 && saved.options.some((o) => o.label === 'Dumplings' && o.votes.length === 1), 'saved: the new question, all ten answers, and the one added meanwhile with its vote');
+  await p.getByRole('button', { name: 'Undo' }).last().click();
+  await p.waitForTimeout(400);
+  const undone = await eaten();
+  ok(undone.question === 'Where should we eat?' && undone.options.length === 11, 'Undo takes back the question, and nobody’s answer');
+  await other.close();
+  await eat.getByRole('checkbox', { name: 'Dumplings' }).uncheck(); // one answer in front again, so there is one to close it with
 
   // Nothing to suggest on a decided poll.
   await eat.getByRole('checkbox', { name: 'Tapas' }).waitFor();

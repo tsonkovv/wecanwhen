@@ -24,6 +24,12 @@ export interface Op {
   /** polls only: what this change touched. Without it, as for something new or in changes from an older version, all of it goes up. */
   change?: PollChange;
   /**
+   * polls only: the answers it was closed with here when it was opened again, each with its plan. Only a poll closed
+   * like that opens for everyone (WCW-253): an older version's vote opens nothing, nor does a closing undone before it
+   * went up open one that somebody else closed meanwhile, be it with the same answer.
+   */
+  opened?: Closing[];
+  /**
    * expenses only: this device put the cost on a budget line, or took it off one (WCW-227). Without
    * it the upload leaves the line alone, so a thank-you never undoes what someone else just sorted.
    */
@@ -46,6 +52,9 @@ export interface Op {
    */
   n?: string;
 }
+
+/** How a poll was closed: its answer, and the plan made from it. */
+export interface Closing { option: string; plan?: string }
 
 /**
  * What one change of a poll touched (WCW-248, WCW-251). Only that goes up: the rest on this phone may be older than
@@ -130,6 +139,7 @@ export function diffState(prev: State, next: State): Op[] {
         ...(was ? { edit: true } : isCorrection ? { corrects: old[0].id } : {}),
         ...(kind === "poll" && was && droppedOption(was as never, x as never) ? { prune: true } : {}),
         ...(kind === "poll" && was ? { change: pollChange(was as Poll, x as Poll) } : {}),
+        ...(kind === "poll" ? openedFrom(was as Poll | undefined, x as Poll) : {}),
         ...(kind === "expense" && lineOf(was) !== lineOf(x) ? { sorted: true } : {}),
       });
     }
@@ -145,6 +155,10 @@ function droppedOption(before: { options: { id: string }[] }, after: { options: 
   const now = new Set(after.options.map((o) => o.id));
   return before.options.some((o) => !now.has(o.id));
 }
+
+/** Opened again: how it was closed. */
+const openedFrom = (was: Poll | undefined, now: Poll): Pick<Op, "opened"> =>
+  was?.confirmedOptionId && !now.confirmedOptionId ? { opened: [{ option: was.confirmedOptionId, ...(was.eventId ? { plan: was.eventId } : {}) }] } : {};
 
 function pollChange(was: Poll, now: Poll): PollChange {
   const before = new Set(was.options.map((o) => o.id)), after = new Set(now.options.map((o) => o.id));
@@ -186,7 +200,8 @@ export function enqueue(queue: Op[], ops: Op[]): Op[] {
     const k = opKey(o);
     const was = byKey.get(k);
     byKey.delete(k); // re-insert at the end to keep causal order
-    byKey.set(k, was && o.op === "put" ? follow(was, o) : o);
+    // Deleted and brought back by Undo before anything went up: it was opened again all the same (WCW-253).
+    byKey.set(k, was && o.op === "put" ? follow(was, o) : was?.opened ? { ...o, opened: was.opened } : o);
   }
   return [...byKey.values()];
 }
@@ -204,6 +219,7 @@ function follow(was: Op, o: Op): Op {
   // a poll edit still waiting to upload keeps its removals when a vote follows it
   const next: Op = { ...Object.fromEntries(LASTING.filter((f) => was[f]).map((f) => [f, was[f]])), ...o };
   if (was.op === "put" && !was.edit) delete next.edit; // new, and not up yet: a new name makes it no older
+  if (was.opened) next.opened = [...was.opened, ...(o.opened ?? [])].filter((x, i, all) => all.findIndex((y) => y.option === x.option && y.plan === x.plan) === i);
   // Closed and then voted on, both still waiting: it is closed all the same. On top of something new, or of a change from an older version, all of it goes up.
   if (was.op === "put") {
     if (was.change && o.change) next.change = { ...was.change, ...o.change, added: both(was.change.added, o.change.added), removed: both(was.change.removed, o.change.removed), voters: both(was.change.voters, o.change.voters) };

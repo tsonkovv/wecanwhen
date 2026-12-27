@@ -65,7 +65,8 @@ export function NextRow({ at, label, when, time, space, href, more, onPlan }: {
             <Text type="supporting" color="secondary">{label}</Text>
             <span className="next-space"><span className={`swatch-dot next-dot hue-${hueFor(space.kind)}`} aria-hidden /><Text type="supporting" color="secondary" maxLines={1}>{name}</Text></span>
           </HStack>
-          <HStack gap={3} hAlign="between" vAlign="center">
+          {/* The button goes under the hours where both don't fit, it never lies on them (WCW-253). */}
+          <HStack gap={3} hAlign="between" vAlign="center" wrap={onPlan ? "wrap" : undefined}>
             <span className="next-when"><Heading level={2} className="next-big">{when}</Heading>{time && <Text hasTabularNumbers>{time}</Text>}</span>
             {onPlan
               ? <Button variant="primary" label={tr("Plan it")} icon={<Icon icon={glyph("plus")} />} onClick={onPlan} className="next-go" />

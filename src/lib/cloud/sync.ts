@@ -990,8 +990,10 @@ async function apply(c: SupabaseClient, op: Op) {
       // Only after an edit here: otherwise an answer someone else added meanwhile would go too (WCW-145).
       if (options.length && op.prune) {
         // Closed meanwhile with an answer this edit took out: that one stays, or the poll would be open again (WCW-251).
-        const now = ch && !ch.decision ? (check(await c.from("polls").select("confirmed_option_id").eq("id", poll.id)).data as { confirmed_option_id: string | null }[]) : [];
-        const gone = (ch?.removed ?? []).filter((id) => id !== now[0]?.confirmed_option_id && !options.some((o) => o.id === id));
+        // Not the one it was closed with here before it was opened and changed (WCW-253).
+        const now = ch && !(ch.decision && poll.confirmed_option_id) ? (check(await c.from("polls").select("confirmed_option_id, event_id").eq("id", poll.id)).data as { confirmed_option_id: string | null; event_id: string | null }[]) : [];
+        const closed = now[0]?.confirmed_option_id, isOurs = op.opened?.some((x) => x.option === closed && (!now[0].event_id || now[0].event_id === x.plan));
+        const gone = (ch?.removed ?? []).filter((id) => (id !== closed || isOurs) && !options.some((o) => o.id === id));
         if (!ch) check(await c.from("poll_options").delete().eq("poll_id", poll.id).not("id", "in", `(${options.map((o) => o.id).join(",")})`));
         else if (gone.length) check(await c.from("poll_options").delete().in("id", gone));
       }
@@ -1003,8 +1005,14 @@ async function apply(c: SupabaseClient, op: Op) {
         space_id: poll.space_id, // always the same: a vote alone is a sign of life too, and the weekly numbers read that from the poll's own row
         ...(!ch || ch.question ? { question: poll.question } : {}),
         ...(!ch || ch.date ? { closes_on: poll.closes_on } : {}),
-        ...(!ch || ch.decision ? { confirmed_option_id: poll.confirmed_option_id, event_id: isUp ? poll.event_id : null } : {}),
+        ...(poll.confirmed_option_id && (!ch || ch.decision) ? { confirmed_option_id: poll.confirmed_option_id, event_id: isUp ? poll.event_id : null } : {}),
       }).eq("id", poll.id));
+      // Opened again: only what was closed here, never a closing somebody else made meanwhile, with their own plan (WCW-253).
+      if (!poll.confirmed_option_id) for (const x of op.opened ?? []) {
+        const open = () => c.from("polls").update({ confirmed_option_id: null, event_id: null }).eq("id", poll.id).eq("confirmed_option_id", x.option);
+        check(await open().is("event_id", null)); // its plan never went up, or is gone by now
+        if (x.plan) check(await open().eq("event_id", x.plan));
+      }
       const ids = options.map((o) => o.id).filter((id) => !ch || there.includes(id) || up.some((o) => o.id === id));
       if (!ids.length || voters?.size === 0) break;
       const votes = allVotes.filter((v) => isMine(v.member_id) && !waiting.has(v.member_id) && ids.includes(v.option_id));

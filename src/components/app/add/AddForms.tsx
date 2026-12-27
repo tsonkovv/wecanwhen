@@ -55,7 +55,7 @@ import { nobodyYet, SplitWith, withPeople, type Newcomer } from "./SplitWith";
 import { PaidByRow, usePersonLabel, useTakers, WhenRow } from "./CostParts";
 import { monthName } from "@/components/app/budget/read";
 import { countOf, withCount } from "@/lib/domain/qty";
-import { votesClearedBy, type OptionDraft } from "@/lib/domain/pollEdit";
+import { sinceOpened, votesClearedBy, type OptionDraft } from "@/lib/domain/pollEdit";
 import { ActionError, actions, FORMER_MEMBER, getState, memberBlock, memberRemovalBlock, spaceById, ME, parseQty, type Expense, type State } from "@/lib/store";
 import { noSeatText, useSyncStatus } from "@/lib/cloud/sync";
 import { spaceCurrency, splitBetween } from "@/lib/domain/costs";
@@ -635,7 +635,10 @@ function NoteForm({ s, opts, onDone }: FormProps) {
 function PollForm({ s, opts, onDone }: FormProps) {
   const shared = s.spaces.filter((x) => x.kind !== "personal");
   // Changing a poll (WCW-069): its words come back; reworded options lose their votes.
-  const editing = opts.pollId ? s.polls.find((p) => p.id === opts.pollId && !p.confirmedOptionId) : undefined;
+  // Decided or deleted while the form is open: it stays the form of that poll and says so, it doesn't become a new one (WCW-253).
+  const saved = opts.pollId ? s.polls.find((p) => p.id === opts.pollId) : undefined;
+  const [opened] = useState(saved);
+  const editing = saved && !saved.confirmedOptionId ? saved : opened;
   const [spaceId, setSpaceId] = useState(editing?.spaceId ?? (opts.spaceId && shared.some((x) => x.id === opts.spaceId) ? opts.spaceId : shared.find((x) => x.id === defaultSpaceId(s))?.id ?? shared[0]?.id ?? ""));
   const [q, setQ] = useState(editing?.question ?? opts.title ?? "");
   const [options, setOptions] = useState<OptionDraft[]>(() => {
@@ -648,12 +651,16 @@ function PollForm({ s, opts, onDone }: FormProps) {
   const [err, setErr] = useState("");
   const [today] = useState(todayISO);
   // Options grow by themselves (WCW-069): filling the last one opens the next, up to 8;
-  // pasting "Pizza, Ramen, Tacos" into one makes three.
+  // pasting "Pizza, Ramen, Tacos" into one makes three. A poll that grew past 8 by suggestions keeps them all, and a
+  // paste takes the room there is, never another answer's place (WCW-253).
   const setOption = (i: number, v: string) =>
     setOptions((p) => {
-      const parts = /[,\n]/.test(v) ? v.split(/[,\n]/).map((x) => x.trim()).filter(Boolean) : [v];
+      const max = Math.max(8, p.length);
+      const isOther = (o: OptionDraft, k: number) => k !== i && !!o.label.trim();
+      const parts = (/[,\n]/.test(v) ? v.split(/[,\n]/).map((x) => x.trim()).filter(Boolean) : [v]).slice(0, Math.max(1, max - p.filter(isOther).length));
       const rows: OptionDraft[] = (parts.length ? parts : [""]).map((label, k) => ({ label, ...(k === 0 && p[i]?.from ? { from: p[i].from } : {}) }));
-      const next = [...p.slice(0, i), ...rows, ...p.slice(i + 1)].slice(0, 8);
+      const next = [...p.slice(0, i), ...rows, ...p.slice(i + 1)];
+      for (let k = next.length - 1; k >= 0 && next.length > max; k--) if (!next[k].label.trim() && (k < i || k >= i + rows.length)) next.splice(k, 1);
       if (next.length < 8 && next[next.length - 1].label.trim()) next.push({ label: "" });
       return next;
     });
@@ -675,7 +682,9 @@ function PollForm({ s, opts, onDone }: FormProps) {
   const offChip = !!deadline && !closeChips.some(([d]) => d === deadline);
   const filled = labels.filter((o) => o.trim()).length;
   // Said before saving, not after: how many votes this change takes away.
-  const clearing = editing ? votesClearedBy(editing, options) : 0;
+  // On the poll as it is now: an answer somebody added while this was open stays (WCW-253).
+  const edit = editing && opened ? sinceOpened(opened, editing, q, options, deadline) : undefined;
+  const clearing = editing && edit ? votesClearedBy(editing, edit.drafts) : 0;
   if (!shared.length) return <Text color="secondary">{tr("Polls are for shared spaces. Create one in Spaces first.")}</Text>;
   return (
     <Form
@@ -683,9 +692,10 @@ function PollForm({ s, opts, onDone }: FormProps) {
       onSubmit={() => {
         if (!q.trim()) return setErr(tr("Ask a question."));
         try {
-          if (editing) {
-            const cleared = actions.editPoll(editing.id, q, options, deadline);
-            onDone({ message: cleared ? trn(cleared, "Poll saved. {n} vote cleared.", "Poll saved. {n} votes cleared.") : tr("Poll saved"), href: `/app/space?id=${editing.spaceId}&tab=polls`, undo: () => actions.putPollBack(editing) });
+          if (editing && edit) {
+            const cleared = actions.editPoll(editing.id, edit.question, edit.drafts, edit.deadline);
+            const after = getState().polls.find((p) => p.id === editing.id) ?? editing;
+            onDone({ message: cleared ? trn(cleared, "Poll saved. {n} vote cleared.", "Poll saved. {n} votes cleared.") : tr("Poll saved"), href: `/app/space?id=${editing.spaceId}&tab=polls`, undo: () => actions.putPollBack(editing, after) });
             return;
           }
           const id = actions.addPoll(spaceId, q, options.map((o) => ({ label: o.label })), deadline, hidden);

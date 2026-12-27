@@ -118,9 +118,12 @@ function FindTime({ carried }: { carried: { from: string | null; best: number | 
   const space = shared.find((x) => x.id === spaceId);
   const plan = space ? weekPlan(s, space, week, minHours, undefined, now) : [];
   // What is ticked for a poll and still on offer: a time that was planned or moved meanwhile is out, and counted out (WCW-251).
+  const keyOf = (w: CandidateWindow) => `${w.kind}-${w.start}`;
   const isSame = (p: CandidateWindow, w: CandidateWindow) => !!space && stillTicked(s, space, minHours, p, w);
   const isPicked = (w: CandidateWindow) => picked.some((p) => isSame(p, w));
-  const chosen = plan.flatMap((d) => d.windows).filter(isPicked);
+  // Looked up in their own week: a tick stays while you look at another one, so a poll can ask about both (WCW-253).
+  const chosen = !space ? [] : picked.flatMap((p) => weekPlan(s, space, isoFromMs(Math.max(p.start, now)), minHours, undefined, now).flatMap((d) => d.windows).filter((w) => isSame(p, w)).slice(0, 1))
+    .filter((w, i, all) => all.findIndex((x) => keyOf(x) === keyOf(w)) === i);
   const pollBarLeaving = useLeaving(chosen.length > 0, 200);
   // Golden hours (roadmap B1) are Pro; sleep after a night shift is left out for everyone.
   const pro = useSpacePro(space?.id);
@@ -149,7 +152,6 @@ function FindTime({ carried }: { carried: { from: string | null; best: number | 
   // Times that wait for someone's answer: the first two, the rest on a tap (WCW-226). One more isn't worth a tap.
   const rest = possible.length > FIRST_POSSIBLE + 1 ? possible.length - FIRST_POSSIBLE : 0;
   const restShown = rest === 0 || openFor === shownFor;
-  const keyOf = (w: CandidateWindow) => `${w.kind}-${w.start}`;
   // Sleep after someone's night shift inside the days shown: cut out of every window by weekPlan.
   const weekFrom = dayBounds(days[0]).rangeStart;
   const weekTo = dayBounds(days[days.length - 1]).rangeEnd;
@@ -250,9 +252,9 @@ function FindTime({ carried }: { carried: { from: string | null; best: number | 
       <Card padding={3}>
         <VStack gap={3} aria-label={tr("Week availability")}>
           <HStack justify="between" vAlign="center">
-            <IconButton size="lg" label={tr("Previous week")} variant="ghost" icon={<Icon icon="chevronLeft" />} isDisabled={week <= today} onClick={() => { setWeek(addDays(week, -7)); setPicked([]); }} />
+            <IconButton size="lg" label={tr("Previous week")} variant="ghost" icon={<Icon icon="chevronLeft" />} isDisabled={week <= today} onClick={() => setWeek(addDays(week, -7))} />
             <Swap id={week}><Text weight="semibold" hasTabularNumbers>{week === today ? tr("Next 7 days") : fmtRange(days[0], days[6])}</Text></Swap>
-            <IconButton size="lg" label={tr("Next week")} variant="ghost" icon={<Icon icon="chevronRight" />} onClick={() => { setWeek(addDays(week, 7)); setPicked([]); }} />
+            <IconButton size="lg" label={tr("Next week")} variant="ghost" icon={<Icon icon="chevronRight" />} onClick={() => setWeek(addDays(week, 7))} />
           </HStack>
           {space.members.length < 2 ? (
             <EmptyState isCompact title={tr("Add one more person")} description={tr("Find time compares at least two people in {space}.", { space: spaceLabel(space) })} actions={<Button variant="secondary" label={tr("Add people")} href={`/app/space?id=${space.id}&tab=people`} />} />
@@ -356,7 +358,7 @@ function FindTime({ carried }: { carried: { from: string | null; best: number | 
 
       {COSTS_TOGETHER && confirmed.length > 0 && space.members.length > 1 && (() => {
         const w = confirmed.find((x) => keyOf(x) === bestKey) ?? confirmed[0];
-        return <AffordableIdeas w={w} people={space.members.length} currency={spaceCurrency(s.expenses, space.id, s.profile.currency)} onPick={(title, start, end) => { setPlanTitle(title); setPlanning({ start, end, within: w }); }} />;
+        return <AffordableIdeas w={w} people={space.members.length} currency={spaceCurrency(s.expenses, space.id, s.profile.currency)} onPick={(title, start, end) => { setPlanTitle(title); setPlanning({ start, end, within: w, to: end }); }} />;
       })()}
 
       {possible.length > 0 && (
@@ -381,7 +383,7 @@ function FindTime({ carried }: { carried: { from: string | null; best: number | 
               space={space}
               days={days}
               who={who}
-              onPlan={(title, start, end, within) => { setPlanTitle(title); setPlanning({ start, end, within }); }}
+              onPlan={(title, start, end, within) => { setPlanTitle(title); setPlanning({ start, end, within, to: end }); }}
             />
           </Card>
         </VStack>
@@ -520,16 +522,17 @@ function pollWithUndo(showToast: ReturnType<typeof useToast>, id: string, view: 
   });
 }
 
-/** Hours to plan, and the free ones they were suggested in: those can be longer on both sides. */
-interface Offer { start: number; end: number; within: { start: number; end: number } }
+/** Hours to plan, and the free ones they were suggested in: those can be longer on both sides. `to`: the end of an idea that says how long it takes (WCW-253); else two hours. */
+interface Offer { start: number; end: number; within: { start: number; end: number }; to?: number }
 
 function PlanForm({ s, spaceId, w, initialTitle = "", onSubmit }: { s: State; spaceId: string; w: Offer; initialTitle?: string; onSubmit: (title: string, start: number, end: number) => void }) {
   const [title, setTitle] = useState(initialTitle);
   const [from, setFrom] = useState(hhmmFromMs(w.start));
-  const [to, setTo] = useState(hhmmFromMs(Math.min(w.end, w.start + 2 * 3_600_000)));
+  const [to, setTo] = useState(hhmmFromMs(w.to ?? Math.min(w.end, w.start + 2 * 3_600_000)));
   const [endPicked, setEndPicked] = useState(false);
   const [err, setErr] = useState("");
-  const iso = dayInside(w.within, from, w.start), after = iso !== isoFromMs(w.start);
+  const now = useNow();
+  const iso = dayInside(w.within, from, w.start, now), after = iso !== isoFromMs(w.start);
   // The offered hours are open; moved ones may run into a plan (WCW-247). Nothing to say while the end is before the start.
   const iv = intervalFrom(iso, from, to);
   // Hours that were offered can be planned to their end, also when that is in the morning. Moving only From past To means no such night (WCW-251).

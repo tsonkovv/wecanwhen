@@ -98,10 +98,22 @@ export function restedWindows<T extends CandidateWindow>(ps: ParticipantAvailabi
 }
 
 /**
+ * Free together for days on end: one time for each day, from 6:00 to 6:00, so the night stays with its evening
+ * (WCW-253). As one long line it stood under its first day only, and the days after it looked taken. One of up to a
+ * day stays whole, also from an evening through the morning after it, to noon. Parts shorter than `minMs` are left out.
+ */
+function byDay<T extends CandidateWindow>(w: T, minMs: number): T[] {
+  const iso = isoFromMs(w.start), isNight = w.start < atLocal(iso, "06:00");
+  const next = isNight ? iso : addDays(iso, 1), cut = atLocal(next, "06:00");
+  if (w.end <= cut || (w.end - w.start <= 24 * 3_600_000 && (isNight || w.end <= atLocal(next, "12:00")))) return [w];
+  return [{ ...w, end: cut }, ...byDay({ ...w, start: cut }, minMs)].filter((x) => x.end - x.start >= minMs);
+}
+
+/**
  * Windows for each day of a week. The intersection runs once over the whole
  * week (plus the night after its last day), so a shared window that crosses
  * midnight, like an overnight shift, stays one window instead of being cut
- * in two at 00:00. Each window is listed under the local day it starts on,
+ * in two at 00:00; one of several days is cut in the morning (byDay). Each window is listed under the local day it starts on,
  * so one that began the night before the week belongs to the previous week.
  */
 export function weekPlan(s: State, space: Space, weekStart: string, minHours: number, memberIds?: string[], now = Date.now()): DayPlan[] {
@@ -115,13 +127,18 @@ export function weekPlan(s: State, space: Space, weekStart: string, minHours: nu
   const lookBack = dayBounds(addDays(days[0], -1)).rangeStart;
   // Never suggest the past. "Now" is rounded up, so a window that starts now keeps
   // the same start from one render to the next.
-  const rangeStart = Math.max(lookBack, Math.min(nextQuarter(now), weekEnd));
+  const from = Math.min(nextQuarter(now), weekEnd);
   const minMs = minHours * 3_600_000;
   // Sleep after a night shift is never offered (roadmap B1): those hours are cut out of every window.
   const all = ps.length < 2 && space.kind !== "personal"
     ? []
-    : restedWindows(ps, findCandidateWindows(ps, { rangeStart, rangeEnd, minDurationMs: minMs }), minMs)
-        .filter((w) => w.start < weekEnd && w.start >= weekStart0);
+    : restedWindows(ps, findCandidateWindows(ps, { rangeStart: lookBack, rangeEnd, minDurationMs: minMs }), minMs)
+        // Cut first, then without what is over: a day keeps its hours, and its tick, while time goes by.
+        .flatMap((w) => byDay(w, minMs))
+        .map((w) => ({ ...w, start: Math.max(w.start, from) }))
+        .filter((w) => w.end - w.start >= minMs && w.start < weekEnd && w.start >= weekStart0)
+        // Who hasn't said anything yet is another question for each day; where everybody has, it is a confirmed one already.
+        .flatMap((w) => (w.kind === "confirmed" ? [w] : findCandidateWindows(ps, { rangeStart: w.start, rangeEnd: w.end, minDurationMs: w.end - w.start }).filter((x) => x.kind === "possible").map((x) => ({ ...w, ...x }))));
   return days.map((date) => {
     const windows = all.filter((w) => isoFromMs(w.start) === date);
     return { date, windows, confirmed: windows.find((w) => w.kind === "confirmed") };
@@ -131,11 +148,13 @@ export function weekPlan(s: State, space: Space, weekStart: string, minHours: nu
 /**
  * Whether `w` is still the time that was ticked for a poll (WCW-251). One that is running starts a quarter later
  * with every quarter hour that passes. A plan, a to-do or busy hours put in it make it another time, also once
- * they are over: then the time that was ticked isn't free as a whole any more.
+ * they are over: then the time that was ticked isn't free as a whole any more. One that has grown, because a day
+ * goes on to noon now, still holds the hours that were ticked (WCW-253).
  */
 export function stillTicked(s: State, space: Space, minHours: number, ticked: CandidateWindow, w: CandidateWindow): boolean {
-  if (ticked.kind !== w.kind || ticked.end !== w.end || w.start < ticked.start) return false;
-  return w.start === ticked.start || weekPlan(s, space, isoFromMs(ticked.start), minHours, undefined, ticked.start - (ticked.start % 900_000))
+  if (ticked.kind !== w.kind || w.start < ticked.start) return false;
+  if (w.start === ticked.start) return w.end >= ticked.end;
+  return w.end === ticked.end && weekPlan(s, space, isoFromMs(ticked.start), minHours, undefined, ticked.start - (ticked.start % 900_000))
     .some((d) => d.windows.some((x) => x.kind === ticked.kind && x.start === ticked.start && x.end === ticked.end));
 }
 

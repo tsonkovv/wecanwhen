@@ -59,7 +59,9 @@ const merged = (spans: Span[]) =>
  */
 function together(s: State, space: Space, from: string, minHours: number, now: number): Span[] {
   const events = s.events.filter((e) => e.spaceId !== space.id);
-  return merged(weekPlan({ ...s, events }, space, from, minHours, undefined, now).flatMap((d) => d.windows.filter((w) => w.kind === "confirmed")));
+  // Whole stretches, put together again from their days: an hour left over at 6:00 is no change (WCW-253).
+  return merged(weekPlan({ ...s, events }, space, from, 0, undefined, now).flatMap((d) => d.windows.filter((w) => w.kind === "confirmed")))
+    .filter((w) => w.end - w.start >= minHours * 3_600_000);
 }
 
 /** Time together lost and gained if the change were made, at least `minHours` long, from now on. */

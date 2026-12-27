@@ -538,11 +538,12 @@ function SuggestAnswer({ p, voter }: { p: Poll; voter: string }) {
     if (!label.trim()) return setErr(tr("Type an answer."));
     try {
       const added = actions.suggestPollOption(p.id, label, voter, time);
+      const after = getState().polls.find((x) => x.id === p.id) ?? before;
       momentFeel("poll");
       const dismiss = toast({
         body: withMark("poll", added ? tr("Added “{option}” with your vote.", { option: label.trim() }) : tr("“{option}” was already there. Your vote is on it.", { option: label.trim() })),
         uniqueID: "undo",
-        endContent: <Button label={tr("Undo")} variant="ghost" size="md" onClick={() => { actions.putPollBack(before); dismiss(); }} />,
+        endContent: <Button label={tr("Undo")} variant="ghost" size="md" onClick={() => { actions.putPollBack(before, after); dismiss(); }} />,
       });
       close();
     } catch (x) {

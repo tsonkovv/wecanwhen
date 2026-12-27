@@ -33,7 +33,7 @@ import { hueFor } from "@/components/ui/spaceHue";
 import { RemindersDoor } from "@/components/app/remind/RemindersDoor";
 import { downloadPlanIcs } from "@/lib/calendarFile";
 import { usePrefs } from "@/lib/prefs";
-import { atLocal, dayBounds, fmtDayTitle, fmtTime, fmtTimeRange, hhmmFromMs, isoFromMs } from "@/lib/dates";
+import { atLocal, dayBounds, fmtDayTitle, fmtTime, fmtTimeRange, hhmmFromMs, isoFromMs, todayISO } from "@/lib/dates";
 import { actions, getState, inScope, memberName, ME, spaceById, useAppState } from "@/lib/store";
 import { spaceLabel } from "@/lib/spaceName";
 import { stampOn } from "@/lib/paint";
@@ -50,7 +50,8 @@ export default function CalendarPage() {
 
 function CalendarRouter() {
   const date = useSearchParams().get("date");
-  return <CalendarInner key={date ?? "today"} initial={date && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : null} />;
+  // A link to today is no day somebody chose: left open overnight, the calendar moves on from it too (WCW-253).
+  return <CalendarInner key={date ?? "today"} initial={date && /^\d{4}-\d{2}-\d{2}$/.test(date) && date !== todayISO() ? date : null} />;
 }
 
 function CalendarInner({ initial }: { initial: string | null }) {
@@ -64,7 +65,7 @@ function CalendarInner({ initial }: { initial: string | null }) {
   const [day, setDay] = useState(initial);
   const selected = day ?? today;
   const setSelected = (d: string) => setDay(d === today ? null : d);
-  useDayInView(selected === today ? null : selected);
+  useDayInView(selected > today ? selected : null); // + adds to a day that is still to come; one looked back at has its own "Add plan" (WCW-253)
   const [whos, setWhos] = useState<string | null>(null);
   const prefs = usePrefs();
   const whosEvent = whos ? s.events.find((e) => e.id === whos) : undefined;

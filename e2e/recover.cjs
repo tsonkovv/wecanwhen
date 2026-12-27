@@ -12,7 +12,7 @@
 //      "can't see this until you send it back" and "me" belong to the phone that answered (mine); an idea still in its box
 //      goes along, and tonight's night isn't tomorrow (small).
 //   What these say fits a 320 px phone in five languages.
-//   BASE_URL=http://localhost:3000 node e2e/recover.cjs   (ONLY=copied,none,over,later,pair,mine,small,polls,again,words)
+//   BASE_URL=http://localhost:3000 node e2e/recover.cjs   (ONLY=copied,none,over,later,pair,last,mine,small,polls,again,words)
 const { chromium, devices } = require('playwright');
 const fs = require('fs');
 const path = require('path');
@@ -178,6 +178,8 @@ async function none(b) {
   ok(await p.getByTestId('send-note').innerText() === 'Ana can’t see this until you send it back.', 'the changed times are news again');
   const changed = inLink(await linkBox(S).inputValue());
   ok(changed.people.map((x) => x[0]).join() === 'Ana,Sam', 'still two people in the link, not three');
+  await button(S, 'Send it back').click();
+  await text(S, 'Sent just now.').waitFor();
 
   // Next week: your own times come along by weekday and are looked at before anything is sent.
   await p.goto(link.replace(/#.*/, '#') + (await (async () => { const Z = await phone(b); await answer(Z, link, 'Sam', [9, 18]); const u = await linkBox(Z).inputValue(); await Z.ctx.close(); return u.split('#')[1]; })()));
@@ -402,9 +404,205 @@ async function pair(b) {
   await A.p.waitForFunction(() => /Robin/.test(document.querySelector('.ft-kicker').textContent));
   ok(!(await A.p.getByText(/^Added\./).count()), 'Robin’s answer in the same tab: nothing is “Added” yet');
   await S.p.goto(first);
+  await S.p.getByTestId('best-bet').waitFor();
+  ok(await note(S).innerText() === 'Ana can’t see this until you send it back.' && await linkBox(S).inputValue() === sams, 'the first link opened again where it was answered, and not sent back yet: Sam’s own answer, still to be sent (WCW-253)');
+  await button(S, 'Send it back').click();
+  await text(S, 'Sent just now.').waitFor();
+  await S.p.goto(first);
   await S.p.waitForFunction(() => /Ana/.test(document.querySelector('h1').textContent));
-  ok(await h1(S) === 'Ana wants to know when you’re both free', 'the first link opened again where it was answered: the question, not the sender’s screen');
+  ok(await h1(S) === 'Ana wants to know when you’re both free', 'and once it went back: the question, not the sender’s screen');
   for (const P of [A, S, R]) await quietEnd(P);
+}
+
+/** What the last reading before the release found on /t (WCW-253): nobody has to start again, and nothing is out of sight. */
+async function last(b) {
+  const A = await phone(b, { share: true });
+  const link = await makeLink(A, 'Ana', [6, 14]);
+  await send(A);
+  const S = await phone(b);
+  await answer(S, link, 'Ben', [6, 10]);
+  // Ana has a match, and changes her own times: they take the place of the old ones.
+  await A.p.goto(await linkBox(S).inputValue());
+  await A.p.getByTestId('best-bet').waitFor();
+  await button(A, 'Edit my times').click();
+  ok((await pressed(A)).join() === '6,14', 'with a match too: “Edit my times” opens one’s own');
+  await cells(A).nth(6).click();
+  await cells(A).nth(10).click();
+  await button(A, 'Show our overlap').click();
+  await A.p.waitForFunction(() => /can’t see this/.test(document.querySelector('[data-testid="send-note"]')?.textContent ?? ''));
+  const changed = inLink(await linkBox(A).inputValue()).people.map((x) => x[0]);
+  ok(changed.join() === 'Ana,Ben' && /Mon evening/.test(await A.p.locator('.ft-bestbet-when').innerText()) && await button(A, 'Send it back').isVisible(), `once each in the link, the new time is the best bet, and it is still to be sent: ${changed.join()}`);
+  await shot(A, 'edit-with-match');
+
+  // Exact days, and a reload before the answer is given: they are on the screen again.
+  const T = await phone(b);
+  await T.p.goto(link);
+  await button(T, 'Pick exact days instead').click();
+  for (const i of [5, 9, 14]) await cells(T).nth(i).click();
+  await T.p.reload();
+  await cells(T).first().waitFor();
+  ok((await pressed(T)).join() === '5,9,14', 'exact days are still open after a reload, with what was marked');
+  await cells(T).nth(9).click();
+  await T.p.getByLabel('Your name').fill('Tom');
+  await button(T, 'Show our overlap').click();
+  await T.p.locator('.ft-keep').waitFor();
+  await T.p.reload();
+  await T.p.getByTestId('best-bet').waitFor();
+  await button(T, 'Edit my times').click();
+  ok((await pressed(T)).join() === '5,14', 'and one taken off is not in the answer');
+  const Q = await phone(b);
+  await Q.p.goto(link);
+  await Q.p.locator('.ft-form').getByRole('button', { name: /Evenings/ }).first().click();
+  await Q.p.reload();
+  await button(Q, 'Pick exact days instead').waitFor();
+  ok(await Q.p.locator('.ft-form [aria-pressed="true"]').count() === 1, 'a quick answer comes back as one');
+
+  // A first week is there after a reload, and still a first one.
+  const F = await phone(b);
+  await F.p.goto(B + '/t');
+  await F.p.locator('form.ft-form').waitFor();
+  for (const i of [2, 6, 11]) await cells(F).nth(i).click();
+  await F.p.getByLabel('Your name').fill('Fay');
+  await F.p.reload();
+  await F.p.locator('form.ft-form').waitFor();
+  ok((await pressed(F)).join() === '2,6,11' && await F.p.getByLabel('Your name').inputValue() === 'Fay' && await button(F, 'Get my link').isVisible(), 'a week being filled in is there after a reload, with the name');
+  await button(F, 'Get my link').click();
+  await linkBox(F).waitFor();
+  await button(F, 'Start over').click();
+  await F.p.locator('form.ft-form').waitFor();
+  ok((await pressed(F)).length === 0, '“Start over” starts with an empty one');
+
+  // The phone lets a page neither share nor copy: the link opens where it can be copied by hand.
+  const D = await phone(b, { share: true });
+  await makeLink(D, 'Dan', [6, 26]);
+  await send(D);
+  await D.p.clock.setFixedTime(at(31, '10:00'));
+  const startRefused = async () => {
+    await D.p.goto(B + '/t');
+    await D.p.getByTestId('link-status').waitFor();
+    await D.p.evaluate(() => {
+      Object.defineProperty(navigator, 'share', { configurable: true, value: async () => { throw new DOMException('no', 'NotAllowedError'); } });
+      Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async () => { throw new DOMException('no', 'NotAllowedError'); } } });
+    });
+  };
+  await startRefused();
+  await button(D, 'Keep it going another week').click();
+  await linkBox(D).waitFor();
+  const next = inLink(await linkBox(D).inputValue());
+  ok(next.week === '2026-12-31' && next.people.length === 1 && await h1(D) === 'Now send it to your person', 'neither share sheet nor clipboard: the new week’s own screen, with the link to copy by hand');
+  // The week begun below the card is one step back.
+  await startRefused();
+  for (const [name, i] of [['Nudge them', 9], ['Keep it going another week', 10]]) {
+    await cells(D).nth(i).click();
+    await button(D, name).click();
+    await linkBox(D).waitFor();
+    await D.p.goBack();
+    await cells(D).first().waitFor();
+    ok((await pressed(D)).join() === (i === 9 ? '9' : '9,10'), `“${name}” without a share sheet: Back shows the week that was being filled in`);
+  }
+  for (const P of [A, S, T, Q, F, D]) await quietEnd(P);
+}
+
+/** Which link leads to an answer that hasn't gone back yet, and what can still be put right in it (WCW-253). */
+async function owed(b) {
+  const people = { ana: ['Ana', '0400400', '1'], ben: ['Ben', '0400000', '1'] };
+  const made = (who, ideas) => `${B}/t#2${Buffer.from(JSON.stringify(['2026-12-26', 'w', who, ideas])).toString('base64url')}`;
+  const both = made([people.ana, people.ben], ['Dinner']);
+  const names = async (P) => inLink(await linkBox(P).inputValue()).people.map((x) => x[0]).join();
+  const owes = async (P) => { await linkBox(P).waitFor(); return /can’t see this until you send it back/.test(await note(P).innerText()); };
+  // From the chat again: a page of its own. The router writes back an address that changes right after a page has loaded.
+  const reopen = async (P, link) => { await P.p.goto(B + '/privacy'); await P.p.goto(link); };
+
+  // A name with a typing mistake, before it goes back.
+  const S = await phone(b, { share: true });
+  await answer(S, both, 'Sma', [6]);
+  await reopen(S, both);
+  ok(await owes(S) && await names(S) === 'Ana,Ben,Sma', 'the link opened again leads to the answer that hasn’t gone back');
+  await button(S, 'Edit my times').click();
+  const name = S.p.getByLabel('Your name');
+  ok(await name.inputValue() === 'Sma' && (await pressed(S)).join() === '6', 'nobody has seen it yet, so the name can be put right there too');
+  await name.fill('ana');
+  await button(S, 'Show our overlap').click();
+  await S.p.getByRole('alert').filter({ hasText: 'Someone in this link is already called ana.' }).waitFor();
+  await name.fill('Sam');
+  await shot(S, 'rename');
+  await button(S, 'Show our overlap').click();
+  ok(await owes(S) && await names(S) === 'Ana,Ben,Sam' && await S.p.evaluate(() => localStorage.getItem('wcw-together-name')) === 'Sam', 'Sam takes the place of Sma, with the same times');
+  await reopen(S, both);
+  ok(await owes(S) && await names(S) === 'Ana,Ben,Sam', 'and the link leads to Sam’s answer');
+  await button(S, 'Add someone else on this phone').click();
+  ok(await name.inputValue() === '', 'somebody else on this phone starts without a name, not with the mistake');
+  await S.p.goBack();
+  await reopen(S, both);
+  await linkBox(S).waitFor();
+
+  // The next link from them has something new in it: that is what it shows.
+  await reopen(S, made([people.ana, ['Ben', '0400000', '3']], ['Dinner', 'Bowling']));
+  await S.p.getByRole('button', { name: 'Bowling', exact: true }).waitFor();
+  ok(await h1(S) === 'Ana & Ben want to find time this week', 'a newer link with one more idea shows the questions, with that idea');
+  await reopen(S, both);
+  ok(await owes(S), 'and the link before it still leads to the answer');
+  await button(S, 'Send it back').click();
+  await text(S, 'Sent just now.').waitFor();
+  await button(S, 'Edit my times').click();
+  ok(!(await name.count()), 'once it went, the others know the name: only the times can be changed');
+  await cells(S).nth(18).click();
+  await button(S, 'Show our overlap').click();
+  ok(await owes(S), 'changed times are news');
+  await button(S, 'Edit my times').click();
+  ok(!(await name.count()), 'the name isn’t, however often they are changed');
+  await button(S, 'Back to the result').click();
+  const changed = await linkBox(S).inputValue();
+  await reopen(S, both);
+  ok(await owes(S) && await linkBox(S).inputValue() === changed, 'and the link leads to them until they went too');
+
+  // Two versions of one link, an answer to each, and only the later one went back.
+  const T = await phone(b, { share: true });
+  const first = made([people.ana], ['Dinner']);
+  await answer(T, first, 'Tom', [6]);
+  await answer(T, both, 'Tom', [6, 18]);
+  await reopen(T, first);
+  ok(await owes(T) && await names(T) === 'Ana,Ben,Tom', 'two answers waiting: the later one, with everybody in it');
+  await button(T, 'Send it back').click();
+  await text(T, 'Sent just now.').waitFor();
+  await reopen(T, first);
+  await button(T, 'Pick exact days instead').waitFor();
+  ok(!(await T.p.getByText(/can’t see this until/).count()), 'once that one went, nobody is waiting for the earlier one');
+
+  // Put right on another link: the answer still waiting under the old name is theirs all the same.
+  const N = await phone(b, { share: true });
+  await answer(N, first, 'Sma', [6]);
+  await answer(N, made([['Zoe', '0400000', '1']], ['Cinema']), 'Sam', [6]);
+  await reopen(N, first);
+  ok(await owes(N) && await names(N) === 'Ana,Sma', 'the first link leads to the answer with the mistake in it');
+  await button(N, 'Edit my times').click();
+  const its = N.p.getByLabel('Your name');
+  ok(await its.inputValue() === 'Sma', 'it can be changed there');
+  await its.fill('Sam');
+  await button(N, 'Show our overlap').click();
+  ok(await owes(N) && await names(N) === 'Ana,Sam', 'and put right');
+  // The answer to the version with Ben in it holds everybody the first message asks about.
+  const U = await phone(b);
+  await answer(U, both, 'Uma', [6]);
+  await reopen(U, first);
+  ok(await owes(U) && await names(U) === 'Ana,Ben,Uma', 'an older message of the same chat leads to the waiting answer too');
+
+  // “Evenings” and an idea of one's own on one version, then the version that has no ideas: every mark can be taken off.
+  const Q = await phone(b);
+  const plain = (who) => `${B}/t#1${Buffer.from(JSON.stringify(['2026-12-26', who])).toString('base64url')}`;
+  await Q.p.goto(made([['Ana', '0400400', '0'], people.ben], ['Dinner']));
+  await Q.p.locator('.ft-form').getByRole('button', { name: /Evenings/ }).first().click();
+  await Q.p.getByRole('textbox', { name: 'Add an idea' }).fill('Sauna');
+  await button(Q, 'Add').click();
+  await Q.p.goto(plain([['Ana', (2 ** 6 + 2 ** 18).toString(36)]]));
+  await cells(Q).first().waitFor();
+  const evenings = await pressed(Q);
+  ok(evenings.length > 5 && evenings.includes(6), `the evenings came along: ${evenings.join()}`);
+  await cells(Q).nth(6).click();
+  ok(!(await pressed(Q)).includes(6), 'one of them can be taken off');
+  await button(Q, 'Clear').click();
+  ok(!(await pressed(Q)).length, 'and all of them');
+  for (const P of [S, T, N, U, Q]) await quietEnd(P);
 }
 
 async function mine(b) {
@@ -721,7 +919,7 @@ async function words(b) {
 
 (async () => {
   const b = await chromium.launch(WIDEST);
-  const parts = { copied, none, over, later, pair, mine, small, polls, again, words };
+  const parts = { copied, none, over, later, pair, last, owed, mine, small, polls, again, words };
   for (const k of (process.env.ONLY || Object.keys(parts).join()).split(',')) { console.log(`— ${k}`); await parts[k](b); }
   await b.close();
   console.log(`recover: ${n} checks passed`);
