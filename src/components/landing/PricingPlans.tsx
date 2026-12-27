@@ -83,7 +83,7 @@ export function PricingPlans() {
             <small>{annual ? t("/ year") : t("/ month")}</small>
           </p>
           <p className="lp-free-line">
-            {annual && founding && <b className="lp-founding-price">{t("Founding price, yours while you stay subscribed. Groups that start later pay {price} a year.", { price: money(list.annual) })}</b>}{" "}
+            {annual && founding && <><b className="lp-founding-price">{t("Founding price, yours while you stay subscribed.")}</b> <span className="lp-later-price">{t("Groups that start later pay {price} a year.", { price: money(list.annual) })}</span></>}{" "}
             {/* One currency per visitor (WCW-D97): no second price line. */}
             <span>{annual ? t("per shared space") : <>{t("or {year} / year", { year: money(yearly) })} · {t("per shared space")}</>}{!onSale && <> · {t("7 days free")}</>}</span>
           </p>

@@ -21,7 +21,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
   await p.locator('.lp-plan-pro .lp-plan-more').click();
   const founding = await p.locator('.lp-plan-pro .lp-founding').innerText();
   // WCW-D89: outside the euro area (here Britain) prices lead with US dollars.
-  ok(proPrice.startsWith('$39.99') && /\$59\.99/.test(await p.locator('.lp-plan-pro .lp-founding-price').innerText()) && /\$43\.89 less than twelve monthly payments/.test(founding) && !(await p.locator('body').innerText()).includes('€4.99'), `D86/D89 prices: ${proPrice}, the price of today first, the later one named, one saving, no old €4.99`);
+  ok(proPrice.startsWith('$39.99') && /\$59\.99/.test(await p.locator('.lp-plan-pro .lp-later-price').innerText()) && /\$43\.89 less than twelve monthly payments/.test(founding) && !(await p.locator('body').innerText()).includes('€4.99'), `D86/D89 prices: ${proPrice}, the price of today first, the later one named, one saving, no old €4.99`);
   // WCW-D97: one currency per visitor, never two.
   ok(!(await p.locator('#pricing').innerText()).includes('€'), 'pricing shows dollars only, no euro next to them');
   const ld = JSON.parse(await p.locator('script[type="application/ld+json"]').first().textContent());
