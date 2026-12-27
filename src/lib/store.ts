@@ -23,7 +23,7 @@ import { clean, type TaskDetails } from "./domain/taskDetails";
 import { recordError } from "./diagnostics";
 import { daysOf, encodeTogether, type Together } from "./domain/together";
 import { newerWeek } from "./together";
-import { keptLater, noteKept } from "./togetherSent";
+import { keptLater, keptNames, noteKept } from "./togetherSent";
 import { isProSpace } from "./proSpaces";
 import { hasPro } from "./pro";
 import { answer as answerRsvp, type Answer } from "./domain/whosIn";
@@ -383,12 +383,19 @@ export const spaceById = (s: State, id: string | null | undefined) => s.spaces.f
 const named = (name: string) => name.trim().toLowerCase();
 /**
  * The space a link's people have already. Without it every kept week made another "Sam & Alex". Of two, the one they
- * have joined, not a copy from before that nobody else sees; else the open one (WCW-252).
+ * have joined, not a copy from before that nobody else sees; else the open one (WCW-252). It has to be one's own: somebody
+ * else who answers on this phone has the same others, and their times took the place of its owner's (WCW-254).
  */
 export function spaceOfLink(s: State, t: Together, meIndex: number): Space | undefined {
   const all = (names: string[]) => names.map(named).sort().join("\n");
+  const first = (name: string) => named(name).split(/\s+/)[0], me = t.people[meIndex]?.name ?? "";
+  // Known by the links that went into it, else by the name in the app; "Alex" on a link is "Alex Novak" there.
+  const isMine = (x: Space) => {
+    const kept = keptNames(x.id, x.members.filter((m) => m.id !== ME).map((m) => m.name));
+    return (kept.length ? kept : [x.members.find((m) => m.id === ME)?.name ?? "", s.profile.name]).some((n) => first(n) === first(me));
+  };
   const others = all(t.people.filter((_, i) => i !== meIndex).map((p) => p.name));
-  const theirs = s.spaces.filter((x) => x.kind !== "personal" && all(x.members.filter((m) => m.id !== ME).map((m) => m.name)) === others);
+  const theirs = s.spaces.filter((x) => x.kind !== "personal" && all(x.members.filter((m) => m.id !== ME).map((m) => m.name)) === others && isMine(x));
   const rank = (x: Space) => 2 * x.members.filter((m) => m.id !== ME && m.account).length + (x.id === s.activeSpaceId ? 1 : 0);
   return theirs.sort((a, b) => rank(b) - rank(a))[0];
 }

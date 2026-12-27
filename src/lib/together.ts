@@ -105,9 +105,15 @@ export function planTimes(days: string[], w: Window, now: number): { start: numb
   return { start: from, end: Math.min(end, from + HOURS) };
 }
 
-/** Kept from a link: whole blocks without a name, the halves of a night included. Anything else somebody painted by the hour. */
-const isFromLink = (a: { start: number; end: number; label?: string }) =>
-  !a.label && [a.start, a.end].every((ms) => { const d = new Date(ms); return [0, 3, 6, 12, 18].includes(d.getHours()) && !d.getMinutes(); });
+/** Whether a stretch runs over 3 at night: a link's busy night is always two halves (personIntervals). */
+const overThree = (a: { start: number; end: number }) => {
+  const d = new Date(a.start);
+  if (d.getHours() >= 3) d.setDate(d.getDate() + 1);
+  return d.setHours(3, 0, 0, 0) < a.end;
+};
+/** Kept from a link: whole blocks without a name, the halves of a night included. Anything else somebody painted by the hour, or a whole day off from a calendar file (WCW-254). */
+const isFromLink = (a: { start: number; end: number; status: AvailabilityStatus; label?: string }) =>
+  !a.label && !(a.status === "busy" && overThree(a)) && [a.start, a.end].every((ms) => { const d = new Date(ms); return [0, 3, 6, 12, 18].includes(d.getHours()) && !d.getMinutes(); });
 
 /**
  * A later link with the same people (WCW-252): one person's times on its days, in place of the ones an earlier link left.
@@ -119,7 +125,8 @@ export function newerWeek<A extends { id: string; start: number; end: number; st
   const whole = old.filter(isFromLink);
   const taken = days.map((iso) => {
     const { start, end } = day(iso);
-    if (old.some((a) => !isFromLink(a) && a.start >= start && a.start < end)) return false;
+    // A stretch belongs to the day it starts on; one that takes most of a day, like a holiday from midnight, to that day.
+    if (old.some((a) => !isFromLink(a) && (Math.min(a.end, end) - Math.max(a.start, start) > 7 * 3_600_000 || (a.start >= start && a.start < end && new Date(a.start).getHours() >= 6)))) return false;
     const held = whole.reduce((n, a) => n + Math.max(0, Math.min(a.end, end) - Math.max(a.start, start)), 0);
     return !held || held >= end - start;
   });

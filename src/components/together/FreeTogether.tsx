@@ -22,7 +22,7 @@ import { holdConsent, trackEvent } from "@/lib/posthog";
 import type { TogetherStep } from "@/lib/domain/togetherSteps";
 import { addDays, fmtDateLong, fmtDateUntil, fmtTimeRange, isoFromMs, parseISODate, todayISO } from "@/lib/dates";
 import { answerBucket, lastDay, linkKey, type Went } from "@/lib/domain/togetherSent";
-import { firstLook, forgetAllSent, knownSince, loadSent, madeHere, noteCorrected, noteMade, noteOpened, noteSent, noteWent, sentHere, sentStatus, withMyNewest } from "@/lib/togetherSent";
+import { firstLook, forgetAllSent, freshLink, knownSince, loadSent, madeHere, noteCorrected, noteFresh, noteMade, noteOpened, noteSent, noteWent, sentHere, sentStatus, withMyNewest } from "@/lib/togetherSent";
 import { haptic, prefersReducedMotion } from "@/lib/prefs";
 import {
   MAX_IDEA, MAX_IDEAS, MAX_PEOPLE, SPANS, cleanIdea, extendTogether, cleanName, daysOf, marksOf, rankIdeas, spanDays, withIdeas, withMarks, type DayMarks, type Span, decodeTogether, emptyWeek, encodeTogether, isOver, sharedBlocks, verdict, votesWith, withPerson, type Person, type Together,
@@ -172,11 +172,16 @@ function showProblem(el: HTMLElement | null) {
   el.scrollIntoView({ block: "center", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
   if (el instanceof HTMLInputElement) el.focus({ preventScroll: true });
 }
-/** The link "Get my link" has just made: the same times may go to a second person, whatever the first one answered (WCW-252). */
-let fresh = "";
-const justMade = (code: string) => { fresh = code; };
-/** What a link opens to: itself, or what this phone knows came of it, one's own newest times included. The preview stays what the other person sees. */
-const openedAs = (hash: string) => (hash && hash !== fresh && !isPreview() ? knownSince(hash) ?? withMyNewest(hash) : null) ?? hash;
+/**
+ * What a link opens to: itself, or what this phone knows came of it, one's own newest times included. The preview stays
+ * what the other person sees, and the link "Get my link" has just made stays itself until another one is opened: the
+ * same times may go to a second person, whatever the first one answered (WCW-252).
+ */
+function openedAs(hash: string): string {
+  if (!hash || isPreview() || hash === freshLink()) return hash;
+  noteFresh("");
+  return knownSince(hash) ?? withMyNewest(hash) ?? hash;
+}
 const sameName = (a: string, b: string) => !!a && a.toLowerCase() === b.toLowerCase();
 /**
  * While this part is on screen the analytics question steps aside, so it never lies over the button
@@ -382,7 +387,7 @@ function Create({ now, onNext }: { now: number; onNext: () => void }) {
     if (draft?.was) noteCorrected(draft.was, t);
     const code = encodeTogether(t);
     noteMade(code, draft?.was ? encodeTogether(draft.was) : "", { came: asked.length });
-    justMade(code);
+    noteFresh(code);
     setHash(code);
   };
   if (sample) return <Sample days={days} ended={ended} onMine={makeMine} />;
