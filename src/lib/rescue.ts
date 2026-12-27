@@ -1,6 +1,6 @@
-import { addDays, atLocal, hhmmFromMs, isoFromMs } from "./dates";
+import { atLocal, hhmmFromMs, isoFromMs } from "./dates";
 import { isShift, type Stamp } from "./paint";
-import { busyDuring, nextQuarter, sharedWindows, type Busy } from "./plan";
+import { busyDuring, daysIn, nextQuarter, sharedWindows, type Busy } from "./plan";
 import type { CalEvent, Space, State } from "./store";
 
 /**
@@ -38,7 +38,7 @@ export function bestBetFor(s: State, space: Space, ev: CalEvent, now: number): {
   // In each window, on each of its days: the start nearest to the plan's own.
   const starts = windows.flatMap((w) => {
     const out: { at: number; off: number; same: boolean }[] = [];
-    for (let d = isoFromMs(w.start); d <= isoFromMs(w.end); d = addDays(d, 1)) {
+    for (const d of daysIn(w)) {
       const own = atLocal(d, clock), at = Math.min(Math.max(own, w.start), w.end - len);
       const isLater = d === day && clock >= EVENING && at > own && isoFromMs(at) === day;
       if (at !== ev.start && (Math.abs(at - own) <= NEAR || isLater)) out.push({ at, off: Math.abs(at - own), same: d === day });

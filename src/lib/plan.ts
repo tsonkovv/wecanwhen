@@ -150,6 +150,13 @@ export const freeOf = (s: State, space: Space, memberId: string, from: number, t
 
 const TWO_HOURS = 2 * 3_600_000;
 
+/** The local days a stretch touches. A list of its own: written as a loop inside `slotIn`'s, the built page lost the import of `addDays`. */
+export function daysIn(w: { start: number; end: number }): string[] {
+  const out: string[] = [];
+  for (let day = isoFromMs(w.start); day <= isoFromMs(w.end); day = addDays(day, 1)) out.push(day);
+  return out;
+}
+
 /**
  * The hours to offer inside a longer free time (WCW-252): when this space usually meets, else 18:00 to 20:00, else
  * its first two hours. A day free from 8:00 was offered for dinner at 8:00, and a poll asked about nine hours.
@@ -158,7 +165,7 @@ const TWO_HOURS = 2 * 3_600_000;
 export function slotIn(s: State, spaceId: string, w: { start: number; end: number }, { atLeast = 0, exactly }: { atLeast?: number; exactly?: number } = {}): { start: number; end: number } {
   const usual = usualSlot(s.events.filter((e) => e.spaceId === spaceId && !e.allDay).sort((a, b) => b.start - a.start).map((e) => ({ from: hhmmFromMs(e.start), to: hhmmFromMs(e.end) })));
   for (const slot of [usual, usualSlot([])]) {
-    for (let day = isoFromMs(w.start); day <= isoFromMs(w.end); day = addDays(day, 1)) {
+    for (const day of daysIn(w)) {
       const iv = intervalFrom(day, slot.from, slot.to);
       if (iv.start < w.start || iv.end > w.end) continue;
       // Longer than the slot: it runs on, and where the free time ends first it begins earlier.
