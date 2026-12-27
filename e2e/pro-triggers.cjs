@@ -131,6 +131,8 @@ const T = {
   const dinner = new Date(Date.now() - DAY); dinner.setHours(18, 0, 0, 0);
   rows.events = [{ id: '30000000-0000-4000-8000-000000000001', space_id: HOME, title: 'Dinner', starts_at: dinner.toISOString(), ends_at: new Date(dinner.getTime() + 2 * 3600e3).toISOString(), all_day: false, note: null, from_poll_id: null }];
   await p.goto(B + '/app', { waitUntil: 'networkidle' });
+  await p.waitForFunction(() => localStorage.getItem('wcw-data-v1').includes('Dinner'), null, { timeout: 8000 });
+  await p.reload({ waitUntil: 'networkidle' }); // Today asks about it when it opens
   await p.getByTestId('kept-prompt').waitFor({ timeout: 8000 });
   await settle();
   ok(await p.getByRole('dialog').count() === 0, 'still nothing by itself with a plan together');
@@ -202,6 +204,20 @@ const T = {
     await fire('sunday');
     await p.waitForTimeout(1500);
     ok(await p.getByRole('dialog').count() === 0, 'no offer while a trial runs');
+
+    // The Pro page promises it: "2 days of Pro left", also with a to-do on Today (WCW-252). Then the note that it ended.
+    state = { ...state, trial: { ...state.trial, ends_at: new Date(Date.now() + 2 * DAY - 3600e3).toISOString() } };
+    await age('return { ...s, lastAt: s.lastAt - 5 * DAY, firstSeen: s.firstSeen - 5 * DAY }');
+    await p.goto(B + '/app', { waitUntil: 'networkidle' });
+    ok(await p.locator('main [role=menu]').count() > 0, 'the to-do is still on Today');
+    await sheet('2 days of Pro left in Home').waitFor({ timeout: 15000 });
+    ok(true, 'the promised reminder opens two days before the trial ends');
+    await sheet('2 days of Pro left in Home').getByRole('button', { name: T.notNow }).click();
+    state = { ...state, trial: { ...state.trial, ends_at: new Date(Date.now() - 3600e3).toISOString(), active: false } };
+    await age('return { ...s, lastAt: s.lastAt - 2 * DAY }');
+    await p.goto(B + '/app', { waitUntil: 'networkidle' });
+    await sheet('Your Pro trial ended').waitFor({ timeout: 15000 });
+    ok(true, 'and the note that it ended, too');
     state = { ...state, trial: { ...state.trial, ends_at: new Date(Date.now() - 8 * DAY).toISOString(), active: false } };
   }
   if (LANG !== 'en') state = { ...state, can_start_trial: false, trial: { started_at: new Date(Date.now() - 16 * DAY).toISOString(), ends_at: new Date(Date.now() - 9 * DAY).toISOString(), active: false } };

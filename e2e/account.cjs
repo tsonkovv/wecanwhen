@@ -110,7 +110,7 @@ const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
     // Two spaces nobody has joined: closing the first card shows the second one, and Undo brings the first back.
     await q.evaluate(() => { const d = JSON.parse(localStorage.getItem('wcw-data-v1')); d.spaces.push({ id: 'flat', name: 'Flat', kind: 'household', owner: 'me', createdAt: Date.now() + 1000, members: [{ id: 'me', name: 'Pat' }, { id: 'noor', name: 'Noor' }] }); localStorage.setItem('wcw-data-v1', JSON.stringify(d)); });
     await q.reload({ waitUntil: 'networkidle' });
-    const open = (space) => q.waitForFunction((n) => { const el = document.querySelector('[data-testid=invite-first]'); if (!el?.textContent.includes(n)) return false; const r = el.getBoundingClientRect(); return el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)); }, `Bring your people into ${space}`, { timeout: 8000 }).then(() => true, () => false);
+    const open = (name) => q.waitForFunction((n) => { const el = document.querySelector('[data-testid=invite-first]'); if (!el?.textContent.includes(n)) return false; const r = el.getBoundingClientRect(); return el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)); }, `${name} hasn’t joined yet`, { timeout: 8000 }).then(() => true, () => false);
     ok(await open('Robin'), 'two spaces nobody has joined: the older one asks first');
     await card.getByRole('button', { name: 'Hide this card' }).click();
     ok(await open('Noor'), 'closed with the X: the other space asks, in full view');

@@ -149,7 +149,7 @@ const T = {
   await settle();
   const ended = sheet(T.ended);
   await ended.waitFor({ timeout: 8000 });
-  ok(await ended.getByText(/\/ (year|rok)/).count() > 0, 'ended: the price per year is on the note');
+  ok(await ended.getByText(/\/ (year|rok)/).first().waitFor({ timeout: 8000 }).then(() => true, () => false), 'ended: the price per year is on the note');
   const href = await ended.locator('a[href^="/app/pro"]').getAttribute('href');
   ok(/from=gift_ended/.test(href) && href.includes(HOME), 'ended: Keep Pro opens the Pro page for Home with from=gift_ended');
   await p.waitForTimeout(500);
