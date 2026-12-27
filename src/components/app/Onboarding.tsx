@@ -25,6 +25,8 @@ import { noteSignupStep } from "@/lib/signupCount";
 import { CodeInput } from "@/components/ui/CodeInput";
 import { normalizeEmail } from "@/lib/cloud/config";
 import { InAppBrowserNotice } from "@/components/InAppBrowserNotice";
+import { codeSent as codeWaiting, noteCodeSent } from "@/lib/codeSent";
+import { nameHere } from "@/lib/nameHere";
 import "@/components/ui/refine.css";
 import { friendLinkTarget } from "@/lib/friendLink";
 import { markSetupPending } from "./setupFlag";
@@ -73,6 +75,8 @@ const fromHomeScreen = (): boolean => {
 
 const initialMode = (): Mode => {
   if (!cloudEnabled) return "local";
+  const waiting = codeWaiting();
+  if (waiting) return waiting.mode;
   try {
     return new URLSearchParams(window.location.search).get("mode") === "signin" || fromHomeScreen() ? "signin" : "signup";
   } catch {
@@ -90,7 +94,7 @@ const initialMode = (): Mode => {
  */
 export function Onboarding({ setupOnly = false, onDone }: { setupOnly?: boolean; onDone?: () => void }) {
   const [mode, setMode] = useState<Mode>(initialMode);
-  const [codeSent, setCodeSent] = useState(false);
+  const [codeSent, setCodeSent] = useState(() => cloudEnabled && !!codeWaiting());
   const { session } = useAccount();
   const profileName = useAppState()?.profile.name ?? "";
 
@@ -158,9 +162,11 @@ function AuthCard({ mode, onMode, onSent }: { mode: "signup" | "signin"; onMode:
   useEffect(() => { if (shownIntent && PLAN_COUNT_ON) countStep("intent_gate"); }, [shownIntent]);
   // WCW-193: the sign-up screen shown (PostHog only, after consent).
   useEffect(() => { if (signup) trackEvent("signup_started"); }, [signup]);
-  const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
-  const [sentTo, setSentTo] = useState<string | null>(null);
+  // The name given on a free-time link isn't asked for again, nor the step a reload interrupted (WCW-252).
+  const [name, setName] = useState(nameHere);
+  const [named] = useState(!!name);
+  const [sentTo, setSentTo] = useState<string | null>(() => { const w = codeWaiting(); return w?.mode === mode ? w.to : null; });
+  const [email, setEmail] = useState(sentTo ?? "");
   const wait = useResendWait(sentTo);
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
@@ -202,11 +208,12 @@ function AuthCard({ mode, onMode, onSent }: { mode: "signup" | "signin"; onMode:
       const to = await sendCode(email, signup ? name.trim() : undefined);
       if (signup) { actions.setName(name.trim()); markSetupPending(); noteSignupStep("signup_code_sent"); }
       setSentTo(to);
+      noteCodeSent({ to, mode });
       setCode("");
       onSent(true);
     });
   };
-  const verify = (c = code) => { if (sentTo) void run(async () => { await verifyCode(sentTo, c); if (signup) { noteSignUp(); noteSignupStep("signup_done"); if (intent && PLAN_COUNT_ON) countStep("intent_signup_done"); } }); };
+  const verify = (c = code) => { if (sentTo) void run(async () => { await verifyCode(sentTo, c); noteCodeSent(null); if (signup) { noteSignUp(); noteSignupStep("signup_done"); if (intent && PLAN_COUNT_ON) countStep("intent_signup_done"); } }); };
   const step = !sentTo ? 1 : 2;
 
   return (
@@ -241,7 +248,7 @@ function AuthCard({ mode, onMode, onSent }: { mode: "signup" | "signin"; onMode:
                   onChange={(v) => { setName(v.slice(0, 40)); if (nameErr) setNameErr(""); }}
                   autoComplete="given-name"
                   enterKeyHint="next"
-                  hasAutoFocus
+                  hasAutoFocus={!named}
                   width="100%"
                   size="lg"
                   status={nameErr ? { type: "error", message: nameErr } : undefined}
@@ -260,7 +267,7 @@ function AuthCard({ mode, onMode, onSent }: { mode: "signup" | "signin"; onMode:
                 hasAutoCorrect={false}
                 hasSpellCheck={false}
                 enterKeyHint="send"
-                hasAutoFocus={!signup}
+                hasAutoFocus={!signup || named}
                 width="100%"
                 size="lg"
                 status={emailErr || msg ? { type: "error", message: emailErr || msg } : undefined}
@@ -288,7 +295,7 @@ function AuthCard({ mode, onMode, onSent }: { mode: "signup" | "signin"; onMode:
                   {trNode("Nothing yet? Check spam, or {resend}", { resend: <button type="button" className="inline-link tnum" {...pressableText} disabled={busy || wait > 0} onClick={send}>{wait > 0 ? tr("send a new code in {n} s", { n: wait }) : tr("send a new code")}</button> })}
                 </Text>
                 <Text type="supporting" color="secondary" justify="center">
-                  {trNode("Wrong address? {change}", { change: <button type="button" className="inline-link" {...pressableText} disabled={busy} onClick={() => { setSentTo(null); setCode(""); setMsg(""); onSent(false); }}>{tr("Change email")}</button> })}
+                  {trNode("Wrong address? {change}", { change: <button type="button" className="inline-link" {...pressableText} disabled={busy} onClick={() => { noteCodeSent(null); setSentTo(null); setCode(""); setMsg(""); onSent(false); }}>{tr("Change email")}</button> })}
                 </Text>
               </VStack>
             </VStack>

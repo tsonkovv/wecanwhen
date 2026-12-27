@@ -42,6 +42,7 @@ for (const [name, file] of [
   ["profile pictures: free set, night prints with Pro", "e2e/avatars.cjs"],
   ["notification preference centre: follow my sleep, at most, one-tap mute, per-type counts", "e2e/notify-centre.cjs"],
   ["two windows on one device: nothing gets lost, everything goes up once", "e2e/two-windows.cjs"],
+  ["a week kept from a free-time link while signed in; the name and the code step at sign-up", "e2e/keep-linked.cjs"],
 ]) {
   // WCW-189: with the contextual triggers on (the default) the D93 welcome/open sheets are off;
   // pro-moments.cjs checks the rollback build (NEXT_PUBLIC_PRO_TRIGGERS=off), pro-triggers.cjs the default.
