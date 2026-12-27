@@ -184,6 +184,8 @@ async function none(b) {
   await text(S, 'Sent just now.').waitFor();
 
   // Next week: your own times come along by weekday and are looked at before anything is sent.
+  // As if Tuesday had never been added here: this phone leads his older answer to the changed one (WCW-252).
+  await p.evaluate(() => localStorage.removeItem('wcw-together-made'));
   await p.goto(link.replace(/#.*/, '#') + (await (async () => { const Z = await phone(b); await answer(Z, link, 'Sam', [9, 18]); const u = await linkBox(Z).inputValue(); await Z.ctx.close(); return u.split('#')[1]; })()));
   await button(S, 'Compare next week').waitFor();
   await p.evaluate(() => { window.__shared = []; });

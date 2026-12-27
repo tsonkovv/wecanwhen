@@ -3,6 +3,7 @@
 //  - Opened from a chat in a fresh page and kept: the space goes into the account and stays. It used to be gone
 //    a second later, because nothing outside /app listened for changes and the next download took it away.
 //  - Kept again with the same person: the same space, with the new times in place of the old ones.
+//    Opened once more it is kept already, and counted once. A plan before the other one has joined says who sees it when.
 //  - The other one has joined: their own times stay theirs.
 //  - The account can't be reached: nothing is kept and it says so, instead of a space that is gone later.
 //  - Signing up after a link: the name given there is filled in, and a reload while waiting for the code returns to it.
@@ -31,15 +32,15 @@ const linkOf = (people, ideas = [], week = '2026-12-26') => `${B}/t#2${b64([week
 /** Sam's phone, signed in and used before; `db`: what the account has. */
 async function phone(b, db, { signedIn = true } = {}) {
   const ctx = await quiet(b, { ...devices['iPhone 13'], locale: 'en-GB', timezoneId: 'Europe/Prague' });
-  const exp = Math.floor(NOW / 1000) + 36_000;
+  const exp = Math.floor(NOW / 1000) + 360_000;
   const user = { id: U, aud: 'authenticated', role: 'authenticated', email: 'sam@example.com', app_metadata: {}, user_metadata: {}, created_at: '2026-12-01T10:00:00Z' };
   const jwt = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: U, role: 'authenticated', exp, email: user.email })}.sig`;
-  const session = JSON.stringify({ access_token: jwt, token_type: 'bearer', expires_in: 36_000, expires_at: exp, refresh_token: 'r1', user });
+  const session = JSON.stringify({ access_token: jwt, token_type: 'bearer', expires_in: 360_000, expires_at: exp, refresh_token: 'r1', user });
   await ctx.addInitScript((s) => {
     try { if (s && !localStorage.getItem('wcw-auth')) localStorage.setItem('wcw-auth', s); localStorage.setItem('wcw-together-name', 'Sam'); } catch {}
     Object.defineProperty(navigator, 'share', { configurable: true, value: async () => {} });
   }, signedIn ? session : '');
-  const sent = [];
+  const sent = [], counted = [];
   const cors = { 'access-control-allow-origin': '*', 'access-control-expose-headers': '*' };
   const json = (route, body, status = 200) => route.fulfill({ status, contentType: 'application/json', headers: cors, body: JSON.stringify(body) }).catch(() => {});
   const NOT_A_FILTER = ['select', 'order', 'offset', 'limit', 'on_conflict', 'columns'];
@@ -59,6 +60,7 @@ async function phone(b, db, { signedIn = true } = {}) {
       }
       return json(route, db.space_members.find((m) => m.space_id === body.p_id && m.user_id === U).id);
     }
+    if (p.startsWith('/rest/v1/rpc/count_')) counted.push(Object.values(body ?? {}).join());
     if (!p.startsWith('/rest/v1/') || p.startsWith('/rest/v1/rpc/')) return json(route, null);
     const table = p.split('/').pop(), rows = (db[table] ??= []);
     const hit = (x) => [...url.searchParams].every(([k, v]) => NOT_A_FILTER.includes(k) || (v.startsWith('eq.') ? String(x[k]) === v.slice(3) : v.startsWith('in.(') ? v.slice(4, -1).split(',').includes(String(x[k])) : true));
@@ -85,7 +87,7 @@ async function phone(b, db, { signedIn = true } = {}) {
   const errors = [];
   p.on('pageerror', (e) => errors.push(e.message));
   await p.clock.install({ time: NOW }); // and it goes on: a change goes up once it is a moment old
-  return { ctx, p, db, sent, errors };
+  return { ctx, p, db, sent, counted, errors };
 }
 const account = (more = {}) => ({
   profiles: [{ id: U, display_name: 'Sam', currency: 'EUR', avatar: null }],
@@ -148,6 +150,35 @@ async function keep(P, link) {
     ok(here.length === 1 && P.db.spaces.length === 2, `kept again: the same space here and in the account (${P.db.spaces.map((x) => x.name).join(', ')})`);
     const up = P.db.availability.filter((a) => a.status === 'free' && a.space_id === here[0].id);
     ok(mine(s, here[0].id).join() === '27,31' && up.length === 9, `with the newer answer in both (${mine(s, here[0].id).join()}; ${up.length})`);
+    // The same one opened again is kept already: the button leads there, and nobody is counted twice.
+    const times = () => P.counted.filter((x) => /kept/.test(x)).length, before = times();
+    await P.p.goto('about:blank');
+    await P.p.goto(linkOf([['Alex', '4444444', '1'], ['Sam', '0400040', '1']], ['Dinner']));
+    await P.p.getByRole('button', { name: 'Open the space' }).click();
+    await P.p.waitForURL(/\/app\/find-time/);
+    await wait(500);
+    ok(before === 2 && times() === 2, `kept twice, counted twice, also after opening it again (${before}, ${times()})`);
+    // The plan is made before Alex has joined: it says who sees it when, with the invite.
+    await P.p.getByTestId('carried-best').getByRole('button', { name: 'Plan' }).click();
+    await P.p.getByRole('dialog').getByRole('button', { name: 'Add to calendar' }).click();
+    await P.p.getByText('“Dinner” is in the calendar. Alex sees it once they join.').last().waitFor();
+    if (SHOTS) await P.p.screenshot({ path: `${SHOTS}/keep-linked-toast.png` });
+    await P.p.getByRole('button', { name: 'Invite', exact: true }).last().click();
+    await P.p.waitForURL(/\/app\/space\?id=.*tab=people/);
+    ok(true, 'planned before Alex has joined: the message says so and leads to the invite');
+    // On Sunday the invite asks first, and the weekly question waits its turn.
+    await P.p.clock.setSystemTime(new Date('2026-12-27T10:00:00+01:00'));
+    await P.p.goto(B + '/app');
+    const x = P.p.getByRole('button', { name: 'Hide this card' }).first();
+    await P.p.getByText('Only you see this so far. Alex sees it once they join.').waitFor();
+    await wait(500);
+    ok(await P.p.getByTestId('sunday-minute').count() === 0, 'Sunday: with the invite there, no second question');
+    if (SHOTS) await P.p.screenshot({ path: `${SHOTS}/keep-linked-sunday.png` });
+    await x.click();
+    await P.p.getByTestId('invite-first').waitFor({ state: 'detached' });
+    await P.p.reload();
+    await P.p.getByTestId('sunday-minute').waitFor();
+    ok(true, 'the invite put away: then it asks');
     ok(!P.errors.length, `no page errors ${P.errors.join('; ')}`);
     await P.ctx.close();
   });
