@@ -1121,7 +1121,7 @@ function KeepIt({ t, own, now, first = false }: { t: Together; own: string; now:
     const today = todayISO();
     // What they picked goes along, so the plan doesn't ask for it again (WCW-249).
     const top = rankIdeas(t)[0];
-    keepIdea(top?.votes && as !== "later" ? { spaceId, title: top.text } : null);
+    if (as !== "later") keepIdea(top?.votes ? { spaceId, title: top.text } : null);
     let from = days[0] > today ? days[0] : today;
     if (slot && isoFromMs(slot.start) > addDays(from, 6)) from = isoFromMs(slot.start);
     router.push(`/app/find-time?from=${from}${slot ? `&best=${slot.start}` : ""}`);
