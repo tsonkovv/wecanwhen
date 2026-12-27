@@ -15,12 +15,12 @@ import { ChipStrip } from "@/components/app/add/Chips";
 import { glyph } from "@/components/ui/glyph";
 import { SectionHeader } from "@/components/ui/kit";
 import { fmtDayShort, fmtTimeRange } from "@/lib/dates";
-import { affordable, BUDGETS } from "@/lib/domain/costsTogether";
+import { affordable, BUDGETS, hoursFor } from "@/lib/domain/costsTogether";
 import { formatMoney, type Currency } from "@/lib/domain/money";
 import { haptic } from "@/lib/prefs";
 import { formatLocale, tr } from "@/lib/i18n";
 
-export function AffordableIdeas({ w, people, currency, onPick }: { w: { start: number; end: number }; people: number; currency: Currency; onPick: (title: string, start: number, end: number) => void }) {
+export function AffordableIdeas({ w, people, currency, onPick }: { w: { start: number; end: number }; people: number; currency: Currency; onPick: (title: string, hours: number, within: { start: number; end: number }) => void }) {
   const [tier, setTier] = useState(1);
   const fmt = (n: number) => formatMoney({ amountMinor: n * 100, currency }, formatLocale());
   const caps = BUDGETS[currency];
@@ -41,7 +41,7 @@ export function AffordableIdeas({ w, people, currency, onPick }: { w: { start: n
             {ideas.map((i) => (
               <ListItem
                 key={i.title}
-                onClick={() => { haptic("tap"); onPick(tr(i.title), w.start, Math.min(w.end, w.start + i.hours * 3_600_000)); }}
+                onClick={() => { haptic("tap"); onPick(tr(i.title), i.hours, hoursFor(i.when, w)); }}
                 label={<Text weight="semibold">{tr(i.title)}</Text>}
                 description={<Text type="supporting" color="secondary" hasTabularNumbers>{`${tr("about {h} h", { h: i.hours })} · ${i.price ? tr("about {amount}", { amount: fmt(i.price) }) : tr("no cost")}`}</Text>}
                 endContent={<Icon icon={glyph("plus")} color="secondary" />}

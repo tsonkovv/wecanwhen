@@ -3807,5 +3807,9 @@
   },
   "Pick a space": "Vyber prostor",
   "Pick a space first": "Nejdřív vyber prostor",
-  "Add a time, place, notes and to-dos only you can see. Tasks and chores stay free.": "Přidej čas, místo, poznámky a úkoly jen pro sebe. Úkoly a domácí práce zůstanou zdarma."
+  "Add a time, place, notes and to-dos only you can see. Tasks and chores stay free.": "Přidej čas, místo, poznámky a úkoly jen pro sebe. Úkoly a domácí práce zůstanou zdarma.",
+  "You’re free {time}, {others}": "Volno: ty {time}, {others}",
+  "you haven’t marked all of these hours": "nemáš označené všechny tyhle hodiny",
+  "{who} hasn’t marked all of these hours": "ještě nejsou označené všechny tyhle hodiny: {who}",
+  "not all of these hours are marked yet: {who}": "ještě nejsou označené všechny tyhle hodiny: {who}"
 }

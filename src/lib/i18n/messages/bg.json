@@ -3507,5 +3507,9 @@
   },
   "Pick a space": "Избери пространство",
   "Pick a space first": "Първо избери пространство",
-  "Add a time, place, notes and to-dos only you can see. Tasks and chores stay free.": "Добави час, място, бележки и задачи само за теб. Задачите и домакинската работа остават безплатни."
+  "Add a time, place, notes and to-dos only you can see. Tasks and chores stay free.": "Добави час, място, бележки и задачи само за теб. Задачите и домакинската работа остават безплатни.",
+  "You’re free {time}, {others}": "Свободно: ти {time}, {others}",
+  "you haven’t marked all of these hours": "не всички тези часове са отбелязани от теб",
+  "{who} hasn’t marked all of these hours": "още не всички тези часове са отбелязани: {who}",
+  "not all of these hours are marked yet: {who}": "още не всички тези часове са отбелязани: {who}"
 }

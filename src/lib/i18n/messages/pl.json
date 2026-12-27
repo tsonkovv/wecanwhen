@@ -3807,5 +3807,9 @@
   },
   "Pick a space": "Wybierz przestrzeń",
   "Pick a space first": "Najpierw wybierz przestrzeń",
-  "Add a time, place, notes and to-dos only you can see. Tasks and chores stay free.": "Dodaj godzinę, miejsce, notatki i zadania widoczne tylko dla ciebie. Zadania i obowiązki zostają za darmo."
+  "Add a time, place, notes and to-dos only you can see. Tasks and chores stay free.": "Dodaj godzinę, miejsce, notatki i zadania widoczne tylko dla ciebie. Zadania i obowiązki zostają za darmo.",
+  "You’re free {time}, {others}": "Wolne: ty {time}, {others}",
+  "you haven’t marked all of these hours": "nie wszystkie te godziny masz zaznaczone",
+  "{who} hasn’t marked all of these hours": "jeszcze nie wszystkie te godziny są zaznaczone: {who}",
+  "not all of these hours are marked yet: {who}": "jeszcze nie wszystkie te godziny są zaznaczone: {who}"
 }

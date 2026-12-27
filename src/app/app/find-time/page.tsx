@@ -36,7 +36,7 @@ import { asTime } from "@/components/ui/dateTypes";
 import { PageHeader, SectionHeader } from "@/components/ui/kit";
 import type { CandidateWindow } from "@/lib/domain/availability";
 import { addDays, atLocal, clockFormat, dayBounds, dayInside, endsTooEarly, fmtDateLong, fmtDayShort, fmtHours, fmtRange, fmtTime, fmtWeekdayNarrow, hhmmFromMs, intervalFrom, isoFromMs, todayISO, weekDays, fmtTimeRange, LONGEST_NIGHT } from "@/lib/dates";
-import { localHour, memberDay, participantsFor, plansDuring, recoveryOf, stillTicked, takenByPlans, weekPlan } from "@/lib/plan";
+import { localHour, memberDay, participantsFor, plansDuring, recoveryOf, slotIn, stillTicked, takenByPlans, weekPlan } from "@/lib/plan";
 import { goldenStart } from "@/lib/domain/recovery";
 import { useSpacePro } from "@/lib/todayPro";
 import { WhatIf } from "@/components/app/WhatIf";
@@ -110,7 +110,7 @@ function FindTime({ carried }: { carried: { from: string | null; best: number | 
   const [picked, setPicked] = useState<CandidateWindow[]>([]);
   const [polling, setPolling] = useState(false);
   const [pollErr, setPollErr] = useState("");
-  const [question, setQuestion] = useState(() => tr("When works for everyone?"));
+  const [question, setQuestion] = useState("");
   const [whatIf, setWhatIf] = useState(false);
   const [openFor, setOpenFor] = useState("");
 
@@ -162,13 +162,17 @@ function FindTime({ carried }: { carried: { from: string | null; best: number | 
   const allWindows = [...confirmed, ...possible];
   // By the clock: longest first, two times of one day would swap places while the first one runs out (WCW-251).
   const inOrder = (list: CandidateWindow[]) => [...list].sort((a, b) => a.start - b.start);
+  // "Plan" and a vote both offer hours of the length looked for inside a free time, not all of its nine (WCW-252). Pro starts at the golden hour.
+  const slotOf = (w: CandidateWindow) => {
+    const g = golden.get(keyOf(w));
+    return g?.score ? { start: g.at, end: Math.min(w.end, g.at + Math.max(2, minHours) * 3_600_000) } : slotIn(s, space.id, w, { atLeast: minHours * 3_600_000 });
+  };
+  const voteOn = [...chosen].sort((a, b) => a.start - b.start).map(slotOf).map((o) => ({ label: `${fmtDayShort(o.start)} ${fmtTimeRange(o.start, o.end)}`, ...o }));
   /** Puts the ticked times to a vote. The times under an open sheet can pass, or be planned on another phone: then it says so (WCW-251). */
   const addPoll = () => {
-    const opts = [...chosen]
-      .sort((a, b) => a.start - b.start)
-      .map((w) => ({ label: `${fmtDayShort(w.start)} ${fmtTimeRange(w.start, w.end)}`, start: w.start, end: w.end }));
     try {
-      return actions.addPoll(space.id, question.trim() || tr("When works for everyone?"), opts);
+      // The question is what the plan will be called once the vote is closed.
+      return actions.addPoll(space.id, question.trim() || tr("Time together"), voteOn);
     } catch (x) {
       setPollErr(x instanceof ActionError ? x.message : tr("Couldn’t save the poll."));
       return null;
@@ -196,8 +200,6 @@ function FindTime({ carried }: { carried: { from: string | null; best: number | 
   // A window: tick it to put it in a poll (label and box are one big target), or plan it now.
   const windowCard = (w: CandidateWindow) => {
     const g = golden.get(keyOf(w));
-    // Pro plans from the golden hour; the window's own end stays.
-    const startAt = g && g.at > w.start ? g.at : w.start;
     return (
       <Card key={keyOf(w)} variant={w.kind === "confirmed" ? "green" : "default"} padding={3} data-testid={keyOf(w) === bestKey ? "golden-best" : undefined}>
         {keyOf(w) === bestKey && <span className="golden-tag"><Badge variant="success" label={tr("Golden hour")} /></span>}
@@ -205,11 +207,11 @@ function FindTime({ carried }: { carried: { from: string | null; best: number | 
         <HStack justify="between" vAlign="center" gap={2}>
           <CheckboxInput
             label={`${fmtDayShort(w.start)} · ${fmtTimeRange(w.start, w.end, true)}`}
-            description={`${fmtHours(w.end - w.start)}${unknownNote(w.unknownParticipants, (id) => memberName(s, id))}${g && g.score > 0 ? ` · ${tr("Best start {time}", { time: fmtTime(g.at) })}` : ""}`}
+            description={`${fmtHours(w.end - w.start)}${unknownNote(s, space.id, w)}${g && g.score > 0 ? ` · ${tr("Best start {time}", { time: fmtTime(g.at) })}` : ""}`}
             value={isPicked(w)}
             onChange={(on) => setPick(w, on)}
           />
-          <span className="no-shrink"><Button variant={w.kind === "confirmed" ? "primary" : "secondary"} size="md" label={tr("Plan")} onClick={() => setPlanning({ start: startAt, end: w.end, within: w })} /></span>
+          <span className="no-shrink"><Button variant={w.kind === "confirmed" ? "primary" : "secondary"} size="md" label={tr("Plan")} onClick={() => setPlanning({ ...slotOf(w), within: w })} /></span>
         </HStack>
         {/* Simplify item 6 (WCW-185): why it's the best bet and the what-if live on the best card, not as two more doors below. */}
         {SIMPLIFY && pro && keyOf(w) === bestKey && (
@@ -356,7 +358,7 @@ function FindTime({ carried }: { carried: { from: string | null; best: number | 
 
       {COSTS_TOGETHER && confirmed.length > 0 && space.members.length > 1 && (() => {
         const w = confirmed.find((x) => keyOf(x) === bestKey) ?? confirmed[0];
-        return <AffordableIdeas w={w} people={space.members.length} currency={spaceCurrency(s.expenses, space.id, s.profile.currency)} onPick={(title, start, end) => { setPlanTitle(title); setPlanning({ start, end, within: w }); }} />;
+        return <AffordableIdeas w={w} people={space.members.length} currency={spaceCurrency(s.expenses, space.id, s.profile.currency)} onPick={(title, hours, within) => { setPlanTitle(title); setPlanning({ ...slotIn(s, space.id, within, { exactly: hours * 3_600_000 }), within: w }); }} />;
       })()}
 
       {possible.length > 0 && (
@@ -397,7 +399,7 @@ function FindTime({ carried }: { carried: { from: string | null; best: number | 
               elevation="high"
               isDisabled={chosen.length < 2}
               label={chosen.length < 2 ? tr("Pick one more time for a poll") : trn(chosen.length, "Create a poll with {n} time", "Create a poll with {n} times")}
-              onClick={() => { setPollErr(""); setPolling(true); }}
+              onClick={() => { setPollErr(""); setQuestion((q) => q || (idea?.spaceId === space.id ? idea.title : "")); setPolling(true); }}
             />
           </Keep>
         </div>
@@ -486,8 +488,11 @@ function FindTime({ carried }: { carried: { from: string | null; best: number | 
         >
           <VStack gap={4}>
             <Heading level={2}>{tr("New date poll")}</Heading>
-            <TextInput label={tr("Question")} value={question} onChange={setQuestion} />
-            <Text type="supporting" color="secondary">{trn(chosen.length, "{n} time from Find time. The winner goes straight into the calendar.", "{n} times from Find time. The winner goes straight into the calendar.")}</Text>
+            <TextInput label={tr("What’s the plan?")} value={question} onChange={setQuestion} placeholder={tr("Dinner, walk, movie night…")} />
+            <VStack gap={1} data-testid="poll-times">
+              {voteOn.map((o) => <Text key={o.start} hasTabularNumbers>{o.label}</Text>)}
+              <Text type="supporting" color="secondary">{trn(voteOn.length, "{n} time from Find time. The winner goes straight into the calendar.", "{n} times from Find time. The winner goes straight into the calendar.")}</Text>
+            </VStack>
             {pollErr && <div role="alert"><Banner status="error" title={pollErr} /></div>}
             <Button type="submit" variant="primary" size="lg" width="100%" label={tr("Add poll")} />
           </VStack>
@@ -526,7 +531,7 @@ interface Offer { start: number; end: number; within: { start: number; end: numb
 function PlanForm({ s, spaceId, w, initialTitle = "", onSubmit }: { s: State; spaceId: string; w: Offer; initialTitle?: string; onSubmit: (title: string, start: number, end: number) => void }) {
   const [title, setTitle] = useState(initialTitle);
   const [from, setFrom] = useState(hhmmFromMs(w.start));
-  const [to, setTo] = useState(hhmmFromMs(Math.min(w.end, w.start + 2 * 3_600_000)));
+  const [to, setTo] = useState(hhmmFromMs(w.end));
   const [endPicked, setEndPicked] = useState(false);
   const [err, setErr] = useState("");
   const iso = dayInside(w.within, from, w.start), after = iso !== isoFromMs(w.start);
@@ -547,7 +552,7 @@ function PlanForm({ s, spaceId, w, initialTitle = "", onSubmit }: { s: State; sp
       <VStack gap={4}>
         <VStack gap={0.5}>
           <Heading level={2}>{tr("Plan it")}</Heading>
-          <Text color="secondary" hasTabularNumbers>{tr("{day} · free {time}", { day: fmtDayShort(w.start), time: fmtTimeRange(w.start, w.end) })}</Text>
+          <Text color="secondary" hasTabularNumbers>{tr("{day} · free {time}", { day: fmtDayShort(w.within.start), time: fmtTimeRange(w.within.start, w.within.end) })}</Text>
         </VStack>
         <TextInput label={tr("What’s the plan?")} value={title} onChange={setTitle} placeholder={tr("Dinner, walk, movie night…")} hasAutoFocus />
         <HStack gap={3}>
@@ -636,11 +641,17 @@ function AvailabilityEditor({ s, spaceId, memberId, date }: { s: State; spaceId:
   );
 }
 
-/** Who hasn't said anything for a window: "· you haven't marked these hours", "· no times yet from Jamie or you". */
-function unknownNote(ids: string[], name: (id: string) => string): string {
+/**
+ * Whose word a window still waits for: "· you haven't marked these hours", "· no times yet from Jamie or you".
+ * Somebody who gave a part of it did say something: then it is the rest that is missing (WCW-252).
+ */
+function unknownNote(s: State, spaceId: string, w: CandidateWindow): string {
+  const ids = w.unknownParticipants;
   if (!ids.length) return "";
-  if (ids.length === 1 && ids[0] === ME) return ` · ${tr("you haven’t marked these hours")}`;
-  const names = [...ids.filter((id) => id !== ME).map(name), ...(ids.includes(ME) ? [trc("person", "you")] : [])];
-  const who = typeof Intl.ListFormat === "function" ? new Intl.ListFormat(formatLocale(), { type: "disjunction" }).format(names) : names.join(", ");
-  return ` · ${tr("no times yet from {who}", { who })}`;
+  const part = ids.some((id) => s.availability.some((a) => a.spaceId === spaceId && a.memberId === id && a.end > w.start && a.start < w.end));
+  if (ids.length === 1 && ids[0] === ME) return ` · ${part ? tr("you haven’t marked all of these hours") : tr("you haven’t marked these hours")}`;
+  if (ids.length === 1 && part) return ` · ${tr("{who} hasn’t marked all of these hours", { who: memberName(s, ids[0]) })}`;
+  const names = [...ids.filter((id) => id !== ME).map((id) => memberName(s, id)), ...(ids.includes(ME) ? [trc("person", "you")] : [])];
+  const list = (type: "conjunction" | "disjunction") => (typeof Intl.ListFormat === "function" ? new Intl.ListFormat(formatLocale(), { type }).format(names) : names.join(", "));
+  return ` · ${part ? tr("not all of these hours are marked yet: {who}", { who: list("conjunction") }) : tr("no times yet from {who}", { who: list("disjunction") })}`;
 }

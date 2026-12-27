@@ -1,6 +1,7 @@
 import { findCandidateWindows, type CandidateWindow, type ParticipantAvailability } from "./domain/availability";
-import { recoveryAfter, rested } from "./domain/recovery";
-import { addDays, atLocal, dayBounds, isoFromMs, todayISO, weekDays } from "./dates";
+import { recoveryAfter } from "./domain/recovery";
+import { addDays, atLocal, dayBounds, hhmmFromMs, intervalFrom, isoFromMs, todayISO, weekDays } from "./dates";
+import { usualSlot } from "./domain/quickEntry";
 import { clean, DEFAULT_MINS } from "./domain/taskDetails";
 import { ME, type CalEvent, type Space, type State, type Task } from "./store";
 
@@ -74,12 +75,12 @@ export function participantsFor(s: State, space: Space, memberIds?: string[], ex
 
 export interface DayPlan {
   date: string;
-  windows: (CandidateWindow & { cut?: boolean })[];
-  confirmed?: CandidateWindow & { cut?: boolean };
+  windows: CandidateWindow[];
+  confirmed?: CandidateWindow;
 }
 
 /** "Now" for a time that is running: rounded up to the next quarter hour, so it reads as 8:45, not 8:38. */
-const nextQuarter = (now: number) => Math.ceil(now / 900_000) * 900_000;
+export const nextQuarter = (now: number) => Math.ceil(now / 900_000) * 900_000;
 
 /** Local hour of an instant, with minutes as a fraction (device clock). */
 export const localHour = (ms: number) => { const d = new Date(ms); return d.getHours() + d.getMinutes() / 60; };
@@ -92,9 +93,65 @@ export function recoveryOf(ps: ParticipantAvailability[]): { start: number; end:
   return ps.flatMap((p) => recoveryAfter(p.intervals, localHour).map((r) => ({ ...r, who: p.participantId })));
 }
 
-/** Shared windows with everyone's sleep after night shifts cut out (roadmap B1); `cut` marks the shortened ones. */
-export function restedWindows<T extends CandidateWindow>(ps: ParticipantAvailability[], windows: T[], minMs: number): (T & { cut: boolean })[] {
-  return rested(windows, recoveryOf(ps), minMs);
+/**
+ * The hours each person can really give: what they said, with the sleep after a night shift as taken. It is taken
+ * before windows are looked for, not cut out of them: cut later, a time still waiting for somebody's answer could
+ * shrink to the very one everybody has (WCW-252).
+ */
+export const withSleep = (ps: ParticipantAvailability[]): ParticipantAvailability[] =>
+  ps.map((p) => ({ ...p, intervals: [...p.intervals, ...recoveryAfter(p.intervals, localHour).map((r) => ({ ...r, status: "busy" as const, plan: true as const }))] }));
+
+export interface Looking {
+  from: number;
+  to: number;
+  minMs: number;
+  /** Only these people; everyone in the space without it. */
+  members?: string[];
+  /** A plan that is being moved doesn't stand in its own way. */
+  exceptId?: string;
+  /** Times that still wait for somebody's answer too. */
+  possible?: boolean;
+}
+
+/**
+ * The one rule for a time together (WCW-252): everybody said they are free, and nobody is busy, in a plan, on a to-do
+ * with a time or asleep after a night shift. Every screen that offers a time asks here, so they all offer the same.
+ * First to last.
+ */
+export function sharedWindows(s: State, space: Space, { from, to, minMs, members, exceptId, possible = false }: Looking): CandidateWindow[] {
+  return findCandidateWindows(withSleep(participantsFor(s, space, members, exceptId)), { rangeStart: from, rangeEnd: to, minDurationMs: minMs, includePossible: possible })
+    .sort((a, b) => a.start - b.start);
+}
+
+/** What one person can give between two moments, by the same rule: free, and nothing else in it. */
+export const freeOf = (s: State, space: Space, memberId: string, from: number, to: number, minMs = 1): CandidateWindow[] =>
+  sharedWindows(s, space, { from, to, minMs, members: [memberId] });
+
+const TWO_HOURS = 2 * 3_600_000;
+
+/**
+ * The hours to offer inside a longer free time (WCW-252): when this space usually meets, else 18:00 to 20:00, else
+ * its first two hours. A day free from 8:00 was offered for dinner at 8:00, and a poll asked about nine hours.
+ * `atLeast`: the length somebody looked for. `exactly`: the length of what they chose (a coffee, a trip).
+ */
+export function slotIn(s: State, spaceId: string, w: { start: number; end: number }, { atLeast = 0, exactly }: { atLeast?: number; exactly?: number } = {}): { start: number; end: number } {
+  const usual = usualSlot(s.events.filter((e) => e.spaceId === spaceId && !e.allDay).sort((a, b) => b.start - a.start).map((e) => ({ from: hhmmFromMs(e.start), to: hhmmFromMs(e.end) })));
+  for (const slot of [usual, usualSlot([])]) {
+    for (let day = isoFromMs(w.start); day <= isoFromMs(w.end); day = addDays(day, 1)) {
+      const iv = intervalFrom(day, slot.from, slot.to);
+      if (iv.start < w.start || iv.end > w.end) continue;
+      // Longer than the slot: it runs on, and where the free time ends first it begins earlier.
+      const len = exactly ?? Math.max(iv.end - iv.start, atLeast), end = Math.min(w.end, iv.start + len);
+      return { start: Math.max(w.start, end - len), end };
+    }
+  }
+  return { start: w.start, end: Math.min(w.end, w.start + (exactly ?? Math.max(TWO_HOURS, atLeast))) };
+}
+
+/** What every "Plan" on a free time opens New plan with. */
+export function planIn(s: State, spaceId: string, w: { start: number; end: number }) {
+  const at = slotIn(s, spaceId, w);
+  return { date: isoFromMs(at.start), spaceId, from: hhmmFromMs(at.start), to: hhmmFromMs(at.end), fromOverlap: true };
 }
 
 /**
@@ -105,7 +162,6 @@ export function restedWindows<T extends CandidateWindow>(ps: ParticipantAvailabi
  * so one that began the night before the week belongs to the previous week.
  */
 export function weekPlan(s: State, space: Space, weekStart: string, minHours: number, memberIds?: string[], now = Date.now()): DayPlan[] {
-  const ps = participantsFor(s, space, memberIds);
   const days = weekDays(weekStart);
   const weekStart0 = dayBounds(days[0]).rangeStart;
   const weekEnd = dayBounds(days[days.length - 1]).rangeEnd;
@@ -116,11 +172,9 @@ export function weekPlan(s: State, space: Space, weekStart: string, minHours: nu
   // Never suggest the past. "Now" is rounded up, so a window that starts now keeps
   // the same start from one render to the next.
   const rangeStart = Math.max(lookBack, Math.min(nextQuarter(now), weekEnd));
-  const minMs = minHours * 3_600_000;
-  // Sleep after a night shift is never offered (roadmap B1): those hours are cut out of every window.
-  const all = ps.length < 2 && space.kind !== "personal"
+  const all = (memberIds ?? space.members).length < 2 && space.kind !== "personal"
     ? []
-    : restedWindows(ps, findCandidateWindows(ps, { rangeStart, rangeEnd, minDurationMs: minMs }), minMs)
+    : sharedWindows(s, space, { from: rangeStart, to: rangeEnd, minMs: minHours * 3_600_000, members: memberIds, possible: true })
         .filter((w) => w.start < weekEnd && w.start >= weekStart0);
   return days.map((date) => {
     const windows = all.filter((w) => isoFromMs(w.start) === date);

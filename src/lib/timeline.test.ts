@@ -3,7 +3,7 @@ process.env.TZ = "Europe/Prague";
 
 import { describe, expect, it } from "vitest";
 import { hhmmFromMs, intervalFrom } from "./dates";
-import { dayTimeline, gapsTogether, timelineUnlocked, todayHours, trackBounds } from "./timeline";
+import { dayTimeline, gapsTogether, timelineUnlocked, todayHours, trackBounds, whyFree } from "./timeline";
 import { emptyState, type AvailabilityEntry, type Space, type State } from "./store";
 
 const space: Space = { id: "s", name: "Gym buddies", kind: "friends", members: [{ id: "me", name: "You" }, { id: "b", name: "B" }], createdAt: 0, owner: "me" };
@@ -42,6 +42,18 @@ describe("day timeline", () => {
     const s = state([e("me", "2027-05-17", "08:00", "22:00", "free"), e("b", "2027-05-17", "08:00", "22:00", "free")]);
     const now = intervalFrom("2027-05-17", "20:30", "20:31").start;
     expect(gapsTogether(s, space, "2027-05-17", 60 * 60_000, now).map(hm)).toEqual(["20:30-22:00"]);
+  });
+
+  it("says why a gap works: each person's own free hours around it, you first (WCW-252)", () => {
+    const s = state([
+      e("b", "2027-05-17", "14:00", "20:00", "free"),
+      e("me", "2027-05-17", "08:00", "16:00", "busy"),
+      e("me", "2027-05-17", "17:00", "23:00", "free"),
+      e("me", "2027-05-17", "22:00", "23:00", "busy"),
+    ]);
+    const [gap] = gapsTogether(s, space, "2027-05-17", 60 * 60_000, PAST);
+    expect(hm(gap)).toBe("17:00-20:00");
+    expect(whyFree(s, space, "2027-05-17", gap).map((r) => `${r.memberId} ${hm(r)}`)).toEqual(["me 17:00-22:00", "b 14:00-20:00"]);
   });
 
   it("carries what a stretch is, where it was named, and splits where the name changes", () => {

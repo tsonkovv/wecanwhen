@@ -3807,5 +3807,9 @@
   },
   "Pick a space": "Обери простір",
   "Pick a space first": "Спершу обери простір",
-  "Add a time, place, notes and to-dos only you can see. Tasks and chores stay free.": "Додай час, місце, нотатки й справи, які бачиш лише ти. Завдання та хатні справи лишаються безкоштовними."
+  "Add a time, place, notes and to-dos only you can see. Tasks and chores stay free.": "Додай час, місце, нотатки й справи, які бачиш лише ти. Завдання та хатні справи лишаються безкоштовними.",
+  "You’re free {time}, {others}": "Вільно: ти {time}, {others}",
+  "you haven’t marked all of these hours": "не всі ці години в тебе позначені",
+  "{who} hasn’t marked all of these hours": "ще не всі ці години позначено: {who}",
+  "not all of these hours are marked yet: {who}": "ще не всі ці години позначено: {who}"
 }

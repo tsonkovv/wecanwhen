@@ -866,7 +866,9 @@ export const actions = {
     const p = s.polls.find((x) => x.id === pollId);
     const o = p?.options.find((x) => x.id === optionId);
     if (!p || !o || p.confirmedOptionId) return false;
-    const plan: CalEvent[] = o.start && o.end ? [{ id: uid(), spaceId: p.spaceId, title: p.question.replace(/\?$/, ""), start: o.start, end: o.end, allDay: false, fromPollId: p.id }] : [];
+    // Find time used to ask this for you, and it is no name for a plan (WCW-252).
+    const isUnnamed = [tr("When works for everyone?"), "When works for everyone?"].includes(p.question);
+    const plan: CalEvent[] = o.start && o.end ? [{ id: uid(), spaceId: p.spaceId, title: isUnnamed ? tr("Time together") : p.question.replace(/\?$/, ""), start: o.start, end: o.end, allDay: false, fromPollId: p.id }] : [];
     // A plan can be left from an earlier closing, when a phone opened the poll without hearing of it: this one takes its place (WCW-251).
     if (plan.length || s.events.some((e) => isPlanOf(e, p))) update((st) => ({ events: [...st.events.filter((e) => !isPlanOf(e, p)), ...plan] }));
     update((st) => ({ polls: st.polls.map((x) => (x.id === pollId ? { ...x, confirmedOptionId: optionId, eventId: plan[0]?.id } : x)) }));

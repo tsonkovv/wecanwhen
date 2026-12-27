@@ -21,9 +21,9 @@ import { Reflow } from "@/components/ui/Reflow";
 import { glyph } from "@/components/ui/glyph";
 import { Tile } from "@/components/ui/kit";
 import { useAdd } from "@/components/app/add/AddSheet";
-import { addDays, atLocal, fmtDayShort, isoFromMs, parseISODate } from "@/lib/dates";
+import { addDays, atLocal, fmtDayShort, parseISODate } from "@/lib/dates";
 import { plansAhead, sundayStep } from "@/lib/domain/sundayMinute";
-import { nextSharedTime } from "@/lib/plan";
+import { nextSharedTime, planIn } from "@/lib/plan";
 import { togetherLine } from "@/lib/togetherLine";
 import { haptic, setPrefs, usePrefs, type Prefs } from "@/lib/prefs";
 import { ME, type State } from "@/lib/store";
@@ -127,7 +127,7 @@ function useCard({ s, now, today }: { s: State; now: number; today: string }) {
                 </VStack>
                 <HStack gap={2} wrap="wrap">
                   {next
-                    ? <Button variant="primary" label={tr("Plan it")} icon={<Icon icon={glyph("plus")} />} onClick={() => { countFunnelStep("sunday_planned"); add("event", { date: isoFromMs(next.window.start), spaceId: next.space.id }); }} />
+                    ? <Button variant="primary" label={tr("Plan it")} icon={<Icon icon={glyph("plus")} />} onClick={() => { countFunnelStep("sunday_planned"); add("event", planIn(s, next.space.id, next.window)); }} />
                     : <Button variant="primary" label={tr("Find time")} href="/app/find-time" />}
                   <Button variant="secondary" label={tr("Ask with a poll")} icon={<Icon icon={glyph("poll")} />} onClick={() => { countFunnelStep("sunday_planned"); add("poll", spaceId ? { spaceId } : undefined); }} />
                 </HStack>

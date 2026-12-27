@@ -21,7 +21,8 @@ import { Fold } from "@/components/ui/Fold";
 import { glyph } from "@/components/ui/glyph";
 import { Tile, useUndoToast } from "@/components/ui/kit";
 import { hueFor } from "@/components/ui/spaceHue";
-import { fmtDayShort, fmtTime, fmtTimeRange, hhmmFromMs, isoFromMs, stampParts } from "@/lib/dates";
+import { fmtDayShort, fmtTime, fmtTimeRange, isoFromMs, stampParts } from "@/lib/dates";
+import { nextQuarter, planIn } from "@/lib/plan";
 import type { Part, Together } from "@/lib/countdown";
 import { noteDaily } from "@/lib/funnel";
 import { haptic } from "@/lib/prefs";
@@ -78,7 +79,7 @@ export function NextRow({ at, label, when, time, space, href, more, onPlan }: {
 }
 
 /** The countdown card, to what `nextTogether` found. */
-export function Countdown({ t, now }: { t: Together; now: number }) {
+export function Countdown({ s, t, now }: { s: State; t: Together; now: number }) {
   const add = useAdd();
   const day = isoFromMs(now);
   useEffect(() => {
@@ -88,7 +89,7 @@ export function Countdown({ t, now }: { t: Together; now: number }) {
     const hours = t.event.allDay ? tr("All day") : fmtTimeRange(t.start, t.end);
     return <NextRow at={t.start} label={tr("Next plan together")} when={t.event.title} time={`${untilWords(t.start, now)} · ${hours}`} space={t.space} href={`/app/calendar?date=${isoFromMs(t.start)}`} more={tr("Open plan")} />;
   }
-  const start = Math.max(t.start, now);
+  const start = Math.max(t.start, nextQuarter(now));
   return (
     <NextRow
       at={start}
@@ -98,7 +99,7 @@ export function Countdown({ t, now }: { t: Together; now: number }) {
       space={t.space}
       href="/app/find-time"
       more={tr("All free times")}
-      onPlan={() => add("event", { date: isoFromMs(start), spaceId: t.space.id, from: hhmmFromMs(start), to: hhmmFromMs(Math.min(t.end, start + 2 * 3_600_000)), fromOverlap: true })}
+      onPlan={() => add("event", planIn(s, t.space.id, { start, end: t.end }))}
     />
   );
 }
