@@ -30,6 +30,12 @@ export const othersWithAccount = (space: { members: readonly PersonLike[] } | un
 export const notJoined = <M extends PersonLike>(space: { members: readonly M[] }): M[] => space.members.filter((m) => m.id !== ME && !m.account);
 
 /**
+ * Somebody else is in one of your spaces. Without accounts in the build a name is all there can be, so there it counts.
+ */
+export const hasSomebody = (spaces: readonly SpaceLike[], canJoin: boolean): boolean =>
+  spaces.some((x) => x.kind !== "personal" && (canJoin ? othersWithAccount(x).size > 0 : hasCompany(x.members)));
+
+/**
  * Whether days, votes and answers of this person can be filled in here: mine, and those of names
  * without an account. The server refuses the rest (WCW-D43), and what it refuses would show on this
  * phone alone: free time together that isn't there.

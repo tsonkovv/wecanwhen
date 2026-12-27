@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { addDays, atLocal, todayISO } from "./dates";
-import { hasBegun, hasCompany, hasMarkedTime, hasShared, hasSharedPlan, mayActFor, notJoined, othersWithAccount, timesMissing } from "./people";
+import { hasBegun, hasCompany, hasMarkedTime, hasShared, hasSharedPlan, hasSomebody, mayActFor, notJoined, othersWithAccount, timesMissing } from "./people";
 import { emptyState, ME, type CalEvent, type Space, type State } from "./store";
 
 const TOMAS = "00000000-0000-4000-8000-0000000000a1";
@@ -21,6 +21,12 @@ describe("who is really here (WCW-252)", () => {
     expect(notJoined(couple(true))).toEqual([]);
     expect([...othersWithAccount(couple(true))]).toEqual([TOMAS]);
     expect(othersWithAccount(undefined).size).toBe(0);
+  });
+  it("somebody is in once they have joined; without accounts a name is all there can be", () => {
+    expect(hasSomebody([alone, couple(false)], true)).toBe(false);
+    expect(hasSomebody([alone, couple(true)], true)).toBe(true);
+    expect(hasSomebody([alone, couple(false)], false)).toBe(true);
+    expect(hasSomebody([alone, { ...couple(false), members: [{ id: ME, name: "Alex" }] }], false)).toBe(false);
   });
   it("I speak for myself and for names without an account, never for somebody who has one", () => {
     expect(mayActFor(couple(false), TOMAS)).toBe(true);
