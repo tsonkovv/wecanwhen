@@ -50,7 +50,7 @@ import { mayActFor } from "@/lib/people";
 import { NudgeTimes } from "@/components/app/NudgeTimes";
 import { moment } from "@/lib/moments";
 import { tipDone } from "@/lib/tips";
-import { getStamps, recordStampUse, saveStamp, setStamps, useStamps } from "@/lib/stamps";
+import { getStamps, recordStampUse, saveStamp, setStamps, swapWords, useStamps } from "@/lib/stamps";
 import { actions, getState, memberName, ME, uid, useAppState, type AvailabilityEntry, type State } from "@/lib/store";
 
 export default function PaintPage() {
@@ -102,7 +102,8 @@ function PaintInner({ spaceId, memberId, openRotas = false }: { spaceId: string 
   const [editing, setEditing] = useState<Stamp | null>(null);
   const [sheet, setSheet] = useState<"repeat" | "rota" | "shifts" | null>(openRotas ? "rota" : null);
   const [undoStack, setUndoStack] = useState<Stroke[]>([]);
-  const stroke = useRef<{ mode: "paint" | "erase" | "lift"; seen: Set<string>; acc: Stroke; clashed: Set<string> } | null>(null);
+  const stroke = useRef<{ mode: "paint" | "erase" | "lift"; seen: Set<string>; acc: Stroke; beside: AvailabilityEntry[]; clashed: Set<string> } | null>(null);
+  const swapSaid = useRef<(() => void) | null>(null);
   const rescue = useRef<HTMLDivElement>(null);
 
   const undoToast = useUndoToast();
@@ -124,12 +125,28 @@ function PaintInner({ spaceId, memberId, openRotas = false }: { spaceId: string 
    */
   const sayClash = (before: Set<string>) => {
     const c = clashes(getState(), now, getSeen()).find((x) => !before.has(x.event.id));
-    if (!c) return;
+    if (!c) return false;
     undoToast(
       byShift(getState(), c, stamps) ? tr("“{plan}” clashes with a shift now", { plan: c.event.title }) : tr("“{plan}” is in busy time now", { plan: c.event.title }),
       undefined,
       { label: tr("View"), said: tr("View"), onClick: () => rescue.current?.scrollIntoView({ block: "center", behavior: prefersReducedMotion() ? "auto" : "smooth" }) },
     );
+    return true;
+  };
+  /** A shift that took the place of another one beside it: which, and both if that is what the day was. */
+  const saySwap = (name: string, beside: AvailabilityEntry[], of: Stroke) => {
+    if (!beside.length) return;
+    const dismiss = undoToast(swapWords(name, beside), undefined, {
+      label: tr("Keep both"),
+      onClick: () => {
+        actions.swapAvailability([], beside);
+        const ids = new Set(beside.map((a) => a.id));
+        setUndoStack((u) => u.map((x) => (x === of ? { ...x, removed: x.removed.filter((a) => !ids.has(a.id)) } : x)));
+        haptic("tap");
+        dismiss();
+      },
+    });
+    swapSaid.current = dismiss;
   };
 
   /** Paints or erases one day, keeping Undo's books straight inside a stroke. */
@@ -148,6 +165,7 @@ function PaintInner({ spaceId, memberId, openRotas = false }: { spaceId: string 
       if (i >= 0) st.acc.added.splice(i, 1);
       else st.acc.removed.push(a);
     }
+    st.beside.push(...(step.beside ?? []));
     st.acc.added.push(...added);
     st.acc.days++;
     // Today's Timeline offers the buttons you use most and most lately first.
@@ -164,7 +182,10 @@ function PaintInner({ spaceId, memberId, openRotas = false }: { spaceId: string 
     const has = active && shownFor ? stampsOn(getState().availability, stamps, shownFor, day).stamps.includes(active) : false;
     const mode = tool.kind === "erase" ? "erase" : has ? "lift" : "paint";
     if (mode === "paint" && !active) return;
-    stroke.current = { mode, seen: new Set(), acc: { removed: [], added: [], days: 0 }, clashed: clashedNow() };
+    // The offer was about the days as they were then.
+    swapSaid.current?.();
+    swapSaid.current = null;
+    stroke.current = { mode, seen: new Set(), acc: { removed: [], added: [], days: 0 }, beside: [], clashed: clashedNow() };
     apply(day);
   };
   const end = () => {
@@ -173,11 +194,12 @@ function PaintInner({ spaceId, memberId, openRotas = false }: { spaceId: string 
     if (st && st.acc.days > 0) setUndoStack((u) => [...u.slice(-29), st.acc]);
     // A stroke over more than one day: the "Drag across days" tip is done (WCW-106).
     if (st && st.acc.days > 1) tipDone("paint-drag");
-    if (st && st.acc.days > 0) sayClash(st.clashed);
+    if (st && st.acc.days > 0 && !sayClash(st.clashed) && active) saySwap(active.name, st.beside, st.acc);
   };
   const undo = () => {
     const last = undoStack[undoStack.length - 1];
     if (!last) return;
+    swapSaid.current?.();
     actions.swapAvailability(last.added, last.removed);
     setUndoStack((u) => u.slice(0, -1));
     haptic("tap");

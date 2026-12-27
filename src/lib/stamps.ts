@@ -1,7 +1,9 @@
 "use client";
 import { useSyncExternalStore } from "react";
-import { cleanStamps, MAX_STAMPS, STARTER_STAMPS, type Stamp } from "./paint";
-import { activeLang, trc } from "./i18n";
+import { cleanStamps, MAX_STAMPS, STARTER_STAMPS, stampFor, type Stamp } from "./paint";
+import { activeLang, tr, trc } from "./i18n";
+import { fmtTimeRange } from "./dates";
+import type { AvailabilityEntry } from "./store";
 import { withUse, type Uses } from "./dayButtons";
 
 /** The starter buttons in the app's language (WCW-099); once saved, a button keeps its name. */
@@ -39,6 +41,12 @@ export function setStamps(list: Stamp[]) {
 export function saveStamp(s: Stamp) {
   const list = getStamps();
   setStamps(list.some((x) => x.id === s.id) ? list.map((x) => (x.id === s.id ? s : x)) : [...list, s]);
+}
+
+/** "Late instead of Early": what is said when a shift took another one's place without lying on it (WCW-252). */
+export function swapWords(name: string, beside: AvailabilityEntry[]): string {
+  const old = new Set(beside.map((a) => stampFor(a, getStamps())?.name ?? a.label ?? fmtTimeRange(a.start, a.end, true)));
+  return tr("{new} instead of {old}", { new: name, old: [...old].join(", ") });
 }
 
 export function deleteStamp(id: string) {

@@ -21,7 +21,7 @@ import { Fold } from "@/components/ui/Fold";
 import { glyph } from "@/components/ui/glyph";
 import { Tile, useUndoToast } from "@/components/ui/kit";
 import { hueFor } from "@/components/ui/spaceHue";
-import { fmtDayShort, fmtTime, fmtTimeRange, isoFromMs, stampParts } from "@/lib/dates";
+import { fmtDayShort, fmtDayTime, fmtTime, fmtTimeRange, isoFromMs, isPastNight, stampParts } from "@/lib/dates";
 import { nextQuarter, planIn } from "@/lib/plan";
 import type { Part, Together } from "@/lib/countdown";
 import { noteDaily } from "@/lib/funnel";
@@ -31,7 +31,7 @@ import { noteClash, useSeen } from "@/lib/clashSeen";
 import { changePlan } from "@/lib/savePlan";
 import { useStamps } from "@/lib/stamps";
 import { countStep } from "@/lib/togetherCount";
-import { getState, type Space, type State } from "@/lib/store";
+import { actions, getState, type Space, type State } from "@/lib/store";
 import { busyText } from "@/components/app/add/BookedNote";
 import { sharePlan } from "@/components/app/SharePlanButton";
 import { spaceLabel } from "@/lib/spaceName";
@@ -96,12 +96,14 @@ export function Countdown({ s, t, now }: { s: State; t: Together; now: number })
     return <NextRow at={t.start} label={tr("Next plan together")} when={t.event.title} time={`${untilWords(t.start, now)} · ${hours}`} space={t.space} href={`/app/calendar?date=${isoFromMs(t.start)}`} more={tr("Open plan")} />;
   }
   const start = Math.max(t.start, nextQuarter(now));
+  // A free weekend: "until 6:00" would be tomorrow morning (WCW-252).
+  const isLong = isPastNight(Math.max(t.start, now), t.end);
   return (
     <NextRow
       at={start}
       label={t.now ? tr("Free together now") : tr(NEXT_LABEL[t.part])}
-      when={t.now ? tr("Until {time}", { time: fmtTime(t.end) }) : untilWords(t.start, now)}
-      time={t.now ? undefined : fmtTimeRange(t.start, t.end)}
+      when={t.now ? tr("Until {time}", { time: isLong ? fmtDayTime(t.end, now) : fmtTime(t.end) }) : untilWords(t.start, now)}
+      time={t.now ? undefined : isLong ? `${fmtDayTime(t.start, t.start)} – ${fmtDayTime(t.end, t.start)}` : fmtTimeRange(t.start, t.end)}
       space={t.space}
       href="/app/find-time"
       more={tr("All free times")}
@@ -125,7 +127,8 @@ function useCard({ s, now, onFindTime }: { s: State; now: number; onFindTime?: b
   const stamps = useStamps();
   const c: Clash | undefined = clashes(s, now, seen)[0];
   if (!c) return null;
-  const at = (ms: number) => `${fmtDayShort(ms)}, ${fmtTime(ms)}`;
+  // The line breaks between the day and the hour, never inside the date.
+  const at = (ms: number) => [fmtDayShort(ms), fmtTime(ms)].map((x) => x.replace(/ /g, "\u00a0")).join(", ");
   // The card speaks of every space (WCW-252): which one is said when it isn't the one on show.
   const isElsewhere = c.space.id !== s.activeSpaceId && s.spaces.filter((x) => x.kind !== "personal").length > 1;
   const when = at(c.event.start) + (isElsewhere ? ` · ${spaceLabel(c.space)}` : "");
@@ -155,7 +158,7 @@ function useCard({ s, now, onFindTime }: { s: State; now: number; onFindTime?: b
             <HStack gap={2} wrap="wrap">
               {c.bestBet
                 ? <Button variant="primary" label={tr("Move it")} icon={<Icon icon={glyph("calendarCheck")} />} onClick={move} />
-                : !onFindTime && <Button variant="primary" label={tr("Find time")} href="/app/find-time" />}
+                : !onFindTime && <Button variant="primary" label={tr("Find time")} href={`/app/find-time?from=${isoFromMs(c.event.start)}`} onClick={() => actions.setActiveSpace(c.space.id)} />}
               <Button variant="secondary" label={tr("Keep as is")} onClick={keep} />
             </HStack>
           </VStack>

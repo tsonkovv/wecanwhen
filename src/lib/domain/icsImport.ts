@@ -8,9 +8,10 @@
  *
  * Handles folded lines, UTC / named-zone / floating times, DURATION, EXDATE,
  * moved instances (RECURRENCE-ID) and the common repeat rules: DAILY, WEEKLY
- * (BYDAY), MONTHLY (BYMONTHDAY or BYDAY like 2MO / -1FR) and YEARLY, with
- * INTERVAL, COUNT and UNTIL. A rule it doesn't understand keeps only its first
- * time and is counted as "unsupported". No framework imports.
+ * (BYDAY), MONTHLY (BYMONTHDAY, or BYDAY like 2MO / -1FR or with BYSETPOS) and
+ * YEARLY, with BYMONTH, INTERVAL, COUNT and UNTIL. A rule it doesn't understand
+ * keeps only its first time, is counted as "unsupported", and the days it may
+ * fall on are named as not read. No framework imports.
  */
 
 export interface BusyInterval {
@@ -227,6 +228,8 @@ interface Rule {
   until?: number; // instant
   byDay?: { n: number; wd: number }[]; // n = 0 means every such weekday
   byMonthDay?: number[];
+  byMonth?: number[];
+  setPos?: number[]; // which of the days found in a month: 2 = the second, -1 = the last
   wkst?: number; // week start, 0 = Monday (default) … 6 = Sunday
 }
 
@@ -238,7 +241,7 @@ function parseRule(v: string, zone: Zone): Rule | "unsupported" {
   }
   const freq = parts.FREQ;
   if (freq !== "DAILY" && freq !== "WEEKLY" && freq !== "MONTHLY" && freq !== "YEARLY") return "unsupported";
-  const known = new Set(["FREQ", "INTERVAL", "COUNT", "UNTIL", "BYDAY", "BYMONTHDAY", "WKST"]);
+  const known = new Set(["FREQ", "INTERVAL", "COUNT", "UNTIL", "BYDAY", "BYMONTHDAY", "BYMONTH", "BYSETPOS", "WKST"]);
   if (Object.keys(parts).some((k) => !known.has(k))) return "unsupported";
   const rule: Rule = { freq, interval: Math.max(1, parseInt(parts.INTERVAL ?? "1", 10) || 1) };
   if (parts.COUNT) rule.count = Math.max(0, parseInt(parts.COUNT, 10) || 0);
@@ -255,9 +258,13 @@ function parseRule(v: string, zone: Zone): Rule | "unsupported" {
       if (!m) return "unsupported";
       days.push({ n: m[1] ? parseInt(m[1], 10) : 0, wd: WEEKDAYS.indexOf(m[2]) });
     }
-    if (freq !== "MONTHLY" && days.some((x) => x.n !== 0)) return "unsupported";
-    if (freq === "YEARLY") return "unsupported";
+    const isInMonths = freq === "MONTHLY" || (freq === "YEARLY" && !!parts.BYMONTH);
+    if (!isInMonths && (freq === "YEARLY" || days.some((x) => x.n !== 0))) return "unsupported";
     rule.byDay = days;
+  }
+  if (parts.BYMONTH) {
+    rule.byMonth = parts.BYMONTH.split(",").map(Number).sort((a, b) => a - b);
+    if (rule.byMonth.some((x) => !Number.isInteger(x) || x < 1 || x > 12)) return "unsupported";
   }
   if (parts.WKST) {
     const w = WEEKDAYS.indexOf(parts.WKST);
@@ -265,13 +272,30 @@ function parseRule(v: string, zone: Zone): Rule | "unsupported" {
     rule.wkst = w;
   }
   if (parts.BYMONTHDAY) {
-    if (freq !== "MONTHLY") return "unsupported";
+    if (freq !== "MONTHLY" && freq !== "YEARLY") return "unsupported";
     const ds = parts.BYMONTHDAY.split(",").map((x) => parseInt(x, 10));
     if (ds.some((x) => !x || Math.abs(x) > 31)) return "unsupported";
     rule.byMonthDay = ds;
   }
   if (rule.byDay && rule.byMonthDay) return "unsupported";
+  // "The first Friday" is often written as "Fridays, number 1 of them" (WCW-252). In a year it counts over all its months.
+  if (parts.BYSETPOS) {
+    const pos = parts.BYSETPOS.split(",").map(Number);
+    if (pos.some((x) => !Number.isInteger(x) || !x) || !(rule.byDay || rule.byMonthDay) || !(freq === "MONTHLY" || (freq === "YEARLY" && rule.byMonth?.length === 1))) return "unsupported";
+    rule.setPos = pos;
+  }
   return rule;
+}
+
+/**
+ * The days a repeat that can't be read may fall on, between two day numbers (WCW-252): its weekdays when it names some,
+ * else every day, up to the end it gives. Nobody is free then as far as the file says.
+ */
+function maybeDays(v: string, zone: Zone, from: number, to: number): number[] {
+  const wds = [...(/BYDAY=([^;]*)/i.exec(v)?.[1] ?? "").toUpperCase().matchAll(/(MO|TU|WE|TH|FR|SA|SU)/g)].map((x) => WEEKDAYS.indexOf(x[1]));
+  const u = parseCivil(/UNTIL=([^;]*)/i.exec(v)?.[1] ?? "");
+  const last = u ? Math.min(to, Math.floor(toInstant(u.t, u.utc ? { kind: "utc" } : zone) / DAY) + 1) : to;
+  return Array.from({ length: Math.max(0, last - from + 1) }, (_, i) => from + i).filter((d) => !wds.length || wds.includes(weekdayOf(d)));
 }
 
 /** Days (as day numbers) of one month that match a MONTHLY rule. */
@@ -294,7 +318,9 @@ function monthDays(y: number, m: number, rule: Rule, startDay: number): number[]
       if (day >= 1 && day <= dim) out.push(day); // 31st in a 30-day month: skipped, as RFC 5545 says
     }
   }
-  return [...new Set(out)].sort((a, b) => a - b).map((d) => civilDay(y, m, d));
+  const days = [...new Set(out)].sort((a, b) => a - b);
+  const at = rule.setPos?.map((n) => days[n > 0 ? n - 1 : days.length + n]);
+  return (at ? days.filter((d) => at.includes(d)) : days).map((d) => civilDay(y, m, d));
 }
 
 /**
@@ -307,7 +333,7 @@ function eachDay(rule: Rule, start: CivilTime, emit: (dayNum: number) => boolean
   // Without COUNT, whole periods before the range can be jumped over (an old daily
   // series would otherwise use up the step limit before reaching today).
   const jump = rule.count === undefined && skipToDay > d0 + 400 ? skipToDay - 400 - d0 : 0;
-  const go = (day: number) => (day < d0 ? true : emit(day));
+  const go = (day: number) => (day < d0 || (rule.byMonth && !rule.byMonth.includes(fromDayNumber(day).m)) ? true : emit(day));
   if (rule.freq === "DAILY") {
     for (let day = d0 + Math.floor(jump / rule.interval) * rule.interval; steps < MAX_STEPS; day += rule.interval, steps++) {
       if (rule.byDay && !rule.byDay.some((x) => x.wd === weekdayOf(day))) continue;
@@ -333,8 +359,8 @@ function eachDay(rule: Rule, start: CivilTime, emit: (dayNum: number) => boolean
     }
   } else {
     for (let y = start.y; steps < MAX_STEPS; y += rule.interval, steps++) {
-      if (start.d > daysInMonth(y, start.m)) continue; // 29 Feb in a non-leap year
-      if (!go(civilDay(y, start.m, start.d))) return;
+      // 29 Feb in a non-leap year is no day of that month
+      for (const m of rule.byMonth ?? (rule.byMonthDay ? Array.from({ length: 12 }, (_, i) => i + 1) : [start.m])) for (const day of monthDays(y, m, rule, start.d)) if (!go(day)) return;
     }
   }
 }
@@ -363,7 +389,7 @@ export interface IcsReadResult {
   series: { busy: number; tentative: number; free: number; allDay: number };
   cancelled: number;
   unreadable: Record<IcsUnreadable, number>;
-  /** Times in the range that something starts, but not until when: whoever it is about isn't free then as far as we know (WCW-252). */
+  /** Times in the range that something may be on: its end, or the days it comes back, couldn't be read. Nobody is free then as far as we know (WCW-252). */
   unread: BusyInterval[];
   /** Repeating events whose rule wasn't understood (only their first time was used). */
   unsupportedRepeats: number;
@@ -482,12 +508,13 @@ export function readIcs(text: string, rangeStart: number, rangeEnd: number, opts
     const isOverride = !!first(e, "RECURRENCE-ID");
     const rr = isOverride ? undefined : first(e, "RRULE");
     let put = false;
+    const startOn = (dayNum: number) => {
+      const { y, m, d } = fromDayNumber(dayNum);
+      return toInstant(allDay ? { y, m, d, hh: 0, mm: 0, ss: 0 } : { ...start.t, y, m, d }, zone);
+    };
+    const endOf = (s: number, dayNum: number) => (allDay ? startOn(dayNum + days) : s + duration!);
     const add = (s: number, dayNum: number, original: number) => {
-      let end: number;
-      if (allDay) {
-        const { y, m, d } = fromDayNumber(dayNum + days);
-        end = toInstant({ y, m, d, hh: 0, mm: 0, ss: 0 }, zone);
-      } else end = s + duration!;
+      const end = endOf(s, dayNum);
       if (end > rangeStart && s < rangeEnd && unread) result.unread.push({ start: Math.max(s, rangeStart), end: Math.min(end, rangeEnd) });
       else if (end > rangeStart && s < rangeEnd) {
         result.instances.push({ start: Math.max(s, rangeStart), end: Math.min(end, rangeEnd), show, allDay, key: `${uid}|${original}` });
@@ -498,7 +525,13 @@ export function readIcs(text: string, rangeStart: number, rangeEnd: number, opts
     const rule = rr ? parseRule(rr.value, zone) : undefined;
     const d0 = civilDay(start.t.y, start.t.m, start.t.d);
     if (!rule || rule === "unsupported") {
-      if (rule === "unsupported") result.unsupportedRepeats++;
+      if (rule === "unsupported") {
+        result.unsupportedRepeats++;
+        for (const day of maybeDays(rr!.value, zone, Math.max(d0 + 1, Math.floor(rangeStart / DAY) - 1), Math.floor(rangeEnd / DAY) + 1)) {
+          const s = startOn(day), end = endOf(s, day);
+          if (end > rangeStart && s < rangeEnd) result.unread.push({ start: Math.max(s, rangeStart), end: Math.min(end, rangeEnd) });
+        }
+      }
       // A moved instance keeps the key of the time it replaced, so a re-import matches it.
       const rid = isOverride ? first(e, "RECURRENCE-ID")! : null;
       const rc = rid ? parseCivil(rid.value) : null;
@@ -513,20 +546,23 @@ export function readIcs(text: string, rangeStart: number, rangeEnd: number, opts
         }
       }
       const moved = overridden.get(uid) || new Set<number>();
-      let n = 0;
+      let n = 0, last = startMs;
       let ended = false;
       eachDay(rule, start.t, (dayNum) => {
-        const { y, m, d } = fromDayNumber(dayNum);
-        const s = toInstant(allDay ? { y, m, d, hh: 0, mm: 0, ss: 0 } : { ...start.t, y, m, d }, zone);
+        const s = startOn(dayNum);
         if (rule.until !== undefined && s > rule.until) return (ended = true), false;
         if (rule.count !== undefined && n >= rule.count) return (ended = true), false;
         n++;
+        last = s;
         if (s >= rangeEnd) return (ended = true), false;
         if (skip.has(s) || skip.has(dayNum) || moved.has(s) || moved.has(dayNum)) return true;
         add(s, dayNum, s);
         return true;
       }, Math.floor(rangeStart / DAY));
-      if (!ended) result.capped++;
+      if (!ended) {
+        result.capped++;
+        if (last < rangeEnd) result.unread.push({ start: Math.max(last, rangeStart), end: rangeEnd });
+      }
     }
     if (put) {
       if (allDay) result.series.allDay++;

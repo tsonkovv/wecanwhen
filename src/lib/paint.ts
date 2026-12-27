@@ -151,19 +151,24 @@ export interface PaintStep {
   /** Entries to take away (kept whole, so Undo can put them back with their ids). */
   remove: AvailabilityEntry[];
   add: NewEntry[];
+  /** Of `remove`: shifts whose hours are not touched, taken away as a swap. Said, so that both can be kept (WCW-252). */
+  beside?: AvailabilityEntry[];
 }
+
+/** Less than this between two shifts and nobody works both. Early and Night on one date is a day with two shifts. */
+export const REST_MS = 8 * 3_600_000;
 
 /**
  * Paint `stamp` on `day` for every target (null = erase the whole day). Things stack:
  * painting adds the stamp beside what the day already holds, and only takes away what
  * it clashes with in time. A busy stamp inside a free stretch stacks too (a day off
  * with the gym at 20:00); anything else it overlaps is replaced (Early over Late's
- * hours, Off over a shift). A shift takes another shift's place also where they don't
- * overlap: Late for Early is a swap, nobody works both (WCW-252). Returns null when nothing would change, so dragging back
- * over a painted day does nothing and costs nothing.
+ * hours, Off over a shift). A shift also takes the place of another one that ends or
+ * starts close to it: Late for Early is a swap, nobody works both (WCW-252). Returns null
+ * when nothing would change, so dragging back over a painted day does nothing and costs nothing.
  */
 export function paintDay(entries: AvailabilityEntry[], targets: Target[], day: string, stamp: Stamp | null): PaintStep | null {
-  const remove: AvailabilityEntry[] = [];
+  const remove: AvailabilityEntry[] = [], beside: AvailabilityEntry[] = [];
   const add: NewEntry[] = [];
   for (const t of targets) {
     const have = startingOn(entries, t, day);
@@ -172,10 +177,12 @@ export function paintDay(entries: AvailabilityEntry[], targets: Target[], day: s
     if (!want) continue;
     if (have.some((a) => a.status === want.status && a.start === want.start && a.end === want.end)) continue;
     const isInTheWay = (a: AvailabilityEntry) => a.start < want.end && a.end > want.start && !(a.status === "free" && want.status === "busy");
-    remove.push(...have.filter((a) => isInTheWay(a) || (isLongBusy(a) && isLongBusy(want))));
+    const isSwapped = (a: AvailabilityEntry) => !isInTheWay(a) && isLongBusy(a) && isLongBusy(want) && a.start < want.end + REST_MS && a.end > want.start - REST_MS;
+    beside.push(...have.filter(isSwapped));
+    remove.push(...have.filter((a) => isInTheWay(a) || isSwapped(a)));
     add.push(want);
   }
-  return remove.length || add.length ? { remove, add } : null;
+  return remove.length || add.length ? { remove, add, beside } : null;
 }
 
 /** Takes just one stamp off a day (tap it again), leaving the rest of what's painted there. */

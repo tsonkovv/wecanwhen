@@ -145,12 +145,12 @@ describe("repeating by hand with a rota saved (WCW-252)", () => {
   it("a swapped day isn't copied, stays where it is, and later days that differ are counted before they are replaced", () => {
     let list = painted(days);
     // Swapped in this cycle and in the next one.
-    for (const d of ["2027-05-18", "2027-05-21"]) list = run(list, paintDay(list, [me], d, night));
+    for (const d of ["2027-05-18", "2027-05-21"]) list = run(list, paintDay(list, [me], d, late));
     const saved = savedCycle(rota, stamps, "2027-05-17")!;
     const step = repeatPattern(list, stamps, [me], saved.start, 4, 12, saved.days);
     expect(daysReplaced(step)).toBe(1);
     const out = run(list, step);
-    expect(["2027-05-18", "2027-05-21", "2027-05-22"].map((d) => (stampOn(out, stamps, me, d) as Stamp).id)).toEqual(["n", "e", "e"]);
+    expect(["2027-05-18", "2027-05-21", "2027-05-22"].map((d) => (stampOn(out, stamps, me, d) as Stamp).id)).toEqual(["l", "e", "e"]);
     // Without it, the swap went into every cycle after it.
     expect(daysReplaced(repeatPattern(list, stamps, [me], "2027-05-17", 4, 12))).toBe(3);
     expect(daysReplaced(null)).toBe(0);
@@ -158,12 +158,18 @@ describe("repeating by hand with a rota saved (WCW-252)", () => {
 });
 
 describe("stacking (several things on one day)", () => {
-  it("a shift takes another shift's place, also beside it; short things stay (WCW-252)", () => {
+  it("a shift takes the place of one close to it, and says so; short things and a night after an early stay (WCW-252)", () => {
     const vet: AvailabilityEntry = { id: "vet", spaceId: "s", memberId: "me", status: "busy", ...intervalFrom("2027-05-17", "15:00", "16:30") };
     let list = run([vet], paintDay([vet], [me], "2027-05-17", early));
     expect(list).toHaveLength(2);
-    list = run(list, paintDay(list, [me], "2027-05-17", night));
-    expect(list.map(show)).toEqual(["s 2027-05-17 15:00-2027-05-17 16:30 busy", "s 2027-05-17 22:00-2027-05-18 06:00 busy"]);
+    const swap = paintDay(list, [me], "2027-05-17", { ...late, from: "16:30", to: "22:30" })!;
+    expect(swap.beside!.map(show)).toEqual(["s 2027-05-17 06:00-2027-05-17 14:00 busy"]);
+    expect(run(list, swap).map(show)).toEqual(["s 2027-05-17 15:00-2027-05-17 16:30 busy", "s 2027-05-17 16:30-2027-05-17 22:30 busy"]);
+    // Early, and the same evening the first Night: eight hours between them, a day with two shifts.
+    const both = paintDay(list, [me], "2027-05-17", night)!;
+    expect([both.remove, both.beside]).toEqual([[], []]);
+    // Hours that overlap are no swap to ask about: only one of them can be true.
+    expect(paintDay(list, [me], "2027-05-17", { ...early, from: "08:00", to: "16:00" })!.beside).toEqual([]);
   });
 
   it("adds beside what doesn't clash, and a busy thing inside a free day stacks", () => {

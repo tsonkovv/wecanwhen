@@ -219,7 +219,7 @@ function FindTime({ carried }: { carried: { from: string | null; best: number | 
         {keyOf(w) === bestKey && <span className="golden-tag"><Badge variant="success" label={tr("Golden hour")} /></span>}
         <HStack justify="between" vAlign="center" gap={2}>
           <CheckboxInput
-            label={`${fmtDayShort(w.start)} · ${fmtTimeRange(w.start, w.end, true)}`}
+            label={`${fmtDayShort(w.start).replace(/ /g, "\u00a0")}\u00a0· ${fmtTimeRange(w.start, w.end, true)}`}
             description={`${fmtHours(w.end - w.start)}${unknownNote(s, space.id, w)}${g && g.score > 0 ? ` · ${tr("Best start {time}", { time: fmtTime(g.at) })}` : ""}`}
             value={isPicked(w)}
             onChange={(on) => setPick(w, on)}

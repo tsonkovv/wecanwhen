@@ -49,7 +49,7 @@ import { BuyAgain } from "./BuyAgain";
 import { Form } from "./Form";
 import { ideaFor, ideaUsed } from "@/lib/keptIdea";
 import { busyDuring, plansDuring } from "@/lib/plan";
-import { addPlan, changePlan } from "@/lib/savePlan";
+import { addPlan, answersAt, changePlan } from "@/lib/savePlan";
 import { ReminderForm } from "@/components/app/remind/ReminderForm";
 import { ChipRow, ChipStrip, IdeaRows, QtyPicker, SpaceChoice } from "./Chips";
 import { CategoryRow } from "./CategoryRow";
@@ -195,8 +195,8 @@ function EventForm({ s, opts, onDone }: FormProps) {
   const over = useMemo(() => {
     if (allDay || early) return { plans: [], busy: [] };
     const iv = moved ?? intervalFrom(date, from, to);
-    return { plans: plansDuring(s, spaceId, iv.start, iv.end, opts.eventId), busy: busyDuring(s, spaceId, iv.start, iv.end, editing?.rsvp) };
-  }, [s, spaceId, date, from, to, allDay, early, moved, opts.eventId, editing?.rsvp]);
+    return { plans: plansDuring(s, spaceId, iv.start, iv.end, opts.eventId), busy: busyDuring(s, spaceId, iv.start, iv.end, editing && answersAt(editing, iv)) };
+  }, [s, spaceId, date, from, to, allDay, early, moved, opts.eventId, editing]);
 
   const type = (v: string) => {
     const next = editing ? q : parseQuickPlan(v, today, now);

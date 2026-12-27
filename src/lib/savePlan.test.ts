@@ -3,7 +3,7 @@ import { getSeen } from "./clashSeen";
 import { addDays, atLocal, todayISO } from "./dates";
 import { busyDuring } from "./plan";
 import { clashes } from "./rescue";
-import { addPlan, changePlan } from "./savePlan";
+import { addPlan, answersAt, changePlan } from "./savePlan";
 import { actions, emptyState, getState, replaceState, type CalEvent } from "./store";
 
 // One way to save a plan, whichever form it comes from (WCW-252).
@@ -64,6 +64,21 @@ describe("a plan at another time", () => {
     const r = changePlan(before, { ...before, start: at("18:00"), end: at("20:00") });
     expect(r.moved).toBe(true);
     expect(saved(id).rsvp).toEqual({ me: "going" });
+    r.undo();
+    expect(saved(id)).toEqual(before);
+  });
+  it("asks whoever couldn't come at the old time again, me too", () => {
+    const id = addPlan(plan("19:00", "21:00"));
+    actions.answerEvent(id, "me", "no");
+    actions.answerEvent(id, sam, "no");
+    busy(sam, "15:00", "17:00");
+    const before = saved(id), late = { start: at("16:00"), end: at("18:00") };
+    expect([answersAt(before, before), answersAt(before, late)]).toEqual([before.rsvp, undefined]);
+    // Sam is busy then: said before it is saved, so it is no news after.
+    expect(busyDuring(getState(), spaceId, late.start, late.end, answersAt(before, late)).map((b) => b.memberId)).toEqual([sam]);
+    const r = changePlan(before, { ...before, ...late });
+    expect(saved(id).rsvp).toBeUndefined();
+    expect(news()).toEqual([]);
     r.undo();
     expect(saved(id)).toEqual(before);
   });

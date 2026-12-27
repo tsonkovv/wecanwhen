@@ -190,6 +190,16 @@ describe("days that may be called free", () => {
     expect(all.filter((d) => !p.freeDays.includes(d))).toEqual(["2027-05-11", "2027-05-18", "2027-05-25", "2027-06-01"]);
   });
 
+  it("a calendar: not the days a repeat that can't be read may fall on", () => {
+    const left = (rule: string, start = "20270511T070000Z") => { const p = previewIcs(ics([`DTSTART:${start}`, "DURATION:PT1H", rule]), win); return [p.unsupported, ...all.filter((d) => !p.freeDays.includes(d)).map((d) => d.slice(5))]; };
+    // Only on Tuesdays and Fridays, whatever the rest says; the first one is read.
+    expect(left("RRULE:FREQ=WEEKLY;BYDAY=TU,FR;BYHOUR=7,18")).toEqual([1, "05-14", "05-18", "05-21", "05-25", "05-28", "06-01", "06-04"]);
+    // Nothing says which days, but it ends.
+    expect(left("RRULE:FREQ=DAILY;BYHOUR=7,18;UNTIL=20270514T230000Z")).toEqual([1, "05-12", "05-13", "05-14", "05-15"]);
+    expect(left("RRULE:FREQ=HOURLY;UNTIL=20270401T000000Z", "20270301T070000Z")).toEqual([1]);
+    expect(left("RRULE:FREQ=MONTHLY;BYDAY=FR;BYSETPOS=1", "20270507T070000Z")).toEqual([0]);
+  });
+
   it("a rota: from its first row to its last, days off too, and not the row without a time", () => {
     const p = previewCsv("date,start,end,type\n2027-05-11,06:00,14:00,early\n2027-05-12,,,off\n2027-05-13,,,\n2027-05-15,14:00,22:00,late\n2027-05-16,,,off\n", win);
     if ("status" in p) throw new Error("not read");

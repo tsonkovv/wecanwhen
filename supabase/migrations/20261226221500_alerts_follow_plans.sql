@@ -28,7 +28,8 @@ language sql stable set search_path = '' as $$
 $$;
 revoke execute on function private.is_night_shift(timestamptz, timestamptz, text) from public, anon, authenticated;
 
--- The next time from 12 hours to a week ahead when everybody in the space is free for two hours: marked free,
+-- The next time that begins from 12 hours to a week ahead (one that runs already is no news) and for which
+-- everybody in the space is free for two hours: marked free,
 -- not marked busy, without a to-do at that time (one hour unless it says how long; private ones are not looked
 -- at), not asleep after a night shift (7 hours, RECOVERY_MS) and without a plan in this space that somebody
 -- still comes to. Null when there is none. Plans in other spaces are not looked at: an alert must not

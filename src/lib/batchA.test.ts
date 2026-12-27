@@ -105,6 +105,13 @@ describe("rescue a plan a shift killed", () => {
     expect(bet([entry("me", "2026-12-22", "08:00", "14:00", "busy"), ...both("2026-12-22"), ...later], brunch)).toBeNull();
   });
 
+  it("suggests a time for somebody who said they can't, too: another time asks everybody again (WCW-252)", () => {
+    const ev: CalEvent = { ...dinner, rsvp: { p: "no" } };
+    const list = [entry("me", "2026-12-24", "12:00", "20:00", "busy"), entry("me", "2026-12-24", "20:00", "23:00", "free"), entry("p", "2026-12-24", "19:00", "23:00", "busy")];
+    // Kim is busy all evening: the next day both are free, and only without such a day the evening for the others.
+    expect(bestBetFor(state([...list, ...both("2026-12-26")], [ev]), space, ev, now)?.start).toBe(atLocal("2026-12-26", "19:00"));
+  });
+
   it("busy hours that were known when the plan was saved are no news, more of them are (WCW-252)", () => {
     const known = entry("p", "2026-12-24", "12:00", "20:00", "busy");
     const seen = new Set([busyKey(dinner, { memberId: "p", start: known.start, end: known.end })]);

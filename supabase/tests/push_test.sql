@@ -120,16 +120,17 @@ select pg_temp.check('plan soon: not for people who said they can''t',
   (select count(*) from private.push_queue where kind = 'plan_soon' and ref like (select ev2::text from ids) || ':%') = 1);
 select private.push_scan();
 select pg_temp.check('scanning again queues nothing twice', (select count(*) from private.push_queue where kind = 'plan_soon') = 3);
--- A plan that moves (WCW-252): what waits says the new hour, and one announced already is announced again.
+-- A plan that moves (WCW-252): what waits says the new hour, and one announced already is announced again. Ben moves
+-- it, so his "can't" is gone and he hears of it too.
 update public.events set starts_at = now() + interval '30 minutes' where id = (select ev2 from ids);
 select private.push_scan();
-select pg_temp.check('plan soon: a moved plan waits with its new hour, once',
-  (select count(*) = 1 and min(at) = now() + interval '30 minutes' from private.push_queue where kind = 'plan_soon' and ref like (select ev2::text from ids) || ':%'));
+select pg_temp.check('plan soon: a moved plan waits with its new hour, once for each',
+  (select count(*) = 2 and count(distinct user_id) = 2 and max(at) = min(at) and min(at) = now() + interval '30 minutes' from private.push_queue where kind = 'plan_soon' and ref like (select ev2::text from ids) || ':%'));
 update private.push_queue set done_at = now() where kind = 'plan_soon' and ref like (select ev2::text from ids) || ':%';
 update public.events set starts_at = now() + interval '55 minutes' where id = (select ev2 from ids);
 select private.push_scan();
 select pg_temp.check('plan soon: moved after it was announced, it is announced again',
-  (select count(*) from private.push_queue where kind = 'plan_soon' and done_at is null and ref like (select ev2::text from ids) || ':%') = 1);
+  (select count(*) from private.push_queue where kind = 'plan_soon' and done_at is null and ref like (select ev2::text from ids) || ':%') = 2);
 update public.events set starts_at = now() + interval '3 hours', ends_at = now() + interval '4 hours' where id = (select ev2 from ids);
 select private.push_scan();
 select pg_temp.check('plan soon: moved to later, nothing waits for the old hour',

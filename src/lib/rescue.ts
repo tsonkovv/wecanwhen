@@ -27,11 +27,16 @@ const EVENING = "17:00";
  * A time like the plan's own when everyone is free for its length (WCW-252): the same day, up to three hours earlier
  * or later, and for an evening plan any later time that evening. Then the same clock time on another day, then one
  * near it. Nothing alike says nothing: "Sat 18:00" for a Tuesday brunch was only the first free hours there were.
+ * Another time asks everybody again, so a time for all of them comes first; without one, those who didn't say they can't.
  */
 export function bestBetFor(s: State, space: Space, ev: CalEvent, now: number): { start: number; end: number } | null {
-  const len = ev.end - ev.start;
-  const going = space.members.filter((m) => ev.rsvp?.[m.id] !== "no").map((m) => m.id);
+  const all = space.members.map((m) => m.id), coming = all.filter((id) => ev.rsvp?.[id] !== "no");
+  return betFor(s, space, ev, now, all) ?? (coming.length < all.length ? betFor(s, space, ev, now, coming) : null);
+}
+
+function betFor(s: State, space: Space, ev: CalEvent, now: number, going: string[]): { start: number; end: number } | null {
   if (going.length < 2) return null;
+  const len = ev.end - ev.start;
   const from = nextQuarter(now), day = isoFromMs(ev.start), clock = hhmmFromMs(ev.start);
   // The plan itself is in the calendar at its old time: it doesn't stand in its own way (WCW-247).
   const windows = sharedWindows(s, space, { from, to: from + RESCUE_DAYS * 86_400_000, minMs: len, members: going, exceptId: ev.id });

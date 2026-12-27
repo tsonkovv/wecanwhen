@@ -134,8 +134,17 @@ describe("parseIcsBusy: repeating events", () => {
     expect(rule("SU").map((s) => s.slice(0, 10))).toEqual(["2027-05-04", "2027-05-16", "2027-05-18", "2027-05-30"]);
   });
 
+  it("reads the first Friday, the last working day and a day of a named month (WCW-252)", () => {
+    const year = (...rules: string[]) => busy(cal(ev("UID:1", "DTSTART:20270108T080000Z", "DTEND:20270108T090000Z", ...rules)), utc("2027-01-01T00:00:00Z"), utc("2029-01-01T00:00:00Z")).busy.map((b) => new Date(b.start).toISOString().slice(0, 10));
+    expect(year("RRULE:FREQ=MONTHLY;BYDAY=FR;BYSETPOS=2;COUNT=3")).toEqual(["2027-01-08", "2027-02-12", "2027-03-12"]);
+    expect(year("RRULE:FREQ=MONTHLY;BYDAY=MO,TU,WE,TH,FR;BYSETPOS=-1;UNTIL=20270401T000000Z").slice(-3)).toEqual(["2027-01-29", "2027-02-26", "2027-03-31"]);
+    expect(year("RRULE:FREQ=YEARLY;BYMONTH=5,10;BYDAY=-1SU")).toEqual(["2027-05-30", "2027-10-31", "2028-05-28", "2028-10-29"]);
+    expect(year("RRULE:FREQ=YEARLY;BYMONTH=1;BYMONTHDAY=8")).toEqual(["2027-01-08", "2028-01-08"]);
+    expect(year("RRULE:FREQ=WEEKLY;BYMONTH=1;BYDAY=FR;UNTIL=20271231T000000Z")).toEqual(["2027-01-08", "2027-01-15", "2027-01-22", "2027-01-29"]);
+  });
+
   it("an unknown rule keeps the first time and is counted", () => {
-    const r = busy(cal(ev("UID:1", "DTSTART:20270510T060000Z", "DTEND:20270510T070000Z", "RRULE:FREQ=MONTHLY;BYSETPOS=-1;BYDAY=MO,TU")));
+    const r = busy(cal(ev("UID:1", "DTSTART:20270510T060000Z", "DTEND:20270510T070000Z", "RRULE:FREQ=MONTHLY;BYDAY=MO,TU;BYHOUR=6,18")));
     expect(r.busy).toHaveLength(1);
     expect(r.unsupportedRepeats).toBe(1);
   });

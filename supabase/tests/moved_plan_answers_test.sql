@@ -1,4 +1,4 @@
--- WCW-252: a plan at another time asks again (events_moved). The mover's own answer stands, the others' are taken off
+-- WCW-252: a plan at another time asks again (events_moved). The mover's own yes or maybe stands, all the others are taken off
 -- whichever app version moved it, and come back when it returns to the time they were given for (Undo). Same
 -- conventions as rls_test.sql: one transaction that always aborts, ends with "ALL PASSED (n checks)" or
 -- "FAILED: <name>". Fictional users only.
@@ -93,18 +93,67 @@ select pg_temp.check('back at its old time, the old answers stand again', pg_tem
 update public.events set starts_at = pg_temp.at_hour(12), ends_at = pg_temp.at_hour(13) where id = (select ev from ids);
 reset role;
 select pg_temp.act_as('00000000-0000-0000-0000-0000000000b7');
-insert into public.event_responses (space_id, event_id, member_id, answer) select home, ev, ben_m, 'no' from ids;
-select pg_temp.check('he can answer the new time', pg_temp.said((select ev from ids)) = 'Ana going, Ben no');
+insert into public.event_responses (space_id, event_id, member_id, answer) select home, ev, ben_m, 'maybe' from ids;
+select pg_temp.check('he can answer the new time', pg_temp.said((select ev from ids)) = 'Ana going, Ben maybe');
 update public.events set ends_at = pg_temp.at_hour(14) where id = (select ev from ids);
-select pg_temp.check('a new end is another time too, and now his answer stands', pg_temp.said((select ev from ids)) = 'Ben no');
+select pg_temp.check('a new end is another time too, and now his answer stands', pg_temp.said((select ev from ids)) = 'Ben maybe');
 update public.events set starts_at = pg_temp.at_hour(18), ends_at = pg_temp.at_hour(20) where id = (select ev from ids);
-select pg_temp.check('an answer from two moves ago doesn''t come back', pg_temp.said((select ev from ids)) = 'Ben no');
+select pg_temp.check('an answer from two moves ago doesn''t come back', pg_temp.said((select ev from ids)) = 'Ben maybe');
+reset role;
+
+-- "Can't" was said to the old time, also by the person who moves it now
+select pg_temp.act_as('00000000-0000-0000-0000-0000000000b7');
+update public.event_responses set answer = 'no' where event_id = (select ev2 from ids);
+update public.events set starts_at = pg_temp.at_hour(15), ends_at = pg_temp.at_hour(16) where id = (select ev2 from ids);
+select pg_temp.check('who moves a plan they can''t make is asked again too', pg_temp.said((select ev2 from ids)) = '-');
+update public.events set starts_at = pg_temp.at_hour(10), ends_at = pg_temp.at_hour(11) where id = (select ev2 from ids);
+select pg_temp.check('and Undo brings that back as well', pg_temp.said((select ev2 from ids)) = 'Ben no');
+reset role;
+
+-- The alert about an answer goes out once: not again because of Undo, and still if it hadn't gone out yet
+insert into public.push_subscriptions (user_id, endpoint, p256dh, auth)
+  values ('00000000-0000-0000-0000-0000000000a7', 'https://push.test.invalid/ana', repeat('k', 88), repeat('a', 22));
+create or replace function pg_temp.waiting() returns text language sql security definer as $$
+  select coalesce(string_agg(q.detail, ', ' order by q.detail), '-') from private.push_queue q where q.kind = 'whos_in' and q.done_at is null
+$$;
+create or replace function pg_temp.move(p uuid, h int) returns void language sql as $$
+  update public.events set starts_at = pg_temp.at_hour(h), ends_at = pg_temp.at_hour(h + 1) where id = p
+$$;
+grant execute on function pg_temp.waiting() to authenticated;
+select pg_temp.act_as('00000000-0000-0000-0000-0000000000b7');
+update public.event_responses set answer = 'going' where event_id = (select ev2 from ids);
+select pg_temp.check('Ana hears that he is going', pg_temp.waiting() = 'Ben is going');
+reset role;
+select pg_temp.act_as('00000000-0000-0000-0000-0000000000a7');
+select pg_temp.move((select ev2 from ids), 12);
+select pg_temp.check('not once the plan is at another time', pg_temp.waiting() = '-');
+select pg_temp.move((select ev2 from ids), 10);
+reset role;
+select pg_temp.act_as('00000000-0000-0000-0000-0000000000b7');
+select pg_temp.move((select ev2 from ids), 12);
+select pg_temp.move((select ev2 from ids), 10);
+select pg_temp.check('the mover''s own answer never moved', pg_temp.said((select ev2 from ids)) = 'Ben going');
+reset role;
+-- Sam's answer, given by Ben: heard once
+insert into public.event_responses (space_id, event_id, member_id, answer) select home, ev2, sam_m, 'going' from ids;
+delete from private.push_queue;
+select pg_temp.act_as('00000000-0000-0000-0000-0000000000b7');
+update public.event_responses set answer = 'maybe' where event_id = (select ev2 from ids) and member_id = (select sam_m from ids);
+select pg_temp.move((select ev2 from ids), 12);
+select pg_temp.move((select ev2 from ids), 10);
+select pg_temp.check('what she hadn''t heard yet still goes out after Undo', pg_temp.waiting() = 'Sam is a maybe');
+reset role;
+update private.push_queue set done_at = now();
+select pg_temp.act_as('00000000-0000-0000-0000-0000000000b7');
+select pg_temp.move((select ev2 from ids), 12);
+select pg_temp.move((select ev2 from ids), 10);
+select pg_temp.check('what she has heard doesn''t', pg_temp.waiting() = '-' and pg_temp.said((select ev2 from ids)) = 'Ben going, Sam maybe');
 reset role;
 
 -- Without a person signed in (maintenance), and once the plan is gone
 select set_config('request.jwt.claims', '', true);
 update public.events set starts_at = pg_temp.at_hour(8) where id = (select ev from ids);
-select pg_temp.check('maintenance takes nobody''s answer off', pg_temp.said((select ev from ids)) = 'Ben no');
+select pg_temp.check('maintenance takes nobody''s answer off', pg_temp.said((select ev from ids)) = 'Ben maybe');
 select pg_temp.act_as('00000000-0000-0000-0000-0000000000a7');
 update public.events set starts_at = pg_temp.at_hour(9) where id = (select ev from ids);
 reset role;
