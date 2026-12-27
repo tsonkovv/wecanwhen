@@ -95,3 +95,10 @@ export function segmentRequest(cfg: { url: string; key: string }, step: SegmentS
     init: { method: "POST", headers, body: JSON.stringify(body), keepalive: true, credentials: "omit", referrerPolicy: "no-referrer", cache: "no-store" },
   };
 }
+
+/**
+ * Whether the first page of a tab is somebody who came to look (WCW-252): not a start of the app, and not a link with
+ * somebody's times in it, which counts as link_opened.
+ */
+export const isVisit = (pathname: string, hash: string): boolean =>
+  !/^\/app(\/|$)/.test(pathname) && !(/\/t\/?$/.test(pathname) && /^#[12]/.test(hash));

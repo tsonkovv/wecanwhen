@@ -17,7 +17,7 @@ const row = (cells) => `| ${cells.join(" | ")} |`;
 
 const STAGES = [
   ["visits", "Visits"], ["links_made", "Links made"], ["links_opened", "Links opened"], ["partner_answers", "Partner answers"],
-  ["overlaps_shown", "Overlaps shown"], ["plans_made", "Plans made"], ["plans_kept", "Plans kept"], ["signups", "Sign-ups"],
+  ["overlaps_shown", "Overlaps shown on Today"], ["plans_made", "Plans made"], ["plans_kept", "Plans kept"], ["signups", "Sign-ups"],
   ["shared_spaces", "Shared spaces"], ["pricing_views", "Pricing views"], ["paywall_views", "Paywall views"], ["trials", "Trials"],
   ["checkouts_opened", "Checkouts opened"], ["paid", "Paid"],
 ];

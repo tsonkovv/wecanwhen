@@ -835,7 +835,7 @@ function Result({ t, code, now, reveal, owes, went, onWent, onEdit, onAnswer, on
   // For whoever sent the link the one step here is the calendar: on a small phone the analytics question lay over it (WCW-242).
   // The answer opened in the tab the link was made in keeps this component: it starts once there is a best bet.
   const bestRef = useRef<HTMLElement>(null);
-  useConsentAside(bestRef, !solo && best.length > 0 && !owes);
+  useConsentAside(bestRef, !solo && best.length > 0 && !owes && !planned);
 
   // WCW-193: the overlap itself on screen (PostHog only, after consent; the counter has result_* steps).
   const hasOverlap = v.kind !== "none" && v.kind !== "solo";

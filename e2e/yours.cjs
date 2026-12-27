@@ -306,7 +306,14 @@ const STEPS = {
         const cut = async (when) => {
           const bad = await P.p.evaluate(() => [
             ...(document.documentElement.scrollWidth > innerWidth ? ['the page is wider than the phone'] : []),
-            ...[...document.querySelectorAll('main :is(.btn, .chip, .ft-linkbtn, .ft-muted, .ft-bestbet-when, li span, h1, h2)')].filter((e) => e.offsetParent && (e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline' || e.getBoundingClientRect().right > innerWidth + 0.5)).map((e) => e.textContent.trim()),
+            // By the words themselves: a chip's larger touch area counts into its scrollWidth.
+            ...[...document.querySelectorAll('main :is(.btn, .chip, .ft-linkbtn, .ft-muted, .ft-bestbet-when, li span, h1, h2)')].filter((e) => {
+              if (!e.offsetParent) return false;
+              const words = document.createRange(), box = e.getBoundingClientRect();
+              words.selectNodeContents(e);
+              const w = words.getBoundingClientRect();
+              return w.right > Math.min(box.right, innerWidth) + 1 || w.left < box.left - 1 || w.bottom > box.bottom + 1;
+            }).map((e) => e.textContent.trim()),
             ...[...document.querySelectorAll('main :is(button, a[href])')].filter((e) => e.offsetParent && e.getBoundingClientRect().height < 44).map((e) => `under 44 px: ${e.textContent.trim()}`),
           ]);
           ok(!bad.length, `${tag}, ${when}: nothing is cut ${bad.join(' | ')}`);

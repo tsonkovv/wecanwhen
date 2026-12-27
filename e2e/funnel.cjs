@@ -68,6 +68,66 @@ const settle = (p) => p.waitForTimeout(800);
     ok(o && o.p_device === 'desktop' && o.p_channel === 'direct' && o.p_medium === 'none' && o.p_campaign === 'none', `link_opened segment: ${JSON.stringify(o)}`);
   }
 
+  // WCW-252: the counters count what happened, not the tap, and leave out the app and the sender.
+  const n = (X, step) => X.steps.filter((s) => s === step).length;
+  const sheet = (X, closed) => X.p.evaluate((closed) => Object.defineProperty(navigator, 'share', { configurable: true, value: async () => { if (closed) throw new DOMException('closed', 'AbortError'); } }), closed);
+  ok(n(P, 'visit') === 0, 'a link with somebody’s times is an opened link, not a visit');
+  await P.p.reload();
+  await settle(P.p);
+  ok(n(P, 'link_opened') === 1, 'opened once in this tab, also after a reload');
+  await P.p.getByRole('button', { name: /^Večery/ }).click();
+  await P.p.getByLabel('Tvoje jméno').fill('Petr');
+  await P.p.getByRole('button', { name: 'Ukázat společné volno' }).click();
+  await P.p.getByTestId('best-bet').waitFor();
+  await sheet(P, true);
+  await P.p.getByRole('button', { name: 'Pošli to zpátky' }).click();
+  await settle(P.p);
+  ok(n(P, 'answered') === 1 && n(P, 'result_shared') === 0, 'answered; the share sheet was closed, so nothing went back');
+  await sheet(P, false);
+  await P.p.getByRole('button', { name: 'Pošli to zpátky' }).click();
+  await settle(P.p);
+  ok(n(P, 'result_shared') === 1, 'it went back: counted');
+  const answered = await P.p.getByRole('textbox', { name: 'Odkaz' }).inputValue();
+
+  await sheet(A, true);
+  await A.p.getByRole('button', { name: 'Send the link' }).click();
+  await settle(A.p);
+  ok(n(A, 'link_sent') === 0 && await A.p.evaluate(() => localStorage.getItem('wcw-together-sent')) === null, 'the share sheet was closed: no link was sent');
+  await sheet(A, false);
+  await A.p.getByRole('button', { name: 'Send the link' }).click();
+  await settle(A.p);
+  ok(n(A, 'link_sent') === 1, 'the share sheet took it: sent');
+  // Somebody next to Alex answers on the same phone: a real answer. Alex under another name isn't one.
+  await A.p.goto('about:blank');
+  await A.p.goto(answered);
+  await A.p.getByRole('button', { name: 'Add someone else on this phone' }).click();
+  await A.p.getByRole('button', { name: /^Evenings/ }).click();
+  await A.p.getByLabel('Your name').fill('Robin');
+  await A.p.getByRole('button', { name: 'Show our overlap' }).click();
+  await A.p.getByTestId('best-bet').waitFor();
+  await settle(A.p);
+  ok(n(A, 'answered') === 1 && n(A, 'overlap_shown') === 0, 'somebody added on the sender’s phone is counted; the overlap on this page is not Today’s');
+  const O = await ctxOf(b, devices['iPhone 13']);
+  await O.p.goto(B + '/app');
+  await settle(O.p);
+  ok(n(O, 'visit') === 0, 'a start of the app is not a visit');
+  await O.p.goto(B + '/t');
+  await O.p.locator('button.ft-cell').nth(6).click();
+  await O.p.getByLabel('Your name').fill('Kim');
+  await O.p.getByRole('button', { name: 'Get my link' }).click();
+  await O.p.getByRole('button', { name: 'Send the link' }).waitFor();
+  await sheet(O, false);
+  await O.p.getByRole('button', { name: 'Send the link' }).click();
+  const own = await O.p.getByRole('textbox', { name: 'Link' }).inputValue();
+  await O.p.evaluate(() => localStorage.setItem('wcw-together-name', 'Kimberly'));
+  await O.p.goto('about:blank');
+  await O.p.goto(own);
+  await O.p.getByRole('button', { name: /^Evenings/ }).click();
+  await O.p.getByRole('button', { name: 'Show our overlap' }).click();
+  await O.p.getByTestId('best-bet').waitFor();
+  await settle(O.p);
+  ok(n(O, 'link_opened') === 0 && !O.steps.some((s) => /^answer/.test(s)), 'the sender under another name neither opened nor answered it');
+
   // Every request carries only the six known fields, never the link, a name or a size.
   for (const s of [...A.segs, ...P.segs]) ok(Object.keys(s).every((k) => ALLOWED.has(k)) && !JSON.stringify(s).includes('Alex'), `only fixed fields in ${s.p_step}`);
 

@@ -1,7 +1,7 @@
 /** Device store for links this phone shared on /t (WCW-157). Never leaves the device. */
-import { entryOf, linkKey, markAnswered, readSent, rememberSent, sameLink, prune, statusOf, type LinkStatus, type SentLink, type Went } from "@/lib/domain/togetherSent";
-import { decodeTogether, isOver, type Together } from "@/lib/domain/together";
-import { lastAhead, nightDay } from "@/lib/together";
+import { entryOf, linkKey, markAnswered, readSent, rememberSent, sameLink, prune, statusOf, type LinkStatus, type SentLink, type Went } from "./domain/togetherSent";
+import { decodeTogether, isOver, type Together } from "./domain/together";
+import { lastAhead, nightDay } from "./together";
 
 const KEY = "wcw-together-sent";
 const MADE_KEY = "wcw-together-made";

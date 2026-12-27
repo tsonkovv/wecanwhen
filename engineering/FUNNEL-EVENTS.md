@@ -33,16 +33,23 @@ Setting `FUNNEL_COUNT_ON` back to false and releasing stops all new counting and
 "Live" = counted in production today. "Off" = built, waits on a switch. Counter steps count times
 it happened, not people (a person who opens a link twice in two tabs counts twice).
 
+**From the release after 0.7.4 four of them mean less than before (WCW-252), so don't compare across that day.** They
+counted the tap, and the sender and the app as well; now they count what happened: `visit` leaves out the app and links
+that hold somebody's times, `link_sent`, `link_nudged`, `link_extended` and `result_shared` count once the share sheet or
+the clipboard took the link, `link_opened` once per link and tab, `answered` leaves out the sender's own second answer.
+What no counter can tell without an identifier: the sender who opens the own link in another browser counts as
+`link_opened`, and a share sheet that took a link doesn't say that anybody got it.
+
 | # | Funnel stage (Muse) | Event | Source | When it fires | Status |
 | --- | --- | --- | --- | --- | --- |
-| 1 | Visitor | `visit` | together_counts + segments | first page of a browser tab (sessionStorage flag) | on |
+| 1 | Visitor | `visit` | together_counts + segments | first page of a browser tab (sessionStorage flag), when it isn't under /app (every start from the Home Screen was one) or a /t link with somebody's times (that is `link_opened`) | on |
 | 1a | Visitor by channel | `from_<channel>` / `join_<channel>` | together_counts | visit arrived via `?s=` / `utm_source` / search engine; sign-up finished in that visit | off (CHANNEL) |
 | 1b | Search pages | `page_groups` … `page_couples` | together_counts | intent page opened | off (CHANNEL) |
 | 2 | Link created | `link_made` (+ `shifts_link_made`) | together_counts + segments | Free Together link made | live |
-| 2a | Link sent | `link_sent`, `link_nudged`, `link_extended` | together_counts | share tapped / re-sent / kept going a week | live |
-| 3 | Partner opens | `link_opened` | together_counts + segments | recipient opens a link | live |
-| 4 | Partner answer | `answered`; speed `answer_fast`, `answer_under_30s`, `answer_under_60s`, `answer_slow`; `answer_chips`, `answer_resumed` | together_counts (+ segments for `answered`) | recipient sends free times | live |
-| 5 | Overlap | `overlap_shown` (Today, once a day per device); result screen `result_shared`, `card_saved`, `result_planned` | together_counts | | live |
+| 2a | Link sent | `link_sent`, `link_nudged`, `link_extended` | together_counts | the share sheet or the clipboard took the link: sent / a nudge after a day (a plain "Send again" isn't counted) / kept going a week. A closed sheet counts nothing | live |
+| 3 | Partner opens | `link_opened` | together_counts + segments | somebody who isn't in it opens a link, once per link and tab, never on the phone it was sent from | live |
+| 4 | Partner answer | `answered`; speed `answer_fast`, `answer_under_30s`, `answer_under_60s`, `answer_slow`; `answer_chips`, `answer_resumed` | together_counts (+ segments for `answered`) | somebody gives their free times, also somebody added on the sender's phone; not the sender's own second answer | live |
+| 5 | Overlap | `overlap_shown` (Today only, once a day per device); result screen `result_shared`, `card_saved`, `result_planned` | together_counts | Today shows a shared time / the result left the phone / the picture was saved or shared / tapped into a calendar. `overlap_shown` stays Today's: `private.loop_metrics` divides plans by it, and /t makes none (WCW-252) | live |
 | 6 | Plan made | `plan_made` (every new plan); `first_plan` (once per device, ever); `plan_from_overlap` | together_counts | plan added in any form / Find time | live |
 | 7 | Plan kept | `plan_kept` ("it happened" tap), `kept` (Free Together kept as a space) | together_counts | | live |
 | 8 | Sign-up | `signup_cta`, `signup_code_sent`, `signup_done`, `signup_space` | together_counts (+ segments for `signup_done`) | | live |
