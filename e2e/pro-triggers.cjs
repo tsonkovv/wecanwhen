@@ -52,7 +52,7 @@ const T = {
     spaces: [{ id: HOME, name: 'Home', kind: 'household', owner_id: U, created_at: '2026-12-14T10:00:00Z' }],
     space_members: [
       { id: PAT, space_id: HOME, user_id: U, display_name: 'Pat', role: 'owner' },
-      { id: '00000000-0000-4000-8000-0000000000d2', space_id: HOME, user_id: null, display_name: 'Sam', role: 'member' },
+      { id: '00000000-0000-4000-8000-0000000000d2', space_id: HOME, user_id: '00000000-0000-4000-8000-000000000002', display_name: 'Sam', role: 'member' }, // has joined: Pro waits for that (WCW-252)
     ],
     // Pat has marked time. That is not a time together yet: Pro waits for the first shared time or plan (WCW-252).
     availability: [{ id: '20000000-0000-4000-8000-000000000001', space_id: HOME, member_id: PAT, starts_at: soon.toISOString(), ends_at: new Date(soon.getTime() + 3 * 3600e3).toISOString(), status: 'free' }],

@@ -85,6 +85,12 @@ describe("who's free tonight", () => {
     expect(seen(["a", "18:00", "20:00", "free"], [ME, "20:00", "22:00", "free"])).toEqual(["free", "free", false, undefined]); // not at the same hour
     expect(seen(ana, [ME, "19:00", "23:00", "free"])).toEqual(["free", "free", true, [at("19:00"), at("22:00")]]);
   });
+  it("a plan with somebody settles the evening with them, also with hours left of it (WCW-251)", () => {
+    const s = state();
+    for (const memberId of [ME, "a"]) s.availability.push({ id: memberId, spaceId: "c", memberId, start: atLocal(day, "18:00"), end: atLocal(day, "23:00"), status: "free" });
+    s.events.push({ id: "e", spaceId: "c", title: "Dinner", start: atLocal(day, "18:00"), end: atLocal(day, "20:00"), allDay: false });
+    expect(tonight(s, atLocal(day, "10:00"))).toMatchObject({ everyone: false, window: undefined });
+  });
   it("two of us are free, the others of another space aren’t: a time for us, not \"everyone\" (WCW-252)", () => {
     const s = state();
     for (const memberId of [ME, "a"]) s.availability.push({ id: memberId, spaceId: "c", memberId, start: atLocal(day, "18:00"), end: atLocal(day, "22:00"), status: "free" });

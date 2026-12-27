@@ -54,11 +54,13 @@ export function tonight(s: State, now = Date.now()) {
   const order: Record<Evening, number> = { free: 0, unknown: 1, busy: 2 };
   people.sort((a, b) => Number(!!b.plan) - Number(!!a.plan) || order[a.status] - order[b.status]);
   // "Plan tonight" is for an hour that everybody in a space has, me too: hours of only one of us opened a plan I couldn't come to.
-  const windowIn = (sp: Space) => sharedWindows(s, sp, { from: nextQuarter(from), to: ev.end, minMs: HOUR })[0];
+  // With somebody who has a plan with me tonight the evening is settled, also when an hour of it is left.
+  const isIn = (sp: Space, p: TonightPerson) => sp.members.some((m) => keyOf(sp, m) === p.key);
+  const windowIn = (sp: Space) => people.some((p) => p.plan && isIn(sp, p)) ? undefined : sharedWindows(s, sp, { from: nextQuarter(from), to: ev.end, minMs: HOUR })[0];
   const mineIn = (sp: Space) => eveningStatus(s, sp, ME, from, ev.end);
   const first = people.find((p) => p.status === "free");
   const space = spaces.find(windowIn) ?? spaces.find((x) => x.id === first?.spaceId) ?? spaces.find((x) => mineIn(x) === "free") ?? spaces[0];
   const window = space && windowIn(space);
-  const everyone = !!window && people.every((p) => p.status === "free" && space.members.some((m) => keyOf(space, m) === p.key));
+  const everyone = !!window && people.every((p) => p.status === "free" && isIn(space, p));
   return { ...ev, people, spaceId: space?.id ?? null, mine: space ? mineIn(space) : "unknown" as Evening, window, everyone };
 }
