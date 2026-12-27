@@ -24,6 +24,8 @@ import { useAdd } from "@/components/app/add/AddSheet";
 import { addDays, atLocal, fmtDayShort, parseISODate } from "@/lib/dates";
 import { plansAhead, sundayStep } from "@/lib/domain/sundayMinute";
 import { nextSharedTime, planIn } from "@/lib/plan";
+import { cloudEnabled } from "@/lib/cloud/client";
+import { spaceToFill } from "@/lib/inviteFirst";
 import { hasSharedPlan } from "@/lib/people";
 import { togetherLine } from "@/lib/togetherLine";
 import { haptic, setPrefs, usePrefs, type Prefs } from "@/lib/prefs";
@@ -43,7 +45,9 @@ export function minuteFor(s: State, today: string, prefs: Prefs) {
   // Simplify item 7 (WCW-185): shift and night workers get it on their first open of the week.
   const flexible = SIMPLIFY && (prefs.work === "shifts" || prefs.work === "nights");
   const step = sundayStep({ today, weekday, pref: prefs.sundayMinute, done: prefs.sundayDone, hasCompany: shared.length > 0, hadPlan: hasSharedPlan(s), plansAhead: ahead.length, flexible });
-  return { step, shared, ahead, weekday };
+  // The invite card above asks first: two dark buttons, and a weekly plan with people who aren't here yet (WCW-252).
+  const waits = step === "offer" && !!spaceToFill(s.spaces, ME, s.activeSpaceId, prefs.inviteHidden, cloudEnabled);
+  return { step: waits ? null : step, shared, ahead, weekday };
 }
 
 export function SundayMinute(props: { s: State; now: number; today: string }) {

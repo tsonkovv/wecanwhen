@@ -1,6 +1,7 @@
 "use client";
 import { countStep } from "@/lib/togetherCount";
-import { hasShared, mayActFor } from "@/lib/people";
+import { hasShared, mayActFor, notJoined } from "@/lib/people";
+import { cloudEnabled } from "@/lib/cloud/client";
 import { NudgeTimes } from "@/components/app/NudgeTimes";
 import { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -198,6 +199,8 @@ function FindTime({ carried }: { carried: { from: string | null; best: number | 
   const canFill = open.some((m) => mine.includes(m));
   const toAsk = !canFill && open.length === 1 ? open[0] : undefined;
   const taken = confirmed.length === 0 && takenByPlans(s, space, week, minHours, now);
+  // The way to start, not to do again: with one's own days filled in, the times below are the next step (WCW-252).
+  const mineEmpty = days.every((_, i) => cellOf(ME, i) === "unknown");
   const who = (id: string) => (id === ME ? trc("person", "You") : memberName(s, id));
   const fill = (list: NewEntry[], body: string, empty: string) => fillWithUndo(showToast, list, body, empty);
   // The square after the one being edited: same person's next day, then the next person's first day.
@@ -333,7 +336,7 @@ function FindTime({ carried }: { carried: { from: string | null; best: number | 
             {/* Four ways to fill the squares, side by side. The last one is for someone without the app:
                 it stood in the header and in a paragraph of its own (WCW-226). */}
             <div className="fill-ways" role="group" aria-label={tr("Fill in faster")}>
-              <Button variant={linkBest ? "secondary" : "primary"} label={tr("Paint my days")} icon={<Icon icon={glyph("pencil")} />} href={`/app/paint?space=${space.id}`} />
+              <Button variant={mineEmpty ? "primary" : "secondary"} label={tr("Paint my days")} icon={<Icon icon={glyph("pencil")} />} href={`/app/paint?space=${space.id}`} />
               <Button
                 variant="secondary"
                 label={tr("Repeat last week")}
@@ -495,12 +498,16 @@ function FindTime({ carried }: { carried: { from: string | null; best: number | 
               setPlanTitle("");
               ideaUsed(space.id);
               celebrate();
+              // Nobody but me sees it until they have joined: it says so, with the invite that is there for it (WCW-252).
+              const away = cloudEnabled ? notJoined(space) : [], alone = away.length > 0 && away.length === space.members.length - 1;
               const dismiss = showToast({
-                body: tr("“{title}” is in the calendar", { title }),
+                body: !alone ? tr("“{title}” is in the calendar", { title }) : away.length === 1 ? tr("“{title}” is in the calendar. {name} sees it once they join.", { title, name: away[0].name }) : tr("“{title}” is in the calendar. The others see it once they join.", { title }),
                 endContent: (
                   <HStack gap={1}>
                     <Button label={tr("Undo")} variant="ghost" size="md" onClick={() => { actions.deleteEvent(id); dismiss(); }} />
-                    <Button label={tr("View")} variant="ghost" size="md" onClick={() => { dismiss(); router.push(`/app/calendar?date=${isoFromMs(start)}`); }} />
+                    {alone
+                      ? <Button label={tr("Invite")} variant="ghost" size="md" onClick={() => { dismiss(); router.push(`/app/space?id=${space.id}&tab=people`); }} />
+                      : <Button label={tr("View")} variant="ghost" size="md" onClick={() => { dismiss(); router.push(`/app/calendar?date=${isoFromMs(start)}`); }} />}
                   </HStack>
                 ),
               });
