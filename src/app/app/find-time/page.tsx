@@ -50,7 +50,7 @@ import { useImports } from "@/lib/importStore";
 import { DayTimeline } from "@/components/app/DayTimeline";
 import { formatLocale, msg, tr, trc, trn } from "@/lib/i18n";
 import { spaceLabel } from "@/lib/spaceName";
-import { keepIdea, keptIdea } from "@/lib/keptIdea";
+import { ideaFor, ideaUsed } from "@/lib/keptIdea";
 import { SIMPLIFY } from "@/lib/simplify";
 import { useNow } from "@/lib/useNow";
 import "./find-time.css";
@@ -101,12 +101,16 @@ function FindTime({ carried }: { carried: { from: string | null; best: number | 
   const today = isoFromMs(now);
   const [weekAt, setWeek] = useState(carried.from ?? today); // rolling: next 7 days from today
   const week = weekAt < today ? today : weekAt; // left open overnight, the seven days move on (WCW-251)
-  const [minHours, setMinHours] = useState(2);
+  /** The best bet the link named: one that is running starts a quarter later with every quarter hour that passes. */
+  const holdsBest = (w: CandidateWindow) => w.kind === "confirmed" && !!carried.best && carried.best < w.end && w.start <= Math.max(carried.best, now + 900_000);
+  // The link offers a time while an hour of it is left; at two hours, the one it called best wasn't here any more (WCW-252).
+  const [minHours, setMinHours] = useState(() => {
+    const here = (hours: number) => !!initial && weekPlan(s, initial, week, hours, undefined, now).some((d) => d.windows.some(holdsBest));
+    return carried.best && !here(2) && here(1) ? 1 : 2;
+  });
   const [editing, setEditing] = useState<{ memberId: string; date: string } | null>(null);
   const [planning, setPlanning] = useState<Offer | null>(null);
   const [planTitle, setPlanTitle] = useState("");
-  // A week kept from a link knows what it is for already, until that is planned (WCW-249).
-  const [idea, setIdea] = useState(keptIdea);
   const [picked, setPicked] = useState<CandidateWindow[]>([]);
   const [polling, setPolling] = useState(false);
   const [pollErr, setPollErr] = useState("");
@@ -175,7 +179,7 @@ function FindTime({ carried }: { carried: { from: string | null; best: number | 
     }
   };
   // The best bet the link showed, when it is in these days and Pro hasn't named a golden hour.
-  const carriedKey = !bestKey && carried.best ? confirmed.find((w) => w.start <= carried.best! && carried.best! < w.end) : undefined;
+  const linkBest = !bestKey && space.id === initial?.id ? confirmed.find(holdsBest) : undefined;
   // "Fill in the question-mark squares" only when there are question marks to fill in.
   const cells = new Set<CellState>(space.members.flatMap((m) => days.map((d, i): CellState => (plan[i]?.confirmed ? "confirmed" : memberDay(s, space.id, m.id, d)))));
   const hasUnknown = cells.has("unknown");
@@ -201,7 +205,6 @@ function FindTime({ carried }: { carried: { from: string | null; best: number | 
     return (
       <Card key={keyOf(w)} variant={w.kind === "confirmed" ? "green" : "default"} padding={3} data-testid={keyOf(w) === bestKey ? "golden-best" : undefined}>
         {keyOf(w) === bestKey && <span className="golden-tag"><Badge variant="success" label={tr("Golden hour")} /></span>}
-        {w === carriedKey && <span className="golden-tag" data-testid="carried-best"><Badge variant="success" label={tr("Best bet")} /></span>}
         <HStack justify="between" vAlign="center" gap={2}>
           <CheckboxInput
             label={`${fmtDayShort(w.start)} · ${fmtTimeRange(w.start, w.end, true)}`}
@@ -232,6 +235,20 @@ function FindTime({ carried }: { carried: { from: string | null; best: number | 
             <ToggleButton key={sp.id} label={spaceLabel(sp)} isPressed={sp.id === spaceId} icon={<span className={`swatch-dot hue-${hueFor(sp.kind)}`} aria-hidden />} onPressedChange={() => { setSpaceId(sp.id); setPicked([]); }}>{spaceLabel(sp)}</ToggleButton>
           ))}
         </HStack>
+      )}
+
+      {/* Kept from a link a moment ago: that time first, at the hours the link named, and not the four ways to fill in a week (WCW-252). */}
+      {linkBest && (
+        <Card variant="green" padding={3} data-testid="carried-best">
+          <HStack justify="between" vAlign="center" gap={3}>
+            <VStack gap={0.5}>
+              <span><Badge variant="success" label={tr("Best bet")} /></span>
+              <Text weight="semibold" hasTabularNumbers>{`${fmtDayShort(linkBest.start)} · ${fmtTimeRange(linkBest.start, linkBest.end, true)}`}</Text>
+              {ideaFor(space.id) && <Text type="supporting" color="secondary">{ideaFor(space.id)}</Text>}
+            </VStack>
+            <span className="no-shrink"><Button variant="primary" size="md" label={tr("Plan")} onClick={() => setPlanning({ start: Math.max(linkBest.start, carried.best!), end: linkBest.end, within: linkBest })} /></span>
+          </HStack>
+        </Card>
       )}
 
       {/* Said "shifts" or "nights" at setup and nothing filled in yet: lead with painting the rota. */}
@@ -301,7 +318,7 @@ function FindTime({ carried }: { carried: { from: string | null; best: number | 
             {/* Four ways to fill the squares, side by side. The last one is for someone without the app:
                 it stood in the header and in a paragraph of its own (WCW-226). */}
             <div className="fill-ways" role="group" aria-label={tr("Fill in faster")}>
-              <Button variant="primary" label={tr("Paint my days")} icon={<Icon icon={glyph("pencil")} />} href={`/app/paint?space=${space.id}`} />
+              <Button variant={linkBest ? "secondary" : "primary"} label={tr("Paint my days")} icon={<Icon icon={glyph("pencil")} />} href={`/app/paint?space=${space.id}`} />
               <Button
                 variant="secondary"
                 label={tr("Repeat last week")}
@@ -450,13 +467,13 @@ function FindTime({ carried }: { carried: { from: string | null; best: number | 
             s={s}
             spaceId={space.id}
             w={planning}
-            initialTitle={planTitle || (idea?.spaceId === space.id ? idea.title : "")}
+            initialTitle={planTitle || ideaFor(space.id)}
             onSubmit={(title, start, end) => {
               const id = actions.addEvent({ spaceId: space.id, title, start, end, allDay: false });
               countStep("plan_from_overlap");
               setPlanning(null);
               setPlanTitle("");
-              if (idea?.spaceId === space.id) { keepIdea(null); setIdea(null); }
+              ideaUsed(space.id);
               celebrate();
               const dismiss = showToast({
                 body: tr("“{title}” is in the calendar", { title }),
