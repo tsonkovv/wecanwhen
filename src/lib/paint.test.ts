@@ -160,7 +160,7 @@ describe("repeating by hand with a rota saved (WCW-252)", () => {
 describe("stacking (several things on one day)", () => {
   it("a shift takes the place of one close to it, and says so; short things and a night after an early stay (WCW-252)", () => {
     const vet: AvailabilityEntry = { id: "vet", spaceId: "s", memberId: "me", status: "busy", ...intervalFrom("2027-05-17", "15:00", "16:30") };
-    let list = run([vet], paintDay([vet], [me], "2027-05-17", early));
+    const list = run([vet], paintDay([vet], [me], "2027-05-17", early));
     expect(list).toHaveLength(2);
     const swap = paintDay(list, [me], "2027-05-17", { ...late, from: "16:30", to: "22:30" })!;
     expect(swap.beside!.map(show)).toEqual(["s 2027-05-17 06:00-2027-05-17 14:00 busy"]);
