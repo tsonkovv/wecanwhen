@@ -59,8 +59,11 @@ async function open(b, { signIn = true, two = false, role = 'owner', joined = tr
       const table = path.split('/').pop();
       if (r.method() !== 'GET') return json(route, []);
       if (table === 'space_members' && u.searchParams.get('select')?.includes('spaces!inner')) return json(route, rows.spaces.map((x) => ({ role, spaces: { id: x.id, name: x.name, kind: x.kind, archived_at: null } })));
-      const data = rows[table], one = (r.headers()['accept'] || '').includes('vnd.pgrst.object');
-      if (table === 'profiles') return json(route, one ? data : [data]);
+      const one = (r.headers()['accept'] || '').includes('vnd.pgrst.object');
+      if (table === 'profiles') return json(route, one ? rows.profiles : [rows.profiles]);
+      // Only what was asked for, as the real one does: without it Home passed for Pat’s personal space, and was called "Personal" until the first upload had gone out.
+      const asked = [...u.searchParams].filter(([, v]) => /^(eq|in)\./.test(v)).map(([k, v]) => [k, v.replace(/^(eq\.|in\.\()|\)$/g, '').split(',')]);
+      const data = rows[table]?.filter((x) => asked.every(([k, v]) => !(k in x) || v.includes(String(x[k]))));
       return json(route, one && table === 'space_members' ? data[0] : data ?? []);
     }
     return json(route, {}, 404);
