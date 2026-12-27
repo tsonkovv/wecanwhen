@@ -489,7 +489,7 @@ function Polls({ s, sp }: { s: State; sp: Space }) {
               {p.eventId && (() => {
                 const ev = s.events.find((x) => x.id === p.eventId);
                 return (
-                  <HStack gap={2} wrap="wrap">
+                  <HStack gap={2} wrap="wrap" className="btn-wrap">
                     {ev && <SharePlanButton s={s} event={ev} variant="primary" />}
                     {ev && <Button variant="secondary" label={tr("Save to your calendar app")} icon={<Icon icon={glyph("download")} />} onClick={() => { downloadPlanIcs(ev); undo(savedCopy()); }} />}
                     <Button variant="ghost" label={tr("See it in the calendar")} href="/app/calendar" />

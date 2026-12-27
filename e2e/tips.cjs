@@ -92,7 +92,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
   const card2 = q.locator('.tip-card');
   await q.waitForTimeout(4000);
   ok(await card2.count() === 0, 'a Today nobody has touched yet keeps its tip back');
-  await q.locator('h1').first().tap();
+  await q.touchscreen.tap(6, 320); // beside the cards: any touch of their own will do
   await card2.getByText('Tap a day').waitFor({ timeout: 10000 });
   ok(true, 'Today shows the tap-a-day tip');
   await q.locator('.week-day-btn').nth(1).click();
@@ -102,7 +102,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
   await q.evaluate(() => localStorage.setItem('wcw-tips', JSON.stringify({ seen: ['day-tap', 'paint-drag'], tried: [], lastAt: 0, off: false })));
   await q.goto(B + '/app/paint');
   await q.locator('.paint-grid').waitFor();
-  await q.locator('h1').first().tap();
+  await q.touchscreen.tap(6, 320);
   await q.waitForTimeout(4000);
   ok(await card2.count() === 0, 'Paint: no tip before something is painted');
   await q.locator('.paint-grid button:not([disabled])').last().tap();

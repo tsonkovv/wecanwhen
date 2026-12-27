@@ -163,6 +163,7 @@ const crowding = (p) => p.getByTestId('profile-circle').evaluate((el) => {
     await a.waitForSelector('.nav');
     await a.goto(B + '/app/you');
     const invite = a.getByTestId('profile-circle').getByRole('link', { name: 'Invite someone to a space' });
+    await invite.waitFor();
     ok(await invite.isVisible() && await invite.evaluate((e) => e.offsetWidth) >= 44, // its own size: it grows in
       'alone, the seat beside you invites someone');
     ok(/Start a streak/.test(await a.getByTestId('profile-streak').innerText()), 'and the streak waits for its first day');

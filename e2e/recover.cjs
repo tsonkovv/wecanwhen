@@ -561,7 +561,7 @@ async function polls(b) {
   await ask.waitFor();
   ok(/There’s already a plan then: Cinema, 19:00–21:00\./.test(await said(ask)) && !/voted/.test(await said(ask)), 'both voted for Wednesday, but there is a film then: it says so');
   await ask.getByRole('button', { name: 'Close poll' }).click();
-  await when.getByRole('button', { name: 'Add to calendar' }).waitFor();
+  await when.getByRole('button', { name: 'Save to your calendar app' }).waitFor();
   ok((await state(P)).events === 'Cinema,Dinner', 'closing it anyway makes the plan');
   await when.getByRole('button', { name: 'More for “Dinner?”' }).click();
   await p.getByRole('menu').getByRole('menuitem', { name: /Open/ }).click();
@@ -569,7 +569,7 @@ async function polls(b) {
   const gone = await state(P);
   ok(gone.events === 'Cinema' && !gone.polls.when.confirmedOptionId && !gone.polls.when.eventId, 'opened again: the plan it made is gone, the film isn’t');
   await undo.click();
-  await when.getByRole('button', { name: 'Add to calendar' }).waitFor();
+  await when.getByRole('button', { name: 'Save to your calendar app' }).waitFor();
   const back = await state(P);
   ok(back.events === 'Cinema,Dinner' && back.polls.when.confirmedOptionId === 'd1', 'Undo brings back both');
   await quietEnd(P);

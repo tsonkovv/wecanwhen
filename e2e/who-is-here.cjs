@@ -5,10 +5,13 @@
 //   BASE_URL=http://localhost:3000 node e2e/who-is-here.cjs
 const { chromium, devices } = require('playwright');
 const { quiet } = require('./quiet-guide.cjs');
+const fs = require('node:fs');
 const path = require('node:path');
 const B = process.env.BASE_URL || 'http://localhost:3000';
 const SHOTS = process.env.SCREENSHOT_DIR;
 const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓', m); };
+/** An English text of the app in this language. */
+const say = (lang, key) => (lang === 'en' ? key : JSON.parse(fs.readFileSync(path.join(__dirname, `../src/lib/i18n/messages/${lang}.json`), 'utf8'))[key]);
 const HOUR = 3_600_000;
 const at = (days, h) => { const d = new Date(); d.setDate(d.getDate() + days); d.setHours(h, 0, 0, 0); return d.getTime(); };
 const TOMAS = '00000000-0000-4000-8000-0000000000a1';
@@ -107,6 +110,23 @@ const state = (joined, more = {}) => ({
   await seed(state(true, { polls: [poll] }));
   ok(await p.getByRole('heading', { name: 'Polls to decide' }).isVisible() && await p.getByText('Waiting for your vote').count() === 0, 'a poll I voted in doesn’t wait for my vote');
 
+  // A plan saved to the phone's calendar is a copy, and a deleted one is gone from his calendar too: both are said.
+  const iso = (ms) => { const d = new Date(ms); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+  const planDay = `/app/calendar?date=${iso(plan.start)}`;
+  const menu = async (item) => { await p.getByRole('button', { name: 'More for Dinner' }).click(); await p.getByRole('menuitem', { name: item }).click(); };
+  await seed(state(true, { events: [plan] }), planDay);
+  const [file] = await Promise.all([p.waitForEvent('download'), menu(/Save to your calendar app|^Save$/)]);
+  await p.getByText('Calendar file saved. It’s a copy: save it again if anything changes.').last().waitFor();
+  ok(/\.ics$/.test(file.suggestedFilename()), 'a saved calendar file says that it is a copy');
+  await menu(/^Delete/);
+  await p.getByRole('button', { name: 'Tell them' }).click();
+  await p.getByText('Copied. Paste it in your chat.').last().waitFor();
+  ok(/^“Dinner” \(.+\) is off\.$/.test(await p.evaluate(() => navigator.clipboard.readText())), 'a deleted plan that he has too can be told');
+  await seed(state(false, { events: [plan] }), planDay);
+  await menu(/^Delete/);
+  await p.getByRole('button', { name: 'Undo' }).last().waitFor();
+  ok(await p.getByRole('button', { name: 'Tell them' }).count() === 0, 'with nobody else there it is Undo only');
+
   // ---------- 320 px, five languages ----------
   await p.setViewportSize({ width: 320, height: 640 });
   const bad = [];
@@ -117,7 +137,23 @@ const state = (joined, more = {}) => ({
     }), scope);
     if (m.wide > 0 || m.cut.length) bad.push(`${lang} ${where} ${JSON.stringify(m)}`);
   };
+  const decided = { id: 'd', spaceId: 'c', question: 'When?', createdAt: 1, confirmedOptionId: 'x', eventId: 'e', options: [{ id: 'x', label: 'Friday', votes: ['me', TOMAS], start: plan.start, end: plan.end }] };
   for (const lang of ['en', 'cs', 'pl', 'uk', 'bg']) {
+    await seed(state(true, { events: [plan], polls: [decided] }), '/app/space?id=c&tab=polls', lang);
+    await p.locator('main').getByText('When?').first().waitFor();
+    await check(lang, 'decided poll', 'main');
+    if (lang === 'en' || lang === 'bg') { await p.getByRole('button', { name: say(lang, 'Save to your calendar app') }).last().evaluate((el) => el.scrollIntoView({ block: 'center' })); await shot(`poll-${lang}-320`); }
+    await p.goto(B + planDay, { waitUntil: 'networkidle' });
+    await p.getByRole('button', { name: say(lang, 'More for {title}').replace('{title}', 'Dinner') }).click();
+    await p.getByRole('menuitem').last().click();
+    const buttons = ['Tell them', 'Undo'].map((k) => p.getByRole('button', { name: say(lang, k), exact: true }).last());
+    await buttons[1].waitFor();
+    await p.waitForTimeout(400);
+    for (const x of buttons) {
+      const m = await x.evaluate((el) => { const r = el.getBoundingClientRect(); return { left: r.left, right: r.right, cut: [el, ...el.querySelectorAll('span')].some((y) => y.clientWidth > 1 && y.scrollWidth > y.clientWidth + 1) }; });
+      if (m.left < 0 || m.right > 320 || m.cut) bad.push(`${lang} toast ${JSON.stringify(m)}`);
+    }
+    if (lang === 'uk') await shot(`toast-${lang}-320`);
     await seed(state(true), '/app', lang);
     await check(lang, 'today', '.today-findtime');
     if (lang === 'uk' || lang === 'bg') { await card.scrollIntoViewIfNeeded(); await shot(`today-${lang}-320`); }

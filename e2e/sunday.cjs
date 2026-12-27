@@ -35,6 +35,17 @@ async function fresh(b, when) {
   await p.evaluate(() => { const s = JSON.parse(localStorage.getItem('wcw-data-v1')); s.events = []; localStorage.setItem('wcw-data-v1', JSON.stringify(s)); });
   await p.reload();
   const card = p.getByTestId('sunday-minute');
+  await p.waitForSelector('main .today-widget');
+  await p.waitForTimeout(500);
+  ok(await card.count() === 0, 'before a first plan together there is no habit to offer (WCW-252)');
+  // One dinner ten days ago: since then there is.
+  await p.evaluate(() => {
+    const s = JSON.parse(localStorage.getItem('wcw-data-v1'));
+    const t = new Date(); t.setDate(t.getDate() - 10); t.setHours(19, 0, 0, 0);
+    s.events.push({ id: 'first', spaceId: s.spaces.find((x) => x.members.length > 1 && x.kind !== 'personal').id, title: 'Dinner', start: +t, end: +t + 7200e3, allDay: false });
+    localStorage.setItem('wcw-data-v1', JSON.stringify(s));
+  });
+  await p.reload();
   await card.waitFor();
   ok(await card.getByText('A Sunday minute?').isVisible(), 'offered on a Sunday, opt-in');
   if (SHOTS) await p.screenshot({ path: `${SHOTS}/sunday-offer.png` });
