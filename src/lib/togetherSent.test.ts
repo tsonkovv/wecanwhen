@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { daysOf, decodeTogether, encodeTogether, withPerson, type Person, type Together } from "./domain/together";
-import { firstLook, keptLater, knownSince, madeHere, noteCorrected, noteKept, noteMade, noteOpened, noteSent, noteWent, waitingAnswer, withMyNewest } from "./togetherSent";
+import { firstLook, isFresh, keptLater, knownSince, madeHere, noteCorrected, noteFresh, noteKept, noteMade, noteOpened, noteSent, noteWent, waitingAnswer, withMyNewest } from "./togetherSent";
 
 const storage = () => {
   const m = new Map<string, string>();
@@ -218,6 +218,18 @@ describe("an answer to a link that was corrected since (WCW-252)", () => {
     noteOpened(now, code(now));
     expect(knownSince(code(first))).toBe(code(now));
   });
+  it("the link just made stays itself after a reload, until something came of it (WCW-254)", () => {
+    const old = plus(first, "Fin", 10);
+    noteSent(first, code(first), "copied");
+    noteOpened(old, code(old));
+    // The same times once more, for a second person: the first one's answer isn't theirs.
+    noteFresh(code(first));
+    expect([isFresh(code(first)), isFresh(code(old))]).toEqual([true, false]);
+    // Then an answer comes back in another tab.
+    const both = plus(old, "Kim", 2);
+    noteOpened(both, code(both));
+    expect(isFresh(code(first))).toBe(false);
+  });
   it("each evening stays on its own day when the link was corrected on a later one, or for other days (WCW-254)", () => {
     // Sent on Saturday with Monday evening in it. A day is four parts; the third is the evening.
     const evening = (week: string, span: Together["span"], days: string[]): Together => {
@@ -236,6 +248,13 @@ describe("an answer to a link that was corrected since (WCW-252)", () => {
     expect(evenings(corrected(evening("2026-12-27", "week", ["2026-12-30"])))).toEqual(["2026-12-30"]);
     // Weekends ask nothing about Monday, so it still holds.
     expect(evenings(corrected(evening("2026-12-26", "weekends", ["2026-12-27"])))).toEqual(["2026-12-27", "2026-12-28"]);
+    // Corrected twice, the second time for Weekends: Monday was taken out in between, and stays out.
+    const monday = evening("2026-12-26", "week", ["2026-12-27", "2026-12-28"]), none = evening("2026-12-26", "week", ["2026-12-27"]), weekends = evening("2026-12-26", "weekends", ["2026-12-26"]);
+    localStorage.removeItem("wcw-together-made");
+    noteMade(code(monday), "");
+    noteMade(code(none), code(monday));
+    noteMade(code(weekends), code(none));
+    expect(evenings(withMyNewest(code(plus(monday, "Fin", 10))))).toEqual(["2026-12-26"]);
     // The same evening, only another first day: nothing new to send. Days that aren't in the answer: neither.
     expect(corrected(evening("2026-12-27", "week", ["2026-12-28"]))).toBeNull();
     expect(corrected(evening("2027-01-04", "week", ["2027-01-05"]))).toBeNull();

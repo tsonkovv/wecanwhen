@@ -22,7 +22,7 @@ import { holdConsent, trackEvent } from "@/lib/posthog";
 import type { TogetherStep } from "@/lib/domain/togetherSteps";
 import { addDays, fmtDateLong, fmtDateUntil, fmtTimeRange, isoFromMs, parseISODate, todayISO } from "@/lib/dates";
 import { answerBucket, lastDay, linkKey, type Went } from "@/lib/domain/togetherSent";
-import { firstLook, forgetAllSent, freshLink, knownSince, loadSent, madeHere, noteCorrected, noteFresh, noteMade, noteOpened, noteSent, noteWent, sentHere, sentStatus, withMyNewest } from "@/lib/togetherSent";
+import { firstLook, forgetAllSent, isFresh, knownSince, loadSent, madeHere, noteCorrected, noteFresh, noteMade, noteOpened, noteSent, noteWent, sentHere, sentStatus, withMyNewest } from "@/lib/togetherSent";
 import { haptic, prefersReducedMotion } from "@/lib/prefs";
 import {
   MAX_IDEA, MAX_IDEAS, MAX_PEOPLE, SPANS, cleanIdea, extendTogether, cleanName, daysOf, marksOf, rankIdeas, spanDays, withIdeas, withMarks, type DayMarks, type Span, decodeTogether, emptyWeek, encodeTogether, isOver, sharedBlocks, verdict, votesWith, withPerson, type Person, type Together,
@@ -174,14 +174,10 @@ function showProblem(el: HTMLElement | null) {
 }
 /**
  * What a link opens to: itself, or what this phone knows came of it, one's own newest times included. The preview stays
- * what the other person sees, and the link "Get my link" has just made stays itself until another one is opened: the
- * same times may go to a second person, whatever the first one answered (WCW-252).
+ * what the other person sees, and the link "Get my link" has just made stays itself until something came of it: the same
+ * times may go to a second person, whatever the first one answered (WCW-252).
  */
-function openedAs(hash: string): string {
-  if (!hash || isPreview() || hash === freshLink()) return hash;
-  noteFresh("");
-  return knownSince(hash) ?? withMyNewest(hash) ?? hash;
-}
+const openedAs = (hash: string): string => (hash && !isPreview() && !isFresh(hash) ? knownSince(hash) ?? withMyNewest(hash) : null) ?? hash;
 const sameName = (a: string, b: string) => !!a && a.toLowerCase() === b.toLowerCase();
 /**
  * While this part is on screen the analytics question steps aside, so it never lies over the button
@@ -237,7 +233,7 @@ export function FreeTogether({ before }: { before?: BeforeTexts } = {}) {
   // The address is the link on the screen: the browser's own Share and a reload take it from there. The step back stays the same one (WCW-252).
   useEffect(() => {
     if (hash && window.location.hash !== `#${hash}`) history.replaceState(null, "", `${window.location.pathname}${window.location.search}#${hash}`);
-  }, [hash]);
+  }, [at, hash]);
   const [round, setRound] = useState(0);
   const now = useNow();
   // Re-renders the page when its language arrives; English while hydrating (WCW-099).

@@ -573,6 +573,33 @@ async function owed(b) {
   await T.p.getByTestId('best-bet').waitFor();
   ok(await names(T) === 'Ana,Ben,Tom' && !(await button(T, 'Send it back').count()) && !(await T.p.getByText(/can’t see this until/).count()), 'once that one went, nobody is waiting for the earlier one');
 
+  // The answer opened in the tab the link was made in, and the browser's Back: the address is what is on the screen (WCW-254).
+  const A = await phone(b);
+  const own = await makeLink(A, 'Ana', [6, 14]);
+  await button(A, 'Copy').click();
+  await text(A, 'Link copied. Paste it into your chat.').waitFor();
+  await A.p.reload();
+  await linkBox(A).waitFor();
+  ok(await names(A) === 'Ana', 'the link just made stays itself after a reload');
+  const V = await phone(b);
+  await answer(V, own, 'Vic', [6]);
+  const vics = await linkBox(V).inputValue(), tab = await A.ctx.newPage();
+  await tab.clock.setFixedTime(at(26));
+  await tab.goto(vics);
+  await tab.getByTestId('best-bet').waitFor();
+  await A.p.reload();
+  await A.p.getByTestId('best-bet').waitFor();
+  ok(A.p.url() === vics, 'and leads to the answer once that was opened in another tab');
+  const E = await phone(b);
+  await makeLink(E, 'Ana', [6, 14]);
+  await button(E, 'Copy').click();
+  await text(E, 'Link copied. Paste it into your chat.').waitFor();
+  await E.p.evaluate((h) => { window.location.hash = h; }, vics.split('#')[1]);
+  await E.p.getByTestId('best-bet').waitFor();
+  await E.p.goBack();
+  await E.p.waitForTimeout(300);
+  ok(await E.p.getByTestId('best-bet').isVisible() && E.p.url() === vics, 'Back after an answer in the same tab: the overlap, and its address');
+
   // Put right on another link: the answer still waiting under the old name is theirs all the same.
   const N = await phone(b, { share: true });
   await answer(N, first, 'Sma', [6]);
@@ -606,7 +633,7 @@ async function owed(b) {
   ok(!(await pressed(Q)).includes(6), 'one of them can be taken off');
   await button(Q, 'Clear').click();
   ok(!(await pressed(Q)).length, 'and all of them');
-  for (const P of [S, T, N, U, Q]) await quietEnd(P);
+  for (const P of [S, T, A, V, E, N, U, Q]) await quietEnd(P);
 }
 
 async function mine(b) {

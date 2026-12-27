@@ -161,17 +161,18 @@ export function knownSince(code: string): string | null {
 export function withMyNewest(code: string): string | null {
   const t = decodeTogether(code);
   if (!t || t.people.length < 2) return null;
-  const key = linkKey(t);
+  const key = linkKey(t), days = daysOf(t);
   for (const m of loadMade()) {
     const now = decodeTogether(m.code)!, me = now.people[0];
     // Whose link it is: made here on one's own, or known by name.
     if (now.people.length > 1 && !(m.me && same(m.me, me.name))) continue;
-    if (![m.code, ...(m.from ?? [])].some((c) => { const x = decodeTogether(c); return !!x && linkKey(x) === key; })) continue;
+    // Every version from the one that was answered to the newest, the oldest first.
+    const line = [...(m.from ?? [])].reverse().concat(m.code).flatMap((c) => decodeTogether(c) ?? []), answered = line.findIndex((x) => linkKey(x) === key);
+    if (answered < 0) continue;
     if (linkKey(now) === key || t.people.slice(1).some((p) => same(p.name, me.name))) return null;
-    const days = daysOf(t), its = daysOf(now);
-    if (!days.some((d) => its.includes(d))) continue;
-    // What they said about the days that the newer one doesn't ask about still holds.
-    const free = marksOf(withMarks(withMarks({}, days, t.people[0].free), its, me.free), days);
+    if (!line.slice(answered + 1).some((x) => daysOf(x).some((d) => days.includes(d)))) continue;
+    // What a version said about the days that a newer one doesn't ask about still holds.
+    const free = marksOf(line.slice(answered).reduce((marks, x) => withMarks(marks, daysOf(x), x.people[0].free), {} as Parameters<typeof marksOf>[0]), days);
     const vote = (idea: string) => !!me.votes?.[(now.ideas ?? []).indexOf(idea)];
     const all = withIdeas(t, (now.ideas ?? []).filter(vote));
     const next = { ...all, people: [{ name: me.name, free, ...(all.ideas ? { votes: all.ideas.map(vote) } : {}) }, ...all.people.slice(1)] };
@@ -202,9 +203,20 @@ export function noteKept(spaceId: string, code: string) {
     localStorage.setItem(KEPT_KEY, JSON.stringify({ ...all, [spaceId]: list }));
   } catch {}
 }
-/** The names this phone's owner has in the links that went into a space: everybody in them who isn't one of the `others` there (WCW-254). */
-export const keptNames = (spaceId: string, others: string[]): string[] =>
-  (loadKept()[spaceId] ?? []).flatMap((c) => decodeTogether(c)!.people.map((p) => p.name)).filter((n) => !others.some((o) => same(o.trim(), n.trim())));
+/** "Alex" is "Alex Novak", and "Jiri" is "Jiří". */
+const firstName = (name: string) => name.trim().toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").split(/\s+/)[0];
+/**
+ * Whether the links in this space that still run were kept by whoever is `me` in `t`: under that name, or as a version
+ * before this one, with the name put right since. Null when none runs any more, or none went into it (WCW-254).
+ */
+export function keptBy(spaceId: string, t: Together, me: string): boolean | null {
+  const others = t.people.map((p) => p.name).filter((n) => n !== me), from = madeHere(encodeTogether(t))?.from ?? [];
+  const mine = (loadKept()[spaceId] ?? []).flatMap((code) => {
+    const p = decodeTogether(code)!.people.find((q) => !others.some((n) => same(n.trim(), q.name.trim())));
+    return p ? [from.includes(code) || firstName(p.name) === firstName(me)] : [];
+  });
+  return mine.length ? mine.includes(true) : null;
+}
 /** Whether this space already has a later version of these days: that one stays. */
 export function keptLater(spaceId: string, code: string): boolean {
   const list = loadKept()[spaceId] ?? [], at = list.indexOf(code), t = decodeTogether(code);
@@ -214,15 +226,13 @@ export function keptLater(spaceId: string, code: string): boolean {
 }
 
 const FRESH_KEY = "wcw-together-fresh";
-/** The link that was made last in this tab, also after the preview's page was loaded in between (WCW-254). */
-export const freshLink = (): string => {
-  try { return sessionStorage.getItem(FRESH_KEY) ?? ""; } catch { return ""; }
-};
+/** The link that was made last in this tab, and what was known of the same times before: they may go to a second person. */
 export function noteFresh(code: string) {
-  try {
-    if (code) sessionStorage.setItem(FRESH_KEY, code);
-    else sessionStorage.removeItem(FRESH_KEY);
-  } catch {}
+  try { sessionStorage.setItem(FRESH_KEY, JSON.stringify([code, knownSince(code)])); } catch {}
+}
+/** Whether it is that one and nothing came of it since, also after the preview's page or a reload (WCW-254). */
+export function isFresh(code: string): boolean {
+  try { return sessionStorage.getItem(FRESH_KEY) === JSON.stringify([code, knownSince(code)]); } catch { return false; }
 }
 const SEEN_KEY = "wcw-together-seen";
 /** True the first time this tab opens this link: a reload isn't one more person who looked at it (WCW-252). Gone with the tab. */
