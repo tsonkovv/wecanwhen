@@ -184,7 +184,7 @@ function Upcoming({ s, now, today }: WidgetCtx) {
                   href={`/app/calendar?date=${isoFromMs(e.start)}`}
                   startContent={<Tile hue={hueFor(sp?.kind)}>{new Date(e.start).getDate()}</Tile>}
                   label={<Text weight="semibold">{e.title}</Text>}
-                  description={metaLine(`${fmtDayShort(e.start)} · ${e.allDay ? tr("All day") : fmtTime(e.start)} · ${sp?.name ?? ""}`)}
+                  description={metaLine(`${fmtDayShort(e.start)} · ${e.allDay ? tr("All day") : fmtTime(e.start)} · ${sp ? spaceLabel(sp) : ""}`)}
                 />
               );
             })}
