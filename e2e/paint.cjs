@@ -179,7 +179,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
     await p.locator('#tl-h').scrollIntoViewIfNeeded();
     await p.screenshot({ path: `${SHOTS}/day-timeline.png` });
     await p.getByRole('button', { name: 'Plan coffee' }).first().click();
-    ok(await p.getByLabel('What’s the plan?').inputValue() === 'Coffee', 'planning that gap starts a plan called Coffee');
+    ok(await p.getByRole('textbox', { name: 'What’s the plan?' }).inputValue() === 'Coffee', 'planning that gap starts a plan called Coffee');
     await p.getByRole('button', { name: 'Add to calendar' }).click();
     await p.getByRole('region', { name: 'Notifications' }).getByText(/“Coffee” is in the calendar/).waitFor();
     ok(true, 'the coffee plan is in the calendar');

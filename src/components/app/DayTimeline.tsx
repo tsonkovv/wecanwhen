@@ -77,7 +77,7 @@ export function DayTimeline({ s, space, days, who, onPlan }: { s: State; space: 
       ) : (
         <VStack gap={2}>
           {gaps.map((g) => (
-            <HStack key={g.start} justify="between" vAlign="center" gap={2}>
+            <HStack key={g.start} justify="between" vAlign="center" gap={2} wrap="wrap" className="tl-gap">
               <VStack gap={0}>
                 <Text hasTabularNumbers>{trNode("{time} everyone’s free", { time: <strong>{fmtTimeShort(g.start)}–{fmtTimeShort(g.end)}</strong> })}</Text>
                 <Text type="supporting" color="secondary" hasTabularNumbers data-testid="why-free">{why(g)}</Text>

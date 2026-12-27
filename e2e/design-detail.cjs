@@ -91,7 +91,9 @@ async function hero(p) {
   ok(!/14:00|22:00/.test(said), 'never anyone’s own hours, which are the timeline’s (Pro, WCW-D70)');
   await cd.getByRole('button', { name: 'Plan it' }).tap();
   const sheet = p.getByRole('dialog'); await sheet.waitFor(); await p.waitForTimeout(500);
-  ok(/17:00/.test(await sheet.innerText()) || await sheet.locator('input[type="time"]').first().inputValue() === '17:00', 'Plan it opens a plan at that time, without opening the free times behind it');
+  // Inside the four hours, by the one rule for a free time (WCW-252): 18:00 to 20:00 where nothing else is usual.
+  const at = (await sheet.innerText()).replace(/\s+/g, ' ');
+  ok(/From 18:00 .*Until 20:00|18:00.*20:00/.test(at), 'Plan it opens a plan inside that time, without opening the free times behind it');
   await p.keyboard.press('Escape'); await p.waitForTimeout(500);
 }
 
