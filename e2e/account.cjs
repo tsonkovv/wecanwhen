@@ -119,6 +119,7 @@ const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
     await card.getByRole('link', { name: 'Invite', exact: true }).click();
     await q.waitForURL(/tab=people/);
     await q.waitForTimeout(700); // the page change has settled: a click during it scrolls the page by itself
+    ok(await q.getByText('Not joined yet').isVisible() && await q.locator('main').getByText('Member', { exact: true }).count() === 0, 'and People says that Robin hasn’t joined, before sign-in too');
     await q.getByRole('button', { name: 'Sign in with email' }).click();
     const email = q.locator('main input[type="email"]');
     await email.waitFor();
@@ -133,6 +134,10 @@ const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
     await q.getByRole('button', { name: 'Email me a code' }).click();
     await q.waitForSelector('text=We sent a sign-in code');
     ok(sent.some((x) => x.endsWith('/otp')) && /tab=people/.test(q.url()), 'and the code comes without leaving it');
+    await q.goto(B + '/app/you', { waitUntil: 'networkidle' });
+    const steps = q.getByTestId('your-setup');
+    await steps.waitFor();
+    ok(/0 of 4 done/.test(await steps.innerText()), 'You: a typed name is nobody invited yet');
     await c2.close();
   }
   ok(errors.length === 0, 'no page errors: ' + JSON.stringify(errors));
