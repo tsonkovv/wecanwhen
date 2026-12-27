@@ -112,9 +112,7 @@ export function knownSince(code: string): string | null {
   const keys = new Set([linkKey(t), ...(sent ? [sent.key, ...(sent.also ?? [])] : [])]);
   const known = [...made.filter((m) => !m.went), ...(sent ? [sent] : []), ...made.filter((m) => m.went)].flatMap((m) => {
     const k = decodeTogether(m.code);
-    if (!k || k.people.length < 2 || m.code === code) return [];
-    const after = "from" in m && !!m.from?.includes(code);
-    return after || (k.people.length > t.people.length && keys.has(linkKey(k)) && holds(k, t, t.people.slice(1))) ? [{ code: m.code, n: k.people.length }] : [];
+    return k && k.people.length > t.people.length && keys.has(linkKey(k)) && holds(k, t, t.people.slice(1)) ? [{ code: m.code, n: k.people.length }] : [];
   });
   return known.sort((a, b) => b.n - a.n)[0]?.code ?? null;
 }
