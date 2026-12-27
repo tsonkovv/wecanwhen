@@ -241,30 +241,40 @@ async function signedOut(b) {
   await ctx.close();
 }
 
+/** What runs out of the screen or its own box, or is cut. */
+const misfits = (p) => p.evaluate(() => {
+  const bad = [];
+  if (document.documentElement.scrollWidth > innerWidth) bad.push('page wider than the screen');
+  for (const e of document.querySelectorAll('main h1, main h2, main p, main span, main strong, main button, main a, main li')) {
+    const r = e.getBoundingClientRect();
+    if (r.width && (r.right > innerWidth + 1 || r.left < -1) && getComputedStyle(e).position !== 'absolute') bad.push('out: ' + e.textContent.slice(0, 30));
+    const s = getComputedStyle(e);
+    if (r.width > 1 && s.overflowX !== 'visible' && s.overflowX !== 'auto' && e.scrollWidth > e.clientWidth + 1 && e.clientWidth) bad.push('cut: ' + e.textContent.slice(0, 30));
+  }
+  return bad;
+});
+
 /** 320 px, five languages, letters as wide as they get: nothing runs out of its box or is cut. */
 async function small(b) {
   const { ctx, p, st } = await open(b, { width: 320, height: 568 });
+  const out = await open(b, { width: 320, height: 568, signIn: false });
   const seen = [];
-  for (const l of ['en', 'cs', 'pl', 'uk', 'bg']) for (const running of [false, true]) {
-    if (running) st.tried(2); else st.trial = { ...st.trial, can_start_trial: true, trial: null };
-    await language(p, l);
-    await pro(p);
-    await p.locator('.pm-day').first().waitFor({ timeout: 10000 });
-    await p.locator('p.pro-price-line, span.pro-price-line').waitFor({ timeout: 10000 });
-    seen.push(...(await p.evaluate(() => {
-      const bad = [];
-      if (document.documentElement.scrollWidth > innerWidth) bad.push('page wider than the screen');
-      for (const e of document.querySelectorAll('main h1, main h2, main p, main span, main strong, main button, main li')) {
-        const r = e.getBoundingClientRect();
-        if (r.width && (r.right > innerWidth + 1 || r.left < -1) && getComputedStyle(e).position !== 'absolute') bad.push('out: ' + e.textContent.slice(0, 30));
-        const s = getComputedStyle(e);
-        if (r.width > 1 && s.overflowX !== 'visible' && s.overflowX !== 'auto' && e.scrollWidth > e.clientWidth + 1 && e.clientWidth) bad.push('cut: ' + e.textContent.slice(0, 30));
-      }
-      return bad;
-    })).map((x) => `${l}${running ? ' running' : ''} ${x}`));
+  for (const l of ['en', 'cs', 'pl', 'uk', 'bg']) {
+    for (const running of [false, true]) {
+      if (running) st.tried(2); else st.trial = { ...st.trial, can_start_trial: true, trial: null };
+      await language(p, l);
+      await pro(p);
+      await p.locator('.pm-day').first().waitFor({ timeout: 10000 });
+      await p.locator('p.pro-price-line, span.pro-price-line').waitFor({ timeout: 10000 });
+      seen.push(...(await misfits(p)).map((x) => `${l}${running ? ' running' : ''} ${x}`));
+    }
+    await language(out.p, l);
+    await pro(out.p);
+    await out.p.locator('main a[href*="/app/you"]').first().waitFor({ timeout: 10000 });
+    seen.push(...(await misfits(out.p)).map((x) => `${l} signed out ${x}`));
   }
-  ok(!seen.length, `320 px, five languages, before and during the free week: everything fits ${[...new Set(seen)].slice(0, 8).join(' | ')}`);
-  await ctx.close();
+  ok(!seen.length, `320 px, five languages, before and during the free week and signed out: everything fits ${[...new Set(seen)].slice(0, 8).join(' | ')}`);
+  await Promise.all([ctx.close(), out.ctx.close()]);
 }
 
 (async () => {

@@ -110,7 +110,7 @@ export function CheckoutSummary({ plan, foundingAnnual, price, currency, spaceNa
         </dl>
         <Divider />
         {brief ? (
-          <Collapsible animatedLayout={glide} defaultIsOpen={false} trigger={<Text weight="semibold">{plan === "lifetime" ? tr("Trial and refunds, in full") : tr("Cancelling, trial and refunds, in full")}</Text>}>
+          <Collapsible animatedLayout={glide} defaultIsOpen={false} trigger={<Text weight="semibold">{plan === "lifetime" ? tr("Trial and refunds: full text") : tr("Cancelling, trial and refunds: full text")}</Text>}>
             <VStack gap={3}><dl className="checkout-facts">{terms}</dl>{source}</VStack>
           </Collapsible>
         ) : source}

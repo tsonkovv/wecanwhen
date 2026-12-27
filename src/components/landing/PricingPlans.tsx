@@ -83,9 +83,9 @@ export function PricingPlans() {
             <small>{annual ? t("/ year") : t("/ month")}</small>
           </p>
           <p className="lp-free-line">
-            {annual && founding && <><b className="lp-founding-price">{t("Founding price, yours while you stay subscribed.")}</b> <span className="lp-later-price">{t("Groups that start later pay {price} a year.", { price: money(list.annual) })}</span></>}{" "}
-            {/* One currency per visitor (WCW-D97): no second price line. */}
+            {/* What the big number buys, right under it. One currency per visitor (WCW-D97): no second price line. */}
             <span>{annual ? t("per shared space") : <>{t("or {year} / year", { year: money(yearly) })} · {t("per shared space")}</>}{!onSale && <> · {t("7 days free")}</>}</span>
+            {annual && founding && <><b className="lp-founding-price">{t("Founding price, yours while you stay subscribed.")}</b><span className="lp-later-price">{t("Groups that start later pay {price} a year.", { price: money(list.annual) })}</span></>}
           </p>
         </>}
         /* WCW-184: the plan picked here travels through sign-up to checkout (?plan=, domain/planIntent.ts). */

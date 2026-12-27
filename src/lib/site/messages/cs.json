@@ -114,7 +114,7 @@
   "Together": "Spolu",
   "Together, handled": "Spolu a bez starostí",
   "Yearly: about {month} a month, {save} less than twelve monthly payments.": "Ročně: asi {month} měsíčně, o {save} méně než dvanáct měsíčních plateb.",
-  "For the first {cap} groups, until {date}.": "Pro prvních {cap} skupin, do {date}.",
+  "For the first {cap} groups, until {date}.": "Platí pro prvních {cap} skupin, do {date}.",
   "One person pays, everyone in the space gets Pro. Cancel anytime; your data and Free features stay.": "Platí jeden, Pro mají všichni v prostoru. Zrušit jde kdykoli; data i funkce Free zůstanou.",
   "Founding patron": "Zakladatelský patron",
   "When your rotas never line up": "Když se vaše směny nikdy nepotkají",
@@ -173,5 +173,5 @@
   "Only free or busy is shared. Stored in the EU. No ads.": "Sdílí se jen volno, nebo obsazeno. Uloženo v EU. Bez reklam.",
   "What you get": "Co získáš",
   "An alert when you’re all free for two hours this week": "Upozornění, když máte všichni tento týden dvě hodiny volno",
-  "Before you swap a shift: see what time together you’d lose or gain": "Než si vyměníš směnu: uvidíš, kolik společného času ztratíš nebo získáš"
+  "Before you swap a shift: see what time together you’d lose or gain": "Než si vyměníš směnu, uvidíš, kolik společného času ztratíš nebo získáš"
 }

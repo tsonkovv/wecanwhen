@@ -134,7 +134,7 @@ export function ProStart({ ready, signedIn, space, spaces, member, named, onSpac
     return (
       <VStack gap={2}>
         <Button variant="primary" size="lg" width="100%" label={tr("Create a shared space")} href="/app/spaces" />
-        <Text type="supporting" color="secondary" textWrap="pretty">{tr("Pro is bought for a shared space you own or help run. Create one in Spaces, or ask its owner to make you an admin.")}</Text>
+        <Text type="supporting" color="secondary" textWrap="pretty">{tr("Pro is bought for a shared space you own or help run. Create your own, or ask the owner of one to make you an admin.")}</Text>
       </VStack>
     );
   }

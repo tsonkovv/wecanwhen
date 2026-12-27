@@ -40,7 +40,7 @@ const iso = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate(
   const dialog = p.getByRole('dialog').filter({ has: p.getByRole('heading', { name: 'To-do' }) });
   await dialog.waitFor();
   ok(await dialog.getByRole('textbox', { name: 'Task' }).inputValue() === 'Parents’ evening', 'tapping a to-do opens it');
-  ok(await dialog.getByText(/^Add a time, place, notes and to-dos only you can see\./).isVisible(), 'on the free plan the details are offered as Pro');
+  ok(await dialog.getByText(/^Add a time, a place and notes, or a to-do only you can see\./).isVisible(), 'on the free plan the details are offered as Pro');
   await p.waitForTimeout(400);
   await p.screenshot({ path: `${SHOTS}/app-todos-open-free.png` });
   await dialog.getByRole('textbox', { name: 'Task' }).fill('Parents’ evening, bring the form');
