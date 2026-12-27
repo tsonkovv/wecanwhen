@@ -80,13 +80,19 @@ export type TrialPhase =
   | { phase: "ending"; daysLeft: number; endsAt: number }
   | { phase: "ended"; endedAt: number };
 
-/** Days are counted up: 3 days and 1 hour left reads as "4 days". */
+/** Calendar days from one moment to another on this phone's clock, as dates are read: Tuesday 9:00 to Thursday 10:00 is two (WCW-252). */
+export function daysBetween(from: number, to: number): number {
+  const at = (ms: number) => { const d = new Date(ms); return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()); };
+  return Math.round((at(to) - at(from)) / DAY);
+}
+
+/** Days left are counted by date, never fewer than one while it runs, so they agree with the dates on the strip. */
 export function trialPhase(trial: ProExperimentState["trial"], now: number): TrialPhase {
   if (!trial) return { phase: "none" };
   const endsAt = Date.parse(trial.ends_at);
   if (!Number.isFinite(endsAt)) return { phase: "none" };
   if (now >= endsAt) return { phase: "ended", endedAt: endsAt };
-  const daysLeft = Math.max(1, Math.ceil((endsAt - now) / DAY));
+  const daysLeft = Math.max(1, daysBetween(now, endsAt));
   return daysLeft <= TRIAL_ENDING_DAYS ? { phase: "ending", daysLeft, endsAt } : { phase: "active", daysLeft, endsAt };
 }
 
