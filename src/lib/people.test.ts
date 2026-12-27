@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { addDays, atLocal, todayISO } from "./dates";
-import { hasBegun, hasCompany, hasMarkedTime, hasShared, hasSharedPlan, hasSomebody, mayActFor, notJoined, othersWithAccount, timesMissing } from "./people";
+import { hasBegun, hasCompany, hasMarkedTime, hasShared, hasSharedPlan, hasSomebody, mayActFor, notJoined, othersHere, othersWithAccount, timesMissing } from "./people";
 import { emptyState, ME, type CalEvent, type Space, type State } from "./store";
 
 const TOMAS = "00000000-0000-4000-8000-0000000000a1";
@@ -65,7 +65,7 @@ describe("whether you have begun together (WCW-252)", () => {
 });
 
 describe("the first time together (WCW-252)", () => {
-  const seen = (o: Partial<State>, id = "c") => { const s = state(o); return hasShared(s, s.spaces.find((x) => x.id === id)); };
+  const seen = (o: Partial<State>, id = "c", canJoin = false) => { const s = state(o); return hasShared(s, s.spaces.find((x) => x.id === id), canJoin); };
   it("a marked day of mine is not one", () => {
     expect(seen({})).toBe(false);
     expect(seen({ availability: [free(ME)] })).toBe(false);
@@ -76,6 +76,13 @@ describe("the first time together (WCW-252)", () => {
     expect(seen({ availability: [free(ME), free(TOMAS)] })).toBe(true);
     const old = addDays(todayISO(), -20);
     expect(seen({ availability: [free(ME, "18:00", "22:00", old), free(TOMAS, "18:00", "22:00", old)] })).toBe(true);
+  });
+  it("where people can join, it needs somebody who has: not a name with a plan or days that I filled in", () => {
+    const facts = { availability: [free(ME), free(TOMAS)], events: [plan()] };
+    expect(othersHere(couple(false), true).size).toBe(0);
+    expect([...othersHere(couple(false), false)]).toEqual([TOMAS]);
+    expect(seen(facts, "c", true)).toBe(false);
+    expect(seen({ ...facts, spaces: [alone, couple(true)] }, "c", true)).toBe(true);
   });
   it("a plan in a space with somebody else is, one of my own isn't", () => {
     expect(seen({ events: [plan()] })).toBe(true);

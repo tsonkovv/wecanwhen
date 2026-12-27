@@ -3549,5 +3549,9 @@
     "other": "{names} имат свободно време утре вечер."
   },
   "You’re free tonight. Nobody else has marked it free yet.": "Имаш свободно време тази вечер. Никой друг още не я е отбелязал като свободна.",
-  "You’re free tomorrow evening. Nobody else has marked it free yet.": "Имаш свободно време утре вечер. Никой друг още не я е отбелязал като свободна."
+  "You’re free tomorrow evening. Nobody else has marked it free yet.": "Имаш свободно време утре вечер. Никой друг още не я е отбелязал като свободна.",
+  "{names} haven’t joined yet: the free days start now.": {
+    "one": "{names} още не е в пространството: безплатните дни започват веднага.",
+    "other": "{names} още не са в пространството: безплатните дни започват веднага."
+  }
 }

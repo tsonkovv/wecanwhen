@@ -3857,5 +3857,11 @@
     "other": "{names} mają jutro wolny wieczór."
   },
   "You’re free tonight. Nobody else has marked it free yet.": "Masz dziś wolny wieczór. Nikt inny jeszcze go nie zaznaczył jako wolnego.",
-  "You’re free tomorrow evening. Nobody else has marked it free yet.": "Masz jutro wolny wieczór. Nikt inny jeszcze go nie zaznaczył jako wolnego."
+  "You’re free tomorrow evening. Nobody else has marked it free yet.": "Masz jutro wolny wieczór. Nikt inny jeszcze go nie zaznaczył jako wolnego.",
+  "{names} haven’t joined yet: the free days start now.": {
+    "one": "{names} nie jest jeszcze w przestrzeni: darmowe dni zaczną się od razu.",
+    "few": "{names} nie są jeszcze w przestrzeni: darmowe dni zaczną się od razu.",
+    "many": "{names} nie są jeszcze w przestrzeni: darmowe dni zaczną się od razu.",
+    "other": "{names} nie są jeszcze w przestrzeni: darmowe dni zaczną się od razu."
+  }
 }

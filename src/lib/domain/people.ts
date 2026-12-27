@@ -29,11 +29,13 @@ export const othersWithAccount = (space: { members: readonly PersonLike[] } | un
 /** The names in a space that nobody has joined for yet. */
 export const notJoined = <M extends PersonLike>(space: { members: readonly M[] }): M[] => space.members.filter((m) => m.id !== ME && !m.account);
 
-/**
- * Somebody else is in one of your spaces. Without accounts in the build a name is all there can be, so there it counts.
- */
+/** The others who are really here. Without accounts in the build (`canJoin` false) a name is all there can be, so there it counts. */
+export const othersHere = (space: { members: readonly PersonLike[] } | undefined, canJoin: boolean): Set<string> =>
+  canJoin ? othersWithAccount(space) : new Set((space?.members ?? []).filter((m) => m.id !== ME).map((m) => m.id));
+
+/** Somebody else is in one of your spaces. */
 export const hasSomebody = (spaces: readonly SpaceLike[], canJoin: boolean): boolean =>
-  spaces.some((x) => x.kind !== "personal" && (canJoin ? othersWithAccount(x).size > 0 : hasCompany(x.members)));
+  spaces.some((x) => x.kind !== "personal" && othersHere(x, canJoin).size > 0);
 
 /**
  * Whether days, votes and answers of this person can be filled in here: mine, and those of names

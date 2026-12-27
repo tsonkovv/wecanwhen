@@ -3857,5 +3857,11 @@
     "other": "{names} mají zítra večer volno."
   },
   "You’re free tonight. Nobody else has marked it free yet.": "Dnes večer máš volno. Nikdo další ho zatím nevyplnil jako volný.",
-  "You’re free tomorrow evening. Nobody else has marked it free yet.": "Zítra večer máš volno. Nikdo další ho zatím nevyplnil jako volný."
+  "You’re free tomorrow evening. Nobody else has marked it free yet.": "Zítra večer máš volno. Nikdo další ho zatím nevyplnil jako volný.",
+  "{names} haven’t joined yet: the free days start now.": {
+    "one": "{names} tu zatím není: dny zdarma začnou hned.",
+    "few": "{names} tu zatím nejsou: dny zdarma začnou hned.",
+    "many": "{names} tu zatím nejsou: dny zdarma začnou hned.",
+    "other": "{names} tu zatím nejsou: dny zdarma začnou hned."
+  }
 }

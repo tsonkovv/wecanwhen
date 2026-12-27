@@ -3857,5 +3857,11 @@
     "other": "{names} мають завтра вільний вечір."
   },
   "You’re free tonight. Nobody else has marked it free yet.": "У тебе сьогодні вільний вечір. Більше ніхто ще не позначив його вільним.",
-  "You’re free tomorrow evening. Nobody else has marked it free yet.": "У тебе завтра вільний вечір. Більше ніхто ще не позначив його вільним."
+  "You’re free tomorrow evening. Nobody else has marked it free yet.": "У тебе завтра вільний вечір. Більше ніхто ще не позначив його вільним.",
+  "{names} haven’t joined yet: the free days start now.": {
+    "one": "{names} ще не в просторі: безкоштовні дні почнуться одразу.",
+    "few": "{names} ще не в просторі: безкоштовні дні почнуться одразу.",
+    "many": "{names} ще не в просторі: безкоштовні дні почнуться одразу.",
+    "other": "{names} ще не в просторі: безкоштовні дні почнуться одразу."
+  }
 }

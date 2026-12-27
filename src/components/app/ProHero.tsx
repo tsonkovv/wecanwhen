@@ -25,9 +25,11 @@ import { fmtDateUntil, fmtTimeShort, isoFromMs } from "@/lib/dates";
 import { trialDays } from "@/lib/domain/proCheckout";
 import { TRIAL_DAYS } from "@/lib/domain/proExperiment";
 import { list, useI18n } from "@/lib/i18n";
+import { notJoined, othersWithAccount } from "@/lib/people";
 import { markReturnToPro, useYearlyDeal } from "@/lib/planIntent";
 import { proExample } from "@/lib/proExample";
 import { useProSpaces } from "@/lib/proSpaces";
+import { useAppState } from "@/lib/store";
 import { prefersReducedMotion } from "@/lib/prefs";
 import "./pro-hero.css";
 
@@ -105,6 +107,9 @@ export function ProStart({ ready, signedIn, space, spaces, member, named, onSpac
   const [now] = useState(() => Date.now());
   const t = trialDays(state, paid, now);
   const trial = useStartTrial(space?.id ?? "", space?.name ?? "", t?.days ?? TRIAL_DAYS);
+  // The free week comes once per space and starts at once, so it says who isn't there yet (WCW-252).
+  const own = useAppState()?.spaces.find((x) => x.id === space?.id);
+  const alone = own && !othersWithAccount(own).size ? notJoined(own).map((m) => m.name) : [];
   const offer = !!t && !t.running;
   const variant = state?.variant;
   useEffect(() => {
@@ -156,6 +161,7 @@ export function ProStart({ ready, signedIn, space, spaces, member, named, onSpac
     <VStack gap={2}>
       {which}
       {named && !which && t && <Text type="label">{tr("Try Pro free in {space}", { space: space.name })}</Text>}
+      {t && alone.length > 0 && <Text type="supporting" color="secondary" textWrap="pretty" data-testid="trial-alone">{trn(alone.length, "{names} hasn’t joined yet: the free days start now.", "{names} haven’t joined yet: the free days start now.", { names: list(alone) })}</Text>}
       {t ? (
         <>
           <Button variant="primary" size="lg" width="100%" label={trial.busy ? tr("Starting…") : trn(t.days, "Try Pro free for {n} day", "Try Pro free for {n} days")} isLoading={trial.busy}
