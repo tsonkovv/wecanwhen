@@ -21,6 +21,7 @@
  *      e2e/sample-templates.cjs  WCW-204: example overlap, From my rota templates, ideas search (EN + CS, 320 px, dark)
  *      e2e/keep-overlap.cjs  Keep it in WeCanWhen keeps the result's overlap and best bet in Find time (sender + partner, EN + CS)
  *      e2e/share-lang.cjs    WCW-211: links and previews in the sender's language (/cs/t …), offline and 404 pages in Czech
+ *      e2e/yours.cjs         WCW-252: an answered link opens to its answer, one dark button at a time, kept again in the same space, its hours and idea carried on
  *   6. e2e/guide.cjs   first-run tour and What's new: spotlight, skip, replay, updates, 320 px in five languages
  *   7. e2e/settings.cjs Settings: accent, text size, motion, clock, week start, features, start screen
  *      e2e/you.cjs      WCW-223: Today's Settings button, your circle, one group per screen, Costs off takes the Budget tab along
@@ -126,6 +127,7 @@ failed += (await run("e2e/recipient.cjs")) ? 1 : 0;
 failed += (await run("e2e/sample-templates.cjs")) ? 1 : 0;
 failed += (await run("e2e/keep-overlap.cjs")) ? 1 : 0;
 failed += (await run("e2e/share-lang.cjs")) ? 1 : 0;
+failed += (await run("e2e/yours.cjs")) ? 1 : 0;
 console.log("\n▶ Booked and passed time, nothing marked is lost, the day in view");
 failed += (await run("e2e/booked.cjs")) ? 1 : 0;
 failed += (await run("e2e/recover.cjs")) ? 1 : 0;

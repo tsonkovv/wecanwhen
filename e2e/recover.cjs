@@ -47,6 +47,8 @@ async function phone(b, { lang = 'en', width = 390, height = 780, when = at(26),
   return { ctx, p, errors, t };
 }
 const button = (P, k, v) => P.p.getByRole('button', { name: P.t(k, v), exact: true });
+/** With the two hours it puts there under it (WCW-252). */
+const planIt = (P) => P.p.getByRole('button', { name: P.t('Plan it: add to my calendar') });
 const text = (P, k, v) => P.p.getByText(P.t(k, v), { exact: true });
 const h1 = (P) => P.p.locator('h1').innerText();
 const cells = (P) => P.p.locator('button.ft-cell');
@@ -396,14 +398,14 @@ async function pair(b) {
   await answer(R, first, 'Robin', [14]);
   await A.p.goto(sams);
   await A.p.getByTestId('best-bet').waitFor();
-  await Promise.all([A.p.waitForEvent('download'), button(A, 'Plan it: add to my calendar').click()]);
+  await Promise.all([A.p.waitForEvent('download'), planIt(A).click()]);
   await A.p.getByText(/^Added\./).waitFor();
   await A.p.goto(await linkBox(R).inputValue());
   await A.p.waitForFunction(() => /Robin/.test(document.querySelector('.ft-kicker').textContent));
   ok(!(await A.p.getByText(/^Added\./).count()), 'Robin’s answer in the same tab: nothing is “Added” yet');
   await S.p.goto(first);
-  await S.p.waitForFunction(() => /Ana/.test(document.querySelector('h1').textContent));
-  ok(await h1(S) === 'Ana wants to know when you’re both free', 'the first link opened again where it was answered: the question, not the sender’s screen');
+  await S.p.getByTestId('best-bet').waitFor();
+  ok(/together/.test(await h1(S)) && /Sam/.test(await S.p.locator('.ft-kicker').first().innerText()), `the first link opened again where it was answered: the answer and the result, not the questions (${await h1(S)}) (WCW-252)`);
   for (const P of [A, S, R]) await quietEnd(P);
 }
 
@@ -472,7 +474,7 @@ async function small(b) {
   const M = await phone(b, { when: at(31, '23:20') });
   await answer(M, night, 'Sam', [3]);
   const best = await said(M.p.getByTestId('best-bet'));
-  ok(/Thu night/.test(best) && await M.p.getByTestId('best-until').innerText() === 'In 40 minutes', `tonight’s night isn’t tomorrow: ${best.slice(0, 40)}`);
+  ok(/Thu night/.test(best) && / · In 40 minutes$/.test(await M.p.getByTestId('best-until').innerText()), `tonight’s night isn’t tomorrow: ${best.slice(0, 40)}`);
   // Help names the button a copied link has, in every language as it is written there.
   const H = await phone(b, { runs: true });
   await H.p.goto(B + '/app');

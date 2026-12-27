@@ -99,7 +99,8 @@ async function makeLink(b) {
   // Wait until the copy really landed and the link is remembered, before moving the clock (CI race, 2026-12-20).
   await A.p.waitForFunction(() => (JSON.parse(localStorage.getItem('wcw-together-sent') || '[]') || []).length > 0, null, { timeout: 10_000 });
   // Six days later: the link's last day.
-  await A.p.clock.setFixedTime(new Date(Date.now() + 6 * 86_400_000));
+  // At noon: run after midnight, the night before still counts as today, and the card names the date instead.
+  await A.p.clock.setFixedTime(new Date(`${new Date(Date.now() + 6 * 86_400_000).toLocaleDateString('sv', { timeZone: 'Europe/Prague' })}T12:00:00+01:00`));
   await A.p.goto(B + '/t');
   const card = A.p.getByTestId('link-status');
   await card.waitFor();

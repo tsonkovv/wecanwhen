@@ -36,6 +36,8 @@ async function phone(b, { lang = 'en', width = 390, at = SAT('15:30'), ...more }
   return { ctx, p, errors, t: (k) => DICT[lang][k] ?? k };
 }
 const button = (P, k) => P.p.getByRole('button', { name: P.t(k), exact: true });
+/** With the two hours it puts there under it (WCW-252). */
+const planIt = (P) => P.p.getByRole('button', { name: P.t('Plan it: add to my calendar') });
 const cells = (P) => P.p.locator('button.ft-cell');
 const count = (P) => P.p.locator('.ft-bar .ft-muted').innerText();
 /** What a block says, as one line. */
@@ -150,7 +152,7 @@ async function passed(b) {
   await S.p.getByRole('button', { name: 'Already answered? See the result' }).click();
   await S.p.locator('.ft-grid').waitFor();
   ok(await S.p.locator('h1').innerText() === 'Your time together has passed' && !(await S.p.getByTestId('best-bet').count()), 'an old link: Saturday morning is no best bet any more, and the page says so');
-  ok(!(await button(S, 'Plan it: add to my calendar').count()) && !(await S.p.getByText(/No time together/).count()), 'nothing to put in a calendar, and it isn’t called no time together');
+  ok(!(await planIt(S).count()) && !(await S.p.getByText(/No time together/).count()), 'nothing to put in a calendar, and it isn’t called no time together');
   await shot(S, 'result-passed');
 
   // With a later time in it, that one wins, however long the morning and afternoon were.
@@ -162,11 +164,11 @@ async function passed(b) {
 
   // Running now: the calendar file starts now, not at noon.
   const R = await phone(b);
-  await R.p.goto(weekLink(['Alex', 'Sam'], [1, 2]));
+  await R.p.goto(weekLink(['Alex', 'Sam'], [1]));
   await R.p.getByRole('button', { name: 'Already answered? See the result' }).click();
-  const [file] = await Promise.all([R.p.waitForEvent('download'), button(R, 'Plan it: add to my calendar').click()]);
+  const [file] = await Promise.all([R.p.waitForEvent('download'), planIt(R).click()]);
   const ics = fs.readFileSync(await file.path(), 'utf8');
-  ok(/DTSTART[^\n]*20261226T(143000Z|153000)/.test(ics), `a time that is running starts now in the calendar file (${/DTSTART[^\r\n]*/.exec(ics)[0]})`);
+  ok(/DTSTART[^\n]*20261226T(143000Z|153000)/.test(ics) && /DTEND[^\n]*20261226T(163000Z|173000)/.test(ics), `a time that is running starts now in the calendar file (${/DTSTART[^\r\n]*/.exec(ics)[0]})`);
 
   // A guest who opens a link with nothing left in it isn't asked for an answer that can't help.
   const G = await phone(b);
