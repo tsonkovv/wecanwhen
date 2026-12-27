@@ -2491,7 +2491,6 @@
   "From today to {date}: only busy times in these {n} weeks are kept.": "От днес до {date}: пазим само заетите часове за този период ({n} седм.).",
   "Per week": "По седмици",
   "Week of {date}": "Седмицата от {date}",
-  "free so far": "засега свободно",
   "Also count as busy": "Брой също като зает",
   "All-day events": "Целодневни събития",
   "Maybe (tentative) events": "Под въпрос (предварителни) събития",
@@ -3517,6 +3516,12 @@
   "{n} days that look different now will be replaced. Undo brings them back.": {
     "one": "{n} ден сега изглежда различно и ще бъде заменен. „Отмени“ го връща.",
     "other": "{n} дни сега изглеждат различно и ще бъдат заменени. „Отмени“ ги връща."
+  },
+  "no busy times": "нищо заето",
+  "Only the days in your rota, up to {date}.": "Само дните от графика ти (до {date}).",
+  "{n} days with something left out stay unknown.": {
+    "one": "{n} ден, в който нещо е пропуснато, остава неизвестен.",
+    "other": "{n} дни, в които нещо е пропуснато, остават неизвестни."
   },
   "{name} hasn’t joined yet": "{name} още не е в пространството",
   "Only you see this so far. {name} sees it once they join.": "Засега това виждаш само ти. {name} ще го види след присъединяване.",

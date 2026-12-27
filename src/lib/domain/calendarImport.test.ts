@@ -156,6 +156,54 @@ describe("CSV rota import", () => {
   });
 });
 
+// The other hours of a day are called free only where the file really says something about the day (WCW-252).
+describe("days that may be called free", () => {
+  const ics = (...events: string[][]) => ["BEGIN:VCALENDAR", "VERSION:2.0", ...events.flatMap((e, i) => ["BEGIN:VEVENT", `UID:t${i}`, ...e, "END:VEVENT"]), "END:VCALENDAR"].join("\r\n");
+  const all = previewIcs(ics(["DTSTART:20270510T070000Z", "DTEND:20270510T080000Z"]), win).freeDays;
+
+  it("a calendar: every day of the chosen weeks", () => {
+    expect(all).toHaveLength(28);
+    expect([all[0], all[27]]).toEqual(["2027-05-10", "2027-06-06"]);
+  });
+
+  it("a calendar: not the days of an event without a readable end, nor of an all-day or maybe event that is left out", () => {
+    const text = ics(
+      ["DTSTART:20270511T070000Z"], // no end
+      ["DTSTART:20270512T070000Z", "DTEND:tomorrow"], // an end that can't be read
+      ["DTSTART;VALUE=DATE:20270513", "DTEND;VALUE=DATE:20270515"], // two whole days
+      ["DTSTART:20270516T160000Z", "DTEND:20270516T170000Z", "STATUS:TENTATIVE"],
+      ["DTSTART:20270517T160000Z", "DTEND:20270517T170000Z", "TRANSP:TRANSPARENT"], // the calendar itself says free
+      ["DTSTART:20270518T160000Z", "DTEND:20270518T170000Z", "STATUS:CANCELLED"],
+      ["DTSTART:20270519T070000Z", "DTEND:20270519T080000Z"],
+    );
+    const p = previewIcs(text, win);
+    expect(all.filter((d) => !p.freeDays.includes(d))).toEqual(["2027-05-11", "2027-05-12", "2027-05-13", "2027-05-14", "2027-05-16"]);
+    expect(p.openDays).toBe(5);
+    expect(p.lastDay).toBeNull();
+    // Counted as busy, they are known again.
+    const q = previewIcs(text, { ...win, toggles: { allDay: true, tentative: true, free: false } });
+    expect(all.filter((d) => !q.freeDays.includes(d))).toEqual(["2027-05-11", "2027-05-12"]);
+  });
+
+  it("a calendar: a weekly event without an end leaves each of its days open", () => {
+    const p = previewIcs(ics(["DTSTART:20270511T070000Z", "RRULE:FREQ=WEEKLY"]), win);
+    expect(all.filter((d) => !p.freeDays.includes(d))).toEqual(["2027-05-11", "2027-05-18", "2027-05-25", "2027-06-01"]);
+  });
+
+  it("a rota: from its first row to its last, days off too, and not the row without a time", () => {
+    const p = previewCsv("date,start,end,type\n2027-05-11,06:00,14:00,early\n2027-05-12,,,off\n2027-05-13,,,\n2027-05-15,14:00,22:00,late\n2027-05-16,,,off\n", win);
+    if ("status" in p) throw new Error("not read");
+    expect(p.freeDays).toEqual(["2027-05-11", "2027-05-12", "2027-05-14", "2027-05-15", "2027-05-16"]);
+    expect([p.openDays, p.lastDay, p.left.offDays]).toEqual([1, "2027-05-16", 2]);
+  });
+
+  it("a rota with a date that can't be read: only the days it names", () => {
+    const p = previewCsv("date,start,end,type\n2027-05-11,06:00,14:00,early\n2027-13-45,06:00,14:00,early\n2027-05-14,14:00,22:00,late\n", win);
+    if ("status" in p) throw new Error("not read");
+    expect(p.freeDays).toEqual(["2027-05-11", "2027-05-14"]);
+  });
+});
+
 describe("helpers", () => {
   it("hash is stable and one-way-looking", () => {
     expect(hashKey("ics|a|1")).toBe(hashKey("ics|a|1"));

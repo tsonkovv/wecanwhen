@@ -43,7 +43,7 @@ import {
 import { IcsImportError } from "@/lib/domain/icsImport";
 import type { ImportReason } from "@/lib/domain/importCount";
 import { CSV_TEMPLATE, RotaCsvError, type CodeTimes, type Field, type RotaMapping, type RotaRead } from "@/lib/domain/rotaCsv";
-import { addDays, clockFormat, dayBounds, fmtHours, isoFromMs, todayISO } from "@/lib/dates";
+import { addDays, atLocal, clockFormat, dayBounds, fmtHours, todayISO } from "@/lib/dates";
 import { busyEntries, freeAround, type NewEntry } from "@/lib/fill";
 import { formatLocale, tr, trn } from "@/lib/i18n";
 import { countImport } from "@/lib/importCount";
@@ -448,10 +448,9 @@ function PreviewStep({ source, text, mapping, previous, present, onCancel, onKep
     const gone = new Set(removeIds);
     let rest = st.availability.filter((a) => !gone.has(a.id));
     const add: (NewEntry & { id: string })[] = [];
-    const days = Array.from({ length: weeks * 7 }, (_, i) => addDays(isoFromMs(p.windowStart), i));
     for (const sp of spaces) {
       const busy = busyEntries(rest, sp.id, ME, keptIntervals(p));
-      const free = markFree ? freeAround([...rest, ...busy], sp.id, ME, days) : [];
+      const free = markFree ? freeAround([...rest, ...busy], sp.id, ME, p.freeDays) : [];
       const withIds = [...busy, ...free].map((e) => ({ ...e, id: uid() }));
       add.push(...withIds);
       rest = [...rest, ...withIds];
@@ -480,6 +479,13 @@ function PreviewStep({ source, text, mapping, previous, present, onCancel, onKep
   if (p.capped || p.unsupported) notes.push(tr("Some repeating events were too complex: only their first times were read. Check them in Find time."));
   if (p.truncated) notes.push(tr("That’s a lot of events: only the first {n} are kept. Pick fewer weeks to see them all.", { n: MAX_BLOCKS.toLocaleString(formatLocale()) }));
 
+  // What "free" is said about: a rota ends somewhere, and a day with something left out isn't free as far as we know (WCW-252).
+  const freeNote = [
+    p.lastDay ? tr("Only the days in your rota, up to {date}.", { date: dayFmt(atLocal(p.lastDay, "12:00")) }) : "",
+    p.openDays ? trn(p.openDays, "{n} day with something left out stays unknown.", "{n} days with something left out stay unknown.") : "",
+    tr("Skips days where you already said when you’re free."),
+  ].filter(Boolean).join(" ");
+
   return (
     <VStack gap={5}>
       <PageHeader title={tr("Check before keeping")} subtitle={tr("Nothing is saved yet.")} />
@@ -506,7 +512,7 @@ function PreviewStep({ source, text, mapping, previous, present, onCancel, onKep
         <List hasDividers density="compact" aria-label={tr("Per week")}>
           {p.perWeek.map((w) => (
             <ListItem key={w.start} label={tr("Week of {date}", { date: dayFmt(w.start) })}
-              description={w.blocks ? `${trn(w.blocks, "{n} busy", "{n} busy")} · ${fmtHours(w.hours * 3_600_000)}` : tr("free so far")} />
+              description={w.blocks ? `${trn(w.blocks, "{n} busy", "{n} busy")} · ${fmtHours(w.hours * 3_600_000)}` : tr("no busy times")} />
           ))}
         </List>
       </Card>
@@ -536,7 +542,7 @@ function PreviewStep({ source, text, mapping, previous, present, onCancel, onKep
             <SegmentedControlItem value="add" label={tr("Add to it")} />
           </SegmentedControl>
         )}
-        <CheckboxInput label={tr("Count the rest of 08:00–22:00 as free")} description={tr("Skips days where you already said when you’re free.")} value={markFree} onChange={setMarkFree} />
+        <CheckboxInput label={tr("Count the rest of 08:00–22:00 as free")} description={freeNote} value={markFree} onChange={setMarkFree} />
         <Button variant="primary" size="lg" width="100%" isDisabled={n === 0} data-testid="import-keep"
           label={n ? trn(n, "Keep {n} busy time", "Keep {n} busy times") : tr("Nothing to keep")} onClick={keep} />
         <Text type="supporting" color="secondary" justify="center" textWrap="pretty">{tr("Only start, end and “busy” are kept, never what the events are. Your own painted times stay as they are.")}</Text>
