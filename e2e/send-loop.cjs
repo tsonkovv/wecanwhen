@@ -29,6 +29,8 @@ async function phone(b, lang, [width, height] = [390, 664], more = {}) {
   return { ctx, p, t, errors, counts };
 }
 const button = (P, k) => P.p.getByRole('button', { name: P.t(k), exact: true });
+/** With the two hours it puts there under it (WCW-252). */
+const planIt = (P) => P.p.getByRole('button', { name: P.t('Plan it: add to my calendar') });
 const linkBox = (P) => P.p.getByRole('textbox', { name: P.t('Link'), exact: true });
 /** Fully on the first screen, with nothing on top of its middle. */
 const onScreen = (loc) => loc.evaluate((el) => {
@@ -83,7 +85,7 @@ async function answer(P, link, name, cells = [6, 14]) {
     const y = has ? await onScreen(back) : { y: -1, ok: false };
     ok(y.ok, `${tag}: whoever answered sees Send it back on the first screen (${y.y})`);
     if (has) {
-      const plan = await button(P, 'Plan it: add to my calendar').boundingBox();
+      const plan = await planIt(P).boundingBox();
       ok(plan && (await back.boundingBox()).y < plan.y, `${tag}: before the calendar button`);
       ok(await P.p.getByText(P.t('{who} can’t see this until you send it back.', { who: 'Ana' })).isVisible(), `${tag}: says why`);
       ok(await linkBox(P).count() === 1, `${tag}: one link to send, not two`);
@@ -100,7 +102,7 @@ async function answer(P, link, name, cells = [6, 14]) {
     // The sender opens what came back: straight to the result, nobody left to send it to first.
     await A.p.goto(backLink);
     await A.p.getByTestId('best-bet').waitFor();
-    ok((await onScreen(button(A, 'Plan it: add to my calendar'))).ok && !(await button(A, 'Send it back').count()), `${tag}: the sender gets the result with the calendar first`);
+    ok((await onScreen(planIt(A))).ok && !(await button(A, 'Send it back').count()), `${tag}: the sender gets the result with the calendar first`);
 
     // The same link in another browser of the sender's (no name known there).
     const X = await phone(b, lang, size);

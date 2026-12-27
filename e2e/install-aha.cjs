@@ -1,7 +1,7 @@
 // Home Screen install after the aha (WCW-205, Muse queue item 14):
 //  - never before value: no card on Today and no row on a Free Together link nobody answered yet,
 //    and no install card in the first-run tour (e2e/guide.cjs);
-//  - after an overlap on a Free Together result: the row on /t, then one card on Today;
+//  - after an overlap on a Free Together result: one card on Today, and the row on /t once it is kept here (WCW-252);
 //  - each browser gets its own steps (no Safari steps in Chrome, Safari's demo only in Safari);
 //  - Not now waits (Undo puts it back); computers that can't install never see it;
 //  - offline: Today opens from the phone with its next time together, no network at all.
@@ -86,10 +86,9 @@ async function demoToday(p) {
     for (const i of EVENINGS) await P.p.locator('button.ft-cell').nth(i).click();
     await P.p.getByRole('button', { name: t('Show our overlap') }).click();
     await P.p.getByTestId('best-bet').waitFor();
-    const row = P.p.locator('details.ft-install');
-    await row.waitFor();
-    ok(await row.count() === 1 && !(await row.evaluate((d) => d.open)), `${lang}: with an overlap on screen, one closed "Put it on your phone" row`);
-    ok((await row.locator('summary').innerText()).includes(brand('Put {brand} on your phone')), `${lang}: row text in ${lang}`);
+    const row = P.p.locator('details.ft-install'), result = P.p.url();
+    await P.p.waitForTimeout(500);
+    ok(await row.count() === 0, `${lang}: nothing is on this phone yet, so the result offers no icon for it (WCW-252)`);
 
     await P.p.goto(B + '/app');
     const card = P.p.getByTestId('install-card');
@@ -144,6 +143,15 @@ async function demoToday(p) {
     await P.p.reload();
     await P.p.getByTestId('countdown').waitFor();
     ok(await card.count() === 0, `${lang}: still hidden after a reload`);
+
+    // ---------- the row on the result: once that week is kept here (WCW-252) ----------
+    await P.p.goto(result);
+    await P.p.getByRole('button', { name: brand('Keep it in {brand}') }).click();
+    await P.p.waitForURL(/\/app\/find-time/);
+    await P.p.goto(result);
+    await row.waitFor();
+    ok(await row.count() === 1 && !(await row.evaluate((d) => d.open)), `${lang}: a kept overlap on screen, one closed "Put it on your phone" row`);
+    ok((await row.locator('summary').innerText()).includes(brand('Put {brand} on your phone')), `${lang}: row text in ${lang}`);
     ok(P.errors.length === 0 && A.errors.length === 0, `${lang}: no page errors ${JSON.stringify([...P.errors, ...A.errors])}`);
     await P.ctx.close();
     await A.ctx.close();

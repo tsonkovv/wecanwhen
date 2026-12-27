@@ -308,11 +308,11 @@ const STEPS = {
             ...(document.documentElement.scrollWidth > innerWidth ? ['the page is wider than the phone'] : []),
             // By the words themselves: a chip's larger touch area counts into its scrollWidth.
             ...[...document.querySelectorAll('main :is(.btn, .chip, .ft-linkbtn, .ft-muted, .ft-bestbet-when, li span, h1, h2)')].filter((e) => {
-              if (!e.offsetParent) return false;
+              if (!e.offsetParent || !e.textContent.trim()) return false;
               const words = document.createRange(), box = e.getBoundingClientRect();
               words.selectNodeContents(e);
               const w = words.getBoundingClientRect();
-              return w.right > Math.min(box.right, innerWidth) + 1 || w.left < box.left - 1 || w.bottom > box.bottom + 1;
+              return w.right > Math.min(box.right, innerWidth) + 1 || w.left < box.left - 1 || w.bottom > box.bottom + parseFloat(getComputedStyle(e).fontSize) / 4; // a tight heading's letters hang out of its lines
             }).map((e) => e.textContent.trim()),
             ...[...document.querySelectorAll('main :is(button, a[href])')].filter((e) => e.offsetParent && e.getBoundingClientRect().height < 44).map((e) => `under 44 px: ${e.textContent.trim()}`),
           ]);

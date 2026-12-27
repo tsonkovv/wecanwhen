@@ -65,6 +65,8 @@ async function phone(b, locale) {
 
 const names = (ph) => ph.events.map((e) => e.event);
 const settle = (p, ms = 900) => p.waitForTimeout(ms);
+/** Keep it is right under the best time (WCW-252): on a result the question comes once that is off the screen. */
+const pageEnd = (p) => p.evaluate(() => scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }));
 async function consent(P, t, shot) {
   const card = P.p.getByTestId('analytics-consent');
   await card.waitFor();
@@ -137,6 +139,7 @@ async function sent(P, event) {
       await settle(P.p, 600);
       ok(!(await P.p.getByTestId('analytics-consent').count()), `${lang}: no analytics question over Send it back`);
       await P.p.getByRole('button', { name: t('Copy'), exact: true }).click();
+      await pageEnd(P.p);
     }
     if (ON) await consent(P, t, `posthog-${lang}-4-consent-partner-result.png`);
     await settle(P.p);
@@ -257,6 +260,7 @@ async function sent(P, event) {
       const card = k.getByTestId('analytics-consent');
       back ||= await k.getByRole('textbox', { name: kt('Link'), exact: true }).inputValue();
       await k.getByRole('textbox', { name: kt('Link'), exact: true }).evaluate((el) => el.dispatchEvent(new ClipboardEvent('copy', { bubbles: true })));
+      await pageEnd(k);
       await card.waitFor();
       await settle(k, 500);
       const keep = k.getByRole('button', { name: kt('Keep it in {brand}').replace('{brand}', 'WeCanWhen') });
@@ -264,7 +268,7 @@ async function sent(P, event) {
       for (const stop of ['end', 'center', 'page end']) {
         await k.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
         await settle(k, 150);
-        if (stop === 'page end') await k.evaluate(() => scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }));
+        if (stop === 'page end') await pageEnd(k);
         else await keep.evaluate((el, block) => el.scrollIntoView({ block, behavior: 'instant' }), stop);
         await settle(k, 250);
         const under = await keep.evaluate((el) => {
@@ -276,7 +280,7 @@ async function sent(P, event) {
         ok(under === 0, `${lang} ${w}x${h}, scroll stops at ${stop}: nothing of the analytics card over "Keep it" (${under} of 9 points covered)`);
       }
       // The question only waits: it is back away from the button, still unanswered, with nothing sent.
-      await k.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
+      await pageEnd(k);
       await card.waitFor();
       await keep.evaluate((el) => el.scrollIntoView({ block: 'end', behavior: 'instant' }));
       await settle(k, 250);

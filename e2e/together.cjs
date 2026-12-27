@@ -459,7 +459,7 @@ const THIRD = {
   await A.p.getByRole('heading', { level: 1, name: '2 evenings together this week' }).waitFor();
 
   // ---------- guest keeps it as a space ----------
-  ok(await G.p.getByRole('button', { name: 'Sam', exact: true }).getAttribute('aria-pressed') === 'true', 'knows which one is this phone');
+  ok(!(await G.p.getByRole('button', { name: 'Sam', exact: true }).count()), 'knows which one is this phone, so it doesn’t ask (WCW-252)');
   await G.p.getByRole('button', { name: /keep it in wecanwhen/i }).click();
   await G.p.waitForURL(/\/app\/find-time/);
   await G.p.getByRole('heading', { name: 'Find time' }).waitFor();
