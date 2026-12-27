@@ -1,5 +1,7 @@
 "use client";
 import { countStep } from "@/lib/togetherCount";
+import { hasShared, mayActFor } from "@/lib/people";
+import { NudgeTimes } from "@/components/app/NudgeTimes";
 import { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Badge } from "@astryxdesign/core/Badge";
@@ -37,10 +39,10 @@ import { PageHeader, SectionHeader } from "@/components/ui/kit";
 import type { CandidateWindow } from "@/lib/domain/availability";
 import { addDays, atLocal, clockFormat, dayBounds, dayInside, endsTooEarly, fmtDateLong, fmtDayShort, fmtHours, fmtRange, fmtTime, fmtWeekdayNarrow, hhmmFromMs, intervalFrom, isoFromMs, todayISO, weekDays, fmtTimeRange, LONGEST_NIGHT } from "@/lib/dates";
 import { localHour, memberDay, participantsFor, plansDuring, recoveryOf, stillTicked, takenByPlans, weekPlan } from "@/lib/plan";
-import { goldenStart } from "@/lib/domain/recovery";
+import { goldenStart, RECOVERY_MS } from "@/lib/domain/recovery";
 import { useSpacePro } from "@/lib/todayPro";
 import { WhatIf } from "@/components/app/WhatIf";
-import { ActionError, actions, memberName, useAppState, ME, type State } from "@/lib/store";
+import { ActionError, actions, memberName, useAppState, ME, type AvailabilityEntry, type State } from "@/lib/store";
 import { celebrate } from "@/lib/celebrate";
 import { copyDayForward, repeatLastWeek, type NewEntry } from "@/lib/fill";
 import { pressable } from "@/lib/press";
@@ -176,9 +178,14 @@ function FindTime({ carried }: { carried: { from: string | null; best: number | 
   };
   // The best bet the link showed, when it is in these days and Pro hasn't named a golden hour.
   const carriedKey = !bestKey && carried.best ? confirmed.find((w) => w.start <= carried.best! && carried.best! < w.end) : undefined;
-  // "Fill in the question-mark squares" only when there are question marks to fill in.
-  const cells = new Set<CellState>(space.members.flatMap((m) => days.map((d, i): CellState => (plan[i]?.confirmed ? "confirmed" : memberDay(s, space.id, m.id, d)))));
-  const hasUnknown = cells.has("unknown");
+  // "Fill in the question-mark squares" only when there are question marks to fill in. Those of somebody who has
+  // joined are theirs to fill in: then the way on is to ask them (WCW-252).
+  const cellOf = (memberId: string, i: number): CellState => (plan[i]?.confirmed ? "confirmed" : memberDay(s, space.id, memberId, days[i]));
+  const cells = new Set<CellState>(space.members.flatMap((m) => days.map((_, i) => cellOf(m.id, i))));
+  const open = space.members.filter((m) => days.some((_, i) => cellOf(m.id, i) === "unknown"));
+  const mine = space.members.filter((m) => mayActFor(space, m.id));
+  const canFill = open.some((m) => mine.includes(m));
+  const toAsk = !canFill && open.length === 1 ? open[0] : undefined;
   const taken = confirmed.length === 0 && takenByPlans(s, space, week, minHours, now);
   const who = (id: string) => (id === ME ? trc("person", "You") : memberName(s, id));
   const fill = (list: NewEntry[], body: string, empty: string) => fillWithUndo(showToast, list, body, empty);
@@ -186,10 +193,10 @@ function FindTime({ carried }: { carried: { from: string | null; best: number | 
   const nextCell = (() => {
     if (!editing) return null;
     const di = days.indexOf(editing.date);
-    const mi = space.members.findIndex((m) => m.id === editing.memberId);
+    const mi = mine.findIndex((m) => m.id === editing.memberId);
     if (di < 0 || mi < 0) return null;
     if (di < days.length - 1) return { memberId: editing.memberId, date: days[di + 1] };
-    if (mi < space.members.length - 1) return { memberId: space.members[mi + 1].id, date: days[0] };
+    if (mi < mine.length - 1) return { memberId: mine[mi + 1].id, date: days[0] };
     return null;
   })();
 
@@ -276,7 +283,7 @@ function FindTime({ carried }: { carried: { from: string | null; best: number | 
                         {shown.map((d, i) => {
                           const st: CellState = planned[i]?.confirmed ? "confirmed" : memberDay(s, space.id, m.id, d);
                           return (
-                            <button key={d} type="button" role="cell" className={`avail-cell is-${st}`} {...pressable} aria-label={tr("{who}, {date}: {state}. Edit", { who: who(m.id), date: fmtDateLong(d), state: tr(cellLabel[st]) })} onClick={() => setEditing({ memberId: m.id, date: d })}>
+                            <button key={d} type="button" role="cell" className={`avail-cell is-${st}`} {...pressable} aria-label={mine.includes(m) ? tr("{who}, {date}: {state}. Edit", { who: who(m.id), date: fmtDateLong(d), state: tr(cellLabel[st]) }) : `${who(m.id)}, ${fmtDateLong(d)}: ${tr(cellLabel[st])}`} onClick={() => setEditing({ memberId: m.id, date: d })}>
                               {st === "confirmed" ? <Icon icon={glyph("check")} size="sm" /> : st === "unknown" ? "?" : null}
                             </button>
                           );
@@ -307,7 +314,7 @@ function FindTime({ carried }: { carried: { from: string | null; best: number | 
                 label={tr("Repeat last week")}
                 icon={<Icon icon={glyph("repeat")} />}
                 onClick={() => {
-                  const list = repeatLastWeek(s.availability, space.id, space.members.map((m) => m.id), days);
+                  const list = repeatLastWeek(s.availability, space.id, mine.map((m) => m.id), days);
                   const people = new Set(list.map((e) => e.memberId)).size;
                   const n = new Set(list.map((e) => `${e.memberId}-${isoFromMs(e.start)}`)).size;
                   fill(list, people > 1 ? trn(n, "Copied last week into {n} empty day for {people} people", "Copied last week into {n} empty days for {people} people", { people }) : trn(n, "Copied last week into {n} empty day", "Copied last week into {n} empty days"), tr("Nothing to repeat: last week is empty, or these days are already filled in."));
@@ -340,13 +347,13 @@ function FindTime({ carried }: { carried: { from: string | null; best: number | 
         {/* Another week, length or space: the new times come in where the old ones were. */}
         <Swap id={shownFor}>
         {confirmed.length === 0 ? (
-          <Card variant="muted"><EmptyState isCompact title={taken ? tr("The time you share is already planned") : tr("No {hours} h overlap yet", { hours: minHours })} description={hasUnknown ? tr("Fill in the question-mark squares above. Unknown never counts as free.") : taken ? tr("Try a shorter length or the next week.") : tr("Nobody is free at the same time on these days. Try a shorter length or the next week.")} /></Card>
+          <Card variant="muted"><EmptyState isCompact title={taken ? tr("The time you share is already planned") : tr("No {hours} h overlap yet", { hours: minHours })} description={canFill ? tr("Fill in the question-mark squares above. Unknown never counts as free.") : open.length ? tr("Some days aren’t marked yet. Unknown never counts as free.") : taken ? tr("Try a shorter length or the next week.") : tr("Nobody is free at the same time on these days. Try a shorter length or the next week.")} actions={toAsk && <NudgeTimes name={toAsk.name} variant="secondary" />} /></Card>
         ) : (
           <VStack gap={2}>{inOrder(confirmed).map(windowCard)}</VStack>
         )}
         </Swap>
         {sleeps.length > 0 && (
-          <Text type="supporting" color="secondary" data-testid="sleep-note">{tr("Sleep after a night shift is left out, so it is never offered as time together.")}</Text>
+          <Text type="supporting" color="secondary" data-testid="sleep-note">{trn(RECOVERY_MS / 3_600_000, "The {n} hour after a night shift is left out for sleep, so it is never offered as time together.", "The {n} hours after a night shift are left out for sleep, so they are never offered as time together.")}</Text>
         )}
         {/* With Simplify on, the what-if is on the best bet; with no best bet yet it stays here so Pro never loses it. */}
         {pro && space.members.length >= 2 && (!SIMPLIFY || !bestKey) && (
@@ -372,7 +379,8 @@ function FindTime({ carried }: { carried: { from: string | null; best: number | 
         </VStack>
       )}
 
-      {space.members.length >= 2 && (
+      {/* On Free this is a lock with the way to Pro: it waits for their first time together, as on Today (WCW-252). */}
+      {space.members.length >= 2 && (pro || hasShared(s, space)) && (
         <VStack gap={3} as="section" aria-labelledby="tl-h">
           <SectionHeader id="tl-h" title={tr("Day by day")} />
           <Card padding={3}>
@@ -410,6 +418,9 @@ function FindTime({ carried }: { carried: { from: string | null; best: number | 
               <Heading level={2}>{who(editing.memberId)}</Heading>
               <Text color="secondary">{fmtDateLong(editing.date)}</Text>
             </VStack>
+            {!mayActFor(space, editing.memberId) ? (
+              <TheirDay s={s} spaceId={space.id} memberId={editing.memberId} date={editing.date} />
+            ) : <>
             {editing.memberId !== ME && (
               <Button variant="secondary" size="md" label={tr("Paint {who}’s days", { who: who(editing.memberId) })} icon={<Icon icon={glyph("pencil")} />} href={`/app/paint?space=${space.id}&member=${encodeURIComponent(editing.memberId)}`} />
             )}
@@ -428,6 +439,7 @@ function FindTime({ carried }: { carried: { from: string | null; best: number | 
                 }}
               />
             )}
+            </>}
             {/* Filling a week is 14 taps, not 14 open-and-close trips: step to the next square from here. */}
             <HStack gap={2}>
               {nextCell && (
@@ -571,15 +583,52 @@ const presets = [
   { label: msg("Night shift"), from: "19:00", to: "07:00", status: "busy" as const },
 ];
 
-function AvailabilityEditor({ s, spaceId, memberId, date }: { s: State; spaceId: string; memberId: string; date: string }) {
+interface DayOf { s: State; spaceId: string; memberId: string; date: string }
+
+/** What somebody has said about a day, by the clock. */
+function entriesOf({ s, spaceId, memberId, date }: DayOf) {
+  const { rangeStart, rangeEnd } = dayBounds(date);
+  return s.availability
+    .filter((a) => a.spaceId === spaceId && a.memberId === memberId && a.end > rangeStart && a.start < rangeEnd)
+    .sort((a, b) => a.start - b.start);
+}
+
+/** The day of somebody who has joined: what they said, and the way to ask them for more (WCW-252). */
+function TheirDay(day: DayOf) {
+  const name = memberName(day.s, day.memberId);
+  return (
+    <VStack gap={4} data-testid="their-day">
+      <DayEntries entries={entriesOf(day)} />
+      <Text color="secondary" textWrap="pretty">{tr("Only {name} can mark these days", { name })}</Text>
+      <NudgeTimes name={name} variant="secondary" size="lg" width="100%" />
+    </VStack>
+  );
+}
+
+function DayEntries({ entries, note, onRemove }: { entries: AvailabilityEntry[]; note?: (a: AvailabilityEntry) => string | undefined; /** only where the days are yours to change */ onRemove?: (id: string) => void }) {
+  if (!entries.length) return <Text color="secondary">{tr("Nothing shared for this day yet, so it counts as unknown.")}</Text>;
+  return (
+    <Card padding={0}>
+      <List hasDividers density="compact">
+        {entries.map((a) => (
+          <ListItem
+            key={a.id}
+            startContent={<Badge variant={a.status === "free" ? "success" : "warning"} label={a.status === "free" ? tr("Free") : tr("Busy")} />}
+            label={<Text hasTabularNumbers>{fmtTime(a.start)}–{fmtTime(a.end)}</Text>}
+            description={note?.(a)}
+            endContent={onRemove && <IconButton label={tr("Remove")} variant="ghost" size="lg" icon={<Icon icon={glyph("x")} />} onClick={() => onRemove(a.id)} />}
+          />
+        ))}
+      </List>
+    </Card>
+  );
+}
+
+function AvailabilityEditor({ s, spaceId, memberId, date }: DayOf) {
   const [from, setFrom] = useState("09:00");
   const [to, setTo] = useState("17:00");
   const [status, setStatus] = useState<"free" | "busy">("free");
   const [err, setErr] = useState("");
-  const { rangeStart, rangeEnd } = dayBounds(date);
-  const entries = s.availability
-    .filter((a) => a.spaceId === spaceId && a.memberId === memberId && a.end > rangeStart && a.start < rangeEnd)
-    .sort((a, b) => a.start - b.start);
   // Busy times brought in from a calendar file or rota (WCW-198) are marked, so they can be told apart.
   const imports = useImports();
   const imported = new Set(imports.flatMap((r) => r.entryIds));
@@ -615,23 +664,7 @@ function AvailabilityEditor({ s, spaceId, memberId, date }: { s: State; spaceId:
         {err && <div role="alert"><Banner status="error" title={err} /></div>}
         <Text type="supporting" color="secondary">{tr("An end before the start runs past midnight. Only “free” or “busy” is shared, never what you’re doing.")}</Text>
       </VStack>
-      {entries.length > 0 ? (
-        <Card padding={0}>
-          <List hasDividers density="compact">
-            {entries.map((a) => (
-              <ListItem
-                key={a.id}
-                startContent={<Badge variant={a.status === "free" ? "success" : "warning"} label={a.status === "free" ? tr("Free") : tr("Busy")} />}
-                label={<Text hasTabularNumbers>{fmtTime(a.start)}–{fmtTime(a.end)}</Text>}
-                description={imported.has(a.id) ? tr("Imported") : undefined}
-                endContent={<IconButton label={tr("Remove")} variant="ghost" size="lg" icon={<Icon icon={glyph("x")} />} onClick={() => actions.deleteAvailability(a.id)} />}
-              />
-            ))}
-          </List>
-        </Card>
-      ) : (
-        <Text color="secondary">{tr("Nothing shared for this day yet, so it counts as unknown.")}</Text>
-      )}
+      <DayEntries entries={entriesOf({ s, spaceId, memberId, date })} note={(a) => (imported.has(a.id) ? tr("Imported") : undefined)} onRemove={actions.deleteAvailability} />
     </VStack>
   );
 }

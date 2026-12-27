@@ -27,6 +27,7 @@ import { TimeInput } from "@astryxdesign/core/TimeInput";
 import { ToggleButton } from "@astryxdesign/core/ToggleButton";
 import { VStack } from "@astryxdesign/core/VStack";
 import { glyph } from "@/components/ui/glyph";
+import { useToast } from "@/components/ui/toast";
 import { asDate, asTime } from "@/components/ui/dateTypes";
 import { defaultSpaceId } from "@/components/app/SpaceSwitcher";
 import { addDays, atLocal, clockFormat, endsTooEarly, fmtDateShort, fmtDayShort, fmtWeekdayShort, fmtTime, hhmmFromMs, intervalFrom, isoFromMs, movedPlan, todayISO } from "@/lib/dates";
@@ -41,7 +42,7 @@ import { clean, DEFAULT_MINS, LENGTHS, LIMITS, TASK_KINDS, type TaskKind } from 
 import { taskKindText } from "@/lib/kindText";
 import { useCanAddDetails } from "@/lib/taskPro";
 import { useSpacePro } from "@/lib/todayPro";
-import { downloadPlanIcs } from "@/lib/calendarFile";
+import { downloadPlanIcs, savedCopy } from "@/lib/calendarFile";
 import { KIND_ICON } from "./kinds";
 import { BookedNote } from "./BookedNote";
 import { BuyAgain } from "./BuyAgain";
@@ -296,6 +297,7 @@ function TaskForm({ s, opts, onDone }: FormProps) {
   const d = editing ? clean(editing as unknown as Record<string, unknown> & { due?: string }) : {};
   const [spaceId, setSpaceId] = useState(editing?.spaceId ?? opts.spaceId ?? defaultSpaceId(s));
   const labelOf = usePersonLabel(s);
+  const toast = useToast();
   const [{ today, now }] = useState(() => ({ today: todayISO(), now: hhmmFromMs(Date.now()) }));
   // A line handed in (a suggestion chip, "Bins every Tue Sam") fills in like a typed one.
   const [given] = useState(() => {
@@ -518,6 +520,7 @@ function TaskForm({ s, opts, onDone }: FormProps) {
           onClick={() => {
             const start = atLocal(due, time);
             downloadPlanIcs({ id: editing.id, title: title.trim() || editing.title, start, end: start + mins * 60_000, allDay: false, note: note.trim() || undefined, location: place.trim() || undefined });
+            toast({ body: savedCopy() });
           }}
         />
       )}

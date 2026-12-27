@@ -43,6 +43,8 @@ import { pressable } from "@/lib/press";
 import { haptic, usePrefs, weekStartDay } from "@/lib/prefs";
 import { formatLocale, tr, trc, trn } from "@/lib/i18n";
 import { useProSpaces } from "@/lib/proSpaces";
+import { mayActFor } from "@/lib/people";
+import { NudgeTimes } from "@/components/app/NudgeTimes";
 import { moment } from "@/lib/moments";
 import { tipDone } from "@/lib/tips";
 import { getStamps, recordStampUse, saveStamp, setStamps, useStamps } from "@/lib/stamps";
@@ -61,11 +63,11 @@ function PaintRouter() {
   return <PaintInner spaceId={q.get("space")} memberId={q.get("member")} openRotas={q.get("open") === "rota"} />;
 }
 
-/** Who a stroke paints for: you in every space you're in, or one person in one space. */
+/** Who a stroke paints for: you in every space you're in, or one person in one space. Nobody who has joined: their days are theirs (WCW-252). */
 function targetsFor(s: State, spaceId: string | null, memberId: string | null, pro: ReadonlySet<string>): Target[] {
   if (memberId && memberId !== ME && spaceId) {
     const sp = s.spaces.find((x) => x.id === spaceId);
-    return sp?.members.some((m) => m.id === memberId) ? [{ spaceId, memberId, label: pro.has(spaceId) }] : [];
+    return sp?.members.some((m) => m.id === memberId) && mayActFor(sp, memberId) ? [{ spaceId, memberId, label: pro.has(spaceId) }] : [];
   }
   const mine = s.spaces.filter((x) => x.members.some((m) => m.id === ME));
   // The space someone came from comes first: its days are the ones shown.
@@ -103,6 +105,7 @@ function PaintInner({ spaceId, memberId, openRotas = false }: { spaceId: string 
   const targets = targetsFor(s, spaceId, memberId, pro);
   const shownFor = targets[0];
   const forOther = !!memberId && memberId !== ME;
+  const joined = forOther && !targets.length ? s.spaces.find((x) => x.id === spaceId)?.members.find((m) => m.id === memberId) : undefined;
   const active = tool.kind === "stamp" ? stamps.find((x) => x.id === tool.id) ?? null : null;
   const grid = monthGrid(month, ws);
   const weekdays = Array.from({ length: 7 }, (_, i) => new Intl.DateTimeFormat(formatLocale(), { weekday: "narrow" }).format(new Date(2026, 0, 4 + ((ws + i) % 7))));
@@ -232,11 +235,18 @@ function PaintInner({ spaceId, memberId, openRotas = false }: { spaceId: string 
       <PageHeader
         back
         title={tr("Paint your days")}
-        subtitle={forOther && shownFor ? tr("For {name}. Pick a button, then tap or drag across days.", { name: memberName(s, memberId!) }) : tr("Pick a button, then tap or drag across days.")}
+        subtitle={forOther && shownFor ? tr("For {name}. Pick a button, then tap or drag across days.", { name: memberName(s, memberId!) }) : joined ? undefined : tr("Pick a button, then tap or drag across days.")}
         end={<Button variant="secondary" size="sm" label={tr("Find time")} href="/app/find-time" />}
       />
 
-      {targets.length === 0 ? (
+      {joined ? (
+        <Card padding={4} data-testid="their-days">
+          <VStack gap={3}>
+            <Text weight="semibold" textWrap="pretty">{tr("Only {name} can mark these days", { name: joined.name })}</Text>
+            <HStack><NudgeTimes name={joined.name} /></HStack>
+          </VStack>
+        </Card>
+      ) : targets.length === 0 ? (
         <Banner status="warning" title={tr("That person isn’t in this space any more.")} />
       ) : (
         <Card padding={3}>
@@ -247,7 +257,7 @@ function PaintInner({ spaceId, memberId, openRotas = false }: { spaceId: string 
               <IconButton size="lg" label={tr("Next month")} variant="ghost" icon={<Icon icon="chevronRight" />} onClick={() => turn(1)} />
             </HStack>
             <div className="paint-week" aria-hidden>{weekdays.map((w, i) => <span key={i}>{w}</span>)}</div>
-            <div key={month} className="paint-grid" data-from={turned} role="group" aria-label={tr("{month}: tap or drag to paint", { month: fmtMonth(month) })} {...pointer}>
+            <div key={month} className="paint-grid" data-from={turned} data-painted={undoStack.length > 0 || undefined} role="group" aria-label={tr("{month}: tap or drag to paint", { month: fmtMonth(month) })} {...pointer}>
               {grid.map((d, i) => {
                 if (!d) return <span key={`b${i}`} />;
                 const on = shownFor ? stampsOn(s.availability, stamps, shownFor, d) : { stamps: [], other: false, labels: [] };
@@ -302,7 +312,7 @@ function PaintInner({ spaceId, memberId, openRotas = false }: { spaceId: string 
       {!forOther && <RotaRunning />}
       {!forOther && <RescuePrompt s={s} now={now} />}
 
-      <div className="paint-dock">
+      {targets.length > 0 && <div className="paint-dock">
         <HoldMenu actionsFor={stampActions} label={stampLabel}>
           {/* Every shift is in view as you come in, Night and Off too (WCW-249); a fifth one peeks in from the side. */}
           <div className="paint-tools" data-more={stamps.length > 4 || undefined} role="group" aria-label={tr("What to paint")}>
@@ -330,7 +340,7 @@ function PaintInner({ spaceId, memberId, openRotas = false }: { spaceId: string 
           <Button variant="secondary" size="md" label={trc("shift", "Edit")} icon={<Icon icon={glyph("pencil")} />} onClick={() => setSheet("shifts")} />
           <IconButton variant="secondary" size="md" label={tr("Undo")} isDisabled={!undoStack.length} icon={<Icon icon={glyph("undo")} />} onClick={undo} />
         </div>
-      </div>
+      </div>}
 
       {/* Timeline (WCW-066): what today looks like hour by hour, so painting and checking the day happen in one place. */}
       {!forOther && (

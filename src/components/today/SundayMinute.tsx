@@ -24,6 +24,7 @@ import { useAdd } from "@/components/app/add/AddSheet";
 import { addDays, atLocal, fmtDayShort, isoFromMs, parseISODate } from "@/lib/dates";
 import { plansAhead, sundayStep } from "@/lib/domain/sundayMinute";
 import { nextSharedTime } from "@/lib/plan";
+import { hasSharedPlan } from "@/lib/people";
 import { togetherLine } from "@/lib/togetherLine";
 import { haptic, setPrefs, usePrefs, type Prefs } from "@/lib/prefs";
 import { ME, type State } from "@/lib/store";
@@ -41,7 +42,7 @@ export function minuteFor(s: State, today: string, prefs: Prefs) {
   const weekday = parseISODate(today).getDay();
   // Simplify item 7 (WCW-185): shift and night workers get it on their first open of the week.
   const flexible = SIMPLIFY && (prefs.work === "shifts" || prefs.work === "nights");
-  const step = sundayStep({ today, weekday, pref: prefs.sundayMinute, done: prefs.sundayDone, hasCompany: shared.length > 0, plansAhead: ahead.length, flexible });
+  const step = sundayStep({ today, weekday, pref: prefs.sundayMinute, done: prefs.sundayDone, hasCompany: shared.length > 0, hadPlan: hasSharedPlan(s), plansAhead: ahead.length, flexible });
   return { step, shared, ahead, weekday };
 }
 

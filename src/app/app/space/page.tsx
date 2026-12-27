@@ -55,7 +55,7 @@ import { byWhen, plansDuring } from "@/lib/plan";
 import { SharePlanButton } from "@/components/app/SharePlanButton";
 import { SharePollResult } from "@/components/app/SharePollResult";
 import { InvitePoll } from "@/components/app/InvitePoll";
-import { downloadPlanIcs } from "@/lib/calendarFile";
+import { downloadPlanIcs, savedCopy } from "@/lib/calendarFile";
 import { atLocal, clockFormat, fmtDayShort, fmtTime, fmtTimeRange, hhmmFromMs, isoFromMs, stampParts, todayISO } from "@/lib/dates";
 import { InviteCard } from "@/components/app/InviteCard";
 import { hueFor } from "@/components/ui/spaceHue";
@@ -71,6 +71,8 @@ import { useSpacePro } from "@/lib/todayPro";
 import { useShowJustAdded } from "@/lib/justAdded";
 import { remindOf, resting } from "@/lib/domain/remind";
 import { RemindersDoor } from "@/components/app/remind/RemindersDoor";
+import { sendNudge } from "@/lib/nudge";
+import { mayActFor, notJoined } from "@/lib/people";
 import { nudgeText, payBackText } from "@/lib/shareText";
 import { BudgetGlance } from "@/components/app/budget/BudgetGlance";
 import { CostsSummary } from "@/components/app/costs/CostsSummary";
@@ -328,7 +330,10 @@ function Polls({ s, sp }: { s: State; sp: Space }) {
   const add = useAdd();
   const undo = useUndoToast();
   const polls = s.polls.filter((p) => p.spaceId === sp.id);
-  const [voter, setVoter] = useState(ME);
+  // Yours, and those of names who haven't joined: who has, votes on their own phone (WCW-252).
+  const voters = sp.members.filter((m) => mayActFor(sp, m.id));
+  const [votingAs, setVoter] = useState(ME);
+  const voter = voters.some((m) => m.id === votingAs) ? votingAs : ME; // they may join while this is open
   // Only the poll confirmed in this visit gets the "it's decided" moment, not every decided poll on load.
   const [justWon, setJustWon] = useState<string | null>(null);
   // Closing a poll is asked once when it would surprise somebody: votes still to come, or a plan at that time already (WCW-248).
@@ -372,10 +377,10 @@ function Polls({ s, sp }: { s: State; sp: Space }) {
     <>
       {/* Same add as every other tab (WCW-069): type the question here, the poll sheet opens with it. */}
       <QuickAdd label={tr("Ask a question")} placeholder={tr("Where should we eat?")} onAdd={(v) => add("poll", { spaceId: sp.id, inSpace: true, title: v.trim() })} />
-      {sp.members.length > 1 && polls.length > 0 && (
+      {voters.length > 1 && polls.length > 0 && (
         <HStack gap={3} vAlign="center" wrap="wrap">
           <Text color="secondary" aria-hidden>{tr("Voting as")}</Text>
-          <Selector label={tr("Voting as")} isLabelHidden value={voter} onChange={(v) => v && setVoter(v)} options={sp.members.map((m) => ({ value: m.id, label: nameOf(s, m.id) }))} presentation="adaptive" variant="secondary" />
+          <Selector label={tr("Voting as")} isLabelHidden value={voter} onChange={(v) => v && setVoter(v)} options={voters.map((m) => ({ value: m.id, label: nameOf(s, m.id) }))} presentation="adaptive" variant="secondary" />
         </HStack>
       )}
       {polls.length === 0 && (
@@ -486,7 +491,7 @@ function Polls({ s, sp }: { s: State; sp: Space }) {
                 return (
                   <HStack gap={2} wrap="wrap">
                     {ev && <SharePlanButton s={s} event={ev} variant="primary" />}
-                    {ev && <Button variant="secondary" label={tr("Add to calendar")} icon={<Icon icon={glyph("download")} />} onClick={() => downloadPlanIcs(ev)} />}
+                    {ev && <Button variant="secondary" label={tr("Save to your calendar app")} icon={<Icon icon={glyph("download")} />} onClick={() => { downloadPlanIcs(ev); undo(savedCopy()); }} />}
                     <Button variant="ghost" label={tr("See it in the calendar")} href="/app/calendar" />
                   </HStack>
                 );
@@ -1008,25 +1013,6 @@ function SignInToInvite() {
       {open || session ? <AccountSection embedded /> : <Button variant="primary" width="100%" label={tr("Sign in with email")} onClick={() => setOpen(true)} />}
     </VStack>
   );
-}
-
-/** Hands the nudge to the phone's share sheet, or copies it. We never send it ourselves. */
-async function sendNudge(text: string): Promise<string> {
-  const url = `${window.location.origin}/app`;
-  if (navigator.share) {
-    try {
-      await navigator.share({ text, url });
-      return tr("Nudge ready to send");
-    } catch (e) {
-      if ((e as DOMException)?.name === "AbortError") return tr("Nudge not sent");
-    }
-  }
-  try {
-    await navigator.clipboard.writeText(`${text} ${url}`);
-    return tr("Nudge copied. Paste it into your chat.");
-  } catch {
-    return tr("Couldn’t open sharing on this device.");
-  }
 }
 
 async function share(url: string, text: string) {

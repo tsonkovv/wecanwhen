@@ -22,7 +22,7 @@ import { glyph } from "@/components/ui/glyph";
 import { HoldMenu } from "@/components/ui/ItemMenu";
 import { SectionHeader, Tile, useTaskMenu, useTaskRows, useUndoToast } from "@/components/ui/kit";
 import { remindOf } from "@/lib/domain/remind";
-import { hasMarkedTime } from "@/lib/inviteFirst";
+import { hasMarkedTime } from "@/lib/people";
 import { tr } from "@/lib/i18n";
 import { haptic, setPrefs, usePrefs } from "@/lib/prefs";
 import { FIRST_IDEAS, ideaById } from "@/lib/remindText";

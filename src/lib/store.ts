@@ -25,6 +25,7 @@ import { personIntervals } from "./together";
 import { isProSpace } from "./proSpaces";
 import { hasPro } from "./pro";
 import { answer as answerRsvp, type Answer } from "./domain/whosIn";
+import { mayActFor } from "./domain/people";
 import { formatLocale, tr, trc } from "./i18n";
 import { latestFor, logActivity, trimActivity, type Activity, type ActivityAction, type Attribution } from "./domain/activity";
 import { applyPollEdit, type OptionDraft } from "./domain/pollEdit";
@@ -441,6 +442,17 @@ function logShop(list: Activity[], items: ShopItem[], action: ActivityAction, at
   return out === list ? list : trimActivity(out, at);
 }
 
+/**
+ * The days, votes and answers of somebody who has joined are theirs alone, as on the server (WCW-D43).
+ * Written here they stayed on this phone and showed time together that isn't there, so no screen can (WCW-252).
+ */
+const mayWrite = (x: { spaceId: string; memberId: string }) => mayActFor(spaceById(get(), x.spaceId), x.memberId);
+/** Of these entries, the ones somebody else has to change on their own phone. */
+const theirs = (ids: Iterable<string>) => {
+  const asked = new Set(ids);
+  return new Set(get().availability.filter((a) => asked.has(a.id) && !mayWrite(a)).map((a) => a.id));
+};
+
 export type RestorableKey = "tasks" | "shopping" | "notes" | "events" | "expenses" | "polls" | "settlements";
 
 export const actions = {
@@ -593,7 +605,7 @@ export const actions = {
   answerEvent(id: string, memberId: string, a: Answer | null) {
     update((s) => ({
       events: s.events.map((x) => {
-        if (x.id !== id) return x;
+        if (x.id !== id || !mayWrite({ spaceId: x.spaceId, memberId })) return x;
         const { rsvp: _old, ...rest } = x;
         void _old;
         const rsvp = answerRsvp(x.rsvp, memberId, a);
@@ -604,15 +616,16 @@ export const actions = {
 
   addAvailability(a: Omit<AvailabilityEntry, "id">) {
     // e.g. 02:00–03:00 on spring-forward night: those times don't happen that day (QA-05).
+    if (!mayWrite(a)) throw new ActionError(tr("Only {name} can mark these days", { name: memberName(get(), a.memberId) }));
     if (!(a.end > a.start)) throw new ActionError(tr("Those times don’t exist on this day because the clocks go forward. Pick another time."));
     update((s) => ({ availability: [...s.availability, { ...a, id: uid() }] }));
   },
   deleteAvailability(id: string) {
-    update((s) => ({ availability: s.availability.filter((x) => x.id !== id) }));
+    actions.deleteAvailabilityMany([id]);
   },
   /** Adds many free/busy entries in one change (repeat week, calendar import). Returns their ids, for Undo. */
   addAvailabilityMany(list: Omit<AvailabilityEntry, "id">[]): string[] {
-    const added = list.filter((a) => a.end > a.start).map((a) => ({ ...a, id: uid() }));
+    const added = list.filter((a) => a.end > a.start && mayWrite(a)).map((a) => ({ ...a, id: uid() }));
     if (added.length) update((s) => ({ availability: [...s.availability, ...added] }));
     return added.map((a) => a.id);
   },
@@ -621,14 +634,16 @@ export const actions = {
    * Entries that carry an id keep it, so Undo puts back exactly what was there.
    */
   swapAvailability(removeIds: string[], add: (Omit<AvailabilityEntry, "id"> & { id?: string })[]): string[] {
-    const gone = new Set(removeIds);
-    const added = add.filter((a) => a.end > a.start).map((a) => ({ ...a, id: a.id ?? uid() }));
+    const kept = theirs(removeIds);
+    const gone = new Set(removeIds.filter((id) => !kept.has(id)));
+    const added = add.filter((a) => a.end > a.start && mayWrite(a)).map((a) => ({ ...a, id: a.id ?? uid() }));
     if (gone.size || added.length) update((s) => ({ availability: [...s.availability.filter((x) => !gone.has(x.id)), ...added] }));
     return added.map((a) => a.id);
   },
   deleteAvailabilityMany(ids: string[]) {
-    const gone = new Set(ids);
-    update((s) => ({ availability: s.availability.filter((x) => !gone.has(x.id)) }));
+    const kept = theirs(ids);
+    const gone = new Set(ids.filter((id) => !kept.has(id)));
+    if (gone.size) update((s) => ({ availability: s.availability.filter((x) => !gone.has(x.id)) }));
   },
 
   addTask(spaceId: string, title: string, due?: string, assignee?: string, repeat?: Omit<Repeat, "start"> & { start?: string }, details: Omit<TaskDetails, "by"> = {}, remind?: Remind) {
@@ -849,7 +864,7 @@ export const actions = {
   toggleVote(pollId: string, optionId: string, memberId: string) {
     update((s) => ({
       polls: s.polls.map((p) =>
-        p.id !== pollId || p.confirmedOptionId
+        p.id !== pollId || p.confirmedOptionId || !mayWrite({ spaceId: p.spaceId, memberId })
           ? p
           : {
               ...p,
@@ -917,6 +932,7 @@ export const actions = {
   suggestPollOption(pollId: string, label: string, voter: string, time?: { start: number; end: number }) {
     const p = get().polls.find((x) => x.id === pollId);
     if (!p) throw new ActionError(tr("This poll is gone."));
+    if (!mayWrite({ spaceId: p.spaceId, memberId: voter })) throw new ActionError(tr("Couldn’t add that."));
     const r = suggestOption(p, label, voter, uid, time);
     if (!r.ok) throw new ActionError(r.reason === "decided" ? tr("A decided poll can’t be changed.") : r.reason === "full" ? tr("This poll has all the answers it can take.") : tr("Type an answer."));
     update((s) => ({ polls: s.polls.map((x) => (x.id === pollId ? r.poll : x)) }));

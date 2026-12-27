@@ -115,9 +115,11 @@ export const withAha = (s: InstallAhaState, today: string): InstallAhaState => (
 export const withNotNow = (s: InstallAhaState, today: string): InstallAhaState => ({ ...s, notNow: Math.min(s.notNow + 1, MAX_NOT_NOW), until: plusDays(today, SNOOZE_DAYS) });
 
 /** Should Today offer the Home Screen now? */
-export function shouldOfferInstall(s: InstallAhaState, o: { today: string; standalone: boolean; browser: InstallBrowser; canPrompt: boolean }): boolean {
+export function shouldOfferInstall(s: InstallAhaState, o: { today: string; standalone: boolean; browser: InstallBrowser; canPrompt: boolean; /** a shared space is on this phone only, without an account */ onlyHere?: boolean }): boolean {
   if (!INSTALL_AFTER_AHA || o.standalone || s.installed || !s.aha) return false;
   if (s.notNow >= MAX_NOT_NOW || (s.until && o.today < s.until)) return false;
+  // A Home Screen app on an iPhone starts empty, apart from the browser: without an account the space wouldn't be in it (WCW-252).
+  if (o.onlyHere && platformOf(o.browser) === "ios") return false;
   return canInstallHere(o.browser, o.canPrompt);
 }
 

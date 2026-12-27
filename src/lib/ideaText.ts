@@ -14,12 +14,12 @@ function weekday(dow: number): string {
 
 /**
  * A quick idea in the person's language (Plamen 2026-12-16: suggestions must make sense, and
- * English chips on a Czech Today don't). English stays exactly as the domain wrote it. Elsewhere
- * a built-in title is translated and the day or time is said the local way; the line handed to
- * the parser keeps its English "every Tue" / "Fri 8pm" tail, which the parser reads.
+ * English chips on a Czech Today don't). A built-in title is translated and the day or time is said
+ * the local way, in English too: "20:00", not "8pm", where the rest of the app says so (WCW-252). The
+ * line handed to the parser keeps its English "every Tue" / "Fri 8pm" tail, which the parser reads.
  */
 export function localIdea(i: Idea, lang = activeLang()): Idea {
-  if (lang === "en" || !i.title || !i.line.startsWith(i.title)) return i;
+  if (!i.title || !i.line.startsWith(i.title) || (lang === "en" && i.at === undefined)) return i;
   const title = i.stock ? tr(i.title) : i.title;
   const line = title + i.line.slice(i.title.length);
   let when = "";

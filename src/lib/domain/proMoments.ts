@@ -188,8 +188,8 @@ export interface SpaceFacts {
   trial: null | { endsAt: number };
   /** People in the space who joined with an account, you included. */
   joinedPeople: number;
-  /** Anyone besides you in the space, joined or not (a plan needs company). */
-  hasCompany?: boolean;
+  /** These people have had a first time free together or a first plan (people.hasShared, WCW-252). */
+  hadTime?: boolean;
   /** A year gift gives this space Pro until then (status line kind "gift" with an end; WCW-194). */
   giftEndsAt?: number | null;
   /** This person runs the space (owner), so it counts toward their Free shared spaces. */
@@ -325,7 +325,7 @@ export interface TriggerInput {
  * (what Free just did) already happened; the offer is the exact Pro action.
  * Rules: max 1 offer per visit; never before time is marked; never while
  * another sheet, tip or menu is up; only for a Free shared space you can buy
- * for, not during a running trial; kept/rota/sunday need company in the space;
+ * for, not during a running trial; kept/rota/sunday need a first time or plan together there;
  * the same trigger once per space per TRIGGER_GAP_MS; two "Not now" in a row
  * pause the trigger for 30 days. The daily gap of unasked sheets does not
  * apply: this answers something the person just did.
@@ -348,7 +348,7 @@ export function pickTrigger(i: TriggerInput): MomentPick | null {
   const ok = (x: SpaceFacts) =>
     x.shared && x.canBuy && !x.paid
     && trialPhase(x.trial, i.now).phase !== "running"
-    && (t === "limit" || x.hasCompany !== false)
+    && (t === "limit" || x.hadTime !== false)
     && !((s.triggers[`${t}:${x.id}`] ?? -Infinity) > i.now - TRIGGER_GAP_MS[t]);
   const x = i.spaceId ? i.spaces.find((y) => y.id === i.spaceId && ok(y)) : i.spaces.find(ok);
   if (!x) return null;

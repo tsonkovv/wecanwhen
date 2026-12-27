@@ -110,7 +110,7 @@ describe("parseMomentState", () => {
 });
 
 describe("contextual triggers (WCW-189)", () => {
-  const team = (o: Partial<SpaceFacts> = {}) => space({ hasCompany: true, joinedPeople: 2, ...o });
+  const team = (o: Partial<SpaceFacts> = {}) => space({ hadTime: true, joinedPeople: 2, ...o });
   const tin = (o: Partial<TriggerInput> = {}): TriggerInput => ({
     now: T0, state: freshState(T0), trigger: "kept", spaces: [team()], markedTime: true, shownThisVisit: false, busy: false, ...o,
   });
@@ -134,9 +134,9 @@ describe("contextual triggers (WCW-189)", () => {
     expect(pickTrigger(tin({ spaces: [team({ shared: false })] }))).toBeNull();
   });
 
-  it("kept, rota and sunday need company; a limit doesn't", () => {
-    expect(pickTrigger(tin({ spaces: [team({ hasCompany: false })] }))).toBeNull();
-    expect(pickTrigger(tin({ trigger: "limit", spaces: [team({ hasCompany: false })] }))?.moment).toBe("limit");
+  it("kept, rota and sunday need a first time together; a limit doesn't", () => {
+    expect(pickTrigger(tin({ spaces: [team({ hadTime: false })] }))).toBeNull();
+    expect(pickTrigger(tin({ trigger: "limit", spaces: [team({ hadTime: false })] }))?.moment).toBe("limit");
   });
 
   it("a named space that can't take it gives nothing (no offer for another space)", () => {
@@ -197,7 +197,7 @@ describe("contextual triggers (WCW-189)", () => {
 });
 
 describe("third shared space (WCW-202, WCW-D120 M3)", () => {
-  const mine = (o: Partial<SpaceFacts> = {}) => space({ owned: true, hasCompany: false, ...o });
+  const mine = (o: Partial<SpaceFacts> = {}) => space({ owned: true, hadTime: false, ...o });
   const tin = (o: Partial<TriggerInput> = {}): TriggerInput => ({
     now: T0, state: freshState(T0), trigger: "space_cap", spaces: [mine(), mine({ id: "g2" })], markedTime: true, shownThisVisit: false, busy: false, ...o,
   });
