@@ -241,5 +241,20 @@ async function keep(P, link) {
     await P.ctx.close();
   });
 
+  await step('invite', async () => {
+    const P = await phone(b, account(), { signedIn: false });
+    await keep(P, linkOf([['Alex', '4444444', '1'], ['Sam', '4040400', '1']], ['Dinner']));
+    await P.p.goto(`${B}/app/space?id=${(await couples(P))[0].id}&tab=people`);
+    await P.p.getByRole('button', { name: 'Sign in with email' }).click();
+    await P.p.getByRole('textbox', { name: 'Email', exact: true }).fill('sam@example.com');
+    await P.p.getByRole('button', { name: 'Email me a code' }).click();
+    await P.p.locator('input[aria-label="Sign-in code"]').waitFor();
+    await P.p.reload();
+    await P.p.locator('input[aria-label="Sign-in code"]').waitFor();
+    ok(await P.p.getByText('sam@example.com').isVisible(), 'signing in to invite: a reload while waiting for the code comes back to the code');
+    ok(!P.errors.length, `no page errors ${P.errors.join('; ')}`);
+    await P.ctx.close();
+  });
+
   await b.close();
 })().catch((e) => { console.error(e); process.exit(1); });
