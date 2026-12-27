@@ -642,18 +642,6 @@
     "many": "Všichni máte volno, později ještě {n} okna",
     "other": "Všichni máte volno, později ještě {n} oken"
   },
-  "{free} of {n} free tomorrow evening.": {
-    "one": "Zítra večer má volno {free} z {n}.",
-    "few": "Zítra večer má volno {free} z {n}.",
-    "many": "Zítra večer má volno {free} z {n}.",
-    "other": "Zítra večer má volno {free} z {n}."
-  },
-  "{free} of {n} free tonight.": {
-    "one": "Dnes večer má volno {free} z {n}.",
-    "few": "Dnes večer má volno {free} z {n}.",
-    "many": "Dnes večer má volno {free} z {n}.",
-    "other": "Dnes večer má volno {free} z {n}."
-  },
   "{n} votes": {
     "one": "{n} hlas",
     "few": "{n} hlasy",
@@ -3855,5 +3843,19 @@
   "For the first {cap} groups, until {date}. Yours stays {price} while you stay subscribed; groups that start later pay {later} a year.": "Pro prvních {cap} skupin, do {date}. Dokud máš předplatné, zůstane ti {price}; skupiny, které začnou později, platí {later} ročně.",
   "Pro in {space} can be switched on by its owner or an admin.": "Pro v prostoru {space} může zapnout jeho vlastník nebo správce.",
   "Payment is handled by Stripe. The final price, including any VAT, is shown before you pay.": "Platbu zpracovává Stripe. Konečnou cenu včetně případného DPH uvidíš před zaplacením.",
-  "Renews automatically until you cancel; cancel any time.": "Obnovuje se automaticky, dokud nezrušíš; zrušit jde kdykoli."
+  "Renews automatically until you cancel; cancel any time.": "Obnovuje se automaticky, dokud nezrušíš; zrušit jde kdykoli.",
+  "{names} are free tonight.": {
+    "one": "{names} má dnes večer volno.",
+    "few": "{names} mají dnes večer volno.",
+    "many": "{names} mají dnes večer volno.",
+    "other": "{names} mají dnes večer volno."
+  },
+  "{names} are free tomorrow evening.": {
+    "one": "{names} má zítra večer volno.",
+    "few": "{names} mají zítra večer volno.",
+    "many": "{names} mají zítra večer volno.",
+    "other": "{names} mají zítra večer volno."
+  },
+  "You’re free tonight. Nobody else has marked it free yet.": "Dnes večer máš volno. Nikdo další ho zatím nevyplnil jako volný.",
+  "You’re free tomorrow evening. Nobody else has marked it free yet.": "Zítra večer máš volno. Nikdo další ho zatím nevyplnil jako volný."
 }

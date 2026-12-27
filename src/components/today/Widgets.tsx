@@ -52,7 +52,7 @@ import { TimelineDays } from "./TimelineDays";
 import { TodayReminders } from "./TodayReminders";
 import { TimelineCard } from "./Timeline";
 import { BALANCE_SCOPE } from "@/lib/costsText";
-import { formatLocale, msg, tr, trn } from "@/lib/i18n";
+import { formatLocale, list, msg, tr, trn } from "@/lib/i18n";
 import { metaLine } from "@/components/ui/MetaLine";
 import { spaceLabel } from "@/lib/spaceName";
 // Photo of the day pulls in the gallery and carousel; load it only when its card is on Today.
@@ -132,16 +132,16 @@ function Tonight({ s, now }: WidgetCtx) {
   const add = useAdd();
   const t = tonight(s, now);
   if (!t.people.length) return null;
-  const free = t.people.filter((p) => p.status === "free").length;
+  const free = t.people.filter((p) => p.status === "free").map((p) => p.name);
   // Planned with somebody already: their row says what, and there is nothing to add about nobody being free (WCW-251).
   const planned = t.people.find((p) => p.plan)?.plan;
-  const total = t.people.length;
+  const names = list(free);
   const summary = t.tomorrow
-    ? (free === 0 ? tr("Nobody has marked tomorrow evening free yet.") : free === total ? tr("Everyone is free tomorrow evening.") : trn(total, "{free} of {n} free tomorrow evening.", "{free} of {n} free tomorrow evening.", { free }))
-    : (free === 0 ? tr("Nobody has marked tonight free yet.") : free === total ? tr("Everyone is free tonight.") : trn(total, "{free} of {n} free tonight.", "{free} of {n} free tonight.", { free }));
+    ? t.everyone ? tr("Everyone is free tomorrow evening.") : free.length ? trn(free.length, "{names} is free tomorrow evening.", "{names} are free tomorrow evening.", { names }) : t.mine === "free" ? tr("You’re free tomorrow evening. Nobody else has marked it free yet.") : tr("Nobody has marked tomorrow evening free yet.")
+    : t.everyone ? tr("Everyone is free tonight.") : free.length ? trn(free.length, "{names} is free tonight.", "{names} are free tonight.", { names }) : t.mine === "free" ? tr("You’re free tonight. Nobody else has marked it free yet.") : tr("Nobody has marked tonight free yet.");
   return (
     <Section id="tonight" title={t.tomorrow ? tr("Tomorrow evening") : tr("Tonight")}>
-      {(free > 0 || !planned) && <Text color="secondary">{summary}</Text>}
+      {(free.length > 0 || !planned) && <Text color="secondary">{summary}</Text>}
       <Card padding={0}>
         <List hasDividers aria-label={t.tomorrow ? tr("Who’s free tomorrow evening") : tr("Who’s free tonight")}>
           {t.people.slice(0, 6).map((p) => (
@@ -156,10 +156,11 @@ function Tonight({ s, now }: WidgetCtx) {
         </List>
       </Card>
       <HStack gap={2} wrap="wrap">
-        {free > 0 && t.spaceId
-          ? <Button variant="primary" label={t.tomorrow ? tr("Plan tomorrow") : tr("Plan tonight")} icon={<Icon icon={glyph("plus")} />} onClick={() => add("event", t.window ? planIn(s, t.spaceId!, t.window) : { date: t.day, spaceId: t.spaceId! })} />
+        {t.window
+          ? <Button variant="primary" label={t.tomorrow ? tr("Plan tomorrow") : tr("Plan tonight")} icon={<Icon icon={glyph("plus")} />} onClick={() => add("event", planIn(s, t.spaceId!, t.window!))} />
           : planned ? <Button variant="secondary" label={tr("Open plan")} href={`/app/calendar?date=${isoFromMs(planned.start)}`} />
-          : <Button variant="secondary" label={tr("Mark free times")} href="/app/find-time" />}
+          : t.mine === "unknown" ? <Button variant={free.length ? "primary" : "secondary"} label={tr("Mark free times")} href="/app/find-time" />
+          : <Button variant="secondary" label={tr("Find time")} href="/app/find-time" />}
       </HStack>
     </Section>
   );

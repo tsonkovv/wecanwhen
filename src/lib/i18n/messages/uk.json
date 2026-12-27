@@ -642,18 +642,6 @@
     "many": "Усі вільні, пізніше ще {n} проміжків",
     "other": "Усі вільні, пізніше ще {n} проміжку"
   },
-  "{free} of {n} free tomorrow evening.": {
-    "one": "Завтра ввечері вільні: {free} з {n}.",
-    "few": "Завтра ввечері вільні: {free} з {n}.",
-    "many": "Завтра ввечері вільні: {free} з {n}.",
-    "other": "Завтра ввечері вільні: {free} з {n}."
-  },
-  "{free} of {n} free tonight.": {
-    "one": "Сьогодні ввечері вільні: {free} з {n}.",
-    "few": "Сьогодні ввечері вільні: {free} з {n}.",
-    "many": "Сьогодні ввечері вільні: {free} з {n}.",
-    "other": "Сьогодні ввечері вільні: {free} з {n}."
-  },
   "{n} votes": {
     "one": "{n} голос",
     "few": "{n} голоси",
@@ -3855,5 +3843,19 @@
   "For the first {cap} groups, until {date}. Yours stays {price} while you stay subscribed; groups that start later pay {later} a year.": "Для перших {cap} груп, до {date}. Поки підписка діє, твоя ціна {price}; групи, які почнуть пізніше, платять {later} на рік.",
   "Pro in {space} can be switched on by its owner or an admin.": "Pro в просторі {space} може увімкнути його власник або адміністратор.",
   "Payment is handled by Stripe. The final price, including any VAT, is shown before you pay.": "Оплату обробляє Stripe. Остаточну ціну з ПДВ, якщо він є, побачиш до оплати.",
-  "Renews automatically until you cancel; cancel any time.": "Поновлюється автоматично, доки не скасуєш; скасувати можна будь-коли."
+  "Renews automatically until you cancel; cancel any time.": "Поновлюється автоматично, доки не скасуєш; скасувати можна будь-коли.",
+  "{names} are free tonight.": {
+    "one": "{names} має сьогодні вільний вечір.",
+    "few": "{names} мають сьогодні вільний вечір.",
+    "many": "{names} мають сьогодні вільний вечір.",
+    "other": "{names} мають сьогодні вільний вечір."
+  },
+  "{names} are free tomorrow evening.": {
+    "one": "{names} має завтра вільний вечір.",
+    "few": "{names} мають завтра вільний вечір.",
+    "many": "{names} мають завтра вільний вечір.",
+    "other": "{names} мають завтра вільний вечір."
+  },
+  "You’re free tonight. Nobody else has marked it free yet.": "У тебе сьогодні вільний вечір. Більше ніхто ще не позначив його вільним.",
+  "You’re free tomorrow evening. Nobody else has marked it free yet.": "У тебе завтра вільний вечір. Більше ніхто ще не позначив його вільним."
 }

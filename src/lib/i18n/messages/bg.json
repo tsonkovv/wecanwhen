@@ -569,14 +569,6 @@
     "one": "Всички сте свободни, а по-късно има още {n} прозорец",
     "other": "Всички сте свободни, а по-късно има още {n} прозореца"
   },
-  "{free} of {n} free tomorrow evening.": {
-    "one": "Утре вечер са свободни {free} от {n}.",
-    "other": "Утре вечер са свободни {free} от {n}."
-  },
-  "{free} of {n} free tonight.": {
-    "one": "Тази вечер са свободни {free} от {n}.",
-    "other": "Тази вечер са свободни {free} от {n}."
-  },
   "{n} votes": {
     "one": "{n} глас",
     "other": "{n} гласа"
@@ -3547,5 +3539,15 @@
   "For the first {cap} groups, until {date}. Yours stays {price} while you stay subscribed; groups that start later pay {later} a year.": "За първите {cap} групи, до {date}. Докато си абониран, цената ти остава {price}; групите, които започнат по-късно, плащат {later} на година.",
   "Pro in {space} can be switched on by its owner or an admin.": "Pro в {space} може да се включи от собственика или от администратор.",
   "Payment is handled by Stripe. The final price, including any VAT, is shown before you pay.": "Плащането се обработва от Stripe. Крайната цена, с ДДС ако има, виждаш преди да платиш.",
-  "Renews automatically until you cancel; cancel any time.": "Подновява се автоматично, докато не откажеш; можеш да откажеш по всяко време."
+  "Renews automatically until you cancel; cancel any time.": "Подновява се автоматично, докато не откажеш; можеш да откажеш по всяко време.",
+  "{names} are free tonight.": {
+    "one": "{names} има свободно време тази вечер.",
+    "other": "{names} имат свободно време тази вечер."
+  },
+  "{names} are free tomorrow evening.": {
+    "one": "{names} има свободно време утре вечер.",
+    "other": "{names} имат свободно време утре вечер."
+  },
+  "You’re free tonight. Nobody else has marked it free yet.": "Имаш свободно време тази вечер. Никой друг още не я е отбелязал като свободна.",
+  "You’re free tomorrow evening. Nobody else has marked it free yet.": "Имаш свободно време утре вечер. Никой друг още не я е отбелязал като свободна."
 }

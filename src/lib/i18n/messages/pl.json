@@ -642,18 +642,6 @@
     "many": "Wszyscy macie wolne, później jeszcze {n} okien",
     "other": "Wszyscy macie wolne, później jeszcze {n} okna"
   },
-  "{free} of {n} free tomorrow evening.": {
-    "one": "Jutro wieczorem wolne: {free} z {n}.",
-    "few": "Jutro wieczorem wolne: {free} z {n}.",
-    "many": "Jutro wieczorem wolne: {free} z {n}.",
-    "other": "Jutro wieczorem wolne: {free} z {n}."
-  },
-  "{free} of {n} free tonight.": {
-    "one": "Dziś wieczorem wolne: {free} z {n}.",
-    "few": "Dziś wieczorem wolne: {free} z {n}.",
-    "many": "Dziś wieczorem wolne: {free} z {n}.",
-    "other": "Dziś wieczorem wolne: {free} z {n}."
-  },
   "{n} votes": {
     "one": "{n} głos",
     "few": "{n} głosy",
@@ -3855,5 +3843,19 @@
   "For the first {cap} groups, until {date}. Yours stays {price} while you stay subscribed; groups that start later pay {later} a year.": "Dla pierwszych {cap} grup, do {date}. Dopóki masz subskrypcję, płacisz {price}; grupy, które zaczną później, płacą {later} rocznie.",
   "Pro in {space} can be switched on by its owner or an admin.": "Pro w przestrzeni {space} może włączyć jej właściciel lub administrator.",
   "Payment is handled by Stripe. The final price, including any VAT, is shown before you pay.": "Płatności obsługuje Stripe. Ostateczną cenę z ewentualnym VAT zobaczysz przed zapłatą.",
-  "Renews automatically until you cancel; cancel any time.": "Odnawia się automatycznie, dopóki nie anulujesz; anulować można w każdej chwili."
+  "Renews automatically until you cancel; cancel any time.": "Odnawia się automatycznie, dopóki nie anulujesz; anulować można w każdej chwili.",
+  "{names} are free tonight.": {
+    "one": "{names} ma dziś wolny wieczór.",
+    "few": "{names} mają dziś wolny wieczór.",
+    "many": "{names} mają dziś wolny wieczór.",
+    "other": "{names} mają dziś wolny wieczór."
+  },
+  "{names} are free tomorrow evening.": {
+    "one": "{names} ma jutro wolny wieczór.",
+    "few": "{names} mają jutro wolny wieczór.",
+    "many": "{names} mają jutro wolny wieczór.",
+    "other": "{names} mają jutro wolny wieczór."
+  },
+  "You’re free tonight. Nobody else has marked it free yet.": "Masz dziś wolny wieczór. Nikt inny jeszcze go nie zaznaczył jako wolnego.",
+  "You’re free tomorrow evening. Nobody else has marked it free yet.": "Masz jutro wolny wieczór. Nikt inny jeszcze go nie zaznaczył jako wolnego."
 }

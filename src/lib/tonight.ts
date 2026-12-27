@@ -9,6 +9,7 @@ import { ME, type CalEvent, type Space, type State } from "./store";
  * An evening that is already planned isn't free either, however it was marked (WCW-251).
  * One free hour of what is left makes it free, the shortest time Find time offers, also after a shift until
  * 19:00: any busy minute used to take the whole evening (WCW-057, changed in WCW-252).
+ * My own evening goes by the same rule and counts: everyone is free only with an hour that all of us have (WCW-252).
  */
 export type Evening = "free" | "busy" | "unknown";
 export interface TonightPerson { key: string; name: string; spaceId: string; memberId: string; status: Evening; /** What the two of you have planned then. */ plan?: CalEvent }
@@ -52,9 +53,12 @@ export function tonight(s: State, now = Date.now()) {
   }
   const order: Record<Evening, number> = { free: 0, unknown: 1, busy: 2 };
   people.sort((a, b) => Number(!!b.plan) - Number(!!a.plan) || order[a.status] - order[b.status]);
+  // "Plan tonight" is for an hour that everybody in a space has, me too: hours of only one of us opened a plan I couldn't come to.
+  const windowIn = (sp: Space) => sharedWindows(s, sp, { from: nextQuarter(from), to: ev.end, minMs: HOUR })[0];
+  const mineIn = (sp: Space) => eveningStatus(s, sp, ME, from, ev.end);
   const first = people.find((p) => p.status === "free");
-  const space = spaces.find((x) => x.id === first?.spaceId) ?? spaces[0];
-  // "Plan tonight" opens on hours everybody there has, or the ones of who is free: not on ones they work.
-  const window = first && [undefined, [first.memberId]].flatMap((members) => sharedWindows(s, space, { from: nextQuarter(from), to: ev.end, minMs: HOUR, members }))[0];
-  return { ...ev, people, spaceId: space?.id ?? null, window };
+  const space = spaces.find(windowIn) ?? spaces.find((x) => x.id === first?.spaceId) ?? spaces.find((x) => mineIn(x) === "free") ?? spaces[0];
+  const window = space && windowIn(space);
+  const everyone = !!window && people.every((p) => p.status === "free" && space.members.some((m) => keyOf(space, m) === p.key));
+  return { ...ev, people, spaceId: space?.id ?? null, mine: space ? mineIn(space) : "unknown" as Evening, window, everyone };
 }
