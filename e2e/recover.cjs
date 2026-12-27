@@ -568,8 +568,8 @@ async function owed(b) {
   await button(T, 'Send it back').click();
   await text(T, 'Sent just now.').waitFor();
   await reopen(T, first);
-  await button(T, 'Pick exact days instead').waitFor();
-  ok(!(await T.p.getByText(/can’t see this until/).count()), 'once that one went, nobody is waiting for the earlier one');
+  await T.p.getByTestId('best-bet').waitFor();
+  ok(!(await T.p.getByText(/can’t see this until/).count()) && await names(T) === 'Ana,Ben,Tom', 'once that one went, the first link opens to it, and nobody is waiting');
 
   // Put right on another link: the answer still waiting under the old name is theirs all the same.
   const N = await phone(b, { share: true });

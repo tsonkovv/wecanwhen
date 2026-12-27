@@ -490,7 +490,7 @@ async function lastReading(b) {
   });
   await p.goto(B + '/app/find-time');
   await box(/Sun 27 Dec/).waitFor();
-  const days = await free.getByRole('checkbox').evaluateAll((x) => x.map((e) => (e.getAttribute('aria-label') || e.labels?.[0]?.textContent || '').replace(/\u2060/g, '')));
+  const days = await free.getByRole('checkbox').evaluateAll((x) => x.map((e) => (e.getAttribute('aria-label') || e.labels?.[0]?.textContent || '').replace(/\u2060/g, '').replace(/\u00a0/g, ' ')));
   ok(days.length === 4 && ['Sun 27 Dec', 'Mon 28 Dec', 'Tue 29 Dec', 'Wed 30 Dec'].every((d) => days.filter((x) => x.includes(d)).length === 1), `free for three days on end: one time a day to choose from (${days.join(' | ')})`);
   await shot(P, 'day-by-day');
   await box(/Mon 28 Dec/).click();
@@ -668,7 +668,7 @@ async function night(b) {
 
   // Hours after midnight are on the day after the evening they belong to.
   await p.goto(B + '/app/find-time');
-  await free.getByText(/Wed 30 Dec/).first().waitFor();
+  await free.getByText(/Wed\s30\sDec/).first().waitFor();
   await free.getByRole('button', { name: 'Plan', exact: true }).first().click();
   const offered = await said(sheet);
   await typeIn(sheet, 'From', '00:30');
