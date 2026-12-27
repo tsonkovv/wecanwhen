@@ -245,7 +245,7 @@ export function FreeTogether({ before }: { before?: BeforeTexts } = {}) {
     return <Problem title={tr("These times have passed")} body={tr("Every free time in this link is over by now. Ask for a fresh link, or start your own.")} />;
   }
   // Answered here and not sent back yet: the friend's link leads to that answer, not to the empty questions (WCW-253).
-  const waiting = isPreview() ? "" : waitingAnswer(t, hash);
+  const waiting = isPreview() ? "" : waitingAnswer(hash);
   if (waiting) return <Onward code={waiting} />;
   // Every link opened in this tab starts from its own beginning, also another one of the same conversation (WCW-248, WCW-251).
   return <Linked key={link} t={t} code={hash} now={now} />;
@@ -697,6 +697,7 @@ function Linked({ t, code, now }: { t: Together; code: string; now: number }) {
         now={now}
         initialName={savedName()}
         editing
+        renames={unsent === code && went?.code !== code && !sameName(t.people[0].name, savedName())}
         // Times changed on this phone are news for the others too, whoever made the link (WCW-248).
         onDone={(next) => made(next, true)}
         onSkip={() => { setReveal(false); setView("result"); }}
@@ -709,9 +710,10 @@ function Linked({ t, code, now }: { t: Together; code: string; now: number }) {
 /**
  * The answer to a link; `editing`: the times this person already has in it, open to change (WCW-248).
  * `other`: somebody else on this phone, which stays its owner's: their name isn't kept as "me" (WCW-251).
+ * `renames`: nobody else has seen the name yet, so it can still be put right (WCW-253).
  * `guest`: came by "Add someone else", so a new name isn't the owner's either, as long as the phone knows one.
  */
-function Answer({ t, now, initialName, onDone, onSkip, preview = false, editing = false, other = false, guest = false, code = "" }: { t: Together; now: number; initialName: string; onDone: (t: Together) => void; onSkip?: () => void; preview?: boolean; editing?: boolean; other?: boolean; guest?: boolean; code?: string }) {
+function Answer({ t, now, initialName, onDone, onSkip, preview = false, editing = false, renames = false, other = false, guest = false, code = "" }: { t: Together; now: number; initialName: string; onDone: (t: Together) => void; onSkip?: () => void; preview?: boolean; editing?: boolean; renames?: boolean; other?: boolean; guest?: boolean; code?: string }) {
   const nameRef = useRef<HTMLInputElement>(null);
   const [bad, setBad] = useState(false);
   const days = daysOf(t);
@@ -721,21 +723,22 @@ function Answer({ t, now, initialName, onDone, onSkip, preview = false, editing 
   const [asked] = useState(() => t.ideas ?? []);
   const [draft] = useState(() => (preview || editing ? null : loadDraft(link, other ? undefined : about, asked)));
   const [before] = useState(() => (editing ? t.people.find((p) => sameName(p.name, initialName)) : undefined));
+  const isMine = (p: Person) => !!before && sameName(p.name, before.name);
   const blocks = days.length * 4;
   const [name, setName] = useState(() => draft?.name || initialName);
   // What was tapped: chips (each a set of blocks) and, once "Pick exact days" is open, the grid.
-  const usedGrid = !!draft?.taps.some(Boolean) && draft.taps.length === blocks;
-  const [chips, setChips] = useState<AnswerChip[]>(() => (usedGrid ? [] : draft?.chips ?? []));
-  const [taps, setTaps] = useState(() => before?.free ?? (draft && usedGrid ? freeFrom(days, draft.chips, draft.taps) : emptyWeek(blocks)));
+  // Chips first; the day-by-day grid is one tap away (and open if the saved answer used it).
+  // An idea of one's own on a link without any is there as well: marks that count are never out of sight (WCW-253).
+  const [onGrid] = useState(() => editing || (!!draft?.taps.some(Boolean) && draft.taps.length === blocks) || (!asked.length && !!draft?.added.length));
+  const [chips, setChips] = useState<AnswerChip[]>(() => (onGrid ? [] : draft?.chips ?? []));
+  const [taps, setTaps] = useState(() => before?.free ?? (draft && onGrid ? freeFrom(days, draft.chips, draft.taps.length === blocks ? draft.taps : emptyWeek(blocks)) : emptyWeek(blocks)));
   const ended = endedBlocks(days, now);
   const free = freeFrom(days, chips, taps).map((f, i) => f && !ended[i]);
   const [votes, setVotes] = useState<boolean[]>(() => asked.map((idea, i) => (before ? !!before.votes?.[i] : !!draft?.votes.includes(idea))));
   const [added, setAdded] = useState<string[]>(() => draft?.added ?? []);
   const [typed, setTyped] = useState("");
   const [error, setError] = useState("");
-  // Chips first; the day-by-day grid is one tap away (and open if the saved answer used it).
-  // An idea of one's own on a link without any is there as well: marks that count are never out of sight (WCW-253).
-  const [exact, setExact] = useState(editing || usedGrid || (!asked.length && !!draft?.added.length));
+  const [exact, setExact] = useState(onGrid);
   const [startedAt] = useState(() => Date.now());
   useEffect(() => {
     if (draft) countStep("answer_resumed");
@@ -754,8 +757,8 @@ function Answer({ t, now, initialName, onDone, onSkip, preview = false, editing 
     const n = cleanName(name);
     if (!n) { setBad(true); showProblem(nameRef.current); return setError(tr("Add your name (or a nickname) so the others know who answered.")); }
     // Also the name this phone knows: whoever answers here isn't in the link yet, and would take the other one's place (WCW-251).
-    if (!editing && t.people.some((p) => sameName(p.name, n))) return setError(tr("Someone in this link is already called {name}. Add an initial, like “{name} B.”", { name: n }));
-    if (!t.people.some((p) => sameName(p.name, n)) && t.people.length >= MAX_PEOPLE) return setError(tr("This link already has {n} people, the most it can hold.", { n: MAX_PEOPLE }));
+    if ((!editing || renames) && t.people.some((p) => !isMine(p) && sameName(p.name, n))) return setError(tr("Someone in this link is already called {name}. Add an initial, like “{name} B.”", { name: n }));
+    if (!before && !t.people.some((p) => sameName(p.name, n)) && t.people.length >= MAX_PEOPLE) return setError(tr("This link already has {n} people, the most it can hold.", { n: MAX_PEOPLE }));
     const owner = savedName();
     if (!other && !(guest && owner && !sameName(n, owner))) saveName(n);
     if (!editing) {
@@ -765,7 +768,7 @@ function Answer({ t, now, initialName, onDone, onSkip, preview = false, editing 
       if (!exact) countStep("answer_chips");
     }
     // New ideas first (others get a "no" for them), then this person's votes: theirs plus every idea they added, also the one still in the box.
-    const withNew = withIdeas(t, [...added, typed]);
+    const withNew = withIdeas(before ? { ...t, people: t.people.map((p) => (isMine(p) ? { ...p, name: n } : p)) } : t, [...added, typed]);
     onDone(withPerson(withNew, { name: n, free, votes: votesWith(withNew.ideas ?? [], votes, [...added, typed]) }));
   };
   return (
@@ -793,7 +796,7 @@ function Answer({ t, now, initialName, onDone, onSkip, preview = false, editing 
         )}
         {(t.ideas?.length ?? 0) > 0 && <IdeasPicker ideas={t.ideas!} votes={votes} onVotes={setVotes} added={added} onAdded={setAdded} typed={typed} onTyped={setTyped} />}
         {!t.ideas?.length && exact && <IdeasPicker ideas={[]} votes={[]} onVotes={() => {}} added={added} onAdded={setAdded} typed={typed} onTyped={setTyped} />}
-        {!editing && (
+        {(!editing || renames) && (
           <label className={bad ? "ft-field ft-needs" : "ft-field"}>
             <span>{tr("Your name")}</span>
             <input ref={nameRef} value={name} onChange={(e) => { setName(e.target.value); if (bad) { setBad(false); setError(""); } }} maxLength={24} autoComplete="given-name" placeholder={tr("e.g. Sam")} aria-invalid={bad || undefined} />
@@ -1157,7 +1160,7 @@ function LinkStatusCard({ now, onNext }: { now: number; onNext: () => void }) {
     haptic("tap");
     if (nudge) countStep("link_nudged");
     const t = decodeTogether(link.code);
-    setStatus(await shareLink(nudge ? tr("Quick one: when are you free? Tap yours, it takes 10 seconds:") : tr("When are we both free? Tap yours, it takes 10 seconds, no app:"), url, t ? note(t, link.code) : undefined, () => setHash(link.code)));
+    setStatus(await shareLink(nudge ? tr("Quick one: when are you free? Tap yours, it takes 10 seconds:") : tr("When are we both free? Tap yours, it takes 10 seconds, no app:"), url, t ? note(t, link.code) : undefined, () => setHash(link.code, true)));
   };
   // Another week from today, with the sender's own times kept by weekday; a new link to send.
   const extend = async () => {
@@ -1169,9 +1172,9 @@ function LinkStatusCard({ now, onNext }: { now: number; onNext: () => void }) {
     countStep("link_extended");
     // The card follows the new link only once it left this phone: closing the share sheet sends nothing.
     setStatus(await shareLink(tr("New week, same question: when are you free? Tap yours, it takes 10 seconds:"), linkFor(code), note(next, code), () => {
-      // The new week opens on its own screen, where its link can be copied by hand (WCW-253).
+      // The new week opens on its own screen, where its link can be copied by hand; the week begun on this one is a step back (WCW-253).
       noteMade(code, "");
-      setHash(code);
+      setHash(code, true);
     }));
   };
   return (

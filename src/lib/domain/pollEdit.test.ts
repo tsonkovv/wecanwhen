@@ -78,6 +78,14 @@ describe("a poll that others change at the same time (WCW-253)", () => {
     expect(saved(opened, at([opened.options[0]]), "Where?", [{ from: "a", label: "Pizza" }, { from: "b", label: "Ramen bar" }], "2026-12-20").options).toEqual(["Pizza(me)", "Ramen bar()"]);
   });
 
+  it("never leaves fewer than two answers: those the form shows stay", () => {
+    const only = at([opened.options[0]]);
+    expect(saved(opened, only, "Lunch?", drafts(opened)).options).toEqual(["Pizza(me)", "Ramen()"]);
+    expect(saved(opened, at([opened.options[0], o("c", "Sushi", ["ann"])]), "Lunch?", drafts(opened)).options).toEqual(["Pizza(me)", "Sushi(ann)"]);
+    // emptied by hand: the form still asks for a second one
+    expect(saved(opened, only, "Lunch?", [{ from: "a", label: "Pizza" }, { from: "b", label: "" }]).options).toEqual(["Pizza(me)"]);
+  });
+
   it("Undo takes back only its own change: later answers and votes stay", () => {
     const before = at([o("a", "Pizza", ["me"]), o("b", "Ramen", ["kid"])], { deadline: "2026-12-20" });
     const after = at([o("b", "Ramen", ["kid"]), o("n", "Thai", ["me"])], { question: "Lunch?" });

@@ -40,17 +40,17 @@ export function applyPollEdit<P extends EditablePoll>(
 /**
  * What the edit form says, on the poll as it is now (WCW-253). While the form was open somebody else may have added
  * an answer, taken one out or reworded something: only what was changed in the form changes, as with a late edit.
+ * Where that would leave fewer than the two answers a poll needs, those the form shows stay.
  */
 export function sinceOpened(opened: EditablePoll, now: EditablePoll, question: string, drafts: OptionDraft[], deadline: string | undefined) {
   const had = new Map(opened.options.map((o) => [o.id, o.label.trim()]));
   const here = new Set(now.options.map((o) => o.id));
+  const came = now.options.filter((o) => !had.has(o.id)).map((o): OptionDraft => ({ from: o.id, label: o.label }));
+  const left = [...drafts.filter((d) => !d.from || here.has(d.from) || had.get(d.from) !== d.label.trim()), ...came];
   return {
     question: question.trim() === opened.question.trim() ? now.question : question,
     deadline: deadline === opened.deadline ? now.deadline : deadline,
-    drafts: [
-      ...drafts.filter((d) => !d.from || here.has(d.from) || had.get(d.from) !== d.label.trim()),
-      ...now.options.filter((o) => !had.has(o.id)).map((o): OptionDraft => ({ from: o.id, label: o.label })),
-    ],
+    drafts: left.filter((d) => d.label.trim()).length < 2 ? [...drafts, ...came] : left,
   };
 }
 

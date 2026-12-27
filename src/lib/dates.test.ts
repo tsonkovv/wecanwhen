@@ -228,9 +228,14 @@ describe("the day of a start picked for offered hours (WCW-251)", () => {
     const now = new Date("2026-12-26T15:20").getTime(), running = w("2026-12-26T15:30", "2026-12-27T12:00");
     expect([dayInside(running, "11:00", undefined, now), dayInside(running, "11:00"), dayInside(running, "15:20", undefined, now), dayInside(running, "13:00", undefined, now)]).toEqual(["2026-12-27", "2026-12-26", "2026-12-26", "2026-12-26"]);
   });
-  it("two free days, the evening of the first suggested: its morning is offered too", () => {
+  it("two free days, the evening of the first suggested: its morning is offered too, and the night after it", () => {
     const days = w("2026-12-30T06:00", "2027-01-01T00:00"), at = new Date("2026-12-30T18:00").getTime();
-    expect([dayInside(days, "10:00", at), dayInside(days, "00:30", at)]).toEqual(["2026-12-30", "2026-12-30"]);
+    expect([dayInside(days, "10:00", at), dayInside(days, "00:30", at)]).toEqual(["2026-12-30", "2026-12-31"]);
+  });
+  it("a day that is free from 6:00 to 6:00 ends with the small hours (WCW-253)", () => {
+    const day = w("2026-12-30T06:00", "2026-12-31T06:00");
+    expect([dayInside(day, "00:30"), dayInside(day, "05:30"), dayInside(day, "06:00"), dayInside(day, "23:00")]).toEqual(["2026-12-31", "2026-12-31", "2026-12-30", "2026-12-30"]);
+    expect(dayInside(w("2026-12-30T05:00", "2026-12-30T20:00"), "04:30")).toBe("2026-12-30"); // half an hour earlier, the next night isn't offered
   });
 });
 

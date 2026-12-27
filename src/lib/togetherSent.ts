@@ -34,7 +34,14 @@ export const sentStatus = (list: SentLink[], now: number): LinkStatus | null =>
  * Links, answers and changed times made on this phone, by the link that holds them, and how that link went back once
  * it did. Until then nobody else can see them; on any other phone, and for any other link, that isn't so (WCW-251).
  */
-export interface Made { code: string; went?: Went; /** how many of its ideas came along from the link before it */ came?: number }
+export interface Made {
+  code: string;
+  went?: Went;
+  /** how many of its ideas came along from the link before it */
+  came?: number;
+  /** the links it was made from, the last one first: any of them leads to it while it hasn't gone back (WCW-253) */
+  from?: string[];
+}
 const loadMade = (): Made[] => {
   try {
     const v: unknown = JSON.parse(localStorage.getItem(MADE_KEY) ?? "[]");
@@ -51,16 +58,28 @@ const saveMade = (list: Made[]) => {
 };
 export const madeHere = (code: string): Made | null => loadMade().find((m) => m.code === code) ?? null;
 /** `before`: the link it was made from, which it takes the place of. */
-export const noteMade = (code: string, before: string, came?: number) => saveMade([{ code, ...(came === undefined ? {} : { came }) }, ...loadMade().filter((m) => m.code !== code && m.code !== before)]);
+export function noteMade(code: string, before: string, came?: number) {
+  const list = loadMade(), from = before ? [before, ...(list.find((m) => m.code === before)?.from ?? [])].slice(0, 6) : [];
+  saveMade([{ code, ...(came === undefined ? {} : { came }), ...(from.length ? { from } : {}) }, ...list.filter((m) => m.code !== code && m.code !== before)]);
+}
 export const noteWent = (code: string, how: Went) => saveMade(loadMade().map((m) => (m.code === code ? { ...m, went: how } : m)));
 
-/** The answer to this link that was made here and hasn't gone back, with everybody who is in the link already: its code (WCW-253). */
-export function waitingAnswer(t: Together, code: string): string {
-  const key = linkKey(t);
-  return loadMade().find((m) => {
-    const x = m.went || m.code === code ? null : decodeTogether(m.code);
-    return !!x && x.people.length > t.people.length && linkKey(x) === key && t.people.every((p) => x.people.some((q) => q.name === p.name && q.free.join() === p.free.join()));
-  })?.code ?? "";
+/**
+ * The answer, or the changed times, made here from this very link that haven't gone back: its code (WCW-253). A newer
+ * link of the same person is one of its own, with what is new in it. When a later answer holds everybody who is in
+ * this one, that one counts, and once it went there is nothing left to send.
+ */
+export function waitingAnswer(code: string): string {
+  const list = loadMade();
+  if (list.some((m) => m.code === code)) return "";
+  const at = list.findIndex((m) => !m.went && m.from?.includes(code) && decodeTogether(m.code)!.people.length > 1);
+  if (at < 0) return "";
+  const t = decodeTogether(list[at].code)!, key = linkKey(t);
+  const later = list.slice(0, at).find((m) => {
+    const x = decodeTogether(m.code)!;
+    return linkKey(x) === key && t.people.every((p) => x.people.some((q) => q.name.toLowerCase() === p.name.toLowerCase()));
+  });
+  return later ? (later.went ? "" : later.code) : list[at].code;
 }
 
 /**

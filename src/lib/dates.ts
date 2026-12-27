@@ -101,12 +101,13 @@ export function movedPlan(was: { start: number; end: number }, iso: string, from
 /**
  * The day of a start picked for hours that are offered (WCW-251): 0:30 for an evening that is free until 6:00 is
  * after midnight, not the night before. One a little before the offered hours stays on their day, unless it is over
- * by `now` and still ahead on the next one (WCW-253).
+ * by `now` and still ahead on the next one, or it is in the small hours: a day that is free from 6:00 to 6:00 ends
+ * with them (WCW-253).
  * `at`: the start that was suggested, which can lie well inside them.
  */
 export function dayInside(w: { start: number; end: number }, from: string, at = w.start, now = 0): string {
   const iso = isoFromMs(at), next = addDays(iso, 1), first = atLocal(iso, from);
-  return (w.start - first > 6 * 3_600_000 || first < Math.min(now, w.start)) && atLocal(next, from) < w.end ? next : iso;
+  return (w.start - first > 6 * 3_600_000 || first < (from < "06:00" ? w.start : Math.min(now, w.start))) && atLocal(next, from) < w.end ? next : iso;
 }
 
 /** An end no plan can have: at or before its start, unless it is the small hours after it. The same for every plan form (WCW-251). */
