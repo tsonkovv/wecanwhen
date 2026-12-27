@@ -2682,7 +2682,6 @@
   "From today to {date}: only busy times in these {n} weeks are kept.": "Od dziś do {date}: zachowujemy tylko zajęte godziny z tego okresu ({n} tyg.).",
   "Per week": "Według tygodni",
   "Week of {date}": "Tydzień od {date}",
-  "free so far": "na razie wolne",
   "Also count as busy": "Licz też jako zajęte",
   "All-day events": "Wydarzenia całodniowe",
   "Maybe (tentative) events": "Wydarzenia „może” (wstępne)",
@@ -3819,5 +3818,13 @@
     "few": "{n} dni wyglądają teraz inaczej i zostaną zastąpione. „Cofnij” je przywróci.",
     "many": "{n} dni wygląda teraz inaczej i zostanie zastąpionych. „Cofnij” je przywróci.",
     "other": "{n} dnia wygląda teraz inaczej i zostanie zastąpione. „Cofnij” je przywróci."
+  },
+  "no busy times": "nic zajętego",
+  "Only the days in your rota, up to {date}.": "Tylko dni z twojego grafiku (do {date}).",
+  "{n} days with something left out stay unknown.": {
+    "one": "{n} dzień, w którym coś pominęliśmy, zostaje nieznany.",
+    "few": "{n} dni, w których coś pominęliśmy, zostają nieznane.",
+    "many": "{n} dni, w których coś pominęliśmy, zostaje nieznanych.",
+    "other": "{n} dnia, w którym coś pominęliśmy, zostaje nieznane."
   }
 }

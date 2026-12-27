@@ -33,7 +33,16 @@ export interface RotaShift {
 }
 
 export type RotaRead =
-  | { status: "ok"; shifts: RotaShift[]; offDays: number; unreadable: Record<RotaUnreadable, number> }
+  | {
+      status: "ok";
+      shifts: RotaShift[];
+      offDays: number;
+      unreadable: Record<RotaUnreadable, number>;
+      /** The days the rota says something about, days off too (WCW-252). */
+      days: string[];
+      /** Days with a row that couldn't be read. */
+      unread: string[];
+    }
   | {
       status: "needs_mapping";
       /** Header cells (or "Column 1"…) and a few rows, for the mapping step. */
@@ -202,6 +211,7 @@ export function readRotaCsv(text: string, mapping: RotaMapping = {}): RotaRead {
   const c = columns!;
   const unreadable: Record<RotaUnreadable, number> = { bad_date: 0, bad_time: 0, missing_times: 0 };
   const shifts: RotaShift[] = [];
+  const days: string[] = [], unread: string[] = [];
   let offDays = 0;
   for (const r of body) {
     const p = dateParts(r[c.date!] ?? "");
@@ -210,6 +220,7 @@ export function readRotaCsv(text: string, mapping: RotaMapping = {}): RotaRead {
       unreadable.bad_date++;
       continue;
     }
+    days.push(date);
     const t = c.type !== undefined ? (r[c.type] ?? "").trim() : "";
     const rawFrom = c.start !== undefined ? r[c.start] ?? "" : "";
     const rawTo = c.end !== undefined ? r[c.end] ?? "" : "";
@@ -221,6 +232,7 @@ export function readRotaCsv(text: string, mapping: RotaMapping = {}): RotaRead {
     let to = readTime(rawTo);
     if ((rawFrom || rawTo) && (!from || !to)) {
       unreadable.bad_time++;
+      unread.push(date);
       continue;
     }
     if (!from && t && mapping.codes?.[t]) {
@@ -234,12 +246,15 @@ export function readRotaCsv(text: string, mapping: RotaMapping = {}): RotaRead {
     }
     if (!from || !to) {
       if (t && OFF.has(plain(t))) offDays++;
-      else unreadable.missing_times++;
+      else {
+        unreadable.missing_times++;
+        unread.push(date);
+      }
       continue;
     }
     shifts.push({ date, from, to });
   }
-  return { status: "ok", shifts, offDays, unreadable };
+  return { status: "ok", shifts, offDays, unreadable, days, unread };
 }
 
 const addDay = (iso: string) => {

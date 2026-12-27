@@ -2682,7 +2682,6 @@
   "From today to {date}: only busy times in these {n} weeks are kept.": "Od dneška do {date}: necháme si jen obsazené časy v tomhle období ({n} týd.).",
   "Per week": "Po týdnech",
   "Week of {date}": "Týden od {date}",
-  "free so far": "zatím volno",
   "Also count as busy": "Počítat taky jako obsazeno",
   "All-day events": "Celodenní události",
   "Maybe (tentative) events": "Nejisté (předběžné) události",
@@ -3819,5 +3818,13 @@
     "few": "Nahradí se {n} dny, které teď vypadají jinak. Tlačítko Vrátit je obnoví.",
     "many": "Nahradí se {n} dne, který teď vypadá jinak. Tlačítko Vrátit ho obnoví.",
     "other": "Nahradí se {n} dnů, které teď vypadají jinak. Tlačítko Vrátit je obnoví."
+  },
+  "no busy times": "nic obsazeného",
+  "Only the days in your rota, up to {date}.": "Jen dny z tvého rozpisu (do {date}).",
+  "{n} days with something left out stay unknown.": {
+    "one": "{n} den, kde jsme něco vynechali, zůstane neznámý.",
+    "few": "{n} dny, kde jsme něco vynechali, zůstanou neznámé.",
+    "many": "{n} dne, kde jsme něco vynechali, zůstane neznámých.",
+    "other": "{n} dnů, kde jsme něco vynechali, zůstane neznámých."
   }
 }

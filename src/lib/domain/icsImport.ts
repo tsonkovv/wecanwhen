@@ -363,6 +363,8 @@ export interface IcsReadResult {
   series: { busy: number; tentative: number; free: number; allDay: number };
   cancelled: number;
   unreadable: Record<IcsUnreadable, number>;
+  /** Times in the range that something starts, but not until when: whoever it is about isn't free then as far as we know (WCW-252). */
+  unread: BusyInterval[];
   /** Repeating events whose rule wasn't understood (only their first time was used). */
   unsupportedRepeats: number;
   /** Series that hit the expansion limit (MAX_STEPS) before the range ended. */
@@ -402,6 +404,7 @@ export function readIcs(text: string, rangeStart: number, rangeEnd: number, opts
     series: { busy: 0, tentative: 0, free: 0, allDay: 0 },
     cancelled: 0,
     unreadable: { no_start: 0, bad_time: 0, no_end: 0 },
+    unread: [],
     unsupportedRepeats: 0,
     capped: 0,
     calendarNames: [],
@@ -453,13 +456,11 @@ export function readIcs(text: string, rangeStart: number, rangeEnd: number, opts
     // Length: exact for timed events; whole days for all-day ones (wall clock, so a clock change keeps midnight).
     let duration: number | null = null;
     let days = 1;
+    let unread: IcsUnreadable | null = null;
     const de = first(e, "DTEND");
     const dEnd = de && parseCivil(de.value);
-    if (de && !dEnd) {
-      result.unreadable.bad_time++;
-      continue;
-    }
-    if (allDay) {
+    if (de && !dEnd) unread = "bad_time";
+    else if (allDay) {
       if (dEnd) days = civilDay(dEnd.t.y, dEnd.t.m, dEnd.t.d) - civilDay(start.t.y, start.t.m, start.t.d);
       else {
         const du = first(e, "DURATION");
@@ -467,18 +468,14 @@ export function readIcs(text: string, rangeStart: number, rangeEnd: number, opts
         days = ms === null ? 0 : Math.round(ms / DAY);
       }
       if (days <= 0) days = 1; // DTEND equal to DTSTART on a date: one day (RFC 5545 3.6.1)
-    } else if (de && dEnd) duration = toInstant(dEnd.t, zoneFor(de, dEnd.utc)) - startMs;
-    else {
+    } else {
       const du = first(e, "DURATION");
-      duration = du ? parseDuration(du.value) : null;
-      if (!du) {
-        result.unreadable.no_end++;
-        continue;
-      }
+      duration = de && dEnd ? toInstant(dEnd.t, zoneFor(de, dEnd.utc)) - startMs : du ? parseDuration(du.value) : null;
+      if (!duration || duration <= 0) unread = de || du ? "bad_time" : "no_end";
     }
-    if (!allDay && (!duration || duration <= 0)) {
-      result.unreadable.bad_time++;
-      continue;
+    if (unread) {
+      result.unreadable[unread]++;
+      duration = 1; // when it starts is known: enough to leave the days it is on alone
     }
 
     const uid = first(e, "UID")?.value ?? `anon-${anon++}`;
@@ -491,7 +488,8 @@ export function readIcs(text: string, rangeStart: number, rangeEnd: number, opts
         const { y, m, d } = fromDayNumber(dayNum + days);
         end = toInstant({ y, m, d, hh: 0, mm: 0, ss: 0 }, zone);
       } else end = s + duration!;
-      if (end > rangeStart && s < rangeEnd) {
+      if (end > rangeStart && s < rangeEnd && unread) result.unread.push({ start: Math.max(s, rangeStart), end: Math.min(end, rangeEnd) });
+      else if (end > rangeStart && s < rangeEnd) {
         result.instances.push({ start: Math.max(s, rangeStart), end: Math.min(end, rangeEnd), show, allDay, key: `${uid}|${original}` });
         put = true;
       }
