@@ -153,8 +153,19 @@ async function firstDay(b) {
   await p.getByRole('dialog').getByRole('textbox').first().fill('Book dentist');
   await p.getByRole('dialog').getByRole('button', { name: /^Add task/ }).tap();
   await p.goto(B + '/app');
+  await p.waitForSelector('main .today-widget');
+  await p.waitForTimeout(700);
+  const days = await p.evaluate(() => JSON.parse(localStorage.getItem('wcw-log-v1'))['']?.days ?? []);
+  ok(days.length === 1 && await p.getByTestId('log-streak').count() === 0, 'the first thing you add starts it, and one day is no row yet (WCW-252)');
+  await p.evaluate(() => {
+    const log = JSON.parse(localStorage.getItem('wcw-log-v1'));
+    const [y, m, d] = log[''].days[0].split('-').map(Number);
+    log[''].days.unshift(new Date(Date.UTC(y, m - 1, d - 1)).toISOString().slice(0, 10));
+    localStorage.setItem('wcw-log-v1', JSON.stringify(log));
+  });
+  await p.reload();
   await p.getByTestId('log-streak').waitFor();
-  ok(/1 day in a row/.test(await says(p.getByTestId('log-streak'))), 'the first thing you add starts it');
+  ok(/2 days in a row/.test(await says(p.getByTestId('log-streak'))), 'the second day in a row shows it');
   await p.context().close();
 }
 
