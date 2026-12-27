@@ -359,7 +359,7 @@ function Create({ now, onNext }: { now: number; onNext: () => void }) {
     const t: Together = { ...base, people: base.people.map((p) => ({ ...p, votes: base.ideas && votesWith(base.ideas, votes, [...ideas, typed]) })) };
     if (draft?.was) noteCorrected(draft.was, t);
     const code = encodeTogether(t);
-    noteMade(code, draft?.was ? encodeTogether(draft.was) : "", asked.length);
+    noteMade(code, draft?.was ? encodeTogether(draft.was) : "", { came: asked.length });
     setHash(code);
   };
   if (sample) return <Sample days={days} ended={ended} onMine={makeMine} />;
@@ -663,28 +663,30 @@ function Linked({ t, code, now }: { t: Together; code: string; now: number }) {
     if (!preview) noteOpened(t, code);
   }, [t, code, preview]);
   if (preview) return <Answer t={t} now={now} initialName="" preview code={code} onDone={() => {}} />;
-  const made = (next: Together, news: boolean) => {
+  // Whoever answered here under a name they put right since, on another link, is that person in this one (WCW-253).
+  const kept = madeHere(code), own = kept?.me ?? savedName();
+  const made = (next: Together, news: boolean, mine: { me?: string; isNew?: true }) => {
     const c = encodeTogether(next);
     noteCorrected(t, next);
-    if ((news || unsent === code) && c !== code) { noteMade(c, code); setUnsent(c); }
+    if ((news || unsent === code) && c !== code) { noteMade(c, code, mine); setUnsent(c); }
     setHash(c);
     setReveal(true);
     setView("result");
   };
   if (view === "answer" || view === "add") {
     // Whoever looked at the result first has only "Add someone else" to answer with: until this phone's owner is in the link, it is theirs (WCW-251).
-    const other = view === "add" && t.people.some((p) => sameName(p.name, savedName()));
+    const other = view === "add" && t.people.some((p) => sameName(p.name, own));
     return (
       <Answer
         t={t}
         now={now}
-        initialName={inLink ? "" : me}
+        initialName={inLink || other ? "" : me}
         other={other}
         guest={view === "add"}
-        onDone={(next) => {
+        onDone={(next, mine) => {
           countStep("answered");
           // Somebody added on the phone that sent the link: it is where it belongs (WCW-239).
-          made(next, !sentHere(t));
+          made(next, !sentHere(t), mine ? { me: mine, isNew: true } : {});
         }}
         onSkip={t.people.length >= 2 ? () => setView("result") : undefined}
       />
@@ -695,16 +697,16 @@ function Linked({ t, code, now }: { t: Together; code: string; now: number }) {
       <Answer
         t={t}
         now={now}
-        initialName={savedName()}
+        initialName={own}
         editing
-        renames={unsent === code && went?.code !== code && !sameName(t.people[0].name, savedName())}
+        renames={unsent === code && !!kept?.isNew}
         // Times changed on this phone are news for the others too, whoever made the link (WCW-248).
-        onDone={(next) => made(next, true)}
+        onDone={(next, mine) => made(next, true, mine ? { me: mine } : {})}
         onSkip={() => { setReveal(false); setView("result"); }}
       />
     );
   }
-  return <Result t={t} code={code} now={now} reveal={reveal} owes={unsent === code} went={went?.code === code ? went.how : null} onWent={(how) => { noteWent(code, how); setWent({ code, how }); }} onEdit={() => { window.scrollTo(0, 0); setView("edit"); }} onAnswer={t.people.length === 1 && !madeHere(code) && !sentHere(t) ? () => { window.scrollTo(0, 0); setView("answer"); } : undefined} onAdd={t.people.length < MAX_PEOPLE ? () => { setReveal(false); setView("add"); } : undefined} />;
+  return <Result t={t} code={code} own={own} now={now} reveal={reveal} owes={unsent === code} went={went?.code === code ? went.how : null} onWent={(how) => { noteWent(code, how); setWent({ code, how }); }} onEdit={() => { window.scrollTo(0, 0); setView("edit"); }} onAnswer={t.people.length === 1 && !madeHere(code) && !sentHere(t) ? () => { window.scrollTo(0, 0); setView("answer"); } : undefined} onAdd={t.people.length < MAX_PEOPLE ? () => { setReveal(false); setView("add"); } : undefined} />;
 }
 
 /**
@@ -713,7 +715,7 @@ function Linked({ t, code, now }: { t: Together; code: string; now: number }) {
  * `renames`: nobody else has seen the name yet, so it can still be put right (WCW-253).
  * `guest`: came by "Add someone else", so a new name isn't the owner's either, as long as the phone knows one.
  */
-function Answer({ t, now, initialName, onDone, onSkip, preview = false, editing = false, renames = false, other = false, guest = false, code = "" }: { t: Together; now: number; initialName: string; onDone: (t: Together) => void; onSkip?: () => void; preview?: boolean; editing?: boolean; renames?: boolean; other?: boolean; guest?: boolean; code?: string }) {
+function Answer({ t, now, initialName, onDone, onSkip, preview = false, editing = false, renames = false, other = false, guest = false, code = "" }: { t: Together; now: number; initialName: string; /** `mine`: the name, when it is the owner's own answer */ onDone: (t: Together, mine?: string) => void; onSkip?: () => void; preview?: boolean; editing?: boolean; renames?: boolean; other?: boolean; guest?: boolean; code?: string }) {
   const nameRef = useRef<HTMLInputElement>(null);
   const [bad, setBad] = useState(false);
   const days = daysOf(t);
@@ -760,7 +762,9 @@ function Answer({ t, now, initialName, onDone, onSkip, preview = false, editing 
     if ((!editing || renames) && t.people.some((p) => !isMine(p) && sameName(p.name, n))) return setError(tr("Someone in this link is already called {name}. Add an initial, like “{name} B.”", { name: n }));
     if (!before && !t.people.some((p) => sameName(p.name, n)) && t.people.length >= MAX_PEOPLE) return setError(tr("This link already has {n} people, the most it can hold.", { n: MAX_PEOPLE }));
     const owner = savedName();
-    if (!other && !(guest && owner && !sameName(n, owner))) saveName(n);
+    const mine = !other && !(guest && owner && !sameName(n, owner));
+    // Changed times under a name that was put right on another link since don't bring the old one back (WCW-253).
+    if (mine && n !== before?.name) saveName(n);
     if (!editing) {
       clearDraft(link);
       // Time to answer, as a bucket only (P0-1): under 10 s stays "answer_fast".
@@ -769,7 +773,7 @@ function Answer({ t, now, initialName, onDone, onSkip, preview = false, editing 
     }
     // New ideas first (others get a "no" for them), then this person's votes: theirs plus every idea they added, also the one still in the box.
     const withNew = withIdeas(before ? { ...t, people: t.people.map((p) => (isMine(p) ? { ...p, name: n } : p)) } : t, [...added, typed]);
-    onDone(withPerson(withNew, { name: n, free, votes: votesWith(withNew.ideas ?? [], votes, [...added, typed]) }));
+    onDone(withPerson(withNew, { name: n, free, votes: votesWith(withNew.ideas ?? [], votes, [...added, typed]) }), mine ? n : undefined);
   };
   return (
     <Shell>
@@ -808,7 +812,7 @@ function Answer({ t, now, initialName, onDone, onSkip, preview = false, editing 
   );
 }
 
-function Result({ t, code, now, reveal, owes, went, onWent, onEdit, onAnswer, onAdd }: { t: Together; code: string; now: number; reveal: boolean; owes: boolean; went: Went | null; onWent: (how: Went) => void; onEdit: () => void; onAnswer?: () => void; onAdd?: () => void }) {
+function Result({ t, code, own, now, reveal, owes, went, onWent, onEdit, onAnswer, onAdd }: { t: Together; code: string; /** the name of this phone's owner in it */ own: string; now: number; reveal: boolean; owes: boolean; went: Went | null; onWent: (how: Went) => void; onEdit: () => void; onAnswer?: () => void; onAdd?: () => void }) {
   const [status, setStatus] = useState("");
   const headRef = useRef<HTMLHeadingElement>(null);
   const solo = t.people.length < 2;
@@ -831,7 +835,7 @@ function Result({ t, code, now, reveal, owes, went, onWent, onEdit, onAnswer, on
   const [planned, setPlanned] = useState(false);
   // WCW-239: the week lives only in the link, so whoever answered has to send it back: until then the
   // sender sees nothing. That comes first for them, the calendar second (`owes`). Not on the phone that sent the link.
-  const me = t.people.findIndex((p) => sameName(p.name, savedName()));
+  const me = t.people.findIndex((p) => sameName(p.name, own));
   const [backStatus, setBackStatus] = useState("");
   // For whoever sent the link the one step here is the calendar: on a small phone the analytics question lay over it (WCW-242).
   // The answer opened in the tab the link was made in keeps this component: it starts once there is a best bet.

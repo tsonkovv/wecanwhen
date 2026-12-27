@@ -1,7 +1,7 @@
 /** Device store for links this phone shared on /t (WCW-157). Never leaves the device. */
-import { entryOf, linkKey, markAnswered, readSent, rememberSent, sameLink, prune, statusOf, type LinkStatus, type SentLink, type Went } from "@/lib/domain/togetherSent";
-import { decodeTogether, isOver, type Together } from "@/lib/domain/together";
-import { lastAhead, nightDay } from "@/lib/together";
+import { entryOf, linkKey, markAnswered, readSent, rememberSent, sameLink, prune, statusOf, type LinkStatus, type SentLink, type Went } from "./domain/togetherSent";
+import { decodeTogether, isOver, type Together } from "./domain/together";
+import { lastAhead, nightDay } from "./together";
 
 const KEY = "wcw-together-sent";
 const MADE_KEY = "wcw-together-made";
@@ -41,6 +41,10 @@ export interface Made {
   came?: number;
   /** the links it was made from, the last one first: any of them leads to it while it hasn't gone back (WCW-253) */
   from?: string[];
+  /** the name this phone's owner has in it, which may not be the one the phone knows by now (WCW-253) */
+  me?: string;
+  /** no link with that name in it has gone out yet, so it can still be put right */
+  isNew?: true;
 }
 const loadMade = (): Made[] => {
   try {
@@ -58,28 +62,42 @@ const saveMade = (list: Made[]) => {
 };
 export const madeHere = (code: string): Made | null => loadMade().find((m) => m.code === code) ?? null;
 /** `before`: the link it was made from, which it takes the place of. */
-export function noteMade(code: string, before: string, came?: number) {
-  const list = loadMade(), from = before ? [before, ...(list.find((m) => m.code === before)?.from ?? [])].slice(0, 6) : [];
-  saveMade([{ code, ...(came === undefined ? {} : { came }), ...(from.length ? { from } : {}) }, ...list.filter((m) => m.code !== code && m.code !== before)]);
+export function noteMade(code: string, before: string, more: Pick<Made, "came" | "me" | "isNew"> = {}) {
+  const list = loadMade(), was = list.find((m) => m.code === before);
+  // The links it leads on from. The oldest is the one that stands in the chat.
+  const from = [...new Set(before ? [before, ...(was?.from ?? [])] : [])];
+  if (from.length > 6) from.splice(5, from.length - 6);
+  const own = { ...(was?.me ? { me: was.me } : {}), ...(was?.isNew ? { isNew: was.isNew } : {}) };
+  saveMade([{ code, ...own, ...more, ...(from.length ? { from } : {}) }, ...list.filter((m) => m.code !== code && m !== was)]);
 }
-export const noteWent = (code: string, how: Went) => saveMade(loadMade().map((m) => (m.code === code ? { ...m, went: how } : m)));
+export const noteWent = (code: string, how: Went) => saveMade(loadMade().map((m) => {
+  if (m.code !== code) return m;
+  const { isNew: _known, ...rest } = m;
+  void _known;
+  return { ...rest, went: how };
+}));
 
+const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+/** Nothing in `t` is new to `x`: its ideas are there, and everybody with the same times and votes. */
+function holds(x: Together, t: Together): boolean {
+  const at = (t.ideas ?? []).map((idea) => (x.ideas ?? []).indexOf(idea));
+  return linkKey(x) === linkKey(t) && !at.includes(-1) && t.people.every((p) => x.people.some((q) => same(q.name, p.name) && q.free.join() === p.free.join() && at.every((k, i) => !!q.votes?.[k] === !!p.votes?.[i])));
+}
 /**
- * The answer, or the changed times, made here from this very link that haven't gone back: its code (WCW-253). A newer
- * link of the same person is one of its own, with what is new in it. When a later answer holds everybody who is in
- * this one, that one counts, and once it went there is nothing left to send.
+ * The answer, or the changed times, made here that haven't gone back, for the link they were made from or one that
+ * says nothing they don't hold: its code (WCW-253). A newer link of the same person shows what is new in it. When a
+ * later answer holds everybody who is in this one, that one counts, and once it went there is nothing left to send.
  */
 export function waitingAnswer(code: string): string {
-  const list = loadMade();
-  if (list.some((m) => m.code === code)) return "";
-  const at = list.findIndex((m) => !m.went && m.from?.includes(code) && decodeTogether(m.code)!.people.length > 1);
+  const list = loadMade(), link = decodeTogether(code);
+  if (!link || list.some((m) => m.code === code)) return "";
+  const all = list.map((m) => ({ ...m, t: decodeTogether(m.code)! }));
+  const at = all.findIndex((m) => !m.went && m.t.people.length > 1 && (m.from?.includes(code) || (m.t.people.length > link.people.length && holds(m.t, link))));
   if (at < 0) return "";
-  const t = decodeTogether(list[at].code)!, key = linkKey(t);
-  const later = list.slice(0, at).find((m) => {
-    const x = decodeTogether(m.code)!;
-    return linkKey(x) === key && t.people.every((p) => x.people.some((q) => q.name.toLowerCase() === p.name.toLowerCase()));
-  });
-  return later ? (later.went ? "" : later.code) : list[at].code;
+  const { t, me } = all[at], key = linkKey(t);
+  // Whoever put their own name right in the meantime is the same person.
+  const later = all.slice(0, at).find((m) => linkKey(m.t) === key && t.people.every((p) => (me && m.me && same(p.name, me)) || m.t.people.some((q) => same(q.name, p.name))));
+  return later ? (later.went ? "" : later.code) : all[at].code;
 }
 
 /**

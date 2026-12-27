@@ -7,7 +7,7 @@ export interface EditableOption { id: string; label: string; start?: number; end
 export interface EditablePoll { question: string; deadline?: string; hidden?: boolean; confirmedOptionId?: string; options: EditableOption[] }
 
 /** One row of the edit form: the option it came from (if any) and its text now. */
-export interface OptionDraft { from?: string; label: string }
+export interface OptionDraft { from?: string; label: string; /** the time it had, when it comes back into the poll */ start?: number; end?: number }
 
 /**
  * The poll as edited. An option whose words are unchanged keeps its id, votes and time;
@@ -31,7 +31,7 @@ export function applyPollEdit<P extends EditablePoll>(
     if (was && was.label.trim() === label && !kept.has(was.id)) {
       kept.add(was.id);
       options.push(was);
-    } else options.push({ id: newId(), label, votes: [] });
+    } else options.push({ id: newId(), label, votes: [], ...(d.start === undefined ? {} : { start: d.start, end: d.end }) });
   }
   const cleared = p.options.filter((o) => !kept.has(o.id)).reduce((n, o) => n + o.votes.length, 0);
   return { poll: { ...p, question: question.trim(), deadline, options }, cleared };
@@ -40,17 +40,21 @@ export function applyPollEdit<P extends EditablePoll>(
 /**
  * What the edit form says, on the poll as it is now (WCW-253). While the form was open somebody else may have added
  * an answer, taken one out or reworded something: only what was changed in the form changes, as with a late edit.
- * Where that would leave fewer than the two answers a poll needs, those the form shows stay.
+ * Where that would leave fewer than the two answers a poll needs, those the form shows stay, each with its time.
  */
 export function sinceOpened(opened: EditablePoll, now: EditablePoll, question: string, drafts: OptionDraft[], deadline: string | undefined) {
   const had = new Map(opened.options.map((o) => [o.id, o.label.trim()]));
   const here = new Set(now.options.map((o) => o.id));
   const came = now.options.filter((o) => !had.has(o.id)).map((o): OptionDraft => ({ from: o.id, label: o.label }));
+  const shown = drafts.map((d): OptionDraft => {
+    const o = d.from && !here.has(d.from) ? opened.options.find((x) => x.id === d.from) : undefined;
+    return o?.start !== undefined && o.label.trim() === d.label.trim() ? { ...d, start: o.start, end: o.end } : d;
+  });
   const left = [...drafts.filter((d) => !d.from || here.has(d.from) || had.get(d.from) !== d.label.trim()), ...came];
   return {
     question: question.trim() === opened.question.trim() ? now.question : question,
     deadline: deadline === opened.deadline ? now.deadline : deadline,
-    drafts: left.filter((d) => d.label.trim()).length < 2 ? [...drafts, ...came] : left,
+    drafts: left.filter((d) => d.label.trim()).length < 2 ? [...shown, ...came] : left,
   };
 }
 

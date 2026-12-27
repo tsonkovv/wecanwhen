@@ -53,8 +53,8 @@ describe("votesHidden", () => {
 });
 
 describe("a poll that others change at the same time (WCW-253)", () => {
-  const o = (id: string, label = id, votes: string[] = []) => ({ id, label, votes });
-  const at = (options: ReturnType<typeof o>[], more: Partial<EditablePoll> = {}): EditablePoll => ({ question: "Where?", options, ...more });
+  const o = (id: string, label = id, votes: string[] = []): EditablePoll["options"][number] => ({ id, label, votes });
+  const at = (options: EditablePoll["options"], more: Partial<EditablePoll> = {}): EditablePoll => ({ question: "Where?", options, ...more });
   const drafts = (p: EditablePoll) => p.options.map((x) => ({ from: x.id, label: x.label }));
   const saved = (opened: EditablePoll, now: EditablePoll, question: string, d: { from?: string; label: string }[], deadline?: string) => {
     const e = sinceOpened(opened, now, question, d, deadline);
@@ -82,6 +82,9 @@ describe("a poll that others change at the same time (WCW-253)", () => {
     const only = at([opened.options[0]]);
     expect(saved(opened, only, "Lunch?", drafts(opened)).options).toEqual(["Pizza(me)", "Ramen()"]);
     expect(saved(opened, at([opened.options[0], o("c", "Sushi", ["ann"])]), "Lunch?", drafts(opened)).options).toEqual(["Pizza(me)", "Sushi(ann)"]);
+    // one with a day and an hour keeps them, or choosing it would make no plan
+    const days = at([{ ...o("a", "Mon"), start: 1, end: 2 }, { ...o("b", "Tue"), start: 3, end: 4 }]), e = sinceOpened(days, at([days.options[0]]), "When?", drafts(days), undefined);
+    expect(applyPollEdit(at([days.options[0]]), e.question, e.drafts, e.deadline, () => "new").poll.options).toEqual([days.options[0], { id: "new", label: "Tue", votes: [], start: 3, end: 4 }]);
     // emptied by hand: the form still asks for a second one
     expect(saved(opened, only, "Lunch?", [{ from: "a", label: "Pizza" }, { from: "b", label: "" }]).options).toEqual(["Pizza(me)"]);
   });

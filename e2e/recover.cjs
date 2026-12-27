@@ -510,13 +510,13 @@ async function owed(b) {
   const both = made([people.ana, people.ben], ['Dinner']);
   const names = async (P) => inLink(await linkBox(P).inputValue()).people.map((x) => x[0]).join();
   const owes = async (P) => { await linkBox(P).waitFor(); return /can’t see this until you send it back/.test(await note(P).innerText()); };
-  // From the chat again: a page of its own, not the next address in this one.
+  // From the chat again: a page of its own. The router writes back an address that changes right after a page has loaded.
   const reopen = async (P, link) => { await P.p.goto(B + '/privacy'); await P.p.goto(link); };
 
   // A name with a typing mistake, before it goes back.
   const S = await phone(b, { share: true });
   await answer(S, both, 'Sma', [6]);
-  await S.p.goto(both);
+  await reopen(S, both);
   ok(await owes(S) && await names(S) === 'Ana,Ben,Sma', 'the link opened again leads to the answer that hasn’t gone back');
   await button(S, 'Edit my times').click();
   const name = S.p.getByLabel('Your name');
@@ -530,12 +530,17 @@ async function owed(b) {
   ok(await owes(S) && await names(S) === 'Ana,Ben,Sam' && await S.p.evaluate(() => localStorage.getItem('wcw-together-name')) === 'Sam', 'Sam takes the place of Sma, with the same times');
   await reopen(S, both);
   ok(await owes(S) && await names(S) === 'Ana,Ben,Sam', 'and the link leads to Sam’s answer');
+  await button(S, 'Add someone else on this phone').click();
+  ok(await name.inputValue() === '', 'somebody else on this phone starts without a name, not with the mistake');
+  await S.p.goBack();
+  await reopen(S, both);
+  await linkBox(S).waitFor();
 
   // The next link from them has something new in it: that is what it shows.
-  await S.p.goto(made([people.ana, ['Ben', '0400000', '3']], ['Dinner', 'Bowling']));
+  await reopen(S, made([people.ana, ['Ben', '0400000', '3']], ['Dinner', 'Bowling']));
   await S.p.getByRole('button', { name: 'Bowling', exact: true }).waitFor();
   ok(await h1(S) === 'Ana & Ben want to find time this week', 'a newer link with one more idea shows the questions, with that idea');
-  await S.p.goto(both);
+  await reopen(S, both);
   ok(await owes(S), 'and the link before it still leads to the answer');
   await button(S, 'Send it back').click();
   await text(S, 'Sent just now.').waitFor();
@@ -544,6 +549,9 @@ async function owed(b) {
   await cells(S).nth(18).click();
   await button(S, 'Show our overlap').click();
   ok(await owes(S), 'changed times are news');
+  await button(S, 'Edit my times').click();
+  ok(!(await name.count()), 'the name isn’t, however often they are changed');
+  await button(S, 'Back to the result').click();
   const changed = await linkBox(S).inputValue();
   await reopen(S, both);
   ok(await owes(S) && await linkBox(S).inputValue() === changed, 'and the link leads to them until they went too');
@@ -561,6 +569,24 @@ async function owed(b) {
   await button(T, 'Pick exact days instead').waitFor();
   ok(!(await T.p.getByText(/can’t see this until/).count()), 'once that one went, nobody is waiting for the earlier one');
 
+  // Put right on another link: the answer still waiting under the old name is theirs all the same.
+  const N = await phone(b, { share: true });
+  await answer(N, first, 'Sma', [6]);
+  await answer(N, made([['Zoe', '0400000', '1']], ['Cinema']), 'Sam', [6]);
+  await reopen(N, first);
+  ok(await owes(N) && await names(N) === 'Ana,Sma', 'the first link leads to the answer with the mistake in it');
+  await button(N, 'Edit my times').click();
+  const its = N.p.getByLabel('Your name');
+  ok(await its.inputValue() === 'Sma', 'it can be changed there');
+  await its.fill('Sam');
+  await button(N, 'Show our overlap').click();
+  ok(await owes(N) && await names(N) === 'Ana,Sam', 'and put right');
+  // The answer to the version with Ben in it holds everybody the first message asks about.
+  const U = await phone(b);
+  await answer(U, both, 'Uma', [6]);
+  await reopen(U, first);
+  ok(await owes(U) && await names(U) === 'Ana,Ben,Uma', 'an older message of the same chat leads to the waiting answer too');
+
   // “Evenings” and an idea of one's own on one version, then the version that has no ideas: every mark can be taken off.
   const Q = await phone(b);
   const plain = (who) => `${B}/t#1${Buffer.from(JSON.stringify(['2026-12-26', who])).toString('base64url')}`;
@@ -576,7 +602,7 @@ async function owed(b) {
   ok(!(await pressed(Q)).includes(6), 'one of them can be taken off');
   await button(Q, 'Clear').click();
   ok(!(await pressed(Q)).length, 'and all of them');
-  for (const P of [S, T, Q]) await quietEnd(P);
+  for (const P of [S, T, N, U, Q]) await quietEnd(P);
 }
 
 async function mine(b) {
