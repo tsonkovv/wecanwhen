@@ -64,6 +64,7 @@ const state = (joined, more = {}) => ({
 
   // ---------- his days are his ----------
   await p.goto(B + '/app/find-time', { waitUntil: 'networkidle' });
+  ok(await p.getByText('Tap a square to say when you’re free or busy.').isVisible(), 'Find time asks for my days, not for his');
   await p.locator('.avail-cell[aria-label^="Tomas"]').nth(2).click();
   const day = p.getByTestId('their-day');
   await day.getByText('Only Tomas can mark these days').waitFor();

@@ -3519,5 +3519,6 @@
   "Sign in or start here": "Влез или започни оттук",
   "Signed up already? Use the same email. We’ll send a code, no password.": "Вече имаш профил? Използвай същия имейл. Ще ти пратим код, без парола.",
   "A note for yourself. The app doesn’t use it for anything yet.": "Бележка само за теб. Засега приложението не я използва за нищо.",
-  "Open Calendar and tap Paint my days. Paint your shifts on the month in a few taps, or use Common rotas to fill the next 4 weeks from a pattern like 4 on 4 off. Only free or busy is shared with your space, never what the shift is.": "Отвори „Календар“ и докосни „Отбележи дните ми“. Отбележи смените в месеца с няколко докосвания или с „Чести графици“ попълни следващите 4 седмици по модел, например 4 на 4. С пространството се споделя само свободен или зает, никога каква е смяната."
+  "Open Calendar and tap Paint my days. Paint your shifts on the month in a few taps, or use Common rotas to fill the next 4 weeks from a pattern like 4 on 4 off. Only free or busy is shared with your space, never what the shift is.": "Отвори „Календар“ и докосни „Отбележи дните ми“. Отбележи смените в месеца с няколко докосвания или с „Чести графици“ попълни следващите 4 седмици по модел, например 4 на 4. С пространството се споделя само свободен или зает, никога каква е смяната.",
+  "Tap a square to say when you’re free or busy.": "Докосни квадратче, за да отбележиш кога имаш свободно време и кога не."
 }

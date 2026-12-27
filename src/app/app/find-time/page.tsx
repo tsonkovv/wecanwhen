@@ -231,7 +231,7 @@ function FindTime({ carried }: { carried: { from: string | null; best: number | 
 
   return (
     <VStack gap={5}>
-      <PageHeader back title={tr("Find time")} subtitle={tr("Tap a square to say when someone is free or busy.")} />
+      <PageHeader back title={tr("Find time")} subtitle={mine.length > 1 ? tr("Tap a square to say when someone is free or busy.") : tr("Tap a square to say when you’re free or busy.")} />
 
       {shared.length > 1 && (
         <HStack gap={2} className="scroll-row" role="group" aria-label={tr("Space")}>
