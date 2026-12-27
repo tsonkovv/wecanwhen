@@ -240,9 +240,9 @@ function FindTime({ carried }: { carried: { from: string | null; best: number | 
       {/* Kept from a link a moment ago: that time first, at the hours the link named, and not the four ways to fill in a week (WCW-252). */}
       {linkBest && (
         <Card variant="green" padding={3} data-testid="carried-best">
+          <span className="golden-tag"><Badge variant="success" label={tr("Best bet")} /></span>
           <HStack justify="between" vAlign="center" gap={3}>
             <VStack gap={0.5}>
-              <span><Badge variant="success" label={tr("Best bet")} /></span>
               <Text weight="semibold" hasTabularNumbers>{`${fmtDayShort(linkBest.start)} · ${fmtTimeRange(linkBest.start, linkBest.end, true)}`}</Text>
               {ideaFor(space.id) && <Text type="supporting" color="secondary">{ideaFor(space.id)}</Text>}
             </VStack>

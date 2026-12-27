@@ -335,6 +335,7 @@ const STEPS = {
         await P.p.waitForURL(/\/app\/find-time/);
         await P.p.getByTestId('carried-best').waitFor();
         ok(await P.p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${tag}: Find time is no wider than the phone`);
+        ok(await P.p.getByTestId('carried-best').evaluate((el) => { const box = el.getBoundingClientRect(); return [...el.querySelectorAll('*')].every((x) => x.getBoundingClientRect().right <= box.right + 0.5); }), `${tag}: and the best time’s button is all there`);
         await shot(P, `words-${lang}${isDark ? '-dark' : ''}-3`);
         await end(P);
       }
