@@ -424,7 +424,6 @@
   "“{title}” is in the calendar": "„{title}” jest w kalendarzu",
   "View": "Pokaż",
   "New date poll": "Nowa ankieta o termin",
-  "Poll created. Everyone can vote now.": "Ankieta gotowa. Wszyscy mogą już głosować.",
   "Question": "Pytanie",
   "Add poll": "Dodaj ankietę",
   "That file is over 5 MB. Export a shorter date range and try again.": "Plik ma ponad 5 MB. Wyeksportuj krótszy okres i spróbuj ponownie.",
@@ -1715,7 +1714,7 @@
   "Fill 4 weeks": "Wypełnij 4 tygodnie",
   "{going} going · {maybe} maybe · {no} can’t": "Idzie: {going} · Może: {maybe} · Nie może: {no}",
   "{n} not answered": "Bez odpowiedzi: {n}",
-  "Split a cost between the {n} going": "Podziel koszt między idących ({n})",
+  "Split a cost between the {n} going": "Podziel koszt ({n})",
   "Add something": "Dodaj coś",
   "Back to all choices": "Wróć do wszystkich opcji",
   "Change to-do": "Zmień zadanie",
@@ -3819,7 +3818,7 @@
   },
   "{name} hasn’t joined yet": "{name} nie jest jeszcze w przestrzeni",
   "Only you see this so far. {name} sees it once they join.": "Na razie widzisz to tylko ty. {name} zobaczy to po dołączeniu.",
-  "This is only on your phone so far. {name} sees it once they join. You sign in with your email first.": "Na razie jest to tylko w twoim telefonie. {name} zobaczy to po dołączeniu. Najpierw zalogujesz się e-mailem.",
+  "This is only on your phone so far. {name} sees it once they join. You sign in with your email first.": "Na razie masz to tylko w telefonie. {name} zobaczy to po dołączeniu. Najpierw logujesz się e-mailem.",
   "{name} hasn’t marked any days yet": "{name} nie ma jeszcze zaznaczonych dni",
   "Only {name} can mark these days": "Te dni może zaznaczyć tylko {name}",
   "When are you free? Mark your days in WeCanWhen so we can find time together.": "Kiedy masz wolne? Zaznacz swoje dni w WeCanWhen, żebyśmy znaleźli wspólny czas.",
@@ -3863,5 +3862,9 @@
     "few": "{names} nie są jeszcze w przestrzeni: darmowe dni zaczną się od razu.",
     "many": "{names} nie są jeszcze w przestrzeni: darmowe dni zaczną się od razu.",
     "other": "{names} nie są jeszcze w przestrzeni: darmowe dni zaczną się od razu."
-  }
+  },
+  "Poll added. Invite {name} to vote.": "Ankieta dodana. Zaproś do głosowania: {name}.",
+  "Poll added. Invite the others to vote.": "Ankieta dodana. Zaproś resztę do głosowania.",
+  "Poll added": "Ankieta dodana",
+  "You can delete it and make a new one.": "Możesz ją usunąć i utworzyć nową."
 }

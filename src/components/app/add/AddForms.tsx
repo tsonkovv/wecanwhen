@@ -48,6 +48,7 @@ import { BookedNote } from "./BookedNote";
 import { BuyAgain } from "./BuyAgain";
 import { Form } from "./Form";
 import { ideaFor, ideaUsed } from "@/lib/keptIdea";
+import { pollAdded } from "@/lib/nudge";
 import { busyDuring, plansDuring } from "@/lib/plan";
 import { addPlan, changePlan } from "@/lib/savePlan";
 import { ReminderForm } from "@/components/app/remind/ReminderForm";
@@ -67,6 +68,7 @@ import { PlanCostForm, planSplit, TurnHint } from "@/components/app/costs/PlanCo
 import { MiniReceipt } from "@/components/app/costs/MiniReceipt";
 import { haptic, weekStartDay } from "@/lib/prefs";
 import { formatLocale, msg, tr, trc, trn } from "@/lib/i18n";
+import { spaceLabel } from "@/lib/spaceName";
 import { repeatText } from "@/lib/repeatText";
 
 /** "45 min", "1 h 30 min" in the app language. */
@@ -494,7 +496,7 @@ function TaskForm({ s, opts, onDone }: FormProps) {
             <TextInput label={tr("Where")} isOptional value={place} onChange={(v) => setPlace(v.slice(0, LIMITS.place))} placeholder={tr("Clinic, school, garage…")} />
             <TextArea label={tr("Notes")} isOptional rows={2} value={note} onChange={setNote} maxLength={LIMITS.note} placeholder={tr("Bring the vaccine card")} />
             {canHide && (
-              <Switch label={tr("Only me")} description={onlyMe ? tr("Nobody else in {space} can see it.", { space: sp?.name ?? "" }) : tr("Everyone in the space can see it.")} value={onlyMe} onChange={setOnlyMe} labelSpacing="spread" labelPosition="start" />
+              <Switch label={tr("Only me")} description={onlyMe ? tr("Nobody else in {space} can see it.", { space: sp ? spaceLabel(sp) : "" }) : tr("Everyone in the space can see it.")} value={onlyMe} onChange={setOnlyMe} labelSpacing="spread" labelPosition="start" />
             )}
           </VStack>
         </Collapsible>
@@ -709,7 +711,7 @@ function PollForm({ s, opts, onDone }: FormProps) {
           }
           const id = actions.addPoll(spaceId, q, options.map((o) => ({ label: o.label })), deadline, hidden);
           notifyMoment("poll");
-          onDone({ message: hidden ? tr("Hidden poll added") : tr("Poll added. Everyone can vote now."), href: `/app/space?id=${spaceId}&tab=polls`, undo: () => actions.deletePoll(id) });
+          onDone({ message: hidden ? tr("Hidden poll added") : pollAdded(spaceById(getState(), spaceId)), href: `/app/space?id=${spaceId}&tab=polls`, undo: () => actions.deletePoll(id) });
         } catch (x) {
           setErr(x instanceof ActionError ? x.message : tr("Couldn’t save the poll."));
         }

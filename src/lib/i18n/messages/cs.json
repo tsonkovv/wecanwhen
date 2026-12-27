@@ -424,7 +424,6 @@
   "“{title}” is in the calendar": "„{title}“ je v kalendáři",
   "View": "Zobrazit",
   "New date poll": "Nová anketa o termínu",
-  "Poll created. Everyone can vote now.": "Anketa je hotová. Všichni teď můžou hlasovat.",
   "Question": "Otázka",
   "Add poll": "Přidat anketu",
   "That file is over 5 MB. Export a shorter date range and try again.": "Soubor má přes 5 MB. Vyexportuj kratší období a zkus to znovu.",
@@ -1715,7 +1714,7 @@
   "Fill 4 weeks": "Vyplnit 4 týdny",
   "{going} going · {maybe} maybe · {no} can’t": "Jde: {going} · Možná: {maybe} · Nemůže: {no}",
   "{n} not answered": "Bez odpovědi: {n}",
-  "Split a cost between the {n} going": "Rozdělit výdaj mezi ty, kdo jdou ({n})",
+  "Split a cost between the {n} going": "Rozdělit výdaj ({n})",
   "Add something": "Přidat něco",
   "Back to all choices": "Zpět na všechny možnosti",
   "Change to-do": "Upravit úkol",
@@ -3863,5 +3862,9 @@
     "few": "{names} tu zatím nejsou: dny zdarma začnou hned.",
     "many": "{names} tu zatím nejsou: dny zdarma začnou hned.",
     "other": "{names} tu zatím nejsou: dny zdarma začnou hned."
-  }
+  },
+  "Poll added. Invite {name} to vote.": "Anketa přidána. Pozvi k hlasování: {name}.",
+  "Poll added. Invite the others to vote.": "Anketa přidána. Pozvi ostatní k hlasování.",
+  "Poll added": "Anketa přidána",
+  "You can delete it and make a new one.": "Můžeš ji smazat a vytvořit novou."
 }

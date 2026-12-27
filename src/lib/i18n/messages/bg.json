@@ -368,7 +368,6 @@
   "“{title}” is in the calendar": "„{title}“ е в календара",
   "View": "Виж",
   "New date poll": "Нова анкета за дата",
-  "Poll created. Everyone can vote now.": "Анкетата е създадена. Всички вече могат да гласуват.",
   "Question": "Въпрос",
   "Add poll": "Добави анкета",
   "That file is over 5 MB. Export a shorter date range and try again.": "Файлът е над 5 MB. Експортирай по-кратък период и опитай пак.",
@@ -1589,7 +1588,7 @@
   "Fill 4 weeks": "Попълни 4 седмици",
   "{going} going · {maybe} maybe · {no} can’t": "Идват: {going} · Може би: {maybe} · Не могат: {no}",
   "{n} not answered": "Без отговор: {n}",
-  "Split a cost between the {n} going": "Раздели разход между идващите ({n})",
+  "Split a cost between the {n} going": "Раздели разхода ({n})",
   "Add something": "Добави нещо",
   "Back to all choices": "Обратно към всички възможности",
   "Change to-do": "Промени задачата",
@@ -3553,5 +3552,9 @@
   "{names} haven’t joined yet: the free days start now.": {
     "one": "{names} още не е в пространството: безплатните дни започват веднага.",
     "other": "{names} още не са в пространството: безплатните дни започват веднага."
-  }
+  },
+  "Poll added. Invite {name} to vote.": "Анкетата е добавена. Покани да гласува: {name}.",
+  "Poll added. Invite the others to vote.": "Анкетата е добавена. Покани останалите да гласуват.",
+  "Poll added": "Анкетата е добавена",
+  "You can delete it and make a new one.": "Можеш да я изтриеш и да създадеш нова."
 }

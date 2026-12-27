@@ -73,7 +73,7 @@ import { useShowJustAdded } from "@/lib/justAdded";
 import { remindOf, resting } from "@/lib/domain/remind";
 import { RemindersDoor } from "@/components/app/remind/RemindersDoor";
 import { sendNudge } from "@/lib/nudge";
-import { mayActFor } from "@/lib/people";
+import { mayActFor, othersHere } from "@/lib/people";
 import { nudgeText, payBackText } from "@/lib/shareText";
 import { BudgetGlance } from "@/components/app/budget/BudgetGlance";
 import { CostsSummary } from "@/components/app/costs/CostsSummary";
@@ -396,7 +396,9 @@ function Polls({ s, sp }: { s: State; sp: Space }) {
         const total = veiled ? 0 : st.total;
         const decided = !!p.confirmedOptionId;
         const closesOn = p.deadline ? fmtDayShort(atLocal(p.deadline, "12:00")) : undefined;
-        const toNudge = st.notVoted.filter((id) => id !== ME);
+        // Only somebody who can open the poll here: the nudge leads into the app. The others vote with the invite's link (WCW-252).
+        const here = othersHere(sp, cloudEnabled);
+        const toNudge = st.notVoted.filter((id) => here.has(id));
         const nudging = !decided && !veiled && toNudge.length > 0;
         const leaders = decided || veiled ? [] : p.options.filter((o) => st.leaders.includes(o.id));
         const winnerLabel = p.options.find((o) => o.id === st.winner)?.label;
@@ -404,7 +406,7 @@ function Polls({ s, sp }: { s: State; sp: Space }) {
           <InviteCard
             key={p.id}
             seed={p.id}
-            from={sp.name}
+            from={spaceLabel(sp)}
             hue={hueFor(sp.kind)}
             stamp={pollStamp(p)}
             title={p.question}
@@ -420,7 +422,7 @@ function Polls({ s, sp }: { s: State; sp: Space }) {
                 <Banner
                   status={st.winner ? "success" : "warning"}
                   title={st.winner ? tr("Time to decide: “{option}” has the most votes", { option: winnerLabel ?? "" }) : st.leaders.length > 1 ? tr("Time to decide: it’s a tie") : tr("Voting has closed with no votes")}
-                  description={st.winner ? tr("Close the poll below to settle it for everyone.") : st.leaders.length > 1 ? tr("Pick one of the tied options below.") : tr("Nudge people below, or delete the poll.")}
+                  description={st.winner ? tr("Close the poll below to settle it for everyone.") : st.leaders.length > 1 ? tr("Pick one of the tied options below.") : nudging ? tr("Nudge people below, or delete the poll.") : tr("You can delete it and make a new one.")}
                 />
               )}
               {p.options.map((o) => {
