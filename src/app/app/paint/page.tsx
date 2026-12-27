@@ -5,6 +5,7 @@ import { Suspense, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { Banner } from "@astryxdesign/core/Banner";
 import { Swap } from "@/components/ui/Swap";
+import { FitSegmented } from "@/components/ui/FitSegmented";
 import { FormSheet } from "@/components/ui/FormSheet";
 import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
@@ -536,9 +537,7 @@ function RepeatRota({ firstPainted, saved, show, stepFor, canKeep, onApply }: {
             return <span key={i} className={`paint-cycle-day${st ? ` hue-${st.hue}` : ""}`}>{st ? st.name : "–"}</span>;
           })}
         </div>
-        <SegmentedControl label={tr("Copy for")} value={weeks} onChange={setWeeks} layout="fill">
-          {["4", "8", "12"].map((w) => <SegmentedControlItem key={w} value={w} label={trn(Number(w), "{n} week", "{n} weeks")} />)}
-        </SegmentedControl>
+        <FitSegmented label={tr("Copy for")} value={weeks} onChange={setWeeks} options={["4", "8", "12"].map((w) => ({ value: w, label: trn(Number(w), "{n} week", "{n} weeks") }))} />
         {canKeep && <CheckboxInput label={tr("Keep it going: fill the weeks ahead by itself")} value={keep} onChange={setKeep} />}
         {replaced > 0 && <Text type="supporting" color="secondary" data-testid="repeat-replaces">{trn(replaced, "{n} day that looks different now will be replaced. Undo brings it back.", "{n} days that look different now will be replaced. Undo brings them back.")}</Text>}
         <Button type="submit" variant="primary" size="lg" width="100%" label={painted ? trn(painted, "Repeat {n} painted day", "Repeat {n} painted days") : tr("Paint a day in the cycle first")} isDisabled={!painted} />
