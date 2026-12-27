@@ -136,8 +136,8 @@ const HOME = '00000000-0000-4000-8000-0000000000a1';
     ok(await q.getByText(/joined Couple/).count() === 0, 'the inviter sees nothing on a first look');
     // WCW-242: a typed name used to take the invite card away, so nothing on Today asked to send the link.
     const invite = q.getByTestId('invite-first');
-    ok(await invite.getByText('Bring your people into Couple').isVisible(), 'Today asks to invite while Robin is there by name only');
-    await invite.getByRole('link', { name: 'Invite people' }).click();
+    ok(await invite.getByText('Robin hasn’t joined yet').isVisible() && await invite.getByText('Only you see this so far. Robin sees it once they join.').isVisible(), 'Today asks to invite while Robin is there by name only');
+    await invite.getByRole('link', { name: 'Invite', exact: true }).click();
     await q.waitForURL(/tab=people/);
     ok(await q.getByText('Not joined yet').isVisible() && await q.getByRole('button', { name: 'Invite', exact: true }).isVisible(), 'and leads to Invite beside Robin');
     await q.goto(B + '/app', { waitUntil: 'networkidle' });

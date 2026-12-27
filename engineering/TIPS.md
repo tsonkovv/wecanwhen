@@ -7,8 +7,9 @@ feature has a way to learn it, and trying it should feel rewarding.
 
 ## How a tip behaves
 - Shows once per device, the first time its target is fully on screen and the person
-  has paused (1.5 s without a tap or scroll). One tip at a time, at most one every
-  90 seconds. Never during the tour, an open menu or the hold spotlight.
+  has tapped or scrolled there and then paused (1.5 s). Not over a screen nobody has
+  touched yet, and on Paint not before something was painted (WCW-252). One tip at a
+  time, at most one every 90 seconds. Never during the tour, an open menu or the hold spotlight.
 - It waits while the person has something else to do (WCW-243): on a screen that calls
   `holdConsent()` (`src/lib/posthog.ts`; the People tab, where somebody signs in to invite)
   and while the analytics question is open. Not shown there means not used up: it comes on

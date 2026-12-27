@@ -3,8 +3,8 @@
 // NEXT_PUBLIC_PRO_EXPERIMENT=true and the triggers on (the default).
 // Supabase is intercepted: no real project, account or payment is used; the
 // test stops before payment (it only reads the Pro page link).
-// Checks: no Pro sheet after setup or on a plain app open (aha only); the app's
-// aha event opens one offer naming the exact Pro action, with price, quoted
+// Checks: no Pro sheet after setup or on a plain app open (aha only); "It happened" on
+// Today, with a to-do on the screen, opens one offer naming the exact Pro action, with price, quoted
 // trial/cancel terms and a refunds link; the X works at once; one offer per
 // visit; dismiss and start are counted per trigger; a plans offer carries
 // from=<trigger>&plan=annual; the same trigger waits its cool-down; two Not now
@@ -23,8 +23,8 @@ const json = (route, body, status = 200) => route.fulfill({ status, contentType:
 const DAY = 24 * 3600 * 1000;
 
 const T = {
-  en: { kept: 'Kept. Want the next one sooner?', rota: 'Your rota is in', sunday: 'This week has a plan', limit: 'Home is full on Free', start: 'Start 7 free days', notNow: 'Not now', close: 'Close', refunds: 'How refunds work', seePro: 'See Pro', on: 'Pro is on in Home for 7 days' },
-  cs: { kept: 'Splněno. Chceš ten další dřív?', rota: 'Rozpis směn je uložený', sunday: 'This week has a plan', limit: 'Prostor Domov je ve Free plný', start: null, notNow: null, close: null, refunds: 'Jak funguje vracení peněz', seePro: null, on: null },
+  en: { happened: 'It happened', kept: 'Kept. Want the next one sooner?', rota: 'Your rota is in', sunday: 'This week has a plan', limit: 'Home is full on Free', start: 'Start 7 free days', notNow: 'Not now', close: 'Close', refunds: 'How refunds work', seePro: 'See Pro', on: 'Pro is on in Home for 7 days' },
+  cs: { happened: 'Vyšlo to', kept: 'Splněno. Chceš ten další dřív?', rota: 'Rozpis směn je uložený', sunday: 'This week has a plan', limit: 'Prostor Domov je ve Free plný', start: null, notNow: null, close: null, refunds: 'Jak funguje vracení peněz', seePro: null, on: null },
 }[LANG];
 
 (async () => {
@@ -52,8 +52,11 @@ const T = {
       { id: PAT, space_id: HOME, user_id: U, display_name: 'Pat', role: 'owner' },
       { id: '00000000-0000-4000-8000-0000000000d2', space_id: HOME, user_id: null, display_name: 'Sam', role: 'member' },
     ],
-    // Pat has marked time: the first value came before any offer.
+    // Pat has marked time. That is not a time together yet: Pro waits for the first shared time or plan (WCW-252).
     availability: [{ id: '20000000-0000-4000-8000-000000000001', space_id: HOME, member_id: PAT, starts_at: soon.toISOString(), ends_at: new Date(soon.getTime() + 3 * 3600e3).toISOString(), status: 'free' }],
+    events: [],
+    // A to-do keeps its closed menu in the page: with one on Today no offer or reminder ever opened (WCW-252).
+    tasks: [{ id: '40000000-0000-4000-8000-000000000001', space_id: HOME, title: 'Water the plants', due_on: null, assignee_id: null, done: false, created_at: '2026-12-14T10:00:00Z' }],
   };
   const cors = { 'access-control-allow-origin': '*' };
   await ctx.route(`${SB}/**`, (route) => {
@@ -122,6 +125,15 @@ const T = {
   await settle();
   ok(await p.getByRole('dialog').count() === 0, 'aha only: no Pro sheet after setup or on a plain app open');
   ok(!counted.some((s) => /welcome|open|joined/.test(s)), 'no welcome / open / joined moment counted');
+  ok(await p.locator('main a[href^="/app/pro"]').count() === 0, 'and no word about Pro on Today while no time together was found');
+  ok(await p.locator('main [role=menu]').count() > 0, 'a to-do stands on Today, with its closed menu in the page');
+  // Yesterday's dinner: the first plan together.
+  const dinner = new Date(Date.now() - DAY); dinner.setHours(18, 0, 0, 0);
+  rows.events = [{ id: '30000000-0000-4000-8000-000000000001', space_id: HOME, title: 'Dinner', starts_at: dinner.toISOString(), ends_at: new Date(dinner.getTime() + 2 * 3600e3).toISOString(), all_day: false, note: null, from_poll_id: null }];
+  await p.goto(B + '/app', { waitUntil: 'networkidle' });
+  await p.getByTestId('kept-prompt').waitFor({ timeout: 8000 });
+  await settle();
+  ok(await p.getByRole('dialog').count() === 0, 'still nothing by itself with a plan together');
   // The timeline is the one card Pro adds to here, so the trial is offered in it, once, with its terms (WCW-226).
   if (LANG === 'en') {
     const line = p.locator('.today-widget[data-widget="shifts"] .pro-line');
@@ -145,7 +157,8 @@ const T = {
   }
 
   // 2. Plan kept: the trial offer names the exact next step, terms quoted, X closes at once.
-  await fire('kept');
+  // For real, once: fired by hand it passed while nobody ever saw it (WCW-252).
+  await p.getByTestId('kept-prompt').getByRole('button', { name: T.happened }).click();
   const kept = sheet(T.kept);
   await kept.waitFor({ timeout: 8000 });
   ok(await kept.locator('.pm-day').count() === 8, 'kept: the 7 free days as a strip, and the day the space is Free again');
