@@ -89,7 +89,7 @@ async function booked(b) {
   await sheet.getByLabel('What’s the plan?').fill('Dinner');
   ok(!(await sheet.getByTestId('booked-note').count()), 'an open time says nothing about other plans');
   await sheet.getByRole('button', { name: 'Add to calendar' }).click();
-  await p.waitForFunction(() => /Wed 30 Dec · 20:00/.test(document.querySelector('section[aria-labelledby="conf-h"]').textContent.replace(/\u2060/g, '')));
+  await p.waitForFunction(() => /Wed 30 Dec · 20:00/.test(document.querySelector('section[aria-labelledby="conf-h"]').textContent.replace(/\u2060/g, '').replace(/\u00a0/g, ' ')));
   ok(!/18:00/.test(await free.innerText()), 'after Dinner 18:00 to 20:00, Find time offers 20:00 to midnight');
   await shot(P, 'find-time-after');
 

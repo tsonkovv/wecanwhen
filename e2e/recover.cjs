@@ -456,7 +456,7 @@ async function last(b) {
   await Q.p.goto(link);
   await Q.p.locator('.ft-form').getByRole('button', { name: /Evenings/ }).first().click();
   await Q.p.reload();
-  await button(Q, 'Pick exact days instead').waitFor();
+  await Q.p.getByRole('button', { name: /^Check the \d+ times? you marked$/ }).waitFor();
   ok(await Q.p.locator('.ft-form [aria-pressed="true"]').count() === 1, 'a quick answer comes back as one');
 
   // A first week is there after a reload, and still a first one.

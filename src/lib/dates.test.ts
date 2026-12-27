@@ -2,7 +2,7 @@
 process.env.TZ = "Europe/Prague";
 
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { todayISO, addDays, atLocal, clockFormat, dayBounds, endsTooEarly, fmtMonth, fmtRange, fmtTime, intervalFrom, isoFromMs, dayInside, hhmmFromMs, movedPlan } from "./dates";
+import { todayISO, addDays, atLocal, clockFormat, dayBounds, endsTooEarly, fmtMonth, fmtRange, fmtTime, intervalFrom, isoFromMs, dayInside, fmtDayTime, hhmmFromMs, isPastNight, movedPlan } from "./dates";
 import { findCandidateWindows } from "./domain/availability";
 
 const H = 3_600_000;
@@ -259,5 +259,19 @@ describe("a week over New Year, and one clock (WCW-249)", () => {
   it("the fields for a time use the clock the times are written in", () => {
     const pm = /PM$/.test(fmtTime(atLocal("2026-12-26", "18:00")));
     expect(clockFormat()).toBe(pm ? "12h" : "24h");
+  });
+});
+
+describe("a time that runs past the night it starts in (WCW-252)", () => {
+  const at = (d: string, h: string) => atLocal(`2027-01-${d}`, h);
+  it("is one only with hours after the next 6:00", () => {
+    expect([
+      isPastNight(at("09", "19:00"), at("10", "02:00")), isPastNight(at("09", "19:00"), at("10", "06:00")), isPastNight(at("09", "01:00"), at("09", "05:00")),
+      isPastNight(at("09", "19:00"), at("10", "07:00")), isPastNight(at("09", "01:00"), at("09", "09:00")), isPastNight(at("09", "08:00"), at("11", "06:00")),
+    ]).toEqual([false, false, false, true, true, true]);
+  });
+  it("names the day of the hour, and the date once a weekday could be two", () => {
+    expect(fmtDayTime(at("11", "06:00"), at("09", "08:00"))).toMatch(/^Mon\u00a0/);
+    expect(fmtDayTime(at("18", "06:00"), at("09", "08:00"))).toMatch(/18/);
   });
 });
