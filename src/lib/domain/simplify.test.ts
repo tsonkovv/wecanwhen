@@ -54,7 +54,7 @@ describe("Simplify ship-now (WCW-185)", () => {
   });
 
   it("item 7: shift workers get the minute on their first open of the week, once, only while the week has no plan", () => {
-    const base = { pref: true, hasCompany: true, plansAhead: 0, flexible: true };
+    const base = { pref: true, hasCompany: true, hadPlan: true, plansAhead: 0, flexible: true };
     // Wednesday, not done this week
     expect(sundayStep({ ...base, today: "2026-12-23", weekday: 3, done: "2026-12-13" })).toBe("pick");
     // done on Monday this week

@@ -77,7 +77,8 @@ const crowding = (p) => p.getByTestId('profile-circle').evaluate((el) => {
 
   // ---------- your streak ----------
   const streak = p.getByTestId('profile-streak');
-  ok(/in a row/.test(await streak.innerText()) && /0 of 6 stamps/.test(await streak.innerText()), 'your streak and stamps are on your profile');
+  // One logged day, which setup itself makes, is no streak yet: the same as on Today (WCW-252).
+  ok(/Start a streak/.test(await streak.innerText()) && !/in a row/.test(await streak.innerText()) && /0 of 6 stamps/.test(await streak.innerText()), 'your streak and stamps are on your profile, and one day is no streak yet');
   await streak.tap();
   await p.getByTestId('log-sheet').waitFor();
   ok(await p.getByTestId('log-sheet').locator('.ls-stamps li').count() === 6, 'it opens the same card as on Today');
@@ -163,6 +164,7 @@ const crowding = (p) => p.getByTestId('profile-circle').evaluate((el) => {
     await a.waitForSelector('.nav');
     await a.goto(B + '/app/you');
     const invite = a.getByTestId('profile-circle').getByRole('link', { name: 'Invite someone to a space' });
+    await invite.waitFor();
     ok(await invite.isVisible() && await invite.evaluate((e) => e.offsetWidth) >= 44, // its own size: it grows in
       'alone, the seat beside you invites someone');
     ok(/Start a streak/.test(await a.getByTestId('profile-streak').innerText()), 'and the streak waits for its first day');

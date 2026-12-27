@@ -2,7 +2,7 @@
  * Turns a local state change into sync operations and merges a cloud pull with
  * changes that have not been uploaded yet. Pure; unit-tested in sync.test.ts.
  */
-import type { State } from "../store";
+import type { Poll, State } from "../store";
 import { LOCAL_ME, type CloudData } from "./mapping";
 
 export type ItemKind = "event" | "availability" | "task" | "shopping" | "note" | "poll" | "expense" | "settlement" | "budget" | "activity" | "meal" | "mealTemplate";
@@ -21,12 +21,14 @@ export interface Op {
    * longer has. Without it nothing is removed, so an answer someone else just added stays (WCW-145).
    */
   prune?: boolean;
+  /** polls only: what this change touched. Without it, as for something new or in changes from an older version, all of it goes up. */
+  change?: PollChange;
   /**
-   * polls only: this change neither closed nor reopened it (a vote, a reworded question), so the upload
-   * leaves that alone. Somebody may have closed it meanwhile, and a vote from a phone that didn't know
-   * would open it again (WCW-248). Without it, as in changes from an older version, the upload says both.
+   * polls only: the answers it was closed with here when it was opened again, each with its plan. Only a poll closed
+   * like that opens for everyone (WCW-253): an older version's vote opens nothing, nor does a closing undone before it
+   * went up open one that somebody else closed meanwhile, be it with the same answer.
    */
-  undecided?: boolean;
+  opened?: Closing[];
   /**
    * expenses only: this device put the cost on a budget line, or took it off one (WCW-227). Without
    * it the upload leaves the line alone, so a thank-you never undoes what someone else just sorted.
@@ -49,6 +51,26 @@ export interface Op {
    * Later ones sort last. Changes left waiting by an older version have none.
    */
   n?: string;
+}
+
+/** How a poll was closed: its answer, and the plan made from it. */
+export interface Closing { option: string; plan?: string }
+
+/**
+ * What one change of a poll touched (WCW-248, WCW-251). Only that goes up: the rest on this phone may be older than
+ * what somebody else made of it meanwhile, and a late vote would open their closed poll, or take back their question.
+ */
+export interface PollChange {
+  question?: true;
+  /** The closing date. */
+  date?: true;
+  /** It was closed, opened again, or got another plan. */
+  decision?: true;
+  /** Answers added and taken out; a reworded one is both. */
+  added: string[];
+  removed: string[];
+  /** Whose votes changed. */
+  voters: string[];
 }
 
 /** What a change still has to say when a newer one to the same row takes its place in the queue. */
@@ -116,7 +138,8 @@ export function diffState(prev: State, next: State): Op[] {
         kind, id: x.id, op: "put",
         ...(was ? { edit: true } : isCorrection ? { corrects: old[0].id } : {}),
         ...(kind === "poll" && was && droppedOption(was as never, x as never) ? { prune: true } : {}),
-        ...(kind === "poll" && was && decisionOf(was) === decisionOf(x) ? { undecided: true } : {}),
+        ...(kind === "poll" && was ? { change: pollChange(was as Poll, x as Poll) } : {}),
+        ...(kind === "poll" ? openedFrom(was as Poll | undefined, x as Poll) : {}),
         ...(kind === "expense" && lineOf(was) !== lineOf(x) ? { sorted: true } : {}),
       });
     }
@@ -133,8 +156,25 @@ function droppedOption(before: { options: { id: string }[] }, after: { options: 
   return before.options.some((o) => !now.has(o.id));
 }
 
-/** What a poll was closed with, and the plan made of it. */
-const decisionOf = (x: object) => { const p = x as { confirmedOptionId?: string; eventId?: string }; return `${p.confirmedOptionId ?? ""}|${p.eventId ?? ""}`; };
+/** Opened again: how it was closed. */
+const openedFrom = (was: Poll | undefined, now: Poll): Pick<Op, "opened"> =>
+  was?.confirmedOptionId && !now.confirmedOptionId ? { opened: [{ option: was.confirmedOptionId, ...(was.eventId ? { plan: was.eventId } : {}) }] } : {};
+
+function pollChange(was: Poll, now: Poll): PollChange {
+  const before = new Set(was.options.map((o) => o.id)), after = new Set(now.options.map((o) => o.id));
+  // The answers somebody picked. One that was taken out took its votes with it: that is no change of mind.
+  const picks = (p: Poll, id: string) => p.options.filter((o) => after.has(o.id) && o.votes.includes(id)).map((o) => o.id).sort().join();
+  return {
+    ...(was.question !== now.question ? { question: true } : {}),
+    ...(was.deadline !== now.deadline ? { date: true } : {}),
+    ...(was.confirmedOptionId !== now.confirmedOptionId || was.eventId !== now.eventId ? { decision: true } : {}),
+    added: [...after].filter((id) => !before.has(id)),
+    removed: [...before].filter((id) => !after.has(id)),
+    voters: [...new Set([...was.options, ...now.options].flatMap((o) => o.votes))].filter((id) => picks(was, id) !== picks(now, id)),
+  };
+}
+
+const both = (a: string[], b: string[]) => [...new Set([...a, ...b])];
 
 /** The budget line someone put a cost on. */
 const lineOf = (x: object | undefined) => (x as { category?: string } | undefined)?.category;
@@ -160,7 +200,8 @@ export function enqueue(queue: Op[], ops: Op[]): Op[] {
     const k = opKey(o);
     const was = byKey.get(k);
     byKey.delete(k); // re-insert at the end to keep causal order
-    byKey.set(k, was && o.op === "put" ? follow(was, o) : o);
+    // Deleted and brought back by Undo before anything went up: it was opened again all the same (WCW-253).
+    byKey.set(k, was && o.op === "put" ? follow(was, o) : was?.opened ? { ...o, opened: was.opened } : o);
   }
   return [...byKey.values()];
 }
@@ -176,10 +217,15 @@ function inPlaceOf(waiting: Op | undefined, o: Op): Op {
 /** A put on top of a change to the same row that still waits. */
 function follow(was: Op, o: Op): Op {
   // a poll edit still waiting to upload keeps its removals when a vote follows it
-  const both: Op = { ...Object.fromEntries(LASTING.filter((f) => was[f]).map((f) => [f, was[f]])), ...o };
-  if (was.op === "put" && !was.edit) delete both.edit; // new, and not up yet: a new name makes it no older
-  if (was.op === "put" && !was.undecided) delete both.undecided; // closed and then voted on, both still waiting: it is closed all the same
-  return both;
+  const next: Op = { ...Object.fromEntries(LASTING.filter((f) => was[f]).map((f) => [f, was[f]])), ...o };
+  if (was.op === "put" && !was.edit) delete next.edit; // new, and not up yet: a new name makes it no older
+  if (was.opened) next.opened = [...was.opened, ...(o.opened ?? [])].filter((x, i, all) => all.findIndex((y) => y.option === x.option && y.plan === x.plan) === i);
+  // Closed and then voted on, both still waiting: it is closed all the same. On top of something new, or of a change from an older version, all of it goes up.
+  if (was.op === "put") {
+    if (was.change && o.change) next.change = { ...was.change, ...o.change, added: both(was.change.added, o.change.added), removed: both(was.change.removed, o.change.removed), voters: both(was.change.voters, o.change.voters) };
+    else delete next.change;
+  }
+  return next;
 }
 
 export function sortForFlush(queue: Op[]): Op[] {

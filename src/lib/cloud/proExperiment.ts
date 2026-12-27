@@ -6,7 +6,7 @@
  * shared space take part: the server assigns the variant and owns the trial
  * clock. Nothing is written to cookies or storage.
  */
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { parseExperimentState, type ProExperimentState, type ProStep, type ProVariant } from "@/lib/domain/proExperiment";
 import type { CheckoutMoment } from "@/lib/domain/proCheckout";
 import { experimentState, setExperimentState, useExperimentStates } from "@/lib/proTrial";
@@ -55,26 +55,25 @@ export function countProStep(variant: ProVariant | null | undefined, step: ProSt
  */
 export function useProExperiment(spaceId: string | null | undefined): {
   state: ProExperimentState | null;
-  start: () => Promise<void>;
+  /** The server has answered (or there is nobody to ask): from now on the state doesn't change by itself. */
+  asked: boolean;
 } {
   const { ready, session } = useAccount();
   const states = useExperimentStates();
   const [tried, setTried] = useState<string | null>(null);
+  const [answered, setAnswered] = useState<string | null>(null);
   const uid = session?.user.id ?? null;
 
   useEffect(() => {
     if (!proExperimentBuildFlag || !ready || !uid || !spaceId || tried === spaceId || experimentState(spaceId)) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- mark the read once per space; the result lands in the shared store
     setTried(spaceId);
-    loadExperimentState(spaceId).catch(() => {});
+    loadExperimentState(spaceId).catch(() => {}).then(() => setAnswered(spaceId));
   }, [ready, uid, spaceId, tried]);
 
-  const start = useCallback(async () => {
-    if (spaceId) await startTrial(spaceId);
-  }, [spaceId]);
-
   const state = proExperimentBuildFlag && spaceId ? (states.get(spaceId) ?? null) : null;
-  return { state: state?.enabled || state?.trial ? state : null, start };
+  const asked = !proExperimentBuildFlag || !spaceId || !!state || (ready && !uid) || answered === spaceId;
+  return { state: state?.enabled || state?.trial ? state : null, asked };
 }
 
 /**

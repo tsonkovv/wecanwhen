@@ -89,10 +89,18 @@ export function priceLabel(c: LadderCurrency, plan: LadderPlan): string {
   return `${n.toLocaleString("cs-CZ").replace(/ /g, " ")} Kč`;
 }
 
-/** Yearly against twelve months, rounded down: the "save" line under yearly. */
-export function yearlySavingPct(c: LadderCurrency, plan: "annual" | "foundingAnnual" = "annual"): number {
-  const p = LADDER_PRICES[c];
-  return Math.floor((1 - p[plan] / (p.monthly * 12)) * 100);
+/** A yearly price spread over twelve months, rounded up so it never reads cheaper than it is: 67 Kč, €3.34. */
+export function perMonth(c: LadderCurrency, yearly: number): number {
+  return c === "CZK" ? Math.ceil(yearly / 12) : Math.ceil((yearly / 12) * 100) / 100;
+}
+
+/**
+ * What a year costs less than twelve monthly payments (WCW-252). The one saving we name, in the app
+ * and on the site: both can be bought today, so anybody can check the sum. Not against the regular
+ * yearly price, which nobody has paid while the founding price is open.
+ */
+export function yearlySaving(monthly: number, yearly: number): number {
+  return Math.round((monthly * 12 - yearly) * 100) / 100;
 }
 
 /**

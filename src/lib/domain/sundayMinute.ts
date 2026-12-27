@@ -6,7 +6,7 @@
 import { weekSunday } from "./simplify";
 export type SundayStep = "offer" | "pick" | "set" | null;
 
-export function sundayStep(o: { today: string; weekday: number; pref: boolean | null; done: string | null; hasCompany: boolean; plansAhead: number; flexible?: boolean }): SundayStep {
+export function sundayStep(o: { today: string; weekday: number; pref: boolean | null; done: string | null; hasCompany: boolean; /** there is, or was, a plan together */ hadPlan: boolean; plansAhead: number; flexible?: boolean }): SundayStep {
   if (!o.hasCompany || o.pref === false) return null;
   // Shift workers (WCW-185, item 7): with a yes, the minute waits for their first open of
   // the week instead of Sunday only. Once a week, and only while the week has no plan yet.
@@ -16,7 +16,8 @@ export function sundayStep(o: { today: string; weekday: number; pref: boolean | 
     return o.plansAhead > 0 ? null : "pick";
   }
   if (o.done === o.today) return null;
-  if (o.pref === null) return "offer";
+  // A habit is offered once there has been something to make a habit of (WCW-252).
+  if (o.pref === null) return o.hadPlan ? "offer" : null;
   return o.plansAhead > 0 ? "set" : "pick";
 }
 

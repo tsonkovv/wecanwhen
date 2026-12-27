@@ -28,16 +28,19 @@ import { GlideCard } from "@/components/ui/GlideCard";
 import { metaLine } from "@/components/ui/MetaLine";
 import { Swap } from "@/components/ui/Swap";
 import { drawn, sitsDone, useHeldRows } from "@/lib/ticking";
-import { byWhen, weekPlan } from "@/lib/plan";
+import { byWhen, planIn, weekPlan } from "@/lib/plan";
 import { hueFor } from "@/components/ui/spaceHue";
 import { RemindersDoor } from "@/components/app/remind/RemindersDoor";
-import { downloadPlanIcs } from "@/lib/calendarFile";
+import { downloadPlanIcs, savedCopy } from "@/lib/calendarFile";
+import { shareWords } from "@/lib/nudge";
+import { othersWithAccount } from "@/lib/people";
 import { usePrefs } from "@/lib/prefs";
-import { atLocal, dayBounds, fmtDayTitle, fmtTime, fmtTimeRange, hhmmFromMs, todayISO } from "@/lib/dates";
+import { atLocal, dayBounds, fmtDayShort, fmtDayTitle, fmtTime, fmtTimeRange, isoFromMs, todayISO } from "@/lib/dates";
 import { actions, getState, inScope, memberName, ME, spaceById, useAppState } from "@/lib/store";
 import { spaceLabel } from "@/lib/spaceName";
 import { stampOn } from "@/lib/paint";
 import { useStamps } from "@/lib/stamps";
+import { useNow } from "@/lib/useNow";
 
 export default function CalendarPage() {
   return (
@@ -49,24 +52,31 @@ export default function CalendarPage() {
 
 function CalendarRouter() {
   const date = useSearchParams().get("date");
-  return <CalendarInner key={date ?? "today"} initial={date && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : todayISO()} />;
+  // A link to today is no day somebody chose: left open overnight, the calendar moves on from it too (WCW-253).
+  return <CalendarInner key={date ?? "today"} initial={date && /^\d{4}-\d{2}-\d{2}$/.test(date) && date !== todayISO() ? date : null} />;
 }
 
-function CalendarInner({ initial }: { initial: string }) {
+function CalendarInner({ initial }: { initial: string | null }) {
   const s = useAppState()!;
   const add = useAdd();
   const undo = useUndoToast();
   const { tr, trn } = useI18n();
-  const today = todayISO();
-  const [selected, setSelected] = useState(initial);
-  useDayInView(selected === today ? null : selected);
+  const now = useNow();
+  const today = isoFromMs(now);
+  // null = today: left open overnight, it is the new day that is on show (WCW-251). A day you chose stays.
+  const [day, setDay] = useState(initial);
+  const selected = day ?? today;
+  const setSelected = (d: string) => setDay(d === today ? null : d);
+  useDayInView(selected > today ? selected : null); // + adds to a day that is still to come; one looked back at has its own "Add plan" (WCW-253)
   const [whos, setWhos] = useState<string | null>(null);
   const prefs = usePrefs();
   const whosEvent = whos ? s.events.find((e) => e.id === whos) : undefined;
   const events = inScope(s, s.events);
   const avail = inScope(s, s.availability);
   const { rangeStart, rangeEnd } = dayBounds(selected);
-  const dayAvail = avail.filter((a) => a.end > rangeStart && a.start < rangeEnd).sort((a, b) => a.start - b.start);
+  // Painted hours are kept once per space: with all spaces in view they are still one line (WCW-251).
+  const hoursOf = (a: (typeof avail)[number]) => `${a.memberId} ${a.status} ${a.start} ${a.end}`;
+  const dayAvail = [...new Map(avail.filter((a) => a.end > rangeStart && a.start < rangeEnd).map((a) => [hoursOf(a), a])).values()].sort((a, b) => a.start - b.start);
   // "A free day" right over somebody's "Busy" was wrong (WCW-249).
   const busyDay = dayAvail.some((a) => a.status === "busy");
   const dayEvents = events.filter((e) => e.end > rangeStart && e.start < rangeEnd).sort((a, b) => a.start - b.start);
@@ -86,14 +96,17 @@ function CalendarInner({ initial }: { initial: string }) {
   // When everyone in a space is free that day: what the green date stands for, one tap from a plan (WCW-226).
   const together = s.spaces
     .filter((sp) => sp.kind !== "personal" && sp.members.length > 1 && (!s.activeSpaceId || sp.id === s.activeSpaceId))
-    .flatMap((sp) => weekPlan(s, sp, selected, 1)[0].windows.filter((w) => w.kind === "confirmed").map((w) => ({ sp, w })))
+    .flatMap((sp) => weekPlan(s, sp, selected, 1, undefined, now)[0].windows.filter((w) => w.kind === "confirmed").map((w) => ({ sp, w })))
     .sort((a, b) => a.w.start - b.w.start);
 
   const dropEvent = useCallback((id: string) => {
     const e = getState().events.find((x) => x.id === id);
     if (!e) return;
     actions.deleteEvent(e.id);
-    undo(tr("Deleted “{title}”", { title: e.title }), () => actions.restore("events", e));
+    // It is gone from their calendars too, and nothing else says so (WCW-252).
+    const tell = async () => { const said = await shareWords(tr("“{title}” ({when}) is off.", { title: e.title, when: fmtDayShort(e.start) })); if (said) undo(said); };
+    const others = e.end > Date.now() && othersWithAccount(spaceById(getState(), e.spaceId)).size > 0;
+    undo(tr("Deleted “{title}”", { title: e.title }), () => actions.restore("events", e), others ? { label: tr("Tell them"), onClick: tell } : undefined);
   }, [undo, tr]);
   // A plan's verbs, the same from a hold and from its three-dot button (WCW-093).
   const eventActions = (id: string): ItemAction[] => {
@@ -105,7 +118,7 @@ function CalendarInner({ initial }: { initial: string }) {
     return [
       { id: "edit", label: tr("Edit"), icon: "pencil", onSelect: () => add("event", { eventId: e.id }) },
       ...(shared ? [{ id: "who", label: tr("Who’s in"), icon: "users" as const, onSelect: () => setWhos(e.id) }] : []),
-      { id: "ics", label: tr("Save to your calendar app"), short: tr("Save"), icon: "download", onSelect: () => downloadPlanIcs(e) },
+      { id: "ics", label: tr("Save to your calendar app"), short: tr("Save"), icon: "download", onSelect: () => { downloadPlanIcs(e); undo(savedCopy()); } },
       { id: "delete", label: tr("Delete plan"), short: tr("Delete"), icon: "trash", isDestructive: true, onSelect: () => dropEvent(e.id) },
     ];
   };
@@ -115,7 +128,7 @@ function CalendarInner({ initial }: { initial: string }) {
       <PageHeader title={tr("Calendar")} end={<Button variant="secondary" label={tr("Find time")} href="/app/find-time" icon={<Icon icon={glyph("calendarCheck")} />} />} />
       <SpaceFilter s={s} />
 
-      <DayPicker s={s} today={today} selected={selected} onSelect={setSelected} shiftOn={shiftOn} />
+      <DayPicker s={s} now={now} today={today} selected={selected} onSelect={setSelected} shiftOn={shiftOn} />
 
       <Swap id={`${selected} ${s.activeSpaceId}`}>
       <VStack gap={3} as="section" aria-labelledby="day-h">
@@ -141,7 +154,7 @@ function CalendarInner({ initial }: { initial: string }) {
                     onClick={shared ? () => setWhos(e.id) : () => add("event", { eventId: e.id })}
                     startContent={<span className={`event-bar hue-${hueFor(sp?.kind)}`} aria-hidden />}
                     label={<Text weight="semibold">{e.title}</Text>}
-                    description={metaLine([e.allDay ? tr("All day") : fmtTimeRange(e.start, e.end), sp?.name ?? "", shared ? answers || tr("Who’s in?") : ""].filter(Boolean).join(" · "))}
+                    description={metaLine([e.allDay ? tr("All day") : fmtTimeRange(e.start, e.end), sp ? spaceLabel(sp) : "", shared ? answers || tr("Who’s in?") : ""].filter(Boolean).join(" · "))}
                     endContent={
                       <HStack gap={1} vAlign="center">
                         {e.fromPollId && <Badge label={tr("From poll")} variant="purple" />}
@@ -177,7 +190,7 @@ function CalendarInner({ initial }: { initial: string }) {
                         variant="secondary"
                         label={tr("Plan")}
                         aria-label={tr("Plan something {from} to {to}", { from: fmtTime(w.start), to: fmtTime(w.end) })}
-                        onClick={() => add("event", { date: selected, spaceId: sp.id, from: hhmmFromMs(w.start), to: hhmmFromMs(w.end), fromOverlap: true })}
+                        onClick={() => add("event", planIn(s, sp.id, w))}
                       />
                     }
                   />

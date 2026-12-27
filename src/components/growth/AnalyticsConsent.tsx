@@ -2,7 +2,8 @@
 import { useEffect, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useI18n } from "@/lib/i18n";
+import type { ConsentWords, InEveryLang } from "@/components/rootWords";
+import { usePageLang } from "@/lib/i18n";
 import { analyticsConsent, analyticsEnabled, consentHeld, setAnalyticsConsent, startAnalytics, subscribeConsent } from "@/lib/posthog";
 
 const QUIET = ["/app/install", "/app/join"];
@@ -12,25 +13,27 @@ const QUIET = ["/app/install", "/app/join"];
  * browser has not chosen yet. "Yes" and "No" are the same size and the card never comes back once
  * answered; the choice can be changed on the privacy page. Renders nothing when analytics is off.
  * Waits on the install page, where it covered the iPhone steps (WCW-209), and where somebody joins by an
- * invite, where it covered "Email me a code" (WCW-239): the next page asks.
+ * invite, where it covered "Email me a code" (WCW-239): the next page asks. Its words come with the page
+ * (rootWords.ts).
  */
-export function AnalyticsConsent() {
-  const { tr } = useI18n();
+export function AnalyticsConsent({ words }: { words: InEveryLang<ConsentWords> }) {
+  const path = usePathname() ?? "";
+  const lang = usePageLang(path);
+  const w = words[lang];
   const choice = useSyncExternalStore(subscribeConsent, () => (analyticsEnabled() ? analyticsConsent() : "off"), () => "off");
   const held = useSyncExternalStore(subscribeConsent, consentHeld, () => true);
   useEffect(() => startAnalytics(), []);
-  const quiet = QUIET.includes(usePathname() ?? "");
+  const quiet = QUIET.includes(path);
   if (choice !== null || held || quiet) return null;
   return (
-    <section className="consent-card" role="region" aria-labelledby="consent-h" data-testid="analytics-consent">
-      <h2 id="consent-h">{tr("Help us make WeCanWhen better?")}</h2>
+    <section lang={lang} className="consent-card" role="region" aria-labelledby="consent-h" data-testid="analytics-consent">
+      <h2 id="consent-h">{w.title}</h2>
       <p>
-        {tr("With your OK we send PostHog (EU) seven anonymous steps, like “link made” or “plan added”. Never your name, email, plans or shifts. No ads.")}{" "}
-        <Link href="/privacy#analytics">{tr("How we handle data")}</Link>
+        {w.text} <Link href="/privacy#analytics">{w.more}</Link>
       </p>
       <div className="consent-actions">
-        <button type="button" className="btn small secondary" onClick={() => setAnalyticsConsent("no")}>{tr("No thanks")}</button>
-        <button type="button" className="btn small" onClick={() => setAnalyticsConsent("yes")}>{tr("Yes, that’s fine")}</button>
+        <button type="button" className="btn small secondary" onClick={() => setAnalyticsConsent("no")}>{w.no}</button>
+        <button type="button" className="btn small" onClick={() => setAnalyticsConsent("yes")}>{w.yes}</button>
       </div>
     </section>
   );

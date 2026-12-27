@@ -6,7 +6,7 @@
  * - RescuePrompt (A2): a plan someone's shift now runs into, with the new best bet and
  *   one tap to move it. Nothing changes until Move is tapped; Keep hides it for that time.
  */
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
 import { ClickableCard } from "@astryxdesign/core/ClickableCard";
@@ -21,13 +21,19 @@ import { Fold } from "@/components/ui/Fold";
 import { glyph } from "@/components/ui/glyph";
 import { Tile, useUndoToast } from "@/components/ui/kit";
 import { hueFor } from "@/components/ui/spaceHue";
-import { fmtDayShort, fmtTime, fmtTimeRange, hhmmFromMs, isoFromMs, stampParts } from "@/lib/dates";
-import { nextTogether, type Part, type Together } from "@/lib/countdown";
+import { fmtDayShort, fmtDayTime, fmtTime, fmtTimeRange, isoFromMs, isPastNight, stampParts } from "@/lib/dates";
+import { nextQuarter, planIn } from "@/lib/plan";
+import type { Part, Together } from "@/lib/countdown";
 import { noteDaily } from "@/lib/funnel";
 import { haptic } from "@/lib/prefs";
-import { clashes, clashKey, type Clash } from "@/lib/rescue";
+import { byShift, clashes, type Clash } from "@/lib/rescue";
+import { noteClash, useSeen } from "@/lib/clashSeen";
+import { changePlan } from "@/lib/savePlan";
+import { useStamps } from "@/lib/stamps";
 import { countStep } from "@/lib/togetherCount";
-import { actions, memberName, ME, type Space, type State } from "@/lib/store";
+import { actions, getState, type Space, type State } from "@/lib/store";
+import { busyText } from "@/components/app/add/BookedNote";
+import { sharePlan } from "@/components/app/SharePlanButton";
 import { spaceLabel } from "@/lib/spaceName";
 import { msg, tr } from "@/lib/i18n";
 
@@ -65,7 +71,8 @@ export function NextRow({ at, label, when, time, space, href, more, onPlan }: {
             <Text type="supporting" color="secondary">{label}</Text>
             <span className="next-space"><span className={`swatch-dot next-dot hue-${hueFor(space.kind)}`} aria-hidden /><Text type="supporting" color="secondary" maxLines={1}>{name}</Text></span>
           </HStack>
-          <HStack gap={3} hAlign="between" vAlign="center">
+          {/* The button goes under the hours where both don't fit, it never lies on them (WCW-253). */}
+          <HStack gap={3} hAlign="between" vAlign="center" wrap={onPlan ? "wrap" : undefined}>
             <span className="next-when"><Heading level={2} className="next-big">{when}</Heading>{time && <Text hasTabularNumbers>{time}</Text>}</span>
             {onPlan
               ? <Button variant="primary" label={tr("Plan it")} icon={<Icon icon={glyph("plus")} />} onClick={onPlan} className="next-go" />
@@ -77,73 +84,63 @@ export function NextRow({ at, label, when, time, space, href, more, onPlan }: {
   );
 }
 
-/** The countdown card, or null when there is nothing shared to count down to (the old rows take over). */
-export function Countdown({ s, now }: { s: State; now: number }) {
+/** The countdown card, to what `nextTogether` found. */
+export function Countdown({ s, t, now }: { s: State; t: Together; now: number }) {
   const add = useAdd();
-  const [t] = useState<Together | null>(() => nextTogether(s, now));
+  const day = isoFromMs(now);
   useEffect(() => {
-    if (t?.kind === "free") noteDaily("overlap_shown", isoFromMs(now));
-  }, [t, now]);
-  if (!t) return null;
+    if (t.kind === "free") noteDaily("overlap_shown", day);
+  }, [t.kind, day]);
   if (t.kind === "plan") {
     const hours = t.event.allDay ? tr("All day") : fmtTimeRange(t.start, t.end);
     return <NextRow at={t.start} label={tr("Next plan together")} when={t.event.title} time={`${untilWords(t.start, now)} · ${hours}`} space={t.space} href={`/app/calendar?date=${isoFromMs(t.start)}`} more={tr("Open plan")} />;
   }
-  const start = Math.max(t.start, now);
+  const start = Math.max(t.start, nextQuarter(now));
+  // A free weekend: "until 6:00" would be tomorrow morning (WCW-252).
+  const isLong = isPastNight(Math.max(t.start, now), t.end);
   return (
     <NextRow
       at={start}
       label={t.now ? tr("Free together now") : tr(NEXT_LABEL[t.part])}
-      when={t.now ? tr("Until {time}", { time: fmtTime(t.end) }) : untilWords(t.start, now)}
-      time={t.now ? undefined : fmtTimeRange(t.start, t.end)}
+      when={t.now ? tr("Until {time}", { time: isLong ? fmtDayTime(t.end, now) : fmtTime(t.end) }) : untilWords(t.start, now)}
+      time={t.now ? undefined : isLong ? `${fmtDayTime(t.start, t.start)} – ${fmtDayTime(t.end, t.start)}` : fmtTimeRange(t.start, t.end)}
       space={t.space}
       href="/app/find-time"
       more={tr("All free times")}
-      onPlan={() => add("event", { date: isoFromMs(start), spaceId: t.space.id, from: hhmmFromMs(start), to: hhmmFromMs(Math.min(t.end, start + 2 * 3_600_000)), fromOverlap: true })}
+      onPlan={() => add("event", planIn(s, t.space.id, { start, end: t.end }))}
     />
   );
 }
 
-const SEEN_KEY = "wcw-clash-seen";
-const loadSeen = (): Set<string> => {
-  try {
-    const v = JSON.parse(localStorage.getItem(SEEN_KEY) ?? "[]");
-    return new Set(Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
-  } catch {
-    return new Set();
-  }
-};
-const saveSeen = (key: string) => {
-  try {
-    localStorage.setItem(SEEN_KEY, JSON.stringify([key, ...loadSeen()].slice(0, 40)));
-  } catch {}
-};
-
-/** "Dinner on Thu now clashes with Sam's shift. New best bet: Sat 19:00." */
-export function RescuePrompt(props: { s: State; now: number }) {
+/**
+ * "Dinner clashes with a shift now. Thu 24 Dec, 18:00. Busy: Sam 12:00–20:00. New best bet: Thu 24 Dec, 20:00."
+ * On Today, at the top of Find time and under the days on Paint, where the shift was just added.
+ */
+export function RescuePrompt(props: { s: State; now: number; /** On Find time itself: no button that leads there. */ onFindTime?: boolean }) {
   return <Fold>{useCard(props)}</Fold>;
 }
 
 /** The card, or null when there is nothing to show; Fold sees to how it comes and goes. */
-function useCard({ s, now }: { s: State; now: number }) {
+function useCard({ s, now, onFindTime }: { s: State; now: number; onFindTime?: boolean }) {
   const undoToast = useUndoToast();
-  const [gone, setGone] = useState<Set<string>>(() => new Set());
-  const [seen] = useState(loadSeen);
-  const list = clashes(s, now, new Set([...seen, ...gone]));
-  const c: Clash | undefined = list[0];
+  const seen = useSeen();
+  const stamps = useStamps();
+  const c: Clash | undefined = clashes(s, now, seen)[0];
   if (!c) return null;
-  const who = c.busy.map((id) => (id === ME ? tr("you") : memberName(s, id))).join(", ");
-  const key = clashKey(c.event);
-  const keep = () => { saveSeen(key); haptic("soft"); setGone((g) => new Set([...g, key])); };
+  // The line breaks between the day and the hour, never inside the date.
+  const at = (ms: number) => [fmtDayShort(ms), fmtTime(ms)].map((x) => x.replace(/ /g, "\u00a0")).join(", ");
+  // The card speaks of every space (WCW-252): which one is said when it isn't the one on show.
+  const isElsewhere = c.space.id !== s.activeSpaceId && s.spaces.filter((x) => x.kind !== "personal").length > 1;
+  const when = at(c.event.start) + (isElsewhere ? ` · ${spaceLabel(c.space)}` : "");
+  const keep = () => { noteClash(c.event); haptic("soft"); };
   const move = () => {
     if (!c.bestBet) return;
-    const before = c.event;
-    const moved = { ...before, start: c.bestBet.start, end: c.bestBet.end };
-    actions.put("events", moved);
+    const after = { ...c.event, ...c.bestBet };
+    const { undo } = changePlan(c.event, after);
     countStep("plan_rescued");
     haptic("success");
-    setGone((g) => new Set([...g, key]));
-    undoToast(tr("Moved “{plan}” to {when}", { plan: before.title, when: `${fmtDayShort(moved.start)}, ${fmtTime(moved.start)}` }), () => actions.put("events", before));
+    // The others said yes to the old time: "Share" is how they hear of the new one.
+    undoToast(tr("Moved “{plan}” to {when}", { plan: after.title, when: at(after.start) }), undo, { label: tr("Share"), said: tr("Share the plan"), onClick: () => { const now = getState().events.find((e) => e.id === after.id); if (now) void sharePlan(now); } });
   };
   return (
     <Card padding={4} elevation="low" data-testid="rescue-prompt">
@@ -152,16 +149,16 @@ function useCard({ s, now }: { s: State; now: number }) {
         <StackItem size="fill">
           <VStack gap={3}>
             <VStack gap={1}>
-              <Text weight="semibold" textWrap="pretty">{tr("“{plan}” clashes with a shift now", { plan: c.event.title })}</Text>
+              <Text weight="semibold" textWrap="pretty">{byShift(s, c, stamps) ? tr("“{plan}” clashes with a shift now", { plan: c.event.title }) : tr("“{plan}” is in busy time now", { plan: c.event.title })}</Text>
               <Text type="supporting" color="secondary" textWrap="pretty">
-                {tr("{when}: {who} marked busy.", { when: `${fmtDayShort(c.event.start)}, ${fmtTime(c.event.start)}`, who })}{" "}
-                {c.bestBet ? tr("New best bet: {when}.", { when: `${fmtDayShort(c.bestBet.start)}, ${fmtTime(c.bestBet.start)}` }) : tr("No time everyone is free in the next two weeks yet.")}
+                {tr("{when}. Busy: {who}.", { when, who: busyText(s, c.busy) })}{" "}
+                {c.bestBet ? tr("New best bet: {when}.", { when: at(c.bestBet.start) }) : tr("No similar time is free for everyone in the next two weeks.")}
               </Text>
             </VStack>
             <HStack gap={2} wrap="wrap">
               {c.bestBet
                 ? <Button variant="primary" label={tr("Move it")} icon={<Icon icon={glyph("calendarCheck")} />} onClick={move} />
-                : <Button variant="primary" label={tr("Find time")} href="/app/find-time" />}
+                : !onFindTime && <Button variant="primary" label={tr("Find time")} href={`/app/find-time?from=${isoFromMs(c.event.start)}`} onClick={() => actions.setActiveSpace(c.space.id)} />}
               <Button variant="secondary" label={tr("Keep as is")} onClick={keep} />
             </HStack>
           </VStack>

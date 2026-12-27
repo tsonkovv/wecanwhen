@@ -34,6 +34,7 @@ import { momentFeel } from "@/lib/moments";
 import { withMark } from "@/components/ui/MomentMark";
 import { actions, memberName, ME, spaceById, useAppState, type State } from "@/lib/store";
 import { activeLang, msg, tr, trn } from "@/lib/i18n";
+import { useNow } from "@/lib/useNow";
 import { repeatText } from "@/lib/repeatText";
 
 export type QuickKind = "task" | "chore" | "shopping" | "plan";
@@ -59,7 +60,8 @@ const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 
 /** Ideas for this kind of row in this space, best first. */
 function useIdeas(kind: QuickKind, s: State, spaceId: string | undefined, max = 6): Idea[] {
-  const [now] = useState(() => new Date());
+  const at = useNow();
+  const now = useMemo(() => new Date(at), [at]);
   const space = spaceId ? spaceById(s, spaceId) : undefined;
   const openShop = useMemo(() => s.shopping.filter((x) => x.spaceId === spaceId && !x.done).map((x) => x.title), [s.shopping, spaceId]);
   const bought = useBuySuggestions(spaceId ?? "", openShop, max);
@@ -126,7 +128,7 @@ function IdeaChips({ kind, ideas, commit }: { kind: QuickKind; ideas: Idea[]; co
     // One row at most, each with a + so it reads as "tap to add this", not more buttons
     // (Plamen 2026-12-16: a wall of pills). History comes first (quickIdeas), so once a space
     // has its own habits, those are what fit in the row.
-    <IdeaRows label={kind === "plan" ? tr("Ideas for a plan") : kind === "shopping" ? tr("Often bought") : tr("Ideas")} className="quick-ideas" rows={1}>
+    <IdeaRows label={kind === "plan" ? tr("Ideas for a plan") : kind === "shopping" ? tr("Often bought") : tr("Ideas")} className="quick-ideas btn-wrap" rows={1}>
       {ideas.map((i) => (
         <Button key={i.line} variant="ghost" icon={<Icon icon={glyph("plus")} />} label={i.label} onClick={() => { if (kind === "plan") haptic("tap"); commit(i.line); }} />
       ))}

@@ -56,13 +56,16 @@ export function freeFrom(days: string[], chips: AnswerChip[], taps: boolean[]): 
 // ---------- draft on the answering device ----------
 
 export interface AnswerDraft {
-  /** short key of the link it belongs to */
+  /** the link it belongs to, as its sender made it (linkKey) */
   link: string;
+  /** the days that link asks about and who sent it (draftKey): the times fit its other versions too (WCW-251) */
+  about: string;
   name: string;
   chips: AnswerChip[];
   /** exact taps from the grid (on top of the chips) */
   taps: boolean[];
-  votes: boolean[];
+  /** the link's ideas that were ticked, in their words: another link has another idea in the same place (WCW-251) */
+  votes: string[];
   added: string[];
   at: number;
 }
@@ -70,16 +73,14 @@ export interface AnswerDraft {
 export const MAX_DRAFTS = 5;
 export const DRAFT_TTL_MS = 15 * 24 * 60 * 60 * 1000;
 
-/**
- * Short, stable key for a link: the part before anyone answered would change it, so
- * the key is the first day + span + first person, read from the decoded link.
- */
+/** What every version of a link has in common: the first day + span + first person, read from the decoded link. */
 export function draftKey(t: { week: string; span?: string; people: { name: string }[] }): string {
   return [t.week, t.span ?? "week", (t.people[0]?.name ?? "").toLowerCase()].join("|");
 }
 
 const isChip = (c: unknown): c is AnswerChip => ANSWER_CHIPS.includes(c as AnswerChip);
 const bools = (v: unknown, max: number) => (Array.isArray(v) ? v.slice(0, max).map((x) => x === true) : []);
+const words = (v: unknown) => (Array.isArray(v) ? v.filter((a): a is string => typeof a === "string").slice(0, 6) : []);
 
 /** Reads stored drafts, dropping anything malformed or older than DRAFT_TTL_MS. */
 export function readDrafts(raw: string | null, now: number): AnswerDraft[] {
@@ -98,11 +99,13 @@ export function readDrafts(raw: string | null, now: number): AnswerDraft[] {
     if (typeof d.link !== "string" || typeof d.at !== "number" || now - d.at > DRAFT_TTL_MS) continue;
     out.push({
       link: d.link,
+      // Stored by the version before WCW-251: its `link` is the day and the name, its votes had no words.
+      about: typeof d.about === "string" ? d.about : d.link,
       name: typeof d.name === "string" ? d.name.slice(0, 24) : "",
       chips: Array.isArray(d.chips) ? d.chips.filter(isChip) : [],
       taps: bools(d.taps, 56),
-      votes: bools(d.votes, 6),
-      added: Array.isArray(d.added) ? d.added.filter((a): a is string => typeof a === "string").slice(0, 6) : [],
+      votes: words(d.votes),
+      added: words(d.added),
       at: d.at,
     });
     if (out.length === MAX_DRAFTS) break;
@@ -112,11 +115,24 @@ export function readDrafts(raw: string | null, now: number): AnswerDraft[] {
 
 /** True when a draft holds anything worth restoring. */
 export const hasProgress = (d: Pick<AnswerDraft, "chips" | "taps" | "votes" | "added">) =>
-  d.chips.length > 0 || d.taps.some(Boolean) || d.votes.some(Boolean) || d.added.length > 0;
+  d.chips.length > 0 || d.taps.some(Boolean) || d.votes.length > 0 || d.added.length > 0;
 
-/** Puts a draft first (replacing the same link's), keeps the newest MAX_DRAFTS. Empty drafts are dropped. */
+/**
+ * What was picked for this very link. Without that, for another one from the same person about the same days: the link
+ * corrected, or a second one. The times are the same times then, and so is a vote for the very same idea; the
+ * rest stays with the link it was picked for (WCW-251).
+ */
+export function draftFor(list: AnswerDraft[], link: string, about: string | undefined, ideas: string[]): AnswerDraft | null {
+  const own = list.find((d) => d.link === link);
+  if (own) return own;
+  const near = list.find((d) => d.about === about);
+  const fits = near && { ...near, votes: near.votes.filter((v) => ideas.includes(v)), added: [] };
+  return fits && hasProgress(fits) ? fits : null;
+}
+
+/** Puts a draft first (replacing the same link's, and one the version before kept), keeps the newest MAX_DRAFTS. Empty drafts are dropped. */
 export function putDraft(list: AnswerDraft[], d: AnswerDraft): AnswerDraft[] {
-  const rest = list.filter((x) => x.link !== d.link);
+  const rest = list.filter((x) => x.link !== d.link && x.link !== d.about);
   return (hasProgress(d) ? [d, ...rest] : rest).slice(0, MAX_DRAFTS);
 }
 

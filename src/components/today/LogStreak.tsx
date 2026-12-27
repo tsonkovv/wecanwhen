@@ -1,7 +1,7 @@
 "use client";
 /**
- * Logging streak at the top of Today (WCW-223, Plamen 2026-12-24: "add also logging streak with
- * reward system"): the last seven days as a small ticket, and on its stub the next stamp, printed
+ * Logging streak on Today, under your days (WCW-223, WCW-250; Plamen 2026-12-24: "add also logging
+ * streak with reward system"): the last seven days as a small ticket, and on its stub the next stamp, printed
  * a little further every day you log something. A tap opens the whole card: four weeks, every
  * stamp, days off and what counts. The rules, and why it never scolds, are in domain/logStreak.ts.
  */
@@ -34,8 +34,11 @@ function whenWords(st: Streak, r: Reward): string {
   return n <= 0 ? tr("Today") : n === 1 ? tr("Tomorrow") : trn(n, "In {n} day", "In {n} days");
 }
 
-/** "12 days in a row", or the invitation to begin one. */
-export const headWords = (st: Streak) => st.days ? trn(st.days, "{n} day in a row", "{n} days in a row") : st.best ? tr("Start a new streak") : tr("Start a streak");
+/** A streak is there from the second day in a row, and from then on: "1 day in a row" is a day, and setup itself had made it one (WCW-252). */
+const hasStreak = (st: Streak) => st.best > 1;
+
+/** "12 days in a row", or the invitation to begin one: the same words on Today, in the sheet and on your profile. */
+export const headWords = (st: Streak) => !hasStreak(st) ? tr("Start a streak") : st.days ? trn(st.days, "{n} day in a row", "{n} days in a row") : tr("Start a new streak");
 
 function Day({ mark, now, children }: { mark: LogMark | "ahead"; now?: boolean; children?: string }) {
   return <span className="ls-day" data-mark={mark} data-now={now || undefined}>{children}</span>;
@@ -50,13 +53,21 @@ export function LogStreak({ s, today }: { s: State; today: string }) {
   const [landed, setLanded] = useState<Reward | undefined>();
   const box = useRef<HTMLSpanElement>(null);
   const { today: logged, fresh } = st;
-  // Nothing in the planner yet: the first thing to do there comes first, a streak follows from it.
-  const show = prefs.logStreak && (st.best > 0 || s.events.length + s.tasks.length + s.shopping.length + s.availability.length > 0);
-  // The first thing you log today is stamped in front of you: here at once, or when you are next on Today.
+  const show = prefs.logStreak && hasStreak(st);
+  // The first thing you log today is stamped in front of you: at once if this is in view, else once you
+  // scroll to it, clear of the tab bar (it stands below your days, WCW-250).
   useEffect(() => {
-    if (!show || !logged || !takeJustLogged(today)) return;
-    box.current?.setAttribute("data-just", "");
-    if (fresh) celebrate(box.current?.querySelector(".stamp"));
+    const el = box.current;
+    if (!show || !logged || !el || typeof IntersectionObserver === "undefined") return;
+    const seen = new IntersectionObserver(([e]) => {
+      if (!e.isIntersecting) return;
+      seen.disconnect();
+      if (!takeJustLogged(today)) return;
+      el.setAttribute("data-just", "");
+      if (fresh) celebrate(el.querySelector(".stamp"));
+    }, { threshold: 0.6, rootMargin: "0px 0px -90px 0px" });
+    seen.observe(el);
+    return () => seen.disconnect();
   }, [show, logged, today, fresh]);
   if (!show && !open && !leaving) return null; // switched off in its own sheet: that stays until you close it
   const next = nextReward(st);

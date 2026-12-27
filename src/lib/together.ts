@@ -5,9 +5,10 @@
  * Everyone in a link is assumed to share one time zone (v0).
  */
 import { addDays, atLocal, fmtRange, isoFromMs, parseISODate } from "./dates";
-import { PART_HOURS, dayOf, daysOf, nextDayOf, partOf, windows, type Person, type Together, type Verdict, type Window } from "./domain/together";
+import { PARTS, PART_HOURS, dayOf, daysOf, nextDayOf, partOf, windows, type Person, type Together, type Verdict, type Window } from "./domain/together";
 import type { AvailabilityStatus } from "./domain/availability";
 import { formatLocale, tr, trn } from "./i18n";
+import { untilWords } from "./untilWords";
 
 /** Dates follow the app language (./i18n), in the phone's regional style when it matches. */
 const L = () => formatLocale();
@@ -66,11 +67,75 @@ export function ahead(t: Together, now: number): Together {
   return { ...t, people: t.people.map((p) => ({ ...p, free: p.free.map((f, i) => f && !ended[i]) })) };
 }
 
+/**
+ * How long a link works: the last day with a time somebody marked that is still ahead, null once all of
+ * them have passed. The last day of its range says nothing about that (WCW-251).
+ */
+export function lastAhead(t: Together, now: number): string | null {
+  const { people } = ahead(t, now);
+  return daysOf(t).filter((_, d) => people.some((p) => PARTS.some((_, k) => p.free[d * PARTS.length + k]))).pop() ?? null;
+}
+
+/** Whether the last marked time ahead is an evening or a night: only then a link works "until tonight" on its last day (WCW-251). */
+export const endsTonight = (t: Together, now: number): boolean =>
+  Math.max(...ahead(t, now).people.map((p) => p.free.lastIndexOf(true))) % PARTS.length >= 2;
+
+/** Which day it still is for a link: the night after a day belongs to it until five, as long as it is offered (WCW-251). */
+export const nightDay = (now: number): string => addDays(isoFromMs(now), new Date(now).getHours() < 5 ? -1 : 0);
+
+/** How far off a window is. A night is named after the evening before it, so the one that starts at midnight is tonight's, not tomorrow's (WCW-251). */
+export const untilWindow = (days: string[], w: Window, now: number): string =>
+  untilWords(blockRange(days, w.first).start, now, addDays(isoFromMs(now), partOf(w.first) === "late night" ? 1 : 0));
+
 /** A shared window as instants. One that is running starts at the next quarter hour, not back when it began. */
 export function windowTimes(days: string[], w: Window, now: number): { start: number; end: number } {
   const QUARTER = 15 * 60_000;
   const start = blockRange(days, w.first).start;
   return { start: start < now ? Math.ceil(now / QUARTER) * QUARTER : start, end: blockRange(days, w.last).end };
+}
+
+/**
+ * The two hours a free time becomes in somebody's own calendar (WCW-252): six in the evening where that fits, else ten
+ * in the morning, else from when it starts. All of a free day used to go in, from six in the morning to midnight.
+ */
+export function planTimes(days: string[], w: Window, now: number): { start: number; end: number } {
+  const HOURS = 2 * 3_600_000;
+  const { start, end } = windowTimes(days, w, now);
+  const from = ["18:00", "10:00"].map((t) => at(days[dayOf(w.first)], t)).find((t) => t >= start && t + HOURS <= end) ?? start;
+  return { start: from, end: Math.min(end, from + HOURS) };
+}
+
+/** Kept from a link: whole blocks without a name, the halves of a night included. Anything else somebody painted by the hour. */
+const isFromLink = (a: { start: number; end: number; label?: string }) =>
+  !a.label && [a.start, a.end].every((ms) => { const d = new Date(ms); return [0, 3, 6, 12, 18].includes(d.getHours()) && !d.getMinutes(); });
+
+/**
+ * A later link with the same people (WCW-252): one person's times on its days, in place of the ones an earlier link left.
+ * A day, from six in the morning to six the next, changes when it holds nothing yet or only what a link put there.
+ * One that was painted by the hour stays as painted, and so does every other day.
+ */
+export function newerWeek<A extends { id: string; start: number; end: number; status: AvailabilityStatus; label?: string }>(old: A[], days: string[], person: Person): { gone: Set<string>; add: ReturnType<typeof personIntervals> } {
+  const day = (iso: string) => ({ start: at(iso, "06:00"), end: at(iso, "30:00") });
+  const whole = old.filter(isFromLink);
+  const taken = days.map((iso) => {
+    const { start, end } = day(iso);
+    if (old.some((a) => !isFromLink(a) && a.start >= start && a.start < end)) return false;
+    const held = whole.reduce((n, a) => n + Math.max(0, Math.min(a.end, end) - Math.max(a.start, start)), 0);
+    return !held || held >= end - start;
+  });
+  const its = days.filter((_, d) => taken[d]), spans = its.map(day);
+  const hit = whole.filter((a) => spans.some((d) => a.start < d.end && a.end > d.start));
+  // A stretch can run on into days that stay: there it is cut, not dropped.
+  const without = (parts: { start: number; end: number }[], d: { start: number; end: number }) =>
+    parts.flatMap(({ start, end }) => [{ start, end: Math.min(end, d.start) }, { start: Math.max(start, d.end), end }]).filter((p) => p.end > p.start);
+  const rest = hit.flatMap((a) => spans.reduce(without, [{ start: a.start, end: a.end }]).map((p) => ({ ...p, status: a.status })));
+  const free = person.free.filter((_, i) => taken[dayOf(i)]);
+  const add = [...rest, ...personIntervals(its, { ...person, free })];
+  // The same answer again changes nothing.
+  const same = (a: A) => add.findIndex((x) => x.start === a.start && x.end === a.end && x.status === a.status);
+  const gone = new Set<string>();
+  for (const a of hit) { const i = same(a); if (i < 0) gone.add(a.id); else add.splice(i, 1); }
+  return { gone, add };
 }
 
 /**
@@ -135,12 +200,14 @@ export function verdictText(v: Verdict, thisWeek: boolean): string {
 }
 
 /** "Thu evening", "Fri evening → night", "Sat morning → evening". A late night is named after the evening before it. */
-export function windowLabel(days: string[], w: Window): string {
-  // Past one week a weekday alone is ambiguous, so the date comes with it (WCW-144).
+export function windowLabel(days: string[], w: Window, now?: number): string {
+  // Past one week a weekday alone is ambiguous, so the date comes with it (WCW-144). In a week that is still
+  // to come it is too: "Sun evening" would be tomorrow, not the Sunday after (WCW-251).
+  const dated = days.length > 7 || (now !== undefined && days[0] > isoFromMs(now));
   // Within a week the weekday is written out outside English: short Czech/Polish ones read as
   // words ("po večer" = "after evening"), so "pondělí večer" (fix batch 2026-12-20, item 5).
   const one = (iso: string) => (L().startsWith("en") ? weekdayShort(iso) : weekdayLong(iso));
-  const name = (iso: string) => (days.length > 7 ? `${weekdayShort(iso)} ${dayMonth(iso)}` : one(iso));
+  const name = (iso: string) => (dated ? `${weekdayShort(iso)} ${dayMonth(iso)}` : one(iso));
   const day = name(days[dayOf(w.first)]);
   if (w.first === w.last) return `${day} ${partLabel(w.first)}`;
   const endDay = dayOf(w.last) === dayOf(w.first) ? "" : `${name(days[dayOf(w.last)])} `;

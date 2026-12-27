@@ -1,9 +1,10 @@
 import { createElement } from "react";
 import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { othersWithAccount } from "../domain/people";
 import { emptyState, type State } from "../store";
 import { diffState, enqueue, mergePending, remapSpace, sortForFlush } from "./diff";
-import { availabilityRow, expenseArgs, mealRow, mealTemplateRow, othersWithAccount, pollRows, rowsToLocal, taskRow, type CloudRows } from "./mapping";
+import { availabilityRow, expenseArgs, mealRow, mealTemplateRow, pollRows, rowsToLocal, taskRow, type CloudRows } from "./mapping";
 
 const U = "00000000-0000-0000-0000-0000000000a1"; // me (account)
 const S = "00000000-0000-0000-0000-00000000000s"; // space
@@ -199,12 +200,42 @@ describe("diff and outbox", () => {
     const added = { ...withPoll, polls: [{ ...poll, options: [...poll.options, { id: "c", label: "Thai", votes: ["me"] }] }] };
     const voted = { ...withPoll, polls: [{ ...poll, options: [{ ...poll.options[0], votes: ["me"] }, poll.options[1]] }] };
     const edited = { ...withPoll, polls: [{ ...poll, options: [poll.options[0]] }] };
-    const put = { kind: "poll", id: "p1", op: "put", edit: true, undecided: true } as const;
-    expect(diffState(withPoll, added)).toEqual([put]);
-    expect(diffState(withPoll, voted)).toEqual([put]);
-    expect(diffState(withPoll, edited)).toEqual([{ ...put, prune: true }]);
+    const put = (change: object) => ({ kind: "poll", id: "p1", op: "put", edit: true, change: { added: [], removed: [], voters: [], ...change } }) as const;
+    expect(diffState(withPoll, added)).toEqual([put({ added: ["c"], voters: ["me"] })]);
+    expect(diffState(withPoll, voted)).toEqual([put({ voters: ["me"] })]);
+    expect(diffState(withPoll, edited)).toEqual([{ ...put({ removed: ["b"] }), prune: true }]);
     // a vote after an edit that hasn't uploaded yet keeps the removal
-    expect(enqueue(diffState(withPoll, edited), [put])).toEqual([{ ...put, prune: true }]);
+    expect(enqueue(diffState(withPoll, edited), diffState(withPoll, voted))).toEqual([{ ...put({ removed: ["b"], voters: ["me"] }), prune: true }]);
+  });
+
+  it("says what a change of a poll touched, also of two that wait together; something new goes up whole (WCW-251)", () => {
+    const poll = { id: "p1", spaceId: S, question: "Dinner?", createdAt: 0, deadline: "2026-12-20", options: [{ id: "a", label: "Pizza", votes: ["kid"] }, { id: "b", label: "Sushi", votes: ["me", "kid"] }] };
+    const at = (p: object) => ({ ...base, polls: [{ ...poll, ...p }] }), [a, b] = poll.options, none = { added: [], removed: [], voters: [] };
+    const change = (p: object) => diffState(at({}), at(p))[0].change;
+    expect(change({ options: [{ ...a, votes: ["kid", "me"] }, b] })).toEqual({ ...none, voters: ["me"] });
+    expect(change({ options: [{ ...a, votes: [] }, b] })).toEqual({ ...none, voters: ["kid"] });
+    expect(change({ question: "Lunch?" })).toEqual({ ...none, question: true });
+    expect(change({ deadline: undefined })).toEqual({ ...none, date: true });
+    expect(change({ confirmedOptionId: "a" })).toEqual({ ...none, decision: true });
+    expect(change({ options: [{ id: "c", label: "Pasta", votes: [] }, b] })).toEqual({ ...none, added: ["c"], removed: ["a"] }); // nobody changed their mind
+    const vote = diffState(at({}), at({ options: [{ ...a, votes: ["kid", "me"] }, b] })), words = diffState(at({}), at({ question: "Lunch?" })), made = diffState({ ...base, polls: [] }, at({}));
+    expect([enqueue(vote, words), enqueue(words, vote), enqueue(made, vote), enqueue([{ kind: "poll", id: "p1", op: "put", edit: true }], vote)].map(([o]) => o.change)).toEqual([{ ...none, question: true, voters: ["me"] }, { ...none, question: true, voters: ["me"] }, undefined, undefined]);
+  });
+
+  it("says what a poll was closed with when it is opened again, also on top of a change that still waits (WCW-253)", () => {
+    const poll = { id: "p1", spaceId: S, question: "Dinner?", createdAt: 0, options: [{ id: "a", label: "Pizza", votes: [] }, { id: "b", label: "Sushi", votes: [] }] };
+    const at = (p: object) => ({ ...base, polls: [{ ...poll, ...p }] }), from = (a: object, b: object) => diffState(at(a), at(b));
+    const [a, b] = [{ confirmedOptionId: "a" }, { confirmedOptionId: "b" }], old = [{ kind: "poll", id: "p1", op: "put", edit: true }] as const;
+    expect([from({}, a), from(a, b), from({}, { question: "Lunch?" })].map(([o]) => o.opened)).toEqual([undefined, undefined, undefined]);
+    expect(from(a, {})[0].opened).toEqual([{ option: "a" }]);
+    expect(from({ ...a, eventId: "e1" }, {})[0].opened).toEqual([{ option: "a", plan: "e1" }]);
+    const queued = (...changes: ReturnType<typeof from>[]) => changes.reduce((q, c) => enqueue(q, c))[0].opened;
+    expect(queued(from(a, {}), from({}, b), from(b, {}), from({}, { question: "Lunch?" }), from({}, a), from(a, {}))).toEqual([{ option: "a" }, { option: "b" }]);
+    expect(queued([...old], from(a, {}))).toEqual([{ option: "a" }]);
+    // deleted, and brought back by Undo
+    const gone = { ...base, polls: [] };
+    expect(queued(from(a, {}), diffState(at({}), gone), diffState(gone, at({})))).toEqual([{ option: "a" }]);
+    expect(queued([...old], from({}, { question: "Lunch?" }))).toBeUndefined();
   });
 
   it("a new name for a space is an edit, but a new space stays new until it is up (WCW-235)", () => {
@@ -285,6 +316,9 @@ const BELONGS: Record<string, [string, string]> = {
   events: ["from_poll_id", "polls"], polls: ["event_id", "events"], poll_options: ["poll_id", "polls"], poll_votes: ["option_id", "poll_options"], event_responses: ["event_id", "events"], expense_thanks: ["expense_id", "expenses"],
 };
 
+/** Columns that are emptied when what they point at is deleted; every other row in BELONGS goes with it. */
+const EMPTIED: [string, string, string][] = [["events", "from_poll_id", "polls"], ["polls", "event_id", "events"], ["polls", "confirmed_option_id", "poll_options"]];
+
 /** Just enough of supabase-js for sync.ts: tables in memory, the foreign keys of polls and plans enforced. */
 class FakeDb {
   tables: Record<string, Row[]> = {};
@@ -348,11 +382,19 @@ class FakeDb {
       }
       case "delete": {
         const found = t.filter(match);
-        this.tables[q.table] = t.filter((r) => !found.includes(r));
+        this.drop(q.table, found);
         return { data: found, error: null, status: 200 };
       }
     }
     return { data: null, error: null, status: 200 };
+  }
+  /** Deletes rows, and does with what points at them what the schema says (on delete set null, on delete cascade). */
+  drop(table: string, gone: Row[]) {
+    if (!gone.length) return;
+    this.tables[table] = this.rows(table).filter((r) => !gone.includes(r));
+    const at = (column: string) => (r: Row) => gone.some((x) => x.id !== undefined && x.id === r[column]);
+    for (const [child, column, parent] of EMPTIED) if (parent === table) for (const r of this.rows(child).filter(at(column))) r[column] = null;
+    for (const [child, [column, parent]] of Object.entries(BELONGS)) if (parent === table && !EMPTIED.some(([c, k]) => c === child && k === column)) this.drop(child, this.rows(child).filter(at(column)));
   }
 }
 
@@ -479,6 +521,23 @@ describe("sync engine (WCW-036)", () => {
     expect(store.getState().spaces.map((x) => x.id)).toEqual([S]);
   });
 
+  it("a week kept on a free-time link waits for the account, goes up when the app starts, and is still there after the download (WCW-252)", async () => {
+    makesSpaces(db);
+    const free = Array.from({ length: 28 }, (_, i) => i === 2 || i === 10);
+    storage.set("wcw-data-v1", JSON.stringify(linked({ tasks: [] })));
+    store = await import("../store");
+    sync = await import("./sync");
+    sync.wire(); // what /t does before it writes; there is no session yet
+    const id = store.actions.importTogether({ v: 1, week: "2026-12-14", people: [{ name: "Jo", free }, { name: "Alex", free }] }, 1);
+    expect(outbox().map((o) => o.kind).slice(0, 2)).toEqual(["space", "member"]);
+    expect(outbox()).toHaveLength(2 + store.getState().availability.length);
+    await sync.onSession(session);
+    expect(outbox()).toEqual([]);
+    expect(db.rows("spaces").map((x) => x.name)).toEqual(["Home", "Alex & Jo"]);
+    expect(store.getState().spaces.map((x) => x.id)).toEqual([S, id]);
+    expect(store.getState().availability.filter((a) => a.spaceId === id && a.status === "free")).toHaveLength(4);
+  });
+
   it("keeps a newer edit made while the older one was uploading (fix 1)", async () => {
     let edited = false;
     db.hook = (c) => {
@@ -518,6 +577,39 @@ describe("sync engine (WCW-036)", () => {
     expect(outbox()).toEqual([]);
     expect(heldOps()).toMatchObject([{ kind: "task", id: T1 }]);
     expect(store.getState().tasks.map((t) => t.id)).toEqual([T1]);
+  });
+
+  describe("days of somebody who has joined are theirs alone (WCW-252)", () => {
+    const A1 = "00000000-0000-0000-0000-0000000000c1", start = Date.parse("2026-12-19T10:00:00Z");
+    const free = { id: A1, spaceId: S, memberId: JAMIE, start, end: start + 3_600_000, status: "free" as const };
+    // this phone still thinks Jamie is a name without an account
+    const withJamie = () => linked({ tasks: [], spaces: [{ ...space, kind: "couple", members: [{ id: "me", name: "Alex" }, { id: JAMIE, name: "Jamie" }] }], availability: [free] });
+    const jamieIn = (account: string | null) => {
+      db.tables.spaces[0].kind = "couple";
+      db.rows("space_members").push({ id: JAMIE, space_id: S, user_id: account, display_name: "Jamie", role: "member" });
+      db.hook = (c) => (c.table === "availability" && c.action === "upsert" && account ? { error: { code: "42501", message: "new row violates row-level security policy" }, status: 403 } : undefined);
+    };
+    const JOINED = "00000000-0000-0000-0000-0000000000b1";
+
+    it("refused by the account, they go again here instead of waiting for ever", async () => {
+      jamieIn(JOINED);
+      await boot(withJamie(), [{ kind: "availability", id: A1, op: "put" }]);
+      expect([store.getState().availability, outbox(), heldOps()]).toEqual([[], [], []]);
+    });
+
+    it("a phone that already keeps such a day lets go of it", async () => {
+      jamieIn(JOINED);
+      storage.set("wcw-outbox-held-v1", JSON.stringify([{ kind: "availability", id: A1, op: "put", n: "1" }]));
+      await boot(withJamie());
+      expect([store.getState().availability, heldOps()]).toEqual([[], []]);
+    });
+
+    it("a name without an account keeps what was filled in for it", async () => {
+      jamieIn(null);
+      await boot(withJamie(), [{ kind: "availability", id: A1, op: "put" }]);
+      expect(store.getState().availability.map((a) => a.id)).toEqual([A1]);
+      expect(db.rows("availability").map((a) => a.id)).toEqual([A1]);
+    });
   });
 
   it("holds an unexplained failure after a few attempts without blocking the queue, keeping the local row (fix 2)", async () => {
@@ -639,6 +731,352 @@ describe("sync engine (WCW-036)", () => {
     store.actions.put("polls", { ...store.getState().polls[0], question: "Dinner on Friday?" });
     await backOnline();
     expect(db.rows("polls")).toMatchObject([{ question: "Dinner on Friday?", confirmed_option_id: pizza.id }]);
+  });
+
+  /** "Dinner?" closed on Friday, and up. */
+  async function closedOnFriday() {
+    await boot(linked());
+    const start = Date.parse("2026-12-18T18:00:00Z"), day = 86_400_000, hour = 3_600_000;
+    const pollId = store.actions.addPoll(S, "Dinner?", [{ label: "Fri", start, end: start + hour }, { label: "Sat", start: start + day, end: start + day + hour }]);
+    const [fri, sat] = store.getState().polls[0].options;
+    store.actions.toggleVote(pollId, fri.id, "me");
+    store.actions.confirmPoll(pollId, fri.id);
+    await sync.syncNow();
+    return { pollId, fri, sat };
+  }
+  const dinners = () => [store.getState().events.map((e) => new Date(e.start).getUTCDate()), db.rows("events").map((e) => new Date(e.starts_at as string).getUTCDate())];
+
+  it("a plan deleted by mistake and brought back is the poll's plan again, and goes when the poll is opened (WCW-251)", async () => {
+    const { pollId, fri } = await closedOnFriday();
+    const plan = store.getState().events[0];
+    store.actions.deleteEvent(plan.id);
+    await sync.syncNow();
+    expect(store.getState().polls[0].eventId).toBeUndefined(); // the database forgets the link with the plan
+    store.actions.restore("events", plan);
+    await sync.syncNow();
+    expect([db.rows("polls")[0].event_id, store.getState().polls[0].eventId]).toEqual([plan.id, plan.id]);
+
+    const back = store.actions.reopenPoll(pollId)!;
+    await sync.syncNow();
+    expect(dinners()).toEqual([[], []]);
+    back();
+    await sync.syncNow();
+    expect(dinners()).toEqual([[18], [18]]);
+    expect(db.rows("polls")).toMatchObject([{ confirmed_option_id: fri.id, event_id: plan.id }]);
+  });
+
+  it("two phones closed the poll at once: opening it takes both plans away, for everyone, and Undo brings both back (WCW-251)", async () => {
+    const { pollId, sat } = await closedOnFriday();
+    db.rows("events").push({ ...db.rows("events")[0], id: X, starts_at: new Date(sat.start!).toISOString(), ends_at: new Date(sat.end!).toISOString() });
+    await sync.syncNow();
+    expect(dinners()).toEqual([[18, 19], [18, 19]]);
+    const linkedTo = store.getState().polls[0].eventId;
+    const back = store.actions.reopenPoll(pollId)!;
+    await sync.syncNow();
+    expect(dinners()).toEqual([[], []]);
+    back();
+    await sync.syncNow();
+    expect(dinners().map((x) => x.sort())).toEqual([[18, 19], [18, 19]]);
+    expect(db.rows("polls")[0].event_id).toBe(linkedTo);
+  });
+
+  it("opened again and closed with another day offline: the poll has its new plan, on every phone (WCW-251)", async () => {
+    const { pollId, sat } = await closedOnFriday();
+    online(false);
+    store.actions.reopenPoll(pollId);
+    store.actions.confirmPoll(pollId, sat.id);
+    const eventId = store.getState().polls[0].eventId;
+    await backOnline();
+    expect(db.rows("polls")).toMatchObject([{ confirmed_option_id: sat.id, event_id: eventId }]);
+    expect(store.getState().polls[0]).toMatchObject({ confirmedOptionId: sat.id, eventId });
+    expect(dinners()).toEqual([[19], [19]]);
+    store.actions.reopenPoll(pollId);
+    await sync.syncNow();
+    expect(dinners()).toEqual([[], []]);
+  });
+
+  it("the poll goes up and its plan only a while later: they still find each other (WCW-251)", async () => {
+    const { pollId, sat } = await closedOnFriday();
+    store.actions.reopenPoll(pollId);
+    store.actions.confirmPoll(pollId, sat.id);
+    const eventId = store.getState().polls[0].eventId;
+    let tries = 0;
+    db.hook = (c) => (c.table === "events" && c.action === "upsert" && ++tries === 1 ? { error: { message: "busy" }, status: 503 } : undefined);
+    await sync.syncNow();
+    await sync.syncNow(); // it waits before the next try, and downloads meanwhile
+    expect(tries).toBe(1);
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(db.rows("polls")).toMatchObject([{ confirmed_option_id: sat.id, event_id: eventId }]);
+    expect(store.getState().polls[0].eventId).toBe(eventId);
+  });
+
+  it("a plan on another day than the poll was closed with is not taken for its plan (WCW-251)", async () => {
+    const { sat } = await closedOnFriday();
+    db.rows("events").push({ ...db.rows("events")[0], id: X, starts_at: new Date(sat.start!).toISOString(), ends_at: new Date(sat.end!).toISOString() });
+    db.rows("polls")[0].event_id = null;
+    await sync.syncNow();
+    store.actions.answerEvent(X, "me", "going");
+    await sync.syncNow();
+    expect(db.rows("polls")[0].event_id).toBeNull();
+  });
+
+  it.each([["taken out", [1]], ["reworded", [0, 1]]])("an answer %s offline while somebody closes the poll with it: it stays closed with it (WCW-251)", async (_, left) => {
+    await boot(linked());
+    const pollId = store.actions.addPoll(S, "Dinner?", [{ label: "Fri" }, { label: "Sat" }, { label: "Sun" }]);
+    await sync.syncNow();
+    const [fri, sat, sun] = store.getState().polls[0].options;
+    db.rows("poll_votes").push({ space_id: S, option_id: fri.id, member_id: JAMIE });
+    online(false);
+    store.actions.editPoll(pollId, "Dinner?", [...(left.includes(0) ? [{ from: fri.id, label: "Friday evening" }] : []), { from: sat.id, label: "Sat" }, { label: "Mon" }]);
+    db.rows("polls")[0].confirmed_option_id = fri.id;
+    await backOnline();
+    expect(db.rows("polls")[0].confirmed_option_id).toBe(fri.id);
+    expect(store.getState().polls[0].confirmedOptionId).toBe(fri.id);
+    expect(db.rows("poll_votes")).toMatchObject([{ option_id: fri.id, member_id: JAMIE }]);
+    expect(db.rows("poll_options").some((o) => o.id === sun.id)).toBe(false); // the rest of the edit counts
+    expect(db.rows("poll_options").map((o) => o.label).sort()).toEqual(["Fri", ...(left.includes(0) ? ["Friday evening"] : []), "Mon", "Sat"]);
+  });
+
+  it("closed offline, and its plan deleted before it ever went up: the poll is closed, for everyone (WCW-251)", async () => {
+    const { pollId, sat } = await closedOnFriday();
+    store.actions.reopenPoll(pollId);
+    await sync.syncNow();
+    online(false);
+    store.actions.confirmPoll(pollId, sat.id);
+    store.actions.deleteEvent(store.getState().polls[0].eventId!);
+    expect(await backOnline()).toMatchObject({ phase: "synced", error: undefined });
+    expect(db.rows("polls")).toMatchObject([{ confirmed_option_id: sat.id, event_id: null }]);
+    expect(store.getState().polls[0].confirmedOptionId).toBe(sat.id);
+    expect(dinners()).toEqual([[], []]);
+  });
+
+  it.each([[false], [true]])("a vote left waiting by an older version opens no poll that somebody closed; opened here on top of it: %s (WCW-253)", async (opened) => {
+    await boot(linked());
+    const pollId = store.actions.addPoll(S, "Dinner?", [{ label: "Fri" }, { label: "Sat" }]);
+    await sync.syncNow();
+    const [fri, sat] = store.getState().polls[0].options;
+    online(false);
+    store.actions.toggleVote(pollId, fri.id, "me");
+    if (opened) store.actions.confirmPoll(pollId, sat.id);
+    const was = store.getState();
+    db.rows("polls")[0].confirmed_option_id = sat.id;
+    vi.resetModules();
+    await boot(was, [{ kind: "poll", id: pollId, op: "put", edit: true }]); // as 0.7.4 wrote it down: only that the poll changed
+    if (opened) store.actions.reopenPoll(pollId);
+    await backOnline();
+    expect(db.rows("poll_votes")).toMatchObject([{ option_id: fri.id, member_id: MY }]);
+    expect(db.rows("polls")[0].confirmed_option_id).toBe(opened ? null : sat.id);
+    expect(store.getState().polls[0].confirmedOptionId).toBe(opened ? undefined : sat.id);
+  });
+
+  it("closed and undone offline while somebody else closes it: theirs counts, with its plan (WCW-253)", async () => {
+    const { pollId, fri, sat } = await closedOnFriday();
+    store.actions.reopenPoll(pollId);
+    await sync.syncNow();
+    online(false);
+    store.actions.confirmPoll(pollId, fri.id);
+    store.actions.reopenPoll(pollId, true);
+    db.rows("polls")[0].confirmed_option_id = sat.id;
+    expect(await backOnline()).toMatchObject({ phase: "synced", error: undefined });
+    expect([db.rows("polls")[0].confirmed_option_id, store.getState().polls[0].confirmedOptionId]).toEqual([sat.id, sat.id]);
+  });
+
+  it("closed and undone offline while somebody else closes it with the same answer: theirs stays closed, with its plan (WCW-253)", async () => {
+    const { pollId, fri } = await closedOnFriday();
+    store.actions.reopenPoll(pollId);
+    await sync.syncNow();
+    online(false);
+    store.actions.confirmPoll(pollId, fri.id);
+    store.actions.reopenPoll(pollId, true);
+    const theirs = crypto.randomUUID();
+    db.rows("events").push({ id: theirs, space_id: S, title: "Dinner?", starts_at: "2026-12-19T18:00:00Z", ends_at: "2026-12-19T19:00:00Z", all_day: false, from_poll_id: pollId, created_at: "2026-12-15T09:00:00Z" });
+    Object.assign(db.rows("polls")[0], { confirmed_option_id: fri.id, event_id: theirs });
+    expect(await backOnline()).toMatchObject({ phase: "synced", error: undefined });
+    expect(db.rows("polls")).toMatchObject([{ confirmed_option_id: fri.id, event_id: theirs }]);
+    expect(store.getState().polls[0]).toMatchObject({ confirmedOptionId: fri.id, eventId: theirs });
+    expect(store.getState().events.map((e) => e.id)).toEqual([theirs]);
+  });
+
+  it("opened again, its answer taken out offline, while somebody closes it anew with that answer: it stays closed with it (WCW-253)", async () => {
+    const { pollId, fri, sat } = await closedOnFriday();
+    store.actions.reopenPoll(pollId);
+    await sync.syncNow();
+    online(false);
+    store.actions.confirmPoll(pollId, fri.id);
+    store.actions.reopenPoll(pollId, true);
+    store.actions.editPoll(pollId, "Dinner?", [{ from: sat.id, label: "Sat" }, { label: "Sun" }]);
+    const theirs = crypto.randomUUID();
+    db.rows("events").push({ id: theirs, space_id: S, title: "Dinner?", starts_at: "2026-12-19T18:00:00Z", ends_at: "2026-12-19T19:00:00Z", all_day: false, from_poll_id: pollId, created_at: "2026-12-15T09:00:00Z" });
+    Object.assign(db.rows("polls")[0], { confirmed_option_id: fri.id, event_id: theirs });
+    await backOnline();
+    expect(db.rows("polls")).toMatchObject([{ confirmed_option_id: fri.id, event_id: theirs }]);
+    expect(db.rows("poll_options").map((o) => o.label).sort()).toEqual(["Fri", "Sat", "Sun"]);
+  });
+
+  it("opened again, deleted and brought back offline: it is open for everyone, and its plan is gone (WCW-253)", async () => {
+    const { pollId } = await closedOnFriday();
+    online(false);
+    store.actions.reopenPoll(pollId);
+    const poll = store.getState().polls[0];
+    store.actions.deletePoll(pollId);
+    store.actions.restore("polls", poll);
+    await backOnline();
+    expect(db.rows("polls")).toMatchObject([{ id: pollId, confirmed_option_id: null, event_id: null }]);
+    expect(store.getState().polls[0]).not.toHaveProperty("confirmedOptionId");
+    expect(dinners()).toEqual([[], []]);
+  });
+
+  it("opened and changed offline while somebody closes it with an answer the change took out: it stays closed with it (WCW-253)", async () => {
+    const { pollId, fri, sat } = await closedOnFriday();
+    online(false);
+    store.actions.reopenPoll(pollId);
+    store.actions.editPoll(pollId, "Dinner?", [{ label: "Sun" }, { label: "Mon" }]);
+    db.rows("polls")[0].confirmed_option_id = sat.id;
+    await backOnline();
+    expect(store.getState().polls[0]).toMatchObject({ confirmedOptionId: sat.id });
+    expect(db.rows("poll_options").map((o) => o.label).sort()).toEqual(["Mon", "Sat", "Sun"]);
+    expect(db.rows("poll_options").some((o) => o.id === fri.id)).toBe(false);
+  });
+
+  it("opened and changed offline, the answer it was closed with taken out: it is open for everyone, without that answer (WCW-253)", async () => {
+    const { pollId, sat } = await closedOnFriday();
+    online(false);
+    store.actions.reopenPoll(pollId);
+    store.actions.editPoll(pollId, "Dinner?", [{ from: sat.id, label: "Sat" }, { label: "Sun" }]);
+    await backOnline();
+    expect(db.rows("polls")).toMatchObject([{ confirmed_option_id: null, event_id: null }]);
+    expect(db.rows("poll_options").map((o) => o.label).sort()).toEqual(["Sat", "Sun"]);
+    expect(dinners()).toEqual([[], []]);
+  });
+
+  it("a late vote changes nothing but the vote: not the question, the date or the answers somebody else changed (WCW-251)", async () => {
+    await boot(linked());
+    const pollId = store.actions.addPoll(S, "Dinner?", [{ label: "Fri" }, { label: "Sat" }, { label: "Sun" }], "2026-12-12");
+    await sync.syncNow();
+    const [fri, sat, sun] = store.getState().polls[0].options;
+    online(false);
+    store.actions.toggleVote(pollId, fri.id, "me");
+    store.actions.toggleVote(pollId, sat.id, "me");
+    // meanwhile somebody rewords the poll, takes the date away and Saturday out
+    Object.assign(db.rows("polls")[0], { question: "Dinner at ours?", closes_on: null });
+    db.tables.poll_options = db.rows("poll_options").filter((o) => o.id !== sat.id).map((o) => (o.id === sun.id ? { ...o, label: "Sunday lunch" } : o));
+    expect(await backOnline()).toMatchObject({ phase: "synced", error: undefined });
+    expect(db.rows("polls")).toMatchObject([{ question: "Dinner at ours?", closes_on: null }]);
+    expect(db.rows("poll_options").map((o) => o.label)).toEqual(["Fri", "Sunday lunch"]);
+    expect(db.rows("poll_votes")).toMatchObject([{ option_id: fri.id, member_id: MY }]);
+    expect(store.getState().polls[0]).toMatchObject({ question: "Dinner at ours?", options: [{ label: "Fri", votes: ["me"] }, { label: "Sunday lunch", votes: [] }] });
+  });
+
+  /** Jamie has no account: anybody may vote for them. "Dinner?" is up, and this phone is offline. */
+  async function dinnerWithJamie() {
+    db.rows("space_members").push({ id: JAMIE, space_id: S, user_id: null, display_name: "Jamie", role: "member" });
+    await boot(linked());
+    const pollId = store.actions.addPoll(S, "Dinner?", [{ label: "Fri" }, { label: "Sat" }, { label: "Sun" }], "2026-12-20");
+    await sync.syncNow();
+    online(false);
+    const [fri, sat, sun] = store.getState().polls[0].options;
+    /** Somebody rewords the poll meanwhile, takes its date away and Saturday out. */
+    const reworded = () => {
+      Object.assign(db.rows("polls")[0], { question: "Dinner at ours?", closes_on: null });
+      db.tables.poll_options = db.rows("poll_options").filter((o) => o.id !== sat.id);
+    };
+    const now = () => { const p = store.getState().polls[0]; return [p.question, p.deadline, ...p.options.map((o) => `${o.label}(${o.votes.map((v) => (v === JAMIE ? "Jamie" : v)).sort()})`)]; };
+    return { pollId, fri, sat, sun, reworded, now };
+  }
+
+  it("a late vote leaves alone what somebody else just voted for a person without an account (WCW-251)", async () => {
+    const { pollId, fri, sat, now } = await dinnerWithJamie();
+    store.actions.toggleVote(pollId, fri.id, "me");
+    db.rows("poll_votes").push({ space_id: S, option_id: sat.id, member_id: JAMIE });
+    await backOnline();
+    expect(now()).toEqual(["Dinner?", "2026-12-20", "Fri(me)", "Sat(Jamie)", "Sun()"]);
+    store.actions.toggleVote(pollId, sat.id, JAMIE); // and taken back here it goes
+    await sync.syncNow();
+    expect(db.rows("poll_votes")).toMatchObject([{ option_id: fri.id, member_id: MY }]);
+  });
+
+  it("my vote counts, also when the person I voted for has an account by now (WCW-251)", async () => {
+    const { pollId, fri, sat } = await dinnerWithJamie();
+    store.actions.toggleVote(pollId, sat.id, JAMIE);
+    store.actions.toggleVote(pollId, fri.id, "me");
+    db.hook = (c) => (c.table === "poll_votes" && c.action === "upsert" && (c.payload as Row[]).some((v) => v.member_id === JAMIE) ? { error: { code: "42501", message: "new row violates row-level security policy" }, status: 403 } : undefined);
+    online(true);
+    await sync.syncNow();
+    expect(db.rows("poll_votes")).toMatchObject([{ option_id: fri.id, member_id: MY }]);
+  });
+
+  it("one vote that isn't allowed any more doesn't cost the next person theirs (WCW-251)", async () => {
+    db.rows("space_members").push({ id: X, space_id: S, user_id: null, display_name: "Ann", role: "member" });
+    const { pollId, fri, sat, now } = await dinnerWithJamie();
+    store.actions.toggleVote(pollId, fri.id, JAMIE);
+    store.actions.toggleVote(pollId, sat.id, X);
+    db.hook = (c) => (c.table === "poll_votes" && c.action === "upsert" && (c.payload as Row[]).some((v) => v.member_id === JAMIE) ? { error: { code: "42501", message: "new row violates row-level security policy" }, status: 403 } : undefined);
+    expect((await backOnline()).error).toBeTruthy(); // the refused one is said, as with every change
+    expect(db.rows("poll_votes")).toMatchObject([{ option_id: sat.id, member_id: X }]);
+    expect(now().slice(2)).toEqual(["Fri()", `Sat(${X})`, "Sun()"]);
+  });
+
+  it("a late suggestion adds its answer and nothing else (WCW-251)", async () => {
+    const { pollId, reworded, now } = await dinnerWithJamie();
+    store.actions.suggestPollOption(pollId, "Mon", "me");
+    reworded();
+    await backOnline();
+    expect(now()).toEqual(["Dinner at ours?", undefined, "Fri()", "Sun()", "Mon(me)"]);
+  });
+
+  it("a late closing closes it, with the answer it names, and nothing else (WCW-251)", async () => {
+    const { pollId, sat, reworded, now } = await dinnerWithJamie();
+    store.actions.confirmPoll(pollId, sat.id);
+    reworded();
+    await backOnline();
+    expect(now()).toEqual(["Dinner at ours?", undefined, "Fri()", "Sat()", "Sun()"]);
+    expect(store.getState().polls[0].confirmedOptionId).toBe(sat.id);
+  });
+
+  it("a late edit takes out what it took out, not the answer somebody else just added; the order holds (WCW-251)", async () => {
+    const { pollId, fri, sat, sun, now } = await dinnerWithJamie();
+    store.actions.editPoll(pollId, "Dinner?", [{ from: sun.id, label: "Sun" }, { from: sat.id, label: "Sat" }, { label: "Tue" }], "2026-12-20");
+    db.rows("poll_options").push({ id: X, space_id: S, poll_id: pollId, label: "Mon", position: 3 });
+    await backOnline();
+    expect(now()).toEqual(["Dinner?", "2026-12-20", "Sun()", "Sat()", "Tue()", "Mon()"]);
+    expect(db.rows("poll_options").some((o) => o.id === fri.id)).toBe(false);
+  });
+
+  it("a vote alone touches the poll's own row too: the weekly numbers tell from it that a space is in use (WCW-251)", async () => {
+    const { pollId, fri } = await dinnerWithJamie();
+    store.actions.toggleVote(pollId, fri.id, "me");
+    db.calls = [];
+    await backOnline();
+    expect(db.calls.filter((c) => c.table === "polls" && c.action === "update").map((c) => c.payload)).toEqual([{ space_id: S }]);
+  });
+
+  it("an answer taken out while the votes are on their way: the vote for the other one still counts (WCW-251)", async () => {
+    await boot(linked());
+    const pollId = store.actions.addPoll(S, "Dinner?", [{ label: "Fri" }, { label: "Sat" }, { label: "Sun" }]);
+    await sync.syncNow();
+    const [fri, sat] = store.getState().polls[0].options;
+    online(false);
+    store.actions.toggleVote(pollId, fri.id, "me");
+    store.actions.toggleVote(pollId, sat.id, "me");
+    db.hook = (c) => { if (c.table === "poll_votes" && c.action === "upsert") db.tables.poll_options = db.rows("poll_options").filter((o) => o.id !== sat.id); };
+    expect(await backOnline()).toMatchObject({ phase: "synced", error: undefined });
+    expect(db.rows("poll_votes")).toMatchObject([{ option_id: fri.id, member_id: MY }]);
+  });
+
+  it("a poll opened again after its closing date has none, also for the vote link, and Undo puts it back (WCW-251)", async () => {
+    await boot(linked());
+    const pollId = store.actions.addPoll(S, "Dinner?", [{ label: "Pizza" }, { label: "Ramen" }], "2026-12-12");
+    store.actions.confirmPoll(pollId, store.getState().polls[0].options[0].id);
+    await sync.syncNow();
+    expect(db.rows("polls")[0].closes_on).toBe("2026-12-12");
+    const back = store.actions.reopenPoll(pollId)!;
+    await sync.syncNow();
+    expect(db.rows("polls")).toMatchObject([{ closes_on: null, confirmed_option_id: null }]);
+    expect(store.getState().polls[0].deadline).toBeUndefined();
+    back();
+    await sync.syncNow();
+    expect(db.rows("polls")[0]).toMatchObject({ closes_on: "2026-12-12" });
+    expect(store.getState().polls[0].deadline).toBe("2026-12-12");
   });
 
   it("a changed poll drops reworded options from the database; hidden goes up only when on (WCW-069)", async () => {
@@ -1273,13 +1711,16 @@ describe("sync engine (WCW-036)", () => {
     return first;
   }
 
+  /** What a change of one table is written to: a poll's votes have their own. */
+  const writtenTo = (table: string) => (table === "polls" ? ["polls", "poll_votes"] : [table]);
   const CHANGES = [
     ["a plan", "events", "events", { title: "Cinema", all_day: false, ...evening }, () => store.actions.put("events", { ...store.getState().events[0], title: "Theatre" })],
     ["free time", "availability", "availability", { member_id: MY, status: "free", ...evening }, () => { const a = store.getState().availability[0]; store.actions.swapAvailability([X], [{ ...a, status: "busy" }]); }],
     ["a to-do", "tasks", "tasks", { title: "Bins", done: false }, () => store.actions.toggleTask(X)],
     ["something on the list", "shopping", "shopping_items", { title: "Milk", done: false }, () => store.actions.toggleShopping(X)],
     ["a note", "notes", "notes", { body: "Passports" }, () => store.actions.editNote(X, "Passports are in the drawer")],
-    ["a poll", "polls", "polls", { question: "Pizza?" }, () => store.actions.toggleVote(X, "o1", "me")],
+    ["a poll", "polls", "polls", { question: "Pizza?" }, () => store.actions.editPoll(X, "Pasta?", store.getState().polls[0].options.map((o) => ({ from: o.id, label: o.label })))],
+    ["a vote", "polls", "polls", { question: "Pizza?" }, () => store.actions.toggleVote(X, "o1", "me")],
     ["an answer to a plan", "events", "events", { title: "Cinema", all_day: false, ...evening }, () => store.actions.answerEvent(X, "me", "going")],
     ["a planned dinner", "meals", "meals", mealRow({ id: X, spaceId: S, eventId: HIS_VERSION, date: "2026-12-20", title: "Goulash", portions: [{ memberId: "me", n: 1 }], ingredients: [], listed: 0, createdAt: 0 }, { [S]: MY }), () => store.actions.editMeal(X, { kcal: 600 })],
     ["a dish of our own", "mealTemplates", "meal_templates", mealTemplateRow({ id: X, spaceId: S, title: "Soup", ingredients: [], serves: 2, createdAt: 0 }), () => { store.actions.saveMealTemplate({ ...store.getState().mealTemplates[0], title: "Fish soup" }); }],
@@ -1310,7 +1751,7 @@ describe("sync engine (WCW-036)", () => {
     await changeOffline(key, table, row, change);
     let isGone = false;
     withCosts((c) => {
-      if (isGone || c.table !== table || c.action === "select") return;
+      if (isGone || !writtenTo(table).includes(c.table) || c.action === "select") return;
       isGone = true;
       somebodyDeletes(table);
     });
@@ -1354,7 +1795,7 @@ describe("sync engine (WCW-036)", () => {
     db.tables.polls = [{ id: X, space_id: S, question: "Pizza?", created_at: "2026-12-10T10:00:00Z" }];
     db.tables.poll_options = [{ id: "o1", poll_id: X, space_id: S, label: "Fri", position: 0 }, { id: "o2", poll_id: X, space_id: S, label: "Sat", position: 1 }];
     await boot(linked({ tasks: [] }));
-    db.hook = (c) => (c.table === "poll_options" && c.action === "upsert" ? { error: { message: "TypeError: Failed to fetch" }, status: 0 } : undefined);
+    db.hook = (c) => (c.table === "poll_options" ? { error: { message: "TypeError: Failed to fetch" }, status: 0 } : undefined);
     store.actions.toggleVote(X, "o1", "me");
     await sync.syncNow();
     expect([outbox().map((o) => o.id), db.rows("poll_votes")]).toEqual([[X], []]);
@@ -1620,6 +2061,22 @@ describe("sync engine (WCW-036)", () => {
     await backOnline();
     expect([db.rows("event_responses").map((x) => x.member_id), db.rows("poll_votes").map((x) => x.member_id)]).toEqual([[MY, eva], [MY, eva]]);
     expect(said()).toEqual([["me", eva], ["me", eva]]);
+  });
+
+  it("theirs go up with them also when I change my own vote in the same moment (WCW-251)", async () => {
+    const open = await bootWithInvites(3);
+    const eva = store.actions.addMember(S, "Eva")!;
+    await vi.advanceTimersByTimeAsync(1000);
+    const poll = store.actions.addPoll(S, "Which day?", [{ label: "Sat" }, { label: "Sun" }]);
+    const [sat, sun] = store.getState().polls[0].options;
+    for (const who of ["me", eva]) store.actions.toggleVote(poll, sat.id, who);
+    await vi.advanceTimersByTimeAsync(1000);
+    online(false);
+    store.actions.toggleVote(poll, sun.id, "me");
+    open.invites = 0;
+    await backOnline();
+    expect(store.getState().polls[0].options.map((o) => [...o.votes].sort())).toEqual([[eva, "me"].sort(), ["me"]]);
+    expect(db.rows("poll_votes")).toHaveLength(3);
   });
 
   it("a bill that names somebody removed on another phone meanwhile isn't lost either", async () => {

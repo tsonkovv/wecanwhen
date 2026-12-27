@@ -14,6 +14,7 @@ import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
 import { glyph } from "@/components/ui/glyph";
 import { Tile } from "@/components/ui/kit";
+import { TRIAL_DAYS } from "@/lib/domain/proExperiment";
 import { useExperimentStates } from "@/lib/proTrial";
 import { list, tr, trn } from "@/lib/i18n";
 
@@ -24,7 +25,7 @@ export function joinWhat(items: string[]): string {
 
 function useOffer(spaceId: string) {
   const st = useExperimentStates().get(spaceId);
-  return { trial: !!st?.can_start_trial, days: st?.trial_days ?? 7, href: `/app/pro?space=${encodeURIComponent(spaceId)}` };
+  return { trial: !!st?.can_start_trial, days: st?.trial_days ?? TRIAL_DAYS, href: `/app/pro?space=${encodeURIComponent(spaceId)}` };
 }
 
 /** What Pro adds to a card, on one line of that card: with the way there, or only a lock. */

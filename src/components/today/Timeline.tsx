@@ -26,12 +26,13 @@ import { Face } from "@/components/ui/Face";
 import { useMoreEdges } from "@/components/ui/useMoreEdges";
 import { glyph } from "@/components/ui/glyph";
 import { Tile } from "@/components/ui/kit";
-import { fmtTime, fmtTimeShort, hhmmFromMs, isoFromMs } from "@/lib/dates";
+import { fmtTime, fmtTimeShort, isoFromMs } from "@/lib/dates";
+import { planIn } from "@/lib/plan";
 import { pressable } from "@/lib/press";
 import { haptic } from "@/lib/prefs";
 import { useEntitledSpaces } from "@/lib/pro";
 import { ME } from "@/lib/store";
-import { hasMarkedTime } from "@/lib/inviteFirst";
+import { hasShared } from "@/lib/people";
 import { gapsTogether, timelineUnlocked, todayHours, type Gap } from "@/lib/timeline";
 import type { WidgetCtx } from "./Widgets";
 import { ProLine } from "./ProPrompt";
@@ -78,21 +79,26 @@ export function TimelineCard({ s, now, today, top, quietWhenEmpty = false, proAs
 
   // Open on the hour before now. Instant: it's where the strip starts, not a movement. On a slow first
   // visit the page's styles come after the strip, and until they do it can't scroll: it starts there then.
+  // Once for a day: the clock moves on every minute, and the strip stays where a thumb left it (WCW-251).
+  const opensAt = useRef(home);
+  useLayoutEffect(() => { opensAt.current = home; });
   useLayoutEffect(() => {
     const el = scroller.current;
-    if (!el || home === 0) return;
-    const started = () => { el.scrollLeft = home; return el.scrollLeft > 0; };
+    if (!el) return;
+    const at = opensAt.current;
+    if (at === 0) { el.scrollLeft = 0; return; }
+    const started = () => { el.scrollLeft = at; return el.scrollLeft > 0; };
     if (started()) return;
     const styled = new ResizeObserver(() => { if (started()) styled.disconnect(); });
     styled.observe(el);
     return () => styled.disconnect();
-  }, [home, quiet]);
+  }, [h.start, quiet]);
 
   useMoreEdges(scroller, !quiet);
 
   const plan = (g: Gap) => {
     haptic("tap");
-    add("event", { date: isoFromMs(g.start), spaceId: space?.id, from: hhmmFromMs(g.start), to: hhmmFromMs(Math.min(g.end, g.start + HOUR_MS)), fromOverlap: true });
+    if (space) add("event", planIn(s, space.id, g));
   };
 
   const footer = gaps.length > 0 ? (
@@ -107,7 +113,7 @@ export function TimelineCard({ s, now, today, top, quietWhenEmpty = false, proAs
     <Text type="supporting" color="secondary" textWrap="pretty">
       {allMarked ? tr("No free hour left today that you all share.") : tr("Once everyone marks today, the hours you share light up here.")}
     </Text>
-  ) : space && space.members.length > 1 && !unlocked && hasMarkedTime(s.availability, ME) ? (
+  ) : space && space.members.length > 1 && !unlocked && hasShared(s, space) ? (
     <ProLine spaceId={space.id} isAsk={proAsk}>{tr("See everyone in {space} on the timeline, and when you’re all free.", { space: spaceLabel(space) })}</ProLine>
   ) : null;
 

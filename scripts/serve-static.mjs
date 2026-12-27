@@ -39,7 +39,7 @@ export function startServer(root, port = 0, { delay } = {}) {
       const name = file.split("/").pop();
       const headers = { ...SECURITY, "Content-Type": TYPES[extname(file).toLowerCase()] ?? "application/octet-stream", ...extra };
       if (name === "sw.js") Object.assign(headers, { "Cache-Control": "no-cache, no-store, must-revalidate", "Service-Worker-Allowed": "/" });
-      else if (/\.(html|webmanifest)$/.test(name) || name === "version.json" || name === "RELEASE.txt") headers["Cache-Control"] = "no-cache";
+      else if (/\.(html|txt|webmanifest)$/.test(name) || name === "version.json") headers["Cache-Control"] = "no-cache";
       else if (path.startsWith("/_next/static/")) headers["Cache-Control"] = "public, max-age=31536000, immutable";
       res.writeHead(status, headers);
       res.end(req.method === "HEAD" ? undefined : readFileSync(file));

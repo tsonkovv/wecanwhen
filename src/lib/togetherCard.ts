@@ -101,11 +101,17 @@ export async function drawCard(t: Together, opts: { shape: CardShape; dark: bool
   ctx.font = `700 ${story ? 34 : 28}px ${ui}`;
   ctx.fillText(tr("When are we free?").toLocaleUpperCase(formatLocale()), pad, y);
 
+  // One line each: a long one gets smaller letters, it doesn't run off the picture (WCW-253).
+  const oneLine = (text: string, weight: number, size: number) => {
+    ctx.font = `${weight} ${size}px ${ui}`;
+    const fits = Math.min(1, (W - pad * 2) / ctx.measureText(text).width);
+    if (fits < 1) ctx.font = `${weight} ${Math.floor(size * fits)}px ${ui}`;
+    ctx.fillText(text, pad, y);
+  };
   y += story ? 70 : 56;
   ctx.fillStyle = p.muted;
-  ctx.font = `600 ${story ? 40 : 32}px ${ui}`;
   const week = `${dayMonth(days[0])} – ${dayMonth(days[DAYS - 1])}`;
-  ctx.fillText(`${namesLine(t, opts.initialsOnly)} · ${week}`, pad, y);
+  oneLine(`${namesLine(t, opts.initialsOnly)} · ${week}`, 600, story ? 40 : 32);
 
   const headSize = story ? 112 : 84;
   ctx.font = `800 ${headSize}px ${display}`;
@@ -118,16 +124,14 @@ export async function drawCard(t: Together, opts: { shape: CardShape; dark: bool
   }
   if (best && v.kind !== "all-week") {
     y += story ? 92 : 64;
-    ctx.font = `700 ${story ? 44 : 34}px ${ui}`;
     ctx.fillStyle = p.ink;
-    ctx.fillText(tr("Best bet: {window}", { window: windowLabel(days, best) }), pad, y);
+    oneLine(tr("Best bet: {window}", { window: windowLabel(days, best, Date.now()) }), 700, story ? 44 : 34);
   }
   // The plan people voted for (WCW-144): "Bowling · 3 in".
   if (idea && idea.votes > 0) {
     y += story ? 64 : 48;
-    ctx.font = `700 ${story ? 40 : 30}px ${ui}`;
     ctx.fillStyle = p.accent;
-    ctx.fillText(tr("{idea} · {n} in", { idea: idea.text, n: idea.votes }), pad, y);
+    oneLine(tr("{idea} · {n} in", { idea: idea.text, n: idea.votes }), 700, story ? 40 : 30);
   }
 
   // week grid: story = days as rows, square = days as columns

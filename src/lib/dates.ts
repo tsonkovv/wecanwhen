@@ -82,6 +82,37 @@ export function intervalFrom(iso: string, from: string, to: string) {
   return { start, end };
 }
 
+/** Hours: from an evening into the next morning, not a whole day somebody got by moving only one end. */
+export const LONGEST_NIGHT = 16;
+
+/**
+ * The hours of a saved plan after a change in its form (WCW-251). The form has one day, a start and an end, so a
+ * plan that runs over midnight keeps the day it ends on: a night for as long as that makes a night, one of a day
+ * and more always (the form says then until when). Undefined where the start and the end are read as usual.
+ */
+export function movedPlan(was: { start: number; end: number }, iso: string, from: string, to: string) {
+  const nights = Math.round((Date.parse(isoFromMs(was.end)) - Date.parse(isoFromMs(was.start))) / 86_400_000);
+  if (!nights) return undefined;
+  const start = atLocal(iso, from), end = atLocal(addDays(iso, nights), to);
+  const had = (was.end - was.start) / 3_600_000, has = (end - start) / 3_600_000;
+  return had >= 24 || (has < 24 && has <= Math.max(LONGEST_NIGHT, had + 4)) ? { start, end } : undefined;
+}
+
+/**
+ * The day of a start picked for hours that are offered (WCW-251): 0:30 for an evening that is free until 6:00 is
+ * after midnight, not the night before. One a little before the offered hours stays on their day, unless it is over
+ * by `now` and still ahead on the next one, or it is in the small hours: a day that is free from 6:00 to 6:00 ends
+ * with them (WCW-253).
+ * `at`: the start that was suggested, which can lie well inside them.
+ */
+export function dayInside(w: { start: number; end: number }, from: string, at = w.start, now = 0): string {
+  const iso = isoFromMs(at), next = addDays(iso, 1), first = atLocal(iso, from);
+  return (w.start - first > 6 * 3_600_000 || first < (from < "06:00" ? w.start : Math.min(now, w.start))) && atLocal(next, from) < w.end ? next : iso;
+}
+
+/** An end no plan can have: at or before its start, unless it is the small hours after it. The same for every plan form (WCW-251). */
+export const endsTooEarly = (from: string, to: string) => to <= from && (from < "06:00" || to >= "06:00");
+
 /** Dates follow the app language (./i18n), in the phone's regional style when it matches. */
 const L = () => formatLocale();
 
@@ -103,6 +134,11 @@ export const fmtTimeRange = (a: number, b: number, short = false) => {
 };
 export const fmtDayShort = (ms: number) =>
   new Intl.DateTimeFormat(L(), { weekday: "short", day: "numeric", month: "short" }).format(ms);
+/** A time that runs past the night it starts in, so that its last hour alone reads like tonight's (WCW-252). */
+export const isPastNight = (a: number, b: number) => isoFromMs(a - 6 * 3_600_000) !== isoFromMs(b - 6 * 3_600_000 - 1);
+/** "Sun 22:00": an hour on another day, with the date once a weekday could be two. */
+export const fmtDayTime = (ms: number, from: number) =>
+  `${ms - from < 6 * 86_400_000 ? fmtWeekdayShort(isoFromMs(ms)) : fmtDayShort(ms)} ${fmtTime(ms)}`.replace(/ /g, "\u00a0");
 export const fmtDateLong = (iso: string) =>
   new Intl.DateTimeFormat(L(), { weekday: "long", day: "numeric", month: "long" }).format(parseISODate(iso));
 /** "Wednesday 23 Dec": a day as a title, short enough to share its line with a button (WCW-220). */
@@ -120,6 +156,9 @@ export const fmtDateShort = (iso: string) =>
 /** "14 Mar", and "14 Mar 2028" when it isn't this year: a date months or years away (WCW-224). */
 export const fmtFarDate = (iso: string, today: string) =>
   new Intl.DateTimeFormat(L(), { day: "numeric", month: "short", ...(iso.slice(0, 4) === today.slice(0, 4) ? {} : { year: "numeric" }) }).format(parseISODate(iso));
+/** "31 March 2027": a date where the year matters, like the end of an offer. */
+export const fmtDateWithYear = (iso: string) =>
+  new Intl.DateTimeFormat(L(), { day: "numeric", month: "long", year: "numeric" }).format(parseISODate(iso));
 /** "Sat": a day within the coming week. */
 export const fmtWeekdayShort = (iso: string) =>
   new Intl.DateTimeFormat(L(), { weekday: "short" }).format(parseISODate(iso));

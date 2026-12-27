@@ -11,41 +11,20 @@ import { VStack } from "@astryxdesign/core/VStack";
 import { useEffect, useState, type CSSProperties } from "react";
 import { ProOffer } from "@/components/app/ProOffer";
 import { PaymentProblems } from "@/components/app/PaymentProblem";
-import { ProTrialCard } from "@/components/app/ProExperiment";
-import { ProTrialTimeline } from "@/components/app/ProTrialTimeline";
+import { ProFreeWeek, ProPitch, ProStart } from "@/components/app/ProHero";
 import { useBillingSession } from "@/lib/cloud/billingSession";
 import { glyph } from "@/components/ui/glyph";
 import { ME, useAppState } from "@/lib/store";
 import { spaceLabelById } from "@/lib/spaceName";
 import { PLAN_LIMITS } from "@/lib/domain/entitlements";
 import { haptic, prefersReducedMotion } from "@/lib/prefs";
-import { msg, tr, trc, trn } from "@/lib/i18n";
+import { activeLang, tr, trc, trn } from "@/lib/i18n";
+import { visitorCurrency, type BillingCurrency } from "@/lib/billing";
+import { freeIncludes, proIncludes } from "@/lib/proList";
 import { ProStatusLine } from "@/components/app/ProStatusLine";
 import { Button } from "@astryxdesign/core/Button";
 import { giftsOn } from "@/lib/gift";
 import "./pro-compare.css";
-
-// Only what is built and enforced on the server is listed as included (WCW-010).
-// English keys (msg), shown through tr() so the list follows the app language (WCW-099).
-const included = () => [
-  tr("Up to {pro} people in the space (Free: up to {free})", { pro: PLAN_LIMITS.pro.membersPerSharedSpace, free: PLAN_LIMITS.free.membersPerSharedSpace }),
-  ...[
-    msg("Doesn’t count toward your 2 free shared spaces"),
-    msg("Day by day: the hour you’re all free, nights included"),
-    msg("To-dos with a time, place, notes or just for you"),
-    msg("A shared monthly budget that updates live"),
-    msg("Arrange Today your way"),
-    msg("Ten more profile pictures, printed in gold"),
-    msg("More alerts: to-dos, long-term reminders, free together, shopping, your own quiet hours"),
-    msg("Everyone in the space benefits, not just you"),
-  ].map((t) => tr(t)),
-];
-// What every shared space keeps on Free (same promise as the billing note in ProOffer).
-const onFree = () => [
-  tr("Up to {n} people in a shared space", { n: PLAN_LIMITS.free.membersPerSharedSpace }),
-  ...[msg("Find time, polls and plans"), msg("Shopping, to-dos and splitting costs"), msg("Your personal space, always free")].map((t) => tr(t)),
-];
-const planned = () => [msg("Advanced shift patterns and availability rules"), msg("Meal plans and pantry"), msg("Detailed budgets and exports")].map((t) => tr(t));
 
 type View = "pro" | "free";
 /** How long the Pro rows take to fall off before Free's rows replace them (matches pro-compare.css). */
@@ -95,14 +74,17 @@ function useConfirmPoll(): { key: number; waitingFor: string | null } {
   return { key, waitingFor };
 }
 
-/** The space the trial card offers: the one "See Pro" came from, else the first the person can upgrade. */
-function useTrialCandidate(spaces: { id: string; name: string }[] | undefined) {
-  const [wanted, setWanted] = useState<string | null>(null);
+/**
+ * The space this page is about: the one "See Pro" came from, or the one picked here. Null while a person
+ * with several spaces hasn't said which (WCW-252: the first by the alphabet was paid for).
+ */
+function usePickedSpace(): [string | null, (id: string) => void] {
+  const [picked, setPicked] = useState<string | null>(null);
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- read once after hydration (static export has no request)
-    setWanted(new URLSearchParams(window.location.search).get("space"));
+    setPicked(new URLSearchParams(window.location.search).get("space"));
   }, []);
-  return spaces?.find((s) => s.id === wanted) ?? spaces?.[0] ?? null;
+  return [picked, setPicked];
 }
 
 export function ProContent() {
@@ -122,64 +104,84 @@ export function ProContent() {
     const t = window.setTimeout(() => setRetry((r) => r + 1), 2000);
     return () => window.clearTimeout(t);
   }, [notListed, retry]);
-  const trialSpace = useTrialCandidate(billing.session?.upgradableSpaces ?? owned);
+  const [picked, setPicked] = usePickedSpace();
+  const spaces = (billing.session?.upgradableSpaces ?? owned ?? []).map((x) => ({ id: x.id, name: spaceLabelById(s?.spaces, x) }));
+  // The free week costs nothing, so it starts from the space on screen; paying asks which one (ProOffer).
+  const space = spaces.find((x) => x.id === picked) ?? spaces.find((x) => x.id === s?.activeSpaceId) ?? spaces[0] ?? null;
+  // Somebody else runs the shared space: the one open in the app, else the first.
+  const others = billing.session?.memberSpaces ?? [];
+  const other = others.find((x) => x.id === (picked ?? s?.activeSpaceId)) ?? others[0];
+  const member = other ? { id: other.id, name: spaceLabelById(s?.spaces, other) } : null;
+  // WCW-D89/D96: Kč for Czech, € in the rest of the EU, $ elsewhere. One for the whole page.
+  const [currency, setCurrency] = useState<BillingCurrency>(() => visitorCurrency(activeLang()));
   const compare = useCompare();
-  const rows = compare.shown === "pro" ? included() : onFree();
-  const confirmed = poll.waitingFor !== null && billing.proSpaces.some((s) => !poll.waitingFor || s.id === poll.waitingFor);
+  const rows = compare.shown === "pro" ? proIncludes() : freeIncludes();
+  const confirmed = poll.waitingFor !== null && billing.proSpaces.some((x) => !poll.waitingFor || x.id === poll.waitingFor);
+  // Just paid, and Stripe's word isn't here yet: the page says so first and sells nothing (WCW-252).
+  const waiting = poll.waitingFor !== null && !confirmed;
+  // Everything this person runs has Pro: nothing to offer, so the page is about what they have.
+  const has = billing.proSpaces.length > 0;
+  const selling = !waiting && (!has || !!space);
   return (
-    <VStack gap={5}>
-      <VStack gap={2} hAlign="center">
-        <img src="/brand/icon.svg" alt="" width={64} height={64} />
-        <Heading level={1} type="display-3" justify="center">WeCanWhen Pro</Heading>
-        <Text color="secondary" justify="center">{tr("More room for your people.")}</Text>
-      </VStack>
+    <VStack gap={6}>
       {/* A failed renewal comes first for the person who pays (WCW-D117). */}
       <PaymentProblems />
-      <Banner status="info" title={tr("Pay for one space, not per person")} description={tr("Pro applies to one shared space you choose, and everyone in it benefits.")} />
-      <HStack gap={3} vAlign="center" justify="between">
-        <Text type="label">{compare.shown === "pro" ? tr("Included") : tr("On Free")}</Text>
-        <SegmentedControl label={tr("Compare plans")} value={compare.view} onChange={(v) => compare.pick(v as View)}>
-          <SegmentedControlItem value="pro" label="Pro" />
-          <SegmentedControlItem value="free" label={trc("plan", "Free")} />
-        </SegmentedControl>
-      </HStack>
-      <div className="pro-compare" data-falling={compare.falling || undefined} data-moved={compare.moved || undefined}>
-        <Card padding={0}>
-          <List hasDividers>
-            {rows.map((b, i) => (
-              <ListItem
-                key={`${compare.shown}-${b}`}
-                className="pro-compare-row"
-                style={{ "--i": i } as CSSProperties}
-                startContent={<Icon icon={glyph("checkCircle")} color="success" />}
-                label={<Text textWrap="pretty">{b}</Text>}
-              />
-            ))}
-          </List>
-        </Card>
-      </div>
-      {compare.shown === "free" && (
-        <Text type="supporting" color="secondary" textWrap="pretty" aria-live="polite">
-          {trn(included().length, "{n} Pro feature stays behind on Free. Switch back to Pro to see it.", "{n} Pro features stay behind on Free. Switch back to Pro to see them.")}
-        </Text>
+      {waiting && <Banner status="success" title={tr("Thanks! Stripe has your payment.")} description={tr("Pro switches on as soon as Stripe confirms it, usually within a minute. You will get a receipt by email.")} />}
+      {has && (
+        <VStack gap={3}>
+          <Banner
+            status="success"
+            title={confirmed ? tr("Pro is on") : tr("You have Pro")}
+            description={
+              billing.proSpaces.length > 1
+                ? tr("Pro is on in {spaces}. Everyone in these spaces can now add up to {n} people.", { spaces: billing.proSpaces.map((x) => spaceLabelById(s?.spaces, x)).join(", "), n: PLAN_LIMITS.pro.membersPerSharedSpace })
+                : tr("Pro is on in {spaces}. Everyone in it can now add up to {n} people.", { spaces: billing.proSpaces.map((x) => spaceLabelById(s?.spaces, x)).join(", "), n: PLAN_LIMITS.pro.membersPerSharedSpace })
+            }
+          />
+          {billing.proSpaces.map((x) => <ProStatusLine key={x.id} spaceId={x.id} spaceName={spaceLabelById(s?.spaces, x)} />)}
+        </VStack>
       )}
-      <Text type="supporting" color="secondary">{tr("Planned for Pro later: {list}.", { list: planned().join(" · ") })}</Text>
-      {billing.proSpaces.length > 0 && (
-        <Banner
-          status="success"
-          title={confirmed ? tr("Pro is on") : tr("You have Pro")}
-          description={
-            billing.proSpaces.length > 1
-              ? tr("Pro is on in {spaces}. Everyone in these spaces can now add up to {n} people.", { spaces: billing.proSpaces.map((x) => spaceLabelById(s?.spaces, x)).join(", "), n: PLAN_LIMITS.pro.membersPerSharedSpace })
-              : tr("Pro is on in {spaces}. Everyone in it can now add up to {n} people.", { spaces: billing.proSpaces.map((x) => spaceLabelById(s?.spaces, x)).join(", "), n: PLAN_LIMITS.pro.membersPerSharedSpace })
-          }
-        />
+      {selling ? (
+        <>
+          <ProPitch />
+          {billing.error ? <Banner status="error" title={billing.error} /> : <ProStart ready={billing.ready} signedIn={billing.signedIn} space={space} spaces={spaces} member={member} named={has} onSpace={setPicked} currency={currency} />}
+          {space && <ProFreeWeek space={space} />}
+        </>
+      ) : (
+        <Heading level={1} type="display-3">WeCanWhen Pro</Heading>
       )}
-      {billing.proSpaces.map((x) => <ProStatusLine key={x.id} spaceId={x.id} spaceName={spaceLabelById(s?.spaces, x)} />)}
-      {billing.error && <Banner status="error" title={billing.error} />}
-      {trialSpace && <ProTrialCard spaceId={trialSpace.id} spaceName={spaceLabelById(s?.spaces, trialSpace)} />}
-      {trialSpace && <ProTrialTimeline spaceId={trialSpace.id} spaceName={spaceLabelById(s?.spaces, trialSpace)} />}
-      <ProOffer session={billing.session} signedIn={billing.signedIn} />
+
+      <VStack gap={3}>
+        <HStack gap={3} vAlign="center" justify="between" wrap="wrap">
+          <Heading level={2}>{compare.shown === "pro" ? tr("What Pro adds") : tr("On Free")}</Heading>
+          <SegmentedControl label={tr("Compare plans")} value={compare.view} onChange={(v) => compare.pick(v as View)}>
+            <SegmentedControlItem value="pro" label="Pro" />
+            <SegmentedControlItem value="free" label={trc("plan", "Free")} />
+          </SegmentedControl>
+        </HStack>
+        <div className="pro-compare" data-falling={compare.falling || undefined} data-moved={compare.moved || undefined}>
+          <Card padding={0}>
+            <List hasDividers>
+              {rows.map((b, i) => (
+                <ListItem
+                  key={`${compare.shown}-${b}`}
+                  className="pro-compare-row"
+                  style={{ "--i": i } as CSSProperties}
+                  startContent={<Icon icon={glyph("checkCircle")} color="success" />}
+                  label={<Text textWrap="pretty">{b}</Text>}
+                />
+              ))}
+            </List>
+          </Card>
+        </div>
+        {compare.shown === "free" && (
+          <Text type="supporting" color="secondary" textWrap="pretty" aria-live="polite">
+            {trn(proIncludes().length, "{n} Pro feature stays behind on Free. Switch back to Pro to see it.", "{n} Pro features stay behind on Free. Switch back to Pro to see them.")}
+          </Text>
+        )}
+      </VStack>
+
+      <ProOffer session={billing.session} signedIn={billing.signedIn} selling={selling} picked={picked} onPick={setPicked} currency={currency} onCurrency={setCurrency} />
       {/* Gift Pro (WCW-165): off until NEXT_PUBLIC_GIFTS=true after Plamen's OK. */}
       {giftsOn() && <Button variant="ghost" width="100%" label={tr("Give Pro as a gift")} href="/app/gift" />}
     </VStack>

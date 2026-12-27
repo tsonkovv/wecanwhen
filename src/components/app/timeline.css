@@ -23,6 +23,8 @@
   .tl-days { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 2px; }
   .tl-days .weekday { min-height: 56px; }
 
+  /* A free time and who is free around it: the button goes under them where the two don't fit side by side (320 px, long translations) (WCW-252). */
+  .tl-gap > :first-child { flex: 1 1 11rem; min-inline-size: 0; }
   .tl-locked { display: grid; gap: 12px; }
   .tl-sample { opacity: .55; filter: saturate(.7); }
   .tl-sample .tl-who { height: 10px; border-radius: 5px; background: var(--color-background-muted); }

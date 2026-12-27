@@ -54,9 +54,13 @@ async function aNewStamp(b, opts, tag) {
   ok(await ticket.locator('[data-now]').getAttribute('data-mark') === 'logged' && /3 days in a row/.test(await says(ticket)), `${tag}: ticking a to-do off logs the day`);
   ok(/New stamp/.test(await says(ticket)), `${tag}: the third day brings a stamp, said on the ticket`);
   await p.waitForTimeout(300);
+  // The ticket stands under your days (WCW-250): the stamp waits until you see it.
+  ok(await p.evaluate(() => window.__bursts) === 0, `${tag}: nothing is celebrated out of view`);
+  await ticket.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+  await p.waitForTimeout(500);
   ok(await p.evaluate(() => window.__bursts) === (calm ? 0 : 1), `${tag}: ${calm ? 'nothing flies with less motion' : 'celebrated once'}`);
   ok((await kept(p)).includes('2026-12-24'), `${tag}: the day is kept on the device`);
-  if (SHOTS) { await p.waitForTimeout(1500); await p.evaluate(() => scrollTo(0, 0)); await p.screenshot({ path: `${SHOTS}/log-streak-${tag}.png` }); }
+  if (SHOTS) { await p.waitForTimeout(1500); await p.screenshot({ path: `${SHOTS}/log-streak-${tag}.png` }); }
 
   await tapTicket(ticket);
   const sheet = p.getByTestId('log-sheet');
@@ -149,8 +153,19 @@ async function firstDay(b) {
   await p.getByRole('dialog').getByRole('textbox').first().fill('Book dentist');
   await p.getByRole('dialog').getByRole('button', { name: /^Add task/ }).tap();
   await p.goto(B + '/app');
+  await p.waitForSelector('main .today-widget');
+  await p.waitForTimeout(700);
+  const days = await p.evaluate(() => JSON.parse(localStorage.getItem('wcw-log-v1'))['']?.days ?? []);
+  ok(days.length === 1 && await p.getByTestId('log-streak').count() === 0, 'the first thing you add starts it, and one day is no row yet (WCW-252)');
+  await p.evaluate(() => {
+    const log = JSON.parse(localStorage.getItem('wcw-log-v1'));
+    const [y, m, d] = log[''].days[0].split('-').map(Number);
+    log[''].days.unshift(new Date(Date.UTC(y, m - 1, d - 1)).toISOString().slice(0, 10));
+    localStorage.setItem('wcw-log-v1', JSON.stringify(log));
+  });
+  await p.reload();
   await p.getByTestId('log-streak').waitFor();
-  ok(/1 day in a row/.test(await says(p.getByTestId('log-streak'))), 'the first thing you add starts it');
+  ok(/2 days in a row/.test(await says(p.getByTestId('log-streak'))), 'the second day in a row shows it');
   await p.context().close();
 }
 

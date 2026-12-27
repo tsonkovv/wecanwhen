@@ -3,7 +3,6 @@ import { useEffect, useLayoutEffect, useState, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useAccount } from "@/lib/cloud/auth";
 import { takeReturnToPro } from "@/lib/planIntent";
-import { proHref } from "@/lib/domain/planIntent";
 import { getState, useAppState } from "@/lib/store";
 import { clearSetupPending, inSetup, setupPending } from "./setupFlag";
 import { growFromSetup } from "./setupGrow";
@@ -89,14 +88,14 @@ export function AppGate({ children }: { children: ReactNode }) {
   return <><GrowIn /><IntentReturn />{children}</>;
 }
 
-/** Signed in after "Sign in to get Pro": back to the Pro page with the plan they picked (WCW-184). */
+/** Signed in from the Pro page: back to it, with the plan they picked (WCW-184). */
 function IntentReturn() {
   const { session } = useAccount();
   const router = useRouter();
   useEffect(() => {
     if (!session) return;
-    const plan = takeReturnToPro();
-    if (plan) router.replace(proHref(plan));
+    const back = takeReturnToPro();
+    if (back) router.replace(back);
   }, [session, router]);
   return null;
 }

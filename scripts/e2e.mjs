@@ -21,6 +21,7 @@
  *      e2e/sample-templates.cjs  WCW-204: example overlap, From my rota templates, ideas search (EN + CS, 320 px, dark)
  *      e2e/keep-overlap.cjs  Keep it in WeCanWhen keeps the result's overlap and best bet in Find time (sender + partner, EN + CS)
  *      e2e/share-lang.cjs    WCW-211: links and previews in the sender's language (/cs/t …), offline and 404 pages in Czech
+ *      e2e/yours.cjs         WCW-252: an answered link opens to its answer, one dark button at a time, kept again in the same space, its hours and idea carried on
  *   6. e2e/guide.cjs   first-run tour and What's new: spotlight, skip, replay, updates, 320 px in five languages
  *   7. e2e/settings.cjs Settings: accent, text size, motion, clock, week start, features, start screen
  *      e2e/you.cjs      WCW-223: Today's Settings button, your circle, one group per screen, Costs off takes the Budget tab along
@@ -28,6 +29,7 @@
  *   8. e2e/fill.cjs     Fast availability entry: copy a day, repeat last week, import button, shift patterns, /shifts, /promise
  *      e2e/calendar-import.cjs  Calendar import v1: .ics/.csv preview, nothing saved before Keep, privacy, re-import, delete, errors, EN/CS phone+desktop
  *   9. e2e/whosin.cjs   Who's in on a plan: going/maybe/can't, cost split between the people going
+ *      e2e/who-is-here.cjs  WCW-252: a typed name hasn't joined: Today waits with what needs two; days, votes and answers of somebody with an account are theirs (320 px in five languages)
  *      e2e/poll-card.cjs  Decided polls: Share the result, card preview, Light/Dark, initials, share sheet
  *      e2e/receipt.cjs  WCW-228: a split bill as a small receipt: Share right after adding, the slip on the cost, a whole space evened out, 320 px in five languages
  *      e2e/split.cjs    WCW-244: a bill split while nobody else is in the space: a name typed with the cost, its receipt, one Undo; what a personal space says; 320 px in five languages
@@ -37,6 +39,7 @@
  *      e2e/today-empty.cjs  Empty Today sections: one row to type into, Return adds, Undo
  *      e2e/kept.cjs     Did it happen? after a shared plan: kept count, no guilt + new time
  *      e2e/sunday.cjs   Sunday minute: opt-in on a Sunday, pick one plan, steps aside once there is one
+ *      e2e/agreed.cjs   WCW-252: a time that is offered works for everybody, and an agreed one never changes quietly: busy hours before saving, the clash card, a moved plan's answers, a swapped shift, the saved rota
  *      e2e/loop.cjs     Roadmap Batch A: countdown to together, a plan a shift killed moves to the new best bet, a rota that keeps going
  *      e2e/rested.cjs   Roadmap B1: sleep after a night shift never offered (Today, Find time); Pro golden hour
  *      e2e/recap.cjs    Roadmap C1: last month together on Today in the first week, share picture, no names
@@ -57,14 +60,14 @@
  *  17. e2e/hold-menu.cjs Press and hold for an item's menu, three-dot button; tap, swipe and scroll unchanged
  *  18. e2e/swipe-rule.cjs One swipe rule on every list: right to left deletes, left to right Edit and More
  *  19. e2e/language.cjs  App languages: Settings → Language, no English flash on reload, Cyrillic font
- *  20. e2e/tab-bar.cjs   Tab bar: the tab you are on opens to show its name, fits at 320 px in every language
+ *  20. e2e/tab-bar.cjs   Tab bar: every tab shows its name, the highlight slides to the open one, fits at 320 px in every language
  *      e2e/install-demo.cjs Home Screen install, played: on the landing and in the app; steps, taps, reduced motion, 320 px
  *      e2e/install-aha.cjs  WCW-205: Home Screen only after an overlap/kept plan, each browser its own steps, Not now, offline Today (EN/CS)
  *  21. e2e/tips.cjs      Tips for hidden features: shown once beside the thing, tried counts, Tips page
  *      e2e/help.cjs      WCW-206: Help by topic, search EN/CS (accents ignored), support email, Download this space (390/320 dark/desktop)
  *      e2e/meals.cjs     WeCanEat beta (WCW-212) stays hidden in a normal build; the beta itself runs in scripts/e2e-meals.mjs
- *      e2e/booked.cjs    WCW-247: booked time isn't offered again, passed time can't be picked, marks survive a look at another range, + starts on the day in view (5 languages at 320 px)
- *      e2e/recover.cjs   WCW-248: a copied link isn't called sent, no time together leads on to next week or your own times, a poll is closed knowingly and opened again (5 languages at 320 px)
+ *      e2e/booked.cjs    WCW-247: booked time isn't offered again, passed time can't be picked, marks survive a look at another range, + starts on the day in view; WCW-251: screens left open follow the clock, ticks and the next time together follow the calendar (5 languages at 320 px)
+ *      e2e/recover.cjs   WCW-248: a copied link isn't called sent, no time together leads on to next week or your own times, a poll is closed knowingly and opened again; WCW-251: a link works until its last time, an unsent answer is one step back, two links of a day are two (5 languages at 320 px)
  *      e2e/small-phone.cjs  WCW-249: every shift in view on Paint your days, the name before the ideas and pinned column heads on /t, dates on the quick answers, a kept week that knows what it is for, the week over New Year (5 languages at 320 px)
  * GitHub runs them in parts side by side (WCW-232): E2E_PART="2/3" runs the second of three (scripts/lib/parts.mjs).
  * With --list it only names the suites it would run.
@@ -126,6 +129,7 @@ failed += (await run("e2e/recipient.cjs")) ? 1 : 0;
 failed += (await run("e2e/sample-templates.cjs")) ? 1 : 0;
 failed += (await run("e2e/keep-overlap.cjs")) ? 1 : 0;
 failed += (await run("e2e/share-lang.cjs")) ? 1 : 0;
+failed += (await run("e2e/yours.cjs")) ? 1 : 0;
 console.log("\n▶ Booked and passed time, nothing marked is lost, the day in view");
 failed += (await run("e2e/booked.cjs")) ? 1 : 0;
 failed += (await run("e2e/recover.cjs")) ? 1 : 0;
@@ -146,6 +150,7 @@ failed += (await run("e2e/receipt.cjs")) ? 1 : 0;
 failed += (await run("e2e/split.cjs")) ? 1 : 0;
 console.log("\n▶ Who’s in on plans");
 failed += (await run("e2e/whosin.cjs")) ? 1 : 0;
+failed += (await run("e2e/who-is-here.cjs")) ? 1 : 0;
 console.log("\n▶ Notifications");
 failed += (await run("e2e/notify.cjs")) ? 1 : 0;
 console.log("\n▶ Paint shifts");
@@ -156,6 +161,7 @@ console.log("\n▶ Today empty states");
 failed += (await run("e2e/today-empty.cjs")) ? 1 : 0;
 failed += (await run("e2e/kept.cjs")) ? 1 : 0;
 failed += (await run("e2e/sunday.cjs")) ? 1 : 0;
+failed += (await run("e2e/agreed.cjs")) ? 1 : 0;
 failed += (await run("e2e/loop.cjs")) ? 1 : 0;
 failed += (await run("e2e/rested.cjs")) ? 1 : 0;
 failed += (await run("e2e/recap.cjs")) ? 1 : 0;
@@ -186,7 +192,7 @@ console.log("\n▶ One swipe rule on every list");
 failed += (await run("e2e/swipe-rule.cjs")) ? 1 : 0;
 console.log("\n▶ App languages");
 failed += (await run("e2e/language.cjs")) ? 1 : 0;
-console.log("\n▶ Tab bar with expanding labels");
+console.log("\n▶ Tab bar with a name under every icon");
 failed += (await run("e2e/tab-bar.cjs")) ? 1 : 0;
 console.log("\n▶ Tips for hidden features");
 failed += (await run("e2e/tips.cjs")) ? 1 : 0;

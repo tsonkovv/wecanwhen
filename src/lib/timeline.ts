@@ -1,6 +1,5 @@
-import { findCandidateWindows } from "./domain/availability";
 import { addDays, atLocal } from "./dates";
-import { participantsFor } from "./plan";
+import { freeOf, nextQuarter, sharedWindows } from "./plan";
 import { hasPro, PRO_PREVIEW } from "./pro";
 import { inScope, ME, type Space, type State } from "./store";
 
@@ -51,17 +50,23 @@ export function segsOf(entries: { start: number; end: number; status: string; la
 }
 
 /**
- * Stretches where every person has said free for at least `minMs`, on the track of `day`.
- * Past time is left out: a gap that already started begins now.
+ * Stretches where every person can give at least `minMs`, on the track of `day`: the same times the free list has.
+ * Past time is left out: a gap that already started begins with the next quarter hour, as there.
  */
 export function gapsTogether(s: State, space: Space, day: string, minMs: number, now = Date.now()): Gap[] {
   const { start, end } = trackBounds(day);
-  const rangeStart = Math.max(start, now);
+  const rangeStart = Math.max(start, nextQuarter(now));
   if (space.members.length < 2 || rangeStart >= end) return [];
-  return findCandidateWindows(participantsFor(s, space), { rangeStart, rangeEnd: end, minDurationMs: minMs, includePossible: false })
-    .filter((w) => w.kind === "confirmed")
-    .map(({ start: a, end: b }) => ({ start: a, end: b }))
-    .sort((a, b) => a.start - b.start);
+  return sharedWindows(s, space, { from: rangeStart, to: end, minMs }).map(({ start: a, end: b }) => ({ start: a, end: b }));
+}
+
+/** Why a gap works (WCW-252): each person's own free stretch around it that day, you first. */
+export function whyFree(s: State, space: Space, day: string, gap: Gap): (Gap & { memberId: string })[] {
+  const { start, end } = trackBounds(day);
+  return [...space.members].sort((a, b) => Number(b.id === ME) - Number(a.id === ME)).flatMap((m) => {
+    const own = freeOf(s, space, m.id, start, end).find((w) => w.start <= gap.start && w.end >= gap.end);
+    return own ? [{ memberId: m.id, start: own.start, end: own.end }] : [];
+  });
 }
 
 export function dayTimeline(s: State, space: Space, day: string): { start: number; end: number; rows: Row[] } {

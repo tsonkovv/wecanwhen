@@ -35,6 +35,9 @@ const SHIFT: Record<string, Shift> = {
   O: { kind: "off", from: "", to: "" },
 };
 
+/** Are these the hours of a shift in one of the rotas below? */
+export const isRotaShift = (from: string, to: string) => Object.values(SHIFT).some((x) => x.kind !== "off" && x.from === from && x.to === to);
+
 export const ROTATIONS: Rotation[] = [
   { id: "4on4off-day", label: msg("4 on, 4 off (days)"), hint: msg("12 h days 07–19, then 4 off"), cycle: "DDDDOOOO" },
   { id: "4on4off-night", label: msg("4 on, 4 off (nights)"), hint: msg("12 h nights 19–07, then 4 off"), cycle: "NNNNOOOO" },

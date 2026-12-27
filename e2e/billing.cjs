@@ -49,8 +49,9 @@ const json = (route, body, status = 200) => route.fulfill({ status, contentType:
       counts.push(JSON.parse(route.request().postData()));
       return json(route, null);
     }
-    if (u.pathname.endsWith('/rpc/billing_founding_status') && foundingOn) {
-      return json(route, { ends: '2027-03-31', annual_sold: 0, annual_cap: 1000, annual_open: false, lifetime_sold: 3, lifetime_cap: 300, lifetime_open: true, lifetime_early_cap: 100 });
+    if (u.pathname.endsWith('/rpc/billing_founding_status')) {
+      // Every founding place of the year taken; lifetime opens for the second half of the walk.
+      return json(route, { ends: '2027-03-31', annual_sold: 1000, annual_cap: 1000, annual_open: false, lifetime_sold: 3, lifetime_cap: 300, lifetime_open: foundingOn, lifetime_early_cap: 100 });
     }
     if (u.pathname.endsWith('/rpc/space_billing_status')) {
       const id = JSON.parse(route.request().postData()).p_space;
@@ -210,6 +211,22 @@ const json = (route, body, status = 200) => route.fulfill({ status, contentType:
   await p.getByRole('button', { name: /Continue to payment/ }).click();
   await p.waitForURL('https://checkout.stripe.com/**', { timeout: 10000 });
   ok(checkoutBodies.at(-1).body.space_id === CLIMB, 'checkout asks for the second space, not the one already on Pro');
+
+  // WCW-252: two spaces without Pro. Pro can't move afterwards, so the page asks which one before anybody pays.
+  homePro = false;
+  await p.goto(B + '/app/pro', { waitUntil: 'networkidle' });
+  const first = p.getByRole('button', { name: 'Pick a space first' });
+  await first.waitFor({ timeout: 10000 });
+  ok(await first.isDisabled() && await p.getByRole('button', { name: /Continue to payment/ }).count() === 0, 'two spaces: nothing to pay before one is picked');
+  await p.goto(B + `/app/pro?space=${CLIMB}`, { waitUntil: 'networkidle' });
+  await p.getByRole('button', { name: /Continue to payment/ }).waitFor({ timeout: 10000 });
+  ok(/Everyone in Climbing gets Pro/.test(await p.locator('#checkout-summary').innerText()), 'coming from a space, that one is picked and named');
+
+  // Everything this person runs has Pro: the page is about what they have.
+  climbRun = false; homePro = true;
+  await p.goto(B + '/app/pro', { waitUntil: 'networkidle' });
+  await p.getByTestId('pro-status-line').waitFor({ timeout: 10000 });
+  ok(await p.locator('#pro-plans').count() === 0 && await p.locator('#checkout-summary').count() === 0 && await p.getByRole('button', { name: 'Manage billing' }).count() === 1, 'nothing left to buy: no plans, one Manage billing');
 
   ok(errors.length === 0, 'no JavaScript errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
   await b.close();

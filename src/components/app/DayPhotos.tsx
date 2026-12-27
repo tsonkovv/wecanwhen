@@ -104,7 +104,7 @@ export function DayPhotos({ s }: { s: State }) {
             <VStack gap={1}>
               <Text weight="semibold">{tr("One photo a day, from each of you")}</Text>
               <Text color="secondary">{sharedInScope.length === 1
-                ? tr("The cat on the windowsill goes here instead of the group chat. Sign in to share with {space}.", { space: sharedInScope[0].name })
+                ? tr("The cat on the windowsill goes here instead of the group chat. Sign in to share with {space}.", { space: spaceLabel(sharedInScope[0]) })
                 : tr("The cat on the windowsill goes here instead of the group chat. Sign in to share with your spaces.")}</Text>
               <HStack><Button variant="secondary" label={tr("Sign in")} href="/app/you" /></HStack>
             </VStack>
@@ -380,7 +380,7 @@ function ShareSheet({ s, draft, spaceIds: open, onClosed }: { s: State; draft: {
         )}
         <TextInput label={tr("A few words")} isOptional value={caption} onChange={(v) => setCaption(v.slice(0, CAPTION_MAX))} placeholder={tr("Morning, from the windowsill")} />
         <Text type="supporting" color="secondary">
-          {tr("Everyone in {space} sees it for 30 days. Location and camera details are removed on your phone before it’s sent.", { space: sp?.name ?? tr("this space") })}
+          {tr("Everyone in {space} sees it for 30 days. Location and camera details are removed on your phone before it’s sent.", { space: sp ? spaceLabel(sp) : tr("this space") })}
         </Text>
         {err && <FieldStatus type="error" variant="detached" message={err} />}
         <DoneButton
@@ -400,7 +400,7 @@ function ShareSheet({ s, draft, spaceIds: open, onClosed }: { s: State; draft: {
               // The button says it's done (T-060), then the print develops in the toast (WCW-100).
               setShared(true);
               await holdDone();
-              toast({ body: withMark("photo", tr("Shared with {space}.", { space: sp?.name ?? tr("your space") })) });
+              toast({ body: withMark("photo", tr("Shared with {space}.", { space: sp ? spaceLabel(sp) : tr("your space") })) });
               onClose();
             } catch (e) {
               setErr(errText(e));

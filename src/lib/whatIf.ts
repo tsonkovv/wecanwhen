@@ -53,9 +53,15 @@ const merged = (spans: Span[]) =>
     return out;
   }, []);
 
-/** Everyone-free time in the week around the change (the day before through 6 days after). */
+/**
+ * Everyone-free time in the week around the change (the day before through 6 days after). A plan in
+ * this space is time together too, so it stays in: a shift over a booked dinner costs that evening (WCW-251).
+ */
 function together(s: State, space: Space, from: string, minHours: number, now: number): Span[] {
-  return merged(weekPlan(s, space, from, minHours, undefined, now).flatMap((d) => d.windows.filter((w) => w.kind === "confirmed")));
+  const events = s.events.filter((e) => e.spaceId !== space.id);
+  // Whole stretches, put together again from their days: an hour left over at 6:00 is no change (WCW-253).
+  return merged(weekPlan({ ...s, events }, space, from, 0, undefined, now).flatMap((d) => d.windows.filter((w) => w.kind === "confirmed")))
+    .filter((w) => w.end - w.start >= minHours * 3_600_000);
 }
 
 /** Time together lost and gained if the change were made, at least `minHours` long, from now on. */

@@ -68,6 +68,14 @@ describe("install only after the aha (WCW-205)", () => {
     expect(shouldOfferInstall(s, { ...phone, browser: "desktop-chromium" })).toBe(false);
     expect(shouldOfferInstall(s, { ...phone, browser: "desktop-chromium", canPrompt: true })).toBe(true);
   });
+  it("on an iPhone waits for the account that carries a shared space over to the Home Screen (WCW-252)", () => {
+    const s = withAha(EMPTY_INSTALL, "2026-12-20");
+    for (const browser of ["ios-safari", "ios-chrome"] as const) {
+      expect(shouldOfferInstall(s, { ...phone, browser, onlyHere: true })).toBe(false);
+      expect(shouldOfferInstall(s, { ...phone, browser, onlyHere: false })).toBe(true);
+    }
+    expect(shouldOfferInstall(s, { ...phone, browser: "android-chrome", onlyHere: true })).toBe(true);
+  });
   it("Not now waits 14 days, and twice is final", () => {
     let s = withNotNow(withAha(EMPTY_INSTALL, "2026-12-01"), "2026-12-21");
     expect(shouldOfferInstall(s, { ...phone, today: "2027-01-03" })).toBe(false);

@@ -5,7 +5,8 @@
  * dedupe. Titles, descriptions, places, people, organisers, URLs, attachments and
  * calendar names never enter a block. No framework imports.
  */
-import { mergeIntervals, readIcs, type BusyInterval, type IcsReadResult, type IcsUnreadable } from "./icsImport";
+import { addDays, isoFromMs } from "../dates";
+import { mergeIntervals, readIcs, type BusyInterval, type IcsInstance, type IcsReadResult, type IcsUnreadable } from "./icsImport";
 import { readRotaCsv, shiftInterval, type RotaMapping, type RotaRead, type RotaUnreadable } from "./rotaCsv";
 
 export type ImportSource = "ics" | "csv";
@@ -59,10 +60,27 @@ export interface ImportPreview {
   truncated: boolean;
   /** Shown in the preview only; never stored. */
   calendarNames: string[];
+  /**
+   * The days of the window whose other hours may be called free (WCW-252). A calendar holds everything somebody has,
+   * so a day without an entry is free; a rota says nothing after its last row. Days with something that couldn't be
+   * read or was left out stay as they were.
+   */
+  freeDays: string[];
+  /** How many days those are that something was left out of. */
+  openDays: number;
+  /** The last day a rota speaks of (null for a calendar). */
+  lastDay: string | null;
 }
 
 const DAY = 86_400_000;
 const WEEK = 7 * DAY;
+
+/** The local days between two moments (the end isn't in it). */
+function daysOf(start: number, end: number): string[] {
+  const out: string[] = [];
+  for (let d = isoFromMs(start); d <= isoFromMs(end - 1); d = addDays(d, 1)) out.push(d);
+  return out;
+}
 
 /** FNV-1a, two seeds → 16 hex. One-way: the dedupe key can't be read back into a time or an event. */
 export function hashKey(s: string): string {
@@ -85,6 +103,8 @@ function summarise(
   raw: ImportBlock[],
   previous: ReadonlySet<string>,
   rest: Pick<ImportPreview, "unreadable" | "left" | "capped" | "unsupported" | "calendarNames">,
+  /** Days with something left out, and for a rota the days it speaks of. */
+  known: { open: string[]; days?: string[] },
 ): ImportPreview {
   // Dedupe: the same hash twice, then exact same start + end (two calendars with one meeting).
   const seen = new Set<string>();
@@ -112,6 +132,12 @@ function summarise(
     perWeek[i].hours += (b.end - b.start) / 3_600_000;
   }
   for (const w of perWeek) w.hours = Math.round(w.hours * 10) / 10;
+  // Cut at the limit, what comes after the last block that is kept isn't known either.
+  const inWindow = daysOf(windowStart, truncated ? blocks[blocks.length - 1].end : windowEndMs);
+  const open = new Set(known.open.filter((d) => inWindow.includes(d)));
+  const said = known.days && [...known.days].sort();
+  // A row whose date couldn't be read may be about any day the rota skips.
+  const isSaid = (d: string) => !said || (rest.unreadable.bad_date ? said.includes(d) : said.length > 0 && d >= said[0] && d <= said[said.length - 1]);
   const unreadableTotal = Object.values(rest.unreadable).reduce((a, n) => a + (n ?? 0), 0);
   return {
     source,
@@ -126,6 +152,9 @@ function summarise(
     alreadyImported,
     unreadableTotal,
     truncated,
+    freeDays: inWindow.filter((d) => isSaid(d) && !open.has(d)),
+    openDays: open.size,
+    lastDay: said?.length ? said[said.length - 1] : null,
     ...rest,
   };
 }
@@ -137,8 +166,11 @@ export function previewIcs(
 ): ImportPreview {
   const t = o.toggles ?? BUSY_ONLY;
   const r: IcsReadResult = readIcs(text, o.windowStart, o.windowEnd, { floating: o.zone });
+  const isKept = (i: IcsInstance) => (i.allDay ? t.allDay : i.show === "busy" || (i.show === "tentative" && t.tentative) || (i.show === "free" && t.free));
+  // An all-day entry (a holiday, a birthday) or a maybe that isn't counted as busy doesn't make the day free. An hour the calendar itself calls free does.
+  const open = [...r.unread, ...r.instances.filter((i) => !isKept(i) && (i.allDay || i.show === "tentative"))].flatMap((i) => daysOf(i.start, i.end));
   const raw: ImportBlock[] = r.instances
-    .filter((i) => (i.allDay ? t.allDay : i.show === "busy" || (i.show === "tentative" && t.tentative) || (i.show === "free" && t.free)))
+    .filter(isKept)
     .map((i) => ({ start: i.start, end: i.end, hash: hashKey(`ics|${i.key}`) }));
   return summarise("ics", o.weeks, o.windowStart, o.windowEnd, raw, o.previous ?? new Set(), {
     unreadable: { ...r.unreadable },
@@ -152,7 +184,7 @@ export function previewIcs(
     capped: r.capped,
     unsupported: r.unsupportedRepeats,
     calendarNames: r.calendarNames,
-  });
+  }, { open });
 }
 
 /** A CSV rota → preview, or the mapping question when something can't be told for sure. */
@@ -174,7 +206,7 @@ export function previewCsv(
     capped: 0,
     unsupported: 0,
     calendarNames: [],
-  });
+  }, { open: r.unread, days: r.days });
 }
 
 /** Busy intervals to keep: overlapping or touching blocks become one (a night shift stays one block). */

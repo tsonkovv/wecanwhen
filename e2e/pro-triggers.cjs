@@ -3,8 +3,8 @@
 // NEXT_PUBLIC_PRO_EXPERIMENT=true and the triggers on (the default).
 // Supabase is intercepted: no real project, account or payment is used; the
 // test stops before payment (it only reads the Pro page link).
-// Checks: no Pro sheet after setup or on a plain app open (aha only); the app's
-// aha event opens one offer naming the exact Pro action, with price, quoted
+// Checks: no Pro sheet after setup or on a plain app open (aha only); "It happened" on
+// Today, with a to-do on the screen, opens one offer naming the exact Pro action, with price, quoted
 // trial/cancel terms and a refunds link; the X works at once; one offer per
 // visit; dismiss and start are counted per trigger; a plans offer carries
 // from=<trigger>&plan=annual; the same trigger waits its cool-down; two Not now
@@ -21,10 +21,12 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
 const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
 const json = (route, body, status = 200) => route.fulfill({ status, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(body) });
 const DAY = 24 * 3600 * 1000;
+/** An English text of the app in the language of this run. */
+const say = (key) => (LANG === 'en' ? key : require(`../src/lib/i18n/messages/${LANG}.json`)[key]);
 
 const T = {
-  en: { kept: 'Kept. Want the next one sooner?', rota: 'Your rota is in', sunday: 'This week has a plan', limit: 'Home is full on Free', start: 'Start 7 free days', notNow: 'Not now', close: 'Close', refunds: 'How refunds work', seePro: 'See Pro', on: 'Pro is on in Home for 7 days' },
-  cs: { kept: 'Splněno. Chceš ten další dřív?', rota: 'Rozpis směn je uložený', sunday: 'This week has a plan', limit: 'Prostor Domov je ve Free plný', start: null, notNow: null, close: null, refunds: 'Jak funguje vracení peněz', seePro: null, on: null },
+  en: { happened: 'It happened', kept: 'Kept. Want the next one sooner?', rota: 'Your rota is in', sunday: 'This week has a plan', limit: 'Home is full on Free', start: 'Start 7 free days', notNow: 'Not now', close: 'Close', refunds: 'How refunds work', seePro: 'See Pro', on: 'Pro is on in Home for 7 days' },
+  cs: { happened: 'Vyšlo to', kept: 'Splněno. Chceš ten další dřív?', rota: 'Rozpis směn je uložený', sunday: 'This week has a plan', limit: 'Prostor Domov je ve Free plný', start: null, notNow: null, close: null, refunds: 'Jak funguje vracení peněz', seePro: null, on: null },
 }[LANG];
 
 (async () => {
@@ -50,10 +52,13 @@ const T = {
     spaces: [{ id: HOME, name: 'Home', kind: 'household', owner_id: U, created_at: '2026-12-14T10:00:00Z' }],
     space_members: [
       { id: PAT, space_id: HOME, user_id: U, display_name: 'Pat', role: 'owner' },
-      { id: '00000000-0000-4000-8000-0000000000d2', space_id: HOME, user_id: null, display_name: 'Sam', role: 'member' },
+      { id: '00000000-0000-4000-8000-0000000000d2', space_id: HOME, user_id: '00000000-0000-4000-8000-000000000002', display_name: 'Sam', role: 'member' }, // has joined: Pro waits for that (WCW-252)
     ],
-    // Pat has marked time: the first value came before any offer.
+    // Pat has marked time. That is not a time together yet: Pro waits for the first shared time or plan (WCW-252).
     availability: [{ id: '20000000-0000-4000-8000-000000000001', space_id: HOME, member_id: PAT, starts_at: soon.toISOString(), ends_at: new Date(soon.getTime() + 3 * 3600e3).toISOString(), status: 'free' }],
+    events: [],
+    // A to-do keeps its closed menu in the page: with one on Today no offer or reminder ever opened (WCW-252).
+    tasks: [{ id: '40000000-0000-4000-8000-000000000001', space_id: HOME, title: 'Water the plants', due_on: null, assignee_id: null, done: false, created_at: '2026-12-14T10:00:00Z' }],
   };
   const cors = { 'access-control-allow-origin': '*' };
   await ctx.route(`${SB}/**`, (route) => {
@@ -72,6 +77,7 @@ const T = {
     }
     if (pth === '/rest/v1/rpc/count_pro_step') { counted.push(JSON.parse(r.postData()).p_step); return json(route, null); }
     if (pth === '/rest/v1/rpc/space_billing_status') return json(route, { space_id: HOME, pro: false, member_cap: 4, seats_used: 2, is_sponsor: false, subscription: null });
+    if (pth === '/rest/v1/rpc/billing_founding_status') return json(route, { ends: '2027-03-31', annual_sold: 0, annual_cap: 1000, annual_open: true, lifetime_sold: 0, lifetime_cap: 300, lifetime_open: true, lifetime_early_cap: 100 });
     if (pth.startsWith('/rest/v1/rpc/')) return json(route, null);
     if (pth.startsWith('/rest/v1/')) {
       const table = pth.split('/').pop();
@@ -121,6 +127,17 @@ const T = {
   await settle();
   ok(await p.getByRole('dialog').count() === 0, 'aha only: no Pro sheet after setup or on a plain app open');
   ok(!counted.some((s) => /welcome|open|joined/.test(s)), 'no welcome / open / joined moment counted');
+  ok(await p.locator('main a[href^="/app/pro"]').count() === 0, 'and no word about Pro on Today while no time together was found');
+  ok(await p.locator('main [role=menu]').count() > 0, 'a to-do stands on Today, with its closed menu in the page');
+  // Yesterday's dinner: the first plan together.
+  const dinner = new Date(Date.now() - DAY); dinner.setHours(18, 0, 0, 0);
+  rows.events = [{ id: '30000000-0000-4000-8000-000000000001', space_id: HOME, title: 'Dinner', starts_at: dinner.toISOString(), ends_at: new Date(dinner.getTime() + 2 * 3600e3).toISOString(), all_day: false, note: null, from_poll_id: null }];
+  await p.goto(B + '/app', { waitUntil: 'networkidle' });
+  await p.waitForFunction(() => localStorage.getItem('wcw-data-v1').includes('Dinner'), null, { timeout: 8000 });
+  await p.reload({ waitUntil: 'networkidle' }); // Today asks about it when it opens
+  await p.getByTestId('kept-prompt').waitFor({ timeout: 8000 });
+  await settle();
+  ok(await p.getByRole('dialog').count() === 0, 'still nothing by itself with a plan together');
   // The timeline is the one card Pro adds to here, so the trial is offered in it, once, with its terms (WCW-226).
   if (LANG === 'en') {
     const line = p.locator('.today-widget[data-widget="shifts"] .pro-line');
@@ -144,10 +161,11 @@ const T = {
   }
 
   // 2. Plan kept: the trial offer names the exact next step, terms quoted, X closes at once.
-  await fire('kept');
+  // For real, once: fired by hand it passed while nobody ever saw it (WCW-252).
+  await p.getByTestId('kept-prompt').getByRole('button', { name: T.happened }).click();
   const kept = sheet(T.kept);
   await kept.waitFor({ timeout: 8000 });
-  ok(await kept.locator('.pm-day').count() === 7, 'kept: the 7 free days as a strip');
+  ok(await kept.locator('.pm-day').count() === 8, 'kept: the 7 free days as a strip, and the day the space is Free again');
   ok(await kept.getByText(/€|\$|Kč/).count() > 0, 'kept: the price is on the sheet');
   ok(await kept.getByRole('link', { name: T.refunds }).getAttribute('href') === '/terms#refunds', 'kept: refunds link to /terms#refunds');
   if (LANG === 'en') ok(await kept.getByText('Every shared space can try Pro free for 7 days, without a card; when the trial ends, nothing is charged and the space goes back to Free.').isVisible(), 'kept: trial sentence quoted from /terms');
@@ -166,9 +184,11 @@ const T = {
   ok(await p.getByRole('dialog').count() === 0, 'max one Pro offer per visit');
 
   // 4. New visit, rota kept going: start the trial; the app goes straight to the what-if.
-  await p.reload({ waitUntil: 'networkidle' });
+  // For real too: the sheet that filled the rota is still on its way out when the offer comes (WCW-252).
+  await p.goto(B + '/app/paint', { waitUntil: 'networkidle' });
   await settle();
-  await fire('rota');
+  await p.getByRole('button', { name: say('Common rotas') }).click();
+  await p.getByRole('button', { name: say('Fill and keep going') }).click();
   const rota = sheet(T.rota);
   await rota.waitFor({ timeout: 8000 });
   await p.waitForTimeout(500);
@@ -188,6 +208,20 @@ const T = {
     await fire('sunday');
     await p.waitForTimeout(1500);
     ok(await p.getByRole('dialog').count() === 0, 'no offer while a trial runs');
+
+    // The Pro page promises it: "2 days of Pro left", also with a to-do on Today (WCW-252). Then the note that it ended.
+    state = { ...state, trial: { ...state.trial, ends_at: new Date(Date.now() + 2 * DAY - 3600e3).toISOString() } };
+    await age('return { ...s, lastAt: s.lastAt - 5 * DAY, firstSeen: s.firstSeen - 5 * DAY }');
+    await p.goto(B + '/app', { waitUntil: 'networkidle' });
+    ok(await p.locator('main [role=menu]').count() > 0, 'the to-do is still on Today');
+    await sheet('2 days of Pro left in Home').waitFor({ timeout: 15000 });
+    ok(true, 'the promised reminder opens two days before the trial ends');
+    await sheet('2 days of Pro left in Home').getByRole('button', { name: T.notNow }).click();
+    state = { ...state, trial: { ...state.trial, ends_at: new Date(Date.now() - 3600e3).toISOString(), active: false } };
+    await age('return { ...s, lastAt: s.lastAt - 2 * DAY }');
+    await p.goto(B + '/app', { waitUntil: 'networkidle' });
+    await sheet('Your Pro trial ended').waitFor({ timeout: 15000 });
+    ok(true, 'and the note that it ended, too');
     state = { ...state, trial: { ...state.trial, ends_at: new Date(Date.now() - 8 * DAY).toISOString(), active: false } };
   }
   if (LANG !== 'en') state = { ...state, can_start_trial: false, trial: { started_at: new Date(Date.now() - 16 * DAY).toISOString(), ends_at: new Date(Date.now() - 9 * DAY).toISOString(), active: false } };
@@ -201,7 +235,7 @@ const T = {
   const href = await limit.locator('a[href^="/app/pro"]').getAttribute('href');
   ok(/from=limit/.test(href) && /plan=annual/.test(href) && href.includes(HOME), 'limit: See Pro carries from=limit&plan=annual for Home (intent kept to checkout)');
   if (LANG === 'en') ok(await limit.getByText('You can cancel at any time in Manage billing; Pro stays on until the end of the period you paid for and is not charged again.').isVisible(), 'limit: cancel sentence quoted from /terms');
-  ok(await limit.getByText(/\/ (year|rok)/).count() > 0, 'limit: price per year on the sheet');
+  ok(await limit.getByText(/(39[.,]99|799)\D{0,4}\/ (year|rok)/).count() > 0, 'limit: the price of a year today is on the sheet, the same as on the Pro page');
   await p.waitForTimeout(500);
   await shot('limit');
   await limit.getByRole('button', { name: T.notNow || 'Teď ne' }).click();

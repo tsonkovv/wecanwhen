@@ -35,11 +35,13 @@ import { cloudEnabled } from "@/lib/cloud/client";
 import { clearErrors } from "@/lib/diagnostics";
 import { requestGuide } from "@/lib/guide";
 import type { Currency } from "@/lib/domain/money";
+import { hasSomebody } from "@/lib/people";
 import { ActionError, actions, useAppState } from "@/lib/store";
 import { pressable } from "@/lib/press";
 import { clearAboutYou, resetPrefs, setPrefs, settingsChanged, usePrefs } from "@/lib/prefs";
 import { partHref, partTitle, type SettingPart } from "@/lib/settingParts";
 import { forgetTogether } from "@/lib/togetherSent";
+import { wasSigningIn } from "@/lib/codeSent";
 import { pushIsOn } from "@/lib/push";
 import { LANGUAGES, useI18n } from "@/lib/i18n";
 
@@ -76,7 +78,7 @@ export default function YouPage() {
   const standalone = useSyncExternalStore(noop, isStandalone, () => false);
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(s.profile.name);
-  const [signingIn, setSigningIn] = useState(false);
+  const [signingIn, setSigningIn] = useState(wasSigningIn); // also after a reload while waiting for the code (WCW-252)
   const [restoreFile, setRestoreFile] = useState<File | null>(null);
   const [confirmWipe, setConfirmWipe] = useState(false);
   const [confirmOut, setConfirmOut] = useState(false);
@@ -90,7 +92,7 @@ export default function YouPage() {
   const [setupRecord] = useState(readSetupRecord);
   const setupFacts = {
     picture: !!s.profile.avatar,
-    invited: s.spaces.some((sp) => sp.kind !== "personal" && sp.members.length > 1),
+    invited: hasSomebody(s.spaces, cloudEnabled), // a name you typed is nobody invited yet (WCW-252)
     alerts: cloudEnabled ? alerts : undefined,
     standalone,
   };

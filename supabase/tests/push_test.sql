@@ -117,9 +117,24 @@ insert into public.event_responses (space_id, event_id, member_id, answer) selec
 reset role;
 select private.push_scan();
 select pg_temp.check('plan soon: not for people who said they can''t',
-  (select count(*) from private.push_queue where kind = 'plan_soon' and ref = (select ev2::text from ids)) = 1);
+  (select count(*) from private.push_queue where kind = 'plan_soon' and ref like (select ev2::text from ids) || ':%') = 1);
 select private.push_scan();
 select pg_temp.check('scanning again queues nothing twice', (select count(*) from private.push_queue where kind = 'plan_soon') = 3);
+-- A plan that moves (WCW-252): what waits says the new hour, and one announced already is announced again. Ben moves
+-- it, so his "can't" is gone and he hears of it too.
+update public.events set starts_at = now() + interval '30 minutes' where id = (select ev2 from ids);
+select private.push_scan();
+select pg_temp.check('plan soon: a moved plan waits with its new hour, once for each',
+  (select count(*) = 2 and count(distinct user_id) = 2 and max(at) = min(at) and min(at) = now() + interval '30 minutes' from private.push_queue where kind = 'plan_soon' and ref like (select ev2::text from ids) || ':%'));
+update private.push_queue set done_at = now() where kind = 'plan_soon' and ref like (select ev2::text from ids) || ':%';
+update public.events set starts_at = now() + interval '55 minutes' where id = (select ev2 from ids);
+select private.push_scan();
+select pg_temp.check('plan soon: moved after it was announced, it is announced again',
+  (select count(*) from private.push_queue where kind = 'plan_soon' and done_at is null and ref like (select ev2::text from ids) || ':%') = 2);
+update public.events set starts_at = now() + interval '3 hours', ends_at = now() + interval '4 hours' where id = (select ev2 from ids);
+select private.push_scan();
+select pg_temp.check('plan soon: moved to later, nothing waits for the old hour',
+  (select count(*) from private.push_queue where kind = 'plan_soon' and done_at is null and ref like (select ev2::text from ids) || ':%') = 0);
 select pg_temp.check('free people get no Pro round-up items', (select count(*) from private.push_queue where kind in ('task_due', 'groceries', 'together')) = 0);
 select pg_temp.check('nobody without Pro is Pro', not private.user_has_pro('00000000-0000-0000-0000-0000000000a9'));
 
@@ -152,6 +167,39 @@ select private.push_scan();
 select pg_temp.check('together: everyone free for 2 hours is a match', pg_temp.q('00000000-0000-0000-0000-0000000000b9', 'together') = 1);
 select pg_temp.check('together: the match starts when all are free',
   (select at from private.push_queue where kind = 'together' and user_id = '00000000-0000-0000-0000-0000000000b9') = date_trunc('hour', now()) + interval '2 days 1 hour');
+
+-- The same rule as in the app (WCW-252): a plan, busy hours and the sleep after a night shift are not time together.
+create or replace function pg_temp.next_h() returns numeric language sql as $$
+  select extract(epoch from private.next_together((select home from ids)) - date_trunc('hour', now()) - interval '2 days') / 3600 $$;
+select pg_temp.check('together: the hour everybody is free', pg_temp.next_h() = 1);
+with e as (insert into public.events (space_id, title, starts_at, ends_at)
+  select home, 'Cinema', date_trunc('hour', now()) + interval '2 days 1 hour', date_trunc('hour', now()) + interval '2 days 2 hours' from ids returning id)
+update ids set ev2 = (select id from e);
+select pg_temp.check('together: a plan takes its hours, what is left after it still counts', pg_temp.next_h() = 2);
+insert into public.event_responses (space_id, event_id, member_id, answer) select home, ev2, m.id, 'no' from ids join public.space_members m on m.space_id = ids.home;
+select pg_temp.check('together: a plan nobody comes to takes nothing', pg_temp.next_h() = 1);
+update public.event_responses set answer = 'going' where event_id = (select ev2 from ids);
+insert into public.availability (space_id, member_id, starts_at, ends_at, status)
+  select home, ana_m, date_trunc('hour', now()) + interval '2 days 3 hours', date_trunc('hour', now()) + interval '2 days 4 hours', 'busy' from ids;
+select pg_temp.check('together: busy hours inside free ones are busy', pg_temp.next_h() is null);
+-- What waits for the round-up follows: planned meanwhile, nobody hears that it is free.
+select private.push_scan();
+select pg_temp.check('together: planned before the round-up, the alert no longer waits',
+  (select count(*) from private.push_queue where kind = 'together' and done_at is null and space_id = (select home from ids)) = 0);
+delete from public.availability where status = 'busy' and space_id = (select home from ids);
+select private.push_scan();
+select pg_temp.check('together: and it waits with the hour that is left',
+  (select count(*) = 2 and min(at) = date_trunc('hour', now()) + interval '2 days 2 hours' and max(at) = min(at) from private.push_queue where kind = 'together' and done_at is null and space_id = (select home from ids)));
+insert into public.tasks (space_id, title, assignee_id, due_on, due_time, minutes)
+  select home, 'Vet', ana_m, (x at time zone 'Europe/Prague')::date, (x at time zone 'Europe/Prague')::time, 30 from ids, (select date_trunc('hour', now()) + interval '2 days 3 hours' as x) y;
+select pg_temp.check('together: a to-do at that time takes it', pg_temp.next_h() is null);
+update public.tasks set done = true where title = 'Vet';
+select pg_temp.check('together: a done one doesn''t', pg_temp.next_h() = 2);
+select pg_temp.check('night shift: 22 to 6 is one, a day shift and a whole weekend are not',
+  private.is_night_shift('2026-12-28 22:00+01', '2026-12-29 06:00+01', 'Europe/Prague')
+  and not private.is_night_shift('2026-12-28 08:00+01', '2026-12-28 20:00+01', 'Europe/Prague')
+  and not private.is_night_shift('2026-12-26 08:00+01', '2026-12-28 08:00+01', 'Europe/Prague')
+  and not private.is_night_shift('2026-12-28 23:00+01', '2026-12-29 02:30+01', 'Europe/Prague'));
 
 -- Sender API as service_role
 create temp table polls_q as select array_agg(id) as a from private.push_queue where kind = 'poll_new';

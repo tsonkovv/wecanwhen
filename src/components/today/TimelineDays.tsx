@@ -13,6 +13,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Button } from "@astryxdesign/core/Button";
+import { HStack } from "@astryxdesign/core/HStack";
 import { IconButton } from "@astryxdesign/core/IconButton";
 import { Icon } from "@astryxdesign/core/Icon";
 import { Text } from "@astryxdesign/core/Text";
@@ -29,7 +30,7 @@ import { pressable } from "@/lib/press";
 import { haptic, prefersReducedMotion } from "@/lib/prefs";
 import { useProSpaces } from "@/lib/proSpaces";
 import { EASE_OUT } from "@/lib/spring";
-import { adoptStamp, recordStampUse, useStampUses, useStamps } from "@/lib/stamps";
+import { adoptStamp, recordStampUse, swapWords, useStampUses, useStamps } from "@/lib/stamps";
 import { actions, getState, ME, type State } from "@/lib/store";
 import { tr } from "@/lib/i18n";
 import { tipDone } from "@/lib/tips";
@@ -54,11 +55,17 @@ function markDay(day: string, today: string, stamp: Stamp, pro: ReadonlySet<stri
   if (!lift) recordStampUse(own.id);
   if (lift) haptic("tap"); else momentFeel("shift");
   const when = day === today ? tr("today") : fmtDateLong(day);
-  const body = lift ? tr("{name} taken off {day}", { name: own.name, day: when }) : tr("{name}: {day}", { name: own.name, day: when });
+  const beside = step.beside ?? [];
+  const body = lift ? tr("{name} taken off {day}", { name: own.name, day: when }) : beside.length ? swapWords(own.name, beside) : tr("{name}: {day}", { name: own.name, day: when });
   const dismiss = showToast({
     body: lift ? body : withMark("shift", body),
     uniqueID: "undo",
-    endContent: <Button label={tr("Undo")} variant="ghost" size="md" onClick={() => { actions.swapAvailability(added, step.remove); dismiss(); }} />,
+    endContent: (
+      <HStack gap={1}>
+        <Button label={tr("Undo")} variant="ghost" size="md" onClick={() => { actions.swapAvailability(added, step.remove); dismiss(); }} />
+        {beside.length > 0 && <Button label={tr("Keep both")} variant="ghost" size="md" onClick={() => { actions.swapAvailability([], beside); dismiss(); }} />}
+      </HStack>
+    ),
   });
 }
 

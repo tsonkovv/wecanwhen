@@ -2,7 +2,8 @@
 /**
  * Long-term reminders on Today (WCW-224): only the ones whose time has come, with their box to
  * tick. While all of them rest there is nothing here, which is the point of putting them away.
- * Until there is a first one, a single row says what this is for, with ideas to tap.
+ * Until there is a first one, a single row says what this is for, with ideas to tap: a suggestion,
+ * so it stands after everything that is already yours (WCW-250).
  */
 import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
@@ -21,7 +22,7 @@ import { glyph } from "@/components/ui/glyph";
 import { HoldMenu } from "@/components/ui/ItemMenu";
 import { SectionHeader, Tile, useTaskMenu, useTaskRows, useUndoToast } from "@/components/ui/kit";
 import { remindOf } from "@/lib/domain/remind";
-import { hasMarkedTime } from "@/lib/inviteFirst";
+import { hasMarkedTime } from "@/lib/people";
 import { tr } from "@/lib/i18n";
 import { haptic, setPrefs, usePrefs } from "@/lib/prefs";
 import { FIRST_IDEAS, ideaById } from "@/lib/remindText";
@@ -40,11 +41,11 @@ export function TodayReminders({ s, today }: { s: State; today: string }) {
       </VStack>
     );
   }
-  return <Start s={s} />;
+  return null;
 }
 
 /** The first ideas, for someone already using the app who has none yet. Put away, it stays away. */
-function Start({ s }: { s: State }) {
+export function RemindIdeas({ s }: { s: State }) {
   const { remindIdeasOff } = usePrefs();
   const undo = useUndoToast();
   if (remindIdeasOff || !hasMarkedTime(s.availability, ME) || s.tasks.some((t) => remindOf(t))) return null;

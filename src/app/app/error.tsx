@@ -7,9 +7,10 @@ import { HStack } from "@astryxdesign/core/HStack";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
 import { recordError } from "@/lib/diagnostics";
+import { DATA_KEY } from "@/lib/hasPlanner";
 import { tr } from "@/lib/i18n";
 
-const KEY = "wcw-data-v1";
+const KEY = DATA_KEY;
 
 /**
  * Error boundary for every /app screen (QA-06). Instead of a dead "Reload",

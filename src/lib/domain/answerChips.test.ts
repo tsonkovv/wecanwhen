@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { chipBlocks, chipsFor, draftKey, dropDraft, freeFrom, hasProgress, putDraft, readDrafts, DRAFT_TTL_MS, MAX_DRAFTS, type AnswerDraft } from "./answerChips";
+import { chipBlocks, chipsFor, draftFor, draftKey, dropDraft, freeFrom, hasProgress, putDraft, readDrafts, DRAFT_TTL_MS, MAX_DRAFTS, type AnswerDraft } from "./answerChips";
 import { spanDays } from "./together";
 
 // 2026-12-21 is a Monday.
 const week = spanDays("2026-12-21");
-const draft = (link: string, at = 1000, extra: Partial<AnswerDraft> = {}): AnswerDraft => ({ link, name: "Sam", chips: ["evenings"], taps: [], votes: [], added: [], at, ...extra });
+const draft = (link: string, at = 1000, extra: Partial<AnswerDraft> = {}): AnswerDraft => ({ link, about: link, name: "Sam", chips: ["evenings"], taps: [], votes: [], added: [], at, ...extra });
 
 describe("answer chips", () => {
   it("evenings is the evening block of every day", () => {
@@ -55,6 +55,27 @@ describe("answer drafts", () => {
     expect(list.map((d) => d.link)).toEqual(["a", "b"]);
     expect(list[1].chips).toEqual(["evenings"]);
     expect(readDrafts("not json", 0)).toEqual([]);
+  });
+  it("belongs to its own link; another one about the same days gets the times, and a vote only for the very same idea (WCW-251)", () => {
+    const one = draft("one", 1, { about: "day|ana", taps: [true], votes: ["Dinner", "Cinema"], added: ["Karaoke"] });
+    expect(draftFor([one], "one", "day|ana", ["Dinner", "Cinema"])).toEqual(one);
+    expect(draftFor([one], "two", "day|ana", ["A walk", "Dinner"])).toEqual({ ...one, votes: ["Dinner"], added: [] });
+    // Its own comes first, also when the other one is newer; somebody else's link has nothing to do with it.
+    const two = draft("two", 2, { about: "day|ana" });
+    expect(draftFor([two, one], "one", "day|ana", [])).toEqual(one);
+    expect(draftFor([one], "two", "day|eva", ["Dinner"])).toBeNull();
+    expect(draftFor([one], "two", undefined, ["Dinner"])).toBeNull();
+    // Nothing that fits this link: nothing was "picked up".
+    expect(draftFor([{ ...one, chips: [], taps: [] }], "two", "day|ana", ["A walk"])).toBeNull();
+  });
+  it("reads what the version before kept: the times, not the votes, which had only a place in some list (WCW-251)", () => {
+    const key = "2026-12-21|week|alex";
+    const live = JSON.stringify([{ link: key, name: "Sam", chips: ["evenings"], taps: [false, true], votes: [true, false], added: ["Karaoke"], at: 10 }]);
+    const list = readDrafts(live, 20);
+    expect(list[0]).toMatchObject({ link: key, about: key, votes: [] });
+    expect(draftFor(list, "one", key, ["Dinner"])).toMatchObject({ name: "Sam", chips: ["evenings"], taps: [false, true], votes: [], added: [] });
+    // Kept again under its link, the old entry has done its part.
+    expect(putDraft(list, draft("one", 20, { about: key })).map((d) => d.link)).toEqual(["one"]);
   });
   it("drops a sent draft", () => {
     expect(dropDraft([draft("a"), draft("b")], "a").map((d) => d.link)).toEqual(["b"]);

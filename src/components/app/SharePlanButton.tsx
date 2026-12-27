@@ -7,11 +7,11 @@ import { useState } from "react";
 import { Button } from "@astryxdesign/core/Button";
 import { Icon } from "@astryxdesign/core/Icon";
 import { glyph } from "@/components/ui/glyph";
-import { useToast } from "@/components/ui/toast";
+import { showToast } from "@/components/ui/toast";
 import { fmtTime } from "@/lib/dates";
 import { cardPeople, shareText } from "@/lib/planCardText";
 import { haptic } from "@/lib/prefs";
-import { ME, memberName, spaceById, type CalEvent, type State } from "@/lib/store";
+import { getState, ME, memberName, spaceById, type CalEvent } from "@/lib/store";
 import { formatLocale, tr, useI18n } from "@/lib/i18n";
 
 function when(ev: CalEvent) {
@@ -22,9 +22,27 @@ function when(ev: CalEvent) {
   return { day, date, time };
 }
 
-export function SharePlanButton({ s, event, variant = "secondary", width }: { s: State; event: CalEvent; variant?: "primary" | "secondary"; width?: "100%" }) {
+/** Makes the card and hands it to the share sheet: from the button below, and from the message after a plan was moved (WCW-252). */
+export async function sharePlan(event: CalEvent): Promise<void> {
+  haptic("tap");
+  try {
+    const s = getState();
+    const sp = spaceById(s, event.spaceId);
+    const members = (sp?.members ?? []).map((m) => ({ id: m.id, name: m.id === ME ? s.profile.name : memberName(s, m.id) }));
+    const w = when(event);
+    const { sharePlanCard } = await import("@/lib/planCard");
+    const how = await sharePlanCard(
+      { title: event.title, ...w, space: sp?.name ?? "", people: cardPeople(members, event.rsvp), me: ME },
+      shareText(event.title, event.allDay ? `${w.day} ${w.date}` : `${w.day} ${w.date}, ${fmtTime(event.start)}`),
+    );
+    if (how === "saved") showToast({ body: tr("Picture saved. Drop it in the group chat.") });
+  } catch {
+    showToast({ body: tr("Couldn’t make the picture on this device.") });
+  }
+}
+
+export function SharePlanButton({ event, variant = "secondary", width }: { event: CalEvent; variant?: "primary" | "secondary"; width?: "100%" }) {
   useI18n();
-  const showToast = useToast();
   const [busy, setBusy] = useState(false);
   return (
     <Button
@@ -34,23 +52,9 @@ export function SharePlanButton({ s, event, variant = "secondary", width }: { s:
       icon={<Icon icon={glyph("share")} />}
       isLoading={busy}
       onClick={async () => {
-        haptic("tap");
         setBusy(true);
-        try {
-          const sp = spaceById(s, event.spaceId);
-          const members = (sp?.members ?? []).map((m) => ({ id: m.id, name: m.id === ME ? s.profile.name : memberName(s, m.id) }));
-          const w = when(event);
-          const { sharePlanCard } = await import("@/lib/planCard");
-          const how = await sharePlanCard(
-            { title: event.title, ...w, space: sp?.name ?? "", people: cardPeople(members, event.rsvp), me: ME },
-            shareText(event.title, event.allDay ? `${w.day} ${w.date}` : `${w.day} ${w.date}, ${fmtTime(event.start)}`),
-          );
-          if (how === "saved") showToast({ body: tr("Picture saved. Drop it in the group chat.") });
-        } catch {
-          showToast({ body: tr("Couldn’t make the picture on this device.") });
-        } finally {
-          setBusy(false);
-        }
+        await sharePlan(event);
+        setBusy(false);
       }}
     />
   );
