@@ -2434,12 +2434,9 @@
   "Free together now": "Зараз ви вільні разом",
   "Until {time}": "До {time}",
   "Open plan": "Відкрити план",
-  "you": "ти",
   "Moved “{plan}” to {when}": "«{plan}» перенесено на {when}",
   "“{plan}” clashes with a shift now": "«{plan}» тепер збігається зі зміною",
-  "{when}: {who} marked busy.": "{when}: {who} – зайнято.",
   "New best bet: {when}.": "Новий найкращий час: {when}.",
-  "No time everyone is free in the next two weeks yet.": "У найближчі два тижні ще немає часу, коли всі вільні.",
   "Move it": "Перенести",
   "Keep as is": "Залишити як є",
   "Evenings": "Вечори",
@@ -3811,5 +3808,16 @@
   "You’re free {time}, {others}": "Вільно: ти {time}, {others}",
   "you haven’t marked all of these hours": "не всі ці години в тебе позначені",
   "{who} hasn’t marked all of these hours": "ще не всі ці години позначено: {who}",
-  "not all of these hours are marked yet: {who}": "ще не всі ці години позначено: {who}"
+  "not all of these hours are marked yet: {who}": "ще не всі ці години позначено: {who}",
+  "Busy then": "На цей час зайнято",
+  "“{plan}” is in busy time now": "«{plan}» тепер припадає на зайнятий час",
+  "{when}. Busy: {who}.": "{when}. Зайнято: {who}.",
+  "No similar time is free for everyone in the next two weeks.": "У найближчі два тижні немає схожого часу, коли всі вільні.",
+  "This is your saved rota, without the days you swapped. New rota? Stop this one on the page first, then repeat the new one.": "Це твій збережений графік, без змінених днів. Є новий? Спочатку зупини цей на сторінці, потім повтори новий.",
+  "{n} days that look different now will be replaced. Undo brings them back.": {
+    "one": "{n} день зараз виглядає інакше, його буде замінено. «Скасувати» поверне його.",
+    "few": "{n} дні зараз виглядають інакше, їх буде замінено. «Скасувати» поверне їх.",
+    "many": "{n} днів зараз виглядають інакше, їх буде замінено. «Скасувати» поверне їх.",
+    "other": "{n} дня зараз виглядають інакше, їх буде замінено. «Скасувати» поверне їх."
+  }
 }

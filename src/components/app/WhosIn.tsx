@@ -79,7 +79,7 @@ export function WhosIn({ s, event, canSplit, onSplit }: { s: State; event: CalEv
       </VStack>
       </VStack>
       </InviteCard>
-      <SharePlanButton s={s} event={event} width="100%" />
+      <SharePlanButton event={event} width="100%" />
       {canSplit && (
         <Button
           variant={going.length ? "primary" : "secondary"}

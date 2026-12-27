@@ -58,6 +58,27 @@ export function plansDuring(s: State, spaceId: string, start: number, end: numbe
     .sort((a, b) => a.start - b.start);
 }
 
+/** A stretch somebody is busy for, as they gave it. */
+export interface Busy { memberId: string; start: number; end: number }
+
+/**
+ * Whose busy hours a plan from `start` to `end` would lie in (WCW-252): what people said and their to-dos with a time,
+ * you first. Whoever said they can't come (`rsvp`) is left out. A plan at that time is `plansDuring`'s to name.
+ */
+export function busyDuring(s: State, spaceId: string, start: number, end: number, rsvp?: CalEvent["rsvp"]): Busy[] {
+  const members = s.spaces.find((x) => x.id === spaceId)?.members ?? [];
+  return [...members].sort((a, b) => Number(b.id === ME) - Number(a.id === ME)).filter((m) => rsvp?.[m.id] !== "no").flatMap((m) => {
+    const out: Busy[] = [];
+    const said = s.availability.filter((a) => a.spaceId === spaceId && a.memberId === m.id && a.status === "busy");
+    for (const a of [...said, ...taskBusy(s, spaceId, m.id)].filter((x) => x.start < end && x.end > start).sort((x, y) => x.start - y.start)) {
+      const last = out[out.length - 1];
+      if (last && a.start < last.end) last.end = Math.max(last.end, a.end); // said twice, or a to-do during a shift
+      else out.push({ memberId: m.id, start: a.start, end: a.end });
+    }
+    return out;
+  });
+}
+
 /** What everyone in the list said, to-dos with a time and plans already made included. `exceptId`: a plan that is being moved. */
 export function participantsFor(s: State, space: Space, memberIds?: string[], exceptId?: string): ParticipantAvailability[] {
   const ids = memberIds ?? space.members.map((m) => m.id);

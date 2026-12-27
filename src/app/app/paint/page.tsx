@@ -24,8 +24,8 @@ import { NumberInput } from "@astryxdesign/core/NumberInput";
 import { ShiftPattern } from "@/components/app/ShiftPattern";
 import { asDate } from "@/components/ui/dateTypes";
 import { rotationById } from "@/lib/domain/rotation";
-import { cycleOf, ROTA_AHEAD_DAYS, type SavedRota } from "@/lib/rota";
-import { setRota, useRota } from "@/lib/rotaStore";
+import { cycleOf, ROTA_AHEAD_DAYS, savedCycle, type SavedRota } from "@/lib/rota";
+import { getRota, setRota, useRota } from "@/lib/rotaStore";
 import { offerPro } from "@/lib/proTriggers";
 import { RescuePrompt } from "@/components/today/Countdown";
 import { CheckboxInput } from "@astryxdesign/core/CheckboxInput";
@@ -38,9 +38,11 @@ import { HoldMenu, MoreButton, holdKey, swipeFor, type ItemAction } from "@/comp
 import { TimelineCard } from "@/components/today/Timeline";
 import "@/components/today/today.css";
 import { addDays, atLocal, clockFormat, fmtDateLong, fmtDateUntil, fmtMonth, fmtTime, fmtTimeShort, todayISO } from "@/lib/dates";
-import { addMonths, bandsOn, liftStamp, stampsOn, repeatPattern, MAX_STAMP_NAME, MAX_STAMPS, monthGrid, overnight, paintDay, STAMP_HUES, stampOn, type Stamp, type StampHue, type Target } from "@/lib/paint";
+import { addMonths, bandsOn, liftStamp, stampsOn, repeatPattern, daysReplaced, MAX_STAMP_NAME, MAX_STAMPS, monthGrid, overnight, paintDay, STAMP_HUES, stampOn, type Stamp, type StampHue, type PaintStep, type Target } from "@/lib/paint";
+import { byShift, clashes } from "@/lib/rescue";
+import { getSeen } from "@/lib/clashSeen";
 import { pressable } from "@/lib/press";
-import { haptic, usePrefs, weekStartDay } from "@/lib/prefs";
+import { haptic, prefersReducedMotion, usePrefs, weekStartDay } from "@/lib/prefs";
 import { formatLocale, tr, trc, trn } from "@/lib/i18n";
 import { useProSpaces } from "@/lib/proSpaces";
 import { moment } from "@/lib/moments";
@@ -97,8 +99,10 @@ function PaintInner({ spaceId, memberId, openRotas = false }: { spaceId: string 
   const [editing, setEditing] = useState<Stamp | null>(null);
   const [sheet, setSheet] = useState<"repeat" | "rota" | "shifts" | null>(openRotas ? "rota" : null);
   const [undoStack, setUndoStack] = useState<Stroke[]>([]);
-  const stroke = useRef<{ mode: "paint" | "erase" | "lift"; seen: Set<string>; acc: Stroke } | null>(null);
+  const stroke = useRef<{ mode: "paint" | "erase" | "lift"; seen: Set<string>; acc: Stroke; clashed: Set<string> } | null>(null);
+  const rescue = useRef<HTMLDivElement>(null);
 
+  const undoToast = useUndoToast();
   const pro = useProSpaces();
   const targets = targetsFor(s, spaceId, memberId, pro);
   const shownFor = targets[0];
@@ -108,6 +112,21 @@ function PaintInner({ spaceId, memberId, openRotas = false }: { spaceId: string 
   const weekdays = Array.from({ length: 7 }, (_, i) => new Intl.DateTimeFormat(formatLocale(), { weekday: "narrow" }).format(new Date(2026, 0, 4 + ((ws + i) % 7))));
 
   const showOn = (day: string) => (shownFor ? stampOn(s.availability, stamps, shownFor, day) : null);
+
+  const clashedNow = () => new Set(clashes(getState(), now, getSeen()).map((c) => c.event.id));
+  /**
+   * A shift that was just added can land on a plan. Said once the stroke is over, in a message: the card with the new
+   * time stands under the days, because above them it would move them away from the finger (WCW-252).
+   */
+  const sayClash = (before: Set<string>) => {
+    const c = clashes(getState(), now, getSeen()).find((x) => !before.has(x.event.id));
+    if (!c) return;
+    undoToast(
+      byShift(getState(), c, stamps) ? tr("“{plan}” clashes with a shift now", { plan: c.event.title }) : tr("“{plan}” is in busy time now", { plan: c.event.title }),
+      undefined,
+      { label: tr("View"), said: tr("View"), onClick: () => rescue.current?.scrollIntoView({ block: "center", behavior: prefersReducedMotion() ? "auto" : "smooth" }) },
+    );
+  };
 
   /** Paints or erases one day, keeping Undo's books straight inside a stroke. */
   const apply = (day: string) => {
@@ -141,7 +160,7 @@ function PaintInner({ spaceId, memberId, openRotas = false }: { spaceId: string 
     const has = active && shownFor ? stampsOn(getState().availability, stamps, shownFor, day).stamps.includes(active) : false;
     const mode = tool.kind === "erase" ? "erase" : has ? "lift" : "paint";
     if (mode === "paint" && !active) return;
-    stroke.current = { mode, seen: new Set(), acc: { removed: [], added: [], days: 0 } };
+    stroke.current = { mode, seen: new Set(), acc: { removed: [], added: [], days: 0 }, clashed: clashedNow() };
     apply(day);
   };
   const end = () => {
@@ -150,6 +169,7 @@ function PaintInner({ spaceId, memberId, openRotas = false }: { spaceId: string 
     if (st && st.acc.days > 0) setUndoStack((u) => [...u.slice(-29), st.acc]);
     // A stroke over more than one day: the "Drag across days" tip is done (WCW-106).
     if (st && st.acc.days > 1) tipDone("paint-drag");
+    if (st && st.acc.days > 0) sayClash(st.clashed);
   };
   const undo = () => {
     const last = undoStack[undoStack.length - 1];
@@ -159,7 +179,6 @@ function PaintInner({ spaceId, memberId, openRotas = false }: { spaceId: string 
     haptic("tap");
   };
 
-  const undoToast = useUndoToast();
   const newStamp = (): Stamp => ({ id: "", name: "", status: "busy", from: "09:00", to: "17:00", hue: STAMP_HUES.find((h) => !getStamps().some((x) => x.hue === h)) ?? "orange" });
   /**
    * Deletes a shift button, with Undo in the toast. The days painted with it stay
@@ -191,7 +210,9 @@ function PaintInner({ spaceId, memberId, openRotas = false }: { spaceId: string 
 
   /** One change from a sheet (repeat, rota) as a single Undo step. */
   const record = (removed: AvailabilityEntry[], add: Parameters<typeof actions.swapAvailability>[1]) => {
+    const clashed = clashedNow();
     const added = actions.swapAvailability(removed.map((a) => a.id), add);
+    sayClash(clashed);
     if (removed.length || added.length) {
       setUndoStack((u) => [...u.slice(-29), { removed, added, days: 1 }]);
       // A stamp presses down on the first day it changed, when that day is on screen (WCW-100).
@@ -300,7 +321,7 @@ function PaintInner({ spaceId, memberId, openRotas = false }: { spaceId: string 
       )}
 
       {!forOther && <RotaRunning />}
-      {!forOther && <RescuePrompt s={s} now={now} />}
+      <div ref={rescue}><RescuePrompt s={s} now={now} /></div>
 
       <div className="paint-dock">
         <HoldMenu actionsFor={stampActions} label={stampLabel}>
@@ -344,13 +365,14 @@ function PaintInner({ spaceId, memberId, openRotas = false }: { spaceId: string 
         {sheet === "repeat" && shownFor && (
           <RepeatRota
             firstPainted={grid.find((d) => { const on = d ? showOn(d) : null; return !!on && on !== "other"; }) ?? `${month}-01`}
+            saved={forOther ? null : savedCycle(getRota(), stamps, today)}
             show={showOn}
+            stepFor={(start, cycle, weeks, days) => repeatPattern(getState().availability, stamps, targets, start, cycle, weeks * 7, days)}
             canKeep={!forOther}
-            onApply={(start, cycle, weeks, keep) => {
+            onApply={(step, start, cycle, weeks, keep, days) => {
               const now = getState().availability;
-              const step = repeatPattern(now, stamps, targets, start, cycle, weeks * 7);
               if (keep) countFunnelStep("rota_saved"); // WCW-186 (off until FUNNEL_COUNT_ON)
-              if (keep) setRota({ kind: "cycle", start, days: cycleOf((d) => stampsOn(now, stamps, shownFor, d).stamps, start, cycle), filledTo: addDays(start, weeks * 7 - 1) });
+              if (keep) setRota({ kind: "cycle", start, days: days?.map((d) => d.map((x) => x.id)) ?? cycleOf((d) => stampsOn(now, stamps, shownFor, d).stamps, start, cycle), filledTo: addDays(start, weeks * 7 - 1) });
               if (keep) offerPro("rota", null, 900); // WCW-189
               setSheet(null);
               if (step) record(step.remove, step.add);
@@ -478,20 +500,33 @@ function StampEditor({ initial, canDelete, onSave, onDelete }: { initial: Stamp;
   );
 }
 
-/** Copy one painted cycle forward: pick where it starts and how many days it runs. */
-function RepeatRota({ firstPainted, show, canKeep, onApply }: { firstPainted: string; show: (d: string) => Stamp | "other" | null; canKeep: boolean; onApply: (start: string, cycle: number, weeks: number, keep: boolean) => void }) {
-  const [start, setStart] = useState(firstPainted);
+/**
+ * Copy one cycle forward: pick where it starts and how many days it runs. With a rota saved it starts from that one,
+ * so a day that was swapped isn't copied (WCW-252); another start or length reads the painted days again.
+ */
+function RepeatRota({ firstPainted, saved, show, stepFor, canKeep, onApply }: {
+  firstPainted: string;
+  saved: { start: string; days: Stamp[][] } | null;
+  show: (d: string) => Stamp | "other" | null;
+  stepFor: (start: string, cycle: number, weeks: number, days?: Stamp[][]) => PaintStep | null;
+  canKeep: boolean;
+  onApply: (step: PaintStep | null, start: string, cycle: number, weeks: number, keep: boolean, days?: Stamp[][]) => void;
+}) {
+  const [start, setStart] = useState(saved?.start ?? firstPainted);
   const [keep, setKeep] = useState(true);
-  const [cycle, setCycle] = useState(7);
+  const [cycle, setCycle] = useState(saved?.days.length ?? 7);
   const [weeks, setWeeks] = useState("8");
-  const pattern = Array.from({ length: Math.min(cycle, 28) }, (_, i) => show(addDays(start, i)));
+  const days = saved && saved.start === start && saved.days.length === cycle ? saved.days : undefined;
+  const pattern = days?.map((d) => d[0] ?? null) ?? Array.from({ length: Math.min(cycle, 28) }, (_, i) => show(addDays(start, i)));
   const painted = pattern.filter((x) => x && x !== "other").length;
+  const step = stepFor(start, cycle, Number(weeks), days);
+  const replaced = daysReplaced(step);
   return (
-    <form noValidate onSubmit={(e) => { e.preventDefault(); onApply(start, cycle, Number(weeks), canKeep && keep); }}>
+    <form noValidate onSubmit={(e) => { e.preventDefault(); onApply(step, start, cycle, Number(weeks), canKeep && keep, days); }}>
       <VStack gap={4}>
         <VStack gap={0.5}>
           <Heading level={2}>{tr("Repeat a rota")}</Heading>
-          <Text color="secondary">{tr("Paint one cycle, then copy it forward. Days you left empty in the cycle stay as they are.")}</Text>
+          <Text color="secondary">{days ? tr("This is your saved rota, without the days you swapped. New rota? Stop this one on the page first, then repeat the new one.") : tr("Paint one cycle, then copy it forward. Days you left empty in the cycle stay as they are.")}</Text>
         </VStack>
         <DateInput label={tr("Cycle starts")} value={asDate(start)} onChange={(v) => v && setStart(v)} format="date_weekday" />
         <NumberInput label={tr("Days in one cycle")} description={tr("7 for a weekly rota, 8 for 4 on 4 off, 14 for Pitman, 28 for DuPont.")} value={cycle} min={1} max={28} onChange={(v) => setCycle(Math.max(1, Math.min(28, Math.round(v || 1))))} />
@@ -505,6 +540,7 @@ function RepeatRota({ firstPainted, show, canKeep, onApply }: { firstPainted: st
           {["4", "8", "12"].map((w) => <SegmentedControlItem key={w} value={w} label={trn(Number(w), "{n} week", "{n} weeks")} />)}
         </SegmentedControl>
         {canKeep && <CheckboxInput label={tr("Keep it going: fill the weeks ahead by itself")} value={keep} onChange={setKeep} />}
+        {replaced > 0 && <Text type="supporting" color="secondary" data-testid="repeat-replaces">{trn(replaced, "{n} day that looks different now will be replaced. Undo brings it back.", "{n} days that look different now will be replaced. Undo brings them back.")}</Text>}
         <Button type="submit" variant="primary" size="lg" width="100%" label={painted ? trn(painted, "Repeat {n} painted day", "Repeat {n} painted days") : tr("Paint a day in the cycle first")} isDisabled={!painted} />
       </VStack>
     </form>

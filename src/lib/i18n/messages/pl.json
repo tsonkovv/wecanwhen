@@ -2434,12 +2434,9 @@
   "Free together now": "Teraz macie razem wolne",
   "Until {time}": "Do {time}",
   "Open plan": "Otwórz plan",
-  "you": "ty",
   "Moved “{plan}” to {when}": "Przeniesiono „{plan}” na {when}",
   "“{plan}” clashes with a shift now": "„{plan}” koliduje teraz ze zmianą",
-  "{when}: {who} marked busy.": "{when}: {who} – zajęte.",
   "New best bet: {when}.": "Nowy najlepszy termin: {when}.",
-  "No time everyone is free in the next two weeks yet.": "W ciągu najbliższych dwóch tygodni nie ma jeszcze czasu, gdy wszyscy są wolni.",
   "Move it": "Przenieś",
   "Keep as is": "Zostaw jak jest",
   "Evenings": "Wieczory",
@@ -3811,5 +3808,16 @@
   "You’re free {time}, {others}": "Wolne: ty {time}, {others}",
   "you haven’t marked all of these hours": "nie wszystkie te godziny masz zaznaczone",
   "{who} hasn’t marked all of these hours": "jeszcze nie wszystkie te godziny są zaznaczone: {who}",
-  "not all of these hours are marked yet: {who}": "jeszcze nie wszystkie te godziny są zaznaczone: {who}"
+  "not all of these hours are marked yet: {who}": "jeszcze nie wszystkie te godziny są zaznaczone: {who}",
+  "Busy then": "W tym czasie jest zajęte",
+  "“{plan}” is in busy time now": "„{plan}” wypada teraz w zajętym czasie",
+  "{when}. Busy: {who}.": "{when}. Zajęte: {who}.",
+  "No similar time is free for everyone in the next two weeks.": "W ciągu najbliższych dwóch tygodni nie ma podobnej pory, gdy wszyscy są wolni.",
+  "This is your saved rota, without the days you swapped. New rota? Stop this one on the page first, then repeat the new one.": "To twój zapisany grafik, bez zamienionych dni. Masz nowy? Najpierw zatrzymaj ten na stronie, potem powtórz nowy.",
+  "{n} days that look different now will be replaced. Undo brings them back.": {
+    "one": "{n} dzień wygląda teraz inaczej i zostanie zastąpiony. „Cofnij” go przywróci.",
+    "few": "{n} dni wyglądają teraz inaczej i zostaną zastąpione. „Cofnij” je przywróci.",
+    "many": "{n} dni wygląda teraz inaczej i zostanie zastąpionych. „Cofnij” je przywróci.",
+    "other": "{n} dnia wygląda teraz inaczej i zostanie zastąpione. „Cofnij” je przywróci."
+  }
 }

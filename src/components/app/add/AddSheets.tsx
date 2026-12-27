@@ -17,7 +17,8 @@ import { dismissToasts, useToast } from "@/components/ui/toast";
 import { glyph } from "@/components/ui/glyph";
 import { momentFeel } from "@/lib/moments";
 import { withMark } from "@/components/ui/MomentMark";
-import { useAppState } from "@/lib/store";
+import { sharePlan } from "@/components/app/SharePlanButton";
+import { getState, useAppState } from "@/lib/store";
 import { AddForm, type AddKind, type AddOptions, type Added } from "./AddForms";
 import { markJustAdded } from "@/lib/justAdded";
 import { ADD_KINDS, visibleKinds } from "./kinds";
@@ -64,6 +65,7 @@ export default function AddSheets({ step, setStep, opts, nonce }: { step: "pick"
     const elsewhere = !lands && page(here) !== page(a.href);
     // In front of you: on its own list, or on the page that shows it too (the budget).
     const receipt = !elsewhere || opts.stay ? a.receipt : undefined;
+    const plan = a.moved ? getState().events.find((e) => e.id === a.moved) : undefined;
     const say = () => {
       const dismiss = showToast({
         body: withMark(kind, a.message),
@@ -71,8 +73,9 @@ export default function AddSheets({ step, setStep, opts, nonce }: { step: "pick"
         endContent: (
           <HStack gap={1}>
             {a.undo && <Button label={tr("Undo")} variant="ghost" size="md" onClick={() => { a.undo?.(); dismiss(); }} />}
-            {/* One thing besides Undo: go to it, or with a split bill in front of you, send its receipt (WCW-228). */}
-            {receipt ? <Button label={tr("Share")} variant="ghost" size="md" onClick={() => { haptic("tap"); openReceipt({ costId: receipt }); }} />
+            {/* One thing besides Undo: go to it, or with a split bill in front of you, send its receipt (WCW-228). A plan that moved is news for the others first (WCW-252). */}
+            {plan ? <Button label={tr("Share")} variant="ghost" size="md" aria-label={tr("Share the plan")} onClick={() => { void sharePlan(plan); }} />
+              : receipt ? <Button label={tr("Share")} variant="ghost" size="md" onClick={() => { haptic("tap"); openReceipt({ costId: receipt }); }} />
               : elsewhere && <Button label={tr("View")} variant="ghost" size="md" onClick={() => { dismiss(); router.push(a.href); }} />}
           </HStack>
         ),

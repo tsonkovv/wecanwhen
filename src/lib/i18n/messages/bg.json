@@ -2272,12 +2272,9 @@
   "Free together now": "Сега сте свободни заедно",
   "Until {time}": "До {time}",
   "Open plan": "Отвори плана",
-  "you": "ти",
   "Moved “{plan}” to {when}": "„{plan}“ е преместено за {when}",
   "“{plan}” clashes with a shift now": "„{plan}“ вече се застъпва със смяна",
-  "{when}: {who} marked busy.": "{when}: {who} – заето.",
   "New best bet: {when}.": "Нов най-добър час: {when}.",
-  "No time everyone is free in the next two weeks yet.": "В следващите две седмици още няма време, когато всички са свободни.",
   "Move it": "Премести",
   "Keep as is": "Остави както е",
   "Evenings": "Вечери",
@@ -3511,5 +3508,14 @@
   "You’re free {time}, {others}": "Свободно: ти {time}, {others}",
   "you haven’t marked all of these hours": "не всички тези часове са отбелязани от теб",
   "{who} hasn’t marked all of these hours": "още не всички тези часове са отбелязани: {who}",
-  "not all of these hours are marked yet: {who}": "още не всички тези часове са отбелязани: {who}"
+  "not all of these hours are marked yet: {who}": "още не всички тези часове са отбелязани: {who}",
+  "Busy then": "По това време е заето",
+  "“{plan}” is in busy time now": "„{plan}“ вече е в заето време",
+  "{when}. Busy: {who}.": "{when}. Заето: {who}.",
+  "No similar time is free for everyone in the next two weeks.": "В следващите две седмици няма подобно време, когато всички са свободни.",
+  "This is your saved rota, without the days you swapped. New rota? Stop this one on the page first, then repeat the new one.": "Това е запазеният ти график, без разменените дни. Имаш нов? Първо спри този на страницата, после повтори новия.",
+  "{n} days that look different now will be replaced. Undo brings them back.": {
+    "one": "{n} ден сега изглежда различно и ще бъде заменен. „Отмени“ го връща.",
+    "other": "{n} дни сега изглеждат различно и ще бъдат заменени. „Отмени“ ги връща."
+  }
 }

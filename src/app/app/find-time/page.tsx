@@ -36,10 +36,12 @@ import { asTime } from "@/components/ui/dateTypes";
 import { PageHeader, SectionHeader } from "@/components/ui/kit";
 import type { CandidateWindow } from "@/lib/domain/availability";
 import { addDays, atLocal, clockFormat, dayBounds, dayInside, endsTooEarly, fmtDateLong, fmtDayShort, fmtHours, fmtRange, fmtTime, fmtWeekdayNarrow, hhmmFromMs, intervalFrom, isoFromMs, todayISO, weekDays, fmtTimeRange, LONGEST_NIGHT } from "@/lib/dates";
-import { localHour, memberDay, participantsFor, plansDuring, recoveryOf, slotIn, stillTicked, takenByPlans, weekPlan } from "@/lib/plan";
+import { busyDuring, localHour, memberDay, participantsFor, plansDuring, recoveryOf, slotIn, stillTicked, takenByPlans, weekPlan } from "@/lib/plan";
 import { goldenStart } from "@/lib/domain/recovery";
+import { addPlan } from "@/lib/savePlan";
 import { useSpacePro } from "@/lib/todayPro";
 import { WhatIf } from "@/components/app/WhatIf";
+import { RescuePrompt } from "@/components/today/Countdown";
 import { ActionError, actions, memberName, useAppState, ME, type State } from "@/lib/store";
 import { celebrate } from "@/lib/celebrate";
 import { copyDayForward, repeatLastWeek, type NewEntry } from "@/lib/fill";
@@ -226,6 +228,9 @@ function FindTime({ carried }: { carried: { from: string | null; best: number | 
   return (
     <VStack gap={5}>
       <PageHeader back title={tr("Find time")} subtitle={tr("Tap a square to say when someone is free or busy.")} />
+
+      {/* The hours that landed on a plan are often marked on this very page (WCW-252). */}
+      <RescuePrompt s={s} now={now} onFindTime />
 
       {shared.length > 1 && (
         <HStack gap={2} className="scroll-row" role="group" aria-label={tr("Space")}>
@@ -453,7 +458,7 @@ function FindTime({ carried }: { carried: { from: string | null; best: number | 
             w={planning}
             initialTitle={planTitle || (idea?.spaceId === space.id ? idea.title : "")}
             onSubmit={(title, start, end) => {
-              const id = actions.addEvent({ spaceId: space.id, title, start, end, allDay: false });
+              const id = addPlan({ spaceId: space.id, title, start, end, allDay: false });
               countStep("plan_from_overlap");
               setPlanning(null);
               setPlanTitle("");
@@ -538,7 +543,7 @@ function PlanForm({ s, spaceId, w, initialTitle = "", onSubmit }: { s: State; sp
   const iv = intervalFrom(iso, from, to);
   // Hours that were offered can be planned to their end, also when that is in the morning. Moving only From past To means no such night (WCW-251).
   const early = endsTooEarly(from, to) && !(endPicked && iv.end <= w.within.end && iv.end - iv.start <= LONGEST_NIGHT * 3_600_000);
-  const over = early ? [] : plansDuring(s, spaceId, iv.start, iv.end);
+  const over = early ? { plans: [], busy: [] } : { plans: plansDuring(s, spaceId, iv.start, iv.end), busy: busyDuring(s, spaceId, iv.start, iv.end) };
   return (
     <form
       noValidate
@@ -561,8 +566,8 @@ function PlanForm({ s, spaceId, w, initialTitle = "", onSubmit }: { s: State; sp
         {/* The sheet names the evening; hours after midnight are on the day after it. */}
         {after && !early && <Text color="secondary" hasTabularNumbers data-testid="plan-day">{`${fmtDayShort(iv.start)} · ${fmtTimeRange(iv.start, iv.end)}`}</Text>}
         {err && <div role="alert"><Banner status="error" title={err} /></div>}
-        <BookedNote plans={over} />
-        <Button type="submit" variant="primary" size="lg" width="100%" label={over.length ? tr("Add anyway") : tr("Add to calendar")} />
+        <BookedNote s={s} {...over} />
+        <Button type="submit" variant="primary" size="lg" width="100%" label={over.plans.length || over.busy.length ? tr("Add anyway") : tr("Add to calendar")} />
       </VStack>
     </form>
   );

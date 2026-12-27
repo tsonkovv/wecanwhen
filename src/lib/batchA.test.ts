@@ -4,7 +4,7 @@ process.env.TZ = "Europe/Prague";
 import { describe, expect, it } from "vitest";
 import { atLocal, hhmmFromMs, intervalFrom, isoFromMs } from "./dates";
 import { autofill, cycleOf, daysToFill, parseRota, rotaEntries, ROTA_AHEAD_DAYS, type SavedRota } from "./rota";
-import { bestBetFor, clashes, clashKey } from "./rescue";
+import { bestBetFor, busyKey, byShift, clashes, clashKey } from "./rescue";
 import { nextTogether, partOf, untilText } from "./countdown";
 import type { Stamp } from "./paint";
 import type { AvailabilityEntry, CalEvent, Space, State } from "./store";
@@ -65,10 +65,11 @@ describe("rescue a plan a shift killed", () => {
   const both = (day: string) => [entry("me", day, "17:00", "23:00", "free"), entry("p", day, "17:00", "23:00", "free")];
 
   it("flags a plan someone is now on shift for, with the same time on the next free evening", () => {
-    const list = [...both("2026-12-24"), entry("p", "2026-12-24", "19:00", "07:00", "busy"), ...both("2026-12-26")];
+    const list = [both("2026-12-24")[0], entry("p", "2026-12-24", "19:00", "07:00", "busy"), ...both("2026-12-26")];
     const c = clashes(state(list, [dinner]), now);
     expect(c).toHaveLength(1);
-    expect(c[0].busy).toEqual(["p"]);
+    expect(c[0].busy.map((b) => b.memberId)).toEqual(["p"]);
+    expect(byShift(state(list, [dinner]), c[0], [])).toBe(true);
     expect(show({ ...c[0].bestBet!, status: "" })).toBe("2026-12-26 19:00-21:00 ");
   });
 
@@ -81,6 +82,48 @@ describe("rescue a plan a shift killed", () => {
   it("someone who can't come anyway doesn't make a clash", () => {
     const list = [entry("p", "2026-12-24", "19:00", "07:00", "busy")];
     expect(clashes(state(list, [{ ...dinner, rsvp: { p: "no" } }]), now)).toEqual([]);
+  });
+
+  it("suggests the same evening first, then the same time on another day, and never something else (WCW-252)", () => {
+    const bet = (list: AvailabilityEntry[], ev = dinner) => { const b = bestBetFor(state(list, [ev]), space, ev, now); return b && show({ ...b, status: "" }).trim(); };
+    const shift = (from: string, to: string) => entry("me", "2026-12-24", from, to, "busy");
+    const later = both("2026-12-26");
+    // A shift until eight: dinner at eight. Free only until six or only from ten: before it, or later that evening.
+    expect(bet([...both("2026-12-24"), shift("12:00", "20:00"), ...later])).toBe("2026-12-24 20:00-22:00");
+    expect(bet([entry("me", "2026-12-24", "15:00", "18:30", "free"), entry("p", "2026-12-24", "15:00", "18:30", "free"), shift("18:30", "23:00"), ...later])).toBe("2026-12-24 16:30-18:30");
+    expect(bet([entry("me", "2026-12-24", "22:30", "02:00", "free"), entry("p", "2026-12-24", "22:30", "02:00", "free"), shift("12:00", "22:30"), ...later])).toBe("2026-12-24 22:30-00:30");
+    // The morning of that day is no dinner.
+    const morning = [entry("me", "2026-12-24", "08:00", "12:00", "free"), entry("p", "2026-12-24", "08:00", "12:00", "free"), shift("14:00", "23:00")];
+    expect(bet([...morning, ...later])).toBe("2026-12-26 19:00-21:00");
+    expect(bet(morning)).toBeNull();
+    // Another day's own time wins over an earlier day's near one; without it the near one does.
+    const near = [entry("me", "2026-12-25", "20:00", "23:00", "free"), entry("p", "2026-12-25", "20:00", "23:00", "free")];
+    expect(bet([shift("14:00", "23:00"), ...near, ...later])).toBe("2026-12-26 19:00-21:00");
+    expect(bet([shift("14:00", "23:00"), ...near])).toBe("2026-12-25 20:00-22:00");
+    // A Tuesday brunch isn't moved to an evening, whichever day it is.
+    const brunch: CalEvent = { id: "b", spaceId: "s", title: "Brunch", allDay: false, ...intervalFrom("2026-12-22", "10:00", "12:00") };
+    expect(bet([entry("me", "2026-12-22", "08:00", "14:00", "busy"), ...both("2026-12-22"), ...later], brunch)).toBeNull();
+  });
+
+  it("busy hours that were known when the plan was saved are no news, more of them are (WCW-252)", () => {
+    const known = entry("p", "2026-12-24", "12:00", "20:00", "busy");
+    const seen = new Set([busyKey(dinner, { memberId: "p", start: known.start, end: known.end })]);
+    const count = (list: AvailabilityEntry[], ev = dinner) => clashes(state(list, [ev]), now, seen).length;
+    expect(count([known])).toBe(0);
+    expect(count([{ ...known, start: known.start - 3_600_000 }])).toBe(0); // no more of the dinner than before
+    expect(count([known, entry("me", "2026-12-24", "18:00", "20:00", "busy")])).toBe(1);
+    expect(count([entry("p", "2026-12-24", "12:00", "21:00", "busy")])).toBe(1);
+    expect(count([known], { ...dinner, start: dinner.start - 3_600_000, end: dinner.end - 3_600_000 })).toBe(1);
+  });
+
+  it("speaks of every space, and of a shift only when it is one (WCW-252)", () => {
+    const evening = entry("p", "2026-12-24", "18:00", "00:00", "busy"); // a block nobody ticked in a link
+    const s = { ...state([evening], [dinner]), activeSpaceId: "other" };
+    const [c] = clashes(s, now);
+    expect(c.event.id).toBe("e1");
+    expect(byShift(s, c, [night])).toBe(false);
+    expect(byShift({ ...s, availability: [{ ...evening, label: "Late" }] }, c, [])).toBe(true);
+    expect(byShift({ ...s, availability: [entry("p", "2026-12-24", "19:00", "20:00", "busy")] }, c, [])).toBe(false);
   });
 
   it("no best bet when nobody is free together for that long", () => {

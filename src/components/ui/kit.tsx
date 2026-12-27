@@ -102,11 +102,12 @@ export function SpaceFilter({ s, includeAll = true }: { s: State; includeAll?: b
 export function useUndoToast() {
   const showToast = useToast();
   return useCallback(
-    (message: ReactNode, undo?: () => void) => {
+    (message: ReactNode, undo?: () => void, also?: { label: string; /** What a screen reader says. */ said: string; onClick: () => void }) => {
+      const back = undo && <Button label={tr("Undo")} variant="ghost" size="md" onClick={() => { undo(); dismiss(); }} />;
       const dismiss = showToast({
         body: message,
         uniqueID: "undo",
-        endContent: undo ? <Button label={tr("Undo")} variant="ghost" size="md" onClick={() => { undo(); dismiss(); }} /> : undefined,
+        endContent: also ? <HStack gap={1}>{back}<Button label={also.label} aria-label={also.said} variant="ghost" size="md" onClick={also.onClick} /></HStack> : back,
       });
       return dismiss;
     },
