@@ -1939,7 +1939,6 @@
   "Manage billing": "Spravovat platby",
   "Pro is bought for a shared space you own or help run. Create one in Spaces, or ask its owner to make you an admin.": "Pro se kupuje pro sdílený prostor, který vlastníš nebo spravuješ. Vytvoř si ho ve Prostorech, nebo požádej vlastníka, ať tě udělá správcem.",
   "Buying Pro opens soon. Until then, every shared space can try it free for 7 days, no card. The basics stay free: shared spaces, Find time, polls, shopping, to-dos and splitting costs.": "Koupě Pro se brzy otevře. Do té doby si ho každý sdílený prostor může 7 dní vyzkoušet zdarma, bez karty. Základ zůstává zdarma: sdílené prostory, Najít čas, ankety, nákupy, úkoly a dělení výdajů.",
-  "Payment is handled by Stripe. The final price, including any VAT, is shown before you pay. Renews automatically until you cancel; cancel any time.": "Platbu zpracovává Stripe. Konečnou cenu včetně případného DPH uvidíš před zaplacením. Obnovuje se automaticky, dokud nezrušíš; zrušit jde kdykoli.",
   "Billing and cancelling": "Platby a zrušení",
   "Cancel any time in Manage billing. Pro stays on until the end of the period you paid for, then the space returns to Free. Nobody is removed and nothing is deleted; you just can’t add new people while the space has more than Free allows (up to {big} in one space, up to {small} in the other).": "Zrušit můžeš kdykoli ve Spravovat platby. Pro platí do konce zaplaceného období, pak se prostor vrátí na Free. Nikdo není odebrán a nic se nesmaže; jen nemůžeš přidávat další lidi, dokud má prostor víc, než Free dovoluje (až {big} v jednom prostoru, až {small} ve druhém).",
   "Pro covers one shared space you choose. Your personal space is always free.": "Pro pokrývá jeden sdílený prostor, který si vybereš. Tvůj osobní prostor je vždy zdarma.",
@@ -3788,7 +3787,6 @@
   "No card. No automatic charge.": "Bez karty. Nic se samo nestrhne.",
   "See the plans": "Zobrazit tarify",
   "About {month} a month, charged once a year until you cancel. {saving} less than twelve monthly payments.": "Asi {month} měsíčně, strháváno jednou ročně, dokud nezrušíš. O {saving} méně než dvanáct měsíčních plateb.",
-  "For the first {cap} groups, until {date}. Yours stays {price} while you stay subscribed; after that it is {later} a year.": "Pro prvních {cap} skupin, do {date}. Dokud máš předplatné, zůstane ti {price}; potom {later} ročně.",
   "Today’s yearly price couldn’t load. Check your connection.": "Dnešní roční cenu se nepodařilo načíst. Zkontroluj připojení.",
   "Sleep": "Spánek",
   "shift|Nights": "Noční",
@@ -3807,5 +3805,10 @@
   },
   "Pick a space": "Vyber prostor",
   "Pick a space first": "Nejdřív vyber prostor",
-  "Add a time, place, notes and to-dos only you can see. Tasks and chores stay free.": "Přidej čas, místo, poznámky a úkoly jen pro sebe. Úkoly a domácí práce zůstanou zdarma."
+  "Add a time, place, notes and to-dos only you can see. Tasks and chores stay free.": "Přidej čas, místo, poznámky a úkoly jen pro sebe. Úkoly a domácí práce zůstanou zdarma.",
+  "The price has just changed. Look at it once more before you pay.": "Cena se právě změnila. Než zaplatíš, podívej se na ni ještě jednou.",
+  "For the first {cap} groups, until {date}. Yours stays {price} while you stay subscribed; groups that start later pay {later} a year.": "Pro prvních {cap} skupin, do {date}. Dokud máš předplatné, zůstane ti {price}; skupiny, které začnou později, platí {later} ročně.",
+  "Pro in {space} can be switched on by its owner or an admin.": "Pro v prostoru {space} může zapnout jeho vlastník nebo správce.",
+  "Payment is handled by Stripe. The final price, including any VAT, is shown before you pay.": "Platbu zpracovává Stripe. Konečnou cenu včetně případného DPH uvidíš před zaplacením.",
+  "Renews automatically until you cancel; cancel any time.": "Obnovuje se automaticky, dokud nezrušíš; zrušit jde kdykoli."
 }

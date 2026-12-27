@@ -108,18 +108,25 @@ export function ProContent() {
   const spaces = (billing.session?.upgradableSpaces ?? owned ?? []).map((x) => ({ id: x.id, name: spaceLabelById(s?.spaces, x) }));
   // The free week costs nothing, so it starts from the space on screen; paying asks which one (ProOffer).
   const space = spaces.find((x) => x.id === picked) ?? spaces.find((x) => x.id === s?.activeSpaceId) ?? spaces[0] ?? null;
+  // Somebody else runs the shared space: the one open in the app, else the first.
+  const others = billing.session?.memberSpaces ?? [];
+  const other = others.find((x) => x.id === (picked ?? s?.activeSpaceId)) ?? others[0];
+  const member = other ? { id: other.id, name: spaceLabelById(s?.spaces, other) } : null;
   // WCW-D89/D96: Kč for Czech, € in the rest of the EU, $ elsewhere. One for the whole page.
   const [currency, setCurrency] = useState<BillingCurrency>(() => visitorCurrency(activeLang()));
   const compare = useCompare();
   const rows = compare.shown === "pro" ? proIncludes() : freeIncludes();
   const confirmed = poll.waitingFor !== null && billing.proSpaces.some((x) => !poll.waitingFor || x.id === poll.waitingFor);
+  // Just paid, and Stripe's word isn't here yet: the page says so first and sells nothing (WCW-252).
+  const waiting = poll.waitingFor !== null && !confirmed;
   // Everything this person runs has Pro: nothing to offer, so the page is about what they have.
   const has = billing.proSpaces.length > 0;
-  const selling = !has || !!space;
+  const selling = !waiting && (!has || !!space);
   return (
     <VStack gap={6}>
       {/* A failed renewal comes first for the person who pays (WCW-D117). */}
       <PaymentProblems />
+      {waiting && <Banner status="success" title={tr("Thanks! Stripe has your payment.")} description={tr("Pro switches on as soon as Stripe confirms it, usually within a minute. You will get a receipt by email.")} />}
       {has && (
         <VStack gap={3}>
           <Banner
@@ -137,7 +144,7 @@ export function ProContent() {
       {selling ? (
         <>
           <ProPitch />
-          {billing.error ? <Banner status="error" title={billing.error} /> : <ProStart ready={billing.ready} signedIn={billing.signedIn} space={space} spaces={spaces} onSpace={setPicked} currency={currency} />}
+          {billing.error ? <Banner status="error" title={billing.error} /> : <ProStart ready={billing.ready} signedIn={billing.signedIn} space={space} spaces={spaces} member={member} named={has} onSpace={setPicked} currency={currency} />}
           {space && <ProFreeWeek space={space} />}
         </>
       ) : (

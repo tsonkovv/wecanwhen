@@ -4,7 +4,7 @@
  * list; the free week came 1,000 px down and the price 1,600. Now: the question people come with, what
  * the answer looks like, the free week and the price, and a plain way out, before anybody scrolls.
  */
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { Badge } from "@astryxdesign/core/Badge";
 import { Banner } from "@astryxdesign/core/Banner";
@@ -24,7 +24,7 @@ import { countProStep, proExperimentBuildFlag, useProExperiment } from "@/lib/cl
 import { fmtDateUntil, fmtTimeShort, isoFromMs } from "@/lib/dates";
 import { trialDays } from "@/lib/domain/proCheckout";
 import { TRIAL_DAYS } from "@/lib/domain/proExperiment";
-import { useI18n } from "@/lib/i18n";
+import { list, useI18n } from "@/lib/i18n";
 import { markReturnToPro, useYearlyDeal } from "@/lib/planIntent";
 import { proExample } from "@/lib/proExample";
 import { useProSpaces } from "@/lib/proSpaces";
@@ -83,7 +83,7 @@ function PriceLine({ currency, after }: { currency: BillingCurrency; /** After a
  * What can be done right now, one button: start the free week, sign in for it, make a space for it,
  * or see the plans. While the free week runs: until when, and how to keep it.
  */
-export function ProStart({ ready, signedIn, space, spaces, onSpace, currency }: {
+export function ProStart({ ready, signedIn, space, spaces, member, named, onSpace, currency }: {
   /** The account and its spaces have been read. */
   ready: boolean;
   signedIn: boolean;
@@ -91,6 +91,10 @@ export function ProStart({ ready, signedIn, space, spaces, onSpace, currency }: 
   space: { id: string; name: string } | null;
   /** All of them: with more than one, the person sees and picks which. */
   spaces: { id: string; name: string }[];
+  /** The shared space on Free that somebody else runs, when this person runs none. */
+  member: { id: string; name: string } | null;
+  /** Say which space the free days are for: this person has Pro somewhere already. */
+  named: boolean;
   onSpace: (id: string) => void;
   currency: BillingCurrency;
 }) {
@@ -124,6 +128,8 @@ export function ProStart({ ready, signedIn, space, spaces, onSpace, currency }: 
       </VStack>
     );
   }
+  // Half of every couple: the space is the other one's. Sending them to make a second one was wrong (WCW-252).
+  if (!space && member) return <MemberStart space={member} currency={currency} stay={stay} />;
   if (!space) {
     return (
       <VStack gap={2}>
@@ -149,18 +155,47 @@ export function ProStart({ ready, signedIn, space, spaces, onSpace, currency }: 
   return (
     <VStack gap={2}>
       {which}
+      {named && !which && t && <Text type="label">{tr("Try Pro free in {space}", { space: space.name })}</Text>}
       {t ? (
         <>
           <Button variant="primary" size="lg" width="100%" label={trial.busy ? tr("Starting…") : trn(t.days, "Try Pro free for {n} day", "Try Pro free for {n} days")} isLoading={trial.busy}
             // The question on top is answered in Find time, so that is where the first free day starts.
             onClick={() => trial.start(() => router.push("/app/find-time"))} />
-          <Text weight="semibold" justify="center" textWrap="balance">{tr("No card. No automatic charge.")}</Text>
           {trial.error && <div role="alert"><Banner status="error" title={trial.error} /></div>}
         </>
       ) : (
         <Button variant="primary" size="lg" width="100%" label={tr("See the plans")} onClick={showPlans} />
       )}
+      {/* The price right under the button: on a small phone it went behind the tab bar in four languages. */}
       <PriceLine currency={currency} after={!!t} />
+      {t && <Text weight="semibold" justify="center" textWrap="balance">{tr("No card. No automatic charge.")}</Text>}
+      {stay}
+    </VStack>
+  );
+}
+
+/** Pro is bought by whoever runs the space; say so with its name instead of a button that can't work. */
+export function OwnerTurnsOn({ spaces }: { spaces: string[] }) {
+  const { tr } = useI18n();
+  return <Text textWrap="pretty">{tr("Pro in {space} can be switched on by its owner or an admin.", { space: list(spaces) })}</Text>;
+}
+
+/** For somebody whose shared space is run by the other one: is Pro on there, who can switch it on, what it costs. */
+function MemberStart({ space, currency, stay }: { space: { id: string; name: string }; currency: BillingCurrency; stay: ReactNode }) {
+  const { tr } = useI18n();
+  const { state, asked } = useProExperiment(space.id);
+  const [now] = useState(() => Date.now());
+  const t = trialDays(state, false, now);
+  if (!asked) return <Skeleton width="100%" height={52} radius={4} />;
+  return (
+    <VStack gap={2}>
+      <Card padding={4}>
+        <VStack gap={3}>
+          {t?.running && <><Text weight="semibold">{tr("Pro is on in {space} until {date}", { space: space.name, date: fmtDateUntil(isoFromMs(t.endsAt)) })}</Text><DayStrip t={t} /></>}
+          <OwnerTurnsOn spaces={[space.name]} />
+        </VStack>
+      </Card>
+      <PriceLine currency={currency} after={false} />
       {stay}
     </VStack>
   );

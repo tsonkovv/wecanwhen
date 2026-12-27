@@ -181,6 +181,19 @@ update public.event_responses set answer = 'going' where event_id = (select ev2 
 insert into public.availability (space_id, member_id, starts_at, ends_at, status)
   select home, ana_m, date_trunc('hour', now()) + interval '2 days 3 hours', date_trunc('hour', now()) + interval '2 days 4 hours', 'busy' from ids;
 select pg_temp.check('together: busy hours inside free ones are busy', pg_temp.next_h() is null);
+-- What waits for the round-up follows: planned meanwhile, nobody hears that it is free.
+select private.push_scan();
+select pg_temp.check('together: planned before the round-up, the alert no longer waits',
+  (select count(*) from private.push_queue where kind = 'together' and done_at is null and space_id = (select home from ids)) = 0);
+delete from public.availability where status = 'busy' and space_id = (select home from ids);
+select private.push_scan();
+select pg_temp.check('together: and it waits with the hour that is left',
+  (select count(*) = 2 and min(at) = date_trunc('hour', now()) + interval '2 days 2 hours' and max(at) = min(at) from private.push_queue where kind = 'together' and done_at is null and space_id = (select home from ids)));
+insert into public.tasks (space_id, title, assignee_id, due_on, due_time, minutes)
+  select home, 'Vet', ana_m, (x at time zone 'Europe/Prague')::date, (x at time zone 'Europe/Prague')::time, 30 from ids, (select date_trunc('hour', now()) + interval '2 days 3 hours' as x) y;
+select pg_temp.check('together: a to-do at that time takes it', pg_temp.next_h() is null);
+update public.tasks set done = true where title = 'Vet';
+select pg_temp.check('together: a done one doesn''t', pg_temp.next_h() = 2);
 select pg_temp.check('night shift: 22 to 6 is one, a day shift and a whole weekend are not',
   private.is_night_shift('2026-12-28 22:00+01', '2026-12-29 06:00+01', 'Europe/Prague')
   and not private.is_night_shift('2026-12-28 08:00+01', '2026-12-28 20:00+01', 'Europe/Prague')

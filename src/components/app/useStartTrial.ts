@@ -4,6 +4,7 @@ import { useUndoToast } from "@/components/ui/kit";
 import { celebrate } from "@/lib/celebrate";
 import { startTrial } from "@/lib/cloud/proExperiment";
 import { useI18n } from "@/lib/i18n";
+import { actions } from "@/lib/store";
 
 /** Starting the free days of a space: the same payoff and the same words wherever it is tapped. */
 export function useStartTrial(spaceId: string, space: string, days: number) {
@@ -16,6 +17,8 @@ export function useStartTrial(spaceId: string, space: string, days: number) {
     setError(null);
     try {
       await startTrial(spaceId);
+      // What opens next shows the space that has Pro now, not the one that was open before (WCW-252).
+      actions.setActiveSpace(spaceId);
       celebrate();
       toast(trn(days, "Pro is on in {space} for {n} day", "Pro is on in {space} for {n} days", { space }));
       then?.();

@@ -83,7 +83,7 @@ export function PricingPlans() {
             <small>{annual ? t("/ year") : t("/ month")}</small>
           </p>
           <p className="lp-free-line">
-            {annual && founding && <b className="lp-founding-price">{t("Founding price. Later {price} a year.", { price: money(list.annual) })}</b>}{" "}
+            {annual && founding && <b className="lp-founding-price">{t("Founding price, yours while you stay subscribed. Groups that start later pay {price} a year.", { price: money(list.annual) })}</b>}{" "}
             {/* One currency per visitor (WCW-D97): no second price line. */}
             <span>{annual ? t("per shared space") : <>{t("or {year} / year", { year: money(yearly) })} · {t("per shared space")}</>}{!onSale && <> · {t("7 days free")}</>}</span>
           </p>
@@ -100,7 +100,7 @@ export function PricingPlans() {
         {/* One comparison, in money: a year against twelve monthly payments (WCW-252; no percentage badge). */}
         <p className="lp-founding">
           <b>{t("Yearly: about {month} a month, {save} less than twelve monthly payments.", { month: money(perMonth(main, yearly)), save: money(yearlySaving(list.monthly, yearly)) })}</b>
-          {founding && <>{" "}{t("For the first {cap} groups, until {date}. Yours stays {price} while you stay subscribed.", { cap, date: ends, price: money(yearly) })}</>}
+          {founding && <>{" "}{t("For the first {cap} groups, until {date}.", { cap, date: ends })}</>}
         </p>
         {life.open && (
           <a href="#lifetime" className="lp-life-link" onClick={() => setOpen("life")}>{t("Or pay once: {price} for life", { price: sitePrice(lang, main, life.amount) })}</a>

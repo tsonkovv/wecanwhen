@@ -1,17 +1,23 @@
 -- The alerts follow the same rule as the app (WCW-252, WCW-D157).
 --
 -- 1. "You're all free" looked only at hours marked free. It announced an evening that was already planned,
---    hours somebody had marked busy as well, and the sleep after a night shift; the app leaves all three out
---    (src/lib/plan.ts, src/lib/domain/recovery.ts). Now private.next_together does too.
+--    hours somebody had marked busy as well or had a to-do in, and the sleep after a night shift; the app
+--    leaves all of them out (src/lib/plan.ts, src/lib/domain/recovery.ts). Now private.next_together does too.
+--    It waits for the daily round-up, so it is looked at again until then: an evening planned meanwhile is not
+--    announced.
 -- 2. The reminder an hour before a plan was keyed by the plan alone, so a plan moved after it was queued kept
 --    the old hour and one moved after it was sent was never announced again.
--- Changes functions only: no table, no data, nothing a person sent. Applying it twice is safe.
+-- Changes functions, and the key of the reminders in the queue (private.push_queue), so that none goes out
+-- twice; no table, nothing a person wrote. Applying it twice is safe.
 -- Rollback: run private.push_scan from 20261224151500_reminders.sql again.
 
 -- The key of the reminder for a plan at the hour it starts now.
 create or replace function private.plan_soon_ref(p_event uuid, p_starts timestamptz) returns text
 language sql immutable set search_path = '' as $$ select p_event::text || ':' || extract(epoch from p_starts)::bigint $$;
 revoke execute on function private.plan_soon_ref(uuid, timestamptz) from public, anon, authenticated;
+
+update private.push_queue set ref = private.plan_soon_ref(ref::uuid, at)
+ where kind = 'plan_soon' and position(':' in ref) = 0 and at is not null;
 
 -- Busy hours that are a night shift: 5 to 16 hours long, over 02:00 to 04:00 on that person's clock (isNightShift).
 create or replace function private.is_night_shift(p_from timestamptz, p_to timestamptz, p_tz text) returns boolean
@@ -23,8 +29,9 @@ $$;
 revoke execute on function private.is_night_shift(timestamptz, timestamptz, text) from public, anon, authenticated;
 
 -- The next time from 12 hours to a week ahead when everybody in the space is free for two hours: marked free,
--- not marked busy, not asleep after a night shift (7 hours, RECOVERY_MS) and without a plan in this space that
--- somebody still comes to. Null when there is none. Plans in other spaces are not looked at: an alert must not
+-- not marked busy, without a to-do at that time (one hour unless it says how long; private ones are not looked
+-- at), not asleep after a night shift (7 hours, RECOVERY_MS) and without a plan in this space that somebody
+-- still comes to. Null when there is none. Plans in other spaces are not looked at: an alert must not
 -- tell one space about another.
 create or replace function private.next_together(p_space uuid) returns timestamptz
 language sql stable security definer set search_path = '' as $$
@@ -37,6 +44,13 @@ language sql stable security definer set search_path = '' as $$
       from public.availability x join people p on p.id = x.member_id
      where x.space_id = p_space and x.deleted_at is null and x.status = 'busy'
        and x.ends_at > now() and x.starts_at < now() + interval '8 days'
+    union all
+    select w.at, w.at + make_interval(mins => w.mins)
+      from (select (t.due_on + t.due_time) at time zone p.tz as at, coalesce(t.minutes, 60)::int as mins
+              from public.tasks t join people p on p.id = t.assignee_id
+             where t.space_id = p_space and t.deleted_at is null and not t.done and not t.is_private
+               and t.due_on is not null and t.due_time is not null) w
+     where w.at > now() - interval '1 day' and w.at < now() + interval '8 days'
     union all
     select e.starts_at, e.ends_at
       from public.events e
@@ -154,7 +168,9 @@ begin
     where private.user_has_pro(a.user_id);
 
   -- Pro: everyone who shares free time in a space is free for 2+ hours in the next week, by the rule the app
-  -- itself follows (private.next_together, WCW-252).
+  -- itself follows (private.next_together, WCW-252). What waits for the round-up with another hour is dropped.
+  delete from private.push_queue q
+   where q.kind = 'together' and q.done_at is null and q.at is distinct from private.next_together(q.space_id);
   perform private.push_enqueue(a.user_id, 'together', f.space_id || ':' || to_char(now(), 'IYYY-IW'), f.space_id, '', '',
           f.starts_at, '/app/find-time', now(), f.starts_at)
      from (

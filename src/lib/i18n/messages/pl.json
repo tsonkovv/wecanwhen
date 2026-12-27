@@ -1939,7 +1939,6 @@
   "Manage billing": "Zarządzaj płatnościami",
   "Pro is bought for a shared space you own or help run. Create one in Spaces, or ask its owner to make you an admin.": "Pro kupuje się dla wspólnej przestrzeni, którą masz lub współprowadzisz. Utwórz ją w Przestrzeniach albo poproś właściciela, by dał ci uprawnienia administratora.",
   "Buying Pro opens soon. Until then, every shared space can try it free for 7 days, no card. The basics stay free: shared spaces, Find time, polls, shopping, to-dos and splitting costs.": "Zakup Pro ruszy wkrótce. Do tego czasu każda wspólna przestrzeń może wypróbować go za darmo przez 7 dni, bez karty. Podstawy zostają darmowe: wspólne przestrzenie, Znajdź czas, ankiety, zakupy, zadania i dzielenie kosztów.",
-  "Payment is handled by Stripe. The final price, including any VAT, is shown before you pay. Renews automatically until you cancel; cancel any time.": "Płatności obsługuje Stripe. Ostateczną cenę z ewentualnym VAT zobaczysz przed zapłatą. Odnawia się automatycznie, dopóki nie anulujesz; anulować można w każdej chwili.",
   "Billing and cancelling": "Płatności i anulowanie",
   "Cancel any time in Manage billing. Pro stays on until the end of the period you paid for, then the space returns to Free. Nobody is removed and nothing is deleted; you just can’t add new people while the space has more than Free allows (up to {big} in one space, up to {small} in the other).": "Anulować możesz w każdej chwili w Zarządzaj płatnościami. Pro działa do końca opłaconego okresu, potem przestrzeń wraca do Free. Nikt nie zostaje usunięty i nic nie znika; po prostu nie dodasz nowych osób, dopóki w przestrzeni jest więcej, niż pozwala Free (do {big} w jednej przestrzeni, do {small} w drugiej).",
   "Pro covers one shared space you choose. Your personal space is always free.": "Pro obejmuje jedną wybraną wspólną przestrzeń. Twoja osobista przestrzeń jest zawsze darmowa.",
@@ -3788,7 +3787,6 @@
   "No card. No automatic charge.": "Bez karty. Nic nie pobierze się samo.",
   "See the plans": "Zobacz plany",
   "About {month} a month, charged once a year until you cancel. {saving} less than twelve monthly payments.": "Około {month} miesięcznie, pobierane raz w roku, dopóki nie anulujesz. O {saving} mniej niż dwanaście płatności miesięcznych.",
-  "For the first {cap} groups, until {date}. Yours stays {price} while you stay subscribed; after that it is {later} a year.": "Dla pierwszych {cap} grup, do {date}. Dopóki masz subskrypcję, płacisz {price}; potem {later} rocznie.",
   "Today’s yearly price couldn’t load. Check your connection.": "Nie udało się wczytać dzisiejszej ceny rocznej. Sprawdź połączenie.",
   "Sleep": "Sen",
   "shift|Nights": "Noce",
@@ -3807,5 +3805,10 @@
   },
   "Pick a space": "Wybierz przestrzeń",
   "Pick a space first": "Najpierw wybierz przestrzeń",
-  "Add a time, place, notes and to-dos only you can see. Tasks and chores stay free.": "Dodaj godzinę, miejsce, notatki i zadania widoczne tylko dla ciebie. Zadania i obowiązki zostają za darmo."
+  "Add a time, place, notes and to-dos only you can see. Tasks and chores stay free.": "Dodaj godzinę, miejsce, notatki i zadania widoczne tylko dla ciebie. Zadania i obowiązki zostają za darmo.",
+  "The price has just changed. Look at it once more before you pay.": "Cena właśnie się zmieniła. Zanim zapłacisz, spójrz na nią jeszcze raz.",
+  "For the first {cap} groups, until {date}. Yours stays {price} while you stay subscribed; groups that start later pay {later} a year.": "Dla pierwszych {cap} grup, do {date}. Dopóki masz subskrypcję, płacisz {price}; grupy, które zaczną później, płacą {later} rocznie.",
+  "Pro in {space} can be switched on by its owner or an admin.": "Pro w przestrzeni {space} może włączyć jej właściciel lub administrator.",
+  "Payment is handled by Stripe. The final price, including any VAT, is shown before you pay.": "Płatności obsługuje Stripe. Ostateczną cenę z ewentualnym VAT zobaczysz przed zapłatą.",
+  "Renews automatically until you cancel; cancel any time.": "Odnawia się automatycznie, dopóki nie anulujesz; anulować można w każdej chwili."
 }

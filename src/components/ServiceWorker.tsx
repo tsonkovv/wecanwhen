@@ -23,7 +23,8 @@ let updateRequested = false;
  * untouched and the app does not need to be reinstalled.
  */
 export function ServiceWorker({ words }: { words: InEveryLang<UpdateWords> }) {
-  const w = words[usePageLang(usePathname() ?? "")];
+  const lang = usePageLang(usePathname() ?? "");
+  const w = words[lang];
   const [waiting, setWaiting] = useState<ServiceWorker | null>(null);
 
   useEffect(() => {
@@ -89,7 +90,7 @@ export function ServiceWorker({ words }: { words: InEveryLang<UpdateWords> }) {
     waiting.postMessage({ type: "SKIP_WAITING" });
   };
   return (
-    <div role="status" className="card" style={{ position: "fixed", left: 16, right: 16, bottom: "calc(var(--nav-h) + 24px)", zIndex: 20, display: "flex", gap: 12, alignItems: "center", justifyContent: "space-between" }}>
+    <div role="status" lang={lang} className="card" style={{ position: "fixed", left: 16, right: 16, bottom: "calc(var(--nav-h) + 24px)", zIndex: 20, display: "flex", gap: 12, alignItems: "center", justifyContent: "space-between" }}>
       <span>{w.ready}</span>
       <button className="btn" onClick={update}>{w.update}</button>
     </div>

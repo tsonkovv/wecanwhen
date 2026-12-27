@@ -1939,7 +1939,6 @@
   "Manage billing": "Керувати оплатою",
   "Pro is bought for a shared space you own or help run. Create one in Spaces, or ask its owner to make you an admin.": "Pro купують для спільного простору, яким ти володієш або допомагаєш керувати. Створи його в Просторах або попроси власника зробити тебе адміністратором.",
   "Buying Pro opens soon. Until then, every shared space can try it free for 7 days, no card. The basics stay free: shared spaces, Find time, polls, shopping, to-dos and splitting costs.": "Купити Pro можна буде незабаром. А поки кожен спільний простір може безкоштовно спробувати його 7 днів, без картки. Основне лишається безкоштовним: спільні простори, Знайти час, опитування, покупки, справи й поділ витрат.",
-  "Payment is handled by Stripe. The final price, including any VAT, is shown before you pay. Renews automatically until you cancel; cancel any time.": "Оплату обробляє Stripe. Остаточну ціну з ПДВ, якщо він є, побачиш до оплати. Поновлюється автоматично, доки не скасуєш; скасувати можна будь-коли.",
   "Billing and cancelling": "Оплата і скасування",
   "Cancel any time in Manage billing. Pro stays on until the end of the period you paid for, then the space returns to Free. Nobody is removed and nothing is deleted; you just can’t add new people while the space has more than Free allows (up to {big} in one space, up to {small} in the other).": "Скасувати можна будь-коли в Керувати оплатою. Pro діє до кінця оплаченого періоду, потім простір повертається на Free. Нікого не видаляють і нічого не стирається; просто не можна додавати нових людей, поки в просторі більше, ніж дозволяє Free (до {big} в одному просторі, до {small} в іншому).",
   "Pro covers one shared space you choose. Your personal space is always free.": "Pro охоплює один спільний простір, який ти обереш. Твій особистий простір завжди безкоштовний.",
@@ -3788,7 +3787,6 @@
   "No card. No automatic charge.": "Без картки. Жодних автоматичних списань.",
   "See the plans": "Переглянути плани",
   "About {month} a month, charged once a year until you cancel. {saving} less than twelve monthly payments.": "Приблизно {month} на місяць, списується раз на рік, доки не скасуєш. На {saving} менше, ніж дванадцять місячних платежів.",
-  "For the first {cap} groups, until {date}. Yours stays {price} while you stay subscribed; after that it is {later} a year.": "Для перших {cap} груп, до {date}. Поки підписка діє, твоя ціна {price}; потім {later} на рік.",
   "Today’s yearly price couldn’t load. Check your connection.": "Не вдалося завантажити сьогоднішню річну ціну. Перевір з’єднання.",
   "Sleep": "Сон",
   "shift|Nights": "Ночі",
@@ -3807,5 +3805,10 @@
   },
   "Pick a space": "Обери простір",
   "Pick a space first": "Спершу обери простір",
-  "Add a time, place, notes and to-dos only you can see. Tasks and chores stay free.": "Додай час, місце, нотатки й справи, які бачиш лише ти. Завдання та хатні справи лишаються безкоштовними."
+  "Add a time, place, notes and to-dos only you can see. Tasks and chores stay free.": "Додай час, місце, нотатки й справи, які бачиш лише ти. Завдання та хатні справи лишаються безкоштовними.",
+  "The price has just changed. Look at it once more before you pay.": "Ціна щойно змінилася. Перш ніж платити, поглянь на неї ще раз.",
+  "For the first {cap} groups, until {date}. Yours stays {price} while you stay subscribed; groups that start later pay {later} a year.": "Для перших {cap} груп, до {date}. Поки підписка діє, твоя ціна {price}; групи, які почнуть пізніше, платять {later} на рік.",
+  "Pro in {space} can be switched on by its owner or an admin.": "Pro в просторі {space} може увімкнути його власник або адміністратор.",
+  "Payment is handled by Stripe. The final price, including any VAT, is shown before you pay.": "Оплату обробляє Stripe. Остаточну ціну з ПДВ, якщо він є, побачиш до оплати.",
+  "Renews automatically until you cancel; cancel any time.": "Поновлюється автоматично, доки не скасуєш; скасувати можна будь-коли."
 }

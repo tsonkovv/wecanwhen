@@ -21,15 +21,19 @@ import { VStack } from "@astryxdesign/core/VStack";
 import "@/components/ui/refine.css";
 import {
   billingEnv,
+  BillingRequestError,
   createCheckout,
   createElementsCheckout,
   createPortal,
+  FOUNDING_CLOSED,
   foundingOffers,
   foundingPrices,
+  priceChanged,
   proPrices,
   stripeElementsKey,
   type BillingCurrency,
   type CheckoutPlan,
+  type FoundingStatus,
   withdrawalRequestLine,
   yearlyDeal,
 } from "@/lib/billing";
@@ -45,8 +49,8 @@ import { countCheckoutOpened } from "@/lib/cloud/proExperiment";
 import { linkedMoment, type CheckoutMoment, type LinkedMoment } from "@/lib/domain/proCheckout";
 import { InPagePayment } from "./InPagePayment";
 import { CheckoutSummary } from "./CheckoutSummary";
-import { currentIntent, forgetIntent, markReturnToPro, rememberIntent, useFounding } from "@/lib/planIntent";
-import { showPlans } from "./ProHero";
+import { currentFounding, currentIntent, forgetIntent, markReturnToPro, rememberIntent, useFounding } from "@/lib/planIntent";
+import { OwnerTurnsOn, showPlans } from "./ProHero";
 import "./pro-hero.css";
 import { countStep } from "@/lib/togetherCount";
 import { PLAN_COUNT_ON } from "@/lib/domain/planCount";
@@ -63,8 +67,20 @@ export interface CloudBillingSession {
    * per space, so there can be several). Older sessions leave it out.
    */
   sponsoredSpaces?: { id: string; name: string }[];
+  /** Shared spaces on Free that somebody else runs: this person can use Pro there, not buy it (WCW-252). */
+  memberSpaces?: { id: string; name: string }[];
   /** Account email, to prefill the receipt address in the in-page payment form (WCW-130). */
   email?: string | null;
+}
+
+/** Who takes the payment and, for a plan that renews, that it does. */
+function PayNote({ plan }: { plan: CheckoutPlan }) {
+  return (
+    <Text type="supporting" color="secondary" textWrap="pretty">
+      {tr("Payment is handled by Stripe. The final price, including any VAT, is shown before you pay.")}
+      {plan !== "lifetime" && ` ${tr("Renews automatically until you cancel; cancel any time.")}`}
+    </Text>
+  );
 }
 
 /** The exit offer shows at most once per visit (this tab's session). Holds no personal data. */
@@ -114,7 +130,7 @@ export function ProOffer({ session = null, signedIn = !!session, selling, picked
   const mustPick = env.enabled && options.length > 1 && !spaceId;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [returned, setReturned] = useState<"success" | "cancelled" | null>(null);
+  const [returned, setReturned] = useState<"cancelled" | null>(null);
   /** Which moment linked here (`?from=`), counted when checkout opens (WCW-142). */
   const [from, setFrom] = useState<LinkedMoment | null>(null);
   /** Set once a plan was picked in the exit offer: that checkout counts as "exit". */
@@ -129,7 +145,7 @@ export function ProOffer({ session = null, signedIn = !!session, selling, picked
   useEffect(() => {
     const c = new URLSearchParams(window.location.search).get("checkout");
     // eslint-disable-next-line react-hooks/set-state-in-effect -- read once after hydration (static export has no request)
-    if (c === "success" || c === "cancelled") setReturned(c);
+    if (c === "cancelled") setReturned(c);
     // The plan picked on the pricing section (WCW-D92 lifetime ticket, WCW-184 every plan):
     // from the link, or kept for this tab through sign-up and setup (lib/planIntent.ts).
     const linked = c === "success" ? null : currentIntent();
@@ -147,6 +163,9 @@ export function ProOffer({ session = null, signedIn = !!session, selling, picked
     setLinked(null); // eslint-disable-line react-hooks/set-state-in-effect -- one scroll per link
   }, [linked, offers.lifetime]);
   const fp = foundingPrices(currency, undefined, founding?.lifetime_sold ?? 0);
+  /** What a plan costs with this count: the price on the button, asked for once more when it is tapped. */
+  const priceOf = (pl: CheckoutPlan, f: FoundingStatus | null) =>
+    pl === "monthly" ? p.monthly : pl === "lifetime" ? foundingPrices(currency, undefined, f?.lifetime_sold ?? 0).lifetime : yearlyDeal(currency, f)?.price ?? null;
   const chosen: CheckoutPlan = plan === "lifetime" && !offers.lifetime ? "annual" : plan;
   const checkoutPlan: CheckoutPlan = chosen === "annual" && deal?.founding ? "foundingAnnual" : chosen;
   const canBuy = env.enabled && !!session && !!spaceId;
@@ -192,8 +211,14 @@ export function ProOffer({ session = null, signedIn = !!session, selling, picked
     if (carried) countStep("intent_checkout_view");
   }, [canBuy, carried]);
 
-  function startCheckout() {
+  async function startCheckout() {
     if (!session || !price) return;
+    // The page may have been open for hours: the button only leads on to the price it says (WCW-252).
+    setBusy(true);
+    const now = await currentFounding();
+    setBusy(false);
+    if (now && (priceOf(checkoutPlan, now) !== price || (checkoutPlan === "lifetime" && !foundingOffers(now).lifetime))) return setError(priceChanged());
+    setError(null);
     countCheckoutOpened(spaceId, viaExit ? "exit" : (from ?? "direct") satisfies CheckoutMoment);
     if (elementsKey) setPaying({ spaceId, plan: checkoutPlan, currency, price });
     else void go(() => createCheckout(env, session.accessToken, spaceId, checkoutPlan, currency));
@@ -205,13 +230,14 @@ export function ProOffer({ session = null, signedIn = !!session, selling, picked
     try {
       window.location.assign(await fn());
     } catch (e) {
+      if (e instanceof BillingRequestError && e.code === FOUNDING_CLOSED) retry();
       setError(e instanceof Error ? e.message : tr("Something went wrong. Please try again."));
       setBusy(false);
     }
   }
 
   /** What the button would charge; null while the yearly price isn't known: nobody pays a price they haven't seen. */
-  const price = checkoutPlan === "lifetime" ? fp.lifetime : chosen === "annual" ? deal?.price ?? null : p.monthly;
+  const price = priceOf(checkoutPlan, founding);
 
   if (paying && session && elementsKey) {
     return (
@@ -226,22 +252,23 @@ export function ProOffer({ session = null, signedIn = !!session, selling, picked
         />
         <InPagePayment
           publishableKey={elementsKey}
-          clientSecret={() => createElementsCheckout(env, session.accessToken, paying.spaceId, paying.plan, paying.currency)}
+          clientSecret={() => createElementsCheckout(env, session.accessToken, paying.spaceId, paying.plan, paying.currency).catch((e) => {
+            // Back to the plans, which count again: this form would go on saying the old price.
+            if (e instanceof BillingRequestError && e.code === FOUNDING_CLOSED) { retry(); setPaying(null); setError(e.message); }
+            throw e;
+          })}
           email={session.email}
           price={paying.price}
           requestLine={withdrawalRequestLine(paying.plan)}
           onBack={() => setPaying(null)}
         />
-        <Text type="supporting" color="secondary" textWrap="pretty">{tr("Payment is handled by Stripe. The final price, including any VAT, is shown before you pay. Renews automatically until you cancel; cancel any time.")}</Text>
+        <PayNote plan={paying.plan} />
       </VStack>
     );
   }
 
   return (
     <VStack gap={4}>
-      {returned === "success" && (
-        <Banner status="success" title={tr("Thanks! Stripe has your payment.")} description={tr("Pro switches on as soon as Stripe confirms it, usually within a minute. You will get a receipt by email.")} />
-      )}
       {returned === "cancelled" && <Banner status="info" title={tr("Checkout was cancelled")} description={tr("You have not been charged.")} />}
 
       {selling && (
@@ -268,7 +295,7 @@ export function ProOffer({ session = null, signedIn = !!session, selling, picked
                     <Text type="supporting" color="secondary" textWrap="pretty" className="tnum">{tr("About {month} a month, charged once a year until you cancel. {saving} less than twelve monthly payments.", { month: deal.perMonth, saving: deal.saving })}</Text>
                     {deal.founding && founding && deal.later && (
                       <Text type="supporting" color="secondary" textWrap="pretty" className="tnum">
-                        {tr("For the first {cap} groups, until {date}. Yours stays {price} while you stay subscribed; after that it is {later} a year.", {
+                        {tr("For the first {cap} groups, until {date}. Yours stays {price} while you stay subscribed; groups that start later pay {later} a year.", {
                           cap: new Intl.NumberFormat(formatLocale()).format(founding.annual_cap), date: fmtDateWithYear(founding.ends), price: deal.price, later: deal.later,
                         })}
                       </Text>
@@ -346,6 +373,8 @@ export function ProOffer({ session = null, signedIn = !!session, selling, picked
             <Button variant="primary" size="lg" width="100%" isDisabled label={tr("Pick a space first")} />
           ) : env.enabled && !signedIn ? (
             <Button variant="primary" size="lg" width="100%" label={tr("Sign in to get Pro")} href="/app/you" onClick={markReturnToPro} />
+          ) : options.length === 0 && session?.memberSpaces?.length ? (
+            <OwnerTurnsOn spaces={session.memberSpaces.map((x) => spaceLabelById(appState?.spaces, x))} />
           ) : (
             <Button variant="primary" size="lg" width="100%" isDisabled label={disabledLabel(env.enabled, signedIn)} />
           )}
@@ -367,7 +396,7 @@ export function ProOffer({ session = null, signedIn = !!session, selling, picked
           {tr("Buying Pro opens soon. Until then, every shared space can try it free for 7 days, no card. The basics stay free: shared spaces, Find time, polls, shopping, to-dos and splitting costs.")}
         </Text>
       )}
-      {selling && <Text type="supporting" color="secondary" textWrap="pretty">{tr("Payment is handled by Stripe. The final price, including any VAT, is shown before you pay. Renews automatically until you cancel; cancel any time.")}</Text>}
+      {selling && <PayNote plan={checkoutPlan} />}
       <Collapsible animatedLayout={glide} defaultIsOpen={false} trigger={<Text weight="semibold">{tr("Billing and cancelling")}</Text>}>
         <VStack gap={2}>
           <Text type="supporting" color="secondary" textWrap="pretty">{tr("Cancel any time in Manage billing. Pro stays on until the end of the period you paid for, then the space returns to Free. Nobody is removed and nothing is deleted; you just can’t add new people while the space has more than Free allows (up to {big} in one space, up to {small} in the other).", { big: PLAN_LIMITS.free.membersPerSharedSpace, small: PLAN_LIMITS.free.smallSpaceMembers })}</Text>

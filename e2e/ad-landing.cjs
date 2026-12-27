@@ -132,7 +132,7 @@ const same = (t) => !!t && t.channel === 'instagram' && t.medium === 'paid' && t
       const early = !loaded;
       if (r.url().endsWith('.woff2')) jobs.push(r.body().then((x) => fonts.push(createHash('sha1').update(x).digest('hex'))));
       if (r.url().endsWith('.js')) jobs.push(r.text().then((x) => {
-        if (x.includes('Aktualizovat') || x.includes('Оновити')) texts++;
+        if (early && (x.includes('Aktualizovat') || x.includes('Оновити'))) texts++;
         if (early && x.includes('wcw-currency-chosen')) planner++;
       }));
     });
@@ -140,8 +140,34 @@ const same = (t) => !!t && t.channel === 'instagram' && t.medium === 'paid' && t
     await p.waitForTimeout(500);
     await Promise.all(jobs);
     ok(fonts.length > 0 && new Set(fonts).size === fonts.length, `${path} on a ${locale} phone: ${fonts.length} font files, none of them twice`);
-    ok(texts === 0 && planner === 0, `${path}: none of the app's texts, and no planner before the page has loaded`);
+    ok(texts === 0 && planner === 0, `${path}: none of the app's texts and no planner before the page has loaded`);
     ok(await p.evaluate(() => document.documentElement.lang) === lang && errors.length === 0, `${path} says it is written in ${lang}, whatever the phone's language`);
+    await ctx.close();
+  }
+
+  // The website's main button leads to a page in the reader's language: never through an English one, also when
+  // the finger is faster than the texts (WCW-252). Every headline that is drawn on the way is written down.
+  for (const [path, locale, slow] of [['/cs', 'cs-CZ', false], ['/uk', 'uk-UA', false], ['/cs', 'cs-CZ', true]]) {
+    ({ ctx, p, errors } = await open(locale, { serviceWorkers: 'block' }));
+    let asked = 0;
+    if (slow) await p.route('**/*.js', async (r) => {
+      const res = await r.fetch();
+      const x = await res.text();
+      if (x.includes('Aktualizovat')) { asked++; await new Promise((f) => setTimeout(f, 2500)); }
+      await r.fulfill({ response: res, body: x });
+    });
+    await p.goto(B + path, { waitUntil: slow ? 'load' : 'networkidle' });
+    await p.evaluate(() => {
+      window.__seen = new Set();
+      const look = () => { if (location.pathname.endsWith('/t')) for (const e of document.querySelectorAll('.ft h1, .ft-open, .ft-foot')) if (e.checkVisibility({ visibilityProperty: true })) window.__seen.add(e.textContent.trim()); requestAnimationFrame(look); };
+      look();
+    });
+    await p.locator('a.lp-btn[href="/t"], a.lp-btn[href$="/t"]').first().click();
+    await p.waitForFunction(() => document.querySelector('.ft h1'), null, { timeout: 15000 });
+    await p.waitForTimeout(600);
+    const seen = await p.evaluate(() => [...window.__seen]);
+    const latin = path === '/uk' ? seen.filter((x) => !/[а-яіїє]/i.test(x)) : seen.filter((x) => /\b(the|when|open|your|both)\b/i.test(x));
+    ok(seen.length > 0 && latin.length === 0 && errors.length === 0, `${path}${slow ? ', texts 2.5 s late' : ''}: the button leads to /t with not a word of English on the way (${seen.length} texts seen${slow ? `, asked ${asked} times` : ''})${latin.length ? ': ' + latin.join(' | ') : ''}`);
     await ctx.close();
   }
 

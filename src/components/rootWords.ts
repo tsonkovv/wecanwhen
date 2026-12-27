@@ -2,13 +2,14 @@ import { serverTr } from "@/lib/i18n/server";
 import type { Lang } from "@/lib/i18n";
 
 /**
- * The few words the root layout can show on any page, in every language. Built into the page (about 1 KB),
- * because fetching the app's dictionary for them cost a visitor on a Czech phone 89 KB (WCW-252). Used by
- * src/app/layout.tsx only, on the server.
+ * The few words that a page can't wait for, in every language: what the root layout shows on any page
+ * (src/app/layout.tsx) and the page without a connection (src/app/offline). Built into the page (about 1 KB),
+ * because the app's dictionary is 89 KB and, offline, may never have been fetched (WCW-252). Server only.
  */
 export type InEveryLang<T> = Record<Lang, T>;
 export type ConsentWords = { title: string; text: string; more: string; no: string; yes: string };
 export type UpdateWords = { ready: string; update: string };
+export type OfflineWords = { title: string; text: string; planner: string; open: string };
 
 type Tr = (text: string) => string;
 const everyLang = <T,>(words: (tr: Tr) => T): InEveryLang<T> => ({
@@ -26,4 +27,11 @@ export const consentWords = everyLang<ConsentWords>((tr) => ({
 export const updateWords = everyLang<UpdateWords>((tr) => ({
   ready: tr("A new version of WeCanWhen is ready. Your plans stay on this device."),
   update: tr("Update"),
+}));
+
+export const offlineWords = everyLang<OfflineWords>((tr) => ({
+  title: tr("You’re offline"),
+  text: tr("This page isn’t available offline."),
+  planner: tr("Your planner is: everything you’ve added is saved on this device."),
+  open: tr("Open my planner"),
 }));

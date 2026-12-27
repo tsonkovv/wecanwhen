@@ -87,39 +87,60 @@ const REGULAR: Count = { status: NO_SERVER, state: "ready" };
 // One count for every price on screen: the first screen, the plans and an offer sheet can't disagree,
 // and "Try again" in one place answers all of them.
 let count: Count = LOADING;
-let asking = false;
+let asking: Promise<void> | null = null;
+let askedAt = 0;
+/** An installed app stays open for days: an older count is asked for again wherever a price shows (WCW-252). */
+const COUNT_FRESH_MS = 60_000;
 const watchers = new Set<() => void>();
 const say = (next: Count) => { count = next; watchers.forEach((w) => w()); };
 
-function askFounding(): void {
-  if (asking || count.state === "ready") return;
-  asking = true;
+function askFounding(again = false): Promise<void> {
+  if (asking) return asking;
+  if (count.state === "ready" && !again && Date.now() - askedAt < COUNT_FRESH_MS) return Promise.resolve();
+  askedAt = Date.now();
   if (count.state === "failed") say(LOADING);
-  void Promise.race([
+  asking = Promise.race([
     getFoundingStatus(billingEnv()).catch(() => null),
     new Promise<null>((r) => setTimeout(() => r(null), COUNT_WAIT_MS)),
-  ]).then((status) => { asking = false; say(status ? { status, state: "ready" } : { status: null, state: "failed" }); });
+  ]).then((status) => {
+    asking = null;
+    if (status) say({ status, state: "ready" });
+    // The price on screen stays while a later answer is on its way, and if it never comes: the server checks it again.
+    else if (count.state !== "ready") say({ status: null, state: "failed" });
+  });
+  return asking;
 }
 
 function watchCount(cb: () => void): () => void {
   watchers.add(cb);
-  if (asksServer()) askFounding();
-  return () => { watchers.delete(cb); };
+  const ask = () => { if (asksServer() && document.visibilityState !== "hidden") void askFounding(); };
+  ask();
+  document.addEventListener("visibilitychange", ask);
+  return () => { watchers.delete(cb); document.removeEventListener("visibilitychange", ask); };
+}
+
+const askAgain = () => void askFounding(true);
+
+/** Right before paying: the count as the server has it now. Null when it can't be asked; then the server decides alone. */
+export async function currentFounding(): Promise<FoundingStatus | null> {
+  if (!asksServer()) return null;
+  await askFounding();
+  return count.status;
 }
 
 export interface Founding extends Count {
-  /** Ask once more after "failed". */
+  /** Ask now: after "failed", or when the server says that the count here is old. */
   retry: () => void;
 }
 
 /**
- * The server's founding count (billing_founding_status), one request per visit for every price.
+ * The server's founding count (billing_founding_status), one request for every price on screen.
  * WCW-252: the Pro page showed 1 190 Kč first and 799 Kč a moment later, because a price was drawn
  * before the count was there. Now a price waits for it.
  */
 export function useFounding(): Founding {
   const seen = useSyncExternalStore(watchCount, () => count, () => LOADING);
-  return { ...(asksServer() ? seen : REGULAR), retry: askFounding };
+  return { ...(asksServer() ? seen : REGULAR), retry: askAgain };
 }
 
 /** What a year costs right now in this visitor's currency, and whether that is known yet. */

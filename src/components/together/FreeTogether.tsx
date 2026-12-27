@@ -39,7 +39,7 @@ import { InstallAfter } from "./InstallAfter";
 import { markAha } from "@/lib/installAha";
 import { SIMPLIFY } from "@/lib/simplify";
 import { useNow } from "@/lib/useNow";
-import { activeLang, langPath, msg, tr, trn, trNode, useI18n } from "@/lib/i18n";
+import { activeLang, langPath, msg, tr, trn, trNode, useI18n, useLangReady } from "@/lib/i18n";
 import { rotationById } from "@/lib/domain/rotation";
 import { SAMPLE_PEOPLE, isTemplateId, sampleOverlap, searchIdeas, startOptions, templateFree, templates, type TemplateId } from "@/lib/domain/togetherTemplates";
 
@@ -209,11 +209,18 @@ export function FreeTogether({ before }: { before?: BeforeTexts } = {}) {
   const now = useNow();
   // Re-renders the page when its language arrives; English while hydrating (WCW-099).
   const { tr } = useI18n();
+  // Until it has arrived the page waits: with the words it was built with, or, tapped from a website page,
+  // with none, so a Czech visitor never reads English for a second (WCW-252).
+  const langReady = useLangReady();
+  const [tapped] = useState(at !== null);
+  const [begun, setBegun] = useState(false); // from then on a change of language only changes the words
+  if (langReady && at !== null && !begun) setBegun(true);
   // Tab title in the page language (funnel brief P2: a title per screen).
   useDocTitle(`${tr("When are we free?")} · Free Together · ${BRAND.name}`);
   // P0-1: what a link opens to before the script runs (and what the prerendered HTML holds):
   // who this is for, how long it takes, that no account is needed. The privacy line is the footer.
-  if (hash === null) {
+  if (hash === null || !(begun || langReady)) {
+    if (tapped) return <Shell before={before} quiet><div className="ft-fallback"><Waiting /></div></Shell>;
     return (
       <Shell before={before}>
         <div className="ft-fallback" lang={before?.lang}>
@@ -242,8 +249,9 @@ export function FreeTogether({ before }: { before?: BeforeTexts } = {}) {
   return <Linked key={link} t={t} code={hash} now={now} />;
 }
 
-function Shell({ children, before }: { children: React.ReactNode; before?: BeforeTexts }) {
+function Shell({ children, before, quiet }: { children: React.ReactNode; before?: BeforeTexts; quiet?: boolean }) {
   const { tr, trc, trNode } = useI18n();
+  const words = quiet ? { visibility: "hidden" as const } : undefined;
   return (
     <div className="ft site">
       <header className="ft-top">
@@ -252,13 +260,13 @@ function Shell({ children, before }: { children: React.ReactNode; before?: Befor
           <span>{BRAND.wordmark}</span>
         </Link>
         {/* Short label under 420 px: "Отвори приложението" pushed the page past 320 px (design gate 2026-12-16). */}
-        <Link prefetch={false} href="/app" className="chip ft-open" aria-label={before?.open ?? tr("Open app")}>
+        <Link prefetch={false} href="/app" className="chip ft-open" style={words} aria-label={before?.open ?? tr("Open app")}>
           <span className="ft-open-long">{before?.open ?? tr("Open app")}</span>
           <span className="ft-open-short">{before?.openShort ?? trc("button, short for Open app", "Open")}</span>
         </Link>
       </header>
       <main className="ft-main" id="main">{children}</main>
-      <footer className="ft-foot">
+      <footer className="ft-foot" style={words}>
         {before ? <>{before.foot} <Link href="/privacy">{before.privacy}</Link></> : trNode("Your week stays inside the link. {brand} stores nothing about it. {privacy}", { brand: BRAND.name, privacy: <Link href="/privacy">{tr("Privacy")}</Link> })}
       </footer>
     </div>

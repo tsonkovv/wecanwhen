@@ -7,7 +7,7 @@ import { getPrefs } from "../prefs";
  * `tr("Settings")` and gets the active language's version, or the English when a
  * string has no translation yet. Each language lives in its own file under
  * ./messages and is fetched only by people who use it, so English pays nothing, and
- * only on pages that speak the reader's language, so the website pays nothing either.
+ * by a website page only once it has loaded.
  *
  * Writing UI text:
  * - `tr("Synced at {time}", { time })` for text, with {placeholders}.
@@ -119,10 +119,7 @@ export function syncLang(): Promise<void> {
 const inReadersLanguage = () => typeof window !== "undefined" && !!window.location && followsReader(window.location.pathname);
 
 let started = false;
-/**
- * Fetches the reader's language and follows their choice from then on. Nothing on a website page asks for
- * it, so a visitor there no longer downloads the whole app's texts for the few words of one card (WCW-252).
- */
+/** Fetches the reader's language and follows their choice from then on. */
 function start() {
   if (started || typeof window === "undefined" || typeof window.addEventListener !== "function") return;
   started = true;
@@ -132,8 +129,19 @@ function start() {
   window.addEventListener("languagechange", again);
   window.addEventListener("storage", (e) => { if (e.key === "wcw-prefs" || e.key === null) again(); });
 }
+/**
+ * A website page shows nothing of the app's texts, so they no longer hold up its first view (WCW-252). They
+ * come once the page has loaded and the phone is idle: its main button leads to /t, which speaks the reader's
+ * language from its first word. A phone that saves data fetches them on the way there.
+ */
+function startLater() {
+  if (typeof window === "undefined" || typeof document === "undefined" || typeof window.addEventListener !== "function") return;
+  if ((navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData) return;
+  const idle = () => { if (typeof window.requestIdleCallback === "function") window.requestIdleCallback(start, { timeout: 4000 }); else window.setTimeout(start, 1500); };
+  if (document.readyState === "complete") idle(); else window.addEventListener("load", idle, { once: true });
+}
 // Straight away while the app boots: the planner waits for it (useLangReady).
-if (inReadersLanguage()) start();
+if (inReadersLanguage()) start(); else startLater();
 
 const subscribe = (cb: () => void) => { start(); listeners.add(cb); return () => { listeners.delete(cb); }; };
 
@@ -243,13 +251,16 @@ export function useLangReady(): boolean {
   return useSyncExternalStore(subscribe, () => wantedLang() === active || failed.has(wantedLang()), () => true);
 }
 
-const never = () => () => {};
+const onChoice = (cb: () => void) => {
+  const events = ["wcw-prefs-change", "languagechange", "storage"];
+  events.forEach((e) => window.addEventListener(e, cb));
+  return () => events.forEach((e) => window.removeEventListener(e, cb));
+};
 /**
- * The language of the page itself, for the few words the root layout shows on every page: the reader's in the
- * app, on /t and on /vote, else the one the website page is written in (/cs is Czech, /shifts English).
+ * For the few words the root layout can show on every page, which come with the page in all languages: a page
+ * under /cs is Czech, everywhere else they speak the reader's language, also beside an English legal text.
  */
 export function usePageLang(pathname: string): Lang {
-  const readers = followsReader(pathname);
-  const own = LANG_IDS.find((l) => l === pathname.split("/")[1]) ?? "en";
-  return useSyncExternalStore(readers ? subscribe : never, readers ? activeLang : () => own, () => "en" as Lang);
+  const own = followsReader(pathname) ? undefined : LANG_IDS.find((l) => l === pathname.split("/")[1]);
+  return useSyncExternalStore(onChoice, () => own ?? wantedLang(), () => "en" as Lang);
 }

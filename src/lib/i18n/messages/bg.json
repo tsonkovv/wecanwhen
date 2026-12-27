@@ -1809,7 +1809,6 @@
   "Manage billing": "Управление на плащанията",
   "Pro is bought for a shared space you own or help run. Create one in Spaces, or ask its owner to make you an admin.": "Pro се купува за общо пространство, което притежаваш или помагаш да се управлява. Създай такова в Пространства или помоли собственика да те направи администратор.",
   "Buying Pro opens soon. Until then, every shared space can try it free for 7 days, no card. The basics stay free: shared spaces, Find time, polls, shopping, to-dos and splitting costs.": "Купуването на Pro скоро ще е възможно. Дотогава всяко общо пространство може да го пробва безплатно 7 дни, без карта. Основното остава безплатно: общи пространства, Намери време, анкети, пазаруване, задачи и делене на разходи.",
-  "Payment is handled by Stripe. The final price, including any VAT, is shown before you pay. Renews automatically until you cancel; cancel any time.": "Плащането се обработва от Stripe. Крайната цена, с ДДС ако има, виждаш преди да платиш. Подновява се автоматично, докато не откажеш; можеш да откажеш по всяко време.",
   "Billing and cancelling": "Плащане и отказ",
   "Cancel any time in Manage billing. Pro stays on until the end of the period you paid for, then the space returns to Free. Nobody is removed and nothing is deleted; you just can’t add new people while the space has more than Free allows (up to {big} in one space, up to {small} in the other).": "Можеш да откажеш по всяко време в Управление на плащанията. Pro важи до края на платения период, после пространството се връща към Free. Никой не се премахва и нищо не се изтрива; просто не можеш да добавяш нови хора, докато в пространството има повече, отколкото позволява Free (до {big} в едно пространство, до {small} в другото).",
   "Pro covers one shared space you choose. Your personal space is always free.": "Pro покрива едно общо пространство по твой избор. Личното ти пространство е винаги безплатно.",
@@ -3490,7 +3489,6 @@
   "No card. No automatic charge.": "Без карта. Нищо не се таксува автоматично.",
   "See the plans": "Виж плановете",
   "About {month} a month, charged once a year until you cancel. {saving} less than twelve monthly payments.": "Около {month} на месец, таксува се веднъж годишно, докато не откажеш. С {saving} по-малко от дванадесет месечни плащания.",
-  "For the first {cap} groups, until {date}. Yours stays {price} while you stay subscribed; after that it is {later} a year.": "За първите {cap} групи, до {date}. Докато си абониран, цената ти остава {price}; след това {later} на година.",
   "Today’s yearly price couldn’t load. Check your connection.": "Днешната годишна цена не се зареди. Провери връзката.",
   "Sleep": "Сън",
   "shift|Nights": "Нощем",
@@ -3507,5 +3505,10 @@
   },
   "Pick a space": "Избери пространство",
   "Pick a space first": "Първо избери пространство",
-  "Add a time, place, notes and to-dos only you can see. Tasks and chores stay free.": "Добави час, място, бележки и задачи само за теб. Задачите и домакинската работа остават безплатни."
+  "Add a time, place, notes and to-dos only you can see. Tasks and chores stay free.": "Добави час, място, бележки и задачи само за теб. Задачите и домакинската работа остават безплатни.",
+  "The price has just changed. Look at it once more before you pay.": "Цената току-що се промени. Преди да платиш, погледни я още веднъж.",
+  "For the first {cap} groups, until {date}. Yours stays {price} while you stay subscribed; groups that start later pay {later} a year.": "За първите {cap} групи, до {date}. Докато си абониран, цената ти остава {price}; групите, които започнат по-късно, плащат {later} на година.",
+  "Pro in {space} can be switched on by its owner or an admin.": "Pro в {space} може да се включи от собственика или от администратор.",
+  "Payment is handled by Stripe. The final price, including any VAT, is shown before you pay.": "Плащането се обработва от Stripe. Крайната цена, с ДДС ако има, виждаш преди да платиш.",
+  "Renews automatically until you cancel; cancel any time.": "Подновява се автоматично, докато не откажеш; можеш да откажеш по всяко време."
 }

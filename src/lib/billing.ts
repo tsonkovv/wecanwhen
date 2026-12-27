@@ -58,8 +58,8 @@ export function money(c: BillingCurrency, amount: number, lang: Lang = activeLan
   const whole = Number.isInteger(amount);
   const fixed = whole ? String(amount) : amount.toFixed(2);
   const [int, dec] = fixed.split(".");
-  const grouped = int.replace(/\B(?=(\d{3})+(?!\d))/g, " ");
-  if (c === "CZK") return `${grouped}${dec ? `,${dec}` : ""} Kč`;
+  const grouped = int.replace(/\B(?=(\d{3})+(?!\d))/g, "\u00a0"); // an amount never breaks over two lines (WCW-252)
+  if (c === "CZK") return `${grouped}${dec ? `,${dec}` : ""}\u00a0Kč`;
   const sign = c === "USD" ? "$" : "€";
   if (lang === "en") return `${sign}${int}${dec ? `.${dec}` : ""}`;
   return `${grouped}${dec ? `,${dec}` : ""}\u00a0${sign}`;
@@ -205,8 +205,12 @@ export function billingEnv(): BillingEnv {
   return { enabled: process.env.NEXT_PUBLIC_BILLING_ENABLED === "true" && !!cfg, supabaseUrl: cfg?.url ?? "", anonKey: cfg?.key ?? "" };
 }
 
+/** The founding places went, or the date passed, while the page was open: it must count again. */
+export const FOUNDING_CLOSED = "founding_closed";
+export const priceChanged = () => tr("The price has just changed. Look at it once more before you pay.");
+
 export class BillingRequestError extends Error {
-  constructor(public status: number, message: string) {
+  constructor(public status: number, message: string, public code?: string) {
     super(message);
   }
 }
@@ -217,7 +221,8 @@ export class BillingRequestError extends Error {
  * function that crashed or isn't set up, "Function exited due to an error")
  * never shows its raw text: nothing was charged, so say that. Exported for tests.
  */
-export function billingFailure(status: number, message: string | undefined): string {
+export function billingFailure(status: number, message: string | undefined, code?: string): string {
+  if (code === FOUNDING_CLOSED) return priceChanged();
   if (status >= 500 || !message) return tr("Payment isn’t available right now. Nothing was charged. Please try again later.");
   return message;
 }
@@ -233,8 +238,8 @@ async function call(env: BillingEnv, accessToken: string, path: string, body?: u
   } catch {
     throw new BillingRequestError(0, tr("Couldn’t reach payments. Check your connection and try again."));
   }
-  const data = (await res.json().catch(() => ({}))) as { message?: string };
-  if (!res.ok) throw new BillingRequestError(res.status, billingFailure(res.status, data.message));
+  const data = (await res.json().catch(() => ({}))) as { message?: string; error?: string };
+  if (!res.ok) throw new BillingRequestError(res.status, billingFailure(res.status, data.message, data.error), data.error);
   return data;
 }
 
@@ -409,6 +414,14 @@ export function sponsoredSpaces(rows: SpaceRow[], status: Map<string, SpaceBilli
 export function upgradableSpaces(rows: SpaceRow[], status: Map<string, SpaceBillingStatus>): { id: string; name: string }[] {
   return rows
     .filter((r) => r.kind !== "personal" && !r.archived && (r.role === "owner" || r.role === "admin") && !status.get(r.id)?.pro)
+    .sort((a, b) => a.name.localeCompare(b.name))
+    .map((r) => ({ id: r.id, name: r.name }));
+}
+
+/** Shared spaces on Free that somebody else runs: this person uses Pro there once it is on, but can't buy it (WCW-252). */
+export function memberSpaces(rows: SpaceRow[], status: Map<string, SpaceBillingStatus>): { id: string; name: string }[] {
+  return rows
+    .filter((r) => r.kind !== "personal" && !r.archived && r.role !== "owner" && r.role !== "admin" && !status.get(r.id)?.pro)
     .sort((a, b) => a.name.localeCompare(b.name))
     .map((r) => ({ id: r.id, name: r.name }));
 }

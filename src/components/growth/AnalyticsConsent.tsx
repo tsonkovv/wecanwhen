@@ -14,18 +14,19 @@ const QUIET = ["/app/install", "/app/join"];
  * answered; the choice can be changed on the privacy page. Renders nothing when analytics is off.
  * Waits on the install page, where it covered the iPhone steps (WCW-209), and where somebody joins by an
  * invite, where it covered "Email me a code" (WCW-239): the next page asks. Its words come with the page
- * (rootWords.ts), in the page's own language.
+ * (rootWords.ts).
  */
 export function AnalyticsConsent({ words }: { words: InEveryLang<ConsentWords> }) {
   const path = usePathname() ?? "";
-  const w = words[usePageLang(path)];
+  const lang = usePageLang(path);
+  const w = words[lang];
   const choice = useSyncExternalStore(subscribeConsent, () => (analyticsEnabled() ? analyticsConsent() : "off"), () => "off");
   const held = useSyncExternalStore(subscribeConsent, consentHeld, () => true);
   useEffect(() => startAnalytics(), []);
   const quiet = QUIET.includes(path);
   if (choice !== null || held || quiet) return null;
   return (
-    <section className="consent-card" role="region" aria-labelledby="consent-h" data-testid="analytics-consent">
+    <section lang={lang} className="consent-card" role="region" aria-labelledby="consent-h" data-testid="analytics-consent">
       <h2 id="consent-h">{w.title}</h2>
       <p>
         {w.text} <Link href="/privacy#analytics">{w.more}</Link>
