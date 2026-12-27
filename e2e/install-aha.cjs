@@ -144,14 +144,20 @@ async function demoToday(p) {
     await P.p.getByTestId('countdown').waitFor();
     ok(await card.count() === 0, `${lang}: still hidden after a reload`);
 
-    // ---------- the row on the result: once that week is kept here (WCW-252) ----------
-    await P.p.goto(result);
-    await P.p.getByRole('button', { name: brand('Keep it in {brand}') }).click();
-    await P.p.waitForURL(/\/app\/find-time/);
-    await P.p.goto(result);
-    await row.waitFor();
-    ok(await row.count() === 1 && !(await row.evaluate((d) => d.open)), `${lang}: a kept overlap on screen, one closed "Put it on your phone" row`);
-    ok((await row.locator('summary').innerText()).includes(brand('Put {brand} on your phone')), `${lang}: row text in ${lang}`);
+    // ---------- the row on the result: once that week is kept on the phone (WCW-252) ----------
+    // A phone of its own: the demo already has every space Free gives, so there is nowhere to keep one more.
+    const K = await phone(b, opts);
+    await K.p.goto(result);
+    await K.p.getByRole('button', { name: t('Already answered? See the result') }).click();
+    await K.p.getByRole('button', { name: 'Petr', exact: true }).click();
+    await K.p.getByRole('button', { name: brand('Keep it in {brand}') }).click();
+    await K.p.waitForURL(/\/app\/find-time/);
+    await K.p.goto(result);
+    const kept = K.p.locator('details.ft-install');
+    await kept.waitFor(); // and the result itself: who said they are Petr isn't asked for his times again
+    ok(await kept.count() === 1 && !(await kept.evaluate((d) => d.open)), `${lang}: a kept overlap on screen, one closed "Put it on your phone" row`);
+    ok((await kept.locator('summary').innerText()).includes(brand('Put {brand} on your phone')), `${lang}: row text in ${lang}`);
+    await K.ctx.close();
     ok(P.errors.length === 0 && A.errors.length === 0, `${lang}: no page errors ${JSON.stringify([...P.errors, ...A.errors])}`);
     await P.ctx.close();
     await A.ctx.close();

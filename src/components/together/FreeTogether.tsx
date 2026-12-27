@@ -1092,6 +1092,8 @@ function KeepIt({ t, now, first = false }: { t: Together; now: number; first?: b
     }
     try {
       const spaceId = actions.importTogether(t, me);
+      // They said which one they are: this link opens to its result from now on.
+      if (!known) saveName(t.people[me].name);
       // What they picked goes along, so the plan doesn't ask for it again (WCW-249).
       const top = rankIdeas(t)[0];
       keepIdea(top?.votes ? { spaceId, title: top.text } : null);
