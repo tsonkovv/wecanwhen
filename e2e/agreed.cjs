@@ -182,6 +182,10 @@ async function paint(b) {
   await p.getByText('Late instead of Early').first().waitFor();
   ok(await names(5) === 'Late', `Late right after Early is a swap, and it is said (${await names(5)})`);
   await shot(P, 'paint-swap');
+  await p.locator('button').filter({ hasText: /^Undo$/ }).first().click();
+  ok(await names(5) === 'Early', `its Undo leaves Early (${await names(5)})`);
+  await day(5).click();
+  await p.getByText('Late instead of Early').first().waitFor();
   await p.getByRole('button', { name: 'Keep both', exact: true }).first().click();
   await p.getByText('Late instead of Early').first().waitFor({ state: 'hidden' });
   ok(await names(5) === 'Early+Late', `Keep both brings Early back beside it (${await names(5)})`);

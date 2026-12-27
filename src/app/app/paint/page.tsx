@@ -136,7 +136,13 @@ function PaintInner({ spaceId, memberId, openRotas = false }: { spaceId: string 
   /** A shift that took the place of another one beside it: which, and both if that is what the day was. */
   const saySwap = (name: string, beside: AvailabilityEntry[], of: Stroke) => {
     if (!beside.length) return;
-    const dismiss = undoToast(swapWords(name, beside), undefined, {
+    // The message lies over the tools, Undo among them, so it has one itself.
+    const back = () => {
+      actions.swapAvailability(of.added, of.removed);
+      setUndoStack((u) => u.filter((x) => x !== of));
+      haptic("tap");
+    };
+    const dismiss = undoToast(swapWords(name, beside), back, {
       label: tr("Keep both"),
       onClick: () => {
         actions.swapAvailability([], beside);
