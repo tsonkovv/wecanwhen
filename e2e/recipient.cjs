@@ -98,9 +98,10 @@ async function makeLink(b) {
   await A.p.getByRole('button', { name: 'Copy', exact: true }).click();
   // Wait until the copy really landed and the link is remembered, before moving the clock (CI race, 2026-12-20).
   await A.p.waitForFunction(() => (JSON.parse(localStorage.getItem('wcw-together-sent') || '[]') || []).length > 0, null, { timeout: 10_000 });
-  // Six days later: the link's last day.
-  // At noon: run after midnight, the night before still counts as today, and the card names the date instead.
-  await A.p.clock.setFixedTime(new Date(`${new Date(Date.now() + 6 * 86_400_000).toLocaleDateString('sv', { timeZone: 'Europe/Prague' })}T12:00:00+01:00`));
+  // Six days later: the link's last day, at noon there. Before 6:00 it is still the night of the day before, and this
+  // suite was red whenever it ran between midnight and six (WCW-253).
+  const hour = Number(new Intl.DateTimeFormat('en-GB', { hour: 'numeric', hourCycle: 'h23', timeZone: 'Europe/Prague' }).format(new Date()));
+  await A.p.clock.setFixedTime(new Date(Date.now() + 6 * 86_400_000 + (12 - hour) * 3_600_000));
   await A.p.goto(B + '/t');
   const card = A.p.getByTestId('link-status');
   await card.waitFor();

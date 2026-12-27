@@ -164,10 +164,7 @@ function showProblem(el: HTMLElement | null) {
 let fresh = "";
 const justMade = (code: string) => { fresh = code; };
 /** What a link opens to: itself, or what this phone knows came of it. The preview stays what the other person sees. */
-function openedAs(hash: string): string {
-  const t = hash && hash !== fresh && !isPreview() ? decodeTogether(hash) : null;
-  return (t && knownSince(t)) ?? hash;
-}
+const openedAs = (hash: string) => (hash && hash !== fresh && !isPreview() ? knownSince(hash) : null) ?? hash;
 const sameName = (a: string, b: string) => !!a && a.toLowerCase() === b.toLowerCase();
 /**
  * While this part is on screen the analytics question steps aside, so it never lies over the button
@@ -368,7 +365,7 @@ function Create({ now, onNext }: { now: number; onNext: () => void }) {
     const t: Together = { ...base, people: base.people.map((p) => ({ ...p, votes: base.ideas && votesWith(base.ideas, votes, [...ideas, typed]) })) };
     if (draft?.was) noteCorrected(draft.was, t);
     const code = encodeTogether(t);
-    noteMade(code, draft?.was ? encodeTogether(draft.was) : "", asked.length);
+    noteMade(code, draft?.was ? encodeTogether(draft.was) : "", { came: asked.length });
     justMade(code);
     setHash(code);
   };
@@ -675,31 +672,33 @@ function Linked({ t, code, now }: { t: Together; code: string; now: number }) {
     if (!preview) noteOpened(t, code);
   }, [t, code, preview]);
   if (preview) return <Answer t={t} now={now} initialName="" preview code={code} onDone={() => {}} />;
-  const made = (next: Together, news: boolean) => {
+  // Whoever answered here under a name they put right since, on another link, is that person in this one (WCW-253).
+  const kept = madeHere(code), own = kept?.me ?? savedName();
+  const made = (next: Together, news: boolean, mine: { me?: string; isNew?: true }) => {
     const c = encodeTogether(next);
     noteCorrected(t, next);
-    if ((news || unsent === code) && c !== code) { noteMade(c, code); setUnsent(c); }
+    if ((news || unsent === code) && c !== code) { noteMade(c, code, mine); setUnsent(c); }
     setHash(c);
     setReveal(true);
     setView("result");
   };
   if (view === "answer" || view === "add") {
     // Whoever looked at the result first has only "Add someone else" to answer with: until this phone's owner is in the link, it is theirs (WCW-251).
-    const other = view === "add" && t.people.some((p) => sameName(p.name, savedName()));
+    const other = view === "add" && t.people.some((p) => sameName(p.name, own));
     // The questions, answered on the phone that made the link: its sender under another name, not somebody's answer (WCW-252).
     const again = view === "answer" && (sentHere(t) || !!madeHere(code));
     return (
       <Answer
         t={t}
         now={now}
-        initialName={inLink ? "" : me}
+        initialName={inLink || other ? "" : me}
         other={other}
         guest={view === "add"}
         again={again}
-        onDone={(next) => {
+        onDone={(next, mine) => {
           if (!again) countStep("answered");
           // Somebody added on the phone that sent the link: it is where it belongs (WCW-239).
-          made(next, !sentHere(t));
+          made(next, !sentHere(t), mine ? { me: mine, isNew: true } : {});
         }}
         onSkip={t.people.length >= 2 ? () => setView("result") : undefined}
       />
@@ -710,23 +709,25 @@ function Linked({ t, code, now }: { t: Together; code: string; now: number }) {
       <Answer
         t={t}
         now={now}
-        initialName={savedName()}
+        initialName={own}
         editing
+        renames={unsent === code && !!kept?.isNew}
         // Times changed on this phone are news for the others too, whoever made the link (WCW-248).
-        onDone={(next) => made(next, true)}
+        onDone={(next, mine) => made(next, true, mine ? { me: mine } : {})}
         onSkip={() => { setReveal(false); setView("result"); }}
       />
     );
   }
-  return <Result t={t} code={code} now={now} reveal={reveal} owes={unsent === code} went={went?.code === code ? went.how : null} onWent={(how) => { noteWent(code, how); setWent({ code, how }); }} onEdit={() => { window.scrollTo(0, 0); setView("edit"); }} onAnswer={t.people.length === 1 && !madeHere(code) && !sentHere(t) ? () => { window.scrollTo(0, 0); setView("answer"); } : undefined} onAdd={t.people.length < MAX_PEOPLE ? () => { setReveal(false); setView("add"); } : undefined} />;
+  return <Result t={t} code={code} own={own} now={now} reveal={reveal} owes={unsent === code} went={went?.code === code ? went.how : null} onWent={(how) => { noteWent(code, how); setWent({ code, how }); }} onEdit={() => { window.scrollTo(0, 0); setView("edit"); }} onAnswer={t.people.length === 1 && !madeHere(code) && !sentHere(t) ? () => { window.scrollTo(0, 0); setView("answer"); } : undefined} onAdd={t.people.length < MAX_PEOPLE ? () => { setReveal(false); setView("add"); } : undefined} />;
 }
 
 /**
  * The answer to a link; `editing`: the times this person already has in it, open to change (WCW-248).
  * `other`: somebody else on this phone, which stays its owner's: their name isn't kept as "me" (WCW-251).
+ * `renames`: nobody else has seen the name yet, so it can still be put right (WCW-253).
  * `guest`: came by "Add someone else", so a new name isn't the owner's either, as long as the phone knows one.
  */
-function Answer({ t, now, initialName, onDone, onSkip, preview = false, editing = false, other = false, guest = false, again = false, code = "" }: { t: Together; now: number; initialName: string; onDone: (t: Together) => void; onSkip?: () => void; preview?: boolean; editing?: boolean; other?: boolean; guest?: boolean; /** not somebody's first answer, so it isn't counted */ again?: boolean; code?: string }) {
+function Answer({ t, now, initialName, onDone, onSkip, preview = false, editing = false, renames = false, other = false, guest = false, again = false, code = "" }: { t: Together; now: number; initialName: string; /** `mine`: the name, when it is the owner's own answer */ onDone: (t: Together, mine?: string) => void; onSkip?: () => void; preview?: boolean; editing?: boolean; renames?: boolean; other?: boolean; guest?: boolean; /** not somebody's first answer, so it isn't counted */ again?: boolean; code?: string }) {
   const nameRef = useRef<HTMLInputElement>(null);
   const [bad, setBad] = useState(false);
   const days = daysOf(t);
@@ -736,21 +737,22 @@ function Answer({ t, now, initialName, onDone, onSkip, preview = false, editing 
   const [asked] = useState(() => t.ideas ?? []);
   const [draft] = useState(() => (preview || editing ? null : loadDraft(link, other ? undefined : about, asked)));
   const [before] = useState(() => (editing ? t.people.find((p) => sameName(p.name, initialName)) : undefined));
+  const isMine = (p: Person) => !!before && sameName(p.name, before.name);
   const blocks = days.length * 4;
   const [name, setName] = useState(() => draft?.name || initialName);
   // What was tapped: chips (each a set of blocks) and, once "Pick exact days" is open, the grid.
-  const usedGrid = !!draft?.taps.some(Boolean) && draft.taps.length === blocks;
-  const [chips, setChips] = useState<AnswerChip[]>(() => (usedGrid ? [] : draft?.chips ?? []));
-  const [taps, setTaps] = useState(() => before?.free ?? (draft && usedGrid ? freeFrom(days, draft.chips, draft.taps) : emptyWeek(blocks)));
+  // Chips first; the day-by-day grid is one tap away (and open if the saved answer used it).
+  // An idea of one's own on a link without any is there as well: marks that count are never out of sight (WCW-253).
+  const [onGrid] = useState(() => editing || (!!draft?.taps.some(Boolean) && draft.taps.length === blocks) || (!asked.length && !!draft?.added.length));
+  const [chips, setChips] = useState<AnswerChip[]>(() => (onGrid ? [] : draft?.chips ?? []));
+  const [taps, setTaps] = useState(() => before?.free ?? (draft && onGrid ? freeFrom(days, draft.chips, draft.taps.length === blocks ? draft.taps : emptyWeek(blocks)) : emptyWeek(blocks)));
   const ended = endedBlocks(days, now);
   const free = freeFrom(days, chips, taps).map((f, i) => f && !ended[i]);
   const [votes, setVotes] = useState<boolean[]>(() => asked.map((idea, i) => (before ? !!before.votes?.[i] : !!draft?.votes.includes(idea))));
   const [added, setAdded] = useState<string[]>(() => draft?.added ?? []);
   const [typed, setTyped] = useState("");
   const [error, setError] = useState("");
-  // Chips first; the day-by-day grid is one tap away (and open if the saved answer used it).
-  // An idea of one's own on a link without any is there as well: marks that count are never out of sight (WCW-253).
-  const [exact, setExact] = useState(editing || usedGrid || (!asked.length && !!draft?.added.length));
+  const [exact, setExact] = useState(onGrid);
   const [startedAt] = useState(() => Date.now());
   useEffect(() => {
     if (draft) countStep("answer_resumed");
@@ -769,10 +771,12 @@ function Answer({ t, now, initialName, onDone, onSkip, preview = false, editing 
     const n = cleanName(name);
     if (!n) { setBad(true); showProblem(nameRef.current); return setError(tr("Add your name (or a nickname) so the others know who answered.")); }
     // Also the name this phone knows: whoever answers here isn't in the link yet, and would take the other one's place (WCW-251).
-    if (!editing && t.people.some((p) => sameName(p.name, n))) return setError(tr("Someone in this link is already called {name}. Add an initial, like “{name} B.”", { name: n }));
-    if (!t.people.some((p) => sameName(p.name, n)) && t.people.length >= MAX_PEOPLE) return setError(tr("This link already has {n} people, the most it can hold.", { n: MAX_PEOPLE }));
+    if ((!editing || renames) && t.people.some((p) => !isMine(p) && sameName(p.name, n))) return setError(tr("Someone in this link is already called {name}. Add an initial, like “{name} B.”", { name: n }));
+    if (!before && !t.people.some((p) => sameName(p.name, n)) && t.people.length >= MAX_PEOPLE) return setError(tr("This link already has {n} people, the most it can hold.", { n: MAX_PEOPLE }));
     const owner = savedName();
-    if (!other && !(guest && owner && !sameName(n, owner))) saveName(n);
+    const mine = !other && !(guest && owner && !sameName(n, owner));
+    // Changed times under a name that was put right on another link since don't bring the old one back (WCW-253).
+    if (mine && n !== before?.name) saveName(n);
     if (!editing) clearDraft(link);
     if (!editing && !again) {
       // Time to answer, as a bucket only (P0-1): under 10 s stays "answer_fast".
@@ -780,8 +784,8 @@ function Answer({ t, now, initialName, onDone, onSkip, preview = false, editing 
       if (!exact) countStep("answer_chips");
     }
     // New ideas first (others get a "no" for them), then this person's votes: theirs plus every idea they added, also the one still in the box.
-    const withNew = withIdeas(t, [...added, typed]);
-    onDone(withPerson(withNew, { name: n, free, votes: votesWith(withNew.ideas ?? [], votes, [...added, typed]) }));
+    const withNew = withIdeas(before ? { ...t, people: t.people.map((p) => (isMine(p) ? { ...p, name: n } : p)) } : t, [...added, typed]);
+    onDone(withPerson(withNew, { name: n, free, votes: votesWith(withNew.ideas ?? [], votes, [...added, typed]) }), mine ? n : undefined);
   };
   return (
     <Shell>
@@ -808,7 +812,7 @@ function Answer({ t, now, initialName, onDone, onSkip, preview = false, editing 
         )}
         {(t.ideas?.length ?? 0) > 0 && <IdeasPicker ideas={t.ideas!} votes={votes} onVotes={setVotes} added={added} onAdded={setAdded} typed={typed} onTyped={setTyped} />}
         {!t.ideas?.length && exact && <IdeasPicker ideas={[]} votes={[]} onVotes={() => {}} added={added} onAdded={setAdded} typed={typed} onTyped={setTyped} />}
-        {!editing && (
+        {(!editing || renames) && (
           <label className={bad ? "ft-field ft-needs" : "ft-field"}>
             <span>{tr("Your name")}</span>
             <input ref={nameRef} value={name} onChange={(e) => { setName(e.target.value); if (bad) { setBad(false); setError(""); } }} maxLength={24} autoComplete="given-name" placeholder={tr("e.g. Sam")} aria-invalid={bad || undefined} />
@@ -820,7 +824,7 @@ function Answer({ t, now, initialName, onDone, onSkip, preview = false, editing 
   );
 }
 
-function Result({ t, code, now, reveal, owes, went, onWent, onEdit, onAnswer, onAdd }: { t: Together; code: string; now: number; reveal: boolean; owes: boolean; went: Went | null; onWent: (how: Went) => void; onEdit: () => void; onAnswer?: () => void; onAdd?: () => void }) {
+function Result({ t, code, own, now, reveal, owes, went, onWent, onEdit, onAnswer, onAdd }: { t: Together; code: string; /** the name of this phone's owner in it */ own: string; now: number; reveal: boolean; owes: boolean; went: Went | null; onWent: (how: Went) => void; onEdit: () => void; onAnswer?: () => void; onAdd?: () => void }) {
   const [status, setStatus] = useState("");
   const headRef = useRef<HTMLHeadingElement>(null);
   const solo = t.people.length < 2;
@@ -845,7 +849,7 @@ function Result({ t, code, now, reveal, owes, went, onWent, onEdit, onAnswer, on
   const [planned, setPlanned] = useState(false);
   // WCW-239: the week lives only in the link, so whoever answered has to send it back: until then the
   // sender sees nothing. That comes first for them, the calendar second (`owes`). Not on the phone that sent the link.
-  const me = t.people.findIndex((p) => sameName(p.name, savedName()));
+  const me = t.people.findIndex((p) => sameName(p.name, own));
   const [backStatus, setBackStatus] = useState("");
   // One dark button at a time: the answer goes back first, and from then on, or for whoever has it, keeping it is next (WCW-252).
   const toSend = owes && !went, keepNext = best.length > 0 && !toSend;
@@ -917,7 +921,7 @@ function Result({ t, code, now, reveal, owes, went, onWent, onEdit, onAnswer, on
           <p className="ft-bestbet-when">{windowLabel(days, best[0], now)}{ranked[0]?.votes ? ` · ${ranked[0].text}` : ""}</p>
           {/* Simplify item 12 (WCW-185): the countdown lives on Today and here, nowhere else. "Evening" is six hours, so it says which (WCW-252). */}
           <p className="ft-muted ft-bestbet-until" data-testid="best-until">{[hours(windowTimes, best[0]), ...(SIMPLIFY ? [untilWindow(days, best[0], now)] : [])].join(" · ")}</p>
-          {keepNext && <KeepIt t={t} now={now} first />}
+          {keepNext && <KeepIt t={t} own={own} now={now} first />}
           {sendBack}
           <button type="button" className="btn secondary block ft-planit" onClick={() => { haptic("tap"); planIcs(best[0]); if (!planned) countStep("result_planned"); setPlanned(true); }}>
             <Icon name="calendar" size={18} /> <span>{tr("Plan it: add to my calendar")} <small>{hours(planTimes, best[0])}</small></span>
@@ -973,7 +977,7 @@ function Result({ t, code, now, reveal, owes, went, onWent, onEdit, onAnswer, on
       )}
 
       {/* Below what is left to do: a picture to post stood above keeping what it shows (WCW-252). */}
-      {best.length > 0 && !keepNext && <KeepIt t={t} now={now} />}
+      {best.length > 0 && !keepNext && <KeepIt t={t} own={own} now={now} />}
       <section className="ft-section">
         <Until t={t} now={now} />
         {!owes && <ShareBox code={code} text={backText} label={tr("Share the result")} step="result_shared" setStatus={setStatus} second />}
@@ -981,7 +985,7 @@ function Result({ t, code, now, reveal, owes, went, onWent, onEdit, onAnswer, on
       </section>
       <p className="ft-status" aria-live="polite">{status}</p>
       {!missed && <CardMaker t={live} setStatus={setStatus} />}
-      {best.length === 0 && <KeepIt t={t} now={now} />}
+      {best.length === 0 && <KeepIt t={t} own={own} now={now} />}
       {/* WCW-205: only once there is something here to come back to: a week that was kept on this phone (WCW-252). */}
       {hasOverlap && kept && <InstallAfter />}
     </Shell>
@@ -1069,9 +1073,9 @@ function CardMaker({ t, setStatus }: { t: Together; setStatus: (s: string) => vo
  * What two people worked out on a link is theirs to keep, and to keep again: with the same people it goes into the
  * space they have. `first`: it is the next step, so it is the dark button (WCW-252).
  */
-function KeepIt({ t, now, first = false }: { t: Together; now: number; first?: boolean }) {
+function KeepIt({ t, own, now, first = false }: { t: Together; own: string; now: number; first?: boolean }) {
   const router = useRouter();
-  const [me, setMe] = useState(() => t.people.findIndex((p) => sameName(p.name, savedName())));
+  const [me, setMe] = useState(() => t.people.findIndex((p) => sameName(p.name, own)));
   // Whoever this phone knows isn't asked which one they are.
   const [known] = useState(me >= 0);
   const [error, setError] = useState("");
@@ -1201,7 +1205,7 @@ function LinkStatusCard({ now, onNext }: { now: number; onNext: () => void }) {
   const resend = async () => {
     haptic("tap");
     const t = decodeTogether(link.code);
-    setStatus(await shareLink(nudge ? tr("Quick one: when are you free? Tap yours, it takes 10 seconds:") : tr("When are we both free? Tap yours, it takes 10 seconds, no app:"), url, t ? note(t, link.code, nudge ? "link_nudged" : undefined) : undefined, () => setHash(link.code)));
+    setStatus(await shareLink(nudge ? tr("Quick one: when are you free? Tap yours, it takes 10 seconds:") : tr("When are we both free? Tap yours, it takes 10 seconds, no app:"), url, t ? note(t, link.code, nudge ? "link_nudged" : undefined) : undefined, () => setHash(link.code, true)));
   };
   // Another week from today, with the sender's own times kept by weekday; a new link to send.
   const extend = async () => {
@@ -1212,9 +1216,9 @@ function LinkStatusCard({ now, onNext }: { now: number; onNext: () => void }) {
     haptic("tap");
     // The card follows the new link only once it left this phone: closing the share sheet sends nothing.
     setStatus(await shareLink(tr("New week, same question: when are you free? Tap yours, it takes 10 seconds:"), linkFor(code), note(next, code, "link_extended"), () => {
-      // The new week opens on its own screen, where its link can be copied by hand (WCW-253).
+      // The new week opens on its own screen, where its link can be copied by hand; the week begun on this one is a step back (WCW-253).
       noteMade(code, "");
-      setHash(code);
+      setHash(code, true);
     }));
   };
   return (

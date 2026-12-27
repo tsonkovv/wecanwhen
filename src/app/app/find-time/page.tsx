@@ -126,10 +126,12 @@ function FindTime({ carried }: { carried: { from: string | null; best: number | 
   const space = shared.find((x) => x.id === spaceId);
   const plan = space ? weekPlan(s, space, week, minHours, undefined, now) : [];
   // What is ticked for a poll and still on offer: a time that was planned or moved meanwhile is out, and counted out (WCW-251).
+  const keyOf = (w: CandidateWindow) => `${w.kind}-${w.start}`;
   const isSame = (p: CandidateWindow, w: CandidateWindow) => !!space && stillTicked(s, space, minHours, p, w);
   const isPicked = (w: CandidateWindow) => picked.some((p) => isSame(p, w));
   // Looked up in their own week: a tick stays while you look at another one, so a poll can ask about both (WCW-253).
-  const chosen = !space ? [] : picked.flatMap((p) => weekPlan(s, space, isoFromMs(Math.max(p.start, now)), minHours, undefined, now).flatMap((d) => d.windows).filter((w) => isSame(p, w)).slice(0, 1));
+  const chosen = !space ? [] : picked.flatMap((p) => weekPlan(s, space, isoFromMs(Math.max(p.start, now)), minHours, undefined, now).flatMap((d) => d.windows).filter((w) => isSame(p, w)).slice(0, 1))
+    .filter((w, i, all) => all.findIndex((x) => keyOf(x) === keyOf(w)) === i);
   const pollBarLeaving = useLeaving(chosen.length > 0, 200);
   // Golden hours (roadmap B1) are Pro; sleep after a night shift is left out for everyone.
   const pro = useSpacePro(space?.id);
@@ -158,7 +160,6 @@ function FindTime({ carried }: { carried: { from: string | null; best: number | 
   // Times that wait for someone's answer: the first two, the rest on a tap (WCW-226). One more isn't worth a tap.
   const rest = possible.length > FIRST_POSSIBLE + 1 ? possible.length - FIRST_POSSIBLE : 0;
   const restShown = rest === 0 || openFor === shownFor;
-  const keyOf = (w: CandidateWindow) => `${w.kind}-${w.start}`;
   // Sleep after someone's night shift inside the days shown: cut out of every window by weekPlan.
   const weekFrom = dayBounds(days[0]).rangeStart;
   const weekTo = dayBounds(days[days.length - 1]).rangeEnd;

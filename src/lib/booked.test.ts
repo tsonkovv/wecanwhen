@@ -8,7 +8,7 @@ import { dayMarks } from "./dayMarks";
 import { plansDuring, recoveryOf, participantsFor, stillTicked, takenByPlans, weekPlan } from "./plan";
 import { bestBetFor, clashes } from "./rescue";
 import { gapsTogether } from "./timeline";
-import { simulate } from "./whatIf";
+import { simulate, withEdit } from "./whatIf";
 import type { Answer } from "./domain/whosIn";
 import type { AvailabilityEntry, CalEvent, Space, State } from "./store";
 
@@ -201,6 +201,45 @@ describe("free together for days on end is one time a day (WCW-253)", () => {
   it("one of a day or less stays whole, whenever it starts", () => {
     for (const [a, b, h] of [["04:00", "14:00", 10], ["03:00", "02:00", 23], ["06:00", "06:00", 24], ["09:00", "09:00", 24]] as const) {
       expect(from("2026-12-26", both(atLocal(WED, a), atLocal(b <= a ? "2026-12-31" : WED, b)))).toEqual([`${WED} ${a}-${b} ${h}`]);
+    }
+  });
+
+  it("a day doesn't move to other hours while it runs: a tick on tomorrow stays", () => {
+    const at = (h: string, d = "2026-12-26") => atLocal(d, h);
+    const morning = both(at("08:00"), at("11:00", "2026-12-27")), noon = both(at("18:00"), at("14:00", "2026-12-27"));
+    for (const [off, now, want] of [
+      [morning, at("10:40"), ["2026-12-26 10:45-06:00 19.25", "2026-12-27 06:00-11:00 5"]],
+      [morning, at("10:50"), ["2026-12-26 11:00-06:00 19", "2026-12-27 06:00-11:00 5"]],
+      [noon, at("23:40"), ["2026-12-26 23:45-06:00 6.25", "2026-12-27 06:00-14:00 8"]],
+    ] as const) expect(from("2026-12-26", [...off], 2, [], now)).toEqual(want);
+    expect(from("2026-12-27", noon, 2, [], at("00:05", "2026-12-27"))).toEqual(["2026-12-27 00:15-06:00 5.75", "2026-12-27 06:00-14:00 8"]);
+  });
+
+  it("a day that has grown since it was ticked still holds the ticked hours; one that lost some doesn't", () => {
+    const off = both(atLocal("2026-12-28", "12:00"), atLocal("2027-01-05", "00:00"));
+    const on = (events: CalEvent[]) => { const s = state(events, off); return { s, all: weekPlan(s, us, "2026-12-26", 2, undefined, NOW).flatMap((d) => d.windows) }; };
+    const [monday, tuesday, wednesday] = on([]).all;
+    const { s, all } = on([{ ...plan("Lunch", "10:00", "12:00"), start: atLocal("2026-12-29", "10:00"), end: atLocal("2026-12-29", "12:00") }]);
+    expect(all.filter((w) => stillTicked(s, us, 2, monday, w)).map((w) => hhmmFromMs(w.end))).toEqual(["10:00"]);
+    expect(all.filter((w) => stillTicked(s, us, 2, tuesday, w))).toEqual([]);
+    expect(all.filter((w) => stillTicked(s, us, 2, wednesday, w))).toHaveLength(1);
+  });
+
+  it("days one of them hasn't said anything about are asked about, days both said free aren't", () => {
+    const mine = span("me", atLocal("2026-12-27", "00:00"), atLocal("2026-12-29", "06:00")), theirs = span("p", atLocal("2026-12-27", "00:00"), atLocal("2027-01-02", "00:00"));
+    const s = state([], [mine, theirs]);
+    const read = (kind: string) => weekPlan(s, us, "2026-12-26", 2, undefined, NOW).flatMap((d) => d.windows.filter((w) => w.kind === kind).map((w) => `${d.date.slice(8)} ${w.unknownParticipants.join()}`));
+    expect(read("confirmed")).toEqual(["27 ", "27 ", "28 "]);
+    expect(read("possible")).toEqual(["29 me", "30 me", "31 me", "01 me"]);
+  });
+
+  it.each([1, 2, 4])("What if counts hours, not days: an evening shift costs the evening and gives nothing, a swap back the other way round (at least %i h)", (min) => {
+    const said = (r: ReturnType<typeof simulate>) => [r.lost, r.gained].map((x) => x.map((w) => `${hhmmFromMs(w.start)}-${hhmmFromMs(w.end)}`).join());
+    const change = { start: atLocal(WED, "17:00"), end: atLocal(WED, "23:00") };
+    for (const off of [both(atLocal("2026-12-29", "19:00"), atLocal("2026-12-31", "07:00")), both(atLocal("2026-12-26", "00:00"), atLocal("2027-01-09", "00:00"))]) {
+      const now = state([], off), shift = simulate(now, us, { kind: "extra", ...change }, min, NOW);
+      expect(said(shift)).toEqual(["17:00-23:00", ""]);
+      expect(said(simulate(withEdit(now, shift.edit), us, { kind: "off", ...change }, min, NOW))).toEqual(["", "17:00-23:00"]);
     }
   });
 

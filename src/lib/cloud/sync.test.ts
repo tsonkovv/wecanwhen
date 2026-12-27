@@ -227,10 +227,14 @@ describe("diff and outbox", () => {
     const at = (p: object) => ({ ...base, polls: [{ ...poll, ...p }] }), from = (a: object, b: object) => diffState(at(a), at(b));
     const [a, b] = [{ confirmedOptionId: "a" }, { confirmedOptionId: "b" }], old = [{ kind: "poll", id: "p1", op: "put", edit: true }] as const;
     expect([from({}, a), from(a, b), from({}, { question: "Lunch?" })].map(([o]) => o.opened)).toEqual([undefined, undefined, undefined]);
-    expect(from(a, {})[0].opened).toEqual(["a"]);
+    expect(from(a, {})[0].opened).toEqual([{ option: "a" }]);
+    expect(from({ ...a, eventId: "e1" }, {})[0].opened).toEqual([{ option: "a", plan: "e1" }]);
     const queued = (...changes: ReturnType<typeof from>[]) => changes.reduce((q, c) => enqueue(q, c))[0].opened;
-    expect(queued(from(a, {}), from({}, b), from(b, {}), from({}, { question: "Lunch?" }))).toEqual(["a", "b"]);
-    expect(queued([...old], from(a, {}))).toEqual(["a"]);
+    expect(queued(from(a, {}), from({}, b), from(b, {}), from({}, { question: "Lunch?" }), from({}, a), from(a, {}))).toEqual([{ option: "a" }, { option: "b" }]);
+    expect(queued([...old], from(a, {}))).toEqual([{ option: "a" }]);
+    // deleted, and brought back by Undo
+    const gone = { ...base, polls: [] };
+    expect(queued(from(a, {}), diffState(at({}), gone), diffState(gone, at({})))).toEqual([{ option: "a" }]);
     expect(queued([...old], from({}, { question: "Lunch?" }))).toBeUndefined();
   });
 
@@ -875,6 +879,51 @@ describe("sync engine (WCW-036)", () => {
     db.rows("polls")[0].confirmed_option_id = sat.id;
     expect(await backOnline()).toMatchObject({ phase: "synced", error: undefined });
     expect([db.rows("polls")[0].confirmed_option_id, store.getState().polls[0].confirmedOptionId]).toEqual([sat.id, sat.id]);
+  });
+
+  it("closed and undone offline while somebody else closes it with the same answer: theirs stays closed, with its plan (WCW-253)", async () => {
+    const { pollId, fri } = await closedOnFriday();
+    store.actions.reopenPoll(pollId);
+    await sync.syncNow();
+    online(false);
+    store.actions.confirmPoll(pollId, fri.id);
+    store.actions.reopenPoll(pollId, true);
+    const theirs = crypto.randomUUID();
+    db.rows("events").push({ id: theirs, space_id: S, title: "Dinner?", starts_at: "2026-12-19T18:00:00Z", ends_at: "2026-12-19T19:00:00Z", all_day: false, from_poll_id: pollId, created_at: "2026-12-15T09:00:00Z" });
+    Object.assign(db.rows("polls")[0], { confirmed_option_id: fri.id, event_id: theirs });
+    expect(await backOnline()).toMatchObject({ phase: "synced", error: undefined });
+    expect(db.rows("polls")).toMatchObject([{ confirmed_option_id: fri.id, event_id: theirs }]);
+    expect(store.getState().polls[0]).toMatchObject({ confirmedOptionId: fri.id, eventId: theirs });
+    expect(store.getState().events.map((e) => e.id)).toEqual([theirs]);
+  });
+
+  it("opened again, its answer taken out offline, while somebody closes it anew with that answer: it stays closed with it (WCW-253)", async () => {
+    const { pollId, fri, sat } = await closedOnFriday();
+    store.actions.reopenPoll(pollId);
+    await sync.syncNow();
+    online(false);
+    store.actions.confirmPoll(pollId, fri.id);
+    store.actions.reopenPoll(pollId, true);
+    store.actions.editPoll(pollId, "Dinner?", [{ from: sat.id, label: "Sat" }, { label: "Sun" }]);
+    const theirs = crypto.randomUUID();
+    db.rows("events").push({ id: theirs, space_id: S, title: "Dinner?", starts_at: "2026-12-19T18:00:00Z", ends_at: "2026-12-19T19:00:00Z", all_day: false, from_poll_id: pollId, created_at: "2026-12-15T09:00:00Z" });
+    Object.assign(db.rows("polls")[0], { confirmed_option_id: fri.id, event_id: theirs });
+    await backOnline();
+    expect(db.rows("polls")).toMatchObject([{ confirmed_option_id: fri.id, event_id: theirs }]);
+    expect(db.rows("poll_options").map((o) => o.label).sort()).toEqual(["Fri", "Sat", "Sun"]);
+  });
+
+  it("opened again, deleted and brought back offline: it is open for everyone, and its plan is gone (WCW-253)", async () => {
+    const { pollId } = await closedOnFriday();
+    online(false);
+    store.actions.reopenPoll(pollId);
+    const poll = store.getState().polls[0];
+    store.actions.deletePoll(pollId);
+    store.actions.restore("polls", poll);
+    await backOnline();
+    expect(db.rows("polls")).toMatchObject([{ id: pollId, confirmed_option_id: null, event_id: null }]);
+    expect(store.getState().polls[0]).not.toHaveProperty("confirmedOptionId");
+    expect(dinners()).toEqual([[], []]);
   });
 
   it("opened and changed offline while somebody closes it with an answer the change took out: it stays closed with it (WCW-253)", async () => {
