@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { encodeTogether, withPerson, type Person, type Together } from "./domain/together";
-import { firstLook, knownSince, madeHere, noteCorrected, noteMade, noteOpened, noteSent, noteWent, waitingAnswer } from "./togetherSent";
+import { decodeTogether, encodeTogether, withPerson, type Person, type Together } from "./domain/together";
+import { firstLook, keptLater, knownSince, madeHere, noteCorrected, noteKept, noteMade, noteOpened, noteSent, noteWent, waitingAnswer, withMyNewest } from "./togetherSent";
 
 const storage = () => {
   const m = new Map<string, string>();
@@ -105,5 +105,98 @@ describe("the answer that waits on this phone (WCW-253)", () => {
     }
     expect(waitingAnswer(code(ana))).toBe(last);
     expect(madeHere(last)).toMatchObject({ me: "Sam", isNew: true });
+  });
+});
+
+describe("the last version of a link wins (WCW-252)", () => {
+  const monWed = linkOf([["Ana", [2, 10]]]), wed = linkOf([["Ana", [10]]]);
+  const answer = plus(monWed, "Sam", 2, 10), changed = plus(wed, "Sam", 2, 10);
+  /** Sam answers Ana's link and sends it back. */
+  const answered = () => { noteMade(code(answer), code(monWed), { me: "Sam", isNew: true }); noteWent(code(answer), "shared"); };
+
+  it("on the phone that answered: every link before it leads to what the other one changed", () => {
+    answered();
+    noteOpened(changed, code(changed));
+    for (const t of [monWed, answer, wed]) expect(knownSince(code(t))).toBe(code(changed));
+    expect([knownSince(code(changed)), waitingAnswer(code(monWed))]).toEqual([null, ""]);
+    // Sam changes his own times from there, then Ana sends hers once more.
+    const sams = plus(changed, "Sam", 10), last = plus(linkOf([["Ana", [10, 14]]]), "Sam", 10);
+    noteMade(code(sams), code(changed), { me: "Sam" });
+    expect(knownSince(code(monWed))).toBe(code(sams));
+    noteWent(code(sams), "copied");
+    noteOpened(last, code(last));
+    for (const t of [monWed, answer, changed, sams]) expect(knownSince(code(t))).toBe(code(last));
+  });
+  it("a version that came from somebody else always opens as it is, also after another one", () => {
+    answered();
+    const other = plus(linkOf([["Ana", [14]]]), "Sam", 2, 10);
+    noteOpened(changed, code(changed));
+    noteOpened(other, code(other));
+    expect(knownSince(code(changed))).toBeNull();
+    noteOpened(changed, code(changed));
+    expect([knownSince(code(other)), knownSince(code(monWed))]).toEqual([null, code(changed)]);
+  });
+  it("one that holds older times of mine, or not everybody, takes no place", () => {
+    answered();
+    for (const t of [plus(wed, "Sam", 2), plus(wed, "Kim", 10)]) {
+      noteOpened(t, code(t));
+      expect(knownSince(code(monWed))).toBe(code(answer));
+    }
+  });
+  it("times changed there and back again are the last ones, not the first", () => {
+    answered();
+    const less = plus(monWed, "Sam", 10);
+    noteMade(code(less), code(answer), { me: "Sam" });
+    noteMade(code(answer), code(less), { me: "Sam" });
+    expect([knownSince(code(answer)), knownSince(code(less))]).toEqual([null, code(answer)]);
+  });
+  it("a kept week knows what was kept after it, and that days of its own are nobody's", () => {
+    answered();
+    noteOpened(changed, code(changed));
+    noteKept("sp", code(changed));
+    expect([answer, monWed, changed].map((t) => keptLater("sp", code(t)))).toEqual([true, true, false]);
+    expect(keptLater("other", code(answer))).toBe(false);
+    const next = { ...answer, week: "2027-01-02" };
+    noteKept("sp", code(next));
+    expect(keptLater("sp", code(changed))).toBe(false);
+    // Changed back by hand since: that is the newest again.
+    noteMade(code(answer), code(changed), { me: "Sam" });
+    expect(keptLater("sp", code(answer))).toBe(false);
+  });
+});
+
+describe("an answer to a link that was corrected since (WCW-252)", () => {
+  const first = linkOf([["Eva", [2, 10], [true]]], ["Dinner"]), fixed = linkOf([["Eva", [10], [false, true]]], ["Dinner", "Cinema"]);
+  const correct = () => {
+    noteMade(code(first), "");
+    noteSent(first, code(first), "shared");
+    noteCorrected(first, fixed);
+    noteMade(code(fixed), code(first));
+  };
+  const came = linkOf([["Eva", [2, 10], [true, false]], ["Fin", [2, 10], [true, true]]], ["Dinner", "Bowling"]);
+
+  it("holds the sender's newest times and votes, with what the other one said, and waits to go back", () => {
+    correct();
+    const now = decodeTogether(withMyNewest(code(came))!)!;
+    expect({ ...now, span: "week" }).toEqual(linkOf([["Eva", [10], [false, false, true]], ["Fin", [2, 10], [true, true, false]]], ["Dinner", "Bowling", "Cinema"]));
+    expect(madeHere(code(now))).toMatchObject({ me: "Eva", from: [code(came)] });
+    expect(madeHere(code(now))!.went).toBeUndefined();
+    // Opened again it is the same one, and both links lead to it.
+    expect(knownSince(code(came))).toBe(code(now));
+    noteOpened(now, code(now));
+    expect(knownSince(code(first))).toBe(code(now));
+  });
+  it("an answer to the newest version, to somebody else's link or on another phone is what it is", () => {
+    const fin = (t: Together) => code(plus(t, "Fin", 10));
+    expect(withMyNewest(fin(first))).toBeNull();
+    correct();
+    for (const c of [fin(fixed), fin(linkOf([["Zoe", [6]]])), code(first)]) expect(withMyNewest(c)).toBeNull();
+    // The phone that answered has Eva's older times too, but they aren't its to change.
+    localStorage.removeItem("wcw-together-made");
+    noteMade(code(came), code(first), { me: "Fin" });
+    noteWent(code(came), "shared");
+    const back = linkOf([["Eva", [10], [true, false]], ["Fin", [2, 10], [true, true]]], ["Dinner", "Bowling"]);
+    noteOpened(back, code(back));
+    expect(withMyNewest(code(plus(first, "Kim", 2)))).toBeNull();
   });
 });
