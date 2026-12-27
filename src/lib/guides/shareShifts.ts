@@ -58,7 +58,7 @@ export const shareShifts: Guide = {
     },
     cta: "Make our free-time link",
     faq: [
-      { q: "How do I share my shifts without saying where I work?", a: "Share only the times. In Google Calendar that’s “See only free/busy (hide details)”. In a photo, crop off the header with the workplace. Our link carries the name you type, your free times and any ideas you add, never your workplace or your shift. Anyone who has the link can see that much." },
+      { q: "How do I share my shifts without saying where I work?", a: "Share only the times. In Google Calendar that’s “See only free/busy (hide details)”. In a photo, crop off the header with the workplace. Our link carries the name you type, your free times and any ideas and votes you add, never your workplace or your shift. Anyone who has the link can see that much." },
       { q: "Can we use two of these at once?", a: "Yes, and many weeks that’s the best answer: the photo or the calendar for “when are you working”, and the link for “when do we see each other”." },
       { q: "We both work shifts. What then?", a: "Then each of you has to share, not just one. A single rota tells you when one person is off. For time together you need both, side by side." },
     ],
@@ -117,7 +117,7 @@ export const shareShifts: Guide = {
     },
     cta: "Vytvořit náš odkaz",
     faq: [
-      { q: "Jak sdílet směny a neprozradit, kde pracuju?", a: "Sdílejte jen časy. V Kalendáři Google je to „Zobrazit pouze informace o dostupnosti (skrýt podrobnosti)“. Z fotky odřízněte hlavičku s názvem pracoviště. V našem odkazu je jméno, které napíšete, vaše volné časy a nápady, co podniknout, pokud nějaké přidáte. Pracoviště ani směna v něm nejsou. Tohle uvidí každý, kdo odkaz má." },
+      { q: "Jak sdílet směny a neprozradit, kde pracuju?", a: "Sdílejte jen časy. V Kalendáři Google je to „Zobrazit pouze informace o dostupnosti (skrýt podrobnosti)“. Z fotky odřízněte hlavičku s názvem pracoviště. V našem odkazu je jméno, které napíšete, vaše volné časy, a když je přidáte, i nápady, co podniknout, a hlasy pro ně. Pracoviště ani směna v něm nejsou. Tohle uvidí každý, kdo odkaz má." },
       { q: "Můžeme používat dva způsoby najednou?", a: "Ano a často je to nejlepší: fotka nebo kalendář na „kdy jsi v práci“ a odkaz na „kdy se uvidíme“." },
       { q: "Na směny chodíme oba. Co potom?", a: "Pak musíte sdílet oba, ne jen jeden. Z jednoho rozpisu se dozvíte, kdy má volno jeden člověk. Pro společný čas potřebujete mít vedle sebe oba rozpisy." },
     ],
