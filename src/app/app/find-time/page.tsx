@@ -160,14 +160,13 @@ function FindTime({ carried }: { carried: { from: string | null; best: number | 
   // Set, never flip: a card may report the same change more than once.
   const setPick = (w: CandidateWindow, on: boolean) => setPicked((p) => [...p.filter((x) => !isSame(x, w)), ...(on ? [w] : [])]);
   const allWindows = [...confirmed, ...possible];
-  // By the clock: longest first, two times of one day would swap places while the first one runs out (WCW-251).
-  const inOrder = (list: CandidateWindow[]) => [...list].sort((a, b) => a.start - b.start);
   // "Plan" and a vote both offer hours of the length looked for inside a free time, not all of its nine (WCW-252). Pro starts at the golden hour.
   const slotOf = (w: CandidateWindow) => {
     const g = golden.get(keyOf(w));
     return g?.score ? { start: g.at, end: Math.min(w.end, g.at + Math.max(2, minHours) * 3_600_000) } : slotIn(s, space.id, w, { atLeast: minHours * 3_600_000 });
   };
-  const voteOn = [...chosen].sort((a, b) => a.start - b.start).map(slotOf).map((o) => ({ label: `${fmtDayShort(o.start)} ${fmtTimeRange(o.start, o.end)}`, ...o }));
+  // A free evening and the wider one around it that waits for an answer can hold the same two hours: asked about once.
+  const voteOn = chosen.map(slotOf).filter((o, i, all) => all.findIndex((x) => x.start === o.start && x.end === o.end) === i).map((o) => ({ label: `${fmtDayShort(o.start)} ${fmtTimeRange(o.start, o.end)}`, ...o }));
   /** Puts the ticked times to a vote. The times under an open sheet can pass, or be planned on another phone: then it says so (WCW-251). */
   const addPoll = () => {
     try {
@@ -344,7 +343,7 @@ function FindTime({ carried }: { carried: { from: string | null; best: number | 
         {confirmed.length === 0 ? (
           <Card variant="muted"><EmptyState isCompact title={taken ? tr("The time you share is already planned") : tr("No {hours} h overlap yet", { hours: minHours })} description={hasUnknown ? tr("Fill in the question-mark squares above. Unknown never counts as free.") : taken ? tr("Try a shorter length or the next week.") : tr("Nobody is free at the same time on these days. Try a shorter length or the next week.")} /></Card>
         ) : (
-          <VStack gap={2}>{inOrder(confirmed).map(windowCard)}</VStack>
+          <VStack gap={2}>{confirmed.map(windowCard)}</VStack>
         )}
         </Swap>
         {sleeps.length > 0 && (
@@ -366,8 +365,8 @@ function FindTime({ carried }: { carried: { from: string | null; best: number | 
           <SectionHeader id="poss-h" title={tr("Possible, not confirmed")} />
           <Swap id={shownFor}>
             <VStack gap={2}>
-              {inOrder(possible).slice(0, FIRST_POSSIBLE).map(windowCard)}
-              {restShown && <VStack gap={2} className="swap-in">{inOrder(possible).slice(FIRST_POSSIBLE).map(windowCard)}</VStack>}
+              {possible.slice(0, FIRST_POSSIBLE).map(windowCard)}
+              {restShown && <VStack gap={2} className="swap-in">{possible.slice(FIRST_POSSIBLE).map(windowCard)}</VStack>}
             </VStack>
           </Swap>
           {!restShown && <HStack className="edge-start"><Button variant="ghost" label={trn(rest, "Show {n} more", "Show {n} more")} onClick={() => { haptic("tap"); setOpenFor(shownFor); }} /></HStack>}
@@ -397,8 +396,8 @@ function FindTime({ carried }: { carried: { from: string | null; best: number | 
               size="lg"
               width="100%"
               elevation="high"
-              isDisabled={chosen.length < 2}
-              label={chosen.length < 2 ? tr("Pick one more time for a poll") : trn(chosen.length, "Create a poll with {n} time", "Create a poll with {n} times")}
+              isDisabled={voteOn.length < 2}
+              label={voteOn.length < 2 ? tr("Pick one more time for a poll") : trn(voteOn.length, "Create a poll with {n} time", "Create a poll with {n} times")}
               onClick={() => { setPollErr(""); setQuestion((q) => q || (idea?.spaceId === space.id ? idea.title : "")); setPolling(true); }}
             />
           </Keep>
@@ -490,7 +489,7 @@ function FindTime({ carried }: { carried: { from: string | null; best: number | 
             <Heading level={2}>{tr("New date poll")}</Heading>
             <TextInput label={tr("What’s the plan?")} value={question} onChange={setQuestion} placeholder={tr("Dinner, walk, movie night…")} />
             <VStack gap={1} data-testid="poll-times">
-              {voteOn.map((o) => <Text key={o.start} hasTabularNumbers>{o.label}</Text>)}
+              {voteOn.map((o) => <Text key={o.label} hasTabularNumbers>{o.label}</Text>)}
               <Text type="supporting" color="secondary">{trn(voteOn.length, "{n} time from Find time. The winner goes straight into the calendar.", "{n} times from Find time. The winner goes straight into the calendar.")}</Text>
             </VStack>
             {pollErr && <div role="alert"><Banner status="error" title={pollErr} /></div>}

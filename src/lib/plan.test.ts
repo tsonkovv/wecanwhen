@@ -46,8 +46,8 @@ describe.each(["Europe/Prague", "America/New_York", "UTC"])("Find time across mi
     const ws = windows(s, 3);
     // Confirmed where both are free; the wider 21:00–05:00 stretch is "possible" (one side unknown).
     expect(ws.map((w) => [w.day, w.kind, isoFromMs(w.end), w.end - w.start])).toEqual([
-      ["2027-05-11", "confirmed", "2027-05-12", 4 * H],
       ["2027-05-11", "possible", "2027-05-12", 8 * H],
+      ["2027-05-11", "confirmed", "2027-05-12", 4 * H],
     ]);
   }));
 
@@ -131,8 +131,8 @@ describe("timed to-dos in Find time", () => {
     } as unknown as State;
     const ws = windows(s, 1).filter((w) => w.kind === "confirmed");
     expect(ws.map((w) => [w.start, w.end])).toEqual([
-      [atLocal("2027-05-12", "13:30"), atLocal("2027-05-12", "18:00")],
       [atLocal("2027-05-12", "09:00"), atLocal("2027-05-12", "12:00")],
+      [atLocal("2027-05-12", "13:30"), atLocal("2027-05-12", "18:00")],
     ]);
     expect(taskBusy(s, space.id, "a")).toEqual([]);
     expect(taskBusy(s, space.id, "b")[0]).not.toHaveProperty("title");
