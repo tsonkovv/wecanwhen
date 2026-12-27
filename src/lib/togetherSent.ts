@@ -173,7 +173,7 @@ export function withMyNewest(code: string): string | null {
     if (!line.slice(answered + 1).some((x) => daysOf(x).some((d) => days.includes(d)))) continue;
     // What a version said about the days that a newer one doesn't ask about still holds.
     const free = marksOf(line.slice(answered).reduce((marks, x) => withMarks(marks, daysOf(x), x.people[0].free), {} as Parameters<typeof marksOf>[0]), days);
-    const vote = (idea: string) => !!me.votes?.[(now.ideas ?? []).indexOf(idea)];
+    const vote = (idea: string) => !!me.votes?.[(now.ideas ?? []).findIndex((x) => same(x, idea))];
     const all = withIdeas(t, (now.ideas ?? []).filter(vote));
     const next = { ...all, people: [{ name: me.name, free, ...(all.ideas ? { votes: all.ideas.map(vote) } : {}) }, ...all.people.slice(1)] };
     const c = encodeTogether(next);
@@ -204,7 +204,7 @@ export function noteKept(spaceId: string, code: string) {
   } catch {}
 }
 /** "Alex" is "Alex Novak", and "Jiri" is "Jiří". */
-const firstName = (name: string) => name.trim().toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").split(/\s+/)[0];
+export const firstName = (name: string) => name.trim().toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").split(/\s+/)[0];
 /**
  * Whether the links in this space that still run were kept by whoever is `me` in `t`: under that name, or as a version
  * before this one, with the name put right since. Null when none runs any more, or none went into it (WCW-254).
@@ -212,8 +212,9 @@ const firstName = (name: string) => name.trim().toLowerCase().normalize("NFD").r
 export function keptBy(spaceId: string, t: Together, me: string): boolean | null {
   const others = t.people.map((p) => p.name).filter((n) => n !== me), from = madeHere(encodeTogether(t))?.from ?? [];
   const mine = (loadKept()[spaceId] ?? []).flatMap((code) => {
-    const p = decodeTogether(code)!.people.find((q) => !others.some((n) => same(n.trim(), q.name.trim())));
-    return p ? [from.includes(code) || firstName(p.name) === firstName(me)] : [];
+    // Not only "me": somebody else in it may have left the space, or have another name by now.
+    const rest = decodeTogether(code)!.people.filter((q) => !others.some((n) => same(n.trim(), q.name.trim())));
+    return rest.length ? [from.includes(code) || rest.some((q) => firstName(q.name) === firstName(me))] : [];
   });
   return mine.length ? mine.includes(true) : null;
 }

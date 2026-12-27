@@ -23,7 +23,7 @@ import { clean, type TaskDetails } from "./domain/taskDetails";
 import { recordError } from "./diagnostics";
 import { daysOf, encodeTogether, type Together } from "./domain/together";
 import { newerWeek } from "./together";
-import { keptBy, keptLater, noteKept } from "./togetherSent";
+import { firstName, keptBy, keptLater, noteKept } from "./togetherSent";
 import { isProSpace } from "./proSpaces";
 import { hasPro } from "./pro";
 import { answer as answerRsvp, type Answer } from "./domain/whosIn";
@@ -384,17 +384,20 @@ const named = (name: string) => name.trim().toLowerCase();
 /**
  * The space a link's people have already. Without it every kept week made another "Sam & Alex". Of two, the one they
  * have joined, not a copy from before that nobody else sees; else the one with this name on it, else the open one (WCW-252).
- * Never one that somebody else on this phone kept a link in that still runs: their times would take each other's place (WCW-254).
+ * Never one without this name on it that somebody else on this phone kept a link in that still runs: their times would
+ * take each other's place (WCW-254).
  */
 export function spaceOfLink(s: State, t: Together, meIndex: number): Space | undefined {
   const all = (names: string[]) => names.map(named).sort().join("\n");
   const me = t.people[meIndex]?.name ?? "";
   const others = all(t.people.filter((_, i) => i !== meIndex).map((p) => p.name));
-  const theirs = s.spaces.filter((x) => x.kind !== "personal" && all(x.members.filter((m) => m.id !== ME).map((m) => m.name)) === others && keptBy(x.id, t, me) !== false);
-  // A space made from a link is called "Alex & Sam", by the name on the link: it says whose it is after the link is over.
-  const isNamed = (x: Space) => named(x.name).startsWith(`${named(me)} & `) || keptBy(x.id, t, me) === true;
-  const rank = (x: Space) => 4 * x.members.filter((m) => m.id !== ME && m.account).length + (isNamed(x) ? 2 : 0) + (x.id === s.activeSpaceId ? 1 : 0);
-  return theirs.sort((a, b) => rank(b) - rank(a))[0];
+  const theirs = s.spaces.filter((x) => x.kind !== "personal" && all(x.members.filter((m) => m.id !== ME).map((m) => m.name)) === others).flatMap((x) => {
+    // A space made from a link is called "Alex & Sam", by the name on the link: it says whose it is after the link is over.
+    const [whose, more] = x.name.split(" & "), kept = keptBy(x.id, t, me), mine = kept || (!!more && firstName(whose) === firstName(me));
+    if (kept === false && !mine) return [];
+    return [{ x, rank: 4 * x.members.filter((m) => m.id !== ME && m.account).length + (mine ? 2 : 0) + (x.id === s.activeSpaceId ? 1 : 0) }];
+  });
+  return theirs.sort((a, b) => b.rank - a.rank)[0]?.x;
 }
 /** What a link's times change in that space, person by person. */
 function newerTimes(s: State, sp: Space, t: Together, meIndex: number) {

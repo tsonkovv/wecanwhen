@@ -318,7 +318,7 @@ describe("keep a Free Together result as a space (WCW-032)", () => {
     localStorage.removeItem("wcw-together-kept");
     for (const open of [mine, other]) {
       const s = { ...getState(), activeSpaceId: open };
-      expect([spaceOfLink(s, link("Alex", [6]), 1)?.id, spaceOfLink(s, link("robin", [6]), 1)?.id]).toEqual([mine, other]);
+      expect([spaceOfLink(s, link("Aléx Novák", [6]), 1)?.id, spaceOfLink(s, link("robin", [6]), 1)?.id]).toEqual([mine, other]);
     }
   });
 
@@ -341,10 +341,24 @@ describe("keep a Free Together result as a space (WCW-032)", () => {
     // The link over: whatever the name, as nobody's times can be lost. So is a space that no link went into.
     localStorage.removeItem("wcw-together-kept");
     expect(found(link("Ali", "2027-05-24"))).toBe(id);
+    // Somebody else goes into it then, as there is no other. The one with the name on it finds it again all the same.
+    expect(actions.importTogether(link("Robin", "2027-05-24"), 1)).toBe(id);
+    expect([found(link("Jiri", "2027-05-24")), found(link("Kim", "2027-05-24"))]).toEqual([id, undefined]);
     // The space that Sam has joined comes before the one with the name on it.
     const s = getState(), joined = { ...structuredClone(s.spaces.find((x) => x.id === id)!), id: "joined", name: "Us" };
     joined.members.forEach((m) => { if (m.id !== ME) m.account = true; });
     expect(found(link("Jiri"), { ...s, spaces: [...s.spaces, joined] })).toBe("joined");
+  });
+
+  it("finds the space again when one of the others left it or has another name since (WCW-254)", async () => {
+    const { actions, getState, spaceOfLink } = await import("./store");
+    const link = (names: string[], start = "2027-05-10") => ({ v: 1 as const, week: start, people: names.map((name) => ({ name, free: week([2]) })) });
+    const three = actions.importTogether(link(["Kim", "Sam", "Alex"]), 2);
+    const without = (name: string) => ({ ...getState(), spaces: getState().spaces.map((x) => ({ ...x, members: x.members.filter((m) => m.name !== name) })) });
+    expect(spaceOfLink(without("Kim"), link(["Sam", "Alex"], "2027-05-12"), 1)?.id).toBe(three);
+    const s = getState(), two = { ...s, spaces: s.spaces.map((x) => ({ ...x, name: "Us", members: x.members.filter((m) => m.name !== "Kim").map((m) => (m.name === "Sam" ? { ...m, name: "Samuel", account: true } : m)) })) };
+    expect(spaceOfLink(two, link(["Samuel", "Alex"], "2027-05-12"), 1)?.id).toBe(three);
+    expect(spaceOfLink(two, link(["Samuel", "Robin"], "2027-05-12"), 1)).toBeUndefined();
   });
 
   it("never writes for somebody who has joined (WCW-252)", async () => {

@@ -177,7 +177,11 @@ function showProblem(el: HTMLElement | null) {
  * what the other person sees, and the link "Get my link" has just made stays itself until something came of it: the same
  * times may go to a second person, whatever the first one answered (WCW-252).
  */
-const openedAs = (hash: string): string => (hash && !isPreview() && !isFresh(hash) ? knownSince(hash) ?? withMyNewest(hash) : null) ?? hash;
+function openedAs(hash: string): string {
+  if (!hash || isPreview() || isFresh(hash)) return hash;
+  const known = knownSince(hash) ?? hash;
+  return withMyNewest(known) ?? known;
+}
 const sameName = (a: string, b: string) => !!a && a.toLowerCase() === b.toLowerCase();
 /**
  * While this part is on screen the analytics question steps aside, so it never lies over the button

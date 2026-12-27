@@ -218,6 +218,13 @@ describe("an answer to a link that was corrected since (WCW-252)", () => {
     noteOpened(now, code(now));
     expect(knownSince(code(first))).toBe(code(now));
   });
+  it("the sender's vote holds for the same idea in other letters (WCW-254)", () => {
+    const more = linkOf([["Eva", [10], [true]]], ["Dinner"]), plain = linkOf([["Eva", [2, 10]]]);
+    noteMade(code(plain), "");
+    noteMade(code(more), code(plain));
+    const now = decodeTogether(withMyNewest(code(linkOf([["Eva", [2, 10], [false]], ["Fin", [10], [true]]], ["dinner"])))!)!;
+    expect([now.ideas, now.people.map((p) => p.votes)]).toEqual([["dinner"], [[true], [true]]]);
+  });
   it("the link just made stays itself after a reload, until something came of it (WCW-254)", () => {
     const old = plus(first, "Fin", 10);
     noteSent(first, code(first), "copied");
