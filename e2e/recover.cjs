@@ -458,7 +458,7 @@ async function last(b) {
   await Q.p.goto(link);
   await Q.p.locator('.ft-form').getByRole('button', { name: /Evenings/ }).first().click();
   await Q.p.reload();
-  await button(Q, 'Pick exact days instead').waitFor();
+  await Q.p.getByRole('button', { name: /^Check the \d+ times you marked/ }).waitFor();
   ok(await Q.p.locator('.ft-form [aria-pressed="true"]').count() === 1, 'a quick answer comes back as one');
 
   // A first week is there after a reload, and still a first one.
@@ -570,8 +570,8 @@ async function owed(b) {
   await button(T, 'Send it back').click();
   await text(T, 'Sent just now.').waitFor();
   await reopen(T, first);
-  await button(T, 'Pick exact days instead').waitFor();
-  ok(!(await T.p.getByText(/can’t see this until/).count()), 'once that one went, nobody is waiting for the earlier one');
+  await T.p.getByTestId('best-bet').waitFor();
+  ok(await names(T) === 'Ana,Ben,Tom' && !(await button(T, 'Send it back').count()) && !(await T.p.getByText(/can’t see this until/).count()), 'once that one went, nobody is waiting for the earlier one');
 
   // Put right on another link: the answer still waiting under the old name is theirs all the same.
   const N = await phone(b, { share: true });
