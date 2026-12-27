@@ -21,6 +21,8 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
 const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
 const json = (route, body, status = 200) => route.fulfill({ status, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(body) });
 const DAY = 24 * 3600 * 1000;
+/** An English text of the app in the language of this run. */
+const say = (key) => (LANG === 'en' ? key : require(`../src/lib/i18n/messages/${LANG}.json`)[key]);
 
 const T = {
   en: { happened: 'It happened', kept: 'Kept. Want the next one sooner?', rota: 'Your rota is in', sunday: 'This week has a plan', limit: 'Home is full on Free', start: 'Start 7 free days', notNow: 'Not now', close: 'Close', refunds: 'How refunds work', seePro: 'See Pro', on: 'Pro is on in Home for 7 days' },
@@ -182,9 +184,11 @@ const T = {
   ok(await p.getByRole('dialog').count() === 0, 'max one Pro offer per visit');
 
   // 4. New visit, rota kept going: start the trial; the app goes straight to the what-if.
-  await p.reload({ waitUntil: 'networkidle' });
+  // For real too: the sheet that filled the rota is still on its way out when the offer comes (WCW-252).
+  await p.goto(B + '/app/paint', { waitUntil: 'networkidle' });
   await settle();
-  await fire('rota');
+  await p.getByRole('button', { name: say('Common rotas') }).click();
+  await p.getByRole('button', { name: say('Fill and keep going') }).click();
   const rota = sheet(T.rota);
   await rota.waitFor({ timeout: 8000 });
   await p.waitForTimeout(500);
@@ -231,7 +235,7 @@ const T = {
   const href = await limit.locator('a[href^="/app/pro"]').getAttribute('href');
   ok(/from=limit/.test(href) && /plan=annual/.test(href) && href.includes(HOME), 'limit: See Pro carries from=limit&plan=annual for Home (intent kept to checkout)');
   if (LANG === 'en') ok(await limit.getByText('You can cancel at any time in Manage billing; Pro stays on until the end of the period you paid for and is not charged again.').isVisible(), 'limit: cancel sentence quoted from /terms');
-  ok(await limit.getByText(/(39[.,]99|799)\D{0,3}\/ (year|rok)/).count() > 0, 'limit: the price of a year today is on the sheet, the same as on the Pro page');
+  ok(await limit.getByText(/(39[.,]99|799)\D{0,4}\/ (year|rok)/).count() > 0, 'limit: the price of a year today is on the sheet, the same as on the Pro page');
   await p.waitForTimeout(500);
   await shot('limit');
   await limit.getByRole('button', { name: T.notNow || 'Teď ne' }).click();
