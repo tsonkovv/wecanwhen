@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { decodeTogether, encodeTogether, withPerson, type Person, type Together } from "./domain/together";
-import { firstLook, keptLater, knownSince, madeHere, noteCorrected, noteKept, noteMade, noteOpened, noteSent, noteWent, waitingAnswer, withMyNewest } from "./togetherSent";
+import { daysOf, decodeTogether, encodeTogether, withPerson, type Person, type Together } from "./domain/together";
+import { firstLook, isFresh, keptLater, knownSince, madeHere, noteCorrected, noteFresh, noteKept, noteMade, noteOpened, noteSent, noteWent, waitingAnswer, withMyNewest } from "./togetherSent";
 
 const storage = () => {
   const m = new Map<string, string>();
@@ -143,6 +143,38 @@ describe("the last version of a link wins (WCW-252)", () => {
       expect(knownSince(code(monWed))).toBe(code(answer));
     }
   });
+  it("a group's version of the first link leaves the answer to the corrected one alone, sent or not (WCW-254)", () => {
+    const group = plus(answer, "Kim", 2);
+    for (const went of [false, true]) {
+      localStorage.removeItem("wcw-together-made");
+      answered();
+      noteMade(code(changed), code(wed), { me: "Sam" });
+      if (went) noteWent(code(changed), "shared");
+      noteOpened(group, code(group));
+      expect(knownSince(code(wed))).toBe(code(changed));
+      expect(waitingAnswer(code(wed))).toBe(went ? "" : code(changed));
+      expect(knownSince(code(monWed))).toBe(code(group));
+    }
+    // Nothing from here to the first link, and the other one is still here: it stays that.
+    localStorage.removeItem("wcw-together-made");
+    noteMade(code(changed), code(wed), { me: "Sam" });
+    noteOpened(group, code(group));
+    expect(waitingAnswer(code(wed))).toBe(code(changed));
+  });
+  it("one's own link opens to the newest version, not to one that never went (WCW-254)", () => {
+    const more = linkOf([["Ana", [2, 10, 14]]]), own = plus(more, "Sam", 2, 10), last = plus(more, "Sam", 10);
+    noteSent(monWed, code(monWed), "shared");
+    noteOpened(answer, code(answer));
+    // Ana adds an evening and doesn't send it. Sam takes one back, and that goes back with hers in it.
+    noteCorrected(answer, own);
+    noteMade(code(own), code(answer), { me: "Ana" });
+    expect(knownSince(code(monWed))).toBe(code(own));
+    expect(withMyNewest(code(plus(monWed, "Sam", 10)))).toBe(code(last));
+    noteOpened(last, code(last));
+    expect(knownSince(code(monWed))).toBe(code(last));
+    noteWent(code(last), "shared");
+    expect(knownSince(code(monWed))).toBe(code(last));
+  });
   it("times changed there and back again are the last ones, not the first", () => {
     answered();
     const less = plus(monWed, "Sam", 10);
@@ -185,6 +217,54 @@ describe("an answer to a link that was corrected since (WCW-252)", () => {
     expect(knownSince(code(came))).toBe(code(now));
     noteOpened(now, code(now));
     expect(knownSince(code(first))).toBe(code(now));
+  });
+  it("the sender's vote holds for the same idea in other letters (WCW-254)", () => {
+    const more = linkOf([["Eva", [10], [true]]], ["Dinner"]), plain = linkOf([["Eva", [2, 10]]]);
+    noteMade(code(plain), "");
+    noteMade(code(more), code(plain));
+    const now = decodeTogether(withMyNewest(code(linkOf([["Eva", [2, 10], [false]], ["Fin", [10], [true]]], ["dinner"])))!)!;
+    expect([now.ideas, now.people.map((p) => p.votes)]).toEqual([["dinner"], [[true], [true]]]);
+  });
+  it("the link just made stays itself after a reload, until something came of it (WCW-254)", () => {
+    const old = plus(first, "Fin", 10);
+    noteSent(first, code(first), "copied");
+    noteOpened(old, code(old));
+    // The same times once more, for a second person: the first one's answer isn't theirs.
+    noteFresh(code(first));
+    expect([isFresh(code(first)), isFresh(code(old))]).toEqual([true, false]);
+    // Then an answer comes back in another tab.
+    const both = plus(old, "Kim", 2);
+    noteOpened(both, code(both));
+    expect(isFresh(code(first))).toBe(false);
+  });
+  it("each evening stays on its own day when the link was corrected on a later one, or for other days (WCW-254)", () => {
+    // Sent on Saturday with Monday evening in it. A day is four parts; the third is the evening.
+    const evening = (week: string, span: Together["span"], days: string[]): Together => {
+      const t: Together = { v: 1, week, span, people: [{ name: "Eva", free: [] }] };
+      return { ...t, people: [{ name: "Eva", free: daysOf(t).flatMap((d) => [false, false, days.includes(d), false]) }] };
+    };
+    const evenings = (c: string | null) => { const t = decodeTogether(c!)!; return daysOf(t).filter((_, d) => t.people[0].free[d * 4 + 2]); };
+    const sent = evening("2026-12-26", "week", ["2026-12-28"]), answer = plus(sent, "Fin", 10);
+    const corrected = (to: Together) => {
+      localStorage.removeItem("wcw-together-made");
+      noteMade(code(sent), "");
+      noteMade(code(to), code(sent));
+      return withMyNewest(code(answer));
+    };
+    expect(evenings(corrected(evening("2026-12-27", "week", ["2026-12-28", "2026-12-30"])))).toEqual(["2026-12-28", "2026-12-30"]);
+    expect(evenings(corrected(evening("2026-12-27", "week", ["2026-12-30"])))).toEqual(["2026-12-30"]);
+    // Weekends ask nothing about Monday, so it still holds.
+    expect(evenings(corrected(evening("2026-12-26", "weekends", ["2026-12-27"])))).toEqual(["2026-12-27", "2026-12-28"]);
+    // Corrected twice, the second time for Weekends: Monday was taken out in between, and stays out.
+    const monday = evening("2026-12-26", "week", ["2026-12-27", "2026-12-28"]), none = evening("2026-12-26", "week", ["2026-12-27"]), weekends = evening("2026-12-26", "weekends", ["2026-12-26"]);
+    localStorage.removeItem("wcw-together-made");
+    noteMade(code(monday), "");
+    noteMade(code(none), code(monday));
+    noteMade(code(weekends), code(none));
+    expect(evenings(withMyNewest(code(plus(monday, "Fin", 10))))).toEqual(["2026-12-26"]);
+    // The same evening, only another first day: nothing new to send. Days that aren't in the answer: neither.
+    expect(corrected(evening("2026-12-27", "week", ["2026-12-28"]))).toBeNull();
+    expect(corrected(evening("2027-01-04", "week", ["2027-01-05"]))).toBeNull();
   });
   it("an answer to the newest version, to somebody else's link or on another phone is what it is", () => {
     const fin = (t: Together) => code(plus(t, "Fin", 10));

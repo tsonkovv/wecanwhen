@@ -266,6 +266,14 @@ describe("a later link with the same people (WCW-252)", () => {
     const r = newerWeek([shift], days, person("Sam", [2, 6]));
     expect(r.add.filter((x) => x.status === "free").map((x) => x.start)).toEqual([atLocal("2027-05-11", "18:00")]);
   }));
+  it("a holiday from a calendar file is nobody's link: its days stay, the ones around it don't wait for it (WCW-254)", () => run("Europe/Prague", () => {
+    for (const [from, to] of [[2, 2], [2, 4]]) {
+      const off: Held = { id: "off", start: atLocal(days[from], "00:00"), end: atLocal(days[to], "24:00"), status: "busy" };
+      const r = newerWeek([off], days, person("Sam", days.map((_, d) => d * 4 + 2)));
+      expect(r.gone.size).toBe(0);
+      expect(r.add.filter((x) => x.status === "free").map((x) => x.start)).toEqual(days.filter((_, d) => d < from || d > to).map((d) => atLocal(d, "18:00")));
+    }
+  }));
 });
 
 describe("the two hours that go into a calendar (WCW-252)", () => {

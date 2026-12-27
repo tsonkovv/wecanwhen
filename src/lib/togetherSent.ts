@@ -1,6 +1,6 @@
 /** Device store for links this phone shared on /t (WCW-157). Never leaves the device. */
 import { entryOf, linkKey, markAnswered, readSent, rememberSent, sameLink, prune, statusOf, type LinkStatus, type SentLink, type Went } from "./domain/togetherSent";
-import { daysOf, decodeTogether, encodeTogether, isOver, withIdeas, type Together } from "./domain/together";
+import { daysOf, decodeTogether, encodeTogether, isOver, marksOf, withIdeas, withMarks, type Together } from "./domain/together";
 import { lastAhead, nightDay } from "./together";
 
 const KEY = "wcw-together-sent";
@@ -81,14 +81,17 @@ const without = (m: Made, code: string): Made => (m.from?.includes(code) ? { ...
  * Somebody else's version of what was answered here, with everybody in it and one's own times as they are: from now on
  * the links before it lead to it. They led to the first answer, and keeping that brought back times taken out since (WCW-252).
  * Another version from them isn't one of those links: which of the two is newer, nothing in them says, so each opens as it is.
+ * It belongs to the answer to that same link. To an answer to another one only once that went back: before, nobody can
+ * have built on it, and it would be lost (WCW-254).
  */
 function cameBack(t: Together, code: string) {
   const list = loadMade(), days = daysOf(t).join();
   if (list.some((m) => m.code === code || m.from?.includes(code))) return;
-  const was = list.find((m) => {
+  const inIt = list.filter((m) => {
     const x = decodeTogether(m.code)!, mine = x.people.filter((p) => m.me && same(p.name, m.me));
     return x.people.length > 1 && mine.length > 0 && daysOf(x).join() === days && holds(t, x, mine) && x.people.every((p) => t.people.some((q) => same(q.name, p.name)));
   });
+  const was = inIt.find((m) => linkKey(decodeTogether(m.code)!) === linkKey(t)) ?? inIt.find((m) => m.went);
   if (!was) return;
   const from = [...(was.theirs ? [] : [was.code]), ...(was.from ?? [])];
   // It holds the answer from here, so that one arrived, however it went.
@@ -107,6 +110,14 @@ function holds(x: Together, t: Together, people = t.people): boolean {
   const at = (t.ideas ?? []).map((idea) => (x.ideas ?? []).indexOf(idea));
   return !at.includes(-1) && people.every((p) => x.people.some((q) => same(q.name, p.name) && q.free.join() === p.free.join() && at.every((k, i) => !!q.votes?.[k] === !!p.votes?.[i])));
 }
+/** A later answer made here that holds everybody who is in this one. Whoever put their own name right in the meantime is the same person. */
+function laterThan(list: Made[], m: Made): Made | undefined {
+  const t = decodeTogether(m.code)!, key = linkKey(t);
+  return list.slice(0, list.findIndex((x) => x.code === m.code)).find((x) => {
+    const y = decodeTogether(x.code)!;
+    return linkKey(y) === key && t.people.every((p) => (m.me && x.me && same(p.name, m.me)) || y.people.some((q) => same(q.name, p.name)));
+  });
+}
 /**
  * The answer, or the changed times, made here that haven't gone back, for the link they were made from or one that
  * says nothing they don't hold: its code (WCW-253). A newer link of the same person shows what is new in it. When a
@@ -115,13 +126,13 @@ function holds(x: Together, t: Together, people = t.people): boolean {
 export function waitingAnswer(code: string): string {
   const list = loadMade(), link = decodeTogether(code);
   if (!link || list.some((m) => m.code === code)) return "";
-  const all = list.map((m) => ({ ...m, t: decodeTogether(m.code)! }));
-  const at = all.findIndex((m) => !m.went && m.t.people.length > 1 && (m.from?.includes(code) || (m.t.people.length > link.people.length && linkKey(m.t) === linkKey(link) && holds(m.t, link))));
-  if (at < 0) return "";
-  const { t, me } = all[at], key = linkKey(t);
-  // Whoever put their own name right in the meantime is the same person.
-  const later = all.slice(0, at).find((m) => linkKey(m.t) === key && t.people.every((p) => (me && m.me && same(p.name, me)) || m.t.people.some((q) => same(q.name, p.name))));
-  return later ? (later.went ? "" : later.code) : all[at].code;
+  const waits = list.find((m) => {
+    const t = decodeTogether(m.code)!;
+    return !m.went && t.people.length > 1 && (m.from?.includes(code) || (t.people.length > link.people.length && linkKey(t) === linkKey(link) && holds(t, link)));
+  });
+  if (!waits) return "";
+  const later = laterThan(list, waits);
+  return later ? (later.went ? "" : later.code) : waits.code;
 }
 /**
  * What became of a link that is opened again: what is still waiting here to go back, else the answer that went, else
@@ -134,7 +145,7 @@ export function knownSince(code: string): string | null {
   if (!t || waiting) return waiting || null;
   const sent = entryOf(loadSent(), t), made = loadMade();
   const keys = new Set([linkKey(t), ...(sent ? [sent.key, ...(sent.also ?? [])] : [])]);
-  const known = [...made.filter((m) => !m.went), ...(sent ? [sent] : []), ...made.filter((m) => m.went)].flatMap((m) => {
+  const known = [...made.filter((m) => !m.went && !laterThan(made, m)), ...(sent ? [sent] : []), ...made.filter((m) => m.went)].flatMap((m) => {
     const k = decodeTogether(m.code);
     if (!k || m.code === code) return [];
     const after = "from" in m && m.from!.includes(code) && k.people.length > 1;
@@ -145,21 +156,28 @@ export function knownSince(code: string): string | null {
 /**
  * An answer to a link whose times were changed here since (WCW-252): the same answer with the sender's newest times,
  * ideas and votes in it, as one that hasn't gone back. It named times they had taken out as the best bet.
+ * Day by day: a link corrected on a later day, or for other days, begins with another one (WCW-254).
  */
 export function withMyNewest(code: string): string | null {
   const t = decodeTogether(code);
   if (!t || t.people.length < 2) return null;
-  const key = linkKey(t);
+  const key = linkKey(t), days = daysOf(t);
   for (const m of loadMade()) {
     const now = decodeTogether(m.code)!, me = now.people[0];
     // Whose link it is: made here on one's own, or known by name.
     if (now.people.length > 1 && !(m.me && same(m.me, me.name))) continue;
-    if (![m.code, ...(m.from ?? [])].some((c) => { const x = decodeTogether(c); return !!x && linkKey(x) === key; })) continue;
+    // Every version from the one that was answered to the newest, the oldest first.
+    const line = [...(m.from ?? [])].reverse().concat(m.code).flatMap((c) => decodeTogether(c) ?? []), answered = line.findIndex((x) => linkKey(x) === key);
+    if (answered < 0) continue;
     if (linkKey(now) === key || t.people.slice(1).some((p) => same(p.name, me.name))) return null;
-    const vote = (idea: string) => !!me.votes?.[(now.ideas ?? []).indexOf(idea)];
+    if (!line.slice(answered + 1).some((x) => daysOf(x).some((d) => days.includes(d)))) continue;
+    // What a version said about the days that a newer one doesn't ask about still holds.
+    const free = marksOf(line.slice(answered).reduce((marks, x) => withMarks(marks, daysOf(x), x.people[0].free), {} as Parameters<typeof marksOf>[0]), days);
+    const vote = (idea: string) => !!me.votes?.[(now.ideas ?? []).findIndex((x) => same(x, idea))];
     const all = withIdeas(t, (now.ideas ?? []).filter(vote));
-    const next = { ...all, people: [{ name: me.name, free: me.free, ...(all.ideas ? { votes: all.ideas.map(vote) } : {}) }, ...all.people.slice(1)] };
+    const next = { ...all, people: [{ name: me.name, free, ...(all.ideas ? { votes: all.ideas.map(vote) } : {}) }, ...all.people.slice(1)] };
     const c = encodeTogether(next);
+    if (c === code) return null;
     noteCorrected(t, next);
     noteMade(c, code, { me: me.name });
     return c;
@@ -185,6 +203,21 @@ export function noteKept(spaceId: string, code: string) {
     localStorage.setItem(KEPT_KEY, JSON.stringify({ ...all, [spaceId]: list }));
   } catch {}
 }
+/** "Alex" is "Alex Novak", and "Jiri" is "Jiří". */
+export const firstName = (name: string) => name.trim().toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").split(/\s+/)[0];
+/**
+ * Whether the links in this space that still run were kept by whoever is `me` in `t`: under that name, or as a version
+ * before this one, with the name put right since. Null when none runs any more, or none went into it (WCW-254).
+ */
+export function keptBy(spaceId: string, t: Together, me: string): boolean | null {
+  const others = t.people.map((p) => p.name).filter((n) => n !== me), from = madeHere(encodeTogether(t))?.from ?? [];
+  const mine = (loadKept()[spaceId] ?? []).flatMap((code) => {
+    // Not only "me": somebody else in it may have left the space, or have another name by now.
+    const rest = decodeTogether(code)!.people.filter((q) => !others.some((n) => same(n.trim(), q.name.trim())));
+    return rest.length ? [from.includes(code) || rest.some((q) => firstName(q.name) === firstName(me))] : [];
+  });
+  return mine.length ? mine.includes(true) : null;
+}
 /** Whether this space already has a later version of these days: that one stays. */
 export function keptLater(spaceId: string, code: string): boolean {
   const list = loadKept()[spaceId] ?? [], at = list.indexOf(code), t = decodeTogether(code);
@@ -193,6 +226,15 @@ export function keptLater(spaceId: string, code: string): boolean {
   return !!after && !madeHere(code)?.from?.includes(after);
 }
 
+const FRESH_KEY = "wcw-together-fresh";
+/** The link that was made last in this tab, and what was known of the same times before: they may go to a second person. */
+export function noteFresh(code: string) {
+  try { sessionStorage.setItem(FRESH_KEY, JSON.stringify([code, knownSince(code)])); } catch {}
+}
+/** Whether it is that one and nothing came of it since, also after the preview's page or a reload (WCW-254). */
+export function isFresh(code: string): boolean {
+  try { return sessionStorage.getItem(FRESH_KEY) === JSON.stringify([code, knownSince(code)]); } catch { return false; }
+}
 const SEEN_KEY = "wcw-together-seen";
 /** True the first time this tab opens this link: a reload isn't one more person who looked at it (WCW-252). Gone with the tab. */
 export function firstLook(t: Together): boolean {
