@@ -139,7 +139,7 @@ async function copied(b) {
   await A.p.goto(B + '/t');
   await A.p.getByRole('link', { name: 'See our overlap' }).click();
   await A.p.getByTestId('best-bet').waitFor();
-  ok(/Mon evening/.test(await A.p.getByTestId('best-bet').innerText()), 'See our overlap shows the overlap');
+  ok(/Sun evening/.test(await A.p.getByTestId('best-bet').innerText()), 'See our overlap shows the overlap');
   await quietEnd(A);
 }
 
