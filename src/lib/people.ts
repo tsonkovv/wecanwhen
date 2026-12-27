@@ -1,6 +1,5 @@
-import { findCandidateWindows } from "./domain/availability";
 import { hasCompany, type SpaceLike } from "./domain/people";
-import { participantsFor, restedWindows } from "./plan";
+import { participantsFor, sharedWindows } from "./plan";
 import type { Space, State } from "./store";
 
 export * from "./domain/people";
@@ -18,6 +17,6 @@ export function hasShared(s: State, space: Space | undefined): boolean {
   const ps = participantsFor(s, space);
   if (!ps.every((p) => p.intervals.some((x) => x.status === "free"))) return false;
   const all = ps.flatMap((p) => p.intervals);
-  const range = { rangeStart: Math.min(...all.map((x) => x.start)), rangeEnd: Math.max(...all.map((x) => x.end)) };
-  return restedWindows(ps, findCandidateWindows(ps, { ...range, minDurationMs: HOUR, includePossible: false }), HOUR).length > 0;
+  const range = { from: Math.min(...all.map((x) => x.start)), to: Math.max(...all.map((x) => x.end)) };
+  return sharedWindows(s, space, { ...range, minMs: HOUR }).length > 0;
 }

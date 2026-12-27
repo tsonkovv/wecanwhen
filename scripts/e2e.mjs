@@ -38,6 +38,7 @@
  *      e2e/today-empty.cjs  Empty Today sections: one row to type into, Return adds, Undo
  *      e2e/kept.cjs     Did it happen? after a shared plan: kept count, no guilt + new time
  *      e2e/sunday.cjs   Sunday minute: opt-in on a Sunday, pick one plan, steps aside once there is one
+ *      e2e/agreed.cjs   WCW-252: a time that is offered works for everybody, and an agreed one never changes quietly: busy hours before saving, the clash card, a moved plan's answers, a swapped shift, the saved rota
  *      e2e/loop.cjs     Roadmap Batch A: countdown to together, a plan a shift killed moves to the new best bet, a rota that keeps going
  *      e2e/rested.cjs   Roadmap B1: sleep after a night shift never offered (Today, Find time); Pro golden hour
  *      e2e/recap.cjs    Roadmap C1: last month together on Today in the first week, share picture, no names
@@ -158,6 +159,7 @@ console.log("\n▶ Today empty states");
 failed += (await run("e2e/today-empty.cjs")) ? 1 : 0;
 failed += (await run("e2e/kept.cjs")) ? 1 : 0;
 failed += (await run("e2e/sunday.cjs")) ? 1 : 0;
+failed += (await run("e2e/agreed.cjs")) ? 1 : 0;
 failed += (await run("e2e/loop.cjs")) ? 1 : 0;
 failed += (await run("e2e/rested.cjs")) ? 1 : 0;
 failed += (await run("e2e/recap.cjs")) ? 1 : 0;

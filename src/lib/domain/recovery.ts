@@ -60,15 +60,6 @@ export function minus(window: { start: number; end: number }, blocked: { start: 
   return parts;
 }
 
-/** Shared free windows with everyone's recovery taken out, keeping only parts at least `minMs` long. */
-export function rested<T extends { start: number; end: number }>(windows: T[], recovery: { start: number; end: number }[], minMs: number): (T & { cut: boolean })[] {
-  return windows.flatMap((w) => {
-    const parts = minus(w, recovery).filter((p) => p.end - p.start >= minMs);
-    const cut = parts.length !== 1 || parts[0].start !== w.start || parts[0].end !== w.end;
-    return parts.map((p) => ({ ...w, start: p.start, end: p.end, cut }));
-  });
-}
-
 /**
  * Golden-hour score of an hour starting at `t` (Pro): evenings after rest score highest,
  * quiet hours and the hours just after recovery lowest. 0..100.

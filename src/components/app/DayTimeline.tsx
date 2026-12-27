@@ -6,13 +6,14 @@ import { HStack } from "@astryxdesign/core/HStack";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
 import { pressable } from "@/lib/press";
-import { fmtDateLong, fmtTimeShort, fmtWeekdayNarrow } from "@/lib/dates";
+import { fmtDateLong, fmtTimeRange, fmtTimeShort, fmtWeekdayNarrow } from "@/lib/dates";
 import { TimelineTracks } from "@/components/app/TimelineTracks";
 import { SlidingPill } from "@/components/ui/SlidingPill";
 import { FitSegmented } from "@/components/ui/FitSegmented";
 import { useEntitledSpaces } from "@/lib/pro";
-import { dayTimeline, gapsTogether, timelineUnlocked, type Gap } from "@/lib/timeline";
-import type { Space, State } from "@/lib/store";
+import { dayTimeline, gapsTogether, timelineUnlocked, whyFree, type Gap } from "@/lib/timeline";
+import { slotIn } from "@/lib/plan";
+import { ME, type Space, type State } from "@/lib/store";
 import { formatLocale, tr, trNode, useI18n } from "@/lib/i18n";
 import { msg } from "@/lib/i18n/msg";
 import { spaceLabel } from "@/lib/spaceName";
@@ -44,7 +45,15 @@ export function DayTimeline({ s, space, days, who, onPlan }: { s: State; space: 
   const h = Math.floor(act.minutes / 60);
   const needs = act.minutes % 60 ? tr("{h}½ hours", { h }) : act.minutes === 60 ? tr("an hour") : tr("{h} hours", { h });
   const none = act.minutes >= 120 ? tr("{h} hours", { h }) : act.minutes === 90 ? tr("hour and a half") : tr("hour");
-  const plan = (g: Gap) => onPlan(what, g.start, Math.min(g.end, g.start + act.minutes * 60_000), g);
+  // Why this time: the picture above is colours only, and a screen reader doesn't get it at all (WCW-252).
+  const why = (g: Gap) => {
+    const rows = whyFree(s, space, shownDay, g);
+    const time = (r: Gap) => fmtTimeRange(r.start, r.end, true);
+    const mine = rows.find((r) => r.memberId === ME);
+    const others = rows.filter((r) => r !== mine).map((r) => `${who(r.memberId)} ${time(r)}`).join(", ");
+    return mine && others ? tr("You’re free {time}, {others}", { time: time(mine), others }) : others;
+  };
+  const plan = (g: Gap) => { const at = slotIn(s, space.id, g, { exactly: act.minutes * 60_000 }); onPlan(what, at.start, at.end, g); };
 
   return (
     <VStack gap={3}>
@@ -69,7 +78,10 @@ export function DayTimeline({ s, space, days, who, onPlan }: { s: State; space: 
         <VStack gap={2}>
           {gaps.map((g) => (
             <HStack key={g.start} justify="between" vAlign="center" gap={2}>
-              <Text hasTabularNumbers>{trNode("{time} everyone’s free", { time: <strong>{fmtTimeShort(g.start)}–{fmtTimeShort(g.end)}</strong> })}</Text>
+              <VStack gap={0}>
+                <Text hasTabularNumbers>{trNode("{time} everyone’s free", { time: <strong>{fmtTimeShort(g.start)}–{fmtTimeShort(g.end)}</strong> })}</Text>
+                <Text type="supporting" color="secondary" hasTabularNumbers data-testid="why-free">{why(g)}</Text>
+              </VStack>
               <span className="no-shrink"><Button variant="primary" size="md" label={tr("Plan {what}", { what: what.toLocaleLowerCase(formatLocale()) })} onClick={() => plan(g)} /></span>
             </HStack>
           ))}

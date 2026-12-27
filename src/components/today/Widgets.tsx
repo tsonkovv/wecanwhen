@@ -41,7 +41,7 @@ import { mayActFor, timesMissing } from "@/lib/people";
 import { NudgeTimes } from "@/components/app/NudgeTimes";
 import { remindOf, resting } from "@/lib/domain/remind";
 import { isRepeat } from "@/lib/domain/repeat";
-import { nextSharedTime } from "@/lib/plan";
+import { nextSharedTime, planIn } from "@/lib/plan";
 import { inScope, spaceById, ME, type State } from "@/lib/store";
 import { drawn, sitsDone, useHeldRows } from "@/lib/ticking";
 import { tonight, type Evening } from "@/lib/tonight";
@@ -73,7 +73,7 @@ function NextTime({ s, now }: WidgetCtx) {
   // Read again with every change to the calendar: a plan just made here is the answer now, not the same offer again (WCW-251).
   const together = useMemo(() => nextTogether(s, now), [s, now]);
   const next = nextSharedTime(s);
-  if (together) return <Countdown t={together} now={now} />;
+  if (together) return <Countdown s={s} t={together} now={now} />;
   const sharedSpaces = s.spaces.filter((x) => x.kind !== "personal");
   if (next) {
     const { window: w, space } = next;
@@ -86,7 +86,7 @@ function NextTime({ s, now }: WidgetCtx) {
         space={space}
         href="/app/find-time"
         more={tr("All free times")}
-        onPlan={() => add("event", { date: isoFromMs(w.start), spaceId: space.id })}
+        onPlan={() => add("event", planIn(s, space.id, w))}
       />
     );
   }
@@ -157,7 +157,7 @@ function Tonight({ s, now }: WidgetCtx) {
       </Card>
       <HStack gap={2} wrap="wrap">
         {free > 0 && t.spaceId
-          ? <Button variant="primary" label={t.tomorrow ? tr("Plan tomorrow") : tr("Plan tonight")} icon={<Icon icon={glyph("plus")} />} onClick={() => add("event", { date: t.day, spaceId: t.spaceId! })} />
+          ? <Button variant="primary" label={t.tomorrow ? tr("Plan tomorrow") : tr("Plan tonight")} icon={<Icon icon={glyph("plus")} />} onClick={() => add("event", t.window ? planIn(s, t.spaceId!, t.window) : { date: t.day, spaceId: t.spaceId! })} />
           : planned ? <Button variant="secondary" label={tr("Open plan")} href={`/app/calendar?date=${isoFromMs(planned.start)}`} />
           : <Button variant="secondary" label={tr("Mark free times")} href="/app/find-time" />}
       </HStack>

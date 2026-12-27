@@ -413,7 +413,8 @@ async function ticks(b) {
   await shot(P, 'poll-error');
 
   // A plan takes the first hours of a ticked time that is running, and is over: what is left was never ticked.
-  await pair(P, [[26, '15:30', '22:00'], EVENING]);
+  // (It holds no 18:00 to 20:00: with that evening in it, "Plan" would offer the evening, WCW-252.)
+  await pair(P, [[26, '15:30', '19:55'], EVENING]);
   await p.clock.setFixedTime(SAT('15:30'));
   await p.goto(B + '/app/find-time');
   await box(/Sat 26 Dec/).click();

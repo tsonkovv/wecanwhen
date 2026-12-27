@@ -52,6 +52,7 @@ import type { ReplayItem } from "@/lib/domain/replay";
 import { useListReplay } from "@/components/app/useListReplay";
 import { formatLocale, tr, trc, trn } from "@/lib/i18n";
 import { byWhen, plansDuring } from "@/lib/plan";
+import { noteClash } from "@/lib/clashSeen";
 import { SharePlanButton } from "@/components/app/SharePlanButton";
 import { SharePollResult } from "@/components/app/SharePollResult";
 import { InvitePoll } from "@/components/app/InvitePoll";
@@ -72,7 +73,7 @@ import { useShowJustAdded } from "@/lib/justAdded";
 import { remindOf, resting } from "@/lib/domain/remind";
 import { RemindersDoor } from "@/components/app/remind/RemindersDoor";
 import { sendNudge } from "@/lib/nudge";
-import { mayActFor, notJoined } from "@/lib/people";
+import { mayActFor } from "@/lib/people";
 import { nudgeText, payBackText } from "@/lib/shareText";
 import { BudgetGlance } from "@/components/app/budget/BudgetGlance";
 import { CostsSummary } from "@/components/app/costs/CostsSummary";
@@ -346,6 +347,8 @@ function Polls({ s, sp }: { s: State; sp: Space }) {
       if (theirs) undo(tr("Decided: {answer}", { answer: theirs.label }));
       return;
     }
+    const plan = getState().events.find((e) => isPlanOf(e, p));
+    if (plan) noteClash(plan, o.votes);
     setJustWon(p.id);
     celebrate(at);
     undo(tr("Poll closed: {option}", { option: o.label }), () => { if (pickOf(p.id)?.id === o.id) actions.reopenPoll(p.id, true); setJustWon(null); });
@@ -490,7 +493,7 @@ function Polls({ s, sp }: { s: State; sp: Space }) {
                 const ev = s.events.find((x) => x.id === p.eventId);
                 return (
                   <HStack gap={2} wrap="wrap" className="btn-wrap">
-                    {ev && <SharePlanButton s={s} event={ev} variant="primary" />}
+                    {ev && <SharePlanButton event={ev} variant="primary" />}
                     {ev && <Button variant="secondary" label={tr("Save to your calendar app")} icon={<Icon icon={glyph("download")} />} onClick={() => { downloadPlanIcs(ev); undo(savedCopy()); }} />}
                     <Button variant="ghost" label={tr("See it in the calendar")} href="/app/calendar" />
                   </HStack>

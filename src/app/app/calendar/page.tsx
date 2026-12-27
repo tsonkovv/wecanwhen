@@ -28,14 +28,14 @@ import { GlideCard } from "@/components/ui/GlideCard";
 import { metaLine } from "@/components/ui/MetaLine";
 import { Swap } from "@/components/ui/Swap";
 import { drawn, sitsDone, useHeldRows } from "@/lib/ticking";
-import { byWhen, weekPlan } from "@/lib/plan";
+import { byWhen, planIn, weekPlan } from "@/lib/plan";
 import { hueFor } from "@/components/ui/spaceHue";
 import { RemindersDoor } from "@/components/app/remind/RemindersDoor";
 import { downloadPlanIcs, savedCopy } from "@/lib/calendarFile";
 import { shareWords } from "@/lib/nudge";
 import { othersWithAccount } from "@/lib/people";
 import { usePrefs } from "@/lib/prefs";
-import { atLocal, dayBounds, fmtDayShort, fmtDayTitle, fmtTime, fmtTimeRange, hhmmFromMs, isoFromMs, todayISO } from "@/lib/dates";
+import { atLocal, dayBounds, fmtDayShort, fmtDayTitle, fmtTime, fmtTimeRange, isoFromMs, todayISO } from "@/lib/dates";
 import { actions, getState, inScope, memberName, ME, spaceById, useAppState } from "@/lib/store";
 import { spaceLabel } from "@/lib/spaceName";
 import { stampOn } from "@/lib/paint";
@@ -190,7 +190,7 @@ function CalendarInner({ initial }: { initial: string | null }) {
                         variant="secondary"
                         label={tr("Plan")}
                         aria-label={tr("Plan something {from} to {to}", { from: fmtTime(w.start), to: fmtTime(w.end) })}
-                        onClick={() => add("event", { date: selected, spaceId: sp.id, from: hhmmFromMs(w.start), to: hhmmFromMs(Math.min(w.end, w.start + 2 * 3_600_000)), fromOverlap: true })}
+                        onClick={() => add("event", planIn(s, sp.id, w))}
                       />
                     }
                   />

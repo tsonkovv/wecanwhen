@@ -72,6 +72,10 @@ describe("freeAround", () => {
       "a 2027-05-10 17:00-22:00 free",
     ]);
   });
+  it("the morning after 24 hours on duty is sleep, not free (WCW-252)", () => {
+    const list = [entry("1", "a", "2027-05-10", "08:00", "08:00", "busy"), entry("2", "a", "2027-05-12", "22:00", "06:00", "busy")];
+    expect(freeAround(list, "s", "a", ["2027-05-11", "2027-05-13"]).map(show)).toEqual(["a 2027-05-11 15:00-22:00 free", "a 2027-05-13 08:00-22:00 free"]);
+  });
 });
 
 describe("rotationEntries", () => {
@@ -100,6 +104,9 @@ describe("rotationEntries", () => {
     const fire = rotationEntries([], "s", "a", rotationById("24-48")!, "2027-05-10", ["2027-05-10", "2027-05-11", "2027-05-13"], false);
     expect(fire.map(show)).toEqual(["a 2027-05-10 08:00-08:00 busy", "a 2027-05-13 08:00-08:00 busy"]);
     expect(fire[0].end - fire[0].start).toBe(24 * 3_600_000);
+    // The day after one begins at 15:00: its morning was offered as time together (WCW-252).
+    const off = rotationEntries([], "s", "a", rotationById("24-48")!, "2027-05-10", ["2027-05-11", "2027-05-12"]);
+    expect(off.map(show)).toEqual(["a 2027-05-11 15:00-22:00 free", "a 2027-05-12 08:00-22:00 free"]);
     const office = rotationEntries([], "s", "a", rotationById("office")!, "1999-01-01", ["2027-05-14", "2027-05-15"], false);
     expect(office.map(show)).toEqual(["a 2027-05-14 09:00-17:00 busy"]); // Friday works, Saturday off (offFree false turns the evening off too)
   });

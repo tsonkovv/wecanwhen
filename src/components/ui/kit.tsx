@@ -102,12 +102,12 @@ export function SpaceFilter({ s, includeAll = true }: { s: State; includeAll?: b
 export function useUndoToast() {
   const showToast = useToast();
   return useCallback(
-    (message: ReactNode, undo?: () => void, /** one more thing to do about it, before Undo */ also?: { label: string; onClick: () => void }) => {
-      const button = (label: string, act: () => void) => <Button label={label} variant="ghost" size="md" onClick={() => { act(); dismiss(); }} />;
+    (message: ReactNode, undo?: () => void, /** one more thing to do about it, after Undo */ also?: { label: string; /** What a screen reader says, where the word alone is not enough. */ said?: string; onClick: () => void }) => {
+      const back = undo && <Button label={tr("Undo")} variant="ghost" size="md" onClick={() => { undo(); dismiss(); }} />;
       const dismiss = showToast({
         body: message,
         uniqueID: "undo",
-        endContent: undo && also ? <HStack gap={1}>{button(also.label, also.onClick)}{button(tr("Undo"), undo)}</HStack> : undo ? button(tr("Undo"), undo) : undefined,
+        endContent: also ? <HStack gap={1}>{back}<Button label={also.label} aria-label={also.said} variant="ghost" size="md" onClick={also.onClick} /></HStack> : back,
       });
       return dismiss;
     },

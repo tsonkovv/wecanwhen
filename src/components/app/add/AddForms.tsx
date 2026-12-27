@@ -47,7 +47,8 @@ import { KIND_ICON } from "./kinds";
 import { BookedNote } from "./BookedNote";
 import { BuyAgain } from "./BuyAgain";
 import { Form } from "./Form";
-import { plansDuring } from "@/lib/plan";
+import { busyDuring, plansDuring } from "@/lib/plan";
+import { addPlan, changePlan } from "@/lib/savePlan";
 import { ReminderForm } from "@/components/app/remind/ReminderForm";
 import { ChipRow, ChipStrip, IdeaRows, QtyPicker, SpaceChoice } from "./Chips";
 import { CategoryRow } from "./CategoryRow";
@@ -74,7 +75,7 @@ const lengthText = (mins: number) => {
 };
 
 export type AddKind = "event" | "task" | "shopping" | "poll" | "expense" | "note" | "reminder";
-export type Added = { message: string; href: string; undo?: () => void; celebrate?: boolean; /** The new item's id, when saving takes you to its list (WCW-216). */ landOn?: string; /** A cost that is split: its receipt can be shared from the message (WCW-228). */ receipt?: string; /** Saved with "Add and share the receipt": it opens right away (WCW-244). */ share?: boolean };
+export type Added = { message: string; href: string; undo?: () => void; celebrate?: boolean; /** The new item's id, when saving takes you to its list (WCW-216). */ landOn?: string; /** A cost that is split: its receipt can be shared from the message (WCW-228). */ receipt?: string; /** Saved with "Add and share the receipt": it opens right away (WCW-244). */ share?: boolean; /** A plan at another time: the others said yes to the old one, so the message offers to tell them (WCW-252). */ moved?: string };
 export type AddOptions = {
   date?: string;
   spaceId?: string;
@@ -187,12 +188,12 @@ function EventForm({ s, opts, onDone }: FormProps) {
   const moved = useMemo(() => (allDay || oneDay || !editing || editing.allDay ? undefined : movedPlan(editing, date, from, to)), [allDay, oneDay, editing, date, from, to]);
   const days = moved && moved.end - moved.start >= 24 * 3_600_000 ? moved : undefined;
   const early = !allDay && !moved && endsTooEarly(from, to);
-  // What is in the calendar at that time already (WCW-247). Nothing to say while the end is before the start.
+  // What is in the calendar at that time already (WCW-247), and who is busy then (WCW-252). Nothing to say while the end is before the start.
   const over = useMemo(() => {
-    if (allDay || early) return [];
+    if (allDay || early) return { plans: [], busy: [] };
     const iv = moved ?? intervalFrom(date, from, to);
-    return plansDuring(s, spaceId, iv.start, iv.end, opts.eventId);
-  }, [s, spaceId, date, from, to, allDay, early, moved, opts.eventId]);
+    return { plans: plansDuring(s, spaceId, iv.start, iv.end, opts.eventId), busy: busyDuring(s, spaceId, iv.start, iv.end, editing?.rsvp) };
+  }, [s, spaceId, date, from, to, allDay, early, moved, opts.eventId, editing?.rsvp]);
 
   const type = (v: string) => {
     const next = editing ? q : parseQuickPlan(v, today, now);
@@ -217,18 +218,19 @@ function EventForm({ s, opts, onDone }: FormProps) {
 
   return (
     <Form
-      submit={over.length ? (editing ? tr("Save anyway") : tr("Add anyway")) : editing ? tr("Save") : tr("Add plan")}
+      submit={over.plans.length || over.busy.length ? (editing ? tr("Save anyway") : tr("Add anyway")) : editing ? tr("Save") : tr("Add plan")}
       onSubmit={() => {
         if (!title) return setErr(line.trim() ? tr("Add what the plan is, like “Dinner”.") : tr("Give the plan a name."));
         if (early) return setErr(tr("End after it starts (or before 06:00 for overnight)."));
         const iv = allDay ? intervalFrom(date, "00:00", "00:00") : moved ?? intervalFrom(date, from, to);
         const t = title.charAt(0).toUpperCase() + title.slice(1);
         if (editing) {
-          // Same plan, same id: who's in and where it came from stay with it.
-          actions.put("events", { ...editing, title: t, allDay, ...iv });
-          return onDone({ message: tr("Saved “{title}”", { title: t }), href: `/app/calendar?date=${date}`, undo: () => actions.put("events", editing) });
+          // Same plan, same id: where it came from stays with it, and who's in too while its time does.
+          const { moved: isMoved, undo } = changePlan(editing, { ...editing, title: t, allDay, ...iv });
+          const isShared = (spaceById(s, spaceId)?.members.length ?? 0) > 1;
+          return onDone({ message: tr("Saved “{title}”", { title: t }), href: `/app/calendar?date=${date}`, undo, moved: isMoved && isShared ? editing.id : undefined });
         }
-        const id = actions.addEvent({ spaceId, title: t, allDay, ...iv });
+        const id = addPlan({ spaceId, title: t, allDay, ...iv });
         if (opts.fromOverlap) countStep("plan_from_overlap");
         notifyMoment("plan");
         onDone({ message: tr("“{title}” is in the calendar", { title: t }), href: `/app/calendar?date=${date}`, undo: () => actions.deleteEvent(id), celebrate: true });
@@ -287,7 +289,7 @@ function EventForm({ s, opts, onDone }: FormProps) {
         )}
         {days && <Text color="secondary" hasTabularNumbers data-testid="plan-days">{`${fmtDayShort(days.start)} ${fmtTime(days.start)} – ${fmtDayShort(days.end)} ${fmtTime(days.end)}`}</Text>}
       </VStack>
-      <BookedNote plans={over} />
+      <BookedNote s={s} {...over} />
     </Form>
   );
 }

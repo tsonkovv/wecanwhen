@@ -26,7 +26,8 @@ import { Face } from "@/components/ui/Face";
 import { useMoreEdges } from "@/components/ui/useMoreEdges";
 import { glyph } from "@/components/ui/glyph";
 import { Tile } from "@/components/ui/kit";
-import { fmtTime, fmtTimeShort, hhmmFromMs, isoFromMs } from "@/lib/dates";
+import { fmtTime, fmtTimeShort, isoFromMs } from "@/lib/dates";
+import { planIn } from "@/lib/plan";
 import { pressable } from "@/lib/press";
 import { haptic } from "@/lib/prefs";
 import { useEntitledSpaces } from "@/lib/pro";
@@ -97,7 +98,7 @@ export function TimelineCard({ s, now, today, top, quietWhenEmpty = false, proAs
 
   const plan = (g: Gap) => {
     haptic("tap");
-    add("event", { date: isoFromMs(g.start), spaceId: space?.id, from: hhmmFromMs(g.start), to: hhmmFromMs(Math.min(g.end, g.start + HOUR_MS)), fromOverlap: true });
+    if (space) add("event", planIn(s, space.id, g));
   };
 
   const footer = gaps.length > 0 ? (
