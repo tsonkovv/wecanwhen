@@ -22,7 +22,7 @@ import { holdConsent, trackEvent } from "@/lib/posthog";
 import type { TogetherStep } from "@/lib/domain/togetherSteps";
 import { addDays, fmtDateLong, fmtDateUntil, fmtTimeRange, isoFromMs, parseISODate, todayISO } from "@/lib/dates";
 import { answerBucket, lastDay, linkKey, type Went } from "@/lib/domain/togetherSent";
-import { firstLook, forgetAllSent, knownSince, loadSent, madeHere, noteCorrected, noteMade, noteOpened, noteSent, noteWent, sentHere, sentStatus } from "@/lib/togetherSent";
+import { firstLook, forgetAllSent, knownSince, loadSent, madeHere, noteCorrected, noteMade, noteOpened, noteSent, noteWent, sentHere, sentStatus, withMyNewest } from "@/lib/togetherSent";
 import { haptic, prefersReducedMotion } from "@/lib/prefs";
 import {
   MAX_IDEA, MAX_IDEAS, MAX_PEOPLE, SPANS, cleanIdea, extendTogether, cleanName, daysOf, marksOf, rankIdeas, spanDays, withIdeas, withMarks, type DayMarks, type Span, decodeTogether, emptyWeek, encodeTogether, isOver, sharedBlocks, verdict, votesWith, withPerson, type Person, type Together,
@@ -30,7 +30,8 @@ import {
 import { ahead, datesOf, endedBlocks, endsTonight, isThisWeek, lastAhead, namesLine, nightDay, planTimes, spanWords, topWindows, untilWindow, verdictText, windowLabel, windowTimes } from "@/lib/together";
 import { cardFile, shareOrSave, type CardShape } from "@/lib/togetherCard";
 import { listenForSync } from "@/lib/cloud/outsideApp";
-import { ActionError, actions, getState, spaceOfLink } from "@/lib/store";
+import { nameHere } from "@/lib/nameHere";
+import { ActionError, actions, getState, keepBlock, keptAs, spaceOfLink } from "@/lib/store";
 import { Waiting } from "./Waiting";
 import { WeekGrid } from "./WeekGrid";
 import { chipBlocks, chipsFor, draftKey, freeFrom, type AnswerChip } from "@/lib/domain/answerChips";
@@ -86,6 +87,11 @@ function saveName(name: string) {
   } catch {}
 }
 /**
+ * The name to fill in where one is asked for: the one given on a link, else the app's. Only the first one says whose a
+ * link is, as two people can have one name (WCW-252).
+ */
+const nameToFill = () => savedName() || cleanName(nameHere());
+/**
  * "Edit times" (funnel brief 2026-12-19): the link screen goes back to the grid with
  * everything still marked. Kept in memory for the one hop back to Create, which holds it from then on.
  */
@@ -106,6 +112,12 @@ const heldDraft = () => (history.state as { ftDraft?: EditDraft } | null)?.ftDra
 function holdDraft(d: EditDraft) {
   // Safari refuses more than a hundred of these in a short time; the next change is held again.
   try { history.replaceState({ ...history.state, ftDraft: d }, ""); } catch {}
+}
+/** "Edit my times" half done, held the same way with the link it changes: a reload lost it without a word (WCW-252). */
+interface HeldEdit { code: string; name: string; taps: boolean[]; votes: boolean[]; added: string[] }
+const heldEdit = (code: string) => { const e = (history.state as { ftEdit?: HeldEdit } | null)?.ftEdit; return e?.code === code ? e : null; };
+function holdEdit(ftEdit?: HeldEdit) {
+  try { history.replaceState({ ...history.state, ftEdit }, ""); } catch {}
 }
 /** The result somebody left for later days without being in it: Back shows it again, not the questions (WCW-251). */
 let leftResult = "";
@@ -132,7 +144,7 @@ function compareNext(t: Together, me: Person | undefined, result = "") {
   const today = todayISO(), after = addDays(lastDay(t), 1);
   const next = extendTogether(t, after > today ? after : today, me ?? null);
   const ideas = next.ideas ?? [];
-  editDraft = { span: next.span ?? "week", week: next.week, marks: me ? withMarks({}, daysOf(next), next.people[0].free) : {}, ideas: [], asked: { ideas, votes: ideas.map((_, i) => !!me?.votes?.[i]) }, name: me?.name ?? savedName(), fresh: true, ...(result ? { back: true } : {}) };
+  editDraft = { span: next.span ?? "week", week: next.week, marks: me ? withMarks({}, daysOf(next), next.people[0].free) : {}, ideas: [], asked: { ideas, votes: ideas.map((_, i) => !!me?.votes?.[i]) }, name: me?.name ?? nameToFill(), fresh: true, ...(result ? { back: true } : {}) };
   leftResult = result;
   haptic("tap");
   setHash("", !!result);
@@ -163,8 +175,8 @@ function showProblem(el: HTMLElement | null) {
 /** The link "Get my link" has just made: the same times may go to a second person, whatever the first one answered (WCW-252). */
 let fresh = "";
 const justMade = (code: string) => { fresh = code; };
-/** What a link opens to: itself, or what this phone knows came of it. The preview stays what the other person sees. */
-const openedAs = (hash: string) => (hash && hash !== fresh && !isPreview() ? knownSince(hash) : null) ?? hash;
+/** What a link opens to: itself, or what this phone knows came of it, one's own newest times included. The preview stays what the other person sees. */
+const openedAs = (hash: string) => (hash && hash !== fresh && !isPreview() ? knownSince(hash) ?? withMyNewest(hash) : null) ?? hash;
 const sameName = (a: string, b: string) => !!a && a.toLowerCase() === b.toLowerCase();
 /**
  * While this part is on screen the analytics question steps aside, so it never lies over the button
@@ -217,6 +229,10 @@ export interface BeforeTexts { lang: string; title: string; lead: string; promis
 export function FreeTogether({ before }: { before?: BeforeTexts } = {}) {
   const at = useHash();
   const [link, hash] = useMemo(() => (at === null ? ["", null] : [at.slice(0, at.indexOf("#")), openedAs(at.slice(at.indexOf("#") + 1))]), [at]);
+  // The address is the link on the screen: the browser's own Share and a reload take it from there. The step back stays the same one (WCW-252).
+  useEffect(() => {
+    if (hash && window.location.hash !== `#${hash}`) history.replaceState(null, "", `${window.location.pathname}${window.location.search}#${hash}`);
+  }, [hash]);
   const [round, setRound] = useState(0);
   const now = useNow();
   // Re-renders the page when its language arrives; English while hydrating (WCW-099).
@@ -312,7 +328,7 @@ function Create({ now, onNext }: { now: number; onNext: () => void }) {
   const [span, setSpan] = useState<Span>(held?.span ?? "week");
   const days = spanDays(week, span);
   const later = week > isoFromMs(now) ? spanWords(days) : "";
-  const [name, setName] = useState(() => held?.name ?? savedName());
+  const [name, setName] = useState(() => held?.name ?? nameToFill());
   const ended = endedBlocks(days, now);
   const [marks, setMarks] = useState<DayMarks>(() => held?.marks ?? {});
   const free = marksOf(marks, days).map((f, i) => f && !ended[i]);
@@ -323,7 +339,7 @@ function Create({ now, onNext }: { now: number; onNext: () => void }) {
   const [typed, setTyped] = useState("");
   useEffect(() => {
     if (draft) holdDraft({ ...draft, span, week, marks, name, ideas, ...(draft.asked ? { asked: { ...draft.asked, votes } } : {}) });
-    else if (held || span !== "week" || Object.keys(marks).length || ideas.length || name !== savedName()) holdDraft({ span, week, marks, name, ideas, begun: true });
+    else if (held || span !== "week" || Object.keys(marks).length || ideas.length || name !== nameToFill()) holdDraft({ span, week, marks, name, ideas, begun: true });
   }, [held, draft, span, week, marks, name, ideas, votes]);
   const [error, setError] = useState("");
   const [bad, setBad] = useState<"name" | "times" | null>(null);
@@ -657,8 +673,9 @@ function Linked({ t, code, now }: { t: Together; code: string; now: number }) {
   const [preview] = useState(isPreview);
   const inLink = t.people.some((p) => sameName(p.name, me));
   // The answer or the changed times made on this phone that hadn't gone back when this screen began: nobody else has them (WCW-251).
-  const [unsent, setUnsent] = useState(() => { const m = madeHere(code); return m && !m.went && t.people.length > 1 ? code : ""; });
-  const [view, setView] = useState<"answer" | "add" | "edit" | "result">((inLink || unsent || leftResult === code) && !preview ? "result" : "answer");
+  // One that was only copied may still wait to be pasted, so it can go again (WCW-252).
+  const [unsent, setUnsent] = useState(() => { const m = madeHere(code); return m && m.went !== "shared" && t.people.length > 1 ? code : ""; });
+  const [view, setView] = useState<"answer" | "add" | "edit" | "result">(() => (preview ? "answer" : heldEdit(code) ? "edit" : inLink || unsent || leftResult === code ? "result" : "answer"));
   const [reveal, setReveal] = useState(false);
   // How this very link left the phone, if it did: kept here, so looking at the times again doesn't forget it (WCW-248).
   const [went, setWent] = useState<{ code: string; how: Went } | null>(() => { const m = madeHere(code); return m?.went ? { code, how: m.went } : null; });
@@ -687,11 +704,12 @@ function Linked({ t, code, now }: { t: Together; code: string; now: number }) {
     const other = view === "add" && t.people.some((p) => sameName(p.name, own));
     // The questions, answered on the phone that made the link: its sender under another name, not somebody's answer (WCW-252).
     const again = view === "answer" && (sentHere(t) || !!madeHere(code));
+    const mine = nameToFill();
     return (
       <Answer
         t={t}
         now={now}
-        initialName={inLink || other ? "" : me}
+        initialName={other || t.people.some((p) => sameName(p.name, mine)) ? "" : mine}
         other={other}
         guest={view === "add"}
         again={again}
@@ -710,11 +728,12 @@ function Linked({ t, code, now }: { t: Together; code: string; now: number }) {
         t={t}
         now={now}
         initialName={own}
+        code={code}
         editing
         renames={unsent === code && !!kept?.isNew}
         // Times changed on this phone are news for the others too, whoever made the link (WCW-248).
         onDone={(next, mine) => made(next, true, mine ? { me: mine } : {})}
-        onSkip={() => { setReveal(false); setView("result"); }}
+        onSkip={() => { holdEdit(); setReveal(false); setView("result"); }}
       />
     );
   }
@@ -737,19 +756,20 @@ function Answer({ t, now, initialName, onDone, onSkip, preview = false, editing 
   const [asked] = useState(() => t.ideas ?? []);
   const [draft] = useState(() => (preview || editing ? null : loadDraft(link, other ? undefined : about, asked)));
   const [before] = useState(() => (editing ? t.people.find((p) => sameName(p.name, initialName)) : undefined));
+  const [held] = useState(() => (editing ? heldEdit(code) : null));
   const isMine = (p: Person) => !!before && sameName(p.name, before.name);
   const blocks = days.length * 4;
-  const [name, setName] = useState(() => draft?.name || initialName);
+  const [name, setName] = useState(() => held?.name ?? (draft?.name || initialName));
   // What was tapped: chips (each a set of blocks) and, once "Pick exact days" is open, the grid.
   // Chips first; the day-by-day grid is one tap away (and open if the saved answer used it).
   // An idea of one's own on a link without any is there as well: marks that count are never out of sight (WCW-253).
   const [onGrid] = useState(() => editing || (!!draft?.taps.some(Boolean) && draft.taps.length === blocks) || (!asked.length && !!draft?.added.length));
   const [chips, setChips] = useState<AnswerChip[]>(() => (onGrid ? [] : draft?.chips ?? []));
-  const [taps, setTaps] = useState(() => before?.free ?? (draft && onGrid ? freeFrom(days, draft.chips, draft.taps.length === blocks ? draft.taps : emptyWeek(blocks)) : emptyWeek(blocks)));
+  const [taps, setTaps] = useState(() => held?.taps ?? before?.free ?? (draft && onGrid ? freeFrom(days, draft.chips, draft.taps.length === blocks ? draft.taps : emptyWeek(blocks)) : emptyWeek(blocks)));
   const ended = endedBlocks(days, now);
   const free = freeFrom(days, chips, taps).map((f, i) => f && !ended[i]);
-  const [votes, setVotes] = useState<boolean[]>(() => asked.map((idea, i) => (before ? !!before.votes?.[i] : !!draft?.votes.includes(idea))));
-  const [added, setAdded] = useState<string[]>(() => draft?.added ?? []);
+  const [votes, setVotes] = useState<boolean[]>(() => held?.votes ?? asked.map((idea, i) => (before ? !!before.votes?.[i] : !!draft?.votes.includes(idea))));
+  const [added, setAdded] = useState<string[]>(() => held?.added ?? draft?.added ?? []);
   const [typed, setTyped] = useState("");
   const [error, setError] = useState("");
   const [exact, setExact] = useState(onGrid);
@@ -763,6 +783,9 @@ function Answer({ t, now, initialName, onDone, onSkip, preview = false, editing 
     if (preview || editing) return;
     saveDraft({ link, about, name, chips, taps, votes: asked.filter((_, i) => votes[i]), added, at: Date.now() });
   }, [preview, editing, link, about, name, chips, taps, asked, votes, added]);
+  useEffect(() => {
+    if (editing) holdEdit({ code, name, taps, votes, added });
+  }, [editing, code, name, taps, votes, added]);
   const who = namesLine(t);
   const one = t.people.length === 1;
   const submit = (e: React.FormEvent) => {
@@ -773,7 +796,7 @@ function Answer({ t, now, initialName, onDone, onSkip, preview = false, editing 
     // Also the name this phone knows: whoever answers here isn't in the link yet, and would take the other one's place (WCW-251).
     if ((!editing || renames) && t.people.some((p) => !isMine(p) && sameName(p.name, n))) return setError(tr("Someone in this link is already called {name}. Add an initial, like “{name} B.”", { name: n }));
     if (!before && !t.people.some((p) => sameName(p.name, n)) && t.people.length >= MAX_PEOPLE) return setError(tr("This link already has {n} people, the most it can hold.", { n: MAX_PEOPLE }));
-    const owner = savedName();
+    const owner = nameToFill();
     const mine = !other && !(guest && owner && !sameName(n, owner));
     // Changed times under a name that was put right on another link since don't bring the old one back (WCW-253).
     if (mine && n !== before?.name) saveName(n);
@@ -802,7 +825,7 @@ function Answer({ t, now, initialName, onDone, onSkip, preview = false, editing 
       </p>
       {/* The sender in another browser (a chat app's own) isn't known here: their result is one tap away, before the questions (WCW-239). */}
       {onSkip && <button type="button" className="ft-linkbtn ft-sample-open" onClick={onSkip}>{editing ? tr("Back to the result") : tr("Already answered? See the result")}</button>}
-      {draft && <p className="ft-muted ft-resumed" role="status">{tr("Picked up where you left off.")}</p>}
+      {(draft || held) && <p className="ft-muted ft-resumed" role="status">{tr("Picked up where you left off.")}</p>}
       <form className="ft-form" onSubmit={submit} noValidate>
         {exact ? (
           <WeekPicker days={days} free={free} ended={ended} onChange={setTaps} />
@@ -852,7 +875,9 @@ function Result({ t, code, own, now, reveal, owes, went, onWent, onEdit, onAnswe
   const me = t.people.findIndex((p) => sameName(p.name, own));
   const [backStatus, setBackStatus] = useState("");
   // One dark button at a time: the answer goes back first, and from then on, or for whoever has it, keeping it is next (WCW-252).
-  const toSend = owes && !went, keepNext = best.length > 0 && !toSend;
+  const toSend = owes && !went, block = useMemo(() => (solo ? null : keepBlock(getState(), t, me)), [solo, t, me]);
+  // Where there is no room to keep it, the calendar is that step: the dark button did nothing but say so (WCW-252).
+  const isNext = best.length > 0 && !toSend, keepNext = isNext && !block;
   const [kept] = useState(() => !solo && me >= 0 && !!spaceOfLink(getState(), t, me));
   // For whoever sent the link the one step here is the calendar: on a small phone the analytics question lay over it (WCW-242).
   // The answer opened in the tab the link was made in keeps this component: it starts once there is a best bet.
@@ -923,7 +948,7 @@ function Result({ t, code, own, now, reveal, owes, went, onWent, onEdit, onAnswe
           <p className="ft-muted ft-bestbet-until" data-testid="best-until">{[hours(windowTimes, best[0]), ...(SIMPLIFY ? [untilWindow(days, best[0], now)] : [])].join(" · ")}</p>
           {keepNext && <KeepIt t={t} own={own} now={now} first />}
           {sendBack}
-          <button type="button" className="btn secondary block ft-planit" onClick={() => { haptic("tap"); planIcs(best[0]); if (!planned) countStep("result_planned"); setPlanned(true); }}>
+          <button type="button" className={keepNext || !isNext ? "btn secondary block ft-planit" : "btn block ft-planit"} onClick={() => { haptic("tap"); planIcs(best[0]); if (!planned) countStep("result_planned"); setPlanned(true); }}>
             <Icon name="calendar" size={18} /> <span>{tr("Plan it: add to my calendar")} <small>{hours(planTimes, best[0])}</small></span>
           </button>
           {planned && <p className="ft-muted" role="status">{toSend ? tr("Added. Send the result back so they have it too.") : tr("Added.")}</p>}
@@ -1084,6 +1109,23 @@ function KeepIt({ t, own, now, first = false }: { t: Together; own: string; now:
   useConsentAside(section);
   const s = getState(), others = t.people.filter((_, i) => i !== me), who = me >= 0 && others.length === 1 ? others[0].name : "";
   const has = me >= 0 ? spaceOfLink(s, t, me) : undefined;
+  // As it was when they came: what the tap itself does isn't news on the way to Find time.
+  const { block, as } = useMemo(() => ({ block: keepBlock(getState(), t, me), as: me >= 0 ? keptAs(getState(), t, me) : null }), [t, me]);
+  const days = daysOf(t);
+  // Of a week that has newer times since, the best bet is an old one.
+  const best = as === "later" ? undefined : topWindows(sharedBlocks(ahead(t, now).people), 1, days)[0];
+  const slot = best && planTimes(days, best, now);
+  const plan = as === "kept" && slot ? s.events.find((e) => e.spaceId === has?.id && e.start < slot.end && e.end > slot.start) : undefined;
+  /** Find time on the link's own days with its best bet named, not on today's next 7 (fix batch 2026-12-20). */
+  const show = (spaceId: string) => {
+    const today = todayISO();
+    // What they picked goes along, so the plan doesn't ask for it again (WCW-249).
+    const top = rankIdeas(t)[0];
+    keepIdea(top?.votes && as !== "later" ? { spaceId, title: top.text } : null);
+    let from = days[0] > today ? days[0] : today;
+    if (slot && isoFromMs(slot.start) > addDays(from, 6)) from = isoFromMs(slot.start);
+    router.push(`/app/find-time?from=${from}${slot ? `&best=${slot.start}` : ""}`);
+  };
   const keep = async () => {
     if (me < 0) return setError(tr("Pick which one is you."));
     setBusy(true);
@@ -1098,18 +1140,8 @@ function KeepIt({ t, own, now, first = false }: { t: Together; own: string; now:
       const spaceId = actions.importTogether(t, me);
       // They said which one they are: this link opens to its result from now on.
       if (!known) saveName(t.people[me].name);
-      // What they picked goes along, so the plan doesn't ask for it again (WCW-249).
-      const top = rankIdeas(t)[0];
-      keepIdea(top?.votes ? { spaceId, title: top.text } : null);
       countStep("kept");
-      // Open Find time on the link's own days with its best bet named, not on today's next 7 (fix batch 2026-12-20).
-      const days = daysOf(t);
-      const best = topWindows(sharedBlocks(ahead(t, now).people), 1, days)[0];
-      const bestStart = best ? planTimes(days, best, now).start : 0;
-      const today = todayISO();
-      let from = days[0] > today ? days[0] : today;
-      if (bestStart && isoFromMs(bestStart) > addDays(from, 6)) from = isoFromMs(bestStart);
-      router.push(`/app/find-time?from=${from}${bestStart ? `&best=${bestStart}` : ""}`);
+      show(spaceId);
     } catch (e) {
       setBusy(false);
       setError(e instanceof ActionError ? e.message : tr("Couldn’t save it on this device."));
@@ -1117,7 +1149,7 @@ function KeepIt({ t, own, now, first = false }: { t: Together; own: string; now:
   };
   return (
     <div ref={section} className={first ? "ft-keep is-first" : "ft-keep"}>
-      {!known && (
+      {!known && (me >= 0 || !block) && (
         <div className="chips" role="group" aria-label={tr("Which one is you?")}>
           <span className="ft-muted">{tr("I’m")}</span>
           {t.people.map((p, i) => (
@@ -1128,13 +1160,28 @@ function KeepIt({ t, own, now, first = false }: { t: Together; own: string; now:
         </div>
       )}
       {error && <p className="error" role="alert">{error}</p>}
-      <button type="button" className={first ? "btn block" : "btn secondary block"} onClick={keep} disabled={busy} aria-busy={busy}>{tr("Keep it in {brand}", { brand: BRAND.name })} <Icon name="arrowRight" size={18} /></button>
-      {/* It looked as if the other one had it already: who sees it, and from when. */}
-      <p className="ft-muted">
-        {has ? tr("Your times go into “{space}”, the space you already have.", { space: has.name })
-          : s.cloud ? (who ? tr("It goes into your account. {name} sees it after joining with your invite.", { name: who }) : tr("It goes into your account. The others see it after joining with your invite."))
-          : who ? tr("It stays on this phone until you send an invite and {name} joins.", { name: who }) : tr("It stays on this phone until you send an invite and they join.")}
-      </p>
+      {block ? (
+        <>
+          <p className="ft-muted">{block.text}</p>
+          {block.spaces && <Link className="ft-linkbtn" href="/app/spaces">{tr("Your spaces")}</Link>}
+        </>
+      ) : as && has ? (
+        // Kept before: said once, and not counted a second time (WCW-252).
+        <>
+          <button type="button" className={first ? "btn block" : "btn secondary block"} onClick={() => { actions.setActiveSpace(has.id); if (plan) router.push(`/app/calendar?date=${isoFromMs(plan.start)}`); else show(has.id); }}>{plan ? tr("See it in the calendar") : tr("Open the space")} <Icon name="arrowRight" size={18} /></button>
+          <p className="ft-muted">{as === "later" ? tr("“{space}” already has newer times for these days.", { space: has.name }) : tr("Kept in “{space}”.", { space: has.name })}</p>
+        </>
+      ) : (
+        <>
+          <button type="button" className={first ? "btn block" : "btn secondary block"} onClick={keep} disabled={busy} aria-busy={busy}>{tr("Keep it in {brand}", { brand: BRAND.name })} <Icon name="arrowRight" size={18} /></button>
+          {/* It looked as if the other one had it already: who sees it, and from when. */}
+          <p className="ft-muted">
+            {has ? tr("Your times go into “{space}”, the space you already have.", { space: has.name })
+              : s.cloud ? (who ? tr("It goes into your account. {name} sees it after joining with your invite.", { name: who }) : tr("It goes into your account. The others see it after joining with your invite."))
+              : who ? tr("It stays on this phone until you send an invite and {name} joins.", { name: who }) : tr("It stays on this phone until you send an invite and they join.")}
+          </p>
+        </>
+      )}
     </div>
   );
 }

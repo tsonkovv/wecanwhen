@@ -5,6 +5,13 @@
 //   again   Kept again with the same person: the same space with the newer answer; a day painted by the hour stays as painted.
 //   late    Less than two hours left tonight: Find time names the same best time as the link.
 //   idea    What they picked on the link comes along into the first plan, wherever it is started.
+//   later   The last version of a link wins: earlier ones lead to it, the address with them, and never bring older times back.
+//   fixed   An answer to a link that was corrected since gets the sender's newest times, to be sent back.
+//   copied  An answer that was only copied still says so after a reload.
+//   room    Where the week can't be kept, the calendar is the dark button and the reason is there before the tap.
+//   kept    Kept already: it says where, and the button goes there.
+//   edit    A reload in the middle of "Edit my times" loses nothing.
+//   name    The app's name is filled in on /t, and makes nobody else's link one's own.
 //   words   Nothing cut at 320 px in five languages, light and dark.
 //   BASE_URL=http://localhost:3000 node e2e/yours.cjs   (ONLY=reopen,step,…; ALL=1 goes on after a failure)
 const { chromium, devices } = require('playwright');
@@ -70,11 +77,11 @@ async function answer(P, link, name) {
   await button(P, 'Show our overlap').click();
   await P.p.getByTestId('best-bet').waitFor();
 }
-async function keep(P, link) {
+async function keep(P, link, name = 'Find time') {
   await open(P, link);
   await keepButton(P).click();
   await P.p.waitForURL(/\/app\/find-time/);
-  await P.p.getByRole('heading', { name: 'Find time' }).waitFor();
+  await P.p.getByRole('heading', { name }).waitFor();
 }
 
 const STEPS = {
@@ -298,6 +305,197 @@ const STEPS = {
     await end(F);
   },
 
+  async later(b) {
+    const ana = (bits) => ['Ana', bits, '0'];
+    const first = linkOf([ana('0040400')]);
+    const S = await phone(b);
+    await answer(S, first, 'Sam');
+    const his = await linkIn(S);
+    await button(S, 'Send it back').click();
+    // Ana changes her times on her phone: Monday is out.
+    const A = await phone(b, { name: 'Ana' });
+    await open(A, his);
+    await button(A, 'Edit my times').click();
+    await A.p.locator('button.ft-cell').nth(10).click();
+    await button(A, 'Show our overlap').click();
+    await A.p.getByTestId('best-bet').waitFor();
+    const changed = await linkIn(A);
+    ok(changed !== his && await A.p.evaluate(() => location.href) === changed, 'Ana’s changed link is the address too');
+    await button(A, 'Send it back').click();
+    await open(A, his);
+    ok(await linkIn(A) === changed || !/Mon/.test(await said(A.p.getByTestId('best-bet'))), `Ana opens Sam’s first answer again: her changed times (${await said(A.p.getByTestId('best-bet'))})`);
+    await end(A);
+
+    await keep(S, changed);
+    const anas = async () => { const d = await data(S), sp = d.spaces.find((x) => x.kind === 'couple'), m = sp.members.find((x) => x.name === 'Ana').id; return d.availability.filter((a) => a.memberId === m && a.status === 'free').map((a) => new Date(a.start).getUTCDate()).join(); };
+    ok(await anas() === '30', `Sam keeps it: Ana is free on Wednesday (${await anas()})`);
+    for (const [which, url] of [['Ana’s very first link', first], ['his own first answer', his]]) {
+      await open(S, url);
+      ok(/Wed evening/.test(await said(S.p.getByTestId('best-bet'))) && await S.p.evaluate(() => location.href) === changed, `Sam opens ${which} again: the last version, also in the address (${await said(S.p.getByTestId('best-bet'))})`);
+      const [box, depth] = [await linkIn(S), await S.p.evaluate(() => history.length)];
+      ok(box === changed, 'and it is the link that would be shared');
+      await S.p.reload();
+      await S.p.getByTestId('best-bet').waitFor();
+      ok(await linkIn(S) === changed && await S.p.evaluate(() => history.length) === depth, 'a reload changes nothing');
+      await S.p.goBack();
+      ok(await S.p.evaluate(() => location.href) === 'about:blank', 'one step back leaves it');
+    }
+    await open(S, first);
+    await button(S, 'Open the space').click();
+    await S.p.waitForURL(/\/app\/find-time/);
+    ok(await anas() === '30' && (await data(S)).spaces.filter((x) => x.kind !== 'personal').length === 1, 'nothing brought Monday back');
+    await end(S);
+  },
+
+  async fixed(b) {
+    const E = await phone(b);
+    await open(E, B + '/t');
+    for (const i of [10, 18]) await E.p.locator('button.ft-cell').nth(i).click();
+    await E.p.getByLabel('Your name').fill('Eva');
+    await button(E, 'Get my link').click();
+    const first = await linkIn(E);
+    await button(E, 'Send the link').click();
+    await button(E, 'Edit times').click();
+    await E.p.locator('button.ft-cell').nth(10).click();
+    await button(E, 'Update my link').click();
+    await button(E, 'Send the link').click();
+    const F = await phone(b);
+    await answer(F, first, 'Fin');
+    const back = await linkIn(F);
+    await end(F);
+    await open(E, back);
+    const best = await said(E.p.getByTestId('best-bet'));
+    ok(/Wed evening/.test(best) && !/Mon/.test(best), `Fin answered Eva’s first link: her newest times count (${best})`);
+    ok(/Fin can’t see this until you send it back\./.test(best) && (await dark(E)).join() === 'Send it back', 'and Fin doesn’t have them yet, so it says to send it back');
+    await shot(E, 'fixed', true);
+    const now = await linkIn(E);
+    await button(E, 'Send it back').click();
+    for (const url of [back, first]) { await open(E, url); ok(await linkIn(E) === now && !(await button(E, 'Send it back').count()), 'opened again: that same one, sent'); }
+    await end(E);
+  },
+
+  async copied(b) {
+    const S = await phone(b);
+    await S.ctx.grantPermissions(['clipboard-read', 'clipboard-write']);
+    await answer(S, linkOf([['Ana', '0040400', '0']]), 'Sam');
+    await button(S, 'Copy').click();
+    await S.p.getByText('Link copied. Paste it into your chat.').first().waitFor();
+    const before = (await dark(S)).join();
+    await S.p.reload();
+    await S.p.getByTestId('best-bet').waitFor();
+    ok(await button(S, 'Send it back').isVisible() && await S.p.getByText('Link copied. Paste it into your chat.').isVisible(), 'copied, then a reload: “Send it back” and the note are still there');
+    ok((await dark(S)).join() === before && before === 'Keep it in WeCanWhen', `and one dark button, as before (${before})`);
+    await shot(S, 'copied');
+    await button(S, 'Send it back').click();
+    await S.p.getByText('Sent just now.').waitFor();
+    await S.p.reload();
+    await S.p.getByTestId('best-bet').waitFor();
+    ok(!(await button(S, 'Send it back').count()), 'sent through the share sheet: nothing left to send');
+    await end(S);
+  },
+
+  async room(b) {
+    const five = linkOf(['Ana', 'Sam', 'Kim', 'Leo', 'Mia'].map((n) => [n, '0040400', '0']));
+    const P = await phone(b, { name: 'Ana', width: 320, height: 640 });
+    await open(P, five);
+    ok((await dark(P)).length === 1 && /^Plan it/.test((await dark(P))[0]) && !(await keepButton(P).count()), `five people: the calendar is the dark button (${(await dark(P)).join(' | ')})`);
+    ok(/holds up to 4 people and this week has 5/.test(await said(P.p.locator('.ft-keep'))) && !/It stays on this phone/.test(await said(P.p.locator('main'))), 'and it says why the week can’t be kept');
+    await shot(P, 'room-five', true);
+    for (const n of ['Sam', 'Kim']) await keep(P, linkOf([['Ana', '0040400', '0'], [n, '0040400', '0']]));
+    await open(P, linkOf([['Ana', '0040400', '0'], ['Lee', '0040400', '0']]));
+    ok((await dark(P)).length === 1 && /^Plan it/.test((await dark(P))[0]) && /Free includes 2 shared spaces/.test(await said(P.p.locator('.ft-keep'))), 'no room for a third space: the same, with the reason');
+    await shot(P, 'room-spaces', true);
+    await P.p.locator('.ft-keep').getByRole('link', { name: 'Your spaces' }).click();
+    await P.p.waitForURL(/\/app\/spaces/);
+    ok(true, 'and the way to the spaces');
+    await end(P);
+  },
+
+  async kept(b) {
+    const link = linkOf([['Ana', '0040400', '1'], ['Sam', '0040400', '1']], ['Dinner']);
+    const P = await phone(b, { name: 'Ana' });
+    await keep(P, link);
+    ok(await P.p.getByRole('link', { name: 'Paint my days' }).evaluate((e) => e.className) === await P.p.getByRole('link', { name: 'Ask with a link' }).evaluate((e) => e.className), 'her days are filled in: painting them isn’t the dark button');
+    await open(P, link);
+    const card = await said(P.p.locator('.ft-keep'));
+    ok(/Kept in “Ana & Sam”\./.test(card) && !(await keepButton(P).count()) && (await dark(P)).join() === 'Open the space', `opened again: ${card}`);
+    await shot(P, 'kept');
+    await button(P, 'Open the space').click();
+    await P.p.getByTestId('carried-best').getByRole('button', { name: 'Plan' }).click();
+    const sheet = P.p.getByRole('dialog');
+    ok(await sheet.getByRole('textbox', { name: 'What' }).inputValue() === 'Dinner', 'from there the plan still knows it is dinner');
+    await sheet.getByRole('button', { name: 'Add to calendar' }).click();
+    await P.p.getByTestId('carried-best').waitFor({ state: 'detached' });
+    await open(P, link);
+    ok(/Kept in “Ana & Sam”\./.test(await said(P.p.locator('.ft-keep'))) && (await dark(P)).join() === 'See it in the calendar', `planned: the button says so (${(await dark(P)).join(' | ')})`);
+    await button(P, 'See it in the calendar').click();
+    await P.p.waitForURL(/\/app\/calendar\?date=2026-12-28/);
+    await P.p.getByText('Dinner').first().waitFor();
+    ok(true, 'and leads to the plan');
+    await end(P);
+    // Nothing of one's own on these days yet: there painting is the way to start.
+    const N = await phone(b, { name: 'Ana' });
+    await keep(N, link);
+    await N.p.evaluate(() => { const s = JSON.parse(localStorage.getItem('wcw-data-v1')); s.availability = []; localStorage.setItem('wcw-data-v1', JSON.stringify(s)); });
+    await N.p.goto(B + '/app/find-time');
+    ok(await N.p.getByRole('link', { name: 'Paint my days' }).evaluate((e) => e.className) !== await N.p.getByRole('link', { name: 'Ask with a link' }).evaluate((e) => e.className), 'with nothing marked it is');
+    await end(N);
+  },
+
+  async edit(b) {
+    const S = await phone(b);
+    await answer(S, linkOf([['Ana', '4444444', '1']], ['Dinner']), 'Sam');
+    await button(S, 'Send it back').click();
+    await S.p.getByText('Sent just now.').waitFor();
+    const link = await linkIn(S), marked = () => S.p.locator('button.ft-cell[aria-pressed=true]').count();
+    await button(S, 'Edit my times').click();
+    const was = await marked();
+    for (const i of [0, 4, 8]) await S.p.locator('button.ft-cell').nth(i + 4).click();
+    ok(await marked() === was + 3, `three more marked (${was} + 3)`);
+    await S.p.reload();
+    await S.p.locator('button.ft-cell').first().waitFor();
+    ok(await h1(S) === 'Change your times' && await marked() === was + 3, 'a reload in the middle: still there');
+    await shot(S, 'edit');
+    await button(S, 'Back to the result').click();
+    await S.p.reload();
+    await S.p.getByTestId('best-bet').waitFor();
+    ok(await linkIn(S) === link, 'left without changing: a reload shows the result');
+    await button(S, 'Edit my times').click();
+    ok(await marked() === was, 'and the times as they were');
+    await S.p.locator('button.ft-cell').nth(4).click();
+    await S.p.reload();
+    await button(S, 'Show our overlap').click();
+    await S.p.getByTestId('best-bet').waitFor();
+    ok(await linkIn(S) !== link && await button(S, 'Send it back').isVisible(), 'finished after a reload: changed, and to be sent back');
+    await S.p.reload();
+    await S.p.getByTestId('best-bet').waitFor();
+    ok(await button(S, 'Send it back').isVisible(), 'done means done: a reload shows the result');
+    await end(S);
+  },
+
+  async name(b) {
+    const P = await phone(b);
+    // Somebody who uses the app and never made a link: a week was kept here as Ana, and /t has forgotten her.
+    await open(P, linkOf([['Ana', '0040400', '0'], ['Sam', '0040400', '0']]));
+    await button(P, 'Already answered? See the result').click();
+    await button(P, 'Ana').click();
+    await keepButton(P).click();
+    await P.p.waitForURL(/\/app\/find-time/);
+    const forget = () => P.p.evaluate(() => localStorage.removeItem('wcw-together-name'));
+    await forget();
+    const field = P.p.getByLabel('Your name');
+    await open(P, B + '/t');
+    ok(await field.inputValue() === 'Ana', `/t fills in the app’s name (${await field.inputValue()})`);
+    await open(P, linkOf([['Zoe', '0040400', '0']]));
+    ok(await field.inputValue() === 'Ana', 'and so does a link that is answered');
+    await open(P, linkOf([['Ana', '0404000', '0']]));
+    ok(/Ana wants to know/.test(await h1(P)) && await field.inputValue() === '', 'a link from another Ana is still a question, without a name that is taken');
+    await P.p.evaluate(() => localStorage.setItem('wcw-together-name', 'Annie'));
+    await open(P, B + '/t');
+    ok(await field.inputValue() === 'Annie', 'the name given on a link wins');
+    await end(P);
+  },
+
   async words(b) {
     for (const lang of ['en', 'cs', 'pl', 'uk', 'bg']) {
       for (const isDark of lang === 'en' || lang === 'uk' ? [false, true] : [false]) {
@@ -337,6 +535,16 @@ const STEPS = {
         ok(await P.p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${tag}: Find time is no wider than the phone`);
         ok(await P.p.getByTestId('carried-best').evaluate((el) => { const box = el.getBoundingClientRect(); return [...el.querySelectorAll('*')].every((x) => x.getBoundingClientRect().right <= box.right + 0.5); }), `${tag}: and the best time’s button is all there`);
         await shot(P, `words-${lang}${isDark ? '-dark' : ''}-3`);
+        // Kept, kept again with newer times, and too many people to keep.
+        const two = (bits) => linkOf([['Alexandra', bits, '1'], ['Sam', bits, '1']], ['Dinner']);
+        await keep(P, two('0040400'), P.t('Find time'));
+        await keep(P, two('0040000'), P.t('Find time'));
+        for (const [when, url, text] of [['kept', two('0040000'), 'Kept in “{space}”.'], ['kept since', two('0040400'), '“{space}” already has newer times for these days.'], ['too many', linkOf(['Sam', 'Ana', 'Kim', 'Leo', 'Mia'].map((n) => [n, '0040400', '1']), ['Dinner']), 'A Free space holds up to {cap} people and this week has {n}. Keep using the link with everyone, or start a space with fewer people.']]) {
+          await open(P, url);
+          ok((await said(P.p.locator('.ft-keep'))).includes(P.t(text, { space: 'Sam & Alexandra', cap: 4, n: 5 })), `${tag}, ${when}: ${await said(P.p.locator('.ft-keep'))}`);
+          await cut(when);
+          await shot(P, `words-${lang}${isDark ? '-dark' : ''}-${when.replace(' ', '-')}`);
+        }
         await end(P);
       }
     }

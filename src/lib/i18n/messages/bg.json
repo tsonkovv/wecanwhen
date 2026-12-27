@@ -3547,5 +3547,10 @@
   "For the first {cap} groups, until {date}. Yours stays {price} while you stay subscribed; groups that start later pay {later} a year.": "За първите {cap} групи, до {date}. Докато си абониран, цената ти остава {price}; групите, които започнат по-късно, плащат {later} на година.",
   "Pro in {space} can be switched on by its owner or an admin.": "Pro в {space} може да се включи от собственика или от администратор.",
   "Payment is handled by Stripe. The final price, including any VAT, is shown before you pay.": "Плащането се обработва от Stripe. Крайната цена, с ДДС ако има, виждаш преди да платиш.",
-  "Renews automatically until you cancel; cancel any time.": "Подновява се автоматично, докато не откажеш; можеш да откажеш по всяко време."
+  "Renews automatically until you cancel; cancel any time.": "Подновява се автоматично, докато не откажеш; можеш да откажеш по всяко време.",
+  "Open the space": "Отвори пространството",
+  "Kept in “{space}”.": "Запазено в пространството „{space}“.",
+  "“{space}” already has newer times for these days.": "В пространството „{space}“ вече има по-нови часове за тези дни.",
+  "“{title}” is in the calendar. {name} sees it once they join.": "„{title}“ е в календара. {name} ще го види след присъединяване.",
+  "“{title}” is in the calendar. The others see it once they join.": "„{title}“ е в календара. Останалите ще го видят след присъединяване."
 }

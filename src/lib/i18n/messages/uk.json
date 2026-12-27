@@ -3855,5 +3855,10 @@
   "For the first {cap} groups, until {date}. Yours stays {price} while you stay subscribed; groups that start later pay {later} a year.": "Для перших {cap} груп, до {date}. Поки підписка діє, твоя ціна {price}; групи, які почнуть пізніше, платять {later} на рік.",
   "Pro in {space} can be switched on by its owner or an admin.": "Pro в просторі {space} може увімкнути його власник або адміністратор.",
   "Payment is handled by Stripe. The final price, including any VAT, is shown before you pay.": "Оплату обробляє Stripe. Остаточну ціну з ПДВ, якщо він є, побачиш до оплати.",
-  "Renews automatically until you cancel; cancel any time.": "Поновлюється автоматично, доки не скасуєш; скасувати можна будь-коли."
+  "Renews automatically until you cancel; cancel any time.": "Поновлюється автоматично, доки не скасуєш; скасувати можна будь-коли.",
+  "Open the space": "Відкрити простір",
+  "Kept in “{space}”.": "Збережено в просторі «{space}».",
+  "“{space}” already has newer times for these days.": "У просторі «{space}» вже є новіший час на ці дні.",
+  "“{title}” is in the calendar. {name} sees it once they join.": "«{title}» у календарі. {name} побачить після приєднання.",
+  "“{title}” is in the calendar. The others see it once they join.": "«{title}» у календарі. Інші побачать після приєднання."
 }
