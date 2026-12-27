@@ -74,6 +74,7 @@ const T = {
     if (pth === '/rest/v1/rpc/space_billing_status') return json(route, gifted
       ? { space_id: HOME, pro: true, member_cap: 8, seats_used: 2, is_sponsor: false, subscription: null, line: { kind: 'gift', ends_at: giftEnds.toISOString(), renews: false, payer: null, you_pay: false } }
       : { space_id: HOME, pro: false, member_cap: 4, seats_used: 2, is_sponsor: false, subscription: null, line: null });
+    if (pth === '/rest/v1/rpc/billing_founding_status') return json(route, { ends: '2027-03-31', annual_sold: 0, annual_cap: 1000, annual_open: true, lifetime_sold: 0, lifetime_cap: 300, lifetime_open: true, lifetime_early_cap: 100 });
     if (pth.startsWith('/rest/v1/rpc/')) return json(route, null);
     if (pth.startsWith('/rest/v1/')) {
       const table = pth.split('/').pop();
@@ -149,7 +150,7 @@ const T = {
   await settle();
   const ended = sheet(T.ended);
   await ended.waitFor({ timeout: 8000 });
-  ok(await ended.getByText(/\/ (year|rok)/).first().waitFor({ timeout: 8000 }).then(() => true, () => false), 'ended: the price per year is on the note');
+  ok(await ended.getByText(/\/ (year|rok)/).count() > 0, 'ended: the price per year is on the note');
   const href = await ended.locator('a[href^="/app/pro"]').getAttribute('href');
   ok(/from=gift_ended/.test(href) && href.includes(HOME), 'ended: Keep Pro opens the Pro page for Home with from=gift_ended');
   await p.waitForTimeout(500);
