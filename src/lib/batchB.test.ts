@@ -6,6 +6,7 @@ import { atLocal, hhmmFromMs, intervalFrom, isoFromMs } from "./dates";
 import { goldenStart, hourScore, isNightShift, minus, recoveryAfter } from "./domain/recovery";
 import { localHour, weekPlan } from "./plan";
 import { nextTogether } from "./countdown";
+import { gapsTogether } from "./timeline";
 import type { AvailabilityEntry, Space, State } from "./store";
 
 let n = 0;
@@ -43,8 +44,21 @@ describe("recovery after a night shift", () => {
     expect(at(t.start)).toBe("2026-12-22 14:00");
     const day = weekPlan(state(list), space, "2026-12-21", 1, undefined, now).find((d) => d.date === "2026-12-22")!;
     expect(at(day.confirmed!.start)).toBe("2026-12-22 14:00");
-    expect(day.confirmed!.cut).toBe(true);
   });
+
+  it("every screen offers the same hours after a night, and one time once (WCW-252)", () => {
+    const now = atLocal("2026-12-21", "12:00");
+    const night = entry("p", "2026-12-21", "19:00", "07:00", "busy");
+    const free = [entry("p", "2026-12-22", "08:00", "22:00", "free"), entry("me", "2026-12-22", "08:00", "22:00", "free")];
+    const span = (g: { start: number; end: number }) => `${hhmmFromMs(g.start)}-${hhmmFromMs(g.end)}`;
+    const s = state([night, ...free]);
+    // Day by day and the strip on Today said 8:00-22:00 beside a list that said 14:00-22:00.
+    expect(gapsTogether(s, space, "2026-12-22", 3_600_000, now).map(span)).toEqual(["14:00-22:00"]);
+    // Marked from 6:00, my hours before Sam's made a second, "possible" 14:00-22:00.
+    const early = state([night, free[0], entry("me", "2026-12-22", "06:00", "22:00", "free")]);
+    expect(weekPlan(early, space, "2026-12-21", 1, undefined, now).flatMap((d) => d.windows).map((w) => `${w.kind} ${span(w)}`)).toEqual(["confirmed 14:00-22:00"]);
+  });
+
 });
 
 describe("golden hours (Pro)", () => {

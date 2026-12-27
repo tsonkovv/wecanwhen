@@ -21,9 +21,12 @@ import { Reflow } from "@/components/ui/Reflow";
 import { glyph } from "@/components/ui/glyph";
 import { Tile } from "@/components/ui/kit";
 import { useAdd } from "@/components/app/add/AddSheet";
-import { addDays, atLocal, fmtDayShort, hhmmFromMs, isoFromMs, parseISODate } from "@/lib/dates";
+import { addDays, atLocal, fmtDayShort, parseISODate } from "@/lib/dates";
 import { plansAhead, sundayStep } from "@/lib/domain/sundayMinute";
-import { nextSharedTime } from "@/lib/plan";
+import { nextSharedTime, planIn } from "@/lib/plan";
+import { cloudEnabled } from "@/lib/cloud/client";
+import { spaceToFill } from "@/lib/inviteFirst";
+import { hasSharedPlan } from "@/lib/people";
 import { togetherLine } from "@/lib/togetherLine";
 import { haptic, setPrefs, usePrefs, type Prefs } from "@/lib/prefs";
 import { ME, type State } from "@/lib/store";
@@ -41,8 +44,10 @@ export function minuteFor(s: State, today: string, prefs: Prefs) {
   const weekday = parseISODate(today).getDay();
   // Simplify item 7 (WCW-185): shift and night workers get it on their first open of the week.
   const flexible = SIMPLIFY && (prefs.work === "shifts" || prefs.work === "nights");
-  const step = sundayStep({ today, weekday, pref: prefs.sundayMinute, done: prefs.sundayDone, hasCompany: shared.length > 0, plansAhead: ahead.length, flexible });
-  return { step, shared, ahead, weekday };
+  const step = sundayStep({ today, weekday, pref: prefs.sundayMinute, done: prefs.sundayDone, hasCompany: shared.length > 0, hadPlan: hasSharedPlan(s), plansAhead: ahead.length, flexible });
+  // The invite card above asks first: two dark buttons, and a weekly plan with people who aren't here yet (WCW-252).
+  const waits = step === "offer" && !!spaceToFill(s.spaces, ME, s.activeSpaceId, prefs.inviteHidden, cloudEnabled);
+  return { step: waits ? null : step, shared, ahead, weekday };
 }
 
 export function SundayMinute(props: { s: State; now: number; today: string }) {
@@ -127,7 +132,7 @@ function useCard({ s, now, today }: { s: State; now: number; today: string }) {
                 </VStack>
                 <HStack gap={2} wrap="wrap">
                   {next
-                    ? <Button variant="primary" label={tr("Plan it")} icon={<Icon icon={glyph("plus")} />} onClick={() => { countFunnelStep("sunday_planned"); add("event", { date: isoFromMs(next.window.start), spaceId: next.space.id, from: hhmmFromMs(next.window.start), to: hhmmFromMs(Math.min(next.window.end, next.window.start + 2 * 3_600_000)) }); }} />
+                    ? <Button variant="primary" label={tr("Plan it")} icon={<Icon icon={glyph("plus")} />} onClick={() => { countFunnelStep("sunday_planned"); add("event", planIn(s, next.space.id, next.window)); }} />
                     : <Button variant="primary" label={tr("Find time")} href="/app/find-time" />}
                   <Button variant="secondary" label={tr("Ask with a poll")} icon={<Icon icon={glyph("poll")} />} onClick={() => { countFunnelStep("sunday_planned"); add("poll", spaceId ? { spaceId } : undefined); }} />
                 </HStack>

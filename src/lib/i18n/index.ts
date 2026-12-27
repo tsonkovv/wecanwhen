@@ -1,11 +1,13 @@
 import { createElement, Fragment, useMemo, useSyncExternalStore, type ReactNode } from "react";
+import { followsReader } from "../domain/funnelCount";
 import { getPrefs } from "../prefs";
 
 /**
  * App languages (WCW-099, WCW-D83). English text is the key: a screen writes
  * `tr("Settings")` and gets the active language's version, or the English when a
  * string has no translation yet. Each language lives in its own file under
- * ./messages and is fetched only by people who use it, so English pays nothing.
+ * ./messages and is fetched only by people who use it, so English pays nothing, and
+ * by a website page only once it has loaded.
  *
  * Writing UI text:
  * - `tr("Synced at {time}", { time })` for text, with {placeholders}.
@@ -108,21 +110,40 @@ export function syncLang(): Promise<void> {
     const next = loaded.has(want) ? want : "en";
     if (next === active) { emit(); return; }
     active = next;
-    if (typeof document !== "undefined") document.documentElement.lang = next;
+    if (inReadersLanguage()) document.documentElement.lang = next;
     emit();
   });
 }
 
-if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
-  // Start fetching straight away, while the app boots: the planner waits for it (useLangReady).
+/** The app, /t and /vote speak the reader's language; a website page keeps its own, whatever the phone's is. */
+const inReadersLanguage = () => typeof window !== "undefined" && !!window.location && followsReader(window.location.pathname);
+
+let started = false;
+/** Fetches the reader's language and follows their choice from then on. */
+function start() {
+  if (started || typeof window === "undefined" || typeof window.addEventListener !== "function") return;
+  started = true;
   void syncLang();
   const again = () => { void syncLang(); emit(); };
   window.addEventListener("wcw-prefs-change", again);
   window.addEventListener("languagechange", again);
   window.addEventListener("storage", (e) => { if (e.key === "wcw-prefs" || e.key === null) again(); });
 }
+/**
+ * A website page shows nothing of the app's texts, so they no longer hold up its first view (WCW-252). They
+ * come once the page has loaded and the phone is idle: its main button leads to /t, which speaks the reader's
+ * language from its first word. A phone that saves data fetches them on the way there.
+ */
+function startLater() {
+  if (typeof window === "undefined" || typeof document === "undefined" || typeof window.addEventListener !== "function") return;
+  if ((navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData) return;
+  const idle = () => { if (typeof window.requestIdleCallback === "function") window.requestIdleCallback(start, { timeout: 4000 }); else window.setTimeout(start, 1500); };
+  if (document.readyState === "complete") idle(); else window.addEventListener("load", idle, { once: true });
+}
+// Straight away while the app boots: the planner waits for it (useLangReady).
+if (inReadersLanguage()) start(); else startLater();
 
-const subscribe = (cb: () => void) => { listeners.add(cb); return () => { listeners.delete(cb); }; };
+const subscribe = (cb: () => void) => { start(); listeners.add(cb); return () => { listeners.delete(cb); }; };
 
 export const activeLang = (): Lang => active;
 
@@ -228,4 +249,18 @@ export function useI18n(): Translator {
 /** False while the wanted language's file is still on its way (the app shows its skeleton). */
 export function useLangReady(): boolean {
   return useSyncExternalStore(subscribe, () => wantedLang() === active || failed.has(wantedLang()), () => true);
+}
+
+const onChoice = (cb: () => void) => {
+  const events = ["wcw-prefs-change", "languagechange", "storage"];
+  events.forEach((e) => window.addEventListener(e, cb));
+  return () => events.forEach((e) => window.removeEventListener(e, cb));
+};
+/**
+ * For the few words the root layout can show on every page, which come with the page in all languages: a page
+ * under /cs is Czech, everywhere else they speak the reader's language, also beside an English legal text.
+ */
+export function usePageLang(pathname: string): Lang {
+  const own = followsReader(pathname) ? undefined : LANG_IDS.find((l) => l === pathname.split("/")[1]);
+  return useSyncExternalStore(onChoice, () => own ?? wantedLang(), () => "en" as Lang);
 }

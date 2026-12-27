@@ -88,6 +88,19 @@ export function autofill(entries: AvailabilityEntry[], rota: SavedRota, stamps: 
   return { add: rotaEntries(entries, rota, stamps, targets, days), rota: { ...rota, filledTo: days[days.length - 1] } };
 }
 
+/**
+ * What "Repeat a rota" starts from while a painted cycle is saved (WCW-252): its own days, from the start of the cycle
+ * that is running. The days painted now can hold a swap, and that was copied into every cycle after it. Null for a
+ * preset ("Common rotas" is where that is chosen) and for a rota whose buttons are gone.
+ */
+export function savedCycle(rota: SavedRota | null, stamps: Stamp[], today: string): { start: string; days: Stamp[][] } | null {
+  if (rota?.kind !== "cycle") return null;
+  const days = rota.days.map((ids) => ids.map((id) => stamps.find((s) => s.id === id)).filter((s): s is Stamp => !!s));
+  if (!days.some((d) => d.length)) return null;
+  const past = Math.max(0, Math.floor((dayNo(today) - dayNo(rota.start)) / days.length));
+  return { start: addDays(rota.start, past * days.length), days };
+}
+
 /** The stamps painted on each day of one cycle, for saving a painted rota. */
 export function cycleOf(on: (day: string) => Stamp[], start: string, length: number): string[][] {
   return Array.from({ length: Math.min(Math.max(1, length), MAX_CYCLE) }, (_, i) => on(addDays(start, i)).map((s) => s.id));

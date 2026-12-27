@@ -1,7 +1,7 @@
 import { msg } from "./i18n/msg";
 /**
  * About you (WCW-061): when you work and, optionally, your town or area (never
- * a street address: a town is enough for time zones and places to meet).
+ * a street address). Nothing uses the town yet, so setup doesn't ask for it (WCW-252).
  * Kept in device prefs only (`wcw-prefs`): never uploaded, synced or shared
  * with people in your spaces. Working time sets sensible defaults (shift tools,
  * the Today layout). No age is asked or kept: the funnel brief (2026-12-19)

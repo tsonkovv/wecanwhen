@@ -1,5 +1,5 @@
 "use client";
-import { Fragment, useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
 import { HStack } from "@astryxdesign/core/HStack";
@@ -31,7 +31,8 @@ import { InstallCard } from "@/components/today/InstallCard";
 import { LogStreak } from "@/components/today/LogStreak";
 import { RemindIdeas } from "@/components/today/TodayReminders";
 import { StreakRow } from "@/components/today/Streak";
-import { hasCompany, hasMarkedTime, spaceToFill } from "@/lib/inviteFirst";
+import { spaceToFill } from "@/lib/inviteFirst";
+import { hasBegun, hasCompany, hasMarkedTime, hasShared, notJoined } from "@/lib/people";
 import { budgetSpace } from "@/components/app/budget/read";
 import { SIMPLIFY } from "@/lib/simplify";
 import { budgetOnToday } from "@/lib/domain/simplify";
@@ -45,7 +46,8 @@ import { useSpacePro, useTodayPro } from "@/lib/todayPro";
 import { useEntitledSpaces } from "@/lib/pro";
 import { timelineUnlocked, todayHours } from "@/lib/timeline";
 import { cloudEnabled } from "@/lib/cloud/client";
-import { useAppState, ME } from "@/lib/store";
+import { canBuyPro, useExperimentStates } from "@/lib/proTrial";
+import { useAppState, ME, type Space } from "@/lib/store";
 import { togetherLine } from "@/lib/togetherLine";
 import { useNow } from "@/lib/useNow";
 import { tr } from "@/lib/i18n";
@@ -92,11 +94,13 @@ export default function TodayPage() {
   // A saved arrangement counts only with Pro; without it Today keeps the suggested order.
   const saved = pro ? prefs.todayLayout : null;
   const layout = effectiveLayout(saved, kind, prefs.todayHidden, work);
-  // Nothing about Pro until you've marked some time yourself: value first (review 2026-12-16).
-  const proAsks = hasMarkedTime(s.availability, ME);
+  // Nothing about Pro until these people have had a first time or plan together: value first (review
+  // 2026-12-16). A marked day isn't that yet, setup itself marks some (WCW-252).
+  const shared = useMemo(() => new Set(s.spaces.filter((x) => hasShared(s, x)).map((x) => x.id)), [s]);
+  const proAsks = shared.size > 0;
   const budgetPro = useSpacePro(budgetSpace(s)?.id);
   const unavailable = [...new Set<Widget>([
-    // The budget is Pro-only: a card that is only a lock waits until the first marked time.
+    // The budget is Pro-only: a card that is only a lock waits as long.
     ...(!budgetPro && !proAsks ? ["budget" as const] : []),
     // Simplify ship-now item 5 (WCW-185): no budget card on Today until the space uses money
     // (a budget set or a cost added), and none without Pro: the Budget tab has it (WCW-226).
@@ -107,22 +111,25 @@ export default function TodayPage() {
     // Photos are shared through an account; builds without one have nothing to show.
     ...(!cloudEnabled ? ["photos" as const] : []),
   ])];
-  const shown = visibleWidgets(layout, unavailable);
+  // Who is free tonight says nothing about a name that never opened the app (WCW-252). An order of your own stays as you made it.
+  const begun = hasBegun(s);
+  const shown = visibleWidgets(layout, begun || saved ? unavailable : [...unavailable, "tonight"]);
   // Cards Pro would unlock, in Today's order. More than one: they stay quiet and one prompt above the first carries the ask.
   // The timeline alone says it itself, with the way there: a card above it said the same thing again (WCW-226).
   const entitled = useEntitledSpaces();
   const tlSpace = todayHours(s, today, now).space;
   const bSpace = budgetSpace(s);
   // A space nobody has joined yet asks for its people first, also when their name is there already (WCW-242).
-  // Pro for it waits until somebody else is in it, by name or joined.
   const toFill = spaceToFill(s.spaces, ME, s.activeSpaceId, prefs.inviteHidden, cloudEnabled);
-  const withCompany = (id: string) => hasCompany(s.spaces.find((x) => x.id === id)?.members ?? []);
-  const locked = !proAsks ? [] : shown.flatMap((w): { w: Widget; sp: { id: string; name: string; kind: string }; what: string }[] =>
-    w === "shifts" && tlSpace && withCompany(tlSpace.id) && !timelineUnlocked(tlSpace.id, (id) => entitled.has(id)) ? [{ w, sp: tlSpace, what: tr("everyone on one timeline") }]
-    : w === "budget" && bSpace && withCompany(bSpace.id) && !budgetPro ? [{ w, sp: bSpace, what: tr("a shared monthly budget") }]
+  const locked = shown.flatMap((w): { w: Widget; sp: Space; what: string }[] =>
+    w === "shifts" && tlSpace && shared.has(tlSpace.id) && !timelineUnlocked(tlSpace.id, (id) => entitled.has(id)) ? [{ w, sp: tlSpace, what: tr("everyone on one timeline") }]
+    : w === "budget" && bSpace && shared.has(bSpace.id) && !budgetPro ? [{ w, sp: bSpace, what: tr("a shared monthly budget") }]
     : []);
-  const proAsk = locked.length === 1 && locked[0].w === "shifts";
-  const promptBefore = proAsk ? undefined : locked[0]?.w;
+  // Asked only of somebody who can switch it on there: for the others each card keeps its quiet lock (WCW-252).
+  const trials = useExperimentStates();
+  const ask = locked.find((l) => canBuyPro(l.sp, trials.get(l.sp.id)));
+  const proAsk = !!ask && locked.length === 1 && ask.w === "shifts";
+  const prompt = proAsk ? undefined : ask;
   const ctx: WidgetCtx = { s, now, today, choresShown: shown.includes("chores"), remindersShown: shown.includes("reminders"), proAsk };
 
   // What today holds. The next time you're all free has its own card right below; only when that
@@ -158,7 +165,6 @@ export default function TodayPage() {
         isEndAbove={proAsks && !!proChip}
         end={
           <HStack gap={2} vAlign="center">
-            {/* Pro in plain sight once you've marked time (value first, review 2026-12-16). */}
             {proAsks && proChip && <ProChip {...proChip} />}
             {/* Your profile and every setting, one tap from here (WCW-223). */}
             <IconButton label={tr("Settings")} href="/app/you" variant="secondary" size="lg" elevation="low" icon={<Icon icon={glyph("gear")} />} data-tour="settings" />
@@ -168,10 +174,10 @@ export default function TodayPage() {
       <SpaceFilter s={s} />
       {/* A failed renewal, for the person who pays only (WCW-D117). */}
       <PaymentProblems />
-      {toFill && <InviteFirst key={toFill.id} spaceId={toFill.id} spaceName={spaceLabel(toFill)} kind={toFill.kind} />}
+      {toFill && <InviteFirst key={toFill.id} spaceId={toFill.id} spaceName={spaceLabel(toFill)} kind={toFill.kind} waiting={notJoined(toFill).map((m) => m.name)} isSignedIn={!!s.cloud} />}
       {/* Calendar import (WCW-198): after the invite ask, never in front of it. A name in the space is enough for it:
           setup promises it "after setup", not once the other person has joined (WCW-242). */}
-      {(!toFill || withCompany(toFill.id)) && <ImportPrompt markedTime={proAsks} />}
+      {(!toFill || hasCompany(toFill.members)) && <ImportPrompt markedTime={hasMarkedTime(s.availability, ME)} />}
       {COSTS_TOGETHER && <ThanksCard s={s} today={today} />}
       {SIMPLIFY ? (
         <>
@@ -190,7 +196,7 @@ export default function TodayPage() {
       <VStack gap={6} ref={cards}>
       {shown.map((w, i) => (
         <Fragment key={w}>
-          {w === promptBefore && <TodayProPrompt spaceId={locked[0].sp.id} spaceName={spaceLabel(locked[0].sp)} what={locked.filter((l) => l.sp.id === locked[0].sp.id).map((l) => l.what)} />}
+          {prompt && w === prompt.w && <TodayProPrompt spaceId={prompt.sp.id} spaceName={spaceLabel(prompt.sp)} what={locked.filter((l) => l.sp.id === prompt.sp.id).map((l) => l.what)} />}
           <TodayWidget w={w} ctx={ctx} />
           {/* WCW-205: the Home Screen, right under the first card (the time together it keeps close), and only after an overlap or a plan from one. */}
           {i === 0 && <InstallCard />}
@@ -199,7 +205,7 @@ export default function TodayPage() {
         </Fragment>
       ))}
       {shown.length === 0 && <><InstallCard />{streaks}</>}
-      {shown.includes("reminders") && <RemindIdeas s={s} />}
+      {begun && shown.includes("reminders") && <RemindIdeas s={s} />}
       </VStack>
 
       <VStack gap={3} className="today-arrange" ref={foot}>

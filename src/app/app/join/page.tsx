@@ -19,6 +19,8 @@ import { readInviteHash } from "@/lib/domain/inviteLink";
 import { joinGreeting } from "@/lib/inviteText";
 import { useI18n } from "@/lib/i18n";
 import { noteJoined } from "@/components/app/JoinMoments";
+import { nameHere } from "@/lib/nameHere";
+import { codeSent } from "@/lib/codeSent";
 
 const KEY = "wcw-invite";
 const NAMES = "wcw-invite-names";
@@ -31,13 +33,16 @@ export default function JoinPage() {
   const { tr } = useI18n();
   const [token, setToken] = useState<string | null>(null);
   const [names, setNames] = useState({ space: "", by: "" });
-  const [name, setName] = useState("");
+  // The name given on a free-time link isn't asked for again (WCW-252).
+  const [name, setName] = useState(nameHere);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
   const [nameErr, setNameErr] = useState("");
   // Set when the name was typed with the email on this page: then signing in
   // joins straight away. Someone already signed in still confirms with one tap.
   const autoJoin = useRef(false);
+  // Typed here, or sent along with the email: from then on it isn't filled in from the account any more.
+  const given = useRef(false);
 
   useEffect(() => {
     const h = readInviteHash(window.location.hash);
@@ -49,6 +54,9 @@ export default function JoinPage() {
     }
     // eslint-disable-next-line react-hooks/set-state-in-effect -- read once from the URL / session on mount
     setToken(fromHash ?? sessionStorage.getItem(KEY));
+    // The page was reloaded while the code was looked up: the name stands, and joining goes on after the code (WCW-252).
+    const typed = codeSent()?.name;
+    if (typed) { given.current = autoJoin.current = true; setName(typed); }
     try {
       const saved = JSON.parse(sessionStorage.getItem(NAMES) ?? "null") as { space?: unknown; by?: unknown } | null;
       // Labels only, read back through the same cleaner as the link.
@@ -58,9 +66,8 @@ export default function JoinPage() {
 
   const linked = !!session && s?.cloud?.userId === session.user.id;
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- prefill once the account's profile has loaded
-    if (linked && !name && s?.profile.name) setName(s.profile.name);
-  }, [linked, name, s?.profile.name]);
+    if (linked && !given.current && s?.profile.name) setName(s.profile.name);
+  }, [linked, s?.profile.name]);
 
   // Signed in with the name already given: join without another tap (WCW-042).
   // Only once, so an error leaves the form below to retry.
@@ -80,6 +87,8 @@ export default function JoinPage() {
     try {
       if (name.trim() !== s?.profile.name) actions.setName(name.trim());
       const spaceId = await claimInvite(token);
+      // Today shows the space they came for, not a copy this phone had kept from a link: plans made there reached nobody (WCW-252).
+      actions.setActiveSpace(spaceId);
       sessionStorage.removeItem(KEY);
       sessionStorage.removeItem(NAMES);
       // The space greets them on arrival (JoinMoments, T-056 step 3).
@@ -98,7 +107,7 @@ export default function JoinPage() {
     <TextInput
       label={tr("Your name")}
       value={name}
-      onChange={(v) => { setName(v.slice(0, 40)); if (nameErr) setNameErr(""); }}
+      onChange={(v) => { given.current = true; setName(v.slice(0, 40)); if (nameErr) setNameErr(""); }}
       placeholder={tr("What should they call you?")}
       autoComplete="given-name"
       enterKeyHint="next"
@@ -128,7 +137,7 @@ export default function JoinPage() {
             <ProgressBar label={tr("Joining progress")} isLabelHidden value={step === 1 ? 33 : 75} />
           </VStack>
           {!session ? (
-            <AccountSection embedded lead={nameField} beforeSend={() => (autoJoin.current = !!name.trim()) || (setNameErr(tr("Add your name so they know it’s you.")), false)} />
+            <AccountSection embedded lead={nameField} name={name} beforeSend={() => (given.current = autoJoin.current = !!name.trim()) || (setNameErr(tr("Add your name so they know it’s you.")), false)} />
           ) : !linked ? (
             <Card><Text color="secondary" aria-busy="true">{tr("Getting your account ready…")}</Text></Card>
           ) : busy && !msg ? (

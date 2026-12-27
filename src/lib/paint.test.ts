@@ -3,7 +3,8 @@ process.env.TZ = "Europe/Prague";
 
 import { describe, expect, it } from "vitest";
 import { hhmmFromMs, intervalFrom, isoFromMs } from "./dates";
-import { addMonths, bandsOn, cleanStamps, liftStamp, monthGrid, paintDay, repeatPattern, stampHours, stampOn, stampsOn, STARTER_STAMPS, type Stamp } from "./paint";
+import { addMonths, bandsOn, cleanStamps, liftStamp, monthGrid, paintDay, repeatPattern, daysReplaced, stampHours, stampOn, stampsOn, STARTER_STAMPS, type Stamp } from "./paint";
+import { savedCycle } from "./rota";
 import type { AvailabilityEntry } from "./store";
 
 const night: Stamp = { id: "n", name: "Night", status: "busy", from: "22:00", to: "06:00", hue: "blue" };
@@ -127,11 +128,54 @@ describe("repeatPattern", () => {
   });
 });
 
+describe("repeating by hand with a rota saved (WCW-252)", () => {
+  const rota = { kind: "cycle" as const, start: "2027-05-17", days: [["e"], ["e"], [], ["o"]], filledTo: "2027-06-20" };
+  const painted = (days: string[]) => days.flatMap((d, i) => (rota.days[i % 4].length ? run([], paintDay([], [me], d, rota.days[i % 4][0] === "e" ? early : off)) : []).map((a) => ({ ...a, id: `${d}` })));
+  const days = Array.from({ length: 16 }, (_, i) => `2027-05-${17 + i}`).filter((d) => d <= "2027-05-31");
+
+  it("starts from its own days, at the cycle that is running", () => {
+    expect(savedCycle(rota, stamps, "2027-05-17")).toEqual({ start: "2027-05-17", days: [[early], [early], [], [off]] });
+    expect(savedCycle(rota, stamps, "2027-05-27")?.start).toBe("2027-05-25");
+    expect(savedCycle({ ...rota, start: "2027-06-01" }, stamps, "2027-05-27")?.start).toBe("2027-06-01");
+    // Its buttons are gone, or it is one of the common rotas: the painted days again.
+    expect(savedCycle(rota, [night], "2027-05-17")).toBeNull();
+    expect(savedCycle({ kind: "preset", id: "pitman", start: "2027-05-17", offFree: true, afterFree: true, filledTo: "2027-06-20" }, stamps, "2027-05-17")).toBeNull();
+  });
+
+  it("a swapped day isn't copied, stays where it is, and later days that differ are counted before they are replaced", () => {
+    let list = painted(days);
+    // Swapped in this cycle and in the next one.
+    for (const d of ["2027-05-18", "2027-05-21"]) list = run(list, paintDay(list, [me], d, late));
+    const saved = savedCycle(rota, stamps, "2027-05-17")!;
+    const step = repeatPattern(list, stamps, [me], saved.start, 4, 12, saved.days);
+    expect(daysReplaced(step)).toBe(1);
+    const out = run(list, step);
+    expect(["2027-05-18", "2027-05-21", "2027-05-22"].map((d) => (stampOn(out, stamps, me, d) as Stamp).id)).toEqual(["l", "e", "e"]);
+    // Without it, the swap went into every cycle after it.
+    expect(daysReplaced(repeatPattern(list, stamps, [me], "2027-05-17", 4, 12))).toBe(3);
+    expect(daysReplaced(null)).toBe(0);
+  });
+});
+
 describe("stacking (several things on one day)", () => {
+  it("a shift takes the place of one close to it, and says so; short things and a night after an early stay (WCW-252)", () => {
+    const vet: AvailabilityEntry = { id: "vet", spaceId: "s", memberId: "me", status: "busy", ...intervalFrom("2027-05-17", "15:00", "16:30") };
+    const list = run([vet], paintDay([vet], [me], "2027-05-17", early));
+    expect(list).toHaveLength(2);
+    const swap = paintDay(list, [me], "2027-05-17", { ...late, from: "16:30", to: "22:30" })!;
+    expect(swap.beside!.map(show)).toEqual(["s 2027-05-17 06:00-2027-05-17 14:00 busy"]);
+    expect(run(list, swap).map(show)).toEqual(["s 2027-05-17 15:00-2027-05-17 16:30 busy", "s 2027-05-17 16:30-2027-05-17 22:30 busy"]);
+    // Early, and the same evening the first Night: eight hours between them, a day with two shifts.
+    const both = paintDay(list, [me], "2027-05-17", night)!;
+    expect([both.remove, both.beside]).toEqual([[], []]);
+    // Hours that overlap are no swap to ask about: only one of them can be true.
+    expect(paintDay(list, [me], "2027-05-17", { ...early, from: "08:00", to: "16:00" })!.beside).toEqual([]);
+  });
+
   it("adds beside what doesn't clash, and a busy thing inside a free day stacks", () => {
     let list = run([], paintDay([], [me], "2027-05-17", early));
-    list = run(list, paintDay(list, [me], "2027-05-17", late));
-    expect(stampsOn(list, stamps, me, "2027-05-17").stamps).toEqual([early, late]);
+    list = run(list, paintDay(list, [me], "2027-05-17", gym));
+    expect(stampsOn(list, stamps, me, "2027-05-17").stamps).toEqual([early, gym]);
     let day2 = run([], paintDay([], [me], "2027-05-18", off));
     day2 = run(day2, paintDay(day2, [me], "2027-05-18", gym));
     expect(stampsOn(day2, stamps, me, "2027-05-18").stamps).toEqual([off, gym]);

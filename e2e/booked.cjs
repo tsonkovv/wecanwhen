@@ -38,6 +38,8 @@ async function phone(b, { lang = 'en', width = 390, at = SAT('15:30'), ...more }
   return { ctx, p, errors, t: (k) => DICT[lang][k] ?? k };
 }
 const button = (P, k) => P.p.getByRole('button', { name: P.t(k), exact: true });
+/** With the two hours it puts there under it (WCW-252). */
+const planIt = (P) => P.p.getByRole('button', { name: P.t('Plan it: add to my calendar') });
 const cells = (P) => P.p.locator('button.ft-cell');
 const count = (P) => P.p.locator('.ft-bar .ft-muted').innerText();
 /** What a block says, as one line. */
@@ -87,7 +89,7 @@ async function booked(b) {
   await sheet.getByLabel('What’s the plan?').fill('Dinner');
   ok(!(await sheet.getByTestId('booked-note').count()), 'an open time says nothing about other plans');
   await sheet.getByRole('button', { name: 'Add to calendar' }).click();
-  await p.waitForFunction(() => /Wed 30 Dec · 20:00/.test(document.querySelector('section[aria-labelledby="conf-h"]').textContent.replace(/\u2060/g, '')));
+  await p.waitForFunction(() => /Wed 30 Dec · 20:00/.test(document.querySelector('section[aria-labelledby="conf-h"]').textContent.replace(/\u2060/g, '').replace(/\u00a0/g, ' ')));
   ok(!/18:00/.test(await free.innerText()), 'after Dinner 18:00 to 20:00, Find time offers 20:00 to midnight');
   await shot(P, 'find-time-after');
 
@@ -152,7 +154,7 @@ async function passed(b) {
   await S.p.getByRole('button', { name: 'Already answered? See the result' }).click();
   await S.p.locator('.ft-grid').waitFor();
   ok(await S.p.locator('h1').innerText() === 'Your time together has passed' && !(await S.p.getByTestId('best-bet').count()), 'an old link: Saturday morning is no best bet any more, and the page says so');
-  ok(!(await button(S, 'Plan it: add to my calendar').count()) && !(await S.p.getByText(/No time together/).count()), 'nothing to put in a calendar, and it isn’t called no time together');
+  ok(!(await planIt(S).count()) && !(await S.p.getByText(/No time together/).count()), 'nothing to put in a calendar, and it isn’t called no time together');
   await shot(S, 'result-passed');
 
   // With a later time in it, that one wins, however long the morning and afternoon were.
@@ -164,11 +166,11 @@ async function passed(b) {
 
   // Running now: the calendar file starts now, not at noon.
   const R = await phone(b);
-  await R.p.goto(weekLink(['Alex', 'Sam'], [1, 2]));
+  await R.p.goto(weekLink(['Alex', 'Sam'], [1]));
   await R.p.getByRole('button', { name: 'Already answered? See the result' }).click();
-  const [file] = await Promise.all([R.p.waitForEvent('download'), button(R, 'Plan it: add to my calendar').click()]);
+  const [file] = await Promise.all([R.p.waitForEvent('download'), planIt(R).click()]);
   const ics = fs.readFileSync(await file.path(), 'utf8');
-  ok(/DTSTART[^\n]*20261226T(143000Z|153000)/.test(ics), `a time that is running starts now in the calendar file (${/DTSTART[^\r\n]*/.exec(ics)[0]})`);
+  ok(/DTSTART[^\n]*20261226T(143000Z|153000)/.test(ics) && /DTEND[^\n]*20261226T(163000Z|173000)/.test(ics), `a time that is running starts now in the calendar file (${/DTSTART[^\r\n]*/.exec(ics)[0]})`);
 
   // A guest who opens a link with nothing left in it isn't asked for an answer that can't help.
   const G = await phone(b);
@@ -396,7 +398,7 @@ async function ticks(b) {
   const poll = p.getByRole('dialog', { name: 'New date poll' });
   ok(/2 times from Find time/.test(await poll.innerText()), 'ticked again: 2 times');
   await poll.getByRole('button', { name: 'Add poll' }).click();
-  await p.getByText('Poll created. Everyone can vote now.').waitFor();
+  await p.getByText('Poll added. Everyone can vote now.').waitFor();
   ok(await p.evaluate(() => JSON.parse(localStorage.getItem('wcw-data-v1')).polls[0].options.length) === 2, 'and the poll has both');
 
   // The clock takes one of the two while the sheet is open.
@@ -413,7 +415,8 @@ async function ticks(b) {
   await shot(P, 'poll-error');
 
   // A plan takes the first hours of a ticked time that is running, and is over: what is left was never ticked.
-  await pair(P, [[26, '15:30', '22:00'], EVENING]);
+  // (It holds no 18:00 to 20:00: with that evening in it, "Plan" would offer the evening, WCW-252.)
+  await pair(P, [[26, '15:30', '19:55'], EVENING]);
   await p.clock.setFixedTime(SAT('15:30'));
   await p.goto(B + '/app/find-time');
   await box(/Sat 26 Dec/).click();
@@ -474,7 +477,7 @@ async function lastReading(b) {
   await pollBar(P).click();
   const poll = p.getByRole('dialog', { name: 'New date poll' });
   await poll.getByRole('button', { name: 'Add poll' }).click();
-  await p.getByText('Poll created. Everyone can vote now.').first().waitFor();
+  await p.getByText('Poll added. Everyone can vote now.').first().waitFor();
   ok(await p.evaluate(() => JSON.parse(localStorage.getItem('wcw-data-v1')).polls[0].options.map((o) => new Date(o.start).toLocaleDateString('en-CA')).join()) === '2026-12-30,2027-01-05', 'and the poll asks about both, the earlier one first');
 
   // Both free from Sunday evening to Wednesday evening: a day each, never "the whole weekend" as one time.
@@ -487,7 +490,7 @@ async function lastReading(b) {
   });
   await p.goto(B + '/app/find-time');
   await box(/Sun 27 Dec/).waitFor();
-  const days = await free.getByRole('checkbox').evaluateAll((x) => x.map((e) => (e.getAttribute('aria-label') || e.labels?.[0]?.textContent || '').replace(/\u2060/g, '')));
+  const days = await free.getByRole('checkbox').evaluateAll((x) => x.map((e) => (e.getAttribute('aria-label') || e.labels?.[0]?.textContent || '').replace(/\u2060/g, '').replace(/\u00a0/g, ' ')));
   ok(days.length === 4 && ['Sun 27 Dec', 'Mon 28 Dec', 'Tue 29 Dec', 'Wed 30 Dec'].every((d) => days.filter((x) => x.includes(d)).length === 1), `free for three days on end: one time a day to choose from (${days.join(' | ')})`);
   await shot(P, 'day-by-day');
   await box(/Mon 28 Dec/).click();
@@ -665,7 +668,7 @@ async function night(b) {
 
   // Hours after midnight are on the day after the evening they belong to.
   await p.goto(B + '/app/find-time');
-  await free.getByText(/Wed 30 Dec/).first().waitFor();
+  await free.getByText(/Wed\s30\sDec/).first().waitFor();
   await free.getByRole('button', { name: 'Plan', exact: true }).first().click();
   const offered = await said(sheet);
   await typeIn(sheet, 'From', '00:30');

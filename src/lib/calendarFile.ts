@@ -3,6 +3,10 @@ import { icsFileName, planToIcs, reminderToIcs, type IcsPlan } from "./domain/ic
 import { monthsOf, remindOf } from "./domain/remind";
 import type { CalEvent, Task } from "./store";
 import { countImport } from "./importCount";
+import { tr } from "./i18n";
+
+/** What to say once a file is saved: a download is easy to miss, and the copy doesn't follow the plan (WCW-252). */
+export const savedCopy = () => tr("Calendar file saved. It’s a copy: save it again if anything changes.");
 
 /**
  * Saves a plan as an .ics file that Apple, Google and Outlook calendars can open

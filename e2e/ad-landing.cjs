@@ -6,8 +6,11 @@
 // 2. Public pages never prefetch the app: no /app route payload is fetched after load, even with
 //    every link scrolled into view (service worker blocked, so only the page itself counts).
 // 3. The app still opens from the landing's top bar; it loads on the tap.
+// 4. A first visit to the website on a Czech or Ukrainian phone downloads every font file once and nothing
+//    of the app's texts or its stored planner before the page has loaded, and an English page says so (WCW-252).
 //   BASE_URL=http://localhost:3000 node e2e/ad-landing.cjs
 const { chromium, devices } = require('playwright');
+const { createHash } = require('node:crypto');
 const B = process.env.BASE_URL || 'http://localhost:3000';
 const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓', m); };
 
@@ -115,6 +118,58 @@ const same = (t) => !!t && t.channel === 'instagram' && t.medium === 'paid' && t
   await p.waitForLoadState('networkidle');
   ok(await p.locator('main').count() > 0 && errors.length === 0, 'tapping it opens /app, no script errors');
   await ctx.close();
+
+  // 4. What a first visit carries. The app's texts are known by a sentence only the planner has.
+  for (const [path, locale, lang] of [['/cs', 'cs-CZ', 'cs'], ['/uk', 'uk-UA', 'uk'], ['/shifts', 'cs-CZ', 'en'], ['/privacy', 'uk-UA', 'en']]) {
+    ({ ctx, p, errors } = await open(locale, { serviceWorkers: 'block' }));
+    const fonts = [];
+    const jobs = [];
+    let texts = 0;
+    let planner = 0;
+    let loaded = false;
+    p.on('load', () => { loaded = true; });
+    p.on('response', (r) => {
+      const early = !loaded;
+      if (r.url().endsWith('.woff2')) jobs.push(r.body().then((x) => fonts.push(createHash('sha1').update(x).digest('hex'))));
+      if (r.url().endsWith('.js')) jobs.push(r.text().then((x) => {
+        if (early && (x.includes('Aktualizovat') || x.includes('Оновити'))) texts++;
+        if (early && x.includes('wcw-currency-chosen')) planner++;
+      }));
+    });
+    await p.goto(B + path, { waitUntil: 'networkidle' });
+    await p.waitForTimeout(500);
+    await Promise.all(jobs);
+    ok(fonts.length > 0 && new Set(fonts).size === fonts.length, `${path} on a ${locale} phone: ${fonts.length} font files, none of them twice`);
+    ok(texts === 0 && planner === 0, `${path}: none of the app's texts and no planner before the page has loaded`);
+    ok(await p.evaluate(() => document.documentElement.lang) === lang && errors.length === 0, `${path} says it is written in ${lang}, whatever the phone's language`);
+    await ctx.close();
+  }
+
+  // The website's main button leads to a page in the reader's language: never through an English one, also when
+  // the finger is faster than the texts (WCW-252). Every headline that is drawn on the way is written down.
+  for (const [path, locale, slow] of [['/cs', 'cs-CZ', false], ['/uk', 'uk-UA', false], ['/cs', 'cs-CZ', true]]) {
+    ({ ctx, p, errors } = await open(locale, { serviceWorkers: 'block' }));
+    let asked = 0;
+    if (slow) await p.route('**/*.js', async (r) => {
+      const res = await r.fetch();
+      const x = await res.text();
+      if (x.includes('Aktualizovat')) { asked++; await new Promise((f) => setTimeout(f, 2500)); }
+      await r.fulfill({ response: res, body: x });
+    });
+    await p.goto(B + path, { waitUntil: slow ? 'load' : 'networkidle' });
+    await p.evaluate(() => {
+      window.__seen = new Set();
+      const look = () => { if (location.pathname.endsWith('/t')) for (const e of document.querySelectorAll('.ft h1, .ft-open, .ft-foot')) if (e.checkVisibility({ visibilityProperty: true })) window.__seen.add(e.textContent.trim()); requestAnimationFrame(look); };
+      look();
+    });
+    await p.click('.lp-hero-go');
+    await p.waitForFunction(() => document.querySelector('.ft h1'), null, { timeout: 15000 });
+    await p.waitForTimeout(600);
+    const seen = await p.evaluate(() => [...window.__seen]);
+    const latin = path === '/uk' ? seen.filter((x) => !/[а-яіїє]/i.test(x)) : seen.filter((x) => /\b(the|when|open|your|both)\b/i.test(x));
+    ok(seen.length > 0 && latin.length === 0 && errors.length === 0, `${path}${slow ? ', texts 2.5 s late' : ''}: the button leads to /t with not a word of English on the way (${seen.length} texts seen${slow ? `, asked ${asked} times` : ''})${latin.length ? ': ' + latin.join(' | ') : ''}`);
+    await ctx.close();
+  }
 
   await b.close();
 })().catch((e) => { console.error(e.message || e); process.exit(1); });

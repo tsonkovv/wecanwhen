@@ -60,6 +60,17 @@ async function run(b, { lang, device, shots }) {
     }
     return -1;
   });
+  // The local days of the free times that the last import added.
+  const freeDays = () => p.evaluate(() => {
+    const ids = new Set(JSON.parse(localStorage.getItem('wcw-imports') || '[]').flatMap((r) => r.entryIds));
+    for (const k of Object.keys(localStorage)) {
+      try {
+        const v = JSON.parse(localStorage.getItem(k));
+        if (v && Array.isArray(v.availability)) return [...new Set(v.availability.filter((a) => ids.has(a.id) && a.status === 'free').map((a) => { const d = new Date(a.start); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }))].sort();
+      } catch {}
+    }
+    return [];
+  });
   const records = () => p.evaluate(() => JSON.parse(localStorage.getItem('wcw-imports') || '[]').length);
   const file = (name, body, mime) => p.locator('[data-testid="import-file"]').setInputFiles({ name, mimeType: mime, buffer: Buffer.from(body) });
   const tag = `${lang}/${device}`;
@@ -130,6 +141,9 @@ async function run(b, { lang, device, shots }) {
   await p.locator('[data-testid="import-done"]').waitFor();
   const afterKeep = await avail();
   ok(afterKeep > before && await records() === 1, `${tag}: Keep adds busy times (${before} → ${afterKeep}) and one import record`);
+  // A day that something was left out of isn't called free (WCW-252): the all-day event and the maybe.
+  const kept = await freeDays();
+  ok(kept.includes(isoDate(at(20))) && !kept.includes(isoDate(at(8))) && !kept.includes(isoDate(at(9))), `${tag}: days without an event are free, the days of the all-day and the maybe event stay unknown`);
   if (shots) await shot('done');
   const stored = await p.evaluate(() => Object.keys(localStorage).map((k) => localStorage.getItem(k)).join(' '));
   ok(!SECRETS.test(stored), `${tag}: titles, places, people, notes and calendar names not stored`);
@@ -175,7 +189,16 @@ async function run(b, { lang, device, shots }) {
   ok(/^2 /.test(await count.textContent()), `${tag}: Czech rota read (2 shifts, night one block, volno free)`);
   if (shots) await shot('csv-preview');
   await fits('csv-preview');
-  await p.locator('[data-testid="import-cancel"]').click();
+  // A rota says nothing after its last row (WCW-252).
+  ok(await p.getByText(T(/Only the days in your rota, up to/, /Jen dny z tvého rozpisu \(do/)).count() === 1, `${tag}: the preview says how far the rota goes`);
+  await p.locator('[data-testid="import-keep"]').click();
+  await p.locator('[data-testid="import-done"]').waitFor();
+  const rotaFree = await freeDays();
+  ok(rotaFree.every((d) => d >= isoDate(at(3)) && d <= isoDate(at(5))), `${tag}: free only on the days of the rota (${rotaFree.join(', ') || 'none: those days were already filled in'})`);
+  await p.goto(B + '/app/import');
+  await p.locator('[data-testid="import-record"]').getByRole('button').click();
+  await p.locator('[data-testid="import-record"]').waitFor({ state: 'detached' });
+  await p.getByRole('radio', { name: T('Shift rota', 'Rozpis směn') }).click();
   await file('codes.csv', rotaCodes, 'text/csv');
   await p.locator('[data-testid="import-code"]').first().waitFor();
   ok(await p.locator('[data-testid="import-code"]').count() === 2, `${tag}: R and N asked, never guessed`);

@@ -252,7 +252,7 @@ const WORK_LINE: Record<Work, string> = {
  * What the app will look like, filling in as you answer (desktop only): the
  * same greeting, space pills and "next shared time" card as Today.
  */
-export function SetupPreview({ name, work, kind, area }: { name: string; work: Work | null; kind: SpaceKind | "solo" | null; area: string }) {
+export function SetupPreview({ name, work, kind }: { name: string; work: Work | null; kind: SpaceKind | "solo" | null }) {
   const space = kind && kind !== "solo" ? kinds.find((k) => k.kind === kind) : null;
   return (
     <Card padding={6} elevation="high" aria-hidden="true">
@@ -272,7 +272,6 @@ export function SetupPreview({ name, work, kind, area }: { name: string; work: W
             <Heading level={3}>{space ? tr("When are you all free?") : tr("Plans, lists and to-dos in one place")}</Heading>
             <Text color="secondary" textWrap="pretty">
               {space ? tr("Add free and busy times and we’ll find the overlap.") : tr("Add people whenever you’re ready.")}
-              {area.trim() ? ` ${tr("Places to meet near {area}.", { area: area.trim() })}` : ""}
             </Text>
           </VStack>
         </Card>

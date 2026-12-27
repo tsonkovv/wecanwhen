@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { hasCompany, hasMarkedTime, spaceToFill, withHidden, withoutHidden } from "./inviteFirst";
+import { spaceToFill, withHidden, withoutHidden } from "./inviteFirst";
 
 const sp = (id: string, kind: string, members: number, owner = "me", createdAt = 1) => ({ id, name: id, kind, owner, members: Array.from({ length: members }, (_, i) => ({ id: i ? `m${i}` : "me" })), createdAt });
 
@@ -38,10 +38,6 @@ describe("spaceToFill", () => {
     const alone = { ...mine, id: "alone", members: [{ id: "me", name: "Bo", account: true }] };
     expect(spaceToFill([alone, hers], "me", null, [], true)?.id, "a new space with only you in it").toBe("alone");
   });
-  it("company means at least two people", () => {
-    expect(hasCompany([1])).toBe(false);
-    expect(hasCompany([1, 2])).toBe(true);
-  });
   it("skips spaces whose card was closed, and comes back after Undo", () => {
     const list = [sp("a", "household", 1, "me", 1), sp("b", "friends", 1, "me", 2)];
     const h = withHidden([], "a");
@@ -49,13 +45,5 @@ describe("spaceToFill", () => {
     expect(spaceToFill(list, "me", "a", h)).toBeNull();
     expect(withHidden(h, "a")).toEqual(["a"]);
     expect(spaceToFill(list, "me", null, withoutHidden(h, "a"))?.id).toBe("a");
-  });
-});
-
-describe("hasMarkedTime", () => {
-  it("is false until you mark something yourself", () => {
-    expect(hasMarkedTime([], "me")).toBe(false);
-    expect(hasMarkedTime([{ memberId: "sam" }], "me")).toBe(false);
-    expect(hasMarkedTime([{ memberId: "sam" }, { memberId: "me" }], "me")).toBe(true);
   });
 });

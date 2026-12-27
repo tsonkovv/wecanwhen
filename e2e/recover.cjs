@@ -47,6 +47,8 @@ async function phone(b, { lang = 'en', width = 390, height = 780, when = at(26),
   return { ctx, p, errors, t };
 }
 const button = (P, k, v) => P.p.getByRole('button', { name: P.t(k, v), exact: true });
+/** With the two hours it puts there under it (WCW-252). */
+const planIt = (P) => P.p.getByRole('button', { name: P.t('Plan it: add to my calendar') });
 const text = (P, k, v) => P.p.getByText(P.t(k, v), { exact: true });
 const h1 = (P) => P.p.locator('h1').innerText();
 const cells = (P) => P.p.locator('button.ft-cell');
@@ -182,6 +184,8 @@ async function none(b) {
   await text(S, 'Sent just now.').waitFor();
 
   // Next week: your own times come along by weekday and are looked at before anything is sent.
+  // As if Tuesday had never been added here: this phone leads his older answer to the changed one (WCW-252).
+  await p.evaluate(() => localStorage.removeItem('wcw-together-made'));
   await p.goto(link.replace(/#.*/, '#') + (await (async () => { const Z = await phone(b); await answer(Z, link, 'Sam', [9, 18]); const u = await linkBox(Z).inputValue(); await Z.ctx.close(); return u.split('#')[1]; })()));
   await button(S, 'Compare next week').waitFor();
   await p.evaluate(() => { window.__shared = []; });
@@ -398,7 +402,7 @@ async function pair(b) {
   await answer(R, first, 'Robin', [14]);
   await A.p.goto(sams);
   await A.p.getByTestId('best-bet').waitFor();
-  await Promise.all([A.p.waitForEvent('download'), button(A, 'Plan it: add to my calendar').click()]);
+  await Promise.all([A.p.waitForEvent('download'), planIt(A).click()]);
   await A.p.getByText(/^Added\./).waitFor();
   await A.p.goto(await linkBox(R).inputValue());
   await A.p.waitForFunction(() => /Robin/.test(document.querySelector('.ft-kicker').textContent));
@@ -409,8 +413,8 @@ async function pair(b) {
   await button(S, 'Send it back').click();
   await text(S, 'Sent just now.').waitFor();
   await S.p.goto(first);
-  await S.p.waitForFunction(() => /Ana/.test(document.querySelector('h1').textContent));
-  ok(await h1(S) === 'Ana wants to know when you’re both free', 'and once it went back: the question, not the sender’s screen');
+  await S.p.getByTestId('best-bet').waitFor();
+  ok(/together/.test(await h1(S)) && /Sam/.test(await S.p.locator('.ft-kicker').first().innerText()), `and once it went back: still the answer and the result, not the questions (${await h1(S)}) (WCW-252)`);
   for (const P of [A, S, R]) await quietEnd(P);
 }
 
@@ -454,7 +458,7 @@ async function last(b) {
   await Q.p.goto(link);
   await Q.p.locator('.ft-form').getByRole('button', { name: /Evenings/ }).first().click();
   await Q.p.reload();
-  await button(Q, 'Pick exact days instead').waitFor();
+  await Q.p.getByRole('button', { name: /^Check the \d+ times you marked/ }).waitFor();
   ok(await Q.p.locator('.ft-form [aria-pressed="true"]').count() === 1, 'a quick answer comes back as one');
 
   // A first week is there after a reload, and still a first one.
@@ -566,8 +570,8 @@ async function owed(b) {
   await button(T, 'Send it back').click();
   await text(T, 'Sent just now.').waitFor();
   await reopen(T, first);
-  await button(T, 'Pick exact days instead').waitFor();
-  ok(!(await T.p.getByText(/can’t see this until/).count()), 'once that one went, nobody is waiting for the earlier one');
+  await T.p.getByTestId('best-bet').waitFor();
+  ok(await names(T) === 'Ana,Ben,Tom' && !(await button(T, 'Send it back').count()) && !(await T.p.getByText(/can’t see this until/).count()), 'once that one went, nobody is waiting for the earlier one');
 
   // Put right on another link: the answer still waiting under the old name is theirs all the same.
   const N = await phone(b, { share: true });
@@ -670,7 +674,7 @@ async function small(b) {
   const M = await phone(b, { when: at(31, '23:20') });
   await answer(M, night, 'Sam', [3]);
   const best = await said(M.p.getByTestId('best-bet'));
-  ok(/Thu night/.test(best) && await M.p.getByTestId('best-until').innerText() === 'In 40 minutes', `tonight’s night isn’t tomorrow: ${best.slice(0, 40)}`);
+  ok(/Thu night/.test(best) && / · In 40 minutes$/.test(await M.p.getByTestId('best-until').innerText()), `tonight’s night isn’t tomorrow: ${best.slice(0, 40)}`);
   // Help names the button a copied link has, in every language as it is written there.
   const H = await phone(b, { runs: true });
   await H.p.goto(B + '/app');
@@ -759,7 +763,7 @@ async function polls(b) {
   await ask.waitFor();
   ok(/There’s already a plan then: Cinema, 19:00–21:00\./.test(await said(ask)) && !/voted/.test(await said(ask)), 'both voted for Wednesday, but there is a film then: it says so');
   await ask.getByRole('button', { name: 'Close poll' }).click();
-  await when.getByRole('button', { name: 'Add to calendar' }).waitFor();
+  await when.getByRole('button', { name: 'Save to your calendar app' }).waitFor();
   ok((await state(P)).events === 'Cinema,Dinner', 'closing it anyway makes the plan');
   await when.getByRole('button', { name: 'More for “Dinner?”' }).click();
   await p.getByRole('menu').getByRole('menuitem', { name: /Open/ }).click();
@@ -767,7 +771,7 @@ async function polls(b) {
   const gone = await state(P);
   ok(gone.events === 'Cinema' && !gone.polls.when.confirmedOptionId && !gone.polls.when.eventId, 'opened again: the plan it made is gone, the film isn’t');
   await undo.click();
-  await when.getByRole('button', { name: 'Add to calendar' }).waitFor();
+  await when.getByRole('button', { name: 'Save to your calendar app' }).waitFor();
   const back = await state(P);
   ok(back.events === 'Cinema,Dinner' && back.polls.when.confirmedOptionId === 'd1', 'Undo brings back both');
   await quietEnd(P);

@@ -20,7 +20,7 @@ import { glyph } from "./glyph";
 import { metaLine } from "./MetaLine";
 import { hueFor, type Hue } from "./spaceHue";
 import { atLocal, fmtDayShort, fmtFarDate, fmtTime, todayISO } from "@/lib/dates";
-import { downloadReminderIcs } from "@/lib/calendarFile";
+import { downloadReminderIcs, savedCopy } from "@/lib/calendarFile";
 import { remindOf, resting, snoozeTo } from "@/lib/domain/remind";
 import { lookOf, upText } from "@/lib/remindText";
 import { isRepeat } from "@/lib/domain/repeat";
@@ -102,11 +102,12 @@ export function SpaceFilter({ s, includeAll = true }: { s: State; includeAll?: b
 export function useUndoToast() {
   const showToast = useToast();
   return useCallback(
-    (message: ReactNode, undo?: () => void) => {
+    (message: ReactNode, undo?: () => void, /** one more thing to do about it, after Undo */ also?: { label: string; /** What a screen reader says, where the word alone is not enough. */ said?: string; onClick: () => void }) => {
+      const back = undo && <Button label={tr("Undo")} variant="ghost" size="md" onClick={() => { undo(); dismiss(); }} />;
       const dismiss = showToast({
         body: message,
         uniqueID: "undo",
-        endContent: undo ? <Button label={tr("Undo")} variant="ghost" size="md" onClick={() => { undo(); dismiss(); }} /> : undefined,
+        endContent: also ? <HStack gap={1}>{back}<Button label={also.label} aria-label={also.said} variant="ghost" size="md" onClick={also.onClick} /></HStack> : back,
       });
       return dismiss;
     },
@@ -197,6 +198,7 @@ function useTaskVerbs() {
 export function useTaskMenu() {
   const add = useAdd();
   const { finish, remove, take, snooze } = useTaskVerbs();
+  const undoToast = useUndoToast();
   const actionsFor = (id: string): ItemAction[] => {
     const s = getState();
     const t = s.tasks.find((x) => x.id === id);
@@ -214,7 +216,7 @@ export function useTaskMenu() {
       ...(remind && !t.done ? [
         ...(snoozeTo(t, today) ? [{ id: "later", label: tr("Remind me in a week"), icon: "clock" as const, onSelect: () => snooze(t.id) }] : []),
         { id: "plan", label: tr("Make it a plan"), icon: "calendar" as const, onSelect: () => add("event", { title: t.title, spaceId: t.spaceId, ...(t.due && t.due >= today ? { date: t.due } : {}) }) },
-        ...(t.due ? [{ id: "ics", label: tr("Save to your calendar app"), icon: "download" as const, onSelect: () => downloadReminderIcs(t) }] : []),
+        ...(t.due ? [{ id: "ics", label: tr("Save to your calendar app"), icon: "download" as const, onSelect: () => { downloadReminderIcs(t); undoToast(savedCopy()); } }] : []),
       ] : []),
       ...(shared && !t.done && !d.private && t.assignee !== ME ? [{ id: "take", label: tr("I’ll do it"), icon: "users" as const, onSelect: () => take(t.id) }] : []),
       { id: "delete", label: tr("Delete"), icon: "trash", isDestructive: true, onSelect: () => remove(t.id) },

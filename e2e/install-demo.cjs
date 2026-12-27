@@ -1,5 +1,5 @@
-// Home Screen install, played (WCW-131, moved by WCW-156, WCW-205): on a Free Together result
-// with an overlap, a closed "Put it on your phone" row; on an iPhone it plays Share → Add to Home
+// Home Screen install, played (WCW-131, moved by WCW-156, WCW-205, WCW-252): on a Free Together result
+// with an overlap that was kept on this phone, a closed "Put it on your phone" row; on an iPhone it plays Share → Add to Home
 // Screen → Add, ticks each step, lands on the Home Screen; taps jump or step on; Android
 // gets only its own steps; reduced motion shows still pictures; nothing overflows at 320 px.
 //   BASE_URL=http://localhost:3000 node e2e/install-demo.cjs
@@ -31,6 +31,13 @@ const SHOTS = process.env.SCREENSHOT_DIR;
     for (const i of EVENINGS) await pg.locator('button.ft-cell').nth(i).click();
     await pg.getByRole('button', { name: 'Show our overlap' }).click();
     await pg.getByTestId('best-bet').waitFor();
+    // WCW-252: an icon that opens an empty app is no offer. The row comes once the week is kept here.
+    if (await pg.locator('details.ft-install').count()) throw new Error('FAIL: install row shown before anything is on this phone');
+    const result = pg.url();
+    await pg.getByRole('button', { name: /^Keep it in/ }).click();
+    await pg.waitForURL(/\/app\/find-time/);
+    await pg.goto(result);
+    await pg.getByTestId('best-bet').waitFor();
   };
 
   const land = await (await b.newContext({ ...devices['iPhone 13'] })).newPage();
@@ -43,7 +50,7 @@ const SHOTS = process.env.SCREENSHOT_DIR;
   p.on('pageerror', (e) => errors.push(e.message));
   await makeLink(p);
   const box = p.locator('details.ft-install');
-  ok(await box.count() === 1 && !(await box.evaluate((d) => d.open)), 'with an overlap on screen: one closed "Put it on your phone" row');
+  ok(await box.count() === 1 && !(await box.evaluate((d) => d.open)), 'with a kept overlap on screen: one closed "Put it on your phone" row');
   await box.locator('summary').click();
   const demo = box.locator('.idm');
   await demo.scrollIntoViewIfNeeded();

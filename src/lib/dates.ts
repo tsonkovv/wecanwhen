@@ -134,6 +134,11 @@ export const fmtTimeRange = (a: number, b: number, short = false) => {
 };
 export const fmtDayShort = (ms: number) =>
   new Intl.DateTimeFormat(L(), { weekday: "short", day: "numeric", month: "short" }).format(ms);
+/** A time that runs past the night it starts in, so that its last hour alone reads like tonight's (WCW-252). */
+export const isPastNight = (a: number, b: number) => isoFromMs(a - 6 * 3_600_000) !== isoFromMs(b - 6 * 3_600_000 - 1);
+/** "Sun 22:00": an hour on another day, with the date once a weekday could be two. */
+export const fmtDayTime = (ms: number, from: number) =>
+  `${ms - from < 6 * 86_400_000 ? fmtWeekdayShort(isoFromMs(ms)) : fmtDayShort(ms)} ${fmtTime(ms)}`.replace(/ /g, "\u00a0");
 export const fmtDateLong = (iso: string) =>
   new Intl.DateTimeFormat(L(), { weekday: "long", day: "numeric", month: "long" }).format(parseISODate(iso));
 /** "Wednesday 23 Dec": a day as a title, short enough to share its line with a button (WCW-220). */
@@ -151,6 +156,9 @@ export const fmtDateShort = (iso: string) =>
 /** "14 Mar", and "14 Mar 2028" when it isn't this year: a date months or years away (WCW-224). */
 export const fmtFarDate = (iso: string, today: string) =>
   new Intl.DateTimeFormat(L(), { day: "numeric", month: "short", ...(iso.slice(0, 4) === today.slice(0, 4) ? {} : { year: "numeric" }) }).format(parseISODate(iso));
+/** "31 March 2027": a date where the year matters, like the end of an offer. */
+export const fmtDateWithYear = (iso: string) =>
+  new Intl.DateTimeFormat(L(), { day: "numeric", month: "long", year: "numeric" }).format(parseISODate(iso));
 /** "Sat": a day within the coming week. */
 export const fmtWeekdayShort = (iso: string) =>
   new Intl.DateTimeFormat(L(), { weekday: "short" }).format(parseISODate(iso));

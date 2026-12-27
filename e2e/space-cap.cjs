@@ -75,6 +75,7 @@ const T = {
     if (pth === '/rest/v1/rpc/count_pro_step') { counted.push(JSON.parse(r.postData()).p_step); return json(route, null); }
     if (pth === '/rest/v1/rpc/count_together_step') { steps.push(JSON.parse(r.postData()).p_step); return json(route, null); }
     if (pth === '/rest/v1/rpc/space_billing_status') { const id = JSON.parse(r.postData() || '{}').p_space; return json(route, { space_id: id, pro: !!states[id]?.paid_pro, member_cap: 4, seats_used: 2, is_sponsor: false, subscription: null }); }
+    if (pth === '/rest/v1/rpc/billing_founding_status') return json(route, { ends: '2027-03-31', annual_sold: 0, annual_cap: 1000, annual_open: true, lifetime_sold: 0, lifetime_cap: 300, lifetime_open: true, lifetime_early_cap: 100 });
     if (pth.startsWith('/rest/v1/rpc/')) return json(route, null);
     if (pth.startsWith('/rest/v1/')) {
       const table = pth.split('/').pop();
@@ -131,7 +132,7 @@ const T = {
   await s.waitFor({ timeout: 8000 });
   ok(true, 'space_cap: the sheet opens');
   ok(await s.locator('.pm-day').count() === 0 && await s.getByRole('button', { name: /free day/ }).count() === 0, 'no trial offer: only paid Pro stops a space counting');
-  ok(await s.getByText(/\/ (year|rok)/).count() > 0, 'price per year on the sheet');
+  ok(await s.getByText(/(39[.,]99|799)\D{0,3}\/ (year|rok)/).count() > 0, 'the price of a year today is on the sheet, the same as on the Pro page');
   ok(await s.getByText(T.join).isVisible(), 'says joining is always free');
   const group = s.getByRole('radiogroup', { name: T.which });
   ok(await group.getByRole('radio').count() === 2, 'pick which space gets Pro: Home and Family');

@@ -281,6 +281,91 @@ describe("keep a Free Together result as a space (WCW-032)", () => {
     expect(s.spaces).toHaveLength(2);
     expect(s.spaces.find((x) => x.id === id)!.members.map((m) => m.name)).toEqual(["Me Myself", "Sam"]);
   });
+
+  it("keeps a later week with the same people in the space they have, however often (WCW-252)", async () => {
+    const { actions, getState, spaceOfLink } = await import("./store");
+    const evenings = (names: [string, string], free: number[], start: string) => ({ v: 1 as const, week: start, people: names.map((name) => ({ name, free: week(free) })) });
+    const id = actions.importTogether(evenings(["Alex", "Sam"], [2], "2027-05-10"), 1);
+    const other = actions.createSpace("Trip", "travel", ["Kim"]);
+    // Two spaces of one's own is all that Free has: the same people don't need a third.
+    for (const start of ["2027-05-10", "2027-05-12", "2027-05-17"]) expect(actions.importTogether(evenings(["Sam", " alex "], [6], start), 0)).toBe(id);
+    const s = getState();
+    expect(s.activeSpaceId).toBe(id);
+    expect(s.spaces.filter((x) => x.kind !== "personal").map((x) => x.name)).toEqual(["Sam & Alex", "Trip"]);
+    const free = s.availability.filter((a) => a.spaceId === id && a.status === "free").map((a) => `${a.memberId === "me"} ${new Date(a.start).getDate()}`).sort();
+    expect(free).toEqual(["false 11", "false 13", "false 18", "true 11", "true 13", "true 18"]);
+    expect(spaceOfLink(s, evenings(["Sam", "Kim"], [2], "2027-05-10"), 0)?.id).toBe(other);
+    expect(spaceOfLink(s, evenings(["Sam", "Robin"], [2], "2027-05-10"), 0)).toBeUndefined();
+    // Two that match: the one that is open.
+    const twin = structuredClone(s.spaces.find((x) => x.id === id)!);
+    expect(spaceOfLink({ ...s, spaces: [...s.spaces, { ...twin, id: "twin" }], activeSpaceId: "twin" }, evenings(["Sam", "Alex"], [2], "2027-05-10"), 0)?.id).toBe("twin");
+  });
+
+  it("never writes for somebody who has joined (WCW-252)", async () => {
+    const { actions, getState, putState, ME } = await import("./store").then((m) => ({ ...m, putState: m.replaceState }));
+    const id = actions.importTogether(t, 1);
+    const s = getState(), alex = s.spaces.find((x) => x.id === id)!.members.find((m) => m.id !== ME)!.id;
+    const theirs = [{ id: "own", spaceId: id, memberId: alex, start: Date.UTC(2027, 4, 11, 16), end: Date.UTC(2027, 4, 11, 20), status: "free" as const }];
+    putState({ ...s, spaces: s.spaces.map((x) => (x.id === id ? { ...x, members: x.members.map((m) => ({ ...m, account: true })) } : x)), availability: [...s.availability.filter((a) => a.memberId === ME), ...theirs] });
+    expect(actions.importTogether({ ...t, people: [{ name: "Alex", free: week([10]) }, { name: "Sam", free: week([10]) }] }, 1)).toBe(id);
+    const now = getState().availability;
+    expect(now.filter((a) => a.memberId === alex)).toEqual(theirs);
+    expect(now.filter((a) => a.memberId === ME && a.status === "free")).toHaveLength(1);
+  });
+
+  const eve = (names: string[], start: string, ...free: number[][]) => ({ v: 1 as const, week: start, people: names.map((name, i) => ({ name, free: week(free[i] ?? free[0]) })) });
+  const freeIn = (s: import("./store").State, id: string, who: (m: string) => boolean) =>
+    s.availability.filter((a) => a.spaceId === id && a.status === "free" && who(a.memberId)).map((a) => new Date(a.start).getDate()).sort((a, b) => a - b);
+
+  it("an earlier version of a week never takes the place of the one kept after it (WCW-252)", async () => {
+    const { actions, getState, keptAs, ME } = await import("./store");
+    const { encodeTogether } = await import("./domain/together");
+    const { noteMade, noteOpened, noteWent } = await import("./togetherSent");
+    const first = eve(["Ana", "Sam"], "2027-05-10", [2, 10], [2, 10]), changed = eve(["Ana", "Sam"], "2027-05-10", [10], [2, 10]);
+    noteMade(encodeTogether(first), encodeTogether({ ...first, people: [first.people[0]] }), { me: "Sam" });
+    noteWent(encodeTogether(first), "shared");
+    noteOpened(changed, encodeTogether(changed));
+    const id = actions.importTogether(changed, 1);
+    expect([keptAs(getState(), changed, 1), keptAs(getState(), first, 1)]).toEqual(["kept", "later"]);
+    actions.setActiveSpace(null);
+    expect(actions.importTogether(first, 1)).toBe(id);
+    expect(freeIn(getState(), id, (m) => m !== ME)).toEqual([12]);
+    expect(getState().activeSpaceId).toBe(id);
+    // The days after it are another matter, and so is the same week in a new space.
+    const next = eve(["Ana", "Sam"], "2027-05-17", [2]);
+    expect(keptAs(getState(), next, 1)).toBeNull();
+    actions.importTogether(next, 1);
+    expect([keptAs(getState(), changed, 1), keptAs(getState(), next, 1)]).toEqual(["kept", "kept"]);
+    actions.deleteSpace(id);
+    expect(keptAs(getState(), first, 1)).toBeNull();
+    const anew = actions.importTogether(first, 1);
+    expect(freeIn(getState(), anew, (m) => m !== ME)).toEqual([10, 12]);
+  });
+
+  it("goes into the space they have joined, not into a copy nobody else sees (WCW-252)", async () => {
+    const { actions, getState, replaceState, spaceOfLink } = await import("./store");
+    const link = eve(["Ana", "Sam"], "2027-05-10", [2]);
+    const copy = actions.importTogether(link, 1);
+    const s = getState(), own = s.spaces.find((x) => x.id === copy)!;
+    const joined = { ...own, id: "joined", name: "Ana & Sam", owner: "ana", members: own.members.map((m) => (m.name === "Ana" ? { ...m, id: "ana", account: true } : m)) };
+    replaceState({ ...s, spaces: [...s.spaces, joined] });
+    for (const open of [null, copy, "joined"]) expect(spaceOfLink({ ...getState(), activeSpaceId: open }, link, 1)?.id).toBe("joined");
+    actions.setActiveSpace(null);
+    expect(actions.importTogether(eve(["Ana", "Sam"], "2027-05-17", [2]), 1)).toBe("joined");
+    expect(getState().activeSpaceId).toBe("joined");
+  });
+
+  it("says before the tap that a week can't be kept, and why (WCW-252)", async () => {
+    const { actions, keepBlock, getState, spaceCapText } = await import("./store");
+    const five = eve(["Ana", "Sam", "Kim", "Leo", "Mia"], "2027-05-10", [2]);
+    for (const me of [-1, 0]) expect(keepBlock(getState(), five, me)).toMatchObject({ text: expect.stringMatching(/holds up to 4 people and this week has 5/) });
+    actions.importTogether(eve(["Ana", "Sam"], "2027-05-10", [2]), 0);
+    expect(keepBlock(getState(), eve(["Ana", "Lee"], "2027-05-10", [2]), 0)).toBeNull();
+    actions.importTogether(eve(["Ana", "Kim"], "2027-05-10", [2]), 0);
+    for (const me of [-1, 0]) expect(keepBlock(getState(), eve(["Ana", "Lee"], "2027-05-10", [2]), me)).toEqual({ text: spaceCapText(), spaces: true });
+    // The people of a space that is there have room.
+    for (const me of [-1, 0]) expect(keepBlock(getState(), eve(["Ana", "Sam"], "2027-05-17", [2]), me)).toBeNull();
+  });
 });
 
 describe("people per space follow Pro (WCW-010, WCW-D71)", () => {

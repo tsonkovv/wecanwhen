@@ -40,7 +40,7 @@ export const HELP: HelpArticle[] = [
     id: "rota-paint",
     topic: "rota",
     q: msg("How do I put in my shifts?"),
-    a: msg("Open Calendar and tap Paint my days. Paint your shifts on the month in a few taps, or use Repeat a rota to fill the next 4 weeks from a pattern like 4 on 4 off. Only free or busy is shared with your space, never what the shift is."),
+    a: msg("Open Calendar and tap Paint my days. Paint your shifts on the month in a few taps, or use Common rotas to fill the next 4 weeks from a pattern like 4 on 4 off. Only free or busy is shared with your space, never what the shift is."),
     words: msg("rota shift pattern work nights calendar paint"),
     link: { href: "/app/paint", label: msg("Paint my days") },
   },

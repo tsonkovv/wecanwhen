@@ -27,6 +27,7 @@ import { TimeInput } from "@astryxdesign/core/TimeInput";
 import { ToggleButton } from "@astryxdesign/core/ToggleButton";
 import { VStack } from "@astryxdesign/core/VStack";
 import { glyph } from "@/components/ui/glyph";
+import { useToast } from "@/components/ui/toast";
 import { asDate, asTime } from "@/components/ui/dateTypes";
 import { defaultSpaceId } from "@/components/app/SpaceSwitcher";
 import { addDays, atLocal, clockFormat, endsTooEarly, fmtDateShort, fmtDayShort, fmtWeekdayShort, fmtTime, hhmmFromMs, intervalFrom, isoFromMs, movedPlan, todayISO } from "@/lib/dates";
@@ -41,12 +42,15 @@ import { clean, DEFAULT_MINS, LENGTHS, LIMITS, TASK_KINDS, type TaskKind } from 
 import { taskKindText } from "@/lib/kindText";
 import { useCanAddDetails } from "@/lib/taskPro";
 import { useSpacePro } from "@/lib/todayPro";
-import { downloadPlanIcs } from "@/lib/calendarFile";
+import { downloadPlanIcs, savedCopy } from "@/lib/calendarFile";
 import { KIND_ICON } from "./kinds";
 import { BookedNote } from "./BookedNote";
 import { BuyAgain } from "./BuyAgain";
 import { Form } from "./Form";
-import { plansDuring } from "@/lib/plan";
+import { ideaFor, ideaUsed } from "@/lib/keptIdea";
+import { pollAdded } from "@/lib/nudge";
+import { busyDuring, plansDuring } from "@/lib/plan";
+import { addPlan, answersAt, changePlan } from "@/lib/savePlan";
 import { ReminderForm } from "@/components/app/remind/ReminderForm";
 import { ChipRow, ChipStrip, IdeaRows, QtyPicker, SpaceChoice } from "./Chips";
 import { CategoryRow } from "./CategoryRow";
@@ -64,6 +68,7 @@ import { PlanCostForm, planSplit, TurnHint } from "@/components/app/costs/PlanCo
 import { MiniReceipt } from "@/components/app/costs/MiniReceipt";
 import { haptic, weekStartDay } from "@/lib/prefs";
 import { formatLocale, msg, tr, trc, trn } from "@/lib/i18n";
+import { spaceLabel } from "@/lib/spaceName";
 import { repeatText } from "@/lib/repeatText";
 
 /** "45 min", "1 h 30 min" in the app language. */
@@ -73,7 +78,7 @@ const lengthText = (mins: number) => {
 };
 
 export type AddKind = "event" | "task" | "shopping" | "poll" | "expense" | "note" | "reminder";
-export type Added = { message: string; href: string; undo?: () => void; celebrate?: boolean; /** The new item's id, when saving takes you to its list (WCW-216). */ landOn?: string; /** A cost that is split: its receipt can be shared from the message (WCW-228). */ receipt?: string; /** Saved with "Add and share the receipt": it opens right away (WCW-244). */ share?: boolean };
+export type Added = { message: string; href: string; undo?: () => void; celebrate?: boolean; /** The new item's id, when saving takes you to its list (WCW-216). */ landOn?: string; /** A cost that is split: its receipt can be shared from the message (WCW-228). */ receipt?: string; /** Saved with "Add and share the receipt": it opens right away (WCW-244). */ share?: boolean; /** A plan at another time: the others said yes to the old one, so the message offers to tell them (WCW-252). */ moved?: string };
 export type AddOptions = {
   date?: string;
   spaceId?: string;
@@ -162,10 +167,12 @@ function EventForm({ s, opts, onDone }: FormProps) {
   const [spaceId, setSpaceId] = useState(editing?.spaceId ?? opts.spaceId ?? defaultSpaceId(s));
   // A free stretch picked on Today (WCW-066) arrives as a day, a from and a to: kept as picks. Today itself is
   // only where the form starts: a time typed there that has passed still means tomorrow, as with + (WCW-251).
-  const [line, setLine] = useState(editing?.title ?? opts.title ?? "");
+  // One that comes from a week kept from a link knows what it is for (WCW-252).
+  const [idea] = useState(() => (opts.fromOverlap && !opts.title ? ideaFor(spaceId) : ""));
+  const [line, setLine] = useState(editing?.title ?? opts.title ?? idea);
   const [pick, setPick] = useState<Pick>(() => editing
     ? { date: isoFromMs(editing.start), ...(editing.allDay ? { allDay: true } : { from: hhmmFromMs(editing.start), to: hhmmFromMs(editing.end), allDay: false }) }
-    : { date: opts.date === today ? undefined : opts.date, ...(opts.from && opts.to ? { from: opts.from, to: opts.to } : {}) });
+    : { date: opts.date === today && !idea ? undefined : opts.date, ...(opts.from && opts.to ? { from: opts.from, to: opts.to } : {}) });
   const [err, setErr] = useState("");
   const parsed = useMemo(() => parseQuickPlan(line, today, now), [line, today, now]);
   const q: QuickPlan = editing ? { title: line, spans: [] } : parsed;
@@ -186,12 +193,12 @@ function EventForm({ s, opts, onDone }: FormProps) {
   const moved = useMemo(() => (allDay || oneDay || !editing || editing.allDay ? undefined : movedPlan(editing, date, from, to)), [allDay, oneDay, editing, date, from, to]);
   const days = moved && moved.end - moved.start >= 24 * 3_600_000 ? moved : undefined;
   const early = !allDay && !moved && endsTooEarly(from, to);
-  // What is in the calendar at that time already (WCW-247). Nothing to say while the end is before the start.
+  // What is in the calendar at that time already (WCW-247), and who is busy then (WCW-252). Nothing to say while the end is before the start.
   const over = useMemo(() => {
-    if (allDay || early) return [];
+    if (allDay || early) return { plans: [], busy: [] };
     const iv = moved ?? intervalFrom(date, from, to);
-    return plansDuring(s, spaceId, iv.start, iv.end, opts.eventId);
-  }, [s, spaceId, date, from, to, allDay, early, moved, opts.eventId]);
+    return { plans: plansDuring(s, spaceId, iv.start, iv.end, opts.eventId), busy: busyDuring(s, spaceId, iv.start, iv.end, editing && answersAt(editing, iv)) };
+  }, [s, spaceId, date, from, to, allDay, early, moved, opts.eventId, editing]);
 
   const type = (v: string) => {
     const next = editing ? q : parseQuickPlan(v, today, now);
@@ -216,19 +223,21 @@ function EventForm({ s, opts, onDone }: FormProps) {
 
   return (
     <Form
-      submit={over.length ? (editing ? tr("Save anyway") : tr("Add anyway")) : editing ? tr("Save") : tr("Add plan")}
+      submit={over.plans.length || over.busy.length ? (editing ? tr("Save anyway") : tr("Add anyway")) : editing ? tr("Save") : tr("Add plan")}
       onSubmit={() => {
         if (!title) return setErr(line.trim() ? tr("Add what the plan is, like “Dinner”.") : tr("Give the plan a name."));
         if (early) return setErr(tr("End after it starts (or before 06:00 for overnight)."));
         const iv = allDay ? intervalFrom(date, "00:00", "00:00") : moved ?? intervalFrom(date, from, to);
         const t = title.charAt(0).toUpperCase() + title.slice(1);
         if (editing) {
-          // Same plan, same id: who's in and where it came from stay with it.
-          actions.put("events", { ...editing, title: t, allDay, ...iv });
-          return onDone({ message: tr("Saved “{title}”", { title: t }), href: `/app/calendar?date=${date}`, undo: () => actions.put("events", editing) });
+          // Same plan, same id: where it came from stays with it, and who's in too while its time does.
+          const { moved: isMoved, undo } = changePlan(editing, { ...editing, title: t, allDay, ...iv });
+          const isShared = (spaceById(s, spaceId)?.members.length ?? 0) > 1;
+          return onDone({ message: tr("Saved “{title}”", { title: t }), href: `/app/calendar?date=${date}`, undo, moved: isMoved && isShared ? editing.id : undefined });
         }
-        const id = actions.addEvent({ spaceId, title: t, allDay, ...iv });
+        const id = addPlan({ spaceId, title: t, allDay, ...iv });
         if (opts.fromOverlap) countStep("plan_from_overlap");
+        ideaUsed(spaceId);
         notifyMoment("plan");
         onDone({ message: tr("“{title}” is in the calendar", { title: t }), href: `/app/calendar?date=${date}`, undo: () => actions.deleteEvent(id), celebrate: true });
       }}
@@ -286,7 +295,7 @@ function EventForm({ s, opts, onDone }: FormProps) {
         )}
         {days && <Text color="secondary" hasTabularNumbers data-testid="plan-days">{`${fmtDayShort(days.start)} ${fmtTime(days.start)} – ${fmtDayShort(days.end)} ${fmtTime(days.end)}`}</Text>}
       </VStack>
-      <BookedNote plans={over} />
+      <BookedNote s={s} {...over} />
     </Form>
   );
 }
@@ -296,6 +305,7 @@ function TaskForm({ s, opts, onDone }: FormProps) {
   const d = editing ? clean(editing as unknown as Record<string, unknown> & { due?: string }) : {};
   const [spaceId, setSpaceId] = useState(editing?.spaceId ?? opts.spaceId ?? defaultSpaceId(s));
   const labelOf = usePersonLabel(s);
+  const toast = useToast();
   const [{ today, now }] = useState(() => ({ today: todayISO(), now: hhmmFromMs(Date.now()) }));
   // A line handed in (a suggestion chip, "Bins every Tue Sam") fills in like a typed one.
   const [given] = useState(() => {
@@ -486,7 +496,7 @@ function TaskForm({ s, opts, onDone }: FormProps) {
             <TextInput label={tr("Where")} isOptional value={place} onChange={(v) => setPlace(v.slice(0, LIMITS.place))} placeholder={tr("Clinic, school, garage…")} />
             <TextArea label={tr("Notes")} isOptional rows={2} value={note} onChange={setNote} maxLength={LIMITS.note} placeholder={tr("Bring the vaccine card")} />
             {canHide && (
-              <Switch label={tr("Only me")} description={onlyMe ? tr("Nobody else in {space} can see it.", { space: sp?.name ?? "" }) : tr("Everyone in the space can see it.")} value={onlyMe} onChange={setOnlyMe} labelSpacing="spread" labelPosition="start" />
+              <Switch label={tr("Only me")} description={onlyMe ? tr("Nobody else in {space} can see it.", { space: sp ? spaceLabel(sp) : "" }) : tr("Everyone in the space can see it.")} value={onlyMe} onChange={setOnlyMe} labelSpacing="spread" labelPosition="start" />
             )}
           </VStack>
         </Collapsible>
@@ -505,7 +515,7 @@ function TaskForm({ s, opts, onDone }: FormProps) {
             <Icon icon={glyph("lock")} color="secondary" />
             <VStack gap={0.5}>
               <HStack gap={2} vAlign="center"><Text type="supporting" weight="medium">{tr("Vet, doctor and school visits")}</Text><Badge label="Pro" variant="purple" /></HStack>
-              <Text type="supporting" color="secondary">{tr("Add a time, place, notes and to-dos only you can see. Pro opens soon. Tasks and chores stay free.")}</Text>
+              <Text type="supporting" color="secondary">{tr("Add a time, a place and notes, or a to-do only you can see. Plain to-dos and chores stay free.")}</Text>
             </VStack>
           </HStack>
         </Card>
@@ -518,6 +528,7 @@ function TaskForm({ s, opts, onDone }: FormProps) {
           onClick={() => {
             const start = atLocal(due, time);
             downloadPlanIcs({ id: editing.id, title: title.trim() || editing.title, start, end: start + mins * 60_000, allDay: false, note: note.trim() || undefined, location: place.trim() || undefined });
+            toast({ body: savedCopy() });
           }}
         />
       )}
@@ -700,7 +711,7 @@ function PollForm({ s, opts, onDone }: FormProps) {
           }
           const id = actions.addPoll(spaceId, q, options.map((o) => ({ label: o.label })), deadline, hidden);
           notifyMoment("poll");
-          onDone({ message: hidden ? tr("Hidden poll added") : tr("Poll added. Everyone can vote now."), href: `/app/space?id=${spaceId}&tab=polls`, undo: () => actions.deletePoll(id) });
+          onDone({ message: hidden ? tr("Hidden poll added") : pollAdded(spaceById(getState(), spaceId)), href: `/app/space?id=${spaceId}&tab=polls`, undo: () => actions.deletePoll(id) });
         } catch (x) {
           setErr(x instanceof ActionError ? x.message : tr("Couldn’t save the poll."));
         }

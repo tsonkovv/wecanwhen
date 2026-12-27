@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { campaignOf, channelOrDirect, deviceOf, DEVICES, followsReader, FUNNEL_COUNT_ON, langOf, mediumOf, MEDIUMS, SEGMENT_LANGS, SEGMENT_STEPS, segmentRequest, tagsOf } from "./funnelCount";
+import { campaignOf, channelOrDirect, deviceOf, DEVICES, followsReader, FUNNEL_COUNT_ON, isVisit, langOf, mediumOf, MEDIUMS, SEGMENT_LANGS, SEGMENT_STEPS, segmentRequest, tagsOf } from "./funnelCount";
 import { CHANNELS } from "./channels";
 import { TOGETHER_STEPS } from "./togetherSteps";
 
@@ -67,4 +67,11 @@ describe("full-funnel segment counter (WCW-186)", () => {
     expect(channelOrDirect(null)).toBe("direct");
     expect(channelOrDirect("evil")).toBe("direct");
   });
+});
+
+describe("what a visit is (WCW-252)", () => {
+  it.each([
+    ["/", "", true], ["/cs", "", true], ["/t", "", true], ["/cs/t", "", true], ["/t", "#main", true], ["/apps-for-couples", "", true],
+    ["/app", "", false], ["/app/find-time", "", false], ["/t", "#2WyIyMDI2", false], ["/cs/t/", "#1WyIyMDI2", false],
+  ])("%s%s: %s", (path, hash, want) => expect(isVisit(path, hash)).toBe(want));
 });

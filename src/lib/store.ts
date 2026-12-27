@@ -8,6 +8,7 @@
 import { categoryKey, cleanCategories, cleanGoals, joinLines, type BudgetCategory, type NewLine, type SpendGoal } from "./domain/budget";
 import { forgetBuys, recordBuys } from "./buys";
 import { forgetSeen } from "./seenLists";
+import { DATA_KEY } from "./hasPlanner";
 import { forgetLog } from "./logDays";
 import { useSyncExternalStore } from "react";
 import type { AvailabilityStatus } from "./domain/availability";
@@ -20,11 +21,13 @@ import { isRepeat, nextAssignee, nextDue, type Repeat } from "./domain/repeat";
 import { remindOf, reopens, type Remind } from "./domain/remind";
 import { clean, type TaskDetails } from "./domain/taskDetails";
 import { recordError } from "./diagnostics";
-import { daysOf, type Together } from "./domain/together";
-import { personIntervals } from "./together";
+import { daysOf, encodeTogether, type Together } from "./domain/together";
+import { newerWeek } from "./together";
+import { keptLater, noteKept } from "./togetherSent";
 import { isProSpace } from "./proSpaces";
 import { hasPro } from "./pro";
 import { answer as answerRsvp, type Answer } from "./domain/whosIn";
+import { mayActFor } from "./domain/people";
 import { formatLocale, tr, trc } from "./i18n";
 import { latestFor, logActivity, trimActivity, type Activity, type ActivityAction, type Attribution } from "./domain/activity";
 import { applyPollEdit, undoPollEdit, type OptionDraft } from "./domain/pollEdit";
@@ -88,7 +91,7 @@ export interface State {
 /** userId: the signed-in account. me: this account's member row id in each cloud space. */
 export interface CloudLink { userId: string; me: Record<string, string> }
 
-const KEY = "wcw-data-v1";
+const KEY = DATA_KEY;
 
 /** Set once a currency was picked on this device (at setup or on You), so nothing changes it later (WCW-216). */
 const CURRENCY_CHOSEN = "wcw-currency-chosen";
@@ -377,6 +380,49 @@ const fullOnFreeText = (cap: number) =>
 /** Why a third shared space can't be made on Free (WCW-D71), and the free way out. */
 export const spaceCapText = () => tr("Free includes {n} shared spaces you own. Delete one or join others’ spaces instead.", { n: PLAN_LIMITS.free.ownedSharedSpaces });
 export const spaceById = (s: State, id: string | null | undefined) => s.spaces.find((x) => x.id === id);
+const named = (name: string) => name.trim().toLowerCase();
+/**
+ * The space a link's people have already. Without it every kept week made another "Sam & Alex". Of two, the one they
+ * have joined, not a copy from before that nobody else sees; else the open one (WCW-252).
+ */
+export function spaceOfLink(s: State, t: Together, meIndex: number): Space | undefined {
+  const all = (names: string[]) => names.map(named).sort().join("\n");
+  const others = all(t.people.filter((_, i) => i !== meIndex).map((p) => p.name));
+  const theirs = s.spaces.filter((x) => x.kind !== "personal" && all(x.members.filter((m) => m.id !== ME).map((m) => m.name)) === others);
+  const rank = (x: Space) => 2 * x.members.filter((m) => m.id !== ME && m.account).length + (x.id === s.activeSpaceId ? 1 : 0);
+  return theirs.sort((a, b) => rank(b) - rank(a))[0];
+}
+/** What a link's times change in that space, person by person. */
+function newerTimes(s: State, sp: Space, t: Together, meIndex: number) {
+  const rest = sp.members.filter((m) => m.id !== ME), days = daysOf(t);
+  const gone = new Set<string>(), add: Omit<AvailabilityEntry, "id">[] = [];
+  t.people.forEach((p, i) => {
+    const [m] = i === meIndex ? [{ id: ME, account: false }] : rest.splice(rest.findIndex((x) => named(x.name) === named(p.name)), 1);
+    // Whoever has joined marks their own times: what they once said on a link isn't written over those.
+    if (m.account) return;
+    const next = newerWeek(s.availability.filter((a) => a.spaceId === sp.id && a.memberId === m.id), days, p);
+    next.gone.forEach((id) => gone.add(id));
+    add.push(...next.add.map((iv) => ({ ...iv, spaceId: sp.id, memberId: m.id })));
+  });
+  return { gone, add };
+}
+/** Whether a link's times are in the space already, or a later version of them is: then there is nothing left to keep (WCW-252). */
+export function keptAs(s: State, t: Together, meIndex: number): "kept" | "later" | null {
+  const sp = spaceOfLink(s, t, meIndex);
+  if (!sp) return null;
+  if (keptLater(sp.id, encodeTogether(t))) return "later";
+  const { gone, add } = newerTimes(s, sp, t, meIndex);
+  return gone.size || add.length ? null : "kept";
+}
+/** Why a link's week can't be kept as a space, or null when it can; `spaces`: there would be room after a look at one's spaces (WCW-252). */
+export function keepBlock(s: State, t: Together, meIndex: number): { text: string; spaces?: true } | null {
+  // Until they say which one they are, any of them may be the one who has that space.
+  if (t.people.some((_, i) => (meIndex < 0 || i === meIndex) && spaceOfLink(s, t, i))) return null;
+  // The link itself takes up to 8 guests, who never count; a space you keep follows the Free sizes.
+  const cap = spaceMemberCap(s, null);
+  if (t.people.length > cap) return { text: tr("A Free space holds up to {cap} people and this week has {n}. Keep using the link with everyone, or start a space with fewer people.", { cap, n: t.people.length }) };
+  return s.profile.onboarded && !canCreateSharedSpace(ownedSharedCount(s)).allowed ? { text: spaceCapText(), spaces: true } : null;
+}
 /** The plan was made by closing this poll. The poll names one plan at most, and none once that was deleted and brought back; the plan always knows (WCW-251). */
 export const isPlanOf = (e: CalEvent, p: Poll) => e.id === p.eventId || e.fromPollId === p.id;
 /** Someone's drawn character key, or undefined for initials (WCW-107). */
@@ -440,6 +486,17 @@ function logShop(list: Activity[], items: ShopItem[], action: ActivityAction, at
   for (const x of items) out = logActivity(out, { id: uid(), spaceId: x.spaceId, list: "shopping", itemId: x.id, title: x.title, action, by: ME, at, ...(was && was !== x.title ? { was } : {}) });
   return out === list ? list : trimActivity(out, at);
 }
+
+/**
+ * The days, votes and answers of somebody who has joined are theirs alone, as on the server (WCW-D43).
+ * Written here they stayed on this phone and showed time together that isn't there, so no screen can (WCW-252).
+ */
+const mayWrite = (x: { spaceId: string; memberId: string }) => mayActFor(spaceById(get(), x.spaceId), x.memberId);
+/** Of these entries, the ones somebody else has to change on their own phone. */
+const theirs = (ids: Iterable<string>) => {
+  const asked = new Set(ids);
+  return new Set(get().availability.filter((a) => asked.has(a.id) && !mayWrite(a)).map((a) => a.id));
+};
 
 export type RestorableKey = "tasks" | "shopping" | "notes" | "events" | "expenses" | "polls" | "settlements";
 
@@ -506,31 +563,30 @@ export const actions = {
    * Keeps a Free Together result (WCW-032) as a shared space: everyone in the link
    * becomes a person in it and their week becomes their availability. `meIndex` is
    * the person who is using this device. Finishes onboarding if it hasn't happened.
+   * With the same people as in a space that exists, it goes into that one (WCW-252).
    */
   importTogether(t: Together, meIndex: number): string {
     const me = t.people[meIndex];
     if (!me) throw new ActionError(tr("Pick which one is you."));
-    // The link itself takes up to 8 guests, who never count; a space you keep follows the Free sizes.
-    const cap = spaceMemberCap(get(), null);
-    if (t.people.length > cap)
-      throw new ActionError(tr("A Free space holds up to {cap} people and this week has {n}. Keep using the link with everyone, or start a space with fewer people.", { cap, n: t.people.length }));
-    const others = t.people.filter((_, i) => i !== meIndex).map((p) => p.name);
-    const kind: SpaceKind = t.people.length === 2 ? "couple" : "friends";
-    const name = others.length === 1 ? `${me.name} & ${others[0]}` : "Free Together";
-    let spaceId: string;
-    if (!get().profile.onboarded) {
-      spaceId = actions.completeOnboarding(me.name, { name, kind, people: others });
-    } else {
-      spaceId = actions.createSpace(name, kind, others);
+    const people = [me, ...t.people.filter((_, i) => i !== meIndex)];
+    const others = people.slice(1).map((p) => p.name);
+    let spaceId = spaceOfLink(get(), t, meIndex)?.id;
+    if (!spaceId) {
+      const block = keepBlock(get(), t, meIndex);
+      if (block) throw new ActionError(block.text);
+      const kind: SpaceKind = t.people.length === 2 ? "couple" : "friends";
+      const name = others.length === 1 ? `${me.name} & ${others[0]}` : "Free Together";
+      if (!get().profile.onboarded) spaceId = actions.completeOnboarding(me.name, { name, kind, people: others });
+      else spaceId = actions.createSpace(name, kind, others);
     }
-    const sp = spaceById(get(), spaceId)!;
-    // completeOnboarding/createSpace keep the order: me first, then the others as given
-    const ids = [ME, ...sp.members.filter((m) => m.id !== ME).map((m) => m.id)];
-    const order = [meIndex, ...t.people.map((_, i) => i).filter((i) => i !== meIndex)];
-    const entries: AvailabilityEntry[] = order.flatMap((pi, k) =>
-      personIntervals(daysOf(t), t.people[pi]).map((iv) => ({ ...iv, id: uid(), spaceId, memberId: ids[k] })),
-    );
-    update((st) => ({ availability: [...st.availability, ...entries], activeSpaceId: spaceId }));
+    const code = encodeTogether(t);
+    // An older link never takes the place of what was kept after it.
+    if (keptLater(spaceId, code)) update(() => ({ activeSpaceId: spaceId }));
+    else {
+      const { gone, add } = newerTimes(get(), spaceById(get(), spaceId)!, t, meIndex);
+      update((st) => ({ availability: [...st.availability.filter((a) => !gone.has(a.id)), ...add.map((a) => ({ ...a, id: uid() }))], activeSpaceId: spaceId }));
+      noteKept(spaceId, code);
+    }
     return spaceId;
   },
   renameSpace(id: string, name: string) {
@@ -593,7 +649,7 @@ export const actions = {
   answerEvent(id: string, memberId: string, a: Answer | null) {
     update((s) => ({
       events: s.events.map((x) => {
-        if (x.id !== id) return x;
+        if (x.id !== id || !mayWrite({ spaceId: x.spaceId, memberId })) return x;
         const { rsvp: _old, ...rest } = x;
         void _old;
         const rsvp = answerRsvp(x.rsvp, memberId, a);
@@ -604,15 +660,16 @@ export const actions = {
 
   addAvailability(a: Omit<AvailabilityEntry, "id">) {
     // e.g. 02:00–03:00 on spring-forward night: those times don't happen that day (QA-05).
+    if (!mayWrite(a)) throw new ActionError(tr("Only {name} can mark these days", { name: memberName(get(), a.memberId) }));
     if (!(a.end > a.start)) throw new ActionError(tr("Those times don’t exist on this day because the clocks go forward. Pick another time."));
     update((s) => ({ availability: [...s.availability, { ...a, id: uid() }] }));
   },
   deleteAvailability(id: string) {
-    update((s) => ({ availability: s.availability.filter((x) => x.id !== id) }));
+    actions.deleteAvailabilityMany([id]);
   },
   /** Adds many free/busy entries in one change (repeat week, calendar import). Returns their ids, for Undo. */
   addAvailabilityMany(list: Omit<AvailabilityEntry, "id">[]): string[] {
-    const added = list.filter((a) => a.end > a.start).map((a) => ({ ...a, id: uid() }));
+    const added = list.filter((a) => a.end > a.start && mayWrite(a)).map((a) => ({ ...a, id: uid() }));
     if (added.length) update((s) => ({ availability: [...s.availability, ...added] }));
     return added.map((a) => a.id);
   },
@@ -621,14 +678,16 @@ export const actions = {
    * Entries that carry an id keep it, so Undo puts back exactly what was there.
    */
   swapAvailability(removeIds: string[], add: (Omit<AvailabilityEntry, "id"> & { id?: string })[]): string[] {
-    const gone = new Set(removeIds);
-    const added = add.filter((a) => a.end > a.start).map((a) => ({ ...a, id: a.id ?? uid() }));
+    const kept = theirs(removeIds);
+    const gone = new Set(removeIds.filter((id) => !kept.has(id)));
+    const added = add.filter((a) => a.end > a.start && mayWrite(a)).map((a) => ({ ...a, id: a.id ?? uid() }));
     if (gone.size || added.length) update((s) => ({ availability: [...s.availability.filter((x) => !gone.has(x.id)), ...added] }));
     return added.map((a) => a.id);
   },
   deleteAvailabilityMany(ids: string[]) {
-    const gone = new Set(ids);
-    update((s) => ({ availability: s.availability.filter((x) => !gone.has(x.id)) }));
+    const kept = theirs(ids);
+    const gone = new Set(ids.filter((id) => !kept.has(id)));
+    if (gone.size) update((s) => ({ availability: s.availability.filter((x) => !gone.has(x.id)) }));
   },
 
   addTask(spaceId: string, title: string, due?: string, assignee?: string, repeat?: Omit<Repeat, "start"> & { start?: string }, details: Omit<TaskDetails, "by"> = {}, remind?: Remind) {
@@ -849,7 +908,7 @@ export const actions = {
   toggleVote(pollId: string, optionId: string, memberId: string) {
     update((s) => ({
       polls: s.polls.map((p) =>
-        p.id !== pollId || p.confirmedOptionId
+        p.id !== pollId || p.confirmedOptionId || !mayWrite({ spaceId: p.spaceId, memberId })
           ? p
           : {
               ...p,
@@ -866,7 +925,9 @@ export const actions = {
     const p = s.polls.find((x) => x.id === pollId);
     const o = p?.options.find((x) => x.id === optionId);
     if (!p || !o || p.confirmedOptionId) return false;
-    const plan: CalEvent[] = o.start && o.end ? [{ id: uid(), spaceId: p.spaceId, title: p.question.replace(/\?$/, ""), start: o.start, end: o.end, allDay: false, fromPollId: p.id }] : [];
+    // Find time used to ask this for you, and it is no name for a plan (WCW-252).
+    const isUnnamed = [tr("When works for everyone?"), "When works for everyone?"].includes(p.question);
+    const plan: CalEvent[] = o.start && o.end ? [{ id: uid(), spaceId: p.spaceId, title: isUnnamed ? tr("Time together") : p.question.replace(/\?$/, ""), start: o.start, end: o.end, allDay: false, fromPollId: p.id }] : [];
     // A plan can be left from an earlier closing, when a phone opened the poll without hearing of it: this one takes its place (WCW-251).
     if (plan.length || s.events.some((e) => isPlanOf(e, p))) update((st) => ({ events: [...st.events.filter((e) => !isPlanOf(e, p)), ...plan] }));
     update((st) => ({ polls: st.polls.map((x) => (x.id === pollId ? { ...x, confirmedOptionId: optionId, eventId: plan[0]?.id } : x)) }));
@@ -918,6 +979,7 @@ export const actions = {
   suggestPollOption(pollId: string, label: string, voter: string, time?: { start: number; end: number }) {
     const p = get().polls.find((x) => x.id === pollId);
     if (!p) throw new ActionError(tr("This poll is gone."));
+    if (!mayWrite({ spaceId: p.spaceId, memberId: voter })) throw new ActionError(tr("Couldn’t add that."));
     const r = suggestOption(p, label, voter, uid, time);
     if (!r.ok) throw new ActionError(r.reason === "decided" ? tr("A decided poll can’t be changed.") : r.reason === "full" ? tr("This poll has all the answers it can take.") : tr("Type an answer."));
     update((s) => ({ polls: s.polls.map((x) => (x.id === pollId ? r.poll : x)) }));

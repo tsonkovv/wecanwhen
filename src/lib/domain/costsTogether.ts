@@ -88,20 +88,26 @@ export const BUDGETS: Record<Currency, readonly [number, number, number]> = { CZ
 
 const hourOf = (ms: number) => new Date(ms).getHours() + new Date(ms).getMinutes() / 60;
 
+/** The day part ends at 18:00; an evening idea needs an hour of its own after 17:00. */
+const HOURS_OF: Record<Exclude<When, "any">, readonly [number, number]> = { morning: [7, 11], day: [8, 18], evening: [17, 24] };
+
+/** The part of a free time an idea can happen in: breakfast isn't planned for the evening of it (WCW-252). Empty when `end` isn't after `start`. */
+export function hoursFor(when: When, w: { start: number; end: number }): { start: number; end: number } {
+  if (when === "any") return w;
+  const [lo, hi] = HOURS_OF[when], from = hourOf(w.start);
+  const at = (h: number) => w.start + (h - from) * 3_600_000;
+  return { start: Math.max(w.start, at(lo)), end: Math.min(w.end, at(hi)) };
+}
+
 /**
  * Ideas that fit both the free stretch and the money for `people`, the fullest use of the budget first
  * (free ones first when the budget is nothing). `capFor2` is a price for two and grows with the group.
  */
 export function affordable(w: { start: number; end: number }, capFor2: number, currency: Currency, people: number, max = 4): (PlanIdea & { price: number })[] {
-  const hours = (w.end - w.start) / 3_600_000;
-  const from = hourOf(w.start);
   const n = Math.max(1, people);
-  // The day part ends at 18:00; an evening idea needs an hour of its own after 17:00.
-  const dayHours = Math.max(0, Math.min(18, from + hours) - Math.max(8, from));
-  const eveHours = Math.max(0, Math.min(24, from + hours) - Math.max(17, from));
-  const morningHours = Math.max(0, Math.min(11, from + hours) - Math.max(7, from));
+  const fits = (i: PlanIdea) => { const { start, end } = hoursFor(i.when, w); return end - start >= i.hours * 3_600_000; };
   return PLAN_IDEAS
-    .filter((i) => i.hours <= (i.when === "morning" ? morningHours : i.when === "day" ? dayHours : i.when === "evening" ? eveHours : hours))
+    .filter(fits)
     .map((i) => ({ ...i, price: (currency === "CZK" ? i.kc : i.eur) * n }))
     .filter((i) => i.price <= (capFor2 / 2) * n)
     .sort((a, b) => b.price - a.price)

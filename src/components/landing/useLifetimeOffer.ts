@@ -53,6 +53,17 @@ export function useLifetimeOffer(currency: LadderCurrency): LifetimeOffer {
   };
 }
 
+/** Is a year sold at the founding price today? Yes until the server says its places are gone, or the last day has passed (WCW-252). */
+export function useFoundingYearly(): boolean {
+  const [open, setOpen] = useState(true);
+  useEffect(() => {
+    let live = true;
+    loadStatus().then((s) => { if (live) setOpen(foundingOpen("foundingAnnual", s?.annual_sold ?? 0, new Date()) && s?.annual_open !== false); });
+    return () => { live = false; };
+  }, []);
+  return open;
+}
+
 /** The visitor's main currency (WCW-D89): from the page language, refined by the browser's region after load. */
 export function useSiteCurrency(lang: string): LadderCurrency {
   const [main, setMain] = useState<LadderCurrency>(() => primaryCurrency(lang));

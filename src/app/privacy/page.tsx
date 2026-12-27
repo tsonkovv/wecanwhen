@@ -154,15 +154,15 @@ export default function Privacy() {
         import, so you can delete them all at once under Bring in your calendar; your own times stay.
       </p>
 
-      <h2>Your age range, when you work and your area</h2>
+      <h2>When you work and your area</h2>
       <p>
-        When you first set up {BRAND.name} we ask for an age range (or “Prefer not to say”), when you usually work
-        (for example daytime, shifts or nights) and, if you want, your town or area. We ask for a range, never your
-        birth date, and a town is enough: we never need a street address. These answers are kept only
-        in your browser on your device: they are not sent to us, not synced to your account and not shown to the people
-        in your spaces. We use them only to set the app up for you, for example to put shift tools first or to
-        work out your time zone and places to meet. You can change or clear them in Settings. They are included when
-        you export a copy in Settings and deleted when you delete all data on this device or delete your account.
+        When you first set up {BRAND.name} we ask when you usually work (for example daytime, shifts or nights). In
+        Settings you can change that and, if you want, add your town or area: a town is enough, we never need a street
+        address. These answers are kept only in your browser on your device: they are not sent to us, not synced to your
+        account and not shown to the people in your spaces. We use when you work only to set the app up for you, for
+        example to put shift tools first; nothing uses your town or area yet. You can clear both in Settings. They are
+        included when you export a copy in Settings and deleted when you delete all data on this device or delete your
+        account.
       </p>
 
       <h2>Shopping suggestions</h2>
@@ -272,8 +272,8 @@ export default function Privacy() {
       <h2>Cookies and storage on your device</h2>
       <p>
         {BRAND.name} sets no cookies. It uses your browser’s own storage only for what you asked it to do: your plans
-        when you have no account, your sign-in session, changes waiting to sync while you are offline, your settings and setup answers (age range, working time, town or area),
-        the days you logged something and the stamps you earned, a pending invite while you sign in, and your name, links and answers on Free Together. This is strictly necessary to provide
+        when you have no account, your sign-in session, changes waiting to sync while you are offline, your settings, when you work and your town or area,
+        the days you logged something and the stamps you earned, a pending invite and the address your code went to while you sign in, and your name, links and answers on Free Together. This is strictly necessary to provide
         the service, so it needs no consent banner. Nothing in it is read by anyone else. Clearing your browser data
         removes all of it.
       </p>

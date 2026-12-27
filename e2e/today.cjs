@@ -31,6 +31,14 @@ const rows = (p) => p.$$eval('ul[aria-label="On Today, in order"] > li[data-astr
   if (SHOTS) await p.screenshot({ path: `${SHOTS}/today-default.png`, fullPage: true });
 
   // What to do together and your own days come first; streaks and suggestions stand below them (WCW-250).
+  // The row of days in a row starts with the second one (WCW-252): yesterday counts too.
+  await p.evaluate(() => {
+    const log = JSON.parse(localStorage.getItem('wcw-log-v1') ?? '{}'), d = new Date(), day = (n) => new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate() - n)).toISOString().slice(0, 10);
+    localStorage.setItem('wcw-log-v1', JSON.stringify({ ...log, '': { seen: [], ...log[''], days: [day(1), day(0)] } }));
+  });
+  await p.reload();
+  await p.waitForSelector('main .today-widget');
+  await p.getByTestId('log-streak').waitFor();
   const at = await p.evaluate(() => Object.fromEntries([['next', '[data-widget="next"]'], ['days', '[data-widget="shifts"]'], ['streak', '[data-testid="log-streak"]'], ['chores', '[data-widget="chores"]'], ['ideas', '[data-testid="remind-start"]']].map(([k, q]) => [k, Math.round(document.querySelector('main ' + q).getBoundingClientRect().top + scrollY)])));
   const lastCard = await p.evaluate(() => Math.max(...[...document.querySelectorAll('main .today-widget')].map((e) => e.getBoundingClientRect().top + scrollY)));
   ok(at.next < at.days && at.days < at.streak && at.streak < at.chores && at.ideas > lastCard, `the streak stands under your days, the ideas after every card ${JSON.stringify(at)}`);

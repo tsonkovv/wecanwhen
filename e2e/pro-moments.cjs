@@ -35,6 +35,8 @@ const DAY = 24 * 3600 * 1000;
     profiles: { id: U, display_name: 'Pat', currency: 'EUR' },
     spaces: [{ id: HOME, name: 'Home', kind: 'household', owner_id: U, created_at: '2026-12-14T10:00:00Z' }],
     space_members: [{ id: '00000000-0000-4000-8000-0000000000d1', space_id: HOME, user_id: U, display_name: 'Pat', role: 'owner' }],
+    // A to-do keeps its closed menu in the page: with one on Today no offer or reminder ever opened (WCW-252).
+    tasks: [{ id: '40000000-0000-4000-8000-000000000001', space_id: HOME, title: 'Water the plants', due_on: null, assignee_id: null, done: false, created_at: '2026-12-14T10:00:00Z' }],
   };
   const cors = { 'access-control-allow-origin': '*' };
   await ctx.route(`${SB}/**`, (route) => {
@@ -53,6 +55,7 @@ const DAY = 24 * 3600 * 1000;
     }
     if (pth === '/rest/v1/rpc/count_pro_step') { counted.push(JSON.parse(r.postData()).p_step); return json(route, null); }
     if (pth === '/rest/v1/rpc/space_billing_status') return json(route, { space_id: HOME, pro: false, member_cap: 4, seats_used: 1, is_sponsor: false, subscription: null });
+    if (pth === '/rest/v1/rpc/billing_founding_status') return json(route, { ends: '2027-03-31', annual_sold: 0, annual_cap: 1000, annual_open: true, lifetime_sold: 0, lifetime_cap: 300, lifetime_open: true, lifetime_early_cap: 100 });
     if (pth.startsWith('/rest/v1/rpc/')) return json(route, null);
     if (pth.startsWith('/rest/v1/')) {
       const table = pth.split('/').pop();
@@ -95,9 +98,10 @@ const DAY = 24 * 3600 * 1000;
 
   // 1. Welcome: the free trial, an honest timeline, no price.
   await p.goto(B + '/app', { waitUntil: 'networkidle' });
+  ok(await p.locator('main [role=menu]').count() > 0, 'a to-do stands on Today, with its closed menu in the page');
   const welcome = sheet('Try Pro free in Home');
   await welcome.waitFor({ timeout: 15000 });
-  ok(await welcome.locator('.pm-day').count() === 7 && await welcome.getByText('Reminder').isVisible() && await welcome.getByText('Free again').isVisible(), 'welcome sheet shows the 7 days as a strip: today, reminder, free again');
+  ok(await welcome.locator('.pm-day').count() === 8 && await welcome.getByText(/Reminder \w/).isVisible() && await welcome.getByText(/Free again \w/).isVisible(), 'welcome sheet: 7 days and the day after as a strip, with the dates of the reminder and of Free again');
   ok(await welcome.getByRole('button', { name: 'Not now' }).isDisabled(), 'Not now waits for the close ring');
   ok(await welcome.getByText(/€|\$|Kč/).count() === 0, 'no price at sign-up');
   await p.waitForTimeout(500);
@@ -120,7 +124,7 @@ const DAY = 24 * 3600 * 1000;
   const ending = sheet('2 days of Pro left in Home');
   await ending.waitFor({ timeout: 15000 });
   ok(/\/app\/pro\?space=.*&from=trial_ending/.test(await ending.getByRole('link', { name: 'Keep Pro' }).getAttribute('href')), 'day 5: Keep Pro opens the Pro page for Home');
-  ok(await ending.getByText(/\/ year/).isVisible() && await ending.locator('.pm-day[data-today]').count() === 1, 'day 5: the price per year and today stamped on the strip');
+  ok(await ending.getByText(/(39[.,]99|799)\D{0,3}\/ (year|rok)/).isVisible() && await ending.locator('.pm-day[data-today]').count() === 1, 'day 5: the price per year and today stamped on the strip');
   await p.waitForTimeout(500);
   await shot('trial-day5');
   await ending.getByRole('button', { name: 'Not now' }).click();
@@ -159,8 +163,8 @@ const DAY = 24 * 3600 * 1000;
   const rec = await p.evaluate(() => JSON.parse(localStorage.getItem('wcw-pro-moments')));
   ok(rec.pausedUntil && rec.pausedUntil - Date.now() > 20 * DAY, 'two Not now in a row pause the reminder for 21 days');
 
-  // Pro chip at the top of Today (once time is marked; this run has none, so it stays away).
-  ok(await p.getByRole('link', { name: 'Pro', exact: true }).count() === 0, 'no Pro chip on Today before marking time');
+  // Pro chip at the top of Today (after a first time or plan together; this run has none, so it stays away).
+  ok(await p.getByRole('link', { name: 'Pro', exact: true }).count() === 0, 'no Pro chip on Today before a first time together');
 
   ok(errors.length === 0, 'no JavaScript errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
   await b.close();

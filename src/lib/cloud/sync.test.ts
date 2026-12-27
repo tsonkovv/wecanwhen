@@ -1,9 +1,10 @@
 import { createElement } from "react";
 import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { othersWithAccount } from "../domain/people";
 import { emptyState, type State } from "../store";
 import { diffState, enqueue, mergePending, remapSpace, sortForFlush } from "./diff";
-import { availabilityRow, expenseArgs, mealRow, mealTemplateRow, othersWithAccount, pollRows, rowsToLocal, taskRow, type CloudRows } from "./mapping";
+import { availabilityRow, expenseArgs, mealRow, mealTemplateRow, pollRows, rowsToLocal, taskRow, type CloudRows } from "./mapping";
 
 const U = "00000000-0000-0000-0000-0000000000a1"; // me (account)
 const S = "00000000-0000-0000-0000-00000000000s"; // space
@@ -520,6 +521,23 @@ describe("sync engine (WCW-036)", () => {
     expect(store.getState().spaces.map((x) => x.id)).toEqual([S]);
   });
 
+  it("a week kept on a free-time link waits for the account, goes up when the app starts, and is still there after the download (WCW-252)", async () => {
+    makesSpaces(db);
+    const free = Array.from({ length: 28 }, (_, i) => i === 2 || i === 10);
+    storage.set("wcw-data-v1", JSON.stringify(linked({ tasks: [] })));
+    store = await import("../store");
+    sync = await import("./sync");
+    sync.wire(); // what /t does before it writes; there is no session yet
+    const id = store.actions.importTogether({ v: 1, week: "2026-12-14", people: [{ name: "Jo", free }, { name: "Alex", free }] }, 1);
+    expect(outbox().map((o) => o.kind).slice(0, 2)).toEqual(["space", "member"]);
+    expect(outbox()).toHaveLength(2 + store.getState().availability.length);
+    await sync.onSession(session);
+    expect(outbox()).toEqual([]);
+    expect(db.rows("spaces").map((x) => x.name)).toEqual(["Home", "Alex & Jo"]);
+    expect(store.getState().spaces.map((x) => x.id)).toEqual([S, id]);
+    expect(store.getState().availability.filter((a) => a.spaceId === id && a.status === "free")).toHaveLength(4);
+  });
+
   it("keeps a newer edit made while the older one was uploading (fix 1)", async () => {
     let edited = false;
     db.hook = (c) => {
@@ -559,6 +577,39 @@ describe("sync engine (WCW-036)", () => {
     expect(outbox()).toEqual([]);
     expect(heldOps()).toMatchObject([{ kind: "task", id: T1 }]);
     expect(store.getState().tasks.map((t) => t.id)).toEqual([T1]);
+  });
+
+  describe("days of somebody who has joined are theirs alone (WCW-252)", () => {
+    const A1 = "00000000-0000-0000-0000-0000000000c1", start = Date.parse("2026-12-19T10:00:00Z");
+    const free = { id: A1, spaceId: S, memberId: JAMIE, start, end: start + 3_600_000, status: "free" as const };
+    // this phone still thinks Jamie is a name without an account
+    const withJamie = () => linked({ tasks: [], spaces: [{ ...space, kind: "couple", members: [{ id: "me", name: "Alex" }, { id: JAMIE, name: "Jamie" }] }], availability: [free] });
+    const jamieIn = (account: string | null) => {
+      db.tables.spaces[0].kind = "couple";
+      db.rows("space_members").push({ id: JAMIE, space_id: S, user_id: account, display_name: "Jamie", role: "member" });
+      db.hook = (c) => (c.table === "availability" && c.action === "upsert" && account ? { error: { code: "42501", message: "new row violates row-level security policy" }, status: 403 } : undefined);
+    };
+    const JOINED = "00000000-0000-0000-0000-0000000000b1";
+
+    it("refused by the account, they go again here instead of waiting for ever", async () => {
+      jamieIn(JOINED);
+      await boot(withJamie(), [{ kind: "availability", id: A1, op: "put" }]);
+      expect([store.getState().availability, outbox(), heldOps()]).toEqual([[], [], []]);
+    });
+
+    it("a phone that already keeps such a day lets go of it", async () => {
+      jamieIn(JOINED);
+      storage.set("wcw-outbox-held-v1", JSON.stringify([{ kind: "availability", id: A1, op: "put", n: "1" }]));
+      await boot(withJamie());
+      expect([store.getState().availability, heldOps()]).toEqual([[], []]);
+    });
+
+    it("a name without an account keeps what was filled in for it", async () => {
+      jamieIn(null);
+      await boot(withJamie(), [{ kind: "availability", id: A1, op: "put" }]);
+      expect(store.getState().availability.map((a) => a.id)).toEqual([A1]);
+      expect(db.rows("availability").map((a) => a.id)).toEqual([A1]);
+    });
   });
 
   it("holds an unexplained failure after a few attempts without blocking the queue, keeping the local row (fix 2)", async () => {

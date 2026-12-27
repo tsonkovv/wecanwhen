@@ -1,6 +1,7 @@
 import { findCandidateWindows, type CandidateWindow, type ParticipantAvailability } from "./domain/availability";
-import { recoveryAfter, rested } from "./domain/recovery";
-import { addDays, atLocal, dayBounds, isoFromMs, todayISO, weekDays } from "./dates";
+import { recoveryAfter } from "./domain/recovery";
+import { addDays, atLocal, dayBounds, hhmmFromMs, intervalFrom, isoFromMs, todayISO, weekDays } from "./dates";
+import { usualSlot } from "./domain/quickEntry";
 import { clean, DEFAULT_MINS } from "./domain/taskDetails";
 import { ME, type CalEvent, type Space, type State, type Task } from "./store";
 
@@ -57,6 +58,27 @@ export function plansDuring(s: State, spaceId: string, start: number, end: numbe
     .sort((a, b) => a.start - b.start);
 }
 
+/** A stretch somebody is busy for, as they gave it. */
+export interface Busy { memberId: string; start: number; end: number }
+
+/**
+ * Whose busy hours a plan from `start` to `end` would lie in (WCW-252): what people said and their to-dos with a time,
+ * you first. Whoever said they can't come (`rsvp`) is left out. A plan at that time is `plansDuring`'s to name.
+ */
+export function busyDuring(s: State, spaceId: string, start: number, end: number, rsvp?: CalEvent["rsvp"]): Busy[] {
+  const members = s.spaces.find((x) => x.id === spaceId)?.members ?? [];
+  return [...members].sort((a, b) => Number(b.id === ME) - Number(a.id === ME)).filter((m) => rsvp?.[m.id] !== "no").flatMap((m) => {
+    const out: Busy[] = [];
+    const said = s.availability.filter((a) => a.spaceId === spaceId && a.memberId === m.id && a.status === "busy");
+    for (const a of [...said, ...taskBusy(s, spaceId, m.id)].filter((x) => x.start < end && x.end > start).sort((x, y) => x.start - y.start)) {
+      const last = out[out.length - 1];
+      if (last && a.start < last.end) last.end = Math.max(last.end, a.end); // said twice, or a to-do during a shift
+      else out.push({ memberId: m.id, start: a.start, end: a.end });
+    }
+    return out;
+  });
+}
+
 /** What everyone in the list said, to-dos with a time and plans already made included. `exceptId`: a plan that is being moved. */
 export function participantsFor(s: State, space: Space, memberIds?: string[], exceptId?: string): ParticipantAvailability[] {
   const ids = memberIds ?? space.members.map((m) => m.id);
@@ -74,12 +96,12 @@ export function participantsFor(s: State, space: Space, memberIds?: string[], ex
 
 export interface DayPlan {
   date: string;
-  windows: (CandidateWindow & { cut?: boolean })[];
-  confirmed?: CandidateWindow & { cut?: boolean };
+  windows: CandidateWindow[];
+  confirmed?: CandidateWindow;
 }
 
 /** "Now" for a time that is running: rounded up to the next quarter hour, so it reads as 8:45, not 8:38. */
-const nextQuarter = (now: number) => Math.ceil(now / 900_000) * 900_000;
+export const nextQuarter = (now: number) => Math.ceil(now / 900_000) * 900_000;
 
 /** Local hour of an instant, with minutes as a fraction (device clock). */
 export const localHour = (ms: number) => { const d = new Date(ms); return d.getHours() + d.getMinutes() / 60; };
@@ -92,9 +114,72 @@ export function recoveryOf(ps: ParticipantAvailability[]): { start: number; end:
   return ps.flatMap((p) => recoveryAfter(p.intervals, localHour).map((r) => ({ ...r, who: p.participantId })));
 }
 
-/** Shared windows with everyone's sleep after night shifts cut out (roadmap B1); `cut` marks the shortened ones. */
-export function restedWindows<T extends CandidateWindow>(ps: ParticipantAvailability[], windows: T[], minMs: number): (T & { cut: boolean })[] {
-  return rested(windows, recoveryOf(ps), minMs);
+/**
+ * The hours each person can really give: what they said, with the sleep after a night shift as taken. It is taken
+ * before windows are looked for, not cut out of them: cut later, a time still waiting for somebody's answer could
+ * shrink to the very one everybody has (WCW-252).
+ */
+export const withSleep = (ps: ParticipantAvailability[]): ParticipantAvailability[] =>
+  ps.map((p) => ({ ...p, intervals: [...p.intervals, ...recoveryAfter(p.intervals, localHour).map((r) => ({ ...r, status: "busy" as const, plan: true as const }))] }));
+
+export interface Looking {
+  from: number;
+  to: number;
+  minMs: number;
+  /** Only these people; everyone in the space without it. */
+  members?: string[];
+  /** A plan that is being moved doesn't stand in its own way. */
+  exceptId?: string;
+  /** Times that still wait for somebody's answer too. */
+  possible?: boolean;
+}
+
+/**
+ * The one rule for a time together (WCW-252): everybody said they are free, and nobody is busy, in a plan, on a to-do
+ * with a time or asleep after a night shift. Every screen that offers a time asks here, so they all offer the same.
+ * First to last.
+ */
+export function sharedWindows(s: State, space: Space, { from, to, minMs, members, exceptId, possible = false }: Looking): CandidateWindow[] {
+  return findCandidateWindows(withSleep(participantsFor(s, space, members, exceptId)), { rangeStart: from, rangeEnd: to, minDurationMs: minMs, includePossible: possible })
+    .sort((a, b) => a.start - b.start);
+}
+
+/** What one person can give between two moments, by the same rule: free, and nothing else in it. */
+export const freeOf = (s: State, space: Space, memberId: string, from: number, to: number, minMs = 1): CandidateWindow[] =>
+  sharedWindows(s, space, { from, to, minMs, members: [memberId] });
+
+const TWO_HOURS = 2 * 3_600_000;
+
+/** The local days a stretch touches. A list of its own: written as a loop inside `slotIn`'s, the built page lost the import of `addDays`. */
+export function daysIn(w: { start: number; end: number }): string[] {
+  const out: string[] = [];
+  for (let day = isoFromMs(w.start); day <= isoFromMs(w.end); day = addDays(day, 1)) out.push(day);
+  return out;
+}
+
+/**
+ * The hours to offer inside a longer free time (WCW-252): when this space usually meets, else 18:00 to 20:00, else
+ * its first two hours. A day free from 8:00 was offered for dinner at 8:00, and a poll asked about nine hours.
+ * `atLeast`: the length somebody looked for. `exactly`: the length of what they chose (a coffee, a trip).
+ */
+export function slotIn(s: State, spaceId: string, w: { start: number; end: number }, { atLeast = 0, exactly }: { atLeast?: number; exactly?: number } = {}): { start: number; end: number } {
+  const usual = usualSlot(s.events.filter((e) => e.spaceId === spaceId && !e.allDay).sort((a, b) => b.start - a.start).map((e) => ({ from: hhmmFromMs(e.start), to: hhmmFromMs(e.end) })));
+  for (const slot of [usual, usualSlot([])]) {
+    for (const day of daysIn(w)) {
+      const iv = intervalFrom(day, slot.from, slot.to);
+      if (iv.start < w.start || iv.end > w.end) continue;
+      // Longer than the slot: it runs on, and where the free time ends first it begins earlier.
+      const len = exactly ?? Math.max(iv.end - iv.start, atLeast), end = Math.min(w.end, iv.start + len);
+      return { start: Math.max(w.start, end - len), end };
+    }
+  }
+  return { start: w.start, end: Math.min(w.end, w.start + (exactly ?? Math.max(TWO_HOURS, atLeast))) };
+}
+
+/** What every "Plan" on a free time opens New plan with. */
+export function planIn(s: State, spaceId: string, w: { start: number; end: number }) {
+  const at = slotIn(s, spaceId, w);
+  return { date: isoFromMs(at.start), spaceId, from: hhmmFromMs(at.start), to: hhmmFromMs(at.end), fromOverlap: true };
 }
 
 /**
@@ -117,7 +202,6 @@ function byDay<T extends CandidateWindow>(w: T, minMs: number): T[] {
  * so one that began the night before the week belongs to the previous week.
  */
 export function weekPlan(s: State, space: Space, weekStart: string, minHours: number, memberIds?: string[], now = Date.now()): DayPlan[] {
-  const ps = participantsFor(s, space, memberIds);
   const days = weekDays(weekStart);
   const weekStart0 = dayBounds(days[0]).rangeStart;
   const weekEnd = dayBounds(days[days.length - 1]).rangeEnd;
@@ -129,16 +213,16 @@ export function weekPlan(s: State, space: Space, weekStart: string, minHours: nu
   // the same start from one render to the next.
   const from = Math.min(nextQuarter(now), weekEnd);
   const minMs = minHours * 3_600_000;
-  // Sleep after a night shift is never offered (roadmap B1): those hours are cut out of every window.
-  const all = ps.length < 2 && space.kind !== "personal"
+  const look = { members: memberIds, possible: true };
+  const all = (memberIds ?? space.members).length < 2 && space.kind !== "personal"
     ? []
-    : restedWindows(ps, findCandidateWindows(ps, { rangeStart: lookBack, rangeEnd, minDurationMs: minMs }), minMs)
+    : sharedWindows(s, space, { ...look, from: lookBack, to: rangeEnd, minMs })
         // Cut first, then without what is over: a day keeps its hours, and its tick, while time goes by.
         .flatMap((w) => byDay(w, minMs))
         .map((w) => ({ ...w, start: Math.max(w.start, from) }))
         .filter((w) => w.end - w.start >= minMs && w.start < weekEnd && w.start >= weekStart0)
         // Who hasn't said anything yet is another question for each day; where everybody has, it is a confirmed one already.
-        .flatMap((w) => (w.kind === "confirmed" ? [w] : findCandidateWindows(ps, { rangeStart: w.start, rangeEnd: w.end, minDurationMs: w.end - w.start }).filter((x) => x.kind === "possible").map((x) => ({ ...w, ...x }))));
+        .flatMap((w) => (w.kind === "confirmed" ? [w] : sharedWindows(s, space, { ...look, from: w.start, to: w.end, minMs: w.end - w.start }).filter((x) => x.kind === "possible")));
   return days.map((date) => {
     const windows = all.filter((w) => isoFromMs(w.start) === date);
     return { date, windows, confirmed: windows.find((w) => w.kind === "confirmed") };

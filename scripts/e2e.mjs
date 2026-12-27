@@ -21,6 +21,7 @@
  *      e2e/sample-templates.cjs  WCW-204: example overlap, From my rota templates, ideas search (EN + CS, 320 px, dark)
  *      e2e/keep-overlap.cjs  Keep it in WeCanWhen keeps the result's overlap and best bet in Find time (sender + partner, EN + CS)
  *      e2e/share-lang.cjs    WCW-211: links and previews in the sender's language (/cs/t …), offline and 404 pages in Czech
+ *      e2e/yours.cjs         WCW-252: an answered link opens to its answer, one dark button at a time, kept again in the same space, its hours and idea carried on
  *   6. e2e/guide.cjs   first-run tour and What's new: spotlight, skip, replay, updates, 320 px in five languages
  *   7. e2e/settings.cjs Settings: accent, text size, motion, clock, week start, features, start screen
  *      e2e/you.cjs      WCW-223: Today's Settings button, your circle, one group per screen, Costs off takes the Budget tab along
@@ -28,6 +29,7 @@
  *   8. e2e/fill.cjs     Fast availability entry: copy a day, repeat last week, import button, shift patterns, /shifts, /promise
  *      e2e/calendar-import.cjs  Calendar import v1: .ics/.csv preview, nothing saved before Keep, privacy, re-import, delete, errors, EN/CS phone+desktop
  *   9. e2e/whosin.cjs   Who's in on a plan: going/maybe/can't, cost split between the people going
+ *      e2e/who-is-here.cjs  WCW-252: a typed name hasn't joined: Today waits with what needs two; days, votes and answers of somebody with an account are theirs (320 px in five languages)
  *      e2e/poll-card.cjs  Decided polls: Share the result, card preview, Light/Dark, initials, share sheet
  *      e2e/receipt.cjs  WCW-228: a split bill as a small receipt: Share right after adding, the slip on the cost, a whole space evened out, 320 px in five languages
  *      e2e/split.cjs    WCW-244: a bill split while nobody else is in the space: a name typed with the cost, its receipt, one Undo; what a personal space says; 320 px in five languages
@@ -37,6 +39,7 @@
  *      e2e/today-empty.cjs  Empty Today sections: one row to type into, Return adds, Undo
  *      e2e/kept.cjs     Did it happen? after a shared plan: kept count, no guilt + new time
  *      e2e/sunday.cjs   Sunday minute: opt-in on a Sunday, pick one plan, steps aside once there is one
+ *      e2e/agreed.cjs   WCW-252: a time that is offered works for everybody, and an agreed one never changes quietly: busy hours before saving, the clash card, a moved plan's answers, a swapped shift, the saved rota
  *      e2e/loop.cjs     Roadmap Batch A: countdown to together, a plan a shift killed moves to the new best bet, a rota that keeps going
  *      e2e/rested.cjs   Roadmap B1: sleep after a night shift never offered (Today, Find time); Pro golden hour
  *      e2e/recap.cjs    Roadmap C1: last month together on Today in the first week, share picture, no names
@@ -126,6 +129,7 @@ failed += (await run("e2e/recipient.cjs")) ? 1 : 0;
 failed += (await run("e2e/sample-templates.cjs")) ? 1 : 0;
 failed += (await run("e2e/keep-overlap.cjs")) ? 1 : 0;
 failed += (await run("e2e/share-lang.cjs")) ? 1 : 0;
+failed += (await run("e2e/yours.cjs")) ? 1 : 0;
 console.log("\n▶ Booked and passed time, nothing marked is lost, the day in view");
 failed += (await run("e2e/booked.cjs")) ? 1 : 0;
 failed += (await run("e2e/recover.cjs")) ? 1 : 0;
@@ -146,6 +150,7 @@ failed += (await run("e2e/receipt.cjs")) ? 1 : 0;
 failed += (await run("e2e/split.cjs")) ? 1 : 0;
 console.log("\n▶ Who’s in on plans");
 failed += (await run("e2e/whosin.cjs")) ? 1 : 0;
+failed += (await run("e2e/who-is-here.cjs")) ? 1 : 0;
 console.log("\n▶ Notifications");
 failed += (await run("e2e/notify.cjs")) ? 1 : 0;
 console.log("\n▶ Paint shifts");
@@ -156,6 +161,7 @@ console.log("\n▶ Today empty states");
 failed += (await run("e2e/today-empty.cjs")) ? 1 : 0;
 failed += (await run("e2e/kept.cjs")) ? 1 : 0;
 failed += (await run("e2e/sunday.cjs")) ? 1 : 0;
+failed += (await run("e2e/agreed.cjs")) ? 1 : 0;
 failed += (await run("e2e/loop.cjs")) ? 1 : 0;
 failed += (await run("e2e/rested.cjs")) ? 1 : 0;
 failed += (await run("e2e/recap.cjs")) ? 1 : 0;

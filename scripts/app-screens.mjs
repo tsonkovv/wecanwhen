@@ -18,8 +18,10 @@ const sharp = require("sharp");
 const LOCALES = { en: "en-GB", cs: "cs-CZ", pl: "pl-PL", uk: "uk-UA", bg: "bg-BG" };
 const langs = (process.env.LANGS ?? Object.keys(LOCALES).join()).split(",").filter((l) => LOCALES[l]);
 const VIEW = { width: 390, height: 844 };
-/** A morning, so the greeting is the short one and fits a line in every language. */
-const MORNING = new Date(`${new Date().toISOString().slice(0, 10)}T07:10:00Z`);
+/** A morning, so the greeting is the short one and fits a line in every language. Not a Sunday: Today has a question of its own then. */
+const day = new Date();
+if (day.getUTCDay() === 0) day.setUTCDate(day.getUTCDate() + 1);
+const MORNING = new Date(`${day.toISOString().slice(0, 10)}T07:10:00Z`);
 const { server, url: B } = await startServer("out");
 const browser = await chromium.launch();
 
