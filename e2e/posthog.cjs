@@ -154,7 +154,7 @@ async function sent(P, event) {
     await section.waitFor();
     await settle(P.p, 1500);
     await section.getByRole('button', { name: t('Plan'), exact: true }).first().click();
-    await P.p.getByLabel(t('What’s the plan?')).fill(lang === 'en' ? 'Dinner' : 'Večeře');
+    await P.p.getByRole('textbox', { name: t('What’s the plan?') }).fill(lang === 'en' ? 'Dinner' : 'Večeře');
     await P.p.getByRole('button', { name: t('Add to calendar') }).click();
     await settle(P.p, 1200);
     await P.p.screenshot({ path: path.join(SHOTS, `posthog-${lang}-6-plan.png`) });
@@ -312,8 +312,11 @@ async function sent(P, event) {
         await settle(k, 3500);
         ok(!(await k.locator('.tip-card').count()), 'no tip while the analytics question is open');
         await card.getByRole('button', { name: 'No thanks' }).click();
+        // A tip waits for a touch of one's own on the screen (WCW-252); the answer to the question isn't one.
+        await card.waitFor({ state: 'detached' });
+        await k.getByRole('heading').first().click();
         await k.locator('.tip-card').waitFor({ timeout: 10000 });
-        ok(true, 'and it comes once the question is answered');
+        ok(true, 'and it comes once the question is answered and the screen is touched');
       }
       await K.close();
     }
