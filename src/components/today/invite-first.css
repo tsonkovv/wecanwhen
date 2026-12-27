@@ -9,7 +9,8 @@
 .invite-first-clip { min-height: 0; }
 /* The X sits in the corner, pulled into the card padding so its glyph lines up
    with the title while its tap area stays full size. */
-.invite-first-x { margin: -6px -8px 0 0; flex: none; }
+.invite-first-x { float: inline-end; margin: -6px -8px 0 8px; }
+.invite-first-words > * + * + * { margin-block-start: 2px; }
 
 @media (prefers-reduced-motion: no-preference) {
   .invite-first {

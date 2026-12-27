@@ -83,31 +83,32 @@ export function InviteFirst({ spaceId, spaceName, kind, waiting, isSignedIn }: {
             <Tile hue={hueFor(kind)}><Icon icon={glyph("users")} /></Tile>
             <StackItem size="fill">
               <VStack gap={2}>
-                <VStack gap={0.5}>
-                  <Text weight="semibold">{name ? tr("{name} hasn’t joined yet", { name }) : tr("Bring your people into {space}", { space: spaceName })}</Text>
-                  <Text color="secondary" textWrap="pretty">
+                {/* The words run on under the X: beside it for their whole height, the button ended up behind the tab bar at 320 px (WCW-252). */}
+                <div className="invite-first-words">
+                <span className="invite-first-x">
+                  <IconButton
+                    size="md"
+                    variant="ghost"
+                    label={tr("Hide this card")}
+                    icon={<Icon icon={glyph("x")} />}
+                    onClick={close}
+                    data-testid="invite-first-hide"
+                  />
+                </span>
+                  <Text weight="semibold" display="block">{name ? tr("{name} hasn’t joined yet", { name }) : tr("Bring your people into {space}", { space: spaceName })}</Text>
+                  <Text color="secondary" textWrap="pretty" display="block">
                     {name
                       ? isSignedIn ? tr("Only you see this so far. {name} sees it once they join.", { name }) : tr("This is only on your phone so far. {name} sees it once they join. You sign in with your email first.", { name })
                       : cloudEnabled
                       ? tr("Free times line up, votes count and costs split once they’re in. Send a link: they join from their own phone.")
                       : tr("Free times line up, votes count and costs split once they’re in. Add who it’s for.")}
                   </Text>
-                </VStack>
+                </div>
                 <HStack>
                   <Button variant="primary" label={name ? tr("Invite") : cloudEnabled ? tr("Invite people") : tr("Add people")} href={href} />
                 </HStack>
               </VStack>
             </StackItem>
-            <span className="invite-first-x">
-              <IconButton
-                size="md"
-                variant="ghost"
-                label={tr("Hide this card")}
-                icon={<Icon icon={glyph("x")} />}
-                onClick={close}
-                data-testid="invite-first-hide"
-              />
-            </span>
           </HStack>
         </Card>
       </div>
