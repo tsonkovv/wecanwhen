@@ -162,7 +162,7 @@ const same = (t) => !!t && t.channel === 'instagram' && t.medium === 'paid' && t
       const look = () => { if (location.pathname.endsWith('/t')) for (const e of document.querySelectorAll('.ft h1, .ft-open, .ft-foot')) if (e.checkVisibility({ visibilityProperty: true })) window.__seen.add(e.textContent.trim()); requestAnimationFrame(look); };
       look();
     });
-    await p.locator('a.lp-btn[href="/t"], a.lp-btn[href$="/t"]').first().click();
+    await p.click('.lp-hero-go');
     await p.waitForFunction(() => document.querySelector('.ft h1'), null, { timeout: 15000 });
     await p.waitForTimeout(600);
     const seen = await p.evaluate(() => [...window.__seen]);

@@ -15,7 +15,7 @@ const U = '00000000-0000-4000-8000-000000000001', HOME = '10000000-0000-4000-800
 const FOUNDING = { ends: '2027-03-31', annual_sold: 0, annual_cap: 1000, annual_open: true, lifetime_sold: 0, lifetime_cap: 300, lifetime_open: true, lifetime_early_cap: 100 };
 
 /** Pat runs Home with Sam. `st` can be changed while the test runs. */
-async function open(b, { signIn = true, two = false, width = 390, height = 664 } = {}) {
+async function open(b, { signIn = true, two = false, role = 'owner', width = 390, height = 664 } = {}) {
   const ctx = await quiet(b, { viewport: { width, height }, isMobile: true, hasTouch: true, locale: 'cs-CZ', timezoneId: 'Europe/Prague', reducedMotion: 'reduce', serviceWorkers: 'block' });
   const exp = Math.floor(Date.now() / 1000) + 3600;
   const user = { id: U, aud: 'authenticated', role: 'authenticated', email: 'pat@example.com', app_metadata: {}, user_metadata: { display_name: 'Pat' }, created_at: '2026-12-14T10:00:00Z' };
@@ -44,15 +44,16 @@ async function open(b, { signIn = true, two = false, width = 390, height = 664 }
     if (path === '/auth/v1/verify' || path === '/auth/v1/token') return json(route, { access_token: jwt, token_type: 'bearer', expires_in: 3600, expires_at: exp, refresh_token: 'r1', user });
     if (path === '/auth/v1/otp') return json(route, {});
     if (path.startsWith('/auth/v1/')) return json(route, {}, 404);
-    if (path.endsWith('/rpc/pro_experiment_state')) return json(route, st.trial);
-    if (path.endsWith('/rpc/start_space_trial')) { st.started++; st.tried(0); return json(route, st.trial); }
+    const forSpace = r.method() === 'POST' ? JSON.parse(r.postData() || '{}').p_space : null;
+    if (path.endsWith('/rpc/pro_experiment_state')) return json(route, { ...st.trial, space_id: forSpace ?? HOME });
+    if (path.endsWith('/rpc/start_space_trial')) { st.started++; st.tried(0); return json(route, { ...st.trial, space_id: forSpace ?? HOME }); }
     if (path.endsWith('/rpc/billing_founding_status')) { if (st.counting) await new Promise((x) => setTimeout(x, st.counting)); return st.count ? json(route, st.count) : json(route, {}, 500); }
     if (path.endsWith('/rpc/space_billing_status')) return json(route, { space_id: HOME, pro: st.paid, member_cap: st.paid ? 8 : 4, seats_used: 2, is_sponsor: st.paid, line: st.paid ? { kind: 'subscription', payer: 'Pat', you_pay: true, ends_at: '2027-12-19T12:00:00Z', renews: true } : null, subscription: null });
     if (path.startsWith('/rest/v1/rpc/')) return json(route, null);
     if (path.startsWith('/rest/v1/')) {
       const table = path.split('/').pop();
       if (r.method() !== 'GET') return json(route, []);
-      if (table === 'space_members' && u.searchParams.get('select')?.includes('spaces!inner')) return json(route, rows.spaces.map((x) => ({ role: 'owner', spaces: { id: x.id, name: x.name, kind: x.kind, archived_at: null } })));
+      if (table === 'space_members' && u.searchParams.get('select')?.includes('spaces!inner')) return json(route, rows.spaces.map((x) => ({ role, spaces: { id: x.id, name: x.name, kind: x.kind, archived_at: null } })));
       const data = rows[table], one = (r.headers()['accept'] || '').includes('vnd.pgrst.object');
       if (table === 'profiles') return json(route, one ? data : [data]);
       return json(route, one && table === 'space_members' ? data[0] : data ?? []);
@@ -106,7 +107,7 @@ async function firstScreen(b) {
   ok(/799 Kč a year, about 67 Kč a month\. One payment covers everyone/.test(await text(line)), 'then the price of today, said once: ' + await text(line));
   ok(Math.abs((await stay.boundingBox()).y - before) < 1, 'and nothing has moved');
   const all = await text(p.locator('main'));
-  ok((all.match(/1 190/g) || []).length === 1 && /after that it is 1 190 Kč a year/.test(all), 'the later price is named once, as the later price');
+  ok((all.match(/1 190/g) || []).length === 1 && /Yours stays 799 Kč while you stay subscribed; groups that start later pay 1 190 Kč a year/.test(all), 'the later price is named once, and as what later groups pay');
   ok(/869 Kč less than twelve monthly payments/.test(all) && !/%/.test(all), 'one saving, in money, against twelve monthly payments');
   ok(await p.getByRole('button', { name: 'Continue to payment · 799 Kč' }).isEnabled(), 'the pay button asks for the same price');
 
@@ -163,6 +164,64 @@ async function firstScreen(b) {
   await ctx.close();
 }
 
+/** What the founding count says changes while the app is open; a lifetime place is never sold for another price than the button's. */
+async function countMoves(b) {
+  const { ctx, p, st, errors } = await open(b);
+  let paid = 0;
+  await ctx.route(`${SB}/functions/v1/billing-checkout`, (route) => (route.request().method() === 'OPTIONS' ? route.fallback() : (paid++, json(route, { error: 'founding_closed', message: 'The founding offer has ended' }, 409))));
+  await pro(p, '?plan=lifetime');
+  await p.getByRole('button', { name: 'Continue to payment · 1 990 Kč' }).waitFor({ timeout: 10000 });
+  const note = await text(p.locator('main'));
+  ok(!/Renews automatically/.test(note) && /Payment is handled by Stripe\. The final price/.test(note), 'lifetime: nothing says that it renews');
+  // The first 100 are gone two minutes later. Only Date moves: the tab stays open, as on a phone.
+  st.count = { ...FOUNDING, lifetime_sold: 100 };
+  await p.evaluate(() => { const now = Date.now; Date.now = () => now() + 120000; });
+  await p.getByRole('button', { name: 'Continue to payment · 1 990 Kč' }).click();
+  await p.getByRole('alert').getByText('The price has just changed. Look at it once more before you pay.').waitFor({ timeout: 10000 });
+  ok(paid === 0 && await p.getByRole('button', { name: 'Continue to payment · 2 990 Kč' }).isEnabled(), 'places went while the page was open: the button says the new price first, and nothing was sent to payment');
+  // The yearly places go in the second between the count and the server.
+  await p.getByRole('radio', { name: /^Annual/ }).check({ force: true });
+  st.count = { ...FOUNDING, annual_sold: 1000, annual_open: false };
+  await p.getByRole('button', { name: 'Continue to payment · 799 Kč' }).click();
+  await p.getByRole('button', { name: 'Continue to payment · 1 190 Kč' }).waitFor({ timeout: 10000 });
+  ok(paid === 1 && await p.getByRole('alert').getByText('The price has just changed.').isVisible() && await p.getByText('The founding offer has ended').count() === 0, 'refused by the server: said in our words, and the page counts again');
+  ok(errors.length === 0, 'no page errors: ' + JSON.stringify(errors));
+  await ctx.close();
+}
+
+/** Back from Stripe before its word has reached us: no free week, no price, no second payment. */
+async function justPaid(b) {
+  const { ctx, p, st, errors } = await open(b);
+  await pro(p, `?checkout=success&space=${HOME}`);
+  const thanks = p.getByText('Thanks! Stripe has your payment.');
+  await thanks.waitFor({ timeout: 10000 });
+  await p.waitForTimeout(1500);
+  const all = await text(p.locator('main'));
+  ok(await inView(p, thanks) && !/free for 7 days|Continue to payment|799|Choose a plan/.test(all), 'just paid: the page opens with the thanks and sells nothing');
+  st.paid = true; st.trial = { ...st.trial, paid_pro: true };
+  await p.getByText('Pro is on', { exact: true }).waitFor({ timeout: 15000 });
+  ok(await thanks.count() === 0, 'and once Stripe has confirmed: Pro is on, the waiting line is gone');
+  ok(errors.length === 0, 'no page errors: ' + JSON.stringify(errors));
+  await ctx.close();
+}
+
+/** The other half of a couple: Home is run by somebody else. */
+async function member(b) {
+  const { ctx, p, st, errors } = await open(b, { role: 'member' });
+  await pro(p);
+  const who = p.getByText('Pro in Home can be switched on by its owner or an admin.');
+  await who.first().waitFor({ timeout: 10000 });
+  await p.locator('p.pro-price-line, span.pro-price-line').waitFor({ timeout: 8000 });
+  const all = await text(p.locator('main'));
+  ok(await inView(p, who.first()) && /799 Kč a year/.test(all) && !/Create a shared space|No shared space to upgrade/.test(all), 'a member: who can switch it on in Home and what it costs; not told to make a second space');
+  st.tried(2);
+  await pro(p);
+  await p.getByText(/^Pro is on in Home until/).waitFor({ timeout: 10000 });
+  ok(true, 'a member while the free week runs: Pro is on, and until when');
+  ok(errors.length === 0, 'no page errors: ' + JSON.stringify(errors));
+  await ctx.close();
+}
+
 async function signedOut(b) {
   const { ctx, p, errors } = await open(b, { signIn: false });
   await pro(p);
@@ -211,6 +270,8 @@ async function small(b) {
 (async () => {
   const b = await chromium.launch(WIDEST);
   await Promise.all([firstScreen(b), signedOut(b)]);
+  await Promise.all([countMoves(b), justPaid(b)]);
+  await member(b);
   await small(b);
   // Two spaces: the one open in the app is meant, not the first by name. With all of them open, the page asks
   // before anybody pays, because Pro can't be moved to another space afterwards.
@@ -231,6 +292,13 @@ async function small(b) {
     ok(/Everyone in Home gets Pro/.test(await sum.innerText()) && await p.getByRole('button', { name: /Continue to payment/ }).isEnabled(), 'two spaces, Home open in the app: Home is picked and named before paying');
     await show(null);
     ok(await p.getByRole('button', { name: 'Pick a space first' }).isDisabled(), 'all spaces open: nothing to pay before one is picked');
+    // Home is open, but the free week was picked for Climbing: Find time must open there, not on a space without Pro.
+    await show(HOME);
+    await p.goto(B + '/app/pro?space=' + CLIMB, { waitUntil: 'networkidle' });
+    await p.getByRole('button', { name: 'Try Pro free for 7 days' }).click();
+    await p.waitForURL('**/app/find-time*', { timeout: 10000 });
+    await p.waitForTimeout(500);
+    ok(await p.evaluate(() => JSON.parse(localStorage.getItem('wcw-data-v1')).activeSpaceId) === CLIMB && await p.getByText('Part of Pro', { exact: false }).count() === 0, 'the free week for Climbing opens Find time in Climbing, with Pro on');
     ok(errors.length === 0, 'no script errors with two spaces');
     await ctx.close();
   }
