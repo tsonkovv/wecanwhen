@@ -1487,8 +1487,6 @@
   "Save square": "Зберегти квадрат",
   "Show initials instead of names": "Показати ініціали замість імен",
   "Couldn’t save it on this device.": "Не вдалося зберегти на цьому пристрої.",
-  "Do this every week": "Робіть це щотижня",
-  "Keep your times in {brand}: a private shared space with Find time, plans, lists and costs. Free, works offline, nothing to install.": "Тримайте свій час у {brand}: приватний спільний простір зі Знайти час, планами, списками й витратами. Безкоштовно, працює офлайн, нічого встановлювати.",
   "Which one is you?": "Хто з них ти?",
   "I’m": "Я",
   "Keep it in {brand}": "Зберегти в {brand}",
@@ -3807,5 +3805,18 @@
   },
   "Pick a space": "Обери простір",
   "Pick a space first": "Спершу обери простір",
-  "Add a time, place, notes and to-dos only you can see. Tasks and chores stay free.": "Додай час, місце, нотатки й справи, які бачиш лише ти. Завдання та хатні справи лишаються безкоштовними."
+  "Add a time, place, notes and to-dos only you can see. Tasks and chores stay free.": "Додай час, місце, нотатки й справи, які бачиш лише ти. Завдання та хатні справи лишаються безкоштовними.",
+  "Check the {n} times you marked": {
+    "one": "Перевірити {n} позначений час",
+    "few": "Перевірити {n} позначені часи",
+    "many": "Перевірити {n} позначених часів",
+    "other": "Перевірити {n} позначеного часу"
+  },
+  "Added.": "Додано.",
+  "Couldn’t reach your account, so nothing is kept yet. Check your connection and try again.": "Не вдалося зв’язатися з твоїм акаунтом, тож поки нічого не збережено. Перевір з’єднання і спробуй ще раз.",
+  "Your times go into “{space}”, the space you already have.": "Твій час потрапить у простір «{space}», який у тебе вже є.",
+  "It goes into your account. {name} sees it after joining with your invite.": "Збережеться у твоєму акаунті. {name} побачить це, коли приєднається за твоїм запрошенням.",
+  "It goes into your account. The others see it after joining with your invite.": "Збережеться у твоєму акаунті. Інші побачать це, коли приєднаються за твоїм запрошенням.",
+  "It stays on this phone until you send an invite and {name} joins.": "Це залишається лише на цьому телефоні, доки ти не надішлеш запрошення, а {name} не приєднається.",
+  "It stays on this phone until you send an invite and they join.": "Це залишається лише на цьому телефоні, доки ти не надішлеш запрошення, а інші не приєднаються."
 }

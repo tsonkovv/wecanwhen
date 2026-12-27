@@ -1487,8 +1487,6 @@
   "Save square": "Zapisz kwadrat",
   "Show initials instead of names": "Pokaż inicjały zamiast imion",
   "Couldn’t save it on this device.": "Nie udało się zapisać na tym urządzeniu.",
-  "Do this every week": "Róbcie to co tydzień",
-  "Keep your times in {brand}: a private shared space with Find time, plans, lists and costs. Free, works offline, nothing to install.": "Trzymajcie swoje godziny w {brand}: prywatna wspólna przestrzeń ze Znajdź czas, planami, listami i kosztami. Za darmo, działa offline, nic do instalowania.",
   "Which one is you?": "Która to ty?",
   "I’m": "To ja:",
   "Keep it in {brand}": "Zachowaj w {brand}",
@@ -3807,5 +3805,18 @@
   },
   "Pick a space": "Wybierz przestrzeń",
   "Pick a space first": "Najpierw wybierz przestrzeń",
-  "Add a time, place, notes and to-dos only you can see. Tasks and chores stay free.": "Dodaj godzinę, miejsce, notatki i zadania widoczne tylko dla ciebie. Zadania i obowiązki zostają za darmo."
+  "Add a time, place, notes and to-dos only you can see. Tasks and chores stay free.": "Dodaj godzinę, miejsce, notatki i zadania widoczne tylko dla ciebie. Zadania i obowiązki zostają za darmo.",
+  "Check the {n} times you marked": {
+    "one": "Sprawdź {n} zaznaczoną porę",
+    "few": "Sprawdź {n} zaznaczone pory",
+    "many": "Sprawdź {n} zaznaczonych pór",
+    "other": "Sprawdź {n} zaznaczonej pory"
+  },
+  "Added.": "Dodane.",
+  "Couldn’t reach your account, so nothing is kept yet. Check your connection and try again.": "Nie udało się połączyć z twoim kontem, więc nic jeszcze nie jest zapisane. Sprawdź połączenie i spróbuj ponownie.",
+  "Your times go into “{space}”, the space you already have.": "Twoje terminy trafią do przestrzeni „{space}”, którą już masz.",
+  "It goes into your account. {name} sees it after joining with your invite.": "Trafi na twoje konto. {name} zobaczy to po dołączeniu z twojego zaproszenia.",
+  "It goes into your account. The others see it after joining with your invite.": "Trafi na twoje konto. Pozostali zobaczą to po dołączeniu z twojego zaproszenia.",
+  "It stays on this phone until you send an invite and {name} joins.": "Zostaje tylko na tym telefonie, dopóki nie wyślesz zaproszenia, a {name} nie dołączy.",
+  "It stays on this phone until you send an invite and they join.": "Zostaje tylko na tym telefonie, dopóki nie wyślesz zaproszenia, a pozostali nie dołączą."
 }

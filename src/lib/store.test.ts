@@ -286,7 +286,7 @@ describe("keep a Free Together result as a space (WCW-032)", () => {
     const { actions, getState, spaceOfLink } = await import("./store");
     const evenings = (names: [string, string], free: number[], start: string) => ({ v: 1 as const, week: start, people: names.map((name) => ({ name, free: week(free) })) });
     const id = actions.importTogether(evenings(["Alex", "Sam"], [2], "2027-05-10"), 1);
-    const other = actions.createSpace("Trip", "trip", ["Kim"]);
+    const other = actions.createSpace("Trip", "travel", ["Kim"]);
     // Two spaces of one's own is all that Free has: the same people don't need a third.
     for (const start of ["2027-05-10", "2027-05-12", "2027-05-17"]) expect(actions.importTogether(evenings(["Sam", " alex "], [6], start), 0)).toBe(id);
     const s = getState();

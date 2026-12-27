@@ -162,7 +162,7 @@ const STEPS = {
     await open(X, linkOf([['Alex', '4444444', '1'], ['Sam', '4444444', '1']], ['Dinner']));
     await button(X, 'Already answered? See the result').click();
     await keepButton(X).click();
-    ok(await X.p.getByRole('alert').innerText() === 'Pick which one is you.', 'an unknown phone asks which one is you');
+    ok(await X.p.locator('.ft-keep .error').innerText() === 'Pick which one is you.', 'an unknown phone asks which one is you');
     await button(X, 'Sam').click();
     await keepButton(X).click();
     await X.p.waitForURL(/\/app\/find-time/);

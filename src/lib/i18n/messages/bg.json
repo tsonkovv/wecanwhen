@@ -1371,8 +1371,6 @@
   "Save square": "Запази квадрат",
   "Show initials instead of names": "Покажи инициали вместо имена",
   "Couldn’t save it on this device.": "Не се запази на това устройство.",
-  "Do this every week": "Правете го всяка седмица",
-  "Keep your times in {brand}: a private shared space with Find time, plans, lists and costs. Free, works offline, nothing to install.": "Пазете часовете си в {brand}: лично споделено пространство с Намери време, планове, списъци и разходи. Безплатно, работи офлайн, нищо за инсталиране.",
   "Which one is you?": "Кой от тях си ти?",
   "I’m": "Аз съм",
   "Keep it in {brand}": "Запази го в {brand}",
@@ -3507,5 +3505,16 @@
   },
   "Pick a space": "Избери пространство",
   "Pick a space first": "Първо избери пространство",
-  "Add a time, place, notes and to-dos only you can see. Tasks and chores stay free.": "Добави час, място, бележки и задачи само за теб. Задачите и домакинската работа остават безплатни."
+  "Add a time, place, notes and to-dos only you can see. Tasks and chores stay free.": "Добави час, място, бележки и задачи само за теб. Задачите и домакинската работа остават безплатни.",
+  "Check the {n} times you marked": {
+    "one": "Провери {n} отбелязан час",
+    "other": "Провери {n} отбелязани часа"
+  },
+  "Added.": "Добавено.",
+  "Couldn’t reach your account, so nothing is kept yet. Check your connection and try again.": "Не успяхме да се свържем с профила ти, затова още нищо не е запазено. Провери връзката си и опитай пак.",
+  "Your times go into “{space}”, the space you already have.": "Твоето време отива в пространството „{space}“, което вече имаш.",
+  "It goes into your account. {name} sees it after joining with your invite.": "Запазва се в профила ти. {name} ще го види, след като се присъедини с твоята покана.",
+  "It goes into your account. The others see it after joining with your invite.": "Запазва се в профила ти. Останалите ще го видят, след като се присъединят с твоята покана.",
+  "It stays on this phone until you send an invite and {name} joins.": "Остава само на този телефон, докато не изпратиш покана и {name} не се присъедини.",
+  "It stays on this phone until you send an invite and they join.": "Остава само на този телефон, докато не изпратиш покана и останалите не се присъединят."
 }
