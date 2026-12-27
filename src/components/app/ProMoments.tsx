@@ -44,7 +44,7 @@ import { hasMarkedTime, hasShared } from "@/lib/people";
 import { PRO_TRIGGERS_ON, PRO_TRIGGER_EVENT, type ProTriggerDetail } from "@/lib/proTriggers";
 import { useAccount } from "@/lib/cloud/auth";
 import { countProStep, loadExperimentState, proExperimentBuildFlag } from "@/lib/cloud/proExperiment";
-import { experimentState, useExperimentStates } from "@/lib/proTrial";
+import { canBuyPro, experimentState, useExperimentStates } from "@/lib/proTrial";
 import { useProLines, useProSpaces } from "@/lib/proSpaces";
 import { pressable } from "@/lib/press";
 import { haptic } from "@/lib/prefs";
@@ -107,7 +107,7 @@ export function ProMoments() {
     return {
       id: x.id,
       shared: true,
-      canBuy: x.owner === ME || !!st?.can_start_trial,
+      canBuy: canBuyPro(x, st),
       paid: paid.has(x.id) || !!st?.paid_pro,
       canStartTrial: !!st?.enabled && !!st.can_start_trial,
       trial: Number.isFinite(ends) ? { endsAt: ends } : null,
@@ -430,7 +430,7 @@ export function useProChip() {
   const target = s.spaces
     .filter((x) => x.kind !== "personal" && (!s.activeSpaceId || x.id === s.activeSpaceId))
     .map((x) => ({ x, st: states.get(x.id) }))
-    .find(({ x, st }) => st?.enabled && (x.owner === ME || st.can_start_trial) && !paid.has(x.id) && !st.paid_pro
+    .find(({ x, st }) => st?.enabled && canBuyPro(x, st) && !paid.has(x.id) && !st.paid_pro
       && !(st.trial && Date.parse(st.trial.ends_at) > now));
   return target ? { spaceId: target.x.id, variant: target.st?.variant, trial: !!target.st?.can_start_trial && !target.st.trial } : null;
 }

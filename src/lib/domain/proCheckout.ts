@@ -6,7 +6,7 @@
  * - The free trial in real dates: when the reminder comes and when the space is
  *   Free again, the same for the Pro page and every offer.
  */
-import type { ProExperimentState } from "./proExperiment";
+import { daysBetween, type ProExperimentState } from "./proExperiment";
 
 /**
  * Moments that link to the Pro page with `?from=`: the Pro-moment sheets
@@ -33,6 +33,7 @@ export interface TrialDays {
   today: number;
   /** The day the reminder comes. */
   remind: number;
+  /** The start of that calendar day: from then on the reminder is due. */
   remindAt: number;
   /** The space is Free again from this moment: on day `days + 1`, at the hour the trial started. */
   endsAt: number;
@@ -58,9 +59,9 @@ export function trialDays(s: ProExperimentState | null | undefined, paidPro: boo
   }
   return {
     days,
-    today: Math.min(days, Math.max(1, Math.floor((now - start) / DAY) + 1)),
+    today: Math.min(days, Math.max(1, daysBetween(start, now) + 1)),
     remind: remindDay(days),
-    remindAt: endsAt - TRIAL_REMIND_BEFORE_DAYS * DAY,
+    remindAt: remindFrom(endsAt),
     endsAt,
     running: !!s.trial,
   };
@@ -68,3 +69,13 @@ export function trialDays(s: ProExperimentState | null | undefined, paidPro: boo
 
 /** The day of the trial on which two days are left: this one and the last. */
 export const remindDay = (days: number) => Math.max(1, days - TRIAL_REMIND_BEFORE_DAYS + 1);
+
+/**
+ * The date the strip names and the moment the reminder is due, in one (WCW-252): the start of the calendar day two
+ * before the last. Counted in whole 24 hours, it came a day later to everybody who opens the app earlier in the day
+ * than they started the trial.
+ */
+export function remindFrom(endsAt: number): number {
+  const d = new Date(endsAt);
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate() - TRIAL_REMIND_BEFORE_DAYS).getTime();
+}

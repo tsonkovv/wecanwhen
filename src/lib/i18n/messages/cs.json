@@ -424,7 +424,6 @@
   "“{title}” is in the calendar": "„{title}“ je v kalendáři",
   "View": "Zobrazit",
   "New date poll": "Nová anketa o termínu",
-  "Poll created. Everyone can vote now.": "Anketa je hotová. Všichni teď můžou hlasovat.",
   "Question": "Otázka",
   "Add poll": "Přidat anketu",
   "That file is over 5 MB. Export a shorter date range and try again.": "Soubor má přes 5 MB. Vyexportuj kratší období a zkus to znovu.",
@@ -641,18 +640,6 @@
     "few": "Všichni máte volno, později ještě {n} okna",
     "many": "Všichni máte volno, později ještě {n} okna",
     "other": "Všichni máte volno, později ještě {n} oken"
-  },
-  "{free} of {n} free tomorrow evening.": {
-    "one": "Zítra večer má volno {free} z {n}.",
-    "few": "Zítra večer má volno {free} z {n}.",
-    "many": "Zítra večer má volno {free} z {n}.",
-    "other": "Zítra večer má volno {free} z {n}."
-  },
-  "{free} of {n} free tonight.": {
-    "one": "Dnes večer má volno {free} z {n}.",
-    "few": "Dnes večer má volno {free} z {n}.",
-    "many": "Dnes večer má volno {free} z {n}.",
-    "other": "Dnes večer má volno {free} z {n}."
   },
   "{n} votes": {
     "one": "{n} hlas",
@@ -1727,7 +1714,7 @@
   "Fill 4 weeks": "Vyplnit 4 týdny",
   "{going} going · {maybe} maybe · {no} can’t": "Jde: {going} · Možná: {maybe} · Nemůže: {no}",
   "{n} not answered": "Bez odpovědi: {n}",
-  "Split a cost between the {n} going": "Rozdělit výdaj mezi ty, kdo jdou ({n})",
+  "Split a cost between the {n} going": "Rozdělit výdaj ({n})",
   "Add something": "Přidat něco",
   "Back to all choices": "Zpět na všechny možnosti",
   "Change to-do": "Upravit úkol",
@@ -3856,6 +3843,30 @@
   "Pro in {space} can be switched on by its owner or an admin.": "Pro v prostoru {space} může zapnout jeho vlastník nebo správce.",
   "Payment is handled by Stripe. The final price, including any VAT, is shown before you pay.": "Platbu zpracovává Stripe. Konečnou cenu včetně případného DPH uvidíš před zaplacením.",
   "Renews automatically until you cancel; cancel any time.": "Obnovuje se automaticky, dokud nezrušíš; zrušit jde kdykoli.",
+  "{names} are free tonight.": {
+    "one": "{names} má dnes večer volno.",
+    "few": "{names} mají dnes večer volno.",
+    "many": "{names} mají dnes večer volno.",
+    "other": "{names} mají dnes večer volno."
+  },
+  "{names} are free tomorrow evening.": {
+    "one": "{names} má zítra večer volno.",
+    "few": "{names} mají zítra večer volno.",
+    "many": "{names} mají zítra večer volno.",
+    "other": "{names} mají zítra večer volno."
+  },
+  "You’re free tonight. Nobody else has marked it free yet.": "Dnes večer máš volno. Nikdo další ho zatím nevyplnil jako volný.",
+  "You’re free tomorrow evening. Nobody else has marked it free yet.": "Zítra večer máš volno. Nikdo další ho zatím nevyplnil jako volný.",
+  "{names} haven’t joined yet: the free days start now.": {
+    "one": "{names} tu zatím není: dny zdarma začnou hned.",
+    "few": "{names} tu zatím nejsou: dny zdarma začnou hned.",
+    "many": "{names} tu zatím nejsou: dny zdarma začnou hned.",
+    "other": "{names} tu zatím nejsou: dny zdarma začnou hned."
+  },
+  "Poll added. Invite {name} to vote.": "Anketa přidána. Pozvi k hlasování: {name}.",
+  "Poll added. Invite the others to vote.": "Anketa přidána. Pozvi ostatní k hlasování.",
+  "Poll added": "Anketa přidána",
+  "You can delete it and make a new one.": "Můžeš ji smazat a vytvořit novou.",
   "Open the space": "Otevřít prostor",
   "Kept in “{space}”.": "Uloženo v prostoru „{space}“.",
   "“{space}” already has newer times for these days.": "V prostoru „{space}“ už jsou pro tyto dny novější časy.",

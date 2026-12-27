@@ -49,6 +49,12 @@ export function useExperimentStates(): ReadonlyMap<string, ProExperimentState> {
   return useSyncExternalStore(subscribe, () => states, () => EMPTY_MAP);
 }
 
+/**
+ * Whether this person can switch Pro on in a space: its owner, or an admin who may still start the free trial. Whatever
+ * offers Pro on Today asks here; everybody else sees only what is part of Pro, not a button that leads nowhere (WCW-252).
+ */
+export const canBuyPro = (space: { id: string; owner: string }, st = experimentState(space.id)): boolean => space.owner === "me" || !!st?.can_start_trial;
+
 /** Tests only. */
 export function resetProTrial() {
   states = new Map();

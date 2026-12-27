@@ -398,7 +398,7 @@ async function ticks(b) {
   const poll = p.getByRole('dialog', { name: 'New date poll' });
   ok(/2 times from Find time/.test(await poll.innerText()), 'ticked again: 2 times');
   await poll.getByRole('button', { name: 'Add poll' }).click();
-  await p.getByText('Poll created. Everyone can vote now.').waitFor();
+  await p.getByText('Poll added. Everyone can vote now.').waitFor();
   ok(await p.evaluate(() => JSON.parse(localStorage.getItem('wcw-data-v1')).polls[0].options.length) === 2, 'and the poll has both');
 
   // The clock takes one of the two while the sheet is open.
@@ -477,7 +477,7 @@ async function lastReading(b) {
   await pollBar(P).click();
   const poll = p.getByRole('dialog', { name: 'New date poll' });
   await poll.getByRole('button', { name: 'Add poll' }).click();
-  await p.getByText('Poll created. Everyone can vote now.').first().waitFor();
+  await p.getByText('Poll added. Everyone can vote now.').first().waitFor();
   ok(await p.evaluate(() => JSON.parse(localStorage.getItem('wcw-data-v1')).polls[0].options.map((o) => new Date(o.start).toLocaleDateString('en-CA')).join()) === '2026-12-30,2027-01-05', 'and the poll asks about both, the earlier one first');
 
   // Both free from Sunday evening to Wednesday evening: a day each, never "the whole weekend" as one time.

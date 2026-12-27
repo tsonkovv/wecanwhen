@@ -154,7 +154,7 @@ function CalendarInner({ initial }: { initial: string | null }) {
                     onClick={shared ? () => setWhos(e.id) : () => add("event", { eventId: e.id })}
                     startContent={<span className={`event-bar hue-${hueFor(sp?.kind)}`} aria-hidden />}
                     label={<Text weight="semibold">{e.title}</Text>}
-                    description={metaLine([e.allDay ? tr("All day") : fmtTimeRange(e.start, e.end), sp?.name ?? "", shared ? answers || tr("Who’s in?") : ""].filter(Boolean).join(" · "))}
+                    description={metaLine([e.allDay ? tr("All day") : fmtTimeRange(e.start, e.end), sp ? spaceLabel(sp) : "", shared ? answers || tr("Who’s in?") : ""].filter(Boolean).join(" · "))}
                     endContent={
                       <HStack gap={1} vAlign="center">
                         {e.fromPollId && <Badge label={tr("From poll")} variant="purple" />}

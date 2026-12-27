@@ -46,7 +46,8 @@ import { useSpacePro, useTodayPro } from "@/lib/todayPro";
 import { useEntitledSpaces } from "@/lib/pro";
 import { timelineUnlocked, todayHours } from "@/lib/timeline";
 import { cloudEnabled } from "@/lib/cloud/client";
-import { useAppState, ME } from "@/lib/store";
+import { canBuyPro, useExperimentStates } from "@/lib/proTrial";
+import { useAppState, ME, type Space } from "@/lib/store";
 import { togetherLine } from "@/lib/togetherLine";
 import { useNow } from "@/lib/useNow";
 import { tr } from "@/lib/i18n";
@@ -120,12 +121,15 @@ export default function TodayPage() {
   const bSpace = budgetSpace(s);
   // A space nobody has joined yet asks for its people first, also when their name is there already (WCW-242).
   const toFill = spaceToFill(s.spaces, ME, s.activeSpaceId, prefs.inviteHidden, cloudEnabled);
-  const locked = shown.flatMap((w): { w: Widget; sp: { id: string; name: string; kind: string }; what: string }[] =>
+  const locked = shown.flatMap((w): { w: Widget; sp: Space; what: string }[] =>
     w === "shifts" && tlSpace && shared.has(tlSpace.id) && !timelineUnlocked(tlSpace.id, (id) => entitled.has(id)) ? [{ w, sp: tlSpace, what: tr("everyone on one timeline") }]
     : w === "budget" && bSpace && shared.has(bSpace.id) && !budgetPro ? [{ w, sp: bSpace, what: tr("a shared monthly budget") }]
     : []);
-  const proAsk = locked.length === 1 && locked[0].w === "shifts";
-  const promptBefore = proAsk ? undefined : locked[0]?.w;
+  // Asked only of somebody who can switch it on there: for the others each card keeps its quiet lock (WCW-252).
+  const trials = useExperimentStates();
+  const ask = locked.find((l) => canBuyPro(l.sp, trials.get(l.sp.id)));
+  const proAsk = !!ask && locked.length === 1 && ask.w === "shifts";
+  const prompt = proAsk ? undefined : ask;
   const ctx: WidgetCtx = { s, now, today, choresShown: shown.includes("chores"), remindersShown: shown.includes("reminders"), proAsk };
 
   // What today holds. The next time you're all free has its own card right below; only when that
@@ -192,7 +196,7 @@ export default function TodayPage() {
       <VStack gap={6} ref={cards}>
       {shown.map((w, i) => (
         <Fragment key={w}>
-          {w === promptBefore && <TodayProPrompt spaceId={locked[0].sp.id} spaceName={spaceLabel(locked[0].sp)} what={locked.filter((l) => l.sp.id === locked[0].sp.id).map((l) => l.what)} />}
+          {prompt && w === prompt.w && <TodayProPrompt spaceId={prompt.sp.id} spaceName={spaceLabel(prompt.sp)} what={locked.filter((l) => l.sp.id === prompt.sp.id).map((l) => l.what)} />}
           <TodayWidget w={w} ctx={ctx} />
           {/* WCW-205: the Home Screen, right under the first card (the time together it keeps close), and only after an overlap or a plan from one. */}
           {i === 0 && <InstallCard />}

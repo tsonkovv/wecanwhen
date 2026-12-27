@@ -68,6 +68,34 @@ describe("who's free tonight", () => {
     mark("b", at("10:00"), at("22:00"), "busy");
     expect(now("06:00")[1]).toBe("Ben busy");
   });
+  it("everyone is free only with an hour that all of us have, me too (WCW-252)", () => {
+    const at = (h: string) => atLocal(day, h);
+    const seen = (...marks: [string, string, string, "free" | "busy"][]) => {
+      const s = state();
+      s.spaces.pop();
+      marks.forEach(([memberId, from, to, status], i) => s.availability.push({ id: `${i}`, spaceId: "c", memberId, start: at(from), end: at(to), status }));
+      const t = tonight(s, at("10:00"));
+      return [t.people[0].status, t.mine, t.everyone, t.window && [t.window.start, t.window.end]];
+    };
+    const ana = ["a", "18:00", "22:00", "free"] as [string, string, string, "free"];
+    expect(seen(ana)).toEqual(["free", "unknown", false, undefined]); // mine isn't marked
+    expect(seen(ana, [ME, "14:00", "23:00", "busy"])).toEqual(["free", "busy", false, undefined]); // a late shift
+    expect(seen(ana, [ME, "14:00", "23:00", "busy"], [ME, "09:00", "23:00", "free"])).toEqual(["free", "busy", false, undefined]);
+    expect(seen([ME, "18:00", "22:00", "free"])).toEqual(["unknown", "free", false, undefined]);
+    expect(seen(["a", "18:00", "20:00", "free"], [ME, "20:00", "22:00", "free"])).toEqual(["free", "free", false, undefined]); // not at the same hour
+    expect(seen(ana, [ME, "19:00", "23:00", "free"])).toEqual(["free", "free", true, [at("19:00"), at("22:00")]]);
+  });
+  it("a plan with somebody settles the evening with them, also with hours left of it (WCW-251)", () => {
+    const s = state();
+    for (const memberId of [ME, "a"]) s.availability.push({ id: memberId, spaceId: "c", memberId, start: atLocal(day, "18:00"), end: atLocal(day, "23:00"), status: "free" });
+    s.events.push({ id: "e", spaceId: "c", title: "Dinner", start: atLocal(day, "18:00"), end: atLocal(day, "20:00"), allDay: false });
+    expect(tonight(s, atLocal(day, "10:00"))).toMatchObject({ everyone: false, window: undefined });
+  });
+  it("two of us are free, the others of another space aren’t: a time for us, not \"everyone\" (WCW-252)", () => {
+    const s = state();
+    for (const memberId of [ME, "a"]) s.availability.push({ id: memberId, spaceId: "c", memberId, start: atLocal(day, "18:00"), end: atLocal(day, "22:00"), status: "free" });
+    expect(tonight(s, atLocal(day, "10:00"))).toMatchObject({ spaceId: "c", everyone: false, mine: "free", window: { start: atLocal(day, "18:00") } });
+  });
   it("is empty without a shared space", () => {
     expect(tonight(emptyState()).people).toEqual([]);
   });

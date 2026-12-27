@@ -39,6 +39,7 @@ import { asTime } from "@/components/ui/dateTypes";
 import { PageHeader, SectionHeader } from "@/components/ui/kit";
 import type { CandidateWindow } from "@/lib/domain/availability";
 import { addDays, atLocal, clockFormat, dayBounds, dayInside, endsTooEarly, fmtDateLong, fmtDayShort, fmtHours, fmtRange, fmtTime, fmtWeekdayNarrow, hhmmFromMs, intervalFrom, isoFromMs, todayISO, weekDays, fmtTimeRange, LONGEST_NIGHT } from "@/lib/dates";
+import { pollAdded } from "@/lib/nudge";
 import { busyDuring, localHour, memberDay, participantsFor, plansDuring, recoveryOf, slotIn, stillTicked, takenByPlans, weekPlan } from "@/lib/plan";
 import { goldenStart, RECOVERY_MS } from "@/lib/domain/recovery";
 import { addPlan } from "@/lib/savePlan";
@@ -525,7 +526,7 @@ function FindTime({ carried }: { carried: { from: string | null; best: number | 
             if (!id) return;
             setPolling(false);
             setPicked([]);
-            pollWithUndo(showToast, id, () => router.push(`/app/space?id=${space.id}&tab=polls`));
+            pollWithUndo(showToast, id, space, () => router.push(`/app/space?id=${space.id}&tab=polls`));
           }}
         >
           <VStack gap={4}>
@@ -555,9 +556,9 @@ function fillWithUndo(showToast: ReturnType<typeof useToast>, list: NewEntry[], 
 }
 
 /** Says that the poll is there, with Undo and the way to it. */
-function pollWithUndo(showToast: ReturnType<typeof useToast>, id: string, view: () => void) {
+function pollWithUndo(showToast: ReturnType<typeof useToast>, id: string, space: NonNullable<Parameters<typeof pollAdded>[0]>, view: () => void) {
   const dismiss = showToast({
-    body: tr("Poll created. Everyone can vote now."),
+    body: pollAdded(space),
     endContent: (
       <HStack gap={1}>
         <Button label={tr("Undo")} variant="ghost" size="md" onClick={() => { actions.deletePoll(id); dismiss(); }} />

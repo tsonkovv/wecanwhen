@@ -14,6 +14,9 @@
  *   pause it for 21 days.
  * - The caller says when the screen is busy (tour, tip, menu, another sheet).
  */
+import { remindFrom } from "./proCheckout";
+import { daysBetween } from "./proExperiment";
+
 
 export type ProMoment = "welcome" | "joined" | "open" | "trial_ending" | "trial_ended" | "gift_ending" | "gift_ended" | ProTrigger;
 
@@ -139,8 +142,6 @@ export const OPEN_WINDOW_MS = 30 * DAY;
 export const OPEN_MAX_IN_WINDOW = 3;
 export const NOT_NOW_PAUSE = 2;
 export const PAUSE_MS = 21 * DAY;
-/** The trial-ending sheet shows from this many days left (day 5 of 7). */
-export const ENDING_DAYS = 2;
 /** The trial-ended sheet only within a week of the end. */
 export const ENDED_WINDOW_MS = 7 * DAY;
 /** A year gift (WCW-194): the heads-up comes this many days before its Pro ends. */
@@ -211,7 +212,7 @@ export interface MomentPick {
   spaceId: string;
   /** "trial": offer the free trial (no card). "plans": point to the Pro page. */
   offer: "trial" | "plans";
-  /** For trial_ending and gift_ending: whole days left, counted up. */
+  /** Days left: for trial_ending by date, as on the strip; for gift_ending whole days, counted up. */
   daysLeft?: number;
   /** For gift_ending: when the gifted Pro ends. */
   endsAt?: number;
@@ -222,7 +223,7 @@ const has = (s: MomentState, m: ProMoment, id: string) => s.once.includes(`${m}:
 function trialPhase(t: SpaceFacts["trial"], now: number): { phase: "none" } | { phase: "running"; daysLeft: number } | { phase: "ended"; endedAt: number } {
   if (!t || !Number.isFinite(t.endsAt)) return { phase: "none" };
   if (now >= t.endsAt) return { phase: "ended", endedAt: t.endsAt };
-  return { phase: "running", daysLeft: Math.max(1, Math.ceil((t.endsAt - now) / DAY)) };
+  return { phase: "running", daysLeft: Math.max(1, daysBetween(now, t.endsAt)) };
 }
 
 /**
@@ -273,7 +274,7 @@ export function pickMoment(i: MomentInput): MomentPick | null {
   if (on.trial_ending)
     for (const x of buyable) {
       const p = trialPhase(x.trial, i.now);
-      if (p.phase === "running" && p.daysLeft <= ENDING_DAYS && !has(s, "trial_ending", x.id))
+      if (p.phase === "running" && i.now >= remindFrom(x.trial!.endsAt) && !has(s, "trial_ending", x.id))
         return { moment: "trial_ending", spaceId: x.id, offer: "plans", daysLeft: p.daysLeft };
     }
   const trialable = buyable.filter((x) => x.canStartTrial && !x.trial);
