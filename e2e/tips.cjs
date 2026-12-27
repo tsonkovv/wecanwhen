@@ -2,7 +2,8 @@
 // over it; holding the item counts and the tip says so once the menu closes; it
 // doesn't come back; the next tip waits its turn. Something tried before its tip
 // never gets one. /app/tips lists them, the practice row really holds, and the
-// switch turns tips off.
+// switch turns tips off. No tip comes over a screen nobody has touched yet, right after setup, and none on
+// Paint before something is painted (WCW-252).
 //   BASE_URL=http://localhost:3000 node e2e/tips.cjs
 const { chromium, devices } = require('playwright');
 const B = process.env.BASE_URL || 'http://localhost:3000';
@@ -89,11 +90,24 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
   await q.goto(B + '/app');
   await q.locator('.week-strip').evaluate((e) => e.scrollIntoView({ block: 'center' }));
   const card2 = q.locator('.tip-card');
+  await q.waitForTimeout(4000);
+  ok(await card2.count() === 0, 'a Today nobody has touched yet keeps its tip back');
+  await q.touchscreen.tap(6, 320); // beside the cards: any touch of their own will do
   await card2.getByText('Tap a day').waitFor({ timeout: 10000 });
   ok(true, 'Today shows the tap-a-day tip');
   await q.locator('.week-day-btn').nth(1).click();
   await q.getByRole('dialog').filter({ has: q.locator('.day-bubble-grid') }).waitFor();
   ok(await q.evaluate(() => JSON.parse(localStorage.getItem('wcw-tips')).tried.includes('day-tap')), 'tapping a day counts as tried');
+  // Paint: the "hold" tip would cover the days you came to paint.
+  await q.evaluate(() => localStorage.setItem('wcw-tips', JSON.stringify({ seen: ['day-tap', 'paint-drag'], tried: [], lastAt: 0, off: false })));
+  await q.goto(B + '/app/paint');
+  await q.locator('.paint-grid').waitFor();
+  await q.touchscreen.tap(6, 320);
+  await q.waitForTimeout(4000);
+  ok(await card2.count() === 0, 'Paint: no tip before something is painted');
+  await q.locator('.paint-grid button:not([disabled])').last().tap();
+  await card2.getByText('Press and hold an item').waitFor({ timeout: 10000 });
+  ok(true, 'and it comes once something is');
   await ctx2.close();
 
   ok(errors.length === 0, 'no page errors: ' + errors.join(' | '));

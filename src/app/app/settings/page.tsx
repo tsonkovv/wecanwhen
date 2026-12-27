@@ -379,7 +379,7 @@ function AreaField({ value, onSave }: { value: string | null; onSave: (area: str
     <TextInput
       label={tr("Town or area")}
       isOptional
-      description={tr("For your time zone and places to meet. No street address needed.")}
+      description={tr("A note for yourself. The app doesn’t use it for anything yet.")}
       value={draft}
       onChange={(v) => setDraft(v.slice(0, AREA_MAX))}
       onBlur={save}

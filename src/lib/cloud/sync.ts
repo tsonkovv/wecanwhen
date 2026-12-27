@@ -13,6 +13,7 @@ import type { RealtimeChannel, Session, SupabaseClient } from "@supabase/supabas
 import { AUTH_KEY, cloud } from "./client";
 import { MEALS } from "../domain/mealFlag";
 import { COSTS_TOGETHER } from "../domain/costsTogether";
+import { othersWithAccount } from "../domain/people";
 import { tr, trn } from "../i18n";
 import { forgetBuys } from "../buys";
 import { forgetSeen } from "../seenLists";
@@ -23,7 +24,7 @@ import { pickProfileName } from "./displayName";
 import { KEEP_DAYS, trimActivity } from "../domain/activity";
 import { COLLECTIONS, contentsOf, diffState, enqueue, mergePending, opKey, opMark, remapSpace, sortForFlush, type ItemKind, type Op } from "./diff";
 import {
-  activityRow, availabilityRow, budgetRow, costArgs, eventRow, expenseArgs, isUuid, LOCAL_ME, noteRow, othersWithAccount, outId, pollRows, responseRows, rowsToLocal, settlementRow, shopRow, taskRow, BUDGET_LATER_COLUMNS, DETAIL_COLUMNS, SHOP_WHO_COLUMNS, TASK_WHO_COLUMNS, type ActivityRow, type BudgetRow, type ShopRow, type TaskRow,
+  activityRow, availabilityRow, budgetRow, costArgs, eventRow, expenseArgs, isUuid, LOCAL_ME, noteRow, outId, pollRows, responseRows, rowsToLocal, settlementRow, shopRow, taskRow, BUDGET_LATER_COLUMNS, DETAIL_COLUMNS, SHOP_WHO_COLUMNS, TASK_WHO_COLUMNS, type ActivityRow, type BudgetRow, type ShopRow, type TaskRow,
   type CloudRows, type GuestVoteRow, type MeMap, type ResponseRow, mealRow, mealTemplateRow, type MealRow, type MealTemplateRow, type ThanksRow,
 } from "./mapping";
 
@@ -1253,7 +1254,13 @@ async function pull(c: SupabaseClient) {
   bringContents(me);
   // what waits in a space that is gone meanwhile goes with it (WCW-245)
   const isGone = (at: string | undefined) => !!at && !me[at] && ![...held, ...queue].some((o) => o.id === at && isNewSpace(o));
-  const without = held.filter((o) => isGone(spaceOf(o, cur)));
+  // ...and so do days filled in here for somebody who has joined since: those are theirs alone, so the account never
+  // takes them, and kept here they showed time together that nobody else sees (WCW-252)
+  const isTheirs = (o: Op) => {
+    const day = o.kind === "availability" && cur.availability.find((a) => a.id === o.id);
+    return !!day && othersWithAccount(data.spaces.find((x) => x.id === day.spaceId)).has(day.memberId);
+  };
+  const without = held.filter((o) => isGone(spaceOf(o, cur)) || isTheirs(o));
   if (without.length) {
     settle(without);
     held = held.filter((o) => !without.includes(o));

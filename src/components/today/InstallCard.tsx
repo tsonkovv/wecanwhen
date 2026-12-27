@@ -26,6 +26,8 @@ import { browserHere, getInstallState, installNotNow, markInstalled, setInstallS
 import { canPromptInstall, isStandalone, onInstallPromptChange, promptInstall } from "@/lib/installPrompt";
 import { countFunnelStep } from "@/lib/togetherCount";
 import { haptic, prefersReducedMotion } from "@/lib/prefs";
+import { cloudEnabled } from "@/lib/cloud/client";
+import { useAppState } from "@/lib/store";
 import { tr } from "@/lib/i18n";
 
 const noSub = () => () => {};
@@ -43,7 +45,9 @@ function useCard() {
   const [day] = useState(today);
   const [open, setOpen] = useState(false);
   const undoToast = useUndoToast();
-  const show = shouldOfferInstall(st, { today: day, standalone, browser, canPrompt });
+  const s = useAppState();
+  const onlyHere = cloudEnabled && !!s && !s.cloud && s.spaces.some((x) => x.kind !== "personal");
+  const show = shouldOfferInstall(st, { today: day, standalone, browser, canPrompt, onlyHere });
 
   useEffect(() => {
     if (show) countFunnelStep("install_offer_shown");

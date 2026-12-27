@@ -129,7 +129,8 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
   const sheet = p.getByRole('dialog');
   await sheet.waitFor({ timeout: 3000 });
   const typed = await sheet.getByRole('textbox').first().inputValue();
-  ok(typed === idea.replace(' · ', ' '), `the plan sheet opens with the idea read in (${typed})`);
+  // The chip says the time by the clock of the app, the line in the English that Add reads (WCW-252).
+  ok(typed.replace(/ \S+$/, '') === idea.replace(' · ', ' ').replace(/ \d\S*( [AP]M)?$/i, ''), `the plan sheet opens with the idea read in (${typed})`);
   await p.keyboard.press('Escape');
 
   // In Czech the ideas are Czech too, not English chips on a Czech screen.

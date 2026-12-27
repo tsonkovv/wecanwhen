@@ -37,7 +37,7 @@ const tick = async (loc) => { await loc.evaluate((e) => e.scrollIntoView({ block
   await p.waitForFunction(() => document.title === 'Welcome to WeCanWhen');
   ok(true, 'setup has its own tab title, not "Today" (funnel brief P2)');
   ok(await p.getByRole('button', { name: /age/i }).count() === 0 && await p.getByText('Your age').count() === 0, 'no age question (funnel brief 2026-12-19)');
-  await p.getByLabel('Your town or area').fill('  Riverside ');
+  ok(await p.getByText(/town/i).count() === 0, 'no question about a town, which nothing uses (WCW-252)');
   await p.getByRole('button', { name: 'Continue' }).click();
   await p.getByRole('radio', { name: 'Shifts' }).check({ force: true });
   await p.waitForTimeout(300);
@@ -67,9 +67,9 @@ const tick = async (loc) => { await loc.evaluate((e) => e.scrollIntoView({ block
   await p.getByRole('button', { name: /^Create/ }).click();
   ok(await vis('h1:has-text("Pat")'), 'onboarding completes into Today');
   const about = await p.evaluate(() => JSON.parse(localStorage.getItem('wcw-prefs') || '{}'));
-  ok(about.work === 'shifts' && !about.ageRange && about.area === 'Riverside', 'working time and area kept in device prefs, no age');
+  ok(about.work === 'shifts' && !about.ageRange && !about.area, 'working time kept in device prefs, no age');
   const data = await p.evaluate(() => JSON.parse(localStorage.getItem('wcw-data-v1')));
-  ok(!JSON.stringify(data).includes('Riverside'), 'setup answers stay out of planner data (no sync, no backup)');
+  ok(!JSON.stringify(data).includes('shifts'), 'setup answers stay out of planner data (no sync, no backup)');
   const us = data.spaces.find((x) => x.kind === 'couple');
   ok(us?.name === 'Us two', 'the space has the name given at setup');
   const painted = data.availability.filter((a) => a.memberId === 'me' || a.memberId === data.spaces[0].members[0].id);
@@ -133,7 +133,7 @@ const tick = async (loc) => { await loc.evaluate((e) => e.scrollIntoView({ block
   const icsReqs = [];
   const onReq = (r) => { if (!r.url().startsWith('blob:') && !r.url().startsWith('data:')) icsReqs.push(r.url()); };
   p.on('request', onReq);
-  const [icsDl] = await Promise.all([p.waitForEvent('download'), p.getByRole('button', { name: 'Add to calendar' }).click()]);
+  const [icsDl] = await Promise.all([p.waitForEvent('download'), p.getByRole('button', { name: 'Save to your calendar app' }).click()]);
   p.off('request', onReq);
   const ics = require('fs').readFileSync(await icsDl.path(), 'utf8');
   ok(/\.ics$/.test(icsDl.suggestedFilename()) && ics.startsWith('BEGIN:VCALENDAR\r\n') && /\r\nBEGIN:VEVENT\r\n/.test(ics) && /\r\nDTSTART:\d{8}T\d{6}Z\r\n/.test(ics) && /\r\nTRIGGER:-PT1H\r\n/.test(ics), `confirmed plan downloads as ${icsDl.suggestedFilename()}`);

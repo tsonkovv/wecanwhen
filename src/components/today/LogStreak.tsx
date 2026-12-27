@@ -50,8 +50,8 @@ export function LogStreak({ s, today }: { s: State; today: string }) {
   const [landed, setLanded] = useState<Reward | undefined>();
   const box = useRef<HTMLSpanElement>(null);
   const { today: logged, fresh } = st;
-  // Nothing in the planner yet: the first thing to do there comes first, a streak follows from it.
-  const show = prefs.logStreak && (st.best > 0 || s.events.length + s.tasks.length + s.shopping.length + s.availability.length > 0);
+  // From the second day in a row, and from then on: "1 day in a row" is a day, and setup itself had made it one (WCW-252).
+  const show = prefs.logStreak && st.best > 1;
   // The first thing you log today is stamped in front of you: at once if this is in view, else once you
   // scroll to it, clear of the tab bar (it stands below your days, WCW-250).
   useEffect(() => {

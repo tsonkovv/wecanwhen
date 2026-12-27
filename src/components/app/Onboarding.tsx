@@ -33,7 +33,7 @@ import { moment } from "@/lib/moments";
 import type { SpaceKind } from "@/lib/domain/entitlements";
 import { pressableText } from "@/lib/press";
 import { setPrefs } from "@/lib/prefs";
-import { AREA_MAX, cleanArea, type Work } from "@/lib/aboutYou";
+import type { Work } from "@/lib/aboutYou";
 import { weekEntries, type WeekDraft } from "@/lib/setupWeek";
 import { BRAND } from "@/lib/brand";
 import { isStandalone } from "@/lib/installPrompt";
@@ -61,7 +61,8 @@ const SIGNUP_STEPS = ACCOUNT_STEPS.length;
 /**
  * Opened from the Home Screen (start_url /app?source=pwa): iPhone gives the installed
  * app its own storage, so someone who signed up in Safari arrives signed out. Sign-in
- * comes first there, so nobody creates a second account; "New here?" stays one tap away.
+ * comes first there, so nobody creates a second account; "New here?" stays one tap away,
+ * and the words fit somebody who never signed up too (WCW-252).
  */
 const fromHomeScreen = (): boolean => {
   try {
@@ -144,8 +145,8 @@ export function Onboarding({ setupOnly = false, onDone }: { setupOnly?: boolean;
 
 /**
  * Sign-up / sign-in card (Astryx Login Card pattern): brand above, one raised
- * card with a centred header, large fields, one primary button, an "or"
- * divider, the guest path and the switch to the other mode at the bottom.
+ * card with a centred header, large fields, one primary button, the guest path,
+ * an "or" divider, a friend's link and the switch to the other mode at the bottom.
  * Step 1 asks name + email; step 2 the emailed code, which confirms the email
  * and signs in on its last digit; step 3 (first space) follows in AppGate.
  */
@@ -208,6 +209,13 @@ function AuthCard({ mode, onMode, onSent }: { mode: "signup" | "signin"; onMode:
   };
   const verify = (c = code) => { if (sentTo) void run(async () => { await verifyCode(sentTo, c); if (signup) { noteSignUp(); noteSignupStep("signup_done"); if (intent && PLAN_COUNT_ON) countStep("intent_signup_done"); } }); };
   const step = !sentTo ? 1 : 2;
+  // Right under "Create account", where it is seen without scrolling: a quiet button, the account stays first (WCW-252).
+  const guest = (
+    <VStack gap={1}>
+      <Button variant="ghost" size="lg" width="100%" label={tr("Try it without an account")} onClick={() => onMode("local")} />
+      <Text type="supporting" color="secondary" justify="center">{tr("Everything stays on this phone. Add an account later.")}</Text>
+    </VStack>
+  );
 
   return (
     <Card padding={6} elevation="med" width="100%">
@@ -218,12 +226,12 @@ function AuthCard({ mode, onMode, onSent }: { mode: "signup" | "signin"; onMode:
         {shownIntent && <IntentNote plan={shownIntent} />}
         <VStack gap={1.5} hAlign="center">
           <Heading level={1} type="display-3" textWrap="balance" justify="center">
-            {sentTo ? tr("Check your email") : signup ? tr("Create your free account") : tr("Welcome back")}
+            {sentTo ? tr("Check your email") : signup ? tr("Create your free account") : homeScreen ? tr("Sign in or start here") : tr("Welcome back")}
           </Heading>
           <Text color="secondary" justify="center" textWrap="pretty">
             {sentTo
               ? trNode("Enter the code we sent to {email}.", { email: <strong>{sentTo}</strong> })
-              : signup ? (shownIntent ? tr("First your free account, no card yet. You’ll see the price and terms again before you pay.") : tr("We’ll email you a code. No password. Free forever, no card.")) : homeScreen ? tr("Use the email you signed up with. We’ll send a code, no password.") : tr("Sign in with a code we email you. No password.")}
+              : signup ? (shownIntent ? tr("First your free account, no card yet. You’ll see the price and terms again before you pay.") : tr("We’ll email you a code. No password. Free forever, no card.")) : homeScreen ? tr("Signed up already? Use the same email. We’ll send a code, no password.") : tr("Sign in with a code we email you. No password.")}
           </Text>
         </VStack>
 
@@ -297,12 +305,10 @@ function AuthCard({ mode, onMode, onSent }: { mode: "signup" | "signin"; onMode:
 
         {!sentTo && (
           <>
+            {signup && guest}
             <Divider label={tr("or")} />
             <FriendLink />
-            <VStack gap={1}>
-              <Button variant="ghost" size="lg" width="100%" label={tr("Try it without an account")} onClick={() => onMode("local")} />
-              <Text type="supporting" color="secondary" justify="center">{tr("Everything stays on this phone. Add an account later.")}</Text>
-            </VStack>
+            {!signup && guest}
             <Text type="supporting" color="secondary" justify="center">
               {/* Two literal keys, so both reach the translators (they showed in English before, WCW-184). */}
               {signup
@@ -334,11 +340,11 @@ function Shell({ step, of, footer, wide = false, children }: { step?: number; of
 /**
  * The first-run questions (WCW-061, WCW-167) on a named Stepper, in one raised
  * card; on wide screens a live preview of Today fills in beside it.
- * On this device: You (name, town) → Work → People. After a new account's code:
+ * On this device: You (name) → Work → People. After a new account's code:
  * Email ✓ → Code ✓ → Work → People, so the count never restarts. Work is a pick
  * plus Continue (no jump on a mis-tap), then the next 7 days: shifts painted
  * from Early / Late / Night / Off, or free evenings tapped; both skippable.
- * Every step has Back. Working time and town stay on this device (prefs).
+ * Every step has Back. Working time stays on this device (prefs).
  */
 function SetupFlow({ knownName, onFinish, onAccount, footer }: { knownName?: string; onFinish: (first: FirstSpace, name: string) => void; onAccount?: () => void; footer?: string }) {
   const askName = knownName === undefined;
@@ -352,7 +358,6 @@ function SetupFlow({ knownName, onFinish, onAccount, footer }: { knownName?: str
   const [work, setWork] = useState<Work | null>(null);
   const [week, setWeek] = useState<WeekDraft>({});
   const [repeat, setRepeat] = useState(false);
-  const [area, setArea] = useState("");
   const [kind, setKind] = useState<SpaceKind | "solo" | null>(null);
   const [nameErr, setNameErr] = useState("");
   const [err, setErr] = useState("");
@@ -384,7 +389,7 @@ function SetupFlow({ knownName, onFinish, onAccount, footer }: { knownName?: str
     advance(2);
   };
   const finish = (space: FirstSpace) => {
-    setPrefs({ work, area: cleanArea(area) });
+    setPrefs({ work });
     actions.setCurrency(currency);
     // The card grows into Today once the app takes over (setupGrow.ts).
     noteSetupCard(card.current);
@@ -440,17 +445,6 @@ function SetupFlow({ knownName, onFinish, onAccount, footer }: { knownName?: str
                 size="lg"
                 status={nameErr ? { type: "error", message: nameErr } : undefined}
               />
-              <TextInput
-                label={tr("Your town or area")}
-                isOptional
-                description={tr("For your time zone and places to meet. A town is enough, no street address.")}
-                value={area}
-                onChange={(v) => setArea(v.slice(0, AREA_MAX))}
-                placeholder={tr("Town or neighbourhood")}
-                autoComplete="off"
-                enterKeyHint="next"
-                size="lg"
-              />
               <Button type="submit" variant="primary" size="lg" width="100%" label={tr("Continue")} />
               <VStack gap={1} className="btn-wrap">
                 {!cloudEnabled && <Button variant="ghost" width="100%" label={tr("Just exploring? Try it with demo data")} onClick={() => actions.loadDemo(name.trim())} />}
@@ -495,7 +489,7 @@ function SetupFlow({ knownName, onFinish, onAccount, footer }: { knownName?: str
       {wide ? (
         <Grid columns={2} gap={10} align="center" maxWidth={1040}>
           {form}
-          <SetupPreview name={name} work={work} kind={step === 4 ? kind : null} area={area} />
+          <SetupPreview name={name} work={work} kind={step === 4 ? kind : null} />
         </Grid>
       ) : form}
     </div>

@@ -52,6 +52,8 @@ const T = {
     ],
     // Pat has marked time: the first value came before any offer.
     availability: [{ id: '20000000-0000-4000-8000-000000000001', space_id: HOME, member_id: PAT, starts_at: soon.toISOString(), ends_at: new Date(soon.getTime() + 3 * 3600e3).toISOString(), status: 'free' }],
+    // A to-do keeps its closed menu in the page: with one on Today no offer or reminder ever opened (WCW-252).
+    tasks: [{ id: '40000000-0000-4000-8000-000000000001', space_id: HOME, title: 'Water the plants', due_on: null, assignee_id: null, done: false, created_at: '2026-12-14T10:00:00Z' }],
   };
   const cors = { 'access-control-allow-origin': '*' };
   await ctx.route(`${SB}/**`, (route) => {
@@ -119,6 +121,7 @@ const T = {
   await p.goto(B + '/app', { waitUntil: 'networkidle' });
   await settle();
   const ending = sheet(T.ending);
+  ok(await p.locator('main [role=menu]').count() > 0, 'a to-do stands on Today, with its closed menu in the page');
   await ending.waitFor({ timeout: 8000 });
   ok(await ending.getByText(T.back, { exact: false }).isVisible(), 'ending: says the space goes back to Free on the date');
   ok(await ending.getByText(/€|\$|Kč/).count() === 0, 'ending: no price (Pro can\'t be bought while the gift runs)');

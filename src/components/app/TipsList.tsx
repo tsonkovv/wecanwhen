@@ -18,6 +18,7 @@ import { glyph } from "@/components/ui/glyph";
 import { startSteps, tipFits, triedCount, type TipDef } from "@/lib/domain/tips";
 import { GOOD_TO_KNOW, START_STEPS, TIPS } from "@/lib/tipContent";
 import { ME, useAppState } from "@/lib/store";
+import { hasSomebody } from "@/lib/people";
 import { onTipDone, setTipsOff, showTipsAgain, touchScreen, useTips } from "@/lib/tips";
 import { activeLang, useI18n } from "@/lib/i18n";
 import { moment } from "@/lib/moments";
@@ -42,7 +43,7 @@ export function TipsList() {
   const steps = app ? startSteps({
     marked: app.availability.filter((a) => a.memberId === ME).length,
     plans: app.events.length,
-    joined: app.spaces.some((sp) => sp.members.some((m) => m.id !== ME && m.account)),
+    joined: hasSomebody(app.spaces, true),
     listed: app.tasks.length + app.shopping.length,
   }) : [];
   const stepsDone = steps.filter((x) => x.done).length;

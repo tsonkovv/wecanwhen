@@ -2,8 +2,10 @@
 /**
  * Who's in (WCW-052): everyone in the space answers a plan with going, maybe or can't,
  * and a cost from the plan is split between the people going, without typing the list again.
+ * Somebody who has joined answers on their own phone: here you see what they said (WCW-252).
  */
 import { notifyMoment } from "@/lib/push";
+import { Badge } from "@astryxdesign/core/Badge";
 import { Button } from "@astryxdesign/core/Button";
 import { Icon } from "@astryxdesign/core/Icon";
 import { HStack } from "@astryxdesign/core/HStack";
@@ -13,6 +15,7 @@ import { VStack } from "@astryxdesign/core/VStack";
 import { glyph } from "@/components/ui/glyph";
 import { celebrate } from "@/lib/celebrate";
 import { SharePlanButton } from "./SharePlanButton";
+import { mayActFor } from "@/lib/people";
 import { haptic } from "@/lib/prefs";
 import { fmtDateLong, isoFromMs, stampParts, fmtTimeRange } from "@/lib/dates";
 import { hueFor } from "@/components/ui/spaceHue";
@@ -49,6 +52,13 @@ export function WhosIn({ s, event, canSplit, onSplit }: { s: State; event: CalEv
       <VStack gap={3} role="list" aria-label={tr("Who’s in")}>
         {ids.map((id) => {
           const name = memberName(s, id);
+          const said = event.rsvp?.[id];
+          if (!mayActFor(sp, id)) return (
+            <HStack key={id} gap={2} vAlign="center" wrap="wrap" role="listitem" className="whosin-row" data-theirs>
+              <Text weight="semibold" className="whosin-name">{name}</Text>
+              {said ? <Badge variant={said === "going" ? "success" : "neutral"} label={tr(ANSWER_LABEL[said])} /> : <Text color="secondary">{tr("No answer yet")}</Text>}
+            </HStack>
+          );
           return (
             <HStack key={id} gap={2} vAlign="center" wrap="wrap" role="listitem" className="whosin-row">
               <Text weight="semibold" className="whosin-name">{name}</Text>
@@ -58,7 +68,7 @@ export function WhosIn({ s, event, canSplit, onSplit }: { s: State; event: CalEv
                     key={a}
                     size="md"
                     label={`${name}: ${tr(ANSWER_LABEL[a])}`}
-                    isPressed={event.rsvp?.[id] === a}
+                    isPressed={said === a}
                     pressedIcon={<Icon icon={glyph("check")} />}
                     onPressedChange={(on) => {
                       // The moment everyone says yes is the peak: a small burst from the button just tapped.

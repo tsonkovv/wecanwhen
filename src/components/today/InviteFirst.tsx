@@ -2,8 +2,9 @@
 /**
  * The first thing Today asks when nobody else is in a shared space yet (WCW-084).
  * It leads to the invite link, and to the sign-in it needs; a build without accounts
- * adds people by name, which is what it can do. It goes away by itself once someone
- * is in (joined from their own phone: a typed name isn't that yet, WCW-242), and the
+ * adds people by name, which is what it can do. With one name in the space it says so by
+ * name: they haven't joined yet, and what stands here is on this phone only (WCW-252).
+ * It goes away by itself once someone is in (joined from their own phone, WCW-242), and the
  * X in the corner closes it for that space (WCW-090): the card folds away, the toast
  * offers Undo and says where inviting lives.
  * Closed spaces are kept in device prefs (inviteHidden).
@@ -31,7 +32,8 @@ const FOLD_MS = 460;
 /** Set by Undo so the card comes back with a small arrival instead of popping in. */
 let restored: string | null = null;
 
-export function InviteFirst({ spaceId, spaceName, kind }: { spaceId: string; spaceName: string; kind: string }) {
+export function InviteFirst({ spaceId, spaceName, kind, waiting, isSignedIn }: { spaceId: string; spaceName: string; kind: string; /** names in the space that nobody has joined for */ waiting: string[]; isSignedIn: boolean }) {
+  const name = cloudEnabled && waiting.length === 1 ? waiting[0] : null;
   const href = `/app/space?id=${encodeURIComponent(spaceId)}&tab=people`;
   const undoToast = useUndoToast();
   const [leaving, setLeaving] = useState(false);
@@ -82,15 +84,17 @@ export function InviteFirst({ spaceId, spaceName, kind }: { spaceId: string; spa
             <StackItem size="fill">
               <VStack gap={2}>
                 <VStack gap={0.5}>
-                  <Text weight="semibold">{tr("Bring your people into {space}", { space: spaceName })}</Text>
+                  <Text weight="semibold">{name ? tr("{name} hasn’t joined yet", { name }) : tr("Bring your people into {space}", { space: spaceName })}</Text>
                   <Text color="secondary" textWrap="pretty">
-                    {cloudEnabled
+                    {name
+                      ? isSignedIn ? tr("Only you see this so far. {name} sees it once they join.", { name }) : tr("This is only on your phone so far. {name} sees it once they join. You sign in with your email first.", { name })
+                      : cloudEnabled
                       ? tr("Free times line up, votes count and costs split once they’re in. Send a link: they join from their own phone.")
                       : tr("Free times line up, votes count and costs split once they’re in. Add who it’s for.")}
                   </Text>
                 </VStack>
                 <HStack>
-                  <Button variant="primary" label={cloudEnabled ? tr("Invite people") : tr("Add people")} href={href} />
+                  <Button variant="primary" label={name ? tr("Invite") : cloudEnabled ? tr("Invite people") : tr("Add people")} href={href} />
                 </HStack>
               </VStack>
             </StackItem>

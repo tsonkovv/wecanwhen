@@ -39,7 +39,8 @@ import { QUOTE } from "@/lib/domain/checkoutTerms";
 import { memberCap, PLAN_LIMITS } from "@/lib/domain/entitlements";
 import { SelectableCard } from "@astryxdesign/core/SelectableCard";
 import { SelectableCardGroup } from "@astryxdesign/core/SelectableCardGroup";
-import { hasMarkedTime } from "@/lib/inviteFirst";
+import { isShowing } from "@/lib/onScreen";
+import { hasMarkedTime, hasShared } from "@/lib/people";
 import { PRO_TRIGGERS_ON, PRO_TRIGGER_EVENT, type ProTriggerDetail } from "@/lib/proTriggers";
 import { useAccount } from "@/lib/cloud/auth";
 import { countProStep, loadExperimentState, proExperimentBuildFlag } from "@/lib/cloud/proExperiment";
@@ -111,11 +112,11 @@ export function ProMoments() {
       canStartTrial: !!st?.enabled && !!st.can_start_trial,
       trial: Number.isFinite(ends) ? { endsAt: ends } : null,
       joinedPeople: x.members.filter((m) => m.id === ME || m.account).length,
-      hasCompany: x.members.some((m) => m.id !== ME),
+      hadTime: hasShared(s!, x),
       giftEndsAt: Number.isFinite(giftEnds) ? giftEnds : null,
       owned: x.owner === ME,
     };
-  }).filter((f) => states.has(f.id)), [shared, states, paid, proLines]);
+  }).filter((f) => states.has(f.id)), [s, shared, states, paid, proLines]);
 
   const onboarded = !!s?.profile.onboarded;
   const quietPage = path.startsWith("/app/pro") || path.startsWith("/app/join");
@@ -128,7 +129,7 @@ export function ProMoments() {
       const loaded = load(now);
       const state = rememberGifts(loaded, facts);
       if (!localStorage.getItem(KEY) || state !== loaded) save(state); // start the first-day clock; keep gift end dates
-      const p = pickMoment({ now, state, spaces: facts, onboarded, busy: !!document.querySelector(BUSY), on: ON });
+      const p = pickMoment({ now, state, spaces: facts, onboarded, busy: isShowing(BUSY), on: ON });
       if (!p) return;
       shownThisVisit = true;
       save(afterShown(state, p, now));
@@ -155,7 +156,7 @@ export function ProMoments() {
         if (shownThisVisit || !l.langReady || !l.onboarded || l.quietPage) return;
         const now = Date.now();
         const state = load(now);
-        const p = pickTrigger({ now, state, trigger: d.trigger, spaceId: d.spaceId, spaces: l.facts, markedTime: l.marked, shownThisVisit, busy: !!document.querySelector(BUSY), on: ON });
+        const p = pickTrigger({ now, state, trigger: d.trigger, spaceId: d.spaceId, spaces: l.facts, markedTime: l.marked, shownThisVisit, busy: isShowing(BUSY), on: ON });
         if (!p) return;
         shownThisVisit = true;
         save(afterShown(state, p, now));

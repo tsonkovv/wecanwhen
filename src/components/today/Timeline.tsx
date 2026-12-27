@@ -31,7 +31,7 @@ import { pressable } from "@/lib/press";
 import { haptic } from "@/lib/prefs";
 import { useEntitledSpaces } from "@/lib/pro";
 import { ME } from "@/lib/store";
-import { hasMarkedTime } from "@/lib/inviteFirst";
+import { hasShared } from "@/lib/people";
 import { gapsTogether, timelineUnlocked, todayHours, type Gap } from "@/lib/timeline";
 import type { WidgetCtx } from "./Widgets";
 import { ProLine } from "./ProPrompt";
@@ -112,7 +112,7 @@ export function TimelineCard({ s, now, today, top, quietWhenEmpty = false, proAs
     <Text type="supporting" color="secondary" textWrap="pretty">
       {allMarked ? tr("No free hour left today that you all share.") : tr("Once everyone marks today, the hours you share light up here.")}
     </Text>
-  ) : space && space.members.length > 1 && !unlocked && hasMarkedTime(s.availability, ME) ? (
+  ) : space && space.members.length > 1 && !unlocked && hasShared(s, space) ? (
     <ProLine spaceId={space.id} isAsk={proAsk}>{tr("See everyone in {space} on the timeline, and when you’re all free.", { space: spaceLabel(space) })}</ProLine>
   ) : null;
 

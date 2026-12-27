@@ -36,6 +36,9 @@ import { addDays, atLocal, dayBounds, fmtDayShort, fmtTime, isoFromMs, parseISOD
 import { balances, formatMoney, type Currency } from "@/lib/domain/money";
 import { COSTS_TOGETHER } from "@/lib/domain/costsTogether";
 import { needsDecision } from "@/lib/domain/pollLoop";
+import { votesWaiting } from "@/lib/dayLine";
+import { mayActFor, timesMissing } from "@/lib/people";
+import { NudgeTimes } from "@/components/app/NudgeTimes";
 import { remindOf, resting } from "@/lib/domain/remind";
 import { isRepeat } from "@/lib/domain/repeat";
 import { nextSharedTime } from "@/lib/plan";
@@ -88,14 +91,23 @@ function NextTime({ s, now }: WidgetCtx) {
     );
   }
   if (sharedSpaces.length) {
-    // No shared time yet: one compact row, so the day itself stays the first thing on Today.
+    // No shared time yet: one compact row, so the day itself stays the first thing on Today. When one person's days
+    // are all that is missing it says whose, and asks them if they are here; a name that hasn't joined is asked for
+    // by the invite card (WCW-252).
+    const space = sharedSpaces.find((x) => x.id === s.activeSpaceId) ?? (sharedSpaces.length === 1 ? sharedSpaces[0] : undefined);
+    const missing = space && space.members.length > 1 ? timesMissing(s, space, now) : [];
+    const who = missing.length === 1 && missing[0].id !== ME ? missing[0] : undefined;
+    const why = missing.some((m) => m.id === ME) ? tr("Mark when you’re free") : who ? tr("{name} hasn’t marked any days yet", { name: who.name }) : tr("No confirmed shared time yet");
     return (
       <ClickableCard label={tr("Find time: when are you all free?")} href="/app/find-time" padding={3} className="today-findtime">
         <HStack gap={3} vAlign="center">
           <Tile hue="purple" size="sm"><Icon icon={glyph("calendarCheck")} /></Tile>
-          <VStack gap={0} className="grow">
-            <Text weight="semibold">{tr("When are you all free?")}</Text>
-            <Text type="supporting" color="secondary">{tr("No confirmed shared time yet")}</Text>
+          <VStack gap={2} className="grow">
+            <VStack gap={0}>
+              <Text weight="semibold">{tr("When are you all free?")}</Text>
+              <Text type="supporting" color="secondary">{why}</Text>
+            </VStack>
+            {who && !mayActFor(space, who.id) && <HStack><NudgeTimes name={who.name} variant="secondary" /></HStack>}
           </VStack>
           <Icon icon={glyph("arrowRight")} className="today-findtime-go" />
         </HStack>
@@ -186,7 +198,7 @@ function Polls({ s, today }: WidgetCtx) {
   const polls = inScope(s, s.polls).filter((p) => !p.confirmedOptionId);
   if (!polls.length) return null;
   return (
-    <Section id="poll" title={tr("Waiting for your vote")}>
+    <Section id="poll" title={votesWaiting(polls, today) > 0 ? tr("Waiting for your vote") : tr("Polls to decide")}>
       <Card padding={0}>
         <List hasDividers>
           {polls.map((p) => {
