@@ -20,6 +20,7 @@ import { joinGreeting } from "@/lib/inviteText";
 import { useI18n } from "@/lib/i18n";
 import { noteJoined } from "@/components/app/JoinMoments";
 import { nameHere } from "@/lib/nameHere";
+import { codeSent } from "@/lib/codeSent";
 
 const KEY = "wcw-invite";
 const NAMES = "wcw-invite-names";
@@ -53,6 +54,9 @@ export default function JoinPage() {
     }
     // eslint-disable-next-line react-hooks/set-state-in-effect -- read once from the URL / session on mount
     setToken(fromHash ?? sessionStorage.getItem(KEY));
+    // The page was reloaded while the code was looked up: the name stands, and joining goes on after the code (WCW-252).
+    const typed = codeSent()?.name;
+    if (typed) { given.current = autoJoin.current = true; setName(typed); }
     try {
       const saved = JSON.parse(sessionStorage.getItem(NAMES) ?? "null") as { space?: unknown; by?: unknown } | null;
       // Labels only, read back through the same cleaner as the link.
@@ -133,7 +137,7 @@ export default function JoinPage() {
             <ProgressBar label={tr("Joining progress")} isLabelHidden value={step === 1 ? 33 : 75} />
           </VStack>
           {!session ? (
-            <AccountSection embedded lead={nameField} beforeSend={() => (given.current = autoJoin.current = !!name.trim()) || (setNameErr(tr("Add your name so they know it’s you.")), false)} />
+            <AccountSection embedded lead={nameField} name={name} beforeSend={() => (given.current = autoJoin.current = !!name.trim()) || (setNameErr(tr("Add your name so they know it’s you.")), false)} />
           ) : !linked ? (
             <Card><Text color="secondary" aria-busy="true">{tr("Getting your account ready…")}</Text></Card>
           ) : busy && !msg ? (

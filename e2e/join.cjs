@@ -85,8 +85,12 @@ const HOME = '00000000-0000-4000-8000-0000000000a1';
   await p.getByRole('textbox', { name: /Your name/ }).fill('Robin');
   await p.click('button:has-text("Email me a code")');
   await p.waitForSelector('text=We sent a sign-in code');
+  // Looking the code up in the mail app can throw the page out (WCW-252).
+  await p.reload({ waitUntil: 'networkidle' });
+  ok(await p.locator('input[aria-label="Sign-in code"]').isVisible() && await p.getByText('robin@example.com').isVisible(), 'a reload while waiting for the code comes back to the code');
   await p.fill('input[aria-label="Sign-in code"]', '1234 5678');
   await p.waitForURL('**/app/space?id=*', { timeout: 20000 });
+  ok(await p.evaluate(() => sessionStorage.getItem('wcw-code-sent')) === null, 'and nothing of it is left once signed in');
   ok(claimed === 'tok-e2e', 'pasting the code signs in and claims the invite with no further tap');
   ok(new URL(p.url()).searchParams.get('id') === HOME, 'lands in the shared space');
   const profile = await p.evaluate(() => JSON.parse(localStorage.getItem('wcw-data-v1')).profile);
