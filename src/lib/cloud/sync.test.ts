@@ -517,6 +517,23 @@ describe("sync engine (WCW-036)", () => {
     expect(store.getState().spaces.map((x) => x.id)).toEqual([S]);
   });
 
+  it("a week kept on a free-time link waits for the account, goes up when the app starts, and is still there after the download (WCW-252)", async () => {
+    makesSpaces(db);
+    const free = Array.from({ length: 28 }, (_, i) => i === 2 || i === 10);
+    storage.set("wcw-data-v1", JSON.stringify(linked({ tasks: [] })));
+    store = await import("../store");
+    sync = await import("./sync");
+    sync.wire(); // what /t does before it writes; there is no session yet
+    const id = store.actions.importTogether({ v: 1, week: "2026-12-14", people: [{ name: "Jo", free }, { name: "Alex", free }] }, 1);
+    expect(outbox().map((o) => o.kind).slice(0, 2)).toEqual(["space", "member"]);
+    expect(outbox()).toHaveLength(2 + store.getState().availability.length);
+    await sync.onSession(session);
+    expect(outbox()).toEqual([]);
+    expect(db.rows("spaces").map((x) => x.name)).toEqual(["Home", "Alex & Jo"]);
+    expect(store.getState().spaces.map((x) => x.id)).toEqual([S, id]);
+    expect(store.getState().availability.filter((a) => a.spaceId === id && a.status === "free")).toHaveLength(4);
+  });
+
   it("keeps a newer edit made while the older one was uploading (fix 1)", async () => {
     let edited = false;
     db.hook = (c) => {

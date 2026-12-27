@@ -47,6 +47,7 @@ import { KIND_ICON } from "./kinds";
 import { BookedNote } from "./BookedNote";
 import { BuyAgain } from "./BuyAgain";
 import { Form } from "./Form";
+import { ideaFor, ideaUsed } from "@/lib/keptIdea";
 import { busyDuring, plansDuring } from "@/lib/plan";
 import { addPlan, changePlan } from "@/lib/savePlan";
 import { ReminderForm } from "@/components/app/remind/ReminderForm";
@@ -164,10 +165,12 @@ function EventForm({ s, opts, onDone }: FormProps) {
   const [spaceId, setSpaceId] = useState(editing?.spaceId ?? opts.spaceId ?? defaultSpaceId(s));
   // A free stretch picked on Today (WCW-066) arrives as a day, a from and a to: kept as picks. Today itself is
   // only where the form starts: a time typed there that has passed still means tomorrow, as with + (WCW-251).
-  const [line, setLine] = useState(editing?.title ?? opts.title ?? "");
+  // One that comes from a week kept from a link knows what it is for (WCW-252).
+  const [idea] = useState(() => (opts.fromOverlap && !opts.title ? ideaFor(spaceId) : ""));
+  const [line, setLine] = useState(editing?.title ?? opts.title ?? idea);
   const [pick, setPick] = useState<Pick>(() => editing
     ? { date: isoFromMs(editing.start), ...(editing.allDay ? { allDay: true } : { from: hhmmFromMs(editing.start), to: hhmmFromMs(editing.end), allDay: false }) }
-    : { date: opts.date === today ? undefined : opts.date, ...(opts.from && opts.to ? { from: opts.from, to: opts.to } : {}) });
+    : { date: opts.date === today && !idea ? undefined : opts.date, ...(opts.from && opts.to ? { from: opts.from, to: opts.to } : {}) });
   const [err, setErr] = useState("");
   const parsed = useMemo(() => parseQuickPlan(line, today, now), [line, today, now]);
   const q: QuickPlan = editing ? { title: line, spans: [] } : parsed;
@@ -232,6 +235,7 @@ function EventForm({ s, opts, onDone }: FormProps) {
         }
         const id = addPlan({ spaceId, title: t, allDay, ...iv });
         if (opts.fromOverlap) countStep("plan_from_overlap");
+        ideaUsed(spaceId);
         notifyMoment("plan");
         onDone({ message: tr("“{title}” is in the calendar", { title: t }), href: `/app/calendar?date=${date}`, undo: () => actions.deleteEvent(id), celebrate: true });
       }}

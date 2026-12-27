@@ -23,10 +23,12 @@ const HOME = '00000000-0000-4000-8000-0000000000a1';
 
   let claimed = null;
   const calls = [];
+  const copies = []; // spaces the phone itself had, uploaded when it signs in
   const rows = () => ({
     profiles: { id: U, display_name: 'Robin', currency: 'EUR' },
-    spaces: claimed ? [{ id: HOME, name: 'Couple', kind: 'couple', owner_id: A, created_at: '2026-12-01T10:00:00Z' }] : [],
+    spaces: claimed ? [...copies.map((x) => x.space), { id: HOME, name: 'Couple', kind: 'couple', owner_id: A, created_at: '2026-12-01T10:00:00Z' }] : [],
     space_members: claimed ? [
+      ...copies.map((x) => x.member),
       { id: '00000000-0000-4000-8000-0000000000b1', space_id: HOME, user_id: A, display_name: 'Alex', role: 'owner' },
       { id: '00000000-0000-4000-8000-0000000000b2', space_id: HOME, user_id: U, display_name: 'Robin', role: 'member' },
     ] : [],
@@ -34,7 +36,7 @@ const HOME = '00000000-0000-4000-8000-0000000000a1';
   const cors = { 'access-control-allow-origin': '*' };
   const json = (route, body, status = 200) => route.fulfill({ status, contentType: 'application/json', headers: cors, body: JSON.stringify(body) });
 
-  await ctx.route(`${SB}/**`, async (route) => {
+  const backend = async (route) => {
     const r = route.request();
     if (r.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: { ...cors, 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' } });
     const path = new URL(r.url()).pathname;
@@ -51,6 +53,11 @@ const HOME = '00000000-0000-4000-8000-0000000000a1';
       claimed = JSON.parse(r.postData()).p_token;
       return json(route, HOME);
     }
+    if (path === '/rest/v1/rpc/save_space') {
+      const x = JSON.parse(r.postData()), id = '00000000-0000-4000-8000-0000000000c1';
+      if (!copies.some((c) => c.space.id === x.p_id)) copies.push({ space: { id: x.p_id, name: x.p_name, kind: x.p_kind, owner_id: U, created_at: '2026-12-02T10:00:00Z' }, member: { id, space_id: x.p_id, user_id: U, display_name: 'Robin', role: 'owner' } });
+      return json(route, id);
+    }
     if (path.startsWith('/rest/v1/rpc/')) return json(route, null);
     if (path.startsWith('/rest/v1/')) {
       const table = path.split('/').pop();
@@ -60,7 +67,8 @@ const HOME = '00000000-0000-4000-8000-0000000000a1';
       return json(route, data ?? []);
     }
     return json(route, {}, 404);
-  });
+  };
+  await ctx.route(`${SB}/**`, backend);
 
   const p = await ctx.newPage();
   const errors = [];
@@ -151,6 +159,35 @@ const HOME = '00000000-0000-4000-8000-0000000000a1';
     await q.waitForTimeout(800);
     ok(await q.getByText(/joined Couple/).count() === 0, 'and only once');
     ok(errs.length === 0, 'no page errors for the inviter: ' + JSON.stringify(errs));
+  }
+
+  // WCW-252: Robin had kept the evenings from Alex's free-time link first. Today showed that copy after joining, and
+  // what was planned there never reached Alex.
+  {
+    claimed = null;
+    const c3 = await quiet(b, { ...devices['iPhone 13'] });
+    await c3.route(`${SB}/**`, backend);
+    const link = `${B}/t#2${b64([new Date(Date.now() + 86_400_000).toISOString().slice(0, 10), 'w', [['Alex', '4444444', '1'], ['Robin', '4444444', '1']], ['Dinner']])}`;
+    const q = await c3.newPage();
+    await c3.addInitScript(() => localStorage.setItem('wcw-together-name', 'Robin'));
+    await q.goto(link);
+    await q.getByRole('button', { name: 'Keep it in WeCanWhen' }).click();
+    await q.waitForURL(/\/app\/find-time/);
+    const active = () => q.evaluate(() => { const s = JSON.parse(localStorage.getItem('wcw-data-v1')); return s.spaces.find((x) => x.id === s.activeSpaceId)?.name; });
+    ok(await active() === 'Robin & Alex', 'kept from the link first');
+    await q.goto(B + '/app/join#t=tok-two&n=Couple&by=Alex', { waitUntil: 'networkidle' });
+    ok(await q.getByRole('textbox', { name: /Your name/ }).inputValue() === 'Robin', 'the invite knows the name given on the link');
+    await q.getByRole('textbox', { name: 'Email', exact: true }).fill('robin@example.com');
+    await q.click('button:has-text("Email me a code")');
+    await q.fill('input[aria-label="Sign-in code"]', '1234 5678');
+    await q.waitForURL('**/app/space?id=*', { timeout: 20000 });
+    await q.locator('.nav').getByRole('link', { name: 'Today' }).click();
+    await q.waitForURL(/\/app\/?$/);
+    await q.waitForTimeout(600);
+    ok(await active() === 'Couple' && copies.length === 1, `Today shows the space Robin joined, not the copy (${await active()}; ${copies.length})`);
+    const pressed = await q.locator('button[aria-pressed=true]').allInnerTexts();
+    ok(pressed.some((x) => /Couple/.test(x)), `and says so at the top (${pressed.join(' | ')})`);
+    if (process.env.SCREENSHOT_DIR) await q.screenshot({ path: `${process.env.SCREENSHOT_DIR}/join-after-link.png` });
   }
   await b.close();
 })().catch((e) => { console.error(e); process.exit(1); });

@@ -12,7 +12,7 @@ Generated 2026-12-20T10:16Z from `private.funnel_export(4)`. Counts of times a s
 | Links made | 262 | 299 | 274 | 279 |
 | Links opened | 244 | 225 | 190 | 235 |
 | Partner answers | 144 | 165 | 139 | 138 |
-| Overlaps shown | 108 | 98 | 103 | 104 |
+| Overlaps shown on Today | 108 | 98 | 103 | 104 |
 | Plans made | 84 | 85 | 96 | 91 |
 | Plans kept | 39 | 32 | 36 | 34 |
 | Sign-ups | 73 | 66 | 62 | 62 |

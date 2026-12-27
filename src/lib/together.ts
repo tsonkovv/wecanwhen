@@ -95,6 +95,50 @@ export function windowTimes(days: string[], w: Window, now: number): { start: nu
 }
 
 /**
+ * The two hours a free time becomes in somebody's own calendar (WCW-252): six in the evening where that fits, else ten
+ * in the morning, else from when it starts. All of a free day used to go in, from six in the morning to midnight.
+ */
+export function planTimes(days: string[], w: Window, now: number): { start: number; end: number } {
+  const HOURS = 2 * 3_600_000;
+  const { start, end } = windowTimes(days, w, now);
+  const from = ["18:00", "10:00"].map((t) => at(days[dayOf(w.first)], t)).find((t) => t >= start && t + HOURS <= end) ?? start;
+  return { start: from, end: Math.min(end, from + HOURS) };
+}
+
+/** Kept from a link: whole blocks without a name, the halves of a night included. Anything else somebody painted by the hour. */
+const isFromLink = (a: { start: number; end: number; label?: string }) =>
+  !a.label && [a.start, a.end].every((ms) => { const d = new Date(ms); return [0, 3, 6, 12, 18].includes(d.getHours()) && !d.getMinutes(); });
+
+/**
+ * A later link with the same people (WCW-252): one person's times on its days, in place of the ones an earlier link left.
+ * A day, from six in the morning to six the next, changes when it holds nothing yet or only what a link put there.
+ * One that was painted by the hour stays as painted, and so does every other day.
+ */
+export function newerWeek<A extends { id: string; start: number; end: number; status: AvailabilityStatus; label?: string }>(old: A[], days: string[], person: Person): { gone: Set<string>; add: ReturnType<typeof personIntervals> } {
+  const day = (iso: string) => ({ start: at(iso, "06:00"), end: at(iso, "30:00") });
+  const whole = old.filter(isFromLink);
+  const taken = days.map((iso) => {
+    const { start, end } = day(iso);
+    if (old.some((a) => !isFromLink(a) && a.start >= start && a.start < end)) return false;
+    const held = whole.reduce((n, a) => n + Math.max(0, Math.min(a.end, end) - Math.max(a.start, start)), 0);
+    return !held || held >= end - start;
+  });
+  const its = days.filter((_, d) => taken[d]), spans = its.map(day);
+  const hit = whole.filter((a) => spans.some((d) => a.start < d.end && a.end > d.start));
+  // A stretch can run on into days that stay: there it is cut, not dropped.
+  const without = (parts: { start: number; end: number }[], d: { start: number; end: number }) =>
+    parts.flatMap(({ start, end }) => [{ start, end: Math.min(end, d.start) }, { start: Math.max(start, d.end), end }]).filter((p) => p.end > p.start);
+  const rest = hit.flatMap((a) => spans.reduce(without, [{ start: a.start, end: a.end }]).map((p) => ({ ...p, status: a.status })));
+  const free = person.free.filter((_, i) => taken[dayOf(i)]);
+  const add = [...rest, ...personIntervals(its, { ...person, free })];
+  // The same answer again changes nothing.
+  const same = (a: A) => add.findIndex((x) => x.start === a.start && x.end === a.end && x.status === a.status);
+  const gone = new Set<string>();
+  for (const a of hit) { const i = same(a); if (i < 0) gone.add(a.id); else add.splice(i, 1); }
+  return { gone, add };
+}
+
+/**
  * One person's week as availability: runs of free blocks become "free", runs of
  * unmarked blocks "busy" (they answered for the whole week, so unmarked is not unknown).
  * Back-to-back blocks of the same status are merged, except an unmarked late night:

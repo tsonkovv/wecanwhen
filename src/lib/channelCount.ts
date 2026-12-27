@@ -14,7 +14,7 @@
  */
 import { CHANNEL_COUNT_ON, CHANNELS, KEPT_REFERRER_KEY, arrivalReferrer, channelOf, withoutSource, type Channel } from "./domain/channels";
 import { countFunnelStep, countStep } from "./togetherCount";
-import { FUNNEL_COUNT_ON, tagsOf } from "./domain/funnelCount";
+import { FUNNEL_COUNT_ON, isVisit, tagsOf } from "./domain/funnelCount";
 import { firstPageOfVisit, rememberTags } from "./funnelCount";
 import type { TogetherStep } from "./domain/togetherSteps";
 
@@ -56,9 +56,10 @@ export function noteArrival(): void {
   remember(arrived);
   // WCW-186: the first page of a tab is one visit; its link tags (channel, medium bucket, campaign tag) are
   // kept for this tab so later key steps can be split by them. Read before the tags leave the address bar.
+  // The tags also where it isn't one: an answer to a link is still split by where the tab came from (WCW-252).
   if (FUNNEL_COUNT_ON && firstPageOfVisit()) {
     rememberTags({ channel: arrived, ...tagsOf(search) });
-    countFunnelStep("visit");
+    if (isVisit(pathname, hash)) countFunnelStep("visit");
   }
   const clean = withoutSource(search);
   if (clean !== search) {

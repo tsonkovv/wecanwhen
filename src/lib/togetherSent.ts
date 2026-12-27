@@ -1,7 +1,7 @@
 /** Device store for links this phone shared on /t (WCW-157). Never leaves the device. */
-import { entryOf, linkKey, markAnswered, readSent, rememberSent, sameLink, prune, statusOf, type LinkStatus, type SentLink, type Went } from "@/lib/domain/togetherSent";
-import { decodeTogether, isOver, type Together } from "@/lib/domain/together";
-import { lastAhead, nightDay } from "@/lib/together";
+import { entryOf, linkKey, markAnswered, readSent, rememberSent, sameLink, prune, statusOf, type LinkStatus, type SentLink, type Went } from "./domain/togetherSent";
+import { decodeTogether, isOver, type Together } from "./domain/together";
+import { lastAhead, nightDay } from "./together";
 
 const KEY = "wcw-together-sent";
 const MADE_KEY = "wcw-together-made";
@@ -54,13 +54,31 @@ export const madeHere = (code: string): Made | null => loadMade().find((m) => m.
 export const noteMade = (code: string, before: string, came?: number) => saveMade([{ code, ...(came === undefined ? {} : { came }) }, ...loadMade().filter((m) => m.code !== code && m.code !== before)]);
 export const noteWent = (code: string, how: Went) => saveMade(loadMade().map((m) => (m.code === code ? { ...m, went: how } : m)));
 
-/** The answer to this link that was made here and hasn't gone back, with everybody who is in the link already: its code (WCW-253). */
-export function waitingAnswer(t: Together, code: string): string {
-  const key = linkKey(t);
-  return loadMade().find((m) => {
-    const x = m.went || m.code === code ? null : decodeTogether(m.code);
-    return !!x && x.people.length > t.people.length && linkKey(x) === key && t.people.every((p) => x.people.some((q) => q.name === p.name && q.free.join() === p.free.join()));
-  })?.code ?? "";
+/**
+ * What became of a link that is opened again: the one with the answer given on this phone, or with the one that came
+ * back to it. The first link asked the same questions a second time, and told its sender to send it (WCW-252).
+ * Only when it holds everything this one does, and somebody more. What nobody else has yet goes first.
+ */
+export function knownSince(t: Together): string | null {
+  const sent = entryOf(loadSent(), t), made = loadMade();
+  const same = new Set([linkKey(t), ...(sent ? [sent.key, ...(sent.also ?? [])] : [])]);
+  const has = (all: Together["people"], p: Together["people"][number]) => all.some((q) => q.name.toLowerCase() === p.name.toLowerCase() && q.free.join() === p.free.join());
+  const known = [...made.filter((m) => !m.went), ...(sent ? [sent] : []), ...made.filter((m) => m.went)].flatMap(({ code }) => {
+    const k = decodeTogether(code);
+    return k && k.people.length > t.people.length && same.has(linkKey(k)) && t.people.slice(1).every((p) => has(k.people, p)) ? [{ code, n: k.people.length }] : [];
+  });
+  return known.sort((a, b) => b.n - a.n)[0]?.code ?? null;
+}
+
+const SEEN_KEY = "wcw-together-seen";
+/** True the first time this tab opens this link: a reload isn't one more person who looked at it (WCW-252). Gone with the tab. */
+export function firstLook(t: Together): boolean {
+  try {
+    const key = linkKey(t), seen: unknown = JSON.parse(sessionStorage.getItem(SEEN_KEY) ?? "[]"), list = Array.isArray(seen) ? seen : [];
+    if (list.includes(key)) return false;
+    sessionStorage.setItem(SEEN_KEY, JSON.stringify([key, ...list].slice(0, 5)));
+  } catch {}
+  return true;
 }
 
 /**

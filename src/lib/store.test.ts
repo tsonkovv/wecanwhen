@@ -281,6 +281,37 @@ describe("keep a Free Together result as a space (WCW-032)", () => {
     expect(s.spaces).toHaveLength(2);
     expect(s.spaces.find((x) => x.id === id)!.members.map((m) => m.name)).toEqual(["Me Myself", "Sam"]);
   });
+
+  it("keeps a later week with the same people in the space they have, however often (WCW-252)", async () => {
+    const { actions, getState, spaceOfLink } = await import("./store");
+    const evenings = (names: [string, string], free: number[], start: string) => ({ v: 1 as const, week: start, people: names.map((name) => ({ name, free: week(free) })) });
+    const id = actions.importTogether(evenings(["Alex", "Sam"], [2], "2027-05-10"), 1);
+    const other = actions.createSpace("Trip", "travel", ["Kim"]);
+    // Two spaces of one's own is all that Free has: the same people don't need a third.
+    for (const start of ["2027-05-10", "2027-05-12", "2027-05-17"]) expect(actions.importTogether(evenings(["Sam", " alex "], [6], start), 0)).toBe(id);
+    const s = getState();
+    expect(s.activeSpaceId).toBe(id);
+    expect(s.spaces.filter((x) => x.kind !== "personal").map((x) => x.name)).toEqual(["Sam & Alex", "Trip"]);
+    const free = s.availability.filter((a) => a.spaceId === id && a.status === "free").map((a) => `${a.memberId === "me"} ${new Date(a.start).getDate()}`).sort();
+    expect(free).toEqual(["false 11", "false 13", "false 18", "true 11", "true 13", "true 18"]);
+    expect(spaceOfLink(s, evenings(["Sam", "Kim"], [2], "2027-05-10"), 0)?.id).toBe(other);
+    expect(spaceOfLink(s, evenings(["Sam", "Robin"], [2], "2027-05-10"), 0)).toBeUndefined();
+    // Two that match: the one that is open.
+    const twin = structuredClone(s.spaces.find((x) => x.id === id)!);
+    expect(spaceOfLink({ ...s, spaces: [...s.spaces, { ...twin, id: "twin" }], activeSpaceId: "twin" }, evenings(["Sam", "Alex"], [2], "2027-05-10"), 0)?.id).toBe("twin");
+  });
+
+  it("never writes for somebody who has joined (WCW-252)", async () => {
+    const { actions, getState, putState, ME } = await import("./store").then((m) => ({ ...m, putState: m.replaceState }));
+    const id = actions.importTogether(t, 1);
+    const s = getState(), alex = s.spaces.find((x) => x.id === id)!.members.find((m) => m.id !== ME)!.id;
+    const theirs = [{ id: "own", spaceId: id, memberId: alex, start: Date.UTC(2027, 4, 11, 16), end: Date.UTC(2027, 4, 11, 20), status: "free" as const }];
+    putState({ ...s, spaces: s.spaces.map((x) => (x.id === id ? { ...x, members: x.members.map((m) => ({ ...m, account: true })) } : x)), availability: [...s.availability.filter((a) => a.memberId === ME), ...theirs] });
+    expect(actions.importTogether({ ...t, people: [{ name: "Alex", free: week([10]) }, { name: "Sam", free: week([10]) }] }, 1)).toBe(id);
+    const now = getState().availability;
+    expect(now.filter((a) => a.memberId === alex)).toEqual(theirs);
+    expect(now.filter((a) => a.memberId === ME && a.status === "free")).toHaveLength(1);
+  });
 });
 
 describe("people per space follow Pro (WCW-010, WCW-D71)", () => {
