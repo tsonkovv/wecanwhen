@@ -54,6 +54,9 @@ const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
   await p.click('button:has-text("Email me a code")');
   await p.waitForSelector('text=We sent a sign-in code');
   ok(calls.some((c) => c.startsWith('POST /otp') && c.includes('"email":"pat@example.com"')), 'code requested for the normalised email');
+  // Looking the code up in the mail app can throw the page out (WCW-252).
+  await p.reload({ waitUntil: 'networkidle' });
+  ok(await p.locator('input[aria-label="Sign-in code"]').isVisible() && await p.getByText('pat@example.com').isVisible(), 'a reload while waiting for the code comes back to the code');
   await p.fill('input[aria-label="Sign-in code"]', '00000000'); // the 8th digit submits: no Sign in tap
   const alert = p.locator('[role=alert]').filter({ hasText: /wrong or has expired/ });
   await alert.waitFor({ timeout: 10000 }).catch(() => {});
@@ -71,6 +74,8 @@ const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
   ok(true, 'session survives a reload');
   await p.click('button:has-text("Sign out on this device")');
   await p.waitForSelector('button:has-text("Sign in with email")');
+  await p.reload({ waitUntil: 'networkidle' });
+  ok(await p.getByRole('button', { name: 'Sign in with email' }).isVisible(), 'signed out: no old code is waited for');
   ok(await p.evaluate(() => localStorage.getItem('wcw-auth') === null && !!localStorage.getItem('wcw-data-v1')), 'sign-out clears the session and keeps device data');
 
   // WCW-242: no account yet and the partner there by name (as after "Keep it" on a free-time link): Today asks to

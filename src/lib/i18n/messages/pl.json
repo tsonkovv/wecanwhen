@@ -3856,6 +3856,11 @@
   "Pro in {space} can be switched on by its owner or an admin.": "Pro w przestrzeni {space} może włączyć jej właściciel lub administrator.",
   "Payment is handled by Stripe. The final price, including any VAT, is shown before you pay.": "Płatności obsługuje Stripe. Ostateczną cenę z ewentualnym VAT zobaczysz przed zapłatą.",
   "Renews automatically until you cancel; cancel any time.": "Odnawia się automatycznie, dopóki nie anulujesz; anulować można w każdej chwili.",
+  "Open the space": "Otwórz przestrzeń",
+  "Kept in “{space}”.": "Zachowane w przestrzeni „{space}”.",
+  "“{space}” already has newer times for these days.": "W przestrzeni „{space}” są już nowsze terminy na te dni.",
+  "“{title}” is in the calendar. {name} sees it once they join.": "„{title}” jest w kalendarzu. {name} zobaczy to po dołączeniu.",
+  "“{title}” is in the calendar. The others see it once they join.": "„{title}” jest w kalendarzu. Pozostali zobaczą to po dołączeniu.",
   "{new} instead of {old}": "Zamiast „{old}” teraz „{new}”",
   "Keep both": "Zostaw oba"
 }

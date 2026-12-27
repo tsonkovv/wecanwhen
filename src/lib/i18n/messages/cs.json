@@ -3856,6 +3856,11 @@
   "Pro in {space} can be switched on by its owner or an admin.": "Pro v prostoru {space} může zapnout jeho vlastník nebo správce.",
   "Payment is handled by Stripe. The final price, including any VAT, is shown before you pay.": "Platbu zpracovává Stripe. Konečnou cenu včetně případného DPH uvidíš před zaplacením.",
   "Renews automatically until you cancel; cancel any time.": "Obnovuje se automaticky, dokud nezrušíš; zrušit jde kdykoli.",
+  "Open the space": "Otevřít prostor",
+  "Kept in “{space}”.": "Uloženo v prostoru „{space}“.",
+  "“{space}” already has newer times for these days.": "V prostoru „{space}“ už jsou pro tyto dny novější časy.",
+  "“{title}” is in the calendar. {name} sees it once they join.": "„{title}“ je v kalendáři. {name} to uvidí po připojení.",
+  "“{title}” is in the calendar. The others see it once they join.": "„{title}“ je v kalendáři. Ostatní to uvidí po připojení.",
   "{new} instead of {old}": "Místo „{old}“ teď „{new}“",
   "Keep both": "Nechat obojí"
 }

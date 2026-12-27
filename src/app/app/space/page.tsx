@@ -84,6 +84,7 @@ import { billingEnv } from "@/lib/billing";
 import { useHasPro } from "@/lib/pro";
 import { OnlyHere } from "@/components/app/OnlyHere";
 import { TrialLine } from "@/components/app/ProExperiment";
+import { wasSigningIn } from "@/lib/codeSent";
 import { ActionError, actions, getState, isPlanOf, memberName, memberRemovalBlock, spaceById, spaceMemberCap, useAppState, ME, type Expense, type Poll, type PollOption, type ShopItem, type Space, type State, type Task } from "@/lib/store";
 import { useAccount } from "@/lib/cloud/auth";
 import { createInviteLink, InviteError, useSyncStatus } from "@/lib/cloud/sync";
@@ -1002,7 +1003,7 @@ function People({ sp }: { sp: Space }) {
  */
 function SignInToInvite() {
   const { ready, session } = useAccount();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(wasSigningIn); // also after a reload while waiting for the code (WCW-252)
   const box = useRef<HTMLDivElement>(null);
   // The form opens low on a phone, half under the tab bar: bring it up, ready to type.
   useEffect(() => {

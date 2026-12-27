@@ -184,6 +184,8 @@ async function none(b) {
   await text(S, 'Sent just now.').waitFor();
 
   // Next week: your own times come along by weekday and are looked at before anything is sent.
+  // As if Tuesday had never been added here: this phone leads his older answer to the changed one (WCW-252).
+  await p.evaluate(() => localStorage.removeItem('wcw-together-made'));
   await p.goto(link.replace(/#.*/, '#') + (await (async () => { const Z = await phone(b); await answer(Z, link, 'Sam', [9, 18]); const u = await linkBox(Z).inputValue(); await Z.ctx.close(); return u.split('#')[1]; })()));
   await button(S, 'Compare next week').waitFor();
   await p.evaluate(() => { window.__shared = []; });
@@ -456,7 +458,7 @@ async function last(b) {
   await Q.p.goto(link);
   await Q.p.locator('.ft-form').getByRole('button', { name: /Evenings/ }).first().click();
   await Q.p.reload();
-  await Q.p.getByRole('button', { name: /^Check the \d+ times? you marked$/ }).waitFor();
+  await Q.p.getByRole('button', { name: /^Check the \d+ times you marked/ }).waitFor();
   ok(await Q.p.locator('.ft-form [aria-pressed="true"]').count() === 1, 'a quick answer comes back as one');
 
   // A first week is there after a reload, and still a first one.
@@ -569,7 +571,7 @@ async function owed(b) {
   await text(T, 'Sent just now.').waitFor();
   await reopen(T, first);
   await T.p.getByTestId('best-bet').waitFor();
-  ok(!(await T.p.getByText(/can’t see this until/).count()) && await names(T) === 'Ana,Ben,Tom', 'once that one went, the first link opens to it, and nobody is waiting');
+  ok(await names(T) === 'Ana,Ben,Tom' && !(await button(T, 'Send it back').count()) && !(await T.p.getByText(/can’t see this until/).count()), 'once that one went, nobody is waiting for the earlier one');
 
   // Put right on another link: the answer still waiting under the old name is theirs all the same.
   const N = await phone(b, { share: true });

@@ -21,8 +21,9 @@ import { isRepeat, nextAssignee, nextDue, type Repeat } from "./domain/repeat";
 import { remindOf, reopens, type Remind } from "./domain/remind";
 import { clean, type TaskDetails } from "./domain/taskDetails";
 import { recordError } from "./diagnostics";
-import { daysOf, type Together } from "./domain/together";
+import { daysOf, encodeTogether, type Together } from "./domain/together";
 import { newerWeek } from "./together";
+import { keptLater, noteKept } from "./togetherSent";
 import { isProSpace } from "./proSpaces";
 import { hasPro } from "./pro";
 import { answer as answerRsvp, type Answer } from "./domain/whosIn";
@@ -380,12 +381,47 @@ const fullOnFreeText = (cap: number) =>
 export const spaceCapText = () => tr("Free includes {n} shared spaces you own. Delete one or join others’ spaces instead.", { n: PLAN_LIMITS.free.ownedSharedSpaces });
 export const spaceById = (s: State, id: string | null | undefined) => s.spaces.find((x) => x.id === id);
 const named = (name: string) => name.trim().toLowerCase();
-/** The space a link's people have already: the open one if it is theirs. Without it every kept week made another "Sam & Alex" (WCW-252). */
+/**
+ * The space a link's people have already. Without it every kept week made another "Sam & Alex". Of two, the one they
+ * have joined, not a copy from before that nobody else sees; else the open one (WCW-252).
+ */
 export function spaceOfLink(s: State, t: Together, meIndex: number): Space | undefined {
   const all = (names: string[]) => names.map(named).sort().join("\n");
   const others = all(t.people.filter((_, i) => i !== meIndex).map((p) => p.name));
   const theirs = s.spaces.filter((x) => x.kind !== "personal" && all(x.members.filter((m) => m.id !== ME).map((m) => m.name)) === others);
-  return theirs.find((x) => x.id === s.activeSpaceId) ?? theirs[0];
+  const rank = (x: Space) => 2 * x.members.filter((m) => m.id !== ME && m.account).length + (x.id === s.activeSpaceId ? 1 : 0);
+  return theirs.sort((a, b) => rank(b) - rank(a))[0];
+}
+/** What a link's times change in that space, person by person. */
+function newerTimes(s: State, sp: Space, t: Together, meIndex: number) {
+  const rest = sp.members.filter((m) => m.id !== ME), days = daysOf(t);
+  const gone = new Set<string>(), add: Omit<AvailabilityEntry, "id">[] = [];
+  t.people.forEach((p, i) => {
+    const [m] = i === meIndex ? [{ id: ME, account: false }] : rest.splice(rest.findIndex((x) => named(x.name) === named(p.name)), 1);
+    // Whoever has joined marks their own times: what they once said on a link isn't written over those.
+    if (m.account) return;
+    const next = newerWeek(s.availability.filter((a) => a.spaceId === sp.id && a.memberId === m.id), days, p);
+    next.gone.forEach((id) => gone.add(id));
+    add.push(...next.add.map((iv) => ({ ...iv, spaceId: sp.id, memberId: m.id })));
+  });
+  return { gone, add };
+}
+/** Whether a link's times are in the space already, or a later version of them is: then there is nothing left to keep (WCW-252). */
+export function keptAs(s: State, t: Together, meIndex: number): "kept" | "later" | null {
+  const sp = spaceOfLink(s, t, meIndex);
+  if (!sp) return null;
+  if (keptLater(sp.id, encodeTogether(t))) return "later";
+  const { gone, add } = newerTimes(s, sp, t, meIndex);
+  return gone.size || add.length ? null : "kept";
+}
+/** Why a link's week can't be kept as a space, or null when it can; `spaces`: there would be room after a look at one's spaces (WCW-252). */
+export function keepBlock(s: State, t: Together, meIndex: number): { text: string; spaces?: true } | null {
+  // Until they say which one they are, any of them may be the one who has that space.
+  if (t.people.some((_, i) => (meIndex < 0 || i === meIndex) && spaceOfLink(s, t, i))) return null;
+  // The link itself takes up to 8 guests, who never count; a space you keep follows the Free sizes.
+  const cap = spaceMemberCap(s, null);
+  if (t.people.length > cap) return { text: tr("A Free space holds up to {cap} people and this week has {n}. Keep using the link with everyone, or start a space with fewer people.", { cap, n: t.people.length }) };
+  return s.profile.onboarded && !canCreateSharedSpace(ownedSharedCount(s)).allowed ? { text: spaceCapText(), spaces: true } : null;
 }
 /** The plan was made by closing this poll. The poll names one plan at most, and none once that was deleted and brought back; the plan always knows (WCW-251). */
 export const isPlanOf = (e: CalEvent, p: Poll) => e.id === p.eventId || e.fromPollId === p.id;
@@ -536,26 +572,21 @@ export const actions = {
     const others = people.slice(1).map((p) => p.name);
     let spaceId = spaceOfLink(get(), t, meIndex)?.id;
     if (!spaceId) {
-      // The link itself takes up to 8 guests, who never count; a space you keep follows the Free sizes.
-      const cap = spaceMemberCap(get(), null);
-      if (t.people.length > cap)
-        throw new ActionError(tr("A Free space holds up to {cap} people and this week has {n}. Keep using the link with everyone, or start a space with fewer people.", { cap, n: t.people.length }));
+      const block = keepBlock(get(), t, meIndex);
+      if (block) throw new ActionError(block.text);
       const kind: SpaceKind = t.people.length === 2 ? "couple" : "friends";
       const name = others.length === 1 ? `${me.name} & ${others[0]}` : "Free Together";
       if (!get().profile.onboarded) spaceId = actions.completeOnboarding(me.name, { name, kind, people: others });
       else spaceId = actions.createSpace(name, kind, others);
     }
-    const rest = spaceById(get(), spaceId)!.members.filter((m) => m.id !== ME);
-    const gone = new Set<string>(), entries: AvailabilityEntry[] = [];
-    for (const p of people) {
-      const [m] = p === me ? [{ id: ME, account: false }] : rest.splice(rest.findIndex((x) => named(x.name) === named(p.name)), 1);
-      // Whoever has joined marks their own times: what they once said on a link isn't written over those.
-      if (m.account) continue;
-      const next = newerWeek(get().availability.filter((a) => a.spaceId === spaceId && a.memberId === m.id), daysOf(t), p);
-      next.gone.forEach((id) => gone.add(id));
-      entries.push(...next.add.map((iv) => ({ ...iv, id: uid(), spaceId: spaceId!, memberId: m.id })));
+    const code = encodeTogether(t);
+    // An older link never takes the place of what was kept after it.
+    if (keptLater(spaceId, code)) update(() => ({ activeSpaceId: spaceId }));
+    else {
+      const { gone, add } = newerTimes(get(), spaceById(get(), spaceId)!, t, meIndex);
+      update((st) => ({ availability: [...st.availability.filter((a) => !gone.has(a.id)), ...add.map((a) => ({ ...a, id: uid() }))], activeSpaceId: spaceId }));
+      noteKept(spaceId, code);
     }
-    update((st) => ({ availability: [...st.availability.filter((a) => !gone.has(a.id)), ...entries], activeSpaceId: spaceId }));
     return spaceId;
   },
   renameSpace(id: string, name: string) {
