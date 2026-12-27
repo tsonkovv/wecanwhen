@@ -155,7 +155,9 @@ const tick = async (loc) => { await loc.evaluate((e) => e.scrollIntoView({ block
   await p.goto(B + '/app/find-time');
   await p.getByRole('button', { name: 'Next week' }).click();
   await poss.waitFor();
-  ok((await conf.getByRole('button', { name: 'Plan', exact: true }).count()) === 0, 'the Wednesday that is a plan now isn’t offered again (WCW-247)');
+  // The poll asked about 18:00 to 20:00 of that day (WCW-252): the hours around it are still free for both.
+  const left = (await conf.innerText()).replace(/\u2060/g, '').replace(/\s+/g, ' ');
+  ok(/8 AM–6 PM/.test(left) && /8 PM–10 PM/.test(left) && !/8 AM–10 PM/.test(left), 'the hours that are a plan now aren’t offered again (WCW-247), the rest of that Wednesday is');
   await setDay('Robin', 'Friday', 'Free evening');
   await conf.getByRole('button', { name: 'Plan', exact: true }).first().click();
   await sheet().getByLabel('What’s the plan?').fill('Picnic in the park');
