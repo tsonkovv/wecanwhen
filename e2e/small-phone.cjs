@@ -167,7 +167,7 @@ async function kept(G) {
   await p.waitForURL(/find-time/);
   const plan = p.getByRole('button', { name: 'Plan', exact: true }).first();
   await plan.click();
-  const what = p.getByLabel('What’s the plan?');
+  const what = p.getByRole('textbox', { name: 'What’s the plan?' });
   await what.waitFor();
   ok(await what.inputValue() === 'Dinner', 'a kept week: the plan starts as Dinner, the thing they picked');
   const sheet = p.getByRole('dialog').filter({ has: what });
