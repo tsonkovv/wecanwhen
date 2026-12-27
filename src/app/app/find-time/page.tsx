@@ -38,9 +38,9 @@ import { hueFor } from "@/components/ui/spaceHue";
 import { asTime } from "@/components/ui/dateTypes";
 import { PageHeader, SectionHeader } from "@/components/ui/kit";
 import type { CandidateWindow } from "@/lib/domain/availability";
-import { addDays, atLocal, clockFormat, dayBounds, dayInside, endsTooEarly, fmtDateLong, fmtDayShort, fmtHours, fmtRange, fmtTime, fmtWeekdayNarrow, hhmmFromMs, intervalFrom, isoFromMs, todayISO, weekDays, fmtTimeRange, LONGEST_NIGHT } from "@/lib/dates";
+import { addDays, atLocal, clockFormat, dayBounds, dayPicked, endsTooEarly, fmtDateLong, fmtDayShort, fmtHours, fmtRange, fmtTime, fmtWeekdayNarrow, hhmmFromMs, intervalFrom, isoFromMs, todayISO, weekDays, fmtTimeRange, LONGEST_NIGHT } from "@/lib/dates";
 import { pollAdded } from "@/lib/nudge";
-import { busyDuring, localHour, memberDay, participantsFor, plansDuring, recoveryOf, slotIn, stillTicked, takenByPlans, weekPlan } from "@/lib/plan";
+import { busyDuring, localHour, memberDay, participantsFor, plansDuring, recoveryOf, slotIn, slotsToAsk, stillTicked, takenByPlans, weekPlan } from "@/lib/plan";
 import { goldenStart, RECOVERY_MS } from "@/lib/domain/recovery";
 import { addPlan } from "@/lib/savePlan";
 import { useSpacePro } from "@/lib/todayPro";
@@ -177,8 +177,7 @@ function FindTime({ carried }: { carried: { from: string | null; best: number | 
     const g = golden.get(keyOf(w));
     return g?.score ? { start: g.at, end: Math.min(w.end, g.at + Math.max(2, minHours) * 3_600_000) } : slotIn(s, space.id, w, { atLeast: minHours * 3_600_000 });
   };
-  // A free evening and the wider one around it that waits for an answer can hold the same two hours: asked about once.
-  const voteOn = chosen.map(slotOf).filter((o, i, all) => all.findIndex((x) => x.start === o.start && x.end === o.end) === i).map((o) => ({ label: `${fmtDayShort(o.start)} ${fmtTimeRange(o.start, o.end)}`, ...o }));
+  const voteOn = slotsToAsk(chosen, minHours * 3_600_000, slotOf, (w) => slotIn(s, space.id, w, { atLeast: minHours * 3_600_000 })).map((o) => ({ label: `${fmtDayShort(o.start)} ${fmtTimeRange(o.start, o.end)}`, ...o }));
   /** Puts the ticked times to a vote. The times under an open sheet can pass, or be planned on another phone: then it says so (WCW-251). */
   const addPoll = () => {
     try {
@@ -578,7 +577,8 @@ function PlanForm({ s, spaceId, w, initialTitle = "", onSubmit }: { s: State; sp
   const [endPicked, setEndPicked] = useState(false);
   const [err, setErr] = useState("");
   const now = useNow();
-  const iso = dayInside(w.within, from, w.start, now), after = iso !== isoFromMs(w.start);
+  // The sheet names the evening; the golden hour can lie on the morning after it.
+  const iso = dayPicked(w.within, from, w.start, now), after = iso !== isoFromMs(w.within.start);
   // The offered hours are open; moved ones may run into a plan (WCW-247). Nothing to say while the end is before the start.
   const iv = intervalFrom(iso, from, to);
   // Hours that were offered can be planned to their end, also when that is in the morning. Moving only From past To means no such night (WCW-251).

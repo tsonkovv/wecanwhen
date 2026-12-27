@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { hoursFor } from "./domain/costsTogether";
 import { addDays, atLocal, hhmmFromMs, isoFromMs, todayISO } from "./dates";
-import { planIn, slotIn } from "./plan";
+import { planIn, slotIn, slotsToAsk } from "./plan";
 import { actions, emptyState, getState, type CalEvent, type State } from "./store";
 
 // Hours offered inside a longer free time (WCW-252): one rule for every "Plan" and every poll.
@@ -39,7 +39,17 @@ describe("the hours offered inside a free time", () => {
     expect(slot(w("08:00", "22:00"), { exactly: H })).toBe("18:00-19:00");
     expect(slot(w("08:00", "22:00"), { exactly: 6 * H })).toBe("16:00-22:00");
   });
-  it("finds the evening in a free time over several days", () => expect(slot(w("21:00", "20:30"))).toBe("next day 18:00-20:00"));
+  // Every card names the day its free time begins on: a plan from it is for that day (WCW-254).
+  it("stays on the day a free time over several days begins", () => {
+    expect(slot(w("21:00", "20:30"))).toBe("21:00-23:00");
+    expect(slot({ start: at("19:15"), end: at("22:00", addDays(day, 1)) })).toBe("19:15-21:15");
+    expect(slot({ start: at("09:00"), end: at("22:00", addDays(day, 2)) })).toBe("18:00-20:00");
+  });
+  it("looks for the usual hours on that day only", () => {
+    const s = state([event("c", "10:00", "12:00", 1), event("c", "10:00", "12:00", 2)]);
+    expect(slot(w("18:00", "12:00"), {}, s)).toBe("18:00-20:00");
+    expect(slot(w("08:00", "22:00"), {}, s)).toBe("10:00-12:00");
+  });
   it("gives New plan its day and hours", () => expect(planIn(state(), "c", w("08:00", "22:00"))).toEqual({ date: day, spaceId: "c", from: "18:00", to: "20:00", fromOverlap: true }));
   it("keeps an idea in its part of the day", () => {
     expect(slot(hoursFor("morning", w("06:00", "22:00")), { exactly: H })).toBe("07:00-08:00");
@@ -49,6 +59,18 @@ describe("the hours offered inside a free time", () => {
 });
 
 describe("a poll from Find time", () => {
+  // Free 8:00 to 22:00 for you, 18:00 to 22:00 for both: two cards, and both hold 18:00 to 20:00.
+  const ask = (ticked: { start: number; end: number }[], atLeast = 2 * H) => slotsToAsk(ticked, atLeast, (x) => slotIn(state(), "c", x, { atLeast }), (x) => slotIn(state(), "c", x, { atLeast })).map(said);
+  it("asks about two times when an evening and the day around it are ticked", () => {
+    expect(ask([w("18:00", "22:00"), w("08:00", "22:00")])).toEqual(["18:00-20:00", "08:00-10:00"]);
+    expect(ask([w("08:00", "22:00"), w("18:00", "22:00")])).toEqual(["08:00-10:00", "18:00-20:00"]);
+    // The time before is too short for the hours looked for: the time after it.
+    expect(ask([w("18:00", "21:00"), w("17:00", "23:30")])).toEqual(["18:00-20:00", "21:00-23:00"]);
+  });
+  it("asks about the same hours once when the wider time has no others", () => {
+    expect(ask([w("18:00", "22:00"), w("17:00", "23:00")])).toEqual(["18:00-20:00"]);
+    expect(ask([w("18:00", "22:00"), w("08:00", "22:00", addDays(day, 1))])).toEqual(["18:00-20:00", "next day 18:00-20:00"]);
+  });
   const close = (question: string) => {
     const spaceId = actions.createSpace("Home", "couple", ["Sam"]);
     const id = actions.addPoll(spaceId, question, [{ label: "Fri", ...w("18:00", "20:00") }, { label: "Sat", ...w("18:00", "20:00", addDays(day, 1)) }]);
