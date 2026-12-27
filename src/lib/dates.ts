@@ -110,6 +110,18 @@ export function dayInside(w: { start: number; end: number }, from: string, at = 
   return (w.start - first > 6 * 3_600_000 || first < (from < "06:00" ? w.start : Math.min(now, w.start))) && atLocal(next, from) < w.end ? next : iso;
 }
 
+/**
+ * The same with a start that was suggested: `offered` keeps its own day, also the golden hour on the morning after. Any
+ * other one is looked for from the evening the sheet names: 20:00 was saved a day late, outside the free time (WCW-254).
+ * Outside of it on both days, a little past that morning is meant, not the day before.
+ */
+export function dayPicked(w: { start: number; end: number }, from: string, offered: number, now = 0): string {
+  const its = isoFromMs(offered);
+  if (from === hhmmFromMs(offered)) return dayInside(w, from, offered, now);
+  const iso = dayInside(w, from, w.start, now), before = w.start - atLocal(iso, from);
+  return its > iso && before > 0 && atLocal(its, from) - w.end < before ? its : iso;
+}
+
 /** An end no plan can have: at or before its start, unless it is the small hours after it. The same for every plan form (WCW-251). */
 export const endsTooEarly = (from: string, to: string) => to <= from && (from < "06:00" || to >= "06:00");
 

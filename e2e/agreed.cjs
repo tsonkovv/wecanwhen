@@ -5,6 +5,9 @@
 //      Paint. The same evening is suggested first. In another space too, by its name.
 //   3. A plan at another time keeps the answer of whoever moved it only, offers Share, and Undo brings all back.
 //   4. A shift painted over another replaces it, and "Repeat a rota" starts from the saved one and counts what it replaces.
+//      One that takes hours away and lands on a plan says both.
+//   5. A plan is for the day its card names, also when the free time runs on into the next one, and two times ticked
+//      on one day make a poll about two (WCW-254).
 //   What these say fits a 320 px phone in five languages.
 //   BASE_URL=http://localhost:3000 node e2e/agreed.cjs
 const { chromium, devices } = require('playwright');
@@ -167,7 +170,7 @@ async function paint(b) {
   const cycle = ['early', 'early', 'off', 'off'];
   const HOURS = { early: ['busy', '06:00', '14:00'], off: ['free', '08:00', '22:00'] };
   const painted = Array.from({ length: 28 }, (_, i) => { const [st, from, to] = HOURS[cycle[i % 4]]; return said('me', st, 1 + i, from, to); });
-  const P = await phone(b, data({ availability: painted, events: [{ ...DINNER, start: ms(9, '18:00'), end: ms(9, '20:00') }] }), { rota: { kind: 'cycle', start: '2027-01-01', days: cycle.map((x) => [x]), filledTo: '2027-02-13' } }), { p } = P;
+  const P = await phone(b, data({ availability: painted, events: [{ ...DINNER, start: ms(11, '18:00'), end: ms(11, '20:00') }] }), { rota: { kind: 'cycle', start: '2027-01-01', days: cycle.map((x) => [x]), filledTo: '2027-02-13' } }), { p } = P;
   await p.goto(B + '/app/paint');
   const day = (d) => p.locator(`[data-day="2027-01-${String(d).padStart(2, '0')}"]`);
   const names = async (d) => (await day(d).locator('.paint-name').allInnerTexts()).join('+');
@@ -195,10 +198,16 @@ async function paint(b) {
   await day(5).click();
   await p.getByText('Late instead of Early').first().waitFor();
   ok(await names(5) === 'Late' && !(await p.getByText(/is in busy time now|clashes with a shift now/).count()), 'no plan there, no message about one');
-  const at = () => day(9).evaluate((el) => Math.round(el.getBoundingClientRect().top + scrollY));
+  const at = () => day(11).evaluate((el) => Math.round(el.getBoundingClientRect().top + scrollY));
   const was = await at();
-  await day(9).click();
-  await p.getByText('“Dinner” clashes with a shift now').first().waitFor();
+  await day(11).click();
+  const news = p.getByRole('alert').or(p.getByRole('status')).filter({ hasText: '“Dinner” clashes with a shift now' }).first();
+  await news.waitFor();
+  await day(11).click();
+  await news.waitFor({ state: 'hidden', timeout: 2500 });
+  ok(await names(11) === 'Off', 'the shift taken off again takes its message along');
+  await day(11).click();
+  await news.waitFor();
   await p.waitForTimeout(600);
   ok(await at() === was, 'Late over a dinner: a message says so, and no day moves');
   await shot(P, 'paint-clash');
@@ -216,9 +225,75 @@ async function paint(b) {
   await shot(P, 'repeat');
   await sheet.getByRole('button', { name: /^Repeat \d+ painted days/ }).click();
   await sheet.waitFor({ state: 'hidden' });
-  ok(await names(5) === 'Early' && await names(9) === 'Early' && await names(13) === 'Early' && await names(17) === 'Early', 'both swaps are replaced, and none is copied');
+  ok(await names(5) === 'Early' && await names(11) === 'Off' && await names(13) === 'Early' && await names(17) === 'Early', 'both swaps are replaced, and none is copied');
   const rota = await p.evaluate(() => JSON.parse(localStorage.getItem('wcw-rota')));
   ok(JSON.stringify(rota.days) === JSON.stringify(cycle.map((x) => [x])), 'the saved rota is still the rota');
+  await close(P);
+}
+
+/** Typed hours that make way for a shift, on a day with a plan: the message says what went and what it lands on. */
+async function bothSaid(b, lang, width) {
+  const P = await phone(b, data({ availability: [said('me', 'busy', 9, '08:00', '13:30')], events: [{ ...DINNER, start: ms(9, '19:00'), end: ms(9, '21:00') }] }), { lang, width }), { p } = P;
+  await p.goto(B + '/app/paint');
+  const day = p.locator('[data-day="2027-01-09"]'), mine = async () => (await stored(P)).availability.filter((a) => a.memberId === 'me').length;
+  await day.waitFor();
+  await p.locator('.paint-pot').nth(1).getByRole('button').first().click();
+  await day.click();
+  const keep = p.getByRole('button', { name: P.t('Keep both'), exact: true }).first(), told = p.getByRole('alert').or(p.getByRole('status')).filter({ hasText: P.t('“{plan}” clashes with a shift now', { plan: 'Dinner' }) }).first();
+  await told.waitFor();
+  await p.waitForTimeout(500);
+  if (lang === 'en') ok(/^Late instead of 8:00–13:30\. “Dinner” clashes with a shift now\b/.test(await words(told)), `a shift that takes typed hours away and lands on a dinner: one message says both (${await words(told)})`);
+  ok(await mine() === 1 && !(await cut(keep)) && !(await cut(told)), `${lang}: it fits a ${width} px phone, with its button`);
+  await shot(P, `paint-both-${lang}`);
+  await keep.click();
+  await p.waitForTimeout(300);
+  ok(await mine() === 2, 'and Keep both brings the typed hours back');
+  await close(P);
+}
+
+/** 5. A plan and a poll are for the day their card names. */
+async function named(b) {
+  const saved = async (P, title) => { const e = (await stored(P)).events.find((x) => x.title === title); return e && `${new Date(e.start + 3600000).toISOString().slice(8, 16)} ${(e.end - e.start) / 3600000}h`; };
+  const desk = { hasTouch: false, isMobile: false };
+  const free = (d, from, d2, to) => ['me', 'sam'].map((m) => ({ ...said(m, 'free', d, from, to), end: ms(d2, to) }));
+  // Saturday evening, and both are free until Sunday at ten.
+  let P = await phone(b, data({ availability: free(2, '16:00', 3, '22:00') }), desk), { p } = P, sheet = p.getByRole('dialog');
+  await p.clock.setFixedTime(new Date(ms(2, '19:10')));
+  await p.goto(B + '/app');
+  const next = p.getByTestId('countdown');
+  await next.waitFor();
+  ok(/Free together now Home Until Sun 22:00/.test(await words(next)), `Today: free now, until the next evening (${await words(next)})`);
+  await next.getByRole('button', { name: 'Plan it' }).click();
+  await sheet.getByLabel('What').first().fill('Pizza');
+  await sheet.getByRole('button', { name: 'Add plan', exact: true }).click();
+  await sheet.waitFor({ state: 'hidden' });
+  ok(await saved(P, 'Pizza') === '02T19:15 2h', `its button plans tonight, not Sunday (${await saved(P, 'Pizza')})`);
+  await close(P);
+
+  // They usually meet at ten in the morning. Free from Tuesday evening to Wednesday noon.
+  const coffee = (id, d) => ({ ...DINNER, id, title: 'Coffee', start: ms(d, '10:00'), end: ms(d, '12:00') });
+  P = await phone(b, data({ availability: free(5, '18:00', 6, '12:00'), events: [coffee('c1', 1), coffee('c2', 2)] }), desk); p = P.p; sheet = p.getByRole('dialog');
+  await p.goto(B + '/app/find-time');
+  const first = p.locator('section[aria-labelledby="conf-h"]').getByRole('button', { name: 'Plan', exact: true }).first();
+  await first.click();
+  await sheet.getByLabel('What’s the plan?').fill('Film');
+  ok(!(await sheet.getByTestId('plan-day').count()), 'Find time: Tuesday’s card opens with hours on Tuesday');
+  await sheet.getByRole('button', { name: 'Add to calendar' }).click();
+  await sheet.waitFor({ state: 'hidden' });
+  ok(await saved(P, 'Film') === '05T18:00 2h', `and saves them there (${await saved(P, 'Film')})`);
+  await close(P);
+
+  // Free all Tuesday, Sam from six: an evening for both, and a longer time that waits for Sam.
+  P = await phone(b, data({ availability: [said('me', 'free', 5, '08:00', '22:00'), said('sam', 'free', 5, '18:00', '22:00')] }), desk); p = P.p; sheet = p.getByRole('dialog');
+  await p.goto(B + '/app/find-time');
+  const box = p.getByRole('checkbox', { name: /Tue 5 Jan/ });
+  await box.first().waitFor();
+  ok(await box.count() === 2, 'two cards for one Tuesday');
+  for (let i = 0; i < 2; i++) await box.nth(i).check();
+  await p.getByRole('button', { name: 'Create a poll with 2 times' }).click();
+  await sheet.getByRole('button', { name: /poll/i }).last().waitFor();
+  ok(/18:00–20:00/.test(await words(sheet)) && /8:00–10:00/.test(await words(sheet)), `both ticked: a poll about two times (${await words(sheet)})`);
+  await shot(P, 'poll-two');
   await close(P);
 }
 
@@ -269,6 +344,9 @@ async function narrow(b, lang) {
   await step('after', () => after(b));
   await step('moved', () => moved(b));
   await step('paint', () => paint(b));
+  await step('both', () => bothSaid(b, 'en', 390));
+  for (const lang of ['uk', 'bg']) await step('both', () => bothSaid(b, lang, 320));
+  await step('named', () => named(b));
   for (const lang of ['en', 'cs', 'pl', 'uk', 'bg']) await step('narrow', () => narrow(b, lang));
   await b.close();
 })().catch((e) => { console.error(e); process.exit(1); });

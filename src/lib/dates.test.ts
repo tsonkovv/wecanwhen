@@ -2,7 +2,7 @@
 process.env.TZ = "Europe/Prague";
 
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { todayISO, addDays, atLocal, clockFormat, dayBounds, endsTooEarly, fmtMonth, fmtRange, fmtTime, intervalFrom, isoFromMs, dayInside, fmtDayTime, hhmmFromMs, isPastNight, movedPlan } from "./dates";
+import { todayISO, addDays, atLocal, clockFormat, dayBounds, endsTooEarly, fmtMonth, fmtRange, fmtTime, intervalFrom, isoFromMs, dayInside, dayPicked, fmtDayTime, hhmmFromMs, isPastNight, movedPlan } from "./dates";
 import { findCandidateWindows } from "./domain/availability";
 
 const H = 3_600_000;
@@ -236,6 +236,17 @@ describe("the day of a start picked for offered hours (WCW-251)", () => {
     const day = w("2026-12-30T06:00", "2026-12-31T06:00");
     expect([dayInside(day, "00:30"), dayInside(day, "05:30"), dayInside(day, "06:00"), dayInside(day, "23:00")]).toEqual(["2026-12-31", "2026-12-31", "2026-12-30", "2026-12-30"]);
     expect(dayInside(w("2026-12-30T05:00", "2026-12-30T20:00"), "04:30")).toBe("2026-12-30"); // half an hour earlier, the next night isn't offered
+  });
+  it("the golden hour on the morning after: it keeps its day, another start is looked for from the evening (WCW-254)", () => {
+    const night = w("2026-12-29T18:00", "2026-12-30T12:00"), golden = new Date("2026-12-30T10:00").getTime();
+    expect(["10:00", "09:00", "20:00", "23:30", "00:30"].map((from) => dayPicked(night, from, golden))).toEqual(["2026-12-30", "2026-12-30", "2026-12-29", "2026-12-29", "2026-12-30"]);
+  });
+  it("a little past that morning is the same morning, not the day before", () => {
+    const night = w("2027-01-02T20:00", "2027-01-03T10:00"), golden = new Date("2027-01-03T08:00").getTime(), now = new Date("2027-01-02T23:10").getTime();
+    expect(["10:30", "12:00", "19:00"].map((from) => dayPicked(night, from, golden, now))).toEqual(["2027-01-03", "2027-01-03", "2027-01-02"]);
+    // Offered on its own evening nothing changes: early hours are that day's.
+    const evening = w("2027-01-02T17:00", "2027-01-02T22:00");
+    expect(dayPicked(evening, "09:00", new Date("2027-01-02T18:00").getTime())).toBe("2027-01-02");
   });
 });
 
