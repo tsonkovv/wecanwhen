@@ -131,26 +131,26 @@ function PaintInner({ spaceId, memberId, openRotas = false }: { spaceId: string 
    * A shift that was just added can land on a plan. Said once the stroke is over, in a message: the card with the new
    * time stands under the days, because above them it would move them away from the finger (WCW-252).
    */
-  const sayClash = (before: Set<string>) => {
+  const clashWords = (before: Set<string>) => {
     const c = clashes(getState(), now, getSeen()).find((x) => !before.has(x.event.id));
-    if (!c) return false;
-    undoToast(
-      byShift(getState(), c, stamps) ? tr("“{plan}” clashes with a shift now", { plan: c.event.title }) : tr("“{plan}” is in busy time now", { plan: c.event.title }),
-      undefined,
-      { label: tr("View"), said: tr("View"), onClick: () => rescue.current?.scrollIntoView({ block: "center", behavior: prefersReducedMotion() ? "auto" : "smooth" }) },
-    );
-    return true;
+    if (!c) return "";
+    return byShift(getState(), c, stamps) ? tr("“{plan}” clashes with a shift now", { plan: c.event.title }) : tr("“{plan}” is in busy time now", { plan: c.event.title });
   };
-  /** A shift that took the place of another one beside it: which, and both if that is what the day was. */
-  const saySwap = (name: string, beside: AvailabilityEntry[], of: Stroke) => {
-    if (!beside.length) return;
+  const sayClash = (words: string) => {
+    if (words) swapSaid.current = undoToast(words, undefined, { label: tr("View"), said: tr("View"), onClick: () => rescue.current?.scrollIntoView({ block: "center", behavior: prefersReducedMotion() ? "auto" : "smooth" }) });
+  };
+  /**
+   * A shift that took the place of another one beside it: which, and both if that is what the day was. When it lands on a
+   * plan as well, one message says both: with the plan alone, the hours that went were gone without a word.
+   */
+  const saySwap = (name: string, beside: AvailabilityEntry[], of: Stroke, clash: string) => {
     // The message lies over the tools, Undo among them, so it has one itself.
     const back = () => {
       actions.swapAvailability(of.added, of.removed);
       setUndoStack((u) => u.filter((x) => x !== of));
       haptic("tap");
     };
-    const dismiss = undoToast(swapWords(name, beside), back, {
+    const dismiss = undoToast([swapWords(name, beside), clash].filter(Boolean).join(". "), back, {
       label: tr("Keep both"),
       onClick: () => {
         actions.swapAvailability([], beside);
@@ -208,7 +208,10 @@ function PaintInner({ spaceId, memberId, openRotas = false }: { spaceId: string 
     if (st && st.acc.days > 0) setUndoStack((u) => [...u.slice(-29), st.acc]);
     // A stroke over more than one day: the "Drag across days" tip is done (WCW-106).
     if (st && st.acc.days > 1) tipDone("paint-drag");
-    if (st && st.acc.days > 0 && !sayClash(st.clashed) && active) saySwap(active.name, st.beside, st.acc);
+    if (!st || st.acc.days === 0) return;
+    const clash = clashWords(st.clashed);
+    if (active && st.beside.length) saySwap(active.name, st.beside, st.acc, clash);
+    else sayClash(clash);
   };
   const undo = () => {
     const last = undoStack[undoStack.length - 1];
@@ -252,7 +255,7 @@ function PaintInner({ spaceId, memberId, openRotas = false }: { spaceId: string 
   const record = (removed: AvailabilityEntry[], add: Parameters<typeof actions.swapAvailability>[1]) => {
     const clashed = clashedNow();
     const added = actions.swapAvailability(removed.map((a) => a.id), add);
-    sayClash(clashed);
+    sayClash(clashWords(clashed));
     if (removed.length || added.length) {
       setUndoStack((u) => [...u.slice(-29), { removed, added, days: 1 }]);
       // A stamp presses down on the first day it changed, when that day is on screen (WCW-100).

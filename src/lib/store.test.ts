@@ -301,6 +301,66 @@ describe("keep a Free Together result as a space (WCW-032)", () => {
     expect(spaceOfLink({ ...s, spaces: [...s.spaces, { ...twin, id: "twin" }], activeSpaceId: "twin" }, evenings(["Sam", "Alex"], [2], "2027-05-10"), 0)?.id).toBe("twin");
   });
 
+  it("somebody else who answers on this phone gets a space of their own (WCW-254)", async () => {
+    const { actions, getState, spaceOfLink } = await import("./store");
+    const link = (me: string, free: number[]) => ({ v: 1 as const, week: "2027-05-10", people: [{ name: "Sam", free: week([2]) }, { name: me, free: week(free) }] });
+    const mine = actions.importTogether(link("Alex", [2, 6]), 1), times = () => getState().availability.filter((a) => a.spaceId === mine);
+    const before = times();
+    const other = actions.importTogether(link("Robin", [9]), 1);
+    expect(other).not.toBe(mine);
+    expect(times()).toEqual(before);
+    // From then on each of them has their own, whichever is open.
+    for (const open of [mine, other]) {
+      const s = { ...getState(), activeSpaceId: open };
+      expect([spaceOfLink(s, link("alex", [6]), 1)?.id, spaceOfLink(s, link("Robin", [6]), 1)?.id]).toEqual([mine, other]);
+    }
+    // Also after those links are over: the space made from a link has their name on it.
+    localStorage.removeItem("wcw-together-kept");
+    for (const open of [mine, other]) {
+      const s = { ...getState(), activeSpaceId: open };
+      expect([spaceOfLink(s, link("Aléx Novák", [6]), 1)?.id, spaceOfLink(s, link("robin", [6]), 1)?.id]).toEqual([mine, other]);
+    }
+  });
+
+  it("whoever has another name in the app, or puts it right, keeps the space they have (WCW-254)", async () => {
+    const { actions, getState, spaceOfLink, ME } = await import("./store");
+    const { noteMade } = await import("./togetherSent");
+    const { encodeTogether } = await import("./domain/together");
+    const link = (me: string, start = "2027-05-10") => ({ v: 1 as const, week: start, people: [{ name: "Sam", free: week([2]) }, { name: me, free: week([6]) }] });
+    actions.setName("Alexandra");
+    const id = actions.importTogether(link("Jiří"), 1), found = (t: Parameters<typeof spaceOfLink>[1], s = getState()) => spaceOfLink(s, t, 1)?.id;
+    // The same person without the accent, with a last name, and after changing the name in the app.
+    for (const name of ["Jiri", "Jiří Novák"]) expect(found(link(name))).toBe(id);
+    actions.setName("Kim");
+    expect(found(link("Jiri", "2027-05-17"))).toBe(id);
+    // The name on the link put right, with no word in common.
+    const first = encodeTogether(link("Jiří")), right = link("George");
+    expect(found(right)).toBeUndefined();
+    noteMade(encodeTogether(right), first);
+    expect(found(right)).toBe(id);
+    // The link over: whatever the name, as nobody's times can be lost. So is a space that no link went into.
+    localStorage.removeItem("wcw-together-kept");
+    expect(found(link("Ali", "2027-05-24"))).toBe(id);
+    // Somebody else goes into it then, as there is no other. The one with the name on it finds it again all the same.
+    expect(actions.importTogether(link("Robin", "2027-05-24"), 1)).toBe(id);
+    expect([found(link("Jiri", "2027-05-24")), found(link("Kim", "2027-05-24"))]).toEqual([id, undefined]);
+    // The space that Sam has joined comes before the one with the name on it.
+    const s = getState(), joined = { ...structuredClone(s.spaces.find((x) => x.id === id)!), id: "joined", name: "Us" };
+    joined.members.forEach((m) => { if (m.id !== ME) m.account = true; });
+    expect(found(link("Jiri"), { ...s, spaces: [...s.spaces, joined] })).toBe("joined");
+  });
+
+  it("finds the space again when one of the others left it or has another name since (WCW-254)", async () => {
+    const { actions, getState, spaceOfLink } = await import("./store");
+    const link = (names: string[], start = "2027-05-10") => ({ v: 1 as const, week: start, people: names.map((name) => ({ name, free: week([2]) })) });
+    const three = actions.importTogether(link(["Kim", "Sam", "Alex"]), 2);
+    const without = (name: string) => ({ ...getState(), spaces: getState().spaces.map((x) => ({ ...x, members: x.members.filter((m) => m.name !== name) })) });
+    expect(spaceOfLink(without("Kim"), link(["Sam", "Alex"], "2027-05-12"), 1)?.id).toBe(three);
+    const s = getState(), two = { ...s, spaces: s.spaces.map((x) => ({ ...x, name: "Us", members: x.members.filter((m) => m.name !== "Kim").map((m) => (m.name === "Sam" ? { ...m, name: "Samuel", account: true } : m)) })) };
+    expect(spaceOfLink(two, link(["Samuel", "Alex"], "2027-05-12"), 1)?.id).toBe(three);
+    expect(spaceOfLink(two, link(["Samuel", "Robin"], "2027-05-12"), 1)).toBeUndefined();
+  });
+
   it("never writes for somebody who has joined (WCW-252)", async () => {
     const { actions, getState, putState, ME } = await import("./store").then((m) => ({ ...m, putState: m.replaceState }));
     const id = actions.importTogether(t, 1);

@@ -150,7 +150,7 @@ export const freeOf = (s: State, space: Space, memberId: string, from: number, t
 
 const TWO_HOURS = 2 * 3_600_000;
 
-/** The local days a stretch touches. A list of its own: written as a loop inside `slotIn`'s, the built page lost the import of `addDays`. */
+/** The local days a stretch touches. A list of its own: written as a loop inside another one, the built page lost the import of `addDays`. */
 export function daysIn(w: { start: number; end: number }): string[] {
   const out: string[] = [];
   for (let day = isoFromMs(w.start); day <= isoFromMs(w.end); day = addDays(day, 1)) out.push(day);
@@ -160,20 +160,47 @@ export function daysIn(w: { start: number; end: number }): string[] {
 /**
  * The hours to offer inside a longer free time (WCW-252): when this space usually meets, else 18:00 to 20:00, else
  * its first two hours. A day free from 8:00 was offered for dinner at 8:00, and a poll asked about nine hours.
+ * Only on the day it begins, the one every card names: "Free together now, until Sun 22:00" opened New plan for
+ * Sunday evening, because Saturday's 18:00 had passed.
  * `atLeast`: the length somebody looked for. `exactly`: the length of what they chose (a coffee, a trip).
  */
 export function slotIn(s: State, spaceId: string, w: { start: number; end: number }, { atLeast = 0, exactly }: { atLeast?: number; exactly?: number } = {}): { start: number; end: number } {
   const usual = usualSlot(s.events.filter((e) => e.spaceId === spaceId && !e.allDay).sort((a, b) => b.start - a.start).map((e) => ({ from: hhmmFromMs(e.start), to: hhmmFromMs(e.end) })));
   for (const slot of [usual, usualSlot([])]) {
-    for (const day of daysIn(w)) {
-      const iv = intervalFrom(day, slot.from, slot.to);
-      if (iv.start < w.start || iv.end > w.end) continue;
-      // Longer than the slot: it runs on, and where the free time ends first it begins earlier.
-      const len = exactly ?? Math.max(iv.end - iv.start, atLeast), end = Math.min(w.end, iv.start + len);
-      return { start: Math.max(w.start, end - len), end };
-    }
+    const iv = intervalFrom(isoFromMs(w.start), slot.from, slot.to);
+    if (iv.start < w.start || iv.end > w.end) continue;
+    // Longer than the slot: it runs on, and where the free time ends first it begins earlier.
+    const len = exactly ?? Math.max(iv.end - iv.start, atLeast), end = Math.min(w.end, iv.start + len);
+    return { start: Math.max(w.start, end - len), end };
   }
   return { start: w.start, end: Math.min(w.end, w.start + (exactly ?? Math.max(TWO_HOURS, atLeast))) };
+}
+
+type Hours = { start: number; end: number };
+/**
+ * What a poll asks about for each ticked time: the hours `slotOf` offers in it. A free evening and the wider time around
+ * it that waits for an answer hold the same two hours: the wider one was ticked for what the evening doesn't have, so it
+ * asks about hours from there (`partOf`), by day. With less than `atLeast` left it says the same, and is asked about once.
+ */
+export function slotsToAsk<T extends Hours>(ticked: T[], atLeast: number, slotOf: (w: T) => Hours, partOf: (w: Hours) => Hours): Hours[] {
+  const asked = new Map<T, Hours>();
+  for (const w of [...ticked].sort((a, b) => a.end - a.start - (b.end - b.start))) {
+    const rest: Hours[] = [];
+    let at = w.start;
+    for (const x of [...asked.keys()].filter((x) => x.start < w.end && x.end > w.start).sort((a, b) => a.start - b.start)) {
+      rest.push({ start: at, end: x.start });
+      at = Math.max(at, x.end);
+    }
+    rest.push({ start: at, end: w.end });
+    // Nobody meant two in the morning: what is left of a day runs from eight to midnight.
+    const byDay = rest.map((x) => {
+      const day = isoFromMs(x.start);
+      return { start: Math.max(x.start, atLocal(day, "08:00")), end: Math.min(x.end, atLocal(addDays(day, 1), "00:00")) };
+    }).filter((x) => x.end - x.start >= atLeast);
+    const o = [slotOf(w), ...byDay.map(partOf)].find((x) => ![...asked.values()].some((y) => y.start === x.start && y.end === x.end));
+    if (o) asked.set(w, o);
+  }
+  return ticked.flatMap((w) => asked.get(w) ?? []);
 }
 
 /** What every "Plan" on a free time opens New plan with. */
