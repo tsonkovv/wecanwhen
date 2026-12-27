@@ -34,8 +34,11 @@ function whenWords(st: Streak, r: Reward): string {
   return n <= 0 ? tr("Today") : n === 1 ? tr("Tomorrow") : trn(n, "In {n} day", "In {n} days");
 }
 
-/** "12 days in a row", or the invitation to begin one. */
-export const headWords = (st: Streak) => st.days ? trn(st.days, "{n} day in a row", "{n} days in a row") : st.best ? tr("Start a new streak") : tr("Start a streak");
+/** A streak is there from the second day in a row, and from then on: "1 day in a row" is a day, and setup itself had made it one (WCW-252). */
+const hasStreak = (st: Streak) => st.best > 1;
+
+/** "12 days in a row", or the invitation to begin one: the same words on Today, in the sheet and on your profile. */
+export const headWords = (st: Streak) => !hasStreak(st) ? tr("Start a streak") : st.days ? trn(st.days, "{n} day in a row", "{n} days in a row") : tr("Start a new streak");
 
 function Day({ mark, now, children }: { mark: LogMark | "ahead"; now?: boolean; children?: string }) {
   return <span className="ls-day" data-mark={mark} data-now={now || undefined}>{children}</span>;
@@ -50,8 +53,7 @@ export function LogStreak({ s, today }: { s: State; today: string }) {
   const [landed, setLanded] = useState<Reward | undefined>();
   const box = useRef<HTMLSpanElement>(null);
   const { today: logged, fresh } = st;
-  // From the second day in a row, and from then on: "1 day in a row" is a day, and setup itself had made it one (WCW-252).
-  const show = prefs.logStreak && st.best > 1;
+  const show = prefs.logStreak && hasStreak(st);
   // The first thing you log today is stamped in front of you: at once if this is in view, else once you
   // scroll to it, clear of the tab bar (it stands below your days, WCW-250).
   useEffect(() => {

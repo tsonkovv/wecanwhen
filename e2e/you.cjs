@@ -77,7 +77,8 @@ const crowding = (p) => p.getByTestId('profile-circle').evaluate((el) => {
 
   // ---------- your streak ----------
   const streak = p.getByTestId('profile-streak');
-  ok(/in a row/.test(await streak.innerText()) && /0 of 6 stamps/.test(await streak.innerText()), 'your streak and stamps are on your profile');
+  // One logged day, which setup itself makes, is no streak yet: the same as on Today (WCW-252).
+  ok(/Start a streak/.test(await streak.innerText()) && !/in a row/.test(await streak.innerText()) && /0 of 6 stamps/.test(await streak.innerText()), 'your streak and stamps are on your profile, and one day is no streak yet');
   await streak.tap();
   await p.getByTestId('log-sheet').waitFor();
   ok(await p.getByTestId('log-sheet').locator('.ls-stamps li').count() === 6, 'it opens the same card as on Today');
