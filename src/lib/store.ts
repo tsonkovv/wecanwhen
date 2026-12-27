@@ -21,7 +21,7 @@ import { remindOf, reopens, type Remind } from "./domain/remind";
 import { clean, type TaskDetails } from "./domain/taskDetails";
 import { recordError } from "./diagnostics";
 import { daysOf, type Together } from "./domain/together";
-import { personIntervals } from "./together";
+import { newerWeek, personIntervals } from "./together";
 import { isProSpace } from "./proSpaces";
 import { hasPro } from "./pro";
 import { answer as answerRsvp, type Answer } from "./domain/whosIn";
@@ -377,6 +377,14 @@ const fullOnFreeText = (cap: number) =>
 /** Why a third shared space can't be made on Free (WCW-D71), and the free way out. */
 export const spaceCapText = () => tr("Free includes {n} shared spaces you own. Delete one or join others’ spaces instead.", { n: PLAN_LIMITS.free.ownedSharedSpaces });
 export const spaceById = (s: State, id: string | null | undefined) => s.spaces.find((x) => x.id === id);
+const named = (name: string) => name.trim().toLowerCase();
+/** The space a link's people have already: the open one if it is theirs. Without it every kept week made another "Sam & Alex" (WCW-252). */
+export function spaceOfLink(s: State, t: Together, meIndex: number): Space | undefined {
+  const all = (names: string[]) => names.map(named).sort().join("\n");
+  const others = all(t.people.filter((_, i) => i !== meIndex).map((p) => p.name));
+  const theirs = s.spaces.filter((x) => x.kind !== "personal" && all(x.members.filter((m) => m.id !== ME).map((m) => m.name)) === others);
+  return theirs.find((x) => x.id === s.activeSpaceId) ?? theirs[0];
+}
 /** The plan was made by closing this poll. The poll names one plan at most, and none once that was deleted and brought back; the plan always knows (WCW-251). */
 export const isPlanOf = (e: CalEvent, p: Poll) => e.id === p.eventId || e.fromPollId === p.id;
 /** Someone's drawn character key, or undefined for initials (WCW-107). */
@@ -506,31 +514,35 @@ export const actions = {
    * Keeps a Free Together result (WCW-032) as a shared space: everyone in the link
    * becomes a person in it and their week becomes their availability. `meIndex` is
    * the person who is using this device. Finishes onboarding if it hasn't happened.
+   * With the same people as in a space that exists, it goes into that one (WCW-252).
    */
   importTogether(t: Together, meIndex: number): string {
     const me = t.people[meIndex];
     if (!me) throw new ActionError(tr("Pick which one is you."));
-    // The link itself takes up to 8 guests, who never count; a space you keep follows the Free sizes.
-    const cap = spaceMemberCap(get(), null);
-    if (t.people.length > cap)
-      throw new ActionError(tr("A Free space holds up to {cap} people and this week has {n}. Keep using the link with everyone, or start a space with fewer people.", { cap, n: t.people.length }));
-    const others = t.people.filter((_, i) => i !== meIndex).map((p) => p.name);
-    const kind: SpaceKind = t.people.length === 2 ? "couple" : "friends";
-    const name = others.length === 1 ? `${me.name} & ${others[0]}` : "Free Together";
-    let spaceId: string;
-    if (!get().profile.onboarded) {
-      spaceId = actions.completeOnboarding(me.name, { name, kind, people: others });
-    } else {
-      spaceId = actions.createSpace(name, kind, others);
+    const people = [me, ...t.people.filter((_, i) => i !== meIndex)];
+    const others = people.slice(1).map((p) => p.name);
+    let spaceId = spaceOfLink(get(), t, meIndex)?.id;
+    if (!spaceId) {
+      // The link itself takes up to 8 guests, who never count; a space you keep follows the Free sizes.
+      const cap = spaceMemberCap(get(), null);
+      if (t.people.length > cap)
+        throw new ActionError(tr("A Free space holds up to {cap} people and this week has {n}. Keep using the link with everyone, or start a space with fewer people.", { cap, n: t.people.length }));
+      const kind: SpaceKind = t.people.length === 2 ? "couple" : "friends";
+      const name = others.length === 1 ? `${me.name} & ${others[0]}` : "Free Together";
+      if (!get().profile.onboarded) spaceId = actions.completeOnboarding(me.name, { name, kind, people: others });
+      else spaceId = actions.createSpace(name, kind, others);
     }
-    const sp = spaceById(get(), spaceId)!;
-    // completeOnboarding/createSpace keep the order: me first, then the others as given
-    const ids = [ME, ...sp.members.filter((m) => m.id !== ME).map((m) => m.id)];
-    const order = [meIndex, ...t.people.map((_, i) => i).filter((i) => i !== meIndex)];
-    const entries: AvailabilityEntry[] = order.flatMap((pi, k) =>
-      personIntervals(daysOf(t), t.people[pi]).map((iv) => ({ ...iv, id: uid(), spaceId, memberId: ids[k] })),
-    );
-    update((st) => ({ availability: [...st.availability, ...entries], activeSpaceId: spaceId }));
+    const rest = spaceById(get(), spaceId)!.members.filter((m) => m.id !== ME);
+    const gone = new Set<string>(), entries: AvailabilityEntry[] = [];
+    for (const p of people) {
+      const [m] = p === me ? [{ id: ME, account: false }] : rest.splice(rest.findIndex((x) => named(x.name) === named(p.name)), 1);
+      // Whoever has joined marks their own times: what they once said on a link isn't written over those.
+      if (m.account) continue;
+      const next = newerWeek(get().availability.filter((a) => a.spaceId === spaceId && a.memberId === m.id), daysOf(t), p);
+      next.gone.forEach((id) => gone.add(id));
+      entries.push(...next.add.map((iv) => ({ ...iv, id: uid(), spaceId: spaceId!, memberId: m.id })));
+    }
+    update((st) => ({ availability: [...st.availability.filter((a) => !gone.has(a.id)), ...entries], activeSpaceId: spaceId }));
     return spaceId;
   },
   renameSpace(id: string, name: string) {

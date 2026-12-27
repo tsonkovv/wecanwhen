@@ -229,7 +229,11 @@ export const UNKNOWN_CAP = 5;
 const MAX_BACKOFF = 5 * 60_000;
 const backoffDelay = (attempts: number) => Math.min(1000 * 2 ** Math.max(attempts, 1), MAX_BACKOFF);
 
-function wire() {
+/**
+ * From here on every change on this device goes into the outbox. The app starts it with the session; a page outside
+ * it that writes calls it before it does: what the outbox doesn't know, the next download takes away again (WCW-252).
+ */
+export function wire() {
   if (wired || typeof window === "undefined") return;
   wired = true;
   reread();
