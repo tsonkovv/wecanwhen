@@ -129,7 +129,7 @@ function PaintInner({ spaceId, memberId, openRotas = false }: { spaceId: string 
     return byShift(getState(), c, stamps) ? tr("“{plan}” clashes with a shift now", { plan: c.event.title }) : tr("“{plan}” is in busy time now", { plan: c.event.title });
   };
   const sayClash = (words: string) => {
-    if (words) undoToast(words, undefined, { label: tr("View"), said: tr("View"), onClick: () => rescue.current?.scrollIntoView({ block: "center", behavior: prefersReducedMotion() ? "auto" : "smooth" }) });
+    if (words) swapSaid.current = undoToast(words, undefined, { label: tr("View"), said: tr("View"), onClick: () => rescue.current?.scrollIntoView({ block: "center", behavior: prefersReducedMotion() ? "auto" : "smooth" }) });
   };
   /**
    * A shift that took the place of another one beside it: which, and both if that is what the day was. When it lands on a

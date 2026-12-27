@@ -241,6 +241,13 @@ describe("the day of a start picked for offered hours (WCW-251)", () => {
     const night = w("2026-12-29T18:00", "2026-12-30T12:00"), golden = new Date("2026-12-30T10:00").getTime();
     expect(["10:00", "09:00", "20:00", "23:30", "00:30"].map((from) => dayPicked(night, from, golden))).toEqual(["2026-12-30", "2026-12-30", "2026-12-29", "2026-12-29", "2026-12-30"]);
   });
+  it("a little past that morning is the same morning, not the day before", () => {
+    const night = w("2027-01-02T20:00", "2027-01-03T10:00"), golden = new Date("2027-01-03T08:00").getTime(), now = new Date("2027-01-02T23:10").getTime();
+    expect(["10:30", "12:00", "19:00"].map((from) => dayPicked(night, from, golden, now))).toEqual(["2027-01-03", "2027-01-03", "2027-01-02"]);
+    // Offered on its own evening nothing changes: early hours are that day's.
+    const evening = w("2027-01-02T17:00", "2027-01-02T22:00");
+    expect(dayPicked(evening, "09:00", new Date("2027-01-02T18:00").getTime())).toBe("2027-01-02");
+  });
 });
 
 describe("when a plan may end (WCW-251)", () => {

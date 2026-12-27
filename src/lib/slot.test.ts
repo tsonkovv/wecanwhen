@@ -67,6 +67,11 @@ describe("a poll from Find time", () => {
     // The time before is too short for the hours looked for: the time after it.
     expect(ask([w("18:00", "21:00"), w("17:00", "23:30")])).toEqual(["18:00-20:00", "21:00-23:00"]);
   });
+  it("looks between two of them as well, and never at the night", () => {
+    expect(ask([w("08:00", "12:00"), w("18:00", "22:00"), w("08:00", "22:00")])).toEqual(["08:00-10:00", "18:00-20:00", "12:00-14:00"]);
+    expect(ask([w("18:00", "22:00"), { start: at("00:00"), end: at("00:00", addDays(day, 1)) }])).toEqual(["18:00-20:00", "08:00-10:00"]);
+    for (const until of ["23:30", "00:00"]) expect(ask([w("18:00", until), w("18:00", "06:00")])).toEqual(["18:00-20:00"]);
+  });
   it("asks about the same hours once when the wider time has no others", () => {
     expect(ask([w("18:00", "22:00"), w("17:00", "23:00")])).toEqual(["18:00-20:00"]);
     expect(ask([w("18:00", "22:00"), w("08:00", "22:00", addDays(day, 1))])).toEqual(["18:00-20:00", "next day 18:00-20:00"]);

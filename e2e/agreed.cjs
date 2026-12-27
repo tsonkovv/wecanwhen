@@ -201,7 +201,13 @@ async function paint(b) {
   const at = () => day(11).evaluate((el) => Math.round(el.getBoundingClientRect().top + scrollY));
   const was = await at();
   await day(11).click();
-  await p.getByText('“Dinner” clashes with a shift now').first().waitFor();
+  const news = p.getByRole('alert').or(p.getByRole('status')).filter({ hasText: '“Dinner” clashes with a shift now' }).first();
+  await news.waitFor();
+  await day(11).click();
+  await news.waitFor({ state: 'hidden', timeout: 2500 });
+  ok(await names(11) === 'Off', 'the shift taken off again takes its message along');
+  await day(11).click();
+  await news.waitFor();
   await p.waitForTimeout(600);
   ok(await at() === was, 'Late over a dinner: a message says so, and no day moves');
   await shot(P, 'paint-clash');

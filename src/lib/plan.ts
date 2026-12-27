@@ -180,15 +180,24 @@ type Hours = { start: number; end: number };
 /**
  * What a poll asks about for each ticked time: the hours `slotOf` offers in it. A free evening and the wider time around
  * it that waits for an answer hold the same two hours: the wider one was ticked for what the evening doesn't have, so it
- * asks about hours from there (`partOf`). With less than `atLeast` left it says the same, and is asked about once.
+ * asks about hours from there (`partOf`), by day. With less than `atLeast` left it says the same, and is asked about once.
  */
 export function slotsToAsk<T extends Hours>(ticked: T[], atLeast: number, slotOf: (w: T) => Hours, partOf: (w: Hours) => Hours): Hours[] {
   const asked = new Map<T, Hours>();
   for (const w of [...ticked].sort((a, b) => a.end - a.start - (b.end - b.start))) {
-    const inner = [...asked.keys()].filter((x) => x.start < w.end && x.end > w.start);
-    const rest = [{ start: w.start, end: Math.min(...inner.map((x) => x.start)) }, { start: Math.max(...inner.map((x) => x.end)), end: w.end }]
-      .filter((x) => inner.length > 0 && x.end - x.start >= atLeast);
-    const o = [slotOf(w), ...rest.map(partOf)].find((x) => ![...asked.values()].some((y) => y.start === x.start && y.end === x.end));
+    const rest: Hours[] = [];
+    let at = w.start;
+    for (const x of [...asked.keys()].filter((x) => x.start < w.end && x.end > w.start).sort((a, b) => a.start - b.start)) {
+      rest.push({ start: at, end: x.start });
+      at = Math.max(at, x.end);
+    }
+    rest.push({ start: at, end: w.end });
+    // Nobody meant two in the morning: what is left of a day runs from eight to midnight.
+    const byDay = rest.map((x) => {
+      const day = isoFromMs(x.start);
+      return { start: Math.max(x.start, atLocal(day, "08:00")), end: Math.min(x.end, atLocal(addDays(day, 1), "00:00")) };
+    }).filter((x) => x.end - x.start >= atLeast);
+    const o = [slotOf(w), ...byDay.map(partOf)].find((x) => ![...asked.values()].some((y) => y.start === x.start && y.end === x.end));
     if (o) asked.set(w, o);
   }
   return ticked.flatMap((w) => asked.get(w) ?? []);

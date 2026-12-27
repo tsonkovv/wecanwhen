@@ -165,16 +165,19 @@ function FindTime({ carried }: { carried: { from: string | null; best: number | 
   // Sleep after someone's night shift inside the days shown: cut out of every window by weekPlan.
   const weekFrom = dayBounds(days[0]).rangeStart;
   const weekTo = dayBounds(days[days.length - 1]).rangeEnd;
-  const sleeps = recoveryOf(participantsFor(s, space)).filter((r) => r.end > now && r.end > weekFrom && r.start < weekTo);
+  const allSleeps = recoveryOf(participantsFor(s, space));
+  const sleeps = allSleeps.filter((r) => r.end > now && r.end > weekFrom && r.start < weekTo);
   // Pro: the best hour to start in each shared window, and which window is the best bet.
-  const golden = new Map(pro ? confirmed.map((w) => [keyOf(w), goldenStart(w, minHours * 3_600_000, localHour, sleeps)] as const) : []);
+  const goldenOf = (w: CandidateWindow) => goldenStart(w, minHours * 3_600_000, localHour, allSleeps);
+  const golden = new Map(pro ? confirmed.map((w) => [keyOf(w), goldenOf(w)] as const) : []);
   const bestKey = [...golden.entries()].reduce<[string, number] | null>((b, [k, g]) => (g.score > 0 && (!b || g.score > b[1]) ? [k, g.score] : b), null)?.[0];
   // Set, never flip: a card may report the same change more than once.
   const setPick = (w: CandidateWindow, on: boolean) => setPicked((p) => [...p.filter((x) => !isSame(x, w)), ...(on ? [w] : [])]);
   const allWindows = [...confirmed, ...possible];
   // "Plan" and a vote both offer hours of the length looked for inside a free time, not all of its nine (WCW-252). Pro starts at the golden hour.
   const slotOf = (w: CandidateWindow) => {
-    const g = golden.get(keyOf(w));
+    // Of a week that isn't on screen too: a time ticked there is still asked about at its golden hour.
+    const g = pro && w.kind === "confirmed" ? goldenOf(w) : undefined;
     return g?.score ? { start: g.at, end: Math.min(w.end, g.at + Math.max(2, minHours) * 3_600_000) } : slotIn(s, space.id, w, { atLeast: minHours * 3_600_000 });
   };
   const voteOn = slotsToAsk(chosen, minHours * 3_600_000, slotOf, (w) => slotIn(s, space.id, w, { atLeast: minHours * 3_600_000 })).map((o) => ({ label: `${fmtDayShort(o.start)} ${fmtTimeRange(o.start, o.end)}`, ...o }));
