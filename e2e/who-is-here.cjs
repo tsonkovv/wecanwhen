@@ -62,6 +62,33 @@ const state = (joined, more = {}) => ({
   const said = await p.evaluate(() => navigator.clipboard.readText());
   ok(/^When are you free\? Mark your days in WeCanWhen/.test(said) && said.endsWith('/app/find-time') && new URL(p.url()).pathname === '/app', 'the card asks him for his days, and Today stays open');
 
+  // ---------- tonight, for both of us ----------
+  {
+    const morning = new Date(); morning.setHours(10, 0, 0, 0);
+    await p.clock.setFixedTime(morning);
+    const mark = (memberId, from, to, status = 'free') => ({ id: `${memberId}${from}`, spaceId: 'c', memberId, start: at(0, from), end: at(0, to), status });
+    const tonight = p.locator('.today-widget[data-widget="tonight"]');
+    const says = async (availability) => {
+      await seed(state(true, { availability }));
+      return { text: (await tonight.innerText()).replace(/\s+/g, ' '), go: await tonight.locator('button, a').last().innerText() };
+    };
+    let t = await says([mark(TOMAS, 18, 22)]);
+    ok(/Tomas is free tonight\./.test(t.text) && t.go === 'Mark free times', `only he has marked tonight: it says so, and the next step is mine (${t.text})`);
+    t = await says([mark('me', 14, 23, 'busy'), mark(TOMAS, 18, 22)]);
+    ok(/Tomas is free tonight\./.test(t.text) && t.go === 'Find time', `I work late: not everyone is free, and there is no "Plan tonight" (${t.text})`);
+    t = await says([mark('me', 18, 22)]);
+    ok(/You’re free tonight\. Nobody else has marked it free yet\./.test(t.text) && t.go === 'Find time', `only I have marked it: not "nobody has" (${t.text})`);
+    t = await says([mark('me', 19, 23), mark(TOMAS, 18, 22)]);
+    ok(/Everyone is free tonight\./.test(t.text) && t.go === 'Plan tonight', 'both of us: everyone is free');
+    await tonight.getByRole('button', { name: 'Plan tonight' }).click();
+    await p.getByRole('textbox', { name: 'What', exact: true }).first().fill('Dinner');
+    await p.getByRole('button', { name: 'Add plan', exact: true }).last().click();
+    await p.getByText('“Dinner” is in the calendar').first().waitFor();
+    const made = (await stored()).events[0];
+    ok(made.start === at(0, 19) && made.end === at(0, 21), 'and the plan stands in the hours we share');
+    await p.clock.resume();
+  }
+
   // ---------- his days are his ----------
   await p.goto(B + '/app/find-time', { waitUntil: 'networkidle' });
   ok(await p.getByText('Tap a square to say when you’re free or busy.').isVisible(), 'Find time asks for my days, not for his');
@@ -158,7 +185,19 @@ const state = (joined, more = {}) => ({
     await seed(state(true), '/app', lang);
     await check(lang, 'today', '.today-findtime');
     if (lang === 'uk' || lang === 'bg') { await card.scrollIntoViewIfNeeded(); await shot(`today-${lang}-320`); }
-    await p.goto(B + '/app/find-time', { waitUntil: 'networkidle' });
+    // The suggested plan says when, whole, and the plan's sheet its buttons; the space has one name (WCW-252).
+    await check(lang, 'suggested plan', '.quick-ideas');
+    await seed(state(false, { events: [{ ...plan, rsvp: { me: 'going', [TOMAS]: 'going' } }] }), planDay, lang);
+    const couple = say(lang, 'Couple');
+    if (!(await p.getByRole('listitem').filter({ hasText: 'Dinner' }).first().innerText()).includes(couple)) bad.push(`${lang} calendar row: not ${couple}`);
+    await p.getByText('Dinner').first().click();
+    await p.locator('.whosin-row').first().waitFor();
+    await p.waitForTimeout(500);
+    await check(lang, 'plan sheet', '.invite-card');
+    const sheet = await p.locator('.whosin-row').first().evaluate((el) => { const d = el.closest('dialog, [role=dialog]'); return { text: d.textContent, out: [...d.querySelectorAll('button')].filter((x) => x.getClientRects().length && (x.getBoundingClientRect().right > innerWidth || [x, ...x.querySelectorAll('*')].some((y) => y.clientWidth > 1 && y.scrollWidth > y.clientWidth + 1))).map((x) => x.textContent) }; });
+    if (sheet.out.length || !sheet.text.includes(couple)) bad.push(`${lang} plan sheet ${JSON.stringify(sheet)}`);
+    if (lang === 'bg' || lang === 'pl') await shot(`plan-${lang}-320`);
+    await seed(state(true), '/app/find-time', lang);
     await p.locator('.avail-row, [role=row]').last().locator('.avail-cell').nth(2).click();
     await p.getByTestId('their-day').waitFor();
     await p.waitForTimeout(500);

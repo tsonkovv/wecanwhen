@@ -158,6 +158,8 @@
   border-radius: 999px;
   font-weight: 500;
 }
+/* An idea longer than the row goes on below its own words, not in the middle: cut, it lost its time at 320 px (WCW-252). */
+.quick-ideas .astryx-button * { text-align: start; }
 
 /* The quick-add line takes what's left beside its button and shrinks to fit (QA gate 2026-12-16):
    without min-width 0 the input kept its natural ~234 px, so "Plan it" / "Naplánovat" pushed the

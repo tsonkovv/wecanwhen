@@ -116,6 +116,28 @@ const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
     ok(await open('Noor'), 'closed with the X: the other space asks, in full view');
     await q.getByRole('button', { name: 'Undo' }).last().click();
     ok(await open('Robin'), 'and Undo brings the first one back');
+    // A poll there: Robin can't open it in the app, so the button is the invite with its own link, and nobody is nudged (WCW-252).
+    const poll = (closed) => q.evaluate((closed) => { const d = JSON.parse(localStorage.getItem('wcw-data-v1')), c = d.spaces.find((x) => x.kind === 'couple'); d.polls = [{ id: 'q', spaceId: c.id, question: 'Where to?', createdAt: 1, ...(closed ? { deadline: '2026-01-02' } : {}), options: [{ id: 'a', label: 'Ramen', votes: [] }, { id: 'b', label: 'Pizza', votes: [] }] }]; localStorage.setItem('wcw-data-v1', JSON.stringify(d)); return c.id; }, closed);
+    await q.goto(`${B}/app/space?id=${await poll(false)}&tab=polls`, { waitUntil: 'networkidle' });
+    await q.getByRole('button', { name: 'Invite to vote' }).waitFor();
+    ok(await q.getByRole('button', { name: /Nudge/ }).count() === 0, 'a poll for somebody who hasn’t joined: invite to vote, no nudge into an app they don’t have');
+    await poll(true);
+    await q.reload({ waitUntil: 'networkidle' });
+    await q.getByText('Voting has closed with no votes').waitFor();
+    ok(await q.getByText('You can delete it and make a new one.').isVisible() && await q.getByText(/Nudge/).count() === 0, 'closed without a vote: it doesn’t ask to nudge anybody either');
+    await q.goto(B + '/app', { waitUntil: 'networkidle' });
+    // The small phone, five languages: the invite button is in view, clear of the tab bar.
+    await q.evaluate(() => { const d = JSON.parse(localStorage.getItem('wcw-data-v1')), c = d.spaces.find((x) => x.kind === 'couple'), start = Date.now() + 2 * 864e5; d.polls = []; d.events = [{ id: 'e', spaceId: c.id, title: 'Dinner', start, end: start + 72e5, allDay: false }]; localStorage.setItem('wcw-data-v1', JSON.stringify(d)); });
+    await q.setViewportSize({ width: 320, height: 640 });
+    const speak = async (language) => { await q.evaluate((l) => localStorage.setItem('wcw-prefs', JSON.stringify({ ...JSON.parse(localStorage.getItem('wcw-prefs') || '{}'), language: l })), language); await q.reload({ waitUntil: 'networkidle' }); await card.waitFor(); await q.waitForTimeout(700); };
+    const low = [];
+    for (const l of ['cs', 'pl', 'uk', 'bg', 'en']) {
+      await speak(l);
+      const m = await card.evaluate((el) => ({ bottom: [...el.querySelectorAll('a')].pop().getBoundingClientRect().bottom, bar: document.querySelector('.nav').getBoundingClientRect().top }));
+      if (m.bottom > m.bar) low.push(`${l} ${JSON.stringify(m)}`);
+    }
+    ok(!low.length, `320x640, five languages: the invite button is above the tab bar ${low.join(' ')}`);
+    await q.setViewportSize(devices['iPhone 13'].viewport);
     await card.getByRole('link', { name: 'Invite', exact: true }).click();
     await q.waitForURL(/tab=people/);
     await q.waitForTimeout(700); // the page change has settled: a click during it scrolls the page by itself

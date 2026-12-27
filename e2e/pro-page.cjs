@@ -11,26 +11,31 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
 const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
 const cors = { 'access-control-allow-origin': '*' };
 const json = (route, body, status = 200) => route.fulfill({ status, contentType: 'application/json', headers: cors, body: JSON.stringify(body) });
-const U = '00000000-0000-4000-8000-000000000001', HOME = '10000000-0000-4000-8000-000000000001', CLIMB = '10000000-0000-4000-8000-000000000003', PAT = '00000000-0000-4000-8000-0000000000d1';
+const U = '00000000-0000-4000-8000-000000000001', HOME = '10000000-0000-4000-8000-000000000001', CLIMB = '10000000-0000-4000-8000-000000000003', PAT = '00000000-0000-4000-8000-0000000000d1', SAM = '00000000-0000-4000-8000-000000000002';
 const FOUNDING = { ends: '2027-03-31', annual_sold: 0, annual_cap: 1000, annual_open: true, lifetime_sold: 0, lifetime_cap: 300, lifetime_open: true, lifetime_early_cap: 100 };
 
-/** Pat runs Home with Sam. `st` can be changed while the test runs. */
-async function open(b, { signIn = true, two = false, role = 'owner', width = 390, height = 664 } = {}) {
+/** Pat runs Home with Sam, who is there by name only without `joined`. As a "member" Pat joined a Home that Sam runs. `st` can be changed while the test runs. */
+async function open(b, { signIn = true, two = false, role = 'owner', joined = true, width = 390, height = 664 } = {}) {
   const ctx = await quiet(b, { viewport: { width, height }, isMobile: true, hasTouch: true, locale: 'cs-CZ', timezoneId: 'Europe/Prague', reducedMotion: 'reduce', serviceWorkers: 'block' });
   const exp = Math.floor(Date.now() / 1000) + 3600;
   const user = { id: U, aud: 'authenticated', role: 'authenticated', email: 'pat@example.com', app_metadata: {}, user_metadata: { display_name: 'Pat' }, created_at: '2026-12-14T10:00:00Z' };
   const jwt = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: U, role: 'authenticated', exp, email: user.email })}.sig`;
   const st = {
     counting: 0, count: FOUNDING, started: 0, paid: false,
-    trial: { space_id: HOME, enabled: true, variant: 'trial', trial_days: 7, paid_pro: false, can_start_trial: true, trial: null },
+    trial: { space_id: HOME, enabled: true, variant: 'trial', trial_days: 7, paid_pro: false, can_start_trial: role === 'owner', trial: null },
   };
   /** The free week as the server says it: started `ago` days ago. */
   st.tried = (ago) => { const from = Date.now() - ago * DAY; st.trial = { ...st.trial, can_start_trial: false, trial: { started_at: new Date(from).toISOString(), ends_at: new Date(from + 7 * DAY).toISOString(), active: ago < 7 } }; };
   const rows = {
     profiles: { id: U, display_name: 'Pat', currency: 'CZK' },
-    spaces: [{ id: HOME, name: 'Home', kind: 'couple', owner_id: U, created_at: '2026-12-14T10:00:00Z' }],
-    space_members: [{ id: PAT, space_id: HOME, user_id: U, display_name: 'Pat', role: 'owner' }, { id: '00000000-0000-4000-8000-0000000000d2', space_id: HOME, user_id: '00000000-0000-4000-8000-000000000002', display_name: 'Sam', role: 'member' }],
+    spaces: [{ id: HOME, name: 'Home', kind: 'couple', owner_id: role === 'owner' ? U : SAM, created_at: '2026-12-14T10:00:00Z' }],
+    space_members: [{ id: PAT, space_id: HOME, user_id: U, display_name: 'Pat', role }, { id: '00000000-0000-4000-8000-0000000000d2', space_id: HOME, user_id: joined ? SAM : null, display_name: 'Sam', role: role === 'owner' ? 'member' : 'owner' }],
+    events: [],
   };
+  /** A dinner in Home the day after tomorrow. */
+  const dinner = new Date(Date.now() + 2 * DAY); dinner.setHours(19, 0, 0, 0);
+  st.planned = () => { rows.events = [{ id: '30000000-0000-4000-8000-000000000001', space_id: HOME, title: 'Dinner', starts_at: dinner.toISOString(), ends_at: new Date(+dinner + 2 * 3600e3).toISOString(), all_day: false, note: null, from_poll_id: null }]; };
+  st.samJoins = () => { rows.space_members[1].user_id = SAM; };
   // A second space of Pat's own, which comes first by name.
   if (two) {
     rows.spaces.push({ ...rows.spaces[0], id: CLIMB, name: 'Climbing', kind: 'friends' });
@@ -218,6 +223,36 @@ async function member(b) {
   await pro(p);
   await p.getByText(/^Pro is on in Home until/).waitFor({ timeout: 10000 });
   ok(true, 'a member while the free week runs: Pro is on, and until when');
+  // Today: what Pro adds is said, without a button that leads to "its owner can switch it on" (WCW-252).
+  st.trial = { ...st.trial, trial: null };
+  st.planned();
+  await today(p);
+  const card = p.locator('.pro-line');
+  await card.waitFor({ timeout: 10000 });
+  ok(/See everyone in Home on the timeline.*Part of Pro/.test(await text(card)) && await p.locator('main a[href*="/app/pro?"]').count() === 0, 'Today for a member: the timeline is part of Pro, with no button to it');
+  ok(errors.length === 0, 'no page errors: ' + JSON.stringify(errors));
+  await ctx.close();
+}
+
+const today = async (p) => { await p.goto(B + '/app', { waitUntil: 'networkidle' }); await p.getByText('Dinner').first().waitFor({ timeout: 10000 }); await p.waitForTimeout(600); };
+
+/** Sam is a name that Pat typed (WCW-252): a plan of Pat's own is no first time together, and the free week would run alone. */
+async function alone(b) {
+  const { ctx, p, st, errors } = await open(b, { joined: false });
+  st.planned();
+  await today(p);
+  ok(await p.getByText('Sam hasn’t joined yet').isVisible() && !/Pro\b/.test(await text(p.locator('main'))), 'nobody has joined: Today asks to invite Sam and says nothing about Pro, with a plan too');
+  await pro(p);
+  const line = p.getByTestId('trial-alone'), start = p.getByRole('button', { name: 'Try Pro free for 7 days' });
+  await start.waitFor({ timeout: 10000 });
+  ok(await line.innerText() === 'Sam hasn’t joined yet: the free days start now.' && await inView(p, line) && await inView(p, start), 'the Pro page says that the free days would start without Sam, on the first screen');
+  st.samJoins();
+  await today(p);
+  await p.locator('.pro-line').waitFor({ timeout: 10000 });
+  ok(await p.getByRole('link', { name: 'Try Pro', exact: true }).isVisible(), 'Sam has joined: Today offers the free week');
+  await pro(p);
+  await start.waitFor({ timeout: 10000 });
+  ok(await line.count() === 0, 'and the Pro page has nothing to warn about');
   ok(errors.length === 0, 'no page errors: ' + JSON.stringify(errors));
   await ctx.close();
 }
@@ -243,7 +278,7 @@ async function signedOut(b) {
 
 /** 320 px, five languages, letters as wide as they get: nothing runs out of its box or is cut. */
 async function small(b) {
-  const { ctx, p, st } = await open(b, { width: 320, height: 568 });
+  const { ctx, p, st } = await open(b, { joined: false, width: 320, height: 568 });
   const seen = [];
   for (const l of ['en', 'cs', 'pl', 'uk', 'bg']) for (const running of [false, true]) {
     if (running) st.tried(2); else st.trial = { ...st.trial, can_start_trial: true, trial: null };
@@ -271,7 +306,7 @@ async function small(b) {
   const b = await chromium.launch(WIDEST);
   await Promise.all([firstScreen(b), signedOut(b)]);
   await Promise.all([countMoves(b), justPaid(b)]);
-  await member(b);
+  await Promise.all([member(b), alone(b)]);
   await small(b);
   // Two spaces: the one open in the app is meant, not the first by name. With all of them open, the page asks
   // before anybody pays, because Pro can't be moved to another space afterwards.

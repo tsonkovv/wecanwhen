@@ -63,7 +63,7 @@ export function WhosIn({ s, event, canSplit, onSplit }: { s: State; event: CalEv
           return (
             <HStack key={id} gap={2} vAlign="center" wrap="wrap" role="listitem" className="whosin-row">
               <Text weight="semibold" className="whosin-name">{name}</Text>
-              <HStack gap={1} wrap="wrap">
+              <HStack gap={1} wrap="wrap" className="whosin-answers">
                 {ANSWERS.map((a) => (
                   <ToggleButton
                     key={a}
