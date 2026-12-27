@@ -40,7 +40,7 @@ import { InstallAfter } from "./InstallAfter";
 import { markAha } from "@/lib/installAha";
 import { SIMPLIFY } from "@/lib/simplify";
 import { useNow } from "@/lib/useNow";
-import { activeLang, langPath, msg, tr, trn, trNode, useI18n } from "@/lib/i18n";
+import { activeLang, langPath, msg, tr, trn, useI18n } from "@/lib/i18n";
 import { rotationById } from "@/lib/domain/rotation";
 import { SAMPLE_PEOPLE, isTemplateId, sampleOverlap, searchIdeas, startOptions, templateFree, templates, type TemplateId } from "@/lib/domain/togetherTemplates";
 
@@ -1074,6 +1074,8 @@ function KeepIt({ t, now, first = false }: { t: Together; now: number; first?: b
     }
     try {
       const spaceId = actions.importTogether(t, me);
+      // They said which one they are: this link opens to its result from now on.
+      if (!known) saveName(t.people[me].name);
       // What they picked goes along, so the plan doesn't ask for it again (WCW-249).
       const top = rankIdeas(t)[0];
       keepIdea(top?.votes ? { spaceId, title: top.text } : null);

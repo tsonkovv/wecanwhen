@@ -21,7 +21,7 @@ import { remindOf, reopens, type Remind } from "./domain/remind";
 import { clean, type TaskDetails } from "./domain/taskDetails";
 import { recordError } from "./diagnostics";
 import { daysOf, type Together } from "./domain/together";
-import { newerWeek, personIntervals } from "./together";
+import { newerWeek } from "./together";
 import { isProSpace } from "./proSpaces";
 import { hasPro } from "./pro";
 import { answer as answerRsvp, type Answer } from "./domain/whosIn";
