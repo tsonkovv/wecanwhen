@@ -41,6 +41,7 @@ import { BackLink } from "@/components/ui/BackLink";
 import { Face } from "@/components/ui/Face";
 import { metaLine } from "@/components/ui/MetaLine";
 import { PlusTick } from "@/components/ui/PlusTick";
+import { RollingNumber } from "@/components/ui/RollingNumber";
 import { glyph } from "@/components/ui/glyph";
 import { SectionHeader, useShopMenu, useShopRows, useTaskMenu, useTaskRows, useUndoToast } from "@/components/ui/kit";
 import { HoldMenu, MoreButton, holdKey, swipeFor, type ItemAction } from "@/components/ui/ItemMenu";
@@ -69,6 +70,7 @@ import { HoursCard } from "@/components/app/costs/HoursCard";
 import { PlanCostCard } from "@/components/app/costs/PlanCost";
 import { BALANCE_SCOPE, nameList } from "@/lib/costsText";
 import { useSpacePro } from "@/lib/todayPro";
+import { useIntoBasket } from "@/lib/useIntoBasket";
 import { useShowJustAdded } from "@/lib/justAdded";
 import { remindOf, resting } from "@/lib/domain/remind";
 import { RemindersDoor } from "@/components/app/remind/RemindersDoor";
@@ -256,6 +258,9 @@ function Shopping({ s, sp }: { s: State; sp: Space }) {
   const ghost = useCallback((g: ReplayItem): ShopItem => ({ ...g, spaceId: sp.id, createdAt: 0 }), [sp.id]);
   // What someone else bought or added since you last looked plays first (WCW-078).
   const { open, done: bought, line, lineRef, animatedLayout } = useListReplay(listKey(sp.id, "shopping"), items, ghost, SHOP_VERBS);
+  // What you tick flies into the basket, and is counted as it lands (WCW-255).
+  const basket = useRef<HTMLSpanElement>(null);
+  const inBasket = useIntoBasket(bought, basket);
   return (
     <>
       <QuickAdd label={tr("Add shopping items")} placeholder={tr("2 milk, bread, eggs…")} onAdd={(v) => actions.addShopping(sp.id, v.split(","))} />
@@ -271,7 +276,7 @@ function Shopping({ s, sp }: { s: State; sp: Space }) {
       <Swap id={bought.length ? "some" : "none"}>{bought.length > 0 && (
         <VStack gap={4}>
           <SectionHeader
-            title={tr("In the basket · {n}", { n: bought.length })}
+            title={<span ref={basket}><RollingNumber value={tr("In the basket · {n}", { n: inBasket })} /></span>}
             action={<Button variant="ghost" label={tr("Clear")} onClick={() => { actions.clearBought(sp.id); undo(trn(bought.length, "Cleared {n} bought item", "Cleared {n} bought items"), () => bought.forEach((x) => actions.restore("shopping", x))); }} />}
           />
           <GlideCard padding={0} variant="muted"><HoldMenu {...menu}><List hasDividers animatedLayout={animatedLayout}>{bought.map(row)}</List></HoldMenu></GlideCard>
@@ -318,7 +323,7 @@ function Tasks({ s, sp }: { s: State; sp: Space }) {
       </Swap>
       <Swap id={done.length ? "some" : "none"}>{done.length > 0 && (
         <VStack gap={4}>
-          <SectionHeader title={tr("Done · {n}", { n: done.length })} />
+          <SectionHeader title={<RollingNumber value={tr("Done · {n}", { n: done.length })} />} />
           <GlideCard padding={0} variant="muted"><HoldMenu {...menu}><List hasDividers animatedLayout={animatedLayout}>{done.map(row)}</List></HoldMenu></GlideCard>
         </VStack>
       )}</Swap>
@@ -451,7 +456,7 @@ function Polls({ s, sp }: { s: State; sp: Space }) {
                               onChange={(on) => { if (on !== o.votes.includes(voter)) { if (on) haptic("tap"); actions.toggleVote(p.id, o.id, voter); } }}
                             />
                           )}
-                          {total > 0 && <Text key={o.votes.length} weight="semibold" hasTabularNumbers className="vote-count">{o.votes.length}</Text>}
+                          {total > 0 && <Text weight="semibold" hasTabularNumbers><RollingNumber value={String(o.votes.length)} /></Text>}
                         </HStack>
                         {/* No votes yet: plain rows. Bars only once there is something to compare. */}
                         {total > 0 && <ProgressBar label={tr("Votes for {option}", { option: o.label })} isLabelHidden value={(o.votes.length / total) * 100} variant={win ? "success" : "accent"} />}

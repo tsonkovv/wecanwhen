@@ -91,11 +91,10 @@ html[data-motion="reduced"] .astryx-selectable-card, html[data-motion="reduced"]
 svg[data-i="bell"] { transform-origin: 50% 12%; }
 svg[data-i="pencil"] { transform-origin: 18% 82%; }
 
-/* The + of a quick-add line turns into a tick for a moment: added (PlusTick.tsx). */
+/* The + of a quick-add line blurs into a tick for a moment: added (PlusTick.tsx, WCW-255). */
 .plus-tick { display: inline-grid; place-items: center; }
-.plus-tick > * { grid-area: 1 / 1; transition: opacity 140ms ease, transform 240ms var(--ease-out); }
-.plus-tick > :last-child { opacity: 0; transform: scale(.6); }
-.plus-tick[data-on] > :first-child { opacity: 0; transform: rotate(90deg) scale(.6); }
-.plus-tick[data-on] > :last-child { opacity: 1; transform: none; }
+.plus-tick > * { grid-area: 1 / 1; transition: opacity 160ms ease, filter 160ms ease, transform 240ms var(--ease-out); }
+.plus-tick > :last-child, .plus-tick[data-on] > :first-child { opacity: 0; transform: scale(.6); filter: blur(3px); }
+.plus-tick[data-on] > :last-child { opacity: 1; transform: none; filter: none; }
 .plus-tick [data-p="t"] { stroke-dasharray: 1 1.2; stroke-dashoffset: 1; }
 .plus-tick[data-on] [data-p="t"] { stroke-dashoffset: 0; transition: stroke-dashoffset 260ms var(--ease-out) 60ms; }

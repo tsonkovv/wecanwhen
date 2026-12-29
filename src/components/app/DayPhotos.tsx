@@ -35,8 +35,9 @@ import { cloudEnabled } from "@/lib/cloud/client";
 import {
   myMemberId, photoSpaces, postPhoto, refreshPhotos, removePhoto, reportPhoto, saveName, toggleHeartOn, useDayPhotos,
 } from "@/lib/cloud/dayPhotos";
+import { genie, grow } from "@/lib/genie";
 import { pressable } from "@/lib/press";
-import { haptic } from "@/lib/prefs";
+import { haptic, prefersReducedMotion } from "@/lib/prefs";
 import { withMark } from "@/components/ui/MomentMark";
 import { DoneButton, holdDone } from "@/components/ui/DoneButton";
 import { ME, memberName, spaceById, type State } from "@/lib/store";
@@ -59,6 +60,40 @@ function lovesText(hearted: boolean, others: string[]): string {
   return tr("{names} love it", { names: list });
 }
 
+/** The open viewer, its photo, and the small one on the screen that the photo belongs to (WCW-255). */
+function opened() {
+  const viewer = document.querySelector<HTMLDialogElement>("dialog.astryx-lightbox[open]");
+  const photo = viewer?.querySelector<HTMLImageElement>("[data-current] img");
+  // Opened from Earlier, it belongs to the small one in that sheet, not to the same photo on the page under it.
+  const sheet = [...document.querySelectorAll("dialog[open]")].filter((d) => d !== viewer).at(-1) ?? null;
+  const room = sheet?.getBoundingClientRect() ?? { top: 0, bottom: window.innerHeight };
+  const print = photo && [...document.images].filter((i) => i.src === photo.src && i.closest("dialog[open]") === sheet).find((i) => {
+    const r = i.getBoundingClientRect();
+    return r.width && r.bottom > Math.max(0, room.top) && r.top < Math.min(window.innerHeight, room.bottom);
+  });
+  return { viewer, photo, print };
+}
+
+/** It comes out of its print, and what is around it fades in. */
+function outOfPrint() {
+  const { viewer, photo, print } = opened();
+  if (!viewer || !print || prefersReducedMotion()) return;
+  grow(photo, print);
+  const fade = { duration: 200, easing: "ease-out", id: "come" };
+  viewer.animate([{ opacity: 0 }, {}], { ...fade, pseudoElement: "::backdrop" });
+  const words = viewer.querySelector("[data-current] [data-lightbox-caption]")?.parentElement;
+  for (const e of [...viewer.querySelectorAll("[data-lightbox-chrome]"), words]) e?.animate([{ opacity: 0 }, {}], fade);
+}
+
+/** And goes back into it. */
+function backToPrint() {
+  const { viewer, photo, print } = opened();
+  const around = viewer?.querySelector("[data-lightbox-chrome]");
+  // Pulled away with a finger: it has left already, and its controls with it. (Closed at once, they are only on their way in.)
+  if (!viewer || (around && Number(getComputedStyle(around).opacity) < 0.5 && !around.getAnimations().some((a) => a.id === "come"))) return;
+  genie(photo, print, getComputedStyle(viewer, "::backdrop").backgroundColor);
+}
+
 export function DayPhotos({ s }: { s: State }) {
   useI18n();
   const all = photoSpaces(s);
@@ -74,6 +109,8 @@ export function DayPhotos({ s }: { s: State }) {
   const [draft, setDraft] = useState<{ file: File; url: string } | null>(null);
   /** Photos in the open viewer (today's strip or one earlier day) and which one shows. */
   const [viewer, setViewer] = useState<{ ids: string[]; index: number } | null>(null);
+  const isOpen = !!viewer;
+  useEffect(() => { if (isOpen) try { outOfPrint(); } catch { /* a browser that can't animate a part of it: the photo is simply there */ } }, [isOpen]);
   const [rollOpen, setRollOpen] = useState(false);
   const [reporting, setReporting] = useState<string | null>(null);
   const [removing, setRemoving] = useState<string | null>(null);
@@ -231,7 +268,7 @@ export function DayPhotos({ s }: { s: State }) {
 
       <Lightbox
         isOpen={!!viewer && viewList.length > 0}
-        onOpenChange={(o) => !o && setViewer(null)}
+        onOpenChange={(o) => { if (o) return; try { backToPrint(); } catch { /* it closes without the way back */ } setViewer(null); }}
         hasZoom
         media={viewList.map((p) => ({
           src: st.urls[p.id] ?? "",

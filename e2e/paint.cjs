@@ -12,7 +12,7 @@ const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓',
 (async () => {
   fs.mkdirSync(SHOTS, { recursive: true });
   const b = await chromium.launch();
-  const ctx = await quiet(b, { ...devices['iPhone 13'] });
+  const ctx = await quiet(b, { ...devices['iPhone 13'] }, { day: 10 });
   const p = await ctx.newPage();
   const errors = [];
   p.on('pageerror', (e) => errors.push(e.message));

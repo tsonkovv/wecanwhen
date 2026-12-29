@@ -61,7 +61,7 @@ export function PageHeader({ title, subtitle, end, eyebrow, back = false, isEndA
   return back ? <VStack gap={0}><BackLink home={back === true ? undefined : back} />{head}</VStack> : head;
 }
 
-export function SectionHeader({ id, title, action }: { id?: string; title: string; action?: ReactNode }) {
+export function SectionHeader({ id, title, action }: { id?: string; title: ReactNode; action?: ReactNode }) {
   return (
     <HStack justify="between" vAlign="center" gap={2} wrap="wrap" className="section-head">
       <Heading level={2} id={id} className="section-head-main" textWrap="balance">{title}</Heading>

@@ -9,7 +9,7 @@ export const SECONDS = {
   "e2e/tab-bar.cjs": 51, "e2e/flow.cjs": 47, "e2e/loop.cjs": 45, "e2e/design-detail.cjs": 41, "e2e/swipe-rule.cjs": 40, "e2e/budget.cjs": 39,
   "e2e/help.cjs": 38, "e2e/log-streak.cjs": 35, "e2e/streak.cjs": 35, "e2e/calendar-import.cjs": 32, "e2e/guide.cjs": 30, "e2e/install-demo.cjs": 30,
   "e2e/replay.cjs": 30, "e2e/you.cjs": 27, "e2e/reminders.cjs": 26, "e2e/glance.cjs": 20, "e2e/site-languages.cjs": 19, "e2e/tips.cjs": 19,
-  "e2e/edit.cjs": 18, "e2e/phone-fit.cjs": 18, "e2e/costs.cjs": 17, "e2e/hold-menu.cjs": 17, "e2e/sample-templates.cjs": 17, "e2e/fill.cjs": 16,
+  "e2e/edit.cjs": 18, "e2e/feel.cjs": 39, "e2e/phone-fit.cjs": 18, "e2e/costs.cjs": 17, "e2e/hold-menu.cjs": 17, "e2e/sample-templates.cjs": 17, "e2e/fill.cjs": 16,
   "e2e/language.cjs": 16, "e2e/paint.cjs": 15, "e2e/sheets.cjs": 14, "e2e/together.cjs": 14, "e2e/notify.cjs": 11, "e2e/rested.cjs": 11,
   "e2e/settings.cjs": 11, "e2e/today.cjs": 11, "e2e/keep-overlap.cjs": 9, "e2e/quick.cjs": 9, "e2e/recipient.cjs": 9, "e2e/motion.cjs": 8,
   "e2e/recap.cjs": 8, "e2e/setup.cjs": 8, "e2e/sunday.cjs": 8, "e2e/today-empty.cjs": 8, "e2e/update.cjs": 7, "e2e/empty-examples.cjs": 6,

@@ -24,6 +24,7 @@ let held: HeldRows = NONE;
 let timer: ReturnType<typeof setTimeout> | undefined;
 let touching = false;
 const watchers = new Set<() => void>();
+const goodbyes = new Set<(rows: Held[]) => void>();
 
 const set = (next: HeldRows) => {
   held = next;
@@ -36,6 +37,7 @@ function wait(ms: number) {
     // Never move a list under a finger: it goes once the finger is up.
     if (touching) return;
     listen(false);
+    goodbyes.forEach((tell) => tell([...held.values()]));
     set(NONE);
   }, ms);
 }
@@ -83,6 +85,15 @@ const watch = (w: () => void) => {
   watchers.add(w);
   return () => { watchers.delete(w); };
 };
+
+/**
+ * Tells you the moment the beat is over, while the rows are still where they were ticked: the last
+ * chance to see where something sets off from (useIntoBasket.ts). Not for rows taken back meanwhile.
+ */
+export function onLeave(tell: (rows: Held[]) => void): () => void {
+  goodbyes.add(tell);
+  return () => { goodbyes.delete(tell); };
+}
 
 /** The rows waiting right now. */
 export const useHeldRows = (): HeldRows => useSyncExternalStore(watch, () => held, () => NONE);

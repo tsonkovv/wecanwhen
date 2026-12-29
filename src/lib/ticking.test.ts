@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { BEAT_MS, drawn, holdRow, letGo, sitsDone, type HeldRows } from "./ticking";
+import { BEAT_MS, drawn, holdRow, letGo, onLeave, sitsDone, type HeldRows } from "./ticking";
 
 const milk = { id: "milk", done: false, title: "Milk" };
 const eggs = { id: "eggs", done: false, title: "Eggs" };
@@ -45,5 +45,22 @@ describe("the beat", () => {
     expect(letGo("milk")).toEqual(milk);
     vi.advanceTimersByTime(200);
     expect(letGo("eggs")).toBeUndefined();
+  });
+  it("says who leaves, once, and nobody who was taken back", () => {
+    const left: string[][] = [];
+    const stop = onLeave((rows) => left.push(rows.map((r) => r.row.id)));
+    holdRow(milk);
+    holdRow(eggs);
+    letGo("eggs");
+    vi.advanceTimersByTime(BEAT_MS);
+    expect(left).toEqual([["milk"]]);
+    holdRow(eggs);
+    letGo("eggs");
+    vi.advanceTimersByTime(BEAT_MS);
+    expect(left).toHaveLength(1);
+    stop();
+    holdRow(milk);
+    vi.advanceTimersByTime(BEAT_MS);
+    expect(left).toHaveLength(1);
   });
 });

@@ -12,6 +12,8 @@ const SHOTS = process.env.SCREENSHOT_DIR;
 const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('✓', m); };
 const LANGS = ['en', 'cs', 'pl', 'uk', 'bg'];
 const text = async (l) => (await l.innerText()).replace(/\s+/g, ' ').trim();
+/** As it is read aloud: without what is there for the eye only (the face that rolls says its words again). */
+const aloud = (l) => l.evaluate((e) => { const c = e.cloneNode(true); c.querySelectorAll('[aria-hidden="true"]').forEach((x) => x.remove()); return c.textContent; });
 const data = (p) => p.evaluate(() => JSON.parse(localStorage.getItem('wcw-data-v1')));
 
 // WCW-113: count digit rolls (transitions on the rolling strips) from the first paint.
@@ -178,7 +180,7 @@ async function editing(b, reduced) {
   await sheet.getByRole('button', { name: 'Save budget' }).click();
   await sheet.waitFor({ state: 'hidden' });
   await hero.getByText(/€215 of the €1,750 month left overall/).waitFor();
-  const head = await hero.getByRole('heading', { level: 2 }).textContent();
+  const head = await aloud(hero.getByRole('heading', { level: 2 }));
   ok(/^€\d+ a day$/.test(head) && head !== '€45 a day', `${tag}the page shows the saved budget, the headline as plain text (${head})`);
   await p.waitForTimeout(200);
   const rolls = await p.evaluate(() => window.__rolls);
@@ -251,7 +253,7 @@ async function otherDays(b) {
   const mark = () => turn.p.evaluate(() => { const [t, c, d] = ['.budget-axis-today', '.budget-pace', '.budget-pace-dot'].map((x) => document.querySelector(x).getBoundingClientRect()); return [t.left - c.left, c.right - t.right, Math.abs(t.left + t.width / 2 - d.left - d.width / 2)].map(Math.round); });
   const ends = [await mark()];
   const spoken = await last.locator('.budget-pace[role="img"]').getAttribute('aria-label');
-  ok(/€365 left last day of December/.test(await text(last)) && /about €360 a day left/.test(spoken), `last day: the chart speaks of what today can still take (${spoken})`);
+  ok(/€365 left ?last day of December/.test(await aloud(last)) && /about €360 a day left/.test(spoken), `last day: the chart speaks of what today can still take (${spoken})`);
   await at('2027-01-01');
   ends.push(await mark());
   await at('2026-12-15');

@@ -15,6 +15,7 @@
  */
 import { celebrate } from "./celebrate";
 import { onTop } from "./onTop";
+import { arc } from "./path";
 import { haptic, prefersReducedMotion, type HapticKind } from "./prefs";
 
 export type MomentKind = "event" | "task" | "shopping" | "poll" | "expense" | "note" | "reminder" | "shift" | "photo" | "done";
@@ -74,10 +75,10 @@ export function moment(kind: MomentKind, from: Element | null) {
 
 /**
  * Where the eye is (Plamen 2026-12-16: "on the line with the text is not the same"):
- * the toast's mark first plays big, centred just above the toast, then flies down
- * into its place at the start of the toast and stays there. The toast still says what
+ * the toast's mark first plays big, centred just above the toast, then flies in an arc
+ * (WCW-255) into its place at the start of the toast and stays there. The toast still says what
  * landed, so nothing is left floating over another card (design gate, PR 178).
- * Draw 0.7 s, then a 0.38 s flight; transform and opacity only. Reduced motion: the
+ * Draw 0.7 s, then a 0.42 s flight; transform and opacity only. Reduced motion: the
  * mark simply sits in the toast.
  */
 export function flyToMark(kind: Exclude<MomentKind, "event">, target: HTMLElement) {
@@ -126,10 +127,8 @@ export function flyToMark(kind: Exclude<MomentKind, "event">, target: HTMLElemen
       cancelAnimationFrame(follow);
       if (!target.isConnected) return land();
       const r = target.getBoundingClientRect();
-      const fly = el.animate(
-        [{ transform: `translate(${x}px, ${y}px) scale(1)` }, { transform: `translate(${r.left + r.width / 2}px, ${r.top + r.height / 2}px) scale(${r.width / BIG})` }],
-        { duration: 380, easing: "cubic-bezier(.32, .72, 0, 1)", fill: "forwards" },
-      );
+      const way = arc({ x, y, scale: 1 }, { x: r.left + r.width / 2, y: r.top + r.height / 2, scale: r.width / BIG }, 36);
+      const fly = el.animate(way.map((p) => ({ transform: `translate(${p.x}px, ${p.y}px) scale(${p.scale})` })), { duration: 420, fill: "forwards" });
       fly.onfinish = land;
       fly.oncancel = land;
     }, 700);

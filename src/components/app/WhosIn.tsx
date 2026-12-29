@@ -13,6 +13,7 @@ import { Text } from "@astryxdesign/core/Text";
 import { ToggleButton } from "@astryxdesign/core/ToggleButton";
 import { VStack } from "@astryxdesign/core/VStack";
 import { glyph } from "@/components/ui/glyph";
+import { RollingNumber } from "@/components/ui/RollingNumber";
 import { celebrate } from "@/lib/celebrate";
 import { SharePlanButton } from "./SharePlanButton";
 import { mayActFor } from "@/lib/people";
@@ -47,8 +48,8 @@ export function WhosIn({ s, event, canSplit, onSplit }: { s: State; event: CalEv
         place="sheet"
       >
       <VStack gap={3}>
-      <Text key={`${t.going}-${t.maybe}-${t.no}`} weight="semibold" role="status" className="whosin-tally">
-        {tr("{going} going · {maybe} maybe · {no} can’t", { going: t.going, maybe: t.maybe, no: t.no })}{t.waiting ? ` · ${tr("{n} not answered", { n: t.waiting })}` : ""}
+      <Text weight="semibold" role="status" className="whosin-tally">
+        <RollingNumber value={`${tr("{going} going · {maybe} maybe · {no} can’t", { going: t.going, maybe: t.maybe, no: t.no })}${t.waiting ? ` · ${tr("{n} not answered", { n: t.waiting })}` : ""}`} />
       </Text>
       <VStack gap={3} role="list" aria-label={tr("Who’s in")}>
         {ids.map((id) => {
