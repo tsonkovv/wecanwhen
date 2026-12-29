@@ -36,6 +36,7 @@ import { EVENING, nextDays, SETUP_STAMPS, type WeekDraft } from "@/lib/setupWeek
 import { WORK, type Work } from "@/lib/aboutYou";
 import { PLAN_LIMITS, type SpaceKind } from "@/lib/domain/entitlements";
 import { msg, tr, trc } from "@/lib/i18n";
+import { shiftWord } from "@/lib/stamps";
 
 export const kinds: { kind: SpaceKind; label: string; hint: string; icon: IconName; hue: "orange" | "green" | "purple" | "blue" }[] = [
   { kind: "couple", label: msg("Couple"), hint: msg("Two schedules, one life"), icon: "heart", hue: "orange" },
@@ -95,7 +96,6 @@ export function WorkStep({ name, value, onPick, onContinue, onSkip, onBack }: { 
   );
 }
 
-const STAMP_WORD: Record<string, string> = { early: msg("Early"), late: msg("Late"), night: msg("Night"), off: msg("Off") };
 const stampTime = (st: Stamp) => `${fmtTimeShort(atLocal("2026-01-05", st.from))}–${fmtTimeShort(atLocal("2026-01-05", st.to))}`;
 
 /**
@@ -123,8 +123,8 @@ export function WeekStep({ mode, value, onChange, repeat, onRepeat, onDone, onSk
       {shifts && (
         <HStack gap={2} wrap="wrap" role="group" aria-label={tr("Shift")} className="btn-wrap">
           {SETUP_STAMPS.map((st) => (
-            <ToggleButton key={st.id} label={`${tr(STAMP_WORD[st.id] ?? st.name)} ${stampTime(st)}`} size="md" isPressed={brush === st.id} onPressedChange={() => setBrush(st.id)}>
-              <span className={`setup-swatch hue-${st.hue}`} aria-hidden="true" />{tr(STAMP_WORD[st.id] ?? st.name)}
+            <ToggleButton key={st.id} label={`${shiftWord(st.id) ?? st.name} ${stampTime(st)}`} size="md" isPressed={brush === st.id} onPressedChange={() => setBrush(st.id)}>
+              <span className={`setup-swatch hue-${st.hue}`} aria-hidden="true" />{shiftWord(st.id) ?? st.name}
             </ToggleButton>
           ))}
         </HStack>
@@ -133,7 +133,7 @@ export function WeekStep({ mode, value, onChange, repeat, onRepeat, onDone, onSk
         {days.map((d) => {
           const id = value[d];
           const st = id ? (id === EVENING.id ? EVENING : SETUP_STAMPS.find((x) => x.id === id)) : null;
-          const word = st ? (st.id === EVENING.id ? tr("Free") : tr(STAMP_WORD[st.id] ?? st.name)) : "";
+          const word = st ? (st.id === EVENING.id ? tr("Free") : shiftWord(st.id) ?? st.name) : "";
           return (
             <button key={d} type="button" className={`setup-day${st ? ` is-set hue-${st.hue}` : ""}`} {...pressable} aria-pressed={!!st} aria-label={`${fmtDateShort(d)}${word ? `: ${word}` : ""}`} onClick={() => tap(d)}>
               <span>{fmtWeekdayShort(d)}</span>
