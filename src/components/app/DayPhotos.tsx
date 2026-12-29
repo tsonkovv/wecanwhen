@@ -76,7 +76,7 @@ function outOfPrint() {
   const { viewer, photo, print } = opened();
   if (!viewer || !print || prefersReducedMotion()) return;
   grow(photo, print);
-  const fade = { duration: 200, easing: "ease-out" };
+  const fade = { duration: 200, easing: "ease-out", id: "come" };
   viewer.animate([{ opacity: 0 }, {}], { ...fade, pseudoElement: "::backdrop" });
   const words = viewer.querySelector("[data-current] [data-lightbox-caption]")?.parentElement;
   for (const e of [...viewer.querySelectorAll("[data-lightbox-chrome]"), words]) e?.animate([{ opacity: 0 }, {}], fade);
@@ -85,8 +85,9 @@ function outOfPrint() {
 /** And goes back into it. */
 function backToPrint() {
   const { viewer, photo, print } = opened();
-  // Pulled away with a finger: it has left already, and its controls with it.
-  if (!viewer || Number(getComputedStyle(viewer.querySelector("[data-lightbox-chrome]") ?? viewer).opacity) < 0.5) return;
+  const around = viewer?.querySelector("[data-lightbox-chrome]");
+  // Pulled away with a finger: it has left already, and its controls with it. (Closed at once, they are only on their way in.)
+  if (!viewer || (around && Number(getComputedStyle(around).opacity) < 0.5 && !around.getAnimations().some((a) => a.id === "come"))) return;
   genie(photo, print, getComputedStyle(viewer, "::backdrop").backgroundColor);
 }
 
