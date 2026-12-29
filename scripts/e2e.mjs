@@ -6,6 +6,7 @@
  *   2. e2e/motion.cjs  transitions, tap targets, celebration, reduced motion
  *      e2e/motion-detail.cjs  WCW-219: screens don't fly past, sheets keep their content until they've left, a ticked row waits, one press, weeks turn like pages; reduced motion
  *      e2e/design-detail.cjs  WCW-220: a way back from every screen, menus under their button, controls that look like controls, the next time together in one row, buttons that answer where touched
+ *      e2e/feel.cjs  WCW-255: a ticked item flies into the basket and lands in its new row (or at the count), taken back in mid-air it stands on the list again, the pill stretches on its way, Copy link says so itself; reduced motion
  *      e2e/setup-payoff.cjs  a done moment per finished setup step, the card grows into Today; reduced motion cuts
  *      e2e/update-fresh.cjs  WCW-231: opened after a release the app is the new version already: no card on top of What's new, nothing loaded again; two windows: the card as before
  *   3. e2e/update.cjs  PWA update + rollback keep on-device data
@@ -110,6 +111,7 @@ console.log("\n▶ motion and UX");
 failed += (await run("e2e/motion.cjs")) ? 1 : 0;
 failed += (await run("e2e/motion-detail.cjs")) ? 1 : 0;
 failed += (await run("e2e/design-detail.cjs")) ? 1 : 0;
+failed += (await run("e2e/feel.cjs")) ? 1 : 0;
 failed += (await run("e2e/setup-payoff.cjs")) ? 1 : 0;
 console.log("\n▶ PWA update and rollback");
 failed += (await run("e2e/update-fresh.cjs", ["out"])) ? 1 : 0;

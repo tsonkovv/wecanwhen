@@ -1,7 +1,8 @@
 "use client";
-import { useState, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
+import { DoneButton } from "@/components/ui/DoneButton";
 import { HStack } from "@astryxdesign/core/HStack";
 import { VStack } from "@astryxdesign/core/VStack";
 import { inAppBrowser, openInBrowserHref, type InApp } from "@/lib/inAppBrowser";
@@ -26,6 +27,12 @@ export function InAppBrowserNotice({ reason }: { reason: "signin" | "install" })
   const hit = useSyncExternalStore(noop, read, () => null);
   const [copied, setCopied] = useState<"no" | "yes" | "failed">("no");
   useI18n();
+  // Said for long enough to read, then it can be copied again.
+  useEffect(() => {
+    if (copied !== "yes") return;
+    const t = window.setTimeout(() => setCopied("no"), 2500);
+    return () => window.clearTimeout(t);
+  }, [copied]);
   if (!hit) return null;
 
   const ios = hit.os === "ios";
@@ -63,7 +70,7 @@ export function InAppBrowserNotice({ reason }: { reason: "signin" | "install" })
         />
         <HStack gap={2}>
           {hasOpen && <Button variant="secondary" width="100%" label={tr("Open in browser")} onClick={open} />}
-          <Button variant={hasOpen ? "ghost" : "secondary"} width="100%" label={copied === "yes" ? tr("Link copied") : tr("Copy link")} onClick={copy} />
+          <DoneButton variant={hasOpen ? "ghost" : "secondary"} width="100%" label={tr("Copy link")} doneLabel={tr("Link copied")} isDone={copied === "yes"} onClick={copy} />
         </HStack>
       </VStack>
     </div>

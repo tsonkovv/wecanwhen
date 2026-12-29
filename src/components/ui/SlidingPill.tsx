@@ -5,10 +5,11 @@
  * the chosen button. At rest the button wears its own fill and this is gone; only while it slides do
  * they trade places, so nothing depends on it. A tap on a third one mid-slide sends it on from where
  * it is. In a row that scrolls (large text) nothing slides: the row itself is moving then.
+ * It stretches on its way (WCW-255): the edge in front arrives when it always did, the one behind follows.
  */
 import { useLayoutEffect, useRef } from "react";
 import { prefersReducedMotion } from "@/lib/prefs";
-import { EASE_OUT } from "@/lib/spring";
+import { pillPath } from "@/lib/path";
 
 /** Where a box starts in the row, without the dip of the finger on it (a client rect has that in it). */
 function startOf(el: HTMLElement, row: HTMLElement) {
@@ -34,8 +35,8 @@ export function SlidingPill({ at, of = '[aria-pressed="true"]' }: { at: string; 
     if (!from || from.x === to.x || scrolls || prefersReducedMotion() || typeof el.animate !== "function") return;
     slide.current?.cancel();
     row.dataset.sliding = "";
-    const step = (s: { x: number; wide: number }) => ({ transform: `translateX(${s.x}px)`, width: `${s.wide}px` });
-    const a = el.animate([step(from), step(to)], { duration: 310, easing: EASE_OUT, fill: "both" });
+    const steps = pillPath(from, to).map((p) => ({ transform: `translateX(${p.x}px) scaleY(${p.squash})`, width: `${p.wide}px` }));
+    const a = el.animate(steps, { duration: 310, fill: "both" });
     slide.current = a;
     a.onfinish = () => { if (slide.current !== a) return; slide.current = null; delete row.dataset.sliding; a.cancel(); };
   }, [at, of]);

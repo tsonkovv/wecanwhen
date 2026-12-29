@@ -212,6 +212,8 @@ for name, bg, fg in [('j', (236, 214, 190), (120, 80, 50)), ('r', (190, 214, 226
   await sheet.getByLabel(/A few words/).fill('Morning, from the windowsill');
   if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'photos-share.png') });
   await sheet.getByRole('button', { name: /Share with Flat/ }).click();
+  await sheet.getByRole('button', { name: 'Shared', exact: true }).waitFor({ timeout: 8000 });
+  ok(true, 'the button itself says Shared before the sheet leaves');
   await until(async () => uploads.length === 1, 'photo uploaded');
   const up = uploads[0];
   ok(up.name === `${FLAT}/00000000-0000-4000-8000-0000000000d1.jpg` && /image\/jpeg/.test(up.type), 'file goes to <space>/<photo>.jpg as JPEG');
@@ -223,6 +225,13 @@ for name, bg, fg in [('j', (236, 214, 190), (120, 80, 50)), ('r', (190, 214, 226
   ok(await section.getByRole('button', { name: /Add yours/ }).count() === 0, 'one photo a day: Add yours is gone after sharing');
 
   // 2. Open Jamie's photo full screen (Lightbox), then heart it with one tap on the print
+  // It grows out of its print and is drawn back into it (WCW-255): noted as it happens.
+  await page.evaluate(() => {
+    window.__photo = [];
+    const was = Element.prototype.animate;
+    Element.prototype.animate = function (k, o) { if (o?.id === 'grow') window.__photo.push('grow'); return was.call(this, k, o); };
+    new MutationObserver((all) => all.forEach((m) => { for (const e of m.addedNodes) if (e.className === 'genie') window.__photo.push('away'); for (const e of m.removedNodes) if (e.className === 'genie') window.__photo.push('back'); })).observe(document.documentElement, { childList: true, subtree: true });
+  });
   await strip.getByRole('button', { name: /^Jamie/ }).click();
   const lb = page.getByRole('dialog').filter({ has: page.locator('img[alt^="Jamie"]') });
   await until(async () => (await lb.count()) === 1, 'photo opens full screen');
@@ -230,6 +239,16 @@ for name, bg, fg in [('j', (236, 214, 190), (120, 80, 50)), ('r', (190, 214, 226
   if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'photos-view.png') });
   await page.keyboard.press('Escape');
   await until(async () => (await lb.count()) === 0, 'full screen view closes');
+  await until(async () => (await page.evaluate(() => window.__photo.join(' '))) === 'grow away back', 'the photo comes out of its print and goes back into it');
+  const small = strip.locator('img[alt^="Jamie"], img').first();
+  ok(await small.evaluate((e) => getComputedStyle(e).visibility) === 'visible', 'the photo comes out of its print, goes back into it, and the print is there again');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await strip.getByRole('button', { name: /^Jamie/ }).click();
+  await until(async () => (await lb.count()) === 1, 'photo opens with less motion');
+  await page.keyboard.press('Escape');
+  await until(async () => (await lb.count()) === 0, 'and closes');
+  ok((await page.evaluate(() => window.__photo.length)) === 3, 'with less motion it is simply there, and simply gone');
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
   await strip.getByRole('button', { name: /Heart Jamie’s photo/ }).click();
   await until(async () => hearts.some((h) => h.photo_id === P_J && h.member_id === M_ME), 'heart saved as Pat');
   await until(async () => (await strip.getByRole('button', { name: /Take back your heart for Jamie’s photo/ }).count()) === 1, 'heart shows as given');

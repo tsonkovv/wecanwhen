@@ -35,5 +35,8 @@
     transition: transform 380ms var(--ease-out, cubic-bezier(.24, 1, .4, 1));
     transition-delay: calc(var(--n, 0) * 25ms);
   }
-  html[data-motion="reduced"] .roll[data-rolling] .roll-col::before { transition: none; }
+  /* What turns fast isn't sharp: a hair of blur that is gone before the digit stands (WCW-255). */
+  .roll[data-rolling] .roll-col[data-turns]::before { animation: roll-blur 380ms linear calc(var(--n, 0) * 25ms); }
+  html[data-motion="reduced"] .roll[data-rolling] .roll-col::before { transition: none; animation: none; }
 }
+@keyframes roll-blur { 25% { filter: blur(.055em); } 70% { filter: blur(0); } }

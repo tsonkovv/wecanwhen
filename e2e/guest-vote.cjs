@@ -134,7 +134,7 @@ const TOKEN = 'Fict1onalTokenXYZ_-abc';
         { id: O2, label: 'Hills hike', start: null, end: null, votes: votes.filter((v) => v.p_options.includes(O2)).length, names: [] },
       ],
     });
-    let turnedOff = false;
+    let turnedOff = false, sent = 0;
     await ctx.route(`${SB}/**`, async (route) => {
       const r = route.request();
       if (r.method() === 'OPTIONS') return preflight(route);
@@ -142,6 +142,7 @@ const TOKEN = 'Fict1onalTokenXYZ_-abc';
       const body = JSON.parse(r.postData() || '{}');
       if (p === '/rest/v1/rpc/guest_poll') return json(route, turnedOff || body.p_token !== TOKEN ? null : poll());
       if (p === '/rest/v1/rpc/guest_poll_vote') {
+        sent++;
         ok(r.headers()['authorization'] === undefined && !r.headers()['cookie'], 'a vote is sent with no sign-in and no cookies');
         if (body.p_name.toLowerCase() === 'jamie') return json(route, { message: 'Someone in this group already uses that name. Add your surname or an initial.' }, 400);
         for (let i = votes.length - 1; i >= 0; i--) if (votes[i].p_key === body.p_key) votes.splice(i, 1);
@@ -171,7 +172,10 @@ const TOKEN = 'Fict1onalTokenXYZ_-abc';
     await until(async () => (await page.getByRole('alert').filter({ hasText: 'already voted under that name' }).count()) === 1 || (await page.getByRole('alert').filter({ hasText: 'Add your surname' }).count()) === 1, 'an account-holder’s name is refused with a way out');
     await page.getByLabel('Your name').fill('  Sam   K ');
     await page.getByRole('button', { name: 'Vote', exact: true }).click();
+    await page.getByRole('button', { name: 'Voted', exact: true }).waitFor({ timeout: 4000 });
+    await page.getByRole('button', { name: 'Voted', exact: true }).click(); // an impatient second tap
     await page.getByText('Thanks, Sam K. Your vote is in.').waitFor();
+    ok(sent === 2, 'the button says Voted first, and a second tap on it sends nothing');
     ok(votes.length === 1 && votes[0].p_name === 'Sam K' && votes[0].p_options.join() === O2, 'the vote is saved under the cleaned name');
     ok(await page.getByRole('heading', { name: 'Plan the next one yourself' }).isVisible(), 'after voting, a way to plan their own (the loop)');
     if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'vote-done.png'), fullPage: true });

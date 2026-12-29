@@ -41,8 +41,10 @@ export function RollingNumber({ value, className }: { value: string; className?:
   // is set while rendering, so it lands in the same DOM commit as the new digits: anything
   // that reads layout during that commit (a closing sheet) sees both at once.
   const [shown, setShown] = useState(value);
+  const [old, setOld] = useState(value);
   const [rolling, setRolling] = useState(0);
   if (shown !== value) {
+    setOld(shown);
     setShown(value);
     setRolling((n) => n + 1);
   }
@@ -73,6 +75,7 @@ export function RollingNumber({ value, className }: { value: string; className?:
   const pieces = value.split(/([^ ]*\d[^ ]*)/); // words, figure, words…
   let place = 0;
   let fixed = 0;
+  const was = (old.match(/\d/g) ?? []).reverse(); // the digit each place had: only those that turn blur as they go (WCW-255)
   const parts: React.ReactNode[] = [];
   for (let i = pieces.length - 1; i >= 0; i--) {
     if (!pieces[i]) continue;
@@ -81,7 +84,7 @@ export function RollingNumber({ value, className }: { value: string; className?:
     for (const run of (pieces[i].match(/\d|\D+/g) ?? []).reverse()) {
       figure.unshift(
         /\d/.test(run)
-          ? <span key={`d${place}`} className="roll-col" data-c={run} style={{ ["--d" as string]: run, ["--n" as string]: place++ }} />
+          ? <span key={`d${place}`} className="roll-col" data-c={run} data-turns={was[place] !== undefined && was[place] !== run ? "" : undefined} style={{ ["--d" as string]: run, ["--n" as string]: place++ }} />
           : <span key={`c${fixed++}`} className="roll-c" data-c={run} />,
       );
     }

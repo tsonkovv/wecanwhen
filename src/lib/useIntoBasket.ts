@@ -1,0 +1,98 @@
+"use client";
+/**
+ * What you tick on the shopping list goes into the basket, and you see it go (WCW-255): once the
+ * row's beat is over its name lifts off like a slip of paper, goes round in an arc and lies down in
+ * its new row, and the count over the basket goes up as it lands. With that row off the screen it
+ * goes to the count itself. The list has already changed by then and nothing waits for the flight.
+ * No flight with neither on screen, with reduced motion, or for what somebody else bought (that has
+ * its own replay, useListReplay.ts).
+ */
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { onTop } from "./onTop";
+import { throwAt } from "./path";
+import { prefersReducedMotion } from "./prefs";
+import { onLeave, type Row } from "./ticking";
+
+const FLIGHT_MS = 480;
+/** Several ticked in a row leave together: each a moment after the one before, the first few only. */
+const APART_MS = 90, MOST = 4;
+/** The tab bar's place at the bottom of a phone: what is under it isn't seen. */
+const BAR = 92;
+
+type Lifted = { id: string; name: string; words: HTMLElement; box: DOMRect; font: string; colour: string };
+
+/** A row's name. While it moves over the row is there twice, fading above and new below: the last one. */
+const nameOf = (id: string) => [...document.querySelectorAll<HTMLElement>(`main [data-hold-key="${CSS.escape(id)}"] .strike`)].at(-1);
+const seen = (box: DOMRect | undefined): box is DOMRect => !!box?.width && box.top > 0 && box.bottom < window.innerHeight - BAR;
+
+/** `basket`: the heading with the count. Returns how many are in the basket as you see it: those in the air not yet. */
+export function useIntoBasket(inside: Row[], basket: React.RefObject<HTMLElement | null>): number {
+  const lifted = useRef<Lifted[]>([]);
+  const [flying, setFlying] = useState(0);
+
+  useEffect(() => onLeave((rows) => {
+    if (prefersReducedMotion()) return;
+    lifted.current = rows.filter((r) => !r.sitsDone).flatMap((r) => {
+      const words = nameOf(r.row.id), box = words?.getBoundingClientRect();
+      if (!words || !seen(box)) return [];
+      const { font, color } = getComputedStyle(words);
+      return { id: r.row.id, name: words.textContent ?? "", words, box, font, colour: color };
+    });
+  }), []);
+
+  useLayoutEffect(() => {
+    if (!lifted.current.length) return;
+    const off = lifted.current.filter((x) => inside.some((r) => r.id === x.id)).slice(0, MOST);
+    lifted.current = [];
+    // The heading's last figure is the count; the words before it change with the language.
+    const count = [...basket.current?.querySelectorAll<HTMLElement>(".roll-figure") ?? []].at(-1);
+    const flights = off.flatMap((x, i) => {
+      const row = nameOf(x.id), mine = row !== x.words && seen(row?.getBoundingClientRect());
+      const to = mine ? row : seen(count?.getBoundingClientRect()) ? count : undefined;
+      if (!to) return [];
+      const slip = document.createElement("div");
+      slip.className = "slip";
+      slip.setAttribute("aria-hidden", "true");
+      slip.style.cssText = `font:${x.font};color:${x.colour};max-width:${x.box.width + 26}px;animation-delay:${i * APART_MS}ms`;
+      const words = document.createElement("span");
+      words.className = "strike";
+      words.dataset.on = "true";
+      words.textContent = x.name;
+      slip.append(words);
+      onTop(slip);
+      // The name is in one place only: gone from the row that fades, not yet in the new one.
+      x.words.style.visibility = "hidden";
+      if (mine) to.style.visibility = "hidden";
+      return [{ slip, to, old: x.words, scale: mine ? 1 : 0.3, from: x.box, wide: slip.offsetWidth, high: slip.offsetHeight, wait: i * APART_MS, round: off.length > 1 ? 0.4 + (0.8 * i) / (off.length - 1) : 1 }];
+    });
+    if (!flights.length) return;
+    const all = flights.length;
+    let up = all;
+    setFlying((n) => n + all);
+    let start = 0;
+    // Frame by frame, because the place it goes to is still on its way too: the list closes up above it.
+    const fly = (now: number) => {
+      start ||= now;
+      for (const f of flights) {
+        if (!f.slip.isConnected) continue;
+        const t = Math.max(0, now - start - f.wait) / FLIGHT_MS, box = f.to.getBoundingClientRect();
+        if (t >= 1 || !f.to.isConnected) {
+          f.to.style.visibility = f.old.style.visibility = "";
+          f.slip.remove();
+          up -= 1;
+          setFlying((n) => n - 1);
+          continue;
+        }
+        const from = { x: f.from.left + f.from.width / 2, y: f.from.top + f.from.height / 2, scale: 1 };
+        const to = { x: box.left + box.width / 2, y: box.top + box.height / 2, scale: f.scale };
+        const p = throwAt(from, to, 26, f.scale === 1 ? Math.min(70, Math.abs(to.y - from.y) * 0.3) * f.round : 0, t);
+        f.slip.style.transform = `translate(${p.x - f.wide / 2}px, ${p.y - f.high / 2}px) scale(${p.scale})`;
+      }
+      if (up) requestAnimationFrame(fly);
+    };
+    fly(performance.now());
+  }, [inside, basket]);
+
+  // The first one in is what the heading is there for: "0" would only blink.
+  return Math.max(1, inside.length - flying);
+}

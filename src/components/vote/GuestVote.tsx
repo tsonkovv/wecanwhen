@@ -9,6 +9,9 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { Waiting } from "@/components/together/Waiting";
+import { DoneMark, holdDone } from "@/components/ui/DoneMark";
+import { MorphText } from "@/components/ui/MorphText";
+import { RollingNumber } from "@/components/ui/RollingNumber";
 import { BRAND } from "@/lib/brand";
 import { parseCloudConfig } from "@/lib/cloud/config";
 import { fmtDayShort, fmtTime, parseISODate } from "@/lib/dates";
@@ -77,6 +80,7 @@ function Ballot({ token }: { token: string }) {
   const [mine, setMine] = useState<Mine>(() => loadMine(token));
   const [editing, setEditing] = useState(() => !mine.voted);
   const [busy, setBusy] = useState(false);
+  const [said, setSaid] = useState(false); // the button says "Voted" for a moment before the thanks (WCW-255)
   const [err, setErr] = useState("");
 
   const [round, setRound] = useState(0);
@@ -112,6 +116,7 @@ function Ballot({ token }: { token: string }) {
   };
 
   const submit = async () => {
+    if (busy || said) return;
     const name = cleanGuestName(mine.name);
     if (!name) return setErr(tr("Type your name, so the group knows who voted."));
     if (!mine.picked.length) return setErr(tr("Tick at least one answer."));
@@ -121,9 +126,12 @@ function Ballot({ token }: { token: string }) {
       const saved = await call("guest_poll_vote", { p_token: token, p_key: mine.key, p_name: name, p_options: mine.picked });
       const next = { ...mine, name: typeof saved === "string" ? saved : name, voted: true };
       saveMine(token, next);
+      setMine((m) => ({ ...m, name: next.name }));
+      setSaid(true);
+      await holdDone();
       setMine(next);
       setEditing(false);
-      haptic("success");
+      setSaid(false);
       load();
     } catch (e) {
       const m = (e as Error).message;
@@ -151,7 +159,7 @@ function Ballot({ token }: { token: string }) {
         ) : (
           <p className="ft-muted">{closes ? tr("Tick every answer that works for you. Voting closes {day}.", { day: closes }) : tr("Tick every answer that works for you.")}</p>
         )}
-        <fieldset className="gv-options" disabled={!canVote}>
+        <fieldset className="gv-options" disabled={!canVote || busy || said}>
           <legend className="sr-only">{tr("Answers")}</legend>
           {poll.options.map((o) => {
             const win = !!poll.decided && poll.decided === o.label;
@@ -162,7 +170,7 @@ function Ballot({ token }: { token: string }) {
                   {label(o)}
                   {showNames && o.names.length > 0 && <span className="gv-names">{o.names.join(", ")}</span>}
                 </span>
-                {showNames && <span className="gv-count" aria-label={trn(o.votes, "{n} vote", "{n} votes")}>{o.votes}</span>}
+                {showNames && <span className="gv-count" aria-label={trn(o.votes, "{n} vote", "{n} votes")}><RollingNumber value={String(o.votes)} /></span>}
               </label>
             );
           })}
@@ -174,6 +182,7 @@ function Ballot({ token }: { token: string }) {
               {tr("Your name")}
               <input
                 value={mine.name}
+                readOnly={busy || said}
                 onChange={(e) => { setMine({ ...mine, name: e.target.value }); setErr(""); }}
                 maxLength={40}
                 autoComplete="given-name"
@@ -182,7 +191,11 @@ function Ballot({ token }: { token: string }) {
               />
             </label>
             {err && <p className="gv-error" role="alert">{err}</p>}
-            <button type="submit" className="btn block ft-go" disabled={busy}>{busy ? tr("Saving…") : mine.voted ? tr("Save my vote") : tr("Vote")}</button>
+            <button type="submit" className="btn block ft-go" aria-busy={busy || undefined}>
+              {(busy || said) && <DoneMark state={said ? "done" : "busy"} />}
+              <MorphText text={said ? tr("Voted") : mine.voted ? tr("Save my vote") : tr("Vote")} />
+            </button>
+            <span className="sr-only" role="status">{said ? tr("Voted") : busy ? tr("Saving…") : ""}</span>
             <p className="ft-muted">{tr("No app, no account. Only your name and your answers go to the group.")}</p>
           </>
         )}
