@@ -1014,7 +1014,6 @@
   "Delete poll": "Изтрий анкетата",
   "Poll deleted": "Анкетата е изтрита",
   "Ask a question": "Задай въпрос",
-  "Voting as": "Гласува",
   "No polls yet": "Засега няма анкети",
   "Ask anything, or pick dates from Find time: date polls turn into plans.": "Питай каквото искаш или избери дати от Намери време: анкетата за дата става план.",
   "More for “{title}”": "Още за „{title}“",
@@ -1630,9 +1629,6 @@
   "Can’t": "Не мога",
   "It’s a plan.": "Уговорено.",
   "planned on wecanwhen.app": "планирано в wecanwhen.app",
-  "Pencilled in. Who’s coming?": "Предварително в плана. Кой идва?",
-  "{name} is in.": "Идва: {name}.",
-  "{names} are in.": "Идват: {names}.",
   "It’s a plan: {title}, {when}. {link}": "Уговорено: {title}, {when}. {link}",
   "{n} errors": {
     "one": "{n} грешка",
@@ -1645,14 +1641,6 @@
   "{n} days of Pro left.": {
     "one": "Остава {n} ден Pro.",
     "other": "Остават {n} дни Pro."
-  },
-  "You and {n} others are in.": {
-    "one": "Идваш ти и още {n}.",
-    "other": "Идваш ти и още {n}."
-  },
-  "{n} people are in.": {
-    "one": "Идва {n} човек.",
-    "other": "Идват {n} души."
   },
   "Thursday crew": "Четвъртъчната компания",
   "2 oat milk": "2 овесено мляко",
@@ -3563,5 +3551,14 @@
   "“{title}” is in the calendar. {name} sees it once they join.": "„{title}“ е в календара. {name} ще го види след присъединяване.",
   "“{title}” is in the calendar. The others see it once they join.": "„{title}“ е в календара. Останалите ще го видят след присъединяване.",
   "{new} instead of {old}": "Вместо „{old}“ вече „{new}“",
-  "Keep both": "Остави и двете"
+  "Keep both": "Остави и двете",
+  "Are you coming?": "Идваш ли?",
+  "Invitation": "Покана",
+  "Card: {title}, {when}": "Карта: {title}, {when}",
+  "Made on this phone. Only what the plan says: what, when and who said they’re going.": "Направено на този телефон. Само това, което е в плана: какво, кога и кой идва.",
+  "Made on this phone. Only what the plan says: what, when and who picked this time.": "Направено на този телефон. Само това, което е в плана: какво, кога и кой избра този час.",
+  "Invite {name}": "Покани {name}",
+  "Only you see this so far. {name} can answer once they join.": "Засега това виждаш само ти. {name} ще може да отговори след присъединяване.",
+  "Only you see this so far. The others can answer once they join.": "Засега това виждаш само ти. Останалите ще могат да отговорят след присъединяване.",
+  "{title}, {when}. Are you coming? {link}": "{title}, {when}. Идваш ли? {link}"
 }

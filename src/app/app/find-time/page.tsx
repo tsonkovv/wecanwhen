@@ -1,6 +1,6 @@
 "use client";
 import { countStep } from "@/lib/togetherCount";
-import { hasShared, mayActFor, notJoined } from "@/lib/people";
+import { hasShared, mayActFor, notJoined, othersWithAccount } from "@/lib/people";
 import { cloudEnabled } from "@/lib/cloud/client";
 import { NudgeTimes } from "@/components/app/NudgeTimes";
 import { Suspense, useState } from "react";
@@ -502,7 +502,7 @@ function FindTime({ carried }: { carried: { from: string | null; best: number | 
               ideaUsed(space.id);
               celebrate();
               // Nobody but me sees it until they have joined: it says so, with the invite that is there for it (WCW-252).
-              const away = cloudEnabled ? notJoined(space) : [], alone = away.length > 0 && away.length === space.members.length - 1;
+              const away = cloudEnabled ? notJoined(space) : [], alone = away.length > 0 && !othersWithAccount(space).size;
               const dismiss = showToast({
                 body: !alone ? tr("“{title}” is in the calendar", { title }) : away.length === 1 ? tr("“{title}” is in the calendar. {name} sees it once they join.", { title, name: away[0].name }) : tr("“{title}” is in the calendar. The others see it once they join.", { title }),
                 endContent: (

@@ -771,9 +771,12 @@ async function polls(b) {
 
   // Everyone has voted: no question, one tap.
   await food.getByRole('button', { name: 'Close poll', exact: true }).waitFor();
-  await p.getByRole('combobox', { name: 'Voting as' }).click();
-  await p.getByRole('option', { name: 'Robin' }).click();
-  await food.getByRole('checkbox').first().check();
+  await p.evaluate(() => { // Robin's own vote comes in
+    const s = JSON.parse(localStorage.getItem('wcw-data-v1'));
+    s.polls.find((x) => x.id === 'food').options[0].votes.push('robin');
+    localStorage.setItem('wcw-data-v1', JSON.stringify(s));
+  });
+  await p.reload();
   await food.getByRole('button', { name: 'Close poll', exact: true }).click();
   await p.getByText('Poll closed: Pizza').first().waitFor();
   ok(!(await ask.count()), 'both voted: it closes at once');

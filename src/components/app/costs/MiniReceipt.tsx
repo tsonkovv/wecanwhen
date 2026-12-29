@@ -14,7 +14,7 @@ import { formatMoney, type Currency } from "@/lib/domain/money";
 import { formatLocale, tr } from "@/lib/i18n";
 import { haptic } from "@/lib/prefs";
 import { pressable } from "@/lib/press";
-import { openReceipt } from "@/lib/receipt";
+import { openReceipt } from "@/lib/shareCards";
 import type { State } from "@/lib/store";
 
 const FACES = 4;

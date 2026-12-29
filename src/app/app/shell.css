@@ -384,7 +384,7 @@
 
   .btn-wrap .nobr { white-space: nowrap; }
   /* Three answers on one line of a small phone; where the words are longer the third goes below, whole (WCW-252). */
-  @media (max-width: 389px) { .whosin-answers .astryx-button { padding-inline: 8px; } }
+  @media (max-width: 389px) { .whosin-answers .astryx-button { padding-inline: 8px; min-inline-size: 44px; } }
 
   /* The kinds in Add: a word longer than its tile ("Запланувати") steps down a size and keeps whole (WCW-220). */
   .kind-word { white-space: nowrap; }
@@ -516,8 +516,11 @@
 }
 
 @layer app {
-  /* Who's in (WCW-052): the chosen answer is ticked and bold (ToggleButton's pressed look). */
-  .whosin-name { min-inline-size: 64px; }
+  /* Who's in (WCW-052): "Invite" beside somebody who hasn't joined keeps its word whole, and so does what stands beside it:
+     where both don't fit on a small phone, the button goes below (WCW-256). */
+  .whosin-row .astryx-button { flex-shrink: 0; margin-inline-start: auto; }
+  .whosin-row .whosin-who { min-inline-size: min-content; }
+  .whosin-row .whosin-who * { overflow-wrap: break-word; word-break: normal; }
 }
 
 @layer app {

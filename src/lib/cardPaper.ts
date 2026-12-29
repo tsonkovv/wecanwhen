@@ -4,7 +4,8 @@
  */
 import { avatarSvg } from "./avatars";
 import type { FaceHue } from "./domain/faceHue";
-import { initialsOf } from "./domain/pollResult";
+import { initialsOf, tallyGroups } from "./domain/pollResult";
+import { pictureName } from "./pictureName";
 
 export interface CardFace { name: string; avatar?: string }
 
@@ -55,6 +56,38 @@ export function stroke(ctx: CanvasRenderingContext2D, ax: number, ay: number, bx
   ctx.moveTo(ax + (rnd() - 0.5) * 3, ay);
   ctx.quadraticCurveTo((ax + bx) / 2 + (rnd() - 0.5) * 6, (ay + by) / 2, bx + (rnd() - 0.5) * 3, by);
   ctx.stroke();
+}
+
+/** Tally marks ending at `right`; returns the width they took. Groups of five: four down, one across. */
+export function tally(ctx: CanvasRenderingContext2D, right: number, mid: number, count: number, color: string, rnd: () => number, font: string): number {
+  const groups = tallyGroups(count);
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.fillStyle = color;
+  ctx.lineCap = "round";
+  if (!groups) {
+    ctx.font = font;
+    ctx.textAlign = "right";
+    const t = `× ${count}`;
+    ctx.fillText(t, right, mid + 12);
+    const w = ctx.measureText(t).width;
+    ctx.restore();
+    return w;
+  }
+  const gap = 15, groupGap = 26, h = 44;
+  const widths = groups.map((n) => Math.min(n, 4) * gap - gap + 10);
+  const total = widths.reduce((a, b) => a + b, 0) + groupGap * (groups.length - 1);
+  let x = right - total;
+  ctx.lineWidth = 5;
+  for (let g = 0; g < groups.length; g++) {
+    const n = groups[g];
+    const x0 = x;
+    for (let i = 0; i < Math.min(n, 4); i++) stroke(ctx, x0 + 5 + i * gap, mid - h / 2, x0 + 5 + i * gap + (rnd() - 0.5) * 4, mid + h / 2, rnd);
+    if (n === 5) stroke(ctx, x0 - 6, mid + h / 2 - 6, x0 + widths[g] + 6, mid - h / 2 + 8, rnd);
+    x += widths[g] + groupGap;
+  }
+  ctx.restore();
+  return total;
 }
 
 /** The rubber stamp: a double-ruled box with the word, pressed at an angle, with specks where the ink missed. */
@@ -151,4 +184,10 @@ export function signature(ctx: CanvasRenderingContext2D, pal: CardPalette, ui: s
   ctx.font = `600 30px ${ui}`;
   ctx.textAlign = "center";
   ctx.fillText(text, W / 2, y);
+}
+
+/** PNG of a card. An iPhone shows its name while you share it, and no picture (WCW-256): so it is what the card is about. */
+export async function cardFile(c: HTMLCanvasElement, about: string): Promise<File> {
+  const blob = await new Promise<Blob>((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error("Could not make the picture."))), "image/png"));
+  return new File([blob], pictureName(about), { type: "image/png" });
 }

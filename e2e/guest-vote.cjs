@@ -110,7 +110,7 @@ const TOKEN = 'Fict1onalTokenXYZ_-abc';
     const dl = page.waitForEvent('download');
     await sheet.getByRole('button', { name: 'Share', exact: true }).click();
     const file = await dl;
-    ok(/wecanwhen-vote\.png$/.test(file.suggestedFilename()), 'with no share sheet (computer) the card downloads');
+    ok(file.suggestedFilename() === 'Where for the weekend.png', `with no share sheet (computer) the card downloads, named after the question (${file.suggestedFilename()})`);
     await until(async () => (await page.getByText(/Picture saved and link copied/).count()) >= 1, 'and the link is copied to paste beside it');
     // the guest's vote never goes back up as a member's vote
     await page.waitForTimeout(800);

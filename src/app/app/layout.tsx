@@ -26,7 +26,7 @@ import { InstallWatch } from "@/components/today/InstallCard";
 import { BadgeWatch } from "@/components/app/BadgeWatch";
 import { CurrencyStart } from "@/components/app/CurrencyStart";
 import { SkipLink } from "@/components/app/SkipLink";
-import { Receipt } from "@/components/app/costs/Receipt";
+import { ShareCards } from "@/components/app/ShareCards";
 import { OfflineReady } from "@/components/app/OfflineReady";
 import { Suspense } from "react";
 
@@ -59,7 +59,7 @@ export default function AppLayout({ children }: LayoutProps<"/app">) {
           <InstallWatch />
           <BadgeWatch />
           <CurrencyStart />
-          <Receipt />
+          <ShareCards />
           <OfflineReady />
         </div>
       </AddProvider>

@@ -1103,7 +1103,6 @@
   "Delete poll": "Usuń ankietę",
   "Poll deleted": "Ankieta usunięta",
   "Ask a question": "Zadaj pytanie",
-  "Voting as": "Głosuje",
   "No polls yet": "Na razie brak ankiet",
   "Ask anything, or pick dates from Find time: date polls turn into plans.": "Zapytaj o cokolwiek albo wybierz daty w Znajdź czas: ankieta o datę zmienia się w plan.",
   "More for “{title}”": "Więcej: „{title}”",
@@ -1756,9 +1755,6 @@
   "Can’t": "Nie mogę",
   "It’s a plan.": "Jesteśmy umówieni.",
   "planned on wecanwhen.app": "zaplanowane na wecanwhen.app",
-  "Pencilled in. Who’s coming?": "Wstępnie w planie. Kto idzie?",
-  "{name} is in.": "Idzie: {name}.",
-  "{names} are in.": "Idą: {names}.",
   "It’s a plan: {title}, {when}. {link}": "Umówione: {title}, {when}. {link}",
   "{n} errors": {
     "one": "{n} błąd",
@@ -1777,18 +1773,6 @@
     "few": "Zostały {n} dni Pro.",
     "many": "Zostało {n} dni Pro.",
     "other": "Zostało {n} dnia Pro."
-  },
-  "You and {n} others are in.": {
-    "one": "Idziesz ty i jeszcze {n}.",
-    "few": "Idziesz ty i jeszcze {n}.",
-    "many": "Idziesz ty i jeszcze {n}.",
-    "other": "Idziesz ty i jeszcze {n}."
-  },
-  "{n} people are in.": {
-    "one": "Idzie {n} osoba.",
-    "few": "Idą {n} osoby.",
-    "many": "Idzie {n} osób.",
-    "other": "Idzie {n} osoby."
   },
   "Thursday crew": "Czwartkowa ekipa",
   "2 oat milk": "2 mleko owsiane",
@@ -3873,5 +3857,14 @@
   "“{title}” is in the calendar. {name} sees it once they join.": "„{title}” jest w kalendarzu. {name} zobaczy to po dołączeniu.",
   "“{title}” is in the calendar. The others see it once they join.": "„{title}” jest w kalendarzu. Pozostali zobaczą to po dołączeniu.",
   "{new} instead of {old}": "Zamiast „{old}” teraz „{new}”",
-  "Keep both": "Zostaw oba"
+  "Keep both": "Zostaw oba",
+  "Are you coming?": "Idziesz?",
+  "Invitation": "Zaproszenie",
+  "Card: {title}, {when}": "Karta: {title}, {when}",
+  "Made on this phone. Only what the plan says: what, when and who said they’re going.": "Zrobione na tym telefonie. Tylko to, co jest w planie: co, kiedy i kto idzie.",
+  "Made on this phone. Only what the plan says: what, when and who picked this time.": "Zrobione na tym telefonie. Tylko to, co jest w planie: co, kiedy i kto wybrał ten czas.",
+  "Invite {name}": "Zaproś: {name}",
+  "Only you see this so far. {name} can answer once they join.": "Na razie widzisz to tylko ty. {name} odpowie po dołączeniu.",
+  "Only you see this so far. The others can answer once they join.": "Na razie widzisz to tylko ty. Pozostali odpowiedzą po dołączeniu.",
+  "{title}, {when}. Are you coming? {link}": "{title}, {when}. Idziesz? {link}"
 }

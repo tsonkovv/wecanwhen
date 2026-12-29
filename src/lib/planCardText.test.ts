@@ -1,39 +1,50 @@
 import { describe, expect, it } from "vitest";
-import { cardPeople, shareText, whoLine } from "./planCardText";
+import { pictureName } from "./pictureName";
+import { planAsks, planFaces, planWhen, shareText } from "./planCardText";
+import { emptyState, type CalEvent, type Poll, type State } from "./store";
 
-const p = (id: string, name: string) => ({ id, name });
-const me = p("me", "Alex");
+const start = new Date(2026, 11, 19, 19).getTime();
+const plan = (o: Partial<CalEvent> = {}): CalEvent => ({ id: "e", spaceId: "s", title: "Dinner", start, end: start + 7_200_000, allDay: false, ...o });
+const state = (polls: Poll[] = []): State => ({ ...emptyState(), polls, spaces: [{ id: "s", name: "Home", kind: "household", createdAt: 0, owner: "me", members: [{ id: "me", name: "Alex" }, { id: "mia", name: "Mia", account: true }, { id: "sam", name: "Sam" }] }] });
 
-describe("whoLine", () => {
-  it("puts you last, like people say it", () => {
-    expect(whoLine([me, p("m", "Mia")], "me")).toBe("Mia and you are in.");
-    expect(whoLine([p("m", "Mia"), me, p("s", "Sam")], "me")).toBe("Mia, Sam and you are in.");
+describe("who is on the card (WCW-256)", () => {
+  it("only who said Going, never somebody who hasn't said anything", () => {
+    expect(planFaces(state(), plan({ rsvp: { me: "going", mia: "maybe" } }))).toEqual({ ids: ["me"], answered: true });
+    expect(planFaces(state(), plan({ rsvp: { mia: "no" } }))).toEqual({ ids: [], answered: true });
+    expect(planFaces(state(), plan())).toEqual({ ids: [], answered: false });
   });
-  it("works without you, and for one person", () => {
-    expect(whoLine([p("m", "Mia")], "me")).toBe("Mia is in.");
-    expect(whoLine([p("m", "Mia"), p("s", "Sam")], "me")).toBe("Mia and Sam are in.");
+  it("made from a poll and not answered yet: who picked that time", () => {
+    const poll: Poll = { id: "p", spaceId: "s", question: "When?", createdAt: 0, confirmedOptionId: "a", eventId: "e", options: [{ id: "a", label: "Sat", start, end: start + 7_200_000, votes: ["mia", "me"] }, { id: "b", label: "Sun", votes: ["sam"] }] };
+    expect(planFaces(state([poll]), plan({ fromPollId: "p" }))).toEqual({ ids: ["mia", "me"], answered: false });
+    expect(planFaces(state([poll]), plan({ fromPollId: "p", rsvp: { mia: "going" } }))).toEqual({ ids: ["mia"], answered: true });
+    // At another time since: nobody picked that one.
+    expect(planFaces(state([poll]), plan({ fromPollId: "p", start: start + 3_600_000, end: start + 10_800_000 }))).toEqual({ ids: [], answered: false });
   });
-  it("counts big groups instead of a wall of names", () => {
-    const many = ["A", "B", "C", "D", "E"].map((n) => p(n, n));
-    expect(whoLine([me, ...many], "me")).toBe("You and 5 others are in.");
-    expect(whoLine(many, "me")).toBe("5 people are in.");
-  });
-  it("only you: asks who's coming; nobody: says nothing", () => {
-    expect(whoLine([me], "me")).toBe("Pencilled in. Who’s coming?");
-    expect(whoLine([], "me")).toBe("");
+  it("asks as long as somebody it is for hasn't said, and it is still ahead", () => {
+    const all = plan({ rsvp: { mia: "going", sam: "no" } });
+    expect([planAsks(state(), plan({ rsvp: { me: "going" } }), start), planAsks(state(), all, start), planAsks(state(), plan(), start + 86_400_000)]).toEqual([true, false, false]);
+    const s = state(); s.spaces[0].members[2].name = "Former member"; // nobody waits for an account that is gone
+    expect(planAsks(s, plan({ rsvp: { mia: "going" } }), start)).toBe(false);
   });
 });
 
-describe("cardPeople", () => {
-  const members = [me, p("m", "Mia"), p("s", "Sam")];
-  it("everyone before anyone answers", () => {
-    expect(cardPeople(members, undefined)).toEqual(members);
-  });
-  it("only the people going once answers come in", () => {
-    expect(cardPeople(members, { me: "going", m: "no", s: "maybe" })).toEqual([me]);
+describe("the line in the chat", () => {
+  it("says what and when, and asks while somebody hasn't answered", () => {
+    expect(planWhen(plan())).toMatch(/^Saturday, December 19, (19:00|7:00 PM)$/);
+    expect(planWhen(plan({ allDay: true }))).toBe("Saturday, December 19");
+    expect(shareText("Dinner at Noor’s", "Sat 19 Dec, 19:00", false)).toBe("It’s a plan: Dinner at Noor’s, Sat 19 Dec, 19:00. wecanwhen.app/?s=plan");
+    expect(shareText("Dinner", "Sat 19 Dec, 19:00", true)).toBe("Dinner, Sat 19 Dec, 19:00. Are you coming? wecanwhen.app/?s=plan");
   });
 });
 
-it("shareText", () => {
-  expect(shareText("Dinner at Noor’s", "Sat 19 Dec, 19:00")).toBe("It’s a plan: Dinner at Noor’s, Sat 19 Dec, 19:00. wecanwhen.app/?s=plan");
+describe("what a shared picture is called", () => {
+  it("what is on it, in any language, without what a file system takes for something else", () => {
+    expect(pictureName("Vevere, út 29. 12.")).toBe("Vevere, út 29. 12.png");
+    expect(pictureName("Where should we eat?")).toBe("Where should we eat.png");
+    expect(pictureName("../Kino 19:00 / Вечеря")).toBe("Kino 19 00 Вечеря.png");
+    expect(pictureName("a\u202Egnp.exe\n")).toBe("a gnp.exe.png");
+    expect(pictureName("👨‍👩‍👧 Zoo")).toBe("👨‍👩‍👧 Zoo.png");
+    expect(pictureName(" ?? ")).toBe("WeCanWhen.png");
+    expect([...pictureName("🎉".repeat(90))]).toHaveLength(64);
+  });
 });
