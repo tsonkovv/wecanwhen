@@ -384,7 +384,7 @@
 
   .btn-wrap .nobr { white-space: nowrap; }
   /* Three answers on one line of a small phone; where the words are longer the third goes below, whole (WCW-252). */
-  @media (max-width: 389px) { .whosin-answers .astryx-button { padding-inline: 8px; } }
+  @media (max-width: 389px) { .whosin-answers .astryx-button { padding-inline: 8px; min-inline-size: 44px; } }
 
   /* The kinds in Add: a word longer than its tile ("Запланувати") steps down a size and keeps whole (WCW-220). */
   .kind-word { white-space: nowrap; }
