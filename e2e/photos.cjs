@@ -218,6 +218,8 @@ for name, bg, fg in [('j', (236, 214, 190), (120, 80, 50)), ('r', (190, 214, 226
   await page.setViewportSize({ width: 760, height: 390 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.waitForTimeout(400);
+  await sheet.getByLabel(/A few words/).fill('Morning, from the windowsill!'); // drawn again at this width
+  await sheet.getByLabel(/A few words/).fill('Morning, from the windowsill');
   slow = 1500;
   await sheet.getByRole('button', { name: /Share with Flat/ }).click();
   await page.setViewportSize(upright);
