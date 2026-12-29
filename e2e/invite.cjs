@@ -47,7 +47,7 @@ async function phone(b, { people = ['Robin'], owner = U, lang = 'en', share = 't
     ],
     events: [{ id: PLAN, space_id: HOME, title: 'Dinner', starts_at: soon.toISOString(), ends_at: new Date(soon.getTime() + 72e5).toISOString(), all_day: false, created_at: '2026-12-14T10:00:00Z' }],
   };
-  const made = [], net = { fails: false };
+  const made = [], claimed = [], net = { fails: false };
   const cors = { 'access-control-allow-origin': '*', 'access-control-expose-headers': '*' };
   const json = (route, body, status = 200) => route.fulfill({ status, contentType: 'application/json', headers: cors, body: JSON.stringify(body) }).catch(() => {});
   const NOT_A_FILTER = ['select', 'order', 'offset', 'limit', 'on_conflict', 'columns'];
@@ -62,6 +62,10 @@ async function phone(b, { people = ['Robin'], owner = U, lang = 'en', share = 't
       if (!db.space_members.some((m) => m.id === body.p_member && !m.user_id)) return json(route, { message: 'nobody is invited without a name any more' }, 400);
       made.push(body.p_member);
       return json(route, `tok-${made.length}`);
+    }
+    if (p.endsWith('/rpc/claim_invitation')) {
+      claimed.push(body.p_token);
+      return body.p_token === 'used' ? json(route, { message: 'This invite link is invalid or has expired' }, 400) : json(route, HOME);
     }
     if (!p.startsWith('/rest/v1/') || p.startsWith('/rest/v1/rpc/')) return json(route, null);
     const table = p.split('/').pop(), rows = (db[table] ??= []);
@@ -80,7 +84,7 @@ async function phone(b, { people = ['Robin'], owner = U, lang = 'en', share = 't
   const p = await ctx.newPage();
   p.setDefaultTimeout(12000);
   p.on('pageerror', (e) => errors.push(e.message));
-  return { ctx, p, db, made, net };
+  return { ctx, p, db, made, claimed, net };
 }
 const shot = async (p, name) => { if (SHOTS) { await p.locator('.launch').waitFor({ state: 'hidden' }); await p.waitForTimeout(700); await p.screenshot({ path: path.join(SHOTS, `invite-${name}.png`) }); } };
 const TAB = `/app/space?id=${HOME}&tab=people`;
@@ -92,7 +96,7 @@ async function previews(b) {
   const req = (await b.newContext()).request;
   for (const l of ['en', 'cs', 'pl', 'uk', 'bg']) {
     const at = l === 'en' ? '/app/join' : `/app/join/${l}`, picture = `/og/invite${l === 'en' ? '' : `-${l}`}.png`;
-    const res = await req.get(B + at), html = await res.text(), title = say(l, 'You’re invited');
+    const res = await req.get(B + at), html = await res.text(), title = say(l, 'You’re invited to plan together');
     ok(res.status() === 200 && html.includes(`<meta property="og:title" content="${title}"/>`) && html.includes(picture) && !/<title>[^<]*Today/.test(html), `${at} previews as “${title}”, with its picture`);
     const img = await req.get(B + picture);
     ok(img.status() === 200 && (await img.body()).length < 300_000, `${picture} is there, and small enough for a messenger`);
@@ -121,26 +125,29 @@ async function send(b) {
   await go.click();
   await s.waitFor({ state: 'detached' });
   const [d] = await shared(p);
-  ok(d.title === 'Invitation to “Couple”' && d.text === 'Robin, Alex invited you to “Couple” on WeCanWhen.', `the message has both names (${d.text})`);
+  ok(d.title === 'Invitation to “Couple”' && d.text === 'Robin, I’m inviting you to our space “Couple” on WeCanWhen.', `the message is what somebody would write themselves (${d.text})`);
   const u = new URL(d.url), h = new URLSearchParams(u.hash.slice(1));
   ok(u.pathname === '/app/join' && !u.search && [h.get('t'), h.get('n'), h.get('by'), h.get('to')].join() === 'tok-1,Couple,Alex,Robin', 'the link: names and token after the #, where no server sees them');
   await row(p, 'Robin').getByText('Invite sent', { exact: true }).waitFor();
   ok(await p.getByText('Invite sent. You’ll see when Robin joins.').first().isVisible(), 'then it says sent, and the name’s own row says it too');
   await shot(p, 'sent');
-  await p.getByRole('button', { name: 'Invite Robin', exact: true }).click();
+  const again = p.getByRole('button', { name: 'Send again to Robin', exact: true });
+  ok(await again.textContent() === 'Send again' && await p.getByRole('button', { name: /^Invite/ }).count() === 0, 'and its button offers to send it again');
+  await again.click();
   await sheet(p).getByRole('button', { name: 'Copy link' }).click();
   await sheet(p).getByRole('button', { name: 'Copied' }).waitFor();
   ok((await p.evaluate(() => window.__copied)).join() === d.url && made.length === 1, 'opened again: the same link, and Copy link copies just that');
+  await sheet(p).getByText('Copied. Paste it in your chat.').waitFor();
   await p.reload();
   await row(p, 'Robin').getByText('Invite sent', { exact: true }).waitFor();
   ok(!(await p.evaluate(() => JSON.stringify(localStorage))).includes('tok-1'), 'still sent after opening the app again; the link itself isn’t kept');
   // Robin joins while the invitation is open once more: there is nothing left to send.
-  await p.getByRole('button', { name: 'Invite Robin', exact: true }).click();
+  await again.click();
   await sheet(p).waitFor();
   db.space_members.find((m) => m.display_name === 'Robin').user_id = SAM;
   await p.evaluate(() => { document.dispatchEvent(new Event('visibilitychange')); window.dispatchEvent(new Event('focus')); window.dispatchEvent(new Event('online')); });
   await sheet(p).waitFor({ state: 'detached' });
-  ok(await row(p, 'Robin').getByText('Member', { exact: true }).isVisible() && await p.getByRole('button', { name: 'Invite Robin' }).count() === 0, 'Robin has joined: the invitation closes, and nothing offers to invite Robin again');
+  ok(await row(p, 'Robin').getByText('Member', { exact: true }).isVisible() && await p.getByRole('button', { name: /Robin$/ }).filter({ hasText: /Invite|Send/ }).count() === 0, 'Robin has joined: the invitation closes, and nothing offers to invite Robin again');
   await ctx.close();
 }
 
@@ -149,12 +156,12 @@ async function add(b) {
   await p.goto(B + TAB);
   const field = p.getByRole('textbox', { name: 'Add a person' });
   await field.waitFor();
-  ok(await p.getByText('You get an invitation to send them.').isVisible(), 'adding somebody says what comes of it');
+  ok(await p.getByText('Next, you send them an invite.').isVisible(), 'adding somebody says what comes of it');
   net.fails = true;
   await field.fill('Noor');
   await field.press('Enter');
   const s = sheet(p, 'Noor');
-  await s.getByText('This space is archived. Unarchive it to invite people.').waitFor();
+  await s.getByText('This space is archived.').first().waitFor();
   ok(await s.getByRole('button', { name: 'Send invite' }).count() === 0, 'no link: it says why, and there is nothing to send');
   net.fails = false;
   await s.getByRole('button', { name: 'Try again' }).click();
@@ -189,10 +196,12 @@ async function elsewhere(b) {
   await p.getByTestId('invite-first').getByRole('button', { name: 'Invite', exact: true }).click();
   await sheet(p).getByRole('button', { name: 'Send invite' }).click();
   await sheet(p).waitFor({ state: 'detached' });
-  ok((await shared(p)).length === 1, 'Today sends the same invitation, without going anywhere');
+  await p.getByTestId('invite-first').getByRole('button', { name: 'Send again', exact: true }).waitFor();
+  ok((await shared(p)).length === 1 && await p.getByTestId('invite-first').isVisible(), 'Today sends the same invitation, without going anywhere');
   await p.goto(B + day);
   await p.getByText('Dinner').first().click();
-  await p.getByRole('button', { name: 'Invite Robin', exact: true }).click();
+  await p.getByRole('listitem').filter({ hasText: 'Robin' }).getByText('Invite sent').waitFor();
+  await p.getByRole('button', { name: 'Send again to Robin', exact: true }).click();
   await sheet(p).getByRole('heading', { name: 'Join “Couple”' }).waitFor();
   await sheet(p).getByRole('button', { name: 'Close' }).click();
   await sheet(p).waitFor({ state: 'detached' });
@@ -204,6 +213,47 @@ async function elsewhere(b) {
   await row(guest.p, 'Robin').getByText('Not joined yet').waitFor();
   ok(await guest.p.getByRole('button', { name: /^Invite/ }).count() === 0 && await guest.p.getByRole('textbox', { name: 'Add a person' }).count() === 0, 'in somebody else’s space there is nothing to invite with');
   await guest.ctx.close();
+}
+
+/** The link itself: opened by its sender, by whoever it is for, and once more after that. */
+async function link(b) {
+  // Alex looks at what went out. It works once, so it must not be used up by that.
+  const mine = await phone(b);
+  const at = B + '/app/join#t=tok-9&n=Couple&by=Alex&to=Robin';
+  await mine.p.goto(at);
+  await mine.p.getByRole('heading', { name: 'This invitation is from you' }).waitFor();
+  ok(await mine.p.getByRole('button', { name: 'Join space' }).count() === 0 && !mine.claimed.length, 'its sender opens it: it says whose it is, and isn’t used up');
+  await shot(mine.p, 'own');
+  await mine.p.getByRole('link', { name: 'Open the space' }).or(mine.p.getByRole('button', { name: 'Open the space' })).click();
+  await mine.p.waitForURL(/app\/space\?id=/);
+  await mine.ctx.close();
+  // Alex is the one invited here: to Sam's space, with an account already.
+  const guest = await phone(b, { owner: SAM, people: [] });
+  await guest.p.goto(B + '/app/join/cs#t=used&n=Trip&by=Sam&to=Alex');
+  await guest.p.getByRole('button', { name: 'Join space' }).click();
+  await guest.p.getByRole('heading', { name: 'This link no longer works' }).waitFor();
+  ok(await guest.p.locator('main').getByText('Ask the person who invited you for a new link.').first().isVisible() && await guest.p.getByRole('button', { name: 'Join space' }).count() === 0, 'a link that is used up says so, and what to do');
+  await shot(guest.p, 'dead');
+  await guest.p.goto(B + '/app');
+  await guest.p.goto(B + '/app/join#t=good&n=Couple&by=Sam&to=Alex');
+  await guest.p.getByRole('button', { name: 'Join space' }).click();
+  await guest.p.waitForURL(/app\/space\?id=/);
+  await guest.p.goto(B + '/app');
+  await guest.p.goto(B + '/app/join#t=good&n=Couple&by=Sam&to=Alex');
+  await guest.p.waitForURL(/app\/space\?id=/);
+  ok(guest.claimed.join() === 'used,good', 'joined: the link in the chat opens the space from then on');
+  await guest.ctx.close();
+  // Without a name in the link, or without anything.
+  const bare = await phone(b, { signedIn: false });
+  await bare.p.goto(B + '/app/join#t=tok-1');
+  await bare.p.getByRole('heading', { level: 1, name: 'Join a shared space' }).waitFor();
+  ok(await bare.p.getByText(/^From/).count() === 0 && await bare.p.getByText('Your personal space stays private.').isVisible() && await bare.p.getByRole('link', { name: 'Privacy Policy' }).isVisible(), 'a link from before still opens; what joining means stands beside the form');
+  await bare.p.goto(B + '/app/join');
+  await bare.p.evaluate(() => sessionStorage.clear());
+  await bare.p.reload();
+  await bare.p.getByRole('heading', { level: 1, name: 'This invite link is incomplete' }).waitFor();
+  ok(await bare.p.getByRole('heading', { name: 'Join a shared space' }).count() === 0, 'half a link invites to nothing');
+  await bare.ctx.close();
 }
 
 /** Nothing sticks out, nothing is cut, and the button is on the screen. */
@@ -255,7 +305,7 @@ async function small(b, lang) {
 (async () => {
   const b = await chromium.launch(WIDEST);
   // Each on a phone of its own, so they can run side by side.
-  await Promise.all([previews(b), send(b), add(b), noShare(b), elsewhere(b)]);
+  await Promise.all([previews(b), send(b), add(b), noShare(b), elsewhere(b), link(b)]);
   await Promise.all(['en', 'cs', 'pl', 'uk', 'bg'].map((l) => small(b, l)));
   ok(!errors.length, `no page errors ${errors.join('; ')}`);
   await b.close();

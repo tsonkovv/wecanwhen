@@ -13,8 +13,10 @@ import type { RealtimeChannel, Session, SupabaseClient } from "@supabase/supabas
 import { AUTH_KEY, cloud } from "./client";
 import { MEALS } from "../domain/mealFlag";
 import { COSTS_TOGETHER } from "../domain/costsTogether";
+import { ownInvite } from "../domain/inviteLink";
 import { othersWithAccount } from "../domain/people";
 import { activeLang, langPath, tr, trn } from "../i18n";
+import { inviteProblem, isDeadLink } from "../inviteProblem";
 import { forgetBuys } from "../buys";
 import { forgetSeen } from "../seenLists";
 import { canCreateSharedSpace } from "../domain/entitlements";
@@ -1273,7 +1275,10 @@ async function pull(c: SupabaseClient) {
 
 /* ---------------- invitations ---------------- */
 
-export class InviteError extends Error {}
+export class InviteError extends Error {
+  /** "dead": only a new link helps. "own": whoever opened it is the one who sent it. */
+  constructor(message: string, readonly kind?: "dead" | "own") { super(message); }
+}
 
 /** Creates a one-time invite link (7 days). For a named person, they take over that name and history. Its address carries the sender's language, for the preview in the chat (WCW-257). */
 export async function createInviteLink(spaceId: string, memberId?: string): Promise<string> {
@@ -1287,18 +1292,19 @@ export async function createInviteLink(spaceId: string, memberId?: string): Prom
   const sp = getState().spaces.find((x) => x.id === spaceId);
   if (!sp) throw new InviteError(tr("This space is no longer available."));
   const { data, error } = await c.rpc("create_invitation", { p_space: sp.id, p_member: memberId && memberId !== LOCAL_ME ? memberId : null });
-  if (error) throw new InviteError(error.message);
+  if (error) throw new InviteError(inviteProblem(error.message));
   return `${window.location.origin}/app/join${langPath(activeLang())}#t=${encodeURIComponent(data as string)}`;
 }
 
-/** Joins the space for an invite token. Returns the space id. */
-export async function claimInvite(token: string): Promise<string> {
+/** Joins the space for an invite token. `link`: the names it carries. Returns the space id. */
+export async function claimInvite(token: string, link?: { space: string; to: string }): Promise<string> {
   const c = await cloud()?.catch(() => null);
   if (!c || !sessionUid) throw new InviteError(tr("Sign in first."));
   await syncNow(); // uploads the name you just entered
   if (!userId) throw new InviteError(tr("Your account isn’t connected yet. Try again when you’re online."));
+  if (link && ownInvite(getState().spaces, spaceLabel, link)) throw new InviteError("", "own");
   const { data, error } = await c.rpc("claim_invitation", { p_token: token });
-  if (error) throw new InviteError(error.message);
+  if (error) throw new InviteError(inviteProblem(error.message), isDeadLink(error.message) ? "dead" : undefined);
   await syncNow();
   return data as string;
 }

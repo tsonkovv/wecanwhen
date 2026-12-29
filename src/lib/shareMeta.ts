@@ -41,13 +41,13 @@ export function voteMetadata(lang: Exclude<SiteLang, "en">): Metadata {
 
 export function inviteMetadata(lang: SiteLang): Metadata {
   const tr = serverTr(lang);
-  const title = tr("You’re invited");
+  const title = tr("You’re invited to plan together");
   const description = tr("Free times, plans, lists and costs in one shared place. Join with your name and email, no password.");
   const image = ogImage("invite", lang);
   return {
     title: tr("Join a shared space"),
     description,
-    openGraph: { type: "website", url: lang === "en" ? "/app/join" : `/app/join/${lang}`, siteName: BRAND.name, locale: SITE_LANG_INFO[lang].og, title, description, images: [{ url: image, width: 1200, height: 630, alt: title }] },
+    openGraph: { type: "website", url: lang === "en" ? "/app/join" : `/app/join/${lang}`, siteName: BRAND.name, locale: SITE_LANG_INFO[lang].og, title, description, images: [{ url: image, width: 1200, height: 630, alt: tr("You’re invited") }] },
     twitter: { card: "summary_large_image", title, description, images: [image] },
   };
 }

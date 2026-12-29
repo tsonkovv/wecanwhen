@@ -7,6 +7,7 @@
  * the server, and a missing or edited name changes nothing but the greeting.
  * No framework imports.
  */
+import { notJoined, type PersonLike } from "./people";
 
 const MAX = 40;
 const clean = (s: string | undefined | null) => (s ?? "").replace(/\s+/g, " ").trim().slice(0, MAX);
@@ -32,3 +33,10 @@ export function readInviteHash(hash: string): InviteHash {
   const p = new URLSearchParams(hash.replace(/^#/, ""));
   return { token: p.get("t"), space: clean(p.get("n")), by: clean(p.get("by")), to: clean(p.get("to")) };
 }
+
+/**
+ * The space of a link that was sent from here, when its sender opens it to see what it looks like. It works once, so
+ * joining with it would leave nothing for the one it is for. The link says only names, so names are compared.
+ */
+export const ownInvite = <S extends { owner: string; members: readonly PersonLike[] }>(spaces: readonly S[], label: (sp: S) => string, link: { space: string; to: string }): S | undefined =>
+  link.space && link.to ? spaces.find((sp) => sp.owner === "me" && clean(label(sp)) === link.space && notJoined(sp).some((m) => clean(m.name) === link.to)) : undefined;

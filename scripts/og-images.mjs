@@ -46,12 +46,12 @@ const css = `
   .env { background: #E9DDFB; }
   .env .glow { background: radial-gradient(620px 460px at 88% 0%, #FFDCCB 0%, transparent 70%), radial-gradient(560px 420px at 4% 8%, #D9C4F8 0%, transparent 72%); }
   .env .back { position: absolute; left: 110px; right: 110px; top: 326px; height: 420px; border-radius: 26px; background: #8F68CF; }
-  .env .paper { position: absolute; left: 170px; right: 170px; top: 46px; height: 500px; box-sizing: border-box; padding: 46px 50px; border-radius: 22px; background: #FFFDF9; background-image: radial-gradient(rgba(46, 22, 73, .05) 1px, transparent 1.4px); background-size: 9px 9px; box-shadow: 0 18px 44px rgba(46, 22, 73, .22); transform: rotate(-1.6deg); }
+  .env .paper { position: absolute; left: 170px; right: 170px; top: 46px; height: 640px; box-sizing: border-box; padding: 46px 50px; border-radius: 22px; background: #FFFDF9; background-image: radial-gradient(rgba(46, 22, 73, .05) 1px, transparent 1.4px); background-size: 9px 9px; box-shadow: 0 18px 44px rgba(46, 22, 73, .22); transform: rotate(-1.6deg); }
   .env .brand { font-size: 30px; gap: 12px; } .env .brand svg { width: 46px; height: 39px; }
   .env h1 { margin-top: 30px; max-width: 590px; font-size: 88px; line-height: 1; }
   .env .line { position: relative; display: inline-block; margin-top: 34px; padding: 6px 14px 8px; font-family: var(--font-inter), system-ui, sans-serif; font-weight: 600; font-size: 31px; line-height: 1.3; }
   .env .line svg { position: absolute; inset: 0 -6px; width: calc(100% + 12px); height: 100%; } .env .line b { position: relative; font-weight: inherit; }
-  :root:lang(uk) .env h1, :root:lang(bg) .env h1 { font-size: 78px; } :root:lang(bg) .env .line { margin-top: 58px; font-size: 24px; white-space: nowrap; }
+  :root:lang(uk) .env h1, :root:lang(bg) .env h1 { font-size: 78px; } :root:lang(bg) .env .line { max-width: 540px; }
   .env .front { position: absolute; left: 110px; right: 110px; top: 418px; height: 330px; }
   .env .front svg { display: block; width: 980px; height: 330px; filter: drop-shadow(0 -6px 14px rgba(46, 22, 73, .16)); }
   .env .stamp { position: absolute; right: 48px; top: 44px; transform: rotate(4deg); filter: drop-shadow(0 2px 4px rgba(46, 22, 73, .25)); }

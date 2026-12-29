@@ -2,6 +2,7 @@
 import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
 import { EmptyState } from "@astryxdesign/core/EmptyState";
+import { Link } from "@astryxdesign/core/Link";
 import { ProgressBar } from "@astryxdesign/core/ProgressBar";
 import { Skeleton } from "@astryxdesign/core/Skeleton";
 import { Text } from "@astryxdesign/core/Text";
@@ -15,11 +16,13 @@ import { useAccount } from "@/lib/cloud/auth";
 import { cloudEnabled } from "@/lib/cloud/client";
 import { claimInvite, InviteError } from "@/lib/cloud/sync";
 import { actions, useAppState } from "@/lib/store";
-import { readInviteHash } from "@/lib/domain/inviteLink";
+import { ownInvite, readInviteHash } from "@/lib/domain/inviteLink";
 import { useI18n } from "@/lib/i18n";
 import { noteJoined } from "@/components/app/JoinMoments";
 import { nameHere } from "@/lib/nameHere";
 import { codeSent } from "@/lib/codeSent";
+import { joinedWith, noteJoinedLink } from "@/lib/joinedLinks";
+import { spaceLabel } from "@/lib/spaceName";
 
 const KEY = "wcw-invite";
 const NAMES = "wcw-invite-names";
@@ -32,13 +35,14 @@ export function JoinPage() {
   const router = useRouter();
   const s = useAppState();
   const { ready, session } = useAccount();
-  const { tr } = useI18n();
+  const { tr, trNode } = useI18n();
   const [token, setToken] = useState<string | null>(null);
   const [names, setNames] = useState({ space: "", by: "", to: "" });
   // The name given on a free-time link isn't asked for again (WCW-252).
   const [name, setName] = useState(nameHere);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
+  const [isDead, setIsDead] = useState(false);
   const [nameErr, setNameErr] = useState("");
   // Set when the name was typed with the email on this page: then signing in
   // joins straight away. Someone already signed in still confirms with one tap.
@@ -71,6 +75,11 @@ export function JoinPage() {
     if (linked && !given.current && s?.profile.name) setName(s.profile.name);
   }, [linked, s?.profile.name]);
 
+  // Joined with this very link before: it is the way back in.
+  const spaces = s?.spaces;
+  const joined = token && !busy ? spaces?.find((sp) => sp.id === joinedWith(token))?.id : undefined;
+  useEffect(() => { if (joined) router.replace(`/app/space?id=${joined}`); }, [joined, router]);
+
   // Signed in with the name already given: join without another tap (WCW-042).
   // Only once, so an error leaves the form below to retry.
   useEffect(() => {
@@ -80,7 +89,8 @@ export function JoinPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- runs when the account is ready, not on every keystroke
   }, [linked, token, name === ""]);
 
-  if (!s) return <Skeleton height={160} />;
+  if (!s || joined) return <Skeleton height={160} />;
+  const own = linked ? ownInvite(s.spaces, spaceLabel, names) : undefined;
 
   async function join() {
     if (!token || busy || !name.trim()) return;
@@ -88,7 +98,8 @@ export function JoinPage() {
     setMsg("");
     try {
       if (name.trim() !== s?.profile.name) actions.setName(name.trim());
-      const spaceId = await claimInvite(token);
+      const spaceId = await claimInvite(token, names);
+      noteJoinedLink(token, spaceId);
       // Today shows the space they came for, not a copy this phone had kept from a link: plans made there reached nobody (WCW-252).
       actions.setActiveSpace(spaceId);
       sessionStorage.removeItem(KEY);
@@ -97,7 +108,9 @@ export function JoinPage() {
       noteJoined(spaceId, names.space, names.by);
       router.push(`/app/space?id=${spaceId}`);
     } catch (e) {
-      setMsg(e instanceof InviteError ? e.message : tr("Couldn’t join. Check your connection and try again."));
+      const kind = e instanceof InviteError ? e.kind : undefined;
+      if (kind === "dead") setIsDead(true);
+      else if (!kind) setMsg(e instanceof InviteError ? e.message : tr("Couldn’t join. Check your connection and try again."));
       setBusy(false);
     }
   }
@@ -120,10 +133,18 @@ export function JoinPage() {
 
   return (
     <VStack gap={5}>
-      <SpaceInvitation space={names.space} by={names.by} to={names.to} place="page" />
-      {!token ? (
+      {token && <SpaceInvitation space={names.space} by={names.by} to={names.to} place="page" />}
+      {own ? (
         <Card variant="muted">
-          <EmptyState isCompact title={tr("This invite link is incomplete")} description={tr("Ask the person who invited you for a new link.")} actions={<Button variant="secondary" label={tr("Open the app")} href="/app" />} />
+          <EmptyState isCompact headingLevel={2} title={tr("This invitation is from you")} description={tr("The link works only once. Leave it for the person it’s for.")} actions={<Button variant="secondary" label={tr("Open the space")} href={`/app/space?id=${encodeURIComponent(own.id)}`} />} />
+        </Card>
+      ) : isDead ? (
+        <Card variant="muted">
+          <EmptyState isCompact headingLevel={2} title={tr("This link no longer works")} description={tr("Ask the person who invited you for a new link.")} actions={<Button variant="secondary" label={tr("Open the app")} href="/app" />} />
+        </Card>
+      ) : !token ? (
+        <Card variant="muted">
+          <EmptyState isCompact headingLevel={1} title={tr("This invite link is incomplete")} description={tr("Ask the person who invited you for a new link.")} actions={<Button variant="secondary" label={tr("Open the app")} href="/app" />} />
         </Card>
       ) : !cloudEnabled ? (
         <Card variant="muted">
@@ -138,7 +159,16 @@ export function JoinPage() {
             <ProgressBar label={tr("Joining progress")} isLabelHidden value={step === 1 ? 33 : 75} />
           </VStack>
           {!session ? (
-            <AccountSection embedded lead={nameField} name={name} beforeSend={() => (given.current = autoJoin.current = !!name.trim()) || (setNameErr(tr("Add your name so they know it’s you.")), false)} />
+            <>
+              <AccountSection embedded lead={nameField} name={name} beforeSend={() => (given.current = autoJoin.current = !!name.trim()) || (setNameErr(tr("Add your name so they know it’s you.")), false)} />
+              {/* The code joins straight away, so what that means stands here, before it. */}
+              <VStack gap={2}>
+                <Text type="supporting" color="secondary" textWrap="pretty">{tr("Members of a space see its calendar, lists, polls and costs. Your personal space stays private.")}</Text>
+                <Text type="supporting" color="secondary" textWrap="pretty">
+                  {trNode("Free, no card needed. No ads. See our {terms} and {privacy}.", { terms: <Link href="/terms" type="supporting">{tr("Terms")}</Link>, privacy: <Link href="/privacy" type="supporting">{tr("Privacy Policy")}</Link> })}
+                </Text>
+              </VStack>
+            </>
           ) : !linked ? (
             <Card><Text color="secondary" aria-busy="true">{tr("Getting your account ready…")}</Text></Card>
           ) : busy && !msg ? (

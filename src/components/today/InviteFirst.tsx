@@ -24,6 +24,7 @@ import { Tile, useUndoToast } from "@/components/ui/kit";
 import { hueFor } from "@/components/ui/spaceHue";
 import { cloudEnabled } from "@/lib/cloud/client";
 import { withHidden, withoutHidden } from "@/lib/inviteFirst";
+import { useInvitesSent } from "@/lib/invitesSent";
 import { getPrefs, haptic, setPrefs } from "@/lib/prefs";
 import { openInvite } from "@/lib/shareCards";
 import { tr } from "@/lib/i18n";
@@ -37,6 +38,7 @@ let restored: string | null = null;
 export function InviteFirst({ spaceId, spaceName, kind, waiting, isSignedIn }: { spaceId: string; spaceName: string; kind: string; /** names in the space that nobody has joined for */ waiting: { id: string; name: string }[]; isSignedIn: boolean }) {
   const one = cloudEnabled && waiting.length === 1 ? waiting[0] : null;
   const name = one?.name;
+  const sent = useInvitesSent(), isSent = !!one && isSignedIn && !!sent[one.id];
   const href = `/app/space?id=${encodeURIComponent(spaceId)}&tab=people`;
   const undoToast = useUndoToast();
   const [leaving, setLeaving] = useState(false);
@@ -108,7 +110,7 @@ export function InviteFirst({ spaceId, spaceName, kind, waiting, isSignedIn }: {
                   </Text>
                 </div>
                 <HStack>
-                  <Button variant="primary" label={name ? tr("Invite") : cloudEnabled ? tr("Invite people") : tr("Add people")} {...(one && isSignedIn ? { onClick: () => { haptic("tap"); openInvite(spaceId, one.id); } } : { href })} />
+                  <Button variant={isSent ? "secondary" : "primary"} label={isSent ? tr("Send again") : name ? tr("Invite") : cloudEnabled ? tr("Invite people") : tr("Add people")} {...(one && isSignedIn ? { onClick: () => { haptic("tap"); openInvite(spaceId, one.id); } } : { href })} />
                 </HStack>
               </VStack>
             </StackItem>

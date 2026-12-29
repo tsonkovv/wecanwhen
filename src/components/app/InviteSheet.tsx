@@ -67,6 +67,7 @@ function Invite({ of, account, who, space, by, onClose }: { of: InviteOf; accoun
   const [tries, setTries] = useState(0);
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [wasCopied, setWasCopied] = useState(false);
   // Neither sharing nor copying is allowed here: then the link itself, to press and hold.
   const [inPlain, setInPlain] = useState(false);
   const [canShare, setCanShare] = useState(() => typeof navigator.share === "function");
@@ -93,7 +94,7 @@ function Invite({ of, account, who, space, by, onClose }: { of: InviteOf; accoun
     haptic("tap");
     setBusy(true);
     try {
-      await navigator.share({ title: tr("Invitation to “{space}”", { space }), text: inviteMessage({ who, space, by }), url });
+      await navigator.share({ title: tr("Invitation to “{space}”", { space }), text: inviteMessage({ who, space }), url });
       haptic("success");
       noteInviteSent(memberId);
       toast({ body: tr("Invite sent. You’ll see when {name} joins.", { name: who }) });
@@ -111,6 +112,7 @@ function Invite({ of, account, who, space, by, onClose }: { of: InviteOf; accoun
     try {
       await navigator.clipboard.writeText(url);
       setCopied(true);
+      setWasCopied(true);
     } catch {
       setInPlain(true);
       toast({ body: tr("Couldn’t copy. Press and hold the link to copy it.") });
@@ -132,7 +134,7 @@ function Invite({ of, account, who, space, by, onClose }: { of: InviteOf; accoun
           {inPlain && <TextInput label={tr("Invite link")} value={url} isReadOnly width="100%" />}
         </VStack>
       )}
-      <Text type="supporting" color="secondary" textWrap="pretty">{tr("For one person: the link works once, for 7 days.")}</Text>
+      <Text type="supporting" color="secondary" textWrap="pretty" role="status">{wasCopied && `${tr("Copied. Paste it in your chat.")} `}{tr("This link is for one person. It works once and expires in 7 days.")}</Text>
     </VStack>
   );
 }

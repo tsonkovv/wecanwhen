@@ -44,8 +44,8 @@ export function InviteCard({
 }: {
   /** The poll or plan id. */
   seed: string;
-  /** The space it comes from. */
-  from: string;
+  /** The space, or whoever, it comes from. */
+  from?: string;
   hue: Hue;
   /** "mark": our own mark, on an invitation that has no date (WCW-257). */
   stamp: Stamp | "mark" | null;
@@ -92,9 +92,11 @@ export function InviteCard({
         <div className="ic-face">
           <div className="ic-head">
             <VStack gap={1.5} className="ic-copy">
-              <Text type="supporting" color="secondary" className="ic-from">
-                <span className={`ic-dot swatch-dot hue-${hue}`} aria-hidden /> {tr("From {from}", { from })}
-              </Text>
+              {from && (
+                <Text type="supporting" color="secondary" className="ic-from">
+                  <span className={`ic-dot swatch-dot hue-${hue}`} aria-hidden /> {tr("From {from}", { from })}
+                </Text>
+              )}
               <Heading level={level} className="ic-title">{title}</Heading>
               {when && (
                 <Text weight="semibold" hasTabularNumbers className="ic-when">

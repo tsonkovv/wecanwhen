@@ -58,6 +58,7 @@ import { SharePollResult } from "@/components/app/SharePollResult";
 import { InvitePoll } from "@/components/app/InvitePoll";
 import { downloadPlanIcs, savedCopy } from "@/lib/calendarFile";
 import { atLocal, clockFormat, fmtDayShort, fmtTime, fmtTimeRange, hhmmFromMs, isoFromMs, stampParts, todayISO } from "@/lib/dates";
+import { InviteButton } from "@/components/app/InviteButton";
 import { InviteCard } from "@/components/app/InviteCard";
 import { hueFor } from "@/components/ui/spaceHue";
 import { formatMoney, type Currency, type SettlementRecord } from "@/lib/domain/money";
@@ -900,7 +901,7 @@ function People({ sp }: { sp: Space }) {
               description={m.id === sp.owner ? tr("Owner") : onlyHere.includes(m.id) ? <OnlyHere /> : !cloudEnabled || !waiting.includes(m) ? tr("Member") : canInvite && sent[m.id] ? tr("Invite sent") : tr("Not joined yet")}
               endContent={
                 <HStack gap={1}>
-                  {canInvite && waiting.includes(m) && <Button variant={waiting.length === 1 && !sent[m.id] ? "primary" : "secondary"} label={tr("Invite {name}", { name: m.name })} onClick={() => { haptic("tap"); openInvite(sp.id, m.id); }}>{tr("Invite")}</Button>}
+                  {canInvite && waiting.includes(m) && <InviteButton spaceId={sp.id} person={m} isMain={waiting.length === 1} />}
                   {mayRemove(m.id) && <MoreButton label={tr("More for {title}", { title: m.name })} actions={memberActions(m.id)} />}
                 </HStack>
               }
@@ -914,8 +915,8 @@ function People({ sp }: { sp: Space }) {
           label={tr("Add a person")}
           isLabelShown
           placeholder={trc("person", "Name")}
-          description={canInvite ? tr("You get an invitation to send them.") : undefined}
-          variant={canInvite && waiting.length ? "secondary" : "primary"}
+          description={canInvite ? tr("Next, you send them an invite.") : undefined}
+          variant={cloudEnabled && (!linked || waiting.length) ? "secondary" : "primary"}
           onAdd={add}
         />
       )}

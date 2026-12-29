@@ -16,8 +16,8 @@ describe("link previews in the sender's language (WCW-211)", () => {
     expect(togetherMetadata("cs").openGraph?.title).toBe("Kdy máme tento týden oba volno?");
   });
   it("an invite to a space calls itself that, not Today, and says nothing about who (WCW-257)", () => {
-    expect(inviteMetadata("en")).toMatchObject({ title: "Join a shared space", openGraph: { title: "You’re invited", url: "/app/join", images: [{ url: "/og/invite.png" }] } });
-    expect(inviteMetadata("cs")).toMatchObject({ openGraph: { title: "Máš pozvánku", url: "/app/join/cs", locale: "cs_CZ" } });
+    expect(inviteMetadata("en")).toMatchObject({ title: "Join a shared space", openGraph: { title: "You’re invited to plan together", url: "/app/join", images: [{ url: "/og/invite.png" }] } });
+    expect(inviteMetadata("cs")).toMatchObject({ openGraph: { title: "Máš pozvánku ke společnému plánování", url: "/app/join/cs", locale: "cs_CZ" } });
   });
   it("every language has all pictures, small enough for a messenger to show", () => {
     for (const l of SITE_LANGS) for (const n of ["landing", "together", "invite"] as const) expect(existsSync(`public${ogImage(n, l)}`), ogImage(n, l)).toBe(true);
