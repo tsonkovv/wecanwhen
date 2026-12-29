@@ -144,8 +144,8 @@ async function login(email) {
     await openSpace(A, 'Flat test', flat, 'people');
     await until(async () => await onlyHere(A) === 1, 'their name says it too');
     await small('beside their name');
-    await A.getByRole('button', { name: 'Invite', exact: true }).click();
-    await A.getByText('Flat test is full: an unused invite link counts as a person for 7 days.').waitFor();
+    await A.getByRole('button', { name: 'Invite Robin', exact: true }).click();
+    await A.getByRole('dialog', { name: 'Invite Robin' }).getByText('Flat test is full: an unused invite link counts as a person for 7 days.').waitFor();
     ok(true, 'and why they can’t be invited by name');
 
     // A to-do that takes turns passes by the name that waits: every tick counts, for the others too.

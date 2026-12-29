@@ -11,10 +11,10 @@ export function seeded(seed: string): () => number {
   };
 }
 
-/** A highlighter stroke, drawn by hand: top and bottom edges wobble, never a clean rectangle. */
-export function strokePath(seed: string): string {
+/** A highlighter stroke, drawn by hand: top and bottom edges wobble, never a clean rectangle. Fewer wobbles under a short word, or it looks torn. */
+export function strokePath(seed: string, letters = 99): string {
   const rnd = seeded(seed);
-  const steps = 8;
+  const steps = letters < 10 ? 3 : 8;
   const top: string[] = [];
   const bottom: string[] = [];
   for (let i = 0; i <= steps; i++) {

@@ -2,11 +2,13 @@
 /**
  * Renders the 1200x630 link-preview pictures (Open Graph / X cards) into
  * public/og/, one per website language (landing-cs.png…). They are what WhatsApp, iMessage, Messenger, Slack and X show
- * when someone pastes wecanwhen.app or a Free Together link, so they carry
- * the offer in words, not just the logo.
+ * when someone pastes wecanwhen.app, a Free Together link or an invite to a space
+ * (WCW-257), so they carry the offer in words, not just the logo. The invite's says
+ * nothing about who or which space: a picture's address is no place for names.
  *
  * Uses the built site for the brand fonts: run `npm run build:release`, then
- *   node scripts/og-images.mjs
+ *   node scripts/og-images.mjs            (all of them)
+ *   node scripts/og-images.mjs invite     (one kind)
  * and commit the PNGs. Fictional content only.
  */
 import { mkdirSync, readFileSync } from "node:fs";
@@ -40,6 +42,21 @@ const css = `
   .grid { position: absolute; right: 80px; top: 200px; display: grid; grid-template-columns: repeat(7, 44px); gap: 10px; }
   .grid i { display: block; width: 44px; height: 44px; border-radius: 12px; background: #EFE6F7; }
   .grid i.a { background: #C9A7F2; } .grid i.b { background: #FFB38C; } .grid i.both { background: linear-gradient(135deg, #A98BF7, #FFB38C); box-shadow: 0 0 0 3px #2E1649 inset; }
+  /* The invitation on its way out of the envelope: the app's paper card (invite-card.css), large. */
+  .env { background: #E9DDFB; }
+  .env .glow { background: radial-gradient(620px 460px at 88% 0%, #FFDCCB 0%, transparent 70%), radial-gradient(560px 420px at 4% 8%, #D9C4F8 0%, transparent 72%); }
+  .env .back { position: absolute; left: 110px; right: 110px; top: 326px; height: 420px; border-radius: 26px; background: #8F68CF; }
+  .env .paper { position: absolute; left: 170px; right: 170px; top: 46px; height: 500px; box-sizing: border-box; padding: 46px 50px; border-radius: 22px; background: #FFFDF9; background-image: radial-gradient(rgba(46, 22, 73, .05) 1px, transparent 1.4px); background-size: 9px 9px; box-shadow: 0 18px 44px rgba(46, 22, 73, .22); transform: rotate(-1.6deg); }
+  .env .brand { font-size: 30px; gap: 12px; } .env .brand svg { width: 46px; height: 39px; }
+  .env h1 { margin-top: 30px; max-width: 590px; font-size: 88px; line-height: 1; }
+  .env .line { position: relative; display: inline-block; margin-top: 34px; padding: 6px 14px 8px; font-family: var(--font-inter), system-ui, sans-serif; font-weight: 600; font-size: 31px; line-height: 1.3; }
+  .env .line svg { position: absolute; inset: 0 -6px; width: calc(100% + 12px); height: 100%; } .env .line b { position: relative; font-weight: inherit; }
+  :root:lang(uk) .env h1, :root:lang(bg) .env h1 { font-size: 78px; } :root:lang(bg) .env .line { margin-top: 58px; font-size: 24px; white-space: nowrap; }
+  .env .front { position: absolute; left: 110px; right: 110px; top: 418px; height: 330px; }
+  .env .front svg { display: block; width: 980px; height: 330px; filter: drop-shadow(0 -6px 14px rgba(46, 22, 73, .16)); }
+  .env .stamp { position: absolute; right: 48px; top: 44px; transform: rotate(4deg); filter: drop-shadow(0 2px 4px rgba(46, 22, 73, .25)); }
+  .env .stamp span { --r: 7px; display: block; padding: 14px; background: #FFFFFF; mask: radial-gradient(var(--r), #0000 98%, #000) round calc(var(--r) * -1.5) calc(var(--r) * -1.5) / calc(var(--r) * 3) calc(var(--r) * 3), linear-gradient(#000 0 0) content-box; }
+  .env .stamp i { display: grid; place-items: center; width: 150px; height: 168px; background: #F1E8FC; } .env .stamp svg { width: 108px; height: 90px; }
 `;
 
 // 7 days x 4 blocks: a = only you, b = only them, both = overlap (fictional week).
@@ -75,8 +92,22 @@ const cardsIn = (lang, t = words(lang)) => ({
       <p style="max-width:${lang === "en" ? 660 : 600}px">${lang === "en" ? "Tap yours. 10 seconds, no account, no app." : `${t("Answer in 10 seconds")}. ${t("No account, no app")}.`}</p>
     </div>
   </div>`,
+  invite: `<div class="og env"><div class="glow"></div>
+    <div class="back"></div>
+    <div class="paper">
+      <div class="brand">WeCanWhen</div>
+      <h1>${t("You’re invited")}</h1>
+      <div class="line"><svg viewBox="0 0 100 20" preserveAspectRatio="none" aria-hidden="true"><path d="M0 3.4 L22 2.2 L51 3 L78 1.8 L100 2.8 L99 18 L74 19 L48 17.8 L24 19 L1 18.2 Z" fill="#E6F29A"/></svg><b>${t("Find time. Make plans. Do life together.")}</b></div>
+      <div class="stamp"><span><i>${mark}</i></span></div>
+    </div>
+    <div class="front"><svg viewBox="0 0 980 330" aria-hidden="true">
+      <path d="M0 26 Q0 0 24 14 L462 190 Q490 201 518 190 L956 14 Q980 0 980 26 V330 H0 Z" fill="#A98BF7"/>
+      <path d="M0 330 L430 158 Q490 134 550 158 L980 330 Z" fill="#B79DF9"/>
+    </svg></div>
+  </div>`,
 });
-const cards = LANGS.flatMap((lang) => Object.entries(cardsIn(lang)).map(([name, html]) => [`${name}${lang === "en" ? "" : `-${lang}`}`, html, lang]));
+const only = process.argv.slice(2);
+const cards = LANGS.flatMap((lang) => Object.entries(cardsIn(lang)).filter(([name]) => !only.length || only.includes(name)).map(([name, html]) => [`${name}${lang === "en" ? "" : `-${lang}`}`, html, lang]));
 
 mkdirSync("public/og", { recursive: true });
 const { server, url } = await startServer("out");

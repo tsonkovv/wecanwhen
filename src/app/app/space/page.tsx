@@ -63,7 +63,7 @@ import { hueFor } from "@/components/ui/spaceHue";
 import { formatMoney, type Currency, type SettlementRecord } from "@/lib/domain/money";
 import { billOf } from "@/lib/domain/bill";
 import { newestFirst, standing } from "@/lib/domain/costs";
-import { openReceipt } from "@/lib/shareCards";
+import { openInvite, openReceipt } from "@/lib/shareCards";
 import { COSTS_TOGETHER } from "@/lib/domain/costsTogether";
 import { HoursCard } from "@/components/app/costs/HoursCard";
 import { PlanCostCard } from "@/components/app/costs/PlanCost";
@@ -74,7 +74,7 @@ import { useShowJustAdded } from "@/lib/justAdded";
 import { remindOf, resting } from "@/lib/domain/remind";
 import { RemindersDoor } from "@/components/app/remind/RemindersDoor";
 import { sendNudge } from "@/lib/nudge";
-import { othersHere } from "@/lib/people";
+import { notJoined, othersHere } from "@/lib/people";
 import { nudgeText, payBackText } from "@/lib/shareText";
 import { BudgetGlance } from "@/components/app/budget/BudgetGlance";
 import { CostsSummary } from "@/components/app/costs/CostsSummary";
@@ -88,9 +88,8 @@ import { TrialLine } from "@/components/app/ProExperiment";
 import { wasSigningIn } from "@/lib/codeSent";
 import { ActionError, actions, getState, isPlanOf, memberName, memberRemovalBlock, spaceById, spaceMemberCap, useAppState, ME, type Expense, type Poll, type PollOption, type ShopItem, type Space, type State, type Task } from "@/lib/store";
 import { useAccount } from "@/lib/cloud/auth";
-import { createInviteLink, InviteError, useSyncStatus } from "@/lib/cloud/sync";
-import { withInviteNames } from "@/lib/domain/inviteLink";
-import { inviteMessage } from "@/lib/inviteText";
+import { useSyncStatus } from "@/lib/cloud/sync";
+import { useInvitesSent } from "@/lib/invitesSent";
 import { cloudEnabled } from "@/lib/cloud/client";
 import { haptic, isOn, prefersReducedMotion, usePrefs, weekStartDay, type Feature } from "@/lib/prefs";
 import { useToast } from "@/components/ui/toast";
@@ -223,14 +222,14 @@ function SpaceInner({ id, requested }: { id: string | null; requested: TabKey | 
 }
 
 /** Type and press Enter (or +): stays focused, so you can add several in a row. */
-function QuickAdd({ label, placeholder, onAdd, description }: { label: string; placeholder: string; onAdd: (v: string) => void; description?: string }) {
+function QuickAdd({ label, placeholder, onAdd, description, isLabelShown = false, variant = "primary" }: { label: string; placeholder: string; onAdd: (v: string) => void; /** only seen with its label */ description?: string; isLabelShown?: boolean; variant?: "primary" | "secondary" }) {
   const [v, setV] = useState("");
   const [added, setAdded] = useState(0);
   const submit = () => { if (v.trim()) { onAdd(v); setV(""); setAdded((n) => n + 1); } };
   return (
     <HStack gap={2} vAlign="end">
-      <TextInput label={label} isLabelHidden placeholder={placeholder} value={v} onChange={setV} onEnter={submit} enterKeyHint="done" width="100%" description={description} />
-      <span className="no-shrink"><IconButton size="lg" label={label} variant="primary" icon={<PlusTick added={added} />} onClick={submit} /></span>
+      <TextInput label={label} isLabelHidden={!isLabelShown} placeholder={placeholder} value={v} onChange={setV} onEnter={submit} enterKeyHint="done" width="100%" description={description} />
+      <span className="no-shrink"><IconButton size="lg" label={label} variant={variant} icon={<PlusTick added={added} />} onClick={submit} /></span>
     </HStack>
   );
 }
@@ -841,7 +840,6 @@ function People({ sp }: { sp: Space }) {
   const s = useAppState()!;
   const linked = !!s.cloud;
   const [err, setErr] = useState("");
-  const [link, setLink] = useState("");
   const [name, setName] = useState(sp.name);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [removing, setRemoving] = useState<{ id: string; name: string } | null>(null);
@@ -864,16 +862,19 @@ function People({ sp }: { sp: Space }) {
   const peopleLine = sp.members.length > cap
     ? (pro ? tr("{people}. On Pro this space holds up to {cap}, so nobody new can be added.", { people: peopleCount(sp.members.length), cap }) : tr("{people}. On Free this space holds up to {cap}, so nobody new can be added.", { people: peopleCount(sp.members.length), cap }))
     : pro ? tr("{n} of {cap} people on Pro", { n: sp.members.length, cap }) : tr("{n} of {cap} people on Free", { n: sp.members.length, cap });
-  const invite = async (memberId?: string, who?: string) => {
-    setErr("");
-    setLink("");
+  // One way to invite (WCW-257): the button beside a name that nobody has joined as yet opens their invitation, and so
+  // does adding somebody. It used to be four, and the link that came of it didn't say whose it was.
+  const canInvite = linked && !leaving;
+  const waiting = notJoined(sp);
+  const sent = useInvitesSent();
+  const add = (v: string) => {
     try {
-      // The link says which space and who invited (WCW-102), in the fragment only.
-      const url = withInviteNames(await createInviteLink(sp.id, memberId), { space: sp.name, by: s.profile.name });
-      setLink(url);
-      await share(url, inviteMessage({ who, space: sp.name, by: s.profile.name }));
+      const id = actions.addMember(sp.id, v);
+      setErr("");
+      if (id && canInvite) openInvite(sp.id, id);
     } catch (x) {
-      setErr(x instanceof InviteError ? x.message : tr("Couldn’t create an invite link. Check your connection."));
+      setErr(x instanceof ActionError ? x.message : tr("Couldn’t add."));
+      if (showUpgrade) offerPro("limit", sp.id, 300);
     }
   };
   const mayRemove = (id: string) => id !== ME && !leaving;
@@ -885,7 +886,7 @@ function People({ sp }: { sp: Space }) {
   };
   return (
     <>
-      <Card padding={0}>
+      <Card padding={0} className="people-list">
         <HoldMenu actionsFor={memberActions} label={(id) => tr("Actions for {title}", { title: sp.members.find((m) => m.id === id)?.name ?? "" })}>
         <List hasDividers>
           {sp.members.map((m) => (
@@ -896,10 +897,10 @@ function People({ sp }: { sp: Space }) {
               swipe={mayRemove(m.id) ? swipeFor(m.id, memberActions(m.id)) : undefined}
               startContent={<Face s={s} id={m.id} tooltip={false} />}
               label={<Text weight="semibold">{m.id === ME ? (s.profile.name.trim() ? tr("{name} (you)", { name: s.profile.name.trim() }) : trc("person", "You")) : m.name}</Text>}
-              description={m.id === sp.owner ? tr("Owner") : onlyHere.includes(m.id) ? <OnlyHere /> : m.account || !cloudEnabled ? tr("Member") : tr("Not joined yet")}
+              description={m.id === sp.owner ? tr("Owner") : onlyHere.includes(m.id) ? <OnlyHere /> : !cloudEnabled || !waiting.includes(m) ? tr("Member") : canInvite && sent[m.id] ? tr("Invite sent") : tr("Not joined yet")}
               endContent={
                 <HStack gap={1}>
-                  {linked && m.id !== ME && !m.account && sp.owner === ME && <Button variant="secondary" label={tr("Invite")} onClick={() => invite(m.id, m.name)} />}
+                  {canInvite && waiting.includes(m) && <Button variant={waiting.length === 1 && !sent[m.id] ? "primary" : "secondary"} label={tr("Invite {name}", { name: m.name })} onClick={() => { haptic("tap"); openInvite(sp.id, m.id); }}>{tr("Invite")}</Button>}
                   {mayRemove(m.id) && <MoreButton label={tr("More for {title}", { title: m.name })} actions={memberActions(m.id)} />}
                 </HStack>
               }
@@ -908,15 +909,20 @@ function People({ sp }: { sp: Space }) {
         </List>
         </HoldMenu>
       </Card>
-      {leaving ? <Text type="supporting" color="secondary">{peopleLine}</Text> : (
+      {!leaving && (
         <QuickAdd
           label={tr("Add a person")}
-          placeholder={tr("Add a person by name")}
-          description={peopleLine}
-          onAdd={(v) => { try { actions.addMember(sp.id, v); setErr(""); } catch (x) { setErr(x instanceof ActionError ? x.message : tr("Couldn’t add.")); if (showUpgrade) offerPro("limit", sp.id, 300); } }}
+          isLabelShown
+          placeholder={trc("person", "Name")}
+          description={canInvite ? tr("You get an invitation to send them.") : undefined}
+          variant={canInvite && waiting.length ? "secondary" : "primary"}
+          onAdd={add}
         />
       )}
-      <ProStatusLine spaceId={sp.id} />
+      <VStack gap={1}>
+        <Text type="supporting" color="secondary">{peopleLine}</Text>
+        <ProStatusLine spaceId={sp.id} />
+      </VStack>
       {err && <Banner status="error" title={err} />}
       {showUpgrade && (
         <Card padding={4}>
@@ -927,18 +933,7 @@ function People({ sp }: { sp: Space }) {
           </VStack>
         </Card>
       )}
-      {linked ? (
-        sp.owner === ME && <Button variant="secondary" label={tr("Invite someone new")} onClick={() => invite()} />
-      ) : cloudEnabled ? <SignInToInvite /> : null}
-      {link && (
-        <Card variant="green" padding={4}>
-          <VStack gap={2} role="status">
-            <Text type="supporting">{tr("One-time link, valid for 7 days. Send it privately.")}</Text>
-            <TextInput label={tr("Invite link")} isLabelHidden value={link} isReadOnly />
-            <HStack><Button variant="primary" size="md" label={tr("Share link")} onClick={() => share(link, inviteMessage({ space: sp.name, by: s.profile.name }))} /></HStack>
-          </VStack>
-        </Card>
-      )}
+      {!linked && cloudEnabled && <SignInToInvite />}
 
       {/* Rarely needed, so out of the way like More details on the forms (WCW-069). */}
       <GlideCard padding={4}>
@@ -1014,13 +1009,4 @@ function SignInToInvite() {
       {open || session ? <AccountSection embedded /> : <Button variant="primary" width="100%" label={tr("Sign in with email")} onClick={() => setOpen(true)} />}
     </VStack>
   );
-}
-
-async function share(url: string, text: string) {
-  try {
-    if (navigator.share) return await navigator.share({ title: tr("WeCanWhen invite"), text, url });
-    await navigator.clipboard.writeText(`${text} ${url}`);
-  } catch {
-    /* cancelled or not allowed: the link stays visible to copy */
-  }
 }

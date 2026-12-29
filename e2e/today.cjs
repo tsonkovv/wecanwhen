@@ -188,7 +188,7 @@ const rows = (p) => p.$$eval('ul[aria-label="On Today, in order"] > li[data-astr
     await q.waitForSelector('[data-testid="invite-first"]');
     await card.getByRole('link').click();
     await q.waitForURL(/tab=people/);
-    await q.getByPlaceholder('Add a person by name').fill('Alex');
+    await q.getByRole('textbox', { name: 'Add a person' }).fill('Alex');
     await q.keyboard.press('Enter');
     await q.goto(B + '/app');
     await q.waitForSelector('main .today-widget');

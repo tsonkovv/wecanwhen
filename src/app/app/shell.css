@@ -522,6 +522,13 @@
   .whosin-row .whosin-who { min-inline-size: min-content; }
   .whosin-row .whosin-who * { overflow-wrap: break-word; word-break: normal; }
 }
+@layer app-overrides {
+  /* The same in a space's list of people (WCW-257): the name and "Invite sent" whole, the button below them if it must. */
+  .people-list .astryx-list-item { flex-wrap: wrap; }
+  .people-list .astryx-list-item > span:nth-child(2) { min-inline-size: min-content; max-inline-size: calc(100% - 44px); }
+  .people-list .astryx-list-item > span:nth-child(2) * { overflow-wrap: break-word; word-break: normal; }
+  .people-list .astryx-list-item > span:nth-child(3) { margin-inline-start: auto; }
+}
 
 @layer app {
   /* WCW-053 micro-moments: feedback when an answer or vote lands, and a settle when a

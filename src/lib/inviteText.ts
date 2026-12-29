@@ -3,6 +3,7 @@
  * from the link's fragment (./domain/inviteLink.ts); one key per sentence, so
  * each language can order the words its own way.
  */
+import { BRAND } from "./brand";
 import { tr } from "./i18n";
 
 const clean = (s: string | undefined | null) => (s ?? "").replace(/\s+/g, " ").trim().slice(0, 40);
@@ -18,10 +19,14 @@ export function inviteMessage(o: { who?: string; space?: string; by?: string }):
   return who ? tr("{who}, join our shared space on WeCanWhen.", { who }) : tr("Join our shared space on WeCanWhen.");
 }
 
-/** The join page's heading and line, from the names in the link. */
-export function joinGreeting(h: { space: string; by: string }): { title: string; subtitle: string } {
+/** What the invitation itself says (WCW-257): the same card where it is sent and on the page it opens. */
+export function invitationWords(o: { space?: string; by?: string; to?: string }): { from: string; title: string; to?: string; note: string } {
+  const space = clean(o.space);
+  const to = clean(o.to);
   return {
-    title: h.space ? tr("Join “{space}”", { space: h.space }) : tr("Join a shared space"),
-    subtitle: h.by ? tr("{by} invited you to plan together on WeCanWhen.", { by: h.by }) : tr("Someone invited you to plan together on WeCanWhen."),
+    from: clean(o.by) || BRAND.name,
+    title: space ? tr("Join “{space}”", { space }) : tr("Join a shared space"),
+    to: to ? tr("For {name}", { name: to }) : undefined,
+    note: tr("WeCanWhen keeps free times, plans, lists and costs in one place."),
   };
 }

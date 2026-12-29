@@ -4,11 +4,11 @@ import { readInviteHash, withInviteNames } from "./inviteLink";
 const base = "https://wecanwhen.app/app/join#t=abc%2B123";
 
 describe("invite link names (WCW-102)", () => {
-  it("adds the space and inviter to the fragment, keeping the token", () => {
-    const url = withInviteNames(base, { space: "Home", by: "Emma" });
+  it("adds the space, the inviter and who it is for to the fragment, keeping the token", () => {
+    const url = withInviteNames(base, { space: "Home", by: "Emma", to: "Jamie" });
     expect(url.startsWith("https://wecanwhen.app/app/join#")).toBe(true);
-    expect(url.split("#")[0]).not.toContain("Home");
-    expect(readInviteHash(url.slice(url.indexOf("#")))).toEqual({ token: "abc+123", space: "Home", by: "Emma" });
+    expect(url.split("#")[0]).not.toMatch(/Home|Emma|Jamie/);
+    expect(readInviteHash(url.slice(url.indexOf("#")))).toEqual({ token: "abc+123", space: "Home", by: "Emma", to: "Jamie" });
   });
 
   it("round-trips names with spaces, ampersands and accents", () => {
@@ -28,6 +28,6 @@ describe("invite link names (WCW-102)", () => {
   });
 
   it("an old link without names still reads its token", () => {
-    expect(readInviteHash("#t=abc")).toEqual({ token: "abc", space: "", by: "" });
+    expect(readInviteHash("#t=abc")).toEqual({ token: "abc", space: "", by: "", to: "" });
   });
 });

@@ -14,7 +14,7 @@ import { AUTH_KEY, cloud } from "./client";
 import { MEALS } from "../domain/mealFlag";
 import { COSTS_TOGETHER } from "../domain/costsTogether";
 import { othersWithAccount } from "../domain/people";
-import { tr, trn } from "../i18n";
+import { activeLang, langPath, tr, trn } from "../i18n";
 import { forgetBuys } from "../buys";
 import { forgetSeen } from "../seenLists";
 import { canCreateSharedSpace } from "../domain/entitlements";
@@ -1275,7 +1275,7 @@ async function pull(c: SupabaseClient) {
 
 export class InviteError extends Error {}
 
-/** Creates a one-time invite link (7 days). For a named person, they take over that name and history. */
+/** Creates a one-time invite link (7 days). For a named person, they take over that name and history. Its address carries the sender's language, for the preview in the chat (WCW-257). */
 export async function createInviteLink(spaceId: string, memberId?: string): Promise<string> {
   const c = await cloud()?.catch(() => null);
   if (!c || !sessionUid) throw new InviteError(tr("Sign in to invite people."));
@@ -1288,7 +1288,7 @@ export async function createInviteLink(spaceId: string, memberId?: string): Prom
   if (!sp) throw new InviteError(tr("This space is no longer available."));
   const { data, error } = await c.rpc("create_invitation", { p_space: sp.id, p_member: memberId && memberId !== LOCAL_ME ? memberId : null });
   if (error) throw new InviteError(error.message);
-  return `${window.location.origin}/app/join#t=${encodeURIComponent(data as string)}`;
+  return `${window.location.origin}/app/join${langPath(activeLang())}#t=${encodeURIComponent(data as string)}`;
 }
 
 /** Joins the space for an invite token. Returns the space id. */

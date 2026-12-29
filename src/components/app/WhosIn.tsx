@@ -29,6 +29,7 @@ import { InviteCard } from "./InviteCard";
 import { ANSWER_LABEL, ANSWERS, goingIds, tally, type Answer } from "@/lib/domain/whosIn";
 import { COSTS_TOGETHER, wereThere } from "@/lib/domain/costsTogether";
 import { tr, useI18n } from "@/lib/i18n";
+import { openInvite } from "@/lib/shareCards";
 import { spaceLabel } from "@/lib/spaceName";
 import { actions, ME, memberName, spaceById, type CalEvent, type State } from "@/lib/store";
 
@@ -108,8 +109,8 @@ export function WhosIn({ s, event, canSplit, onSplit }: { s: State; event: CalEv
                     </VStack>
                   </StackItem>
                   {a ? <Badge variant={a === "going" ? "success" : "neutral"} label={tr(ANSWER_LABEL[a])} />
-                    // Inviting lives with the space's people, and only who runs the space can do it.
-                    : isWaiting && sp?.owner === ME && <Button variant="secondary" size="md" label={tr("Invite {name}", { name: memberName(s, id) })} href={`/app/space?id=${encodeURIComponent(event.spaceId)}&tab=people`}>{tr("Invite")}</Button>}
+                    // Only who runs the space can invite. Signed out, the space's people are where the sign-in for it is.
+                    : isWaiting && sp?.owner === ME && <Button variant="secondary" size="md" label={tr("Invite {name}", { name: memberName(s, id) })} {...(s.cloud ? { onClick: () => { haptic("tap"); openInvite(sp.id, id); } } : { href: `/app/space?id=${encodeURIComponent(event.spaceId)}&tab=people` })}>{tr("Invite")}</Button>}
                 </HStack>
               );
             })}

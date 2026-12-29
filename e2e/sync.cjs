@@ -123,10 +123,13 @@ async function device(b, session, errors) {
 
   // Invite: Alex invites Robin's placeholder; Sam opens the link and takes it over.
   await A.p.getByRole('button', { name: /^People/ }).click();
-  await A.p.click('li:has-text("Robin") button:has-text("Invite")');
-  await until(async () => (await A.p.getByRole('textbox', { name: 'Invite link', exact: true }).inputValue()).includes('/app/join#t='), 'invite link created');
-  const link = await A.p.getByRole('textbox', { name: 'Invite link', exact: true }).inputValue();
-  ok(true, 'owner created a one-time invite link (token in URL fragment)');
+  await A.p.evaluate(() => Object.defineProperty(navigator, 'share', { configurable: true, value: async (d) => { window.__sent = d; } }));
+  await A.p.getByRole('button', { name: 'Invite Robin', exact: true }).click();
+  await A.p.getByRole('dialog', { name: 'Invite Robin' }).getByRole('button', { name: 'Send invite' }).click();
+  await until(async () => (await A.p.evaluate(() => window.__sent?.url ?? '')).includes('/app/join#t='), 'invite sent');
+  const { url: link, text } = await A.p.evaluate(() => window.__sent);
+  await A.p.getByText('Invite sent', { exact: true }).waitFor();
+  ok(/^Robin, .* invited you to “Couple” on WeCanWhen\.$/.test(text), 'owner sent a one-time invite link (token in URL fragment), and Robin’s row says so');
   const S = await device(b, sam.session, errors);
   await S.p.goto(link.replace(/^https?:\/\/[^/]+/, B), { waitUntil: 'networkidle' });
   await until(async () => (await S.p.locator('button:has-text("Join space")').count()) > 0, 'join page ready');
@@ -139,7 +142,7 @@ async function device(b, session, errors) {
   ok(robin.length === 1 && robin[0].user_id, 'invite claimed the existing placeholder (no duplicate person)');
   const { data: alexPersonalSeenBySam } = await sam.c.from('tasks').select('id').eq('space_id', spaces.find((s) => s.kind === 'personal').id);
   ok(alexPersonalSeenBySam.length === 0, "invitee cannot read the owner's personal space");
-  const reuse = await sam.c.rpc('claim_invitation', { p_token: decodeURIComponent(link.split('#t=')[1]) });
+  const reuse = await sam.c.rpc('claim_invitation', { p_token: new URLSearchParams(new URL(link).hash.slice(1)).get('t') });
   ok(!!reuse.error, 'invite link is single-use');
 
   // Each answers on their own phone, and it shows on the other's (WCW-256).
@@ -180,7 +183,7 @@ async function device(b, session, errors) {
   // The space is Alex's: its name and who is in it are Alex's to change, and nobody else is offered that (WCW-238).
   const settings = async (p) => { await p.getByRole('button', { name: /^People/ }).click(); await p.getByRole('button', { name: /Space settings/ }).click(); await p.getByRole('button', { name: 'Download this space' }).waitFor(); };
   await settings(S.p);
-  const offered = (p) => Promise.all([p.getByLabel('Space name', { exact: true }), p.getByPlaceholder('Add a person by name'), p.getByRole('button', { name: /^More for / })].map((l) => l.count()));
+  const offered = (p) => Promise.all([p.getByLabel('Space name', { exact: true }), p.getByRole('textbox', { name: 'Add a person' }), p.getByRole('button', { name: /^More for / })].map((l) => l.count()));
   ok((await offered(S.p)).join() === '0,0,0' && await S.p.getByText('2 of 4 people on Free').isVisible() && await S.p.getByRole('button', { name: 'Leave space', exact: true }).isVisible(), 'the invited person sees who is in the space and can leave it; its name and its people are not theirs to change');
   await settings(A.p);
   ok((await offered(A.p)).join() === '1,1,1', 'the owner can change both');

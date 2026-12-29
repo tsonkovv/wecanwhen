@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { inviteMessage, joinGreeting } from "./inviteText";
+import { invitationWords, inviteMessage } from "./inviteText";
 
 describe("invite wording (WCW-102), English", () => {
   it("writes the share message from what it knows", () => {
@@ -9,8 +9,8 @@ describe("invite wording (WCW-102), English", () => {
     expect(inviteMessage({})).toBe("Join our shared space on WeCanWhen.");
   });
 
-  it("greets on the join page by space and inviter", () => {
-    expect(joinGreeting({ space: "Home", by: "Emma" })).toEqual({ title: "Join “Home”", subtitle: "Emma invited you to plan together on WeCanWhen." });
-    expect(joinGreeting({ space: "", by: "" })).toEqual({ title: "Join a shared space", subtitle: "Someone invited you to plan together on WeCanWhen." });
+  it("says the same on the invitation and on the join page (WCW-257)", () => {
+    expect(invitationWords({ space: "Home", by: "Emma", to: "Jamie" })).toEqual({ from: "Emma", title: "Join “Home”", to: "For Jamie", note: "WeCanWhen keeps free times, plans, lists and costs in one place." });
+    expect(invitationWords({ space: " ", by: "", to: "" })).toEqual({ from: "WeCanWhen", title: "Join a shared space", to: undefined, note: "WeCanWhen keeps free times, plans, lists and costs in one place." });
   });
 });

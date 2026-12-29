@@ -20,6 +20,7 @@
   .ic-side { display: flex; flex-direction: column; align-items: center; gap: 10px; flex: none; }
   .ic-from { display: inline-flex; align-items: center; gap: 6px; }
   .ic-dot { width: 8px; height: 8px; }
+  .ic-line { margin-top: 6px; }
   .ic-title { font-size: 24px; line-height: 1.15; letter-spacing: -0.02em; overflow-wrap: anywhere; }
 
   /* The stamp: a scalloped paper edge around the space's pastel, stuck on a little crooked. */
@@ -51,6 +52,7 @@
   }
   .ic-stamp-top, .ic-stamp-bottom { font-size: 11px; font-weight: 600; }
   .ic-stamp-big { margin: 3px 0 2px; font-family: var(--font-family-heading); font-size: 26px; font-weight: 800; letter-spacing: -0.03em; }
+  .ic-stamp-mark { justify-content: center; height: 62px; padding: 0; }
   /* A rubber-stamp postmark once a poll is decided. */
   .ic-postmark {
     position: absolute;
