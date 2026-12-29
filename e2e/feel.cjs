@@ -151,19 +151,21 @@ async function underMenu(p) {
   ok(await p.evaluate(() => window.__both) <= 1 && await p.locator('main .strike').evaluateAll((all) => all.every((e) => getComputedStyle(e).visibility === 'visible')), 'opened while it flies: the name is in its row at once');
 }
 
-/** On a low screen the new row can end up under the tab bar: the name goes no further than the bar. */
-async function overBar(p) {
+/** The new row can end up under the tab bar (a low screen) or under the analytics question (a new phone; here a
+    stand-in for its card, which only a build with a key shows): the name goes no further than that. */
+async function over(p, what, called, top) {
   await list(p);
-  await p.evaluate(() => {
-    const first = document.querySelector('[role=tabpanel] [data-hold-key]'); window.scrollTo(0, first.getBoundingClientRect().top + scrollY - 60);
+  if (what === '.consent-card') await p.evaluate(() => { document.body.insertAdjacentHTML('beforeend', '<section class="consent-card"><h2>Help us make WeCanWhen better?</h2><p>With your OK we send seven anonymous steps. Never your name, email, plans or shifts. No ads. How we handle data</p><div class="consent-actions"><button class="btn small">No thanks</button></div></section>'); });
+  await p.evaluate(([what, top]) => {
+    const first = document.querySelector('[role=tabpanel] [data-hold-key]'); window.scrollTo(0, first.getBoundingClientRect().top + scrollY - top);
     window.__deep = -999;
-    const look = () => { const bar = document.querySelector('.nav').getBoundingClientRect().top; for (const e of document.querySelectorAll('.slip .strike')) window.__deep = Math.max(window.__deep, e.getBoundingClientRect().bottom - bar); requestAnimationFrame(look); };
+    const look = () => { const bar = document.querySelector(what).getBoundingClientRect().top; for (const e of document.querySelectorAll('.slip .strike')) window.__deep = Math.max(window.__deep, e.getBoundingClientRect().bottom - bar); requestAnimationFrame(look); };
     requestAnimationFrame(look);
-  });
+  }, [what, top]);
   await p.waitForTimeout(300);
   for (let i = 0; i < 3; i++) { await open(p).first().tap(); await p.waitForFunction(() => window.__flights.length > 0, null, { timeout: 4000 }); await settled(p); await flights(p); }
   const deep = Math.round(await p.evaluate(() => window.__deep));
-  ok(deep <= 2 && await p.locator('main .strike').evaluateAll((all) => all.every((e) => getComputedStyle(e).visibility === 'visible')), `a name never flies over the tab bar (${deep} px)`);
+  ok(deep <= 2 && await p.locator('main .strike').evaluateAll((all) => all.every((e) => getComputedStyle(e).visibility === 'visible')), `a name never flies over ${called} (${deep} px)`);
 }
 
 async function pill(p) {
@@ -279,8 +281,9 @@ async function copied(p) {
   ]);
   await Promise.all([
     run({ viewport: { width: 390, height: 844 } }, underMenu),
-    run({ viewport: { width: 390, height: 438 } }, overBar),
+    run({ viewport: { width: 390, height: 438 } }, (p) => over(p, '.nav', 'the tab bar', 60)),
   ]);
+  await run({ viewport: { width: 390, height: 844 } }, (p) => over(p, '.consent-card', 'the analytics question', 325));
   for (const lang of ['en', 'cs', 'pl', 'uk', 'bg']) await twoButtons(b, lang);
   // The longest words in the biggest text: the mark beside them needs room too.
   await twoButtons(b, 'uk', 'xl');

@@ -20,12 +20,14 @@ const GONE_MS = 600;
 const APART_MS = 90, MOST = 4;
 /** The tab bar's place at the bottom of a phone: what is under it isn't seen. */
 const BAR = 92;
+/** Where the page stops being seen: at the tab bar, or at the analytics question while it waits over it. */
+const floor = () => Math.min(window.innerHeight - BAR, document.querySelector(".consent-card")?.getBoundingClientRect().top ?? Infinity);
 
 type Lifted = { id: string; name: string; words: HTMLElement; box: DOMRect; font: string; colour: string; lines: number };
 
 /** A row's name. While it moves over the row is there twice, fading above and new below: the last one. */
 const nameOf = (id: string) => [...document.querySelectorAll<HTMLElement>(`main [data-hold-key="${CSS.escape(id)}"] .strike`)].at(-1);
-const seen = (box: DOMRect | undefined): box is DOMRect => !!box?.width && box.top > 0 && box.bottom < window.innerHeight - BAR;
+const seen = (box: DOMRect | undefined): box is DOMRect => !!box?.width && box.top > 0 && box.bottom < floor();
 
 /** A sheet or an item's menu lies over the list: nothing flies there. */
 const covered = () => !!document.querySelector("dialog:modal, .item-spotlight");
@@ -86,8 +88,8 @@ export function useIntoBasket(inside: Row[], basket: React.RefObject<HTMLElement
         const from = { x: f.from.left + f.from.width / 2, y: f.from.top + f.from.height / 2, scale: 1 };
         const to = { x: box.left + box.width / 2, y: box.top + box.height / 2, scale: f.scale };
         const p = throwAt(from, to, 26, f.scale === 1 ? Math.min(70, Math.abs(to.y - from.y) * 0.3) * f.round : 0, t);
-        // It is there; or what it flies to went away, under the tab bar, or under something that was opened.
-        if (t >= 1 || !f.to.isConnected || p.y + (f.from.height / 2) * p.scale > window.innerHeight - BAR || covered()) {
+        // It is there; or what it flies to went away, under the tab bar or the question over it, or under something that was opened.
+        if (t >= 1 || !f.to.isConnected || p.y + (f.from.height / 2) * p.scale > floor() || covered()) {
           f.to.style.visibility = "";
           // A slow phone is still fading the row it left: its name comes back only if the row does (Undo).
           if (f.to.isConnected && f.old.isConnected) window.setTimeout(() => { f.old.style.visibility = ""; }, GONE_MS);
